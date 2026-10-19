@@ -24,7 +24,6 @@ jobs:
       VITE_SUPABASE_PROJECT_ID: ${{ vars.VITE_SUPABASE_PROJECT_ID }}
       VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.VITE_GOOGLE_WEB_CLIENT_ID }}
       VITE_GOOGLE_IOS_CLIENT_ID: ${{ vars.VITE_GOOGLE_IOS_CLIENT_ID }}
-      PETRO_KEYSTORE_PROPS: ${{ runner.temp }}/keystore.properties
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +43,7 @@ jobs:
         run: npx cap sync android
       - name: Install signing material
         run: |
+          echo "PETRO_KEYSTORE_PROPS=$RUNNER_TEMP/keystore.properties" >> "$GITHUB_ENV"
           echo "${{ secrets.ANDROID_GOOGLE_SERVICES_B64 }}" | base64 -d > android/app/google-services.json
           echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/petro-upload.jks"
           {
@@ -51,7 +51,7 @@ jobs:
             echo "storePassword=${{ secrets.ANDROID_STORE_PASSWORD }}"
             echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}"
             echo "keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}"
-          } > "$PETRO_KEYSTORE_PROPS"
+          } > "$RUNNER_TEMP/keystore.properties"
       - name: Build signed APK
         working-directory: apps/petro-app/android
         run: |
