@@ -8,9 +8,9 @@ import { ThemeProvider } from "next-themes";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { AuthProviderRoot } from "@/contexts/AuthContext";
+import { isNativeApp } from "@/utils/capacitorPush";
+import { StoreLanding } from "@/components/StoreLanding";
 
-// Lazy-load admin + external notification pages — ~70KB+ saved for normal users
-const ExternalNotification = lazy(() => import("./pages/ExternalNotification"));
 
 const queryClient = new QueryClient();
 
@@ -24,7 +24,8 @@ const VisitTracker = () => {
   return null;
 };
 
-const App = () => (
+// الويب لم يعد تطبيقاً: صفحة تدعو لتحميله من المتجرين فقط
+const App = () => isNativeApp() ? (
   <QueryClientProvider client={queryClient}>
     <AuthProviderRoot>
     <VisitTracker />
@@ -36,7 +37,6 @@ const App = () => (
           <Suspense fallback={<PageFallback />}>
             <Routes>
               <Route path="/" element={<Index />} />
-              <Route path="/external-notification" element={<ExternalNotification />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
@@ -46,6 +46,6 @@ const App = () => (
     </ThemeProvider>
     </AuthProviderRoot>
   </QueryClientProvider>
-);
+) : <StoreLanding />;
 
 export default App;

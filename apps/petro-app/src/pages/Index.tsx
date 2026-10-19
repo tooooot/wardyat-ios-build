@@ -45,10 +45,8 @@ import type { FootballCallEvent } from '@/utils/footballCalls';
 import { BooksFeedPage } from '@/components/BooksFeedPage';
 import { MorePage } from '@/components/MorePage';
 import { LegendPage } from '@/components/LegendPage';
-import { InstallAppPage } from '@/components/InstallAppPage';
 import { ContactUsPage } from '@/components/ContactUsPage';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { PWAInstallPrompt } from '@/components/PWAInstallPrompt';
 import { PhoneFrame } from '@/components/PhoneFrame';
 
 import { Bell, Settings, ChevronRight } from 'lucide-react';
@@ -195,8 +193,6 @@ const Index = () => {
     <OnboardingScreen onComplete={completeOnboarding} />
   ) : (
     <div className="relative h-full flex flex-col bg-background overflow-hidden">
-      {/* PWA Install Prompt */}
-      <PWAInstallPrompt />
       <header className="flex-shrink-0 bg-gradient-to-b from-primary to-primary/95 text-primary-foreground shadow-lg safe-area-top">
         <div className="px-3 py-2">
           <div className="flex items-center gap-2">
@@ -388,19 +384,6 @@ const Index = () => {
             </button>
             <AdminPayrollPage entries={payrollRaw} error={payrollError} onSave={savePayroll} onRemove={removePayroll} />
             {isAdmin && <div className="mt-4"><PayRulesAdmin rules={payRules} onSave={savePayRules} /></div>}
-          </div>
-        )}
-
-        {activeTab === 'install' && (
-          <div className="flex-1 overflow-auto p-4">
-            <button
-              onClick={() => setActiveTab('more')}
-              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-4"
-            >
-              <ChevronRight className="w-4 h-4" />
-              <span className="text-sm">رجوع</span>
-            </button>
-            <InstallAppPage />
           </div>
         )}
 

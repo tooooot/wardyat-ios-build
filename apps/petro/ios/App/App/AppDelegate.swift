@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import UserNotifications
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,7 +8,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // نداء الكورة: زرّا «جاي معكم/مشغول» يظهران على إشعار القفل بضغطة مطوّلة (category=FOOTBALL_CALL في حمولة APNs).
+        // الأزرار تفتح التطبيق (.foreground) وتصل الواجهة عبر pushNotificationActionPerformed بمعرّف join|busy.
+        let join = UNNotificationAction(identifier: "join", title: "🙋 جاي معكم", options: [.foreground])
+        let busy = UNNotificationAction(identifier: "busy", title: "😅 مشغول", options: [.foreground])
+        let football = UNNotificationCategory(identifier: "FOOTBALL_CALL", actions: [join, busy], intentIdentifiers: [], options: [])
+        UNUserNotificationCenter.current().setNotificationCategories([football])
         return true
     }
 

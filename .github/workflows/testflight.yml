@@ -31,6 +31,21 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
+      - name: Build web assets for Petro (bundled into the iOS app)
+        if: ${{ inputs.app == 'petro' }}
+        working-directory: apps/petro-app
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_PROJECT_ID: ${{ vars.VITE_SUPABASE_PROJECT_ID }}
+          VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.VITE_GOOGLE_WEB_CLIENT_ID }}
+          VITE_GOOGLE_IOS_CLIENT_ID: ${{ vars.VITE_GOOGLE_IOS_CLIENT_ID }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build
+          rm -rf ../petro/ios/App/App/public
+          mkdir -p ../petro/ios/App/App/public
+          cp -R dist/. ../petro/ios/App/App/public/
       - name: Install App Store Connect API key
         run: |
           mkdir -p ~/private_keys

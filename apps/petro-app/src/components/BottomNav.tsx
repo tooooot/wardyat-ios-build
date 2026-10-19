@@ -2,10 +2,10 @@ import { Plus, Briefcase, Wallet, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 
-export type TabType = 'home' | 'events' | 'countdowns' | 'reminders' | 'sowalif' | 'books' | 'football' | 'more' | 'legend' | 'vacations' | 'install' | 'contact' | 'payperiod' | 'payrolladmin' | 'adminhub';
+export type TabType = 'home' | 'events' | 'countdowns' | 'reminders' | 'sowalif' | 'books' | 'football' | 'more' | 'legend' | 'vacations' | 'contact' | 'payperiod' | 'payrolladmin' | 'adminhub';
 
 /** الشاشات التي تُفتح من «المزيد» فيبقى زرها مضاءً */
-const MORE_TABS: TabType[] = ['more', 'books', 'reminders', 'countdowns', 'events', 'legend', 'install', 'contact', 'sowalif', 'payrolladmin', 'adminhub'];
+const MORE_TABS: TabType[] = ['more', 'books', 'reminders', 'countdowns', 'events', 'legend', 'contact', 'sowalif', 'payrolladmin', 'adminhub'];
 
 interface BottomNavProps {
   activeTab: TabType;

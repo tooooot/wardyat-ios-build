@@ -18,7 +18,6 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { GatheringAlertModal } from './GatheringAlertModal';
-import { FootballPushSettings } from './FootballPushSettings';
 import { GatheringCall } from './GatheringCall';
 import { FootballReaction, type Reaction } from './FootballReaction';
 import { FootballAdminPanel } from './FootballAdminPanel';
@@ -259,6 +258,8 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
     const isWithinWindow = isWithinAnnouncementWindow(gathering);
     const isExpired = isGatheringExpired(gathering);
     
+    if (!forMyShift(gathering)) return;
+
     if (isMatchingShift && gathering.status === 'active' && !gathering.is_full && isWithinWindow && !isExpired) {
       seenGatheringKeys.current.add(gatheringKey);
       setAlertGathering(gathering);
@@ -363,6 +364,9 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
     if (data) setFieldSettings(data as FieldSetting[]);
   }
 
+  // تجمّع موجَّه لوردية أخرى لا يظهر (NULL = لكل الورديات)
+  const forMyShift = (g: { shift_group?: string | null }) => !g.shift_group || g.shift_group === selectedGroup;
+
   async function loadGatherings() {
     // Only get gatherings whose play time is in the future (not started yet)
     const now = new Date();
@@ -372,7 +376,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       .eq('status', 'active')
       .gte('gathering_time', now.toISOString()) // Only future gatherings
       .order('gathering_time', { ascending: true });
-    if (data) setGatherings(data as Gathering[]);
+    if (data) setGatherings((data as Gathering[]).filter(forMyShift));
 
     // تجمّعات قريبة (قبل ساعتين) أو بدأت قبل أقل من 3 ساعات — لنداء الكابتن ولوحة الحضور
     const { data: live } = await supabase
@@ -382,7 +386,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       .gte('gathering_time', new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString())
       .lte('gathering_time', new Date(now.getTime() + 2 * 60 * 60 * 1000).toISOString())
       .order('gathering_time', { ascending: true });
-    if (live) setLiveGatherings(live as Gathering[]);
+    if (live) setLiveGatherings((live as Gathering[]).filter(forMyShift));
   }
 
   async function loadRegistrations() {
@@ -898,23 +902,6 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
             <p className="text-sm text-muted-foreground mt-1">سجّل في ملعبك ليصلك إشعار عند وجود تجمع</p>
           </CardContent>
         </Card>
-      )}
-
-      {/* إعدادات الإشعارات القديمة (Web Push/VAPID) للويب فقط؛ في التطبيق الأصلي التفعيل من بطاقة «فعّل تنبيه الكورة» أعلى الصفحة */}
-      {!isNativeApp() && (
-      <Accordion type="single" collapsible className="w-full">
-        <AccordionItem value="push-settings" className="border rounded-xl">
-          <AccordionTrigger className="px-4 py-3 hover:no-underline">
-            <div className="flex items-center gap-2">
-              <Smartphone className="w-5 h-5 text-primary" />
-              <span className="font-medium">إشعارات الجوال الفورية</span>
-            </div>
-          </AccordionTrigger>
-          <AccordionContent className="px-4 pb-4">
-            <FootballPushSettings shiftGroup={selectedGroup} />
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
       )}
 
       {/* Shift Info Banner */}

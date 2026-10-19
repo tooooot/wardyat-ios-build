@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Bell, Timer, Wallet, ShieldCheck, CalendarDays, HelpCircle, ChevronLeft, Download, MessageCircle, Settings, FileText, BookOpen } from 'lucide-react';
+import { Bell, Timer, Wallet, ShieldCheck, CalendarDays, HelpCircle, ChevronLeft, MessageCircle, Settings, FileText, BookOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageToggle } from './LanguageToggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { isNativeApp } from '@/utils/capacitorPush';
 import { LoginPage } from './LoginPage';
 import { useFootballPush } from '@/hooks/useFootballPush';
 
-type Page = 'reminders' | 'countdowns' | 'events' | 'legend' | 'install' | 'contact' | 'sowalif' | 'payperiod' | 'payrolladmin' | 'football' | 'books' | 'adminhub';
+type Page = 'reminders' | 'countdowns' | 'events' | 'legend' | 'contact' | 'sowalif' | 'payperiod' | 'payrolladmin' | 'football' | 'books' | 'adminhub';
 
 interface MorePageProps {
   onNavigate: (page: Page) => void;
@@ -50,7 +49,6 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { id: 'events', title: 'أحداثي', description: 'إجازاتي ومناسباتي التي أضفتها', icon: CalendarDays, color: 'text-green-500', bgColor: 'bg-green-500/10' },
       { id: 'books', title: 'جرعة', description: 'مقاطع قصيرة من الكتب والمعرفة', icon: BookOpen, color: 'text-red-500', bgColor: 'bg-red-500/10' },
       { id: 'sowalif', title: 'سوالف', description: 'دردشة عامة مع زملاء الدوام', icon: MessageCircle, color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
-      { id: 'install', title: 'تثبيت التطبيق', description: 'ثبّت التطبيق على جهازك للوصول السريع', icon: Download, color: 'text-emerald-500', bgColor: 'bg-emerald-500/10' },
     ],
   },
   {
@@ -76,7 +74,6 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
   const roleLabel = isAdmin ? 'مدير' : roles.some((r) => r.role === 'lead_captain') ? 'كابتن رئيسي' : roles.some((r) => r.role === 'captain') ? 'كابتن وردية' : roles.some((r) => r.role === 'moderator') ? 'مُدخِل بيانات' : 'موظف';
 
   const visible = (it: Item) =>
-    !(it.id === 'install' && isNativeApp()) &&
     !(it.id === 'sowalif' && !SOWALIF_ENABLED) &&
     !(it.id === 'payrolladmin' && !canEnterData) &&
     !(it.id === 'adminhub' && !isAdmin) &&

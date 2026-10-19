@@ -292,8 +292,23 @@ function HolidaysSection() {
     if (error) { toast.error('تعذّر الحذف'); return; }
     void load();
   };
+  const shiftYear = (d: string, n: number) => `${Number(d.slice(0, 4)) + n}${d.slice(4)}`;
+  const copyYear = async () => {
+    const from = window.prompt('انسخ عطل أي سنة؟ (مثال 2026)', String(new Date().getFullYear()));
+    const y = Number(from);
+    if (!y) return;
+    const { data } = await db.from('public_holidays').select('title, start_date, end_date, type').gte('start_date', `${y}-01-01`).lte('start_date', `${y}-12-31`);
+    const rows = ((data ?? []) as { title: string; start_date: string; end_date: string; type: string }[])
+      .map((h) => ({ title: h.title, start_date: shiftYear(h.start_date, 1), end_date: shiftYear(h.end_date, 1), type: h.type, is_active: true }));
+    if (!rows.length) { toast.error(`لا عطل في ${y}`); return; }
+    if (!window.confirm(`نسخ ${rows.length} عطلة إلى ${y + 1}؟ راجع التواريخ بعدها (الأعياد الهجرية تتغيّر).`)) return;
+    const { error } = await db.from('public_holidays').insert(rows);
+    if (error) { toast.error('تعذّر النسخ'); return; }
+    toast.success(`نُسخت ${rows.length} عطلة`); void load();
+  };
   return (
     <>
+      <Button variant="outline" size="sm" data-testid="holiday-copy" onClick={copyYear}>نسخ عطل سنة إلى السنة التالية</Button>
       <p className="text-xs text-muted-foreground">تظهر لكل المستخدمين في تقويمهم ومعامل العطل.</p>
       {list.map((h) => (
         <div key={h.id} className="flex items-center justify-between rounded-lg border border-border p-2 text-sm">
@@ -307,6 +322,32 @@ function HolidaysSection() {
         <Input type="date" aria-label="إلى" value={end} onChange={(e) => setEnd(e.target.value)} />
         <Button className="col-span-2" data-testid="holiday-add" disabled={!title.trim() || !start} onClick={add}>إضافة عطلة</Button>
       </div>
+    </>
+  );
+}
+
+function ShiftOffsetsSection() {
+  const [rows, setRows] = useState<{ id: string; group_name: string; offset_days: number }[]>([]);
+  const load = useCallback(async () => {
+    const { data } = await db.from('shift_settings').select('id, group_name, offset_days').order('group_name');
+    setRows((data ?? []) as { id: string; group_name: string; offset_days: number }[]);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const save = async (r: { id: string; offset_days: number }) => {
+    const { error } = await db.from('shift_settings').update({ offset_days: r.offset_days }).eq('id', r.id);
+    if (error) toast.error('تعذّر الحفظ'); else toast.success('حُفظ');
+  };
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">إزاحة بداية دورة كل مجموعة بالأيام. تغيير خاطئ يغيّر جداول كل المستخدمين.</p>
+      {rows.map((r) => (
+        <div key={r.id} className="flex items-center gap-2 text-sm">
+          <span className="w-20">مجموعة {r.group_name}</span>
+          <Input type="number" className="w-24" value={r.offset_days}
+            onChange={(e) => setRows((p) => p.map((x) => x.id === r.id ? { ...x, offset_days: Number(e.target.value) } : x))} />
+          <Button size="sm" variant="outline" onClick={() => save(r)}>حفظ</Button>
+        </div>
+      ))}
     </>
   );
 }
@@ -325,6 +366,7 @@ export function AdminHub({ onBack }: { onBack: () => void }) {
       <Section id="fields" title="الملاعب"><FieldsSection /></Section>
       <Section id="rules" title="نوافذ الفراغ وتنبيهات الكابتن"><RulesSection /></Section>
       <Section id="recurring" title="التجمّع اليومي المتكرر"><RecurringSection /></Section>
+      <Section id="shifts" title="إزاحة دورة الورديات"><ShiftOffsetsSection /></Section>
       <Section id="holidays" title="العطل الرسمية للجميع"><HolidaysSection /></Section>
     </div>
   );

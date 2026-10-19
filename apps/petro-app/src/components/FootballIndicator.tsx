@@ -53,6 +53,8 @@ export function FootballIndicator({ selectedGroup, onClick }: FootballIndicatorP
       
       // Filter to only show gatherings within 2-hour window
       const validGatherings = gatherings.filter(g => {
+        const sg = (g as { shift_group?: string | null }).shift_group;
+        if (sg && sg !== selectedGroup) return false;
         const playTime = new Date(g.gathering_time);
         const twoHoursBefore = new Date(playTime.getTime() - 2 * 60 * 60 * 1000);
         return now >= twoHoursBefore && now < playTime;
