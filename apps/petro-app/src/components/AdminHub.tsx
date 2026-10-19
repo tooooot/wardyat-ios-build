@@ -1,0 +1,331 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { TeamManager } from '@/components/TeamManager';
+
+// القاعدة تسمح للمدير وحده بكل ما هنا (RLS + دوال admin_*)؛ الواجهة لا تُظهر الصفحة لغيره.
+const db = supabase as any;
+
+interface Field { id: string; name: string; requires_housing: boolean }
+interface Player { user_id: string; display_name: string | null; email: string; provider: string | null; shift_group: string | null; lives_in_housing: boolean; banned: boolean; has_push: boolean; field_ids: string[]; last_active: string }
+interface Gathering { id: string; field_id: string; gathering_time: string; status: string; shift_group: string | null; announced_at: string | null; max_players: number | null }
+interface Holiday { id: string; title: string; start_date: string; end_date: string; is_active: boolean | null }
+
+const WINDOWS: { key: string; label: string; def: [number, number] }[] = [
+  { key: 'morning8', label: 'صباح 8 ساعات (6–14)', def: [17, 22] },
+  { key: 'afternoon8', label: 'عصر 8 ساعات (14–22)', def: [8, 13] },
+  { key: 'night8', label: 'ليل 8 ساعات (22–6)', def: [15, 20] },
+  { key: 'day12', label: 'نهار 12 ساعة (6–18)', def: [19.5, 22.5] },
+  { key: 'night12', label: 'ليل 12 ساعة (18–6)', def: [13, 16] },
+  { key: 'off', label: 'يوم الراحة', def: [15, 24] },
+];
+const DAYS: [string, string][] = [['sunday', 'الأحد'], ['monday', 'الاثنين'], ['tuesday', 'الثلاثاء'], ['wednesday', 'الأربعاء'], ['thursday', 'الخميس'], ['friday', 'الجمعة'], ['saturday', 'السبت']];
+const fmt = (iso: string) => new Date(iso).toLocaleString('ar-SA', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
+
+function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div data-testid={`admin-sec-${id}`} className="rounded-2xl border border-border bg-card">
+      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-right">
+        <span className="font-bold text-foreground">{title}</span>
+        <span className="text-xs text-muted-foreground">{open ? 'إخفاء' : 'فتح'}</span>
+      </button>
+      {open && <div className="space-y-3 border-t border-border p-4">{children}</div>}
+    </div>
+  );
+}
+
+// ───────── الملاعب ─────────
+function FieldsSection() {
+  const [fields, setFields] = useState<Field[]>([]);
+  const [name, setName] = useState('');
+  const [housing, setHousing] = useState(false);
+  const load = useCallback(async () => {
+    const { data } = await db.from('football_fields').select('id, name, requires_housing').order('created_at');
+    setFields((data ?? []) as Field[]);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const add = async () => {
+    const { error } = await db.from('football_fields').insert({ name: name.trim(), requires_housing: housing });
+    if (error) { toast.error('تعذّر إضافة الملعب'); return; }
+    setName(''); setHousing(false); toast.success('أُضيف الملعب'); void load();
+  };
+  const save = async (f: Field, patch: Partial<Field>) => {
+    const { error } = await db.from('football_fields').update(patch).eq('id', f.id);
+    if (error) { toast.error('تعذّر الحفظ'); return; }
+    void load();
+  };
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">«للسكن» = لا يصل التنبيه إلا لساكني سكن الشركة.</p>
+      {fields.map((f) => (
+        <div key={f.id} className="flex items-center gap-2">
+          <Input defaultValue={f.name} aria-label="اسم الملعب" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== f.name) void save(f, { name: v }); }} />
+          <label className="flex shrink-0 items-center gap-1 text-xs">
+            <input type="checkbox" checked={f.requires_housing} onChange={(e) => void save(f, { requires_housing: e.target.checked })} /> للسكن
+          </label>
+        </div>
+      ))}
+      <div className="flex items-center gap-2 border-t border-border pt-3">
+        <Input data-testid="field-new-name" placeholder="ملعب جديد" value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="flex shrink-0 items-center gap-1 text-xs"><input type="checkbox" checked={housing} onChange={(e) => setHousing(e.target.checked)} /> للسكن</label>
+        <Button size="sm" disabled={!name.trim()} data-testid="field-add" onClick={add}>إضافة</Button>
+      </div>
+    </>
+  );
+}
+
+// ───────── القواعد: نوافذ الفراغ + عتبة تنبيه الكابتن (football_rules.rules) ─────────
+function RulesSection() {
+  const [rules, setRules] = useState<Record<string, any>>({});
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  useEffect(() => {
+    db.from('football_rules').select('rules').eq('id', 'default').maybeSingle().then(({ data }: any) => {
+      const r = (data?.rules ?? {}) as Record<string, any>;
+      setRules(r);
+      const d: Record<string, string> = {};
+      for (const w of WINDOWS) { const v = r[w.key] ?? w.def; d[`${w.key}.0`] = String(v[0]); d[`${w.key}.1`] = String(v[1]); }
+      d.threshold = String(r.captain_alert_threshold ?? 10); d.from = String(r.captain_alert_from ?? 8); d.to = String(r.captain_alert_to ?? 22);
+      setDraft(d);
+    });
+  }, []);
+  const set = (k: string, v: string) => setDraft((d) => ({ ...d, [k]: v }));
+  const save = async () => {
+    const next: Record<string, any> = { ...rules };
+    for (const w of WINDOWS) {
+      const a = parseFloat(draft[`${w.key}.0`]), b = parseFloat(draft[`${w.key}.1`]);
+      if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b > 24 || a >= b) { toast.error(`نافذة غير صحيحة: ${w.label}`); return; }
+      next[w.key] = [a, b];
+    }
+    const th = parseInt(draft.threshold, 10), fr = parseInt(draft.from, 10), to = parseInt(draft.to, 10);
+    if (!(th >= 1 && th <= 100) || !(fr >= 0 && to <= 24 && fr < to)) { toast.error('عتبة أو ساعات تنبيه الكابتن غير صحيحة'); return; }
+    next.captain_alert_threshold = th; next.captain_alert_from = fr; next.captain_alert_to = to;
+    const { error } = await db.from('football_rules').update({ rules: next, updated_at: new Date().toISOString() }).eq('id', 'default');
+    if (error) { toast.error('تعذّر الحفظ'); return; }
+    setRules(next); toast.success('حُفظت القواعد');
+  };
+  return (
+    <>
+      <p className="text-xs text-muted-foreground leading-relaxed">نافذة الفراغ = الساعات (بتوقيت الرياض، 0–24) التي يُعدّ فيها صاحب هذه الوردية متاحاً للعب في يوم ورديته. التنبيه لا يصل إلا داخل نافذته.</p>
+      {WINDOWS.map((w) => (
+        <div key={w.key} className="flex items-center justify-between gap-2 text-sm">
+          <span className="flex-1">{w.label}</span>
+          <Input className="w-16" type="number" step="0.5" aria-label={`${w.label} من`} value={draft[`${w.key}.0`] ?? ''} onChange={(e) => set(`${w.key}.0`, e.target.value)} />
+          <span>إلى</span>
+          <Input className="w-16" type="number" step="0.5" aria-label={`${w.label} إلى`} value={draft[`${w.key}.1`] ?? ''} onChange={(e) => set(`${w.key}.1`, e.target.value)} />
+        </div>
+      ))}
+      <div className="space-y-2 border-t border-border pt-3">
+        <div className="text-xs font-semibold text-muted-foreground">تنبيهات الكابتن</div>
+        <label className="flex items-center justify-between text-sm">أقل عدد متاحين لتنبيه «فرصة تجمّع»<Input className="w-20" type="number" aria-label="عتبة التنبيه" value={draft.threshold ?? ''} onChange={(e) => set('threshold', e.target.value)} /></label>
+        <label className="flex items-center justify-between text-sm">يُرسل من الساعة<Input className="w-20" type="number" aria-label="من الساعة" value={draft.from ?? ''} onChange={(e) => set('from', e.target.value)} /></label>
+        <label className="flex items-center justify-between text-sm">إلى الساعة<Input className="w-20" type="number" aria-label="إلى الساعة" value={draft.to ?? ''} onChange={(e) => set('to', e.target.value)} /></label>
+      </div>
+      <Button data-testid="rules-save" className="w-full" onClick={save}>حفظ القواعد</Button>
+    </>
+  );
+}
+
+// ───────── التجمّع المتكرر (football_settings) ─────────
+interface Setting { id: string; field_id: string; play_time: string; reminder_minutes: number; is_active: boolean; notification_days: string[] }
+function RecurringSection() {
+  const [fields, setFields] = useState<Field[]>([]);
+  const [rows, setRows] = useState<Setting[]>([]);
+  const load = useCallback(async () => {
+    const [f, s] = await Promise.all([db.from('football_fields').select('id, name, requires_housing'), db.from('football_settings').select('*')]);
+    setFields((f.data ?? []) as Field[]); setRows((s.data ?? []) as Setting[]);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const upsert = async (fieldId: string, patch: Partial<Setting>) => {
+    const cur = rows.find((r) => r.field_id === fieldId);
+    const { error } = cur
+      ? await db.from('football_settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', cur.id)
+      : await db.from('football_settings').insert({ field_id: fieldId, play_time: '16:00', reminder_minutes: 120, is_active: false, notification_days: DAYS.map((d) => d[0]), ...patch });
+    if (error) { toast.error('تعذّر الحفظ'); return; }
+    void load();
+  };
+  return (
+    <>
+      <p className="text-xs text-muted-foreground leading-relaxed">تجمّع يومي تلقائي: قبل وقت اللعب بالمدة المحددة يُنشئ النظام التجمّع (لكل المجموعات) وينبّه المتاحين وقتها، في الأيام المختارة.</p>
+      {fields.map((f) => {
+        const s = rows.find((r) => r.field_id === f.id);
+        return (
+          <div key={f.id} className="space-y-2 rounded-xl border border-border p-3">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-sm">{f.name}</span>
+              <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!s?.is_active} onChange={(e) => void upsert(f.id, { is_active: e.target.checked })} /> مفعّل</label>
+            </div>
+            {s && (
+              <>
+                <div className="flex items-center gap-2 text-sm">
+                  <span>وقت اللعب</span>
+                  <Input className="w-28" type="time" aria-label="وقت اللعب" defaultValue={String(s.play_time).slice(0, 5)} onBlur={(e) => { if (e.target.value) void upsert(f.id, { play_time: e.target.value }); }} />
+                  <span>التنبيه قبله بـ</span>
+                  <Input className="w-16" type="number" aria-label="دقائق قبل" defaultValue={s.reminder_minutes} onBlur={(e) => { const v = parseInt(e.target.value, 10); if (v >= 5 && v <= 600) void upsert(f.id, { reminder_minutes: v }); }} />
+                  <span>د</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {DAYS.map(([k, label]) => (
+                    <label key={k} className="flex items-center gap-1 text-xs">
+                      <input type="checkbox" checked={s.notification_days.includes(k)} onChange={(e) => void upsert(f.id, { notification_days: e.target.checked ? [...s.notification_days, k] : s.notification_days.filter((x) => x !== k) })} />{label}
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+// ───────── اللاعبون ─────────
+function PlayersSection() {
+  const [players, setPlayers] = useState<Player[] | null>(null);
+  const [fields, setFields] = useState<Field[]>([]);
+  const load = useCallback(async () => {
+    const [p, f] = await Promise.all([db.rpc('admin_players'), db.from('football_fields').select('id, name, requires_housing')]);
+    setPlayers(p.error ? [] : ((p.data ?? []) as Player[])); setFields((f.data ?? []) as Field[]);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const stats = useMemo(() => {
+    const ps = players ?? [];
+    const byGroup: Record<string, number> = { A: 0, B: 0, C: 0, D: 0, '—': 0 };
+    ps.forEach((p) => { byGroup[p.shift_group ?? '—'] = (byGroup[p.shift_group ?? '—'] ?? 0) + 1; });
+    return { total: ps.length, push: ps.filter((p) => p.has_push).length, subscribed: ps.filter((p) => p.field_ids.length > 0).length, byGroup };
+  }, [players]);
+  const ban = async (p: Player) => {
+    if (!window.confirm(p.banned ? 'رفع الحظر عن هذا اللاعب؟' : 'حظر هذا اللاعب من الكورة؟ تُمسح اشتراكاته ورموز تنبيهاته.')) return;
+    const { error } = await db.rpc('admin_set_banned', { _uid: p.user_id, _banned: !p.banned });
+    if (error) { toast.error('تعذّر التنفيذ'); return; }
+    void load();
+  };
+  if (players === null) return <div className="text-sm text-muted-foreground">جارٍ التحميل…</div>;
+  return (
+    <>
+      <div data-testid="players-stats" className="grid grid-cols-3 gap-2 text-center text-xs">
+        <div className="rounded-lg border border-border p-2"><div className="text-lg font-bold">{stats.total}</div>حسابات</div>
+        <div className="rounded-lg border border-border p-2"><div className="text-lg font-bold">{stats.subscribed}</div>مشتركون</div>
+        <div className="rounded-lg border border-border p-2"><div className="text-lg font-bold">{stats.push}</div>تنبيهات مفعّلة</div>
+      </div>
+      <div className="text-xs text-muted-foreground">المجموعات: {Object.entries(stats.byGroup).map(([g, n]) => `${g}: ${n}`).join(' — ')}</div>
+      {players.map((p) => (
+        <div key={p.user_id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-2">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold">{p.display_name || '—'} {p.banned && <span className="text-destructive">(محظور)</span>}</div>
+            <div dir="ltr" className="truncate text-right text-[11px] text-muted-foreground">{p.email}</div>
+            <div className="text-[11px] text-muted-foreground">
+              {p.shift_group ? `مجموعة ${p.shift_group}` : 'بلا مجموعة'}{p.lives_in_housing ? ' — سكن' : ''} — {p.has_push ? 'تنبيهات ✓' : 'بلا تنبيهات'}
+              {p.field_ids.length ? ` — ${p.field_ids.map((id) => fields.find((f) => f.id === id)?.name ?? '').filter(Boolean).join('، ')}` : ''}
+            </div>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => ban(p)}>{p.banned ? 'رفع الحظر' : 'حظر'}</Button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+// ───────── نتائج التجمّعات ─────────
+function ResultsSection() {
+  const [fields, setFields] = useState<Field[]>([]);
+  const [list, setList] = useState<Gathering[]>([]);
+  const [res, setRes] = useState<Record<string, { player_name: string; kind: string }[]>>({});
+  useEffect(() => {
+    Promise.all([
+      db.from('football_fields').select('id, name, requires_housing'),
+      db.from('football_gatherings').select('id, field_id, gathering_time, status, shift_group, announced_at, max_players').order('gathering_time', { ascending: false }).limit(10),
+    ]).then(([f, g]) => { setFields((f.data ?? []) as Field[]); setList((g.data ?? []) as Gathering[]); });
+  }, []);
+  const show = async (g: Gathering) => {
+    const { data, error } = await db.rpc('admin_gathering_results', { _gid: g.id });
+    if (error) { toast.error('تعذّر جلب النتائج'); return; }
+    setRes((r) => ({ ...r, [g.id]: (data ?? []) as { player_name: string; kind: string }[] }));
+  };
+  const LABEL: Record<string, string> = { joined: 'انضمّ', coming: 'في الطريق', arrived: 'وصل', cant: 'اعتذر' };
+  if (!list.length) return <div className="text-sm text-muted-foreground">لا توجد تجمّعات بعد.</div>;
+  return (
+    <>
+      {list.map((g) => (
+        <div key={g.id} className="space-y-1 rounded-xl border border-border p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-sm">
+              <div className="font-semibold">{fields.find((f) => f.id === g.field_id)?.name} — {g.shift_group ? `مجموعة ${g.shift_group}` : 'كل المجموعات'}</div>
+              <div className="text-xs text-muted-foreground">{fmt(g.gathering_time)} — {g.status === 'active' ? 'نشط' : g.status === 'cancelled' ? 'ملغى' : 'منتهٍ'}{g.announced_at ? ' — أُرسل التنبيه' : ''}</div>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => show(g)}>النتائج</Button>
+          </div>
+          {res[g.id] && (
+            res[g.id].length === 0 ? <div className="text-xs text-muted-foreground">لم يردّ أحد بعد.</div> : (
+              <ul className="text-xs">{res[g.id].map((r, i) => <li key={i}>{r.player_name} — {LABEL[r.kind] ?? r.kind}</li>)}</ul>
+            )
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+// ───────── العطل الرسمية للجميع ─────────
+function HolidaysSection() {
+  const [list, setList] = useState<Holiday[]>([]);
+  const [title, setTitle] = useState('');
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const load = useCallback(async () => {
+    const { data } = await db.from('public_holidays').select('id, title, start_date, end_date, is_active').order('start_date', { ascending: false }).limit(30);
+    setList((data ?? []) as Holiday[]);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const add = async () => {
+    const { error } = await db.from('public_holidays').insert({ title: title.trim(), start_date: start, end_date: end || start, type: 'national', is_active: true });
+    if (error) { toast.error('تعذّر الإضافة'); return; }
+    setTitle(''); setStart(''); setEnd(''); toast.success('أُضيفت العطلة لكل المستخدمين'); void load();
+  };
+  const remove = async (h: Holiday) => {
+    if (!window.confirm(`حذف «${h.title}»؟`)) return;
+    const { error } = await db.from('public_holidays').delete().eq('id', h.id);
+    if (error) { toast.error('تعذّر الحذف'); return; }
+    void load();
+  };
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">تظهر لكل المستخدمين في تقويمهم ومعامل العطل.</p>
+      {list.map((h) => (
+        <div key={h.id} className="flex items-center justify-between rounded-lg border border-border p-2 text-sm">
+          <span>{h.title} — {h.start_date}{h.end_date !== h.start_date ? ` → ${h.end_date}` : ''}</span>
+          <button onClick={() => remove(h)} className="text-xs text-destructive">حذف</button>
+        </div>
+      ))}
+      <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
+        <Input className="col-span-2" data-testid="holiday-title" placeholder="اسم العطلة" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Input type="date" aria-label="من" value={start} onChange={(e) => setStart(e.target.value)} />
+        <Input type="date" aria-label="إلى" value={end} onChange={(e) => setEnd(e.target.value)} />
+        <Button className="col-span-2" data-testid="holiday-add" disabled={!title.trim() || !start} onClick={add}>إضافة عطلة</Button>
+      </div>
+    </>
+  );
+}
+
+/** صفحة «الإدارة» الموحّدة — للمدير فقط. كل قسم يعمل على القاعدة مباشرة بصلاحية المدير. */
+export function AdminHub({ onBack }: { onBack: () => void }) {
+  return (
+    <div data-testid="admin-hub" dir="rtl" className="space-y-3">
+      <button onClick={onBack} className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
+        <ChevronRight className="h-4 w-4" /><span className="text-sm">رجوع</span>
+      </button>
+      <h1 className="text-xl font-bold text-foreground">🛡️ الإدارة</h1>
+      <Section id="team" title="الفريق والأدوار (مدير، كابتن رئيسي، كباتن الورديات)"><TeamManager /></Section>
+      <Section id="players" title="اللاعبون والإحصائيات"><PlayersSection /></Section>
+      <Section id="results" title="نتائج التجمّعات"><ResultsSection /></Section>
+      <Section id="fields" title="الملاعب"><FieldsSection /></Section>
+      <Section id="rules" title="نوافذ الفراغ وتنبيهات الكابتن"><RulesSection /></Section>
+      <Section id="recurring" title="التجمّع اليومي المتكرر"><RecurringSection /></Section>
+      <Section id="holidays" title="العطل الرسمية للجميع"><HolidaysSection /></Section>
+    </div>
+  );
+}

@@ -6,3 +6,6 @@ keys/
 DD/
 build/
 xcuserdata/
+apps/petro-app/android/app/google-services.json
+apps/petro-app/android/app/build/
+apps/petro-app/android/.gradle/

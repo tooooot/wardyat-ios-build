@@ -1,0 +1,97 @@
+{
+  "app": {
+    "name": "ورديات بترورابغ",
+    "tagline": "جداول الورديات والعطل الرسمية"
+  },
+  "nav": {
+    "home": "الدوام",
+    "books": "جرعة",
+    "sowalif": "سوالف",
+    "football": "كورة",
+    "countdowns": "العداد",
+    "pay": "كعب الشيك",
+    "more": "المزيد"
+  },
+  "home": {
+    "today": "اليوم",
+    "shift": "الوردية",
+    "morning": "صباحية",
+    "afternoon": "عصرية",
+    "night": "ليلية",
+    "off": "راحة",
+    "schoolHolidays": "إجازات المدارس",
+    "show": "إظهار",
+    "hide": "إخفاء",
+    "selectGroup": "اختر مجموعتك"
+  },
+  "calendar": {
+    "today": "اليوم",
+    "events": "الأحداث",
+    "noEvents": "لا توجد أحداث في هذا اليوم",
+    "shift": "الوردية",
+    "addEvent": "إضافة حدث"
+  },
+  "countdowns": {
+    "title": "العداد",
+    "thisMonth": "هذا الشهر",
+    "next90": "خلال 90 يوم",
+    "nextYear": "السنة القادمة",
+    "all": "الكل",
+    "noEvents": "لا توجد أحداث قادمة في هذه الفترة",
+    "tryWider": "جرّب توسيع نطاق الفلتر أعلاه",
+    "categories": {
+      "salary": "الرواتب",
+      "national": "أعياد وطنية",
+      "religious": "أعياد دينية",
+      "school": "المدارس",
+      "citizen": "حساب المواطن",
+      "personal": "شخصية"
+    },
+    "salaryNext": "الراتب القادم",
+    "startOf": "بداية",
+    "endOf": "نهاية",
+    "day": "يوم",
+    "upcomingCount": "{{count}} حدث قادم"
+  },
+  "books": {
+    "channel": "القناة",
+    "save": "حفظ",
+    "saved": "محفوظ",
+    "youtube": "يوتيوب",
+    "share": "مشاركة",
+    "tapToUnmute": "اضغط لتفعيل الصوت",
+    "noVideos": "لا توجد فيديوهات حالياً.",
+    "willUpdate": "سيتم تحديث القائمة قريباً."
+  },
+  "sowalif": {
+    "title": "سوالف",
+    "send": "إرسال",
+    "writeMessage": "اكتب رسالة...",
+    "name": "الاسم",
+    "anonymous": "مجهول",
+    "messages": "الرسائل"
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "language": "اللغة",
+    "theme": "السمة",
+    "themeDark": "داكن",
+    "themeLight": "فاتح",
+    "themeSystem": "النظام",
+    "notifications": "الإشعارات",
+    "save": "حفظ",
+    "cancel": "إلغاء"
+  },
+  "common": {
+    "loading": "جاري التحميل...",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "delete": "حذف",
+    "edit": "تعديل",
+    "close": "إغلاق",
+    "back": "رجوع",
+    "next": "التالي",
+    "yes": "نعم",
+    "no": "لا"
+  }
+}

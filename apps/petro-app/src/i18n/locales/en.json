@@ -1,0 +1,97 @@
+{
+  "app": {
+    "name": "Petro Rabigh Shifts",
+    "tagline": "Shift schedules and official holidays"
+  },
+  "nav": {
+    "home": "Shifts",
+    "books": "Daily Dose",
+    "sowalif": "Chat",
+    "football": "Football",
+    "countdowns": "Countdown",
+    "pay": "Pay stub",
+    "more": "More"
+  },
+  "home": {
+    "today": "Today",
+    "shift": "Shift",
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "night": "Night",
+    "off": "Off",
+    "schoolHolidays": "School holidays",
+    "show": "Show",
+    "hide": "Hide",
+    "selectGroup": "Select your group"
+  },
+  "calendar": {
+    "today": "Today",
+    "events": "Events",
+    "noEvents": "No events on this day",
+    "shift": "Shift",
+    "addEvent": "Add event"
+  },
+  "countdowns": {
+    "title": "Countdown",
+    "thisMonth": "This month",
+    "next90": "Next 90 days",
+    "nextYear": "Next year",
+    "all": "All",
+    "noEvents": "No upcoming events in this range",
+    "tryWider": "Try a wider filter above",
+    "categories": {
+      "salary": "Salary",
+      "national": "National holidays",
+      "religious": "Religious holidays",
+      "school": "Schools",
+      "citizen": "Citizen Account",
+      "personal": "Personal"
+    },
+    "salaryNext": "Next salary",
+    "startOf": "Start of",
+    "endOf": "End of",
+    "day": "days",
+    "upcomingCount": "{{count}} upcoming"
+  },
+  "books": {
+    "channel": "Channel",
+    "save": "Save",
+    "saved": "Saved",
+    "youtube": "YouTube",
+    "share": "Share",
+    "tapToUnmute": "Tap to unmute",
+    "noVideos": "No videos available.",
+    "willUpdate": "The list will be updated soon."
+  },
+  "sowalif": {
+    "title": "Chat",
+    "send": "Send",
+    "writeMessage": "Write a message...",
+    "name": "Name",
+    "anonymous": "Anonymous",
+    "messages": "Messages"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "theme": "Theme",
+    "themeDark": "Dark",
+    "themeLight": "Light",
+    "themeSystem": "System",
+    "notifications": "Notifications",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "common": {
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "back": "Back",
+    "next": "Next",
+    "yes": "Yes",
+    "no": "No"
+  }
+}

@@ -1,0 +1,80 @@
+name: Android → signed APK (Petro)
+
+# يبني تطبيق بترو لأندرويد على GitHub (لا على السيرفر المشترك) ويوقّعه بمفتاح الرفع.
+# أسرار المستودع: ANDROID_KEYSTORE_B64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, ANDROID_GOOGLE_SERVICES_B64
+# متغيّرات المستودع (عامة أصلاً داخل التطبيق): VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_SUPABASE_PROJECT_ID, VITE_GOOGLE_WEB_CLIENT_ID, VITE_GOOGLE_IOS_CLIENT_ID
+on:
+  workflow_dispatch:
+    inputs:
+      bundle:
+        description: 'ابنِ أيضاً حزمة AAB لرفعها إلى Google Play'
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/petro-app
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SUPABASE_PROJECT_ID: ${{ vars.VITE_SUPABASE_PROJECT_ID }}
+      VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.VITE_GOOGLE_WEB_CLIENT_ID }}
+      VITE_GOOGLE_IOS_CLIENT_ID: ${{ vars.VITE_GOOGLE_IOS_CLIENT_ID }}
+      PETRO_KEYSTORE_PROPS: ${{ runner.temp }}/keystore.properties
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/petro-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck-free web build
+        run: npx vite build
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+      - name: Install signing material
+        run: |
+          echo "${{ secrets.ANDROID_GOOGLE_SERVICES_B64 }}" | base64 -d > android/app/google-services.json
+          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/petro-upload.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/petro-upload.jks"
+            echo "storePassword=${{ secrets.ANDROID_STORE_PASSWORD }}"
+            echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}"
+            echo "keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}"
+          } > "$PETRO_KEYSTORE_PROPS"
+      - name: Build signed APK
+        working-directory: apps/petro-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+      - name: Build AAB (optional)
+        if: ${{ inputs.bundle }}
+        working-directory: apps/petro-app/android
+        run: ./gradlew :app:bundleRelease --no-daemon
+      - name: Show APK signature + manifest facts
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E "SHA-1|SHA-256" | head -2
+          "$BT/aapt" dump badging "$APK" | grep -E "^package:|USE_FULL_SCREEN"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: petro-apk
+          path: |
+            apps/petro-app/android/app/build/outputs/apk/release/app-release.apk
+            apps/petro-app/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/petro-upload.jks" "$PETRO_KEYSTORE_PROPS" android/app/google-services.json

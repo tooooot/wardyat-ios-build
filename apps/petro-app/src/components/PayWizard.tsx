@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { Input } from '@/components/ui/input';
+import { PaySettings, HoursSystem } from '@/utils/payPeriod';
+
+interface Props {
+  settings: PaySettings;
+  onUpdate: (patch: Partial<PaySettings>) => void;
+  onDone: () => void;
+}
+
+type Step = {
+  id: string;
+  q: string;
+  why: string;
+  kind: 'hours' | 'number' | 'yesno';
+  field: keyof PaySettings;
+  unit?: string;
+  /** الجواب «نعم» يعني تعطيل الحقل */
+  invert?: boolean;
+};
+
+const STEPS: Step[] = [
+  { id: 'hours', q: 'ما نظام دوامك؟', why: '٨ ساعات: الأوفرتايم ×١٫٥ · ١٢ ساعة: الأوفرتايم بساعته', kind: 'hours', field: 'hoursSystem' },
+  { id: 'basic', q: 'كم البيسك سالاري؟', why: 'منه تُحسب البدلات وسعر الساعة والخصومات', kind: 'number', field: 'basicSalary', unit: 'ريال / شهر' },
+  { id: 'grade', q: 'ما درجتك (القريد كود)؟', why: 'تحدد بدل الشيفت', kind: 'number', field: 'grade' },
+  { id: 'housing', q: 'هل تسكن في سكن الشركة؟', why: 'إن كنت ساكناً لا يُحسب لك بدل السكن', kind: 'yesno', field: 'livesInHousing' },
+  { id: 'loan', q: 'هل عليك هوم لون؟', why: 'يُخصم من راتبك كل شهر', kind: 'yesno', field: 'homeLoan' },
+  { id: 'car', q: 'هل عندك سيارة من الشركة؟', why: 'من عنده سيارة لا يُحسب له بدل المواصلات', kind: 'yesno', field: 'allowTransport', invert: true },
+  { id: 'security', q: 'هل تعمل في الأمن (سيكيوريتي)؟', why: 'موظفو الأمن لهم بدل خطر', kind: 'yesno', field: 'security' },
+  { id: 'savings', q: 'كم ادخارك الشهري؟', why: 'اتركه فارغاً إن لم يكن لديك', kind: 'number', field: 'savings', unit: 'ريال / شهر' },
+];
+
+/** أسئلة البداية لكعب الشيك: سؤال واحد في كل شاشة، وكل سؤال يمكن تخطّيه */
+export function PayWizard({ settings, onUpdate, onDone }: Props) {
+  const [i, setI] = useState(0);
+  const step = STEPS[i];
+  const last = i === STEPS.length - 1;
+  const next = () => (last ? onDone() : setI(i + 1));
+  const val = settings[step.field];
+
+  return (
+    <div className="space-y-5 rounded-2xl border border-border bg-card p-5" data-testid="pay-wizard">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>سؤال {i + 1} من {STEPS.length}</span>
+        <button onClick={onDone} className="underline" data-testid="wizard-skip-all">تخطّي الكل</button>
+      </div>
+      <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+        <div className="h-full bg-primary transition-all" style={{ width: `${((i + 1) / STEPS.length) * 100}%` }} />
+      </div>
+      <div>
+        <div className="text-lg font-bold">{step.q}</div>
+        <div className="text-xs text-muted-foreground mt-1">{step.why}</div>
+      </div>
+
+      {step.kind === 'hours' && (
+        <div className="flex gap-2">
+          {([8, 12] as HoursSystem[]).map((h) => (
+            <button key={h} data-testid={`wiz-hours-${h}`} onClick={() => { onUpdate({ hoursSystem: h }); next(); }}
+              className={`flex-1 rounded-xl border p-4 text-base font-bold ${settings.hoursSystem === h ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>
+              {h} ساعة
+            </button>
+          ))}
+        </div>
+      )}
+
+      {step.kind === 'number' && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Input type="number" inputMode="decimal" autoFocus data-testid={`wiz-${step.id}`}
+              value={(val as number | null) ?? ''}
+              onChange={(e) => {
+                const v = e.target.value === '' ? null : parseFloat(e.target.value);
+                onUpdate({ [step.field]: step.field === 'grade' && v != null ? Math.round(v) : v } as Partial<PaySettings>);
+              }} />
+            {step.unit && <span className="text-xs text-muted-foreground whitespace-nowrap">{step.unit}</span>}
+          </div>
+          <button data-testid="wiz-next" onClick={next} className="w-full rounded-xl bg-primary py-3 font-bold text-primary-foreground">
+            {last ? 'إنهاء' : 'التالي'}
+          </button>
+        </div>
+      )}
+
+      {step.kind === 'yesno' && (
+        <div className="flex gap-2">
+          {([[true, 'نعم'], [false, 'لا']] as [boolean, string][]).map(([v, label]) => (
+            <button key={label} data-testid={`wiz-${step.id}-${v ? 'yes' : 'no'}`} onClick={() => { onUpdate({ [step.field]: step.invert ? !v : v } as Partial<PaySettings>); next(); }}
+              className="flex-1 rounded-xl border border-border p-4 text-base font-bold active:scale-95">
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="flex justify-between text-sm">
+        <button disabled={i === 0} onClick={() => setI(i - 1)} className="text-muted-foreground disabled:opacity-30">السابق</button>
+        <button onClick={next} className="text-muted-foreground" data-testid="wiz-skip">تخطّي هذا السؤال</button>
+      </div>
+    </div>
+  );
+}

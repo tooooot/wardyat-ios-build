@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ورديات بترو</string>
+    <string name="title_activity_main">ورديات بترو</string>
+    <string name="package_name">net.wardyat.petro</string>
+    <string name="custom_url_scheme">net.wardyat.petro</string>
+    <string name="widget_description">ورديتك واليوم الحالي والأيام المتبقية منها</string>
+    <string name="widget_strip_description">شريط الوردية: اليوم الحالي والمتبقي في سطر واحد</string>
+    <string name="widget_calendar_description">تقويم الشهر كاملاً بألوان ورديتك</string>
+    <string name="widget_name_shift">ورديتي</string>
+    <string name="widget_name_strip">ورديتي (شريط)</string>
+    <string name="widget_name_calendar">تقويم الورديات</string>
+</resources>
