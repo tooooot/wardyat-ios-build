@@ -108,7 +108,9 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
       await SocialLogin.initialize({
         google: { webClientId: GOOGLE_WEB_CLIENT_ID, iOSClientId: GOOGLE_IOS_CLIENT_ID, iOSServerClientId: GOOGLE_WEB_CLIENT_ID, mode: 'online' },
       });
-      const res = await SocialLogin.login({ provider: 'google', options: { scopes: ['email', 'profile'] } });
+      // بلا scopes: الإضافة تمنعها على أندرويد ما لم تُعدَّل MainActivity ("You CANNOT use scopes without modifying the main activity")،
+      // ورمز الهوية (idToken) يحوي البريد والاسم أصلاً.
+      const res = await SocialLogin.login({ provider: 'google', options: {} });
       const idToken = (res.result as { idToken?: string | null }).idToken;
       if (!idToken) throw new Error('لم يصل رمز الدخول من Google');
       const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
