@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">قياس</string>
+    <string name="title_activity_main">قياس</string>
+    <string name="package_name">net.wardyat.qiyas</string>
+    <string name="custom_url_scheme">net.wardyat.qiyas</string>
+</resources>

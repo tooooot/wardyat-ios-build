@@ -9,3 +9,6 @@ xcuserdata/
 apps/petro-app/android/app/google-services.json
 apps/petro-app/android/app/build/
 apps/petro-app/android/.gradle/
+apps/qiyas-app/node_modules/
+apps/qiyas-app/android/app/build/
+apps/qiyas-app/android/.gradle/

@@ -1,0 +1,50 @@
+name: Android → signed AAB (Qiyas)
+
+# أسرار المستودع: QIYAS_KEYSTORE_B64, QIYAS_STORE_PASSWORD, QIYAS_KEY_ALIAS, QIYAS_KEY_PASSWORD
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/qiyas-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+      - name: Install signing material
+        run: |
+          echo "QIYAS_KEYSTORE_PROPS=$RUNNER_TEMP/keystore.properties" >> "$GITHUB_ENV"
+          echo "${{ secrets.QIYAS_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/qiyas-upload.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/qiyas-upload.jks"
+            echo "storePassword=${{ secrets.QIYAS_STORE_PASSWORD }}"
+            echo "keyAlias=${{ secrets.QIYAS_KEY_ALIAS }}"
+            echo "keyPassword=${{ secrets.QIYAS_KEY_PASSWORD }}"
+          } > "$RUNNER_TEMP/keystore.properties"
+      - name: Build signed AAB
+        working-directory: apps/qiyas-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qiyas-aab
+          path: apps/qiyas-app/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 1
+          if-no-files-found: error
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/qiyas-upload.jks" "$QIYAS_KEYSTORE_PROPS"

@@ -1,0 +1,1 @@
+{"name":"qiyas","private":true,"type":"module","dependencies":{"@capacitor/android":"8.5.2","@capacitor/core":"8.5.2","@capacitor/local-notifications":"8.3.1","@capgo/capacitor-social-login":"8.5.19","@capgo/native-purchases":"8.8.1"},"devDependencies":{"@capacitor/cli":"8.5.2"}}

@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- نجمة داخل دفتر -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2.5l2.6,5.6l6.1,0.7l-4.5,4.2l1.2,6l-5.4,-3l-5.4,3l1.2,-6l-4.5,-4.2l6.1,-0.7z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M5,21h14v-1.5h-14z"/>
+</vector>
