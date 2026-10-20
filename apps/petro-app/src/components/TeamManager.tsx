@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
+import { TeamDirectory } from '@/components/TeamDirectory';
 
 type Role = 'admin' | 'moderator' | 'captain' | 'lead_captain';
 interface Holder { email: string; role: Role; active: boolean; fieldId?: string; fieldName?: string; group?: string | null }
@@ -66,10 +67,12 @@ export function TeamManager({ leadMode = false }: { leadMode?: boolean }) {
   };
 
   return (
+    <div className="space-y-3">
+    {!leadMode && <TeamDirectory />}
     <div data-testid="team-manager" className="space-y-3 rounded-xl border border-border bg-card p-4">
-      <h3 className="font-semibold text-foreground">{leadMode ? 'كباتن الورديات' : 'الفريق والصلاحيات'}</h3>
+      <h3 className="font-semibold text-foreground">{leadMode ? 'كباتن الورديات' : 'دعوة شخص لم يسجّل بعد'}</h3>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        اكتب إيميل الشخص (نفس إيميل Google أو Apple الذي يدخل به). يحصل على الدور تلقائياً عند دخوله.
+        اكتب إيميل الشخص (نفس إيميل Google أو Apple الذي يدخل به). يحصل على الدور تلقائياً عند دخوله، ويمكن دعوته بأكثر من دور.
       </p>
       <Input dir="ltr" type="email" placeholder="name@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       <div className="flex gap-2">
@@ -106,6 +109,7 @@ export function TeamManager({ leadMode = false }: { leadMode?: boolean }) {
           </div>
         ))}
       </div>
+    </div>
     </div>
   );
 }
