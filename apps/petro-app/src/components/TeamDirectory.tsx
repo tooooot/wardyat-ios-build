@@ -4,14 +4,14 @@ import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 
-type Role = 'admin' | 'moderator' | 'captain' | 'lead_captain';
+type Role = 'admin' | 'moderator' | 'captain' | 'lead_captain' | 'calendar_editor' | 'payroll_editor';
 interface RoleRow { role: Role; field_id: string | null; field_name: string | null; shift_group: string | null }
 interface Person { user_id: string; display_name: string | null; email: string; provider: string | null; roles: RoleRow[] }
 interface AuditRow { at: string; action: 'grant' | 'revoke'; actor_email: string | null; target_email: string | null; role: Role; field_name: string | null; shift_group: string | null }
 interface FieldRow { id: string; name: string }
 
 const GROUPS = ['A', 'B', 'C', 'D'];
-const ROLE_NAME: Record<Role, string> = { admin: 'مدير', moderator: 'مُدخِل بيانات', captain: 'كابتن وردية', lead_captain: 'كابتن رئيسي' };
+const ROLE_NAME: Record<Role, string> = { admin: 'مدير', moderator: 'مُدخِل بيانات', captain: 'كابتن وردية', lead_captain: 'كابتن رئيسي', calendar_editor: 'محرر المواعيد', payroll_editor: 'محرر الرواتب' };
 
 const chipText = (r: { role: Role; field_name: string | null; shift_group: string | null }) =>
   [ROLE_NAME[r.role], r.field_name, r.role === 'captain' ? (r.shift_group ? `مجموعة ${r.shift_group}` : 'كل المجموعات') : null].filter(Boolean).join(' · ');

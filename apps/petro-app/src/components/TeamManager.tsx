@@ -5,12 +5,12 @@ import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { TeamDirectory } from '@/components/TeamDirectory';
 
-type Role = 'admin' | 'moderator' | 'captain' | 'lead_captain';
+type Role = 'admin' | 'moderator' | 'captain' | 'lead_captain' | 'calendar_editor' | 'payroll_editor';
 interface Holder { email: string; role: Role; active: boolean; fieldId?: string; fieldName?: string; group?: string | null }
 const GROUPS = ['A', 'B', 'C', 'D'];
 interface FieldRow { id: string; name: string }
 
-const ROLE_LABEL: Record<Role, string> = { admin: 'مدير (كل الصلاحيات)', moderator: 'مُدخِل بيانات (يضيف المواعيد)', captain: 'كابتن وردية (ينشئ التجمّعات لمجموعته)', lead_captain: 'كابتن رئيسي (يصرّح لكباتن الورديات)' };
+const ROLE_LABEL: Record<Role, string> = { admin: 'مدير (كل الصلاحيات)', moderator: 'مُدخِل بيانات (يضيف المواعيد)', captain: 'كابتن وردية (ينشئ التجمّعات لمجموعته)', lead_captain: 'كابتن رئيسي (يصرّح لكباتن الورديات)', calendar_editor: 'محرر المواعيد (الأعياد والعطل وإزاحة الورديات)', payroll_editor: 'محرر الرواتب (الأوفرتايم والبدلات ومواعيد الراتب)' };
 
 /** للمدير فقط: تعيين أشخاص بإيميلهم؛ يُمنح الدور فوراً أو عند أول دخول لهم */
 /** leadMode: للكابتن الرئيسي — يعيّن كباتن ورديات فقط ضمن ملاعبه (الحماية الفعلية في القاعدة) */
@@ -75,7 +75,7 @@ export function TeamManager({ leadMode = false }: { leadMode?: boolean }) {
         اكتب إيميل الشخص (نفس إيميل Google أو Apple الذي يدخل به). يحصل على الدور تلقائياً عند دخوله، ويمكن دعوته بأكثر من دور.
       </p>
       <Input dir="ltr" type="email" placeholder="name@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <div className="flex gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {(Object.keys(ROLE_LABEL) as Role[]).filter((r) => !leadMode || r === 'captain').map((r) => (
           <button key={r} onClick={() => setRole(r)}
             className={`flex-1 rounded-lg border px-2 py-2 text-xs ${role === r ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>

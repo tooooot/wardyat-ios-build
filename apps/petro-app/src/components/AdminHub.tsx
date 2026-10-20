@@ -271,7 +271,7 @@ function ResultsSection() {
 }
 
 // ───────── العطل الرسمية للجميع ─────────
-function HolidaysSection() {
+export function HolidaysSection() {
   const [list, setList] = useState<Holiday[]>([]);
   const [title, setTitle] = useState('');
   const [start, setStart] = useState('');
@@ -326,7 +326,7 @@ function HolidaysSection() {
   );
 }
 
-function ShiftOffsetsSection() {
+export function ShiftOffsetsSection() {
   const [rows, setRows] = useState<{ id: string; group_name: string; offset_days: number }[]>([]);
   const load = useCallback(async () => {
     const { data } = await db.from('shift_settings').select('id, group_name, offset_days').order('group_name');

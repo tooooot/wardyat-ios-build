@@ -11,6 +11,7 @@ import { syncOvertimeReminders, onReminderOpened } from '@/utils/overtimeReminde
 import { PayPeriodPage } from '@/components/PayPeriodPage';
 import { AdminPayrollPage } from '@/components/AdminPayrollPage';
 import { AdminHub } from '@/components/AdminHub';
+import { CalendarAdminPage } from '@/components/CalendarAdminPage';
 import { usePayrollCalendar } from '@/hooks/usePayrollCalendar';
 import { isStubDay, withDerivedStub } from '@/utils/payrollCalendar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -77,7 +78,7 @@ const Index = () => {
     toggleHoliday,
   } = useShiftConfig();
 
-  const { isAdmin, canEnterData, user: authUser } = useAuth();
+  const { isAdmin, canEnterData, canEditCalendar, canEditPayroll, user: authUser } = useAuth();
   // ويدجت أندرويد: يُعاد حساب الجدول عند أي تغيير في الجدول أو المجموعة، وعند فتح التطبيق
   useEffect(() => { void syncShiftWidget(selectedGroup, config); }, [selectedGroup, config]);
   const { entries: payrollRaw, save: savePayroll, remove: removePayroll, error: payrollError } = usePayrollCalendar();
@@ -373,6 +374,12 @@ const Index = () => {
           </div>
         )}
 
+        {activeTab === 'calendaradmin' && canEditCalendar && (
+          <div className="flex-1 overflow-auto p-4 pb-24">
+            <CalendarAdminPage onBack={() => setActiveTab('more')} />
+          </div>
+        )}
+
         {activeTab === 'payrolladmin' && canEnterData && (
           <div className="flex-1 overflow-auto p-4">
             <button
@@ -383,7 +390,7 @@ const Index = () => {
               <span className="text-sm">رجوع</span>
             </button>
             <AdminPayrollPage entries={payrollRaw} error={payrollError} onSave={savePayroll} onRemove={removePayroll} />
-            {isAdmin && <div className="mt-4"><PayRulesAdmin rules={payRules} onSave={savePayRules} /></div>}
+            {canEditPayroll && <div className="mt-4"><PayRulesAdmin rules={payRules} onSave={savePayRules} /></div>}
           </div>
         )}
 

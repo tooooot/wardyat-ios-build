@@ -10,7 +10,7 @@ const isWeb = () => (window as { Capacitor?: { getPlatform?: () => string } }).C
 export type AuthProvider = 'google' | 'apple';
 
 export type ShiftGroupId = 'A' | 'B' | 'C' | 'D';
-export interface RoleRow { role: 'admin' | 'captain' | 'lead_captain' | 'moderator'; field_id: string | null; shift_group: ShiftGroupId | null }
+export interface RoleRow { role: 'admin' | 'captain' | 'lead_captain' | 'moderator' | 'calendar_editor' | 'payroll_editor'; field_id: string | null; shift_group: ShiftGroupId | null }
 
 interface AuthContextValue {
   session: Session | null;
@@ -18,8 +18,12 @@ interface AuthContextValue {
   loading: boolean;
   roles: RoleRow[];
   isAdmin: boolean;
-  /** مدير أو مُدخِل بيانات: يضيف مواعيد الشركة */
+  /** مدير أو مُدخِل بيانات أو محرر رواتب: يضيف مواعيد الرواتب */
   canEnterData: boolean;
+  /** مدير أو محرر المواعيد: العطل والمناسبات وإزاحة دورة الورديات */
+  canEditCalendar: boolean;
+  /** مدير أو محرر الرواتب: قواعد الأوفرتايم والبدلات */
+  canEditPayroll: boolean;
   /** كابتن هذا الملعب (أو أدمن). مع group: هل نطاقه يشمل هذه المجموعة؟ (بلا group = أي نطاق على الملعب) */
   isCaptainOf: (fieldId: string, group?: ShiftGroupId | null) => boolean;
   /** مدير أو كابتن رئيسي: يصرّح لكباتن الورديات */
@@ -81,7 +85,9 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
   }, [userId]);
 
   const isAdmin = roles.some(r => r.role === 'admin');
-  const canEnterData = isAdmin || roles.some(r => r.role === 'moderator');
+  const canEnterData = isAdmin || roles.some(r => r.role === 'moderator' || r.role === 'payroll_editor');
+  const canEditCalendar = isAdmin || roles.some(r => r.role === 'calendar_editor');
+  const canEditPayroll = isAdmin || roles.some(r => r.role === 'payroll_editor');
   const isLead = roles.some(r => r.role === 'admin' || r.role === 'lead_captain');
   const isCaptainOf = useCallback(
     (fieldId: string, group?: ShiftGroupId | null) => roles.some(r => r.role === 'admin'
@@ -146,8 +152,8 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
   }, [signOut]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, user: session?.user ?? null, loading, roles, isAdmin, canEnterData, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount }),
-    [session, loading, roles, isAdmin, canEnterData, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount],
+    () => ({ session, user: session?.user ?? null, loading, roles, isAdmin, canEnterData, canEditCalendar, canEditPayroll, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount }),
+    [session, loading, roles, isAdmin, canEnterData, canEditCalendar, canEditPayroll, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

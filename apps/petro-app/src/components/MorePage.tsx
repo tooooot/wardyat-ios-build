@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { LoginPage } from './LoginPage';
 import { useFootballPush } from '@/hooks/useFootballPush';
 
-type Page = 'reminders' | 'countdowns' | 'events' | 'legend' | 'contact' | 'sowalif' | 'payperiod' | 'payrolladmin' | 'football' | 'books' | 'adminhub';
+type Page = 'reminders' | 'countdowns' | 'events' | 'legend' | 'contact' | 'sowalif' | 'payperiod' | 'payrolladmin' | 'calendaradmin' | 'football' | 'books' | 'adminhub';
 
 interface MorePageProps {
   onNavigate: (page: Page) => void;
@@ -37,6 +37,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     items: [
       { id: 'payperiod', title: 'كعب الشيك', description: 'ساعاتي وأوفرتايمي وراتبي المتوقع', icon: Wallet, color: 'text-teal-500', bgColor: 'bg-teal-500/10' },
       { id: 'adminhub', title: 'الإدارة', description: 'الأدوار والكباتن واللاعبون والملاعب وقواعد الكورة والعطل (للمدير)', icon: ShieldCheck, color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
+      { id: 'calendaradmin', title: 'المواعيد والأعياد (للمحرر)', description: 'العطل الرسمية والمناسبات وإزاحة دورة الورديات لكل الموظفين', icon: ShieldCheck, color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
       { id: 'payrolladmin', title: 'مواعيد الرواتب (للإدارة)', description: 'إعلان الكت أوف وكعب الشيك والراتب لكل الموظفين', icon: ShieldCheck, color: 'text-rose-500', bgColor: 'bg-rose-500/10' },
     ],
   },
@@ -62,7 +63,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
 ];
 
 export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, onSetHousing, groupLabel }: MorePageProps) {
-  const { user, roles, isAdmin, canEnterData, signOut, deleteAccount } = useAuth();
+  const { user, roles, isAdmin, canEnterData, canEditCalendar, signOut, deleteAccount } = useAuth();
   const push = useFootballPush();
   const [showDelete, setShowDelete] = useState(false);
   const [confirmText, setConfirmText] = useState('');
@@ -71,11 +72,13 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
 
   const accountName = (user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || '') as string;
   const initial = (accountName.trim()[0] || '؟').toUpperCase();
-  const roleLabel = isAdmin ? 'مدير' : roles.some((r) => r.role === 'lead_captain') ? 'كابتن رئيسي' : roles.some((r) => r.role === 'captain') ? 'كابتن وردية' : roles.some((r) => r.role === 'moderator') ? 'مُدخِل بيانات' : 'موظف';
+  const ROLE_NAMES: Record<string, string> = { admin: 'مدير', lead_captain: 'كابتن رئيسي', captain: 'كابتن وردية', calendar_editor: 'محرر المواعيد', payroll_editor: 'محرر الرواتب', moderator: 'مُدخِل بيانات' };
+  const roleLabel = Array.from(new Set(roles.map((r) => ROLE_NAMES[r.role]).filter(Boolean))).join(' · ') || 'موظف';
 
   const visible = (it: Item) =>
     !(it.id === 'sowalif' && !SOWALIF_ENABLED) &&
     !(it.id === 'payrolladmin' && !canEnterData) &&
+    !(it.id === 'calendaradmin' && !canEditCalendar) &&
     !(it.id === 'adminhub' && !isAdmin) &&
     !(it.id === 'settings' && !onOpenSettings);
 
