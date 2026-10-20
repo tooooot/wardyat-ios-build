@@ -158,11 +158,13 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
   const { selectedGroup } = useShiftConfig();
   
   const [reaction, setReaction] = useState<Reaction | null>(null);
+  // true من لحظة الضغط حتى يصل الرد: يعرض فيديو الترقّب (kind=null) ثم النتيجة
+  const [reactionPending, setReactionPending] = useState(false);
 
   // Save user response and collapse the card
   const saveUserResponse = useCallback((gathering: Gathering, response: 'joined' | 'busy' | 'dismissed') => {
-    if (response === 'joined') setReaction('goal');
-    else if (response === 'busy') setReaction('miss');
+    if (response === 'joined') { setReaction('goal'); setReactionPending(true); }
+    else if (response === 'busy') { setReaction('miss'); setReactionPending(true); }
     const key = getGatheringKey(gathering);
     console.log('[FootballPage] saveUserResponse called:', { key, response, gatheringId: gathering.id });
     setUserResponses(prev => {
@@ -529,6 +531,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
 
   async function executeJoinGathering(gathering: Gathering) {
     const name = localStorage.getItem('football_player_name') || playerName;
+    setReactionPending(true);
 
     const { error } = await supabase.from('football_registrations').insert({
       device_id: deviceId,
@@ -538,6 +541,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
     });
 
     if (error) {
+      setReactionPending(false);
       if (error.code === '23505') {
         toast.error('أنت مسجل مسبقاً!');
       } else {
@@ -696,7 +700,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
         <FootballAdminPanel fields={fields} onChanged={loadGatherings} openSignal={adminOpenSignal} />
       )}
 
-      {reaction && <FootballReaction kind={reaction} onDone={() => setReaction(null)} />}
+      {(reaction || reactionPending) && <FootballReaction kind={reaction} onDone={() => { setReaction(null); setReactionPending(false); }} />}
 
       {/* Live Gathering - Hero Section */}
       {liveGatherings.map(g => (
