@@ -1,2 +1,0 @@
--- Drop the shift_type check constraint from football_registrations that only allows old values
-ALTER TABLE public.football_registrations DROP CONSTRAINT IF EXISTS football_registrations_shift_type_check;
