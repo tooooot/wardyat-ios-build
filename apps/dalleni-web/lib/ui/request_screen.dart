@@ -106,6 +106,29 @@ class _RequestScreenState extends State<RequestScreen> {
     }
   }
 
+  /// بعد تأكيد التراجع: سؤال واحد عن السبب (يُحفظ في الخادم لفهم سبب ترك الطلبات)، والتخطي مسموح فيُسجَّل «العميل»
+  static const _cancelReasons = {
+    'price': 'السعر مرتفع', 'too_slow': 'تأخّر العرض', 'found_other': 'وجدت فنياً آخر',
+    'mistake': 'طلبته بالخطأ', 'customer': 'غيّرت رأيي', 'other': 'سبب آخر',
+  };
+
+  Future<void> _cancelWithReason() async {
+    final why = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => SimpleDialog(
+        key: const Key('cancel_reason_dialog'),
+        title: const Text('ما سبب التراجع؟'),
+        children: [
+          for (final e in _cancelReasons.entries) SimpleDialogOption(key: Key('why_${e.key}'), onPressed: () => Navigator.pop(ctx, e.key), child: Text(e.value)),
+          SimpleDialogOption(key: const Key('why_skip'), onPressed: () => Navigator.pop(ctx, ''), child: Text('تخطي', style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant))),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    await _act('cancel', why == null || why.isEmpty ? null : {'reason': why});
+  }
+
   Future<void> _dispute() async {
     final c = TextEditingController();
     final ok = await showDialog<bool>(
@@ -370,7 +393,7 @@ class _RequestScreenState extends State<RequestScreen> {
       Expanded(child: OutlinedButton.icon(
         key: const Key('cancel_request'),
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), foregroundColor: const Color(0xFFC5392B), side: const BorderSide(color: Color(0xFFC5392B), width: 1.5), textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, fontFamily: 'Tajawal')),
-        onPressed: _busy ? null : () async { if (await confirmSheet(bc, 'تتراجع عن الطلب؟', yes: 'تراجع', no: 'أبقِه')) _act('cancel'); },
+        onPressed: _busy ? null : () async { if (await confirmSheet(bc, 'تتراجع عن الطلب؟', yes: 'تراجع', no: 'أبقِه')) _cancelWithReason(); },
         icon: const Icon(Icons.close),
         label: const Text('تراجع'),
       )),
