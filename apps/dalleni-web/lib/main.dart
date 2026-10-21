@@ -1,0 +1,90 @@
+import 'dart:ui' show PlatformDispatcher;
+import 'package:flutter/material.dart';
+import 'session.dart';
+import 'api.dart';
+import 'ui/login.dart';
+import 'ui/intro.dart';
+import 'ui/customer_shell.dart';
+import 'ui/worker_home.dart';
+import 'ui/demo.dart';
+import 'ui/track_demo.dart';
+import 'ui/staff_home.dart';
+
+final session = Session();
+final _demo = Uri.base.queryParameters['demo'] == '1';
+final _trackDemo = (Uri.base.queryParameters['demo'] ?? '').startsWith('track');
+
+int _reported = 0;
+/// يرسل أعطال التطبيق للخادم (حتى 6 لكل جلسة) لنعرف ما يحدث على أجهزة المستخدمين
+void _reportError(String kind, Object e, StackTrace? st) {
+  if (_reported >= 6) return;
+  _reported++;
+  final t = e.toString();
+  Api.post('/api/client-error', {'kind': kind, 'text': t.length > 300 ? t.substring(0, 300) : t, 'stack': (st?.toString() ?? '').split('\n').take(4).join(' | '), 'page': Uri.base.path}).catchError((_) => <String, dynamic>{});
+}
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prev = FlutterError.onError;
+  FlutterError.onError = (d) { prev?.call(d); _reportError('flutter', d.exception, d.stack); };
+  PlatformDispatcher.instance.onError = (e, st) { _reportError('async', e, st); return false; };
+  // خطأ في شاشة واحدة لا يترك مربعاً رمادياً/أبيض صامتاً: رسالة واضحة
+  ErrorWidget.builder = (d) => const Material(color: Color(0xFFF6F7FB), child: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('حدث خطأ غير متوقع في هذه الشاشة. ارجع للخلف أو أعد فتح التطبيق.', textAlign: TextAlign.center, style: TextStyle(fontSize: 16)))));
+  if (!_demo && !_trackDemo) session.boot();
+  runApp(const DalleniApp());
+}
+
+// هوية «معلم»: كحلي + أصفر (من ملف Figma)
+const navy = Color(0xFF233D7B);
+const sun = Color(0xFFFFD13C);
+const brand = navy;
+
+class DalleniApp extends StatelessWidget {
+  const DalleniApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'معلم',
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('ar'),
+        builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+        theme: ThemeData(
+          useMaterial3: true,
+          fontFamily: 'Tajawal',
+          fontFamilyFallback: const ['NotoEmoji'],            // إيموجي مضمَّن: لا مربعات فارغة بانتظار تحميل الخط من الشبكة
+          colorScheme: ColorScheme.fromSeed(seedColor: navy).copyWith(
+            primary: navy, onPrimary: Colors.white,
+            secondary: sun, onSecondary: navy,
+            primaryContainer: const Color(0xFFE3E8F3), onPrimaryContainer: navy,
+            tertiary: const Color(0xFFFBAA3A), error: const Color(0xFFFF7043),
+          ),
+          scaffoldBackgroundColor: const Color(0xFFF6F7FB),
+          appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white, centerTitle: true),
+          cardTheme: CardThemeData(color: Colors.white, elevation: 1.5, shadowColor: Colors.black26, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: sun, foregroundColor: navy,
+              minimumSize: const Size.fromHeight(52),
+              textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, fontFamily: 'Tajawal'),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: navy, side: const BorderSide(color: navy), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+          // كل الأزرار مربعة بزوايا الهوية: لا دوائر ولا أقراص (أيقونات الاتصال والإرسال، مؤشر الشريط السفلي، أزرار النص)
+          iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+          textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+          floatingActionButtonTheme: FloatingActionButtonThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          navigationBarTheme: NavigationBarThemeData(indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+        ),
+        home: _trackDemo ? (Uri.base.queryParameters['demo'] == 'trackw' ? TrackWorkerDemo(status: Uri.base.queryParameters['st'] ?? 'enroute') : TrackDemo(status: Uri.base.queryParameters['st'] ?? 'enroute')) : _demo ? const DemoHome() : ListenableBuilder(
+          listenable: session,
+          builder: (_, _) {
+            if (session.loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            if (session.offline) return Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.wifi_off, size: 56, color: Colors.black38), const SizedBox(height: 12), const Text('تعذّر الاتصال بالخادم. تحقق من الإنترنت.'), const SizedBox(height: 16), FilledButton(key: const Key('retry'), style: FilledButton.styleFrom(minimumSize: const Size(160, 52)), onPressed: session.retry, child: const Text('إعادة المحاولة'))])));
+            if (!session.loggedIn) return const IntroGate(child: LoginScreen());
+            if (session.staffMode && session.isStaff) return const TourGate(role: 'staff', child: StaffHome());
+            return session.workerMode ? const TourGate(role: 'worker', child: WorkerHome()) : const TourGate(role: 'customer', child: CustomerShell());
+          },
+        ),
+      );
+}

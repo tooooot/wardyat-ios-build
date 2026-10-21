@@ -1,0 +1,28 @@
+name: Web → واجهة معلم (Flutter)
+
+# يبني واجهة الويب فقط؛ النشر والبصمات على السيرفر (scripts/deploy_web_gh.sh). لا أسرار.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/dalleni-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release --no-wasm-dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dalleni-web
+          path: apps/dalleni-web/build/web
+          retention-days: 1
+          if-no-files-found: error

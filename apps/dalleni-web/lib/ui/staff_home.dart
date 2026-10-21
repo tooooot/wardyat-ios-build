@@ -1,0 +1,660 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'menus.dart';
+import 'expansion_admin.dart';
+import 'tickets_admin.dart';
+import 'services_admin.dart';
+import 'support_admin.dart';
+import 'hubs_admin.dart';
+import '../api.dart';
+import '../main.dart';
+import '../realtime.dart';
+import 'ext.dart';
+import 'ops_request.dart';
+import 'metrics.dart';
+import 'control_admin.dart';
+import 'finance_admin.dart';
+import 'rollout_admin.dart';
+import 'identity_admin.dart';
+import 'vehicles_admin.dart';
+import 'shops_admin.dart';
+import 'districts_admin.dart';
+import 'team_admin.dart';
+import 'customers_admin.dart';
+import 'ads_admin.dart';
+
+/// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
+const _tabsByRole = <String, List<String>>{
+  'owner': ['alerts', 'dispatch', 'convos', 'requests', 'workers'],
+  'ops': ['alerts', 'dispatch', 'convos', 'requests', 'workers'],
+  'disputes': ['alerts', 'requests'],
+  'quality': ['workers', 'requests'],
+  'support': ['alerts', 'convos', 'customers', 'requests'],
+  'area': ['customers', 'requests', 'workers'],
+};
+const _meta = <String, (String, IconData)>{
+  'alerts': ('التنبيهات', Icons.notifications_active_outlined),
+  'dispatch': ('واتساب', Icons.chat_outlined),
+  'convos': ('المحادثات', Icons.forum_outlined),
+  'requests': ('الطلبات', Icons.assignment_outlined),
+  'workers': ('الفنيون', Icons.engineering_outlined),
+  'customers': ('العملاء', Icons.people_outline),
+};
+const _status = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'done': 'منتهٍ', 'cancelled': 'ملغى'};
+
+mixin _Live<T extends StatefulWidget> on State<T> {
+  Timer? _t;
+  StreamSubscription<RtEvent>? _sub;
+  String? err;
+  Future<void> load();
+  /// أنواع أحداث الدفع التي تُعيد تحميل هذا التبويب فوراً
+  Set<String> get rtTypes => const {};
+  void startLive([int secs = 30]) {
+    load();
+    _t = Timer.periodic(Duration(seconds: secs), (_) => load());                       // احتياط فقط
+    _sub = Realtime.events.listen((e) { if (mounted && rtTypes.contains(e.type)) load(); });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> guard(Future<void> Function() f) async {
+    try {
+      await f();
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+}
+
+class StaffHome extends StatefulWidget {
+  const StaffHome({super.key});
+  @override
+  State<StaffHome> createState() => _StaffHomeState();
+}
+
+class _StaffHomeState extends State<StaffHome> {
+  int _i = 0;
+  Map<String, dynamic> _o = {};
+  Timer? _t;
+  StreamSubscription<RtEvent>? _rt;
+  String get _role => (session.user?['staff']?['role'] ?? 'ops') as String;
+  List<String> get _tabs => _tabsByRole[_role] ?? const ['alerts'];
+
+  @override
+  void initState() {
+    super.initState();
+    _poll();
+    _prefetch();
+    _t = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
+    _rt = Realtime.events.listen((e) {
+      if (!mounted) return;
+      if (e.type == 'alerts') {
+        setState(() { _o = {..._o, 'alerts': e.data['alerts'], 'manualPending': e.data['manualPending']}; });
+        final fresh = (e.data['fresh'] as List? ?? const []);
+        if (fresh.isNotEmpty) {
+          Realtime.alert();
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(fresh.first['title'].toString()), duration: const Duration(seconds: 5)));
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _rt?.cancel();
+    super.dispose();
+  }
+
+  /// تحميل مسبق لكل صفحات الإدارة بحسب الدور لتُفتح فوراً من المخبأ (الأهم أولاً)
+  void _prefetch() {
+    final tabs = _tabs;
+    const byTab = {'alerts': '/api/admin/alerts', 'dispatch': '/api/admin/dispatch-queue', 'convos': '/api/admin/convos', 'requests': '/api/admin/requests', 'workers': '/api/admin/workers', 'customers': '/api/admin/customers'};
+    final full = _role == 'owner' || _role == 'ops';
+    Api.prefetch([
+      for (final t in tabs) byTab[t]!,
+      if (_role == 'owner') ...const ['/api/admin/staff', '/api/admin/owner-emails'],
+      if (full) ...const ['/api/admin/customers', '/api/admin/ads', '/api/admin/tickets?status=open', '/api/admin/support', '/api/admin/finance', '/api/admin/metrics', '/api/admin/control', '/api/admin/shops', '/api/admin/partners', '/api/admin/districts', '/api/admin/hubs', '/api/admin/expansion', '/api/admin/rollout', '/api/admin/identities', '/api/admin/vehicles', '/api/admin/services?status=pending'],
+    ]);
+  }
+
+  Future<void> _poll() async {
+    try {
+      final j = await Api.get('/api/admin/overview');
+      if (mounted) setState(() => _o = j);
+    } catch (_) {}
+  }
+
+  Widget _badge(String tab, Widget icon) {
+    final n = switch (tab) { 'alerts' => (_o['alerts'] ?? 0) as int, 'dispatch' => (_o['manualPending'] ?? 0) as int, _ => 0 };
+    return n > 0 ? Badge(label: Text('$n'), child: icon) : icon;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = _tabs;
+    if (_i > tabs.length) _i = 0;
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(session.user?['staff']?['roleName'] ?? 'الإدارة'),
+        leading: const ProfileButton(),
+        actions: const [AppMenuButton()],
+      ),
+      body: _i == tabs.length ? const _MoreTab() : switch (tabs[_i]) {
+        'alerts' => const _AlertsTab(),
+        'dispatch' => const _DispatchTab(),
+        'convos' => const _ConvosTab(),
+        'requests' => const _RequestsTab(),
+        'customers' => const CustomersAdminView(),
+        _ => const _WorkersTab(),
+      },
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _i,
+        onDestinationSelected: (i) => setState(() => _i = i),
+        indicatorColor: cs.secondary,
+        destinations: [
+          for (final t in tabs) NavigationDestination(icon: _badge(t, Icon(_meta[t]!.$2)), label: _meta[t]!.$1),
+          const NavigationDestination(icon: Icon(Icons.grid_view_rounded, key: Key('nav_more')), label: 'المزيد'),
+        ],
+      ),
+    );
+  }
+}
+
+/// المزيد: أقسام الإدارة مجمّعة ببطاقات واضحة، وتبديل الدور والخروج
+class _MoreTab extends StatelessWidget {
+  const _MoreTab();
+
+  Widget _item(BuildContext c, String title, String sub, IconData icon, VoidCallback on, {Color? color}) => Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          leading: CircleAvatar(backgroundColor: const Color(0xFFE3E8F3), child: Icon(icon, color: color ?? const Color(0xFF233D7B))),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(sub, style: const TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: on,
+        ),
+      );
+
+  Widget _h(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.black54)));
+
+  @override
+  Widget build(BuildContext context) {
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    final role = (session.user?['staff']?['role'] ?? '') as String;
+    final owner = role == 'owner';
+    final full = owner || role == 'ops';
+    final support = role == 'support';   // مشرف النزاعات ومراقب الجودة لا صلاحية لهما على هذه الأقسام في الخادم، فلا تظهر لهما
+    return ListView(padding: const EdgeInsets.all(14), children: [
+      if (full || support || role == 'area') ...[
+        _h('العملاء'),
+        _item(context, 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى، لمتابعتهم والاتصال بهم', Icons.people_outline, () => go(const CustomersAdminScreen())),
+      ],
+      if (support) ...[
+        _h('الدعم'),
+        _item(context, 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, () => go(const SupportAdminScreen())),
+        _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
+      ],
+      if (full) ...[
+      _h('التسويق'),
+      _item(context, 'المواد الإعلانية', 'رسائل واتساب ونصوص تيك توك وصور الإعلانات', Icons.campaign_outlined, () => go(const AdsAdminScreen())),
+      _h('الشبكة'),
+      _item(context, 'غرفة التوسع', 'المرشحون والمستبعدون وتوسيع البحث وفنيون للتجنيد', Icons.add_business_outlined, () => go(const ExpansionAdminScreen())),
+      _item(context, 'مراكز الخريطة', 'ثبّت مراكز الحرف التي يراها العميل على الخريطة', Icons.add_location_alt_outlined, () => go(const HubsAdminScreen())),
+      _item(context, 'خطة الانتشار', 'أين وصلنا من جدة وبكل الحرف', Icons.trending_up, () => go(const RolloutAdminScreen())),
+      _item(context, 'الأحياء والمحلات المسؤولة', 'محل مسؤول لكل حرفة في كل حي', Icons.map_outlined, () => go(const DistrictsAdminScreen())),
+      _item(context, 'المحلات والشركاء', 'دعوة المحلات واعتمادها ولوحاتها', Icons.storefront_outlined, () => go(const ShopsAdminScreen())),
+      _h('الجودة والمال'),
+      _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
+      _item(context, 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, () => go(const SupportAdminScreen())),
+      _item(context, 'الخدمات المقترحة', 'خدمات اقترحها الفنيون والمحلات لقائمتنا المشتركة', Icons.playlist_add_outlined, () => go(const ServicesAdminScreen())),
+      _item(context, 'سيارات الفنيين', 'اعتماد سيارات الكشف المجاني', Icons.directions_car_outlined, () => go(const VehiclesAdminScreen())),
+      _item(context, 'مراجعة الهويات', 'هويات الفنيين بانتظار الاعتماد', Icons.badge_outlined, () => go(const IdentityAdminScreen())),
+      _item(context, 'ضبط العمالة والضمان', 'المشتبه بهم وبلاغات الضمان والرصيد', Icons.verified_user_outlined, () => go(const ControlAdminScreen())),
+      _item(context, 'المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, () => go(const FinanceAdminScreen())),
+      _item(context, 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, () => go(const MetricsScreen())),
+      ],
+      if (owner) ...[
+        _h('الفريق'),
+        _item(context, 'الفريق والأدوار', 'أضف موظفاً وحدد دوره، غيّره أو احذفه', Icons.groups_outlined, () => go(const TeamAdminScreen())),
+      ],
+      _h('حسابي'),
+      _item(context, 'وضع العميل', 'جرّب التطبيق كعميل', Icons.person_outline, () => session.setMode(false)),
+      _item(context, 'وضع الفني', 'جرّب التطبيق كفني', Icons.build_outlined, () => session.setMode(true)),
+      if (owner) _item(context, 'اللوحة الكاملة (المتصفح)', 'كل الإعدادات المتقدمة', Icons.open_in_new, () => openExternal('https://dalleni-go.wardyat.net/admin')),
+      _item(context, 'تسجيل الخروج', 'الخروج من هذا الحساب', Icons.logout, () => session.logout(), color: Colors.redAccent),
+    ]);
+  }
+}
+
+// ───────────────────────── مساعدات
+Widget _empty(String t, {IconData icon = Icons.check_circle_outline}) => Center(child: Padding(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 56, color: const Color(0xFF5CB85C)), const SizedBox(height: 10), Text(t, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))])));
+
+Widget _callBtn(String label, String? phone) => phone == null ? const SizedBox.shrink() : FilledButton.tonalIcon(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => openExternal('tel:+$phone'), icon: const Icon(Icons.call, size: 18), label: Text(label));
+
+
+class _AlertsTab extends StatefulWidget {
+  const _AlertsTab();
+  @override
+  State<_AlertsTab> createState() => _AlertsTabState();
+}
+
+class _AlertsTabState extends State<_AlertsTab> with _Live {
+  // الأزرار التي تفتح شاشات الإدارة الكاملة (الطلب بتفاصيله، التوسع، السيارات) لمدير التشغيل والمالك فقط: الخادم يمنعها عن غيرهما
+  bool get _fullAccess => const ['owner', 'ops'].contains(session.user?['staff']?['role']);
+
+  @override
+  Set<String> get rtTypes => const {'alerts'};
+  List<Map<String, dynamic>>? items;
+  @override
+  void initState() {
+    super.initState();
+    final c = Api.peek('/api/admin/alerts');
+    if (c != null) items = (c['items'] as List).cast();
+    startLive();
+  }
+
+  @override
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/admin/alerts');
+      if (mounted) setState(() => items = (j['items'] as List).cast());
+    } on ApiError catch (e) {
+      if (mounted) setState(() => err = e.message);
+    }
+  }
+
+  Future<void> _resolve(String reqId) async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: const Text('حلّ النزاع'), content: TextField(controller: c, maxLines: 2, decoration: const InputDecoration(hintText: 'ملاحظة القرار')), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 44)), onPressed: () => Navigator.pop(context, true), child: const Text('حُلّ'))]));
+    if (ok == true) {
+      await guard(() async => await Api.post('/api/admin/requests/$reqId/resolve', {'note': c.text}));
+      load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (items == null) return Center(child: err != null ? Text(err!) : const CircularProgressIndicator());
+    if (items!.isEmpty) return _empty('كل شيء يسير بشكل جيد');
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(padding: const EdgeInsets.all(12), children: [
+        for (final a in items!)
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: a['sev'] == 'critical' ? cs.error : a['sev'] == 'warn' ? cs.tertiary : Colors.black12, width: 2)),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(a['title'], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                if ((a['detail'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(a['detail'], style: const TextStyle(color: Colors.black54))),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  _callBtn('اتصل بالعميل', a['customerPhone']),
+                  _callBtn('اتصل بالعامل', a['workerPhone']),
+                  if (_fullAccess && a['requestId'] != null) OutlinedButton(key: Key('alert_open_${a['key']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: a['requestId']))), child: const Text('افتح الطلب')),
+                  if (_fullAccess && a['kind'] == 'recruit') FilledButton(key: Key('alert_recruit_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), child: const Text('جنّد في المنطقة')),
+                  if (_fullAccess && a['kind'] == 'vehicle') FilledButton(key: Key('alert_vehicle_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VehiclesAdminScreen())), child: const Text('راجع السيارة')),
+                  if (a['kind'] == 'dispute' && a['requestId'] != null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => _resolve(a['requestId']), child: const Text('حلّ')),
+                  OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () async { await guard(() async => await Api.post('/api/admin/alerts/snooze', {'key': a['key'], 'minutes': 30})); load(); }, child: const Text('تأجيل 30د')),
+                ]),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+// ───────────────────────── واتساب بضغطة
+class _DispatchTab extends StatefulWidget {
+  const _DispatchTab();
+  @override
+  State<_DispatchTab> createState() => _DispatchTabState();
+}
+
+class _DispatchTabState extends State<_DispatchTab> with _Live {
+  @override
+  Set<String> get rtTypes => const {'alerts'};
+  List<Map<String, dynamic>>? groups;
+  @override
+  void initState() {
+    super.initState();
+    final c = Api.peek('/api/admin/dispatch-queue');
+    if (c != null) groups = (c['items'] as List).cast();
+    startLive(15);
+  }
+
+  @override
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/admin/dispatch-queue');
+      if (mounted) setState(() => groups = (j['items'] as List).cast());
+    } on ApiError catch (e) {
+      if (mounted) setState(() => err = e.message);
+    }
+  }
+
+  Future<void> _send(Map<String, dynamic> it) async {
+    try {
+      await openExternal((it['app'] ?? it['wa']).toString());
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح واتساب. تأكد أنه مثبّت على جوالك.')));
+      return;                                                  // لا نُعلّمها مُرسلة إن لم تُفتح
+    }
+    await guard(() async => await Api.post('/api/admin/outbox/${it['id']}/mark', {}));
+    if (mounted) setState(() => it['sent'] = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (groups == null) return Center(child: err != null ? Text(err!) : const CircularProgressIndicator());
+    if (groups!.isEmpty) return _empty('لا رسائل بانتظارك');
+    final cs = Theme.of(context).colorScheme;
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(padding: const EdgeInsets.all(12), children: [
+        Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(12)), child: const Text('اضغط «واتساب» أمام كل محل: يفتح واتساب برسالة جاهزة فيها رابط الترشيح، ثم اضغط «إرسال» هناك. وتُعلَّم الرسالة تلقائياً.', style: TextStyle(height: 1.6))),
+        const SizedBox(height: 8),
+        for (final g in groups!) _group(g, cs),
+      ]),
+    );
+  }
+
+  Widget _group(Map<String, dynamic> g, ColorScheme cs) {
+    final items = (g['items'] as List).cast<Map<String, dynamic>>();
+    final left = items.where((x) => x['sent'] != true).length;
+    final mins = ((DateTime.now().millisecondsSinceEpoch - (g['createdAt'] as num)) / 60000).round();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text('طلب ${craftName(g['craft'])}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 8),
+            Text('منذ $mins د', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            const Spacer(),
+            Text(left > 0 ? 'بقي $left من ${items.length}' : 'أُرسلت كلها ✓', style: TextStyle(fontWeight: FontWeight.w700, color: left > 0 ? Colors.black87 : const Color(0xFF2E7D32))),
+          ]),
+          Align(alignment: AlignmentDirectional.centerStart, child: TextButton(key: Key('ops_open_${g['requestId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: g['requestId'].toString()))), child: const Text('تفاصيل الطلب ومحلاته'))),
+          if ((g['desc'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(g['desc'], style: const TextStyle(color: Colors.black54))),
+          const Divider(),
+          for (final it in items)
+            ListTile(
+              contentPadding: EdgeInsets.zero, dense: true,
+              title: Text(it['shop'], style: TextStyle(fontWeight: FontWeight.w700, color: it['sent'] == true ? Colors.black38 : null)),
+              subtitle: Text('${it['km']} كم'),
+              trailing: it['sent'] == true
+                  ? const Icon(Icons.check_circle, color: Color(0xFF5CB85C))
+                  : FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(104, 40), backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white), onPressed: () => _send(it), icon: const Icon(Icons.chat, size: 18), label: const Text('واتساب')),
+            ),
+          if (left > 0) Align(alignment: AlignmentDirectional.centerStart, child: TextButton(onPressed: () async { await guard(() async => await Api.post('/api/admin/outbox/mark-request', {'requestId': g['requestId']})); load(); }, child: const Text('علّمها كلها مُرسلة'))),
+        ]),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── المحادثات
+class _ConvosTab extends StatefulWidget {
+  const _ConvosTab();
+  @override
+  State<_ConvosTab> createState() => _ConvosTabState();
+}
+
+class _ConvosTabState extends State<_ConvosTab> with _Live {
+  @override
+  Set<String> get rtTypes => const {'convo'};
+  List<Map<String, dynamic>>? items;
+  @override
+  void initState() {
+    super.initState();
+    final c = Api.peek('/api/admin/convos');
+    if (c != null) items = (c['items'] as List).cast();
+    startLive();
+  }
+
+  @override
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/admin/convos');
+      if (mounted) setState(() => items = (j['items'] as List).cast());
+    } on ApiError catch (e) {
+      if (mounted) setState(() => err = e.message);
+    }
+  }
+
+  static const _role = {'shop': 'محل', 'customer': 'عميل', 'worker': 'فني', 'unknown': 'غير معروف'};
+
+  /// الاسم إن وُجد وإلا الرقم (الاسم قد يكون فارغاً لجهة غير معروفة)
+  static String _label(Map<String, dynamic> c) {
+    final n = (c['name'] ?? '').toString().trim();
+    return n.isNotEmpty ? n : (c['phone'] ?? '؟').toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (items == null) return Center(child: err != null ? Text(err!) : const CircularProgressIndicator());
+    if (items!.isEmpty) return _empty('لا محادثات بعد', icon: Icons.forum_outlined);
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(children: [
+        for (final c in items!)
+          ListTile(
+            leading: CircleAvatar(child: Text(_label(c).characters.first)),
+            title: Text(_label(c), style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('${c['lastBy'] == 'user' ? '👤' : '🤖'} ${c['last']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(_role[c['role']] ?? '', style: const TextStyle(fontSize: 11)), if (c['needsHuman'] == true) const Icon(Icons.priority_high, color: Color(0xFFFF7043))]),
+            onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => _ConvoScreen(phone: c['phone']))); load(); },
+          ),
+      ]),
+    );
+  }
+}
+
+class _ConvoScreen extends StatefulWidget {
+  final String phone;
+  const _ConvoScreen({required this.phone});
+  @override
+  State<_ConvoScreen> createState() => _ConvoScreenState();
+}
+
+class _ConvoScreenState extends State<_ConvoScreen> with _Live {
+  @override
+  Set<String> get rtTypes => const {'convo'};
+  Map<String, dynamic>? c;
+  final _t2 = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    startLive(6);
+  }
+
+  @override
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/admin/convos/${widget.phone}');
+      if (mounted) setState(() => c = j);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final msgs = ((c?['msgs'] ?? []) as List).cast<Map<String, dynamic>>();
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.phone, textDirection: TextDirection.ltr), actions: [IconButton(onPressed: () => openExternal('tel:+${widget.phone}'), icon: const Icon(Icons.call))]),
+      body: Column(children: [
+        if (c?['needsHuman'] == true) Container(width: double.infinity, color: cs.tertiary.withValues(alpha: .2), padding: const EdgeInsets.all(10), child: Row(children: [Expanded(child: Text('يحتاج تدخلاً: ${c?['handoffReason'] ?? ''}')), TextButton(onPressed: () async { await guard(() async => await Api.post('/api/admin/convos/${widget.phone}/resolve', {})); load(); }, child: const Text('أعِده للوكيل'))])),
+        Expanded(
+          child: ListView(reverse: true, padding: const EdgeInsets.all(12), children: [
+            for (final m in msgs.reversed)
+              Align(
+                alignment: m['r'] == 'user' ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+                child: Container(margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.all(10), constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78), decoration: BoxDecoration(color: m['r'] == 'user' ? Colors.white : cs.primaryContainer, borderRadius: BorderRadius.circular(12)), child: Text('${m['t']}${m['by'] != null ? '\n(${m['by']})' : ''}')),
+              ),
+          ]),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+            child: Row(children: [
+              Expanded(child: TextField(controller: _t2, decoration: InputDecoration(hintText: 'اكتب ردّك (يُرسل من رقم دلّني)', filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
+              const SizedBox(width: 8),
+              IconButton.filled(onPressed: () async { final t = _t2.text.trim(); if (t.isEmpty) return; await guard(() async => await Api.post('/api/admin/convos/${widget.phone}/reply', {'text': t})); _t2.clear(); load(); }, icon: const Icon(Icons.send)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// ───────────────────────── الطلبات
+class _RequestsTab extends StatefulWidget {
+  const _RequestsTab();
+  @override
+  State<_RequestsTab> createState() => _RequestsTabState();
+}
+
+class _RequestsTabState extends State<_RequestsTab> with _Live {
+  // الأزرار التي تفتح شاشات الإدارة الكاملة (الطلب بتفاصيله، التوسع، السيارات) لمدير التشغيل والمالك فقط: الخادم يمنعها عن غيرهما
+  bool get _fullAccess => const ['owner', 'ops'].contains(session.user?['staff']?['role']);
+
+  @override
+  Set<String> get rtTypes => const {'alerts'};
+  List<Map<String, dynamic>>? items;
+  @override
+  void initState() {
+    super.initState();
+    final c = Api.peek('/api/admin/requests');
+    if (c != null) items = (c['items'] as List).cast();
+    startLive(12);
+  }
+
+  @override
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/admin/requests');
+      if (mounted) setState(() => items = (j['items'] as List).cast());
+    } on ApiError catch (e) {
+      if (mounted) setState(() => err = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (items == null) return Center(child: err != null ? Text(err!) : const CircularProgressIndicator());
+    if (items!.isEmpty) return _empty('لا طلبات بعد', icon: Icons.assignment_outlined);
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(padding: const EdgeInsets.all(12), children: [
+        for (final r in items!)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [Text(craftName(r['craft']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), const SizedBox(width: 8), Chip(label: Text(_status[r['status']] ?? r['status'], style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact), const Spacer(), Text(_ago(r['createdAt']), style: const TextStyle(color: Colors.black54, fontSize: 12))]),
+                if ((r['desc'] ?? '').toString().isNotEmpty) Text(r['desc']),
+                if ((r['disputes'] as List).any((d) => d['resolved'] != true)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('نزاع: ${(r['disputes'] as List).firstWhere((d) => d['resolved'] != true)['text']}', style: const TextStyle(color: Color(0xFFFF7043), fontWeight: FontWeight.w700))),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  _callBtn('اتصل بالعميل', r['customerPhone']),
+                  if (_fullAccess && r['recruit'] != null)
+                    FilledButton.icon(
+                      key: Key('recruit_${r['id']}'),
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())),
+                      icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                      label: Text('جنّد (متاح ${r['recruit']['have']} من ${r['recruit']['min']})'),
+                    ),
+                ]),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  String _ago(num t) {
+    final m = ((DateTime.now().millisecondsSinceEpoch - t) / 60000).round();
+    return m < 60 ? 'منذ $m د' : m < 1440 ? 'منذ ${m ~/ 60} س' : 'منذ ${m ~/ 1440} ي';
+  }
+}
+
+// ───────────────────────── الفنيون
+class _WorkersTab extends StatefulWidget {
+  const _WorkersTab();
+  @override
+  State<_WorkersTab> createState() => _WorkersTabState();
+}
+
+class _WorkersTabState extends State<_WorkersTab> with _Live {
+  List<Map<String, dynamic>>? items;
+  String get _role => (session.user?['staff']?['role'] ?? 'ops') as String;
+  @override
+  void initState() {
+    super.initState();
+    final c = Api.peek('/api/admin/workers');
+    if (c != null) items = _sortedWorkers(c);
+    startLive(15);
+  }
+
+  List<Map<String, dynamic>> _sortedWorkers(Map<String, dynamic> j) {
+    final l = (j['items'] as List).cast<Map<String, dynamic>>();
+    l.sort((a, b) => (a['verified'] == true ? 1 : 0).compareTo(b['verified'] == true ? 1 : 0));
+    return l;
+  }
+
+  @override
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/admin/workers');
+      if (mounted) setState(() => items = _sortedWorkers(j));
+    } on ApiError catch (e) {
+      if (mounted) setState(() => err = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (items == null) return Center(child: err != null ? Text(err!) : const CircularProgressIndicator());
+    if (items!.isEmpty) return _empty('لا فنيين بعد', icon: Icons.engineering_outlined);
+    final canVerify = _role == 'owner' || _role == 'ops';
+    final canSuspend = canVerify || _role == 'quality';
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(padding: const EdgeInsets.all(12), children: [
+        for (final w in items!)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Text(w['name'] ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 8),
+                  Text(craftName(w['craft'] ?? '')),
+                  const Spacer(),
+                  Chip(label: Text(w['verified'] == true ? 'موثّق' : 'غير موثّق', style: TextStyle(fontSize: 12, color: w['verified'] == true ? const Color(0xFF2E7D32) : const Color(0xFFFF7043))), visualDensity: VisualDensity.compact),
+                ]),
+                Text('${(w['ratingCount'] ?? 0) > 0 ? '${(w['rating'] as num).toStringAsFixed(1)} ★ · ' : ''}${w['jobs']} عمل${w['shopName'] != null ? ' · ${w['shopName']}' : ''}${w['worksFor'] != null ? ' · ${w['worksFor']}' : ''}', style: const TextStyle(color: Colors.black54)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  _callBtn('اتصال', w['phone']),
+                  if (w['verified'] != true && canVerify) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/verify', {})); load(); }, child: const Text('توثيق')),
+                  if (w['verified'] == true && canSuspend) OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/suspend', {})); load(); }, child: const Text('إيقاف')),
+                ]),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+}

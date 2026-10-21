@@ -1,0 +1,57 @@
+import 'dart:async';
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+import 'package:web/web.dart' as web;
+
+JSObject? get _n {
+  final o = globalContext['dalleniNative'];
+  return o == null ? null : o as JSObject;
+}
+
+/// إن لم يكن الجسر محمّلاً (فهرس قديم من ذاكرة التطبيق) نحقنه ونمهله
+Future<void> _ensureBridge() async {
+  if (_n != null) return;
+  final done = Completer<void>();
+  final s = web.document.createElement('script') as web.HTMLScriptElement;
+  s.src = 'native_bridge.js?v=3';
+  s.onload = ((web.Event _) => done.complete()).toJS;
+  s.onerror = ((web.Event _) => done.complete()).toJS;
+  web.document.head!.append(s);
+  await done.future.timeout(const Duration(seconds: 5), onTimeout: () {});
+}
+
+Future<String> nativeDiag() async {
+  try {
+    await _ensureBridge();
+    final n = _n;
+    if (n == null) return 'bridge-missing';
+    return (n.callMethod<JSString>('diag'.toJS)).toDart;
+  } catch (e) {
+    return 'diag-error:$e';
+  }
+}
+
+Future<bool> _call(String m, List<JSAny?> args) async {
+  try {
+    await _ensureBridge();
+    final n = _n;
+    if (n == null) return false;
+    final r = n.callMethodVarArgs<JSAny?>(m.toJS, args);
+    if (r == null) return false;
+    final v = await (r as JSPromise<JSAny?>).toDart;
+    return v != null && (v as JSBoolean).toDart;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<bool> nativeInitPush(void Function(String token) onToken, void Function(String json) onTap) =>
+    _call('initPush', [((JSString t) => onToken(t.toDart)).toJS, ((JSString j) => onTap(j.toDart)).toJS]);
+
+Future<bool> nativeStartTracking(String url, String token) => _call('startTracking', [url.toJS, token.toJS]);
+
+Future<void> nativeStopTracking() async {
+  await _call('stopTracking', []);
+}
+
+Future<bool> nativeNotify(String title, String body) => _call('notify', [title.toJS, body.toJS]);

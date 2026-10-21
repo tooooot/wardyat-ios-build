@@ -1,0 +1,169 @@
+// جسر التطبيق الأصلي (Capacitor): إشعارات FCM وتتبع الموقع بالخلفية. يعمل داخل الغلاف فقط، وفي المتصفح لا يفعل شيئاً.
+(function () {
+  // سجل أعطال العرض من جهاز المستخدم: أخطاء JS وفقدان سياق الرسم (WebGL) الذي قد يُخفي الأزرار فجأة
+  var sent = 0;
+  function report(kind, text) {
+    if (!/^(online-notif|notif-)/.test(kind)) { if (sent >= 12) return; sent++; }
+    try { fetch('/api/client-error', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: kind, text: String(text || '').slice(0, 300), page: location.pathname }) }); } catch (e) {}
+  }
+  window.addEventListener('error', function (e) {
+    var er = e && e.error, det = '';
+    try { det = (er && (er.stack || er.message)) || (typeof er === 'object' ? JSON.stringify(er) : String(er)); } catch (x) { det = 'unserializable'; }
+    report('js', (e.message || '') + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno + ' ' + det);
+  });
+  window.addEventListener('unhandledrejection', function (e) { report('promise', e.reason); });
+  document.addEventListener('webglcontextlost', function () { report('webgl-lost', 'webglcontextlost'); }, true);
+  document.addEventListener('webglcontextrestored', function () { report('webgl-restored', 'webglcontextrestored'); }, true);
+  var C = window.Capacitor;
+  var native = !!(C && C.isNativePlatform && C.isNativePlatform());
+  var watcher = null, watcherKind = '';
+  var steps = [];
+  function note(x) { steps.push(x); if (steps.length > 20) steps.shift(); }
+  note('loaded native=' + native);
+  try { note('Plugins=' + Object.keys((C && C.Plugins) || {}).join(',') + ' avail(Push)=' + (C && C.isPluginAvailable && C.isPluginAvailable('PushNotifications')) + ' avail(Geo)=' + (C && C.isPluginAvailable && C.isPluginAvailable('BackgroundGeolocation'))); } catch (e) { note('probe err=' + e); }
+  function plugin(n) {
+    // 1) البرنامج المسجَّل أصلياً في Capacitor.Plugins  2) registerPlugin  — ونسجّل سبب الفشل
+    try { if (C && C.Plugins && C.Plugins[n]) return C.Plugins[n]; } catch (e) { note('Plugins.' + n + ' err=' + e); }
+    try { if (C && typeof C.registerPlugin === 'function') return C.registerPlugin(n); note('no registerPlugin; keys=' + Object.keys(C || {}).slice(0, 12).join(',')); } catch (e) { note('registerPlugin(' + n + ') err=' + e); }
+    return null;
+  }
+  window.dalleniNative = {
+    available: function () { return native; },
+    diag: function () { return 'notify=' + (window.__nres || 'never') + ' | ' + steps.slice(-8).join(' | '); },
+    initPush: async function (onToken, onTap) {
+      if (!native) return false;
+      try {
+        var P = plugin('PushNotifications'); note('plugin=' + !!P); if (!P) return false;
+        P.addListener('registration', function (t) { note('token'); onToken(t.value); });
+        P.addListener('registrationError', function (e) { note('regError=' + JSON.stringify(e)); });
+        P.addListener('pushNotificationActionPerformed', function (a) { try { onTap(JSON.stringify((a.notification && a.notification.data) || {})); } catch (e) {} });
+        try { await P.createChannel({ id: 'urgent', name: 'طلبات وتنبيهات عاجلة', importance: 5, sound: 'default', vibration: true }); } catch (e) {}
+        var perm = await P.requestPermissions();
+        note('perm=' + perm.receive);
+        if (perm.receive !== 'granted') return false;
+        await P.register(); note('registered-call'); return true;
+      } catch (e) { note('err=' + e); return false; }
+    },
+    // إشعار محلي فوري (شريط الإشعارات + صوت + اهتزاز) على قناة «urgent» عالية الأهمية، لأن FCM لا يعرض شيئاً والتطبيق مفتوح
+    notify: async function (title, body) {
+      window.__nres = 'called vis=' + document.visibilityState;
+      if (!native) return false;   // (document.visibilityState يعيد hidden داخل غلاف الأندرويد حتى والتطبيق أمامك، فلا يُعتمد عليه)
+      try {
+        var L = plugin('LocalNotifications'); if (!L) { note('notify: no LocalNotifications'); return false; }
+        if (!window.__lnPerm) { var p = await L.requestPermissions(); window.__lnPerm = p && p.display === 'granted' ? 1 : -1; }
+        if (window.__lnPerm < 0) return false;
+        var r = await L.schedule({ notifications: [{ id: Math.floor(Date.now() % 2147483000), title: title, body: body, channelId: 'urgent' }] });
+        window.__nres = 'scheduled ' + JSON.stringify(r);
+        return true;
+      } catch (e) { window.__nres = 'ERR ' + e; note('notify err=' + e); return false; }
+    },
+    // إشعار دائم (ongoing) لا يمكن إزالته بالسحب ما دام الفني متصلاً: يظهر دائماً أياً كان سلوك إشعار إضافة الموقع على الجهاز
+    showOnline: async function (kind) {
+      try {
+        // الويب: إشعار المتصفح يبقى ظاهراً (requireInteraction) ما دامت الصفحة مفتوحة
+        if (!native) {
+          if (typeof Notification === 'undefined') return false;
+          var perm = Notification.permission;
+          if (perm === 'default') perm = await Notification.requestPermission();
+          if (perm !== 'granted') { report('online-notif-fail', 'web permission=' + perm); return false; }
+          if (window.__onlineNote) { try { window.__onlineNote.close(); } catch (e) {} }
+          window.__onlineNote = new Notification('معلم — أنت متصل', { body: 'تظهر للعملاء القريبين. أبقِ هذه الصفحة مفتوحة لتصلك الطلبات', tag: 'dalleni-online', requireInteraction: true, icon: '/icons/Icon-192.png' });
+          report('online-notif', 'shown web');
+          return true;
+        }
+        // أندرويد: إشعار دائم لا يُزال بالسحب. iOS: آبل لا تسمح بإشعار دائم فيظهر تنبيهاً عادياً مرة واحدة
+        var L = plugin('LocalNotifications'); if (!L) { report('online-notif-fail', 'no LocalNotifications plugin'); return false; }
+        var cp = await L.checkPermissions(), first = cp && cp.display;
+        if (cp && cp.display !== 'granted') cp = await L.requestPermissions();
+        var en = null; try { if (L.areEnabled) en = (await L.areEnabled()).value; } catch (e) {}
+        report('notif-perm', 'before=' + first + ' after=' + (cp && cp.display) + ' areEnabled=' + en);
+        if (!cp || cp.display !== 'granted' || en === false) { window.dalleniNative.guideNotif(); return false; }
+        var android = C.getPlatform && C.getPlatform() === 'android';
+        if (android) { try { await L.createChannel({ id: 'online2', name: 'حالة الاتصال', description: 'يظهر ما دمت متصلاً لتلقي الطلبات', importance: 4, vibration: false, visibility: 1 }); } catch (e) {} }
+        var n = { id: 7001, title: 'معلم — أنت متصل', body: kind === 'bg' ? 'مشاركة موقعك مع العميل أثناء اتصالك' : 'تظهر للعملاء القريبين. أبقِ التطبيق مفتوحاً ليصلك موقعك' };
+        if (android) { n.channelId = 'online2'; n.ongoing = true; n.autoCancel = false; }
+        await L.schedule({ notifications: [n] });
+        var shown = '?'; try { if (L.getDeliveredNotifications) shown = JSON.stringify((await L.getDeliveredNotifications()).notifications.map(function (x) { return [x.id, x.channelId || '', x.title]; })); } catch (e) {}
+        report('online-notif', 'shown ' + (android ? 'android' : 'ios') + ' delivered=' + shown);
+        return true;
+      } catch (e) { report('online-notif-fail', e); return false; }
+    },
+    // نافذة إرشادية بهوية معلم حين تكون الإشعارات مغلقة (مرة واحدة في كل جلسة)
+    guideNotif: function () {
+      if (window.__guideNotif || document.getElementById('dl-guide')) return; window.__guideNotif = 1;
+      var d = document.createElement('div'); d.id = 'dl-guide';
+      d.setAttribute('style', 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit');
+      d.innerHTML = '<div dir="rtl" style="background:#fff;border-radius:18px;max-width:360px;width:100%;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.4);text-align:right">'
+        + '<div style="background:#0B2A4A;padding:14px 18px;display:flex;align-items:center;gap:10px"><img src="/assets/brand/logo.png" alt="" style="width:34px;height:34px;border-radius:8px;background:#fff"><b style="color:#fff;font-size:16px">الإشعارات مغلقة</b></div>'
+        + '<div style="padding:18px;color:#222;font-size:14px;line-height:1.8">أنت الآن متصل، لكن الإشعار الدائم لا يظهر لأن إشعارات معلم مغلقة في هاتفك.<br><b>لتفعيلها:</b><br>الإعدادات ← التطبيقات ← معلم ← الإشعارات ← تشغيل.<br><span style="color:#666;font-size:12px">إن كان الزر رمادياً فاحذف التطبيق وثبّته من جديد ثم اضغط «سماح».</span></div>'
+        + '<div style="padding:0 18px 18px"><button id="dl-guide-x" style="width:100%;border:0;border-radius:12px;background:#FF7043;color:#fff;font-size:15px;padding:12px">حسناً</button></div></div>';
+      document.body.appendChild(d);
+      document.getElementById('dl-guide-x').onclick = function () { d.remove(); };
+      report('notif-guide', 'shown');
+    },
+    hideOnline: async function () {
+      try { if (window.__onlineNote) { window.__onlineNote.close(); window.__onlineNote = null; } } catch (e) {}
+      try { var L = plugin('LocalNotifications'); if (native && L) await L.cancel({ notifications: [{ id: 7001 }] }); } catch (e) {}
+    },
+    startTracking: async function (url, token) {
+      if (!native) { return !!(await window.dalleniNative.showOnline('web')); }
+      if (watcher != null) return true;
+      function post(lat, lng) {
+        try { fetch(url, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ lat: lat, lng: lng }) }); } catch (e) {}
+      }
+      try {
+        // نجرّب إضافة الخلفية أولاً (نسخ أندرويد القديمة وiOS)؛ إن لم تكن مضمّنة في التطبيق نتتبع والتطبيق مفتوح فقط
+        try {
+          var B = plugin('BackgroundGeolocation');
+          if (B) {
+            // إشعار أندرويد 13+ الدائم لا يظهر بلا إذن الإشعارات: نطلبه صراحةً قبل بدء الخدمة
+            try { var LN = plugin('LocalNotifications'); if (LN) { var cp = await LN.checkPermissions(); if (cp && cp.display !== 'granted') await LN.requestPermissions(); } } catch (e) { note('notif perm err=' + e); }
+            var gotFix = false;
+            watcher = await B.addWatcher({ backgroundTitle: 'معلم', backgroundMessage: 'مشاركة موقعك مع العميل أثناء اتصالك', requestPermissions: true, stale: false, distanceFilter: 15 },
+              function (loc, err) {
+                // أخطاء الإضافة (رفض الإذن، الموقع مطفأ) كانت تُبتلع بصمت؛ نسجّلها الآن
+                if (err) { note('geo err=' + (err.code || '') + ' ' + (err.message || '')); report('geo-err', (err.code || '') + ' ' + (err.message || '')); return; }
+                if (!loc) return;
+                if (!gotFix) { gotFix = true; report('geo-ok', 'first fix acc=' + loc.accuracy); }
+                post(loc.latitude, loc.longitude);
+              });
+            watcherKind = 'bg';
+            report('geo-start', 'bg watcher id=' + watcher);
+            window.dalleniNative.showOnline('bg');
+            return true;
+          }
+        } catch (e) { watcher = null; note('bg unavailable: ' + e); report('geo-fail', 'addWatcher threw: ' + e); }
+        if (!navigator.geolocation) return false;
+        watcher = navigator.geolocation.watchPosition(function (p) { post(p.coords.latitude, p.coords.longitude); }, function () {}, { enableHighAccuracy: true, maximumAge: 10000 });
+        watcherKind = 'web';
+        window.dalleniNative.showOnline('web');
+        return true;
+      } catch (e) { watcher = null; return false; }
+    },
+    stopTracking: async function () {
+      window.dalleniNative.hideOnline();
+      if (watcher == null) return;
+      try {
+        if (watcherKind === 'web') navigator.geolocation.clearWatch(watcher);
+        else { var B = plugin('BackgroundGeolocation'); if (B) await B.removeWatcher({ id: watcher }); }
+      } catch (e) {}
+      watcher = null;
+    }
+  };
+})();
+
+// زر «💡 اقتراح» (دستور الدساتير): يصل ما يكتبه كل دور إلى دستور معلم. الدور يُجلب من /api/me.
+(function () {
+  function role() {
+    try {
+      var t = JSON.parse(localStorage.getItem('flutter.token') || 'null'); if (!t) { window.WISH_ROLE = 'زائر'; return; }
+      fetch('/api/me', { headers: { authorization: 'Bearer ' + t } }).then(function (r) { return r.json(); }).then(function (j) {
+        var u = (j && j.user) || {};
+        window.WISH_ROLE = u.staff && u.staff.roleName ? u.staff.roleName : (j && j.worker) || u.role === 'worker' ? 'فني' : 'عميل';
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  var s = document.createElement('script'); s.src = 'https://dasatir.wardyat.net/wish.js'; s.defer = true;
+  s.dataset.key = 'ik_df23e4ece83715adb718d0d2'; s.dataset.role = 'عميل';
+  document.head.appendChild(s); role(); setInterval(role, 30000);
+})();

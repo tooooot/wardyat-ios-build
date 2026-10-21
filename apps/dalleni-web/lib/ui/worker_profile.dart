@@ -1,0 +1,150 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../api.dart';
+import '../main.dart';
+import 'widgets.dart';
+
+/// «ملفي» للفني: سيارتي (تعتمدها الإدارة قبل شارة الكشف المجاني) • نطاق عملي • معرض أعمالي • تعديل بياناتي.
+class WorkerProfileTab extends StatefulWidget {
+  final VoidCallback onEdit;
+  const WorkerProfileTab({super.key, required this.onEdit});
+
+  @override
+  State<WorkerProfileTab> createState() => _WorkerProfileTabState();
+}
+
+class _WorkerProfileTabState extends State<WorkerProfileTab> {
+  bool _busy = false;
+
+  Map<String, dynamic> get _w => session.worker ?? {};
+
+  void _snack(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+
+  Future<void> _call(String path, Map<String, dynamic> body) async {
+    setState(() => _busy = true);
+    try {
+      await Api.post(path, body);
+      await session.refresh();
+    } on ApiError catch (e) {
+      if (mounted) _snack(e.message);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<String?> _pickImage(int w) async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: w.toDouble(), imageQuality: 75);
+      if (x == null) return null;
+      return 'data:image/jpeg;base64,${base64Encode(await x.readAsBytes())}';
+    } catch (_) {
+      _snack('تعذّر اختيار الصورة');
+      return null;
+    }
+  }
+
+  Future<void> _vehicle() async {
+    final v = _w['vehicle'] as Map?;
+    final t = TextEditingController(text: v?['type']?.toString() ?? '');
+    final c = TextEditingController(text: v?['color']?.toString() ?? '');
+    final p = TextEditingController(text: v?['plate']?.toString() ?? '');
+    String? img;
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Center(child: Text('سيارتي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            TextField(key: const Key('car_type'), controller: t, decoration: const InputDecoration(labelText: 'النوع (مثل: هيلوكس)')),
+            TextField(key: const Key('car_color'), controller: c, decoration: const InputDecoration(labelText: 'اللون')),
+            TextField(key: const Key('car_plate'), controller: p, decoration: const InputDecoration(labelText: 'آخر أرقام اللوحة')),
+            const SizedBox(height: 10),
+            Center(child: ActionIcon(key: const Key('car_photo'), icon: img != null ? Icons.check : Icons.add_a_photo_outlined, label: img != null ? 'أُضيفت الصورة' : (v?['hasImage'] == true ? 'غيّر الصورة' : 'صورة السيارة'), tone: img != null ? ActionTone.ok : ActionTone.go, onTap: () async { final i = await _pickImage(1000); if (i != null) set(() => img = i); })),
+            const SizedBox(height: 12),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              ActionIcon(key: const Key('car_send'), icon: Icons.send, label: 'أرسل للاعتماد', tone: ActionTone.ok, big: true, onTap: () => Navigator.pop(ctx, true)),
+              ActionIcon(icon: Icons.close, label: 'إلغاء', tone: ActionTone.quiet, big: true, onTap: () => Navigator.pop(ctx, false)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await _call('/api/worker/vehicle', {'type': t.text.trim(), 'color': c.text.trim(), 'plate': p.text.trim(), if (img != null) 'image': img});
+  }
+
+  Future<void> _addGallery() async {
+    final i = await _pickImage(1200);
+    if (i != null) await _call('/api/worker/gallery', {'image': i});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = _w;
+    final v = w['vehicle'] as Map?;
+    final gallery = ((w['gallery'] ?? []) as List).cast<String>();
+    final radius = ((w['radiusKm'] ?? 12) as num).toDouble();
+    final st = v?['status'];
+    final (String stText, Color stColor) = v == null ? ('لم تضف سيارة', Colors.black54) : st == 'verified' ? ('معتمدة · شارة الكشف المجاني فعّالة', const Color(0xFF1E8E3E)) : st == 'rejected' ? ('مرفوضة: ${v['note'] ?? ''}', const Color(0xFFC5392B)) : ('بانتظار اعتماد الإدارة', const Color(0xFFB26A00));
+    return Scaffold(
+      appBar: AppBar(title: const Text('ملفي')),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Text('🚗', style: TextStyle(fontSize: 28)),
+                const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(v == null ? 'سيارتي' : '${v['type']}${(v['color'] ?? '').toString().isEmpty ? '' : ' · ${v['color']}'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text(stText, key: const Key('car_status'), style: TextStyle(fontSize: 12, color: stColor, fontWeight: FontWeight.w700)),
+                ])),
+                ActionIcon(key: const Key('car_edit'), icon: v == null ? Icons.add : Icons.edit_outlined, label: v == null ? 'أضف' : 'عدّل', onTap: _busy ? null : _vehicle),
+              ]),
+              const Padding(padding: EdgeInsets.only(top: 6), child: Text('بعد الاعتماد تُمنح شارة «كشف مجاني بسيارتي» وتظهر لك في العروض.', style: TextStyle(fontSize: 12, color: Colors.black54))),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('نطاق عملي', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              Slider(key: const Key('radius'), min: 5, max: 25, divisions: 20, value: radius.clamp(5, 25), label: '${radius.round()} كم', onChanged: (x) => setState(() => w['radiusKm'] = x.round()), onChangeEnd: (x) => _call('/api/worker/settings', {'radiusKm': x.round()})),
+              Text('تصلك الطلبات ضمن ${radius.round()} كم من موقعك.', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('معرض أعمالي (${gallery.length}/6)', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const Spacer(),
+                ActionIcon(key: const Key('gallery_add'), icon: Icons.add_a_photo_outlined, label: 'أضف', onTap: _busy || gallery.length >= 6 ? null : _addGallery),
+              ]),
+              const SizedBox(height: 8),
+              if (gallery.isEmpty) const Text('أضف صور أعمالك السابقة لتظهر في صفحتك العامة.', style: TextStyle(fontSize: 12, color: Colors.black54))
+              else Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final g in gallery)
+                  Stack(clipBehavior: Clip.none, children: [
+                    ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(g, width: 96, height: 96, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: 96, height: 96, color: Colors.black12))),
+                    Positioned(top: -6, left: -6, child: GestureDetector(onTap: _busy ? null : () => _call('/api/worker/gallery', {'remove': g}), child: const CircleAvatar(radius: 12, backgroundColor: Color(0xFFC5392B), child: Icon(Icons.close, size: 14, color: Colors.white)))),
+                  ]),
+              ]),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Center(child: ActionIcon(key: const Key('edit_profile_btn'), icon: Icons.badge_outlined, label: 'بياناتي (الاسم والحرفة والكفيل)', big: true, onTap: widget.onEdit)),
+      ]),
+    );
+  }
+}

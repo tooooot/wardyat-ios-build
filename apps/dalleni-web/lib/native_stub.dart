@@ -1,0 +1,6 @@
+/// خارج الغلاف الأصلي (اختبارات/متصفح): لا إشعارات جوال ولا تتبع خلفي.
+Future<bool> nativeInitPush(void Function(String token) onToken, void Function(String json) onTap) async => false;
+Future<bool> nativeStartTracking(String url, String token) async => false;
+Future<void> nativeStopTracking() async {}
+Future<String> nativeDiag() async => 'no-native';
+Future<bool> nativeNotify(String title, String body) async => false;

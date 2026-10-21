@@ -1,0 +1,59 @@
+import 'dart:convert';
+import 'api.dart';
+import 'realtime.dart';
+import 'native_stub.dart' if (dart.library.js_interop) 'native_web.dart' as n;
+
+/// ما يتطلب التطبيق الأصلي: تسجيل جهاز الإشعارات ونقر الإشعار والتتبع بالخلفية.
+class Native {
+  static String? _token;
+  static String? _lastDiag;
+  static bool tracking = false;
+
+  /// قابلة للاستبدال في الاختبارات
+  static Future<bool> Function(void Function(String), void Function(String)) initFn = n.nativeInitPush;
+  static Future<bool> Function(String, String) startFn = n.nativeStartTracking;
+  static Future<void> Function() stopFn = n.nativeStopTracking;
+  static Future<String> Function() diagFn = n.nativeDiag;
+  static Future<bool> Function(String, String) notifyFn = n.nativeNotify;
+
+  /// إشعار محلي بصوت واهتزاز في شريط الإشعارات (والتطبيق مفتوح)
+  static Future<void> notify(String title, String body) async {
+    bool ok = false;
+    try { ok = await notifyFn(title, body); } catch (_) {}
+    try { await Api.post('/api/me/diag', {'ok': ok, 'log': 'notify-result=$ok | ${await diagFn()}'}); } catch (_) {}   // يُبلَّغ الخادم بنتيجة كل إشعار محلي لتشخيص غيابه
+  }
+
+  static Future<void> initPush() async {
+    final ok = await initFn((t) async {
+      _token = t;
+      try { await Api.post('/api/me/device', {'token': t, 'platform': 'android'}); } catch (_) {}
+    }, (json) {
+      try { Realtime.inject(RtEvent('open', Map<String, dynamic>.from(jsonDecode(json) as Map))); } catch (_) {}
+    });
+    // تقرير تشخيصي للخادم: لماذا سُجّل الجهاز أو لم يُسجَّل
+    final log = await diagFn();
+    if (log != _lastDiag) {                      // لا نكرر نفس التقرير مع كل تحديث للجلسة
+      _lastDiag = log;
+      try { await Api.post('/api/me/diag', {'ok': ok, 'log': log}); } catch (_) {}
+    }
+  }
+
+  static Future<void> forget() async {
+    await stopTracking();
+    final t = _token;
+    _token = null;
+    if (t != null) { try { await Api.post('/api/me/device', {'token': t, 'remove': true}); } catch (_) {} }
+  }
+
+  static Future<void> startTracking() async {
+    final tk = Api.token;
+    if (tracking || tk == null) return;
+    tracking = await startFn('${Api.base}/api/worker/online', tk);
+  }
+
+  static Future<void> stopTracking() async {
+    if (!tracking) return;
+    tracking = false;
+    await stopFn();
+  }
+}

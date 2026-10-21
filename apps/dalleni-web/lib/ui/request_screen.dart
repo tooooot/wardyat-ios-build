@@ -1,0 +1,534 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import '../api.dart';
+import '../realtime.dart';
+import 'chat.dart';
+import 'services.dart';
+import '../native.dart';
+import 'dmap.dart';
+import 'tracking.dart';
+import 'ext.dart';
+import 'widgets.dart';
+
+const _steps = [
+  ['assigned', 'تم القبول'],
+  ['enroute', 'في الطريق'],
+  ['arrived', 'وصل'],
+  ['inspecting', 'الكشف'],
+  ['working', 'العمل'],
+  ['done', 'الدفع'],
+];
+/// الحالة في الخادم ← موضعها في شريط المراحل (الفاتورة بعد الكشف، والإنجاز بانتظار الدفع ضمن مرحلة العمل)
+const _stageOf = {'assigned': 0, 'enroute': 1, 'arrived': 2, 'inspecting': 3, 'quoted': 3, 'working': 4, 'awaiting_payment': 4, 'done': 5};
+
+class RequestScreen extends StatefulWidget {
+  final String requestId;
+  const RequestScreen({super.key, required this.requestId});
+
+  @override
+  State<RequestScreen> createState() => _RequestScreenState();
+}
+
+class _RequestScreenState extends State<RequestScreen> {
+  final _map = MapController();
+  Map<String, dynamic>? _r;
+  Timer? _t, _clock;
+  StreamSubscription<RtEvent>? _rt;
+  StreamSubscription<bool>? _rtc;
+  String? _err;
+  bool _busy = false;
+  double _wRate = 5, _sRate = 5;
+  final _comment = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _t = Timer.periodic(const Duration(seconds: 10), (_) => _load());      // احتياط فقط: الدفع اللحظي هو الأساس
+    _rt = Realtime.events.listen(_onRt);
+    _rtc = Realtime.connection.listen((_) { if (mounted) setState(() {}); });
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted && _r != null && ['searching', 'waiting'].contains(_r!['status'])) setState(() {}); });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _clock?.cancel();
+    _rt?.cancel();
+    _rtc?.cancel();
+    super.dispose();
+  }
+
+  void _onRt(RtEvent e) {
+    if (!mounted) return;
+    if (e.type == 'request' && e.data['id'] == widget.requestId) {
+      final before = ((_r?['offers'] ?? []) as List).length, after = ((e.data['offers'] ?? []) as List).length;
+      if (after > before) { Realtime.alert(); Native.notify('وصلك عرض جديد', 'افتح الطلب لاختيار الأنسب'); }
+      setState(() { _r = e.data; _err = null; });
+    } else if (e.type == 'chat' && e.data['requestId'] == widget.requestId && e.data['msg']['from'] == 'worker' && ModalRoute.of(context)?.isCurrent == true) {
+      Realtime.alert();
+      Native.notify('رسالة من الفني', '${e.data['msg']['text']}');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('رسالة: ${e.data['msg']['text']}'), action: SnackBarAction(label: 'فتح', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: widget.requestId, worker: false, peer: '${_r?['worker']?['name'] ?? 'الفني'}')))), duration: const Duration(seconds: 6)));
+    } else if (e.type == 'workerLocation' && e.data['requestId'] == widget.requestId && _r != null && _r!['worker'] != null) {
+      setState(() {
+        final w = Map<String, dynamic>.from(_r!['worker']);
+        w['lat'] = e.data['lat'];
+        w['lng'] = e.data['lng'];
+        w['distanceKm'] = e.data['distanceKm'];
+        w['etaMin'] = e.data['etaMin'];
+        _r = {..._r!, 'worker': w};
+      });
+    }
+  }
+
+  void _home() => Navigator.of(context).popUntil((r) => r.isFirst);
+
+  Future<void> _load() async {
+    try {
+      final j = await Api.get('/api/requests/${widget.requestId}');
+      if (mounted) setState(() { _r = j; _err = null; });
+    } on ApiError catch (e) {
+      if (mounted && e.status != 0) setState(() => _err = e.message);
+    }
+  }
+
+  Future<void> _act(String action, [Map<String, dynamic>? body]) async {
+    setState(() => _busy = true);
+    try {
+      final j = await Api.post('/api/requests/${widget.requestId}/$action', body ?? {});
+      if (mounted) setState(() => _r = j);
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _dispute() async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('فتح نزاع'),
+        content: TextField(controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'اشرح المشكلة')),
+        actions: dlgActions(context, yesKey: const Key('dispute_send'), yes: 'أرسل', yesIcon: Icons.send),
+      ),
+    );
+    if (ok == true && c.text.trim().isNotEmpty) {
+      await _act('dispute', {'text': c.text.trim()});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصل بلاغك، وسيتواصل معك فريق الدعم')));
+    }
+  }
+
+  Future<void> _warranty() async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('ضمان الخدمة'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('إن عاد العطل خلال مدة الضمان نصلحه لك دون مقابل.', style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 8),
+          TextField(key: const Key('warranty_text'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'ماذا عاد من العطل؟')),
+        ]),
+        actions: dlgActions(context, yesKey: const Key('warranty_send'), yes: 'أرسل', yesIcon: Icons.send),
+      ),
+    );
+    if (ok == true && c.text.trim().isNotEmpty) {
+      await _act('warranty', {'text': c.text.trim()});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصل بلاغك، ونتابعه معك')));
+    }
+  }
+
+  static const _cats = {'no_show': 'لم يحضر الفني', 'quality': 'العمل غير مكتمل أو عاد الخلل', 'behavior': 'سلوك غير لائق', 'price': 'خلاف على السعر', 'other': 'أخرى'};
+
+  /// بلاغ عام على الفني: يصل فريق معلم وتتولاه الجهة المسؤولة عن الفني. العميل لا يدفع شيئاً.
+  Future<void> _report() async {
+    final c = TextEditingController();
+    String cat = 'quality';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('أبلغ عن مشكلة'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('نتابع بلاغك بسرعة، وإن ثبتت المشكلة نصلحها أو نعوّضك.', style: TextStyle(fontSize: 13)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, children: [for (final e in _cats.entries) ChoiceChip(key: Key('cat_${e.key}'), label: Text(e.value), selected: cat == e.key, onSelected: (_) => set(() => cat = e.key))]),
+              const SizedBox(height: 8),
+              TextField(key: const Key('report_text'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'اشرح لنا باختصار')),
+            ]),
+          ),
+          actions: dlgActions(ctx, yesKey: const Key('report_send'), yes: 'أرسل', yesIcon: Icons.send),
+        ),
+      ),
+    );
+    if (ok == true) {
+      await _act('complain', {'category': cat, 'text': c.text.trim()});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصل بلاغك، ونتابعه معك')));
+    }
+  }
+
+  Widget? _ticketCard(Map<String, dynamic> r) {
+    final t = r['ticket'] as Map<String, dynamic>?;
+    if (t == null) return null;
+    final res = t['resolution'] as Map<String, dynamic>?;
+    final extra = r['warrantyJob'] == true ? null : switch (res?['type']) {
+      'replacement' => 'فني آخر في طريقه إليك بلا أي كلفة عليك',
+      'redo_same' => 'سيصلح الفني المشكلة مجاناً، وسيتواصل معك',
+      'upheld' => (res?['amount'] ?? 0) > 0 ? 'عُوّضت بمبلغ ${res!['amount']} ريال' : 'نتابع معك لإنهاء المشكلة',
+      _ => null,
+    };
+    final closed = t['status'] == 'rejected';
+    return Card(
+      key: const Key('ticket_card'),
+      color: closed ? const Color(0xFFEDEDED) : const Color(0xFFFFF0C2),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [const Icon(Icons.support_agent_outlined), const SizedBox(width: 8), Expanded(child: Text(t['label'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)))]),
+          if (extra != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(extra, style: const TextStyle(height: 1.5))),
+          if (t['canEscalate'] == true) Align(alignment: AlignmentDirectional.centerStart, child: TextButton(key: const Key('ticket_escalate'), onPressed: _busy ? null : () => _act('ticket', {}), child: const Text('لم تُحل المشكلة؟ أبلغنا'))),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _receipt() async {
+    try {
+      final j = await Api.get('/api/requests/${widget.requestId}/receipt');
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('إيصال ${j['number']}', key: const Key('receipt_title')),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${j['craft']} · ${j['worker']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt()).toString().substring(0, 16), style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            const Divider(),
+            for (final x in (j['items'] as List).cast<Map<String, dynamic>>()) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [Expanded(child: Text('${x['name']} × ${x['qty']}')), Text('${money((x['price'] as num) * (x['qty'] as num))} ريال')])),
+            const Divider(),
+            Row(children: [const Expanded(child: Text('الإجمالي', style: TextStyle(fontWeight: FontWeight.w900))), Text('${money(j['total'])} ريال', style: const TextStyle(fontWeight: FontWeight.w900))]),
+            Text('الدفع: ${j['method']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          ])),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق'))],
+        ),
+      );
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Widget? _paidBox(Map<String, dynamic> r) {
+    if (r['paidAsk'] != true) return null;
+    return Card(
+      color: const Color(0xFFFFF6D6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('هل دفعت ${r['bill'] != null ? money(r['bill']['total']) : ''} ريال كاشاً للفني؟', key: const Key('paid_ask'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: Center(child: ActionIcon(key: const Key('paid_yes'), icon: Icons.check, label: 'دفعت', tone: ActionTone.ok, big: true, onTap: _busy ? null : () => _act('paid', {'paid': true})))),
+            Expanded(child: Center(child: ActionIcon(key: const Key('paid_no'), icon: Icons.close, label: 'لم أدفع', tone: ActionTone.danger, big: true, onTap: _busy ? null : () => _act('paid', {'paid': false})))),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget? _warrantyBox(Map<String, dynamic> r) {
+    final until = r['warrantyUntil'];
+    if (until == null || r['paymentMethod'] != 'cash') return null;
+    final left = DateTime.fromMillisecondsSinceEpoch((until as num).toInt()).difference(DateTime.now()).inDays;
+    if (r['warrantyOpen'] == true) return const Padding(padding: EdgeInsets.only(top: 8), child: Text('بلاغ الضمان قيد المتابعة', key: Key('warranty_open'), style: TextStyle(fontWeight: FontWeight.w700)));
+    if (left < 0) return null;
+    return Card(child: ListTile(key: const Key('warranty_card'), title: const Text('عليها ضمان خدمة'), subtitle: Text('متبقٍ ${left + 1} يوم. إن عاد العطل بلّغ ليصلحه المحل مجاناً'), trailing: TextButton(key: const Key('warranty_btn'), onPressed: _warranty, child: const Text('بلّغ'))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = _r;
+    final cs = Theme.of(context).colorScheme;
+    if (r == null) {
+      return Scaffold(appBar: AppBar(), body: Center(child: _err != null ? Text(_err!) : const CircularProgressIndicator()));
+    }
+    final me = LatLng((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble());
+    final w = r['worker'] as Map<String, dynamic>?;
+    final status = r['status'] as String;
+    final tracking = w != null && w['lat'] != null && ['assigned', 'enroute', 'arrived'].contains(status);
+    return Scaffold(
+      bottomNavigationBar: CustomerNavBar(index: 1, onTap: (v) { customerTab.value = v; Navigator.of(context).popUntil((x) => x.isFirst); }),
+      appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [Text('طلب ${craftName(r['craft'])}'), if (Realtime.connected) ...[const SizedBox(width: 8), const Icon(Icons.circle, size: 9, color: Color(0xFF5CB85C)), const SizedBox(width: 3), const Text('مباشر', style: TextStyle(fontSize: 11))]]), centerTitle: true, actions: [if (w == null) IconButton(key: const Key('support_btn'), tooltip: 'راسلنا', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.chat_bubble_outline)), if (w != null && r['warrantyJob'] != true) IconButton(key: const Key('report_btn'), tooltip: 'أبلغ عن مشكلة', onPressed: _report, icon: const Icon(Icons.flag_outlined)), IconButton(tooltip: 'الرئيسية', onPressed: _home, icon: const Icon(Icons.home_outlined))]),
+      body: tracking
+          ? Stack(children: [
+              TrackingMap(me: me, him: LatLng((w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()), image: craftImage(w['craft']), showEta: status != 'arrived', fallbackMin: (w['etaMin'] as num?)?.toInt(), fallbackKm: (w['distanceKm'] as num?)?.toDouble()),
+              AutoSheet(sheetKey: const Key('track_sheet'), maxFraction: .92, children: [
+                    ..._rows(r, status, w, cs),
+              ]),
+            ])
+          : Column(children: [
+        Expanded(
+          child: Stack(children: [DMap(controller: _map, center: me, zoom: 14, layers: [
+            MarkerLayer(markers: [
+              dot(me, const Color(0xFF1565C0)),
+              if (w != null && w['lat'] != null) pin(LatLng((w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()), Icons.build, cs.primary, image: craftImage(w['craft']), size: 44),
+            ]),
+          ]), if (w == null && ['searching', 'waiting', 'open'].contains(status)) Positioned.fill(child: RadarPulse(color: cs.primary))]),
+        ),
+        // اللوحة بطول محتواها تحت الخريطة: لا فراغ أبيض أسفل الشاشة، والخريطة تأخذ ما بقي
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .62),
+          child: Material(
+            key: const Key('track_panel'),
+            elevation: 14,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 6), child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows(r, status, w, cs)))),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  List<Widget> _rows(Map<String, dynamic> r, String status, Map<String, dynamic>? w, ColorScheme cs) => [
+      if (((r['services'] ?? []) as List).isNotEmpty && status != 'cancelled') Padding(padding: const EdgeInsets.only(bottom: 12), child: Row(children: [Expanded(child: ServiceChips(r['services'], size: 30)), if (status != 'done' && r['bill'] == null) Text('${money(((r['services'] as List).fold<num>(0, (a, x) => a + (x['price'] as num))))} ريال', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E)))])),
+      if (_ticketCard(r) != null) _ticketCard(r)!,
+      ..._body(r, status, w, cs),
+      if (_err != null) Text(_err!, style: TextStyle(color: cs.error)),
+      const SizedBox(height: 8),
+      const Padding(padding: EdgeInsets.fromLTRB(2, 4, 2, 2), child: Text('سجل الطلب', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.black54))),
+      for (final e in (r['events'] as List).reversed) Padding(padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Padding(padding: EdgeInsets.only(top: 6, left: 8), child: Icon(Icons.circle, size: 6, color: Colors.black38)), Expanded(child: Text(e['text'].toString(), style: const TextStyle(fontSize: 13)))])),
+      ];
+
+  List<Widget> _body(Map<String, dynamic> r, String status, Map<String, dynamic>? w, ColorScheme cs) {
+    final nominated = (r['nominated'] as List).cast<Map<String, dynamic>>();
+    final offers = (r['offers'] as List).cast<Map<String, dynamic>>();
+
+    if (status == 'cancelled') return [const Text('أُلغي الطلب', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), const SizedBox(height: 12), Center(child: ActionIcon(key: const Key('back_home'), icon: Icons.home_outlined, label: 'الرئيسية', big: true, onTap: _home))];
+
+    if (status == 'done') return _done(r, w, cs);
+
+    if (w != null) return _assigned(r, status, w, cs);
+
+    final out = <Widget>[];
+    if (nominated.isNotEmpty) {
+      for (final n in nominated) {
+        out.add(Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('وجدنا لك حرفياً مرشَّحاً', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Row(children: [
+                Avatar(photo: n['photo'], name: n['workerName'], size: 56, craft: r['craft']),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(n['workerName'], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  Reputation({'rating': n['rating'], 'ratingCount': n['ratingCount'], 'jobs': n['jobs'], 'verified': n['verified']}),
+                ])),
+              ]),
+              const SizedBox(height: 6),
+              Text('رشّحه ${n['shopName']} · يصل خلال ${n['etaMin']} دقيقة'),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: Center(child: ActionIcon(key: const Key('nom_accept'), icon: Icons.check, label: 'أرسله', tone: ActionTone.ok, big: true, onTap: _busy ? null : () => _act('accept', {'referralId': n['referralId']})))),
+                Expanded(child: Center(child: ActionIcon(key: const Key('nom_reject'), icon: Icons.close, label: 'لا', tone: ActionTone.quiet, big: true, onTap: _busy ? null : () => _act('reject', {'referralId': n['referralId']})))),
+              ]),
+            ]),
+          ),
+        ));
+      }
+    }
+    if (status == 'open') {
+      out.add(const Text('بانتظار عروض الفنيين القريبين', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)));
+      out.add(const SizedBox(height: 8));
+      if (offers.isEmpty) out.add(const Text('أرسلنا طلبك للفنيين المتاحين قربك، وستظهر العروض هنا.', style: TextStyle(height: 1.6)));
+      for (final o in offers) {
+        final ow = o['worker'] as Map<String, dynamic>?;
+        out.add(Card(
+          shape: o['best'] == true ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: cs.primary, width: 2)) : null,
+          child: ListTile(
+            leading: Avatar(photo: ow?['photo'], name: ow?['name'] ?? '', size: 46, craft: ow?['craft']),
+            title: Row(children: [Flexible(child: Text(ow?['name'] ?? 'فني', style: const TextStyle(fontWeight: FontWeight.w800))), if (o['best'] == true) Container(margin: const EdgeInsetsDirectional.only(start: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: cs.secondary, borderRadius: BorderRadius.circular(99)), child: Text('الأفضل', style: TextStyle(color: cs.onSecondary, fontSize: 11, fontWeight: FontWeight.w800)))]),
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [o['free'] == true ? const Text('كشف مجاني · بسيارته', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E))) : Text('${money(o['price'])} ريال', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E))), Text('يصل خلال ${o['etaMin']} دقيقة'), if (ow != null) Reputation(ow)]),
+            onTap: ow == null ? null : () => showWorkerSheet(context, ow),
+            trailing: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(80, 40)), onPressed: _busy ? null : () => _act('accept', {'offerId': o['id']}), child: const Text('اختيار')),
+          ),
+        ));
+      }
+    } else if (nominated.isEmpty) {
+      out.add(_searchCard(r, status, cs));
+    }
+    out.add(const SizedBox(height: 12));
+    // زرّان مستطيلان بعرض الشاشة جنباً إلى جنب بزوايا الهوية
+    out.add(Builder(builder: (bc) => Row(children: [
+      Expanded(child: FilledButton.icon(key: const Key('back_map'), onPressed: _home, icon: const Icon(Icons.map_outlined), label: const Text('الخريطة'))),
+      const SizedBox(width: 10),
+      Expanded(child: OutlinedButton.icon(
+        key: const Key('cancel_request'),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), foregroundColor: const Color(0xFFC5392B), side: const BorderSide(color: Color(0xFFC5392B), width: 1.5), textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, fontFamily: 'Tajawal')),
+        onPressed: _busy ? null : () async { if (await confirmSheet(bc, 'تتراجع عن الطلب؟', yes: 'تراجع', no: 'أبقِه')) _act('cancel'); },
+        icon: const Icon(Icons.close),
+        label: const Text('تراجع'),
+      )),
+    ])));
+    return out;
+  }
+
+  Widget _step(bool done, bool active, String text, ColorScheme cs, {Widget? extra}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (done) Icon(Icons.check_circle, color: cs.primary, size: 22) else if (active) const SizedBox(width: 22, height: 22, child: Padding(padding: EdgeInsets.all(3), child: CircularProgressIndicator(strokeWidth: 2.5))) else const Icon(Icons.radio_button_unchecked, color: Colors.black26, size: 22),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(text, style: TextStyle(fontWeight: active ? FontWeight.w800 : FontWeight.w500, color: done || active ? Colors.black87 : Colors.black45)), if (extra != null) extra])),
+        ]),
+      );
+
+  Widget _searchCard(Map<String, dynamic> r, String status, ColorScheme cs) {
+    return Card(
+        key: const Key('wait_card'),
+        color: cs.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('جارٍ البحث عن أفضل فني لك', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            _step(true, false, 'استلمنا طلبك وحددنا موقعك', cs),
+            _step(false, true, 'نبحث لك عن الفني الأنسب', cs),
+            _step(false, false, 'يصلك الفني وتتابعه على الخريطة', cs),
+            const SizedBox(height: 8),
+            const Text('قد يستغرق البحث يوماً أو يومين في منطقتك. نخبرك فور الوصول إلى فني مناسب، ويمكنك العودة للخريطة، ولا شيء عليك.', style: TextStyle(height: 1.6, fontSize: 13)),
+          ]),
+        ),
+      );
+  }
+
+  List<Widget> _assigned(Map<String, dynamic> r, String status, Map<String, dynamic> w, ColorScheme cs) {
+    final idx = _stageOf[status] ?? 0;
+    return [
+      Row(children: [
+        for (var i = 0; i < _steps.length; i++) ...[
+          Expanded(
+            child: Column(children: [
+              Icon(i <= idx ? Icons.check_circle : Icons.radio_button_unchecked, color: i <= idx ? cs.primary : Colors.black26, size: 18),
+              const SizedBox(height: 2),
+              Text(_steps[i][1], style: TextStyle(fontSize: 11, fontWeight: i == idx ? FontWeight.w800 : FontWeight.w400)),
+            ]),
+          ),
+        ],
+      ]),
+      const SizedBox(height: 8),
+      ..._billActions(r, status),
+      if (r['arrivalCode'] != null)
+        Card(
+          color: const Color(0xFFFFF6D6),
+          child: ListTile(
+            key: const Key('arrival_code'),
+            title: Text('رمز الوصول: ${r['arrivalCode']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 2)),
+            subtitle: const Text('أعطه للفني عند وصوله إن لم يتعرف تطبيقه على موقعك. لا تعطه لغير الفني الذي قبلته.', style: TextStyle(fontSize: 12)),
+          ),
+        ),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Avatar(photo: w['photo'], name: w['name'] ?? '', size: 44, craft: w['craft']),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(w['name'], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                Reputation(w),
+                if (w['shopName'] != null) Text('مرشَّح من ${w['shopName']}'),
+              ])),
+            ]),
+            const SizedBox(height: 6),
+            if (status == 'assigned' || status == 'enroute') Text('على بعد ${w['distanceKm']} كم · يصل خلال نحو ${w['etaMin']} دقيقة', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700)),
+            if (r['bill'] != null) (['quoted', 'working', 'awaiting_payment'].contains(status) ? const SizedBox.shrink() : BillView(r['bill'])) else if (r['freeInspection'] == true) const Text('كشف مجاني', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E))) else if (r['price'] != null) Text('السعر المتفق عليه: ${money(r['price'])} ريال'),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: FilledButton.icon(onPressed: () => safeOpen(context, 'tel:+${w['phone']}', error: 'تعذّر فتح الاتصال'), icon: const Icon(Icons.call), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('اتصال بالفني')))),
+              const SizedBox(width: 8),
+              Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: widget.requestId, worker: false, peer: '${w['name']}'))), icon: const Icon(Icons.chat_bubble_outline), label: const Text('محادثة'))),
+            ]),
+          ]),
+        ),
+      ),
+    ];
+  }
+
+  /// مرحلة الفاتورة والدفع للعميل: موافقة أو رفض، ثم متابعة العمل، ثم الدفع كاشاً
+  List<Widget> _billActions(Map<String, dynamic> r, String status) {
+    final bill = r['bill'] as Map<String, dynamic>?;
+    if (bill == null) return const [];
+    final total = money(bill['total'] as num);
+    if (status == 'quoted') {
+      return [
+        const Text('فاتورة الفني بانتظار موافقتك', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        BillView(bill),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: Center(child: ActionIcon(key: const Key('bill_approve'), icon: Icons.check, label: 'أوافق', tone: ActionTone.ok, big: true, onTap: _busy ? null : () => _act('bill', {'approve': true})))),
+          Expanded(child: Center(child: ActionIcon(key: const Key('bill_reject'), icon: Icons.edit_note, label: 'تعديل', tone: ActionTone.quiet, big: true, onTap: _busy ? null : _rejectBill))),
+        ]),
+        const SizedBox(height: 14),
+      ];
+    }
+    if (status == 'working') return [const Text('الفني يعمل الآن', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), const SizedBox(height: 6), BillView(bill), const SizedBox(height: 14)];
+    if (status == 'awaiting_payment') {
+      return [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: const Color(0xFFD7F0DD), borderRadius: BorderRadius.circular(16)),
+          child: Column(children: [
+            const Text('أُنجز العمل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text('ادفع $total ريال كاشاً للفني', key: const Key('pay_cash'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E))),
+            const Text('سيؤكد الفني استلامه ثم تقيّم الخدمة', style: TextStyle(fontSize: 12, color: Colors.black54)),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        BillView(bill),
+        const SizedBox(height: 14),
+      ];
+    }
+    return const [];
+  }
+
+  Future<void> _rejectBill() async {
+    const reasons = ['السعر مرتفع', 'خدمة لم أطلبها', 'كمية غير صحيحة'];
+    final note = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(title: const Text('ما سبب طلب التعديل؟'), children: [for (final x in reasons) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, x), child: Text(x))]),
+    );
+    if (note != null) await _act('bill', {'approve': false, 'note': note});
+  }
+
+  List<Widget> _done(Map<String, dynamic> r, Map<String, dynamic>? w, ColorScheme cs) {
+    final billWidget = r['bill'] != null ? [BillView(r['bill']), if (r['paymentMethod'] == 'cash') const Padding(padding: EdgeInsets.only(top: 6), child: Text('تم الدفع كاشاً', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E)))), const SizedBox(height: 14)] : <Widget>[];
+    if (r['reviewed'] == true) {
+      return [...billWidget, Center(child: ActionIcon(key: const Key('receipt_btn'), icon: Icons.receipt_long_outlined, label: 'الإيصال', onTap: _receipt)), if (_paidBox(r) != null) _paidBox(r)!, if (_warrantyBox(r) != null) _warrantyBox(r)!, const Text('شكراً لتقييمك', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)), const SizedBox(height: 12), Center(child: ActionIcon(key: const Key('back_home'), icon: Icons.home_outlined, label: 'الرئيسية', big: true, onTap: _home))];
+    }
+    Widget stars(String label, double v, void Function(double) on) => Row(children: [
+          SizedBox(width: 90, child: Text(label)),
+          for (var i = 1; i <= 5; i++) IconButton(onPressed: () => setState(() => on(i.toDouble())), icon: Icon(i <= v ? Icons.star : Icons.star_border, color: Colors.amber[700])),
+        ]);
+    return [
+      ...billWidget,
+      Center(child: ActionIcon(key: const Key('receipt_btn'), icon: Icons.receipt_long_outlined, label: 'الإيصال', onTap: _receipt)),
+      if (_paidBox(r) != null) _paidBox(r)!,
+      if (_warrantyBox(r) != null) _warrantyBox(r)!,
+      const Text('انتهت الخدمة. كيف كانت؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      stars('الفني', _wRate, (v) => _wRate = v),
+      if (w?['shopName'] != null) stars(w!['shopName'], _sRate, (v) => _sRate = v),
+      TextField(controller: _comment, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)')),
+      const SizedBox(height: 14),
+      FilledButton(onPressed: _busy ? null : () => _act('review', {'workerRating': _wRate, if (w?['shopName'] != null) 'shopRating': _sRate, 'comment': _comment.text}), child: const Text('إرسال التقييم')),
+      Center(child: ActionIcon(key: const Key('dispute_btn'), icon: Icons.flag_outlined, label: 'بلاغ', tone: ActionTone.danger, onTap: _dispute)),
+    ];
+  }
+}

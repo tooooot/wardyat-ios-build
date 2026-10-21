@@ -1,0 +1,211 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../api.dart';
+import '../main.dart';
+import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
+  final _phone = TextEditingController();
+  final _code = TextEditingController();
+  bool _sent = false, _busy = false;
+  String? _err, _devCode;
+  late String _role = Uri.base.queryParameters['role'] == 'worker' ? 'worker' : 'customer';
+  List<String> _providers = [];
+  bool _devMode = false, _review = false, _waiting = false, _cancel = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _resume();
+    Api.get('/api/auth/providers').then((j) {
+      if (mounted) setState(() { _providers = (j['providers'] as List).cast<String>(); _devMode = j['dev'] == true || j['review'] == true; _review = j['review'] == true && j['dev'] != true; });
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _cancel = true;
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _resume();
+  }
+
+  /// يكمل دخولاً معلّقاً: رمز التسليم من الرابط (?h=) أو المحفوظ قبل مغادرة التطبيق إلى المتصفح.
+  Future<void> _resume() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final h = Uri.base.queryParameters['h'] ?? prefs.getString('pending_h');
+      if (h == null || h.isEmpty) return;
+      final r = await Api.get('/api/auth/poll?h=$h');
+      if (r['status'] == 'ok') {
+        final role = prefs.getString('pending_role') ?? _role;
+        await prefs.remove('pending_h');
+        await session.loginWithToken(r['token'], role);
+      } else if (r['status'] == 'unknown') {
+        await prefs.remove('pending_h');
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _social(String provider) async {
+    setState(() { _err = null; _waiting = true; _cancel = false; });
+    try {
+      final j = await Api.post('/api/auth/start', {'provider': provider});
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('pending_h', j['handoff']);
+        await prefs.setString('pending_role', _role);
+      } catch (_) {}
+      await launchUrl(Uri.parse(j['url']), mode: LaunchMode.externalApplication, webOnlyWindowName: inCapacitor ? '_self' : '_blank');
+      for (var i = 0; i < 150 && !_cancel; i++) {
+        await Future.delayed(const Duration(seconds: 2));
+        final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
+        if (r['status'] == 'ok') {
+          try { await (await SharedPreferences.getInstance()).remove('pending_h'); } catch (_) {}
+          await session.loginWithToken(r['token'], _role);
+          return;
+        }
+        if (r['status'] == 'unknown') break;
+      }
+      if (mounted && !_cancel) setState(() => _err = 'لم يكتمل الدخول. حاول مرة أخرى.');
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _err = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _err = 'تعذّر فتح المتصفح لإكمال الدخول. تحقق من وجود متصفح على جوالك.');
+    } finally {
+      if (mounted) setState(() => _waiting = false);
+    }
+  }
+
+  Future<void> _run(Future<void> Function() f) async {
+    setState(() { _busy = true; _err = null; });
+    try {
+      await f();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _err = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _otp() => _run(() async {
+        final j = await Api.post('/api/auth/otp', {'phone': _phone.text});
+        setState(() { _sent = true; _devCode = j['devCode']?.toString(); });
+      });
+
+  Future<void> _verify() => _run(() => session.login(_phone.text, _code.text.trim(), _role));
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (final a in ['plumbing', 'electric', 'carpentry']) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Image.asset('assets/craft/$a.png', width: 64, height: 64))]),
+                const SizedBox(height: 12),
+                Center(child: ClipRRect(borderRadius: BorderRadius.circular(26), child: Image.asset('assets/brand/logo.png', key: const Key('brand_logo'), width: 120, height: 120, semanticLabel: 'معلم'))),
+                const SizedBox(height: 4),
+                Text('دلّنا على الثقة، ونوصلك لأفضل حرفي قريب منك', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                const SizedBox(height: 28),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'customer', label: Text('أنا عميل'), icon: Icon(Icons.home_outlined)),
+                    ButtonSegment(value: 'worker', label: Text('أنا فني'), icon: Icon(Icons.build_outlined)),
+                  ],
+                  selected: {_role},
+                  onSelectionChanged: (s) => setState(() => _role = s.first),
+                ),
+                const SizedBox(height: 18),
+                if (_providers.contains('google'))
+                  OutlinedButton.icon(
+                    onPressed: _waiting ? null : () => _social('google'),
+                    icon: const Icon(Icons.g_mobiledata, size: 32),
+                    label: const Text('المتابعة بحساب Google'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  ),
+                if (_providers.contains('apple')) ...[
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: _waiting ? null : () => _social('apple'),
+                    icon: const Icon(Icons.apple),
+                    label: const Text('المتابعة بحساب Apple'),
+                    style: FilledButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                const Text('بالمتابعة توافق على', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  TextButton(key: const Key('login_terms'), onPressed: () => launchUrl(Uri.parse('${Api.base}/terms'), mode: LaunchMode.externalApplication), child: const Text('شروط الاستخدام', style: TextStyle(fontSize: 12))),
+                  const Text('و', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  TextButton(key: const Key('login_privacy'), onPressed: () => launchUrl(Uri.parse('${Api.base}/privacy'), mode: LaunchMode.externalApplication), child: const Text('سياسة الخصوصية', style: TextStyle(fontSize: 12))),
+                ]),
+                if (_waiting) Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                    const SizedBox(width: 10),
+                    const Flexible(child: Text('أكمل الدخول في المتصفح ثم ارجع هنا…', style: TextStyle(fontSize: 13))),
+                    TextButton(onPressed: _resume, child: const Text('أكملت الدخول')),
+                    TextButton(onPressed: () => setState(() { _cancel = true; _waiting = false; }), child: const Text('إلغاء')),
+                  ]),
+                ),
+                if (_providers.isEmpty && !_devMode) Padding(padding: const EdgeInsets.only(top: 12), child: Text('جارٍ تجهيز تسجيل الدخول…', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant))),
+                if (_err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_err!, style: TextStyle(color: cs.error))),
+                if (_devMode) ...[
+                const SizedBox(height: 18),
+                Text(_review ? 'دخول الحساب التجريبي (للمراجعة)' : 'دخول التجربة (للمطوّر)', style: TextStyle(color: Colors.black45, fontSize: 12)),
+                TextField(
+                  controller: _phone,
+                  enabled: !_sent,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  decoration: InputDecoration(labelText: 'رقم الجوال', hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+                ),
+                if (_sent) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _code,
+                    keyboardType: TextInputType.number,
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(labelText: 'رمز التحقق', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+                  ),
+                  if (_devCode != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('وضع التجربة: رمزك $_devCode', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700)),
+                    ),
+                ],
+                                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: _busy ? null : (_sent ? _verify : _otp),
+                  child: _busy ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(_sent ? 'دخول' : 'أرسل الرمز'),
+                ),
+                if (_sent) TextButton(onPressed: () => setState(() { _sent = false; _code.clear(); }), child: const Text('تغيير الرقم')),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
