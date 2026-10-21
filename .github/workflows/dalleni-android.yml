@@ -1,0 +1,40 @@
+name: Android → AAB غير موقّع (معلم)
+
+# لا مفتاح رفع هنا: الحزمة تُوقَّع على السيرفر بعد تنزيلها.
+# سر المستودع: DALLENI_GOOGLE_SERVICES_B64 (إعداد Firebase للدفع)
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/dalleni-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Firebase config
+        run: echo "${{ secrets.DALLENI_GOOGLE_SERVICES_B64 }}" | base64 -d > android/app/google-services.json
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+      - name: Build unsigned AAB
+        working-directory: apps/dalleni-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dalleni-aab
+          path: apps/dalleni-app/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 1
+          if-no-files-found: error
