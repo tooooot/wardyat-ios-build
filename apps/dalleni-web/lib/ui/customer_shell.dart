@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../main.dart' show session;
 import 'menus.dart';
 import 'customer_home.dart';
 import 'request_screen.dart';
@@ -26,13 +27,14 @@ class _CustomerShellState extends State<CustomerShell> {
     _goLink();
   }
 
-  /// رابط الويب ?go=account|support|request|chat يفتح الشاشة المطلوبة فوق الرئيسية بعد الدخول (للمعاينة واللقطات؛ شاشات المستخدم نفسه فقط)
+  /// رابط الويب ?go=account|support|request|chat|new|cancel|staff يفتح الشاشة المطلوبة فوق الرئيسية بعد الدخول (للمعاينة واللقطات؛ شاشات المستخدم نفسه فقط)
   void _goLink() {
     final go = Uri.base.queryParameters['go'];
     if (go == null) return;
     Future<void>.delayed(const Duration(milliseconds: 2500), () async {
       if (!mounted) return;
       final nav = Navigator.of(context);
+      if (go == 'staff') { if (session.isStaff) session.setStaff(); return; }
       if (go == 'account') { nav.push(MaterialPageRoute(builder: (_) => const AccountScreen())); return; }
       if (go == 'support') { nav.push(MaterialPageRoute(builder: (_) => const ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true))); return; }
       try {
