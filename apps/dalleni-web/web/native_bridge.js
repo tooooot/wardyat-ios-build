@@ -152,18 +152,4 @@
   };
 })();
 
-// زر «💡 اقتراح» (دستور الدساتير): يصل ما يكتبه كل دور إلى دستور معلم. الدور يُجلب من /api/me.
-(function () {
-  function role() {
-    try {
-      var t = JSON.parse(localStorage.getItem('flutter.token') || 'null'); if (!t) { window.WISH_ROLE = 'زائر'; return; }
-      fetch('/api/me', { headers: { authorization: 'Bearer ' + t } }).then(function (r) { return r.json(); }).then(function (j) {
-        var u = (j && j.user) || {};
-        window.WISH_ROLE = u.staff && u.staff.roleName ? u.staff.roleName : (j && j.worker) || u.role === 'worker' ? 'فني' : 'عميل';
-      }).catch(function () {});
-    } catch (e) {}
-  }
-  var s = document.createElement('script'); s.src = 'https://dasatir.wardyat.net/wish.js'; s.defer = true;
-  s.dataset.key = 'ik_df23e4ece83715adb718d0d2'; s.dataset.role = 'عميل';
-  document.head.appendChild(s); role(); setInterval(role, 30000);
-})();
+// (زر «اقتراح» العائم أُزيل: صار «اقتراح» في قائمة ⋮ داخل التطبيق)

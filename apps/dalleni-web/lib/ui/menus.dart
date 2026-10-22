@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'chat.dart';
 import 'package:flutter/services.dart';
+import 'dart:convert';
 import '../api.dart';
 import '../main.dart';
 import 'account.dart';
@@ -49,6 +50,8 @@ class AppMenuButton extends StatelessWidget {
             showTour(context, _roleKey());
           case 'help':
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: supportExtra?.call() ?? const {})));
+          case 'wish':
+            showWishDialog(context);
           case 'privacy':
             openExternal('${Api.base}/privacy');
           case 'terms':
@@ -63,6 +66,7 @@ class AppMenuButton extends StatelessWidget {
       itemBuilder: (_) => const [
         PopupMenuItem(key: Key('menu_tour'), value: 'tour', child: ListTile(leading: Icon(Icons.slideshow_outlined), title: Text('كيف يعمل معلم'), dense: true)),
         PopupMenuItem(key: Key('menu_help'), value: 'help', child: ListTile(leading: Icon(Icons.support_agent_outlined), title: Text('راسلنا'), dense: true)),
+        PopupMenuItem(key: Key('menu_wish'), value: 'wish', child: ListTile(leading: Icon(Icons.lightbulb_outline), title: Text('اقتراح'), dense: true)),
         PopupMenuItem(key: Key('menu_share'), value: 'share', child: ListTile(leading: Icon(Icons.ios_share), title: Text('شارك التطبيق'), dense: true)),
         PopupMenuDivider(),
         PopupMenuItem(key: Key('open_privacy'), value: 'privacy', child: ListTile(leading: Icon(Icons.privacy_tip_outlined), title: Text('سياسة الخصوصية'), dense: true)),
@@ -86,4 +90,48 @@ class TopBarRow extends StatelessWidget {
         Expanded(child: middle),
         const AppMenuButton(),
       ]);
+}
+
+/// اقتراح: يصل ما يكتبه المستخدم إلى دستور معلم في دساتير (بدل الزر العائم الذي كان يغطي المحتوى). الدور يُرسل مع النص.
+const _wishKey = 'ik_df23e4ece83715adb718d0d2';
+String _wishRole() => session.staffMode && session.isStaff ? (session.user?['staff']?['roleName'] ?? 'إدارة').toString() : (session.workerMode ? 'فني' : 'عميل');
+
+Future<void> showWishDialog(BuildContext context) async {
+  final c = TextEditingController();
+  String? msg;
+  var busy = false;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        key: const Key('wish_dialog'),
+        title: const Text('ما الذي تتمنى أن نضيفه أو نصلحه؟'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(key: const Key('wish_text'), controller: c, maxLength: 500, maxLines: 4, decoration: const InputDecoration(hintText: 'اكتب اقتراحك هنا')),
+          if (msg != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(msg!, key: const Key('wish_msg'))),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          FilledButton(
+            key: const Key('wish_send'),
+            onPressed: busy ? null : () async {
+              final t = c.text.trim();
+              if (t.isEmpty) return;
+              set(() { busy = true; msg = null; });
+              try {
+                final r = await Api.client.post(Uri.parse('https://dasatir.wardyat.net/api/wish'), headers: {'content-type': 'application/json'}, body: jsonEncode({'key': _wishKey, 'role': _wishRole(), 'text': t}));
+                final ok = r.statusCode == 200 && (jsonDecode(r.body) as Map)['ok'] == true;
+                if (ok) { c.clear(); }
+                set(() { busy = false; msg = ok ? 'وصلتنا، شكراً لك 🌿' : 'تعذّر الإرسال'; });
+                if (ok) { await Future<void>.delayed(const Duration(milliseconds: 1200)); if (ctx.mounted) Navigator.pop(ctx); }
+              } catch (_) {
+                set(() { busy = false; msg = 'تعذّر الإرسال'; });
+              }
+            },
+            child: const Text('إرسال'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

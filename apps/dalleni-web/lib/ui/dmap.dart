@@ -153,14 +153,15 @@ Marker hubMarker(LatLng p, String emoji, bool live, VoidCallback onTap, {String?
   // التبعيد: تصغر الأيقونة تدريجياً ثم تصير نبضة صغيرة بلون الحرفة، فلا تزاحم ولا تراكم
   final art = _hubArt.contains(craft) ? craft! : 'other';
   if (zoom < 12) {
-    return Marker(point: p, width: 22, height: 22, child: GestureDetector(onTap: onTap, child: _PulseDot(key: ValueKey('hubdot_$craft'), color: _hubColor[art]!)));
+    return Marker(point: p, width: 22, height: 22, child: GestureDetector(onTap: onTap, child: _PulseDot(key: ValueKey('hubdot_$craft'), color: live ? _hubColor[art]! : _hubColor[art]!.withValues(alpha: .35))));
   }
   final size = zoom >= 14 ? 50.0 : 24 + 26 * (zoom - 12) / 2;
   return Marker(
     point: p,
     width: size,
     height: size,
-    child: GestureDetector(onTap: onTap, child: Image.asset('assets/hub/$art.png', key: ValueKey('hub_$craft'), fit: BoxFit.contain)),
+    // المركز الحيّ (محل مسجّل أو فني موثّق) كامل الوضوح؛ المحتمل (محل معروف في الحي فقط) باهت حتى لا يُظنّ فنياً متاحاً
+    child: GestureDetector(onTap: onTap, child: Opacity(opacity: live ? 1 : .4, child: Image.asset('assets/hub/$art.png', key: ValueKey('hub_$craft'), fit: BoxFit.contain))),
   );
 }
 

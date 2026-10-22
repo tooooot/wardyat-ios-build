@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import '../api.dart';
 import '../main.dart';
 import 'widgets.dart';
+import 'menus.dart';
+import 'worker_home.dart' show workerProfileButton;
 
 /// «ملفي» للفني: سيارتي (تعتمدها الإدارة قبل شارة الكشف المجاني) • نطاق عملي • معرض أعمالي • تعديل بياناتي.
 class WorkerProfileTab extends StatefulWidget {
@@ -90,7 +92,7 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
     final st = v?['status'];
     final (String stText, Color stColor) = v == null ? ('لم تضف سيارة', Colors.black54) : st == 'verified' ? ('معتمدة · شارة الكشف المجاني فعّالة', const Color(0xFF1E8E3E)) : st == 'rejected' ? ('مرفوضة: ${v['note'] ?? ''}', const Color(0xFFC5392B)) : ('بانتظار اعتماد الإدارة', const Color(0xFFB26A00));
     return Scaffold(
-      appBar: AppBar(title: const Text('ملفي')),
+      appBar: AppBar(title: const Text('ملفي'), leading: workerProfileButton(context), actions: const [AppMenuButton()]),
       body: ListView(padding: const EdgeInsets.all(14), children: [
         Card(
           child: Padding(

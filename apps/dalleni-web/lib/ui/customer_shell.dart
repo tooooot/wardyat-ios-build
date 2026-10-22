@@ -91,7 +91,19 @@ class _OrdersTabState extends State<OrdersTab> {
         child: ListView(padding: const EdgeInsets.all(14), children: [
           if (list == null && err == null) _skeleton(),
           if (err != null) Padding(padding: const EdgeInsets.all(20), child: Center(child: Text(err!))),
-          if (list != null && list.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا طلبات بعد. اطلب من الرئيسية.', key: Key('orders_empty'), style: TextStyle(color: Colors.black54)))),
+          if (list != null && list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
+              child: Column(children: [
+                const Text('🧰', style: TextStyle(fontSize: 56)),
+                const SizedBox(height: 10),
+                const Text('لا طلبات بعد', key: Key('orders_empty'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text('حين تطلب فنياً ستجد طلبك وحالته هنا.', textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 16),
+                FilledButton.icon(key: const Key('orders_empty_cta'), onPressed: () => customerTab.value = 0, icon: const Icon(Icons.add), label: const Text('اطلب فنياً')),
+              ]),
+            ),
           for (final r in list ?? const <Map<String, dynamic>>[])
             Card(
               elevation: 1.5,

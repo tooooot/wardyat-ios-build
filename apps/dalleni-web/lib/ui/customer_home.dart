@@ -362,7 +362,7 @@ class _RequestFormState extends State<_RequestForm> {
               child: _busy
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                   : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Text('إرسال الطلب'),
+                      Text(_sel.isEmpty ? 'اختر خدمة واحدة على الأقل' : 'إرسال الطلب'),
                       if (_total > 0) Text('  ·  ${money(_total)} ريال', style: const TextStyle(fontWeight: FontWeight.w900)),
                     ]),
             ),

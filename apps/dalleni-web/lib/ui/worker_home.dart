@@ -240,7 +240,7 @@ class _EarningsTabState extends State<_EarningsTab> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), children: [
-              if (((stmt['items'] ?? []) as List).isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا طلبات مكتملة بعد', key: Key('stmt_empty'), style: TextStyle(color: Colors.black54))),
+              if (((stmt['items'] ?? []) as List).isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا طلبات مكتملة بعد. بعد كل طلب ستجد هنا المبلغ وعمولة المنصة والكفيل وصافيك.', key: Key('stmt_empty'), style: TextStyle(color: Colors.black54))),
               for (final x in ((stmt['items'] ?? []) as List).cast<Map<String, dynamic>>())
                 Card(margin: const EdgeInsets.symmetric(vertical: 2), child: ListTile(
                   dense: true,

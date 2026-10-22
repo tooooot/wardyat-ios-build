@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'location.dart';
 import 'services.dart';
+import 'menus.dart';
 
 /// طلب يبدأ من تبويب الأسعار: الحرفة والخدمة المختارة. تلتقطه الشاشة الرئيسية وتفتح نموذج الطلب.
 typedef PendingOrder = ({String craft, String service});
@@ -52,7 +53,7 @@ class _PricesTabState extends State<PricesTab> {
     final cs = Theme.of(context).colorScheme;
     final items = ((_data?['items'] ?? []) as List).cast<Map<String, dynamic>>();
     return Scaffold(
-      appBar: AppBar(title: const Text('الأسعار')),
+      appBar: AppBar(title: const Text('الأسعار'), leading: const ProfileButton(), actions: const [AppMenuButton()]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         SizedBox(
           height: 36,
