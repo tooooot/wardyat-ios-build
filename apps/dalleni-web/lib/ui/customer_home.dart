@@ -210,7 +210,7 @@ class _CustomerHomeState extends State<CustomerHome> {
                       child: Row(children: [
                         const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)),
                         const SizedBox(width: 12),
-                        Expanded(child: Text('${craftName(_active!['craft'])} — ${_stateLabel[_active!['status']] ?? ''}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+                        Expanded(child: Text('${craftName(_active!['craft'])} — ${_active!['status'] == 'open' && ((_active!['offers'] ?? []) as List).isNotEmpty ? 'وصلك عرض، افتح لتقبله' : (_stateLabel[_active!['status']] ?? '')}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
                         Text('افتح', style: TextStyle(color: cs.secondary, fontWeight: FontWeight.w800)),
                         Icon(Icons.chevron_left, color: cs.secondary),
                       ]),

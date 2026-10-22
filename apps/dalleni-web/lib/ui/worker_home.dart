@@ -10,6 +10,7 @@ import 'chat.dart';
 import 'menus.dart';
 import 'services.dart';
 import 'worker_menu.dart';
+import 'account.dart';
 import 'worker_profile.dart';
 import '../native.dart';
 import '../main.dart';
@@ -110,6 +111,13 @@ class _WorkerShellState extends State<_WorkerShell> {
     super.initState();
     workerTab.value = 0;
     workerTab.addListener(_sync);
+    final go = Uri.base.queryParameters['go'];
+    if (go == 'account' || go == 'edit') {
+      Future<void>.delayed(const Duration(milliseconds: 2500), () {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => go == 'edit' ? const _Profile(edit: true) : AccountScreen(extra: const _WorkerAccountExtras(), onEditWorker: () {})));
+      });
+    }
   }
 
   @override

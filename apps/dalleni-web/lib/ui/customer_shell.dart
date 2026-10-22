@@ -6,6 +6,8 @@ import 'request_screen.dart';
 import 'services.dart';
 import 'prices_tab.dart';
 import 'widgets.dart';
+import 'account.dart';
+import 'chat.dart';
 
 /// هيكل العميل: شريط سفلي بمهمتين (الرئيسية • طلباتي)، والبروفايل والنقاط الثلاث في أعلى كل شاشة
 class CustomerShell extends StatefulWidget {
@@ -21,6 +23,25 @@ class _CustomerShellState extends State<CustomerShell> {
     super.initState();
     customerTab.value = 0;
     customerTab.addListener(_sync);
+    _goLink();
+  }
+
+  /// رابط الويب ?go=account|support|request|chat يفتح الشاشة المطلوبة فوق الرئيسية بعد الدخول (للمعاينة واللقطات؛ شاشات المستخدم نفسه فقط)
+  void _goLink() {
+    final go = Uri.base.queryParameters['go'];
+    if (go == null) return;
+    Future<void>.delayed(const Duration(milliseconds: 2500), () async {
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      if (go == 'account') { nav.push(MaterialPageRoute(builder: (_) => const AccountScreen())); return; }
+      if (go == 'support') { nav.push(MaterialPageRoute(builder: (_) => const ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true))); return; }
+      try {
+        final id = ((await Api.get('/api/requests/active'))['request'] ?? const {})['id'];
+        if (id == null || !mounted) return;
+        nav.push(MaterialPageRoute(builder: (_) => RequestScreen(requestId: id.toString())));
+        if (go == 'chat') nav.push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: id.toString(), worker: false, peer: 'الفني')));
+      } catch (_) {}
+    });
   }
 
   @override
