@@ -225,7 +225,7 @@ class _EarningsTabState extends State<_EarningsTab> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Column(children: [
             Row(children: [
-              Expanded(child: _big('أرباح اليوم', '${money(today['earned'])} ريال', color: Theme.of(context).colorScheme.primary)),
+              Expanded(child: _big('المحصَّل اليوم', '${money(today['earned'])} ريال', color: Theme.of(context).colorScheme.primary)),
               const SizedBox(width: 8),
               Expanded(child: _big('أعمال اليوم', '${today['jobs']}')),
             ]),
