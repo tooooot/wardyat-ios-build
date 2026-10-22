@@ -366,7 +366,7 @@ class _RequestScreenState extends State<RequestScreen> {
       }
     }
     if (status == 'open') {
-      out.add(const Text('بانتظار عروض الفنيين القريبين', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)));
+      out.add(Text(offers.isEmpty ? 'بانتظار عروض الفنيين القريبين' : 'وصلك ${offers.length == 1 ? 'عرض' : 'عروض'}، اختر الفني المناسب', key: const Key('offers_heading'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)));
       out.add(const SizedBox(height: 8));
       if (offers.isEmpty) out.add(const Text('أرسلنا طلبك للفنيين المتاحين قربك، وستظهر العروض هنا.', style: TextStyle(height: 1.6)));
       for (final o in offers) {
