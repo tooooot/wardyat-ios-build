@@ -549,11 +549,14 @@ class _DashboardState extends State<_Dashboard> {
         Realtime.alert();
       }
       _seen = open.map((r) => r['id'] as String).toSet();
+      final wasFirst = _firstLoad;
       _firstLoad = false;
       if (mounted) {
         setState(() {
           if (seq == _pushSeq) _open = open;   // دفعٌ وصل أثناء الطلب أحدث من ردّه
           _assigned = (j['assigned'] as List).cast();
+          // فتح التطبيق وفي يد الفني مهمة جارية: تظهر مباشرة في «مهامي» بدل أن تختبئ خلف «الجديد» الفارغ
+          if (wasFirst && _assigned.isNotEmpty && open.isEmpty) _tab = 1;
           _hot = (j['hot'] as List).cast();
           _today = Map<String, dynamic>.from(j['today'] ?? _today);
         });
