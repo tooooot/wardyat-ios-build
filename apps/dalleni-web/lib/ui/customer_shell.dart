@@ -133,7 +133,7 @@ class _OrdersTabState extends State<OrdersTab> {
                 key: Key('order_${r['id']}'),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 leading: Text(craftEmoji[r['craft']] ?? '🛠️', style: const TextStyle(fontSize: 28)),
-                title: Text(r['workerName'] != null ? '${r['workerName']}' : 'بانتظار فني', style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(r['workerName'] != null ? '${r['workerName']}' : r['status'] == 'cancelled' ? 'طلب ${craftName(r['craft'])} ملغي' : 'بانتظار فني', style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text('${DateTime.fromMillisecondsSinceEpoch((r['createdAt'] as num).toInt()).toString().substring(0, 16)}${r['price'] != null ? ' · ${money(r['price'])} ريال' : ''}${r['warranty'] == true ? ' · عليه ضمان' : ''}', style: const TextStyle(fontSize: 12)),
                 trailing: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: _tone(r['status'].toString()), borderRadius: BorderRadius.circular(20)), child: Text(_labels[r['status']] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
                 onTap: () async {

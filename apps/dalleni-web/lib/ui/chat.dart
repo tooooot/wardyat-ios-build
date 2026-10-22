@@ -100,7 +100,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: !_loaded
                 ? const Center(child: CircularProgressIndicator())
                 : _msgs.isEmpty
-                    ? Center(child: Text('ابدأ المحادثة مع ${widget.peer}', style: TextStyle(color: cs.onSurfaceVariant)))
+                    ? Center(child: Text(widget.support ? 'ابدأ المحادثة مع ${widget.peer}\nنردّ عادةً خلال ساعات' : 'ابدأ المحادثة مع ${widget.peer}', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.6)))
                     : ListView.builder(
                         controller: _scroll,
                         padding: const EdgeInsets.all(12),
@@ -122,6 +122,13 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
           ),
           if (_err != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(_err!, style: TextStyle(color: cs.error))),
+          if (!widget.support) SizedBox(
+            height: 40,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+              for (final q in (widget.worker ? const ['في الطريق إليك', 'وصلت', 'أحتاج موقعك بدقة'] : const ['أين أنت الآن؟', 'أنا أمام الباب', 'تمام، بانتظارك']))
+                Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ActionChip(label: Text(q), onPressed: _sending ? null : () { _text.text = q; _send(); })),
+            ]),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
             child: Row(children: [

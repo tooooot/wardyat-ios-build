@@ -43,6 +43,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     super.initState();
     _init();
     _loadCrafts();
+    if (Uri.base.queryParameters['go'] == 'new') Future<void>.delayed(const Duration(seconds: 6), () { if (mounted && _active == null) _request(); });   // للمعاينة واللقطات فقط
     pendingOrder.addListener(_fromPrices);
     _t = Timer.periodic(const Duration(seconds: 15), (_) => _coverage());
     _t2 = Timer.periodic(const Duration(seconds: 20), (_) => _loadActive());
@@ -222,9 +223,9 @@ class _CustomerHomeState extends State<CustomerHome> {
           ),
         ),
         AutoSheet(maxFraction: .62, padding: const EdgeInsets.fromLTRB(16, 8, 16, 6), children: [
-              const Text('وش اللي خربان؟', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(_active != null ? 'طلبك الحالي' : 'وش اللي خربان؟', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              SizedBox(
+              if (_active == null) SizedBox(
                 height: 70,
                 child: Row(children: [
                   for (var i = 0; i < _crafts.length; i++) ...[
@@ -248,7 +249,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               ),
               const SizedBox(height: 12),
               ...[
-                Container(
+                if (_active == null) Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(14)),
                   child: Row(children: [

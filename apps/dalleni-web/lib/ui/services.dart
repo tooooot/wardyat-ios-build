@@ -175,8 +175,8 @@ class _CashierPanelState extends State<CashierPanel> {
                         trailing: off
                             ? const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text('موقوفة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)))
                             : Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                InkResponse(onTap: () => _step(s, -1), child: const Padding(padding: EdgeInsets.all(3), child: Icon(Icons.remove_circle, size: 22, color: Colors.redAccent))),
-                                InkResponse(onTap: () => _step(s, 1), child: const Padding(padding: EdgeInsets.all(3), child: Icon(Icons.add_circle, size: 22, color: _green))),
+                                InkResponse(onTap: () => _step(s, -1), child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.remove_circle, size: 24, color: Colors.redAccent))),
+                                InkResponse(onTap: () => _step(s, 1), child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.add_circle, size: 24, color: _green))),
                               ]),
                       ),
                     );
@@ -229,7 +229,7 @@ class _OfferSheetState extends State<_OfferSheet> {
     final r = widget.r;
     final quote = (r['quote'] ?? 0) as num;
     final canFree = r['canFree'] == true;
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -254,7 +254,7 @@ class _OfferSheetState extends State<_OfferSheet> {
           const SizedBox(height: 10),
         ],
         if (quote > 0)
-          Row(children: [_big('${money(quote)} ريال', cs.primary, () => Navigator.pop(context, {'etaMin': _eta, 'price': quote}), sub: 'سعر قائمتي للخدمات المطلوبة')])
+          Row(children: [_big('أرسل عرضك: ${money(quote)} ريال', cs.primary, () => Navigator.pop(context, {'etaMin': _eta, 'price': quote}), sub: 'سعر قائمتي للخدمات المطلوبة')])
         else
           Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
             for (final p in _quick)

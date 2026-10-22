@@ -88,7 +88,7 @@ class AccountScreen extends StatelessWidget {
           label: const Text('تسجيل الخروج'),
         ),
         const SizedBox(height: 8),
-        TextButton(key: const Key('delete_account'), style: TextButton.styleFrom(foregroundColor: Colors.black54), onPressed: () => _delete(context), child: const Text('حذف حسابي')),
+        TextButton(key: const Key('delete_account'), style: TextButton.styleFrom(foregroundColor: Colors.black54, minimumSize: const Size(120, 48)), onPressed: () => _delete(context), child: const Text('حذف حسابي')),
       ]),
     );
   }

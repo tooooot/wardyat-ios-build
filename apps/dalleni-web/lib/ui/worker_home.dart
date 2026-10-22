@@ -255,7 +255,7 @@ class _EarningsTabState extends State<_EarningsTab> {
                   visualDensity: VisualDensity.compact,
                   key: Key('stmt_${x['requestId']}'),
                   title: Text('${craftName(x['craft'])} · ${money(x['collected'])} ريال', style: const TextStyle(fontSize: 14)),
-                  subtitle: Text('عليك ${money(x['due'])} ريال (منصة ${money(x['platform'])} + كفيل ${money(x['sponsor'])}) · ${DateTime.fromMillisecondsSinceEpoch((x['at'] as num).toInt()).toString().substring(0, 10)}', style: const TextStyle(fontSize: 11)),
+                  subtitle: Text('عليك ${money(x['due'])} ريال (منصة ${money(x['platform'])} + كفيل ${money(x['sponsor'])}) · ${(){ final d = DateTime.fromMillisecondsSinceEpoch((x['at'] as num).toInt()); return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}'; }()}', style: const TextStyle(fontSize: 11)),
                   trailing: Text(x['status'] == 'paid' ? 'مسدَّد' : 'مستحق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: x['status'] == 'paid' ? const Color(0xFF1E8E3E) : const Color(0xFFB23C00))),
                 )),
               Padding(
@@ -742,6 +742,8 @@ class _DashboardState extends State<_Dashboard> {
   }
 
 
+  Widget _mini(String label, Widget btn) => Column(mainAxisSize: MainAxisSize.min, children: [btn, Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))]);
+
   static const _stageText = {'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصلت', 'inspecting': 'تعاين', 'quoted': 'فاتورة بانتظار العميل', 'working': 'تعمل', 'awaiting_payment': 'بانتظار الدفع كاشاً', 'done': 'بانتظار تقييم العميل'};
   static const _label = {'assigned': 'أنا في الطريق', 'enroute': 'وصلت', 'arrived': 'بدأت الكشف', 'inspecting': 'أرسل الفاتورة للعميل', 'working': 'أنجزت العمل', 'awaiting_payment': 'استلمت المبلغ كاشاً'};
 
@@ -866,20 +868,20 @@ class _DashboardState extends State<_Dashboard> {
                           if (r['status'] == 'quoted') const Expanded(child: Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('بانتظار موافقة العميل على الفاتورة…', style: TextStyle(fontWeight: FontWeight.w700))))
                           else if (r['status'] != 'done') Expanded(child: FilledButton(key: Key('advance_${r['id']}'), onPressed: () => _advance(r), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(40)), child: Text(_label[r['status']] ?? '', style: const TextStyle(fontSize: 15)))),
                           const SizedBox(width: 4),
-                          IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, onPressed: () => safeOpen(context, 'tel:+${r['customerPhone']}', error: 'تعذّر فتح الاتصال'), icon: const Icon(Icons.call)),
-                          IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, tooltip: 'محادثة', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: r['id'], worker: true, peer: 'العميل'))), icon: const Icon(Icons.chat_bubble_outline)),
-                          IconButton.filledTonal(
+                          _mini('اتصال', IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, onPressed: () => safeOpen(context, 'tel:+${r['customerPhone']}', error: 'تعذّر فتح الاتصال'), icon: const Icon(Icons.call))),
+                          _mini('محادثة', IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, tooltip: 'محادثة', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: r['id'], worker: true, peer: 'العميل'))), icon: const Icon(Icons.chat_bubble_outline))),
+                          _mini('الطريق', IconButton.filledTonal(
                             visualDensity: VisualDensity.compact, iconSize: 18,
                             onPressed: () => safeOpen(context, 'https://www.google.com/maps/search/?api=1&query=${r['lat']},${r['lng']}', error: 'تعذّر فتح الخرائط'),
                             icon: const Icon(Icons.navigation_outlined),
-                          ),
-                          IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, key: Key('report_${r['id']}'), tooltip: 'بلاغ للإدارة', onPressed: () => _report(r), icon: const Icon(Icons.flag_outlined)),
+                          )),
+                          _mini('بلاغ', IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, key: Key('report_${r['id']}'), tooltip: 'بلاغ للإدارة', onPressed: () => _report(r), icon: const Icon(Icons.flag_outlined))),
                         ]),
                       ]),
                     ),
                   ),
               ] else ...[
-                if (_open.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(online ? 'لا طلبات قريبة الآن. سنُنبّهك بصوت فور وصول طلب.' : 'فعّل الاتصال لترى الطلبات القريبة', style: const TextStyle(color: Colors.black54))),
+                if (_open.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(online ? 'لا طلبات قريبة الآن. سنُنبّهك بصوت فور وصول طلب.\nلزيادة فرصك: وسّع نطاق عملك من «ملفي»، وأكمل ملفك، وأبقِ الاتصال مفعّلاً.' : 'فعّل الاتصال لترى الطلبات القريبة', style: const TextStyle(color: Colors.black54))),
                 for (var i = 0; i < _open.length; i++) _requestCard(_open[i], i == 0, cs),
               ],
         ]),

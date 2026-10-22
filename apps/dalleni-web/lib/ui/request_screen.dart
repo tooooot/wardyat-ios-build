@@ -46,6 +46,7 @@ class _RequestScreenState extends State<RequestScreen> {
   void initState() {
     super.initState();
     _load();
+    if (Uri.base.queryParameters['go'] == 'cancel') Future<void>.delayed(const Duration(seconds: 5), () { if (mounted) _cancelWithReason(); });   // للمعاينة واللقطات فقط
     _t = Timer.periodic(const Duration(seconds: 10), (_) => _load());      // احتياط فقط: الدفع اللحظي هو الأساس
     _rt = Realtime.events.listen(_onRt);
     _rtc = Realtime.connection.listen((_) { if (mounted) setState(() {}); });
@@ -393,9 +394,9 @@ class _RequestScreenState extends State<RequestScreen> {
       Expanded(child: OutlinedButton.icon(
         key: const Key('cancel_request'),
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), foregroundColor: const Color(0xFFC5392B), side: const BorderSide(color: Color(0xFFC5392B), width: 1.5), textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, fontFamily: 'Tajawal')),
-        onPressed: _busy ? null : () async { if (await confirmSheet(bc, 'تتراجع عن الطلب؟', yes: 'تراجع', no: 'أبقِه')) _cancelWithReason(); },
+        onPressed: _busy ? null : () async { if (await confirmSheet(bc, 'تتراجع عن الطلب؟', yes: 'ألغِ الطلب', no: 'أبقِه')) _cancelWithReason(); },
         icon: const Icon(Icons.close),
-        label: const Text('تراجع'),
+        label: const Text('إلغاء الطلب'),
       )),
     ])));
     return out;
@@ -552,10 +553,7 @@ class _RequestScreenState extends State<RequestScreen> {
           for (var i = 1; i <= 5; i++) IconButton(onPressed: () => setState(() => on(i.toDouble())), icon: Icon(i <= v ? Icons.star : Icons.star_border, color: Colors.amber[700])),
         ]);
     return [
-      ...billWidget,
-      Center(child: ActionIcon(key: const Key('receipt_btn'), icon: Icons.receipt_long_outlined, label: 'الإيصال', onTap: _receipt)),
       if (_paidBox(r) != null) _paidBox(r)!,
-      if (_warrantyBox(r) != null) _warrantyBox(r)!,
       const Text('انتهت الخدمة. كيف كانت؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
       stars('الفني', _wRate, (v) => _wRate = v),
@@ -563,6 +561,10 @@ class _RequestScreenState extends State<RequestScreen> {
       TextField(controller: _comment, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)')),
       const SizedBox(height: 14),
       FilledButton(onPressed: _busy ? null : () => _act('review', {'workerRating': _wRate, if (w?['shopName'] != null) 'shopRating': _sRate, 'comment': _comment.text}), child: const Text('إرسال التقييم')),
+      const SizedBox(height: 14),
+      ...billWidget,
+      Center(child: ActionIcon(key: const Key('receipt_btn'), icon: Icons.receipt_long_outlined, label: 'الإيصال', onTap: _receipt)),
+      if (_warrantyBox(r) != null) _warrantyBox(r)!,
       Center(child: ActionIcon(key: const Key('dispute_btn'), icon: Icons.flag_outlined, label: 'بلاغ', tone: ActionTone.danger, onTap: _dispute)),
     ];
   }
