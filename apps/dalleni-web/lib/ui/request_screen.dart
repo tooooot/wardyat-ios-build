@@ -531,7 +531,7 @@ class _RequestScreenState extends State<RequestScreen> {
   }
 
   List<Widget> _done(Map<String, dynamic> r, Map<String, dynamic>? w, ColorScheme cs) {
-    final billWidget = r['bill'] != null ? [BillView(r['bill']), if (r['paymentMethod'] == 'cash') const Padding(padding: EdgeInsets.only(top: 6), child: Text('تم الدفع كاشاً', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E)))), const SizedBox(height: 14)] : <Widget>[];
+    final billWidget = r['bill'] != null ? [BillView(r['bill']), if (r['paymentMethod'] == 'cash') const Padding(padding: EdgeInsets.only(top: 6), child: Text('أكّد الفني استلام المبلغ كاشاً', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E)))), const SizedBox(height: 14)] : <Widget>[];
     if (r['reviewed'] == true) {
       return [...billWidget, Center(child: ActionIcon(key: const Key('receipt_btn'), icon: Icons.receipt_long_outlined, label: 'الإيصال', onTap: _receipt)), if (_paidBox(r) != null) _paidBox(r)!, if (_warrantyBox(r) != null) _warrantyBox(r)!, const Text('شكراً لتقييمك', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)), const SizedBox(height: 12), Center(child: ActionIcon(key: const Key('back_home'), icon: Icons.home_outlined, label: 'الرئيسية', big: true, onTap: _home))];
     }
