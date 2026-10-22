@@ -20,6 +20,7 @@ import 'vehicles_admin.dart';
 import 'shops_admin.dart';
 import 'districts_admin.dart';
 import 'team_admin.dart';
+import 'services.dart' show money;
 import 'customers_admin.dart';
 import 'ads_admin.dart';
 
@@ -40,7 +41,7 @@ const _meta = <String, (String, IconData)>{
   'workers': ('الفنيون', Icons.engineering_outlined),
   'customers': ('العملاء', Icons.people_outline),
 };
-const _status = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'done': 'منتهٍ', 'cancelled': 'ملغى'};
+const _status = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'quoted': 'فاتورة بانتظار العميل', 'working': 'يعمل', 'awaiting_payment': 'بانتظار الدفع كاشاً', 'done': 'منتهٍ', 'cancelled': 'ملغى'};
 
 mixin _Live<T extends StatefulWidget> on State<T> {
   Timer? _t;
@@ -131,7 +132,7 @@ class _StaffHomeState extends State<StaffHome> {
   }
 
   Widget _badge(String tab, Widget icon) {
-    final n = switch (tab) { 'alerts' => (_o['alerts'] ?? 0) as int, 'dispatch' => (_o['manualPending'] ?? 0) as int, _ => 0 };
+    final n = switch (tab) { 'alerts' => (_o['alerts'] ?? 0) as int, 'dispatch' => (_o['manualPending'] ?? 0) as int, 'requests' => (_o['live'] ?? 0) as int, _ => 0 };
     return n > 0 ? Badge(label: Text('$n'), child: icon) : icon;
   }
 
@@ -531,6 +532,10 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
   @override
   Set<String> get rtTypes => const {'alerts'};
   List<Map<String, dynamic>>? items;
+  String _f = 'live';          // live | all | done | cancelled
+  bool _tests = false;         // المالك فقط: إظهار طلبات الاختبار
+  bool get _owner => session.user?['staff']?['role'] == 'owner';
+  static const _closed = ['done', 'cancelled'];
   @override
   void initState() {
     super.initState();
@@ -542,7 +547,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
   @override
   Future<void> load() async {
     try {
-      final j = await Api.get('/api/admin/requests');
+      final j = await Api.get(_tests ? '/api/admin/requests?tests=1' : '/api/admin/requests');
       if (mounted) setState(() => items = (j['items'] as List).cast());
     } on ApiError catch (e) {
       if (mounted) setState(() => err = e.message);
@@ -552,17 +557,26 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
   @override
   Widget build(BuildContext context) {
     if (items == null) return Center(child: err != null ? Text(err!) : const CircularProgressIndicator());
-    if (items!.isEmpty) return _empty('لا طلبات بعد', icon: Icons.assignment_outlined);
+    if (items!.isEmpty && !_owner) return _empty('لا طلبات بعد', icon: Icons.assignment_outlined);
+    final live = items!.where((r) => !_closed.contains(r['status'])).length;
+    final shown = items!.where((r) => switch (_f) { 'live' => !_closed.contains(r['status']), 'done' => r['status'] == 'done', 'cancelled' => r['status'] == 'cancelled', _ => true }).toList();
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(padding: const EdgeInsets.all(12), children: [
-        for (final r in items!)
+        Wrap(spacing: 8, children: [
+          for (final f in const [('live', 'جارية الآن'), ('all', 'الكل'), ('done', 'منتهية'), ('cancelled', 'ملغاة')])
+            ChoiceChip(key: Key('rf_${f.$1}'), label: Text(f.$1 == 'live' ? '${f.$2} ($live)' : f.$2), selected: _f == f.$1, onSelected: (_) => setState(() => _f = f.$1)),
+        ]),
+        if (_owner) SwitchListTile(key: const Key('rf_tests'), dense: true, contentPadding: EdgeInsets.zero, title: const Text('إظهار طلبات الاختبار والمراجعة'), value: _tests, onChanged: (v) { setState(() => _tests = v); load(); }),
+        if (shown.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 40), child: Center(child: Text(_f == 'live' ? 'لا طلبات جارية الآن' : 'لا طلبات', style: const TextStyle(color: Colors.black54)))),
+        for (final r in shown)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [Text(craftName(r['craft']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), const SizedBox(width: 8), Chip(label: Text(_status[r['status']] ?? r['status'], style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact), const Spacer(), Text(_ago(r['createdAt']), style: const TextStyle(color: Colors.black54, fontSize: 12))]),
+                Row(children: [Text(craftName(r['craft']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), const SizedBox(width: 8), Chip(label: Text(_status[r['status']] ?? r['status'], style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact), if (r['test'] == true) const Padding(padding: EdgeInsetsDirectional.only(start: 4), child: Chip(label: Text('اختبار', style: TextStyle(fontSize: 11)), visualDensity: VisualDensity.compact)), const Spacer(), Text(_ago(r['createdAt']), style: const TextStyle(color: Colors.black54, fontSize: 12))]),
                 if ((r['desc'] ?? '').toString().isNotEmpty) Text(r['desc']),
+                if (r['worker'] != null || r['price'] != null || ((r['offers'] ?? []) as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text([if (r['worker'] != null) 'الفني: ${r['worker']['name']}', if (r['price'] != null) '${money(r['price'])} ريال', if (r['worker'] == null && ((r['offers'] ?? []) as List).isNotEmpty) '${(r['offers'] as List).length} عروض'].join(' · '), style: const TextStyle(fontWeight: FontWeight.w700))),
                 if ((r['disputes'] as List).any((d) => d['resolved'] != true)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('نزاع: ${(r['disputes'] as List).firstWhere((d) => d['resolved'] != true)['text']}', style: const TextStyle(color: Color(0xFFFF7043), fontWeight: FontWeight.w700))),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
