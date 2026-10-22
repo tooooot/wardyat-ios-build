@@ -7,6 +7,14 @@ import 'widgets.dart';
 import 'menus.dart';
 import 'worker_home.dart' show workerProfileButton;
 
+/// نواقص ملف الفني (أربعة بنود؛ السيارة اختيارية فلا تُحسب)
+List<String> profileTodo(Map<String, dynamic> w, List<String> gallery) => [
+      if (w['photo'] == null) 'أضف صورتك الشخصية (من «حسابي»)',
+      if (w['idStatus'] != 'approved') 'وثّق هويتك (من «حسابي»)',
+      if (w['needsSponsor'] == true) 'أكمل بيانات الكفيل (من «بياناتي»)',
+      if (gallery.isEmpty) 'أضف صورة واحدة على الأقل لمعرض أعمالك',
+    ];
+
 /// «ملفي» للفني: سيارتي (تعتمدها الإدارة قبل شارة الكشف المجاني) • نطاق عملي • معرض أعمالي • تعديل بياناتي.
 class WorkerProfileTab extends StatefulWidget {
   final VoidCallback onEdit;
@@ -83,6 +91,27 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
     if (i != null) await _call('/api/worker/gallery', {'image': i});
   }
 
+  /// اكتمال الملف: أربعة بنود تؤثر على ظهور الفني وثقة العملاء (السيارة اختيارية فلا تُحسب)
+  Widget _completeness(Map<String, dynamic> w, List<String> gallery) {
+    final todo = profileTodo(w, gallery);
+    final done = 4 - todo.length;
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      key: const Key('profile_progress'),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(todo.isEmpty ? 'ملفك مكتمل ✓' : 'اكتمال ملفك: $done من 4', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+          ]),
+          const SizedBox(height: 8),
+          ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: done / 4, minHeight: 8, color: todo.isEmpty ? const Color(0xFF1E8E3E) : cs.primary)),
+          for (final t in todo) Padding(padding: const EdgeInsets.only(top: 6), child: Text('• $t', style: const TextStyle(fontSize: 13, color: Colors.black87))),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = _w;
@@ -90,10 +119,12 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
     final gallery = ((w['gallery'] ?? []) as List).cast<String>();
     final radius = ((w['radiusKm'] ?? 12) as num).toDouble();
     final st = v?['status'];
-    final (String stText, Color stColor) = v == null ? ('لم تضف سيارة', Colors.black54) : st == 'verified' ? ('معتمدة · شارة الكشف المجاني فعّالة', const Color(0xFF1E8E3E)) : st == 'rejected' ? ('مرفوضة: ${v['note'] ?? ''}', const Color(0xFFC5392B)) : ('بانتظار اعتماد الإدارة', const Color(0xFFB26A00));
+    final (String stText, Color stColor) = v == null ? ('اختيارية · لم تضف سيارة', Colors.black54) : st == 'verified' ? ('معتمدة · شارة الكشف المجاني فعّالة', const Color(0xFF1E8E3E)) : st == 'rejected' ? ('مرفوضة: ${v['note'] ?? ''}', const Color(0xFFC5392B)) : ('بانتظار اعتماد الإدارة', const Color(0xFFB26A00));
     return Scaffold(
       appBar: AppBar(title: const Text('ملفي'), leading: workerProfileButton(context), actions: const [AppMenuButton()]),
       body: ListView(padding: const EdgeInsets.all(14), children: [
+        _completeness(w, gallery),
+        const SizedBox(height: 10),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -102,7 +133,7 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
                 const Text('🚗', style: TextStyle(fontSize: 28)),
                 const SizedBox(width: 10),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(v == null ? 'سيارتي' : '${v['type']}${(v['color'] ?? '').toString().isEmpty ? '' : ' · ${v['color']}'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text(v == null ? 'سيارتي (اختياري)' : '${v['type']}${(v['color'] ?? '').toString().isEmpty ? '' : ' · ${v['color']}'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   Text(stText, key: const Key('car_status'), style: TextStyle(fontSize: 12, color: stColor, fontWeight: FontWeight.w700)),
                 ])),
                 ActionIcon(key: const Key('car_edit'), icon: v == null ? Icons.add : Icons.edit_outlined, label: v == null ? 'أضف' : 'عدّل', onTap: _busy ? null : _vehicle),

@@ -493,10 +493,22 @@ class _RequestScreenState extends State<RequestScreen> {
         const SizedBox(height: 8),
         BillView(bill),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: Center(child: ActionIcon(key: const Key('bill_approve'), icon: Icons.check, label: 'أوافق', tone: ActionTone.ok, big: true, onTap: _busy ? null : () => _act('bill', {'approve': true})))),
-          Expanded(child: Center(child: ActionIcon(key: const Key('bill_reject'), icon: Icons.edit_note, label: 'تعديل', tone: ActionTone.quiet, big: true, onTap: _busy ? null : _rejectBill))),
-        ]),
+        // قرار مالي: زران نصيان عريضان بدل أيقونتين
+        FilledButton.icon(
+          key: const Key('bill_approve'),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E8E3E), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52), textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          onPressed: _busy ? null : () => _act('bill', {'approve': true}),
+          icon: const Icon(Icons.check),
+          label: Text('أوافق على الفاتورة · ${money(bill['total'])} ريال'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const Key('bill_reject'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          onPressed: _busy ? null : _rejectBill,
+          icon: const Icon(Icons.edit_note),
+          label: const Text('أطلب تعديل الفاتورة'),
+        ),
         const SizedBox(height: 14),
       ];
     }
