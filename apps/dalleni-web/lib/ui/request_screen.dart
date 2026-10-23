@@ -47,7 +47,7 @@ class _RequestScreenState extends State<RequestScreen> {
   void initState() {
     super.initState();
     _load();
-    if (Uri.base.queryParameters['go'] == 'worker') Future<void>.delayed(const Duration(seconds: 6), () { final w = _r?['worker']; if (mounted && w != null) openWorkerProfile(context, Map<String, dynamic>.from(w)); });   // للمعاينة واللقطات فقط
+    if (Uri.base.queryParameters['open'] == 'worker') Future<void>.delayed(const Duration(seconds: 6), () { final w = _r?['worker']; if (mounted && w != null) openWorkerProfile(context, Map<String, dynamic>.from(w)); });   // للمعاينة واللقطات فقط
     if (Uri.base.queryParameters['go'] == 'cancel') Future<void>.delayed(const Duration(seconds: 5), () { if (mounted) _cancelWithReason(); });   // للمعاينة واللقطات فقط
     _t = Timer.periodic(const Duration(seconds: 10), (_) => _load());      // احتياط فقط: الدفع اللحظي هو الأساس
     _rt = Realtime.events.listen(_onRt);
