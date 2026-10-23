@@ -112,6 +112,11 @@ class _WorkerShellState extends State<_WorkerShell> {
     workerTab.value = 0;
     workerTab.addListener(_sync);
     final go = Uri.base.queryParameters['go'];
+    if (go == 'reviews') {   // للمعاينة واللقطات فقط
+      Future<void>.delayed(const Duration(milliseconds: 2500), () {
+        if (mounted && session.worker != null) openWorkerProfile(context, {'id': session.worker!['id']}, own: true);
+      });
+    }
     if (go == 'account' || go == 'edit') {
       Future<void>.delayed(const Duration(milliseconds: 2500), () {
         if (!mounted) return;

@@ -39,6 +39,7 @@ class _RequestScreenState extends State<RequestScreen> {
   StreamSubscription<bool>? _rtc;
   String? _err;
   bool _busy = false;
+  RouteInfo? _route;   // مسافة ووقت الطريق الحقيقي: نفس رقم شريحة الخريطة في عنوان الورقة
   double _wRate = 5, _sRate = 5;
   final _comment = TextEditingController();
 
@@ -46,6 +47,7 @@ class _RequestScreenState extends State<RequestScreen> {
   void initState() {
     super.initState();
     _load();
+    if (Uri.base.queryParameters['go'] == 'worker') Future<void>.delayed(const Duration(seconds: 6), () { final w = _r?['worker']; if (mounted && w != null) openWorkerProfile(context, Map<String, dynamic>.from(w)); });   // للمعاينة واللقطات فقط
     if (Uri.base.queryParameters['go'] == 'cancel') Future<void>.delayed(const Duration(seconds: 5), () { if (mounted) _cancelWithReason(); });   // للمعاينة واللقطات فقط
     _t = Timer.periodic(const Duration(seconds: 10), (_) => _load());      // احتياط فقط: الدفع اللحظي هو الأساس
     _rt = Realtime.events.listen(_onRt);
@@ -287,7 +289,7 @@ class _RequestScreenState extends State<RequestScreen> {
     final offers = ((r['offers'] ?? []) as List);
     // قرار مطلوب من العميل (فاتورة، دفع، تقييم، اختيار عرض): الورقة أعلى. غير ذلك: ورقة منخفضة تُبقي الخريطة والفني ظاهرَين
     final decision = status == 'quoted' || status == 'awaiting_payment' || (status == 'done' && r['reviewed'] != true) || (w == null && status == 'open' && offers.isNotEmpty);
-    final init = decision ? .66 : (tracking ? .38 : .42);
+    final init = decision ? (w == null ? (.3 + .17 * offers.length).clamp(.45, .7).toDouble() : .66) : (tracking ? .38 : .42);
     return Scaffold(
       bottomNavigationBar: CustomerNavBar(index: 1, onTap: (v) { customerTab.value = v; Navigator.of(context).popUntil((x) => x.isFirst); }),
       appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [Text('طلب ${craftName(r['craft'])}'), if (Realtime.connected) ...[const SizedBox(width: 8), const Icon(Icons.circle, size: 9, color: Color(0xFF5CB85C)), const SizedBox(width: 3), const Text('مباشر', style: TextStyle(fontSize: 11))]]), centerTitle: true, actions: [if (w == null) IconButton(key: const Key('support_btn'), tooltip: 'راسلنا', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.chat_bubble_outline)), if (w != null && r['warrantyJob'] != true) IconButton(key: const Key('report_btn'), tooltip: 'أبلغ عن مشكلة', onPressed: _report, icon: const Icon(Icons.flag_outlined)), IconButton(tooltip: 'الرئيسية', onPressed: _home, icon: const Icon(Icons.home_outlined))]),
@@ -295,8 +297,8 @@ class _RequestScreenState extends State<RequestScreen> {
         // الخريطة بملء الشاشة دائماً، والكاميرا تُضبط فوق الورقة؛ سحب الورقة للأسفل يكشف مزيداً منها
         Positioned.fill(
           child: tracking
-              ? TrackingMap(me: me, him: LatLng((w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()), image: craftImage(w['craft']), showEta: status != 'arrived', bottomFraction: init, fallbackMin: (w['etaMin'] as num?)?.toInt(), fallbackKm: (w['distanceKm'] as num?)?.toDouble())
-              : Stack(children: [DMap(controller: _map, center: me, zoom: 14, layers: [
+              ? TrackingMap(me: me, him: LatLng((w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()), image: craftImage(w['craft']), showEta: status != 'arrived', bottomFraction: init, onRoute: (i) { if (mounted && (_route?.km != i.km || _route?.min != i.min)) setState(() => _route = i); }, fallbackMin: (w['etaMin'] as num?)?.toInt(), fallbackKm: (w['distanceKm'] as num?)?.toDouble())
+              : Stack(children: [DMap(controller: _map, center: LatLng(me.latitude - init * MediaQuery.of(context).size.height * .4 * 8.9 / 111320, me.longitude), zoom: 14, layers: [
                   MarkerLayer(markers: [
                     dot(me, const Color(0xFF1565C0)),
                     if (w != null && w['lat'] != null) pin(LatLng((w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()), Icons.build, cs.primary, image: craftImage(w['craft']), size: 44),
@@ -330,7 +332,7 @@ class _RequestScreenState extends State<RequestScreen> {
     return [
       if (live && !decision && _headline[status] != null) ...[
         Text(_headline[status]!, key: const Key('stage_headline'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        if (['assigned', 'enroute'].contains(status)) Padding(padding: const EdgeInsets.only(top: 2), child: Text('على بعد ${w['distanceKm']} كم · يصل خلال نحو ${w['etaMin']} دقيقة', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700))),
+        if (['assigned', 'enroute'].contains(status)) Padding(padding: const EdgeInsets.only(top: 2), child: Text('على بعد ${(_route?.km ?? (w['distanceKm'] as num?))?.toStringAsFixed(1)} كم · يصل خلال نحو ${_route?.min ?? w['etaMin']} دقيقة', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700))),
         const SizedBox(height: 10),
         _workerRow(r, w, cs),
         const SizedBox(height: 8),
