@@ -125,6 +125,8 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
       body: ListView(padding: const EdgeInsets.all(14), children: [
         _completeness(w, gallery),
         const SizedBox(height: 10),
+        Card(child: ListTile(key: const Key('my_reviews'), leading: const Icon(Icons.star_rate_rounded, color: Color(0xFFF9A825)), title: const Text('تقييماتي وردودي'), subtitle: Text(((w['ratingCount'] ?? 0) as num) > 0 ? '${(w['rating'] as num).toStringAsFixed(1)} من ${w['ratingCount']} تقييم · كيف يراك العميل' : 'هكذا يرى العميل ملفك'), trailing: const Icon(Icons.chevron_left), onTap: () => openWorkerProfile(context, w, own: true))),
+        const SizedBox(height: 10),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),

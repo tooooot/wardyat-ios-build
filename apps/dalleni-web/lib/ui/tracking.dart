@@ -140,7 +140,9 @@ class TrackingMap extends StatefulWidget {
   final double? fallbackKm;
   final List<LatLng>? preset;
   final bool showEta;
-  const TrackingMap({super.key, this.preset, this.showEta = true, required this.me, required this.him, this.image, this.himColor = const Color(0xFFFBAA3A), this.fallbackMin, this.fallbackKm});
+  /// نسبة ارتفاع الورقة السفلية: تُضبط الكاميرا بحيث يظهر الفني والعميل والطريق فوقها كاملين
+  final double bottomFraction;
+  const TrackingMap({super.key, this.preset, this.showEta = true, this.bottomFraction = .4, required this.me, required this.him, this.image, this.himColor = const Color(0xFFFBAA3A), this.fallbackMin, this.fallbackKm});
   @override
   State<TrackingMap> createState() => _TrackingMapState();
 }
@@ -154,7 +156,7 @@ class _TrackingMapState extends State<TrackingMap> {
     final h = MediaQuery.of(context).size.height;
     return Stack(children: [
       DMap(controller: _map, center: widget.me, zoom: 14, layers: [
-        RouteLayer(preset: widget.preset, from: widget.him, to: widget.me, controller: _map, fitPadding: EdgeInsets.fromLTRB(80, 170, 80, h * .5), onInfo: (i) { if (mounted) setState(() => _info = i); }),
+        RouteLayer(preset: widget.preset, from: widget.him, to: widget.me, controller: _map, fitPadding: EdgeInsets.fromLTRB(56, 96, 56, h * widget.bottomFraction + 36), onInfo: (i) { if (mounted) setState(() => _info = i); }),
         MarkerLayer(markers: [
           dot(widget.me, const Color(0xFF1565C0)),
           pin(widget.him, Icons.engineering, widget.himColor, image: widget.image, size: 44),

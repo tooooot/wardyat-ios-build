@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
+import 'worker_public.dart';
 
 /// رسوم الحرفيين (من تصميم «معلم»، المالك يملك الترخيص). لا رسم للمكيفات والدهان بعد: تبقى الأيقونة.
 const _craftArt = {'plumbing': 'plumbing', 'electric': 'electric', 'carpentry': 'carpentry', 'other': 'blacksmith'};
@@ -72,11 +73,15 @@ void showWorkerSheet(BuildContext context, Map<String, dynamic> w) {
         Reputation(w),
         if (w['shopName'] != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('مرشَّح من ${w['shopName']}')),
         if (w['distanceKm'] != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('على بعد ${w['distanceKm']} كم')),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
+        if (w['id'] != null) SizedBox(width: double.infinity, child: OutlinedButton.icon(key: const Key('open_profile'), onPressed: () { Navigator.of(context).pop(); openWorkerProfile(context, w); }, icon: const Icon(Icons.person_search_outlined), label: const Text('الملف الكامل والتقييمات'))),
+        const SizedBox(height: 4),
       ]),
     ),
   );
 }
+
+void openWorkerProfile(BuildContext context, Map<String, dynamic> w, {bool own = false}) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WorkerProfileScreen(workerId: w['id'].toString(), seed: own ? null : w, own: own)));
 
 /// مبدّل الدور الظاهر: عميل | فني (الدور المختار هو ما تراه الآن)
 class RoleSwitch extends StatelessWidget {
