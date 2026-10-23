@@ -32,6 +32,8 @@ const _tabsByRole = <String, List<String>>{
   'quality': ['workers', 'requests'],
   'support': ['alerts', 'convos', 'customers', 'requests'],
   'area': ['customers', 'requests', 'workers'],
+  'marketer': ['work'],
+  'finance': ['work'],
 };
 const _meta = <String, (String, IconData)>{
   'alerts': ('التنبيهات', Icons.notifications_active_outlined),
@@ -40,6 +42,7 @@ const _meta = <String, (String, IconData)>{
   'requests': ('الطلبات', Icons.assignment_outlined),
   'workers': ('الفنيون', Icons.engineering_outlined),
   'customers': ('العملاء', Icons.people_outline),
+  'work': ('عملي', Icons.work_outline),
 };
 const _status = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'quoted': 'فاتورة بانتظار العميل', 'working': 'يعمل', 'awaiting_payment': 'بانتظار الدفع كاشاً', 'done': 'منتهٍ', 'cancelled': 'ملغي'};
 
@@ -118,7 +121,7 @@ class _StaffHomeState extends State<StaffHome> {
     const byTab = {'alerts': '/api/admin/alerts', 'dispatch': '/api/admin/dispatch-queue', 'convos': '/api/admin/convos', 'requests': '/api/admin/requests', 'workers': '/api/admin/workers', 'customers': '/api/admin/customers'};
     final full = _role == 'owner' || _role == 'ops';
     Api.prefetch([
-      for (final t in tabs) byTab[t]!,
+      for (final t in tabs) if (byTab[t] != null) byTab[t]!,
       if (_role == 'owner') ...const ['/api/admin/staff', '/api/admin/owner-emails'],
       if (full) ...const ['/api/admin/customers', '/api/admin/ads', '/api/admin/tickets?status=open', '/api/admin/support', '/api/admin/finance', '/api/admin/metrics', '/api/admin/control', '/api/admin/shops', '/api/admin/partners', '/api/admin/districts', '/api/admin/hubs', '/api/admin/expansion', '/api/admin/rollout', '/api/admin/identities', '/api/admin/vehicles', '/api/admin/services?status=pending'],
     ]);
@@ -153,6 +156,7 @@ class _StaffHomeState extends State<StaffHome> {
         'convos' => const _ConvosTab(),
         'requests' => const _RequestsTab(),
         'customers' => const CustomersAdminView(),
+        'work' => const _WorkTab(),
         _ => const _WorkersTab(),
       },
       bottomNavigationBar: NavigationBar(
@@ -165,6 +169,38 @@ class _StaffHomeState extends State<StaffHome> {
         ],
       ),
     );
+  }
+}
+
+/// عمل المسوّق وموظف المال: شاشات الميدان والمال الكاملة في لوحة المتصفح، والمالية والمواد داخل التطبيق
+class _WorkTab extends StatelessWidget {
+  const _WorkTab();
+
+  Widget _item(String title, String sub, IconData icon, VoidCallback on) => Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          leading: CircleAvatar(backgroundColor: const Color(0xFFE3E8F3), child: Icon(icon, color: const Color(0xFF233D7B))),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(sub, style: const TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: on,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    final role = (session.user?['staff']?['role'] ?? '') as String;
+    return ListView(key: const Key('work_tab'), padding: const EdgeInsets.all(14), children: [
+      if (role == 'marketer') ...[
+        _item('الميدان', 'مناطقك ومرشحوك واتصالك التالي ولوحات المستثمرين وتجار الحي (يفتح في المتصفح)', Icons.map_outlined, () => openExternal('https://dalleni.wardyat.net/admin')),
+        _item('المواد الإعلانية', 'رسائل واتساب ونصوص تيك توك وصور الإعلانات', Icons.campaign_outlined, () => go(const AdsAdminScreen())),
+      ],
+      if (role == 'finance') ...[
+        _item('المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, () => go(const FinanceAdminScreen())),
+        _item('المال (المتصفح)', 'تأكيد التحويلات وتسوية العمولات ومستحقات الشركاء', Icons.open_in_new, () => openExternal('https://dalleni.wardyat.net/admin')),
+      ],
+    ]);
   }
 }
 
