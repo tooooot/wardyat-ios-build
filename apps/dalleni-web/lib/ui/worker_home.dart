@@ -868,7 +868,7 @@ class _DashboardState extends State<_Dashboard> {
           final cards = <Widget>[              const SizedBox(height: 8),
               if (_tab == 1) ...[
                 if (_assigned.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('لا مهام حالياً. تظهر هنا الطلبات التي يقبل العميل عرضك فيها.', style: TextStyle(color: Colors.black54))),
-                for (final r in _assigned)
+                for (final r in [..._assigned.where((x) => x['status'] != 'done'), ..._assigned.where((x) => x['status'] == 'done')])   // الجارية أولاً، والمنتهية بانتظار التقييم أسفلها
                   Card(
                     margin: const EdgeInsets.symmetric(vertical: 3),
                     child: Padding(
