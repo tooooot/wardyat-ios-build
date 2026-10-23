@@ -2,13 +2,6 @@
   "appId": "net.wardyat.dalleni",
   "appName": "صيانة معلم",
   "webDir": "www",
-  "server": {
-    "url": "https://dalleni.wardyat.net",
-    "errorPath": "offline.html",
-    "allowNavigation": [
-      "dalleni.wardyat.net"
-    ]
-  },
   "android": {
     "includePlugins": [
       "@capacitor/push-notifications",
