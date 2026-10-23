@@ -564,6 +564,11 @@ class _DashboardState extends State<_Dashboard> {
     } on ApiError catch (_) {}
   }
 
+  /// الاتصال متوقف على توثيق الإدارة: نقولها بنافذة صريحة بدل زر لا يستجيب
+  void _needApproval() => showGuideDialog(Navigator.of(context, rootNavigator: true).context,
+      title: 'حسابك بانتظار موافقة الإدارة', icon: Icons.hourglass_top_outlined,
+      message: 'لا تظهر للعملاء ولا يصلك طلب قبل أن تعتمد الإدارة بياناتك. نراجعها عادةً خلال يوم. وإن رشّحك محل فسيصلك الطلب عبره مباشرة.');
+
   Future<void> _toggle(bool v) async {
     // سياق الملاح الجذري صالح حتى لو أُعيد بناء الشاشة أثناء الانتظار، فلا تضيع رسالة الخطأ
     final root = Navigator.of(context, rootNavigator: true).context;
@@ -794,7 +799,7 @@ class _DashboardState extends State<_Dashboard> {
                     for (final on in [true, false])
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: w['verified'] == true && online != on ? () => _toggle(on) : null,
+                        onTap: online != on ? (w['verified'] == true ? () => _toggle(on) : _needApproval) : null,
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(color: online == on ? cs.secondary : Colors.transparent, borderRadius: BorderRadius.circular(99)),
