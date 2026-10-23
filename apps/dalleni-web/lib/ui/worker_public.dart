@@ -64,6 +64,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     final cs = Theme.of(context).colorScheme;
     final p = _p ?? widget.seed;
     return Scaffold(
+      bottomNavigationBar: roleNavBar(context, customerIndex: 1, workerIndex: 3),
       appBar: AppBar(title: Text(widget.own ? 'تقييماتي' : 'ملف الفني'), centerTitle: true),
       body: p == null
           ? Center(child: _err != null ? Text(_err!) : const CircularProgressIndicator())

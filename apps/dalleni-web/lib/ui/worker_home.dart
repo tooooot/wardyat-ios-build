@@ -821,8 +821,11 @@ class _DashboardState extends State<_Dashboard> {
           ),
         ),
         if (_jobPoint != null) Positioned(top: 0, left: 0, right: 0, child: SafeArea(child: Padding(padding: const EdgeInsets.only(top: 74), child: Center(child: EtaChip(min: _routeInfo?.min, km: _routeInfo?.km, label: 'إلى العميل'))))),
-        AutoSheet(maxFraction: .7, children: [
-              if (_msg != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_msg!, style: TextStyle(color: cs.error))),
+        Builder(builder: (_) {
+          final onJobTab = _assigned.isNotEmpty && _tab == 1;
+          final init = onJobTab ? .4 : .5;
+          // ورقة قابلة للسحب: المهمة الجارية وزرّها أولاً، والأرباح والمستحقات بعدها، والخريطة تبقى ظاهرة فوقها
+          final head = <Widget>[
               if (w['verified'] != true)
                 Card(color: cs.tertiary.withValues(alpha: .1), child: const Padding(padding: EdgeInsets.all(12), child: Text('نراجع بياناتك قبل ظهورك للعملاء. وإن كنت مرشَّحاً من محل فسيصلك الطلب عبره مباشرة.', style: TextStyle(height: 1.6)))),
               Container(
@@ -843,7 +846,8 @@ class _DashboardState extends State<_Dashboard> {
                 Card(color: const Color(0xFFFFE6C7), child: ListTile(key: const Key('sponsor_banner'), leading: const Icon(Icons.warning_amber_rounded), title: const Text('أكمل بيانات الكفيل لتصلك الطلبات'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))))),
               if ((w['commissionDue'] ?? 0) > 0)
                 Padding(padding: const EdgeInsets.only(top: 6), child: Text('مستحق عليك: ${money(w['commissionDue'])} ريال (عمولة المنصة والكفيل على الطلبات المدفوعة كاشاً)', key: const Key('commission_due'), style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFB23C00)))),
-              const SizedBox(height: 8),
+];
+          final tabs = <Widget>[              const SizedBox(height: 8),
               Row(children: [
                 for (final t in [(0, 'الجديد', _open.length), (1, 'مهامي', _assigned.length)])
                   Expanded(
@@ -860,7 +864,8 @@ class _DashboardState extends State<_Dashboard> {
                     ),
                   ),
               ]),
-              const SizedBox(height: 8),
+];
+          final cards = <Widget>[              const SizedBox(height: 8),
               if (_tab == 1) ...[
                 if (_assigned.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('لا مهام حالياً. تظهر هنا الطلبات التي يقبل العميل عرضك فيها.', style: TextStyle(color: Colors.black54))),
                 for (final r in _assigned)
@@ -894,7 +899,23 @@ class _DashboardState extends State<_Dashboard> {
                 if (_open.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(online ? 'لا طلبات قريبة الآن. سنُنبّهك بصوت فور وصول طلب.\nلزيادة فرصك: وسّع نطاق عملك من «ملفي»، وأكمل ملفك، وأبقِ الاتصال مفعّلاً.' : 'فعّل الاتصال لترى الطلبات القريبة', style: const TextStyle(color: Colors.black54))),
                 for (var i = 0; i < _open.length; i++) _requestCard(_open[i], i == 0, cs),
               ],
-        ]),
+        ];
+          return DraggableScrollableSheet(
+            key: ValueKey('wsheet_$onJobTab'),
+            initialChildSize: init, minChildSize: .16, maxChildSize: .92, snap: true, snapSizes: [.22, init, .9],
+            builder: (ctx, sc) => Material(
+              key: const Key('worker_sheet'),
+              elevation: 14,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              child: ListView(controller: sc, padding: const EdgeInsets.fromLTRB(14, 8, 14, 16), children: [
+                Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(2)))),
+                const SizedBox(height: 8),
+                if (_msg != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_msg!, style: TextStyle(color: cs.error))),
+                ...(onJobTab ? [...tabs, ...cards, ...head] : [...head, ...tabs, ...cards]),
+              ]),
+            ),
+          );
+        }),
       ]),
     );
   }
