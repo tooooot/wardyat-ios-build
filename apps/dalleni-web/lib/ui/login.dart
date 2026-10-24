@@ -18,7 +18,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   final _code = TextEditingController();
   bool _sent = false, _busy = false;
   String? _err, _devCode;
-  late String _role = Uri.base.queryParameters['role'] == 'worker' ? 'worker' : 'customer';
+  late String _role = Uri.base.queryParameters['role'] == 'worker' || (Uri.base.queryParameters['invite'] ?? '').isNotEmpty ? 'worker' : 'customer';
   List<String> _providers = [];
   bool _devMode = false, _review = false, _waiting = false, _cancel = false;
 
@@ -26,6 +26,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final inv = Uri.base.queryParameters['invite'];
+    if (inv != null && inv.isNotEmpty) SharedPreferences.getInstance().then((p) => p.setString('pending_invite', inv)).catchError((_) => false);   // رابط دعوة المشرف يُحفظ ليصمد أمام الخروج إلى المتصفح للدخول
     _resume();
     Api.get('/api/auth/providers').then((j) {
       if (mounted) setState(() { _providers = (j['providers'] as List).cast<String>(); _devMode = j['dev'] == true || j['review'] == true; _review = j['review'] == true && j['dev'] != true; });

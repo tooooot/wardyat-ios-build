@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../realtime.dart';
 import 'chat.dart';
@@ -322,6 +323,23 @@ class _ProfileState extends State<_Profile> {
     } on ApiError catch (e) {
       if (mounted) setState(() { _err = e.message; _busy = false; });
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.edit) _autoClaim();
+  }
+
+  /// رابط دعوة المشرف (?invite=) أو المحفوظ عند الدخول: يربط الملف بالدعوة دون أن يكتب العامل الرمز
+  Future<void> _autoClaim() async {
+    String? c = Uri.base.queryParameters['invite'];
+    SharedPreferences? prefs;
+    try { prefs = await SharedPreferences.getInstance(); c ??= prefs.getString('pending_invite'); } catch (_) {}
+    if (c == null || c.isEmpty || !mounted) return;
+    _invite.text = c.toUpperCase();
+    await _claim();
+    try { await prefs?.remove('pending_invite'); } catch (_) {}
   }
 
   Future<void> _claim() async {
