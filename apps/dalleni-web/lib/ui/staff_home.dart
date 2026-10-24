@@ -23,11 +23,12 @@ import 'team_admin.dart';
 import 'services.dart' show money;
 import 'customers_admin.dart';
 import 'ads_admin.dart';
+import 'people_admin.dart';
 
 /// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
 const _tabsByRole = <String, List<String>>{
-  'owner': ['alerts', 'dispatch', 'convos', 'requests', 'workers'],
-  'ops': ['alerts', 'dispatch', 'convos', 'requests', 'workers'],
+  'owner': ['alerts', 'requests', 'workers', 'people'],
+  'ops': ['alerts', 'requests', 'workers', 'people'],
   'disputes': ['alerts', 'requests'],
   'quality': ['workers', 'requests'],
   'support': ['alerts', 'convos', 'customers', 'requests'],
@@ -43,6 +44,7 @@ const _meta = <String, (String, IconData)>{
   'workers': ('الفنيون', Icons.engineering_outlined),
   'customers': ('العملاء', Icons.people_outline),
   'work': ('عملي', Icons.work_outline),
+  'people': ('المسجلون', Icons.how_to_reg_outlined),
 };
 const _status = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'quoted': 'فاتورة بانتظار العميل', 'working': 'يعمل', 'awaiting_payment': 'بانتظار الدفع كاشاً', 'done': 'منتهٍ', 'cancelled': 'ملغي'};
 
@@ -134,8 +136,9 @@ class _StaffHomeState extends State<StaffHome> {
     } catch (_) {}
   }
 
+  bool get tabs_hasDispatch => _tabs.contains('dispatch') || _role == 'owner' || _role == 'ops';
   Widget _badge(String tab, Widget icon) {
-    final n = switch (tab) { 'alerts' => (_o['alerts'] ?? 0) as int, 'dispatch' => (_o['manualPending'] ?? 0) as int, 'requests' => (_o['live'] ?? 0) as int, _ => 0 };
+    final n = switch (tab) { 'alerts' => (_o['alerts'] ?? 0) as int, 'more' => tabs_hasDispatch ? (_o['manualPending'] ?? 0) as int : 0, 'requests' => (_o['live'] ?? 0) as int, _ => 0 };
     return n > 0 ? Badge(label: Text('$n'), child: icon) : icon;
   }
 
@@ -157,6 +160,7 @@ class _StaffHomeState extends State<StaffHome> {
         'requests' => const _RequestsTab(),
         'customers' => const CustomersAdminView(),
         'work' => const _WorkTab(),
+        'people' => const PeopleAdminView(),
         _ => const _WorkersTab(),
       },
       bottomNavigationBar: NavigationBar(
@@ -165,7 +169,7 @@ class _StaffHomeState extends State<StaffHome> {
         indicatorColor: cs.secondary,
         destinations: [
           for (final t in tabs) NavigationDestination(icon: _badge(t, Icon(_meta[t]!.$2)), label: _meta[t]!.$1),
-          const NavigationDestination(icon: Icon(Icons.grid_view_rounded, key: Key('nav_more')), label: 'المزيد'),
+          NavigationDestination(icon: _badge('more', const Icon(Icons.grid_view_rounded, key: Key('nav_more'))), label: 'المزيد'),
         ],
       ),
     );
@@ -266,6 +270,11 @@ class _MoreTab extends StatelessWidget {
       _item(context, 'وضع الفني', 'جرّب التطبيق كفني', Icons.build_outlined, () => session.setMode(true)),
       if (owner) _item(context, 'اللوحة الكاملة (المتصفح)', 'كل الإعدادات المتقدمة', Icons.open_in_new, () => openExternal('https://dalleni-go.wardyat.net/admin')),
       _item(context, 'تسجيل الخروج', 'الخروج من هذا الحساب', Icons.logout, () => session.logout(), color: Colors.redAccent),
+      if (full) ...[
+        _h('المحادثات'),
+        _item(context, 'واتساب', 'الرسائل التي تنتظر إرسالك بضغطة', Icons.chat_outlined, () => go(Scaffold(appBar: AppBar(title: const Text('واتساب')), body: const _DispatchTab()))),
+        _item(context, 'المحادثات', 'محادثات العملاء والوكيل', Icons.forum_outlined, () => go(Scaffold(appBar: AppBar(title: const Text('المحادثات')), body: const _ConvosTab()))),
+      ],
     ]);
   }
 }
