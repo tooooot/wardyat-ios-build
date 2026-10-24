@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'realtime.dart';
 import 'native.dart';
@@ -10,6 +11,9 @@ class Session extends ChangeNotifier {
   bool workerMode = false;
   bool staffMode = false;
   bool get isStaff => user?['staff'] != null;
+  /// بيئة التجربة: اسم الدور الذي يجرّبه المالك الآن (null = حسابه الحقيقي)، وجلسته الأصلية محفوظة للعودة
+  String? tryLabel;
+  String? _ownerToken;
 
   bool get loggedIn => user != null;
   /// الجلسة محفوظة لكن الخادم لا يردّ (شبكة ضعيفة): تُعرض شاشة إعادة المحاولة لا الدخول
@@ -25,11 +29,17 @@ class Session extends ChangeNotifier {
 
   Future<void> boot() async {
     await Api.loadToken();
+    try {
+      final p = await SharedPreferences.getInstance();
+      _ownerToken = p.getString('owner_token');
+      tryLabel = _ownerToken == null ? null : p.getString('try_label');
+    } catch (_) {}
     if (Api.token != null) {
       for (var i = 0; i < 3 && !loggedIn && !offline; i++) {
         try {
           await refresh();
           workerMode = Uri.base.queryParameters['role'] == 'worker' || (user?['role'] == 'worker' && worker != null && Uri.base.queryParameters['role'] != 'customer');
+          if (tryLabel != null) { staffMode = isStaff; workerMode = !isStaff && user?['role'] == 'worker' && worker != null; }
         } on ApiError catch (e) {
           if (e.status == 401) { await Api.saveToken(null); break; }
           if (e.status == 0) {                               // انقطاع/بطء شبكة: لا نرمي المستخدم لشاشة الدخول
@@ -82,7 +92,36 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// يبدّل المالك لحساب تجريبي معزول بضغطة؛ يرجع نص الدور، أو رابط لوحة المشرف (تُفتح في المتصفح بلا تبديل)
+  Future<Map<String, dynamic>> tryAs(String as) async {
+    final j = await Api.post('/api/admin/try', {'as': as});
+    if (j['token'] == null) return j;
+    final p = await SharedPreferences.getInstance();
+    if (_ownerToken == null) { _ownerToken = Api.token; await p.setString('owner_token', _ownerToken!); }
+    tryLabel = j['label'].toString();
+    await p.setString('try_label', tryLabel!);
+    await Api.saveToken(j['token'].toString());
+    await refresh();
+    staffMode = isStaff;
+    workerMode = !isStaff && as == 'worker';
+    notifyListeners();
+    return j;
+  }
+
+  /// عودة المالك لحسابه الحقيقي
+  Future<void> backToMe() async {
+    final t = _ownerToken;
+    _ownerToken = null; tryLabel = null;
+    try { final p = await SharedPreferences.getInstance(); await p.remove('owner_token'); await p.remove('try_label'); } catch (_) {}
+    await Api.saveToken(t);
+    if (t == null) { user = null; worker = null; notifyListeners(); return; }
+    await refresh();
+    staffMode = isStaff; workerMode = false;
+    notifyListeners();
+  }
+
   Future<void> logout() async {
+    if (tryLabel != null) return backToMe();
     // الخروج لا ينتظر الشبكة ولا الإضافات الأصلية: نمسح الجلسة فوراً ونُنظّف الجهاز في الخلفية
     final cleanup = Native.forget().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {});
     Realtime.stop();

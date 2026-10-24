@@ -47,7 +47,16 @@ class DalleniApp extends StatelessWidget {
         title: 'معلم',
         debugShowCheckedModeBanner: false,
         locale: const Locale('ar'),
-        builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+        builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: ListenableBuilder(
+          listenable: session,
+          builder: (_, _) => session.tryLabel == null ? child! : Column(children: [
+            Material(color: const Color(0xFF6A1B9A), child: SafeArea(bottom: false, child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 8, 6), child: Row(children: [
+              Expanded(child: Text('🧪 تجربة: ${session.tryLabel}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+              TextButton(key: const Key('try_back'), style: TextButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF6A1B9A), minimumSize: const Size(0, 38)), onPressed: session.backToMe, child: const Text('عودة لحسابي', style: TextStyle(fontWeight: FontWeight.w900))),
+            ])))),
+            Expanded(child: MediaQuery.removePadding(context: c, removeTop: true, child: child!)),
+          ]),
+        )),
         theme: ThemeData(
           useMaterial3: true,
           fontFamily: 'Tajawal',

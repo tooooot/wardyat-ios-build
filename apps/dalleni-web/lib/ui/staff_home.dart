@@ -24,6 +24,7 @@ import 'services.dart' show money;
 import 'customers_admin.dart';
 import 'ads_admin.dart';
 import 'people_admin.dart';
+import 'try_room.dart';
 
 /// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
 const _tabsByRole = <String, List<String>>{
@@ -233,6 +234,7 @@ class _MoreTab extends StatelessWidget {
     final full = owner || role == 'ops';
     final support = role == 'support';   // مشرف النزاعات ومراقب الجودة لا صلاحية لهما على هذه الأقسام في الخادم، فلا تظهر لهما
     return ListView(padding: const EdgeInsets.all(14), children: [
+      if (owner && session.tryLabel == null) _item(context, 'بيئة التجربة', 'جرّب أي دور بضغطة بلا خروج ولا دخول', Icons.science_outlined, () => go(const TryRoomScreen())),
       if (full || support || role == 'area') ...[
         _h('العملاء'),
         _item(context, 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى، لمتابعتهم والاتصال بهم', Icons.people_outline, () => go(const CustomersAdminScreen())),
