@@ -731,12 +731,20 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(padding: const EdgeInsets.all(12), children: [
-        Wrap(spacing: 8, children: [
-          for (final f in const [('live', 'جارية الآن'), ('all', 'الكل'), ('done', 'منتهية'), ('cancelled', 'ملغاة')])
-            ChoiceChip(key: Key('rf_${f.$1}'), label: Text(f.$1 == 'live' ? '${f.$2} ($live)' : f.$2), selected: _f == f.$1, onSelected: (_) => setState(() => _f = f.$1)),
-        ]),
-        if (_owner) SwitchListTile(key: const Key('rf_tests'), dense: true, contentPadding: EdgeInsets.zero, title: const Text('إظهار طلبات الاختبار والمراجعة'), value: _tests, onChanged: (v) { setState(() => _tests = v); load(); }),
-        if (shown.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 40), child: Center(child: Text(_f == 'live' ? 'لا طلبات جارية الآن' : 'لا طلبات', style: const TextStyle(color: Colors.black54)))),
+        SizedBox(width: double.infinity, child: SegmentedButton<String>(
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact, padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4))),
+          segments: [
+            for (final f in const [('live', 'جارية'), ('all', 'الكل'), ('done', 'منتهية'), ('cancelled', 'ملغاة')])
+              ButtonSegment(value: f.$1, label: Text(f.$1 == 'live' ? '${f.$2} ($live)' : f.$2, key: Key('rf_${f.$1}'), style: const TextStyle(fontSize: 13))),
+          ],
+          selected: {_f},
+          onSelectionChanged: (v) => setState(() => _f = v.first),
+        )),
+        const SizedBox(height: 6),
+        if (shown.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 40), child: _f == 'live'
+            ? _empty('لا طلبات جارية الآن', icon: Icons.assignment_turned_in_outlined)
+            : const Center(child: Text('لا طلبات', style: TextStyle(color: Colors.black54)))),
         for (final r in shown)
           Card(
             child: Padding(
@@ -763,6 +771,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
               ]),
             ),
           ),
+        if (_owner) SwitchListTile(key: const Key('rf_tests'), dense: true, contentPadding: EdgeInsets.zero, title: Text('إظهار طلبات الاختبار والمراجعة', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)), value: _tests, onChanged: (v) { setState(() => _tests = v); load(); }),
       ]),
     );
   }
