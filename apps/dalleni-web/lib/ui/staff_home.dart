@@ -27,6 +27,9 @@ import 'people_admin.dart';
 import 'try_room.dart';
 
 /// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
+/// الأدوار القديمة (التطبيق قد يستقبلها من خادم قديم) تُحوَّل لثلاثة: مالك، مشرف منطقة، مالية
+String canonStaffRole(String r) => const {'ops': 'owner', 'disputes': 'owner', 'quality': 'owner', 'support': 'area', 'marketer': 'area'}[r] ?? r;
+
 const _tabsByRole = <String, List<String>>{
   'owner': ['alerts', 'requests', 'workers', 'people'],
   'ops': ['alerts', 'requests', 'workers', 'people'],
@@ -89,7 +92,7 @@ class _StaffHomeState extends State<StaffHome> {
   Map<String, dynamic> _o = {};
   Timer? _t;
   StreamSubscription<RtEvent>? _rt;
-  String get _role => (session.user?['staff']?['role'] ?? 'ops') as String;
+  String get _role => canonStaffRole((session.user?['staff']?['role'] ?? 'owner') as String);
   List<String> get _tabs => _tabsByRole[_role] ?? const ['alerts'];
 
   @override
@@ -664,7 +667,7 @@ class _WorkersTab extends StatefulWidget {
 
 class _WorkersTabState extends State<_WorkersTab> with _Live {
   List<Map<String, dynamic>>? items;
-  String get _role => (session.user?['staff']?['role'] ?? 'ops') as String;
+  String get _role => canonStaffRole((session.user?['staff']?['role'] ?? 'owner') as String);
   @override
   void initState() {
     super.initState();

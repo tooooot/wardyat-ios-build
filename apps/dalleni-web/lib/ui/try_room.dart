@@ -16,21 +16,17 @@ class _TryRoomState extends State<TryRoomScreen> {
   static const _roles = <List<String>>[
     ['customer', 'عميل', 'اطلب خدمة وتابع الفني', 'person_outline'],
     ['worker', 'فني', 'استقبل طلباً وأنجزه واستلم', 'build_outlined'],
-    ['supervisor', 'مشرف حي', 'لوحة المشرف: الفريق والدعوات', 'storefront_outlined'],
-    ['ops', 'مدير تشغيل', 'الطلبات والفنيون والتنبيهات', 'tune'],
-    ['area', 'مشرف مناطق', 'يرى أحياءه فقط', 'map_outlined'],
-    ['support', 'خدمة عملاء', 'الرسائل والبلاغات', 'support_agent'],
-    ['finance', 'موظف المالية', 'المستحقات والحوالات', 'account_balance_wallet_outlined'],
-    ['marketer', 'مسوّق ميداني', 'تجنيد المحلات والفنيين', 'campaign_outlined'],
-    ['disputes', 'مشرف النزاعات', 'النزاعات والتعويض', 'gavel'],
-    ['quality', 'مراقب الجودة', 'التقييمات والسيارات', 'verified_outlined'],
+    ['supervisor', 'مشرف مهنة (المحل)', 'فريق جاهز بخمس مراحل من الدعوة إلى أول عمل', 'storefront_outlined'],
+    ['area', 'مشرف منطقة', 'أحياؤه فقط: طلبات وفنيون وعملاء ورسائل', 'map_outlined'],
+    ['finance', 'المالية', 'الحوالات والمستحقات والتسويات', 'account_balance_wallet_outlined'],
+    ['investor', 'مستثمر', 'لوحة المستثمر: الميزانية والعائد', 'trending_up'],
   ];
 
   static const _icons = <String, IconData>{
     'person_outline': Icons.person_outline, 'build_outlined': Icons.build_outlined, 'storefront_outlined': Icons.storefront_outlined,
-    'tune': Icons.tune, 'map_outlined': Icons.map_outlined, 'support_agent': Icons.support_agent,
-    'account_balance_wallet_outlined': Icons.account_balance_wallet_outlined, 'campaign_outlined': Icons.campaign_outlined,
-    'gavel': Icons.gavel, 'verified_outlined': Icons.verified_outlined,
+    'map_outlined': Icons.map_outlined,
+    'account_balance_wallet_outlined': Icons.account_balance_wallet_outlined,
+    'trending_up': Icons.trending_up,
   };
 
   Future<void> _go(String as) async {
