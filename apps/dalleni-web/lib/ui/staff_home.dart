@@ -32,15 +32,47 @@ import 'try_room.dart';
 String canonStaffRole(String r) => const {'ops': 'owner', 'disputes': 'owner', 'quality': 'owner', 'support': 'area', 'marketer': 'area'}[r] ?? r;
 
 const _tabsByRole = <String, List<String>>{
-  'owner': ['today', 'requests', 'workers', 'people'],
-  'ops': ['today', 'requests', 'workers', 'people'],
+  'owner': ['today', 'requests', 'persons'],
+  'ops': ['today', 'requests', 'persons'],
   'disputes': ['alerts', 'requests'],
   'quality': ['workers', 'requests'],
   'support': ['alerts', 'convos', 'customers', 'requests'],
-  'area': ['today', 'customers', 'requests', 'workers'],
+  'area': ['today', 'requests', 'persons'],
   'marketer': ['work'],
   'finance': ['today', 'work'],
 };
+/// تبويب «الأشخاص» يجمع الفنيين والمسجلين والعملاء في مكان واحد بدل ثلاثة تبويبات؛ المسجلون للمالك فقط
+List<String> _segsFor(String role) => role == 'owner' ? const ['workers', 'people', 'customers'] : const ['workers', 'customers'];
+
+const _segLabel = {'workers': 'الفنيون', 'people': 'المسجلون', 'customers': 'العملاء'};
+
+class _PeopleTab extends StatefulWidget {
+  final List<String> segs;
+  final String initial;
+  const _PeopleTab({super.key, required this.segs, required this.initial});
+  @override
+  State<_PeopleTab> createState() => _PeopleTabState();
+}
+
+class _PeopleTabState extends State<_PeopleTab> {
+  late String _s = widget.segs.contains(widget.initial) ? widget.initial : widget.segs.first;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+          child: SegmentedButton<String>(
+            key: const Key('people_seg'),
+            showSelectedIcon: false,
+            segments: [for (final k in widget.segs) ButtonSegment(value: k, label: Text(_segLabel[k]!, key: Key('seg_$k')))],
+            selected: {_s},
+            onSelectionChanged: (v) => setState(() => _s = v.first),
+          ),
+        ),
+        Expanded(child: switch (_s) { 'people' => const PeopleAdminView(), 'customers' => const CustomersAdminView(), _ => const _WorkersTab() }),
+      ]);
+}
+
 const _meta = <String, (String, IconData)>{
   'today': ('اليوم', Icons.task_alt_outlined),
   'alerts': ('التنبيهات', Icons.notifications_active_outlined),
@@ -51,6 +83,7 @@ const _meta = <String, (String, IconData)>{
   'customers': ('العملاء', Icons.people_outline),
   'work': ('عملي', Icons.work_outline),
   'people': ('المسجلون', Icons.how_to_reg_outlined),
+  'persons': ('الأشخاص', Icons.groups_outlined),
 };
 const _status = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'quoted': 'فاتورة بانتظار العميل', 'working': 'يعمل', 'awaiting_payment': 'بانتظار الدفع كاشاً', 'done': 'منتهٍ', 'cancelled': 'ملغي'};
 
@@ -93,6 +126,8 @@ class _StaffHomeState extends State<StaffHome> {
   int _i = 0;
   Map<String, dynamic> _o = {};
   int _act = 0;
+  String _seg = 'workers';
+  int _segN = 0;
   Timer? _t;
   StreamSubscription<RtEvent>? _rt;
   String get _role => canonStaffRole((session.user?['staff']?['role'] ?? 'owner') as String);
@@ -128,7 +163,7 @@ class _StaffHomeState extends State<StaffHome> {
   /// تحميل مسبق لكل صفحات الإدارة بحسب الدور لتُفتح فوراً من المخبأ (الأهم أولاً)
   void _prefetch() {
     final tabs = _tabs;
-    const byTab = {'today': '/api/admin/actions', 'alerts': '/api/admin/alerts', 'dispatch': '/api/admin/dispatch-queue', 'convos': '/api/admin/convos', 'requests': '/api/admin/requests', 'workers': '/api/admin/workers', 'customers': '/api/admin/customers'};
+    const byTab = {'today': '/api/admin/actions', 'alerts': '/api/admin/alerts', 'dispatch': '/api/admin/dispatch-queue', 'convos': '/api/admin/convos', 'requests': '/api/admin/requests', 'workers': '/api/admin/workers', 'persons': '/api/admin/workers', 'customers': '/api/admin/customers'};
     final full = _role == 'owner' || _role == 'ops';
     Api.prefetch([
       for (final t in tabs) if (byTab[t] != null) byTab[t]!,
@@ -150,6 +185,8 @@ class _StaffHomeState extends State<StaffHome> {
     final tabs = _tabs;
     void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => _pollActions());
     Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
+    final pi = tabs.indexOf('persons');
+    if (pi >= 0 && const ['workers', 'people', 'customers'].contains(go) && _segsFor(_role).contains(go)) { setState(() { _seg = go; _segN++; _i = pi; }); return; }
     final i = tabs.indexOf(go);
     if (i >= 0) { setState(() => _i = i); return; }
     switch (go) {
@@ -197,6 +234,7 @@ class _StaffHomeState extends State<StaffHome> {
         'dispatch' => const _DispatchTab(),
         'convos' => const _ConvosTab(),
         'requests' => const _RequestsTab(),
+        'persons' => _PeopleTab(key: ValueKey('persons$_segN'), segs: _segsFor(_role), initial: _seg),
         'customers' => const CustomersAdminView(),
         'work' => const _WorkTab(),
         'people' => const PeopleAdminView(),
