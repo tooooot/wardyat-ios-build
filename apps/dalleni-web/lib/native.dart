@@ -5,6 +5,8 @@ import 'native_stub.dart' if (dart.library.js_interop) 'native_web.dart' as n;
 
 /// ما يتطلب التطبيق الأصلي: تسجيل جهاز الإشعارات ونقر الإشعار والتتبع بالخلفية.
 class Native {
+  /// رقم الأيقونة = ما ينتظر الموظف (الخادم يدفع الرقم نفسه للجوال الأصلي مع الإشعارات)
+  static void setBadge(int c) { try { n.nativeSetBadge(c); } catch (_) {} }
   static String? _token;
   static String? _lastDiag;
   static bool tracking = false;

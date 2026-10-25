@@ -55,3 +55,12 @@ Future<void> nativeStopTracking() async {
 }
 
 Future<bool> nativeNotify(String title, String body) => _call('notify', [title.toJS, body.toJS]);
+
+/// رقم الأيقونة للتطبيق المثبّت من المتصفح (PWA) حيث يدعمه؛ يُتجاهل بصمت حيث لا يُدعم
+void nativeSetBadge(int n) {
+  try {
+    final nav = globalContext['navigator'] as JSObject?;
+    if (nav == null || !nav.has('setAppBadge')) return;
+    n > 0 ? nav.callMethod<JSAny?>('setAppBadge'.toJS, n.toJS) : nav.callMethod<JSAny?>('clearAppBadge'.toJS);
+  } catch (_) {}
+}

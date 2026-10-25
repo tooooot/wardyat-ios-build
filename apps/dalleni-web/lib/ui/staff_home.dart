@@ -9,6 +9,7 @@ import 'hubs_admin.dart';
 import '../api.dart';
 import '../main.dart';
 import '../realtime.dart';
+import '../native.dart';
 import 'ext.dart';
 import 'ops_request.dart';
 import 'metrics.dart';
@@ -176,6 +177,7 @@ class _StaffHomeState extends State<StaffHome> {
     try {
       final j = await Api.get('/api/admin/actions');
       final n = ((j['cards'] ?? []) as List).fold<int>(0, (a, c) => a + ((c as Map)['count'] as int));
+      Native.setBadge(n);
       if (mounted) setState(() => _act = n);
     } catch (_) {}
   }
@@ -308,14 +310,61 @@ class _MoreTab extends StatelessWidget {
     final role = (session.user?['staff']?['role'] ?? '') as String;
     final owner = role == 'owner';
     final full = owner || role == 'ops';
-    final support = role == 'support';   // مشرف النزاعات ومراقب الجودة لا صلاحية لهما على هذه الأقسام في الخادم، فلا تظهر لهما
+    final area = role == 'area';
     return ListView(padding: const EdgeInsets.all(14), children: [
       if (owner && session.tryLabel == null) _item(context, 'بيئة التجربة', 'جرّب أي دور بضغطة بلا خروج ولا دخول', Icons.science_outlined, () => go(const TryRoomScreen())),
-      if (full || support || role == 'area') ...[
+      _h('حسابي'),
+      _item(context, 'وضع العميل', 'جرّب التطبيق كعميل', Icons.person_outline, () => session.setMode(false)),
+      _item(context, 'وضع الفني', 'جرّب التطبيق كفني', Icons.build_outlined, () => session.setMode(true)),
+      if (owner) _item(context, 'اللوحة الكاملة (المتصفح)', 'كل الإعدادات المتقدمة', Icons.open_in_new, () => openExternal('https://dalleni-go.wardyat.net/admin')),
+      if (full || area) ...[
+        _h('أدوات'),
+        Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
+          key: const Key('tools_entry'),
+          leading: const CircleAvatar(backgroundColor: Color(0xFFE3E8F3), child: Icon(Icons.tune, color: Color(0xFF233D7B))),
+          title: const Text('الإعدادات والأدوات', style: TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: const Text('الشبكة والتسويق والمالية والفريق وغيرها', style: TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => go(const _ToolsScreen()),
+        )),
+      ],
+      _item(context, 'تسجيل الخروج', 'الخروج من هذا الحساب', Icons.logout, () => session.logout(), color: Colors.redAccent),
+    ]);
+  }
+}
+
+/// «الإعدادات والأدوات»: كل ما ليس يومياً، بعيداً عن العين خلف ضغطة واحدة من «المزيد». ما يلزم يومياً يظهر في «اليوم» بعدّاداته.
+class _ToolsScreen extends StatelessWidget {
+  const _ToolsScreen();
+
+  Widget _item(BuildContext c, String title, String sub, IconData icon, VoidCallback on, {Color? color}) => Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          leading: CircleAvatar(backgroundColor: const Color(0xFFE3E8F3), child: Icon(icon, color: color ?? const Color(0xFF233D7B))),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(sub, style: const TextStyle(fontSize: 12)),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: on,
+        ),
+      );
+
+  Widget _h(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.black54)));
+
+  @override
+  Widget build(BuildContext context) {
+    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    final role = (session.user?['staff']?['role'] ?? '') as String;
+    final owner = role == 'owner';
+    final full = owner || role == 'ops';
+    final area = role == 'area';
+    return Scaffold(
+      appBar: AppBar(title: const Text('الإعدادات والأدوات')),
+      body: ListView(key: const Key('tools_list'), padding: const EdgeInsets.all(14), children: [
+      if (full || area) ...[
         _h('العملاء'),
         _item(context, 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى، لمتابعتهم والاتصال بهم', Icons.people_outline, () => go(const CustomersAdminScreen())),
       ],
-      if (support) ...[
+      if (area) ...[
         _h('الدعم'),
         _item(context, 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, () => go(const SupportAdminScreen())),
         _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
@@ -343,17 +392,13 @@ class _MoreTab extends StatelessWidget {
         _h('الفريق'),
         _item(context, 'الفريق والأدوار', 'أضف موظفاً وحدد دوره، غيّره أو احذفه', Icons.groups_outlined, () => go(const TeamAdminScreen())),
       ],
-      _h('حسابي'),
-      _item(context, 'وضع العميل', 'جرّب التطبيق كعميل', Icons.person_outline, () => session.setMode(false)),
-      _item(context, 'وضع الفني', 'جرّب التطبيق كفني', Icons.build_outlined, () => session.setMode(true)),
-      if (owner) _item(context, 'اللوحة الكاملة (المتصفح)', 'كل الإعدادات المتقدمة', Icons.open_in_new, () => openExternal('https://dalleni-go.wardyat.net/admin')),
-      _item(context, 'تسجيل الخروج', 'الخروج من هذا الحساب', Icons.logout, () => session.logout(), color: Colors.redAccent),
       if (full) ...[
         _h('المحادثات'),
         _item(context, 'واتساب', 'الرسائل التي تنتظر إرسالك بضغطة', Icons.chat_outlined, () => go(Scaffold(appBar: AppBar(title: const Text('واتساب')), body: const _DispatchTab()))),
         _item(context, 'المحادثات', 'محادثات العملاء والوكيل', Icons.forum_outlined, () => go(Scaffold(appBar: AppBar(title: const Text('المحادثات')), body: const _ConvosTab()))),
       ],
-    ]);
+      ]),
+    );
   }
 }
 
