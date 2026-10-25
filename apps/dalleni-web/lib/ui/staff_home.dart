@@ -24,6 +24,7 @@ import 'services.dart' show money;
 import 'customers_admin.dart';
 import 'ads_admin.dart';
 import 'people_admin.dart';
+import 'today.dart';
 import 'try_room.dart';
 
 /// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
@@ -31,16 +32,17 @@ import 'try_room.dart';
 String canonStaffRole(String r) => const {'ops': 'owner', 'disputes': 'owner', 'quality': 'owner', 'support': 'area', 'marketer': 'area'}[r] ?? r;
 
 const _tabsByRole = <String, List<String>>{
-  'owner': ['alerts', 'requests', 'workers', 'people'],
-  'ops': ['alerts', 'requests', 'workers', 'people'],
+  'owner': ['today', 'requests', 'workers', 'people'],
+  'ops': ['today', 'requests', 'workers', 'people'],
   'disputes': ['alerts', 'requests'],
   'quality': ['workers', 'requests'],
   'support': ['alerts', 'convos', 'customers', 'requests'],
-  'area': ['customers', 'requests', 'workers'],
+  'area': ['today', 'customers', 'requests', 'workers'],
   'marketer': ['work'],
-  'finance': ['work'],
+  'finance': ['today', 'work'],
 };
 const _meta = <String, (String, IconData)>{
+  'today': ('اليوم', Icons.task_alt_outlined),
   'alerts': ('التنبيهات', Icons.notifications_active_outlined),
   'dispatch': ('واتساب', Icons.chat_outlined),
   'convos': ('المحادثات', Icons.forum_outlined),
@@ -90,6 +92,7 @@ class StaffHome extends StatefulWidget {
 class _StaffHomeState extends State<StaffHome> {
   int _i = 0;
   Map<String, dynamic> _o = {};
+  int _act = 0;
   Timer? _t;
   StreamSubscription<RtEvent>? _rt;
   String get _role => canonStaffRole((session.user?['staff']?['role'] ?? 'owner') as String);
@@ -105,6 +108,7 @@ class _StaffHomeState extends State<StaffHome> {
       if (!mounted) return;
       if (e.type == 'alerts') {
         setState(() { _o = {..._o, 'alerts': e.data['alerts'], 'manualPending': e.data['manualPending']}; });
+        _pollActions();
         final fresh = (e.data['fresh'] as List? ?? const []);
         if (fresh.isNotEmpty) {
           Realtime.alert();
@@ -124,7 +128,7 @@ class _StaffHomeState extends State<StaffHome> {
   /// تحميل مسبق لكل صفحات الإدارة بحسب الدور لتُفتح فوراً من المخبأ (الأهم أولاً)
   void _prefetch() {
     final tabs = _tabs;
-    const byTab = {'alerts': '/api/admin/alerts', 'dispatch': '/api/admin/dispatch-queue', 'convos': '/api/admin/convos', 'requests': '/api/admin/requests', 'workers': '/api/admin/workers', 'customers': '/api/admin/customers'};
+    const byTab = {'today': '/api/admin/actions', 'alerts': '/api/admin/alerts', 'dispatch': '/api/admin/dispatch-queue', 'convos': '/api/admin/convos', 'requests': '/api/admin/requests', 'workers': '/api/admin/workers', 'customers': '/api/admin/customers'};
     final full = _role == 'owner' || _role == 'ops';
     Api.prefetch([
       for (final t in tabs) if (byTab[t] != null) byTab[t]!,
@@ -133,7 +137,37 @@ class _StaffHomeState extends State<StaffHome> {
     ]);
   }
 
+  Future<void> _pollActions() async {
+    try {
+      final j = await Api.get('/api/admin/actions');
+      final n = ((j['cards'] ?? []) as List).fold<int>(0, (a, c) => a + ((c as Map)['count'] as int));
+      if (mounted) setState(() => _act = n);
+    } catch (_) {}
+  }
+
+  /// بطاقة «اليوم» تفتح الشاشة التي يُنفَّذ فيها الإجراء (تبويب أو شاشة كاملة)، وبعد العودة يُعاد الحساب
+  Future<void> _goAction(String go) async {
+    final tabs = _tabs;
+    void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => _pollActions());
+    Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
+    final i = tabs.indexOf(go);
+    if (i >= 0) { setState(() => _i = i); return; }
+    switch (go) {
+      case 'alerts': push(page('التنبيهات', const _AlertsTab()));
+      case 'dispatch': push(page('واتساب', const _DispatchTab()));
+      case 'convos': push(page('المحادثات', const _ConvosTab()));
+      case 'support': push(const SupportAdminScreen());
+      case 'tickets': push(const TicketsAdminScreen());
+      case 'finance': push(const FinanceAdminScreen());
+      case 'identities': push(const IdentityAdminScreen());
+      case 'vehicles': push(const VehiclesAdminScreen());
+      case 'shops': push(const ShopsAdminScreen());
+      case 'web': openExternal('https://dalleni.wardyat.net/admin');
+    }
+  }
+
   Future<void> _poll() async {
+    _pollActions();
     try {
       final j = await Api.get('/api/admin/overview');
       if (mounted) setState(() => _o = j);
@@ -142,7 +176,7 @@ class _StaffHomeState extends State<StaffHome> {
 
   bool get tabs_hasDispatch => _tabs.contains('dispatch') || _role == 'owner' || _role == 'ops';
   Widget _badge(String tab, Widget icon) {
-    final n = switch (tab) { 'alerts' => (_o['alerts'] ?? 0) as int, 'more' => tabs_hasDispatch ? (_o['manualPending'] ?? 0) as int : 0, 'requests' => (_o['live'] ?? 0) as int, _ => 0 };
+    final n = switch (tab) { 'today' => _act, 'alerts' => (_o['alerts'] ?? 0) as int, 'more' => tabs_hasDispatch ? (_o['manualPending'] ?? 0) as int : 0, 'requests' => (_o['live'] ?? 0) as int, _ => 0 };
     return n > 0 ? Badge(label: Text('$n'), child: icon) : icon;
   }
 
@@ -158,6 +192,7 @@ class _StaffHomeState extends State<StaffHome> {
         actions: const [AppMenuButton()],
       ),
       body: _i == tabs.length ? const _MoreTab() : switch (tabs[_i]) {
+        'today' => TodayView(onGo: _goAction),
         'alerts' => const _AlertsTab(),
         'dispatch' => const _DispatchTab(),
         'convos' => const _ConvosTab(),
