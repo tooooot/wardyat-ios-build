@@ -39,6 +39,7 @@ class Session extends ChangeNotifier {
         try {
           await refresh();
           workerMode = Uri.base.queryParameters['role'] == 'worker' || (user?['role'] == 'worker' && worker != null && Uri.base.queryParameters['role'] != 'customer');
+          if (isStaff && !workerMode) staffMode = true;              // الموظف يفتح لوحته مباشرة لا شاشة العميل
           if (tryLabel != null) { staffMode = isStaff; workerMode = !isStaff && user?['role'] == 'worker' && worker != null; }
         } on ApiError catch (e) {
           if (e.status == 401) { await Api.saveToken(null); break; }
@@ -68,6 +69,7 @@ class Session extends ChangeNotifier {
     if (role == 'worker') await Api.post('/api/me/role', {'role': 'worker'});
     await refresh();
     workerMode = role == 'worker';
+    staffMode = isStaff && !workerMode;
     notifyListeners();
   }
 
@@ -76,6 +78,7 @@ class Session extends ChangeNotifier {
     await Api.saveToken(j['token']);
     await refresh();
     workerMode = role == 'worker';
+    staffMode = isStaff && !workerMode;
     notifyListeners();
   }
 
