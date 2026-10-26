@@ -1,1 +1,70 @@
-<!DOCTYPE html><meta charset="utf-8"><script>location.replace("https://dalleni.wardyat.net")</script>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="A new Flutter project.">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="معلم">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>معلم</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <style>
+    #splash{position:fixed;inset:0;background:#233D7B;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .3s}
+    #splash b{color:#FFD13C;font:800 40px sans-serif;margin-bottom:28px}
+    #pbar{width:200px;height:6px;border-radius:6px;background:rgba(255,255,255,.22);overflow:hidden}
+    #pbar u{display:block;height:100%;width:4%;background:#FFD13C;border-radius:6px;transition:width .4s ease-out}
+    #pmsg{color:#fff;font:14px sans-serif;margin-top:16px;min-height:20px;opacity:.85}
+    #splash i{width:40px;height:40px;border:4px solid rgba(255,255,255,.25);border-top-color:#FFD13C;border-radius:50%;animation:dlspin .9s linear infinite}
+    @keyframes dlspin{to{transform:rotate(360deg)}}
+  </style>
+  <div id="splash"><img src="logo.png" alt="معلم" width="132" height="132" style="border-radius:28px;margin-bottom:28px"><div id="pbar"><u></u></div><p id="pmsg"></p></div>
+  <script>
+    (function(){var s=document.getElementById('splash'),u=document.querySelector('#pbar u'),m=document.getElementById('pmsg'),t0=Date.now(),p=4,EXPECT=7.5e6,done=false;
+      function bytes(){var t=0;try{performance.getEntriesByType('resource').forEach(function(r){t+=(r.encodedBodySize||r.transferSize||0)})}catch(e){}return t}
+      function hide(){if(!s)return;done=true;u.style.width='100%';s.style.opacity=0;setTimeout(function(){s&&s.remove();s=null},350)}
+      var iv=setInterval(function(){if(!s){clearInterval(iv);return}
+        var byB=Math.min(92,bytes()/EXPECT*100),byT=p+(70-p)*0.04;p=byT;var v=Math.max(byB,byT);u.style.width=v+'%';
+        var d=(Date.now()-t0)/1000;m.textContent=d>45?'الاتصال بطيء جداً. ما زال التحميل جارياً…':d>15?'الاتصال بطيء، لحظات… (أول مرة فقط)':'جارٍ التحميل…';
+        if(d>60&&!document.getElementById('rtry')){var b=document.createElement('button');b.id='rtry';b.textContent='إعادة المحاولة';b.style.cssText='margin-top:18px;padding:10px 22px;border:0;border-radius:12px;background:#FFD13C;color:#233D7B;font:700 15px sans-serif';b.onclick=function(){location.reload()};s.appendChild(b)}
+      },400);
+      window.addEventListener('flutter-first-frame',hide);
+      // لا نخفي الشاشة بمؤقت: إخفاؤها قبل جاهزية التطبيق يترك صفحة بيضاء على الاتصالات البطيئة
+      window.addEventListener('error',function(e){if(s&&!done){m.textContent='تعذّر تشغيل التطبيق على هذا المتصفح. حدّث المتصفح أو جرّب متصفحاً آخر.'}});})();
+  </script>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="native_bridge.js?v=3"></script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

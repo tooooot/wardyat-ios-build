@@ -2,13 +2,6 @@
 	"appId": "net.wardyat.dalleni",
 	"appName": "معلم",
 	"webDir": "www",
-	"server": {
-		"url": "https://dalleni.wardyat.net",
-		"errorPath": "offline.html",
-		"allowNavigation": [
-			"dalleni.wardyat.net"
-		]
-	},
 	"android": {
 		"includePlugins": [
 			"@capacitor-community/background-geolocation",
@@ -17,8 +10,21 @@
 		]
 	},
 	"ios": {
-		"includePlugins": []
+		"includePlugins": [
+			"@capacitor/push-notifications"
+		]
 	},
 	"appendUserAgent": "DalleniApp/1",
-	"packageClassList": []
+	"packageClassList": [
+		"PushNotificationsPlugin"
+	],
+	"plugins": {
+		"PushNotifications": {
+			"presentationOptions": [
+				"badge",
+				"sound",
+				"alert"
+			]
+		}
+	}
 }
