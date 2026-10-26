@@ -337,18 +337,21 @@ class _MoreTab extends StatelessWidget {
 class _ToolsScreen extends StatelessWidget {
   const _ToolsScreen();
 
-  Widget _item(BuildContext c, String title, String sub, IconData icon, VoidCallback on, {Color? color}) => Card(
-        margin: const EdgeInsets.only(bottom: 8),
-        child: ListTile(
-          leading: CircleAvatar(backgroundColor: const Color(0xFFE3E8F3), child: Icon(icon, color: color ?? const Color(0xFF233D7B))),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(sub, style: const TextStyle(fontSize: 12)),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: on,
-        ),
+  Widget _item(BuildContext c, String title, String sub, IconData icon, VoidCallback on, {Color? color}) => ListTile(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        leading: Icon(icon, color: color ?? const Color(0xFF233D7B)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        subtitle: Text(sub, style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: const Icon(Icons.chevron_left),
+        onTap: on,
       );
 
-  Widget _h(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.black54)));
+  /// قسم واحد: عنوان صغير وبطاقة واحدة تجمع أدواته بفواصل رفيعة بدل بطاقة لكل أداة
+  List<Widget> _sec(String t, List<Widget> items) => [
+        Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Colors.black54))),
+        Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias, child: Column(children: [for (var i = 0; i < items.length; i++) ...[if (i > 0) const Divider(height: 1, indent: 56), items[i]]])),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -360,43 +363,42 @@ class _ToolsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('الإعدادات والأدوات')),
       body: ListView(key: const Key('tools_list'), padding: const EdgeInsets.all(14), children: [
-      if (full || area) ...[
-        _h('العملاء'),
-        _item(context, 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى، لمتابعتهم والاتصال بهم', Icons.people_outline, () => go(const CustomersAdminScreen())),
-      ],
-      if (area) ...[
-        _h('الدعم'),
+      if (full || area) ..._sec('العملاء', [
+        _item(context, 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى', Icons.people_outline, () => go(const CustomersAdminScreen())),
+      ]),
+      if (area) ..._sec('الدعم', [
         _item(context, 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, () => go(const SupportAdminScreen())),
         _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
-      ],
+      ]),
       if (full) ...[
-      _h('التسويق'),
-      _item(context, 'المواد الإعلانية', 'رسائل واتساب ونصوص تيك توك وصور الإعلانات', Icons.campaign_outlined, () => go(const AdsAdminScreen())),
-      _h('الشبكة'),
-      _item(context, 'غرفة التوسع', 'المرشحون والمستبعدون وتوسيع البحث وفنيون للتجنيد', Icons.add_business_outlined, () => go(const ExpansionAdminScreen())),
-      _item(context, 'مراكز الخريطة', 'ثبّت مراكز الحرف التي يراها العميل على الخريطة', Icons.add_location_alt_outlined, () => go(const HubsAdminScreen())),
-      _item(context, 'خطة الانتشار', 'أين وصلنا من جدة وبكل الحرف', Icons.trending_up, () => go(const RolloutAdminScreen())),
-      _item(context, 'الأحياء والمحلات المسؤولة', 'محل مسؤول لكل حرفة في كل حي', Icons.map_outlined, () => go(const DistrictsAdminScreen())),
-      _item(context, 'المحلات والشركاء', 'دعوة المحلات واعتمادها ولوحاتها', Icons.storefront_outlined, () => go(const ShopsAdminScreen())),
-      _h('الجودة والمال'),
-      _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
-      _item(context, 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, () => go(const SupportAdminScreen())),
-      _item(context, 'الخدمات المقترحة', 'خدمات اقترحها الفنيون والمحلات لقائمتنا المشتركة', Icons.playlist_add_outlined, () => go(const ServicesAdminScreen())),
-      _item(context, 'سيارات الفنيين', 'اعتماد سيارات الكشف المجاني', Icons.directions_car_outlined, () => go(const VehiclesAdminScreen())),
-      _item(context, 'مراجعة الهويات', 'هويات الفنيين بانتظار الاعتماد', Icons.badge_outlined, () => go(const IdentityAdminScreen())),
-      _item(context, 'ضبط العمالة والضمان', 'المشتبه بهم وبلاغات الضمان والرصيد', Icons.verified_user_outlined, () => go(const ControlAdminScreen())),
-      _item(context, 'المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, () => go(const FinanceAdminScreen())),
-      _item(context, 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, () => go(const MetricsScreen())),
+        ..._sec('التسويق', [
+          _item(context, 'المواد الإعلانية', 'رسائل واتساب ونصوص تيك توك وصور', Icons.campaign_outlined, () => go(const AdsAdminScreen())),
+        ]),
+        ..._sec('الشبكة', [
+          _item(context, 'غرفة التوسع', 'المرشحون والمستبعدون وفنيون للتجنيد', Icons.add_business_outlined, () => go(const ExpansionAdminScreen())),
+          _item(context, 'مراكز الخريطة', 'مراكز الحرف التي يراها العميل', Icons.add_location_alt_outlined, () => go(const HubsAdminScreen())),
+          _item(context, 'خطة الانتشار', 'أين وصلنا من جدة وبكل الحرف', Icons.trending_up, () => go(const RolloutAdminScreen())),
+          _item(context, 'الأحياء والمحلات المسؤولة', 'محل مسؤول لكل حرفة في كل حي', Icons.map_outlined, () => go(const DistrictsAdminScreen())),
+          _item(context, 'المحلات والشركاء', 'دعوة المحلات واعتمادها ولوحاتها', Icons.storefront_outlined, () => go(const ShopsAdminScreen())),
+        ]),
+        ..._sec('الجودة والمال', [
+          _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
+          _item(context, 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, () => go(const SupportAdminScreen())),
+          _item(context, 'الخدمات المقترحة', 'خدمات اقترحها الفنيون والمحلات', Icons.playlist_add_outlined, () => go(const ServicesAdminScreen())),
+          _item(context, 'سيارات الفنيين', 'اعتماد سيارات الكشف المجاني', Icons.directions_car_outlined, () => go(const VehiclesAdminScreen())),
+          _item(context, 'مراجعة الهويات', 'هويات الفنيين بانتظار الاعتماد', Icons.badge_outlined, () => go(const IdentityAdminScreen())),
+          _item(context, 'ضبط العمالة والضمان', 'المشتبه بهم وبلاغات الضمان والرصيد', Icons.verified_user_outlined, () => go(const ControlAdminScreen())),
+          _item(context, 'المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, () => go(const FinanceAdminScreen())),
+          _item(context, 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, () => go(const MetricsScreen())),
+        ]),
       ],
-      if (owner) ...[
-        _h('الفريق'),
+      if (owner) ..._sec('الفريق', [
         _item(context, 'الفريق والأدوار', 'أضف موظفاً وحدد دوره، غيّره أو احذفه', Icons.groups_outlined, () => go(const TeamAdminScreen())),
-      ],
-      if (full) ...[
-        _h('المحادثات'),
+      ]),
+      if (full) ..._sec('المحادثات', [
         _item(context, 'واتساب', 'الرسائل التي تنتظر إرسالك بضغطة', Icons.chat_outlined, () => go(Scaffold(appBar: AppBar(title: const Text('واتساب')), body: const _DispatchTab()))),
         _item(context, 'المحادثات', 'محادثات العملاء والوكيل', Icons.forum_outlined, () => go(Scaffold(appBar: AppBar(title: const Text('المحادثات')), body: const _ConvosTab()))),
-      ],
+      ]),
       ]),
     );
   }
@@ -840,12 +842,15 @@ class _WorkersTabState extends State<_WorkersTab> with _Live {
                   const Spacer(),
                   Chip(label: Text(w['verified'] == true ? 'موثّق' : 'غير موثّق', style: TextStyle(fontSize: 12, color: w['verified'] == true ? const Color(0xFF2E7D32) : const Color(0xFFFF7043))), visualDensity: VisualDensity.compact),
                 ]),
-                Text('${(w['ratingCount'] ?? 0) > 0 ? '${(w['rating'] as num).toStringAsFixed(1)} ★ · ' : ''}${w['jobs']} عمل${w['shopName'] != null ? ' · ${w['shopName']}' : ''}${w['worksFor'] != null ? ' · ${w['worksFor']}' : ''}', style: const TextStyle(color: Colors.black54)),
+                if ((w['ratingCount'] ?? 0) > 0 || (w['jobs'] ?? 0) > 0 || w['shopName'] != null || w['worksFor'] != null)
+                  Text([if ((w['ratingCount'] ?? 0) > 0) '${(w['rating'] as num).toStringAsFixed(1)} ★', if ((w['jobs'] ?? 0) > 0) '${w['jobs']} عمل', if (w['shopName'] != null) w['shopName'], if (w['worksFor'] != null) w['worksFor']].join(' · '), style: const TextStyle(color: Colors.black54)),
                 const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 6, children: [
-                  _callBtn('اتصال', w['phone']),
-                  if (w['verified'] != true && canVerify) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/verify', {})); load(); }, child: const Text('توثيق')),
-                  if (w['verified'] == true && canSuspend) OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/suspend', {})); load(); }, child: const Text('إيقاف')),
+                Row(children: [
+                  // الإجراء المطلوب (توثيق) هو الأصفر الواسع، والاتصال ثانوي بإطار فقط
+                  if (w['verified'] != true && canVerify) Expanded(child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/verify', {})); load(); }, child: const Text('توثيق'))),
+                  if (w['verified'] != true && canVerify) const SizedBox(width: 8),
+                  if (w['phone'] != null) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => openExternal('tel:+${w['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
+                  if (w['verified'] == true && canSuspend) ...[const SizedBox(width: 8), OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/suspend', {})); load(); }, child: const Text('إيقاف'))],
                 ]),
               ]),
             ),
