@@ -4,7 +4,7 @@
   var sent = 0;
   function report(kind, text) {
     if (!/^(online-notif|notif-)/.test(kind)) { if (sent >= 12) return; sent++; }
-    try { fetch('/api/client-error', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: kind, text: String(text || '').slice(0, 300), page: location.pathname }) }); } catch (e) {}
+    try { fetch((location.hostname === 'localhost' ? 'https://dalleni.wardyat.net' : '') + '/api/client-error', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: kind, text: String(text || '').slice(0, 300), page: location.pathname }) }); } catch (e) {}
   }
   window.addEventListener('error', function (e) {
     var er = e && e.error, det = '';

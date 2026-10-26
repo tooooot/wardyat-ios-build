@@ -1,0 +1,28 @@
+name: Web → واجهة معلم المضمّنة في التطبيق (Flutter)
+
+# نفس dalleni-web لكن بلا CDN وبلا service worker: CanvasKit محلي لأن الواجهة تُحزَم داخل تطبيق أندرويد وiOS. لا أسرار.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/dalleni-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release --no-wasm-dry-run --no-web-resources-cdn --pwa-strategy=none
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dalleni-web-bundled
+          path: apps/dalleni-web/build/web
+          retention-days: 1
+          if-no-files-found: error
