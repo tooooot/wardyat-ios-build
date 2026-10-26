@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../api.dart';
 import 'widgets.dart';
 
@@ -49,6 +51,19 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       await _load();
     } on ApiError catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _addPhoto() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 75);
+      if (x == null) return;
+      await Api.post('/api/worker/gallery', {'image': 'data:image/jpeg;base64,${base64Encode(await x.readAsBytes())}'});
+      await _load();
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر اختيار الصورة')));
     }
   }
 
@@ -111,12 +126,15 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       const SizedBox(height: 18),
       const Text('معرض الأعمال', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      if (gallery.isEmpty) Text('لم يضف صور أعمال بعد', style: TextStyle(color: cs.onSurfaceVariant))
-      else SizedBox(height: 120, child: ListView(scrollDirection: Axis.horizontal, children: [
+      if (gallery.isEmpty) ...[
+        Text(widget.own ? 'العملاء يثقون بمن يرون أعماله. أضف صورة واحدة على الأقل.' : 'لم يضف صور أعمال بعد', style: TextStyle(color: cs.onSurfaceVariant)),
+        if (widget.own) Padding(padding: const EdgeInsets.only(top: 8), child: FilledButton.icon(key: const Key('gallery_add'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _addPhoto, icon: const Icon(Icons.add_a_photo_outlined), label: const Text('أضف أول صورة', style: TextStyle(fontWeight: FontWeight.w800)))),
+      ] else SizedBox(height: 120, child: ListView(scrollDirection: Axis.horizontal, children: [
         for (final g in gallery) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: GestureDetector(
           onTap: () => showDialog<void>(context: context, builder: (_) => Dialog(child: InteractiveViewer(child: Image.network('${Api.base}$g')))),
           child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network('${Api.base}$g', width: 120, height: 120, fit: BoxFit.cover)),
         )),
+        if (widget.own && gallery.length < 6) Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: OutlinedButton(key: const Key('gallery_add'), style: OutlinedButton.styleFrom(fixedSize: const Size(120, 120)), onPressed: _addPhoto, child: const Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.add_a_photo_outlined), SizedBox(height: 4), Text('أضف')]))),
       ])),
       const SizedBox(height: 18),
       Text('آراء العملاء (${reviews.length})', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
@@ -134,7 +152,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
             decoration: BoxDecoration(color: cs.primaryContainer.withValues(alpha: .5), borderRadius: BorderRadius.circular(10)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('ردّ الفني', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)), Text(r['reply']['text'].toString(), style: const TextStyle(height: 1.5))]),
           ),
-          if (widget.own) Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(key: Key('reply_btn_${r['id']}'), onPressed: () => _reply(r), child: Text(r['reply'] == null ? 'رد' : 'تعديل ردّي'))),
+          if (widget.own) Align(alignment: AlignmentDirectional.centerEnd, child: OutlinedButton(key: Key('reply_btn_${r['id']}'), onPressed: () => _reply(r), child: Text(r['reply'] == null ? 'رد على العميل' : 'تعديل ردّي'))),
         ])),
       ),
     ];

@@ -880,7 +880,7 @@ class _DashboardState extends State<_Dashboard> {
 ];
           final tabs = <Widget>[              const SizedBox(height: 8),
               Row(children: [
-                for (final t in [(0, 'الجديد', _open.length), (1, 'مهامي', _assigned.length)])
+                for (final t in [(0, 'الجديد', _open.length), (1, 'مهامي', _assigned.where((x) => x['status'] != 'done').length)])
                   Expanded(
                     child: GestureDetector(
                       onTap: () => setState(() => _tab = t.$1),
@@ -900,7 +900,10 @@ class _DashboardState extends State<_Dashboard> {
               if (_tab == 1) ...[
                 if (_assigned.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('لا مهام حالياً. تظهر هنا الطلبات التي يقبل العميل عرضك فيها.', style: TextStyle(color: Colors.black54))),
                 for (final r in [..._assigned.where((x) => x['status'] != 'done'), ..._assigned.where((x) => x['status'] == 'done')])   // الجارية أولاً، والمنتهية بانتظار التقييم أسفلها
-                  Card(
+                  if (r['status'] == 'done')
+                    // المنتهي لا يحتاج من الفني شيئاً: سطر خافت بلا أزرار ولا يُحسب في العدّاد
+                    Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: Row(children: [const Icon(Icons.hourglass_empty, size: 16, color: Colors.black45), const SizedBox(width: 6), Expanded(child: Text('${craftName(r['craft'])} · بانتظار تقييم العميل', style: const TextStyle(color: Colors.black54)))]))
+                  else Card(
                     margin: const EdgeInsets.symmetric(vertical: 3),
                     child: Padding(
                       padding: const EdgeInsets.all(10),

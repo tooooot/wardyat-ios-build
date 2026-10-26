@@ -40,7 +40,7 @@ class _RequestScreenState extends State<RequestScreen> {
   String? _err;
   bool _busy = false;
   RouteInfo? _route;   // مسافة ووقت الطريق الحقيقي: نفس رقم شريحة الخريطة في عنوان الورقة
-  double _wRate = 5, _sRate = 5;
+  double _wRate = 0, _sRate = 0;   // فارغة حتى يختار العميل، فلا يُرسل تقييم لم يقصده
   final _comment = TextEditingController();
 
   @override
@@ -255,12 +255,11 @@ class _RequestScreenState extends State<RequestScreen> {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('هل دفعت ${r['bill'] != null ? money(r['bill']['total']) : ''} ريال كاشاً للفني؟', key: const Key('paid_ask'), style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: Center(child: ActionIcon(key: const Key('paid_yes'), icon: Icons.check, label: 'دفعت', tone: ActionTone.ok, big: true, onTap: _busy ? null : () => _act('paid', {'paid': true})))),
-            Expanded(child: Center(child: ActionIcon(key: const Key('paid_no'), icon: Icons.close, label: 'لم أدفع', tone: ActionTone.danger, big: true, onTap: _busy ? null : () => _act('paid', {'paid': false})))),
-          ]),
+          Text('هل دفعت ${r['bill'] != null ? money(r['bill']['total']) : ''} ريال كاشاً للفني؟', key: const Key('paid_ask'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, child: FilledButton.icon(key: const Key('paid_yes'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: const Color(0xFF1E8E3E), foregroundColor: Colors.white), onPressed: _busy ? null : () => _act('paid', {'paid': true}), icon: const Icon(Icons.check), label: const Text('نعم، دفعت', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)))),
+          const SizedBox(height: 6),
+          Center(child: TextButton(key: const Key('paid_no'), onPressed: _busy ? null : () => _act('paid', {'paid': false}), child: const Text('لم أدفع بعد'))),
         ]),
       ),
     );
@@ -576,18 +575,18 @@ class _RequestScreenState extends State<RequestScreen> {
       return [...billWidget, Center(child: ActionIcon(key: const Key('receipt_btn'), icon: Icons.receipt_long_outlined, label: 'الإيصال', onTap: _receipt)), if (_paidBox(r) != null) _paidBox(r)!, if (_warrantyBox(r) != null) _warrantyBox(r)!, const Text('شكراً لتقييمك', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)), const SizedBox(height: 12), Center(child: ActionIcon(key: const Key('back_home'), icon: Icons.home_outlined, label: 'الرئيسية', big: true, onTap: _home))];
     }
     Widget stars(String label, double v, void Function(double) on) => Row(children: [
-          SizedBox(width: 90, child: Text(label)),
-          for (var i = 1; i <= 5; i++) IconButton(onPressed: () => setState(() => on(i.toDouble())), icon: Icon(i <= v ? Icons.star : Icons.star_border, color: Colors.amber[700])),
+          SizedBox(width: 90, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
+          for (var i = 1; i <= 5; i++) IconButton(key: Key('star_${label == 'قيّم الفني' ? 'w' : 's'}_$i'), onPressed: () => setState(() => on(i.toDouble())), icon: Icon(i <= v ? Icons.star : Icons.star_border, color: Colors.amber[700])),
         ]);
     return [
       if (_paidBox(r) != null) _paidBox(r)!,
       const Text('انتهت الخدمة. كيف كانت؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      stars('الفني', _wRate, (v) => _wRate = v),
+      stars('قيّم الفني', _wRate, (v) => _wRate = v),
       if (w?['shopName'] != null) stars(w!['shopName'], _sRate, (v) => _sRate = v),
-      TextField(controller: _comment, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)')),
+      TextField(controller: _comment, maxLines: 2, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)', border: OutlineInputBorder())),
       const SizedBox(height: 14),
-      FilledButton(onPressed: _busy ? null : () => _act('review', {'workerRating': _wRate, if (w?['shopName'] != null) 'shopRating': _sRate, 'comment': _comment.text}), child: const Text('إرسال التقييم')),
+      FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _busy || _wRate == 0 ? null : () => _act('review', {'workerRating': _wRate, if (w?['shopName'] != null && _sRate > 0) 'shopRating': _sRate, 'comment': _comment.text}), child: const Text('إرسال التقييم')),
       const SizedBox(height: 14),
       ...billWidget,
       Center(child: ActionIcon(key: const Key('receipt_btn'), icon: Icons.receipt_long_outlined, label: 'الإيصال', onTap: _receipt)),
