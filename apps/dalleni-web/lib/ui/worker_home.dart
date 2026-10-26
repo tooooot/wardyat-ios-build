@@ -910,10 +910,11 @@ class _DashboardState extends State<_Dashboard> {
                         if (['quoted', 'working', 'awaiting_payment'].contains(r['status']) && r['bill'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('الفاتورة: ${money(r['bill']['total'])} ريال', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E), fontSize: 18))),
                         if (((r['services'] ?? []) as List).isNotEmpty) ServiceChips(r['services'], size: 26) else if ((r['desc'] ?? '').toString().isNotEmpty) Text(r['desc']),
                         const SizedBox(height: 8),
-                        Row(children: [
-                          if (r['status'] == 'quoted') const Expanded(child: Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('بانتظار موافقة العميل على الفاتورة…', style: TextStyle(fontWeight: FontWeight.w700))))
-                          else if (r['status'] != 'done') Expanded(child: FilledButton(key: Key('advance_${r['id']}'), onPressed: () => _advance(r), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(40)), child: Text(_label[r['status']] ?? '', style: const TextStyle(fontSize: 15)))),
-                          const SizedBox(width: 4),
+                        // الزر الرئيسي بعرض البطاقة كاملاً حتى لا ينكسر نصه، وأزرار الاتصال والمحادثة والطريق والبلاغ في صف تحته
+                        if (r['status'] == 'quoted') const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('بانتظار موافقة العميل على الفاتورة…', style: TextStyle(fontWeight: FontWeight.w700)))
+                        else if (r['status'] != 'done') SizedBox(width: double.infinity, child: FilledButton(key: Key('advance_${r['id']}'), onPressed: () => _advance(r), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: Text(_label[r['status']] ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))),
+                        const SizedBox(height: 6),
+                        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                           _mini('اتصال', IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, onPressed: () => safeOpen(context, 'tel:+${r['customerPhone']}', error: 'تعذّر فتح الاتصال'), icon: const Icon(Icons.call))),
                           _mini('محادثة', IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, tooltip: 'محادثة', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: r['id'], worker: true, peer: 'العميل'))), icon: const Icon(Icons.chat_bubble_outline))),
                           _mini('الطريق', IconButton.filledTonal(
