@@ -863,7 +863,20 @@ class _DashboardState extends State<_Dashboard> {
               if (w['needsSponsor'] == true)
                 Card(color: const Color(0xFFFFE6C7), child: ListTile(key: const Key('sponsor_banner'), leading: const Icon(Icons.warning_amber_rounded), title: const Text('أكمل بيانات الكفيل لتصلك الطلبات'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))))),
               if ((w['commissionDue'] ?? 0) > 0)
-                Padding(padding: const EdgeInsets.only(top: 6), child: Text('مستحق عليك: ${money(w['commissionDue'])} ريال (عمولة المنصة والكفيل على الطلبات المدفوعة كاشاً)', key: const Key('commission_due'), style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFB23C00)))),
+                Container(
+                  key: const Key('commission_due'),
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0xFFFFE6C7), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFB23C00), width: 1.5)),
+                  child: Row(children: [
+                    const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFFB23C00)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('مستحق عليك: ${money(w['commissionDue'])} ريال', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF7A2A00))),
+                      const Text('عمولة المنصة والكفيل على الطلبات المدفوعة كاشاً', style: TextStyle(fontSize: 12, color: Color(0xFF7A2A00))),
+                    ])),
+                  ]),
+                ),
 ];
           final tabs = <Widget>[              const SizedBox(height: 8),
               Row(children: [

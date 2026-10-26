@@ -388,7 +388,7 @@ class WorkerNavBar extends StatelessWidget {
         onDestinationSelected: onTap,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.sell_outlined, key: Key('nav_menu')), selectedIcon: Icon(Icons.sell), label: 'قائمتي'),
+          NavigationDestination(icon: Icon(Icons.sell_outlined, key: Key('nav_menu')), selectedIcon: Icon(Icons.sell), label: 'خدماتي'),
           NavigationDestination(icon: Icon(Icons.payments_outlined, key: Key('nav_earnings')), selectedIcon: Icon(Icons.payments), label: 'الأرباح'),
           NavigationDestination(icon: Icon(Icons.person_outline, key: Key('nav_profile')), selectedIcon: Icon(Icons.person), label: 'ملفي'),
         ],

@@ -439,18 +439,14 @@ class _RequestScreenState extends State<RequestScreen> {
       out.add(_searchCard(r, status, cs));
     }
     out.add(const SizedBox(height: 12));
-    // زرّان مستطيلان بعرض الشاشة جنباً إلى جنب بزوايا الهوية
-    out.add(Builder(builder: (bc) => Row(children: [
-      Expanded(child: FilledButton.icon(key: const Key('back_map'), onPressed: _home, icon: const Icon(Icons.map_outlined), label: const Text('الخريطة'))),
-      const SizedBox(width: 10),
-      Expanded(child: OutlinedButton.icon(
-        key: const Key('cancel_request'),
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), foregroundColor: const Color(0xFFC5392B), side: const BorderSide(color: Color(0xFFC5392B), width: 1.5), textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, fontFamily: 'Tajawal')),
-        onPressed: _busy ? null : () async { if (await confirmSheet(bc, 'تتراجع عن الطلب؟', yes: 'ألغِ الطلب', no: 'أبقِه')) _cancelWithReason(); },
-        icon: const Icon(Icons.close),
-        label: const Text('إلغاء الطلب'),
-      )),
-    ])));
+    // الخريطة هي الزر الرئيسي بعرض الشاشة، والإلغاء نص صغير تحته حتى لا يُضغط بالخطأ
+    out.add(FilledButton.icon(key: const Key('back_map'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _home, icon: const Icon(Icons.map_outlined), label: const Text('الخريطة')));
+    out.add(Builder(builder: (bc) => Center(child: TextButton(
+      key: const Key('cancel_request'),
+      style: TextButton.styleFrom(foregroundColor: const Color(0xFFC5392B)),
+      onPressed: _busy ? null : () async { if (await confirmSheet(bc, 'تتراجع عن الطلب؟', yes: 'ألغِ الطلب', no: 'أبقِه')) _cancelWithReason(); },
+      child: const Text('إلغاء الطلب', style: TextStyle(fontWeight: FontWeight.w700)),
+    ))));
     return out;
   }
 

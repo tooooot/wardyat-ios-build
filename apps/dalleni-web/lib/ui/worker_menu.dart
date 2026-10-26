@@ -78,7 +78,7 @@ class _MyMenuTabState extends State<MyMenuTab> {
     final car = w['vehicle'] as Map?;
     final mine = _mine;
     return Scaffold(
-      appBar: AppBar(title: const Text('قائمتي'), leading: workerProfileButton(context), actions: const [AppMenuButton()]),
+      appBar: AppBar(title: const Text('خدماتي وأسعاري'), leading: workerProfileButton(context), actions: const [AppMenuButton()]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         if (w['hasCar'] == true && w['hasCarOk'] != true)
           Card(color: const Color(0xFFFFE6C7), child: ListTile(leading: const Text('🚗', style: TextStyle(fontSize: 26)), title: Text(car?['status'] == 'rejected' ? 'رُفضت سيارتك: ${car?['note'] ?? ''}' : 'سيارتك بانتظار اعتماد الإدارة'), subtitle: const Text('تُفعَّل شارة الكشف المجاني بعد الاعتماد. التفاصيل في «ملفي».', style: TextStyle(fontSize: 12)))),
