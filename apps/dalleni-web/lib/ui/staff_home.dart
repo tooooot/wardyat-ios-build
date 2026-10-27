@@ -202,7 +202,6 @@ class _StaffHomeState extends State<StaffHome> {
       case 'identities': push(const IdentityAdminScreen());
       case 'vehicles': push(const VehiclesAdminScreen());
       case 'shops': push(const ShopsAdminScreen());
-      case 'web': openExternal('https://dalleni.wardyat.net/admin');
       case 'posts': push(const PostsAdminScreen());
       case 'journeys': push(const JourneysAdminScreen());
       case 'stage': push(const StageAdminScreen());
@@ -281,11 +280,11 @@ class _WorkTab extends StatelessWidget {
     return ListView(key: const Key('work_tab'), padding: const EdgeInsets.all(14), children: [
       if (role == 'marketer') ...[
         _item('الفيديوهات والمنشورات', 'فيديوهات التسويق وأوصافها: حمّل وانسخ وانشر ثم علّم «تم النشر»', Icons.movie_outlined, () => go(const PostsAdminScreen())),
-        _item('الميدان', 'مناطقك ومرشحوك واتصالك التالي ولوحات المستثمرين وتجار الحي (يفتح في المتصفح)', Icons.map_outlined, () => openExternal('https://dalleni.wardyat.net/admin')),
+        _item('الميدان', 'مناطقك ومرشحوك والمستثمرون وتجار الحي', Icons.map_outlined, () => go(const FieldAdminScreen())),
       ],
       if (role == 'finance') ...[
         _item('المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, () => go(const FinanceAdminScreen())),
-        _item('المال (المتصفح)', 'تأكيد التحويلات وتسوية العمولات ومستحقات الشركاء', Icons.open_in_new, () => openExternal('https://dalleni.wardyat.net/admin')),
+        _item('الشركاء', 'مشرفو المناطق وحصصهم وتسويتها', Icons.handshake_outlined, () => go(const PartnersAdminScreen())),
       ],
     ]);
   }
@@ -320,7 +319,6 @@ class _MoreTab extends StatelessWidget {
       _h('حسابي'),
       _item(context, 'وضع العميل', 'جرّب التطبيق كعميل', Icons.person_outline, () => session.setMode(false)),
       _item(context, 'وضع الفني', 'جرّب التطبيق كفني', Icons.build_outlined, () => session.setMode(true)),
-      if (owner) _item(context, 'اللوحة الكاملة (المتصفح)', 'كل الإعدادات المتقدمة', Icons.open_in_new, () => openExternal('https://dalleni-go.wardyat.net/admin')),
       if (full || area) ...[
         _h('أدوات'),
         Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
@@ -377,6 +375,7 @@ class _ToolsScreen extends StatelessWidget {
       if (full || area) ('التجنيد والميدان', 'الميدان', 'مناطق المسوّق ومشرفو كل حرفة', Icons.explore_outlined, const FieldAdminScreen(), false),
       if (full || area) ('التجنيد والميدان', 'تغطية المحلات', 'محل شريك كل 5 كم', Icons.share_location_outlined, const CoverageAdminScreen(), false),
       if (full) ('التجنيد والميدان', 'غرفة التوسع', 'المرشحون والمستبعدون وفنيون للتجنيد', Icons.add_business_outlined, const ExpansionAdminScreen(), false),
+      if (full || role == 'finance') ('الشبكة', 'الشركاء', 'مشرفو المناطق وحصصهم', Icons.handshake_outlined, const PartnersAdminScreen(), false),
       if (full) ('الشبكة', 'المحلات والشركاء', 'دعوة المحلات واعتمادها ولوحاتها', Icons.storefront_outlined, const ShopsAdminScreen(), false),
       if (full) ('الشبكة', 'الأحياء والمحلات المسؤولة', 'محل مسؤول لكل حرفة في كل حي', Icons.map_outlined, const DistrictsAdminScreen(), false),
       if (full) ('الشبكة', 'مراكز الخريطة', 'مراكز الحرف التي يراها العميل', Icons.add_location_alt_outlined, const HubsAdminScreen(), false),
@@ -387,6 +386,7 @@ class _ToolsScreen extends StatelessWidget {
       if (full) ('الجودة والمال', 'سيارات الفنيين', 'اعتماد سيارات الكشف المجاني', Icons.directions_car_outlined, const VehiclesAdminScreen(), false),
       if (full) ('الجودة والمال', 'الخدمات المقترحة', 'خدمات اقترحها الفنيون والمحلات', Icons.playlist_add_outlined, const ServicesAdminScreen(), false),
       if (full) ('الجودة والمال', 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, const MetricsScreen(), false),
+      if (full) ('المتابعة', 'الخريطة الحية', 'الفنيون والطلبات على الخريطة', Icons.map, const LiveMapScreen(), false),
       if (full) ('المتابعة', 'نظرة مباشرة', 'أرقام اللحظة ورابط تسجيل الفنيين', Icons.speed_outlined, const LiveAdminScreen(), false),
       if (owner) ('الفريق', 'الفريق والأدوار', 'أضف موظفاً وحدد دوره', Icons.groups_outlined, const TeamAdminScreen(), false),
       if (owner) ('النظام', 'الذكاء الاصطناعي', 'حالة الوكيل وتعليماته', Icons.smart_toy_outlined, const AiAdminScreen(), false),

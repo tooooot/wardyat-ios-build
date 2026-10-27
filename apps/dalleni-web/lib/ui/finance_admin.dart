@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'ext.dart';
 
 /// المالية: ما على الفنيين، وما حُوِّل بانتظار تأكيدك، وحصص المنصة والمشرفين
 class FinanceAdminScreen extends StatefulWidget {
@@ -11,6 +12,8 @@ class FinanceAdminScreen extends StatefulWidget {
 
 class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
   Map<String, dynamic>? r;
+  List<Map<String, dynamic>> comm = [], comp = [];
+  num commTotal = 0;
   String? err;
   bool busy = false;
 
@@ -27,7 +30,8 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
   Future<void> load() async {
     try {
       final j = await Api.get('/api/admin/finance');
-      if (mounted) _apply(j);
+      final c = await Api.get('/api/admin/commissions'); final k = await Api.get('/api/admin/compensations');
+      if (mounted) { comm = ((c['items'] ?? []) as List).cast<Map<String, dynamic>>(); commTotal = (c['total'] ?? 0) as num; comp = ((k['items'] ?? []) as List).cast<Map<String, dynamic>>(); _apply(j); }
     } on ApiError catch (e) {
       if (mounted) setState(() => err = e.message);
     }
@@ -37,6 +41,23 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
     setState(() => busy = true);
     try {
       await Api.post('/api/admin/payments/$id/$a', {});
+      await load();
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _post(String path, String confirm) async {
+    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(content: Text(confirm), actions: [
+      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+      FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => Navigator.pop(context, true), child: const Text('نعم')),
+    ]));
+    if (ok != true) return;
+    setState(() => busy = true);
+    try {
+      await Api.post(path, {});
       await load();
     } on ApiError catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -75,10 +96,25 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                       OutlinedButton(key: Key('pay_no_${p['id']}'), onPressed: busy ? null : () => _act(p['id'].toString(), 'reject'), child: const Text('لم يصل')),
                     ]),
                   ]))),
-                const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('الفنيون المدينون', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                if ((x['debtors'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا مستحقات', style: TextStyle(color: Colors.black54))),
-                for (final d in (x['debtors'] as List).cast<Map<String, dynamic>>())
-                  Card(child: ListTile(title: Text('${d['name']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('${d['count']} طلب'), trailing: Text('${d['due']} ريال', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)))),
+                Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('من عليه عمولة (${comm.length}) — الإجمالي $commTotal ريال', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                if (comm.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا عمولات مستحقة', style: TextStyle(color: Colors.black54))),
+                for (final c in comm)
+                  Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${c['name']} · ${c['due']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text('${c['count']} طلب', style: const TextStyle(color: Colors.black54)),
+                    Wrap(spacing: 8, children: [
+                      if (c['phone'] != null) OutlinedButton(onPressed: () => openExternal('https://wa.me/${c['phone']}?text=${Uri.encodeComponent('السلام عليكم، عليكم عمولة معلم ${c['due']} ريال عن ${c['count']} طلب. حوّلوها من التطبيق (حسابي ← العمولة) وأرسلوا لنا الإيصال. شكراً لكم')}'), child: const Text('تذكير يدوي')),
+                      FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _post('/api/admin/commissions/${c['workerId']}/settle', 'تسوية ${c['due']} ريال على «${c['name']}» كمستلمة؟ لا تسوِّ إلا ما وصلك فعلاً.'), child: const Text('سوِّ ما وصل')),
+                    ]),
+                  ]))),
+                Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('تعويضات للعملاء يتحملها المشرفون (${comp.length})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                if (comp.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا تعويضات معلّقة', style: TextStyle(color: Colors.black54))),
+                for (final c in comp)
+                  Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${c['customer'] ?? '—'} · ${c['amount']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text('المشرف: ${c['partner']} — اصرف المبلغ للعميل بنفسك ثم اضغط «صُرف». خُصم من حصة المشرف تلقائياً.', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _post('/api/admin/compensations/${c['ticketId']}/paid', 'هل صرفت المبلغ للعميل فعلاً؟'), child: const Text('صُرف للعميل')),
+                  ]))),
               ]),
             ),
     );
