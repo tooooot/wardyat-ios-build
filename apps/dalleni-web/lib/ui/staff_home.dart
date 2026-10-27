@@ -27,6 +27,7 @@ import 'people_admin.dart';
 import 'today.dart';
 import 'try_room.dart';
 import 'posts_admin.dart';
+import 'ops_more.dart';
 
 /// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
 /// الأدوار القديمة (التطبيق قد يستقبلها من خادم قديم) تُحوَّل لثلاثة: مالك، مشرف منطقة، مالية
@@ -203,6 +204,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'shops': push(const ShopsAdminScreen());
       case 'web': openExternal('https://dalleni.wardyat.net/admin');
       case 'posts': push(const PostsAdminScreen());
+      case 'journeys': push(const JourneysAdminScreen());
     }
   }
 
@@ -364,6 +366,21 @@ class _ToolsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('الإعدادات والأدوات')),
       body: ListView(key: const Key('tools_list'), padding: const EdgeInsets.all(14), children: [
+      if (full || area) ..._sec('التجنيد والميدان', [
+        _item(context, 'المسارات والتجنيد', 'رسائل المتابعة لكل دور، وافق ← التالي', Icons.route_outlined, () => go(const JourneysAdminScreen())),
+        _item(context, 'الميدان', 'مناطق المسوّق ومشرفو كل حرفة', Icons.explore_outlined, () => go(const FieldAdminScreen())),
+        _item(context, 'تغطية المحلات', 'محل شريك كل 5 كم ورسائل التجنيد', Icons.share_location_outlined, () => go(const CoverageAdminScreen())),
+      ]),
+      if (full) ..._sec('النزاعات والمتابعة', [
+        _item(context, 'الوساطة والنزاعات', 'المحل ثم الكفيل ثم شيخ الجالية', Icons.balance_outlined, () => go(const MediationAdminScreen())),
+        _item(context, 'نظرة مباشرة', 'أرقام اللحظة ورابط تسجيل الفنيين', Icons.speed_outlined, () => go(const LiveAdminScreen())),
+      ]),
+      if (owner) ..._sec('النظام', [
+        _item(context, 'الذكاء الاصطناعي', 'حالة الوكيل وتعليماته', Icons.smart_toy_outlined, () => go(const AiAdminScreen())),
+        _item(context, 'صحة النظام', 'القرص والنسخ الاحتياطي ومفتاح إيقاف الرسائل', Icons.monitor_heart_outlined, () => go(const HealthAdminScreen())),
+        _item(context, 'سجل العمليات', 'ما فعله الفريق', Icons.history, () => go(const AuditAdminScreen())),
+        _item(context, 'الرسائل الصادرة', 'رسائل المحلات المسجّلة', Icons.outbox_outlined, () => go(const OutboxAdminScreen())),
+      ]),
       if (full || area) ..._sec('العملاء', [
         _item(context, 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى', Icons.people_outline, () => go(const CustomersAdminScreen())),
       ]),

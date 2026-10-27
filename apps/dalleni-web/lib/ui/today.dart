@@ -80,7 +80,7 @@ class _TodayViewState extends State<TodayView> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: col, width: 2)),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () async { widget.onGo(const ['post', 'postlate', 'weekvideos'].contains(c['key']) ? 'posts' : '${c['go']}'); },
+        onTap: () async { widget.onGo(const ['post', 'postlate', 'weekvideos'].contains(c['key']) ? 'posts' : const ['nominees', 'field'].contains(c['key']) ? 'journeys' : '${c['go']}'); },
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(children: [
