@@ -561,7 +561,8 @@ class _StageState extends _AdminState<StageAdminScreen> {
             ],
             if (z['state'] == 'none') ...[
               if (_l(z['candidates']).isEmpty) const Text('لا محلات مرشحة قريبة من هذا الحي', style: TextStyle(fontSize: 12)),
-              for (final c in _l(z['candidates'])) _cand(c, '/api/admin/coverage/{id}/contacted'),
+              if (_l(z['candidates']).isNotEmpty) _cand(_l(z['candidates']).first, '/api/admin/coverage/{id}/contacted'),
+              if (_l(z['candidates']).length > 1) ExpansionTile(tilePadding: EdgeInsets.zero, title: Text('مرشحون آخرون (${_l(z['candidates']).length - 1})', style: const TextStyle(fontSize: 13)), children: [for (final c in _l(z['candidates']).skip(1)) _cand(c, '/api/admin/coverage/{id}/contacted')]),
             ],
           ]))),
         if (queue.isNotEmpty) _note('التالي بالترتيب: ${queue.take(3).map((q) => q['name']).join('، ')}'),
@@ -573,7 +574,8 @@ class _StageState extends _AdminState<StageAdminScreen> {
           Text('${g['area']} · ${g['craftName']}', style: const TextStyle(fontWeight: FontWeight.w800)),
           Text('${g['count']} طلب ينتظر', style: const TextStyle(fontSize: 12, color: Colors.black54)),
           if (_l(g['candidates']).isEmpty) const Text('لا مرشحون بعد', style: TextStyle(fontSize: 12)),
-          for (final c in _l(g['candidates'])) _cand(c, '/api/admin/expansion/contact'),
+          if (_l(g['candidates']).isNotEmpty) _cand(_l(g['candidates']).first, '/api/admin/expansion/contact'),
+          if (_l(g['candidates']).length > 1) ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('مرشح آخر', style: TextStyle(fontSize: 13)), children: [for (final c in _l(g['candidates']).skip(1)) _cand(c, '/api/admin/expansion/contact')]),
         ]))),
       if (closed.isNotEmpty) ...[
         _h('الأحياء المقفولة'),
