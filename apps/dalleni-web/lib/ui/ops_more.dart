@@ -295,12 +295,12 @@ class _FieldState extends _AdminState<FieldAdminScreen> {
     }
   }
 
-  Future<void> _ask(String title, List<(String, String, bool)> fields, Future<void> Function(List<String>) go, {List<String>? init}) async {
+  Future<void> _ask(String title, List<(String, bool)> fields, Future<void> Function(List<String>) go, {List<String>? init}) async {
     final cs = [for (var i = 0; i < fields.length; i++) TextEditingController(text: init != null ? init[i] : '')];
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text(title),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        for (var i = 0; i < fields.length; i++) TextField(controller: cs[i], keyboardType: fields[i].$3 ? TextInputType.number : TextInputType.text, decoration: InputDecoration(labelText: fields[i].$1)),
+        for (var i = 0; i < fields.length; i++) TextField(controller: cs[i], keyboardType: fields[i].$2 ? TextInputType.number : TextInputType.text, decoration: InputDecoration(labelText: fields[i].$1)),
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ'))],
     ));
