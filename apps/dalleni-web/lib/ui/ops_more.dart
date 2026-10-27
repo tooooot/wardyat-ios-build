@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
 import 'ext.dart';
@@ -479,6 +481,104 @@ class _OutboxState extends _AdminState<OutboxAdminScreen> {
       if (items.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا رسائل'))),
       for (final o in items)
         ListTile(dense: true, title: Text('${o['to']} · ${o['template']}'), subtitle: Text(_when(o['at'])), trailing: Text(o['error'] != null ? '${o['error']}' : (o['live'] == true ? 'أُرسل' : 'تجريبي'), style: TextStyle(fontSize: 12, color: o['error'] != null ? Colors.red : null))),
+    ]);
+  }
+}
+
+// ───────────────────────── الحي الحالي: نُقفله ثم ننتقل للذي بعده، وبجانبه مسار ملاحقة الطلب خارجه
+class StageAdminScreen extends StatefulWidget {
+  const StageAdminScreen({super.key});
+  @override
+  State<StageAdminScreen> createState() => _StageState();
+}
+
+class _StageState extends _AdminState<StageAdminScreen> {
+  @override
+  String get path => '/api/admin/stage';
+  @override
+  String get title => 'إقفال الحي';
+
+  static const _stTxt = {'none': 'لم ينضم محل', 'joined': 'منضم · ينقصه صورة الباركود', 'placed': 'منضم والباركود موضوع'};
+
+  Future<void> _photo(_Json z) async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 75);
+      if (x == null) return;
+      await act('/api/admin/stage/qr', {'shopId': z['shopId'], 'image': 'data:image/jpeg;base64,${base64Encode(await x.readAsBytes())}'});
+    } catch (_) {
+      say('تعذّر اختيار الصورة');
+    }
+  }
+
+  Widget _cand(_Json c, String contactPath) {
+    final inv = (c['invite'] as Map?)?.cast<String, dynamic>();
+    final id = '${c['id'] ?? c['shopId']}';
+    return Padding(padding: const EdgeInsets.only(top: 8), child: Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: const Color(0xFFF4F6FB), borderRadius: BorderRadius.circular(10)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text('${c['km']} كم${c['contactedAt'] != null ? ' · تم التواصل' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        Wrap(spacing: 6, children: [
+          if (inv != null) OutlinedButton.icon(onPressed: () => copy('${inv['text']}', 'الرسالة'), icon: const Icon(Icons.copy, size: 16), label: const Text('نسخ')),
+          if (inv != null) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => openExternal('${inv['wa']}'), icon: const Icon(Icons.send, size: 16), label: const Text('واتساب')),
+          if (c['mapUrl'] != null) TextButton(onPressed: () => openExternal('${c['mapUrl']}'), child: const Text('الخريطة')),
+          TextButton(onPressed: () => act(contactPath.replaceAll('{id}', id), contactPath.contains('coverage') ? {if (c['contactedAt'] != null) 'undo': true} : {'shopId': id, if (c['contactedAt'] != null) 'sent': false}), child: Text(c['contactedAt'] != null ? 'تراجع' : 'تم التواصل')),
+        ]),
+      ])));
+  }
+
+  @override
+  Widget body(_Json d) {
+    final cur = d['current'] as Map?;
+    final slots = _l(d['slots']), chase = _l(d['chase']), closed = _l(d['closed']), queue = _l(d['queue']);
+    return ListView(key: const Key('stage_list'), padding: const EdgeInsets.all(12), children: [
+      if (cur == null) _okBox('أُقفلت كل الأحياء') else ...[
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('الحي الحالي: ${cur['name']}', key: const Key('stage_current'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          Text('${d['placed']} من ${d['total5']} حرف مكتملة (محل + باركود) · أُقفل ${d['closedCount']} من ${d['total']} حياً', style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 8),
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (d['total5'] as num) == 0 ? 0 : (d['placed'] as num) / (d['total5'] as num), minHeight: 10)),
+          const SizedBox(height: 10),
+          FilledButton(key: const Key('stage_close'), style: FilledButton.styleFrom(minimumSize: const Size(160, 48)), onPressed: d['canClose'] == true ? () => act('/api/admin/stage/close', {}, 'تأكيد إقفال حي ${cur['name']} والانتقال للحي التالي؟') : null, child: const Text('أقفل الحي وانتقل للتالي')),
+          if (d['canClose'] != true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('يُفتح الزر حين تكتمل الحرف الخمس', style: TextStyle(fontSize: 12, color: Colors.black54))),
+        ]))),
+        for (final z in slots)
+          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text('${z['craftName']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+              Text(z['state'] == 'placed' ? '✅' : z['state'] == 'joined' ? '🟡' : '⚪'),
+            ]),
+            Text(_stTxt['${z['state']}'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            if (z['state'] != 'none') ...[
+              Text('${z['shop']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (z['state'] == 'placed') Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network('${Api.base}/api/admin/stage/qr/${z['shopId']}/image?v=${(z['qr'] as Map)['at']}', headers: Api.authHeaders, height: 150, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('تعذّر عرض الصورة')))),
+              Wrap(spacing: 6, children: [
+                OutlinedButton.icon(onPressed: () => _photo(z), icon: const Icon(Icons.add_a_photo_outlined, size: 18), label: Text(z['state'] == 'placed' ? 'استبدل الصورة' : 'صورة الباركود في المحل')),
+                if (z['state'] == 'placed') TextButton(onPressed: () => act('/api/admin/stage/qr/remove', {'shopId': z['shopId']}, 'حذف الصورة وإرجاع الحرفة إلى «ينقصه صورة»؟'), child: const Text('رفض الصورة')),
+              ]),
+            ],
+            if (z['state'] == 'none') ...[
+              if (_l(z['candidates']).isEmpty) const Text('لا محلات مرشحة قريبة من هذا الحي', style: TextStyle(fontSize: 12)),
+              for (final c in _l(z['candidates'])) _cand(c, '/api/admin/coverage/{id}/contacted'),
+            ],
+          ]))),
+        if (queue.isNotEmpty) _note('التالي بالترتيب: ${queue.take(3).map((q) => q['name']).join('، ')}'),
+      ],
+      _h('ملاحقة الطلب خارج الحي'),
+      if (chase.isEmpty) _okBox('لا طلبات تنتظر خارج الحي الحالي') else _note('${d['chaseTotal']} طلب في ${chase.length} مجموعة (حي × حرفة). جنّد لها محلاً دون أن يشغلك عن الحي الحالي.'),
+      for (final g in chase)
+        Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${g['area']} · ${g['craftName']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text('${g['count']} طلب ينتظر', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          if (_l(g['candidates']).isEmpty) const Text('لا مرشحون بعد', style: TextStyle(fontSize: 12)),
+          for (final c in _l(g['candidates'])) _cand(c, '/api/admin/expansion/contact'),
+        ]))),
+      if (closed.isNotEmpty) ...[
+        _h('الأحياء المقفولة'),
+        for (final c in closed) ListTile(dense: true, leading: const Icon(Icons.check_circle, color: Colors.green), title: Text('${c['name']}')),
+      ],
     ]);
   }
 }

@@ -205,6 +205,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'web': openExternal('https://dalleni.wardyat.net/admin');
       case 'posts': push(const PostsAdminScreen());
       case 'journeys': push(const JourneysAdminScreen());
+      case 'stage': push(const StageAdminScreen());
     }
   }
 
@@ -365,6 +366,7 @@ class _ToolsScreen extends StatelessWidget {
     final area = role == 'area';
     // (القسم، العنوان، الوصف، الأيقونة، الشاشة، هل هي من «الأهم»)
     final all = <(String, String, String, IconData, Widget, bool)>[
+      if (full || area) ('التجنيد والميدان', 'إقفال الحي', 'الحي الحالي: محل وباركود لكل حرفة ثم الحي التالي', Icons.lock_outline, const StageAdminScreen(), true),
       if (full || area) ('التسويق', 'الفيديوهات والمنشورات', 'ما ينتظر نشرك اليوم', Icons.movie_outlined, const PostsAdminScreen(), true),
       if (full || area) ('الدعم', 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, const TicketsAdminScreen(), true),
       if (area) ('الدعم', 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, const SupportAdminScreen(), true),
