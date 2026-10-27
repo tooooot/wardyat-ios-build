@@ -81,6 +81,11 @@ class _WorkerAccountExtrasState extends State<_WorkerAccountExtras> {
           onTap: w['idStatus'] == 'approved' || w['idStatus'] == 'pending' ? null : _uploadId,
         ),
       ),
+      if (w['shop'] is Map) Card(color: const Color(0xFFFFF6D6), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('محلك: ${w['shop']['name']}', key: const Key('my_shop'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        Text('${w['shop']['km'] != null ? 'يبعد ${w['shop']['km']} كم عنك. ' : ''}أنت ضمن فريقه، وهو مرجعك ويوثّق حسابك. مرّ عليه وعرّف بنفسك.', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+        if (w['shop']['phone'] != null) TextButton.icon(onPressed: () => safeOpen(context, 'tel:+${w['shop']['phone']}'), icon: const Icon(Icons.call), label: const Text('اتصل بالمحل')),
+      ]))),
       if (w['photo'] == null) Card(child: ListTile(key: const Key('add_photo'), leading: const Icon(Icons.add_a_photo_outlined), title: const Text('أضف صورتك الشخصية'), subtitle: const Text('العملاء يقبلون من يرون وجهه أكثر'), onTap: _photo)),
       const SizedBox(height: 8),
       const Text('صفحتي الشخصية', style: TextStyle(fontWeight: FontWeight.w800)),

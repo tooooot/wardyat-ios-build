@@ -23,7 +23,6 @@ import 'districts_admin.dart';
 import 'team_admin.dart';
 import 'services.dart' show money;
 import 'customers_admin.dart';
-import 'ads_admin.dart';
 import 'people_admin.dart';
 import 'today.dart';
 import 'try_room.dart';
@@ -277,7 +276,6 @@ class _WorkTab extends StatelessWidget {
     return ListView(key: const Key('work_tab'), padding: const EdgeInsets.all(14), children: [
       if (role == 'marketer') ...[
         _item('الميدان', 'مناطقك ومرشحوك واتصالك التالي ولوحات المستثمرين وتجار الحي (يفتح في المتصفح)', Icons.map_outlined, () => openExternal('https://dalleni.wardyat.net/admin')),
-        _item('المواد الإعلانية', 'رسائل واتساب ونصوص تيك توك وصور الإعلانات', Icons.campaign_outlined, () => go(const AdsAdminScreen())),
       ],
       if (role == 'finance') ...[
         _item('المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, () => go(const FinanceAdminScreen())),
@@ -371,9 +369,6 @@ class _ToolsScreen extends StatelessWidget {
         _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
       ]),
       if (full) ...[
-        ..._sec('التسويق', [
-          _item(context, 'المواد الإعلانية', 'رسائل واتساب ونصوص تيك توك وصور', Icons.campaign_outlined, () => go(const AdsAdminScreen())),
-        ]),
         ..._sec('الشبكة', [
           _item(context, 'غرفة التوسع', 'المرشحون والمستبعدون وفنيون للتجنيد', Icons.add_business_outlined, () => go(const ExpansionAdminScreen())),
           _item(context, 'مراكز الخريطة', 'مراكز الحرف التي يراها العميل', Icons.add_location_alt_outlined, () => go(const HubsAdminScreen())),

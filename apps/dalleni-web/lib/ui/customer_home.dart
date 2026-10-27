@@ -289,6 +289,7 @@ class _RequestForm extends StatefulWidget {
 
 class _RequestFormState extends State<_RequestForm> {
   final _phone = TextEditingController();
+  final _shop = TextEditingController();
   final List<String> _photos = [];
   final Set<String> _sel = {};
   num _total = 0;
@@ -319,7 +320,7 @@ class _RequestFormState extends State<_RequestForm> {
     try {
       final items = await Catalog.of(widget.craft);
       final desc = items.where((s) => _sel.contains(s['id'])).map((s) => s['name']).join(' · ');
-      final j = await Api.post('/api/requests', {'craft': widget.craft, 'lat': widget.pos.latitude, 'lng': widget.pos.longitude, 'desc': desc, 'services': _sel.toList(), 'photos': _photos, if (session.user?['hasPhone'] != true) 'phone': _phone.text});
+      final j = await Api.post('/api/requests', {'craft': widget.craft, 'lat': widget.pos.latitude, 'lng': widget.pos.longitude, 'desc': desc, 'services': _sel.toList(), 'photos': _photos, if (session.user?['hasPhone'] != true) 'phone': _phone.text, if (_shop.text.trim().isNotEmpty) 'shopCode': _shop.text.trim()});
       await session.refresh();
       if (mounted) Navigator.pop(context, j);
     } on ApiError catch (e) {
@@ -354,6 +355,8 @@ class _RequestFormState extends State<_RequestForm> {
               const SizedBox(height: 8),
               TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوالك ليتواصل معك الفني', prefixIcon: const Icon(Icons.phone, size: 20), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
             ],
+            const SizedBox(height: 8),
+            TextField(key: const Key('shop_code'), controller: _shop, textCapitalization: TextCapitalization.characters, textDirection: TextDirection.ltr, maxLength: 8, decoration: const InputDecoration(isDense: true, counterText: '', labelText: 'رمز المحل (اختياري) — إن وصلك من ملصق محل', prefixIcon: Icon(Icons.storefront_outlined))),
             if (_err != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_err!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13))),
             const SizedBox(height: 8),
             FilledButton(
