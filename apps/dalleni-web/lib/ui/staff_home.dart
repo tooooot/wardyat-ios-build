@@ -392,7 +392,7 @@ class _ToolsScreen extends StatelessWidget {
       if (owner) ('النظام', 'سجل العمليات', 'ما فعله الفريق', Icons.history, const AuditAdminScreen(), false),
       if (owner) ('النظام', 'الرسائل الصادرة', 'رسائل المحلات المسجّلة', Icons.outbox_outlined, const OutboxAdminScreen(), false),
     ];
-    Widget tile(var e) => _item(context, e.$2, e.$3, e.$4, () => go(e.$5));
+    Widget tile((String, String, String, IconData, Widget, bool) e) => _item(context, e.$2, e.$3, e.$4, () => go(e.$5));
     final top = all.where((e) => e.$6).toList();
     final rest = all.where((e) => !e.$6).toList();
     final groups = <String>[]; for (final e in rest) { if (!groups.contains(e.$1)) groups.add(e.$1); }
