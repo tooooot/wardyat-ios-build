@@ -347,11 +347,13 @@ class _FieldState extends _AdminState<FieldAdminScreen> {
     final cust = _l(d['customers']);
     return ListView(key: const Key('field_list'), padding: const EdgeInsets.all(12), children: [
       _note('اختر المنطقة: ترى كل حرفة ومرشحيها، ولكل مرشح مرحلته وزر واحد يحرّكه (نسخ أو واتساب يدوي ثم «وافق ← التالي»). لا إرسال تلقائي.'),
-      _h('المناطق'),
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final x in dists)
-          ChoiceChip(label: Text('${x['name']} · ${x['filled']}/${x['total']} مشرفاً · ${x['reqs']} طلب'), selected: x['id'] == did, onSelected: (_) { setState(() { did = '${x['id']}'; data = null; ivs = []; mcs = []; }); load(); }),
-      ]),
+      _h('المنطقة'),
+      DropdownButtonFormField<String>(
+        key: const Key('field_district'), value: did, isExpanded: true, hint: const Text('اختر المنطقة'),
+        decoration: const InputDecoration(border: OutlineInputBorder()),
+        items: [for (final x in dists) DropdownMenuItem(value: '${x['id']}', child: Text('${x['name']} · ${x['filled']}/${x['total']} مشرفاً · ${x['reqs']} طلب', overflow: TextOverflow.ellipsis))],
+        onChanged: (v) { if (v == null) return; setState(() { did = v; data = null; ivs = []; mcs = []; }); load(); },
+      ),
       if (dd != null) ...[
         _h('${dd['name']}'),
         for (final c in _l(dd['crafts']))
