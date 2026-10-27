@@ -84,13 +84,15 @@ class _PostsAdminScreenState extends State<PostsAdminScreen> {
           if (!ready) const Text('لم يُرفع الفيديو بعد', style: TextStyle(color: Colors.black54))
           else FilledButton.icon(key: Key('play_${first['file']}'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => openExternal('${first['media']}'), icon: const Icon(Icons.play_circle_outline), label: const Text('شاهد الفيديو وحمّله')),
           const SizedBox(height: 8),
-          for (final it in its)
+          for (final it in its) ...[
             Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
               Expanded(child: OutlinedButton.icon(key: Key('cp_${it['key']}'), onPressed: ready ? () => _copy('${it['text']}', 'وصف ${it['platformName']}') : null, icon: const Icon(Icons.copy, size: 18), label: Text('وصف ${it['platformName']}'))),
               const SizedBox(width: 8),
               if (it['due'] == true || it['done'] == true)
-                FilledButton(key: Key('done_${it['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(96, 44), backgroundColor: it['done'] == true ? Colors.green.shade700 : null), onPressed: () => _done(it), child: Text(it['done'] == true ? '✓ نُشر${it['doneBy'] != null ? ' · ${it['doneBy']}' : ''}' : 'تم النشر')),
+                FilledButton(key: Key('done_${it['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(96, 44), backgroundColor: it['done'] == true ? Colors.green.shade700 : null), onPressed: () => _done(it), child: Text(it['done'] == true ? '✓ نُشر' : 'تم النشر')),
             ])),
+            if (it['done'] == true && it['doneBy'] != null) Padding(padding: const EdgeInsets.only(top: 2, right: 4), child: Text('نشره ${it['doneBy']}', style: const TextStyle(fontSize: 11, color: Colors.black54))),
+          ],
           if (its.any((i) => i['needsCity'] == true)) const Padding(padding: EdgeInsets.only(top: 6), child: Text('اطلب من المدير كتابة اسم المدينة قبل النسخ.', style: TextStyle(color: Colors.red, fontSize: 12))),
         ]),
       ),
