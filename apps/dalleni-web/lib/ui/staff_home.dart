@@ -26,6 +26,7 @@ import 'customers_admin.dart';
 import 'people_admin.dart';
 import 'today.dart';
 import 'try_room.dart';
+import 'posts_admin.dart';
 
 /// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
 /// الأدوار القديمة (التطبيق قد يستقبلها من خادم قديم) تُحوَّل لثلاثة: مالك، مشرف منطقة، مالية
@@ -201,6 +202,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'vehicles': push(const VehiclesAdminScreen());
       case 'shops': push(const ShopsAdminScreen());
       case 'web': openExternal('https://dalleni.wardyat.net/admin');
+      case 'posts': push(const PostsAdminScreen());
     }
   }
 
@@ -275,6 +277,7 @@ class _WorkTab extends StatelessWidget {
     final role = (session.user?['staff']?['role'] ?? '') as String;
     return ListView(key: const Key('work_tab'), padding: const EdgeInsets.all(14), children: [
       if (role == 'marketer') ...[
+        _item('الفيديوهات والمنشورات', 'فيديوهات التسويق وأوصافها: حمّل وانسخ وانشر ثم علّم «تم النشر»', Icons.movie_outlined, () => go(const PostsAdminScreen())),
         _item('الميدان', 'مناطقك ومرشحوك واتصالك التالي ولوحات المستثمرين وتجار الحي (يفتح في المتصفح)', Icons.map_outlined, () => openExternal('https://dalleni.wardyat.net/admin')),
       ],
       if (role == 'finance') ...[
@@ -369,6 +372,9 @@ class _ToolsScreen extends StatelessWidget {
         _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
       ]),
       if (full) ...[
+        ..._sec('التسويق', [
+          _item(context, 'الفيديوهات والمنشورات', 'فيديوهات التسويق وأوصافها وما نُشر منها', Icons.movie_outlined, () => go(const PostsAdminScreen())),
+        ]),
         ..._sec('الشبكة', [
           _item(context, 'غرفة التوسع', 'المرشحون والمستبعدون وفنيون للتجنيد', Icons.add_business_outlined, () => go(const ExpansionAdminScreen())),
           _item(context, 'مراكز الخريطة', 'مراكز الحرف التي يراها العميل', Icons.add_location_alt_outlined, () => go(const HubsAdminScreen())),

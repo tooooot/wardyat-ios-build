@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 
 const _icons = <String, IconData>{
-  'assignment_late': Icons.assignment_late_outlined, 'gavel': Icons.gavel, 'forum': Icons.forum_outlined, 'campaign': Icons.campaign_outlined, 'flag': Icons.flag_outlined,
+  'assignment_late': Icons.assignment_late_outlined, 'gavel': Icons.gavel, 'forum': Icons.forum_outlined, 'campaign': Icons.campaign_outlined, 'movie': Icons.movie_outlined, 'alarm': Icons.alarm, 'flag': Icons.flag_outlined,
   'payments': Icons.payments_outlined, 'volunteer_activism': Icons.volunteer_activism_outlined, 'badge': Icons.badge_outlined,
   'engineering': Icons.engineering_outlined, 'directions_car': Icons.directions_car_outlined, 'storefront': Icons.storefront_outlined,
   'chat': Icons.chat_outlined, 'support_agent': Icons.support_agent, 'how_to_reg': Icons.how_to_reg_outlined, 'dns': Icons.dns_outlined,
@@ -80,7 +80,7 @@ class _TodayViewState extends State<TodayView> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: col, width: 2)),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () async { widget.onGo('${c['go']}'); },
+        onTap: () async { widget.onGo(const ['post', 'postlate', 'weekvideos'].contains(c['key']) ? 'posts' : '${c['go']}'); },
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(children: [
