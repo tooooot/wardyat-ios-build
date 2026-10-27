@@ -366,6 +366,9 @@ class _ToolsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('الإعدادات والأدوات')),
       body: ListView(key: const Key('tools_list'), padding: const EdgeInsets.all(14), children: [
+      if (area) ..._sec('التسويق', [
+        _item(context, 'الفيديوهات والمنشورات', 'فيديوهات التسويق وأوصافها وما نُشر منها', Icons.movie_outlined, () => go(const PostsAdminScreen())),
+      ]),
       if (full || area) ..._sec('التجنيد والميدان', [
         _item(context, 'المسارات والتجنيد', 'رسائل المتابعة لكل دور، وافق ← التالي', Icons.route_outlined, () => go(const JourneysAdminScreen())),
         _item(context, 'الميدان', 'مناطق المسوّق ومشرفو كل حرفة', Icons.explore_outlined, () => go(const FieldAdminScreen())),

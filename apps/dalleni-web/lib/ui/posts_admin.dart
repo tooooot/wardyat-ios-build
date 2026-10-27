@@ -89,7 +89,7 @@ class _PostsAdminScreenState extends State<PostsAdminScreen> {
               Expanded(child: OutlinedButton.icon(key: Key('cp_${it['key']}'), onPressed: ready ? () => _copy('${it['text']}', 'وصف ${it['platformName']}') : null, icon: const Icon(Icons.copy, size: 18), label: Text('وصف ${it['platformName']}'))),
               const SizedBox(width: 8),
               if (it['due'] == true || it['done'] == true)
-                FilledButton(key: Key('done_${it['key']}'), style: it['done'] == true ? FilledButton.styleFrom(backgroundColor: Colors.green.shade700) : null, onPressed: () => _done(it), child: Text(it['done'] == true ? '✓ نُشر${it['doneBy'] != null ? ' · ${it['doneBy']}' : ''}' : 'تم النشر')),
+                FilledButton(key: Key('done_${it['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(96, 44), backgroundColor: it['done'] == true ? Colors.green.shade700 : null), onPressed: () => _done(it), child: Text(it['done'] == true ? '✓ نُشر${it['doneBy'] != null ? ' · ${it['doneBy']}' : ''}' : 'تم النشر')),
             ])),
           if (its.any((i) => i['needsCity'] == true)) const Padding(padding: EdgeInsets.only(top: 6), child: Text('اطلب من المدير كتابة اسم المدينة قبل النسخ.', style: TextStyle(color: Colors.red, fontSize: 12))),
         ]),

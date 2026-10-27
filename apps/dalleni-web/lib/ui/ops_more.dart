@@ -39,7 +39,7 @@ abstract class _AdminState<T extends StatefulWidget> extends State<T> {
     if (confirm != null) {
       final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(content: Text(confirm), actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('نعم')),
+        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => Navigator.pop(context, true), child: const Text('نعم')),
       ]));
       if (ok != true) return false;
     }
@@ -110,7 +110,7 @@ class _MediationState extends _AdminState<MediationAdminScreen> {
           Text('عماله: ${((m['workers'] ?? []) as List).join('، ')}', style: const TextStyle(fontSize: 12)),
           const Text('اتصل به وتأكد من هويته قبل الاعتماد.', style: TextStyle(fontSize: 12, color: Colors.black54)),
           Row(children: [
-            FilledButton(onPressed: () => act('/api/admin/mediation/${m['id']}/approve', {'yes': true}), child: const Text('اعتماد')),
+            FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/mediation/${m['id']}/approve', {'yes': true}), child: const Text('اعتماد')),
             const SizedBox(width: 8),
             OutlinedButton(onPressed: () => act('/api/admin/mediation/${m['id']}/approve', {'yes': false}, 'رفض هذا الوسيط؟'), child: const Text('رفض')),
             const Spacer(),
@@ -175,7 +175,7 @@ class _CoverageState extends _AdminState<CoverageAdminScreen> {
           Text('يغطي: ${((c['covers'] ?? []) as List).join('، ')}', style: const TextStyle(fontSize: 12)),
           Wrap(spacing: 6, children: [
             if (c['text'] != null) OutlinedButton.icon(onPressed: () => copy('${c['text']}', 'الرسالة'), icon: const Icon(Icons.copy, size: 16), label: const Text('نسخ الرسالة')),
-            if (c['wa'] != null) FilledButton.icon(onPressed: () => openExternal('${c['wa']}'), icon: const Icon(Icons.send, size: 16), label: const Text('واتساب')),
+            if (c['wa'] != null) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => openExternal('${c['wa']}'), icon: const Icon(Icons.send, size: 16), label: const Text('واتساب')),
             if (c['mapUrl'] != null) TextButton(onPressed: () => openExternal('${c['mapUrl']}'), child: const Text('الخريطة')),
             if (c['id'] != null) TextButton(onPressed: () => act('/api/admin/coverage/${c['id']}/contacted', {if (c['contactedAt'] != null) 'undo': true}), child: Text(c['contactedAt'] != null ? 'تراجع' : 'تم التواصل')),
           ]),
@@ -213,7 +213,7 @@ class _JourneysState extends _AdminState<JourneysAdminScreen> {
         TextField(controller: craft, decoration: const InputDecoration(labelText: 'الحرفة')),
         TextField(controller: area, decoration: const InputDecoration(labelText: 'الحي/المدينة')),
       ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة'))],
     )));
     if (ok == true) await act('/api/admin/journeys', {'name': name.text, 'phone': phone.text, 'role': role, 'craft': craft.text, 'area': area.text});
   }
@@ -247,8 +247,8 @@ class _JourneysState extends _AdminState<JourneysAdminScreen> {
       if (!done && text.isNotEmpty) Container(margin: const EdgeInsets.only(top: 6), padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: const Color(0xFFEEF6EE), borderRadius: BorderRadius.circular(10)), child: Text(text, style: const TextStyle(fontSize: 13, height: 1.6))),
       Wrap(spacing: 6, children: [
         if (!done && text.isNotEmpty) OutlinedButton(onPressed: () => copy(text, 'الرسالة'), child: const Text('نسخ')),
-        if (!done && c['phone'] != null) FilledButton(onPressed: () => openExternal('https://wa.me/${c['phone']}?text=${Uri.encodeComponent(text)}'), child: const Text('واتساب')),
-        if (!done) FilledButton.tonal(onPressed: () => act('/api/admin/journeys/${c['id']}/next'), child: const Text('وافق ← التالي')),
+        if (!done && c['phone'] != null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => openExternal('https://wa.me/${c['phone']}?text=${Uri.encodeComponent(text)}'), child: const Text('واتساب')),
+        if (!done) FilledButton.tonal(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/journeys/${c['id']}/next'), child: const Text('وافق ← التالي')),
         if ((c['step'] ?? 0) > 0) TextButton(onPressed: () => act('/api/admin/journeys/${c['id']}/back'), child: const Text('رجوع')),
         TextButton(onPressed: () => act('/api/admin/journeys/${c['id']}/delete', {}, 'حذف من المتابعة؟'), child: const Text('حذف', style: TextStyle(color: Colors.red))),
       ]),
