@@ -553,7 +553,7 @@ class _StageState extends _AdminState<StageAdminScreen> {
             Text(_stTxt['${z['state']}'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.black54)),
             if (z['state'] != 'none') ...[
               Text('${z['shop']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (z['state'] == 'placed') Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network('${Api.base}/api/admin/stage/qr/${z['shopId']}/image?v=${(z['qr'] as Map)['at']}', headers: Api.authHeaders, height: 150, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('تعذّر عرض الصورة')))),
+              if (z['state'] == 'placed') Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network('${Api.base}/api/admin/stage/qr/${z['shopId']}/image?v=${(z['qr'] as Map)['at']}', headers: Api.authHeaders, height: 100, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('تعذّر عرض الصورة')))),
               Wrap(spacing: 6, children: [
                 OutlinedButton.icon(onPressed: () => _photo(z), icon: const Icon(Icons.add_a_photo_outlined, size: 18), label: Text(z['state'] == 'placed' ? 'استبدل الصورة' : 'صورة الباركود في المحل')),
                 if (z['state'] == 'placed') TextButton(onPressed: () => act('/api/admin/stage/qr/remove', {'shopId': z['shopId']}, 'حذف الصورة وإرجاع الحرفة إلى «ينقصه صورة»؟'), child: const Text('رفض الصورة')),
