@@ -363,63 +363,68 @@ class _ToolsScreen extends StatelessWidget {
     final owner = role == 'owner';
     final full = owner || role == 'ops';
     final area = role == 'area';
+    // (القسم، العنوان، الوصف، الأيقونة، الشاشة، هل هي من «الأهم»)
+    final all = <(String, String, String, IconData, Widget, bool)>[
+      if (full || area) ('التسويق', 'الفيديوهات والمنشورات', 'ما ينتظر نشرك اليوم', Icons.movie_outlined, const PostsAdminScreen(), true),
+      if (full || area) ('الدعم', 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, const TicketsAdminScreen(), true),
+      if (area) ('الدعم', 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, const SupportAdminScreen(), true),
+      if (full) ('الجودة والمال', 'المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, const FinanceAdminScreen(), true),
+      if (full) ('الجودة والمال', 'مراجعة الهويات', 'هويات الفنيين بانتظار الاعتماد', Icons.badge_outlined, const IdentityAdminScreen(), true),
+      if (full) ('النزاعات', 'الوساطة والنزاعات', 'المحل ثم الكفيل ثم شيخ الجالية', Icons.balance_outlined, const MediationAdminScreen(), true),
+      if (full || area) ('التجنيد والميدان', 'المسارات والتجنيد', 'رسائل المتابعة لكل دور', Icons.route_outlined, const JourneysAdminScreen(), area),
+      if (full || area) ('التجنيد والميدان', 'الميدان', 'مناطق المسوّق ومشرفو كل حرفة', Icons.explore_outlined, const FieldAdminScreen(), false),
+      if (full || area) ('التجنيد والميدان', 'تغطية المحلات', 'محل شريك كل 5 كم', Icons.share_location_outlined, const CoverageAdminScreen(), false),
+      if (full) ('التجنيد والميدان', 'غرفة التوسع', 'المرشحون والمستبعدون وفنيون للتجنيد', Icons.add_business_outlined, const ExpansionAdminScreen(), false),
+      if (full) ('الشبكة', 'المحلات والشركاء', 'دعوة المحلات واعتمادها ولوحاتها', Icons.storefront_outlined, const ShopsAdminScreen(), false),
+      if (full) ('الشبكة', 'الأحياء والمحلات المسؤولة', 'محل مسؤول لكل حرفة في كل حي', Icons.map_outlined, const DistrictsAdminScreen(), false),
+      if (full) ('الشبكة', 'مراكز الخريطة', 'مراكز الحرف التي يراها العميل', Icons.add_location_alt_outlined, const HubsAdminScreen(), false),
+      if (full) ('الشبكة', 'خطة الانتشار', 'أين وصلنا من جدة وبكل الحرف', Icons.trending_up, const RolloutAdminScreen(), false),
+      if (full || area) ('العملاء', 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى', Icons.people_outline, const CustomersAdminScreen(), false),
+      if (full) ('العملاء', 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, const SupportAdminScreen(), false),
+      if (full) ('الجودة والمال', 'ضبط العمالة والضمان', 'المشتبه بهم وبلاغات الضمان والرصيد', Icons.verified_user_outlined, const ControlAdminScreen(), false),
+      if (full) ('الجودة والمال', 'سيارات الفنيين', 'اعتماد سيارات الكشف المجاني', Icons.directions_car_outlined, const VehiclesAdminScreen(), false),
+      if (full) ('الجودة والمال', 'الخدمات المقترحة', 'خدمات اقترحها الفنيون والمحلات', Icons.playlist_add_outlined, const ServicesAdminScreen(), false),
+      if (full) ('الجودة والمال', 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, const MetricsScreen(), false),
+      if (full) ('المتابعة', 'نظرة مباشرة', 'أرقام اللحظة ورابط تسجيل الفنيين', Icons.speed_outlined, const LiveAdminScreen(), false),
+      if (owner) ('الفريق', 'الفريق والأدوار', 'أضف موظفاً وحدد دوره', Icons.groups_outlined, const TeamAdminScreen(), false),
+      if (owner) ('النظام', 'الذكاء الاصطناعي', 'حالة الوكيل وتعليماته', Icons.smart_toy_outlined, const AiAdminScreen(), false),
+      if (owner) ('النظام', 'صحة النظام', 'القرص والنسخ ومفتاح إيقاف الرسائل', Icons.monitor_heart_outlined, const HealthAdminScreen(), false),
+      if (owner) ('النظام', 'سجل العمليات', 'ما فعله الفريق', Icons.history, const AuditAdminScreen(), false),
+      if (owner) ('النظام', 'الرسائل الصادرة', 'رسائل المحلات المسجّلة', Icons.outbox_outlined, const OutboxAdminScreen(), false),
+    ];
+    Widget tile(var e) => _item(context, e.$2, e.$3, e.$4, () => go(e.$5));
+    final top = all.where((e) => e.$6).toList();
+    final rest = all.where((e) => !e.$6).toList();
+    final groups = <String>[]; for (final e in rest) { if (!groups.contains(e.$1)) groups.add(e.$1); }
+    // واتساب والمحادثات أداتان تعملان داخل هذا الملف
+    final chats = [
+      if (full) ('المحادثات', 'واتساب', 'الرسائل التي تنتظر إرسالك بضغطة', Icons.chat_outlined, Scaffold(appBar: AppBar(title: const Text('واتساب')), body: const _DispatchTab()), false),
+      if (full) ('المحادثات', 'المحادثات', 'محادثات العملاء والوكيل', Icons.forum_outlined, Scaffold(appBar: AppBar(title: const Text('المحادثات')), body: const _ConvosTab()), false),
+    ];
+    for (final e in chats) { if (!groups.contains(e.$1)) groups.add(e.$1); }
+    final restAll = [...rest, ...chats];
     return Scaffold(
       appBar: AppBar(title: const Text('الإعدادات والأدوات')),
       body: ListView(key: const Key('tools_list'), padding: const EdgeInsets.all(14), children: [
-      if (area) ..._sec('التسويق', [
-        _item(context, 'الفيديوهات والمنشورات', 'فيديوهات التسويق وأوصافها وما نُشر منها', Icons.movie_outlined, () => go(const PostsAdminScreen())),
-      ]),
-      if (full || area) ..._sec('التجنيد والميدان', [
-        _item(context, 'المسارات والتجنيد', 'رسائل المتابعة لكل دور، وافق ← التالي', Icons.route_outlined, () => go(const JourneysAdminScreen())),
-        _item(context, 'الميدان', 'مناطق المسوّق ومشرفو كل حرفة', Icons.explore_outlined, () => go(const FieldAdminScreen())),
-        _item(context, 'تغطية المحلات', 'محل شريك كل 5 كم ورسائل التجنيد', Icons.share_location_outlined, () => go(const CoverageAdminScreen())),
-      ]),
-      if (full) ..._sec('النزاعات والمتابعة', [
-        _item(context, 'الوساطة والنزاعات', 'المحل ثم الكفيل ثم شيخ الجالية', Icons.balance_outlined, () => go(const MediationAdminScreen())),
-        _item(context, 'نظرة مباشرة', 'أرقام اللحظة ورابط تسجيل الفنيين', Icons.speed_outlined, () => go(const LiveAdminScreen())),
-      ]),
-      if (owner) ..._sec('النظام', [
-        _item(context, 'الذكاء الاصطناعي', 'حالة الوكيل وتعليماته', Icons.smart_toy_outlined, () => go(const AiAdminScreen())),
-        _item(context, 'صحة النظام', 'القرص والنسخ الاحتياطي ومفتاح إيقاف الرسائل', Icons.monitor_heart_outlined, () => go(const HealthAdminScreen())),
-        _item(context, 'سجل العمليات', 'ما فعله الفريق', Icons.history, () => go(const AuditAdminScreen())),
-        _item(context, 'الرسائل الصادرة', 'رسائل المحلات المسجّلة', Icons.outbox_outlined, () => go(const OutboxAdminScreen())),
-      ]),
-      if (full || area) ..._sec('العملاء', [
-        _item(context, 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى', Icons.people_outline, () => go(const CustomersAdminScreen())),
-      ]),
-      if (area) ..._sec('الدعم', [
-        _item(context, 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, () => go(const SupportAdminScreen())),
-        _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
-      ]),
-      if (full) ...[
-        ..._sec('التسويق', [
-          _item(context, 'الفيديوهات والمنشورات', 'فيديوهات التسويق وأوصافها وما نُشر منها', Icons.movie_outlined, () => go(const PostsAdminScreen())),
-        ]),
-        ..._sec('الشبكة', [
-          _item(context, 'غرفة التوسع', 'المرشحون والمستبعدون وفنيون للتجنيد', Icons.add_business_outlined, () => go(const ExpansionAdminScreen())),
-          _item(context, 'مراكز الخريطة', 'مراكز الحرف التي يراها العميل', Icons.add_location_alt_outlined, () => go(const HubsAdminScreen())),
-          _item(context, 'خطة الانتشار', 'أين وصلنا من جدة وبكل الحرف', Icons.trending_up, () => go(const RolloutAdminScreen())),
-          _item(context, 'الأحياء والمحلات المسؤولة', 'محل مسؤول لكل حرفة في كل حي', Icons.map_outlined, () => go(const DistrictsAdminScreen())),
-          _item(context, 'المحلات والشركاء', 'دعوة المحلات واعتمادها ولوحاتها', Icons.storefront_outlined, () => go(const ShopsAdminScreen())),
-        ]),
-        ..._sec('الجودة والمال', [
-          _item(context, 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, () => go(const TicketsAdminScreen())),
-          _item(context, 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, () => go(const SupportAdminScreen())),
-          _item(context, 'الخدمات المقترحة', 'خدمات اقترحها الفنيون والمحلات', Icons.playlist_add_outlined, () => go(const ServicesAdminScreen())),
-          _item(context, 'سيارات الفنيين', 'اعتماد سيارات الكشف المجاني', Icons.directions_car_outlined, () => go(const VehiclesAdminScreen())),
-          _item(context, 'مراجعة الهويات', 'هويات الفنيين بانتظار الاعتماد', Icons.badge_outlined, () => go(const IdentityAdminScreen())),
-          _item(context, 'ضبط العمالة والضمان', 'المشتبه بهم وبلاغات الضمان والرصيد', Icons.verified_user_outlined, () => go(const ControlAdminScreen())),
-          _item(context, 'المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, () => go(const FinanceAdminScreen())),
-          _item(context, 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, () => go(const MetricsScreen())),
-        ]),
-      ],
-      if (owner) ..._sec('الفريق', [
-        _item(context, 'الفريق والأدوار', 'أضف موظفاً وحدد دوره، غيّره أو احذفه', Icons.groups_outlined, () => go(const TeamAdminScreen())),
-      ]),
-      if (full) ..._sec('المحادثات', [
-        _item(context, 'واتساب', 'الرسائل التي تنتظر إرسالك بضغطة', Icons.chat_outlined, () => go(Scaffold(appBar: AppBar(title: const Text('واتساب')), body: const _DispatchTab()))),
-        _item(context, 'المحادثات', 'محادثات العملاء والوكيل', Icons.forum_outlined, () => go(Scaffold(appBar: AppBar(title: const Text('المحادثات')), body: const _ConvosTab()))),
-      ]),
+        ..._sec('الأهم الآن', [for (final e in top) tile(e)]),
+        const SizedBox(height: 14),
+        Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias, child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: const Key('tools_more'),
+            leading: const Icon(Icons.apps_rounded, color: Color(0xFF233D7B)),
+            title: const Text('المزيد', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('${restAll.length} أداة في ${groups.length} أقسام', style: const TextStyle(fontSize: 12)),
+            children: [
+              for (final g in groups) ExpansionTile(
+                key: Key('grp_$g'),
+                tilePadding: const EdgeInsets.symmetric(horizontal: 24),
+                title: Text(g, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                children: [for (final e in restAll.where((e) => e.$1 == g)) tile(e)],
+              ),
+            ],
+          ),
+        )),
       ]),
     );
   }
