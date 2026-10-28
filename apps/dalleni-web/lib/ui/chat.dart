@@ -159,7 +159,7 @@ class _ChatScreenState extends State<ChatScreen> {
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2, offset: Offset(0, 1))]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (!widget.support && (!mine || isOpen)) Text(isOpen ? 'شرح المشكلة' : _who(m), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: adminMsg ? const Color(0xFF9A6A00) : cs.primary)),
+          if (!widget.support && (!mine || isOpen)) Text(isOpen ? 'شرح المشكلة' : _who(m), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: adminMsg ? const Color(0xFF9A6A00) : mine ? Colors.white70 : cs.primary)),
           if (isOpen) RequestPhotos(id: widget.requestId, n: (m['photos'] ?? 0) as int, video: m['video'] == true, size: 96, base: _mediaRoot),
           if (m['photo'] != null) Padding(padding: const EdgeInsets.only(bottom: 4, top: 2), child: _photo('${Api.base}$_mediaRoot/chat-photo/${m['photo']}')),
           if (text.isNotEmpty) Padding(padding: EdgeInsets.only(top: isOpen ? 6 : 0), child: Text(text, style: TextStyle(color: fg, height: 1.4))),
