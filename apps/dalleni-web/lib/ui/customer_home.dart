@@ -300,7 +300,9 @@ class _CustomerHomeState extends State<CustomerHome> {
                   ),
                   const SizedBox(height: 8),
                 ],
-                FilledButton(key: const Key('order'), onPressed: _active != null ? () => _openRequest(_active!['id']) : _request, child: Text(_active != null ? 'عرض طلبي الحالي' : 'اطلب فني ${craftName(_craft)}')),
+                _active != null
+                    ? FilledButton(key: const Key('order'), onPressed: () => _openRequest(_active!['id']), child: const Text('عرض طلبي الحالي'))
+                    : OutlinedButton(key: const Key('order'), onPressed: _request, child: Text('اطلب فني ${craftName(_craft)}')),
               ],
         ]),
       ]),
