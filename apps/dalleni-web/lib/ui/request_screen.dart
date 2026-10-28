@@ -341,15 +341,17 @@ class _RequestScreenState extends State<RequestScreen> {
       if (chips && w == null) Padding(padding: const EdgeInsets.only(top: 12), child: Row(children: [Expanded(child: ServiceChips(r['services'], size: 28)), if (status != 'done' && r['bill'] == null) Text('${money(((r['services'] as List).fold<num>(0, (a, x) => a + (x['price'] as num))))} ريال', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E)))])),
       if (chips && w != null && status != 'done') Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [Expanded(child: ServiceChips(r['services'], size: 26)), const SizedBox.shrink()]))),
       if (_err != null) Text(_err!, style: TextStyle(color: cs.error)),
-      Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          key: const Key('events_tile'),
-          tilePadding: const EdgeInsets.symmetric(horizontal: 2),
-          title: const Text('سجل الطلب', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.black54)),
-          children: [for (final e in (r['events'] as List).reversed) Padding(padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Padding(padding: EdgeInsets.only(top: 6, left: 8), child: Icon(Icons.circle, size: 6, color: Colors.black38)), Expanded(child: Text(e['text'].toString(), style: const TextStyle(fontSize: 13)))]))],
+      if (w != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: FilledButton.icon(
+            key: const Key('open_file'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: widget.requestId, worker: false, peer: '${w['name']}'))),
+            icon: const Icon(Icons.forum_outlined),
+            label: const Text('ملف الطلب والمحادثة', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
         ),
-      ),
     ];
   }
 
@@ -449,32 +451,19 @@ class _RequestScreenState extends State<RequestScreen> {
     return out;
   }
 
-  Widget _step(bool done, bool active, String text, ColorScheme cs, {Widget? extra}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (done) Icon(Icons.check_circle, color: cs.primary, size: 22) else if (active) const SizedBox(width: 22, height: 22, child: Padding(padding: EdgeInsets.all(3), child: CircularProgressIndicator(strokeWidth: 2.5))) else const Icon(Icons.radio_button_unchecked, color: Colors.black26, size: 22),
-          const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(text, style: TextStyle(fontWeight: active ? FontWeight.w800 : FontWeight.w500, color: done || active ? Colors.black87 : Colors.black45)), if (extra != null) extra])),
-        ]),
-      );
-
   Widget _searchCard(Map<String, dynamic> r, String status, ColorScheme cs) {
     return Card(
-        key: const Key('wait_card'),
-        color: cs.primaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('جارٍ البحث عن أفضل فني لك', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            _step(true, false, 'استلمنا طلبك وحددنا موقعك', cs),
-            _step(false, true, 'نبحث لك عن الفني الأنسب', cs),
-            _step(false, false, 'يصلك الفني وتتابعه على الخريطة', cs),
-            const SizedBox(height: 8),
-            const Text('قد يستغرق البحث يوماً أو يومين في منطقتك. نخبرك فور الوصول إلى فني مناسب، ويمكنك العودة للخريطة، ولا شيء عليك.', style: TextStyle(height: 1.6, fontSize: 13)),
-          ]),
-        ),
-      );
+      key: const Key('wait_card'),
+      color: cs.primaryContainer,
+      child: const Padding(
+        padding: EdgeInsets.all(18),
+        child: Row(children: [
+          SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3)),
+          SizedBox(width: 14),
+          Expanded(child: Text('نبحث عن فني لك', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+        ]),
+      ),
+    );
   }
 
   List<Widget> _assigned(Map<String, dynamic> r, String status, Map<String, dynamic> w, ColorScheme cs) {

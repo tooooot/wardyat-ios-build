@@ -515,7 +515,7 @@ class _DashboardState extends State<_Dashboard> {
             const SizedBox(height: 8),
             Text('${craftName(r['craft'])} · على بعد ${r['distanceKm']} كم', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             if (((r['services'] ?? []) as List).isNotEmpty) ...[const SizedBox(height: 10), ServiceChips(r['services'], size: 24)],
-            RequestPhotos(id: r['id'].toString(), n: (r['photos'] ?? 0) as int),
+            RequestPhotos(id: r['id'].toString(), n: (r['photos'] ?? 0) as int, video: r['video'] == true),
             if ((r['quote'] ?? 0) > 0) ...[const SizedBox(height: 10), Text('سعر قائمتك: ${money(r['quote'])} ريال', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E)))],
             const SizedBox(height: 16),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -761,7 +761,7 @@ class _DashboardState extends State<_Dashboard> {
           ]),
           if (((r['services'] ?? []) as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [Expanded(child: ServiceChips(r['services'], size: 26)), if ((r['quote'] ?? 0) > 0) Text('${money(r['quote'])} ريال', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E)))]))
           else if ((r['desc'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(r['desc'], maxLines: 2, overflow: TextOverflow.ellipsis)),
-          RequestPhotos(id: r['id'].toString(), n: (r['photos'] ?? 0) as int),
+          RequestPhotos(id: r['id'].toString(), n: (r['photos'] ?? 0) as int, video: r['video'] == true),
           const SizedBox(height: 8),
           ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: frac, minHeight: 5, color: frac < .2 ? Colors.red : cs.primary)),
           const SizedBox(height: 8),
@@ -919,7 +919,7 @@ class _DashboardState extends State<_Dashboard> {
                         if (r['status'] == 'inspecting' && r['billNote'] != null) Container(margin: const EdgeInsets.only(top: 6), padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: const Color(0xFFFFE6C7), borderRadius: BorderRadius.circular(10)), child: Text('رفض العميل الفاتورة: ${r['billNote']}')),
                         if (['quoted', 'working', 'awaiting_payment'].contains(r['status']) && r['bill'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('الفاتورة: ${money(r['bill']['total'])} ريال', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E), fontSize: 18))),
                         if (((r['services'] ?? []) as List).isNotEmpty) ServiceChips(r['services'], size: 26) else if ((r['desc'] ?? '').toString().isNotEmpty) Text(r['desc']),
-                        RequestPhotos(id: r['id'].toString(), n: (r['photos'] ?? 0) as int),
+                        RequestPhotos(id: r['id'].toString(), n: (r['photos'] ?? 0) as int, video: r['video'] == true),
                         const SizedBox(height: 8),
                         // الزر الرئيسي بعرض البطاقة كاملاً حتى لا ينكسر نصه، وأزرار الاتصال والمحادثة والطريق والبلاغ في صف تحته
                         if (r['status'] == 'quoted') const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('بانتظار موافقة العميل على الفاتورة…', style: TextStyle(fontWeight: FontWeight.w700)))

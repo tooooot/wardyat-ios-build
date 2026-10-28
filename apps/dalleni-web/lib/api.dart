@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,6 +50,20 @@ class Api {
       rethrow;
     } catch (_) {
       throw ApiError('تعذّر الاتصال بالخادم. تحقق من الإنترنت.', 0);
+    }
+  }
+
+  /// رفع ملف خام (فيديو المشكلة): يعيد استجابة JSON
+  static Future<Map<String, dynamic>> postBytes(String path, Uint8List bytes, String contentType) async {
+    try {
+      final r = await client.post(Uri.parse('$base$path'), headers: {'content-type': contentType, if (token != null) 'authorization': 'Bearer $token'}, body: bytes).timeout(const Duration(minutes: 3));
+      final j = r.body.isEmpty ? <String, dynamic>{} : jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      if (r.statusCode >= 400) throw ApiError((j['error'] ?? 'تعذّر رفع الفيديو').toString(), r.statusCode);
+      return j;
+    } on ApiError {
+      rethrow;
+    } catch (_) {
+      throw ApiError('تعذّر رفع الفيديو. تحقق من الإنترنت.', 0);
     }
   }
 

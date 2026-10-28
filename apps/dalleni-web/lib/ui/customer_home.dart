@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
@@ -36,6 +37,8 @@ class _CustomerHomeState extends State<CustomerHome> {
   List<Map<String, String>> _crafts = crafts;      // الحرف المعروضة: ما لها تغطية فعلية فقط (يحدّدها الخادم)
   Map<String, dynamic>? _cov, _active;
   Timer? _t, _t2;
+  final _txt = TextEditingController();
+  bool _quickBusy = false;
   StreamSubscription<RtEvent>? _rt;
 
   @override
@@ -59,6 +62,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     _t?.cancel();
     _t2?.cancel();
     _rt?.cancel();
+    _txt.dispose();
     super.dispose();
   }
 
@@ -116,12 +120,11 @@ class _CustomerHomeState extends State<CustomerHome> {
 
   List<Map<String, dynamic>> _hubs = const [];
 
-  // لمس مركز على الخريطة يختار حرفته فقط: لا يفتح نموذج الطلب. الطلب لا يبدأ إلا بزر «اطلب»
+  // لمس مركز على الخريطة: يفتح طلب تلك الحرفة بتفاصيله (الطلب السريع بالتصوير من الزر الدائري)
   void _hubTap(Map<String, dynamic> h) {
     setState(() => _craft = h['craft']);
     _coverage();
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text('اخترت ${craftName(h['craft'])}. اضغط «اطلب فني ${craftName(h['craft'])}» إن أردت الطلب')));
+    _request();
   }
 
   // طلب بدأ من تبويب الأسعار: الحرفة والخدمة مختارتان مسبقاً
@@ -131,7 +134,7 @@ class _CustomerHomeState extends State<CustomerHome> {
     if (_active != null) { _openRequest(_active!['id']); return; }
     setState(() => _craft = p.craft);
     _coverage();
-    _request(preselect: p.service);
+    _request(preselect: p.service.isEmpty ? null : p.service);
   }
 
   Future<void> _request({String? preselect}) async {
@@ -145,15 +148,23 @@ class _CustomerHomeState extends State<CustomerHome> {
     if (r != null && mounted) _openRequest(r['id']);
   }
 
-  // لمستان: صوّر المشكلة ثم اختر المهنة، فيُرسَل الطلب بموقعك الحالي ويصل الفنيين القريبين
-  Future<void> _snap() async {
-    String photo;
+  // لمستان: صوّر المشكلة (ضغطة صورة، مطوّلة فيديو) ثم اختر المهنة، فيُرسَل الطلب بموقعك الحالي ويصل الفنيين القريبين
+  Future<void> _snap({bool video = false}) async {
+    Uint8List bytes;
+    String? mime;
     try {
-      final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1024, imageQuality: 70);
+      final x = video
+          ? await ImagePicker().pickVideo(source: ImageSource.camera, maxDuration: const Duration(seconds: 15))
+          : await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1024, imageQuality: 70);
       if (x == null) return;
-      photo = 'data:image/jpeg;base64,${base64Encode(await x.readAsBytes())}';
+      bytes = await x.readAsBytes();
+      mime = x.mimeType;
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح الكاميرا. اسمح للتطبيق باستخدامها من إعدادات الجوال')));
+      return;
+    }
+    if (video && bytes.length > 40000000) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الفيديو كبير، صوّر مقطعاً أقصر (حتى 15 ثانية)')));
       return;
     }
     if (!mounted) return;
@@ -162,9 +173,44 @@ class _CustomerHomeState extends State<CustomerHome> {
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => _SnapSheet(photo: photo, crafts: _crafts, pos: _pos),
+      builder: (_) => _SnapSheet(bytes: bytes, video: video, mime: mime, crafts: _crafts, pos: _pos),
     );
     if (r != null && mounted) _openRequest(r['id']);
+  }
+
+  // جمل جاهزة: كل جملة تعرف مهنتها فتُرسَل بضغطة واحدة
+  static const _ready = <(String, String)>[
+    ('plumbing', 'تسريب ماء'), ('ac', 'المكيف لا يبرد'), ('electric', 'انقطاع الكهرباء'), ('plumbing', 'انسداد مجاري'),
+    ('ac', 'المكيف يسرّب ماء'), ('electric', 'قاطع الكهرباء يفصل'), ('carpentry', 'باب لا يُقفل'), ('paint', 'دهان غرفة'),
+  ];
+
+  Future<void> _quick(String craft, String text) async {
+    if (_quickBusy) return;
+    if (session.user?['hasPhone'] != true) { _typed(text, craft); return; }   // أول مرة: يحتاج رقم الجوال
+    setState(() => _quickBusy = true);
+    try {
+      final j = await Api.post('/api/requests', {'craft': craft, 'lat': _pos.latitude, 'lng': _pos.longitude, 'desc': text, 'services': <String>[]});
+      await session.refresh();
+      if (mounted) _openRequest(j['id']);
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _quickBusy = false);
+    }
+  }
+
+  // نص مكتوب بلا مهنة: يُختار المهنة ثم يُرسَل
+  Future<void> _typed([String? text, String? craft]) async {
+    final t = (text ?? _txt.text).trim();
+    if (t.isEmpty) return;
+    final r = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => _SnapSheet(bytes: null, video: false, mime: null, crafts: _crafts, pos: _pos, initialText: t, initialCraft: craft),
+    );
+    if (r != null && mounted) { _txt.clear(); _openRequest(r['id']); }
   }
 
   static const _stateLabel = {
@@ -179,7 +225,6 @@ class _CustomerHomeState extends State<CustomerHome> {
     final covered = _cov?['covered'] == true;
     // لا نُظهر للعميل أي «خارج النطاق»: يطلب في أي مكان ونتولى الباقي داخلياً
     const serviceable = true;
-    final today = (_cov?['activity']?['requestsToday'] ?? 0) as int;
     return Scaffold(
       body: Stack(children: [
         DMap(
@@ -245,65 +290,44 @@ class _CustomerHomeState extends State<CustomerHome> {
           ),
         ),
         AutoSheet(maxFraction: .62, padding: const EdgeInsets.fromLTRB(16, 8, 16, 6), children: [
-              Text(_active != null ? 'طلبك الحالي' : 'وش اللي خربان؟', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              if (_active == null) SizedBox(
-                height: 70,
-                child: Row(children: [
-                  for (var i = 0; i < _crafts.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    Expanded(child: Builder(builder: (_) {
-                      final c = _crafts[i]; final on = c['id'] == _craft;
-                      return GestureDetector(
-                        onTap: () { setState(() => _craft = c['id']!); _coverage(); },
-                        child: Container(
-                          decoration: BoxDecoration(color: on ? cs.primaryContainer : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: on ? cs.primary : Colors.black12, width: on ? 2 : 1)),
-                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            if (craftImage(c['id']) != null) Image.asset(craftImage(c['id'])!, width: 32, height: 32) else Icon(_icons[c['id']], size: 28, color: cs.primary),
-                            const SizedBox(height: 3),
-                            FittedBox(fit: BoxFit.scaleDown, child: Text(c['name']!, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.primary))),
-                          ]),
-                        ),
-                      );
-                    })),
-                  ],
-                ]),
-              ),
-              const SizedBox(height: 12),
-              ...[
-                if (_active == null) Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(14)),
-                  child: Row(children: [
-                    Icon(covered ? Icons.check_circle : Icons.bolt, color: cs.primary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _cov == null
-                            ? 'نتحقق من المتاح قربك…'
-                            : covered
-                                ? '${_cov!['free']} متاح الآن${(_cov!['busy'] ?? 0) > 0 ? ' · ${_cov!['busy']} مشغول' : ''} قربك. اضغط على أي فني لترى بياناته'
-                                : 'اطلب الآن: نبحث لك عن أفضل ${craftName(_craft)} قرب موقعك ونوافيك بأول ترشيح${today > 0 ? '\nقُدّم $today ${today == 1 ? 'طلب' : 'طلبات'} في جدة اليوم' : ''}',
-                        style: const TextStyle(height: 1.5),
-                      ),
-                    ),
-                  ]),
-                ),
-                const SizedBox(height: 14),
-                if (_active == null) ...[
-                  FilledButton.icon(
-                    key: const Key('snap'),
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: cs.secondary, foregroundColor: cs.primary),
-                    onPressed: _snap,
-                    icon: const Icon(Icons.photo_camera, size: 26),
-                    label: const Text('صوّر المشكلة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          if (_active != null) ...[
+            const Text('طلبك الحالي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            FilledButton(key: const Key('order'), onPressed: () => _openRequest(_active!['id']), child: const Text('عرض طلبي الحالي')),
+          ] else ...[
+            const Text('صوّر المشكلة أو اكتبها', textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('home_text'),
+                  controller: _txt,
+                  maxLength: 200,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _typed(),
+                  decoration: InputDecoration(
+                    isDense: true, counterText: '', hintText: 'اكتب المشكلة…',
+                    suffixIcon: IconButton(key: const Key('home_text_send'), icon: const Icon(Icons.send), onPressed: _typed),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                   ),
-                  const SizedBox(height: 8),
-                ],
-                _active != null
-                    ? FilledButton(key: const Key('order'), onPressed: () => _openRequest(_active!['id']), child: const Text('عرض طلبي الحالي'))
-                    : OutlinedButton(key: const Key('order'), onPressed: _request, child: Text('اطلب فني ${craftName(_craft)}')),
-              ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _Shutter(onTap: () => _snap(), onLongPress: () => _snap(video: true)),
+            ]),
+            const SizedBox(height: 6),
+            const Text('اضغط الزر للصورة · اضغط مطوّلاً للفيديو', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 40,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final q in _ready.where((q) => _crafts.any((c) => c['id'] == q.$1)))
+                  Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ActionChip(key: Key('ready_${q.$2}'), label: Text(q.$2), onPressed: _quickBusy ? null : () => _quick(q.$1, q.$2))),
+              ]),
+            ),
+            if (_quickBusy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+            const SizedBox(height: 6),
+          ],
         ]),
       ]),
     );
@@ -409,11 +433,41 @@ class _RequestFormState extends State<_RequestForm> {
       );
 }
 
+/// زر التصوير الدائري (على طريقة السناب): ضغطة للصورة، مطوّلة للفيديو
+class _Shutter extends StatelessWidget {
+  final VoidCallback onTap, onLongPress;
+  const _Shutter({required this.onTap, required this.onLongPress});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'صوّر المشكلة',
+      child: GestureDetector(
+        key: const Key('snap'),
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Container(
+          width: 84,
+          height: 84,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: cs.primary, width: 4), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 3))]),
+          child: Container(decoration: BoxDecoration(shape: BoxShape.circle, color: cs.secondary), child: Icon(Icons.photo_camera, size: 34, color: cs.primary)),
+        ),
+      ),
+    );
+  }
+}
+
 class _SnapSheet extends StatefulWidget {
-  final String photo;
+  final Uint8List? bytes;
+  final bool video;
+  final String? mime;
   final List<Map<String, String>> crafts;
   final LatLng pos;
-  const _SnapSheet({required this.photo, required this.crafts, required this.pos});
+  final String? initialText, initialCraft;
+  const _SnapSheet({required this.bytes, required this.video, required this.mime, required this.crafts, required this.pos, this.initialText, this.initialCraft});
 
   @override
   State<_SnapSheet> createState() => _SnapSheetState();
@@ -421,19 +475,28 @@ class _SnapSheet extends StatefulWidget {
 
 class _SnapSheetState extends State<_SnapSheet> {
   final _phone = TextEditingController();
-  String? _busy, _err;
+  late final _desc = TextEditingController(text: widget.initialText ?? '');
+  String? _busy, _err, _stage;
 
   Future<void> _send(String craft) async {
     if (_busy != null) return;
     final needPhone = session.user?['hasPhone'] != true;
     if (needPhone && _phone.text.trim().isEmpty) { setState(() => _err = 'أضف رقم جوالك ليتواصل معك الفني'); return; }
-    setState(() { _busy = craft; _err = null; });
+    setState(() { _busy = craft; _err = null; _stage = widget.video ? 'جارٍ رفع الفيديو…' : 'جارٍ إرسال الطلب…'; });
     try {
-      final j = await Api.post('/api/requests', {'craft': craft, 'lat': widget.pos.latitude, 'lng': widget.pos.longitude, 'desc': '', 'services': <String>[], 'photos': [widget.photo], if (needPhone) 'phone': _phone.text});
+      String? token;
+      if (widget.video) token = (await Api.postBytes('/api/upload/video', widget.bytes!, widget.mime ?? 'video/mp4'))['token'].toString();
+      if (mounted) setState(() => _stage = 'جارٍ إرسال الطلب…');
+      final j = await Api.post('/api/requests', {
+        'craft': craft, 'lat': widget.pos.latitude, 'lng': widget.pos.longitude, 'desc': _desc.text.trim(), 'services': <String>[],
+        if (!widget.video && widget.bytes != null) 'photos': ['data:image/jpeg;base64,${base64Encode(widget.bytes!)}'],
+        if (token != null) 'videoToken': token,
+        if (needPhone) 'phone': _phone.text,
+      });
       await session.refresh();
       if (mounted) Navigator.pop(context, j);
     } on ApiError catch (e) {
-      if (mounted) setState(() { _err = e.message; _busy = null; });
+      if (mounted) setState(() { _err = e.message; _busy = null; _stage = null; });
     }
   }
 
@@ -445,11 +508,17 @@ class _SnapSheetState extends State<_SnapSheet> {
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
-            ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(base64Decode(widget.photo.split(',').last), width: 84, height: 84, fit: BoxFit.cover)),
+            widget.video
+                ? Container(width: 84, height: 84, decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.play_circle_fill, color: Colors.white, size: 40))
+                : widget.bytes == null
+                    ? Container(width: 84, height: 84, decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(12)), child: Icon(Icons.edit_note, color: cs.primary, size: 40))
+                    : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(widget.bytes!, width: 84, height: 84, fit: BoxFit.cover)),
             const SizedBox(width: 12),
-            const Expanded(child: Text('اختر المهنة فيُرسَل طلبك فوراً للفنيين القريبين', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5))),
+            const Expanded(child: Text('اختر المهنة المناسبة، فيصل طلبك لفنيي هذه المهنة القريبين منك', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5))),
           ]),
           const SizedBox(height: 12),
+          TextField(key: const Key('snap_desc'), controller: _desc, maxLength: 200, decoration: InputDecoration(isDense: true, counterText: '', hintText: 'أضف وصفاً قصيراً (اختياري)', prefixIcon: const Icon(Icons.edit_outlined, size: 20), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+          const SizedBox(height: 10),
           if (session.user?['hasPhone'] != true) ...[
             TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوالك ليتواصل معك الفني', prefixIcon: const Icon(Icons.phone, size: 20), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
             const SizedBox(height: 10),
@@ -469,7 +538,7 @@ class _SnapSheetState extends State<_SnapSheet> {
                   child: Opacity(
                     opacity: _busy != null && _busy != c['id'] ? .4 : 1,
                     child: Container(
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: cs.primary.withValues(alpha: .35), width: 1.5)),
+                      decoration: BoxDecoration(color: widget.initialCraft == c['id'] ? cs.primaryContainer : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: cs.primary.withValues(alpha: widget.initialCraft == c['id'] ? 1 : .35), width: widget.initialCraft == c['id'] ? 2.5 : 1.5)),
                       child: _busy == c['id']
                           ? const Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)))
                           : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -482,6 +551,7 @@ class _SnapSheetState extends State<_SnapSheet> {
                 ),
             ],
           ),
+          if (_stage != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_stage!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54))),
           if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: TextStyle(color: cs.error, fontSize: 13))),
         ]),
       ),

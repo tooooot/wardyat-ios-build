@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
+import 'ext.dart';
 import 'worker_public.dart';
 
 /// رسوم الحرفيين (من تصميم «معلم»، المالك يملك الترخيص). لا رسم للمكيفات والدهان بعد: تبقى الأيقونة.
@@ -424,20 +425,51 @@ class CustomerNavBar extends StatelessWidget {
       );
 }
 
-/// صور المشكلة التي صوّرها العميل: مصغّرات بصف، ولمسة تكبّرها
+/// مرفقات المشكلة التي صوّرها العميل: مصغّرات الصور وزر الفيديو؛ اللمس يكبّر الصورة أو يفتح الفيديو
 class RequestPhotos extends StatelessWidget {
   final String id;
   final int n;
-  const RequestPhotos({super.key, required this.id, required this.n});
+  final bool video;
+  final double size;
+  /// مسار الطلب: العادي للعميل والفني، ومسار الإدارة للمدير
+  final String? base;
+  const RequestPhotos({super.key, required this.id, required this.n, this.video = false, this.size = 72, this.base});
 
-  String _url(int i) => '${Api.base}/api/requests/$id/photo/$i';
+  String get _root => '${Api.base}${base ?? '/api/requests/$id'}';
+  String _url(int i) => '$_root/photo/$i';
+
+  Future<void> _play(BuildContext context) async {
+    try {
+      final j = await Api.get('${base ?? '/api/requests/$id'}/video-url');
+      await openExternal(j['url'].toString());
+    } on ApiError catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
 
   @override
-  Widget build(BuildContext context) => n <= 0
+  Widget build(BuildContext context) => n <= 0 && !video
       ? const SizedBox.shrink()
       : Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Row(children: [
+            if (video)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: GestureDetector(
+                  key: const Key('play_video'),
+                  onTap: () => _play(context),
+                  child: Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(color: const Color(0xFF233D7B), borderRadius: BorderRadius.circular(10)),
+                    child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(Icons.play_circle_fill, color: Colors.white, size: 34),
+                      Text('فيديو', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                ),
+              ),
             for (var i = 0; i < n && i < 3; i++)
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 6),
@@ -451,7 +483,7 @@ class RequestPhotos extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.network(_url(i), headers: Api.authHeaders, width: 72, height: 72, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(width: 72, height: 72, color: Colors.black12, child: const Icon(Icons.broken_image_outlined))),
+                    child: Image.network(_url(i), headers: Api.authHeaders, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(width: size, height: size, color: Colors.black12, child: const Icon(Icons.broken_image_outlined))),
                   ),
                 ),
               ),
