@@ -765,7 +765,7 @@ class _LiveMapState extends _AdminState<LiveMapScreen> {
       Expanded(child: DMap(controller: _mc, layers: [
         MarkerLayer(markers: [
           for (final s in ss) if (s['lat'] != null) _dot(s['lat'], s['lng'], const Color(0x88555555), 5, null),
-          for (final r in rs) _dot(r['lat'], r['lng'], const Color(0xFFD84315), 11, () => say('طلب ${r['craft']} · ${r['status']}')),
+          for (final r in rs) if (r['lat'] != null) _dot(r['lat'], r['lng'], const Color(0xFFD84315), 11, () => say('طلب ${r['craft']} · ${r['status']}')),
           for (final w in ws) _dot(w['lat'], w['lng'], _col['${w['state']}'] ?? _col['offline']!, 9, () => say('${w['name']} · ${_lbl['${w['state']}'] ?? ''}${w['verified'] == true ? ' · موثّق' : ''}')),
         ]),
       ])),
