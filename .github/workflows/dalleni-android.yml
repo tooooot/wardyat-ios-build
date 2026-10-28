@@ -31,10 +31,12 @@ jobs:
         working-directory: apps/dalleni-app/android
         run: |
           chmod +x gradlew
-          ./gradlew :app:bundleRelease --no-daemon
+          ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: dalleni-aab
-          path: apps/dalleni-app/android/app/build/outputs/bundle/release/app-release.aab
+          path: |
+            apps/dalleni-app/android/app/build/outputs/bundle/release/app-release.aab
+            apps/dalleni-app/android/app/build/outputs/apk/release/*.apk
           retention-days: 1
           if-no-files-found: error
