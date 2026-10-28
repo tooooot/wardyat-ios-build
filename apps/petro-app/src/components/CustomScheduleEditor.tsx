@@ -6,6 +6,7 @@ import { Switch } from '@/components/ui/switch';
 import { CustomSchedule, ScheduleBlock, ShiftType } from '@/types/shift';
 import { customCycleLength, customDayInCycle, getCustomShift } from '@/utils/shiftCalculator';
 import { toArabicNumerals } from '@/utils/shiftCalculator';
+import { HOURS_12_AVAILABLE } from '@/utils/payPeriod';
 
 interface Props {
   custom: CustomSchedule | null | undefined;
@@ -96,10 +97,11 @@ export function CustomScheduleEditor({ custom, onChange, onHoursSystem }: Props)
             {TEMPLATES.map((t) => (
               <button
                 key={t.id}
+                disabled={t.hours === 12 && !HOURS_12_AVAILABLE}
                 onClick={() => applyTemplate(t.id)}
-                className="w-full rounded-lg border border-primary/40 text-primary text-sm p-2 text-right"
+                className="w-full rounded-lg border border-primary/40 text-primary text-sm p-2 text-right disabled:opacity-50"
               >
-                {t.name}
+                {t.name}{t.hours === 12 && !HOURS_12_AVAILABLE ? ' — غير متاح مؤقتاً' : ''}
               </button>
             ))}
             <p className="text-[11px] text-muted-foreground">القالب يضبط نظام الساعات على ١٢. عدّل الكتل إن اختلف جدولك.</p>

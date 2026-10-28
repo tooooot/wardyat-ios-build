@@ -37,6 +37,8 @@ import { isSameDay, parseISO as _parseISO, addDays } from 'date-fns';
 import { NotificationPermissionBanner } from '@/components/NotificationPermissionBanner';
 import { NotificationsPage } from '@/components/NotificationsPage';
 import { CountdownsPage } from '@/components/CountdownsPage';
+import { HomeFootballCard } from '@/components/HomeFootballCard';
+import { HomeCountdownStrip, useSalaryDaysLeft } from '@/components/HomeCountdownStrip';
 import { RemindersPage } from '@/components/RemindersPage';
 import { SowalifPage } from '@/components/SowalifPage';
 import { FootballPage } from '@/components/FootballPage';
@@ -148,6 +150,7 @@ const Index = () => {
   }, [payrollEntries, paySettings.stubDay]);
 
   const [activeTab, setActiveTab] = useState<TabType>('home');
+  const salaryDaysLeft = useSalaryDaysLeft(config.salaryDay, payrollEntries);
   // نداء كورة وصل (إشعار/شاشة نداء): نفتح تبويب الكورة ونسلّمه الحدث ليعرض نافذة الرد
   const [incomingCall, setIncomingCall] = useState<FootballCallEvent | null>(null);
   useFootballCalls((e) => { setIncomingCall(e); setActiveTab('football'); });
@@ -245,7 +248,7 @@ const Index = () => {
       {/* Main Content Area */}
       <main className="flex-1 overflow-hidden flex flex-col pb-24 safe-area-bottom">
         {activeTab === 'home' && (
-          <div className="flex-1 flex flex-col overflow-hidden p-3 gap-2">
+          <div className="flex-1 flex flex-col overflow-y-auto p-3 gap-2">
             {/* Notification Permission Banner */}
             <NotificationPermissionBanner 
               onPermissionGranted={() => {
@@ -256,6 +259,11 @@ const Index = () => {
                 });
               }}
             />
+
+            {/* العدّاد: كم يوم للراتب والكت أوف وأقرب إجازة */}
+            <HomeCountdownStrip salaryDay={config.salaryDay} payroll={payrollEntries} events={countdownEvents} onOpen={() => setActiveTab('countdowns')} />
+
+            <HomeFootballCard group={selectedGroup} onOpen={() => setActiveTab('football')} onSetHousing={(v) => updatePaySettings({ livesInHousing: v })} />
 
             {/* Holidays Legend Bar - Above Calendar */}
             {showLegendBar && (
@@ -370,7 +378,7 @@ const Index = () => {
 
         {activeTab === 'adminhub' && isAdmin && (
           <div className="flex-1 overflow-auto p-4 pb-24">
-            <AdminHub onBack={() => setActiveTab('more')} />
+            <AdminHub onBack={() => setActiveTab('more')} onNavigate={setActiveTab} />
           </div>
         )}
 
@@ -432,6 +440,7 @@ const Index = () => {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         payBadge={payBadge}
+        countdownDays={salaryDaysLeft}
         onAddClick={() => {
           setSelectedDate(new Date());
           setShowAddEvent(true);

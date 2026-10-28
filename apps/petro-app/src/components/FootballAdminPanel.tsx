@@ -71,7 +71,7 @@ export function FootballAdminPanel({ fields, onChanged, openSignal = 0 }: { fiel
     setPreviews((p) => ({ ...p, [g.id]: error || !data ? 'err' : (data as Preview) }));
   }
 
-  async function create(slotAt?: string) {
+  async function create(slotAt?: string, andSend = false) {
     if (!fieldId) { toast.error('اختر الملعب'); return; }
     const at = slotAt ? new Date(slotAt) : riyadh(dayStr(day), time);
     if (isNaN(at.getTime()) || at.getTime() < Date.now() + 60_000) { toast.error('اختر وقتاً قادماً'); return; }
@@ -83,13 +83,14 @@ export function FootballAdminPanel({ fields, onChanged, openSignal = 0 }: { fiel
     }).select('id, field_id, gathering_time, max_players, status, shift_group, announced_at').single();
     setBusy(false);
     if (error || !data) { toast.error('تعذّر إنشاء التجمّع (الصلاحية)'); return; }
-    toast.success('أُنشئ التجمّع. راجع عدد المتاحين ثم أرسل التنبيه.');
     await load(); onChanged?.();
+    if (andSend) { await send(data as G, false, true); return; }
+    toast.success('أُنشئ التجمّع. راجع عدد المتاحين ثم أرسل التنبيه.');
     void preview(data as G);
   }
 
-  async function send(g: G, remind = false) {
-    if (!window.confirm(remind ? 'تذكير من لم يردّ بعد؟' : `إرسال تنبيه تجمّع ${nameOf(g.field_id)} للمتاحين الآن؟`)) return;
+  async function send(g: G, remind = false, skipConfirm = false) {
+    if (!skipConfirm && !window.confirm(remind ? 'تذكير من لم يردّ بعد؟' : `إرسال تنبيه تجمّع ${nameOf(g.field_id)} للمتاحين الآن؟`)) return;
     setBusy(true);
     const { data, error } = await supabase.functions.invoke('football-dispatch', { body: { mode: 'announce', gathering_id: g.id, at: g.gathering_time, only_unresponded: remind } });
     setBusy(false);
@@ -126,7 +127,10 @@ export function FootballAdminPanel({ fields, onChanged, openSignal = 0 }: { fiel
                   <div className="font-semibold">{i === 0 ? '⭐ ' : ''}{fmt(sl.slot_at)}</div>
                   <div className="text-xs text-muted-foreground">{sl.available_count} متاح — {sl.push_count} سيصلهم التنبيه</div>
                 </div>
-                <Button size="sm" disabled={busy} onClick={() => create(sl.slot_at)}>أنشئ التجمّع</Button>
+                <div className="flex flex-col gap-1">
+                  <Button size="sm" data-testid="slot-create-send" disabled={busy} onClick={() => create(sl.slot_at, true)}>أنشئ وأرسل التنبيه</Button>
+                  <button className="text-[11px] text-muted-foreground underline" disabled={busy} onClick={() => create(sl.slot_at)}>إنشاء فقط</button>
+                </div>
               </div>
             ))}
           </div>

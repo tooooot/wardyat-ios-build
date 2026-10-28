@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
-import { PaySettings, HoursSystem } from '@/utils/payPeriod';
+import { PaySettings, HoursSystem, HOURS_12_AVAILABLE } from '@/utils/payPeriod';
 
 interface Props {
   settings: PaySettings;
@@ -55,9 +55,9 @@ export function PayWizard({ settings, onUpdate, onDone }: Props) {
       {step.kind === 'hours' && (
         <div className="flex gap-2">
           {([8, 12] as HoursSystem[]).map((h) => (
-            <button key={h} data-testid={`wiz-hours-${h}`} onClick={() => { onUpdate({ hoursSystem: h }); next(); }}
-              className={`flex-1 rounded-xl border p-4 text-base font-bold ${settings.hoursSystem === h ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>
-              {h} ساعة
+            <button key={h} disabled={h === 12 && !HOURS_12_AVAILABLE} data-testid={`wiz-hours-${h}`} onClick={() => { onUpdate({ hoursSystem: h }); next(); }}
+              className={`flex-1 rounded-xl border p-4 text-base font-bold disabled:opacity-50 ${settings.hoursSystem === h ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>
+              {h} ساعة{h === 12 && !HOURS_12_AVAILABLE ? <span className="block text-[11px] font-normal">غير متاح مؤقتاً</span> : null}
             </button>
           ))}
         </div>

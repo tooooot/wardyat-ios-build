@@ -63,7 +63,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
 ];
 
 export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, onSetHousing, groupLabel }: MorePageProps) {
-  const { user, roles, isAdmin, canEnterData, canEditCalendar, signOut, deleteAccount } = useAuth();
+  const { user, isAnonymous, roles, isAdmin, canEnterData, canEditCalendar, signOut, deleteAccount } = useAuth();
   const push = useFootballPush();
   const [showDelete, setShowDelete] = useState(false);
   const [confirmText, setConfirmText] = useState('');
@@ -93,7 +93,7 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
     try { await deleteAccount(); } catch { toast.error('تعذّر حذف الحساب، حاول لاحقاً'); setDeleting(false); }
   };
 
-  if (showLogin && !user) {
+  if (showLogin && (!user || isAnonymous)) {
     return (
       <div>
         <button onClick={() => setShowLogin(false)} className="text-sm text-muted-foreground mb-2">رجوع</button>
@@ -118,6 +118,17 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
         </div>
       ) : (
       <div data-testid="account-section" className="p-4 bg-card rounded-xl border border-border space-y-3">
+        {isAnonymous ? (
+          <div data-testid="anon-account" className="space-y-2">
+            <div className="font-semibold text-foreground">حسابك الصامت</div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              فتح التطبيق أنشأ لجهازك حساباً بلا اسم ولا بريد، ليصلك تنبيه الكورة المناسب لجدولك. سجّل دخولك بـ Google أو Apple إن أردت اسماً وصلاحيات (كابتن/مدير).
+            </p>
+            <button data-testid="admin-login" onClick={() => setShowLogin(true)} className="w-full rounded-lg bg-primary py-2 text-sm font-semibold text-primary-foreground">
+              تسجيل الدخول (Google / Apple)
+            </button>
+          </div>
+        ) : (
         <div className="flex items-center gap-3">
           <div aria-hidden className="w-12 h-12 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xl font-bold">{initial}</div>
           <div className="min-w-0 flex-1">
@@ -128,6 +139,7 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
             خروج
           </button>
         </div>
+        )}
         <div data-testid="profile-card" className="rounded-lg bg-secondary/40 p-3 space-y-2">
           <div className="text-xs text-muted-foreground">ملفك للكورة{groupLabel ? ` · ${groupLabel}` : ''}</div>
           {onSetHousing && (
@@ -141,6 +153,13 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
               نبّهني عند وجود تجمّع كورة مناسب لجدولي
               <input data-testid="push-toggle" type="checkbox" checked={push.enabled} disabled={push.busy}
                 onChange={(e) => (e.target.checked ? push.enable() : push.disable())} />
+            </label>
+          )}
+          {user && (
+            <label className="flex items-center justify-between text-sm">
+              أوقف تنبيهات الكورة نهائياً (لست مهتماً)
+              <input data-testid="football-optout-toggle" type="checkbox" checked={push.optout}
+                onChange={(e) => void push.setOptout(e.target.checked)} />
             </label>
           )}
           {push.error && <div className="text-xs text-destructive">{push.error}</div>}

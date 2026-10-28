@@ -8,7 +8,7 @@ import { HeroCard, QuickStat, Section, ExplainRow, InfoCard, Collapsible } from 
 import { Input } from '@/components/ui/input';
 import { ShiftConfig, ShiftGroup } from '@/types/shift';
 import { getShiftForDate, getShiftRun, toArabicNumerals } from '@/utils/shiftCalculator';
-import { PaySettings, PayRules, DEFAULT_PAY_RULES, effectiveRate, monthlyAllowances, AllowanceMethod, DeductionBase, LeaveCode, summarize, HoursSystem, DayType, estimatePay, buildStubLines, DayHours, applyOverrides, OverridableRate, dailyBreakdown, LeaveMap, LEAVE_TYPES, earnsSeventhDay, nextOccurrence, baseMultiplier, OFF_DAY_MULTIPLIER, RAMADAN_MULTIPLIER } from '@/utils/payPeriod';
+import { HOURS_12_AVAILABLE, PaySettings, PayRules, DEFAULT_PAY_RULES, effectiveRate, monthlyAllowances, AllowanceMethod, DeductionBase, LeaveCode, summarize, HoursSystem, DayType, estimatePay, buildStubLines, DayHours, applyOverrides, OverridableRate, dailyBreakdown, LeaveMap, LEAVE_TYPES, earnsSeventhDay, nextOccurrence, baseMultiplier, OFF_DAY_MULTIPLIER, RAMADAN_MULTIPLIER } from '@/utils/payPeriod';
 import { WorkLogMap } from '@/utils/workLogs';
 import { useStubArchive, StubSnapshot } from '@/hooks/useStubArchive';
 import { addDays } from 'date-fns';
@@ -40,11 +40,27 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
   const [docOf, setDocOf] = useState<StubSnapshot | null>(null);
   useEffect(() => { archive.prune(rawSettings.archiveMonths ?? 12); }, [rawSettings.archiveMonths]);
   const rules = useMemo(() => applyOverrides(rulesProp, rawSettings.rateOverrides), [rulesProp, rawSettings.rateOverrides]);
-  const eff = useMemo(() => ({ ...rawSettings, hourlyRate: effectiveRate(rawSettings, rules) }), [rawSettings, rules]);
+  const eff = useMemo(() => {
+    const hourlyRate = effectiveRate(rawSettings, rules);
+    // الأوفرتايم «مع البدلات»: (البيسك + البدلات الشهرية) ÷ القاسم؛ أعلى من البيسك فقط. السعر المدخل يدوياً يبقى كما هو.
+    let overtimeRate: number | null = null;
+    if (rawSettings.overtimeBase === 'basic_allow' && !(rawSettings.hourlyRate && rawSettings.hourlyRate > 0) && rawSettings.basicSalary && rules.hourDivisor > 0) {
+      overtimeRate = Math.round(((rawSettings.basicSalary + monthlyAllowances({ ...rawSettings, hourlyRate }, rules).total) / rules.hourDivisor) * 10000) / 10000;
+    }
+    return { ...rawSettings, hourlyRate, overtimeRate };
+  }, [rawSettings, rules]);
+  const otRates = useMemo(() => {
+    const manual = !!(rawSettings.hourlyRate && rawSettings.hourlyRate > 0);
+    const base = eff.hourlyRate;
+    const withAllow = !manual && rawSettings.basicSalary && rules.hourDivisor > 0
+      ? Math.round(((rawSettings.basicSalary + monthlyAllowances(eff, rules).total) / rules.hourDivisor) * 10000) / 10000
+      : base;
+    return { basic: base, basic_allow: withAllow };
+  }, [eff, rawSettings, rules]);
   const settings = eff;
   const dayHours = useMemo<DayHours>(() => {
     const m: DayHours = {};
-    for (const [k, o] of Object.entries(config.overrides ?? {})) if (o.type !== 'off') m[k] = o.hours;
+    for (const [k, o] of Object.entries(config.overrides ?? {})) if (o.type !== 'off') m[k] = HOURS_12_AVAILABLE ? o.hours : 8;
     return m;
   }, [config.overrides]);
   const isWork = (d: Date) => getShiftForDate(d, group, config) !== 'off';
@@ -551,12 +567,13 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
               <div className="text-sm font-semibold mb-2">نظام الدوام</div>
               <div className="flex gap-2">
                 {([8, 12] as HoursSystem[]).map((h) => (
-                  <button key={h} onClick={() => onUpdateSettings({ hoursSystem: h })}
-                    className={`flex-1 rounded-lg border p-2 text-sm ${settings.hoursSystem === h ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}`}>
-                    {n(h)} ساعة {h === 12 ? '(الأوفرتايم بساعته)' : '(ساعة ونصف)'}
+                  <button key={h} disabled={h === 12 && !HOURS_12_AVAILABLE} onClick={() => onUpdateSettings({ hoursSystem: h })}
+                    className={`flex-1 rounded-lg border p-2 text-sm disabled:opacity-50 ${settings.hoursSystem === h ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}`}>
+                    {n(h)} ساعة {h === 12 ? (HOURS_12_AVAILABLE ? '(الأوفرتايم بساعته)' : '(غير متاح مؤقتاً)') : '(ساعة ونصف)'}
                   </button>
                 ))}
               </div>
+              {!HOURS_12_AVAILABLE && <p data-testid="hours12-off" className="text-[11px] text-muted-foreground mt-1">نظام ١٢ ساعة غير متاح مؤقتاً حتى نعتمد حساباته من جدول الشركة، والحساب الآن على نظام ٨ ساعات.</p>}
             </div>
             <div className="space-y-3 rounded-lg border border-border/60 p-3" data-testid="allowance-inputs">
               <div className="text-sm font-semibold">الراتب الأساسي والبدلات</div>
@@ -637,18 +654,38 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                   </label>
                 ))}
               </div>
-              <div>
-                <div className="text-sm font-semibold mb-1">على أي أساس تُحسب ساند والتأمينات؟</div>
+              <div data-testid="overtime-base">
+                <div className="text-sm font-semibold mb-1">على أي أساس تُحسب ساعة الأوفرتايم؟</div>
+                <p className="text-[11px] text-muted-foreground mb-2">«مع البدلات» يرفع سعر ساعة الأوفرتايم واليوم السابع، فيزيد مجموعك عن «البيسك فقط». (لا يعمل إن أدخلتَ سعر الساعة يدوياً.)</p>
                 {([
-                  ['basic', 'البيسك فقط (الافتراضي)', ''],
-                  ['basic_allow', 'البيسك مع البدلات', ''],
-                  ['basic_allow_ot', 'البيسك والبدلات والأوفرتايم', ''],
-                ] as [DeductionBase, string, string][]).map(([id, title]) => (
-                  <label key={id} className={`block rounded-lg border p-2 mb-1.5 text-sm ${rawSettings.deductionBase === id ? 'border-primary bg-primary/10' : 'border-border'}`}>
-                    <input type="radio" name="deduction-base" className="ml-2" checked={rawSettings.deductionBase === id} onChange={() => onUpdateSettings({ deductionBase: id })} />
+                  ['basic', 'البيسك فقط (الافتراضي)'],
+                  ['basic_allow', 'البيسك مع البدلات'],
+                ] as ['basic' | 'basic_allow', string][]).map(([id, title]) => (
+                  <label key={id} className={`block rounded-lg border p-2 mb-1.5 text-sm ${(rawSettings.overtimeBase ?? 'basic') === id ? 'border-primary bg-primary/10' : 'border-border'}`}>
+                    <input type="radio" name="overtime-base" className="ml-2" checked={(rawSettings.overtimeBase ?? 'basic') === id} onChange={() => onUpdateSettings({ overtimeBase: id })} />
                     {title}
+                    <div className="text-[11px] text-muted-foreground">سعر ساعة الأوفرتايم: {money(otRates[id])}</div>
                   </label>
                 ))}
+              </div>
+              <div data-testid="deduction-base">
+                <div className="text-sm font-semibold mb-1">على أي أساس يُخصم ساند والتأمينات؟</div>
+                <p className="text-[11px] text-muted-foreground mb-2">هذا الخيار يغيّر <b>مبلغ الخصم</b> فقط، ولا يزيد راتبك: كلما شمل الأساس بنوداً أكثر زاد الخصم وقلّ صافيك. بدلاتك تدخل في راتبك في كل الأحوال.</p>
+                {([
+                  ['basic', 'البيسك فقط (الافتراضي)'],
+                  ['basic_allow', 'البيسك مع البدلات'],
+                  ['basic_allow_ot', 'البيسك والبدلات والأوفرتايم'],
+                ] as [DeductionBase, string][]).map(([id, title]) => {
+                  const alt = estimatePay(s, { ...settings, deductionBase: id }, rules);
+                  const cut = alt.sanedTotal + alt.gosiTotal;
+                  return (
+                    <label key={id} className={`block rounded-lg border p-2 mb-1.5 text-sm ${rawSettings.deductionBase === id ? 'border-primary bg-primary/10' : 'border-border'}`}>
+                      <input type="radio" name="deduction-base" className="ml-2" checked={rawSettings.deductionBase === id} onChange={() => onUpdateSettings({ deductionBase: id })} />
+                      {title}
+                      <div className="text-[11px] text-muted-foreground">خصم ساند والتأمينات بهذا الأساس: {money(cut)}</div>
+                    </label>
+                  );
+                })}
               </div>
             </div>
             <div>

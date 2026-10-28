@@ -683,13 +683,24 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
         <p className="text-muted-foreground text-sm leading-relaxed">لن تصلك تنبيهات لا تناسب دوامك</p>
       </div>
 
-      {push.supported && !push.enabled && (
+      {push.optout && (
+        <div data-testid="football-optout-on" className="rounded-2xl border border-border bg-card p-4 space-y-2">
+          <div className="font-bold text-foreground">أوقفتَ تنبيهات الكورة</div>
+          <p className="text-xs text-muted-foreground">لن يصلك أي نداء. تقدر ترجعها وقت ما تحب.</p>
+          <Button size="sm" onClick={() => push.setOptout(false)}>أعد تشغيل التنبيهات</Button>
+        </div>
+      )}
+
+      {push.supported && !push.enabled && !push.optout && (
         <div data-testid="push-prompt" className="rounded-2xl border border-orange-400/40 bg-orange-500/5 p-4 space-y-2">
           <div className="font-bold text-foreground">🔔 فعّل تنبيه الكورة</div>
           <p className="text-xs text-muted-foreground leading-relaxed">
             بدون التنبيه لن يصلك نداء التجمّع وأنت خارج التطبيق. يصلك فقط حين تكون متاحاً حسب جدولك.
           </p>
-          <Button size="sm" disabled={push.busy} onClick={() => push.enable()}>تفعيل التنبيهات</Button>
+          <div className="flex items-center gap-3">
+            <Button size="sm" disabled={push.busy} onClick={() => push.enable()}>تفعيل التنبيهات</Button>
+            <button data-testid="football-optout" className="text-xs text-muted-foreground underline" onClick={() => { if (window.confirm('إيقاف تنبيهات الكورة نهائياً؟ لن يصلك أي نداء حتى تعيد تشغيلها.')) void push.setOptout(true); }}>لا أهتم — أوقفها نهائياً</button>
+          </div>
           {push.error && <div className="text-xs text-destructive">{push.error}</div>}
         </div>
       )}

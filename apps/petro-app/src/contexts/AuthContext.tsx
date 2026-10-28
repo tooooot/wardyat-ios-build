@@ -15,6 +15,8 @@ export interface RoleRow { role: 'admin' | 'captain' | 'lead_captain' | 'moderat
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
+  /** حساب صامت أنشأه التطبيق تلقائياً (بلا Google/Apple): يكفي ليصل تنبيه الكورة حسب جدولك */
+  isAnonymous: boolean;
   loading: boolean;
   roles: RoleRow[];
   isAdmin: boolean;
@@ -65,9 +67,17 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<RoleRow[]>([]);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      syncIdentity(data.session?.user ?? null);
-      setSession(data.session);
+    supabase.auth.getSession().then(async ({ data }) => {
+      let s = data.session;
+      // أول فتح على الجوال بلا جلسة: حساب صامت (بلا شاشة دخول) ليصل التنبيه لكل متاح. لا يُنشأ على الويب.
+      if (!s && !isWeb() && localStorage.getItem('petro_no_anon') !== '1') {
+        try {
+          const r = await supabase.auth.signInAnonymously();
+          if (!r.error) s = r.data.session;
+        } catch { /* بلا إنترنت: يُعاد المحاولة في الفتح التالي */ }
+      }
+      syncIdentity(s?.user ?? null);
+      setSession(s);
       setLoading(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
@@ -141,6 +151,7 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
+    // خروج من حساب Google/Apple: نرجع لحساب صامت جديد في الفتح التالي (لا نُنشئه فوراً حتى لا يظهر كأنه لم يخرج)
     try { localStorage.removeItem('football_device_id'); } catch { /* ignore */ }
   }, []);
 
@@ -152,7 +163,7 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
   }, [signOut]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, user: session?.user ?? null, loading, roles, isAdmin, canEnterData, canEditCalendar, canEditPayroll, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount }),
+    () => ({ session, user: session?.user ?? null, isAnonymous: !!session?.user?.is_anonymous, loading, roles, isAdmin, canEnterData, canEditCalendar, canEditPayroll, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount }),
     [session, loading, roles, isAdmin, canEnterData, canEditCalendar, canEditPayroll, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

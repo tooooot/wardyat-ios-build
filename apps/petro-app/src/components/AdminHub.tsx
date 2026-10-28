@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TeamManager } from '@/components/TeamManager';
+import { AdminGuide, GuideTarget } from '@/components/AdminGuide';
+import type { TabType } from '@/components/BottomNav';
 
 // القاعدة تسمح للمدير وحده بكل ما هنا (RLS + دوال admin_*)؛ الواجهة لا تُظهر الصفحة لغيره.
 const db = supabase as any;
@@ -25,10 +27,17 @@ const WINDOWS: { key: string; label: string; def: [number, number] }[] = [
 const DAYS: [string, string][] = [['sunday', 'الأحد'], ['monday', 'الاثنين'], ['tuesday', 'الثلاثاء'], ['wednesday', 'الأربعاء'], ['thursday', 'الخميس'], ['friday', 'الجمعة'], ['saturday', 'السبت']];
 const fmt = (iso: string) => new Date(iso).toLocaleString('ar-SA', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
 
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+function Section({ id, title, children, openSignal }: { id: string; title: string; children: React.ReactNode; openSignal?: { id: string; n: number } | null }) {
   const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (openSignal?.id === id) {
+      setOpen(true);
+      setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    }
+  }, [openSignal, id]);
   return (
-    <div data-testid={`admin-sec-${id}`} className="rounded-2xl border border-border bg-card">
+    <div ref={ref} data-testid={`admin-sec-${id}`} className="rounded-2xl border border-border bg-card">
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-right">
         <span className="font-bold text-foreground">{title}</span>
         <span className="text-xs text-muted-foreground">{open ? 'إخفاء' : 'فتح'}</span>
@@ -353,21 +362,29 @@ export function ShiftOffsetsSection() {
 }
 
 /** صفحة «الإدارة» الموحّدة — للمدير فقط. كل قسم يعمل على القاعدة مباشرة بصلاحية المدير. */
-export function AdminHub({ onBack }: { onBack: () => void }) {
+export function AdminHub({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t: TabType) => void }) {
+  const [signal, setSignal] = useState<{ id: string; n: number } | null>(null);
+  const go = (t: GuideTarget) => {
+    if ('tab' in t) onNavigate?.(t.tab);
+    else setSignal((s) => ({ id: t.section, n: (s?.n ?? 0) + 1 }));
+  };
+  const S = (id: string, title: string, child: React.ReactNode) => <Section id={id} title={title} openSignal={signal}>{child}</Section>;
   return (
     <div data-testid="admin-hub" dir="rtl" className="space-y-3">
       <button onClick={onBack} className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
         <ChevronRight className="h-4 w-4" /><span className="text-sm">رجوع</span>
       </button>
       <h1 className="text-xl font-bold text-foreground">🛡️ الإدارة</h1>
-      <Section id="team" title="الفريق والأدوار (مدير، كابتن رئيسي، كباتن الورديات)"><TeamManager /></Section>
-      <Section id="players" title="اللاعبون والإحصائيات"><PlayersSection /></Section>
-      <Section id="results" title="نتائج التجمّعات"><ResultsSection /></Section>
-      <Section id="fields" title="الملاعب"><FieldsSection /></Section>
-      <Section id="rules" title="نوافذ الفراغ وتنبيهات الكابتن"><RulesSection /></Section>
-      <Section id="recurring" title="التجمّع اليومي المتكرر"><RecurringSection /></Section>
-      <Section id="shifts" title="إزاحة دورة الورديات"><ShiftOffsetsSection /></Section>
-      <Section id="holidays" title="العطل الرسمية للجميع"><HolidaysSection /></Section>
+      <AdminGuide onGo={go} />
+      <div className="pt-1 text-xs font-semibold text-muted-foreground">كل الأدوات</div>
+      {S('team', 'الفريق والأدوار (مدير، كابتن رئيسي، كباتن الورديات)', <TeamManager />)}
+      {S('players', 'اللاعبون والإحصائيات', <PlayersSection />)}
+      {S('results', 'نتائج التجمّعات', <ResultsSection />)}
+      {S('fields', 'الملاعب', <FieldsSection />)}
+      {S('rules', 'نوافذ الفراغ وتنبيهات الكابتن', <RulesSection />)}
+      {S('recurring', 'التجمّع اليومي المتكرر', <RecurringSection />)}
+      {S('shifts', 'إزاحة دورة الورديات', <ShiftOffsetsSection />)}
+      {S('holidays', 'العطل الرسمية للجميع', <HolidaysSection />)}
     </div>
   );
 }

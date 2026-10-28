@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { DEFAULT_PAY_SETTINGS, PaySettings, clampCutoff } from '@/utils/payPeriod';
+import { DEFAULT_PAY_SETTINGS, HOURS_12_AVAILABLE, PaySettings, clampCutoff } from '@/utils/payPeriod';
 
 const KEY = 'pay-settings-v1';
 
@@ -10,7 +10,9 @@ function load(): PaySettings {
     const saved = JSON.parse(raw);
     // من أدخل بياناته سابقاً لا يُعاد عليه المعالج
     const had = saved.setupDone ?? !!(saved.basicSalary || saved.hourlyRate);
-    return { ...DEFAULT_PAY_SETTINGS, ...saved, setupDone: had };
+    const merged = { ...DEFAULT_PAY_SETTINGS, ...saved, setupDone: had };
+    if (!HOURS_12_AVAILABLE) merged.hoursSystem = 8;
+    return merged;
   } catch {
     return DEFAULT_PAY_SETTINGS;
   }
@@ -23,6 +25,7 @@ export function usePaySettings() {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
       next.cutoffDay = clampCutoff(next.cutoffDay);
+      if (!HOURS_12_AVAILABLE) next.hoursSystem = 8;
       localStorage.setItem(KEY, JSON.stringify(next));
       return next;
     });

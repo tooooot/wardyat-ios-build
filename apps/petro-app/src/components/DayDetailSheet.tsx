@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { eventMeta, classifyEvent } from '@/utils/eventColors';
 import { clampHours } from '@/utils/workLogs';
-import { DayType } from '@/utils/payPeriod';
+import { DayType, HOURS_12_AVAILABLE } from '@/utils/payPeriod';
 
 interface Props {
   open: boolean;
@@ -101,9 +101,9 @@ export const DayDetailSheet = ({ open, onClose, date, shiftType, events, overtim
               <div className="space-y-2">
                 <div className="flex gap-2">
                   {([8, 12] as const).map((h) => (
-                    <button key={h} onClick={() => setOvHours(h)} aria-pressed={ovHours === h}
-                      className={`flex-1 rounded-lg border py-1.5 text-sm ${ovHours === h ? 'border-primary bg-primary/10 text-primary font-bold' : 'border-border'}`}>
-                      {h} ساعة
+                    <button key={h} disabled={h === 12 && !HOURS_12_AVAILABLE} onClick={() => setOvHours(h)} aria-pressed={ovHours === h}
+                      className={`flex-1 rounded-lg border py-1.5 text-sm disabled:opacity-50 ${ovHours === h ? 'border-primary bg-primary/10 text-primary font-bold' : 'border-border'}`}>
+                      {h} ساعة{h === 12 && !HOURS_12_AVAILABLE ? ' (غير متاح مؤقتاً)' : ''}
                     </button>
                   ))}
                 </div>

@@ -1,11 +1,11 @@
-import { Plus, Briefcase, Wallet, Menu } from 'lucide-react';
+import { Plus, Briefcase, Wallet, Menu, Timer } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 
 export type TabType = 'home' | 'events' | 'countdowns' | 'reminders' | 'sowalif' | 'books' | 'football' | 'more' | 'legend' | 'vacations' | 'contact' | 'payperiod' | 'payrolladmin' | 'calendaradmin' | 'adminhub';
 
 /** الشاشات التي تُفتح من «المزيد» فيبقى زرها مضاءً */
-const MORE_TABS: TabType[] = ['more', 'books', 'reminders', 'countdowns', 'events', 'legend', 'contact', 'sowalif', 'payrolladmin', 'calendaradmin', 'adminhub'];
+const MORE_TABS: TabType[] = ['more', 'books', 'reminders', 'events', 'legend', 'contact', 'sowalif', 'payrolladmin', 'calendaradmin', 'adminhub'];
 
 interface BottomNavProps {
   activeTab: TabType;
@@ -18,6 +18,8 @@ interface BottomNavProps {
   position?: 'fixed' | 'absolute';
   /** نقطة تنبيه على «كعب الشيك» (يوم نزول الكعب) */
   payBadge?: boolean;
+  /** أيام الراتب المتبقية تظهر على زر العدّاد */
+  countdownDays?: number;
 }
 
 /** كرة قدم (lucide لا تملك أيقونة كرة): دائرة ورقعة مركزية خماسية وخطوط الخياطة */
@@ -37,6 +39,7 @@ export function BottomNav({
   onAddClick,
   position = 'fixed',
   payBadge = false,
+  countdownDays,
 }: BottomNavProps) {
   const { t } = useTranslation();
   const positionClass = position === 'absolute' ? 'absolute' : 'fixed';
@@ -64,6 +67,26 @@ export function BottomNav({
             activeTab === 'home' && 'scale-110'
           )} />
           <span className="text-[11px] font-medium">{t('nav.home')}</span>
+        </button>
+
+        {/* Countdown Tab — العدّاد: زر يحبه الناس، يعرض أيام الراتب فوقه */}
+        <button
+          onClick={() => onTabChange('countdowns')}
+          data-testid="nav-countdowns"
+          className={cn(
+            'flex flex-col items-center justify-center flex-1 h-full transition-all duration-200 active:scale-95',
+            activeTab === 'countdowns' ? 'text-primary' : 'text-muted-foreground'
+          )}
+        >
+          <span className="relative">
+            <Timer className={cn('w-5 h-5 mb-0.5 transition-transform', activeTab === 'countdowns' && 'scale-110')} />
+            {countdownDays != null && (
+              <span data-testid="countdown-badge" className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center ring-2 ring-card">
+                {countdownDays}
+              </span>
+            )}
+          </span>
+          <span className="text-[11px] font-medium">العداد</span>
         </button>
 
         {/* Football Tab — نداء الكورة (حلّ محل «جرعة» التي انتقلت إلى «المزيد») */}

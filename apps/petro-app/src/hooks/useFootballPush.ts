@@ -34,6 +34,8 @@ export function useFootballPush() {
   const [enabled, setEnabled] = useState(() => localStorage.getItem(KEY) === '1');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** إيقاف نهائي لكل تنبيهات الكورة (profiles.football_optout) — الافتراضي أن كل متاح يصله التنبيه */
+  const [optout, setOptoutState] = useState(false);
 
   const saveToken = useCallback(async (token: string) => {
     if (!userId || !plat) return;
@@ -63,6 +65,14 @@ export function useFootballPush() {
     return () => { cancelled = true; handles.forEach((h) => void h.remove()); };
   }, [supported, enabled, userId, saveToken]);
 
+  useEffect(() => {
+    if (!userId) { setOptoutState(false); return; }
+    let alive = true;
+    db.from('profiles').select('football_optout').eq('id', userId).maybeSingle()
+      .then(({ data }: any) => { if (alive) setOptoutState(!!data?.football_optout); });
+    return () => { alive = false; };
+  }, [userId]);
+
   const enable = useCallback(async () => {
     if (!supported || !userId) return false;
     setBusy(true); setError(null);
@@ -88,5 +98,23 @@ export function useFootballPush() {
     await db.from('push_tokens').delete().eq('user_id', userId).eq('platform', plat);
   }, [userId, plat]);
 
-  return { supported, enabled: enabled && supported, busy, error, enable, disable };
+  const setOptout = useCallback(async (v: boolean) => {
+    if (!userId) return false;
+    const { error: e } = await db.from('profiles').update({ football_optout: v }).eq('id', userId);
+    if (e) { setError('تعذّر الحفظ، حاول لاحقاً'); return false; }
+    setOptoutState(v);
+    if (v) await disable();
+    return true;
+  }, [userId, disable]);
+
+  // أول دخول على الجوال: نطلب إذن التنبيه مرة واحدة (ما لم يوقف الكورة) ليصل التنبيه لكل متاح لا للمشتركين فقط
+  useEffect(() => {
+    if (!supported || !userId || enabled || optout) return;
+    const AUTO = 'petro_football_push_auto';
+    if (localStorage.getItem(AUTO) === '1') return;
+    localStorage.setItem(AUTO, '1');
+    void enable();
+  }, [supported, userId, enabled, optout, enable]);
+
+  return { supported, enabled: enabled && supported, busy, error, enable, disable, optout, setOptout };
 }

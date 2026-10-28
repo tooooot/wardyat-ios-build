@@ -5,6 +5,9 @@ import { toHijri } from './hijriConverter';
 
 export type HoursSystem = 8 | 12;
 
+/** نظام 12 ساعة موقوف مؤقتاً (حساباته غير مؤكدة)؛ يعود بتغيير هذا الثابت بعد اعتماد جدوله الرسمي */
+export const HOURS_12_AVAILABLE = false;
+
 /** رموز الغياب/الإجازة (كما تُسجَّل في الشركة). المخصومة لا يُدفع أجر دوامها، وكلها تقطع مكافأة اليوم السابع */
 export type LeaveCode = 'L' | 'P' | 'M' | 'X' | 'Z';
 export const LEAVE_TYPES: { code: LeaveCode; label: string; paid: boolean }[] = [
@@ -62,6 +65,10 @@ export interface PaySettings {
   allowanceMethod: AllowanceMethod;
   /** أساس ساند والتأمينات */
   deductionBase: DeductionBase;
+  /** أساس سعر ساعة الأوفرتايم واليوم السابع: البيسك فقط، أو البيسك مع البدلات (يرفع الأوفرتايم) */
+  overtimeBase: 'basic' | 'basic_allow';
+  /** مشتق وقت العرض (لا يُحفظ): سعر ساعة الأوفرتايم حين يشمل البدلات */
+  overtimeRate?: number | null;
   /** يعمل في الأمن (سيكيوريتي) ← يُضاف بدل الخطر */
   security: boolean;
   /** اختيار المستخدم لبدلاته (من لا يستحق بدلاً يطفئه، مثل من عنده سيارة من الشركة) */
@@ -103,6 +110,7 @@ export const DEFAULT_PAY_SETTINGS: PaySettings = {
   savings: null,
   allowanceMethod: 'period',
   deductionBase: 'basic',
+  overtimeBase: 'basic',
   security: false,
   allowShift: true,
   allowTransport: true,
@@ -398,6 +406,7 @@ export function summarize(
   }
 
   const rate = settings.hourlyRate;
+  const otRate = settings.overtimeRate && settings.overtimeRate > 0 ? settings.overtimeRate : rate;
   return {
     period,
     workDaysTotal,
@@ -407,10 +416,10 @@ export function summarize(
     overtimeHours,
     overtimeDays,
     weightedOvertimeHours: weighted,
-    overtimePay: rate && rate > 0 ? Math.round(weighted * rate * 100) / 100 : null,
+    overtimePay: otRate && otRate > 0 ? Math.round(weighted * otRate * 100) / 100 : null,
     seventhHours,
     seventhWeighted,
-    seventhPay: rate && rate > 0 ? Math.round(seventhWeighted * rate * 100) / 100 : null,
+    seventhPay: otRate && otRate > 0 ? Math.round(seventhWeighted * otRate * 100) / 100 : null,
     periodDays,
     periodDaysSoFar,
     leaveDaysTotal,
@@ -433,6 +442,8 @@ export function summarize(
 // ───────── كعب الشيك: تقدير مالي وتفصيل يومي (إرشادي) ─────────
 
 export interface PayEstimate {
+  /** سعر ساعة الأوفرتايم (يساوي rate ما لم يُشمل البدلات) */
+  otRate: number | null;
   rate: number | null;
   straightHoursSoFar: number;
   straightHoursTotal: number;
@@ -490,7 +501,8 @@ export function estimatePay(s: PeriodSummary, settings: PaySettings, rulesIn?: P
   const ot = s.overtimePay;
   const shortDed = s.shortPay ?? 0;
   const sevSo = s.seventhPay;
-  const fut = rate ? r2(s.futureBonusWeighted * rate) : 0;
+  const otRate = settings.overtimeRate && settings.overtimeRate > 0 ? settings.overtimeRate : rate;
+  const fut = otRate ? r2(s.futureBonusWeighted * otRate) : 0;
   const sevTot = sevSo != null ? r2(sevSo + fut) : null;
 
   // البدلات: تناسب بحسب الطريقة التي اختارها المستخدم، وكل أيام الإجازة تنقص منها
@@ -539,6 +551,7 @@ export function estimatePay(s: PeriodSummary, settings: PaySettings, rulesIn?: P
   const gross = sTot != null && ot != null ? r2(sTot - shortDed + ot + (sevTot ?? 0) + alTot) : null;
   return {
     rate,
+    otRate,
     straightHoursSoFar: s.regularHoursSoFar,
     straightHoursTotal: s.regularHoursTotal,
     straightPaySoFar: sSo,
@@ -598,6 +611,7 @@ export function dailyBreakdown(
   dayHours?: DayHours,
 ): DailyRow[] {
   const rate = settings.hourlyRate && settings.hourlyRate > 0 ? settings.hourlyRate : null;
+  const otRate = settings.overtimeRate && settings.overtimeRate > 0 ? settings.overtimeRate : rate;
   const last = dateKey(upTo) < period.to ? dateKey(upTo) : period.to;
   let pDays = 0;
   for (let d = parse(period.from); dateKey(d) <= period.to; d = addDays(d, 1)) pDays += 1;
@@ -620,7 +634,7 @@ export function dailyBreakdown(
     const bonusMult = bonus ? overtimeRateFor(k, undefined, settings, isWorkDay, dayHours).mult : 0;
     const shortHours = log?.shortHours ?? 0;
     const amount = rate
-      ? Math.round((((basicDay != null ? 0 : straightHours) - (basicDay != null && unpaidDay ? dh : 0) - shortHours + (rt ? overtimeHours * rt.mult : 0) + bonusHours * bonusMult) * rate + (basicDay ?? 0)) * 100) / 100
+      ? Math.round((((basicDay != null ? 0 : straightHours) - (basicDay != null && unpaidDay ? dh : 0) - shortHours) * rate + ((rt ? overtimeHours * rt.mult : 0) + bonusHours * bonusMult) * (otRate ?? rate) + (basicDay ?? 0)) * 100) / 100
       : null;
     if (amount != null) cum = Math.round((cum + amount) * 100) / 100;
     rows.push({
@@ -671,7 +685,7 @@ export function buildStubLines(s: PeriodSummary, e: PayEstimate, settings: PaySe
   out.push({ kind: 'in', title: hasBasic ? 'الراتب الأساسي (البيسك)' : 'ساعات الدوام', sub: hasBasic ? 'ثابت للفترة' : `${s.regularHoursTotal} ساعة`,
     amount: r2((e.straightPayTotal ?? 0) + e.absenceDeductionTotal) });
   for (const b of s.byType) {
-    out.push({ kind: 'in', title: `أوفرتايم ${b.name}`, sub: `${b.hours} ساعة × ${b.multiplier}`, amount: r2(b.hours * b.multiplier * (e.rate ?? 0)) });
+    out.push({ kind: 'in', title: `أوفرتايم ${b.name}`, sub: `${b.hours} ساعة × ${b.multiplier}`, amount: r2(b.hours * b.multiplier * (e.otRate ?? e.rate ?? 0)) });
   }
   if (e.seventhPayTotal) out.push({ kind: 'in', title: 'اليوم السابع', sub: `${s.seventhDays} يوم`, amount: r2(e.seventhPayTotal) });
   const ratio = e.allowFracTot;
