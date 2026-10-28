@@ -423,3 +423,38 @@ class CustomerNavBar extends StatelessWidget {
         ],
       );
 }
+
+/// صور المشكلة التي صوّرها العميل: مصغّرات بصف، ولمسة تكبّرها
+class RequestPhotos extends StatelessWidget {
+  final String id;
+  final int n;
+  const RequestPhotos({super.key, required this.id, required this.n});
+
+  String _url(int i) => '${Api.base}/api/requests/$id/photo/$i';
+
+  @override
+  Widget build(BuildContext context) => n <= 0
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(children: [
+            for (var i = 0; i < n && i < 3; i++)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: GestureDetector(
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => Dialog(
+                      insetPadding: const EdgeInsets.all(12),
+                      child: InteractiveViewer(child: Image.network(_url(i), headers: Api.authHeaders, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Padding(padding: EdgeInsets.all(24), child: Text('تعذّر عرض الصورة')))),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(_url(i), headers: Api.authHeaders, width: 72, height: 72, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(width: 72, height: 72, color: Colors.black12, child: const Icon(Icons.broken_image_outlined))),
+                  ),
+                ),
+              ),
+          ]),
+        );
+}

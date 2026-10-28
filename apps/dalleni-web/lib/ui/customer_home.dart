@@ -145,6 +145,28 @@ class _CustomerHomeState extends State<CustomerHome> {
     if (r != null && mounted) _openRequest(r['id']);
   }
 
+  // لمستان: صوّر المشكلة ثم اختر المهنة، فيُرسَل الطلب بموقعك الحالي ويصل الفنيين القريبين
+  Future<void> _snap() async {
+    String photo;
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1024, imageQuality: 70);
+      if (x == null) return;
+      photo = 'data:image/jpeg;base64,${base64Encode(await x.readAsBytes())}';
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح الكاميرا. اسمح للتطبيق باستخدامها من إعدادات الجوال')));
+      return;
+    }
+    if (!mounted) return;
+    final r = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => _SnapSheet(photo: photo, crafts: _crafts, pos: _pos),
+    );
+    if (r != null && mounted) _openRequest(r['id']);
+  }
+
   static const _stateLabel = {
     'searching': 'نبحث لك عن حرفي', 'waiting': 'طلبك مسجّل ونتابعه', 'open': 'بانتظار عروض الفنيين',
     'assigned': 'تم قبول الفني', 'enroute': 'الفني في الطريق', 'arrived': 'وصل الفني', 'inspecting': 'الفني يعاين العطل', 'quoted': 'فاتورة بانتظار موافقتك', 'working': 'الفني يعمل الآن', 'awaiting_payment': 'ادفع كاشاً للفني', 'done': 'انتهت الخدمة — قيّمها',
@@ -268,6 +290,16 @@ class _CustomerHomeState extends State<CustomerHome> {
                   ]),
                 ),
                 const SizedBox(height: 14),
+                if (_active == null) ...[
+                  FilledButton.icon(
+                    key: const Key('snap'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: cs.secondary, foregroundColor: cs.primary),
+                    onPressed: _snap,
+                    icon: const Icon(Icons.photo_camera, size: 26),
+                    label: const Text('صوّر المشكلة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 FilledButton(key: const Key('order'), onPressed: _active != null ? () => _openRequest(_active!['id']) : _request, child: Text(_active != null ? 'عرض طلبي الحالي' : 'اطلب فني ${craftName(_craft)}')),
               ],
         ]),
@@ -373,4 +405,84 @@ class _RequestFormState extends State<_RequestForm> {
           ]),
         ),
       );
+}
+
+class _SnapSheet extends StatefulWidget {
+  final String photo;
+  final List<Map<String, String>> crafts;
+  final LatLng pos;
+  const _SnapSheet({required this.photo, required this.crafts, required this.pos});
+
+  @override
+  State<_SnapSheet> createState() => _SnapSheetState();
+}
+
+class _SnapSheetState extends State<_SnapSheet> {
+  final _phone = TextEditingController();
+  String? _busy, _err;
+
+  Future<void> _send(String craft) async {
+    if (_busy != null) return;
+    final needPhone = session.user?['hasPhone'] != true;
+    if (needPhone && _phone.text.trim().isEmpty) { setState(() => _err = 'أضف رقم جوالك ليتواصل معك الفني'); return; }
+    setState(() { _busy = craft; _err = null; });
+    try {
+      final j = await Api.post('/api/requests', {'craft': craft, 'lat': widget.pos.latitude, 'lng': widget.pos.longitude, 'desc': '', 'services': <String>[], 'photos': [widget.photo], if (needPhone) 'phone': _phone.text});
+      await session.refresh();
+      if (mounted) Navigator.pop(context, j);
+    } on ApiError catch (e) {
+      if (mounted) setState(() { _err = e.message; _busy = null; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(14, 12, 14, 12 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(base64Decode(widget.photo.split(',').last), width: 84, height: 84, fit: BoxFit.cover)),
+            const SizedBox(width: 12),
+            const Expanded(child: Text('اختر المهنة فيُرسَل طلبك فوراً للفنيين القريبين', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5))),
+          ]),
+          const SizedBox(height: 12),
+          if (session.user?['hasPhone'] != true) ...[
+            TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوالك ليتواصل معك الفني', prefixIcon: const Icon(Icons.phone, size: 20), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+            const SizedBox(height: 10),
+          ],
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 3,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.1,
+            children: [
+              for (final c in widget.crafts)
+                GestureDetector(
+                  key: Key('snap_${c['id']}'),
+                  onTap: () => _send(c['id']!),
+                  child: Opacity(
+                    opacity: _busy != null && _busy != c['id'] ? .4 : 1,
+                    child: Container(
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: cs.primary.withValues(alpha: .35), width: 1.5)),
+                      child: _busy == c['id']
+                          ? const Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)))
+                          : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              if (craftImage(c['id']) != null) Image.asset(craftImage(c['id'])!, width: 44, height: 44) else Icon(_icons[c['id']] ?? Icons.handyman, size: 38, color: cs.primary),
+                              const SizedBox(height: 6),
+                              FittedBox(fit: BoxFit.scaleDown, child: Text(c['name']!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: cs.primary))),
+                            ]),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: TextStyle(color: cs.error, fontSize: 13))),
+        ]),
+      ),
+    );
+  }
 }
