@@ -193,7 +193,7 @@ void offlineTests() {
     server.json('GET', '/api/requests/active', {'request': null});
     session.loading = true;
     session.boot();                                                 // كما يفعل main()
-    await openLogin(t);
+    await openApp(t);
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(milliseconds: 100));
     await settle(t, 6);
@@ -234,7 +234,7 @@ void introTests() {
     expect(find.byKey(const Key('brand_logo')), findsNothing);
     await t.tap(find.byKey(const Key('nav_prices')));
     await settle(t);
-    expect(find.byKey(const Key('nav_prices')), findsOneWidget);
+    expect(text('المتابعة بحساب Google'), findsNothing);                        // الأسعار مفتوحة بلا دخول
     await t.tap(find.byKey(const Key('nav_orders')));
     await settle(t);
     expect(text('المتابعة بحساب Google'), findsOneWidget);
