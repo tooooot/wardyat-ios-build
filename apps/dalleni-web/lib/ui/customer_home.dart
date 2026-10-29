@@ -324,7 +324,17 @@ class _CustomerHomeState extends State<CustomerHome> {
               _Shutter(onTap: () => _snap(), onLongPress: () => _snap(video: true)),
             ]),
             const SizedBox(height: 6),
-            const Text('اضغط الزر للصورة · اضغط مطوّلاً للفيديو', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Text('اضغط الزر للصورة', style: TextStyle(fontSize: 12, color: Colors.black54)),
+              const SizedBox(width: 6),
+              TextButton.icon(
+                key: const Key('snap_video'),
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                onPressed: () => _snap(video: true),
+                icon: const Icon(Icons.videocam_outlined, size: 20),
+                label: const Text('أو سجّل فيديو قصير', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              ),
+            ]),
             const SizedBox(height: 10),
             SizedBox(
               height: 40,
