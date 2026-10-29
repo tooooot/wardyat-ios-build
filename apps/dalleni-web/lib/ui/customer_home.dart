@@ -39,6 +39,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   Timer? _t, _t2;
   final _txt = TextEditingController();
   bool _quickBusy = false;
+  String? _pick;   // المهنة التي اختارها العميل لطلبه (لا مهنة افتراضية)
   StreamSubscription<RtEvent>? _rt;
 
   @override
@@ -173,7 +174,7 @@ class _CustomerHomeState extends State<CustomerHome> {
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => _SnapSheet(bytes: bytes, video: video, mime: mime, crafts: _crafts, pos: _pos),
+      builder: (_) => _SnapSheet(bytes: bytes, video: video, mime: mime, crafts: _crafts, pos: _pos, initialCraft: _pick),
     );
     if (r != null && mounted) _openRequest(r['id']);
   }
@@ -208,7 +209,7 @@ class _CustomerHomeState extends State<CustomerHome> {
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => _SnapSheet(bytes: null, video: false, mime: null, crafts: _crafts, pos: _pos, initialText: t, initialCraft: craft),
+      builder: (_) => _SnapSheet(bytes: null, video: false, mime: null, crafts: _crafts, pos: _pos, initialText: t, initialCraft: craft ?? _pick),
     );
     if (r != null && mounted) { _txt.clear(); _openRequest(r['id']); }
   }
@@ -295,7 +296,14 @@ class _CustomerHomeState extends State<CustomerHome> {
             const SizedBox(height: 14),
             FilledButton(key: const Key('order'), onPressed: () => _openRequest(_active!['id']), child: const Text('عرض طلبي الحالي')),
           ] else ...[
-            const Text('صوّر المشكلة أو اكتبها', textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            const Text('وش اللي خربان؟', textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            CraftTileRow(
+              keyPrefix: 'pick_',
+              crafts: _crafts,
+              selected: _pick,
+              onPick: (id) { final on = id == _pick; setState(() { _pick = on ? null : id; if (!on) _craft = id; }); if (!on) _coverage(); },
+            ),
             const SizedBox(height: 12),
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(
@@ -321,7 +329,7 @@ class _CustomerHomeState extends State<CustomerHome> {
             SizedBox(
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final q in _ready.where((q) => _crafts.any((c) => c['id'] == q.$1)))
+                for (final q in _ready.where((q) => _crafts.any((c) => c['id'] == q.$1) && (_pick == null || q.$1 == _pick)))
                   Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ActionChip(key: Key('ready_${q.$2}'), label: Text(q.$2), onPressed: _quickBusy ? null : () => _quick(q.$1, q.$2))),
               ]),
             ),
@@ -477,9 +485,13 @@ class _SnapSheetState extends State<_SnapSheet> {
   final _phone = TextEditingController();
   late final _desc = TextEditingController(text: widget.initialText ?? '');
   String? _busy, _err, _stage;
+  bool _change = false;
+  final _opened = DateTime.now();
 
   Future<void> _send(String craft) async {
     if (_busy != null) return;
+    // لمسة شاردة تصل مع عودة الكاميرا لا تُرسل الطلب: نتجاهل أي لمس في أول ثانية من ظهور الورقة
+    if (DateTime.now().difference(_opened) < const Duration(milliseconds: 1200)) return;
     final needPhone = session.user?['hasPhone'] != true;
     if (needPhone && _phone.text.trim().isEmpty) { setState(() => _err = 'أضف رقم جوالك ليتواصل معك الفني'); return; }
     setState(() { _busy = craft; _err = null; _stage = widget.video ? 'جارٍ رفع الفيديو…' : 'جارٍ إرسال الطلب…'; });
@@ -514,7 +526,7 @@ class _SnapSheetState extends State<_SnapSheet> {
                     ? Container(width: 84, height: 84, decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(12)), child: Icon(Icons.edit_note, color: cs.primary, size: 40))
                     : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(widget.bytes!, width: 84, height: 84, fit: BoxFit.cover)),
             const SizedBox(width: 12),
-            const Expanded(child: Text('اختر المهنة المناسبة، فيصل طلبك لفنيي هذه المهنة القريبين منك', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5))),
+            Expanded(child: Text(widget.initialCraft != null && !_change ? 'سيصل طلبك لفنيي ${craftName(widget.initialCraft!)} القريبين منك' : 'اختر المهنة المناسبة، فيصل طلبك لفنيي هذه المهنة القريبين منك', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5))),
           ]),
           const SizedBox(height: 12),
           TextField(key: const Key('snap_desc'), controller: _desc, maxLength: 200, decoration: InputDecoration(isDense: true, counterText: '', hintText: 'أضف وصفاً قصيراً (اختياري)', prefixIcon: const Icon(Icons.edit_outlined, size: 20), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
@@ -523,6 +535,15 @@ class _SnapSheetState extends State<_SnapSheet> {
             TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوالك ليتواصل معك الفني', prefixIcon: const Icon(Icons.phone, size: 20), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
             const SizedBox(height: 10),
           ],
+          if (widget.initialCraft != null && !_change) ...[
+            FilledButton(
+              key: const Key('snap_ok'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+              onPressed: _busy != null ? null : () => _send(widget.initialCraft!),
+              child: _busy != null ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)) : const Text('إرسال', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+            ),
+            TextButton(key: const Key('snap_change'), onPressed: _busy != null ? null : () => setState(() => _change = true), child: const Text('غيّر المهنة')),
+          ] else
           GridView.count(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),

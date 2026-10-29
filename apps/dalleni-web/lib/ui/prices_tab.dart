@@ -3,6 +3,7 @@ import '../api.dart';
 import 'location.dart';
 import 'services.dart';
 import 'menus.dart';
+import 'widgets.dart';
 
 /// طلب يبدأ من تبويب الأسعار: الحرفة والخدمة المختارة. تلتقطه الشاشة الرئيسية وتفتح نموذج الطلب.
 typedef PendingOrder = ({String craft, String service});
@@ -55,23 +56,7 @@ class _PricesTabState extends State<PricesTab> {
     return Scaffold(
       appBar: AppBar(title: const Text('الأسعار'), leading: const ProfileButton(), actions: const [AppMenuButton()]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
-        SizedBox(
-          height: 36,
-          child: Row(children: [
-            for (var i = 0; i < crafts.length; i++) ...[
-              if (i > 0) const SizedBox(width: 4),
-              Expanded(
-                child: ChoiceChip(
-                  key: Key('pr_${crafts[i]['id']}'),
-                  padding: EdgeInsets.zero, labelPadding: const EdgeInsets.symmetric(horizontal: 2), visualDensity: VisualDensity.compact, showCheckmark: false,
-                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(crafts[i]['name']!, style: const TextStyle(fontSize: 12))),
-                  selected: _craft == crafts[i]['id'],
-                  onSelected: (_) { _craft = crafts[i]['id']!; _load(); },
-                ),
-              ),
-            ],
-          ]),
-        ),
+        CraftTileRow(keyPrefix: 'pr_', crafts: crafts, selected: _craft, onPick: (id) { setState(() => _craft = id); _load(); }),
         const SizedBox(height: 12),
         if (_err != null) Padding(padding: const EdgeInsets.all(20), child: Text(_err!))
         else if (_data == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))

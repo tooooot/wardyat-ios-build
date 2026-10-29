@@ -490,3 +490,42 @@ class RequestPhotos extends StatelessWidget {
           ]),
         );
 }
+
+const _craftIcons = {'ac': Icons.ac_unit, 'plumbing': Icons.plumbing, 'electric': Icons.electrical_services, 'paint': Icons.format_paint, 'carpentry': Icons.carpenter, 'other': Icons.handyman};
+
+/// صف المهن بأيقوناتها (الرئيسية والأسعار): لمس مهنة يعيد معرّفها، و[selected] تُبرَز
+class CraftTileRow extends StatelessWidget {
+  final List<Map<String, String>> crafts;
+  final String? selected;
+  final ValueChanged<String> onPick;
+  final String keyPrefix;
+  const CraftTileRow({super.key, required this.crafts, required this.selected, required this.onPick, required this.keyPrefix});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 70,
+      child: Row(children: [
+        for (var i = 0; i < crafts.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(child: Builder(builder: (_) {
+            final c = crafts[i]; final on = c['id'] == selected;
+            return GestureDetector(
+              key: Key('$keyPrefix${c['id']}'),
+              onTap: () => onPick(c['id']!),
+              child: Container(
+                decoration: BoxDecoration(color: on ? cs.primaryContainer : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: on ? cs.primary : Colors.black12, width: on ? 2 : 1)),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  if (craftImage(c['id']) != null) Image.asset(craftImage(c['id'])!, width: 32, height: 32) else Icon(_craftIcons[c['id']] ?? Icons.handyman, size: 28, color: cs.primary),
+                  const SizedBox(height: 3),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(c['name']!, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.primary))),
+                ]),
+              ),
+            );
+          })),
+        ],
+      ]),
+    );
+  }
+}
