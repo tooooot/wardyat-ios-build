@@ -409,11 +409,13 @@ void squareButtonsTests() {
     await t.tap(find.byKey(const Key('snap_video')));
     for (var i = 0; i < 40 && find.byKey(const Key('snap_plumbing')).evaluate().isEmpty; i++) { await t.pump(const Duration(milliseconds: 100)); }
     await t.pump(const Duration(milliseconds: 500));                          // الورقة ظاهرة منذ نصف ثانية فقط
-    await t.tap(find.byKey(const Key('snap_plumbing')));
+    await t.tap(find.byKey(const Key('snap_plumbing')));                      // لمسة على المهنة تحدّدها فقط
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tap(find.byKey(const Key('snap_send')));
     await t.pump(const Duration(milliseconds: 100));
     expect(server.where('POST', '/api/requests'), isEmpty);                  // لمسة شاردة فور ظهور الورقة: لا إرسال
-    await t.pump(const Duration(seconds: 2));
-    await t.tap(find.byKey(const Key('snap_plumbing')));
+    await t.pump(const Duration(seconds: 3));
+    await t.tap(find.byKey(const Key('snap_send')));
     await settle(t, 8);
     expect(server.where('POST', '/api/upload/video').length, 1);
     final b = server.where('POST', '/api/requests').single.$3;
@@ -433,7 +435,7 @@ void squareButtonsTests() {
     expect(find.byKey(const Key('snap_ok')), findsOneWidget);
     expect(find.byKey(const Key('snap_electric')), findsNothing);             // لا لوحة مهن: المهنة مختارة
     expect(server.where('POST', '/api/requests'), isEmpty);                   // لا إرسال قبل «إرسال»
-    await t.pump(const Duration(seconds: 2));
+    await t.pump(const Duration(seconds: 3));
     await t.tap(find.byKey(const Key('snap_ok')));
     await settle(t, 8);
     final b = server.where('POST', '/api/requests').single.$3;
@@ -441,12 +443,17 @@ void squareButtonsTests() {
     await closeApp(t);
   });
 
-  testWidgets('جملة جاهزة: لمسة واحدة ترسل الطلب بمهنتها ونصها', (t) async {
+  testWidgets('جملة جاهزة: تفتح شاشة التأكيد بمهنتها ونصها ولا ترسل إلا بزر «إرسال»', (t) async {
     await homeWith(t);
     server.json('POST', '/api/requests', request());
     server.json('GET', '/api/requests/q1', request());
     await t.tap(find.byKey(const Key('ready_تسريب ماء')));
     await settle(t, 6);
+    expect(server.where('POST', '/api/requests'), isEmpty);
+    expect(find.byKey(const Key('snap_ok')), findsOneWidget);
+    await t.pump(const Duration(seconds: 3));
+    await t.tap(find.byKey(const Key('snap_ok')));
+    await settle(t, 8);
     final b = server.where('POST', '/api/requests').single.$3;
     expect(b['craft'], 'plumbing'); expect(b['desc'], 'تسريب ماء');
     await closeApp(t);

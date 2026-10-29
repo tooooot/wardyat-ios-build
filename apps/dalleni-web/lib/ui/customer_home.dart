@@ -38,7 +38,6 @@ class _CustomerHomeState extends State<CustomerHome> {
   Map<String, dynamic>? _cov, _active;
   Timer? _t, _t2;
   final _txt = TextEditingController();
-  bool _quickBusy = false;
   String? _pick;   // المهنة التي اختارها العميل لطلبه (لا مهنة افتراضية)
   StreamSubscription<RtEvent>? _rt;
 
@@ -185,20 +184,8 @@ class _CustomerHomeState extends State<CustomerHome> {
     ('ac', 'المكيف يسرّب ماء'), ('electric', 'قاطع الكهرباء يفصل'), ('carpentry', 'باب لا يُقفل'), ('paint', 'دهان غرفة'),
   ];
 
-  Future<void> _quick(String craft, String text) async {
-    if (_quickBusy) return;
-    if (session.user?['hasPhone'] != true) { _typed(text, craft); return; }   // أول مرة: يحتاج رقم الجوال
-    setState(() => _quickBusy = true);
-    try {
-      final j = await Api.post('/api/requests', {'craft': craft, 'lat': _pos.latitude, 'lng': _pos.longitude, 'desc': text, 'services': <String>[]});
-      await session.refresh();
-      if (mounted) _openRequest(j['id']);
-    } on ApiError catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    } finally {
-      if (mounted) setState(() => _quickBusy = false);
-    }
-  }
+  // الجملة الجاهزة تفتح شاشة التأكيد بمهنتها ونصها؛ لا إرسال إلا بزر «إرسال»
+  void _quick(String craft, String text) => _typed(text, craft);
 
   // نص مكتوب بلا مهنة: يُختار المهنة ثم يُرسَل
   Future<void> _typed([String? text, String? craft]) async {
@@ -340,10 +327,9 @@ class _CustomerHomeState extends State<CustomerHome> {
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, children: [
                 for (final q in _ready.where((q) => _crafts.any((c) => c['id'] == q.$1) && (_pick == null || q.$1 == _pick)))
-                  Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ActionChip(key: Key('ready_${q.$2}'), label: Text(q.$2), onPressed: _quickBusy ? null : () => _quick(q.$1, q.$2))),
+                  Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ActionChip(key: Key('ready_${q.$2}'), label: Text(q.$2), onPressed: () => _quick(q.$1, q.$2))),
               ]),
             ),
-            if (_quickBusy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
             const SizedBox(height: 6),
           ],
         ]),
@@ -496,14 +482,15 @@ class _SnapSheetState extends State<_SnapSheet> {
   late final _desc = TextEditingController(text: widget.initialText ?? '');
   String? _busy, _err, _stage;
   bool _change = false;
+  String? _sel;   // المهنة المحدَّدة في الشبكة؛ لا يُرسل شيء بلمسة عليها
   bool _armed = false;
   Timer? _arm;
 
   @override
   void initState() {
     super.initState();
-    // لمسة شاردة تصل مع عودة الكاميرا لا تُرسل الطلب: نتجاهل اللمس في أول 1.2 ثانية من ظهور الورقة
-    _arm = Timer(const Duration(milliseconds: 1200), () => _armed = true);
+    // لمسة شاردة تصل مع عودة الكاميرا لا تُرسل الطلب: نتجاهل اللمس في أول ثانيتين من ظهور الورقة
+    _arm = Timer(const Duration(milliseconds: 2000), () => _armed = true);
   }
 
   @override
@@ -580,11 +567,11 @@ class _SnapSheetState extends State<_SnapSheet> {
               for (final c in widget.crafts)
                 GestureDetector(
                   key: Key('snap_${c['id']}'),
-                  onTap: () => _send(c['id']!),
+                  onTap: _busy != null ? null : () => setState(() => _sel = c['id']),
                   child: Opacity(
                     opacity: _busy != null && _busy != c['id'] ? .4 : 1,
                     child: Container(
-                      decoration: BoxDecoration(color: widget.initialCraft == c['id'] ? cs.primaryContainer : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: cs.primary.withValues(alpha: widget.initialCraft == c['id'] ? 1 : .35), width: widget.initialCraft == c['id'] ? 2.5 : 1.5)),
+                      decoration: BoxDecoration(color: _sel == c['id'] ? cs.primaryContainer : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: cs.primary.withValues(alpha: widget.initialCraft == c['id'] ? 1 : .35), width: widget.initialCraft == c['id'] ? 2.5 : 1.5)),
                       child: _busy == c['id']
                           ? const Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)))
                           : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -597,6 +584,15 @@ class _SnapSheetState extends State<_SnapSheet> {
                 ),
             ],
           ),
+          if (!(widget.initialCraft != null && !_change)) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('snap_send'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+              onPressed: _busy != null || _sel == null ? null : () => _send(_sel!),
+              child: _busy != null ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)) : Text(_sel == null ? 'اختر المهنة ثم أرسل' : 'إرسال', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+            ),
+          ],
           if (_stage != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_stage!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54))),
           if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: TextStyle(color: cs.error, fontSize: 13))),
         ]),
