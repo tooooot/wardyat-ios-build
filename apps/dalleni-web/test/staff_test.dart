@@ -52,10 +52,10 @@ Future<void> goTab(WidgetTester t, String label) async {
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t, 5);
     await openTools(t);
-    await t.scrollUntilVisible(find.widgetWithText(ListTile, label), 300, scrollable: find.descendant(of: find.byKey(const Key('tools_list')), matching: find.byType(Scrollable)).first);
-    await t.ensureVisible(find.widgetWithText(ListTile, label).first);
+    await reveal(t, find.widgetWithText(ListTile, label));
+    await t.ensureVisible(find.widgetWithText(ListTile, label).last);
     await settle(t, 2);
-    await t.tap(find.widgetWithText(ListTile, label).first);
+    await t.tap(find.widgetWithText(ListTile, label).last);
     await settle(t, 5);
   } else {
     await t.tap(nav(label));
@@ -98,9 +98,23 @@ Future<void> openTools(WidgetTester t, {bool expandAll = true}) async {
 
 /// عنصر في «الإعدادات والأدوات» قد يكون تحت حدّ الشاشة: يُجلب ثم يُضغط
 Future<void> tapTool(WidgetTester t, String label) async {
-  await t.ensureVisible(text(label));
+  await reveal(t, text(label));
+  await t.ensureVisible(text(label).last);
   await settle(t, 2);
-  await t.tap(text(label));
+  await t.tap(text(label).last);   // آخر المطابقات: الأداة لا عنوان القسم الذي يحمل الاسم نفسه
+}
+
+/// قائمة الأدوات كسولة: يُمرَّر فيها حتى يُبنى العنصر (نزولاً ثم صعوداً)
+Future<void> reveal(WidgetTester t, Finder f) async {
+  final list = find.byKey(const Key('tools_list'));
+  for (final dy in [-400.0, 400.0]) {
+    for (var i = 0; i < 25 && f.evaluate().isEmpty; i++) { await t.drag(list, Offset(0, dy)); await settle(t, 3); }
+  }
+}
+
+Future<bool> hasTool(WidgetTester t, String label) async {
+  await reveal(t, text(label));
+  return text(label).evaluate().isNotEmpty;
 }
 
 Finder nav(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
@@ -1047,7 +1061,7 @@ void teamTests() {
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
     await openTools(t);
-    await t.scrollUntilVisible(text('الفريق والأدوار'), 300, scrollable: find.descendant(of: find.byKey(const Key('tools_list')), matching: find.byType(Scrollable)).first);
+    await reveal(t, text('الفريق والأدوار'));
     await tapTool(t, 'الفريق والأدوار');
     await settle(t, 6);
     expect(find.byKey(const Key('owner_boss@gmail.com')), findsOneWidget);
@@ -1132,11 +1146,11 @@ void moreByRoleTests() {
       expect(text('وضع العميل'), findsOneWidget, reason: role);
       expect(text('تسجيل الخروج'), findsOneWidget, reason: role);
       await openTools(t);
-      expect(text('غرفة التوسع').evaluate().isNotEmpty, sees, reason: role);
-      expect(text('المواد الإعلانية').evaluate().isNotEmpty, sees, reason: role);
-      expect(text('العملاء حسب المنطقة'), findsOneWidget, reason: role);
-      expect(text('الفريق والأدوار').evaluate().isNotEmpty, role == 'owner', reason: role);
-      expect(text('المالية').evaluate().isNotEmpty, sees, reason: role);
+      expect(await hasTool(t, 'غرفة التوسع'), sees, reason: role);
+      expect(await hasTool(t, 'المواد الإعلانية'), sees, reason: role);
+      expect(await hasTool(t, 'العملاء حسب المنطقة'), true, reason: role);
+      expect(await hasTool(t, 'الفريق والأدوار'), role == 'owner', reason: role);
+      expect(await hasTool(t, 'المالية'), sees, reason: role);
       await closeApp(t);
     }
   });
@@ -1181,7 +1195,7 @@ void adsTests() {
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
     await openTools(t);
-    await t.scrollUntilVisible(text('المواد الإعلانية'), 300, scrollable: find.descendant(of: find.byKey(const Key('tools_list')), matching: find.byType(Scrollable)).first);
+    await reveal(t, text('المواد الإعلانية'));
     await tapTool(t, 'المواد الإعلانية');
     await settle(t, 6);
 
