@@ -496,12 +496,27 @@ class _SnapSheetState extends State<_SnapSheet> {
   late final _desc = TextEditingController(text: widget.initialText ?? '');
   String? _busy, _err, _stage;
   bool _change = false;
-  final _opened = DateTime.now();
+  bool _armed = false;
+  Timer? _arm;
+
+  @override
+  void initState() {
+    super.initState();
+    // لمسة شاردة تصل مع عودة الكاميرا لا تُرسل الطلب: نتجاهل اللمس في أول 1.2 ثانية من ظهور الورقة
+    _arm = Timer(const Duration(milliseconds: 1200), () => _armed = true);
+  }
+
+  @override
+  void dispose() {
+    _arm?.cancel();
+    _phone.dispose();
+    _desc.dispose();
+    super.dispose();
+  }
 
   Future<void> _send(String craft) async {
     if (_busy != null) return;
-    // لمسة شاردة تصل مع عودة الكاميرا لا تُرسل الطلب: نتجاهل أي لمس في أول ثانية من ظهور الورقة
-    if (DateTime.now().difference(_opened) < const Duration(milliseconds: 1200)) return;
+    if (!_armed) return;
     final needPhone = session.user?['hasPhone'] != true;
     if (needPhone && _phone.text.trim().isEmpty) { setState(() => _err = 'أضف رقم جوالك ليتواصل معك الفني'); return; }
     setState(() { _busy = craft; _err = null; _stage = widget.video ? 'جارٍ رفع الفيديو…' : 'جارٍ إرسال الطلب…'; });
