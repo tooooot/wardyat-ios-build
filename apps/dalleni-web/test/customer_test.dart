@@ -239,7 +239,7 @@ void main() {
     await t.tap(find.byKey(const Key('logout')));
     await settle(t, 10);
     expect(session.loggedIn, false);
-    expect(text('المتابعة بحساب Google'), findsOneWidget);
+    expect(find.byKey(const Key('snap')), findsOneWidget);                    // الزائر يعود للرئيسية المفتوحة
     await closeApp(t);
   });
 
@@ -377,7 +377,7 @@ void deleteTests() {
     await settle(t, 3);
     await t.tap(find.byKey(const Key('delete_confirm')));
     await settle(t, 8);
-    expect(find.byKey(const Key('brand_logo')), findsOneWidget);                 // رجع لشاشة الدخول
+    expect(find.byKey(const Key('snap')), findsOneWidget);                        // رجع زائراً للرئيسية
     await closeApp(t);
   });
 }

@@ -18,7 +18,7 @@ void main() {
   testWidgets('الدخول: زرّا Google وApple يظهران عند تفعيلهما، ودخول التجربة مخفي', (t) async {
     await setupApp(t);
     server.json('GET', '/api/auth/providers', {'providers': ['google', 'apple'], 'dev': false});
-    await openApp(t);
+    await openLogin(t);
     expect(text('المتابعة بحساب Google'), findsOneWidget);
     expect(text('المتابعة بحساب Apple'), findsOneWidget);
     expect(text('دخول التجربة'), findsNothing);
@@ -30,7 +30,7 @@ void main() {
     await setupApp(t);
     server.json('GET', '/api/auth/providers', {'providers': ['google', 'apple'], 'dev': false, 'review': true});
     server.json('POST', '/api/auth/otp', {'ok': true});
-    await openApp(t);
+    await openLogin(t);
     expect(text('دخول الحساب التجريبي (للمراجعة)'), findsOneWidget);
     expect(text('دخول التجربة (للمطوّر)'), findsNothing);
     await t.enterText(find.byType(TextField).first, '966500009911');
@@ -43,7 +43,7 @@ void main() {
   testWidgets('الدخول: بلا مزوّدين ولا وضع تجربة تظهر رسالة التجهيز لا شاشة فارغة', (t) async {
     await setupApp(t);
     server.json('GET', '/api/auth/providers', {'providers': [], 'dev': false});
-    await openApp(t);
+    await openLogin(t);
     expect(text('جارٍ تجهيز تسجيل الدخول'), findsOneWidget);
     expect(text('المتابعة بحساب Google'), findsNothing);
     await closeApp(t);
@@ -55,7 +55,7 @@ void main() {
     server.json('GET', '/api/auth/providers', {'providers': [], 'dev': true});
     server.json('POST', '/api/auth/otp', {'ok': true, 'devCode': '4821'});
     server.json('POST', '/api/auth/verify', {'token': 'tok-1', 'user': {'id': 'u1'}});
-    await openApp(t);
+    await openLogin(t);
     await t.enterText(find.byType(TextField).first, '0500000001');
     await t.tap(text('أرسل الرمز'));
     await settle(t);
@@ -77,7 +77,7 @@ void main() {
     server.json('GET', '/api/auth/providers', {'providers': [], 'dev': true});
     server.json('POST', '/api/auth/otp', {'ok': true, 'devCode': '1111'});
     server.json('POST', '/api/auth/verify', {'error': 'الرمز غير صحيح'}, status: 400);
-    await openApp(t);
+    await openLogin(t);
     await t.enterText(find.byType(TextField).first, '0500000001');
     await t.tap(text('أرسل الرمز'));
     await settle(t);
@@ -95,7 +95,7 @@ void main() {
     server.json('GET', '/api/auth/providers', {'providers': [], 'dev': true});
     server.json('POST', '/api/auth/otp', {'ok': true, 'devCode': '2222'});
     server.json('POST', '/api/auth/verify', {'token': 'tok-w', 'user': {'id': 'u1'}});
-    await openApp(t);
+    await openLogin(t);
     await t.tap(text('أنا فني'));
     await t.pump();
     await t.enterText(find.byType(TextField).first, '0500000002');
@@ -116,7 +116,7 @@ void main() {
     server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
     server.json('POST', '/api/auth/start', {'url': 'https://accounts.google.com/o/oauth2/v2/auth?x=1', 'handoff': 'h1'});
     server.on('GET', '/api/auth/poll', (_) => ++polls < 2 ? {'status': 'pending'} : {'status': 'ok', 'token': 'tok-g'});
-    await openApp(t);
+    await openLogin(t);
     await t.tap(text('المتابعة بحساب Google'));
     await t.pump(const Duration(milliseconds: 300));
     expect(launched.single, startsWith('https://accounts.google.com'));
@@ -134,7 +134,7 @@ void main() {
     await setupApp(t, launcherWorks: false);
     server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
     server.json('POST', '/api/auth/start', {'url': 'https://accounts.google.com/x', 'handoff': 'h1'});
-    await openApp(t);
+    await openLogin(t);
     await t.tap(text('المتابعة بحساب Google'));
     await settle(t);
     expect(text('تعذّر فتح المتصفح'), findsOneWidget);
@@ -146,7 +146,7 @@ void main() {
     await setupApp(t);
     server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
     server.json('POST', '/api/auth/start', {'error': 'مزوّد غير مفعّل'}, status: 400);
-    await openApp(t);
+    await openLogin(t);
     await t.tap(text('المتابعة بحساب Google'));
     await settle(t);
     expect(text('مزوّد غير مفعّل'), findsOneWidget);
@@ -158,7 +158,7 @@ void main() {
     routesAfterLogin(worker: true);
     server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
     server.json('GET', '/api/auth/poll', {'status': 'ok', 'token': 'tok-r'});
-    await openApp(t);
+    await openLogin(t);
     await settle(t, 12);
     expect(session.loggedIn, true);
     expect(session.workerMode, true);
@@ -170,7 +170,7 @@ void main() {
     await setupApp(t, prefs: {'pending_h': 'old'});
     server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
     server.json('GET', '/api/auth/poll', {'status': 'unknown'});
-    await openApp(t);
+    await openLogin(t);
     await settle(t);
     expect(session.loggedIn, false);
     expect(text('المتابعة بحساب Google'), findsOneWidget);
@@ -193,7 +193,7 @@ void offlineTests() {
     server.json('GET', '/api/requests/active', {'request': null});
     session.loading = true;
     session.boot();                                                 // كما يفعل main()
-    await openApp(t);
+    await openLogin(t);
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(milliseconds: 100));
     await settle(t, 6);
@@ -220,7 +220,28 @@ void introTests() {
     expect(find.text('اتفق على السعر قبل العمل'), findsOneWidget);
     await t.tap(find.byKey(const Key('intro_skip')));
     await settle(t, 3);
-    expect(find.byKey(const Key('brand_logo')), findsOneWidget);
+    expect(find.byKey(const Key('snap')), findsOneWidget);                      // بعد التعريف: الرئيسية مفتوحة للزائر
+    expect(find.byKey(const Key('brand_logo')), findsNothing);
+    await closeApp(t);
+  });
+
+  testWidgets('زائر: يتصفح الرئيسية والأسعار بلا حساب، و«طلباتي» تفتح الدخول، والإرسال يطلب الدخول', (t) async {
+    await setupApp(t);
+    server.json('GET', '/api/coverage', coverage());
+    server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
+    await openApp(t);
+    expect(find.byKey(const Key('snap')), findsOneWidget);
+    expect(find.byKey(const Key('brand_logo')), findsNothing);
+    await t.tap(find.byKey(const Key('nav_prices')));
+    await settle(t);
+    expect(find.byKey(const Key('nav_prices')), findsOneWidget);
+    await t.tap(find.byKey(const Key('nav_orders')));
+    await settle(t);
+    expect(text('المتابعة بحساب Google'), findsOneWidget);
+    await t.tap(find.byKey(const Key('login_close')));
+    await settle(t);
+    expect(find.byKey(const Key('nav_home')), findsOneWidget);
+    expect(server.where('POST', '/api/requests'), isEmpty);
     await closeApp(t);
   });
 }

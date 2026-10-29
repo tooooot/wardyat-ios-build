@@ -110,6 +110,13 @@ Future<void> openApp(WidgetTester tester) async {
   await settle(tester);
 }
 
+/// الزائر يرى الرئيسية؛ الدخول يُفتح من «طلباتي»
+Future<void> openLogin(WidgetTester tester) async {
+  await openApp(tester);
+  await tester.tap(find.byKey(const Key('nav_orders')));
+  await settle(tester);
+}
+
 Future<void> settle(WidgetTester tester, [int frames = 16]) async {
   for (var i = 0; i < frames; i++) { await tester.pump(const Duration(milliseconds: 120)); }
 }
