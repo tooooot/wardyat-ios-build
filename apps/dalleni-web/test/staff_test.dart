@@ -89,8 +89,10 @@ Future<void> openTools(WidgetTester t, {bool expandAll = true}) async {
   for (final k in keys) {
     final head = find.descendant(of: find.byKey(k), matching: find.byType(ListTile)).first;
     await t.ensureVisible(head);
+    await settle(t, 3);
+    await t.ensureVisible(head);
     await t.tap(head);
-    await settle(t, 2);
+    await settle(t, 6);
   }
 }
 
