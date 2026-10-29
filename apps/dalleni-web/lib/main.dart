@@ -90,7 +90,7 @@ class DalleniApp extends StatelessWidget {
           builder: (_, _) {
             if (session.loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
             if (session.offline) return Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.wifi_off, size: 56, color: Colors.black38), const SizedBox(height: 12), const Text('تعذّر الاتصال بالخادم. تحقق من الإنترنت.'), const SizedBox(height: 16), FilledButton(key: const Key('retry'), style: FilledButton.styleFrom(minimumSize: const Size(160, 52)), onPressed: session.retry, child: const Text('إعادة المحاولة'))])));
-            if (!session.loggedIn) return const IntroGate(child: LoginScreen());
+            if (!session.loggedIn) return const IntroGate(child: CustomerShell());   // زائر: تصفح مفتوح، ويُطلب الدخول عند الطلب فقط (App Store 5.1.1)
             if (session.staffMode && session.isStaff) return const TourGate(role: 'staff', child: StaffHome());
             return session.workerMode ? const TourGate(role: 'worker', child: WorkerHome()) : const TourGate(role: 'customer', child: CustomerShell());
           },

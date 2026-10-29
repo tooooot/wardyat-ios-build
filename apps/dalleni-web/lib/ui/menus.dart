@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'login.dart' show needLogin;
 import 'chat.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
@@ -25,7 +26,10 @@ class ProfileButton extends StatelessWidget {
       key: const Key('open_account'),
       tooltip: 'حسابي',
       padding: EdgeInsets.zero,
-      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountScreen(extra: extra, onEditWorker: onEditWorker))),
+      onPressed: () async {
+        if (!await needLogin(context)) return;
+        if (context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountScreen(extra: extra, onEditWorker: onEditWorker)));
+      },
       icon: Avatar(photo: w?['photo'], name: name, size: 34, craft: w?['craft']),
     );
   }

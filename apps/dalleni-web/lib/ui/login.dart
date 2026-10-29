@@ -211,3 +211,42 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     );
   }
 }
+
+
+/// تسجيل الدخول عند الحاجة فقط (الطلب أو الطلبات أو الحساب): التصفح مفتوح للزائر. يعيد true إن صار مسجّلاً.
+Future<bool> needLogin(BuildContext context) async {
+  if (session.loggedIn) return true;
+  await Navigator.of(context).push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => const _LoginPage()));
+  return session.loggedIn;
+}
+
+class _LoginPage extends StatefulWidget {
+  const _LoginPage();
+
+  @override
+  State<_LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<_LoginPage> {
+  @override
+  void initState() {
+    super.initState();
+    session.addListener(_done);
+  }
+
+  void _done() {
+    if (session.loggedIn && mounted) Navigator.of(context).maybePop();
+  }
+
+  @override
+  void dispose() {
+    session.removeListener(_done);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        const LoginScreen(),
+        PositionedDirectional(top: 0, start: 4, child: SafeArea(child: IconButton(key: const Key('login_close'), tooltip: 'إغلاق', icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).maybePop()))),
+      ]);
+}

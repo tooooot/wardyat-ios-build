@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'login.dart' show needLogin;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
@@ -378,6 +379,8 @@ class _RequestFormState extends State<_RequestForm> {
 
   Future<void> _send() async {
     if (_sel.isEmpty) return;
+    if (!await needLogin(context)) return;
+    if (!mounted) return;
     setState(() { _busy = true; _err = null; });
     try {
       final items = await Catalog.of(widget.craft);
@@ -504,6 +507,8 @@ class _SnapSheetState extends State<_SnapSheet> {
   Future<void> _send(String craft) async {
     if (_busy != null) return;
     if (!_armed) return;
+    if (!await needLogin(context)) return;   // الزائر يتصفح بحرية، ويسجّل دخوله عند الإرسال فقط
+    if (!mounted) return;
     final needPhone = session.user?['hasPhone'] != true;
     if (needPhone && _phone.text.trim().isEmpty) { setState(() => _err = 'أضف رقم جوالك ليتواصل معك الفني'); return; }
     setState(() { _busy = craft; _err = null; _stage = widget.video ? 'جارٍ رفع الفيديو…' : 'جارٍ إرسال الطلب…'; });

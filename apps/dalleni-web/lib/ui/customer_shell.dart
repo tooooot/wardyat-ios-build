@@ -9,6 +9,7 @@ import 'prices_tab.dart';
 import 'widgets.dart';
 import 'account.dart';
 import 'chat.dart';
+import 'login.dart' show needLogin;
 
 /// هيكل العميل: شريط سفلي بمهمتين (الرئيسية • طلباتي)، والبروفايل والنقاط الثلاث في أعلى كل شاشة
 class CustomerShell extends StatefulWidget {
@@ -63,7 +64,10 @@ class _CustomerShellState extends State<CustomerShell> {
         if (i == 1) const OrdersTab() else const SizedBox.shrink(),
         if (i == 2) PricesTab(onOrder: () => customerTab.value = 0) else const SizedBox.shrink(),
       ]),
-      bottomNavigationBar: CustomerNavBar(index: i, onTap: (v) => customerTab.value = v),
+      bottomNavigationBar: CustomerNavBar(index: i, onTap: (v) async {
+        if (v == 1 && !await needLogin(context)) return;   // «طلباتي» تحتاج حساباً؛ الباقي مفتوح للزائر
+        customerTab.value = v;
+      }),
     );
   }
 }
