@@ -1,0 +1,77 @@
+// شاشة «اليوم»: ما ينتظر إجراءً من صاحب الدور الآن. كل عدّاد يُحسب من حالة البيانات لا من الفتح،
+// فلا يزول إلا حين يُنفَّذ الإجراء نفسه (لا «تجاهل» ولا «قرأت»)، حتى تأجيل التنبيهات لا يخفيه.
+const store = require('./store');
+const alerts = require('./alerts');
+const finance = require('./finance');
+const tickets = require('./tickets');
+const journeys = require('./journeys');
+const marketing = require('./marketing');
+const cfg = require('./config');
+
+const REQ_KINDS = ['stuck', 'recruit', 'noaccept', 'idle', 'late', 'lost'];
+
+function compute(admin, { inScope, userInScope }) {
+  const d = store.data(); const role = admin.role; const owner = role === 'owner';
+  const cards = [];
+  const card = (key, icon, title, n, go, sev, tops = []) => { if (n > 0) cards.push({ key, icon, title, count: n, go, sev, tops: tops.slice(0, 3) }); };
+  const reqOk = (a) => owner || (a.requestId && inScope(admin, d.requests[a.requestId]));
+
+  if (owner || role === 'area') {
+    const al = alerts.compute({ ignoreSnooze: true }).filter((a) => (a.requestId || owner) && (!a.requestId || reqOk(a)));
+    const stuck = al.filter((a) => REQ_KINDS.includes(a.kind));
+    card('stuck', 'assignment_late', 'طلبات تحتاج تدخلك', stuck.length, owner ? 'alerts' : 'requests', stuck.some((a) => a.sev === 'critical') ? 'critical' : 'warn', stuck.map((a) => a.title));
+    const disp = al.filter((a) => a.kind === 'dispute');
+    card('dispute', 'gavel', 'نزاعات مفتوحة', disp.length, owner ? 'alerts' : 'requests', 'critical', disp.map((a) => a.detail || a.title));
+    const sup = Object.values(d.support || {}).filter((t) => t.unread > 0 && (owner ? (!t.partnerId || Date.now() - t.at > 2 * 3600e3) : userInScope(admin, t.userId)));
+    card('support', 'forum', 'رسائل عملاء تنتظر ردّك', sup.length, 'support', 'warn', sup.map((t) => t.name));
+    const tk = Object.values(tickets.all()).filter((t) => t.status === 'open_admin' && (owner || inScope(admin, d.requests[t.requestId])));
+    card('tickets', 'flag', 'بلاغات تنتظر قرارك', tk.length, 'tickets', 'warn', tk.map((t) => t.text || 'بلاغ'));
+  }
+  if (owner) {
+    const al = alerts.compute({ ignoreSnooze: true });
+    const pay = (finance.report().pendingPayments || []);
+    card('payments', 'payments', 'حوالات تنتظر تأكيدك', pay.length, 'finance', 'critical', pay.map((p) => `${p.amount || ''} ريال`));
+    const owed = Object.values(tickets.all()).filter((t) => t.compensation && t.compensation.status === 'owed');
+    card('comp', 'volunteer_activism', 'تعويضات تنتظر الصرف', owed.length, 'finance', 'warn', owed.map((t) => `${t.compensation.amount} ريال`));
+    const ids = Object.values(d.workers).filter((x) => x.idStatus === 'pending');
+    card('identities', 'badge', 'هويات تنتظر مراجعتك', ids.length, 'identities', 'warn', ids.map((x) => x.name));
+    const pend = Object.values(d.workers).filter((w) => !w.verified && w.source === 'join');
+    card('workers', 'engineering', 'فنيون ينتظرون التوثيق', pend.length, 'workers', 'warn', pend.map((w) => w.name));
+    const veh = al.filter((a) => a.kind === 'vehicle');
+    card('vehicles', 'directions_car', 'سيارات تنتظر الاعتماد', veh.length, 'vehicles', 'info', veh.map((a) => a.title));
+    const shops = al.filter((a) => a.kind === 'shopreg');
+    card('shops', 'storefront', 'محلات سجّلت وتنتظر تعيينك', shops.length, 'shops', 'warn', shops.map((a) => a.title));
+    const q = d.outbox.filter((o) => o.manual && !o.manualSent && d.requests[o.requestId] && !d.requests[o.requestId].test && ['searching', 'open'].includes(d.requests[o.requestId].status));
+    card('manual', 'chat', 'رسائل واتساب تنتظر إرسالك', q.length, 'dispatch', 'critical', []);
+    const cv = Object.values(d.convos || {}).filter((c) => c.needsHuman);
+    card('convos', 'support_agent', 'محادثات تحتاج تدخلاً', cv.length, 'convos', 'warn', cv.map((c) => c.name || c.phone));
+    const nom = Object.values(journeys.contacts()).filter((c) => c.nominated && !c.nominated.approvedAt);
+    card('nominees', 'how_to_reg', 'مرشحون ينتظرون اعتمادك', nom.length, 'journeys', 'warn', nom.map((c) => c.name));
+    const mk = marketing.view({ adsDir: process.env.ADS_DIR || '/ads-in', baseUrl: cfg.baseUrl });
+    if (!mk.started) { if (mk.items.some((i) => i.ready)) card('post', 'campaign', 'خطة المحتوى جاهزة: ابدأها', 1, 'posts', 'info', ['اليوم الأول: تجنيد الفنيين']); }
+    else card('post', 'campaign', 'منشورات تنتظر نشرك', mk.pending, 'posts', 'warn', mk.tops);
+    if (mk.started && mk.ahead <= 2) card('weekvideos', 'movie', 'ولّد فيديوهات الأسبوع القادم', 1, 'posts', 'warn', [mk.ahead ? `مواد الخطة تنتهي بعد ${mk.ahead} يوم` : 'مواد الخطة انتهت']);
+    if (mk.started) card('postlate', 'alarm', 'المسوّق لم ينشر', mk.late, 'posts', 'critical', mk.lateTops);
+    const sys = al.filter((a) => a.kind === 'system');
+    card('system', 'dns', 'تنبيه نظام', sys.length, 'alerts', 'critical', sys.map((a) => a.title));
+  }
+  if (role === 'area') {
+    const mk = marketing.view({ adsDir: process.env.ADS_DIR || '/ads-in', baseUrl: cfg.baseUrl });
+    if (mk.started) card('post', 'campaign', 'منشورات تنتظر نشرك اليوم', mk.pending, 'posts', mk.late ? 'critical' : 'warn', mk.tops);
+    const act = Object.values(journeys.contacts()).filter((c) => c.by && c.by.role === 'area' && c.by.name === (admin.name || ''))
+      .map((c) => journeys.view(c)).filter((c) => !c.done && c.current && c.current.kind !== 'confirm' && !(c.current.kind === 'nominate' && c.nominated));
+    card('field', 'phone_in_talk', 'مرشحون ينتظرون خطوتك', act.length, 'journeys', 'warn', act.map((c) => c.name));
+  }
+  if (role === 'finance') {
+    const f = finance.report();
+    const pay = f.pendingPayments || [];
+    card('payments', 'payments', 'حوالات تنتظر تأكيدك', pay.length, 'finance', 'critical', pay.map((p) => `${p.amount || ''} ريال`));
+    const owed = Object.values(tickets.all()).filter((t) => t.compensation && t.compensation.status === 'owed');
+    card('comp', 'volunteer_activism', 'تعويضات تنتظر الصرف', owed.length, 'finance', 'warn', owed.map((t) => `${t.compensation.amount} ريال`));
+  }
+  const rank = { critical: 0, warn: 1, info: 2 };
+  cards.sort((a, b) => rank[a.sev] - rank[b.sev] || b.count - a.count);
+  return { cards, total: cards.reduce((n, c) => n + c.count, 0) };
+}
+
+module.exports = { compute };

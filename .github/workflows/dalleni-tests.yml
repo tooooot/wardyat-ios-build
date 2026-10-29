@@ -1,0 +1,40 @@
+name: اختبارات معلم (الخادم + التطبيق)
+
+# كل اختبارات معلم تعمل هنا لا على السيرفر. لا أسرار ولا نشر.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/dalleni-server/**'
+      - 'apps/dalleni-web/**'
+      - '.github/workflows/dalleni-tests.yml'
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/dalleni-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --test test/
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/dalleni-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test

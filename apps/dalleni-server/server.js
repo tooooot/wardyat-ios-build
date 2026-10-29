@@ -1,0 +1,2344 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { URL } = require('url');
+const cfg = require('./lib/config');
+const store = require('./lib/store');
+const { km, approx, normPhone } = require('./lib/geo');
+const control = require('./lib/control');
+const finance = require('./lib/finance');
+const account = require('./lib/account');
+const engine = require('./lib/engine');
+const pages = require('./lib/pages');
+const marketing = require('./lib/marketing');
+const oauth = require('./lib/oauth');
+const alerts = require('./lib/alerts');
+const actions = require('./lib/actions');
+const places = require('./lib/places');
+const expansion = require('./lib/expansion');
+const aisort = require('./lib/aisort');
+const tickets = require('./lib/tickets');
+const agent = require('./lib/agent');
+const partners = require('./lib/partners');
+const mediation = require('./lib/mediation');
+const journeys = require('./lib/journeys');
+const learn = require('./lib/learn');
+const investors = require('./lib/investors');
+const merchants = require('./lib/merchants');
+const districts = require('./lib/districts');
+const ads = require('./lib/ads');
+const ADS_DIR = () => process.env.ADS_DIR || '/ads-in';   // مجلد رفع مصنع الصور (للقراءة فقط)
+const messenger = require('./lib/messenger');
+const rt = require('./lib/realtime');
+const push = require('./lib/push');
+const catalog = require('./lib/catalog');
+const extras = (craft) => (((db().catalogExtra || {})[craft]) || []).filter((x) => x.status === 'approved');
+const catalogAll = () => Object.fromEntries(Object.keys(catalog).map((c) => [c, [...catalog[c], ...extras(c).map(({ id, icon, name, price }) => ({ id, icon, name, price }))]]));
+const svcOf = (craft, id) => catalogAll()[craft] && catalogAll()[craft].find((x) => x.id === id);
+const normName = (t) => String(t || '').replace(/[\u064B-\u0652ـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+function suggestService(craft, body, by) {
+  const name = String(body.name || '').trim().slice(0, 24); const price = num(body.price);
+  if (!name || name.length < 2) return { code: 400, error: 'اكتب اسم الخدمة' };
+  if (price == null || price < 5 || price > 5000) return { code: 400, error: 'السعر بين 5 و5000' };
+  const all = catalogAll()[craft] || []; const ex = ((db().catalogExtra || {})[craft] || []);
+  if ([...all, ...ex.filter((x) => x.status === 'pending')].some((x) => normName(x.name) === normName(name))) return { code: 409, error: 'الخدمة موجودة أو مقترحة بالفعل' };
+  db().catalogExtra = db().catalogExtra || {}; (db().catalogExtra[craft] = db().catalogExtra[craft] || []);
+  const it = { id: `x_${craft}_${store.id('s').slice(-6)}`, icon: String(body.icon || '🛠️').slice(0, 4), name, price: Math.round(price), status: 'pending', by, at: now() };
+  db().catalogExtra[craft].push(it); store.save(); return { ok: true, item: it };
+}
+// سعر الخدمة عند فني معيّن: سعره الخاص إن حدّده وإلا الافتراضي
+// ترتيب السعر: سعر الفني الخاص ← قائمة محله ← وسيط السوق (3 عيّنات فأكثر) ← الافتراضي
+const medianOf = (a) => { const v = a.slice().sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : 0; };
+const marketPrice = (craft, id) => {
+  const vals = [...Object.values(db().workers).map((x) => x.prices && x.prices[id]), ...Object.values(db().partners || {}).map((x) => x.menu && x.menu[id])].map(num).filter((n) => n > 0);
+  return vals.length >= 3 ? medianOf(vals) : 0;
+};
+const priceFor = (w, craft, id) => {
+  const sv = svcOf(craft, id); if (!sv) return 0;
+  if (w && w.prices && num(w.prices[id]) > 0) return num(w.prices[id]);
+  const pt = w && w.partnerId && !w.partnerRemoved ? (db().partners || {})[w.partnerId] : null;
+  if (pt && pt.menu && num(pt.menu[id]) > 0) return num(pt.menu[id]);
+  return marketPrice(craft, id) || sv.price;
+};
+const quoteFor = (r, w) => (r.services || []).reduce((a, id) => a + priceFor(w, r.craft, id), 0);
+const svcCards = (r, w) => (r.services || []).map((id) => { const sv = svcOf(r.craft, id); return sv ? { id, icon: sv.icon, name: sv.name, price: priceFor(w, r.craft, id) } : null; }).filter(Boolean);
+const ROLE_MAP_BOOT = { ops: 'owner', disputes: 'owner', quality: 'owner', support: 'area', marketer: 'area' };
+const STARTED = Date.now();
+const joinHits = {};
+// الكفيل اختياري في المرحلة الأولى؛ REQUIRE_SPONSOR=1 يعيد اشتراطه لاحقاً
+const sponsorRequired = () => process.env.REQUIRE_SPONSOR === '1';
+const clientErrHits = {}; const clientErrs = [];
+
+store.load();
+const db = () => store.data();
+// ترحيل الأدوار القديمة (مدير تشغيل/نزاعات/جودة ← مالك، خدمة عملاء/مسوّق ← مشرف منطقة)
+{ let ch = false; for (const st of Object.values(db().staff || {})) { const r = ROLE_MAP_BOOT[st.role]; if (r) { st.role = r; ch = true; } } if (ch) store.save(); }
+// حسابا المراجعة (عميل + فني) كحسابات اختبار معزولة، يُنشآن عند الإقلاع إن ضُبط REVIEW_PHONES
+function ensureReview() {
+  const [pc, pw] = cfg.reviewPhones; if (!cfg.reviewCode || !pc) return; const d = db();
+  const mk = (phone, role, name) => { let u = Object.values(d.users).find((x) => x.phone === phone); if (!u) { u = { id: store.id('u'), phone, role, name, createdAt: Date.now() }; d.users[u.id] = u; } Object.assign(u, { test: true, reviewer: true, role }); return u; };
+  mk(pc, 'customer', 'حساب مراجعة (عميل)');
+  if (pw) {
+    const wu = mk(pw, 'worker', 'حساب مراجعة (فني)');
+    let w = Object.values(d.workers).find((x) => x.userId === wu.id);
+    if (!w) { w = { id: store.id('w'), userId: wu.id, phone: pw, name: 'فني المراجعة', craft: 'plumbing', slug: 'review-' + Date.now().toString(36), claimed: true, jobs: 0, rating: 0, ratingCount: 0, createdAt: Date.now() }; d.workers[w.id] = w; }
+    Object.assign(w, { test: true, verified: true, online: true, lat: 21.5433, lng: 39.1728, lastSeen: Date.now(), sponsor: { name: 'كفيل المراجعة', phone: '966500009998' } });
+  }
+  store.save();
+}
+ensureReview();
+const now = () => Date.now();
+// حسابات داخلية (المالك والاختبار والمراجعة): طلباتها تجارب لا تدخل مقاييس التجربة الحقيقية
+const internalPhones = () => new Set([...(process.env.INTERNAL_PHONES || '').split(','), ...cfg.reviewPhones].map((x) => String(x || '').trim()).filter(Boolean));
+function isInternalRequest(r) {
+  if (r.test) return true; const d = db(); const u = d.users[r.customerId];
+  return !!(u && (u.test || u.reviewer || internalPhones().has(u.phone)));
+}
+const activeCrafts = () => String(process.env.ACTIVE_CRAFTS || '').split(',').map((x) => x.trim()).filter(Boolean);
+// CLIENT_ACTIVE_ONLY=1: الحرف غير المفتوحة لا تنشئ طلباً بل تُسجَّل في قائمة الاهتمام (بدل مسار التوسع لـ72 ساعة)
+const clientActiveOnly = () => process.env.CLIENT_ACTIVE_ONLY === '1' && activeCrafts().length > 0;
+const CANCEL_REASONS = ['customer', 'price', 'too_slow', 'found_other', 'mistake', 'other'];
+const PUBLIC = path.join(__dirname, 'public');
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.wasm': 'application/wasm',
+  '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json' };
+
+const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
+const html = (res, code, s) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(s); };
+const fail = (res, code, msg) => send(res, code, { error: msg });
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    let over = false;
+    req.on('data', (c) => { size += c.length; if (over) return; if (size > 3e6) { over = true; chunks.length = 0; const e = new Error('too large'); e.big = true; reject(e); } else chunks.push(c); });
+    req.on('end', () => {
+      if (over) return;
+      const raw = Buffer.concat(chunks).toString('utf8');
+      const type = req.headers['content-type'] || '';
+      try {
+        if (type.includes('application/json')) resolve(raw ? JSON.parse(raw) : {});
+        else if (type.includes('x-www-form-urlencoded')) resolve(Object.fromEntries(new URLSearchParams(raw)));
+        else resolve({});
+      } catch (e) { reject(e); }
+    });
+    req.on('error', reject);
+  });
+}
+
+const authUser = (req) => {
+  const h = req.headers.authorization || '';
+  const t = h.startsWith('Bearer ') ? h.slice(7) : '';
+  const uid = t && db().sessions[t];
+  return uid ? db().users[uid] : null;
+};
+const sha = (k) => require('crypto').createHash('sha256').update(String(k)).digest('hex');
+const ROLE_AR = { owner: 'المالك', area: 'مشرف منطقة', finance: 'المالية', ops: 'المالك', disputes: 'المالك', quality: 'المالك', support: 'مشرف منطقة', marketer: 'مشرف منطقة' };
+// الأدوار: مالك، مشرف منطقة، مالية. الأسماء القديمة تُحوَّل تلقائياً (التطبيق المنشور على المتاجر قد يرسلها)
+const ROLE_MAP = { ops: 'owner', disputes: 'owner', quality: 'owner', support: 'area', marketer: 'area' };
+const canonRole = (r) => ROLE_MAP[r] || r;
+const STAFF_ROLES = ['area', 'finance'];
+// صلاحيات الأدوار: [طريقة، نمط المسار]
+const PERMS = {
+  // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
+  area: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets)$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
+  finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|journeys\/[^/]+\/(next|back|later))$/]],
+};
+const cleanDistricts = (a) => [...new Set((Array.isArray(a) ? a : []).map(String))].filter((i) => (db().districts || {})[i]);
+// نطاق مشرف المناطق: يرى ما كان داخل أحيائه فقط (غيره بلا قيد)
+const inScope = (admin, pt) => {
+  if (!admin || admin.role !== 'area') return true;
+  if (!pt || pt.lat == null || pt.lng == null) return false;
+  const dd = districts.nearest(pt); return !!(dd && (admin.districts || []).includes(dd.id));
+};
+// محادثة دعم (عميل أو فني) ضمن نطاق مشرف المنطقة: له طلب أو موقع داخل أحيائه
+const userInScope = (admin, uid) => {
+  if (!admin || admin.role !== 'area') return true;
+  const d0 = db();
+  return Object.values(d0.requests).some((r) => r.customerId === uid && inScope(admin, r)) || Object.values(d0.workers).some((w) => w.userId === uid && inScope(admin, w));
+};
+const OWNER_EMAILS = () => [...new Set([...(process.env.ADMIN_EMAILS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), ...((db().ownerEmails) || [])])];
+const staffByEmail = (em) => Object.values(db().staff || {}).find((x) => x.email && x.email === em);
+function identityFor(em) {
+  if (OWNER_EMAILS().includes(em)) return { role: 'owner', name: 'المالك' };
+  const st = staffByEmail(em); return st ? { role: canonRole(st.role), name: st.name, districts: st.districts || [] } : null;
+}
+function adminRole(req) {
+  const k = req.headers['x-admin-key'];
+  if (k) {
+    if (cfg.adminKey && k === cfg.adminKey) return { role: 'owner', name: 'المالك' };
+    const st = (db().staff || {})[sha(k)];
+    return st ? { role: canonRole(st.role), name: st.name, districts: st.districts || [] } : null;
+  }
+  const bh = req.headers.authorization || '';
+  if (bh.startsWith('Bearer ')) {                                                    // داخل التطبيق: الموظف يدخل بحسابه نفسه
+    const uid = db().sessions[bh.slice(7)]; const u = uid && db().users[uid];
+    const em = u && u.emailVerified ? String(u.email || '').toLowerCase() : '';
+    const who = em ? identityFor(em) : null;
+    return who ? { ...who, via: 'app', email: em } : null;
+  }
+  const m = (req.headers.cookie || '').match(/(?:^|;\s*)dl_admin=([a-f0-9]{32})/);
+  if (!m || req.headers['x-requested-with'] !== 'dalleni') return null;           // ترويسة مخصصة تمنع CSRF من مواقع أخرى
+  const sess = (db().adminSessions || {})[sha(m[1])];
+  if (!sess || sess.exp < now()) return null;
+  const who = identityFor(sess.email); return who ? { ...who, via: 'google', email: sess.email } : null;   // يُلغى فوراً إن حُذف الموظف
+}
+const roleAllows = (role, method, p) => role === 'owner' || (PERMS[role] || []).some(([m, re]) => m === method && re.test(p));
+const isAdmin = (req) => !!adminRole(req);
+const craftOk = (c) => cfg.crafts.some((x) => x.id === c);
+const AR_DIG = (t) => String(t).replace(/[٠-٩۰-۹]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.includes(c) ? '٠١٢٣٤٥٦٧٨٩'.indexOf(c) : '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٫،,]/g, '.');
+const num = (v) => (typeof v === 'string' ? numRaw(AR_DIG(v)) : numRaw(v));
+const numRaw = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : null);
+const { crypto6, slugify } = require('./lib/core');
+const core = require('./lib/core');
+
+// ---------- حالة العامل + سجلات المدير ----------
+const errors = [];
+const logErr = (e) => { errors.push({ at: Date.now(), msg: String((e && e.message) || e).slice(0, 200) }); if (errors.length > 50) errors.shift(); };
+const audit = (what, extra) => { const a = (db().audit = db().audit || []); a.push({ at: now(), what, ...extra }); if (a.length > 1000) a.splice(0, 200); };
+const ACTIVE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
+const currentJob = (w) => Object.values(db().requests).find((r) => r.assignedWorkerId === w.id && ACTIVE.includes(r.status));
+function workerState(w) {
+  if (currentJob(w)) return 'busy';
+  if (w.online && now() - (w.lastSeen || 0) < 3 * 60 * 1000) return 'free';
+  return 'offline';
+}
+
+// ---------- عرض البيانات ----------
+function workerPublic(w, exact) {
+  const p = exact ? { lat: w.lat, lng: w.lng } : approx({ lat: w.lat, lng: w.lng }, w.id);
+  return { id: w.id, name: w.name, craft: w.craft, rating: w.rating || 0, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0,
+    lat: p.lat, lng: p.lng, slug: w.slug, shopName: w.nominatedBy ? (db().shops[w.nominatedBy] || {}).name : (w.partnerId && db().partners && db().partners[w.partnerId] ? db().partners[w.partnerId].name : null),
+    photo: w.photo || null, verified: !!w.verified, state: workerState(w), lastSeen: w.lastSeen || null };
+}
+
+// الأفضل = أرخص وأسرع وأعلى تقييماً (أوزان 40/30/30). غير المقيَّم يُعامل 3.5 لا صفراً.
+function rankOffers(list) {
+  if (!list.length) return list;
+  const minP = Math.min(...list.map((o) => o.price)); const minE = Math.min(...list.map((o) => o.etaMin));
+  const free = list.filter((o) => o.free).sort((a, b) => a.etaMin - b.etaMin);       // الكشف المجاني أولاً، الأسرع منها أولاً
+  list = list.filter((o) => !o.free);
+  if (!list.length) { free.forEach((o) => { o.score = 100; }); if (free.length > 1) free[0].best = true; return free; }
+  const scored = list.map((o) => {
+    const rt = o.worker && o.worker.ratingCount ? o.worker.rating : 3.5;
+    return { ...o, score: Math.round((0.4 * (minP / o.price) + 0.3 * (minE / o.etaMin) + 0.3 * (rt / 5)) * 100) };
+  }).sort((a, b) => b.score - a.score);
+  const all = [...free.map((o) => ({ ...o, score: 100 })), ...scored];
+  if (all.length > 1) all[0].best = true;
+  return all;
+}
+
+function requestView(r, cust = false) {
+  const d = db();
+  const offers = rankOffers((r.offers || []).map((o) => ({ ...o, worker: d.workers[o.workerId] ? workerPublic(d.workers[o.workerId], false) : null })));
+  const nominated = r.referrals.map((id) => d.referrals[id]).filter((f) => f && f.status === 'nominated' && !f.rejected).map((f) => {
+    const w = d.workers[f.workerId]; const s = d.shops[f.shopId];
+    return { referralId: f.id, workerName: w ? w.name : '', photo: w ? w.photo || null : null, verified: !!(w && w.verified), jobs: w ? w.jobs || 0 : 0, rating: w ? w.rating || 0 : 0, ratingCount: w ? w.ratingCount || 0 : 0,
+      etaMin: f.etaMin, shopName: s ? s.name : '', shopRating: s ? s.rating || 0 : 0 };
+  });
+  const refsAll = (r.referrals || []).map((id) => d.referrals[id]).filter(Boolean);
+  const delivered = d.outbox.filter((o) => o.requestId === r.id && (o.live || o.manualSent || o.queued)).length;
+  const progress = { contacted: refsAll.length, delivered: Math.min(refsAll.length, delivered), windowEndsAt: refsAll.filter((f) => f.status === 'sent').reduce((m, f) => Math.max(m, f.deadlineAt), 0) || null, declined: refsAll.filter((f) => f.status === 'declined').length };
+  const tk = cust ? tickets.forRequest(r.id, 'customer') : null;
+  const out = { ...(tk ? { ticket: tickets.view(tk) } : {}), warrantyJob: !!r.warrantyJob, longWait: !!r.expansion, ...(cust ? {} : { expansion: !!r.expansion, expansionUntil: r.expansion ? r.expansionUntil : null }), progress, photos: (r.photos || []).length, video: !!r.video, id: r.id, craft: r.craft, desc: r.desc, lat: r.lat, lng: r.lng, path: cust && r.path === 'expansion' ? 'waiting' : r.path, status: r.status,
+    createdAt: r.createdAt, deadline: r.deadline, offers, nominated, events: r.events.slice(-12), price: r.price || null,
+    reviewed: !!r.review, searchingShops: r.referrals.length,
+    services: svcCards(r, null), bill: r.bill || null, billNote: r.billNote || null, paidAt: r.paidAt || null, paymentMethod: r.paymentMethod || null, paidAsk: !!(r.status === 'done' && r.paymentMethod === 'cash' && !r.paidAnswer), arrivalCode: cust && ['assigned', 'enroute', 'arrived'].includes(r.status) ? (r.arrivalCode || null) : null, warrantyUntil: r.warrantyUntil || null, warrantyOpen: !!(control.fund().claims.find((c) => c.requestId === r.id && c.status === 'open')), freeInspection: !!(r.assignedWorkerId && r.offers.some((o) => o.workerId === r.assignedWorkerId && o.free)) };
+  if (r.assignedWorkerId) {
+    const w = d.workers[r.assignedWorkerId];
+    if (w) {
+      const wp = workerPublic(w, true);
+      const dist = km(r, w);
+      out.worker = { ...wp, phone: w.phone, distanceKm: Math.round(dist * 10) / 10, etaMin: Math.max(1, Math.round((dist / 30) * 60)),
+        lastSeen: w.lastSeen };
+    }
+  }
+  return out;
+}
+
+// ---------- فيديو المشكلة ----------
+// العميل يرفع المقطع أولاً فيأخذ رمزاً، ثم يُنشئ الطلب بالرمز فيصل الفنيين مع الفيديو. المقاطع في مجلد خاص لا يُخدَّم علناً.
+const VIDEO_MAX = 40e6; const VIDEO_SECRET = () => process.env.VIDEO_SECRET || process.env.ADMIN_KEY || 'dalleni';
+const videoSig = (id, exp) => require('crypto').createHmac('sha256', VIDEO_SECRET()).update(`${id}:${exp}`).digest('hex').slice(0, 32);
+function uploadVideo(req, res) {
+  const user = authUser(req); if (!user) { req.resume(); return fail(res, 401, 'سجّل الدخول أولاً'); }
+  if (Number(req.headers['content-length'] || 0) > VIDEO_MAX) { req.resume(); return fail(res, 413, 'الفيديو كبير، صوّر مقطعاً أقصر'); }
+  const chunks = []; let size = 0; let over = false;
+  req.on('data', (c) => { size += c.length; if (size > VIDEO_MAX) { over = true; chunks.length = 0; } else if (!over) chunks.push(c); });
+  req.on('end', () => {
+    if (over) return fail(res, 413, 'الفيديو كبير، صوّر مقطعاً أقصر');
+    const buf = Buffer.concat(chunks);
+    const kind = buf.length > 1000 && buf.slice(4, 8).toString('latin1') === 'ftyp' ? 'mp4' : (buf.length > 1000 && buf.slice(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) ? 'webm' : null);
+    if (!kind) return fail(res, 400, 'ملف فيديو غير صالح');
+    const dir = dataDir('videos');
+    for (const f of fs.readdirSync(dir)) if (f.startsWith('up-')) { try { if (Date.now() - fs.statSync(path.join(dir, f)).mtimeMs > 3600e3) fs.unlinkSync(path.join(dir, f)); } catch (_) {} }   // رفع لم يُربط بطلب
+    const token = `${user.id}-${require('crypto').randomBytes(8).toString('hex')}`;
+    fs.writeFileSync(path.join(dir, `up-${token}.${kind}`), buf);
+    return send(res, 200, { token, size: buf.length });
+  });
+}
+function attachVideo(r, user, token) {
+  if (!/^[A-Za-z0-9_]+-[a-f0-9]{16}$/.test(String(token || '')) || !String(token).startsWith(user.id + '-')) return;
+  const dir = dataDir('videos');
+  for (const kind of ['mp4', 'webm']) {
+    const src = path.join(dir, `up-${token}.${kind}`);
+    if (!fs.existsSync(src)) continue;
+    const file = `rv-${r.id}.${kind}`; fs.renameSync(src, path.join(dir, file));
+    r.video = { file, kind, size: fs.statSync(path.join(dir, file)).size, at: now() }; return;
+  }
+}
+function streamVideo(req, res, url, id) {
+  const exp = Number(url.searchParams.get('e')); const sig = String(url.searchParams.get('s') || '');
+  const good = videoSig(id, exp);
+  const same = sig.length === good.length && require('crypto').timingSafeEqual(Buffer.from(sig), Buffer.from(good));
+  if (!same || !(exp > Date.now())) { res.writeHead(403); return res.end(); }
+  const r = db().requests[id]; if (!r || !r.video) { res.writeHead(404); return res.end(); }
+  const file = path.join(dataDir('videos'), path.basename(r.video.file)); if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  const total = fs.statSync(file).size; const type = r.video.kind === 'webm' ? 'video/webm' : 'video/mp4';
+  const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (rg && (rg[1] || rg[2])) {
+    let a = rg[1] === '' ? total - Number(rg[2]) : Number(rg[1]); let b = rg[1] === '' || rg[2] === '' ? total - 1 : Number(rg[2]);
+    a = Math.max(0, a); b = Math.min(total - 1, b);
+    if (a > b) { res.writeHead(416, { 'content-range': `bytes */${total}` }); return res.end(); }
+    res.writeHead(206, { 'content-type': type, 'content-range': `bytes ${a}-${b}/${total}`, 'content-length': b - a + 1, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=600' });
+    return fs.createReadStream(file, { start: a, end: b }).pipe(res);
+  }
+  res.writeHead(200, { 'content-type': type, 'content-length': total, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=600' });
+  fs.createReadStream(file).pipe(res);
+}
+// من يرى مرفقات الطلب: صاحبه، والفني المقبول، والفنيون الموثّقون من نفس الحرفة ما دام مفتوحاً
+function canSeeRequestMedia(user, r) {
+  const wk = Object.values(db().workers).find((x) => x.userId === user.id);
+  return !!r && (r.customerId === user.id || !!(wk && wk.verified && (r.assignedWorkerId === wk.id || (r.craft === wk.craft && r.status === 'open'))));
+}
+
+// ---------- مسارات API ----------
+async function api(req, res, url) {
+  const p = url.pathname; const m = req.method;
+  if (p === '/api/upload/video' && m === 'POST') return uploadVideo(req, res);
+  { const vm = p.match(/^\/api\/v\/([^/]+)$/); if (vm && m === 'GET') return streamVideo(req, res, url, vm[1]); }
+  let body = {};
+  if (m === 'POST') { try { body = await readBody(req); } catch (e) { return fail(res, e.big ? 413 : 400, e.big ? 'الطلب كبير جداً' : 'bad body'); } }
+
+  { const iq = p.match(/^\/api\/inv\/([a-f0-9]{32})$/);
+    if (iq && m === 'GET') { const x = Object.values(investors.map()).find((i) => i.token === iq[1]); return x ? send(res, 200, investors.view(x)) : send(res, 404, { error: 'الرابط غير صالح' }); } }
+  if (p === '/api/learn/done' && m === 'POST') return send(res, 200, journeys.completeCourse(body.token, body.course, body.answers));
+  if (p === '/api/client-error' && m === 'POST') {
+    // سجل أعطال التطبيق من أجهزة المستخدمين (لتشخيص ما لا نراه: اختفاء أزرار، فقدان سياق الرسم...). محدود لكل جهاز، ويُحفظ آخر 80 فقط
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const hits = (clientErrHits[ip] = (clientErrHits[ip] || []).filter((t) => now() - t < 3600e3));
+    if (hits.length >= 20) return send(res, 200, { ok: true });
+    hits.push(now());
+    clientErrs.push({ at: now(), kind: String(body.kind || '').slice(0, 20), text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400), page: String(body.page || '').slice(0, 80), ua: String(req.headers['user-agent'] || '').slice(0, 160) });
+    if (clientErrs.length > 80) clientErrs.shift();
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/join/shop' && m === 'GET') {   // أي محل سيكون العامل تحته؟ (للمعاينة في صفحة التسجيل)
+    const pl = partners.placeFor({ craft: url.searchParams.get('craft') || '', lat: num(url.searchParams.get('lat')), lng: num(url.searchParams.get('lng')) });
+    return send(res, 200, { shop: pl ? { name: pl.name, km: pl.km, district: pl.district } : null });
+  }
+  if (p === '/api/join' && m === 'POST') {
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const hits = (joinHits[ip] = (joinHits[ip] || []).filter((t) => now() - t < 3600e3));
+    if (hits.length >= Number(process.env.JOIN_LIMIT || 6)) return fail(res, 429, 'محاولات كثيرة، حاول بعد قليل');
+    hits.push(now());
+    const ph = normPhone(body.phone); const name = String(body.name || '').trim().slice(0, 60);
+    const lat = num(body.lat); const lng = num(body.lng);
+    if (!ph || !name || !craftOk(body.craft) || lat == null || lng == null) return fail(res, 400, 'تحقق من الاسم والجوال والحرفة والموقع');
+    if (lat < 15 || lat > 33 || lng < 34 || lng > 56) return fail(res, 400, 'الموقع خارج نطاق الخدمة');
+    let w = Object.values(db().workers).find((x) => x.phone === ph);
+    if (w && w.claimed) return fail(res, 409, 'هذا الرقم مسجّل بالفعل، افتح التطبيق وسجّل الدخول');
+    if (!w) {
+      w = { id: store.id('w'), phone: ph, name, craft: body.craft, slug: slugify(name), claimed: false, verified: false, online: false, jobs: 0, rating: 0, ratingCount: 0,
+        inviteToken: store.token(), inviteCode: crypto6(), source: 'join', createdAt: now() };
+      db().workers[w.id] = w;
+    }
+    const isNew = !w.welcomed;
+    const pt = body.partner ? partners.byCode(body.partner) : null;
+    if (!pt && !partners.hasSponsor(w) && (sponsorRequired() || body.sponsorName || body.sponsorPhone)) { const sr = partners.linkSponsor(w, body.sponsorName, body.sponsorPhone, normPhone); if (!sr.ok) return fail(res, 400, sr.error); }
+    if (body.partner && (!pt || pt.status !== 'active')) return fail(res, 400, 'رمز الشريك غير صحيح');
+    if (body.elderPhone && body.mediationConsent !== true) return fail(res, 400, 'أكّد موافقتك على تواصل معلم مع كبير جاليتك عند النزاع');
+    if (body.mediationConsent === true && (body.elderPhone || body.sponsorPhone)) {   // سلطات العامل عند النزاع: بإقرار صريح فقط
+      mediation.setAuthorities(w, { nationality: body.nationality, elderName: body.elderName, elderPhone: body.elderPhone, sponsorName: body.sponsorName, sponsorPhone: body.sponsorPhone }, normPhone); w.mediationConsentAt = now();
+    } else if (body.nationality) w.nationality = mediation.NATIONS.includes(body.nationality) ? body.nationality : 'أخرى';
+    if (pt && !w.partnerId) { w.partnerId = pt.id; w.partnerSince = now(); }
+    let placed = null;
+    if (!pt && !w.partnerId) { placed = partners.placeFor({ craft: body.craft, lat, lng }); if (placed) { w.partnerId = placed.partner.id; w.partnerSince = now(); w.autoPlaced = placed.how; } }
+    Object.assign(w, { name, craft: body.craft, lat, lng, worksFor: String(body.worksFor || '').slice(0, 80) });
+    if (!w.inviteCode) w.inviteCode = crypto6();
+    w.welcomed = true; store.save();
+    if (isNew) { try { agent.onJoin(w); } catch (e) { logErr(e); } }
+    return send(res, 200, { ok: true, code: w.inviteCode, partner: pt ? pt.name : placed ? placed.name : null, shop: placed ? { name: placed.name, km: placed.km, phone: placed.phone, mapsUrl: placed.mapsUrl, district: placed.district } : null });
+  }
+
+  // المحل يضيف عماله مباشرة ويزيل من لا يعمل لديه
+  // إضافة جماعية من جهات الاتصال: كل رقم يمر بنفس فحوص الإضافة الفردية (حد غير المقيَّمين يبقى ساري)
+  const pbk = p.match(/^\/api\/partner\/([a-f0-9]{32})\/workers\/bulk$/);
+  if (pbk && m === 'POST') {
+    const pt = partners.byToken(pbk[1]); if (!pt) return fail(res, 404, 'غير موجود');
+    const items = Array.isArray(body.items) ? body.items.slice(0, 60) : []; if (!items.length) return fail(res, 400, 'لا أسماء');
+    let added = 0; const failed = []; const sent = [];
+    for (const it of items) { const r = partners.addWorker(pt, { name: it.name, phone: it.phone, craft: body.craft }, normPhone); if (r.ok) { added++; sent.push({ id: r.worker.id, name: r.worker.name, wa: `https://wa.me/${r.worker.phone}?text=${encodeURIComponent(partners.inviteText(pt, r.worker))}` }); } else failed.push({ name: String(it.name || '').slice(0, 60), phone: String(it.phone || '').slice(0, 14), error: r.error }); }
+    return send(res, 200, { ok: true, added, sent, failed });
+  }
+  let pw = p.match(/^\/api\/partner\/([a-f0-9]{32})\/workers(?:\/([^/]+)\/remove)?$/);
+  if (pw && m === 'POST') {
+    const pt = partners.byToken(pw[1]); if (!pt) return fail(res, 404, 'غير موجود');
+    if (pw[2]) { const w = db().workers[pw[2]]; if (!w) return fail(res, 404, 'العامل غير موجود'); const r = partners.removeWorker(pt, w); return r.ok ? send(res, 200, { ok: true }) : fail(res, 400, r.error); }
+    const r = partners.addWorker(pt, body, normPhone); if (!r.ok) return fail(res, 400, r.error);
+    return send(res, 200, { ok: true, id: r.worker.id, inviteCode: r.worker.inviteCode, name: r.worker.name, wa: `https://wa.me/${r.worker.phone}?text=${encodeURIComponent(partners.inviteText(pt, r.worker))}` });
+  }
+  let pe = p.match(/^\/api\/partner\/([a-f0-9]{32})\/workers\/([^/]+)\/(edit|pause|resume|invited)$/);
+  if (pe && m === 'POST') {
+    const pt = partners.byToken(pe[1]); if (!pt) return fail(res, 404, 'غير موجود');
+    const w = db().workers[pe[2]]; if (!w || w.partnerId !== pt.id) return fail(res, 404, 'العامل ليس في فريقك');
+    if (pe[3] === 'invited') { w.invitedAt = now(); store.save(); return send(res, 200, { ok: true }); }
+    if (pe[3] === 'pause' || pe[3] === 'resume') { w.paused = pe[3] === 'pause'; if (w.paused) w.online = false; store.save(); return send(res, 200, { ok: true, paused: w.paused }); }
+    const nm = String(body.name || w.name).trim().slice(0, 60); const ph = body.phone ? normPhone(body.phone) : w.phone;
+    if (!nm || !ph) return fail(res, 400, 'بيانات غير صحيحة');
+    if (ph !== w.phone && Object.values(db().workers).some((x) => x.id !== w.id && x.phone === ph)) return fail(res, 409, 'هذا الرقم مسجّل لفني آخر');
+    if (w.claimed && ph !== w.phone) return fail(res, 400, 'لا يمكن تغيير رقم فني فعّل حسابه');
+    if (body.craft && !craftOk(body.craft)) return fail(res, 400, 'حرفة غير صحيحة');
+    Object.assign(w, { name: nm, phone: ph, craft: body.craft || w.craft }); store.save(); return send(res, 200, { ok: true });
+  }
+  const md = p.match(/^\/api\/mediator\/([a-f0-9]{32})\/(cases|answer)$/);
+  if (md) {
+    const me = mediation.byToken(md[1]); if (!me || me.status === 'rejected') return fail(res, 404, 'غير موجود');
+    if (md[2] === 'cases' && m === 'GET') return send(res, 200, { name: me.name, role: me.role, roleName: mediation.ROLE[me.role], status: me.status, outcomes: mediation.OUTCOMES, cases: me.status === 'active' ? mediation.casesFor(me) : [] });
+    if (md[2] === 'answer' && m === 'POST') { const r0 = mediation.answer(me, String(body.id || ''), body); return r0.ok ? send(res, 200, { ok: true }) : fail(res, 400, r0.error); }
+  }
+  let pk = p.match(/^\/api\/partner\/([a-f0-9]{32})\/tickets(?:\/([^/]+)\/resolve)?$/);
+  if (pk) {
+    const pt = partners.byToken(pk[1]); if (!pt) return fail(res, 404, 'غير موجود');
+    if (m === 'GET' && !pk[2]) {
+      const items = Object.values(tickets.all()).filter((t) => t.partnerId === pt.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 60).map((t) => ({ ...tickets.row(t), canResolve: t.status === 'open_supervisor' }));
+      return send(res, 200, { items, team: partners.workersOf(pt).filter((x) => x.verified && x.claimed && !x.paused).map((x) => ({ id: x.id, name: x.name })), slaHours: tickets.SLA() });
+    }
+    if (m === 'POST' && pk[2]) {
+      const r0 = tickets.supervisorResolve(pt, pk[2], body); if (!r0.ok) return fail(res, 400, r0.error);
+      const t = r0.ticket; const q = db().requests[t.requestId]; engine.event(q, 'ticket', r0.amount ? `قرّر المشرف تعويضك ${r0.amount} ريال، وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني الضمان في طريقه إليك بلا كلفة' : 'سيصلحه الفني مجاناً'); store.save(); pushRequest(q);
+      ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني آخر في طريقه إليك بلا أي كلفة' : 'سيصلح الفني المشكلة مجاناً', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
+      if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); ping(w2.userId, { title: 'عمل ضمان جديد', body: 'افتح الطلب وتوجّه للعميل (بلا فاتورة)', data: { type: 'assigned', id: r0.job.id }, tag: 'req-' + r0.job.id, urgent: true }); } }
+      else if (!r0.amount) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: 'إصلاح مجاني مطلوب', body: 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: q.id }, tag: 'wr-' + q.id }); }
+      return send(res, 200, { ok: true, ticket: tickets.row(t), jobId: r0.job ? r0.job.id : null });
+    }
+  }
+  let pm = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(state|live|statement|photo|menu|support|support\/[^/]+|workers\/([^/]+)\/(approve|reject))$/);
+  if (pm) {
+    const pt = partners.byToken(pm[1]); if (!pt) return fail(res, 404, 'غير موجود');
+    if (pm[2] === 'support' && m === 'GET') {
+      const l = Object.values(db().support || {}).filter((t) => t.partnerId === pt.id && t.messages.length).sort((a1, b1) => b1.at - a1.at).map((t) => ({ userId: t.userId, name: t.name, unread: t.unread || 0, at: t.at, messages: t.messages.slice(-50) }));
+      return send(res, 200, { threads: l });
+    }
+    let ps = pm[2].match(/^support\/([^/]+)$/);
+    if (ps && m === 'POST') {
+      const t = (db().support || {})[ps[1]]; if (!t || t.partnerId !== pt.id) return fail(res, 404, 'غير موجود');
+      const text = String(body.text || '').trim().slice(0, 500); if (!text) return fail(res, 400, 'الرسالة فارغة');
+      t.messages.push({ id: store.id('s'), from: 'admin', text, at: now() }); t.unread = 0; t.at = now(); store.save();
+      ping(t.userId, { title: 'رد من مشرف منطقتك', body: text.slice(0, 100), data: { type: 'support' }, tag: 'support', urgent: true });
+      return send(res, 200, { ok: true });
+    }
+    if (pm[2] === 'statement' && m === 'GET') return send(res, 200, finance.partnerStatement(pt));
+    if (pm[2] === 'photo' && m === 'GET') {
+      const sh = pt.shopId && db().shops[pt.shopId]; if (!sh) return fail(res, 404, 'لا صورة');
+      try { await places.details(sh); const ph = await places.photo(sh); if (!ph) return fail(res, 404, 'لا صورة'); res.writeHead(200, { 'content-type': ph.type, 'cache-control': 'private, max-age=3600' }); return res.end(ph.buf); } catch (e) { logErr(e); return fail(res, 404, 'لا صورة'); }
+    }
+    if (pm[2] === 'state' && m === 'GET') { const st = partners.state(pt); const c = cfg.crafts.find((x) => x.id === st.supervisor.craft); st.supervisor.craftName = c ? c.name : null; st.supportUnread = Object.values(db().support || {}).filter((t) => t.partnerId === pt.id && t.unread > 0).length; return send(res, 200, st); }
+    if (pm[2] === 'menu' && m === 'GET') {
+      const crafts = [...new Set([(partners.state(pt).supervisor || {}).craft, ...partners.workersOf(pt).map((w) => w.craft)].filter(Boolean))];
+      return send(res, 200, { menu: pt.menu || {}, crafts: crafts.map((c) => ({ id: c, name: (cfg.crafts.find((x) => x.id === c) || {}).name, services: (catalog[c] || []).map((x) => ({ id: x.id, icon: x.icon, name: x.name, price: (pt.menu || {})[x.id] || null, market: marketPrice(c, x.id) || null, base: x.price })) })) });
+    }
+    if (pm[2] === 'menu' && m === 'POST' && body.suggest) { const cr = String(body.craft || ''); if (!craftOk(cr)) return fail(res, 400, 'اختر الحرفة'); const r0 = suggestService(cr, body.suggest, { type: 'partner', id: pt.id, name: pt.name }); return r0.ok ? send(res, 200, r0) : fail(res, r0.code, r0.error); }
+    if (pm[2] === 'menu' && m === 'POST') {
+      // قائمة المحل: تُعمَّم على عماله ما لم يضع العامل سعره الخاص
+      pt.menu = pt.menu || {};
+      for (const [id, v] of Object.entries(body.prices || {})) { const n = num(v); if (Object.values(catalog).some((l) => l.some((x) => x.id === id))) { if (n === 0 || n === null) delete pt.menu[id]; else if (n >= 5 && n <= 5000) pt.menu[id] = Math.round(n); } }
+      for (const w of partners.workersOf(pt)) if (w.userId) ping(w.userId, { title: 'قائمة أسعار المحل', body: 'حدّث محلك قائمة الأسعار، راجعها في أسعاري' });
+      store.save(); return send(res, 200, { ok: true, menu: pt.menu });
+    }
+    if (pm[2] === 'live' && m === 'GET') return send(res, 200, { workers: control.live(pt, partners.workersOf), claims: control.claimsOf(pt, partners.workersOf), arrivalM: control.arrivalM() });
+    if (m === 'POST' && pm[3]) {
+      const w = db().workers[pm[3]]; if (!w) return fail(res, 404, 'العامل غير موجود');
+      if (pm[4] === 'approve') { const r = partners.approve(pt, w); return r.ok ? send(res, 200, { ok: true }) : fail(res, 400, r.error); }
+      if (w.partnerId === pt.id && !w.verified) { w.partnerId = null; store.save(); return send(res, 200, { ok: true }); }
+      return fail(res, 400, 'لا يمكن رفض عامل موثّق');
+    }
+  }
+
+  if (p === '/api/stream' && m === 'GET') {
+    if (!rt.connect(url.searchParams.get('t'), res)) return fail(res, 401, 'تذكرة غير صالحة');
+    return;   // الاتصال مفتوح
+  }
+
+  if (p === '/api/config' && m === 'GET') return send(res, 200, { crafts: cfg.crafts.map(({ id, name, icon }) => ({ id, name, icon })), cities: cfg.cities });
+
+  if (p === '/api/auth/providers' && m === 'GET') return send(res, 200, { providers: oauth.enabled(), dev: cfg.devOtp, review: !!(cfg.reviewCode && cfg.reviewPhones.length) });
+
+  if (p === '/api/auth/start' && m === 'POST') {
+    if (!oauth.enabled().includes(body.provider)) return fail(res, 400, 'مزوّد غير مفعّل');
+    const h = store.token();
+    db().handoff = db().handoff || {};
+    for (const [k, v] of Object.entries(db().handoff)) if (now() - v.at > 20 * 60 * 1000) delete db().handoff[k];
+    db().handoff[h] = { at: now(), done: false };
+    store.save();
+    return send(res, 200, { url: oauth.authUrl(body.provider, h), handoff: h });
+  }
+
+  if (p === '/api/auth/poll' && m === 'GET') {
+    const h = url.searchParams.get('h'); const e = h && (db().handoff || {})[h];
+    if (!e) return send(res, 200, { status: 'unknown' });
+    if (!e.done) return send(res, 200, { status: 'pending' });
+    // يبقى قابلاً للقراءة 10 دقائق بعد الإتمام: صفحة «تم الدخول» والتطبيق قد يقرآنه معاً (نفس الحساب)
+    if (now() - (e.doneAt || 0) > 10 * 60 * 1000) { delete db().handoff[h]; store.save(); return send(res, 200, { status: 'unknown' }); }
+    return send(res, 200, { status: 'ok', token: e.token });
+  }
+
+  const isReviewPhone = (ph) => !!(cfg.reviewCode && ph && cfg.reviewPhones.includes(ph));
+  if ((p === '/api/auth/otp' || p === '/api/auth/verify') && !cfg.devOtp && !(m === 'POST' && isReviewPhone(normPhone(body && body.phone)))) return fail(res, 404, 'غير متاح');
+
+  if (p === '/api/auth/otp' && m === 'POST') {
+    const phone = normPhone(body.phone);
+    if (!phone) return fail(res, 400, 'رقم الجوال غير صحيح');
+    const o = db().otps[phone] || { sent: [] };
+    o.sent = o.sent.filter((t) => now() - t < 10 * 60 * 1000);
+    if (o.sent.length >= 3) return fail(res, 429, 'محاولات كثيرة، حاول بعد قليل');
+    o.sent.push(now()); o.code = isReviewPhone(phone) ? cfg.reviewCode : String(Math.floor(1000 + Math.random() * 9000)); o.exp = now() + 5 * 60 * 1000; o.tries = 0;
+    db().otps[phone] = o; store.save();
+    // لا يوجد مزوّد SMS بعد: الرمز يظهر فقط في وضع التطوير DEV_OTP=1
+    return send(res, 200, { ok: true, ...(cfg.devOtp && !isReviewPhone(phone) ? { devCode: o.code } : {}) });
+  }
+
+  if (p === '/api/auth/verify' && m === 'POST') {
+    const phone = normPhone(body.phone); const o = phone && db().otps[phone];
+    if (!o || now() > o.exp) return fail(res, 400, 'انتهت صلاحية الرمز');
+    if (++o.tries > 5) return fail(res, 429, 'محاولات كثيرة');
+    if (String(body.code) !== o.code) { store.save(); return fail(res, 400, 'الرمز غير صحيح'); }
+    delete db().otps[phone];
+    let u = Object.values(db().users).find((x) => x.phone === phone);
+    const role = body.role === 'worker' ? 'worker' : 'customer';
+    if (!u) { u = { id: store.id('u'), phone, role, name: String(body.name || '').slice(0, 60), createdAt: now() }; db().users[u.id] = u; }
+    if (role === 'worker') u.role = 'worker';
+    if (role === 'worker') {
+      const w = Object.values(db().workers).find((x) => x.phone === phone);
+      if (w && !w.claimed) { w.claimed = true; w.userId = u.id; if (!u.name) u.name = w.name; }
+      else if (w && !w.userId) { w.userId = u.id; }
+    }
+    const t = store.token(); db().sessions[t] = u.id; store.save();
+    return send(res, 200, { token: t, user: { id: u.id, phone, role: u.role, name: u.name } });
+  }
+
+  if (p === '/api/crafts' && m === 'GET') {
+    // كل الحرف تُعرض دائماً؛ ما لا تغطية له يدخل مسار «جاري البحث» (توسع بالطلب)
+    const act = activeCrafts();   // active: هل الحرفة مفتوحة للتشغيل الحقيقي؛ لا يمنع العرض ما لم يُفعَّل CLIENT_ACTIVE_ONLY
+    return send(res, 200, { crafts: cfg.crafts.map((c) => ({ id: c.id, name: c.name, active: !act.length || act.includes(c.id) })), hidden: 0, activeOnly: clientActiveOnly() });
+  }
+  // مسار القيادة بين نقطتين للتتبع (OSRM العام، مخزَّن 60ث). عند الفشل يرجع بلا نقاط فيرسم التطبيق خطاً مستقيماً متقطعاً
+  if (p === '/api/route' && m === 'GET') {
+    if (!authUser(req)) return fail(res, 401, 'سجّل الدخول');
+    const pt = (v) => { const a = String(v || '').split(',').map(Number); return a.length === 2 && a.every(Number.isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180 ? a : null; };
+    const A = pt(url.searchParams.get('a')), B = pt(url.searchParams.get('b'));
+    if (!A || !B) return fail(res, 400, 'a/b');
+    const key = [...A, ...B].map((x) => x.toFixed(4)).join(',');
+    global.__routeCache = global.__routeCache || new Map();
+    const hit = global.__routeCache.get(key);
+    if (hit && Date.now() - hit.at < 60000) return send(res, 200, hit.v);
+    let v = { points: null, km: null, min: null };
+    try {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${A[1]},${A[0]};${B[1]},${B[0]}?overview=full&geometries=geojson`, { signal: ctl.signal, headers: { 'user-agent': 'dalleni/1 (wardyat.net)' } });
+      clearTimeout(to);
+      const j = await r.json(); const rt = j && j.routes && j.routes[0];
+      if (rt) {
+        let c = rt.geometry.coordinates; const step = Math.max(1, Math.ceil(c.length / 250));
+        c = c.filter((_, i) => i % step === 0 || i === c.length - 1);
+        v = { points: c.map(([ln, la]) => [Math.round(la * 1e5) / 1e5, Math.round(ln * 1e5) / 1e5]), km: Math.round(rt.distance / 100) / 10, min: Math.max(1, Math.round(rt.duration / 60)) };
+      }
+    } catch (e) {}
+    if (global.__routeCache.size > 500) global.__routeCache.clear();
+    if (v.points) global.__routeCache.set(key, { at: Date.now(), v });
+    return send(res, 200, v);
+  }
+  if (p === '/api/hubs' && m === 'GET') {
+    const lat = num(url.searchParams.get('lat')); const lng = num(url.searchParams.get('lng')); const R = Math.min(60, num(url.searchParams.get('r')) || 25);
+    if (lat == null || lng == null) return fail(res, 400, 'lat/lng');
+    const cell = {}; const keyOf = (la, ln) => { const dd = districts.nearest({ lat: la, lng: ln }, 3); return dd ? { k: dd.id, lat: dd.lat, lng: dd.lng } : { k: `c${Math.round(la / 0.02)}:${Math.round(ln / 0.02)}`, lat: Math.round(la / 0.02) * 0.02, lng: Math.round(ln / 0.02) * 0.02 }; };
+    const jit = (id, v) => { const h = parseInt(sha(id + v).slice(0, 6), 16) / 0xffffff; return (h - 0.5) * 0.004; };   // ±200م تقريباً، ثابت
+    const CR = cfg.crafts.filter((c) => c.id !== 'other').map((c) => c.id);
+    // مراكز حيّة: محل معتمد أو فني موثّق (موقع مُزاح قليلاً)
+    const liveAt = {};
+    // المركز الحيّ لا يوضع على موقع صاحبه الحقيقي (خصوصية، ولئلا يلتصق بموقع الفني نفسه): حول مركز الحيّ في حلقة صغيرة، لكل حرفة زاويتها
+    const ring = (g, craft) => { const i = Math.max(0, cfg.crafts.findIndex((c) => c.id === craft)); const a = (i / cfg.crafts.length) * 2 * Math.PI; return { lat: g.lat + 0.0032 * Math.sin(a), lng: g.lng + 0.0032 * Math.cos(a) / Math.cos(g.lat * Math.PI / 180) }; };
+    const mark = (craft, la, ln) => { const g = keyOf(la, ln); liveAt[`${g.k}|${craft}`] = true; const q = ring(g, craft); cell[`L|${g.k}|${craft}`] = { craft, lat: q.lat, lng: q.lng, live: true }; };
+    for (const sh of Object.values(db().shops)) if (['registered', 'responsible'].includes(sh.status) && sh.craft && sh.craft !== 'other' && !sh.optedOut && sh.status !== 'suspended' && !sh.test && sh.lat != null && km({ lat, lng }, sh) <= R) mark(sh.craft, sh.lat, sh.lng);
+    for (const x of Object.values(db().workers)) if (!x.test && x.verified && x.craft && x.craft !== 'other' && x.lat != null && km({ lat, lng }, x) <= R) mark(x.craft, x.lat, x.lng);
+    // مراكز محتملة آلياً: حيّ/خلية فيها محل معروف لحرفة ما (من أي مصدر)، توضع حول مركز الحي لا فوق المحل، ولا تُكشف بيانات أي محل
+    // نحفظ «الحي فيه محل لهذه الحرفة» دون أي بيانات محل، فتبقى المراكز بعد حذف بيانات Places (30 يوماً) بلا إعادة جلب
+    const areas = (db().hubAreas = db().hubAreas || {}); let dirty = false;
+    for (const sh of Object.values(db().shops)) {
+      if (!CR.includes(sh.craft) || require('./lib/relevance').unfit(sh.name) || sh.optedOut || sh.status === 'suspended' || sh.test || sh.lat == null) continue;
+      const g = keyOf(sh.lat, sh.lng); const key = `${g.k}|${sh.craft}`;
+      // الأيقونة تُوضع على موقع أفضل محل (تقييماً وحجماً) في الحي، بلا اسمه
+      const score = (sh.rating || 0) * Math.log(2 + (sh.ratingCount || 0)) + (sh.phone ? 0.5 : 0);
+      if (!areas[key] || score > (areas[key].score || 0) + 1e-9) { areas[key] = { craft: sh.craft, lat: sh.lat, lng: sh.lng, score, at: now() }; dirty = true; }
+    }
+    if (dirty) store.save();
+    for (const [key, ar] of Object.entries(areas)) if (!liveAt[key] && km({ lat, lng }, ar) <= R) cell[`P|${key}`] = { craft: ar.craft, lat: ar.lat, lng: ar.lng, live: false };
+    return send(res, 200, { hubs: Object.values(cell).slice(0, 400).map((h) => ({ craft: h.craft, lat: Math.round(h.lat * 1e5) / 1e5, lng: Math.round(h.lng * 1e5) / 1e5, live: h.live })) });
+  }
+  if (p === '/api/coverage' && m === 'GET') {
+    const lat = num(url.searchParams.get('lat')); const lng = num(url.searchParams.get('lng')); const craft = url.searchParams.get('craft') || 'ac';
+    if (lat == null || lng == null) return fail(res, 400, 'lat/lng');
+    const near = Object.values(db().workers).filter((w) => !w.test && w.verified && (craft === 'all' || w.craft === craft) && w.lat != null).map((w) => ({ w, d: km({ lat, lng }, w) }))
+      .filter((x) => x.d <= (x.w.radiusKm || cfg.directRadiusKm) && (workerState(x.w) !== 'offline' || now() - (x.w.lastSeen || x.w.createdAt || 0) < 7 * 24 * 3600 * 1000))
+      .sort((a, b) => a.d - b.d).slice(0, 60).map((x) => ({ ...workerPublic(x.w, false), distanceKm: Math.round(x.d * 10) / 10 }));
+    const shops = Object.values(db().shops).filter((s) => s.craft === craft && ['registered', 'responsible'].includes(s.status) && km({ lat, lng }, s) <= cfg.shopRadiusKm).length;
+    const known = Object.values(db().shops).filter((s) => s.craft === craft && s.phone && !s.optedOut && km({ lat, lng }, s) <= cfg.scrapedRadiusKm).length;
+    return send(res, 200, { technicians: near, registeredShops: shops, reachableShops: known, free: near.filter((x) => x.state === 'free').length, busy: near.filter((x) => x.state === 'busy').length, covered: near.some((x) => x.state === 'free'),
+      district: (() => { const dd = districts.nearest({ lat, lng }, 2); if (!dd) return null; const done = Object.values(db().requests).filter((r) => !r.test && r.status === 'done' && now() - (r.doneAt || r.createdAt) < 30 * 24 * 3600e3 && km(r, dd) <= 2.5).length; return { name: dd.name, done }; })(),
+      areaOpen: cfg.cities.some((c) => km({ lat, lng }, c) <= c.radiusKm),
+      serviceable: cfg.cities.some((c) => km({ lat, lng }, c) <= c.radiusKm) || near.some((x) => x.state === 'free') || shops > 0,
+      activity: { requestsToday: Object.values(db().requests).filter((r) => now() - r.createdAt < 24 * 3600 * 1000).length, workers: near.length, shops: known },
+      interested: Object.values(db().waitlist || {}).filter((x) => km({ lat, lng }, x) <= 25).length });
+  }
+
+  // ----- أدمن -----
+  if (p === '/api/admin-auth/start' && m === 'POST') {
+    if (!oauth.enabled().includes('google')) return fail(res, 400, 'دخول Google غير مفعّل');
+    const h = store.token(); db().handoff = db().handoff || {}; db().handoff[h] = { at: now(), done: false, purpose: 'admin' };
+    store.save(); return send(res, 200, { url: oauth.authUrl('google', h) });
+  }
+
+  if (p.startsWith('/api/admin/')) {
+    const who = adminRole(req);
+    if (!who) return fail(res, 401, 'unauthorized');
+    if (!roleAllows(who.role, m, p.replace('/api/admin', ''))) return fail(res, 403, 'صلاحيتك لا تسمح بهذا الإجراء');
+    req.admin = who;
+    return admin(req, res, url, body);
+  }
+
+  // ----- بقية المسارات تتطلب تسجيل دخول -----
+  const user = authUser(req);
+  if (!user) return fail(res, 401, 'سجّل الدخول أولاً');
+
+  if (p === '/api/support') {
+    db().support = db().support || {}; const th = db().support[user.id] = db().support[user.id] || { userId: user.id, name: user.name || user.phone || 'عميل', messages: [], unread: 0, at: 0 };
+    if (m === 'GET') return send(res, 200, { messages: th.messages.slice(-100), to: th.partnerId ? 'supervisor' : 'admin' });
+    if (m === 'POST') {
+      const text = String(body.text || '').trim().slice(0, 500); if (!text) return fail(res, 400, 'الرسالة فارغة');
+      const last = th.messages[th.messages.length - 1]; if (last && last.from === 'user' && now() - last.at < 700) return fail(res, 429, 'مهلاً قليلاً');
+      // التوجيه: مشرف منطقة العميل (حسب حرفته وموقعه) إن وُجد، وإلا الإدارة
+      const ar = Object.values(db().requests).filter((x) => x.customerId === user.id).sort((a1, b1) => b1.createdAt - a1.createdAt)[0];
+      const lat = num(body.lat) != null ? num(body.lat) : ar && ar.lat; const lng = num(body.lng) != null ? num(body.lng) : ar && ar.lng; const craft = String(body.craft || (ar && ar.craft) || '');
+      let pt = null; if (lat != null && lng != null && craft) { const hit = districts.forRequest({ lat, lng, craft }); pt = hit && hit.shop ? partners.byShop(hit.shop.id) : null; }
+      th.partnerId = pt ? pt.id : null;
+      th.messages.push({ id: store.id('s'), from: 'user', text, at: now() }); if (th.messages.length > 200) th.messages.shift(); th.unread = (th.unread || 0) + 1; th.at = now(); th.name = user.name || th.name; store.save();
+      return send(res, 200, { ok: true, to: pt ? 'supervisor' : 'admin' });
+    }
+  }
+  // صور المشكلة وفيديوها: لمن يحق له (canSeeRequestMedia)
+  const ph = m === 'GET' && p.match(/^\/api\/requests\/([^/]+)\/photo\/([0-2])$/);
+  if (ph) {
+    const r = db().requests[ph[1]]; const src = r && canSeeRequestMedia(user, r) && (r.photos || [])[Number(ph[2])];
+    const mt = src && String(src).match(/^data:(image\/(?:jpeg|png));base64,(.+)$/);
+    if (!mt) return fail(res, 404, 'غير موجودة');
+    res.writeHead(200, { 'content-type': mt[1], 'cache-control': 'private, max-age=3600' }); return res.end(Buffer.from(mt[2], 'base64'));
+  }
+  const vu = m === 'GET' && p.match(/^\/api\/requests\/([^/]+)\/video-url$/);
+  if (vu) {
+    const r = db().requests[vu[1]];
+    if (!r || !r.video || !canSeeRequestMedia(user, r)) return fail(res, 404, 'غير موجود');
+    const exp = now() + 15 * 60e3; return send(res, 200, { url: `${cfg.baseUrl}/api/v/${r.id}?e=${exp}&s=${videoSig(r.id, exp)}` });
+  }
+  const cp = m === 'GET' && p.match(/^\/api\/requests\/([^/]+)\/chat-photo\/([\w.-]+)$/);
+  if (cp) {
+    const r = db().requests[cp[1]]; const wk = Object.values(db().workers).find((x) => x.userId === user.id);
+    if (!r || !(r.customerId === user.id || (wk && r.assignedWorkerId === wk.id))) { res.writeHead(404); return res.end(); }
+    return serveChatPhoto(res, r, cp[2]);
+  }
+  if (p === '/api/me/delete' && m === 'POST') {
+    if (body.confirm !== true) return fail(res, 400, 'أكّد الحذف');
+    const bl = account.blockers(user); if (bl.length) return fail(res, 409, bl.join('. '));
+    account.remove(user); return send(res, 200, { ok: true });
+  }
+  if (p === '/api/me' && m === 'GET') {
+    const w = Object.values(db().workers).find((x) => x.userId === user.id);
+    const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
+    return send(res, 200, { user: { id: user.id, phone: user.phone || null, role: user.role, name: user.name, hasPhone: !!user.phone, staff: who ? { role: who.role, roleName: ROLE_AR[who.role] } : null }, worker: w ? workerSelf(w) : null });
+  }
+
+  const wpm = p.match(/^\/api\/workers\/([^/]+)\/profile$/);
+  if (wpm && m === 'GET') { const w = db().workers[wpm[1]]; if (!w || (!w.verified && !w.test)) return fail(res, 404, 'غير موجود'); return send(res, 200, publicProfile(w)); }
+  if (p === '/api/catalog' && m === 'GET') return send(res, 200, { catalog: catalogAll() });
+  if (p === '/api/prices' && m === 'GET') {
+    // تصفح الأسعار للعميل: لكل خدمة سعر المنصة التقريبي، وإن وُجد ثلاثة فنيين موثّقين فأكثر قرب موقعه يظهر «من … إلى …» من أسعارهم الفعلية. بلا أسماء
+    const craft = String(url.searchParams.get('craft') || ''); const lat = num(url.searchParams.get('lat')); const lng = num(url.searchParams.get('lng'));
+    if (!catalog[craft]) return fail(res, 400, 'حرفة غير معروفة');
+    const near = Object.values(db().workers).filter((x) => !x.test && x.verified && !x.suspended && x.craft === craft && (lat == null || lng == null || x.lat == null || km({ lat, lng }, x) <= 30));
+    // السعر المعلن فعلاً للفني: سعره الخاص أو قائمة محله (لا الافتراضي). النطاق يقلّم الأطراف الشاذة (أقل من نصف الوسيط أو أكثر من ضعفه) لئلا يهدمه سعر واحد
+    const stated = (x, id) => { const own = x.prices && num(x.prices[id]); if (own > 0) return own; const pt = x.partnerId && !x.partnerRemoved ? (db().partners || {})[x.partnerId] : null; const m = pt && pt.menu && num(pt.menu[id]); return m > 0 ? m : 0; };
+    const out = (catalogAll()[craft] || []).map((sv) => {
+      const all = near.map((x) => stated(x, sv.id)).filter((n) => n > 0); const med = medianOf(all);
+      const vals = all.filter((n) => n >= med * 0.5 && n <= med * 2);
+      const real = vals.length >= 3;
+      return { id: sv.id, icon: sv.icon, name: sv.name, price: real ? medianOf(vals) : (marketPrice(craft, sv.id) || sv.price), ...(real ? { from: Math.min(...vals), to: Math.max(...vals), n: vals.length } : {}) };
+    });
+    return send(res, 200, { craft, items: out, nearby: near.length });
+  }
+  if (p === '/api/me/diag' && m === 'POST') { push.diag(user, body); return send(res, 200, { ok: true }); }
+  if (p === '/api/me/shopcode' && m === 'POST') {   // ربط العميل بمحل برمزه (من ملصق/باركود المحل)
+    const r = partners.attribute(user, body.code, 'code'); if (!r.ok) return fail(res, 400, r.error);
+    return send(res, 200, { ok: true, shop: r.name || null });
+  }
+  if (p === '/api/me/device' && m === 'POST') {
+    if (body.remove) { push.unregister(user, body.token); return send(res, 200, { ok: true }); }
+    return push.register(user, body.token, body.platform) ? send(res, 200, { ok: true }) : fail(res, 400, 'رمز الجهاز غير صالح');
+  }
+  if (p === '/api/stream/ticket' && m === 'POST') {
+    const em = user.emailVerified ? String(user.email || '').toLowerCase() : '';
+    return send(res, 200, { ticket: rt.issueTicket(user.id, !!(em && identityFor(em))) });
+  }
+  if (p === '/api/me/phone' && m === 'POST') {
+    const ph = normPhone(body.phone);
+    if (!ph) return fail(res, 400, 'رقم الجوال غير صحيح');
+    user.phone = ph; const w0 = Object.values(db().workers).find((x) => x.userId === user.id); if (w0) w0.phone = ph;
+    store.save(); return send(res, 200, { ok: true, phone: ph });
+  }
+  if (p === '/api/me/role' && m === 'POST') {
+    user.role = body.role === 'worker' ? 'worker' : 'customer'; store.save();
+    return send(res, 200, { ok: true, role: user.role });
+  }
+
+  if (p === '/api/waitlist' && m === 'POST') {
+    const lat = num(body.lat); const lng = num(body.lng);
+    if (!craftOk(body.craft) || lat == null || lng == null) return fail(res, 400, 'بيانات ناقصة');
+    if (lat < 15 || lat > 33 || lng < 34 || lng > 56) return fail(res, 400, 'الموقع خارج نطاق الخدمة');
+    if (!user.phone) { const ph = normPhone(body.phone); if (!ph) return send(res, 400, { error: 'أضف رقم جوالك لنخبرك عند الافتتاح', needsPhone: true }); user.phone = ph; }
+    db().waitlist = db().waitlist || {};
+    db().waitlist[`${user.id}:${body.craft}`] = { id: `${user.id}:${body.craft}`, userId: user.id, craft: body.craft, lat, lng, at: now() };
+    store.save();
+    return send(res, 200, { ok: true, interested: Object.keys(db().waitlist).length });
+  }
+
+  // ----- العميل -----
+  if (p === '/api/requests' && m === 'POST') {
+    const lat = num(body.lat); const lng = num(body.lng);
+    if (!craftOk(body.craft) || lat == null || lng == null) return fail(res, 400, 'بيانات الطلب ناقصة');
+    if (lat < 15 || lat > 33 || lng < 34 || lng > 56) return fail(res, 400, 'الموقع خارج نطاق الخدمة');
+    if (!user.phone) {
+      const ph = normPhone(body.phone);
+      if (!ph) return send(res, 400, { error: 'أضف رقم جوالك ليتواصل معك الفني', needsPhone: true });
+      user.phone = ph;
+    }
+    if (clientActiveOnly() && !user.test && !activeCrafts().includes(body.craft)) {
+      db().waitlist = db().waitlist || {}; db().waitlist[`${user.id}:${body.craft}`] = { id: `${user.id}:${body.craft}`, userId: user.id, craft: body.craft, lat, lng, at: now() }; store.save();
+      return send(res, 409, { error: 'هذه الخدمة لم تُفتح بعد في منطقتك، سجّلنا اهتمامك ونخبرك فور توفرها', waitlisted: true });
+    }
+    const open = Object.values(db().requests).filter((r) => r.customerId === user.id && !['done', 'cancelled'].includes(r.status));
+    if (open.length >= 3) return fail(res, 429, 'لديك طلبات مفتوحة كثيرة');
+    const r = { id: store.id('q'), customerId: user.id, craft: body.craft, lat, lng, desc: String(body.desc || '').slice(0, 500),
+      photos: (Array.isArray(body.photos) ? body.photos : []).slice(0, 3).filter((x) => typeof x === 'string' && x.length < 1.5e6),
+      services: (Array.isArray(body.services) ? body.services : []).filter((x, i, a) => typeof x === 'string' && svcOf(body.craft, x) && a.indexOf(x) === i).slice(0, 8),
+      path: null, status: 'searching', createdAt: now(), deadline: now() + cfg.requestMinutes * 60 * 1000,
+      offers: [], referrals: [], events: [{ at: now(), type: 'created', text: 'استُلم الطلب' }], round: 0 };
+    if (user.test) r.test = true;
+    if (body.videoToken) attachVideo(r, user, body.videoToken);
+    if (body.shopCode && !user.refPartnerId) partners.attribute(user, body.shopCode, 'code');   // رمز المحل المكتوب عند الطلب
+    if (user.refPartnerId && now() - (user.refAt || 0) < 30 * 86400e3) r.refPartnerId = user.refPartnerId;
+    db().requests[r.id] = r; await engine.dispatch(r); store.save();
+    pushRequest(r); notifyWorkers(r);
+    return send(res, 200, requestView(r, true));
+  }
+  if (p === '/api/requests' && m === 'GET') {
+    const items = Object.values(db().requests).filter((x) => x.customerId === user.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40).map((x) => {
+      const w = x.assignedWorkerId && db().workers[x.assignedWorkerId];
+      return { id: x.id, craft: x.craft, status: x.status, createdAt: x.createdAt, price: x.price || null, workerName: w ? w.name : null, reviewed: !!x.review, warranty: !!(x.warrantyUntil && x.warrantyUntil > now()) };
+    });
+    return send(res, 200, { items });
+  }
+  if (p === '/api/requests/active' && m === 'GET') {
+    const r = Object.values(db().requests).filter((x) => x.customerId === user.id && !(x.status === 'cancelled' || (x.status === 'done' && x.review)))
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    return send(res, 200, { request: r ? requestView(r, true) : null });
+  }
+  let mm = p.match(/^\/api\/requests\/([^/]+)(?:\/(\w+))?$/);
+  if (mm) {
+    const r = db().requests[mm[1]];
+    if (!r || r.customerId !== user.id) return fail(res, 404, 'غير موجود');
+    if (m === 'GET' && !mm[2]) return send(res, 200, requestView(r, true));
+    if (mm[2] === 'bill' && m === 'POST') {
+      if (r.status !== 'quoted' || !r.bill) return fail(res, 400, 'لا فاتورة بانتظار موافقتك');
+      const wk = db().workers[r.assignedWorkerId];
+      if (body.approve === true) {
+        r.bill.status = 'approved'; r.bill.approvedAt = now(); r.status = 'working'; r.workingAt = now(); engine.event(r, 'working', 'وافق العميل على الفاتورة، بدأ العمل'); store.save(); pushRequest(r);
+        if (wk && wk.userId) { rt.emit(wk.userId, 'assigned', { id: r.id }); ping(wk.userId, { title: 'وافق العميل على الفاتورة', body: `ابدأ العمل (${r.bill.total} ريال)`, data: { type: 'bill', id: r.id }, tag: 'bill-' + r.id, urgent: true }); }
+      } else {
+        r.bill.status = 'rejected'; r.billNote = String(body.note || '').slice(0, 200); r.status = 'inspecting'; engine.event(r, 'bill-rejected', 'رفض العميل الفاتورة وطلب تعديلها'); store.save(); pushRequest(r);
+        if (wk && wk.userId) { rt.emit(wk.userId, 'assigned', { id: r.id }); ping(wk.userId, { title: 'رفض العميل الفاتورة', body: r.billNote || 'عدّلها وأعد إرسالها', data: { type: 'bill', id: r.id }, tag: 'bill-' + r.id, urgent: true }); }
+      }
+      return send(res, 200, requestView(r, true));
+    }
+    if (mm[2] === 'chat') return m === 'GET' ? send(res, 200, { messages: chatList(r) }) : chatPost(r, 'customer', body, res);
+    if (m === 'POST' && mm[2] === 'accept') {
+      if (!['open', 'searching', 'waiting'].includes(r.status)) return fail(res, 400, 'لا يمكن القبول الآن');
+      let w = null;
+      if (body.offerId) { const o = r.offers.find((x) => x.id === body.offerId); if (!o) return fail(res, 404, 'العرض غير موجود'); w = db().workers[o.workerId]; r.price = o.price; }
+      else if (body.referralId) {
+        const f = db().referrals[body.referralId];
+        if (!f || f.requestId !== r.id || f.status !== 'nominated') return fail(res, 404, 'الترشيح غير موجود');
+        w = db().workers[f.workerId]; f.accepted = true;
+      }
+      if (!w) return fail(res, 400, 'حدد عرضاً أو ترشيحاً');
+      r.assignedWorkerId = w.id; r.status = 'assigned'; r.assignedAt = now(); r.arrivalCode = String(1000 + require('crypto').randomInt(9000));
+      r.etaMin = body.offerId ? (r.offers.find((x) => x.id === body.offerId) || {}).etaMin : (db().referrals[body.referralId] || {}).etaMin;
+      const f = r.referrals.map((id) => db().referrals[id]).find((x) => x.workerId === w.id);
+      if (f) r.assignedShopId = f.shopId;
+      r.referrals.forEach((id) => { const x = db().referrals[id]; if (x.status === 'sent') x.status = 'expired'; });
+      engine.event(r, 'assigned', `قُبل ${w.name}`); store.save();
+      pushRequest(r); if (w.userId) { rt.emit(w.userId, 'assigned', { id: r.id }); ping(w.userId, { title: 'تم اختيارك!', body: 'العميل قبل عرضك. افتح الطلب وتوجّه إليه', data: { type: 'assigned', id: r.id }, tag: 'req-' + r.id, urgent: true }); } closeForWorkers(r, w.id);
+      return send(res, 200, requestView(r, true));
+    }
+    if (m === 'POST' && mm[2] === 'reject') {
+      const f = db().referrals[body.referralId];
+      if (f && f.requestId === r.id) { f.rejected = true; engine.event(r, 'rejected', 'رُفض الترشيح؛ نواصل البحث'); r.status = 'searching'; r.deadline = Math.max(r.deadline, now() + 20 * 60000); store.save(); pushRequest(r); }
+      return send(res, 200, requestView(r, true));
+    }
+    if (m === 'POST' && mm[2] === 'cancel') { if (['working', 'awaiting_payment'].includes(r.status)) return fail(res, 400, 'بدأ العمل؛ افتح بلاغاً إن كان لديك مشكلة'); if (r.status !== 'done') { r.status = 'cancelled'; r.cancelReason = isInternalRequest(r) ? 'test' : (CANCEL_REASONS.includes(body.reason) ? body.reason : 'customer'); r.cancelledAt = now(); engine.event(r, 'cancelled', 'أُلغي الطلب'); store.save(); pushRequest(r); closeForWorkers(r); } return send(res, 200, requestView(r, true)); }
+    if (m === 'POST' && mm[2] === 'review') {
+      if (r.status !== 'done' || r.review) return fail(res, 400, 'لا يمكن التقييم');
+      const wr = Math.min(5, Math.max(1, Number(body.workerRating) || 5));
+      const sr = body.shopRating ? Math.min(5, Math.max(1, Number(body.shopRating))) : null;
+      r.review = { workerRating: wr, shopRating: sr, comment: String(body.comment || '').slice(0, 300), at: now() };
+      const w = db().workers[r.assignedWorkerId];
+      if (w) {
+        w.rating = ((w.rating || 0) * (w.ratingCount || 0) + wr) / ((w.ratingCount || 0) + 1); w.ratingCount = (w.ratingCount || 0) + 1; w.jobs = (w.jobs || 0) + 1;
+        if (w.nominatedBy && wr >= 4 && !w.verified) { w.verified = true; w.autoVerified = true; }
+      }
+      const s = db().shops[r.assignedShopId];
+      if (s && sr) { s.rating = ((s.rating || 0) * (s.ratingCount || 0) + sr) / ((s.ratingCount || 0) + 1); s.ratingCount = (s.ratingCount || 0) + 1; }
+      store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
+    }
+    if (m === 'GET' && mm[2] === 'receipt') {
+      if (r.status !== 'done' || !(r.price > 0)) return fail(res, 400, 'لا إيصال لهذا الطلب');
+      const w = db().workers[r.assignedWorkerId]; const c = cfg.crafts.find((x) => x.id === r.craft);
+      return send(res, 200, { number: r.id.toUpperCase(), at: r.paidAt || r.doneAt || r.createdAt, craft: c ? c.name : r.craft, worker: w ? w.name : '', items: (r.bill && r.bill.items) || [], total: r.price, method: r.paymentMethod === 'cash' ? 'كاش' : (r.paymentMethod || ''), warrantyUntil: r.warrantyUntil || null });
+    }
+    if (m === 'POST' && mm[2] === 'paid') {
+      if (r.status !== 'done' || r.paymentMethod !== 'cash' || r.paidAnswer) return fail(res, 400, 'لا يمكن');
+      const yes = body.paid === true; r.paidAnswer = { paid: yes, at: now() };
+      if (!yes) { r.payMismatch = true; r.disputes = r.disputes || []; r.disputes.push({ id: store.id('d'), text: 'العميل يفيد أنه لم يدفع المبلغ الذي أكّده الفني', at: now(), resolved: false, auto: true }); engine.event(r, 'dispute', 'العميل ينفي دفع المبلغ'); }
+      store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
+    }
+    if (m === 'POST' && (mm[2] === 'warranty' || mm[2] === 'complain')) {
+      const o = tickets.open({ requestId: r.id, reporter: 'customer', category: body.category || (mm[2] === 'warranty' ? 'quality' : 'other'), text: body.text });
+      if (!o.ok) return fail(res, 400, o.error);
+      const t = o.ticket; const w = db().workers[r.assignedWorkerId]; const pt = w && w.partnerId && (db().partners || {})[w.partnerId];
+      engine.event(r, 'ticket', 'وصل بلاغك إلى فريق معلم'); store.save(); pushRequest(r);
+      if (w && w.userId) ping(w.userId, { title: 'بلاغ على عمل', body: 'تواصل مع العميل وأصلح المشكلة', data: { type: 'warranty', id: r.id }, tag: 'wr-' + r.id });
+      return send(res, 200, { ...requestView(r, true), ok: true, ticketId: t.id, claimId: t.claimId || null, partner: pt ? pt.name : null });
+    }
+    if (m === 'POST' && mm[2] === 'ticket') {
+      const t = tickets.forRequest(r.id, 'customer'); if (!t) return fail(res, 404, 'لا بلاغ');
+      const e = tickets.escalate(t.id, 'customer', body.text); if (!e.ok) return fail(res, 400, e.error);
+      engine.event(r, 'ticket', 'أعاد العميل فتح البلاغ'); store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
+    }
+    if (m === 'POST' && mm[2] === 'dispute') {
+      r.disputes = r.disputes || []; r.disputes.push({ id: store.id('d'), text: String(body.text || '').slice(0, 500), at: now(), resolved: false });
+      engine.event(r, 'dispute', 'فُتح نزاع'); store.save(); return send(res, 200, requestView(r, true));
+    }
+  }
+
+  // ----- الفني -----
+  if (p.startsWith('/api/worker/')) return worker(req, res, url, body, user);
+  return fail(res, 404, 'not found');
+}
+
+// رسالة دعوة محل باسمه إلى أن يصير كفيلاً ومسؤولاً عن حي: تشرح العمولة والمسؤولية ورابط التطبيق
+function shopInvite(shop) {
+  const dd = districts.nearest(shop); const craft = engine.craftName(shop.craft); const sp = partners.sponsorFlat();
+  const wa = (text) => ({ text, app: `whatsapp://send?phone=${shop.phone}&text=${encodeURIComponent(text)}`, wa: `https://wa.me/${shop.phone}?text=${encodeURIComponent(text)}` });
+  // المرحلة 1: التعريف والمنافع فقط، بنبرة ودّية ورموز، بلا أرقام ثقيلة ولا شروط
+  const s1 = `السلام عليكم ورحمة الله 🌟\nأهلاً بكم في ${shop.name} 🤝\n\nيسعدنا أن نرشّحكم ${dd ? `لتكونوا *مشرفي منطقة ${craft}* في حي ${dd.name}` : `لتكونوا *مشرفي منطقة ${craft}*`} ضمن تطبيق *معلم* لصيانة المنازل في جدة 🏠🛠️\n\n✨ ماذا يعني لكم؟\n• أول طلب يصل من عملاء حيّكم يُعرض على فريقكم أنتم أولاً (التطبيق ما زال في مرحلة التجربة ولا نَعِد بعدد طلبات الآن)\n• عمولة ثابتة ${sp} ريال عن كل طلب ينجزه أي فني من فريقكم 💰\n• لوحة تحكم خاصة بمحلكم تتابعون منها فريقكم لحظة بلحظة 📲\n• اسم محلكم ومكانتكم تظهر للعملاء كمرجع موثوق في المنطقة 🏅\n\nإن أعجبتكم الفكرة يسعدنا أن نعرض عليكم التفاصيل 🙏\nحمّلوا التطبيق وتعرّفوا عليه:\n${cfg.baseUrl}/`;
+  // المرحلة 2 (بعد تفاعلهم): كيف يعمل النظام والأرقام
+  const s2 = `شكراً لتفاعلكم 🌹\nإليكم باختصار كيف نعمل في *معلم*:\n\n1️⃣ العميل يطلب الخدمة من التطبيق وتصل الطلبات القريبة إلى فريقكم\n2️⃣ الفني يقدّم عرضه والعميل يوافق على الفاتورة قبل البدء ✅\n3️⃣ يتم الدفع كاشاً بعد الإنجاز، ويصل العميل ضمان ${7} أيام على العمل 🛡️\n4️⃣ تُحتسب لكم ${sp} ريال عن كل طلب مكتمل، ويظهر لكم كشف حساب واضح بكل طلب 📊\n\nأنتم مرجع الجودة في منطقتكم، ونتطلع أن ننمو معاً مع نمو فريقكم 🚀\nإن أحببتم نكمل التسجيل أرسلوا لنا «موافق» ✍️`;
+  return { district: dd ? dd.name : null, ...wa(s1), stage2: wa(s2) };
+}
+// دعوة محل لطلب توسع: المرحلة 1 بنبرة ودّية، تذكر العملاء المنتظرين وتقييم المحل وعمولة المشرف، بلا بيانات العميل
+function expansionInvite(shop, g, rating) {
+  const craft = engine.craftName(shop.craft); const sp = partners.sponsorFlat(); const n = g.requests.length;
+  const where = g.area ? `في حي ${g.area}` : 'قرب موقعكم';
+  const who = n === 1 ? 'عميلاً ينتظر' : `${n} عملاء ينتظرون`;
+  const text = `السلام عليكم ورحمة الله 🌟\nأهلاً بكم في ${shop.name} 🤝\n\nلدينا في تطبيق *معلم* لصيانة المنازل ${who} خدمة ${craft} ${where} 📍\nورشّحناكم لأنكم الأنسب لسمعتكم${rating > 0 ? ` وتقييمكم ⭐ ${Number(rating).toFixed(1)}` : ''} 🌹\n\nنود أن تكونوا *مشرفي منطقة ${craft}*${g.area ? ` في حي ${g.area}` : ''}: ينضم إلى فريقكم الفنيون، وتصلكم الطلبات القريبة مباشرة، ويدخل لكم ${sp} ريال عن كل طلب مدفوع من فريقكم 💰\n\nيسعدنا أن نرسل لكم رابط لوحتكم لتروا الطلب. هل يناسبكم؟`;
+  return { text, app: `whatsapp://send?phone=${shop.phone}&text=${encodeURIComponent(text)}`, wa: `https://wa.me/${shop.phone}?text=${encodeURIComponent(text)}` };
+}
+// رسالة اعتماد المحل شريكاً: لوحته (إضافة العمال وإدارة الطلبات). app = رابط يفتح واتساب مباشرة بالنص جاهزاً
+function partnerInvite(x) {
+  const panel = `${cfg.baseUrl}/p/${x.token}`;
+  const text = x.type === 'shop'
+    ? `أهلاً بكم في معلم 🎉\nتم اعتماد *${x.name}* مشرف منطقة، ولوحتكم جاهزة وبياناتكم مسجّلة فيها 📲\n\n👇 لوحتكم الخاصة (احتفظوا بالرابط):\n${panel}\n\nمن اللوحة تستطيعون:\n• إضافة فنيي فريقكم ومتابعتهم لحظة بلحظة 👷\n• متابعة طلباتهم وتقييماتهم ⭐\n• الاطلاع على عمولتكم ${partners.sponsorFlat()} ريال عن كل طلب 💰\n• دعوة الفنيين بضغطة عبر واتساب\n\nيسعدنا خدمتكم، وللمساعدة نحن معكم 🤝\nالتطبيق: ${cfg.baseUrl}/`
+    : `أهلاً ${x.name} 🌟\nأنت الآن شريك منطقة في معلم. رابط انضمام الفنيين: ${cfg.baseUrl}/join?p=${x.code}\nلوحتك: ${panel}`;
+  return { shopId: x.shopId || null, panel, wa: `https://wa.me/${x.phone}?text=${encodeURIComponent(text)}`, app: `whatsapp://send?phone=${x.phone}&text=${encodeURIComponent(text)}` };
+}
+function notifyNomination(r, shop, w, ref) { try { require('./lib/agent').onNomination(r, shop, w, ref); pushRequest(r); } catch (e) { logErr(e); } }
+
+// ---------- الدفع اللحظي ----------
+const lastView = new Map();   // requestId -> JSON آخر عرض دُفع للعميل
+function pushRequest(r) {
+  const v = requestView(r, true); const js = JSON.stringify(v);
+  if (lastView.get(r.id) === js) return;
+  lastView.set(r.id, js); rt.emit(r.customerId, 'request', v);
+}
+function openCard(r, w) {
+  const a = approx(r, r.id);
+  return { id: r.id, craft: r.craft, desc: r.desc, photos: (r.photos || []).length, video: !!r.video, lat: a.lat, lng: a.lng, distanceKm: Math.round(km(r, w) * 10) / 10, createdAt: r.createdAt, expiresAt: r.deadline, offers: r.offers.length, myOffer: (r.offers.find((o) => o.workerId === w.id) || null),
+    services: svcCards(r, w), quote: quoteFor(r, w), canFree: vehicleOk(w), freeTaken: r.offers.filter((o) => o.free).length };
+}
+// دردشة الطلب: بين العميل والفني المقبول فقط، من القبول حتى ما بعد الانتهاء
+const CHAT_EV = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket'];
+// «ملف الطلب» كمحادثة طويلة: شرح العميل بصوره وفيديوه، ثم أحداث الحالة، ثم رسائل من يشارك (العميل والفني والإدارة)
+function chatList(r) {
+  const out = [{ id: 'open', from: 'customer', kind: 'open', text: r.desc || '', at: r.createdAt, photos: (r.photos || []).length, video: !!r.video }];
+  for (const e of r.events || []) if (CHAT_EV.includes(e.type)) out.push({ id: 'e' + e.at + e.type, from: 'system', text: e.text, at: e.at });
+  for (const c of (r.chat || []).slice(-200)) out.push(c);
+  return out.sort((a, b) => a.at - b.at);
+}
+function chatPost(r, from, body, res, who) {
+  if (!r.assignedWorkerId) return fail(res, 400, 'تبدأ الدردشة بعد قبول فني');
+  const text = String((body && body.text) || '').trim().slice(0, 500);
+  let photo = null;
+  if (body && body.photo) {
+    const mt = String(body.photo).match(/^data:image\/(jpeg|png);base64,(.+)$/); if (!mt) return fail(res, 400, 'صورة غير صالحة');
+    const buf = Buffer.from(mt[2], 'base64'); if (buf.length > 900 * 1024) return fail(res, 413, 'الصورة كبيرة');
+    photo = `cp-${r.id}-${Date.now().toString(36)}.${mt[1] === 'png' ? 'png' : 'jpg'}`; fs.writeFileSync(path.join(dataDir('chat'), photo), buf);
+  }
+  if (!text && !photo) return fail(res, 400, 'الرسالة فارغة');
+  r.chat = r.chat || []; const last = r.chat[r.chat.length - 1];
+  if (last && last.from === from && Date.now() - last.at < 700) return fail(res, 429, 'مهلاً قليلاً');
+  const msg = { id: store.id('m'), from, text, at: Date.now(), ...(photo ? { photo } : {}), ...(who ? { by: String(who).slice(0, 40) } : {}) }; r.chat.push(msg); if (r.chat.length > 300) r.chat.shift(); store.save();
+  const w = db().workers[r.assignedWorkerId];
+  const payload = { requestId: r.id, msg };
+  rt.emit(r.customerId, 'chat', payload); if (w && w.userId) rt.emit(w.userId, 'chat', payload);
+  const note = text ? text.slice(0, 100) : 'أرسل صورة';
+  const to = from === 'admin' ? [[r.customerId, 'رسالة من الإدارة'], [w && w.userId, 'رسالة من الإدارة']] : from === 'customer' ? [[w && w.userId, 'رسالة من العميل']] : [[r.customerId, `رسالة من ${w ? w.name : 'الفني'}`]];
+  for (const [uid, title] of to) if (uid) ping(uid, { title, body: note, data: { type: 'chat', id: r.id }, tag: 'chat-' + r.id, urgent: true });
+  return send(res, 200, { ok: true, msg });
+}
+function serveChatPhoto(res, r, name) {
+  if (!r || !(r.chat || []).some((c) => c.photo === name)) { res.writeHead(404); return res.end(); }
+  const file = path.join(dataDir('chat'), path.basename(name)); if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': file.endsWith('.png') ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=3600' }); fs.createReadStream(file).pipe(res);
+}
+// عمولة المنصة: ثابتة لكل طلب مكتمل بمبلغ (COMMISSION_FLAT، الافتراضي 5 ريال). الدفع كاش فتُسجَّل مستحقة على الفني وتُسوّى يدوياً
+const COMMISSION_FLAT = () => Number(process.env.COMMISSION_FLAT || 5);
+const DUES_LIMIT = () => Number(process.env.DUES_LIMIT || 50);
+const duesOf = (w) => (db().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0);
+const duesMsg = (w) => `عليك مستحقات ${duesOf(w)} ريال للمنصة والكفيل (الحد ${DUES_LIMIT()}). سدّدها للإدارة لتعود لاستقبال الطلبات`;
+function chargeCommission(r, w) {
+  if (!(r.price > 0)) return null;
+  const c = (db().commissions = db().commissions || []);
+  if (c.some((x) => x.requestId === r.id)) return null;
+  const pay = partners.payee(r, w); const pt = pay && pay.p;   // عمولة المحل: صاحب الباركود أو محل العامل (واحد فقط)
+  const platform = COMMISSION_FLAT(); const sponsor = pt ? partners.sponsorFlat() : 0;
+  const dz = districts.nearest(r); const iv = dz ? investors.forDistrict(dz.id) : null; const investor = iv ? investors.flat() : 0;   // مستثمر الحي إن وُجد
+  const e = { id: store.id('c'), at: now(), requestId: r.id, workerId: w.id, price: r.price, platform, sponsor, sponsorId: sponsor ? pt.id : null, investor, investorId: investor ? iv.id : null, amount: platform + sponsor + investor, status: 'due' };
+  c.push(e); return e;
+}
+function ping(userId, msg) { const u = userId && db().users[userId]; if (u) push.send(u, msg).catch((e) => logErr(e)); }
+const staffUsers = () => Object.values(db().users).filter((u) => u.emailVerified && u.email && identityFor(String(u.email).toLowerCase()));
+const CRAFT_AR = { ac: 'مكيفات', plumbing: 'سباكة', electric: 'كهرباء', paint: 'دهان', carpentry: 'نجارة', other: 'أخرى' };
+function notifyWorkers(r) {
+  for (const id of r.notified || []) {
+    const w = db().workers[id]; if (!w || !w.userId) continue;
+    const c = openCard(r, w); rt.emit(w.userId, 'newRequest', c);
+    ping(w.userId, { title: `طلب جديد: ${CRAFT_AR[r.craft] || r.craft}`, body: `على بعد ${c.distanceKm} كم${r.desc ? ' — ' + String(r.desc).slice(0, 60) : ''}`, data: { type: 'newRequest', id: r.id }, tag: 'req-' + r.id, urgent: true });
+  }
+}
+function closeForWorkers(r, exceptWorkerId) {
+  for (const id of r.notified || []) { const w = db().workers[id]; if (w && w.userId && id !== exceptWorkerId) rt.emit(w.userId, 'requestClosed', { id: r.id }); }
+}
+let lastStaff = '';
+function staffTick() {
+  const sUsers = staffUsers().filter((u) => (u.devices || []).length);
+  if (!rt.counts().staff && !sUsers.length) return;
+  const alertPinged = new Set();
+  const a = alerts.compute().filter((x) => x.sev !== 'info');
+  const manual = db().outbox.filter((o) => o.manual && !o.manualSent && db().requests[o.requestId] && ['searching', 'open'].includes(db().requests[o.requestId].status) && !db().requests[o.requestId].test).length;
+  const quiet = alerts.compute().filter((x) => x.sev === 'info' && x.kind === 'recruit');   // تغطية جزئية: دفع هادئ لا عاجل
+  const js = JSON.stringify({ n: a.map((x) => x.key), manual, q: quiet.map((x) => x.key) });
+  if (js !== lastStaff) {
+    const first = !lastStaff; const prev = lastStaff ? JSON.parse(lastStaff) : { n: [], manual: 0, q: [] }; lastStaff = js;
+    const fresh = a.filter((x) => !prev.n.includes(x.key)).map((x) => ({ title: x.title, sev: x.sev }));
+    rt.emitStaff('alerts', { alerts: a.length, manualPending: manual, fresh });
+    if (!first) {
+      const msg = fresh.length ? fresh[0].title : (manual > prev.manual ? `${manual} رسالة واتساب بانتظار إرسالك` : null);
+      if (msg) for (const u of sUsers) { alertPinged.add(u.id); ping(u.id, { title: 'تنبيه من معلم', body: msg, data: { type: 'alerts' }, tag: 'staff', urgent: true, badge: actTotal(u) }); }
+      const freshQ = quiet.filter((x) => !(prev.q || []).includes(x.key));
+      if (!msg && freshQ.length) for (const u of sUsers) ping(u.id, { title: 'طلب في منطقة بتغطية جزئية', body: freshQ[0].title, data: { type: 'alerts' }, tag: 'staff-recruit', urgent: false });
+    }
+  }
+  actionsTick(sUsers, alertPinged);
+}
+// «اليوم» تدفع للموظف بهدوء: إجراء جديد ← إشعار واحد (لا أكثر من مرة كل 10 دقائق إلا للحرج)، ورقم الأيقونة = مجموع ما ينتظره.
+// ما نُفّذ ينقص الرقم بصمت. لا واتساب ولا رسائل لأحد غير الموظف نفسه.
+const actSeen = new Map();
+const actTotal = (u) => { const who = identityFor(String(u.email).toLowerCase()); return who ? actions.compute(who, { inScope, userInScope }).total : 0; };
+function actionsTick(sUsers, alertPinged) {
+  for (const u of sUsers) {
+    const who = identityFor(String(u.email).toLowerCase()); if (!who) continue;
+    const cur = actions.compute(who, { inScope, userInScope });
+    const counts = Object.fromEntries(cur.cards.map((c) => [c.key, c.count]));
+    const prev = actSeen.get(u.id);
+    const rec = { total: cur.total, counts, pushedAt: prev ? prev.pushedAt : 0 };
+    actSeen.set(u.id, rec);
+    if (!prev) continue;                                                                  // أول قراءة بعد الإقلاع: لا إزعاج
+    const fresh = cur.cards.filter((c) => c.count > (prev.counts[c.key] || 0));
+    const critical = fresh.some((c) => c.sev === 'critical');
+    let notified = alertPinged.has(u.id);                                                  // إشعار التنبيه العاجل حمل الرقم نفسه
+    if (fresh.length && !notified && (critical || now() - prev.pushedAt > 10 * 60e3)) {
+      rec.pushedAt = now(); notified = true;
+      ping(u.id, { title: `ينتظرك ${cur.total} إجراء`, body: fresh.slice(0, 2).map((c) => `${c.title} (${c.count})`).join(' · '), data: { type: 'actions' }, tag: 'actions', urgent: critical, badge: cur.total });
+    }
+    if (!notified && cur.total !== prev.total) ping(u.id, { badgeOnly: true, badge: cur.total, title: '', body: '', data: { type: 'badge' }, tag: 'badge' });
+  }
+}
+function rtSweep() {
+  for (const r of Object.values(db().requests)) if (['searching', 'waiting', 'open', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)) pushRequest(r);
+  staffTick();
+}
+
+// الكشف المجاني بالسيارة: من عنده سيارة بلا سجل (قديم) يبقى، ومن سجّل سيارته تلزمه موافقة الإدارة
+const vehicleOk = (w) => !!w.hasCar && (!w.vehicle || w.vehicle.status === 'verified');
+const imgData = (v, max) => { const mt = String(v || '').match(/^data:image\/(jpeg|png);base64,(.+)$/); if (!mt) return null; const buf = Buffer.from(mt[2], 'base64'); return buf.length > max ? { big: true } : { ext: mt[1] === 'png' ? 'png' : 'jpg', buf }; };
+const rmFile = (sub, name) => { try { if (name) fs.unlinkSync(path.join(dataDir(sub), path.basename(String(name)))); } catch (_) {} };
+const dataDir = (sub) => { const d = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), sub); fs.mkdirSync(d, { recursive: true }); return d; };
+// تقييمات الفني الظاهرة للجميع: آخر 30، باسم العميل الأول فقط، مع رد الفني إن وُجد
+function reviewsOf(w, limit = 30) {
+  return Object.values(db().requests).filter((r) => r.assignedWorkerId === w.id && r.review && !!r.test === !!w.test)
+    .sort((x, y) => y.review.at - x.review.at).slice(0, limit).map((r) => {
+      const c = db().users[r.customerId]; const nm = String((c && c.name) || '').trim().split(/\s+/)[0] || 'عميل';
+      return { id: r.id, rating: r.review.workerRating, comment: r.review.comment || '', at: r.review.at, craft: engine.craftName(r.craft), services: ((r.bill && r.bill.items) || []).map((i) => i.name).slice(0, 4), customer: nm, reply: r.review.reply || null };
+    });
+}
+function publicProfile(w) {
+  const rs = reviewsOf(w);
+  return { id: w.id, name: w.name, craft: w.craft, craftName: engine.craftName(w.craft), photo: w.photo || null, verified: !!w.verified, rating: w.rating || 0, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0,
+    since: w.createdAt, shopName: w.nominatedBy ? (db().shops[w.nominatedBy] || {}).name || null : null, freeInspection: !!vehicleOk(w), gallery: w.gallery || [], reviews: rs,
+    dist: [5, 4, 3, 2, 1].map((n) => rs.filter((x) => Math.round(x.rating) === n).length), pageUrl: `${cfg.baseUrl}/w/${w.slug}` };
+}
+function workerSelf(w) {
+  const _sp = w.partnerId && (db().partners || {})[w.partnerId];
+  return { idStatus: w.idStatus || 'none', idNote: w.idNote || null, disabledServices: w.disabledServices || [], paused: !!w.paused, duesLimit: DUES_LIMIT(), commissionDue: ((db().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0)), needsSponsor: sponsorRequired() && !partners.hasSponsor(w), sponsorName: _sp ? _sp.name : (w.sponsor ? w.sponsor.name : null), sponsorLinked: !!_sp, hasCar: !!w.hasCar, prices: w.prices || {}, lat: w.lat ?? null, lng: w.lng ?? null, id: w.id, name: w.name, craft: w.craft, online: !!w.online, verified: !!w.verified, claimed: !!w.claimed, slug: w.slug,
+    rating: w.rating || 0, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, photo: w.photo || null, shopName: w.nominatedBy ? (db().shops[w.nominatedBy] || {}).name : null,
+    pageUrl: `${cfg.baseUrl}/w/${w.slug}`, lat: w.lat, lng: w.lng, shop: partners.shopCard(w),
+    myServices: w.myServices || [], serviceOrder: w.serviceOrder || [], radiusKm: w.radiusKm || null, gallery: w.gallery || [],
+    vehicle: w.vehicle ? { type: w.vehicle.type, color: w.vehicle.color, plate: w.vehicle.plate, status: w.vehicle.status, note: w.vehicle.note || null, hasImage: !!w.vehicle.image } : null, hasCarOk: vehicleOk(w) };
+}
+
+async function worker(req, res, url, body, user) {
+  const p = url.pathname; const m = req.method;
+  let w = Object.values(db().workers).find((x) => x.userId === user.id);
+
+  if (p === '/api/worker/identity' && m === 'POST') {
+    if (!w) return fail(res, 404, 'أكمل ملفك أولاً');
+    const mt = String(body.image || '').match(/^data:image\/(jpeg|png);base64,(.+)$/); if (!mt) return fail(res, 400, 'صورة غير صالحة');
+    const buf = Buffer.from(mt[2], 'base64'); if (buf.length > 1500 * 1024) return fail(res, 413, 'الصورة كبيرة، صغّرها');
+    const dir = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'ids'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(dir, `${w.id}.${mt[1] === 'png' ? 'png' : 'jpg'}`), buf, { mode: 0o600 });
+    w.idFile = `${w.id}.${mt[1] === 'png' ? 'png' : 'jpg'}`; w.idStatus = 'pending'; w.idAt = now(); w.idNote = null; store.save();
+    return send(res, 200, { ok: true, idStatus: 'pending' });
+  }
+  if (p === '/api/worker/services' && m === 'POST') {
+    if (!w) return fail(res, 404, 'أكمل ملفك أولاً');
+    const off = Array.isArray(body.disabled) ? body.disabled.map(String).filter((id) => svcOf(w.craft, id)) : [];
+    w.disabledServices = [...new Set(off)]; store.save(); return send(res, 200, { ok: true, disabled: w.disabledServices });
+  }
+  if (p === '/api/worker/photo' && m === 'POST') {
+    if (!w) return fail(res, 404, 'أكمل ملفك أولاً');
+    const mt = String(body.image || '').match(/^data:image\/(jpeg|png);base64,(.+)$/);
+    if (!mt) return fail(res, 400, 'صورة غير صالحة');
+    const buf = Buffer.from(mt[2], 'base64');
+    if (buf.length > 600 * 1024) return fail(res, 413, 'الصورة كبيرة');
+    const dir = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'photos');
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `${w.id}-${Date.now().toString(36)}.${mt[1] === 'png' ? 'png' : 'jpg'}`;
+    fs.writeFileSync(path.join(dir, name), buf);
+    w.photo = `/photos/${name}`; store.save();
+    return send(res, 200, { photo: w.photo });
+  }
+  if (p === '/api/worker/claim' && m === 'POST') {
+    const code = String(body.code || '').trim().toUpperCase();
+    const target = code && Object.values(db().workers).find((x) => x.inviteCode === code && !x.claimed);
+    if (!target) return fail(res, 404, 'رمز الدعوة غير صحيح أو مستخدم');
+    if (w && w.id !== target.id) return fail(res, 400, 'لديك ملف فني بالفعل');
+    target.claimed = true; target.userId = user.id; user.role = 'worker'; user.name = user.name || target.name;
+    if (!user.phone) user.phone = target.phone;
+    store.save(); return send(res, 200, { worker: workerSelf(target) });
+  }
+  if (p === '/api/worker/profile' && m === 'POST') {
+    if (!craftOk(body.craft) || !String(body.name || '').trim()) return fail(res, 400, 'الاسم والحرفة مطلوبان');
+    if (!user.phone) {
+      const ph = normPhone(body.phone);
+      if (!ph) return send(res, 400, { error: 'أضف رقم جوالك', needsPhone: true });
+      user.phone = ph;
+    }
+    let isNewWorker = false;
+    if (!w) {
+      isNewWorker = true;
+      w = { id: store.id('w'), userId: user.id, phone: user.phone, slug: slugify(body.name), claimed: true, verified: false, online: false, jobs: 0, rating: 0, ratingCount: 0, createdAt: now() };
+      db().workers[w.id] = w;
+    }
+    if ((sponsorRequired() && !partners.hasSponsor(w)) || body.sponsorName || body.sponsorPhone) {
+      // كل فني يحتاج كفيلاً (محل معتمد) يتحمل مسؤولية عمله: إكمال بياناته شرط الظهور وتلقي الطلبات
+      const r = partners.linkSponsor(w, body.sponsorName, body.sponsorPhone, normPhone);
+      if (!r.ok && !partners.hasSponsor(w)) { if (isNewWorker) delete db().workers[w.id]; return fail(res, 400, r.error); }
+    }
+    w.name = String(body.name).trim().slice(0, 60); w.craft = body.craft; user.role = 'worker'; user.name = w.name;
+    const lat = num(body.lat); const lng = num(body.lng); if (lat != null && lng != null) { w.lat = lat; w.lng = lng; }
+    try { partners.autoPlace(w); } catch (e) { logErr(e); }
+    store.save(); return send(res, 200, { worker: workerSelf(w) });
+  }
+  if (!w) return fail(res, 404, 'أكمل ملفك أولاً');
+
+  if (p === '/api/worker/service' && m === 'POST') { const r0 = suggestService(w.craft, body, { type: 'worker', id: w.id, name: w.name }); return r0.ok ? send(res, 200, r0) : fail(res, r0.code, r0.error); }
+  if (p === '/api/worker/prices' && m === 'POST') {
+    // { hasCar?: bool, prices?: {serviceId: number} } — الخدمات من قائمة حرفته فقط، وسعر 5..5000
+    if (typeof body.hasCar === 'boolean') w.hasCar = body.hasCar;
+    if (Array.isArray(body.disabled)) w.disabledServices = [...new Set(body.disabled.map(String).filter((id) => svcOf(w.craft, id)))];
+    if (body.prices && typeof body.prices === 'object') {
+      w.prices = w.prices || {};
+      for (const [id, v] of Object.entries(body.prices)) { const n = num(v); if (svcOf(w.craft, id) && n != null && n >= 5 && n <= 5000) w.prices[id] = Math.round(n); }
+    }
+    store.save(); return send(res, 200, { worker: workerSelf(w) });
+  }
+  if (p === '/api/worker/myservice' && m === 'POST') {
+    // خدمات الفني الخاصة: تظهر فوراً في فاتورته بوسم «خدمة خاصة»، بلا انتظار اعتماد (حتى 12)
+    w.myServices = w.myServices || [];
+    if (body.remove) { w.myServices = w.myServices.filter((x) => x.id !== body.remove); store.save(); return send(res, 200, { worker: workerSelf(w) }); }
+    const name = String(body.name || '').trim().slice(0, 24); const price = num(body.price);
+    if (name.length < 2) return fail(res, 400, 'اكتب اسم الخدمة');
+    if (price == null || price < 5 || price > 5000) return fail(res, 400, 'السعر بين 5 و5000');
+    if (price > 1500) return fail(res, 400, 'أعلى سعر لخدمة خاصة 1500 ريال');
+    if (/\d{4,}|[@]|https?:|www\.|\.com/i.test(name.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || /[٠-٩]{4,}/.test(name)) return fail(res, 400, 'اسم الخدمة لا يحوي أرقاماً أو روابط');
+    const icon = String(body.icon || '🛠️').slice(0, 4);
+    if (body.id) { const x = w.myServices.find((y) => y.id === body.id); if (!x) return fail(res, 404, 'الخدمة غير موجودة'); Object.assign(x, { name, price: Math.round(price), icon }); }
+    else {
+      if (w.myServices.length >= 12) return fail(res, 400, 'بلغتَ 12 خدمة خاصة');
+      if ([...w.myServices, ...(catalogAll()[w.craft] || [])].some((x) => normName(x.name) === normName(name))) return fail(res, 409, 'الخدمة موجودة بالفعل');
+      w.myServices.push({ id: 'm_' + store.id('s').slice(-6), icon, name, price: Math.round(price), at: now() });
+    }
+    store.save(); return send(res, 200, { worker: workerSelf(w) });
+  }
+  if (p === '/api/worker/settings' && m === 'POST') {
+    // نصف قطر العمل وترتيب قائمته (الاتصال وعدمه يضبطه الفني بزر «متصل»)
+    if (body.radiusKm != null) { const n = num(body.radiusKm); if (n == null || n < 5 || n > 25) return fail(res, 400, 'نصف القطر بين 5 و25 كم'); w.radiusKm = Math.round(n); }
+    if (Array.isArray(body.order)) { const ids = body.order.map(String).slice(0, 40); w.serviceOrder = [...ids, ...(w.serviceOrder || []).filter((x) => !ids.includes(x))].slice(0, 60); if (w.myServices) w.myServices.sort((a, b) => { const ia = w.serviceOrder.indexOf(a.id); const ib = w.serviceOrder.indexOf(b.id); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); }); }
+    store.save(); return send(res, 200, { worker: workerSelf(w) });
+  }
+  if (p === '/api/worker/vehicle' && m === 'POST') {
+    // سيارة الفني: بيانات وصورة، وتعتمدها الإدارة قبل منح شارة الكشف المجاني
+    const type = String(body.type || '').trim().slice(0, 30); const plate = String(body.plate || '').trim().slice(0, 12); const color = String(body.color || '').trim().slice(0, 16);
+    if (!type) return fail(res, 400, 'اكتب نوع السيارة');
+    const old = w.vehicle || {}; let image = old.image || null;
+    if (body.image) { const im = imgData(body.image, 700 * 1024); if (!im) return fail(res, 400, 'صورة غير صالحة'); if (im.big) return fail(res, 413, 'الصورة كبيرة'); rmFile('private', old.image); image = `${w.id}-car-${Date.now().toString(36)}.${im.ext}`; fs.writeFileSync(path.join(dataDir('private'), image), im.buf); }
+    if (!image) return fail(res, 400, 'أضف صورة للسيارة');
+    w.vehicle = { type, color, plate, image, status: 'pending', at: now() }; w.hasCar = true; store.save();
+    return send(res, 200, { worker: workerSelf(w) });
+  }
+  if (p === '/api/worker/vehicle' && m === 'DELETE') { if (w.vehicle) rmFile('private', w.vehicle.image); delete w.vehicle; w.hasCar = false; store.save(); return send(res, 200, { worker: workerSelf(w) }); }
+  if (p === '/api/worker/gallery' && m === 'POST') {
+    // معرض أعماله (حتى 6 صور) يظهر في صفحته العامة
+    w.gallery = w.gallery || [];
+    if (body.remove) { if (w.gallery.includes(body.remove)) rmFile('photos', body.remove); w.gallery = w.gallery.filter((x) => x !== body.remove); store.save(); return send(res, 200, { worker: workerSelf(w) }); }
+    if (w.gallery.length >= 6) return fail(res, 400, 'المعرض يتسع لـ6 صور');
+    const im = imgData(body.image, 600 * 1024); if (!im) return fail(res, 400, 'صورة غير صالحة'); if (im.big) return fail(res, 413, 'الصورة كبيرة');
+    const name = `${w.id}-g${Date.now().toString(36)}.${im.ext}`; fs.writeFileSync(path.join(dataDir('photos'), name), im.buf);
+    w.gallery.push(`/photos/${name}`); store.save(); return send(res, 200, { worker: workerSelf(w) });
+  }
+  if (p === '/api/worker/statement' && m === 'GET') return send(res, 200, finance.workerStatement(w));
+  if (p === '/api/worker/payments' && m === 'POST') { const x = finance.recordPayment(w, body); return x.ok ? send(res, 200, x) : fail(res, 400, x.error); }
+  if (p === '/api/worker/me' && m === 'GET') return send(res, 200, { worker: workerSelf(w) });
+  if (p === '/api/worker/online' && m === 'POST') {
+    const lat = num(body.lat); const lng = num(body.lng);
+    if (lat != null && lng != null) { w.lat = lat; w.lng = lng; try { partners.autoPlace(w); } catch (e) { logErr(e); } }
+    if (body.online === true && w.paused) return fail(res, 403, 'أوقف مشرفك حسابك مؤقتاً. تواصل معه');
+    if (body.online === true && process.env.REQUIRE_ID === '1' && w.idStatus !== 'approved') return fail(res, 403, 'وثّق هويتك أولاً من حسابي لتستقبل الطلبات');
+    if (body.online === true && duesOf(w) >= DUES_LIMIT()) return fail(res, 402, duesMsg(w));
+    if (body.online === true && sponsorRequired() && !partners.hasSponsor(w)) return fail(res, 400, 'أكمل بيانات الكفيل أولاً (من حسابي ← تعديل ملفي)');
+    if (typeof body.online === 'boolean') w.online = body.online;
+    w.lastSeen = now(); store.save();
+    if (lat != null) {   // أثناء المهمة: يصل العميل موقع الفني ووقت الوصول لحظة بلحظة
+      const job = Object.values(db().requests).find((r) => r.assignedWorkerId === w.id && ['assigned', 'enroute'].includes(r.status));
+      if (job) { const dist = km(job, w); rt.emit(job.customerId, 'workerLocation', { requestId: job.id, lat: w.lat, lng: w.lng, distanceKm: Math.round(dist * 10) / 10, etaMin: Math.max(1, Math.round((dist / 30) * 60)) }); }
+    }
+    return send(res, 200, { worker: workerSelf(w) });
+  }
+  if (p === '/api/worker/requests' && m === 'GET') {
+    const mine = Object.values(db().requests).filter((r) => r.assignedWorkerId === w.id && !['cancelled'].includes(r.status) && !(r.status === 'done' && r.review))
+      .map((r) => ({ ...requestView(r), customerPhone: (db().users[r.customerId] || {}).phone }));
+    const open = w.verified && w.lat != null ? Object.values(db().requests).filter((r) => r.path === 'direct' && r.status === 'open' && r.craft === w.craft && !!r.test === !!w.test && km(r, w) <= (w.radiusKm || cfg.directRadiusKm)).map((r) => openCard(r, w)) : [];
+    open.sort((a, b) => (a.distanceKm - b.distanceKm));
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const doneToday = Object.values(db().requests).filter((r) => r.assignedWorkerId === w.id && r.status === 'done' && (r.doneAt || 0) >= day0.getTime());
+    const cells = {};
+    Object.values(db().requests).filter((r) => ['open', 'searching', 'waiting'].includes(r.status) && r.craft === w.craft).forEach((r) => {
+      const k = `${Math.round(r.lat * 50) / 50},${Math.round(r.lng * 50) / 50}`; cells[k] = (cells[k] || 0) + 1; });
+    const hot = Object.entries(cells).map(([k, n]) => { const [la, ln] = k.split(',').map(Number); return { lat: la, lng: ln, n }; });
+    return send(res, 200, { assigned: mine, open, today: { jobs: doneToday.length, earned: doneToday.reduce((a, r) => a + (r.price || 0), 0) }, hot, expiresInMin: Math.round(cfg.requestMinutes) });
+  }
+  let mm = p.match(/^\/api\/worker\/reviews\/([^/]+)\/reply$/);
+  if (mm && m === 'POST') {
+    const r = db().requests[mm[1]]; if (!r || r.assignedWorkerId !== w.id || !r.review) return fail(res, 404, 'غير موجود');
+    const t = String(body.text || '').trim().slice(0, 300); if (!t) return fail(res, 400, 'اكتب ردك');
+    r.review.reply = { text: t, at: now() }; store.save(); return send(res, 200, { ok: true, reply: r.review.reply });
+  }
+  mm = p.match(/^\/api\/worker\/requests\/([^/]+)\/chat$/);
+  if (mm) {
+    const r = db().requests[mm[1]]; if (!r || r.assignedWorkerId !== w.id) return fail(res, 404, 'غير موجود');
+    return m === 'GET' ? send(res, 200, { messages: chatList(r) }) : chatPost(r, 'worker', body, res);
+  }
+  mm = p.match(/^\/api\/worker\/requests\/([^/]+)\/(\w+)$/);
+  if (mm && m === 'POST') {
+    const r = db().requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود');
+    if (mm[2] === 'offer') {
+      if (!w.verified || r.status !== 'open') return fail(res, 400, 'لا يمكن تقديم عرض');
+      if (duesOf(w) >= DUES_LIMIT()) return fail(res, 402, duesMsg(w));
+      const eta = num(body.etaMin); const free = body.free === true;
+      if (free && !vehicleOk(w)) return fail(res, 400, w.hasCar ? 'سيارتك بانتظار اعتماد الإدارة' : 'الكشف المجاني لمن لديه سيارة');
+      const price = free ? 0 : (body.price != null ? num(body.price) : quoteFor(r, w));        // بلا سعر = سعر قائمتي للخدمات المختارة
+      if (price == null || (!free && price <= 0) || eta == null || eta <= 0) return fail(res, 400, 'السعر والوقت مطلوبان');
+      const ex = r.offers.find((o) => o.workerId === w.id);
+      if (ex) { ex.price = price; ex.etaMin = eta; ex.free = free; } else r.offers.push({ id: store.id('b'), workerId: w.id, price, etaMin: eta, free, at: now() });
+      engine.event(r, 'offer', 'وصل عرض جديد'); store.save(); pushRequest(r); ping(r.customerId, { title: free ? 'وصلك كشف مجاني 🚗' : 'وصلك عرض جديد', body: `${w.name} · ${free ? 'مجاني' : price + ' ريال'} · خلال ${eta} د`, data: { type: 'offer', id: r.id }, tag: 'offer-' + r.id, urgent: true }); return send(res, 200, { ok: true });
+    }
+    if (mm[2] === 'report' && m === 'POST') {
+      if (r.assignedWorkerId !== w.id) return fail(res, 403, 'غير مسموح');
+      const o = tickets.open({ requestId: r.id, reporter: 'worker', category: body.category, text: body.text }); if (!o.ok) return fail(res, 400, o.error);
+      engine.event(r, 'ticket', 'بلاغ من الفني'); store.save(); return send(res, 200, { ok: true, ticketId: o.ticket.id });
+    }
+    if (mm[2] === 'bill') {
+      // الفني يسجّل الفاتورة بعد المعاينة ويرسلها للعميل. السعر يحسبه الخادم من أسعار الفني؛ فارغة = كشف مجاني بلا عمل فيُنهى الطلب
+      if (r.assignedWorkerId !== w.id) return fail(res, 403, 'غير مسموح');
+      if (r.status !== 'inspecting') return fail(res, 400, 'الفاتورة بعد المعاينة فقط');
+      const seen = new Set(); const items = [];
+      for (const b of (Array.isArray(body.bill) ? body.bill : []).slice(0, 12)) {
+        const own = (w.myServices || []).find((x) => x.id === (b && b.id));   // خدمة خاصة بالفني
+        const sv = own || svcOf(r.craft, b && b.id); const q = Math.round(num(b && b.qty) || 0);
+        if (sv && !own && (w.disabledServices || []).includes(sv.id)) return fail(res, 400, `أوقفتَ خدمة «${sv.name}» من قائمتك`);
+        if (!sv || seen.has(sv.id) || q < 1 || q > 9) return fail(res, 400, 'فاتورة غير صحيحة');
+        seen.add(sv.id); items.push({ id: sv.id, icon: sv.icon, name: sv.name, price: own ? own.price : priceFor(w, r.craft, sv.id), qty: q, ...(own ? { own: true } : {}) });
+      }
+      const total = r.warrantyJob ? 0 : items.reduce((a, x) => a + x.price * x.qty, 0);   // عمل الضمان بلا كلفة على العميل
+      r.bill = { items, total, status: total === 0 ? 'approved' : 'pending', version: ((r.bill && r.bill.version) || 0) + 1, at: now() }; r.price = total;
+      if (total === 0) { r.status = 'done'; r.doneAt = now(); r.paymentMethod = 'none'; engine.event(r, 'done', 'انتهى الكشف المجاني بلا عمل'); store.save(); pushRequest(r); ping(r.customerId, { title: 'انتهى الكشف المجاني', body: 'قيّم الخدمة', data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true }); return send(res, 200, requestView(r)); }
+      r.status = 'quoted'; r.quotedAt = now(); r.billNote = null; engine.event(r, 'quoted', `أرسل الفني فاتورة بقيمة ${total} ريال`); store.save(); pushRequest(r);
+      ping(r.customerId, { title: 'فاتورة بانتظار موافقتك', body: `${w.name} · ${total} ريال`, data: { type: 'bill', id: r.id }, tag: 'bill-' + r.id, urgent: true });
+      return send(res, 200, requestView(r));
+    }
+    if (mm[2] === 'status') {
+      if (r.assignedWorkerId !== w.id) return fail(res, 403, 'غير مسموح');
+      // مراحل العمل: قُبل ← في الطريق ← وصل ← يعاين ← (فاتورة بموافقة العميل) ← يعمل ← أُنجز بانتظار الدفع ← تم الدفع كاش ← تقييم
+      const NEXT = { assigned: 'enroute', enroute: 'arrived', arrived: 'inspecting', working: 'awaiting_payment', awaiting_payment: 'done' };
+      const to = body.status;
+      if (NEXT[r.status] !== to) return fail(res, 400, r.status === 'inspecting' ? 'أرسل الفاتورة للعميل أولاً' : 'حالة غير صحيحة');
+      if (to === 'arrived') { const ar = control.checkArrival(r, w, body); if (!ar.ok) { store.save(); return fail(res, 400, ar.error); } r.arrivalProof = { distM: ar.distM, by: ar.by || 'gps', at: now() }; }
+      if (to === 'done') {
+        if (body.cashReceived !== true) return fail(res, 400, 'أكّد استلام المبلغ كاشاً');
+        r.paidAt = now(); r.paymentMethod = 'cash'; r.price = r.bill ? r.bill.total : r.price;
+        try { partners.accrue(r); } catch (e) { logErr(e); }
+        chargeCommission(r, w); control.onDone(r);
+      }
+      r.status = to; r[`${to}At`] = now();
+      const TXT = { enroute: 'الفني في الطريق', arrived: 'وصل الفني', inspecting: 'بدأ الكشف', awaiting_payment: 'أُنجز العمل، بانتظار الدفع كاشاً', done: 'تم الدفع كاشاً وانتهت الخدمة' };
+      engine.event(r, to, TXT[to]); store.save(); pushRequest(r);
+      const PT = { enroute: ['الفني في الطريق إليك', w.name], arrived: ['وصل الفني', w.name], awaiting_payment: ['أُنجز العمل', `ادفع ${r.bill ? r.bill.total : ''} ريال كاشاً للفني`], done: ['تمّت الخدمة', 'قيّمها لمساعدة غيرك'] }[to];
+      if (PT) ping(r.customerId, { title: PT[0], body: PT[1], data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
+      return send(res, 200, requestView(r));
+    }
+  }
+  return fail(res, 404, 'not found');
+}
+
+// ---------- الإدارة ----------
+async function admin(req, res, url, body) {
+  const p = url.pathname.replace('/api/admin', ''); const m = req.method; const d = db();
+  let mm;
+  mm = p.match(/^\/requests\/([^/]+)\/chat(?:-photo\/([\w.-]+))?$/);
+  if (mm) {
+    const r = d.requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود');
+    if (mm[2]) return serveChatPhoto(res, r, mm[2]);
+    return m === 'GET' ? send(res, 200, { messages: chatList(r) }) : chatPost(r, 'admin', body, res, (req.admin && req.admin.name) || 'الإدارة');
+  }
+  mm = m === 'GET' && p.match(/^\/requests\/([^/]+)\/(?:photo\/([0-2])|(video-url))$/);
+  if (mm) {
+    const r = d.requests[mm[1]];
+    if (mm[3]) { if (!r || !r.video) return fail(res, 404, 'غير موجود'); const exp = now() + 15 * 60e3; return send(res, 200, { url: `${cfg.baseUrl}/api/v/${r.id}?e=${exp}&s=${videoSig(r.id, exp)}` }); }
+    const mt = r && (r.photos || [])[Number(mm[2])] && String(r.photos[Number(mm[2])]).match(/^data:(image\/(?:jpeg|png));base64,(.+)$/);
+    if (!mt) return fail(res, 404, 'غير موجودة');
+    res.writeHead(200, { 'content-type': mt[1], 'cache-control': 'private, max-age=3600' }); return res.end(Buffer.from(mt[2], 'base64'));
+  }
+  if (p === '/overview') {
+    const rs = Object.values(d.requests).filter((r) => !r.test);
+    const by = (f) => rs.filter(f).length;
+    const done = rs.filter((r) => r.status === 'done');
+    return send(res, 200, { requests: rs.length, active: by((r) => ['open', 'searching', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)),
+      waiting: by((r) => r.status === 'waiting'), done: done.length, workers: Object.values(d.workers).filter((w) => !w.test).length, verified: Object.values(d.workers).filter((w) => !w.test && w.verified).length,
+      online: Object.values(d.workers).filter((w) => w.online).length, shops: Object.keys(d.shops).length,
+      shopsRegistered: Object.values(d.shops).filter((s) => ['registered', 'responsible'].includes(s.status)).length,
+      shopsContacted: Object.values(d.shops).filter((s) => s.sent).length, outbox: d.outbox.length,
+      disputes: rs.reduce((n, r) => n + (r.disputes || []).filter((x) => !x.resolved).length, 0),
+      byPath: ['direct', 'shop', 'whatsapp', 'waiting'].reduce((o, k) => ({ ...o, [k]: by((r) => r.path === k) }), {}),
+      uncoveredByCraft: rs.filter((r) => r.status === 'waiting').reduce((o, r) => ({ ...o, [r.craft]: (o[r.craft] || 0) + 1 }), {}),
+      whatsappLive: cfg.whatsappLive, devOtp: cfg.devOtp,
+      free: Object.values(d.workers).filter((w) => workerState(w) === 'free').length, busy: Object.values(d.workers).filter((w) => workerState(w) === 'busy').length,
+      alerts: alerts.compute().filter((a) => a.sev !== 'info').length, live: Object.values(d.requests).filter((r) => !r.test && !['done', 'cancelled'].includes(r.status)).length, waitlist: Object.keys(d.waitlist || {}).length, tickets: Object.values(tickets.all()).filter((t) => t.status === 'open_admin').length, expansion: Object.values(d.requests).filter((r) => r.expansion && ['waiting', 'searching', 'open'].includes(r.status)).length, manualPending: d.outbox.filter((o) => o.manual && !o.manualSent && d.requests[o.requestId] && ['searching', 'open'].includes(d.requests[o.requestId].status)).length, pendingWorkers: Object.values(d.workers).filter((w) => !w.verified && w.source === 'join').length, joinUrl: `${cfg.baseUrl}/join`, messagingPaused: !!(d.settings || {}).messagingPaused });
+  }
+  if (p === '/map') {
+    return send(res, 200, {
+      requests: Object.values(d.requests).filter((r) => !r.test && !['done', 'cancelled'].includes(r.status)).map((r) => ({ id: r.id, craft: r.craft, lat: r.lat, lng: r.lng, status: r.status, path: r.path })),
+      workers: Object.values(d.workers).filter((w) => !w.test && w.lat != null).map((w) => { const j = currentJob(w); return { id: w.id, name: w.name, phone: w.phone, craft: w.craft, lat: w.lat, lng: w.lng, online: !!w.online, verified: !!w.verified, state: workerState(w), lastSeen: w.lastSeen || null, jobId: j ? j.id : null, photo: w.photo || null, rating: w.rating || 0, ratingCount: w.ratingCount || 0 }; }),
+      shops: Object.values(d.shops).filter((s) => s.lat != null).slice(0, 800).map((s) => ({ id: s.id, name: s.name, craft: s.craft, lat: s.lat, lng: s.lng, status: s.status, hasPhone: !!s.phone })) });
+  }
+  // المواد الإعلانية: نصوص واتساب وتيك توك وقطع الصور (جاهزة متى رُفعت في مصنع الصور)
+  if (p === '/ads' && m === 'GET') {
+    const img = ads.images().map((i) => { const f = path.join(ADS_DIR(), i.file); const ok = fs.existsSync(f); return { ...i, ready: ok, url: ok ? `${cfg.baseUrl}/api/ads/img/${i.file}?v=${Math.floor(fs.statSync(f).mtimeMs / 1000)}` : null }; });
+    return send(res, 200, { whatsapp: ads.whatsapp(), tiktok: ads.tiktok(), images: img, factory: 'https://strategy.wardyat.net/upload/art' });
+  }
+  // انشر اليوم (المالك فقط): خطة المحتوى وحالة النشر؛ لا نشر آلي، يُنسخ النص وتُنشر المادة يدوياً ثم يُعلَّم «تم النشر»
+  if (p === '/marketing' && m === 'GET') return send(res, 200, marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }));
+  if (p === '/marketing/start' && m === 'POST') { marketing.start(); return send(res, 200, marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl })); }
+  if (p === '/marketing/city' && m === 'POST') { marketing.setCity(body.city); return send(res, 200, marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl })); }
+  if (p === '/marketing/done' && m === 'POST') { if (!marketing.mark(body.key, !!body.undo, Date.now(), (req.admin && (req.admin.name || req.admin.roleName)) || 'المدير')) return fail(res, 400, 'منشور غير معروف'); return send(res, 200, marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl })); }
+  // العملاء حسب المنطقة: الحي من آخر طلب لكل عميل (أقرب مركز حي)، ومشرف المناطق يرى أحياءه فقط
+  if (p === '/customers' && m === 'GET') {
+    const by = {};
+    for (const r of Object.values(d.requests)) {
+      if (r.test || !r.customerId || !inScope(req.admin, r)) continue;
+      const c = (by[r.customerId] = by[r.customerId] || { userId: r.customerId, n: 0, last: null });
+      c.n++; if (!c.last || r.createdAt > c.last.createdAt) c.last = r;
+    }
+    const dd = (r) => districts.nearest(r);
+    const items = Object.values(by).map((c) => {
+      const u = d.users[c.userId] || {}; const z = dd(c.last);
+      return { userId: c.userId, name: u.name || '', phone: u.phone || null, requests: c.n, lastAt: c.last.createdAt, lastStatus: c.last.status, craft: c.last.craft, districtId: z ? z.id : null, district: z ? z.name : 'خارج الأحياء' };
+    }).sort((a, b) => b.lastAt - a.lastAt);
+    const sum = {}; items.forEach((i) => { const k = i.districtId || '-'; sum[k] = sum[k] || { id: i.districtId, name: i.district, count: 0 }; sum[k].count++; });
+    const f = url.searchParams.get('district') || '';
+    return send(res, 200, { total: items.length, districts: Object.values(sum).sort((a, b) => b.count - a.count), items: (f ? items.filter((i) => (i.districtId || '-') === f) : items).slice(0, 300) });
+  }
+  if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
+  if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => ({ ...workerSelf(w), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null })) });
+  if (p === '/shops') return send(res, 200, { items: Object.values(d.shops).sort((a, b) => (b.sent || 0) - (a.sent || 0)).slice(0, 400).map((s) => ({ id: s.id, name: s.name, phone: s.phone || null, craft: s.craft, city: s.city, status: s.status, sent: s.sent || 0, responses: s.responses || 0, optedOut: !!s.optedOut, ...(s.phone ? { invite: shopInvite(s) } : {}), partner: !!Object.values(d.partners || {}).find((x) => x.shopId === s.id && x.status === 'active'), rating: s.rating || 0, ratingCount: s.ratingCount || 0 })), total: Object.keys(d.shops).length });
+  if (p === '/outbox') return send(res, 200, { items: d.outbox.slice(-200).reverse() });
+  mm = p.match(/^\/workers\/([^/]+)$/);
+  if (mm && m === 'GET') {
+    const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); const pt = w.partnerId && d.partners ? d.partners[w.partnerId] : null;
+    const jobs = Object.values(d.requests).filter((r) => r.assignedWorkerId === w.id).sort((x, y) => y.createdAt - x.createdAt).slice(0, 12).map((r) => ({ id: r.id, status: r.status, craft: engine.craftName(r.craft), price: r.price || null, at: r.createdAt, rating: r.review ? r.review.workerRating : null, disputes: (r.disputes || []).length }));
+    return send(res, 200, { ...publicProfile(w), phone: w.phone, online: !!w.online, lastSeen: w.lastSeen || null, createdAt: w.createdAt, source: w.source || null, idStatus: w.idStatus || null, idNote: w.idNote || null, idAt: w.idAt || null,
+      idImage: w.idFile ? `/api/admin/identities/${w.id}/image` : null, vehicle: w.vehicle ? { type: w.vehicle.type, color: w.vehicle.color, plate: w.vehicle.plate, approved: w.vehicle.status === 'verified' } : null,
+      partner: pt ? pt.name : null, sponsor: w.sponsorName || null, paused: !!w.paused, partnerRemoved: !!w.partnerRemoved, jobsList: jobs, lat: w.lat, lng: w.lng });
+  }
+  mm = p.match(/^\/workers\/([^/]+)\/(verify|suspend)$/);
+  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); w.verified = mm[2] === 'verify'; if (!w.verified) w.online = false; audit(mm[2], { worker: w.name }); store.save(); return send(res, 200, { ok: true }); }
+  mm = p.match(/^\/shops\/([^/]+)\/status$/);
+  if (mm && m === 'POST') { const s = d.shops[mm[1]]; if (!s || !['unreached', 'contacted', 'registered', 'responsible', 'suspended'].includes(body.status)) return fail(res, 400, 'bad'); s.status = body.status; audit('shopStatus', { shop: s.name, to: body.status }); store.save(); return send(res, 200, { ok: true }); }
+  mm = p.match(/^\/requests\/([^/]+)\/resolve$/);
+  if (mm && m === 'POST') { const r = d.requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود'); (r.disputes || []).forEach((x) => { x.resolved = true; x.note = String(body.note || '').slice(0, 300); }); engine.event(r, 'resolved', 'حُلّ النزاع'); audit('resolve', { request: r.id, note: body.note }); store.save(); return send(res, 200, { ok: true }); }
+  if (p === '/workers' && m === 'POST') {
+    const ph = normPhone(body.phone); const name = String(body.name || '').trim().slice(0, 60);
+    if (!ph || !name || !craftOk(body.craft)) return fail(res, 400, 'الاسم والجوال والحرفة مطلوبة');
+    if (Object.values(d.workers).some((x) => x.phone === ph)) return fail(res, 409, 'هذا الرقم مسجّل');
+    const w = { id: store.id('w'), phone: ph, name, craft: body.craft, slug: slugify(name), claimed: false, verified: true, online: false, jobs: 0, rating: 0, ratingCount: 0,
+      inviteToken: store.token(), inviteCode: crypto6(), source: 'admin', createdAt: now() };
+    d.workers[w.id] = w; audit('addWorker', { worker: name }); store.save();
+    const link = `${cfg.baseUrl}/i/${w.inviteToken}`;
+    const text = `أهلاً ${name} 👋\nسجّلنا لك ملفاً في «معلم»: تصلك طلبات صيانة قريبة منك وتستلم أجرك من العميل مباشرة.\n\nافتح هذا الرابط واتبع الخطوات (دقيقتان):\n${link}\n\nرمز دعوتك: ${w.inviteCode}`;
+    return send(res, 200, { id: w.id, code: w.inviteCode, link, wa: `https://wa.me/${ph}?text=${encodeURIComponent(text)}`, text });
+  }
+  if (p === '/waitlist' && m === 'GET') {
+    const cells = {};
+    Object.values(d.waitlist || {}).forEach((x) => { const k = `${x.craft}|${Math.round(x.lat * 25) / 25}|${Math.round(x.lng * 25) / 25}`; cells[k] = (cells[k] || 0) + 1; });
+    return send(res, 200, { total: Object.keys(d.waitlist || {}).length, cells: Object.entries(cells).map(([k, n]) => { const [c, la, ln] = k.split('|'); return { craft: c, lat: Number(la), lng: Number(ln), n }; }).sort((a, b) => b.n - a.n) });
+  }
+  if (p === '/me' && m === 'GET') return send(res, 200, { role: req.admin.role, roleName: ROLE_AR[req.admin.role], name: req.admin.name, email: req.admin.email || null, via: req.admin.via || 'key' });
+  // المسجلون في التطبيق: يراهم المالك ويرقّي صاحب حساب Google موثَّق إلى دور (فيدخل بحسابه دون مفتاح)
+  if (p === '/users' && m === 'GET') {
+    const jc = Object.values(journeys.contacts());
+    const ovs = require('./lib/districts').overview().districts;
+    const supOf = (u) => {
+      const shs = Object.values(d.shops).filter((s) => s.source === 'manual' && (s.userId === u.id || (!s.userId && s.name && s.name === u.name)));
+      for (const sh of shs) for (const dd of ovs) for (const [cr, sl] of Object.entries(dd.slots)) if (sl && sl.shopId === sh.id) { const pt = partners.byShop(sh.id); return { district: dd.name, craft: (cfg.crafts.find((c) => c.id === cr) || {}).name || cr, panel: pt ? partnerInvite(pt).panel : null }; }
+      return null;
+    };
+    const items = Object.values(d.users).filter((u) => !u.test).map((u) => {
+      const em = u.emailVerified ? String(u.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null; const j = jc.find((c) => c.phone === u.phone);
+      return { id: u.id, name: u.name || '', phone: u.phone || null, appRole: u.role || 'customer', email: em || null, canPromote: !!em && !who, staffRole: who ? ROLE_AR[who.role] : null, createdAt: u.createdAt || 0, supervisor: supOf(u), journey: j ? { role: j.role, roleName: journeys.ROLE_NAMES[j.role], step: j.step } : null };
+    }).sort((a, b) => b.createdAt - a.createdAt);
+    return send(res, 200, { items, roles: STAFF_ROLES.filter((r) => r !== 'area').map((r) => ({ role: r, name: ROLE_AR[r] })) });
+  }
+  // ترقية مسجَّل إلى مشرف حيّ لحرفة: يُنشأ له «محل» يدوي بجواله في الحي ثم يُعتمد بخطوة واحدة (شريك + خانة + لوحة)
+  mm = p.match(/^\/users\/([^/]+)\/supervisor$/);
+  if (mm && m === 'POST') {
+    const u = d.users[mm[1]]; if (!u) return fail(res, 404, 'غير موجود');
+    const dd = (d.districts || {})[String(body.districtId || '')]; if (!dd) return fail(res, 400, 'اختر الحي');
+    const cr = String(body.craft || ''); if (!craftOk(cr) || cr === 'other') return fail(res, 400, 'اختر الحرفة');
+    const ph = normPhone(body.phone || u.phone); if (!ph) return fail(res, 400, 'اكتب جواله (05xxxxxxxx)');
+    if ((db().districts && (require('./lib/districts').overview().districts.find((x) => x.id === dd.id) || { slots: {} }).slots[cr])) return fail(res, 409, 'لهذه الحرفة مشرف في هذا الحي بالفعل');
+    const nm = String(body.name || u.name || (u.email || '').split('@')[0] || 'مشرف').trim().slice(0, 60);
+    const sh = { id: store.id('s'), name: nm, phone: ph, lat: dd.lat, lng: dd.lng, craft: cr, city: 'manual', status: 'unreached', source: 'manual', userId: u.id, createdAt: now() };
+    d.shops[sh.id] = sh; audit('userSupervisor', { user: u.email || u.id, district: dd.name, craft: cr, by: req.admin && req.admin.name });
+    const x = await appointShop(dd.id, sh.id); if (x.error) { delete d.shops[sh.id]; store.save(); return fail(res, x.code, x.error); }
+    return send(res, 200, { ok: true, panel: x.panel, district: dd.name, craft: (cfg.crafts.find((c) => c.id === cr) || {}).name || cr, note: 'افتح لوحتك من هذا الرابط (يعمل على الجوال دون كلمة مرور)' });
+  }
+  mm = p.match(/^\/users\/([^/]+)\/promote$/);
+  if (mm && m === 'POST') {
+    const u = d.users[mm[1]]; if (!u) return fail(res, 404, 'غير موجود');
+    const em = u.emailVerified ? String(u.email || '').toLowerCase() : ''; if (!em) return fail(res, 400, 'لا بريد Google موثّق لهذا الحساب؛ أنشئ له مفتاحاً من «الأدوار»');
+    if (!STAFF_ROLES.includes(body.role) || body.role === 'area') return fail(res, 400, 'دور غير صحيح (مشرف المناطق يحتاج أحياء من «الأدوار»)');
+    if (identityFor(em)) return fail(res, 409, 'هو موظف بالفعل');
+    d.staff = d.staff || {}; d.staff[sha('email:' + em)] = { name: (u.name || em.split('@')[0]).slice(0, 40), role: body.role, email: em, at: now() };
+    audit('promote', { name: u.name, role: body.role, by: req.admin && req.admin.name }); store.save();
+    return send(res, 200, { ok: true, roleName: ROLE_AR[body.role], note: `يدخل ${u.name || em} بحساب Google نفسه من ${cfg.baseUrl}/admin، أو من التطبيق بعد التحديث` });
+  }
+  if (p === '/actions' && m === 'GET') return send(res, 200, actions.compute(req.admin, { inScope, userInScope }));
+  // صفحة «اليوم»: هدف واحد وما يحتاجك الآن فقط، بحسب الدور
+  if (p === '/today' && m === 'GET') {
+    const role = req.admin.role; const own = (c) => role === 'owner' || (c.by && c.by.role === role && c.by.name === (req.admin.name || ''));
+    const rabigh = Object.values(d.districts || {}).find((x) => /رابغ/.test(x.name));
+    const doneAll = Object.values(d.requests).filter((r) => !r.test && r.status === 'done');
+    const doneHere = rabigh ? doneAll.filter((r) => (districts.nearest(r) || {}).id === rabigh.id).length : doneAll.length;
+    const out = { role, goal: { target: 10, done: doneHere, label: rabigh ? 'طلبات مكتملة في ' + rabigh.name : 'طلبات مكتملة' } };
+    if (role === 'area') { const mk = marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }); if (mk.started) out.post = { pending: mk.pending, late: mk.late, tops: mk.tops }; }
+    const jc = Object.values(journeys.contacts()).filter(own).map((c) => ({ ...journeys.view(c), registered: !!(c.phone && Object.values(d.users).some((u) => !u.test && u.phone === c.phone)) })).filter((c) => !c.done && c.script).sort((a, b) => b.step - a.step || a.createdAt - b.createdAt);
+    if (role === 'area' || role === 'owner') {
+      // الفعل الآن: خطوة إرسال/ترشيح. ما ينتظر ردّ الشخص (تأكيد/ترشيح قيد الاعتماد) يذهب لقائمة «ينتظرون»
+      const snz = (c) => (journeys.contacts()[c.id] || {}).snoozeUntil > now();
+      const act = jc.filter((c) => c.current && c.current.kind !== 'confirm' && !(c.current.kind === 'nominate' && c.nominated) && !snz(c));
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+      const mine = Object.values(journeys.contacts()).filter(own);
+      out.queue = { count: act.length, next: act[0] || null, waiting: jc.filter((c) => !act.includes(c)).map((c) => ({ name: c.name, what: c.current.awaits, registered: c.registered })), doneToday: mine.reduce((n, c) => n + (c.history || []).filter((h) => h.at >= t0.getTime() && h.to > h.from).length, 0) };
+    }
+    if (role === 'owner') {
+      out.decisions = [];
+      for (const c of Object.values(journeys.contacts())) if (c.nominated && !c.nominated.approvedAt) out.decisions.push({ kind: 'approve', id: c.id, text: `${c.name} رُشّح لاستلام ${c.craft || ''} ${c.area || ''}`, by: c.nominated.by });
+      const pp = finance.report().pendingPayments || []; if (pp.length) out.decisions.push({ kind: 'payments', text: `${pp.length} تحويل بانتظار تأكيدك`, tab: 'money' });
+      { const mk = marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }); if (mk.started ? mk.pending > 0 : mk.items.some((i) => i.ready)) out.decisions.push({ kind: 'post', text: mk.started ? `${mk.pending} منشور ينتظر نشرك اليوم` : 'خطة المحتوى جاهزة، ابدأها', tab: 'post' }); }
+      { const mk = marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }); if (mk.started && mk.late > 0) out.decisions.push({ kind: 'postlate', text: `المسوّق لم ينشر (${mk.late}): ${mk.lateTops.join('، ')}`, tab: 'post' }); }
+      const al = alerts.compute().filter((a) => a.sev === 'critical'); if (al.length) out.decisions.push({ kind: 'alerts', text: `${al.length} تنبيه حرج: ${al[0].title}`, tab: 'home' });
+      const rs = Object.values(d.requests).filter((r) => !r.test);
+      out.tiles = { live: rs.filter((r) => ['open', 'searching', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)).length, online: Object.values(d.workers).filter((w) => w.online && !w.test).length, newUsers: Object.values(d.users).filter((u) => !u.test && now() - (u.createdAt || 0) < 7 * 24 * 3600e3).length, done: doneAll.length };
+    }
+    if (role === 'finance') { const f = finance.report(); out.decisions = [{ kind: 'payments', text: `${(f.pendingPayments || []).length} تحويل بانتظار تأكيدك`, tab: 'money' }, { kind: 'due', text: `${f.dueFromWorkers} ريال عمولات مستحقة على الفنيين`, tab: 'money' }]; }
+    return send(res, 200, out);
+  }
+  if (p === '/compensations' && m === 'GET') return send(res, 200, { items: Object.values(tickets.all()).filter((t) => t.compensation && t.compensation.status === 'owed').map((t) => { const q = db().requests[t.requestId] || {}; const u = db().users[q.customerId] || {}; const pt = (db().partners || {})[t.partnerId] || {}; return { ticketId: t.id, amount: t.compensation.amount, customer: u.name || '', phone: u.phone || null, partner: pt.name || '', at: t.compensation.at }; }) });
+  mm = p.match(/^\/compensations\/([^/]+)\/paid$/);
+  if (mm && m === 'POST') { const t = tickets.all()[mm[1]]; if (!t || !t.compensation || t.compensation.status !== 'owed') return fail(res, 404, 'غير موجود أو مصروف'); t.compensation.status = 'paid'; t.compensation.paidAt = now(); t.compensation.paidBy = req.admin && req.admin.name; audit('compensationPaid', { ticket: t.id, amount: t.compensation.amount, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true }); }
+  if (p === '/staff' && m === 'GET') return send(res, 200, { items: Object.entries(d.staff || {}).map(([h, x]) => ({ id: h.slice(0, 10), name: x.name, role: x.role, roleName: ROLE_AR[x.role], at: x.at, email: x.email || null, districts: x.districts || [], districtNames: (x.districts || []).map((i) => (db().districts[i] || {}).name).filter(Boolean) })) });
+  if (p === '/staff' && m === 'POST') {
+    if (!STAFF_ROLES.includes(body.role) || !String(body.name || '').trim()) return fail(res, 400, 'الاسم والدور مطلوبان');
+    const dist = cleanDistricts(body.districts);
+    if (body.role === 'area' && !dist.length) return fail(res, 400, 'اختر حياً واحداً على الأقل لمشرف المناطق');
+    d.staff = d.staff || {};
+    const email = String(body.email || '').trim().toLowerCase();
+    if (email) {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(res, 400, 'بريد غير صحيح');
+      if (staffByEmail(email) || OWNER_EMAILS().includes(email)) return fail(res, 409, 'هذا البريد مضاف بالفعل');
+      d.staff[sha('email:' + email)] = { name: String(body.name).trim().slice(0, 40), role: body.role, email, at: now(), ...(body.role === 'area' ? { districts: dist } : {}) };
+      audit('addStaff', { name: body.name, role: body.role, google: true }); store.save();
+      return send(res, 200, { email, roleName: ROLE_AR[body.role], note: `يدخل ${body.name} من ${cfg.baseUrl}/admin بزر «الدخول بحساب Google» بهذا البريد` });
+    }
+    const key = 'st_' + store.token();
+    d.staff[sha(key)] = { name: String(body.name).trim().slice(0, 40), role: body.role, at: now(), ...(body.role === 'area' ? { districts: dist } : {}) };
+    audit('addStaff', { name: body.name, role: body.role }); store.save();
+    return send(res, 200, { key, roleName: ROLE_AR[body.role], note: 'احفظ المفتاح الآن، لا يظهر مرة أخرى' });
+  }
+  if (p === '/auth/bind-start' && m === 'POST') {
+    if (!oauth.enabled().includes('google')) return fail(res, 400, 'Google غير مفعّل');
+    const h = store.token(); d.handoff = d.handoff || {}; d.handoff[h] = { at: now(), done: false, purpose: 'bind', by: req.admin.name };
+    store.save(); return send(res, 200, { url: oauth.authUrl('google', h) });
+  }
+  if (p === '/logout' && m === 'POST') {
+    const mc = (req.headers.cookie || '').match(/(?:^|;\s*)dl_admin=([a-f0-9]{32})/);
+    if (mc && d.adminSessions) delete d.adminSessions[sha(mc[1])];
+    res.setHeader('set-cookie', 'dl_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax'); store.save();
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/owner-emails' && m === 'GET') return send(res, 200, { items: OWNER_EMAILS() });
+  mm = p.match(/^\/staff\/([a-f0-9]{10})\/role$/);
+  if (mm && m === 'POST') {
+    if (!STAFF_ROLES.includes(body.role)) return fail(res, 400, 'دور غير صحيح');
+    const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود');
+    const st = d.staff[h]; const old = st.role;
+    if (body.role === 'area') {
+      const dist = body.districts !== undefined ? cleanDistricts(body.districts) : (st.districts || []);
+      if (!dist.length) return fail(res, 400, 'اختر حياً واحداً على الأقل لمشرف المناطق');
+      st.districts = dist;
+    } else delete st.districts;
+    st.role = body.role; audit('staffRole', { name: st.name, from: old, to: body.role }); store.save();
+    return send(res, 200, { ok: true, roleName: ROLE_AR[body.role] });
+  }
+  mm = p.match(/^\/staff\/([a-f0-9]{10})\/districts$/);
+  if (mm && m === 'POST') {
+    const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود');
+    if (d.staff[h].role !== 'area') return fail(res, 400, 'الأحياء لمشرف المناطق فقط');
+    const dist = cleanDistricts(body.districts); if (!dist.length) return fail(res, 400, 'اختر حياً واحداً على الأقل');
+    d.staff[h].districts = dist; audit('staffDistricts', { name: d.staff[h].name, n: dist.length }); store.save();
+    return send(res, 200, { ok: true });
+  }
+  // من يمكن ترقيته: مستخدمو التطبيق ببريد موثّق وليسوا موظفين ولا مالكين
+  if (p === '/users-promotable' && m === 'GET') {
+    const owners = OWNER_EMAILS();
+    const items = Object.values(d.users).filter((u) => !u.test && u.emailVerified && u.email && !owners.includes(String(u.email).toLowerCase()) && !staffByEmail(String(u.email).toLowerCase()))
+      .map((u) => ({ id: u.id, name: u.name || '', email: String(u.email).toLowerCase(), phone: u.phone || null })).slice(0, 200);
+    return send(res, 200, { items });
+  }
+  mm = p.match(/^\/staff\/([a-f0-9]{10})\/delete$/);
+  if (mm && m === 'POST') { const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود'); const nm = d.staff[h].name; delete d.staff[h]; audit('removeStaff', { name: nm }); store.save(); return send(res, 200, { ok: true }); }
+
+  // ───── غرفة العمليات: طلب واحد بكل تفاصيله ومحلاته، وتسجيل ردودهم بدل الوكيل الآلي
+  mm = p.match(/^\/requests\/([^/]+)\/detail$/);
+  if (mm && m === 'GET') {
+    const r = d.requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود');
+    if (!inScope(req.admin, r)) return fail(res, 403, 'خارج نطاق أحيائك');
+    const shops = r.referrals.map((id) => d.referrals[id]).filter(Boolean).map((f) => {
+      const shop = d.shops[f.shopId]; if (!shop) return null;
+      const link = `${cfg.baseUrl}/r/${f.token}`;
+      const text = `${agent.openingForShop(shop, r, link)}\nأو افتحوا للإيقاف: ${link}/stop`;
+      const o = d.outbox.find((x) => x.requestId === r.id && x.shopId === shop.id);
+      const w = f.workerId ? d.workers[f.workerId] : null;
+      return { refId: f.id, outboxId: o ? o.id : null, shop: shop.name, phone: shop.phone, km: Math.round(km(r, shop) * 10) / 10, status: f.status, sent: !!(o && (o.manualSent || o.live)), sentAt: o ? (o.manualSent || o.at || null) : null,
+        text, wa: `https://wa.me/${shop.phone}?text=${encodeURIComponent(text)}`, app: `whatsapp://send?phone=${shop.phone}&text=${encodeURIComponent(text)}`, nominated: w ? { name: w.name, phone: w.phone, eta: f.etaMin } : null };
+    }).filter(Boolean).sort((a, b) => a.km - b.km);
+    const u = d.users[r.customerId] || {};
+    return send(res, 200, { ...requestView(r), customerPhone: u.phone || null, customerName: u.name || '', shops, round: r.round || 0, maxRounds: cfg.maxRounds, recruit: expansion.supply(r) });
+  }
+  mm = p.match(/^\/referrals\/([^/]+)\/(nominate|decline)$/);
+  if (mm && m === 'POST') {
+    const f = d.referrals[mm[1]]; if (!f) return fail(res, 404, 'غير موجود');
+    const r = d.requests[f.requestId]; const shop = d.shops[f.shopId]; if (!r || !shop) return fail(res, 404, 'غير موجود');
+    if (['cancelled', 'done', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)) return fail(res, 400, 'الطلب لم يعد مفتوحاً');
+    if (mm[2] === 'decline') { f.status = 'declined'; audit('referralDecline', { ref: f.id, shop: shop.name , by: req.admin && req.admin.name}); store.save(); return send(res, 200, { ok: true }); }
+    const phone = normPhone(body.phone); const name = String(body.name || '').trim().slice(0, 60);
+    if (!phone || !name) return fail(res, 400, 'الاسم ورقم الجوال مطلوبان');
+    const w = core.nominate({ ref: f, shop, req: r, name, phone, eta: body.eta });
+    audit('referralNominate', { ref: f.id, shop: shop.name, worker: name , by: req.admin && req.admin.name});
+    notifyNomination(r, shop, w, f);
+    return send(res, 200, { ok: true });
+  }
+  mm = p.match(/^\/requests\/([^/]+)\/(expand|close)$/);
+  if (mm && m === 'POST') {
+    const r = d.requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود');
+    if (mm[2] === 'close') {
+      if (['done', 'cancelled'].includes(r.status)) return fail(res, 400, 'الطلب منتهٍ');
+      r.status = 'cancelled'; r.cancelReason = 'admin'; r.cancelledAt = now(); engine.event(r, 'cancelled', 'أُغلق الطلب من الإدارة'); audit('requestClose', { request: r.id , by: req.admin && req.admin.name}); store.save(); pushRequest(r); return send(res, 200, { ok: true });
+    }
+    if (!['searching', 'waiting', 'open'].includes(r.status)) return fail(res, 400, 'الطلب لم يعد في البحث');
+    const n = await engine.expand(r, Math.min(20, Number(body.n) || 10)); audit('requestExpand', { request: r.id, added: n , by: req.admin && req.admin.name}); store.save(); pushRequest(r);
+    return send(res, 200, { added: n });
+  }
+  if (p === '/dispatch-queue' && m === 'GET') {
+    const groups = {};
+    for (const o of d.outbox) {
+      if (!o.manual) continue;
+      const r = d.requests[o.requestId]; const shop = d.shops[o.shopId];
+      if (!r || !shop) continue;
+      const g = (groups[r.id] = groups[r.id] || { requestId: r.id, services: svcCards(r, null), craft: r.craft, status: r.status, createdAt: r.createdAt, desc: r.desc, items: [] });
+      const ref = Object.values(d.referrals).find((f) => f.requestId === r.id && f.shopId === shop.id);
+      const link = ref ? `${cfg.baseUrl}/r/${ref.token}` : '';
+      const text = `${agent.openingForShop(shop, r, link)}\nأو افتحوا للإيقاف: ${link}/stop`;
+      g.items.push({ id: o.id, shop: shop.name, phone: shop.phone, km: Math.round(km(r, shop) * 10) / 10, sent: !!o.manualSent, wa: `https://wa.me/${shop.phone}?text=${encodeURIComponent(text)}`, app: `whatsapp://send?phone=${shop.phone}&text=${encodeURIComponent(text)}` });
+    }
+    const list = Object.values(groups).filter((g) => ['searching', 'open', 'waiting'].includes(g.status) || g.items.some((x) => !x.sent)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 30);
+    list.forEach((g) => g.items.sort((a, b) => a.km - b.km));
+    return send(res, 200, { items: list, pending: list.reduce((n, g) => n + g.items.filter((x) => !x.sent).length, 0) });
+  }
+  mm = p.match(/^\/outbox\/([^/]+)\/mark$/);
+  if (mm && m === 'POST') { const o = d.outbox.find((x) => x.id === mm[1]); if (!o) return fail(res, 404, 'غير موجود'); o.manualSent = body.sent === false ? null : now(); o.manualBy = req.admin.name; store.save(); return send(res, 200, { ok: true }); }
+  mm = p.match(/^\/outbox\/mark-request$/);
+  if (mm && m === 'POST') { let n = 0; for (const o of d.outbox) if (o.manual && o.requestId === body.requestId && !o.manualSent) { o.manualSent = now(); o.manualBy = req.admin.name; n++; } audit('markAllSent', { request: body.requestId, n }); store.save(); return send(res, 200, { marked: n }); }
+
+  if (p === '/popup-test' && m === 'POST') {
+    // اختبار النافذة المنبثقة: بطاقة «طلب جديد» تجريبية تُدفع لجلسات الموظفين المتصلة فقط (لا طلب حقيقي)
+    let n = 0;
+    for (const u of staffUsers()) {
+      if (!rt.isOnline(u.id)) continue;
+      const w = Object.values(db().workers).find((x) => x.userId === u.id); const craft = (w && w.craft) || 'plumbing';
+      const services = (catalog[craft] || []).slice(0, 2).map((x) => ({ id: x.id, icon: x.icon, name: x.name, price: x.price }));
+      rt.emit(u.id, 'newRequest', { id: 'popup-test', craft, desc: 'اختبار النافذة', lat: 0, lng: 0, distanceKm: 0.5, createdAt: Date.now(), expiresAt: Date.now() + 600000, offers: 0, myOffer: null, services, quote: services.reduce((a2, x) => a2 + x.price, 0), canFree: false, freeTaken: 0 });
+      n++;
+    }
+    return send(res, 200, { sentTo: n });
+  }
+  if (p === '/districts' && m === 'GET') return send(res, 200, districts.overview());
+  if (p === '/districts' && m === 'POST') { const r = districts.upsert(body); audit('districtUpsert', { name: body.name, by: req.admin && req.admin.name }); return r.ok ? send(res, 200, r) : fail(res, 400, r.error); }
+  mm = p.match(/^\/workers\/([^/]+)\/sponsor$/);
+  if (mm && m === 'POST') {
+    const w = d.workers[mm[1]]; const pt = (d.partners || {})[body.partnerId]; if (!w || !pt) return fail(res, 404, 'غير موجود');
+    w.partnerId = pt.id; w.partnerSince = now(); w.sponsorPending = false; w.sponsor = { name: pt.name, phone: pt.phone }; audit('linkSponsor', { worker: w.id, partner: pt.name, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true });
+  }
+  if (p === '/districts/discover' && m === 'POST') {
+    // يكمّل الحرف الناقصة في الأحياء: بحث Google Places واحد لكل (حي × حرفة)، ضمن السقف الشهري، ويُخزَّن 30 يوماً فقط
+    const crafts = (Array.isArray(body.crafts) && body.crafts.length ? body.crafts : cfg.crafts.filter((c) => c.id !== 'other').map((c) => c.id)); const max = Math.min(60, Number(body.max) || 40);
+    const out = { calls: 0, added: 0, withPhone: 0, skipped: {}, errors: 0 };
+    outer: for (const dd of districts.list()) for (const c of crafts) {
+      if (out.calls >= max) break outer;
+      try { const r = await places.discover({ craft: c, lat: dd.lat, lng: dd.lng }); if (r.skipped) { out.skipped[r.skipped] = (out.skipped[r.skipped] || 0) + 1; if (r.skipped === 'monthly cap') break outer; continue; } out.calls++; out.added += r.added || 0; out.withPhone += r.withPhone || 0; }
+      catch (e) { out.errors++; logErr(e); }
+    }
+    audit('districtsDiscover', { ...out, by: req.admin && req.admin.name }); store.save();
+    return send(res, 200, { ...out, usage: places.usage()[places.monthKey()] || 0, cap: places.cap() });
+  }
+  if (p === '/control' && m === 'GET') {
+    const f = control.fund(); const ws = Object.values(d.workers).filter((w) => !w.test).map((w) => ({ id: w.id, name: w.name, craft: w.craft, partner: w.partnerId && d.partners && d.partners[w.partnerId] ? d.partners[w.partnerId].name : null, ...control.suspicion(w) })).filter((x) => x.level !== 'ok').sort((a, b) => b.score - a.score);
+    return send(res, 200, { fund: { in: f.in, out: f.out, balance: f.in - f.out }, claims: f.claims.slice(-50).reverse(), suspects: ws, arrivalM: control.arrivalM(), warrantyDays: control.warrantyDays() });
+  }
+  if (p === '/rollout' && m === 'GET') {
+    const crafts = cfg.crafts.filter((c) => c.id !== 'other'); const ov = districts.overview(); const active = String(process.env.ACTIVE_CRAFTS || '').split(',').filter(Boolean);
+    const W = { none: 0, shop: 33, team: 66, live: 100 };
+    const statusOf = (dId, craft) => {
+      const sid = (d.responsibles || {})[dId] && d.responsibles[dId][craft]; if (!sid) return 'none';
+      const pt = partners.byShop(sid); if (!pt) return 'shop';
+      const ws = partners.workersOf(pt).filter((w) => w.craft === craft && w.verified);
+      if (!ws.length) return 'shop';
+      return ws.some((w) => (w.jobs || 0) > 0 || Object.values(d.requests).some((r) => r.assignedWorkerId === w.id && r.status === 'done')) ? 'live' : 'team';
+    };
+    const grid = ov.districts.map((dd) => ({ id: dd.id, name: dd.name, slots: Object.fromEntries(crafts.map((c) => [c.id, statusOf(dd.id, c.id)])) }));
+    const pct = (cells) => cells.length ? Math.round(cells.reduce((a, st) => a + W[st], 0) / cells.length) : 0;
+    const craftRows = crafts.map((c) => { const cells = grid.map((g) => g.slots[c.id]); return { id: c.id, name: c.name, active: active.includes(c.id), pct: pct(cells), none: cells.filter((x) => x === 'none').length, shop: cells.filter((x) => x === 'shop').length, team: cells.filter((x) => x === 'team').length, live: cells.filter((x) => x === 'live').length }; });
+    const phase = (id, title, goal, pairs) => { const cells = pairs.map(([di, cr]) => (grid[di] ? grid[di].slots[cr] : 'none')); return { id, title, goal, pct: pct(cells), done: cells.length > 0 && cells.every((x) => x === 'live') }; };
+    const all = (crs) => grid.flatMap((g, i) => crs.map((c) => [i, c]));
+    const phases = [
+      phase(1, 'تجربة حي واحد', 'مشرف واحد وعماله وعشرة طلبات للمكيفات في أول حي', [[0, 'ac']]),
+      phase(2, 'المكيفات في كل جدة', 'مشرف نشط لكل حي في حرفة المكيفات', all(['ac'])),
+      phase(3, 'السباكة والكهرباء', 'نفس التغطية للحرفتين', all(['plumbing', 'electric'])),
+      phase(4, 'الدهان والنجارة', 'الحرفتان المتبقيتان', all(['paint', 'carpentry'])),
+      phase(5, 'جدة بكل حرفها', 'كل الأحياء بكل الحرف', all(crafts.map((c) => c.id))),
+    ];
+    return send(res, 200, { overall: pct(grid.flatMap((g) => Object.values(g.slots))), crafts: craftRows, phases, districts: grid, total: grid.length * crafts.length });
+  }
+  if (p === '/identities' && m === 'GET') {
+    const items = Object.values(d.workers).filter((x) => x.idStatus === 'pending').sort((a, b) => a.idAt - b.idAt).map((x) => ({ id: x.id, name: x.name, phone: x.phone, craft: x.craft, at: x.idAt, partner: x.partnerId && d.partners && d.partners[x.partnerId] ? d.partners[x.partnerId].name : null }));
+    return send(res, 200, { items, required: process.env.REQUIRE_ID === '1' });
+  }
+  mm = p.match(/^\/identities\/([^/]+)\/image$/);
+  if (mm && m === 'GET') {
+    const x = d.workers[mm[1]]; if (!x || !x.idFile) return fail(res, 404, 'لا صورة');
+    const f = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'ids', path.basename(x.idFile));
+    if (!fs.existsSync(f)) return fail(res, 404, 'لا صورة');
+    res.writeHead(200, { 'content-type': f.endsWith('.png') ? 'image/png' : 'image/jpeg', 'cache-control': 'no-store' }); return res.end(fs.readFileSync(f));
+  }
+  mm = p.match(/^\/identities\/([^/]+)\/(approve|reject)$/);
+  if (mm && m === 'POST') {
+    const x = d.workers[mm[1]]; if (!x || x.idStatus !== 'pending') return fail(res, 400, 'غير موجود أو محسوم');
+    x.idStatus = mm[2] === 'approve' ? 'approved' : 'rejected'; x.idNote = mm[2] === 'reject' ? String(body.note || 'الصورة غير واضحة، أعد رفعها').slice(0, 200) : null; x.idReviewedAt = now();
+    if (mm[2] === 'approve') x.verified = true;
+    audit('identity-' + mm[2], { worker: x.id }); store.save();
+    if (x.userId) ping(x.userId, { title: mm[2] === 'approve' ? 'تم توثيق هويتك' : 'هويتك تحتاج إعادة رفع', body: mm[2] === 'approve' ? 'يمكنك الآن استقبال الطلبات' : x.idNote, data: { type: 'identity' }, tag: 'id-' + x.id });
+    return send(res, 200, { ok: true, idStatus: x.idStatus });
+  }
+  if (p === '/backups' && m === 'GET') return send(res, 200, require('./lib/backup').status());
+  if (p === '/finance' && m === 'GET') return send(res, 200, finance.report());
+  mm = p.match(/^\/payments\/([^/]+)\/(confirm|reject)$/);
+  if (mm && m === 'POST') { const x = mm[2] === 'confirm' ? finance.confirmPayment(mm[1], req.admin && req.admin.name) : finance.rejectPayment(mm[1], body.note); if (!x.ok) return fail(res, 400, x.error); audit('payment-' + mm[2], { id: mm[1] }); return send(res, 200, x); }
+  mm = p.match(/^\/coverage\/([^/]+)\/contacted$/);
+  if (mm && m === 'POST') { if (!require('./lib/coverage').mark(mm[1], !!body.undo)) return fail(res, 404, 'غير موجود'); return send(res, 200, { ok: true }); }
+  if (p === '/coverage' && m === 'GET') return send(res, 200, require('./lib/coverage').report());
+  // المرحلة: حي واحد مفتوح حتى تكتمل حرفه الخمس بمحل منضم وصورة باركود، والمالك وحده يقفله
+  const stage = require('./lib/stage'); const stageDir = () => dataDir('private');
+  const stageInvite = (s, g, craft, rating) => { if (g && g.requests) { const i = expansionInvite(s, g, rating); return { text: i.text, wa: i.wa }; } const t = require('./lib/coverage').inviteText(s, [g.name]); return { text: t, wa: `https://wa.me/${String(s.phone).replace(/\D/g, '')}?text=${encodeURIComponent(t)}` }; };
+  if (p === '/stage' && m === 'GET') return send(res, 200, stage.view({ invite: stageInvite }));
+  if (p === '/stage/qr' && m === 'POST') { const r = stage.savePhoto(String(body.shopId || ''), body.image, req.admin && req.admin.name, stageDir()); if (!r.ok) return fail(res, r.code, r.error); audit('stageQr', { shop: body.shopId, by: req.admin && req.admin.name }); return send(res, 200, { ok: true }); }
+  if (p === '/stage/qr/remove' && m === 'POST') { if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط'); if (!stage.removePhoto(String(body.shopId || ''), stageDir())) return fail(res, 404, 'لا صورة'); audit('stageQrRemove', { shop: body.shopId, by: req.admin.name }); return send(res, 200, { ok: true }); }
+  mm = p.match(/^\/stage\/qr\/([^/]+)\/image$/);
+  if (mm && m === 'GET') { const fl = stage.photoFile(mm[1]); const f = fl && path.join(stageDir(), path.basename(fl)); if (!f || !fs.existsSync(f)) return fail(res, 404, 'لا صورة'); res.writeHead(200, { 'content-type': f.endsWith('.png') ? 'image/png' : 'image/jpeg', 'cache-control': 'no-store' }); return res.end(fs.readFileSync(f)); }
+  if (p === '/stage/close' && m === 'POST') { if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط'); const r = stage.close(req.admin.name); if (!r.ok) return fail(res, 400, r.error); audit('stageClose', { district: r.closed, by: req.admin.name }); store.save(); return send(res, 200, r); }
+  if (p === '/stage/focus' && m === 'POST') { if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط'); if (!stage.focus(String(body.districtId || ''))) return fail(res, 404, 'الحي غير موجود'); return send(res, 200, { ok: true }); }
+  if (p === '/mediation' && m === 'GET') return send(res, 200, mediation.adminView());
+  mm = p.match(/^\/mediation\/([^/]+)\/approve$/);
+  if (mm && m === 'POST') { if (!mediation.approve(mm[1], body.yes !== false)) return fail(res, 404, 'غير موجود'); audit('mediatorApprove', { id: mm[1], yes: body.yes !== false }); return send(res, 200, { ok: true }); }
+  mm = p.match(/^\/tickets\/([^/]+)\/invite$/);
+  if (mm && m === 'POST') { const t = tickets.all()[mm[1]]; if (!t) return fail(res, 404, 'غير موجود'); const r0 = mediation.invite(t, body.role); return r0.ok ? send(res, 200, r0) : fail(res, 400, r0.error); }
+  mm = p.match(/^\/workers\/([^/]+)\/authorities$/);
+  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); mediation.setAuthorities(w, body, normPhone); audit('workerAuthorities', { id: w.id }); return send(res, 200, { ok: true, chain: mediation.chain(w) }); }
+  if (p === '/tickets' && m === 'GET') {
+    const st = url.searchParams.get('status') || 'open';
+    const items = Object.values(tickets.all()).filter((t) => inScope(req.admin, d.requests[t.requestId]) && (st === 'all' || (st === 'open' ? ['open_admin', 'open_supervisor'].includes(t.status) : t.status === st))).sort((a, b) => b.createdAt - a.createdAt).slice(0, 80).map(tickets.row);
+    const f = control.fund(); return send(res, 200, { items, fund: { balance: f.in - f.out }, cap: Number(process.env.CLAIM_CAP || 200), slaHours: tickets.SLA() });
+  }
+  mm = p.match(/^\/tickets\/([^/]+)\/resolve$/);
+  if (mm && m === 'POST') {
+    const r0 = tickets.adminResolve(mm[1], body, req.admin && req.admin.name); if (!r0.ok) return fail(res, 400, r0.error);
+    const t = r0.ticket; const q = d.requests[t.requestId]; audit('ticketResolve', { id: t.id, outcome: body.outcome, paid: r0.paid, by: req.admin && req.admin.name });
+    if (q && t.reporter === 'customer') { engine.event(q, 'ticket', t.status === 'upheld' ? 'تم قبول بلاغك' : 'درسنا بلاغك'); store.save(); pushRequest(q); ping(q.customerId, { title: t.status === 'upheld' ? 'تم قبول بلاغك' : 'ردّ على بلاغك', body: t.status === 'upheld' ? (r0.paid ? `عُوّضت بمبلغ ${r0.paid} ريال` : 'نتابع معك') : 'درسنا بلاغك ولم يثبت', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id }); }
+    store.save(); return send(res, 200, { ok: true, ticket: tickets.row(t), paid: r0.paid });
+  }
+  mm = p.match(/^\/claims\/([^/]+)\/resolve$/);
+  if (mm && m === 'POST') { const r = control.resolveClaim(mm[1], body); return r.ok ? send(res, 200, r) : fail(res, 400, r.error); }
+  mm = p.match(/^\/districts\/([^/]+)\/candidates$/);
+  if (mm && m === 'GET') {
+    const craft = String(url.searchParams.get('craft') || ''); const list = districts.candidates(mm[1], craft, 8); if (!list) return fail(res, 404, 'الحي غير موجود');
+    return send(res, 200, { items: list.map((c) => ({ ...c, invite: shopInvite(d.shops[c.id]) })) });
+  }
+  async function appointShop(districtId, shopId) {
+    // تعيين محل مسؤولاً بخطوة واحدة: يُعتمد شريكاً إن لم يكن، ثم يُسند للخانة، وتُحرَّر طلبات التوسع المنتظرة نحوه
+    const shop = d.shops[shopId]; const dd = (d.districts || {})[districtId]; if (!shop || !dd) return { code: 404, error: 'غير موجود' };
+    let pt = partners.byShop(shop.id);
+    if (!pt) { if (!shop.phone) return { code: 400, error: 'لا جوال لهذا المحل' }; pt = partners.create({ name: shop.name, phone: shop.phone, type: 'shop', shopId: shop.id, area: dd.name }); }
+    const r = districts.assign(districtId, shop.craft, shop.id); if (!r.ok) return { code: 400, error: r.error };
+    try { await places.details(shop); } catch (e) { logErr(e); }
+    audit('districtAppoint', { district: dd.name, craft: shop.craft, shop: shop.name, by: req.admin && req.admin.name });
+    const released = await engine.release(districtId, shop.craft); released.forEach((q) => { pushRequest(q); ping(q.customerId, { title: 'وجدنا لك فنياً مناسباً', body: 'طلبك يصله الآن', data: { type: 'request', id: q.id }, tag: 'exp-' + q.id }); });
+    store.save();
+    return { ok: true, released: released.length, ...partnerInvite(pt), overview: districts.overview() };
+  }
+  mm = p.match(/^\/districts\/([^/]+)\/appoint$/);
+  if (mm && m === 'POST') { const x = await appointShop(mm[1], body.shopId); return x.error ? fail(res, x.code, x.error) : send(res, 200, x); }
+  if (p === '/hubs' && m === 'GET') return send(res, 200, { items: Object.values(d.shops).filter((x) => x.source === 'manual').map((x) => ({ id: x.id, name: x.name, craft: x.craft, lat: x.lat, lng: x.lng, phone: x.phone || null, status: x.status })) });
+  if (p === '/hubs' && m === 'POST') {
+    const lat = num(body.lat); const lng = num(body.lng); const cr = String(body.craft || '');
+    if (lat == null || lng == null || lat < 15 || lat > 33 || lng < 34 || lng > 56) return fail(res, 400, 'حدّد الموقع على الخريطة');
+    if (!craftOk(cr) || cr === 'other') return fail(res, 400, 'اختر الحرفة');
+    const ph = body.phone ? normPhone(body.phone) : null; if (body.phone && !ph) return fail(res, 400, 'رقم الجوال غير صحيح');
+    const nm = String(body.name || '').trim().slice(0, 60) || `مركز ${(cfg.crafts.find((c) => c.id === cr) || {}).name}`;
+    const sh = { id: store.id('s'), name: nm, phone: ph, lat, lng, craft: cr, city: 'manual', status: 'unreached', source: 'manual', createdAt: now() };
+    d.shops[sh.id] = sh; audit('hubAdd', { craft: cr, name: nm }); store.save(); return send(res, 200, { ok: true, id: sh.id });
+  }
+  let hb = p.match(/^\/hubs\/([^/]+)\/delete$/);
+  if (hb && m === 'POST') { const x = d.shops[hb[1]]; if (!x || x.source !== 'manual') return fail(res, 404, 'غير موجود'); delete d.shops[x.id]; audit('hubDel', { name: x.name }); store.save(); return send(res, 200, { ok: true }); }
+  if (p === '/support' && m === 'GET') {
+    const l = Object.values(db().support || {}).filter((t) => t.messages.length && userInScope(req.admin, t.userId)).sort((a1, b1) => b1.at - a1.at).map((t) => ({ userId: t.userId, name: t.name, unread: t.unread || 0, at: t.at, to: t.partnerId ? 'مشرف المنطقة' : 'الإدارة', messages: t.messages.slice(-50) }));
+    return send(res, 200, { threads: l });
+  }
+  let sp = p.match(/^\/support\/([^/]+)$/);
+  if (sp && m === 'POST') {
+    const t = (db().support || {})[sp[1]]; if (!t || !userInScope(req.admin, t.userId)) return fail(res, 404, 'غير موجود');
+    const text = String(body.text || '').trim().slice(0, 500); if (!text) return fail(res, 400, 'الرسالة فارغة');
+    t.messages.push({ id: store.id('s'), from: 'admin', text, at: now() }); t.unread = 0; t.at = now(); audit('support', { to: t.name }); store.save();
+    ping(t.userId, { title: 'رد من إدارة معلم', body: text.slice(0, 100), data: { type: 'support' }, tag: 'support', urgent: true });
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/services' && m === 'GET') {
+    const out = []; for (const [c, l] of Object.entries(db().catalogExtra || {})) for (const x of l) if (x.status === (url.searchParams.get('status') || 'pending')) out.push({ ...x, craft: c, craftName: (cfg.crafts.find((k) => k.id === c) || {}).name });
+    return send(res, 200, { items: out.sort((a1, b1) => b1.at - a1.at) });
+  }
+  let sv = p.match(/^\/services\/([^/]+)\/(approve|reject)$/);
+  if (sv && m === 'POST') {
+    let it = null; for (const l of Object.values(db().catalogExtra || {})) it = it || l.find((x) => x.id === sv[1]); if (!it) return fail(res, 404, 'غير موجود');
+    if (sv[2] === 'approve') { if (body.name) it.name = String(body.name).slice(0, 24); const pr = num(body.price); if (pr != null && pr >= 5 && pr <= 5000) it.price = Math.round(pr); it.status = 'approved'; } else it.status = 'rejected';
+    audit('service', { name: it.name, to: it.status }); store.save(); return send(res, 200, { ok: true, item: it });
+  }
+  // مراكز الخريطة: لا اسم ولا موقع دقيق؛ «حيّ» = مركز نشط فعلاً، «محتمل» = محل معروف من OpenStreetMap فقط (لا بيانات Google)
+  if (p === '/places/discover' && m === 'POST') {
+    // جلب محلات منطقة لكل الحرف (استدعاء واحد لكل حرفة، ويخضع للسقفين اليومي والشهري وللتخزين المؤقت)
+    const lat = num(body.lat); const lng = num(body.lng); const city = String(body.city || 'rabigh');
+    if (lat == null || lng == null) return fail(res, 400, 'lat/lng');
+    const out = [];
+    for (const c of cfg.crafts.filter((x) => x.id !== 'other')) { try { out.push({ craft: c.id, ...(await places.discover({ craft: c.id, lat, lng }, city)) }); } catch (e) { logErr(e); out.push({ craft: c.id, error: String(e.message || e).slice(0, 80) }); } }
+    audit('placesDiscover', { city }); return send(res, 200, { results: out, used: places.usage()[places.monthKey()] || 0 });
+  }
+  if (p === '/expansion' && m === 'GET') {
+    // غرفة التوسع: الطلبات التي لا مشرف لها مجمّعة بحي × حرفة، وتحت كل مجموعة أفضل المحلات بدرجاتها ورسالة جاهزة
+    const items = [];
+    for (const g of expansion.groups()) {
+      try { await aisort.run(Object.values(store.data().shops).filter((s) => s.craft === g.craft && s.phone && !s.optedOut)); } catch (e) { logErr(e); }   // فرز ذكي لمرة واحدة لكل اسم (يُخزَّن)
+      const top = expansion.ranked(g, 5);
+      for (const x of top.slice(0, 3)) { try { if (x.s.reviewsAt == null) await places.reviews(x.s); } catch (e) { logErr(e); } }
+      const again = expansion.ranked(g, 5);
+      items.push({ ...g, wide: !!(store.data().expansionWiden || {})[g.key], craftName: engine.craftName(g.craft), count: g.requests.length, excluded: expansion.excluded(g).map((x) => ({ shopId: x.s.id, name: x.s.name, why: x.why, km: x.km, hasMobile: expansion.mobile(x.s.phone), mapUrl: require('./lib/relevance').mapUrl(x.s) })), candidates: again.map((x) => ({ shopId: x.s.id, name: x.s.name, phone: x.s.phone, score: x.score, km: x.km, rating: x.rating, ratingCount: x.ratingCount, reasons: x.reasons, mapUrl: require('./lib/relevance').mapUrl(x.s),
+        contactedAt: x.s.expansionContactedAt || null, stub: !!x.stub, invite: x.stub ? null : expansionInvite(x.s, g, x.rating) })) });
+    }
+    return send(res, 200, { items, total: items.reduce((n, g) => n + g.count, 0), hours: expansion.WAIT_HOURS() });
+  }
+  let rf = p.match(/^\/shops\/([^/]+)\/refresh$/);
+  if (rf && m === 'POST') {
+    const shop = d.shops[rf[1]]; if (!shop) return fail(res, 404, 'غير موجود');
+    try { const r0 = await places.refresh(shop); if (!r0.ok) return fail(res, 400, r0.error); audit('shopRefresh', { shop: shop.name }); return send(res, 200, { ok: true, name: shop.name }); } catch (e) { logErr(e); return fail(res, 502, 'تعذّر الجلب'); }
+  }
+  if (p === '/clienterrors' && m === 'GET') return send(res, 200, { items: clientErrs.slice().reverse().slice(0, 40) });
+  if (p === '/vehicles' && m === 'GET') {
+    const items = Object.values(store.data().workers).filter((x) => x.vehicle).map((x) => ({ workerId: x.id, name: x.name, craft: x.craft, phone: x.phone, type: x.vehicle.type, color: x.vehicle.color, plate: x.vehicle.plate, status: x.vehicle.status, note: x.vehicle.note || null }))
+      .sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
+    return send(res, 200, { items });
+  }
+  mm = p.match(/^\/vehicles\/([^/]+)\/image$/);
+  if (mm && m === 'GET') {
+    const x = store.data().workers[mm[1]]; if (!x || !x.vehicle || !x.vehicle.image) return fail(res, 404, 'لا صورة');
+    const f = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'private', path.basename(x.vehicle.image));
+    if (!fs.existsSync(f)) return fail(res, 404, 'لا صورة');
+    res.writeHead(200, { 'content-type': f.endsWith('.png') ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=60' }); return fs.createReadStream(f).pipe(res);
+  }
+  mm = p.match(/^\/vehicles\/([^/]+)\/(approve|reject)$/);
+  if (mm && m === 'POST') {
+    const x = store.data().workers[mm[1]]; if (!x || !x.vehicle) return fail(res, 404, 'لا سيارة');
+    x.vehicle.status = mm[2] === 'approve' ? 'verified' : 'rejected'; x.vehicle.note = mm[2] === 'reject' ? String(body.note || 'الصورة غير واضحة').slice(0, 80) : null;
+    audit('vehicle' + mm[2], { worker: x.name, by: req.admin && req.admin.name }); store.save();
+    ping(x.userId, mm[2] === 'approve' ? { title: 'اعتُمدت سيارتك', body: 'صارت شارة «كشف مجاني بسيارتي» فعّالة', data: { type: 'vehicle' }, tag: 'vehicle' } : { title: 'رُفضت صورة سيارتك', body: x.vehicle.note || 'أعد رفع صورة أوضح', data: { type: 'vehicle' }, tag: 'vehicle' });
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/expansion/individuals' && m === 'GET') {
+    // فنيون أفراد للتجنيد: من صنّفهم الذكاء الاصطناعي أفراداً (لا يصلحون مشرفين لكنهم فنيون محتملون)
+    // نخدم المدن المعرَّفة فقط (جدة ورابغ): فرد من مدينة أخرى (مثل المدينة المنورة) لا يظهر للتجنيد
+    const cityOf = (s) => { let best = null; for (const c of cfg.cities) { const dk = km(s, c); if (dk <= c.radiusKm + 10 && (!best || dk < best.dk)) best = { id: c.id, name: c.name, dk }; } return best; };
+    const items = Object.values(store.data().shops).filter((s) => s.ai && s.ai.cls === 'individual' && s.phone && s.lat != null && !s.optedOut && !s.stub && cityOf(s))
+      .map((s) => ({ shopId: s.id, city: cityOf(s).name, name: s.name, phone: s.phone, craft: s.craft, craftName: engine.craftName(s.craft), fit: s.ai.fit, why: s.ai.why, mapUrl: require('./lib/relevance').mapUrl(s), contactedAt: s.expansionContactedAt || null }))
+      .sort((a, b) => b.fit - a.fit);
+    return send(res, 200, { items, total: items.length });
+  }
+  if (p === '/expansion/widen' && m === 'POST') {
+    // توسعة بحث مجموعة: يسحب محلات جديدة حول موقع الطلب (يُحتسب من سقف Places) ويفرزها بالذكاء الاصطناعي، ويخفض حد الملاءمة ويوسّع المدى
+    const g = expansion.groups().find((x) => x.key === body.key); if (!g) return fail(res, 404, 'المجموعة غير موجودة');
+    const d2 = store.data(); d2.expansionWiden = d2.expansionWiden || {}; d2.expansionWiden[g.key] = true;
+    let found = { skipped: 'no key' };
+    found = { added: 0, calls: 0, skipped: {} };
+    for (const [dy, dx] of [[0, 0], [0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]]) {   // حول الموقع ثم أربع جهات (~13 كم)؛ المخزَّن مؤقتاً لا يُحتسب
+      try { const r = await places.discover({ craft: g.craft, lat: g.lat + dy, lng: g.lng + dx }, g.lat > 22.3 ? 'rabigh' : 'jeddah'); if (r.skipped) { found.skipped[r.skipped] = (found.skipped[r.skipped] || 0) + 1; if (/cap/.test(r.skipped)) break; } else { found.calls++; found.added += r.added || 0; } } catch (e) { logErr(e); }
+    }
+    try { await aisort.run(Object.values(d2.shops).filter((x) => x.craft === g.craft && x.phone && !x.optedOut)); } catch (e) { logErr(e); }
+    audit('expansionWiden', { key: g.key, found }); store.save();
+    return send(res, 200, { ok: true, found, candidates: expansion.ranked(g, 5).length });
+  }
+  if (p === '/expansion/restore' && m === 'POST') {
+    // إعادة محل مستبعد إلى الترشيح بقرار المدير (يبقى استبعاد الجوال غير السعودي لأن الدعوة بواتساب)
+    const s = store.data().shops[body.shopId]; if (!s) return fail(res, 404, 'المحل غير موجود');
+    s.ai = { ...(s.ai || {}), cls: 'company', fit: Math.max((s.ai && s.ai.fit) || 0, 6), why: 'أعاده المدير للترشيح', name: s.name, v: 3, manual: true, was: (s.ai && s.ai.cls) || null, at: Date.now() };
+    audit('expansionRestore', { shop: s.name, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true });
+  }
+  if (p === '/expansion/sort' && m === 'POST') {
+    // فرز ذكي لكل المحلات غير المصنَّفة، ثم ملخص بالأصناف
+    const r = await aisort.run(Object.values(store.data().shops).filter((s) => s.phone && !s.optedOut));
+    const cnt = {}; const trades = {}; for (const s of Object.values(store.data().shops)) if (s.ai) { cnt[s.ai.cls] = (cnt[s.ai.cls] || 0) + 1; const t = s.ai.trade || '?'; trades[t] = (trades[t] || 0) + 1; }
+    audit('aiSort', r); return send(res, 200, { ...r, counts: cnt, trades });
+  }
+  if (p === '/expansion/contact' && m === 'POST') {
+    const shop = d.shops[body.shopId]; if (!shop) return fail(res, 404, 'غير موجود');
+    shop.expansionContactedAt = body.sent === false ? null : now(); if (shop.status === 'unreached') shop.status = 'contacted'; shop.lastContacted = now(); audit('expansionContact', { shop: shop.name, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true });
+  }
+  if (p === '/expansion/appoint' && m === 'POST') {
+    // محل لحيّ غير معرَّف بعد: يُنشأ الحي باسم تكتبه الإدارة عند أول تعيين
+    const g = expansion.groups().find((x) => x.key === body.key); if (!g) return fail(res, 404, 'المجموعة غير موجودة');
+    let did = g.districtId;
+    if (!did) { const u = districts.upsert({ name: body.areaName, lat: g.lat, lng: g.lng }); if (!u.ok) return fail(res, 400, u.error); did = u.id; }
+    const x = await appointShop(did, body.shopId); return x.error ? fail(res, x.code, x.error) : send(res, 200, x);
+  }
+  mm = p.match(/^\/districts\/([^/]+)\/assign$/);
+  if (mm && m === 'POST') { const r = districts.assign(mm[1], String(body.craft || ''), body.shopId || null); audit('districtAssign', { district: mm[1], craft: body.craft, shop: body.shopId || null, by: req.admin && req.admin.name }); return r.ok ? send(res, 200, districts.overview()) : fail(res, 400, r.error); }
+  if (p === '/commissions' && m === 'GET') {
+    // العمولات المستحقة للمنصة على الفنيين (الدفع كاش): تُسوّى يدوياً
+    const by = {};
+    for (const c of d.commissions || []) { if (c.status !== 'due') continue; const w = d.workers[c.workerId]; const e = (by[c.workerId] = by[c.workerId] || { workerId: c.workerId, name: w ? w.name : '', phone: w ? w.phone : null, due: 0, count: 0 }); e.due += c.amount; e.count++; }
+    const items = Object.values(by).sort((a, b) => b.due - a.due);
+    return send(res, 200, { items, total: items.reduce((a, x) => a + x.due, 0), flat: COMMISSION_FLAT() });
+  }
+  mm = p.match(/^\/commissions\/([^/]+)\/settle$/);
+  if (mm && m === 'POST') { let n = 0; for (const c of d.commissions || []) if (c.workerId === mm[1] && c.status === 'due') { c.status = 'paid'; c.paidAt = now(); c.paidBy = req.admin && req.admin.name; n++; } audit('commissionSettle', { worker: mm[1], n, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { settled: n }); }
+  if (p === '/metrics/start' && m === 'POST') { d.trialStart = Date.now(); audit('trialStart', { by: req.admin && req.admin.name }); store.save(); return send(res, 200, { trialStart: d.trialStart }); }
+  if (p === '/metrics' && m === 'GET') {
+    // مقاييس التجربة الأولى: كم دقيقة حتى أول استجابة، نسبة رد المحلات، نسبة الإنجاز — بالأرقام لا بالانطباع
+    const since = d.trialStart || 0;                                  // بداية التجربة الحقيقية: ما قبلها تجارب تقنية لا تُحتسب
+    const rs = Object.values(d.requests).filter((r) => !isInternalRequest(r) && r.createdAt >= since).sort((a, b) => a.createdAt - b.createdAt);
+    const med = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); return Math.round(b[Math.floor(b.length / 2)] * 10) / 10; };
+    const first = rs.map((r) => { const e = (r.events || []).find((x) => ['offer', 'nominated'].includes(x.type)); return e ? (e.at - r.createdAt) / 60000 : null; });
+    const accept = rs.map((r) => (r.assignedAt ? (r.assignedAt - r.createdAt) / 60000 : null)).filter((x) => x != null);
+    const refs = Object.values(d.referrals).filter((f) => d.requests[f.requestId] && !isInternalRequest(d.requests[f.requestId]) && d.requests[f.requestId].createdAt >= since);
+    const answered = refs.filter((f) => ['nominated', 'declined'].includes(f.status)).length; const nominated = refs.filter((f) => f.status === 'nominated').length;
+    const done = rs.filter((r) => r.status === 'done'); const withResp = first.filter((x) => x != null);
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
+    const m1 = { name: 'أول استجابة خلال 30 دقيقة', target: '70% من الطلبات', value: pct(withResp.filter((x) => x <= 30).length, rs.length), unit: '%', min: 70 };
+    const m2 = { name: 'ردّ المحلات (ترشيح أو اعتذار)', target: '15% على الأقل', value: pct(answered, refs.length), unit: '%', min: 15 };
+    const m3 = { name: 'طلبات اكتملت', target: '50% على الأقل', value: pct(done.length, rs.length), unit: '%', min: 50 };
+    const gates = [m1, m2, m3].map((g) => ({ ...g, pass: g.value != null && g.value >= g.min }));
+    const cancelReasons = {}; for (const r of rs) if (r.status === 'cancelled') { const k = r.cancelReason || 'unknown'; cancelReasons[k] = (cancelReasons[k] || 0) + 1; }
+    const internalExcluded = Object.values(d.requests).filter((r) => isInternalRequest(r) && r.createdAt >= since).length;
+    return send(res, 200, { total: rs.length, internalExcluded, cancelReasons, target: 10, done: done.length, cancelled: rs.filter((r) => r.status === 'cancelled').length, open: rs.filter((r) => ['searching', 'waiting', 'open', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)).length,
+      medianFirstResponseMin: med(withResp), medianAcceptMin: med(accept), shopsContacted: refs.length, shopsAnswered: answered, shopsNominated: nominated, avgBill: done.length ? Math.round(done.reduce((a, r) => a + (r.price || 0), 0) / done.length) : null, gates,
+      ready: rs.length >= 10 && gates.every((g) => g.pass) });
+  }
+  if (p === '/fcm' && m === 'GET') return send(res, 200, push.state());
+  if (p === '/fcm' && m === 'POST') {
+    try { return send(res, 200, { ok: true, ...push.saveAccount(String(body.json || '')) }); } catch (e) { return fail(res, 400, 'ملف غير صالح: ' + e.message); }
+  }
+  if (p === '/livetest/setup' && m === 'POST') {
+    // حسابان تجريبيان معزولان (عميل + فني) في موقع نائي لا يلمسان الفنيين ولا المحلات الحقيقية
+    const LOC = { lat: 21.0, lng: 39.0 }; const lt = (d.livetest = d.livetest || {});
+    const mkUser = (key, phone, role, name) => { let u = d.users[lt[key]]; if (!u) { u = { id: store.id('u'), phone, role, name, test: true, createdAt: now() }; d.users[u.id] = u; lt[key] = u.id; } return u; };
+    const cu = mkUser('customer', '966500009901', 'customer', 'اختبار عميل'); const wu = mkUser('workerUser', '966500009902', 'worker', 'اختبار فني');
+    let w = d.workers[lt.worker];
+    if (!w) { w = { id: store.id('w'), userId: wu.id, phone: wu.phone, name: 'فني اختبار', craft: 'plumbing', slug: slugify('ftest-' + Date.now()), claimed: true, verified: true, online: true, jobs: 0, rating: 0, ratingCount: 0, test: true, createdAt: now() }; d.workers[w.id] = w; lt.worker = w.id; }
+    Object.assign(w, { online: true, verified: true, lat: LOC.lat, lng: LOC.lng, lastSeen: now(), sponsor: { name: 'كفيل اختبار', phone: '966500009999' } });
+    for (const [t, uid] of Object.entries(d.sessions)) if (uid === cu.id || uid === wu.id) delete d.sessions[t];
+    // حساب إداري للاختبار فقط (بريد على نطاق .invalid لا يمكن توثيقه عبر Google، وجلسته تُحذف بالتنظيف)
+    const su = mkUser('staffUser', '966500009903', 'customer', 'مدير اختبار'); su.email = 'staff-test@dalleni.invalid'; su.emailVerified = true;
+    d.staff = d.staff || {}; d.staff[sha('email:' + su.email)] = { name: 'مدير اختبار', role: 'owner', email: su.email, at: now(), test: true };
+    for (const [t, uid] of Object.entries(d.sessions)) if (uid === su.id) delete d.sessions[t];
+    const ct = store.token(); const wt = store.token(); const st = store.token(); d.sessions[ct] = cu.id; d.sessions[wt] = wu.id; d.sessions[st] = su.id; store.save();
+    return send(res, 200, { customerToken: ct, workerToken: wt, staffToken: st, loc: LOC, craft: 'plumbing' });
+  }
+  if (p === '/try/offers' && m === 'POST') {
+    // معاينة قائمة العروض: طلب تجريبي لحساب «عميل تجربة» عليه خمسة عروض من فنيين تجريبيين، بلا إشعارات ولا أثر على حقيقيين
+    if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
+    const t = (d.tryDemo = d.tryDemo || {});
+    let cu = d.users[t.customer];
+    if (!cu) { cu = { id: store.id('u'), phone: '966500009911', role: 'customer', name: 'عميل تجربة', test: true, createdAt: now() }; d.users[cu.id] = cu; t.customer = cu.id; }
+    for (const id of t.offerWorkers || []) delete d.workers[id];
+    if (t.offersReqId) delete d.requests[t.offersReqId];
+    const demo = [['أحمد (تجربة)', 4.8, 120, 210, 0, 25, true], ['سعيد (تجربة)', 4.9, 64, 95, 110, 10, false], ['خالد (تجربة)', 4.6, 38, 52, 90, 15, false], ['محمد (تجربة)', 4.2, 17, 20, 70, 35, false], ['ياسر (تجربة)', 3.9, 3, 5, 60, 50, false]];
+    const r = { id: store.id('q'), customerId: cu.id, craft: 'plumbing', lat: 21.0, lng: 39.0, desc: 'تسريب ماء تحت المغسلة (طلب تجريبي لمعاينة العروض)', photos: [], services: [], path: 'direct', status: 'open', createdAt: now(), deadline: now() + cfg.requestMinutes * 60 * 1000, offers: [], referrals: [], events: [{ at: now(), type: 'created', text: 'استُلم الطلب' }], round: 0, test: true };
+    t.offerWorkers = [];
+    demo.forEach(([name, rating, ratingCount, jobs, price, eta, free], i) => {
+      const w = { id: store.id('w'), phone: '96650000994' + i, name, craft: 'plumbing', slug: slugify('tryoffer-' + Date.now() + i), claimed: true, verified: true, online: true, jobs, rating, ratingCount, lat: 21.0 + i * 0.004, lng: 39.0 + i * 0.003, lastSeen: now(), test: true, createdAt: now() };
+      d.workers[w.id] = w; t.offerWorkers.push(w.id);
+      r.offers.push({ id: store.id('b'), workerId: w.id, price: free ? 0 : price, etaMin: eta, free, at: now() - (5 - i) * 60e3 });
+    });
+    d.requests[r.id] = r; t.offersReqId = r.id; store.save();
+    return send(res, 200, { ok: true, requestId: r.id, offers: r.offers.length });
+  }
+  if (p === '/try' && m === 'POST') {
+    // بيئة التجربة: المالك يبدّل لحساب تجريبي معزول بضغطة (عميل/فني/موظف بأي دور/مشرف حي) ويعود لحسابه من الشريط
+    if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
+    const as = String(body.as || ''); const t = (d.tryDemo = d.tryDemo || {});
+    const mkUser = (key, phone, role, name) => { let u = d.users[t[key]]; if (!u) { u = { id: store.id('u'), phone, role, name, test: true, createdAt: now() }; d.users[u.id] = u; t[key] = u.id; } return u; };
+    const session = (u) => { for (const [tk, uid] of Object.entries(d.sessions)) if (uid === u.id) delete d.sessions[tk]; const tk = store.token(); d.sessions[tk] = u.id; store.save(); return tk; };
+    if (as === 'customer') { const u = mkUser('customer', '966500009911', 'customer', 'عميل تجربة'); return send(res, 200, { token: session(u), as, label: 'عميل' }); }
+    if (as === 'worker') {
+      const u = mkUser('worker', '966500009912', 'worker', 'فني تجربة'); let w = d.workers[t.workerId];
+      if (!w) { w = { id: store.id('w'), userId: u.id, phone: u.phone, name: 'فني تجربة', craft: 'plumbing', slug: slugify('trydemo-' + Date.now()), claimed: true, verified: true, online: true, jobs: 0, rating: 0, ratingCount: 0, test: true, createdAt: now() }; d.workers[w.id] = w; t.workerId = w.id; }
+      Object.assign(w, { online: true, verified: true, lat: 21.0, lng: 39.0, lastSeen: now(), sponsor: { name: 'كفيل تجربة', phone: '966500009999' } });
+      return send(res, 200, { token: session(u), as, label: 'فني' });
+    }
+    if (as === 'supervisor') {
+      let p0 = Object.values(d.partners || {}).find((x) => x.id === t.partnerId);
+      if (!p0) { p0 = partners.create({ name: 'مشرف تجربة', phone: '966500009913', type: 'person', area: 'حي التجربة' }); t.partnerId = p0.id; p0.test = true; }
+      p0.status = 'active'; p0.maxUnrated = 50;
+      // فريق تجريبي بخمس مراحل من الدعوة (أُضيف ← دُعي ← سجّل ← متصل ← أول عمل) لتجرّب الرحلة كاملة؛ أرقامه وهمية ولا تُراسَل
+      if (!t.demoWorkers) {
+        const stages = [['سالم (أُضيف فقط)', {}], ['ياسر (دُعي)', { invitedAt: now() }], ['ماجد (سجّل)', { invitedAt: now(), claimed: true }], ['فهد (متصل)', { invitedAt: now(), claimed: true, online: true, lastSeen: now() }], ['خالد (أول عمل)', { invitedAt: now(), claimed: true, online: true, lastSeen: now(), jobs: 1 }]];
+        stages.forEach(([nm, st], i) => { const r0 = partners.addWorker(p0, { name: nm, phone: '96650000993' + i, craft: 'plumbing' }, normPhone); if (r0.ok) Object.assign(r0.worker, st, { test: true }); });
+        t.demoWorkers = true;
+      }
+      store.save();
+      return send(res, 200, { as, label: 'مشرف مهنة', panel: `${cfg.baseUrl}/p/${p0.token}` });
+    }
+    if (as === 'investor') {
+      let iv = (t.investorId && investors.map()[t.investorId]) || null;
+      if (!iv) { const did = Object.keys(d.districts || {})[0]; const r0 = investors.create({ name: 'مستثمر تجربة', phone: null, districtId: did, budget: 3000, by: { role: 'owner', name: 'تجربة' } }); if (!r0.ok) return fail(res, 400, r0.error); iv = r0.investor; t.investorId = iv.id; }
+      return send(res, 200, { as, label: 'مستثمر', panel: `${cfg.baseUrl}/inv/${iv.token}` });
+    }
+    if (STAFF_ROLES.includes(as)) {
+      const u = mkUser('staff_' + as, '9665000099' + (20 + STAFF_ROLES.indexOf(as)), 'customer', ROLE_AR[as] + ' (تجربة)');
+      u.email = `try-${as}@dalleni.invalid`; u.emailVerified = true; d.staff = d.staff || {};
+      d.staff[sha('email:' + u.email)] = { name: ROLE_AR[as] + ' (تجربة)', role: as, email: u.email, at: now(), test: true, ...(as === 'area' ? { districts: Object.keys(d.districts || {}).slice(0, 3) } : {}) };
+      return send(res, 200, { token: session(u), as, label: ROLE_AR[as] });
+    }
+    return fail(res, 400, 'دور غير معروف');
+  }
+  if (p === '/livetest/cleanup' && m === 'POST') {
+    let n = 0; const lt0 = d.livetest || {}; for (const [id, r] of Object.entries(d.requests)) if (r.test || (lt0.customer && r.customerId === lt0.customer) || (lt0.worker && r.assignedWorkerId === lt0.worker)) { for (const rid of r.referrals || []) delete d.referrals[rid]; delete d.requests[id]; lastView.delete(id); n++; }
+    const w = d.workers[(d.livetest || {}).worker]; if (w) { w.online = false; w.assignedTest = false; }
+    for (const [h, x] of Object.entries(d.staff || {})) if (x.test) delete d.staff[h];
+    for (const [t, uid] of Object.entries(d.sessions)) if (uid === lt0.staffUser) delete d.sessions[t];
+    for (const uid of [lt0.customer, lt0.staffUser, (d.workers[lt0.worker] || {}).userId]) if (uid && d.support) delete d.support[uid];
+    control.reconcile();
+    store.save(); return send(res, 200, { removed: n });
+  }
+  if (p === '/recent' && m === 'GET') return send(res, 200, { items: recent.slice(-80).reverse() });
+  if (p === '/messenger' && m === 'GET') return send(res, 200, { ...messenger.status(), ai: !!process.env.DEEPSEEK_API_KEY, webhook: !!process.env.GREEN_WEBHOOK_SECRET, webhookUrl: process.env.GREEN_WEBHOOK_SECRET ? `${cfg.baseUrl}/webhooks/green/${process.env.GREEN_WEBHOOK_SECRET}` : null });
+  if (p === '/convos' && m === 'GET') {
+    const items = Object.values(d.convos || {}).sort((a, b) => b.lastAt - a.lastAt).slice(0, 100).map((c) => {
+      const sh = Object.values(d.shops).find((x) => x.phone === c.phone); const wk = Object.values(d.workers).find((x) => x.phone === c.phone);
+      const last = c.msgs[c.msgs.length - 1] || {};
+      return { phone: c.phone, name: (sh && sh.name) || (wk && wk.name) || c.name || '', role: c.role, needsHuman: !!c.needsHuman, handoffReason: c.handoffReason || '', optedOut: !!c.optedOut, lastAt: c.lastAt, last: last.t || '', lastBy: last.r };
+    });
+    return send(res, 200, { items });
+  }
+  mm = p.match(/^\/convos\/(\d+)$/);
+  if (mm && m === 'GET') { const c = (d.convos || {})[mm[1]]; return c ? send(res, 200, c) : fail(res, 404, 'لا محادثة'); }
+  mm = p.match(/^\/convos\/(\d+)\/(reply|resolve)$/);
+  if (mm && m === 'POST') {
+    const c = (d.convos || {})[mm[1]]; if (!c) return fail(res, 404, 'لا محادثة');
+    if (mm[2] === 'reply') {
+      const t = String(body.text || '').trim().slice(0, 1000); if (!t) return fail(res, 400, 'النص فارغ');
+      c.msgs.push({ r: 'bot', t, at: now(), by: req.admin.name }); c.lastAt = now(); messenger.enqueue(c.phone, t, 'reply'); audit('convoReply', { phone: c.phone });
+    } else { c.needsHuman = false; c.handoffReason = ''; audit('convoResolve', { phone: c.phone }); }
+    store.save(); return send(res, 200, { ok: true });
+  }
+  if (p === '/ai/instructions' && m === 'GET') return send(res, 200, { text: fs.readFileSync(process.env.AI_INSTRUCTIONS || path.join(__dirname, 'ai', 'instructions.md'), 'utf8') });
+  if (p === '/ai/instructions' && m === 'POST') {
+    const t = String(body.text || ''); if (t.length < 200 || t.length > 40000) return fail(res, 400, 'طول التعليمات غير معقول');
+    const f = process.env.AI_INSTRUCTIONS || path.join(__dirname, 'ai', 'instructions.md');
+    fs.copyFileSync(f, f + '.prev'); fs.writeFileSync(f, t); audit('aiInstructions', { len: t.length }); return send(res, 200, { ok: true });
+  }
+  if (p === '/field' && m === 'GET') {
+    // شاشة المسوّق: كل حي بحرفاته، ومرشحو كل خانة ومرحلتهم في مسار مشرف المنطقة
+    const ov = districts.overview(); const did = url.searchParams.get('district');
+    const jc = Object.values(journeys.contacts()).filter((c) => c.role === 'area');
+    const stage = (phone) => { const c = phone && jc.find((x) => x.phone === phone); return c ? journeys.view(c) : null; };
+    const rows = ov.districts.map((dd) => ({ id: dd.id, name: dd.name, filled: dd.filled, total: dd.total, reqs: Object.values(d.requests).filter((r) => !r.test && (districts.nearest(r) || {}).id === dd.id).length }));
+    const out = { crafts: ov.crafts, districts: rows, steps: (journeys.JOURNEYS.marketer || []).map((s) => ({ id: s.id, title: s.title, kind: s.kind, awaits: s.awaits })), course: `${cfg.baseUrl}/learn/marketer`, pdf: `${cfg.baseUrl}/learn/marketer.pdf`, areaSteps: (journeys.JOURNEYS.area || []).map((s) => ({ title: s.title, kind: s.kind })) };
+    if (did) {
+      const dd = ov.districts.find((x) => x.id === did); if (!dd) return fail(res, 404, 'الحي غير موجود');
+      const cu = {}; for (const r of Object.values(d.requests)) { if (r.test || !r.customerId || (districts.nearest(r) || {}).id !== did) continue; const c = (cu[r.customerId] = cu[r.customerId] || { n: 0, last: r }); c.n++; if (r.createdAt > c.last.createdAt) c.last = r; }
+      out.customers = Object.entries(cu).map(([id, c]) => ({ name: (d.users[id] || {}).name || 'عميل بلا اسم', requests: c.n, craft: engine.craftName(c.last.craft), status: c.last.status, lastAt: c.last.createdAt })).sort((a, b) => b.lastAt - a.lastAt).slice(0, 60);
+      out.district = { id: dd.id, name: dd.name, crafts: ov.crafts.map((c) => {
+        const sl = dd.slots[c.id];
+        const pend = Object.values(journeys.contacts()).find((x) => x.role === 'area' && x.districtId === did && x.nominated && !x.nominated.approvedAt && (d.shops[x.shopId] || {}).craft === c.id);
+        return { id: c.id, name: c.name, pending: pend ? { id: pend.id, name: pend.name, by: pend.nominated.by } : null, supervisor: sl ? { ...sl, stage: stage(sl.phone) } : null, candidates: sl ? [] : (districts.candidates(did, c.id, 6) || []).map((x) => ({ ...x, stage: stage(x.phone), invite: shopInvite(d.shops[x.id]) })) };
+      }) };
+    }
+    return send(res, 200, out);
+  }
+  // الترشيح بطبقات: المدير ← المسوّق وموظفو الإدارة، المسوّق ← مشرف المنطقة والمستثمر، مشرف المنطقة ← الفني. كل دور يرى مرشَّحيه فقط
+  const jWho = req.admin ? { role: req.admin.role, name: req.admin.name || '' } : { role: 'owner', name: '' };
+  const jAll = jWho.role === 'owner';
+  const jMine = (c) => jAll || (c.by && c.by.role === jWho.role && c.by.name === jWho.name);
+  const jCan = journeys.NOMINATE[jWho.role] || [];
+  // مستثمرو الأحياء: المدير/المسوّق ينشئ ويسجّل الصرف الفعلي، والمستثمر يرى لوحته برابط خاص
+  const invMine = (x) => jAll || (x.by && x.by.role === jWho.role && x.by.name === jWho.name);
+  if (p === '/investors' && m === 'GET') return send(res, 200, { items: Object.values(investors.map()).filter(invMine).sort((a, b) => b.createdAt - a.createdAt).map((x) => ({ ...investors.view(x), panel: `${cfg.baseUrl}/inv/${x.token}`, phone: x.phone })), defaults: investors.DEFAULTS });
+  if (p === '/investors' && m === 'POST') { const r = investors.create({ ...body, by: { role: jWho.role, name: jWho.name } }); if (!r.ok) return fail(res, 400, r.error); const panel = `${cfg.baseUrl}/inv/${r.investor.token}`; const jc = body.contactId && journeys.contacts()[body.contactId]; if (jc && jMine(jc)) { jc.panel = panel; store.save(); } return send(res, 200, { ...investors.view(r.investor), panel }); }
+  mm = p.match(/^\/investors\/([^/]+)\/(update|spend|payout)$/);
+  if (mm && m === 'POST') { const x = investors.map()[mm[1]]; if (!x || !invMine(x)) return fail(res, 404, 'غير موجود'); if (mm[2] === 'payout' && !jAll) return fail(res, 403, 'التسوية للإدارة'); const r = mm[2] === 'spend' ? investors.addSpend(x, body, jWho) : mm[2] === 'payout' ? investors.payout(x, body, jWho) : investors.update(x, body); audit('investor' + mm[2], { id: x.id, by: jWho.name }); return r.ok ? send(res, 200, investors.view(x)) : fail(res, 400, r.error); }
+  if (p === '/merchants' && m === 'GET') { const did = url.searchParams.get('district'); if (did && !(db().districts || {})[did]) return fail(res, 404, 'الحي غير موجود'); return send(res, 200, { items: merchants.list({ districtId: did || null, city: url.searchParams.get('city') || null, limit: 40 }) }); }
+  if (p === '/journeys' && m === 'GET') return send(res, 200, { canNominate: jCan, roles: Object.keys(journeys.JOURNEYS).filter((r) => jCan.includes(r)).map((r) => ({ role: r, name: journeys.ROLE_NAMES[r], course: journeys.COURSES[r] ? `${cfg.baseUrl}/learn/${r}` : null, pdf: journeys.COURSES[r] ? `${cfg.baseUrl}/learn/${r}.pdf` : null, steps: journeys.JOURNEYS[r].map((s) => ({ id: s.id, kind: s.kind, title: s.title, awaits: s.awaits, asset: s.asset || null, assetUrl: journeys.assetUrl(s) })) })), items: Object.values(journeys.contacts()).filter(jMine).sort((a, b) => b.createdAt - a.createdAt).map((c) => ({ ...journeys.view(c), registered: !!(c.phone && Object.values(d.users).some((u) => !u.test && u.phone === c.phone)) })) });
+  if (p === '/journeys' && m === 'POST') { if (!jCan.includes(String(body.role))) return fail(res, 403, 'لا تملك ترشيح هذا الدور'); const r = journeys.add(body, normPhone, { role: jWho.role, name: jWho.name }); return r.ok ? send(res, 200, journeys.view(r.contact)) : fail(res, 400, r.error); }
+  mm = p.match(/^\/journeys\/([^/]+)\/(nominate|approve)$/);
+  if (mm && m === 'POST') {
+    const c = journeys.contacts()[mm[1]]; if (!c || !jMine(c)) return fail(res, 404, 'غير موجود');
+    if (mm[2] === 'nominate') { if (c.role !== 'area') return fail(res, 400, 'الترشيح لاستلام المنطقة لمشرفي المناطق فقط'); if (!c.shopId) { const sh = Object.values(db().shops).find((x) => x.phone === c.phone && x.craft && (!c.craft || true)); if (sh) { c.shopId = sh.id; if (!c.districtId) { const z = districts.nearest(sh); if (z) c.districtId = z.id; } } }
+    if (!c.shopId || !c.districtId) return fail(res, 400, 'رشّحه من قائمة محلات الحي كي نعرف محله وحيّه'); c.nominated = { at: now(), by: jWho.name || jWho.role }; store.save(); audit('journeyNominate', { name: c.name, by: jWho.name }); return send(res, 200, journeys.view(c)); }
+    if (!jAll) return fail(res, 403, 'الاعتماد للمدير'); if (!c.nominated) return fail(res, 400, 'لم يُرشَّح بعد');
+    const x = await appointShop(c.districtId, c.shopId); if (x.error) return fail(res, x.code, x.error);
+    c.nominated.approvedAt = now(); if ((journeys.JOURNEYS.area[c.step] || {}).kind === 'nominate') journeys.move(c, 1, 'اعتمد المدير استلامه المنطقة'); store.save(); return send(res, 200, journeys.view(c));
+  }
+  mm = p.match(/^\/journeys\/([^/]+)\/(next|back|delete|later)$/);
+  if (mm && m === 'POST') { const c = journeys.contacts()[mm[1]]; if (!c || !jMine(c)) return fail(res, 404, 'غير موجود'); if (mm[2] === 'later') { c.snoozeUntil = now() + 24 * 3600e3; store.save(); return send(res, 200, { ok: true }); } if (mm[2] === 'delete') { delete journeys.contacts()[mm[1]]; store.save(); return send(res, 200, { ok: true }); } journeys.move(c, mm[2] === 'next' ? 1 : -1, body.note); return send(res, 200, journeys.view(c)); }
+  if (p === '/partners' && m === 'GET') return send(res, 200, { items: Object.values(d.partners || {}).sort((a, b) => b.createdAt - a.createdAt).map((x) => ({ id: x.id, name: x.name, phone: x.phone, type: x.type, area: x.area, status: x.status, code: x.code, maxUnrated: x.maxUnrated, ...partners.state(x).stats, money: partners.totals(x), shop: x.shopId ? (d.shops[x.shopId] || {}).name : null, panel: `${cfg.baseUrl}/p/${x.token}`, recruit: `${cfg.baseUrl}/join?p=${x.code}`,
+    ...partnerInvite(x) })), platformFlat: COMMISSION_FLAT(), sponsorFlat: partners.sponsorFlat() });
+  if (p === '/partners' && m === 'POST') {
+    const ph = normPhone(body.phone); const nm = String(body.name || '').trim();
+    if (!ph || !nm) return fail(res, 400, 'الاسم والجوال مطلوبان');
+    if (Object.values(d.partners || {}).some((x) => x.phone === ph)) return fail(res, 409, 'هذا الرقم شريك بالفعل');
+    const x = partners.create({ name: nm, phone: ph, type: body.shopId ? 'shop' : body.type, shopId: body.shopId, area: body.area });
+    // محل مسجّل سابقاً بالرقم نفسه؟ نربطه
+    const shop = body.shopId ? d.shops[body.shopId] : Object.values(d.shops).find((s) => s.phone === ph);
+    if (shop) { x.shopId = shop.id; x.type = 'shop'; if (shop.status !== 'suspended') shop.status = 'responsible'; }
+    if (shop) { try { await places.details(shop); } catch (e) { logErr(e); } }
+    audit('addPartner', { name: nm }); store.save();
+    return send(res, 200, { id: x.id, code: x.code, panel: `${cfg.baseUrl}/p/${x.token}`, recruit: `${cfg.baseUrl}/join?p=${x.code}`, ...partnerInvite(x) });
+  }
+  mm = p.match(/^\/partners\/([^/]+)\/(suspend|resume|settle)$/);
+  if (mm && m === 'POST') {
+    const x = (d.partners || {})[mm[1]]; if (!x) return fail(res, 404, 'غير موجود');
+    if (mm[2] === 'settle') { let n = 0; for (const e of d.ledger || []) if (e.partnerId === x.id && e.status === 'accrued') { e.status = 'paid'; e.paidAt = now(); e.paidBy = req.admin.name; n++; } audit('settle', { partner: x.name, n }); store.save(); return send(res, 200, { settled: n }); }
+    x.status = mm[2] === 'suspend' ? 'suspended' : 'active';
+    if (x.status === 'suspended') for (const w of partners.workersOf(x)) if (w.vouchedBy === x.id && !(w.ratingCount > 0)) { w.verified = false; w.online = false; }
+    audit(mm[2], { partner: x.name }); store.save(); return send(res, 200, { ok: true });
+  }
+  if (p === '/alerts' && m === 'GET') return send(res, 200, { items: alerts.compute(), now: now() });
+  if (p === '/alerts/snooze' && m === 'POST') { d.alertSnooze = d.alertSnooze || {}; d.alertSnooze[String(body.key)] = now() + (Number(body.minutes) || 30) * 60000; audit('snooze', { key: body.key }); store.save(); return send(res, 200, { ok: true }); }
+  if (p === '/health' && m === 'GET') {
+    let backup = null; try { const dir = '/backups'; const f = fs.readdirSync(dir).filter((x) => x.startsWith('db-')).sort().pop(); backup = f ? fs.statSync(path.join(dir, f)).mtimeMs : null; } catch (_) {}
+    let dbSize = 0; try { dbSize = fs.statSync(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')).size; } catch (_) {}
+    const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+    return send(res, 200, { uptimeMin: Math.round((now() - STARTED) / 60000), diskFreeMB: alerts.diskFreeMB(), lastBackup: backup, dbKB: Math.round(dbSize / 1024), errors: errors.slice(-10).reverse(),
+      outboxThisMonth: d.outbox.filter((o) => o.at >= month.getTime()).length, messagingPaused: !!(d.settings || {}).messagingPaused, whatsappLive: cfg.whatsappLive, devOtp: cfg.devOtp,
+      realtime: rt.counts(), push: push.state(), providers: oauth.enabled(), version: process.version,
+      places: { configured: places.configured(), used: places.usage()[places.monthKey()] || 0, cap: places.cap() } });
+  }
+  if (p === '/settings' && m === 'POST') { d.settings = d.settings || {}; if (typeof body.messagingPaused === 'boolean') { d.settings.messagingPaused = body.messagingPaused; audit('messagingPaused', { v: body.messagingPaused }); } store.save(); return send(res, 200, d.settings); }
+  if (p === '/audit' && m === 'GET') return send(res, 200, { items: (d.audit || []).slice(-200).reverse() });
+  if (p === '/import-shops' && m === 'POST') {
+    const { importShops } = require('./lib/import');
+    try { return send(res, 200, await importShops(body)); } catch (e) { return fail(res, 502, String(e.message || e)); }
+  }
+  return fail(res, 404, 'not found');
+}
+
+// ---------- صفحات المحلات والعمال ----------
+async function webPages(req, res, url) {
+  const p = url.pathname; const m = req.method; const d = db();
+  let mm0;
+  if (p === '/privacy' && m === 'GET') return html(res, 200, pages.privacyPage());
+  if (p === '/terms' && m === 'GET') return html(res, 200, pages.termsPage());
+  if (p === '/delete-account' && m === 'GET') return html(res, 200, pages.deletePage());
+  mm0 = p.match(/^\/learn\/(area|tech|marketer|staff|investor)\.pdf$/);
+  if (mm0 && m === 'GET') { const f = path.join(PUBLIC, 'learn', mm0[1] + '.pdf'); if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="dalleni-${mm0[1]}.pdf"`, 'cache-control': 'public, max-age=300' }); return fs.createReadStream(f).pipe(res); }
+  mm0 = p.match(/^\/learn\/(area|tech|marketer|staff|investor)$/);
+  if (mm0 && m === 'GET') return html(res, 200, learn.page(mm0[1], url.searchParams.get('print') === '1'));
+  mm0 = p.match(/^\/m\/([a-f0-9]{32})$/);
+  if (mm0 && m === 'GET') { const me = mediation.byToken(mm0[1]); return me && me.status !== 'rejected' ? html(res, 200, pages.mediatorPage({ token: me.token })) : html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>')); }
+  mm0 = p.match(/^\/q\/([A-Za-z0-9]{4,8})\.svg$/);
+  if (mm0 && m === 'GET') { const pt = partners.byCode(mm0[1]); if (!pt) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=3600' }); return res.end(pages.qrSvg(partners.qrLink(pt))); }
+  mm0 = p.match(/^\/q\/([A-Za-z0-9]{4,8})(\/poster)?$/);
+  if (mm0 && m === 'GET') {
+    const pt = partners.byCode(mm0[1]);
+    if (!pt || pt.status !== 'active') return html(res, 404, pages.shell('غير موجود', '<h1>الرمز غير صالح</h1>'));
+    if (!mm0[2]) { const fp = `${req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || ''}|${req.headers['user-agent'] || ''}`; if (!/bot|crawl|spider|preview/i.test(req.headers['user-agent'] || '')) partners.scan(pt, fp); }
+    return html(res, 200, mm0[2] ? pages.qrPoster({ name: pt.name, code: pt.code, link: partners.qrLink(pt) }) : pages.qrLanding({ name: pt.name, code: pt.code, play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '' }));
+  }
+  if (p === '/join' && m === 'GET') return html(res, 200, pages.joinPage({ partner: url.searchParams.get('p') || '', crafts: cfg.crafts.filter((c) => c.id !== 'other').concat(cfg.crafts.filter((c) => c.id === 'other')) }));
+  mm0 = p.match(/^\/inv\/([a-f0-9]{32})$/);
+  if (mm0 && m === 'GET') return html(res, Object.values(investors.map()).some((i) => i.token === mm0[1]) ? 200 : 404, pages.investorPage(mm0[1]));
+  mm0 = p.match(/^\/p\/([a-f0-9]{32})$/);
+  if (mm0 && m === 'GET') { const pt = partners.byToken(mm0[1]); return pt ? html(res, 200, pages.partnerPage({ token: pt.token, name: pt.name, crafts: cfg.crafts })) : html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>')); }
+  mm0 = p.match(/^\/auth\/(google|apple)\/callback$/);
+  if (mm0 && m === 'POST') {
+    const form = await readBody(req).catch(() => ({}));
+    const msg = (t, ok) => pages.shell('معلم', `<h1 class="${ok ? 'ok' : ''}">${t}</h1><p>${ok ? 'ارجع الآن إلى تطبيق معلم وسيكتمل الدخول تلقائياً.' : 'أعد المحاولة من التطبيق.'}</p>`);
+    try {
+      if (!oauth.enabled().includes(mm0[1])) throw new Error('مزوّد غير مفعّل');
+      const st = oauth.readState(form.state);
+      if (st.provider !== mm0[1]) throw new Error('مزوّد لا يطابق');
+      const e = (d.handoff || {})[st.handoff]; if (!e) throw new Error('انتهت الجلسة');
+      const claims = await oauth.verifyIdToken(mm0[1], form.id_token, st.nonce);
+      if (e.purpose === 'admin' || e.purpose === 'bind') {
+        const email = String(claims.email || '').toLowerCase(); const verified = claims.email_verified === true || claims.email_verified === 'true';
+        delete d.handoff[st.handoff];
+        const page = (title, body, ok) => pages.shell('معلم', `<h1 class="${ok ? 'ok' : ''}">${title}</h1>${body}<a class="btn" href="/admin">لوحة الإدارة</a>`);
+        if (!email || !verified) return html(res, 403, page('بريد غير موثّق', '<p>يلزم حساب Google ببريد موثّق.</p>', false));
+        if (e.purpose === 'bind') {
+          d.ownerEmails = d.ownerEmails || []; if (!d.ownerEmails.includes(email)) d.ownerEmails.push(email);
+          audit('bindOwner', { email }); store.save();
+          return html(res, 200, page('تم ربط حسابك', `<p>صار بإمكانك الدخول إلى لوحة الإدارة بحساب ${pages.esc(email)}.</p>`, true));
+        }
+        const who = identityFor(email);
+        if (!who) { audit('loginDenied', { email }); store.save(); return html(res, 403, page('غير مصرَّح', `<p>الحساب ${pages.esc(email)} ليس ضمن فريق الإدارة. اطلب من المدير إضافة بريدك.</p>`, false)); }
+        const tk = require('crypto').randomBytes(16).toString('hex'); d.adminSessions = d.adminSessions || {};
+        for (const [k, v] of Object.entries(d.adminSessions)) if (v.exp < now()) delete d.adminSessions[k];
+        d.adminSessions[sha(tk)] = { email, exp: now() + 12 * 3600 * 1000 };
+        audit('login', { name: who.name, role: who.role, via: 'google' }); store.save();
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': `dl_admin=${tk}; Path=/; Max-Age=${12 * 3600}; HttpOnly; Secure; SameSite=Lax` });
+        return res.end(pages.shell('معلم', '<h1 class="ok">تم الدخول</h1><p>جارٍ فتح لوحة الإدارة…</p><a class="btn" href="/admin">افتح اللوحة</a><script>setTimeout(function(){location.replace("/admin")},700)</script>'));
+      }
+      const ident = `${mm0[1]}:${claims.sub}`;
+      const emailVerified = claims.email_verified === true || claims.email_verified === 'true';
+      let u = Object.values(d.users).find((x) => (x.identities || []).includes(ident));
+      if (u) { if (claims.email) u.email = claims.email; u.emailVerified = emailVerified; }
+      if (!u) {
+        let nm = claims.name || '';
+        try { const ap = form.user ? JSON.parse(form.user) : null; if (ap && ap.name) nm = [ap.name.firstName, ap.name.lastName].filter(Boolean).join(' '); } catch (_) {}
+        u = { id: store.id('u'), phone: null, role: 'customer', name: String(nm).slice(0, 60), email: claims.email || null, emailVerified, identities: [ident], createdAt: now() };
+        d.users[u.id] = u;
+      }
+      const t = store.token(); d.sessions[t] = u.id; e.done = true; e.doneAt = now(); e.token = t; store.save();
+      const ua = req.headers['user-agent'] || ''; const android = /Android/.test(ua); const ios = /iPhone|iPad/.test(ua);
+      const web = `${cfg.baseUrl}/?h=${st.handoff}`;
+      const back = android ? `intent://done#Intent;scheme=dalleni;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(web)};end` : ios ? 'dalleni://done' : null;
+      return html(res, 200, pages.shell('معلم', `<h1 class="ok">تم الدخول</h1><p>${back ? 'اضغط الزر للعودة إلى تطبيق معلم.' : 'جارٍ فتح معلم…'}</p><a class="btn" href="${pages.esc(back || web)}">${back ? 'العودة إلى معلم' : 'افتح معلم'}</a>${back ? `<p class="muted">إن لم يفتح التطبيق، ارجع إليه يدوياً من قائمة التطبيقات وسيكتمل الدخول تلقائياً.</p>` : ''}<script>setTimeout(function(){${back ? `location.href=${JSON.stringify(back)}` : `location.replace(${JSON.stringify(web)})`}},${back ? 500 : 900})</script>`));
+    } catch (err) {
+      return html(res, 400, msg(String(err.message || 'تعذّر الدخول'), false));
+    }
+  }
+  let mm = p.match(/^\/r\/([a-f0-9]{32})(?:\/(\w+))?$/);
+  if (mm) {
+    const ref = Object.values(d.referrals).find((f) => f.token === mm[1]);
+    if (!ref) return html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>'));
+    const shop = d.shops[ref.shopId]; const r = d.requests[ref.requestId];
+    const body = m === 'POST' ? await readBody(req).catch(() => ({})) : {};
+    const craftName = engine.craftName(r.craft);
+    if (mm[2] === 'stop') { shop.optedOut = true; store.save(); return html(res, 200, pages.shell('تم الإيقاف', '<h1>تم إيقاف الرسائل</h1><p>لن نرسل لكم طلبات بعد الآن.</p>')); }
+    if (mm[2] === 'register' && m === 'POST') {
+      if (shop.status !== 'suspended') { shop.status = 'registered'; shop.registeredAt = shop.registeredAt || now(); } store.save();
+      return html(res, 200, pages.shell('تم التسجيل', '<h1 class="ok">تم تسجيل محلكم</h1><p>ستصلكم الطلبات القريبة أولاً. سنتواصل لاستكمال بياناتكم.</p>'));
+    }
+    const closed = ['cancelled', 'done', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status) || ref.status === 'expired' && false;
+    if (mm[2] === 'nominate' && m === 'POST') {
+      if (closed) return html(res, 200, pages.shell('انتهى', '<h1>انتهى هذا الطلب</h1>'));
+      const phone = normPhone(body.phone); const name = String(body.name || '').trim().slice(0, 60);
+      if (!phone || !name) return html(res, 400, pages.shell('خطأ', '<h1>تحقق من الاسم ورقم الجوال</h1><p><a href="javascript:history.back()">رجوع</a></p>'));
+      const w = core.nominate({ ref, shop, req: r, name, phone, eta: body.eta });
+      notifyNomination(r, shop, w, ref);
+      return html(res, 200, pages.shopPage({ ref, shop, req: r, craftName, workerName: w.name, done: { invite: `${cfg.baseUrl}/i/${w.inviteToken || (w.inviteToken = store.token())}`, code: w.inviteCode || (w.inviteCode = crypto6()) } }));
+    }
+    const ptn = partners.byShop(shop.id); const team = ptn ? partners.workersOf(ptn).filter((x) => x.verified && x.craft === r.craft).map((x) => ({ name: x.name, phone: x.phone })) : [];
+    return html(res, 200, pages.shopPage({ ref, shop, req: { ...r, km: Math.round(km(r, shop) * 10) / 10 }, craftName, closed, team }));
+  }
+  mm = p.match(/^\/w\/([^/]+)$/);
+  if (mm) {
+    const w = Object.values(d.workers).find((x) => x.slug === decodeURIComponent(mm[1]));
+    if (!w) return html(res, 404, pages.shell('غير موجود', '<h1>الصفحة غير موجودة</h1>'));
+    return html(res, 200, pages.workerPage({ w, shopName: w.nominatedBy ? (d.shops[w.nominatedBy] || {}).name : null, craftName: engine.craftName(w.craft), appUrl: cfg.baseUrl }));
+  }
+  mm = p.match(/^\/i\/([a-f0-9]{32})$/);
+  if (mm) {
+    const w = Object.values(d.workers).find((x) => x.inviteToken === mm[1]);
+    if (!w) return html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>'));
+    const pt = w.partnerId ? (d.partners || {})[w.partnerId] : null;
+    return html(res, 200, pages.inviteInfoPage({ code: w.inviteCode, workerName: w.name, shopName: pt ? pt.name : (w.nominatedBy ? (d.shops[w.nominatedBy] || {}).name : null), appUrl: cfg.baseUrl, journey: partners.journey(w), apk: fs.existsSync(path.join(__dirname, 'public', 'dalleni.apk')) }));
+  }
+  return null;
+}
+
+// ---------- استقبال رسائل Green API ----------
+async function greenWebhook(req, res, url) {
+  const secret = process.env.GREEN_WEBHOOK_SECRET || '';
+  if (!secret || url.pathname !== `/webhooks/green/${secret}`) { res.writeHead(404); return res.end(); }
+  let b = {}; try { b = await readBody(req); } catch (_) {}
+  res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}');           // نردّ فوراً ونعالج بعدها
+  try {
+    if (b.typeWebhook !== 'incomingMessageReceived') return;
+    const chat = (b.senderData && b.senderData.chatId) || '';
+    if (!chat.endsWith('@c.us')) return;                                                         // لا مجموعات ولا قنوات
+    const phone = chat.replace('@c.us', ''); if (!/^\d{9,15}$/.test(phone)) return;
+    const md = b.messageData || {}; let text = '';
+    if (md.typeMessage === 'textMessage') text = (md.textMessageData || {}).textMessage || '';
+    else if (md.typeMessage === 'extendedTextMessage') text = (md.extendedTextMessageData || {}).text || '';
+    else { if (md.typeMessage) { const c = agent.convo(phone); messenger.enqueue(phone, 'وصلتني رسالتك لكن أستطيع قراءة النص فقط، فاكتب لي رسالتك من فضلك.', 'reply'); c.lastAt = now(); store.save(); } return; }
+    await agent.handleIncoming(phone, text, (b.senderData || {}).senderName);
+  } catch (e) { logErr(e); }
+}
+
+function serveAdImage(res, url) {
+  const f = path.basename(decodeURIComponent(url.pathname));
+  const file = path.join(ADS_DIR(), f);
+  if (!ads.IMG_RE.test(f) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=300' });
+  fs.createReadStream(file).pipe(res);
+}
+
+function serveAdVideo(req, res, url) {
+  const f = path.basename(decodeURIComponent(url.pathname));
+  const file = path.join(ADS_DIR(), f);
+  if (!/^dalleni_(vid|aud|img)_[a-z0-9_]+\.(mp4|m4a|mp3|ogg|opus|jpg|jpeg|png|webp)$/.test(f) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  const MT = { mp4: 'video/mp4', m4a: 'audio/mp4', mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/ogg', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[f.split('.').pop()];
+  const size = fs.statSync(file).size; const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  const h = { 'content-type': MT, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=300' };
+  if (rg && (rg[1] || rg[2])) {
+    const a = rg[1] ? +rg[1] : Math.max(0, size - +rg[2]); const b = rg[1] && rg[2] ? Math.min(+rg[2], size - 1) : size - 1;
+    if (a > b || a >= size) { res.writeHead(416, { 'content-range': `bytes */${size}` }); return res.end(); }
+    res.writeHead(206, { ...h, 'content-range': `bytes ${a}-${b}/${size}`, 'content-length': b - a + 1 }); return fs.createReadStream(file, { start: a, end: b }).pipe(res);
+  }
+  res.writeHead(200, { ...h, 'content-length': size }); fs.createReadStream(file).pipe(res);
+}
+
+// صفحة /voices التفاعلية: المالك يعدّل النص المعروض والمنطوق وملاحظات الصوت، ويقرؤها Claude ويعتمدها (مفتاح سرّي في الرابط)
+async function voiceEdits(req, res, url) {
+  const key = process.env.VOICES_KEY || ''; const k = url.searchParams.get('k') || '';
+  if (!key || k.length !== key.length || !require('crypto').timingSafeEqual(Buffer.from(k), Buffer.from(key))) { res.writeHead(404); return res.end(); }
+  const d = db(); d.voiceEdits = d.voiceEdits || {};
+  if (req.method === 'GET') return send(res, 200, { edits: d.voiceEdits });
+  if (req.method !== 'POST') return fail(res, 405, 'method');
+  let b; try { b = await readBody(req); } catch (_) { return fail(res, 400, 'bad body'); }
+  if (!/^([a-z_]+:\d|general)$/.test(String(b.id || ''))) return fail(res, 400, 'معرّف غير صالح');
+  const cut = (v) => String(v == null ? '' : v).slice(0, 400);
+  if (b.clear) delete d.voiceEdits[b.id];
+  else if (b.applied) { if (d.voiceEdits[b.id]) d.voiceEdits[b.id].status = 'applied'; }
+  else d.voiceEdits[b.id] = { screen: cut(b.screen), say: cut(b.say), note: cut(b.note), at: Date.now(), status: 'pending' };
+  store.save(); return send(res, 200, { edits: d.voiceEdits });
+}
+
+function servePhoto(res, url) {
+  const dir = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'photos');
+  const file = path.join(dir, path.basename(decodeURIComponent(url.pathname)));
+  if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': file.endsWith('.png') ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=86400' });
+  fs.createReadStream(file).pipe(res);
+}
+
+// ---------- إخفاء واجهة التطبيق عن المتصفحات (تبقى داخل غلاف أندرويد/iOS) ----------
+const PREVIEW = process.env.APP_PREVIEW_KEY || '';
+const previewCookie = () => 'dl_preview=' + sha('preview:' + PREVIEW).slice(0, 24);
+function appAllowed(req) {
+  if (/DalleniApp/.test(req.headers['user-agent'] || '')) return true;                      // الغلاف يضيف هذه العلامة لهويته
+  return !!PREVIEW && (req.headers.cookie || '').split(/;\s*/).includes(previewCookie());     // مفتاح المعاينة للمالك فقط
+}
+const OPEN_PATHS = new Set(['/privacy', '/terms', '/delete-account', '/admin', '/admin.html', '/voices', '/voices.html', '/dalleni.apk', '/robots.txt', '/favicon.png', '/logo.png', '/icons/Icon-192.png', '/icons/Icon-512.png', '/assets/assets/fonts/Tajawal-Regular.ttf', '/assets/assets/fonts/Tajawal-Bold.ttf', '/assets/assets/fonts/Tajawal-ExtraBold.ttf']);
+const isApkPath = (p) => /^\/dalleni(-[\d.]+)?\.apk$/.test(p);
+
+function serveStatic(req, res, url) {
+  if (PREVIEW && url.searchParams.get('preview') === PREVIEW) {
+    res.writeHead(302, { 'set-cookie': `${previewCookie()}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`, location: '/' });
+    return res.end();
+  }
+  if (!appAllowed(req) && !OPEN_PATHS.has(url.pathname) && !isApkPath(url.pathname)) {
+    if (url.pathname === '/') return html(res, 200, pages.landingPage({ play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '', apk: fs.existsSync(path.join(PUBLIC, 'dalleni.apk')), loggedIn: !!url.searchParams.get('h') }));
+    res.writeHead(404, { 'cache-control': 'no-store, private' }); return res.end();   // لا يُخزَّن عند Cloudflare فلا يسمّم الأصول عن الغلاف
+  }
+  let rel = decodeURIComponent(url.pathname);
+  if (rel === '/admin' || rel === '/admin/') rel = '/admin.html';
+  if (rel === '/voices') rel = '/voices.html';
+  let file = path.join(PUBLIC, rel);
+  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, 'index.html');
+  if (!fs.existsSync(file)) return html(res, 200, pages.shell('معلم', '<h1>معلم</h1><p>الخدمة تعمل. التطبيق قيد الإنشاء.</p>'));
+  const ext = path.extname(file);
+  if (ext === '.apk') { res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive', 'cache-control': 'no-store, private', 'content-disposition': 'attachment' }); return fs.createReadStream(file).pipe(res); }
+  const long = /\.(png|jpg|svg|ttf|otf|woff2|wasm)$/.test(ext);
+  // canvaskit باسم ثابت لإصدار Flutter ولا يتغير إلا بترقية المحرك: شهر كامل (7MB) كي لا يُنزَّل يومياً
+  if (/\/canvaskit\//.test(file)) { res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'public, max-age=2592000' }); return fs.createReadStream(file).pipe(res); }
+  if (/(main\.dart\.js|flutter_bootstrap\.js|flutter_service_worker\.js|native_bridge\.js)$/.test(file)) {
+    // ملفات التطبيق: تُراجَع عند كل تحميل (ETag) كي لا يخدم الوسيط (Cloudflare) نسخة قديمة بعد النشر
+    const st = fs.statSync(file); const et = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`;
+    if (req.headers['if-none-match'] === et) { res.writeHead(304, { etag: et, 'cache-control': url.searchParams.get('v') ? 'public, max-age=31536000, immutable' : 'no-cache' }); return res.end(); }
+    // الرابط ببصمة (?v=) لا يتغير محتواه أبداً: يُخزَّن سنة فيفتح التطبيق من ذاكرة الجهاز فوراً. بلا بصمة: مراجعة بـETag
+    const cc = url.searchParams.get('v') ? 'public, max-age=31536000, immutable' : 'no-cache';
+    res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': cc, etag: et });
+    return res.end(fs.readFileSync(file));
+  }
+  // ملفات assets (خط الأيقونات والصور) تتغير مع كل بناء بنفس الاسم: تُراجَع بـETag لا تُخزَّن يوماً، وإلا اختفت أيقونات جديدة من خطٍّ قديم محفوظ. canvaskit باسم ثابت لإصداره فيُخزَّن
+  const volatile = /\/assets\//.test(file.replace(PUBLIC, '')) && !/canvaskit/.test(file);
+  if (volatile) {
+    const st = fs.statSync(file); const et = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`;
+    const immutable = /\.[0-9a-f]{10}\.(otf|ttf)$/.test(file);   // خطوط ببصمة في الاسم لا يتغير محتواها
+    const cc = immutable ? 'public, max-age=31536000, immutable' : 'no-cache';
+    if (req.headers['if-none-match'] === et) { res.writeHead(304, { etag: et, 'cache-control': cc }); return res.end(); }
+    res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': cc, etag: et });
+    return fs.createReadStream(file).pipe(res);
+  }
+  res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': long && !/index/.test(file) ? 'public, max-age=86400' : 'no-cache' });
+  fs.createReadStream(file).pipe(res);
+}
+
+const recent = [];
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (/^\/(api|auth|webhooks)\//.test(url.pathname) && !url.pathname.startsWith('/api/admin')) {
+    const ent = { at: Date.now(), m: req.method, p: url.pathname.replace(/[a-f0-9]{24,}/g, ':id').replace(/\/webhooks\/green\/.+/, '/webhooks/green/:secret'), app: /DalleniApp/.test(req.headers['user-agent'] || ''), ua: /Android/.test(req.headers['user-agent'] || '') ? 'android' : /iPhone|iPad/.test(req.headers['user-agent'] || '') ? 'ios' : 'other' };
+    recent.push(ent); if (recent.length > 300) recent.shift();
+    res.on('finish', () => { ent.s = res.statusCode; });
+  }
+  try {
+    // نطاق «الخروج»: الغلاف يعامل أي نطاق غير نطاقه كخارجي فيفتحه في متصفح النظام، ومنه نعيد التوجيه لنطاقنا الرئيسي
+    if ((req.headers.host || '').startsWith('dalleni-go.')) {
+      if (url.pathname === '/admin' || url.pathname === '/admin/') { res.writeHead(302, { location: `${cfg.baseUrl}/admin`, 'cache-control': 'no-store' }); return res.end(); }
+      res.writeHead(404, { 'cache-control': 'no-store' }); return res.end();
+    }
+    // الغلاف المضمَّن (الواجهة مخزنة على الجوال) أصله https://localhost (أندرويد) أو capacitor://localhost (iOS) ويكلّم الخادم عبر الأصول المختلفة
+    const org = req.headers.origin;
+    if (org === 'https://localhost' || org === 'capacitor://localhost') {
+      res.setHeader('access-control-allow-origin', org); res.setHeader('vary', 'Origin');
+      res.setHeader('access-control-allow-headers', 'authorization, content-type'); res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('access-control-max-age', '86400');
+      if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    }
+    if (url.pathname === '/healthz') return send(res, 200, { ok: true });
+    if (url.pathname.startsWith('/webhooks/green/') && req.method === 'POST') return await greenWebhook(req, res, url);
+    if (url.pathname.startsWith('/photos/')) return servePhoto(res, url);
+    if (url.pathname.startsWith('/api/ads/img/')) return serveAdImage(res, url);
+    if (url.pathname.startsWith('/api/ads/vid/') || url.pathname.startsWith('/api/ads/m/')) return serveAdVideo(req, res, url);   // صور تسويقية عامة بأسماء مقيّدة
+    if (url.pathname === '/api/voices') return await voiceEdits(req, res, url);
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    const handled = await webPages(req, res, url);
+    if (handled === null) return serveStatic(req, res, url);
+  } catch (e) {
+    console.error(e); logErr(e);
+    if (!res.headersSent) fail(res, 500, 'خطأ داخلي');
+  }
+});
+// الوكلاء (Traefik/Cloudflare) يعيدون استخدام الاتصال لمدة أطول من الافتراضي (5 ثوان)؛ فيقطعه الخادم أولاً ويظهر 502 متقطع
+server.keepAliveTimeout = 65000; server.headersTimeout = 66000;
+
+if (require.main === module) {
+  const port = Number(process.env.PORT || 8080);
+  server.listen(port, () => console.log(`dalleni listening on ${port} devOtp=${cfg.devOtp} whatsappLive=${cfg.whatsappLive}`));
+  const backup = require('./lib/backup'); const bk = () => { try { const n = backup.tick(); if (n.length) console.log('backup', n.join(' ')); } catch (e) { console.error('backup failed', e.message); } };
+  setTimeout(bk, 15000); setInterval(bk, 10 * 60 * 1000);
+  require('./lib/server_hooks').onForget((id) => lastView.delete(id));
+  const arch = () => { try { const n = require('./lib/archive').run(); if (n) console.log('archived requests', n); } catch (e) { console.error('archive failed', e.message); } };
+  setTimeout(arch, 60000); setInterval(arch, 6 * 3600 * 1000);
+  setInterval(() => engine.sweep().then((ex) => (ex || []).forEach((r) => { pushRequest(r); ping(r.customerId, { title: 'طلبك', body: 'لم نصل إلى فني مناسب في منطقتك هذه المرة، سجّلنا طلبك ونخبرك فور توفره', data: { type: 'request', id: r.id }, tag: 'exp-' + r.id }); })).catch((e) => console.error('sweep', e)), 30000);
+  setInterval(() => messenger.tick().catch((e) => console.error('messenger', e)), 5000);
+  setInterval(() => { try { rtSweep(); } catch (e) { logErr(e); } }, 3000);
+  const bye = () => { store.flushNow(); process.exit(0); };
+  process.on('SIGTERM', bye); process.on('SIGINT', bye);
+}
+module.exports = { server, rtSweep };
