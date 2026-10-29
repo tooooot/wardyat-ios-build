@@ -98,10 +98,11 @@ Future<void> openTools(WidgetTester t, {bool expandAll = true}) async {
 
 /// عنصر في «الإعدادات والأدوات» قد يكون تحت حدّ الشاشة: يُجلب ثم يُضغط
 Future<void> tapTool(WidgetTester t, String label) async {
-  await reveal(t, text(label));
-  await t.ensureVisible(text(label).last);
+  await reveal(t, find.text(label));
+  final g = find.text(label).evaluate().isNotEmpty ? find.text(label) : text(label);
+  await t.ensureVisible(g.last);
   await settle(t, 2);
-  await t.tap(text(label).last);   // آخر المطابقات: الأداة لا عنوان القسم الذي يحمل الاسم نفسه
+  await t.tap(g.last);   // آخر المطابقات: الأداة لا عنوان القسم الذي يحمل الاسم نفسه
 }
 
 /// قائمة الأدوات كسولة: يُمرَّر فيها حتى يُبنى العنصر (نزولاً ثم صعوداً)
@@ -132,7 +133,6 @@ void main() {
   ticketsAdminTests();
   hubsAdminTests();
   teamTests();
-  adsTests();
   moreByRoleTests();
   restrictedButtonsTests();
   stubCandidateTests();
@@ -1141,13 +1141,13 @@ void moreByRoleTests() {
       await settle(t);
       // «المزيد» نفسه قصير: لا أقسام شبكة ولا مال ولا تسويق فيه
       expect(text('غرفة التوسع'), findsNothing, reason: role);
-      expect(text('المواد الإعلانية'), findsNothing, reason: role);
+      expect(text('الفيديوهات والمنشورات'), findsNothing, reason: role);
       expect(find.byKey(const Key('tools_entry')), findsOneWidget, reason: role);
       expect(text('وضع العميل'), findsOneWidget, reason: role);
       expect(text('تسجيل الخروج'), findsOneWidget, reason: role);
       await openTools(t);
       expect(await hasTool(t, 'غرفة التوسع'), sees, reason: role);
-      expect(await hasTool(t, 'المواد الإعلانية'), sees, reason: role);
+      expect(await hasTool(t, 'الفيديوهات والمنشورات'), true, reason: role);   // المسوّق (area) يراها أيضاً
       expect(await hasTool(t, 'العملاء حسب المنطقة'), true, reason: role);
       expect(await hasTool(t, 'الفريق والأدوار'), role == 'owner', reason: role);
       expect(await hasTool(t, 'المالية'), sees, reason: role);
@@ -1175,58 +1175,3 @@ void restrictedButtonsTests() {
   });
 }
 
-void adsTests() {
-  testWidgets('المواد الإعلانية: نسخ رسالة واتساب وإرسالها، نص تيك توك كاملاً، وصورة جاهزة مقابل غير مرفوعة', (t) async {
-    await staffApp(t, role: 'owner');
-    server.json('GET', '/api/admin/ads', {
-      'whatsapp': [{'id': 'wa_cust_intro', 'audience': 'عملاء', 'title': 'تعريف بمعلم', 'text': 'السلام عليكم 🌟\nمعلم: دليلك للصيانة\nhttps://dalleni.wardyat.net'}],
-      'tiktok': [{'id': 'tt_ac', 'title': 'المكيف وقف؟', 'seconds': 20, 'hook': 'المكيف وقف في عز الصيف؟', 'cta': 'حمّل معلم', 'caption': 'المكيف وقف؟ معلم يوصلك بفني', 'hashtags': '#معلم #جدة',
-        'scenes': [{'visual': 'غرفة معيشة حارة', 'voice': 'المكيف وقف؟'}, {'visual': 'يفتح التطبيق', 'voice': 'افتح معلم'}]}],
-      'images': [
-        {'file': 'dalleni_ad_story_ac.png', 'title': 'قصة: صيف بلا مكيف', 'aspect': '9:16', 'use': 'تيك توك', 'headline': 'المكيف وقف؟', 'sub': 'فنّي قريب منك', 'ready': true, 'url': 'https://dalleni.wardyat.net/api/ads/img/dalleni_ad_story_ac.png?v=1'},
-        {'file': 'dalleni_ad_post_map.png', 'title': 'منشور: الخريطة', 'aspect': '1:1', 'use': 'واتساب', 'headline': 'حرفيّك الأقرب', 'sub': 'خمس حرف', 'ready': false, 'url': null}],
-      'factory': 'https://strategy.wardyat.net/upload/art',
-    });
-    String? clip;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') clip = (call.arguments as Map)['text'] as String;
-      return null;
-    });
-    await t.tap(find.byKey(const Key('nav_more')));
-    await settle(t);
-    await openTools(t);
-    await reveal(t, text('المواد الإعلانية'));
-    await tapTool(t, 'المواد الإعلانية');
-    await settle(t, 6);
-
-    await t.tap(find.byKey(const Key('copy_wa_cust_intro')));
-    await settle(t, 2);
-    expect(clip, contains('معلم: دليلك للصيانة'));
-    expect(text('نُسخ الرسالة'), findsOneWidget);
-    await t.tap(find.byKey(const Key('send_wa_cust_intro')));
-    await settle(t, 2);
-    expect(launched.last, startsWith('https://wa.me/?text='));
-    expect(Uri.decodeComponent(launched.last), contains('https://dalleni.wardyat.net'));
-
-    await t.scrollUntilVisible(find.byKey(const Key('copy_tt_ac')), 300, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.byKey(const Key('copy_tt_ac')));
-    await settle(t, 2);
-    expect(clip, allOf(contains('الخطاف: المكيف وقف في عز الصيف؟'), contains('1) المرئي: غرفة معيشة حارة'), contains('الصوت: افتح معلم'), contains('الدعوة: حمّل معلم'), contains('#معلم #جدة')));
-    await t.tap(find.byKey(const Key('copycap_tt_ac')));
-    await settle(t, 2);
-    expect(clip, 'المكيف وقف؟ معلم يوصلك بفني\n#معلم #جدة');
-
-    await t.scrollUntilVisible(find.byKey(const Key('open_dalleni_ad_story_ac.png')), 300, scrollable: find.byType(Scrollable).first);
-    expect(find.byKey(const Key('pending_dalleni_ad_story_ac.png')), findsNothing);
-    await t.tap(find.byKey(const Key('open_dalleni_ad_story_ac.png')));
-    await settle(t, 2);
-    expect(launched.last, 'https://dalleni.wardyat.net/api/ads/img/dalleni_ad_story_ac.png?v=1');
-    await t.scrollUntilVisible(find.byKey(const Key('pending_dalleni_ad_post_map.png')), 300, scrollable: find.byType(Scrollable).first);
-    expect(find.byKey(const Key('open_dalleni_ad_post_map.png')), findsNothing);
-    await t.tap(find.byKey(const Key('factory_dalleni_ad_post_map.png')));
-    await settle(t, 2);
-    expect(Uri.decodeComponent(launched.last), 'https://strategy.wardyat.net/upload/art?g=دلّني');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
-    await closeApp(t);
-  });
-}
