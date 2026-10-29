@@ -130,6 +130,12 @@ class _RequestScreenState extends State<RequestScreen> {
     );
     if (!mounted) return;
     await _act('cancel', why == null || why.isEmpty ? null : {'reason': why});
+    // بعد الإلغاء نعود للرئيسية مباشرة: لا شاشة وسيطة ولا زر إضافي
+    if (mounted && _r?['status'] == 'cancelled') {
+      final m = ScaffoldMessenger.of(context);
+      _home();
+      m.showSnackBar(const SnackBar(content: Text('أُلغي الطلب'), duration: Duration(seconds: 2)));
+    }
   }
 
   Future<void> _dispute() async {
