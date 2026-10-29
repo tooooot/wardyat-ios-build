@@ -8920,7 +8920,7 @@ bs(a,b,c){return A.bBc(a,b,c)},
 bBc(a,b,c){var s=0,r=A.o(t.P),q,p=2,o=[],n,m,l,k,j,i,h,g,f,e
 var $async$bs=A.p(function(d,a0){if(d===1){o.push(a0)
 s=p}for(;;)switch(s){case 0:i=A.cd().geV()
-h=A.e1((i!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")+b,0,null)
+h=A.e1((i!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")+b,0,null)
 g=t.N
 f=A.t(g,g)
 f.m(0,"content-type","application/json")
@@ -8969,7 +8969,7 @@ var $async$ak_=A.p(function(d,e){if(d===1){o.push(e)
 s=p}for(;;)switch(s){case 0:p=4
 k=$.aj_()
 j=A.cd().geV()
-i=A.e1((j!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")+a,0,null)
+i=A.e1((j!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")+a,0,null)
 h=t.N
 n=A.t(h,h)
 J.cl(n,"content-type",c)
@@ -9168,7 +9168,7 @@ if($.azQ||o==null){s=1
 break}p=A.cd().geV()
 n=$
 s=3
-return A.e(A.bPZ((p!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")+"/api/worker/online",o),$async$a0I)
+return A.e(A.bPZ((p!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")+"/api/worker/online",o),$async$a0I)
 case 3:n.azQ=b
 case 1:return A.m(q,r)}})
 return A.n($async$a0I,r)},
@@ -9303,7 +9303,7 @@ return A.e(A.bs("POST","/api/stream/ticket",null),$async$a23)
 case 7:m=b
 if(!$.La||!J.d(n,$.L8)){s=1
 break}k=A.cd().geV()
-k=k!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net"
+k=k!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net"
 $.L9=A.bQm(k+"/api/stream?t="+A.c(J.a4(m,"ticket")),A.bQi(),new A.aCN(),new A.aCO(n))
 p=2
 s=6
@@ -58138,7 +58138,7 @@ else h=r?B.ao:b.b
 j.push(A.i(i,f,f,f,f,f,A.c3(f,f,h,f,f,f,f,f,f,f,f,11,f,f,B.a6,f,f,!0,f,f,f,f,f,f,f,f),f,f))}if(p){i=g.a.c
 h=a.h(0,"photos")
 j.push(new A.xp(i,A.cS(h==null?0:h),J.d(a.h(0,"video"),!0),96,g.ga5d(),f))}if(a.h(0,"photo")!=null){i=A.cd().geV()
-i=i!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net"
+i=i!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net"
 j.push(new A.D(B.RH,g.aG9(i+g.ga5d()+"/chat-photo/"+A.c(a.h(0,"photo"))),f))}if(m.length!==0){i=p?6:0
 j.push(new A.D(new A.a9(0,i,0,0),A.i(m,f,f,f,f,f,A.c3(f,f,n,f,f,f,f,f,f,f,f,f,f,f,f,f,1.4,!0,f,f,f,f,f,f,f,f),f,f),f))}return new A.cL(s,f,f,A.by(f,A.af(j,B.u,f,B.f,B.h),B.n,f,new A.aq(0,l.a.a*0.78,0,1/0),new A.bl(o,f,f,k,B.a0D,f,B.P),f,f,f,B.ot,B.ov,f,f,f),f)},
 D(a){var s,r,q,p,o,n,m,l,k,j,i=this,h=null,g=A.M(a).ax
@@ -60920,7 +60920,7 @@ if(n.h(0,"partner")!=null)l.push(A.i("\u0627\u0644\u0643\u0641\u064a\u0644: "+A.
 l.push(B.C)
 m=new A.aF(12,12)
 k=A.cd().geV()
-k=k!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net"
+k=k!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net"
 j=A.c(n.h(0,"id"))
 i=A.t(o,o)
 h=$.kM
@@ -61402,11 +61402,11 @@ $0(){return this.a.jC("apple")},
 $S:0}
 A.b0y.prototype={
 $0(){var s=A.cd().geV()
-return A.zs(A.e1((s!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")+"/terms",0,null),B.h4,null)},
+return A.zs(A.e1((s!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")+"/terms",0,null),B.h4,null)},
 $S:0}
 A.b0z.prototype={
 $0(){var s=A.cd().geV()
-return A.zs(A.e1((s!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")+"/privacy",0,null),B.h4,null)},
+return A.zs(A.e1((s!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")+"/privacy",0,null),B.h4,null)},
 $S:0}
 A.b0A.prototype={
 $0(){var s=this.a
@@ -61476,16 +61476,16 @@ case 6:A.bhK(q.b)
 s=3
 break
 case 7:p=A.cd().geV()
-A.dv((p!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")+"/privacy")
+A.dv((p!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")+"/privacy")
 s=3
 break
 case 8:p=A.cd().geV()
-A.dv((p!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")+"/terms")
+A.dv((p!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")+"/terms")
 s=3
 break
 case 9:p=A.cd().geV()
 s=11
-return A.e(A.hS(new A.hg(p!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")),$async$$1)
+return A.e(A.hS(new A.hg(p!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")),$async$$1)
 case 11:p=q.b
 if(p.e!=null)p.O(t.q).f.aY(B.acY)
 s=3
@@ -62523,7 +62523,7 @@ k=A.b([j,A.i(k==null?"":k,b,b,b,b,b,B.a5,b,b)],b2)
 if(!J.d(l.h(0,a3),"none")){j=A.b([A.i(A.c(l.h(0,"shop")),b,b,b,b,b,B.rs,b,b)],b2)
 if(J.d(l.h(0,a3),a)){i=new A.aF(10,10)
 h=A.cd().geV()
-h=h!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net"
+h=h!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net"
 g=A.c(l.h(0,"shopId"))
 f=A.c(p.a(l.h(0,"qr")).h(0,"at"))
 e=A.t(o,o)
@@ -65611,7 +65611,7 @@ else g=m==null?k:m
 f=new A.aF(12,12)
 e=A.c(j.h(0,"t"))
 p.push(new A.cL(i,c,c,A.by(c,A.i(e+(j.h(0,"by")!=null?"\n("+A.c(j.h(0,"by"))+")":""),c,c,c,c,c,c,c,c),B.n,c,new A.aq(0,h.a.a*0.78,0,1/0),new A.bl(g,c,c,new A.bV(f,f,f,f),c,c,B.P),c,c,c,B.iG,B.cj,c,c,c),c))}q.push(A.bO(A.c1(p,c,c,B.r,c,!0,B.q,!1),1))
-q.push(A.h4(!0,new A.D(B.RO,A.av(A.b([A.bO(A.ci(!1,d.e,A.jk(c,new A.eC(4,A.b9(24),B.v),c,c,c,c,c,c,!0,c,c,c,c,c,c,B.l,!0,c,c,c,c,c,c,c,c,c,c,c,c,c,c,"\u0627\u0643\u062a\u0628 \u0631\u062f\u0651\u0643 (\u064a\u064f\u0631\u0633\u0644 \u0645\u0646 \u0631\u0642\u0645 \u062f\u0644\u0651\u0646\u064a)",c,c,c,c,c,c,c,c,c,!0,!0,!1,c,c,c,c,c,c,c,c,c,c,c,c,c,c),c,c,c,c,1,c,c,c,c,B.E,B.Y,c,c),1),B.bo,A.bq9(B.iS,new A.aS8(d))],r),B.k,B.f,B.h,0),c),!1,B.Q,!0))
+q.push(A.h4(!0,new A.D(B.RO,A.av(A.b([A.bO(A.ci(!1,d.e,A.jk(c,new A.eC(4,A.b9(24),B.v),c,c,c,c,c,c,!0,c,c,c,c,c,c,B.l,!0,c,c,c,c,c,c,c,c,c,c,c,c,c,c,"\u0627\u0643\u062a\u0628 \u0631\u062f\u0651\u0643 (\u064a\u064f\u0631\u0633\u0644 \u0645\u0646 \u0631\u0642\u0645 \u0645\u0639\u0644\u0645)",c,c,c,c,c,c,c,c,c,!0,!0,!1,c,c,c,c,c,c,c,c,c,c,c,c,c,c),c,c,c,c,1,c,c,c,c,B.E,B.Y,c,c),1),B.bo,A.bq9(B.iS,new A.aS8(d))],r),B.k,B.f,B.h,0),c),!1,B.Q,!0))
 return A.cs(a,A.af(q,B.k,c,B.f,B.h),c,c,c)}}
 A.aS9.prototype={
 $0(){return this.a.d=this.b},
@@ -66676,7 +66676,7 @@ case 1:return A.m(q,r)}})
 return A.n($async$$1,r)},
 $S:283}
 A.a5t.prototype={
-D(a){var s=t.N,r=A.a0(["id","w1","name","\u0623\u0628\u0648 \u062e\u0627\u0644\u062f","craft","ac","online",!0,"verified",!0,"claimed",!0,"slug","abu-khaled","rating",4.9,"ratingCount",87,"jobs",142,"photo",null,"shopName",null,"lat",21.5433,"lng",39.1728,"pageUrl","https://dalleni.wardyat.net/w/abu-khaled"],s,t.X),q=$.bD()
+D(a){var s=t.N,r=A.a0(["id","w1","name","\u0623\u0628\u0648 \u062e\u0627\u0644\u062f","craft","ac","online",!0,"verified",!0,"claimed",!0,"slug","abu-khaled","rating",4.9,"ratingCount",87,"jobs",142,"photo",null,"shopName",null,"lat",21.5433,"lng",39.1728,"pageUrl","https://moallem.wardyat.net/w/abu-khaled"],s,t.X),q=$.bD()
 q.a=A.a0(["id","u1","phone","966555000111","role","worker","name","\u0623\u0628\u0648 \u062e\u0627\u0644\u062f","hasPhone",!0,"staff",null],s,t.z)
 q.b=r
 q.d=!0
@@ -66973,7 +66973,7 @@ else i=J.d(n.h(0,a),"pending")?B.uO:B.cP
 j=A.i(j,c,c,c,c,c,new A.w(!0,i,c,c,c,c,12,B.ar,c,c,c,c,c,c,c,c,c,c,c,c,c,c,c,c,c,c),c,c)
 i=new A.aF(12,12)
 h=A.cd().geV()
-h=h!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net"
+h=h!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net"
 g=A.c(n.h(0,b))
 f=A.t(o,o)
 e=$.kM
@@ -67025,7 +67025,7 @@ if(l==null)l=n.b
 s=p.c
 r=s==null
 if(!r){q=A.cd().geV()
-s=new A.wL((q!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")+s,1,o,B.K_)}else{s=p.f
+s=new A.wL((q!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")+s,1,o,B.K_)}else{s=p.f
 if(A.zn(s)!=null){s=A.zn(s)
 s.toString
 s=new A.zJ(s,o,o)}else s=o}if(r&&A.zn(p.f)==null){r=p.d
@@ -67208,7 +67208,7 @@ A.As.prototype={
 D(a){return A.bk1(B.ZG,null,this.d,this.c)}}
 A.xp.prototype={
 gaND(){var s,r=A.cd().geV()
-r=r!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net"
+r=r!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net"
 s=this.r
 return r+(s==null?"/api/requests/"+this.c:s)},
 Bj(a){return this.aGg(a)},
@@ -67248,7 +67248,7 @@ n=0
 for(;;){if(!(n<f&&n<3))break
 m=new A.aF(10,10)
 l=A.cd().geV()
-l=l!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net"
+l=l!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net"
 k=p==null?o:p
 j=A.t(q,q)
 i=$.kM
@@ -69260,7 +69260,7 @@ for(k=q.$ti,j=new A.a8(q,q.gt(0),k.i("a8<a2.E>")),k=k.i("a2.E");j.n();){i=j.d
 if(i==null)i=k.a(i)
 d=new A.aF(12,12)
 c=A.cd().geV()
-p.push(new A.D(B.iD,A.ed(a2,new A.jS(new A.bV(d,d,d,d),B.an,A.p1((c!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net")+i,a2,B.e5,a2,120,120),a2),B.O,!1,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,new A.be5(a1,i),a2,a2,a2,a2,a2,a2,!1,B.ay),a2))}if(a1.a.e&&J.aK(q.a)<6)p.push(new A.D(B.iD,A.eD(B.Q6,B.rP,a1.ga00(),A.kh(a2,a2,a2,a2,a2,a2,a2,a2,a2,B.ac6,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2)),a2))
+p.push(new A.D(B.iD,A.ed(a2,new A.jS(new A.bV(d,d,d,d),B.an,A.p1((c!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net")+i,a2,B.e5,a2,120,120),a2),B.O,!1,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,new A.be5(a1,i),a2,a2,a2,a2,a2,a2,!1,B.ay),a2))}if(a1.a.e&&J.aK(q.a)<6)p.push(new A.D(B.iD,A.eD(B.Q6,B.rP,a1.ga00(),A.kh(a2,a2,a2,a2,a2,a2,a2,a2,a2,B.ac6,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2,a2)),a2))
 a7.push(A.cW(A.c1(p,a2,a2,a2,a2,!1,B.av,!1),120,a2))}a7.push(B.fg)
 a7.push(A.i("\u0622\u0631\u0627\u0621 \u0627\u0644\u0639\u0645\u0644\u0627\u0621 ("+J.aK(r.a)+")",a2,a2,a2,a2,a2,B.fl,a2,a2))
 a7.push(B.aq)
@@ -69303,7 +69303,7 @@ return A.dz(s,s,!0,s,new A.be3(this.b),r,s,!0,t.H)},
 $S:0}
 A.be3.prototype={
 $1(a){var s=null,r=A.cd().geV()
-r=r!=="localhost"?A.cd().gfI():"https://dalleni.wardyat.net"
+r=r!=="localhost"?A.cd().gfI():"https://moallem.wardyat.net"
 return A.vF(s,s,A.bjI(A.p1(r+this.a,s,s,s,s,s)),s,s,s,s,s,B.fe,s,s,s)},
 $S:89}
 A.be6.prototype={
