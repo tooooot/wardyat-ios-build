@@ -87,8 +87,9 @@ Future<void> openTools(WidgetTester t, {bool expandAll = true}) async {
   await settle(t, 3);
   final keys = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('grp_')).evaluate().map((e) => e.widget.key!).toList();
   for (final k in keys) {
-    await t.ensureVisible(find.byKey(k));
-    await t.tap(find.descendant(of: find.byKey(k), matching: find.byType(ListTile)).first);
+    final head = find.descendant(of: find.byKey(k), matching: find.byType(ListTile)).first;
+    await t.ensureVisible(head);
+    await t.tap(head);
     await settle(t, 2);
   }
 }
@@ -464,16 +465,13 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('القائمة: «اللوحة الكاملة» للمالك فقط وتفتح نطاق الخروج، و«وضع العميل» يعيد للخريطة', (t) async {
+  testWidgets('القائمة: لا «اللوحة الكاملة» داخل التطبيق، و«وضع العميل» يعيد للخريطة', (t) async {
     await staffApp(t, role: 'owner');
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
     await t.drag(find.byType(ListView).first, const Offset(0, -900));
     await settle(t, 2);
-    expect(text('اللوحة الكاملة'), findsOneWidget);
-    await t.tap(text('اللوحة الكاملة'));
-    await settle(t);
-    expect(launched.single, 'https://dalleni-go.wardyat.net/admin');
+    expect(text('اللوحة الكاملة'), findsNothing);
     await closeApp(t);
     await staffApp(t, role: 'ops');
     await t.tap(find.byKey(const Key('nav_more')));

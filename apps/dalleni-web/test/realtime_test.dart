@@ -69,7 +69,7 @@ void main() {
 
   testWidgets('العميل: العروض والقبول وحالة الطريق تظهر فور الدفع دون انتظار الاستطلاع', (t) async {
     await openWith(t, request());
-    expect(text('جارٍ البحث عن أفضل فني لك'), findsOneWidget);
+    expect(text('نبحث عن فني لك'), findsOneWidget);
     rtFake.onOpen!();
     await t.pump();
     expect(text('مباشر'), findsOneWidget);                   // المؤشر الأخضر
