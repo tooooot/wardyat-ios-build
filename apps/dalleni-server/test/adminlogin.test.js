@@ -107,9 +107,9 @@ test('الموظف داخل التطبيق: جلسة المستخدم نفسها
   assert.equal((await j('GET', '/api/admin/workers', null, B)).s, 401); assert.equal((await j('GET', '/api/me', null, B)).j.user.staff, null);
 });
 
-test('نطاق التحويل dalleni-go يعيد /admin لنطاقنا فقط', async () => {
+test('نطاق التحويل moallem-go يعيد /admin لنطاقنا فقط', async () => {
   const http = require('http'); const port = server.address().port;
-  const hit = (pth) => new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: pth, headers: { host: 'dalleni-go.wardyat.net' } }, (r) => { r.resume(); resolve({ s: r.statusCode, loc: r.headers.location }); }));
+  const hit = (pth) => new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: pth, headers: { host: 'moallem-go.wardyat.net' } }, (r) => { r.resume(); resolve({ s: r.statusCode, loc: r.headers.location }); }));
   const a = await hit('/admin'); assert.equal(a.s, 302); assert.equal(a.loc, 'http://t/admin');
   assert.equal((await hit('/api/config')).s, 404);
 });

@@ -54,7 +54,7 @@ Map<String, dynamic> me({String role = 'customer', bool hasPhone = true, Map<Str
 
 Map<String, dynamic> worker({bool verified = true, bool online = false, int jobs = 0}) => {
       'id': 'w1', 'name': 'وليد', 'craft': 'plumbing', 'online': online, 'verified': verified, 'claimed': true, 'slug': 'walid', 'rating': 0, 'ratingCount': 0,
-      'jobs': jobs, 'photo': null, 'shopName': null, 'pageUrl': 'https://dalleni.wardyat.net/w/walid',
+      'jobs': jobs, 'photo': null, 'shopName': null, 'pageUrl': 'https://moallem.wardyat.net/w/walid',
     };
 
 Map<String, dynamic> request({String status = 'searching', String craft = 'ac', int contacted = 3, int delivered = 2, List offers = const [], List nominated = const [], Map<String, dynamic>? w, bool reviewed = false, Object? price}) => {

@@ -676,7 +676,7 @@ void shopsTests() {
       {'id': 's2', 'name': 'مؤسسة الأمل', 'phone': '966500000012', 'craft': 'ac', 'status': 'registered', 'sent': 5, 'responses': 4, 'partner': true},
       {'id': 's3', 'name': 'محل بلا جوال', 'phone': null, 'craft': 'ac', 'status': 'unreached', 'sent': 0, 'responses': 0, 'partner': false},
     ]});
-    server.json('GET', '/api/admin/partners', {'items': [{'id': 'p1', 'shopId': 's2', 'name': 'مؤسسة الأمل', 'workers': 2, 'app': 'whatsapp://send?phone=966500000012&text=x', 'panel': 'https://dalleni.wardyat.net/p/abc'}]});
+    server.json('GET', '/api/admin/partners', {'items': [{'id': 'p1', 'shopId': 's2', 'name': 'مؤسسة الأمل', 'workers': 2, 'app': 'whatsapp://send?phone=966500000012&text=x', 'panel': 'https://moallem.wardyat.net/p/abc'}]});
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
     await openTools(t);
@@ -702,7 +702,7 @@ void shopsTests() {
 
   testWidgets('اعتماد محل: تأكيد ثم ينشئ شريكاً ويفتح واتساب مباشرة بلوحته', (t) async {
     await openShops(t);
-    server.json('POST', '/api/admin/partners', {'id': 'p9', 'panel': 'https://dalleni.wardyat.net/p/zzz', 'app': 'whatsapp://send?phone=966500000011&text=lawha'});
+    server.json('POST', '/api/admin/partners', {'id': 'p9', 'panel': 'https://moallem.wardyat.net/p/zzz', 'app': 'whatsapp://send?phone=966500000011&text=lawha'});
     await t.tap(find.byKey(const Key('shop_approve_s1')));
     await settle(t, 3);
     expect(server.where('POST', '/api/admin/partners'), isEmpty);              // لا اعتماد قبل التأكيد
@@ -725,7 +725,7 @@ void shopsTests() {
     await openShops(t);
     await t.tap(find.byKey(const Key('shop_panel_s2')));
     await settle(t, 4);
-    expect(launched.single, 'https://dalleni.wardyat.net/p/abc');
+    expect(launched.single, 'https://moallem.wardyat.net/p/abc');
     await closeApp(t);
   });
 }
@@ -762,7 +762,7 @@ void districtsTests() {
       {'id': 's1', 'name': 'محل النور', 'phone': '9665', 'km': 0.8, 'partner': false, 'invite': {'app': 'whatsapp://send?phone=9665&text=invite'}},
       {'id': 's2', 'name': 'مؤسسة الأمل', 'phone': '9666', 'km': 1.9, 'partner': true, 'invite': {'app': 'whatsapp://send?phone=9666&text=x'}},
     ]});
-    server.json('POST', '/api/admin/districts/d1/appoint', {'ok': true, 'panel': 'https://dalleni.wardyat.net/p/zz', 'app': 'whatsapp://send?phone=9665&text=appoint', 'overview': ov(1)});
+    server.json('POST', '/api/admin/districts/d1/appoint', {'ok': true, 'panel': 'https://moallem.wardyat.net/p/zz', 'app': 'whatsapp://send?phone=9665&text=appoint', 'overview': ov(1)});
     await t.tap(find.byKey(const Key('slot_d1_ac')));
     await settle(t, 4);
     expect(text('محل النور'), findsOneWidget);

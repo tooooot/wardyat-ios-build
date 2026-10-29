@@ -279,7 +279,7 @@ void main() {
     await t.tap(find.byKey(const Key('open_account')));
     await settle(t, 4);
     expect(text('أضف صورتك الشخصية'), findsOneWidget);
-    expect(text('https://dalleni.wardyat.net/w/walid'), findsOneWidget);
+    expect(text('https://moallem.wardyat.net/w/walid'), findsOneWidget);
     await closeApp(t);
   });
 

@@ -13,7 +13,7 @@ class ApiError implements Exception {
 }
 
 class Api {
-  static const _prod = 'https://dalleni.wardyat.net';
+  static const _prod = 'https://moallem.wardyat.net';
   /// داخل الغلاف المضمَّن (الواجهة على الجوال) الأصل localhost فنكلّم الخادم الحقيقي؛ على الويب نفس الأصل
   static String get base => kIsWeb && !kDebugMode && Uri.base.host != 'localhost' ? Uri.base.origin : _prod;
   static String? token;

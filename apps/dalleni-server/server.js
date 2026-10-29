@@ -2298,7 +2298,7 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     // نطاق «الخروج»: الغلاف يعامل أي نطاق غير نطاقه كخارجي فيفتحه في متصفح النظام، ومنه نعيد التوجيه لنطاقنا الرئيسي
-    if ((req.headers.host || '').startsWith('dalleni-go.')) {
+    if ((req.headers.host || '').startsWith('moallem-go.')) {
       if (url.pathname === '/admin' || url.pathname === '/admin/') { res.writeHead(302, { location: `${cfg.baseUrl}/admin`, 'cache-control': 'no-store' }); return res.end(); }
       res.writeHead(404, { 'cache-control': 'no-store' }); return res.end();
     }

@@ -123,7 +123,7 @@ class _AdsAdminScreenState extends State<AdsAdminScreen> {
             FilledButton.icon(key: Key('copyhead_${i['file']}'), style: _small, onPressed: () => _copy('${i['headline']}\n${i['sub']}', 'العنوان'), icon: const Icon(Icons.copy), label: const Text('انسخ العنوان')),
             ready
                 ? OutlinedButton.icon(key: Key('open_${i['file']}'), style: _smallOut, onPressed: () => openExternal('${i['url']}'), icon: const Icon(Icons.open_in_new), label: const Text('افتح الصورة'))
-                : OutlinedButton.icon(key: Key('factory_${i['file']}'), style: _smallOut, onPressed: () => openExternal('${data!['factory']}?g=${Uri.encodeComponent('دلّني')}'), icon: const Icon(Icons.brush_outlined), label: const Text('مصنع الصور')),
+                : OutlinedButton.icon(key: Key('factory_${i['file']}'), style: _smallOut, onPressed: () => openExternal('${data!['factory']}?g=${Uri.encodeComponent('معلم')}'), icon: const Icon(Icons.brush_outlined), label: const Text('مصنع الصور')),
           ),
         ]),
       ),
@@ -142,7 +142,7 @@ class _AdsAdminScreenState extends State<AdsAdminScreen> {
               for (final w in (d['whatsapp'] as List).cast<Map<String, dynamic>>()) _wa(w),
               _h('نصوص تيك توك', 'الخطاف ثم المشاهد بالمرئي والصوت، ثم الدعوة والوصف'),
               for (final t in (d['tiktok'] as List).cast<Map<String, dynamic>>()) _tt(t),
-              _h('صور الإعلانات', 'تُولَّد في جيمناي من بطاقات مصنع الصور (مجموعة دلّني: المواد الإعلانية) وتظهر هنا بعد رفعها'),
+              _h('صور الإعلانات', 'تُولَّد في جيمناي من بطاقات مصنع الصور (مجموعة معلم: المواد الإعلانية) وتظهر هنا بعد رفعها'),
               for (final i in (d['images'] as List).cast<Map<String, dynamic>>()) _img(i),
             ]),
     );

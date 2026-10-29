@@ -52,7 +52,7 @@ class TrackWorkerDemo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = {'id': 'w1', 'name': 'أبو خالد', 'craft': 'ac', 'online': true, 'verified': true, 'claimed': true, 'slug': 'abu-khaled', 'rating': 4.9, 'ratingCount': 87, 'jobs': 142, 'photo': null, 'shopName': null, 'lat': 21.5433, 'lng': 39.1728, 'pageUrl': 'https://dalleni.wardyat.net/w/abu-khaled'};
+    final w = {'id': 'w1', 'name': 'أبو خالد', 'craft': 'ac', 'online': true, 'verified': true, 'claimed': true, 'slug': 'abu-khaled', 'rating': 4.9, 'ratingCount': 87, 'jobs': 142, 'photo': null, 'shopName': null, 'lat': 21.5433, 'lng': 39.1728, 'pageUrl': 'https://moallem.wardyat.net/w/abu-khaled'};
     session.user = {'id': 'u1', 'phone': '966555000111', 'role': 'worker', 'name': 'أبو خالد', 'hasPhone': true, 'staff': null};
     session.worker = w;
     session.workerMode = true;

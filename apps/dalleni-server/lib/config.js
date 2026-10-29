@@ -24,6 +24,6 @@ module.exports = {
   // حسابا مراجعة المتجرين: جوالان ثابتان برمز ثابت (دخول للمراجِع فقط حين يكون الدخول بالرمز مغلقاً). حسابات اختبار معزولة لا تلمس بيانات حقيقية
   reviewPhones: String(process.env.REVIEW_PHONES || '').split(',').map((x) => x.trim()).filter(Boolean),
   reviewCode: String(process.env.REVIEW_CODE || ''),
-  baseUrl: process.env.BASE_URL || 'https://dalleni.wardyat.net',
+  baseUrl: process.env.BASE_URL || 'https://moallem.wardyat.net',
   adminKey: process.env.ADMIN_KEY || '',
 };

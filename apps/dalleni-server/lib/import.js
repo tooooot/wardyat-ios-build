@@ -13,7 +13,7 @@ async function overpass(query) {
    if (attempt) await sleep(8000 * attempt);
    for (const ep of ENDPOINTS) {
     try {
-      const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'dalleni-shop-import/1.0 (https://dalleni.wardyat.net)', accept: '*/*' }, signal: AbortSignal.timeout(70000) });
+      const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'dalleni-shop-import/1.0 (https://moallem.wardyat.net)', accept: '*/*' }, signal: AbortSignal.timeout(70000) });
       if (r.ok) return await r.json();
       last = new Error(`overpass ${r.status}`);
     } catch (e) { last = e; }

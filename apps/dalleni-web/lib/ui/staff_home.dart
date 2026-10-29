@@ -705,7 +705,7 @@ class _ConvoScreenState extends State<_ConvoScreen> with _Live {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
             child: Row(children: [
-              Expanded(child: TextField(controller: _t2, decoration: InputDecoration(hintText: 'اكتب ردّك (يُرسل من رقم دلّني)', filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
+              Expanded(child: TextField(controller: _t2, decoration: InputDecoration(hintText: 'اكتب ردّك (يُرسل من رقم معلم)', filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
               const SizedBox(width: 8),
               IconButton.filled(onPressed: () async { final t = _t2.text.trim(); if (t.isEmpty) return; await guard(() async => await Api.post('/api/admin/convos/${widget.phone}/reply', {'text': t})); _t2.clear(); load(); }, icon: const Icon(Icons.send)),
             ]),
