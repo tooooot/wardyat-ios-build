@@ -870,6 +870,8 @@ void financeAdminTests() {
     server.json('GET', '/api/admin/finance', {'orders': 3, 'collectedFromWorkers': 10, 'dueFromWorkers': 20, 'platformShare': 15, 'sponsorAccrued': 10, 'sponsorHeld': 0, 'sponsorPaid': 0,
       'debtors': [{'workerId': 'w1', 'name': 'سعيد', 'phone': '9665', 'due': 20, 'count': 2}],
       'pendingPayments': [{'id': 'y1', 'workerId': 'w1', 'worker': 'سعيد', 'amount': 10, 'ref': 'SARIE-889', 'status': 'pending'}]});
+    server.json('GET', '/api/admin/commissions', {'items': [], 'total': 0});
+    server.json('GET', '/api/admin/compensations', {'items': []});
     server.json('POST', '/api/admin/payments/y1/confirm', {'ok': true});
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
