@@ -161,7 +161,7 @@ function onNomination(req, shop, worker, ref) {
 }
 function onJoin(worker) {
   if (!worker.phone) return;
-  const txt = `أهلاً ${worker.name}، وصلنا تسجيلك في معلم. سنراجع بياناتك ونوثّق حسابك قريباً. رمز دعوتك: ${worker.inviteCode}. بعد التوثيق افتح التطبيق (${cfg.baseUrl}) وسجّل الدخول واختر «أنا فني» ثم «لدي رمز دعوة».`;
+  const txt = `أهلاً ${worker.name}، وصلنا تسجيلك في معلم. سنراجع بياناتك ونوثّق حسابك قريباً. بعد التوثيق افتح هذا الرابط وسجّل الدخول ليرتبط حسابك بملفك مباشرة: ${cfg.baseUrl}/i/${worker.inviteToken}`;
   const c = convo(worker.phone); push(c, 'bot', txt); c.role = 'worker';
   if (messenger.enabled()) messenger.enqueue(worker.phone, txt, 'service');
   store.save();

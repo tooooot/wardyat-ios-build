@@ -1351,7 +1351,7 @@ async function admin(req, res, url, body) {
       inviteToken: store.token(), inviteCode: crypto6(), source: 'admin', createdAt: now() };
     d.workers[w.id] = w; audit('addWorker', { worker: name }); store.save();
     const link = `${cfg.baseUrl}/i/${w.inviteToken}`;
-    const text = `أهلاً ${name} 👋\nسجّلنا لك ملفاً في «معلم»: تصلك طلبات صيانة قريبة منك وتستلم أجرك من العميل مباشرة.\n\nافتح هذا الرابط واتبع الخطوات (دقيقتان):\n${link}\n\nرمز دعوتك: ${w.inviteCode}`;
+    const text = `أهلاً ${name} 👋\nسجّلنا لك ملفاً في «معلم»: تصلك طلبات صيانة قريبة منك وتستلم أجرك من العميل مباشرة.\n\nافتح هذا الرابط واتبع الخطوات (دقيقتان):\n${link}`;
     return send(res, 200, { id: w.id, code: w.inviteCode, link, wa: `https://wa.me/${ph}?text=${encodeURIComponent(text)}`, text });
   }
   if (p === '/waitlist' && m === 'GET') {
@@ -2076,7 +2076,7 @@ async function webPages(req, res, url) {
     return html(res, 200, mm0[2] ? pages.qrPoster({ name: pt.name, code: pt.code, link: partners.qrLink(pt) }) : pages.qrLanding({ name: pt.name, code: pt.code, play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '' }));
   }
   // الرابط الشخصي للمرشَّح: صفحة ترحيب بزرّي الدخول؛ الدخول يربط حسابه بسجله مباشرة (بلا رموز)
-  mm0 = p.match(/^\/i\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
+  mm0 = p.match(/^\/j\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
   if (mm0 && m === 'GET') {
     const c = Object.values(journeys.contacts()).find((x) => x.token === mm0[1]);
     if (!c) return html(res, 404, pages.shell('معلم', '<h1>الرابط غير صالح</h1><p>اطلب رابطاً جديداً ممن أرسله لك.</p>'));
@@ -2086,7 +2086,7 @@ async function webPages(req, res, url) {
       res.writeHead(302, { location: oauth.authUrl(mm0[2], h), 'cache-control': 'no-store' }); return res.end();
     }
     const ap = oauth.enabled().includes('apple'); const gg = oauth.enabled().includes('google');
-    return html(res, 200, pages.shell('معلم', `<h1>أهلاً ${pages.esc(c.name || '')} 👋</h1><p>سجّل الدخول بحسابك ونكمل معك بقية الخطوات، دون أي رمز.</p>${gg ? `<a class="btn" href="/i/${mm0[1]}/go/google">الدخول بـ Google</a>` : ''}${ap ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/i/${mm0[1]}/go/apple">الدخول بـ Apple</a>` : ''}`));
+    return html(res, 200, pages.shell('معلم', `<h1>أهلاً ${pages.esc(c.name || '')} 👋</h1><p>سجّل الدخول بحسابك ونكمل معك بقية الخطوات، دون أي رمز.</p>${gg ? `<a class="btn" href="/j/${mm0[1]}/go/google">الدخول بـ Google</a>` : ''}${ap ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/j/${mm0[1]}/go/apple">الدخول بـ Apple</a>` : ''}`));
   }
   if (p === '/join' && m === 'GET') return html(res, 200, pages.joinPage({ partner: url.searchParams.get('p') || '', crafts: cfg.crafts.filter((c) => c.id !== 'other').concat(cfg.crafts.filter((c) => c.id === 'other')) }));
   mm0 = p.match(/^\/inv\/([a-f0-9]{32})$/);
@@ -2133,6 +2133,11 @@ async function webPages(req, res, url) {
         d.users[u.id] = u;
       }
       if (e.contact) { try { journeys.bind(e.contact, u); } catch (er) { logErr(er); } }
+      if (e.worker) {   // رابط دعوة العامل: يربط الحساب بملفه كما يفعل رمز الدعوة، لكن بضغطة
+        const tw = Object.values(d.workers).find((x) => x.inviteToken === e.worker);
+        const mine = Object.values(d.workers).find((x) => x.userId === u.id);
+        if (tw && (!tw.claimed || tw.userId === u.id) && (!mine || mine.id === tw.id)) { tw.claimed = true; tw.userId = u.id; u.role = 'worker'; u.name = u.name || tw.name; if (!u.phone) u.phone = tw.phone; }
+      }
       const t = store.token(); d.sessions[t] = u.id; e.done = true; e.doneAt = now(); e.token = t; store.save();
       const ua = req.headers['user-agent'] || ''; const android = /Android/.test(ua); const ios = /iPhone|iPad/.test(ua);
       const web = `${cfg.baseUrl}/?h=${st.handoff}`;
@@ -2172,12 +2177,17 @@ async function webPages(req, res, url) {
     if (!w) return html(res, 404, pages.shell('غير موجود', '<h1>الصفحة غير موجودة</h1>'));
     return html(res, 200, pages.workerPage({ w, shopName: w.nominatedBy ? (d.shops[w.nominatedBy] || {}).name : null, craftName: engine.craftName(w.craft), appUrl: cfg.baseUrl }));
   }
-  mm = p.match(/^\/i\/([a-f0-9]{32})$/);
+  mm = p.match(/^\/i\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
   if (mm) {
     const w = Object.values(d.workers).find((x) => x.inviteToken === mm[1]);
     if (!w) return html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>'));
+    if (mm[2]) {   // الدخول من رابط الدعوة يربط حساب العامل بملفه مباشرة (بلا رمز)
+      if (!oauth.enabled().includes(mm[2])) return html(res, 400, pages.shell('معلم', '<h1>الدخول غير متاح الآن</h1>'));
+      const h = store.token(); d.handoff = d.handoff || {}; d.handoff[h] = { at: now(), done: false, worker: mm[1] }; store.save();
+      res.writeHead(302, { location: oauth.authUrl(mm[2], h), 'cache-control': 'no-store' }); return res.end();
+    }
     const pt = w.partnerId ? (d.partners || {})[w.partnerId] : null;
-    return html(res, 200, pages.inviteInfoPage({ code: w.inviteCode, workerName: w.name, shopName: pt ? pt.name : (w.nominatedBy ? (d.shops[w.nominatedBy] || {}).name : null), appUrl: cfg.baseUrl, journey: partners.journey(w), apk: fs.existsSync(path.join(__dirname, 'public', 'dalleni.apk')) }));
+    return html(res, 200, pages.inviteInfoPage({ code: w.inviteCode, token: w.inviteToken, providers: oauth.enabled(), workerName: w.name, shopName: pt ? pt.name : (w.nominatedBy ? (d.shops[w.nominatedBy] || {}).name : null), appUrl: cfg.baseUrl, journey: partners.journey(w), apk: fs.existsSync(path.join(__dirname, 'public', 'dalleni.apk')) }));
   }
   return null;
 }

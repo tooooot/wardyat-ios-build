@@ -56,7 +56,7 @@ ${(w.gallery || []).length ? `<div class="card"><p><b>من أعماله</b></p><
 <a class="btn" href="${esc(appUrl)}/?worker=${esc(w.slug)}">اطلبني الآن</a>`);
 }
 
-function inviteInfoPage({ code, workerName, shopName, appUrl, journey, apk }) {
+function inviteInfoPage({ code, token, providers, workerName, shopName, appUrl, journey, apk }) {
   const j = journey || { steps: [true, false, false, false, false] };
   const open = `${appUrl}/?role=worker&invite=${encodeURIComponent(code)}`;
   const st = [
@@ -68,10 +68,10 @@ function inviteInfoPage({ code, workerName, shopName, appUrl, journey, apk }) {
   const css = '<style>.st{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #eee}.st i{flex:none;width:34px;height:34px;border-radius:50%;background:#e8ecf6;color:var(--g);font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center}.st.ok i{background:#2e9b57;color:#fff}.st b{display:block}.st span{color:#5c6a63;font-size:14px;line-height:1.7}.cp{font-size:30px;letter-spacing:5px;text-align:center;font-weight:800;color:var(--g);padding:8px}</style>';
   return shell('دعوة معلم', `${css}<h1>أهلاً ${esc(workerName)} 👋</h1>
 <p>دعاك <b>${esc(shopName || 'مشرف منطقتك')}</b> للعمل مع «معلم»: تصلك طلبات صيانة من عملاء قريبين وتستلم أجرك منهم مباشرة.</p>
-<a class="btn" href="${esc(open)}">افتح معلم وابدأ</a>
+${(providers || []).includes('google') ? `<a class="btn" href="/i/${esc(token)}/go/google">الدخول بـ Google</a>` : ''}${(providers || []).includes('apple') ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/i/${esc(token)}/go/apple">الدخول بـ Apple</a>` : ''}
+<a class="btn" ${(providers || []).length ? 'style="background:#fff;color:var(--g);border:1px solid var(--g)" ' : ''}href="${esc(open)}">افتح معلم وابدأ</a>
 ${apk ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/dalleni.apk">تحميل التطبيق لأندرويد</a>` : ''}
-<div class="card"><b>خطواتك حتى أول مبلغ</b>${st.map((x) => `<div class="st${x[3] ? ' ok' : ''}"><i>${x[3] ? '✓' : x[0]}</i><div><b>${x[1]}</b><span>${x[2]}</span></div></div>`).join('')}</div>
-<div class="card"><p class="muted" style="margin:0">رمز دعوتك (إن طلبه التطبيق: «أنا فني» ثم «لدي رمز دعوة»):</p><div class="cp">${esc(code)}</div></div>`);
+<div class="card"><b>خطواتك حتى أول مبلغ</b>${st.map((x) => `<div class="st${x[3] ? ' ok' : ''}"><i>${x[3] ? '✓' : x[0]}</i><div><b>${x[1]}</b><span>${x[2]}</span></div></div>`).join('')}</div>`);
 }
 
 function joinPage({ crafts, partner }) {

@@ -108,7 +108,7 @@ test('إضافة جماعية من جهات الاتصال: تضيف الصال�
 test('رحلة العامل: رسالة دعوة برابط واحد، وصفحة الدعوة بخطواتها، وتتبّع المراحل حتى أول عمل', async () => {
   const np = (await call('POST', '/api/admin/partners', { name: 'مشرف الرحلة', phone: '0555000888' }, null, 'k')).j; const pn = np.panel.split('/p/')[1];
   const a = await call('POST', `/api/partner/${pn}/workers`, { name: 'ماجد', phone: '0555444001', craft: 'ac' });
-  assert.equal(a.s, 200); assert.match(decodeURIComponent(a.j.wa), /دعاك مشرف الرحلة[\s\S]*\/i\/[a-f0-9]{32}[\s\S]*رمز دعوتك/);
+  assert.equal(a.s, 200); assert.match(decodeURIComponent(a.j.wa), /دعاك مشرف الرحلة[\s\S]*\/i\/[a-f0-9]{32}/); assert.doesNotMatch(decodeURIComponent(a.j.wa), /رمز دعوتك/);
   let st = (await call('GET', `/api/partner/${pn}/state`)).j; let w = st.workers.find((x) => x.name === 'ماجد');
   assert.deepEqual(w.journey.steps, [true, false, false, false, false]); assert.match(w.journey.next, /أرسل له الدعوة/);
   assert.equal((await call('POST', `/api/partner/${pn}/workers/${w.id}/invited`, {})).s, 200);

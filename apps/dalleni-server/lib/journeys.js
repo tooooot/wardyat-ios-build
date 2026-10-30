@@ -198,7 +198,7 @@ function render(step, c, assetUrl) {
   const v = { ...baseVars(c), الرابط: assetUrl || (step.course ? `${L()}/learn/${step.course}` : L()) };
   return String(step.text || '').replace(/\{([^}]+)\}/g, (m, k) => (k in v ? v[k] : m));
 }
-const personalLink = (c) => `${L()}/i/${c.token}`;
+const personalLink = (c) => `${L()}/j/${c.token}`;
 function assetUrl(step, c) {
   if (step.kind === 'signup' && c && c.token) return personalLink(c);
   if (step.asset) return `${L()}/api/ads/m/${step.asset}`;

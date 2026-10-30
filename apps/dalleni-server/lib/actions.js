@@ -27,6 +27,10 @@ function compute(admin, { inScope, userInScope }) {
     const tk = Object.values(tickets.all()).filter((t) => t.status === 'open_admin' && (owner || inScope(admin, d.requests[t.requestId])));
     card('tickets', 'flag', 'بلاغات تنتظر قرارك', tk.length, 'tickets', 'warn', tk.map((t) => t.text || 'بلاغ'));
   }
+  if (owner || role === 'area') {   // تقدّم المرشَّحين تلقائياً (دخل بالرابط، أتمّ الدورة): يزول حين يتصرف صاحب الترشيح
+    const mine = Object.values(journeys.contacts()).filter((c) => c.news && (owner || (c.by && c.by.role === role && c.by.name === (admin.name || ''))));
+    card('progress', 'trending_up', 'مرشحون تقدّموا ويحتاجون خطوتك', mine.length, 'journeys', 'warn', mine.map((c) => `${c.name}: ${c.news.text}`));
+  }
   if (owner) {
     const al = alerts.compute({ ignoreSnooze: true });
     const pay = (finance.report().pendingPayments || []);

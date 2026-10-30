@@ -37,11 +37,11 @@ test('الرابط الشخصي: صفحة ترحيب، ثم الدخول بـ Go
   const c = j.add({ name: 'محل النور', phone: '0555000111', role: 'area', craft: 'ac', area: 'رابغ' }, (x) => '966' + String(x).replace(/^0/, ''), { role: 'owner', name: '' }).contact;
   while (j.JOURNEYS.area[c.step].kind !== 'signup') j.move(c, 1);
   const step0 = c.step;
-  assert.ok(j.view(c).current.text.includes(`/i/${c.token}`), 'الرابط الشخصي داخل نص خطوة التسجيل');
-  const bad = await noRedirect(`/i/${'0'.repeat(32)}`); assert.equal(bad.status, 404);
-  const page = await noRedirect(`/i/${c.token}`); assert.equal(page.status, 200);
-  const txt = await page.text(); assert.ok(txt.includes('Google') && txt.includes(`/i/${c.token}/go/google`));
-  const go = await noRedirect(`/i/${c.token}/go/google`); assert.equal(go.status, 302);
+  assert.ok(j.view(c).current.text.includes(`/j/${c.token}`), 'الرابط الشخصي داخل نص خطوة التسجيل');
+  const bad = await noRedirect(`/j/${'0'.repeat(32)}`); assert.equal(bad.status, 404);
+  const page = await noRedirect(`/j/${c.token}`); assert.equal(page.status, 200);
+  const txt = await page.text(); assert.ok(txt.includes('Google') && txt.includes(`/j/${c.token}/go/google`));
+  const go = await noRedirect(`/j/${c.token}/go/google`); assert.equal(go.status, 302);
   const u = new URL(go.headers.get('location'));
   assert.equal(u.searchParams.get('redirect_uri'), 'http://t/auth/google/callback');
   const r = await cb('google', { state: u.searchParams.get('state'), id_token: sign(claimsFor(u.searchParams.get('nonce'), { sub: 'g-plink', email: 'n@n.n', name: 'صاحب المحل' })) });
@@ -53,7 +53,7 @@ test('الرابط الشخصي: صفحة ترحيب، ثم الدخول بـ Go
   const other = actions.compute({ role: 'area', name: 'غيره' }, { inScope: () => true, userInScope: () => true });
   assert.equal(other.cards.some((x) => x.key === 'progress'), false, 'لا يرى تقدّم مرشحي غيره');
   // دخول ثانٍ لا يكرر الانتقال
-  const go2 = await noRedirect(`/i/${c.token}/go/google`); const u2 = new URL(go2.headers.get('location'));
+  const go2 = await noRedirect(`/j/${c.token}/go/google`); const u2 = new URL(go2.headers.get('location'));
   await cb('google', { state: u2.searchParams.get('state'), id_token: sign(claimsFor(u2.searchParams.get('nonce'), { sub: 'g-plink', email: 'n@n.n' })) });
   assert.equal(c.step, step0 + 1);
 });
