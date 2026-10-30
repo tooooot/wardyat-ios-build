@@ -34,7 +34,7 @@ test('الأدوار: مفاتيح الموظفين وحدود الصلاحيا�
   const mk = async (name, role, extra = {}) => (await call('POST', '/api/admin/staff', { name, role, ...extra }, null, 'owner-k')).j.key;
   const ar = await mk('سعد', 'area', { districts: ['d1'] }); const fin = await mk('منى', 'finance');
   // الأدوار القديمة لم تعد تُنشأ
-  for (const old of ['ops', 'disputes', 'quality', 'support', 'marketer']) assert.equal((await call('POST', '/api/admin/staff', { name: 'x', role: old }, null, 'owner-k')).s, 400);
+  for (const old of ['ops', 'disputes', 'quality', 'support']) assert.equal((await call('POST', '/api/admin/staff', { name: 'x', role: old }, null, 'owner-k')).s, 400);
   assert.equal((await call('GET', '/api/admin/me', null, null, ar)).j.roleName, 'مشرف منطقة');
   assert.equal((await call('GET', '/api/admin/me', null, null, fin)).j.roleName, 'المالية');
   assert.equal((await call('GET', '/api/admin/dispatch-queue', null, null, ar)).s, 403);
@@ -55,11 +55,10 @@ test('الأدوار: مفاتيح الموظفين وحدود الصلاحيا�
 test('ترحيل الأدوار القديمة: مدير تشغيل/نزاعات/جودة ← مالك، خدمة عملاء/مسوّق ← مشرف منطقة', async () => {
   const d = store.data(); const crypto = require('crypto'); const sh = (k) => crypto.createHash('sha256').update(k).digest('hex');
   d.staff = d.staff || {};
-  for (const [k, role] of [['old_ops', 'ops'], ['old_sup', 'support'], ['old_mk', 'marketer']]) d.staff[sh(k)] = { name: k, role, at: Date.now() };
+  for (const [k, role] of [['old_ops', 'ops'], ['old_sup', 'support']]) d.staff[sh(k)] = { name: k, role, at: Date.now() };
   assert.equal((await call('GET', '/api/admin/me', null, null, 'old_ops')).j.role, 'owner');
   assert.equal((await call('GET', '/api/admin/me', null, null, 'old_sup')).j.role, 'area');
-  assert.equal((await call('GET', '/api/admin/me', null, null, 'old_mk')).j.role, 'area');
-  for (const k of ['old_ops', 'old_sup', 'old_mk']) delete d.staff[sh(k)];
+  for (const k of ['old_ops', 'old_sup']) delete d.staff[sh(k)];
 });
 
 test('مشرف المنطقة (المسوّق) يرى خطة التغطية ويعلّم المحل «أُرسلت له الرسالة»', async () => {

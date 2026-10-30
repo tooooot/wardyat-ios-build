@@ -62,7 +62,7 @@ const priceFor = (w, craft, id) => {
 };
 const quoteFor = (r, w) => (r.services || []).reduce((a, id) => a + priceFor(w, r.craft, id), 0);
 const svcCards = (r, w) => (r.services || []).map((id) => { const sv = svcOf(r.craft, id); return sv ? { id, icon: sv.icon, name: sv.name, price: priceFor(w, r.craft, id) } : null; }).filter(Boolean);
-const ROLE_MAP_BOOT = { ops: 'owner', disputes: 'owner', quality: 'owner', support: 'area', marketer: 'area' };
+const ROLE_MAP_BOOT = { ops: 'owner', disputes: 'owner', quality: 'owner', support: 'area' };
 const STARTED = Date.now();
 const joinHits = {};
 // الكفيل اختياري في المرحلة الأولى؛ REQUIRE_SPONSOR=1 يعيد اشتراطه لاحقاً
@@ -134,15 +134,17 @@ const authUser = (req) => {
   return uid ? db().users[uid] : null;
 };
 const sha = (k) => require('crypto').createHash('sha256').update(String(k)).digest('hex');
-const ROLE_AR = { owner: 'المالك', area: 'مشرف منطقة', finance: 'المالية', ops: 'المالك', disputes: 'المالك', quality: 'المالك', support: 'مشرف منطقة', marketer: 'مشرف منطقة' };
+const ROLE_AR = { owner: 'المالك', area: 'مشرف منطقة', finance: 'المالية', ops: 'المالك', disputes: 'المالك', quality: 'المالك', support: 'مشرف منطقة', marketer: 'مسوّق' };
 // الأدوار: مالك، مشرف منطقة، مالية. الأسماء القديمة تُحوَّل تلقائياً (التطبيق المنشور على المتاجر قد يرسلها)
-const ROLE_MAP = { ops: 'owner', disputes: 'owner', quality: 'owner', support: 'area', marketer: 'area' };
+const ROLE_MAP = { ops: 'owner', disputes: 'owner', quality: 'owner', support: 'area' };
 const canonRole = (r) => ROLE_MAP[r] || r;
-const STAFF_ROLES = ['area', 'finance'];
+const STAFF_ROLES = ['area', 'marketer', 'finance'];
 // صلاحيات الأدوار: [طريقة، نمط المسار]
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
   area: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets)$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
+  // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
+  marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|journeys\/[^/]+\/(next|back|later))$/]],
 };
 const cleanDistricts = (a) => [...new Set((Array.isArray(a) ? a : []).map(String))].filter((i) => (db().districts || {})[i]);
@@ -1402,14 +1404,14 @@ async function admin(req, res, url, body) {
   if (p === '/actions' && m === 'GET') return send(res, 200, actions.compute(req.admin, { inScope, userInScope }));
   // صفحة «اليوم»: هدف واحد وما يحتاجك الآن فقط، بحسب الدور
   if (p === '/today' && m === 'GET') {
-    const role = req.admin.role; const own = (c) => role === 'owner' || (c.by && c.by.role === role && c.by.name === (req.admin.name || ''));
+    const role = req.admin.role; const own = (c) => role === 'owner' || role === 'marketer' || (c.by && c.by.role === role && c.by.name === (req.admin.name || ''));
     const rabigh = Object.values(d.districts || {}).find((x) => /رابغ/.test(x.name));
     const doneAll = Object.values(d.requests).filter((r) => !r.test && r.status === 'done');
     const doneHere = rabigh ? doneAll.filter((r) => (districts.nearest(r) || {}).id === rabigh.id).length : doneAll.length;
     const out = { role, goal: { target: 10, done: doneHere, label: rabigh ? 'طلبات مكتملة في ' + rabigh.name : 'طلبات مكتملة' } };
-    if (role === 'area') { const mk = marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }); if (mk.started) out.post = { pending: mk.pending, late: mk.late, tops: mk.tops }; }
+    if (role === 'marketer') { const mk = marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }); if (mk.started) out.post = { pending: mk.pending, late: mk.late, tops: mk.tops }; }
     const jc = Object.values(journeys.contacts()).filter(own).map((c) => ({ ...journeys.view(c), registered: !!(c.phone && Object.values(d.users).some((u) => !u.test && u.phone === c.phone)) })).filter((c) => !c.done && c.script).sort((a, b) => b.step - a.step || a.createdAt - b.createdAt);
-    if (role === 'area' || role === 'owner') {
+    if (role === 'area' || role === 'owner' || role === 'marketer') {
       // الفعل الآن: خطوة إرسال/ترشيح. ما ينتظر ردّ الشخص (تأكيد/ترشيح قيد الاعتماد) يذهب لقائمة «ينتظرون»
       const snz = (c) => (journeys.contacts()[c.id] || {}).snoozeUntil > now();
       const act = jc.filter((c) => c.current && c.current.kind !== 'confirm' && !(c.current.kind === 'nominate' && c.nominated) && !snz(c));
@@ -1988,7 +1990,8 @@ async function admin(req, res, url, body) {
   }
   // الترشيح بطبقات: المدير ← المسوّق وموظفو الإدارة، المسوّق ← مشرف المنطقة والمستثمر، مشرف المنطقة ← الفني. كل دور يرى مرشَّحيه فقط
   const jWho = req.admin ? { role: req.admin.role, name: req.admin.name || '' } : { role: 'owner', name: '' };
-  const jAll = jWho.role === 'owner';
+  const jOwner = jWho.role === 'owner';
+  const jAll = jOwner || jWho.role === 'marketer';   // المسوّق يرى كل المرشحين والمستثمرين؛ الاعتماد والتسوية للمالك وحده
   const jMine = (c) => jAll || (c.by && c.by.role === jWho.role && c.by.name === jWho.name);
   const jCan = journeys.NOMINATE[jWho.role] || [];
   // مستثمرو الأحياء: المدير/المسوّق ينشئ ويسجّل الصرف الفعلي، والمستثمر يرى لوحته برابط خاص
@@ -1996,7 +1999,7 @@ async function admin(req, res, url, body) {
   if (p === '/investors' && m === 'GET') return send(res, 200, { items: Object.values(investors.map()).filter(invMine).sort((a, b) => b.createdAt - a.createdAt).map((x) => ({ ...investors.view(x), panel: `${cfg.baseUrl}/inv/${x.token}`, phone: x.phone })), defaults: investors.DEFAULTS });
   if (p === '/investors' && m === 'POST') { const r = investors.create({ ...body, by: { role: jWho.role, name: jWho.name } }); if (!r.ok) return fail(res, 400, r.error); const panel = `${cfg.baseUrl}/inv/${r.investor.token}`; const jc = body.contactId && journeys.contacts()[body.contactId]; if (jc && jMine(jc)) { jc.panel = panel; store.save(); } return send(res, 200, { ...investors.view(r.investor), panel }); }
   mm = p.match(/^\/investors\/([^/]+)\/(update|spend|payout)$/);
-  if (mm && m === 'POST') { const x = investors.map()[mm[1]]; if (!x || !invMine(x)) return fail(res, 404, 'غير موجود'); if (mm[2] === 'payout' && !jAll) return fail(res, 403, 'التسوية للإدارة'); const r = mm[2] === 'spend' ? investors.addSpend(x, body, jWho) : mm[2] === 'payout' ? investors.payout(x, body, jWho) : investors.update(x, body); audit('investor' + mm[2], { id: x.id, by: jWho.name }); return r.ok ? send(res, 200, investors.view(x)) : fail(res, 400, r.error); }
+  if (mm && m === 'POST') { const x = investors.map()[mm[1]]; if (!x || !invMine(x)) return fail(res, 404, 'غير موجود'); if (mm[2] === 'payout' && !jOwner) return fail(res, 403, 'التسوية للإدارة'); const r = mm[2] === 'spend' ? investors.addSpend(x, body, jWho) : mm[2] === 'payout' ? investors.payout(x, body, jWho) : investors.update(x, body); audit('investor' + mm[2], { id: x.id, by: jWho.name }); return r.ok ? send(res, 200, investors.view(x)) : fail(res, 400, r.error); }
   if (p === '/merchants' && m === 'GET') { const did = url.searchParams.get('district'); if (did && !(db().districts || {})[did]) return fail(res, 404, 'الحي غير موجود'); return send(res, 200, { items: merchants.list({ districtId: did || null, city: url.searchParams.get('city') || null, limit: 40 }) }); }
   if (p === '/journeys' && m === 'GET') return send(res, 200, { canNominate: jCan, roles: Object.keys(journeys.JOURNEYS).filter((r) => jCan.includes(r)).map((r) => ({ role: r, name: journeys.ROLE_NAMES[r], course: journeys.COURSES[r] ? `${cfg.baseUrl}/learn/${r}` : null, pdf: journeys.COURSES[r] ? `${cfg.baseUrl}/learn/${r}.pdf` : null, steps: journeys.JOURNEYS[r].map((s) => ({ id: s.id, kind: s.kind, title: s.title, awaits: s.awaits, asset: s.asset || null, assetUrl: journeys.assetUrl(s) })) })), items: Object.values(journeys.contacts()).filter(jMine).sort((a, b) => b.createdAt - a.createdAt).map((c) => ({ ...journeys.view(c), registered: !!(c.phone && Object.values(d.users).some((u) => !u.test && u.phone === c.phone)) })) });
   if (p === '/journeys' && m === 'POST') { if (!jCan.includes(String(body.role))) return fail(res, 403, 'لا تملك ترشيح هذا الدور'); const r = journeys.add(body, normPhone, { role: jWho.role, name: jWho.name }); return r.ok ? send(res, 200, journeys.view(r.contact)) : fail(res, 400, r.error); }
@@ -2005,7 +2008,7 @@ async function admin(req, res, url, body) {
     const c = journeys.contacts()[mm[1]]; if (!c || !jMine(c)) return fail(res, 404, 'غير موجود');
     if (mm[2] === 'nominate') { if (c.role !== 'area') return fail(res, 400, 'الترشيح لاستلام المنطقة لمشرفي المناطق فقط'); if (!c.shopId) { const sh = Object.values(db().shops).find((x) => x.phone === c.phone && x.craft && (!c.craft || true)); if (sh) { c.shopId = sh.id; if (!c.districtId) { const z = districts.nearest(sh); if (z) c.districtId = z.id; } } }
     if (!c.shopId || !c.districtId) return fail(res, 400, 'رشّحه من قائمة محلات الحي كي نعرف محله وحيّه'); c.nominated = { at: now(), by: jWho.name || jWho.role }; store.save(); audit('journeyNominate', { name: c.name, by: jWho.name }); return send(res, 200, journeys.view(c)); }
-    if (!jAll) return fail(res, 403, 'الاعتماد للمدير'); if (!c.nominated) return fail(res, 400, 'لم يُرشَّح بعد');
+    if (!jOwner) return fail(res, 403, 'الاعتماد للمدير'); if (!c.nominated) return fail(res, 400, 'لم يُرشَّح بعد');
     const x = await appointShop(c.districtId, c.shopId); if (x.error) return fail(res, x.code, x.error);
     c.nominated.approvedAt = now(); if ((journeys.JOURNEYS.area[c.step] || {}).kind === 'nominate') journeys.move(c, 1, 'اعتمد المدير استلامه المنطقة'); store.save(); return send(res, 200, journeys.view(c));
   }

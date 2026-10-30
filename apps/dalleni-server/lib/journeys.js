@@ -7,8 +7,8 @@ const store = require('./store');
 const L = () => cfg.baseUrl;
 const ROLE_NAMES = { area: 'مشرف منطقة (محل)', tech: 'فني', marketer: 'مسوّق', staff: 'موظف إدارة / خدمة عملاء', customer: 'عميل', investor: 'مستثمر' };
 
-// من يرشّح من: المدير ← المسوّق وموظفو الإدارة، المسوّق ← مشرف المنطقة والمستثمر، مشرف المنطقة ← الفني
-const NOMINATE = { owner: ['area', 'tech', 'marketer', 'staff', 'customer', 'investor'], area: ['area', 'tech', 'investor'] };
+// من يرشّح من: المدير ← المسوّق وموظفو الإدارة، المسوّق ← مشرف المنطقة والفني والمستثمر، مشرف المنطقة ← الفني (مرشحوه وحدهم يظهرون له)
+const NOMINATE = { owner: ['area', 'tech', 'marketer', 'staff', 'customer', 'investor'], area: ['area', 'tech', 'investor'], marketer: ['area', 'tech', 'investor'] };
 
 // kind: video | text | signup | course | confirm
 const JOURNEYS = {

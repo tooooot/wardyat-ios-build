@@ -54,8 +54,8 @@ test('تنبيه المدير بتوليد فيديوهات الأسبوع ال�
   const view = marketing.view({ adsDir: ads, baseUrl: 'http://t' }); assert.equal(view.total, 7);
 });
 
-test('المسوّق (مشرف المنطقة) يرى الخطة ويعلّم «تم النشر» ولا يبدأها', async () => {
-  const t = (await call('POST', '/api/admin/try', { as: 'area' })).j.token;
+test('المسوّق يرى الخطة ويعلّم «تم النشر» ولا يبدأها', async () => {
+  const t = (await call('POST', '/api/admin/try', { as: 'marketer' })).j.token;
   assert.equal((await call('GET', '/api/admin/marketing', null, t)).s, 200);
   assert.equal((await call('POST', '/api/admin/marketing/done', { key: '1:tt' }, t)).s, 200);
   assert.equal((await call('POST', '/api/admin/marketing/start', {}, t)).s, 403);
@@ -64,7 +64,7 @@ test('المسوّق (مشرف المنطقة) يرى الخطة ويعلّم «
 
 test('المسوّق يُنبَّه بالمنشور المستحق، والمدير يُصعَّد له المتأخر ويُسجَّل من نشر', async () => {
   const actions = require('../lib/actions');
-  const area = { role: 'area', name: 'سعد' }; const owner = { role: 'owner', name: 'المدير' };
+  const area = { role: 'marketer', name: 'سعد' }; const owner = { role: 'owner', name: 'المدير' };
   const sc = { inScope: () => true, userInScope: () => true };
   store.data().marketing.startedAt = Date.now() - 2.6 * 86400e3;            // اليوم 3 أو 4: منشورات مستحقة
   const noon = new Date(); noon.setUTCHours(9, 0, 0, 0);                    // 12 ظهراً بتوقيت السعودية: قبل ساعة التصعيد
