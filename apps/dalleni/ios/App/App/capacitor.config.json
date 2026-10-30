@@ -11,12 +11,15 @@
 	},
 	"ios": {
 		"includePlugins": [
-			"@capacitor/push-notifications"
+			"@capacitor/push-notifications",
+			"@capacitor/app"
 		]
 	},
 	"appendUserAgent": "DalleniApp/1",
 	"packageClassList": [
-		"PushNotificationsPlugin"
+		"PushNotificationsPlugin",
+		"AppPlugin",
+		"ContactPickerPlugin"
 	],
 	"plugins": {
 		"PushNotifications": {

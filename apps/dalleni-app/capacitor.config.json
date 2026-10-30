@@ -5,7 +5,8 @@
   "android": {
     "includePlugins": [
       "@capacitor/push-notifications",
-      "@capacitor/local-notifications"
+      "@capacitor/local-notifications",
+      "@capacitor/app"
     ]
   },
   "ios": {

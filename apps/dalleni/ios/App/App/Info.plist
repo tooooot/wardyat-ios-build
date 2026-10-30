@@ -25,6 +25,8 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>NSContactsUsageDescription</key>
+	<string>لاختيار جهة اتصال تضيفها كمرشّح في المتابعة. لا نقرأ جهات اتصالك ولا نرفعها، بل ما تختاره بنفسك فقط.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

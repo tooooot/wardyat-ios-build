@@ -35,6 +35,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dalleni" />
             </intent-filter>
+
+            <!-- روابط واتساب الشخصية تفتح التطبيق مباشرة (App Links، يتحقق منها assetlinks.json على الدومين) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="moallem.wardyat.net" android:pathPrefix="/i/" />
+                <data android:scheme="https" android:host="moallem.wardyat.net" android:pathPrefix="/j/" />
+            </intent-filter>
         </activity>
 
         <activity
