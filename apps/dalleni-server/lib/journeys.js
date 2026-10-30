@@ -20,7 +20,7 @@ const JOURNEYS = {
     { id: 'a3', kind: 'text', title: 'العرض (بالتدريج)',
       text: 'أهلاً {الاسم}، العرض ببساطة:\n• طلبات العملاء في حيّكم تصلكم أولاً.\n• ترشّحون الفنيين الذين تثقون بهم وتتابعون أعمالهم.\n• 5 ريالات لكم من كل طلب ينجزه فني من فريقكم، تتراكم في لوحتكم وتُسوّى يدوياً.\n• بلا رسوم اشتراك ولا التزام مالي عليكم.\nلا نعد بعدد طلبات محدد؛ نبدأ بالتجربة.', awaits: 'موافقته على العرض' },
     { id: 'a4', kind: 'signup', title: 'روابطه الخاصة',
-      text: 'تمام يا {الاسم} 👍 هذه روابطكم:\n• لوحة محلكم (لا تشاركوها): {اللوحة}\n• تحميل التطبيق: {التطبيق}', awaits: 'فتحه للوحة' },
+      text: 'تمام يا {الاسم} 👍 هذه روابطكم:\n• لوحة محلكم (لا تشاركوها): {اللوحة}\n• ادخلوا بحسابكم من هنا ليكتمل ربطكم: {الرابط}\n• تحميل التطبيق: {التطبيق}', awaits: 'فتحه للوحة' },
     { id: 'a5', kind: 'nominate', title: 'ترشيحه لاستلام المنطقة',
       text: 'رُشّح محلكم لاستلام المنطقة، وينتظر اعتماد المدير. سنبلغكم فور الاعتماد.', awaits: 'اعتماد المدير' },
     { id: 'a6', kind: 'text', title: 'طريقة العمل ببساطة',
@@ -198,7 +198,9 @@ function render(step, c, assetUrl) {
   const v = { ...baseVars(c), الرابط: assetUrl || (step.course ? `${L()}/learn/${step.course}` : L()) };
   return String(step.text || '').replace(/\{([^}]+)\}/g, (m, k) => (k in v ? v[k] : m));
 }
+const personalLink = (c) => `${L()}/i/${c.token}`;
 function assetUrl(step, c) {
+  if (step.kind === 'signup' && c && c.token) return personalLink(c);
   if (step.asset) return `${L()}/api/ads/m/${step.asset}`;
   if (step.audio) return `${L()}/api/ads/m/${step.audio}`;
   if (step.course) return `${L()}/learn/${step.course}${c && c.token ? '?c=' + c.token : ''}`;
@@ -217,7 +219,7 @@ function view(c) {
   const steps = JOURNEYS[c.role] || [];
   const cur = steps[c.step] || null;
   return { id: c.id, name: c.name, phone: c.phone, role: c.role, roleName: ROLE_NAMES[c.role], craft: c.craft || '', area: c.area || '', step: c.step, total: steps.length, done: c.step >= steps.length,
-    current: cur ? (() => { const media = mediaOf(cur); const text = render(cur, c, assetUrl(cur, c)); const extra = media.filter((m) => m.ready && m.kind !== 'video' && !text.includes(m.url)).map((m) => (m.kind === 'image' ? 'الصورة: ' : 'التسجيل: ') + m.url); return { id: cur.id, title: cur.title, kind: cur.kind, awaits: cur.awaits, text, media, full: [text, ...extra].join('\n') }; })() : null, nominated: c.nominated || null, shopId: c.shopId || null, districtId: c.districtId || null, history: (c.history || []).slice(-8), createdAt: c.createdAt, by: c.by || null, script: SCRIPTS[c.role] || null };
+    current: cur ? (() => { const media = mediaOf(cur); const text = render(cur, c, assetUrl(cur, c)); const extra = media.filter((m) => m.ready && m.kind !== 'video' && !text.includes(m.url)).map((m) => (m.kind === 'image' ? 'الصورة: ' : 'التسجيل: ') + m.url); return { id: cur.id, title: cur.title, kind: cur.kind, awaits: cur.awaits, text, media, full: [text, ...extra].join('\n') }; })() : null, news: c.news || null, signedUpAt: c.signedUpAt || null, link: personalLink(c), nominated: c.nominated || null, shopId: c.shopId || null, districtId: c.districtId || null, history: (c.history || []).slice(-8), createdAt: c.createdAt, by: c.by || null, script: SCRIPTS[c.role] || null };
 }
 function add({ name, phone, role, craft, area, panel, shopId, districtId }, normPhone, by) {
   if (!JOURNEYS[role]) return { ok: false, error: 'دور غير معروف' };
@@ -232,6 +234,18 @@ function move(c, dir, note) {
   (c.history = c.history || []).push({ at: Date.now(), from: old, to: c.step, note: String(note || '').slice(0, 120) });
   store.save(); return c;
 }
+// حدث تلقائي (دخل بالرابط / أتمّ الدورة): يُسجَّل في السجل ويرفع علم «جديد» حتى يتصرف صاحب الترشيح
+function auto(c, text) { (c.history = c.history || []).push({ at: Date.now(), from: c.step, to: c.step, note: text }); c.news = { at: Date.now(), text }; }
+// الربط بالرابط الشخصي: عند دخول الشخص بـ Google/Apple من /i/<token> يُربط حسابه بسجله دون أي رمز
+function bind(token, user) {
+  if (!/^[a-f0-9]{32}$/.test(String(token || '')) || !user) return { ok: false };
+  const c = Object.values(contacts()).find((x) => x.token === token); if (!c) return { ok: false };
+  if (c.userId === user.id) return { ok: true, contact: c, again: true };
+  c.userId = user.id; c.signedUpAt = Date.now();
+  const cur = (JOURNEYS[c.role] || [])[c.step];
+  if (cur && cur.kind === 'signup') { move(c, 1, 'سجّل الدخول بالرابط'); }
+  auto(c, 'سجّل الدخول بالرابط الشخصي'); store.save(); return { ok: true, contact: c };
+}
 // إتمام الدورة من رابط الشخص الخاص: ينقله للخطوة التالية إن كانت خطوته الحالية هي هذه الدورة (آمن للتكرار)
 function completeCourse(token, course, answers) {
   if (!/^[a-f0-9]{32}$/.test(String(token || ''))) return { ok: false };
@@ -241,6 +255,6 @@ function completeCourse(token, course, answers) {
   const quiz = (COURSES[course] || {}).quiz || []; const need = Math.ceil(quiz.length * 0.7);
   const given = Array.isArray(answers) ? answers : []; const score = quiz.filter((q, i) => given[i] === q.ok).length;
   if (score < need) { (c.history = c.history || []).push({ at: Date.now(), from: c.step, to: c.step, note: `رسب في اختبار الدورة ${score}/${quiz.length}` }); store.save(); return { ok: true, moved: false, passed: false, score, total: quiz.length, need }; }
-  move(c, 1, `أتمّ الدورة آلياً (${score}/${quiz.length})`); return { ok: true, moved: true, passed: true, score, total: quiz.length, need };
+  move(c, 1, `أتمّ الدورة آلياً (${score}/${quiz.length})`); auto(c, `أتمّ الدورة (${score}/${quiz.length})`); store.save(); return { ok: true, moved: true, passed: true, score, total: quiz.length, need };
 }
-module.exports = { SCRIPTS, NOMINATE, completeCourse, JOURNEYS, COURSES, ROLE_NAMES, contacts, view, add, move, assetUrl };
+module.exports = { bind, personalLink, SCRIPTS, NOMINATE, completeCourse, JOURNEYS, COURSES, ROLE_NAMES, contacts, view, add, move, assetUrl };

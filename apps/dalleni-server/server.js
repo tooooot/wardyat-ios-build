@@ -2010,7 +2010,7 @@ async function admin(req, res, url, body) {
     c.nominated.approvedAt = now(); if ((journeys.JOURNEYS.area[c.step] || {}).kind === 'nominate') journeys.move(c, 1, 'اعتمد المدير استلامه المنطقة'); store.save(); return send(res, 200, journeys.view(c));
   }
   mm = p.match(/^\/journeys\/([^/]+)\/(next|back|delete|later)$/);
-  if (mm && m === 'POST') { const c = journeys.contacts()[mm[1]]; if (!c || !jMine(c)) return fail(res, 404, 'غير موجود'); if (mm[2] === 'later') { c.snoozeUntil = now() + 24 * 3600e3; store.save(); return send(res, 200, { ok: true }); } if (mm[2] === 'delete') { delete journeys.contacts()[mm[1]]; store.save(); return send(res, 200, { ok: true }); } journeys.move(c, mm[2] === 'next' ? 1 : -1, body.note); return send(res, 200, journeys.view(c)); }
+  if (mm && m === 'POST') { const c = journeys.contacts()[mm[1]]; if (!c || !jMine(c)) return fail(res, 404, 'غير موجود'); delete c.news; if (mm[2] === 'later') { c.snoozeUntil = now() + 24 * 3600e3; store.save(); return send(res, 200, { ok: true }); } if (mm[2] === 'delete') { delete journeys.contacts()[mm[1]]; store.save(); return send(res, 200, { ok: true }); } journeys.move(c, mm[2] === 'next' ? 1 : -1, body.note); return send(res, 200, journeys.view(c)); }
   if (p === '/partners' && m === 'GET') return send(res, 200, { items: Object.values(d.partners || {}).sort((a, b) => b.createdAt - a.createdAt).map((x) => ({ id: x.id, name: x.name, phone: x.phone, type: x.type, area: x.area, status: x.status, code: x.code, maxUnrated: x.maxUnrated, ...partners.state(x).stats, money: partners.totals(x), shop: x.shopId ? (d.shops[x.shopId] || {}).name : null, panel: `${cfg.baseUrl}/p/${x.token}`, recruit: `${cfg.baseUrl}/join?p=${x.code}`,
     ...partnerInvite(x) })), platformFlat: COMMISSION_FLAT(), sponsorFlat: partners.sponsorFlat() });
   if (p === '/partners' && m === 'POST') {
@@ -2075,6 +2075,19 @@ async function webPages(req, res, url) {
     if (!mm0[2]) { const fp = `${req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || ''}|${req.headers['user-agent'] || ''}`; if (!/bot|crawl|spider|preview/i.test(req.headers['user-agent'] || '')) partners.scan(pt, fp); }
     return html(res, 200, mm0[2] ? pages.qrPoster({ name: pt.name, code: pt.code, link: partners.qrLink(pt) }) : pages.qrLanding({ name: pt.name, code: pt.code, play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '' }));
   }
+  // الرابط الشخصي للمرشَّح: صفحة ترحيب بزرّي الدخول؛ الدخول يربط حسابه بسجله مباشرة (بلا رموز)
+  mm0 = p.match(/^\/i\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
+  if (mm0 && m === 'GET') {
+    const c = Object.values(journeys.contacts()).find((x) => x.token === mm0[1]);
+    if (!c) return html(res, 404, pages.shell('معلم', '<h1>الرابط غير صالح</h1><p>اطلب رابطاً جديداً ممن أرسله لك.</p>'));
+    if (mm0[2]) {
+      if (!oauth.enabled().includes(mm0[2])) return html(res, 400, pages.shell('معلم', '<h1>الدخول غير متاح الآن</h1>'));
+      const h = store.token(); d.handoff = d.handoff || {}; d.handoff[h] = { at: now(), done: false, contact: mm0[1] }; store.save();
+      res.writeHead(302, { location: oauth.authUrl(mm0[2], h), 'cache-control': 'no-store' }); return res.end();
+    }
+    const ap = oauth.enabled().includes('apple'); const gg = oauth.enabled().includes('google');
+    return html(res, 200, pages.shell('معلم', `<h1>أهلاً ${pages.esc(c.name || '')} 👋</h1><p>سجّل الدخول بحسابك ونكمل معك بقية الخطوات، دون أي رمز.</p>${gg ? `<a class="btn" href="/i/${mm0[1]}/go/google">الدخول بـ Google</a>` : ''}${ap ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/i/${mm0[1]}/go/apple">الدخول بـ Apple</a>` : ''}`));
+  }
   if (p === '/join' && m === 'GET') return html(res, 200, pages.joinPage({ partner: url.searchParams.get('p') || '', crafts: cfg.crafts.filter((c) => c.id !== 'other').concat(cfg.crafts.filter((c) => c.id === 'other')) }));
   mm0 = p.match(/^\/inv\/([a-f0-9]{32})$/);
   if (mm0 && m === 'GET') return html(res, Object.values(investors.map()).some((i) => i.token === mm0[1]) ? 200 : 404, pages.investorPage(mm0[1]));
@@ -2119,6 +2132,7 @@ async function webPages(req, res, url) {
         u = { id: store.id('u'), phone: null, role: 'customer', name: String(nm).slice(0, 60), email: claims.email || null, emailVerified, identities: [ident], createdAt: now() };
         d.users[u.id] = u;
       }
+      if (e.contact) { try { journeys.bind(e.contact, u); } catch (er) { logErr(er); } }
       const t = store.token(); d.sessions[t] = u.id; e.done = true; e.doneAt = now(); e.token = t; store.save();
       const ua = req.headers['user-agent'] || ''; const android = /Android/.test(ua); const ios = /iPhone|iPad/.test(ua);
       const web = `${cfg.baseUrl}/?h=${st.handoff}`;
