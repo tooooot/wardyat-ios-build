@@ -31,7 +31,7 @@ import 'ops_more.dart';
 
 /// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
 /// الأدوار القديمة (التطبيق قد يستقبلها من خادم قديم) تُحوَّل لثلاثة: مالك، مشرف منطقة، مالية
-String canonStaffRole(String r) => const {'ops': 'owner', 'disputes': 'owner', 'quality': 'owner', 'support': 'area', 'marketer': 'area'}[r] ?? r;
+String canonStaffRole(String r) => const {'ops': 'owner', 'disputes': 'owner', 'quality': 'owner', 'support': 'area'}[r] ?? r;
 
 const _tabsByRole = <String, List<String>>{
   'owner': ['today', 'requests', 'persons'],
@@ -280,7 +280,9 @@ class _WorkTab extends StatelessWidget {
     return ListView(key: const Key('work_tab'), padding: const EdgeInsets.all(14), children: [
       if (role == 'marketer') ...[
         _item('الفيديوهات والمنشورات', 'فيديوهات التسويق وأوصافها: حمّل وانسخ وانشر ثم علّم «تم النشر»', Icons.movie_outlined, () => go(const PostsAdminScreen())),
-        _item('الميدان', 'مناطقك ومرشحوك والمستثمرون وتجار الحي', Icons.map_outlined, () => go(const FieldAdminScreen())),
+        _item('المسارات والتجنيد', 'كل المرشحين ومرحلة كل واحد، والرسائل الجاهزة لواتساب', Icons.route_outlined, () => go(const JourneysAdminScreen())),
+        _item('الميدان', 'كل المناطق والمرشحون والمستثمرون وتجار الحي', Icons.map_outlined, () => go(const FieldAdminScreen())),
+        _item('تغطية المحلات', 'محل شريك كل 5 كم', Icons.share_location_outlined, () => go(const CoverageAdminScreen())),
       ],
       if (role == 'finance') ...[
         _item('المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, () => go(const FinanceAdminScreen())),
