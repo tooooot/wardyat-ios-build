@@ -858,6 +858,12 @@ async function api(req, res, url) {
   }
 
   // ----- الفني -----
+  if (p === '/api/link/bind' && m === 'POST') {   // رابط شخصي فتح التطبيق: يربط الحساب الحالي (/j/ مرشَّح، /i/ فني) بلا رموز
+    const mt = String(body.path || '').match(/^\/([ij])\/([a-f0-9]{32})$/); if (!mt) return fail(res, 400, 'رابط غير صالح');
+    if (mt[1] === 'j') { const r = journeys.bind(mt[2], user); if (!r.ok) return fail(res, 404, 'الرابط غير صالح أو منتهٍ'); return send(res, 200, { ok: true, message: 'تم ربط حسابك، وسنكمل معك الخطوات' }); }
+    if (!claimWorkerByToken(mt[2], user)) return fail(res, 409, 'تعذّر ربط حسابك بهذه الدعوة');
+    store.save(); return send(res, 200, { ok: true, message: 'تم ربط حسابك بملفك، أكمل بياناتك وفعّل «متصل»' });
+  }
   if (p.startsWith('/api/worker/')) return worker(req, res, url, body, user);
   return fail(res, 404, 'not found');
 }
@@ -1073,12 +1079,6 @@ async function worker(req, res, url, body, user) {
     fs.writeFileSync(path.join(dir, name), buf);
     w.photo = `/photos/${name}`; store.save();
     return send(res, 200, { photo: w.photo });
-  }
-  if (p === '/api/link/bind' && m === 'POST') {   // رابط شخصي فتح التطبيق: يربط الحساب الحالي (/j/ مرشَّح، /i/ فني) بلا رموز
-    const mt = String(body.path || '').match(/^\/([ij])\/([a-f0-9]{32})$/); if (!mt) return fail(res, 400, 'رابط غير صالح');
-    if (mt[1] === 'j') { const r = journeys.bind(mt[2], user); if (!r.ok) return fail(res, 404, 'الرابط غير صالح أو منتهٍ'); return send(res, 200, { ok: true, message: 'تم ربط حسابك، وسنكمل معك الخطوات' }); }
-    if (!claimWorkerByToken(mt[2], user)) return fail(res, 409, 'تعذّر ربط حسابك بهذه الدعوة');
-    store.save(); return send(res, 200, { ok: true, message: 'تم ربط حسابك بملفك، أكمل بياناتك وفعّل «متصل»' });
   }
   if (p === '/api/worker/claim' && m === 'POST') {
     const code = String(body.code || '').trim().toUpperCase();
