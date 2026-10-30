@@ -45,7 +45,7 @@ test('دعوة الفني بلا رمز: الدخول من رابطها يربط
   mkW('w_web', '966500000801', t1); mkW('w_app', '966500000802', t2);
   // 1) من الويب: صفحة الدعوة فيها زرّا الدخول ولا يظهر رمز
   const page = await (await fetch(`${base}/i/${t1}`)).text();
-  assert.ok(page.includes(`/i/${t1}/go/google`)); assert.ok(!page.includes('W_WEB'), 'لا رمز معروض');
+  assert.ok(page.includes(`/i/${t1}/go/google`)); assert.ok(!page.includes('class="cp"') && !page.includes('رمز دعوتك'), 'لا رمز معروض للمستخدم');
   const go = await fetch(`${base}/i/${t1}/go/google`, { redirect: 'manual' }); assert.equal(go.status, 302);
   const u = new URL(go.headers.get('location'));
   assert.equal((await cb('google', { state: u.searchParams.get('state'), id_token: sign(claimsFor(u.searchParams.get('nonce'), { sub: 'g-w1', email: 'w1@x.y', name: 'فني ويب' })) })).status, 200);

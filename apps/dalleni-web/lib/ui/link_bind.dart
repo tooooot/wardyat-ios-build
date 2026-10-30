@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
-import '../session.dart';
+import '../main.dart' show session;
 import 'login.dart';
 
 /// رابط شخصي وصل من واتساب وفتح التطبيق (/i/ دعوة فني، /j/ مرشَّح): يُحفظ، وبعد الدخول يُربط الحساب به مباشرة بلا أي رمز.
