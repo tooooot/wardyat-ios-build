@@ -1297,7 +1297,7 @@ async function admin(req, res, url, body) {
     const by = (f) => rs.filter(f).length;
     const done = rs.filter((r) => r.status === 'done');
     return send(res, 200, { requests: rs.length, active: by((r) => ['open', 'searching', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)),
-      waiting: by((r) => r.status === 'waiting'), done: done.length, workers: Object.values(d.workers).filter((w) => !w.test).length, verified: Object.values(d.workers).filter((w) => !w.test && w.verified).length,
+      waiting: by((r) => r.status === 'waiting'), done: done.length, workers: Object.values(d.workers).filter((w) => !w.test && !w.internal).length, verified: Object.values(d.workers).filter((w) => !w.test && !w.internal && w.verified).length,
       online: Object.values(d.workers).filter((w) => w.online).length, shops: Object.keys(d.shops).length,
       shopsRegistered: Object.values(d.shops).filter((s) => ['registered', 'responsible'].includes(s.status)).length,
       shopsContacted: Object.values(d.shops).filter((s) => s.sent).length, outbox: d.outbox.length,
