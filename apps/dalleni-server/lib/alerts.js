@@ -19,7 +19,7 @@ function compute(opt = {}) {
   const snoozed = d.alertSnooze || {};
   const add = (a) => { if (opt.ignoreSnooze || (snoozed[a.key] || 0) < now) out.push(a); };
 
-  for (const r of Object.values(d.requests).filter((x) => !x.test)) {
+  for (const r of Object.values(d.requests).filter((x) => !x.test && !x.internal)) {
     const age = (now - r.createdAt) / MIN;
     const base = { requestId: r.id, customerPhone: phone(r.customerId), craft: craftName(r.craft) };
     const refs = (r.referrals || []).map((id) => d.referrals[id]).filter(Boolean);

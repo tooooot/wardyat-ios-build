@@ -120,7 +120,7 @@ function payee(req, w) {
 function qrStats(p) {
   const us = Object.values(d().users).filter((u) => u.refPartnerId === p.id && !u.test);
   const ids = new Set(us.map((u) => u.id));
-  const reqs = Object.values(d().requests).filter((r) => r.refPartnerId === p.id && !r.test);
+  const reqs = Object.values(d().requests).filter((r) => r.refPartnerId === p.id && !r.test && !r.internal);
   const led = (d().ledger || []).filter((x) => x.partnerId === p.id && x.kind === 'qr');
   const earned = Math.round(led.filter((x) => x.status !== 'void').reduce((a, x) => a + x.share, 0) * 100) / 100;
   return { code: p.code, link: qrLink(p), scans: p.scans || 0, customers: us.length, requests: reqs.length, jobs: led.filter((x) => x.status !== 'void').length, earned, perJob: sponsorFlat(), maxJobs: qrJobsMax(), _ids: ids.size };
@@ -145,7 +145,7 @@ function placeFor({ craft, lat, lng }) {
 
 // عامل سجّل من التطبيق (أو بلا محل): يُوزَّع فور توفّر حرفته وموقعه، ولا يُعاد توزيعه إن أزاله محله أو عيّنته الإدارة
 function autoPlace(w) {
-  if (w.partnerId || w.partnerRemoved || w.test || w.lat == null || !w.craft) return null;
+  if (w.partnerId || w.partnerRemoved || w.test || w.internal || w.lat == null || !w.craft) return null;
   const pl = placeFor({ craft: w.craft, lat: w.lat, lng: w.lng }); if (!pl) return null;
   w.partnerId = pl.partner.id; w.partnerSince = Date.now(); w.autoPlaced = pl.how; store.save(); return pl;
 }
@@ -161,7 +161,7 @@ const STRIKE_LIMIT = () => Number(process.env.STRIKE_LIMIT || 3);
 function strikes(p) {
   const ids = new Set(workersOf(p).map((w) => w.id)); let n = 0;
   for (const r of Object.values(d().requests)) {
-    if (!ids.has(r.assignedWorkerId) || r.test) continue;
+    if (!ids.has(r.assignedWorkerId) || r.test || r.internal) continue;
     const disputed = (r.disputes || []).length > 0; const low = r.review && Number(r.review.workerRating) > 0 && Number(r.review.workerRating) <= 2;
     const upheld = ((d().fund && d().fund.claims) || []).some((c) => c.requestId === r.id && c.status === 'upheld') || require('./tickets').upheldFor(r.id);
     if (disputed || low || upheld) n++;

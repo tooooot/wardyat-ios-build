@@ -39,11 +39,11 @@ function addSpend(x, { amount, channel, newCustomers, note }, by) {
 // أرقام الحي الفعلية آخر 90 يوماً (دون طلبات الاختبار)
 function actual(districtId) {
   const since = Date.now() - 90 * DAY;
-  const rs = Object.values(d().requests).filter((r) => !r.test && r.createdAt >= since && (districts.nearest(r) || {}).id === districtId);
+  const rs = Object.values(d().requests).filter((r) => !r.test && !r.internal && r.createdAt >= since && (districts.nearest(r) || {}).id === districtId);
   const done = rs.filter((r) => r.status === 'done');
   const cust = {}; done.forEach((r) => { cust[r.customerId] = (cust[r.customerId] || 0) + 1; });
   const nc = Object.keys(cust).length;
-  const ws = Object.values(d().workers).filter((w) => !w.test && w.verified && (districts.nearest(w) || {}).id === districtId);
+  const ws = Object.values(d().workers).filter((w) => !w.test && !w.internal && w.verified && (districts.nearest(w) || {}).id === districtId);
   const prices = done.map((r) => Number(r.price)).filter((p) => p > 0);
   return { requests: rs.length, done: done.length, customers: nc, repeatCustomers: Object.values(cust).filter((n) => n > 1).length, workers: ws.length,
     avgPrice: prices.length ? r2(prices.reduce((a, b) => a + b, 0) / prices.length) : null,

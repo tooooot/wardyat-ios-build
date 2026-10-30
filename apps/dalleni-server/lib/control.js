@@ -29,13 +29,13 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length 
 
 // مؤشر الشك لفني: نسبة المعاينات المجانية، إلغاءات بعد الوصول، فواتير أقل بكثير من المتوسط، تكرار عميل بلا فاتورة، ونزاعات
 function suspicion(w) {
-  const rs = Object.values(d().requests).filter((r) => r.assignedWorkerId === w.id && !r.test);
+  const rs = Object.values(d().requests).filter((r) => r.assignedWorkerId === w.id && !r.test && !r.internal);
   const done = rs.filter((r) => r.status === 'done'); const reasons = []; let score = 0;
   const free = done.filter((r) => r.paymentMethod === 'none');
   if (done.length >= 4 && free.length / done.length >= 0.5) { score += 2; reasons.push(`معاينات مجانية ${free.length} من ${done.length}`); }
   const cancelled = rs.filter((r) => r.status === 'cancelled' && r.arrivedAt);
   if (cancelled.length >= 2) { score += cancelled.length; reasons.push(`إلغاء بعد الوصول ${cancelled.length} مرة`); }
-  const peers = Object.values(d().requests).filter((r) => r.craft === w.craft && r.status === 'done' && r.price > 0 && !r.test).map((r) => r.price);
+  const peers = Object.values(d().requests).filter((r) => r.craft === w.craft && r.status === 'done' && r.price > 0 && !r.test && !r.internal).map((r) => r.price);
   if (peers.length >= 5) {
     const med = median(peers); const low = done.filter((r) => r.price > 0 && r.price < med * 0.5);
     if (low.length >= 3) { score += 2; reasons.push(`فواتير أقل من نصف المتوسط ${low.length} مرات`); }

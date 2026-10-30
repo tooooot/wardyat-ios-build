@@ -57,7 +57,7 @@ async function refer(req, shops) {
     const entry = await outbox.sendShopRequest({ shop: s, referral: ref, request: req, craftName: craftName(req.craft) });
     s.lastContacted = now();
     s.sent = (s.sent || 0) + 1;
-    if (s.status === 'unreached') s.status = 'contacted';
+    if (entry.live && s.status === 'unreached') s.status = 'contacted';   // «تم الاتصال» لا تعني ترشيحاً تجريبياً لم يُرسَل
     event(req, 'referral', `أُرسل الطلب إلى المحل ${s.name}${entry.live ? '' : ' (وضع تجريبي)'}`);
   }
 }

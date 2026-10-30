@@ -101,7 +101,7 @@ const MIN_SUPPLY = () => Number(process.env.RECRUIT_MIN || 5);
 function supply(r) {
   if (!r || r.lat == null || !LIVE.includes(r.status)) return null;
   const fr = require('./districts').forRequest(r); const sup = fr && fr.shop ? 1 : 0;
-  const near = Object.values(store.data().workers).filter((w) => !w.test && w.verified && !w.suspended && w.craft === r.craft && w.lat != null && km(r, w) <= (w.radiusKm || cfg.directRadiusKm)).length;
+  const near = Object.values(store.data().workers).filter((w) => !w.test && !w.internal && w.verified && !w.suspended && w.craft === r.craft && w.lat != null && km(r, w) <= (w.radiusKm || cfg.directRadiusKm)).length;
   const have = sup + near; const min = MIN_SUPPLY();
   return have < min ? { have, min, district: fr && fr.district ? fr.district.name : null } : null;
 }

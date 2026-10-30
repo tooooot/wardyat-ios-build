@@ -751,6 +751,7 @@ async function api(req, res, url) {
       path: null, status: 'searching', createdAt: now(), deadline: now() + cfg.requestMinutes * 60 * 1000,
       offers: [], referrals: [], events: [{ at: now(), type: 'created', text: 'استُلم الطلب' }], round: 0 };
     if (user.test) r.test = true;
+    if (isInternalRequest(r)) r.internal = true;   // حساب فريق/مراجعة: يُستثنى من مقاييس الطلبات الحقيقية دون تغيير مسار المعالجة
     if (body.videoToken) attachVideo(r, user, body.videoToken);
     if (body.shopCode && !user.refPartnerId) partners.attribute(user, body.shopCode, 'code');   // رمز المحل المكتوب عند الطلب
     if (user.refPartnerId && now() - (user.refAt || 0) < 30 * 86400e3) r.refPartnerId = user.refPartnerId;
@@ -1292,7 +1293,7 @@ async function admin(req, res, url, body) {
     res.writeHead(200, { 'content-type': mt[1], 'cache-control': 'private, max-age=3600' }); return res.end(Buffer.from(mt[2], 'base64'));
   }
   if (p === '/overview') {
-    const rs = Object.values(d.requests).filter((r) => !r.test);
+    const rs = Object.values(d.requests).filter((r) => !r.test && !r.internal);
     const by = (f) => rs.filter(f).length;
     const done = rs.filter((r) => r.status === 'done');
     return send(res, 200, { requests: rs.length, active: by((r) => ['open', 'searching', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)),
@@ -1305,11 +1306,11 @@ async function admin(req, res, url, body) {
       uncoveredByCraft: rs.filter((r) => r.status === 'waiting').reduce((o, r) => ({ ...o, [r.craft]: (o[r.craft] || 0) + 1 }), {}),
       whatsappLive: cfg.whatsappLive, devOtp: cfg.devOtp,
       free: Object.values(d.workers).filter((w) => workerState(w) === 'free').length, busy: Object.values(d.workers).filter((w) => workerState(w) === 'busy').length,
-      alerts: alerts.compute().filter((a) => a.sev !== 'info').length, live: Object.values(d.requests).filter((r) => !r.test && !['done', 'cancelled'].includes(r.status)).length, waitlist: Object.keys(d.waitlist || {}).length, tickets: Object.values(tickets.all()).filter((t) => t.status === 'open_admin').length, expansion: Object.values(d.requests).filter((r) => r.expansion && ['waiting', 'searching', 'open'].includes(r.status)).length, manualPending: d.outbox.filter((o) => o.manual && !o.manualSent && d.requests[o.requestId] && ['searching', 'open'].includes(d.requests[o.requestId].status)).length, pendingWorkers: Object.values(d.workers).filter((w) => !w.verified && w.source === 'join').length, joinUrl: `${cfg.baseUrl}/join`, messagingPaused: !!(d.settings || {}).messagingPaused });
+      alerts: alerts.compute().filter((a) => a.sev !== 'info').length, live: Object.values(d.requests).filter((r) => !r.test && !r.internal && !['done', 'cancelled'].includes(r.status)).length, waitlist: Object.keys(d.waitlist || {}).length, tickets: Object.values(tickets.all()).filter((t) => t.status === 'open_admin').length, expansion: Object.values(d.requests).filter((r) => r.expansion && ['waiting', 'searching', 'open'].includes(r.status)).length, manualPending: d.outbox.filter((o) => o.manual && !o.manualSent && d.requests[o.requestId] && ['searching', 'open'].includes(d.requests[o.requestId].status)).length, pendingWorkers: Object.values(d.workers).filter((w) => !w.verified && w.source === 'join').length, joinUrl: `${cfg.baseUrl}/join`, messagingPaused: !!(d.settings || {}).messagingPaused });
   }
   if (p === '/map') {
     return send(res, 200, {
-      requests: Object.values(d.requests).filter((r) => !r.test && !['done', 'cancelled'].includes(r.status)).map((r) => ({ id: r.id, craft: r.craft, lat: r.lat, lng: r.lng, status: r.status, path: r.path })),
+      requests: Object.values(d.requests).filter((r) => !r.test && !r.internal && !['done', 'cancelled'].includes(r.status)).map((r) => ({ id: r.id, craft: r.craft, lat: r.lat, lng: r.lng, status: r.status, path: r.path })),
       workers: Object.values(d.workers).filter((w) => !w.test && w.lat != null).map((w) => { const j = currentJob(w); return { id: w.id, name: w.name, phone: w.phone, craft: w.craft, lat: w.lat, lng: w.lng, online: !!w.online, verified: !!w.verified, state: workerState(w), lastSeen: w.lastSeen || null, jobId: j ? j.id : null, photo: w.photo || null, rating: w.rating || 0, ratingCount: w.ratingCount || 0 }; }),
       shops: Object.values(d.shops).filter((s) => s.lat != null).slice(0, 800).map((s) => ({ id: s.id, name: s.name, craft: s.craft, lat: s.lat, lng: s.lng, status: s.status, hasPhone: !!s.phone })) });
   }
@@ -1340,7 +1341,7 @@ async function admin(req, res, url, body) {
     const f = url.searchParams.get('district') || '';
     return send(res, 200, { total: items.length, districts: Object.values(sum).sort((a, b) => b.count - a.count), items: (f ? items.filter((i) => (i.districtId || '-') === f) : items).slice(0, 300) });
   }
-  if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
+  if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
   if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => ({ ...workerSelf(w), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null })) });
   if (p === '/shops') return send(res, 200, { items: Object.values(d.shops).sort((a, b) => (b.sent || 0) - (a.sent || 0)).slice(0, 400).map((s) => ({ id: s.id, name: s.name, phone: s.phone || null, craft: s.craft, city: s.city, status: s.status, sent: s.sent || 0, responses: s.responses || 0, optedOut: !!s.optedOut, ...(s.phone ? { invite: shopInvite(s) } : {}), partner: !!Object.values(d.partners || {}).find((x) => x.shopId === s.id && x.status === 'active'), rating: s.rating || 0, ratingCount: s.ratingCount || 0 })), total: Object.keys(d.shops).length });
   if (p === '/outbox') return send(res, 200, { items: d.outbox.slice(-200).reverse() });
@@ -1419,7 +1420,7 @@ async function admin(req, res, url, body) {
   if (p === '/today' && m === 'GET') {
     const role = req.admin.role; const own = (c) => role === 'owner' || role === 'marketer' || (c.by && c.by.role === role && c.by.name === (req.admin.name || ''));
     const rabigh = Object.values(d.districts || {}).find((x) => /رابغ/.test(x.name));
-    const doneAll = Object.values(d.requests).filter((r) => !r.test && r.status === 'done');
+    const doneAll = Object.values(d.requests).filter((r) => !r.test && !r.internal && r.status === 'done');
     const doneHere = rabigh ? doneAll.filter((r) => (districts.nearest(r) || {}).id === rabigh.id).length : doneAll.length;
     const out = { role, goal: { target: 10, done: doneHere, label: rabigh ? 'طلبات مكتملة في ' + rabigh.name : 'طلبات مكتملة' } };
     if (role === 'marketer') { const mk = marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }); if (mk.started) out.post = { pending: mk.pending, late: mk.late, tops: mk.tops }; }
@@ -1439,7 +1440,7 @@ async function admin(req, res, url, body) {
       { const mk = marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }); if (mk.started ? mk.pending > 0 : mk.items.some((i) => i.ready)) out.decisions.push({ kind: 'post', text: mk.started ? `${mk.pending} منشور ينتظر نشرك اليوم` : 'خطة المحتوى جاهزة، ابدأها', tab: 'post' }); }
       { const mk = marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }); if (mk.started && mk.late > 0) out.decisions.push({ kind: 'postlate', text: `المسوّق لم ينشر (${mk.late}): ${mk.lateTops.join('، ')}`, tab: 'post' }); }
       const al = alerts.compute().filter((a) => a.sev === 'critical'); if (al.length) out.decisions.push({ kind: 'alerts', text: `${al.length} تنبيه حرج: ${al[0].title}`, tab: 'home' });
-      const rs = Object.values(d.requests).filter((r) => !r.test);
+      const rs = Object.values(d.requests).filter((r) => !r.test && !r.internal);
       out.tiles = { live: rs.filter((r) => ['open', 'searching', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)).length, online: Object.values(d.workers).filter((w) => w.online && !w.test).length, newUsers: Object.values(d.users).filter((u) => !u.test && now() - (u.createdAt || 0) < 7 * 24 * 3600e3).length, done: doneAll.length };
     }
     if (role === 'finance') { const f = finance.report(); out.decisions = [{ kind: 'payments', text: `${(f.pendingPayments || []).length} تحويل بانتظار تأكيدك`, tab: 'money' }, { kind: 'due', text: `${f.dueFromWorkers} ريال عمولات مستحقة على الفنيين`, tab: 'money' }]; }
@@ -1568,9 +1569,9 @@ async function admin(req, res, url, body) {
     return send(res, 200, { items: list, pending: list.reduce((n, g) => n + g.items.filter((x) => !x.sent).length, 0) });
   }
   mm = p.match(/^\/outbox\/([^/]+)\/mark$/);
-  if (mm && m === 'POST') { const o = d.outbox.find((x) => x.id === mm[1]); if (!o) return fail(res, 404, 'غير موجود'); o.manualSent = body.sent === false ? null : now(); o.manualBy = req.admin.name; store.save(); return send(res, 200, { ok: true }); }
+  if (mm && m === 'POST') { const o = d.outbox.find((x) => x.id === mm[1]); if (!o) return fail(res, 404, 'غير موجود'); o.manualSent = body.sent === false ? null : now(); o.manualBy = req.admin.name; { const sh = d.shops[o.shopId]; if (sh && o.manualSent && sh.status === 'unreached') sh.status = 'contacted'; } store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/outbox\/mark-request$/);
-  if (mm && m === 'POST') { let n = 0; for (const o of d.outbox) if (o.manual && o.requestId === body.requestId && !o.manualSent) { o.manualSent = now(); o.manualBy = req.admin.name; n++; } audit('markAllSent', { request: body.requestId, n }); store.save(); return send(res, 200, { marked: n }); }
+  if (mm && m === 'POST') { let n = 0; for (const o of d.outbox) if (o.manual && o.requestId === body.requestId && !o.manualSent) { o.manualSent = now(); o.manualBy = req.admin.name; n++; const sh = d.shops[o.shopId]; if (sh && sh.status === 'unreached') sh.status = 'contacted'; } audit('markAllSent', { request: body.requestId, n }); store.save(); return send(res, 200, { marked: n }); }
 
   if (p === '/popup-test' && m === 'POST') {
     // اختبار النافذة المنبثقة: بطاقة «طلب جديد» تجريبية تُدفع لجلسات الموظفين المتصلة فقط (لا طلب حقيقي)
@@ -1991,7 +1992,7 @@ async function admin(req, res, url, body) {
     const out = { crafts: ov.crafts, districts: rows, steps: (journeys.JOURNEYS.marketer || []).map((s) => ({ id: s.id, title: s.title, kind: s.kind, awaits: s.awaits })), course: `${cfg.baseUrl}/learn/marketer`, pdf: `${cfg.baseUrl}/learn/marketer.pdf`, areaSteps: (journeys.JOURNEYS.area || []).map((s) => ({ title: s.title, kind: s.kind })) };
     if (did) {
       const dd = ov.districts.find((x) => x.id === did); if (!dd) return fail(res, 404, 'الحي غير موجود');
-      const cu = {}; for (const r of Object.values(d.requests)) { if (r.test || !r.customerId || (districts.nearest(r) || {}).id !== did) continue; const c = (cu[r.customerId] = cu[r.customerId] || { n: 0, last: r }); c.n++; if (r.createdAt > c.last.createdAt) c.last = r; }
+      const cu = {}; for (const r of Object.values(d.requests)) { if (r.test || r.internal || !r.customerId || (districts.nearest(r) || {}).id !== did) continue; const c = (cu[r.customerId] = cu[r.customerId] || { n: 0, last: r }); c.n++; if (r.createdAt > c.last.createdAt) c.last = r; }
       out.customers = Object.entries(cu).map(([id, c]) => ({ name: (d.users[id] || {}).name || 'عميل بلا اسم', requests: c.n, craft: engine.craftName(c.last.craft), status: c.last.status, lastAt: c.last.createdAt })).sort((a, b) => b.lastAt - a.lastAt).slice(0, 60);
       out.district = { id: dd.id, name: dd.name, crafts: ov.crafts.map((c) => {
         const sl = dd.slots[c.id];
@@ -2369,6 +2370,7 @@ server.keepAliveTimeout = 65000; server.headersTimeout = 66000;
 
 if (require.main === module) {
   const port = Number(process.env.PORT || 8080);
+  { let n = 0; for (const r of Object.values(db().requests)) if (!r.internal && isInternalRequest(r)) { r.internal = true; n++; } if (n) { store.save(); console.log(`internal flag backfilled: ${n}`); } }
   server.listen(port, () => console.log(`dalleni listening on ${port} devOtp=${cfg.devOtp} whatsappLive=${cfg.whatsappLive}`));
   const backup = require('./lib/backup'); const bk = () => { try { const n = backup.tick(); if (n.length) console.log('backup', n.join(' ')); } catch (e) { console.error('backup failed', e.message); } };
   setTimeout(bk, 15000); setInterval(bk, 10 * 60 * 1000);
