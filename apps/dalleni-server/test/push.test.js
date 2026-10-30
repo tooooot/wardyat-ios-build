@@ -255,7 +255,7 @@ test('المحل يضيف عماله: يُوثَّقون بكفالته ويصل
   const ok = await add({ name: 'خالد', phone: '0555000111', craft: 'ac' }); assert.equal(ok.s, 200); assert.match(ok.j.inviteCode, /^[A-F0-9]{6}$/);
   const w = d.workers[ok.j.id]; assert.equal(w.verified, true); assert.equal(w.claimed, false); assert.equal(w.partnerId, pt.id); assert.equal(w.nominatedBy, 'sx'); assert.equal(w.lat, 21.54);   // موقع المحل مؤقتاً
   const st = (await call('GET', `/api/partner/${pt.token}/state`)).j; const sw = st.workers.find((x) => x.id === w.id);
-  assert.equal(sw.claimed, false); assert.equal(sw.inviteCode, ok.j.inviteCode); assert.match(sw.share, new RegExp(`^https://wa.me/966555000111\\?text=.*${ok.j.inviteCode}`)); assert.match(sw.invite, /\/i\//);
+  assert.equal(sw.claimed, false); assert.equal(sw.inviteCode, ok.j.inviteCode); assert.match(sw.share, /^https:\/\/wa.me\/966555000111\?text=.*%2Fi%2F[a-f0-9]{32}/); assert.ok(!decodeURIComponent(sw.share).includes(ok.j.inviteCode)); assert.match(sw.invite, /\/i\//);
   const other = require('../lib/partners').create({ name: 'محل آخر', phone: '966500110022', type: 'shop', area: 'جدة' });
   assert.equal((await call('POST', `/api/partner/${other.token}/workers`, { name: 'خالد', phone: '0555000111', craft: 'ac' })).s, 400);                    // يعمل لدى شريك آخر
   pt.maxUnrated = 1; assert.equal((await add({ name: 'ثانٍ', phone: '0555000222', craft: 'ac' })).s, 400); pt.maxUnrated = 15;                                 // سقف غير المقيَّمين

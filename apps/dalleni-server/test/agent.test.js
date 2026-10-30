@@ -107,7 +107,7 @@ test('عطل النموذج → رد آمن وتحويل لإنسان؛ سقف �
 test('فني يسجّل عبر /join: ترحيب بالرمز، وتعليمات الوكيل محقونة بالروابط ومحميّة التعديل', async () => {
   const q0 = store.data().sendQueue.length;
   const r = await call('POST', '/api/join', { name: 'عادل', phone: '0555777666', craft: 'ac', lat: 21.55, lng: 39.18, sponsorName: 'محل', sponsorPhone: '0500000999' });
-  const welcome = store.data().sendQueue.slice(q0).find((x) => x.to === '966555777666'); assert.ok(welcome); assert.ok(welcome.text.includes(r.j.code)); assert.equal(welcome.kind, 'service');
+  const welcome = store.data().sendQueue.slice(q0).find((x) => x.to === '966555777666'); assert.ok(welcome); assert.ok(!welcome.text.includes(r.j.code), 'لا رمز في الرسالة'); assert.match(welcome.text, /\/i\/[a-f0-9]{32}/); assert.equal(welcome.kind, 'service');
   const ins = agent.instructions(); assert.ok(ins.includes('http://t/join')); assert.ok(!ins.includes('{JOIN_URL}')); assert.match(ins, /خارج النطاق|أي موضوع آخر/);
   assert.equal((await call('POST', '/api/admin/ai/instructions', { text: 'قصير' }, null, 'k')).s, 400);
   const cur = (await call('GET', '/api/admin/ai/instructions', null, null, 'k')).j.text;
