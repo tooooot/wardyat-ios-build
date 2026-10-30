@@ -4,6 +4,7 @@ Future<bool> nativeStartTracking(String url, String token) async => false;
 Future<void> nativeStopTracking() async {}
 Future<String> nativeDiag() async => 'no-native';
 Future<bool> nativeNotify(String title, String body) async => false;
+Future<Map<String, String>?> nativePickContact() async => null;
 
 /// رقم الأيقونة (في المتصفح/التطبيق المثبّت فقط)
 void nativeSetBadge(int n) {}

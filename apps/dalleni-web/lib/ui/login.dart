@@ -220,6 +220,9 @@ Future<bool> needLogin(BuildContext context) async {
   return session.loggedIn;
 }
 
+/// يفتح شاشة الدخول فوق ما هو معروض (للرابط الشخصي القادم من خارج التطبيق)
+Future<void> pushLogin(NavigatorState nav) => nav.push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => const _LoginPage()));
+
 class _LoginPage extends StatefulWidget {
   const _LoginPage();
 

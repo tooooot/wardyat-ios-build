@@ -54,6 +54,25 @@ Future<void> nativeStopTracking() async {
   await _call('stopTracking', []);
 }
 
+/// جهة اتصال بمنتقي النظام (التطبيق الأصلي فقط): {name, phone} أو null
+Future<Map<String, String>?> nativePickContact() async {
+  try {
+    await _ensureBridge();
+    final n = _n;
+    if (n == null) return null;
+    final r = n.callMethodVarArgs<JSAny?>('pickContact'.toJS, []);
+    if (r == null) return null;
+    final o = await (r as JSPromise<JSAny?>).toDart;
+    if (o == null) return null;
+    final ob = o as JSObject;
+    String s(String k) { final v = ob[k]; return v == null ? '' : (v as JSString).toDart; }
+    final name = s('name'), phone = s('phone');
+    return phone.isEmpty ? null : {'name': name, 'phone': phone};
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<bool> nativeNotify(String title, String body) => _call('notify', [title.toJS, body.toJS]);
 
 /// رقم الأيقونة للتطبيق المثبّت من المتصفح (PWA) حيث يدعمه؛ يُتجاهل بصمت حيث لا يُدعم

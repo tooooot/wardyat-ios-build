@@ -9,8 +9,11 @@ import 'ui/worker_home.dart';
 import 'ui/demo.dart';
 import 'ui/track_demo.dart';
 import 'ui/staff_home.dart';
+import 'ui/link_bind.dart';
 
 final session = Session();
+final navKey = GlobalKey<NavigatorState>();
+final msgKey = GlobalKey<ScaffoldMessengerState>();
 final _demo = Uri.base.queryParameters['demo'] == '1';
 final _trackDemo = (Uri.base.queryParameters['demo'] ?? '').startsWith('track');
 
@@ -30,7 +33,13 @@ void main() {
   PlatformDispatcher.instance.onError = (e, st) { _reportError('async', e, st); return false; };
   // خطأ في شاشة واحدة لا يترك مربعاً رمادياً/أبيض صامتاً: رسالة واضحة
   ErrorWidget.builder = (d) => const Material(color: Color(0xFFF6F7FB), child: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('حدث خطأ غير متوقع في هذه الشاشة. ارجع للخلف أو أعد فتح التطبيق.', textAlign: TextAlign.center, style: TextStyle(fontSize: 16)))));
-  if (!_demo && !_trackDemo) session.boot();
+  if (!_demo && !_trackDemo) {
+    session.boot();
+    LinkBinder.init(Uri.base.queryParameters['link']).then((_) {
+      session.addListener(() => LinkBinder.tick(navKey, msgKey));
+      WidgetsBinding.instance.addPostFrameCallback((_) => LinkBinder.tick(navKey, msgKey));
+    });
+  }
   runApp(const DalleniApp());
 }
 
@@ -44,6 +53,8 @@ class DalleniApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+        navigatorKey: navKey,
+        scaffoldMessengerKey: msgKey,
         title: 'معلم',
         debugShowCheckedModeBanner: false,
         locale: const Locale('ar'),

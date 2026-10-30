@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
+import '../native.dart';
 import '../main.dart' show session;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -215,6 +216,11 @@ class _JourneysState extends _AdminState<JourneysAdminScreen> {
     final ok = await showDialog<bool>(context: context, builder: (_) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
       title: const Text('إضافة شخص إلى مسار'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        OutlinedButton.icon(key: const Key('pick_contact'), onPressed: () async {
+          final c = await Native.pickContactFn();
+          if (c == null) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختيار جهة الاتصال متاح في التطبيق على الجوال فقط'))); return; }
+          set(() { name.text = c['name'] ?? ''; phone.text = c['phone'] ?? ''; });
+        }, icon: const Icon(Icons.contacts_outlined), label: const Text('من جهات الاتصال')),
         TextField(controller: name, decoration: const InputDecoration(labelText: 'الاسم')),
         TextField(controller: phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'الجوال')),
         DropdownButtonFormField<String>(value: role, items: [for (final r in roles) DropdownMenuItem(value: '${r['role']}', child: Text('${r['name']}'))], onChanged: (v) => set(() => role = v ?? role)),

@@ -17,6 +17,8 @@ class Native {
   static Future<void> Function() stopFn = n.nativeStopTracking;
   static Future<String> Function() diagFn = n.nativeDiag;
   static Future<bool> Function(String, String) notifyFn = n.nativeNotify;
+  /// جهة اتصال من الجوال بمنتقي النظام (null خارج التطبيق الأصلي أو عند الإلغاء)
+  static Future<Map<String, String>?> Function() pickContactFn = n.nativePickContact;
 
   /// إشعار محلي بصوت واهتزاز في شريط الإشعارات (والتطبيق مفتوح)
   static Future<void> notify(String title, String body) async {

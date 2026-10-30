@@ -73,6 +73,13 @@ store.load();
 const db = () => store.data();
 // ترحيل الأدوار القديمة (مدير تشغيل/نزاعات/جودة ← مالك، خدمة عملاء/مسوّق ← مشرف منطقة)
 { let ch = false; for (const st of Object.values(db().staff || {})) { const r = ROLE_MAP_BOOT[st.role]; if (r) { st.role = r; ch = true; } } if (ch) store.save(); }
+// ربط حساب بملف عامل من رابط دعوته (بلا رمز): يعيد true إن ارتبط أو كان مرتبطاً بنفس الحساب
+function claimWorkerByToken(tok, u) {
+  const d0 = db(); const tw = Object.values(d0.workers).find((x) => x.inviteToken === tok); if (!tw) return false;
+  const mine = Object.values(d0.workers).find((x) => x.userId === u.id);
+  if ((tw.claimed && tw.userId !== u.id) || (mine && mine.id !== tw.id)) return false;
+  tw.claimed = true; tw.userId = u.id; u.role = 'worker'; u.name = u.name || tw.name; if (!u.phone) u.phone = tw.phone; return true;
+}
 // حسابا المراجعة (عميل + فني) كحسابات اختبار معزولة، يُنشآن عند الإقلاع إن ضُبط REVIEW_PHONES
 function ensureReview() {
   const [pc, pw] = cfg.reviewPhones; if (!cfg.reviewCode || !pc) return; const d = db();
@@ -1066,6 +1073,12 @@ async function worker(req, res, url, body, user) {
     fs.writeFileSync(path.join(dir, name), buf);
     w.photo = `/photos/${name}`; store.save();
     return send(res, 200, { photo: w.photo });
+  }
+  if (p === '/api/link/bind' && m === 'POST') {   // رابط شخصي فتح التطبيق: يربط الحساب الحالي (/j/ مرشَّح، /i/ فني) بلا رموز
+    const mt = String(body.path || '').match(/^\/([ij])\/([a-f0-9]{32})$/); if (!mt) return fail(res, 400, 'رابط غير صالح');
+    if (mt[1] === 'j') { const r = journeys.bind(mt[2], user); if (!r.ok) return fail(res, 404, 'الرابط غير صالح أو منتهٍ'); return send(res, 200, { ok: true, message: 'تم ربط حسابك، وسنكمل معك الخطوات' }); }
+    if (!claimWorkerByToken(mt[2], user)) return fail(res, 409, 'تعذّر ربط حسابك بهذه الدعوة');
+    store.save(); return send(res, 200, { ok: true, message: 'تم ربط حسابك بملفك، أكمل بياناتك وفعّل «متصل»' });
   }
   if (p === '/api/worker/claim' && m === 'POST') {
     const code = String(body.code || '').trim().toUpperCase();
@@ -2078,6 +2091,10 @@ async function webPages(req, res, url) {
     if (!mm0[2]) { const fp = `${req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || ''}|${req.headers['user-agent'] || ''}`; if (!/bot|crawl|spider|preview/i.test(req.headers['user-agent'] || '')) partners.scan(pt, fp); }
     return html(res, 200, mm0[2] ? pages.qrPoster({ name: pt.name, code: pt.code, link: partners.qrLink(pt) }) : pages.qrLanding({ name: pt.name, code: pt.code, play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '' }));
   }
+  // ربط الروابط العميقة: الرابط الشخصي يفتح التطبيق مباشرة إن كان مثبتاً (أندرويد App Links وiOS Universal Links)
+  if (p === '/.well-known/assetlinks.json' && m === 'GET') return send(res, 200, [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.wardyat.dalleni',
+    sha256_cert_fingerprints: ['5B:DF:4B:1F:A9:05:7D:29:B0:B0:1D:CA:D9:56:3F:79:06:69:F0:ED:99:FE:6C:8E:67:2F:9E:DF:9F:C7:8E:C0', '77:5F:2F:8C:52:88:7D:D2:9C:BE:7D:B0:24:24:28:2B:BC:3C:24:B6:9D:B1:41:86:9E:00:5C:7B:33:F7:3A:D1'] } }]);
+  if (p === '/.well-known/apple-app-site-association' && m === 'GET') return send(res, 200, { applinks: { details: [{ appIDs: ['823299AJGN.net.wardyat.dalleni'], components: [{ '/': '/i/*' }, { '/': '/j/*' }] }] } });
   // الرابط الشخصي للمرشَّح: صفحة ترحيب بزرّي الدخول؛ الدخول يربط حسابه بسجله مباشرة (بلا رموز)
   mm0 = p.match(/^\/j\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
   if (mm0 && m === 'GET') {
@@ -2136,11 +2153,7 @@ async function webPages(req, res, url) {
         d.users[u.id] = u;
       }
       if (e.contact) { try { journeys.bind(e.contact, u); } catch (er) { logErr(er); } }
-      if (e.worker) {   // رابط دعوة العامل: يربط الحساب بملفه كما يفعل رمز الدعوة، لكن بضغطة
-        const tw = Object.values(d.workers).find((x) => x.inviteToken === e.worker);
-        const mine = Object.values(d.workers).find((x) => x.userId === u.id);
-        if (tw && (!tw.claimed || tw.userId === u.id) && (!mine || mine.id === tw.id)) { tw.claimed = true; tw.userId = u.id; u.role = 'worker'; u.name = u.name || tw.name; if (!u.phone) u.phone = tw.phone; }
-      }
+      if (e.worker) { try { claimWorkerByToken(e.worker, u); } catch (er) { logErr(er); } }   // رابط دعوة العامل: يربط الحساب بملفه بضغطة
       const t = store.token(); d.sessions[t] = u.id; e.done = true; e.doneAt = now(); e.token = t; store.save();
       const ua = req.headers['user-agent'] || ''; const android = /Android/.test(ua); const ios = /iPhone|iPad/.test(ua);
       const web = `${cfg.baseUrl}/?h=${st.handoff}`;
