@@ -1,0 +1,42 @@
+name: Android → AAB غير موقّع (ثبات)
+
+# لا مفتاح رفع هنا: الحزمة تُوقَّع على السيرفر بعد تنزيلها (jarsigner).
+on:
+  workflow_dispatch:
+    inputs:
+      version_code: { description: 'versionCode', default: '1' }
+      version_name: { description: 'versionName', default: '1.0.0' }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/thabat-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Version
+        run: sed -i -E "s/versionCode [0-9]+/versionCode ${{ inputs.version_code }}/; s/versionName \"[^\"]+\"/versionName \"${{ inputs.version_name }}\"/" android/app/build.gradle
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+      - name: Build unsigned AAB
+        working-directory: apps/thabat-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thabat-aab
+          path: apps/thabat-app/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 1
+          if-no-files-found: error

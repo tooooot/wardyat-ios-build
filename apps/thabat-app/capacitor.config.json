@@ -1,0 +1,30 @@
+{
+  "appId": "net.wardyat.thabat",
+  "appName": "ثبات",
+  "webDir": "www",
+  "server": {
+    "url": "https://thabat.wardyat.net/app",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "thabat.wardyat.net",
+      "ayah.wardyat.net"
+    ]
+  },
+  "android": {
+    "includePlugins": [
+      "@capacitor/app",
+      "@capacitor/browser",
+      "@capacitor/local-notifications",
+      "@capacitor-community/speech-recognition"
+    ]
+  },
+  "ios": {
+    "includePlugins": [
+      "@capacitor/app",
+      "@capacitor/browser",
+      "@capacitor/local-notifications",
+      "@capacitor-community/speech-recognition"
+    ]
+  },
+  "appendUserAgent": "ThabatApp/1"
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ثبات</string>
+    <string name="title_activity_main">ثبات</string>
+    <string name="package_name">net.wardyat.thabat</string>
+    <string name="custom_url_scheme">net.wardyat.thabat</string>
+</resources>
