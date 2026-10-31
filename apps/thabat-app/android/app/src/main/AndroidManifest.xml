@@ -26,10 +26,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="thabat.wardyat.net" android:pathPrefix="/k/" />
-                <data android:scheme="https" android:host="thabat.wardyat.net" android:pathPrefix="/p/" />
-                <data android:scheme="https" android:host="ayah.wardyat.net" android:pathPrefix="/k/" />
-                <data android:scheme="https" android:host="ayah.wardyat.net" android:pathPrefix="/p/" />
+                <data android:scheme="https" android:host="thabat.wardyat.net" android:pathPrefix="/i/" />
+                <data android:scheme="https" android:host="ayah.wardyat.net" android:pathPrefix="/i/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
