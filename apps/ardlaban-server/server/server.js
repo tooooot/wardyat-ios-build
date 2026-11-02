@@ -74,7 +74,7 @@ function notifyOffer(oid) {
       const rows = db.prepare("SELECT DISTINCT d.token, d.prefs FROM devices d JOIN follows f ON f.vid=d.vid WHERE f.shop_id=? AND d.platform='android'").all(o.shop_id)
         .filter((r) => { try { return JSON.parse(r.prefs || '{}').offers !== false; } catch { return true; } });
       if (!rows.length) return;
-      const dead = await push.sendAndroid(rows.map((r) => r.token), { title: o.name, body: o.title, url: '/?p=' + o.shop_id });
+      const dead = await push.sendAndroid(rows.map((r) => r.token), { title: o.name, body: o.title, url: '/' });
       for (const t of dead) db.prepare('DELETE FROM devices WHERE token=?').run(t);
     } catch { /* الإشعار اختياري */ }
   });
