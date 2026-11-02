@@ -61,7 +61,7 @@ for (const x of db.prepare("SELECT id, brand FROM shops WHERE brand IS NOT NULL"
 try { db.exec('ALTER TABLE shops ADD COLUMN preorder_kw TEXT'); } catch { /* موجود */ }
 try { db.exec('ALTER TABLE orders ADD COLUMN items TEXT'); } catch { /* موجود */ }
 // كلمات مفتاحية لأشهر طلبات المحل (بلا أسعار ولا صور: ليست منيو). الافتراضي للتجربة فقط
-const DEFAULT_KW = { rest: ['برجر', 'بروستد', 'شاورما', 'بيتزا', 'وجبة عائلية', 'بطاطس'], cafe: ['قهوة', 'لاتيه', 'شاهي', 'كيك', 'حلى', 'عصير'] };
+const DEFAULT_KW = { rest: ['برجر', 'بروستد', 'شاورما', 'بيتزا', 'وجبة عائلية', 'بطاطس'], cafe: ['قهوة', 'لاتيه', 'شاهي', 'كيك', 'حلى', 'عصير'], market: ['خضار وفواكه', 'ألبان', 'لحوم ودجاج', 'مواد تموين', 'مياه', 'مخبوزات'], veg: ['خضار', 'فواكه', 'ورقيات', 'تمر', 'سلة موسمية'] };
 const cleanKw = (a) => [...new Set((Array.isArray(a) ? a : String(a || '').split(/[,،\n]/)).map((x) => clip(String(x).trim(), 20)).filter(Boolean))].slice(0, 8);
 const kwOf = (s, demo) => { let k = []; try { k = JSON.parse(s.preorder_kw || '[]'); } catch { /* */ } return k.length ? k : (demo ? (DEFAULT_KW[s.cat] || []) : []); };
 const push = require('./push');
@@ -69,6 +69,7 @@ const push = require('./push');
 function notifyOffer(oid) {
   setImmediate(async () => {
     try {
+      if (db.prepare("SELECT 1 FROM offers o JOIN shops s ON s.id=o.shop_id WHERE o.id=? AND s.status='review'").get(oid)) return;
       const o = db.prepare('SELECT o.id, o.title, o.demo, o.shop_id, s.name FROM offers o JOIN shops s ON s.id=o.shop_id WHERE o.id=?').get(oid);
       if (!o || o.demo) return;
       const rows = db.prepare("SELECT DISTINCT d.token, d.prefs FROM devices d JOIN follows f ON f.vid=d.vid WHERE f.shop_id=? AND d.platform='android'").all(o.shop_id)
@@ -357,12 +358,12 @@ function forward(event, uid) { // إلى دساتير (قياس القمع)؛ ل
 function publicState() {
   const t = now();
   if (db.prepare('SELECT 1 FROM shops WHERE style IS NULL LIMIT 1').get()) ensureStyles();
-  const offers = offerRows('o.ended=0 AND o.ends_at>?', [t]).map((o) => {
+  const offers = offerRows("o.ended=0 AND o.ends_at>? AND o.shop_id NOT IN (SELECT id FROM shops WHERE status='review')", [t]).map((o) => {
     const s = db.prepare('SELECT * FROM shops WHERE id=?').get(o.shop_id);
     return s ? { id: o.id, title: o.title, detail: o.detail, ends_at: o.ends_at, created: o.created, claims: o.claims, confirmed: o.confirmed, card: !!o.card, thumb: !!o.thumb, demo: !!o.demo, win: (o.win_from != null || o.win_days) ? { from: o.win_from, to: o.win_to, days: o.win_days ? o.win_days.split(',').map(Number) : null } : null, shop: pubShop(s) } : null;
   }).filter(Boolean);
   const active = new Set(offers.map((o) => o.shop.id));
-  const shops = db.prepare('SELECT * FROM shops ORDER BY name').all().map((s) => ({ ...pubShop(s), has_offer: active.has(s.id), joined: !!s.claimed }));
+  const shops = db.prepare("SELECT * FROM shops WHERE status!='review' ORDER BY name").all().map((s) => ({ ...pubShop(s), has_offer: active.has(s.id), joined: !!s.claimed }));
   return { now: t, offers, shops, wa: getSet('wa_cta'), demo: offers.some((o) => o.demo) };
 }
 
@@ -391,7 +392,7 @@ function adminShops() {
     (SELECT COUNT(*) FROM offers o WHERE o.shop_id=s.id AND o.ended=0 AND o.demo=0 AND o.ends_at>?) offers_live,
     (SELECT COUNT(*) FROM events e WHERE e.shop_id=s.id AND e.type='claim') claims,
     (SELECT COUNT(*) FROM events e WHERE e.shop_id=s.id AND e.type='claim' AND e.confirmed=1) claims_ok
-    FROM shops s ORDER BY s.id DESC`).all(t).map((s) => { let proposal = null; try { proposal = s.proposal ? JSON.parse(s.proposal) : null; } catch { /* */ } let touches = []; try { touches = s.touches ? JSON.parse(s.touches) : []; } catch { /* */ } return { ...s, proposal, touches, brand: parseBrand(s.brand), preorder: !!s.preorder, kit_ready: parseKit(s.kit).filter(Boolean).length, kit_thumb: fs.existsSync(upFile(s.id, 'kit_0_t.jpg')), facade: !!s.facade, options: optsForShop(s), photos: fs.existsSync(path.join(DATA, 'media', `shop${s.id}_0.jpg`)) ? [0, 1].filter((k) => fs.existsSync(path.join(DATA, 'media', `shop${s.id}_${k}.jpg`))) : [], link: `${BASE}/s/${s.token}` }; });
+    FROM shops s WHERE s.status!='review' ORDER BY s.id DESC`).all(t).map((s) => { let proposal = null; try { proposal = s.proposal ? JSON.parse(s.proposal) : null; } catch { /* */ } let touches = []; try { touches = s.touches ? JSON.parse(s.touches) : []; } catch { /* */ } return { ...s, proposal, touches, brand: parseBrand(s.brand), preorder: !!s.preorder, kit_ready: parseKit(s.kit).filter(Boolean).length, kit_thumb: fs.existsSync(upFile(s.id, 'kit_0_t.jpg')), facade: !!s.facade, options: optsForShop(s), photos: fs.existsSync(path.join(DATA, 'media', `shop${s.id}_0.jpg`)) ? [0, 1].filter((k) => fs.existsSync(path.join(DATA, 'media', `shop${s.id}_${k}.jpg`))) : [], link: `${BASE}/s/${s.token}` }; });
 }
 function adminStats() {
   const t = now(), d0 = dayKey(t), d7 = dayKey(t - 6 * 86400e3);
@@ -557,10 +558,45 @@ async function api(req, res, p, ip) {
     const b = await readBody(req); let j;
     try { const cr = await fetch('https://core.wardyat.net/v1/auth/' + r[1], { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': CORE_KEY }, body: JSON.stringify({ id_token: String(b.id_token || '') }) }); j = await cr.json(); if (!cr.ok) return send(res, 401, { error: 'تعذّر التحقق من الحساب' }); } catch { return send(res, 502, { error: 'تعذّر الاتصال بخدمة الدخول' }); }
     const email = String((j.user && j.user.email) || '').toLowerCase(); if (!email || email.endsWith('.invalid')) return send(res, 403, { error: 'لا بريد مرتبط بحسابك' });
-    let link = null, name = '';
-    if (email === OWNER_EMAIL) { link = `${BASE}/a/${ADMIN}`; name = 'المدير'; } else { const x = db.prepare('SELECT * FROM staff WHERE email=? AND active=1').get(email); if (x) { link = `${BASE}/a/${x.token}`; name = x.name; } }
+    let link = null, name = '', role = '';
+    if (email === OWNER_EMAIL) { link = `${BASE}/a/${ADMIN}`; name = 'المدير'; role = 'المدير'; } else { const x = db.prepare('SELECT * FROM staff WHERE email=? AND active=1').get(email); if (x) { link = `${BASE}/a/${x.token}`; name = x.name; role = x.role; } }
     logAct(email, link ? 'login' : 'denied', req, '/auth/' + r[1], link ? 200 : 403);
-    return link ? send(res, 200, { ok: true, link, name }) : send(res, 403, { error: 'هذا الحساب غير مضاف إلى الفريق' });
+    return link ? send(res, 200, { ok: true, link, name, role, email }) : send(res, 403, { error: 'هذا الحساب غير مضاف إلى الفريق' });
+  }
+  if (p === '/api/auth/reviewer' && m === 'POST') { // حساب مراجعي المتاجر: بريد وكلمة سر محفوظة كبصمة، يفتح لوحة محل تجريبي مخفي بلا بيانات حقيقية
+    if (limited(ip, 'authr', 6, 600000)) return send(res, 429, { error: 'محاولات كثيرة، حاول بعد قليل' });
+    const b = await readBody(req), em = String(b.email || '').trim().toLowerCase();
+    const RE = (process.env.REVIEWER_EMAIL || '').toLowerCase(), RS = process.env.REVIEWER_SALT || '', RH = process.env.REVIEWER_HASH || '';
+    if (!RE || !RS || !RH) return send(res, 503, { error: 'غير مُفعَّل' });
+    let ok = false;
+    try { const got = crypto.scryptSync(String(b.password || ''), RS, 32); ok = em === RE && crypto.timingSafeEqual(got, Buffer.from(RH, 'hex')); } catch { ok = false; }
+    logAct(em.slice(0, 60) || '?', ok ? 'login' : 'denied', req, '/auth/reviewer', ok ? 200 : 403);
+    if (!ok) return send(res, 403, { error: 'بيانات المراجعة غير صحيحة' });
+    let sh = db.prepare("SELECT * FROM shops WHERE status='review'").get();
+    if (!sh) { const t0 = now(); db.prepare("INSERT INTO shops(name,cat,address,token,status,claimed,source,note,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)").run('محل تجريبي للمراجعة', 'cafe', 'حي لبن، الرياض', crypto.randomBytes(18).toString('hex'), 'review', 1, 'review', 'حساب المراجعين — لا يظهر للعموم', t0, t0); sh = db.prepare("SELECT * FROM shops WHERE status='review'").get(); }
+    return send(res, 200, { ok: true, link: `${BASE}/s/${sh.token}`, name: 'مراجع', role: 'مراجع', email: RE });
+  }
+  if (p === '/api/account/delete' && m === 'POST') { // حذف حساب الدخول: يتحقق من الهوية بإعادة تسجيل الدخول ثم يفك ربط البريد بالفريق
+    if (limited(ip, 'accdel', 5, 600000)) return send(res, 429, { error: 'محاولات كثيرة' });
+    if (!CORE_KEY) return send(res, 503, { error: 'غير مُفعَّل' });
+    const b = await readBody(req), prov = b.provider === 'apple' ? 'apple' : 'google'; let j;
+    try { const cr = await fetch('https://core.wardyat.net/v1/auth/' + prov, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': CORE_KEY }, body: JSON.stringify({ id_token: String(b.id_token || '') }) }); j = await cr.json(); if (!cr.ok) return send(res, 401, { error: 'تعذّر التحقق من الحساب' }); } catch { return send(res, 502, { error: 'تعذّر الاتصال' }); }
+    const email = String((j.user && j.user.email) || '').toLowerCase();
+    if (!email) return send(res, 403, { error: 'لا بريد مرتبط بحسابك' });
+    if (email === OWNER_EMAIL) return send(res, 403, { error: 'حساب المدير لا يُحذف من هنا. راسلنا.' });
+    const x = db.prepare('SELECT * FROM staff WHERE email=?').get(email);
+    if (!x) return send(res, 404, { error: 'لا يوجد حساب دخول مرتبط بهذا البريد. بياناتك الأخرى تُحذف من «حذف بياناتي».' });
+    db.prepare('UPDATE staff SET email=NULL WHERE id=?').run(x.id);
+    logAct(email, 'account-deleted', req, '/account/delete', 200);
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/account/request' && m === 'POST') { // طلب حذف عبر الويب لمن لا يستطيع الدخول؛ يظهر في سجل نشاط المدير
+    if (limited(ip, 'accreq', 3, 3600000)) return send(res, 429, { error: 'طلبات كثيرة' });
+    const b = await readBody(req), em = clip(String(b.email || '').trim().toLowerCase(), 80);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return send(res, 400, { error: 'اكتب بريداً صحيحاً' });
+    const kind = ['حساب دخول', 'محل وبياناته', 'بيانات الجهاز'].includes(b.kind) ? b.kind : 'حساب دخول';
+    logAct(em, 'delete-request', req, ('طلب حذف: ' + kind).slice(0, 120), 202);
+    return send(res, 200, { ok: true });
   }
   if (p === '/api/forget' && m === 'POST') { // حذف كل ما يرتبط بمعرّف الجهاز (متطلب المتاجر)
     const b = await readBody(req), v = String(b.vid || '');
@@ -574,7 +610,7 @@ async function api(req, res, p, ip) {
     const b = await readBody(req), vid = clip(b.vid, 40) || 'anon', offer = db.prepare('SELECT * FROM offers WHERE id=?').get(Number(b.offer_id));
     if (!offer || offer.ended || offer.ends_at <= now()) return send(res, 410, { error: 'انتهى العرض' });
     const shop = db.prepare('SELECT * FROM shops WHERE id=?').get(offer.shop_id), demo = offer.demo ? 1 : 0;
-    if (demo ? !['rest', 'cafe'].includes(shop.cat) : !(shop.preorder && shop.order_phone)) return send(res, 400, { error: 'هذا المحل لا يقبل الطلب المسبق بعد' });
+    if (demo ? !DEFAULT_KW[shop.cat] : !(shop.preorder && shop.order_phone)) return send(res, 400, { error: 'هذا المحل لا يقبل الطلب المسبق بعد' });
     const mins = [15, 30, 45, 60].includes(Number(b.min)) ? Number(b.min) : 30, t0 = now();
     if (db.prepare("SELECT COUNT(*) c FROM orders WHERE vid=? AND ts>? AND (status IN ('sent','confirmed') OR (status='draft' AND ts>?))").get(vid, t0 - 3600e3, t0 - 600e3).c >= 3) return send(res, 429, { error: 'لديك 3 طلبات فعّالة' });
     const allowed = kwOf(shop, demo), items = (Array.isArray(b.items) ? b.items : []).filter((x) => x && allowed.includes(x.k)).slice(0, 8).map((x) => ({ k: x.k, n: Math.max(1, Math.min(20, Math.round(Number(x.n)) || 1)) }));

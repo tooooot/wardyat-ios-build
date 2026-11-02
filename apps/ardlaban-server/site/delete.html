@@ -7,24 +7,60 @@
 <meta name="theme-color" content="#fbf7f0">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="/app.css?v=22">
+<link rel="stylesheet" href="/app.css?v=29">
 <style>.doc{max-width:680px;margin:0 auto;padding:20px 16px 60px;line-height:1.9}.doc h1{font-size:26px}.doc h2{font-size:18px;margin-top:26px}.doc li{margin:4px 0}.doc a{color:var(--acc)}.doc input,.doc textarea{width:100%;box-sizing:border-box;margin:6px 0}#msg{margin-top:12px;font-weight:700}</style>
 </head>
 <body>
 <main class="doc">
 <h1>حذف بياناتي</h1>
-<p>يحذف هذا الإجراء كل ما نربطه بجهازك: المعرّف المجهول، المحلات المتابَعة، طلبات التجهيز المسبق، ورموز الإشعارات. لا يمكن التراجع عنه.</p>
-<p>إن كنت تستخدم التطبيق، افتحه من نفس الجهاز المتصفح ثم اضغط الزر أدناه.</p>
-<button class="btn danger big" id="go">احذف بياناتي نهائياً</button>
+<p>اختر ما تريد حذفه. لا نطلب منك إنشاء حساب لتصفّح العروض، لذلك أغلب الزوار يحتاجون القسم الأول فقط.</p>
+
+<section class="card" style="padding:14px">
+<h2 style="margin-top:0">١) بيانات هذا الجهاز</h2>
+<p class="mute">تُحذف المعرّف المجهول، والمحلات التي تتابعها، وطلبات التجهيز المسبق، ورموز الإشعارات. لا يمكن التراجع.</p>
+<button class="btn danger big" id="go">احذف بيانات هذا الجهاز…</button>
+<div id="cf" style="display:none;margin-top:10px"><b>تأكيد الحذف النهائي؟</b>
+<div class="row" style="margin-top:8px"><button class="btn danger" id="go2">نعم، احذف</button><button class="btn sec" id="no">تراجع</button></div></div>
 <div id="msg"></div>
-<p class="mute">تفضّل الحذف عبر البريد؟ راسلنا على <a href="mailto:fffaafff@gmail.com">fffaafff@gmail.com</a> مع ذكر ما تريد حذفه (حساب الدخول أو بيانات محل).</p>
+</section>
+
+<section class="card" style="padding:14px;margin-top:14px" id="account">
+<h2 style="margin-top:0">٢) حساب الدخول (للفريق وأصحاب المحلات)</h2>
+<p class="mute">سجّل الدخول بحسابك مرة أخرى لنتأكد أنه حسابك، ثم نفك ربط بريدك بلوحة الفريق ويُغلق دخولك. لا يحذف هذا محلاً ولا عروضه؛ حذف المحل يتم بطلب أدناه.</p>
+<div id="gbtn" style="display:flex;justify-content:center"></div>
+<div id="amsg" role="status" style="margin-top:8px;font-weight:700"></div>
+</section>
+
+<section class="card" style="padding:14px;margin-top:14px">
+<h2 style="margin-top:0">٣) لا أستطيع الدخول، أو أريد حذف محلي</h2>
+<p class="mute">اكتب بريدك وما تريد حذفه، وسنتواصل معك ونحذفه خلال أيام.</p>
+<input id="rem" type="email" dir="ltr" placeholder="بريدك">
+<select id="rk" style="width:100%;margin:6px 0;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit"><option>حساب دخول</option><option>محل وبياناته</option><option>بيانات الجهاز</option></select>
+<button class="btn big" id="rq">أرسل الطلب</button>
+<div id="rmsg" role="status" style="margin-top:8px;font-weight:700"></div>
+<p class="mute" style="font-size:13px">أو راسلنا مباشرة: <a href="mailto:fffaafff@gmail.com">fffaafff@gmail.com</a></p>
+</section>
+<script src="/common.js?v=33"></script>
 <script>
-document.getElementById('go').onclick=function(){
-  if(!confirm('حذف نهائي لبياناتك على هذا الجهاز؟'))return;
-  var v='';try{v=localStorage.getItem('al_vid')||''}catch(e){}
+var GID='37245051104-4305md0d01paj5hb12pnmeaakvjueeg0.apps.googleusercontent.com';
+function $i(i){return document.getElementById(i)}
+function sayTo(el,t,bad){el.textContent=t;el.style.color=bad?'var(--red)':'var(--grn)'}
+$i('go').onclick=function(){$i('cf').style.display='';$i('go').style.display='none'};
+$i('no').onclick=function(){$i('cf').style.display='none';$i('go').style.display=''};
+$i('go2').onclick=function(){var v='';try{v=localStorage.getItem('al_vid')||''}catch(e){}
+  if(!v){$i('cf').style.display='none';$i('go').style.display='';sayTo($i('msg'),'لا توجد بيانات محفوظة لهذا الجهاز. ستجد كل شيء محذوفاً.');return}
   fetch('/api/forget',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({vid:v})}).then(function(r){return r.json()}).then(function(j){
-    try{Object.keys(localStorage).forEach(function(k){localStorage.removeItem(k)})}catch(e){}
-    document.getElementById('msg').textContent=j.ok?'تم الحذف. سُجّل '+j.removed+' عنصراً محذوفاً.':(j.error||'تعذّر الحذف')}).catch(function(){document.getElementById('msg').textContent='تعذّر الاتصال'})};
+    try{['al_vid','al_fav','al_push_token','al_push_off'].forEach(function(k){localStorage.removeItem(k)})}catch(e){}
+    $i('cf').style.display='none';sayTo($i('msg'),j.ok?'تم الحذف. أزلنا بيانات هذا الجهاز من خوادمنا.':(j.error||'تعذّر الحذف'),!j.ok)}).catch(function(){sayTo($i('msg'),'تعذّر الاتصال. حاول لاحقاً.',1)})};
+function delAcct(provider,tok){sayTo($i('amsg'),'جارٍ التحقق…');api('POST','/api/account/delete',{provider:provider,id_token:tok}).then(function(){try{localStorage.removeItem('al_acct');localStorage.removeItem('al_panel')}catch(e){}sayTo($i('amsg'),'تم حذف حساب الدخول وفك ربط بريدك.')}).catch(function(e){sayTo($i('amsg'),e.message,1)})}
+var C=window.Capacitor,NATIVE=!!(C&&C.isNativePlatform&&C.isNativePlatform()),PLAT=NATIVE?C.getPlatform():'web';
+function SL(){var p=C&&C.Plugins&&C.Plugins.SocialLogin;if(!p&&C&&C.registerPlugin){try{p=C.registerPlugin('SocialLogin')}catch(e){}}return p}
+if(NATIVE){var gb=h('button',{class:'btn big',style:'background:#fff;color:#1f2330;border:1px solid var(--line)',text:PLAT==='ios'?'تأكيد بحساب Apple':'تأكيد بحساب Google'});
+  gb.onclick=function(){var sl=SL();if(!sl){sayTo($i('amsg'),'الإضافة غير متاحة',1);return}var ap=PLAT==='ios';
+    sl.initialize(ap?{apple:{}}:{google:{webClientId:GID}}).then(function(){return sl.login(ap?{provider:'apple',options:{scopes:['email']}}:{provider:'google'})}).then(function(r){var t=r&&r.result&&(r.result.idToken||r.result.identityToken);if(!t)throw new Error('لم يصل الرمز');delAcct(ap?'apple':'google',t)}).catch(function(e){sayTo($i('amsg'),e.message||'تعذّر',1)})};$i('gbtn').appendChild(gb)}
+else{var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=function(){try{google.accounts.id.initialize({client_id:GID,callback:function(r){delAcct('google',r.credential)}});google.accounts.id.renderButton($i('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'ar',width:280})}catch(e){}};document.head.appendChild(sc);
+  setTimeout(function(){if(!$i('gbtn').children.length)sayTo($i('amsg'),'تعذّر تحميل زر Google. استخدم الطلب في القسم ٣.',1)},5000)}
+$i('rq').onclick=function(){api('POST','/api/account/request',{email:$i('rem').value,kind:$i('rk').value}).then(function(){sayTo($i('rmsg'),'وصلنا طلبك وسنتواصل معك على بريدك.')}).catch(function(e){sayTo($i('rmsg'),e.message,1)})};
 </script>
 <p class="mute" style="margin-top:30px"><a href="/">الرئيسية</a> · <a href="/privacy.html">الخصوصية</a> · <a href="/support.html">الدعم</a> · <a href="/delete.html">حذف بياناتي</a></p>
 </main>

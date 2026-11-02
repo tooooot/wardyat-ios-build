@@ -12,7 +12,7 @@ let proc, db, SHOP_TOKEN, OFFER_ID;
 const j = async (m, p, b) => { const r = await fetch(U + p, { method: m, headers: { 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); let x = {}; try { x = await r.json(); } catch { /* */ } return { s: r.status, j: x }; };
 
 before(async () => {
-  proc = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], { env: { ...process.env, DATA_DIR: DATA, ADMIN_TOKEN: ADMIN, PORT: String(PORT), BASE_URL: U, CORE_API_KEY: '' }, stdio: 'ignore' });
+  proc = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], { env: { ...process.env, DATA_DIR: DATA, ADMIN_TOKEN: ADMIN, PORT: String(PORT), BASE_URL: U, CORE_API_KEY: '', REVIEWER_EMAIL: 'rev@test.local', REVIEWER_SALT: 'saltsalt', REVIEWER_HASH: require('node:crypto').scryptSync('pw-test-123', 'saltsalt', 32).toString('hex') }, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) { try { const r = await fetch(U + '/healthz'); if (r.ok) break; } catch { /* */ } await new Promise((r) => setTimeout(r, 250)); }
   db = new DatabaseSync(path.join(DATA, 'ardlaban.db'));
   const t = Date.now(); SHOP_TOKEN = 'S' + 'x'.repeat(24);
@@ -78,4 +78,18 @@ test('دخول جوجل بلا مفتاح النواة يُرفض بوضوح', a
 
 test('صفحات المتجر موجودة', async () => {
   for (const p of ['/privacy.html', '/support.html', '/delete.html', '/login.html']) assert.equal((await fetch(U + p)).status, 200, p);
+});
+
+test('حساب المراجعين: كلمة خاطئة ترفض، الصحيحة تفتح محلاً مخفياً', async () => {
+  assert.equal((await j('POST', '/api/auth/reviewer', { email: 'rev@test.local', password: 'bad' })).s, 403);
+  const ok = await j('POST', '/api/auth/reviewer', { email: 'rev@test.local', password: 'pw-test-123' });
+  assert.equal(ok.s, 200); assert.match(ok.j.link, /\/s\/[0-9a-f]{20,}$/); assert.equal(ok.j.role, 'مراجع');
+  assert.equal((await j('GET', ok.j.link.replace(U, '/api/shop'))).s, 200);
+  const pub = (await j('GET', '/api/public')).j; assert.ok(!pub.shops.some((x) => /للمراجعة/.test(x.name)));
+});
+
+test('حذف الحساب: بلا نواة 503، وطلب الحذف يتحقق من البريد', async () => {
+  assert.equal((await j('POST', '/api/account/delete', { provider: 'google', id_token: 'x' })).s, 503);
+  assert.equal((await j('POST', '/api/account/request', { email: 'غلط' })).s, 400);
+  assert.equal((await j('POST', '/api/account/request', { email: 'a@b.co', kind: 'محل وبياناته' })).s, 200);
 });
