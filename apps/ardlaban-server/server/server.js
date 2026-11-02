@@ -268,7 +268,7 @@ function kitFile(shopId, kit, k) { const e = kit[k]; return e ? upFile(shopId, `
 const tfmt = (ts) => new Date(ts).toLocaleTimeString('en-US', { timeZone: 'Asia/Riyadh', hour: 'numeric', minute: '2-digit', hour12: true }).replace('AM', 'ص').replace('PM', 'م');
 function orderText(o, title, shopName) {
   const its = (o.items || []).map((x) => `${x.k} ×${x.n}`).join('، ');
-  return `${o.demo ? '🧪 تجريبي — لا ترسله لمحل حقيقي\n' : ''}📲 طلب تجهيز مسبق من «عروض حيّ لبن»\nالمحل: ${shopName}\nالعرض: ${title}\nالاستلام: الساعة ${tfmt(o.pickup_ts)}\n${its ? 'الطلب: ' + its + '\n' : ''}${o.name ? 'الاسم: ' + o.name + '\n' : ''}${o.note ? 'ملاحظة: ' + o.note + '\n' : ''}الدفع في المحل.\nللتأكيد بضغطة: ${BASE}/o/${o.token}`;
+  return `${o.demo ? '🧪 تجريبي — لا ترسله لمحل حقيقي\n' : ''}📲 طلب تجهيز مسبق من «عروض حيّ لبن»\nالمحل: ${shopName}\nالعرض: ${title}\nالاستلام: الساعة ${tfmt(o.pickup_ts)}\n${its ? 'الطلب: ' + its + '\n' : ''}${o.name ? 'الاسم: ' + o.name + '\n' : ''}${o.note ? 'ملاحظة: ' + o.note + '\n' : ''}الدفع في المحل.`;
 }
 function markSent(o) { // الطلب لا يُحتسب ولا يظهر للمحل إلا بعد إرسال الرسالة فعلاً
   if (o.status !== 'draft') return o;
@@ -294,10 +294,7 @@ function supportData() {
   const t = now(), rows = db.prepare("SELECT o.id, o.ts, o.pickup_ts, o.status, o.ready_at, o.demo, o.name, o.note, s.name shop, s.order_phone, f.title FROM orders o LEFT JOIN shops s ON s.id=o.shop_id LEFT JOIN offers f ON f.id=o.offer_id WHERE o.status!='draft' AND o.ts>? ORDER BY o.ts DESC LIMIT 80").all(t - 48 * 3600e3);
   return { orders: rows, now: t };
 }
-function supportTasks() {
-  const t = now(); return db.prepare("SELECT o.id, o.ts, o.pickup_ts, s.name shop, s.order_phone FROM orders o LEFT JOIN shops s ON s.id=o.shop_id WHERE o.demo=0 AND o.status='sent' AND o.ts<? AND o.pickup_ts>? ORDER BY o.ts LIMIT 10").all(t - 10 * 60000, t - 30 * 60000)
-    .map((o) => ({ id: 'sup' + o.id, kind: 'support', prio: 3.2, title: 'طلب مسبق لم يؤكده المحل: ' + o.shop, why: 'مضى ' + Math.round((t - o.ts) / 60000) + ' د دون تأكيد. ذكّر المحل بواتساب.', cta: 'افتح خدمة العملاء' }));
-}
+function supportTasks() { return []; } // لا انتظار ردّ: المحل يردّ على الزبون في واتساب مباشرة
 function ensureSub(shopId) {
   if (db.prepare('SELECT 1 FROM subs WHERE shop_id=?').get(shopId)) return;
   const first = db.prepare('SELECT MIN(created) c FROM offers WHERE shop_id=? AND demo=0').get(shopId).c || now();
@@ -582,17 +579,10 @@ async function api(req, res, p, ip) {
     if (db.prepare("SELECT COUNT(*) c FROM orders WHERE vid=? AND ts>? AND (status IN ('sent','confirmed') OR (status='draft' AND ts>?))").get(vid, t0 - 3600e3, t0 - 600e3).c >= 3) return send(res, 429, { error: 'لديك 3 طلبات فعّالة' });
     const allowed = kwOf(shop, demo), items = (Array.isArray(b.items) ? b.items : []).filter((x) => x && allowed.includes(x.k)).slice(0, 8).map((x) => ({ k: x.k, n: Math.max(1, Math.min(20, Math.round(Number(x.n)) || 1)) }));
     const o = { token: tok(), ts: t0, pickup_ts: t0 + mins * 60000, note: clip(b.note, 160), name: clip(b.name, 40), demo, items };
-    const ins = db.prepare('INSERT INTO orders(token,ts,shop_id,offer_id,vid,pickup_ts,note,name,demo,updated,items,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,\'draft\')').run(o.token, o.ts, shop.id, offer.id, vid, o.pickup_ts, o.note, o.name, demo, t0, items.length ? JSON.stringify(items) : null);
+    const ins = db.prepare('INSERT INTO orders(token,ts,shop_id,offer_id,vid,pickup_ts,note,name,demo,updated,items,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,\'sent\')').run(o.token, o.ts, shop.id, offer.id, vid, o.pickup_ts, o.note, o.name, demo, t0, items.length ? JSON.stringify(items) : null);
     o.id = Number(ins.lastInsertRowid);
-    db.prepare('UPDATE orders SET ctx=? WHERE id=?').run(clip(b.ctx, 30), o.id);
-    return send(res, 200, { ...orderView({ ...o, status: 'draft' }), text: orderText(o, offer.title, shop.name), phone: demo ? null : shop.order_phone, shop: shop.name, title: offer.title });
-  }
-  if ((r = p.match(/^\/api\/order\/(\d+)\/(sent|cancel)$/)) && m === 'POST') { // الزبون يؤكد أنه أرسل رسالة واتساب فعلاً (أو يتراجع)
-    const b = await readBody(req), o = db.prepare('SELECT * FROM orders WHERE id=? AND vid=?').get(Number(r[1]), clip(b.vid, 40));
-    if (!o) return send(res, 404, { error: 'غير موجود' });
-    if (o.status !== 'draft') return send(res, 200, orderView(o));
-    if (r[2] === 'cancel') { db.prepare('DELETE FROM orders WHERE id=?').run(o.id); return send(res, 200, { ok: true, cancelled: true }); }
-    return send(res, 200, orderView(markSent(o)));
+    db.prepare('INSERT INTO events(ts,type,shop_id,offer_id,vid,ctx) VALUES(?,?,?,?,?,?)').run(t0, 'order', shop.id, offer.id, vid, clip(b.ctx, 30));
+    return send(res, 200, { ...orderView({ ...o, status: 'sent' }), text: orderText(o, offer.title, shop.name), phone: demo ? null : shop.order_phone, shop: shop.name, title: offer.title });
   }
   if ((r = p.match(/^\/api\/order\/(\d+)$/)) && m === 'GET') {
     const vidq = clip(new URL(req.url, 'http://x').searchParams.get('vid'), 40), o = db.prepare('SELECT o.*, f.title, s.name shop FROM orders o LEFT JOIN offers f ON f.id=o.offer_id LEFT JOIN shops s ON s.id=o.shop_id WHERE o.id=? AND o.vid=?').get(Number(r[1]), vidq);

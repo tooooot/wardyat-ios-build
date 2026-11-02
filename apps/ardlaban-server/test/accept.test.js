@@ -44,26 +44,11 @@ test('سجل النشاط يسجّل التعديلات لا القراءة', as
   assert.ok(!rows.some((r) => r.method === 'GET'));
 });
 
-test('الطلب المسبق: مسودة ثم أُرسل، ولا يراه المحل قبل ذلك', async () => {
+test('الطلب المسبق يُسجَّل مباشرة وتصل رسالته جاهزة بلا رابط تأكيد', async () => {
   const mk = () => j('POST', '/api/order', { offer_id: OFFER_ID, vid: 'vid_' + Math.random().toString(36).slice(2, 12), min: 30, items: [{ k: 'برجر', n: 2 }, { k: 'مجهول', n: 5 }, { k: 'بطاطس', n: 99 }] });
-  const a = await mk(); assert.equal(a.s, 200); assert.equal(a.j.status, 'draft');
-  assert.match(a.j.text, /الطلب: برجر ×2، بطاطس ×20/); assert.ok(!/مجهول/.test(a.j.text));
-  const vid = db.prepare('SELECT vid FROM orders WHERE id=?').get(a.j.id).vid;
-  assert.equal((await j('GET', '/api/shop/' + SHOP_TOKEN)).j.orders.length, 0);
-  assert.equal(db.prepare("SELECT COUNT(*) c FROM events WHERE type='order'").get().c, 0);
-  const s = await j('POST', `/api/order/${a.j.id}/sent`, { vid }); assert.equal(s.j.status, 'sent');
+  const a = await mk(); assert.equal(a.s, 200); assert.equal(a.j.status, 'sent');
+  assert.match(a.j.text, /الطلب: برجر ×2، بطاطس ×20/); assert.ok(!/مجهول/.test(a.j.text)); assert.ok(!/\/o\//.test(a.j.text));
   assert.equal(db.prepare("SELECT COUNT(*) c FROM events WHERE type='order'").get().c, 1);
-  assert.equal((await j('GET', '/api/shop/' + SHOP_TOKEN)).j.orders.length, 1);
-  // معرّف غريب لا يؤكد طلب غيره
-  assert.equal((await j('POST', `/api/order/${a.j.id}/sent`, { vid: 'other_vid_zzzz' })).s, 404);
-});
-
-test('إلغاء المسودة يحذفها، وفتح المحل للرابط يحوّلها إلى مُرسَلة', async () => {
-  const mk = (v) => j('POST', '/api/order', { offer_id: OFFER_ID, vid: v, min: 15 });
-  const c = await mk('vid_cancel_0001'); assert.equal((await j('POST', `/api/order/${c.j.id}/cancel`, { vid: 'vid_cancel_0001' })).j.cancelled, true);
-  assert.equal(db.prepare('SELECT COUNT(*) c FROM orders WHERE id=?').get(c.j.id).c, 0);
-  const d = await mk('vid_open_000002'), token = db.prepare('SELECT token FROM orders WHERE id=?').get(d.j.id).token;
-  assert.equal((await j('GET', '/api/o/' + token)).j.status, 'sent');
 });
 
 test('المحل يؤكد الطلب فيصل الزبون', async () => {
