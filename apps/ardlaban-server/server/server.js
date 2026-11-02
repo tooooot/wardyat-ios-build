@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
 for (const col of ['batch INTEGER NOT NULL DEFAULT 0', 'proposal TEXT', 'color TEXT', 'logo TEXT', 'video INTEGER NOT NULL DEFAULT 0', 'card TEXT', 'touches TEXT', 'brand TEXT', 'card_title TEXT', 'kit TEXT', 'facade TEXT', 'opts TEXT', 'preorder INTEGER NOT NULL DEFAULT 0', 'order_phone TEXT']) { try { db.exec('ALTER TABLE shops ADD COLUMN ' + col); } catch { /* موجود */ } }
 for (const col of ['confirmed INTEGER NOT NULL DEFAULT 0', 'confirmed_at INTEGER', 'ctx TEXT']) { try { db.exec('ALTER TABLE events ADD COLUMN ' + col); } catch { /* موجود */ } }
 try { db.exec('ALTER TABLE offers ADD COLUMN card TEXT'); } catch { /* موجود */ }
+for (const q of ['ALTER TABLE offers ADD COLUMN cardw TEXT', 'ALTER TABLE shops ADD COLUMN cardw TEXT', 'ALTER TABLE shops ADD COLUMN cardw_title TEXT']) { try { db.exec(q); } catch { /* موجود */ } }
 try { db.exec('ALTER TABLE offers ADD COLUMN demo INTEGER NOT NULL DEFAULT 0'); } catch { /* موجود */ }
 for (const col of ['win_from REAL', 'win_to REAL', 'win_days TEXT', 'thumb INTEGER NOT NULL DEFAULT 0']) { try { db.exec('ALTER TABLE offers ADD COLUMN ' + col); } catch { /* موجود */ } }
 db.exec(`CREATE TABLE IF NOT EXISTS orders(
@@ -316,7 +317,9 @@ function financeTasks() {
 }
 function attachCard(shopId, offerId, title) { // يربط صورة المحل المعتمدة بهذا العرض فقط إذا صُنعت لنصه بالذات (منع التقادم)
   const sh = db.prepare('SELECT card, card_title FROM shops WHERE id=?').get(shopId);
-  if (!sh || !sh.card || sh.card_title !== clip(title, 80)) return false;
+  const sw = db.prepare('SELECT cardw, cardw_title FROM shops WHERE id=?').get(shopId); // المستطيلة (4:1) اختيارية وتُربط بنصها هي
+  if (sw && sw.cardw && sw.cardw_title === clip(title, 80)) { try { fs.copyFileSync(upFile(shopId, 'cardw.' + sw.cardw), upFile(shopId, `offer_${offerId}_w.${sw.cardw}`)); db.prepare('UPDATE offers SET cardw=? WHERE id=?').run(sw.cardw, offerId); } catch { /* بلا مستطيلة */ } }
+  if (!sh || !sh.card || sh.card_title !== clip(title, 80)) return !!(sw && sw.cardw && sw.cardw_title === clip(title, 80));
   try { fs.copyFileSync(upFile(shopId, 'card.' + sh.card), upFile(shopId, `offer_${offerId}.${sh.card}`)); } catch { return false; }
   db.prepare('UPDATE offers SET card=? WHERE id=?').run(sh.card, offerId); return true;
 }
@@ -332,6 +335,11 @@ function saveUpload(shopId, kind, buf, title) {
     for (const e of ['png', 'jpg']) fs.rmSync(upFile(shopId, 'card.' + e), { force: true });
     fs.writeFileSync(upFile(shopId, 'card.' + m), buf);
     db.prepare('UPDATE shops SET card=?, card_title=?, updated=? WHERE id=?').run(m, clip(title, 80) || null, now(), shopId);
+  } else if (kind === 'cardw') {
+    if (!['png', 'jpg'].includes(m)) throw new Error('البطاقة PNG أو JPG');
+    for (const e of ['png', 'jpg']) fs.rmSync(upFile(shopId, 'cardw.' + e), { force: true });
+    fs.writeFileSync(upFile(shopId, 'cardw.' + m), buf);
+    db.prepare('UPDATE shops SET cardw=?, cardw_title=?, updated=? WHERE id=?').run(m, clip(title, 80) || null, now(), shopId);
   } else if (kind === 'facade') {
     if (!['png', 'jpg', 'webp'].includes(m)) throw new Error('الصورة PNG أو JPG أو WebP');
     for (const e of ['png', 'jpg', 'webp']) fs.rmSync(upFile(shopId, 'facade.' + e), { force: true });
@@ -343,7 +351,7 @@ function saveUpload(shopId, kind, buf, title) {
     db.prepare('UPDATE shops SET video=1, updated=? WHERE id=?').run(now(), shopId);
   } else throw new Error('نوع غير معروف');
 }
-const offerRows = (where, args) => db.prepare(`SELECT o.id, o.title, o.detail, o.ends_at, o.created, o.shop_id, o.card, o.demo, o.thumb, o.win_from, o.win_to, o.win_days,
+const offerRows = (where, args) => db.prepare(`SELECT o.id, o.title, o.detail, o.ends_at, o.created, o.shop_id, o.card, o.cardw, o.demo, o.thumb, o.win_from, o.win_to, o.win_days,
   (SELECT COUNT(*) FROM events e WHERE e.offer_id=o.id AND e.type='claim') claims,
   (SELECT COUNT(*) FROM events e WHERE e.offer_id=o.id AND e.type='claim' AND e.confirmed=1) confirmed,
   (SELECT COUNT(*) FROM events e WHERE e.offer_id=o.id AND e.type='offer_view') views FROM offers o WHERE ${where} ORDER BY o.ends_at`).all(...args);
@@ -360,7 +368,7 @@ function publicState() {
   if (db.prepare('SELECT 1 FROM shops WHERE style IS NULL LIMIT 1').get()) ensureStyles();
   const offers = offerRows("o.ended=0 AND o.ends_at>? AND o.shop_id NOT IN (SELECT id FROM shops WHERE status='review')", [t]).map((o) => {
     const s = db.prepare('SELECT * FROM shops WHERE id=?').get(o.shop_id);
-    return s ? { id: o.id, title: o.title, detail: o.detail, ends_at: o.ends_at, created: o.created, claims: o.claims, confirmed: o.confirmed, card: !!o.card, thumb: !!o.thumb, demo: !!o.demo, win: (o.win_from != null || o.win_days) ? { from: o.win_from, to: o.win_to, days: o.win_days ? o.win_days.split(',').map(Number) : null } : null, shop: pubShop(s) } : null;
+    return s ? { id: o.id, title: o.title, detail: o.detail, ends_at: o.ends_at, created: o.created, claims: o.claims, confirmed: o.confirmed, card: !!o.card, cardw: !!o.cardw, thumb: !!o.thumb, demo: !!o.demo, win: (o.win_from != null || o.win_days) ? { from: o.win_from, to: o.win_to, days: o.win_days ? o.win_days.split(',').map(Number) : null } : null, shop: pubShop(s) } : null;
   }).filter(Boolean);
   const active = new Set(offers.map((o) => o.shop.id));
   const shops = db.prepare("SELECT * FROM shops WHERE status!='review' ORDER BY name").all().map((s) => ({ ...pubShop(s), has_offer: active.has(s.id), joined: !!s.claimed }));
@@ -1011,6 +1019,10 @@ http.createServer(async (req, res) => {
     if ((mm = p.match(/^\/m\/ocard\/(\d+)$/))) { // صورة العرض (جيمناي) الخاصة بعرض بعينه
       const o0 = db.prepare('SELECT id, shop_id, card FROM offers WHERE id=?').get(Number(mm[1]));
       return o0 && o0.card ? streamFile(req, res, upFile(o0.shop_id, `offer_${o0.id}.${o0.card}`), IMG_TYPE[o0.card] || 'image/png') : send(res, 404, 'لا صورة', 'text/plain');
+    }
+    if ((mm = p.match(/^\/m\/ocardw\/(\d+)$/))) { // نسخة المستطيل 4:1 لوضع القائمة
+      const o0 = db.prepare('SELECT id, shop_id, cardw FROM offers WHERE id=?').get(Number(mm[1]));
+      return o0 && o0.cardw ? streamFile(req, res, upFile(o0.shop_id, `offer_${o0.id}_w.${o0.cardw}`), IMG_TYPE[o0.cardw] || 'image/png', 'public, max-age=3600') : send(res, 404, 'لا صورة', 'text/plain');
     }
     if ((mm = p.match(/^\/m\/othumb\/(\d+)$/))) {
       const o0 = db.prepare('SELECT id, shop_id, thumb FROM offers WHERE id=?').get(Number(mm[1]));
