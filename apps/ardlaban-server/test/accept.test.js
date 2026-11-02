@@ -84,7 +84,7 @@ test('حساب المراجعين: كلمة خاطئة ترفض، الصحيحة
   assert.equal((await j('POST', '/api/auth/reviewer', { email: 'rev@test.local', password: 'bad' })).s, 403);
   const ok = await j('POST', '/api/auth/reviewer', { email: 'rev@test.local', password: 'pw-test-123' });
   assert.equal(ok.s, 200); assert.match(ok.j.link, /\/s\/[0-9a-f]{20,}$/); assert.equal(ok.j.role, 'مراجع');
-  assert.equal((await j('GET', ok.j.link.replace(U, '/api/shop'))).s, 200);
+  assert.equal((await j('GET', '/api/shop/' + ok.j.link.split('/s/')[1])).s, 200);
   const pub = (await j('GET', '/api/public')).j; assert.ok(!pub.shops.some((x) => /للمراجعة/.test(x.name)));
 });
 
