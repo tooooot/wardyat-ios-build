@@ -1,0 +1,47 @@
+{
+  "appId": "net.wardyat.laban",
+  "appName": "عروض لبن",
+  "webDir": "www",
+  "server": {
+    "url": "https://ardlaban.wardyat.net",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "ardlaban.wardyat.net"
+    ]
+  },
+  "android": {
+    "includePlugins": [
+      "@capacitor/app",
+      "@capacitor/push-notifications",
+      "@capgo/capacitor-social-login"
+    ]
+  },
+  "ios": {
+    "includePlugins": [
+      "@capacitor/app",
+      "@capacitor/push-notifications",
+      "@capgo/capacitor-social-login"
+    ],
+    "contentInset": "always",
+    "backgroundColor": "#fbf7f0"
+  },
+  "plugins": {
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "facebook": false,
+        "apple": true,
+        "twitter": false
+      }
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  },
+  "backgroundColor": "#fbf7f0",
+  "appendUserAgent": "LabanApp/1"
+}

@@ -1,0 +1,1 @@
+{"name": "laban", "private": true, "type": "module", "dependencies": {"@capacitor/android": "8.5.2", "@capacitor/ios": "8.5.2", "@capacitor/core": "8.5.2", "@capacitor/app": "8.1.2", "@capacitor/push-notifications": "8.1.3", "@capgo/capacitor-social-login": "8.5.19"}, "devDependencies": {"@capacitor/cli": "8.5.2"}}
