@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حذف البيانات — عروض لبن</title>
+<meta name="theme-color" content="#fbf7f0">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/app.css?v=22">
+<style>.doc{max-width:680px;margin:0 auto;padding:20px 16px 60px;line-height:1.9}.doc h1{font-size:26px}.doc h2{font-size:18px;margin-top:26px}.doc li{margin:4px 0}.doc a{color:var(--acc)}.doc input,.doc textarea{width:100%;box-sizing:border-box;margin:6px 0}#msg{margin-top:12px;font-weight:700}</style>
+</head>
+<body>
+<main class="doc">
+<h1>حذف بياناتي</h1>
+<p>يحذف هذا الإجراء كل ما نربطه بجهازك: المعرّف المجهول، المحلات المتابَعة، طلبات التجهيز المسبق، ورموز الإشعارات. لا يمكن التراجع عنه.</p>
+<p>إن كنت تستخدم التطبيق، افتحه من نفس الجهاز المتصفح ثم اضغط الزر أدناه.</p>
+<button class="btn danger big" id="go">احذف بياناتي نهائياً</button>
+<div id="msg"></div>
+<p class="mute">تفضّل الحذف عبر البريد؟ راسلنا على <a href="mailto:fffaafff@gmail.com">fffaafff@gmail.com</a> مع ذكر ما تريد حذفه (حساب الدخول أو بيانات محل).</p>
+<script>
+document.getElementById('go').onclick=function(){
+  if(!confirm('حذف نهائي لبياناتك على هذا الجهاز؟'))return;
+  var v='';try{v=localStorage.getItem('al_vid')||''}catch(e){}
+  fetch('/api/forget',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({vid:v})}).then(function(r){return r.json()}).then(function(j){
+    try{Object.keys(localStorage).forEach(function(k){localStorage.removeItem(k)})}catch(e){}
+    document.getElementById('msg').textContent=j.ok?'تم الحذف. سُجّل '+j.removed+' عنصراً محذوفاً.':(j.error||'تعذّر الحذف')}).catch(function(){document.getElementById('msg').textContent='تعذّر الاتصال'})};
+</script>
+<p class="mute" style="margin-top:30px"><a href="/">الرئيسية</a> · <a href="/privacy.html">الخصوصية</a> · <a href="/support.html">الدعم</a> · <a href="/delete.html">حذف بياناتي</a></p>
+</main>
+</body></html>

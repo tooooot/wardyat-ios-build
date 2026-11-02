@@ -1,0 +1,23 @@
+name: اختبارات عروض لبن (الخادم)
+
+# الاختبارات تعمل هنا لا على السيرفر. خادم حقيقي على قاعدة مؤقتة، بلا أسرار ولا نشر.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/ardlaban-server/**'
+      - '.github/workflows/ardlaban-tests.yml'
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/ardlaban-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>دخول الفريق — عروض لبن</title>
+<meta name="theme-color" content="#fbf7f0">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/app.css?v=23">
+<style>.box{max-width:460px;margin:0 auto;padding:22px 16px 60px}.sep{display:flex;align-items:center;gap:10px;color:var(--mute);margin:22px 0}.sep i{flex:1;height:1px;background:var(--line)}#msg{margin-top:12px;font-weight:700;min-height:24px}</style>
+</head>
+<body>
+<div class="box">
+  <h1 style="font-size:24px">دخول الفريق وأصحاب المحلات</h1>
+  <p class="mute">للمدير والموظفين: سجّل الدخول بحسابك. ولصاحب المحل: الصق رابط لوحتك الذي وصلك.</p>
+  <div id="last"></div>
+  <div id="gbtn" style="margin-top:14px"></div>
+  <button class="btn big" id="apple" style="margin-top:10px;background:#000;color:#fff;display:none"> الدخول بحساب Apple</button>
+  <div id="msg"></div>
+  <div class="sep"><i></i><span>أو</span><i></i></div>
+  <label>رابط لوحة محلك</label>
+  <input id="lnk" placeholder="الصق الرابط هنا" inputmode="url" dir="ltr">
+  <button class="btn big" id="go" style="margin-top:10px">افتح اللوحة</button>
+  <p class="mute" style="margin-top:20px"><a href="/">العودة إلى العروض</a></p>
+</div>
+<script src="/common.js?v=28"></script>
+<script>
+var GID='37245051104-4305md0d01paj5hb12pnmeaakvjueeg0.apps.googleusercontent.com',msg=document.getElementById('msg');
+function say(t,bad){msg.textContent=t;msg.style.color=bad?'var(--red)':'var(--grn)'}
+function okLink(u){try{var x=new URL(u,location.origin);return x.origin===location.origin&&/^\/(a|s)\/[\w-]{16,60}\/?$/.test(x.pathname)?x.pathname:null}catch(e){return null}}
+function openPanel(path){try{localStorage.setItem('al_panel',path)}catch(e){}location.href=path}
+try{var lp=localStorage.getItem('al_panel');if(lp&&okLink(lp)){var l=document.getElementById('last');l.appendChild(h('a',{class:'btn big',href:lp,text:'افتح لوحتي الأخيرة'}))}}catch(e){}
+document.getElementById('go').onclick=function(){var p=okLink(document.getElementById('lnk').value.trim());if(!p){say('الرابط غير صحيح. انسخه كما وصلك.',1);return}openPanel(p)};
+function finish(provider,idToken){say('جارٍ التحقق…');api('POST','/api/auth/'+provider,{id_token:idToken}).then(function(j){var p=okLink(j.link);if(p)openPanel(p);else say('تعذّر فتح اللوحة',1)}).catch(function(e){say(e.message,1)})}
+var C=window.Capacitor,NATIVE=!!(C&&C.isNativePlatform&&C.isNativePlatform()),PLAT=NATIVE?C.getPlatform():'web';
+function SL(){var p=C&&C.Plugins&&C.Plugins.SocialLogin;if(!p&&C&&C.registerPlugin){try{p=C.registerPlugin('SocialLogin')}catch(e){}}return p}
+if(NATIVE){
+  var b=h('button',{class:'btn big',style:'background:#fff;color:#1f2330;border:1px solid var(--line)',text:PLAT==='ios'?'':'الدخول بحساب Google'});
+  if(PLAT==='ios'){var a=document.getElementById('apple');a.style.display='';a.onclick=function(){var sl=SL();if(!sl){say('الإضافة غير متاحة',1);return}sl.initialize({apple:{}}).then(function(){return sl.login({provider:'apple',options:{scopes:['email','name']}})}).then(function(r){var t=r&&r.result&&(r.result.idToken||r.result.identityToken);if(!t)throw new Error('لم يصل رمز Apple');finish('apple',t)}).catch(function(e){say(e.message||'تعذّر الدخول',1)})}}
+  else{b.onclick=function(){var sl=SL();if(!sl){say('الإضافة غير متاحة',1);return}sl.initialize({google:{webClientId:GID}}).then(function(){return sl.login({provider:'google'})}).then(function(r){var t=r&&r.result&&r.result.idToken;if(!t)throw new Error('لم يصل رمز Google');finish('google',t)}).catch(function(e){say(e.message||'تعذّر الدخول',1)})};document.getElementById('gbtn').appendChild(b)}
+}else{
+  var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=function(){try{google.accounts.id.initialize({client_id:GID,callback:function(r){finish('google',r.credential)}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'ar',width:280})}catch(e){say('تعذّر تحميل زر Google',1)}};document.head.appendChild(s)}
+</script>
+</body>
+</html>
