@@ -75,6 +75,8 @@ def run_device(p, name, i):
         if errs: note += ' | ' + errs[0]
     except Exception as e:
         note = (note + ' | ' if note else '') + (type(e).__name__ + ': ' + str(e).splitlines()[0])[:160]
+        try: note += ' | الشاشة: ' + pg.evaluate("document.body.innerText").replace(chr(10), ' ')[:260] + ' | أخطاء: ' + ' ; '.join(errs + cons)[:200]
+        except Exception: pass
         try: pg.screenshot(path=f'{OUT}/{i:02d}_FAIL_{name.replace(" ", "_")}.png')
         except Exception: pass
     finally:
