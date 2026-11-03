@@ -58,7 +58,7 @@ def run_device(p, name, i):
         pg.locator('button', has_text='جاهز للتسميع').click()
         try: pg.wait_for_selector('.dock .mic', timeout=15000)
         except Exception:
-            note = 'الشاشة: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerText").replace(chr(10), ' ')[:100] + ' | html: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerHTML")[:300] + ' | أخطاء: ' + ' ; '.join(errs + cons)[:300]; raise; step('يظهر الميكروفون', True)
+            note = 'الشاشة: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerText").replace(chr(10), ' ')[:100] + ' | html: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerHTML")[:300] + ' | أخطاء: ' + ' ; '.join(errs + cons)[:300] + ' | start: ' + pg.evaluate("(async()=>{try{await Rec.recorder().start();return 'ok'}catch(e){return String(e&&e.stack||e).slice(0,200)}})()"); raise; step('يظهر الميكروفون', True)
         step('يظهر الميكروفون', True); pg.locator('.dock .mic').click(force=True); pg.wait_for_timeout(2000); pg.locator('.dock .mic').click(force=True)
         pg.wait_for_selector('text=أرسلتها لأبي (مع التسجيل)', timeout=15000); step('يُسجَّل الصوت فعلاً', True)
         pg.screenshot(path=f'{OUT}/{i:02d}_{name.replace(" ", "_").replace("(", "").replace(")", "")}.png')
