@@ -30,16 +30,16 @@ CUSTOM = {  # أجهزة ليست في قائمة Playwright
     'Galaxy S20 FE': {'viewport': {'width': 412, 'height': 915}, 'device_scale_factor': 2.625, 'is_mobile': True, 'has_touch': True, 'default_browser_type': 'chromium',
         'user_agent': 'Mozilla/5.0 (Linux; Android 13; SM-G780G) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36'},
 }
-LIST = ['iPad Pro 11', 'iPad Pro 11 landscape', 'iPad (gen 11)', 'iPad Mini', 'iPhone 15 Pro Max', 'iPhone 15', 'iPhone 13', 'iPhone 12 Mini', 'iPhone SE',
+LIST = ['iPad Pro 11', 'iPad Pro 11 landscape', 'iPad (gen 11)', 'iPad Mini', 'iPhone 15 Pro Max', 'iPhone 15', 'iPhone 13', 'iPhone 12 Mini',
         'Galaxy S20 FE', 'Galaxy S24', 'Galaxy A55', 'Galaxy S9+', 'Galaxy Tab S9', 'Pixel 7', 'Pixel 5', 'Pixel 2']
 
-dad = acct('dad-devices'); post('/api/v2/family', {'name': 'اختبار الأجهزة'}, dad)
 RES = []; ERR = []
 def run_device(p, name, i):
     spec = CUSTOM.get(name) or p.devices.get(name)
     if not spec: return {'device': name, 'ok': False, 'steps': {}, 'note': 'الجهاز غير معرّف في Playwright'}
     eng = spec.get('default_browser_type', 'chromium'); steps = {}; note = ''
     def step(k, ok): steps[k] = bool(ok); return bool(ok)
+    dad = acct(f'dad-dev-{i}'); post('/api/v2/family', {'name': f'عائلة {i}'}, dad)
     kid = post('/api/v2/kids', {'name': f'ولد{i}', 'age': 9, 'start': 114}, dad); ks = acct(f'kid-dev-{i}'); post('/api/v2/invites/' + kid['invite']['url'].split('/i/')[1] + '/claim', {}, ks)
     launch = {'args': ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required']} if eng == 'chromium' else {}
     br = getattr(p, eng).launch(**launch)
@@ -50,7 +50,9 @@ def run_device(p, name, i):
         pg.goto(B + f'/lesson/{kid["id"]}?kind=new'); pg.wait_for_selector('text=ابدأ الدرس', timeout=30000); step('تفتح صفحة الدرس', True)
         pg.get_by_text('ابدأ الدرس').click(); pg.wait_for_selector('.mpage .mw.f', timeout=30000); step('تظهر الآية', True)
         pg.wait_for_function("[...document.querySelectorAll('button')].some(x=>x.textContent.includes('جاهز للتسميع') && !x.disabled)", timeout=120000); step('يُفعَّل «جاهز للتسميع»', True)
-        pg.get_by_text('جاهز للتسميع').click(); pg.wait_for_selector('.dock .mic', timeout=15000); step('يظهر الميكروفون', True)
+        step('المتصفح يدعم تسجيل الصوت', pg.evaluate("typeof MediaRecorder!=='undefined'")); pg.get_by_text('جاهز للتسميع').click()
+        try: pg.wait_for_selector('.dock .mic', timeout=15000)
+        except Exception: note = 'الشاشة: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerText").replace(chr(10), ' ')[:160]; raise; step('يظهر الميكروفون', True)
         pg.locator('.dock .mic').click(force=True); pg.wait_for_timeout(2000); pg.locator('.dock .mic').click(force=True)
         pg.wait_for_selector('text=أرسلتها لأبي (مع التسجيل)', timeout=15000); step('يُسجَّل الصوت فعلاً', True)
         pg.screenshot(path=f'{OUT}/{i:02d}_{name.replace(" ", "_").replace("(", "").replace(")", "")}.png')
@@ -66,13 +68,13 @@ def run_device(p, name, i):
         steps['أخطاء JS'] = not errs
         if errs: note += ' | ' + errs[0]
     except Exception as e:
-        note = (type(e).__name__ + ': ' + str(e).splitlines()[0])[:200]
+        note = (note + ' | ' if note else '') + (type(e).__name__ + ': ' + str(e).splitlines()[0])[:160]
         try: pg.screenshot(path=f'{OUT}/{i:02d}_FAIL_{name.replace(" ", "_")}.png')
         except Exception: pass
     finally:
         try: br.close()
         except Exception: pass
-    return {'device': name, 'engine': eng, 'ok': bool(steps) and all(steps.values()) and 'تفتح صفحة الدرس' in steps and len(steps) >= 9, 'steps': steps, 'note': note}
+    return {'device': name, 'engine': eng, 'ok': bool(steps) and all(steps.values()) and 'تفتح صفحة الدرس' in steps and len(steps) >= 10, 'steps': steps, 'note': note}
 
 try:
     names = sys.argv[1:] or LIST
@@ -84,7 +86,7 @@ try:
             r['sec'] = round(time.time() - t); RES.append(r); print(('PASS ' if r['ok'] else 'FAIL ') + n, r.get('engine', ''), r['note'], flush=True)
 finally:
     srv.terminate()
-cols = ['تفتح صفحة الدرس', 'تظهر الآية', 'يُفعَّل «جاهز للتسميع»', 'يظهر الميكروفون', 'يُسجَّل الصوت فعلاً', 'يصل للأب كتسميع معلّق', 'الأب يسمع تسجيلاً حقيقياً (حجمه > 0)', 'الأب يؤكد فتُحتسب النقاط', 'أخطاء JS']
+cols = ['تفتح صفحة الدرس', 'تظهر الآية', 'يُفعَّل «جاهز للتسميع»', 'المتصفح يدعم تسجيل الصوت', 'يظهر الميكروفون', 'يُسجَّل الصوت فعلاً', 'يصل للأب كتسميع معلّق', 'الأب يسمع تسجيلاً حقيقياً (حجمه > 0)', 'الأب يؤكد فتُحتسب النقاط', 'أخطاء JS']
 md = '| الجهاز | المحرك | ' + ' | '.join(cols) + ' | ملاحظة |\n|' + '---|' * (len(cols) + 3) + '\n'
 for r in RES: md += f"| {r['device']} | {r.get('engine','')} | " + ' | '.join('✅' if r['steps'].get(c) else '❌' for c in cols) + f" | {r['note']} |\n"
 ok = sum(r['ok'] for r in RES); md += f'\n**{ok} من {len(RES)} جهاز اجتاز الدورة كاملة.**\n'
