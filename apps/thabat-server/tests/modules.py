@@ -20,9 +20,12 @@ BT, BK, BA = f'http://127.0.0.1:{PT}', f'http://127.0.0.1:{PK}', f'http://127.0.
 SECRET = secrets.token_hex(32)
 DT, DK, DA = tempfile.mkdtemp(), tempfile.mkdtemp(), tempfile.mkdtemp()
 open(os.path.join(DT, 'habit_secret'), 'w').write(SECRET)
-PROCS = []
+PROCS = []; LOGS = {}
+def srvlog(base):
+    try: f = LOGS[base]; f.flush(); f.seek(0); return f.read()[-300:].replace(chr(10), ' ')
+    except Exception: return ''
 def boot(args, env, base):
-    PROCS.append(subprocess.Popen(args, env={**os.environ, **env}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    LOGS[base] = open(tempfile.mktemp(), 'w+'); PROCS.append(subprocess.Popen(args, env={**os.environ, **env}, stdout=LOGS[base], stderr=subprocess.STDOUT))
     for _ in range(100):
         try: urllib.request.urlopen(base + '/', timeout=2); return
         except urllib.error.HTTPError: return
@@ -186,6 +189,9 @@ def run_device(p, name, idx):
             st = get(f'/api/v2/kids/{kid["id"]}/state', dad); sk = [x for x in st.get('skills', []) if x['habit'] == 'word']
             return sk and sk[0].get('recs')
         recs = until(word_rec, 40); step('كلماتي: تسجيل الولد وصل إلى حساب الأب', bool(recs))
+        if not recs:
+            sk = [x for x in get(f'/api/v2/kids/{kid["id"]}/state', dad).get('skills', []) if x['habit'] == 'word']
+            note.append('كلماتي بلا تسجيل: skill=' + json.dumps(sk[0].get('last') if sk else None, ensure_ascii=False)[:150] + ' | سجل كلماتي: ' + srvlog(BK))
         if recs:
             code, n, ct = raw(f'/api/v2/kids/{kid["id"]}/habit-rec?habit=word&rid={recs[0]["rid"]}', dad)
             step('كلماتي: الأب يسمع المقطع (حجم > 0)', code == 200 and n > 500); note.append(f'كلمة {n}B {ct}')
@@ -213,7 +219,7 @@ def run_device(p, name, idx):
             step('انطلاقة: الأب يسمع المقطع (حجم > 0)', code == 200 and n > 500); note.append(f'انطلاقة {n}B {ct}')
         else:
             sk = [x for x in get(f'/api/v2/kids/{kid["id"]}/state', dad).get('skills', []) if x['habit'] == 'read']
-            note.append('انطلاقة: لا تسجيل' + (' (الإنجاز وصل بلا صوت)' if sk and sk[0].get('last') else ' (ولا إنجاز)'))
+            note.append('انطلاقة: لا تسجيل' + (' (الإنجاز وصل بلا صوت)' if sk and sk[0].get('last') else ' (ولا إنجاز)') + ' | سجل: ' + srvlog(BA))
         if pg.locator('#tb').count():
             pg.locator('#tb').click(); pg.wait_for_timeout(1500)
         step('انطلاقة: العودة إلى ثبات داخل التطبيق (مضيف مسموح)', bool(back) and PROD['thabat'] in back[-1])
