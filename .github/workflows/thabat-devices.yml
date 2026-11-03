@@ -4,6 +4,11 @@ name: ثبات — اختبار كل الأجهزة
 # خادم حقيقي على قاعدة مؤقتة بحسابات اختبار؛ بلا أسرار ولا نشر. النتيجة جدول في ملخص التشغيل.
 on:
   workflow_dispatch:
+    inputs:
+      devices:
+        description: 'أسماء أجهزة (اختياري، مفصولة بـ ;)'
+        required: false
+        default: ''
   push:
     paths:
       - 'apps/thabat-server/**'
@@ -22,7 +27,9 @@ jobs:
         with:
           node-version: 22
       - run: pip install playwright && python -m playwright install --with-deps chromium webkit
-      - run: python3 tests/devices.py
+      - run: |
+          IFS=';' read -ra D <<< "${{ github.event.inputs.devices }}"
+          python3 tests/devices.py "${D[@]}"
       - if: always()
         uses: actions/upload-artifact@v4
         with:

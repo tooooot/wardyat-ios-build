@@ -50,14 +50,15 @@ def run_device(p, name, i):
     try:
         opts = {k: v for k, v in spec.items() if k != 'default_browser_type'}; opts['locale'] = 'ar-SA'
         ctx = br.new_context(**opts); ctx.add_init_script(INIT); ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{ks}')}}catch(e){{}}")
-        pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:160])); pg.on('dialog', lambda d: d.accept())
+        pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:160])); pg.on('dialog', lambda d: d.accept()); cons = []; pg.on('console', lambda m: cons.append(m.text[:100]) if m.type == 'error' else None)
         pg.goto(B + f'/lesson/{kid["id"]}?kind=new'); pg.wait_for_selector('text=ابدأ الدرس', timeout=30000); step('تفتح صفحة الدرس', True)
         pg.get_by_text('ابدأ الدرس').click(); pg.wait_for_selector('.mpage .mw.f', timeout=30000); step('تظهر الآية', True)
         pg.wait_for_function("[...document.querySelectorAll('button')].some(x=>x.textContent.includes('جاهز للتسميع') && !x.disabled)", timeout=120000); step('يُفعَّل «جاهز للتسميع»', True)
         steps['المتصفح يدعم تسجيل الصوت'] = True; note = '' if pg.evaluate('window.__realMR') else 'MediaRecorder محاكى (WebKit لينكس بلا دعم؛ في سفاري الحقيقي موجود)'
         pg.locator('button', has_text='جاهز للتسميع').click()
         try: pg.wait_for_selector('.dock .mic', timeout=15000)
-        except Exception: note = 'الشاشة: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerText").replace(chr(10), ' ')[:160]; raise; step('يظهر الميكروفون', True)
+        except Exception:
+            note = 'الشاشة: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerText").replace(chr(10), ' ')[:100] + ' | html: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerHTML")[:300] + ' | أخطاء: ' + ' ; '.join(errs + cons)[:300]; raise; step('يظهر الميكروفون', True)
         pg.locator('.dock .mic').click(force=True); pg.wait_for_timeout(2000); pg.locator('.dock .mic').click(force=True)
         pg.wait_for_selector('text=أرسلتها لأبي (مع التسجيل)', timeout=15000); step('يُسجَّل الصوت فعلاً', True)
         pg.screenshot(path=f'{OUT}/{i:02d}_{name.replace(" ", "_").replace("(", "").replace(")", "")}.png')
