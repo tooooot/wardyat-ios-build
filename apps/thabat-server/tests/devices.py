@@ -27,7 +27,7 @@ window.SpeechRecognition=undefined;window.webkitSpeechRecognition=undefined;
 try{if(!navigator.mediaDevices)Object.defineProperty(navigator,'mediaDevices',{value:{},configurable:true});navigator.mediaDevices.getUserMedia=async()=>{const AC=window.AudioContext||window.webkitAudioContext;const ac=(window.__ac=window.__ac||new AC());try{await ac.resume()}catch(e){}const o=ac.createOscillator(),d=ac.createMediaStreamDestination();o.connect(d);o.start();return d.stream}}catch(e){}"""
 INIT += """
 window.__realMR=typeof MediaRecorder!=='undefined';
-if(!window.__realMR){window.MediaRecorder=class{constructor(st,o){this.stream=st;this.mimeType='audio/mp4';this.state='inactive'}static isTypeSupported(t){return t==='audio/mp4'}
+if(!window.__realMR){navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[]});window.MediaRecorder=class{constructor(st,o){this.stream=st;this.mimeType='audio/mp4';this.state='inactive'}static isTypeSupported(t){return t==='audio/mp4'}
 start(){this.state='recording'}stop(){this.state='inactive';setTimeout(()=>{this.ondataavailable&&this.ondataavailable({data:new Blob([new Uint8Array(4000)],{type:'audio/mp4'})});this.onstop&&this.onstop()},50)}}}"""
 
 CUSTOM = {  # أجهزة ليست في قائمة Playwright
