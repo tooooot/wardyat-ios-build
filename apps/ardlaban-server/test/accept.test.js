@@ -93,3 +93,12 @@ test('حذف الحساب: بلا نواة 503، وطلب الحذف يتحقق 
   assert.equal((await j('POST', '/api/account/request', { email: 'غلط' })).s, 400);
   assert.equal((await j('POST', '/api/account/request', { email: 'a@b.co', kind: 'محل وبياناته' })).s, 200);
 });
+
+test('الأدوار: الدعوة وطلب الصفة بلا نواة 503، وقائمة الطلبات للمدير فقط', async () => {
+  assert.equal((await j('POST', '/api/join', { token: 'x', provider: 'google', id_token: 'x' })).s, 503);
+  assert.equal((await j('POST', '/api/role/request', { provider: 'google', id_token: 'x', kind: 'marketer' })).s, 503);
+  assert.equal((await j('POST', '/api/auth/google', { id_token: 'x' })).s, 503);
+  const r = await j('GET', `/api/a/${ADMIN}/role-requests`);
+  assert.equal(r.s, 200); assert.ok(Array.isArray(r.j.requests));
+  assert.notEqual((await j('GET', `/api/a/${'B'.repeat(32)}/role-requests`)).s, 200);
+});

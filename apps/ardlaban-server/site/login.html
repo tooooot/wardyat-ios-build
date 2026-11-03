@@ -4,59 +4,84 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>دخول الفريق — عروض لبن</title>
+<title>تسجيل الدخول — عروض لبن</title>
 <meta name="theme-color" content="#fbf7f0">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="/app.css?v=29">
-<style>.box{max-width:460px;margin:0 auto;padding:22px 16px 60px}.sep{display:flex;align-items:center;gap:10px;color:var(--mute);margin:22px 0}.sep i{flex:1;height:1px;background:var(--line)}#msg{margin-top:12px;font-weight:700;min-height:24px}</style>
+<style>.box{max-width:460px;margin:0 auto;padding:22px 16px 60px}.sep{display:flex;align-items:center;gap:10px;color:var(--mute);margin:22px 0}.sep i{flex:1;height:1px;background:var(--line)}.pick{display:flex;align-items:center;gap:12px;width:100%;text-align:start;margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);font:inherit;color:inherit;cursor:pointer}.pick b{display:block}.pick span.mute{font-size:13px}.pick .ic{font-size:26px}#msg{margin-top:12px;font-weight:700;min-height:24px}</style>
 </head>
 <body>
 <div class="box">
-  <div style="text-align:center;margin-bottom:6px"><img src="/icon.svg" alt="" width="64" height="64" style="border-radius:16px"></div>
-  <h1 style="font-size:24px;text-align:center;margin:6px 0">تسجيل الدخول</h1>
-  <p class="mute" style="text-align:center;margin-top:0">إلى لوحة عروض لبن. تصفّح العروض لا يحتاج حساباً.</p>
-  <div id="last"></div>
-  <div id="gbtn" style="margin-top:14px;display:flex;justify-content:center"></div>
-  <button class="btn big" id="apple" style="margin-top:10px;background:#000;color:#fff;display:none"> الدخول بحساب Apple</button>
-  <div id="msg" role="status"></div>
-  <div class="sep"><i></i><span>أو</span><i></i></div>
-  <div class="card" style="padding:14px">
-    <div style="font-weight:800">عندي رابط لوحة محلي</div>
-    <div class="mute" style="font-size:13px;margin:2px 0 8px">وصلك الرابط من الإدارة. الصقه هنا أو افتحه مباشرة من الرسالة.</div>
-    <input id="lnk" placeholder="الصق الرابط هنا" inputmode="url" dir="ltr">
-    <button class="btn big" id="go" style="margin-top:10px">افتح اللوحة</button>
+  <div style="text-align:center;margin-bottom:6px"><img id="lg" src="/icon.svg" alt="" width="64" height="64" style="border-radius:16px"></div>
+  <div id="v1">
+    <h1 style="font-size:24px;text-align:center;margin:6px 0">أهلاً بك في عروض لبن</h1>
+    <p class="mute" style="text-align:center;margin-top:0">سجّل دخولك لتحفظ المحلات التي تتابعها، أو لتدير محلك.</p>
+    <div id="gbtn" style="margin-top:14px;display:flex;justify-content:center"></div>
+    <button class="btn big" id="apple" style="margin-top:10px;background:#000;color:#fff;display:none"> المتابعة بحساب Apple</button>
+    <div id="msg" role="status"></div>
+    <p style="text-align:center;margin-top:18px"><a href="/" id="skip">تخطّي وتصفّح العروض</a></p>
+    <form id="rv" style="display:none;margin-top:18px" class="card" onsubmit="return false">
+      <div style="font-weight:800">دخول المراجعة</div>
+      <input id="rem" type="email" placeholder="البريد" dir="ltr" autocomplete="username" style="margin-top:8px">
+      <input id="rpw" type="password" placeholder="كلمة السر" dir="ltr" autocomplete="current-password" style="margin-top:8px">
+      <button class="btn big" id="rgo" style="margin-top:10px">دخول</button>
+    </form>
   </div>
-  <details class="card" style="padding:14px;margin-top:12px" id="rv">
-    <summary style="font-weight:800;cursor:pointer">دخول المراجعين</summary>
-    <div class="mute" style="font-size:13px;margin:6px 0">لمراجعي المتاجر فقط. يفتح لوحة محل تجريبي ببيانات اختبار.</div>
-    <input id="rem" type="email" placeholder="البريد" dir="ltr" autocomplete="username">
-    <input id="rpw" type="password" placeholder="كلمة السر" dir="ltr" autocomplete="current-password" style="margin-top:8px">
-    <button class="btn big" id="rgo" style="margin-top:10px">دخول المراجعة</button>
-  </details>
-  <p class="mute" style="margin-top:20px;text-align:center"><a href="/">العودة إلى العروض</a> · <a href="/support.html">الدعم</a> · <a href="/delete.html">حذف حسابي</a></p>
+  <div id="v2" style="display:none"></div>
+  <p class="mute" style="margin-top:24px;text-align:center;font-size:13px"><a href="/support.html">الدعم</a> · <a href="/privacy.html">الخصوصية</a></p>
 </div>
-<script src="/common.js?v=29"></script>
+<script src="/common.js?v=35"></script>
 <script>
-var GID='37245051104-4305md0d01paj5hb12pnmeaakvjueeg0.apps.googleusercontent.com',msg=document.getElementById('msg');
-function say(t,bad){msg.textContent=t;msg.style.color=bad?'var(--red)':'var(--grn)'}
-function okLink(u){try{var x=new URL(u,location.origin);return x.origin===location.origin&&/^\/(a|s)\/[\w-]{16,60}\/?$/.test(x.pathname)?x.pathname:null}catch(e){return null}}
-function openPanel(path){try{localStorage.setItem('al_panel',path)}catch(e){}location.href=path}
-try{var lp=localStorage.getItem('al_panel');if(lp&&okLink(lp)){var l=document.getElementById('last');l.appendChild(h('a',{class:'btn big',href:lp,text:'افتح لوحتي الأخيرة'}))}}catch(e){}
-document.getElementById('go').onclick=function(){var p=okLink(document.getElementById('lnk').value.trim());if(!p){say('الرابط غير صحيح. انسخه كما وصلك.',1);return}openPanel(p)};
-function saveAcct(j,p){try{localStorage.setItem('al_acct',JSON.stringify({email:j.email,name:j.name,role:j.role,path:p}))}catch(e){}}
-function finish(provider,idToken){say('جارٍ التحقق…');api('POST','/api/auth/'+provider,{id_token:idToken}).then(function(j){var p=okLink(j.link);if(p){saveAcct(j,p);openPanel(p)}else say('تعذّر فتح اللوحة',1)}).catch(function(e){say(/غير مضاف/.test(e.message)?'هذا الحساب غير مرتبط بلوحة. اطلب من المدير إضافة بريدك، أو راسلنا من صفحة الدعم.':e.message,1)})}
-document.getElementById('rgo').onclick=function(){var em=document.getElementById('rem').value.trim(),pw=document.getElementById('rpw').value;if(!em||!pw){say('اكتب البريد وكلمة السر',1);return}say('جارٍ التحقق…');api('POST','/api/auth/reviewer',{email:em,password:pw}).then(function(j){var p=okLink(j.link);if(p){saveAcct(j,p);openPanel(p)}else say('تعذّر فتح اللوحة',1)}).catch(function(e){say(e.message,1)})};
-if(location.hash==='#review')document.getElementById('rv').open=true;
-setTimeout(function(){var g=document.getElementById('gbtn');if(!NATIVE&&!g.children.length)say('تعذّر تحميل زر Google. استخدم رابط لوحتك أو راسلنا من صفحة الدعم.',1)},5000);
+var GID='37245051104-4305md0d01paj5hb12pnmeaakvjueeg0.apps.googleusercontent.com',msg=document.getElementById('msg'),SESS=null,V1=document.getElementById('v1'),V2=document.getElementById('v2');
 var C=window.Capacitor,NATIVE=!!(C&&C.isNativePlatform&&C.isNativePlatform()),PLAT=NATIVE?C.getPlatform():'web';
+function say(t,bad){msg.textContent=t;msg.style.color=bad?'var(--red)':'var(--grn)'}
+function lj(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function sj(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function friendly(e,prov){var m=String((e&&e.message)||e||'');try{console.warn('login',m)}catch(x){}
+  if(/cancel|dismiss|12501|\[12\]|\[10\]/i.test(m)&&!/\[16\]/.test(m))return '';
+  if(/\[16\]|reauth|credential|no credential/i.test(m))return 'تعذّر الدخول بـ '+(prov==='apple'?'Apple':'Google')+' على هذا الجهاز. تأكد من وجود حساب مضاف في الجهاز ثم أعد المحاولة، أو راسلنا من صفحة الدعم.';
+  if(/network|timeout|fetch/i.test(m))return 'تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+  return m&&m.length<80&&/[\u0600-\u06FF]/.test(m)?m:'تعذّر تسجيل الدخول. أعد المحاولة بعد قليل.'}
+function go(u){location.href=u}
+function pathOf(l){try{var x=new URL(l,location.origin);return x.origin===location.origin?x.pathname:'/'}catch(e){return '/'}}
+function save(j,act){var r=(j.roles||[]).map(function(x){return {kind:x.kind,label:x.label,name:x.name,path:pathOf(x.link)}});sj('al_acct',{email:j.email,name:j.name,role:(act&&act.label)||j.role||'عميل',roles:r,path:act&&act.kind!=='customer'?pathOf(act.link):null});if(act&&act.kind!=='customer')try{localStorage.setItem('al_panel',pathOf(act.link))}catch(e){}}
+function enter(j,act){save(j,act);go(act.kind==='customer'?'/':pathOf(act.link))}
+function after(j){
+  if(j.follows){var f=lj('al_fav',[]);j.follows.forEach(function(i){if(f.indexOf(i)<0)f.push(i)});sj('al_fav',f)}
+  var staffRoles=(j.roles||[]).filter(function(x){return x.kind!=='customer'}),cust=(j.roles||[]).filter(function(x){return x.kind==='customer'})[0]||{kind:'customer',label:'عميل',link:'/'};
+  if(staffRoles.length===1&&!j.keepChoose)return enter(j,staffRoles[0]);
+  if(staffRoles.length>1)return chooser(j,staffRoles,cust);
+  save(j,cust);if(lj('al_role_done',0))return go('/');
+  chooser(j,[],cust)}
+function pickBtn(ic,t,sub,fn){var b=h('button',{class:'pick',onclick:fn},[h('span',{class:'ic',text:ic}),h('span',{class:'grow'},[h('b',{text:t}),h('span',{class:'mute',text:sub})])]);return b}
+function chooser(j,roles,cust){
+  V1.style.display='none';V2.style.display='';var w=[h('h1',{style:'font-size:22px;text-align:center;margin:6px 0',text:roles.length?'ادخل بصفتك':'ما صفتك؟'}),h('p',{class:'mute',style:'text-align:center;margin:0',dir:'ltr',text:j.email})];
+  roles.forEach(function(r){w.push(pickBtn(r.kind==='shop'?'🏪':r.kind==='admin'?'👑':'🧰',r.label,r.kind==='shop'?'لوحة المحل وعروضه':'لوحة الإدارة',function(){enter(j,r)}))});
+  w.push(pickBtn('🛍️','عميل',roles.length?'تصفّح العروض':'أتصفّح العروض وأتابع المحلات',function(){sj('al_role_done',1);enter(j,cust)}));
+  if(!roles.some(function(r){return r.kind==='shop'}))w.push(pickBtn('🏪','أنا صاحب محل','اختر محلك ونراجع طلبك',function(){reqShop(j)}));
+  if(!roles.some(function(r){return r.kind==='staff'||r.kind==='admin'}))w.push(pickBtn('📣','أنا مسوّق','أطلب الانضمام إلى فريق التسويق',function(){reqRole(j,'marketer')}));
+  w.push(h('p',{class:'mute',style:'text-align:center;font-size:13px;margin-top:16px',text:'وصلتك دعوة برابط؟ افتح الرابط من رسالتك وسيربط حسابك مباشرة.'}));
+  V2.replaceChildren.apply(V2,w)}
+function sendReq(j,kind,sid,note,done){var t=SESS;api('POST','/api/role/request',{provider:t.p,id_token:t.t,kind:kind,shop_id:sid,note:note}).then(function(r){done(r.already?'محلك مرتبط بحسابك أصلاً. أعد الدخول لتراه.':'أُرسل طلبك. سنراجعه ونُعلمك عند اعتماده، وتدخل بعدها من هذه الشاشة نفسها.')}).catch(function(e){done(e.message||'تعذّر إرسال الطلب',1)})}
+function reqRole(j,kind){V2.replaceChildren(h('h1',{style:'font-size:22px;text-align:center;margin:6px 0',text:'طلب الانضمام للتسويق'}),h('p',{class:'mute',style:'text-align:center',text:'سيراجع المدير طلبك. أضف سطراً عنك إن شئت.'}));var n=h('input',{placeholder:'ملاحظة (اختياري)'}),st=h('div',{id:'rs',style:'margin-top:10px;font-weight:700'}),b=h('button',{class:'btn big',style:'margin-top:10px',text:'أرسل الطلب',onclick:function(){b.disabled=true;sendReq(j,kind,null,n.value,function(t,bad){st.textContent=t;st.style.color=bad?'var(--red)':'var(--grn)';if(bad)b.disabled=false})}});V2.append(n,b,st,h('button',{class:'btn sec big',style:'margin-top:10px',text:'رجوع',onclick:function(){chooser(j,[],{kind:'customer',label:'عميل',link:'/'})}}))}
+function reqShop(j){V2.replaceChildren(h('h1',{style:'font-size:22px;text-align:center;margin:6px 0',text:'اختر محلك'}));var q=h('input',{placeholder:'ابحث باسم المحل'}),list=h('div',{style:'margin-top:8px;max-height:46vh;overflow:auto'}),st=h('div',{style:'margin-top:10px;font-weight:700'});V2.append(q,list,st,h('button',{class:'btn sec big',style:'margin-top:10px',text:'رجوع',onclick:function(){chooser(j,[],{kind:'customer',label:'عميل',link:'/'})}}));
+  api('GET','/api/public').then(function(d){var shops=d.shops||[];function draw(){var t=q.value.trim(),a=shops.filter(function(x){return !t||x.name.indexOf(t)>=0}).slice(0,40);list.replaceChildren.apply(list,a.map(function(x){return h('button',{class:'pick',style:'margin-top:6px',onclick:function(){if(!confirm('إرسال طلب إدارة «'+x.name+'»؟'))return;sendReq(j,'shop',x.id,'',function(t,bad){st.textContent=t;st.style.color=bad?'var(--red)':'var(--grn)'})}},[h('b',{text:x.name})])}))}q.oninput=draw;draw()}).catch(function(){st.textContent='تعذّر تحميل قائمة المحلات'})}
+function finish(provider,idToken){say('جارٍ التحقق…');SESS={p:provider,t:idToken};
+  var v=vid(),favs=lj('al_fav',[]);
+  api('POST','/api/follows',{vid:v,shop_ids:favs}).catch(function(){}).then(function(){return api('POST','/api/auth/'+provider,{id_token:idToken,vid:v})}).then(function(j){say('');after(j)}).catch(function(e){say(friendly(e,provider)||'',1)})}
+document.getElementById('rgo').onclick=function(){var em=document.getElementById('rem').value.trim(),pw=document.getElementById('rpw').value;if(!em||!pw){say('اكتب البريد وكلمة السر',1);return}say('جارٍ التحقق…');api('POST','/api/auth/reviewer',{email:em,password:pw}).then(function(j){var r={kind:'shop',label:'محل: '+j.name,name:j.name,link:j.link};j.roles=[r];enter(j,r)}).catch(function(e){say(e.message,1)})};
+function showRv(){var f=document.getElementById('rv');f.style.display='';document.getElementById('rem').focus()}
+if(location.hash==='#review')showRv();
+(function(){var n=0,t=0;document.getElementById('lg').onclick=function(){var k=Date.now();n=k-t<1500?n+1:1;t=k;if(n>=5)showRv()}})();
+setTimeout(function(){var g=document.getElementById('gbtn');if(!NATIVE&&!g.children.length)say('تعذّر تحميل زر Google. تحقق من الاتصال ثم أعد تحميل الصفحة.',1)},5000);
 function SL(){var p=C&&C.Plugins&&C.Plugins.SocialLogin;if(!p&&C&&C.registerPlugin){try{p=C.registerPlugin('SocialLogin')}catch(e){}}return p}
+function nativeLogin(prov){var sl=SL();if(!sl){say('الإضافة غير متاحة',1);return}var o=prov==='apple'?{apple:{}}:{google:{webClientId:GID}};sl.initialize(o).then(function(){return sl.login(prov==='apple'?{provider:'apple',options:{scopes:['email','name']}}:{provider:'google'})}).then(function(r){var t=r&&r.result&&(r.result.idToken||r.result.identityToken);if(!t)throw new Error('لم يصل رمز الدخول');finish(prov,t)}).catch(function(e){var m=friendly(e,prov);if(m)say(m,1)})}
 if(NATIVE){
-  var b=h('button',{class:'btn big',style:'background:#fff;color:#1f2330;border:1px solid var(--line)',text:PLAT==='ios'?'':'الدخول بحساب Google'});
-  if(PLAT==='ios'){var a=document.getElementById('apple');a.style.display='';a.onclick=function(){var sl=SL();if(!sl){say('الإضافة غير متاحة',1);return}sl.initialize({apple:{}}).then(function(){return sl.login({provider:'apple',options:{scopes:['email','name']}})}).then(function(r){var t=r&&r.result&&(r.result.idToken||r.result.identityToken);if(!t)throw new Error('لم يصل رمز Apple');finish('apple',t)}).catch(function(e){say(e.message||'تعذّر الدخول',1)})}}
-  else{b.onclick=function(){var sl=SL();if(!sl){say('الإضافة غير متاحة',1);return}sl.initialize({google:{webClientId:GID}}).then(function(){return sl.login({provider:'google'})}).then(function(r){var t=r&&r.result&&r.result.idToken;if(!t)throw new Error('لم يصل رمز Google');finish('google',t)}).catch(function(e){say(e.message||'تعذّر الدخول',1)})};document.getElementById('gbtn').appendChild(b)}
+  var gb=h('button',{class:'btn big',style:'background:#fff;color:#1f2330;border:1px solid var(--line)',text:'المتابعة بحساب Google',onclick:function(){nativeLogin('google')}});document.getElementById('gbtn').appendChild(gb);
+  if(PLAT==='ios'){var a=document.getElementById('apple');a.style.display='';a.onclick=function(){nativeLogin('apple')}}
 }else{
-  var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=function(){try{google.accounts.id.initialize({client_id:GID,callback:function(r){finish('google',r.credential)}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'ar',width:280})}catch(e){say('تعذّر تحميل زر Google',1)}};document.head.appendChild(s)}
+  var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=function(){try{google.accounts.id.initialize({client_id:GID,callback:function(r){finish('google',r.credential)}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'outline',size:'large',text:'continue_with',locale:'ar',width:280})}catch(e){say('تعذّر تحميل زر Google',1)}};document.head.appendChild(sc)}
 </script>
 </body>
 </html>
