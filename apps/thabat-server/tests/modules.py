@@ -174,7 +174,11 @@ def run_device(p, name, idx):
         pg.goto(BT + '/app'); pg.wait_for_selector('#hb-word button', timeout=40000)
         pg.locator('#hb-word button').first.click(); pg.wait_for_url(BK + '/**', timeout=30000)
         step('كلماتي: تفتح داخل التطبيق (نفس النافذة)', pg.url.startswith(BK) and not popups)
-        ok = drive_kalimati(pg); pg.screenshot(path=f'{OUT}/{idx:02d}_{tag}_word.png')
+        ok = drive_kalimati(pg)
+        if not ok:
+            try: note.append('كلماتي توقف: ' + json.dumps(pg.evaluate(KST), ensure_ascii=False) + ' مراحل=' + json.dumps(STAGES_K) + ' شاشة=' + pg.evaluate("document.body.innerText").replace(chr(10), ' ')[:160])
+            except Exception as e: note.append('تشخيص كلماتي فشل ' + str(e)[:60])
+        pg.screenshot(path=f'{OUT}/{idx:02d}_{tag}_word.png')
         step('كلماتي: كل المراحل حتى النهاية', ok)
         step('كلماتي: مرحلة تسجيل الصوت (s8) جرت', STAGES_K.get('s8', 0) > 0)
         step('كلماتي: زر العودة إلى ثبات ظاهر', pg.locator('#tb').count() > 0)
@@ -193,7 +197,11 @@ def run_device(p, name, idx):
         back.clear(); pg.goto(BT + '/app'); pg.wait_for_selector('#hb-read button', timeout=40000)
         pg.locator('#hb-read button').first.click(); pg.wait_for_url(BA + '/**', timeout=30000)
         step('انطلاقة: تفتح داخل التطبيق (نفس النافذة)', pg.url.startswith(BA) and not popups)
-        reads = drive_talaqa_with_setup(pg); pg.screenshot(path=f'{OUT}/{idx:02d}_{tag}_read.png')
+        reads = drive_talaqa_with_setup(pg)
+        if reads < 4 or not pg.locator('#tb').count():
+            try: note.append(f'انطلاقة توقف: قراءات={reads} شاشة=' + pg.evaluate("document.body.innerText").replace(chr(10), ' ')[:200] + ' | ids=' + ','.join(pg.evaluate("[...document.querySelectorAll('[id]')].map(e=>e.id).slice(0,25)")))
+            except Exception as e: note.append('تشخيص انطلاقة فشل ' + str(e)[:60])
+        pg.screenshot(path=f'{OUT}/{idx:02d}_{tag}_read.png')
         step('انطلاقة: القراءات كلها حتى شاشة النتيجة', reads >= 4)
         step('انطلاقة: زر العودة إلى ثبات ظاهر', pg.locator('#tb').count() > 0)
         def read_rec():

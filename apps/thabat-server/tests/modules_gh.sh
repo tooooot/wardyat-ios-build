@@ -18,7 +18,7 @@ WF=thabat-modules.yml
 PREV=$(api "https://api.github.com/repos/$REPO/actions/workflows/$WF/runs?per_page=1" | python3 -c "import json,sys;r=json.load(sys.stdin).get('workflow_runs',[]);print(r[0]['id'] if r else 0)")
 sleep 5; api -X POST https://api.github.com/repos/$REPO/actions/workflows/$WF/dispatches -d "{\"ref\":\"main\",\"inputs\":{\"devices\":\"$DEV\"}}"
 sleep 15
-for i in $(seq 1 50); do
+for i in $(seq 1 90); do
  api "https://api.github.com/repos/$REPO/actions/workflows/$WF/runs?per_page=1" | python3 -c "import json,sys;r=json.load(sys.stdin)['workflow_runs'][0];print(r['id'],r['status'],r['conclusion'])" > /tmp/mr.txt
  grep -q completed /tmp/mr.txt && ! grep -q "^$PREV " /tmp/mr.txt && break; sleep 25; done
 cat /tmp/mr.txt; RID=$(cut -d' ' -f1 /tmp/mr.txt)
