@@ -75,6 +75,8 @@ def run_device(p, name, i):
         if errs: note += ' | ' + errs[0]
     except Exception as e:
         note = (note + ' | ' if note else '') + (type(e).__name__ + ': ' + str(e).splitlines()[0])[:160]
+        try: note = 'start=' + pg.evaluate("(async()=>{try{await Rec.recorder().start();return 'ok'}catch(e){return String(e&&e.stack||e).slice(0,160)}})()") + ' | ' + note
+        except Exception: pass
         try: note += ' | الشاشة: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerText").replace(chr(10), ' ')[:200] + ' | mic: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerHTML")[:350] + ' | أخطاء: ' + ' ; '.join(errs + cons)[:200]
         except Exception: pass
         try: pg.screenshot(path=f'{OUT}/{i:02d}_FAIL_{name.replace(" ", "_")}.png')
