@@ -133,3 +133,13 @@ a.menu-row{text-decoration:none;color:var(--ink)}
 .statebar{position:relative}
 .statebar-in .sbtn{flex:none;white-space:nowrap}
 .statebar-in .sbtn,.sbtn.loc{width:auto;padding:8px 12px;flex:none}
+
+/* v30: أهداف لمس ≥44px (Apple HIG) */
+.chip{min-height:44px;display:inline-flex;align-items:center}
+.btn.sm{min-height:44px}
+.sbtn{min-height:44px}
+.iconbtn{width:44px;height:44px}
+.iconbtn.wide{width:auto;padding:0 12px;font-size:13px;font-weight:700;gap:4px;white-space:nowrap}
+.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}
+.leaflet-touch .leaflet-control-zoom-in,.leaflet-touch .leaflet-control-zoom-out{font-size:24px}
+@media(min-width:768px){body.idx .wrap{max-width:1040px}body.idx .statebar-in{max-width:1040px}}

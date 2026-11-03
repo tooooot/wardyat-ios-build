@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f26a21">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="/app.css?v=29">
+<link rel="stylesheet" href="/app.css?v=30">
 <style>
 .offer{position:relative}
 .offer .t{font-size:19px;font-weight:800;margin:6px 0 2px}
@@ -17,13 +17,13 @@
 .timer.soon{color:var(--red)}
 .soonrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
 .soonrow .card{flex:none;width:158px;margin:6px 0}
-.ogrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:560px;margin-inline:auto}
+.ogrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:560px;margin-inline:auto}@media(min-width:768px){.ogrid:not(.list){grid-template-columns:repeat(3,1fr);max-width:1000px;gap:14px}}@media(min-width:1100px){.ogrid:not(.list){grid-template-columns:repeat(4,1fr)}}
 .ogrid.list{grid-template-columns:1fr;gap:6px}
 .ogrid .card.span2{grid-column:1/-1}
 .cta{position:sticky;bottom:calc(-28px - env(safe-area-inset-bottom));background:var(--card);padding:10px 0 calc(24px + env(safe-area-inset-bottom));margin-bottom:calc(-28px - env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .hb{width:40px;height:40px;font-size:18px;flex:none}.hb.on{background:var(--acc);color:#fff}
 .ocard:active{transform:scale(.985);transition:transform .08s}
-.vtog{display:flex;gap:6px;justify-content:flex-end;margin:10px 0 0;max-width:560px;margin-inline:auto}.vtog button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.vtog button.on{background:var(--ink);color:var(--bg)}
+.vtog{display:flex;gap:6px;justify-content:flex-end;margin:10px 0 0;max-width:min(100%,1000px);margin-inline:auto}.vtog button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.vtog button.on{background:var(--ink);color:var(--bg)}
 .orow{display:flex;gap:10px;align-items:center}.orow .media{width:84px;flex:none}.orow .rt{min-width:0}.orow .rn{font-size:12px;font-weight:700;color:var(--mute)}.orow .ro{font-weight:800;line-height:1.3}
 .ogrid .card{margin:0;padding:0;min-width:0;background:none;border:0;box-shadow:none}
 .ogrid .why{font-size:12px;padding:3px 4px 0;line-height:1.3}
@@ -59,12 +59,12 @@
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Noto+Kufi+Arabic:wght@400;700&family=Baloo+Bhaijaan+2:wght@400;800&family=Changa:wght@400;800&family=Amiri:wght@400;700&family=Cairo:wght@400;700;900&family=Readex+Pro:wght@400;600&family=Lalezar&family=Mada:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Reem+Kufi:wght@400;700&family=Almarai:wght@400;700;800&family=Lemonada:wght@400;700&display=swap">
 </head>
-<body>
+<body class="idx">
 <div id="bar"></div>
 <main class="wrap" id="main"></main>
 <nav class="nav" id="nav"></nav>
-<script src="/common.js?v=36"></script>
-<script src="/posters.js?v=11"></script>
+<script src="/common.js?v=37"></script>
+<script src="/posters.js?v=12"></script>
 <script>
 var S=null,tab='offers',cat='all',pin=null,map=null,V=vid();
 var qs=new URLSearchParams(location.search),SRC=qs.get('src')==='door'?'door':(qs.get('src')?'link':'');
@@ -272,7 +272,7 @@ function viewMap(){
     var pts=[];S.shops.forEach(function(s){if(s.lat==null||!(s.has_offer||s.joined))return;var offs=S.offers.filter(function(o){return o.shop.id===s.id});
       var mk=L.marker([s.lat,s.lng],{icon:mkPin(offs.length?'#f26a21':(s.joined?'#0f7a5a':'#9aa3b2'))});grp.addLayer(mk);pts.push([s.lat,s.lng]);
       var d=document.createElement('div');d.style.minWidth='180px';var b=document.createElement('b');b.textContent=s.name;d.appendChild(b);
-      offs.slice(0,3).forEach(function(o){var bt=document.createElement('button');bt.className='btn sm';bt.style.cssText='display:block;width:100%;margin-top:6px;text-align:start;justify-content:flex-start;min-height:36px';bt.textContent='🔥 '+o.title+' ›';bt.onclick=function(){map.closePopup();openOffer(o)};d.appendChild(bt)});
+      offs.slice(0,3).forEach(function(o){var bt=document.createElement('button');bt.className='btn sm';bt.style.cssText='display:block;width:100%;margin-top:6px;text-align:start;justify-content:flex-start;min-height:44px';bt.textContent='🔥 '+o.title+' ›';bt.onclick=function(){map.closePopup();openOffer(o)};d.appendChild(bt)});
       if(!offs.length){var p=document.createElement('div');p.textContent='لا عروض الآن';d.appendChild(p)}
       mk.bindPopup(d)});
     if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:16});
@@ -308,7 +308,7 @@ function menuSheet(){var a0=lj('al_acct',null),n=[h('button',{class:'menu-row',s
   if(!(a0&&a0.email))n.push(h('a',{class:'btn sec big',style:'margin-top:10px',href:'/login.html',text:'🔑 دخول الفريق وأصحاب المحلات'}));sheet('القائمة',n)}
 function render(){
   var psh=profileId?S.shops.filter(function(x){return x.id===profileId})[0]:null;
-  $('#bar').replaceChildren.apply($('#bar'),[appbar(h('span',{},['🔥 عروض']),'حيّ لبن',(tab==='offers'?[h('button',{class:'iconbtn hb'+(favOnly?' on':''),title:'مفضلتي','aria-label':'مفضلتي',text:favOnly?'❤':'♡',onclick:function(){favOnly=!favOnly;render()}}),h('button',{class:'iconbtn hb'+(POS?' on':''),title:'الأقرب إليك','aria-label':'الأقرب إليك',text:'📍',onclick:posFlow}),h('button',{class:'iconbtn hb',title:VIEW==='list'?'عرض عمودين':'عرض قائمة','aria-label':'تبديل طريقة العرض',text:VIEW==='list'?'▦':'☰',onclick:function(){VIEW=VIEW==='list'?'grid':'list';try{localStorage.setItem('al_view',VIEW)}catch(e){}render()}})]:[]).concat([h('button',{class:'iconbtn',title:'القائمة',onclick:menuSheet},[icon('more')])])),(!profileId&&tab==='offers')?stateBar():null].filter(Boolean));
+  $('#bar').replaceChildren.apply($('#bar'),[appbar(h('span',{},['🔥 عروض']),'حيّ لبن',(tab==='offers'?[h('button',{class:'iconbtn hb'+(favOnly?' on':''),title:'مفضلتي','aria-label':'مفضلتي',text:favOnly?'❤':'♡',onclick:function(){favOnly=!favOnly;render()}}),h('button',{class:'iconbtn wide hb'+(POS?' on':''),title:'الأقرب إليك','aria-label':'الأقرب إليك',text:'📍 الأقرب',onclick:posFlow}),h('button',{class:'iconbtn hb',title:VIEW==='list'?'عرض عمودين':'عرض قائمة','aria-label':'تبديل طريقة العرض',text:VIEW==='list'?'▦':'☰',onclick:function(){VIEW=VIEW==='list'?'grid':'list';try{localStorage.setItem('al_view',VIEW)}catch(e){}render()}})]:[]).concat([h('button',{class:'iconbtn',title:'القائمة',onclick:menuSheet},[icon('more')])])),(!profileId&&tab==='offers')?stateBar():null].filter(Boolean));
   var v=tab==='offers'?viewOffers():tab==='shops'?viewShops():viewMap();v.classList.add('view');
   if(S.demo&&!profileId&&tab==='offers'&&!(function(){try{return localStorage.getItem('al_demo_x')}catch(e){return ''}})())v.insertBefore(h('div',{class:'demo',style:'border-radius:8px;margin:6px 0 0;font-size:11.5px;padding:3px 8px;display:flex;justify-content:space-between;align-items:center'},[h('span',{text:'🧪 تجريبي: العروض لم يعتمدها أصحابها بعد'}),h('button',{class:'iconbtn',style:'width:24px;height:24px;font-size:14px',text:'✕',onclick:function(){try{localStorage.setItem('al_demo_x','1')}catch(e){}render()}})]),v.firstChild);
   $('#main').replaceChildren(v);

@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#fbf7f0">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="/app.css?v=29">
+<link rel="stylesheet" href="/app.css?v=30">
 <style>
 .dur,.ex{display:flex;gap:8px;flex-wrap:wrap}
 .num{font-size:22px;font-weight:800}
@@ -30,8 +30,8 @@ input[type=file]{display:none}
 <div id="bar"></div>
 <main class="wrap" id="main"></main>
 <nav class="nav" id="nav"></nav>
-<script src="/common.js?v=36"></script>
-<script src="/posters.js?v=11"></script>
+<script src="/common.js?v=37"></script>
+<script src="/posters.js?v=12"></script>
 <script>
 var T=location.pathname.split('/')[2],D=null,hours=24,form={title:'',detail:''},base='/api/shop/'+T,tab='step',editing=false;
 function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
@@ -169,7 +169,7 @@ function render(){
   document.title=s.name+' — عروض';
   $('#bar').replaceChildren(appbar(s.name,'لوحة المحل · عروض',[avatar(s,40)]));
   var real=D.offers.some(function(o){return !o.demo}),showNav=unlocked&&real;if(!showNav)tab='step';
-  var v=tab==='step'?stepView():!unlocked?lockView():tab==='offers'?offersView():mineView();$('#main').replaceChildren(v);if(!D.shop.bound&&D.shop.status!=='review'&&true)$('#main').insertBefore(bindCard(),$('#main').firstChild);
+  var v=tab==='step'?stepView():!unlocked?lockView():tab==='offers'?offersView():mineView();$('#main').replaceChildren(v);if(!D.shop.bound&&D.shop.status!=='review'&&true)$('#main').appendChild(bindCard());
   $('#nav').style.display=showNav?'':'none';
   navBar($('#nav'),[{id:'step',label:'خطوتي',icon:'tasks',dot:pend||(cur?true:0)},{id:'offers',label:'عروضي',icon:'tag'},{id:'mine',label:'محلي',icon:'store'}],tab,function(id){tab=id;render();scrollTo(0,0)})}
 pwa('/pwa/shop/'+T+'.webmanifest');

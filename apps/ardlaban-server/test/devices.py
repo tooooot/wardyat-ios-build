@@ -47,7 +47,7 @@ LIST = ['iPhone SE', 'iPhone 15 Pro Max', 'iPad Mini', 'iPad Pro 11', 'iPad Pro 
 AUDIT = """() => {
   const vw = document.documentElement.clientWidth, out = {hscroll: document.documentElement.scrollWidth - vw, small_tap: [], small_font: 0, clipped: [], no_alt: 0, offscreen: []};
   const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'; };
-  document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[onclick]').forEach(e => { if (!vis(e)) return; const r = e.getBoundingClientRect(); if (Math.min(r.width, r.height) < 40 && !(e.tagName === 'A' && e.closest('p,li') && getComputedStyle(e).display === 'inline')) out.small_tap.push((e.innerText || e.getAttribute('aria-label') || e.placeholder || e.tagName).trim().slice(0, 24) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); });
+  document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[onclick]').forEach(e => { if (!vis(e)) return; const r = e.getBoundingClientRect(); if (Math.min(r.width, r.height) < 44 && !(e.tagName === 'A' && e.closest('p,li') && getComputedStyle(e).display === 'inline')) out.small_tap.push((e.innerText || e.getAttribute('aria-label') || e.placeholder || e.tagName).trim().slice(0, 24) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); });
   out.small_tap = out.small_tap.slice(0, 8);
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while (n = w.nextNode()) { if (n.textContent.trim().length > 1 && n.parentElement && vis(n.parentElement) && parseFloat(getComputedStyle(n.parentElement).fontSize) < 12) out.small_font++; }
   document.querySelectorAll('h1,h2,h3,b,span,button,a,div').forEach(e => { if (!vis(e) || e.children.length) return; const cs = getComputedStyle(e); if (e.scrollWidth > e.clientWidth + 2 && cs.overflowX !== 'visible' && cs.textOverflow !== 'ellipsis' && e.innerText.trim()) out.clipped.push(e.innerText.trim().slice(0, 30)); });
@@ -89,7 +89,7 @@ def run_device(p, name):
             ms = go(pg, path); r = shot(pg, key, label); r['load_s'] = ms
         go(pg, '/')
         try:
-            pg.locator('#feed button, #feed .card, #feed img, .grid img').first.click(timeout=4000); r = shot(pg, '06_offer_modal', 'العميل: نافذة العرض', full=False)
+            pg.locator('.ocard').first.click(timeout=6000); r = shot(pg, '06_offer_modal', 'العميل: نافذة العرض', full=False)
         except Exception as e: REP.append({'device': name, 'screen': 'العميل: نافذة العرض', 'error': 'تعذّر فتح البطاقة: ' + str(e).splitlines()[0][:80]})
         c.close()
         # --- الدخول ---
@@ -102,12 +102,11 @@ def run_device(p, name):
             except Exception: pass
             c.close()
         for key, lab in (('customer', 'عميل جديد: ما صفتك؟'), ('multi', 'عدة صفات: ادخل بصفتك')):
-            c, pg = newctx(native=plat); pg.route('**/api/auth/*', lambda rt, k=key: rt.fulfill(status=200, content_type='application/json', body=json.dumps(ROLES[k])))
-            pg.route('**/api/follows', lambda rt: rt.fulfill(status=200, content_type='application/json', body='{"ok":true}'))
-            go(pg, '/login.html'); pg.evaluate("finish(%s,'tok')" % json.dumps('apple' if plat == 'ios' else 'google')); pg.wait_for_timeout(900); shot(pg, f'14_chooser_{key}', f'الدخول: {lab}')
+            c, pg = newctx(native=plat); go(pg, '/login.html')
+            pg.evaluate("([j,k])=>{var st=(j.roles||[]).filter(function(x){return x.kind!=='customer'}),cu={kind:'customer',label:'عميل',link:'/'};chooser(j,k==='multi'?st:[],cu)}", [ROLES[key], key]); pg.wait_for_timeout(500); shot(pg, f'14_chooser_{key}', f'الدخول: {lab}')
             if key == 'customer':
                 try: pg.get_by_text('أنا صاحب محل').click(timeout=3000); pg.wait_for_timeout(900); shot(pg, '15_pick_shop', 'الدخول: اختيار المحل')
-                except Exception: pass
+                except Exception as e: REP.append({'device': name, 'screen': 'الدخول: اختيار المحل', 'error': str(e).splitlines()[0][:100]})
             c.close()
         # --- المحل والإدارة والصفحات القانونية ---
         c, pg = newctx()
@@ -136,7 +135,7 @@ L = ['# تقرير أجهزة عروض لبن', '']
 for r in REP:
     a = r.get('audit') or {}; flags = []
     if a.get('hscroll', 0) > 1: flags.append(f"تمرير أفقي {a['hscroll']}px")
-    if a.get('small_tap'): flags.append(f"{len(a['small_tap'])} أهداف لمس <40px: " + ' | '.join(a['small_tap'][:4]))
+    if a.get('small_tap'): flags.append(f"{len(a['small_tap'])} أهداف لمس <44px: " + ' | '.join(a['small_tap'][:4]))
     if a.get('small_font'): flags.append(f"{a['small_font']} نص <12px")
     if a.get('clipped'): flags.append('مقصوص: ' + ' | '.join(a['clipped'][:3]))
     if a.get('no_alt'): flags.append(f"{a['no_alt']} صور بلا alt")
