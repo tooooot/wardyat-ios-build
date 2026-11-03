@@ -106,7 +106,7 @@ def drive_kalimati(pg):
         if s.get('fin'): return True
         f, en = s.get('f'), s.get('en')
         if f: STAGES_K[f] = STAGES_K.get(f, 0) + 1
-        if not f:   # لعبة التعارف أو تحميل
+        if not f or not s.get('placed'):   # لعبة التعارف (قبل تحديد المستوى) أو تحميل
             pg.evaluate("()=>{const o=[...document.querySelectorAll('.opt')].find(x=>!x.disabled);o&&o.click()}"); pg.wait_for_timeout(850); continue
         if f in ('s1', 's2', 's3', 'r1'): pg.evaluate("()=>{skipFlag=true;if(curDone)curDone('int')}"); pg.wait_for_timeout(120)
         elif f == 'k0':
@@ -142,7 +142,7 @@ def drive_talaqa(pg):
             continue
         if st['opt']: pg.click('.opt >> nth=0'); pg.wait_for_timeout(2000); continue
         if st['nx']: pg.click('#nx'); pg.wait_for_timeout(300); continue
-        if st['h'] and not st['tb']: pg.wait_for_timeout(800); continue   # شاشة النتيجة بانتظار زر العودة (يظهر لولد ثبات)
+        if st['h'] and not st['tb']: pg.click('#h'); pg.wait_for_timeout(500); continue   # «هيّا نبدأ» بعد تحديد المستوى (شاشة النتيجة يظهر فيها زر العودة فننتهي قبلها)
         if st['go']: pg.click('#go'); pg.wait_for_timeout(300); continue
         pg.wait_for_timeout(400)
     return reads
