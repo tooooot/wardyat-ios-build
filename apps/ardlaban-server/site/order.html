@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>طلب تجهيز مسبق — عروض</title>
+<meta name="theme-color" content="#fbf7f0">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/app.css?v=29">
+<style>.big-num{font-size:34px;font-weight:800;text-align:center;margin:8px 0}.row2{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}</style>
+</head>
+<body>
+<div id="bar"></div>
+<main class="wrap" id="main"></main>
+<script src="/common.js?v=36"></script>
+<script>
+var T=location.pathname.split('/')[2],api0='/api/o/'+T;
+function fmt(ts){var d=new Date(ts);var h=d.toLocaleTimeString('en-US',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit',hour12:true});return h.replace('AM','ص').replace('PM','م')}
+function draw(o){
+  $('#bar').replaceChildren(appbar('طلب تجهيز مسبق','عروض · '+(o.shop||''),[]));
+  var m=$('#main');m.replaceChildren();
+  var card=h('div',{class:'card',style:'margin-top:14px'},[h('div',{class:'mute',text:'العرض'}),h('div',{style:'font-weight:800;font-size:19px',text:o.title||''}),
+    h('div',{class:'big-num',text:'🕒 '+fmt(o.pickup_ts)}),h('div',{class:'mute',style:'text-align:center',text:'وقت الاستلام المطلوب · الدفع في المحل'}),
+    (o.items&&o.items.length)?h('div',{style:'margin-top:12px;font-weight:800;font-size:18px;line-height:1.9',text:'🛍 '+o.items.map(function(x){return x.k+' ×'+x.n}).join('، ')}):null,o.name?h('div',{style:'margin-top:10px',text:'👤 '+o.name}):null,o.note?h('div',{style:'margin-top:6px',text:'📝 '+o.note}):null,o.demo?h('div',{class:'goal',style:'margin-top:10px;background:var(--acc-soft)',text:'🧪 طلب تجريبي'}):null]);
+  m.appendChild(card);
+  if(o.status==='sent'){m.appendChild(h('div',{class:'hero',style:'margin-top:16px'},[h('span',{class:'tag pulse',text:'● بانتظار ردّك'}),h('h2',{text:'متى يكون الطلب جاهزاً؟'}),h('div',{class:'mute',text:'اضغط مدة التجهيز، فيصل العميل تأكيدك فوراً.'}),
+    h('div',{class:'row2'},[10,15,20].map(function(n){return h('button',{class:'btn',text:'بعد '+n+' د',onclick:function(){act({action:'ready',min:n})}})})),
+    h('button',{class:'btn danger big',style:'margin-top:10px',text:'أعتذر عن الطلب',onclick:function(){if(confirm('الاعتذار عن الطلب؟'))act({action:'decline'})}})]))}
+  else if(o.status==='confirmed'){m.appendChild(h('div',{class:'hero done',style:'margin-top:16px'},[h('span',{class:'tag',text:'✓ أكّدت الطلب'}),h('h2',{text:'جاهز '+fmt(o.ready_at)}),h('div',{class:'mute',text:'العميل يرى تأكيدك الآن.'}),h('button',{class:'btn grn big',style:'margin-top:12px',text:'تم تسليم الطلب',onclick:function(){act({action:'done'})}})]))}
+  else if(o.status==='declined')m.appendChild(h('div',{class:'empty',text:'اعتذرتَ عن هذا الطلب.'}));
+  else m.appendChild(h('div',{class:'empty',text:'✓ تم تسليم الطلب. شكراً لك.'}))}
+function act(b){api('POST',api0,b).then(draw).catch(function(e){toast(e.message)})}
+api('GET',api0).then(draw).catch(function(){$('#main').replaceChildren(h('div',{class:'empty'},[h('h3',{text:'رابط غير صحيح'})]))});
+setInterval(function(){if(!document.hidden)api('GET',api0).then(draw).catch(function(){})},20000);
+</script>
+</body>
+</html>

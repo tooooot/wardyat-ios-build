@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة محلك — عروض</title>
+<!--OG-->
+<meta name="theme-color" content="#fbf7f0">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/app.css?v=29">
+<style>
+.dur,.ex{display:flex;gap:8px;flex-wrap:wrap}
+.num{font-size:22px;font-weight:800}
+.opt{display:block;width:100%;text-align:right;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;margin-top:8px;cursor:pointer}
+.pv{width:100%;border-radius:18px;display:block;box-shadow:var(--shadow);margin:10px 0}
+.claim{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}
+.up{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+input[type=file]{display:none}
+.track{display:flex;gap:6px;align-items:flex-start;margin:12px 0 4px}
+.track div{flex:1;text-align:center;font-size:12px;color:var(--mute);font-weight:700}
+.track i{display:block;height:7px;border-radius:99px;background:var(--chip);margin-bottom:5px}
+.track .ok i{background:var(--grn)}.track .ok{color:var(--grn)}
+.track .cur i{background:var(--acc)}.track .cur{color:var(--acc)}
+.locked{opacity:.55}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<main class="wrap" id="main"></main>
+<nav class="nav" id="nav"></nav>
+<script src="/common.js?v=36"></script>
+<script src="/posters.js?v=11"></script>
+<script>
+var T=location.pathname.split('/')[2],D=null,hours=24,form={title:'',detail:''},base='/api/shop/'+T,tab='step',editing=false;
+function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function post(sub,b){return api('POST',base+sub,b||{}).then(function(j){D=j;render();return j}).catch(function(e){toast(e.message)})}
+function load(){api('GET',base).then(function(j){D=j;if(D.proposal&&!D.proposal.approved&&!form.title){form.title=D.proposal.title;form.detail=D.proposal.detail||'';hours=D.proposal.hours||24}render()}).catch(function(){$('#main').replaceChildren(h('div',{class:'empty'},[h('h3',{text:'الرابط غير صحيح أو تم تجديده'}),h('p',{text:'تواصل مع من أرسل لك الرابط.'})]))})}
+function cardOpts(){var s=D.shop,br=s.brand||null;return {name:s.name,title:form.title||'عرض خاص لأهل لبن',detail:form.detail,logo:s.logo?'/m/logo/'+s.id+'?v='+s.lv:null,color:br?br.palette[0]:s.color,palette:br?br.palette:null,cat:s.cat,layout:br?br.layout:null}}
+function fileInput(accept,cb){var f=h('input',{type:'file',accept:accept});f.onchange=function(){if(f.files[0])cb(f.files[0])};document.body.appendChild(f);f.click();setTimeout(function(){f.remove()},60000)}
+function pending(){return (D.claimsList||[]).filter(function(c){return !c.confirmed})}
+function pendOrders(){return (D.orders||[]).filter(function(o){return o.status==='sent'&&o.pickup_ts>Date.now()-30*60000})}
+function oTime(ts){return new Date(ts).toLocaleTimeString('en-US',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit',hour12:true}).replace('AM','ص').replace('PM','م')}
+/* المراحل بالتسلسل: لا تُفتح مرحلة قبل إنجاز التي قبلها */
+function steps(){var s=D.shop;return [
+  {id:'offer',t:'اختر عرضك واعتمده',short:'الاعتماد',done:D.offers.some(function(o){return !o.demo})},
+  {id:'logo',t:'شعارك وصورة واجهتك',short:'الشعار',done:(s.logo&&s.facade)||!!s.skip_logo},
+  {id:'first',t:'اجذب أول زبون',short:'أول زبون',done:D.claimsConfirmed>0}]}
+function current(S){return S.filter(function(x){return !x.done})[0]}
+var CFMT='sq';
+function fmtPick(onch){return h('div',{class:'row',style:'gap:6px;flex-wrap:wrap;margin:6px 0'},Object.keys(CARD_FMTS).map(function(k){return h('button',{type:'button',class:'chip'+(k===CFMT?' on':''),'data-f':k,text:CARD_FMTS[k].n,onclick:function(e){CFMT=k;var p=e.currentTarget.parentNode;p.querySelectorAll('button').forEach(function(b){b.className='chip'+(b.getAttribute('data-f')===CFMT?' on':'')});onch()}})}))}
+function previewCard(){var box=h('div',{});renderCard(cardOpts()).then(function(c){c.className='pv';box.replaceChildren(c)});return box}
+/* ===== نموذج التعديل ===== */
+function offerForm(isProp){
+  var title=h('input',{maxlength:'80',placeholder:'مثال: اشترِ مشروباً واحصل على الثاني بنصف السعر',value:form.title,oninput:function(){form.title=title.value;pv()}});
+  var detail=h('textarea',{maxlength:'300',placeholder:'تفاصيل اختيارية (الشروط، الأوقات)',oninput:function(){form.detail=detail.value;pv()}});detail.value=form.detail;
+  var durs=[[3,'3 ساعات'],[12,'12 ساعة'],[24,'يوم'],[72,'3 أيام'],[168,'أسبوع'],[720,'شهر']],dbox=h('div',{class:'dur'});
+  function drawDur(){dbox.replaceChildren();durs.forEach(function(d){dbox.appendChild(h('button',{type:'button',class:'chip'+(hours===d[0]?' on':''),text:d[1],onclick:function(){hours=d[0];drawDur()}}))})}drawDur();
+  var opts=h('div',{},(D.options||[]).map(function(o){return h('button',{type:'button',class:'opt',onclick:function(){form.title=o.title;form.detail=o.detail;hours=o.hours;title.value=o.title;detail.value=o.detail;drawDur();pv()}},[h('b',{text:o.title}),h('div',{class:'mute',text:o.detail})])}));
+  var pvBox=h('div',{}),pvT=0;function pv(){clearTimeout(pvT);pvT=setTimeout(function(){renderCardFmt(cardOpts(),CFMT).then(function(c){c.className='pv';c.style.maxWidth='100%';c.style.height='auto';pvBox.replaceChildren(c)})},180)}
+  var w=h('div',{},[h('label',{text:'اختر من أمثلة جاهزة (ثم عدّل)'}),opts,h('label',{text:'نص العرض'}),title,h('label',{text:'تفاصيل'}),detail,h('label',{text:'مدة العرض'}),dbox,h('label',{text:'هكذا ستظهر بطاقتك لأهل الحي'}),h('div',{class:'mute',style:'font-size:13px',text:'اختر المقاس للمعاينة: المربع هو ما يظهر في التطبيق، والباقي لتنشره بنفسك.'}),fmtPick(pv),pvBox,
+    h('button',{class:'btn big',style:'margin-top:14px',text:isProp?'اعتمد وانشر الآن':'انشر الآن',onclick:function(){var t=form.title.trim();if(!t){toast('اكتب نص العرض');return}
+      post('/offer',{title:t,detail:form.detail,hours:hours,from_proposal:!!isProp}).then(function(j){if(j){form.title='';form.detail='';editing=false;tab='step';toast('تم النشر — يظهر لأهل الحي الآن')}})}})]);
+  pv();return w}
+/* ===== الصفحة الجاهزة: ستة عروض مصممة باسم المحل، واعتماد بضغطة واحدة ===== */
+function kitGrid(list){
+  var g=h('div',{style:'display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px'});
+  list.forEach(function(e){g.appendChild(h('div',{style:'position:relative;cursor:pointer',onclick:function(){openKit(e)}},[h('img',{src:base+'/kit/'+e.k+'?v='+D.shop.lv,alt:e.title,loading:'lazy',style:'width:100%;border-radius:14px;display:block;box-shadow:var(--shadow);aspect-ratio:1/1;object-fit:cover'}),e.rec?h('span',{class:'badge hot',style:'position:absolute;top:8px;inset-inline-end:8px',text:'⭐ الأنسب لمحلك'}):null]))});return g}
+function kitView(){
+  var w=h('div',{},[h('div',{class:'mute',text:'جهّزنا لك ستة عروض مصممة باسمك. اضغط على أي عرض لتراه كبيراً ثم اعتمده بضغطة واحدة، فينزل لأهل الحي فوراً. هي مقترحات، وتستطيع تعديل نصها.'})]);
+  w.appendChild(kitGrid(D.kit));w.appendChild(h('button',{class:'btn sec big',style:'margin-top:12px',text:'أريد كتابة عرض بنص آخر',onclick:function(){editing=true;render()}}));return w}
+function openKit(e){var m=sheet(e.title,[h('img',{src:base+'/kit/'+e.k+'?v='+D.shop.lv,alt:e.title,style:'width:100%;border-radius:16px;display:block'}),h('div',{style:'font-weight:800;font-size:18px;margin:12px 0 2px',text:e.title}),h('div',{class:'mute',text:e.detail}),
+  h('div',{class:'mute',style:'margin-top:4px',text:'مدة العرض: '+(e.hours>=24?Math.round(e.hours/24)+' يوم':e.hours+' ساعة')+' · تستطيع إنهاءه متى شئت.'}),
+  h('button',{class:'btn big',style:'margin-top:14px',text:'اعتمد وانشر الآن',onclick:function(){post('/pick',{k:e.k}).then(function(j){if(j){m.remove();congrats(e)}})}})])}
+function congrats(e){var m=sheet('🎉 نُشر عرضك',[h('img',{src:base+'/kit/'+e.k+'?v='+D.shop.lv,alt:'',style:'width:100%;border-radius:16px;display:block'}),h('div',{style:'font-weight:800;font-size:18px;margin:12px 0 2px',text:'يظهر الآن لأهل لبن'}),h('div',{class:'mute',text:e.title}),h('div',{class:'mute',style:'margin-top:6px',text:'ستصلك هنا إشارة حمراء عند كل زبون يعرض شاشة العرض فتؤكّده. وتستطيع إنهاء العرض أو تغييره متى شئت.'}),h('a',{class:'btn big',style:'margin-top:14px',href:'/?p='+D.shop.id,target:'_blank',rel:'noopener',text:'شاهده كما يراه العميل'}),h('button',{class:'btn sec big',style:'margin-top:8px',text:'تم',onclick:function(){m.remove()}})])}
+/* ===== «خطوتي» ===== */
+function stepView(){
+  var s=D.shop,S=steps(),cur=current(S),pend=pending(),r=h('div',{class:'view'}),doneN=S.filter(function(x){return x.done}).length;
+  r.appendChild(h('div',{class:'track'},S.map(function(x){var isCur=cur&&x.id===cur.id;return h('div',{class:x.done?'ok':(isCur?'cur':'')},[h('i'),x.done?'✓ '+x.short:x.short])})));
+  var livesA=D.offers.filter(function(o){return o.live&&!o.ended});
+  function liveBlock(){if(!livesA.length)return;var real=livesA.filter(function(o){return !o.demo}),demo=livesA.length-real.length;
+    r.appendChild(h('div',{style:'font-weight:800;margin:18px 0 2px',text:'عروضك المنشورة الآن'}));real.forEach(function(o){r.appendChild(liveCard(o,true))});
+    if(demo)r.appendChild(h('div',{class:'mute',style:'margin-top:6px',text:'🧪 '+demo+' '+(demo===1?'عرض تجريبي':'عروض تجريبية')+' يراها الزبائن للتجربة فقط، وسنُنهيها عند انضمامك.'}))}
+  if(pend.length){var hc=h('div',{class:'hero'},[h('span',{class:'tag pulse',text:'● زبون ينتظرك الآن'}),h('h2',{text:pend.length===1?'زبون يعرض شاشة العرض':pend.length+' زبائن يعرضون شاشة العرض'}),h('div',{class:'mute',text:'إن كان أمامك ويستحق العرض اضغط «تأكيد» ليُحتسب لك الاستخدام.'})]);
+    pend.slice(0,4).forEach(function(c){hc.appendChild(h('div',{class:'claim'},[h('span',{class:'mute',text:new Date(c.ts).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'})}),h('b',{class:'grow',text:c.title||'عرض'}),h('button',{class:'btn grn sm',text:'تأكيد',onclick:function(){post('/claims/'+c.id+'/confirm').then(function(){toast('تم التأكيد ✓')})}})]))});r.appendChild(hc)}
+  if(!cur){r.appendChild(h('div',{class:'hero done'},[h('span',{class:'tag',text:'✓ اكتملت المراحل'}),h('h2',{text:'عروضك تعمل'}),h('div',{class:'mute',text:'انشر عرضاً جديداً متى شئت، وستظهر هنا مهمة «تأكيد» بإشارة حمراء عند كل زبون.'}),h('button',{class:'btn big',style:'margin-top:12px',text:'انشر عرضاً جديداً',onclick:function(){tab='offers';render()}})]));liveBlock();return r}
+  var hero=h('div',{class:'hero'},[h('span',{class:'tag'+(pend.length?'':' pulse'),text:'● المرحلة '+(S.indexOf(cur)+1)+' من '+S.length}),h('h2',{text:cur.t})]);
+  if(pend.length)hero.style.borderColor='var(--line)';
+  if(cur.id==='offer'){
+    var isProp=D.proposal&&!D.proposal.approved,hasKit=D.kit&&D.kit.length>0;
+    if(hasKit&&!editing){hero.appendChild(kitView())}
+    else if(isProp&&!editing){hero.appendChild(h('div',{class:'mute',text:'جهّزنا لك هذا العرض باسم محلك. إن أعجبك اضغط «اعتمد» فينزل لأهل الحي فوراً. وتستطيع تعديله أو إنهاءه متى شئت.'}));
+      hero.appendChild(previewCard());hero.appendChild(h('div',{style:'font-weight:800;text-align:center',text:form.title}));
+      hero.appendChild(h('button',{class:'btn big',style:'margin-top:12px',text:'اعتمد وانشر الآن',onclick:function(){post('/offer',{title:form.title,detail:form.detail,hours:hours,from_proposal:true}).then(function(j){if(j){form.title='';form.detail='';toast('تم النشر — يظهر لأهل الحي الآن')}})}}));
+      hero.appendChild(h('button',{class:'btn sec big',style:'margin-top:8px',text:'أريد تعديل العرض أولاً',onclick:function(){editing=true;render()}}))}
+    else{hero.appendChild(h('div',{class:'mute',text:isProp?'عدّل العرض كما تريد ثم اعتمده.':'اختر عرضاً من الأمثلة أو اكتب عرضك.'}));hero.appendChild(offerForm(isProp));if(hasKit)hero.appendChild(h('button',{class:'btn sec sm',style:'margin-top:10px',text:'رجوع إلى العروض الجاهزة',onclick:function(){editing=false;render()}}))}}
+  else if(cur.id==='logo'){hero.appendChild(h('div',{class:'mute',text:'ارفع شعارك وصورة لمحلك من الخارج، ليعرفك أهل الحي عند فتح التطبيق.'}));
+    function up(kind,max){fileInput('image/png,image/jpeg,image/webp',function(f){resizeImage(f,max).then(function(b){return uploadRaw(base+'/upload?kind='+kind,b)}).then(function(j){D=j;render();toast('تم الرفع ✓')}).catch(function(e){toast(e.message)})})}
+    hero.appendChild(h('div',{class:'up'},[avatar(s,72),h('button',{class:'btn grow',text:s.logo?'تغيير الشعار':'ارفع الشعار',onclick:function(){up('logo',512)}})]));
+    hero.appendChild(h('div',{class:'up'},[s.facade?h('img',{src:'/m/facade/'+s.id+'?v='+s.lv,alt:'',style:'width:72px;height:72px;object-fit:cover;border-radius:12px'}):h('span',{class:'stepno',style:'width:72px;height:72px;border-radius:12px;font-size:28px',text:'📷'}),h('button',{class:'btn grow sec',text:s.facade?'تغيير صورة المحل':'ارفع صورة واجهة المحل',onclick:function(){up('facade',1600)}})]));
+    hero.appendChild(h('button',{class:'btn sec sm',style:'margin-top:10px',text:'ليس لدي الآن',onclick:function(){post('/skip',{what:'logo'})}}))}
+  else if(cur.id==='first'){hero.appendChild(h('div',{class:'mute',text:'ألصق باركود حيّ لبن على الباب أو الكاشير: الزبون يمسحه فيرى عروضك. وعندما يعرض لك شاشة العرض ستظهر هنا مهمة «تأكيد» بإشارة حمراء.'}));
+    hero.appendChild(h('button',{class:'btn big',style:'margin-top:14px',text:'اطبع ملصق الباب',onclick:function(){stickerWindow(D.app+'/?src=door&s='+s.id,s.name)}}))}
+  r.appendChild(hero);liveBlock();
+  var rest=S.filter(function(x){return !x.done&&x.id!==cur.id});if(rest.length){r.appendChild(h('div',{class:'mute',style:'margin:14px 0 4px;font-weight:700',text:'المراحل القادمة'}));rest.forEach(function(x){r.appendChild(h('div',{class:'later locked'},[h('span',{class:'stepno',text:String(S.indexOf(x)+1)}),h('b',{class:'grow',text:x.t}),h('span',{class:'mute',text:'🔒 بعد المرحلة '+(S.indexOf(cur)+1)})]))})}
+  return r}
+function liveCard(o,compact){
+  var left=timeLeft(o.ends_at,D.now),thumb;
+  if(o.card)thumb=h('img',{src:'/m/ocard/'+o.id,alt:'',style:'width:104px;height:104px;border-radius:12px;object-fit:cover;flex:none;box-shadow:var(--shadow)'});
+  else{thumb=h('div',{style:'width:104px;height:104px;border-radius:12px;overflow:hidden;flex:none;background:var(--chip)'});var op=cardOpts();op.title=o.title;op.detail=o.detail;renderCard(op).then(function(cv){cv.style.cssText='width:100%;height:100%;display:block';thumb.appendChild(cv)})}
+  return h('div',{class:'card',style:'border-color:var(--grn)'},[h('div',{class:'row',style:'align-items:flex-start;flex-wrap:nowrap'},[thumb,h('div',{class:'grow',style:'min-width:0'},[h('span',{class:'badge on',text:'منشور · ينتهي بعد '+left}),h('div',{style:'font-weight:800;margin:6px 0 4px',text:o.title}),
+    (o.views||o.claims||o.confirmed)?h('div',{class:'row mute',style:'gap:12px'},[h('span',{text:'👁 '+o.views}),h('span',{text:'طلبات '+o.claims}),h('b',{style:'color:var(--grn)',text:'✔ '+o.confirmed+' مؤكَّد'})]):null])]),
+    (compact||o.demo)?null:h('div',{class:'row',style:'margin-top:10px'},[h('span',{class:'grow'}),h('button',{class:'btn danger sm',text:'إنهاء',onclick:function(){if(confirm('إنهاء العرض الآن؟'))post('/offer/'+o.id+'/end')}})])])}
+function lockView(){var S=steps(),cur=current(S);return h('div',{class:'view'},[h('div',{class:'empty'},[h('div',{style:'font-size:44px',text:'🔒'}),h('h3',{text:'تُفتح بعد اعتماد أول عرض'}),h('p',{text:'أكمل المراحل بالترتيب: أنت الآن في «'+(cur?cur.t:'')+'».'}),h('button',{class:'btn',text:'ارجع إلى مرحلتي',onclick:function(){tab='step';render()}})])])}
+var showForm=false;
+function offersView(){
+  var r=h('div',{class:'view'}),live=D.offers.filter(function(o){return o.live&&!o.ended}),past=D.offers.filter(function(o){return !(o.live&&!o.ended)}).slice(0,6);
+  var tv=D.offers.reduce(function(a,o){return a+o.views},0),tc=D.offers.reduce(function(a,o){return a+o.claims},0),tk=D.offers.reduce(function(a,o){return a+o.confirmed},0);
+  r.appendChild(h('div',{class:'row',style:'margin-top:12px;gap:8px;flex-wrap:nowrap'},[[tv,'مشاهدة'],[tc,'طلب استخدام'],[tk,'استخدام مؤكَّد']].map(function(x){return h('div',{class:'card',style:'flex:1;margin:0;text-align:center;padding:10px'},[h('div',{style:'font-size:26px;font-weight:800',text:String(x[0])}),h('div',{class:'mute',style:'font-size:12px',text:x[1]})])})));
+  r.appendChild(h('div',{class:'row',style:'margin:14px 0 2px'},[h('b',{class:'grow',text:'منشور الآن ('+live.length+')'}),h('a',{class:'btn sec sm',href:'/',target:'_blank',rel:'noopener',text:'شاهد عروضك كما يراها العميل'})]));
+  if(!live.length)r.appendChild(h('div',{class:'mute',text:'لا عروض منشورة الآن.'}));live.forEach(function(o){r.appendChild(liveCard(o))});
+  var sec=h('div',{class:'card'},[h('h3',{text:'انشر عرضاً آخر'})]);
+  if(live.length>=3)sec.appendChild(h('div',{class:'mute',text:'لديك 3 عروض فعّالة؛ أنهِ عرضاً لتنشر آخر.'}));
+  else{var avail=(D.kit||[]).filter(function(e){return !live.some(function(o){return o.title===e.title})});
+    if(avail.length){sec.appendChild(h('div',{class:'mute',text:'اختر من عروضك المصممة الجاهزة:'}));sec.appendChild(kitGrid(avail))}
+    sec.appendChild(h('button',{class:'btn sec big',style:'margin-top:12px',text:showForm?'إخفاء نموذج الكتابة':'أريد كتابة عرض بنص آخر',onclick:function(){showForm=!showForm;render()}}));
+    if(showForm||!avail.length)sec.appendChild(offerForm(false))}
+  r.appendChild(sec);
+  if(past.length){var pc=h('div',{class:'card'},[h('h3',{text:'عروض سابقة'})]);past.forEach(function(o){pc.appendChild(h('div',{class:'row',style:'border-top:1px solid var(--line);padding:8px 0;margin-top:6px'},[h('span',{class:'grow',text:o.title}),h('span',{class:'mute',text:'✔ '+o.confirmed+' · 👁 '+o.views})]))});r.appendChild(pc)}
+  return r}
+function mineView(){
+  var s=D.shop,r=h('div',{class:'view'});
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'شعار محلك وفيديو'}),
+    h('div',{class:'up'},[avatar(s,72),h('button',{class:'btn sec',text:s.logo?'تغيير الشعار':'ارفع الشعار',onclick:function(){fileInput('image/png,image/jpeg,image/webp',function(f){resizeImage(f,512).then(function(b){return uploadRaw(base+'/upload?kind=logo',b)}).then(function(j){D=j;render();toast('تم رفع الشعار')}).catch(function(e){toast(e.message)})})}})]),
+    h('div',{class:'up'},[s.video?h('video',{src:'/m/video/'+s.id+'?v='+s.lv,controls:true,playsinline:true,preload:'metadata',style:'width:120px;border-radius:12px;background:#000'}):h('span',{class:'mute',text:'لا فيديو'}),
+      h('button',{class:'btn sec',text:s.video?'استبدال الفيديو':'ارفع فيديو (حتى 25 ميغا)',onclick:function(){fileInput('video/mp4,video/quicktime',function(f){if(f.size>25*1048576){toast('الفيديو أكبر من 25 ميغابايت');return}toast('جارٍ الرفع…');uploadRaw(base+'/upload?kind=video',f).then(function(j){D=j;render();toast('تم رفع الفيديو')}).catch(function(e){toast(e.message)})})}})])]));
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'بطاقة عرضك الجاهزة'}),h('div',{class:'mute',text:'صورة جاهزة بعرضك تنشرها في حسابك أو ترسلها لعملائك.'}),
+    fmtPick(function(){}),h('div',{class:'row',style:'margin-top:8px'},[h('button',{class:'btn',text:'تنزيل / مشاركة البطاقة',onclick:function(){var o=cardOpts(),lv=D.offers.filter(function(x){return x.live&&!x.ended})[0];if(lv)o.title=lv.title;else if(D.proposal)o.title=D.proposal.title;
+      renderCardFmt(o,CFMT).then(canvasBlob).then(function(b){return sharePack([new File([b],'عرض-'+s.id+'-'+CFMT+'.png',{type:'image/png'})],s.name+' — '+o.title)})}}),s.card?h('a',{class:'btn sec',href:base+'/card',target:'_blank',rel:'noopener',text:'البطاقة التي أعددناها'}):null])]));
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'الملصق والصفحة'}),h('div',{class:'row',style:'margin-top:8px'},[h('button',{class:'btn',text:'اطبع ملصق الباب',onclick:function(){stickerWindow(D.app+'/?src=door&s='+s.id,s.name)}}),h('a',{class:'btn sec',href:'/?p='+D.shop.id,target:'_blank',rel:'noopener',text:'شاهد صفحتي للزبائن'})])]));
+  var nm=h('input',{value:s.name,maxlength:'80'}),ct=h('select',{},Object.keys(CATS).map(function(k){return h('option',{value:k,text:CAT_ICON[k]+' '+CATS[k],selected:k===s.cat})})),
+      ad=h('input',{value:s.address||'',maxlength:'160',placeholder:'مثال: شارع ... بجانب ...'}),ph=h('input',{value:s.phone?('0'+s.phone.replace(/^966/,'')):'',inputmode:'tel',placeholder:'05xxxxxxxx (لا يظهر للزبائن)'}),loc={lat:s.lat,lng:s.lng};
+  var locBtn=h('button',{class:'btn sec',text:s.lat!=null?'✔ تم تحديد الموقع — تحديثه':'📍 حدّد موقع المحل (وأنت فيه)',onclick:function(){if(!navigator.geolocation){toast('المتصفح لا يدعم الموقع');return}
+    navigator.geolocation.getCurrentPosition(function(p){loc={lat:p.coords.latitude,lng:p.coords.longitude};locBtn.textContent='✔ تم التقاط الموقع، احفظ البيانات'},function(){toast('لم يُسمح بالموقع')},{enableHighAccuracy:true,timeout:15000})}});
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'بيانات المحل'}),h('label',{text:'الاسم'}),nm,h('label',{text:'التصنيف'}),ct,h('label',{text:'العنوان'}),ad,h('label',{text:'الجوال (للتواصل معك فقط)'}),ph,h('div',{style:'height:10px'}),locBtn,
+    h('button',{class:'btn grn big',style:'margin-top:14px',text:'حفظ البيانات',onclick:function(){post('/profile',{name:nm.value,cat:ct.value,address:ad.value,phone:ph.value,lat:loc.lat,lng:loc.lng}).then(function(j){if(j)toast('تم الحفظ')})}})]));
+  var KW=(D.kw||[]).slice(),kwBox=h('div',{class:'chips',style:'flex-wrap:wrap;overflow:visible'}),kwIn=h('input',{placeholder:'اكتب كلمة (مثل: برجر) ثم أضف',maxlength:'20'}),kwSug=h('div',{});
+  function drawKwE(){kwBox.replaceChildren();KW.forEach(function(k,i){kwBox.appendChild(h('button',{class:'chip on',text:k+' ✕',onclick:function(){KW.splice(i,1);drawKwE()}}))});
+    kwSug.replaceChildren(h('div',{class:'row',style:'margin-top:6px;gap:8px'},[kwIn,h('button',{class:'btn sec sm',text:'أضف',onclick:function(){var v=kwIn.value.trim();if(v&&KW.length<8&&KW.indexOf(v)<0){KW.push(v);kwIn.value='';drawKwE()}}})]),
+      h('div',{class:'chips',style:'flex-wrap:wrap;overflow:visible'},(KW_SUGG[s.cat]||[]).filter(function(k){return KW.indexOf(k)<0}).map(function(k){return h('button',{class:'chip',text:'＋ '+k,onclick:function(){if(KW.length<8){KW.push(k);drawKwE()}}})})))}drawKwE();
+  var pon=h('input',{type:'checkbox',style:'width:22px;height:22px;flex:none'}),pph=h('input',{value:D.order_phone?('0'+D.order_phone.replace(/^966/,'')):(s.phone?('0'+s.phone.replace(/^966/,'')):''),inputmode:'tel',placeholder:'رقم واتساب الذي تتابعه (05xxxxxxxx)'});pon.checked=!!D.preorder;
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'الطلب المسبق'}),h('div',{class:'mute',text:'يطلب الزبون من عروضك ويحدد وقت استلامه، فتصلك رسالة واتساب جاهزة منه، وتردّ عليه فيها مباشرة. الدفع في المحل. فعّله فقط إن كنت ستردّ على الرسائل.'}),
+    h('label',{class:'row',style:'color:var(--ink);gap:10px;margin-top:10px'},[pon,h('span',{class:'grow',text:'أقبل الطلبات المسبقة'})]),h('label',{text:'رقم واتساب الطلبات'}),pph,
+    h('label',{text:'أشهر ما يطلبه زبائنك (كلمات مفتاحية، حتى 8)'}),kwBox,kwSug,h('div',{class:'mute',style:'margin-top:4px',text:'يضغط الزبون الكلمة ويحدد العدد، فتصلك في رسالة الطلب. بلا أسعار ولا قائمة.'}),
+    h('button',{class:'btn grn big',style:'margin-top:12px',text:'حفظ',onclick:function(){post('/preorder',{on:pon.checked,phone:pph.value,kw:KW}).then(function(j){if(j)toast(pon.checked?'فُعّل الطلب المسبق ✓':'أُوقف الطلب المسبق')})}})]));
+  r.appendChild(h('div',{class:'card'},[h('div',{style:'font-weight:800;margin-bottom:8px',text:'المظهر'}),themeSeg()]));
+  r.appendChild(h('div',{class:'card'},[h('div',{style:'font-weight:800;margin-bottom:8px',text:'التطبيق'})].concat(installNodes())));
+  return r}
+var GID='37245051104-4305md0d01paj5hb12pnmeaakvjueeg0.apps.googleusercontent.com';
+function bindCard(){var C=window.Capacitor,NATIVE=!!(C&&C.isNativePlatform&&C.isNativePlatform()),PLAT=NATIVE?C.getPlatform():'web',msg=h('div',{class:'mute',style:'font-size:13px;margin-top:6px'}),box=h('div',{style:'display:flex;justify-content:center;margin-top:8px'});
+  function done(prov,tok){msg.textContent='جارٍ الربط…';api('POST',base+'/bind',{provider:prov,id_token:tok}).then(function(){toast('رُبط حسابك ✓');load()}).catch(function(e){msg.textContent=e.message||'تعذّر الربط'})}
+  function SL(){var p=C&&C.Plugins&&C.Plugins.SocialLogin;if(!p&&C&&C.registerPlugin){try{p=C.registerPlugin('SocialLogin')}catch(e){}}return p}
+  if(NATIVE){var apple=PLAT==='ios';box.appendChild(h('button',{class:'btn big',text:apple?'ربط حسابي بـ Apple':'ربط حسابي بـ Google',onclick:function(){var sl=SL();if(!sl){msg.textContent='الإضافة غير متاحة';return}var o=apple?{apple:{}}:{google:{webClientId:GID}};sl.initialize(o).then(function(){return sl.login(apple?{provider:'apple',options:{scopes:['email']}}:{provider:'google'})}).then(function(r){var t=r&&r.result&&(r.result.idToken||r.result.identityToken);if(!t)throw new Error('x');done(apple?'apple':'google',t)}).catch(function(){msg.textContent='لم يكتمل الربط. أعد المحاولة.'})}}))}
+  else{var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=function(){try{google.accounts.id.initialize({client_id:GID,callback:function(r){done('google',r.credential)}});google.accounts.id.renderButton(box,{theme:'outline',size:'large',text:'continue_with',locale:'ar',width:260})}catch(e){}};document.head.appendChild(sc)}
+  return h('div',{class:'card',style:'padding:14px;margin-bottom:12px'},[h('div',{style:'font-weight:800',text:'اربط حسابك بهذا المحل'}),h('div',{class:'mute',style:'font-size:13px;margin-top:2px',text:'مرة واحدة فقط، وبعدها تدخل من أي جهاز بحسابك دون الحاجة لهذا الرابط.'}),box,msg])}
+function render(){
+  var s=D.shop,S=steps(),pend=pending().length,cur=current(S),unlocked=S[0].done;
+  document.title=s.name+' — عروض';
+  $('#bar').replaceChildren(appbar(s.name,'لوحة المحل · عروض',[avatar(s,40)]));
+  var real=D.offers.some(function(o){return !o.demo}),showNav=unlocked&&real;if(!showNav)tab='step';
+  var v=tab==='step'?stepView():!unlocked?lockView():tab==='offers'?offersView():mineView();$('#main').replaceChildren(v);if(!D.shop.bound&&D.shop.status!=='review'&&true)$('#main').insertBefore(bindCard(),$('#main').firstChild);
+  $('#nav').style.display=showNav?'':'none';
+  navBar($('#nav'),[{id:'step',label:'خطوتي',icon:'tasks',dot:pend||(cur?true:0)},{id:'offers',label:'عروضي',icon:'tag'},{id:'mine',label:'محلي',icon:'store'}],tab,function(id){tab=id;render();scrollTo(0,0)})}
+pwa('/pwa/shop/'+T+'.webmanifest');
+load();
+setInterval(function(){if(document.hidden||!D)return;var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;api('GET',base).then(function(j){if(JSON.stringify(j.claimsList)!==JSON.stringify(D.claimsList)||JSON.stringify(j.orders)!==JSON.stringify(D.orders)){D=j;render()}}).catch(function(){})},15000);
+</script>
+</body>
+</html>

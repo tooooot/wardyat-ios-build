@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""اختبار أجهزة عروض لبن (يعمل على GitHub لا على السيرفر): خادم حقيقي على قاعدة مؤقتة ببيانات تجريبية،
+ثم لكل جهاز (آيفون/آيباد = WebKit، أندرويد = Chromium) يصوّر كل الشاشات وشاشات الدخول (ويب + تطبيق iOS/أندرويد محاكى + اختيار الصفة)
+ويفحص آلياً: تمرير أفقي، أهداف لمس صغيرة، خطوط صغيرة، نصوص مقصوصة، صور بلا alt، أخطاء JS/شبكة، زمن التحميل.
+المخرجات: out/devices/*.png و out/devices/report.json و out/devices/report.md"""
+import json, os, socket, sqlite3, subprocess, sys, tempfile, time, urllib.request
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(ROOT, 'out', 'devices'); os.makedirs(OUT, exist_ok=True)
+s = socket.socket(); s.bind(('127.0.0.1', 0)); PORT = s.getsockname()[1]; s.close(); B = f'http://127.0.0.1:{PORT}'; D = tempfile.mkdtemp(); ADMIN = 'A' * 32
+srv = subprocess.Popen(['node', os.path.join(ROOT, 'server/server.js')], env={**os.environ, 'PORT': str(PORT), 'DATA_DIR': D, 'ADMIN_TOKEN': ADMIN, 'BASE_URL': B, 'CORE_API_KEY': ''}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+for _ in range(60):
+    try: urllib.request.urlopen(B + '/healthz'); break
+    except Exception: time.sleep(.25)
+
+# ---- بيانات تجريبية (لا صلة لها ببيانات الإنتاج) ----
+db = sqlite3.connect(os.path.join(D, 'ardlaban.db')); t = int(time.time() * 1000)
+SHOPS = [('مطعم الرياض للمشويات', 'rest', 24.5805, 46.7210, 'مشاوي'), ('كافيه حي لبن', 'cafe', 24.5830, 46.7180, 'قهوة'), ('بقالة النخبة', 'market', 24.5790, 46.7240, 'مقاضي'),
+         ('خضار وفواكه الأمانة', 'veg', 24.5815, 46.7200, 'خضار'), ('مغسلة اللمعة', 'laundry', 24.5800, 46.7230, 'غسيل'), ('حلويات السعد', 'cafe', 24.5822, 46.7195, 'حلى'),
+         ('برجر ستيشن', 'rest', 24.5840, 46.7170, 'برجر'), ('صيدلية الشفاء', 'pharm', 24.5795, 46.7215, 'صيدلية')]
+OFFERS = ['خصم 25% على وجبات الغداء من 12 إلى 4', 'قهوة مجانية مع أي حلى', 'خصم 15% على مشترياتك فوق 100 ريال', 'كيلو الطماطم بريال واحد فقط', 'اغسل 5 ثياب والسادس مجاني', 'اشترِ كيكة وخذ الثانية بنصف السعر', 'وجبة برجر مع بطاطس ومشروب بـ 19 ريال', 'خصم 10% على الفيتامينات']
+TOK = {}
+for i, (n, c, la, ln, _) in enumerate(SHOPS, 1):
+    tok = f'S{i:02d}' + 'x' * 21; TOK[i] = tok
+    db.execute("INSERT INTO shops(id,name,cat,phone,lat,lng,token,claimed,created,updated) VALUES(?,?,?,?,?,?,?,1,?,?)", (i, n, c, '966500000000', la, ln, tok, t, t))
+    db.execute("INSERT INTO offers(shop_id,title,detail,ends_at,created) VALUES(?,?,?,?,?)", (i, OFFERS[i - 1], '', t + (i * 5 + 3) * 3600e3, t - i * 600e3))
+db.execute("UPDATE shops SET preorder=1, order_phone='966500000000' WHERE id IN (1,2,7)"); db.execute("INSERT INTO shops(id,name,cat,token,claimed,created,updated) VALUES(9,'محل لم ينضم','other',?,0,?,?)", ('S09' + 'x' * 21, t, t))
+db.commit(); db.close()
+
+def post(path, body):
+    try: return json.load(urllib.request.urlopen(urllib.request.Request(B + path, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})))
+    except Exception as e: return {'err': str(e)}
+order = post('/api/order', {'offer_id': 1, 'name': 'عميل تجريبي', 'min': 30, 'note': 'بدون بصل', 'vid': 'dev-test-vid-0001'})
+ORDER_URL = ''
+try: ORDER_URL = (order.get('confirm_url') or order.get('url') or '').replace('https://ardlaban.wardyat.net', '')
+except Exception: pass
+if not ORDER_URL:
+    d2 = sqlite3.connect(os.path.join(D, 'ardlaban.db')); r = d2.execute("SELECT token FROM orders ORDER BY id DESC LIMIT 1").fetchone(); d2.close(); ORDER_URL = f'/o/{r[0]}' if r else ''
+
+# ---- أدوار الدخول المحاكاة (واجهة فقط؛ التحقق الحقيقي من جوجل/آبل يمرّ بـwardyat-core ولا يُختبر هنا) ----
+ROLES = {
+    'customer': {'ok': True, 'email': 'user@example.com', 'name': '', 'role': 'عميل', 'link': None, 'roles': [{'kind': 'customer', 'label': 'عميل', 'name': '', 'link': B + '/'}]},
+    'multi': {'ok': True, 'email': 'owner@example.com', 'name': 'كافيه حي لبن', 'role': 'محل', 'link': B + '/s/' + TOK[2], 'roles': [{'kind': 'shop', 'label': 'محل: كافيه حي لبن', 'name': 'كافيه حي لبن', 'link': B + '/s/' + TOK[2]}, {'kind': 'staff', 'label': 'فريق: دعم', 'name': 'x', 'link': B + '/a/' + ADMIN}, {'kind': 'customer', 'label': 'عميل', 'name': '', 'link': B + '/'}]},
+}
+CUSTOM = {'Galaxy S24': None}
+LIST = ['iPhone SE', 'iPhone 15 Pro Max', 'iPad Mini', 'iPad Pro 11', 'iPad Pro 11 landscape', 'Galaxy S9+', 'Galaxy S24', 'Pixel 7', 'Galaxy Tab S9']
+
+AUDIT = """() => {
+  const vw = document.documentElement.clientWidth, out = {hscroll: document.documentElement.scrollWidth - vw, small_tap: [], small_font: 0, clipped: [], no_alt: 0, offscreen: []};
+  const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'; };
+  document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[onclick]').forEach(e => { if (!vis(e)) return; const r = e.getBoundingClientRect(); if (Math.min(r.width, r.height) < 40 && !(e.tagName === 'A' && e.closest('p,li') && getComputedStyle(e).display === 'inline')) out.small_tap.push((e.innerText || e.getAttribute('aria-label') || e.placeholder || e.tagName).trim().slice(0, 24) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); });
+  out.small_tap = out.small_tap.slice(0, 8);
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while (n = w.nextNode()) { if (n.textContent.trim().length > 1 && n.parentElement && vis(n.parentElement) && parseFloat(getComputedStyle(n.parentElement).fontSize) < 12) out.small_font++; }
+  document.querySelectorAll('h1,h2,h3,b,span,button,a,div').forEach(e => { if (!vis(e) || e.children.length) return; const cs = getComputedStyle(e); if (e.scrollWidth > e.clientWidth + 2 && cs.overflowX !== 'visible' && cs.textOverflow !== 'ellipsis' && e.innerText.trim()) out.clipped.push(e.innerText.trim().slice(0, 30)); });
+  out.clipped = out.clipped.slice(0, 5);
+  document.querySelectorAll('img').forEach(i => { if (vis(i) && !i.hasAttribute('alt')) out.no_alt++; });
+  document.querySelectorAll('body *').forEach(e => { if (!vis(e)) return; const r = e.getBoundingClientRect(); if ((r.right > vw + 3 || r.left < -3) && !e.closest('[style*="overflow"]') && getComputedStyle(e).position !== 'fixed' && out.offscreen.length < 4 && e.children.length === 0) out.offscreen.push((e.tagName + ':' + (e.innerText || '').trim().slice(0, 16)) + ' ' + Math.round(r.left) + '→' + Math.round(r.right)); });
+  out.vp = vw + 'x' + innerHeight; return out; }"""
+NATIVE = "window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'%s',Plugins:{SocialLogin:{initialize:async()=>({}),login:async()=>{throw new Error('user cancelled')}}},registerPlugin:()=>({})};"
+
+REP = []
+def run_device(p, name):
+    spec = p.devices.get(name)
+    if not spec: return
+    eng = spec.get('default_browser_type', 'chromium'); br = getattr(p, eng).launch()
+    tag = name.replace(' ', '_').replace('(', '').replace(')', ''); plat = 'ios' if ('iPhone' in name or 'iPad' in name) else 'android'
+    errs = []
+    def shot(ctx_page, key, label, audit=True, full=True):
+        r = {'device': name, 'screen': label}
+        try:
+            ctx_page.wait_for_timeout(700)
+            if audit: r['audit'] = ctx_page.evaluate(AUDIT)
+            ctx_page.screenshot(path=f'{OUT}/{tag}__{key}.png', full_page=full)
+        except Exception as e: r['error'] = str(e).splitlines()[0][:140]
+        REP.append(r); return r
+    def newctx(native=None, vid='dev-test-vid-0001'):
+        opts = {k: v for k, v in spec.items() if k != 'default_browser_type'}; opts['locale'] = 'ar-SA'
+        c = br.new_context(**opts)
+        if native: c.add_init_script(NATIVE % native)
+        c.add_init_script(f"try{{localStorage.setItem('al_vid','{vid}')}}catch(e){{}}")
+        pg = c.new_page(); pg.on('pageerror', lambda e: errs.append((name, pg.url.replace(B, ''), str(e)[:140])))
+        pg.on('response', lambda r: errs.append((name, pg.url.replace(B, ''), f'HTTP {r.status} {r.url.replace(B, "")[:60]}')) if r.status >= 400 and r.url.startswith(B) else None)
+        return c, pg
+    def go(pg, path):
+        t0 = time.time(); pg.goto(B + path, wait_until='load', timeout=45000); return round(time.time() - t0, 2)
+    try:
+        # --- العميل ---
+        c, pg = newctx()
+        for key, label, path in [('01_home', 'العميل: الرئيسية (العروض)', '/'), ('02_shops', 'العميل: تبويب المحلات', '/?t=shops'), ('03_map', 'العميل: الخريطة', '/?t=map'), ('04_profile', 'العميل: صفحة محل', '/?p=2'), ('05_door', 'العميل: باركود الباب', '/?src=door&s=2')]:
+            ms = go(pg, path); r = shot(pg, key, label); r['load_s'] = ms
+        go(pg, '/')
+        try:
+            pg.locator('#feed button, #feed .card, #feed img, .grid img').first.click(timeout=4000); r = shot(pg, '06_offer_modal', 'العميل: نافذة العرض', full=False)
+        except Exception as e: REP.append({'device': name, 'screen': 'العميل: نافذة العرض', 'error': 'تعذّر فتح البطاقة: ' + str(e).splitlines()[0][:80]})
+        c.close()
+        # --- الدخول ---
+        c, pg = newctx(); go(pg, '/login.html'); shot(pg, '10_login_web', 'الدخول: ويب (زر Google فقط)')
+        go(pg, '/login.html#review'); shot(pg, '11_login_review', 'الدخول: نموذج المراجعة المخفي'); c.close()
+        for pl in ('ios', 'android'):
+            if pl != plat: continue
+            c, pg = newctx(native=pl); go(pg, '/login.html'); shot(pg, f'12_login_native_{pl}', f'الدخول: تطبيق {pl} (محاكى)')
+            try: pg.locator('#apple, #gbtn button').first.click(timeout=3000); pg.wait_for_timeout(600); shot(pg, f'13_login_cancel_{pl}', f'الدخول: بعد إلغاء {pl}', full=False)
+            except Exception: pass
+            c.close()
+        for key, lab in (('customer', 'عميل جديد: ما صفتك؟'), ('multi', 'عدة صفات: ادخل بصفتك')):
+            c, pg = newctx(native=plat); pg.route('**/api/auth/*', lambda rt, k=key: rt.fulfill(status=200, content_type='application/json', body=json.dumps(ROLES[k])))
+            pg.route('**/api/follows', lambda rt: rt.fulfill(status=200, content_type='application/json', body='{"ok":true}'))
+            go(pg, '/login.html'); pg.evaluate("finish(%s,'tok')" % json.dumps('apple' if plat == 'ios' else 'google')); pg.wait_for_timeout(900); shot(pg, f'14_chooser_{key}', f'الدخول: {lab}')
+            if key == 'customer':
+                try: pg.get_by_text('أنا صاحب محل').click(timeout=3000); pg.wait_for_timeout(900); shot(pg, '15_pick_shop', 'الدخول: اختيار المحل')
+                except Exception: pass
+            c.close()
+        # --- المحل والإدارة والصفحات القانونية ---
+        c, pg = newctx()
+        for key, label, path in [('20_shop', 'المحل: لوحة المحل', f'/s/{TOK[2]}'), ('21_shop_bad', 'المحل: رابط خاطئ', '/s/' + 'z' * 24), ('22_admin', 'المسوّق: لوحة الإدارة', f'/a/{ADMIN}'), ('23_order', 'المحل: تأكيد الطلب', ORDER_URL or '/o/none'), ('24_support', 'الدعم', '/support.html'), ('25_privacy', 'الخصوصية', '/privacy.html'), ('26_delete', 'حذف البيانات', '/delete.html')]:
+            ms = go(pg, path); r = shot(pg, key, label); r['load_s'] = ms
+        # تبويبات الإدارة
+        go(pg, f'/a/{ADMIN}')
+        for i, tab in enumerate(['الدفعة', 'المحلات', 'المزيد']):
+            try: pg.locator('nav button, #nav button, .nav button, footer button').filter(has_text=tab).first.click(timeout=2500); shot(pg, f'27_admin_{i}', f'المسوّق: تبويب {tab}')
+            except Exception: pass
+        c.close()
+    except Exception as e: REP.append({'device': name, 'screen': 'عام', 'error': str(e).splitlines()[0][:160]})
+    finally: br.close()
+    return errs
+
+ALL_ERR = []
+want = [a for a in sys.argv[1:] if a] or LIST
+with sync_playwright() as p:
+    for n in want:
+        print('>>', n, flush=True)
+        e = run_device(p, n); ALL_ERR += e or []
+srv.kill()
+json.dump({'rows': REP, 'errors': ALL_ERR}, open(f'{OUT}/report.json', 'w'), ensure_ascii=False, indent=1)
+# ملخص مقروء
+L = ['# تقرير أجهزة عروض لبن', '']
+for r in REP:
+    a = r.get('audit') or {}; flags = []
+    if a.get('hscroll', 0) > 1: flags.append(f"تمرير أفقي {a['hscroll']}px")
+    if a.get('small_tap'): flags.append(f"{len(a['small_tap'])} أهداف لمس <40px: " + ' | '.join(a['small_tap'][:4]))
+    if a.get('small_font'): flags.append(f"{a['small_font']} نص <12px")
+    if a.get('clipped'): flags.append('مقصوص: ' + ' | '.join(a['clipped'][:3]))
+    if a.get('no_alt'): flags.append(f"{a['no_alt']} صور بلا alt")
+    if a.get('offscreen'): flags.append('خارج الشاشة: ' + ' | '.join(a['offscreen'][:3]))
+    if r.get('load_s', 0) > 4: flags.append(f"تحميل {r['load_s']}ث")
+    if r.get('error'): flags.append('خطأ: ' + r['error'])
+    L.append(f"- {r['device']} · {r['screen']} · {'; '.join(flags) or 'نظيف'}")
+L += ['', '## أخطاء JS/شبكة'] + [f'- {d} {u} {m}' for d, u, m in ALL_ERR]
+open(f'{OUT}/report.md', 'w').write('\n'.join(L)); print('\n'.join(L))

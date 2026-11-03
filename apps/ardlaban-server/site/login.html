@@ -78,7 +78,7 @@ setTimeout(function(){var g=document.getElementById('gbtn');if(!NATIVE&&!g.child
 function SL(){var p=C&&C.Plugins&&C.Plugins.SocialLogin;if(!p&&C&&C.registerPlugin){try{p=C.registerPlugin('SocialLogin')}catch(e){}}return p}
 function nativeLogin(prov){var sl=SL();if(!sl){say('الإضافة غير متاحة',1);return}var o=prov==='apple'?{apple:{}}:{google:{webClientId:GID}};sl.initialize(o).then(function(){return sl.login(prov==='apple'?{provider:'apple',options:{scopes:['email','name']}}:{provider:'google'})}).then(function(r){var t=r&&r.result&&(r.result.idToken||r.result.identityToken);if(!t)throw new Error('لم يصل رمز الدخول');finish(prov,t)}).catch(function(e){var m=friendly(e,prov);if(m)say(m,1)})}
 if(NATIVE){
-  var gb=h('button',{class:'btn big',style:'background:#fff;color:#1f2330;border:1px solid var(--line)',text:'المتابعة بحساب Google',onclick:function(){nativeLogin('google')}});document.getElementById('gbtn').appendChild(gb);
+  if(PLAT!=='ios'){var gb=h('button',{class:'btn big',style:'background:#fff;color:#1f2330;border:1px solid var(--line)',text:'المتابعة بحساب Google',onclick:function(){nativeLogin('google')}});document.getElementById('gbtn').appendChild(gb)}
   if(PLAT==='ios'){var a=document.getElementById('apple');a.style.display='';a.onclick=function(){nativeLogin('apple')}}
 }else{
   var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=function(){try{google.accounts.id.initialize({client_id:GID,callback:function(r){finish('google',r.credential)}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'outline',size:'large',text:'continue_with',locale:'ar',width:280})}catch(e){say('تعذّر تحميل زر Google',1)}};document.head.appendChild(sc)}

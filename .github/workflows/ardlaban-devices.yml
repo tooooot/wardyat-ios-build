@@ -1,0 +1,31 @@
+name: عروض لبن — اختبار الأجهزة
+
+# آيفون وآيباد (WebKit) وأندرويد (Chromium): تصوير كل الشاشات وشاشات الدخول وفحص آلي. خادم مؤقت ببيانات تجريبية، بلا أسرار ولا نشر.
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: 'أسماء أجهزة (اختياري، مفصولة بـ ;)'
+        required: false
+        default: ''
+jobs:
+  devices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/ardlaban-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install playwright && python -m playwright install --with-deps chromium webkit
+      - run: |
+          IFS=';' read -ra D <<< "${{ github.event.inputs.devices }}"
+          python3 test/devices.py "${D[@]}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ardlaban-devices
+          path: apps/ardlaban-server/out/devices/

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة المسوّق — عروض</title>
+<meta name="theme-color" content="#fbf7f0">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/app.css?v=29">
+<style>
+.wrap{max-width:920px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.kpi b{font-size:26px;display:block}
+.kpi span{color:var(--mute);font-size:13px}
+.pipe{display:flex;gap:6px;margin:8px 0}
+.pipe div{flex:1;text-align:center;padding:10px 4px;border-radius:12px;background:var(--chip);font-size:13px}
+.pipe b{display:block;font-size:22px}
+.s-new{border-inline-start:5px solid #9aa3b2}.s-contacted{border-inline-start:5px solid #e0a100}.s-interested{border-inline-start:5px solid #2f7de1}.s-active{border-inline-start:5px solid var(--grn)}
+#map{height:calc(100vh - 230px);min-height:380px;border-radius:16px;border:1px solid var(--line)}
+.goal{background:var(--chip);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px}
+.pv{width:100%;max-width:420px;border-radius:16px;display:block;margin:8px auto;box-shadow:var(--shadow)}
+.tl{font-size:13px;color:var(--mute);margin-top:4px}
+textarea.code{direction:ltr;text-align:left;font-size:13px;min-height:150px}
+.opt{display:block;width:100%;text-align:right;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;margin-top:6px;cursor:pointer}
+.sec-t{font-weight:800;margin:14px 0 4px}
+input[type=file]{display:none}
+.redpip{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--red);flex:none}
+.cardtask{position:relative}
+.cardtask .redpip{position:absolute;top:12px;inset-inline-end:12px}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<main class="wrap" id="main"></main>
+<nav class="nav" id="nav"></nav>
+<script src="/common.js?v=36"></script>
+<script src="/posters.js?v=11"></script>
+<script>
+var A=location.pathname.split('/')[2],B='/api/a/'+A,D=null,tab='tasks',sub=null,flt='batch',q='',map=null,VIDEO=null;
+var ST={new:'لم يُتواصل',contacted:'تم التواصل',interested:'مهتم / ردّ',active:'مفعّل'};
+var COL={new:'#9aa3b2',contacted:'#e0a100',interested:'#2f7de1',active:'#0f7a5a'};
+var KIND={page:'رسالة الصفحة',first:'رسالة أولى',pack:'الحزمة',follow:'متابعة',replied:'ردّوا',visit:'زيارة',approved:'اعتُمد نيابةً عنه',undo:'تراجع'};
+var ORDER=[17,16,45,25,32,43,28,35,41,26];
+function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function load(){return api('GET',B+'/state').then(function(j){D=j;render()}).catch(function(e){$('#main').replaceChildren(h('div',{class:'empty',text:'تعذّر التحميل: '+e.message}))})}
+function ago(t){var m=Math.round((Date.now()-t)/60000);if(m<60)return 'قبل '+Math.max(1,m)+' د';var hh=Math.round(m/60);if(hh<48)return 'قبل '+hh+' س';return 'قبل '+Math.round(hh/24)+' يوم'}
+function fill(tpl,s){var P=s.proposal||{title:'عرض خاص لأهل لبن'};return (tpl||'').split('{name}').join(s.name).split('{me}').join(D.settings.me||'أحد أبناء الحي').split('{offer}').join(P.title).split('{link}').join(s.link).split('{video}').join(D.settings.video)}
+function msgFor(s){return fill(D.settings.msg,s)}
+function waHref(s,text){return 'https://wa.me/'+(s.phone||'')+'?text='+encodeURIComponent(text)}
+function touch(s,kind,note){return api('POST',B+'/shops/'+s.id+'/touch',{kind:kind,note:note||''}).then(load)}
+function kpi(v,l){return h('div',{class:'kpi'},[h('b',{text:String(v)}),h('span',{text:l})])}
+function syncCopy(t){var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove()}
+function dl(blobOrUrl,name){var a=h('a',{href:typeof blobOrUrl==='string'?blobOrUrl:URL.createObjectURL(blobOrUrl),download:name});document.body.appendChild(a);a.click();a.remove()}
+function lastTouch(s){return s.touches&&s.touches.length?s.touches[s.touches.length-1]:null}
+function needsFollow(s){var l=lastTouch(s);return l&&(l.k==='first'||l.k==='pack'||l.k==='follow'||l.k==='page')&&!(s.proposal&&s.proposal.approved)&&Date.now()-l.t>48*3600e3}
+function hasKind(s,k){return (s.touches||[]).some(function(x){return x.k===k})}
+function openWa(s,text,kind){window.open(waHref(s,text),'_blank');return touch(s,kind)}
+/* ===== محرّك «مهمتك التالية»: الأهم أولاً، وتزول المهمة بإنجازها ===== */
+var STYLE_NAMES=['زجاج مينيمال','واجهة مستديرة','كرتوني مجسّم','أنمي','طفولي','واقعي فاخر داكن','بروتالي','زجاج شفق','ثمانينات نيون','سيبر','تراث سعودي','كرافت','مجلة أزياء','دافئ ودود','لعبي','سينمائي أحمر','دفتر ملاحظات','كاواي','بوب آرت','تدرج مالي'];
+function can(m){return !!(D&&D.me&&(D.me.owner||D.me.perms[m]))}
+function goPanel(kind){if(D.me.owner){tab='more';sub=kind}else{tab=kind;sub=null}render();scrollTo(0,0)}
+function tasks(){var T=can('marketing')?mtasks():[];(D.tasks_extra||[]).forEach(function(x){T.push({id:x.id,prio:x.prio,title:x.title,why:x.why,cta:x.cta,run:function(){goPanel(x.kind)}})});return T.sort(function(a,b){return a.prio-b.prio})}
+function mtasks(){
+  var T=[],bs=D.shops.filter(function(s){return s.batch===1}).sort(function(a,b){return ORDER.indexOf(a.id)-ORDER.indexOf(b.id)});
+  if(!D.settings.me)T.push({id:'me',prio:1,title:'اكتب اسمك الحقيقي',why:'يظهر في كل رسالة. المحل لا يرد على رقم مجهول.',kind:'name'});
+  if(!lsg('vid_ok'))T.push({id:'vid',prio:2,title:'شاهد الفيديو وتأكد أنه مناسب',why:'هو أول ما سيراه صاحب المحل. 30 ثانية فقط.',cta:'▶ شاهد الفيديو',run:playVideo});
+  var unprep=D.shops.filter(needsKit).length;
+  if(unprep)T.push({id:'prep',prio:2.5,title:'جهّز حزم المحلات ('+unprep+' محل)',why:'لكل محل ست بطاقات مصممة بهويته. بضغطة واحدة، نحو دقيقتين، ثم تصير كل رسالة منك مجرد رابط.',cta:'جهّز الكل الآن',run:function(){prepareAll()}});
+  bs.forEach(function(s){var A=acts(s),p=A.p;
+    if(p===2&&needsFollow(s))T.push({id:'fu'+s.id,prio:5,shop:s,title:'تابع '+s.name,why:'المرحلة ٣: مضى يومان ولم يعتمد. ذكّره، أو إن وافق أمامك فاعتمد نيابةً عنه.',cta:'أرسل المتابعة',run:A.primary.run,alt:A.sec});
+    else if(p===3)T.push({id:'logo'+s.id,prio:6.5,shop:s,title:'أضف شعار '+s.name+' وصورة واجهته',why:'المرحلة ٤: عرضه منشور.',cta:'رفع الشعار والواجهة',run:A.primary.run})});
+  var next=bs.filter(function(s){return progress(s)===1})[0];
+  if(next)T.push({id:'page'+next.id,prio:6,shop:next,title:'أرسل صفحة '+next.name+' المغلقة',why:'المرحلة ٢: رسالة واحدة برابطه الخاص، وتظهر معها بطاقة عرض مصممة باسمه في واتساب.',cta:'أرسل بواتساب',run:function(){openWa(next,fill(D.settings.msg_page,next),'page')}});
+  if(!T.length&&D.stats.shopsWithLive<15)T.push({id:'grow',prio:7,title:'أضف محلات جديدة لقائمتك',why:'الهدف 15–20 محلاً بعروض فعّالة وعندك '+D.stats.shopsWithLive+'.',cta:'إضافة محلات',run:function(){tab='more';sub='add';render()}});
+  return T.sort(function(a,b){return a.prio-b.prio})}
+function dotsFor(T){var urgent=T.filter(function(t){return t.prio<=6}).length,batch=T.filter(function(t){return t.shop}).length;return {tasks:urgent,batch:batch}}
+function playVideo(){var v=h('video',{src:D.settings.video,controls:true,playsinline:true,autoplay:true,style:'width:100%;border-radius:16px;background:#000;max-height:56vh'});
+  var m=sheet('الفيديو الذي سيصل للمحلات',[v,h('div',{class:'row',style:'margin-top:12px'},[h('button',{class:'btn grow',text:'مناسب ✓',onclick:function(){lss('vid_ok','1');m.remove();render()}}),h('button',{class:'btn sec',text:'لاحقاً',onclick:function(){m.remove()}})])])}
+function heroCard(t,T){
+  var c=h('div',{class:'hero'},[h('span',{class:'tag pulse',text:'● مهمتك الآن'}),h('h2',{text:t.title}),h('div',{class:'mute',text:t.why})]);
+  if(t.kind==='name'){var inp=h('input',{placeholder:'اسمك الحقيقي',style:'margin-top:12px'});c.appendChild(inp);c.appendChild(h('button',{class:'btn big',style:'margin-top:10px',text:'احفظ اسمي',onclick:function(){if(!inp.value.trim()){toast('اكتب اسمك');return}api('POST',B+'/settings',{me:inp.value.trim()}).then(function(){toast('تم');load()})}}))}
+  else{var b=h('button',{class:'btn big',style:'margin-top:14px',text:t.cta||'ابدأ'});b.onclick=function(){t.run(b)};c.appendChild(b)}
+  if(t.shop){c.appendChild(trackerNode(t.shop));(t.alt||[]).forEach(function(a){c.appendChild(h('button',{class:'btn sec sm',style:'margin-top:8px;margin-inline-end:6px',text:a.t,onclick:a.run}))})}
+  return c}
+function tasksView(){
+  var r=h('div',{class:'view'}),T=tasks();
+  if(!T.length){r.appendChild(h('div',{class:'hero done'},[h('span',{class:'tag',text:'✓ لا مهمة الآن'}),h('h2',{text:'أنجزت كل ما هو مطلوب'}),h('div',{class:'mute',text:'انتظر ردود المحلات أو راجع الأرقام. ستظهر مهمة جديدة هنا تلقائياً.'}),h('button',{class:'btn sec big',style:'margin-top:12px',text:'عرض الأرقام',onclick:function(){tab='more';sub='stats';render()}})]))}
+  else{r.appendChild(heroCard(T[0],T));
+    if(T.length>1){r.appendChild(h('div',{class:'mute',style:'margin:14px 0 4px;font-weight:700',text:'بعدها ('+(T.length-1)+')'}));T.slice(1,5).forEach(function(t,i){r.appendChild(h('div',{class:'later'},[h('span',{class:'stepno',text:String(i+2)}),h('span',{class:'grow'},[h('b',{text:t.title})])]))})}}
+  var s=D.stats;r.appendChild(h('div',{class:'mute',style:'margin-top:16px;text-align:center',text:s.shops+' محل · '+s.shopsWithLive+' بعرض فعّال · '+s.claimsOk+' استخدام مؤكَّد'}));
+  return r}
+/* ===== إرسال الحزمة ===== */
+function cardData(s){var P=s.proposal||{},br=s.brand||autoBrand(s,D.shops);return {name:s.name,title:P.title||'عرض خاص لأهل لبن',detail:P.detail||'',logo:s.logo?B+'/logo/'+s.id:null,color:br.palette[0],palette:br.palette,cat:s.cat,layout:br.layout}}
+function getCardBlob(s){return s.card?fetchBlob(B+'/card/'+s.id):renderCard(cardData(s)).then(canvasBlob)}
+function sendPack(s,btn){
+  var old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='جارٍ التجهيز…'}
+  var vP=VIDEO?Promise.resolve(VIDEO):fetchBlob(D.settings.video).then(function(b){VIDEO=b;return b});
+  Promise.all([getCardBlob(s),vP]).then(function(r){
+    var files=[new File([r[0]],'عرض-'+s.id+'.png',{type:r[0].type||'image/png'}),new File([r[1]],'عروض-حي-لبن.mp4',{type:'video/mp4'})],text=fill(D.settings.msg_pack,s);
+    return sharePack(files,text).then(function(res){if(res==='downloaded'){copy(text);window.open(waHref(s,text),'_blank')}if(res!=='cancel')return touch(s,'pack')})
+  }).catch(function(e){toast(e.message||'تعذّر التجهيز')}).then(function(){if(btn){btn.disabled=false;btn.textContent=old}})}
+/* ===== الدفعة: زر أساسي واحد لكل محل حسب حالته ===== */
+/* ===== المراحل المتتابعة لكل محل: جهّز الصفحة ← أرسل الرسالة ← بانتظار اعتماده ← الشعار والواجهة ===== */
+var STAGE=['١ جهّز حزمة العروض','٢ أرسل رسالة الحزمة','٣ بانتظار اعتماده','٤ الشعار والواجهة'],STAGE_S=['تجهيز','رسالة','اعتماد','هوية'];
+function progress(s){var p=0;if(s.kit_ready>=6)p=1;if(hasKind(s,'page'))p=Math.max(p,2);if(s.proposal&&s.proposal.approved)p=3;if(p===3&&s.logo&&s.facade)p=4;return p}
+function acts(s){var p=progress(s),A={p:p};
+  if(p===0){A.primary={t:'١) جهّز حزمة العروض',run:function(b){prepareOne(s,b)}};A.hint='ست بطاقات مصممة بهويته (قالب لكل بطاقة)، تُجهَّز بضغطة.'}
+  else if(p===1){A.primary={t:'٢) أرسل رسالة الحزمة',run:function(){openWa(s,fill(D.settings.msg_page,s),'page')}};A.sec=[{t:'معاينة صفحته',run:function(){window.open(s.link,'_blank')}}];A.hint='رسالة واحدة: رابطه الخاص، وتظهر معها بطاقة العرض في واتساب.'}
+  else if(p===2){A.primary=needsFollow(s)?{t:'٣) تابعه (مضى يومان)',run:function(){openWa(s,fill(D.settings.msg_follow,s),'follow')}}:{t:'أعد إرسال الصفحة',run:function(){openWa(s,fill(D.settings.msg_page,s),'page')},soft:true};A.sec=[{t:'✓ وافق أمامي: اعتمد نيابةً عنهم',run:function(){approveFor(s)}}];A.hint='بانتظار أن يختار عرضه ويعتمده من رابطه.'}
+  else if(p===3){A.primary={t:'٤) أضف شعاره وصورة واجهته',run:function(){editShop(s)}};A.hint='العرض منشور. الشعار والواجهة يميّزان المحل عند العملاء.'}
+  else{A.done=true;A.hint='مكتمل. استخدام مؤكَّد: '+s.claims_ok}
+  return A}
+/* ===== تجهيز الصفحة المغلقة: ست بطاقات بقوالب مختلفة بألوان هوية المحل ===== */
+function enc(x){return encodeURIComponent(x||'')}
+function needsKit(s){return !(s.kit_ready>=6&&s.kit_thumb)}
+function prepareKitFor(s,onStep){
+  var br=s.brand||autoBrand(s,D.shops),opts=(s.options||[]).slice(0,6),order=[br.layout].concat(Object.keys(LAYOUTS).filter(function(k){return k!==br.layout})),i=0;
+  var pre=s.brand?Promise.resolve():api('POST',B+'/shops/'+s.id+'/brand',br);
+  function next(){if(i>=opts.length)return Promise.resolve();var k=i++,o=opts[k];
+    return renderCard({name:s.name,title:o.title,detail:o.detail,logo:s.logo?B+'/logo/'+s.id:null,color:br.palette[0],palette:br.palette,cat:s.cat,layout:order[k]}).then(function(cv){
+      var t=document.createElement('canvas');t.width=t.height=360;t.getContext('2d').drawImage(cv,0,0,360,360);
+      return canvasBlobJpg(cv).then(function(b){return uploadRaw(B+'/shops/'+s.id+'/kit?slot='+k+'&title='+enc(o.title)+'&detail='+enc(o.detail)+'&hours='+o.hours+'&why='+enc(o.why)+'&layout='+order[k],b)}).then(function(){return new Promise(function(r){t.toBlob(r,'image/jpeg',.8)})}).then(function(tb){return uploadRaw(B+'/shops/'+s.id+'/kitthumb?slot='+k,tb)})}).then(function(){if(onStep)onStep(k+1,opts.length);return next()})}
+  return pre.then(next)}
+function prepareOne(s,btn){var old=btn?btn.textContent:'';if(btn)btn.disabled=true;
+  prepareKitFor(s,function(k,n){if(btn)btn.textContent='جارٍ التجهيز '+k+'/'+n}).then(function(){toast('جُهّزت صفحة '+s.name+' ✓');return load()}).catch(function(e){toast(e.message||'تعذّر التجهيز');if(btn){btn.disabled=false;btn.textContent=old}})}
+function prepareAll(){
+  var todo=D.shops.filter(needsKit),done=0,stop=false;
+  var bar=h('div',{class:'progress',style:'margin:14px 0'},[h('i',{style:'width:0%'})]),txt=h('div',{class:'mute',text:'0 من '+todo.length}),m=sheet('تجهيز الصفحات المغلقة',[h('div',{class:'mute',text:'يرسم الست بطاقات لكل محل ويرفعها. لا تغلق الصفحة حتى ينتهي.'}),bar,txt,h('button',{class:'btn danger sm',text:'إيقاف',onclick:function(){stop=true}})]);
+  function nextShop(){if(stop||!todo.length){m.remove();toast('انتهى: جُهّز '+done+' محل');return load()}
+    var s=todo.shift();return prepareKitFor(s).then(function(){done++;bar.firstChild.style.width=Math.round(done/(done+todo.length)*100)+'%';txt.textContent=done+' من '+(done+todo.length)+' — '+s.name;return nextShop()}).catch(function(e){txt.textContent='تعذّر '+s.name+': '+e.message;return nextShop()})}
+  return nextShop()}
+function trackerNode(s){var p=progress(s);return h('div',{class:'track'},STAGE_S.map(function(l,i){return h('div',{class:i<p?'ok':(i===p?'cur':'')},[h('i'),i<p?'✓ '+l:l])}))}
+/* ===== اعتماد العرض: ١ اختر (الأرجح قبولاً أولاً) ← ٢ صورة العرض بزر واحد ← ٣ ارفعها وشاهدها ← ٤ اعتمد ===== */
+function approveFor(s){
+  var opts=s.options||[],P=s.proposal||{},o0=opts[0]||{};
+  var F={title:o0.title||P.title||'',detail:o0.detail||P.detail||'',hours:o0.hours||72,sel:0,note:'',ok:false,up:false,upUrl:null};
+  var refs={ready:false,canvas:null,photo:null,logo:null},hasPhoto=!!s.facade,BR=JSON.parse(JSON.stringify(s.brand||autoBrand(s,D.shops)));
+  var m=h('div',{class:'modal',onclick:function(e){if(e.target===m)close()}}),pvBox=h('div',{}),pT=0;
+  function close(){document.removeEventListener('paste',onPaste);m.remove()}
+  function cd(){return {name:s.name,title:F.title||'عرض خاص لأهل لبن',detail:F.detail,logo:s.logo?B+'/logo/'+s.id:null,color:BR.palette[0],palette:BR.palette,cat:s.cat,layout:BR.layout}}
+  function promptText(){return geminiPrompt({name:s.name,title:F.title||'عرض خاص لأهل لبن',detail:F.detail,cat:s.cat,brand:BR,hasLogo:!!s.logo,hasPhoto:hasPhoto})}
+  var promptBox=h('textarea',{class:'code',readonly:true});
+  function showPreview(){clearTimeout(pT);pT=setTimeout(function(){promptBox.value=promptText();
+    if(F.up&&F.upUrl){pvBox.replaceChildren(h('img',{src:F.upUrl,class:'pv',alt:''}),h('div',{class:'tl',style:'text-align:center',text:'✓ هذه هي الصورة المرفوعة، وهي التي ستُعتمد'}))}
+    else renderCard(cd()).then(function(c){c.className='pv';pvBox.replaceChildren(c,h('div',{class:'tl',style:'text-align:center',text:'بطاقة فورية بديلة. ارفع صورة جيمناي أو ChatGPT لتحلّ محلها'}))})},120)}
+  function stale(){F.up=false;F.upUrl=null}
+  // ١) العروض
+  var title=h('input',{value:F.title,maxlength:'80',oninput:function(){F.title=title.value;F.sel=-1;stale();drawOpts();showPreview()}}),detail=h('textarea',{oninput:function(){F.detail=detail.value;F.sel=-1;stale();showPreview()}});detail.value=F.detail;
+  var optBox=h('div',{}),dbox=h('div',{class:'row'});
+  function drawDur(){dbox.replaceChildren();[[24,'يوم'],[72,'3 أيام'],[168,'أسبوع'],[720,'شهر']].forEach(function(d){dbox.appendChild(h('button',{type:'button',class:'chip'+(F.hours===d[0]?' on':''),text:d[1],onclick:function(){F.hours=d[0];drawDur()}}))})}
+  function drawOpts(){optBox.replaceChildren();opts.forEach(function(o,i){var on=F.sel===i;
+    optBox.appendChild(h('button',{type:'button',class:'opt',style:on?'border-color:var(--acc);background:var(--acc-soft)':'',onclick:function(){F.sel=i;F.title=o.title;F.detail=o.detail;F.hours=o.hours;title.value=o.title;detail.value=o.detail;stale();drawOpts();drawDur();showPreview()}},[
+      i===0?h('span',{class:'badge hot',style:'margin-bottom:4px',text:'⭐ الأكثر احتمالاً أن يوافقوا'}):null,h('div',{style:'font-weight:800',text:(i+1)+'. '+o.title}),h('div',{class:'mute',text:o.detail}),h('div',{class:'tl',text:'لماذا: '+o.why})]))})}
+  // ٢) هوية المحل
+  var palIn=[0,1,2].map(function(i){return h('input',{type:'color',value:BR.palette[i]||'#ffffff',style:'height:46px;padding:2px;flex:1',oninput:function(){BR.palette[i]=this.value;BR.src='manual';srcLab()}})});
+  var layBox=h('div',{class:'chips',style:'flex-wrap:wrap;overflow:visible'}),nb=h('div',{});
+  function drawLay(){layBox.replaceChildren();Object.keys(LAYOUTS).forEach(function(k){layBox.appendChild(h('button',{type:'button',class:'chip'+(BR.layout===k?' on':''),text:LAYOUTS[k],onclick:function(){BR.layout=k;drawLay();brandChanged()}}))})}
+  var moodAr=h('input',{value:BR.moodAr||'',placeholder:'روح المحل بالعربية: هادئ، تراثي، صاخب…',oninput:function(){BR.moodAr=moodAr.value}}),moodEn=h('input',{value:BR.moodEn||'',placeholder:'mood in English: calm, minimal, specialty coffee',style:'direction:ltr;text-align:left',oninput:function(){BR.moodEn=moodEn.value;showPreview()}}),subj=h('input',{value:BR.subject||'',placeholder:'what to draw (English): a teal cup with latte art and a croissant',style:'direction:ltr;text-align:left',oninput:function(){BR.subject=subj.value;showPreview()}});
+  function brandChanged(){stale();showPreview();drawNeighbors()}
+  function rgbd(a,b){var x=hexRgb(a),y=hexRgb(b);return Math.sqrt(Math.pow(x[0]-y[0],2)+Math.pow(x[1]-y[1],2)+Math.pow(x[2]-y[2],2))}
+  function drawNeighbors(){nb.replaceChildren();var others=D.shops.filter(function(x){return x.id!==s.id&&x.brand&&(x.offers_live>0)});
+    if(!others.length){nb.appendChild(h('div',{class:'mute',text:'لا عروض أخرى منشورة الآن لمقارنتها: عرضه هو الأول.'}));return}
+    var warn=[];others.forEach(function(x){if(x.brand.layout===BR.layout)warn.push('يشبه '+x.name+' في القالب');if(rgbd(x.brand.palette[0],BR.palette[0])<90)warn.push('يشبه '+x.name+' في اللون الأساسي')});
+    nb.appendChild(h('div',{class:warn.length?'goal':'mute',style:warn.length?'background:rgba(229,50,45,.12);color:var(--red)':'',text:warn.length?'⚠ '+warn.join(' · ')+': غيّر القالب أو اللون حتى لا تبدو العروض طقماً.':'✓ يختلف عن العروض المنشورة الآن في القالب واللون.'}));
+    var grid=h('div',{style:'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px'});nb.appendChild(grid);
+    var list=[{s:s,cur:true}].concat(others.slice(0,2).map(function(x){return {s:x}}));
+    list.forEach(function(it){var P2=it.s.proposal||{},br=it.cur?BR:it.s.brand;renderCard({name:it.s.name,title:it.cur?(F.title||'عرض'):(P2.title||'عرض'),detail:'',logo:null,palette:br.palette,cat:it.s.cat,layout:br.layout}).then(function(c){c.style.cssText='width:100%;border-radius:12px;display:block;'+(it.cur?'outline:3px solid var(--acc)':'');grid.appendChild(c)})})}
+  var SRC_T={image:'✓ مستخرجة من صور المحل',sign:'✓ من لافتة المحل',manual:'✓ ضُبطت يدوياً',assumed:'⚠ ألوان افتراضية غير مؤكدة: ارفع صور المحل (منشور، قائمة، لافتة، شعار) لاستخراجها'};
+  var srcL=h('div',{class:'mute',style:'margin:6px 0;font-weight:700'});function srcLab(){var k=BR.src||'assumed';srcL.textContent=SRC_T[k]||SRC_T.assumed;srcL.style.color=k==='assumed'?'var(--red)':'var(--grn)'}srcLab();
+  var imgIn=h('input',{type:'file',accept:'image/*',multiple:true,style:'display:none',onchange:function(){var fs=[].slice.call(this.files);if(!fs.length)return;toast('جارٍ استخراج الألوان…');Promise.all(fs.map(function(f){return extractPalette(f,3)})).then(function(all){var cnt={};all.forEach(function(p){p.forEach(function(c,i){var k=c;for(var q in cnt){if(rgbd(q,c)<60){k=q;break}}cnt[k]=(cnt[k]||0)+(3-i)})});var top=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]}).slice(0,3);if(top.length<2){toast('لم أجد ألواناً واضحة في هذه الصور');return}top.forEach(function(c,i){BR.palette[i]=c;palIn[i].value=c});BR.src='image';srcLab();brandChanged();toast('استُخرجت من '+fs.length+' صورة. عدّلها إن لزم')})}});
+  var imgBtn=h('button',{class:'btn sm',text:'ألوان من صور المحل (منشورات، قوائم، لافتة، شعار)',onclick:function(){imgIn.click()}});
+  function saveBrand(){return api('POST',B+'/shops/'+s.id+'/brand',BR)}
+  var sugBtn=h('button',{class:'btn sec sm',text:'اقتراح ألوان من صور المحل',onclick:function(){var src=refs.logo||refs.photo;if(!src){toast(refs.ready?'لا صور للمحل':'جارٍ تجهيز الصور…');return}extractPalette(src,3).then(function(p){if(p.length<2){toast('تعذّر الاستخراج');return}for(var i=0;i<3;i++){if(p[i]){BR.palette[i]=p[i];palIn[i].value=p[i]}}BR.src='image';srcLab();brandChanged();toast('اقتراح تقريبي: الأفضل ضبطها من لافتة المحل')})}});
+  // ٣) المراجع بزر واحد
+  function prefetch(){var jobs=[new Promise(function(res){var c=document.createElement('canvas');c.width=c.height=1080;var x=c.getContext('2d');x.fillStyle='#e6e6e6';x.fillRect(0,0,1080,1080);c.toBlob(function(b){refs.canvas=b;res()})})];
+    if(hasPhoto)jobs.push(fetchBlob(B+'/facade/'+s.id).then(function(b){refs.photo=b}).catch(function(){}));
+    if(s.logo)jobs.push(fetchBlob(B+'/logo/'+s.id).then(function(b){refs.logo=b}).catch(function(){}));
+    Promise.all(jobs).then(function(){refs.ready=true;[gem,gpt,shr].forEach(function(b){b.disabled=false})})}
+  function refFiles(){var f=[new File([refs.canvas],'1-canvas.png',{type:'image/png'})],n=2;
+    if(refs.photo){f.push(new File([refs.photo],(n++)+'-shop.jpg',{type:refs.photo.type||'image/jpeg'}))}
+    if(refs.logo){f.push(new File([refs.logo],(n++)+'-logo.png',{type:refs.logo.type||'image/png'}))}return f}
+  function dlRefs(){refFiles().forEach(function(f){var a=h('a',{href:URL.createObjectURL(f),download:f.name});document.body.appendChild(a);a.click();a.remove()})}
+  function go(url,who){if(!refs.ready){toast('جارٍ تجهيز المراجع…');return}if(!F.title.trim()){toast('اختر عرضاً أولاً');return}
+    syncCopy(promptText());dlRefs();window.open(url,'_blank');toast('نُسخ البرومبت ونُزّلت المراجع. ألصقه في '+who+' وأرفق الصور بالترتيب')}
+  var gem=h('button',{class:'btn big',text:'③ جيمناي: انسخ البرومبت + نزّل المراجع + افتحه',disabled:true,onclick:function(){go('https://gemini.google.com/app','جيمناي')}});
+  var gpt=h('button',{class:'btn sec big',style:'margin-top:8px',text:'ChatGPT: انسخ البرومبت + نزّل المراجع + افتحه',disabled:true,onclick:function(){go('https://chatgpt.com/','ChatGPT')}});
+  var shr=h('button',{class:'btn sec big',style:'margin-top:8px',text:'شارك البرومبت والمراجع مع زميل',disabled:true,onclick:function(){var f=refFiles();
+    if(navigator.canShare&&navigator.canShare({files:f})&&navigator.share)navigator.share({files:f,text:promptText()}).catch(function(){});else{syncCopy(promptText());dlRefs();toast('نُسخ البرومبت ونُزّلت المراجع؛ أرسلها لزميلك')}}});
+  // ٣) رفع الصورة
+  function doUpload(file){if(!/^image\/(png|jpeg)$/.test(file.type)){toast('الصورة PNG أو JPG');return}toast('جارٍ الرفع…');
+    uploadRaw(B+'/shops/'+s.id+'/upload?kind=card&title='+encodeURIComponent(F.title||''),file).then(function(){F.up=true;F.upUrl=B+'/card/'+s.id+'?t='+Date.now();toast('رُفعت الصورة ✓');showPreview()}).catch(function(e){toast(e.message)})}
+  function onPaste(ev){var it=[].slice.call((ev.clipboardData||{}).items||[]).filter(function(i){return i.type.indexOf('image/')===0})[0];if(it){var f=it.getAsFile();if(f)doUpload(f)}}
+  document.addEventListener('paste',onPaste);
+  var upBtn=h('button',{class:'btn grn big',text:'④ ارفع صورة العرض (أو الصقها Ctrl+V)',onclick:function(){var fi=h('input',{type:'file',accept:'image/png,image/jpeg'});fi.onchange=function(){if(fi.files[0])doUpload(fi.files[0])};document.body.appendChild(fi);fi.click();setTimeout(function(){fi.remove()},60000)}});
+  // ٤) الاعتماد
+  var note=h('input',{placeholder:'كيف وافق؟ مثال: شفهياً عند زيارتي، أو برسالة واتساب',oninput:function(){F.note=note.value}});
+  var ck=h('input',{type:'checkbox',style:'width:22px;height:22px;flex:none',onchange:function(){F.ok=ck.checked;go2.disabled=!F.ok}});
+  var go2=h('button',{class:'btn big',style:'margin-top:12px',text:'⑤ اعتمد وانشر الآن',disabled:true,onclick:function(){
+    if(!F.title.trim()){toast('اكتب نص العرض');return}go2.disabled=true;go2.textContent='جارٍ النشر…';
+    var ensure=F.up?Promise.resolve():renderCard(cd()).then(canvasBlob).then(function(b){return uploadRaw(B+'/shops/'+s.id+'/upload?kind=card&title='+encodeURIComponent(F.title||''),b)});
+    ensure.then(function(){return saveBrand()}).then(function(){return api('POST',B+'/shops/'+s.id+'/approve',{title:F.title,detail:F.detail,hours:F.hours,note:F.note,confirm:true})}).then(function(){close();toast('نُشر عرض '+s.name+' لأهل الحي ✓');load()}).catch(function(e){toast(e.message);go2.disabled=false;go2.textContent='⑤ اعتمد وانشر الآن'})}});
+  function sec(n,t){return h('div',{class:'sec-t',style:'font-size:17px;margin-top:20px;color:var(--acc)',text:n+') '+t})}
+  m.appendChild(h('div',{},[h('div',{class:'row'},[h('h3',{class:'grow',text:'اعتماد عرض '+s.name}),h('button',{class:'btn sec sm',text:'إغلاق',onclick:close})]),
+    h('div',{class:'mute',text:'اتبع الخطوات بالترتيب. يظهر العرض لأهل الحي فور الاعتماد، وللمحل إنهاؤه من صفحته.'}),
+    sec('١','اختر العرض (مرتّبة بالأرجح قبولاً)'),optBox,h('label',{text:'نص العرض (تستطيع تعديله)'}),title,h('label',{text:'تفاصيل'}),detail,h('label',{text:'المدة'}),dbox,
+    sec('٢','هوية المحل: ألوانه وقالبه وروحه (لتختلف شاشته عن غيره)'),h('div',{class:'row',style:'gap:8px'},palIn),srcL,h('div',{class:'row',style:'gap:8px;margin:6px 0'},[imgBtn,imgIn]),h('div',{class:'row mute',style:'justify-content:space-around;font-size:12px'},[h('span',{text:'الأساسي'}),h('span',{text:'المميّز'}),h('span',{text:'الفاتح'})]),h('label',{text:'القالب'}),layBox,h('label',{text:'روح المحل'}),moodAr,moodEn,h('label',{text:'العنصر المميز في الصورة'}),subj,h('div',{class:'row',style:'margin-top:10px'},[sugBtn,h('button',{class:'btn sec sm',text:'حفظ هوية المحل',onclick:function(){saveBrand().then(function(){toast('حُفظت الهوية');load()}).catch(function(e){toast(e.message)})}})]),h('label',{text:'مقارنة بالعروض المنشورة الآن'}),nb,
+    sec('٣','صورة العرض: زر واحد ينسخ البرومبت وينزّل المراجع ويفتح الأداة'),gem,gpt,shr,h('label',{text:'البرومبت (مبنيّ من هوية هذا المحل)'}),promptBox,
+    sec('٤','ارفع الصورة الناتجة وشاهدها'),upBtn,pvBox,
+    sec('٥','اعتمد'),h('label',{text:'كيف وافق؟ (يُحفظ للتوثيق)'}),note,
+    h('label',{class:'row',style:'margin-top:14px;color:var(--ink);gap:10px;align-items:flex-start'},[ck,h('span',{class:'grow',text:'أؤكد أن صاحب المحل وافق على نص هذا العرض.'})]),go2]));
+  document.body.appendChild(m);drawOpts();drawDur();drawLay();showPreview();drawNeighbors();prefetch()}
+function shopSheet(s){var m=sheet(s.name,[]),box=m.firstChild;
+  function row(t,fn,cls){box.appendChild(h('button',{class:'menu-row',onclick:function(){m.remove();fn()}},[h('span',{class:'grow',text:t})]))}
+  if(!(s.proposal&&s.proposal.approved))row('✓ اعتماد ميداني (قابلتهم ووافقوا الآن)',function(){approveFor(s)});
+  if(s.proposal&&s.proposal.approved)row('↩ تراجع: أنهِ العرض وألغِ الاعتماد',function(){if(confirm('إنهاء عروض '+s.name+' الفعّالة وإلغاء الاعتماد؟'))api('POST',B+'/shops/'+s.id+'/end-offers').then(function(){toast('تم التراجع');load()})});
+  row('١) رسالة أولى (قصيرة)',function(){openWa(s,fill(D.settings.msg_first,s),'first')});
+  row('٢) إرسال الحزمة (بطاقة + فيديو + رابط)',function(){sendPack(s,null)});
+  row('٣) رسالة متابعة',function(){openWa(s,fill(D.settings.msg_follow,s),'follow')});
+  row('سجّل أنهم ردّوا ✓',function(){touch(s,'replied')});
+  row('مصنع العرض والبطاقة',function(){factory(s)});
+  row('نسخ رابط صفحته',function(){copy(s.link)});
+  row('تعديل / شعار / فيديو / تجديد الرابط',function(){editShop(s)})}
+function batchv(){
+  var r=h('div',{class:'view'}),T=tasks(),act={};T.forEach(function(t){if(t.shop)act[t.shop.id]=1});
+  var list=D.shops.filter(function(s){return s.batch===1}).sort(function(a,b){return ORDER.indexOf(a.id)-ORDER.indexOf(b.id)});
+  if(!VIDEO)fetchBlob(D.settings.video).then(function(b){VIDEO=b}).catch(function(){});
+  r.appendChild(h('div',{class:'mute',style:'margin:12px 0 2px',text:'أكبر '+list.length+' محلات — جهّز الصفحة ← أرسل رسالة واحدة ← يعتمد من رابطه ← شعاره وواجهته. الإرسال يدوي دائماً.'}));
+  list.forEach(function(s){var P=s.proposal||{},lt=lastTouch(s),A=acts(s);
+    var c=h('div',{class:'card cardtask s-'+s.status},[act[s.id]?h('span',{class:'redpip pulse'}):null,
+      h('div',{class:'row'},[avatar({id:s.id,name:s.name,logo:!!s.logo,lv:s.updated},38),h('div',{class:'grow'},[h('b',{text:s.name}),h('div',{class:'tl',text:A.done?'مكتمل ✔':'المرحلة '+(A.p+1)+' من '+STAGE.length+' · '+STAGE[A.p].slice(2)+(lt?' · '+KIND[lt.k]+' '+ago(lt.t):'')})])]),
+      trackerNode(s),h('div',{style:'font-weight:700;margin:2px 0'},[P.title||'—']),h('div',{class:'tl',text:A.hint})]);
+    var row=h('div',{class:'row',style:'margin-top:8px'});
+    if(A.primary){var b=h('button',{class:'btn grow'+(A.primary.grn?' grn':''),text:A.primary.t});b.onclick=function(){A.primary.run(b)};row.appendChild(b)}
+    row.appendChild(h('button',{class:'iconbtn',title:'المزيد',onclick:function(){shopSheet(s)}},[icon('more')]));c.appendChild(row);
+    (A.sec||[]).forEach(function(a){c.appendChild(h('button',{class:'btn sec sm',style:'margin-top:8px;width:100%',text:a.t,onclick:a.run}))});
+    r.appendChild(c)});
+  return r}
+/* ===== المحلات (بحث) ===== */
+function shopCard(s){
+  var c=h('div',{class:'card s-'+s.status}),l=lastTouch(s);
+  c.appendChild(h('div',{class:'row'},[avatar({id:s.id,name:s.name,logo:!!s.logo,lv:s.updated},34),h('div',{class:'grow'},[h('b',{text:s.name}),h('div',{class:'tl',text:CATS[s.cat]+(s.phone?' · 📞 0'+s.phone.replace(/^966/,''):' · بلا جوال')})]),h('span',{class:'badge',text:ST[s.status]})]));
+  if(s.note){var nt=h('div',{class:'tl',style:'cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px',text:'📝 '+s.note,onclick:function(){var o=nt.style.whiteSpace==='normal';nt.style.whiteSpace=o?'nowrap':'normal'}});c.appendChild(nt)}
+  if(l)c.appendChild(h('div',{class:'tl',text:'آخر تواصل: '+KIND[l.k]+' '+ago(l.t)+' · فتح رابطه '+s.opens+' · استخدام مؤكَّد '+s.claims_ok}));
+  c.appendChild(h('div',{class:'row',style:'margin-top:8px;gap:8px'},[h('a',{class:'btn sm',style:'min-height:38px',href:waHref(s,msgFor(s)),target:'_blank',rel:'noopener',text:s.phone?'واتساب':'واتساب (اختر جهة)',onclick:function(){touch(s,'first')}}),h('span',{class:'grow'}),h('button',{class:'iconbtn',style:'width:38px;height:38px',onclick:function(){shopSheet(s)}},[icon('more')])]));
+  return c}
+function shops(){
+  var r=h('div',{class:'view',style:'margin-top:12px'});
+  var qi=h('input',{placeholder:'ابحث بالاسم',value:q,oninput:function(){q=qi.value;draw()}});r.appendChild(qi);
+  var chips=h('div',{class:'chips'});r.appendChild(chips);var box=h('div',{});r.appendChild(box);
+  function draw(){
+    chips.replaceChildren();[['batch','الدفعة الأولى'],['all','الكل']].concat(Object.keys(ST).map(function(k){return [k,ST[k]]})).forEach(function(p){var n=p[0]==='all'?D.shops.length:p[0]==='batch'?D.shops.filter(function(s){return s.batch===1}).length:D.shops.filter(function(s){return s.status===p[0]}).length;chips.appendChild(h('button',{class:'chip'+(flt===p[0]?' on':''),text:p[1]+' ('+n+')',onclick:function(){flt=p[0];draw()}}))});
+    box.replaceChildren();if(flt==='batch'){box.appendChild(batchv());return}
+    var arr=D.shops.filter(function(s){return (flt==='all'||s.status===flt)&&(!q||s.name.indexOf(q)>=0)});
+    if(!arr.length)box.appendChild(h('div',{class:'empty',text:D.shops.length?'لا نتائج':'لا محلات بعد — أضف من «المزيد»'}));
+    arr.slice(0,60).forEach(function(s){box.appendChild(shopCard(s))});if(arr.length>60)box.appendChild(h('div',{class:'mute',style:'text-align:center',text:'اعرض أقل بالبحث (أول 60 من '+arr.length+')'}))}
+  draw();return r}
+/* ===== المزيد (بعيداً عن الواجهة الرئيسية) ===== */
+function demoView(){
+  var dl=D.stats.demoLive||0,r=h('div',{class:'view',style:'margin-top:12px'});
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'🧪 وضع التجربة'}),h('div',{class:'mute',text:'يجهّز صفحات كل المحلات وينشر عرضاً لكل محل في التطبيق لتتصفح وتختبر وتقيّم. العروض تحمل علامة «نسخة تجريبية»، والصفحة خارج محركات البحث، ولا تدخل في أرقامك ولا مراحلك. وتنتهي كلها بزر واحد.'}),
+    h('div',{style:'font-weight:800;margin:8px 0',text:'عروض تجريبية منشورة الآن: '+dl}),
+    h('button',{class:'btn big',text:'اعتمد كل شيء للتجربة',onclick:function(){if(!confirm('سيُجهَّز كل شيء وتُنشر عروض تجريبية لكل المحلات (بعلامة تجريبي) لمدة 14 يوماً. متابعة؟'))return;demoAll()}}),
+    h('button',{class:'btn danger big',style:'margin-top:8px',text:'أنهِ كل العروض التجريبية',onclick:function(){if(confirm('إنهاء كل العروض التجريبية الآن؟'))api('POST',B+'/demo/end-all',{}).then(function(j){toast('أُنهي '+j.ended+' عرضاً');load()})}})]));
+  return r}
+function moreView(){
+  if(sub)return {stats:statsView,map:mapv,add:add,set:sett,gallery:galleryView,demo:demoView,activity:activityView,support:supportView,finance:financeView,staff:staffView}[sub]();
+  var r=h('div',{class:'view',style:'margin-top:12px'});
+  if(can('marketing'))r.appendChild(h('div',{class:'card',style:'border-color:var(--acc)'},[h('h3',{text:'تصفّح كما يراه العميل'}),h('div',{class:'row',style:'margin-top:8px'},[['/','🏷 العروض'],['/?t=shops','🏪 المحلات'],['/?t=map','📍 الخريطة']].map(function(x){return h('a',{class:'btn sec sm',href:x[0],target:'_blank',rel:'noopener',text:x[1]})}))]));
+  if(can('marketing')){var vl=location.origin+'/videos.html';r.appendChild(h('div',{class:'card'},[h('h3',{text:'فيديوهات دعائية (١٢)'}),h('div',{class:'mute',style:'margin:4px 0 8px',text:'٦ للعميل و٦ للمحل بصوت عبدالرحمن، للاستعمال في التواصل مع المحلات.'}),h('div',{class:'row'},[h('a',{class:'btn sm',href:'/videos.html',target:'_blank',rel:'noopener',text:'▶ فتح المعرض'}),h('button',{class:'btn sec sm',text:'نسخ الرابط',onclick:function(e){var b=e.currentTarget;function ok(){b.textContent='✓ نُسخ'}try{navigator.clipboard.writeText(vl).then(ok,function(){prompt('انسخ الرابط',vl)})}catch(x){prompt('انسخ الرابط',vl)}}})])]))}
+  [['image','معرض كل العروض (الست لكل محل)','gallery','marketing'],['gear','وضع التجربة ('+(D.stats.demoLive||0)+' منشورة)','demo','marketing'],['chart','الأرقام والاختبار','stats','stats'],['pin','خريطة التغطية','map','marketing'],['plus','إضافة محلات واستيراد','add','marketing'],['gear','الرسائل والإعدادات','set','settings']].concat(D.me.owner?[['user','خدمة العملاء','support','support'],['chart','المالية','finance','finance'],['gear','الأدوار والصلاحيات','staff','staff'],['tasks','سجل النشاط','activity','staff']]:[]).filter(function(x){return can(x[3])}).forEach(function(x){r.appendChild(h('button',{class:'menu-row',onclick:function(){sub=x[2];render();scrollTo(0,0)}},[icon(x[0]),h('span',{class:'grow',text:x[1]})]))});
+  r.appendChild(h('div',{class:'card'},[h('div',{style:'font-weight:800;margin-bottom:8px',text:'المظهر'}),themeSeg()]));
+  r.appendChild(h('div',{class:'card'},[h('div',{style:'font-weight:800;margin-bottom:8px',text:'التطبيق'})].concat(installNodes())));
+  return r}
+/* ===== معرض كل العروض: ما سيراه كل محل في صفحته (تُرسم عند الاقتراب منها) ===== */
+var galCat='all',galQ='',galObs=null;
+function galleryView(){
+  var r=h('div',{class:'view',style:'margin-top:12px'}),qi=h('input',{placeholder:'ابحث باسم المحل',value:galQ,oninput:function(){galQ=qi.value;draw()}}),chips=h('div',{class:'chips'}),box=h('div',{});
+  r.appendChild(qi);r.appendChild(chips);r.appendChild(box);
+  function fill(s,sc){var br=s.brand||autoBrand(s,D.shops),opts=(s.options||[]).slice(0,6),order=[br.layout].concat(Object.keys(LAYOUTS).filter(function(k){return k!==br.layout}));sc.replaceChildren();
+    opts.forEach(function(o,k){var cell=h('div',{style:'flex:none;width:150px;cursor:pointer'});sc.appendChild(cell);
+      renderCard({name:s.name,title:o.title,detail:o.detail,logo:s.logo?B+'/logo/'+s.id:null,color:br.palette[0],palette:br.palette,cat:s.cat,layout:order[k]}).then(function(c){c.style.cssText='width:150px;height:150px;border-radius:12px;display:block;box-shadow:var(--shadow)';cell.appendChild(c);cell.appendChild(h('div',{class:'tl',style:'margin-top:4px;font-size:12px',text:LAYOUTS[order[k]]}));
+        cell.onclick=function(){sheet(s.name+' — '+LAYOUTS[order[k]],[renderBig(c),h('div',{style:'font-weight:800;margin-top:10px',text:o.title}),h('div',{class:'mute',text:o.detail}),h('div',{class:'tl',text:'لماذا: '+o.why})])}})})}
+  function renderBig(c){var n=document.createElement('canvas');n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0);n.style.cssText='width:100%;border-radius:14px;display:block';return n}
+  function draw(){if(galObs)galObs.disconnect();galObs=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&!e.target._done){e.target._done=1;fill(e.target._s,e.target)}})},{rootMargin:'300px'});
+    chips.replaceChildren();[['all','الكل']].concat(Object.keys(CATS).map(function(k){return [k,CAT_ICON[k]+' '+CATS[k]]})).forEach(function(p){chips.appendChild(h('button',{class:'chip'+(galCat===p[0]?' on':''),text:p[1],onclick:function(){galCat=p[0];draw()}}))});
+    box.replaceChildren();var arr=D.shops.filter(function(s){return (galCat==='all'||s.cat===galCat)&&(!galQ||s.name.indexOf(galQ)>=0)}).sort(function(a,b){return (b.batch-a.batch)||(ORDER.indexOf(a.id)-ORDER.indexOf(b.id))});
+    r.querySelector('.mute')||0;box.appendChild(h('div',{class:'mute',text:arr.length+' محل · لكل محل ست بطاقات بقوالب مختلفة بألوان هويته. اضغط أي بطاقة لتكبيرها.'}));
+    arr.slice(0,80).forEach(function(s){var sc=h('div',{style:'display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;min-height:190px'});sc._s=s;galObs.observe(sc);
+      box.appendChild(h('div',{class:'card'},[h('div',{class:'row'},[avatar({id:s.id,name:s.name,logo:!!s.logo,lv:s.updated},32),h('b',{class:'grow',text:s.name}),h('span',{class:'badge',text:s.brand?LAYOUTS[s.brand.layout]:'هوية تلقائية'}),s.kit_ready>=6?h('span',{class:'badge on',text:'جاهزة ✓'}):null]),sc]))})}
+  draw();return r}
+function demoAll(){
+  var todo=D.shops.filter(needsKit).length;
+  api('POST',B+'/demo/end-all',{}).then(function(){return todo?prepareAll():Promise.resolve()}).then(function(){return api('POST',B+'/demo/publish-all',{})}).then(function(j){toast('نُشر '+j.published+' عرضاً تجريبياً');return load()}).catch(function(e){toast(e.message||'تعذّر')})}
+function loadView(path,draw){var box=h('div',{class:'view',style:'margin-top:12px'},[h('div',{class:'empty',text:'جارٍ التحميل…'})]);api('GET',B+path).then(function(j){box.replaceChildren(draw(j))}).catch(function(e){box.replaceChildren(h('div',{class:'empty',text:e.message}))});return box}
+function supportView(){return loadView('/support',function(j){var w=h('div',{}),orders=j.orders.filter(function(o){return !o.demo}),demo=j.orders.length-orders.length;
+  w.appendChild(h('div',{class:'kpis'},[kpi(orders.length,'طلب مسبق في آخر 48 ساعة'),kpi(demo,'تجريبي')]));
+  w.appendChild(h('div',{class:'mute',style:'margin:12px 0 4px',text:'الأرقام تقريبية: يُسجَّل الطلب عند ضغط الزبون «أرسل عبر واتساب»، ولا نرى ردود واتساب ولا نعرف إن أُرسلت الرسالة.'}));
+  if(!orders.length)w.appendChild(h('div',{class:'empty',text:'لا طلبات حقيقية بعد.'}));
+  orders.forEach(function(o){w.appendChild(h('div',{class:'card'},[h('b',{text:o.shop}),h('div',{class:'mute',text:o.title}),h('div',{class:'tl',text:'🕒 '+new Date(o.ts).toLocaleString('ar-SA')+' · الاستلام '+new Date(o.pickup_ts).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'})+(o.name?' · 👤 '+o.name:'')+(o.note?' · 📝 '+o.note:'')})]))});return w})}
+function financeView(){return loadView('/finance',function(j){var w=h('div',{}),s2=j.summary,SN={paid:'مدفوع',trial:'تجربة',due:'مستحق'},SC={paid:'on',trial:'hot',due:''};
+  w.appendChild(h('div',{class:'kpis'},[kpi(s2.paid_month+' ر.س','مدفوع هذا الشهر'),kpi(s2.paid,'اشتراكات مدفوعة'),kpi(s2.trial,'في التجربة'),kpi(s2.trial_ending,'تنتهي تجربتها خلال 7 أيام'),kpi(s2.due,'مستحق')]));
+  w.appendChild(h('div',{class:'mute',style:'margin:12px 0 4px',text:'فترة التجربة الافتراضية '+j.trial_days+' يوماً من أول عرض حقيقي. لا تحصيل آلي؛ تُسجَّل الدفعات يدوياً.'}));
+  if(!j.subs.length)w.appendChild(h('div',{class:'empty',text:'لا محلات بعروض حقيقية بعد.'}));
+  j.subs.forEach(function(b){w.appendChild(h('div',{class:'card'},[h('div',{class:'row'},[h('b',{class:'grow',text:b.name}),h('span',{class:'badge '+SC[b.status],text:SN[b.status]})]),h('div',{class:'tl',text:'الباقة: '+({trial:'تجربة',basic:'أساسية',featured:'مميزة'})[b.plan]+(b.price?' · '+b.price+' ر.س/شهر':'')+' · المتبقي '+Math.max(0,b.days_left)+' يوم'}),
+    h('button',{class:'btn sm',style:'margin-top:8px',text:'تسجيل دفعة',onclick:function(){payment(b)}})]))});
+  if(j.payments.length){var pc=h('div',{class:'card'},[h('h3',{text:'آخر الدفعات'})]);j.payments.forEach(function(p2){pc.appendChild(h('div',{class:'row',style:'border-top:1px solid var(--line);padding:6px 0;margin-top:6px'},[h('span',{class:'grow',text:(p2.shop||'')+' · '+p2.months+' شهر'}),h('b',{text:p2.amount+' ر.س'})]))});w.appendChild(pc)}return w})}
+function payment(b){var am=h('input',{type:'number',placeholder:'المبلغ بالريال',inputmode:'decimal',value:b.price||''}),mo=h('input',{type:'number',value:'1',min:'1',max:'24'}),me=h('input',{placeholder:'الطريقة: تحويل، نقداً…'}),no=h('input',{placeholder:'ملاحظة (اختياري)'});
+  var m=sheet('تسجيل دفعة — '+b.name,[h('label',{text:'المبلغ'}),am,h('label',{text:'عدد الأشهر'}),mo,h('label',{text:'الطريقة'}),me,h('label',{text:'ملاحظة'}),no,h('button',{class:'btn big',style:'margin-top:12px',text:'سجّل',onclick:function(){api('POST',B+'/finance/payment',{shop_id:b.shop_id,amount:am.value,months:mo.value,method:me.value,note:no.value}).then(function(){m.remove();toast('سُجّلت الدفعة');load()}).catch(function(e){toast(e.message)})}})])}
+var ROLE_OPT={marketing:'التسويق',support:'خدمة العملاء',finance:'المالية'},MOD_L={marketing:'التسويق (المحلات والعروض)',support:'خدمة العملاء (الطلبات)',finance:'المالية (الاشتراكات)',stats:'الأرقام',settings:'الرسائل والإعدادات'};
+function activityView(){return loadView('/activity',function(j){var w=h('div',{});w.appendChild(h('div',{class:'mute',text:'آخر 150 عملية تعديل (من فعل ماذا ومتى). القراءة لا تُسجَّل.'}));
+  var AL={'POST':'أضاف/نفّذ','PUT':'عدّل','DELETE':'حذف'};if(!j.rows.length)w.appendChild(h('div',{class:'empty',text:'لا عمليات بعد.'}));
+  j.rows.forEach(function(r){w.appendChild(h('div',{class:'card',style:'padding:10px'},[h('div',{class:'row'},[h('b',{class:'grow',text:r.actor}),h('span',{class:'badge'+(r.status>=400?'':' on'),text:r.status>=400?'فشل '+r.status:'نجح'})]),h('div',{class:'tl',text:(AL[r.method]||r.method)+' · '+r.path}),h('div',{class:'tl',text:new Date(r.ts).toLocaleString('ar-SA')})]))});return w})}
+function reqCard(w){api('GET',B+'/role-requests').then(function(r){if(!r.requests.length)return;var c=h('div',{class:'card',style:'border-color:var(--org)'},[h('h3',{text:'طلبات الصفة ('+r.requests.length+')'})]);r.requests.forEach(function(q){var act=function(k){return function(){api('POST',B+'/role-requests/'+q.id+'/'+k).then(function(){toast(k==='approve'?'اعتُمد':'رُفض');load()}).catch(function(e){toast(e.message)})}};c.appendChild(h('div',{style:'padding:8px 0;border-top:1px solid var(--line)'},[h('div',{style:'font-weight:700',text:(q.kind==='shop'?'صاحب محل: '+(q.shop||''):'مسوّق')}),h('div',{class:'mute',dir:'ltr',style:'font-size:13px;text-align:right',text:q.email}),q.note?h('div',{class:'mute',text:q.note}):null,h('div',{class:'row',style:'margin-top:6px'},[h('button',{class:'btn sm',text:'اعتماد',onclick:act('approve')}),h('button',{class:'btn sm danger',text:'رفض',onclick:act('reject')})])]))});w.insertBefore(c,w.children[1]||null)}).catch(function(){})}
+function staffView(){return loadView('/staff',function(j){var w=h('div',{});reqCard(w);
+  w.appendChild(h('div',{class:'mute',text:'أنت المدير وتنجز كل المهام إلى أن تعيّن موظفاً لدور. لكل موظف رابط دعوة خاص (لا رموز)، وحدّد ما يراه. عند ربط الدخول بـGoogle/Apple يصير الرابط مرتبطاً بحسابه.'}));
+  var nm=h('input',{placeholder:'اسم الموظف'}),em=h('input',{placeholder:'بريده على Google/Apple (للدخول بحسابه)',type:'email',dir:'ltr'}),rl=h('select',{},Object.keys(ROLE_OPT).map(function(k){return h('option',{value:k,text:ROLE_OPT[k]})}));
+  w.appendChild(h('div',{class:'card'},[h('h3',{text:'إضافة موظف'}),nm,h('div',{style:'height:8px'}),em,h('div',{style:'height:8px'}),rl,h('button',{class:'btn big',style:'margin-top:10px',text:'أضف وأنشئ رابط الدعوة',onclick:function(){api('POST',B+'/staff',{name:nm.value,role:rl.value,email:em.value}).then(function(){toast('أُضيف');load()}).catch(function(e){toast(e.message)})}})]));
+  j.staff.forEach(function(x){var boxes={};var perms=h('div',{style:'margin-top:8px'},j.modules.map(function(k){var ck=h('input',{type:'checkbox',style:'width:20px;height:20px;flex:none'});ck.checked=!!x.perms[k];boxes[k]=ck;return h('label',{class:'row',style:'color:var(--ink);gap:8px;margin:6px 0'},[ck,h('span',{text:MOD_L[k]})])}));
+    w.appendChild(h('div',{class:'card'},[h('div',{class:'row'},[h('b',{class:'grow',text:x.name+' · '+x.roleLabel}),h('span',{class:'badge '+(x.active?'on':''),text:x.active?'فعّال':'موقوف'})]),(function(){var ei=h('input',{type:'email',dir:'ltr',placeholder:'البريد للدخول بجوجل/آبل',value:x.email||'',style:'margin-top:8px'});ei.onchange=function(){api('PUT',B+'/staff/'+x.id,{email:ei.value}).then(function(){toast('حُفظ البريد')}).catch(function(e){toast(e.message)})};return ei})(),perms,
+      h('div',{class:'row',style:'margin-top:8px'},[h('button',{class:'btn sm',text:'حفظ الصلاحيات',onclick:function(){api('PUT',B+'/staff/'+x.id,{perms:j.modules.filter(function(k){return boxes[k].checked})}).then(function(){toast('حُفظت');load()})}}),
+        h('button',{class:'btn sec sm',text:'نسخ رابط الدعوة',onclick:function(){copy(x.link)}}),h('button',{class:'btn sec sm',text:x.active?'إيقاف':'تفعيل',onclick:function(){api('PUT',B+'/staff/'+x.id,{active:!x.active}).then(load)}}),
+        h('button',{class:'btn sec sm',text:'رابط جديد',onclick:function(){if(confirm('يبطل الرابط القديم. متابعة؟'))api('POST',B+'/staff/'+x.id+'/rotate').then(function(r2){copy(r2.link);toast('نُسخ الرابط الجديد')})}}),
+        h('button',{class:'btn danger sm',text:'حذف',onclick:function(){if(confirm('حذف '+x.name+'؟'))api('DELETE',B+'/staff/'+x.id).then(load)}})])]))});return w})}
+function statsView(){
+  var s=D.stats,r=h('div',{class:'view',style:'margin-top:12px'});
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'مسار المحلات'}),h('div',{class:'pipe'},['new','contacted','interested','active'].map(function(k){return h('div',{},[h('b',{text:String(s.byStatus[k]||0)}),ST[k]])})),h('div',{class:'mute',text:'العدد الكلي '+s.shops+' محل · '+s.shopsWithLive+' محل لديه عرض فعّال الآن'})]));
+  r.appendChild(h('div',{class:'kpis'},[kpi(s.visitorsToday,'زائر اليوم'),kpi(s.visitors7,'زوار آخر 7 أيام'),kpi(s.doorScans,'زوار من باركود الأبواب'),kpi(s.returnRate==null?'—':s.returnRate+'%','عودة الزوار (بعد 5 زوار قدماء)'),kpi(s.claimsOk+' / '+s.claims,'استخدام مؤكَّد / الطلبات'),kpi(s.shopsWithClaims,'محلات أكّدت زبائن فعليين')]));
+  var od=s.orders||{sent:0,confirmed:0,declined:0};r.appendChild(h('div',{class:'card'},[h('h3',{text:'الطلبات المسبقة'}),h('div',{class:'pipe'},[['sent','أُرسلت'],['confirmed','أكّدها المحل'],['declined','اعتذر']].map(function(x){return h('div',{},[h('b',{text:String(od[x[0]]||0)}),x[1]])})),h('div',{class:'mute',text:'الطلبات التجريبية مستبعدة.'})]));
+  var fn=s.funnel||{};r.appendChild(h('div',{class:'card'},[h('h3',{text:'قمع الحزم'}),h('div',{class:'pipe'},[['prepared','جُهّزت'],['sent','أُرسلت'],['opened','فُتحت'],['picked','اختارت'],['live','منشورة']].map(function(x){return h('div',{},[h('b',{text:String(fn[x[0]]||0)}),x[1]])})),h('div',{class:'mute',text:'أين نخسر المحلات: من أُرسلت إلى فُتحت إلى اختارت.'})]));
+  var stt=s.states||{},sn={food:'🍽 أكل',coffee:'☕ قهوة وحلى',groc:'🛒 مقاضي',other:'✨ أخرى'};
+  var tb=h('div',{},[h('div',{class:'row mute',style:'font-weight:700;border-bottom:1px solid var(--line);padding-bottom:6px'},[h('span',{class:'grow',text:'الحالة'}),h('span',{style:'width:64px;text-align:center',text:'اختيار'}),h('span',{style:'width:64px;text-align:center',text:'مشاهدة'}),h('span',{style:'width:64px;text-align:center',text:'استخدام'})])]);
+  Object.keys(sn).forEach(function(k){var v=stt[k]||{pick:0,view:0,claim:0};tb.appendChild(h('div',{class:'row',style:'padding:7px 0;border-bottom:1px solid var(--line)'},[h('span',{class:'grow',text:sn[k]}),h('b',{style:'width:64px;text-align:center',text:String(v.pick)}),h('b',{style:'width:64px;text-align:center',text:String(v.view)}),h('b',{style:'width:64px;text-align:center',text:String(v.claim)})]))});
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'الحالات (آخر 7 أيام)'}),h('div',{class:'mute',text:'اختيارات الحالة وما فُتح وطُلب فيها. بها نقرر لاحقاً ما يستحق الإضافة (توفير، ساعات عمل…). العروض التجريبية مستبعدة.'}),tb]));
+  var g=h('div',{class:'card'},[h('h3',{text:'اختبار الأسبوعين'})]);
+  function goal(ok,t){g.appendChild(h('div',{class:'goal',text:(ok?'✅ ':'⬜ ')+t}))}
+  goal(s.shopsWithLive>=15,'15–20 محلاً بعروض فعّالة ('+s.shopsWithLive+' الآن)');
+  goal(s.returnRate!=null&&s.returnRate>=33,'عودة أكثر من 33% في الأسبوع الثاني ('+(s.returnRate==null?'لم تُقَس':s.returnRate+'%')+')');
+  goal(s.shopsWithClaims>=3,'3 محلات على الأقل أكّدت زبائن فعليين ('+s.shopsWithClaims+')');
+  g.appendChild(h('div',{class:'mute',style:'margin-top:8px',text:'النجاح بالثلاثة معاً. غير ذلك: نتوقف أو نغيّر (الدستور في دساتير).'}));r.appendChild(g);return r}
+function editShop(s){
+  var f={name:h('input',{value:s.name}),cat:h('select',{},Object.keys(CATS).map(function(k){return h('option',{value:k,text:CATS[k],selected:k===s.cat})})),phone:h('input',{value:s.phone?'0'+s.phone.replace(/^966/,''):'',inputmode:'tel'}),address:h('input',{value:s.address||''}),note:h('textarea',{}),color:h('input',{type:'color',value:s.color||'#f26a21',style:'height:44px;padding:2px'}),pre:h('input',{type:'checkbox',style:'width:22px;height:22px;flex:none'}),opone:h('input',{value:s.order_phone?('0'+s.order_phone.replace(/^966/,'')):(s.phone?('0'+s.phone.replace(/^966/,'')):''),inputmode:'tel',placeholder:'05xxxxxxxx'})};
+  f.style=h('select',{},[h('option',{value:'',text:'تلقائي'})].concat(STYLE_NAMES.map(function(n,i){return h('option',{value:i+1,text:(i+1)+' · '+n})})));f.style.value=s.style||'';f.pre.checked=!!s.preorder;f.note.value=s.note||'';f.kw=h('input',{placeholder:'كلمات مفتاحية مفصولة بفاصلة: برجر، بروستد، شاورما',value:(s.kw||[]).join('، ')});
+  var m=h('div',{class:'modal',onclick:function(e){if(e.target===m)m.remove()}});
+  function pick(kind,accept,max){var fi=h('input',{type:'file',accept:accept});fi.onchange=function(){var fl=fi.files[0];if(!fl)return;if(kind==='video'&&fl.size>max){toast('الملف أكبر من الحد');return}var p=kind==='logo'?resizeImage(fl,512):kind==='facade'?resizeImage(fl,1600):Promise.resolve(fl);toast('جارٍ الرفع…');p.then(function(b){return uploadRaw(B+'/shops/'+s.id+'/upload?kind='+kind,b)}).then(function(){toast('تم الرفع');m.remove();load()}).catch(function(e){toast(e.message)})};document.body.appendChild(fi);fi.click();setTimeout(function(){fi.remove()},60000)}
+  m.appendChild(h('div',{},[h('h3',{text:'تعديل المحل'}),h('label',{text:'الاسم'}),f.name,h('label',{text:'التصنيف'}),f.cat,h('label',{text:'الجوال'}),f.phone,h('label',{text:'العنوان'}),f.address,h('label',{text:'لون هوية المحل (للبطاقة)'}),f.color,h('label',{text:'ملاحظاتك (ما قاله صاحب المحل)'}),f.note,
+    h('div',{class:'row',style:'margin-top:12px'},[h('button',{class:'btn sec sm',text:s.logo?'تغيير الشعار':'رفع شعار',onclick:function(){pick('logo','image/png,image/jpeg,image/webp')}}),h('button',{class:'btn sec sm',text:s.facade?'تغيير صورة الواجهة':'رفع صورة الواجهة',onclick:function(){pick('facade','image/png,image/jpeg,image/webp')}}),h('button',{class:'btn sec sm',text:s.video?'استبدال الفيديو':'رفع فيديو',onclick:function(){pick('video','video/mp4,video/quicktime',25*1048576)}}),
+      h('button',{class:'btn sec sm',text:'تجديد رابط المحل',onclick:function(){if(confirm('سيتوقف الرابط القديم عن العمل ويُنشأ رابط جديد. متابعة؟'))api('POST',B+'/shops/'+s.id+'/rotate').then(function(j){copy(j.link);toast('رابط جديد نُسخ');m.remove();load()})}})]),
+    h('div',{class:'sec-t',text:'الطلب المسبق'}),h('label',{text:'أشهر ما يُطلب من المحل (كلمات مفتاحية، حتى 8)'}),f.kw,h('label',{class:'row',style:'color:var(--ink);gap:10px'},[f.pre,h('span',{class:'grow',text:'يقبل الطلب المسبق (واتساب)'})]),h('label',{text:'رقم واتساب الطلبات (لا يُفعَّل بلا رقم صحيح)'}),f.opone,h('div',{class:'mute',text:'لا تفعّله إلا بعد موافقة المحل وتأكدك أنه يتابع هذا الرقم.'}),
+    h('div',{class:'row',style:'margin-top:14px'},[h('button',{class:'btn grow',text:'حفظ',onclick:function(){api('PUT',B+'/shops/'+s.id,{name:f.name.value,cat:f.cat.value,kw:f.kw.value,phone:f.phone.value,address:f.address.value,note:f.note.value,color:f.color.value}).then(function(){return api('POST',B+'/shops/'+s.id+'/preorder',{on:f.pre.checked,phone:f.opone.value})}).then(function(){m.remove();load()}).catch(function(e){toast(e.message)})}}),
+      h('button',{class:'btn danger',text:'حذف',onclick:function(){if(confirm('حذف «'+s.name+'» نهائياً مع عروضه؟'))api('DELETE',B+'/shops/'+s.id).then(function(){m.remove();load()})}})])]));
+  document.body.appendChild(m)}
+function add(){
+  var r=h('div',{class:'view'});
+  var f={name:h('input',{placeholder:'اسم المحل'}),cat:h('select',{},Object.keys(CATS).map(function(k){return h('option',{value:k,text:CAT_ICON[k]+' '+CATS[k]})})),phone:h('input',{placeholder:'05xxxxxxxx (اختياري)',inputmode:'tel'}),address:h('input',{placeholder:'العنوان (اختياري)'})},loc={};
+  var lb=h('button',{class:'btn sec',text:'📍 خذ موقعي الحالي (وأنا عند المحل)',onclick:function(){navigator.geolocation.getCurrentPosition(function(p){loc={lat:p.coords.latitude,lng:p.coords.longitude};lb.textContent='✔ تم التقاط الموقع'},function(){toast('لم يُسمح بالموقع')},{enableHighAccuracy:true,timeout:15000})}});
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'إضافة محل (أثناء الجولة)'}),h('label',{text:'الاسم'}),f.name,h('label',{text:'التصنيف'}),f.cat,h('label',{text:'الجوال'}),f.phone,h('label',{text:'العنوان'}),f.address,h('div',{style:'height:10px'}),lb,
+    h('button',{class:'btn big',style:'margin-top:12px',text:'إضافة',onclick:function(){api('POST',B+'/shops',{name:f.name.value,cat:f.cat.value,phone:f.phone.value,address:f.address.value,lat:loc.lat,lng:loc.lng}).then(function(){toast('أُضيف');f.name.value='';f.phone.value='';f.address.value='';loc={};lb.textContent='📍 خذ موقعي الحالي (وأنا عند المحل)';load()}).catch(function(e){toast(e.message)})}})]));
+  var ta=h('textarea',{placeholder:'سطر لكل محل:\nحلاقة الأناقة | حلاقة | 0501234567\nمطعم الديرة | مطعم\nبقالة النور'});ta.style.minHeight='140px';
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'لصق قائمة محلات'}),h('div',{class:'mute',text:'الصيغة: الاسم | التصنيف | الجوال (اختياريان). تصنيفات: مطعم، مقهى، حلاق، ملبوسات، سوبرماركت، خضار، مغسلة.'}),ta,
+    h('button',{class:'btn',style:'margin-top:10px',text:'إضافة القائمة',onclick:function(){api('POST',B+'/bulk',{text:ta.value}).then(function(j){toast('أُضيف '+j.added+(j.skipped?' · مكرر '+j.skipped:''));ta.value='';load()})}})]));
+  var res=h('div',{class:'mute'});
+  var ob=h('button',{class:'btn sec',text:'استيراد من خرائط OSM',onclick:function(){ob.disabled=true;res.textContent='جارٍ البحث (قد يأخذ دقيقة)…';api('POST',B+'/import-osm').then(function(j){res.textContent='الطريقة: '+j.method+' · وُجد '+j.found+' · أُضيف '+j.added+(j.added===0?' — تغطية لبن في OSM ضعيفة، أضف يدوياً.':'');ob.disabled=false;load()}).catch(function(e){res.textContent=e.message;ob.disabled=false})}});
+  r.appendChild(h('div',{class:'card'},[h('h3',{text:'استيراد من OSM'}),h('div',{class:'mute',text:'يجلب المحلات المسجّلة في الخرائط المفتوحة ضمن حي لبن. تغطيته محدودة جداً.'}),h('div',{style:'height:8px'}),ob,res]));
+  return r}
+function mapv(){
+  var r=h('div',{class:'view',style:'margin-top:12px'},[h('div',{class:'row mute'},Object.keys(ST).map(function(k){return h('span',{},[h('span',{style:'display:inline-block;width:12px;height:12px;border-radius:50%;background:'+COL[k]+';margin-inline-end:4px'}),ST[k]])})),h('div',{id:'map'})]);
+  setTimeout(function(){loadLeaflet(function(){if(map){map.remove();map=null}map=L.map('map').setView(LABAN,14);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+    var pts=[];D.shops.forEach(function(s){if(s.lat==null)return;pts.push([s.lat,s.lng]);var d=document.createElement('div');var b=document.createElement('b');b.textContent=s.name;d.appendChild(b);var p=document.createElement('div');p.textContent=ST[s.status];d.appendChild(p);L.marker([s.lat,s.lng],{icon:mkPin(COL[s.status])}).addTo(map).bindPopup(d)});
+    if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:16});else toast('لا محلات بإحداثيات بعد')})},30);
+  return r}
+function sett(){
+  var me=h('input',{value:D.settings.me,placeholder:'اسمك كما يُكتب في الرسالة'}),wa=h('input',{value:D.settings.wa_cta?'0'+D.settings.wa_cta.replace(/^966/,''):'',inputmode:'tel',placeholder:'رقمك لزر «اطلب صفحتك» للزبائن (اختياري)'});
+  function ta(v,hgt){var t=h('textarea',{});t.value=v;t.style.minHeight=hgt+'px';return t}
+  var msg=ta(D.settings.msg,120),m1=ta(D.settings.msg_first,110),m2=ta(D.settings.msg_pack,130),m3=ta(D.settings.msg_follow,120),m4=ta(D.settings.msg_page,150);
+  return h('div',{class:'view'},[h('div',{class:'card'},[h('h3',{text:'رسائلك'}),h('div',{class:'mute',text:'المتغيرات: {name} اسم المحل · {me} اسمك · {offer} العرض · {link} رابط صفحته · {video} رابط الفيديو. الإرسال يدوي دائماً.'}),h('label',{text:'اسمك'}),me,
+    h('label',{text:'رسالة الصفحة المغلقة (الرسالة الواحدة)'}),m4,h('label',{text:'رسالة أولى قصيرة (قديمة، اختيارية)'}),m1,h('label',{text:'٢) رسالة الحزمة'}),m2,h('label',{text:'٣) رسالة المتابعة'}),m3,h('label',{text:'رسالة عامة للمحلات العادية'}),msg,
+    h('label',{text:'رقم طلب الصفحة (يظهر للجمهور)'}),wa,h('button',{class:'btn big',style:'margin-top:14px',text:'حفظ',onclick:function(){api('POST',B+'/settings',{me:me.value,wa_cta:wa.value,msg:msg.value,msg_first:m1.value,msg_pack:m2.value,msg_follow:m3.value,msg_page:m4.value}).then(function(){toast('تم الحفظ');load()})}})]),
+    h('div',{class:'card'},[h('h3',{text:'ملصق باركود عام'}),h('div',{class:'mute',text:'كل محل يطبع ملصقه الخاص من صفحته.'}),h('button',{class:'btn sec',style:'margin-top:8px',text:'اطبع ملصق الباب العام',onclick:function(){stickerWindow(D.base+'/?src=door','عروض حيّنا اليوم')}})])])}
+/* ===== مصنع العرض ===== */
+function factory(s){
+  var P=s.proposal||{},F={name:s.name,title:P.title||'',detail:P.detail||'',hours:P.hours||24,color:s.color||'#f26a21'};
+  var m=h('div',{class:'modal',onclick:function(e){if(e.target===m)m.remove()}}),pvBox=h('div',{}),pT=0;
+  var name=h('input',{value:F.name,oninput:function(){F.name=name.value;pv()}}),title=h('input',{value:F.title,maxlength:'80',oninput:function(){F.title=title.value;pv()}}),detail=h('textarea',{oninput:function(){F.detail=detail.value;pv()}});detail.value=F.detail;
+  var color=h('input',{type:'color',value:F.color,style:'height:44px;padding:2px',oninput:function(){F.color=color.value;pv()}});
+  var promptBox=h('textarea',{class:'code',readonly:true});
+  var BR2=s.brand||autoBrand(s,D.shops);
+  function cd(){return {name:F.name,title:F.title||'عرض خاص لأهل لبن',detail:F.detail,logo:s.logo?B+'/logo/'+s.id:null,color:BR2.palette[0],palette:BR2.palette,cat:s.cat,layout:BR2.layout}}
+  function upPrompt(){promptBox.value=geminiPrompt({name:F.name,title:F.title||'عرض خاص لأهل لبن',detail:F.detail,cat:s.cat,brand:BR2,hasLogo:!!s.logo,hasPhoto:!!s.facade})}
+  var fmt='sq';function rc(){return renderCardFmt(cd(),fmt)}
+  var fmtBar=h('div',{class:'row',style:'gap:6px;flex-wrap:wrap;margin:6px 0'},Object.keys(CARD_FMTS).map(function(k){return h('button',{class:'btn sm '+(k===fmt?'':'sec'),'data-f':k,text:CARD_FMTS[k].n,onclick:function(){fmt=k;fmtBar.querySelectorAll('button').forEach(function(b){b.className='btn sm '+(b.getAttribute('data-f')===fmt?'':'sec')});pv()}})}));
+  function pv(){clearTimeout(pT);pT=setTimeout(function(){rc().then(function(c){c.className='pv';c.style.maxWidth='100%';c.style.height='auto';pvBox.replaceChildren(c)});upPrompt()},160)}
+  var opts=h('div',{},(s.options||[]).map(function(o){return h('button',{type:'button',class:'opt',onclick:function(){F.title=o.title;F.detail=o.detail;F.hours=o.hours;title.value=o.title;detail.value=o.detail;pv()}},[h('b',{text:o.title}),h('div',{class:'mute',text:o.detail})])}));
+  function saveOffer(){return api('POST',B+'/shops/'+s.id+'/proposal',{title:F.title,detail:F.detail,hours:F.hours,batch:s.batch||0}).then(function(){return api('PUT',B+'/shops/'+s.id,{name:F.name,color:F.color})})}
+  function pickFile(accept,cb){var fi=h('input',{type:'file',accept:accept});fi.onchange=function(){if(fi.files[0])cb(fi.files[0])};document.body.appendChild(fi);fi.click();setTimeout(function(){fi.remove()},60000)}
+  var photoLinks=[];if(s.facade)photoLinks.push(h('button',{class:'btn sec sm',text:'تنزيل صورة الواجهة',onclick:function(){dl(B+'/facade/'+s.id,'facade-'+s.id+'.jpg')}}));
+  m.appendChild(h('div',{},[h('div',{class:'row'},[h('h3',{class:'grow',text:'مصنع العرض — '+s.name}),h('button',{class:'btn sec sm',text:'إغلاق',onclick:function(){m.remove()}})]),
+    h('div',{class:'sec-t',text:'١) بيانات العرض (تُحفظ وتظهر في عروض المحل)'}),h('label',{text:'اسم المحل'}),name,h('label',{text:'أمثلة جاهزة حسب نوع المحل'}),opts,h('label',{text:'نص العرض'}),title,h('label',{text:'تفاصيل'}),detail,h('label',{text:'لون المحل'}),color,
+    h('div',{class:'row',style:'margin-top:10px'},[h('button',{class:'btn sec sm',text:s.logo?'تغيير الشعار':'رفع شعار المحل',onclick:function(){pickFile('image/png,image/jpeg,image/webp',function(f){resizeImage(f,512).then(function(b){return uploadRaw(B+'/shops/'+s.id+'/upload?kind=logo',b)}).then(function(){toast('تم رفع الشعار');m.remove();load().then(function(){var n=D.shops.filter(function(x){return x.id===s.id})[0];if(n)factory(n)})}).catch(function(e){toast(e.message)})})}}),
+      h('button',{class:'btn sm',text:'حفظ العرض للمحل',onclick:function(){saveOffer().then(function(){toast('حُفظ');load()}).catch(function(e){toast(e.message)})}})]),
+    h('div',{class:'sec-t',text:'٢) بطاقة فورية بنص عربي دقيق'}),h('div',{class:'mute',text:'اختر المقاس: المربع لوضع العمودين، والمستطيل لوضع القائمة في التطبيق. العمودي والستوري للتنزيل والمشاركة.'}),fmtBar,pvBox,
+    h('div',{class:'row'},[h('button',{class:'btn',text:'اعتمد البطاقة للمحل',onclick:function(){if(fmt!=='sq'&&fmt!=='wide'){toast('هذا المقاس للتنزيل والمشاركة. اعتمد المربع أو المستطيل');return}saveOffer().then(function(){return rc().then(canvasBlob)}).then(function(b){return uploadRaw(B+'/shops/'+s.id+'/upload?kind='+(fmt==='wide'?'cardw':'card')+'&title='+encodeURIComponent(F.title||''),b)}).then(function(){toast('اعتُمدت البطاقة وتُرسَل مع الحزمة');load()}).catch(function(e){toast(e.message)})}}),
+      h('button',{class:'btn sec',text:'تنزيل PNG',onclick:function(){rc().then(canvasBlob).then(function(b){dl(b,'offer-'+s.id+'-'+fmt+'.png')})}})]),
+    h('div',{class:'sec-t',text:'٣) أو بطاقة فنية بجيمناي (تولّدها أنت)'}),h('div',{class:'mute',text:'البرومبت يُبنى من البيانات أعلاه. أرفق المراجع ثم ارفع الناتج.'}),promptBox,
+    h('div',{class:'row',style:'margin-top:8px'},[h('button',{class:'btn sm',text:'انسخ وافتح جيمناي',onclick:function(){syncCopy(promptBox.value);window.open('https://gemini.google.com/app','_blank');toast('نُسخ البرومبت')}}),
+      h('button',{class:'btn sec sm',text:'تنزيل اللوحة الفارغة',onclick:function(){var c=document.createElement('canvas');c.width=c.height=1080;var x=c.getContext('2d');x.fillStyle='#e6e6e6';x.fillRect(0,0,1080,1080);c.toBlob(function(b){dl(b,'canvas_square.png')})}}),
+      h('button',{class:'btn sec sm',text:'تنزيل اللوحة الفارغة 4:1',onclick:function(){var c=document.createElement('canvas');c.width=1600;c.height=400;var x=c.getContext('2d');x.fillStyle='#e6e6e6';x.fillRect(0,0,1600,400);c.toBlob(function(b){dl(b,'canvas_banner.png')})}}),
+      s.logo?h('button',{class:'btn sec sm',text:'تنزيل الشعار',onclick:function(){dl(B+'/logo/'+s.id,'logo-'+s.id+'.png')}}):null].concat(photoLinks)),
+    h('div',{class:'row',style:'margin-top:10px'},[h('button',{class:'btn grn sm',text:'ارفع صورة جيمناي كبطاقة للمحل',onclick:function(){pickFile('image/png,image/jpeg',function(f){uploadRaw(B+'/shops/'+s.id+'/upload?kind=card&title='+encodeURIComponent(F.title||''),f).then(function(){toast('اعتُمدت البطاقة');load()}).catch(function(e){toast(e.message)})})}}),
+      h('button',{class:'btn grn sm',text:'ارفع صورة مستطيلة 4:1',onclick:function(){pickFile('image/png,image/jpeg',function(f){uploadRaw(B+'/shops/'+s.id+'/upload?kind=cardw&title='+encodeURIComponent(F.title||''),f).then(function(){toast('اعتُمدت المستطيلة');load()}).catch(function(e){toast(e.message)})})}}),
+      s.card?h('a',{class:'btn sec sm',href:B+'/card/'+s.id,target:'_blank',rel:'noopener',text:'عرض البطاقة المعتمدة'}):null]),
+    h('div',{class:'mute',style:'margin-top:12px',text:'مراجع التصميم من صور المحل نفسه (شعاره وواجهته).'})]));
+  document.body.appendChild(m);pv()}
+/* ===== الهيكل: شريط علوي + تنقل بإشارات حمراء ===== */
+var GID='37245051104-4305md0d01paj5hb12pnmeaakvjueeg0.apps.googleusercontent.com';
+function joinCard(){var C=window.Capacitor,NATIVE=!!(C&&C.isNativePlatform&&C.isNativePlatform()),PLAT=NATIVE?C.getPlatform():'web',msg=h('div',{class:'mute',style:'font-size:13px;margin-top:6px'}),box=h('div',{style:'display:flex;justify-content:center;margin-top:8px'});
+  function done(prov,tok){msg.textContent='جارٍ التأكيد…';api('POST','/api/join',{token:A,provider:prov,id_token:tok}).then(function(){toast('تم ربط حسابك ✓');load()}).catch(function(e){msg.textContent=e.message||'تعذّر الربط'})}
+  function SL(){var p=C&&C.Plugins&&C.Plugins.SocialLogin;if(!p&&C&&C.registerPlugin){try{p=C.registerPlugin('SocialLogin')}catch(e){}}return p}
+  if(NATIVE){var ap=PLAT==='ios';box.appendChild(h('button',{class:'btn big',text:ap?'أكّد دعوتك بحساب Apple':'أكّد دعوتك بحساب Google',onclick:function(){var sl=SL();if(!sl){msg.textContent='الإضافة غير متاحة';return}sl.initialize(ap?{apple:{}}:{google:{webClientId:GID}}).then(function(){return sl.login(ap?{provider:'apple',options:{scopes:['email']}}:{provider:'google'})}).then(function(r){var t=r&&r.result&&(r.result.idToken||r.result.identityToken);if(!t)throw new Error('x');done(ap?'apple':'google',t)}).catch(function(){msg.textContent='لم يكتمل الربط. أعد المحاولة.'})}}))}
+  else{var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=function(){try{google.accounts.id.initialize({client_id:GID,callback:function(r){done('google',r.credential)}});google.accounts.id.renderButton(box,{theme:'outline',size:'large',text:'continue_with',locale:'ar',width:260})}catch(e){}};document.head.appendChild(sc)}
+  return h('div',{class:'card',style:'padding:14px;margin-bottom:12px'},[h('div',{style:'font-weight:800',text:'دُعيتَ للانضمام إلى الفريق'}),h('div',{class:'mute',style:'font-size:13px;margin-top:2px',text:'أكّد دعوتك بحسابك مرة واحدة، وبعدها تدخل بحسابك من أي جهاز.'}),box,msg])}
+function render(){
+  var T=tasks(),dt=dotsFor(T),main=$('#main'),back=sub&&tab==='more';
+  var allowed=['tasks'].concat(can('marketing')?['shops']:[]).concat(!D.me.owner&&can('support')?['support']:[]).concat(!D.me.owner&&can('finance')?['finance']:[]).concat(['more']);if(allowed.indexOf(tab)<0){tab='tasks';sub=null}back=sub&&tab==='more';
+  var titles={tasks:'مهامك',batch:'الدفعة الأولى',shops:'المحلات',support:'خدمة العملاء',finance:'المالية',more:back?({stats:'الأرقام والاختبار',map:'خريطة التغطية',add:'إضافة محلات',set:'الرسائل والإعدادات',gallery:'معرض كل العروض',demo:'وضع التجربة',support:'خدمة العملاء',finance:'المالية',staff:'الأدوار والصلاحيات',activity:'سجل النشاط'})[sub]:'المزيد'};
+  var right=back?[h('button',{class:'btn sec sm',text:'رجوع',onclick:function(){sub=null;render()}})]:[];
+  $('#bar').replaceChildren(appbar(titles[tab],(D.me&&D.me.roleLabel||'')+' · '+D.me.name,right));
+  var v={tasks:tasksView,batch:batchv,shops:shops,support:supportView,finance:financeView,more:moreView}[tab]();main.replaceChildren(v);if(D.me&&D.me.bound===false)main.insertBefore(joinCard(),main.firstChild);
+  var NAVD={tasks:{id:'tasks',label:'المهام',icon:'tasks',dot:dt.tasks},shops:{id:'shops',label:'المحلات',icon:'store',dot:dt.batch},support:{id:'support',label:'العملاء',icon:'user'},finance:{id:'finance',label:'المالية',icon:'chart'},more:{id:'more',label:'المزيد',icon:'more'}};
+  navBar($('#nav'),allowed.map(function(k){return NAVD[k]}),tab,function(id){tab=id;sub=null;render();scrollTo(0,0)})}
+pwa('/pwa/admin/'+A+'.webmanifest');
+load();
+</script>
+</body>
+</html>
