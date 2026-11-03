@@ -33,7 +33,7 @@ CUSTOM = {  # أجهزة ليست في قائمة Playwright
 LIST = ['iPad Pro 11', 'iPad Pro 11 landscape', 'iPad (gen 11)', 'iPad Mini', 'iPhone 15 Pro Max', 'iPhone 15', 'iPhone 13', 'iPhone 12 Mini', 'iPhone SE',
         'Galaxy S20 FE', 'Galaxy S24', 'Galaxy A55', 'Galaxy S9+', 'Galaxy Tab S9', 'Pixel 7', 'Pixel 5', 'Pixel 2']
 
-dad = acct('dad-devices')
+dad = acct('dad-devices'); post('/api/v2/family', {'name': 'اختبار الأجهزة'}, dad)
 RES = []; ERR = []
 def run_device(p, name, i):
     spec = CUSTOM.get(name) or p.devices.get(name)
