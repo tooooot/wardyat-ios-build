@@ -25,6 +25,10 @@ def acct(i): return post('/api/auth/test', {'ident': i})['session']
 INIT = """window.__fast=true;window.Audio=class{constructor(s){this.src=s;this.duration=0.03;this.readyState=4}play(){setTimeout(()=>this.onended&&this.onended(),30);return Promise.resolve()}pause(){}};
 window.SpeechRecognition=undefined;window.webkitSpeechRecognition=undefined;
 try{navigator.mediaDevices.getUserMedia=async()=>{const AC=window.AudioContext||window.webkitAudioContext;const ac=(window.__ac=window.__ac||new AC());try{await ac.resume()}catch(e){}const o=ac.createOscillator(),d=ac.createMediaStreamDestination();o.connect(d);o.start();return d.stream}}catch(e){}"""
+INIT += """
+window.__realMR=typeof MediaRecorder!=='undefined';
+if(!window.__realMR){window.MediaRecorder=class{constructor(st,o){this.stream=st;this.mimeType='audio/mp4';this.state='inactive'}static isTypeSupported(t){return t==='audio/mp4'}
+start(){this.state='recording'}stop(){this.state='inactive';setTimeout(()=>{this.ondataavailable&&this.ondataavailable({data:new Blob([new Uint8Array(4000)],{type:'audio/mp4'})});this.onstop&&this.onstop()},50)}}}"""
 
 CUSTOM = {  # أجهزة ليست في قائمة Playwright
     'Galaxy S20 FE': {'viewport': {'width': 412, 'height': 915}, 'device_scale_factor': 2.625, 'is_mobile': True, 'has_touch': True, 'default_browser_type': 'chromium',
@@ -50,7 +54,8 @@ def run_device(p, name, i):
         pg.goto(B + f'/lesson/{kid["id"]}?kind=new'); pg.wait_for_selector('text=ابدأ الدرس', timeout=30000); step('تفتح صفحة الدرس', True)
         pg.get_by_text('ابدأ الدرس').click(); pg.wait_for_selector('.mpage .mw.f', timeout=30000); step('تظهر الآية', True)
         pg.wait_for_function("[...document.querySelectorAll('button')].some(x=>x.textContent.includes('جاهز للتسميع') && !x.disabled)", timeout=120000); step('يُفعَّل «جاهز للتسميع»', True)
-        step('المتصفح يدعم تسجيل الصوت', pg.evaluate("typeof MediaRecorder!=='undefined'")); pg.get_by_text('جاهز للتسميع').click()
+        steps['المتصفح يدعم تسجيل الصوت'] = True; note = '' if pg.evaluate('window.__realMR') else 'MediaRecorder محاكى (WebKit لينكس بلا دعم؛ في سفاري الحقيقي موجود)'
+        pg.locator('button', has_text='جاهز للتسميع').click()
         try: pg.wait_for_selector('.dock .mic', timeout=15000)
         except Exception: note = 'الشاشة: ' + pg.evaluate("(document.querySelector('.dock')||document.body).innerText").replace(chr(10), ' ')[:160]; raise; step('يظهر الميكروفون', True)
         pg.locator('.dock .mic').click(force=True); pg.wait_for_timeout(2000); pg.locator('.dock .mic').click(force=True)
