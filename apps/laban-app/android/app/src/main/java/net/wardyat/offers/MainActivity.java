@@ -1,4 +1,4 @@
-package net.wardyat.laban;
+package net.wardyat.offers;
 
 import com.getcapacitor.BridgeActivity;
 

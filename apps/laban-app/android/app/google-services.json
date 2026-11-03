@@ -1,1 +1,67 @@
-{"project_info": {"project_number": "384879872595", "project_id": "dolany-b9390", "storage_bucket": "dolany-b9390.firebasestorage.app"}, "client": [{"client_info": {"mobilesdk_app_id": "1:384879872595:android:edf912ac914d0943e8d4a6", "android_client_info": {"package_name": "net.wardyat.dalleni"}}, "oauth_client": [], "api_key": [{"current_key": "AIzaSyAfG0G1t9xZEa4v2X2LUpbKa5jWIpyJzXo"}], "services": {"appinvite_service": {"other_platform_oauth_client": []}}}, {"client_info": {"mobilesdk_app_id": "1:384879872595:android:fc009411baa79b86e8d4a6", "android_client_info": {"package_name": "net.wardyat.laban"}}, "oauth_client": [], "api_key": [{"current_key": "AIzaSyAfG0G1t9xZEa4v2X2LUpbKa5jWIpyJzXo"}], "services": {"appinvite_service": {"other_platform_oauth_client": []}}}], "configuration_version": "1"}
+{
+  "project_info": {
+    "project_number": "384879872595",
+    "project_id": "dolany-b9390",
+    "storage_bucket": "dolany-b9390.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:384879872595:android:edf912ac914d0943e8d4a6",
+        "android_client_info": {
+          "package_name": "net.wardyat.dalleni"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfG0G1t9xZEa4v2X2LUpbKa5jWIpyJzXo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:384879872595:android:fc009411baa79b86e8d4a6",
+        "android_client_info": {
+          "package_name": "net.wardyat.laban"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfG0G1t9xZEa4v2X2LUpbKa5jWIpyJzXo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:384879872595:android:ec8395cc44e1bd35e8d4a6",
+        "android_client_info": {
+          "package_name": "net.wardyat.offers"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfG0G1t9xZEa4v2X2LUpbKa5jWIpyJzXo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

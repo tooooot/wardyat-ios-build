@@ -5,10 +5,10 @@ def keystoreFile = file('/root/wardyat-apps/laban/keys/keystore.properties')
 if (keystoreFile.exists()) { keystoreProps.load(new FileInputStream(keystoreFile)) }
 
 android {
-    namespace = "net.wardyat.laban"
+    namespace = "net.wardyat.offers"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "net.wardyat.laban"
+        applicationId "net.wardyat.offers"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -32,7 +32,7 @@ android {
     }
     buildTypes {
         release {
-            signingConfig keystoreFile.exists() ? signingConfigs.release : null
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

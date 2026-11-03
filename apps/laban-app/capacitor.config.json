@@ -1,11 +1,12 @@
 {
-  "appId": "net.wardyat.laban",
-  "appName": "عروض لبن",
+  "appId": "net.wardyat.offers",
+  "appName": "عروض",
   "webDir": "www",
   "server": {
-    "url": "https://ardlaban.wardyat.net",
+    "url": "https://offers.wardyat.net",
     "errorPath": "offline.html",
     "allowNavigation": [
+      "offers.wardyat.net",
       "ardlaban.wardyat.net"
     ]
   },
