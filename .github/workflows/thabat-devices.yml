@@ -1,0 +1,33 @@
+name: ثبات — اختبار كل الأجهزة
+
+# يحاكي آيباد وآيفون (WebKit) وسامسونج وبكسل (Chromium): لكل جهاز يسجّل الولد تسميعاً يصل أباه فيسمعه ويؤكد.
+# خادم حقيقي على قاعدة مؤقتة بحسابات اختبار؛ بلا أسرار ولا نشر. النتيجة جدول في ملخص التشغيل.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/thabat-server/**'
+      - '.github/workflows/thabat-devices.yml'
+
+jobs:
+  devices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/thabat-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install playwright && python -m playwright install --with-deps chromium webkit
+      - run: python3 tests/devices.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devices
+          path: |
+            apps/thabat-server/out/devices.md
+            apps/thabat-server/out/devices.json
+            apps/thabat-server/out/devices/
