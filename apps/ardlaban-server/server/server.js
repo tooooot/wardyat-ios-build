@@ -1,5 +1,5 @@
 'use strict';
-// عروض لبن — خادم بلا اعتماديات (Node 22 + node:sqlite)
+// عروض — خادم بلا اعتماديات (Node 22 + node:sqlite)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 
@@ -102,12 +102,12 @@ fs.mkdirSync(path.join(DATA, 'up'), { recursive: true });
 
 const CATS = ['rest', 'cafe', 'barber', 'clothes', 'market', 'veg', 'service', 'other'];
 const STATUSES = ['new', 'contacted', 'interested', 'active'];
-const DEFAULT_MSG = 'السلام عليكم {name}، معك {me} من «عروض لبن»: منصة مجانية تجمع عروض محلات حي لبن في مكان واحد، يفتحها أهل الحي من الجوال بلا تحميل. جهّزنا لمحلكم صفحة جاهزة، تستلمونها وتنشرون أول عرض بضغطة زر:\n{link}';
-const DEFAULT_BATCH = 'السلام عليكم {name} 👋\nمعك {me} من «عروض لبن»: منصة مجانية تجمع عروض محلات حي لبن، يفتحها أهل الحي من الجوال بلا تحميل.\nجهّزنا لمحلكم صفحة جاهزة وعرضاً مقترحاً باسمكم:\n«{offer}»\nتعدّلونه أو تعتمدونه بضغطة واحدة من هنا: {link}\nوهذا فيديو قصير يشرح الفكرة: {video}\nبلا أي رسوم.';
-const MSG_FIRST = 'السلام عليكم {name} 👋\nمعك {me} من «عروض حي لبن». جهّزنا لمحلكم عرضاً باسمكم وصفحة مجانية خلال فترة التجربة. أرسل لكم التفاصيل؟';
-const MSG_PAGE = 'السلام عليكم {name} 👋\nمعك {me} من «عروض حيّ لبن». جهّزنا لمحلكم صفحة جاهزة بستة عروض مصممة باسمكم؛ اختاروا واحداً وبضغطة واحدة ينزل لأهل الحي:\n{link}\n(مجاني خلال فترة التجربة)';
+const DEFAULT_MSG = 'السلام عليكم {name}، معك {me} من «عروض»: منصة مجانية تجمع عروض محلات حي لبن في مكان واحد، يفتحها أهل الحي من الجوال بلا تحميل. جهّزنا لمحلكم صفحة جاهزة، تستلمونها وتنشرون أول عرض بضغطة زر:\n{link}';
+const DEFAULT_BATCH = 'السلام عليكم {name} 👋\nمعك {me} من «عروض»: منصة مجانية تجمع عروض محلات حي لبن، يفتحها أهل الحي من الجوال بلا تحميل.\nجهّزنا لمحلكم صفحة جاهزة وعرضاً مقترحاً باسمكم:\n«{offer}»\nتعدّلونه أو تعتمدونه بضغطة واحدة من هنا: {link}\nوهذا فيديو قصير يشرح الفكرة: {video}\nبلا أي رسوم.';
+const MSG_FIRST = 'السلام عليكم {name} 👋\nمعك {me} من «عروض». جهّزنا لمحلكم عرضاً باسمكم وصفحة مجانية خلال فترة التجربة. أرسل لكم التفاصيل؟';
+const MSG_PAGE = 'السلام عليكم {name} 👋\nمعك {me} من «عروض». جهّزنا لمحلكم صفحة جاهزة بستة عروض مصممة باسمكم؛ اختاروا واحداً وبضغطة واحدة ينزل لأهل الحي:\n{link}\n(مجاني خلال فترة التجربة)';
 const MSG_PACK = 'تفضلوا: بطاقة العرض المقترح باسمكم + فيديو قصير يشرح الفكرة.\nتعتمدونه أو تعدّلونه بضغطة من هنا: {link}\nمجاني خلال فترة التجربة، وبعدها نتفق على شيء بسيط إن رأيتم فائدة.';
-const MSG_FOLLOW = 'السلام عليكم {name}، أذكّركم بعرضكم الجاهز في «عروض حي لبن»: «{offer}». يكفي أن تضغطوا «اعتمد»: {link}\nوإن لم يناسبكم العرض أخبرونا ونغيّره.';
+const MSG_FOLLOW = 'السلام عليكم {name}، أذكّركم بعرضكم الجاهز في «عروض»: «{offer}». يكفي أن تضغطوا «اعتمد»: {link}\nوإن لم يناسبكم العرض أخبرونا ونغيّره.';
 // عروض مرتّبة بالأكثر احتمالاً أن يقبلها صاحب المحل (الأولى = الموصى بها). المعيار: كلفة منخفضة عليه، محدود بوقت الركود، لا التزام بأسعار، سهل التنفيذ.
 const OFFER_OPTS = {
   cafe: [
@@ -274,7 +274,7 @@ function kitFile(shopId, kit, k) { const e = kit[k]; return e ? upFile(shopId, `
 const tfmt = (ts) => new Date(ts).toLocaleTimeString('en-US', { timeZone: 'Asia/Riyadh', hour: 'numeric', minute: '2-digit', hour12: true }).replace('AM', 'ص').replace('PM', 'م');
 function orderText(o, title, shopName) {
   const its = (o.items || []).map((x) => `${x.k} ×${x.n}`).join('، ');
-  return `${o.demo ? '🧪 تجريبي — لا ترسله لمحل حقيقي\n' : ''}📲 طلب تجهيز مسبق من «عروض حيّ لبن»\nالمحل: ${shopName}\nالعرض: ${title}\nالاستلام: الساعة ${tfmt(o.pickup_ts)}\n${its ? 'الطلب: ' + its + '\n' : ''}${o.name ? 'الاسم: ' + o.name + '\n' : ''}${o.note ? 'ملاحظة: ' + o.note + '\n' : ''}الدفع في المحل.`;
+  return `${o.demo ? '🧪 تجريبي — لا ترسله لمحل حقيقي\n' : ''}📲 طلب تجهيز مسبق من «عروض»\nالمحل: ${shopName}\nالعرض: ${title}\nالاستلام: الساعة ${tfmt(o.pickup_ts)}\n${its ? 'الطلب: ' + its + '\n' : ''}${o.name ? 'الاسم: ' + o.name + '\n' : ''}${o.note ? 'ملاحظة: ' + o.note + '\n' : ''}الدفع في المحل.`;
 }
 function markSent(o) { // الطلب لا يُحتسب ولا يظهر للمحل إلا بعد إرسال الرسالة فعلاً
   if (o.status !== 'draft') return o;
@@ -1042,12 +1042,13 @@ http.createServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS'); res.setHeader('Access-Control-Allow-Headers', 'content-type');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     }
+    if (req.method === 'GET' && /^ardlaban\.wardyat\.net/i.test(String(req.headers.host || '')) && !BASE.includes('ardlaban.wardyat.net') && !p.startsWith('/api/') && !p.startsWith('/m/') && p !== '/healthz') { res.writeHead(301, { Location: BASE + req.url }); return res.end(); } // الدومين القديم يُحوَّل إلى offers
     if (p === '/.well-known/assetlinks.json') {
       const fp = (db.prepare("SELECT v FROM settings WHERE k='android_sha256'").get() || {}).v;
-      return send(res, 200, fp ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.wardyat.laban', sha256_cert_fingerprints: fp.split(',') } }] : [], 'application/json', { 'Cache-Control': 'public, max-age=300' });
+      return send(res, 200, fp ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.wardyat.offers', sha256_cert_fingerprints: fp.split(',') } }] : [], 'application/json', { 'Cache-Control': 'public, max-age=300' });
     }
     if (p === '/.well-known/apple-app-site-association' || p === '/apple-app-site-association') {
-      return send(res, 200, { applinks: { apps: [], details: [{ appIDs: ['823299AJGN.net.wardyat.laban'], components: [{ '/': '/s/*' }, { '/': '/a/*' }, { '/': '/o/*' }, { '/': '/' }] }] } }, 'application/json', { 'Cache-Control': 'public, max-age=300' });
+      return send(res, 200, { applinks: { apps: [], details: [{ appIDs: ['823299AJGN.net.wardyat.offers'], components: [{ '/': '/s/*' }, { '/': '/a/*' }, { '/': '/o/*' }, { '/': '/' }] }] } }, 'application/json', { 'Cache-Control': 'public, max-age=300' });
     }
     if (p.startsWith('/api/')) return await api(req, res, p, ip);
     if (p === '/healthz') return send(res, 200, 'ok', 'text/plain');
@@ -1055,7 +1056,7 @@ http.createServer(async (req, res) => {
       const tk = p.split('/')[2], s0 = db.prepare('SELECT name, kit FROM shops WHERE token=?').get(tk);
       let html = fs.readFileSync(path.join(SITE, 'shop.html'), 'utf8');
       const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-      const og = s0 ? `<meta property="og:type" content="website"><meta property="og:title" content="${esc(s0.name)} — صفحتكم جاهزة في عروض حيّ لبن"><meta property="og:description" content="جهّزنا لمحلكم ستة عروض مصممة باسمكم: اختاروا واحداً وبضغطة واحدة ينزل لأهل الحي."><meta property="og:url" content="${BASE}/s/${tk}">${parseKit(s0.kit).filter(Boolean).length ? `<meta property="og:image" content="${BASE}/s/${tk}/og.jpg"><meta name="twitter:card" content="summary_large_image">` : ''}` : '';
+      const og = s0 ? `<meta property="og:type" content="website"><meta property="og:title" content="${esc(s0.name)} — صفحتكم جاهزة في عروض"><meta property="og:description" content="جهّزنا لمحلكم ستة عروض مصممة باسمكم: اختاروا واحداً وبضغطة واحدة ينزل لأهل الحي."><meta property="og:url" content="${BASE}/s/${tk}">${parseKit(s0.kit).filter(Boolean).length ? `<meta property="og:image" content="${BASE}/s/${tk}/og.jpg"><meta name="twitter:card" content="summary_large_image">` : ''}` : '';
       html = html.replace('<!--OG-->', og);
       return send(res, 200, html, 'text/html; charset=utf-8', { ...NOINDEX, 'Cache-Control': 'no-cache' });
     }
@@ -1068,8 +1069,8 @@ http.createServer(async (req, res) => {
     if ((mm = p.match(/^\/pwa\/(shop|admin)\/([\w-]+)\.webmanifest$/))) { // manifest خاص بكل صفحة ليُثبَّت كل دور كتطبيق مستقل
       const icons = [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }];
       let name, start;
-      if (mm[1] === 'admin') { if (!tEq(mm[2], ADMIN)) return send(res, 404, 'x', 'text/plain'); name = 'لوحة المسوّق — عروض لبن'; start = `/a/${mm[2]}`; }
-      else { const s0 = db.prepare('SELECT name FROM shops WHERE token=?').get(mm[2]); if (!s0) return send(res, 404, 'x', 'text/plain'); name = `${s0.name} — عروض لبن`; start = `/s/${mm[2]}`; }
+      if (mm[1] === 'admin') { if (!tEq(mm[2], ADMIN)) return send(res, 404, 'x', 'text/plain'); name = 'لوحة المسوّق — عروض'; start = `/a/${mm[2]}`; }
+      else { const s0 = db.prepare('SELECT name FROM shops WHERE token=?').get(mm[2]); if (!s0) return send(res, 404, 'x', 'text/plain'); name = `${s0.name} — عروض`; start = `/s/${mm[2]}`; }
       return send(res, 200, JSON.stringify({ name, short_name: mm[1] === 'admin' ? 'مسوّق لبن' : 'محلي', start_url: start, scope: '/', display: 'standalone', background_color: '#fbf7f0', theme_color: '#f26a21', lang: 'ar', dir: 'rtl', icons }), 'application/manifest+json', NOINDEX);
     }
     if ((mm = p.match(/^\/m\/ocard\/(\d+)$/))) { // صورة العرض (جيمناي) الخاصة بعرض بعينه
