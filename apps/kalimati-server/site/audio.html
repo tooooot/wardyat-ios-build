@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>مراجعة نطق الكلمات</title>
+<style>body{margin:0;background:#fff8ec;color:#1b2a41;font-family:system-ui,sans-serif;padding:14px;max-width:760px;margin-inline:auto}
+h1{font-size:22px}.bar{position:sticky;top:0;background:#fff8ec;padding:8px 0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.w{background:#fff;border-radius:14px;padding:10px;margin:10px 0;box-shadow:0 2px 0 #0002}.w h3{margin:0 0 6px;direction:ltr;text-align:left;font-size:20px}.w h3 small{opacity:.6;font-weight:400;margin-inline-start:8px;direction:rtl;display:inline-block}
+.st{display:grid;grid-template-columns:70px 1fr 1fr;gap:6px;align-items:center;margin:4px 0}.st b{font-size:14px}
+button{font:inherit;padding:8px 10px;border-radius:10px;border:2px solid #0003;background:#fff;cursor:pointer}button.sel{background:#c8f5de;border-color:#2bb673}button.bad{background:#ffd6cf;border-color:#e0523f}
+.mute{opacity:.6;font-size:13px}</style></head><body>
+<h1>مراجعة نطق الكلمات</h1><p class="mute">اسمع كل نطق واضغط عليه مرة ثانية لاعتماده (أخضر). «✗ كلاهما خطأ» يضع الكلمة في قائمة الإصلاح. «سياق» = الكلمة مقصوصة من جملة بروح مختلفة؛ «منفرد» = النطق القديم.</p>
+<div class="bar"><label><input type="checkbox" id="onlyun"> غير المراجَع فقط</label><span id="cnt" class="mute"></span><button onclick="copyBad()">نسخ قائمة الخاطئ</button></div>
+<div id="list"></div>
+<script>
+const T=location.pathname.split('/')[2];const a=new Audio();let D;
+async function load(){D=await (await fetch(`/api/p/${T}/audio`)).json();render()}
+function render(){const only=document.getElementById('onlyun').checked;let rev=0,tot=0;const out=[];
+ for(const w of D.words){let h='',any=false;for(const [x,lab] of Object.entries(D.styles)){tot++;const sel=w.sel[x];if(sel)rev++;if(only&&sel)continue;any=true;
+  const cur=sel||w.def[x]||'iso';
+  h+=`<div class="st"><b>${lab}</b>`+(w.ctx&&w.ctx[x]?`<button class="${cur==='ctx'&&sel?'sel':''}" onclick="pick('${w.en}','${x}','ctx','${w.ctx[x]}')">▶ سياق${cur==='ctx'?' •':''}</button>`:'<span class="mute">—</span>')+`<button class="${cur==='iso'&&sel?'sel':''}" onclick="pick('${w.en}','${x}','iso','${w.iso[x]}')">▶ منفرد${cur==='iso'?' •':''}</button></div>`}
+  if(any)out.push(`<div class="w"><h3>${w.en}<small>${w.ar}</small></h3>${h}<button class="${Object.values(w.sel).includes('bad')?'bad':''}" onclick="bad('${w.en}')">✗ كلاهما خطأ</button></div>`)}
+ document.getElementById('list').innerHTML=out.join('');document.getElementById('cnt').textContent=`رُوجع ${rev} من ${tot}`}
+document.getElementById('onlyun').onchange=render;
+const last={};
+async function pick(en,x,src,path){const k=en+x;a.src='/'+path;a.play();if(last[k]===src){await fetch(`/api/p/${T}/audio`,{method:'POST',body:JSON.stringify({en,style:x,src})});const w=D.words.find(w=>w.en===en);w.sel[x]=src;render()}last[k]=src}
+async function bad(en){for(const x of Object.keys(D.styles)){await fetch(`/api/p/${T}/audio`,{method:'POST',body:JSON.stringify({en,style:x,src:'bad'})});D.words.find(w=>w.en===en).sel[x]='bad'}render()}
+function copyBad(){const L=D.words.filter(w=>Object.values(w.sel).includes('bad')).map(w=>w.en);navigator.clipboard.writeText(L.join(', '));alert('نُسخ: '+(L.join(', ')||'لا شيء'))}
+load()</script></body></html>

@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>عيّنة نبرة الفرح</title>
+<style>body{font-family:system-ui;background:#fff8ec;color:#1b2a41;padding:14px;max-width:560px;margin:auto}.r{background:#fff;border-radius:12px;padding:10px;margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}b{direction:ltr;min-width:70px}button{font:inherit;padding:10px 14px;border-radius:10px;border:2px solid #0003;background:#fff}</style></head><body>
+<h1>عيّنة نبرة الفرح</h1><p>اسمع كل صيغة. «أ» نبرة دافئة خفيفة، «ب» أهدأ. هل فيها توبيخ أم فرح مقبول؟ أخبرني بالنتيجة (مثلاً: «أ جيدة» أو «كلها توبيخ»).</p><div id="l"></div>
+<script>const a=new Audio();const W=['apple','cat','bear','star','book','fish','hat','dog','sun','friend'];
+l.innerHTML=W.map(w=>`<div class="r"><b>${w}</b><button onclick="p('${w}_a')">▶ أ</button><button onclick="p('${w}_b')">▶ ب</button></div>`).join('');
+function p(t){a.src='/audio/joy/'+t+'.mp3?v=1';a.play()}</script></body></html>

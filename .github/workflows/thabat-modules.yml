@@ -1,0 +1,46 @@
+name: ثبات — كلماتي وانطلاقة داخل التطبيق (كل الأجهزة)
+
+# ثلاثة خوادم حقيقية (ثبات + كلماتي + انطلاقة) بسرّ مشترك وقواعد مؤقتة. لكل جهاز: يفتح الولد الوحدتين من ثبات في النافذة نفسها،
+# يُكمل مراحلهما، ويصل صوته إلى حساب الأب فيسمعه. بلا أسرار ولا نشر.
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: 'مجموعة (ipad|iphone|android) أو أسماء أجهزة مفصولة بـ ;'
+        required: false
+        default: ''
+  push:
+    paths:
+      - 'apps/thabat-server/**'
+      - 'apps/kalimati-server/**'
+      - 'apps/talaqa-server/**'
+      - 'apps/thabat-app/capacitor.config.json'
+      - '.github/workflows/thabat-modules.yml'
+
+jobs:
+  modules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [ipad, iphone, android]
+    defaults:
+      run:
+        working-directory: apps/thabat-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install playwright && python -m playwright install --with-deps chromium webkit
+      - run: |
+          if [ -n "${{ github.event.inputs.devices }}" ]; then IFS=';' read -ra D <<< "${{ github.event.inputs.devices }}"; python3 tests/modules.py "${D[@]}"; else python3 tests/modules.py ${{ matrix.group }}; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: modules-${{ matrix.group }}
+          path: |
+            apps/thabat-server/out/modules.md
+            apps/thabat-server/out/modules.json
+            apps/thabat-server/out/modules/

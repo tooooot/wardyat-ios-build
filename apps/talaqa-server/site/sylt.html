@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>اختبار أصوات المقاطع — انطلاقة</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root{--bg:#FBF3E0;--card:#FFFBF0;--ink:#2B2A33;--mute:#6C6A74;--line:#E9DDC0;--acc:#E8791B;--acc2:#1F9C98;--bad:#D6453D}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'Readex Pro',system-ui,sans-serif;line-height:1.8;padding:18px}
+.w{max-width:820px;margin:0 auto}h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:22px 0 8px}p{color:var(--mute);margin:4px 0}
+input{font:inherit;font-family:'Noto Naskh Arabic',serif;font-size:30px;padding:8px 14px;border:2px solid var(--line);border-radius:14px;background:var(--card);width:100%}
+button{font:inherit;cursor:pointer}
+.chip{font-family:'Noto Naskh Arabic',serif;font-size:34px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:2px 16px;margin:4px;color:var(--ink)}
+.chip.on{border-color:var(--acc);background:#FDE7CF}.chip.bad{border-color:var(--bad);background:#FFD9D5}.chip.miss{opacity:.4}
+.go{background:var(--acc);color:#fff;border:0;border-radius:14px;padding:8px 18px;font-size:19px;margin:4px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 12px;margin:8px 0}
+.row .wd{font-family:'Noto Naskh Arabic',serif;font-size:32px;min-width:120px}
+.t{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:18px}.t input{width:26px;height:26px}
+#bads{direction:ltr;text-align:right;font-size:15px;color:var(--bad)}
+</style></head>
+<body><div class="w">
+<h1>اختبار أصوات المقاطع</h1>
+<p>كل مقطع هنا ملف صوتي مستقل (ليس مقصوصاً من الكلمة). اضغط أي مقطع لتسمعه، أو «▶ المقاطع» لسماع الكلمة مقطعاً مقطعاً.</p>
+<label class="t"><input type="checkbox" id="mk"> وضع التعليم: اضغط على المقطع غير المفهوم فيُسجَّل عندي لأعيد توليده</label>
+<input id="q" placeholder="اكتب كلمة مشكّلة، مثل: الْمَدْرَسَةِ" dir="rtl">
+<div id="qr"></div>
+<h2>كلمات للتجربة</h2><div id="words"></div>
+<h2>أكثر المقاطع استعمالاً</h2><div id="top"></div>
+<div id="bads"></div>
+</div>
+<script src="/engine.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),E=Engine,SV='3';let X={},bad=new Set(),a=new Audio(),tok=0;
+const play=async s=>{const e=X[s];if(!e)return null;const my=++tok;a.pause();a.src='/syl/'+e[0]+'.mp3?v='+SV;try{await a.play()}catch(_){return false}
+ await new Promise(r=>{const t=setTimeout(r,e[1]*1000+90);a.onended=()=>{clearTimeout(t);r()}});return my===tok};
+const seq=async(syl,els)=>{for(let j=0;j<syl.length;j++){els&&els[j]&&els[j].classList.add('on');const r=await play(syl[j]);els&&els[j]&&els[j].classList.remove('on');if(!r)break;await new Promise(r=>setTimeout(r,160))}};
+function chips(syl,host){host.innerHTML='';const els=syl.map(s=>{const b=document.createElement('button');b.className='chip'+(X[s]?'':' miss');b.textContent=s;
+ b.onclick=()=>{if($('#mk').checked){bad.add(s);b.classList.add('bad');fetch('/api/diag',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kid:'sylt',ev:'syl_bad',msg:s})});$('#bads').textContent='معلَّم: '+[...bad].join(' ، ')}else play(s)};host.append(b);return b});
+ const g=document.createElement('button');g.className='go';g.textContent='▶ المقاطع';g.onclick=()=>seq(syl,els);host.append(g)}
+function row(w){const d=document.createElement('div');d.className='row';const sp=document.createElement('span');sp.className='wd';sp.textContent=w;const h=document.createElement('span');d.append(sp,h);chips(E.syllabify(w),h);return d}
+(async()=>{try{X=await (await fetch('/syl/index.json?v='+SV)).json()}catch(e){}
+ const C=await (await fetch('/content.json')).json(),cnt={},sc={};
+ for(const k of Object.keys(C.kids))for(const it of C.kids[k])for(const w0 of it.x.split(' ')){const w=w0.replace(/[^ء-يً-ْٰ]/g,'');if(w.length>2){cnt[w]=(cnt[w]||0)+1;for(const s of E.syllabify(w))sc[s]=(sc[s]||0)+1}}
+ const ws=Object.keys(cnt).filter(w=>E.syllabify(w).length>=3).sort((x,y)=>cnt[y]-cnt[x]).slice(0,10).concat(Object.keys(cnt).filter(w=>E.syllabify(w).length>=3&&cnt[w]===1).slice(0,16));
+ ws.forEach(w=>$('#words').append(row(w)));
+ const top=Object.keys(sc).sort((x,y)=>sc[y]-sc[x]).slice(0,70);chips(top,$('#top'));$('#top').lastChild.remove();
+ $('#q').oninput=()=>{const w=$('#q').value.trim();$('#qr').innerHTML='';if(w)$('#qr').append(row(w))}})();
+</script></body></html>

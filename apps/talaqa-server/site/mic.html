@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>اختبار الميكروفون — انطلاقة</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root{--bg:#FBF3E0;--card:#FFFBF0;--ink:#2B2A33;--mute:#6C6A74;--line:#E9DDC0;--acc:#E8791B;--ok:#2E9E5B;--bad:#D6453D}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'Readex Pro',system-ui,sans-serif;line-height:1.8;padding:20px}
+.w{max-width:720px;margin:0 auto}h1{font-size:30px;margin:0 0 6px}p{color:var(--mute);font-size:19px;margin:4px 0}
+button{font:inherit;border:0;border-radius:16px;padding:16px 28px;font-size:22px;font-weight:600;background:var(--acc);color:#fff;cursor:pointer;margin:14px 8px 0 0}
+button.s{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.box{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;margin-top:16px;min-height:130px;font-family:'Noto Naskh Arabic',serif;font-size:34px;line-height:2}
+.st{font-size:19px;margin-top:12px;padding:10px 14px;border-radius:12px;background:#FDE7CF}.st.ok{background:#D7F0DF}.st.bad{background:#FFD9D5}
+</style></head>
+<body><div class="w">
+<h1>اختبار الميكروفون</h1>
+<p>اضغط «ابدأ» وتكلّم أو اقرأ أي جملة بصوت عالٍ. إن ظهر كلامك مكتوباً في المربع فالجهاز يسمعك والتطبيق سيعمل.</p>
+<button id="go">ابدأ</button><button id="stop" class="s">إيقاف</button><button id="snd" class="s">اسمع صوت التطبيق</button>
+<div class="st" id="st">جاهز.</div>
+<div class="box" id="tx">…</div>
+<p style="margin-top:14px;font-size:16px">ملاحظة: على بعض أجهزة أندرويد يُصدر المتصفح نغمة قصيرة عند كل بدء استماع. إن سمعتها فسجّل ذلك، فهي ما قد تبدو «مقاطعة».</p>
+</div>
+<script src="/engine.js"></script><script src="/speech.js"></script>
+<script>
+const $=s=>document.querySelector(s);let sp=null,n=0,t0=0;
+const set=(t,c)=>{const e=$('#st');e.textContent=t;e.className='st '+(c||'')};
+if(!Speech.supported())set('هذا المتصفح لا يدعم التعرّف على الكلام. جرّب Chrome على أندرويد.','bad');
+$('#go').onclick=()=>{if(!Speech.supported())return;if(sp)sp.stop();n=0;t0=Date.now();$('#tx').textContent='…';
+ sp=Speech.create({onText:t=>{n++;$('#tx').textContent=t;set('أسمعك ✓ ('+n+' تحديثاً، بعد '+((Date.now()-t0)/1000).toFixed(1)+' ث من البدء)','ok')},
+  onError:(k,raw)=>set(k==='denied'||k==='mic'?'لا إذن للميكروفون. اسمح للمتصفح من إعدادات الموقع ثم أعد المحاولة. ('+raw+')':'توقّف الاستماع: '+raw,'bad')});
+ try{sp.start();set('أستمع… تكلّم الآن')}catch(e){set('تعذّر البدء: '+e.message,'bad')}};
+$('#snd').onclick=async()=>{try{const a=new Audio('/audio/a01.mp3?v=2');await a.play();set('يعمل الصوت إن سمعتَ القارئ. إن لم تسمعه فارفع صوت الجهاز (وسائط)، وتأكد أنه ليس صامتاً.','ok')}catch(e){set('تعذّر تشغيل الصوت: '+(e&&e.name)+'. ارفع صوت الجهاز ثم اضغط مرة أخرى.','bad')}};
+$('#stop').onclick=()=>{if(sp)sp.stop();set('أُوقف الاستماع.')};
+</script></body></html>

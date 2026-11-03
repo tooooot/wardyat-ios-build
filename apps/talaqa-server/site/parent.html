@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>انطلاقة — لوحة الأب</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#FBF3E0;--card:#FFFBF0;--ink:#2B2A33;--mute:#6C6A74;--line:#E9DDC0;--acc:#E8791B;--acc2:#1F9C98;--ok:#2E9E5B;--bad:#D6453D;--warn:#B8791B}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1c1b22;--card:#26252e;--ink:#f1eee6;--mute:#a7a4ae;--line:#3a3945}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,'Noto Naskh Arabic',sans-serif;line-height:1.7}
+.wrap{max-width:920px;margin:0 auto;padding:18px 16px 60px}
+h1{font-size:26px;margin:6px 0 4px}h2{font-size:21px;margin:0}h3{font-size:16px;margin:18px 0 8px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.stat{flex:1;min-width:110px;background:var(--bg);border-radius:12px;padding:10px 14px}.stat b{display:block;font-size:26px;color:var(--acc)}.stat span{font-size:13px;color:var(--mute)}
+label{font-size:14px;color:var(--mute);display:block;margin-bottom:2px}
+input,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-width:0}
+button{font:inherit;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}button.dng{color:var(--bad)}
+.chart{width:100%;height:150px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th{color:var(--mute);font-weight:500}
+.tag{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin:2px;font-size:15px}
+.note{font-size:14px;color:var(--mute)}.box{border-radius:10px;padding:8px 12px;margin-top:10px;font-size:14px}
+.up{background:#E7F6EC;color:#1d6b3b}.warn{background:#FFF1D6;color:#7a5200}
+@media (prefers-color-scheme:dark){.up{background:#1d3a2a;color:#9fe0b6}.warn{background:#3d3217;color:#f1d28b}}
+.lk{direction:ltr;text-align:left;font-size:13px;word-break:break-all;background:var(--bg);padding:8px;border-radius:8px}
+.zone{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;min-width:90px;margin-top:8px}.bar i{display:block;height:100%;background:var(--acc)}
+</style>
+</head>
+<body><div class="wrap" id="app">…</div>
+<script>
+'use strict';
+const tok=location.pathname.split('/')[2],$=(s,r=document)=>r.querySelector(s),app=$('#app');
+const ar=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D=null,C=null,CE=null;
+const call=(m,p,b)=>fetch('/api/p/'+tok+(p?'/'+p:''),{method:m,headers:{'content-type':'application/json'},body:b?JSON.stringify(b):undefined});
+async function load(){const r=await call('GET','');if(!r.ok){app.textContent='الرابط غير صحيح';return}D=await r.json();C=await (await fetch('/content.json')).json();try{CE=await (await fetch('/content_en.json')).json()}catch(e){CE={kids:{a:[],b:[]}}}draw()}
+function chart(tr){const pts=tr.filter(s=>s.wcpm!=null);if(pts.length<2)return '<div class="note">يظهر الرسم بعد جلستين على الأقل.</div>';
+ const W=600,H=150,P=24,max=Math.max(...pts.map(p=>p.wcpm),10)*1.15,X=i=>P+i*(W-2*P)/(pts.length-1),Y=v=>H-P-(v/max)*(H-2*P);
+ const path=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p.wcpm).toFixed(1)).join('');
+ return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="سرعة القراءة عبر الجلسات"><line x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}" stroke="var(--line)"/><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>${pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.wcpm)}" r="4" fill="var(--acc)"><title>${p.date}: ${p.wcpm}</title></circle>`).join('')}<text x="${P}" y="14" font-size="12" fill="var(--mute)">${ar(Math.round(max))}</text></svg><div class="note">كلمات صحيحة في الدقيقة، آخر ${ar(pts.length)} جلسة.</div>`}
+function draw(){
+ app.innerHTML=`<h1>انطلاقة — لوحة الأب</h1><div class="note">خاصة بك: لا تُعرض للأولاد. الوصول بهذا الرابط فقط.</div>
+ <div class="card"><b>رابط الأولاد (على اللوحي)</b><div class="lk">${location.origin}/</div><div class="note">افتحه على الجهاز ثم «إضافة إلى الشاشة الرئيسية».</div><div style="margin-top:8px"><a href="/mic" style="color:var(--acc)">اختبار الميكروفون على الجهاز ←</a> <span class="note">(يعرض ما يسمعه الجهاز مكتوباً؛ جرّبه قبل التمرين)</span></div></div>`
+ +D.kids.map(card).join('')+addCard()+integ();
+ D.kids.forEach(k=>{const r=$('#k'+k.id);
+  r.querySelector('.sv').onclick=async()=>{const b={name:r.querySelector('.nm').value,age:+r.querySelector('.ag').value,level:+r.querySelector('.lv').value,tash:r.querySelector('.ts').value,font:+r.querySelector('.fs').value,face:r.querySelector('.fc').value,ruler:r.querySelector('.rl').checked,autoHelp:r.querySelector('.ah').checked,lock:r.querySelector('.lk2').checked,helpDelay:+r.querySelector('.hd').value};
+   await call('PUT','kid/'+k.id,b);load()};
+  const del=r.querySelector('.del');if(del)del.onclick=async()=>{if(confirm('حذف آخر جلسة؟')){await call('DELETE','kid/'+k.id+'/last');load()}};
+  const rp=r.querySelector('.rp');if(rp)rp.onclick=async()=>{if(confirm('إعادة اختبار تحديد المستوى عند الدخول القادم؟')){await call('POST','kid/'+k.id+'/redo-placement');load()}};
+  const rm=r.querySelector('.rm');if(rm)rm.onclick=async()=>{if(confirm('حذف «'+k.name+'» وكل سجلّه نهائياً؟')){const x=await call('DELETE','kid/'+k.id);if(!x.ok)alert('لا يمكن حذف الملف الأخير');load()}}});
+ $('#addbtn').onclick=async()=>{const name=$('#an').value.trim(),age=+$('#aa').value,lang=$('#al').value;if(!name)return;await call('POST','kids',{name,age,lang});load()};
+ $('#rot').onclick=async()=>{if(confirm('تجديد رابط الربط يُبطل الرابط القديم. متابعة؟')){await call('POST','integration/rotate');load()}}}
+function addCard(){return `<div class="card"><h2>إضافة ولد</h2><div class="row" style="margin-top:8px"><div><label>الاسم</label><input id="an" maxlength="20" style="width:150px"></div><div><label>اللغة</label><select id="al"><option value="ar">عربي</option><option value="en">إنجليزي</option></select></div><div><label>العمر</label><input id="aa" type="number" min="5" max="18" value="9" style="width:80px"></div><button class="pri" id="addbtn" style="align-self:end">إضافة</button></div><div class="note">العمر يحدد نوع القطع (٥–١١ مسار الأطفال، ١٢ فأكثر مسار الناشئة). يحدد التطبيق مستواه باختبار قصير عند أول دخول.</div></div>`}
+function integ(){return `<div class="card"><h2>الربط مع «ثبات»</h2><div class="note">غير مفعّل بعد (لاحقاً). رابط القراءة التالي يقرؤه «ثبات» فقط (بطاقة الوحدة)، ولا يعطي صلاحية تعديل:</div><div class="lk" style="margin-top:8px">${esc(D.integration)}</div><div style="margin-top:8px"><button id="rot">تجديد الرابط</button></div><div class="note" style="margin-top:8px">حالة الدخول بالرمز الموقّع من ثبات: ${D.thabatActive?'<b>مفعّلة</b>':'غير مفعّلة (تنتظر السرّ المشترك)'}. التفاصيل في INTEGRATION.md.</div></div>`}
+function card(k){const en=k.lang==='en',a=k.an,sel=(v,x)=>v===x?' selected':'',names={};(en?CE:C).kids[k.track].forEach(i=>names[i.id]=i.t);
+ const last=k.recent[k.recent.length-1],doneN=k.done.length,tot=D.total[en?'en':'ar'][k.track];
+ const q=a.quality,mTot=q.live+q.manual,liveP=mTot?Math.round(q.live/mTot*100):null;
+ const lc=k.levelLog[k.levelLog.length-1];
+ return `<div class="card" id="k${k.id}"><h2>${esc(k.name)}${en?' <span class="tag" dir="ltr">English</span>':''} <span class="note">(${ar(k.age)} سنة، المستوى ${ar(k.level)}${k.lock?' 🔒':''})</span></h2>
+ ${k.placed?'':'<div class="box warn">لم يُجرِ اختبار تحديد المستوى بعد؛ سيظهر له عند أول دخول.</div>'}
+ <div class="row" style="margin-top:10px"><div class="stat"><b>${ar(k.streak)}</b><span>أيام متتالية</span></div><div class="stat"><b><bdi dir="ltr">${ar(k.days7)}/٧</bdi></b><span>أيام هذا الأسبوع</span></div><div class="stat"><b><bdi dir="ltr">${ar(doneN)}/${ar(tot)}</bdi></b><span>قطع أُنجزت</span></div><div class="stat"><b>${last?ar(last.wcpm):'—'}</b><span>آخر سرعة</span></div><div class="stat"><b>${a.wordsMeasured?ar(a.troubleRate)+'٪':'—'}</b><span>كلمات تعثّر فيها</span></div></div>
+ ${lc?`<div class="box ${lc.to>lc.from?'up':'warn'}">آخر تغيير للمستوى (${esc(lc.date)}): ${ar(lc.from)} ← ${ar(lc.to)} — ${esc(lc.why)}</div>`:''}
+ <h3>تطوّر السرعة</h3>${chart(a.trend)}
+ <h3>مناطق التعثر (ما يكثر الخطأ أو التردد فيه)</h3>
+ ${a.zones.length?a.zones.map(z=>`<div class="zone"><span>${esc(z.label)}</span><span class="note">يتعثر ${ar(z.rate)}٪ (المتوسط ${ar(a.troubleRate)}٪) · ${ar(z.n)} كلمة</span></div>`).join(''):`<span class="note">${a.wordsMeasured>=60?'لا نمط واضح بعد — التعثر موزّع على الكلمات.':'تظهر بعد قياس نحو ٦٠ كلمة على الأقل ('+ar(a.wordsMeasured)+' حتى الآن).'}</span>`}
+ <h3>يخلط بين الحروف</h3>${a.conf.length?a.conf.map(c=>`<span class="tag">${esc(c.a)} ↔ ${esc(c.b)} <small>×${ar(c.c)}</small></span>`).join(''):'<span class="note">لا بيانات بعد.</span>'}
+ <h3>كلمات يكثر التعثر فيها</h3>${a.weak.length?a.weak.map(w=>`<span class="tag" style="font-size:18px;${en?'direction:ltr':''}">${esc(w.w)} <small>×${ar(w.c)}</small></span>`).join(''):'<span class="note">لا بيانات بعد.</span>'}
+ <h3>جودة القياس الآلي</h3>
+ <div class="note">${mTot?`${ar(liveP)}٪ من القراءات قيست آلياً (${ar(q.live)} آلي، ${ar(q.manual)} بضغطك). تردّد: ${ar(a.hesRate)}٪ من الكلمات، طُلبت مساعدة ${ar(a.helpCount)} مرة.`:'لا قراءات بعد.'}${q.srUnsupported?'<div class="box warn">هذا الجهاز لا يدعم التفريغ الصوتي في المتصفح؛ القياس بضغطك على الأخطاء.</div>':''}${q.srErrors>2?`<div class="box warn">سُجّلت ${ar(q.srErrors)} أخطاء في الاستماع (غالباً إذن الميكروفون). تحقق من أذونات المتصفح.</div>`:''}</div>
+ <div class="note" style="margin-top:6px">التفريغ تقريبي: قد «يصحّح» نطق الطفل إلى كلمة معقولة فيُخفي بعض الأخطاء، ولا يميّز خطأ التشكيل (الحركة). اعتبر الأرقام مؤشراً لا حكماً.</div>
+ <h3>آخر الجلسات</h3>${k.log.length?`<table><tr><th>التاريخ</th><th>القطعة</th><th>سرعة</th><th>دقة</th><th>تعثر</th><th>الفهم</th></tr>${k.log.slice(-8).reverse().map(s=>`<tr><td>${s.date}${s.kind==='placement'?' <small>(تحديد مستوى)</small>':''}</td><td>${esc(names[s.pid]||s.pid)}</td><td>${ar(s.sum.wcpm)}</td><td>${ar(s.sum.acc)}٪</td><td>${ar(s.sum.trouble)}٪${s.mode==='manual'?' <small>(يدوي)</small>':''}</td><td>${s.q?'<bdi dir="ltr">'+ar(s.q.ok)+'/'+ar(s.q.n)+'</bdi>':'—'}</td></tr>`).join('')}</table><div style="margin-top:8px"><button class="del">حذف آخر جلسة (إن سُجّلت بالخطأ)</button></div>`:'<span class="note">لا جلسات بعد.</span>'}
+ <h3>الإعدادات</h3><div class="row">
+ <div><label>الاسم</label><input class="nm" value="${esc(k.name)}" maxlength="20" style="width:130px"></div>
+ <div><label>العمر</label><input class="ag" type="number" min="5" max="18" value="${k.age}" style="width:70px"></div>
+ <div><label>المستوى</label><select class="lv">${[1,2,3,4,5,6].map(n=>`<option value="${n}"${sel(n,k.level)}>${ar(n)}</option>`).join('')}</select></div>
+ <div><label>قفل المستوى</label><input class="lk2" type="checkbox" ${k.lock?'checked':''} style="width:24px;height:24px"></div>
+ <div><label>التشكيل</label><select class="ts"><option value="auto"${sel('auto',k.tash)}>تلقائي بحسب المستوى</option><option value="full"${sel('full',k.tash)}>كامل دائمًا</option><option value="partial"${sel('partial',k.tash)}>بلا إعراب الأواخر</option><option value="shadda"${sel('shadda',k.tash)}>الشدّة فقط</option><option value="none"${sel('none',k.tash)}>بلا تشكيل</option></select></div>
+ <div><label>حجم الخط</label><input class="fs" type="number" min="28" max="64" value="${k.font}" style="width:80px"></div>
+ <div><label>الخط</label><select class="fc"><option value="naskh"${sel('naskh',k.face)}>نسخ كلاسيكي</option><option value="readex"${sel('readex',k.face)}>حديث مبسّط</option></select></div>
+ <div><label>مسطرة القراءة</label><input class="rl" type="checkbox" ${k.ruler?'checked':''} style="width:24px;height:24px"></div>
+ <div><label>ينطق الكلمة تلقائياً عند التعثر</label><input class="ah" type="checkbox" ${k.autoHelp?'checked':''} style="width:24px;height:24px"></div>
+ <div><label>المساعدة بعد (ثوانٍ)</label><input class="hd" type="number" min="2" max="10" value="${k.helpDelay}" style="width:70px"></div>
+ <button class="pri sv" style="align-self:end">حفظ</button></div>
+ <div class="note" style="margin-top:8px">التطبيق يضع المستوى بنفسه ويرفعه حين تكون آخر ٣ جلسات بدقة ٩٢٪ فأكثر وتعثّر ١٢٪ فأقل، ويخفضه بعد جلستين صعبتين. «قفل المستوى» يوقف هذا الضبط التلقائي. (١–٣ تشكيل كامل، ٤ بلا إعراب الأواخر، ٥ الشدّة فقط، ٦ بلا تشكيل.)</div>
+ <div class="row" style="margin-top:10px"><button class="rp">إعادة اختبار تحديد المستوى</button><button class="rm dng">حذف هذا الملف</button></div></div>`}
+load();
+</script>
+</body></html>
