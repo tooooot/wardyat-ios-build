@@ -59,7 +59,7 @@ INIT = """
 try{if(!navigator.mediaDevices)Object.defineProperty(navigator,'mediaDevices',{value:{},configurable:true});
  navigator.mediaDevices.getUserMedia=async()=>{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return {getTracks:()=>[]};const ac=(window.__ac=window.__ac||new AC());try{await ac.resume()}catch(e){}const o=ac.createOscillator(),d=ac.createMediaStreamDestination();o.connect(d);o.start();return d.stream}}catch(e){}
 window.__realMR=typeof MediaRecorder!=='undefined';
-if(!window.__realMR){window.MediaRecorder=class{constructor(st,o){this.stream=st;this.mimeType='audio/mp4';this.state='inactive'}static isTypeSupported(t){return t==='audio/mp4'}
+if(!window.__realMR){Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>({getTracks:()=>[]})},configurable:true});window.MediaRecorder=class{constructor(st,o){this.stream=st;this.mimeType='audio/mp4';this.state='inactive'}static isTypeSupported(t){return t==='audio/mp4'}
  start(){this.state='recording'}stop(){this.state='inactive';setTimeout(()=>{this.ondataavailable&&this.ondataavailable({data:new Blob([new Uint8Array(4000)],{type:'audio/mp4'})});this.onstop&&this.onstop()},50)}}}
 if(P==='__KP__'||P==='__AP__'){
  window.Audio=class extends EventTarget{constructor(s){super();this._s=s||'';this.duration=0.05;this.currentTime=0;this.readyState=4;this.paused=true;this.dataset={};this.error=null;this.playbackRate=1;this.muted=false}
