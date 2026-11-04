@@ -39,7 +39,7 @@ input[type=file]{display:none}
 <script src="/common.js?v=38"></script>
 <script src="/posters.js?v=13"></script>
 <script>
-var A=location.pathname.split('/')[2],B='/api/a/'+A,D=null,tab='tasks',sub=null,flt='batch',q='',map=null,VIDEO=null;
+var A=location.pathname.split('/')[2],B='/api/a/'+A,D=null,tab='tasks',sub=null,flt='all',q='',map=null,VIDEO=null;
 var ST={new:'لم يُتواصل',contacted:'تم التواصل',interested:'مهتم / ردّ',active:'مفعّل'};
 var COL={new:'#9aa3b2',contacted:'#e0a100',interested:'#2f7de1',active:'#0f7a5a'};
 var KIND={page:'رسالة الصفحة',first:'رسالة أولى',pack:'الحزمة',follow:'متابعة',replied:'ردّوا',visit:'زيارة',approved:'اعتُمد نيابةً عنه',undo:'تراجع'};
@@ -76,11 +76,12 @@ var STYLE_NAMES=['زجاج مينيمال','واجهة مستديرة','كرتو
 function can(m){return !!(D&&D.me&&(D.me.owner||D.me.perms[m]))}
 function goPanel(kind){if(D.me.owner){tab='more';sub=kind}else{tab=kind;sub=null}render();scrollTo(0,0)}
 function tasks(){var T=can('marketing')?mtasks():[];(D.tasks_extra||[]).forEach(function(x){T.push({id:x.id,prio:x.prio,title:x.title,why:x.why,cta:x.cta,run:function(){goPanel(x.kind)}})});return T.sort(function(a,b){return a.prio-b.prio})}
+function journeyShops(){function k(s){var i=ORDER.indexOf(s.id);return s.batch===1&&i>=0?i:1000+s.id}return D.shops.filter(function(s){return s.phone}).sort(function(a,b){return k(a)-k(b)})}
 function mtasks(){
-  var T=[],bs=D.shops.filter(function(s){return s.batch===1}).sort(function(a,b){return ORDER.indexOf(a.id)-ORDER.indexOf(b.id)});
+  var T=[],bs=journeyShops();
   if(!D.settings.me)T.push({id:'me',prio:1,title:'اكتب اسمك الحقيقي',why:'يظهر في كل رسالة. المحل لا يرد على رقم مجهول.',kind:'name'});
   var unprep=D.shops.filter(needsKit).length;
-  if(unprep)T.push({id:'prep',prio:2.5,title:'جهّز حزم المحلات ('+unprep+' محل)',why:'لكل محل ست بطاقات مصممة بهويته. بضغطة واحدة، نحو دقيقتين، ثم تصير كل رسالة منك مجرد رابط.',cta:'جهّز الكل الآن',run:function(){prepareAll()}});
+  if(unprep)T.push({id:'prep',prio:7.5,title:'جهّز حزم المحلات ('+unprep+' محل)',why:'لكل محل ست بطاقات مصممة بهويته. بضغطة واحدة، نحو دقيقتين، ثم تصير كل رسالة منك مجرد رابط.',cta:'جهّز الكل الآن',run:function(){prepareAll()}});
   bs.forEach(function(s){var A=acts(s),p=A.p;
     if(p===2&&needsFollow(s))T.push({id:'fu'+s.id,prio:5,shop:s,title:'تابع '+s.name,why:'المرحلة ٣: مضى يومان ولم يعتمد. ذكّره، أو إن وافق أمامك فاعتمد نيابةً عنه.',cta:'أرسل المتابعة',run:A.primary.run,alt:A.sec});
     else if(p===3)T.push({id:'logo'+s.id,prio:6.5,shop:s,title:'أضف شعار '+s.name+' وصورة واجهته',why:'المرحلة ٤: عرضه منشور.',cta:'رفع الشعار والواجهة',run:A.primary.run})});
@@ -241,16 +242,17 @@ function batchv(){
   var list=D.shops.filter(function(s){return s.batch===1}).sort(function(a,b){return ORDER.indexOf(a.id)-ORDER.indexOf(b.id)});
   
   r.appendChild(h('div',{class:'mute',style:'margin:12px 0 2px',text:'أكبر '+list.length+' محلات — جهّز الصفحة ← أرسل رسالة واحدة ← يعتمد من رابطه ← شعاره وواجهته. الإرسال يدوي دائماً.'}));
-  list.forEach(function(s){var P=s.proposal||{},lt=lastTouch(s),A=acts(s);
-    var c=h('div',{class:'card cardtask s-'+s.status},[act[s.id]?h('span',{class:'redpip pulse'}):null,
-      h('div',{class:'row'},[avatar({id:s.id,name:s.name,logo:!!s.logo,lv:s.updated},38),h('div',{class:'grow'},[h('b',{text:s.name}),h('div',{class:'tl',text:A.done?'مكتمل ✔':'المرحلة '+(A.p+1)+' من '+STAGE.length+' · '+STAGE[A.p].slice(2)+(lt?' · '+KIND[lt.k]+' '+ago(lt.t):'')})])]),
+  list.forEach(function(s){r.appendChild(journeyCard(s,act[s.id]))});
+  return r}
+function journeyCard(s,hot){var P=s.proposal||{},lt=lastTouch(s),A=acts(s);
+    var c=h('div',{class:'card cardtask s-'+s.status},[hot?h('span',{class:'redpip pulse'}):null,
+      h('div',{class:'row'},[avatar({id:s.id,name:s.name,logo:!!s.logo,lv:s.updated},38),h('div',{class:'grow'},[h('b',{text:s.name}),h('div',{class:'tl',text:(A.done?'مكتمل ✔':'المرحلة '+(A.p+1)+' من '+STAGE.length+' · '+STAGE[A.p].slice(2)+(lt?' · '+KIND[lt.k]+' '+ago(lt.t):''))+(s.phone?'':' · بلا جوال')})])]),
       trackerNode(s),h('div',{style:'font-weight:700;margin:2px 0'},[P.title||'—']),h('div',{class:'tl',text:A.hint})]);
     var row=h('div',{class:'row',style:'margin-top:8px'});
     if(A.primary){var b=h('button',{class:'btn grow'+(A.primary.grn?' grn':''),text:A.primary.t});b.onclick=function(){A.primary.run(b)};row.appendChild(b)}
     row.appendChild(h('button',{class:'iconbtn',title:'المزيد',onclick:function(){shopSheet(s)}},[icon('more')]));c.appendChild(row);
     (A.sec||[]).forEach(function(a){c.appendChild(h('button',{class:'btn sec sm',style:'margin-top:8px;width:100%',text:a.t,onclick:a.run}))});
-    r.appendChild(c)});
-  return r}
+    return c}
 /* ===== المحلات (بحث) ===== */
 function shopCard(s){
   var c=h('div',{class:'card s-'+s.status}),l=lastTouch(s);
@@ -264,11 +266,11 @@ function shops(){
   var qi=h('input',{placeholder:'ابحث بالاسم',value:q,oninput:function(){q=qi.value;draw()}});r.appendChild(qi);
   var chips=h('div',{class:'chips'});r.appendChild(chips);var box=h('div',{});r.appendChild(box);
   function draw(){
-    chips.replaceChildren();[['batch','الدفعة الأولى'],['all','الكل']].concat(Object.keys(ST).map(function(k){return [k,ST[k]]})).forEach(function(p){var n=p[0]==='all'?D.shops.length:p[0]==='batch'?D.shops.filter(function(s){return s.batch===1}).length:D.shops.filter(function(s){return s.status===p[0]}).length;chips.appendChild(h('button',{class:'chip'+(flt===p[0]?' on':''),text:p[1]+' ('+n+')',onclick:function(){flt=p[0];draw()}}))});
+    chips.replaceChildren();[['all','الكل'],['batch','الدفعة الأولى']].concat(Object.keys(ST).map(function(k){return [k,ST[k]]})).forEach(function(p){var n=p[0]==='all'?D.shops.length:p[0]==='batch'?D.shops.filter(function(s){return s.batch===1}).length:D.shops.filter(function(s){return s.status===p[0]}).length;chips.appendChild(h('button',{class:'chip'+(flt===p[0]?' on':''),text:p[1]+' ('+n+')',onclick:function(){flt=p[0];draw()}}))});
     box.replaceChildren();if(flt==='batch'){box.appendChild(batchv());return}
     var arr=D.shops.filter(function(s){return (flt==='all'||s.status===flt)&&(!q||s.name.indexOf(q)>=0)});
     if(!arr.length)box.appendChild(h('div',{class:'empty',text:D.shops.length?'لا نتائج':'لا محلات بعد — أضف من «المزيد»'}));
-    arr.slice(0,60).forEach(function(s){box.appendChild(shopCard(s))});if(arr.length>60)box.appendChild(h('div',{class:'mute',style:'text-align:center',text:'اعرض أقل بالبحث (أول 60 من '+arr.length+')'}))}
+    var hotIds={};tasks().forEach(function(t){if(t.shop)hotIds[t.shop.id]=1});var jo=journeyShops().map(function(x){return x.id});arr.sort(function(a,b){var ha=hotIds[a.id]?0:1,hb=hotIds[b.id]?0:1;if(ha!==hb)return ha-hb;var ia=jo.indexOf(a.id),ib=jo.indexOf(b.id);return (ia<0?9999:ia)-(ib<0?9999:ib)});arr.slice(0,60).forEach(function(s){box.appendChild(journeyCard(s,hotIds[s.id]))});if(arr.length>60)box.appendChild(h('div',{class:'mute',style:'text-align:center',text:'اعرض أقل بالبحث (أول 60 من '+arr.length+')'}))}
   draw();return r}
 /* ===== المزيد (بعيداً عن الواجهة الرئيسية) ===== */
 function demoView(){
