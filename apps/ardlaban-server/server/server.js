@@ -89,6 +89,7 @@ try { db.exec('ALTER TABLE shops ADD COLUMN owner_email TEXT'); } catch { /* م�
 db.exec(`CREATE TABLE IF NOT EXISTS accounts(email TEXT PRIMARY KEY, provider TEXT, created INTEGER NOT NULL, last INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS role_requests(id INTEGER PRIMARY KEY, email TEXT NOT NULL, kind TEXT NOT NULL, shop_id INTEGER, note TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', created INTEGER NOT NULL, decided INTEGER);`);
 db.exec('CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, actor TEXT NOT NULL, role TEXT, method TEXT, path TEXT, status INTEGER)');
+const CORE_URL = (process.env.CORE_URL || 'https://core.wardyat.net').replace(/\/$/, '');
 const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'fffaafff@gmail.com').toLowerCase();
 const CORE_KEY = process.env.CORE_API_KEY || '';
 const logAct = (actor, role, req, p, code) => { try { db.prepare('INSERT INTO activity(ts,actor,role,method,path,status) VALUES(?,?,?,?,?,?)').run(now(), actor, role, req.method, p.slice(0, 120), code); } catch { /* */ } };
@@ -576,12 +577,14 @@ function rolesOf(email) {
   if (email === OWNER_EMAIL) out.push({ kind: 'admin', label: 'المدير', name: 'المدير', link: `${BASE}/a/${ADMIN}` });
   const x = db.prepare('SELECT * FROM staff WHERE email=? AND active=1').get(email); if (x) out.push({ kind: 'staff', label: 'فريق: ' + (ROLE_LABEL[x.role] || x.role), name: x.name, link: `${BASE}/a/${x.token}` });
   for (const sh of db.prepare("SELECT id,name,token FROM shops WHERE owner_email=? AND status!='review' ORDER BY id").all(email)) out.push({ kind: 'shop', label: 'محل: ' + sh.name, name: sh.name, link: `${BASE}/s/${sh.token}` });
+  const RV = (process.env.REVIEWER_EMAIL || '').toLowerCase();
+  if (RV && email === RV) { const rs = db.prepare("SELECT id,token FROM shops WHERE status='review'").get(); if (rs) out.push({ kind: 'shop', label: 'محل: مراجع', name: 'مراجع', link: `${BASE}/s/${rs.token}` }); }
   out.push({ kind: 'customer', label: 'عميل', name: '', link: BASE + '/' });
   return out;
 }
 async function coreEmail(provider, idToken) {
   if (!CORE_KEY) return { err: 503, msg: 'الدخول غير مُفعَّل' };
-  try { const cr = await fetch('https://core.wardyat.net/v1/auth/' + provider, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': CORE_KEY }, body: JSON.stringify({ id_token: String(idToken || '') }) }); const j = await cr.json(); if (!cr.ok) return { err: 401, msg: 'تعذّر التحقق من الحساب' }; const email = String((j.user && j.user.email) || '').toLowerCase(); if (!email || email.endsWith('.invalid')) return { err: 403, msg: 'لا بريد مرتبط بحسابك' }; return { email }; } catch { return { err: 502, msg: 'تعذّر الاتصال بخدمة الدخول' }; }
+  try { const cr = await fetch(CORE_URL + '/v1/auth/' + provider, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': CORE_KEY }, body: JSON.stringify({ id_token: String(idToken || '') }) }); const j = await cr.json(); if (!cr.ok) return { err: 401, msg: 'تعذّر التحقق من الحساب' }; const email = String((j.user && j.user.email) || '').toLowerCase(); if (!email || email.endsWith('.invalid')) return { err: 403, msg: 'لا بريد مرتبط بحسابك' }; return { email }; } catch { return { err: 502, msg: 'تعذّر الاتصال بخدمة الدخول' }; }
 }
   if ((r = p.match(/^\/api\/auth\/(google|apple)$/)) && m === 'POST') { // يتحقق منه wardyat-core، ثم نُرجع أدوار الحساب (مدير/فريق/محلات/عميل) ويُنشأ حساب العميل تلقائياً
     if (limited(ip, 'authg', 10, 600000)) return send(res, 429, { error: 'محاولات كثيرة' });
@@ -644,21 +647,29 @@ async function coreEmail(provider, idToken) {
     if (!ok) return send(res, 403, { error: 'بيانات المراجعة غير صحيحة' });
     let sh = db.prepare("SELECT * FROM shops WHERE status='review'").get();
     if (!sh) { const t0 = now(); db.prepare("INSERT INTO shops(name,cat,address,token,status,claimed,source,note,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)").run('محل تجريبي للمراجعة', 'cafe', 'حي لبن، الرياض', crypto.randomBytes(18).toString('hex'), 'review', 1, 'review', 'حساب المراجعين — لا يظهر للعموم', t0, t0); sh = db.prepare("SELECT * FROM shops WHERE status='review'").get(); }
-    return send(res, 200, { ok: true, link: `${BASE}/s/${sh.token}`, name: 'مراجع', role: 'مراجع', email: RE });
+    db.prepare('INSERT INTO accounts(email,provider,created,last) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET last=excluded.last').run(RE, 'reviewer', now(), now());
+    return send(res, 200, { ok: true, link: `${BASE}/s/${sh.token}`, name: 'مراجع', role: 'مراجع', email: RE, sess: newSession(RE) });
   }
-  if (p === '/api/account/delete' && m === 'POST') { // حذف حساب الدخول: يتحقق من الهوية بإعادة تسجيل الدخول ثم يفك ربط البريد بالفريق
-    if (limited(ip, 'accdel', 5, 600000)) return send(res, 429, { error: 'محاولات كثيرة' });
-    if (!CORE_KEY) return send(res, 503, { error: 'غير مُفعَّل' });
-    const b = await readBody(req), prov = b.provider === 'apple' ? 'apple' : 'google'; let j;
-    try { const cr = await fetch('https://core.wardyat.net/v1/auth/' + prov, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': CORE_KEY }, body: JSON.stringify({ id_token: String(b.id_token || '') }) }); j = await cr.json(); if (!cr.ok) return send(res, 401, { error: 'تعذّر التحقق من الحساب' }); } catch { return send(res, 502, { error: 'تعذّر الاتصال' }); }
-    const email = String((j.user && j.user.email) || '').toLowerCase();
-    if (!email) return send(res, 403, { error: 'لا بريد مرتبط بحسابك' });
+  if (p === '/api/account/delete' && m === 'POST') { // حذف الحساب كاملاً: بالجلسة (من التطبيق) أو بإعادة تسجيل الدخول (من صفحة الحذف)
+    if (limited(ip, 'accdel', 8, 600000)) return send(res, 429, { error: 'محاولات كثيرة' });
+    const b = await readBody(req); let email = sessEmail(req);
+    if (!email) {
+      if (!CORE_KEY) return send(res, 503, { error: 'غير مُفعَّل' });
+      const prov = b.provider === 'apple' ? 'apple' : 'google'; let j;
+      try { const cr = await fetch(CORE_URL + '/v1/auth/' + prov, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': CORE_KEY }, body: JSON.stringify({ id_token: String(b.id_token || '') }) }); j = await cr.json(); if (!cr.ok) return send(res, 401, { error: 'تعذّر التحقق من الحساب' }); } catch { return send(res, 502, { error: 'تعذّر الاتصال' }); }
+      email = String((j.user && j.user.email) || '').toLowerCase();
+      if (!email) return send(res, 403, { error: 'لا بريد مرتبط بحسابك' });
+    }
     if (email === OWNER_EMAIL) return send(res, 403, { error: 'حساب المدير لا يُحذف من هنا. راسلنا.' });
-    const x = db.prepare('SELECT * FROM staff WHERE email=?').get(email);
-    if (!x) return send(res, 404, { error: 'لا يوجد حساب دخول مرتبط بهذا البريد. بياناتك الأخرى تُحذف من «حذف بياناتي».' });
-    db.prepare('UPDATE staff SET email=NULL WHERE id=?').run(x.id);
+    const ak = 'acct:' + email, cnt = {};
+    cnt.sessions = db.prepare('DELETE FROM sessions WHERE email=?').run(email).changes;
+    cnt.follows = db.prepare('DELETE FROM follows WHERE vid=?').run(ak).changes;
+    cnt.requests = db.prepare('DELETE FROM role_requests WHERE email=?').run(email).changes;
+    cnt.staff = db.prepare('UPDATE staff SET email=NULL WHERE email=?').run(email).changes;
+    cnt.shops = db.prepare('UPDATE shops SET owner_email=NULL, updated=? WHERE owner_email=?').run(now(), email).changes;
+    cnt.account = db.prepare('DELETE FROM accounts WHERE email=?').run(email).changes;
     logAct(email, 'account-deleted', req, '/account/delete', 200);
-    return send(res, 200, { ok: true });
+    return send(res, 200, { ok: true, removed: cnt });
   }
   if (p === '/api/account/request' && m === 'POST') { // طلب حذف عبر الويب لمن لا يستطيع الدخول؛ يظهر في سجل نشاط المدير
     if (limited(ip, 'accreq', 3, 3600000)) return send(res, 429, { error: 'طلبات كثيرة' });

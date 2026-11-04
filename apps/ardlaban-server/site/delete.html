@@ -25,8 +25,8 @@
 </section>
 
 <section class="card" style="padding:14px;margin-top:14px" id="account">
-<h2 style="margin-top:0">٢) حساب الدخول (للفريق وأصحاب المحلات)</h2>
-<p class="mute">سجّل الدخول بحسابك مرة أخرى لنتأكد أنه حسابك، ثم نفك ربط بريدك بلوحة الفريق ويُغلق دخولك. لا يحذف هذا محلاً ولا عروضه؛ حذف المحل يتم بطلب أدناه.</p>
+<h2 style="margin-top:0">٢) حساب الدخول (Google / Apple)</h2>
+<p class="mute">نحذف حسابك وجلساتك ومتابعاتك وطلباتك ونفك ربطك بأي محل أو دور. لا يحذف هذا محلاً ولا عروضه؛ حذف المحل يتم بطلب أدناه. إن كنت مسجّلاً الدخول تحذف بضغطة، وإلا سجّل الدخول مرة أخرى لنتأكد أنه حسابك.</p><div id="sessdel"></div>
 <div id="gbtn" style="display:flex;justify-content:center"></div>
 <div id="amsg" role="status" style="margin-top:8px;font-weight:700"></div>
 </section>
@@ -61,6 +61,8 @@ if(NATIVE){var gb=h('button',{class:'btn big',style:'background:#fff;color:#1f23
 else{var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=function(){try{google.accounts.id.initialize({client_id:GID,callback:function(r){delAcct('google',r.credential)}});google.accounts.id.renderButton($i('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'ar',width:280})}catch(e){}};document.head.appendChild(sc);
   setTimeout(function(){if(!$i('gbtn').children.length)sayTo($i('amsg'),'تعذّر تحميل زر Google. استخدم الطلب في القسم ٣.',1)},5000)}
 $i('rq').onclick=function(){api('POST','/api/account/request',{email:$i('rem').value,kind:$i('rk').value}).then(function(){sayTo($i('rmsg'),'وصلنا طلبك وسنتواصل معك على بريدك.')}).catch(function(e){sayTo($i('rmsg'),e.message,1)})};
+(function(){var a=null;try{a=JSON.parse(localStorage.getItem('al_acct')||'null')}catch(e){}if(!a||!a.sess||!a.email)return;var box=$i('sessdel'),b=h('button',{class:'btn danger big',text:'احذف حسابي ('+a.email+')'});
+  b.onclick=function(){b.style.display='none';var c=h('div',{class:'row',style:'gap:8px;margin-top:6px'},[h('button',{class:'btn danger grow',text:'نعم، احذف نهائياً',onclick:function(){sayTo($i('amsg'),'جارٍ الحذف…');api('POST','/api/account/delete',{},a.sess).then(function(){try{['al_acct','al_panel'].forEach(function(k){localStorage.removeItem(k)})}catch(e){}box.replaceChildren();sayTo($i('amsg'),'تم حذف حسابك وبياناته من خوادمنا.')}).catch(function(e){sayTo($i('amsg'),e.message||'تعذّر الحذف',1)})}}),h('button',{class:'btn sec',text:'تراجع',onclick:function(){c.remove();b.style.display=''}})]);box.appendChild(c)};box.appendChild(b)})();
 </script>
 <p class="mute" style="margin-top:30px"><a href="/">الرئيسية</a> · <a href="/privacy.html">الخصوصية</a> · <a href="/support.html">الدعم</a> · <a href="/delete.html">حذف بياناتي</a></p>
 </main>
