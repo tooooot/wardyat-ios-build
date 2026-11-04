@@ -532,9 +532,9 @@ function sendFile(res, file, extra = {}, req) {
     if (ext === '.mp4' && req) { // دعم Range (آيفون يتطلبه لتشغيل الفيديو)
       const st = fs.statSync(file), m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
       if (m) { const a = m[1] ? Number(m[1]) : 0, b = m[2] ? Math.min(Number(m[2]), st.size - 1) : st.size - 1;
-        res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Range': `bytes ${a}-${b}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': b - a + 1, 'Cache-Control': 'public, max-age=300' });
+        res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Range': `bytes ${a}-${b}/${st.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': b - a + 1, 'Cache-Control': 'public, max-age=300', ...extra });
         return fs.createReadStream(file, { start: a, end: b }).pipe(res); }
-      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=300' });
+      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=300', ...extra });
       return fs.createReadStream(file).pipe(res);
     }
     const buf = fs.readFileSync(file);
@@ -1137,7 +1137,7 @@ http.createServer(async (req, res) => {
     const f = path.join(SITE, rel);
     if (!f.startsWith(SITE + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'غير موجود', 'text/plain; charset=utf-8');
     if (['shop.html', 'admin.html', 'order.html'].includes(rel)) return send(res, 404, 'غير موجود', 'text/plain; charset=utf-8');
-    const dlx = /\.(mp4|apk)$/.test(rel) && /[?&]dl=1(&|$)/.test(req.url) ? { 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(rel.startsWith('media/promo/') ? 'عروض-حي-لبن.mp4' : path.basename(rel)) } : {};
+    const dlx = /\.(mp4|apk)$/.test(rel) && /[?&](dl|download)=1(&|$)/.test(req.url) ? { 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(rel.startsWith('media/promo/') ? 'عروض-حي-لبن.mp4' : path.basename(rel)) } : {};
     return sendFile(res, f, rel === 'index.html' && demoLive() ? NOINDEX : dlx, req);
   } catch (e) {
     if (!res.headersSent) send(res, 400, { error: e.message === 'JSON' ? 'بيانات غير صالحة' : 'خطأ' });
