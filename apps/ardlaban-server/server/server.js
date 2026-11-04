@@ -105,9 +105,9 @@ const STATUSES = ['new', 'contacted', 'interested', 'active'];
 const DEFAULT_MSG = 'السلام عليكم {name}، معك {me} من «عروض»: منصة مجانية تجمع عروض محلات حي لبن في مكان واحد، يفتحها أهل الحي من الجوال بلا تحميل. جهّزنا لمحلكم صفحة جاهزة، تستلمونها وتنشرون أول عرض بضغطة زر:\n{link}';
 const DEFAULT_BATCH = 'السلام عليكم {name} 👋\nمعك {me} من «عروض»: منصة مجانية تجمع عروض محلات حي لبن، يفتحها أهل الحي من الجوال بلا تحميل.\nجهّزنا لمحلكم صفحة جاهزة وعرضاً مقترحاً باسمكم:\n«{offer}»\nتعدّلونه أو تعتمدونه بضغطة واحدة من هنا: {link}\nوهذا فيديو قصير يشرح الفكرة: {video}\nبلا أي رسوم.';
 const MSG_FIRST = 'السلام عليكم {name} 👋\nمعك {me} من «عروض». جهّزنا لمحلكم عرضاً باسمكم وصفحة مجانية خلال فترة التجربة. أرسل لكم التفاصيل؟';
-const MSG_PAGE = 'السلام عليكم {name} 👋\nمعك {me} من «عروض». جهّزنا لمحلكم صفحة جاهزة بستة عروض مصممة باسمكم؛ اختاروا واحداً وبضغطة واحدة ينزل لأهل الحي:\n{link}\n(مجاني خلال فترة التجربة)';
+const MSG_PAGE = 'السلام عليكم {name} 👋\nمعك {me} من «عروض». جهّزنا لمحلكم صفحة جاهزة بستة عروض مصممة باسمكم؛ اختاروا واحداً وبضغطة واحدة ينزل لأهل الحي:\n{link}\n\nوهذا فيديو قصير (15 ثانية) يشرح الفكرة:\n{video}\n\n(مجاني خلال فترة التجربة)';
 const MSG_PACK = 'تفضلوا: بطاقة العرض المقترح باسمكم + فيديو قصير يشرح الفكرة.\nتعتمدونه أو تعدّلونه بضغطة من هنا: {link}\nمجاني خلال فترة التجربة، وبعدها نتفق على شيء بسيط إن رأيتم فائدة.';
-const MSG_FOLLOW = 'السلام عليكم {name}، أذكّركم بعرضكم الجاهز في «عروض»: «{offer}». يكفي أن تضغطوا «اعتمد»: {link}\nوإن لم يناسبكم العرض أخبرونا ونغيّره.';
+const MSG_FOLLOW = 'السلام عليكم {name}، أذكّركم بعرضكم الجاهز في «عروض»: «{offer}». يكفي أن تضغطوا «اعتمد»: {link}\nوإن لم يناسبكم العرض أخبرونا ونغيّره.\n\nوهذا فيديو قصير يوضح فائدتها:\n{video}';
 // عروض مرتّبة بالأكثر احتمالاً أن يقبلها صاحب المحل (الأولى = الموصى بها). المعيار: كلفة منخفضة عليه، محدود بوقت الركود، لا التزام بأسعار، سهل التنفيذ.
 const OFFER_OPTS = {
   cafe: [
@@ -295,7 +295,7 @@ function principal(token) {
   const x = db.prepare('SELECT * FROM staff WHERE token=? AND active=1').get(String(token)); if (!x) return null;
   return { owner: false, email: x.email || '', role: x.role, name: x.name, perms: JSON.parse(x.perms) };
 }
-function modOf(sub) { if (sub === '/state') return null; if (/^\/staff|^\/activity|^\/role-requests/.test(sub)) return 'staff'; if (/^\/support/.test(sub)) return 'support'; if (/^\/finance/.test(sub)) return 'finance'; if (sub === '/settings') return 'settings'; return 'marketing'; }
+function modOf(sub) { if (sub === '/state') return null; if (/^\/staff|^\/activity|^\/role-requests|^\/accounts/.test(sub)) return 'staff'; if (/^\/support/.test(sub)) return 'support'; if (/^\/finance/.test(sub)) return 'finance'; if (sub === '/settings') return 'settings'; return 'marketing'; }
 function supportData() {
   const t = now(), rows = db.prepare("SELECT o.id, o.ts, o.pickup_ts, o.status, o.ready_at, o.demo, o.name, o.note, s.name shop, s.order_phone, f.title FROM orders o LEFT JOIN shops s ON s.id=o.shop_id LEFT JOIN offers f ON f.id=o.offer_id WHERE o.status!='draft' AND o.ts>? ORDER BY o.ts DESC LIMIT 80").all(t - 48 * 3600e3);
   return { orders: rows, now: t };
@@ -879,11 +879,17 @@ async function coreEmail(provider, idToken) {
       return send(res, 200, { ok: true });
     }
     if ((r = sub.match(/^\/shops\/(\d+)\/unbind$/)) && m === 'POST') { db.prepare('UPDATE shops SET owner_email=NULL, updated=? WHERE id=?').run(now(), Number(r[1])); return send(res, 200, { ok: true }); }
+    if (sub === '/accounts' && m === 'GET') { // تصفّح الحسابات المسجِّلة للدخول لاختيار من يُعيَّن بدور
+      const rows = db.prepare('SELECT email, provider, created, last FROM accounts ORDER BY last DESC LIMIT 300').all();
+      return send(res, 200, { accounts: rows.map((a) => { const roles = rolesOf(a.email).filter((x) => x.kind !== 'customer'); return { email: a.email, provider: a.provider, created: a.created, last: a.last, roles: roles.map((x) => x.label), staff: roles.some((x) => x.kind === 'staff' || x.kind === 'admin') }; }) });
+    }
     if (sub === '/staff' && m === 'GET') return send(res, 200, { staff: db.prepare('SELECT * FROM staff ORDER BY id').all().map((x) => ({ id: x.id, name: x.name, role: x.role, email: x.email || '', roleLabel: ROLE_LABEL[x.role] || x.role, perms: JSON.parse(x.perms), active: !!x.active, link: `${BASE}/a/${x.token}` })), modules: MODULES, presets: ROLE_PRESETS });
     if (sub === '/staff' && m === 'POST') {
       const b = await readBody(req), role = ROLE_PRESETS[b.role] ? b.role : null, name = clip(b.name, 40); if (!role || !name) return send(res, 400, { error: 'الاسم والدور مطلوبان' });
       const perms = Object.fromEntries(MODULES.map((k) => [k, (Array.isArray(b.perms) ? b.perms : ROLE_PRESETS[role]).includes(k)]));
-      db.prepare('INSERT INTO staff(name,role,token,perms,created,email) VALUES(?,?,?,?,?,?)').run(name, role, tok(), JSON.stringify(perms), now(), /^[^@\s]+@[^@\s]+$/.test(b.email || '') ? String(b.email).toLowerCase() : null); return send(res, 200, { ok: true });
+      const em = /^[^@\s]+@[^@\s]+$/.test(b.email || '') ? String(b.email).toLowerCase() : null, tk = tok();
+      if (em && db.prepare('SELECT 1 FROM staff WHERE email=?').get(em)) return send(res, 409, { error: 'هذا الحساب له دور في الفريق بالفعل' });
+      db.prepare('INSERT INTO staff(name,role,token,perms,created,email) VALUES(?,?,?,?,?,?)').run(name, role, tk, JSON.stringify(perms), now(), em); return send(res, 200, { ok: true, link: `${BASE}/a/${tk}`, role_label: ROLE_LABEL[role], app: BASE });
     }
     if ((r = sub.match(/^\/staff\/(\d+)$/)) && m === 'PUT') {
       const id = Number(r[1]), b = await readBody(req), x = db.prepare('SELECT * FROM staff WHERE id=?').get(id); if (!x) return send(res, 404, { error: 'غير موجود' });

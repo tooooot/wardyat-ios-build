@@ -135,3 +135,19 @@ test('الترقية: عميل ← «سجّل كمحل» ← اعتماد الم
   assert.equal((await j('POST', `/api/a/${ADMIN}/role-requests/${q2.id}/reject`)).s, 200);
   const me2 = await jj('GET', '/api/me', null, H2); assert.deepEqual(me2.j.roles.map((x) => x.kind), ['customer']); assert.equal(me2.j.request.status, 'rejected');
 });
+
+test('الفريق: تصفّح الحسابات + تعيين بدور مباشرة + دعوة برابط', async () => {
+  db.prepare('INSERT OR REPLACE INTO accounts(email,provider,created,last) VALUES(?,?,?,?)').run('pick@example.com', 'google', Date.now(), Date.now());
+  const l = await j('GET', `/api/a/${ADMIN}/accounts`); assert.equal(l.s, 200);
+  const a = l.j.accounts.find((x) => x.email === 'pick@example.com'); assert.ok(a); assert.equal(a.staff, false);
+  const r = await j('POST', `/api/a/${ADMIN}/staff`, { name: 'pick', role: 'marketing', email: 'pick@example.com' });
+  assert.equal(r.s, 200); assert.match(r.j.link, /\/a\//); assert.equal(r.j.role_label, 'التسويق');
+  assert.equal((await j('GET', `/api/a/${ADMIN}/accounts`)).j.accounts.find((x) => x.email === 'pick@example.com').staff, true);
+  assert.equal((await j('POST', `/api/a/${ADMIN}/staff`, { name: 'pick2', role: 'support', email: 'PICK@example.com' })).s, 409, 'لا دورين لحساب واحد');
+  const inv = await j('POST', `/api/a/${ADMIN}/staff`, { name: 'بلا بريد', role: 'support' }); assert.equal(inv.s, 200); assert.match(inv.j.link, /\/a\/[\w-]{20,}$/);
+  const tk = inv.j.link.split('/a/')[1];
+  assert.equal((await j('GET', `/api/a/${tk}/accounts`)).s, 403, 'الدعم لا يرى الحسابات');
+});
+test('الرسالة الافتراضية تحمل رابط الفيديو', async () => {
+  const s = (await j('GET', `/api/a/${ADMIN}/state`)).j.settings; assert.match(s.msg_page, /\{video\}/); assert.match(s.msg_follow, /\{video\}/); assert.match(s.msg_page, /\{link\}/);
+});
