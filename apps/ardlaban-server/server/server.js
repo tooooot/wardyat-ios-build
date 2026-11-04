@@ -104,10 +104,10 @@ const CATS = ['rest', 'cafe', 'barber', 'clothes', 'market', 'veg', 'service', '
 const STATUSES = ['new', 'contacted', 'interested', 'active'];
 const DEFAULT_MSG = 'السلام عليكم {name}، معك {me} من «عروض»: منصة مجانية تجمع عروض محلات حي لبن في مكان واحد، يفتحها أهل الحي من الجوال بلا تحميل. جهّزنا لمحلكم صفحة جاهزة، تستلمونها وتنشرون أول عرض بضغطة زر:\n{link}';
 const DEFAULT_BATCH = 'السلام عليكم {name} 👋\nمعك {me} من «عروض»: منصة مجانية تجمع عروض محلات حي لبن، يفتحها أهل الحي من الجوال بلا تحميل.\nجهّزنا لمحلكم صفحة جاهزة وعرضاً مقترحاً باسمكم:\n«{offer}»\nتعدّلونه أو تعتمدونه بضغطة واحدة من هنا: {link}\nوهذا فيديو قصير يشرح الفكرة: {video}\nبلا أي رسوم.';
-const MSG_FIRST = 'السلام عليكم {name} 👋\nمعك {me} من «عروض». جهّزنا لمحلكم عرضاً باسمكم وصفحة مجانية خلال فترة التجربة. أرسل لكم التفاصيل؟';
-const MSG_PAGE = 'السلام عليكم {name} 👋\nمعك {me} من «عروض». جهّزنا لمحلكم صفحة جاهزة بستة عروض مصممة باسمكم؛ اختاروا واحداً وبضغطة واحدة ينزل لأهل الحي:\n{link}\n\nوهذا فيديو قصير (15 ثانية) يشرح الفكرة:\n{video}\n\n(مجاني خلال فترة التجربة)';
+const MSG_FIRST = 'السلام عليكم {name} 👋\nمعك {me} من أبناء حي لبن. أعرّفكم بـ«عروض حي لبن»: تطبيق مجاني ينشر عروض محلات الحي لأهل الحي، فيصلكم زبائن من جيرانكم بدل إعلانات المشاهير الغالية.\n\nالتطبيق:\n{app}\n\nمرفق فيديو قصير (15 ثانية) يشرح الفكرة، وفي الرسالة التالية رابط لوحة محلكم الجاهزة.';
+const MSG_PAGE = '{name}، هذه لوحة محلكم في «عروض حي لبن» جاهزة باسمكم:\n{link}\n\nافتحوا الرابط وسجّلوا دخولكم بحساب Google أو Apple مرة واحدة ليصير المحل محلكم، ومن اللوحة:\n١) تراجعون بيانات المحل\n٢) ترفعون الشعار وصورة الواجهة\n٣) تختارون عرضكم من ستة عروض جاهزة\n٤) تفعّلونه بضغطة فينزل لأهل الحي\n\n(مجاني خلال فترة التجربة)';
 const MSG_PACK = 'تفضلوا: بطاقة العرض المقترح باسمكم + فيديو قصير يشرح الفكرة.\nتعتمدونه أو تعدّلونه بضغطة من هنا: {link}\nمجاني خلال فترة التجربة، وبعدها نتفق على شيء بسيط إن رأيتم فائدة.';
-const MSG_FOLLOW = 'السلام عليكم {name}، أذكّركم بعرضكم الجاهز في «عروض»: «{offer}». يكفي أن تضغطوا «اعتمد»: {link}\nوإن لم يناسبكم العرض أخبرونا ونغيّره.\n\nوهذا فيديو قصير يوضح فائدتها:\n{video}';
+const MSG_FOLLOW = 'السلام عليكم {name}، أذكّركم بعرضكم الجاهز في «عروض»: «{offer}». يكفي أن تضغطوا «اعتمد»: {link}\nوإن لم يناسبكم العرض أخبرونا ونغيّره.';
 // عروض مرتّبة بالأكثر احتمالاً أن يقبلها صاحب المحل (الأولى = الموصى بها). المعيار: كلفة منخفضة عليه، محدود بوقت الركود، لا التزام بأسعار، سهل التنفيذ.
 const OFFER_OPTS = {
   cafe: [
@@ -433,7 +433,7 @@ function adminStats() {
   };
 }
 function adminSettings() {
-  return { me: getSet('me', ''), wa_cta: getSet('wa_cta', ''), msg: getSet('msg', DEFAULT_MSG), msg_first: getSet('msg_first', MSG_FIRST), msg_pack: getSet('msg_pack', MSG_PACK), msg_page: getSet('msg_page', MSG_PAGE), msg_follow: getSet('msg_follow', MSG_FOLLOW), video: BASE + '/media/intro.mp4?v=' + getSet('video_v', '2') };
+  return { me: getSet('me', ''), wa_cta: getSet('wa_cta', ''), msg: getSet('msg', DEFAULT_MSG), msg_first: getSet('msg_first', MSG_FIRST), msg_pack: getSet('msg_pack', MSG_PACK), msg_page: getSet('msg_page', MSG_PAGE), msg_follow: getSet('msg_follow', MSG_FOLLOW), video: BASE + '/media/intro.mp4?v=' + getSet('video_v', '2'), store_android: getSet('store_android', ''), store_ios: getSet('store_ios', ''), app_url: BASE };
 }
 
 function insertShop(o) {
@@ -907,6 +907,7 @@ async function coreEmail(provider, idToken) {
       if ('msg_pack' in b) setSet('msg_pack', clip(b.msg_pack, 800) || MSG_PACK);
       if ('msg_page' in b) setSet('msg_page', clip(b.msg_page, 800) || MSG_PAGE);
       if ('msg_follow' in b) setSet('msg_follow', clip(b.msg_follow, 800) || MSG_FOLLOW);
+      for (const k of ['store_android', 'store_ios']) if (k in b) setSet(k, /^https:\/\/[^\s]{4,300}$/.test(String(b[k] || '').trim()) ? String(b[k]).trim() : '');
       return send(res, 200, adminSettings());
     }
     if (sub === '/shops' && m === 'POST') {
@@ -1136,7 +1137,8 @@ http.createServer(async (req, res) => {
     const f = path.join(SITE, rel);
     if (!f.startsWith(SITE + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'غير موجود', 'text/plain; charset=utf-8');
     if (['shop.html', 'admin.html', 'order.html'].includes(rel)) return send(res, 404, 'غير موجود', 'text/plain; charset=utf-8');
-    return sendFile(res, f, rel === 'index.html' && demoLive() ? NOINDEX : {}, req);
+    const dlx = /\.(mp4|apk)$/.test(rel) && /[?&]dl=1(&|$)/.test(req.url) ? { 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(rel.startsWith('media/promo/') ? 'عروض-حي-لبن.mp4' : path.basename(rel)) } : {};
+    return sendFile(res, f, rel === 'index.html' && demoLive() ? NOINDEX : dlx, req);
   } catch (e) {
     if (!res.headersSent) send(res, 400, { error: e.message === 'JSON' ? 'بيانات غير صالحة' : 'خطأ' });
     if (!/JSON|كبير/.test(e.message)) console.error(new Date().toISOString(), p, e);
