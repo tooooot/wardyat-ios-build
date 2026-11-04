@@ -144,7 +144,7 @@ def run_device(p, name):
             except Exception: pass
         try:
             go(pg, f'/a/{ADMIN}'); shot(pg, '28_admin_tasks', 'المسوّق: المهمة الآن (إرسال الصفحة + الفيديو)', full=False)
-            pg.evaluate("introSheet(D.shops.filter(function(x){return x.batch===1})[0])"); pg.wait_for_timeout(1200); shot(pg, '29_admin_video', 'المسوّق: الرسالة ١ (تعريف + نزّل الفيديو)', full=False)
+            pg.evaluate("introSheet(D.shops[0])"); pg.wait_for_timeout(1200); shot(pg, '29_admin_video', 'المسوّق: الرسالة ١ (تعريف + نزّل الفيديو)', full=False)
         except Exception as e: REP.append({'device': name, 'screen': 'مسار المحل', 'error': str(e).splitlines()[0][:120]})
         try:
             go(pg, f'/a/{ADMIN}'); pg.locator('nav button, #nav button, .nav button, footer button').filter(has_text='المزيد').first.click(timeout=2500); pg.wait_for_timeout(400)
