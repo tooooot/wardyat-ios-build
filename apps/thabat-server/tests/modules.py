@@ -129,8 +129,10 @@ def drive_talaqa(pg):
     t0 = time.time(); reads = 0; busy = None
     while time.time() - t0 < 420:
         st = pg.evaluate("""()=>({tb:!!document.querySelector('#tb'),h:!!document.querySelector('#h'),bt:!!document.querySelector('#bt.ok'),y:!!document.querySelector('#y'),gd:!!document.querySelector('#gd'),
-          nx:!!document.querySelector('#nx'),opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go')})""")
+          nx:!!document.querySelector('#nx'),opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
         if st['tb']: return reads
+        if st['sk']:   # iOS: شاشة «سجّل قراءتك لأبيك» بعد انتهاء التعرّف
+            pg.click('#bt'); pg.wait_for_timeout(1500); pg.click('#bt'); pg.wait_for_timeout(800); continue
         if st['bt']:
             ws = pg.evaluate("()=>[...document.querySelectorAll('#txt .w')].map(s=>s.innerText)")
             for k in range(1, len(ws) + 1):
