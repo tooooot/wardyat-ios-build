@@ -142,6 +142,18 @@ def run_device(p, name):
         for i, tab in enumerate(['الدفعة', 'المحلات', 'المزيد']):
             try: pg.locator('nav button, #nav button, .nav button, footer button').filter(has_text=tab).first.click(timeout=2500); shot(pg, f'27_admin_{i}', f'المسوّق: تبويب {tab}')
             except Exception: pass
+        try:
+            go(pg, f'/a/{ADMIN}'); shot(pg, '28_admin_tasks', 'المسوّق: المهمة الآن (إرسال الصفحة + الفيديو)', full=False)
+            pg.locator('nav button, #nav button, .nav button, footer button').filter(has_text='المحلات').first.click(timeout=2500); pg.wait_for_timeout(500)
+            pg.get_by_text('▶ الفيديو الذي سيصله').first.click(timeout=3000); pg.wait_for_timeout(800); shot(pg, '29_admin_video', 'المسوّق: الفيديو الذي سيصل المحل', full=False)
+        except Exception as e: REP.append({'device': name, 'screen': 'مسار المحل', 'error': str(e).splitlines()[0][:120]})
+        try:
+            go(pg, f'/a/{ADMIN}'); pg.locator('nav button, #nav button, .nav button, footer button').filter(has_text='المزيد').first.click(timeout=2500); pg.wait_for_timeout(400)
+            pg.get_by_text('الفريق').first.click(timeout=3000); pg.wait_for_timeout(1200); shot(pg, '30_admin_team', 'المدير: الفريق (اختر من المسجّلين + ادعُ)')
+            pg.get_by_text('التالي: اختر الدور').first.scroll_into_view_if_needed(); pg.fill('input[placeholder="اسم الشخص"]', 'سالم'); pg.get_by_text('التالي: اختر الدور').click(); pg.wait_for_timeout(500); shot(pg, '31_admin_pick_role', 'المدير: اختيار الدور', full=False)
+            pg.get_by_text('مسوّق').first.click(); pg.wait_for_timeout(1000); shot(pg, '32_admin_invite_sent', 'المدير: الدعوة جاهزة للواتساب', full=False)
+            if 'أرسل الدعوة بواتساب' not in pg.inner_text('body'): REP.append({'device': name, 'screen': 'الدعوة', 'error': 'لا يظهر زر الواتساب'})
+        except Exception as e: REP.append({'device': name, 'screen': 'الفريق', 'error': str(e).splitlines()[0][:140]})
         c.close()
     except Exception as e: REP.append({'device': name, 'screen': 'عام', 'error': str(e).splitlines()[0][:160]})
     finally: br.close()

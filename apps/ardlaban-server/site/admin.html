@@ -47,7 +47,8 @@ var ORDER=[17,16,45,25,32,43,28,35,41,26];
 function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function load(){return api('GET',B+'/state').then(function(j){D=j;render()}).catch(function(e){$('#main').replaceChildren(h('div',{class:'empty',text:'تعذّر التحميل: '+e.message}))})}
 function ago(t){var m=Math.round((Date.now()-t)/60000);if(m<60)return 'قبل '+Math.max(1,m)+' د';var hh=Math.round(m/60);if(hh<48)return 'قبل '+hh+' س';return 'قبل '+Math.round(hh/24)+' يوم'}
-function fill(tpl,s){var P=s.proposal||{title:'عرض خاص لأهل لبن'};return (tpl||'').split('{name}').join(s.name).split('{me}').join(D.settings.me||'أحد أبناء الحي').split('{offer}').join(P.title).split('{link}').join(s.link).split('{video}').join(D.settings.video)}
+function fill(tpl,s){var P=s.proposal||{title:'عرض خاص لأهل لبن'};return (tpl||'').split('{name}').join(s.name).split('{me}').join(D.settings.me||'أحد أبناء الحي').split('{offer}').join(P.title).split('{link}').join(s.link).split('{video}').join(promoUrl(tpl===D.settings.msg_follow?'s4':'s2'))}
+function promoUrl(k){return location.origin+'/media/promo/'+k+'.mp4'}
 function msgFor(s){return fill(D.settings.msg,s)}
 function waHref(s,text){return 'https://wa.me/'+(s.phone||'')+'?text='+encodeURIComponent(text)}
 function touch(s,kind,note){return api('POST',B+'/shops/'+s.id+'/touch',{kind:kind,note:note||''}).then(load)}
@@ -66,19 +67,18 @@ function tasks(){var T=can('marketing')?mtasks():[];(D.tasks_extra||[]).forEach(
 function mtasks(){
   var T=[],bs=D.shops.filter(function(s){return s.batch===1}).sort(function(a,b){return ORDER.indexOf(a.id)-ORDER.indexOf(b.id)});
   if(!D.settings.me)T.push({id:'me',prio:1,title:'اكتب اسمك الحقيقي',why:'يظهر في كل رسالة. المحل لا يرد على رقم مجهول.',kind:'name'});
-  if(!lsg('vid_ok'))T.push({id:'vid',prio:2,title:'شاهد الفيديو وتأكد أنه مناسب',why:'هو أول ما سيراه صاحب المحل. 30 ثانية فقط.',cta:'▶ شاهد الفيديو',run:playVideo});
   var unprep=D.shops.filter(needsKit).length;
   if(unprep)T.push({id:'prep',prio:2.5,title:'جهّز حزم المحلات ('+unprep+' محل)',why:'لكل محل ست بطاقات مصممة بهويته. بضغطة واحدة، نحو دقيقتين، ثم تصير كل رسالة منك مجرد رابط.',cta:'جهّز الكل الآن',run:function(){prepareAll()}});
   bs.forEach(function(s){var A=acts(s),p=A.p;
     if(p===2&&needsFollow(s))T.push({id:'fu'+s.id,prio:5,shop:s,title:'تابع '+s.name,why:'المرحلة ٣: مضى يومان ولم يعتمد. ذكّره، أو إن وافق أمامك فاعتمد نيابةً عنه.',cta:'أرسل المتابعة',run:A.primary.run,alt:A.sec});
     else if(p===3)T.push({id:'logo'+s.id,prio:6.5,shop:s,title:'أضف شعار '+s.name+' وصورة واجهته',why:'المرحلة ٤: عرضه منشور.',cta:'رفع الشعار والواجهة',run:A.primary.run})});
   var next=bs.filter(function(s){return progress(s)===1})[0];
-  if(next)T.push({id:'page'+next.id,prio:6,shop:next,title:'أرسل صفحة '+next.name+' المغلقة',why:'المرحلة ٢: رسالة واحدة برابطه الخاص، وتظهر معها بطاقة عرض مصممة باسمه في واتساب.',cta:'أرسل بواتساب',run:function(){openWa(next,fill(D.settings.msg_page,next),'page')}});
+  if(next)T.push({id:'page'+next.id,prio:6,shop:next,title:'أرسل صفحة '+next.name+' المغلقة',why:'ضغطة واحدة تفتح واتساب برقمه والرسالة جاهزة: رابط صفحته + فيديو ١٥ ثانية. أرسلها فقط.',cta:'أرسل بواتساب',run:function(){openWa(next,fill(D.settings.msg_page,next),'page')}});
   if(!T.length&&D.stats.shopsWithLive<15)T.push({id:'grow',prio:7,title:'أضف محلات جديدة لقائمتك',why:'الهدف 15–20 محلاً بعروض فعّالة وعندك '+D.stats.shopsWithLive+'.',cta:'إضافة محلات',run:function(){tab='more';sub='add';render()}});
   return T.sort(function(a,b){return a.prio-b.prio})}
 function dotsFor(T){var urgent=T.filter(function(t){return t.prio<=6}).length,batch=T.filter(function(t){return t.shop}).length;return {tasks:urgent,batch:batch}}
-function playVideo(){var v=h('video',{src:D.settings.video,controls:true,playsinline:true,autoplay:true,style:'width:100%;border-radius:16px;background:#000;max-height:56vh'});
-  var m=sheet('الفيديو الذي سيصل للمحلات',[v,h('div',{class:'row',style:'margin-top:12px'},[h('button',{class:'btn grow',text:'مناسب ✓',onclick:function(){lss('vid_ok','1');m.remove();render()}}),h('button',{class:'btn sec',text:'لاحقاً',onclick:function(){m.remove()}})])])}
+function playVideo(url,title){var v=h('video',{src:url||promoUrl('s2'),controls:true,playsinline:true,autoplay:true,style:'width:100%;border-radius:16px;background:#000;max-height:60vh'});
+  var m=sheet(title||'الفيديو الذي سيصل للمحل',[v,h('button',{class:'btn sec big',style:'margin-top:12px',text:'إغلاق',onclick:function(){m.remove()}})])}
 function heroCard(t,T){
   var c=h('div',{class:'hero'},[h('span',{class:'tag pulse',text:'● مهمتك الآن'}),h('h2',{text:t.title}),h('div',{class:'mute',text:t.why})]);
   if(t.kind==='name'){var inp=h('input',{placeholder:'اسمك الحقيقي',style:'margin-top:12px'});c.appendChild(inp);c.appendChild(h('button',{class:'btn big',style:'margin-top:10px',text:'احفظ اسمي',onclick:function(){if(!inp.value.trim()){toast('اكتب اسمك');return}api('POST',B+'/settings',{me:inp.value.trim()}).then(function(){toast('تم');load()})}}))}
@@ -97,7 +97,7 @@ function cardData(s){var P=s.proposal||{},br=s.brand||autoBrand(s,D.shops);retur
 function getCardBlob(s){return s.card?fetchBlob(B+'/card/'+s.id):renderCard(cardData(s)).then(canvasBlob)}
 function sendPack(s,btn){
   var old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='جارٍ التجهيز…'}
-  var vP=VIDEO?Promise.resolve(VIDEO):fetchBlob(D.settings.video).then(function(b){VIDEO=b;return b});
+  var vP=VIDEO?Promise.resolve(VIDEO):fetchBlob(promoUrl('s2')).then(function(b){VIDEO=b;return b});
   Promise.all([getCardBlob(s),vP]).then(function(r){
     var files=[new File([r[0]],'عرض-'+s.id+'.png',{type:r[0].type||'image/png'}),new File([r[1]],'عروض-حي-لبن.mp4',{type:'video/mp4'})],text=fill(D.settings.msg_pack,s);
     return sharePack(files,text).then(function(res){if(res==='downloaded'){copy(text);window.open(waHref(s,text),'_blank')}if(res!=='cancel')return touch(s,'pack')})
@@ -108,7 +108,7 @@ var STAGE=['١ جهّز حزمة العروض','٢ أرسل رسالة الحز�
 function progress(s){var p=0;if(s.kit_ready>=6)p=1;if(hasKind(s,'page'))p=Math.max(p,2);if(s.proposal&&s.proposal.approved)p=3;if(p===3&&s.logo&&s.facade)p=4;return p}
 function acts(s){var p=progress(s),A={p:p};
   if(p===0){A.primary={t:'١) جهّز حزمة العروض',run:function(b){prepareOne(s,b)}};A.hint='ست بطاقات مصممة بهويته (قالب لكل بطاقة)، تُجهَّز بضغطة.'}
-  else if(p===1){A.primary={t:'٢) أرسل رسالة الحزمة',run:function(){openWa(s,fill(D.settings.msg_page,s),'page')}};A.sec=[{t:'معاينة صفحته',run:function(){window.open(s.link,'_blank')}}];A.hint='رسالة واحدة: رابطه الخاص، وتظهر معها بطاقة العرض في واتساب.'}
+  else if(p===1){A.primary={t:'٢) أرسل رسالة الحزمة',run:function(){openWa(s,fill(D.settings.msg_page,s),'page')}};A.sec=[{t:'▶ الفيديو الذي سيصله',run:function(){playVideo(promoUrl('s2'),'الفيديو الذي سيصل '+s.name)}},{t:'معاينة صفحته',run:function(){window.open(s.link,'_blank')}}];A.hint='ضغطة واحدة: واتساب برقمه ورسالة جاهزة فيها رابط صفحته وفيديو ١٥ ثانية.'}
   else if(p===2){A.primary=needsFollow(s)?{t:'٣) تابعه (مضى يومان)',run:function(){openWa(s,fill(D.settings.msg_follow,s),'follow')}}:{t:'أعد إرسال الصفحة',run:function(){openWa(s,fill(D.settings.msg_page,s),'page')},soft:true};A.sec=[{t:'✓ وافق أمامي: اعتمد نيابةً عنهم',run:function(){approveFor(s)}}];A.hint='بانتظار أن يختار عرضه ويعتمده من رابطه.'}
   else if(p===3){A.primary={t:'٤) أضف شعاره وصورة واجهته',run:function(){editShop(s)}};A.hint='العرض منشور. الشعار والواجهة يميّزان المحل عند العملاء.'}
   else{A.done=true;A.hint='مكتمل. استخدام مؤكَّد: '+s.claims_ok}
@@ -226,7 +226,7 @@ function shopSheet(s){var m=sheet(s.name,[]),box=m.firstChild;
 function batchv(){
   var r=h('div',{class:'view'}),T=tasks(),act={};T.forEach(function(t){if(t.shop)act[t.shop.id]=1});
   var list=D.shops.filter(function(s){return s.batch===1}).sort(function(a,b){return ORDER.indexOf(a.id)-ORDER.indexOf(b.id)});
-  if(!VIDEO)fetchBlob(D.settings.video).then(function(b){VIDEO=b}).catch(function(){});
+  
   r.appendChild(h('div',{class:'mute',style:'margin:12px 0 2px',text:'أكبر '+list.length+' محلات — جهّز الصفحة ← أرسل رسالة واحدة ← يعتمد من رابطه ← شعاره وواجهته. الإرسال يدوي دائماً.'}));
   list.forEach(function(s){var P=s.proposal||{},lt=lastTouch(s),A=acts(s);
     var c=h('div',{class:'card cardtask s-'+s.status},[act[s.id]?h('span',{class:'redpip pulse'}):null,
@@ -321,14 +321,24 @@ function reqCard(w){api('GET',B+'/role-requests').then(function(r){if(!r.request
   else if(q.note)rows.push(h('div',{class:'mute',text:q.note}));
   rows.push(h('div',{class:'row',style:'margin-top:6px'},[h('button',{class:'btn sm',text:isNew&&!q.shop_id?'اعتماد كمحل جديد':'اعتماد',onclick:act('approve')}),h('button',{class:'btn sm danger',text:'رفض',onclick:act('reject')})]));
   c.appendChild(h('div',{style:'padding:8px 0;border-top:1px solid var(--line)'},rows))});w.insertBefore(c,w.children[1]||null)}).catch(function(){})}
+var ROLE_DESC={marketing:['📣','مسوّق','يتواصل مع المحلات ويرسل الصفحات'],support:['🎧','خدمة العملاء','يتابع الطلبات والدعم'],finance:['💰','المالية','الاشتراكات والدفعات']};
+function waShare(text){window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank')}
+function inviteText(link,roleLabel){return (D.settings.me||'مدير عروض')+' يدعوك للانضمام لفريق «عروض حي لبن» بدور «'+roleLabel+'».\nافتح الرابط وسجّل دخولك بحساب Google أو Apple مرة واحدة فقط:\n'+link}
+function sentSheet(title,body,btnText,text){var m=sheet(title,[h('p',{class:'mute',text:body}),h('button',{class:'btn big',text:btnText,onclick:function(){waShare(text)}}),h('button',{class:'btn sec big',style:'margin-top:8px',text:'تم',onclick:function(){m.remove();load()}})])}
+function pickRole(title,go){var m=sheet(title,Object.keys(ROLE_DESC).map(function(k){var d=ROLE_DESC[k];return h('button',{class:'pick',style:'display:flex;gap:12px;align-items:center;width:100%;text-align:start;margin-top:8px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);font:inherit;color:inherit;cursor:pointer;min-height:56px',onclick:function(){m.remove();go(k)}},[h('span',{style:'font-size:26px',text:d[0]}),h('span',{class:'grow'},[h('b',{style:'display:block',text:d[1]}),h('span',{class:'mute',style:'font-size:13px',text:d[2]})])])}))}
+function accountsCard(w){var box=h('div',{}),q=h('input',{placeholder:'ابحث بالبريد',dir:'ltr',style:'margin:8px 0'}),all=[];
+  function draw(){var t=q.value.trim().toLowerCase(),a=all.filter(function(x){return !t||x.email.indexOf(t)>=0});
+    box.replaceChildren.apply(box,a.length?a.map(function(x){return h('div',{class:'row',style:'border-top:1px solid var(--line);padding:10px 0;gap:8px'},[h('span',{class:'grow'},[h('b',{style:'display:block;direction:ltr;text-align:right;font-size:14px;word-break:break-all',text:x.email}),h('span',{class:'mute',style:'font-size:12px',text:(x.roles.length?x.roles.join('، ')+' · ':'')+'آخر دخول '+ago(x.last)})]),x.staff?h('span',{class:'badge on',text:'في الفريق'}):h('button',{class:'btn sm',text:'عيّنه',onclick:function(){pickRole('اختر دور '+x.email,function(role){api('POST',B+'/staff',{name:x.email.split('@')[0].slice(0,30),role:role,email:x.email}).then(function(r){sentSheet('تم ✓ صار «'+r.role_label+'»','دوره فعّال الآن. يجد لوحته عند ضغط أيقونة البروفايل في التطبيق بعد دخوله. يمكنك إبلاغه:','أبلغه بواتساب','أضفتك لفريق «عروض حي لبن» بدور «'+r.role_label+'».\nافتح التطبيق وادخل بحسابك وستجد لوحتك من أيقونة البروفايل:\n'+r.app)}).catch(function(e){toast(e.message)})})}})])}):[h('div',{class:'empty',text:all.length?'لا نتيجة':'لا حسابات بعد. من يسجّل دخوله بجوجل أو آبل يظهر هنا.'})])}
+  q.oninput=draw;w.appendChild(h('div',{class:'card'},[h('h3',{text:'اختر من المسجّلين'}),h('div',{class:'mute',text:'كل من سجّل دخوله في التطبيق. اضغط «عيّنه» واختر دوره، وينتهي الأمر.'}),q,box]));
+  api('GET',B+'/accounts').then(function(r){all=r.accounts;draw()}).catch(function(e){box.textContent=e.message})}
 function staffView(){return loadView('/staff',function(j){var w=h('div',{});reqCard(w);
-  w.appendChild(h('div',{class:'mute',text:'أنت المدير وتنجز كل المهام إلى أن تعيّن موظفاً لدور. لكل موظف رابط دعوة خاص (لا رموز)، وحدّد ما يراه. عند ربط الدخول بـGoogle/Apple يصير الرابط مرتبطاً بحسابه.'}));
-  var nm=h('input',{placeholder:'اسم الموظف'}),em=h('input',{placeholder:'بريده على Google/Apple (للدخول بحسابه)',type:'email',dir:'ltr'}),rl=h('select',{},Object.keys(ROLE_OPT).map(function(k){return h('option',{value:k,text:ROLE_OPT[k]})}));
-  w.appendChild(h('div',{class:'card'},[h('h3',{text:'إضافة موظف'}),nm,h('div',{style:'height:8px'}),em,h('div',{style:'height:8px'}),rl,h('button',{class:'btn big',style:'margin-top:10px',text:'أضف وأنشئ رابط الدعوة',onclick:function(){api('POST',B+'/staff',{name:nm.value,role:rl.value,email:em.value}).then(function(){toast('أُضيف');load()}).catch(function(e){toast(e.message)})}})]));
+  accountsCard(w);
+  var nm=h('input',{placeholder:'اسم الشخص'});
+  w.appendChild(h('div',{class:'card'},[h('h3',{text:'ادعُ شخصاً جديداً'}),h('div',{class:'mute',text:'اكتب اسمه، اختر دوره، ثم أرسل الرابط بواتساب. يدخل به بحسابه مرة واحدة.'}),h('div',{style:'height:8px'}),nm,h('button',{class:'btn big',style:'margin-top:10px',text:'التالي: اختر الدور',onclick:function(){if(!nm.value.trim()){toast('اكتب الاسم');nm.focus();return}pickRole('دور '+nm.value.trim(),function(role){api('POST',B+'/staff',{name:nm.value,role:role}).then(function(r){nm.value='';sentSheet('جاهز ✓','أُنشئت دعوة «'+r.role_label+'». اضغط لإرسالها بواتساب إلى من تريد:','📲 أرسل الدعوة بواتساب',inviteText(r.link,r.role_label))}).catch(function(e){toast(e.message)})})}})]));
   j.staff.forEach(function(x){var boxes={};var perms=h('div',{style:'margin-top:8px'},j.modules.map(function(k){var ck=h('input',{type:'checkbox',style:'width:20px;height:20px;flex:none'});ck.checked=!!x.perms[k];boxes[k]=ck;return h('label',{class:'row',style:'color:var(--ink);gap:8px;margin:6px 0'},[ck,h('span',{text:MOD_L[k]})])}));
     w.appendChild(h('div',{class:'card'},[h('div',{class:'row'},[h('b',{class:'grow',text:x.name+' · '+x.roleLabel}),h('span',{class:'badge '+(x.active?'on':''),text:x.active?'فعّال':'موقوف'})]),(function(){var ei=h('input',{type:'email',dir:'ltr',placeholder:'البريد للدخول بجوجل/آبل',value:x.email||'',style:'margin-top:8px'});ei.onchange=function(){api('PUT',B+'/staff/'+x.id,{email:ei.value}).then(function(){toast('حُفظ البريد')}).catch(function(e){toast(e.message)})};return ei})(),perms,
       h('div',{class:'row',style:'margin-top:8px'},[h('button',{class:'btn sm',text:'حفظ الصلاحيات',onclick:function(){api('PUT',B+'/staff/'+x.id,{perms:j.modules.filter(function(k){return boxes[k].checked})}).then(function(){toast('حُفظت');load()})}}),
-        h('button',{class:'btn sec sm',text:'نسخ رابط الدعوة',onclick:function(){copy(x.link)}}),h('button',{class:'btn sec sm',text:x.active?'إيقاف':'تفعيل',onclick:function(){api('PUT',B+'/staff/'+x.id,{active:!x.active}).then(load)}}),
+        h('button',{class:'btn sm',text:'📲 أرسل الدعوة بواتساب',onclick:function(){waShare(inviteText(x.link,x.roleLabel))}}),h('button',{class:'btn sec sm',text:x.active?'إيقاف':'تفعيل',onclick:function(){api('PUT',B+'/staff/'+x.id,{active:!x.active}).then(load)}}),
         h('button',{class:'btn sec sm',text:'رابط جديد',onclick:function(){if(confirm('يبطل الرابط القديم. متابعة؟'))api('POST',B+'/staff/'+x.id+'/rotate').then(function(r2){copy(r2.link);toast('نُسخ الرابط الجديد')})}}),
         h('button',{class:'btn danger sm',text:'حذف',onclick:function(){if(confirm('حذف '+x.name+'؟'))api('DELETE',B+'/staff/'+x.id).then(load)}})])]))});return w})}
 function statsView(){
