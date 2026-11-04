@@ -151,7 +151,7 @@ test('الفريق: تصفّح الحسابات + تعيين بدور مباشر
 test('رسالتان: التعريف فيه روابط التطبيق بلا رابط فيديو، واللوحة فيها رابط المحل', async () => {
   const st = (await j('GET', `/api/a/${ADMIN}/state`)).j.settings;
   assert.match(st.msg_first, /\{app\}/); assert.doesNotMatch(st.msg_first, /\{link\}/);
-  assert.match(st.msg_page, /\{link\}/); assert.doesNotMatch(st.msg_page + st.msg_first + st.msg_follow, /\{video\}/);
+  assert.match(st.msg_page, /\{link\}/); assert.match(st.msg_page, /\{offer\}/); assert.doesNotMatch(st.msg_first, /\{offer\}|\{link\}/); assert.doesNotMatch(st.msg_page + st.msg_first + st.msg_follow, /\{video\}/);
   assert.equal(st.app_url, U); assert.equal(st.store_android, '');
   assert.equal((await j('POST', `/api/a/${ADMIN}/settings`, { store_android: 'https://play.google.com/store/apps/details?id=net.wardyat.offers', store_ios: 'javascript:alert(1)' })).s, 200);
   const s2 = (await j('GET', `/api/a/${ADMIN}/state`)).j.settings; assert.match(s2.store_android, /^https:\/\/play\.google\.com/); assert.equal(s2.store_ios, '');
