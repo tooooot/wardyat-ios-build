@@ -11,6 +11,7 @@ APPS = os.path.dirname(ROOT)   # CI: apps/ ؛ الخادمان بجوار thabat
 KAL = os.environ.get('KALIMATI_DIR') or os.path.join(APPS, 'kalimati-server')
 TAL = os.environ.get('TALAQA_DIR') or os.path.join(APPS, 'talaqa-server')
 OUT = os.path.join(ROOT, 'out', 'modules'); os.makedirs(OUT, exist_ok=True)
+BUNDLE = os.environ.get('BUNDLE') == '1'
 PROD = {'thabat': 'thabat.wardyat.net', 'kalimati': 'kalimati.wardyat.net', 'talaqa': 'talaqa.wardyat.net'}
 
 def freeport():
@@ -18,6 +19,21 @@ def freeport():
 PT, PK, PA = freeport(), freeport(), freeport()
 BT, BK, BA = f'http://127.0.0.1:{PT}', f'http://127.0.0.1:{PK}', f'http://127.0.0.1:{PA}'
 SECRET = secrets.token_hex(32)
+WB = ''
+if BUNDLE:
+    import threading, http.server, functools
+    WWW = tempfile.mkdtemp()
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools/build_www.py'), WWW + '/www', os.path.join(ROOT, 'site'), os.path.join(KAL, 'site'), os.path.join(TAL, 'site')], capture_output=True, text=True)
+    print('build_www:', r.stdout.strip(), r.stderr.strip()[-300:]); assert r.returncode == 0, 'build_www فشل'
+    class H(http.server.SimpleHTTPRequestHandler):   # كما يفعل Capacitor: مسار بلا امتداد ← index.html
+        def translate_path(self, path):
+            q = path.split('?')[0].split('#')[0]
+            if not os.path.splitext(q)[1]: q = '/index.html'
+            return super().translate_path(q)
+        def log_message(self, *a): pass
+    PW = freeport(); httpd = http.server.ThreadingHTTPServer(('127.0.0.1', PW), functools.partial(H, directory=WWW + '/www'))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start(); WB = f'http://localhost:{PW}'
+    os.environ['CORS_LOCALHOST_ANYPORT'] = '1'
 DT, DK, DA = tempfile.mkdtemp(), tempfile.mkdtemp(), tempfile.mkdtemp()
 open(os.path.join(DT, 'habit_secret'), 'w').write(SECRET)
 PROCS = []; LOGS = {}
@@ -55,24 +71,24 @@ def until(fn, sec=40, every=1.0):
 
 # ── محاكاة الجهاز: ميكروفون مزيّف، صوت مُحاكى لكلماتي/طلاقة، متعرّف كلام مُحاكى لطلاقة فقط ──
 INIT = """
-(()=>{const P=location.port;
+(()=>{const P=location.port,BUNDLE=__BUNDLE__;window.__ORIGINS_OVERRIDE=__ORIG__;
 try{if(!navigator.mediaDevices)Object.defineProperty(navigator,'mediaDevices',{value:{},configurable:true});
  navigator.mediaDevices.getUserMedia=async()=>{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return {getTracks:()=>[]};const ac=(window.__ac=window.__ac||new AC());try{await ac.resume()}catch(e){}const o=ac.createOscillator(),d=ac.createMediaStreamDestination();o.connect(d);o.start();return d.stream}}catch(e){}
 window.__realMR=typeof MediaRecorder!=='undefined';
 if(!window.__realMR){Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>({getTracks:()=>[]})},configurable:true});window.MediaRecorder=class{constructor(st,o){this.stream=st;this.mimeType='audio/mp4';this.state='inactive'}static isTypeSupported(t){return t==='audio/mp4'}
  start(){this.state='recording'}stop(){this.state='inactive';setTimeout(()=>{this.ondataavailable&&this.ondataavailable({data:new Blob([new Uint8Array(4000)],{type:'audio/mp4'})});this.onstop&&this.onstop()},50)}}}
-if(P==='__KP__'||P==='__AP__'){
+if(BUNDLE||P==='__KP__'||P==='__AP__'){
  window.Audio=class extends EventTarget{constructor(s){super();this._s=s||'';this.duration=0.05;this.currentTime=0;this.readyState=4;this.paused=true;this.dataset={};this.error=null;this.playbackRate=1;this.muted=false}
   get src(){return this._s}set src(v){this._s=v;setTimeout(()=>this.dispatchEvent(new Event('loadedmetadata')),5)}
   play(){this.paused=false;setTimeout(()=>{this.paused=true;this.dispatchEvent(new Event('ended'));this.onended&&this.onended()},30);return Promise.resolve()}pause(){this.paused=true;this.dispatchEvent(new Event('pause'))}load(){}}
 }
-if(P==='__AP__'){
+if(BUNDLE||P==='__AP__'){
  window.__sr=null;window.__starts=0;
  class FakeSR{start(){window.__sr=this;window.__starts++}stop(){setTimeout(()=>this.onend&&this.onend(),10)}abort(){this.stop()}}
  window.SpeechRecognition=FakeSR;window.webkitSpeechRecognition=FakeSR;
  window.__say=t=>{const r=window.__sr;r&&r.onresult&&r.onresult({results:[[{transcript:t}]]})};
 }
-})();""".replace('__KP__', str(PK)).replace('__AP__', str(PA))
+})();""".replace('__KP__', str(PK)).replace('__AP__', str(PA)).replace('__BUNDLE__', 'true' if BUNDLE else 'false').replace('__ORIG__', json.dumps({'ayah': BT, 'kalimati': BK, 'talaqa': BA}))
 
 LIST_IPAD = ['iPad Pro 11', 'iPad Pro 11 landscape', 'iPad Pro 12.9', 'iPad Air 11', 'iPad (gen 11)', 'iPad Mini', 'iPad (gen 7)', 'iPad 1/2 شاشة منقسمة', 'iPad Slide Over']
 LIST_IPHONE = ['iPhone 15 Pro Max', 'iPhone 15', 'iPhone 13', 'iPhone 12 Mini']
@@ -173,12 +189,12 @@ def run_device(p, name, idx):
         def goback(route):   # زر «العودة إلى ثبات»: الوجهة الحقيقية موقع الإنتاج؛ نسجّلها ونردّ بصفحة بسيطة
             back.append(route.request.url); route.fulfill(status=200, content_type='text/html', body='<html><body>thabat</body></html>')
         ctx.route('https://thabat.wardyat.net/**', goback)
-        def inside(url): return url.startswith(BT) or url.startswith(BK) or url.startswith(BA) or url.startswith('about:') or url.startswith('data:') or url.startswith('blob:')
+        def inside(url): return (BUNDLE and url.startswith(WB)) or url.startswith(BT) or url.startswith(BK) or url.startswith(BA) or url.startswith('about:') or url.startswith('data:') or url.startswith('blob:')
 
         # ═══ كلماتي ═══
-        pg.goto(BT + '/app'); pg.wait_for_selector('#hb-word button', timeout=40000)
-        pg.locator('#hb-word button').first.click(); pg.wait_for_url(BK + '/**', timeout=30000)
-        step('كلماتي: تفتح داخل التطبيق (نفس النافذة)', pg.url.startswith(BK) and not popups)
+        pg.goto((WB if BUNDLE else BT) + '/app'); pg.wait_for_selector('#hb-word button', timeout=40000)
+        pg.locator('#hb-word button').first.click(); pg.wait_for_url((WB + '/k/**') if BUNDLE else (BK + '/**'), timeout=30000)
+        step('كلماتي: تفتح داخل التطبيق (نفس النافذة)', pg.url.startswith((WB + '/k/') if BUNDLE else BK) and not popups)
         ok = drive_kalimati(pg)
         if not ok:
             try: note.append('كلماتي توقف: ' + json.dumps(pg.evaluate(KST), ensure_ascii=False) + ' مراحل=' + json.dumps(STAGES_K) + ' شاشة=' + pg.evaluate("document.body.innerText").replace(chr(10), ' ')[:160])
@@ -199,12 +215,12 @@ def run_device(p, name, idx):
             step('كلماتي: الأب يسمع المقطع (حجم > 0)', code == 200 and n > 500); note.append(f'كلمة {n}B {ct}')
         if pg.locator('#tb').count():
             pg.locator('#tb').click(); pg.wait_for_timeout(1500)
-        step('كلماتي: العودة إلى ثبات داخل التطبيق (مضيف مسموح)', bool(back) and PROD['thabat'] in back[-1] and back[-1].rstrip('/').endswith('/app'))
+        step('كلماتي: العودة إلى ثبات داخل التطبيق (مضيف مسموح)', (pg.url.startswith(WB + '/app') and not back) if BUNDLE else (bool(back) and PROD['thabat'] in back[-1] and back[-1].rstrip('/').endswith('/app')))
 
         # ═══ انطلاقة ═══
-        back.clear(); pg.goto(BT + '/app'); pg.wait_for_selector('#hb-read button', timeout=40000)
-        pg.locator('#hb-read button').first.click(); pg.wait_for_url(BA + '/**', timeout=30000)
-        step('انطلاقة: تفتح داخل التطبيق (نفس النافذة)', pg.url.startswith(BA) and not popups)
+        back.clear(); pg.goto((WB if BUNDLE else BT) + '/app'); pg.wait_for_selector('#hb-read button', timeout=40000)
+        pg.locator('#hb-read button').first.click(); pg.wait_for_url((WB + '/k/**') if BUNDLE else (BA + '/**'), timeout=30000)
+        step('انطلاقة: تفتح داخل التطبيق (نفس النافذة)', pg.url.startswith((WB + '/k/') if BUNDLE else BA) and not popups)
         reads = drive_talaqa_with_setup(pg)
         if reads < 4 or not pg.locator('#tb').count():
             try: note.append(f'انطلاقة توقف: قراءات={reads} شاشة=' + pg.evaluate("document.body.innerText").replace(chr(10), ' ')[:200] + ' | ids=' + ','.join(pg.evaluate("[...document.querySelectorAll('[id]')].map(e=>e.id).slice(0,25)")))
@@ -224,7 +240,7 @@ def run_device(p, name, idx):
             note.append('انطلاقة: لا تسجيل' + (' (الإنجاز وصل بلا صوت)' if sk and sk[0].get('last') else ' (ولا إنجاز)') + ' | سجل: ' + srvlog(BA))
         if pg.locator('#tb').count():
             pg.locator('#tb').click(); pg.wait_for_timeout(1500)
-        step('انطلاقة: العودة إلى ثبات داخل التطبيق (مضيف مسموح)', bool(back) and PROD['thabat'] in back[-1])
+        step('انطلاقة: العودة إلى ثبات داخل التطبيق (مضيف مسموح)', (pg.url.startswith(WB + '/app') and not back) if BUNDLE else bool(back) and PROD['thabat'] in back[-1])
         step('لا تنقّل خارج التطبيق ولا نوافذ جديدة', not popups and all(inside(u) or PROD['thabat'] in u for u in navs))
         step('أخطاء JS', not errs)
         if errs: note.append(errs[0])

@@ -22,7 +22,7 @@
     P.App.addListener('appUrlOpen', e => open(e.url));
     P.App.getLaunchUrl && P.App.getLaunchUrl().then(r => { if (r && r.url) open(r.url); }).catch(() => {});
   }
-  window.nativeBrowser = u => { const full = new URL(u, location.origin).href; if (P.Browser) P.Browser.open({ url: full }); else location.href = full; };
+  window.nativeBrowser = u => { const full = new URL(u, window.BUNDLED ? window.bundleOrigin('ayah') : location.origin).href; if (P.Browser) P.Browser.open({ url: full }); else location.href = full; };
   window.closeNativeBrowser = () => { try { P.Browser && P.Browser.close(); } catch (_) {} };
   // WebView لا يدعم Web Speech API: نحوّل SpeechRecognition إلى إضافة التعرّف الأصلية (أندرويد/iOS) بالواجهة نفسها
   const SRP = P.SpeechRecognition;

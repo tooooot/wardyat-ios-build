@@ -92,7 +92,9 @@ const RECDIR=path.join(DATA,'rec');fs.mkdirSync(RECDIR,{recursive:true});
 const slug=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function cleanRec(){const lim=Date.now()-30*864e5;for(const f of db.families)for(const k of f.kids){for(const [en,v] of Object.entries(k.recs||{})){if(new Date(v.date).getTime()<lim){try{fs.unlinkSync(path.join(RECDIR,k.id,slug(en)+'.'+v.ext))}catch(e){}delete k.recs[en]}}}save()}
 cleanRec();setInterval(cleanRec,864e5);
-http.createServer((q,r)=>{const chunks=[];let got=0;q.on('data',d=>{got+=d.length;if(got<=1.5e6)chunks.push(d)});q.on('end',()=>{try{const raw=Buffer.concat(chunks),body=raw.toString();
+const CORS_OK=new Set(['capacitor://localhost','https://localhost','http://localhost','ionic://localhost']);
+function cors(q,r){const o=q.headers.origin;if(o&&(CORS_OK.has(o)||(process.env.CORS_LOCALHOST_ANYPORT==='1'&&/^http:\/\/localhost:\d+$/.test(o)))){r.setHeader('Access-Control-Allow-Origin',o);r.setHeader('Vary','Origin');r.setHeader('Access-Control-Allow-Headers','content-type,authorization,x-signature,x-session');r.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');r.setHeader('Access-Control-Max-Age','600');if(q.method==='OPTIONS'){r.statusCode=204;r.end();return true}}return false}
+http.createServer((q,r)=>{if(cors(q,r))return;const chunks=[];let got=0;q.on('data',d=>{got+=d.length;if(got<=1.5e6)chunks.push(d)});q.on('end',()=>{try{const raw=Buffer.concat(chunks),body=raw.toString();
  const u=new URL(q.url,'http://x'),p=u.pathname;let m;
  if(p==='/'&&u.searchParams.get('t')){const k=thabatKid(u.searchParams.get('t'));if(!k){r.writeHead(401,{'content-type':'text/plain;charset=utf-8'});return r.end('رمز الدخول غير صالح أو انتهت صلاحيته. افتح كلمة من تطبيق ثبات.')}
   r.writeHead(302,{location:'/k/'+k.token,'cache-control':'no-store'});return r.end()}

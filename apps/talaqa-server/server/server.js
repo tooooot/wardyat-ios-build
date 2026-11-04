@@ -131,7 +131,9 @@ function stat(res,rel,req){const f=path.join(SITE,path.normalize(rel).replace(/^
   res.writeHead(200,{...h,'content-length':st.size});fs.createReadStream(f).pipe(res)})}
 const kidOf=id=>db.kids[id]||null;
 function errReport(days){const cut=Date.now()-(days||14)*864e5,g={},ok={};for(const d of db.diag){if(d.ts<cut)continue;const pf=(d.pf||'?')+(d.nat?'/app':'/web');if(d.ev==='read_ok'){ok[pf]=(ok[pf]||0)+1;continue}const k=d.ev+'|'+d.msg+'|'+pf,x=g[k]||(g[k]={ev:d.ev,msg:d.msg,platform:pf,n:0,kids:new Set(),first:d.ts,last:d.ts,ua:d.ua,v:d.v});x.n++;x.kids.add(d.kid);x.last=d.ts;x.ua=d.ua||x.ua}return{days:days||14,readsHeard:ok,groups:Object.values(g).map(x=>({...x,kids:x.kids.size,first:new Date(x.first).toISOString(),last:new Date(x.last).toISOString()})).sort((a,b)=>b.n-a.n)}}
-http.createServer(async(req,res)=>{try{
+const CORS_OK=new Set(['capacitor://localhost','https://localhost','http://localhost','ionic://localhost']);
+function cors(q,r){const o=q.headers.origin;if(o&&(CORS_OK.has(o)||(process.env.CORS_LOCALHOST_ANYPORT==='1'&&/^http:\/\/localhost:\d+$/.test(o)))){r.setHeader('Access-Control-Allow-Origin',o);r.setHeader('Vary','Origin');r.setHeader('Access-Control-Allow-Headers','content-type,authorization,x-signature,x-session');r.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');r.setHeader('Access-Control-Max-Age','600');if(q.method==='OPTIONS'){r.statusCode=204;r.end();return true}}return false}
+http.createServer(async(req,res)=>{try{if(cors(req,res))return;
  const u=new URL(req.url,'http://x'),p=u.pathname;let m;
  if(req.method==='GET'&&p==='/api/kids')return J(res,Object.values(db.kids).filter(k=>!k.thabat).map(k=>({id:k.id,name:k.name,track:k.track,lang:langOf(k)})));   // أولاد ثبات لا يظهرون في قائمة الاختيار
  if(req.method==='GET'&&(m=p.match(/^\/api\/kid\/([\w-]+)$/))){const k=kidOf(m[1]);return k?J(res,summary(k)):J(res,{error:'nf'},404)}

@@ -219,8 +219,11 @@ const authHandler = require('./auth').mount({ db, save, rid, today, ORIGIN, send
 const TEAM = process.env.APPLE_TEAM_PUB || '823299AJGN', BUNDLE = 'net.wardyat.thabat';
 const PAGES = { '/app': 'app.html', '/auth/done': 'auth-done.html', '/privacy': 'privacy.html', '/delete': 'delete.html' };
 
+const CORS_OK=new Set(['capacitor://localhost','https://localhost','http://localhost','ionic://localhost']);
+function cors(q,r){const o=q.headers.origin;if(o&&(CORS_OK.has(o)||(process.env.CORS_LOCALHOST_ANYPORT==='1'&&/^http:\/\/localhost:\d+$/.test(o)))){r.setHeader('Access-Control-Allow-Origin',o);r.setHeader('Vary','Origin');r.setHeader('Access-Control-Allow-Headers','content-type,authorization,x-signature,x-session');r.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');r.setHeader('Access-Control-Max-Age','600');if(q.method==='OPTIONS'){r.statusCode=204;r.end();return true}}return false}
 const server = http.createServer(async (req, res) => {
   try {
+    if (cors(req, res)) return;
     const url = new URL(req.url, 'http://x');
     const p = decodeURIComponent(url.pathname);
     if (p === '/healthz') return send(res, 200, { ok: true });
