@@ -102,3 +102,36 @@ test('الأدوار: الدعوة وطلب الصفة بلا نواة 503، و�
   assert.equal(r.s, 200); assert.ok(Array.isArray(r.j.requests));
   assert.notEqual((await j('GET', `/api/a/${'B'.repeat(32)}/role-requests`)).s, 200);
 });
+
+test('الترقية: عميل ← «سجّل كمحل» ← اعتماد المدير ← لوحة محل', async () => {
+  const em = 'cust@example.com', S = 'T'.repeat(30), t = Date.now();
+  db.prepare('INSERT INTO sessions(token,email,created) VALUES(?,?,?)').run(S, em, t);
+  const H = { authorization: 'Bearer ' + S, 'content-type': 'application/json' };
+  const jj = async (m, p, b, h = H) => { const r = await fetch(U + p, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); let x = {}; try { x = await r.json(); } catch { /* */ } return { s: r.status, j: x }; };
+  assert.equal((await jj('GET', '/api/me', null, {})).s, 401);
+  let me = await jj('GET', '/api/me'); assert.equal(me.s, 200); assert.deepEqual(me.j.roles.map((x) => x.kind), ['customer']); assert.equal(me.j.request, null);
+  const ok = { kind: 'shop', name: 'مخبز الحي', cat: 'rest', phone: '0551234567', lat: 24.6535, lng: 46.585 };
+  assert.equal((await jj('POST', '/api/role/request', { ...ok, name: '' })).s, 400);
+  assert.equal((await jj('POST', '/api/role/request', { ...ok, phone: '123' })).s, 400);
+  assert.equal((await jj('POST', '/api/role/request', { ...ok, cat: 'zzz' })).s, 400);
+  assert.equal((await jj('POST', '/api/role/request', { ...ok, lat: 24.9, lng: 46.9 })).s, 400, 'خارج الحي');
+  assert.equal((await jj('POST', '/api/role/request', { ...ok, lat: undefined, lng: undefined })).s, 400, 'بلا موقع');
+  assert.equal((await jj('POST', '/api/role/request', ok)).j.pending, true);
+  assert.equal((await jj('POST', '/api/role/request', ok)).j.pending, true, 'لا يتكرر');
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM role_requests WHERE email=?").get(em).c, 1);
+  me = await jj('GET', '/api/me'); assert.equal(me.j.request.status, 'pending'); assert.equal(me.j.roles.length, 1);
+  const q = (await j('GET', `/api/a/${ADMIN}/role-requests`)).j.requests.find((x) => x.email === em);
+  assert.equal(q.name, 'مخبز الحي'); assert.equal(q.phone, '966551234567'); assert.ok(Array.isArray(q.matches));
+  assert.equal((await j('POST', `/api/a/${ADMIN}/role-requests/${q.id}/approve`)).s, 200);
+  me = await jj('GET', '/api/me'); assert.deepEqual(me.j.roles.map((x) => x.kind), ['shop', 'customer']);
+  assert.match(me.j.roles[0].link, /\/s\//);
+  const sh = db.prepare("SELECT * FROM shops WHERE owner_email=?").get(em); assert.equal(sh.name, 'مخبز الحي'); assert.equal(sh.phone, '966551234567'); assert.equal(sh.lat, 24.6535);
+  assert.equal((await jj('POST', '/api/role/request', ok)).j.already, true);
+  // رفض طلب آخر لا يرقّي
+  const S2 = 'U'.repeat(30); db.prepare('INSERT INTO sessions(token,email,created) VALUES(?,?,?)').run(S2, 'b@example.com', t);
+  const H2 = { authorization: 'Bearer ' + S2, 'content-type': 'application/json' };
+  assert.equal((await jj('POST', '/api/role/request', { ...ok, name: 'آخر', phone: '0561112233' }, H2)).j.pending, true);
+  const q2 = (await j('GET', `/api/a/${ADMIN}/role-requests`)).j.requests.find((x) => x.email === 'b@example.com');
+  assert.equal((await j('POST', `/api/a/${ADMIN}/role-requests/${q2.id}/reject`)).s, 200);
+  const me2 = await jj('GET', '/api/me', null, H2); assert.deepEqual(me2.j.roles.map((x) => x.kind), ['customer']); assert.equal(me2.j.request.status, 'rejected');
+});

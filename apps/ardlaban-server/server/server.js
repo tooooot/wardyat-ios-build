@@ -564,6 +564,13 @@ async function api(req, res, p, ip) {
     if (ids) { db.prepare('DELETE FROM follows WHERE vid=?').run(v); const ins = db.prepare('INSERT OR IGNORE INTO follows(vid,shop_id,ts) VALUES(?,?,?)'); for (const id of ids) if (db.prepare('SELECT 1 FROM shops WHERE id=?').get(id)) ins.run(v, id, Date.now()); }
     return send(res, 200, { shop_ids: db.prepare('SELECT shop_id FROM follows WHERE vid=?').all(v).map((x) => x.shop_id) });
   }
+for (const col of ['name TEXT', 'cat TEXT', 'phone TEXT', 'lat REAL', 'lng REAL']) { try { db.exec('ALTER TABLE role_requests ADD COLUMN ' + col); } catch { /* موجود */ } }
+db.exec('CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, email TEXT NOT NULL, created INTEGER NOT NULL)');
+const SESS_TTL = 180 * 86400e3;
+function newSession(email) { const t = tok(); db.prepare('INSERT INTO sessions(token,email,created) VALUES(?,?,?)').run(t, email, now()); db.prepare('DELETE FROM sessions WHERE created<?').run(now() - SESS_TTL); return t; }
+function sessEmail(req) { const m = /^Bearer\s+([\w-]{20,64})$/.exec(String(req.headers.authorization || '')); if (!m) return null; const x = db.prepare('SELECT email,created FROM sessions WHERE token=?').get(m[1]); return x && now() - x.created < SESS_TTL ? x.email : null; }
+function inLaban(lat, lng) { return lat != null && lng != null && lat >= 24.634 && lat <= 24.671 && lng >= 46.564 && lng <= 46.606; } // ظهرة لبن + هامش صغير
+function distM(a, b, c, d) { const R = 6371000, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r * Math.cos(a * r); return Math.round(R * Math.sqrt(x * x + y * y)); }
 function rolesOf(email) {
   const out = [];
   if (email === OWNER_EMAIL) out.push({ kind: 'admin', label: 'المدير', name: 'المدير', link: `${BASE}/a/${ADMIN}` });
@@ -590,7 +597,7 @@ async function coreEmail(provider, idToken) {
     }
     const roles = rolesOf(email); logAct(email, 'login', req, '/auth/' + r[1], 200);
     const first = roles.find((x) => x.kind !== 'customer');
-    return send(res, 200, { ok: true, email, name: first ? first.name : '', role: first ? first.label : 'عميل', link: first ? first.link : null, roles, follows });
+    return send(res, 200, { ok: true, email, name: first ? first.name : '', role: first ? first.label : 'عميل', link: first ? first.link : null, roles, follows, sess: newSession(email) });
   }
   if (p === '/api/join' && m === 'POST') { // رابط دعوة شخصي لعضو فريق/مسوّق: يربط حساب Google/Apple به مباشرة
     if (limited(ip, 'join', 8, 600000)) return send(res, 429, { error: 'محاولات كثيرة' });
@@ -601,13 +608,27 @@ async function coreEmail(provider, idToken) {
     db.prepare('INSERT INTO accounts(email,provider,created,last) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET last=excluded.last').run(v.email, b.provider === 'apple' ? 'apple' : 'google', now(), now());
     return send(res, 200, { ok: true, email: v.email, roles: rolesOf(v.email) });
   }
-  if (p === '/api/role/request' && m === 'POST') { // طلب صفة صاحب محل أو مسوّق بلا رابط: يمرّ بموافقة المدير
+  if (p === '/api/me' && m === 'GET') { // دور الحساب الحالي + حالة طلب «سجّل كمحل» (يُحدَّث عند فتح البروفايل ليرى العميل ترقيته)
+    const em = sessEmail(req); if (!em) return send(res, 401, { error: 'انتهت الجلسة، أعد الدخول' });
+    const rq = db.prepare("SELECT id,kind,name,status,created FROM role_requests WHERE email=? AND kind='shop' ORDER BY id DESC LIMIT 1").get(em);
+    return send(res, 200, { email: em, roles: rolesOf(em), request: rq || null });
+  }
+  if (p === '/api/role/request' && m === 'POST') { // «سجّل كمحل»: موقع على الخريطة + رقم المحل يتحقق منهما المدير قبل الترقية
     if (limited(ip, 'rreq', 5, 3600000)) return send(res, 429, { error: 'طلبات كثيرة، حاول لاحقاً' });
-    const b = await readBody(req), v = await coreEmail(b.provider === 'apple' ? 'apple' : 'google', b.id_token); if (v.err) return send(res, v.err, { error: v.msg });
-    const kind = b.kind === 'marketer' ? 'marketer' : 'shop', sid = kind === 'shop' ? Number(b.shop_id) : null;
-    if (kind === 'shop') { const sh = db.prepare("SELECT id, owner_email FROM shops WHERE id=? AND status!='review' AND out_zone=0").get(sid); if (!sh) return send(res, 404, { error: 'اختر المحل من القائمة' }); if (sh.owner_email === v.email) return send(res, 200, { ok: true, already: true }); if (sh.owner_email) return send(res, 409, { error: 'هذا المحل مرتبط بحساب آخر. تواصل مع الدعم' }); }
-    if (db.prepare("SELECT 1 FROM role_requests WHERE email=? AND kind=? AND IFNULL(shop_id,0)=IFNULL(?,0) AND status='pending'").get(v.email, kind, sid)) return send(res, 200, { ok: true, pending: true });
-    db.prepare('INSERT INTO role_requests(email,kind,shop_id,note,created) VALUES(?,?,?,?,?)').run(v.email, kind, sid, clip(b.note, 200), now()); logAct(v.email, 'role-request', req, '/role/request', 200);
+    const b = await readBody(req); let email = sessEmail(req);
+    if (!email) { const v = await coreEmail(b.provider === 'apple' ? 'apple' : 'google', b.id_token); if (v.err) return send(res, v.err, { error: v.msg }); email = v.email; }
+    const kind = b.kind === 'marketer' ? 'marketer' : 'shop';
+    if (kind === 'marketer') { if (db.prepare("SELECT 1 FROM role_requests WHERE email=? AND kind='marketer' AND status='pending'").get(email)) return send(res, 200, { ok: true, pending: true }); db.prepare("INSERT INTO role_requests(email,kind,note,created) VALUES(?,?,?,?)").run(email, 'marketer', clip(b.note, 200), now()); return send(res, 200, { ok: true, pending: true }); }
+    if (rolesOf(email).some((x) => x.kind === 'shop' || x.kind === 'admin')) return send(res, 200, { ok: true, already: true });
+    if (db.prepare("SELECT 1 FROM role_requests WHERE email=? AND kind='shop' AND status='pending'").get(email)) return send(res, 200, { ok: true, pending: true });
+    const name = clip(b.name, 80), cat = CATS.includes(b.cat) ? b.cat : '', phone = phoneNorm(b.phone), lat = num(b.lat), lng = num(b.lng);
+    if (name.length < 2) return send(res, 400, { error: 'اكتب اسم المحل' });
+    if (!cat) return send(res, 400, { error: 'اختر نوع المحل' });
+    if (!phone) return send(res, 400, { error: 'اكتب رقم المحل بشكل صحيح، مثل 05xxxxxxxx' });
+    if (!inLaban(lat, lng)) return send(res, 400, { error: 'ضع دبوس المحل على الخريطة داخل حي لبن' });
+    const dup = db.prepare("SELECT id, owner_email FROM shops WHERE phone=? AND status!='review' LIMIT 1").get(phone);
+    if (dup && dup.owner_email && dup.owner_email !== email) return send(res, 409, { error: 'هذا الرقم مرتبط بمحل له حساب آخر. تواصل مع الدعم' });
+    db.prepare('INSERT INTO role_requests(email,kind,shop_id,note,created,name,cat,phone,lat,lng) VALUES(?,?,?,?,?,?,?,?,?,?)').run(email, 'shop', dup ? dup.id : null, clip(b.note, 200), now(), name, cat, phone, lat, lng); logAct(email, 'role-request', req, '/role/request', 200);
     return send(res, 200, { ok: true, pending: true });
   }
   if (p === '/api/auth/reviewer' && m === 'POST') { // حساب مراجعي المتاجر: بريد وكلمة سر محفوظة كبصمة، يفتح لوحة محل تجريبي مخفي بلا بيانات حقيقية
@@ -841,10 +862,14 @@ async function coreEmail(provider, idToken) {
       return send(res, 200, financeData());
     }
     if (sub === '/activity' && m === 'GET') return send(res, 200, { rows: db.prepare('SELECT ts, actor, role, method, path, status FROM activity ORDER BY id DESC LIMIT 150').all() });
-    if (sub === '/role-requests' && m === 'GET') return send(res, 200, { requests: db.prepare("SELECT r.id, r.email, r.kind, r.shop_id, r.note, r.created, s.name shop FROM role_requests r LEFT JOIN shops s ON s.id=r.shop_id WHERE r.status='pending' ORDER BY r.id").all() });
+    if (sub === '/role-requests' && m === 'GET') { const rows = db.prepare("SELECT r.id, r.email, r.kind, r.shop_id, r.note, r.created, r.name, r.cat, r.phone, r.lat, r.lng, s.name shop FROM role_requests r LEFT JOIN shops s ON s.id=r.shop_id WHERE r.status='pending' ORDER BY r.id").all();
+      const near = db.prepare("SELECT id,name,phone,lat,lng,owner_email FROM shops WHERE status!='review' AND out_zone=0 AND lat IS NOT NULL").all();
+      for (const q of rows) if (q.kind === 'shop' && q.lat != null) q.matches = near.map((x) => ({ id: x.id, name: x.name, d: distM(q.lat, q.lng, x.lat, x.lng), bound: !!x.owner_email, same_phone: !!q.phone && x.phone === q.phone })).filter((x) => x.d <= 150 || x.same_phone).sort((a, b) => a.d - b.d).slice(0, 4);
+      return send(res, 200, { requests: rows }); }
     if ((r = sub.match(/^\/role-requests\/(\d+)\/(approve|reject)$/)) && m === 'POST') {
       const q = db.prepare("SELECT * FROM role_requests WHERE id=? AND status='pending'").get(Number(r[1])); if (!q) return send(res, 404, { error: 'الطلب غير موجود' });
       if (r[2] === 'approve') {
+        if (q.kind === 'shop' && !q.shop_id) { const b2 = await readBody(req).catch(() => ({})), pick = Number(b2.shop_id) || 0; if (pick) q.shop_id = pick; else { const nid = insertShop({ name: q.name, cat: q.cat, phone: q.phone, lat: q.lat, lng: q.lng, source: 'self', note: 'سجّله صاحبه من التطبيق' }); if (!nid) return send(res, 400, { error: 'تعذّر إنشاء المحل' }); q.shop_id = nid; } db.prepare('UPDATE role_requests SET shop_id=? WHERE id=?').run(q.shop_id, q.id); }
         if (q.kind === 'shop') { const sh = db.prepare('SELECT owner_email FROM shops WHERE id=?').get(q.shop_id); if (sh && sh.owner_email && sh.owner_email !== q.email) return send(res, 409, { error: 'المحل مرتبط بحساب آخر' }); db.prepare('UPDATE shops SET owner_email=?, updated=? WHERE id=?').run(q.email, now(), q.shop_id); }
         else { const ex = db.prepare('SELECT id FROM staff WHERE email=?').get(q.email); if (!ex) db.prepare('INSERT INTO staff(name,role,token,perms,created,email) VALUES(?,?,?,?,?,?)').run(q.email.split('@')[0].slice(0, 30), 'marketing', tok(), JSON.stringify(Object.fromEntries(MODULES.map((k) => [k, ROLE_PRESETS.marketing.includes(k)]))), now(), q.email); }
       }
