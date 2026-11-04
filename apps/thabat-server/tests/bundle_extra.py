@@ -30,9 +30,9 @@ def post(path, body, sess=None):
     h = {'Content-Type': 'application/json'}; sess and h.update({'X-Session': sess})
     return json.load(urllib.request.urlopen(urllib.request.Request(BT + path, data=json.dumps(body).encode(), headers=h), timeout=20))
 RES = {}
-FSSTUB = """(()=>{const files={};window.__files=files;
+FSSTUB = """(()=>{const files=JSON.parse(localStorage.getItem('__f')||'{}');window.__files=files;
  const P=window.Capacitor=window.Capacitor||{};P.isNativePlatform=()=>true;P.convertFileSrc=u=>'http://localhost:__PW__/_f/'+u.split('/').pop();
- P.Plugins={Filesystem:{mkdir:async()=>{},readdir:async()=>({files:Object.keys(files).map(n=>({name:n}))}),getUri:async()=>({uri:'file:///data/acache'}),writeFile:async o=>{files[o.path.split('/').pop()]=o.data.length}}};
+ P.Plugins={Filesystem:{mkdir:async()=>{},readdir:async()=>({files:Object.keys(files).map(n=>({name:n}))}),getUri:async()=>({uri:'file:///data/acache'}),writeFile:async o=>{files[o.path.split('/').pop()]=o.data.length;localStorage.setItem('__f',JSON.stringify(files))}}};
  window.__ORIGINS_OVERRIDE={ayah:'__BT__',kalimati:'__BT__',talaqa:'__BT__'};})();""".replace('__PW__', str(PW)).replace('__BT__', f'http://127.0.0.1:{PS}')
 with sync_playwright() as p:
     br = p.chromium.launch(); 
