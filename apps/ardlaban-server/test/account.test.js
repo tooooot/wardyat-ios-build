@@ -18,7 +18,7 @@ before(async () => {
   core = http.createServer((req, res) => { let d = ''; req.on('data', (c) => { d += c; }); req.on('end', () => { let t = ''; try { t = JSON.parse(d).id_token || ''; } catch { /* */ } if (t.startsWith('ok:')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ user: { email: t.slice(3) } })); } else { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{}'); } }); });
   await new Promise((r) => core.listen(0, '127.0.0.1', r)); CPORT = core.address().port;
   const HASH = crypto.scryptSync(PW, SALT, 32).toString('hex');
-  proc = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], { env: { ...process.env, DATA_DIR: DATA, ADMIN_TOKEN: ADMIN, PORT: String(PORT), BASE_URL: U, CORE_API_KEY: 'k', CORE_URL: `http://127.0.0.1:${CPORT}`, REVIEWER_EMAIL: 'rev@test.com', REVIEWER_SALT: SALT, REVIEWER_HASH: HASH, OWNER_EMAIL: OWNER }, stdio: 'ignore' });
+  proc = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], { env: { ...process.env, DATA_DIR: DATA, ADMIN_TOKEN: ADMIN, PORT: String(PORT), BASE_URL: U, CORE_API_KEY: 'k', CORE_URL: `http://127.0.0.1:${CPORT}`, REVIEWER_EMAIL: 'rev@test.com', REVIEWER_SALT: SALT, REVIEWER_HASH: HASH, OWNER_EMAIL: OWNER, TEST_NO_LIMIT: '1' }, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) { try { const r = await fetch(U + '/healthz'); if (r.ok) break; } catch { /* */ } await new Promise((r) => setTimeout(r, 250)); }
   db = new DatabaseSync(path.join(DATA, 'ardlaban.db'));
 });

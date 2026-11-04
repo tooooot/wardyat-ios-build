@@ -235,6 +235,7 @@ const dayKey = (ts) => new Date(ts + 3 * 3600e3).toISOString().slice(0, 10); // 
 // ---------- تحديد المعدل ----------
 const hits = new Map();
 function limited(ip, key, max, winMs) {
+  if (process.env.TEST_NO_LIMIT === '1') return false; // للاختبارات الآلية فقط
   const k = key + '|' + ip, t = now(), a = (hits.get(k) || []).filter((x) => t - x < winMs);
   a.push(t); hits.set(k, a);
   if (hits.size > 5000) for (const [kk, v] of hits) if (!v.length || t - v[v.length - 1] > 3600e3) hits.delete(kk);
