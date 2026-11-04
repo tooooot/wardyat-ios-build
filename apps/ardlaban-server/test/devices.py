@@ -92,6 +92,22 @@ def run_device(p, name):
             pg.locator('.ocard').first.click(timeout=6000); r = shot(pg, '06_offer_modal', 'العميل: نافذة العرض', full=False)
         except Exception as e: REP.append({'device': name, 'screen': 'العميل: نافذة العرض', 'error': 'تعذّر فتح البطاقة: ' + str(e).splitlines()[0][:80]})
         c.close()
+        # --- لقطات المتجرين (إطار الشاشة فقط، بلا تمرير) ---
+        if name in ('iPhone 15 Pro Max', 'Galaxy S24'):
+            sname = 'ios' if name.startswith('iPhone') else 'android'
+            if sname == 'ios': c2, pg2 = newctx()
+            else:
+                c2 = br.new_context(viewport={'width': 360, 'height': 640}, device_scale_factor=3, is_mobile=True, has_touch=True, locale='ar-SA', user_agent=spec.get('user_agent')); pg2 = c2.new_page()
+            def st(i, path, pre=None):
+                try:
+                    pg2.goto(B + path, wait_until='load', timeout=45000); pg2.wait_for_timeout(2500)
+                    if pre: pre()
+                    pg2.screenshot(path=os.path.join(OUT, f'STORE_{sname}_{i}.png'))
+                except Exception as e: REP.append({'device': name, 'screen': f'لقطة المتجر {i}', 'error': str(e).splitlines()[0][:100]})
+            st(1, '/')
+            st(2, '/', lambda: (pg2.locator('.ocard').first.click(timeout=6000), pg2.wait_for_timeout(1200)))
+            st(3, '/?t=shops'); st(4, '/?p=2'); st(5, '/?t=map')
+            c2.close()
         # --- الدخول ---
         c, pg = newctx(); go(pg, '/login.html'); shot(pg, '10_login_web', 'الدخول: ويب (زر Google فقط)')
         go(pg, '/login.html#review'); shot(pg, '11_login_review', 'الدخول: نموذج المراجعة المخفي'); c.close()

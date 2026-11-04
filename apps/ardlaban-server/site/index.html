@@ -100,7 +100,7 @@ var favOnly=false,doorId=Number(qs.get('s'))||0,doorOff=false;
 /* ===== داخل التطبيق (Capacitor): مزامنة المفضلة وتسجيل الإشعارات. على الويب لا يفعل شيئاً ===== */
 var NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
 function syncFollows(){if(!NATIVE)return;api('POST','/api/follows',{vid:V,shop_ids:favs()}).catch(function(){})}
-function enablePush(){if(!NATIVE)return;var C=window.Capacitor,PN=C.Plugins&&C.Plugins.PushNotifications;if(!PN)return;
+function enablePush(){if(!NATIVE)return;if(window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='ios')return;var C=window.Capacitor,PN=C.Plugins&&C.Plugins.PushNotifications;if(!PN)return;
   try{if(localStorage.getItem('al_push_ask')||localStorage.getItem('al_push_off')==='1')return}catch(e){}
   PN.addListener('registration',function(t){try{localStorage.setItem('al_push_token',t.value)}catch(e){}api('POST','/api/device',{token:t.value,platform:C.getPlatform(),vid:V,prefs:{offers:pushPref()}}).catch(function(){})});
   PN.addListener('pushNotificationActionPerformed',function(a){var u=a&&a.notification&&a.notification.data&&a.notification.data.url;if(u){tab='offers';render()}});
