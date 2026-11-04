@@ -231,11 +231,24 @@ async function playRec(k, p, slot, i = 0) {   // يجلب التسجيل الم�
 }
 async function confirmSession(k, p, ok) { try { await api(`v2/kids/${k.id}/confirm`, 'POST', { sid: p.sid, ok }); toast(ok ? 'تم التأكيد' : 'طُلبت الإعادة'); route(); } catch (e) { toast(errMsg(e)); } }
 const todayAr = () => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); } catch (_) { return ''; } };
+const HLAB = { ayah: 'آية', word: 'كلمات', read: 'قراءة', read_en: 'قراءة EN' };
+function glanceCard(f, hs, hDone, allDone) {   // نظرة واحدة: من أنجز ومن لم ينجز، وبأي عادة
+  const rows = f.kids.map((k, i) => {
+    const d = hDone(k), n = hs(k).length, st = d.length === n ? 'ok' : d.length ? 'part' : 'none', pend = (k.pending || []).length;
+    return el('div', { class: 'glrow ' + st, onclick: () => go('kid/' + k.id) }, avatar(k.name, i, 38),
+      el('div', { class: 'grow' }, el('b', {}, k.name), el('div', { class: 'glchips' }, hs(k).map(h => el('span', { class: 'chip ' + (d.includes(h) ? 'ok' : 'gray') }, d.includes(h) ? ic('check', '') : '○', HLAB[h] || h)))),
+      el('div', { class: 'glst' }, el('b', {}, `${d.length}/${n}`), el('span', {}, st === 'ok' ? 'أنجز' : st === 'part' ? 'جزئي' : 'لم يبدأ')),
+      pend ? el('span', { class: 'chip warn', title: 'تسميع ينتظر تأكيدك' }, `${pend} ينتظرك`) : '');
+  });
+  return el('div', { class: 'card glance' }, el('h2', { style: 'margin:0 0 8px' }, 'اليوم في نظرة'), ...rows);
+}
 function homeTab() {
   guardianShell('home', 'الرئيسية', f => {
     if (!f.kids.length) return empty('seed', 'أضف ولدك الأول', 'أكمل رحلة الإعداد لتبدأ العادات.', el('button', { class: 'btn', onclick: () => { ls.set('ayah_j', '1'); route(); } }, 'إكمال الإعداد'));
-    const done = f.kids.filter(k => k.newToday).length;
+    const hs = k => (k.habits && k.habits.length ? k.habits : ['ayah']), hDone = k => hs(k).filter(h => (k.habitsDone || {})[h] || (h === 'ayah' && k.newToday));
+    const allDone = k => hDone(k).length === hs(k).length, done = f.kids.filter(allDone).length;
     return el('div', {}, el('div', { class: 'hero' }, el('div', { class: 'ringwrap' }, ring(done, f.kids.length, `${done}/${f.kids.length}`), el('div', {}, el('div', { class: 'mute' }, todayAr()), el('h1', { style: 'margin:2px 0' }, f.family.name), el('div', { class: 'mute' }, done === f.kids.length ? 'أنجز الجميع اليوم، ما شاء الله' : 'أنجزوا عاداتهم اليوم')))),
+      glanceCard(f, hs, hDone, allDone),
       ...(checklistCard(f) ? [checklistCard(f)] : []), ...f.kids.map(pendingBox).filter(Boolean), ...f.kids.map((k, i) => kidCard(k, i, () => go('kid/' + k.id))));
   });
 }

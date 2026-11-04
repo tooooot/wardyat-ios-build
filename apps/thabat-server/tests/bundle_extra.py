@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""اختبارات إضافية للحزمة المحلية: (١) ذاكرة الصوت المحلية بإضافة Filesystem محاكاة، (٢) بطاقة «اليوم في نظرة» عند الأب.
+تُشغَّل على GitHub: python3 tests/bundle_extra.py"""
+import json, os, socket, subprocess, sys, tempfile, threading, time, urllib.request, http.server, functools
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); APPS = os.path.dirname(ROOT)
+KAL = os.environ.get('KALIMATI_DIR') or os.path.join(APPS, 'kalimati-server'); TAL = os.environ.get('TALAQA_DIR') or os.path.join(APPS, 'talaqa-server')
+def fp():
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+PT, PW, PS = fp(), fp(), fp(); BT = f'http://127.0.0.1:{PT}'; D = tempfile.mkdtemp(); W = tempfile.mkdtemp() + '/www'
+r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools/build_www.py'), W, os.path.join(ROOT, 'site'), os.path.join(KAL, 'site'), os.path.join(TAL, 'site')], capture_output=True, text=True); print(r.stdout.strip()); assert r.returncode == 0
+class H(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        q = path.split('?')[0]
+        return super().translate_path('/index.html' if not os.path.splitext(q)[1] else q)
+    def log_message(self, *a): pass
+threading.Thread(target=http.server.ThreadingHTTPServer(('127.0.0.1', PW), functools.partial(H, directory=W)).serve_forever, daemon=True).start()
+HITS = []
+class S(http.server.BaseHTTPRequestHandler):   # خادم «صوت» بسيط بترويسة CORS
+    def do_GET(self):
+        HITS.append(self.path); b = b'ID3' + bytes(2000)
+        self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Content-Length', str(len(b))); self.send_header('Access-Control-Allow-Origin', '*'); self.end_headers(); self.wfile.write(b)
+    def log_message(self, *a): pass
+threading.Thread(target=http.server.ThreadingHTTPServer(('127.0.0.1', PS), S).serve_forever, daemon=True).start()
+srv = subprocess.Popen(['node', os.path.join(ROOT, 'server/server.js')], env={**os.environ, 'PORT': str(PT), 'DATA_DIR': D, 'ORIGIN': BT, 'TEST_AUTH': '1', 'CORS_LOCALHOST_ANYPORT': '1', 'GOOGLE_CLIENT_ID': 'g', 'GOOGLE_CLIENT_SECRET': 's'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+for _ in range(60):
+    try: urllib.request.urlopen(BT + '/healthz'); break
+    except Exception: time.sleep(.2)
+def post(path, body, sess=None):
+    h = {'Content-Type': 'application/json'}; sess and h.update({'X-Session': sess})
+    return json.load(urllib.request.urlopen(urllib.request.Request(BT + path, data=json.dumps(body).encode(), headers=h), timeout=20))
+RES = {}
+FSSTUB = """(()=>{const files={};window.__files=files;
+ const P=window.Capacitor=window.Capacitor||{};P.isNativePlatform=()=>true;P.convertFileSrc=u=>'http://localhost:__PW__/_f/'+u.split('/').pop();
+ P.Plugins={Filesystem:{mkdir:async()=>{},readdir:async()=>({files:Object.keys(files).map(n=>({name:n}))}),getUri:async()=>({uri:'file:///data/acache'}),writeFile:async o=>{files[o.path.split('/').pop()]=o.data.length}}};
+ window.__ORIGINS_OVERRIDE={ayah:'__BT__',kalimati:'__BT__',talaqa:'__BT__'};})();""".replace('__PW__', str(PW)).replace('__BT__', f'http://127.0.0.1:{PS}')
+with sync_playwright() as p:
+    br = p.chromium.launch(); 
+    # ١) ذاكرة الصوت
+    ctx = br.new_context(); ctx.add_init_script(FSSTUB); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:120]))
+    pg.goto(f'http://localhost:{PW}/app'); pg.wait_for_function('window.audioCacheStats && window.audioCacheStats().enabled', timeout=15000)
+    first = pg.evaluate("bundleUrl('/audio/001001.mp3?v=1')")
+    RES['أول استعمال: من السيرفر'] = first.startswith(f'http://127.0.0.1:{PS}/audio/001001.mp3')
+    pg.wait_for_function("window.__files && Object.keys(window.__files).includes('audio__001001.mp3')", timeout=15000); RES['حُفظ الملف بالجهاز'] = True
+    pg.wait_for_function("window.audioCacheStats().pending===0", timeout=5000)
+    again = pg.evaluate("bundleUrl('/audio/001001.mp3?v=1')")
+    RES['ثاني استعمال: من الجهاز'] = '/_f/audio__001001.mp3' in again
+    n = len(HITS); pg.evaluate("bundleUrl('/audio/001001.mp3')"); time.sleep(.5); RES['لا طلب شبكة ثانٍ'] = len(HITS) == n
+    # إعادة تحميل: القائمة تُقرأ من الجهاز
+    pg.goto(f'http://localhost:{PW}/app'); pg.wait_for_function('window.audioCacheStats && window.audioCacheStats().files>=1', timeout=15000); RES['بعد إعادة التشغيل: الملف معروف'] = '/_f/' in pg.evaluate("bundleUrl('/audio/001001.mp3')")
+    ctx.close()
+    # ٢) بطاقة النظرة الواحدة
+    dad = post('/api/auth/test', {'ident': 'dad-glance'})['session']; post('/api/v2/family', {'name': 'عائلة'}, dad)
+    post('/api/v2/kids', {'name': 'سارة', 'age': 9, 'start': 114, 'habits': ['ayah', 'word', 'read']}, dad); post('/api/v2/kids', {'name': 'خالد', 'age': 7, 'start': 114, 'habits': ['ayah']}, dad)
+    ctx = br.new_context(viewport={'width': 390, 'height': 800}); ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{dad}')}}catch(e){{}}")
+    pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:120]))
+    pg.goto(BT + '/app'); pg.wait_for_selector('.glance .glrow', timeout=30000)
+    RES['صفّان للولدين'] = pg.locator('.glance .glrow').count() == 2
+    RES['شارات العادات (آية+كلمات+قراءة، وآية)'] = pg.locator('.glance .glrow .chip.gray').count() == 4
+    RES['لم يبدأ للجميع'] = pg.locator('.glance .glrow.none').count() == 2
+    pg.screenshot(path=os.path.join(ROOT, 'out', 'glance.png')) if os.path.isdir(os.path.join(ROOT, 'out')) else None
+    ctx.close(); br.close()
+RES['لا أخطاء JS'] = not errs
+bad = [k for k, v in RES.items() if not v]
+print(json.dumps(RES, ensure_ascii=False, indent=1)); print('PASS' if not bad else 'FAIL ' + ','.join(bad), errs[:2])
+srv.terminate(); sys.exit(1 if bad else 0)

@@ -29,6 +29,8 @@ jobs:
       - run: pip install playwright && python -m playwright install --with-deps chromium webkit
       - run: |
           if [ -n "${{ github.event.inputs.devices }}" ]; then IFS=';' read -ra D <<< "${{ github.event.inputs.devices }}"; BUNDLE=1 python3 tests/modules.py "${D[@]}"; else BUNDLE=1 python3 tests/modules.py ${{ matrix.group }}; fi
+      - run: mkdir -p out && python3 tests/bundle_extra.py
+        if: always() && matrix.group == 'android'
       - if: always()
         uses: actions/upload-artifact@v4
         with:

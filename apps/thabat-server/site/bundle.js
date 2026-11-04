@@ -19,18 +19,48 @@
   window.API_BASE = origin();
   window.bundleMode = mode; window.bundleOrigin = origin;
 
+  // ذاكرة الصوت المحلية (Capacitor Filesystem): أول استعمال يجلب من السيرفر ويحفظ بالجهاز، وما بعده من الجهاز بلا شبكة
+  const f0 = window.fetch.bind(window);
+  const FS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+  const CACHED = new Set(); let CBASE = '', queue = [], active = 0; const pending = new Set();
+  const flat = u => u.split('?')[0].replace(/^\//, '').replace(/\//g, '__');
+  const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
+  window.bundleReady = (async () => {
+    if (!FS) return;
+    try {
+      try { await FS.mkdir({ path: 'acache', directory: 'DATA', recursive: true }); } catch (_) {}
+      const l = await FS.readdir({ path: 'acache', directory: 'DATA' });
+      (l.files || []).forEach(f => CACHED.add(typeof f === 'string' ? f : f.name));
+      CBASE = (await FS.getUri({ path: 'acache', directory: 'DATA' })).uri;
+    } catch (_) { CBASE = ''; }
+  })();
+  const pump = () => {
+    while (CBASE && active < 3 && queue.length) {
+      const [u, name] = queue.shift(); active++;
+      f0(origin() + u.split('?')[0]).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => b64(b)).then(d => FS.writeFile({ path: 'acache/' + name, data: d, directory: 'DATA', recursive: true })).then(() => CACHED.add(name))
+        .catch(() => {}).finally(() => { active--; pending.delete(name); pump(); });
+    }
+  };
+  const localOf = u => {
+    if (!FS || !CBASE) return null;
+    const name = flat(u);
+    if (CACHED.has(name)) return window.Capacitor.convertFileSrc(CBASE + '/' + name);
+    if (!pending.has(name)) { pending.add(name); queue.push([u, name]); setTimeout(pump, 0); }
+    return null;
+  };
+  window.audioCacheStats = () => ({ files: CACHED.size, pending: pending.size, enabled: !!(FS && CBASE) });
+
   const HEAVY = /^\/(audio|audio-ab|audio-sud|syl|wrd|wrd_en)\//;
   const REMOTE_FIRST = /^\/words\.json(\?|$)/;   // كلماتي: النسخة الحيّة تحمل اختيارات الأصوات، والمحلية احتياط
   const rewrite = u => {
     if (typeof u !== 'string') return u;
     if (u.startsWith('/api/') || u === '/api') return origin() + u;
-    if (HEAVY.test(u)) return origin() + u;
+    if (HEAVY.test(u)) return localOf(u) || origin() + u;
     if (/^\/(privacy|delete|auth\/start)/.test(u)) return origin() + u;
     return u;
   };
   window.bundleUrl = rewrite;
 
-  const f0 = window.fetch.bind(window);
   window.fetch = (input, init) => {
     if (typeof input === 'string') {
       if (REMOTE_FIRST.test(input)) return f0(origin() + input, init).then(r => { if (!r.ok) throw 0; return r; }).catch(() => f0(input, init));

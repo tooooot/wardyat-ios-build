@@ -16,6 +16,7 @@
     "includePlugins": [
       "@capacitor/app",
       "@capacitor/browser",
+      "@capacitor/filesystem",
       "@capacitor/local-notifications",
       "@capacitor-community/speech-recognition"
     ]
@@ -24,6 +25,7 @@
     "includePlugins": [
       "@capacitor/app",
       "@capacitor/browser",
+      "@capacitor/filesystem",
       "@capacitor/local-notifications",
       "@capacitor-community/speech-recognition"
     ]
