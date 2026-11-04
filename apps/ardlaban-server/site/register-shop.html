@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>سجّل كمحل — عروض</title>
+<meta name="theme-color" content="#fbf7f0">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/app.css?v=31">
+<style>.box{max-width:520px;margin:0 auto;padding:16px 16px 48px}.back{display:inline-flex;align-items:center;min-height:44px;color:var(--mute);text-decoration:none}label{display:block;font-weight:700;margin:16px 0 6px}#map{height:260px;border-radius:16px;border:1px solid var(--line);margin-top:6px}.hint{font-size:13px;margin-top:6px;line-height:1.7}#st{margin-top:14px;font-weight:700;min-height:24px}.done{text-align:center;padding:40px 8px}.done .big-ic{font-size:48px}</style>
+</head>
+<body>
+<div class="box">
+  <a href="/" class="back">‹ العروض</a>
+  <div id="root"></div>
+</div>
+<script src="/common.js?v=38"></script>
+<script>
+var A=null;try{A=JSON.parse(localStorage.getItem('al_acct')||'null')}catch(e){}
+var root=document.getElementById('root');
+if(!A||!A.sess){location.replace('/login.html')}
+else api('GET','/api/me',null,A.sess).then(function(me){
+  if((me.roles||[]).some(function(r){return r.kind==='shop'||r.kind==='admin'})){var r0=me.roles.filter(function(r){return r.kind==='shop'||r.kind==='admin'})[0];root.replaceChildren(h('div',{class:'done'},[h('div',{class:'big-ic',text:'🏪'}),h('h1',{text:'حسابك محل بالفعل'}),h('a',{class:'btn big',href:(function(){try{return new URL(r0.link,location.origin).pathname}catch(e){return '/'}})(),text:'افتح لوحة المحل'})]));return}
+  if(me.request&&me.request.status==='pending'){pending(me.request);return}
+  form()
+}).catch(function(){location.replace('/login.html')});
+function pending(q){root.replaceChildren(h('div',{class:'done'},[h('div',{class:'big-ic',text:'⏳'}),h('h1',{text:'طلبك قيد المراجعة'}),h('p',{class:'mute',text:'سنتحقق من الموقع والرقم، وإذا اكتمل التحقق يتحول حسابك إلى محل وتظهر لوحة المحل في بروفايلك.'}),h('a',{class:'btn sec big',href:'/',text:'العودة إلى العروض'})]))}
+function form(){
+  var name=h('input',{placeholder:'اسم المحل',maxlength:80,autocomplete:'off'});
+  var cat=h('select',{});[['','اختر نوع المحل']].concat(Object.keys(CATS).map(function(k){return [k,CAT_ICON[k]+' '+CATS[k]]})).forEach(function(o){cat.appendChild(h('option',{value:o[0],text:o[1]}))});
+  var phone=h('input',{placeholder:'05xxxxxxxx',type:'tel',dir:'ltr',inputmode:'tel',autocomplete:'tel'});
+  var st=h('div',{id:'st',role:'status'}),pos=null,mk=null,map=null;
+  var mapEl=h('div',{id:'map'});
+  var btn=h('button',{class:'btn big',style:'margin-top:18px',text:'أرسل الطلب'});
+  var loc=h('button',{class:'btn sec',style:'margin-top:8px;width:100%',text:'📍 أنا الآن في المحل — استخدم موقعي'});
+  function put(ll,z){pos=[ll[0],ll[1]];if(mk)mk.setLatLng(ll);else{mk=L.marker(ll,{draggable:true,icon:mkPin('#f26a21')}).addTo(map);mk.on('dragend',function(){var p=mk.getLatLng();pos=[p.lat,p.lng]})}if(z)map.setView(ll,z)}
+  root.replaceChildren(h('h1',{style:'font-size:24px;margin:6px 0',text:'سجّل كمحل'}),h('p',{class:'mute',style:'margin:0',text:'أرسل بيانات محلك ليراجعها فريقنا. عند الاعتماد تحصل على لوحة المحل.'}),
+    h('label',{text:'اسم المحل'}),name,h('label',{text:'نوع المحل'}),cat,
+    h('label',{text:'رقم المحل'}),phone,h('div',{class:'mute hint',text:'نتصل أو نراسل هذا الرقم للتأكد أنه محلك. لا يُنشر للزبائن.'}),
+    h('label',{text:'موقع المحل على الخريطة'}),h('div',{class:'mute hint',style:'margin-top:0',text:'اضغط على الخريطة لتضع الدبوس على مدخل محلك داخل حي لبن، ويمكن سحبه لتعديله.'}),mapEl,loc,st,btn);
+  loadLeaflet(function(){map=L.map(mapEl,{zoomControl:true}).setView(LABAN,15);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);map.on('click',function(e){put([e.latlng.lat,e.latlng.lng])});setTimeout(function(){map.invalidateSize()},200)});
+  loc.onclick=function(){if(!navigator.geolocation){say('الموقع غير متاح، اضغط على الخريطة',1);return}navigator.geolocation.getCurrentPosition(function(p){if(map)put([p.coords.latitude,p.coords.longitude],18)},function(){say('لم نحصل على الإذن. اضغط على الخريطة لوضع الدبوس',1)},{enableHighAccuracy:true,timeout:15000})};
+  function say(t,bad){st.textContent=t;st.style.color=bad?'var(--red)':'var(--grn)'}
+  btn.onclick=function(){
+    if(name.value.trim().length<2){say('اكتب اسم المحل',1);name.focus();return}
+    if(!cat.value){say('اختر نوع المحل',1);return}
+    if(!/^(\+?966|0)?5\d{8}$/.test(phone.value.replace(/[\s\-]/g,'').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}))){say('اكتب رقماً سعودياً صحيحاً مثل 05xxxxxxxx',1);phone.focus();return}
+    if(!pos){say('ضع دبوس المحل على الخريطة',1);return}
+    btn.disabled=true;say('جارٍ الإرسال…');
+    api('POST','/api/role/request',{kind:'shop',name:name.value,cat:cat.value,phone:phone.value.replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}),lat:pos[0],lng:pos[1]},A.sess).then(function(r){if(r.already){location.replace('/');return}pending()}).catch(function(e){btn.disabled=false;say(e.message,1)})}
+}
+</script>
+</body>
+</html>

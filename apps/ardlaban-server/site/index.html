@@ -63,7 +63,7 @@
 <div id="bar"></div>
 <main class="wrap" id="main"></main>
 <nav class="nav" id="nav"></nav>
-<script src="/common.js?v=37"></script>
+<script src="/common.js?v=38"></script>
 <script src="/posters.js?v=13"></script>
 <script>
 var S=null,tab='offers',cat='all',pin=null,map=null,V=vid();
@@ -279,36 +279,28 @@ function viewMap(){
     else toast('لا محلات بإحداثيات بعد')})})},30);
   return root}
 function pushPref(){try{return localStorage.getItem('al_push_off')!=='1'}catch(e){return true}}
-function acctSheet(){var a=lj('al_acct',null),n=[],nf=favs().length;
-  if(a&&a.email){n.push(h('div',{class:'card',style:'margin:0 0 10px'},[h('div',{style:'font-weight:800',text:a.name||a.email}),h('div',{class:'mute',style:'direction:ltr;text-align:right',text:a.email}),h('div',{class:'mute',text:'الدور: '+(a.role||'—')})]));
-    (a.roles||[]).filter(function(r){return r.kind!=='customer'}).forEach(function(r){n.push(h('a',{class:'btn big',style:'margin-top:8px',href:r.path,onclick:function(){try{localStorage.setItem('al_panel',r.path)}catch(e){}},text:(r.kind==='shop'?'🏪 ':r.kind==='admin'?'👑 ':'🧰 ')+r.label}))});
-    if(!(a.roles||[]).some(function(r){return r.kind!=='customer'})&&a.path)n.push(h('a',{class:'btn big',href:a.path,text:'افتح لوحتي'}));
-    if(!(a.roles||[]).some(function(r){return r.kind==='shop'}))n.push(h('a',{class:'btn sec big',style:'margin-top:8px',href:'/login.html',text:'🏪 أنا صاحب محل / مسوّق'}));
-    n.push(h('button',{class:'btn sec big',style:'margin-top:8px',text:'تسجيل الخروج',onclick:function(){try{localStorage.removeItem('al_acct');localStorage.removeItem('al_panel')}catch(e){}toast('تم تسجيل الخروج');document.querySelectorAll('.sheet,.modal').forEach(function(x){x.remove()});}}));
-    n.push(h('a',{class:'btn sec big',style:'margin-top:8px;color:var(--red)',href:'/delete.html#account',text:'حذف حسابي'}))}
-  else{n.push(h('div',{class:'card',style:'margin:0 0 10px'},[h('div',{style:'font-weight:800',text:'زائر على هذا الجهاز'}),h('div',{class:'mute',text:'التصفّح لا يحتاج حساباً. سجّل دخولك لتنتقل متابعاتك بين أجهزتك، أو لتدير محلك.'})]));
-    n.push(h('div',{class:'menu-row'},[h('span',{class:'grow',text:'المحلات التي تتابعها'}),h('b',{text:String(nf)})]));
-    n.push(h('a',{class:'btn sec big',style:'margin-top:10px',href:'/login.html',text:'🔑 تسجيل الدخول'}))}
-  n.push(h('a',{class:'btn sec big',style:'margin-top:10px',href:'/delete.html',text:'حذف بياناتي'}));
-  sheet('حسابي',n)}
-function menuSheet(){var a0=lj('al_acct',null),n=[h('button',{class:'menu-row',style:'width:100%;margin-bottom:12px;border:1px solid var(--line);background:var(--card);font:inherit',onclick:function(){document.querySelectorAll('.sheet,.modal').forEach(function(x){x.remove()});acctSheet()}},[h('span',{class:'grow',style:'text-align:start;font-weight:800',text:'👤 حسابي'+(a0&&a0.email?' — '+(a0.role||''):' — زائر')}),h('span',{class:'mute',text:'›'})]),h('div',{style:'font-weight:800;margin:6px 0'},['المظهر']),themeSeg()];
-  n.push(h('div',{style:'font-weight:800;margin:16px 0 6px'},['الإشعارات']));
-  if(NATIVE){var tk='';try{tk=localStorage.getItem('al_push_token')||''}catch(e){}
-    var sw=h('button',{class:'btn sec big',text:pushPref()?'🔔 إشعارات المحلات المفضلة: تعمل (اضغط للإيقاف)':'🔕 الإشعارات موقوفة (اضغط للتشغيل)'});
-    sw.onclick=function(){var on=!pushPref();try{localStorage.setItem('al_push_off',on?'0':'1')}catch(e){}
-      if(tk)api('POST','/api/device',{token:tk,platform:window.Capacitor.getPlatform(),vid:V,prefs:{offers:on}}).catch(function(){});
-      sw.textContent=on?'🔔 إشعارات المحلات المفضلة: تعمل (اضغط للإيقاف)':'🔕 الإشعارات موقوفة (اضغط للتشغيل)';if(on&&!tk)toast('تُفعَّل عند متابعة أول محل')};
-    n.push(sw)}
-  else n.push(h('div',{class:'mute',text:'تصلك إشعارات المحلات المفضلة عند استخدام تطبيق الجوال.'}));
-  n.push(h('div',{style:'font-weight:800;margin:16px 0 6px'},['عن التطبيق']));
-  n.push(h('a',{class:'menu-row',href:'/privacy.html'},[h('span',{class:'grow',text:'سياسة الخصوصية'}),h('span',{class:'mute',text:'›'})]));
-  n.push(h('a',{class:'menu-row',href:'/delete.html'},[h('span',{class:'grow',text:'حذف بياناتي'}),h('span',{class:'mute',text:'›'})]));
-  n.push(h('a',{class:'menu-row',href:'/support.html'},[h('span',{class:'grow',text:'الدعم والمساعدة'}),h('span',{class:'mute',text:'›'})]));
-  if(S&&S.wa)n.push(h('a',{class:'btn sec big',style:'margin-top:16px',href:'https://wa.me/'+S.wa+'?text='+encodeURIComponent('أنا صاحب محل في لبن وأريد نشر عروضي في عروض'),target:'_blank',rel:'noopener',text:'عندك محل؟ انشر عروضك'}));
-  if(!(a0&&a0.email))n.push(h('a',{class:'btn sec big',style:'margin-top:10px',href:'/login.html',text:'🔑 دخول الفريق وأصحاب المحلات'}));sheet('القائمة',n)}
+function profileOpen(){var a=lj('al_acct',null);if(!a||!a.email){location.href='/login.html';return}acctSheet()}
+function acctSheet(){var a=lj('al_acct',null);if(!a||!a.email)return;
+  var box=h('div',{});
+  function paint(me){var roles=(me&&me.roles)||a.roles||[],staff=roles.filter(function(r){return r.kind!=='customer'}),isShop=staff.some(function(r){return r.kind==='shop'||r.kind==='admin'}),n=[];
+    n.push(h('div',{class:'card',style:'margin:0 0 10px'},[h('div',{style:'font-weight:800',text:a.name||a.email}),h('div',{class:'mute',style:'direction:ltr;text-align:right',text:a.email}),h('div',{class:'mute',text:'الدور: '+(staff.length?staff.map(function(r){return r.label}).join('، '):'عميل')})]));
+    staff.forEach(function(r){var path=r.path||(function(){try{return new URL(r.link,location.origin).pathname}catch(e){return '/'}})();n.push(h('a',{class:'btn big',style:'margin-top:8px',href:path,onclick:function(){try{localStorage.setItem('al_panel',path)}catch(e){}},text:(r.kind==='shop'?'🏪 ':r.kind==='admin'?'👑 ':'🧰 ')+r.label}))});
+    if(!isShop){var rq=me&&me.request;
+      if(rq&&rq.status==='pending')n.push(h('div',{class:'card',style:'margin:10px 0 0'},[h('div',{style:'font-weight:800',text:'⏳ طلب تسجيل «'+(rq.name||'محلك')+'» قيد المراجعة'}),h('div',{class:'mute',text:'نتحقق من الموقع والرقم، وتظهر لوحة المحل هنا عند الاعتماد.'})]));
+      else{if(rq&&rq.status==='rejected')n.push(h('div',{class:'mute',style:'margin-top:10px',text:'لم يُعتمد طلبك السابق. يمكنك إرسال طلب جديد ببيانات أدق.'}));
+        n.push(h('a',{class:'btn sec big',style:'margin-top:10px',href:'/register-shop.html',text:'🏪 سجّل كمحل'}))}}
+    if(NATIVE){var tk='';try{tk=localStorage.getItem('al_push_token')||''}catch(e){}
+      var sw=h('button',{class:'btn sec big',style:'margin-top:10px',text:pushPref()?'🔔 إشعارات المحلات المفضلة: تعمل':'🔕 الإشعارات موقوفة'});
+      sw.onclick=function(){var on=!pushPref();try{localStorage.setItem('al_push_off',on?'0':'1')}catch(e){}if(tk)api('POST','/api/device',{token:tk,platform:window.Capacitor.getPlatform(),vid:V,prefs:{offers:on}}).catch(function(){});sw.textContent=on?'🔔 إشعارات المحلات المفضلة: تعمل':'🔕 الإشعارات موقوفة';if(on&&!tk)toast('تُفعَّل عند متابعة أول محل')};n.push(sw)}
+    n.push(h('button',{class:'btn sec big',style:'margin-top:10px',text:'تسجيل الخروج',onclick:function(){try{localStorage.removeItem('al_acct');localStorage.removeItem('al_panel')}catch(e){}document.querySelectorAll('.sheet,.modal').forEach(function(x){x.remove()});toast('تم تسجيل الخروج')}}));
+    n.push(h('a',{class:'mute',style:'display:block;text-align:center;margin-top:14px;font-size:13px',href:'/delete.html#account',text:'حذف حسابي'}));
+    box.replaceChildren.apply(box,n)}
+  paint(null);
+  if(a.sess)api('GET','/api/me',null,a.sess).then(function(me){var r=(me.roles||[]).map(function(x){var p='/';try{p=new URL(x.link,location.origin).pathname}catch(e){}return {kind:x.kind,label:x.label,name:x.name,path:p}});a.roles=r;try{localStorage.setItem('al_acct',JSON.stringify(a))}catch(e){}paint(me)}).catch(function(e){if(/الجلسة/.test(e.message)){try{localStorage.removeItem('al_acct')}catch(x){}}});
+  sheet('حسابي',[box])}
 function render(){
   var psh=profileId?S.shops.filter(function(x){return x.id===profileId})[0]:null;
-  $('#bar').replaceChildren.apply($('#bar'),[appbar(h('span',{},['🔥 عروض']),'حيّ لبن',(tab==='offers'?[h('button',{class:'iconbtn hb'+(favOnly?' on':''),title:'مفضلتي','aria-label':'مفضلتي',text:favOnly?'❤':'♡',onclick:function(){favOnly=!favOnly;render()}}),h('button',{class:'iconbtn wide hb'+(POS?' on':''),title:'الأقرب إليك','aria-label':'الأقرب إليك',text:'📍 الأقرب',onclick:posFlow}),h('button',{class:'iconbtn hb',title:VIEW==='list'?'عرض عمودين':'عرض قائمة','aria-label':'تبديل طريقة العرض',text:VIEW==='list'?'▦':'☰',onclick:function(){VIEW=VIEW==='list'?'grid':'list';try{localStorage.setItem('al_view',VIEW)}catch(e){}render()}})]:[]).concat([h('button',{class:'iconbtn',title:'القائمة',onclick:menuSheet},[icon('more')])])),(!profileId&&tab==='offers')?stateBar():null].filter(Boolean));
+  $('#bar').replaceChildren.apply($('#bar'),[appbar(h('span',{},['🔥 عروض']),'حيّ لبن',(tab==='offers'?[h('button',{class:'iconbtn hb'+(favOnly?' on':''),title:'مفضلتي','aria-label':'مفضلتي',text:favOnly?'❤':'♡',onclick:function(){favOnly=!favOnly;render()}}),h('button',{class:'iconbtn wide hb'+(POS?' on':''),title:'الأقرب إليك','aria-label':'الأقرب إليك',text:'📍 الأقرب',onclick:posFlow}),h('button',{class:'iconbtn hb',title:VIEW==='list'?'عرض عمودين':'عرض قائمة','aria-label':'تبديل طريقة العرض',text:VIEW==='list'?'▦':'☰',onclick:function(){VIEW=VIEW==='list'?'grid':'list';try{localStorage.setItem('al_view',VIEW)}catch(e){}render()}})]:[]).concat([h('button',{class:'iconbtn',title:'حسابي','aria-label':'حسابي',onclick:profileOpen},[icon('user')])])),(!profileId&&tab==='offers')?stateBar():null].filter(Boolean));
   var v=tab==='offers'?viewOffers():tab==='shops'?viewShops():viewMap();v.classList.add('view');
   if(S.demo&&!profileId&&tab==='offers'&&!(function(){try{return localStorage.getItem('al_demo_x')}catch(e){return ''}})())v.insertBefore(h('div',{class:'demo',style:'border-radius:8px;margin:6px 0 0;font-size:11.5px;padding:3px 8px;display:flex;justify-content:space-between;align-items:center'},[h('span',{text:'🧪 تجريبي: العروض لم يعتمدها أصحابها بعد'}),h('button',{class:'iconbtn',style:'width:24px;height:24px;font-size:14px',text:'✕',onclick:function(){try{localStorage.setItem('al_demo_x','1')}catch(e){}render()}})]),v.firstChild);
   $('#main').replaceChildren(v);

@@ -101,7 +101,32 @@ def run_device(p, name):
             try: pg.locator('#apple, #gbtn button').first.click(timeout=3000); pg.wait_for_timeout(600); shot(pg, f'13_login_cancel_{pl}', f'الدخول: بعد إلغاء {pl}', full=False)
             except Exception: pass
             c.close()
-        for key, lab in (('customer', 'عميل جديد: ما صفتك؟'), ('multi', 'عدة صفات: ادخل بصفتك')):
+        # --- البروفايل والترقية: زائر ← دخول ← عميل ← سجّل كمحل ---
+        import sqlite3
+        SESS = 'Q' * 30
+        try:
+            cn = sqlite3.connect(os.path.join(D, 'ardlaban.db')); cn.execute('INSERT OR REPLACE INTO sessions(token,email,created) VALUES(?,?,?)', (SESS, f'cust_{tag}@example.com', int(time.time() * 1000))); cn.commit(); cn.close()
+        except Exception as e: REP.append({'device': name, 'screen': 'جلسة الاختبار', 'error': str(e)[:100]})
+        c, pg = newctx(native=plat if False else None); go(pg, '/')
+        try:
+            pg.locator('button[title="حسابي"]').click(timeout=4000); pg.wait_for_timeout(1200)
+            if '/login.html' not in pg.url: REP.append({'device': name, 'screen': 'الزائر', 'error': 'الضغط على البروفايل لم يفتح الدخول: ' + pg.url})
+            else: shot(pg, '14_profile_guest', 'الزائر: أيقونة البروفايل تفتح صفحة الدخول فقط')
+        except Exception as e: REP.append({'device': name, 'screen': 'أيقونة البروفايل', 'error': str(e).splitlines()[0][:100]})
+        c.close()
+        c, pg = newctx(); acct = json.dumps({'sess': SESS, 'email': f'cust_{tag}@example.com', 'name': 'عميل', 'role': 'عميل', 'roles': [{'kind': 'customer', 'label': 'عميل', 'name': '', 'path': '/'}]})
+        pg.add_init_script("try{localStorage.setItem('al_acct'," + json.dumps(acct) + ")}catch(e){}")
+        go(pg, '/')
+        try:
+            pg.locator('button[title="حسابي"]').click(timeout=4000); pg.wait_for_timeout(900); shot(pg, '15_profile_customer', 'العميل: البروفايل (سجّل كمحل)', full=False)
+            pg.get_by_text('سجّل كمحل').click(timeout=3000); pg.wait_for_timeout(1500); shot(pg, '16_register_shop', 'العميل: نموذج سجّل كمحل')
+            pg.fill('input[placeholder="اسم المحل"]', 'مخبز الاختبار'); pg.select_option('select', 'rest'); pg.fill('input[type=tel]', '0551234567')
+            pg.locator('#map').click(position={'x': 120, 'y': 120}); pg.wait_for_timeout(500); shot(pg, '17_register_filled', 'العميل: النموذج معبّأ والدبوس موضوع')
+            pg.get_by_text('أرسل الطلب').click(); pg.wait_for_timeout(1500); shot(pg, '18_register_pending', 'العميل: الطلب قيد المراجعة')
+            if 'قيد المراجعة' not in pg.inner_text('body'): REP.append({'device': name, 'screen': 'الترقية', 'error': 'لم تظهر حالة قيد المراجعة'})
+        except Exception as e: REP.append({'device': name, 'screen': 'سجّل كمحل', 'error': str(e).splitlines()[0][:140]})
+        c.close()
+        for key, lab in (('multi', 'عدة صفات: ادخل بصفتك'),):
             c, pg = newctx(native=plat); go(pg, '/login.html')
             pg.evaluate("([j,k])=>{var st=(j.roles||[]).filter(function(x){return x.kind!=='customer'}),cu={kind:'customer',label:'عميل',link:'/'};chooser(j,k==='multi'?st:[],cu)}", [ROLES[key], key]); pg.wait_for_timeout(500); shot(pg, f'14_chooser_{key}', f'الدخول: {lab}')
             if key == 'customer':

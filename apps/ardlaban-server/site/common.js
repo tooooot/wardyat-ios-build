@@ -4,7 +4,7 @@ var CAT_ICON={rest:'🍽️',cafe:'☕',barber:'💈',clothes:'👕',market:'�
 function $(s,r){return (r||document).querySelector(s)}
 function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
 function h(tag,attrs,kids){var e=document.createElement(tag);attrs=attrs||{};for(var k in attrs){if(k==='class')e.className=attrs[k];else if(k==='text')e.textContent=attrs[k];else if(k.indexOf('on')===0)e[k]=attrs[k];else if(attrs[k]!==null&&attrs[k]!==undefined&&attrs[k]!==false)e.setAttribute(k,attrs[k]===true?'':attrs[k])}(kids||[]).forEach(function(c){if(c!=null)e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
-function api(method,url,body){return fetch(url,{method:method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||'تعذّر');return j})})}
+function api(method,url,body,sess){var hd={'Content-Type':'application/json'};if(sess)hd.Authorization='Bearer '+sess;return fetch(url,{method:method,headers:hd,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.error||'تعذّر');return j})})}
 function toast(t){var e=h('div',{class:'toast',text:t});document.body.appendChild(e);setTimeout(function(){e.remove()},2400)}
 function timeLeft(ends,now){var m=Math.max(0,Math.round((ends-now)/60000));if(m<60)return m+' د';var hh=Math.floor(m/60);if(hh<24)return hh+' س'+(m%60?' '+(m%60)+' د':'');var d=Math.floor(hh/24);return d+' يوم'}
 function mapsLink(lat,lng,name){return lat!=null?'https://www.google.com/maps/search/?api=1&query='+lat+','+lng:'https://www.google.com/maps/search/'+encodeURIComponent((name||'')+' لبن الرياض')}
@@ -134,6 +134,7 @@ function geminiPrompt(o){
 
 /* ===== v3: مظهر، أيقونات، شريط علوي وسفلي، ورقة سفلية، تثبيت كتطبيق ===== */
 var ICONS={
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/>',
  tasks:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9"/>',
  send:'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
  store:'<path d="M3 9l1-5h16l1 5"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/>',
