@@ -614,9 +614,10 @@ async function coreEmail(provider, idToken) {
     return send(res, 200, { email: em, roles: rolesOf(em), request: rq || null });
   }
   if (p === '/api/role/request' && m === 'POST') { // «سجّل كمحل»: موقع على الخريطة + رقم المحل يتحقق منهما المدير قبل الترقية
-    if (limited(ip, 'rreq', 5, 3600000)) return send(res, 429, { error: 'طلبات كثيرة، حاول لاحقاً' });
     const b = await readBody(req); let email = sessEmail(req);
-    if (!email) { const v = await coreEmail(b.provider === 'apple' ? 'apple' : 'google', b.id_token); if (v.err) return send(res, v.err, { error: v.msg }); email = v.email; }
+    if (!email) {
+      if (limited(ip, 'rreq0', 10, 3600000)) return send(res, 429, { error: 'طلبات كثيرة، حاول لاحقاً' });
+      const v = await coreEmail(b.provider === 'apple' ? 'apple' : 'google', b.id_token); if (v.err) return send(res, v.err, { error: v.msg }); email = v.email; }
     const kind = b.kind === 'marketer' ? 'marketer' : 'shop';
     if (kind === 'marketer') { if (db.prepare("SELECT 1 FROM role_requests WHERE email=? AND kind='marketer' AND status='pending'").get(email)) return send(res, 200, { ok: true, pending: true }); db.prepare("INSERT INTO role_requests(email,kind,note,created) VALUES(?,?,?,?)").run(email, 'marketer', clip(b.note, 200), now()); return send(res, 200, { ok: true, pending: true }); }
     if (rolesOf(email).some((x) => x.kind === 'shop' || x.kind === 'admin')) return send(res, 200, { ok: true, already: true });
@@ -626,6 +627,7 @@ async function coreEmail(provider, idToken) {
     if (!cat) return send(res, 400, { error: 'اختر نوع المحل' });
     if (!phone) return send(res, 400, { error: 'اكتب رقم المحل بشكل صحيح، مثل 05xxxxxxxx' });
     if (!inLaban(lat, lng)) return send(res, 400, { error: 'ضع دبوس المحل على الخريطة داخل حي لبن' });
+    if (limited(ip, 'rreq', 5, 3600000)) return send(res, 429, { error: 'طلبات كثيرة، حاول لاحقاً' });
     const dup = db.prepare("SELECT id, owner_email FROM shops WHERE phone=? AND status!='review' LIMIT 1").get(phone);
     if (dup && dup.owner_email && dup.owner_email !== email) return send(res, 409, { error: 'هذا الرقم مرتبط بمحل له حساب آخر. تواصل مع الدعم' });
     db.prepare('INSERT INTO role_requests(email,kind,shop_id,note,created,name,cat,phone,lat,lng) VALUES(?,?,?,?,?,?,?,?,?,?)').run(email, 'shop', dup ? dup.id : null, clip(b.note, 200), now(), name, cat, phone, lat, lng); logAct(email, 'role-request', req, '/role/request', 200);
