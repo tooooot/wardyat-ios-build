@@ -47,13 +47,19 @@ var ORDER=[17,16,45,25,32,43,28,35,41,26];
 function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function load(){return api('GET',B+'/state').then(function(j){D=j;render()}).catch(function(e){$('#main').replaceChildren(h('div',{class:'empty',text:'تعذّر التحميل: '+e.message}))})}
 function ago(t){var m=Math.round((Date.now()-t)/60000);if(m<60)return 'قبل '+Math.max(1,m)+' د';var hh=Math.round(m/60);if(hh<48)return 'قبل '+hh+' س';return 'قبل '+Math.round(hh/24)+' يوم'}
-function fill(tpl,s){var P=s.proposal||{title:'عرض خاص لأهل لبن'};return (tpl||'').split('{name}').join(s.name).split('{me}').join(D.settings.me||'أحد أبناء الحي').split('{offer}').join(P.title).split('{link}').join(s.link).split('{app}').join(appLines()).split('{video}').join(promoUrl(tpl===D.settings.msg_follow?'s4':'s2'))}
+function fill(tpl,s){var P=s.proposal||{title:(s.options&&s.options[0]&&s.options[0].title)||'عرض خاص لأهل لبن'};return (tpl||'').split('{name}').join(s.name).split('{me}').join(D.settings.me||'أحد أبناء الحي').split('{offer}').join(P.title).split('{link}').join(s.link).split('{app}').join(appLines()).split('{video}').join(promoUrl(tpl===D.settings.msg_follow?'s4':'s2'))}
 function appLines(){var L=['🌐 '+(D.settings.app_url||location.origin)];if(D.settings.store_android)L.push('🤖 أندرويد: '+D.settings.store_android);if(D.settings.store_ios)L.push('🍎 آيفون: '+D.settings.store_ios);return L.join('\n')}
 var VN={s1:'الإعلان الغالي',s2:'ست عروض جاهزة',s3:'كم واحد استخدمه',s4:'اللي يمرّ ولا يدخل',s5:'وقت الهدوء',s6:'بلا مصمم'};
-function introSheet(s){var vid='s2',text=fill(D.settings.msg_first,s),m,pv=h('video',{src:promoUrl(vid),controls:true,playsinline:true,preload:'metadata',style:'width:100%;border-radius:14px;background:#000;max-height:34vh'}),chips=h('div',{class:'row',style:'flex-wrap:wrap;gap:6px;margin:8px 0'}),dlA=h('a',{class:'btn big',href:promoUrl(vid)+'?download=1',download:'عروض-حي-لبن.mp4',text:'⬇ ١) نزّل الفيديو'});
-  function draw(){chips.replaceChildren.apply(chips,Object.keys(VN).map(function(k){return h('button',{class:'btn sm '+(k===vid?'':'sec'),style:'min-height:44px',text:VN[k],onclick:function(){vid=k;pv.src=promoUrl(k);dlA.href=promoUrl(k)+'?download=1';draw()}})}))}draw();
-  var share=h('button',{class:'btn sec big',style:'margin-top:8px',text:'أو شاركه مباشرة مع الرسالة',onclick:function(b){var bt=b.currentTarget;bt.disabled=true;bt.textContent='جارٍ التجهيز…';fetchBlob(promoUrl(vid)).then(function(bl){return sharePack([new File([bl],'عروض-حي-لبن.mp4',{type:'video/mp4'})],text)}).then(function(r){if(r==='downloaded'){toast('نُزّل الفيديو، افتح واتساب وأرفقه')}else if(r!=='cancel'){touch(s,'first');m.remove()}}).catch(function(e){toast(e.message||'تعذّرت المشاركة')}).then(function(){bt.disabled=false;bt.textContent='أو شاركه مباشرة مع الرسالة'})}});
-  m=sheet('١) رسالة التعريف — '+s.name,[pv,chips,dlA,share,h('button',{class:'btn big',style:'margin-top:8px',text:'٢) افتح واتساب برقمه (الرسالة جاهزة)',onclick:function(){openWa(s,text,'first').then(function(){m.remove()})}}),h('div',{class:'mute',style:'font-size:13px;margin-top:10px',text:'نزّل الفيديو ثم أرفقه من 📎 في واتساب بعد فتح المحادثة. إن لم يبدأ التنزيل داخل التطبيق افتح هذه اللوحة من متصفح الجوال.'}),h('div',{class:'card',style:'margin:10px 0 0;white-space:pre-wrap;font-size:13px',text:text})])}
+var VK=Object.keys(VN);
+function introSheet(s){var i=s.id%VK.length,text=fill(D.settings.msg_first,s),m,pv=h('video',{src:promoUrl(VK[i]),controls:true,playsinline:true,preload:'metadata',style:'width:100%;border-radius:14px;background:#000;max-height:26vh'}),lab=h('span',{class:'grow mute',style:'font-size:13px'}),
+  dlA=h('a',{class:'btn big',style:'flex:1;min-width:0;justify-content:center',href:'#',download:'عروض-حي-لبن.mp4',text:'⬇ نزّل الفيديو'}),
+  wa=h('button',{class:'btn big',style:'flex:1;min-width:0;background:#1f9d55',text:'📲 افتح الرسالة'});
+  function vurl(dl){return promoUrl(VK[i])+(dl?'?download=1':'')}
+  function sync(){pv.src=vurl();dlA.href=vurl(true);lab.textContent='الفيديو: «'+VN[VK[i]]+'»'}sync();
+  var NAT=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+  dlA.onclick=function(e){if(NAT&&navigator.share){e.preventDefault();fetchBlob(vurl()).then(function(bl){var f=new File([bl],'عروض-حي-لبن.mp4',{type:'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f]});toast('افتح هذه اللوحة من متصفح الجوال لتنزيل الفيديو')}).catch(function(x){if(!x||x.name!=='AbortError')toast('تعذّر التنزيل هنا. افتح اللوحة من متصفح الجوال')})}};
+  wa.onclick=function(){wa.disabled=true;openWa(s,text,'first').then(function(){m.remove();toast('✓ التعريف أُرسل. التالي: الصفحة')})};
+  m=sheet('١) التعريف — '+s.name,[h('div',{class:'row',style:'gap:8px;margin-bottom:8px'},[lab,h('button',{class:'btn sec sm',style:'min-height:44px',text:'فيديو آخر ↻',onclick:function(){i=(i+1)%VK.length;sync()}})]),pv,h('div',{class:'row',style:'gap:10px;margin-top:12px;flex-wrap:nowrap'},[dlA,wa]),h('div',{class:'mute',style:'font-size:13px;margin-top:10px',text:'١) نزّل الفيديو (يُحفظ في الاستوديو). ٢) افتح الرسالة، ثم أرفق الفيديو من 📎 وأرسل. بعدها مباشرة تأتي الصفحة مع العرض المقترح.'}),h('div',{class:'card',style:'margin:10px 0 0;white-space:pre-wrap;font-size:13px',text:text})])}
 function promoUrl(k){return location.origin+'/media/promo/'+k+'.mp4'}
 function msgFor(s){return fill(D.settings.msg,s)}
 function waHref(s,text){return 'https://wa.me/'+(s.phone||'')+'?text='+encodeURIComponent(text)}
@@ -78,8 +84,8 @@ function mtasks(){
   bs.forEach(function(s){var A=acts(s),p=A.p;
     if(p===2&&needsFollow(s))T.push({id:'fu'+s.id,prio:5,shop:s,title:'تابع '+s.name,why:'المرحلة ٣: مضى يومان ولم يعتمد. ذكّره، أو إن وافق أمامك فاعتمد نيابةً عنه.',cta:'أرسل المتابعة',run:A.primary.run,alt:A.sec});
     else if(p===3)T.push({id:'logo'+s.id,prio:6.5,shop:s,title:'أضف شعار '+s.name+' وصورة واجهته',why:'المرحلة ٤: عرضه منشور.',cta:'رفع الشعار والواجهة',run:A.primary.run})});
-  var next=bs.filter(function(s){return progress(s)===1})[0];
-  if(next){var f1=hasKind(next,'first');T.push({id:'page'+next.id,prio:6,shop:next,title:(f1?'أرسل لوحة ':'عرّف ')+next.name+(f1?' (الرسالة ٢ من ٢)':' بعروض (الرسالة ١ من ٢)'),why:f1?'رابط لوحة محله: يستلمها ويرفع شعاره ويختار عرضه ويفعّله.':'رسالة تعريفية بالتطبيق، والفيديو تنزّله وترفقه بنفسك.',cta:f1?'أرسل لوحة المحل':'١) نزّل الفيديو وأرسل التعريف',run:function(){if(f1)openWa(next,fill(D.settings.msg_page,next),'page');else introSheet(next)}})}
+  var next=bs.filter(function(s){return progress(s)===1})[0]||bs.filter(function(s){return progress(s)===0})[0];
+  if(next){var f1=progress(next)===1;T.push({id:'page'+next.id,prio:6,shop:next,title:f1?'أرسل صفحة '+next.name+' (الرسالة ٢ من ٢)':'عرّف '+next.name+' بالتطبيق (الرسالة ١ من ٢)',why:f1?'رابط صفحته مع العرض المقترح. يقدر يعدّله ثم يعتمد.':'تعريف بالتطبيق ومعه الفيديو من الاستوديو. بلا انتظار رد: بعدها مباشرة الصفحة.',cta:f1?'أرسل الصفحة بواتساب':'أرسل التعريف + الفيديو',run:function(){var A2=acts(next);A2.primary.run()}})}
   if(!T.length&&D.stats.shopsWithLive<15)T.push({id:'grow',prio:7,title:'أضف محلات جديدة لقائمتك',why:'الهدف 15–20 محلاً بعروض فعّالة وعندك '+D.stats.shopsWithLive+'.',cta:'إضافة محلات',run:function(){tab='more';sub='add';render()}});
   return T.sort(function(a,b){return a.prio-b.prio})}
 function dotsFor(T){var urgent=T.filter(function(t){return t.prio<=6}).length,batch=T.filter(function(t){return t.shop}).length;return {tasks:urgent,batch:batch}}
@@ -110,14 +116,12 @@ function sendPack(s,btn){
   }).catch(function(e){toast(e.message||'تعذّر التجهيز')}).then(function(){if(btn){btn.disabled=false;btn.textContent=old}})}
 /* ===== الدفعة: زر أساسي واحد لكل محل حسب حالته ===== */
 /* ===== المراحل المتتابعة لكل محل: جهّز الصفحة ← أرسل الرسالة ← بانتظار اعتماده ← الشعار والواجهة ===== */
-var STAGE=['١ جهّز حزمة العروض','٢ أرسل الرسالتين (تعريف ثم اللوحة)','٣ بانتظار اعتماده','٤ الشعار والواجهة'],STAGE_S=['تجهيز','رسالتان','اعتماد','هوية'];
-function progress(s){var p=0;if(s.kit_ready>=6)p=1;if(hasKind(s,'page'))p=Math.max(p,2);if(s.proposal&&s.proposal.approved)p=3;if(p===3&&s.logo&&s.facade)p=4;return p}
+var STAGE=['١ التعريف: رسالة + فيديو','٢ الصفحة مع العرض المقترح','٣ بانتظار اعتماده','٤ الشعار والواجهة'],STAGE_S=['تعريف','الصفحة','اعتماد','هوية'];
+function progress(s){var p=0;if(hasKind(s,'first'))p=1;if(hasKind(s,'page'))p=2;if(s.proposal&&s.proposal.approved)p=3;if(p===3&&s.logo&&s.facade)p=4;return p}
 function acts(s){var p=progress(s),A={p:p};
-  if(p===0){A.primary={t:'١) جهّز حزمة العروض',run:function(b){prepareOne(s,b)}};A.hint='ست بطاقات مصممة بهويته (قالب لكل بطاقة)، تُجهَّز بضغطة.'}
-  else if(p===1){var f1=hasKind(s,'first');
-    A.primary=f1?{t:'٢) أرسل لوحة المحل (الرسالة الثانية)',run:function(){openWa(s,fill(D.settings.msg_page,s),'page')}}:{t:'١) أرسل التعريف + الفيديو',run:function(){introSheet(s)}};
-    A.sec=[f1?{t:'أعد التعريف والفيديو',run:function(){introSheet(s)}}:{t:'تخطَّ التعريف: أرسل اللوحة مباشرة',run:function(){openWa(s,fill(D.settings.msg_page,s),'page')}},{t:'معاينة لوحته',run:function(){window.open(s.link,'_blank')}}];
-    A.hint=f1?'الرسالة الثانية: رابط لوحته. يستلمها ويرفع شعاره ويختار عرضه ويفعّله.':'الرسالة الأولى تعريفية والفيديو ترفقه أنت. ثم الثانية: لوحة المحل.'}
+  function pageStep(){if(!(s.kit_ready>=6)){toast('جارٍ تجهيز صفحته أولاً…');prepareOne(s,null);return}openWa(s,fill(D.settings.msg_page,s),'page')}
+  if(p===0){A.primary={t:'١) أرسل التعريف + الفيديو',run:function(){introSheet(s)}};A.sec=[{t:'تخطَّ التعريف: أرسل الصفحة',run:pageStep}];A.hint='رسالة تعريفية بالتطبيق، والفيديو ترفقه من الاستوديو. بلا روابط ولا عروض.'}
+  else if(p===1){A.primary={t:s.kit_ready>=6?'٢) أرسل الصفحة مع العرض المقترح':'٢) جهّز صفحته ثم أرسلها',run:pageStep};A.sec=[{t:'أعد التعريف والفيديو',run:function(){introSheet(s)}},{t:'معاينة صفحته',run:function(){window.open(s.link,'_blank')}}];A.hint='الرسالة الثانية: رابط صفحته والعرض المقترح، ويعدّله ثم يعتمد.'}
   else if(p===2){A.primary=needsFollow(s)?{t:'٣) تابعه (مضى يومان)',run:function(){openWa(s,fill(D.settings.msg_follow,s),'follow')}}:{t:'أعد إرسال الصفحة',run:function(){openWa(s,fill(D.settings.msg_page,s),'page')},soft:true};A.sec=[{t:'✓ وافق أمامي: اعتمد نيابةً عنهم',run:function(){approveFor(s)}}];A.hint='بانتظار أن يختار عرضه ويعتمده من رابطه.'}
   else if(p===3){A.primary={t:'٤) أضف شعاره وصورة واجهته',run:function(){editShop(s)}};A.hint='العرض منشور. الشعار والواجهة يميّزان المحل عند العملاء.'}
   else{A.done=true;A.hint='مكتمل. استخدام مؤكَّد: '+s.claims_ok}
