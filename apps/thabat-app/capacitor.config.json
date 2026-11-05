@@ -3,14 +3,7 @@
   "appName": "ثبات",
   "webDir": "www",
   "server": {
-    "url": "https://thabat.wardyat.net/app",
-    "errorPath": "offline.html",
-    "allowNavigation": [
-      "thabat.wardyat.net",
-      "ayah.wardyat.net",
-      "kalimati.wardyat.net",
-      "talaqa.wardyat.net"
-    ]
+    "androidScheme": "https"
   },
   "android": {
     "includePlugins": [

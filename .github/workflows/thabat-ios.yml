@@ -23,6 +23,9 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
+      - name: Build bundled www (واجهات ثبات وكلماتي وانطلاقة)
+        working-directory: apps/thabat-app
+        run: python3 ../thabat-server/tools/build_www.py www ../thabat-server/site ../kalimati-server/site ../talaqa-server/site
       - name: Generate iOS project
         working-directory: apps/thabat-app
         run: |

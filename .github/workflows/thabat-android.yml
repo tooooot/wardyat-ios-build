@@ -23,6 +23,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Build bundled www (واجهات ثبات وكلماتي وانطلاقة)
+        working-directory: apps/thabat-app
+        run: python3 ../thabat-server/tools/build_www.py www ../thabat-server/site ../kalimati-server/site ../talaqa-server/site
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Version
