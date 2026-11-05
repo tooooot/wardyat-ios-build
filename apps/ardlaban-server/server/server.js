@@ -377,7 +377,8 @@ function publicState() {
     return s ? { id: o.id, title: o.title, detail: o.detail, ends_at: o.ends_at, created: o.created, claims: o.claims, confirmed: o.confirmed, card: !!o.card, cardw: !!o.cardw, thumb: !!o.thumb, demo: !!o.demo, win: (o.win_from != null || o.win_days) ? { from: o.win_from, to: o.win_to, days: o.win_days ? o.win_days.split(',').map(Number) : null } : null, shop: pubShop(s) } : null;
   }).filter(Boolean);
   const active = new Set(offers.map((o) => o.shop.id));
-  const shops = db.prepare("SELECT * FROM shops WHERE status!='review' AND out_zone=0 ORDER BY name").all().map((s) => ({ ...pubShop(s), has_offer: active.has(s.id), joined: !!s.claimed }));
+  // للعملاء: المحلات التي لها عرض أو انضمّت فقط (بقية المحلات للتسويق في لوحة المدير)
+  const shops = db.prepare("SELECT * FROM shops WHERE status!='review' AND out_zone=0 AND (claimed=1 OR owner_email IS NOT NULL OR id IN (" + ([...active].join(',') || '0') + ")) ORDER BY name").all().map((s) => ({ ...pubShop(s), has_offer: active.has(s.id), joined: !!s.claimed }));
   return { now: t, offers, shops, wa: getSet('wa_cta'), demo: offers.some((o) => o.demo) };
 }
 
