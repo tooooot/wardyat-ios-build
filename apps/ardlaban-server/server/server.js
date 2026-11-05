@@ -103,10 +103,10 @@ fs.mkdirSync(path.join(DATA, 'up'), { recursive: true });
 
 const CATS = ['rest', 'cafe', 'barber', 'clothes', 'market', 'veg', 'service', 'other'];
 const STATUSES = ['new', 'contacted', 'interested', 'active'];
-const DEFAULT_MSG = 'السلام عليكم {name}، معك {me} من «عروض»: منصة مجانية تجمع عروض محلات حي لبن في مكان واحد، يفتحها أهل الحي من الجوال بلا تحميل. جهّزنا لمحلكم صفحة جاهزة، تستلمونها وتنشرون أول عرض بضغطة زر:\n{link}';
-const DEFAULT_BATCH = 'السلام عليكم {name} 👋\nمعك {me} من «عروض»: منصة مجانية تجمع عروض محلات حي لبن، يفتحها أهل الحي من الجوال بلا تحميل.\nجهّزنا لمحلكم صفحة جاهزة وعرضاً مقترحاً باسمكم:\n«{offer}»\nتعدّلونه أو تعتمدونه بضغطة واحدة من هنا: {link}\nوهذا فيديو قصير يشرح الفكرة: {video}\nبلا أي رسوم.';
-const MSG_FIRST = 'السلام عليكم {name} 👋\nمعك {me} من أبناء حي لبن. أعرّفكم بـ«عروض حي لبن»: تطبيق مجاني ينشر عروض محلات الحي لأهل الحي، فيصلكم زبائن من جيرانكم بدل إعلانات المشاهير الغالية.\n\nالتطبيق:\n{app}\n\nمرفق فيديو قصير (15 ثانية) يشرح الفكرة.';
-const MSG_PAGE = '{name}، جهّزنا لمحلكم صفحة خاصة في «عروض حي لبن» وعليها عرض مقترح باسمكم:\n«{offer}»\n\nافتحوا الرابط: تعدّلون العرض أو تختارون غيره من ستة عروض جاهزة، ثم تضغطون «اعتمد» فينزل لأهل الحي:\n{link}\n\nسجّلوا دخولكم بحساب Google أو Apple مرة واحدة ليصير المحل محلكم، ومن الصفحة نفسها ترفعون الشعار وصورة الواجهة.\n(مجاني خلال فترة التجربة)';
+const DEFAULT_MSG = 'السلام عليكم {name}، معك {me} من «عروض»: منصة مجانية تجمع عروض محلات ظهرة لبن في مكان واحد، يفتحها أهل الحي من الجوال بلا تحميل. جهّزنا لمحلكم صفحة جاهزة، تستلمونها وتنشرون أول عرض بضغطة زر:\n{link}';
+const DEFAULT_BATCH = 'السلام عليكم {name} 👋\nمعك {me} من «عروض»: منصة مجانية تجمع عروض محلات ظهرة لبن، يفتحها أهل الحي من الجوال بلا تحميل.\nجهّزنا لمحلكم صفحة جاهزة وعرضاً مقترحاً باسمكم:\n«{offer}»\nتعدّلونه أو تعتمدونه بضغطة واحدة من هنا: {link}\nوهذا فيديو قصير يشرح الفكرة: {video}\nبلا أي رسوم.';
+const MSG_FIRST = 'السلام عليكم {name} 👋\nمعك {me} من أبناء ظهرة لبن. أعرّفكم بـ«عروض ظهرة لبن»: تطبيق مجاني ينشر عروض محلات الحي لأهل الحي، فيصلكم زبائن من جيرانكم بدل إعلانات المشاهير الغالية.\n\nالتطبيق:\n{app}\n\nمرفق فيديو قصير (15 ثانية) يشرح الفكرة.';
+const MSG_PAGE = '{name}، جهّزنا لمحلكم صفحة خاصة في «عروض ظهرة لبن» وعليها عرض مقترح باسمكم:\n«{offer}»\n\nافتحوا الرابط: تعدّلون العرض أو تختارون غيره من ستة عروض جاهزة، ثم تضغطون «اعتمد» فينزل لأهل الحي:\n{link}\n\nسجّلوا دخولكم بحساب Google أو Apple مرة واحدة ليصير المحل محلكم، ومن الصفحة نفسها ترفعون الشعار وصورة الواجهة.\n(مجاني خلال فترة التجربة)';
 const MSG_PACK = 'تفضلوا: بطاقة العرض المقترح باسمكم + فيديو قصير يشرح الفكرة.\nتعتمدونه أو تعدّلونه بضغطة من هنا: {link}\nمجاني خلال فترة التجربة، وبعدها نتفق على شيء بسيط إن رأيتم فائدة.';
 const MSG_FOLLOW = 'السلام عليكم {name}، أذكّركم بعرضكم الجاهز في «عروض»: «{offer}». يكفي أن تضغطوا «اعتمد»: {link}\nوإن لم يناسبكم العرض أخبرونا ونغيّره.';
 // عروض مرتّبة بالأكثر احتمالاً أن يقبلها صاحب المحل (الأولى = الموصى بها). المعيار: كلفة منخفضة عليه، محدود بوقت الركود، لا التزام بأسعار، سهل التنفيذ.
@@ -637,7 +637,7 @@ async function coreEmail(provider, idToken) {
     if (name.length < 2) return send(res, 400, { error: 'اكتب اسم المحل' });
     if (!cat) return send(res, 400, { error: 'اختر نوع المحل' });
     if (!phone) return send(res, 400, { error: 'اكتب رقم المحل بشكل صحيح، مثل 05xxxxxxxx' });
-    if (!inLaban(lat, lng)) return send(res, 400, { error: 'ضع دبوس المحل على الخريطة داخل حي لبن' });
+    if (!inLaban(lat, lng)) return send(res, 400, { error: 'ضع دبوس المحل على الخريطة داخل ظهرة لبن' });
     if (limited(ip, 'rreq', 5, 3600000)) return send(res, 429, { error: 'طلبات كثيرة، حاول لاحقاً' });
     const dup = db.prepare("SELECT id, owner_email FROM shops WHERE phone=? AND status!='review' LIMIT 1").get(phone);
     if (dup && dup.owner_email && dup.owner_email !== email) return send(res, 409, { error: 'هذا الرقم مرتبط بمحل له حساب آخر. تواصل مع الدعم' });
@@ -654,7 +654,7 @@ async function coreEmail(provider, idToken) {
     logAct(em.slice(0, 60) || '?', ok ? 'login' : 'denied', req, '/auth/reviewer', ok ? 200 : 403);
     if (!ok) return send(res, 403, { error: 'بيانات المراجعة غير صحيحة' });
     let sh = db.prepare("SELECT * FROM shops WHERE status='review'").get();
-    if (!sh) { const t0 = now(); db.prepare("INSERT INTO shops(name,cat,address,token,status,claimed,source,note,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)").run('محل تجريبي للمراجعة', 'cafe', 'حي لبن، الرياض', crypto.randomBytes(18).toString('hex'), 'review', 1, 'review', 'حساب المراجعين — لا يظهر للعموم', t0, t0); sh = db.prepare("SELECT * FROM shops WHERE status='review'").get(); }
+    if (!sh) { const t0 = now(); db.prepare("INSERT INTO shops(name,cat,address,token,status,claimed,source,note,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?)").run('محل تجريبي للمراجعة', 'cafe', 'ظهرة لبن، الرياض', crypto.randomBytes(18).toString('hex'), 'review', 1, 'review', 'حساب المراجعين — لا يظهر للعموم', t0, t0); sh = db.prepare("SELECT * FROM shops WHERE status='review'").get(); }
     db.prepare('INSERT INTO accounts(email,provider,created,last) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET last=excluded.last').run(RE, 'reviewer', now(), now());
     return send(res, 200, { ok: true, link: `${BASE}/s/${sh.token}`, name: 'مراجع', role: 'مراجع', email: RE, sess: newSession(RE) });
   }
