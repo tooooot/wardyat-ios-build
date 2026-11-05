@@ -243,7 +243,7 @@ def run_device(p, name, idx):
         step('انطلاقة: العودة إلى ثبات داخل التطبيق (مضيف مسموح)', (pg.url.startswith(WB + '/app') and not back) if BUNDLE else bool(back) and PROD['thabat'] in back[-1])
         # ═══ مراجعة الأب من الرئيسية: تسجيلات كلماتي وانطلاقة تظهر أمام الولد ويؤكدها «موافق» ═══
         try:
-            dctx = br.new_context(viewport={'width': 390, 'height': 900}); dctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{dad}')}}catch(e){{}}")
+            dctx = br.new_context(viewport={'width': 390, 'height': 900}); dctx.add_init_script(INIT); dctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{dad}')}}catch(e){{}}")
             dp = dctx.new_page(); dp.goto((WB if BUNDLE else BT) + '/app'); dp.wait_for_selector('.kidhome .review .rvrow', timeout=30000)
             txt = dp.locator('.kidhome .review').inner_text(); step('الأب: تسجيلات الوحدات تظهر في الرئيسية أمام الولد', 'كلماتي' in txt or 'انطلاقة' in txt)
             dp.locator('.kidhome .review .btn.gold', has_text='استمع').first.click(); dp.wait_for_function("!document.querySelector('.kidhome .stickybar .btn').disabled", timeout=60000)

@@ -213,7 +213,9 @@ async function k0(en){let errs=0,lat=0;st.innerHTML=`<div class="earbtn" id="ear
  if(errs||lat>4500||knownN>=3){await sleep(250);return next()}
  knownN++;mood('cheer');sfx('clap');await say(en,'j');fetch(`/api/k/${T}/answer`,{method:'POST',body:JSON.stringify({en,ok:true,known:true})}).catch(()=>{});
  const g='n'+en;for(let i=steps.length-1;i>ix;i--)if(steps[i].g===g)steps.splice(i,1);skippedW.push(en);
- try{const r=await (await fetch(`/api/k/${T}/newword?skip=${encodeURIComponent(skippedW.join(','))}`)).json();if(r.en&&W[r.en]){steps.splice(ix+1,0,...newSteps(r.en));steps.push(mk('n',s8,r.en))}}catch(e){}
+ st.innerHTML=`<div class="big">👏</div><div class="ar" style="font-size:30px">تعرفها! ننتقل لكلمة جديدة</div>`;await sleep(1300);
+ const planned=(plan.items||[]).filter(i=>i.mode==='new').map(i=>i.en),have=new Set(steps.map(x=>x.g.slice(1)));
+ try{const r=await (await fetch(`/api/k/${T}/newword?skip=${encodeURIComponent([...new Set([...skippedW,...planned])].join(','))}`)).json();if(r.en&&W[r.en]&&!have.has(r.en)){steps.splice(ix+1,0,...newSteps(r.en));steps.push(mk('n',s8,r.en))}}catch(e){}
  next()}
 const picOpts=ws=>shuf(ws).map(o=>`<button class="opt pic" data-e="${o.en}">${inner(o)}</button>`).join('');
 async function placement(){const pool=all().filter(w=>!w.hold&&w.vis&&w.level!=null&&w.level<=4),used=new Set();
