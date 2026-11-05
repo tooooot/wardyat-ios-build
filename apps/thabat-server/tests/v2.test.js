@@ -57,22 +57,18 @@ test('الابن يقبل الدعوة بحسابه ويرى ملفه فقط', a
   assert.equal((await E.j('/api/v2/invites/nope')).r.status, 404);
 });
 
-test('جهاز مشترك: ولدان على حساب واحد وتقدّم كل منهما منفصل', async () => {
+test('حساب الابن لولد واحد فقط (لا دخول على حساب أخٍ) وتقدّم كل ولد منفصل', async () => {
   const dad = await G('dad3'); await E.call(dad, 'POST', '/api/v2/family', { name: 'عائلة الجهاز' });
   const a = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ياسر', age: 11, start: 67 })).j, b = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'هند', age: 9, start: 114 })).j;
   const dev = (await E.signIn('shared-tablet')).session;
-  for (const k of [a, b]) assert.equal((await E.call(dev, 'POST', '/api/v2/invites/' + k.invite.url.split('/i/')[1] + '/claim')).r.status, 200);
-  assert.equal((await E.call(dev, 'GET', '/api/v2/me')).j.profiles.length, 2);
-  const sa = (await E.call(dev, 'GET', '/api/v2/kids/' + a.id + '/state')).j, sb = (await E.call(dev, 'GET', '/api/v2/kids/' + b.id + '/state')).j;
+  assert.equal((await E.call(dev, 'POST', '/api/v2/invites/' + a.invite.url.split('/i/')[1] + '/claim')).r.status, 200);
+  assert.equal((await E.call(dev, 'POST', '/api/v2/invites/' + b.invite.url.split('/i/')[1] + '/claim')).r.status, 409, 'الحساب نفسه لا يربط ولداً ثانياً');
+  assert.equal((await E.call(dev, 'GET', '/api/v2/me')).j.profiles.length, 1);
+  const sa = (await E.call(dev, 'GET', '/api/v2/kids/' + a.id + '/state')).j;
   const r = await E.call(dev, 'POST', '/api/v2/kids/' + a.id + '/result', { kind: 'new', key: sa.next.key, method: 'voice', score: 1, secs: 90 }); assert.equal(r.r.status, 200);
   assert.equal(r.j.memorized, 1);
-  assert.equal((await E.call(dev, 'GET', '/api/v2/kids/' + b.id + '/state')).j.memorized, 0, 'هند لم تتأثر');
-  assert.equal(sb.next.n, 114);
-  // تسجيل على ولد خطأً ثم نقله
-  const wrong = await E.call(dev, 'POST', '/api/v2/kids/' + b.id + '/result', { kind: 'new', key: sb.next.key, method: 'pending', score: 0, secs: 60 });
-  assert.equal(wrong.j.pending.length, 1);
-  const sid = wrong.j.pending[0].sid;
-  assert.equal((await E.call(dev, 'POST', '/api/v2/kids/' + b.id + '/sessions/' + sid + '/move', { toKid: a.id })).r.status, 403, 'النقل للوصيّ فقط');
+  assert.equal((await E.call(dad, 'GET', '/api/v2/kids/' + b.id + '/state')).j.memorized, 0, 'هند لم تتأثر');
+  assert.notEqual((await E.call(dev, 'GET', '/api/v2/kids/' + b.id + '/state')).r.status, 200, 'لا يرى حساب ياسر ولداً آخر');
 });
 
 test('تأكيد الأب للتسميع: لا نقاط قبل التأكيد، ونقل الجلسة بين الأولاد', async () => {
@@ -194,11 +190,11 @@ test('عقد وحدة الكلمة: رمز موقّع قصير العمر، وح
   assert.deepEqual(st.habitsDone, { ayah: false, word: true }, 'حالة كل عادة اليوم');
 });
 
-test('عدد التكرارات لكل ولد: افتراضي 10 ويُحصر بين 3 و10', async () => {
+test('عدد التكرارات لكل ولد: افتراضي 10 ويُحصر بين 1 و10', async () => {
   const dad = await G('dad12'); await E.call(dad, 'POST', '/api/v2/family', { name: 'تكرار' });
   const k = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ت', age: 8 })).j; assert.equal(k.repeats, 10);
   assert.equal((await E.call(dad, 'PUT', '/api/v2/kids/' + k.id, { repeats: 5 })).j.repeats, 5);
-  assert.equal((await E.call(dad, 'PUT', '/api/v2/kids/' + k.id, { repeats: 1 })).j.repeats, 3, 'أدنى 3');
+  assert.equal((await E.call(dad, 'PUT', '/api/v2/kids/' + k.id, { repeats: 0 })).j.repeats, 10, 'صفر = الافتراضي');assert.equal((await E.call(dad, 'PUT', '/api/v2/kids/' + k.id, { repeats: 1 })).j.repeats, 1, 'أدنى 1');
   assert.equal((await E.call(dad, 'PUT', '/api/v2/kids/' + k.id, { repeats: 99 })).j.repeats, 10, 'أقصى 10');
   assert.equal((await E.call(dad, 'GET', '/api/v2/kids/' + k.id + '/state')).j.repeats, 10);
 });

@@ -45,7 +45,7 @@ test('Apple: client_secret بتوقيع ES256 صحيح والدخول عبر for
 
 test('الروابط العميقة والصفحات المطلوبة للمتجرين', async () => {
   const a = (await E.j('/.well-known/apple-app-site-association')).j;
-  assert.deepEqual(a.applinks.details[0].appIDs, ['TEAMPUB123.net.wardyat.thabat']); assert.deepEqual(a.applinks.details[0].components, [{ '/': '/i/*' }], 'روابط الدعوة فقط');
+  assert.deepEqual(a.applinks.details[0].appIDs, ['TEAMPUB123.net.wardyat.thabat']); assert.deepEqual(a.applinks.details[0].components, [{ '/': '/i/*' }, { '/': '/r/*' }], 'روابط الدعوة والتقرير فقط');
   const l = (await E.j('/.well-known/assetlinks.json')).j; assert.equal(l[0].target.package_name, 'net.wardyat.thabat'); assert.deepEqual(l[0].target.sha256_cert_fingerprints, ['AA:BB']);
   for (const p of ['/app', '/privacy', '/delete', '/auth/done', '/i/abc', '/manifest.webmanifest']) assert.equal((await fetch(E.base + p)).status, 200, p);
   for (const p of ['/p/abc', '/k/abc', '/api/parent/x', '/api/kid/x', '/admin/new-family']) assert.notEqual((await fetch(E.base + p)).status, 200, 'أُزيل المسار القديم ' + p);
