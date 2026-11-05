@@ -52,6 +52,18 @@ def check_recordings():   # تسجيل التسميع يُحفظ للأب حتى
     v2 = json.load(g(f'/api/v2/kids/{kid["id"]}', dad)); RES['تسجيلات: «سمعته» تحذف نسخة الخادم'] = v2.get('recordings') == []
     try: g(f'/api/v2/kids/{kid["id"]}/sessions/{sid}/recording', dad); RES['تسجيلات: لا تُجلب بعد الحذف'] = False
     except urllib.error.HTTPError as e: RES['تسجيلات: لا تُجلب بعد الحذف'] = e.code == 404
+def check_pending_confirm():   # تأكيد التسميع المعلّق يعود بنتيجة ويحذف نسخة الخادم (كان معطّلاً بخطأ تعليق)
+    dad = post('/api/auth/test', {'ident': 'dad-pc'})['session']; post('/api/v2/family', {'name': 'ع'}, dad)
+    kid = post('/api/v2/kids', {'name': 'خ', 'age': 7, 'start': 114, 'habits': ['ayah']}, dad); ks = post('/api/auth/test', {'ident': 'kid-pc'})['session']
+    post('/api/v2/invites/' + kid['invite']['url'].split('/i/')[1] + '/claim', {}, ks)
+    st = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kid["id"]}/state', headers={'X-Session': ks}), timeout=20))
+    rid = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kid["id"]}/relay', data=bytes(3000), headers={'Content-Type': 'audio/webm', 'X-Session': ks}), timeout=20))['rid']
+    post(f'/api/v2/kids/{kid["id"]}/result', {'key': st['next']['key'], 'kind': 'new', 'method': 'pending', 'score': 0, 'rec': rid, 'secs': 60, 'diag': {'sr': False, 'err': 'no-speech'}}, ks)
+    v = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kid["id"]}', headers={'X-Session': dad}), timeout=20))
+    try: r = post(f'/api/v2/kids/{kid["id"]}/confirm', {'sid': v['pending'][0]['sid'], 'ok': True}, dad); RES['تأكيد المعلّق: يعود بنتيجة'] = isinstance(r, dict) and r.get('pending') == []
+    except Exception as e: RES['تأكيد المعلّق: يعود بنتيجة'] = False
+    v2 = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kid["id"]}', headers={'X-Session': dad}), timeout=20)); RES['تأكيد المعلّق: يحذف نسخة الخادم'] = v2.get('recordings') == []
+check_pending_confirm()
 check_recordings()
 FSSTUB = """(()=>{const files=JSON.parse(localStorage.getItem('__f')||'{}');window.__files=files;
  const P=window.Capacitor=window.Capacitor||{};P.isNativePlatform=()=>true;P.convertFileSrc=u=>'http://localhost:__PW__/_f/'+u.split('/').pop();

@@ -270,7 +270,8 @@ function mount(ctx) {
       if (sub === 'invite' && m === 'POST') { unlink(k); k.invite = newInvite(); await save(); return send(res, 200, { status: 'invited', url: `${ORIGIN}/i/${k.invite.token}` }); }
       if (sub === 'confirm' && m === 'POST') {
         const s = k.log.find(x => x.id === body.sid && x.status === 'pending'); if (!s) return bad(404, 'غير موجود');
-        s.status = body.ok ? 'ok' : 'rejected'; [s.rec, ...(s.recs || [])].filter(Boolean).forEach(dropRelay); await save();   // قراره = بعد الاستماع: تُحذف نسخة الخادم return send(res, 200, await kidView(k, true));
+        s.status = body.ok ? 'ok' : 'rejected'; [s.rec, ...(s.recs || [])].filter(Boolean).forEach(dropRelay); await save();   // قراره = بعد الاستماع: تُحذف نسخة الخادم
+        return send(res, 200, await kidView(k, true));
       }
       if (sub === 'sessions' && seg[3] && seg[4] === 'recording' && m === 'GET') {   // استماع الأب للتسميع المعلّق
         const s = k.log.find(x => x.id === seg[3]); const ri = Math.max(0, +url.searchParams.get('i') || 0); const r = s && relayOf((s.recs && s.recs[ri]) || (ri === 0 && s.rec) || ''); if (!r) return bad(404, 'لا يوجد تسجيل (انتهت مدته أو لم يُرسل)');
