@@ -102,7 +102,7 @@
     if (typeof u !== 'string') return u;
     if (u.startsWith('/api/') || u === '/api') return origin() + u;
     if (HEAVY.test(u)) return localOf(u) || origin() + u;
-    if (/^\/(privacy|delete|auth\/start)/.test(u)) return origin() + u;
+    if (/^\/(privacy|terms|delete|auth\/start)/.test(u)) return origin() + u;
     return u;
   };
   window.bundleUrl = rewrite;

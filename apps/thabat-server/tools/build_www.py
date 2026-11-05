@@ -20,7 +20,7 @@ def copy(src, dst, skip_dirs=(), skip_names=()):
 
 if os.path.exists(out): shutil.rmtree(out)
 os.makedirs(out)
-copy(AY, out, HEAVY | {'live'}, {'delete.html', 'privacy.html', 'manifest.webmanifest'})
+copy(AY, out, HEAVY | {'live'}, {'delete.html', 'privacy.html', 'terms.html', 'manifest.webmanifest'})
 # كلماتي: الصور وملف الكلمات الاحتياطي؛ الصفحة تُسمّى kalimati.html
 copy(KA, out, HEAVY | {'audio'}, {'index.html', 'audio.html', 'joy.html', 'parent.html'})
 shutil.copy2(os.path.join(KA, 'index.html'), os.path.join(out, 'kalimati.html'))

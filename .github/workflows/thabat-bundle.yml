@@ -35,6 +35,8 @@ jobs:
         if: always() && matrix.group == 'android'
       - run: mkdir -p out && python3 tests/fx_shots.py
         if: always() && matrix.group == 'android'
+      - run: mkdir -p out && python3 tests/store_shots.py
+        if: always() && matrix.group == 'android'
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -44,3 +46,4 @@ jobs:
             apps/thabat-server/out/modules.json
             apps/thabat-server/out/modules/
             apps/thabat-server/out/shots/
+            apps/thabat-server/out/store/
