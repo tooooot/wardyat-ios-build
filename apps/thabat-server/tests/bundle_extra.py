@@ -99,6 +99,20 @@ with sync_playwright() as p:
     RES['مراجعة: يُفعَّل بعد الاستماع'] = True
     pg.locator('.review .stickybar .btn').click(); pg.wait_for_function("!document.querySelector('.review')", timeout=15000)
     RES['مراجعة: التأكيد يُفرغ البطاقة'] = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kv["id"]}', headers={'X-Session': dad3}), timeout=20)).get('recordings') == []
+    # ٤ب) تأكيد ولد لا يمسح استماع الآخر
+    dad4 = post('/api/auth/test', {'ident': 'dad-two'})['session']; post('/api/v2/family', {'name': 'ث'}, dad4)
+    for j, nm in enumerate(['أ', 'ب']):
+        kk = post('/api/v2/kids', {'name': nm, 'age': 9, 'start': 114, 'habits': ['ayah']}, dad4); kt = post('/api/auth/test', {'ident': f'kid-two-{j}'})['session']
+        post('/api/v2/invites/' + kk['invite']['url'].split('/i/')[1] + '/claim', {}, kt); stt = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kk["id"]}/state', headers={'X-Session': kt}), timeout=20))
+        rr = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kk["id"]}/relay', data=bytes(3000), headers={'Content-Type': 'audio/webm', 'X-Session': kt}), timeout=20))['rid']
+        post(f'/api/v2/kids/{kk["id"]}/result', {'key': stt['next']['key'], 'kind': 'new', 'method': 'voice', 'score': 1, 'rec': rr, 'secs': 60}, kt)
+    ctx = br.new_context(viewport={'width': 390, 'height': 900}); ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{dad4}')}}catch(e){{}}")
+    pg = ctx.new_page(); pg.goto(BT + '/app'); pg.wait_for_selector('.kidhome .review', timeout=30000)
+    for b in pg.locator('.kidhome .review .btn.gold', has_text='استمع').all(): b.click(); pg.wait_for_timeout(400)
+    pg.wait_for_function("document.querySelectorAll('.kidhome .stickybar .btn:not([disabled])').length==2", timeout=30000)
+    pg.locator('.kidhome .stickybar .btn:not([disabled])').first.click(); pg.wait_for_timeout(1200)
+    RES['مراجعة: تأكيد الأول يُبقي الثاني جاهزاً'] = pg.locator('.kidhome .stickybar .btn:not([disabled])').count() == 1
+    ctx.close()
     # ٥) حساب الابن لولد واحد
     k2 = post('/api/v2/kids', {'name': 'أخوها', 'age': 8, 'start': 114, 'habits': ['ayah']}, dad3)
     try: post('/api/v2/invites/' + k2['invite']['url'].split('/i/')[1] + '/claim', {}, ks3); RES['حساب الابن: رفض ربطه بولد ثانٍ'] = False

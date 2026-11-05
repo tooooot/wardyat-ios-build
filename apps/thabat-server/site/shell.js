@@ -276,9 +276,10 @@ function reviewBlock(kids) {   // المراجعة السريعة: شغّل ال
   const listRows = items.map(it => { const r = el('div', { class: 'rvrow' }, el('div', { class: 'grow' }, el('b', {}, `${it.k.name} — ${it.kind === 'review' ? 'مراجعة: ' : ''}${it.label}`), el('div', { class: 'mute' }, it.date + (it.pend ? ' · ينتظر قرارك' : ''))),
     it.n ? el('button', { class: 'btn sm ghost', onclick: () => playItem(it) }, '▶') : el('span', { class: 'mute' }, 'بلا تسجيل'),
     it.pend ? [it.n ? '' : el('button', { class: 'btn sm', onclick: () => confirmSession(it.k, { sid: it.sid }, true) }, '✓ صح'), el('button', { class: 'btn sm ghost', onclick: () => confirmSession(it.k, { sid: it.sid }, false) }, '↻ يعيد')] : ''); rows.set(it, r); return r; });
-  bar.onclick = async () => { bar.disabled = true; try { for (const it of need) await api(it.pend ? `v2/kids/${it.k.id}/confirm` : `v2/kids/${it.k.id}/sessions/${it.sid}/heard`, 'POST', it.pend ? { sid: it.sid, ok: true } : {}); toast('تم'); route(); } catch (e) { toast(errMsg(e)); bar.disabled = false; } };
+  bar.onclick = async () => { bar.disabled = true; try { for (const it of need) await api(it.pend ? `v2/kids/${it.k.id}/confirm` : `v2/kids/${it.k.id}/sessions/${it.sid}/heard`, 'POST', it.pend ? { sid: it.sid, ok: true } : {}); toast('تم'); blockEl.replaceWith(el('div', { class: 'chip ok glnone' }, ic('check', ''), 'تم التأكيد')); } catch (e) { toast(errMsg(e)); bar.disabled = false; } };
   refresh();
-  return el('div', { class: 'review' }, items.some(x => x.n) ? playAll : '', now, audio, ...listRows, need.length ? el('div', { class: 'stickybar' }, bar) : '');
+  const blockEl = el('div', { class: 'review' }, items.some(x => x.n) ? playAll : '', now, audio, ...listRows, need.length ? el('div', { class: 'stickybar' }, bar) : '');
+  return blockEl;
 }
 const HLAB = { ayah: 'آية', word: 'كلمات', read: 'قراءة', read_en: 'قراءة EN' };
 function kidHome(k, i, hs, hDone) {   // بطاقة واحدة لكل ولد: حالته، ثم «▶ استمع» و«✓ موافق» أمامه مباشرة
