@@ -44,7 +44,7 @@ with sync_playwright() as p:
         bt = pg.locator('.kidhome .stickybar .btn:not([disabled])')
         if not bt.count(): break
         bt.first.click(); pg.wait_for_timeout(2500)
-    pg.wait_for_timeout(1500); shot('5_after')
+    pg.wait_for_function("document.querySelectorAll('.kidhome .review').length===0", timeout=20000); pg.wait_for_timeout(800); shot('5_after')
     left = get('/api/v2/family', dad)['kids']; print(json.dumps({k['name']: len(k.get('recordings', [])) for k in left}, ensure_ascii=False))
     br.close()
 srv.terminate(); print('SHOTS', sorted(os.listdir(OUT)))
