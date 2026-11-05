@@ -57,9 +57,9 @@ function snapshot(reason) {
   } catch (e) { console.error('snapshot failed', e); }
 }
 
-// ───────── نسخ التسجيل المؤقتة: الاحتفاظ الطويل على جهاز الولد؛ هنا فقط ما ينتظر تأكيد الأب (يُحذف بعد قراره أو بعد 72 ساعة) ─────────
+// ───────── نسخ تسجيل التسميع للأب: تُحفظ هنا حتى يؤكد الأب استماعه أو 14 يوماً أيهما أقرب (قرار المالك 2026-11-05) ─────────
 const RELAY_DIR = path.join(DATA_DIR, 'relay'); fs.mkdirSync(RELAY_DIR, { recursive: true });
-const RELAY_TTL = +process.env.RELAY_TTL_MS || 72 * 3600e3;
+const RELAY_TTL = +process.env.RELAY_TTL_MS || 14 * 24 * 3600e3;
 db.relays = db.relays || [];
 const relayOf = id => db.relays.find(r => r.id === id);
 function dropRelay(id) {
@@ -203,11 +203,11 @@ async function submitResult(k, body) {
         if (body.method === 'voice') { if (score < st.threshold) return { err: [400, 'low'] }; status = 'ok'; }
         else if (body.method === 'pending') status = 'pending';
         else return { err: [400, 'طريقة غير صحيحة'] };
-        k.log.push({ id: rid(6), date: t, key: body.key, kind: 'new', score, method: body.method, status, secs, ...(diag ? { diag } : {}), ...(rec && status === 'pending' ? { rec, ...(recs.length > 1 ? { recs } : {}) } : {}) });
+        k.log.push({ id: rid(6), date: t, key: body.key, kind: 'new', score, method: body.method, status, secs, ...(diag ? { diag } : {}), ...(rec ? { rec, ...(recs.length > 1 ? { recs } : {}) } : {}) });
       } else if (body.kind === 'review') {
         if (!st.reviews.some(u => u.key === body.key)) return { err: [409, 'ليست مراجعة اليوم'] };
         const fail = body.method === 'voice' && score < st.threshold;
-        k.log.push({ id: rid(6), date: t, key: body.key, kind: 'review', score, method: body.method === 'voice' ? 'voice' : 'self', status: 'ok', fail, secs });
+        k.log.push({ id: rid(6), date: t, key: body.key, kind: 'review', score, method: body.method === 'voice' ? 'voice' : 'self', status: 'ok', fail, secs, ...(rec ? { rec, ...(recs.length > 1 ? { recs } : {}) } : {}) });
       } else return { err: [400, 'نوع غير صحيح'] };
   await save();
   return { ok: true };

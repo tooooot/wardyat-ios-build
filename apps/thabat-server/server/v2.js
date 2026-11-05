@@ -81,6 +81,7 @@ function mount(ctx) {
     const plan = P.cleanPlan(k.plan || {}), done = habitDone(k), recent = [];
     for (let i = 6; i >= 0; i--) { const d = P.addDays(today(), -i); recent.push({ date: d, pts: P.dayScore(d, habits, plan, done) }); }   // آخر 7 أيام بغضّ النظر عن حدود الدورة
     const v = { ...kidState(k), habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: P.summary(k, today(), habits, done), recent };
+    if (withInvite) v.recordings = (k.log || []).filter(s => (s.rec && relayOf(s.rec)) || (s.recs || []).some(relayOf)).slice(-40).reverse().map(s => { let l = s.key; try { const u = unitOf(s.key); l = `${u.name} ${u.i}`; } catch (_) {} return { sid: s.id, date: s.date, label: l, kind: s.kind, status: s.status, n: (s.recs && s.recs.filter(relayOf).length) || 1 }; });
     if (withInvite) { v.invite = { status: inviteStatus(k), url: k.invite ? `${ORIGIN}/i/${k.invite.token}` : null }; }
     return v;
   }
@@ -134,7 +135,7 @@ function mount(ctx) {
       const buf = await readRaw(req, 2e6); if (!buf || !buf.length) return send(res, 413, { error: 'التسجيل كبير أو فارغ' });
       const id = rid(12); fs.writeFileSync(path.join(RELAY_DIR, id + '.bin'), buf);
       db.relays.push({ id, kidId: hit.k.id, mime: ct, t: Date.now(), bytes: buf.length });
-      const mine = db.relays.filter(r => r.kidId === hit.k.id); while (mine.length > 10) dropRelay(mine.shift().id);
+      const mine = db.relays.filter(r => r.kidId === hit.k.id); while (mine.length > 80) dropRelay(mine.shift().id);
       await save(); return send(res, 200, { rid: id });
     }
     const body = m === 'GET' || m === 'DELETE' && !(req.headers['content-length'] > 0) ? {} : await readBody(req);
@@ -268,11 +269,15 @@ function mount(ctx) {
       if (sub === 'invite' && m === 'POST') { unlink(k); k.invite = newInvite(); await save(); return send(res, 200, { status: 'invited', url: `${ORIGIN}/i/${k.invite.token}` }); }
       if (sub === 'confirm' && m === 'POST') {
         const s = k.log.find(x => x.id === body.sid && x.status === 'pending'); if (!s) return bad(404, 'غير موجود');
-        s.status = body.ok ? 'ok' : 'rejected'; [s.rec, ...(s.recs || [])].filter(Boolean).forEach(dropRelay); await save(); return send(res, 200, await kidView(k, true));
+        s.status = body.ok ? 'ok' : 'rejected'; [s.rec, ...(s.recs || [])].filter(Boolean).forEach(dropRelay); await save();   // قراره = بعد الاستماع: تُحذف نسخة الخادم return send(res, 200, await kidView(k, true));
       }
       if (sub === 'sessions' && seg[3] && seg[4] === 'recording' && m === 'GET') {   // استماع الأب للتسميع المعلّق
         const s = k.log.find(x => x.id === seg[3]); const ri = Math.max(0, +url.searchParams.get('i') || 0); const r = s && relayOf((s.recs && s.recs[ri]) || (ri === 0 && s.rec) || ''); if (!r) return bad(404, 'لا يوجد تسجيل (انتهت مدته أو لم يُرسل)');
         try { const buf = fs.readFileSync(path.join(RELAY_DIR, r.id + '.bin')); res.writeHead(200, { 'Content-Type': r.mime, 'Content-Length': buf.length, 'Cache-Control': 'no-store' }); return res.end(buf); } catch (_) { return bad(404, 'لا يوجد تسجيل'); }
+      }
+      if (sub === 'sessions' && seg[3] && seg[4] === 'heard' && m === 'POST') {   // الأب سمع التسجيل: تُحذف نسخة الخادم
+        const s = k.log.find(x => x.id === seg[3]); if (!s) return bad(404, 'غير موجود');
+        [s.rec, ...(s.recs || [])].filter(Boolean).forEach(dropRelay); await save(); return send(res, 200, await kidView(k, true));
       }
       if (sub === 'sessions' && seg[3] && seg[4] === 'move' && m === 'POST') {   // نقل جلسة إلى ولد آخر
         const to = f.kids.find(x => x.id === body.toKid); const i = k.log.findIndex(x => x.id === seg[3]);

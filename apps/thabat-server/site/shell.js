@@ -222,12 +222,28 @@ function pendingBox(k) {
       FAM && FAM.kids.length > 1 ? moveRow(k, p) : '',
       el('div', { class: 'row' }, el('button', { class: 'btn sm', onclick: () => confirmSession(k, p, true) }, 'سمعتُه وصحّ'), el('button', { class: 'btn sm ghost', onclick: () => confirmSession(k, p, false) }, 'لم أسمعه / يعيد'))); }));
 }
+const listenRows = (k, rs) => rs.map(r => { const slot = el('div'); return el('div', { style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+  el('div', { class: 'row sb' }, el('b', {}, `${r.kind === 'review' ? 'مراجعة: ' : ''}${r.label}`), el('span', { class: 'mute' }, r.date)),
+  el('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;margin-top:6px' }, Array.from({ length: r.n || 1 }, (_, i) => el('button', { class: 'btn sm ghost', onclick: () => playRec(k, { sid: r.sid, label: r.label, date: r.date }, slot, i) }, r.n > 1 ? `▶ المقطع ${i + 1}` : '▶ استمع')),
+    el('button', { class: 'btn sm', onclick: async () => { try { await api(`v2/kids/${k.id}/sessions/${r.sid}/heard`, 'POST', {}); toast('تم، حُذفت نسخة الخادم'); route(); } catch (e) { toast(errMsg(e)); } } }, '✓ سمعته')), slot); });
+function listenBox(k) {   // تسجيلات سليمة بانتظار استماع الأب: استمع ثم «سمعته» فتُحذف من الخادم
+  const rs = (k.recordings || []).filter(r => !(k.pending || []).some(p => p.sid === r.sid));
+  if (!rs.length) return null;
+  return el('div', { class: 'card' }, el('h2', {}, `بانتظار استماعك — ${k.name}`), el('p', { class: 'note' }, 'اضغط ▶ للاستماع ثم «✓ سمعته». تبقى نسخة على جهازك 14 يوماً.'), ...listenRows(k, rs));
+}
+function recordingsCard(k) {   // صفحة الولد: ما لم يُسمَع بعد + ما حُفظ على جهاز الأب
+  const box = el('div', { class: 'card' }, el('h2', {}, 'التسجيلات')), b = listenBox(k);
+  if (b) box.append(...Array.from(b.children).slice(1)); else box.append(el('p', { class: 'mute' }, 'لا يوجد تسجيل بانتظار استماعك. تظهر هنا تسجيلات التسميع الجديدة.'));
+  if (typeof Rec !== 'undefined' && Rec.supported()) Rec.list('p:' + k.id).then(list => { if (!list.length) return; box.append(el('h3', { style: 'margin-top:12px' }, 'محفوظ على جهازك'), ...list.map(r => { const row = el('div', { class: 'kidmini' }, el('div', { class: 'grow' }, el('b', {}, r.label), el('div', { class: 'mute' }, r.date)),
+    el('button', { class: 'btn sm ghost', onclick: () => row.after(el('audio', { controls: true, autoplay: true, src: URL.createObjectURL(r.blob), style: 'width:100%' })) }, '▶'), el('button', { class: 'btn sm danger', onclick: async () => { await Rec.remove(r.id); row.remove(); } }, 'حذف')); return row; })); }).catch(() => {});
+  return box;
+}
 function moveRow(k, p) {   // سُجّل التسميع على ولد خطأً: انقله إلى أخيه
   const sel = el('select', { 'aria-label': 'نقل إلى', style: 'min-height:40px;margin:0;flex:1' }, FAM.kids.filter(x => x.id !== k.id).map(x => el('option', { value: x.id }, x.name)));
   return el('div', { class: 'row', style: 'margin:6px 0' }, el('span', { class: 'mute' }, 'ليس ولدك هذا؟'), sel, el('button', { class: 'btn sm ghost', onclick: async () => { try { await api(`v2/kids/${k.id}/sessions/${p.sid}/move`, 'POST', { toKid: sel.value }); toast('نُقل التسميع'); route(); } catch (e) { toast(errMsg(e)); } } }, 'نقل'));
 }
 async function playRec(k, p, slot, i = 0) {   // يجلب التسجيل المؤقت بجلسة الأب ويشغّله
-  try { const r = await fetch(`/api/v2/kids/${k.id}/sessions/${p.sid}/recording?i=${i}`, { headers: { 'X-Session': ls.get('ayah_session') || '' } }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'لا يوجد تسجيل'); const b = await r.blob(); slot.replaceChildren(el('audio', { controls: true, autoplay: true, src: URL.createObjectURL(b), style: 'width:100%;margin-top:6px' })); } catch (e) { toast(errMsg(e)); }
+  try { const r = await fetch(`/api/v2/kids/${k.id}/sessions/${p.sid}/recording?i=${i}`, { headers: { 'X-Session': ls.get('ayah_session') || '' } }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'لا يوجد تسجيل'); const b = await r.blob(); try { if (typeof Rec !== 'undefined' && p.sid) await Rec.save({ id: `par_${p.sid}_${i}`, kidId: 'p:' + k.id, label: (p.label || 'تسميع') + (i ? ` — المقطع ${i + 1}` : ''), date: p.date || '', kind: 'parent', t: Date.now(), mime: b.type }, b); } catch (_) {} slot.replaceChildren(el('audio', { controls: true, autoplay: true, src: URL.createObjectURL(b), style: 'width:100%;margin-top:6px' })); } catch (e) { toast(errMsg(e)); }
 }
 async function confirmSession(k, p, ok) { try { await api(`v2/kids/${k.id}/confirm`, 'POST', { sid: p.sid, ok }); toast(ok ? 'تم التأكيد' : 'طُلبت الإعادة'); route(); } catch (e) { toast(errMsg(e)); } }
 const todayAr = () => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); } catch (_) { return ''; } };
@@ -249,7 +265,7 @@ function homeTab() {
     const allDone = k => hDone(k).length === hs(k).length, done = f.kids.filter(allDone).length;
     return el('div', {}, el('div', { class: 'hero' }, el('div', { class: 'ringwrap' }, ring(done, f.kids.length, `${done}/${f.kids.length}`), el('div', {}, el('div', { class: 'mute' }, todayAr()), el('h1', { style: 'margin:2px 0' }, f.family.name), el('div', { class: 'mute' }, done === f.kids.length ? 'أنجز الجميع اليوم، ما شاء الله' : 'أنجزوا عاداتهم اليوم')))),
       glanceCard(f, hs, hDone, allDone),
-      ...(checklistCard(f) ? [checklistCard(f)] : []), ...f.kids.map(pendingBox).filter(Boolean), ...f.kids.map((k, i) => kidCard(k, i, () => go('kid/' + k.id))));
+      ...(checklistCard(f) ? [checklistCard(f)] : []), ...f.kids.map(pendingBox).filter(Boolean), ...f.kids.map(listenBox).filter(Boolean), ...f.kids.map((k, i) => kidCard(k, i, () => go('kid/' + k.id))));
   });
 }
 function kidsTab() {
@@ -362,7 +378,7 @@ function kidDetail(id) {
     const edit = el('div', { class: 'card' }, el('h2', {}, 'البيانات والعادات'), skeleton(1));
     kidForm(k).then(form => edit.replaceChildren(el('h2', {}, 'البيانات والعادات'), ...form)).catch(() => edit.replaceChildren(errorBox(() => kidDetail(id))));
     return el('div', {}, el('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(k.name, idx, 56), el('div', { class: 'grow' }, el('h1', { style: 'margin:0' }, k.name), statusChip(k))),
-      ...(pendingBox(k) ? [pendingBox(k)] : []), inv,
+      ...(pendingBox(k) ? [pendingBox(k)] : []), recordingsCard(k), inv,
       el('div', { class: 'card' }, el('h2', {}, 'المكافأة والنقاط'), el('p', { class: 'mute' }, 'كل يوم كامل = 100 نقطة. التطبيق لا يدفع؛ أنت تسلّم المكافأة.'), rw.node, el('button', { class: 'btn', onclick: async () => { try { await rw.save(); } catch (e) { toast(errMsg(e)); } } }, 'حفظ المكافأة')),
       skillsCard(k),
       levelCard(k),

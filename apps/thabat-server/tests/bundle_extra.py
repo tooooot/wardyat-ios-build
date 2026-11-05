@@ -36,6 +36,23 @@ def post(path, body, sess=None):
     h = {'Content-Type': 'application/json'}; sess and h.update({'X-Session': sess})
     return json.load(urllib.request.urlopen(urllib.request.Request(BT + path, data=json.dumps(body).encode(), headers=h), timeout=20))
 RES = {}
+def check_recordings():   # تسجيل التسميع يُحفظ للأب حتى لو تحقق التطبيق بالصوت (14 يوماً)
+    dad = post('/api/auth/test', {'ident': 'dad-rec'})['session']; post('/api/v2/family', {'name': 'ع'}, dad)
+    kid = post('/api/v2/kids', {'name': 'ريم', 'age': 9, 'start': 114, 'habits': ['ayah']}, dad); ks = post('/api/auth/test', {'ident': 'kid-rec'})['session']
+    post('/api/v2/invites/' + kid['invite']['url'].split('/i/')[1] + '/claim', {}, ks)
+    g = lambda path, sess: urllib.request.urlopen(urllib.request.Request(BT + path, headers={'X-Session': sess}), timeout=20)
+    st = json.load(g(f'/api/v2/kids/{kid["id"]}/state', ks))
+    rq = urllib.request.Request(BT + f'/api/v2/kids/{kid["id"]}/relay', data=bytes(3000), headers={'Content-Type': 'audio/webm', 'X-Session': ks}); rid = json.load(urllib.request.urlopen(rq, timeout=20))['rid']
+    post(f'/api/v2/kids/{kid["id"]}/result', {'key': st['next']['key'], 'kind': 'new', 'method': 'voice', 'score': 1, 'rec': rid, 'secs': 60}, ks)
+    v = json.load(g(f'/api/v2/kids/{kid["id"]}', dad)); rs = v.get('recordings', [])
+    RES['تسجيلات: الجلسة المقبولة بالصوت تظهر للأب'] = len(rs) == 1 and rs[0]['status'] == 'ok'
+    try: r = g(f'/api/v2/kids/{kid["id"]}/sessions/{rs[0]["sid"]}/recording', dad); RES['تسجيلات: الأب يسمعها (حجم>0)'] = r.status == 200 and len(r.read()) == 3000
+    except Exception as e: RES['تسجيلات: الأب يسمعها (حجم>0)'] = False
+    sid = rs[0]['sid']; post(f'/api/v2/kids/{kid["id"]}/sessions/{sid}/heard', {}, dad)
+    v2 = json.load(g(f'/api/v2/kids/{kid["id"]}', dad)); RES['تسجيلات: «سمعته» تحذف نسخة الخادم'] = v2.get('recordings') == []
+    try: g(f'/api/v2/kids/{kid["id"]}/sessions/{sid}/recording', dad); RES['تسجيلات: لا تُجلب بعد الحذف'] = False
+    except urllib.error.HTTPError as e: RES['تسجيلات: لا تُجلب بعد الحذف'] = e.code == 404
+check_recordings()
 FSSTUB = """(()=>{const files=JSON.parse(localStorage.getItem('__f')||'{}');window.__files=files;
  const P=window.Capacitor=window.Capacitor||{};P.isNativePlatform=()=>true;P.convertFileSrc=u=>'http://localhost:__PW__/_f/'+u.split('/').pop();
  P.Plugins={Filesystem:{mkdir:async()=>{},readdir:async()=>({files:Object.keys(files).map(n=>({name:n}))}),getUri:async o=>({uri:'file:///data/'+o.path}),rmdir:async()=>{},writeFile:async o=>{(window.__wp=window.__wp||[]).push(o.path);files[o.path.split('/').pop()]=o.data.length;localStorage.setItem('__f',JSON.stringify(files))}}};
