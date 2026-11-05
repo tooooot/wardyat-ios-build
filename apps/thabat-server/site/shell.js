@@ -247,6 +247,39 @@ async function playRec(k, p, slot, i = 0) {   // يجلب التسجيل الم�
 }
 async function confirmSession(k, p, ok) { try { await api(`v2/kids/${k.id}/confirm`, 'POST', { sid: p.sid, ok }); toast(ok ? 'تم التأكيد' : 'طُلبت الإعادة'); route(); } catch (e) { toast(errMsg(e)); } }
 const todayAr = () => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); } catch (_) { return ''; } };
+async function fetchRec(k, sid, i) {   // يجلب تسجيلاً بجلسة الأب، ويحفظ نسخة على جهازه 14 يوماً
+  const r = await fetch(`/api/v2/kids/${k.id}/sessions/${sid}/recording?i=${i}`, { headers: { 'X-Session': ls.get('ayah_session') || '' } });
+  if (!r.ok) throw new Error('لا يوجد تسجيل'); return r.blob();
+}
+function reviewCard(f) {   // المراجعة السريعة: شغّل الكل ← يستمع الأب ← «سمعت الكل» بضغطة واحدة؛ التسميع المعلّق بقرار صح/يعيد
+  const items = [];
+  f.kids.forEach(k => {
+    (k.pending || []).forEach(p => items.push({ k, sid: p.sid, label: p.label, date: p.date, n: p.nRec || (p.hasRec ? 1 : 0), pend: true }));
+    (k.recordings || []).filter(r => !(k.pending || []).some(p => p.sid === r.sid)).forEach(r => items.push({ k, sid: r.sid, label: r.label, date: r.date, n: r.n || 1, pend: false, kind: r.kind }));
+  });
+  if (!items.length) return null;
+  const heard = new Set(), audio = el('audio', { controls: true, style: 'width:100%;margin-top:8px', hidden: true }), now = el('div', { class: 'mute', style: 'margin-top:6px;min-height:1.3em' });
+  const rows = new Map(), plain = items.filter(x => !x.pend);
+  const bar = el('button', { class: 'btn', disabled: true }, `✓ سمعت الكل (${plain.length})`);
+  const refresh = () => { rows.forEach((r, it) => r.classList.toggle('heard', heard.has(it.sid))); const all = plain.length && plain.every(x => heard.has(x.sid)); bar.disabled = !all; bar.classList.toggle('gold', !!all); };
+  const playItem = async it => {
+    for (let i = 0; i < Math.max(1, it.n); i++) {
+      if (!it.n) break; now.textContent = `الآن: ${it.k.name} — ${it.label}${it.n > 1 ? ` (${i + 1}/${it.n})` : ''}`;
+      let b; try { b = await fetchRec(it.k, it.sid, i); } catch (e) { toast(`تعذّر: ${it.k.name} ${it.label}`); continue; }
+      try { if (typeof Rec !== 'undefined') await Rec.save({ id: `par_${it.sid}_${i}`, kidId: 'p:' + it.k.id, label: it.label + (i ? ` — المقطع ${i + 1}` : ''), date: it.date || '', kind: 'parent', t: Date.now(), mime: b.type }, b); } catch (_) {}
+      audio.hidden = false; audio.src = URL.createObjectURL(b);
+      await new Promise(done => { audio.onended = done; audio.onerror = () => { toast(`تعذّر تشغيل ${it.k.name} ${it.label}`); done(); }; audio.play().catch(() => done()); });
+    }
+    heard.add(it.sid); refresh();
+  };
+  const playAll = el('button', { class: 'btn gold', onclick: async () => { playAll.disabled = true; for (const it of items) if (it.n) await playItem(it); now.textContent = 'انتهى الاستماع.'; playAll.disabled = false; } }, items.some(x => x.n) ? `▶ شغّل الكل (${items.filter(x => x.n).length})` : '');
+  const listRows = items.map(it => { const r = el('div', { class: 'rvrow' }, el('div', { class: 'grow' }, el('b', {}, `${it.k.name} — ${it.kind === 'review' ? 'مراجعة: ' : ''}${it.label}`), el('div', { class: 'mute' }, it.date + (it.pend ? ' · ينتظر قرارك' : ''))),
+    it.n ? el('button', { class: 'btn sm ghost', onclick: () => playItem(it) }, '▶') : el('span', { class: 'mute' }, 'بلا تسجيل'),
+    it.pend ? [el('button', { class: 'btn sm', onclick: () => confirmSession(it.k, { sid: it.sid }, true) }, '✓ صح'), el('button', { class: 'btn sm ghost', onclick: () => confirmSession(it.k, { sid: it.sid }, false) }, '↻ يعيد')] : ''); rows.set(it, r); return r; });
+  bar.onclick = async () => { bar.disabled = true; try { for (const it of plain) await api(`v2/kids/${it.k.id}/sessions/${it.sid}/heard`, 'POST', {}); toast('تم تأكيد الكل'); route(); } catch (e) { toast(errMsg(e)); bar.disabled = false; } };
+  refresh();
+  return el('div', { class: 'card review' }, el('h2', {}, 'المراجعة السريعة'), plain.length || items.some(x => x.n) ? playAll : '', now, audio, ...listRows, plain.length ? el('div', { class: 'stickybar' }, bar) : '');
+}
 const HLAB = { ayah: 'آية', word: 'كلمات', read: 'قراءة', read_en: 'قراءة EN' };
 function glanceCard(f, hs, hDone, allDone) {   // نظرة واحدة: من أنجز ومن لم ينجز، وبأي عادة
   const rows = f.kids.map((k, i) => {
@@ -263,9 +296,10 @@ function homeTab() {
     if (!f.kids.length) return empty('seed', 'أضف ولدك الأول', 'أكمل رحلة الإعداد لتبدأ العادات.', el('button', { class: 'btn', onclick: () => { ls.set('ayah_j', '1'); route(); } }, 'إكمال الإعداد'));
     const hs = k => (k.habits && k.habits.length ? k.habits : ['ayah']), hDone = k => hs(k).filter(h => (k.habitsDone || {})[h] || (h === 'ayah' && k.newToday));
     const allDone = k => hDone(k).length === hs(k).length, done = f.kids.filter(allDone).length;
+    const RV = reviewCard(f);
     return el('div', {}, el('div', { class: 'hero' }, el('div', { class: 'ringwrap' }, ring(done, f.kids.length, `${done}/${f.kids.length}`), el('div', {}, el('div', { class: 'mute' }, todayAr()), el('h1', { style: 'margin:2px 0' }, f.family.name), el('div', { class: 'mute' }, done === f.kids.length ? 'أنجز الجميع اليوم، ما شاء الله' : 'أنجزوا عاداتهم اليوم')))),
       glanceCard(f, hs, hDone, allDone),
-      ...(checklistCard(f) ? [checklistCard(f)] : []), ...f.kids.map(pendingBox).filter(Boolean), ...f.kids.map(listenBox).filter(Boolean), ...f.kids.map((k, i) => kidCard(k, i, () => go('kid/' + k.id))));
+      ...(checklistCard(f) ? [checklistCard(f)] : []), ...(RV ? [RV] : []), ...f.kids.map((k, i) => kidCard(k, i, () => go('kid/' + k.id))));
   });
 }
 function kidsTab() {
@@ -393,15 +427,10 @@ function newKid() { ls.set('ayah_j', '1'); jKids(); }
 
 // ───── الابن ─────
 const STABS = [['today', 'اليوم', 'today'], ['achv', 'إنجازي', 'star'], ['me', 'البروفايل', 'user']];
-const curKid = () => { const id = ss.get('ayah_pick'); return ME.profiles.find(p => p.kidId === id) || (ME.profiles.length === 1 ? ME.profiles[0] : null); };
-const unpick = () => { try { sessionStorage.removeItem('ayah_pick'); } catch (_) {} };
-function picker() {
-  mount([el('h1', {}, 'من يتعلم الآن؟'), el('p', { class: 'lead' }, 'اختر اسمك ليُسجَّل تقدّمك في ملفك.'), el('div', { class: 'pick' }, ME.profiles.map((p, i) => el('div', { class: 'card tap', onclick: () => { ss.set('ayah_pick', p.kidId); if (here() === 'today' || here() === '') route(); else go('today'); } }, avatar(p.name, i), el('h2', {}, p.name)))),
-    el('button', { class: 'link', onclick: () => go('settings') }, 'الإعدادات')], true);
-}
+const curKid = () => ME.profiles[0] || null;   // حساب الابن = ملف واحد؛ لا تبديل بين الإخوة
 function studentShell(tab, title, build) {
-  const p = curKid(); if (!p) return picker();
-  const act = ME.profiles.length > 1 ? el('button', { class: 'chip', onclick: () => { unpick(); picker(); } }, 'تبديل ↔') : '';
+  const p = curKid(); if (!p) return mount([empty('mail', 'لا يوجد ملف مرتبط', 'افتح رابط الدعوة الذي أرسله لك أبوك.')], true);
+  const act = '';
   mount([header(title, { actions: act }), skeleton(3)]);
   api(`v2/kids/${p.kidId}/state`).then(s => { KS = s; root.replaceChildren(el('div', { class: 'screen' }, header(title, { actions: act }), build(s, p)), tabbar(STABS, tab)); window.scrollTo(0, 0); })
     .catch(e => { if (e.status === 401) { ls.del('ayah_session'); return boot(); } root.replaceChildren(el('div', { class: 'screen' }, header(title), errorBox(() => studentShell(tab, title, build))), tabbar(STABS, tab)); });
@@ -470,7 +499,6 @@ function achvTab() {
 }
 function meTab() {
   studentShell('me', 'البروفايل', (s, p) => el('div', {}, el('div', { class: 'hero', style: 'text-align:center' }, el('div', { class: 'avatar av0', style: 'margin:0 auto 10px;width:70px;height:70px;font-size:2rem;background:#ffffff26' }, initial(s.name)), el('h1', {}, s.name), el('div', { class: 'mute' }, `عائلة ${p.family}`)),
-    ME.profiles.length > 1 ? el('button', { class: 'btn ghost', onclick: () => { unpick(); picker(); } }, 'تبديل الولد') : '',
     window.NATIVE ? reminderCard() : '', el('button', { class: 'btn ghost', onclick: () => go('settings') }, ic('gear'), 'الإعدادات')));
 }
 
@@ -517,7 +545,6 @@ function route() {
   if (ob === 'invite') return iAmKid();
   if (ME.account.role === 'guardian') return guardianRoute();
   if (here() === 'settings') return settingsScreen();
-  if (!curKid()) return picker();
   ({ today: todayTab, achv: achvTab, me: meTab }[here()] || todayTab)();
 }
 async function boot() {

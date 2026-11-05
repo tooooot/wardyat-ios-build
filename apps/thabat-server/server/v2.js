@@ -159,6 +159,7 @@ function mount(ctx) {
         const k = f.kids.find(x => x.invite && x.invite.token === seg[1]); if (!k) continue;
         if (k.invite.claimedBy && k.invite.claimedBy !== a.id) return bad(409, 'استُخدمت هذه الدعوة بحساب آخر');
         a.role = 'student'; k.invite.claimedBy = a.id; k.invite.claimedAt = today();
+        if (a.profiles.length && !a.profiles.some(pf => pf.kidId === k.id)) return bad(409, 'هذا الحساب مرتبط بولد آخر. افتح دعوتك بحسابك أنت (لكل ولد حسابه).');   // حساب واحد = ولد واحد
         if (!a.profiles.some(pf => pf.kidId === k.id)) a.profiles.push({ kidId: k.id });
         await save(); return send(res, 200, { ok: true, kidId: k.id, name: k.name });
       }

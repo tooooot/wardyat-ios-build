@@ -83,6 +83,30 @@ with sync_playwright() as p:
     RES['حيّ: التفعيل يبدّل الجذر'] = pg.evaluate('liveApply()') is True and pg.evaluate('window.__sbp||""').endswith('/live/vtest')
     RES['حيّ: لا حلقة في الجلسة نفسها'] = pg.evaluate('liveApply()') is False
     ctx.close()
+    # ٤) المراجعة السريعة: شغّل الكل ← سمعت الكل
+    dad3 = post('/api/auth/test', {'ident': 'dad-rv'})['session']; post('/api/v2/family', {'name': 'ر'}, dad3)
+    kv = post('/api/v2/kids', {'name': 'نور', 'age': 9, 'start': 114, 'habits': ['ayah']}, dad3); ks3 = post('/api/auth/test', {'ident': 'kid-rv'})['session']
+    post('/api/v2/invites/' + kv['invite']['url'].split('/i/')[1] + '/claim', {}, ks3)
+    st3 = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kv["id"]}/state', headers={'X-Session': ks3}), timeout=20))
+    rid3 = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kv["id"]}/relay', data=bytes(3000), headers={'Content-Type': 'audio/webm', 'X-Session': ks3}), timeout=20))['rid']
+    post(f'/api/v2/kids/{kv["id"]}/result', {'key': st3['next']['key'], 'kind': 'new', 'method': 'voice', 'score': 1, 'rec': rid3, 'secs': 60}, ks3)
+    ctx = br.new_context(viewport={'width': 390, 'height': 800}); ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{dad3}')}}catch(e){{}}")
+    pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:120])); pg.goto(BT + '/app'); pg.wait_for_selector('.review .rvrow', timeout=30000)
+    RES['مراجعة: صف التسجيل ظاهر'] = pg.locator('.review .rvrow').count() == 1
+    RES['مراجعة: «سمعت الكل» معطّل قبل الاستماع'] = pg.locator('.review .stickybar .btn').is_disabled()
+    pg.get_by_text('شغّل الكل').click(); pg.wait_for_function("!document.querySelector('.review .stickybar .btn').disabled", timeout=20000)
+    RES['مراجعة: يُفعَّل بعد الاستماع'] = True
+    pg.locator('.review .stickybar .btn').click(); pg.wait_for_function("!document.querySelector('.review')", timeout=15000)
+    RES['مراجعة: التأكيد يُفرغ البطاقة'] = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kv["id"]}', headers={'X-Session': dad3}), timeout=20)).get('recordings') == []
+    # ٥) حساب الابن لولد واحد
+    k2 = post('/api/v2/kids', {'name': 'أخوها', 'age': 8, 'start': 114, 'habits': ['ayah']}, dad3)
+    try: post('/api/v2/invites/' + k2['invite']['url'].split('/i/')[1] + '/claim', {}, ks3); RES['حساب الابن: رفض ربطه بولد ثانٍ'] = False
+    except urllib.error.HTTPError as e: RES['حساب الابن: رفض ربطه بولد ثانٍ'] = e.code == 409
+    ctx.close()
+    ctx = br.new_context(viewport={'width': 390, 'height': 800}); ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{ks3}')}}catch(e){{}}")
+    pg = ctx.new_page(); pg.goto(BT + '/app'); pg.wait_for_selector('.tabbar, nav, .screen', timeout=30000); pg.wait_for_timeout(1500)
+    RES['واجهة الابن: لا زر تبديل'] = pg.get_by_text('تبديل').count() == 0
+    ctx.close()
     # ٢) بطاقة النظرة الواحدة
     dad = post('/api/auth/test', {'ident': 'dad-glance'})['session']; post('/api/v2/family', {'name': 'عائلة'}, dad)
     post('/api/v2/kids', {'name': 'سارة', 'age': 9, 'start': 114, 'habits': ['ayah', 'word', 'read']}, dad); post('/api/v2/kids', {'name': 'خالد', 'age': 7, 'start': 114, 'habits': ['ayah']}, dad)
