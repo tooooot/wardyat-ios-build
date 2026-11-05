@@ -90,7 +90,7 @@ test('دخول المراجعين: كلمة صحيحة تفتح لوحة محل 
 
 test('طلب «سجّل كمحل» والحذف: الطلبات تُمحى مع الحساب', async () => {
   const em = 'req@x.com', j = await login(em);
-  const rq = await call('POST', '/api/role/request', { kind: 'shop', name: 'مخبز', cat: 'rest', phone: '0551112223', lat: 24.6535, lng: 46.585 }, B(j.sess)); assert.equal(rq.j.pending, true);
+  const rq = await call('POST', '/api/role/request', { kind: 'shop', name: 'مخبز', cat: 'rest', phone: '0551112223', lat: 24.6154, lng: 46.5232 }, B(j.sess)); assert.equal(rq.j.pending, true);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM role_requests WHERE email=?').get(em).c, 1);
   await call('POST', '/api/account/delete', {}, B(j.sess)); assert.equal(db.prepare('SELECT COUNT(*) c FROM role_requests WHERE email=?').get(em).c, 0);
 });

@@ -220,7 +220,7 @@ const tok = () => crypto.randomBytes(18).toString('base64url');
 const tEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const clip = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
-const LAT = [24.55, 24.72], LNG = [46.50, 46.70]; // نطاق واسع حول لبن
+const LAT = [24.55, 24.72], LNG = [46.40, 46.70]; // نطاق واسع حول ظهرة لبن
 const geo = (lat, lng) => { lat = num(lat); lng = num(lng); return lat != null && lng != null && lat >= LAT[0] && lat <= LAT[1] && lng >= LNG[0] && lng <= LNG[1] ? [lat, lng] : [null, null]; };
 function phoneNorm(p) {
   let d = String(p || '').replace(/[^\d]/g, '');
@@ -449,7 +449,7 @@ function insertShop(o) {
 
 // ---------- استيراد OSM (أفضل جهد؛ تغطية لبن في OSM ضعيفة) ----------
 const OSM_UA = 'ardlaban/1.0 (fffaafff@gmail.com)';
-const BBOX = { s: 24.640, w: 46.570, n: 24.665, e: 46.600 }; // ظهرة لبن (شارع الطائف) فقط
+const BBOX = { s: 24.5991, w: 46.4670, n: 24.6532, e: 46.6001 }; // مستطيل يحوط ظهرة لبن (حدّها الدقيق: ZONE_POLY)
 function osmCat(tags) {
   const a = tags.amenity || '', s = tags.shop || '';
   if (/restaurant|fast_food|food_court/.test(a)) return 'rest';
@@ -571,7 +571,14 @@ db.exec('CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, email TEXT 
 const SESS_TTL = 180 * 86400e3;
 function newSession(email) { const t = tok(); db.prepare('INSERT INTO sessions(token,email,created) VALUES(?,?,?)').run(t, email, now()); db.prepare('DELETE FROM sessions WHERE created<?').run(now() - SESS_TTL); return t; }
 function sessEmail(req) { const m = /^Bearer\s+([\w-]{20,64})$/.exec(String(req.headers.authorization || '')); if (!m) return null; const x = db.prepare('SELECT email,created FROM sessions WHERE token=?').get(m[1]); return x && now() - x.created < SESS_TTL ? x.email : null; }
-function inLaban(lat, lng) { return lat != null && lng != null && lat >= 24.634 && lat <= 24.671 && lng >= 46.564 && lng <= 46.606; } // ظهرة لبن + هامش صغير
+// حدّ ظهرة لبن: 9 نقاط [lat,lng] رسمها المالك على خرائط Google (2026-11-05)
+const ZONE_POLY = [[24.6467615,46.5929998],[24.6241505,46.5761150],[24.6189614,46.5529923],[24.6128574,46.5316463],[24.5991397,46.4979111],[24.6132393,46.4670403],[24.6305158,46.5109024],[24.6504161,46.5430728],[24.6531610,46.6001331]];
+function inLaban(lat, lng) {
+  if (lat == null || lng == null) return false;
+  let c = false;
+  for (let i = 0, n = ZONE_POLY.length; i < n; i++) { const a = ZONE_POLY[i], b = ZONE_POLY[(i + 1) % n]; if ((a[1] > lng) !== (b[1] > lng) && lat < (b[0] - a[0]) * (lng - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }
+  return c;
+}
 function distM(a, b, c, d) { const R = 6371000, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r * Math.cos(a * r); return Math.round(R * Math.sqrt(x * x + y * y)); }
 function rolesOf(email) {
   const out = [];
