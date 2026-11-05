@@ -493,6 +493,7 @@ async function osmImport() {
   }
   let added = 0;
   for (const f of found) {
+    if (!inLaban(f.lat, f.lng)) continue; // داخل مضلّع ظهرة لبن فقط
     if (f.osm_ref && db.prepare('SELECT 1 FROM shops WHERE osm_ref=?').get(f.osm_ref)) continue;
     if (db.prepare('SELECT 1 FROM shops WHERE name=?').get(clip(f.name, 80))) continue;
     if (insertShop({ ...f, source: 'osm' })) added++;
