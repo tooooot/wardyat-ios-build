@@ -30,14 +30,20 @@ with sync_playwright() as p:
     br = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
     ctx = br.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, locale='ar-SA'); ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{dad}')}}catch(e){{}}")
     pg = ctx.new_page(); pg.goto(BT + '/app'); pg.wait_for_selector('.kidhome .review', timeout=30000); pg.wait_for_timeout(1500)
-    shot = lambda n: pg.screenshot(path=f'{OUT}/{n}.png', full_page=True)
+    pg.add_style_tag(content='.tabbar,nav.tabbar{display:none!important}')   # الشريط السفلي العائم يتكرر في اللقطة الكاملة فقط
+    def shot(n):   # من أول بطاقة ولد إلى آخرها
+        bs = pg.locator('.kidhome').evaluate_all("els=>els.map(e=>{const r=e.getBoundingClientRect();return [r.top+scrollY,r.bottom+scrollY]})")
+        pg.screenshot(path=f'{OUT}/{n}.png', full_page=True, clip={'x': 0, 'y': max(0, bs[0][0] - 12), 'width': 390, 'height': bs[-1][1] - bs[0][0] + 24})
     shot('1_before')
     pg.locator('.kidhome .review .btn.gold', has_text='استمع').first.click(); pg.wait_for_selector('text=الآن', timeout=15000); pg.wait_for_timeout(700); shot('2_playing')
     pg.wait_for_function("document.querySelectorAll('.kidhome .stickybar .btn:not([disabled])').length>=1", timeout=30000); pg.wait_for_timeout(500); shot('3_ready')
     for b in pg.locator('.kidhome .review .btn.gold', has_text='استمع').all()[1:]:
         b.click(); pg.wait_for_function("document.querySelectorAll('.kidhome .stickybar .btn:not([disabled])').length>=2", timeout=30000)
     pg.wait_for_timeout(400); shot('4_all_ready')
-    for b in pg.locator('.kidhome .stickybar .btn:not([disabled])').all(): b.click(); pg.wait_for_timeout(1500)
+    for _ in range(4):
+        bt = pg.locator('.kidhome .stickybar .btn:not([disabled])')
+        if not bt.count(): break
+        bt.first.click(); pg.wait_for_timeout(2500)
     pg.wait_for_timeout(1500); shot('5_after')
     left = get('/api/v2/family', dad)['kids']; print(json.dumps({k['name']: len(k.get('recordings', [])) for k in left}, ensure_ascii=False))
     br.close()
