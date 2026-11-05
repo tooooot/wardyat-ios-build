@@ -12,7 +12,7 @@
 .fxov h1{font-size:1.9rem;margin:8px 0;animation:fxup .6s .25s both}
 .fxsub{opacity:.9;margin:4px 0 14px;animation:fxup .6s .4s both}
 @keyframes fxup{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-.fxpts{font-size:3.6rem;font-weight:800;color:#ffd24a;text-shadow:0 0 24px #ffb30088;animation:fxup .6s .5s both}
+.fxpts{direction:ltr;font-size:3.6rem;font-weight:800;color:#ffd24a;text-shadow:0 0 24px #ffb30088;animation:fxup .6s .5s both}
 .fxpts small{font-size:1.1rem;font-weight:600;color:#fff;opacity:.85;display:block}
 .fxpend{display:inline-block;margin:10px 0 6px;padding:8px 16px;border-radius:99px;border:2px dashed #ffd24aaa;color:#ffe9a8;animation:fxglow 1.8s ease-in-out infinite;font-weight:600}
 @keyframes fxglow{50%{box-shadow:0 0 18px #ffd24a88}}
