@@ -31,6 +31,8 @@ jobs:
           if [ -n "${{ github.event.inputs.devices }}" ]; then IFS=';' read -ra D <<< "${{ github.event.inputs.devices }}"; BUNDLE=1 python3 tests/modules.py "${D[@]}"; else BUNDLE=1 python3 tests/modules.py ${{ matrix.group }}; fi
       - run: mkdir -p out && python3 tests/bundle_extra.py
         if: always() && matrix.group == 'android'
+      - run: mkdir -p out && python3 tests/review_shots.py
+        if: always() && matrix.group == 'android'
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -39,3 +41,4 @@ jobs:
             apps/thabat-server/out/modules.md
             apps/thabat-server/out/modules.json
             apps/thabat-server/out/modules/
+            apps/thabat-server/out/shots/
