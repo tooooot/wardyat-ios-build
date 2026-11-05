@@ -71,7 +71,7 @@ function mount(ctx) {
     const t = today(), log = (k.hlog || []).filter(e => e.habit === h), by = Object.fromEntries(log.map(e => [e.date, e]));
     const days = []; for (let i = 6; i >= 0; i--) { const d = P.addDays(t, -i); days.push({ date: d, done: !!(by[d] && by[d].confirmed) }); }
     const last = log.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
-    const recs = log.flatMap(e => (e.recs || []).map(r => ({ rid: r.id, date: e.date, secs: r.secs, label: r.label }))).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10);
+    const recs = log.flatMap(e => (e.recs || []).map(r => ({ rid: r.id, date: e.date, secs: r.secs, label: r.label, heard: !!r.heard }))).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10);
     return { habit: h, name: SKILL_NAMES[h] || h, days, last: last ? { date: last.date, units: last.units, secs: last.secs, stats: last.stats || null } : null, recs };
   });
   const suggestLevel = k => P.suggestLevel(k, levelOf(k), today());
@@ -244,6 +244,11 @@ function mount(ctx) {
       }
       if (sub === 'month' && m === 'GET') return send(res, 200, (await kidView(k, false)).points);
       if (!guard) return bad(403, 'للأب أو الأم فقط');
+      if (sub === 'habit-heard' && m === 'POST') {   // الأب سمع تسجيلات وحدة (كلماتي/انطلاقة): تُعلَّم مسموعة فتغيب من المراجعة
+        const habit = String(body.habit || ''), rids = new Set((Array.isArray(body.rids) ? body.rids : []).map(String));
+        (k.hlog || []).filter(e => e.habit === habit).forEach(e => (e.recs || []).forEach(r => { if (rids.has(r.id)) r.heard = true; }));
+        await save(); return send(res, 200, await kidView(k, true));
+      }
       if (sub === 'habit-rec' && m === 'GET') {   // استماع الأب لتسجيل ولده في وحدة (كلماتي/انطلاقة): نجلبه منها بطلب موقّع ونمرّره دون تخزين
         const habit = url.searchParams.get('habit'), rec = String(url.searchParams.get('rid') || ''), base = (habit === 'read' || habit === 'read_en') ? process.env.TALAQA_URL : habit === 'word' ? process.env.KALIMATI_URL : '';
         if (!base || !/^[\w-]{1,64}$/.test(rec) || !(k.hlog || []).some(e => e.habit === habit && (e.recs || []).some(r => r.id === rec))) return bad(404, 'لا يوجد تسجيل');

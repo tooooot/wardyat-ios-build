@@ -247,8 +247,8 @@ async function playRec(k, p, slot, i = 0) {   // يجلب التسجيل الم�
 }
 async function confirmSession(k, p, ok) { try { await api(`v2/kids/${k.id}/confirm`, 'POST', { sid: p.sid, ok }); toast(ok ? 'تم التأكيد' : 'طُلبت الإعادة'); route(); } catch (e) { toast(errMsg(e)); } }
 const todayAr = () => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); } catch (_) { return ''; } };
-async function fetchRec(k, sid, i) {   // يجلب تسجيلاً بجلسة الأب، ويحفظ نسخة على جهازه 14 يوماً
-  const r = await fetch(`/api/v2/kids/${k.id}/sessions/${sid}/recording?i=${i}`, { headers: { 'X-Session': ls.get('ayah_session') || '' } });
+async function fetchRec(it, i) {   // يجلب تسجيلاً بجلسة الأب (آية، أو وحدة كلماتي/انطلاقة)
+  const r = await fetch(it.habit ? `/api/v2/kids/${it.k.id}/habit-rec?habit=${it.habit}&rid=${encodeURIComponent(it.rid)}` : `/api/v2/kids/${it.k.id}/sessions/${it.sid}/recording?i=${i}`, { headers: { 'X-Session': ls.get('ayah_session') || '' } });
   if (!r.ok) throw new Error('لا يوجد تسجيل'); return r.blob();
 }
 function reviewBlock(kids) {   // المراجعة السريعة: شغّل الكل ← يستمع الأب ← «سمعت الكل» بضغطة واحدة؛ التسميع المعلّق بقرار صح/يعيد
@@ -256,6 +256,8 @@ function reviewBlock(kids) {   // المراجعة السريعة: شغّل ال
   kids.forEach(k => {
     (k.pending || []).forEach(p => items.push({ k, sid: p.sid, label: p.label, date: p.date, n: p.nRec || (p.hasRec ? 1 : 0), pend: true }));
     (k.recordings || []).filter(r => !(k.pending || []).some(p => p.sid === r.sid)).forEach(r => items.push({ k, sid: r.sid, label: r.label, date: r.date, n: r.n || 1, pend: false, kind: r.kind }));
+    const cut = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);   // تسجيلات كلماتي وانطلاقة التي لم يسمعها الأب
+    (k.skills || []).forEach(sk => (sk.recs || []).filter(r => !r.heard && r.date >= cut).forEach(r => items.push({ k, habit: sk.habit, rid: r.rid, sid: 'h:' + r.rid, label: `${sk.name}${r.label ? ': ' + r.label : ''}`, date: r.date, n: 1, pend: false })));
   });
   if (!items.length) return null;
   const heard = new Set(), audio = el('audio', { controls: true, style: 'width:100%;margin-top:8px', hidden: true }), now = el('div', { class: 'mute', style: 'margin-top:6px;min-height:1.3em' });
@@ -265,7 +267,7 @@ function reviewBlock(kids) {   // المراجعة السريعة: شغّل ال
   const playItem = async it => {
     for (let i = 0; i < Math.max(1, it.n); i++) {
       if (!it.n) break; now.textContent = `الآن: ${it.k.name} — ${it.label}${it.n > 1 ? ` (${i + 1}/${it.n})` : ''}`;
-      let b; try { b = await fetchRec(it.k, it.sid, i); } catch (e) { toast(`تعذّر: ${it.k.name} ${it.label}`); continue; }
+      let b; try { b = await fetchRec(it, i); } catch (e) { toast(`تعذّر: ${it.k.name} ${it.label}`); continue; }
       try { if (typeof Rec !== 'undefined') await Rec.save({ id: `par_${it.sid}_${i}`, kidId: 'p:' + it.k.id, label: it.label + (i ? ` — المقطع ${i + 1}` : ''), date: it.date || '', kind: 'parent', t: Date.now(), mime: b.type }, b); } catch (_) {}
       audio.hidden = false; audio.src = URL.createObjectURL(b);
       await new Promise(done => { audio.onended = done; audio.onerror = () => { toast(`تعذّر تشغيل ${it.k.name} ${it.label}`); done(); }; audio.play().catch(() => done()); });
@@ -276,7 +278,8 @@ function reviewBlock(kids) {   // المراجعة السريعة: شغّل ال
   const listRows = items.map(it => { const r = el('div', { class: 'rvrow' }, el('div', { class: 'grow' }, el('b', {}, `${it.k.name} — ${it.kind === 'review' ? 'مراجعة: ' : ''}${it.label}`), el('div', { class: 'mute' }, it.date + (it.pend ? ' · ينتظر قرارك' : ''))),
     it.n ? el('button', { class: 'btn sm ghost', onclick: () => playItem(it) }, '▶') : el('span', { class: 'mute' }, 'بلا تسجيل'),
     it.pend ? [it.n ? '' : el('button', { class: 'btn sm', onclick: () => confirmSession(it.k, { sid: it.sid }, true) }, '✓ صح'), el('button', { class: 'btn sm ghost', onclick: () => confirmSession(it.k, { sid: it.sid }, false) }, '↻ يعيد')] : ''); rows.set(it, r); return r; });
-  bar.onclick = async () => { bar.disabled = true; try { for (const it of need) await api(it.pend ? `v2/kids/${it.k.id}/confirm` : `v2/kids/${it.k.id}/sessions/${it.sid}/heard`, 'POST', it.pend ? { sid: it.sid, ok: true } : {}); toast('تم'); blockEl.replaceWith(el('div', { class: 'chip ok glnone' }, ic('check', ''), 'تم التأكيد')); } catch (e) { toast(errMsg(e)); bar.disabled = false; } };
+  bar.onclick = async () => { bar.disabled = true; try { const hb = new Map(); for (const it of need) { if (it.habit) { const key = it.k.id + '|' + it.habit; hb.set(key, [...(hb.get(key) || []), it.rid]); continue; } await api(it.pend ? `v2/kids/${it.k.id}/confirm` : `v2/kids/${it.k.id}/sessions/${it.sid}/heard`, 'POST', it.pend ? { sid: it.sid, ok: true } : {}); }
+      for (const [key, rids] of hb) { const [kid, habit] = key.split('|'); await api(`v2/kids/${kid}/habit-heard`, 'POST', { habit, rids }); } toast('تم'); blockEl.replaceWith(el('div', { class: 'chip ok glnone' }, ic('check', ''), 'تم التأكيد')); } catch (e) { toast(errMsg(e)); bar.disabled = false; } };
   refresh();
   const blockEl = el('div', { class: 'review' }, items.some(x => x.n) ? playAll : '', now, audio, ...listRows, need.length ? el('div', { class: 'stickybar' }, bar) : '');
   return blockEl;
