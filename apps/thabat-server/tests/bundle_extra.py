@@ -115,6 +115,7 @@ with sync_playwright() as p:
     pg.goto(BT + '/app'); pg.wait_for_selector('.glance .glrow', timeout=30000)
     RES['صفّان للولدين'] = pg.locator('.glance .glrow').count() == 2
     RES['شارات العادات (آية+كلمات+قراءة، وآية)'] = pg.locator('.glance .glrow .chip.gray').count() == 4
+    RES['أمام كل ولد كتلة مراجعة أو «لا تسجيلات»'] = pg.locator('.glkid').count() == 2 and pg.locator('.glkid .review').count() + pg.locator('.glkid .glnone').count() == 2
     RES['لم يبدأ للجميع'] = pg.locator('.glance .glrow.none').count() == 2
     pg.screenshot(path=os.path.join(ROOT, 'out', 'glance.png')) if os.path.isdir(os.path.join(ROOT, 'out')) else None
     ctx.close(); br.close()

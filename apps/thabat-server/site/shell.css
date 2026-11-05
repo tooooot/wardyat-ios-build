@@ -90,3 +90,6 @@ label{display:block;font-size:.88rem;color:var(--mute);margin-top:6px;font-weigh
 
 .review .rvrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.review .rvrow.heard{opacity:.55}.review .rvrow.heard b::after{content:' ✓';color:var(--ok)}
 .review .stickybar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));padding:10px 0 2px;background:linear-gradient(transparent,var(--card) 35%)}.review .stickybar .btn{width:100%}
+
+.glkid{border-top:1px solid var(--line);padding:2px 0 10px}.glkid:first-of-type{border-top:0}.glkid .glrow+*{margin-top:6px}.glkid .glrow{border-top:0}
+.glnone{font-size:.85rem;padding:4px 8px}.glkid .review{padding:4px 2px}.review .stickybar{position:static!important;background:none!important;padding:10px 0 2px!important}
