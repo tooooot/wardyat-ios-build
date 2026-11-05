@@ -33,6 +33,8 @@ jobs:
         if: always() && matrix.group == 'android'
       - run: mkdir -p out && python3 tests/review_shots.py
         if: always() && matrix.group == 'android'
+      - run: mkdir -p out && python3 tests/fx_shots.py
+        if: always() && matrix.group == 'android'
       - if: always()
         uses: actions/upload-artifact@v4
         with:

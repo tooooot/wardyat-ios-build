@@ -340,10 +340,29 @@ function reminderCard() {
   const saved = ls.get('ayah_rem'), t = el('input', { type: 'time', value: saved || '06:30' }), m = el('div', { class: 'mute' }, saved ? `التذكير اليومي: ${saved}` : '');
   return el('div', { class: 'card' }, el('h2', {}, 'تذكير يومي'), t, el('button', { class: 'btn ghost', onclick: async () => { m.textContent = (await setDailyReminder(t.value)) ? `✓ سأذكّرك كل يوم ${t.value}` : 'اسمح بالإشعارات من إعدادات الجوال'; } }, saved ? 'تغيير الوقت' : 'فعّل التذكير'), m);
 }
+function roundsCard() {   // منبّه الجولة بعد الصلاة (إعداد الجهاز): يذكّر الولد بثبات وكلماتي وانطلاقة بعد أن يعود من المسجد
+  const R = window.Rounds; if (!R) return null;
+  const c = R.get(), box = el('div', { class: 'card' }), msg = el('div', { class: 'mute' });
+  const save = async () => { R.set(c); const r = await R.schedule(); msg.textContent = !c.on ? 'المنبّه متوقف' : r.ok ? (r.next ? `✓ أقرب تنبيه: ${r.next.at.toLocaleString('ar', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}` : '✓ فُعّل') : 'اسمح بالإشعارات من إعدادات الجوال'; };
+  const draw = () => {
+    const sw = el('button', { class: 'toggle' + (c.on ? ' on' : ''), 'aria-label': 'منبّه الجولة', onclick: async () => { c.on = !c.on; await save(); draw(); } });
+    const city = el('select', { 'aria-label': 'المدينة', onchange: async e => { const x = R.CITIES[+e.target.value]; c.city = { name: x[0], lat: x[1], lon: x[2] }; await save(); } }, R.CITIES.map((x, i) => el('option', { value: i, selected: x[0] === c.city.name }, x[0])));
+    box.replaceChildren(el('h2', {}, 'منبّه الجولة بعد الصلاة'), el('p', { class: 'mute' }, 'بعد أن يعود الولد من المسجد ينبّهه الجوال لجولة ثبات وكلماتي وانطلاقة. اختر الصلوات التي يصلّيها في المسجد.'),
+      el('div', { class: 'sw' }, el('span', {}, 'تفعيل المنبّه'), sw),
+      c.on ? el('div', {}, el('label', {}, 'المدينة'), city,
+        R.PR.map(([k, nm]) => { const on = c.prayers.includes(k);
+          return el('div', { class: 'sw' }, el('span', {}, `بعد ${nm}`), on ? el('span', { class: 'mute' }, el('input', { type: 'number', min: 10, max: 120, value: c.off[k], style: 'width:64px', 'aria-label': 'دقائق بعد الأذان', onchange: async e => { c.off[k] = Math.max(10, Math.min(120, +e.target.value || 40)); await save(); } }), ' د بعد الأذان') : '',
+            el('button', { class: 'toggle' + (on ? ' on' : ''), 'aria-label': nm, onclick: async () => { c.prayers = on ? c.prayers.filter(x => x !== k) : [...c.prayers, k]; if (!c.prayers.length) c.prayers = [k]; await save(); draw(); } })); }),
+        el('p', { class: 'mute' }, 'الدقائق = مدة الإقامة والصلاة والرجوع للبيت بعد وقت الأذان.')) : '', msg);
+  };
+  draw(); if (c.on) R.schedule().then(r => { if (r.ok && r.next) msg.textContent = `✓ أقرب تنبيه: ${r.next.at.toLocaleString('ar', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`; });
+  return box;
+}
 function settingsScreen() {
   const guard = ME.account.role === 'guardian';
   const body = el('div', {},
     el('div', { class: 'card' }, el('h2', {}, 'الحساب'), el('p', { class: 'mute' }, guard ? 'حساب أب/أم' : 'حساب ابن')),
+    window.NATIVE ? roundsCard() : null,
     window.NATIVE && !guard ? reminderCard() : null,
     el('div', { class: 'card' }, el('a', { class: 'btn ghost', href: '/privacy' }, 'سياسة الخصوصية'), el('button', { class: 'btn ghost', onclick: logout }, 'تسجيل الخروج'),
       el('button', { class: 'btn danger', onclick: async () => {
@@ -436,6 +455,24 @@ function studentShell(tab, title, build) {
     .catch(e => { if (e.status === 401) { ls.del('ayah_session'); return boot(); } root.replaceChildren(el('div', { class: 'screen' }, header(title), errorBox(() => studentShell(tab, title, build))), tabbar(STABS, tab)); });
 }
 const lessonUrl = (id, kind, key, extra) => `/lesson/${id}?kind=${kind}${key ? '&key=' + key : ''}${extra ? '&extra=1' : ''}`;
+// احتفال الولد: خبر تثبيت الأب («ثبتت نجومك») + أول رؤية لإنجاز عادة خارجية (كلماتي/انطلاقة) أُنجزت في وحدتها
+function fxToday(s, p) {
+  if (!window.Fx || !p) return;
+  const NM = { ayah: 'آية اليوم', word: 'كلماتي', read: 'انطلاقة', read_en: 'انطلاقة EN' }, key = 'fx_seen_' + p.kidId;
+  if ((s.news || []).length) {
+    const tot = s.news.reduce((a, n) => a + (n.pts || 0), 0), names = [...new Set(s.news.map(n => NM[n.habit] || n.habit))].join(' و');
+    Fx.celebrate({ emoji: '🔒🌟', lock: true, title: 'أبوك سمعك!', sub: `ثبتت نجوم ${names}`, pts: tot, btn: 'الحمد لله! 🎉', onClose: () => api(`v2/kids/${p.kidId}/ack-news`, 'POST', {}).catch(() => {}) });
+    return;
+  }
+  let seen = {}; try { seen = JSON.parse(ls.get(key) || '{}'); } catch (_) {}
+  const d = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), have = new Set(seen[d] || []), hd = s.habitsDone || {}, hp = s.habitsPending || {}, fresh = [];
+  for (const h of ['word', 'read', 'read_en']) if ((hd[h] || hp[h]) && !have.has(h)) fresh.push(h);
+  const first = !Object.keys(seen).length;   // أول تشغيل: لا نحتفل بما سبق
+  seen = { [d]: [...have, ...fresh] }; ls.set(key, JSON.stringify(seen));
+  if (first || !fresh.length) return;
+  const pt = fresh.reduce((a, h) => a + ((s.habitPts || {})[h] || 0), 0), pend = fresh.some(h => hp[h] && !hd[h]);
+  Fx.celebrate({ emoji: '🎉', title: `أنجزتَ ${fresh.map(h => NM[h]).join(' و')}!`, sub: s.streak > 1 ? `🔥 ${s.streak} أيام متواصلة` : 'بداية رائعة', pts: pt, pending: pend ? 'نجومك تنتظر أباك، وتثبت عندما يسمعك' : '', btn: 'يا سلام! 🎉' });
+}
 function todayTab() {
   studentShell('today', 'اليوم', (s, p) => {
     const pts = s.points || {}, cards = [];
@@ -448,7 +485,11 @@ function todayTab() {
     if (hs.includes('word') && CFG.kalimati) chips.push(['hb-word', 'كلماتي', !!hd.word, hp.word]);
     if (hs.includes('read') && CFG.talaqa) chips.push(['hb-read', 'انطلاقة', !!hd.read, hp.read]);
     if (hs.includes('read_en') && CFG.talaqa) chips.push(['hb-read_en', 'انطلاقة EN', !!hd.read_en, hp.read_en]);
-    if (chips.length > 1) cards.push(el('div', { class: 'hstrip' }, chips.map(([id, nm, dn, pt]) => el('button', { class: 'hchip' + (dn ? ' done' : ''), 'aria-label': nm + (dn ? ' منجز' : ' غير منجز'), onclick: () => { const t = document.getElementById(id); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, el('span', { class: 'hm' }, dn ? '✓' : '○'), nm, pt != null ? el('span', { class: 'hpt' }, `${dn ? pt : 0}/${pt}`) : '')), el('div', { class: 'mute hcount' }, `أنجزتَ ${chips.filter(c => c[2]).length} من ${chips.length} · ${chips.reduce((a, c) => a + (c[2] ? (c[3] || 0) : 0), 0)} نقطة من 100`)));
+    const hpend = s.habitsPending || {}, pendOf = id => hpend[id.replace('hb-', '')] || (id === 'hb-ayah' && (s.pending || []).length > 0 && !hd.ayah);
+    try { fxToday(s, p); } catch (_) {}
+    try { if (window.Rounds && window.NATIVE && Rounds.get().on) Rounds.schedule(s.habits); } catch (_) {}
+    if (pts.pendingToday) cards.push(el('div', { class: 'pendnote' }, `⏳ ${pts.pendingToday} نقطة بانتظار أبيك لتثبت`));
+    if (chips.length > 1) cards.push(el('div', { class: 'hstrip' }, chips.map(([id, nm, dn, pt]) => el('button', { class: 'hchip' + (dn ? ' done' : '') + (!dn && pendOf(id) ? ' pend' : ''), 'aria-label': nm + (dn ? ' منجز' : ' غير منجز'), onclick: () => { const t = document.getElementById(id); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, el('span', { class: 'hm' }, dn ? '✓' : pendOf(id) ? '⏳' : '○'), nm, pt != null ? el('span', { class: 'hpt' }, `${dn ? pt : 0}/${pt}`) : '')), el('div', { class: 'mute hcount' }, `أنجزتَ ${chips.filter(c => c[2]).length} من ${chips.length} · ${chips.reduce((a, c) => a + (c[2] ? (c[3] || 0) : 0), 0)} نقطة من 100`)));
     if (!s.finished) {
       if (s.newToday) cards.push(el('div', { class: 'card', id: 'hb-ayah' }, el('div', { class: 'row' }, el('div', { class: 'avatar av0' }, ic('check')), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, 'أحسنت! أتممت آية اليوم'), el('div', { class: 'mute' }, s.pending.length ? 'بانتظار تأكيد أبيك' : 'ثبّتها بالتدريب إن أردت'))),
         s.todayUnit ? el('button', { class: 'btn ghost', onclick: () => { location.href = lessonUrl(p.kidId, 'practice'); } }, `درّب ${s.todayUnit.name} ${s.todayUnit.i}`) : '',

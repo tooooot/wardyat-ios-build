@@ -60,9 +60,26 @@ function mount(ctx) {
   const repsOf = k => Math.max(1, Math.min(10, Math.round(+k.repeats) || 10));   // عدد استماعات وترديدات كل مقطع (الافتراضي 10)
   const SPEEDS = [1, 1.15, 1.25];   // سرعة تشغيل القارئ (مع حفظ النبرة)؛ الافتراضي بالعمر: ≤8 → 1، 9–11 → 1.15، ≥12 → 1.25
   const speedOf = k => SPEEDS.includes(+k.speed) ? +k.speed : (k.age <= 8 ? 1 : k.age <= 11 ? 1.15 : 1.25);
+  const AUTO_DAYS = 3;   // التثبيت التلقائي: ما لم يراجعه الأب خلال 3 أيام يثبَّت حتى لا يُحرم الولد
+  const hlogOk = (e, t) => !!e.confirmed && (!(e.recs && e.recs.length) || e.recs.every(r => r.heard) || e.date <= P.addDays(t, -AUTO_DAYS));
   const habitDone = k => (date, h) => {
     if (h === 'ayah') return k.log.filter(s => s.kind === 'new' && s.date === date && s.status === 'ok').length >= LEVELS[levelOf(k)].perDay;
-    return (k.hlog || []).some(e => e.date === date && e.habit === h && e.confirmed);
+    return (k.hlog || []).some(e => e.date === date && e.habit === h && hlogOk(e, today()));
+  };
+  // مؤقتة: أُنجزت لكن لم يثبّتها الأب بعد (يراها الولد نجوماً شفافة)
+  const habitPending = k => (date, h) => {
+    if (habitDone(k)(date, h)) return false;
+    if (h === 'ayah') return k.log.some(s => s.kind === 'new' && s.date === date && s.status === 'pending');
+    return (k.hlog || []).some(e => e.date === date && e.habit === h && e.confirmed && !hlogOk(e, today()));
+  };
+  // تثبيت الجلسات المعلّقة الأقدم من 3 أيام
+  const autoConfirm = k => { let ch = false; const lim = P.addDays(today(), -AUTO_DAYS); for (const s of k.log) if (s.status === 'pending' && s.date <= lim) { s.status = 'ok'; s.auto = true; s.confAt = Date.now(); ch = true; } return ch; };
+  // أخبار تثبيت لم يرها الولد: [{habit,date,pts}]
+  const newsOf = (k, habits) => {
+    const since = k.seenConf || 0, w = P.weightsOf(habits, P.cleanPlan(k.plan || {})), out = [];
+    for (const s of k.log) if (s.kind === 'new' && s.status === 'ok' && (s.confAt || 0) > since) out.push({ habit: 'ayah', date: s.date, pts: Math.round((w.ayah || 0) * 100 / LEVELS[levelOf(k)].perDay) });
+    for (const e of k.hlog || []) if (e.confAt && e.confAt > since && habits.includes(e.habit)) out.push({ habit: e.habit, date: e.date, pts: Math.round((w[e.habit] || 0) * 100) });
+    return out;
   };
   const inviteStatus = k => !k.invite ? 'none' : k.invite.claimedBy ? 'claimed' : 'invited';
   // مهارات الولد غير الحفظ (كلماتي، انطلاقة): آخر 7 أيام وآخر نتيجة وتسجيلات الاستماع (للأب)
@@ -77,10 +94,12 @@ function mount(ctx) {
   const suggestLevel = k => P.suggestLevel(k, levelOf(k), today());
   async function kidView(k, withInvite) {
     const habits = (k.habits && k.habits.length ? k.habits : ['ayah']);
-    if (P.snapToday(k, today(), P.cleanPlan(k.plan || {}))) await save();
+    const snapped = P.snapToday(k, today(), P.cleanPlan(k.plan || {})), auto = autoConfirm(k);
+    for (const e of k.hlog || []) if (!e.confAt && e.recs && e.recs.length && hlogOk(e, today())) { e.confAt = Date.now(); if (e.date <= P.addDays(today(), -AUTO_DAYS)) e.confAt = 1; }
+    if (snapped || auto) await save();
     const plan = P.cleanPlan(k.plan || {}), done = habitDone(k), recent = [];
     for (let i = 6; i >= 0; i--) { const d = P.addDays(today(), -i); recent.push({ date: d, pts: P.dayScore(d, habits, plan, done) }); }   // آخر 7 أيام بغضّ النظر عن حدود الدورة
-    const v = { ...kidState(k), habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: P.summary(k, today(), habits, done), recent };
+    const v = { ...kidState(k), habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitsPending: Object.fromEntries(habits.map(h => [h, habitPending(k)(today(), h)])), news: newsOf(k, habits), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: { ...P.summary(k, today(), habits, done), pendingToday: Math.round(habits.reduce((a, h) => a + (habitPending(k)(today(), h) ? (P.weightsOf(habits, plan)[h] || 0) * 100 : 0), 0)) }, recent };
     if (withInvite) v.recordings = (k.log || []).filter(s => (s.rec && relayOf(s.rec)) || (s.recs || []).some(relayOf)).slice(-40).reverse().map(s => { let l = s.key; try { const u = unitOf(s.key); l = `${u.name} ${u.i}`; } catch (_) {} return { sid: s.id, date: s.date, label: l, kind: s.kind, status: s.status, n: (s.recs && s.recs.filter(relayOf).length) || 1 }; });
     if (withInvite) { v.invite = { status: inviteStatus(k), url: k.invite ? `${ORIGIN}/i/${k.invite.token}` : null }; }
     return v;
@@ -243,10 +262,11 @@ function mount(ctx) {
         return send(res, 200, { url: `${base.replace(/\/$/, '')}/?t=${encodeURIComponent(token)}` });
       }
       if (sub === 'month' && m === 'GET') return send(res, 200, (await kidView(k, false)).points);
+      if (sub === 'ack-news' && m === 'POST') { k.seenConf = Date.now(); await save(); return send(res, 200, { ok: true }); }
       if (!guard) return bad(403, 'للأب أو الأم فقط');
       if (sub === 'habit-heard' && m === 'POST') {   // الأب سمع تسجيلات وحدة (كلماتي/انطلاقة): تُعلَّم مسموعة فتغيب من المراجعة
         const habit = String(body.habit || ''), rids = new Set((Array.isArray(body.rids) ? body.rids : []).map(String));
-        (k.hlog || []).filter(e => e.habit === habit).forEach(e => (e.recs || []).forEach(r => { if (rids.has(r.id)) r.heard = true; }));
+        (k.hlog || []).filter(e => e.habit === habit).forEach(e => (e.recs || []).forEach(r => { if (rids.has(r.id)) r.heard = true; if (!e.confAt && e.recs.every(x => x.heard)) e.confAt = Date.now(); }));
         await save(); return send(res, 200, await kidView(k, true));
       }
       if (sub === 'habit-rec' && m === 'GET') {   // استماع الأب لتسجيل ولده في وحدة (كلماتي/انطلاقة): نجلبه منها بطلب موقّع ونمرّره دون تخزين
@@ -275,7 +295,7 @@ function mount(ctx) {
       if (sub === 'invite' && m === 'POST') { unlink(k); k.invite = newInvite(); await save(); return send(res, 200, { status: 'invited', url: `${ORIGIN}/i/${k.invite.token}` }); }
       if (sub === 'confirm' && m === 'POST') {
         const s = k.log.find(x => x.id === body.sid && x.status === 'pending'); if (!s) return bad(404, 'غير موجود');
-        s.status = body.ok ? 'ok' : 'rejected'; [s.rec, ...(s.recs || [])].filter(Boolean).forEach(dropRelay); await save();   // قراره = بعد الاستماع: تُحذف نسخة الخادم
+        s.status = body.ok ? 'ok' : 'rejected'; if (body.ok) s.confAt = Date.now(); [s.rec, ...(s.recs || [])].filter(Boolean).forEach(dropRelay); await save();   // قراره = بعد الاستماع: تُحذف نسخة الخادم
         return send(res, 200, await kidView(k, true));
       }
       if (sub === 'sessions' && seg[3] && seg[4] === 'recording' && m === 'GET') {   // استماع الأب للتسميع المعلّق

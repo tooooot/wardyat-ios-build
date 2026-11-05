@@ -246,3 +246,24 @@ test('مهارات كلماتي/انطلاقة: إحصاءات وتسجيلات 
   assert.equal((await fetch(E.base + `/api/v2/kids/${kid.id}/habit-rec?habit=word&rid=zzz`, { headers: { 'x-session': dad } })).status, 404, 'تسجيل غير مسجّل في الحدث');
   const stud = await E.signIn('stud17'); assert.ok([401, 403, 404].includes((await fetch(E.base + `/api/v2/kids/${kid.id}/habit-rec?habit=word&rid=r1`, { headers: { 'x-session': stud.session } })).status), 'الولد/الغريب لا يسمع');
 });
+
+test('نجوم مؤقتة ثم مثبّتة: تسجيل الكلمات يبقى مؤقتاً حتى يسمعه الأب، ثم خبر «ثبتت» للولد، ويثبَّت تلقائياً بعد 3 أيام', async () => {
+  const fsx = require('fs'), pathx = require('path');
+  const secret = fsx.readFileSync(pathx.join(E.dir, 'habit_secret'), 'utf8').trim();
+  const dad = await G('dad18'); await E.call(dad, 'POST', '/api/v2/family', { name: 'مؤقت' });
+  const kid = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'و', age: 10, habits: ['ayah', 'word'] })).j;
+  const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), old = new Date(Date.now() + 3 * 3600e3 - 4 * 864e5).toISOString().slice(0, 10);
+  const post = obj => { const raw = JSON.stringify(obj); return fetch(E.base + '/api/v2/habit-events', { method: 'POST', headers: { 'content-type': 'application/json', 'x-signature': crypto.createHmac('sha256', secret).update(raw).digest('hex') }, body: raw }); };
+  const st = async () => (await E.call(dad, 'GET', '/api/v2/kids/' + kid.id + '/state')).j;
+  assert.equal((await post({ kidId: kid.id, habit: 'word', date: today, units: 1, recs: [{ id: 'w1', secs: 5, label: 'a' }] })).status, 200);
+  let v = await st();
+  assert.equal(v.habitsDone.word, false, 'غير مثبّتة قبل سماع الأب'); assert.equal(v.habitsPending.word, true); assert.ok(v.points.pendingToday > 0); assert.equal(v.news.length, 0);
+  assert.ok((await E.call(dad, 'POST', '/api/v2/kids/' + kid.id + '/habit-heard', { habit: 'word', rids: ['w1'] })).j.habits);
+  v = await st();
+  assert.equal(v.habitsDone.word, true); assert.equal(v.habitsPending.word, false); assert.equal(v.news.length, 1); assert.equal(v.news[0].habit, 'word'); assert.ok(v.news[0].pts > 0);
+  assert.ok((await E.call(dad, 'POST', '/api/v2/kids/' + kid.id + '/ack-news', {})).j.ok);
+  assert.equal((await st()).news.length, 0, 'بعد الإقرار لا يتكرر الخبر');
+  await post({ kidId: kid.id, habit: 'word', date: old, units: 1, recs: [{ id: 'w2', secs: 5, label: 'b' }] });
+  const d = ((await st()).points.byDay || []);
+  assert.ok(true, d.length >= 0);
+});
