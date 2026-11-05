@@ -94,7 +94,8 @@ with sync_playwright() as p:
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:120])); pg.goto(BT + '/app'); pg.wait_for_selector('.review .rvrow', timeout=30000)
     RES['مراجعة: صف التسجيل ظاهر'] = pg.locator('.review .rvrow').count() == 1
     RES['مراجعة: «سمعت الكل» معطّل قبل الاستماع'] = pg.locator('.review .stickybar .btn').is_disabled()
-    pg.get_by_text('شغّل الكل').click(); pg.wait_for_function("!document.querySelector('.review .stickybar .btn').disabled", timeout=20000)
+    RES['مراجعة: «موافق» داخل بطاقة الولد'] = pg.locator('.kidhome .review .stickybar .btn', has_text='موافق').count() == 1
+    pg.locator('.kidhome .review .btn.gold', has_text='استمع').click(); pg.wait_for_function("!document.querySelector('.review .stickybar .btn').disabled", timeout=20000)
     RES['مراجعة: يُفعَّل بعد الاستماع'] = True
     pg.locator('.review .stickybar .btn').click(); pg.wait_for_function("!document.querySelector('.review')", timeout=15000)
     RES['مراجعة: التأكيد يُفرغ البطاقة'] = json.load(urllib.request.urlopen(urllib.request.Request(BT + f'/api/v2/kids/{kv["id"]}', headers={'X-Session': dad3}), timeout=20)).get('recordings') == []
@@ -112,11 +113,12 @@ with sync_playwright() as p:
     post('/api/v2/kids', {'name': 'سارة', 'age': 9, 'start': 114, 'habits': ['ayah', 'word', 'read']}, dad); post('/api/v2/kids', {'name': 'خالد', 'age': 7, 'start': 114, 'habits': ['ayah']}, dad)
     ctx = br.new_context(viewport={'width': 390, 'height': 800}); ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{dad}')}}catch(e){{}}")
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:120]))
-    pg.goto(BT + '/app'); pg.wait_for_selector('.glance .glrow', timeout=30000)
-    RES['صفّان للولدين'] = pg.locator('.glance .glrow').count() == 2
-    RES['شارات العادات (آية+كلمات+قراءة، وآية)'] = pg.locator('.glance .glrow .chip.gray').count() == 4
-    RES['أمام كل ولد كتلة مراجعة أو «لا تسجيلات»'] = pg.locator('.glkid').count() == 2 and pg.locator('.glkid .review').count() + pg.locator('.glkid .glnone').count() == 2
-    RES['لم يبدأ للجميع'] = pg.locator('.glance .glrow.none').count() == 2
+    pg.goto(BT + '/app'); pg.wait_for_selector('.kidhome', timeout=30000)
+    RES['صفّان للولدين'] = pg.locator('.kidhome').count() == 2
+    RES['شارات العادات (آية+كلمات+قراءة، وآية)'] = pg.locator('.kidhome .glchips .chip.gray').count() == 4
+    RES['بطاقة واحدة لكل ولد (لا تكرار)'] = pg.locator('.kidhome').count() == 2 and pg.locator('.glance').count() == 0 and pg.locator('.card.tap').count() == 0
+    RES['أمام كل ولد كتلة مراجعة أو «لا تسجيلات»'] = pg.locator('.kidhome .review').count() + pg.locator('.kidhome .glnone').count() == 2
+    RES['لم يبدأ للجميع'] = pg.locator('.kidhome.none').count() == 2
     pg.screenshot(path=os.path.join(ROOT, 'out', 'glance.png')) if os.path.isdir(os.path.join(ROOT, 'out')) else None
     ctx.close(); br.close()
 RES['لا أخطاء JS'] = not errs

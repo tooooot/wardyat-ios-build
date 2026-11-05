@@ -259,9 +259,9 @@ function reviewBlock(kids) {   // المراجعة السريعة: شغّل ال
   });
   if (!items.length) return null;
   const heard = new Set(), audio = el('audio', { controls: true, style: 'width:100%;margin-top:8px', hidden: true }), now = el('div', { class: 'mute', style: 'margin-top:6px;min-height:1.3em' });
-  const rows = new Map(), plain = items.filter(x => !x.pend);
-  const bar = el('button', { class: 'btn', disabled: true }, `✓ أكّدت الاستماع (${plain.length})`);
-  const refresh = () => { rows.forEach((r, it) => r.classList.toggle('heard', heard.has(it.sid))); const all = plain.length && plain.every(x => heard.has(x.sid)); bar.disabled = !all; bar.classList.toggle('gold', !!all); };
+  const rows = new Map(), plain = items.filter(x => !x.pend), need = items.filter(x => x.n > 0);
+  const bar = el('button', { class: 'btn', disabled: true }, '✓ موافق');
+  const refresh = () => { rows.forEach((r, it) => r.classList.toggle('heard', heard.has(it.sid))); const all = need.length && need.every(x => heard.has(x.sid)); bar.disabled = !all; bar.classList.toggle('gold', !!all); };
   const playItem = async it => {
     for (let i = 0; i < Math.max(1, it.n); i++) {
       if (!it.n) break; now.textContent = `الآن: ${it.k.name} — ${it.label}${it.n > 1 ? ` (${i + 1}/${it.n})` : ''}`;
@@ -272,25 +272,22 @@ function reviewBlock(kids) {   // المراجعة السريعة: شغّل ال
     }
     heard.add(it.sid); refresh();
   };
-  const playAll = el('button', { class: 'btn gold', onclick: async () => { playAll.disabled = true; for (const it of items) if (it.n) await playItem(it); now.textContent = 'انتهى الاستماع.'; playAll.disabled = false; } }, items.some(x => x.n) ? `▶ شغّل الكل (${items.filter(x => x.n).length})` : '');
+  const playAll = el('button', { class: 'btn gold', onclick: async () => { playAll.disabled = true; for (const it of items) if (it.n) await playItem(it); now.textContent = 'انتهى الاستماع.'; playAll.disabled = false; } }, items.some(x => x.n) ? `▶ استمع (${items.filter(x => x.n).length})` : '');
   const listRows = items.map(it => { const r = el('div', { class: 'rvrow' }, el('div', { class: 'grow' }, el('b', {}, `${it.k.name} — ${it.kind === 'review' ? 'مراجعة: ' : ''}${it.label}`), el('div', { class: 'mute' }, it.date + (it.pend ? ' · ينتظر قرارك' : ''))),
     it.n ? el('button', { class: 'btn sm ghost', onclick: () => playItem(it) }, '▶') : el('span', { class: 'mute' }, 'بلا تسجيل'),
-    it.pend ? [el('button', { class: 'btn sm', onclick: () => confirmSession(it.k, { sid: it.sid }, true) }, '✓ صح'), el('button', { class: 'btn sm ghost', onclick: () => confirmSession(it.k, { sid: it.sid }, false) }, '↻ يعيد')] : ''); rows.set(it, r); return r; });
-  bar.onclick = async () => { bar.disabled = true; try { for (const it of plain) await api(`v2/kids/${it.k.id}/sessions/${it.sid}/heard`, 'POST', {}); toast('تم تأكيد الكل'); route(); } catch (e) { toast(errMsg(e)); bar.disabled = false; } };
+    it.pend ? [it.n ? '' : el('button', { class: 'btn sm', onclick: () => confirmSession(it.k, { sid: it.sid }, true) }, '✓ صح'), el('button', { class: 'btn sm ghost', onclick: () => confirmSession(it.k, { sid: it.sid }, false) }, '↻ يعيد')] : ''); rows.set(it, r); return r; });
+  bar.onclick = async () => { bar.disabled = true; try { for (const it of need) await api(it.pend ? `v2/kids/${it.k.id}/confirm` : `v2/kids/${it.k.id}/sessions/${it.sid}/heard`, 'POST', it.pend ? { sid: it.sid, ok: true } : {}); toast('تم'); route(); } catch (e) { toast(errMsg(e)); bar.disabled = false; } };
   refresh();
-  return el('div', { class: 'review' }, items.some(x => x.n) ? playAll : '', now, audio, ...listRows, plain.length ? el('div', { class: 'stickybar' }, bar) : '');
+  return el('div', { class: 'review' }, items.some(x => x.n) ? playAll : '', now, audio, ...listRows, need.length ? el('div', { class: 'stickybar' }, bar) : '');
 }
 const HLAB = { ayah: 'آية', word: 'كلمات', read: 'قراءة', read_en: 'قراءة EN' };
-function glanceCard(f, hs, hDone, allDone) {   // نظرة واحدة: من أنجز ومن لم ينجز، وبأي عادة
-  const rows = f.kids.map((k, i) => {
-    const d = hDone(k), n = hs(k).length, st = d.length === n ? 'ok' : d.length ? 'part' : 'none', pend = (k.pending || []).length;
-    const rv = reviewBlock([k]);
-    return el('div', { class: 'glkid' }, el('div', { class: 'glrow ' + st, onclick: () => go('kid/' + k.id) }, avatar(k.name, i, 38),
-      el('div', { class: 'grow' }, el('b', {}, k.name), el('div', { class: 'glchips' }, hs(k).map(h => el('span', { class: 'chip ' + (d.includes(h) ? 'ok' : 'gray') }, d.includes(h) ? ic('check', '') : '○', HLAB[h] || h)))),
-      el('div', { class: 'glst' }, el('b', {}, `${d.length}/${n}`), el('span', {}, st === 'ok' ? 'أنجز' : st === 'part' ? 'جزئي' : 'لم يبدأ')),
-      pend ? el('span', { class: 'chip warn', title: 'تسميع ينتظر تأكيدك' }, `${pend} ينتظرك`) : ''), rv || el('div', { class: 'mute glnone' }, 'لا تسجيلات بانتظارك'));
-  });
-  return el('div', { class: 'card glance' }, el('h2', { style: 'margin:0 0 8px' }, 'اليوم في نظرة'), ...rows);
+function kidHome(k, i, hs, hDone) {   // بطاقة واحدة لكل ولد: حالته، ثم «▶ استمع» و«✓ موافق» أمامه مباشرة
+  const d = hDone(k), n = hs(k).length, st = d.length === n ? 'ok' : d.length ? 'part' : 'none', rv = reviewBlock([k]), pts = k.points || {};
+  return el('div', { class: 'card kidhome ' + st },
+    el('div', { class: 'row tap', onclick: () => go('kid/' + k.id) }, avatar(k.name, i), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, k.name), el('div', { class: 'glchips' }, hs(k).map(h => el('span', { class: 'chip ' + (d.includes(h) ? 'ok' : 'gray') }, d.includes(h) ? ic('check', '') : '○', HLAB[h] || h)))),
+      el('div', { class: 'glst' }, el('b', {}, `${d.length}/${n}`), el('span', {}, st === 'ok' ? 'أنجز' : st === 'part' ? 'جزئي' : 'لم يبدأ'))),
+    rv || el('div', { class: 'mute glnone' }, 'لا تسجيلات بانتظارك'),
+    el('div', { class: 'mute', style: 'font-size:.8rem;margin-top:6px' }, `${k.streak} يوم متواصل · ${k.memorized} آية محفوظة · ${Math.round(pts.points || 0)} نقطة`));
 }
 function homeTab() {
   guardianShell('home', 'الرئيسية', f => {
@@ -298,8 +295,7 @@ function homeTab() {
     const hs = k => (k.habits && k.habits.length ? k.habits : ['ayah']), hDone = k => hs(k).filter(h => (k.habitsDone || {})[h] || (h === 'ayah' && k.newToday));
     const allDone = k => hDone(k).length === hs(k).length, done = f.kids.filter(allDone).length;
     return el('div', {}, el('div', { class: 'hero' }, el('div', { class: 'ringwrap' }, ring(done, f.kids.length, `${done}/${f.kids.length}`), el('div', {}, el('div', { class: 'mute' }, todayAr()), el('h1', { style: 'margin:2px 0' }, f.family.name), el('div', { class: 'mute' }, done === f.kids.length ? 'أنجز الجميع اليوم، ما شاء الله' : 'أنجزوا عاداتهم اليوم')))),
-      glanceCard(f, hs, hDone, allDone),
-      ...(checklistCard(f) ? [checklistCard(f)] : []), ...f.kids.map((k, i) => kidCard(k, i, () => go('kid/' + k.id))));
+      ...(checklistCard(f) ? [checklistCard(f)] : []), ...f.kids.map((k, i) => kidHome(k, i, hs, hDone)));
   });
 }
 function kidsTab() {
