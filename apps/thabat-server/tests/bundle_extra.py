@@ -15,9 +15,15 @@ class H(http.server.SimpleHTTPRequestHandler):
         return super().translate_path('/index.html' if not os.path.splitext(q)[1] else q)
     def log_message(self, *a): pass
 threading.Thread(target=http.server.ThreadingHTTPServer(('127.0.0.1', PW), functools.partial(H, directory=W)).serve_forever, daemon=True).start()
-HITS = []
+import hashlib
+HITS = []; BV = json.load(open(os.path.join(W, 'bver.json'))); LIVEFILE = b'/*live-update*/'
+MAN = {'version': 'vtest', 'enabled': True, 'files': {**BV['files'], 'shell.css': hashlib.sha256(LIVEFILE).hexdigest()[:16]}}
 class S(http.server.BaseHTTPRequestHandler):   # خادم «صوت» بسيط بترويسة CORS
     def do_GET(self):
+        if self.path.startswith('/live/manifest.json'):
+            b = json.dumps(MAN).encode(); self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.send_header('Access-Control-Allow-Origin', '*'); self.end_headers(); self.wfile.write(b); return
+        if self.path.startswith('/live/f/'):
+            b = LIVEFILE if self.path.split('?')[0] == '/live/f/shell.css' else b''; self.send_response(200 if b else 404); self.send_header('Content-Length', str(len(b))); self.send_header('Access-Control-Allow-Origin', '*'); self.end_headers(); self.wfile.write(b); return
         HITS.append(self.path); b = b'ID3' + bytes(2000)
         self.send_response(200); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Content-Length', str(len(b))); self.send_header('Access-Control-Allow-Origin', '*'); self.end_headers(); self.wfile.write(b)
     def log_message(self, *a): pass
@@ -32,7 +38,8 @@ def post(path, body, sess=None):
 RES = {}
 FSSTUB = """(()=>{const files=JSON.parse(localStorage.getItem('__f')||'{}');window.__files=files;
  const P=window.Capacitor=window.Capacitor||{};P.isNativePlatform=()=>true;P.convertFileSrc=u=>'http://localhost:__PW__/_f/'+u.split('/').pop();
- P.Plugins={Filesystem:{mkdir:async()=>{},readdir:async()=>({files:Object.keys(files).map(n=>({name:n}))}),getUri:async()=>({uri:'file:///data/acache'}),writeFile:async o=>{files[o.path.split('/').pop()]=o.data.length;localStorage.setItem('__f',JSON.stringify(files))}}};
+ P.Plugins={Filesystem:{mkdir:async()=>{},readdir:async()=>({files:Object.keys(files).map(n=>({name:n}))}),getUri:async o=>({uri:'file:///data/'+o.path}),rmdir:async()=>{},writeFile:async o=>{(window.__wp=window.__wp||[]).push(o.path);files[o.path.split('/').pop()]=o.data.length;localStorage.setItem('__f',JSON.stringify(files))}}};
+ window.Capacitor.Plugins.WebView={getServerBasePath:async()=>({path:window.__sbp||''}),setServerBasePath:async o=>{window.__sbp=o.path;(window.__sets=window.__sets||[]).push(o.path)},persistServerBasePath:async()=>{window.__persist=true}};
  window.__ORIGINS_OVERRIDE={ayah:'__BT__',kalimati:'__BT__',talaqa:'__BT__'};})();""".replace('__PW__', str(PW)).replace('__BT__', f'http://127.0.0.1:{PS}')
 with sync_playwright() as p:
     br = p.chromium.launch(); 
@@ -48,6 +55,16 @@ with sync_playwright() as p:
     n = len(HITS); pg.evaluate("bundleUrl('/audio/001001.mp3')"); time.sleep(.5); RES['لا طلب شبكة ثانٍ'] = len(HITS) == n
     # إعادة تحميل: القائمة تُقرأ من الجهاز
     pg.goto(f'http://localhost:{PW}/app'); pg.wait_for_function('window.audioCacheStats && window.audioCacheStats().files>=1', timeout=15000); RES['بعد إعادة التشغيل: الملف معروف'] = '/_f/' in pg.evaluate("bundleUrl('/audio/001001.mp3')")
+    ctx.close()
+    # ٣) التحديث الحي
+    ctx = br.new_context(); ctx.add_init_script(FSSTUB); pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:120]))
+    pg.goto(f'http://localhost:{PW}/app'); pg.wait_for_function('window.audioCacheStats && window.audioCacheStats().enabled', timeout=15000)
+    RES['حيّ: التنزيل جاهز'] = pg.evaluate('liveCheck()') == 'ready:vtest'
+    wp = pg.evaluate('window.__wp||[]'); RES['حيّ: كتب كل الملفات'] = len([x for x in wp if x.startswith('live/vtest/')]) == len(MAN['files']) + 1
+    RES['حيّ: الملف المتغيّر من السيرفر'] = 'live/vtest/shell.css' in wp
+    RES['حيّ: ثاني فحص «حديث»'] = pg.evaluate('liveCheck()') == 'current'
+    RES['حيّ: التفعيل يبدّل الجذر'] = pg.evaluate('liveApply()') is True and pg.evaluate('window.__sbp||""').endswith('/live/vtest')
+    RES['حيّ: لا حلقة في الجلسة نفسها'] = pg.evaluate('liveApply()') is False
     ctx.close()
     # ٢) بطاقة النظرة الواحدة
     dad = post('/api/auth/test', {'ident': 'dad-glance'})['session']; post('/api/v2/family', {'name': 'عائلة'}, dad)

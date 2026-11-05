@@ -31,6 +31,7 @@
     ss('bmode', mode);
     window.API_BASE = bundleOrigin(mode);
     try { await Promise.race([window.bundleReady, new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
+    try { if (window.liveApply && await window.liveApply()) return; } catch (_) {}   // تحديث حي جاهز: يبدّل الجذر ويُعاد التحميل
     const html = await (await fetch('/' + page)).text();
     document.open(); document.write(html); document.close();
   } catch (e) {

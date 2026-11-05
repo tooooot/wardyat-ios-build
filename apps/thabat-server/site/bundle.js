@@ -48,6 +48,52 @@
     if (!pending.has(name)) { pending.add(name); queue.push([u, name]); setTimeout(pump, 0); }
     return null;
   };
+  // ── التحديث الحي: ينزّل الواجهات المتغيّرة في الخلفية ويفعّلها عند التشغيل التالي (WebView.setServerBasePath) ──
+  const WV = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.WebView;
+  const lsg = k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, lss = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (_) {} };
+  const sha16 = async buf => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))).map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  const fsPath = async rel => (await FS.getUri({ path: rel, directory: 'DATA' })).uri.replace(/^file:\/\//, '');
+  window.liveApply = async () => {   // الموجّه يستدعيه أولاً: إن وُجد إصدار جاهز يبدّل جذر الواجهة ويُعيد true (الصفحة ستُعاد)
+    if (!FS || !WV) return false;
+    const rdy = lsg('live_ready'); if (!rdy) return false;
+    try {
+      const cur = ((await WV.getServerBasePath()) || {}).path || '';
+      if (cur.endsWith('/live/' + rdy)) {   // نعمل منه الآن: ثبّته ونظّف القديم
+        if (lsg('live_active') !== rdy) {
+          await WV.persistServerBasePath(); lss('live_active', rdy);
+          try { const l = await FS.readdir({ path: 'live', directory: 'DATA' }); for (const f of l.files || []) { const n = typeof f === 'string' ? f : f.name; if (n !== rdy) await FS.rmdir({ path: 'live/' + n, directory: 'DATA', recursive: true }).catch(() => {}); } } catch (_) {}
+        }
+        return false;
+      }
+      if (ss.get('live_try') === rdy) return false;   // مرة واحدة لكل جلسة: لا حلقة
+      ss.set('live_try', rdy);
+      await WV.setServerBasePath({ path: await fsPath('live/' + rdy) }); return true;
+    } catch (_) { return false; }
+  };
+  window.liveCheck = async () => {
+    if (!FS || !WV || !CBASE || !navigator.onLine) return 'skip';
+    try {
+      const m = await (await f0(origin('ayah') + '/live/manifest.json?_=' + Date.now(), { cache: 'no-store' })).json();
+      if (!m.enabled) return 'disabled';
+      const here = await (await f0('/bver.json', { cache: 'no-store' })).json();
+      if (m.version === here.version || m.version === lsg('live_ready')) return 'current';
+      const dir = 'live/' + m.version; await FS.rmdir({ path: dir, directory: 'DATA', recursive: true }).catch(() => {});
+      const names = Object.keys(m.files); let i = 0, bad = 0;
+      await Promise.all([0, 1, 2, 3].map(async () => {
+        while (i < names.length && !bad) {
+          const p = names[i++], same = here.files && here.files[p] === m.files[p];
+          const r = await f0(same ? '/' + p : origin('ayah') + '/live/f/' + p, same ? undefined : { cache: 'no-store' });
+          if (!r.ok) { bad++; return; }
+          const buf = await r.arrayBuffer(); if (await sha16(buf) !== m.files[p]) { bad++; return; }
+          await FS.writeFile({ path: dir + '/' + p, data: await b64(new Blob([buf])), directory: 'DATA', recursive: true });
+        }
+      }));
+      if (!bad) await FS.writeFile({ path: dir + '/bver.json', data: await b64(new Blob([JSON.stringify({ version: m.version, files: m.files })])), directory: 'DATA', recursive: true });
+      if (bad) { await FS.rmdir({ path: dir, directory: 'DATA', recursive: true }).catch(() => {}); return 'failed'; }
+      lss('live_ready', m.version); return 'ready:' + m.version;
+    } catch (e) { return 'error'; }
+  };
+  setTimeout(() => { window.bundleReady.then(() => window.liveCheck()).catch(() => {}); }, 6000);
   window.audioCacheStats = () => ({ files: CACHED.size, pending: pending.size, enabled: !!(FS && CBASE) });
 
   const HEAVY = /^\/(audio|audio-ab|audio-sud|syl|wrd|wrd_en)\//;

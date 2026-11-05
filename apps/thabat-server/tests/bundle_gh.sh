@@ -5,7 +5,7 @@ set -u
 REPO=tooooot/wardyat-ios-build; T=$(tr -d '\n ' < /root/env/github_token.txt); R=/root/wardyat-ios-build; DEV="${1:-}"
 api() { curl -s -H "Authorization: Bearer $T" -H "Accept: application/vnd.github+json" "$@"; }
 trap 'api -X PATCH https://api.github.com/repos/$REPO -d "{\"private\":true}" >/dev/null' EXIT
-rsync -a --delete --exclude 'site/audio*' --exclude out /root/ayah-youm/{server,site,tests,tools} $R/apps/thabat-server/
+rsync -a --delete --exclude 'site/audio*' --exclude 'site/live' --exclude out /root/ayah-youm/{server,site,tests,tools} $R/apps/thabat-server/
 mkdir -p $R/apps/kalimati-server $R/apps/talaqa-server
 rsync -a --delete --exclude 'audio' --exclude '*.bak*' /root/kalimati/server /root/kalimati/site $R/apps/kalimati-server/
 rsync -a --delete --exclude 'audio' --exclude 'syl' --exclude 'wrd' --exclude 'wrd_en' --exclude '*.bak*' /root/talaqa/server /root/talaqa/site $R/apps/talaqa-server/

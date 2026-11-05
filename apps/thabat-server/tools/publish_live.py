@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""ينشر الحزمة الحيّة لتطبيق ثبات: يبني www من المصادر الثلاثة ثم يكتب site/live/manifest.json والملفات في site/live/f/.
+التطبيق (bundle.js) يفحص المانيفست ويحمّل الملفات المتغيّرة فقط ويفعّلها عند التشغيل التالي.
+الاستعمال: publish_live.py [--enable|--disable]   (الافتراضي: يحتفظ بحالة enabled الحالية، وأول مرة مُطفأ)
+قاعدة: انشر دائماً قبل بناء إصدار متجر جديد حتى لا يكون الحيّ أقدم من الحزمة المضمّنة."""
+import json, os, shutil, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.path.join(os.path.dirname(HERE), 'site'); LIVE = os.path.join(SITE, 'live')
+tmp = tempfile.mkdtemp(); out = os.path.join(tmp, 'www')
+subprocess.run([sys.executable, os.path.join(HERE, 'build_www.py'), out], check=True)
+bver = json.load(open(os.path.join(out, 'bver.json')))
+old = {}
+try: old = json.load(open(os.path.join(LIVE, 'manifest.json')))
+except Exception: pass
+enabled = old.get('enabled', False)
+if '--enable' in sys.argv: enabled = True
+if '--disable' in sys.argv: enabled = False
+tmpl = LIVE + '.new'; shutil.rmtree(tmpl, ignore_errors=True); os.makedirs(os.path.join(tmpl, 'f'))
+for rel in bver['files']:
+    d = os.path.join(tmpl, 'f', rel); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy2(os.path.join(out, rel), d)
+json.dump({'version': bver['version'], 'enabled': enabled, 'files': bver['files']}, open(os.path.join(tmpl, 'manifest.json'), 'w'))
+shutil.rmtree(LIVE + '.old', ignore_errors=True)
+if os.path.exists(LIVE): os.rename(LIVE, LIVE + '.old')
+os.rename(tmpl, LIVE); shutil.rmtree(LIVE + '.old', ignore_errors=True); shutil.rmtree(tmp, ignore_errors=True)
+print(json.dumps({'version': bver['version'], 'enabled': enabled, 'files': len(bver['files'])}))

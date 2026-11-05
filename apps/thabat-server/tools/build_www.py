@@ -20,7 +20,7 @@ def copy(src, dst, skip_dirs=(), skip_names=()):
 
 if os.path.exists(out): shutil.rmtree(out)
 os.makedirs(out)
-copy(AY, out, HEAVY, {'delete.html', 'privacy.html', 'manifest.webmanifest'})
+copy(AY, out, HEAVY | {'live'}, {'delete.html', 'privacy.html', 'manifest.webmanifest'})
 # كلماتي: الصور وملف الكلمات الاحتياطي؛ الصفحة تُسمّى kalimati.html
 copy(KA, out, HEAVY | {'audio'}, {'index.html', 'audio.html', 'joy.html', 'parent.html'})
 shutil.copy2(os.path.join(KA, 'index.html'), os.path.join(out, 'kalimati.html'))
@@ -36,6 +36,17 @@ shutil.copy2(os.path.join(AY, 'bundle.js'), os.path.join(out, 'bundle.js'))
 for f in ('app.html', 'talaqa.html'):   # لا بيان تطبيق ويب داخل التطبيق
     p = os.path.join(out, f); s = open(p, encoding='utf-8').read()
     s = re.sub(r'<link[^>]*manifest[^>]*>', '', s); open(p, 'w', encoding='utf-8').write(s)
+
+# بصمة الحزمة: لكل ملف تجزئة، وإصدار واحد للمجموعة (يُستعمل للتحديث الحي: bver.json)
+import hashlib
+files = {}
+for r, _, fs in os.walk(out):
+    for x in fs:
+        full = os.path.join(r, x); rel = os.path.relpath(full, out).replace(os.sep, '/')
+        if rel == 'bver.json': continue
+        files[rel] = hashlib.sha256(open(full, 'rb').read()).hexdigest()[:16]
+ver = hashlib.sha256('|'.join(f'{k}:{v}' for k, v in sorted(files.items())).encode()).hexdigest()[:12]
+json.dump({'version': ver, 'files': files}, open(os.path.join(out, 'bver.json'), 'w'))
 
 # تحقق: كل مرجع محلي في الصفحات موجود
 bad = []
