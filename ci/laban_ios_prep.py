@@ -13,6 +13,7 @@ info.update({
     'CFBundleDisplayName': 'عروض', 'CFBundleDevelopmentRegion': 'ar', 'CFBundleLocalizations': ['ar', 'en'],
     'ITSAppUsesNonExemptEncryption': False, 'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'], 'UIRequiresFullScreen': True,
     'NSLocationWhenInUseUsageDescription': 'لترتيب العروض بالأقرب إليك. يُحسب موقعك على جوالك ولا يُرسل إلى أي خادم.',
+    'NSLocationAlwaysAndWhenInUseUsageDescription': 'لترتيب العروض بالأقرب إليك أثناء استخدام التطبيق فقط. يُحسب موقعك على جوالك ولا يُرسل إلى أي خادم.',
 })
 plistlib.dump(info, open(p, 'wb'))
 plistlib.dump({'com.apple.developer.associated-domains': ['applinks:offers.wardyat.net'], 'com.apple.developer.applesignin': ['Default']}, open(app / 'App.entitlements', 'wb'))
