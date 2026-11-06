@@ -20,7 +20,11 @@
   "ios": {
     "includePlugins": [
       "@capacitor/app",
+      "@capacitor/geolocation",
+      "@capacitor/haptics",
+      "@capacitor/local-notifications",
       "@capacitor/push-notifications",
+      "@capacitor/share",
       "@capgo/capacitor-social-login"
     ],
     "contentInset": "always",

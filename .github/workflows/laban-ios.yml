@@ -28,7 +28,7 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           pip3 install --quiet pillow --break-system-packages || pip3 install --quiet pillow
-          python3 -c "import json;p='capacitor.config.json';d=json.load(open(p));d['ios']['includePlugins']=['@capacitor/app','@capgo/capacitor-social-login'];json.dump(d,open(p,'w'),ensure_ascii=False,indent=2)"
+          python3 -c "import json;p='capacitor.config.json';d=json.load(open(p));d['ios']['includePlugins']=['@capacitor/app','@capgo/capacitor-social-login','@capacitor/local-notifications','@capacitor/share','@capacitor/geolocation','@capacitor/haptics'];json.dump(d,open(p,'w'),ensure_ascii=False,indent=2)"
           npx cap add ios
           python3 ../../ci/laban_ios_prep.py .
           npx cap sync ios
