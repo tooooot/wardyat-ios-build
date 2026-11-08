@@ -52,7 +52,7 @@
         var L = plugin('LocalNotifications'); if (!L) { note('notify: no LocalNotifications'); return false; }
         if (!window.__lnPerm) { var p = await L.requestPermissions(); window.__lnPerm = p && p.display === 'granted' ? 1 : -1; }
         if (window.__lnPerm < 0) return false;
-        var r = await L.schedule({ notifications: [{ id: Math.floor(Date.now() % 2147483000), title: title, body: body, channelId: 'urgent' }] });
+        var r = await L.schedule({ notifications: [{ id: Math.floor(Date.now() % 2147483000), title: title, body: body, channelId: 'urgent', isExactNotification: false }] });
         window.__nres = 'scheduled ' + JSON.stringify(r);
         return true;
       } catch (e) { window.__nres = 'ERR ' + e; note('notify err=' + e); return false; }
@@ -80,7 +80,7 @@
         if (!cp || cp.display !== 'granted' || en === false) { window.dalleniNative.guideNotif(); return false; }
         var android = C.getPlatform && C.getPlatform() === 'android';
         if (android) { try { await L.createChannel({ id: 'online2', name: 'حالة الاتصال', description: 'يظهر ما دمت متصلاً لتلقي الطلبات', importance: 4, vibration: false, visibility: 1 }); } catch (e) {} }
-        var n = { id: 7001, title: 'معلم — أنت متصل', body: kind === 'bg' ? 'مشاركة موقعك مع العميل أثناء اتصالك' : 'تظهر للعملاء القريبين. أبقِ التطبيق مفتوحاً ليصلك موقعك' };
+        var n = { isExactNotification: false, id: 7001, title: 'معلم — أنت متصل', body: kind === 'bg' ? 'مشاركة موقعك مع العميل أثناء اتصالك' : 'تظهر للعملاء القريبين. أبقِ التطبيق مفتوحاً ليصلك موقعك' };
         if (android) { n.channelId = 'online2'; n.ongoing = true; n.autoCancel = false; }
         await L.schedule({ notifications: [n] });
         var shown = '?'; try { if (L.getDeliveredNotifications) shown = JSON.stringify((await L.getDeliveredNotifications()).notifications.map(function (x) { return [x.id, x.channelId || '', x.title]; })); } catch (e) {}

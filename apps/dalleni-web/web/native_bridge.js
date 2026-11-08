@@ -27,7 +27,28 @@
     try { if (C && typeof C.registerPlugin === 'function') return C.registerPlugin(n); note('no registerPlugin; keys=' + Object.keys(C || {}).slice(0, 12).join(',')); } catch (e) { note('registerPlugin(' + n + ') err=' + e); }
     return null;
   }
+  // روابط واتساب الشخصية (/i/ و/j/) تفتح التطبيق: نمرّرها لواجهة Flutter بوسيط ?link= مرة واحدة لكل رابط (حتى لا تتكرر إعادة التحميل)
+  (function () {
+    function go(u) {
+      try {
+        var m = String(u || '').match(/^https:\/\/moallem\.wardyat\.net(\/[ij]\/[a-f0-9]{32})/); if (!m) return;
+        if (sessionStorage.getItem('dl_link') === m[1]) return;
+        sessionStorage.setItem('dl_link', m[1]);
+        location.replace('/?link=' + encodeURIComponent(m[1]));
+      } catch (e) {}
+    }
+    try {
+      var A = native && plugin('App'); if (!A) return;
+      A.addListener('appUrlOpen', function (e) { go(e && e.url); });
+      if (A.getLaunchUrl) A.getLaunchUrl().then(function (r) { if (r && r.url) go(r.url); });
+    } catch (e) { note('applink err=' + e); }
+  })();
   window.dalleniNative = {
+    // اختيار جهة اتصال بمنتقي النظام (بلا إذن). يعيد {name, phone} أو {} عند الإلغاء
+    pickContact: async function () {
+      if (!native) return {};
+      try { var P = plugin('ContactPicker'); if (!P) return {}; return (await P.pick()) || {}; } catch (e) { note('pick err=' + e); return {}; }
+    },
     available: function () { return native; },
     diag: function () { return 'notify=' + (window.__nres || 'never') + ' | ' + steps.slice(-8).join(' | '); },
     initPush: async function (onToken, onTap) {
@@ -52,7 +73,7 @@
         var L = plugin('LocalNotifications'); if (!L) { note('notify: no LocalNotifications'); return false; }
         if (!window.__lnPerm) { var p = await L.requestPermissions(); window.__lnPerm = p && p.display === 'granted' ? 1 : -1; }
         if (window.__lnPerm < 0) return false;
-        var r = await L.schedule({ notifications: [{ id: Math.floor(Date.now() % 2147483000), title: title, body: body, channelId: 'urgent' }] });
+        var r = await L.schedule({ notifications: [{ id: Math.floor(Date.now() % 2147483000), title: title, body: body, channelId: 'urgent', isExactNotification: false }] });
         window.__nres = 'scheduled ' + JSON.stringify(r);
         return true;
       } catch (e) { window.__nres = 'ERR ' + e; note('notify err=' + e); return false; }
@@ -80,7 +101,7 @@
         if (!cp || cp.display !== 'granted' || en === false) { window.dalleniNative.guideNotif(); return false; }
         var android = C.getPlatform && C.getPlatform() === 'android';
         if (android) { try { await L.createChannel({ id: 'online2', name: 'حالة الاتصال', description: 'يظهر ما دمت متصلاً لتلقي الطلبات', importance: 4, vibration: false, visibility: 1 }); } catch (e) {} }
-        var n = { id: 7001, title: 'معلم — أنت متصل', body: kind === 'bg' ? 'مشاركة موقعك مع العميل أثناء اتصالك' : 'تظهر للعملاء القريبين. أبقِ التطبيق مفتوحاً ليصلك موقعك' };
+        var n = { isExactNotification: false, id: 7001, title: 'معلم — أنت متصل', body: kind === 'bg' ? 'مشاركة موقعك مع العميل أثناء اتصالك' : 'تظهر للعملاء القريبين. أبقِ التطبيق مفتوحاً ليصلك موقعك' };
         if (android) { n.channelId = 'online2'; n.ongoing = true; n.autoCancel = false; }
         await L.schedule({ notifications: [n] });
         var shown = '?'; try { if (L.getDeliveredNotifications) shown = JSON.stringify((await L.getDeliveredNotifications()).notifications.map(function (x) { return [x.id, x.channelId || '', x.title]; })); } catch (e) {}
