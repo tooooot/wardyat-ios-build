@@ -19,7 +19,8 @@
 	"packageClassList": [
 		"PushNotificationsPlugin",
 		"AppPlugin",
-		"ContactPickerPlugin"
+		"ContactPickerPlugin",
+		"AppleSignInPlugin"
 	],
 	"plugins": {
 		"PushNotifications": {

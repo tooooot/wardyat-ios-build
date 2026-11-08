@@ -49,6 +49,16 @@
       if (!native) return {};
       try { var P = plugin('ContactPicker'); if (!P) return {}; return (await P.pick()) || {}; } catch (e) { note('pick err=' + e); return {}; }
     },
+    // دخول Apple الأصلي (iOS فقط): {id_token, user} أو {cancelled:true}؛ null إن لم يتوفر (أندرويد/متصفح) فيُستعمل المتصفح
+    appleSignIn: async function (nonce) {
+      if (!native) return null;
+      try {
+        var P = plugin('AppleSignIn'); if (!P) return null;
+        var r = await P.signIn({ nonce: nonce });
+        if (!r || r.cancelled) return { cancelled: true };
+        return { id_token: r.id_token, given: r.given || '', family: r.family || '' };
+      } catch (e) { note('apple err=' + e); return null; }
+    },
     available: function () { return native; },
     diag: function () { return 'notify=' + (window.__nres || 'never') + ' | ' + steps.slice(-8).join(' | '); },
     initPush: async function (onToken, onTap) {

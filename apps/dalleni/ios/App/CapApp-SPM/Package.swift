@@ -14,7 +14,8 @@ let package = Package(
         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.5.2"),
         .package(name: "CapacitorPushNotifications", path: "../vendor/push-notifications"),
         .package(name: "CapacitorApp", path: "../vendor/app"),
-        .package(name: "ContactPicker", path: "../vendor/contact-picker")
+        .package(name: "ContactPicker", path: "../vendor/contact-picker"),
+        .package(name: "AppleSignIn", path: "../vendor/apple-signin")
     ],
     targets: [
         .target(
@@ -24,7 +25,8 @@ let package = Package(
                 .product(name: "Cordova", package: "capacitor-swift-pm"),
                 .product(name: "CapacitorPushNotifications", package: "CapacitorPushNotifications"),
                 .product(name: "CapacitorApp", package: "CapacitorApp"),
-                .product(name: "ContactPicker", package: "ContactPicker")
+                .product(name: "ContactPicker", package: "ContactPicker"),
+                .product(name: "AppleSignIn", package: "AppleSignIn")
             ]
         )
     ]
