@@ -3,12 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/main.dart';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:latlong2/latlong.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:fanni/ui/prices_tab.dart';
 import 'helpers.dart';
 
-Future<void> homeWith(WidgetTester t, {Map<String, dynamic>? cov, Map<String, dynamic>? who, Map<String, dynamic>? active}) async {
-  await setupApp(t, user: who ?? me());
+Future<void> homeWith(WidgetTester t, {Map<String, dynamic>? cov, Map<String, dynamic>? who, Map<String, dynamic>? active, LatLng? at}) async {
+  await setupApp(t, user: who ?? me(), location: at);
   server.json('GET', '/api/coverage', cov ?? coverage());
   server.json('GET', '/api/me', who ?? me());
   server.json('GET', '/api/requests/active', {'request': active});
@@ -41,13 +42,16 @@ void main() {
   tourTests();
   deleteTests();
   testWidgets('لوحة الحي: اسم الحي فقط بلا ترحيب ولا أرقام', (t) async {
-    await homeWith(t, cov: {...coverage(), 'district': {'name': 'الحمراء', 'done': 12}});
+    await homeWith(t, cov: {...coverage(), 'district': {'name': 'الحمراء', 'done': 12}}, at: const LatLng(21.5433, 39.1728));
     expect(text('حي الحمراء'), findsOneWidget);
     expect(find.textContaining('أهلاً'), findsNothing);
     expect(find.textContaining('أنجزنا'), findsNothing);
     await closeApp(t);
-    await homeWith(t, cov: coverage());
+    await homeWith(t, cov: coverage(), at: const LatLng(21.5433, 39.1728));
     expect(find.byKey(const Key('district_plaque')), findsNothing);
+    await closeApp(t);
+    await homeWith(t, cov: {...coverage(), 'district': {'name': 'الحمراء', 'done': 12}});   // بلا موقع معروف: لا نخمّن حياً من نقطة جدة الافتراضية
+    expect(text('حي الحمراء'), findsNothing);
     await closeApp(t);
   });
 
