@@ -30,10 +30,11 @@ class CustomerHome extends StatefulWidget {
   State<CustomerHome> createState() => _CustomerHomeState();
 }
 
-class _CustomerHomeState extends State<CustomerHome> {
+class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver {
   final _map = MapController();
   LatLng _pos = jeddah;
   bool _located = false;
+  bool _picked = false;   // اختار العميل موقعه بلمس الخريطة (لا نعرض اسم حي مخمَّن قبل ذلك)
   String _craft = 'ac';
   List<Map<String, String>> _crafts = crafts;      // الحرف المعروضة: ما لها تغطية فعلية فقط (يحدّدها الخادم)
   Map<String, dynamic>? _cov, _active;
@@ -45,6 +46,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _init();
     _loadCrafts();
     if (Uri.base.queryParameters['go'] == 'new') Future<void>.delayed(const Duration(seconds: 6), () { if (mounted && _active == null) _request(); });   // للمعاينة واللقطات فقط
@@ -57,8 +59,17 @@ class _CustomerHomeState extends State<CustomerHome> {
     });
   }
 
+  // رجع العميل من الإعدادات بعد تفعيل الموقع: نحدد موقعه تلقائياً دون أن يضغط شيئاً
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) async {
+    if (state != AppLifecycleState.resumed || _located || _picked) return;
+    final l = await currentLocation();
+    if (l != null && mounted) { lastKnownPos = l; setState(() { _pos = l; _located = true; }); _focus(l, 15); _coverage(); }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     pendingOrder.removeListener(_fromPrices);
     _t?.cancel();
     _t2?.cancel();
@@ -82,6 +93,8 @@ class _CustomerHomeState extends State<CustomerHome> {
       _focus(loc, 14);
     } else {
       _focus(_pos, 12);
+      // لم نعرف موقعه: لا نتركه يظن أن جدة موقعه، نشرح السبب ونطلب منه التفعيل أو التحديد على الخريطة
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) showLocationHelp(context); });
     }
     _coverage();
     await _loadActive();   // لا نفتح الطلب النشط تلقائياً: تبقى بطاقته أعلى الخريطة والعميل يفتحه بنفسه
@@ -220,7 +233,7 @@ class _CustomerHomeState extends State<CustomerHome> {
           controller: _map,
           center: _pos,
           zoom: _located ? 14 : 11,
-          onTap: (p) { setState(() => _pos = p); _coverage(); },
+          onTap: (p) { setState(() { _pos = p; _picked = true; }); _coverage(); },
           layers: [
             HubLayer(hubs: _hubs.cast<Map<String, dynamic>>(), onTap: _hubTap),
             MarkerLayer(markers: [
@@ -242,10 +255,10 @@ class _CustomerHomeState extends State<CustomerHome> {
                   child: Row(children: [
                     const ProfileButton(),
                     const SizedBox(width: 4),
-                    Expanded(child: Text(_located ? 'موقعك الحالي' : 'اضغط على الخريطة لتحديد موقعك', style: const TextStyle(fontWeight: FontWeight.w600))),
+                    Expanded(child: Text(_located ? 'موقعك الحالي' : _picked ? 'الموقع الذي حددته' : 'اضغط على الخريطة لتحديد موقعك', style: const TextStyle(fontWeight: FontWeight.w600))),
                     IconButton(
                       tooltip: 'موقعي',
-                      onPressed: () async { final l = await currentLocation(); if (l != null) { lastKnownPos = l; setState(() { _pos = l; _located = true; }); _focus(l, 15); _coverage(); } },
+                      onPressed: () async { final l = await currentLocation(); if (l != null) { lastKnownPos = l; setState(() { _pos = l; _located = true; }); _focus(l, 15); _coverage(); } else if (mounted) { await showLocationHelp(context); } },
                       icon: const Icon(Icons.my_location),
                     ),
                     AppMenuButton(supportExtra: () => {'lat': _pos.latitude, 'lng': _pos.longitude, 'craft': _craft}),
@@ -253,7 +266,7 @@ class _CustomerHomeState extends State<CustomerHome> {
                 ),
               ),
               const SizedBox(height: 8),
-              if (_cov?['district'] != null) Align(alignment: Alignment.center, child: DistrictPlaque(name: '${_cov!['district']['name']}')),
+              if ((_located || _picked) && _cov?['district'] != null) Align(alignment: Alignment.center, child: DistrictPlaque(name: '${_cov!['district']['name']}')),
               if (techs.isNotEmpty) const Align(alignment: AlignmentDirectional.centerStart, child: MapLegend()),
               if (_active != null) ...[
                 const SizedBox(height: 8),
@@ -312,17 +325,7 @@ class _CustomerHomeState extends State<CustomerHome> {
               _Shutter(onTap: () => _snap(), onLongPress: () => _snap(video: true)),
             ]),
             const SizedBox(height: 6),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Text('اضغط الزر للصورة', style: TextStyle(fontSize: 12, color: Colors.black54)),
-              const SizedBox(width: 6),
-              TextButton.icon(
-                key: const Key('snap_video'),
-                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
-                onPressed: () => _snap(video: true),
-                icon: const Icon(Icons.videocam_outlined, size: 20),
-                label: const Text('أو سجّل فيديو قصير', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              ),
-            ]),
+            const Padding(padding: EdgeInsets.only(top: 2), child: Text('اضغط الزر للصورة، أو اضغط مطوّلاً لفيديو قصير', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54))),
             const SizedBox(height: 10),
             SizedBox(
               height: 40,
@@ -460,7 +463,10 @@ class _Shutter extends StatelessWidget {
           height: 84,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: cs.primary, width: 4), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 3))]),
-          child: Container(decoration: BoxDecoration(shape: BoxShape.circle, color: cs.secondary), child: Icon(Icons.photo_camera, size: 34, color: cs.primary)),
+          child: Stack(alignment: Alignment.center, children: [
+            Container(decoration: BoxDecoration(shape: BoxShape.circle, color: cs.secondary), child: Center(child: Icon(Icons.photo_camera, size: 34, color: cs.primary))),
+            PositionedDirectional(end: 0, bottom: 0, child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, color: cs.primary, border: Border.all(color: Colors.white, width: 2)), child: const Icon(Icons.videocam, size: 14, color: Colors.white))),
+          ]),
         ),
       ),
     );

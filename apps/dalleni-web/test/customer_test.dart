@@ -400,13 +400,13 @@ void squareButtonsTests() {
     await closeApp(t);
   });
 
-  testWidgets('الفيديو: «سجّل فيديو» يرفع المقطع ثم يُنشئ الطلب برمز الرفع، وأول لمسة بعد ظهور الورقة تُتجاهل', (t) async {
+  testWidgets('الفيديو: الضغط المطوّل على زر التصوير يسجّل فيديو ويرفع المقطع ثم يُنشئ الطلب برمز الرفع، وأول لمسة بعد ظهور الورقة تُتجاهل', (t) async {
     ImagePickerPlatform.instance = FakePicker(Uint8List.fromList(List.filled(2000, 65)));
     await homeWith(t);
     server.json('POST', '/api/upload/video', {'token': 'u1-abcdef0123456789'});
     server.json('POST', '/api/requests', request());
     server.json('GET', '/api/requests/q1', request());
-    await t.tap(find.byKey(const Key('snap_video')));
+    await t.longPress(find.byKey(const Key('snap')));
     for (var i = 0; i < 40 && find.byKey(const Key('snap_plumbing')).evaluate().isEmpty; i++) { await t.pump(const Duration(milliseconds: 100)); }
     await t.pump(const Duration(milliseconds: 500));                          // الورقة ظاهرة منذ نصف ثانية فقط
     await t.tap(find.byKey(const Key('snap_plumbing')));                      // لمسة على المهنة تحدّدها فقط
