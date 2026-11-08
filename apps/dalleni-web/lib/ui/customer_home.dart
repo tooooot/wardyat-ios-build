@@ -192,15 +192,6 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     if (r != null && mounted) _openRequest(r['id']);
   }
 
-  // جمل جاهزة: كل جملة تعرف مهنتها فتُرسَل بضغطة واحدة
-  static const _ready = <(String, String)>[
-    ('plumbing', 'تسريب ماء'), ('ac', 'المكيف لا يبرد'), ('electric', 'انقطاع الكهرباء'), ('plumbing', 'انسداد مجاري'),
-    ('ac', 'المكيف يسرّب ماء'), ('electric', 'قاطع الكهرباء يفصل'), ('carpentry', 'باب لا يُقفل'), ('paint', 'دهان غرفة'),
-  ];
-
-  // الجملة الجاهزة تفتح شاشة التأكيد بمهنتها ونصها؛ لا إرسال إلا بزر «إرسال»
-  void _quick(String craft, String text) => _typed(text, craft);
-
   // نص مكتوب بلا مهنة: يُختار المهنة ثم يُرسَل
   Future<void> _typed([String? text, String? craft]) async {
     final t = (text ?? _txt.text).trim();
@@ -324,16 +315,6 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
               const SizedBox(width: 12),
               _Shutter(onTap: () => _snap(), onLongPress: () => _snap(video: true)),
             ]),
-            const SizedBox(height: 6),
-            const Padding(padding: EdgeInsets.only(top: 2), child: Text('اضغط الزر للصورة، أو اضغط مطوّلاً لفيديو قصير', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54))),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 40,
-              child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final q in _ready.where((q) => _crafts.any((c) => c['id'] == q.$1) && (_pick == null || q.$1 == _pick)))
-                  Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ActionChip(key: Key('ready_${q.$2}'), label: Text(q.$2), onPressed: () => _quick(q.$1, q.$2))),
-              ]),
-            ),
             const SizedBox(height: 6),
           ],
         ]),

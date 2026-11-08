@@ -60,14 +60,12 @@ void main() {
     expect(text('وش اللي خربان؟'), findsOneWidget);
     expect(snapBtn, findsOneWidget);
     expect(find.byKey(const Key('home_text')), findsOneWidget);
-    expect(find.byKey(const Key('ready_تسريب ماء')), findsOneWidget);
+    expect(find.byType(ActionChip), findsNothing);                        // لا جمل جاهزة ولا سطر تلميح: ازدحام
     expect(orderBtn, findsNothing);                                       // لا زر «اطلب فني مكيفات»
     expect(find.byKey(const Key('pick_plumbing')), findsOneWidget);       // لوحة المهن بأيقوناتها فوق الزر
     expect(text('مكيفات'), findsOneWidget);                              // بلا مهنة مختارة افتراضياً: لا «اطلب فني مكيفات»
     await t.tap(find.byKey(const Key('pick_plumbing')));
     await settle(t);
-    expect(find.byKey(const Key('ready_تسريب ماء')), findsOneWidget);     // الجمل الجاهزة تتبع المهنة المختارة
-    expect(find.byKey(const Key('ready_المكيف لا يبرد')), findsNothing);
     await closeApp(t);
   });
 
@@ -263,15 +261,12 @@ void craftsTests() {
     await openApp(t);
     expect(find.byKey(const Key('pick_ac')), findsOneWidget);
     expect(find.byKey(const Key('pick_plumbing')), findsNothing);
-    expect(find.byKey(const Key('ready_المكيف لا يبرد')), findsOneWidget);   // الجمل الجاهزة لحرف الخادم فقط
-    expect(find.byKey(const Key('ready_تسريب ماء')), findsNothing);
-    expect(find.byKey(const Key('ready_انقطاع الكهرباء')), findsNothing);
     await closeApp(t);
   });
 
   testWidgets('الحرف: تعذّر مسار الحرف يُبقي كل الحرف (لا شاشة فارغة)', (t) async {
     await homeWith(t);
-    expect(find.byKey(const Key('ready_تسريب ماء')), findsOneWidget);
+    expect(find.byKey(const Key('pick_plumbing')), findsOneWidget);
     await closeApp(t);
   });
 
@@ -447,11 +442,14 @@ void squareButtonsTests() {
     await closeApp(t);
   });
 
-  testWidgets('جملة جاهزة: تفتح شاشة التأكيد بمهنتها ونصها ولا ترسل إلا بزر «إرسال»', (t) async {
+  testWidgets('كتابة المشكلة: تختار المهنة وتكتب فتفتح شاشة التأكيد ولا ترسل إلا بزر «إرسال»', (t) async {
     await homeWith(t);
     server.json('POST', '/api/requests', request());
     server.json('GET', '/api/requests/q1', request());
-    await t.tap(find.byKey(const Key('ready_تسريب ماء')));
+    await t.tap(find.byKey(const Key('pick_plumbing')));
+    await settle(t);
+    await t.enterText(find.byKey(const Key('home_text')), 'تسريب ماء');
+    await t.tap(find.byKey(const Key('home_text_send')));
     await settle(t, 6);
     expect(server.where('POST', '/api/requests'), isEmpty);
     expect(find.byKey(const Key('snap_ok')), findsOneWidget);
