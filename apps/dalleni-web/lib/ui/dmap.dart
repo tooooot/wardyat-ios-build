@@ -244,10 +244,10 @@ class HubLegend extends StatelessWidget {
 }
 
 
-/// يجمع الفنيين المتقاربين على الخريطة في أيقونة واحدة بعدّاد (خلية ≈ 52 بكسل بحسب التقريب).
+/// يجمع الفنيين المتقاربين على الخريطة في أيقونة واحدة بعدّاد (خلية ≈ 64 بكسل بحسب التقريب).
 /// يعيد لكل مجموعة: الممثّل (يُفضَّل المتاح) والعدد ومركزها.
 List<({Map<String, dynamic> rep, int n, LatLng at})> clusterTechs(List<Map<String, dynamic>> techs, double zoom) {
-  final cell = 360 / (256 * math.pow(2, zoom)) * 52;
+  final cell = 360 / (256 * math.pow(2, zoom)) * 64;
   final groups = <String, List<Map<String, dynamic>>>{};
   for (final t in techs) {
     final k = '${((t['lat'] as num) / cell).floor()}:${((t['lng'] as num) / cell).floor()}';
