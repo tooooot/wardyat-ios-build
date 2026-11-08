@@ -2117,6 +2117,7 @@ async function webPages(req, res, url) {
   mm0 = p.match(/^\/auth\/(google|apple)\/callback$/);
   if (mm0 && m === 'POST') {
     const form = await readBody(req).catch(() => ({}));
+    const asJson = String(req.headers['content-type'] || '').includes('json');   // الدخول الأصلي من التطبيق: يردّ JSON لا صفحة
     const msg = (t, ok) => pages.shell('معلم', `<h1 class="${ok ? 'ok' : ''}">${t}</h1><p>${ok ? 'ارجع الآن إلى تطبيق معلم وسيكتمل الدخول تلقائياً.' : 'أعد المحاولة من التطبيق.'}</p>`);
     try {
       if (!oauth.enabled().includes(mm0[1])) throw new Error('مزوّد غير مفعّل');
@@ -2156,11 +2157,13 @@ async function webPages(req, res, url) {
       if (e.contact) { try { journeys.bind(e.contact, u); } catch (er) { logErr(er); } }
       if (e.worker) { try { claimWorkerByToken(e.worker, u); } catch (er) { logErr(er); } }   // رابط دعوة العامل: يربط الحساب بملفه بضغطة
       const t = store.token(); d.sessions[t] = u.id; e.done = true; e.doneAt = now(); e.token = t; store.save();
+      if (asJson) return send(res, 200, { ok: true });
       const ua = req.headers['user-agent'] || ''; const android = /Android/.test(ua); const ios = /iPhone|iPad/.test(ua);
       const web = `${cfg.baseUrl}/?h=${st.handoff}`;
       const back = android ? `intent://done#Intent;scheme=dalleni;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(web)};end` : ios ? 'dalleni://done' : null;
       return html(res, 200, pages.shell('معلم', `<h1 class="ok">تم الدخول</h1><p>${back ? 'اضغط الزر للعودة إلى تطبيق معلم.' : 'جارٍ فتح معلم…'}</p><a class="btn" href="${pages.esc(back || web)}">${back ? 'العودة إلى معلم' : 'افتح معلم'}</a>${back ? `<p class="muted">إن لم يفتح التطبيق، ارجع إليه يدوياً من قائمة التطبيقات وسيكتمل الدخول تلقائياً.</p>` : ''}<script>setTimeout(function(){${back ? `location.href=${JSON.stringify(back)}` : `location.replace(${JSON.stringify(web)})`}},${back ? 500 : 900})</script>`));
     } catch (err) {
+      if (asJson) return fail(res, 400, String(err.message || 'تعذّر الدخول'));
       return html(res, 400, msg(String(err.message || 'تعذّر الدخول'), false));
     }
   }

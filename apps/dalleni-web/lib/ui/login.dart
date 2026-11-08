@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../main.dart';
+import '../native.dart';
 import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -67,6 +69,24 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     setState(() { _err = null; _waiting = true; _cancel = false; });
     try {
       final j = await Api.post('/api/auth/start', {'provider': provider});
+      if (provider == 'apple') {
+        // داخل تطبيق iOS: نافذة Apple الأصلية بلا متصفح؛ وإن لم تتوفر نكمل بالمسار القديم
+        final nonce = Uri.tryParse(j['url'] as String)?.queryParameters['nonce'] ?? '';
+        final nat = await Native.appleFn(nonce);
+        if (nat != null) {
+          if (nat['cancelled'] == '1') return;
+          final name = [nat['given'], nat['family']].where((x) => x != null && x.isNotEmpty).join(' ');
+          await Api.post('/auth/apple/callback', {
+            'state': Uri.tryParse(j['url'] as String)?.queryParameters['state'],
+            'id_token': nat['id_token'],
+            if (name.isNotEmpty) 'user': jsonEncode({'name': {'firstName': nat['given'], 'lastName': nat['family']}}),
+          });
+          final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
+          if (r['status'] == 'ok') { await session.loginWithToken(r['token'], _role); return; }
+          if (mounted) setState(() => _err = 'لم يكتمل الدخول. حاول مرة أخرى.');
+          return;
+        }
+      }
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('pending_h', j['handoff']);

@@ -13,6 +13,7 @@ const PROVIDERS = {
 const STATE_TTL = 15 * 60 * 1000;
 const jwksCache = {};
 
+const APPLE_NATIVE_AUD = 'net.wardyat.dalleni';   // الدخول الأصلي داخل تطبيق iOS: جمهور الرمز هو معرّف الحزمة لا Services ID
 const clientId = (p) => (process.env[PROVIDERS[p].env] || '').trim();
 const enabled = () => Object.keys(PROVIDERS).filter((p) => clientId(p));
 const secret = () => crypto.createHash('sha256').update('auth:' + (process.env.AUTH_SECRET || 'dev-secret')).digest();
@@ -70,7 +71,7 @@ async function verifyIdToken(provider, token, nonce) {
   const now = Date.now() / 1000;
   if (!PROVIDERS[provider].iss.includes(claims.iss)) throw new Error('مُصدِر غير متوقع');
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (!aud.includes(clientId(provider))) throw new Error('جمهور غير متوقع');
+  if (!aud.includes(clientId(provider)) && !(provider === 'apple' && aud.includes(APPLE_NATIVE_AUD))) throw new Error('جمهور غير متوقع');
   if (!(claims.exp > now - 60 && (claims.iat || now) < now + 300)) throw new Error('رمز منتهٍ');
   if (String(claims.nonce || '') !== nonce) throw new Error('nonce لا يطابق');
   if (!claims.sub) throw new Error('بلا معرّف');

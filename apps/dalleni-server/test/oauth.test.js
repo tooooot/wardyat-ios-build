@@ -99,3 +99,18 @@ test('صفحة «تم الدخول» تعيد المستخدم للتطبيق ب
   const i = await run('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari'); assert.match(i.t, /dalleni:\/\/done/);
   const d = await run('Mozilla/5.0 (Windows NT 10.0) Chrome/120'); assert.doesNotMatch(d.t, /intent:\/\//); assert.match(d.t, /location\.replace/);
 });
+
+test('دخول Apple الأصلي داخل التطبيق: جمهور معرّف الحزمة + ردّ JSON بلا صفحة', async () => {
+  const b = await begin('apple');
+  const claims = (aud) => claimsFor(b.nonce, { iss: 'https://appleid.apple.com', aud, sub: 'a-native', name: undefined });
+  const bad = await call('POST', '/auth/apple/callback', { state: b.state, id_token: sign(claims('net.other.app')) });
+  assert.equal(bad.s, 400); assert.ok(bad.j.error);
+  const ok = await call('POST', '/auth/apple/callback', { state: b.state, id_token: sign(claims('net.wardyat.dalleni')), user: JSON.stringify({ name: { firstName: 'نورة', lastName: 'سعد' } }) });
+  assert.equal(ok.s, 200); assert.equal(ok.j.ok, true);
+  const p = (await call('GET', `/api/auth/poll?h=${b.h}`)).j;
+  assert.equal(p.status, 'ok');
+  assert.equal((await call('GET', '/api/me', null, p.token)).j.user.name, 'نورة سعد');
+  // جمهور معرّف الحزمة لا يصلح لـ Google
+  const g = await begin('google');
+  assert.equal((await call('POST', '/auth/google/callback', { state: g.state, id_token: sign(claimsFor(g.nonce, { aud: 'net.wardyat.dalleni' })) })).s, 400);
+});

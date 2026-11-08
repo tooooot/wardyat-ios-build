@@ -5,6 +5,7 @@ Future<void> nativeStopTracking() async {}
 Future<String> nativeDiag() async => 'no-native';
 Future<bool> nativeNotify(String title, String body) async => false;
 Future<Map<String, String>?> nativePickContact() async => null;
+Future<Map<String, String>?> nativeAppleSignIn(String nonce) async => null;
 
 /// رقم الأيقونة (في المتصفح/التطبيق المثبّت فقط)
 void nativeSetBadge(int n) {}

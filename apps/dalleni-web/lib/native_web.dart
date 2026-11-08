@@ -73,6 +73,26 @@ Future<Map<String, String>?> nativePickContact() async {
   }
 }
 
+/// دخول Apple بنافذة النظام داخل التطبيق: null = غير متاح (يُستعمل المتصفح)، {'cancelled':'1'} = ألغى، وإلا {id_token, given, family}
+Future<Map<String, String>?> nativeAppleSignIn(String nonce) async {
+  try {
+    await _ensureBridge();
+    final n = _n;
+    if (n == null) return null;
+    final r = n.callMethodVarArgs<JSAny?>('appleSignIn'.toJS, [nonce.toJS]);
+    if (r == null) return null;
+    final o = await (r as JSPromise<JSAny?>).toDart;
+    if (o == null) return null;
+    final ob = o as JSObject;
+    String s(String k) { final v = ob[k]; return v.isA<JSString>() ? (v as JSString).toDart : ''; }
+    if (ob['cancelled'].isA<JSBoolean>()) return {'cancelled': '1'};
+    final t = s('id_token');
+    return t.isEmpty ? null : {'id_token': t, 'given': s('given'), 'family': s('family')};
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<bool> nativeNotify(String title, String body) => _call('notify', [title.toJS, body.toJS]);
 
 /// رقم الأيقونة للتطبيق المثبّت من المتصفح (PWA) حيث يدعمه؛ يُتجاهل بصمت حيث لا يُدعم

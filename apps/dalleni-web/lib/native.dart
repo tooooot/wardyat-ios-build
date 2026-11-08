@@ -19,6 +19,8 @@ class Native {
   static Future<bool> Function(String, String) notifyFn = n.nativeNotify;
   /// جهة اتصال من الجوال بمنتقي النظام (null خارج التطبيق الأصلي أو عند الإلغاء)
   static Future<Map<String, String>?> Function() pickContactFn = n.nativePickContact;
+  /// دخول Apple الأصلي داخل التطبيق (iOS): null = غير متاح فيُستعمل المتصفح
+  static Future<Map<String, String>?> Function(String nonce) appleFn = n.nativeAppleSignIn;
 
   /// إشعار محلي بصوت واهتزاز في شريط الإشعارات (والتطبيق مفتوح)
   static Future<void> notify(String title, String body) async {

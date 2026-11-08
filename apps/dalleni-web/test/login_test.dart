@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/main.dart';
 import 'package:fanni/session.dart';
 import 'package:fanni/api.dart';
+import 'package:fanni/native.dart';
 import 'helpers.dart';
 
 void routesAfterLogin({bool worker = false}) {
@@ -13,6 +14,7 @@ void routesAfterLogin({bool worker = false}) {
 }
 
 void main() {
+  tearDown(() { Native.appleFn = (_) async => null; });
   introTests();
   offlineTests();
   testWidgets('الدخول: زرّا Google وApple يظهران عند تفعيلهما، ودخول التجربة مخفي', (t) async {
@@ -23,6 +25,39 @@ void main() {
     expect(text('المتابعة بحساب Apple'), findsOneWidget);
     expect(text('دخول التجربة'), findsNothing);
     expect(find.byType(TextField), findsNothing);
+    await closeApp(t);
+  });
+
+  testWidgets('Apple داخل التطبيق: نافذة النظام ثم رمز الهوية للخادم دون فتح متصفح', (t) async {
+    await setupApp(t);
+    routesAfterLogin();
+    server.json('GET', '/api/auth/providers', {'providers': ['google', 'apple'], 'dev': false});
+    server.json('POST', '/api/auth/start', {'url': 'https://appleid.apple.com/auth/authorize?client_id=x&state=ST.1&nonce=NN', 'handoff': 'h1'});
+    server.json('POST', '/auth/apple/callback', {'ok': true});
+    server.json('GET', '/api/auth/poll', {'status': 'ok', 'token': 'tok-ap'});
+    Native.appleFn = (nonce) async => nonce == 'NN' ? {'id_token': 'IDT', 'given': 'نورة', 'family': 'سعد'} : null;
+    await openLogin(t);
+    await t.tap(text('المتابعة بحساب Apple'));
+    await settle(t, 12);
+    final cb = server.where('POST', '/auth/apple/callback').single.$3;
+    expect(cb['id_token'], 'IDT');
+    expect(cb['state'], 'ST.1');
+    expect(cb['user'], contains('نورة'));
+    expect(session.loggedIn, true);
+    await closeApp(t);
+  });
+
+  testWidgets('Apple داخل التطبيق: إلغاء النافذة لا يدخل ولا يظهر خطأ', (t) async {
+    await setupApp(t);
+    server.json('GET', '/api/auth/providers', {'providers': ['apple'], 'dev': false});
+    server.json('POST', '/api/auth/start', {'url': 'https://appleid.apple.com/auth/authorize?state=S&nonce=N', 'handoff': 'h2'});
+    Native.appleFn = (nonce) async => {'cancelled': '1'};
+    await openLogin(t);
+    await t.tap(text('المتابعة بحساب Apple'));
+    await settle(t, 8);
+    expect(server.where('POST', '/auth/apple/callback'), isEmpty);
+    expect(session.loggedIn, false);
+    expect(find.textContaining('لم يكتمل'), findsNothing);
     await closeApp(t);
   });
 
