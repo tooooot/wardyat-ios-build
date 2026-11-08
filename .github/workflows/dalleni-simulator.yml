@@ -1,0 +1,51 @@
+name: معلم → محاكي iPhone (الموقع)
+
+# يبني معلم بلا توقيع ويشغّله على محاكي iPhone بموقع رابغ: حالة «سمح» وحالة «رفض»، ويلتقط شاشات وسجل التطبيق. لا أسرار.
+on:
+  workflow_dispatch:
+
+jobs:
+  sim:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Build for simulator (unsigned)
+        run: |
+          xcodebuild -project apps/dalleni/ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath DD \
+            CODE_SIGNING_ALLOWED=NO build | xcbeautify || exit ${PIPESTATUS[0]}
+      - name: Run granted (Rabigh) then denied
+        run: |
+          APP=DD/Build/Products/Debug-iphonesimulator/App.app
+          BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist"); echo "bundle=$BID"
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          devs=[x for k,v in d.items() if 'iOS' in k for x in v]
+          pick=[x for x in devs if 'Pro Max' in x['name']] or [x for x in devs if 'iPhone' in x['name']]
+          print(pick[-1]['udid'])")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          xcrun simctl location "$UDID" set 22.7986,39.0349
+          # 1) الإذن ممنوح والموقع رابغ
+          xcrun simctl privacy "$UDID" grant location "$BID"
+          xcrun simctl launch --console-pty "$UDID" "$BID" > shots/log_granted.txt 2>&1 &
+          for t in 10 25 40; do sleep 12; xcrun simctl io "$UDID" screenshot "shots/granted_$t.png"; done
+          xcrun simctl terminate "$UDID" "$BID" || true
+          # 2) الإذن مرفوض
+          xcrun simctl privacy "$UDID" revoke location "$BID"
+          xcrun simctl launch --console-pty "$UDID" "$BID" > shots/log_denied.txt 2>&1 &
+          for t in 10 25 40; do sleep 12; xcrun simctl io "$UDID" screenshot "shots/denied_$t.png"; done
+          xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "App"' --style compact > shots/oslog.txt 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dalleni-sim
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 1
