@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -32,13 +33,15 @@ class DMap extends StatelessWidget {
   final double zoom;
   final List<Widget> layers;
   final void Function(LatLng)? onTap;
-  const DMap({super.key, required this.controller, this.center = jeddah, this.zoom = 12, this.layers = const [], this.onTap});
+  /// يُستدعى عند تغيّر التقريب (لتجميع الأيقونات المتقاربة)
+  final void Function(double zoom)? onZoom;
+  const DMap({super.key, required this.controller, this.center = jeddah, this.zoom = 12, this.layers = const [], this.onTap, this.onZoom});
 
   @override
   Widget build(BuildContext context) {
     // الويب: بلاطات نقطية جاهزة (أثبت). الجوال: متجهة من OpenFreeMap مع مهلة ورجوع إلى النقطية.
     if (!mapTilesEnabled) {
-      return FlutterMap(mapController: controller, options: MapOptions(initialCenter: center, initialZoom: zoom, onTap: onTap == null ? null : (_, p) => onTap!(p)), children: [...layers]);
+      return FlutterMap(mapController: controller, options: MapOptions(initialCenter: center, initialZoom: zoom, onTap: onTap == null ? null : (_, p) => onTap!(p), onPositionChanged: onZoom == null ? null : (c, _) => onZoom!(c.zoom)), children: [...layers]);
     }
     _style ??= StyleReader(uri: _styleUrl).read().timeout(const Duration(seconds: 10));
     return FutureBuilder<Style>(
@@ -64,6 +67,7 @@ class DMap extends StatelessWidget {
             initialZoom: zoom,
             maxZoom: 18,
             onTap: onTap == null ? null : (_, p) => onTap!(p),
+            onPositionChanged: onZoom == null ? null : (c, _) => onZoom!(c.zoom),
           ),
           children: [
             base,
@@ -76,18 +80,26 @@ class DMap extends StatelessWidget {
   }
 }
 
-Marker pin(LatLng p, IconData icon, Color color, {double size = 38, String? label, VoidCallback? onTap, String? image}) => Marker(
+Marker pin(LatLng p, IconData icon, Color color, {double size = 38, String? label, VoidCallback? onTap, String? image, int? badge}) => Marker(
       point: p,
       width: 90,
       height: size + 22,
       alignment: Alignment.topCenter,
       child: GestureDetector(onTap: onTap, child: Column(children: [
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(color: image != null ? Colors.white : color, shape: BoxShape.circle, border: Border.all(color: image != null ? color : Colors.white, width: image != null ? 4 : 3), boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black38)]),
-          child: image != null ? ClipOval(child: Padding(padding: const EdgeInsets.all(2), child: Image.asset(image))) : Icon(icon, color: Colors.white, size: size * .55),
-        ),
+        Stack(clipBehavior: Clip.none, children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(color: image != null ? Colors.white : color, shape: BoxShape.circle, border: Border.all(color: image != null ? color : Colors.white, width: image != null ? 4 : 3), boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black38)]),
+            child: image != null ? ClipOval(child: Padding(padding: const EdgeInsets.all(2), child: Image.asset(image))) : Icon(icon, color: Colors.white, size: size * .55),
+          ),
+          if (badge != null && badge > 1) PositionedDirectional(top: -4, end: -6, child: Container(
+            key: const Key('cluster_badge'),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(color: const Color(0xFF1F2F6B), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white, width: 2)),
+            child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+          )),
+        ]),
         if (label != null) Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, shadows: [Shadow(blurRadius: 3, color: Colors.white)])),
       ])),
     );
@@ -229,4 +241,24 @@ class HubLegend extends StatelessWidget {
         color: Colors.white,
         child: const Padding(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6), child: Text('مراكز الحرف: الواضحة تعمل الآن، والباهتة نتواصل معها عند طلبك', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
       );
+}
+
+
+/// يجمع الفنيين المتقاربين على الخريطة في أيقونة واحدة بعدّاد (خلية ≈ 52 بكسل بحسب التقريب).
+/// يعيد لكل مجموعة: الممثّل (يُفضَّل المتاح) والعدد ومركزها.
+List<({Map<String, dynamic> rep, int n, LatLng at})> clusterTechs(List<Map<String, dynamic>> techs, double zoom) {
+  final cell = 360 / (256 * math.pow(2, zoom)) * 52;
+  final groups = <String, List<Map<String, dynamic>>>{};
+  for (final t in techs) {
+    final k = '${((t['lat'] as num) / cell).floor()}:${((t['lng'] as num) / cell).floor()}';
+    (groups[k] ??= []).add(t);
+  }
+  return [
+    for (final g in groups.values)
+      (
+        rep: g.firstWhere((t) => t['state'] == 'free', orElse: () => g.first),
+        n: g.length,
+        at: LatLng(g.map((t) => (t['lat'] as num).toDouble()).reduce((a, b) => a + b) / g.length, g.map((t) => (t['lng'] as num).toDouble()).reduce((a, b) => a + b) / g.length),
+      ),
+  ];
 }

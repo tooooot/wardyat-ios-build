@@ -24,13 +24,15 @@ class ProfileButton extends StatelessWidget {
     final name = (w?['name'] ?? session.user?['name'] ?? '').toString();
     return IconButton(
       key: const Key('open_account'),
-      tooltip: 'حسابي',
+      tooltip: session.loggedIn ? 'حسابي' : 'دخول',
       padding: EdgeInsets.zero,
       onPressed: () async {
         if (!await needLogin(context)) return;
         if (context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountScreen(extra: extra, onEditWorker: onEditWorker)));
       },
-      icon: Avatar(photo: w?['photo'], name: name, size: 34, craft: w?['craft']),
+      icon: !session.loggedIn
+          ? Container(key: const Key('guest_avatar'), width: 34, height: 34, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: .1), shape: BoxShape.circle), child: Icon(Icons.person_outline, size: 22, color: Theme.of(context).colorScheme.primary))
+          : Avatar(photo: w?['photo'], name: name, size: 34, craft: w?['craft']),
     );
   }
 }

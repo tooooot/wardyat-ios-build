@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'login.dart' show needLogin;
@@ -34,6 +35,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   final _map = MapController();
   LatLng _pos = jeddah;
   bool _located = false;
+  double _zoom = 11;   // لتجميع أيقونات الفنيين المتقاربة
   bool _picked = false;   // اختار العميل موقعه بلمس الخريطة (لا نعرض اسم حي مخمَّن قبل ذلك)
   String _craft = 'ac';
   List<Map<String, String>> _crafts = crafts;      // الحرف المعروضة: ما لها تغطية فعلية فقط (يحدّدها الخادم)
@@ -225,10 +227,13 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
           center: _pos,
           zoom: _located ? 14 : 11,
           onTap: (p) { setState(() { _pos = p; _picked = true; }); _coverage(); },
+          onZoom: (z) { if ((z - _zoom).abs() >= .4) setState(() => _zoom = z); },
           layers: [
             HubLayer(hubs: _hubs.cast<Map<String, dynamic>>(), onTap: _hubTap),
             MarkerLayer(markers: [
-              for (final t in techs) pin(LatLng(t['lat'], t['lng']), _icons[t['craft']] ?? Icons.build, stateColor(t['state'], cs), image: craftImage(t['craft']), size: 44, onTap: () => showWorkerSheet(context, t)),
+              for (final c in clusterTechs(techs, _zoom))
+                pin(c.n == 1 ? LatLng(c.rep['lat'], c.rep['lng']) : c.at, _icons[c.rep['craft']] ?? Icons.build, stateColor(c.rep['state'], cs), image: craftImage(c.rep['craft']), size: 44, badge: c.n,
+                    onTap: () { if (c.n == 1) { showWorkerSheet(context, c.rep); } else { _map.move(c.at, math.min(18.0, _zoom + 2.5)); } }),
               dot(_pos, cs.primary),
             ]),
           ],
@@ -258,7 +263,6 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
               ),
               const SizedBox(height: 8),
               if ((_located || _picked) && _cov?['district'] != null) Align(alignment: Alignment.center, child: DistrictPlaque(name: '${_cov!['district']['name']}')),
-              if (techs.isNotEmpty) const Align(alignment: AlignmentDirectional.centerStart, child: MapLegend()),
               if (_active != null) ...[
                 const SizedBox(height: 8),
                 Material(

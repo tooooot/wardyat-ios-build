@@ -68,7 +68,7 @@ class Session extends ChangeNotifier {
     await Api.saveToken(token);
     if (role == 'worker') await Api.post('/api/me/role', {'role': 'worker'});
     await refresh();
-    workerMode = role == 'worker';
+    workerMode = role == 'worker' || (user?['role'] == 'worker' && worker != null);   // فني عاد للدخول بلا اختيار دور: يُفتح كفني
     staffMode = isStaff && !workerMode;
     notifyListeners();
   }

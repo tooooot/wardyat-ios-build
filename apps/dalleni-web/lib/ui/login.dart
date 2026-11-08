@@ -22,7 +22,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   String? _err, _devCode;
   late String _role = Uri.base.queryParameters['role'] == 'worker' || (Uri.base.queryParameters['invite'] ?? '').isNotEmpty ? 'worker' : 'customer';
   List<String> _providers = [];
-  bool _devMode = false, _review = false, _waiting = false, _cancel = false;
+  bool _devMode = false, _review = false, _waiting = false, _cancel = false, _showReview = false;
+  int _taps = 0;
 
   @override
   void initState() {
@@ -142,21 +143,14 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (final a in ['plumbing', 'electric', 'carpentry']) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Image.asset('assets/craft/$a.png', width: 64, height: 64))]),
-                const SizedBox(height: 12),
-                Center(child: ClipRRect(borderRadius: BorderRadius.circular(26), child: Image.asset('assets/brand/logo.png', key: const Key('brand_logo'), width: 120, height: 120, semanticLabel: 'معلم'))),
-                const SizedBox(height: 4),
-                Text('دلّنا على الثقة، ونوصلك لأفضل حرفي قريب منك', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
-                const SizedBox(height: 28),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'customer', label: Text('أنا عميل'), icon: Icon(Icons.home_outlined)),
-                    ButtonSegment(value: 'worker', label: Text('أنا فني'), icon: Icon(Icons.build_outlined)),
-                  ],
-                  selected: {_role},
-                  onSelectionChanged: (s) => setState(() => _role = s.first),
+                GestureDetector(
+                  key: const Key('brand_logo_tap'),
+                  onTap: () { if (++_taps >= 5 && _review && !_showReview) setState(() => _showReview = true); },   // خمس ضغطات على الشعار تفتح دخول المراجعة (لا يراه المستخدم العادي)
+                  child: Center(child: ClipRRect(borderRadius: BorderRadius.circular(22), child: Image.asset('assets/brand/logo.png', key: const Key('brand_logo'), width: 84, height: 84, semanticLabel: 'معلم'))),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                Text('سجّل دخولك لمتابعة طلبك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 22),
                 if (_providers.contains('google'))
                   OutlinedButton.icon(
                     onPressed: _waiting ? null : () => _social('google'),
@@ -174,11 +168,11 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   ),
                 ],
                 const SizedBox(height: 12),
-                const Text('بالمتابعة توافق على', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  TextButton(key: const Key('login_terms'), onPressed: () => launchUrl(Uri.parse('${Api.base}/terms'), mode: LaunchMode.externalApplication), child: const Text('شروط الاستخدام', style: TextStyle(fontSize: 12))),
-                  const Text('و', style: TextStyle(fontSize: 12, color: Colors.black54)),
-                  TextButton(key: const Key('login_privacy'), onPressed: () => launchUrl(Uri.parse('${Api.base}/privacy'), mode: LaunchMode.externalApplication), child: const Text('سياسة الخصوصية', style: TextStyle(fontSize: 12))),
+                Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  const Text('بالمتابعة توافق على ', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  GestureDetector(key: const Key('login_terms'), onTap: () => launchUrl(Uri.parse('${Api.base}/terms'), mode: LaunchMode.externalApplication), child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('شروط الاستخدام', style: TextStyle(fontSize: 12, color: cs.primary, decoration: TextDecoration.underline)))),
+                  const Text(' و', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  GestureDetector(key: const Key('login_privacy'), onTap: () => launchUrl(Uri.parse('${Api.base}/privacy'), mode: LaunchMode.externalApplication), child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('سياسة الخصوصية', style: TextStyle(fontSize: 12, color: cs.primary, decoration: TextDecoration.underline)))),
                 ]),
                 if (_waiting) Padding(
                   padding: const EdgeInsets.only(top: 14),
@@ -192,8 +186,17 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 ),
                 if (_providers.isEmpty && !_devMode) Padding(padding: const EdgeInsets.only(top: 12), child: Text('جارٍ تجهيز تسجيل الدخول…', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant))),
                 if (_err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_err!, style: TextStyle(color: cs.error))),
-                if (_devMode) ...[
+                if (_devMode && (!_review || _showReview)) ...[
                 const SizedBox(height: 18),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'customer', label: Text('أنا عميل'), icon: Icon(Icons.home_outlined)),
+                    ButtonSegment(value: 'worker', label: Text('أنا فني'), icon: Icon(Icons.build_outlined)),
+                  ],
+                  selected: {_role},
+                  onSelectionChanged: (s) => setState(() => _role = s.first),
+                ),
+                const SizedBox(height: 12),
                 Text(_review ? 'دخول الحساب التجريبي (للمراجعة)' : 'دخول التجربة (للمطوّر)', style: TextStyle(color: Colors.black45, fontSize: 12)),
                 TextField(
                   controller: _phone,

@@ -75,8 +75,17 @@ void main() {
       {'id': 'w2', 'name': 'عمر', 'craft': 'plumbing', 'state': 'busy', 'lat': 21.55, 'lng': 39.18, 'rating': 0, 'ratingCount': 0, 'jobs': 0, 'verified': true, 'photo': null, 'distanceKm': 1.4},
     ];
     await homeWith(t, cov: coverage(free: 1, busy: 1, techs: techs));
-    expect(text('متاح'), findsWidgets);          // وسيلة الإيضاح
-    expect(text('مشغول'), findsWidgets);
+    expect(text('متاح'), findsNothing);          // مفتاح الألوان محذوف من الرئيسية (ازدحام)
+    expect(text('مشغول'), findsNothing);
+    expect(find.byKey(const Key('cluster_badge')), findsNothing);   // بعيدان بما يكفي: أيقونتان منفصلتان
+    await closeApp(t);
+  });
+
+  testWidgets('الرئيسية: الفنيون المتقاربون يُجمعون في أيقونة واحدة بعدّاد', (t) async {
+    Map<String, dynamic> tech(String id, double lat, double lng) => {'id': id, 'name': id, 'craft': 'plumbing', 'state': 'free', 'lat': lat, 'lng': lng, 'rating': 0, 'ratingCount': 0, 'jobs': 0, 'verified': true, 'photo': null, 'distanceKm': 0.3};
+    await homeWith(t, cov: coverage(free: 3, techs: [tech('a', 21.5470, 39.1770), tech('b', 21.5471, 39.1771), tech('c', 21.5472, 39.1769)]));
+    expect(find.byKey(const Key('cluster_badge')), findsOneWidget);
+    expect(find.text('3'), findsWidgets);
     await closeApp(t);
   });
 

@@ -61,11 +61,16 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('الدخول: حساب المراجعة يظهر بعنوانه حين يفعّله الخادم، بلا رمز معروض', (t) async {
+  testWidgets('الدخول: نموذج المراجعة مخفي عن المستخدم، ويظهر بخمس ضغطات على الشعار بلا رمز معروض', (t) async {
     await setupApp(t);
     server.json('GET', '/api/auth/providers', {'providers': ['google', 'apple'], 'dev': false, 'review': true});
     server.json('POST', '/api/auth/otp', {'ok': true});
     await openLogin(t);
+    expect(find.byType(TextField), findsNothing);
+    expect(text('أرسل الرمز'), findsNothing);
+    expect(text('أنا فني'), findsNothing);
+    for (var i = 0; i < 5; i++) { await t.tap(find.byKey(const Key('brand_logo_tap'))); await t.pump(); }
+    await settle(t);
     expect(text('دخول الحساب التجريبي (للمراجعة)'), findsOneWidget);
     expect(text('دخول التجربة (للمطوّر)'), findsNothing);
     await t.enterText(find.byType(TextField).first, '966500009911');
