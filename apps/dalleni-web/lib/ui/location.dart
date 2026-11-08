@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import '../api.dart';
 
 /// موقع المستخدم أو null إن رُفض الإذن (لا نخمّن موقعاً). قابل للاستبدال في الاختبارات.
 Future<LatLng?> Function() currentLocation = _realLocation;
@@ -8,21 +9,43 @@ Future<LatLng?> Function() currentLocation = _realLocation;
 /// آخر موقع معروف للعميل (تضبطه الشاشة الرئيسية)، لتستعمله الشاشات الأخرى دون طلب إذن جديد
 LatLng? lastKnownPos;
 
+int _diagSent = 0;
+/// سطر تشخيص لسجل الخادم (kind=geo): الإذن والنتيجة بإحداثيات تقريبية (منزلتان ≈ 1 كم) ودقة الجهاز، دون هوية. أقصى 6 في الجلسة.
+void _diag(String text) {
+  if (_diagSent >= 6) return;
+  _diagSent++;
+  () async {
+    try { await Api.post('/api/client-error', {'kind': 'geo', 'text': text, 'page': 'location'}); } catch (_) {}
+  }();
+}
+
+String _coarse(double lat, double lng) => '${lat.toStringAsFixed(2)},${lng.toStringAsFixed(2)}';
+
 Future<LatLng?> _realLocation() async {
+  var step = 'start';
   try {
-    if (!await Geolocator.isLocationServiceEnabled()) return null;
+    step = 'service';
+    final enabled = await Geolocator.isLocationServiceEnabled();
+    if (!enabled) { _diag('service=off'); return null; }
+    step = 'perm';
     var p = await Geolocator.checkPermission();
+    final before = p.name;
     if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
-    if (p == LocationPermission.denied || p == LocationPermission.deniedForever) return null;
+    if (p == LocationPermission.denied || p == LocationPermission.deniedForever) { _diag('perm before=$before after=${p.name}'); return null; }
     try {
+      step = 'fix';
       final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 20)));
+      _diag('ok perm=${p.name} at=${_coarse(pos.latitude, pos.longitude)} acc=${pos.accuracy.round()}m');
       return LatLng(pos.latitude, pos.longitude);
-    } catch (_) {
+    } catch (e) {
       // أول فتح أو إشارة ضعيفة (iPad بلا GPS مثلاً): نستعمل آخر موقع يعرفه الجهاز بدل الرجوع لجدة
+      final err = e.toString().replaceAll(RegExp(r'\s+'), ' ');
       final last = await Geolocator.getLastKnownPosition();
+      _diag('fix-failed perm=${p.name} err=${err.length > 90 ? err.substring(0, 90) : err} last=${last == null ? 'none' : _coarse(last.latitude, last.longitude)}');
       return last == null ? null : LatLng(last.latitude, last.longitude);
     }
-  } catch (_) {
+  } catch (e) {
+    _diag('fail step=$step ${e.toString().length > 90 ? e.toString().substring(0, 90) : e}');
     return null;
   }
 }
