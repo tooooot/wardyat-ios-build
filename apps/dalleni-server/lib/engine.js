@@ -164,6 +164,27 @@ async function sweep() {
   return expired;
 }
 
+// فنيّ صار متاحاً بعد إنشاء الطلب (سُجّل ووُثّق أو اتصل): نحوّل الطلب المنتظر (عند محل أو انتظار أو توسع) إلى توجيه مباشر إليه.
+// لا نمسّ طلباً رشّح له محل فنياً أو قُبل. يُرجع الطلبات المحوّلة ليُبلَّغ فنيوها.
+async function promote() {
+  const db = store.data(); const out = [];
+  for (const req of Object.values(db.requests)) {
+    if (!['searching', 'waiting'].includes(req.status) || req.assignedWorkerId) continue;
+    const refs = (req.referrals || []).map((id) => db.referrals[id]).filter(Boolean);
+    if (refs.some((r) => r.status === 'nominated')) continue;
+    const near = nearbyWorkers(req.craft, req, cfg.directRadiusKm, req.test);
+    if (!near.length) continue;
+    refs.forEach((r) => { if (r.status === 'sent') r.status = 'expired'; });
+    req.path = 'direct'; req.status = 'open'; req.expansion = false; req.expansionUntil = null;
+    req.notified = near.map((x) => x.w.id);
+    req.deadline = Math.max(req.deadline, now() + cfg.requestMinutes * MIN);
+    event(req, 'direct', `وُجد ${near.length} فني قريب`);
+    out.push(req);
+  }
+  if (out.length) store.save();
+  return out;
+}
+
 // يحرر طلبات التوسع في حي × حرفة بعد تعيين مشرفهم: تعود إلى المسار العادي نحو المحل المسؤول
 async function release(districtId, craft) {
   const list = expansion.releasable(districtId, craft); const out = [];
@@ -177,4 +198,4 @@ async function release(districtId, craft) {
   store.save(); return out;
 }
 
-module.exports = { release, dispatch, expand, sweep, nearbyWorkers, event, craftName };
+module.exports = { release, dispatch, expand, sweep, promote, nearbyWorkers, event, craftName };

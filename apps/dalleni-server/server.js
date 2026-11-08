@@ -2378,6 +2378,7 @@ if (require.main === module) {
   const arch = () => { try { const n = require('./lib/archive').run(); if (n) console.log('archived requests', n); } catch (e) { console.error('archive failed', e.message); } };
   setTimeout(arch, 60000); setInterval(arch, 6 * 3600 * 1000);
   setInterval(() => engine.sweep().then((ex) => (ex || []).forEach((r) => { pushRequest(r); ping(r.customerId, { title: 'طلبك', body: 'لم نصل إلى فني مناسب في منطقتك هذه المرة، سجّلنا طلبك ونخبرك فور توفره', data: { type: 'request', id: r.id }, tag: 'exp-' + r.id }); })).catch((e) => console.error('sweep', e)), 30000);
+  setInterval(() => engine.promote().then((list) => list.forEach((r) => { pushRequest(r); notifyWorkers(r); })).catch((e) => logErr(e)), 15000);   // فنيّ ظهر بعد الطلب: يصله الطلب
   setInterval(() => messenger.tick().catch((e) => console.error('messenger', e)), 5000);
   setInterval(() => { try { rtSweep(); } catch (e) { logErr(e); } }, 3000);
   const bye = () => { store.flushNow(); process.exit(0); };
