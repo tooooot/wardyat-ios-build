@@ -52,6 +52,23 @@ void main() {
     await closeApp(t);
   });
 
+  testWidgets('العميل: تنبيه رسالة الفني يُغلق بزر ✕ أو بالنقر ويختفي وحده بعد ثوانٍ (لا يبقى ساعات)', (t) async {
+    await openWith(t, request(status: 'assigned', w: wk()));
+    Realtime.inject(RtEvent('chat', {'requestId': 'q1', 'msg': {'id': 'm1', 'from': 'worker', 'text': 'أنا عند الباب', 'at': 1}}));
+    await t.pump(); await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('msg_toast')), findsOneWidget);
+    await t.tap(find.byIcon(Icons.close));                                   // ✕
+    await t.pump(); await t.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('msg_toast')), findsNothing);
+    Realtime.inject(RtEvent('chat', {'requestId': 'q1', 'msg': {'id': 'm2', 'from': 'worker', 'text': 'هل أنت هنا؟', 'at': 2}}));
+    await t.pump(); await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('msg_toast')), findsOneWidget);
+    await t.pump(const Duration(seconds: 9));                                  // بلا لمس: يختفي وحده
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('msg_toast')), findsNothing);
+    await closeApp(t);
+  });
+
   testWidgets('راسلنا: متاحة قبل قبول أي فني، وتُرسل للدعم مع سياق الحرفة', (t) async {
     await openWith(t, request(status: 'searching'));
     server.on('GET', '/api/support', (_) => {'messages': [{'id': 's1', 'from': 'admin', 'text': 'أهلاً بك', 'at': 1}], 'to': 'admin'});

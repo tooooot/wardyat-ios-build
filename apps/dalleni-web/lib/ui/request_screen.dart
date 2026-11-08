@@ -73,7 +73,7 @@ class _RequestScreenState extends State<RequestScreen> {
     } else if (e.type == 'chat' && e.data['requestId'] == widget.requestId && e.data['msg']['from'] == 'worker' && ModalRoute.of(context)?.isCurrent == true) {
       Realtime.alert();
       Native.notify('رسالة من الفني', '${e.data['msg']['text']}');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('رسالة: ${e.data['msg']['text']}'), action: SnackBarAction(label: 'فتح', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: widget.requestId, worker: false, peer: '${_r?['worker']?['name'] ?? 'الفني'}')))), duration: const Duration(seconds: 6)));
+      showMsgToast(context, 'رسالة: ${e.data['msg']['text']}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: widget.requestId, worker: false, peer: '${_r?['worker']?['name'] ?? 'الفني'}'))));
     } else if (e.type == 'workerLocation' && e.data['requestId'] == widget.requestId && _r != null && _r!['worker'] != null) {
       setState(() {
         final w = Map<String, dynamic>.from(_r!['worker']);

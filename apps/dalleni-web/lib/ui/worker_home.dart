@@ -547,7 +547,7 @@ class _DashboardState extends State<_Dashboard> {
     } else if (e.type == 'chat' && e.data['msg']['from'] == 'customer' && ModalRoute.of(context)?.isCurrent == true) {
       Realtime.alert();
       Native.notify('رسالة من العميل', '${e.data['msg']['text']}');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('العميل: ${e.data['msg']['text']}'), action: SnackBarAction(label: 'فتح', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: e.data['requestId'], worker: true, peer: 'العميل')))), duration: const Duration(seconds: 6)));
+      showMsgToast(context, 'العميل: ${e.data['msg']['text']}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: e.data['requestId'], worker: true, peer: 'العميل'))));
     } else if (e.type == 'open') {
       setState(() => _tab = e.data['type'] == 'newRequest' ? 0 : 1);
     } else if (e.type == 'assigned') {

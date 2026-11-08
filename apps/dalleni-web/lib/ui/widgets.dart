@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
@@ -528,4 +529,25 @@ class CraftTileRow extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// تنبيه رسالة وارد فوق الشريط السفلي: يُغلق بالنقر عليه أو بزر ✕ أو بالسحب، ويختفي وحده بعد 6 ثوانٍ.
+/// (SnackBar الذي فيه action يبقى للأبد افتراضياً في Flutter الحديث، فكان يبقى ساعات إن كان العميل خارج التطبيق.)
+void showMsgToast(BuildContext context, String text, VoidCallback onOpen) {
+  final m = ScaffoldMessenger.of(context);
+  m.hideCurrentSnackBar();
+  var done = false;
+  late final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> c;
+  c = m.showSnackBar(SnackBar(
+    key: const Key('msg_toast'),
+    content: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () { if (!done) c.close(); onOpen(); }, child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis)),
+    action: SnackBarAction(label: 'فتح', onPressed: onOpen),
+    showCloseIcon: true,
+    persist: false,
+    dismissDirection: DismissDirection.horizontal,
+    duration: const Duration(seconds: 6),
+  ));
+  c.closed.then((_) => done = true);
+  Timer(const Duration(seconds: 8), () { if (!done) c.close(); });   // احتياط إن لم يُغلق وحده (التطبيق كان في الخلفية)
 }
