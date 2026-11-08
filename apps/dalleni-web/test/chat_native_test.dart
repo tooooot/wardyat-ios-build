@@ -57,7 +57,7 @@ void main() {
     Realtime.inject(RtEvent('chat', {'requestId': 'q1', 'msg': {'id': 'm1', 'from': 'worker', 'text': 'أنا عند الباب', 'at': 1}}));
     await t.pump(); await t.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('msg_toast')), findsOneWidget);
-    await t.tap(find.byIcon(Icons.close));                                   // ✕
+    await t.tap(find.descendant(of: find.byKey(const Key('msg_toast')), matching: find.byIcon(Icons.close)));   // ✕
     await t.pump(); await t.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key('msg_toast')), findsNothing);
     Realtime.inject(RtEvent('chat', {'requestId': 'q1', 'msg': {'id': 'm2', 'from': 'worker', 'text': 'هل أنت هنا؟', 'at': 2}}));
