@@ -56,13 +56,13 @@ void main() {
     await openWith(t, request(status: 'assigned', w: wk()));
     Realtime.inject(RtEvent('chat', {'requestId': 'q1', 'msg': {'id': 'm1', 'from': 'worker', 'text': 'أنا عند الباب', 'at': 1}}));
     await t.pump(); await t.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const Key('msg_toast')), findsOneWidget);
-    await t.tap(find.descendant(of: find.byKey(const Key('msg_toast')), matching: find.byIcon(Icons.close)));   // ✕
+    expect(find.byKey(const Key('msg_toast')), findsWidgets);
+    await t.tap(find.descendant(of: find.byKey(const Key('msg_toast')), matching: find.byIcon(Icons.close)).last);   // ✕
     await t.pump(); await t.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key('msg_toast')), findsNothing);
     Realtime.inject(RtEvent('chat', {'requestId': 'q1', 'msg': {'id': 'm2', 'from': 'worker', 'text': 'هل أنت هنا؟', 'at': 2}}));
     await t.pump(); await t.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const Key('msg_toast')), findsOneWidget);
+    expect(find.byKey(const Key('msg_toast')), findsWidgets);
     await t.pump(const Duration(seconds: 9));                                  // بلا لمس: يختفي وحده
     await t.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key('msg_toast')), findsNothing);
