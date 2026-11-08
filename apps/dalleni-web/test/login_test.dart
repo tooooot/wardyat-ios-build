@@ -103,6 +103,8 @@ void main() {
     expect(v['code'], '4821');
     expect(v['role'], 'customer');
     expect(session.loggedIn, true);
+    await t.tap(find.byKey(const Key('nav_home')));   // يبقى المستخدم حيث كان (طلباتي) بعد الدخول بلا إعادة تحميل
+    await settle(t);
     expect(find.byKey(const Key('snap')), findsOneWidget);
     await closeApp(t);
   });
@@ -161,6 +163,8 @@ void main() {
     await t.pump(const Duration(seconds: 3));
     await settle(t, 6);
     expect(session.loggedIn, true);
+    await t.tap(find.byKey(const Key('nav_home')));   // يبقى المستخدم حيث كان (طلباتي) بعد الدخول بلا إعادة تحميل
+    await settle(t);
     expect(find.byKey(const Key('snap')), findsOneWidget);
     await closeApp(t);
   });
