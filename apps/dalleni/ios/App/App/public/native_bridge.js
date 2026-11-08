@@ -27,7 +27,28 @@
     try { if (C && typeof C.registerPlugin === 'function') return C.registerPlugin(n); note('no registerPlugin; keys=' + Object.keys(C || {}).slice(0, 12).join(',')); } catch (e) { note('registerPlugin(' + n + ') err=' + e); }
     return null;
   }
+  // روابط واتساب الشخصية (/i/ و/j/) تفتح التطبيق: نمرّرها لواجهة Flutter بوسيط ?link= مرة واحدة لكل رابط (حتى لا تتكرر إعادة التحميل)
+  (function () {
+    function go(u) {
+      try {
+        var m = String(u || '').match(/^https:\/\/moallem\.wardyat\.net(\/[ij]\/[a-f0-9]{32})/); if (!m) return;
+        if (sessionStorage.getItem('dl_link') === m[1]) return;
+        sessionStorage.setItem('dl_link', m[1]);
+        location.replace('/?link=' + encodeURIComponent(m[1]));
+      } catch (e) {}
+    }
+    try {
+      var A = native && plugin('App'); if (!A) return;
+      A.addListener('appUrlOpen', function (e) { go(e && e.url); });
+      if (A.getLaunchUrl) A.getLaunchUrl().then(function (r) { if (r && r.url) go(r.url); });
+    } catch (e) { note('applink err=' + e); }
+  })();
   window.dalleniNative = {
+    // اختيار جهة اتصال بمنتقي النظام (بلا إذن). يعيد {name, phone} أو {} عند الإلغاء
+    pickContact: async function () {
+      if (!native) return {};
+      try { var P = plugin('ContactPicker'); if (!P) return {}; return (await P.pick()) || {}; } catch (e) { note('pick err=' + e); return {}; }
+    },
     available: function () { return native; },
     diag: function () { return 'notify=' + (window.__nres || 'never') + ' | ' + steps.slice(-8).join(' | '); },
     initPush: async function (onToken, onTap) {
