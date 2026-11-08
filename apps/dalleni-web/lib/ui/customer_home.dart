@@ -425,9 +425,40 @@ class _RequestFormState extends State<_RequestForm> {
 }
 
 /// زر التصوير الدائري (على طريقة السناب): ضغطة للصورة، مطوّلة للفيديو
-class _Shutter extends StatelessWidget {
+/// زر التصوير: لمسة قصيرة = صورة، ضغط مطوّل = فيديو. نكشف الضغط المطوّل بمؤقت على أحداث اللمس الخام لا بمُتعرّف Flutter،
+/// لأن iOS داخل WKWebView قد يُلغي اللمسة المطوّلة (قائمة النسخ/التكبير) فلا يصل onLongPress ويُعامَل كلمسة عادية.
+class _Shutter extends StatefulWidget {
   final VoidCallback onTap, onLongPress;
   const _Shutter({required this.onTap, required this.onLongPress});
+
+  @override
+  State<_Shutter> createState() => _ShutterState();
+}
+
+class _ShutterState extends State<_Shutter> {
+  Timer? _hold;
+  bool _fired = false;
+  bool _down = false;
+
+  void _start(PointerDownEvent e) {
+    _down = true; _fired = false;
+    _hold?.cancel();
+    _hold = Timer(const Duration(milliseconds: 450), () {
+      if (!_down || !mounted) return;
+      _fired = true;
+      widget.onLongPress();
+    });
+  }
+
+  void _end({required bool cancelled}) {
+    if (!_down) return;
+    _down = false;
+    _hold?.cancel();
+    if (!_fired && !cancelled) widget.onTap();
+  }
+
+  @override
+  void dispose() { _hold?.cancel(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -435,19 +466,18 @@ class _Shutter extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'صوّر المشكلة',
-      child: GestureDetector(
+      child: Listener(
         key: const Key('snap'),
-        onTap: onTap,
-        onLongPress: onLongPress,
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _start,
+        onPointerUp: (_) => _end(cancelled: false),
+        onPointerCancel: (_) => _end(cancelled: true),
         child: Container(
           width: 84,
           height: 84,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: cs.primary, width: 4), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 3))]),
-          child: Stack(alignment: Alignment.center, children: [
-            Container(decoration: BoxDecoration(shape: BoxShape.circle, color: cs.secondary), child: Center(child: Icon(Icons.photo_camera, size: 34, color: cs.primary))),
-            PositionedDirectional(end: 0, bottom: 0, child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, color: cs.primary, border: Border.all(color: Colors.white, width: 2)), child: const Icon(Icons.videocam, size: 14, color: Colors.white))),
-          ]),
+          child: Container(decoration: BoxDecoration(shape: BoxShape.circle, color: cs.secondary), child: Center(child: Icon(Icons.photo_camera, size: 34, color: cs.primary))),
         ),
       ),
     );
