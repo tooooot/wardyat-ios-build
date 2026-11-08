@@ -425,8 +425,9 @@ class _RequestFormState extends State<_RequestForm> {
 }
 
 /// زر التصوير الدائري (على طريقة السناب): ضغطة للصورة، مطوّلة للفيديو
-/// زر التصوير: لمسة قصيرة = صورة، ضغط مطوّل = فيديو. نكشف الضغط المطوّل بمؤقت على أحداث اللمس الخام لا بمُتعرّف Flutter،
-/// لأن iOS داخل WKWebView قد يُلغي اللمسة المطوّلة (قائمة النسخ/التكبير) فلا يصل onLongPress ويُعامَل كلمسة عادية.
+/// زر التصوير: لمسة قصيرة = صورة، ضغط مطوّل = فيديو. القرار يُتخذ عند رفع الإصبع لا من مؤقت أثناء الضغط:
+/// iOS وأندرويد WebView لا يفتحان الكاميرا (حقل ملف) إلا من داخل حدث لمس مباشر، والمؤقت يفقد ذلك الإذن فيفشل فتح الفيديو.
+/// أثناء الضغط يتحول الزر للأحمر بعد نصف ثانية ليعرف المستخدم أنه سيسجّل فيديو.
 class _Shutter extends StatefulWidget {
   final VoidCallback onTap, onLongPress;
   const _Shutter({required this.onTap, required this.onLongPress});
@@ -437,16 +438,14 @@ class _Shutter extends StatefulWidget {
 
 class _ShutterState extends State<_Shutter> {
   Timer? _hold;
-  bool _fired = false;
   bool _down = false;
+  bool _armed = false;   // طال الضغط: سيُسجَّل فيديو عند الرفع
 
   void _start(PointerDownEvent e) {
-    _down = true; _fired = false;
+    _down = true; _armed = false;
     _hold?.cancel();
     _hold = Timer(const Duration(milliseconds: 450), () {
-      if (!_down || !mounted) return;
-      _fired = true;
-      widget.onLongPress();
+      if (_down && mounted) setState(() => _armed = true);
     });
   }
 
@@ -454,7 +453,10 @@ class _ShutterState extends State<_Shutter> {
     if (!_down) return;
     _down = false;
     _hold?.cancel();
-    if (!_fired && !cancelled) widget.onTap();
+    final video = _armed;
+    if (_armed && mounted) setState(() => _armed = false);
+    if (cancelled) return;
+    if (video) { widget.onLongPress(); } else { widget.onTap(); }
   }
 
   @override
@@ -472,12 +474,16 @@ class _ShutterState extends State<_Shutter> {
         onPointerDown: _start,
         onPointerUp: (_) => _end(cancelled: false),
         onPointerCancel: (_) => _end(cancelled: true),
-        child: Container(
-          width: 84,
-          height: 84,
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: cs.primary, width: 4), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 3))]),
-          child: Container(decoration: BoxDecoration(shape: BoxShape.circle, color: cs.secondary), child: Center(child: Icon(Icons.photo_camera, size: 34, color: cs.primary))),
+        child: AnimatedScale(
+          scale: _armed ? 1.12 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: Container(
+            width: 84,
+            height: 84,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: _armed ? Colors.red : cs.primary, width: 4), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 3))]),
+            child: Container(decoration: BoxDecoration(shape: BoxShape.circle, color: _armed ? Colors.red : cs.secondary), child: Center(child: Icon(_armed ? Icons.videocam : Icons.photo_camera, size: 34, color: _armed ? Colors.white : cs.primary))),
+          ),
         ),
       ),
     );
