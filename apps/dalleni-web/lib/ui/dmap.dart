@@ -225,10 +225,22 @@ class HubLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final z = MapCamera.of(context).zoom;
     return MarkerLayer(markers: [
-      for (final h in hubs) hubMarker(LatLng(h['lat'], h['lng']), '', h['live'] == true, () => onTap?.call(h), craft: h['craft'], zoom: z),
+      for (final h in _thin(hubs, z)) hubMarker(LatLng(h['lat'], h['lng']), '', h['live'] == true, () => onTap?.call(h), craft: h['craft'], zoom: z),
       ...extra,
     ]);
   }
+}
+
+/// يُبقي مركزاً واحداً (يُفضَّل العامل الآن) في كل خلية متقاربة بحسب التقريب، فلا تتراكم الأيقونات فوق بعضها.
+List<Map<String, dynamic>> _thin(List<Map<String, dynamic>> hubs, double zoom) {
+  final cell = 360 / (256 * math.pow(2, zoom)) * 64;
+  final best = <String, Map<String, dynamic>>{};
+  for (final h in hubs) {
+    final k = '${((h['lat'] as num) / cell).floor()}:${((h['lng'] as num) / cell).floor()}';
+    final cur = best[k];
+    if (cur == null || (cur['live'] != true && h['live'] == true)) best[k] = h;
+  }
+  return best.values.toList();
 }
 
 class HubLegend extends StatelessWidget {
