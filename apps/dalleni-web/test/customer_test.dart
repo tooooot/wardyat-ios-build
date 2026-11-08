@@ -336,16 +336,13 @@ void shellTests() {
 }
 
 void tourTests() {
-  testWidgets('الجولة: أول دخول كعميل تعرض شرائح الدور مرة واحدة، و«كيف يعمل معلم» من قائمة النقاط الثلاث', (t) async {
+  testWidgets('الجولة: لا تظهر تلقائياً بعد الدخول، وتُفتح من «كيف يعمل معلم» بقائمة النقاط الثلاث', (t) async {
     await setupApp(t, user: me(), prefs: {'tour_customer': false});
     server.json('GET', '/api/coverage', coverage());
     server.json('GET', '/api/me', me());
     server.json('GET', '/api/requests/active', {'request': null});
     await openApp(t);
     await settle(t, 4);
-    expect(find.text('ابدأ من الرئيسية'), findsOneWidget);
-    await t.tap(find.byKey(const Key('intro_skip')));
-    await settle(t, 20);
     expect(find.text('ابدأ من الرئيسية'), findsNothing);
     await t.tap(find.byKey(const Key('app_menu')));
     await settle(t);

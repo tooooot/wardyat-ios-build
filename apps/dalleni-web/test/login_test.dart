@@ -246,16 +246,11 @@ void offlineTests() {
 }
 
 void introTests() {
-  testWidgets('التعريف: أول فتح يعرض 3 شرائح قبل الدخول، «تخطّي» يكشف الدخول ويُحفظ', (t) async {
+  testWidgets('أول فتح: الرئيسية مباشرة بلا شرائح تعريف ولا شاشة دخول', (t) async {
     await setupApp(t, prefs: {'intro_seen': false});
     await openApp(t);
-    expect(find.text('اطلب فنياً موثوقاً'), findsOneWidget);
-    await t.tap(find.byKey(const Key('intro_next')));
-    await settle(t, 3);
-    expect(find.text('اتفق على السعر قبل العمل'), findsOneWidget);
-    await t.tap(find.byKey(const Key('intro_skip')));
-    await settle(t, 3);
-    expect(find.byKey(const Key('snap')), findsOneWidget);                      // بعد التعريف: الرئيسية مفتوحة للزائر
+    expect(find.byKey(const Key('snap')), findsOneWidget);
+    expect(find.byKey(const Key('intro_next')), findsNothing);
     expect(find.byKey(const Key('brand_logo')), findsNothing);
     await closeApp(t);
   });
