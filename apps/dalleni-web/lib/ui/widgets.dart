@@ -385,24 +385,28 @@ class WorkerNavBar extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   @override
-  Widget build(BuildContext context) => NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: onTap,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.sell_outlined, key: Key('nav_menu')), selectedIcon: Icon(Icons.sell), label: 'خدماتي'),
-          NavigationDestination(icon: Icon(Icons.payments_outlined, key: Key('nav_earnings')), selectedIcon: Icon(Icons.payments), label: 'الأرباح'),
-          NavigationDestination(icon: Icon(Icons.person_outline, key: Key('nav_profile')), selectedIcon: Icon(Icons.person), label: 'ملفي'),
-        ],
-      );
+  Widget build(BuildContext context) {
+    Widget sel(IconData filled, IconData outlined) => Icon(neutral ? outlined : filled);
+    return NavigationBar(
+      selectedIndex: index,
+      onDestinationSelected: onTap,
+      indicatorColor: neutral ? Colors.transparent : null,
+      labelTextStyle: neutral ? WidgetStatePropertyAll(TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)) : null,
+      destinations: [
+        NavigationDestination(icon: const Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: sel(Icons.home, Icons.home_outlined), label: 'الرئيسية'),
+        NavigationDestination(icon: const Icon(Icons.receipt_long_outlined, key: Key('nav_orders')), selectedIcon: sel(Icons.receipt_long, Icons.receipt_long_outlined), label: 'طلباتي'),
+        NavigationDestination(icon: const Icon(Icons.sell_outlined, key: Key('nav_prices')), selectedIcon: sel(Icons.sell, Icons.sell_outlined), label: 'الأسعار'),
+      ],
+    );
+  }
 }
 
 /// شريط الدور الحالي لصفحة تُفتح فوق الهيكل (حسابي، المحادثة): يعيد المستخدم إلى تبويبه. الإدارة بلا شريط هنا (أدواتها تُفتح من «المزيد»).
-Widget? roleNavBar(BuildContext context, {int customerIndex = 0, int workerIndex = 0}) {
+Widget? roleNavBar(BuildContext context, {int customerIndex = 0, int workerIndex = 0, bool customerNeutral = false}) {
   if (session.staffMode && session.isStaff) return null;
   void home() => Navigator.of(context).popUntil((x) => x.isFirst);
   if (session.workerMode) return WorkerNavBar(index: workerIndex, onTap: (v) { workerTab.value = v; home(); });
-  return CustomerNavBar(index: customerIndex, onTap: (v) { customerTab.value = v; home(); });
+  return CustomerNavBar(index: customerIndex, neutral: customerNeutral, onTap: (v) { customerTab.value = v; home(); });
 }
 
 /// تبويب العميل الحالي (0 الرئيسية، 1 طلباتي، 2 الأسعار): يشاركه الهيكل وصفحة الطلب ليبقى الشريط السفلي ظاهراً في كل صفحة
@@ -410,8 +414,10 @@ final ValueNotifier<int> customerTab = ValueNotifier<int>(0);
 
 /// الشريط السفلي للعميل، نفسه في الهيكل وفي صفحة الطلب
 class CustomerNavBar extends StatelessWidget {
-  const CustomerNavBar({super.key, required this.index, required this.onTap});
+  const CustomerNavBar({super.key, required this.index, required this.onTap, this.neutral = false});
   final int index;
+  /// صفحة ليست من التبويبات (حسابي): لا يُضاء أي تبويب
+  final bool neutral;
   final ValueChanged<int> onTap;
 
   @override

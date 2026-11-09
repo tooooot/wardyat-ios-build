@@ -46,7 +46,7 @@ class AccountScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('حسابي'), automaticallyImplyLeading: !embedded),
-      bottomNavigationBar: embedded || !session.workerMode ? null : roleNavBar(context, customerIndex: 0, workerIndex: 3),   // العميل: بلا شريط (لا تبويب لحسابي فلا يُضاء تبويب خاطئ)
+      bottomNavigationBar: embedded ? null : roleNavBar(context, customerIndex: 0, workerIndex: 3, customerNeutral: true),   // العميل: لا تبويب لحسابي فلا يُضاء تبويب خاطئ
       body: ListView(padding: const EdgeInsets.all(20), children: [
         Row(children: [
           Avatar(photo: w?['photo'], name: (w?['name'] ?? u['name'] ?? '').toString(), size: 64, craft: w?['craft']),

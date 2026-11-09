@@ -30,9 +30,11 @@ void main() {
     await openApp(t);
     await t.tap(find.byKey(const Key('nav_prices')));
     await settle(t, 6);
-    expect(text('≈ 50'), findsOneWidget);
+    expect(text('50'), findsOneWidget);                              // بلا «≈» ولا «تقريبي» مكررة على كل بطاقة
     expect(text('60–100'), findsOneWidget);
     expect(text('ريال · من 4 فنيين'), findsOneWidget);
+    expect(find.textContaining('قرب موقعك 4 فنيين موثّقين'), findsOneWidget);
+    expect(find.textContaining('ريال · تقريبي'), findsNothing);
     await t.tap(find.byKey(const Key('price_ac_clean')));
     await settle(t, 6);
     expect(find.byKey(const Key('send')), findsOneWidget);          // نموذج الطلب مفتوح
