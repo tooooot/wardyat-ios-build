@@ -358,10 +358,16 @@ function roundsCard() {   // منبّه الجولة بعد الصلاة (إعد
   draw(); if (c.on) R.schedule().then(r => { if (r.ok && r.next) msg.textContent = `✓ أقرب تنبيه: ${r.next.at.toLocaleString('ar', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`; });
   return box;
 }
+function diagCard() {   // إيقاف التقارير المجهولة عن هذا الجهاز (تُرسل الأعطال ونوع الجهاز فقط، بلا نص أو صوت أو بريد)
+  const off = () => ls.get('ayah_diag_off') === '1';
+  const sw = el('button', { class: 'toggle' + (off() ? '' : ' on'), 'aria-label': 'تقارير الأعطال', onclick: () => { ls.set('ayah_diag_off', off() ? '0' : '1'); sw.classList.toggle('on', !off()); } });
+  return el('div', { class: 'card' }, el('h2', {}, 'تقارير الأعطال'), el('p', { class: 'mute' }, 'ترسل لنا نوع الجهاز وما تعطّل فقط ليُصلَح لك ولغيرك، بلا أسماء ولا نصوص ولا صوت. أوقفها إن أحببت (يسري بعد إعادة فتح التطبيق).'), el('div', { class: 'sw' }, el('span', {}, 'إرسال تقارير الأعطال'), sw));
+}
 function settingsScreen() {
   const guard = ME.account.role === 'guardian';
   const body = el('div', {},
     el('div', { class: 'card' }, el('h2', {}, 'الحساب'), el('p', { class: 'mute' }, guard ? 'حساب أب/أم' : 'حساب ابن')),
+    diagCard(),
     window.NATIVE ? roundsCard() : null,
     window.NATIVE && !guard ? reminderCard() : null,
     el('div', { class: 'card' }, el('a', { class: 'btn ghost', href: '/privacy' }, 'سياسة الخصوصية'), el('button', { class: 'btn ghost', onclick: logout }, 'تسجيل الخروج'),
@@ -589,7 +595,7 @@ function route() {
   ({ today: todayTab, achv: achvTab, me: meTab }[here()] || todayTab)();
 }
 async function boot() {
-  try { CFG = await api('auth/config'); } catch (_) {}
+  for (let i = 0; i < 3; i++) { try { CFG = await api('auth/config'); break; } catch (_) { if (i === 2) CFG = { google: true, apple: true, reviewer: false, cfgFailed: true }; else await new Promise(r => setTimeout(r, 700 * (i + 1))); } }   // فشل جلب الإعداد لا يعني «غير مفعّل»: نعيد المحاولة ثم نُظهر الزرّين (الخادم يرفض بنفسه إن لم يكونا مفعّلين)
   const m = /^\/i\/([\w-]+)/.exec(location.pathname);
   if (m) { ls.set('ayah_invite', m[1]); history.replaceState(null, '', '/app'); }
   const jm = /^\/r\/([\w-]+)/.exec(location.pathname);

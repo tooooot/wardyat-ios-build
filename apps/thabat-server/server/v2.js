@@ -6,6 +6,7 @@ const P = require('./points.js');
 const sha = x => crypto.createHash('sha256').update(String(x)).digest('hex');
 const HABITS = ['ayah', 'word', 'read', 'read_en'];
 
+const PL = require('./plans');
 function mount(ctx) {
   const { queue, unitOf, LEVELS, levelOf, db, save, rid, today, ORIGIN, send, readBody, kidState, cleanKid, submitResult, snapshot, relayOf, dropRelay, dropKidRelays, RELAY_DIR } = ctx;
   const fs = require('fs'), path = require('path');
@@ -99,7 +100,7 @@ function mount(ctx) {
     if (snapped || auto) await save();
     const plan = P.cleanPlan(k.plan || {}), done = habitDone(k), recent = [];
     for (let i = 6; i >= 0; i--) { const d = P.addDays(today(), -i); recent.push({ date: d, pts: P.dayScore(d, habits, plan, done) }); }   // آخر 7 أيام بغضّ النظر عن حدود الدورة
-    const v = { ...kidState(k), habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitsPending: Object.fromEntries(habits.map(h => [h, habitPending(k)(today(), h)])), news: newsOf(k, habits), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: { ...P.summary(k, today(), habits, done), pendingToday: Math.round(habits.reduce((a, h) => a + (habitPending(k)(today(), h) ? (P.weightsOf(habits, plan)[h] || 0) * 100 : 0), 0)) }, recent };
+    const v = { ...kidState(k), habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitsPending: Object.fromEntries(habits.map(h => [h, habitPending(k)(today(), h)])), news: newsOf(k, habits), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), member: PL.cleanMember(k), reading: PL.readingToday(k.log, PL.cleanMember(k).readPages, today()), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: { ...P.summary(k, today(), habits, done), pendingToday: Math.round(habits.reduce((a, h) => a + (habitPending(k)(today(), h) ? (P.weightsOf(habits, plan)[h] || 0) * 100 : 0), 0)) }, recent };
     if (withInvite) v.recordings = (k.log || []).filter(s => (s.rec && relayOf(s.rec)) || (s.recs || []).some(relayOf)).slice(-40).reverse().map(s => { let l = s.key; try { const u = unitOf(s.key); l = `${u.name} ${u.i}`; } catch (_) {} return { sid: s.id, date: s.date, label: l, kind: s.kind, status: s.status, n: (s.recs && s.recs.filter(relayOf).length) || 1 }; });
     if (withInvite) { v.invite = { status: inviteStatus(k), url: k.invite ? `${ORIGIN}/i/${k.invite.token}` : null }; }
     return v;

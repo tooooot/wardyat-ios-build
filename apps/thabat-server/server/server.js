@@ -173,11 +173,12 @@ function serveFile(req, res, file, cache) {
   });
 }
 
+const PL = require('./plans');
 const cleanKid = b => {
-  const age = Math.max(4, Math.min(18, +b.age || 8));
+  const mem = PL.cleanMember(b), age = PL.cleanAge(b.age, mem.kind);
   const start = STARTS.includes(+b.start) ? +b.start : (age >= 10 ? 67 : 114);
   return {
-    name: String(b.name || '').trim().slice(0, 30), age, start,
+    name: String(b.name || '').trim().slice(0, 30), age, start, ...mem,
     reward: String(b.reward || '').trim().slice(0, 80),
     rewardDays: Math.max(3, Math.min(60, +b.rewardDays || 7)),
     time: /^\d{2}:\d{2}$/.test(b.time || '') ? b.time : '06:30',
@@ -215,6 +216,7 @@ async function submitResult(k, body) {
 
 var V2 = require('./v2').mount({ queue, unitOf, LEVELS, levelOf, db, save, rid, today, ORIGIN, send, readBody, kidState, cleanKid, submitResult, snapshot, relayOf, dropRelay, dropKidRelays, RELAY_DIR });
 if (V2.migrate()) { try { fs.copyFileSync(DB_FILE, path.join(DATA_DIR, 'db.pre-v2.json')); } catch (_) {} save(); }
+const diagHandler = require('./diag').mount({ DATA_DIR, send, readBody });
 const authHandler = require('./auth').mount({ db, save, rid, today, ORIGIN, send, readBody, V2 });
 const TEAM = process.env.APPLE_TEAM_PUB || '823299AJGN', BUNDLE = 'net.wardyat.thabat';
 const PAGES = { '/app': 'app.html', '/auth/done': 'auth-done.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/delete': 'delete.html' };
@@ -237,6 +239,7 @@ const server = http.createServer(async (req, res) => {
     if (PAGES[p]) return serveFile(req, res, path.join(SITE, PAGES[p]), 'no-store');
     if (await V2.handle(req, res, url, p) !== false) return;
     if (await authHandler(req, res, url, p) !== false) return;
+    if (await diagHandler(req, res, url, p) !== false) return;
     if (p.startsWith('/api/')) return send(res, 404, { error: 'غير موجود' });
     let m;
     if (/^\/[ir]\/[\w-]+$/.test(p)) return serveFile(req, res, path.join(SITE, 'app.html'), 'no-store');   // دعوة ابن: التطبيق الجديد يعالجها

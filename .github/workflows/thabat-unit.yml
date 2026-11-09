@@ -1,0 +1,12 @@
+name: thabat-unit
+on: workflow_dispatch
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: node --test (thabat)
+        working-directory: apps/thabat-server
+        run: node --test tests/*.test.js 2>&1 | tee /tmp/unit.txt; exit ${PIPESTATUS[0]}

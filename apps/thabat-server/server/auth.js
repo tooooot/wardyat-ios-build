@@ -99,11 +99,17 @@ function mount(ctx) {
     return html(res, 200, 'تم الدخول', `<h1>تم تسجيل الدخول ✅</h1><p>ارجع إلى تطبيق ثبات، وسيدخل تلقائياً خلال ثوانٍ. (أو اضغط الزر.)</p><a class="b" href="${dest}">افتح التطبيق</a><script>setTimeout(function(){location.href=${JSON.stringify(dest)}},300)</script>`);
   }
 
+  // سجل دخول بلا بيانات شخصية: الحدث والمزوّد ونوع الجهاز فقط (ليُشخَّص ما يتعذّر على أجهزة بعينها)
+  function authLog(ev, prov, req, extra) {
+    const ua = String(req.headers['user-agent'] || ''), dev = (/(iPhone|iPad|Android[^;)]*;?\s*[^;)]*|Windows|Macintosh)/.exec(ua) || [''])[0].slice(0, 50), br = /(Chrome|CriOS|Firefox|FxiOS|Safari|wv\))/.exec(ua);
+    console.log('AUTH ' + JSON.stringify({ t: new Date().toISOString(), ev, prov, dev, wv: /; wv\)|Version\/.* Chrome/.test(ua), br: br ? br[1] : '', ...extra }));
+  }
   return async function handle(req, res, url, p) {
     let m;
     if ((m = /^\/auth\/start\/(google|apple)$/.exec(p)) && req.method === 'GET') {
       const prov = m[1];
       if (!configured(prov)) return html(res, 503, 'غير مفعّل', `<h1>الدخول بـ ${prov === 'google' ? 'Google' : 'Apple'} لم يُفعَّل بعد</h1><p>سيُفعَّل قريباً.</p>`);
+      authLog('start', prov, req, {});
       sweep(STATES); const state = rid(), nonce = rid(12);
       STATES.set(state, { prov, nonce, app: url.searchParams.get('app') === '1', poll: /^[\w-]{16,64}$/.test(url.searchParams.get('poll') || '') ? url.searchParams.get('poll') : null, exp: Date.now() + 600e3 });
       const c = CFG[prov], q = new URLSearchParams({
@@ -115,15 +121,20 @@ function mount(ctx) {
       const prov = m[1];
       const q = req.method === 'POST' ? await formBody(req) : Object.fromEntries(url.searchParams);
       const st = STATES.get(q.state); STATES.delete(q.state);
-      if (!st || st.prov !== prov || st.exp < Date.now() || !q.code) return html(res, 400, 'خطأ', '<h1>انتهت صلاحية المحاولة</h1><p>ارجع وأعد تسجيل الدخول.</p>');
+      if (!st || st.prov !== prov || st.exp < Date.now() || !q.code) {
+        authLog('callback_fail', prov, req, { err: String(q.error || '').slice(0, 40), desc: String(q.error_description || '').slice(0, 80), state: !st ? 'missing' : st.exp < Date.now() ? 'expired' : st.prov !== prov ? 'prov' : 'ok', code: !!q.code });
+        if (q.error === 'access_denied') return html(res, 400, 'لم يكتمل الدخول', '<h1>لم يكتمل الدخول</h1><p>إن ظهرت لك رسالة «التطبيق غير مُتحقَّق منه» أو «غير مسموح» فأخبر أبوك ليضيف بريدك، ثم أعد المحاولة.</p>');
+        return html(res, 400, 'خطأ', '<h1>انتهت صلاحية المحاولة</h1><p>ارجع وأعد تسجيل الدخول.</p>');
+      }
       try {
         const c = CFG[prov];
         const r = await fetch(c.token, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({ grant_type: 'authorization_code', code: q.code, client_id: c.id, redirect_uri: `${ORIGIN}/auth/callback/${prov}`,
             client_secret: prov === 'google' ? c.secret : appleSecret() }) });
         const j = await r.json(); if (!r.ok || !j.id_token) throw new Error('token');
+        authLog('ok', prov, req, {});
         return await finish(res, st, await verifyIdToken(prov, j.id_token, st.nonce));
-      } catch (e) { console.error('auth', prov, e.message); return html(res, 400, 'تعذّر الدخول', '<h1>تعذّر تسجيل الدخول</h1><p>حاول مرة أخرى.</p>'); }
+      } catch (e) { authLog('exception', prov, req, { err: e.message }); console.error('auth', prov, e.message); return html(res, 400, 'تعذّر الدخول', '<h1>تعذّر تسجيل الدخول</h1><p>حاول مرة أخرى.</p>'); }
     }
     if (p === '/api/auth/poll' && req.method === 'GET') {
       const id = String(url.searchParams.get('id') || ''), r = POLLS.get(id);
