@@ -85,6 +85,12 @@ try:
         check('معرّف آخر لا يطابق', api(BC, '/api/v2/invite-match', {'vid': '00000000-0000-0000-0000-000000000000', 'fp': {'plat': 'ios', 'scr': '390x844@3', 'lang': 'ar', 'tz': 'Asia/Riyadh'}}).get('matches') == [])
         check('معرّف مشوّه يُرفض', api(BC, '/api/v2/invite-hint', {'token': tokV, 'vid': 'x', 'fp': {}}).get('_status') == 400)
         aasa = json.load(urllib.request.urlopen(BC + '/.well-known/apple-app-site-association')); check('AASA يعلن App Clip', any(x.endswith('.net.wardyat.thabat.Clip') for x in aasa.get('appclips', {}).get('apps', [])), aasa)
+        check('المطابقة بالمعرّف دقيقة (exact): التطبيق يتخطى السؤال', m.get('exact') is True, m)
+        fpm = api(BC, '/api/v2/invite-match', {'fp': fp}); check('المطابقة بالبصمة غير دقيقة: تبقى تأكيد الاسم', fpm.get('exact') in (False, None), fpm)
+        # الدخول: صفحة نجاح تفتح التطبيق فوراً بلا انتظار
+        pg = page(); pg.goto(BO + '/app?web=1'); pg.evaluate("localStorage.setItem('ayah_kind','student')"); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.signin', timeout=10000)
+        check('جهاز ابن معروف: يصل مباشرة إلى الدخول بلا سؤال «أب أم ابن؟»', 'من أنت' not in pg.inner_text('body') and pg.locator('.btn.google').count() == 1, pg.inner_text('body')[:120])
+        pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.signin'); check('جهاز جديد بلا دعوة: يسأل «من أنت؟» كالسابق', 'من أنت' in pg.inner_text('body'))
         # لصق الرابط يدوياً داخل التطبيق
         pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.sheetcard', timeout=10000)
         pg.get_by_text('وصلتني دعوة').click(); pg.wait_for_selector('input', timeout=5000); pg.fill('input', 'انسخ هذا: https://thabat.wardyat.net/i/' + tokO + ' شكراً')

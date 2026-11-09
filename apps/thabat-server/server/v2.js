@@ -149,8 +149,8 @@ function mount(ctx) {
         return send(res, 200, { token: h.token });
       }
       const fp = cleanFp(b.fp), vid = cleanVid(b.vid), out = [];
-      for (const h of liveHints()) { if (!(vid && h.vid === vid) && !sameFp(h.fp, fp)) continue; const f = kidByToken(h.token); if (f && !f.k.invite.claimedBy && !out.some(o => o.kid === f.k.name)) out.push({ mid: h.mid, kid: f.k.name }); }
-      return send(res, 200, { matches: out.slice(0, 5) });
+      for (const h of liveHints()) { if (!(vid && h.vid === vid) && !sameFp(h.fp, fp)) continue; const f = kidByToken(h.token); if (f && !f.k.invite.claimedBy && !out.some(o => o.kid === f.k.name)) out.push({ mid: h.mid, kid: f.k.name, exact: !!(vid && h.vid === vid) }); }
+      return send(res, 200, { matches: out.slice(0, 5), exact: out.length > 0 && out.every(o => o.exact) });
     }
     // عام: معاينة دعوة لصفحة الهبوط
     if (seg[0] === 'invites' && seg[1] && m === 'GET') {

@@ -54,9 +54,9 @@ const startAuth = prov => {
   const t0 = Date.now(), tick = async () => {   // التطبيق يستلم الدخول بنفسه دون الاعتماد على فتح رابط thabat://
     if (Date.now() - t0 > 300e3) return;
     try { const r = await api('auth/poll?id=' + id); if (r && r.t) { location.href = '/auth/done?t=' + encodeURIComponent(r.t); return; } } catch (_) {}
-    setTimeout(tick, 1500);
+    setTimeout(tick, 600);
   };
-  setTimeout(tick, 2000);
+  setTimeout(tick, 600);
 };
 function reviewerBox() {   // دخول مراجعي المتاجر (حساب موحّد لكل تطبيقاتنا)
   const u = el('input', { placeholder: 'اسم المستخدم', autocomplete: 'username', dir: 'ltr' }), p = el('input', { type: 'password', placeholder: 'كلمة المرور', autocomplete: 'current-password', dir: 'ltr' }), m = el('div', { class: 'mute' });
@@ -90,7 +90,7 @@ const devFp = () => { const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.t
 const takeToken = txt => { const m = /\/i\/([\w-]+)/.exec(String(txt || '')); return m ? m[1] : null; };
 function pasteInvite() {   // «وصلتني دعوة»: الصق الرابط من الحافظة أو يدوياً
   const inp = el('input', { placeholder: 'ألصق رابط الدعوة هنا', dir: 'ltr', autocomplete: 'off' }), msg = el('div', { class: 'mute' });
-  const use = t => { const tok = takeToken(t); if (!tok) { msg.textContent = 'هذا ليس رابط دعوة ثبات. انسخ الرابط من رسالة الدعوة.'; return; } ls.set('ayah_invite', tok); boot(); };
+  const use = t => { const tok = takeToken(t); if (!tok) { msg.textContent = 'هذا ليس رابط دعوة ثبات. انسخ الرابط من رسالة الدعوة.'; return; } ls.set('ayah_invite', tok); ls.set('ayah_kind', 'student'); boot(); };
   mountRaw(el('div', { class: 'signin' }, el('div', { class: 'top' }, el('img', { class: 'logo', src: '/icon-192.png', alt: '' }), el('h1', {}, 'ثبات')),
     el('div', { class: 'sheetcard' }, el('h2', {}, 'وصلتني دعوة'), el('p', { class: 'lead' }, 'انسخ رابط الدعوة من الرسالة ثم اضغط «ألصق». أو اضغط الرابط في الرسالة مباشرة.'),
       el('button', { class: 'btn gold', onclick: async () => { try { use(await navigator.clipboard.readText()); } catch (_) { msg.textContent = 'لم أستطع القراءة من الحافظة. ألصق الرابط في الحقل.'; } } }, 'ألصق من الحافظة'),
@@ -102,7 +102,8 @@ async function deferredInvite() {   // أول تشغيل داخل التطبيق
   let vid = ''; try { const D = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Device; if (D && /iPhone|iPad|iPod/.test(navigator.userAgent)) vid = ((await D.getId()) || {}).identifier || ''; } catch (_) {}   // iOS: معرّف المورّد نفسه الذي سجّله App Clip
   let r; try { r = await api('v2/invite-match', 'POST', { fp: devFp(), vid }); } catch (_) { return false; }
   if (!r || !r.matches || !r.matches.length) return false;
-  const pick = async mid => { try { const t = await api('v2/invite-match/claim', 'POST', { mid }); ls.set('ayah_invite', t.token); boot(); } catch (_) { chooser(); } };
+  const pick = async mid => { try { const t = await api('v2/invite-match/claim', 'POST', { mid }); ls.set('ayah_invite', t.token); ls.set('ayah_kind', 'student'); boot(); } catch (_) { chooser(); } };
+  if (r.exact && r.matches.length === 1) { pick(r.matches[0].mid); return true; }   // مطابقة دقيقة (App Clip): بلا سؤال
   mountRaw(el('div', { class: 'signin' }, el('div', { class: 'top' }, el('img', { class: 'logo', src: '/icon-192.png', alt: '' }), el('h1', {}, 'ثبات')),
     el('div', { class: 'sheetcard' }, el('h2', {}, r.matches.length > 1 ? 'من أنت؟' : `هل أنت ${r.matches[0].kid}؟`), el('p', { class: 'lead' }, 'وجدنا دعوة أُرسلت إلى جوالك قبل قليل.'),
       ...r.matches.map(x => el('button', { class: 'btn gold', onclick: () => pick(x.mid) }, r.matches.length > 1 ? x.kid : `نعم، أنا ${x.kid}`)),
@@ -661,7 +662,7 @@ function route() {
 async function boot() {
   for (let i = 0; i < 3; i++) { try { CFG = await api('auth/config'); break; } catch (_) { if (i === 2) CFG = { google: true, apple: true, reviewer: false, cfgFailed: true }; else await new Promise(r => setTimeout(r, 700 * (i + 1))); } }   // فشل جلب الإعداد لا يعني «غير مفعّل»: نعيد المحاولة ثم نُظهر الزرّين (الخادم يرفض بنفسه إن لم يكونا مفعّلين)
   const m = /^\/i\/([\w-]+)/.exec(location.pathname);
-  if (m) { ls.set('ayah_invite', m[1]); history.replaceState(null, '', '/app'); }
+  if (m) { ls.set('ayah_invite', m[1]); ls.set('ayah_kind', 'student'); history.replaceState(null, '', '/app'); }   // معروف أنه ابن: لا نسأله «أب أم ابن؟» بعد الآن
   const jm = /^\/r\/([\w-]+)/.exec(location.pathname);
   if (jm) { ls.set('ayah_join', jm[1]); history.replaceState(null, '', '/app'); }
   const inv = ls.get('ayah_invite');
@@ -669,6 +670,7 @@ async function boot() {
     if (inv) { try { return signin(await api('v2/invites/' + inv)); } catch (_) { ls.del('ayah_invite'); return inviteProblem('الدعوة غير صالحة', 'قد تكون أُلغيت أو استُخدمت. اطلب من أبيك دعوة جديدة.'); } }
     if (ls.get('ayah_join')) { ls.set('ayah_want', 'guardian'); return signin(null, 'guardian'); }
     if (await deferredInvite()) return;
+    if (ls.get('ayah_kind') === 'student') return signin(null, 'student');   // جهاز ابن معروف: دخول مباشر بلا سؤال الدور
     return chooser();
   }
   try { await refreshMe(); } catch (e) { if (e.status === 401) { ls.del('ayah_session'); return boot(); } return mount([errorBox(boot)], true); }

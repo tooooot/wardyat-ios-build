@@ -96,7 +96,8 @@ function mount(ctx) {
     if (st.poll) { sweep(POLLS); POLLS.set(st.poll, { t, exp: Date.now() + 120e3 }); }
     const dest = st.app ? `thabat://auth?t=${t}` : `${ORIGIN}/auth/done?t=${t}`;
     if (!st.app) { res.writeHead(302, { Location: dest, 'Cache-Control': 'no-store' }); return res.end(); }
-    return html(res, 200, 'تم الدخول', `<h1>تم تسجيل الدخول ✅</h1><p>ارجع إلى تطبيق ثبات، وسيدخل تلقائياً خلال ثوانٍ. (أو اضغط الزر.)</p><a class="b" href="${dest}">افتح التطبيق</a><script>setTimeout(function(){location.href=${JSON.stringify(dest)}},300)</script>`);
+    // يفتح التطبيق فوراً بلا انتظار؛ والتطبيق نفسه يستلم الدخول أيضاً عبر الاستعلام فلا يحتاج المستخدم لأي ضغطة
+    return html(res, 200, 'ثبات', `<script>location.replace(${JSON.stringify(dest)})</script><p style="text-align:center;margin-top:30vh"><a class="b" href="${dest}">افتح ثبات</a></p>`);
   }
 
   // سجل دخول بلا بيانات شخصية: الحدث والمزوّد ونوع الجهاز فقط (ليُشخَّص ما يتعذّر على أجهزة بعينها)
