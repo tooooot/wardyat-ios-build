@@ -5,45 +5,63 @@ const PL = require('../server/plans.js');
 const fs = require('fs'), path = require('path');
 const loc = JSON.parse(fs.readFileSync(path.join(__dirname, '../site/data/loc.json'), 'utf8'));
 
-test('الافتراضي ولد بوحدة آية وبلا تلاوة', () => {
-  assert.deepEqual(PL.cleanMember({}), { kind: 'child', memoUnit: 'ayah', readPages: 0 });
-  assert.deepEqual(PL.cleanMember({ kind: 'x', memoUnit: 'x', readPages: -3 }), { kind: 'child', memoUnit: 'ayah', readPages: 0 });
+test('الافتراضي ولد بآية واحدة وبلا تلاوة', () => {
+  assert.deepEqual(PL.cleanMember({}), { kind: 'child', memoType: 'ayat', memoAmount: 1, readPages: 0 });
+  assert.deepEqual(PL.cleanMember({ kind: 'x', memoType: 'x', memoAmount: -3, readPages: -3 }), { kind: 'child', memoType: 'ayat', memoAmount: 1, readPages: 0 });
 });
-test('البالغ ونصف الصفحة و٤ صفحات', () => {
-  assert.deepEqual(PL.cleanMember({ kind: 'adult', memoUnit: 'half', readPages: 4 }), { kind: 'adult', memoUnit: 'half', readPages: 4 });
+test('الكمية يحدّدها المستخدم: آيات وأسطر وصفحات بخطوة نصف', () => {
+  assert.deepEqual(PL.cleanMember({ memoType: 'ayat', memoAmount: 3 }), { kind: 'child', memoType: 'ayat', memoAmount: 3, readPages: 0 });
+  assert.equal(PL.cleanMember({ memoType: 'lines', memoAmount: 8 }).memoAmount, 8);
+  assert.equal(PL.cleanMember({ memoType: 'pages', memoAmount: 0.5 }).memoAmount, 0.5);
+  assert.equal(PL.cleanMember({ memoType: 'pages', memoAmount: 1.3 }).memoAmount, 1.5);   // تقريب لأقرب نصف
 });
-test('التعديل الجزئي يحفظ السابق ويحدّ الصفحات بعشرين', () => {
-  const prev = { kind: 'adult', memoUnit: 'page', readPages: 4 };
-  assert.deepEqual(PL.cleanMember({ readPages: 99 }, prev), { kind: 'adult', memoUnit: 'page', readPages: PL.MAX_READ_PAGES });
+test('الحدود: آيات 1–30، أسطر 1–45، صفحات 0.5–3', () => {
+  assert.equal(PL.cleanAmount('ayat', 99), 30); assert.equal(PL.cleanAmount('ayat', 0), 1);
+  assert.equal(PL.cleanAmount('lines', 999), 45); assert.equal(PL.cleanAmount('lines', 0), 1);
+  assert.equal(PL.cleanAmount('pages', 10), 3); assert.equal(PL.cleanAmount('pages', 0.1), 0.5);
+});
+test('التعديل الجزئي يحفظ السابق، وتغيير النوع بلا كمية يعيد الأدنى', () => {
+  const prev = { kind: 'adult', memoType: 'lines', memoAmount: 8, readPages: 4 };
   assert.deepEqual(PL.cleanMember({}, prev), prev);
+  assert.deepEqual(PL.cleanMember({ memoAmount: 10 }, prev), { ...prev, memoAmount: 10 });
+  assert.deepEqual(PL.cleanMember({ memoType: 'pages' }, prev), { ...prev, memoType: 'pages', memoAmount: 0.5 });
+  assert.equal(PL.cleanMember({ readPages: 99 }, prev).readPages, PL.MAX_READ_PAGES);
 });
 test('الأعمار: ولد 4–18 وبالغ 19–99', () => {
   assert.equal(PL.cleanAge(2, 'child'), 4); assert.equal(PL.cleanAge(40, 'child'), 18);
   assert.equal(PL.cleanAge(10, 'adult'), 19); assert.equal(PL.cleanAge(140, 'adult'), 99); assert.equal(PL.cleanAge(45, 'adult'), 45);
   assert.equal(PL.cleanAge('', 'adult'), 30);
 });
-test('موضع الآية: صفحة ونصف من أول موضع', () => {
-  const l = { a: [[5, 2, 2]], b: [[5, 8, 9], [6, 1, 2]], c: [[5, 9, 12]] };
-  assert.deepEqual(PL.placeOf(l, 'a'), { page: 5, half: 1 });
-  assert.deepEqual(PL.placeOf(l, 'b'), { page: 5, half: 1 });   // الحدّ: السطر 8 ضمن النصف الأول
-  assert.deepEqual(PL.placeOf(l, 'c'), { page: 5, half: 2 });
-  assert.equal(PL.placeOf(l, 'zz'), null);
+test('امتداد الآية بالسطور المطلقة', () => {
+  const l = { a: [[5, 2, 4]], b: [[5, 15, 15], [6, 1, 2]], c: [] };
+  assert.deepEqual(PL.spanOf(l, 'a'), { s: 62, e: 64, page: 5 });
+  assert.deepEqual(PL.spanOf(l, 'b'), { s: 75, e: 77, page: 5 });
+  assert.equal(PL.spanOf(l, 'c'), null); assert.equal(PL.spanOf(l, 'zz'), null);
 });
-test('التجميع: آية ونصف وصفحة', () => {
-  const l = { a: [[5, 1, 3]], b: [[5, 5, 8]], c: [[5, 9, 12]], d: [[6, 1, 4]] }, keys = ['a', 'b', 'c', 'd'];
-  assert.equal(PL.groupUnits(keys, l, 'ayah').length, 4);
-  const h = PL.groupUnits(keys, l, 'half'); assert.deepEqual(h.map(x => x.keys), [['a', 'b'], ['c'], ['d']]); assert.deepEqual(h.map(x => x.half), [1, 2, 1]);
-  const p = PL.groupUnits(keys, l, 'page'); assert.deepEqual(p.map(x => x.keys), [['a', 'b', 'c'], ['d']]);
+test('التجميع بالآيات', () => {
+  const g = PL.groupUnits(['a', 'b', 'c', 'd', 'e'], {}, 'ayat', 2);
+  assert.deepEqual(g.map(x => x.keys), [['a', 'b'], ['c', 'd'], ['e']]);
 });
-test('كل آية في الطابور تنتمي لوحدة واحدة فقط، وتحفظ الترتيب (بيانات حقيقية)', () => {
+test('التجميع بالأسطر: أقرب كمية للهدف دون قطع آية', () => {
+  const l = { a: [[1, 1, 3]], b: [[1, 4, 6]], c: [[1, 7, 9]], d: [[1, 10, 12]], e: [[1, 13, 15]] };   // كل آية 3 أسطر
+  assert.deepEqual(PL.groupUnits(['a', 'b', 'c', 'd', 'e'], l, 'lines', 6).map(x => x.keys), [['a', 'b'], ['c', 'd'], ['e']]);
+  assert.deepEqual(PL.groupUnits(['a', 'b', 'c', 'd', 'e'], l, 'lines', 7).map(x => x.keys), [['a', 'b'], ['c', 'd'], ['e']]);   // 6 أقرب إلى 7 من 9
+  assert.deepEqual(PL.groupUnits(['a', 'b', 'c', 'd', 'e'], l, 'lines', 8).map(x => x.keys), [['a', 'b', 'c'], ['d', 'e']]);   // 9 أقرب إلى 8 من 6
+  assert.deepEqual(PL.groupUnits(['a', 'b', 'c', 'd', 'e'], l, 'pages', 1).map(x => x.keys), [['a', 'b', 'c', 'd', 'e']]);   // صفحة = 15 سطراً
+});
+test('آية أطول من الهدف تبقى وحدة وحدها، وآية بلا موضع كذلك', () => {
+  const l = { a: [[1, 1, 12]], b: [[1, 13, 14]] };
+  assert.deepEqual(PL.groupUnits(['a', 'b', 'x'], l, 'lines', 5).map(x => x.keys), [['a'], ['b'], ['x']]);
+});
+test('بيانات المصحف الحقيقية: لا تضيع آية ولا تتكرر ولا يختل الترتيب', () => {
   const keys = Object.keys(loc).sort();
-  for (const unit of ['half', 'page']) {
-    const g = PL.groupUnits(keys, loc, unit), flat = g.flatMap(x => x.keys);
-    assert.deepEqual(flat, keys); assert.equal(new Set(flat).size, keys.length);
-    assert.ok(g.length < keys.length, unit + ' يجمع آيات');
+  for (const [type, amount] of [['ayat', 3], ['lines', 8], ['lines', 20], ['pages', 0.5], ['pages', 1], ['pages', 2]]) {
+    const g = PL.groupUnits(keys, loc, type, amount), flat = g.flatMap(x => x.keys);
+    assert.deepEqual(flat, keys, type + amount); assert.equal(new Set(flat).size, keys.length);
+    assert.ok(g.every(x => x.keys.length >= 1));
   }
-  const pages = new Set(keys.map(k => PL.placeOf(loc, k).page)).size;
-  assert.ok(PL.groupUnits(keys, loc, 'page').length >= pages);   // آية عابرة لصفحتين قد تفصل بعد وحدة؛ لا تقل عن عدد الصفحات
+  const half = PL.groupUnits(keys, loc, 'pages', 0.5), avg = half.filter(x => x.lines).reduce((a, x) => a + x.lines, 0) / half.filter(x => x.lines).length;
+  assert.ok(avg > 4 && avg < 14, 'متوسط نصف الصفحة معقول: ' + avg);
 });
 test('تقدّم التلاوة اليوم', () => {
   const log = [{ kind: 'read', date: 'D', pages: 2 }, { kind: 'read', date: 'D', pages: 1, status: 'rejected' }, { kind: 'read', date: 'E', pages: 9 }, { kind: 'new', date: 'D', pages: 5 }];

@@ -1,18 +1,25 @@
 'use strict';
 // الأعضاء والخطط (1.3.0): الولد والبالغ (أب/أم/جدة) بخطط مختلفة، والنقاط هي نفسها.
 //  • kind: child | adult
-//  • memoUnit: وحدة الحفظ الجديد  ayah | half (نصف صفحة) | page (صفحة)
+//  • memoType + memoAmount: كمية الحفظ اليومية يحدّدها المستخدم من الإعدادات: ayat (آيات) | lines (أسطر) | pages (صفحات بخطوة نصف). تُقصّ عند نهاية آية دائماً.
 //  • readPages: هدف التلاوة اليومي بالصفحات (0 = لا خطة تلاوة)
-const KINDS = ['child', 'adult'], UNITS = ['ayah', 'half', 'page'];
-const MAX_READ_PAGES = 20, HALF_LINE = 8;   // مصحف المدينة 15 سطراً: الأسطر 1–8 النصف الأول و9–15 الثاني
+const KINDS = ['child', 'adult'], TYPES = ['ayat', 'lines', 'pages'];
+const RANGE = { ayat: [1, 30, 1], lines: [1, 45, 1], pages: [0.5, 3, 0.5] };   // [أدنى، أعلى، خطوة]
+const LINES_PER_PAGE = 15;
+const MAX_READ_PAGES = 20;
 
+function cleanAmount(type, v) {
+  const [lo, hi, st] = RANGE[type], n = Math.round((+v || lo) / st) * st;
+  return Math.max(lo, Math.min(hi, n));
+}
 function cleanMember(b, prev) {
   b = b || {}; prev = prev || {};
   const kind = KINDS.includes(b.kind) ? b.kind : KINDS.includes(prev.kind) ? prev.kind : 'child';
-  const unit = UNITS.includes(b.memoUnit) ? b.memoUnit : UNITS.includes(prev.memoUnit) ? prev.memoUnit : 'ayah';
+  const memoType = TYPES.includes(b.memoType) ? b.memoType : TYPES.includes(prev.memoType) ? prev.memoType : 'ayat';
+  const memoAmount = cleanAmount(memoType, b.memoAmount !== undefined ? b.memoAmount : memoType === prev.memoType ? prev.memoAmount : undefined);   // تغيير النوع بلا كمية يعيد الحدّ الأدنى
   const rp = b.readPages !== undefined ? b.readPages : prev.readPages;
   const readPages = Math.max(0, Math.min(MAX_READ_PAGES, Math.round(+rp) || 0));
-  return { kind, memoUnit: unit, readPages };
+  return { kind, memoType, memoAmount, readPages };
 }
 
 // العمر: الولد 4–18، والبالغ 19–99
@@ -22,23 +29,34 @@ function cleanAge(age, kind) {
   return Math.max(4, Math.min(18, Number.isFinite(a) && a > 0 ? a : 8));
 }
 
-// الصفحة والنصف لآية: من أول موضع لها في loc ({مفتاح: [[صفحة, سطرالبداية, سطرالنهاية], ...]})
-function placeOf(loc, key) {
+// امتداد الآية على المصحف بسطور مطلقة (صفحة×15+سطر): من أول موضع إلى آخر موضع. null إن لم يُعرف
+function spanOf(loc, key) {
   const l = loc && loc[key]; if (!Array.isArray(l) || !l.length || !Array.isArray(l[0])) return null;
-  const [page, line] = l[0]; if (!(page > 0)) return null;
-  return { page, half: line <= HALF_LINE ? 1 : 2 };
+  const abs = (pg, ln) => (pg - 1) * LINES_PER_PAGE + ln, f = l[0], e = l[l.length - 1];
+  if (!(f[0] > 0)) return null;
+  return { s: abs(f[0], f[1]), e: abs(e[0], e[2]), page: f[0] };
 }
 
-// تجميع مفاتيح الآيات المتتالية (بترتيب الطابور) إلى وحدات حفظ: ayah | half | page
-function groupUnits(keys, loc, unit) {
+// تجميع مفاتيح الآيات المتتالية (بترتيب الطابور) إلى وحدات حفظ بالكمية المطلوبة؛ لا تُقطع آية.
+function groupUnits(keys, loc, type, amount) {
+  type = TYPES.includes(type) ? type : 'ayat'; amount = cleanAmount(type, amount);
   const out = [];
-  if (!UNITS.includes(unit) || unit === 'ayah') return keys.map(k => ({ id: k, keys: [k], page: (placeOf(loc, k) || {}).page || null }));
-  for (const k of keys) {
-    const p = placeOf(loc, k), id = p ? (unit === 'page' ? 'p' + p.page : 'p' + p.page + 'h' + p.half) : 'k' + k;   // آية بلا موضع تبقى وحدة وحدها
-    const last = out[out.length - 1];
-    if (last && last.id === id) last.keys.push(k); else out.push({ id, keys: [k], page: p ? p.page : null, half: p && unit === 'half' ? p.half : null });
+  if (type === 'ayat') {
+    for (let i = 0; i < keys.length; i += amount) { const ks = keys.slice(i, i + amount); out.push({ id: ks[0], keys: ks, page: (spanOf(loc, ks[0]) || {}).page || null }); }
+    return out;
   }
-  return out;
+  const target = type === 'pages' ? amount * LINES_PER_PAGE : amount;
+  let cur = null;
+  const push = () => { if (cur) { out.push({ id: cur.keys[0], keys: cur.keys, page: cur.page, lines: cur.e - cur.s + 1 }); cur = null; } };
+  for (const k of keys) {
+    const sp = spanOf(loc, k);
+    if (!sp) { push(); out.push({ id: k, keys: [k], page: null, lines: 0 }); continue; }   // آية بلا موضع تبقى وحدها
+    if (!cur) { cur = { keys: [k], s: sp.s, e: sp.e, page: sp.page }; if (cur.e - cur.s + 1 >= target) push(); continue; }
+    const with_ = Math.max(cur.e, sp.e) - cur.s + 1, now = cur.e - cur.s + 1;
+    if (Math.abs(with_ - target) <= Math.abs(now - target)) { cur.keys.push(k); cur.e = Math.max(cur.e, sp.e); if (with_ >= target) push(); }   // الأقرب للهدف
+    else { push(); cur = { keys: [k], s: sp.s, e: sp.e, page: sp.page }; if (cur.e - cur.s + 1 >= target) push(); }
+  }
+  push(); return out;
 }
 
 // تقدّم التلاوة اليوم: سجل القراءة [{date, kind:'read', pages}] → {done, target, left, complete}
@@ -47,4 +65,4 @@ function readingToday(log, readPages, date) {
   return { done, target: readPages, left: Math.max(0, readPages - done), complete: readPages > 0 && done >= readPages };
 }
 
-module.exports = { KINDS, UNITS, MAX_READ_PAGES, cleanMember, cleanAge, placeOf, groupUnits, readingToday };
+module.exports = { KINDS, TYPES, RANGE, MAX_READ_PAGES, cleanMember, cleanAmount, cleanAge, spanOf, groupUnits, readingToday };
