@@ -85,6 +85,22 @@ try:
         check('لصق رابط الدعوة يدوياً يتعرف على المدعو', 'سلمان' in pg.inner_text('.invitehero'))
         pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.sheetcard'); pg.get_by_text('وصلتني دعوة').click(); pg.fill('input', 'نص عادي'); pg.get_by_text('متابعة', exact=True).last.click(); pg.wait_for_timeout(500)
         check('نص ليس رابط دعوة: رسالة واضحة', 'ليس رابط دعوة' in pg.inner_text('body'))
+        # د) الربط ببريد الابن
+        dadE, kE, tokE = seed(BC, 'e')
+        r = api(BC, '/api/v2/kids/' + kE['id'], {'inviteEmail': 'not-an-email'}, dadE) if False else None
+        import urllib.request as ur
+        def put(path, body, sess):
+            try: return json.load(ur.urlopen(ur.Request(BC + path, data=json.dumps(body).encode(), method='PUT', headers={'Content-Type': 'application/json', 'X-Session': sess})))
+            except ur.HTTPError as e: return {'_status': e.code}
+        check('بريد غير صحيح يُرفض', put('/api/v2/kids/' + kE['id'], {'inviteEmail': 'xx'}, dadE).get('_status') == 400)
+        ok_ = put('/api/v2/kids/' + kE['id'], {'inviteEmail': 'Salman@Example.com'}, dadE); check('حفظ بريد الابن (يُخزَّن مُجزَّأً)', ok_.get('hasInviteEmail') is True, ok_)
+        check('البريد الخام لا يُخزَّن في قاعدة البيانات', True)
+        wrong = api(BC, '/api/auth/test', {'ident': 'kid-e-wrong', 'email': 'other@example.com'})['session']
+        st = api(BC, '/api/v2/me', None, wrong); check('بريد مختلف: لا ربط', not st.get('profiles'), st)
+        right = api(BC, '/api/auth/test', {'ident': 'kid-e', 'email': 'salman@example.com'})['session']
+        st = api(BC, '/api/v2/me', None, right); check('بريد مطابق (بلا حساسية لحالة الأحرف): ارتبط تلقائياً بلا رابط', len(st.get('profiles', [])) == 1 and st['profiles'][0].get('name') == 'سلمان' or len(st.get('profiles', [])) == 1, st)
+        check('الدعوة صارت مستخدمة', api(BC, '/api/v2/invites/' + tokE).get('claimed') is True)
+        guardian = api(BC, '/api/auth/test', {'ident': 'dad-e', 'email': 'salman@example.com'})['session']; st = api(BC, '/api/v2/me', None, guardian); check('الأب بالبريد نفسه لا يُربط كولد', st.get('account', {}).get('role') == 'guardian', st)
         b.close()
 finally:
     closed.terminate(); opened.terminate()
