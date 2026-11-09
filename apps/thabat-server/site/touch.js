@@ -11,7 +11,8 @@ const Touch = (() => {
     return (buf[t] = ensure() ? fetch(url(k)).then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).catch(() => null) : Promise.resolve(null));
   }
   function stop() { try { if (node) { node.onended = null; node.stop(); } } catch (_) {} node = null; clearTimeout(tm); }
-  const seg = (k, i) => ((plan[k] || {})[fast ? 'fs' : 'ss'] || [])[i];
+  // قد يكرّر التوقيت البطيء كلمة (تكرار القارئ): نأخذ من أول ظهور لها إلى آخره
+  const seg = (k, i) => { const m = ((plan[k] || {})[fast ? 'fs' : 'ss'] || []).filter(x => x[0] === i); return m.length ? [i, m[0][1], m[m.length - 1][2]] : null; };
   // يشغّل [s, e] من آية فوراً
   async function play(k, s, e) {
     stop(); const b = ensure() ? await buf[tag(k)] : null;
