@@ -99,7 +99,8 @@ function pasteInvite() {   // «وصلتني دعوة»: الصق الرابط �
 async function deferredInvite() {   // أول تشغيل داخل التطبيق: هل زار هذا الجهاز صفحة دعوة قبل دقائق؟
   if (!window.NATIVE || ls.get('ayah_dl_done')) return false;
   ls.set('ayah_dl_done', '1');
-  let r; try { r = await api('v2/invite-match', 'POST', { fp: devFp() }); } catch (_) { return false; }
+  let vid = ''; try { const D = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Device; if (D && /iPhone|iPad|iPod/.test(navigator.userAgent)) vid = ((await D.getId()) || {}).identifier || ''; } catch (_) {}   // iOS: معرّف المورّد نفسه الذي سجّله App Clip
+  let r; try { r = await api('v2/invite-match', 'POST', { fp: devFp(), vid }); } catch (_) { return false; }
   if (!r || !r.matches || !r.matches.length) return false;
   const pick = async mid => { try { const t = await api('v2/invite-match/claim', 'POST', { mid }); ls.set('ayah_invite', t.token); boot(); } catch (_) { chooser(); } };
   mountRaw(el('div', { class: 'signin' }, el('div', { class: 'top' }, el('img', { class: 'logo', src: '/icon-192.png', alt: '' }), el('h1', {}, 'ثبات')),

@@ -271,7 +271,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/healthz') return send(res, 200, { ok: true });
     // الروابط العميقة: iOS Universal Links وAndroid App Links (بصمة التوقيع من البيئة)
     if (p === '/.well-known/apple-app-site-association')
-      return send(res, 200, { applinks: { details: [{ appIDs: [`${TEAM}.${BUNDLE}`], components: [{ '/': '/i/*' }, { '/': '/r/*' }] }] } });
+      return send(res, 200, { applinks: { details: [{ appIDs: [`${TEAM}.${BUNDLE}`], components: [{ '/': '/i/*' }, { '/': '/r/*' }] }] }, appclips: { apps: [`${TEAM}.${BUNDLE}.Clip`] } });
     if (p === '/.well-known/assetlinks.json') {
       const fp = (process.env.ANDROID_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean);
       return send(res, 200, [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: BUNDLE, sha256_cert_fingerprints: fp } }]);

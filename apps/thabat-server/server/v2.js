@@ -121,11 +121,12 @@ function mount(ctx) {
   // ───── ربط الدعوة المؤجّل (بعد تثبيت التطبيق) ─────
   // صفحة الدعوة تترك بصمة خفيفة (بلا عنوان شبكة) في الذاكرة 30 دقيقة؛ التطبيق عند أول تشغيل يسأل عن دعوة تطابقها
   // فيعرض «هل أنت فلان؟» ولا يربط إلا بتأكيد المستخدم. لا تُكتب البصمات في القرص.
-  const HINTS = [], HINT_TTL = 30 * 60e3, hrate = new Map();
+  const HINTS = [], HINT_TTL = 30 * 60e3, HINT_TTL_VID = 6 * 3600e3, hrate = new Map();
   const hit = (ip, n) => { const now = Date.now(), r = (hrate.get(ip) || []).filter(t => now - t < 600e3); r.push(now); hrate.set(ip, r); if (hrate.size > 2000) hrate.clear(); return r.length <= n; };
   const cleanFp = f => { f = f && typeof f === 'object' ? f : {}; const t = (v, n) => String(v == null ? '' : v).slice(0, n); return { plat: f.plat === 'android' || f.plat === 'ios' ? f.plat : '', model: t(f.model, 40), os: t(f.os, 12).split('.')[0], scr: t(f.scr, 20), lang: t(f.lang, 12).slice(0, 2).toLowerCase(), tz: t(f.tz, 40) }; };
   const sameFp = (a, b) => a.plat && a.plat === b.plat && a.scr && a.scr === b.scr && a.lang === b.lang && a.tz === b.tz && (!a.model || !b.model || a.model === b.model) && (!a.os || !b.os || a.os === b.os);
-  const liveHints = () => { const now = Date.now(); for (let i = HINTS.length - 1; i >= 0; i--) if (now - HINTS[i].t > HINT_TTL) HINTS.splice(i, 1); return HINTS; };
+  const liveHints = () => { const now = Date.now(); for (let i = HINTS.length - 1; i >= 0; i--) if (now - HINTS[i].t > (HINTS[i].vid ? HINT_TTL_VID : HINT_TTL)) HINTS.splice(i, 1); return HINTS; };
+  const cleanVid = v => /^[0-9A-Fa-f-]{20,64}$/.test(String(v || '')) ? String(v).toUpperCase() : '';   // معرّف المورّد (iOS): يشترك فيه App Clip والتطبيق الكامل
   const kidByToken = tok => { for (const f of db.families) { const k = f.kids.find(x => x.invite && x.invite.token === tok); if (k) return { f, k }; } return null; };
 
   async function handle(req, res, url, p) {
@@ -134,9 +135,9 @@ function mount(ctx) {
     if (seg[0] === 'invite-hint' && m === 'POST') {   // من صفحة الدعوة
       const ip = String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress); if (!hit(ip, 30)) return send(res, 429, { error: 'محاولات كثيرة' });
       const b = await readBody(req), found = kidByToken(String(b.token || '')); if (!found || found.k.invite.claimedBy) return send(res, 404, { error: 'دعوة غير صالحة' });
-      const fp = cleanFp(b.fp); if (!fp.plat) return send(res, 400, { error: 'جهاز غير مدعوم' });
-      const hs = liveHints(), old = hs.findIndex(x => x.token === b.token && sameFp(x.fp, fp)); if (old >= 0) hs.splice(old, 1);
-      hs.push({ mid: rid(9), token: b.token, fp, t: Date.now() }); if (hs.length > 500) hs.shift();
+      const fp = cleanFp(b.fp), vid = cleanVid(b.vid); if (!fp.plat && !vid) return send(res, 400, { error: 'جهاز غير مدعوم' });
+      const hs = liveHints(), old = hs.findIndex(x => x.token === b.token && (vid ? x.vid === vid : sameFp(x.fp, fp))); if (old >= 0) hs.splice(old, 1);
+      hs.push({ mid: rid(9), token: b.token, fp, vid, t: Date.now() }); if (hs.length > 500) hs.shift();
       return send(res, 200, { ok: true });
     }
     if (seg[0] === 'invite-match' && m === 'POST') {   // من التطبيق عند أول تشغيل بلا حساب
@@ -147,8 +148,8 @@ function mount(ctx) {
         const h = hs[i]; hs.splice(i, 1); const f = kidByToken(h.token); if (!f || f.k.invite.claimedBy) return send(res, 404, { error: 'الدعوة لم تعد متاحة' });
         return send(res, 200, { token: h.token });
       }
-      const fp = cleanFp(b.fp), out = [];
-      for (const h of liveHints()) { if (!sameFp(h.fp, fp)) continue; const f = kidByToken(h.token); if (f && !f.k.invite.claimedBy && !out.some(o => o.kid === f.k.name)) out.push({ mid: h.mid, kid: f.k.name }); }
+      const fp = cleanFp(b.fp), vid = cleanVid(b.vid), out = [];
+      for (const h of liveHints()) { if (!(vid && h.vid === vid) && !sameFp(h.fp, fp)) continue; const f = kidByToken(h.token); if (f && !f.k.invite.claimedBy && !out.some(o => o.kid === f.k.name)) out.push({ mid: h.mid, kid: f.k.name }); }
       return send(res, 200, { matches: out.slice(0, 5) });
     }
     // عام: معاينة دعوة لصفحة الهبوط

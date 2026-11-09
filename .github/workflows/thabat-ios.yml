@@ -34,6 +34,11 @@ jobs:
           npx cap add ios
           python3 ../../ci/thabat_ios_prep.py .
           npx cap sync ios
+      - name: Add App Clip target
+        working-directory: apps/thabat-app
+        run: |
+          sudo gem install xcodeproj --no-document
+          ruby ../../ci/thabat_clip_prep.rb .
       - name: Install App Store Connect API key
         run: |
           mkdir -p ~/private_keys
