@@ -46,7 +46,7 @@ class AccountScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('حسابي'), automaticallyImplyLeading: !embedded),
-      bottomNavigationBar: embedded ? null : roleNavBar(context, customerIndex: 0, workerIndex: 3),
+      bottomNavigationBar: embedded || !session.workerMode ? null : roleNavBar(context, customerIndex: 0, workerIndex: 3),   // العميل: بلا شريط (لا تبويب لحسابي فلا يُضاء تبويب خاطئ)
       body: ListView(padding: const EdgeInsets.all(20), children: [
         Row(children: [
           Avatar(photo: w?['photo'], name: (w?['name'] ?? u['name'] ?? '').toString(), size: 64, craft: w?['craft']),
@@ -54,12 +54,16 @@ class AccountScreen extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text((w?['name'] ?? u['name'] ?? '').toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              if (u['phone'] != null) Text('+${u['phone']}', textDirection: TextDirection.ltr, style: TextStyle(color: cs.onSurfaceVariant)),
+              if (u['phone'] != null) Text(localPhone(u['phone'].toString()), textDirection: TextDirection.ltr, style: TextStyle(color: cs.onSurfaceVariant)),
             ]),
           ),
         ]),
+        if (w != null && onEditWorker != null) ...[
+          const SizedBox(height: 14),
+          OutlinedButton.icon(key: const Key('edit_worker'), onPressed: onEditWorker, icon: const Icon(Icons.edit_outlined), label: const Text('تعديل ملفي كفني')),
+        ],
         const SizedBox(height: 24),
-        const Text('أستخدم التطبيق بصفة', style: TextStyle(fontWeight: FontWeight.w700)),
+        const Text('التبديل إلى', style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         SegmentedButton<String>(
           key: const Key('role_switch'),
@@ -72,14 +76,10 @@ class AccountScreen extends StatelessWidget {
           onSelectionChanged: (s) => s.first == role ? null : pick(s.first),
         ),
         if (extra != null) ...[const SizedBox(height: 20), extra!],
-        if (w != null && onEditWorker != null) ...[
-          const SizedBox(height: 20),
-          OutlinedButton.icon(key: const Key('edit_worker'), onPressed: onEditWorker, icon: const Icon(Icons.edit_outlined), label: const Text('تعديل ملفي كفني')),
-        ],
         const Divider(height: 40),
         OutlinedButton.icon(
           key: const Key('logout'),
-          style: OutlinedButton.styleFrom(foregroundColor: cs.error, side: BorderSide(color: cs.error)),
+          style: OutlinedButton.styleFrom(foregroundColor: cs.onSurface, side: BorderSide(color: cs.outlineVariant)),
           onPressed: () async {
             Navigator.of(context).popUntil((x) => x.isFirst);
             await session.logout();
@@ -93,3 +93,7 @@ class AccountScreen extends StatelessWidget {
     );
   }
 }
+
+
+/// 966500009911 ← 0500009911 (الشكل المحلي المعتاد)
+String localPhone(String p) => p.startsWith('966') && p.length >= 12 ? '0${p.substring(3)}' : '+$p';

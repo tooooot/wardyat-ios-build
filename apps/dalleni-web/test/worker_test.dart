@@ -265,7 +265,8 @@ void main() {
 
   testWidgets('لا طلبات قريبة: رسالة بحسب حالة الاتصال', (t) async {
     await workerApp(t, w: worker(online: false));
-    expect(text('فعّل الاتصال لترى الطلبات القريبة'), findsOneWidget);
+    expect(text('أنت غير متصل'), findsOneWidget);
+    expect(find.byKey(const Key('empty_go_online')), findsOneWidget);   // زر «اتصل الآن» بدل نص طويل
     await closeApp(t);
     await workerApp(t, w: worker(online: true));
     expect(text('لا طلبات قريبة الآن'), findsOneWidget);

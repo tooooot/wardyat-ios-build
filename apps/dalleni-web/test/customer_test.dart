@@ -305,7 +305,9 @@ void shellTests() {
     expect(find.byKey(const Key('order_q9')), findsOneWidget);
     expect(find.text('مكتمل'), findsOneWidget);
     expect(find.text('ملغي'), findsOneWidget);
-    expect(find.text('وليد'), findsOneWidget);
+    expect(find.textContaining('وليد'), findsOneWidget);          // اسم الفني في السطر الثاني، والعنوان نوع الخدمة
+    expect(find.text('السابقة'), findsOneWidget);
+    expect(find.text('طلباتي الحالية'), findsNothing);
     expect(find.text('طلب مكيفات ملغي'), findsOneWidget);          // الملغي لا يُعرض كأنه معلّق
     expect(find.text('بانتظار فني'), findsNothing);
     await closeApp(t);

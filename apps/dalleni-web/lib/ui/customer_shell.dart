@@ -77,6 +77,20 @@ const _labels = {
   'quoted': 'بانتظار موافقتك', 'working': 'قيد التنفيذ', 'awaiting_payment': 'بانتظار الدفع', 'done': 'مكتمل', 'cancelled': 'ملغي',
 };
 
+const _months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+/// وقت نسبي مقروء: «اليوم 6:36 م» • «أمس 11:46 ص» • «7 نوفمبر».
+String relWhen(int ms, [DateTime? nowAt]) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms), n = nowAt ?? DateTime.now();
+  final day = DateTime(d.year, d.month, d.day), today = DateTime(n.year, n.month, n.day);
+  final h12 = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  final t = '$h12:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'ص' : 'م'}';
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return 'اليوم $t';
+  if (diff == 1) return 'أمس $t';
+  return '${d.day} ${_months[d.month - 1]}${d.year != n.year ? ' ${d.year}' : ''}';
+}
+
 /// طلباتي: النشطة أولاً ثم السجل، بشارات حالة هادئة وهيكل تحميل
 class OrdersTab extends StatefulWidget {
   const OrdersTab({super.key});
@@ -108,6 +122,28 @@ class _OrdersTabState extends State<OrdersTab> {
 
   Widget _skeleton() => Column(children: [for (var i = 0; i < 3; i++) Container(key: Key('orders_skeleton_$i'), height: 78, margin: const EdgeInsets.only(bottom: 10), decoration: BoxDecoration(color: const Color(0xFFE9ECF4), borderRadius: BorderRadius.circular(16)))]);
 
+  bool _isActive(Map<String, dynamic> r) => r['status'] != 'done' && r['status'] != 'cancelled';
+
+  Widget _head(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 8), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Colors.black54)));
+
+  Widget _card(Map<String, dynamic> r) =>
+Card(
+              elevation: 1.5,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: ListTile(
+                key: Key('order_${r['id']}'),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                leading: Text(craftEmoji[r['craft']] ?? '🛠️', style: const TextStyle(fontSize: 28)),
+                title: Text(r['status'] == 'cancelled' ? 'طلب ${craftName(r['craft'])} ملغي' : craftName(r['craft']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text([if (r['workerName'] != null) '${r['workerName']}' else if (r['status'] != 'cancelled' && r['status'] != 'done') 'بانتظار فني', relWhen((r['createdAt'] as num).toInt()), if (r['price'] != null) '${money(r['price'])} ريال', if (r['warranty'] == true) 'عليه ضمان'].join(' · '), style: const TextStyle(fontSize: 12)),
+                trailing: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: _tone(r['status'].toString()), borderRadius: BorderRadius.circular(20)), child: Text(_labels[r['status']] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                onTap: () async {
+                  await Navigator.push(context, MaterialPageRoute(builder: (_) => RequestScreen(requestId: r['id'].toString())));
+                  load();
+                },
+              ),
+            );
+
   @override
   Widget build(BuildContext context) {
     final list = items;
@@ -131,23 +167,10 @@ class _OrdersTabState extends State<OrdersTab> {
                 FilledButton.icon(key: const Key('orders_empty_cta'), onPressed: () => customerTab.value = 0, icon: const Icon(Icons.add), label: const Text('اطلب فنياً')),
               ]),
             ),
-          for (final r in list ?? const <Map<String, dynamic>>[])
-            Card(
-              elevation: 1.5,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: ListTile(
-                key: Key('order_${r['id']}'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                leading: Text(craftEmoji[r['craft']] ?? '🛠️', style: const TextStyle(fontSize: 28)),
-                title: Text(r['workerName'] != null ? '${r['workerName']}' : r['status'] == 'cancelled' ? 'طلب ${craftName(r['craft'])} ملغي' : 'بانتظار فني', style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${DateTime.fromMillisecondsSinceEpoch((r['createdAt'] as num).toInt()).toString().substring(0, 16)}${r['price'] != null ? ' · ${money(r['price'])} ريال' : ''}${r['warranty'] == true ? ' · عليه ضمان' : ''}', style: const TextStyle(fontSize: 12)),
-                trailing: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: _tone(r['status'].toString()), borderRadius: BorderRadius.circular(20)), child: Text(_labels[r['status']] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
-                onTap: () async {
-                  await Navigator.push(context, MaterialPageRoute(builder: (_) => RequestScreen(requestId: r['id'].toString())));
-                  load();
-                },
-              ),
-            ),
+          if (list != null && list.any(_isActive)) _head('طلباتي الحالية'),
+          for (final r in (list ?? const <Map<String, dynamic>>[]).where(_isActive)) _card(r),
+          if (list != null && list.any((r) => !_isActive(r))) _head('السابقة'),
+          for (final r in (list ?? const <Map<String, dynamic>>[]).where((r) => !_isActive(r))) _card(r),
         ]),
       ),
     );

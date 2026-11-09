@@ -47,7 +47,7 @@ class _PricesTabState extends State<PricesTab> {
     }
   }
 
-  String _range(Map<String, dynamic> s) => s['from'] != null ? '${money(s['from'])}–${money(s['to'])}' : '≈ ${money(s['price'] as num)}';
+  String _range(Map<String, dynamic> s) => s['from'] != null ? '${money(s['from'])}–${money(s['to'])}' : '${money(s['price'] as num)}';
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +78,7 @@ class _PricesTabState extends State<PricesTab> {
                         Text(s['icon'].toString(), style: const TextStyle(fontSize: 26)),
                         Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                         FittedBox(fit: BoxFit.scaleDown, child: Text(_range(s), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E)))),
-                        FittedBox(fit: BoxFit.scaleDown, child: Text(s['from'] != null ? 'ريال · من ${s['n']} فنيين' : 'ريال · تقريبي', style: const TextStyle(fontSize: 9, color: Colors.black54))),
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(s['from'] != null ? 'ريال · من ${s['n']} فنيين' : 'ريال', style: const TextStyle(fontSize: 10, color: Colors.black54))),
                       ]),
                     ),
                   ),
@@ -86,9 +86,13 @@ class _PricesTabState extends State<PricesTab> {
             ]);
           }),
           const SizedBox(height: 12),
-          Text('اضغط على خدمة لتطلبها. الأسعار كاش للفني، ويتفق عليها قبل البدء. ${(_data!['nearby'] ?? 0) > 0 ? 'قرب موقعك ${_data!['nearby']} فنيين موثّقين.' : ''}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, height: 1.5)),
+          Text('اضغط على خدمة لتطلبها. الأسعار تقريبية وكاش للفني، ويتفق عليها قبل البدء. ${(_data!['nearby'] ?? 0) > 0 ? 'قرب موقعك ${verifiedTechs((_data!['nearby'] as num).toInt())}.' : ''}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, height: 1.5)),
         ],
       ]),
     );
   }
 }
+
+
+/// «فني واحد موثّق» • «فنيان موثّقان» • «5 فنيين موثّقين» • «12 فنياً موثّقاً»
+String verifiedTechs(int n) => n == 1 ? 'فني واحد موثّق' : n == 2 ? 'فنيان موثّقان' : n <= 10 ? '$n فنيين موثّقين' : '$n فنياً موثّقاً';

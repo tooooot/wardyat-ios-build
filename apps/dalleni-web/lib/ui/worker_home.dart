@@ -95,11 +95,15 @@ class _WorkerAccountExtrasState extends State<_WorkerAccountExtras> {
       Row(children: [
         Expanded(child: SelectableText(w['pageUrl'] ?? '', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 13))),
         IconButton(onPressed: () { Clipboard.setData(ClipboardData(text: w['pageUrl'] ?? '')); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نُسخ الرابط'))); }, icon: const Icon(Icons.copy)),
+        IconButton(key: const Key('share_page'), tooltip: 'مشاركة', onPressed: () => safeOpen(context, 'https://wa.me/?text=${Uri.encodeComponent('اطلبني مباشرة عبر معلم: ${w['pageUrl'] ?? ''}')}'), icon: const Icon(Icons.share_outlined)),
       ]),
-      Text('${w['jobs']} أعمال منجزة${(w['ratingCount'] ?? 0) > 0 ? ' · ${(w['rating'] as num).toStringAsFixed(1)} ★' : ''}${w['shopName'] != null ? ' · مرشَّح من ${w['shopName']}' : ''}', style: TextStyle(color: cs.onSurfaceVariant)),
+      Text('${jobsDone((w['jobs'] as num?)?.toInt() ?? 0)}${(w['ratingCount'] ?? 0) > 0 ? ' · ${(w['rating'] as num).toStringAsFixed(1)} ★' : ''}${w['shopName'] != null ? ' · مرشَّح من ${w['shopName']}' : ''}', style: TextStyle(color: cs.onSurfaceVariant)),
     ]);
   }
 }
+
+/// «عمل واحد منجز» • «عملان منجزان» • «5 أعمال منجزة» • «15 عملاً منجزاً»
+String jobsDone(int n) => n == 0 ? 'لا أعمال منجزة بعد' : n == 1 ? 'عمل واحد منجز' : n == 2 ? 'عملان منجزان' : n <= 10 ? '$n أعمال منجزة' : '$n عملاً منجزاً';
 
 Widget workerProfileButton(BuildContext context) => ProfileButton(extra: const _WorkerAccountExtras(), onEditWorker: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))));
 
@@ -816,7 +820,7 @@ class _DashboardState extends State<_Dashboard> {
                     child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(w['verified'] == true ? (online ? 'تظهر للعملاء' : 'مخفي عن العملاء') : 'قيد التوثيق', style: TextStyle(fontSize: 12, color: w['verified'] == true && online ? cs.primary : Colors.black54)),
+                    Text(w['verified'] == true ? (online ? 'أنت متصل: تصلك الطلبات القريبة' : 'غير متصل: لن تصلك طلبات') : 'قيد التوثيق', style: TextStyle(fontSize: 12, color: w['verified'] == true && online ? cs.primary : Colors.black54)),
                   ]),
                 ),
                     ]),
@@ -939,7 +943,19 @@ class _DashboardState extends State<_Dashboard> {
                     ),
                   ),
               ] else ...[
-                if (_open.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(online ? 'لا طلبات قريبة الآن. سنُنبّهك بصوت فور وصول طلب.\nلزيادة فرصك: وسّع نطاق عملك من «ملفي»، وأكمل ملفك، وأبقِ الاتصال مفعّلاً.' : 'فعّل الاتصال لترى الطلبات القريبة', style: const TextStyle(color: Colors.black54))),
+                if (_open.isEmpty) Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Column(children: [
+                    Icon(online ? Icons.notifications_active_outlined : Icons.power_settings_new, size: 40, color: Colors.black38),
+                    const SizedBox(height: 8),
+                    Text(online ? 'لا طلبات قريبة الآن' : 'أنت غير متصل', key: const Key('worker_empty'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(online ? 'سنُنبّهك بصوت فور وصول طلب.' : 'فعّل الاتصال لترى الطلبات القريبة وتصلك التنبيهات.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+                    const SizedBox(height: 12),
+                    if (!online && w['verified'] == true) FilledButton(key: const Key('empty_go_online'), onPressed: () => _toggle(true), child: const Text('اتصل الآن'))
+                    else OutlinedButton(key: const Key('empty_profile'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))), child: const Text('وسّع نطاق عملك')),
+                  ]),
+                ),
                 for (var i = 0; i < _open.length; i++) _requestCard(_open[i], i == 0, cs),
               ],
         ];
