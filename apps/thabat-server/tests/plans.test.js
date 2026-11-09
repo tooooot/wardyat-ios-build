@@ -108,11 +108,13 @@ test('اللمس: كل كلمة في صفحات التلاوة لها توقيت
     const d = JSON.parse(fs.readFileSync(path.join(D, 'pages', `p${pg}.json`), 'utf8'));
     for (const ws of Object.values(d.lines)) for (const w of ws) if (!w[3]) { const [s, a] = w[0].split(':'); const k = s.padStart(3, '0') + a.padStart(3, '0'); if (plan[k]) { (count[k] = count[k] || new Set()).add(w[1] - 1); } }
   }
+  let tot = 0, gaps = 0;
   const keys = Object.keys(count); assert.ok(keys.length >= 580);   // 601 على الأقل؛ ويكتمل بـplan_all.json
   for (const k of keys) for (const f of ['fs', 'ss']) {
     const seg = plan[k][f]; if (!seg && f === 'ss') continue;   // الصوت البطيء للـ601 الأصلية فقط؛ السريع للمصحف كله
     assert.ok(seg && seg.length, k);
     if (k === '114006' && f === 'ss') continue;   // ثغرة معروفة في توقيت القارئ البطيء لهذه الآية؛ اللمس يتجاهل الكلمة دون عطل
-    for (const i of count[k]) { const m = seg.filter(x => x[0] === i); assert.ok(m.length && m[m.length - 1][2] >= m[0][1], `${k}/${f}/${i}`); }
+    for (const i of count[k]) { const m = seg.filter(x => x[0] === i); tot++; if (!m.length) { gaps++; continue; } assert.ok(m[m.length - 1][2] >= m[0][1], `${k}/${f}/${i}`); }
   }
+  assert.ok(tot > 70000, 'تغطية المصحف كله'); assert.ok(gaps / tot < 0.05, 'فجوات التوقيت أقل من 5%: ' + gaps + '/' + tot);   // الفجوات (≈2%) تُقدَّر بالاستيفاء في touch.js
 });

@@ -13,7 +13,15 @@ const Touch = (() => {
   }
   function stop() { try { if (node) { node.onended = null; node.stop(); } } catch (_) {} node = null; clearTimeout(tm); }
   // قد يكرّر التوقيت البطيء كلمة (تكرار القارئ): نأخذ من أول ظهور لها إلى آخره
-  const seg = (k, i) => { const m = ((plan[k] || {})[isF(k) ? 'fs' : 'ss'] || []).filter(x => x[0] === i); return m.length ? [i, m[0][1], m[m.length - 1][2]] : null; };
+  const seg = (k, i) => {
+    const all = (plan[k] || {})[isF(k) ? 'fs' : 'ss'] || [], m = all.filter(x => x[0] === i);
+    if (m.length) return [i, m[0][1], m[m.length - 1][2]];
+    if (!all.length) return null;
+    // كلمة بلا توقيت (فجوة في بيانات المصدر ≈2%): نقدّرها بين نهاية السابقة وبداية اللاحقة
+    const before = all.filter(x => x[0] < i).map(x => x[2]), after = all.filter(x => x[0] > i).map(x => x[1]);
+    const a = before.length ? Math.max(...before) : 0, b = after.length ? Math.min(...after) : null;
+    return b !== null && b > a ? [i, a, b] : null;
+  };
   // يشغّل [s, e] من آية فوراً
   async function play(k, s, e) {
     stop(); const b = ensure() ? await buf[tag(k)] : null;
