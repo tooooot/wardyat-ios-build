@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const P = require('./points.js');
 
 const sha = x => crypto.createHash('sha256').update(String(x)).digest('hex');
-const HABITS = ['ayah', 'word', 'read', 'read_en'];
+const HABITS = ['ayah', 'word', 'read', 'read_en', 'tilawa'];
 
 const PL = require('./plans');
 function mount(ctx) {
@@ -65,6 +65,7 @@ function mount(ctx) {
   const hlogOk = (e, t) => !!e.confirmed && (!(e.recs && e.recs.length) || e.recs.every(r => r.heard) || e.date <= P.addDays(t, -AUTO_DAYS));
   const habitDone = k => (date, h) => {
     if (h === 'ayah') return k.log.filter(s => s.kind === 'new' && s.date === date && s.status === 'ok').length >= perDayOf(k);
+    if (h === 'tilawa') { const rp = PL.cleanMember(k).readPages; return PL.readingToday(k.log, rp, date).complete; }
     return (k.hlog || []).some(e => e.date === date && e.habit === h && hlogOk(e, today()));
   };
   // مؤقتة: أُنجزت لكن لم يثبّتها الأب بعد (يراها الولد نجوماً شفافة)
@@ -100,7 +101,7 @@ function mount(ctx) {
     if (snapped || auto) await save();
     const plan = P.cleanPlan(k.plan || {}), done = habitDone(k), recent = [];
     for (let i = 6; i >= 0; i--) { const d = P.addDays(today(), -i); recent.push({ date: d, pts: P.dayScore(d, habits, plan, done) }); }   // آخر 7 أيام بغضّ النظر عن حدود الدورة
-    const v = { ...kidState(k), memoSet: !!k.memoSet, memoType: PL.cleanMember(k).memoType, memoAmount: PL.cleanMember(k).memoAmount, habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitsPending: Object.fromEntries(habits.map(h => [h, habitPending(k)(today(), h)])), news: newsOf(k, habits), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), member: PL.cleanMember(k), reading: PL.readingToday(k.log, PL.cleanMember(k).readPages, today()), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: { ...P.summary(k, today(), habits, done), pendingToday: Math.round(habits.reduce((a, h) => a + (habitPending(k)(today(), h) ? (P.weightsOf(habits, plan)[h] || 0) * 100 : 0), 0)) }, recent };
+    const v = { ...kidState(k), memoSet: !!k.memoSet, readPage: PL.cleanReadPage(k.readPage), memoType: PL.cleanMember(k).memoType, memoAmount: PL.cleanMember(k).memoAmount, habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitsPending: Object.fromEntries(habits.map(h => [h, habitPending(k)(today(), h)])), news: newsOf(k, habits), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), member: PL.cleanMember(k), reading: PL.readingToday(k.log, PL.cleanMember(k).readPages, today()), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: { ...P.summary(k, today(), habits, done), pendingToday: Math.round(habits.reduce((a, h) => a + (habitPending(k)(today(), h) ? (P.weightsOf(habits, plan)[h] || 0) * 100 : 0), 0)) }, recent };
     if (withInvite) v.recordings = (k.log || []).filter(s => (s.rec && relayOf(s.rec)) || (s.recs || []).some(relayOf)).slice(-40).reverse().map(s => { let l = s.key; try { const u = unitOf(s.key); l = `${u.name} ${u.i}`; } catch (_) {} return { sid: s.id, date: s.date, label: l, kind: s.kind, status: s.status, n: (s.recs && s.recs.filter(relayOf).length) || 1 }; });
     if (withInvite) { v.invite = { status: inviteStatus(k), url: k.invite ? `${ORIGIN}/i/${k.invite.token}` : null }; }
     return v;
@@ -254,6 +255,14 @@ function mount(ctx) {
         k.placement = { date: today(), passed, total: ans.length, suggested: ratio >= 1 ? 4 : ratio >= .66 ? 3 : ratio >= .33 ? 2 : 1 };
         await save(); return send(res, 200, await kidView(k, guard));
       }
+      if (sub === 'read' && m === 'POST') {   // تسجيل صفحة تلاوة أُتمّت: تُضاف إلى سجل اليوم وتُحتسب في النقاط
+        const rp = PL.cleanMember(k).readPages; if (!rp) return bad(409, 'لا خطة تلاوة');
+        const t = today(), page = PL.cleanReadPage(k.readPage);
+        if (+body.page !== page) return bad(409, 'ليست صفحة اليوم');
+        if (k.log.some(x => x.kind === 'read' && x.date === t && x.page === page)) return bad(409, 'سُجّلت');
+        k.log.push({ id: rid(6), date: t, kind: 'read', page, pages: 1, status: 'ok' }); k.readPage = PL.nextReadPage(page);
+        await save(); return send(res, 200, await kidView(k, guard));
+      }
       if (sub === 'state' && m === 'GET') return send(res, 200, await kidView(k, guard));
       if (sub === 'result' && m === 'POST') { const r = await submitResult(k, body); return r.err ? bad(r.err[0], r.err[1]) : send(res, 200, await kidView(k, guard)); }
       if (sub === 'habit-token' && m === 'GET') {   // رمز موقّع لفتح وحدة العادة بهوية الولد دون حساب هناك
@@ -285,6 +294,7 @@ function mount(ctx) {
         const c = cleanKid({ ...k, ...body }); Object.assign(k, c);
         if (body.memoType !== undefined || body.memoAmount !== undefined) k.memoSet = true;
         if (body.habits) k.habits = cleanHabits(body.habits);
+        if (body.readPages !== undefined) { const on = PL.cleanMember(k).readPages > 0, hs = new Set(k.habits || ['ayah']); on ? hs.add('tilawa') : hs.delete('tilawa'); k.habits = [...hs]; }
         if (typeof body.recordVoice === 'boolean') k.recordVoice = body.recordVoice;
         if (body.level !== undefined && LEVELS[+body.level] && +body.level !== levelOf(k)) { k.level = +body.level; k.levelSince = today(); delete k.sugHidden; }
         if (body.dismissSuggestion) k.sugHidden = P.addDays(today(), 7);   // يُخفى الاقتراح أسبوعاً

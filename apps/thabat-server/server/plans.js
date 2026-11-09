@@ -72,4 +72,9 @@ function dayPassage(queueKeys, firstDates, date, loc, type, amount) {
   return { keys: u ? u.keys : [], page: u ? u.page : null, lines: u ? u.lines || null : null };
 }
 
-module.exports = { dayPassage, KINDS, TYPES, RANGE, MAX_READ_PAGES, cleanMember, cleanAmount, cleanAge, spanOf, groupUnits, readingToday };
+// صفحات التلاوة المتاحة في البيانات (الفاتحة، الملك، جزء عمّ) بترتيب القراءة؛ تدور بعد آخرها
+const READ_PAGES = [562, 563, 564, ...Array.from({ length: 23 }, (_, i) => 582 + i)];
+const nextReadPage = p => { const i = READ_PAGES.indexOf(+p); return READ_PAGES[(i + 1) % READ_PAGES.length]; };
+const cleanReadPage = p => READ_PAGES.includes(+p) ? +p : READ_PAGES[0];
+
+module.exports = { READ_PAGES, nextReadPage, cleanReadPage, dayPassage, KINDS, TYPES, RANGE, MAX_READ_PAGES, cleanMember, cleanAmount, cleanAge, spanOf, groupUnits, readingToday };

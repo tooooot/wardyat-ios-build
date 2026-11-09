@@ -417,6 +417,7 @@ function levelCard(k) {   // مستوى الحفظ: كم آية جديدة وم�
     pl ? el('div', { class: 'note', style: 'margin-top:8px' }, `آخر اختبار (${pl.date}): أكمل ${pl.passed} من ${pl.total} — يقترح التطبيق مستوى «${sug ? sug[1] : ''}». هذا يقيس ما يحفظه الآن لا طاقته؛ والقرار لك.`, pl.suggested !== cur ? el('button', { class: 'btn sm', style: 'margin-inline-start:8px', onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { level: pl.suggested }); toast('اعتُمد المستوى'); route(); } catch (er) { toast(errMsg(er)); } } }, 'اعتمد المقترح') : '') : '');
   return el('div', { class: 'card' }, el('h2', {}, 'مستوى الحفظ'), el('p', { class: 'mute' }, 'اختر ما يناسب ولدك الآن؛ يمكنك رفعه أو خفضه في أي وقت. تُحسب نقاط الحفظ كاملة عند إتمام عدد آيات يومه.'), sgCard || '', list, test);
 }
+const AR_N = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const MEMO_OPTS = { ayat: [['آيات', [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30]], 'آية', 'آيات'], lines: [['أسطر', [3, 5, 8, 10, 15, 20, 30, 45]], 'سطر', 'سطراً'], pages: [['صفحات', [0.5, 1, 1.5, 2, 2.5, 3]], 'صفحة', 'صفحة'] };
 function memoCard(k) {   // كمية الحفظ اليومية يحدّدها الأب/المستخدم: آيات أو أسطر أو صفحات؛ يقصّ التطبيق عند نهاية آية
   let type = k.memoSet ? k.memoType : 'ayat', amount = k.memoSet ? k.memoAmount : (k.target || 1);
@@ -430,7 +431,10 @@ function memoCard(k) {   // كمية الحفظ اليومية يحدّدها ا
       el('div', { style: 'margin-top:6px' }, el('button', { class: 'btn sm', disabled: same, onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { memoType: type, memoAmount: amount }); toast('تم ضبط كمية الحفظ'); route(); } catch (e) { toast(errMsg(e)); } } }, same ? 'محفوظة' : 'احفظ الكمية')));
   };
   draw();
-  return el('div', { class: 'card' }, el('h2', {}, 'كمية الحفظ اليومية'), el('p', { class: 'mute' }, 'اختر كم يحفظ يومياً: آيات أو أسطراً من المصحف أو صفحات. يمرّ على كل آية بحلقتها، وتُحتسب النقاط كاملة عند إتمام الكمية.'), types, amts, sum);
+  const rd = el('div', { class: 'seg', style: 'flex-wrap:wrap' }), curR = () => (k.readPages !== undefined ? k.readPages : (k.member || {}).readPages) || 0;
+  const drawR = () => rd.replaceChildren(...[0, 1, 2, 3, 4, 5, 10].map(v => el('button', { style: 'flex:0 0 22%', class: v === curR() ? 'on' : '', onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { readPages: v }); k.readPages = v; drawR(); toast(v ? 'تم ضبط التلاوة' : 'أُوقفت التلاوة'); } catch (e) { toast(errMsg(e)); } } }, v ? AR_N(v) : 'بلا')));
+  drawR();
+  return el('div', { class: 'card' }, el('h2', {}, 'كمية الحفظ اليومية'), el('p', { class: 'mute' }, 'اختر كم يحفظ يومياً: آيات أو أسطراً من المصحف أو صفحات. يمرّ على كل آية بحلقتها، وتُحتسب النقاط كاملة عند إتمام الكمية.'), types, amts, sum, el('h2', { style: 'margin-top:14px' }, 'التلاوة اليومية (صفحات)'), el('p', { class: 'mute' }, 'اقرأ من المصحف عدداً من الصفحات كل يوم، وتُحتسب مع نقاط اليوم. «بلا» يوقفها.'), rd);
 }
 function repeatsCard(k) {   // عدد التكرارات لكل مقطع صوتي (استماعاً ثم ترديداً)
   const cur = k.repeats || 10, d = el('div', { class: 'seg' }, [[10, '10 (الأكمل)'], [7, '7'], [5, '5'], [3, '3'], [2, '2'], [1, '1 (للتجربة)']].map(([v, t]) => el('button', { class: v === cur ? 'on' : '', onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { repeats: v }); [...d.children].forEach(c => c.classList.toggle('on', c === e.target)); toast('تم ضبط التكرار'); } catch (er) { toast(errMsg(er)); } } }, t)));
@@ -514,8 +518,9 @@ function todayTab() {
     if (chips.length > 1) cards.push(el('div', { class: 'hstrip' }, chips.map(([id, nm, dn, pt]) => el('button', { class: 'hchip' + (dn ? ' done' : '') + (!dn && pendOf(id) ? ' pend' : ''), 'aria-label': nm + (dn ? ' منجز' : ' غير منجز'), onclick: () => { const t = document.getElementById(id); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, el('span', { class: 'hm' }, dn ? '✓' : pendOf(id) ? '⏳' : '○'), nm, pt != null ? el('span', { class: 'hpt' }, `${dn ? pt : 0}/${pt}`) : '')), el('div', { class: 'mute hcount' }, `أنجزتَ ${chips.filter(c => c[2]).length} من ${chips.length} · ${chips.reduce((a, c) => a + (c[2] ? (c[3] || 0) : 0), 0)} نقطة من 100`)));
     if (!s.finished) {
       if (s.newToday) cards.push(el('div', { class: 'card', id: 'hb-ayah' }, el('div', { class: 'row' }, el('div', { class: 'avatar av0' }, ic('check')), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, 'أحسنت! أتممت آية اليوم'), el('div', { class: 'mute' }, s.pending.length ? 'بانتظار تأكيد أبيك' : 'ثبّتها بالتدريب إن أردت'))),
+        s.target > 1 && (s.passage || []).filter(x => x.done).length > 1 ? el('button', { class: 'btn gold', onclick: () => { location.href = lessonUrl(p.kidId, 'link'); } }, `اربط مقطع اليوم (${(s.passage || []).filter(x => x.done).length} آيات)`) : '',
         s.todayUnit ? el('button', { class: 'btn ghost', onclick: () => { location.href = lessonUrl(p.kidId, 'practice'); } }, `درّب ${s.todayUnit.name} ${s.todayUnit.i}`) : '',
-        s.next && s.todayCount < 4 ? el('button', { class: 'btn gold', onclick: () => { location.href = lessonUrl(p.kidId, 'new', null, true); } }, `آية إضافية: ${s.next.name} ${s.next.i}`) : ''));
+        s.next && s.todayCount < Math.max(4, (s.target || 1) + 3) ? el('button', { class: 'btn gold', onclick: () => { location.href = lessonUrl(p.kidId, 'new', null, true); } }, `آية إضافية: ${s.next.name} ${s.next.i}`) : ''));
       else cards.push(el('div', { class: 'ayahcard', id: 'hb-ayah' }, el('div', { class: 'tag' }, `آية اليوم${s.target > 1 ? ` (${s.todayCount + 1} من ${s.target})` : ''} · سورة ${s.next.name} — ${s.next.i}`), el('div', { class: 'q' }, s.next.t), el('button', { class: 'btn gold', onclick: () => { location.href = lessonUrl(p.kidId, 'new'); } }, 'ابدأ الآن')));
     } else cards.push(empty('star', 'ما شاء الله! أتممت خطتك', 'اطلب من أبيك خطة جديدة.'));
     if ((s.habits || []).includes('word') && CFG.kalimati) {   // كلماتي (كلماتي): تُفتح برمز موقّع قصير العمر، والإنجاز يصلنا تلقائياً
@@ -532,6 +537,11 @@ function todayTab() {
       const re = s.habitsDone && s.habitsDone.read_en;
       cards.push(el('div', { class: 'card', id: 'hb-read_en' }, el('div', { class: 'row' }, el('div', { class: 'avatar av2' }, re ? ic('check') : ic('star')), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, 'انطلاقة (إنجليزي)'), el('div', { class: 'mute' }, re ? 'Great! أتممت قراءة اليوم' : 'اقرأ قطعة إنجليزية بصوت عالٍ وسيسمعك التطبيق'))),
         el('button', { class: re ? 'btn ghost' : 'btn gold', onclick: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=read_en`); location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } }, re ? 'اقرأ مرة أخرى' : 'ابدأ القراءة بالإنجليزية')));
+    }
+    if ((s.habits || []).includes('tilawa') && s.reading && s.reading.target) {   // تلاوة اليوم: صفحات المصحف بعدد يومي
+      const r = s.reading;
+      cards.push(el('div', { class: r.complete ? 'card' : 'ayahcard', id: 'hb-tilawa' }, el('div', { class: 'row' }, el('div', { class: 'avatar av2' }, r.complete ? ic('check') : ic('star')), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, r.complete ? 'أتممت تلاوة اليوم' : `تلاوة اليوم: ${AR_N(r.done)} من ${AR_N(r.target)} صفحات`), el('div', { class: 'mute' }, r.complete ? 'بارك الله لك' : 'اقرأ الصفحة ثم اضغط «أتممتها»'))),
+        el('button', { class: r.complete ? 'btn ghost' : 'btn gold', onclick: () => { location.href = lessonUrl(p.kidId, 'tilawa'); } }, r.complete ? 'اقرأ المزيد' : 'ابدأ التلاوة')));
     }
     if (s.reviews.length) cards.push(el('div', { class: 'card' }, el('h2', {}, 'مراجعة اليوم'), s.reviews.map(u => el('button', { class: 'btn ghost', onclick: () => { location.href = lessonUrl(p.kidId, 'review', u.key); } }, `راجع: ${u.name} ${u.i}`))));
     return el('div', {}, cards);

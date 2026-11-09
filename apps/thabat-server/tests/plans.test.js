@@ -86,3 +86,14 @@ test('dayPassage: مقطع اليوم ثابت طوال اليوم ويبدأ م
   // لا آيات متبقية
   assert.deepEqual(P.dayPassage([], {}, '2026-11-09', loc, 'ayat', 3).keys, []);
 });
+
+test('صفحات التلاوة: تدور وتبقى ضمن الصفحات المتاحة ومواضعها في البيانات', () => {
+  const P = require('../server/plans');
+  assert.equal(P.cleanReadPage(undefined), 562);
+  assert.equal(P.cleanReadPage(9999), 562);
+  assert.equal(P.nextReadPage(564), 582);
+  assert.equal(P.nextReadPage(604), 562);
+  const pages = new Set(Object.values(loc).map(l => l[0][0]));
+  for (const p of P.READ_PAGES) assert.ok(pages.has(p), 'لا آية تبدأ في الصفحة ' + p);
+  assert.ok(fs.existsSync(path.join(__dirname, '../site/data/pages/p582.json')));
+});

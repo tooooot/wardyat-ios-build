@@ -152,7 +152,7 @@ function kidState(kid) {
     id: kid.id, name: kid.name, age: kid.age, start: kid.start, startName: SURAH[kid.start].name,
     reward: kid.reward, rewardDays: kid.rewardDays, time: kid.time,
     streak: streakFrom(null), rewardProg: Math.min(streakFrom(kid.rewardSince || null), kid.rewardDays),
-    level: levelOf(kid), levelName: lv.name, target: lv.perDay, passage: dp.keys.map(unitOf).filter(Boolean).map(u => ({ key: u.key, i: u.i, name: u.name, done: mem.has(u.key) })), passageInfo: { type: dp.type, amount: dp.amount, page: dp.page, lines: dp.lines }, newToday, memorized: mem.size, reviewsDue: due.length, last14, weekNew, pending,
+    level: levelOf(kid), levelName: lv.name, target: lv.perDay, passage: dp.keys.map(unitOf).filter(Boolean).map(u => ({ key: u.key, i: u.i, name: u.name, t: u.t, c: u.c, done: mem.has(u.key) })), passageInfo: { type: dp.type, amount: dp.amount, page: dp.page, lines: dp.lines }, newToday, memorized: mem.size, reviewsDue: due.length, last14, weekNew, pending,
     next: next ? unitOf(next.key) : null, finished: !next,
     todayCount: kid.log.filter(x => x.kind === 'new' && x.date === t && x.status !== 'rejected').length,
     todayUnit: (() => { const l = kid.log.filter(x => x.kind === 'new' && x.date === t && x.status !== 'rejected').pop(); return l ? unitOf(l.key) : null; })(),
@@ -207,7 +207,7 @@ const cleanKid = b => {
     reward: String(b.reward || '').trim().slice(0, 80),
     rewardDays: Math.max(3, Math.min(60, +b.rewardDays || 7)),
     time: /^\d{2}:\d{2}$/.test(b.time || '') ? b.time : '06:30',
-    habits: Array.isArray(b.habits) && b.habits.length ? b.habits.filter(h => ['ayah', 'word', 'read', 'read_en'].includes(h)) : ['ayah'],
+    habits: Array.isArray(b.habits) && b.habits.length ? b.habits.filter(h => ['ayah', 'word', 'read', 'read_en', 'tilawa'].includes(h)) : ['ayah'],
     plan: require('./points').cleanPlan(b.plan || {}),
   };
 };

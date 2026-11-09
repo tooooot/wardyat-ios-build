@@ -19,7 +19,7 @@
 <body>
 <div class="wrap" id="app"><p class="mute">جارٍ التحميل…</p></div>
 <script src="/common.js?v=20261101k"></script>
-<script src="/diag.js?v=20261109b"></script>
+<script src="/diag.js?v=20261109c"></script>
 <script src="/native.js?v=20261104a"></script>
 <script src="/fx.js?v=20261106b"></script>
 <script src="/rec.js?v=20261101k"></script>
@@ -145,8 +145,43 @@ async function startPlacement() {
   ask();
 }
 // الوضع الجديد: التطبيق يفتح الدرس مباشرة بحسب kind وkey في الرابط
+let LINKQ = null;
+// تلاوة اليوم: صفحة المصحف كاملة تُقرأ ثم «أتممتها»؛ تُحتسب في عادة التلاوة
+async function tilawa() {
+  const page = +S.readPage, R = S.reading || {};
+  if (!R.target) return void (location.href = '/app');
+  const loc = await fetch('/data/loc.json').then(r => r.json());
+  const key = Object.keys(loc).find(k => loc[k][0][0] === page);
+  if (!key) return void (location.href = '/app');
+  const host = el('div'); let btn;
+  const left = Math.max(0, R.target - R.done);
+  show(el('div', {}, el('button', { class: 'backbtn', onclick: home, 'aria-label': 'رجوع' }, '✕'),
+    el('div', { class: 'ttl' }, `تلاوة اليوم — صفحة ${AR_DIGITS(page)} (${R.complete ? 'زيادة' : `بقي ${AR_DIGITS(left)}`})`), host,
+    btn = el('button', { class: 'btn gold', style: 'margin:14px 0', onclick: async () => {
+      btn.disabled = true;
+      try { S = await api('v2/kids/' + TOKEN + '/read', 'POST', { page }); } catch (e) { btn.disabled = false; return alert('تعذّر الحفظ: ' + e.message); }
+      const R2 = S.reading || {};
+      if (R2.complete && !R.complete) { try { window.Fx && Fx.celebrate({ emoji: '📖', title: 'ما شاء الله، أتممت تلاوة اليوم', sub: `${AR_DIGITS(R2.done)} صفحات`, btn: 'جزاك الله خيراً' }); } catch (_) {} }
+      tilawa();
+    } }, 'أتممتها ✓')));
+  try { const c = await Mushaf.render(host, key); c.setHidden(() => false); } catch (_) {}
+  window.scrollTo(0, 0);
+}
 function startV2() {
-  const q = new URLSearchParams(location.search), kind = q.get('kind') || 'new', key = q.get('key');
+  const q = new URLSearchParams(location.search), kind0 = q.get('kind') || 'new', key = q.get('key');
+  if (kind0 === 'tilawa') return tilawa();
+  // ربط المقطع: يسمّع آيات مقطع اليوم بالترتيب متتالية (تدريب بلا تسجيل نتيجة)
+  if (kind0 === 'link') {
+    LINKQ = (S.passage || []).filter(x => x.done).map(x => ({ ...x }));
+    if (LINKQ.length < 2) return void (location.href = '/app');
+    const first = LINKQ.shift();
+    return show(el('div', { class: 'card', style: 'text-align:center;margin-top:12vh' },
+      el('div', { class: 'mute' }, 'ربط المقطع'), el('h1', {}, `سورة ${first.name} — ${AR_DIGITS(first.i)} وما بعدها`),
+      el('p', { class: 'mute' }, `ستسمّع ${AR_DIGITS(LINKQ.length + 1)} آيات متتالية، واحدة بعد أخرى، لتربطها ببعض.`),
+      el('button', { class: 'btn gold', onclick: () => lesson(first, 'practice', false) }, 'ابدأ الربط'),
+      el('button', { class: 'btn ghost', onclick: home }, 'رجوع')));
+  }
+  const kind = kind0;
   const u = kind === 'review' ? (S.reviews || []).find(x => x.key === key) : kind === 'practice' ? S.todayUnit : S.next;
   if (!u) return void (location.href = '/app');
   // شاشة «جاهز؟»: ضغطة المستخدم على هذه الصفحة تُجيز تشغيل الصوت (المتصفحات تمنع الصوت التلقائي بعد الانتقال بين الصفحات وفي التصفح الخفي)
@@ -213,7 +248,8 @@ function lesson(u, kind, extra) {
         el('h1', {}, method === 'pending' ? 'سُجّلت، وينتظر أبوك' : 'ما شاء الله!'),
         el('div', {}, kind === 'new' ? `حفظتَ ${u.name} ${u.i}` : kind === 'practice' ? `ثبّتَّ ${u.name} ${u.i}` : `راجعتَ ${u.name} ${u.i}`),
         el('div', { class: 'mute' }, `أيامك المتواصلة: ${S.streak}`)),
-        el('button', { class: 'btn gold', onclick: home }, 'رجوع'));
+        LINKQ && LINKQ.length ? el('button', { class: 'btn gold', onclick: () => lesson(LINKQ.shift(), 'practice', false) }, 'الآية التالية') : '',
+        el('button', { class: LINKQ && LINKQ.length ? 'btn ghost' : 'btn gold', onclick: home }, 'رجوع'));
     }
   const canRecG = () => V2 && kind !== 'practice' && S.recordVoice !== false && Rec.supported();
   const run = () => (CH ? chunkStep(0) : full ? stepLoop() : stepRecite());
