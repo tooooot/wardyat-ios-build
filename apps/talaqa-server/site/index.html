@@ -253,7 +253,7 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
   const speak=()=>say(async()=>{if(!player||!(player.has(i)||player.canSyl(sy))){diag('help_no_audio','word '+i);return}await player.syllables(i,sy,lit);if(player.has(i)||player.canSyl(sy)){await new Promise(r=>setTimeout(r,250));await player.word(i,.85,clean(words[i]))}if(player.failed){const t=h.querySelector('.hint');if(t)t.textContent='لَا يُسْمَعُ الصَّوْتُ؟ ارْفَعْ صَوْتَ الْجِهَازِ ثُمَّ اضْغَطْ «اسْمَعْهَا»'}});
   $('#hp').onclick=()=>{clearTimeout(helpTimer);speak()};
   if(K.autoHelp!==false)speak();   // أولاً يحاول الولد بنفسه 5 ثوانٍ، ثم نهجّيها له وننطقها
-  $('#hs').onclick=()=>{if(player)player.stop();tr.skip(Date.now());hideHelp();draw()}}
+  $('#hs').onclick=()=>{if(Date.now()-(window._lastSkip||0)<2500){diag('skip_spam','');return}window._lastSkip=Date.now();if(player)player.stop();tr.skip(Date.now());hideHelp();draw()}}
  async function finish(){if(ended)return;ended=true;clearInterval(iv);const now=Date.now();try{sp.stop()}catch(_){}hideHelp();let blob=null;try{blob=rec?await rec.stop():null}catch(_){}
   if(heard>0)diag('read_ok','heard');
   if(heard===0){diag('sr_nodata','no words heard');return resolve(await manualRead(it,Math.round((now-t0)/1000),step))}
@@ -271,7 +271,7 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
     const idx=tr.tick(Date.now());if(idx!=null&&helpIdx<0)showHelp(idx);
     if(!heard&&!warned&&Date.now()-t0>10000){warned=true;$('#st').innerHTML='<span class="hint">لَمْ أَسْمَعْ شَيْئًا. اقْرَأْ بِصَوْتٍ أَعْلَى</span>'}},300);
    $('#st').innerHTML='<span class="mic"><i></i> أَسْمَعُكَ… اقْرَأْ</span>';this.textContent='انْتَهَيْت';this.classList.add('ok');draw()}
-  else finish()}
+  else{const need=Math.floor(tr.n*.8),minMs=tr.n*350;if(tr.frontier<need&&Date.now()-t0<minMs){diag('early_done',tr.frontier+'/'+tr.n);$('#st').innerHTML='<span class="hint">أَكْمِلِ الْقِرَاءَةَ إِلَى آخِرِ الْقِطْعَةِ ثُمَّ اضْغَطْ</span>';return}finish()}}
  if(live)setTimeout(()=>{if(!t0&&!ended&&$('#bt'))$('#bt').click()},700);   // تبدأ القراءة تلقائياً بلا ضغط (الضغطة السابقة للولد تُفعّل الصوت والميكروفون)
 })}
 // الوضع الاحتياطي: مؤقّت + يضغط الأب على الأخطاء (يُستعمل إن لم يتوفر التفريغ)
@@ -279,10 +279,12 @@ function manualRead(it,secs,step,needTimer){return new Promise(res=>{
  const words=it.x.split(' ');
  const mark=secs=>{const errs=new Set();
   app.innerHTML=stepsBar(step)+`<div class="fade"><p style="text-align:center;font-size:21px;margin:0 0 12px"><b>لِلْأَبِ:</b> اضْغَطْ عَلَى الْكَلِمَاتِ الَّتِي أَخْطَأَ فِيهَا <span class="hint">(${toAr(Math.round(secs))} ثَانِيَة)</span></p>${textHTML(it,'mark')}
-  </div><div class="dock"><button class="btn ok big" id="dn">تَمَّ <span id="ec" class="hint" style="color:#fff"></span></button></div>`;
+  </div><div class="dock"><button class="btn ok big" id="dn">اضْغَطْ مُطَوَّلًا لِلْإِنْهَاءِ <span id="ec" class="hint" style="color:#fff"></span></button></div>`;
   $('#quit').onclick=quit;
   app.querySelectorAll('.w').forEach(s=>s.onclick=()=>{const i=+s.dataset.i;if(errs.has(i)){errs.delete(i);s.classList.remove('err')}else{errs.add(i);s.classList.add('err')}$('#ec').textContent=errs.size?'· '+toAr(errs.size)+' أَخْطَاء':''});
-  $('#dn').onclick=()=>res({run:{mode:'manual',secs:Math.max(1,Math.round(secs)),errs:[...errs],w:words.map((_,i)=>errs.has(i)?1:0)},blob:null,words})};
+  let hold=0;const fin=()=>res({run:{mode:'manual',secs:Math.max(1,Math.round(secs)),errs:[...errs],w:words.map((_,i)=>errs.has(i)?1:0)},blob:null,words}),dn=$('#dn');
+  const down=e=>{e.preventDefault();clearTimeout(hold);dn.style.opacity='.7';hold=setTimeout(()=>{hold=0;fin()},1400)},up=()=>{clearTimeout(hold);dn.style.opacity=''};   // الأب فقط يضغط مطوّلاً؛ لمسة الولد العابرة لا تقطع
+  dn.addEventListener('pointerdown',down);['pointerup','pointerleave','pointercancel'].forEach(ev=>dn.addEventListener(ev,up));dn.addEventListener('contextmenu',e=>e.preventDefault());dn.onkeydown=e=>{if(e.key==='Enter')fin()}};
  if(!needTimer)return mark(secs);
  app.innerHTML=stepsBar(step)+`<div class="fade"><div class="lbl">اقْرَأِ الْقِطْعَةَ بِصَوْتٍ عَالٍ</div>${textHTML(it)}</div><div class="dock"><div class="timer" id="tm" style="font-size:38px">٠:٠٠</div><button class="btn big" id="st2">ابْدَأ</button></div>`;
  $('#quit').onclick=quit;let t0=0,iv=0;

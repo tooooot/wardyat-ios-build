@@ -146,25 +146,25 @@ const okFx=()=>{sfx('pop');navigator.vibrate&&navigator.vibrate(30)};
 
 /* ═══════ حلقة الكلمة الجديدة ═══════ */
 async function s1(en){const w=W[en];st.innerHTML=`${vis(w)}<div class="en">${w.en}</div><div class="ar arbig" id="ar" style="visibility:hidden">${w.ar}</div>`;
- enter($('.vis'));await sleep(500);await say(en);await sleep(350);$('#ar').style.visibility='visible';anim($('#ar'));mood('wow');await play(w.aar);await sleep(350);anim($('.vis'));await say(en);await sleep(450);anim($('.vis'));await say(en,'j');await sleep(300);next()}
+ enter($('.vis'));await sleep(500);await say(en);await sleep(350);$('#ar').style.visibility='visible';anim($('#ar'));mood('wow');await play(w.aar);await sleep(350);anim($('.vis'));await say(en,'j');await sleep(300);next()}
 async function s2(en){const w=W[en];st.innerHTML=`${vis(w)}<div class="en">${w.en}</div><div class="hint" id="h"></div>`;enter($('.vis'));await sleep(500);
- for(const [v,t] of [['s','🐢 ببطء'],['n','🙂 عادي'],['f','🐇 بسرعة'],['j','🥳 بفرح']]){$('#h').textContent=t;anim($('.vis'));if(v==='j')mood('cheer');await say(en,v);await sleep(350)}next()}
+ for(const [v,t] of [['s','🐢 ببطء'],['j','🥳 بفرح']]){$('#h').textContent=t;anim($('.vis'));if(v==='j')mood('cheer');await say(en,v);await sleep(350)}next()}
 async function s3(en){const w=W[en],L=LET(en);st.innerHTML=`${vis(w,'sm')}<div class="letters" style="--n:${L.length}">${L.map(c=>`<b>${c}</b>`).join('')}</div>`;enter($('.vis'));await sleep(500);
- for(let r=0;r<2;r++){for(let i=0;i<L.length;i++){const bs=document.querySelectorAll('.letters b');bs.forEach(b=>b.classList.remove('lit'));bs[i].classList.add('lit');sfx('pop');await letter(L[i]);await sleep(150)}
+ for(let r=0;r<1;r++){for(let i=0;i<L.length;i++){const bs=document.querySelectorAll('.letters b');bs.forEach(b=>b.classList.remove('lit'));bs[i].classList.add('lit');sfx('pop');await letter(L[i]);await sleep(150)}
   document.querySelectorAll('.letters b').forEach(b=>b.classList.add('lit'));anim($('.vis'));await say(en,r?'j':'n');await sleep(500);document.querySelectorAll('.letters b').forEach(b=>b.classList.remove('lit'))}next()}
-async function s4(en){const w=W[en];let n=0;st.innerHTML=`${vis(w)}<div class="cnt">${[0,1,2,3,4,5].map(()=>'<i></i>').join('')}</div><div class="hint">المس الصورة</div>`;enter($('.vis'));
+async function s4(en){const w=W[en];let n=0;st.innerHTML=`${vis(w)}<div class="cnt">${[0,1,2].map(()=>'<i></i>').join('')}</div><div class="hint">المس الصورة</div>`;enter($('.vis'));
  await new Promise(r=>{const go=document.createElement('button');go.className='btn';go.textContent='▶';go.style.display='none';go.onclick=()=>r();st.appendChild(go);
-  onVisTap=()=>{n++;document.querySelectorAll('.cnt i')[Math.min(n,6)-1]?.classList.add('on');if(n>=6&&go.style.display==='none'){go.style.display='';anim(go);mood('cheer');sfx('cheer')}}});await sleep(200);next()}
-async function s5(en){const w=W[en],L=LET(en);for(let r=0;r<2;r++){let pos=0;
+  onVisTap=()=>{n++;document.querySelectorAll('.cnt i')[Math.min(n,3)-1]?.classList.add('on');if(n>=3&&go.style.display==='none'){go.style.display='';anim(go);mood('cheer');sfx('cheer')}}});await sleep(200);next()}
+async function s5(en){const w=W[en],L=LET(en);for(let r=0;r<1;r++){let pos=0;
  st.innerHTML=`${r?`<div class="earbtn" id="ear">🔊</div>`:vis(w,'sm')}<div class="slots">${L.map(()=>'<div class="slot"></div>').join('')}</div><div class="tiles">${shuf(L.map((c,i)=>[c,i])).map(([c])=>`<button class="tile" data-c="${c}">${c}</button>`).join('')}</div>`;
  if(r){$('#ear').onclick=()=>{sfx('pop');say(en)};say(en)}else enter($('.vis'));
  await new Promise(res=>document.querySelectorAll('.tile').forEach(b=>b.onclick=async()=>{if(b.dataset.c===L[pos]){document.querySelectorAll('.slot')[pos].textContent=b.dataset.c;b.style.visibility='hidden';pos++;sfx('pop');await letter(b.dataset.c);if(pos===L.length){if(r){$('#ear')?.remove();st.insertAdjacentHTML('afterbegin',vis(w,'sm'));enter($('.vis'))}else anim($('.vis'));await celebrate(en);res()}}else{mark(en);sgErr(L[pos],b.dataset.c);sfx('bad');b.style.animation='sh .35s';setTimeout(()=>b.style.animation='',400)}}))}next()}
 /* اختر الكلمة المكتوبة: ٣ جولات (صوت+صورة، صوت فقط، صورة فقط) */
-async function s6(en){const w=W[en];for(let r=0;r<3;r++){
+async function s6(en){const w=W[en];for(let r=0;r<2;r++){
  st.innerHTML=`${r===1?'<div class="earbtn" id="ear">🔊</div>':vis(w,'sm')}<div class="hint">${r===2?'ما هذه الكلمة؟':'اختر الكلمة'}</div><div class="grid">${textOpts(en)}</div>`;
  if(r!==1)enter($('.vis'));const rp=()=>say(en,['n','s','f'][r]);const ear=$('#ear');if(ear)ear.onclick=()=>{sfx('pop');rp()};if(r!==2)rp();
  await new Promise(res=>document.querySelectorAll('.opt').forEach(b=>b.onclick=async()=>{if(b.dataset.e===en){b.classList.add('good');okFx();await celebrate(en);res()}else wrongFx(b,en)}))}next()}
-async function s7(en){const w=W[en],L=LET(en);for(let r=0;r<2;r++){const hole=Math.floor(Math.random()*L.length),pool=shuf([...new Set([L[hole],...shuf('abcdefghijklmnopqrstuvwxyz'.split('')).slice(0,3)])]);
+async function s7(en){const w=W[en],L=LET(en);for(let r=0;r<1;r++){const hole=Math.floor(Math.random()*L.length),pool=shuf([...new Set([L[hole],...shuf('abcdefghijklmnopqrstuvwxyz'.split('')).slice(0,3)])]);
  st.innerHTML=`${vis(w,'sm')}<div class="slots">${L.map((c,i)=>`<div class="slot">${i===hole?'?':c}</div>`).join('')}</div><div class="tiles">${pool.map(c=>`<button class="tile" data-c="${c}">${c}</button>`).join('')}</div>`;enter($('.vis'));
  await new Promise(res=>document.querySelectorAll('.tile').forEach(b=>b.onclick=async()=>{if(b.dataset.c===L[hole]){document.querySelectorAll('.slot')[hole].textContent=L[hole];await letter(L[hole]);await celebrate(en);res()}else{mark(en);sgErr(L[hole],b.dataset.c);sfx('bad');b.disabled=true;await say(en,'s')}}))}next()}
 /* تسجيل صوت الولد: يسمع ثم يقول ثم يسمع نفسه */
@@ -173,7 +173,7 @@ async function s8(en){const w=W[en];st.innerHTML=`${vis(w,'sm')}<div class="en">
  let raf,an;try{if(!AC)throw 0;const src=AC.createMediaStreamSource(stream);an=AC.createAnalyser();an.fftSize=256;src.connect(an);const buf=new Uint8Array(an.fftSize),bars=[...document.querySelectorAll('#mt i')];
   const loop=()=>{an.getByteTimeDomainData(buf);let m=0;for(const x of buf)m=Math.max(m,Math.abs(x-128));bars.forEach((b,i)=>b.style.height=(8+Math.min(52,m*(.6+((i*7)%5)/5)))+'px');raf=requestAnimationFrame(loop)};loop()}catch(e){}
  const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
- for(const sp of ['s','n']){$('#h').textContent='اسمع 👂';anim($('.vis'));await say(en,sp);
+ for(const sp of ['s']){$('#h').textContent='اسمع 👂';anim($('.vis'));await say(en,sp);
   for(const c of ['٣','٢','١']){$('#h').textContent=c;sfx('pop');await sleep(550)}
   $('#h').textContent='قلها الآن! 🎤';mood('wow',3200);
   const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(r=>rec.onstop=r);rec.start();await new Promise(r=>setTimeout(r,3000));try{rec.stop()}catch(e){dg('recstop',e&&e.name)}await Promise.race([done,new Promise(r=>setTimeout(r,2500))]);dg('rec',(ch.reduce((a,b)=>a+b.size,0))+'B');
@@ -187,8 +187,8 @@ async function s9(en){const w=W[en],L=LET(en);let pos=0;st.innerHTML=`<div class
  $('#ear').onclick=()=>{sfx('pop');say(en,'s')};say(en);
  await new Promise(res=>document.querySelectorAll('.tile').forEach(b=>b.onclick=async()=>{if(b.dataset.c===L[pos]){document.querySelectorAll('.slot')[pos].textContent=b.dataset.c;b.style.visibility='hidden';pos++;sfx('pop');await letter(b.dataset.c);if(pos===L.length){$('#ear').outerHTML=vis(w,'sm');enter($('.vis'));await celebrate(en);res()}}else{mark(en);sgErr(L[pos],b.dataset.c);sfx('bad');b.style.animation='sh .35s';setTimeout(()=>b.style.animation='',400)}}));next()}
 /* الاحتفال: كل لمسة = نطق فرِح + احتفال (لا حشو) */
-async function s10(en){const w=W[en];let n=0;st.innerHTML=`${vis(w)}<div class="cnt">${[0,1,2,3,4].map(()=>'<i></i>').join('')}</div><div class="hint">احتفل بالكلمة! المس الصورة</div>`;enter($('.vis'));mood('cheer',2500);
- await new Promise(r=>{onVisTap=()=>{n++;document.querySelectorAll('.cnt i')[Math.min(n,5)-1]?.classList.add('on');burst(6);sfx('clap');if(n>=5)setTimeout(r,500)}});
+async function s10(en){const w=W[en];let n=0;st.innerHTML=`${vis(w)}<div class="cnt">${[0,1,2].map(()=>'<i></i>').join('')}</div><div class="hint">احتفل بالكلمة! المس الصورة</div>`;enter($('.vis'));mood('cheer',2500);
+ await new Promise(r=>{onVisTap=()=>{n++;document.querySelectorAll('.cnt i')[Math.min(n,3)-1]?.classList.add('on');burst(6);sfx('clap');if(n>=3)setTimeout(r,500)}});
  loopHears=hears;await fetch(`/api/k/${T}/loop`,{method:'POST',body:JSON.stringify({en,hears,wrong:wrongs[en]||0})}).catch(()=>{});await celebrate(en,true);next()}
 
 /* ═══════ مراجعة الأيام الماضية ═══════ */
