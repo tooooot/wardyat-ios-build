@@ -54,6 +54,13 @@ jobs:
             -allowProvisioningUpdates -authenticationKeyPath ~/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             archive | xcbeautify || exit ${PIPESTATUS[0]}
+      - name: Verify App Clip is embedded
+        run: |
+          ARC="$RUNNER_TEMP/App.xcarchive"
+          find "$ARC/Products" -maxdepth 5 -name "*.app" | sed 's#.*/Products/##'
+          test -d "$ARC/Products/Applications/App.app/AppClips/ThabatClip.app" || { echo "::error::App Clip غير مضمّن في الأرشيف"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$ARC/Products/Applications/App.app/AppClips/ThabatClip.app/Info.plist"
+          codesign -d --entitlements :- "$ARC/Products/Applications/App.app/AppClips/ThabatClip.app" 2>/dev/null | grep -A2 -E "on-demand|associated-domains|parent-application" || true
       - name: Export & upload
         if: ${{ inputs.upload }}
         run: |
