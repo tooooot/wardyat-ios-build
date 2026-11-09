@@ -434,7 +434,11 @@ function memoCard(k) {   // كمية الحفظ اليومية يحدّدها ا
   const rd = el('div', { class: 'seg', style: 'flex-wrap:wrap' }), curR = () => (k.readPages !== undefined ? k.readPages : (k.member || {}).readPages) || 0;
   const drawR = () => rd.replaceChildren(...[0, 1, 2, 3, 4, 5, 10].map(v => el('button', { style: 'flex:0 0 22%', class: v === curR() ? 'on' : '', onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { readPages: v }); k.readPages = v; drawR(); toast(v ? 'تم ضبط التلاوة' : 'أُوقفت التلاوة'); } catch (e) { toast(errMsg(e)); } } }, v ? AR_N(v) : 'بلا')));
   drawR();
-  return el('div', { class: 'card' }, el('h2', {}, 'كمية الحفظ اليومية'), el('p', { class: 'mute' }, 'اختر كم يحفظ يومياً: آيات أو أسطراً من المصحف أو صفحات. يمرّ على كل آية بحلقتها، وتُحتسب النقاط كاملة عند إتمام الكمية.'), types, amts, sum, el('h2', { style: 'margin-top:14px' }, 'التلاوة اليومية (صفحات)'), el('p', { class: 'mute' }, 'اقرأ من المصحف عدداً من الصفحات كل يوم، وتُحتسب مع نقاط اليوم. «بلا» يوقفها.'), rd);
+  const mk = (title, on, fn) => { const t = el('button', { class: 'toggle' + (on ? ' on' : ''), 'aria-label': title, onclick: async () => { const v = !t.classList.contains('on'); try { await fn(v); t.classList.toggle('on', v); } catch (e) { toast(errMsg(e)); } } }); return el('div', { class: 'sw', style: 'margin-top:12px' }, el('div', {}, el('b', {}, title)), t); };
+  const extra = [
+    el('div', { class: 'sw', style: 'margin-top:12px' }, el('b', {}, 'نوع العضو'), el('div', { class: 'seg', style: 'margin:0' }, [['child', 'ولد'], ['adult', 'بالغ']].map(([v, t]) => el('button', { class: (k.kind || 'child') === v ? 'on' : '', onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { kind: v, age: v === 'adult' ? Math.max(19, k.age || 30) : Math.min(18, k.age || 8) }); k.kind = v; [...e.target.parentNode.children].forEach(c => c.classList.toggle('on', c === e.target)); toast('تم'); } catch (er) { toast(errMsg(er)); } } }, t)))),
+    mk('الشاشة المبسّطة (خط كبير، مناسبة للوالدة)', !!k.simple, async v => { await api('v2/kids/' + k.id, 'PUT', { simple: v }); k.simple = v; })];
+  return el('div', { class: 'card' }, el('h2', {}, 'كمية الحفظ اليومية'), el('p', { class: 'mute' }, 'اختر كم يحفظ يومياً: آيات أو أسطراً من المصحف أو صفحات. يمرّ على كل آية بحلقتها، وتُحتسب النقاط كاملة عند إتمام الكمية.'), types, amts, sum, ...extra, el('h2', { style: 'margin-top:14px' }, 'التلاوة اليومية (صفحات)'), el('p', { class: 'mute' }, 'اقرأ من المصحف عدداً من الصفحات كل يوم، وتُحتسب مع نقاط اليوم. «بلا» يوقفها.'), rd);
 }
 function repeatsCard(k) {   // عدد التكرارات لكل مقطع صوتي (استماعاً ثم ترديداً)
   const cur = k.repeats || 10, d = el('div', { class: 'seg' }, [[10, '10 (الأكمل)'], [7, '7'], [5, '5'], [3, '3'], [2, '2'], [1, '1 (للتجربة)']].map(([v, t]) => el('button', { class: v === cur ? 'on' : '', onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { repeats: v }); [...d.children].forEach(c => c.classList.toggle('on', c === e.target)); toast('تم ضبط التكرار'); } catch (er) { toast(errMsg(er)); } } }, t)));
@@ -477,7 +481,7 @@ function studentShell(tab, title, build) {
   const p = curKid(); if (!p) return mount([empty('mail', 'لا يوجد ملف مرتبط', 'افتح رابط الدعوة الذي أرسله لك أبوك.')], true);
   const act = '';
   mount([header(title, { actions: act }), skeleton(3)]);
-  api(`v2/kids/${p.kidId}/state`).then(s => { KS = s; root.replaceChildren(el('div', { class: 'screen' }, header(title, { actions: act }), build(s, p)), tabbar(STABS, tab)); window.scrollTo(0, 0); })
+  api(`v2/kids/${p.kidId}/state`).then(s => { KS = s; document.body.classList.toggle('simple', !!s.simple); root.replaceChildren(el('div', { class: 'screen' }, header(title, { actions: act }), build(s, p)), tabbar(STABS, tab)); window.scrollTo(0, 0); })
     .catch(e => { if (e.status === 401) { ls.del('ayah_session'); return boot(); } root.replaceChildren(el('div', { class: 'screen' }, header(title), errorBox(() => studentShell(tab, title, build))), tabbar(STABS, tab)); });
 }
 const lessonUrl = (id, kind, key, extra) => `/lesson/${id}?kind=${kind}${key ? '&key=' + key : ''}${extra ? '&extra=1' : ''}`;

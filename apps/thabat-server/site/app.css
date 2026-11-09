@@ -159,3 +159,11 @@ body.tm #app.win::after{opacity:1;animation:glow2 1.1s infinite}
 .mpage .mw.f.miss{color:#c0392b;font-weight:700}
 
 .mw.tc{background:#2f8f6b55;border-radius:6px;color:#0b3d2a}
+
+/* الشاشة المبسّطة: خط وأزرار أكبر وعناصر ثانوية مخفية */
+body.simple{font-size:1.28rem}
+body.simple .btn{min-height:64px;font-size:1.3rem}
+body.simple .tab{font-size:1rem}
+body.simple .mute{font-size:1.05rem}
+body.simple .ayahcard .q,body.simple .quran{font-size:2.3rem;line-height:2.1}
+body.simple .chips,body.simple .week,body.simple .fxrow{display:none}
