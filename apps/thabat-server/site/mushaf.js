@@ -92,5 +92,19 @@ const Mushaf = (() => {
       setHit(fn) { focus.forEach((s, i) => s.classList.toggle('hit', !!fn(i))); },
     };
   }
-  return { init, describe, chip, render };
+  // الصفحتان المتقابلتان (الأجهزة العريضة: آيباد وقابل الطي): الفردية يميناً والزوجية يساراً كالمصحف المفتوح.
+  // يرجع { c: متحكّم صفحة المفتاح، wrap: العنصر الجامع } وإن لم تتوفر الصفحة المجاورة تُعرض الصفحة وحدها.
+  const firstKeyOn = pg => Object.keys(LOC).find(k => LOC[k][0][0] === pg);
+  async function spread(host, focusKey) {
+    await init();
+    const n = describe(focusKey).page, m = n % 2 ? n + 1 : n - 1, mk = m >= 1 && m <= 604 ? firstKeyOn(m) : null;
+    const wrap = el('div', { class: 'spread' }), a = el('div', { class: 'sp' }), b = el('div', { class: 'sp' });
+    wrap.append(a, b); host.replaceChildren(wrap);
+    const mine = n % 2 ? a : b, other = n % 2 ? b : a;   // في RTL: العنصر الأول يميناً
+    const c = await render(mine, focusKey);
+    let o = null; if (mk) { try { o = await render(other, mk); } catch (_) { o = null; } }
+    if (!o) { other.remove(); wrap.classList.add('single'); }
+    return { c, other: o, wrap };
+  }
+  return { init, describe, chip, render, spread };
 })();

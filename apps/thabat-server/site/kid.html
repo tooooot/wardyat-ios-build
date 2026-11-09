@@ -19,12 +19,12 @@
 <body>
 <div class="wrap" id="app"><p class="mute">جارٍ التحميل…</p></div>
 <script src="/common.js?v=20261101k"></script>
-<script src="/diag.js?v=20261109f"></script>
+<script src="/diag.js?v=20261109g"></script>
 <script src="/native.js?v=20261104a"></script>
 <script src="/fx.js?v=20261106b"></script>
 <script src="/rec.js?v=20261101k"></script>
-<script src="/mushaf.js?v=20261109f"></script>
-<script src="/touch.js?v=20261109f"></script>
+<script src="/mushaf.js?v=20261109g"></script>
+<script src="/touch.js?v=20261109g"></script>
 <script>
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
 const TOKEN = location.pathname.split('/')[2];
@@ -167,9 +167,11 @@ async function tilawa() {
       tilawa();
     } }, 'أتممتها ✓')));
   try {
-    const c = await Mushaf.render(host, key); c.setHidden(() => false); c.el.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f'));
+    const wide = innerWidth >= 680; document.querySelectorAll('.wrap,#app').forEach(x => x.classList.toggle('wide', wide));
+    const sp = wide ? await Mushaf.spread(host, key) : null, c = sp ? sp.c : await Mushaf.render(host, key); c.setHidden(() => false);
+    host.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f'));
     const plan = PLAN || await fetch('/data/plan.json?v=20261101ac').then(r => r.json()).catch(() => ({}));
-    const T = Touch.attach(c.el, plan, { onEvent: t => { try { Diag && Diag.ev && Diag.ev('touch_' + t); } catch (_) {} } });
+    const T = Touch.attach(host, plan, { onEvent: t => { try { Diag && Diag.ev && Diag.ev('touch_' + t); } catch (_) {} } });
     tip.append(' ', el('button', { class: 'btn sm ghost', onclick: e => { T.setFast(!T.fast); e.target.textContent = T.fast ? 'القراءة: سريعة' : 'القراءة: بطيئة'; } }, 'القراءة: سريعة'));
   } catch (_) {}
   window.scrollTo(0, 0);
@@ -278,7 +280,8 @@ function lesson(u, kind, extra) {
   // صفحة المصحف بخطها الأصلي: الآية ملوّنة والباقي ضبابي؛ تُمرَّر الشاشة تلقائياً إلى الآية
   function page() {
     const host = el('div'), box = { c: null };
-    Mushaf.render(host, u.key).then(c => { box.c = c; if (box.onReady) box.onReady(c); centerAyah(c); }).catch(() => {});
+    const wide = innerWidth >= 680; app.classList.toggle('wide', wide);   // آيباد/قابل الطي: الصفحة المجاورة تظهر بجانب صفحة الآية
+    (wide ? Mushaf.spread(host, u.key).then(r => r.c) : Mushaf.render(host, u.key)).then(c => { box.c = c; if (box.onReady) box.onReady(c); centerAyah(c); }).catch(() => {});
     return { host, box };
   }
   const playBtn = (label = '🔊 استمع') => el('button', { class: 'btn ghost', onclick: () => { stopAudio(); audio = audioOf(u.key); audio.play().catch(() => {}); } }, label);

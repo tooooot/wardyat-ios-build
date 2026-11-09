@@ -167,3 +167,8 @@ body.simple .tab{font-size:1rem}
 body.simple .mute{font-size:1.05rem}
 body.simple .ayahcard .q,body.simple .quran{font-size:2.3rem;line-height:2.1}
 body.simple .chips,body.simple .week,body.simple .fxrow{display:none}
+
+/* أجهزة عريضة (آيباد، قابل الطي): صفحتان متقابلتان */
+.spread{display:flex;flex-direction:row;direction:rtl;gap:6px;align-items:flex-start;width:100%}
+.spread .sp{flex:1 1 0;min-width:0}.spread.single .sp{max-width:560px;margin:0 auto}
+@media (min-width:680px){.wrap.wide{max-width:1100px}}

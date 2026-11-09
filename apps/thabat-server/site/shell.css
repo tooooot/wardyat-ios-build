@@ -100,3 +100,6 @@ label{display:block;font-size:.88rem;color:var(--mute);margin-top:6px;font-weigh
 .hchip.pend{opacity:.85;border:1.5px dashed #e0a800;background:#fff8e1;animation:pendglow 2s ease-in-out infinite}
 @keyframes pendglow{50%{box-shadow:0 0 10px #ffd24a88}}
 .pendnote{margin:0 0 10px;padding:10px 14px;border-radius:14px;background:#fff8e1;border:1.5px dashed #e0a800;color:#7a5a00;font-weight:600;text-align:center}
+
+/* لوحي/قابل للطي: عمود أعرض بدل شريط ضيق */
+@media (min-width:700px){#root{max-width:720px}.tabbar nav{max-width:696px}.screen{padding-inline:28px}}
