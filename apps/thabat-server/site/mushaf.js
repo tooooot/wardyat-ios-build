@@ -60,6 +60,7 @@ const Mushaf = (() => {
       ws.forEach(w => {
         const f = w[0] === fvk;
         const s = el('span', { class: 'mw' + (f ? ' f' : '') + (w[3] ? ' me' : '') }, w[2]);
+        if (!w[3]) { const [vs, va] = w[0].split(':'); s.dataset.k = String(vs).padStart(3, '0') + String(va).padStart(3, '0'); s.dataset.i = String(w[1] - 1); }   // للمس: آية الكلمة وترتيبها
         if (f && !w[3]) { focus.push(s); s.addEventListener('click', () => s.classList.toggle('h')); }
         line.append(s);
       });

@@ -97,3 +97,19 @@ test('صفحات التلاوة: تدور وتبقى ضمن الصفحات ال�
   for (const p of P.READ_PAGES) assert.ok(pages.has(p), 'لا آية تبدأ في الصفحة ' + p);
   assert.ok(fs.existsSync(path.join(__dirname, '../site/data/pages/p582.json')));
 });
+
+test('اللمس: كل كلمة في صفحات التلاوة لها توقيت سريع وبطيء بنفس ترتيبها', () => {
+  const P = require('../server/plans'), D = path.join(__dirname, '../site/data');
+  const plan = JSON.parse(fs.readFileSync(path.join(D, 'plan.json'), 'utf8'));
+  const count = {};
+  for (const pg of [1, ...P.READ_PAGES]) {
+    const d = JSON.parse(fs.readFileSync(path.join(D, 'pages', `p${pg}.json`), 'utf8'));
+    for (const ws of Object.values(d.lines)) for (const w of ws) if (!w[3]) { const [s, a] = w[0].split(':'); const k = s.padStart(3, '0') + a.padStart(3, '0'); if (plan[k]) { (count[k] = count[k] || new Set()).add(w[1] - 1); } }
+  }
+  const keys = Object.keys(count); assert.ok(keys.length >= 580);
+  for (const k of keys) for (const f of ['fs', 'ss']) {
+    const seg = plan[k][f]; assert.ok(seg && seg.length, k);
+    for (const i of count[k]) { const x = seg[i]; assert.ok(x && x[0] === i && x[2] >= x[1], `${k}/${f}/${i}`); }
+  }
+  for (const f of ['audio', 'audio-ab']) assert.ok(fs.existsSync(path.join(__dirname, '../site', f, '067001.mp3')));
+});

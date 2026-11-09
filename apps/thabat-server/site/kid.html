@@ -19,11 +19,12 @@
 <body>
 <div class="wrap" id="app"><p class="mute">جارٍ التحميل…</p></div>
 <script src="/common.js?v=20261101k"></script>
-<script src="/diag.js?v=20261109c"></script>
+<script src="/diag.js?v=20261109d"></script>
 <script src="/native.js?v=20261104a"></script>
 <script src="/fx.js?v=20261106b"></script>
 <script src="/rec.js?v=20261101k"></script>
-<script src="/mushaf.js?v=20261031c"></script>
+<script src="/mushaf.js?v=20261109d"></script>
+<script src="/touch.js?v=20261109d"></script>
 <script>
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
 const TOKEN = location.pathname.split('/')[2];
@@ -153,9 +154,10 @@ async function tilawa() {
   const loc = await fetch('/data/loc.json').then(r => r.json());
   const key = Object.keys(loc).find(k => loc[k][0][0] === page);
   if (!key) return void (location.href = '/app');
-  const host = el('div'); let btn;
+  const host = el('div'); let btn, tip;
   const left = Math.max(0, R.target - R.done);
   show(el('div', {}, el('button', { class: 'backbtn', onclick: home, 'aria-label': 'رجوع' }, '✕'),
+    tip = el('div', { class: 'mute', style: 'text-align:center;margin:6px 0' }, 'أخطأت؟ المس الكلمة ليقرأها الشيخ فوراً، أو اسحب على عدة كلمات لمقطع، أو أبقِ إصبعك على كلمة لتسمع الآية.'),
     el('div', { class: 'ttl' }, `تلاوة اليوم — صفحة ${AR_DIGITS(page)} (${R.complete ? 'زيادة' : `بقي ${AR_DIGITS(left)}`})`), host,
     btn = el('button', { class: 'btn gold', style: 'margin:14px 0', onclick: async () => {
       btn.disabled = true;
@@ -164,7 +166,12 @@ async function tilawa() {
       if (R2.complete && !R.complete) { try { window.Fx && Fx.celebrate({ emoji: '📖', title: 'ما شاء الله، أتممت تلاوة اليوم', sub: `${AR_DIGITS(R2.done)} صفحات`, btn: 'جزاك الله خيراً' }); } catch (_) {} }
       tilawa();
     } }, 'أتممتها ✓')));
-  try { const c = await Mushaf.render(host, key); c.setHidden(() => false); } catch (_) {}
+  try {
+    const c = await Mushaf.render(host, key); c.setHidden(() => false); c.el.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f'));
+    const plan = PLAN || await fetch('/data/plan.json?v=20261101ac').then(r => r.json()).catch(() => ({}));
+    const T = Touch.attach(c.el, plan, { onEvent: t => { try { Diag && Diag.ev && Diag.ev('touch_' + t); } catch (_) {} } });
+    tip.append(' ', el('button', { class: 'btn sm ghost', onclick: e => { T.setFast(!T.fast); e.target.textContent = T.fast ? 'القراءة: سريعة' : 'القراءة: بطيئة'; } }, 'القراءة: سريعة'));
+  } catch (_) {}
   window.scrollTo(0, 0);
 }
 function startV2() {
