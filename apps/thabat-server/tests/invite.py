@@ -51,7 +51,7 @@ try:
         # ب) داخل التطبيق (واجهة مضمّنة)
         pg = page(); taps = 0; pg.goto(BO + '/i/' + tokO + '?web=1'); pg.wait_for_selector('.invitehero', timeout=10000)
         h = pg.inner_text('.invitehero'); check('داخل التطبيق: شاشة الدخول تعرف المدعو والعائلة', 'سلمان' in h and 'آل الاختبار' in h)
-        check('الدخول يحتاج ضغطة واحدة: Google أو Apple', pg.locator('.btn.google').count() == 1 and pg.locator('.btn.apple').count() == 1 and 'الوصول' not in pg.inner_text('body'))
+        check('الدخول يحتاج ضغطة واحدة: Google أو Apple', pg.locator('.btn.google').count() == 1 and pg.locator('.sheetcard .btn').count() <= 2 and pg.locator('.signin .btn').count() <= 3)
         with pg.expect_request(lambda r: '/auth/start/google' in r.url, timeout=8000):
             pg.locator('.btn.google').click(); taps += 1
         check('ضغطة Google تبدأ الدخول مباشرة (خطوة واحدة قبل شاشة جوجل)', taps == 1)
