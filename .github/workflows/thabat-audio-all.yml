@@ -1,8 +1,11 @@
 name: ثبات — صوت المصحف كاملاً (تلاوة سريعة + توقيت الكلمات)
 on:
   workflow_dispatch:
+    inputs:
+      only: { description: 'مجموعات محددة (مثل g1,g4) أو فارغ للكل', default: '' }
 jobs:
   cut:
+    if: ${{ inputs.only == '' || contains(inputs.only, matrix.g) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:

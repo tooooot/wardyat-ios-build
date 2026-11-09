@@ -24,7 +24,7 @@ for ch in CH:
     j = get(f'https://api.quran.com/api/v4/chapter_recitations/{RID}/{ch}?segments=true')['audio_file']
     mp3 = f'/tmp/ab_{ch}.mp3'; open(mp3, 'wb').write(get(j['audio_url'], True))
     for t in j['timestamps']:
-        i = int(t['verse_key'].split(':')[1]); k = f'{ch:03d}{i:03d}'; segs = t['segments']
+        i = int(t['verse_key'].split(':')[1]); k = f'{ch:03d}{i:03d}'; segs = [x for x in t['segments'] if len(x) >= 3]   # بعض الآيات فيها عناصر ناقصة [كلمة، زمن]
         if not segs: bad.append((k, 'no segments')); continue
         start = max(0, min(t['timestamp_from'], segs[0][1]) / 1000); end = t['timestamp_to'] / 1000
         out = f'{AD}/{k}.mp3'

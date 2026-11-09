@@ -12,13 +12,13 @@ api -X PATCH https://api.github.com/repos/$REPO -d '{"private":false}' >/dev/nul
 git push -q "https://x-access-token:$T@github.com/$REPO.git" main 2>&1 | sed "s/$T/…/g" | tail -2
 WF=thabat-audio-all.yml
 PREV=$(api "https://api.github.com/repos/$REPO/actions/workflows/$WF/runs?per_page=1" | python3 -c "import json,sys;r=json.load(sys.stdin).get('workflow_runs',[]);print(r[0]['id'] if r else 0)")
-sleep 4; api -X POST https://api.github.com/repos/$REPO/actions/workflows/$WF/dispatches -d '{"ref":"main"}'
+sleep 4; api -X POST https://api.github.com/repos/$REPO/actions/workflows/$WF/dispatches -d "{\"ref\":\"main\",\"inputs\":{\"only\":\"${ONLY:-}\"}}"
 sleep 15
 for i in $(seq 1 200); do
  api "https://api.github.com/repos/$REPO/actions/workflows/$WF/runs?per_page=1" | python3 -c "import json,sys;r=json.load(sys.stdin)['workflow_runs'][0];print(r['id'],r['status'],r['conclusion'])" > /tmp/ar.txt
  grep -q completed /tmp/ar.txt && ! grep -q "^$PREV " /tmp/ar.txt && break; sleep 30; done
 cat /tmp/ar.txt; RID=$(cut -d' ' -f1 /tmp/ar.txt)
-rm -rf /tmp/audio_all; mkdir -p /tmp/audio_all
+[ -z "${ONLY:-}" ] && rm -rf /tmp/audio_all; mkdir -p /tmp/audio_all
 api https://api.github.com/repos/$REPO/actions/runs/$RID/artifacts | python3 -c "
 import json,sys
 for a in json.load(sys.stdin)['artifacts']: print(a['id'],a['name'],a['size_in_bytes'])" > /tmp/ar_art.txt; cat /tmp/ar_art.txt

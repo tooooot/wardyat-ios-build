@@ -89,24 +89,26 @@ test('dayPassage: مقطع اليوم ثابت طوال اليوم ويبدأ م
 
 test('صفحات التلاوة: تدور وتبقى ضمن الصفحات المتاحة ومواضعها في البيانات', () => {
   const P = require('../server/plans');
-  assert.equal(P.cleanReadPage(undefined), 562);
-  assert.equal(P.cleanReadPage(9999), 562);
-  assert.equal(P.nextReadPage(564), 582);
-  assert.equal(P.nextReadPage(604), 562);
+  assert.equal(P.cleanReadPage(undefined), 1);
+  assert.equal(P.cleanReadPage(9999), 1);
+  assert.equal(P.nextReadPage(564), 565);
+  assert.equal(P.nextReadPage(604), 1);
+  assert.equal(P.READ_PAGES.length, 604);
   const pages = new Set(Object.values(loc).map(l => l[0][0]));
   for (const p of P.READ_PAGES) assert.ok(pages.has(p), 'لا آية تبدأ في الصفحة ' + p);
-  assert.ok(fs.existsSync(path.join(__dirname, '../site/data/pages/p582.json')));
+  assert.ok(fs.existsSync(path.join(__dirname, '../site/data/pages/p300.json')), 'صفحات المصحف كاملة');
 });
 
 test('اللمس: كل كلمة في صفحات التلاوة لها توقيت سريع وبطيء بنفس ترتيبها', () => {
   const P = require('../server/plans'), D = path.join(__dirname, '../site/data');
   const plan = JSON.parse(fs.readFileSync(path.join(D, 'plan.json'), 'utf8'));
+  try { Object.assign(plan, JSON.parse(fs.readFileSync(path.join(D, 'plan_all.json'), 'utf8'))); } catch (_) {}
   const count = {};
   for (const pg of [1, ...P.READ_PAGES]) {
     const d = JSON.parse(fs.readFileSync(path.join(D, 'pages', `p${pg}.json`), 'utf8'));
     for (const ws of Object.values(d.lines)) for (const w of ws) if (!w[3]) { const [s, a] = w[0].split(':'); const k = s.padStart(3, '0') + a.padStart(3, '0'); if (plan[k]) { (count[k] = count[k] || new Set()).add(w[1] - 1); } }
   }
-  const keys = Object.keys(count); assert.ok(keys.length >= 580);
+  const keys = Object.keys(count); assert.ok(keys.length >= 580);   // 601 على الأقل؛ ويكتمل بـplan_all.json
   for (const k of keys) for (const f of ['fs', 'ss']) {
     const seg = plan[k][f]; assert.ok(seg && seg.length, k);
     if (k === '114006' && f === 'ss') continue;   // ثغرة معروفة في توقيت القارئ البطيء لهذه الآية؛ اللمس يتجاهل الكلمة دون عطل

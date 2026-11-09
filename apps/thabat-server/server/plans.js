@@ -72,8 +72,8 @@ function dayPassage(queueKeys, firstDates, date, loc, type, amount) {
   return { keys: u ? u.keys : [], page: u ? u.page : null, lines: u ? u.lines || null : null };
 }
 
-// صفحات التلاوة المتاحة في البيانات (الفاتحة، الملك، جزء عمّ) بترتيب القراءة؛ تدور بعد آخرها
-const READ_PAGES = [562, 563, 564, ...Array.from({ length: 23 }, (_, i) => 582 + i)];
+// صفحات التلاوة: المصحف كاملاً (604 صفحة) بترتيب القراءة؛ تدور بعد الأخيرة
+const READ_PAGES = Array.from({ length: 604 }, (_, i) => i + 1);
 const nextReadPage = p => { const i = READ_PAGES.indexOf(+p); return READ_PAGES[(i + 1) % READ_PAGES.length]; };
 const cleanReadPage = p => READ_PAGES.includes(+p) ? +p : READ_PAGES[0];
 

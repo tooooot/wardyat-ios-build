@@ -19,9 +19,9 @@ try:
     dad = api('/api/auth/test', {'ident': 'd'})['session']; api('/api/v2/family', {'name': 'ع'}, dad)
     k = api('/api/v2/kids', {'name': 'أم', 'age': 40, 'kind': 'adult', 'readPages': 2, 'start': 114}, dad)
     kid = api('/api/auth/test', {'ident': 'k'})['session']; api('/api/v2/invites/' + k['invite']['url'].split('/i/')[1] + '/claim', {}, kid)
-    st = api(f'/api/v2/kids/{k["id"]}/state', None, kid); check('خطة التلاوة مفعّلة وصفحتها من البيانات', st['reading']['target'] == 2 and st['readPage'] == 562, st.get('reading'))
-    api(f'/api/v2/kids/{k["id"]}/read', {'page': 562}, kid)   # 562 يقابلها 561 غير متوفرة في البيانات؛ نبدأ من 563 (يقابلها 564)
-    check('الصفحة التالية 563', api(f'/api/v2/kids/{k["id"]}/state', None, kid)['readPage'] == 563)
+    st = api(f'/api/v2/kids/{k["id"]}/state', None, kid); check('خطة التلاوة مفعّلة وصفحتها من البيانات', st['reading']['target'] == 2 and st['readPage'] == 1, st.get('reading'))
+    api(f'/api/v2/kids/{k["id"]}/read', {'page': 1}, kid)
+    check('الصفحة التالية 2', api(f'/api/v2/kids/{k["id"]}/state', None, kid)['readPage'] == 2)
     with sync_playwright() as p:
         b = p.chromium.launch()
         for name, w, h, spread in (('آيباد أفقي', 1024, 768, True), ('آيباد عمودي', 768, 1024, True), ('قابل للطي مفتوح', 720, 840, True), ('جوال', 390, 844, False)):

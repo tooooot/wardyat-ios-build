@@ -39,7 +39,7 @@ for v in allv:
 hdr = {p: {'banners': [], 'bism': []} for p in pages}
 for p in pages:
     for ch, L in starts[p]:
-        slots = [('banners', L - 1)] if ch == 1 else [('banners', L - 2), ('bism', L - 1)]
+        slots = [('banners', L - 1)] if ch in (1, 9) else [('banners', L - 2), ('bism', L - 1)]
         for kind, pos in slots:
             tp, tl = (p, pos) if pos >= 1 else (p - 1, 15 + pos)
             if tp not in hdr: continue

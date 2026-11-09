@@ -4,7 +4,8 @@
 const Touch = (() => {
   const AC = window.AudioContext || window.webkitAudioContext;
   let ctx = null, node = null, plan = {}, fast = true, tm = null, ev = () => {};
-  const buf = {}, url = k => (fast ? '/audio-ab/' : '/audio/') + k + '.mp3', tag = k => (fast ? 'f' : 's') + k;
+  // الآيات خارج الحفظ ليس لها صوت بطيء: تُقرأ بالسريع دائماً
+  const isF = k => fast || !((plan[k] || {}).ss), buf = {}, url = k => (isF(k) ? '/audio-ab/' : '/audio/') + k + '.mp3', tag = k => (isF(k) ? 'f' : 's') + k;
   function ensure() { if (!ctx && AC) { try { ctx = new AC(); } catch (_) {} } if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
   function load(k) {
     const t = tag(k); if (buf[t]) return buf[t];
@@ -12,7 +13,7 @@ const Touch = (() => {
   }
   function stop() { try { if (node) { node.onended = null; node.stop(); } } catch (_) {} node = null; clearTimeout(tm); }
   // قد يكرّر التوقيت البطيء كلمة (تكرار القارئ): نأخذ من أول ظهور لها إلى آخره
-  const seg = (k, i) => { const m = ((plan[k] || {})[fast ? 'fs' : 'ss'] || []).filter(x => x[0] === i); return m.length ? [i, m[0][1], m[m.length - 1][2]] : null; };
+  const seg = (k, i) => { const m = ((plan[k] || {})[isF(k) ? 'fs' : 'ss'] || []).filter(x => x[0] === i); return m.length ? [i, m[0][1], m[m.length - 1][2]] : null; };
   // يشغّل [s, e] من آية فوراً
   async function play(k, s, e) {
     stop(); const b = ensure() ? await buf[tag(k)] : null;

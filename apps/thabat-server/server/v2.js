@@ -101,7 +101,7 @@ function mount(ctx) {
     if (snapped || auto) await save();
     const plan = P.cleanPlan(k.plan || {}), done = habitDone(k), recent = [];
     for (let i = 6; i >= 0; i--) { const d = P.addDays(today(), -i); recent.push({ date: d, pts: P.dayScore(d, habits, plan, done) }); }   // آخر 7 أيام بغضّ النظر عن حدود الدورة
-    const v = { ...kidState(k), memoSet: !!k.memoSet, simple: !!k.simple, kind: PL.cleanMember(k).kind, readPage: PL.cleanReadPage(k.readPage), memoType: PL.cleanMember(k).memoType, memoAmount: PL.cleanMember(k).memoAmount, habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitsPending: Object.fromEntries(habits.map(h => [h, habitPending(k)(today(), h)])), news: newsOf(k, habits), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), member: PL.cleanMember(k), reading: PL.readingToday(k.log, PL.cleanMember(k).readPages, today()), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: { ...P.summary(k, today(), habits, done), pendingToday: Math.round(habits.reduce((a, h) => a + (habitPending(k)(today(), h) ? (P.weightsOf(habits, plan)[h] || 0) * 100 : 0), 0)) }, recent };
+    const v = { ...kidState(k), memoSet: !!k.memoSet, self: !!k.self, simple: !!k.simple, kind: PL.cleanMember(k).kind, readPage: PL.cleanReadPage(k.readPage), memoType: PL.cleanMember(k).memoType, memoAmount: PL.cleanMember(k).memoAmount, habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitsPending: Object.fromEntries(habits.map(h => [h, habitPending(k)(today(), h)])), news: newsOf(k, habits), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), member: PL.cleanMember(k), reading: PL.readingToday(k.log, PL.cleanMember(k).readPages, today()), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: { ...P.summary(k, today(), habits, done), pendingToday: Math.round(habits.reduce((a, h) => a + (habitPending(k)(today(), h) ? (P.weightsOf(habits, plan)[h] || 0) * 100 : 0), 0)) }, recent };
     if (withInvite) v.recordings = (k.log || []).filter(s => (s.rec && relayOf(s.rec)) || (s.recs || []).some(relayOf)).slice(-40).reverse().map(s => { let l = s.key; try { const u = unitOf(s.key); l = `${u.name} ${u.i}`; } catch (_) {} return { sid: s.id, date: s.date, label: l, kind: s.kind, status: s.status, n: (s.recs && s.recs.filter(relayOf).length) || 1 }; });
     if (withInvite) { v.invite = { status: inviteStatus(k), url: k.invite ? `${ORIGIN}/i/${k.invite.token}` : null }; }
     return v;
@@ -195,10 +195,21 @@ function mount(ctx) {
     const bad = (c, e) => send(res, c, { error: e });
 
     if (seg[0] === 'logout' && m === 'POST') { const h = sha(req.headers['x-session']); db.sessions = db.sessions.filter(s => s.h !== h); await save(); return send(res, 200, { ok: true }); }
+    if (seg[0] === 'self' && m === 'POST') {   // «خطتي»: الأب/الأم يضيف نفسه عضواً بالغاً بحسابه نفسه
+      const f0 = famOf(a); if (a.role !== 'guardian' || !f0) return bad(403, 'للأب أو الأم فقط');
+      let k0 = f0.kids.find(x => x.self === a.id);
+      if (!k0) {
+        if (f0.kids.length >= 8) return bad(400, 'حد الأعضاء 8');
+        const bd = await readBody(req), c0 = cleanKid({ name: String(bd.name || 'أنا').trim().slice(0, 30) || 'أنا', age: 35, kind: 'adult', start: 67 });
+        k0 = { id: rid(6), token: rid(), ...c0, self: a.id, rewardSince: null, log: [], created: today(), habits: ['ayah'], plan: P.cleanPlan({}) };
+        f0.kids.push(k0); await save();
+      }
+      return send(res, 200, { kidId: k0.id });
+    }
     if (seg[0] === 'me' && m === 'GET') {
       const f = famOf(a);
       const profiles = a.profiles.map(pf => { for (const fm of db.families) { const k = fm.kids.find(x => x.id === pf.kidId); if (k) return { kidId: k.id, name: k.name, family: fm.name }; } return null; }).filter(Boolean);
-      return send(res, 200, { account: { id: a.id, role: a.role }, family: f ? famBrief(f) : null, profiles, onboarding: onboarding(a) });
+      return send(res, 200, { account: { id: a.id, role: a.role }, family: f ? famBrief(f) : null, profiles, selfKidId: (f && (f.kids.find(x => x.self === a.id) || {}).id) || null, onboarding: onboarding(a) });
     }
     if (seg[0] === 'role' && m === 'POST') {
       if (a.role === 'student' && !a.profiles.length && body.role === 'guardian') a.role = null;   // اختار «ابن» بالخطأ ولم يرتبط بأي ملف بعد: يصحّح اختياره

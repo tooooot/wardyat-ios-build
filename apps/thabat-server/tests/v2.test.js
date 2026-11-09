@@ -263,3 +263,23 @@ test('نجوم مؤقتة ثم مثبّتة: تسجيل الكلمات يبقى 
   const d = ((await st()).points.byDay || []);
   assert.ok(true, d.length >= 0);
 });
+
+test('خطتي: الأب يضيف نفسه عضواً بالغاً بحسابه، ويقرأ ويحفظ، ولا يتكرر', async () => {
+  const dad = await G('dad-self'); await E.call(dad, 'POST', '/api/v2/family', { name: 'عائلة خطتي' });
+  let me = (await E.call(dad, 'GET', '/api/v2/me')).j; assert.equal(me.selfKidId, null);
+  const r1 = await E.call(dad, 'POST', '/api/v2/self', {}); assert.equal(r1.r.status, 200); const id = r1.j.kidId;
+  const r2 = await E.call(dad, 'POST', '/api/v2/self', {}); assert.equal(r2.j.kidId, id, 'مرة واحدة فقط');
+  me = (await E.call(dad, 'GET', '/api/v2/me')).j; assert.equal(me.selfKidId, id);
+  const st = (await E.call(dad, 'GET', '/api/v2/kids/' + id + '/state')).j; assert.equal(st.self, true); assert.equal(st.member.kind, 'adult'); assert.ok(st.next, 'عنده آية اليوم');
+  // التلاوة مهارة تُضاف من الإعدادات: readPages يضيف العادة
+  const put = (await E.call(dad, 'PUT', '/api/v2/kids/' + id, { habits: ['ayah', 'tilawa'], readPages: 2 })).j; assert.ok(put.habits.includes('tilawa')); assert.equal(put.reading.target, 2);
+  assert.equal((await E.call(dad, 'POST', '/api/v2/kids/' + id + '/read', { page: 1 })).r.status, 200);
+  assert.equal((await E.call(dad, 'POST', '/api/v2/kids/' + id + '/read', { page: 1 })).r.status, 409, 'صفحة اليوم تالية');
+  const s2 = (await E.call(dad, 'GET', '/api/v2/kids/' + id + '/state')).j; assert.equal(s2.reading.done, 1); assert.equal(s2.readPage, 2);
+  assert.equal((await E.call(dad, 'POST', '/api/v2/kids/' + id + '/read', { page: 2 })).r.status, 200);
+  assert.equal(((await E.call(dad, 'GET', '/api/v2/kids/' + id + '/state')).j).habitsDone.tilawa, true, 'اكتملت التلاوة فتُحتسب');
+  // إيقاف التلاوة يزيل العادة
+  const off = (await E.call(dad, 'PUT', '/api/v2/kids/' + id, { habits: ['ayah'], readPages: 0 })).j; assert.ok(!off.habits.includes('tilawa'));
+  // ابن لا يصنع خطة
+  const kid = (await E.signIn('kid-no-self')).session; assert.equal((await E.call(kid, 'POST', '/api/v2/self', {})).r.status, 403);
+});
