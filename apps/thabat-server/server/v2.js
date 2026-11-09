@@ -101,7 +101,7 @@ function mount(ctx) {
     if (snapped || auto) await save();
     const plan = P.cleanPlan(k.plan || {}), done = habitDone(k), recent = [];
     for (let i = 6; i >= 0; i--) { const d = P.addDays(today(), -i); recent.push({ date: d, pts: P.dayScore(d, habits, plan, done) }); }   // آخر 7 أيام بغضّ النظر عن حدود الدورة
-    const v = { ...kidState(k), memoSet: !!k.memoSet, hasInviteEmail: !!k.inviteEmailHash, simple: !!k.simple, kind: PL.cleanMember(k).kind, readPage: PL.cleanReadPage(k.readPage), memoType: PL.cleanMember(k).memoType, memoAmount: PL.cleanMember(k).memoAmount, habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitsPending: Object.fromEntries(habits.map(h => [h, habitPending(k)(today(), h)])), news: newsOf(k, habits), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), member: PL.cleanMember(k), reading: PL.readingToday(k.log, PL.cleanMember(k).readPages, today()), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: { ...P.summary(k, today(), habits, done), pendingToday: Math.round(habits.reduce((a, h) => a + (habitPending(k)(today(), h) ? (P.weightsOf(habits, plan)[h] || 0) * 100 : 0), 0)) }, recent };
+    const v = { ...kidState(k), memoSet: !!k.memoSet, simple: !!k.simple, kind: PL.cleanMember(k).kind, readPage: PL.cleanReadPage(k.readPage), memoType: PL.cleanMember(k).memoType, memoAmount: PL.cleanMember(k).memoAmount, habitsDone: Object.fromEntries(habits.map(h => [h, !!done(today(), h)])), habitsPending: Object.fromEntries(habits.map(h => [h, habitPending(k)(today(), h)])), news: newsOf(k, habits), habitPts: Object.fromEntries(Object.entries(P.weightsOf(habits, P.cleanPlan(k.plan || {}))).map(([h, w]) => [h, Math.round(w * 100)])), member: PL.cleanMember(k), reading: PL.readingToday(k.log, PL.cleanMember(k).readPages, today()), recordVoice: k.recordVoice !== false, repeats: repsOf(k), quick: !!k.quick, placement: k.placement || null, skills: withInvite ? skillsOf(k) : undefined, suggestion: suggestLevel(k), speed: speedOf(k), habits, plan, points: { ...P.summary(k, today(), habits, done), pendingToday: Math.round(habits.reduce((a, h) => a + (habitPending(k)(today(), h) ? (P.weightsOf(habits, plan)[h] || 0) * 100 : 0), 0)) }, recent };
     if (withInvite) v.recordings = (k.log || []).filter(s => (s.rec && relayOf(s.rec)) || (s.recs || []).some(relayOf)).slice(-40).reverse().map(s => { let l = s.key; try { const u = unitOf(s.key); l = `${u.name} ${u.i}`; } catch (_) {} return { sid: s.id, date: s.date, label: l, kind: s.kind, status: s.status, n: (s.recs && s.recs.filter(relayOf).length) || 1 }; });
     if (withInvite) { v.invite = { status: inviteStatus(k), url: k.invite ? `${ORIGIN}/i/${k.invite.token}` : null }; }
     return v;
@@ -126,16 +126,6 @@ function mount(ctx) {
   const cleanFp = f => { f = f && typeof f === 'object' ? f : {}; const t = (v, n) => String(v == null ? '' : v).slice(0, n); return { plat: f.plat === 'android' || f.plat === 'ios' ? f.plat : '', model: t(f.model, 40), os: t(f.os, 12).split('.')[0], scr: t(f.scr, 20), lang: t(f.lang, 12).slice(0, 2).toLowerCase(), tz: t(f.tz, 40) }; };
   const sameFp = (a, b) => a.plat && a.plat === b.plat && a.scr && a.scr === b.scr && a.lang === b.lang && a.tz === b.tz && (!a.model || !b.model || a.model === b.model) && (!a.os || !b.os || a.os === b.os);
   const liveHints = () => { const now = Date.now(); for (let i = HINTS.length - 1; i >= 0; i--) if (now - HINTS[i].t > HINT_TTL) HINTS.splice(i, 1); return HINTS; };
-  const emailHash = e => crypto.createHmac('sha256', HSECRET).update('email:' + String(e).trim().toLowerCase()).digest('hex').slice(0, 32);
-  // دعوة ببريد الابن: عند دخوله بجوجل بالبريد المسجَّل يرتبط ملفه بلا رابط. نخزّن بصمة مُجزَّأة للبريد فقط.
-  function linkByEmail(a, email) {
-    if (!a || a.role === 'guardian' || (a.profiles && a.profiles.length)) return false;
-    const eh = emailHash(email);
-    for (const f of db.families) for (const k of f.kids) if (k.inviteEmailHash === eh && k.invite && !k.invite.claimedBy) {
-      a.role = 'student'; k.invite.claimedBy = a.id; k.invite.claimedAt = today(); a.profiles.push({ kidId: k.id }); return true;
-    }
-    return false;
-  }
   const kidByToken = tok => { for (const f of db.families) { const k = f.kids.find(x => x.invite && x.invite.token === tok); if (k) return { f, k }; } return null; };
 
   async function handle(req, res, url, p) {
@@ -254,8 +244,7 @@ function mount(ctx) {
         if (!f) { f = { id: rid(6), name: 'عائلتي', kids: [], created: today(), guardians: [a.id] }; db.families.push(f); a.familyId = f.id; }
         if (f.kids.length >= 8) return bad(400, 'حد الأولاد 8');
         const c = cleanKid({ name: r.name, age: r.age });
-        const em0 = String(body.inviteEmail || '').trim().toLowerCase();
-      const k = { id: rid(6), token: rid(), ...c, ...(/^[^@\s]{1,64}@[^@\s]{1,200}\.[^@\s]{2,}$/.test(em0) ? { inviteEmailHash: emailHash(em0) } : {}), ...(body.memoType !== undefined || body.memoAmount !== undefined ? { memoSet: true } : {}), rewardSince: null, log: [], created: today(), habits: cleanHabits(), plan: P.cleanPlan({}), invite: newInvite() };
+        const k = { id: rid(6), token: rid(), ...c,  ...(body.memoType !== undefined || body.memoAmount !== undefined ? { memoSet: true } : {}), rewardSince: null, log: [], created: today(), habits: cleanHabits(), plan: P.cleanPlan({}), invite: newInvite() };
         k.invite.claimedBy = stu.id; k.invite.claimedAt = today(); stu.profiles.push({ kidId: k.id });
         f.kids.push(k); r.done = true; await save();
         return send(res, 200, { ok: true, kidId: k.id, name: k.name });
@@ -340,7 +329,6 @@ function mount(ctx) {
         if (typeof body.recordVoice === 'boolean') k.recordVoice = body.recordVoice;
         if (body.level !== undefined && LEVELS[+body.level] && +body.level !== levelOf(k)) { k.level = +body.level; k.levelSince = today(); delete k.sugHidden; }
         if (typeof body.simple === 'boolean') k.simple = body.simple;
-        if (body.inviteEmail !== undefined) { const em = String(body.inviteEmail).trim().toLowerCase(); if (!em) delete k.inviteEmailHash; else if (/^[^@\s]{1,64}@[^@\s]{1,200}\.[^@\s]{2,}$/.test(em)) k.inviteEmailHash = emailHash(em); else return bad(400, 'بريد غير صحيح'); }
         if (body.dismissSuggestion) k.sugHidden = P.addDays(today(), 7);   // يُخفى الاقتراح أسبوعاً
         if (body.speed !== undefined && SPEEDS.includes(+body.speed)) k.speed = +body.speed;
         if (body.repeats !== undefined) k.repeats = Math.max(1, Math.min(10, Math.round(+body.repeats) || 10));
@@ -384,6 +372,6 @@ function mount(ctx) {
     }
     return send(res, 404, { error: 'غير موجود' });
   }
-  return { handle, migrate, linkByEmail, ensureAccount, newSession, acctOf, acctById, famOf, sha };
+  return { handle, migrate, ensureAccount, newSession, acctOf, acctById, famOf, sha };
 }
 module.exports = { mount, sha };

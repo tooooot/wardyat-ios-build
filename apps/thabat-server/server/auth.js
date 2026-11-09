@@ -65,7 +65,7 @@ async function verifyIdToken(provider, idt, nonce) {
   if (!ok) throw new Error('signature');
   if (!c.iss.includes(pay.iss) || pay.aud !== c.id || pay.exp * 1000 < Date.now() || !pay.sub) throw new Error('claims');
   if (nonce && pay.nonce !== nonce) throw new Error('nonce');
-  const out = new String(provider + ':' + pay.sub); out.email = (pay.email_verified === true || pay.email_verified === 'true') && typeof pay.email === 'string' ? pay.email : ''; return out;   // البريد يُستعمل لمطابقة دعوة بريدية ثم يُنسى
+  return provider + ':' + pay.sub;
 }
 
 const STATES = new Map(), TICKETS = new Map(), POLLS = new Map();   // في الذاكرة: تنتهي بعد دقائق
@@ -90,8 +90,7 @@ function mount(ctx) {
   const famOf = ident => db.families.find(f => (f.owners || []).includes(ident));
 
   async function finish(res, st, ident) {
-    const acc = ctx.V2.ensureAccount(String(ident));
-    if (ident && ident.email) ctx.V2.linkByEmail(acc, ident.email);
+    const acc = ctx.V2.ensureAccount(ident);
     await save();
     sweep(TICKETS); const t = rid(); TICKETS.set(t, { aid: acc.id, exp: Date.now() + 120e3 });
     if (st.poll) { sweep(POLLS); POLLS.set(st.poll, { t, exp: Date.now() + 120e3 }); }
@@ -150,7 +149,7 @@ function mount(ctx) {
       return send(res, 200, { session, role: acc.role });
     }
     if (p === '/api/auth/test' && req.method === 'POST' && process.env.TEST_AUTH === '1') {   // للاختبارات الآلية فقط: لا يُفعَّل في الإنتاج
-      const b = await ctx.readBody(req), acc = ctx.V2.ensureAccount('test:' + String(b.ident || 'x').slice(0, 40)); if (b.email) ctx.V2.linkByEmail(acc, String(b.email)); const session = ctx.V2.newSession(acc); await save();
+      const b = await ctx.readBody(req), acc = ctx.V2.ensureAccount('test:' + String(b.ident || 'x').slice(0, 40)); const session = ctx.V2.newSession(acc); await save();
       return send(res, 200, { session, role: acc.role });
     }
     if (p === '/api/auth/reviewer' && req.method === 'POST') {
