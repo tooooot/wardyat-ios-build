@@ -49,22 +49,22 @@ try:
             pg = page(); pg.goto(BC + path); pg.wait_for_selector('.c')
             check(f'الويب مغلق: {path} يعرض صفحة التحميل لا التطبيق', pg.locator('#a').count() == 1 and pg.locator('.tabbar,.signin').count() == 0)
         # ب) داخل التطبيق (واجهة مضمّنة)
-        pg = page(); taps = 0; pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.invitehero', timeout=10000)
+        pg = page(); taps = 0; pg.goto(BO + '/i/' + tokO + '?web=1'); pg.wait_for_selector('.invitehero', timeout=10000)
         h = pg.inner_text('.invitehero'); check('داخل التطبيق: شاشة الدخول تعرف المدعو والعائلة', 'سلمان' in h and 'آل الاختبار' in h)
         check('الدخول يحتاج ضغطة واحدة: Google أو Apple', pg.locator('.btn.google').count() == 1 and pg.locator('.btn.apple').count() == 1 and 'الوصول' not in pg.inner_text('body'))
         with pg.expect_request(lambda r: '/auth/start/google' in r.url, timeout=8000):
             pg.locator('.btn.google').click(); taps += 1
         check('ضغطة Google تبدأ الدخول مباشرة (خطوة واحدة قبل شاشة جوجل)', taps == 1)
         kid = api(BO, '/api/auth/test', {'ident': 'kid-o'})['session']
-        pg = page(sess=kid); pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.tabbar', timeout=15000)
+        pg = page(sess=kid); pg.goto(BO + '/i/' + tokO + '?web=1'); pg.wait_for_selector('.tabbar', timeout=15000)
         check('مسجّل الدخول يفتح الرابط: يرتبط تلقائياً بصفر ضغطات ويصل ليومه', pg.locator('.tabbar .tab').count() == 3)
         check('التطبيق يخاطبه باسمه', 'سلمان' in pg.inner_text('body'), pg.inner_text('.hero')[:80])
-        pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.tabbar', timeout=15000); check('إعادة فتح دعوته نفسها لا تفشل', pg.locator('.tabbar').count() == 1)
-        pg = page(sess=api(BO, '/api/auth/test', {'ident': 'kid-other'})['session']); pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.empty', timeout=10000)
+        pg.goto(BO + '/i/' + tokO + '?web=1'); pg.wait_for_selector('.tabbar', timeout=15000); check('إعادة فتح دعوته نفسها لا تفشل', pg.locator('.tabbar').count() == 1)
+        pg = page(sess=api(BO, '/api/auth/test', {'ident': 'kid-other'})['session']); pg.goto(BO + '/i/' + tokO + '?web=1'); pg.wait_for_selector('.empty', timeout=10000)
         check('حساب آخر على دعوة مستخدمة: رسالة «الدعوة مستخدمة»', 'مستخدمة' in pg.inner_text('.empty'))
-        pg = page(sess=dadO); pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.empty', timeout=10000)
+        pg = page(sess=dadO); pg.goto(BO + '/i/' + tokO + '?web=1'); pg.wait_for_selector('.empty', timeout=10000)
         check('الأب يفتح دعوة ابنه: رسالة «حساب أب/أم» لا خلط', 'أب/أم' in pg.inner_text('.empty'))
-        pg = page(); pg.goto(BO + '/i/bad'); pg.wait_for_selector('.empty', timeout=10000); check('رمز خاطئ داخل التطبيق: رسالة', 'غير صالحة' in pg.inner_text('.empty'))
+        pg = page(); pg.goto(BO + '/i/bad?web=1'); pg.wait_for_selector('.empty', timeout=10000); check('رمز خاطئ داخل التطبيق: رسالة', 'غير صالحة' in pg.inner_text('.empty'))
         b.close()
 finally:
     closed.terminate(); opened.terminate()
