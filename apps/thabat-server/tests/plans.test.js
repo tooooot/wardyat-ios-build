@@ -69,3 +69,20 @@ test('تقدّم التلاوة اليوم', () => {
   assert.equal(PL.readingToday([...log, { kind: 'read', date: 'D', pages: 2 }], 4, 'D').complete, true);
   assert.equal(PL.readingToday(log, 0, 'D').complete, false);
 });
+
+test('dayPassage: مقطع اليوم ثابت طوال اليوم ويبدأ من أول آية لم تُحفظ قبله', () => {
+  const P = require('../server/plans'), loc = require('../site/data/loc.json');
+  const keys = Object.keys(loc).filter(k => k.startsWith('067'));
+  const a = P.dayPassage(keys, {}, '2026-11-09', loc, 'lines', 8);
+  assert.ok(a.keys.length >= 1 && a.keys[0] === keys[0]);
+  // حُفظت أول آيتين اليوم: المقطع نفسه
+  const f = { [a.keys[0]]: '2026-11-09', [a.keys[1] || 'x']: '2026-11-09' };
+  assert.deepEqual(P.dayPassage(keys, f, '2026-11-09', loc, 'lines', 8).keys, a.keys);
+  // وفي اليوم التالي يبدأ بعدها
+  const b = P.dayPassage(keys, Object.fromEntries(a.keys.map(k => [k, '2026-11-09'])), '2026-11-10', loc, 'lines', 8);
+  assert.equal(b.keys[0], keys[a.keys.length]);
+  // آيات: العدد المطلوب بالضبط
+  assert.equal(P.dayPassage(keys, {}, '2026-11-09', loc, 'ayat', 3).keys.length, 3);
+  // لا آيات متبقية
+  assert.deepEqual(P.dayPassage([], {}, '2026-11-09', loc, 'ayat', 3).keys, []);
+});

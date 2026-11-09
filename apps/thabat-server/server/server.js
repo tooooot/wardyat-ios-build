@@ -93,6 +93,29 @@ function unitOf(key) {
 const thresholdFor = age => age <= 7 ? 0.7 : age <= 10 ? 0.8 : 0.9;
 const repeatsFor = age => age <= 7 ? 12 : age <= 10 ? 10 : 8; // مرات حلقة الاستماع والترديد
 
+// كمية اليوم: مقطع الحفظ يُحسب من أول آية لم تُحفظ قبل اليوم (فيبقى ثابتاً طوال اليوم). من لم يضبط كميته يبقى على مستواه القديم.
+const LOC = (() => { try { return JSON.parse(fs.readFileSync(path.join(SITE, 'data', 'loc.json'), 'utf8')); } catch (_) { return {}; } })();
+const PLAN_CACHE = new Map();
+function dayPlan(kid, mem) {
+  const t = today(), type = kid.memoSet ? kid.memoType : 'ayat', amount = kid.memoSet ? kid.memoAmount : LEVELS[levelOf(kid)].perDay;
+  const ck = [kid.id, t, kid.start, type, amount, [...mem.values()].filter(m => m.first < t).length].join('|');
+  let r = PLAN_CACHE.get(ck);
+  if (!r) {
+    const first = {}; mem.forEach((m, key) => { first[key] = m.first; });
+    const u = PL.dayPassage(queue(kid.start).map(x => x.key), first, t, LOC, type, amount);
+    r = { keys: u.keys, type, amount, page: u.page, lines: u.lines };
+    if (PLAN_CACHE.size > 500) PLAN_CACHE.clear();
+    PLAN_CACHE.set(ck, r);
+  }
+  return r;
+}
+function memOf(kid) {
+  const mem = new Map();
+  for (const s of kid.log) if (s.kind === 'new' && s.status !== 'rejected' && !mem.has(s.key)) mem.set(s.key, { first: s.date });
+  return mem;
+}
+const perDayOf = kid => Math.max(1, dayPlan(kid, memOf(kid)).keys.length);
+
 function kidState(kid) {
   const t = today();
   const mem = new Map();
@@ -106,7 +129,9 @@ function kidState(kid) {
     }
   }
   const newDays = new Set(kid.log.filter(s => s.kind === 'new' && s.status !== 'rejected').map(s => s.date));
-  const lv = LEVELS[levelOf(kid)], todayNew = kid.log.filter(s => s.kind === 'new' && s.date === t && s.status !== 'rejected').length;
+  const dp = dayPlan(kid, mem), perDay = Math.max(1, dp.keys.length);
+  const lv = { ...LEVELS[levelOf(kid)], perDay, ...(kid.memoSet ? { rev: Math.max(LEVELS[levelOf(kid)].rev, Math.min(15, perDay)) } : {}) };
+  const todayNew = kid.log.filter(s => s.kind === 'new' && s.date === t && s.status !== 'rejected').length;
   const newToday = todayNew >= lv.perDay;   // أتمّ هدف اليوم من الآيات الجديدة
   const reviewedToday = kid.log.filter(s => s.kind === 'review' && s.date === t).length;
   const due = [...mem].map(([key, m]) => ({ key, due: addDays(m.last, INT[m.stage]) }))
@@ -127,7 +152,7 @@ function kidState(kid) {
     id: kid.id, name: kid.name, age: kid.age, start: kid.start, startName: SURAH[kid.start].name,
     reward: kid.reward, rewardDays: kid.rewardDays, time: kid.time,
     streak: streakFrom(null), rewardProg: Math.min(streakFrom(kid.rewardSince || null), kid.rewardDays),
-    level: levelOf(kid), levelName: lv.name, target: lv.perDay, newToday, memorized: mem.size, reviewsDue: due.length, last14, weekNew, pending,
+    level: levelOf(kid), levelName: lv.name, target: lv.perDay, passage: dp.keys.map(unitOf).filter(Boolean).map(u => ({ key: u.key, i: u.i, name: u.name, done: mem.has(u.key) })), passageInfo: { type: dp.type, amount: dp.amount, page: dp.page, lines: dp.lines }, newToday, memorized: mem.size, reviewsDue: due.length, last14, weekNew, pending,
     next: next ? unitOf(next.key) : null, finished: !next,
     todayCount: kid.log.filter(x => x.kind === 'new' && x.date === t && x.status !== 'rejected').length,
     todayUnit: (() => { const l = kid.log.filter(x => x.kind === 'new' && x.date === t && x.status !== 'rejected').pop(); return l ? unitOf(l.key) : null; })(),
@@ -199,7 +224,7 @@ async function submitResult(k, body) {
       if (body.kind === 'new') {
         // آية جديدة ثانية في اليوم مسموحة بطلب صريح (extra) وبحد 4 آيات جديدة يومياً
         const newCount = k.log.filter(x => x.kind === 'new' && x.date === t && x.status !== 'rejected').length;
-        if ((st.newToday && !body.extra) || newCount >= 4 || !st.next || st.next.key !== body.key) return { err: [409, 'ليست آية اليوم'] };
+        if ((st.newToday && !body.extra) || newCount >= Math.max(4, st.target + 3) || !st.next || st.next.key !== body.key) return { err: [409, 'ليست آية اليوم'] };
         let status;
         if (body.method === 'voice') { if (score < st.threshold) return { err: [400, 'low'] }; status = 'ok'; }
         else if (body.method === 'pending') status = 'pending';
@@ -214,7 +239,7 @@ async function submitResult(k, body) {
   return { ok: true };
 }
 
-var V2 = require('./v2').mount({ queue, unitOf, LEVELS, levelOf, db, save, rid, today, ORIGIN, send, readBody, kidState, cleanKid, submitResult, snapshot, relayOf, dropRelay, dropKidRelays, RELAY_DIR });
+var V2 = require('./v2').mount({ queue, unitOf, LEVELS, levelOf, db, save, rid, today, ORIGIN, send, readBody, kidState, cleanKid, perDayOf, submitResult, snapshot, relayOf, dropRelay, dropKidRelays, RELAY_DIR });
 if (V2.migrate()) { try { fs.copyFileSync(DB_FILE, path.join(DATA_DIR, 'db.pre-v2.json')); } catch (_) {} save(); }
 const diagHandler = require('./diag').mount({ DATA_DIR, send, readBody });
 const authHandler = require('./auth').mount({ db, save, rid, today, ORIGIN, send, readBody, V2 });

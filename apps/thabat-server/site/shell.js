@@ -417,6 +417,21 @@ function levelCard(k) {   // مستوى الحفظ: كم آية جديدة وم�
     pl ? el('div', { class: 'note', style: 'margin-top:8px' }, `آخر اختبار (${pl.date}): أكمل ${pl.passed} من ${pl.total} — يقترح التطبيق مستوى «${sug ? sug[1] : ''}». هذا يقيس ما يحفظه الآن لا طاقته؛ والقرار لك.`, pl.suggested !== cur ? el('button', { class: 'btn sm', style: 'margin-inline-start:8px', onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { level: pl.suggested }); toast('اعتُمد المستوى'); route(); } catch (er) { toast(errMsg(er)); } } }, 'اعتمد المقترح') : '') : '');
   return el('div', { class: 'card' }, el('h2', {}, 'مستوى الحفظ'), el('p', { class: 'mute' }, 'اختر ما يناسب ولدك الآن؛ يمكنك رفعه أو خفضه في أي وقت. تُحسب نقاط الحفظ كاملة عند إتمام عدد آيات يومه.'), sgCard || '', list, test);
 }
+const MEMO_OPTS = { ayat: [['آيات', [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30]], 'آية', 'آيات'], lines: [['أسطر', [3, 5, 8, 10, 15, 20, 30, 45]], 'سطر', 'سطراً'], pages: [['صفحات', [0.5, 1, 1.5, 2, 2.5, 3]], 'صفحة', 'صفحة'] };
+function memoCard(k) {   // كمية الحفظ اليومية يحدّدها الأب/المستخدم: آيات أو أسطر أو صفحات؛ يقصّ التطبيق عند نهاية آية
+  let type = k.memoSet ? k.memoType : 'ayat', amount = k.memoSet ? k.memoAmount : (k.target || 1);
+  const sum = el('div', { class: 'note', style: 'margin-top:8px' }), types = el('div', { class: 'seg' }), amts = el('div', { class: 'seg', style: 'flex-wrap:wrap' });
+  const fmt = n => String(n).replace('.5', n < 1 ? '½' : ' ونصف').replace(/^0$/, '');
+  const draw = () => {
+    types.replaceChildren(...['ayat', 'lines', 'pages'].map(t => el('button', { class: t === type ? 'on' : '', onclick: () => { if (t === type) return; type = t; amount = MEMO_OPTS[t][0][1][0]; draw(); } }, MEMO_OPTS[t][0][0])));
+    amts.replaceChildren(...MEMO_OPTS[type][0][1].map(v => el('button', { style: 'flex:0 0 22%', class: v === amount ? 'on' : '', onclick: () => { amount = v; draw(); } }, fmt(v))));
+    const same = k.memoSet && k.memoType === type && k.memoAmount === amount;
+    sum.replaceChildren(same && k.passage && k.passage.length ? `اليوم: ${k.passage.length} آية — من ${k.passage[0].name} ${k.passage[0].i} إلى ${k.passage[k.passage.length - 1].i}` : `الكمية: ${fmt(amount)} ${MEMO_OPTS[type][type === 'ayat' ? 2 : 1]}. تُقصّ دائماً عند نهاية آية، فقد تزيد قليلاً أو تنقص.`,
+      el('div', { style: 'margin-top:6px' }, el('button', { class: 'btn sm', disabled: same, onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { memoType: type, memoAmount: amount }); toast('تم ضبط كمية الحفظ'); route(); } catch (e) { toast(errMsg(e)); } } }, same ? 'محفوظة' : 'احفظ الكمية')));
+  };
+  draw();
+  return el('div', { class: 'card' }, el('h2', {}, 'كمية الحفظ اليومية'), el('p', { class: 'mute' }, 'اختر كم يحفظ يومياً: آيات أو أسطراً من المصحف أو صفحات. يمرّ على كل آية بحلقتها، وتُحتسب النقاط كاملة عند إتمام الكمية.'), types, amts, sum);
+}
 function repeatsCard(k) {   // عدد التكرارات لكل مقطع صوتي (استماعاً ثم ترديداً)
   const cur = k.repeats || 10, d = el('div', { class: 'seg' }, [[10, '10 (الأكمل)'], [7, '7'], [5, '5'], [3, '3'], [2, '2'], [1, '1 (للتجربة)']].map(([v, t]) => el('button', { class: v === cur ? 'on' : '', onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { repeats: v }); [...d.children].forEach(c => c.classList.toggle('on', c === e.target)); toast('تم ضبط التكرار'); } catch (er) { toast(errMsg(er)); } } }, t)));
   return el('div', { class: 'card' }, el('h2', {}, 'تكرار الحلقة'), el('p', { class: 'mute' }, 'كم مرة يستمع ولدك ثم يردد كل مقطع من الآية. الأكمل 10، وللأصغر أو الآيات الطويلة اختر أقل ليقصر الدرس.'), d);
@@ -440,6 +455,7 @@ function kidDetail(id) {
       ...(pendingBox(k) ? [pendingBox(k)] : []), recordingsCard(k), inv,
       el('div', { class: 'card' }, el('h2', {}, 'المكافأة والنقاط'), el('p', { class: 'mute' }, 'كل يوم كامل = 100 نقطة. التطبيق لا يدفع؛ أنت تسلّم المكافأة.'), rw.node, el('button', { class: 'btn', onclick: async () => { try { await rw.save(); } catch (e) { toast(errMsg(e)); } } }, 'حفظ المكافأة')),
       skillsCard(k),
+      memoCard(k),
       levelCard(k),
       repeatsCard(k),
       speedCard(k),

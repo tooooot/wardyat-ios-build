@@ -65,4 +65,11 @@ function readingToday(log, readPages, date) {
   return { done, target: readPages, left: Math.max(0, readPages - done), complete: readPages > 0 && done >= readPages };
 }
 
-module.exports = { KINDS, TYPES, RANGE, MAX_READ_PAGES, cleanMember, cleanAmount, cleanAge, spanOf, groupUnits, readingToday };
+// مقطع حفظ اليوم: من أول آية لم تُحفظ قبل `date` (فتبقى الآيات المحفوظة اليوم ضمنه فيثبت الهدف طوال اليوم)
+function dayPassage(queueKeys, firstDates, date, loc, type, amount) {
+  const rest = queueKeys.filter(k => !(firstDates[k] && firstDates[k] < date)).slice(0, 120);
+  const u = rest.length ? groupUnits(rest, loc, type, amount)[0] : null;
+  return { keys: u ? u.keys : [], page: u ? u.page : null, lines: u ? u.lines || null : null };
+}
+
+module.exports = { dayPassage, KINDS, TYPES, RANGE, MAX_READ_PAGES, cleanMember, cleanAmount, cleanAge, spanOf, groupUnits, readingToday };
