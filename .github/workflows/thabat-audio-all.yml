@@ -5,7 +5,6 @@ on:
       only: { description: 'مجموعات محددة (مثل g1,g4) أو فارغ للكل', default: '' }
 jobs:
   cut:
-    if: ${{ inputs.only == '' || contains(inputs.only, matrix.g) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -25,9 +24,13 @@ jobs:
         working-directory: apps/thabat-server
     steps:
       - uses: actions/checkout@v4
+        if: ${{ inputs.only == '' || contains(inputs.only, matrix.g) }}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        if: ${{ inputs.only == '' || contains(inputs.only, matrix.g) }}
       - run: CHAPTERS="${{ matrix.c }}" GROUP="${{ matrix.g }}" python3 tools/build_audio_all.py
+        if: ${{ inputs.only == '' || contains(inputs.only, matrix.g) }}
       - uses: actions/upload-artifact@v4
+        if: ${{ inputs.only == '' || contains(inputs.only, matrix.g) }}
         with:
           name: audio-${{ matrix.g }}
           path: apps/thabat-server/out/
