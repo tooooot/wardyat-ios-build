@@ -30,7 +30,7 @@ function cleanRun(r,n){const secs=clamp(Math.round(+r.secs||0),1,1800);
  const errs=[...new Set((r.errs||[]).map(Number).filter(i=>i>=0&&i<n))];
  const w=new Array(n).fill(0);errs.forEach(i=>w[i]=1);return{mode:'manual',secs,w,errs}}
 const sumOf=run=>E.summarize(run.w,run.secs);
-function streak(k){const days=new Set(k.log.map(s=>s.date));let d=today(),n=0;if(!days.has(d))d=add(d,-1);while(days.has(d)){n++;d=add(d,-1)}return n}
+function streak(k){const days=new Set(k.log.filter(s=>s.kind!=='invalid').map(s=>s.date));let d=today(),n=0;if(!days.has(d))d=add(d,-1);while(days.has(d)){n++;d=add(d,-1)}return n}
 
 // ───── المستوى التلقائي: يضعه التطبيق، والأب يستطيع التعديل أو القفل ─────
 const good=s=>s.acc>=92&&s.trouble<=12, bad=s=>s.acc<75||s.trouble>35;
@@ -68,7 +68,7 @@ function analytics(k){const L=k.log.filter(s=>s.runs&&s.runs.length&&s.sum).slic
 function summary(k){const t=today();
  const done=[...new Set(k.log.filter(s=>s.kind==='normal').map(s=>s.pid))];
  return{id:k.id,name:k.name,thabat:!!k.thabat,lang:langOf(k),track:k.track,age:k.age,level:k.level,tash:k.tash,font:k.font,ruler:k.ruler,face:k.face,helpDelay:k.helpDelay,autoHelp:k.autoHelp!==false,lock:k.lock,placed:k.placed,done,
-  streak:streak(k),doneToday:k.log.some(s=>s.date===t&&s.kind==='normal'),days7:new Set(k.log.filter(s=>s.date>=add(t,-6)).map(s=>s.date)).size,
+  streak:streak(k),doneToday:k.log.some(s=>s.date===t&&s.kind==='normal'),days7:new Set(k.log.filter(s=>s.kind!=='invalid'&&s.date>=add(t,-6)).map(s=>s.date)).size,
   levelLog:k.levelLog.slice(-5),recent:k.log.filter(s=>s.kind==='normal').slice(-14).map(s=>({date:s.date,pid:s.pid,wcpm:s.sum.wcpm,acc:s.sum.acc}))}}
 
 // ───── ثبات (خامل حتى يُضبط THABAT_HABIT_SECRET) — انظر INTEGRATION.md ─────
@@ -141,11 +141,11 @@ http.createServer(async(req,res)=>{try{if(cors(req,res))return;
   const k=kidOf(m[1]);if(!k)return J(res,{error:'nf'},404);const b=await body(req),it=ITEMS[b.pid];
   if(!it||it.track!==k.track||it.lang!==langOf(k))return J(res,{error:'pid'},400);
   const runs=(Array.isArray(b.runs)?b.runs:[]).slice(0,3).map(r=>cleanRun(r,it.n));if(!runs.length)return J(res,{error:'runs'},400);
-  const kind=b.kind==='placement'?'placement':'normal',sum=sumOf(runs[runs.length-1]);
+  const sum=sumOf(runs[runs.length-1]),kind=b.kind==='placement'?'placement':(sum.acc>=60&&(runs[runs.length-1].mode==='live'||!k.thabat)?'normal':'invalid');   // تخطٍّ متواصل أو لا قراءة فعلية ⇒ لا تُحتسب
   const wm=b.warm&&+b.warm.n?{ok:Math.min(+b.warm.ok||0,+b.warm.n),n:+b.warm.n}:null,q=b.q&&+b.q.n?{ok:Math.min(+b.q.ok||0,+b.q.n),n:+b.q.n}:null;
   k.log.push({date:today(),ts:Date.now(),pid:it.id,kind,pl:it.l,lvl:k.level,runs,sum,warm:wm,q});if(k.log.length>1500)k.log.shift();
   const ch=kind==='normal'?levelAfter(k):null;save();if(kind==='normal'&&k.thabat)thabatSend(k);
-  return J(res,{ok:1,sums:runs.map(sumOf),level:k.level,levelChange:ch,streak:streak(k)})}
+  return J(res,{ok:1,invalid:kind==='invalid'?1:0,sums:runs.map(sumOf),level:k.level,levelChange:ch,streak:streak(k)})}
  if(req.method==='POST'&&(m=p.match(/^\/api\/kid\/([\w-]+)\/placement$/))){const k=kidOf(m[1]);if(!k)return J(res,{error:'nf'},404);
   const ch=finishPlacement(k);k.placed=true;save();return J(res,{ok:1,level:k.level,change:ch})}
  if(req.method==='POST'&&(m=p.match(/^\/api\/kid\/([\w-]+)\/rec$/))){

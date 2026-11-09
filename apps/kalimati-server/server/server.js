@@ -36,7 +36,7 @@ function thabatKid(token){// يتحقق من رمز ثبات ويرجع ولد �
 let reporting=false;
 const AD=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 function habitBody(k,t){// حدث v2: الإنجاز + تسجيلات اليوم (≤10) + نص إحصاء للأب
- const units=new Set(k.log.filter(x=>x.date===t).map(x=>x.en)).size,
+ const units=new Set(k.log.filter(x=>x.date===t&&x.ok!==false&&!x.known).map(x=>x.en)).size,
   rs=Object.entries(k.recs||{}).filter(([,v])=>v.date===t&&v.id).slice(-10).map(([en,v])=>({id:v.id,secs:v.secs||3,label:en.slice(0,60),t:v.t})),
   all=Object.values(k.recs||{}).filter(v=>v.date===t),ok=all.filter(v=>v.mark!==false).length,rc=recall(k),pct=rc.n?Math.round(rc.ok/rc.n*100):null,
   txt=[all.length?`نطق ${AD(ok)} من ${AD(all.length)}`:null,pct!==null?`تذكّر ${AD(pct)}٪`:null].filter(Boolean).join(' · ');
@@ -46,7 +46,7 @@ function sendHabit(k,t,onFail){const body=habitBody(k,t);
   .then(r=>{if(!r.ok)throw new Error('http '+r.status)}).catch(e=>{console.error('thabat report failed',e.message);onFail&&onFail()})}
 function thabatCheck(){if(!HSECRET||reporting)return;const t=today();
  for(const f of db.families)for(const k of f.kids){if(!k.thabat||k.reported===t)continue;
-  if(!(k.log.some(x=>x.date===t)&&plan(k).items.length===0))continue;// أنهى جلسة اليوم: لا بقي جديد ولا مراجعة
+  if(!(k.log.some(x=>x.date===t&&x.ok!==false&&!x.known)&&plan(k).items.length===0))continue;// أنهى جلسة اليوم: لا بقي جديد ولا مراجعة
   reporting=true;k.reported=t;
   sendHabit(k,t,()=>{k.reported=null}).finally(()=>{reporting=false;fs.writeFileSync(DB+'.tmp',JSON.stringify(db));fs.renameSync(DB+'.tmp',DB)});
   return}}

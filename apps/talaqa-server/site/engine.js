@@ -140,7 +140,7 @@
   function summarize(w, secs) {
     const n = w.length; let ok = 0, trouble = 0, skipped = 0, subs = 0, hes = 0, help = 0;
     for (const c of w) { const b = c & 3; if (b === OK) ok++; if (b === SKIP) skipped++; if (b === SUB) subs++; if (c & HES) hes++; if (c & HELP) help++; if (b !== OK || (c & (HES | HELP))) trouble++; }
-    return { n, ok, acc: n ? Math.round(ok / n * 100) : 0, trouble: n ? Math.round(trouble / n * 100) : 0, skipped, subs, hes, help, wcpm: Math.round(ok / (Math.max(1, secs) / 60)) };
+    return { n, ok, acc: n ? Math.round(ok / n * 100) : 0, trouble: n ? Math.round(trouble / n * 100) : 0, skipped, subs, hes, help, wcpm: Math.round(ok / (Math.max(1, secs, n * 0.3) / 60)) };
   }
 
   // تقطيع كلمة مشكّلة إلى مقاطع للعرض عند المساعدة. يعتمد على التشكيل الكامل في النص الأصلي.
