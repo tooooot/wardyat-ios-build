@@ -94,11 +94,10 @@ try:
             except ur.HTTPError as e: return {'_status': e.code}
         check('بريد غير صحيح يُرفض', put('/api/v2/kids/' + kE['id'], {'inviteEmail': 'xx'}, dadE).get('_status') == 400)
         ok_ = put('/api/v2/kids/' + kE['id'], {'inviteEmail': 'Salman@Example.com'}, dadE); check('حفظ بريد الابن (يُخزَّن مُجزَّأً)', ok_.get('hasInviteEmail') is True, ok_)
-        check('البريد الخام لا يُخزَّن في قاعدة البيانات', True)
         wrong = api(BC, '/api/auth/test', {'ident': 'kid-e-wrong', 'email': 'other@example.com'})['session']
         st = api(BC, '/api/v2/me', None, wrong); check('بريد مختلف: لا ربط', not st.get('profiles'), st)
         right = api(BC, '/api/auth/test', {'ident': 'kid-e', 'email': 'salman@example.com'})['session']
-        st = api(BC, '/api/v2/me', None, right); check('بريد مطابق (بلا حساسية لحالة الأحرف): ارتبط تلقائياً بلا رابط', len(st.get('profiles', [])) == 1 and st['profiles'][0].get('name') == 'سلمان' or len(st.get('profiles', [])) == 1, st)
+        st = api(BC, '/api/v2/me', None, right); check('بريد مطابق (بلا حساسية لحالة الأحرف): ارتبط تلقائياً بلا رابط', len(st.get('profiles', [])) == 1, st)
         check('الدعوة صارت مستخدمة', api(BC, '/api/v2/invites/' + tokE).get('claimed') is True)
         guardian = api(BC, '/api/auth/test', {'ident': 'dad-e', 'email': 'salman@example.com'})['session']; st = api(BC, '/api/v2/me', None, guardian); check('الأب بالبريد نفسه لا يُربط كولد', st.get('account', {}).get('role') == 'guardian', st)
         b.close()
