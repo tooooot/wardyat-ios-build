@@ -12,7 +12,7 @@ def get(u):
         except Exception as e:
             time.sleep(1 + i)
     raise SystemExit('failed ' + u)
-mine = [s['n'] for s in json.load(open(ROOT + '/site/data/quran.json'))]
+mine = list(range(1, 115)) if os.environ.get('ALL') else [s['n'] for s in json.load(open(ROOT + '/site/data/quran.json'))]   # ALL=1: المصحف كاملاً (للتلاوة)
 chs = {c['id']: c for c in json.loads(get(Q + '/chapters?language=ar'))['chapters']}
 pages = sorted({p for n in mine for p in range(chs[n]['pages'][0], chs[n]['pages'][1] + 1)})
 print('pages:', pages)

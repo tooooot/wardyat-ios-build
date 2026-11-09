@@ -1,0 +1,31 @@
+name: ثبات — صوت المصحف كاملاً (تلاوة سريعة + توقيت الكلمات)
+on:
+  workflow_dispatch:
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { g: g1, c: "2" }
+          - { g: g2, c: "3,4" }
+          - { g: g3, c: "5,6,7" }
+          - { g: g4, c: "8-14" }
+          - { g: g5, c: "15-24" }
+          - { g: g6, c: "25-36" }
+          - { g: g7, c: "37-50" }
+          - { g: g8, c: "51-66,68-77" }
+    defaults:
+      run:
+        working-directory: apps/thabat-server
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: CHAPTERS="${{ matrix.c }}" GROUP="${{ matrix.g }}" python3 tools/build_audio_all.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-${{ matrix.g }}
+          path: apps/thabat-server/out/
+          retention-days: 2
