@@ -200,7 +200,7 @@ function mount(ctx) {
       let k0 = f0.kids.find(x => x.self === a.id);
       if (!k0) {
         if (f0.kids.length >= 8) return bad(400, 'حد الأعضاء 8');
-        const bd = await readBody(req), c0 = cleanKid({ name: String(bd.name || 'أنا').trim().slice(0, 30) || 'أنا', age: 35, kind: 'adult', start: 67 });
+        const bd = body || {}, c0 = cleanKid({ name: String(bd.name || 'أنا').trim().slice(0, 30) || 'أنا', age: 35, kind: 'adult', start: 67 });
         k0 = { id: rid(6), token: rid(), ...c0, self: a.id, rewardSince: null, log: [], created: today(), habits: ['ayah'], plan: P.cleanPlan({}) };
         f0.kids.push(k0); await save();
       }
