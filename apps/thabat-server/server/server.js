@@ -93,6 +93,18 @@ function unitOf(key) {
 const thresholdFor = age => age <= 7 ? 0.7 : age <= 10 ? 0.8 : 0.9;
 const repeatsFor = age => age <= 7 ? 12 : age <= 10 ? 10 : 8; // مرات حلقة الاستماع والترديد
 
+
+// عدّاد استعمال الويب (لقرار إغلاقه): زيارات صفحات التطبيق من متصفح لا من التطبيق، حسب اليوم ونوع الجهاز، بلا أي بيانات شخصية
+const WEB_HITS_FILE = path.join(DATA_DIR, 'web_hits.json'); let WEB_HITS = {}; try { WEB_HITS = JSON.parse(fs.readFileSync(WEB_HITS_FILE, 'utf8')); } catch (_) {}
+let webDirty = false;
+function countWeb(req, p, url) {
+  if (!(p === '/' || p === '/app' || /^\/lesson\/[\w-]+$/.test(p) || (/^\/[ir]\/[\w-]+$/.test(p) && url.searchParams.get('web') === '1'))) return;
+  const ua = String(req.headers['user-agent'] || ''); if (ua.includes('ThabatApp')) return;
+  const dev = /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : 'desktop', d = today();
+  const day = WEB_HITS[d] = WEB_HITS[d] || {}; day[dev] = (day[dev] || 0) + 1; webDirty = true;
+}
+setInterval(() => { if (!webDirty) return; webDirty = false; const keep = Object.keys(WEB_HITS).sort().slice(-60); WEB_HITS = Object.fromEntries(keep.map(k => [k, WEB_HITS[k]])); try { fs.writeFileSync(WEB_HITS_FILE, JSON.stringify(WEB_HITS)); } catch (_) {} }, 60000).unref();
+
 // كمية اليوم: مقطع الحفظ يُحسب من أول آية لم تُحفظ قبل اليوم (فيبقى ثابتاً طوال اليوم). من لم يضبط كميته يبقى على مستواه القديم.
 const LOC = (() => { try { return JSON.parse(fs.readFileSync(path.join(SITE, 'data', 'loc.json'), 'utf8')); } catch (_) { return {}; } })();
 const PLAN_CACHE = new Map();
@@ -244,7 +256,9 @@ if (V2.migrate()) { try { fs.copyFileSync(DB_FILE, path.join(DATA_DIR, 'db.pre-v
 const diagHandler = require('./diag').mount({ DATA_DIR, send, readBody });
 const authHandler = require('./auth').mount({ db, save, rid, today, ORIGIN, send, readBody, V2 });
 const TEAM = process.env.APPLE_TEAM_PUB || '823299AJGN', BUNDLE = 'net.wardyat.thabat';
-const PAGES = { '/app': 'app.html', '/auth/done': 'auth-done.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/delete': 'delete.html' };
+const WEB_OPEN = process.env.WEB_OPEN === '1';   // الويب مغلق للجمهور (قرار المالك 2026-11-09)؛ WEB_OPEN=1 يعيده للطوارئ والاختبارات
+const GET_APP = 'invite.html';
+const PAGES = { '/app': WEB_OPEN ? 'app.html' : GET_APP, '/auth/done': 'auth-done.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/delete': 'delete.html' };
 
 const CORS_OK=new Set(['capacitor://localhost','https://localhost','http://localhost','ionic://localhost']);
 function cors(q,r){const o=q.headers.origin;if(o&&(CORS_OK.has(o)||(process.env.CORS_LOCALHOST_ANYPORT==='1'&&/^http:\/\/localhost:\d+$/.test(o)))){r.setHeader('Access-Control-Allow-Origin',o);r.setHeader('Vary','Origin');r.setHeader('Access-Control-Allow-Headers','content-type,authorization,x-signature,x-session');r.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');r.setHeader('Access-Control-Max-Age','600');if(q.method==='OPTIONS'){r.statusCode=204;r.end();return true}}return false}
@@ -253,6 +267,7 @@ const server = http.createServer(async (req, res) => {
     if (cors(req, res)) return;
     const url = new URL(req.url, 'http://x');
     const p = decodeURIComponent(url.pathname);
+    countWeb(req, p, url);
     if (p === '/healthz') return send(res, 200, { ok: true });
     // الروابط العميقة: iOS Universal Links وAndroid App Links (بصمة التوقيع من البيئة)
     if (p === '/.well-known/apple-app-site-association')
@@ -267,10 +282,10 @@ const server = http.createServer(async (req, res) => {
     if (await diagHandler(req, res, url, p) !== false) return;
     if (p.startsWith('/api/')) return send(res, 404, { error: 'غير موجود' });
     let m;
-    if (/^\/[ir]\/[\w-]+$/.test(p)) return serveFile(req, res, path.join(SITE, url.searchParams.get('web') === '1' ? 'app.html' : 'invite.html'), 'no-store');   // دعوة: من لا تفتح عنده التطبيق ترى صفحة التحميل؛ ?web=1 مسار مؤقت للمتصفح حتى يُغلق الويب   // دعوة ابن: التطبيق الجديد يعالجها
+    if (/^\/[ir]\/[\w-]+$/.test(p)) return serveFile(req, res, path.join(SITE, WEB_OPEN && url.searchParams.get('web') === '1' ? 'app.html' : 'invite.html'), 'no-store');   // دعوة: من لا تفتح عنده التطبيق ترى صفحة التحميل؛ ?web=1 مسار مؤقت للمتصفح حتى يُغلق الويب   // دعوة ابن: التطبيق الجديد يعالجها
     if (p === '/manifest.webmanifest') return send(res, 200, { name: 'ثبات', short_name: 'ثبات', start_url: '/app', display: 'standalone', orientation: 'portrait', lang: 'ar', dir: 'rtl', background_color: '#0f3d33', theme_color: '#0f3d33', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }, 'application/manifest+json');
-    if (/^\/lesson\/[\w-]+$/.test(p)) return serveFile(req, res, path.join(SITE, 'kid.html'), 'no-store');   // شاشة الدرس بجلسة الحساب
-    if (p === '/') return serveFile(req, res, path.join(SITE, 'app.html'), 'no-store');
+    if (/^\/lesson\/[\w-]+$/.test(p)) return serveFile(req, res, path.join(SITE, WEB_OPEN ? 'kid.html' : GET_APP), 'no-store');   // شاشة الدرس بجلسة الحساب
+    if (p === '/') return serveFile(req, res, path.join(SITE, WEB_OPEN ? 'app.html' : GET_APP), 'no-store');
     const rel = p;
     const file = path.normalize(path.join(SITE, rel));
     if (!file.startsWith(SITE + path.sep)) return send(res, 403, { error: 'no' });

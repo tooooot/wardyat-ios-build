@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>دعوة إلى ثبات</title><meta name="theme-color" content="#0f3d33">
+<title>ثبات</title><meta name="theme-color" content="#0f3d33">
 <style>
 :root{--bg:#f6f1e3;--ink:#1d2a24;--mute:#6b7a72;--card:#fff;--em:#0f3d33;--gold:#c8962e}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1f1a;--ink:#f1efe6;--mute:#9db0a7;--card:#17302a}}
@@ -18,7 +18,6 @@ img{width:84px;height:84px;border-radius:20px}h1{margin:12px 0 4px;font-size:1.5
 <a class="b g" id="a" href="https://play.google.com/store/apps/details?id=net.wardyat.thabat">حمّل من Google Play</a>
 <a class="b" id="i" href="https://testflight.apple.com/join/uWbDsASY">حمّل على الآيفون (TestFlight)</a>
 <div class="step"><b>بعد التثبيت:</b> ارجع إلى الرسالة التي وصلتك واضغط رابط الدعوة نفسه مرة ثانية، فيفتح التطبيق ويربط حسابك تلقائياً.</div>
-<p class="s"><a id="w" href="?web=1">المتابعة من المتصفح</a></p>
 </div>
 <script>
 (function(){
@@ -26,6 +25,7 @@ img{width:84px;height:84px;border-radius:20px}h1{margin:12px 0 4px;font-size:1.5
   if(ios)document.getElementById('a').style.display='none';
   if(and){document.getElementById('i').style.display='none';}
   var m=location.pathname.match(/^\/[ir]\/([\w-]+)$/);
+  if(!m){document.getElementById('t').textContent='ثبات';document.getElementById('p').textContent='ثبات تطبيق جوال: حمّله من المتجر ثم افتحه.';document.querySelector('.step').style.display='none';}
   if(m)fetch('/api/v2/invites/'+m[1]).then(function(r){return r.ok?r.json():null}).then(function(d){
     if(!d){document.getElementById('t').textContent='الدعوة غير صالحة';document.getElementById('p').textContent='ربما أُلغيت أو انتهت. اطلب رابطاً جديداً ممن دعاك.';document.querySelectorAll('.b,.step,.s').forEach(function(x){x.style.display='none'});return}
     document.getElementById('t').textContent='مرحباً '+d.kid;
