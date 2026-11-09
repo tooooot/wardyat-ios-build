@@ -65,6 +65,26 @@ try:
         pg = page(sess=dadO); pg.goto(BO + '/i/' + tokO + '?web=1'); pg.wait_for_selector('.empty', timeout=10000)
         check('الأب يفتح دعوة ابنه: رسالة «حساب أب/أم» لا خلط', 'أب/أم' in pg.inner_text('.empty'))
         pg = page(); pg.goto(BO + '/i/bad?web=1'); pg.wait_for_selector('.empty', timeout=10000); check('رمز خاطئ داخل التطبيق: رسالة', 'غير صالحة' in pg.inner_text('.empty'))
+        # ج) الربط المؤجّل: بصمة الصفحة ← مطابقة التطبيق بعد التثبيت
+        dadM, kM, tokM = seed(BC, 'm')
+        ua = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
+        ctx = b.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2.625, user_agent=ua, locale='ar-SA', timezone_id='Asia/Riyadh'); pg = ctx.new_page()
+        pg.goto(BC + '/i/' + tokM); pg.wait_for_function("document.getElementById('t').textContent.includes('سلمان')"); pg.wait_for_timeout(600)
+        fp = pg.evaluate("(()=>{var ua=navigator.userAgent;return {plat:'android',model:(ua.match(/Android [\\d.]+; ([^;)]+)/)||[])[1]||'',os:((ua.match(/(?:OS|Android) (\\d+)/)||[])[1])||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:Intl.DateTimeFormat().resolvedOptions().timeZone||''}})()")
+        r = api(BC, '/api/v2/invite-match', {'fp': fp}); check('المطابقة: نفس الجهاز يجد دعوته بالاسم', [x['kid'] for x in r.get('matches', [])] == ['سلمان'], r)
+        other = dict(fp, scr='360x800@3'); check('جهاز مختلف (شاشة أخرى) لا يطابق', api(BC, '/api/v2/invite-match', {'fp': other}).get('matches') == [])
+        check('طراز أندرويد مختلف لا يطابق', api(BC, '/api/v2/invite-match', {'fp': dict(fp, model='Pixel 7')}).get('matches') == [])
+        c = api(BC, '/api/v2/invite-match/claim', {'mid': r['matches'][0]['mid']}); check('التأكيد يسلّم رمز الدعوة', c.get('token') == tokM, c)
+        check('المطابقة تُستهلك مرة واحدة', api(BC, '/api/v2/invite-match/claim', {'mid': r['matches'][0]['mid']}).get('_status') == 404)
+        check('بعد الاستهلاك لا تظهر مرة ثانية', api(BC, '/api/v2/invite-match', {'fp': fp}).get('matches') == [])
+        check('لا رمز خاطئ يُسجَّل', api(BC, '/api/v2/invite-hint', {'token': 'nope', 'fp': fp}).get('_status') == 404)
+        # لصق الرابط يدوياً داخل التطبيق
+        pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.sheetcard', timeout=10000)
+        pg.get_by_text('وصلتني دعوة').click(); pg.wait_for_selector('input', timeout=5000); pg.fill('input', 'انسخ هذا: https://thabat.wardyat.net/i/' + tokO + ' شكراً')
+        pg.get_by_text('متابعة', exact=True).last.click(); pg.wait_for_selector('.invitehero', timeout=10000)
+        check('لصق رابط الدعوة يدوياً يتعرف على المدعو', 'سلمان' in pg.inner_text('.invitehero'))
+        pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.sheetcard'); pg.get_by_text('وصلتني دعوة').click(); pg.fill('input', 'نص عادي'); pg.get_by_text('متابعة', exact=True).last.click(); pg.wait_for_timeout(500)
+        check('نص ليس رابط دعوة: رسالة واضحة', 'ليس رابط دعوة' in pg.inner_text('body'))
         b.close()
 finally:
     closed.terminate(); opened.terminate()

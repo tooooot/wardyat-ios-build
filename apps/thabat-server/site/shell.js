@@ -80,8 +80,33 @@ function chooser() {   // أول شاشة بلا دعوة ولا جلسة: من 
   const pick = who => { ls.set('ayah_want', who); signin(null, who); };
   mountRaw(el('div', { class: 'signin' }, el('div', { class: 'top' }, el('img', { class: 'logo', src: '/icon-192.png', alt: '' }), el('h1', {}, 'ثبات'), el('p', { class: 'tagline' }, 'عادات يومية صغيرة تثبت: آية، وكلمة، وقراءة.')),
     el('div', { class: 'sheetcard' }, el('h2', {}, 'من أنت؟'), el('p', { class: 'lead' }, 'اختر لنبدأ بما يناسبك.'),
-      el('button', { class: 'btn gold', onclick: () => pick('guardian') }, 'أنا أب / أم'), el('button', { class: 'btn ghost', onclick: () => pick('student') }, 'أنا ابن'),
+      el('button', { class: 'btn gold', onclick: () => pick('guardian') }, 'أنا أب / أم'), el('button', { class: 'btn ghost', onclick: () => pick('student') }, 'أنا ابن'), el('button', { class: 'link', style: 'margin-top:6px', onclick: pasteInvite }, 'وصلتني دعوة'),
       el('p', { class: 'legal' }, 'بمتابعتك توافق على ', el('a', { href: '/privacy' }, 'سياسة الخصوصية')), CFG.reviewer ? reviewerBox() : null)));
+}
+
+// ───── ربط الدعوة بعد التثبيت (أول تشغيل بلا حساب) ─────
+const devFp = () => { const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), and = /Android/.test(ua);
+  return { plat: ios ? 'ios' : and ? 'android' : '', model: (ua.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || '', os: (ua.match(/(?:OS|Android) (\d+)/) || [])[1] || '', scr: screen.width + 'x' + screen.height + '@' + (window.devicePixelRatio || 1), lang: navigator.language || '', tz: (Intl.DateTimeFormat().resolvedOptions().timeZone) || '' }; };
+const takeToken = txt => { const m = /\/i\/([\w-]+)/.exec(String(txt || '')); return m ? m[1] : null; };
+function pasteInvite() {   // «وصلتني دعوة»: الصق الرابط من الحافظة أو يدوياً
+  const inp = el('input', { placeholder: 'ألصق رابط الدعوة هنا', dir: 'ltr', autocomplete: 'off' }), msg = el('div', { class: 'mute' });
+  const use = t => { const tok = takeToken(t); if (!tok) { msg.textContent = 'هذا ليس رابط دعوة ثبات. انسخ الرابط من رسالة الدعوة.'; return; } ls.set('ayah_invite', tok); boot(); };
+  mountRaw(el('div', { class: 'signin' }, el('div', { class: 'top' }, el('img', { class: 'logo', src: '/icon-192.png', alt: '' }), el('h1', {}, 'ثبات')),
+    el('div', { class: 'sheetcard' }, el('h2', {}, 'وصلتني دعوة'), el('p', { class: 'lead' }, 'انسخ رابط الدعوة من الرسالة ثم اضغط «ألصق». أو اضغط الرابط في الرسالة مباشرة.'),
+      el('button', { class: 'btn gold', onclick: async () => { try { use(await navigator.clipboard.readText()); } catch (_) { msg.textContent = 'لم أستطع القراءة من الحافظة. ألصق الرابط في الحقل.'; } } }, 'ألصق من الحافظة'),
+      inp, el('button', { class: 'btn', onclick: () => use(inp.value) }, 'متابعة'), msg, el('button', { class: 'link', onclick: chooser }, 'رجوع'))));
+}
+async function deferredInvite() {   // أول تشغيل داخل التطبيق: هل زار هذا الجهاز صفحة دعوة قبل دقائق؟
+  if (!window.NATIVE || ls.get('ayah_dl_done')) return false;
+  ls.set('ayah_dl_done', '1');
+  let r; try { r = await api('v2/invite-match', 'POST', { fp: devFp() }); } catch (_) { return false; }
+  if (!r || !r.matches || !r.matches.length) return false;
+  const pick = async mid => { try { const t = await api('v2/invite-match/claim', 'POST', { mid }); ls.set('ayah_invite', t.token); boot(); } catch (_) { chooser(); } };
+  mountRaw(el('div', { class: 'signin' }, el('div', { class: 'top' }, el('img', { class: 'logo', src: '/icon-192.png', alt: '' }), el('h1', {}, 'ثبات')),
+    el('div', { class: 'sheetcard' }, el('h2', {}, r.matches.length > 1 ? 'من أنت؟' : `هل أنت ${r.matches[0].kid}؟`), el('p', { class: 'lead' }, 'وجدنا دعوة أُرسلت إلى جوالك قبل قليل.'),
+      ...r.matches.map(x => el('button', { class: 'btn gold', onclick: () => pick(x.mid) }, r.matches.length > 1 ? x.kid : `نعم، أنا ${x.kid}`)),
+      el('button', { class: 'btn ghost', onclick: chooser }, 'لست أنا'))));
+  return true;
 }
 const inviteProblem = (title, text) => mount([empty('mail', title, text, el('button', { class: 'btn', onclick: () => { location.href = '/app'; } }, 'متابعة'))], true);
 async function claimInvite(token) {   // يُنفَّذ تلقائياً بعد الدخول: لا ضغطة إضافية ولا اختيار دور
@@ -634,6 +659,7 @@ async function boot() {
   if (!ls.get('ayah_session')) {
     if (inv) { try { return signin(await api('v2/invites/' + inv)); } catch (_) { ls.del('ayah_invite'); return inviteProblem('الدعوة غير صالحة', 'قد تكون أُلغيت أو استُخدمت. اطلب من أبيك دعوة جديدة.'); } }
     if (ls.get('ayah_join')) { ls.set('ayah_want', 'guardian'); return signin(null, 'guardian'); }
+    if (await deferredInvite()) return;
     return chooser();
   }
   try { await refreshMe(); } catch (e) { if (e.status === 401) { ls.del('ayah_session'); return boot(); } return mount([errorBox(boot)], true); }

@@ -19,6 +19,7 @@ img{width:84px;height:84px;border-radius:20px}h1{margin:12px 0 4px;font-size:1.5
 <a class="b g" id="a" href="https://play.google.com/store/apps/details?id=net.wardyat.thabat">حمّل من Google Play</a>
 <a class="b" id="i" href="https://testflight.apple.com/join/uWbDsASY">حمّل على الآيفون (TestFlight)</a>
 <div class="step"><b>بعد التثبيت:</b> ارجع إلى الرسالة التي وصلتك واضغط رابط الدعوة نفسه مرة ثانية، فيفتح التطبيق ويربط حسابك تلقائياً.</div>
+<p class="s" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) 30 دقيقة فقط، ثم تُمحى.</p>
 </div>
 <script>
 (function(){
@@ -27,6 +28,9 @@ img{width:84px;height:84px;border-radius:20px}h1{margin:12px 0 4px;font-size:1.5
   if(and){document.getElementById('i').style.display='none';}
   var m=location.pathname.match(/^\/[ir]\/([\w-]+)$/);
   if(!m){document.getElementById('t').textContent='ثبات';document.getElementById('p').textContent='ثبات تطبيق جوال: حمّله من المتجر ثم افتحه.';document.querySelector('.step').style.display='none';}
+  var fp={plat:ios?'ios':and?'android':'',model:(ua.match(/Android [\d.]+; ([^;)]+)/)||[])[1]||'',os:((ua.match(/(?:OS|Android) (\d+)/)||[])[1])||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
+  if(m&&fp.plat)fetch('/api/v2/invite-hint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:m[1],fp:fp})}).catch(function(){});
+  ['a','i'].forEach(function(id){document.getElementById(id).addEventListener('click',function(){if(m){try{navigator.clipboard.writeText(location.origin+'/i/'+m[1])}catch(e){}}})});   // نسخة احتياطية للربط بعد التثبيت
   if(m){var o=document.getElementById('o');o.href='thabat://i/'+m[1];o.style.display='block';}
   if(m)fetch('/api/v2/invites/'+m[1]).then(function(r){return r.ok?r.json():null}).then(function(d){
     if(!d){document.getElementById('t').textContent='الدعوة غير صالحة';document.getElementById('p').textContent='ربما أُلغيت أو انتهت. اطلب رابطاً جديداً ممن دعاك.';document.querySelectorAll('.b,.step,.s').forEach(function(x){x.style.display='none'});return}
