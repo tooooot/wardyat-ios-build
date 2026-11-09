@@ -17,6 +17,8 @@ on:
       - 'apps/thabat-app/capacitor.config.json'
       - '.github/workflows/thabat-modules.yml'
 
+env:
+  WEB_OPEN: "1"   # الويب مغلق للجمهور؛ الاختبارات تحتاج صفحات الواجهة
 jobs:
   modules:
     runs-on: ubuntu-latest

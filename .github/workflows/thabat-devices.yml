@@ -14,6 +14,8 @@ on:
       - 'apps/thabat-server/**'
       - '.github/workflows/thabat-devices.yml'
 
+env:
+  WEB_OPEN: "1"   # الويب مغلق للجمهور؛ الاختبارات تحتاج صفحات الواجهة
 jobs:
   devices:
     runs-on: ubuntu-latest

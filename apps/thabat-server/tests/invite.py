@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""اختبار روابط الدعوة: (أ) الويب مغلق: صفحة التحميل تعرف المدعو؛ (ب) داخل التطبيق: يتعرف على المدعو ويربطه بأقل عدد خطوات.
+خادمان حقيقيان على قاعدتين مؤقتتين: مغلق (الافتراضي) ومفتوح WEB_OPEN=1 لمحاكاة واجهة التطبيق المضمّنة."""
+import json, os, socket, subprocess, sys, tempfile, time, urllib.request
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(ROOT, 'out', 'invite'); os.makedirs(OUT, exist_ok=True)
+RES = []; FAILS = []
+def check(n, ok, info=''):
+    RES.append((n, bool(ok), str(info)[:200])); print(('PASS ' if ok else 'FAIL ') + n, '' if ok else info)
+    if not ok: FAILS.append(n)
+def start(extra):
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close(); B = f'http://127.0.0.1:{port}'
+    p = subprocess.Popen(['node', os.path.join(ROOT, 'server/server.js')], env={**os.environ, 'PORT': str(port), 'DATA_DIR': tempfile.mkdtemp(), 'ORIGIN': B, 'TEST_AUTH': '1', 'GOOGLE_CLIENT_ID': 'g', 'GOOGLE_CLIENT_SECRET': 's', 'APPLE_SERVICE_ID': 'a', 'APPLE_TEAM_ID': 't', 'APPLE_KEY_ID': 'k', 'APPLE_PRIVATE_KEY': 'x', **extra})
+    for _ in range(50):
+        try: urllib.request.urlopen(B + '/healthz'); break
+        except Exception: time.sleep(.2)
+    return p, B
+def api(B, path, body=None, sess=None):
+    h = {'Content-Type': 'application/json'}; sess and h.update({'X-Session': sess})
+    try: return json.load(urllib.request.urlopen(urllib.request.Request(B + path, data=json.dumps(body).encode() if body is not None else None, headers=h)))
+    except urllib.error.HTTPError as e: return {'_status': e.code}
+def seed(B, tag):
+    dad = api(B, '/api/auth/test', {'ident': 'dad-' + tag})['session']
+    f = api(B, '/api/v2/family', {'name': 'آل الاختبار'}, dad)
+    k = api(B, '/api/v2/kids', {'name': 'سلمان', 'age': 9, 'start': 114}, dad)
+    return dad, k, k['invite']['url'].split('/i/')[1]
+closed, BC = start({}); opened, BO = start({'WEB_OPEN': '1'})
+try:
+    dadC, kC, tokC = seed(BC, 'c'); dadO, kO, tokO = seed(BO, 'o')
+    check('تجهيز: رمز الدعوة ظهر', bool(tokC) and bool(tokO))
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        def page(ua='Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', sess=None):
+            ctx = b.new_context(viewport={'width': 390, 'height': 844}, user_agent=ua, locale='ar-SA')
+            if sess: ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{sess}')}}catch(e){{}}")
+            return ctx.new_page()
+        # أ) الويب مغلق
+        pg = page(); pg.goto(BC + '/i/' + tokC); pg.wait_for_function("document.getElementById('t').textContent.includes('سلمان')", timeout=8000)
+        check('صفحة الدعوة (أندرويد): تعرّفت على المدعو باسمه', 'سلمان' in pg.inner_text('#t'))
+        vis = lambda sel: pg.locator(sel).is_visible()
+        check('أندرويد: زر «افتح في التطبيق» ثم Play، بلا TestFlight', vis('#o') and vis('#a') and not vis('#i'))
+        check('زر الفتح يشير إلى thabat://i/<الرمز>', pg.get_attribute('#o', 'href') == f'thabat://i/{tokC}')
+        check('لا مسار للويب في الصفحة', pg.locator('a[href*="web=1"]').count() == 0); pg.screenshot(path=OUT + '/a_android.png')
+        pg = page('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'); pg.goto(BC + '/i/' + tokC); pg.wait_for_function("document.getElementById('t').textContent.includes('سلمان')")
+        check('آيفون: «افتح في التطبيق» وTestFlight، بلا Play', pg.locator('#o').is_visible() and pg.locator('#i').is_visible() and not pg.locator('#a').is_visible())
+        pg = page(); pg.goto(BC + '/i/bad-token'); pg.wait_for_function("document.getElementById('t').textContent.includes('غير صالحة')", timeout=8000)
+        check('رمز خاطئ: رسالة واضحة وتختفي الأزرار', not pg.locator('.b').first.is_visible())
+        for path in ('/app', '/', '/lesson/abc', f'/i/{tokC}?web=1'):
+            pg = page(); pg.goto(BC + path); pg.wait_for_selector('.c')
+            check(f'الويب مغلق: {path} يعرض صفحة التحميل لا التطبيق', pg.locator('#a').count() == 1 and pg.locator('.tabbar,.signin').count() == 0)
+        # ب) داخل التطبيق (واجهة مضمّنة)
+        pg = page(); taps = 0; pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.invitehero', timeout=10000)
+        h = pg.inner_text('.invitehero'); check('داخل التطبيق: شاشة الدخول تعرف المدعو والعائلة', 'سلمان' in h and 'آل الاختبار' in h)
+        check('الدخول يحتاج ضغطة واحدة: Google أو Apple', pg.locator('.btn.google').count() == 1 and pg.locator('.btn.apple').count() == 1 and 'الوصول' not in pg.inner_text('body'))
+        with pg.expect_request(lambda r: '/auth/start/google' in r.url, timeout=8000):
+            pg.locator('.btn.google').click(); taps += 1
+        check('ضغطة Google تبدأ الدخول مباشرة (خطوة واحدة قبل شاشة جوجل)', taps == 1)
+        kid = api(BO, '/api/auth/test', {'ident': 'kid-o'})['session']
+        pg = page(sess=kid); pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.tabbar', timeout=15000)
+        check('مسجّل الدخول يفتح الرابط: يرتبط تلقائياً بصفر ضغطات ويصل ليومه', pg.locator('.tabbar .tab').count() == 3)
+        check('التطبيق يخاطبه باسمه', 'سلمان' in pg.inner_text('body'), pg.inner_text('.hero')[:80])
+        pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.tabbar', timeout=15000); check('إعادة فتح دعوته نفسها لا تفشل', pg.locator('.tabbar').count() == 1)
+        pg = page(sess=api(BO, '/api/auth/test', {'ident': 'kid-other'})['session']); pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.empty', timeout=10000)
+        check('حساب آخر على دعوة مستخدمة: رسالة «الدعوة مستخدمة»', 'مستخدمة' in pg.inner_text('.empty'))
+        pg = page(sess=dadO); pg.goto(BO + '/i/' + tokO); pg.wait_for_selector('.empty', timeout=10000)
+        check('الأب يفتح دعوة ابنه: رسالة «حساب أب/أم» لا خلط', 'أب/أم' in pg.inner_text('.empty'))
+        pg = page(); pg.goto(BO + '/i/bad'); pg.wait_for_selector('.empty', timeout=10000); check('رمز خاطئ داخل التطبيق: رسالة', 'غير صالحة' in pg.inner_text('.empty'))
+        b.close()
+finally:
+    closed.terminate(); opened.terminate()
+os.makedirs(OUT, exist_ok=True)
+open(os.path.join(OUT, 'invite.md'), 'w').write('\n'.join(f"- {'✅' if ok else '❌'} {n} {i if not ok else ''}" for n, ok, i in RES))
+print(f'\n{len(RES) - len(FAILS)}/{len(RES)} نجح'); sys.exit(1 if FAILS else 0)
