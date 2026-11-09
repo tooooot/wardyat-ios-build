@@ -11,7 +11,9 @@ for f in (app / 'Assets.xcassets/Splash.imageset').glob('*.png'):
 p = app / 'Info.plist'; info = plistlib.load(open(p, 'rb'))
 info.update({
     'CFBundleDisplayName': 'ثبات', 'CFBundleDevelopmentRegion': 'ar', 'CFBundleLocalizations': ['ar', 'en'],
-    'ITSAppUsesNonExemptEncryption': False, 'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'], 'UIRequiresFullScreen': True,
+    'ITSAppUsesNonExemptEncryption': False, 'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'],
+    'UISupportedInterfaceOrientations~ipad': ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown', 'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'],   # آيباد: كل الاتجاهات وملء الشاشة بلا حواف سوداء
+
     'NSMicrophoneUsageDescription': 'يستخدم التطبيق الميكروفون أثناء التسميع فقط لسماع تلاوة الطفل، ولا يُسجَّل الصوت ولا يُحفظ.',
     'NSSpeechRecognitionUsageDescription': 'يحوّل التطبيق تلاوة الطفل إلى نص ليقارنها بالآية أثناء التسميع.',
     'CFBundleURLTypes': [{'CFBundleURLName': 'net.wardyat.thabat', 'CFBundleURLSchemes': ['thabat']}],
@@ -19,7 +21,7 @@ info.update({
 plistlib.dump(info, open(p, 'wb'))
 plistlib.dump({'com.apple.developer.associated-domains': ['applinks:thabat.wardyat.net', 'applinks:ayah.wardyat.net']}, open(app / 'App.entitlements', 'wb'))
 pbx = d / 'ios/App/App.xcodeproj/project.pbxproj'; s = pbx.read_text()
-s = s.replace('TARGETED_DEVICE_FAMILY = "1,2";', 'TARGETED_DEVICE_FAMILY = 1;')
+s = s.replace('TARGETED_DEVICE_FAMILY = 1;', 'TARGETED_DEVICE_FAMILY = "1,2";')   # آيفون وآيباد (كان آيفون فقط فيظهر على الآيباد بحواف سوداء)
 if 'CODE_SIGN_ENTITLEMENTS' not in s:
     s = s.replace('PRODUCT_BUNDLE_IDENTIFIER = net.wardyat.thabat;', 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements;\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = net.wardyat.thabat;')
 pbx.write_text(s)
