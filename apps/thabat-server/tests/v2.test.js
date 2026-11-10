@@ -243,6 +243,21 @@ test('مهارات كلماتي/انطلاقة: إحصاءات وتسجيلات 
   const stud = await E.signIn('stud17'); assert.ok([401, 403, 404].includes((await fetch(E.base + `/api/v2/kids/${kid.id}/habit-rec?habit=word&rid=r1`, { headers: { 'x-session': stud.session } })).status), 'الولد/الغريب لا يسمع');
 });
 
+test('محاولة غير مكتملة (confirmed:false) تظهر للأب بلا إنجاز، ثم يُرقّيها حدث مؤكَّد في اليوم نفسه', async () => {
+  const fsx = require('fs'), pathx = require('path');
+  const secret = fsx.readFileSync(pathx.join(E.dir, 'habit_secret'), 'utf8').trim();
+  const dad = await G('dad19'); await E.call(dad, 'POST', '/api/v2/family', { name: 'توقف' });
+  const kid = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ت', age: 10, habits: ['ayah', 'read'] })).j;
+  const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  const post = obj => { const raw = JSON.stringify(obj); return fetch(E.base + '/api/v2/habit-events', { method: 'POST', headers: { 'content-type': 'application/json', 'x-signature': crypto.createHmac('sha256', secret).update(raw).digest('hex') }, body: raw }); };
+  assert.equal((await post({ kidId: kid.id, habit: 'read', date: today, units: 0, secs: 60, confirmed: false, stats: { text: 'لم تكتمل: وقف عند «كتاب» (٥ من ١٢)' } })).status, 200);
+  let sk = (await E.call(dad, 'GET', '/api/v2/kids/' + kid.id + '/state')).j.skills.find(x => x.habit === 'read');
+  assert.equal(sk.days[6].done, false, 'المحاولة غير المكتملة لا تُحتسب إنجازاً'); assert.match(sk.last.stats.text, /وقف عند «كتاب»/);
+  assert.equal((await post({ kidId: kid.id, habit: 'read', date: today, units: 12, secs: 200, confirmed: true, stats: { text: 'المستوى ١' } })).status, 200);
+  sk = (await E.call(dad, 'GET', '/api/v2/kids/' + kid.id + '/state')).j.skills.find(x => x.habit === 'read');
+  assert.equal(sk.days[6].done, true, 'أكمل الولد لاحقاً فصار اليوم منجزاً'); assert.equal(sk.last.units, 12);
+});
+
 test('نجوم مؤقتة ثم مثبّتة: تسجيل الكلمات يبقى مؤقتاً حتى يسمعه الأب، ثم خبر «ثبتت» للولد، ويثبَّت تلقائياً بعد 3 أيام', async () => {
   const fsx = require('fs'), pathx = require('path');
   const secret = fsx.readFileSync(pathx.join(E.dir, 'habit_secret'), 'utf8').trim();

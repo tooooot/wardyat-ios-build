@@ -173,6 +173,7 @@ function mount(ctx) {
         if (!ex) k.hlog.push({ date: b.date, habit: b.habit, units: Math.max(0, +b.units || 0), secs: Math.max(0, Math.min(3600, +b.secs || 0)), confirmed: b.confirmed !== false, t: Date.now(), ...(stats ? { stats } : {}), ...(recs.length ? { recs } : {}) });
         else {   // إعادة إرسال: تُضاف التسجيلات الجديدة وتُحدَّث الإحصاءات (الإنجاز نفسه لا يتكرر)
           if (stats) ex.stats = stats;
+          if (b.confirmed !== false && !ex.confirmed) { ex.confirmed = true; ex.units = Math.max(0, Math.min(1e4, +b.units || 0)); ex.secs = Math.max(0, Math.min(3600, +b.secs || 0)); }   // محاولة لم تكتمل (confirmed:false) ثم أكملها الولد: يُرقّى اليوم إلى منجز
           if (recs.length) { const have = new Set((ex.recs || []).map(r => r.id)); ex.recs = [...(ex.recs || []), ...recs.filter(r => !have.has(r.id))].slice(-10); }
           if (+b.units > ex.units) ex.units = Math.min(1e4, +b.units); if (+b.secs > ex.secs) ex.secs = Math.min(3600, +b.secs);
         }
