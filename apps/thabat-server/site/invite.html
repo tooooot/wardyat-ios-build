@@ -32,7 +32,16 @@ img{width:84px;height:84px;border-radius:20px}h1{margin:12px 0 4px;font-size:1.5
   var fp={plat:ios?'ios':and?'android':'',model:(ua.match(/Android [\d.]+; ([^;)]+)/)||[])[1]||'',os:((ua.match(/(?:OS|Android) (\d+)/)||[])[1])||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
   if(m&&fp.plat)fetch('/api/v2/invite-hint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:m[1],fp:fp})}).catch(function(){});
   ['a','i'].forEach(function(id){document.getElementById(id).addEventListener('click',function(){if(m){try{navigator.clipboard.writeText(location.origin+'/i/'+m[1])}catch(e){}}})});   // نسخة احتياطية للربط بعد التثبيت
-  if(m){var o=document.getElementById('o');o.href='thabat://i/'+m[1];o.style.display='block';}
+  if(m){var o=document.getElementById('o');o.href='thabat://'+location.pathname.charAt(1)+'/'+m[1];o.style.display='block';}
+  // توجيه تلقائي: مثبّت ← يفتح التطبيق، غير مثبّت ← المتجر (وعلى أندرويد يحمل الرابط رمز الدعوة فيعرفه التطبيق بعد التثبيت)
+  if(m&&(and||ios)){
+    var kind=location.pathname.charAt(1),PLAY='https://play.google.com/store/apps/details?id=net.wardyat.thabat&referrer='+encodeURIComponent('thabat_'+kind+'_'+m[1]);
+    document.getElementById('a').href=PLAY;
+    var info=document.createElement('p');info.id='auto';info.textContent='جارٍ فتح التطبيق… وإن لم يكن مثبّتاً نوجّهك للمتجر.';document.getElementById('p').insertAdjacentElement('afterend',info);
+    var showManual=function(){info.textContent='لم يتحوّل تلقائياً؟ اختر:';document.getElementById('o').style.display='block'};
+    if(and){setTimeout(showManual,4000);location.replace('intent://'+kind+'/'+m[1]+'#Intent;scheme=thabat;package=net.wardyat.thabat;S.browser_fallback_url='+encodeURIComponent(PLAY)+';end');}
+    else{var t0=Date.now();location.href='thabat://'+kind+'/'+m[1];setTimeout(function(){if(!document.hidden&&Date.now()-t0<3500)location.href='https://testflight.apple.com/join/uWbDsASY'},1800);setTimeout(showManual,4500);}
+  }
   if(m)fetch('/api/v2/invites/'+m[1]).then(function(r){return r.ok?r.json():null}).then(function(d){
     if(!d){document.getElementById('t').textContent='الدعوة غير صالحة';document.getElementById('p').textContent='ربما أُلغيت أو انتهت. اطلب رابطاً جديداً ممن دعاك.';document.querySelectorAll('.b,.step,.s').forEach(function(x){x.style.display='none'});return}
     document.getElementById('t').textContent='مرحباً '+d.kid;

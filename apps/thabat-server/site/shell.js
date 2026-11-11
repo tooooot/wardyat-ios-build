@@ -104,6 +104,14 @@ async function clipboardInvite() {   // أول تشغيل بلا رابط: إن 
   if (m[1] === 'i') { ls.set('ayah_invite', m[2]); ls.set('ayah_kind', 'student'); } else { ls.set('ayah_join', m[2]); }
   boot(); return true;
 }
+async function referrerInvite() {   // أندرويد: Google Play يحمل رمز الدعوة مع التثبيت (Install Referrer): معرفة مؤكدة بلا أي سؤال
+  if (!window.NATIVE || !/Android/.test(navigator.userAgent) || ls.get('ayah_ref_done')) return false;
+  let ref = ''; try { const P = window.Capacitor.registerPlugin('InstallReferrer'); ref = ((await P.get()) || {}).referrer || ''; } catch (_) { return false; }
+  ls.set('ayah_ref_done', '1');
+  const m = /thabat_([ir])_([\w-]+)/.exec(decodeURIComponent(ref)); if (!m) return false;
+  if (m[1] === 'i') { try { await api('v2/invites/' + m[2]); } catch (_) { return false; } ls.set('ayah_invite', m[2]); ls.set('ayah_kind', 'student'); } else ls.set('ayah_join', m[2]);
+  boot(); return true;
+}
 async function deferredInvite() {   // أول تشغيل داخل التطبيق: هل زار هذا الجهاز صفحة دعوة قبل دقائق؟
   if (!window.NATIVE || Date.now() - (+ls.get('ayah_dl_skip') || 0) < 30 * 60e3) return false;   // كل تشغيل بلا حساب (ليس مرة واحدة): قد يكون التطبيق مثبّتاً قبل الدعوة
   let vid = ''; try { const D = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Device; if (D && /iPhone|iPad|iPod/.test(navigator.userAgent)) vid = ((await D.getId()) || {}).identifier || ''; } catch (_) {}   // iOS: معرّف المورّد نفسه الذي سجّله App Clip
@@ -676,6 +684,7 @@ async function boot() {
   if (!ls.get('ayah_session')) {
     if (inv) { try { return signin(await api('v2/invites/' + inv)); } catch (_) { ls.del('ayah_invite'); return inviteProblem('الدعوة غير صالحة', 'قد تكون أُلغيت أو استُخدمت. اطلب من أبيك دعوة جديدة.'); } }
     if (ls.get('ayah_join')) { ls.set('ayah_want', 'guardian'); return signin(null, 'guardian'); }
+    if (await referrerInvite()) return;
     if (await deferredInvite()) return;
     if (await clipboardInvite()) return;   // جاء من رابط دعوة نُسخ للحافظة (صفحة الدعوة تنسخه عند «حمّل»): لا نسأله «من أنت؟»
     if (ls.get('ayah_kind') === 'student') return signin(null, 'student');   // جهاز ابن معروف: دخول مباشر بلا سؤال الدور

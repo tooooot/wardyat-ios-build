@@ -14,7 +14,7 @@
       if (seen === raw) return;   // رابط الإطلاق يبقى متاحاً طوال عمر التطبيق: لا نعالجه مرتين وإلا دخلنا حلقة لا تنتهي
       try { localStorage.setItem('ayah_lu', raw); } catch (_) {}
       const u = new URL(raw);
-      if (u.protocol === 'thabat:' && u.hostname === 'i' && /^\/[\w-]+$/.test(u.pathname)) { location.href = '/i' + u.pathname; return; }   // «افتح في التطبيق» من صفحة الدعوة (ولو فُتح الرابط داخل متصفح واتساب)
+      if (u.protocol === 'thabat:' && (u.hostname === 'i' || u.hostname === 'r') && /^\/[\w-]+$/.test(u.pathname)) { location.href = '/' + u.hostname + u.pathname; return; }   // «افتح في التطبيق» من صفحة الدعوة (ولو فُتح الرابط داخل متصفح واتساب)
       if (u.protocol === 'thabat:') { location.href = '/auth/done?t=' + encodeURIComponent(u.searchParams.get('t') || ''); return; }
       if (/^\/[ir]\/[\w-]+$/.test(u.pathname) || u.pathname === '/auth/done') location.href = u.pathname + u.search;
     } catch (_) {}
