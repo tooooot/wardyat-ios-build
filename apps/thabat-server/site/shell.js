@@ -97,16 +97,15 @@ function pasteInvite() {   // «وصلتني دعوة»: الصق الرابط �
       inp, el('button', { class: 'btn', onclick: () => use(inp.value) }, 'متابعة'), msg, el('button', { class: 'link', onclick: chooser }, 'رجوع'))));
 }
 async function clipboardInvite() {   // أول تشغيل بلا رابط: إن كانت الحافظة فيها رابط دعوة ثبات نستعمله (/i/ ابن، /r/ أب/أم)
-  if (!window.NATIVE || ls.get('ayah_clip_done')) return false;
-  ls.set('ayah_clip_done', '1');
+  if (!window.NATIVE) return false;
   let txt = ''; try { txt = await navigator.clipboard.readText(); } catch (_) { return false; }
+  if (txt && ls.get('ayah_clip_seen') === txt) return false; ls.set('ayah_clip_seen', String(txt || '').slice(0, 300));   // لا نعيد استعمال النص نفسه
   const m = /\/([ir])\/([\w-]+)/.exec(String(txt || '')); if (!m || !/thabat\.wardyat\.net/.test(txt)) return false;
   if (m[1] === 'i') { ls.set('ayah_invite', m[2]); ls.set('ayah_kind', 'student'); } else { ls.set('ayah_join', m[2]); }
   boot(); return true;
 }
 async function deferredInvite() {   // أول تشغيل داخل التطبيق: هل زار هذا الجهاز صفحة دعوة قبل دقائق؟
-  if (!window.NATIVE || ls.get('ayah_dl_done')) return false;
-  ls.set('ayah_dl_done', '1');
+  if (!window.NATIVE || Date.now() - (+ls.get('ayah_dl_skip') || 0) < 30 * 60e3) return false;   // كل تشغيل بلا حساب (ليس مرة واحدة): قد يكون التطبيق مثبّتاً قبل الدعوة
   let vid = ''; try { const D = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Device; if (D && /iPhone|iPad|iPod/.test(navigator.userAgent)) vid = ((await D.getId()) || {}).identifier || ''; } catch (_) {}   // iOS: معرّف المورّد نفسه الذي سجّله App Clip
   let r; try { r = await api('v2/invite-match', 'POST', { fp: devFp(), vid }); } catch (_) { return false; }
   if (!r || !r.matches || !r.matches.length) return false;
@@ -115,7 +114,7 @@ async function deferredInvite() {   // أول تشغيل داخل التطبيق
   mountRaw(el('div', { class: 'signin' }, el('div', { class: 'top' }, el('img', { class: 'logo', src: '/icon-192.png', alt: '' }), el('h1', {}, 'ثبات')),
     el('div', { class: 'sheetcard' }, el('h2', {}, r.matches.length > 1 ? 'من أنت؟' : `هل أنت ${r.matches[0].kid}؟`), el('p', { class: 'lead' }, 'وجدنا دعوة أُرسلت إلى جوالك قبل قليل.'),
       ...r.matches.map(x => el('button', { class: 'btn gold', onclick: () => pick(x.mid) }, r.matches.length > 1 ? x.kid : `نعم، أنا ${x.kid}`)),
-      el('button', { class: 'btn ghost', onclick: chooser }, 'لست أنا'))));
+      el('button', { class: 'btn ghost', onclick: () => { ls.set('ayah_dl_skip', String(Date.now())); chooser(); } }, 'لست أنا'))));
   return true;
 }
 const inviteProblem = (title, text) => mount([empty('mail', title, text, el('button', { class: 'btn', onclick: () => { location.href = '/app'; } }, 'متابعة'))], true);
