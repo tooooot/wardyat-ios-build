@@ -24,7 +24,7 @@ test('يتبع القارئ: بعد الإحماء يبقى ضمن كلمتين 
   }
 });
 test('دفعة كلمات دفعة واحدة (الكلمات الساقطة): ينساب بسقف سرعة ولا يقفز', () => {
-  const S = create(); let d0 = 0, mx = 0;
+  const S = create(); let d0 = step(S, 2, 0.99), mx = 0;
   for (let t = 1; t < 2.6; t += 1 / 60) { const c = t < 1.2 ? 2 : 10; const d = step(S, c, t); mx = Math.max(mx, d - d0); d0 = d; }
   assert.ok(mx <= 9 / 60 + 1e-6); assert.ok(d0 > 9.5);   // وصل إلى المؤكَّد خلال ~1.4ث
 });

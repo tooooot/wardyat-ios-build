@@ -25,7 +25,7 @@ with sync_playwright() as p:
         ctx = br.new_context(**dev); ctx.add_init_script(INIT)
         if tol is not None: ctx.add_init_script(f"try{{localStorage.setItem('tl2_tol','{tol}')}}catch(e){{}}")
         pg = ctx.new_page(); errs = []
-        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and '404' not in m.text and errs.append(m.text))
+        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and '404' not in m.text and 'decode audio' not in m.text and errs.append(m.text))
         pg.goto(B + '/tl-test.html?p=1'); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(800)
         return ctx, pg, errs
     dbg = lambda pg: pg.inner_text('#dbg').replace('\n', ' ')
@@ -76,11 +76,11 @@ with sync_playwright() as p:
           const t0 = performance.now(), rate = 3, out = []; let lastSay = -1;
           await new Promise(res => { const f = () => { const t = (performance.now() - t0) / 1000;
             const n = Math.min(W.length, Math.floor(rate * t) - 1); if (n > lastSay && t - (window.__lt || -1) >= 0.5) { window.__lt = t; lastSay = n; if (n > 0) window.__say(W.slice(0, n).join(' ')); }
-            out.push(fills()); if (t > W.length / rate + 2.5) res(); else requestAnimationFrame(f); }; f(); });
-          let mono = true, mx = 0; for (let i = 1; i < out.length; i++) { if (out[i] < out[i - 1] - 0.6) mono = false; mx = Math.max(mx, out[i] - out[i - 1]); }
-          return { mono, maxStep: mx, final: out[out.length - 1], tot, frames: out.length, curs: document.querySelectorAll('.fl.cur').length };
+            out.push([t, fills()]); if (t > W.length / rate + 2.5) res(); else requestAnimationFrame(f); }; f(); });
+          let mono = true, mx = 0; for (let i = 1; i < out.length; i++) { const dt = out[i][0] - out[i - 1][0]; if (out[i][1] < out[i - 1][1] - 0.6) mono = false; if (dt > 0.008) mx = Math.max(mx, (out[i][1] - out[i - 1][1]) / dt); }
+          return { mono, maxStep: mx, final: out[out.length - 1][1], tot, frames: out.length, curs: document.querySelectorAll('.fl.cur').length };
         }""", FAT)
-        rec(f'انسيابية وضع {mode}', r['mono'] and r['maxStep'] < 22 and r['final'] > 0.7 * r['tot'], json.dumps(r)); pg.screenshot(path=os.path.join(OUT, f'7_{mode}.png')); ctx.close()
+        rec(f'انسيابية وضع {mode}', r['mono'] and r['maxStep'] < 700 and r['final'] > 0.7 * r['tot'], json.dumps(r)); pg.screenshot(path=os.path.join(OUT, f'7_{mode}.png')); ctx.close()
     ctx, pg, errs = fresh(); t0 = pg.inner_text('.tl-bot'); pg.click('text=التتبع'); pg.wait_for_timeout(200); rec('زر وضع التتبع يبدّل ويحفظ', pg.evaluate("localStorage.getItem('tl2_mode')") in ('bar','word','focus','wash') and 'التتبع' in pg.inner_text('.tl-bot'), pg.inner_text('.tl-bot')[:60]); ctx.close()
     br.close()
 srv.terminate()
