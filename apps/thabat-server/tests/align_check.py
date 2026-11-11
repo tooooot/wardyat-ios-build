@@ -13,7 +13,7 @@ M = WhisperModel('small', device='cpu', compute_type='int8')
 rows, bad = [], []
 for k in KEYS:
     fs = (PL.get(k) or {}).get('fs') or PA[k]['fs']; src = 'plan' if k in PL else 'all'
-    f = f'/tmp/{k}.mp3'; urllib.request.urlretrieve(f'https://thabat.wardyat.net/audio-ab/{k}.mp3', f)
+    f = f'/tmp/{k}.mp3'; open(f, 'wb').write(urllib.request.urlopen(urllib.request.Request(f'https://thabat.wardyat.net/audio-ab/{k}.mp3', headers={'User-Agent': 'curl/8.5'}), timeout=60).read())
     segs, _ = M.transcribe(f, language='ar', word_timestamps=True, beam_size=5)
     hw = [(norm(w.word), w.start, w.end) for s in segs for w in s.words if norm(w.word)]
     ew = [norm(w) for w in W[f'{int(k[:3])}:{int(k[3:])}']]

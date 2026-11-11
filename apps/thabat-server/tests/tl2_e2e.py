@@ -66,6 +66,22 @@ with sync_playwright() as p:
     # 6) اختيار السورة ينقل الصفحة، وتبديل النمط يُحفظ
     ctx, pg, errs = fresh(); pg.select_option('select', label='2. البقرة'); pg.wait_for_timeout(2500)
     rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md') == 'صارم'); ctx.close()
+    # 7) الانسيابية: أوضاع التتبع الثلاثة بسرعة 3 كلمات/ث والمتعرّف يؤكّد كل نصف ثانية: مجموع الملء يتزايد بلا قفزات
+    for mode in ('bar', 'wash', 'focus'):
+        ctx, pg, errs = fresh(); pg.evaluate(f"localStorage.setItem('tl2_mode','{mode}')"); pg.reload(); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(900)
+        pg.click('.micb'); pg.wait_for_timeout(300)
+        r = pg.evaluate("""async (W) => {
+          const fills = () => [...document.querySelectorAll('.mline .fl')].reduce((a, f) => a + f.getBoundingClientRect().width, 0);
+          const tot = [...document.querySelectorAll('.mline')].reduce((a, l) => a + l.getBoundingClientRect().width, 0);
+          const t0 = performance.now(), rate = 3, out = []; let lastSay = -1;
+          await new Promise(res => { const f = () => { const t = (performance.now() - t0) / 1000;
+            const n = Math.min(W.length, Math.floor(rate * t) - 1); if (n > lastSay && t - (window.__lt || -1) >= 0.5) { window.__lt = t; lastSay = n; if (n > 0) window.__say(W.slice(0, n).join(' ')); }
+            out.push(fills()); if (t > W.length / rate + 2.5) res(); else requestAnimationFrame(f); }; f(); });
+          let mono = true, mx = 0; for (let i = 1; i < out.length; i++) { if (out[i] < out[i - 1] - 0.6) mono = false; mx = Math.max(mx, out[i] - out[i - 1]); }
+          return { mono, maxStep: mx, final: out[out.length - 1], tot, frames: out.length, curs: document.querySelectorAll('.fl.cur').length };
+        }""", FAT)
+        rec(f'انسيابية وضع {mode}', r['mono'] and r['maxStep'] < 22 and r['final'] > 0.85 * r['tot'], json.dumps(r)); pg.screenshot(path=os.path.join(OUT, f'7_{mode}.png')); ctx.close()
+    ctx, pg, errs = fresh(); t0 = pg.inner_text('.tl-bot'); pg.click('text=التتبع'); pg.wait_for_timeout(200); rec('زر وضع التتبع يبدّل ويحفظ', pg.evaluate("localStorage.getItem('tl2_mode')") in ('bar','word','focus','wash') and 'التتبع' in pg.inner_text('.tl-bot'), pg.inner_text('.tl-bot')[:60]); ctx.close()
     br.close()
 srv.terminate()
 os.makedirs(os.path.join(ROOT, 'out'), exist_ok=True)
