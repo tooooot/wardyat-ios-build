@@ -15,14 +15,14 @@ test('سرعة: المتعرّف أسقط كلمة واحدة ← يكمل ول�
   assert.equal(r.err, null); assert.equal(st.pos, 11); assert.deepEqual(r.soft, [3]);
   const s2 = fresh(); assert.equal(liveAlign2(E(ayah), s2, H('ان الذين كفروا عليهم ءانذرتهم ام لم تنذرهم لا يؤمنون'), true, S).err, 3);
 });
-test('سرعة: إسقاط ثلاث كلمات يُقبل إن أكّدته الكلمة التالية', () => {
-  const st = fresh(), r = liveAlign2(E(ayah), st, H('ان الذين كفروا سواء ام لم تنذرهم لا يؤمنون'), true, T);   // سقطت عليهم ءانذرتهم (2) فقط
-  assert.equal(r.err, null); assert.deepEqual(r.soft, [4, 5]); assert.equal(st.pos, 11);
+test('سرعة: إسقاط كلمات يُقبل إن أكّدته الكلمة التالية', () => {
+  const st = fresh(), r = liveAlign2(E(ayah), st, H('ان الذين كفروا سواء ءانذرتهم ام لم تنذرهم لا يؤمنون'), true, T);   // سقطت «عليهم» فقط
+  assert.equal(r.err, null); assert.deepEqual(r.soft, [4]); assert.equal(st.pos, 11);
   const s2 = fresh(), r2 = liveAlign2(E(ayah), s2, H('ان الذين كفروا تنذرهم لا يؤمنون'), true, T);   // سقطت 5 كلمات (3..7) وأكّدتها «لا»
   assert.equal(r2.err, null); assert.equal(s2.pos, 11);
 });
 test('تخطٍّ حقيقي كبير يبقى خطأ حتى في المتسامح', () => {
-  const st = fresh(), r = liveAlign2(E(ayah), st, H('ان الذين كفروا ام قلم'), true, T);   // «ام» أمامنا لكن الكلمة بعدها لا تؤكّد
+  const st = fresh(), r = liveAlign2(E(ayah), st, H('ان الذين كفروا تنذرهم قلم'), true, T);   // «تنذرهم» أمامنا بخمس كلمات لكن التي بعدها لا تؤكّد
   assert.equal(r.err, 3); assert.equal(r.kind, 'skip');
 });
 test('كلمتان خاطئتان لا تكفيان في المتسامح؛ ثلاث خطأ', () => {
@@ -41,5 +41,5 @@ test('آخر كلمة معلّقة حتى النهائي، والبسملة اخ
 });
 test('الصفحة التجريبية موجودة وفيها اختيار السورة وسجل التشخيص', () => {
   const p = fs.readFileSync(path.join(__dirname, '..', 'site', 'tl-test.html'), 'utf8');
-  assert.ok(p.includes('liveAlign2') && p.includes('id="dbg"') && p.includes('aria-label="السورة"'));
+  assert.ok(p.includes('liveAlign2') && p.includes("id: 'dbg'") && p.includes("'aria-label': 'السورة'"));
 });
