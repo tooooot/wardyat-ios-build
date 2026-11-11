@@ -96,6 +96,14 @@ function pasteInvite() {   // «وصلتني دعوة»: الصق الرابط �
       el('button', { class: 'btn gold', onclick: async () => { try { use(await navigator.clipboard.readText()); } catch (_) { msg.textContent = 'لم أستطع القراءة من الحافظة. ألصق الرابط في الحقل.'; } } }, 'ألصق من الحافظة'),
       inp, el('button', { class: 'btn', onclick: () => use(inp.value) }, 'متابعة'), msg, el('button', { class: 'link', onclick: chooser }, 'رجوع'))));
 }
+async function clipboardInvite() {   // أول تشغيل بلا رابط: إن كانت الحافظة فيها رابط دعوة ثبات نستعمله (/i/ ابن، /r/ أب/أم)
+  if (!window.NATIVE || ls.get('ayah_clip_done')) return false;
+  ls.set('ayah_clip_done', '1');
+  let txt = ''; try { txt = await navigator.clipboard.readText(); } catch (_) { return false; }
+  const m = /\/([ir])\/([\w-]+)/.exec(String(txt || '')); if (!m || !/thabat\.wardyat\.net/.test(txt)) return false;
+  if (m[1] === 'i') { ls.set('ayah_invite', m[2]); ls.set('ayah_kind', 'student'); } else { ls.set('ayah_join', m[2]); }
+  boot(); return true;
+}
 async function deferredInvite() {   // أول تشغيل داخل التطبيق: هل زار هذا الجهاز صفحة دعوة قبل دقائق؟
   if (!window.NATIVE || ls.get('ayah_dl_done')) return false;
   ls.set('ayah_dl_done', '1');
@@ -670,6 +678,7 @@ async function boot() {
     if (inv) { try { return signin(await api('v2/invites/' + inv)); } catch (_) { ls.del('ayah_invite'); return inviteProblem('الدعوة غير صالحة', 'قد تكون أُلغيت أو استُخدمت. اطلب من أبيك دعوة جديدة.'); } }
     if (ls.get('ayah_join')) { ls.set('ayah_want', 'guardian'); return signin(null, 'guardian'); }
     if (await deferredInvite()) return;
+    if (await clipboardInvite()) return;   // جاء من رابط دعوة نُسخ للحافظة (صفحة الدعوة تنسخه عند «حمّل»): لا نسأله «من أنت؟»
     if (ls.get('ayah_kind') === 'student') return signin(null, 'student');   // جهاز ابن معروف: دخول مباشر بلا سؤال الدور
     return chooser();
   }
