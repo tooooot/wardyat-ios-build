@@ -1,0 +1,17 @@
+name: ثبات — قياس دقة توقيت الكلمات
+on:
+  workflow_dispatch:
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/thabat-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install faster-whisper
+      - run: python3 tests/align_check.py

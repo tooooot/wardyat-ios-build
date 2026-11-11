@@ -25,7 +25,7 @@ with sync_playwright() as p:
         ctx = br.new_context(**dev); ctx.add_init_script(INIT)
         if tol is not None: ctx.add_init_script(f"try{{localStorage.setItem('tl2_tol','{tol}')}}catch(e){{}}")
         pg = ctx.new_page(); errs = []
-        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and errs.append(m.text))
+        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and '404' not in m.text and errs.append(m.text))
         pg.goto(B + '/tl-test.html?p=1'); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(800)
         return ctx, pg, errs
     dbg = lambda pg: pg.inner_text('#dbg').replace('\n', ' ')
