@@ -21,7 +21,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install faster-whisper
+      - run: |
+          for i in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && break; sleep 8; done
+          pip install faster-whisper
       - run: LIMIT=${{ github.event.inputs.limit }} SHARD=${{ matrix.shard }} SHARDS=20 python3 tests/align_ea.py
       - uses: actions/upload-artifact@v4
         with:
