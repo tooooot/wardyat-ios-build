@@ -65,7 +65,7 @@ with sync_playwright() as p:
     rec('خطأ حقيقي يُعلَن ويتوقف الميكروفون', pg.locator('.mw.err').count() == 1 and 'live' not in (pg.get_attribute('.micb', 'class') or ''), dbg(pg)); ctx.close()
     # 6) اختيار السورة ينقل الصفحة، وتبديل النمط يُحفظ
     ctx, pg, errs = fresh(); pg.select_option('select', label='2. البقرة'); pg.wait_for_timeout(2500)
-    rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md') == 'صارم'); ctx.close()
+    rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md:has-text("متسامح")'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md:has-text("صارم")') == 'صارم'); ctx.close()
     # 7) الانسيابية: أوضاع التتبع الثلاثة بسرعة 3 كلمات/ث والمتعرّف يؤكّد كل نصف ثانية: مجموع الملء يتزايد بلا قفزات
     for mode in ('bar', 'wash', 'focus'):
         ctx, pg, errs = fresh(); pg.evaluate(f"localStorage.setItem('tl2_mode','{mode}')"); pg.reload(); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(900)
@@ -80,7 +80,7 @@ with sync_playwright() as p:
           let mono = true, mx = 0; for (let i = 1; i < out.length; i++) { if (out[i] < out[i - 1] - 0.6) mono = false; mx = Math.max(mx, out[i] - out[i - 1]); }
           return { mono, maxStep: mx, final: out[out.length - 1], tot, frames: out.length, curs: document.querySelectorAll('.fl.cur').length };
         }""", FAT)
-        rec(f'انسيابية وضع {mode}', r['mono'] and r['maxStep'] < 22 and r['final'] > 0.85 * r['tot'], json.dumps(r)); pg.screenshot(path=os.path.join(OUT, f'7_{mode}.png')); ctx.close()
+        rec(f'انسيابية وضع {mode}', r['mono'] and r['maxStep'] < 22 and r['final'] > 0.7 * r['tot'], json.dumps(r)); pg.screenshot(path=os.path.join(OUT, f'7_{mode}.png')); ctx.close()
     ctx, pg, errs = fresh(); t0 = pg.inner_text('.tl-bot'); pg.click('text=التتبع'); pg.wait_for_timeout(200); rec('زر وضع التتبع يبدّل ويحفظ', pg.evaluate("localStorage.getItem('tl2_mode')") in ('bar','word','focus','wash') and 'التتبع' in pg.inner_text('.tl-bot'), pg.inner_text('.tl-bot')[:60]); ctx.close()
     br.close()
 srv.terminate()

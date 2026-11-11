@@ -136,16 +136,18 @@ async function tilawa(page) {
       document.querySelector('.tl-pg') && host.classList.toggle('on', L.on);
       if (MODE === 'word') return;
       for (const g of L.lines) {
-        const lr = g.ln.getBoundingClientRect();
+        const lr = g.ln.getBoundingClientRect(), fe = L.E[g.a].s, le = L.E[g.b].s; if (!fe || !le) continue;
+        const fr = fe.getBoundingClientRect(), lf = le.getBoundingClientRect();   // الملء من أول كلمة في السطر (لا من حافة السطر: الأسطر المركّزة)
+        g.fl.style.right = (lr.right - fr.right).toFixed(1) + 'px';
         let w = 0, cur = false;
-        if (d >= g.b + 1) w = lr.width;
+        if (d >= g.b + 1) w = fr.right - lf.left;
         else if (d > g.a) {
           const i = Math.min(g.b, Math.floor(d)), sp = L.E[i] && L.E[i].s;
-          if (sp) { const r = sp.getBoundingClientRect(); w = Math.max(0, lr.right - (r.right - (d - i) * r.width)); }
+          if (sp) { const r = sp.getBoundingClientRect(); w = Math.max(0, fr.right - (r.right - (d - i) * r.width)); }
           cur = true;
         }
         g.fl.style.width = w.toFixed(1) + 'px'; g.fl.classList.toggle('cur', cur);
-        if (MODE === 'focus') g.ln.classList.toggle('curline', cur || (d <= g.a && d > g.a - 0.01));
+        if (MODE === 'focus') g.ln.classList.toggle('curline', cur);
       }
       if (MODE === 'focus' && !host.querySelector('.curline')) { const g = L.lines.find(x => d < x.a) || L.lines[L.lines.length - 1]; g && g.ln.classList.add('curline'); }
     };

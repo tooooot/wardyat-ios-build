@@ -1,0 +1,29 @@
+name: ثبات — إعادة محاذاة كل التوقيتات
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'حد آيات لكل شريحة (0 = الكل)'
+        default: '0'
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    defaults:
+      run:
+        working-directory: apps/thabat-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install faster-whisper
+      - run: LIMIT=${{ github.event.inputs.limit }} SHARD=${{ matrix.shard }} SHARDS=20 python3 tests/align_all.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: align-${{ matrix.shard }}
+          path: apps/thabat-server/out/align_shard_${{ matrix.shard }}.json
