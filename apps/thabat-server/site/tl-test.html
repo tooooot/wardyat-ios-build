@@ -33,7 +33,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const LS = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
 const AR = n => String(n);
 let TOL = LS.get('tl2_tol') === '0' ? 0 : 1, TL_RZ = null;
-const D = { res: 0, words: 0, restarts: 0, gapMax: 0, ends: 0, err: '', last: [], soft: 0, errs: 0 };
+const D = { st: 0, aud: 0, sp: 0, res: 0, words: 0, restarts: 0, gapMax: 0, ends: 0, err: '', last: [], soft: 0, errs: 0 };
 async function tilawa(page) {
   page = Math.max(1, Math.min(604, +page || +LS.get('tl2_page') || 1)); LS.set('tl2_page', page);
   const [loc, chs] = await Promise.all([fetch('/data/loc.json').then(r => r.json()), fetch('/data/chapters.json').then(r => r.json())]);
@@ -60,7 +60,7 @@ async function tilawa(page) {
   const total = () => (L.E || []).filter(x => !x.v).length;
   function paint() {
     const heard = D.last.slice(-8).join(' ');
-    dbg.innerHTML = `${L.on ? '🔴 <b>يستمع</b>' : '⚪ متوقف'} · نتائج المتعرّف <b>${D.res}</b> · كلمات مسموعة <b>${D.words}</b> · أُنجز <b>${L.E ? L.E.slice(0, L.st.pos).filter(x => !x.v).length : 0}/${total() || '؟'}</b> · أُكمل افتراضاً <b>${D.soft}</b> · إعادة تشغيل <b>${D.restarts}</b> (أطول فجوة <b>${D.gapMax}</b>ms) · أخطاء <b>${D.errs}</b>${D.err ? ' · ⚠ ' + D.err : ''}<br>سمعتُ: ${heard || '—'}`;
+    dbg.innerHTML = `${L.on ? '🔴 <b>يستمع</b>' : '⚪ متوقف'} · بدأ <b>${D.st}</b> · التقط صوتاً <b>${D.aud}</b> · كلام <b>${D.sp}</b> · نتائج المتعرّف <b>${D.res}</b> · كلمات مسموعة <b>${D.words}</b> · أُنجز <b>${L.E ? L.E.slice(0, L.st.pos).filter(x => !x.v).length : 0}/${total() || '؟'}</b> · أُكمل افتراضاً <b>${D.soft}</b> · إعادة تشغيل <b>${D.restarts}</b> (أطول فجوة <b>${D.gapMax}</b>ms) · أخطاء <b>${D.errs}</b>${D.err ? ' · ⚠ ' + D.err : ''}<br>سمعتُ: ${heard || '—'}`;
   }
   const mark = () => { host.querySelectorAll('.mw.cur2').forEach(x => x.classList.remove('cur2')); const n = L.E && L.E.slice(L.st.pos).find(x => x.s); if (n && L.err === null) n.s.classList.add('cur2'); };
   async function build() {
@@ -92,17 +92,18 @@ async function tilawa(page) {
     setTimeout(() => { w.classList.remove('err'); L.st.pos = L.err + 1; L.st.used = 0; L.st.bad = 0; L.err = null; L.fixing = false; say.textContent = 'اقرأ، أنا أسمعك'; startListen(); }, 1600);
   });
   async function startListen() {
-    if (!SR || L.on) return; if (!(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
+    if (!SR || L.on) return; if (!L.E && !(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
     L.on = true; L.st.used = 0; L.st.bad = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark(); paint();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onstart = () => { D.st++; paint(); }; rec.onaudiostart = () => { D.aud++; paint(); }; rec.onspeechstart = () => { D.sp++; paint(); };
     rec.onresult = ev => { if (L.rec !== rec) return; D.res++; feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
-    rec.onerror = ev => { D.err = ev.error || 'error'; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; } paint(); };
+    rec.onerror = ev => { D.err = ev.error || 'error'; const M = { 'no-speech': 'لم أسمع صوتاً: قرّب الجوال وارفع صوتك', network: 'المتعرّف يحتاج إنترنت', 'service-not-allowed': 'الجهاز يمنع التعرّف الصوتي في هذا المتصفح', aborted: '' }; if (M[ev.error]) say.textContent = M[ev.error]; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; } paint(); };
     rec.onend = () => { if (L.rec !== rec) return; L.rec = null; D.ends++; L.tEnd = Date.now(); if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(again, 30); } paint(); };   // يُعاد التشغيل فوراً تقريباً
     try { rec.start(); } catch (e) { D.err = 'start:' + (e.name || ''); L.on = false; mic.classList.remove('live'); L.rec = null; paint(); }
   }
   const again = () => { if (!L.on) return; const g = Date.now() - L.tEnd; D.restarts++; D.gapMax = Math.max(D.gapMax, g); L.on = false; startListen(); };
   function stopListen() { L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); if (L.err === null) say.textContent = 'اضغط الميكروفون ثم اقرأ'; paint(); }
-  paint();
+  paint(); build();   // تحميل نص الصفحة مسبقاً ليبدأ الميكروفون فور اللمس
 }
 tilawa(new URLSearchParams(location.search).get('p'));
 </script>
