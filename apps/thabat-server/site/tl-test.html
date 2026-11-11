@@ -74,8 +74,8 @@ async function tilawa(page) {
   try { c = await Mushaf.render(host, key, { fit: true, page }); c.setHidden(() => false); host.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f')); } catch (_) { say.textContent = 'تعذّر عرض الصفحة'; return; }
   clearTimeout(TL_RZ); window.onresize = () => { clearTimeout(TL_RZ); TL_RZ = setTimeout(() => { if (!L.on && L.err === null) tilawa(page); }, 350); };
   try {
-    const [pa, p1] = await Promise.all([fetch('/data/plan_all.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('/data/plan.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
-    Touch.attach(host, Object.assign({}, pa, p1), {});
+    const [pa, p1, p2] = await Promise.all([fetch('/data/plan_all.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('/data/plan.json').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('/data/plan_ab2.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+    Touch.attach(host, Object.assign({}, pa, p1, p2), {});   // plan_ab2: صوت الآية الأصلي بمحاذاة كلمة بكلمة من الصوت نفسه (يغلب القديم)
   } catch (_) {}
 
   const total = () => (L.E || []).filter(x => !x.v).length;

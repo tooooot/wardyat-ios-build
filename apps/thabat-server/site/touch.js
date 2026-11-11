@@ -5,7 +5,7 @@ const Touch = (() => {
   const AC = window.AudioContext || window.webkitAudioContext;
   let ctx = null, node = null, plan = {}, fast = true, tm = null, ev = () => {};
   // الآيات خارج الحفظ ليس لها صوت بطيء: تُقرأ بالسريع دائماً
-  const isF = k => fast || !((plan[k] || {}).ss), buf = {}, url = k => (isF(k) ? '/audio-ab/' : '/audio/') + k + '.mp3', tag = k => (isF(k) ? 'f' : 's') + k;
+  const isF = k => fast || !((plan[k] || {}).ss), buf = {}, url = k => (isF(k) ? ((plan[k] || {}).ab2 ? '/audio-ab2/' : '/audio-ab/') : '/audio/') + k + '.mp3', tag = k => (isF(k) ? 'f' : 's') + k;
   function ensure() { if (!ctx && AC) { try { ctx = new AC(); } catch (_) {} } if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
   function load(k) {
     const t = tag(k); if (buf[t]) return buf[t];
