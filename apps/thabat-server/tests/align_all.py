@@ -28,19 +28,23 @@ for n, k in enumerate(keys):
         if b is None: out[k] = {'used': 'q', 'why': 'download'}; continue
         f = f'/tmp/a.mp3'; open(f, 'wb').write(b)
         segs, _ = M.transcribe(f, language='ar', word_timestamps=True, beam_size=1, condition_on_previous_text=False, vad_filter=False)
-        hw = [(norm(w.word), w.start) for s in segs for w in s.words if norm(w.word)]
-        sm = difflib.SequenceMatcher(None, ew, [h[0] for h in hw], autojunk=False); A = {}
-        blocks = sm.get_matching_blocks()
-        for a, bb, ln in blocks:
-            for j in range(ln): A[a + j] = hw[bb + j][1]
-        # فجوات بعدد متساوٍ بين مرساتين: نزاوج واحداً بواحد
-        for (a1, b1, l1), (a2, b2, _) in zip(blocks, blocks[1:]):
-            ga, gb = a2 - (a1 + l1), b2 - (b1 + l1)
-            if ga == gb and ga > 0:
-                for j in range(ga): A[a1 + l1 + j] = hw[b1 + l1 + j][1]
+        hw = [(norm(w.word), w.start, w.end) for sg in segs for w in sg.words if norm(w.word)]
+        # محاذاة على مستوى الحروف (إملاء المصحف المبسّط يخالف إملاء Whisper: «بايتي» مقابل «بآياتي»)، ثم توقيت الكلمة من توقيت حروفها المتطابقة
+        Es = ''.join(ew); Ei = [wi for wi, w in enumerate(ew) for _ in w]; Eo = [j for w in ew for j in range(len(w))]
+        Hs = ''.join(h[0] for h in hw); Hj = [hj for hj, h in enumerate(hw) for _ in h[0]]; Ho = [j for h in hw for j in range(len(h[0]))]
+        A = {}
+        if Hs:
+            cr = max(0.03, (hw[-1][2] - hw[0][1]) / max(1, len(Hs)))   # ثانية للحرف
+            sm = difflib.SequenceMatcher(None, Es, Hs, autojunk=False); cand = {}
+            for a0, b0, ln in sm.get_matching_blocks():
+                for j in range(ln):
+                    hj = Hj[b0 + j]; h = hw[hj]; t = h[1] + (Ho[b0 + j] / max(1, len(h[0]))) * (h[2] - h[1]); wi = Ei[a0 + j]
+                    cand.setdefault(wi, []).append((t - Eo[a0 + j] * cr, 1))
+            for wi, c in cand.items():
+                if len(c) >= max(1, 0.5 * len(ew[wi])): ts = sorted(x[0] for x in c); A[wi] = max(0, ts[len(ts) // 2])
         d = [A[i] - q[i] for i in A]; ad = sorted(abs(x) for x in d)
         med = ad[len(ad) // 2] if ad else None; big = sum(1 for x in ad if x > 0.6)
-        rec = {'m': len(A), 'n': len(ew), 'med': round(med, 2) if med is not None else None, 'big': big}
+        rec = {'heard': ' '.join(h[0] for h in hw)[:90], 'm': len(A), 'n': len(ew), 'med': round(med, 2) if med is not None else None, 'big': big}
         if len(A) < max(2, 0.35 * len(ew)): rec.update(used='q', why='weak'); out[k] = rec; continue
         if med <= 0.35 and big <= max(1, 0.15 * len(A)): rec.update(used='q', why='agree'); out[k] = rec; continue
         # إعادة بناء من مراسي Whisper (ترتيب متزايد: نُسقط ما يخالف الرتابة)
