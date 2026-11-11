@@ -19,7 +19,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: |
+          pip install playwright
+          for i in 1 2 3; do sudo apt-get update -qq; python -m playwright install --with-deps chromium && break; sleep 10; done
       - run: python3 tests/tl2_e2e.py
       - if: always()
         uses: actions/upload-artifact@v4
