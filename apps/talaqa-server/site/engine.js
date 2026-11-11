@@ -136,6 +136,39 @@
     return { feed, skip, tick, help, finish, state, get frontier() { return frontier; }, get n() { return n; } };
   }
 
+  // قراءة موجَّهة تسلسلية بلا زر «انتهيت»: تُضيء كلمة واحدة، ولا ينتقل الطفل للتالية إلا بعد زمن معقول لقراءتها (يزيد بطول الكلمة)،
+  // فلا يستطيع القفز فوق النص. نحفظ زمن كل كلمة ونعدّ التعثّر (زمن طويل) ونعرض المساعدة تلقائياً. تنتهي القراءة تلقائياً عند آخر كلمة.
+  function createGuided(expectedRaw, opts = {}) {
+    const raw = expectedRaw.slice(), n = raw.length, helpAfter = (opts.helpAfter || 5) * 1000, t0 = opts.now || 0;
+    const lens = raw.map(w => Math.max(1, norm(w).replace(/\s/g, '').length));
+    const minMs = i => Math.min(2500, 500 + 130 * lens[i]);        // أقل زمن معقول لقراءة الكلمة (يتناسب مع عدد حروفها)
+    let frontier = 0, lastAdv = t0, helpShown = -1;
+    const at = new Array(n).fill(null), helped = new Array(n).fill(false);
+    function tap(now) {
+      if (frontier >= n) return { ok: false, done: true, wait: 0 };
+      const wait = minMs(frontier) - (now - lastAdv);
+      if (wait > 0) return { ok: false, done: false, wait };      // لمسة مبكرة: لا تُحتسب
+      at[frontier] = now; frontier++; lastAdv = now; helpShown = -1;
+      return { ok: true, done: frontier >= n, wait: 0 };
+    }
+    function tick(now) { if (frontier >= n) return null; return (now - lastAdv >= helpAfter && helpShown !== frontier) ? frontier : null; }
+    function help(i) { helped[i] = true; helpShown = i; }         // لا نعيد العدّاد: يُحسب زمن التعثّر كاملاً
+    function finish(now) {
+      const gaps = []; let prev = t0;
+      for (let i = 0; i < n; i++) { if (at[i] != null) { gaps.push(at[i] - prev); prev = at[i]; } }
+      const med = gaps.length ? gaps.slice().sort((a, b) => a - b)[gaps.length >> 1] : 0, thr = Math.max(3000, med * 2.5);
+      const w = [], g = []; prev = t0;
+      for (let i = 0; i < n; i++) {
+        let code = OK, gap = 0;
+        if (at[i] != null) { gap = at[i] - prev; prev = at[i]; if (gap > thr) code |= HES; } else code = SKIP;
+        if (helped[i]) code |= HELP;
+        w.push(code); g.push(Math.min(600, Math.round(Math.max(0, gap) / 100)));
+      }
+      return { w, g, subs: [], secs: Math.max(1, Math.round((now - t0) / 1000)) };
+    }
+    return { tap, tick, help, finish, minMs, get frontier() { return frontier; }, get n() { return n; } };
+  }
+
   // ملخص رقمي لقراءة واحدة من مصفوفة الرموز
   function summarize(w, secs) {
     const n = w.length; let ok = 0, trouble = 0, skipped = 0, subs = 0, hes = 0, help = 0;
@@ -223,6 +256,6 @@
     return out.length <= 2 ? out : [];
   }
 
-  const api = { setEnSyl, isEn, syllabifyEn, norm, lev, sim, isMatch, align, joinResults, createTracker, summarize, syllabify, features, confusion, OK, SUB, SKIP, HES, HELP };
+  const api = { setEnSyl, isEn, syllabifyEn, norm, lev, sim, isMatch, align, joinResults, createTracker, createGuided, summarize, syllabify, features, confusion, OK, SUB, SKIP, HES, HELP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);

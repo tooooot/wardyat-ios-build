@@ -27,6 +27,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="thabat.wardyat.net" android:pathPrefix="/i/" />
+                <data android:scheme="https" android:host="thabat.wardyat.net" android:pathPrefix="/r/" />
                 <data android:scheme="https" android:host="ayah.wardyat.net" android:pathPrefix="/i/" />
             </intent-filter>
             <intent-filter>

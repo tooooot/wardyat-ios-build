@@ -22,14 +22,20 @@ const add=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // ───── جلسة: تحقق وتلخيص ─────
+const stallOf=(r,n)=>Number.isInteger(r.stall)&&r.stall>=0&&r.stall<n?{stall:r.stall}:{};   // الكلمة التي توقف عندها الولد توقفاً طويلاً فأُنهيت الجلسة
 function cleanRun(r,n){const secs=clamp(Math.round(+r.secs||0),1,1800);
  if(r.mode==='live'&&Array.isArray(r.w)&&r.w.length===n){
   const w=r.w.map(x=>clamp(x|0,0,15)),g=(Array.isArray(r.g)?r.g:[]).slice(0,n).map(x=>clamp(x|0,0,600));
   const subs=(Array.isArray(r.subs)?r.subs:[]).slice(0,12).filter(s=>Array.isArray(s)&&s[0]>=0&&s[0]<n).map(s=>[s[0]|0,String(s[1]||'').slice(0,30)]);
-  return{mode:'live',secs,w,g,subs,helps:clamp(+r.helps|0,0,99)}}
+  return{mode:'live',secs,w,g,subs,helps:clamp(+r.helps|0,0,99),...stallOf(r,n)}}
+ if(r.mode==='guided'&&Array.isArray(r.w)&&r.w.length===n){   // قراءة موجَّهة تسلسلية (بلا تفريغ صوتي): زمن كل كلمة محفوظ
+  const w=r.w.map(x=>clamp(x|0,0,15)),g=(Array.isArray(r.g)?r.g:[]).slice(0,n).map(x=>clamp(x|0,0,600));
+  return{mode:'guided',secs,w,g,subs:[],helps:clamp(+r.helps|0,0,99),...stallOf(r,n)}}
  const errs=[...new Set((r.errs||[]).map(Number).filter(i=>i>=0&&i<n))];
  const w=new Array(n).fill(0);errs.forEach(i=>w[i]=1);return{mode:'manual',secs,w,errs}}
 const sumOf=run=>E.summarize(run.w,run.secs);
+// قراءة موجَّهة صحيحة: مرّ على كل الكلمات وبزمن لا يقل عن الحد المعقول (≈0.55ث للكلمة) فلا تقفز
+const guidedOk=(r,n)=>r.mode==='guided'&&r.w.every(c=>(c&3)===0)&&r.secs>=Math.ceil(n*0.55);
 function streak(k){const days=new Set(k.log.filter(s=>s.kind!=='invalid').map(s=>s.date));let d=today(),n=0;if(!days.has(d))d=add(d,-1);while(days.has(d)){n++;d=add(d,-1)}return n}
 
 // ───── المستوى التلقائي: يضعه التطبيق، والأب يستطيع التعديل أو القفل ─────
@@ -50,7 +56,7 @@ const ZL={digraph:'الحروف المركّبة (th, sh, ch…)',vowelteam:'ت�
 function analytics(k){const L=k.log.filter(s=>s.runs&&s.runs.length&&s.sum).slice(-30);
  let tot=0,tr=0;const F={},W={},CF={};let live=0,manual=0,hes=0,help=0;
  for(const s of L){const it=ITEMS[s.pid];if(!it)continue;const ws=it.x.split(' ');
-  for(const r of s.runs){if(r.mode!=='live'){manual++;continue}live++;
+  for(const r of s.runs){if(r.mode!=='live'&&r.mode!=='guided'){manual++;continue}live++;
    r.w.forEach((c,i)=>{const t=(c&3)!==0||(c&12)!==0;tot++;if(t)tr++;if(c&4)hes++;if(c&8)help++;
     const wd=ws[i]||'';for(const f of E.features(wd)){const o=F[f]||(F[f]={n:0,t:0});o.n++;if(t)o.t++}
     if(t){const nw=E.norm(wd);if(nw.length>1){const o=W[nw]||(W[nw]={w:wd,c:0});o.c++}}});
@@ -88,8 +94,14 @@ const RECS=path.join(DATA,'recs');fs.mkdirSync(RECS,{recursive:true});db.recs=db
 const arN=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 function statsText(k,ss){const last=ss[ss.length-1];if(!last)return '';const a=analytics(k),sm=last.sum,trouble=Math.round(sm.trouble/100*sm.n);
  let t=`المستوى ${arN(k.level)} · ${arN(sm.wcpm)} كلمة/د · ${trouble?arN(trouble)+' تعثّرات':'بلا تعثّر'}`;
- if(a.zones&&a.zones.length)t+=' · '+a.zones[0].label;return t.slice(0,160)}
-function thabatBody(k){const t=today(),ss=k.log.filter(s=>s.date===t&&s.kind==='normal');if(!ss.length)return null;
+ if(a.zones&&a.zones.length)t+=' · '+a.zones[0].label;if(last.stop)t+=' · '+stopText(last);return t.slice(0,160)}
+const stopText=s=>s.stop?`وقف عند «${s.stop.w}» (${arN(s.stop.i+1)} من ${arN(s.stop.n)})`:'';
+function thabatBody(k){const t=today(),all=k.log.filter(s=>s.date===t),ss=all.filter(s=>s.kind==='normal'),hb=langOf(k)==='en'?'read_en':'read';
+ if(!ss.length){   // لا جلسة محتسبة اليوم: إن وُجدت محاولة لم تُحتسب نُبلغ الأب بموضع التوقف (غير مؤكَّدة: لا نقاط، واليوم لا يُعدّ منجزاً)
+  const bad=all.filter(s=>s.kind==='invalid');if(!bad.length)return null;const l=bad[bad.length-1];
+  const recs0=db.recs.filter(r=>r.kid===k.id&&r.day===t).sort((a,b)=>b.t-a.t).slice(0,10).map(r=>({id:r.id,secs:r.secs,label:r.label,t:r.t}));
+  const b0={kidId:k.thabat,habit:hb,date:t,units:0,secs:Math.min(3600,l.runs.reduce((a,r)=>a+r.secs,0)),confirmed:false,stats:{text:l.stop?'لم تكتمل: '+stopText(l):'لم تُحتسب: لم تُسمَع قراءة كافية'}};
+  if(recs0.length)b0.recs=recs0;return JSON.stringify(b0)}
  const units=ss.reduce((a,s)=>a+(ITEMS[s.pid]?ITEMS[s.pid].n:0),0),secs=Math.min(3600,ss.reduce((a,s)=>a+s.runs.reduce((b,r)=>b+r.secs,0),0));
  const recs=db.recs.filter(r=>r.kid===k.id&&r.day===t).sort((a,b)=>b.t-a.t).slice(0,10).map(r=>({id:r.id,secs:r.secs,label:r.label,t:r.t}));
  const last=ss[ss.length-1],stats={text:statsText(k,ss),level:k.level,wcpm:last.sum.wcpm,acc:last.sum.acc};
@@ -141,10 +153,11 @@ http.createServer(async(req,res)=>{try{if(cors(req,res))return;
   const k=kidOf(m[1]);if(!k)return J(res,{error:'nf'},404);const b=await body(req),it=ITEMS[b.pid];
   if(!it||it.track!==k.track||it.lang!==langOf(k))return J(res,{error:'pid'},400);
   const runs=(Array.isArray(b.runs)?b.runs:[]).slice(0,3).map(r=>cleanRun(r,it.n));if(!runs.length)return J(res,{error:'runs'},400);
-  const sum=sumOf(runs[runs.length-1]),kind=b.kind==='placement'?'placement':(sum.acc>=60&&(runs[runs.length-1].mode==='live'||!k.thabat)?'normal':'invalid');   // تخطٍّ متواصل أو لا قراءة فعلية ⇒ لا تُحتسب
+  const sum=sumOf(runs[runs.length-1]),kind=b.kind==='placement'?'placement':(sum.acc>=60&&(runs[runs.length-1].mode==='live'||(runs[runs.length-1].mode==='guided'&&guidedOk(runs[runs.length-1],it.n))||!k.thabat)?'normal':'invalid');   // تخطٍّ متواصل أو لا قراءة فعلية ⇒ لا تُحتسب
   const wm=b.warm&&+b.warm.n?{ok:Math.min(+b.warm.ok||0,+b.warm.n),n:+b.warm.n}:null,q=b.q&&+b.q.n?{ok:Math.min(+b.q.ok||0,+b.q.n),n:+b.q.n}:null;
-  k.log.push({date:today(),ts:Date.now(),pid:it.id,kind,pl:it.l,lvl:k.level,runs,sum,warm:wm,q});if(k.log.length>1500)k.log.shift();
-  const ch=kind==='normal'?levelAfter(k):null;save();if(kind==='normal'&&k.thabat)thabatSend(k);
+  const lr=runs[runs.length-1],stop=lr.stall!=null?{i:lr.stall,w:it.x.split(' ')[lr.stall],n:it.n}:undefined;
+  k.log.push({date:today(),ts:Date.now(),pid:it.id,kind,pl:it.l,lvl:k.level,runs,sum,warm:wm,q,...(stop?{stop}:{})});if(k.log.length>1500)k.log.shift();
+  const ch=kind==='normal'?levelAfter(k):null;save();if(kind!=='placement'&&k.thabat)thabatSend(k);
   return J(res,{ok:1,invalid:kind==='invalid'?1:0,sums:runs.map(sumOf),level:k.level,levelChange:ch,streak:streak(k)})}
  if(req.method==='POST'&&(m=p.match(/^\/api\/kid\/([\w-]+)\/placement$/))){const k=kidOf(m[1]);if(!k)return J(res,{error:'nf'},404);
   const ch=finishPlacement(k);k.placed=true;save();return J(res,{ok:1,level:k.level,change:ch})}
@@ -172,7 +185,7 @@ http.createServer(async(req,res)=>{try{if(cors(req,res))return;
  if((m=p.match(/^\/api\/p\/([\w-]+)(?:\/(.*))?$/))){
   if(m[1]!==db.parent)return J(res,{error:'no'},403);const rest=m[2]||'';let mm;
   if(req.method==='GET'&&rest==='errors')return J(res,errReport(+u.searchParams.get('days')||14));
-  if(req.method==='GET'&&!rest)return J(res,{kids:Object.values(db.kids).filter(k=>!k.thabat).map(k=>({...summary(k),an:analytics(k),log:k.log.slice(-40).map(s=>({date:s.date,pid:s.pid,kind:s.kind,lvl:s.lvl,sum:s.sum,q:s.q,mode:s.runs[s.runs.length-1].mode}))})),total:{ar:Object.fromEntries(Object.entries(C.kids).map(([k,v])=>[k,v.length])),en:Object.fromEntries(Object.entries(CEN.kids).map(([k,v])=>[k,v.length]))},integration:ORIGIN+'/api/v1/i/'+db.ik,thabatActive:!!HSECRET});
+  if(req.method==='GET'&&!rest)return J(res,{kids:Object.values(db.kids).filter(k=>!k.thabat).map(k=>({...summary(k),an:analytics(k),log:k.log.slice(-40).map(s=>({date:s.date,pid:s.pid,kind:s.kind,lvl:s.lvl,sum:s.sum,q:s.q,mode:s.runs[s.runs.length-1].mode,stop:s.stop}))})),total:{ar:Object.fromEntries(Object.entries(C.kids).map(([k,v])=>[k,v.length])),en:Object.fromEntries(Object.entries(CEN.kids).map(([k,v])=>[k,v.length]))},integration:ORIGIN+'/api/v1/i/'+db.ik,thabatActive:!!HSECRET});
   if(req.method==='POST'&&rest==='kids'){const b=await body(req),name=String(b.name||'').trim().slice(0,20),age=clamp(+b.age||9,5,18);if(!name)return J(res,{error:'name'},400);
    if(Object.keys(db.kids).length>=12)return J(res,{error:'max'},400);const id='k'+rid(5),k=DEF(id,name,trackOf(age),b.lang);k.age=age;db.kids[id]=k;save();return J(res,summary(k))}
   if(req.method==='PUT'&&(mm=rest.match(/^kid\/([\w-]+)$/))){const k=kidOf(mm[1]);if(!k)return J(res,{error:'nf'},404);const b=await body(req);

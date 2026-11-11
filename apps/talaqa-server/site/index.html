@@ -52,10 +52,6 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .read .w.cur{background:var(--hl)}
 .read .w.got{background:rgba(46,158,91,.12)}
 .read .w.next{box-shadow:0 4px 0 var(--acc);background:var(--accsoft)}
-.read.live .w.next{background:var(--hl);color:#000;border-radius:12px;box-shadow:0 0 0 3px var(--acc),0 6px 18px rgba(232,121,27,.45);animation:wpulse 1.1s ease-in-out infinite}
-@keyframes wpulse{50%{box-shadow:0 0 0 7px rgba(232,121,27,.3),0 6px 18px rgba(232,121,27,.25)}}
-.read.live .w.got{background:none;color:var(--ok);opacity:.6}
-#bt.hid{display:none}
 .read.mark .w{cursor:pointer}
 .read.mark .w.err{background:#FFD5D1;text-decoration:underline wavy var(--bad);text-underline-offset:8px}
 .ruler{position:absolute;left:0;right:0;height:1px;background:rgba(255,226,122,.45);border-top:2px solid rgba(232,121,27,.5);border-bottom:2px solid rgba(232,121,27,.5);pointer-events:none;display:none;z-index:2;transition:top .2s}
@@ -96,16 +92,17 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .chips button.on{border-color:var(--acc);background:var(--accsoft)}
 .note{background:var(--accsoft);border-radius:16px;padding:10px 16px;font-size:18px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#bt.hid{display:none}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<script src="/engine.js?v=20261109a"></script>
+<script src="/engine.js?v=20261111a"></script>
 <script src="/speech.js"></script>
 <script>
 'use strict';
 const $=(s,r=document)=>r.querySelector(s), app=$('#app'), E=Engine;
-const m=location.pathname.match(/^\/k\/([\w-]+)/);
+const m=location.pathname.match(/\/k\/([\w-]+)/);
 let C=null,K=null,kidId=m?m[1]:null,S=null;
 const EN=()=>K&&K.lang==='en';
 const ico={
@@ -168,14 +165,14 @@ function home(){S=null;const it=nextItem(),pick=greet()[new Date().getDate()%3];
   app.innerHTML=top+`<div class="center fade"><h1 style="font-size:40px">${esc(K.name)}، ${pick}</h1>
   <div class="card" style="max-width:560px;font-size:22px;line-height:1.9">نَقْرَأُ ثَلَاثَ قِطَعٍ قَصِيرَةٍ لِنَعْرِفَ مُسْتَوَاكَ.</div>
   <button class="btn big" id="go">ابْدَأ</button></div>`;
-  $('#back').onclick=()=>{location.href=K.thabat?'https://thabat.wardyat.net/app':'/'};$('#go').onclick=()=>guide(placement);return}
+  $('#back').onclick=()=>{location.href=K.thabat?'https://thabat.wardyat.net/':'/'};$('#go').onclick=()=>guide(placement);return}
  app.innerHTML=top+`<div class="center fade"><h1 style="font-size:40px">${esc(K.name)}، ${pick}</h1>
  <div class="dots" title="آخر ٧ أيام">${dayDots()}</div>
  ${K.doneToday?`<div class="card" style="padding:18px 26px">${ico.star.replace('class="star"','class="star" style="width:56px;height:56px;animation:none"')}<div style="font-size:24px;font-weight:600">أَنْهَيْتَ تَمْرِينَ الْيَوْمِ</div><div class="hint">إِنْ أَرَدْتَ قِطْعَةً إِضَافِيَّةً فَهَذَا رَائِعْ</div></div>`:`
  `}
  <button class="btn big" id="go">${K.doneToday?'قِطْعَةٌ إِضَافِيَّة':'ابْدَأ'}</button>
  <button class="btn sec" id="pick" style="font-size:19px;min-height:52px">اخْتَرْ قِطْعَةً أُخْرَى</button></div>`;
- $('#back').onclick=()=>{location.href=K.thabat?'https://thabat.wardyat.net/app':'/'};$('#go').onclick=()=>guide(()=>start(it));$('#pick').onclick=picker}
+ $('#back').onclick=()=>{location.href=K.thabat?'https://thabat.wardyat.net/':'/'};$('#go').onclick=()=>guide(()=>start(it));$('#pick').onclick=picker}
 function picker(){const items=C.kids[K.track],done=new Set(K.done);
  app.innerHTML=`<div class="top"><button class="x" id="back">‹</button><h2 style="flex:1;text-align:center">اخْتَرْ قِطْعَةً</h2><span style="width:48px"></span></div>
  <div class="list fade">${items.map(i=>`<button data-id="${i.id}" class="${done.has(i.id)?'done':''}"><span class="lv">${i.l}</span>${esc(i.t)}<small>${done.has(i.id)?'✓ قَرَأْتَهَا':i.n+' كَلِمَة'}</small></button>`).join('')}</div>`;
@@ -233,11 +230,11 @@ const clean=w=>EN()?w.replace(/[^A-Za-z']/g,'').toLowerCase():w.replace(/[^\u062
 function readOnce(it,label,step){return new Promise(async resolve=>{
  const words=it.x.split(' '),live=Speech.supported();
  if(!live)diag('sr_unsupported',navigator.userAgent.slice(0,60));
- app.innerHTML=stepsBar(step)+`<div class="fade"><div class="lbl">${label}</div>${textHTML(it,live?'live':'')}</div>
-  <div class="dock"><div class="timer" id="tm" style="font-size:30px">٠:٠٠</div><span id="st" class="hint">${live?'':'سَيَضْغَطُ الْأَبُ عَلَى الْأَخْطَاءِ بَعْدَ الْقِرَاءَةِ'}</span><button class="btn big${live?' hid':''}" id="bt">${live?'ابْدَأ':'ابْدَأ'}</button></div>`;
+ app.innerHTML=stepsBar(step)+`<div class="fade"><div class="lbl">${label}</div>${textHTML(it)}</div>
+  <div class="dock"><div class="timer" id="tm" style="font-size:38px">٠:٠٠</div><span id="st" class="hint">${live?'':'سَيَضْغَطُ الْأَبُ عَلَى الْأَخْطَاءِ بَعْدَ الْقِرَاءَةِ'}</span><button class="btn big" id="bt">${live?'ابْدَأ':'ابْدَأ'}</button></div>`;
  const spans=[...app.querySelectorAll('.w')],at=rulerSetup(live);
  let player=null;if(live)wordPlayer(it).then(p=>{player=p});   // لا ننتظره: الزر يعمل فوراً
- let skips=0;const maxSkip=Math.max(2,Math.floor(words.length*.1));let recT=0,conflicted=false,helpTimer=0,tr=null,sp=null,rec=null,t0=0,iv=0,heard=0,helps=0,helpIdx=-1,ended=false,warned=false;
+ let recT=0,conflicted=false,helpTimer=0,tr=null,sp=null,rec=null,t0=0,iv=0,heard=0,helps=0,helpIdx=-1,ended=false,warned=false;
  const noRec=()=>{const t=+LSget('talaqaNoRec');return t&&Date.now()-t<7*864e5};
  // تسجيل قراءة الولد: يبدأ بعد أول كلمة مسموعة (التعرّف أولاً)، وإن تعارض الميكروفون نعطّل التسجيل ولا تفشل القراءة
  const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -251,13 +248,13 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
  function showHelp(i){helpIdx=i;tr.help(i,Date.now());helps++;const sy=E.syllabify(clean(words[i]));
   const h=document.createElement('div');h.className='sheet';h.id='help';
   h.innerHTML=`<div class="hint" style="font-size:18px;margin-bottom:4px">اضْغَطْ أَيَّ مَقْطَعٍ لِتَسْمَعَهُ</div><div class="syl ${EN()?'en':''}">${sy.map((x,j)=>`<span data-j="${j}">${esc(x)}</span>`).join('')}</div>
-   <div class="bar" style="margin-top:8px"><button class="btn" id="hp">${ico.play} اسْمَعْهَا مُقَطَّعَةً</button>${skips<maxSkip?'<button class="btn sec" id="hs" disabled>تَخَطَّ الْكَلِمَةَ ‹</button>':'<span class="hint" style="font-size:20px">حَاوِلْ أَنْ تَقْرَأَهَا بِصَوْتِكَ</span>'}</div>`;
+   <div class="bar" style="margin-top:8px"><button class="btn" id="hp">${ico.play} اسْمَعْهَا مُقَطَّعَةً</button></div>`;
   document.body.append(h);const sp2=[...h.querySelectorAll('.syl span')],lit=j=>sp2.forEach((x,k)=>x.classList.toggle('act',k===j));
   sp2.forEach((x,j)=>x.onclick=()=>say(async()=>{lit(j);await player.syl(i,sy,j);lit(-1)}));
   const speak=()=>say(async()=>{if(!player||!(player.has(i)||player.canSyl(sy))){diag('help_no_audio','word '+i);return}await player.syllables(i,sy,lit);if(player.has(i)||player.canSyl(sy)){await new Promise(r=>setTimeout(r,250));await player.word(i,.85,clean(words[i]))}if(player.failed){const t=h.querySelector('.hint');if(t)t.textContent='لَا يُسْمَعُ الصَّوْتُ؟ ارْفَعْ صَوْتَ الْجِهَازِ ثُمَّ اضْغَطْ «اسْمَعْهَا»'}});
   $('#hp').onclick=()=>{clearTimeout(helpTimer);speak()};
   if(K.autoHelp!==false)speak();   // أولاً يحاول الولد بنفسه 5 ثوانٍ، ثم نهجّيها له وننطقها
-  if($('#hs')){setTimeout(()=>{const b=$('#hs');if(b)b.disabled=false},6000);$('#hs').onclick=()=>{if(skips>=maxSkip||Date.now()-(window._lastSkip||0)<6000){diag('skip_spam','');return}skips++;window._lastSkip=Date.now();if(player)player.stop();tr.skip(Date.now());hideHelp();draw()}}}
+  }
  async function finish(){if(ended)return;ended=true;clearInterval(iv);const now=Date.now();try{sp.stop()}catch(_){}hideHelp();let blob=null;try{blob=rec?await rec.stop():null}catch(_){}
   if(heard>0)diag('read_ok','heard');
   if(heard===0){diag('sr_nodata','no words heard');return resolve(await manualRead(it,Math.round((now-t0)/1000),step))}
@@ -267,32 +264,26 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
   if(!t0){
    const pp=WP[it.id];pp&&pp.unlock();
    tr=E.createTracker(words,{now:Date.now(),helpAfter:K.helpDelay||4});t0=Date.now();
-   const mkSp=()=>Speech.create({lang:EN()?'en-US':'ar-SA',onText:(t,now)=>{heard++;if(heard===1)startRec();const st=tr.feed(t,now);draw();if(helpIdx>=0&&tr.frontier>helpIdx)hideHelp();if(st.done)setTimeout(finish,900)},
+   const mkSp=()=>Speech.create({lang:EN()?'en-US':'ar-SA',onText:(t,now)=>{heard++;if(heard===1)startRec();const st=tr.feed(t,now);draw();if(helpIdx>=0&&tr.frontier>helpIdx)hideHelp();if(st.done){const b=$('#bt');if(b){b.classList.remove('hid');b.textContent='انْتَهَيْت ‹'}}},
     onError:(kind,raw)=>{diag('sr_error',kind+':'+raw);if(recT&&(kind==='mic'||kind==='fail')&&Date.now()-recT<12000&&!conflicted){recConflict();sp=mkSp();try{sp.start()}catch(_){}return}cleanup();if(!ended){ended=true;$('#st').innerHTML=`<span class="note">${kind==='denied'||kind==='mic'?'لَا أَسْتَطِيعُ سَمَاعَكَ. اسْمَحْ لِلْمُتَصَفِّحِ بِاسْتِعْمَالِ الْمَيْكْرُوفُونِ ثُمَّ أَعِدْ.':'تَوَقَّفَ الِاسْتِمَاعُ.'} سَنُكْمِلُ بِطَرِيقَةٍ أُخْرَى.</span>`;setTimeout(async()=>resolve(await manualRead(it,Math.round((Date.now()-t0)/1000),step)),2200)}}});
    sp=mkSp();
    try{sp.start()}catch(e){diag('sr_start_fail',e&&e.message);ended=true;return resolve(await manualRead(it,0,step,true))}
    iv=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#tm').textContent=toAr(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));
-    const idx=tr.tick(Date.now());if(idx!=null&&helpIdx<0)showHelp(idx);if(tr.frontier>=Math.floor(tr.n*.8)){const b=$('#bt');if(b)b.classList.remove('hid')}
+    const idx=tr.tick(Date.now());if(idx!=null&&helpIdx<0)showHelp(idx);
     if(!heard&&!warned&&Date.now()-t0>10000){warned=true;$('#st').innerHTML='<span class="hint">لَمْ أَسْمَعْ شَيْئًا. اقْرَأْ بِصَوْتٍ أَعْلَى</span>'}},300);
-   $('#st').innerHTML='<span class="mic"><i></i> أَسْمَعُكَ… اقْرَأْ</span>';this.textContent='انْتَهَيْت';this.classList.add('sec');this.classList.add('hid');draw()}
-  else{const need=Math.floor(tr.n*.8),minMs=tr.n*350;if(tr.frontier<need&&Date.now()-t0<minMs){diag('early_done',tr.frontier+'/'+tr.n);$('#st').innerHTML='<span class="hint">أَكْمِلِ الْقِرَاءَةَ إِلَى آخِرِ الْقِطْعَةِ ثُمَّ اضْغَطْ</span>';return}finish()}}
- if(live){setTimeout(()=>{if(!t0&&!ended&&$('#bt'))$('#bt').click()},700);setTimeout(()=>{const b=$('#bt');if(!t0&&b)b.classList.remove('hid')},3500)}   // تبدأ القراءة تلقائياً بلا ضغط (الضغطة السابقة للولد تُفعّل الصوت والميكروفون)
+   $('#st').innerHTML='<span class="mic"><i></i> أَسْمَعُكَ… اقْرَأْ</span>';this.classList.add('ok');this.classList.add('hid');draw()}
+  else finish()}
+ if(live)setTimeout(()=>{if(!t0&&!ended&&$('#bt'))$('#bt').click()},700);   // تبدأ القراءة تلقائياً بلا ضغط (الضغطة السابقة للولد تُفعّل الصوت والميكروفون)
 })}
 // الوضع الاحتياطي: مؤقّت + يضغط الأب على الأخطاء (يُستعمل إن لم يتوفر التفريغ)
-function unheardRead(it,step){return new Promise(res=>{
- window._unheard=(window._unheard||0)+1;const last=window._unheard>=3;
- app.innerHTML=stepsBar(step)+`<div class="center fade"><h2 style="font-size:30px">${last?'لَمْ أَسْتَطِعْ سَمَاعَكَ هَذِهِ الْمَرَّةَ':'لَمْ أَسْمَعْكَ'}</h2><div class="hint" style="font-size:22px">${last?'لَنْ يُحْتَسَبَ التَّمْرِينُ. تَأَكَّدْ مِنَ الْمَيْكْرُوفُونِ ثُمَّ جَرِّبْ لَاحِقًا':'ارْفَعْ صَوْتَكَ وَاقْتَرِبْ مِنَ الْجِهَازِ'}</div><button class="btn big" id="ur">${last?'مُتَابَعَة':'أَعِدْ'}</button></div>`;
- $('#ur').onclick=async()=>{const words=it.x.split(' ');if(last){window._unheard=0;return res({run:{mode:'live',secs:1,w:words.map(()=>E.SKIP),g:[],subs:[],helps:0},blob:null,words})}res(await readOnce(it,'اقْرَأِ الْقِطْعَةَ بِصَوْتٍ عَالٍ',step))}})}
-function manualRead(it,secs,step,needTimer){if(K.thabat)return unheardRead(it,step);return new Promise(res=>{
+function manualRead(it,secs,step,needTimer){return new Promise(res=>{
  const words=it.x.split(' ');
  const mark=secs=>{const errs=new Set();
   app.innerHTML=stepsBar(step)+`<div class="fade"><p style="text-align:center;font-size:21px;margin:0 0 12px"><b>لِلْأَبِ:</b> اضْغَطْ عَلَى الْكَلِمَاتِ الَّتِي أَخْطَأَ فِيهَا <span class="hint">(${toAr(Math.round(secs))} ثَانِيَة)</span></p>${textHTML(it,'mark')}
-  </div><div class="dock"><button class="btn ok big" id="dn">اضْغَطْ مُطَوَّلًا لِلْإِنْهَاءِ <span id="ec" class="hint" style="color:#fff"></span></button></div>`;
+  </div><div class="dock"><button class="btn ok big" id="dn">تَمَّ <span id="ec" class="hint" style="color:#fff"></span></button></div>`;
   $('#quit').onclick=quit;
   app.querySelectorAll('.w').forEach(s=>s.onclick=()=>{const i=+s.dataset.i;if(errs.has(i)){errs.delete(i);s.classList.remove('err')}else{errs.add(i);s.classList.add('err')}$('#ec').textContent=errs.size?'· '+toAr(errs.size)+' أَخْطَاء':''});
-  let hold=0;const fin=()=>res({run:{mode:'manual',secs:Math.max(1,Math.round(secs)),errs:[...errs],w:words.map((_,i)=>errs.has(i)?1:0)},blob:null,words}),dn=$('#dn');
-  const down=e=>{e.preventDefault();clearTimeout(hold);dn.style.opacity='.7';hold=setTimeout(()=>{hold=0;fin()},1400)},up=()=>{clearTimeout(hold);dn.style.opacity=''};   // الأب فقط يضغط مطوّلاً؛ لمسة الولد العابرة لا تقطع
-  dn.addEventListener('pointerdown',down);['pointerup','pointerleave','pointercancel'].forEach(ev=>dn.addEventListener(ev,up));dn.addEventListener('contextmenu',e=>e.preventDefault());dn.onkeydown=e=>{if(e.key==='Enter')fin()}};
+  $('#dn').onclick=()=>res({run:{mode:'manual',secs:Math.max(1,Math.round(secs)),errs:[...errs],w:words.map((_,i)=>errs.has(i)?1:0)},blob:null,words})};
  if(!needTimer)return mark(secs);
  app.innerHTML=stepsBar(step)+`<div class="fade"><div class="lbl">اقْرَأِ الْقِطْعَةَ بِصَوْتٍ عَالٍ</div>${textHTML(it)}</div><div class="dock"><div class="timer" id="tm" style="font-size:38px">٠:٠٠</div><button class="btn big" id="st2">ابْدَأ</button></div>`;
  $('#quit').onclick=quit;let t0=0,iv=0;
@@ -312,33 +303,21 @@ let audio=null,raf=0;
 function stopAudio(){if(audio){audio.pause();audio=null}cancelAnimationFrame(raf)}
 async function listen(){let tm=[];try{tm=await api('/audio/'+S.it.id+'.json?v='+AV)}catch(e){}
  app.innerHTML=stepsBar(1)+`<div class="fade"><div class="lbl">اسْتَمِعْ وَتَتَبَّعْ</div>${textHTML(S.it)}</div>
- <div class="dock"><button class="btn big" id="pl">${ico.play} اسْتِمَاع</button><div class="sp"><button data-r="0.75">بَطِيء</button><button data-r="1" class="on">عَادِي</button></div><button class="btn sec" id="nx" disabled>التَّالِي ‹</button></div>`;
- $('#quit').onclick=()=>{stopAudio();quit()};rulerSetup(false);const openNx=()=>{const b=$('#nx');if(b)b.disabled=false};setTimeout(openNx,120000);
+ <div class="dock"><button class="btn big" id="pl">${ico.play} اسْتِمَاع</button><div class="sp"><button data-r="0.75">بَطِيء</button><button data-r="1" class="on">عَادِي</button></div><button class="btn sec" id="nx">التَّالِي ‹</button></div>`;
+ $('#quit').onclick=()=>{stopAudio();quit()};rulerSetup(false);
  const spans=[...app.querySelectorAll('.w')];let rate=1,cur=-1;
  const setCur=i=>{if(i===cur)return;spans[cur]&&spans[cur].classList.remove('cur');cur=i;if(spans[i]){spans[i].classList.add('cur');const r=spans[i].getBoundingClientRect();if(r.bottom>innerHeight-80||r.top<80)spans[i].scrollIntoView({block:'center',behavior:'smooth'})}};
  const tick=()=>{if(!audio)return;const t=audio.currentTime;let k=-1;for(let i=0;i<tm.length;i++){if(tm[i][0]<=t+.05)k=i;else break}setCur(k);raf=requestAnimationFrame(tick)};
  $('#pl').onclick=()=>{if(audio&&!audio.paused){audio.pause();$('#pl').innerHTML=ico.play+' اسْتِمَاع';return}
-  if(!audio){audio=new Audio('/audio/'+S.it.id+'.mp3?v='+AV);audio.playbackRate=rate;audio.onerror=openNx;audio.onended=()=>{openNx();setCur(-1);$('#pl').innerHTML=ico.play+' مَرَّةً أُخْرَى';audio=null;cancelAnimationFrame(raf)}}
-  audio.play().then(()=>{$('#pl').innerHTML=ico.pause+' إِيقَاف';tick()}).catch(()=>{openNx()})};
+  if(!audio){audio=new Audio('/audio/'+S.it.id+'.mp3?v='+AV);audio.playbackRate=rate;audio.onended=()=>{setCur(-1);$('#pl').innerHTML=ico.play+' مَرَّةً أُخْرَى';audio=null;cancelAnimationFrame(raf)}}
+  audio.play().then(()=>{$('#pl').innerHTML=ico.pause+' إِيقَاف';tick()}).catch(()=>{})};
  app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rate=+b.dataset.r;app.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b));if(audio)audio.playbackRate=rate});
  $('#nx').onclick=()=>{stopAudio();runRead(1)}}
 // كلمات تعثّر فيها الطفل في قراءة (للعرض والتدريب)
 function troubleWords(run,words){const seen=new Set(),out=[];run.w.forEach((c,i)=>{if(((c&3)!==0||(c&12)!==0)&&!seen.has(clean(words[i]))){seen.add(clean(words[i]));out.push({i,w:clean(words[i])})}});return out.slice(0,8)}
 async function runRead(n){const label=n===1?'اقْرَأِ الْقِطْعَةَ بِصَوْتٍ عَالٍ':'مَرَّةٌ أُخْرَى! حَاوِلْ أَنْ تَكُونَ أَسْرَعَ وَأَدَقّ';
  const r=await readOnce(S.it,label,1+n);S.runs.push(r.run);if(r.blob)S.blobs.push({blob:r.blob,secs:r.run.secs});
- if(n===1){const sm=E.summarize(r.run.w,r.run.secs);flash(sm,troubleWords(r.run,r.words),()=>runRead(2))}else if(IOSDEV()&&K.thabat&&!S.blobs.length&&Rec.supported())recordForDad(quiz);else quiz()}
-// iOS: التعرّف على الكلام والتسجيل يتعارضان على الميكروفون، فنسجّل قراءة ثالثة بعد انتهاء التعرّف ليسمعها الأب
-const IOSDEV=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function recordForDad(next){let rec=null,t0=0,iv=0,busy=false;
- app.innerHTML=stepsBar(3)+`<div class="fade"><div class="lbl">سَجِّلْ قِرَاءَتَكَ لِأَبِيكَ</div>${textHTML(S.it)}</div><div class="dock"><div class="timer" id="tm" style="font-size:38px">٠:٠٠</div><span id="st" class="hint">اضْغَطْ ابْدَأ ثُمَّ اقْرَأ</span><button class="btn big" id="bt">ابْدَأ</button><button class="btn sec" id="sk">تَخَطَّ ‹</button></div>`;
- $('#quit').onclick=quit;
- const done=async(save)=>{if(busy)return;busy=true;clearInterval(iv);let blob=null;try{blob=rec?await rec.stop():null}catch(_){}
-  if(save&&blob&&blob.size>0)S.blobs.push({blob,secs:Math.max(1,Math.round((Date.now()-t0)/1000))});else if(save)diag('rec_empty','ios');next()};
- $('#sk').onclick=()=>done(false);
- $('#bt').onclick=async function(){if(!rec){rec=Rec.recorder();try{await rec.start()}catch(e){diag('rec_fail',e&&e.name);rec=null;return next()}
-   t0=Date.now();$('#st').innerHTML='<span class="mic"><i></i> أُسَجِّلُ… اقْرَأ</span>';this.textContent='انْتَهَيْت';this.classList.add('ok');
-   iv=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#tm').textContent=toAr(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));if(s>=90)done(true)},300)}
-  else done(true)}}
+ if(n===1){const sm=E.summarize(r.run.w,r.run.secs);flash(sm,troubleWords(r.run,r.words),()=>runRead(2))}else quiz()}
 function flash(sm,tw,next){app.innerHTML=stepsBar(2)+`<div class="center fade"><div class="hint" style="font-size:22px">قِرَاءَتُكَ الْأُولَى</div>
  <div class="stat"><div><b>${toAr(sm.wcpm)}</b><span>كَلِمَةٌ صَحِيحَةٌ فِي الدَّقِيقَة</span></div><div><b>${toAr(sm.acc)}٪</b><span>الدِّقَّة</span></div></div>
  ${tw.length?`<div class="hint" style="font-size:20px">كَلِمَاتٌ نَنْتَبِهُ لَهَا فِي الْمَرَّةِ الْقَادِمَةِ</div><div class="chips">${tw.slice(0,5).map(x=>`<button class="${EN()?'en':''}" data-i="${x.i}">${esc(x.w)}</button>`).join('')}</div>`:'<div class="hint" style="font-size:21px">قِرَاءَةٌ نَظِيفَةٌ! حَاوِلْ أَنْ تَكُونَ أَسْرَعَ</div>'}
@@ -354,7 +333,6 @@ async function finish(){app.innerHTML='<div class="center"><div class="hint">…
  try{res=await post('/api/kid/'+kidId+'/session',{pid:S.it.id,kind:'normal',warm:S.warm,runs:S.runs,q:S.q});K=await api('/api/kid/'+kidId);applyLook()}catch(e){}
  const last=S.runs[S.runs.length-1],sums=S.runs.map(r=>E.summarize(r.w,r.secs)),sm=sums[sums.length-1],up=sums.length>1&&sums[1].wcpm>sums[0].wcpm,live=last.mode==='live';
  const tw=live?troubleWords(last,S.it.x.split(' ')):[],lc=res&&res.levelChange;
- if(res&&res.invalid){app.innerHTML=`<div class="center fade"><h1 style="font-size:34px">لَمْ يُحْتَسَبِ التَّمْرِينُ</h1><div class="hint" style="font-size:22px">لَمْ نَسْمَعْ قِرَاءَةً كَافِيَةً. اقْرَأْ كُلَّ كَلِمَةٍ بِصَوْتِكَ وَجَرِّبْ مِنْ جَدِيدٍ</div><button class="btn big" id="h">الرَّئِيسِيَّة</button></div>`;$('#h').onclick=home;return}
  const msg=K.track==='a'?(up?'أَسْرَعُ مِنَ الْمَرَّةِ الْأُولَى! أَنْتَ بَطَل':'أَحْسَنْتَ! كُلُّ يَوْمٍ تَصِيرُ أَقْوَى'):(up?'تَحَسُّنٌ وَاضِحٌ فِي الْمَرَّةِ الثَّانِيَة':'عَمَلٌ مُنْتَظِمٌ، وَالنَّتَائِجُ سَتَظْهَرُ');
  app.innerHTML=`<div class="center fade">${ico.star}<h1 style="font-size:36px">${msg}</h1>
  <div class="stat"><div><b>${toAr(sm.wcpm)}</b><span>كَلِمَةٌ صَحِيحَةٌ فِي الدَّقِيقَة</span></div><div><b>${toAr(sm.acc)}٪</b><span>الدِّقَّة</span></div>${S.q.n?`<div><b><bdi dir="ltr">${toAr(S.q.ok)}/${toAr(S.q.n)}</bdi></b><span>الْفَهْم</span></div>`:''}</div>
@@ -362,8 +340,8 @@ async function finish(){app.innerHTML='<div class="center"><div class="hint">…
  ${lc?`<div class="note" style="font-size:21px">${lc.to>lc.from?'ارْتَقَيْتَ إِلَى الْمُسْتَوَى '+toAr(lc.to):'سَنَعُودُ إِلَى الْمُسْتَوَى '+toAr(lc.to)+' لِنُثَبِّتَ الْقِرَاءَةَ'}</div>`:''}
  ${tw.length?`<div class="hint" style="font-size:20px">كَلِمَاتٌ تَدَرَّبْ عَلَيْهَا · اضْغَطْ لِتَسْمَعَ</div><div class="chips" id="tw">${tw.slice(0,6).map(x=>`<button class="${EN()?'en':''}" data-i="${x.i}">${esc(x.w)}</button>`).join('')}</div><div class="syl ${EN()?'en':''}" id="sy" style="min-height:70px;font-size:clamp(40px,9vw,64px)"></div>`:''}
  ${res?'':'<div class="hint" style="color:var(--bad)">لَمْ يُحْفَظِ التَّمْرِينُ (لَا يُوجَدُ اتِّصَال)</div>'}
- <button class="btn big" id="h">الرَّئِيسِيَّة</button>${K.thabat?'<button class="btn big sec" id="tb" style="margin-top:12px">الْعَوْدَةُ إِلَى ثَبَات</button>':''}</div>`;
- $('#h').onclick=home;if($('#tb'))$('#tb').onclick=()=>{location.href='https://thabat.wardyat.net/app'};
+ <button class="btn big" id="h">الرَّئِيسِيَّة</button></div>`;
+ $('#h').onclick=home;
  if(tw.length)wordPlayer(S.it).then(p=>app.querySelectorAll('#tw button').forEach(b=>b.onclick=async()=>{app.querySelectorAll('#tw button').forEach(x=>x.classList.toggle('on',x===b));const i=+b.dataset.i,sy=E.syllabify(tw.find(x=>x.i==i).w);$('#sy').innerHTML=sy.map((x,j)=>`<span data-j="${j}">${esc(x)}</span>`).join('');const spn=[...$('#sy').children],lit=j=>spn.forEach((x,k)=>x.classList.toggle('act',k===j));spn.forEach((x,j)=>x.onclick=async()=>{lit(j);await p.syl(i,sy,j);lit(-1)});await p.syllables(i,sy,lit);await p.word(i,.85,tw.find(x=>x.i==i).w)}));
  if(S.blobs.length&&K.thabat&&res){   // تسجيلات ولد ثبات تُحفظ على خادمنا 30 يوماً ليسمعها الأب (لا تُرسل لأي جهة خارجية)
   for(const [i,b] of S.blobs.entries()){if(!b.blob||b.blob.size>2e6)continue;try{await fetch(`/api/kid/${kidId}/rec?pid=${S.it.id}&secs=${b.secs}&label=${encodeURIComponent(S.it.t+' · '+(i+1))}`,{method:'POST',headers:{'content-type':(b.blob.type||'audio/webm').split(';')[0]},body:b.blob})}catch(_){diag('rec_upload_fail','')}}}
