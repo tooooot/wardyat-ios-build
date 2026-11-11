@@ -188,15 +188,16 @@ async function jKids() {
   const age = el('select', { 'aria-label': 'العمر' }, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map(a => el('option', { value: a, selected: a === 9 }, `${a} سنة`)));
   const start = el('select', { 'aria-label': 'سورة البداية' }, names.map(s => el('option', { value: s.n, selected: s.n === 114 }, `${s.name} (${s.n})`)));
   age.addEventListener('change', () => { start.value = ageStart(+age.value); });
-  const list = FAM.kids.length ? el('div', { class: 'card' }, el('h2', {}, 'أولادك'), FAM.kids.map((k, i) => el('div', { class: 'kidmini' }, avatar(k.name, i, 42), el('div', { class: 'grow' }, el('h3', {}, k.name), el('div', { class: 'mute' }, `${k.age} سنة`)), el('span', { class: 'chip ok' }, ic('check', ''))))) : '';
+  const list = FAM.kids.length ? el('div', { class: 'card' }, el('h2', {}, 'أولادك'), FAM.kids.map((k, i) => el('div', { class: 'kidmini' }, avatar(k.name, i, 42), el('div', { class: 'grow' }, el('h3', {}, k.name), el('div', { class: 'mute' }, `${k.age} سنة`)), el('button', { class: 'btn sm danger', 'aria-label': 'حذف ' + k.name, onclick: async () => { if (await confirmTyped(`حذف ${k.name} وكل سجله نهائياً؟`)) { try { await api('v2/kids/' + k.id, 'DELETE'); await refreshMe(); toast('حُذف'); jKids(); } catch (e) { toast(errMsg(e)); } } } }, 'حذف')))) : '';
+  const full = FAM.kids.length >= 8;
   const add = async () => {
     if (!name.value.trim()) { toast('اكتب اسم الولد'); return false; }
     try { await api('v2/kids', 'POST', { name: name.value, age: +age.value, start: +start.value, habits: ['ayah'] }); await refreshMe(); return true; } catch (e) { toast(errMsg(e)); return false; }
   };
   journeyShell(1, 'kid', FAM.kids.length ? 'أضف ولداً آخر؟' : 'أضف ولدك الأول', 'الاسم والعمر فقط، والباقي يُضبط تلقائياً بحسب العمر ويمكنك تعديله لاحقاً.',
-    el('div', {}, list, el('div', { class: 'card' }, el('label', {}, 'اسم الولد'), name, el('label', {}, 'العمر'), age, el('label', {}, 'تبدأ الخطة من سورة (آية واحدة يومياً)'), start,
+    el('div', {}, list, full ? el('div', { class: 'card' }, el('p', { class: 'lead' }, 'وصلت إلى الحد الأقصى: 8 أعضاء. احذف عضواً من القائمة أعلاه إن أردت إضافة آخر، أو اخرج بزر الرجوع.')) : el('div', { class: 'card' }, el('label', {}, 'اسم الولد'), name, el('label', {}, 'العمر'), age, el('label', {}, 'تبدأ الخطة من سورة (آية واحدة يومياً)'), start,
       el('button', { class: FAM.kids.length ? 'btn ghost' : 'btn', onclick: async () => { if (await add()) { toast('أُضيف'); jKids(); } } }, FAM.kids.length ? 'إضافة ولد آخر' : 'إضافة الولد'))),
-    FAM.kids.length ? { next: async () => { if (name.value.trim() && !(await add())) return; ls.set('ayah_j', '2'); route(); }, nextLabel: 'متابعة إلى المكافأة' } : {});
+    FAM.kids.length ? { next: async () => { if (!full && name.value.trim() && !(await add())) return; ls.set('ayah_j', '2'); route(); }, nextLabel: 'متابعة إلى المكافأة', back: () => { ls.del('ayah_j'); go('kids'); } } : {});
 }
 function rewardEditor(k, { compact, onSaved } = {}) {
   const plan = { ...k.plan }, calc = el('p', { class: 'note' });
@@ -348,7 +349,7 @@ function homeTab() {
 function kidsTab() {
   guardianShell('kids', 'الأولاد', f => el('div', {}, f.kids.length ? f.kids.map((k, i) => el('div', { class: 'card tap', onclick: () => go('kid/' + k.id) },
     el('div', { class: 'row' }, avatar(k.name, i), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, k.name, k.self ? ' (أنت)' : ''), el('div', { class: 'mute' }, `${k.age} سنة · ${(k.habits || []).length} عادة`)), k.self ? '' : inviteChip(k)))) : empty('users', 'لا يوجد أولاد بعد', 'أضف ولدك الأول لتبدأ.'),
-    el('button', { class: 'btn', onclick: () => go('kid/new') }, ic('plus'), 'إضافة ولد'),
+    f.kids.length >= 8 ? el('p', { class: 'mute' }, 'وصلت إلى الحد الأقصى (8 أعضاء). افتح عضواً واحذفه لإضافة آخر.') : el('button', { class: 'btn', onclick: () => go('kid/new') }, ic('plus'), 'إضافة ولد'),
     ME.selfKidId ? '' : el('div', { class: 'card', style: 'margin-top:12px' }, el('h2', {}, 'خطتي أنا'), el('p', { class: 'mute' }, 'احفظ واقرأ أنت أيضاً بحسابك نفسه: تظهر لك خطة يومية بالنقاط نفسها.'),
       el('button', { class: 'btn gold', onclick: async () => { try { const r = await api('v2/self', 'POST', {}); await refreshMe(); toast('أُضيفت خطتك'); go('kid/' + r.kidId); } catch (e) { toast(errMsg(e)); } } }, 'أحفظ وأقرأ أنا أيضاً'))));
 }

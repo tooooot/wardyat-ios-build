@@ -12,3 +12,11 @@ test('التطبيق يقرأ Install Referrer ويفهم رابط /r/ المف�
   assert.match(S('shell.js'), /thabat_\(\[ir\]\)_/);
   assert.match(S('native.js'), /hostname === 'r'/);
 });
+
+test('حد الأعضاء 8: شاشة الإضافة فيها رجوع وحذف ولا تعلق', () => {
+  const s = S('shell.js');
+  assert.match(s, /const full = FAM\.kids\.length >= 8/);
+  assert.match(s, /back: \(\) => \{ ls\.del\('ayah_j'\); go\('kids'\); \}/);
+  assert.match(s, /api\('v2\/kids\/' \+ k\.id, 'DELETE'\); await refreshMe\(\); toast\('حُذف'\); jKids\(\)/);
+  assert.match(s, /f\.kids\.length >= 8 \? el\('p'/);
+});
