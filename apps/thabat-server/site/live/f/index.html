@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ثبات</title><meta name="theme-color" content="#0f3d33">
+<style>html,body{margin:0;background:#0f3d33;color:#fff;font-family:sans-serif}</style>
+<script src="/bundle.js"></script>
+</head><body><div id="r" style="min-height:100vh;display:flex;align-items:center;justify-content:center"></div>
+<script>
+// موجّه التطبيق: كل مسار بلا امتداد يصل هنا، فنحمّل الصفحة المناسبة في المكان نفسه (فيبقى المسار كما تتوقعه الصفحة)
+(async () => {
+  const ss = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (_) {} };
+  const msg = t => { document.getElementById('r').textContent = t; };
+  let p = location.pathname, page, mode = 'ayah';
+  try {
+    let m;
+    if ((m = p.match(/^\/habit\/(kalimati|talaqa)$/))) {
+      mode = m[1];
+      const t = new URLSearchParams(location.search).get('t') || '';
+      const r = await fetch(bundleOrigin(mode) + '/?t=' + encodeURIComponent(t));   // يتبع التحويل 302 إلى /k/<معرّف>
+      if (!r.ok) throw new Error('رمز الدخول غير صالح أو انتهت صلاحيته. افتح الوحدة من ثبات مرة أخرى.');
+      p = new URL(r.url).pathname;
+      if (!/^\/k\/[\w-]+$/.test(p)) throw new Error('تعذّر فتح الوحدة');
+      history.replaceState(null, '', p);
+      page = mode + '.html';
+    } else if (/^\/k\/[\w-]+$/.test(p)) {
+      mode = ss('bmode') === 'talaqa' ? 'talaqa' : 'kalimati';
+      page = mode + '.html';
+    } else if (/^\/lesson\/[\w-]+$/.test(p)) page = 'kid.html';
+    else if (p === '/auth/done') page = 'auth-done.html';
+    else page = 'app.html';   // /app و/i/<رمز> و/r/<رمز> و/
+    ss('bmode', mode);
+    window.API_BASE = bundleOrigin(mode);
+    try { await Promise.race([window.bundleReady, new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
+    try { if (window.liveApply && await window.liveApply()) return; } catch (_) {}   // تحديث حي جاهز: يبدّل الجذر ويُعاد التحميل
+    const html = await (await fetch('/' + page)).text();
+    document.open(); document.write(html); document.close();
+  } catch (e) {
+    msg(e.message || 'تعذّر الفتح');
+    const b = document.createElement('button'); b.textContent = 'العودة'; b.style.cssText = 'margin:12px;padding:10px 18px;font-size:18px';
+    b.onclick = () => { ss('bmode', 'ayah'); location.href = '/app'; }; document.getElementById('r').append(b);
+  }
+})();
+</script></body></html>

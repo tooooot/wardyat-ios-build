@@ -1,0 +1,30 @@
+name: ثبات — تجارب التلاوة
+
+# يحاكي آيباد وآيفون (WebKit) وسامسونج وبكسل (Chromium): لكل جهاز يسجّل الولد تسميعاً يصل أباه فيسمعه ويؤكد.
+# خادم حقيقي على قاعدة مؤقتة بحسابات اختبار؛ بلا أسرار ولا نشر. النتيجة جدول في ملخص التشغيل.
+on:
+  workflow_dispatch:
+
+env:
+  WEB_OPEN: "1"   # الويب مغلق للجمهور؛ الاختبارات تحتاج صفحات الواجهة
+jobs:
+  devices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/thabat-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python3 tests/tl2_e2e.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tl2
+          path: |
+            apps/thabat-server/out/tl2.md
+            apps/thabat-server/out/tl2/

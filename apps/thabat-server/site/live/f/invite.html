@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ثبات</title><meta name="theme-color" content="#0f3d33">
+<meta name="apple-itunes-app" content="app-id=6829158245, app-clip-bundle-id=net.wardyat.thabat.Clip">
+<style>
+:root{--bg:#f6f1e3;--ink:#1d2a24;--mute:#6b7a72;--card:#fff;--em:#0f3d33;--gold:#c8962e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1f1a;--ink:#f1efe6;--mute:#9db0a7;--card:#17302a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.c{max-width:420px;width:100%;background:var(--card);border-radius:22px;padding:26px 20px;text-align:center;box-shadow:0 8px 30px #0002}
+img{width:84px;height:84px;border-radius:20px}h1{margin:12px 0 4px;font-size:1.5rem}p{margin:6px 0;color:var(--mute);line-height:1.8}
+.b{display:block;margin:12px 0 0;padding:15px;border-radius:14px;text-decoration:none;font-weight:700;font-size:1.05rem;background:var(--em);color:#fff}
+.b.g{background:var(--gold);color:#2a2415}.s{font-size:.85rem;margin-top:18px}.s a{color:var(--mute)}
+.step{background:#c8962e1f;border-radius:12px;padding:10px;margin-top:14px;font-size:.95rem;color:var(--ink)}
+</style></head><body><div class="c">
+<img src="/icon-192.png" alt="">
+<h1 id="t">دعوة إلى ثبات</h1>
+<p id="p">عادات يومية صغيرة: حفظ وتلاوة، وأنت مدعوّ للانضمام.</p>
+<a class="b" id="o" href="#" style="display:none">افتح في التطبيق</a>
+<a class="b g" id="a" href="https://play.google.com/store/apps/details?id=net.wardyat.thabat">حمّل من Google Play</a>
+<a class="b" id="i" href="https://testflight.apple.com/join/uWbDsASY">حمّل على الآيفون (TestFlight)</a>
+<div class="step"><b>بعد التثبيت:</b> ارجع إلى الرسالة التي وصلتك واضغط رابط الدعوة نفسه مرة ثانية، فيفتح التطبيق ويربط حسابك تلقائياً.</div>
+<p class="s" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) 30 دقيقة فقط، ثم تُمحى.</p>
+</div>
+<script>
+(function(){
+  var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);
+  if(ios)document.getElementById('a').style.display='none';
+  if(and){document.getElementById('i').style.display='none';}
+  var m=location.pathname.match(/^\/[ir]\/([\w-]+)$/);
+  if(!m){document.getElementById('t').textContent='ثبات';document.getElementById('p').textContent='ثبات تطبيق جوال: حمّله من المتجر ثم افتحه.';document.querySelector('.step').style.display='none';}
+  var fp={plat:ios?'ios':and?'android':'',model:(ua.match(/Android [\d.]+; ([^;)]+)/)||[])[1]||'',os:((ua.match(/(?:OS|Android) (\d+)/)||[])[1])||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
+  if(m&&fp.plat)fetch('/api/v2/invite-hint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:m[1],fp:fp})}).catch(function(){});
+  ['a','i'].forEach(function(id){document.getElementById(id).addEventListener('click',function(){if(m){try{navigator.clipboard.writeText(location.origin+'/i/'+m[1])}catch(e){}}})});   // نسخة احتياطية للربط بعد التثبيت
+  if(m){var o=document.getElementById('o');o.href='thabat://'+location.pathname.charAt(1)+'/'+m[1];o.style.display='block';}
+  // توجيه تلقائي: مثبّت ← يفتح التطبيق، غير مثبّت ← المتجر (وعلى أندرويد يحمل الرابط رمز الدعوة فيعرفه التطبيق بعد التثبيت)
+  if(m&&(and||ios)){
+    var kind=location.pathname.charAt(1),PLAY='https://play.google.com/store/apps/details?id=net.wardyat.thabat&referrer='+encodeURIComponent('thabat_'+kind+'_'+m[1]);
+    document.getElementById('a').href=PLAY;
+    var info=document.createElement('p');info.id='auto';info.textContent='جارٍ فتح التطبيق… وإن لم يكن مثبّتاً نوجّهك للمتجر.';document.getElementById('p').insertAdjacentElement('afterend',info);
+    var showManual=function(){info.textContent='لم يتحوّل تلقائياً؟ اختر:';document.getElementById('o').style.display='block'};
+    if(and){setTimeout(showManual,4000);location.replace('intent://'+kind+'/'+m[1]+'#Intent;scheme=thabat;package=net.wardyat.thabat;S.browser_fallback_url='+encodeURIComponent(PLAY)+';end');}
+    else{var t0=Date.now();location.href='thabat://'+kind+'/'+m[1];setTimeout(function(){if(!document.hidden&&Date.now()-t0<3500)location.href='https://testflight.apple.com/join/uWbDsASY'},1800);setTimeout(showManual,4500);}
+  }
+  if(m)fetch('/api/v2/invites/'+m[1]).then(function(r){return r.ok?r.json():null}).then(function(d){
+    if(!d){document.getElementById('t').textContent='الدعوة غير صالحة';document.getElementById('p').textContent='ربما أُلغيت أو انتهت. اطلب رابطاً جديداً ممن دعاك.';document.querySelectorAll('.b,.step,.s').forEach(function(x){x.style.display='none'});return}
+    document.getElementById('t').textContent='مرحباً '+d.kid;
+    document.getElementById('p').textContent=d.claimed?'هذه الدعوة استُخدمت من قبل. إن كان حسابك مرتبطاً فافتح التطبيق مباشرة.':'ثبّت التطبيق لتبدأ خطتك مع عائلتك.';
+  }).catch(function(){});
+})();
+</script></body></html>

@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="screen-orientation" content="portrait">
+<title>ثبات</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0f3d33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
+<link rel="stylesheet" href="/app.css?v=20261111a">
+<link rel="stylesheet" href="/frame.css?v=20261031c">
+</head>
+<body>
+<div class="wrap" id="app"><p class="mute">جارٍ التحميل…</p></div>
+<script src="/common.js?v=20261111a"></script>
+<script src="/diag.js?v=20261109n"></script>
+<script src="/native.js?v=20261104a"></script>
+<script src="/fx.js?v=20261106b"></script>
+<script src="/rec.js?v=20261101k"></script>
+<script src="/mushaf.js?v=20261111a"></script>
+<script src="/touch.js?v=20261109n"></script>
+<script>
+try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
+const TOKEN = location.pathname.split('/')[2];
+const V2 = true;   // TOKEN = رقم ملف الولد والجلسة من الحساب (لا روابط رموز قديمة)
+const stateApi = () => 'v2/kids/' + TOKEN + '/state';
+let RATE = 1;   // تُضبط من حالة الولد بعد التحميل
+const resultApi = () => 'v2/kids/' + TOKEN + '/result';
+const app = $('#app');
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const IOS_WEB = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);   // Safari على آيفون: الميكروفون لا يُشارَك بين التسجيل والتعرّف، فيُعطَّل التسجيل ليعمل التعرّف
+let S = null;            // حالة الولد من الخادم
+let audio = null;
+
+let DOCK = null, ZOOM = null, RO = null, PLAN = {}, CENTER = null;
+function clearDock() { if (DOCK) { DOCK.remove(); DOCK = null; } if (ZOOM) { ZOOM.remove(); ZOOM = null; } document.body.classList.remove('tm', 'tl'); if (RO) { RO.disconnect(); RO = null; } app.style.paddingBottom = ''; app.style.paddingTop = ''; app.classList.remove('win'); app.style.top = app.style.bottom = ''; CENTER = null; }
+let PEND = null;
+const show = (...nodes) => {
+  LOOP++; stopAudio(); clearDock(); app.replaceChildren(...nodes); window.scrollTo(0, 0);
+  document.body.classList.toggle('paper', !!PEND);   // شاشة الدرس: ورق المصحف البيج
+  if (PEND) {   // الشريط الذي جُهّز لهذه الشاشة
+    ({ dock: DOCK, zoom: ZOOM } = PEND); PEND = null;
+    document.body.append(ZOOM, DOCK);
+    app.classList.add('win');   // نافذة ثابتة بين بطاقة النص والشريط: لا تمرير أبداً، والآية في وسطها
+    RO = new ResizeObserver(() => { app.style.top = ZOOM.offsetHeight + 'px'; app.style.bottom = DOCK.offsetHeight + 'px'; CENTER && CENTER(); });
+    RO.observe(ZOOM); RO.observe(DOCK);
+    RO.observe(DOCK);
+  }
+};
+// شريط تحكّم ثابت أسفل الشاشة + لوحة «النص الكبير» تُفتح فوقه؛ الصفحة تبقى مرئية فوقهما. يُستدعى قبل show()
+function setDock(zoomNodes, ...nodes) {
+  const dock = el('div', { class: 'dock' }, el('div', { class: 'dock-in' }, nodes));
+  const zoom = el('div', { class: 'zoombox' }, zoomNodes);
+  PEND = { dock, zoom };
+}
+// كاميرا الصفحة: تعرض الآية كاملة في وسط النافذة (نظرة عامة)، أو تقترب من كلمة وتتبعها بانسياب (تحويل translate+scale يُعاد رسمه كل إطار فيبقى الخط حاداً)
+function centerAyah(c) {
+  const pe = c.el; let g = null, cur = null, tgt = null, raf = 0, last = 0, mode = 'over', fi = -1;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  function measure() {
+    const ar = app.getBoundingClientRect(); if (!ar.height || !c.words.length) return false;
+    pe.style.transformOrigin = '0 0'; pe.style.transform = 'none';
+    const p = pe.getBoundingClientRect(), r = c.words.map(w => { const b = w.getBoundingClientRect(); return { x: b.left - p.left + b.width / 2, y: b.top - p.top + b.height / 2, w: b.width, t: b.top - p.top, b: b.bottom - p.top }; });
+    const mw = r.reduce((x, y) => x + y.w, 0) / r.length;
+    g = { W: ar.width, H: ar.height, pl: p.left - ar.left, pt: p.top - ar.top, pw: p.width, ph: p.height, r, s: clamp(ar.width * .8 / (3 * mw), 1.4, 3.4) };
+    return true;
+  }
+  function overview() {   // الآية في الوسط؛ الأطول من النافذة تُحاذى من أعلاها
+    const top = Math.min(...g.r.map(x => x.t)), bot = Math.max(...g.r.map(x => x.b));
+    let y = bot - top >= g.H - 24 ? top - 12 : top - (g.H - (bot - top)) / 2;
+    y = clamp(y, -8, g.ph + 16 - g.H); if (g.ph + 16 <= g.H) y = -8;
+    return { tx: 0, ty: -y, s: 1 };
+  }
+  function focusAt(i) {
+    const s = g.s, q = g.r[i], sw = g.pw * s, sh = g.ph * s;
+    let tx = g.W / 2 - g.pl - q.x * s, ty = g.H / 2 - g.pt - q.y * s;
+    tx = sw > g.W ? clamp(tx, g.W - g.pl - sw, -g.pl) : (g.W - sw) / 2 - g.pl;
+    ty = sh > g.H ? clamp(ty, g.H - g.pt - sh, -g.pt) : (g.H - sh) / 2 - g.pt;
+    return { tx, ty, s };
+  }
+  const apply = () => { pe.style.transform = `translate(${cur.tx}px,${cur.ty}px) scale(${cur.s})`; };
+  const retarget = () => { if (g) tgt = mode === 'over' || fi < 0 ? overview() : focusAt(fi); };
+  function tick(t) {
+    raf = 0; if (!cur || !tgt) return;
+    pe.style.willChange = 'transform';   // أثناء الحركة طبقة مركّبة بالمعالج الرسومي؛ وعند السكون يُعاد رسم الخط حاداً
+    const dist = Math.abs(tgt.tx - cur.tx) + Math.abs(tgt.ty - cur.ty), k = 1 - Math.exp(-Math.max(0, Math.min(.1, (t - last) / 1000)) * (6.5 + Math.min(14, dist / 60))); last = t;   // القفزة البعيدة (سطر جديد/مقطع جديد) أسرع
+    for (const key of ['tx', 'ty', 's']) cur[key] += (tgt[key] - cur[key]) * k;
+    apply();
+    if (Math.abs(tgt.tx - cur.tx) + Math.abs(tgt.ty - cur.ty) + Math.abs(tgt.s - cur.s) * 100 > .3) raf = requestAnimationFrame(tick); else { Object.assign(cur, tgt); apply(); pe.style.willChange = 'auto'; }
+  }
+  const go = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  function snap() { if (!measure()) return; retarget(); cur = { ...tgt }; apply(); }
+  const api = {
+    focus(i) { if (!g || i < 0 || i >= g.r.length || (mode === 'focus' && fi === i)) return; mode = 'focus'; fi = i; retarget(); go(); },
+    overview() { mode = 'over'; fi = -1; retarget(); go(); },
+    get zoomed() { return mode === 'focus'; },
+  };
+  CENTER = snap; snap();
+  c.cam = api; return api;
+}
+function stopAudio() { if (audio) { audio.onended = null; audio.pause(); audio = null; } }
+const audioOf = key => new Audio('/audio/' + key + '.mp3');
+
+async function load() {
+  try { await Mushaf.init(); PLAN = await fetch('/data/plan.json?v=20261101ac').then(r => r.json()).catch(() => ({})); S = await api(stateApi()); RATE = Math.max(.8, Math.min(1.5, +S.speed || 1)); if (V2) return new URLSearchParams(location.search).get('placement') ? startPlacement() : startV2(); home(); }
+  catch (e) { if (V2) return void (location.href = '/app'); show(el('div', { class: 'card' }, el('h2', {}, 'الرابط غير صحيح'), el('p', { class: 'mute' }, 'اطلب من أبيك الرابط الخاص بك.'))); }
+}
+// اختبار المستوى «أكمل من هذه الآية»: تُعرض بداية ست آيات من مقرّره ويكمل الولد الباقي؛ النتيجة تُحفظ ويقترح التطبيق مستوى والأب يعتمد
+async function startPlacement() {
+  const items = (await api('v2/kids/' + TOKEN + '/placement')).items, res = []; let idx = 0;
+  const back = () => { location.href = '/app'; };
+  if (items.length < 3) return show(el('div', { class: 'card' }, el('h2', {}, 'لا تكفي الآيات للاختبار'), el('button', { class: 'btn', onclick: back }, 'رجوع')));
+  const prog = () => el('div', { class: 'mute', style: 'text-align:center' }, `السؤال ${idx + 1} من ${items.length}`);
+  const prefixOf = u => Math.max(2, Math.ceil(u.t.split(' ').length * .4));
+  function ask() {
+    if (idx >= items.length) return finish();
+    const u = items[idx], ws = u.t.split(' '), p = prefixOf(u), cl = u.c.split(' '), gi = []; { let wi = 0; cl.forEach(t => { gi.push(Math.min(wi, ws.length - 1)); if (t !== 'يا') wi++; }); }
+    const exp = cl.filter((_, j) => gi[j] >= p).join(' '), rest = el('span', { class: 'quran', style: 'visibility:hidden' }, ' ' + ws.slice(p).join(' '));
+    const msg = el('div', { class: 'say' }, SR ? 'اضغط الميكروفون وأكمل الآية من حيث وقفت' : 'أكمل الآية في نفسك ثم اضغط «أظهر الباقي»'), actions = el('div');
+    const next = ok => { res.push({ key: u.key, ok }); idx++; ask(); };
+    const judge = () => { rest.style.visibility = 'visible'; actions.replaceChildren(el('button', { class: 'btn', onclick: () => next(true) }, 'عرفتها'), el('button', { class: 'btn ghost', onclick: () => next(false) }, 'لم أعرفها')); };
+    let rec = null, heard = '';
+    const mic = el('button', { class: 'mic', 'aria-label': 'ميكروفون', onclick: () => {
+      if (rec) { rec.stop(); return; }
+      rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; heard = '';
+      rec.onresult = ev => { heard = joinResults(ev.results); msg.textContent = '… ' + heard; };
+      rec.onerror = () => { msg.textContent = 'لم أسمعك جيداً، أعد المحاولة أو احكم بنفسك.'; };
+      rec.onend = () => { rec = null; mic.classList.remove('live'); if (!heard) { msg.textContent = 'لم أسمع شيئاً. أعد أو اضغط «أظهر الباقي».'; return; } const sc = compare(exp, heard).score; rest.style.visibility = 'visible'; msg.textContent = sc >= .6 ? 'ما شاء الله، أكملتها' : 'لم تكتمل'; setTimeout(() => next(sc >= .6), 1400); };
+      mic.classList.add('live'); try { rec.start(); } catch (_) { rec = null; mic.classList.remove('live'); }
+    } }, '🎙');
+    show(el('div', { class: 'card', style: 'margin-top:6vh;text-align:center' }, prog(), el('div', { class: 'ttl' }, `سورة ${u.name} — ${AR_DIGITS(u.i)}`),
+      el('div', { class: 'quran big', style: 'font-size:2rem;line-height:2.2' }, ws.slice(0, p).join(' '), rest), msg, SR ? mic : '', actions,
+      el('button', { class: 'btn ghost', onclick: judge }, 'أظهر الباقي'), el('button', { class: 'btn ghost', onclick: () => next(false) }, 'لا أعرفها')));
+  }
+  async function finish() {
+    try { S = await api('v2/kids/' + TOKEN + '/placement', 'POST', { answers: res }); } catch (e) { return show(el('div', { class: 'card' }, el('h2', {}, 'تعذّر الحفظ'), el('p', { class: 'mute' }, e.message), el('button', { class: 'btn', onclick: back }, 'رجوع'))); }
+    const n = res.filter(x => x.ok).length;
+    show(el('div', { class: 'hero' }, el('div', { class: 'big-num' }, '🌟'), el('h1', {}, `أكملتَ ${AR_DIGITS(n)} من ${AR_DIGITS(res.length)}`), el('div', { class: 'mute' }, 'سيرى أبوك النتيجة ويقترح التطبيق عليه المستوى المناسب.'), el('button', { class: 'btn gold', onclick: back }, 'رجوع')));
+  }
+  ask();
+}
+// الوضع الجديد: التطبيق يفتح الدرس مباشرة بحسب kind وkey في الرابط
+let LINKQ = null;
+// تلاوة اليوم: صفحة المصحف وحدها بلا تمرير ولا تعليمات فوقها؛ اختيار السورة/الصفحة في الشريط العلوي،
+// والميكروفون يستمع لقراءة الولد ويشير بالأحمر إلى الكلمة الخاطئة ليلمسها فيسمعها من الشيخ ثم يكمل.
+let TL_RZ = null;
+async function tilawa() {
+  const R = S.reading || {}, page = +S.readPage;
+  if (!R.target) return void (location.href = '/app');
+  const [loc, chs] = await Promise.all([fetch('/data/loc.json').then(r => r.json()), fetch('/data/chapters.json').then(r => r.json())]);
+  const key = Object.keys(loc).find(k => loc[k][0][0] === page) || Object.keys(loc).find(k => loc[k].some(g => g[0] === page));   // صفحة قد تكون كلها تكملة آية طويلة
+  if (!key) return void (location.href = '/app');
+  const left = Math.max(0, R.target - R.done), L = { on: false, err: null, rec: null, E: null, st: { pos: 0, used: 0, bad: 0 }, lastH: [] };
+  const host = el('div', { class: 'tl-pg' });
+  const REM = R.complete ? '' : `بقي ${AR_DIGITS(left)}`, say = el('div', { class: 'say' }, REM), mic = SR ? el('button', { class: 'micb', 'aria-label': 'استمع لقراءتي', onclick: () => (L.on ? stopListen() : startListen()) }, '🎙') : '';
+  const pick = async p => { p = Math.max(1, Math.min(604, p)); if (p === page) return; stopListen(); try { S = await api('v2/kids/' + TOKEN + '/read-page', 'POST', { page: p }); } catch (e) { return alert('تعذّر الانتقال: ' + e.message); } tilawa(); };
+  const cur = chs.filter(c => c.page <= page).pop() || chs[0];
+  const sel = el('select', { 'aria-label': 'السورة', onchange: e => pick(+e.target.value) }, chs.map(c => el('option', { value: c.page, selected: c.n === cur.n }, `${c.n}. ${c.name}`)));
+  const btn = el('button', { class: 'btn gold', onclick: async () => {
+    btn.disabled = true; stopListen();
+    try { S = await api('v2/kids/' + TOKEN + '/read', 'POST', { page }); } catch (e) { btn.disabled = false; return alert('تعذّر الحفظ: ' + e.message); }
+    const R2 = S.reading || {};
+    if (R2.complete && !R.complete) { try { window.Fx && Fx.celebrate({ emoji: '📖', title: 'ما شاء الله، أتممت تلاوة اليوم', sub: `${AR_DIGITS(R2.done)} صفحات`, btn: 'جزاك الله خيراً' }); } catch (_) {} }
+    tilawa();
+  } }, 'أتممتها ✓');
+  show(el('div', { class: 'tl' },
+    el('div', { class: 'tl-top' }, el('button', { class: 'xb', onclick: () => { stopListen(); home(); }, 'aria-label': 'رجوع' }, '✕'),
+      el('button', { class: 'nb', 'aria-label': 'الصفحة السابقة', onclick: () => pick(page - 1) }, '›'), sel, el('button', { class: 'nb', 'aria-label': 'الصفحة التالية', onclick: () => pick(page + 1) }, '‹')),
+    host, el('div', { class: 'tl-bot' }, mic, say, btn)));
+  let c;
+  try { c = await Mushaf.render(host, key, { fit: true, page }); c.setHidden(() => false); host.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f')); } catch (_) { return; }
+  clearTimeout(TL_RZ); window.onresize = () => { clearTimeout(TL_RZ); TL_RZ = setTimeout(() => { if (!L.on && L.err === null) tilawa(); }, 350); };
+  try {
+    const more = await fetch('/data/plan_all.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({}));   // توقيت باقي المصحف (السريع فقط)
+    Touch.attach(host, Object.assign({}, more, PLAN), { onEvent: t => { try { Diag && Diag.ev && Diag.ev('touch_' + t); } catch (_) {} } });
+  } catch (_) {}
+
+  // ---- الاستماع لقراءة الولد ----
+  const mark = () => { host.querySelectorAll('.mw.cur2').forEach(x => x.classList.remove('cur2')); const n = L.E && L.E.slice(L.st.pos).find(x => x.s); if (n && L.err === null) n.s.classList.add('cur2'); };
+  async function build() {
+    if (L.E) return true;
+    const W = await fetch('/data/words.json').then(r => r.json()).catch(() => null); if (!W) return false;
+    const E = [];
+    [...c.el.children].forEach(ch => {
+      if (ch.classList.contains('mbis')) ['بسم', 'الله', 'الرحمن', 'الرحيم'].forEach(w => E.push({ w, v: 1, s: null }));
+      else if (ch.classList.contains('mline')) ch.querySelectorAll('.mw[data-k]').forEach(sp => { const k = sp.dataset.k, a = W[(+k.slice(0, 3)) + ':' + (+k.slice(3))], w = a && a[+sp.dataset.i]; if (w && w !== '_') E.push({ w, s: sp }); });
+    });
+    L.E = E; return E.length > 0;
+  }
+  function feed(H, fin) {
+    L.lastH = H; const r = liveAlign(L.E, L.st, H, fin);
+    if (r.err !== null) return onErr(r.err, r.kind);
+    mark();
+    if (L.st.pos >= L.E.length) { stopListen(); say.textContent = 'ما شاء الله، أتممت قراءة الصفحة ✓'; }
+  }
+  function onErr(i, kind) {
+    L.err = i; const w = L.E[i].s; if (w) w.classList.add('err');
+    try { L.rec && L.rec.stop(); } catch (_) {} L.on = false; mic && mic.classList.remove('live'); mark();
+    say.textContent = 'المس الكلمة الحمراء لتسمعها ثم أكمل'; try { Diag && Diag.ev && Diag.ev('tilawa_err_' + kind); } catch (_) {}
+  }
+  host.addEventListener('click', e => {
+    const w = e.target.closest && e.target.closest('.mw.err'); if (!w || L.err === null || L.fixing) return; L.fixing = true;
+    setTimeout(() => { w.classList.remove('err'); L.st.pos = L.err + 1; L.st.used = 0; L.st.bad = 0; L.err = null; L.fixing = false; say.textContent = REM; startListen(); }, 1600);   // يسمع الشيخ ثم يكمل من الكلمة التالية
+  });
+  async function startListen() {
+    if (!SR || L.on) return; if (!(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
+    L.on = true; L.st.used = 0; L.st.bad = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
+    const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onresult = ev => { if (L.rec === rec) feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
+    rec.onerror = ev => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; } };
+    rec.onend = () => { if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, 250); } };
+    try { rec.start(); } catch (_) { L.on = false; mic.classList.remove('live'); L.rec = null; }
+  }
+  const startListenAgain = () => { if (L.on) { L.on = false; startListen(); } };
+  function stopListen() { L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); if (L.err === null) say.textContent = REM; }
+}
+function startV2() {
+  const q = new URLSearchParams(location.search), kind0 = q.get('kind') || 'new', key = q.get('key');
+  if (kind0 === 'tilawa') return tilawa();
+  // ربط المقطع: يسمّع آيات مقطع اليوم بالترتيب متتالية (تدريب بلا تسجيل نتيجة)
+  if (kind0 === 'link') {
+    LINKQ = (S.passage || []).filter(x => x.done).map(x => ({ ...x }));
+    if (LINKQ.length < 2) return void (location.href = '/app');
+    const first = LINKQ.shift();
+    return show(el('div', { class: 'card', style: 'text-align:center;margin-top:12vh' },
+      el('div', { class: 'mute' }, 'ربط المقطع'), el('h1', {}, `سورة ${first.name} — ${AR_DIGITS(first.i)} وما بعدها`),
+      el('p', { class: 'mute' }, `ستسمّع ${AR_DIGITS(LINKQ.length + 1)} آيات متتالية، واحدة بعد أخرى، لتربطها ببعض.`),
+      el('button', { class: 'btn gold', onclick: () => lesson(first, 'practice', false) }, 'ابدأ الربط'),
+      el('button', { class: 'btn ghost', onclick: home }, 'رجوع')));
+  }
+  const kind = kind0;
+  const u = kind === 'review' ? (S.reviews || []).find(x => x.key === key) : kind === 'practice' ? S.todayUnit : S.next;
+  if (!u) return void (location.href = '/app');
+  // شاشة «جاهز؟»: ضغطة المستخدم على هذه الصفحة تُجيز تشغيل الصوت (المتصفحات تمنع الصوت التلقائي بعد الانتقال بين الصفحات وفي التصفح الخفي)
+  const noSr = kind === 'new' && !SR && !window.NATIVE;
+  const label = kind === 'review' ? 'مراجعة' : kind === 'practice' ? 'تدريب' : 'آية جديدة';
+  show(el('div', { class: 'card', style: 'text-align:center;margin-top:12vh' },
+    el('div', { class: 'mute' }, label), el('h1', {}, `سورة ${u.name} — الآية ${u.i}`),
+    el('p', { class: 'mute' }, 'سنشغّل الصوت الآن: ارفع صوت الجوال وتأكد أنه ليس صامتاً.'),
+    noSr ? el('p', { class: 'note' }, 'هذا المتصفح لا يسمع التسميع بالصوت (مثل Firefox وبعض متصفحات آيفون). افتح ثبات من Chrome على أندرويد أو الكمبيوتر أو من تطبيق ثبات؛ وإن أكملتَ هنا فسيحتاج تسميعك إلى أن يسمعك أبوك ويؤكد.') : '',
+    el('button', { class: 'btn gold', onclick: () => lesson(u, kind, q.get('extra') === '1') }, 'ابدأ الدرس'),
+    el('button', { class: 'btn ghost', onclick: home }, 'رجوع')));
+}
+
+
+function home() { location.href = '/app'; }
+
+// ───── الدرس ─────
+// ١ اعرف مكانها في صفحة المصحف ← ٢ حلقة استماع وترديد متواصلة (يخفى النص تدريجياً في الصفحة نفسها) ← ٣ تسميع بالصوت
+const MINSAY = window.__fast ? (window.__live ? 1500 : 20) : 1200;   // أقل مدة صمت للترديد بين تلاوتين (ملي ثانية)
+let LOOP = 0;                                // يُبطل حلقة التكرار عند الخروج من الشاشة
+
+function lesson(u, kind, extra) {
+  const full = kind !== 'review';   // new وpractice: استماع وترديد ثم تسميع؛ review: تسميع فقط
+  const L = { fails: 0 }, T0 = Date.now();
+  const words = u.t.split(' ');
+  const CH = (PLAN[u.key] || {}).ch;   // الآية الطويلة: حلقة وتسميع لكل مقطع، والإنجاز يكتمل بالمقاطع لا بالآية كلها
+  const parts = [];                   // نتائج تسميع المقاطع
+  const cl = u.c.split(' '), gi = []; { let wi = 0; cl.forEach(t => { gi.push(Math.min(wi, words.length - 1)); if (t !== 'يا') wi++; }); }
+  function chunkStep(i) {
+    if (i >= CH.length) {
+      if (kind === 'review') return finishParts();
+      const J = makePlan().filter(e => e.w === null);   // ربط المقاطع بالآية كاملة (استماع وترديد) ثم الإنجاز
+      return stepLoop({ plan: J, next: finishParts, label: 'إنهاء الدرس' });
+    }
+    const sc = { i, n: CH.length, w: [CH[i][0], CH[i][1]], onPart: p => { parts.push(p); L.fails = 0; chunkStep(i + 1); } };
+    if (kind === 'review') return stepRecite(sc);
+    stepLoop({ plan: makePlan().filter(e => e.g === i), next: () => stepRecite(sc), chunkIdx: i });
+  }
+  async function finishParts() {
+    const pend = parts.some(p => p.method === 'pending'), selfd = parts.some(p => p.method === 'self');
+    const method = pend ? 'pending' : selfd ? 'self' : 'voice', score = parts.length ? Math.min(...parts.map(p => p.score)) : 0;
+    if (kind === 'practice') return doneScreen('practice');
+    const sess = (() => { try { return localStorage.getItem('ayah_session') || ''; } catch (_) { return ''; } })(), recs = [];
+    for (const p of parts) {
+      if (!p.blob) continue;
+      try { await Rec.save({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kidId: TOKEN, label: `${u.name} ${u.i} — المقطع ${p.i + 1}/${CH.length}`, date: new Date().toISOString().slice(0, 10), kind, t: Date.now(), mime: p.blob.type }, p.blob); } catch (_) {}
+      if (p.blob.size <= 2e6) {
+        try { const r = await fetch(`/api/v2/kids/${TOKEN}/relay`, { method: 'POST', headers: { 'Content-Type': p.blob.type || 'audio/webm', 'X-Session': sess }, body: p.blob }); if (r.ok) recs.push((await r.json()).rid); } catch (_) {}
+      }
+    }
+    try { S = await api(resultApi(), 'POST', { key: u.key, kind, method, score, ...(recs.length ? { rec: recs[0], recs } : {}), extra: !!extra, secs: Math.min(3600, Math.round((Date.now() - T0) / 1000)), diag: { sr: !!SR, err: L.srErr || '', fails: parts.reduce((a, p) => a + p.fails, 0), rec: parts.some(p => p.blob) ? 'ok' : (canRecG() ? 'none' : 'off'), chunks: CH.length, native: !!window.NATIVE, ua: navigator.userAgent.slice(0, 80) } }); }
+    catch (e) { return alert('تعذّر الحفظ: ' + e.message); }
+    doneScreen(method);
+  }
+
+  function doneScreen(method) {
+      try {
+        const per = Math.round(((S.habitPts || {}).ayah || 0) / Math.max(1, S.target || 1)), pend = method === 'pending';
+        if (window.Fx && kind === 'new') Fx.celebrate({ emoji: pend ? '🌟' : '🏆', title: pend ? 'أحسنت! سجّلتَ التسميع' : 'ما شاء الله، حفظتَ!', sub: `${u.name} ${u.i}${S.streak > 1 ? ` · 🔥 ${S.streak} أيام متواصلة` : ''}`, pts: per, pending: pend ? 'نجومك تنتظر أباك، وتثبت عندما يسمعك' : '', btn: 'يا سلام! 🎉' });
+        else if (window.Fx && kind === 'review') Fx.celebrate({ emoji: '💪', title: 'مراجعة ممتازة!', sub: `${u.name} ${u.i}`, btn: 'تمام' });
+      } catch (_) {}
+      show(el('div', { class: 'hero' },
+        el('div', { class: 'big-num' }, '🌟'),
+        el('h1', {}, method === 'pending' ? 'سُجّلت، وينتظر أبوك' : 'ما شاء الله!'),
+        el('div', {}, kind === 'new' ? `حفظتَ ${u.name} ${u.i}` : kind === 'practice' ? `ثبّتَّ ${u.name} ${u.i}` : `راجعتَ ${u.name} ${u.i}`),
+        el('div', { class: 'mute' }, `أيامك المتواصلة: ${S.streak}`)),
+        LINKQ && LINKQ.length ? el('button', { class: 'btn gold', onclick: () => lesson(LINKQ.shift(), 'practice', false) }, 'الآية التالية') : '',
+        el('button', { class: LINKQ && LINKQ.length ? 'btn ghost' : 'btn gold', onclick: home }, 'رجوع'));
+    }
+  const canRecG = () => V2 && kind !== 'practice' && S.recordVoice !== false && Rec.supported();
+  const run = () => (CH ? chunkStep(0) : full ? stepLoop() : stepRecite());
+
+  // بطاقة النص الكبير في أعلى الشاشة (العنوان يميناً، النص في الوسط) — الإخفاء يُطبَّق على الصفحة أيضاً
+  function strip() {
+    const spans = words.map(w => el('span', { class: 'w' }, w));
+    spans.forEach(s => s.addEventListener('click', () => s.classList.remove('hid')));
+    const fs = words.length <= 6 ? 2.6 : words.length <= 12 ? 2.2 : words.length <= 20 ? 1.85 : 1.55;
+    const box = el('div', { class: 'quran big', style: `font-size:${fs}rem` }, spans);
+    return { box,
+      setHidden: fn => spans.forEach((s, i) => s.classList.toggle('hid', !!fn(i, spans.length))),
+      setDim: fn => spans.forEach((s, i) => s.classList.toggle('dim', !!fn(i))),
+      setHit: fn => spans.forEach((s, i) => s.classList.toggle('hit', !!fn(i))),
+      setCur: fn => spans.forEach((s, i) => s.classList.toggle('cur', !!fn(i))) };
+  }
+  const topCard = (box, extra) => [el('button', { class: 'backbtn', onclick: home, 'aria-label': 'رجوع' }, '✕'), extra || '',
+    el('div', { class: 'ttl' }, `سورة ${u.name} — ${AR_DIGITS(u.i)}`), box];
+  // صفحة المصحف بخطها الأصلي: الآية ملوّنة والباقي ضبابي؛ تُمرَّر الشاشة تلقائياً إلى الآية
+  function page() {
+    const host = el('div'), box = { c: null };
+    const wide = innerWidth >= 680; app.classList.toggle('wide', wide);   // آيباد/قابل الطي: الصفحة المجاورة تظهر بجانب صفحة الآية
+    (wide ? Mushaf.spread(host, u.key).then(r => r.c) : Mushaf.render(host, u.key)).then(c => { box.c = c; if (box.onReady) box.onReady(c); centerAyah(c); }).catch(() => {});
+    return { host, box };
+  }
+  const playBtn = (label = '🔊 استمع') => el('button', { class: 'btn ghost', onclick: () => { stopAudio(); audio = audioOf(u.key); audio.play().catch(() => {}); } }, label);
+
+  // خطة الحلقة: ١٠ استماعات متتالية تلقائياً ثم ١٠ ترديدات (القارئ يقرأ والطفل يردّد) ثم التسميع.
+  // الآية الطويلة (>12 كلمة): مقطعاً مقطعاً ثم كاملة. سقف الزمن ≈ 5 دقائق (التقليل حتى 5)
+  function makePlan() {
+    const info = PLAN[u.key] || {};
+    const lvOf = (r, n) => r < Math.ceil(n * .25) ? 0 : r < Math.ceil(n * .5) ? 1 : r < Math.ceil(n * .75) ? 2 : 3;
+    const N = S.quick ? 1 : Math.max(1, Math.min(10, +S.repeats || 10));   // ولد اختبار المدير (quick): مرة واحدة فقط
+    //   // لكل مقطع صوتي: N استماعات متتالية تلقائياً ثم N ترديدات (القارئ يقرأ ثم الطفل)؛ الافتراضي 10، ويضبطه الأب
+    const rounds = (w, fs, fe, tag, g, slowFirst) => [
+      ...Array.from({ length: N }, (_, i) => ({ slow: slowFirst && i === 0, listen: true, w, fs, fe, g, lv: 0, tag, n: i + 1, of: N })),
+      ...Array.from({ length: N }, (_, i) => ({ slow: false, w, fs, fe, g, lv: lvOf(i, N), tag, n: i + 1, of: N }))];
+    if (info.ch) {   // الآية الطويلة: التكرار على كل مقطع (حدوده علامات الوقف) لا على الآية كاملة، ثم ربط بالآية كاملة ثلاث مرات
+      const out = []; info.ch.forEach(([w0, w1, fs, fe], c) => out.push(...rounds([w0, w1], fs, fe, `الجزء ${c + 1}/${info.ch.length}`, c, false)));
+      const g = info.ch.length;
+      const J = Math.min(3, N);
+      out.push(...Array.from({ length: J }, (_, i) => ({ slow: false, listen: true, w: null, g, lv: 0, tag: 'كاملة', n: i + 1, of: J })), ...Array.from({ length: J }, (_, i) => ({ slow: false, w: null, g, lv: Math.min(3, i + 1), tag: 'كاملة', n: i + 1, of: J })));
+      return out;
+    }
+    return rounds(null, undefined, undefined, '', 0, true);
+  }
+
+  function stepLoop(opt = {}) {
+    const plan = opt.plan || makePlan();
+    const st = strip(), pg = page();
+    // لا إخفاء للكلمات: الآية كاملة دائماً، وغير المقطع الحالي يخفت فقط؛ والكلمة المقروءة تتلوّن
+    const mark = i => { const c = pg.box.c; if (!c) return; c.setCur(j => j === i); if (i >= 0 && c.cam) c.cam.focus(i); };   // الكاميرا والتلوين على الكلمة الجارية في الصفحة نفسها
+    const apply = e => {
+      const w = e && e.w, dim = w ? (i => i < w[0] || i >= w[1]) : (() => false);
+      if (pg.box.c) pg.box.c.setDim(dim);
+    };
+    pg.box.onReady = c => { c.el.classList.add('dimrest'); apply(plan[Math.min(r, plan.length - 1)]); };
+    const hit = fn => pg.box.c && pg.box.c.setHit(fn);
+    const info = PLAN[u.key] || {};
+    const wt = words.map(w => (w.replace(/[^ء-ي]/g, '').length || 1) + .5);
+    // تلوين الكلمة الجارية: من توقيت الكلمات الدقيق (Quran Foundation) ومتزامناً مع زمن التشغيل الفعلي للصوت؛
+    // وإن لم يتوفر التوقيت فبالنسبة لطول الكلمة. slow=true: ملف الحصري (يكرّر المعلّم بعض الكلمات، فقد يعود التلوين للوراء وهذا صحيح)
+    let FID = 0;
+    function follow(e, slow, ms, id, a) {
+      const my = ++FID;
+      const segs = slow ? info.ss : info.fs, [w0, w1] = e.w || [0, words.length];
+      const T0 = slow || !e.w ? 0 : e.fs, T1 = slow ? info.ds : e.w ? e.fe : info.df, t0 = performance.now();
+      const tot = wt.slice(w0, w1).reduce((x, y) => x + y, 0);
+      const tick = () => {
+        if (id !== LOOP || my !== FID) return;
+        const f = (performance.now() - t0) / ms;
+        if (f >= 1) { mark(-1); return; }
+        let cur = -1;
+        if (segs && segs.length) {
+          const t = a && a.currentTime > 0 ? a.currentTime : T0 + f * (T1 - T0);
+          for (const s of segs) { if (s[1] <= t + .02) cur = s[0]; else break; }
+          if (e.w && (cur < w0 || cur >= w1)) cur = cur < w0 ? w0 : w1 - 1;
+        } else {
+          let acc = 0; cur = w1 - 1;
+          for (let i = w0; i < w1; i++) { acc += wt[i] / tot; if (f < acc) { cur = i; break; } }
+        }
+        mark(cur); requestAnimationFrame(tick);
+      };
+      tick();
+    }
+    const banner = el('div', { class: 'turn' }, '');
+    // نقاط التقدّم للمجموعة الحالية فقط (جزء أو كاملة): لا عشرات النقاط الصغيرة
+    const dots = el('div', { class: 'dots2' }), gStart = {}; plan.forEach((e, i) => { if (gStart[e.g] === undefined) gStart[e.g] = i; });
+    let curG = -1;
+    const setDots = k => {
+      const g = k >= plan.length ? plan[plan.length - 1].g : plan[k].g;
+      if (g !== curG) { curG = g; dots.replaceChildren(...plan.filter(e => e.g === g).map(() => el('i'))); }
+      const idx = k >= plan.length ? 1e9 : k - gStart[g];
+      Array.from(dots.children).forEach((d, j) => { d.className = j < idx ? 'on' : j === idx ? 'cur' : ''; });
+    };
+    const main = el('button', { class: 'btn', disabled: true, onclick: () => main.onact && main.onact() }, '…');
+    const pause = el('button', { class: 'ibtn', 'aria-label': 'إيقاف مؤقت', onclick: toggle }, '⏸');
+    // استئناف الدرس: إن خرج الولد في منتصف الحلقة يعود من حيث وقف (لليوم نفسه وللآية نفسها فقط)
+    const PK = `ayah_prog:${TOKEN}:${u.key}:${kind}:${opt.chunkIdx === undefined ? 'x' : opt.chunkIdx}`, TODAY = new Date().toISOString().slice(0, 10);
+    const savedR = (() => { try { const v = JSON.parse(localStorage.getItem(PK) || 'null'); return v && v.d === TODAY && v.n === plan.length && v.r > 0 && v.r <= plan.length ? v.r : 0; } catch (_) { return 0; } })();
+    const saveR = n => { try { localStorage.setItem(PK, JSON.stringify({ d: TODAY, n: plan.length, r: n })); } catch (_) {} };
+    let r = savedR, playing = false, skip = null, live = null;
+    const slowUrl = `/audio/${u.key}.mp3`, fastUrl = `/audio-ab/${u.key}.mp3`;
+    const sleep = ms => new Promise(res => setTimeout(res, ms));
+    const dOf = e => (e.w ? e.fe - e.fs : (e.slow ? info.ds : info.df)) || 4;
+    function playOnce(e, id) {   // يرجع مدة ما سُمع بالثواني
+      return new Promise(res => {
+        const go1 = (slow, fallback) => {
+          const a0 = e.fs, a1 = e.fe, seg = !!e.w && !slow;
+          const a = audio = new Audio(slow ? slowUrl : fastUrl); let timer = null, started = false;
+          const fail = () => { clearTimeout(timer); if (fallback) go1(true, false); else res(4); };
+          const rate = slow ? 1 : RATE;   // سرعة القارئ السريع (يضبطها الأب)؛ البطيء بسرعته
+          try { a.playbackRate = rate; a.preservesPitch = true; a.webkitPreservesPitch = true; } catch (_) {}
+          const end = () => { clearTimeout(timer); a.onended = null; res(window.__fast ? 0.03 : (seg ? a1 - a0 : dur(a)) / rate); };
+          const dur = x => (x.duration > 0 && isFinite(x.duration) ? x.duration : 4);
+          const start = () => {
+            if (started) return; started = true;
+            if (seg && a0 > 0) { try { a.currentTime = a0; } catch (_) {} }
+            a.play().then(() => {
+              follow(e, slow, dOf({ ...e, slow }) * 1000 / rate, id, a);
+              if (seg) timer = setTimeout(() => { a.pause(); end(); }, (a1 - (a0 > 0 ? a0 : 0)) * 1000 / rate);
+            }).catch(err => {
+              if (err && err.name === 'NotAllowedError') {   // المتصفح منع الصوت التلقائي: نطلب ضغطة بدل الصمت
+                setTurn(false, '🔇 اضغط على الشاشة لتشغيل الصوت');
+                const retry = () => { document.removeEventListener('pointerdown', retry, true); if (id !== LOOP) return; started = false; start(); };
+                document.addEventListener('pointerdown', retry, true);
+              } else fail();
+            });
+          };
+          a.onended = end; a.onerror = fail;
+          if (seg && a0 > 0 && !(a.readyState >= 1)) { a.onloadedmetadata = start; setTimeout(start, 1500); } else start();
+        };
+        go1(e.slow, !e.slow && !e.w);
+      });
+    }
+    // طلب إذن الميكروفون مرة واحدة قبل البدء (حتى لا تظهر نافذة الإذن وسط الدور)؛ يبقى الإذن للتعرّف على الكلام
+    async function askMic() {
+      if (!SR || window.__fast || window.NATIVE || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;   // داخل التطبيق: إضافة التعرّف الأصلية تطلب الإذن بنفسها
+      try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); } catch (_) {}
+    }
+    const tone = (hz, ms = 140, delay = 0) => {
+      if (window.__fast) return;
+      try {
+        const ac = tone.ac = tone.ac || new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
+        o.frequency.value = hz; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + ms / 1000);
+        o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + ms / 1000);
+      } catch (_) {}
+    };
+    const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (_) {} };
+    const cue = () => { tone(880, 120); vib(70); };                                       // بداية دوره
+    const okCue = () => { tone(660, 110); tone(880, 160, .12); vib([40, 40, 40]); };        // أتمّ دوره
+    // تغذية راجعة حيّة في دوره: كل كلمة ينطقها (وفق التعرّف على الكلام) تخضرّ فوراً؛ لا تمنعه من المتابعة
+    function liveStart(e) {
+      if (!SR || (window.__fast && !window.__live)) return null;
+      const [w0, w1] = e.w || [0, words.length], idx = cl.map((_, j) => j).filter(j => gi[j] >= w0 && gi[j] < w1), exp = idx.map(j => cl[j]).join(' ');
+      let on = true, prev = '', heard = '', rec = null, frac = 0;
+      const upd = () => {
+        const h = compare(exp, (prev + ' ' + heard).trim()).hit, wh = {};
+        idx.forEach((j, k) => { wh[gi[j]] = wh[gi[j]] !== false && h[k]; });
+        hit(i => wh[i] === true); let fr = -1; idx.forEach(j => { if (wh[gi[j]]) fr = Math.max(fr, gi[j]); });
+        pg.box.c && pg.box.c.cam && pg.box.c.cam.focus(Math.min(Math.max(fr + 1, w0), w1 - 1)); frac = idx.length ? h.filter(Boolean).length / idx.length : 0;
+      };
+      const mk = () => {
+        rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true;
+        rec.onresult = ev => { heard = joinResults(ev.results); upd(); };
+        rec.onend = () => { if (on) { prev = (prev + ' ' + heard).trim(); heard = ''; mk(); } };
+        rec.onerror = () => {};
+        try { rec.start(); } catch (_) {}
+      };
+      mk();
+      return { frac: () => frac, stop() { on = false; try { rec.stop(); } catch (_) {} } };
+    }
+    function setTurn(mine, text) {
+      banner.textContent = text; banner.className = 'turn ' + (mine ? 'mine' : 'listen');
+      ZOOM && ZOOM.classList.toggle('mine', mine);
+      document.body.classList.toggle('tm', mine); document.body.classList.toggle('tl', !mine);
+    }
+    // دور الطالب: بمقدار طول الآية؛ زر «انتهيت» يتخطّى الانتظار
+    async function myTurn(ms, id, e) {
+      setTurn(true, '🎙 دورك — اقرأ الآن'); cue();
+      main.disabled = false; main.textContent = '✓ انتهيت'; main.onact = () => skip && skip();
+      pg.box.c && pg.box.c.cam && pg.box.c.cam.focus(e.w ? e.w[0] : 0);
+      live = liveStart(e);
+      if (!live) follow(e, false, ms, id, null);   // بلا تعرّف: يتلوّن النص بإيقاع القراءة ليسير معه
+      await new Promise(res => { skip = res; setTimeout(res, ms); });
+      const ok = !live || live.frac() >= .5;
+      live && live.stop(); live = null; skip = null; if (id === LOOP) { main.disabled = true; main.textContent = '…'; main.onact = null; }
+      return ok;
+    }
+    async function loop(id) {
+      while (r < plan.length && id === LOOP) {
+        const e = plan[r];
+        apply(e); if (pg.box.c) pg.box.c.el.dataset.hl = e.lv; hit(() => false); setDots(r);
+        setTurn(false, (e.listen ? '🔊 استمع للقارئ' : '🔊 اسمع القارئ ثم اقرأ') + (/^(الجزء|كاملة)/.test(e.tag) ? ' — ' + e.tag : ''));
+        const d = await playOnce(e, id);
+        if (id !== LOOP) return;
+        FID++; mark(-1);
+        if (e.listen) await sleep(window.__fast ? 5 : 400);
+        else {
+          const ok = await myTurn(Math.max(MINSAY, d * 1000), id, e);
+          if (id !== LOOP) return;
+          if (ok) { okCue(); await sleep(window.__fast ? 5 : 600); }
+          if (id !== LOOP) return;
+        }
+        r++; saveR(r);
+      }
+      if (id !== LOOP) return;
+      playing = false; apply(null); mark(-1); hit(() => false); pg.box.c && pg.box.c.cam && pg.box.c.cam.overview(); r = 0; setDots(plan.length);
+      setTurn(false, opt.label ? '🌟 ما شاء الله' : '🌟 ما شاء الله — الآن التسميع'); okCue();
+      pause.style.display = 'none'; main.disabled = false; main.textContent = opt.label || 'جاهز للتسميع'; main.onact = () => (opt.next ? opt.next() : stepRecite());
+      setTimeout(() => { if (id === LOOP && main.textContent === (opt.label || 'جاهز للتسميع')) { main.disabled = false; main.onact = main.onact || (() => (opt.next ? opt.next() : stepRecite())); } }, 400);   // ضمان ألا يبقى الزر معطّلاً
+    }
+    function toggle() {
+      if (playing) { LOOP++; stopAudio(); skip && skip(); live && live.stop(); live = null; playing = false; mark(-1); pause.textContent = '▶'; return; }
+      playing = true; pause.textContent = '⏸'; loop(++LOOP);
+    }
+    setDock(topCard('', pause), banner, dots, main);
+    PEND.zoom.classList.add('slim');
+    show(pg.host);
+    askMic().then(() => setTimeout(toggle, 300));   // يبدأ تلقائياً
+  }
+
+  function stepRecite(sc) {
+    const st = strip(), pg = page();
+    const inR = i => !sc || (i >= sc.w[0] && i < sc.w[1]);   // كلمات المقطع المسمَّع (أو الآية كلها)
+    let peeking = false;
+    // لا بطاقة علوية: الصفحة نفسها هي الشاشة؛ كلمات الآية مخفية فيها (اللمس يكشف كلمة) وتُلوَّن النتيجة عليها
+    const hideAll = () => { const c = pg.box.c; if (c) { c.setHidden(inR); if (sc) { c.el.classList.add('dimrest'); c.setDim(i => !inR(i)); c.cam && c.cam.focus(sc.w[0]); } c.setHit && c.setHit(() => false); c.setMiss && c.setMiss(() => false); } };
+    pg.box.onReady = hideAll;
+    const msg = el('div', { class: 'say' }, sc ? `المقطع ${sc.i + 1} من ${sc.n} — سمّعه الآن` : '');
+    const actions = el('div');
+    let rec = null, heardAlts = [];
+    // تسجيل صوت الولد أثناء التسميع (V2 فقط): يُحفظ على جهازه 14 يوماً، وتُرسل نسخة مؤقتة للأب إن بقي التسميع معلّقاً
+    const canRec = V2 && kind !== 'practice' && S.recordVoice !== false && Rec.supported();
+    const recOnly = canRec && kind === 'new';   // حفظ آية جديدة: الولد يسجّل صوته ويصل أباه ليسمعه ويؤكد، بلا حكم آلي على الكلمات
+    let recorder = null, lastBlob = null, recErr = '', noConc = !!window.NATIVE || IOS_WEB;   // التسجيل المتزامن مع التعرّف يُعطَّل تلقائياً إن تعارض الميكروفون (وفي التطبيق المثبّت دائماً)
+    const startRec = async () => { if (!canRec) return; lastBlob = null; recorder = Rec.recorder(); try { await recorder.start(); recErr = ''; } catch (e) { recorder = null; recErr = e && e.name || 'err'; } };
+    const stopRec = async () => { if (!recorder) return; try { lastBlob = await recorder.stop(); } catch (_) {} recorder = null; };
+
+    const mic = el('button', { class: 'mic', 'aria-label': 'ميكروفون', onclick: toggle }, '🎙');
+    async function toggle() {
+      if (!SR || recOnly) return toggleRecordOnly();
+      if (rec) { rec.stop(); return; }
+      stopAudio(); heardAlts = []; hideAll(); actions.replaceChildren();
+      if (!noConc) await startRec();
+      rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+      rec.onresult = ev => {
+        heardAlts = [];
+        for (let k = 0; k < 3; k++) heardAlts.push(joinResults(ev.results, k));
+        msg.textContent = '… ' + heardAlts[0];
+      };
+      rec.onerror = ev => {
+        L.srErr = ev.error || 'unknown';
+        if (recorder && ['audio-capture', 'not-allowed', 'aborted', 'service-not-allowed'].includes(ev.error)) { noConc = true; stopRec(); }
+        const why = { 'not-allowed': 'اسمح للمتصفح باستخدام الميكروفون ثم أعد المحاولة.', 'service-not-allowed': 'خدمة التعرّف على الكلام غير مفعّلة في جهازك (فعّل الإملاء الصوتي في إعدادات الجوال).', 'no-speech': 'لم أسمع صوتاً. قرّب الجوال وأعد المحاولة.', 'audio-capture': 'لا أجد ميكروفوناً في هذا الجهاز.', 'network': 'يلزم اتصال بالإنترنت للتعرّف على الصوت.', 'language-not-supported': 'جهازك لا يدعم التعرّف على العربية.' };
+        msg.textContent = why[ev.error] || 'لم أسمعك جيداً، أعد المحاولة.';
+        L.fails++; if (L.fails >= 2) { actions.replaceChildren(...fb()); }
+      };
+      rec.onend = async () => { rec = null; mic.classList.remove('live'); await stopRec(); evaluate(); };
+      mic.classList.add('live'); msg.textContent = '';
+      try { rec.start(); } catch (e) { rec = null; mic.classList.remove('live'); }
+    }
+
+    // جهاز بلا تعرّف على الكلام: نسجّل تسميعه ليسمعه أبوه ويؤكد
+    async function toggleRecordOnly() {
+      if (!canRec) return;
+      if (recorder && recorder.active) { mic.classList.remove('live'); await stopRec(); if (lastBlob) { msg.textContent = 'تم التسجيل. استمع إليه ثم أرسله لأبيك.'; actions.replaceChildren(el('button', { class: 'btn ghost', onclick: () => { stopAudio(); audio = new Audio(URL.createObjectURL(lastBlob)); audio.play().catch(() => {}); } }, 'استمع لتسجيلك'), parentBtn('أرسلتها لأبي (مع التسجيل)')); } else msg.textContent = 'لم يُلتقط صوت. أعد التسجيل.'; return; }
+      stopAudio(); actions.replaceChildren(); msg.textContent = 'جارٍ التسجيل… سمّع الآية ثم اضغط لإنهاء التسجيل.';
+      await startRec(); if (recorder) mic.classList.add('live'); else msg.textContent = 'لم أستطع فتح الميكروفون. اسمح له من إعدادات المتصفح.';
+    }
+    async function evaluate() {
+      if (!heardAlts.some(Boolean)) { if (!L.srErr) { if (lastBlob) noConc = true; L.fails++; msg.textContent = 'لم أسمع شيئاً. أعد.'; if (L.fails >= 2) actions.replaceChildren(...fb()); } return; }
+      const idx = cl.map((_, j) => j).filter(j => inR(gi[j])), exp = idx.map(j => cl[j]).join(' ');
+      const best = heardAlts.map(h => compare(exp, h)).sort((a, b) => b.score - a.score)[0];
+      const pct = Math.round(best.score * 100);
+      const wh = {}; idx.forEach((j, q) => { wh[gi[j]] = wh[gi[j]] !== false && !!best.hit[q]; });   // «يا» تُضمّ إلى التي بعدها
+      if (pg.box.c) { const c = pg.box.c; c.setHidden(() => false); c.setHit(i => wh[i] === true); c.setMiss(i => wh[i] === false); }
+      const ok = best.score >= S.threshold;
+      if (ok || (kind === 'review' && L.fails >= 1)) {
+        msg.textContent = ok ? `ما شاء الله! ${pct}%` : `${pct}% — سنراجعها غداً بإذن الله`;
+        await finish('voice', best.score);
+      } else {
+        L.fails++;
+        msg.textContent = `${pct}% — أعد المحاولة (تحتاج ${Math.round(S.threshold * 100)}%)`;
+        actions.replaceChildren(playBtn('🔊 استمع ثم أعد'));
+        if (L.fails >= 2) actions.replaceChildren(playBtn('🔊 استمع ثم أعد'), ...fb());
+      }
+    }
+    // بعد محاولتين فاشلتين: سجّل تسميعك ليسمعه أبوك (بلا تعرّف)، أو أخبر أباك مباشرة
+    function fb() {
+      const out = [];
+      if (canRec && kind === 'new') out.push(el('button', { class: 'btn ghost', onclick: async () => {
+        stopAudio(); noConc = true; actions.replaceChildren(); msg.textContent = 'جارٍ التسجيل… سمّع الآية ثم اضغط «إنهاء التسجيل».';
+        await startRec(); if (!recorder) { msg.textContent = 'لم أستطع فتح الميكروفون. اسمح له من إعدادات المتصفح.'; actions.replaceChildren(parentBtn()); return; }
+        actions.replaceChildren(el('button', { class: 'btn', onclick: async () => { await stopRec(); if (lastBlob) { msg.textContent = 'تم التسجيل. استمع إليه ثم أرسله لأبيك.'; actions.replaceChildren(el('button', { class: 'btn ghost', onclick: () => { stopAudio(); audio = new Audio(URL.createObjectURL(lastBlob)); audio.play().catch(() => {}); } }, 'استمع لتسجيلك'), parentBtn('أرسلتها لأبي (مع التسجيل)')); } else { msg.textContent = 'لم يُلتقط صوت.'; actions.replaceChildren(...fb()); } } }, 'إنهاء التسجيل'));
+      } }, 'سجّل تسميعك لأبيك'));
+      out.push(parentBtn()); return out;
+    }
+    function parentBtn(txt) {
+      return el('button', { class: 'btn ghost', onclick: () => { if (kind === 'new' && !lastBlob && !confirm('هل أبوك بجانبك الآن ليسمع تسميعك؟ لن تُحسب الآية إلا بعد أن يؤكد أنه سمعها.')) return; finish(kind === 'new' ? 'pending' : 'self', 0); } },
+        txt || (kind === 'new' ? 'سمّعتها لأبي (ينتظر تأكيده)' : kind === 'practice' ? 'أنهيت التدريب' : 'راجعتها بدون ميكروفون'));
+    }
+    async function finish(method, score) {
+      mic.disabled = true;
+      if (sc) { sc.onPart({ i: sc.i, method, score, blob: lastBlob, fails: L.fails }); return; }   // مقطع من آية طويلة: تُجمع النتائج ثم تُرسل مرة واحدة
+      if (kind === 'practice') { done('practice'); return; }   // تدريب: لا يُسجَّل شيء
+      let recId = null;
+      if (lastBlob) {   // نسخة محلية 14 يوماً، ونسخة للأب على الخادم 14 يوماً
+        try { await Rec.save({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kidId: TOKEN, label: `${u.name} ${u.i}`, date: new Date().toISOString().slice(0, 10), kind, t: Date.now(), mime: lastBlob.type }, lastBlob); } catch (_) {}
+        if (lastBlob.size <= 2e6) {
+          try { const r = await fetch(`/api/v2/kids/${TOKEN}/relay`, { method: 'POST', headers: { 'Content-Type': lastBlob.type || 'audio/webm', 'X-Session': (() => { try { return localStorage.getItem('ayah_session') || ''; } catch (_) { return ''; } })() }, body: lastBlob }); if (r.ok) recId = (await r.json()).rid; } catch (_) {}
+        }
+      }
+      try { S = await api(resultApi(), 'POST', { key: u.key, kind, method, score, ...(recId ? { rec: recId } : {}), extra: !!extra, secs: Math.min(1800, Math.round((Date.now() - T0) / 1000)), diag: { sr: !!SR, err: L.srErr || '', fails: L.fails, rec: lastBlob ? 'ok' : (recErr || (canRec ? 'none' : 'off')), native: !!window.NATIVE, ua: navigator.userAgent.slice(0, 80) } }); }
+      catch (e) { msg.textContent = 'تعذّر الحفظ: ' + e.message; mic.disabled = false; return; }
+      done(method);
+    }
+    const done = doneScreen;
+
+    const dockNodes = [msg];
+    if (SR || canRec) dockNodes.push(mic);
+    if (recOnly) dockNodes.push(el('div', { class: 'note' }, 'اضغط الميكروفون وسمّع الآية، ثم اضغطه لإنهاء التسجيل. يصل صوتك إلى أبيك ليسمعه ويؤكد.'), actions);
+    else if (SR) {} else if (canRec) dockNodes.push(el('div', { class: 'note' }, 'هذا الجهاز لا يستطيع سماع تسميعك، لكنه يسجّله ليسمعه أبوك ويؤكد. اضغط الميكروفون وسمّع الآية.'), actions); else dockNodes.push(el('div', { class: 'note' }, 'هذا الجهاز أو المتصفح لا يدعم سماع التسميع. افتح ثبات من Chrome على أندرويد أو من تطبيق ثبات، أو سمّع لأبيك.'), parentBtn());
+    if (!dockNodes.includes(actions)) dockNodes.push(actions);
+    setDock(topCard(''), ...dockNodes);
+    PEND.zoom.classList.add('slim');
+    show(pg.host);
+  }
+
+  run();
+}
+load();
+</script>
+</body>
+</html>

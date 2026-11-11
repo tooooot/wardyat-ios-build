@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""تجارب صفحة تجربة التلاوة (tl-test.html) في Chromium بمحاكي متعرّف: يعمل على GitHub لا على السيرفر.
+يطبع جدول نتائج + لقطات في out/tl2/."""
+import json, os, socket, subprocess, sys, tempfile, time, urllib.request
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(ROOT, 'out', 'tl2'); os.makedirs(OUT, exist_ok=True)
+s = socket.socket(); s.bind(('127.0.0.1', 0)); PORT = s.getsockname()[1]; s.close(); B = f'http://127.0.0.1:{PORT}'; D = tempfile.mkdtemp()
+srv = subprocess.Popen(['node', os.path.join(ROOT, 'server/server.js')], env={**os.environ, 'PORT': str(PORT), 'DATA_DIR': D, 'ORIGIN': B}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+for _ in range(50):
+    try: urllib.request.urlopen(B + '/healthz'); break
+    except Exception: time.sleep(.2)
+W = json.load(open(os.path.join(ROOT, 'site/data/words.json')))
+FAT = [w for v in range(1, 8) for w in W[f'1:{v}'] if w != '_']
+# المحاكي: يشبه إضافة أندرويد الأصلية (نتيجة واحدة تراكمية) ؛ الاختبار يدفع النص بـ __say(text) ويُنهي الجلسة بـ __end()
+INIT = """window.__srs=[];window.__starts=0;
+window.SpeechRecognition=window.webkitSpeechRecognition=class{constructor(){this.lang='';}start(){window.__starts++;window.__srs.push(this);this.live=true}stop(){setTimeout(()=>this.__end(),10)}__end(){if(!this.live)return;this.live=false;this.onend&&this.onend()}};
+window.__say=t=>{const r=window.__srs[window.__srs.length-1];if(r&&r.live&&r.onresult)r.onresult({results:[[{transcript:t}]]})};
+window.__end=()=>{const r=window.__srs[window.__srs.length-1];r&&r.__end()};"""
+RES = []
+def rec(name, ok, note=''): RES.append((name, bool(ok), note)); print(('PASS ' if ok else 'FAIL ') + name, note, flush=True)
+with sync_playwright() as p:
+    br = p.chromium.launch()
+    dev = p.devices['Pixel 7']
+    def fresh(tol=None):
+        ctx = br.new_context(**dev); ctx.add_init_script(INIT)
+        if tol is not None: ctx.add_init_script(f"try{{localStorage.setItem('tl2_tol','{tol}')}}catch(e){{}}")
+        pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and errs.append(m.text))
+        pg.goto(B + '/tl-test.html?p=1'); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(800)
+        return ctx, pg, errs
+    dbg = lambda pg: pg.inner_text('#dbg').replace('\n', ' ')
+    # 1) الزر موجود ويُنقر فعلاً (بلا تجاوز عائق) ويبدأ الاستماع
+    ctx, pg, errs = fresh()
+    has = pg.locator('.micb').count()
+    rec('الزر ظاهر', has == 1)
+    try:
+        pg.click('.micb', timeout=5000); pg.wait_for_timeout(1500)
+        live = 'live' in (pg.get_attribute('.micb', 'class') or ''); st = pg.evaluate('window.__starts')
+        rec('النقر يبدأ الاستماع', live and st >= 1, f'starts={st} live={live} dbg={dbg(pg)}')
+    except Exception as e: rec('النقر يبدأ الاستماع', False, str(e)[:300])
+    pg.screenshot(path=os.path.join(OUT, '1_click.png')); rec('بلا أخطاء JS', not errs, ' | '.join(errs)[:300])
+    # 2) قراءة صحيحة سريعة: نتائج تراكمية متدرجة
+    n = len(FAT); partial = ' '.join(FAT[:3])
+    for i in range(3, n + 1, 3):
+        pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:i])); pg.wait_for_timeout(60)
+    pg.evaluate('t=>window.__say(t)', ' '.join(FAT)); pg.wait_for_timeout(300); pg.evaluate('window.__end()'); pg.wait_for_timeout(600)
+    rd = pg.locator('.mw.rd, .mw.sf').count(); tot = pg.locator('.mw[data-k]').count()
+    rec('قراءة صحيحة: تلوين كل الكلمات', rd >= tot - 1, f'{rd}/{tot} dbg={dbg(pg)}'); pg.screenshot(path=os.path.join(OUT, '2_full.png'))
+    rec('تظهر رسالة الإتمام', 'أتممت' in pg.inner_text('.say'), pg.inner_text('.say')); ctx.close()
+    # 3) إعادة التشغيل: الجلسة تنتهي في الوسط والتطبيق يعيد الاستماع تلقائياً ويكمل
+    ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(600)
+    pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:6])); pg.wait_for_timeout(100); pg.evaluate('window.__end()'); pg.wait_for_timeout(500)
+    st = pg.evaluate('window.__starts'); pg.evaluate('t=>window.__say(t)', ' '.join(FAT[6:])); pg.wait_for_timeout(100); pg.evaluate('window.__end()'); pg.wait_for_timeout(500)
+    rd = pg.locator('.mw.rd, .mw.sf').count(); rec('انتهاء الجلسة ثم إعادة تلقائية تكمل التتبّع', st >= 2 and rd >= tot - 1, f'starts={st} rd={rd}/{tot} {dbg(pg)}'); ctx.close()
+    # 4) قراءة سريعة والمتعرّف يُسقط كلمات: متسامح يكمل، صارم يتوقف
+    drop = [w for i, w in enumerate(FAT) if i not in (4, 9, 15)]
+    for tol, expect in ((1, False), (0, True)):
+        ctx, pg, errs = fresh(tol); pg.click('.micb'); pg.wait_for_timeout(500)
+        pg.evaluate('t=>window.__say(t)', ' '.join(drop)); pg.wait_for_timeout(200); pg.evaluate('window.__end()'); pg.wait_for_timeout(600)
+        e = pg.locator('.mw.err').count(); rd = pg.locator('.mw.rd, .mw.sf').count()
+        rec(f'سقوط 3 كلمات: {"متسامح بلا خطأ" if tol else "صارم يعلن خطأ"}', (e > 0) == expect and (tol == 0 or rd >= tot - 1), f'err={e} rd={rd}/{tot}'); pg.screenshot(path=os.path.join(OUT, f'4_drop_tol{tol}.png')); ctx.close()
+    # 5) خطأ حقيقي: كلمات لا تمت للنص
+    ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
+    pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:5]) + ' قلم بيت شباك كرسي طاولة'); pg.wait_for_timeout(300)
+    rec('خطأ حقيقي يُعلَن ويتوقف الميكروفون', pg.locator('.mw.err').count() == 1 and 'live' not in (pg.get_attribute('.micb', 'class') or ''), dbg(pg)); ctx.close()
+    # 6) اختيار السورة ينقل الصفحة، وتبديل النمط يُحفظ
+    ctx, pg, errs = fresh(); pg.select_option('select', label='2. البقرة'); pg.wait_for_timeout(2500)
+    rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md') == 'صارم'); ctx.close()
+    br.close()
+srv.terminate()
+os.makedirs(os.path.join(ROOT, 'out'), exist_ok=True)
+md = '| التجربة | النتيجة | ملاحظة |\n|---|---|---|\n' + '\n'.join(f'| {a} | {"✅" if b else "❌"} | {c} |' for a, b, c in RES)
+open(os.path.join(ROOT, 'out', 'tl2.md'), 'w').write(md); print(md); open(os.environ.get('GITHUB_STEP_SUMMARY', os.devnull), 'a').write(md)
+sys.exit(0 if all(b for _, b, _ in RES) else 1)
