@@ -299,6 +299,11 @@ function mount(ctx) {
         k.placement = { date: today(), passed, total: ans.length, suggested: ratio >= 1 ? 4 : ratio >= .66 ? 3 : ratio >= .33 ? 2 : 1 };
         await save(); return send(res, 200, await kidView(k, guard));
       }
+      if (sub === 'read-page' && m === 'POST') {   // اختيار الولد صفحة التلاوة (سورة أو صفحة): تصير صفحة اليوم؛ التقدّم يستمر منها
+        const rp = PL.cleanMember(k).readPages; if (!rp) return bad(409, 'لا خطة تلاوة');
+        const pg = Math.round(+body.page); if (!(pg >= 1 && pg <= 604)) return bad(400, 'صفحة غير صحيحة');
+        k.readPage = pg; await save(); return send(res, 200, await kidView(k, guard));
+      }
       if (sub === 'read' && m === 'POST') {   // تسجيل صفحة تلاوة أُتمّت: تُضاف إلى سجل اليوم وتُحتسب في النقاط
         const rp = PL.cleanMember(k).readPages; if (!rp) return bad(409, 'لا خطة تلاوة');
         const t = today(), page = PL.cleanReadPage(k.readPage);

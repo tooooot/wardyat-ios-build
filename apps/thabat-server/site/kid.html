@@ -13,17 +13,17 @@
 <link rel="icon" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
-<link rel="stylesheet" href="/app.css?v=20261031c">
+<link rel="stylesheet" href="/app.css?v=20261111a">
 <link rel="stylesheet" href="/frame.css?v=20261031c">
 </head>
 <body>
 <div class="wrap" id="app"><p class="mute">جارٍ التحميل…</p></div>
-<script src="/common.js?v=20261101k"></script>
+<script src="/common.js?v=20261111a"></script>
 <script src="/diag.js?v=20261109n"></script>
 <script src="/native.js?v=20261104a"></script>
 <script src="/fx.js?v=20261106b"></script>
 <script src="/rec.js?v=20261101k"></script>
-<script src="/mushaf.js?v=20261109n"></script>
+<script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261109n"></script>
 <script>
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
@@ -147,35 +147,78 @@ async function startPlacement() {
 }
 // الوضع الجديد: التطبيق يفتح الدرس مباشرة بحسب kind وkey في الرابط
 let LINKQ = null;
-// تلاوة اليوم: صفحة المصحف كاملة تُقرأ ثم «أتممتها»؛ تُحتسب في عادة التلاوة
+// تلاوة اليوم: صفحة المصحف وحدها بلا تمرير ولا تعليمات فوقها؛ اختيار السورة/الصفحة في الشريط العلوي،
+// والميكروفون يستمع لقراءة الولد ويشير بالأحمر إلى الكلمة الخاطئة ليلمسها فيسمعها من الشيخ ثم يكمل.
+let TL_RZ = null;
 async function tilawa() {
-  const page = +S.readPage, R = S.reading || {};
+  const R = S.reading || {}, page = +S.readPage;
   if (!R.target) return void (location.href = '/app');
-  const loc = await fetch('/data/loc.json').then(r => r.json());
-  const key = Object.keys(loc).find(k => loc[k][0][0] === page);
+  const [loc, chs] = await Promise.all([fetch('/data/loc.json').then(r => r.json()), fetch('/data/chapters.json').then(r => r.json())]);
+  const key = Object.keys(loc).find(k => loc[k][0][0] === page) || Object.keys(loc).find(k => loc[k].some(g => g[0] === page));   // صفحة قد تكون كلها تكملة آية طويلة
   if (!key) return void (location.href = '/app');
-  const host = el('div'); let btn, tip;
-  const left = Math.max(0, R.target - R.done);
-  show(el('div', {}, el('button', { class: 'backbtn', onclick: home, 'aria-label': 'رجوع' }, '✕'),
-    tip = el('div', { class: 'mute', style: 'text-align:center;margin:6px 0' }, 'أخطأت؟ المس الكلمة ليقرأها الشيخ فوراً، أو اسحب على عدة كلمات لمقطع، أو أبقِ إصبعك على كلمة لتسمع الآية.'),
-    el('div', { class: 'ttl' }, `تلاوة اليوم — صفحة ${AR_DIGITS(page)} (${R.complete ? 'زيادة' : `بقي ${AR_DIGITS(left)}`})`), host,
-    btn = el('button', { class: 'btn gold', style: 'margin:14px 0', onclick: async () => {
-      btn.disabled = true;
-      try { S = await api('v2/kids/' + TOKEN + '/read', 'POST', { page }); } catch (e) { btn.disabled = false; return alert('تعذّر الحفظ: ' + e.message); }
-      const R2 = S.reading || {};
-      if (R2.complete && !R.complete) { try { window.Fx && Fx.celebrate({ emoji: '📖', title: 'ما شاء الله، أتممت تلاوة اليوم', sub: `${AR_DIGITS(R2.done)} صفحات`, btn: 'جزاك الله خيراً' }); } catch (_) {} }
-      tilawa();
-    } }, 'أتممتها ✓')));
+  const left = Math.max(0, R.target - R.done), L = { on: false, err: null, rec: null, E: null, st: { pos: 0, used: 0, bad: 0 }, lastH: [] };
+  const host = el('div', { class: 'tl-pg' });
+  const REM = R.complete ? '' : `بقي ${AR_DIGITS(left)}`, say = el('div', { class: 'say' }, REM), mic = SR ? el('button', { class: 'micb', 'aria-label': 'استمع لقراءتي', onclick: () => (L.on ? stopListen() : startListen()) }, '🎙') : '';
+  const pick = async p => { p = Math.max(1, Math.min(604, p)); if (p === page) return; stopListen(); try { S = await api('v2/kids/' + TOKEN + '/read-page', 'POST', { page: p }); } catch (e) { return alert('تعذّر الانتقال: ' + e.message); } tilawa(); };
+  const cur = chs.filter(c => c.page <= page).pop() || chs[0];
+  const sel = el('select', { 'aria-label': 'السورة', onchange: e => pick(+e.target.value) }, chs.map(c => el('option', { value: c.page, selected: c.n === cur.n }, `${c.n}. ${c.name}`)));
+  const btn = el('button', { class: 'btn gold', onclick: async () => {
+    btn.disabled = true; stopListen();
+    try { S = await api('v2/kids/' + TOKEN + '/read', 'POST', { page }); } catch (e) { btn.disabled = false; return alert('تعذّر الحفظ: ' + e.message); }
+    const R2 = S.reading || {};
+    if (R2.complete && !R.complete) { try { window.Fx && Fx.celebrate({ emoji: '📖', title: 'ما شاء الله، أتممت تلاوة اليوم', sub: `${AR_DIGITS(R2.done)} صفحات`, btn: 'جزاك الله خيراً' }); } catch (_) {} }
+    tilawa();
+  } }, 'أتممتها ✓');
+  show(el('div', { class: 'tl' },
+    el('div', { class: 'tl-top' }, el('button', { class: 'xb', onclick: () => { stopListen(); home(); }, 'aria-label': 'رجوع' }, '✕'),
+      el('button', { class: 'nb', 'aria-label': 'الصفحة السابقة', onclick: () => pick(page - 1) }, '›'), sel, el('button', { class: 'nb', 'aria-label': 'الصفحة التالية', onclick: () => pick(page + 1) }, '‹')),
+    host, el('div', { class: 'tl-bot' }, mic, say, btn)));
+  let c;
+  try { c = await Mushaf.render(host, key, { fit: true, page }); c.setHidden(() => false); host.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f')); } catch (_) { return; }
+  clearTimeout(TL_RZ); window.onresize = () => { clearTimeout(TL_RZ); TL_RZ = setTimeout(() => { if (!L.on && L.err === null) tilawa(); }, 350); };
   try {
-    const wide = innerWidth >= 680; document.querySelectorAll('.wrap,#app').forEach(x => x.classList.toggle('wide', wide));
-    const sp = wide ? await Mushaf.spread(host, key) : null, c = sp ? sp.c : await Mushaf.render(host, key); c.setHidden(() => false);
-    host.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f'));
     const more = await fetch('/data/plan_all.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({}));   // توقيت باقي المصحف (السريع فقط)
-    const plan = Object.assign({}, more, PLAN);
-    const T = Touch.attach(host, plan, { onEvent: t => { try { Diag && Diag.ev && Diag.ev('touch_' + t); } catch (_) {} } });
-    tip.append(' ', el('button', { class: 'btn sm ghost', onclick: e => { T.setFast(!T.fast); e.target.textContent = T.fast ? 'القراءة: سريعة' : 'القراءة: بطيئة'; } }, 'القراءة: سريعة'));
+    Touch.attach(host, Object.assign({}, more, PLAN), { onEvent: t => { try { Diag && Diag.ev && Diag.ev('touch_' + t); } catch (_) {} } });
   } catch (_) {}
-  window.scrollTo(0, 0);
+
+  // ---- الاستماع لقراءة الولد ----
+  const mark = () => { host.querySelectorAll('.mw.cur2').forEach(x => x.classList.remove('cur2')); const n = L.E && L.E.slice(L.st.pos).find(x => x.s); if (n && L.err === null) n.s.classList.add('cur2'); };
+  async function build() {
+    if (L.E) return true;
+    const W = await fetch('/data/words.json').then(r => r.json()).catch(() => null); if (!W) return false;
+    const E = [];
+    [...c.el.children].forEach(ch => {
+      if (ch.classList.contains('mbis')) ['بسم', 'الله', 'الرحمن', 'الرحيم'].forEach(w => E.push({ w, v: 1, s: null }));
+      else if (ch.classList.contains('mline')) ch.querySelectorAll('.mw[data-k]').forEach(sp => { const k = sp.dataset.k, a = W[(+k.slice(0, 3)) + ':' + (+k.slice(3))], w = a && a[+sp.dataset.i]; if (w && w !== '_') E.push({ w, s: sp }); });
+    });
+    L.E = E; return E.length > 0;
+  }
+  function feed(H, fin) {
+    L.lastH = H; const r = liveAlign(L.E, L.st, H, fin);
+    if (r.err !== null) return onErr(r.err, r.kind);
+    mark();
+    if (L.st.pos >= L.E.length) { stopListen(); say.textContent = 'ما شاء الله، أتممت قراءة الصفحة ✓'; }
+  }
+  function onErr(i, kind) {
+    L.err = i; const w = L.E[i].s; if (w) w.classList.add('err');
+    try { L.rec && L.rec.stop(); } catch (_) {} L.on = false; mic && mic.classList.remove('live'); mark();
+    say.textContent = 'المس الكلمة الحمراء لتسمعها ثم أكمل'; try { Diag && Diag.ev && Diag.ev('tilawa_err_' + kind); } catch (_) {}
+  }
+  host.addEventListener('click', e => {
+    const w = e.target.closest && e.target.closest('.mw.err'); if (!w || L.err === null || L.fixing) return; L.fixing = true;
+    setTimeout(() => { w.classList.remove('err'); L.st.pos = L.err + 1; L.st.used = 0; L.st.bad = 0; L.err = null; L.fixing = false; say.textContent = REM; startListen(); }, 1600);   // يسمع الشيخ ثم يكمل من الكلمة التالية
+  });
+  async function startListen() {
+    if (!SR || L.on) return; if (!(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
+    L.on = true; L.st.used = 0; L.st.bad = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
+    const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onresult = ev => { if (L.rec === rec) feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
+    rec.onerror = ev => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; } };
+    rec.onend = () => { if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, 250); } };
+    try { rec.start(); } catch (_) { L.on = false; mic.classList.remove('live'); L.rec = null; }
+  }
+  const startListenAgain = () => { if (L.on) { L.on = false; startListen(); } };
+  function stopListen() { L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); if (L.err === null) say.textContent = REM; }
 }
 function startV2() {
   const q = new URLSearchParams(location.search), kind0 = q.get('kind') || 'new', key = q.get('key');

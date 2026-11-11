@@ -12,9 +12,9 @@ const Mushaf = (() => {
 
   async function init() {
     if (LOC) return;
-    const q = await j('/data/quran.json');
-    LOC = await j('/data/loc.json'); CNT = Object.fromEntries(q.map(s => [s.n, s.ayahs.length]));
-    NAMES = Object.fromEntries(q.map(s => [s.n, s.name.replace(/[\u064B-\u0652\u0670]/g, '').replace('ٱ', 'ا')]));
+    const ch = await j('/data/chapters.json');   // كل السور (أسماء وعدد الآيات): آخر آية في السورة تُركَّز، ورأس الصفحة باسمها
+    LOC = await j('/data/loc.json'); CNT = Object.fromEntries(ch.map(s => [s.n, s.v]));
+    NAMES = Object.fromEntries(ch.map(s => [s.n, s.name]));
   }
 
   // موضع الآية من الصفحة
@@ -40,9 +40,9 @@ const Mushaf = (() => {
   }
 
   // يرسم الصفحة داخل host. opts.focus = مفتاح آية للتلوين/الإخفاء
-  async function render(host, focusKey) {
+  async function render(host, focusKey, opts) {
     await init();
-    const d = describe(focusKey), n = d.page;
+    const d = describe(focusKey), n = (opts && opts.page) || d.page;
     const [data] = await Promise.all([pageData(n), fontOf(n)]);
     const fvk = vk(focusKey);
     const root = el('div', { class: 'mpage', style: `font-family:'QCF${n}'` });
@@ -81,6 +81,17 @@ const Mushaf = (() => {
     root.style.setProperty('--fs', fs + 'px');
     for (let i = 0; i < 12 && lines.some(l => l.scrollWidth > l.clientWidth + 0.5); i++) { // تقريب الخط يوسّع الأسطر قليلاً: نصغّر حتى تتسع كلها
       fs = Math.floor(fs * 0.98 * 10) / 10; root.style.setProperty('--fs', fs + 'px');
+    }
+    if (opts && opts.fit) {   // الصفحة كلها داخل الإطار بلا تمرير: أكبر خط يتسع ارتفاعاً، والعرض يتبعه (الأسطر مضبوطة العرض كالمصحف)
+      root.classList.add('fit'); root.style.margin = '0 auto';
+      root.style.width = ''; const H = host.clientHeight, pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + (root.offsetWidth - root.clientWidth);   // + سُمك الإطار
+      if (H > 50) {
+        const at = f => { root.style.setProperty('--fs', f + 'px'); root.style.width = Math.min(host.clientWidth, Math.ceil(widest * f / 100 + pad + 6)) + 'px'; return root.getBoundingClientRect().height <= H && host.clientWidth >= Math.ceil(widest * f / 100 + pad + 6); };
+        let lo = 6, hi = 60;
+        for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (at(mid)) lo = mid; else hi = mid; }
+        fs = Math.floor(lo * 10) / 10; at(fs);
+        for (let i = 0; i < 12 && lines.some(l => l.scrollWidth > l.clientWidth + 0.5); i++) { fs = Math.floor(fs * 0.98 * 10) / 10; root.style.setProperty('--fs', fs + 'px'); }
+      }
     }
     return {
       el: root, words: focus, desc: d,

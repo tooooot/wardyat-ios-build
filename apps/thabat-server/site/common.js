@@ -66,4 +66,31 @@ function joinResults(results, alt = 0) {
   }
   return out.join(' ');
 }
-if (typeof module !== 'undefined') module.exports = { norm, compare, joinResults };
+
+// استماع حيّ للتلاوة: E = [{w: كلمة مطبَّعة, v?: افتراضية (البسملة قبل السورة، اختيارية)}] بترتيب الصفحة؛ st = {pos, used, bad}؛
+// H = كلمات المسموع المطبَّعة (تراكمية في الجلسة). يرجع {hits:[فهارس], err: فهرس الكلمة الخاطئة أو null, kind}.
+// آخر كلمة مسموعة تبقى معلّقة (غير مستقرة) ما لم تكن final. خطأ = تخطٍّ لكلمة/كلمات، أو كلمتان متتاليتان لا تطابقان.
+const sameW = (a, b) => same(a, b) || (Math.min(a.length, b.length) >= 7 && lev(a, b) <= 2);
+function liveAlign(E, st, H, final) {
+  const hits = []; let err = null, kind = '';
+  const lim = final ? H.length : Math.max(st.used, H.length - 1);
+  while (st.used < lim && err === null && st.pos < E.length) {
+    const h = H[st.used], e = E[st.pos];
+    if (e.v) {   // البسملة الافتراضية: إن لم تُقرأ تُتجاوز
+      if (sameW(e.w, h)) { st.pos++; st.used++; continue; }
+      while (st.pos < E.length && E[st.pos].v) st.pos++;
+      continue;
+    }
+    if (sameW(e.w, h)) { hits.push(st.pos); st.pos++; st.used++; st.bad = 0; continue; }
+    const n1 = E[st.pos + 1];
+    if (n1 && !n1.v && sameW(e.w + n1.w, h)) { hits.push(st.pos, st.pos + 1); st.pos += 2; st.used++; st.bad = 0; continue; }   // كلمتان التصقتا
+    let k = 0;
+    for (let j = 1; j <= 3 && st.pos + j < E.length; j++) { const f = E[st.pos + j]; if (!f.v && sameW(f.w, h) && (j === 1 || f.w.length >= 3)) { k = j; break; } }
+    if (k) { err = st.pos; kind = 'skip'; break; }
+    if (st.pos > 0 && E[st.pos - 1].w && sameW(E[st.pos - 1].w, h)) { st.used++; continue; }   // أعاد كلمة قالها
+    st.bad = (st.bad || 0) + 1; st.used++;
+    if (st.bad >= 2) { err = st.pos; kind = 'wrong'; }
+  }
+  return { hits, err, kind };
+}
+if (typeof module !== 'undefined') module.exports = { norm, compare, joinResults, liveAlign };
