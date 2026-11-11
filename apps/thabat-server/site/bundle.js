@@ -93,7 +93,16 @@
       lss('live_ready', m.version); return 'ready:' + m.version;
     } catch (e) { return 'error'; }
   };
-  setTimeout(() => { window.bundleReady.then(() => window.liveCheck()).catch(() => {}); }, 6000);
+  // فحص التحديث: عند التشغيل، وإعادة المحاولة إن فشل، وكلما عاد التطبيق من الخلفية (كل 10 دقائق كحدّ أدنى)؛ والنتيجة تُسجَّل في التشخيص لنعرف ما يجري على كل جهاز
+  let lastCheck = 0;
+  const runCheck = async () => {
+    lastCheck = Date.now(); let r = 'error';
+    try { await window.bundleReady; r = await window.liveCheck(); } catch (_) {}
+    try { window.diag && window.diag('live_' + String(r).split(':')[0], String(r)); } catch (_) {}
+    return r;
+  };
+  setTimeout(async () => { const r = await runCheck(); if (r === 'failed' || r === 'error') setTimeout(runCheck, 60000); }, 6000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 600000) runCheck(); });
   window.audioCacheStats = () => ({ files: CACHED.size, pending: pending.size, enabled: !!(FS && CBASE) });
 
   const HEAVY = /^\/(audio|audio-ab|audio-sud|syl|wrd|wrd_en)\//;

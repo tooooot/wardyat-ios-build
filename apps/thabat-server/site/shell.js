@@ -409,11 +409,26 @@ function diagCard() {   // إيقاف التقارير المجهولة عن ه�
   const sw = el('button', { class: 'toggle' + (off() ? '' : ' on'), 'aria-label': 'تقارير الأعطال', onclick: () => { ls.set('ayah_diag_off', off() ? '0' : '1'); sw.classList.toggle('on', !off()); } });
   return el('div', { class: 'card' }, el('h2', {}, 'تقارير الأعطال'), el('p', { class: 'mute' }, 'ترسل لنا نوع الجهاز وما تعطّل فقط ليُصلَح لك ولغيرك، بلا أسماء ولا نصوص ولا صوت. أوقفها إن أحببت (يسري بعد إعادة فتح التطبيق).'), el('div', { class: 'sw' }, el('span', {}, 'إرسال تقارير الأعطال'), sw));
 }
+function updateCard() {   // نسخة الواجهة المعروضة + تحديث يدوي فوري (للتطبيق فقط)
+  const ver = el('span', { class: 'chip gray' }, '…'), msg = el('div', { class: 'mute', style: 'margin:6px 0' });
+  fetch('/bver.json', { cache: 'no-store' }).then(r => r.json()).then(j => { ver.textContent = String(j.version || '').slice(0, 8) || 'غير معروفة'; }).catch(() => { ver.textContent = 'غير معروفة'; });
+  const btn = el('button', { class: 'btn ghost', onclick: async () => {
+    btn.disabled = true; msg.textContent = 'جارٍ التحقق من آخر نسخة…';
+    try {
+      const r = String(window.liveCheck ? await window.liveCheck() : 'skip');
+      if (r.startsWith('ready') && window.liveApply) { try { sessionStorage.removeItem('live_try'); } catch (_) {} msg.textContent = 'نُزّلت النسخة الجديدة، جارٍ التفعيل…'; if (await window.liveApply()) { location.href = '/'; return; } msg.textContent = 'نُزّلت النسخة الجديدة. أغلق التطبيق تماماً وافتحه لتعمل.'; }
+      else msg.textContent = ({ current: 'أنت على آخر نسخة ✓', skip: 'تعذّر التحقق (لا اتصال)', disabled: 'التحديث الحي موقوف', failed: 'تعذّر تنزيل التحديث. جرّب على شبكة أفضل.', error: 'تعذّر الاتصال بالخادم' })[r.split(':')[0]] || r;
+    } catch (_) { msg.textContent = 'تعذّر التحديث، حاول مرة أخرى.'; }
+    btn.disabled = false;
+  } }, 'تحديث الآن');
+  return el('div', { class: 'card' }, el('div', { class: 'sw' }, el('b', {}, 'نسخة الواجهة'), ver), msg, btn);
+}
 function settingsScreen() {
   const guard = ME.account.role === 'guardian';
   const body = el('div', {},
     el('div', { class: 'card' }, el('h2', {}, 'الحساب'), el('p', { class: 'mute' }, guard ? 'حساب أب/أم' : 'حساب ابن')),
     diagCard(),
+    window.NATIVE ? updateCard() : null,
     window.NATIVE ? roundsCard() : null,
     window.NATIVE && !guard ? reminderCard() : null,
     el('div', { class: 'card' }, el('a', { class: 'btn ghost', href: '/privacy' }, 'سياسة الخصوصية'), el('button', { class: 'btn ghost', onclick: logout }, 'تسجيل الخروج'),
