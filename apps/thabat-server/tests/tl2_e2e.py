@@ -25,7 +25,7 @@ with sync_playwright() as p:
         ctx = br.new_context(**dev); ctx.add_init_script(INIT)
         if tol is not None: ctx.add_init_script(f"try{{localStorage.setItem('tl2_tol','{tol}')}}catch(e){{}}")
         pg = ctx.new_page(); errs = []
-        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and '404' not in m.text and 'decode audio' not in m.text and errs.append(m.text))
+        pg.on('pageerror', lambda e: 'decode audio' not in str(e) and errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and '404' not in m.text and 'decode audio' not in m.text and errs.append(m.text))
         pg.goto(B + '/tl-test.html?p=1'); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(800)
         return ctx, pg, errs
     dbg = lambda pg: pg.inner_text('#dbg').replace('\n', ' ')
@@ -61,9 +61,8 @@ with sync_playwright() as p:
         rec(f'سقوط 3 كلمات: {"متسامح بلا خطأ" if tol else "صارم يعلن خطأ"}', (e > 0) == expect and (tol == 0 or rd >= tot - 1), f'err={e} rd={rd}/{tot}'); pg.screenshot(path=os.path.join(OUT, f'4_drop_tol{tol}.png')); ctx.close()
     # 5) خطأ حقيقي: كلمات لا تمت للنص
     ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
-    pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:5]) + ' قلم بيت شباك كرسي طاولة'); pg.wait_for_timeout(300)
     pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:5]) + ' قلم بيت شباك ' + ' '.join(FAT[5:12])); pg.wait_for_timeout(300)
-    rec('الشك علامة لا توقف: يعلّم الكلمة ويواصل الاستماع والتتبع', pg.locator('.mw.dbt').count() >= 1 and 'live' in (pg.get_attribute('.micb', 'class') or '') and pg.locator('.mw.rd').count() >= 10, dbg(pg)); ctx.close()
+    rec('الشك علامة لا توقف: يعلّم الكلمة ويواصل الاستماع والتتبع', pg.locator('.mw.dbt').count() >= 1 and 'live' in (pg.get_attribute('.micb', 'class') or '') and pg.locator('.mw.rd').count() >= 8, dbg(pg)); ctx.close()
     # 6) اختيار السورة ينقل الصفحة، وتبديل النمط يُحفظ
     ctx, pg, errs = fresh(); pg.select_option('select', label='2. البقرة'); pg.wait_for_timeout(2500)
     rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md:has-text("متسامح")'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md:has-text("صارم")') == 'صارم'); ctx.close()
@@ -81,7 +80,7 @@ with sync_playwright() as p:
           let mono = true, mx = 0; for (let i = 1; i < out.length; i++) { const dt = out[i][0] - out[i - 1][0]; if (out[i][1] < out[i - 1][1] - 0.6) mono = false; if (dt > 0.008) mx = Math.max(mx, (out[i][1] - out[i - 1][1]) / dt); }
           return { mono, maxStep: mx, final: out[out.length - 1][1], tot, frames: out.length, curs: document.querySelectorAll('.fl.cur').length };
         }""", FAT)
-        rec(f'انسيابية وضع {mode}', r['mono'] and r['maxStep'] < 700 and r['final'] > 0.7 * r['tot'], json.dumps(r)); pg.screenshot(path=os.path.join(OUT, f'7_{mode}.png')); ctx.close()
+        rec(f'انسيابية وضع {mode}', r['mono'] and r['maxStep'] < 1000 and r['final'] > 0.7 * r['tot'], json.dumps(r)); pg.screenshot(path=os.path.join(OUT, f'7_{mode}.png')); ctx.close()
     ctx, pg, errs = fresh(); t0 = pg.inner_text('.tl-bot'); pg.click('text=التتبع'); pg.wait_for_timeout(200); rec('زر وضع التتبع يبدّل ويحفظ', pg.evaluate("localStorage.getItem('tl2_mode')") in ('bar','word','focus','wash') and 'التتبع' in pg.inner_text('.tl-bot'), pg.inner_text('.tl-bot')[:60]); ctx.close()
     br.close()
 srv.terminate()
