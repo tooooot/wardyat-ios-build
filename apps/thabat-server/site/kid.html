@@ -190,11 +190,9 @@ async function tilawa() {
   } catch (_) {}
 
   // ---- الاستماع لقراءة الولد: يمشي معه ولا يوقفه؛ الشك علامة برتقالية، وإن سبق المؤشر بأسطر قفز إلى موضعه ----
-  let RK = null, RR = null; try { RK = localStorage.getItem('tl2_reckey'); } catch (_) {}
+  let RK = window.BUNDLED ? '1' : null, RR = null;   // داخل التطبيق: سجلّ الجلسة (نص فقط، بلا صوت) يُرفع تلقائياً بلا زر ولا مفتاح — مرحلة اختبار
   const rlg = o => { if (RR) RR.add(o); };
   const recBegin = () => { if (RK && !RR) RR = TlRec.create(RK, 'a' + page, { page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); };   // يُنشأ فوراً حتى لو بدأ الاستماع قبل إدخال المفتاح
-  const tb = el('button', { class: 'md', onclick: () => { let on = false; try { on = !!localStorage.getItem('tl2_reckey'); } catch (_) {} if (on) { try { localStorage.removeItem('tl2_reckey'); } catch (_) {} RK = null; TlRec.finish(RR); RR = null; tb.textContent = 'اختبار'; return; } RK = '1'; try { localStorage.setItem('tl2_reckey', RK); } catch (_) {} tb.textContent = 'اختبار ✓'; if (L.on) recBegin(); } }, RK ? 'اختبار ✓' : 'اختبار');   // ضغطة تشغّل التسجيل (بلا مفتاح) وضغطة تطفئه
-  document.querySelector('.tl-bot').appendChild(tb);
   const MODES = [['word', 'كلمة بكلمة'], ['bar', 'شريط'], ['wash', 'تظليل'], ['focus', 'تركيز']];
   let MODE = (() => { try { const m = localStorage.getItem('tl2_mode'); return MODES.some(x => x[0] === m) ? m : 'wash'; } catch (_) { return 'wash'; } })();
   const mm = el('button', { class: 'md', onclick: () => { MODE = MODES[(MODES.findIndex(x => x[0] === MODE) + 1) % MODES.length][0]; try { localStorage.setItem('tl2_mode', MODE); } catch (_) {} applyMode(); } }, '');
