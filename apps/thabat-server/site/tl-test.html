@@ -23,7 +23,7 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 <script src="/native.js?v=20261104a"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
-<script src="/tl2.js?v=20261112i"></script>
+<script src="/tl2.js?v=20261112j"></script>
 <script src="/tlflow.js?v=20261112c"></script>
 <script>
 // صفحة تجربة التلاوة: بلا حساب ولا حفظ. المحاذاة الجديدة liveAlign2 + سجل مباشر لما يسمعه الميكروفون.
@@ -143,7 +143,7 @@ async function tilawa(page) {
   window.addEventListener('pagehide', () => { if (R) recFinish(); });
   async function startListen() {
     if (!SR || L.on) return; if (!L.E && !(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
-    L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark(); paint();
+    L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); if (RECKEY && !RECAUDIO && !R) recStart(); say.textContent = 'اقرأ، أنا أسمعك'; mark(); paint();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onstart = () => { D.st++; if (RECKEY && !R && !RECAUDIO) recStart(); rlog({ k: 'sr_start' }); paint(); }; rec.onaudiostart = () => { D.aud++; rlog({ k: 'sr_audio' }); if (RECKEY && !R && !RECOFF) setTimeout(recStart, 900); paint(); }; rec.onspeechstart = () => { D.sp++; rlog({ k: 'sr_speech' }); paint(); };   // المسجّل يبدأ بعد أن يلتقط المتعرّف الميكروفون (لا قبله: يتنازعان عليه)
     rec.onresult = ev => { if (L.rec !== rec) return; D.res++; feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
