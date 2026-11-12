@@ -254,6 +254,7 @@ async function submitResult(k, body) {
 var V2 = require('./v2').mount({ queue, unitOf, LEVELS, levelOf, db, save, rid, today, ORIGIN, send, readBody, kidState, cleanKid, perDayOf, submitResult, snapshot, relayOf, dropRelay, dropKidRelays, RELAY_DIR });
 if (V2.migrate()) { try { fs.copyFileSync(DB_FILE, path.join(DATA_DIR, 'db.pre-v2.json')); } catch (_) {} save(); }
 const diagHandler = require('./diag').mount({ DATA_DIR, send, readBody });
+const tltestHandler = require('./tltest').mount({ DATA_DIR });
 const authHandler = require('./auth').mount({ db, save, rid, today, ORIGIN, send, readBody, V2 });
 const TEAM = process.env.APPLE_TEAM_PUB || '823299AJGN', BUNDLE = 'net.wardyat.thabat';
 const WEB_OPEN = process.env.WEB_OPEN === '1';   // الويب مغلق للجمهور (قرار المالك 2026-11-09)؛ WEB_OPEN=1 يعيده للطوارئ والاختبارات
@@ -280,6 +281,7 @@ const server = http.createServer(async (req, res) => {
     if (await V2.handle(req, res, url, p) !== false) return;
     if (await authHandler(req, res, url, p) !== false) return;
     if (await diagHandler(req, res, url, p) !== false) return;
+    if (await tltestHandler(req, res, url, p) !== false) return;
     if (p.startsWith('/api/')) return send(res, 404, { error: 'غير موجود' });
     let m;
     if (/^\/[ir]\/[\w-]+$/.test(p)) return serveFile(req, res, path.join(SITE, WEB_OPEN && url.searchParams.get('web') === '1' ? 'app.html' : 'invite.html'), 'no-store');   // دعوة: من لا تفتح عنده التطبيق ترى صفحة التحميل؛ ?web=1 مسار مؤقت للمتصفح حتى يُغلق الويب   // دعوة ابن: التطبيق الجديد يعالجها
