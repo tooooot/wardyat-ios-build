@@ -85,6 +85,12 @@ with sync_playwright() as p:
     op = lambda: pg.evaluate("getComputedStyle(document.querySelector('.tl-bot')).opacity")
     a = op(); pg.click('.tl-dots'); pg.wait_for_timeout(400); b = op()
     rec('الصفحة بلا مشتتات: الأزرار مخفية وتظهر بلمسة النقاط', a == '0' and b == '1' and not pg.is_visible('#dbg'), f'{a}->{b}'); ctx.close()
+    # 5و) وضع التسجيل (rec=مفتاح): يرفع سجلّ التتبع بلا صوت دورياً وعند الإنهاء
+    ctx, pg, errs = fresh(); reqs = []
+    pg.on('request', lambda r: '/api/tltest/up' in r.url and reqs.append(r.url))
+    pg.goto(B + '/tl-test.html?p=1&noauto=1&debug=1&rec=KEYTEST'); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(600)
+    pg.click('.micb'); pg.wait_for_timeout(400); pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:6])); pg.wait_for_timeout(300); pg.click('.micb'); pg.wait_for_timeout(1500)
+    rec('وضع التسجيل يرفع السجلّ', any('part=log' in u for u in reqs) and not any('part=audio' in u for u in reqs), str(len(reqs)) + ' ' + (reqs[0][-40:] if reqs else '')); ctx.close()
     # 6) اختيار السورة ينقل الصفحة، وتبديل النمط يُحفظ
     ctx, pg, errs = fresh(); pg.select_option('select', label='2. البقرة'); pg.wait_for_timeout(2500)
     rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md:has-text("متسامح")'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md:has-text("صارم")') == 'صارم'); ctx.close()
