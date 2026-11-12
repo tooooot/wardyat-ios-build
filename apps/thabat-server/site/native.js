@@ -36,7 +36,7 @@
           lg({ s: 'start_called' }); const perm = await SRP.requestPermissions(); lg({ s: 'perm', p: perm && perm.speechRecognition });
           if (perm.speechRecognition !== 'granted') { this.onerror && this.onerror({ error: 'not-allowed' }); this.onend && this.onend(); return; }
           this._live = true; this._hs = []; this._got = 0;
-          try { await SRP.stop(); } catch (_) {} await new Promise(r => setTimeout(r, 250));   // نُنظّف جلسة سابقة عالقة قبل البدء
+          try { await Promise.race([SRP.stop(), new Promise(r => setTimeout(r, 300))]); } catch (_) {}   /* لا ننتظر ردّ الإيقاف: قد لا يأتي أبداً */    // نُنظّف جلسة سابقة عالقة قبل البدء
           this._hs.push(await SRP.addListener('partialResults', d => { this._got++;
             const m = (d && d.matches) || []; this._ok = 1; lg({ s: 'partial', n: m.length, live: this._live, tx: String(m[0] || '').slice(0, 40) }); if (!m.length || !this._live) return;
             this.onresult && this.onresult({ results: [m.slice(0, 3).map(t => ({ transcript: t }))] });
