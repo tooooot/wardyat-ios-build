@@ -55,9 +55,9 @@
   }
   // إعادة المزامنة: القارئ سبق المؤشر بأسطر (سرعة، أو المتعرّف أسقط كثيراً) ← نبحث في الصفحة كلها (للأمام فقط) عن آخر ثلاث كلمات مسموعة متتالية ونقفز إليها
   function resync(E, st, H, opts) {
-    const sw = mk(!opts || opts.tol === undefined ? 1 : opts.tol), n = H.length; if (n < 3) return null;
+    const sw = mk(!opts || opts.tol === undefined ? 1 : opts.tol), n = H.length; if (n < 2) return null;
     for (const m of [3, 2]) {   // ثلاث كلمات متتالية، وإلا كلمتان طويلتان (الاسترسال أهم من الدقة)
-      const hw = H.slice(-m); if (hw.join('').length < (m === 3 ? 8 : 9)) continue;
+      if (H.length < m) continue; const hw = H.slice(-m); if (hw.join('').length < (m === 3 ? 8 : 9)) continue;
       for (let j = st.pos + 1; j + m - 1 < E.length; j++) {
         let ok = true;
         for (let q = 0; q < m && ok; q++) { const e = E[j + q]; ok = e && !e.v && sw(e.w, hw[q]); }
