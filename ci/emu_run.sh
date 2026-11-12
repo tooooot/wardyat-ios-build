@@ -11,7 +11,7 @@ adb install -r ci/app-debug.apk
 adb shell pm grant net.wardyat.thabat android.permission.RECORD_AUDIO
 adb emu avd hostmicoff || true
 i=0
-for RUN in "normal 0" "normal 1" "fast 1"; do
+for RUN in "normal 0" "fast 0"; do
   set -- $RUN; i=$((i+1))
   adb shell am force-stop net.wardyat.thabat
   adb shell am start -n net.wardyat.thabat/.MainActivity
@@ -22,4 +22,4 @@ for RUN in "normal 0" "normal 1" "fast 1"; do
   adb exec-out screencap -p > ci/out/after_$i.png
 done
 adb logcat -d > ci/out/logcat.txt
-grep -iE "speech|recogni|audio|mic|NO_SPEECH" ci/out/logcat.txt | tail -120 > ci/out/logcat_speech.txt
+grep -E "RecognitionClient|plugin error|FinalS3|NO_SPEECH|AudioRecordSource" ci/out/logcat.txt | cut -c1-220 > ci/out/logcat_speech.txt

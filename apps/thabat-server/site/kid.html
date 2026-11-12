@@ -243,7 +243,7 @@ async function tilawa() {
     rec.onstart = () => rlg({ k: 'sr_start' }); rec.onaudiostart = () => rlg({ k: 'sr_audio' }); rec.onspeechstart = () => rlg({ k: 'sr_speech' });
     rec.onresult = ev => { if (L.rec === rec) feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
     rec.onerror = ev => { rlg({ k: 'sr_error', e: ev.error }); if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; openMenu(true); } };
-    rec.onend = () => { rlg({ k: 'sr_end' }); if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, window.BUNDLED ? 400 : 30); } };   // إعادة فورية: الفجوة تُضيّع كلمات
+    rec.onend = () => { rlg({ k: 'sr_end' }); if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, (window.BUNDLED || (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) ? 400 : 30); } };   // إعادة فورية: الفجوة تُضيّع كلمات
     try { rec.start(); } catch (_) { L.on = false; mic.classList.remove('live'); L.rec = null; }
   }
   const startListenAgain = () => { if (L.on) { L.on = false; startListen(); } };

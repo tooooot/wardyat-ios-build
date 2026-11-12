@@ -144,12 +144,12 @@ async function tilawa(page) {
   window.addEventListener('pagehide', () => { if (R) recFinish(); });
   async function startListen() {
     if (!SR || L.on) return; if (!L.E && !(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
-    L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); if (RECKEY && !RECAUDIO && !R) recStart(); say.textContent = 'اقرأ، أنا أسمعك'; mark(); paint();
+    L.on = true; L.st.used = 0; L.st.bad = 0; L.lastH = []; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); if (RECKEY && !RECAUDIO && !R) recStart(); say.textContent = 'اقرأ، أنا أسمعك'; mark(); paint();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onstart = () => { D.st++; if (RECKEY && !R && !RECAUDIO) recStart(); rlog({ k: 'sr_start' }); paint(); }; rec.onaudiostart = () => { D.aud++; rlog({ k: 'sr_audio' }); if (RECKEY && !R && !RECOFF) setTimeout(recStart, 900); paint(); }; rec.onspeechstart = () => { D.sp++; rlog({ k: 'sr_speech' }); paint(); };   // المسجّل يبدأ بعد أن يلتقط المتعرّف الميكروفون (لا قبله: يتنازعان عليه)
     rec.onresult = ev => { if (L.rec !== rec) return; D.res++; feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
     rec.onerror = ev => { D.err = ev.error || 'error'; rlog({ k: 'sr_error', e: ev.error }); const M = { 'no-speech': 'لم أسمع صوتاً: قرّب الجوال وارفع صوتك', network: 'المتعرّف يحتاج إنترنت', 'service-not-allowed': 'الجهاز يمنع التعرّف الصوتي في هذا المتصفح', aborted: '' }; if (M[ev.error]) say.textContent = M[ev.error]; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; openMenu(true); } paint(); };
-    rec.onend = () => { rlog({ k: 'sr_end' }); if (L.rec !== rec) return; L.rec = null; D.ends++; L.tEnd = Date.now(); if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(again, 30); } paint(); };   // يُعاد التشغيل فوراً تقريباً
+    rec.onend = () => { rlog({ k: 'sr_end' }); if (L.rec !== rec) return; L.rec = null; D.ends++; L.tEnd = Date.now(); if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(again, (window.BUNDLED || (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform())) ? 400 : 30); } paint(); };   // يُعاد التشغيل فوراً تقريباً
     try { rec.start(); } catch (e) { D.err = 'start:' + (e.name || ''); L.on = false; mic.classList.remove('live'); L.rec = null; paint(); }
   }
   const again = () => { if (!L.on) return; const g = Date.now() - L.tEnd; D.restarts++; D.gapMax = Math.max(D.gapMax, g); L.on = false; startListen(); };
