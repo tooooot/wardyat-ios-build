@@ -70,8 +70,11 @@ with sync_playwright() as p:
     # 5ج) تسجيل تلقائي عند فتح الصفحة، وانتقال تلقائي للتالية عند إتمامها
     ctx, pg, errs = fresh(auto=True); pg.wait_for_timeout(900)
     rec('التسجيل تلقائي عند فتح الصفحة', 'live' in (pg.get_attribute('.micb', 'class') or ''), dbg(pg))
-    pg.evaluate('t=>window.__say(t)', ' '.join(FAT)); pg.evaluate('window.__end()'); pg.wait_for_timeout(3500)
+    pg.evaluate('t=>window.__say(t)', ' '.join(FAT)); pg.wait_for_timeout(3500)   # بلا إنهاء الجلسة: لا ننتظر الآية التالية
     rec('انتقال تلقائي للصفحة التالية ثم استمرار الاستماع', pg.evaluate("location.search") != None and 'ص 2' in pg.inner_text('.tl-top') and 'live' in (pg.get_attribute('.micb', 'class') or ''), pg.inner_text('.tl-top')[:40]); ctx.close()
+    ctx, pg, errs = fresh(auto=True); pg.wait_for_timeout(700)
+    pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:-1])); pg.wait_for_timeout(3800)
+    rec('الكلمة الأخيرة لم تُسمع: ينتقل بعد لحظة صمت', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:40]); ctx.close()
     # 5د) كلمة مُبدَلة تُلوَّن بالأحمر ويستمر التتبع
     ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
     sub = list(FAT); sub[9] = 'خالقهم'

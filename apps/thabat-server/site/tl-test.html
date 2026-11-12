@@ -23,8 +23,8 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 <script src="/native.js?v=20261104a"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
-<script src="/tl2.js?v=20261112c"></script>
-<script src="/tlflow.js?v=20261112a"></script>
+<script src="/tl2.js?v=20261112d"></script>
+<script src="/tlflow.js?v=20261112c"></script>
 <script>
 // صفحة تجربة التلاوة: بلا حساب ولا حفظ. المحاذاة الجديدة liveAlign2 + سجل مباشر لما يسمعه الميكروفون.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -81,7 +81,7 @@ async function tilawa(page) {
   function feed(H, fin) {
     L.lastH = H; D.words = Math.max(D.words, H.length); D.last = H;
     for (let g = 0; g < 40; g++) {
-      const r = liveAlign2(L.E, L.st, H, fin, { tol: TOL });
+      const r = liveAlign2(L.E, L.st, H, fin || L.st.pos >= L.E.length - 3, { tol: TOL });
       r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.wrong.includes(i) ? 'err' : r.soft.includes(i) ? 'sf' : 'rd'); });
       D.soft += r.soft.length;
       if (r.hits.length) L.stall = 0; else L.stall = (L.stall || 0) + Math.max(0, H.length - (L.prevLen || 0));
@@ -97,6 +97,7 @@ async function tilawa(page) {
       while (L.st.pos < L.E.length && L.E[L.st.pos].v) L.st.pos++;
     }
     mark(); paint();
+    clearTimeout(L.endT); if (L.st.pos >= L.E.length - 1 && !L.done) L.endT = setTimeout(() => { L.st.pos = L.E.length; feed(L.lastH, true); }, 1500);   // الكلمة الأخيرة بلا لاحقة: ننتقل بعد لحظة صمت
     if (L.st.pos >= L.E.length && !L.done) { L.done = true; stopListen(); say.textContent = 'ما شاء الله، أتممت الصفحة ✓ ننتقل للتالية'; setTimeout(() => { if (page < 604 && document.body.contains(host)) tilawa(page + 1); }, 1200); }
   }
   host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.err'); if (w) setTimeout(() => w.classList.remove('err'), 1500); });

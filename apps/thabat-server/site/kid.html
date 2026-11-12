@@ -26,8 +26,8 @@
 <script src="/rec.js?v=20261101k"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
-<script src="/tl2.js?v=20261112c"></script>
-<script src="/tlflow.js?v=20261112a"></script>
+<script src="/tl2.js?v=20261112d"></script>
+<script src="/tlflow.js?v=20261112c"></script>
 <script>
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
 const TOKEN = location.pathname.split('/')[2];
@@ -204,7 +204,7 @@ async function tilawa() {
   function feed(H, fin) {
     L.lastH = H;
     for (let g = 0; g < 40; g++) {
-      const r = liveAlign2(L.E, L.st, H, fin, { tol: 1 });
+      const r = liveAlign2(L.E, L.st, H, fin || L.st.pos >= L.E.length - 3, { tol: 1 });
       r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.wrong.includes(i) ? 'err' : r.soft.includes(i) ? 'sf' : 'rd'); });
       if (r.hits.length) L.stall = 0; else L.stall = (L.stall || 0) + Math.max(0, H.length - (L.prevLen || 0));
       L.prevLen = H.length;
@@ -220,6 +220,7 @@ async function tilawa() {
       try { Diag && Diag.ev && Diag.ev('tilawa_doubt_' + r.kind); } catch (_) {}
     }
     mark();
+    clearTimeout(L.endT); if (L.st.pos >= L.E.length - 1 && !L.done) L.endT = setTimeout(() => { L.st.pos = L.E.length; feed(L.lastH, true); }, 1500);   // الكلمة الأخيرة بلا لاحقة: ننتقل بعد لحظة صمت
     if (L.st.pos >= L.E.length && !L.done) { L.done = true; stopListen(); say.textContent = 'ما شاء الله، أتممت الصفحة ✓ ننتقل للتالية'; setTimeout(() => { if (document.body.contains(host)) btn.click(); }, 1200); }
   }
   host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.err'); if (w) setTimeout(() => w.classList.remove('err'), 1500); });   // يسمع الشيخ ثم تزول العلامة

@@ -3,7 +3,7 @@
 // المبدأ: المتعرّف يعطي «مراسي» (عدد الكلمات المؤكَّدة c) متقطعة ومتأخرة؛ بينهما نقدّر موضع القارئ بسرعته الأخيرة (تقدير بالمسافة والزمن)،
 // ونقيّده كي لا يسبق المؤكَّد بأكثر مما يقطعه القارئ في ~0.6ث (كلمة وربع إلى 3.5)، ولا يتراجع أبداً، ويلحق بالمراسي بتنعيم أسّي وسقف سرعة (فلا يقفز عند الدفعات).
 (function () {
-  const CFG = { v0: 2.4, vmin: 0.6, vmax: 6, cap: 1.25, tau: 0.16, maxv: 9, idle: 2.6, win: 4 };
+  const CFG = { v0: 2.4, vmin: 0.6, vmax: 6, cap: 1.25, tau: 0.16, maxv: 9, idle: 2.6, win: 4, lead0: 0.8, leadv: 0.35 };
   function create(cfg) { return { c: 0, d: 0, tc: 0, t: 0, v: (cfg || CFG).v0, hist: [], k: Object.assign({}, CFG, cfg) }; }
   // c = عدد الكلمات المؤكَّدة الآن، now = ثوانٍ؛ يرجع الموضع المعروض d
   function step(S, c, now) {
@@ -19,7 +19,8 @@
     // الهدف: المؤكَّد + ما قطعه القارئ منذ آخر مرساة بسرعته، مقيّداً بسقف
     const cap = Math.min(3.5, Math.max(k.cap, 0.5 + 0.6 * S.v));   // القارئ السريع يسبق المؤكَّد بأكثر
     const ahead = idle ? 0.3 : Math.min(cap, S.v * (now - S.tc));
-    const target = S.c + ahead;
+    const lead = k.lead0 + k.leadv * S.v;   // التظليل يسبق صوت القارئ ليوجّهه (المؤكَّد يتأخر عن النطق بنحو كلمة)
+    const target = S.c + ahead + lead;
     if (target > S.d) {
       const move = (target - S.d) * (1 - Math.exp(-dt / k.tau));
       S.d = Math.min(target, S.d + Math.min(move, k.maxv * dt));
