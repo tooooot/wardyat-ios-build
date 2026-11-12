@@ -27,24 +27,25 @@
   window.closeNativeBrowser = () => { try { P.Browser && P.Browser.close(); } catch (_) {} };
   // WebView لا يدعم Web Speech API: نحوّل SpeechRecognition إلى إضافة التعرّف الأصلية (أندرويد/iOS) بالواجهة نفسها
   const SRP = P.SpeechRecognition;
+  const lg = o => { try { window.__srlog && window.__srlog(Object.assign({ k: 'shim' }, o)); } catch (_) {} };   // تشخيص خطوات المتعرّف الأصلي (يُسجَّل في جلسة الاختبار)
   if (SRP) {
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
       constructor() { this.lang = 'ar-SA'; this.continuous = true; this.interimResults = true; this.maxAlternatives = 3; this._live = false; }
       async start() {
         try {
-          const perm = await SRP.requestPermissions();
+          lg({ s: 'start_called' }); const perm = await SRP.requestPermissions(); lg({ s: 'perm', p: perm && perm.speechRecognition });
           if (perm.speechRecognition !== 'granted') { this.onerror && this.onerror({ error: 'not-allowed' }); this.onend && this.onend(); return; }
           this._live = true; this._hs = [];
           this._hs.push(await SRP.addListener('partialResults', d => {
-            const m = (d && d.matches) || []; if (!m.length || !this._live) return;
+            const m = (d && d.matches) || []; lg({ s: 'partial', n: m.length, live: this._live, t: String(m[0] || '').slice(0, 40) }); if (!m.length || !this._live) return;
             this.onresult && this.onresult({ results: [m.slice(0, 3).map(t => ({ transcript: t }))] });
           }));
-          this._hs.push(await SRP.addListener('listeningState', s => { if (s && s.status === 'stopped') this._end(); }));
-          await SRP.start({ language: this.lang, maxResults: 3, partialResults: true, popup: false });
-        } catch (e) { this.onerror && this.onerror({ error: 'audio-capture' }); this._end(); }
+          this._hs.push(await SRP.addListener('listeningState', s => { lg({ s: 'state', v: s && s.status }); if (s && s.status === 'stopped') this._end(); }));
+          lg({ s: 'listeners_ok' }); const r0 = await SRP.start({ language: this.lang, maxResults: 3, partialResults: true, popup: false }); lg({ s: 'started', r: JSON.stringify(r0 || null).slice(0, 80) });
+        } catch (e) { lg({ s: 'throw', m: String((e && e.message) || e).slice(0, 120) }); this.onerror && this.onerror({ error: 'audio-capture' }); this._end(); }
       }
       stop() { try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
-      _end() { if (!this._live) return; this._live = false; (this._hs || []).forEach(h => { try { h.remove(); } catch (_) {} }); this.onend && this.onend(); }
+      _end() { lg({ s: 'end', live: this._live }); if (!this._live) return; this._live = false; (this._hs || []).forEach(h => { try { h.remove(); } catch (_) {} }); this.onend && this.onend(); }
     };
   }
   // تذكير يومي محلي بلا خادم
