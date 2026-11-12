@@ -56,3 +56,10 @@ test('مزامنة بكلمتين طويلتين عند تعذّر الثلاث'
   const r2 = resync(e, { pos: 1, used: 0 }, H('قلوبهم وعلى سمعهم'), { tol: 1 }); assert.equal(r2.j, 14);
   const r3 = resync(e, { pos: 1, used: 0 }, H('xx قلوبهم وعلى'), { tol: 1 }); assert.ok(r3 && r3.j === 14 && r3.end === 16);
 });
+test('كلمة مُبدَلة (خالقهم بدل ربهم) تُعلَّم خطأً ويستمر التتبع؛ والمُسقَطة لا تُعلَّم', () => {
+  const e = E('على هدى من ربهم واولئك هم المفلحون');
+  const st = fresh(), r = liveAlign2(e, st, H('على هدى من خالقهم واولئك هم المفلحون'), true, T);
+  assert.equal(r.err, null); assert.deepEqual(r.wrong, [3]); assert.equal(st.pos, 7);
+  const s2 = fresh(), r2 = liveAlign2(e, s2, H('على هدى من واولئك هم المفلحون'), true, T);
+  assert.deepEqual(r2.wrong, []); assert.deepEqual(r2.soft, [3]);
+});

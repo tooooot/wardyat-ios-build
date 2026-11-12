@@ -21,12 +21,12 @@ def rec(name, ok, note=''): RES.append((name, bool(ok), note)); print(('PASS ' i
 with sync_playwright() as p:
     br = p.chromium.launch()
     dev = p.devices['Pixel 7']
-    def fresh(tol=None):
+    def fresh(tol=None, auto=False):
         ctx = br.new_context(**dev); ctx.add_init_script(INIT)
         if tol is not None: ctx.add_init_script(f"try{{localStorage.setItem('tl2_tol','{tol}')}}catch(e){{}}")
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: 'decode audio' not in str(e) and errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and '404' not in m.text and 'decode audio' not in m.text and errs.append(m.text))
-        pg.goto(B + '/tl-test.html?p=1'); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(800)
+        pg.goto(B + '/tl-test.html?p=1' + ('' if auto else '&noauto=1')); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(800)
         return ctx, pg, errs
     dbg = lambda pg: pg.inner_text('#dbg').replace('\n', ' ')
     # 1) الزر موجود ويُنقر فعلاً (بلا تجاوز عائق) ويبدأ الاستماع
@@ -67,6 +67,16 @@ with sync_playwright() as p:
     ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
     pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:3]) + ' ' + ' '.join(FAT[17:25])); pg.wait_for_timeout(400)
     rec('سبق المؤشر بأسطر ← قفز إلى موضعه', pg.locator('.mw.rd, .mw.sf').count() >= 20 and 'live' in (pg.get_attribute('.micb', 'class') or ''), dbg(pg)); ctx.close()
+    # 5ج) تسجيل تلقائي عند فتح الصفحة، وانتقال تلقائي للتالية عند إتمامها
+    ctx, pg, errs = fresh(auto=True); pg.wait_for_timeout(900)
+    rec('التسجيل تلقائي عند فتح الصفحة', 'live' in (pg.get_attribute('.micb', 'class') or ''), dbg(pg))
+    pg.evaluate('t=>window.__say(t)', ' '.join(FAT)); pg.evaluate('window.__end()'); pg.wait_for_timeout(3500)
+    rec('انتقال تلقائي للصفحة التالية ثم استمرار الاستماع', pg.evaluate("location.search") != None and 'ص 2' in pg.inner_text('.tl-top') and 'live' in (pg.get_attribute('.micb', 'class') or ''), pg.inner_text('.tl-top')[:40]); ctx.close()
+    # 5د) كلمة مُبدَلة تُلوَّن بالأحمر ويستمر التتبع
+    ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
+    sub = list(FAT); sub[9] = 'خالقهم'
+    pg.evaluate('t=>window.__say(t)', ' '.join(sub[:16])); pg.wait_for_timeout(400)
+    rec('كلمة مُبدَلة تُلوَّن أحمر والتتبع يستمر', pg.locator('.mw.err').count() == 1 and pg.locator('.mw.rd').count() >= 12 and 'live' in (pg.get_attribute('.micb', 'class') or ''), f"err={pg.locator('.mw.err').count()} " + dbg(pg)); ctx.close()
     # 6) اختيار السورة ينقل الصفحة، وتبديل النمط يُحفظ
     ctx, pg, errs = fresh(); pg.select_option('select', label='2. البقرة'); pg.wait_for_timeout(2500)
     rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md:has-text("متسامح")'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md:has-text("صارم")') == 'صارم'); ctx.close()
