@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
 <link rel="stylesheet" href="/app.css?v=20261111a">
-<link rel="stylesheet" href="/tl2.css?v=20261112b">
+<link rel="stylesheet" href="/tl2.css?v=20261112c">
 <link rel="stylesheet" href="/frame.css?v=20261031c">
 </head>
 <body>
@@ -29,6 +29,7 @@
 <script src="/tl2.js?v=20261112e"></script>
 <script src="/tlflow.js?v=20261112c"></script>
 <script src="/tlrec.js?v=20261112b"></script>
+<script src="/buildno.js"></script>
 <script>
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
 const TOKEN = location.pathname.split('/')[2];
@@ -176,7 +177,7 @@ async function tilawa() {
   show(el('div', { class: 'tl' },
     el('div', { class: 'tl-top' }, el('button', { class: 'xb', onclick: () => { stopListen(); home(); }, 'aria-label': 'رجوع' }, '✕'),
       el('button', { class: 'nb', 'aria-label': 'الصفحة السابقة', onclick: () => pick(page - 1) }, '›'), sel, el('button', { class: 'nb', 'aria-label': 'الصفحة التالية', onclick: () => pick(page + 1) }, '‹')),
-    host, el('div', { class: 'tl-bot' }, mic, say, btn)));
+    host, el('div', { class: 'tl-bot' }, mic, say, btn), el('div', { class: 'tl-bn' }, String(window.BUILD_NO || '؟'))));
   const DEBUG = false;
   const tlEl = document.querySelector('.tl'), dots = el('button', { class: 'tl-dots', 'aria-label': 'القائمة', onclick: () => openMenu(!tlEl.classList.contains('menu')) }, '⋯');
   let menuT = null; const openMenu = on => { tlEl.classList.toggle('menu', on); clearTimeout(menuT); if (on && !DEBUG) menuT = setTimeout(() => tlEl.classList.remove('menu'), 7000); };
@@ -193,7 +194,7 @@ async function tilawa() {
   // ---- الاستماع لقراءة الولد: يمشي معه ولا يوقفه؛ الشك علامة برتقالية، وإن سبق المؤشر بأسطر قفز إلى موضعه ----
   let RK = window.BUNDLED ? '1' : null, RR = null;   // داخل التطبيق: سجلّ الجلسة (نص فقط، بلا صوت) يُرفع تلقائياً بلا زر ولا مفتاح — مرحلة اختبار
   const rlg = o => { try { if (RR) RR.add(o); } catch (_) {} };
-  const recBegin = () => { try { if (RK && !RR && typeof TlRec !== 'undefined') RR = TlRec.create(RK, 'a' + page, { page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); } catch (_) {} };   // يُنشأ فوراً حتى لو بدأ الاستماع قبل إدخال المفتاح
+  const recBegin = () => { try { if (RK && !RR && typeof TlRec !== 'undefined') RR = TlRec.create(RK, 'a' + page, { build: window.BUILD_NO, page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); } catch (_) {} };   // يُنشأ فوراً حتى لو بدأ الاستماع قبل إدخال المفتاح
   const MODES = [['word', 'كلمة بكلمة'], ['bar', 'شريط'], ['wash', 'تظليل'], ['focus', 'تركيز']];
   let MODE = (() => { try { const m = localStorage.getItem('tl2_mode'); return MODES.some(x => x[0] === m) ? m : 'wash'; } catch (_) { return 'wash'; } })();
   const mm = el('button', { class: 'md', onclick: () => { MODE = MODES[(MODES.findIndex(x => x[0] === MODE) + 1) % MODES.length][0]; try { localStorage.setItem('tl2_mode', MODE); } catch (_) {} applyMode(); } }, '');

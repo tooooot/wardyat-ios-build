@@ -28,3 +28,5 @@
 .tl-dots.live::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:#c0392b}
 #dbg{display:none}
 .tl.dbg #dbg{display:block;position:absolute;left:0;right:0;bottom:70px;z-index:19}
+
+.tl-bn{position:absolute;top:calc(env(safe-area-inset-top,0px) + 4px);left:50%;transform:translateX(-50%);z-index:22;background:#14503a;color:#fff;font:800 20px/1 system-ui;padding:5px 14px;border-radius:14px;pointer-events:none}
