@@ -62,7 +62,7 @@ with sync_playwright() as p:
     # 5) خطأ حقيقي: كلمات لا تمت للنص
     ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
     pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:5]) + ' قلم بيت شباك ' + ' '.join(FAT[5:12])); pg.wait_for_timeout(300)
-    rec('الشك علامة لا توقف: يعلّم الكلمة ويواصل الاستماع والتتبع', pg.locator('.mw.dbt').count() >= 1 and 'live' in (pg.get_attribute('.micb', 'class') or '') and pg.locator('.mw.rd').count() >= 8, dbg(pg)); ctx.close()
+    rec('الاسترسال أهم: كلمات خاطئة لا توقف ولا تعطّل الاستماع والتتبع', 'live' in (pg.get_attribute('.micb', 'class') or '') and pg.locator('.mw.rd, .mw.sf').count() >= 14, dbg(pg)); ctx.close()
     # 5ب) القارئ سبق المؤشر بأسطر (المتعرّف أسقط كل ما بينها) ← يقفز إليه ولا يتأخر
     ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
     pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:3]) + ' ' + ' '.join(FAT[17:25])); pg.wait_for_timeout(400)
