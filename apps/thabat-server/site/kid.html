@@ -192,7 +192,8 @@ async function tilawa() {
   // ---- الاستماع لقراءة الولد: يمشي معه ولا يوقفه؛ الشك علامة برتقالية، وإن سبق المؤشر بأسطر قفز إلى موضعه ----
   let RK = null, RR = null; try { RK = localStorage.getItem('tl2_reckey'); } catch (_) {}
   const rlg = o => { if (RR) RR.add(o); };
-  const tb = el('button', { class: 'md', onclick: () => { let k = null; try { k = localStorage.getItem('tl2_reckey'); } catch (_) {} if (k) { try { localStorage.removeItem('tl2_reckey'); } catch (_) {} RK = null; TlRec.finish(RR); RR = null; tb.textContent = 'اختبار'; return; } k = prompt('مفتاح الاختبار'); if (k) { try { localStorage.setItem('tl2_reckey', k.trim()); } catch (_) {} RK = k.trim(); tb.textContent = 'اختبار ✓'; } } }, RK ? 'اختبار ✓' : 'اختبار');
+  const recBegin = () => { if (RK && !RR) RR = TlRec.create(RK, 'a' + page, { page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); };   // يُنشأ فوراً حتى لو بدأ الاستماع قبل إدخال المفتاح
+  const tb = el('button', { class: 'md', onclick: () => { let k = null; try { k = localStorage.getItem('tl2_reckey'); } catch (_) {} if (k) { try { localStorage.removeItem('tl2_reckey'); } catch (_) {} RK = null; TlRec.finish(RR); RR = null; tb.textContent = 'اختبار'; return; } k = prompt('مفتاح الاختبار'); if (k) { try { localStorage.setItem('tl2_reckey', k.trim()); } catch (_) {} RK = k.trim(); tb.textContent = 'اختبار ✓'; if (L.on) recBegin(); } } }, RK ? 'اختبار ✓' : 'اختبار');
   document.querySelector('.tl-bot').appendChild(tb);
   const MODES = [['word', 'كلمة بكلمة'], ['bar', 'شريط'], ['wash', 'تظليل'], ['focus', 'تركيز']];
   let MODE = (() => { try { const m = localStorage.getItem('tl2_mode'); return MODES.some(x => x[0] === m) ? m : 'wash'; } catch (_) { return 'wash'; } })();
@@ -236,7 +237,7 @@ async function tilawa() {
   async function startListen() {
     if (!SR || L.on) return; if (!(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
     L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
-    if (RK && !RR) { RR = TlRec.create(RK, 'a' + page, { page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); }
+    recBegin();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onstart = () => rlg({ k: 'sr_start' }); rec.onaudiostart = () => rlg({ k: 'sr_audio' }); rec.onspeechstart = () => rlg({ k: 'sr_speech' });
     rec.onresult = ev => { if (L.rec === rec) feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
