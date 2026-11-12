@@ -240,18 +240,22 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
  const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const startRec=()=>{if(IOS||rec||conflicted||noRec()||!(K.thabat||Rec.enabled())||!Rec.supported())return;rec=Rec.recorder();recT=Date.now();rec.start().catch(e=>{diag('rec_fail',e&&e.name);rec=null;recT=0})};
  const recConflict=()=>{conflicted=true;diag('rec_conflict','mic busy');try{rec&&rec.stop()}catch(_){}rec=null;recT=0;LSset('talaqaNoRec',String(Date.now()))};
- const cleanup=()=>{clearInterval(iv);try{sp&&sp.stop()}catch(_){}player&&player.stop();hideHelp()};
+ const cleanup=()=>{clearInterval(iv);try{sp&&sp.stop()}catch(_){}player&&player.stop();hideHelp(true)};
  $('#quit').onclick=()=>{cleanup();quit()};
  const draw=()=>{const f=tr.frontier;spans.forEach((s,i)=>{s.classList.toggle('got',i<f);s.classList.toggle('next',i===f)});if(at&&spans[f])at(spans[f]);if(spans[f]){const r=spans[f].getBoundingClientRect();if(r.bottom>innerHeight-220||r.top<90)spans[f].scrollIntoView({block:'center',behavior:'smooth'})}};
- function hideHelp(){clearTimeout(helpTimer);if(player)player.stop();const h=$('#help');if(h)h.remove();helpIdx=-1}
- const say=async fn=>{if(sp){sp.pause();await new Promise(r=>setTimeout(r,250))}try{await fn()}finally{if(sp&&!ended)try{sp.resume()}catch(_){}}};   // لا نسمع صوت التطبيق نفسه
- function showHelp(i){helpIdx=i;tr.help(i,Date.now());helps++;const sy=E.syllabify(clean(words[i]));
+ let offTap=null,attT=0,speakDone=false,helpBase=0;
+ const cntHeard=()=>{try{return E.norm(sp?sp.text:'').split(' ').filter(Boolean).length}catch(_){return 0}};
+ function hideHelp(nr){clearTimeout(helpTimer);clearTimeout(attT);if(offTap){document.removeEventListener('pointerdown',offTap,true);offTap=null}if(player)player.stop();const h=$('#help');if(h)h.remove();helpIdx=-1;if(sp&&!ended&&!nr)try{sp.resume()}catch(_){}}   // الاستماع يعود دائماً
+ const say=async fn=>{if(sp){sp.pause();await new Promise(r=>setTimeout(r,250))}try{await Promise.race([fn(),new Promise(r=>setTimeout(r,15000))])}finally{if(sp&&!ended)try{sp.resume()}catch(_){}}};   // مهلة: لو علق الصوت لا يتوقف الاستماع   // لا نسمع صوت التطبيق نفسه
+ function showHelp(i){helpIdx=i;tr.help(i,Date.now());helps++;speakDone=K.autoHelp===false;helpBase=speakDone?cntHeard():0;const sy=E.syllabify(clean(words[i]));
   const h=document.createElement('div');h.className='sheet';h.id='help';
   h.innerHTML=`<div class="hint" style="font-size:18px;margin-bottom:4px">اضْغَطْ أَيَّ مَقْطَعٍ لِتَسْمَعَهُ</div><div class="syl ${EN()?'en':''}">${sy.map((x,j)=>`<span data-j="${j}">${esc(x)}</span>`).join('')}</div>
    <div class="bar" style="margin-top:8px"><button class="btn" id="hp">${ico.play} اسْمَعْهَا مُقَطَّعَةً</button></div>`;
-  document.body.append(h);const sp2=[...h.querySelectorAll('.syl span')],lit=j=>sp2.forEach((x,k)=>x.classList.toggle('act',k===j));
+  document.body.append(h);
+  offTap=e=>{if(!h.contains(e.target))hideHelp()};setTimeout(()=>{if($('#help')===h&&offTap)document.addEventListener('pointerdown',offTap,true)},350);   // الضغط في أي فراغ يُزيلها
+  const sp2=[...h.querySelectorAll('.syl span')],lit=j=>sp2.forEach((x,k)=>x.classList.toggle('act',k===j));
   sp2.forEach((x,j)=>x.onclick=()=>say(async()=>{lit(j);await player.syl(i,sy,j);lit(-1)}));
-  const speak=()=>say(async()=>{if(!player||!(player.has(i)||player.canSyl(sy))){diag('help_no_audio','word '+i);return}await player.syllables(i,sy,lit);if(player.has(i)||player.canSyl(sy)){await new Promise(r=>setTimeout(r,250));await player.word(i,.85,clean(words[i]))}if(player.failed){const t=h.querySelector('.hint');if(t)t.textContent='لَا يُسْمَعُ الصَّوْتُ؟ ارْفَعْ صَوْتَ الْجِهَازِ ثُمَّ اضْغَطْ «اسْمَعْهَا»'}});
+  const speak=()=>say(async()=>{if(!player||!(player.has(i)||player.canSyl(sy))){diag('help_no_audio','word '+i);return}await player.syllables(i,sy,lit);if(player.has(i)||player.canSyl(sy)){await new Promise(r=>setTimeout(r,250));await player.word(i,.85,clean(words[i]))}if(player.failed){const t=h.querySelector('.hint');if(t)t.textContent='لَا يُسْمَعُ الصَّوْتُ؟ ارْفَعْ صَوْتَ الْجِهَازِ ثُمَّ اضْغَطْ «اسْمَعْهَا»'}else{const t=h.querySelector('.hint');if(t&&$('#help')===h)t.textContent='الْآنَ رَدِّدْهَا بِصَوْتِكَ'}if($('#help')===h){speakDone=true;helpBase=cntHeard()}});
   $('#hp').onclick=()=>{clearTimeout(helpTimer);speak()};
   if(K.autoHelp!==false)speak();   // أولاً يحاول الولد بنفسه 5 ثوانٍ، ثم نهجّيها له وننطقها
   }
@@ -264,7 +268,7 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
   if(!t0){
    const pp=WP[it.id];pp&&pp.unlock();
    tr=E.createTracker(words,{now:Date.now(),helpAfter:K.helpDelay||4});t0=Date.now();
-   const mkSp=()=>Speech.create({lang:EN()?'en-US':'ar-SA',onText:(t,now)=>{heard++;if(heard===1)startRec();const st=tr.feed(t,now);draw();if(helpIdx>=0&&tr.frontier>helpIdx)hideHelp();if(st.done){const b=$('#bt');if(b){b.classList.remove('hid');b.textContent='انْتَهَيْت ‹'}}},
+   const mkSp=()=>Speech.create({lang:EN()?'en-US':'ar-SA',onText:(t,now)=>{heard++;if(heard===1)startRec();const st=tr.feed(t,now);draw();if(helpIdx>=0){if(tr.frontier>helpIdx)hideHelp();else if(speakDone&&E.norm(t).split(' ').filter(Boolean).length>helpBase){clearTimeout(attT);const hi=helpIdx;attT=setTimeout(()=>{if(helpIdx!==hi||ended)return;hideHelp();if(tr.frontier<=hi){tr.skip(Date.now());draw()}},1700)}}if(st.done){const b=$('#bt');if(b){b.classList.remove('hid');b.textContent='انْتَهَيْت ‹'}}},
     onError:(kind,raw)=>{diag('sr_error',kind+':'+raw);if(recT&&(kind==='mic'||kind==='fail')&&Date.now()-recT<12000&&!conflicted){recConflict();sp=mkSp();try{sp.start()}catch(_){}return}cleanup();if(!ended){ended=true;$('#st').innerHTML=`<span class="note">${kind==='denied'||kind==='mic'?'لَا أَسْتَطِيعُ سَمَاعَكَ. اسْمَحْ لِلْمُتَصَفِّحِ بِاسْتِعْمَالِ الْمَيْكْرُوفُونِ ثُمَّ أَعِدْ.':'تَوَقَّفَ الِاسْتِمَاعُ.'} سَنُكْمِلُ بِطَرِيقَةٍ أُخْرَى.</span>`;setTimeout(async()=>resolve(await manualRead(it,Math.round((Date.now()-t0)/1000),step)),2200)}}});
    sp=mkSp();
    try{sp.start()}catch(e){diag('sr_start_fail',e&&e.message);ended=true;return resolve(await manualRead(it,0,step,true))}
@@ -295,22 +299,39 @@ function stepsBar(cur){return `<div class="top"><button class="x" id="quit" aria
 function quit(){if(confirm('تُنْهِي التَّمْرِينَ الآنَ؟ لَنْ يُحْفَظُ شَيْءٌ.')){stopAudio();location.href='/k/'+kidId}}
 function start(it){S={it,warm:{ok:0,n:0},runs:[],q:{ok:0,n:0},blobs:[]};warmup()}
 function warmup(){const pool=[...(C.words[S.it.l]||C.words[1])].sort(()=>Math.random()-.5).slice(0,8);let i=0;
- const show=()=>{if(i>=pool.length)return listen();
+ // لا زر تخطٍّ: الكلمة التالية تظهر بعد أن يقرأها الولد ويسمعه التطبيق (أو بعد محاولتين مسموعتين)؛ الأزرار اليدوية فقط إن لم يتوفر التعرّف على الصوت
+ let live=Speech.supported(),sp=null,tmr=0,silent=0,done=false,att=0,base=0;
+ const stopSp=()=>{clearTimeout(tmr);clearTimeout(silent);try{sp&&sp.stop()}catch(_){}sp=null};
+ const cnt=t=>E.norm(t||'').split(' ').filter(Boolean);
+ const adv=ok=>{if(done)return;done=true;clearTimeout(tmr);clearTimeout(silent);S.warm.n++;if(ok)S.warm.ok++;const w=app.querySelector('.word');if(ok&&w)w.style.color='#1f8a4c';i++;setTimeout(show,ok?650:900)};
+ const manual=()=>{live=false;stopSp();show()};
+ const show=()=>{if(i>=pool.length){stopSp();return listen()}
+  done=false;att=0;clearTimeout(silent);
   app.innerHTML=stepsBar(0)+`<div class="center fade"><div class="lbl">اقْرَأِ الْكَلِمَةَ · ${i+1} / ${pool.length}</div><div class="word ${EN()?'en':''}">${esc(EN()?pool[i]:fmt(pool[i],S.it.l>=5?'shadda':'full'))}</div>
-</div><div class="dock"><button class="btn ok big" id="y">${ico.check} قَرَأْتُهَا</button><button class="btn sec big" id="n">لَمْ أَعْرِفْهَا</button></div>`;
-  $('#quit').onclick=quit;$('#y').onclick=()=>{S.warm.ok++;S.warm.n++;i++;show()};$('#n').onclick=()=>{S.warm.n++;i++;show()}};show()}
+</div><div class="dock">${live?'<span id="st" class="mic"><i></i> أَسْمَعُكَ… اقْرَأْهَا</span>':`<button class="btn ok big" id="y">${ico.check} قَرَأْتُهَا</button><button class="btn sec big" id="n">لَمْ أَعْرِفْهَا</button>`}</div>`;
+  $('#quit').onclick=()=>{stopSp();quit()};
+  if(!live){$('#y').onclick=()=>{S.warm.ok++;S.warm.n++;i++;show()};$('#n').onclick=()=>{S.warm.n++;i++;show()};return}
+  if(!sp){sp=Speech.create({lang:EN()?'en-US':'ar-SA',onText:t=>{if(done||i>=pool.length)return;const exp=E.norm(pool[i]),H=cnt(t);
+    if(H.length&&(E.isMatch(exp,H[H.length-1])||H.slice(base).some(h=>E.isMatch(exp,h))))return adv(true);
+    clearTimeout(tmr);tmr=setTimeout(()=>{if(done)return;att++;if(att>=2)return adv(false);const s=$('#st');if(s)s.innerHTML='<span class="hint">حَاوِلْ مَرَّةً أُخْرَى</span>'},1700)},
+    onError:k=>{diag('sr_error','warm:'+k);manual()}});
+   try{sp.start()}catch(e){diag('sr_start_fail','warm');manual();return}}
+  base=cnt(sp.text).length;
+  silent=setTimeout(()=>adv(false),30000)};   // صمت تام نصف دقيقة: لا نعلق، نعدّها غير مقروءة
+ show()}
 let audio=null,raf=0;
 function stopAudio(){if(audio){audio.pause();audio=null}cancelAnimationFrame(raf)}
 async function listen(){let tm=[];try{tm=await api('/audio/'+S.it.id+'.json?v='+AV)}catch(e){}
  app.innerHTML=stepsBar(1)+`<div class="fade"><div class="lbl">اسْتَمِعْ وَتَتَبَّعْ</div>${textHTML(S.it)}</div>
- <div class="dock"><button class="btn big" id="pl">${ico.play} اسْتِمَاع</button><div class="sp"><button data-r="0.75">بَطِيء</button><button data-r="1" class="on">عَادِي</button></div><button class="btn sec" id="nx">التَّالِي ‹</button></div>`;
+ <div class="dock"><button class="btn big" id="pl">${ico.play} اسْتِمَاع</button><div class="sp"><button data-r="0.75">بَطِيء</button><button data-r="1" class="on">عَادِي</button></div><button class="btn sec" id="nx" style="display:none">التَّالِي ‹</button></div>`;
  $('#quit').onclick=()=>{stopAudio();quit()};rulerSetup(false);
+ const showNx=()=>{const b=$('#nx');if(b)b.style.display=''};   // لا ينتقل الولد قبل أن يسمع القطعة كاملة
  const spans=[...app.querySelectorAll('.w')];let rate=1,cur=-1;
  const setCur=i=>{if(i===cur)return;spans[cur]&&spans[cur].classList.remove('cur');cur=i;if(spans[i]){spans[i].classList.add('cur');const r=spans[i].getBoundingClientRect();if(r.bottom>innerHeight-80||r.top<80)spans[i].scrollIntoView({block:'center',behavior:'smooth'})}};
  const tick=()=>{if(!audio)return;const t=audio.currentTime;let k=-1;for(let i=0;i<tm.length;i++){if(tm[i][0]<=t+.05)k=i;else break}setCur(k);raf=requestAnimationFrame(tick)};
  $('#pl').onclick=()=>{if(audio&&!audio.paused){audio.pause();$('#pl').innerHTML=ico.play+' اسْتِمَاع';return}
-  if(!audio){audio=new Audio('/audio/'+S.it.id+'.mp3?v='+AV);audio.playbackRate=rate;audio.onended=()=>{setCur(-1);$('#pl').innerHTML=ico.play+' مَرَّةً أُخْرَى';audio=null;cancelAnimationFrame(raf)}}
-  audio.play().then(()=>{$('#pl').innerHTML=ico.pause+' إِيقَاف';tick()}).catch(()=>{})};
+  if(!audio){audio=new Audio('/audio/'+S.it.id+'.mp3?v='+AV);audio.playbackRate=rate;audio.onended=()=>{setCur(-1);$('#pl').innerHTML=ico.play+' مَرَّةً أُخْرَى';audio=null;cancelAnimationFrame(raf);showNx()}}
+  audio.play().then(()=>{$('#pl').innerHTML=ico.pause+' إِيقَاف';tick()}).catch(()=>{showNx()})};
  app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rate=+b.dataset.r;app.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b));if(audio)audio.playbackRate=rate});
  $('#nx').onclick=()=>{stopAudio();runRead(1)}}
 // كلمات تعثّر فيها الطفل في قراءة (للعرض والتدريب)
