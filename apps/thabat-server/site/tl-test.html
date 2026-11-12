@@ -97,7 +97,7 @@ async function tilawa(page) {
       }
       if (r.err === null) break;
       const n = r.kind === 'wrong' ? (TOL ? 3 : 2) : 1;   // «خطأ»: الكلمات الخاطئة المسموعة؛ «تخطٍّ»: نعلّم الكلمة ونمضي نحو ما سمعناه
-      for (let q = 0; q < n && r.err + q < L.E.length; q++) { const w = L.E[r.err + q].s; if (w) { w.classList.add('err'); w.classList.remove('rd', 'sf'); rlog({ k: 'err', i: r.err + q, w: L.E[r.err + q].w }); } D.errs++; }
+      for (let q = 0; q < n && r.err + q < L.E.length; q++) { const w = L.E[r.err + q].s; if (w) { rlog({ k: 'doubt', i: r.err + q, w: L.E[r.err + q].w }); if (!w.classList.contains('err')) { w.classList.add('sf'); w.classList.remove('rd'); } }   /* غموض (غالباً خطأ سماع من المتعرّف): لا حمرة؛ الحمرة فقط لكلمة مُبدَلة مؤكَّدة */ D.errs++; }
       L.st.pos = Math.min(L.E.length, r.err + n); L.st.bad = 0;
       while (L.st.pos < L.E.length && L.E[L.st.pos].v) L.st.pos++;
     }

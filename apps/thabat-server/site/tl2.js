@@ -29,7 +29,7 @@
         while (st.pos < E.length && E[st.pos].v) st.pos++;
         continue;
       }
-      if (sw(e.w, h)) { hits.push(st.pos); st.pos++; st.used++; st.bad = 0; continue; }
+      if (sw(e.w, h)) { hits.push(st.pos); st.pos++; st.used++; st.bad = 0; st.bw = []; continue; }
       // التصاق كلمتين أو ثلاث في كلمة مسموعة واحدة
       let glued = 0;
       for (let g = 2; g <= (tol ? 3 : 2) && real(st.pos + g - 1); g++) { let s = ''; for (let q = 0; q < g; q++) s += E[st.pos + q].w; if (sw(s, h)) { glued = g; break; } }
@@ -42,14 +42,15 @@
       if (k) {
         const nx = H[st.used + 1], confirmed = nx !== undefined && real(st.pos + k + 1) && sw(E[st.pos + k + 1].w, nx);   // الكلمة التالية تؤكد أن القارئ فعلاً أمامنا
         if (k <= MAXSKIP || (tol && confirmed)) {   // المتعرّف أسقط كلمات (قراءة سريعة): نعدّها مقروءة ونكمل
-          const sub = Math.min(k, st.bad || 0);   // سمعنا كلمة غريبة ثم أتت التالية صحيحة ← القارئ أبدل كلمة (لا أن المتعرّف أسقطها): تُعلَّم خطأً ويستمر التتبع
-          for (let q = 0; q < k; q++) { hits.push(st.pos + q); (q < sub ? wrong : soft).push(st.pos + q); }
-          hits.push(st.pos + k); st.pos += k + 1; st.used++; st.bad = 0; continue;
+          const sub = Math.min(k, st.bad || 0), bw = st.bw || [];
+          const far = q => { const x = E[st.pos + q].w, y = bw[bw.length - sub + q] || ''; return lev(x, y) >= 2 && lev(x, y) / Math.max(x.length, y.length) >= 0.4 && !x.startsWith(y) && !y.startsWith(x) && !x.endsWith(y) && !y.endsWith(x); };   // الحمرة فقط لكلمة مسموعة بعيدة فعلاً (لا تنويع سماع)   // سمعنا كلمة غريبة ثم أتت التالية صحيحة ← القارئ أبدل كلمة (لا أن المتعرّف أسقطها): تُعلَّم خطأً ويستمر التتبع
+          for (let q = 0; q < k; q++) { hits.push(st.pos + q); (q < sub && far(q) ? wrong : soft).push(st.pos + q); }
+          hits.push(st.pos + k); st.pos += k + 1; st.used++; st.bad = 0; st.bw = []; continue;
         }
         err = st.pos; kind = 'skip'; break;
       }
       if (st.pos > 0 && E[st.pos - 1].w && sw(E[st.pos - 1].w, h)) { st.used++; continue; }   // أعاد كلمة قالها
-      st.bad = (st.bad || 0) + 1; st.used++;
+      st.bad = (st.bad || 0) + 1; (st.bw = st.bw || []).push(h); st.used++;
       if (st.bad >= BADMAX) { err = st.pos; kind = 'wrong'; }
     }
     return { hits, err, kind, soft, wrong };
