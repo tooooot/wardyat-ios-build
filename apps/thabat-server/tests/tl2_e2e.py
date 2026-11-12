@@ -63,6 +63,10 @@ with sync_playwright() as p:
     ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
     pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:5]) + ' قلم بيت شباك ' + ' '.join(FAT[5:12])); pg.wait_for_timeout(300)
     rec('الشك علامة لا توقف: يعلّم الكلمة ويواصل الاستماع والتتبع', pg.locator('.mw.dbt').count() >= 1 and 'live' in (pg.get_attribute('.micb', 'class') or '') and pg.locator('.mw.rd').count() >= 8, dbg(pg)); ctx.close()
+    # 5ب) القارئ سبق المؤشر بأسطر (المتعرّف أسقط كل ما بينها) ← يقفز إليه ولا يتأخر
+    ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
+    pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:3]) + ' ' + ' '.join(FAT[17:25])); pg.wait_for_timeout(400)
+    rec('سبق المؤشر بأسطر ← قفز إلى موضعه', pg.locator('.mw.rd').count() >= 9 and 'live' in (pg.get_attribute('.micb', 'class') or ''), dbg(pg)); ctx.close()
     # 6) اختيار السورة ينقل الصفحة، وتبديل النمط يُحفظ
     ctx, pg, errs = fresh(); pg.select_option('select', label='2. البقرة'); pg.wait_for_timeout(2500)
     rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md:has-text("متسامح")'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md:has-text("صارم")') == 'صارم'); ctx.close()

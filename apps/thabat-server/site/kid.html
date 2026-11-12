@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
 <link rel="stylesheet" href="/app.css?v=20261111a">
+<link rel="stylesheet" href="/tl2.css?v=20261112a">
 <link rel="stylesheet" href="/frame.css?v=20261031c">
 </head>
 <body>
@@ -25,6 +26,8 @@
 <script src="/rec.js?v=20261101k"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261109n"></script>
+<script src="/tl2.js?v=20261112a"></script>
+<script src="/tlflow.js?v=20261112a"></script>
 <script>
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
 const TOKEN = location.pathname.split('/')[2];
@@ -175,14 +178,19 @@ async function tilawa() {
     host, el('div', { class: 'tl-bot' }, mic, say, btn)));
   let c;
   try { c = await Mushaf.render(host, key, { fit: true, page }); c.setHidden(() => false); host.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f')); } catch (_) { return; }
-  clearTimeout(TL_RZ); window.onresize = () => { clearTimeout(TL_RZ); TL_RZ = setTimeout(() => { if (!L.on && L.err === null) tilawa(); }, 350); };
+  clearTimeout(TL_RZ); window.onresize = () => { clearTimeout(TL_RZ); TL_RZ = setTimeout(() => { if (!L.on) tilawa(); }, 350); };
   try {
-    const more = await fetch('/data/plan_all.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({}));   // توقيت باقي المصحف (السريع فقط)
-    Touch.attach(host, Object.assign({}, more, PLAN), { onEvent: t => { try { Diag && Diag.ev && Diag.ev('touch_' + t); } catch (_) {} } });
+    const [more, ab2] = await Promise.all([fetch('/data/plan_all.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('/data/plan_ab2.json?v=2').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);   // باقي المصحف + صوت الآية الأصلي بتوقيت كلمة بكلمة
+    Touch.attach(host, Object.assign({}, more, ab2, PLAN), { onEvent: t => { try { Diag && Diag.ev && Diag.ev('touch_' + t); } catch (_) {} } });
   } catch (_) {}
 
-  // ---- الاستماع لقراءة الولد ----
-  const mark = () => { host.querySelectorAll('.mw.cur2').forEach(x => x.classList.remove('cur2')); const n = L.E && L.E.slice(L.st.pos).find(x => x.s); if (n && L.err === null) n.s.classList.add('cur2'); };
+  // ---- الاستماع لقراءة الولد: يمشي معه ولا يوقفه؛ الشك علامة برتقالية، وإن سبق المؤشر بأسطر قفز إلى موضعه ----
+  const MODES = [['word', 'كلمة بكلمة'], ['bar', 'شريط'], ['wash', 'تظليل'], ['focus', 'تركيز']];
+  let MODE = (() => { try { const m = localStorage.getItem('tl2_mode'); return MODES.some(x => x[0] === m) ? m : 'wash'; } catch (_) { return 'wash'; } })();
+  const mm = el('button', { class: 'md', onclick: () => { MODE = MODES[(MODES.findIndex(x => x[0] === MODE) + 1) % MODES.length][0]; try { localStorage.setItem('tl2_mode', MODE); } catch (_) {} applyMode(); } }, '');
+  const applyMode = () => { host.classList.remove('fm-word', 'fm-bar', 'fm-wash', 'fm-focus'); host.classList.add('fm-' + MODE); mm.textContent = MODES.find(x => x[0] === MODE)[1]; if (MODE !== 'focus') host.querySelectorAll('.curline').forEach(x => x.classList.remove('curline')); };
+  document.querySelector('.tl-bot').insertBefore(mm, btn);
+  const mark = () => { host.querySelectorAll('.mw.cur2').forEach(x => x.classList.remove('cur2')); const n = L.E && L.E.slice(L.st.pos).find(x => x.s); if (n) n.s.classList.add('cur2'); };
   async function build() {
     if (L.E) return true;
     const W = await fetch('/data/words.json').then(r => r.json()).catch(() => null); if (!W) return false;
@@ -191,34 +199,51 @@ async function tilawa() {
       if (ch.classList.contains('mbis')) ['بسم', 'الله', 'الرحمن', 'الرحيم'].forEach(w => E.push({ w, v: 1, s: null }));
       else if (ch.classList.contains('mline')) ch.querySelectorAll('.mw[data-k]').forEach(sp => { const k = sp.dataset.k, a = W[(+k.slice(0, 3)) + ':' + (+k.slice(3))], w = a && a[+sp.dataset.i]; if (w && w !== '_') E.push({ w, s: sp }); });
     });
-    L.E = E; return E.length > 0;
+    L.E = E; L.lines = TlFlow.lines(c, E); return E.length > 0;
   }
   function feed(H, fin) {
-    L.lastH = H; const r = liveAlign(L.E, L.st, H, fin);
-    if (r.err !== null) return onErr(r.err, r.kind);
+    L.lastH = H;
+    for (let g = 0; g < 40; g++) {
+      const r = liveAlign2(L.E, L.st, H, fin, { tol: 1 });
+      r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.soft.includes(i) ? 'sf' : 'rd'); });
+      if (r.hits.length) L.stall = 0; else L.stall = (L.stall || 0) + Math.max(0, H.length - (L.prevLen || 0));
+      L.prevLen = H.length;
+      if (r.err !== null || L.stall >= 3) {   // سبق المؤشرَ بأسطر: نقفز إلى حيث وصل
+        const rs = liveAlign2.resync(L.E, L.st, H, { tol: 1 });
+        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd')) s.classList.add(q < rs.j ? 'sf' : 'rd'); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; try { Diag && Diag.ev && Diag.ev('tilawa_jump'); } catch (_) {} break; }
+      }
+      if (r.err === null) break;
+      const n = r.kind === 'wrong' ? 3 : 1;
+      for (let q = 0; q < n && r.err + q < L.E.length; q++) { const w = L.E[r.err + q].s; if (w) { w.classList.add('dbt'); w.classList.remove('rd', 'sf'); } }
+      L.st.pos = Math.min(L.E.length, r.err + n); L.st.bad = 0;
+      while (L.st.pos < L.E.length && L.E[L.st.pos].v) L.st.pos++;
+      try { Diag && Diag.ev && Diag.ev('tilawa_doubt_' + r.kind); } catch (_) {}
+    }
     mark();
     if (L.st.pos >= L.E.length) { stopListen(); say.textContent = 'ما شاء الله، أتممت قراءة الصفحة ✓'; }
   }
-  function onErr(i, kind) {
-    L.err = i; const w = L.E[i].s; if (w) w.classList.add('err');
-    try { L.rec && L.rec.stop(); } catch (_) {} L.on = false; mic && mic.classList.remove('live'); mark();
-    say.textContent = 'المس الكلمة الحمراء لتسمعها ثم أكمل'; try { Diag && Diag.ev && Diag.ev('tilawa_err_' + kind); } catch (_) {}
-  }
-  host.addEventListener('click', e => {
-    const w = e.target.closest && e.target.closest('.mw.err'); if (!w || L.err === null || L.fixing) return; L.fixing = true;
-    setTimeout(() => { w.classList.remove('err'); L.st.pos = L.err + 1; L.st.used = 0; L.st.bad = 0; L.err = null; L.fixing = false; say.textContent = REM; startListen(); }, 1600);   // يسمع الشيخ ثم يكمل من الكلمة التالية
-  });
+  host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.dbt'); if (w) setTimeout(() => w.classList.remove('dbt'), 1500); });   // يسمع الشيخ ثم تزول العلامة
   async function startListen() {
     if (!SR || L.on) return; if (!(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
-    L.on = true; L.st.used = 0; L.st.bad = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
+    L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onresult = ev => { if (L.rec === rec) feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
     rec.onerror = ev => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; } };
-    rec.onend = () => { if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, 250); } };
+    rec.onend = () => { if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, 30); } };   // إعادة فورية: الفجوة تُضيّع كلمات
     try { rec.start(); } catch (_) { L.on = false; mic.classList.remove('live'); L.rec = null; }
   }
   const startListenAgain = () => { if (L.on) { L.on = false; startListen(); } };
-  function stopListen() { L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); if (L.err === null) say.textContent = REM; }
+  function stopListen() { L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); say.textContent = REM; }
+  // حلقة الرسم: مؤشر عائم ينساب بدل القفز كلمة كلمة
+  const FS = TlFlow.create();
+  cancelAnimationFrame(window.__tlraf);
+  const tick = ts => {
+    window.__tlraf = requestAnimationFrame(tick);
+    if (!document.body.contains(host)) return cancelAnimationFrame(window.__tlraf);
+    if (!L.E || !L.lines || !L.lines.length) return;
+    const d = TlFlow.step(FS, L.st.pos, ts / 1000); host.classList.toggle('on', L.on); TlFlow.draw(L.E, L.lines, d, MODE);
+  };
+  applyMode(); build(); window.__tlraf = requestAnimationFrame(tick);
 }
 function startV2() {
   const q = new URLSearchParams(location.search), kind0 = q.get('kind') || 'new', key = q.get('key');

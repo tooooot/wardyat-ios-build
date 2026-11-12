@@ -10,31 +10,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
 <link rel="stylesheet" href="/app.css?v=20261111a">
 <link rel="stylesheet" href="/frame.css?v=20261031c">
+<link rel="stylesheet" href="/tl2.css?v=20261112a">
 <style>
 body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 #dbg{flex:none;margin:0 8px;padding:4px 8px;background:#14503a;color:#e8f3ec;border-radius:8px;font:12px/1.5 system-ui;direction:rtl;min-height:2.6em}
 #dbg b{color:#ffd76a}
-.fm-word .mw.rd{color:#0e6b45}
-.fm-word .mw.sf{color:#8a7a2a}
-.mw.dbt{text-decoration:underline dotted #d9822b 3px;text-underline-offset:6px;background:rgba(217,130,43,.16);border-radius:4px}
-.tl-pg:not(.fm-word) .mw.cur2{background:none}
-.mline{position:relative}
-.mline .fl{position:absolute;right:0;top:0;bottom:0;width:0;pointer-events:none;z-index:0}
-.mline .mw{position:relative;z-index:1}
-.fm-word .fl{display:none}
-/* شريط: خط ينساب تحت السطر + نقطة مضيئة عند الرأس */
-.fm-bar .fl{top:auto;bottom:1px;height:4px;border-radius:3px;background:linear-gradient(to left,#0e6b45,#35b07a);opacity:.55}
-.fm-bar .fl.cur{opacity:1}
-.fm-bar .fl.cur::after{content:"";position:absolute;left:-6px;top:-4px;width:12px;height:12px;border-radius:50%;background:#ffd76a;box-shadow:0 0 12px 3px #ffd76a99}
-/* تظليل: غسل ذهبي ينساب على السطر كالكاريوكي */
-.fm-wash .fl{background:linear-gradient(to left,rgba(200,150,46,.30) 92%,rgba(200,150,46,0));border-radius:6px}
-.fm-wash .fl:not(.cur){background:rgba(200,150,46,.14)}
-/* تركيز: السطر الحالي ساطع وغيره خافت + تظليل */
-.fm-focus .fl{background:linear-gradient(to left,rgba(14,107,69,.22) 92%,rgba(14,107,69,0));border-radius:6px}
-.fm-focus .mline{transition:opacity .35s}
-.fm-focus.on .mline:not(.curline){opacity:.38}
-.tl-bot .md{flex:none;border:1px solid #c9a447;background:#fcf7e6;color:#3b2a06;border-radius:10px;padding:8px 10px;font:700 13px system-ui}
-.tl-bot{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -75,14 +55,14 @@ async function tilawa(page) {
   try { c = await Mushaf.render(host, key, { fit: true, page }); c.setHidden(() => false); host.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f')); } catch (_) { say.textContent = 'تعذّر عرض الصفحة'; return; }
   clearTimeout(TL_RZ); window.onresize = () => { clearTimeout(TL_RZ); TL_RZ = setTimeout(() => { if (!L.on && L.err === null) tilawa(page); }, 350); };
   try {
-    const [pa, p1, p2] = await Promise.all([fetch('/data/plan_all.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('/data/plan.json').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('/data/plan_ab2.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+    const [pa, p1, p2] = await Promise.all([fetch('/data/plan_all.json?v=1').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('/data/plan.json').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('/data/plan_ab2.json?v=2').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
     Touch.attach(host, Object.assign({}, pa, p1, p2), {});   // plan_ab2: صوت الآية الأصلي بمحاذاة كلمة بكلمة من الصوت نفسه (يغلب القديم)
   } catch (_) {}
 
   const total = () => (L.E || []).filter(x => !x.v).length;
   function paint() {
     const heard = D.last.slice(-8).join(' ');
-    dbg.innerHTML = `${L.on ? '🔴 <b>يستمع</b>' : '⚪ متوقف'} · بدأ <b>${D.st}</b> · التقط صوتاً <b>${D.aud}</b> · كلام <b>${D.sp}</b> · نتائج المتعرّف <b>${D.res}</b> · كلمات مسموعة <b>${D.words}</b> · سرعتك <b>${(D.v || 0).toFixed(1)}</b> كلمة/ث · أُنجز <b>${L.E ? L.E.slice(0, L.st.pos).filter(x => !x.v).length : 0}/${total() || '؟'}</b> · أُكمل افتراضاً <b>${D.soft}</b> · إعادة تشغيل <b>${D.restarts}</b> (أطول فجوة <b>${D.gapMax}</b>ms) · أخطاء <b>${D.errs}</b>${D.err ? ' · ⚠ ' + D.err : ''}<br>سمعتُ: ${heard || '—'}`;
+    dbg.innerHTML = `${L.on ? '🔴 <b>يستمع</b>' : '⚪ متوقف'} · بدأ <b>${D.st}</b> · التقط صوتاً <b>${D.aud}</b> · كلام <b>${D.sp}</b> · نتائج المتعرّف <b>${D.res}</b> · كلمات مسموعة <b>${D.words}</b> · سرعتك <b>${(D.v || 0).toFixed(1)}</b> كلمة/ث · أُنجز <b>${L.E ? L.E.slice(0, L.st.pos).filter(x => !x.v).length : 0}/${total() || '؟'}</b> · أُكمل افتراضاً <b>${D.soft}</b> · إعادة تشغيل <b>${D.restarts}</b> (أطول فجوة <b>${D.gapMax}</b>ms) · قفزات <b>${D.jumps || 0}</b> · شكوك <b>${D.errs}</b>${D.err ? ' · ⚠ ' + D.err : ''}<br>سمعتُ: ${heard || '—'}`;
   }
   const mark = () => { host.querySelectorAll('.mw.cur2').forEach(x => x.classList.remove('cur2')); const n = L.E && L.E.slice(L.st.pos).find(x => x.s); if (n) n.s.classList.add('cur2'); };
   async function build() {
@@ -94,7 +74,7 @@ async function tilawa(page) {
       else if (ch.classList.contains('mline')) ch.querySelectorAll('.mw[data-k]').forEach(sp => { const k = sp.dataset.k, a = W[(+k.slice(0, 3)) + ':' + (+k.slice(3))], w = a && a[+sp.dataset.i]; if (w && w !== '_') E.push({ w, s: sp }); });
     });
     L.E = E;
-    L.lines = [...c.el.querySelectorAll('.mline')].map(ln => { const sp = [...ln.querySelectorAll('.mw[data-k]')]; const idx = sp.map(x => E.findIndex(e => e.s === x)).filter(i => i >= 0); if (!idx.length) return null; const fl = el('i', { class: 'fl' }); ln.prepend(fl); return { ln, fl, a: Math.min(...idx), b: Math.max(...idx) }; }).filter(Boolean);
+    L.lines = TlFlow.lines(c, E);
     return E.length > 0;
   }
   // الشك علامة لا توقف: الكلمة المشكوك فيها تُعلَّم بخط برتقالي منقّط ويستمر التتبع والاستماع (المس الكلمة لتسمعها أو لتُزيل العلامة)
@@ -104,6 +84,12 @@ async function tilawa(page) {
       const r = liveAlign2(L.E, L.st, H, fin, { tol: TOL });
       r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.soft.includes(i) ? 'sf' : 'rd'); });
       D.soft += r.soft.length;
+      if (r.hits.length) L.stall = 0; else L.stall = (L.stall || 0) + Math.max(0, H.length - (L.prevLen || 0));
+      L.prevLen = H.length;
+      if (r.err !== null || L.stall >= 3) {   // سبقتُ المؤشر بأسطر؟ نقفز إلى حيث وصل القارئ بدل أن نتأخر عنه
+        const rs = liveAlign2.resync(L.E, L.st, H, { tol: TOL });
+        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd')) s.classList.add(q < rs.j ? 'sf' : 'rd'); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; D.jumps = (D.jumps || 0) + 1; break; }
+      }
       if (r.err === null) break;
       const n = r.kind === 'wrong' ? (TOL ? 3 : 2) : 1;   // «خطأ»: الكلمات الخاطئة المسموعة؛ «تخطٍّ»: نعلّم الكلمة ونمضي نحو ما سمعناه
       for (let q = 0; q < n && r.err + q < L.E.length; q++) { const w = L.E[r.err + q].s; if (w) { w.classList.add('dbt'); w.classList.remove('rd', 'sf'); } D.errs++; }
@@ -116,7 +102,7 @@ async function tilawa(page) {
   host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.dbt'); if (w) setTimeout(() => w.classList.remove('dbt'), 1500); });
   async function startListen() {
     if (!SR || L.on) return; if (!L.E && !(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
-    L.on = true; L.st.used = 0; L.st.bad = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark(); paint();
+    L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark(); paint();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onstart = () => { D.st++; paint(); }; rec.onaudiostart = () => { D.aud++; paint(); }; rec.onspeechstart = () => { D.sp++; paint(); };
     rec.onresult = ev => { if (L.rec !== rec) return; D.res++; feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
@@ -135,21 +121,7 @@ async function tilawa(page) {
       const d = TlFlow.step(FS, L.st.pos, ts / 1000); D.d = d; D.v = FS.v;
       document.querySelector('.tl-pg') && host.classList.toggle('on', L.on);
       if (MODE === 'word') return;
-      for (const g of L.lines) {
-        const lr = g.ln.getBoundingClientRect(), fe = L.E[g.a].s, le = L.E[g.b].s; if (!fe || !le) continue;
-        const fr = fe.getBoundingClientRect(), lf = le.getBoundingClientRect();   // الملء من أول كلمة في السطر (لا من حافة السطر: الأسطر المركّزة)
-        g.fl.style.right = (lr.right - fr.right).toFixed(1) + 'px';
-        let w = 0, cur = false;
-        if (d >= g.b + 1) w = fr.right - lf.left;
-        else if (d > g.a) {
-          const i = Math.min(g.b, Math.floor(d)), sp = L.E[i] && L.E[i].s;
-          if (sp) { const r = sp.getBoundingClientRect(), nx = i < g.b && L.E[i + 1].s ? L.E[i + 1].s.getBoundingClientRect().right : r.left; w = Math.max(0, fr.right - (r.right - (d - i) * (r.right - nx))); }   // المقطع = الكلمة + الفراغ بعدها: لا قفزة عند الحدود
-          cur = true;
-        }
-        g.fl.style.width = w.toFixed(1) + 'px'; g.fl.classList.toggle('cur', cur);
-        if (MODE === 'focus') g.ln.classList.toggle('curline', cur);
-      }
-      if (MODE === 'focus' && !host.querySelector('.curline')) { const g = L.lines.find(x => d < x.a) || L.lines[L.lines.length - 1]; g && g.ln.classList.add('curline'); }
+      TlFlow.draw(L.E, L.lines, d, MODE);
     };
     window.__tlraf = requestAnimationFrame(tick);
   }

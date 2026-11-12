@@ -53,6 +53,18 @@
     }
     return { hits, err, kind, soft };
   }
-  if (typeof module !== 'undefined') module.exports = { liveAlign2 };
+  // إعادة المزامنة: القارئ سبق المؤشر بأسطر (سرعة، أو المتعرّف أسقط كثيراً) ← نبحث في الصفحة كلها (للأمام فقط) عن آخر ثلاث كلمات مسموعة متتالية ونقفز إليها
+  function resync(E, st, H, opts) {
+    const sw = mk(!opts || opts.tol === undefined ? 1 : opts.tol), n = H.length; if (n < 3) return null;
+    const hw = H.slice(-3); if (hw.join('').length < 8) return null;
+    for (let j = st.pos + 1; j + 2 < E.length; j++) {
+      let ok = true;
+      for (let q = 0; q < 3 && ok; q++) { const e = E[j + q]; ok = e && !e.v && sw(e.w, hw[q]); }
+      if (ok) return { j, end: j + 3 };
+    }
+    return null;
+  }
+  liveAlign2.resync = resync;
+  if (typeof module !== 'undefined') module.exports = { liveAlign2, resync };
   if (typeof window !== 'undefined') window.liveAlign2 = liveAlign2;
 })();

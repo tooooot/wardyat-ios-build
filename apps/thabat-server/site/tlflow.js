@@ -26,6 +26,28 @@
     }
     return S.d;
   }
+  // أسطر المصحف: لكل سطر عنصر .fl يُملأ بعرض مستمر بحسب d
+  function lines(c, E, mk) {
+    return [...c.el.querySelectorAll('.mline')].map(ln => { const sp = [...ln.querySelectorAll('.mw[data-k]')]; const idx = sp.map(x => E.findIndex(e => e.s === x)).filter(i => i >= 0); if (!idx.length) return null; const fl = document.createElement('i'); fl.className = 'fl'; ln.prepend(fl); return { ln, fl, a: Math.min(...idx), b: Math.max(...idx) }; }).filter(Boolean);
+  }
+  function draw(E, LN, d, mode) {
+    if (mode === 'word') return;
+    for (const g of LN) {
+      const lr = g.ln.getBoundingClientRect(), fe = E[g.a].s, le = E[g.b].s; if (!fe || !le) continue;
+      const fr = fe.getBoundingClientRect(), lf = le.getBoundingClientRect();   // الملء من أول كلمة في السطر (لا من حافة السطر: الأسطر المركّزة)
+      g.fl.style.right = (lr.right - fr.right).toFixed(1) + 'px';
+      let w = 0, cur = false;
+      if (d >= g.b + 1) w = fr.right - lf.left;
+      else if (d > g.a) {
+        const i = Math.min(g.b, Math.floor(d)), sp = E[i] && E[i].s;
+        if (sp) { const r = sp.getBoundingClientRect(), nx = i < g.b && E[i + 1].s ? E[i + 1].s.getBoundingClientRect().right : r.left; w = Math.max(0, fr.right - (r.right - (d - i) * (r.right - nx))); }   // المقطع = الكلمة + الفراغ بعدها: لا قفزة عند الحدود
+        cur = true;
+      }
+      g.fl.style.width = w.toFixed(1) + 'px'; g.fl.classList.toggle('cur', cur);
+      if (mode === 'focus') g.ln.classList.toggle('curline', cur);
+    }
+    if (mode === 'focus' && !LN[0].ln.parentNode.querySelector('.curline')) { const g = LN.find(x => d < x.a) || LN[LN.length - 1]; g && g.ln.classList.add('curline'); }
+  }
   if (typeof module !== 'undefined') module.exports = { create, step, CFG };
-  if (typeof window !== 'undefined') window.TlFlow = { create, step, CFG };
+  if (typeof window !== 'undefined') window.TlFlow = { create, step, CFG, lines, draw };
 })();

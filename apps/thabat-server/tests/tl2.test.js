@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
-const { liveAlign2 } = require('../site/tl2.js');
+const { liveAlign2, resync } = require('../site/tl2.js');
 const { norm } = require('../site/common.js');
 const E = s => s.split(' ').map(w => ({ w }));
 const H = s => norm(s).split(' ').filter(Boolean);
@@ -42,4 +42,11 @@ test('آخر كلمة معلّقة حتى النهائي، والبسملة اخ
 test('الصفحة التجريبية موجودة وفيها اختيار السورة وسجل التشخيص', () => {
   const p = fs.readFileSync(path.join(__dirname, '..', 'site', 'tl-test.html'), 'utf8');
   assert.ok(p.includes('liveAlign2') && p.includes("id: 'dbg'") && p.includes("'aria-label': 'السورة'"));
+});
+test('مزامنة: القارئ سبق المؤشر بأسطر ← قفز للأمام لا للخلف، ولا قفز على كلمات قصيرة', () => {
+  const long = 'ان الذين كفروا سواء عليهم ءانذرتهم ام لم تنذرهم لا يؤمنون ختم الله على قلوبهم وعلى سمعهم وعلى ابصارهم غشاوة ولهم عذاب عظيم';
+  const e = E(long), st = { pos: 2, used: 0, bad: 0 };
+  const r = resync(e, st, H('ختم الله على قلوبهم وعلى سمعهم'), { tol: 1 }); assert.equal(r.j, 14); assert.equal(r.end, 17);   // وعلى سمعهم ← آخر ثلاث
+  assert.equal(resync(e, { pos: 20, used: 0 }, H('ان الذين كفروا'), { tol: 1 }), null);   // الخلف لا يُقبل
+  assert.equal(resync(e, st, H('لا ام لم'), { tol: 1 }), null);   // قصيرة جداً
 });
