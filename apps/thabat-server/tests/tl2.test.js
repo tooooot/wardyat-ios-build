@@ -63,3 +63,14 @@ test('كلمة مُبدَلة (خالقهم بدل ربهم) تُعلَّم خط
   const s2 = fresh(), r2 = liveAlign2(e, s2, H('على هدى من واولئك هم المفلحون'), true, T);
   assert.deepEqual(r2.wrong, []); assert.deepEqual(r2.soft, [3]);
 });
+test('تنويع سماع (ربي بدل رب، فانف بدل فانفخ) لا يُعلَّم أحمر؛ الكلمة البعيدة تُعلَّم', () => {
+  const e = E('قالت رب اني يكون لي ولد');
+  const st = fresh(), r = liveAlign2(e, st, H('قالت ربي اني يكون لي ولد'), true, T); assert.deepEqual(r.wrong, []);
+  const e2 = E('على هدى من ربهم واولئك هم المفلحون');
+  const s2 = fresh(), r2 = liveAlign2(e2, s2, H('على هدى من خالقهم واولئك هم المفلحون'), true, T); assert.deepEqual(r2.wrong, [3]);
+});
+test('إعادة تشغيل جلسة حقيقية: لا حمرة كثيرة ولا يتوقف التتبع', () => {
+  const { replay } = require('../tools/replay.js'), f = path.join(__dirname, 'fixtures', 'tl_session_p56.json');
+  if (!fs.existsSync(f)) return;
+  const r = replay(JSON.parse(fs.readFileSync(f)).log); assert.ok(r.reach >= r.n - 3, 'بلغ نهاية الصفحة'); assert.ok(r.red <= 6, 'حمرة قليلة: ' + r.red);
+});
