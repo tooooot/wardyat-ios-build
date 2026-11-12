@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
 <link rel="stylesheet" href="/app.css?v=20261111a">
 <link rel="stylesheet" href="/frame.css?v=20261031c">
-<link rel="stylesheet" href="/tl2.css?v=20261112a">
+<link rel="stylesheet" href="/tl2.css?v=20261112b">
 <style>
 body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 #dbg{flex:none;margin:0 8px;padding:4px 8px;background:#14503a;color:#e8f3ec;border-radius:8px;font:12px/1.5 system-ui;direction:rtl;min-height:2.6em}
@@ -51,6 +51,11 @@ async function tilawa(page) {
   document.getElementById('app').replaceChildren(el('div', { class: 'tl' },
     el('div', { class: 'tl-top' }, el('button', { class: 'nb', 'aria-label': 'الصفحة السابقة', onclick: () => pick(page - 1) }, '›'), sel, el('button', { class: 'nb', 'aria-label': 'الصفحة التالية', onclick: () => pick(page + 1) }, '‹'), el('span', { style: 'font:600 12px system-ui;color:#5a4a1a' }, 'ص ' + AR(page))),
     host, dbg, el('div', { class: 'tl-bot' }, mic, say, mm, md)));
+  const DEBUG = !!new URLSearchParams(location.search).get('debug');
+  const tlEl = document.querySelector('.tl'), dots = el('button', { class: 'tl-dots', 'aria-label': 'القائمة', onclick: () => openMenu(!tlEl.classList.contains('menu')) }, '⋯');
+  let menuT = null; const openMenu = on => { tlEl.classList.toggle('menu', on); clearTimeout(menuT); if (on && !DEBUG) menuT = setTimeout(() => tlEl.classList.remove('menu'), 7000); };
+  tlEl.appendChild(dots); host.addEventListener('pointerdown', () => { if (!DEBUG) tlEl.classList.remove('menu'); });
+  if (DEBUG) { tlEl.classList.add('dbg'); openMenu(true); }
   let c;
   try { c = await Mushaf.render(host, key, { fit: true, page }); c.setHidden(() => false); host.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f')); } catch (_) { say.textContent = 'تعذّر عرض الصفحة'; return; }
   clearTimeout(TL_RZ); window.onresize = () => { clearTimeout(TL_RZ); TL_RZ = setTimeout(() => { if (!L.on && L.err === null) tilawa(page); }, 350); };
@@ -107,7 +112,7 @@ async function tilawa(page) {
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onstart = () => { D.st++; paint(); }; rec.onaudiostart = () => { D.aud++; paint(); }; rec.onspeechstart = () => { D.sp++; paint(); };
     rec.onresult = ev => { if (L.rec !== rec) return; D.res++; feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
-    rec.onerror = ev => { D.err = ev.error || 'error'; const M = { 'no-speech': 'لم أسمع صوتاً: قرّب الجوال وارفع صوتك', network: 'المتعرّف يحتاج إنترنت', 'service-not-allowed': 'الجهاز يمنع التعرّف الصوتي في هذا المتصفح', aborted: '' }; if (M[ev.error]) say.textContent = M[ev.error]; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; } paint(); };
+    rec.onerror = ev => { D.err = ev.error || 'error'; const M = { 'no-speech': 'لم أسمع صوتاً: قرّب الجوال وارفع صوتك', network: 'المتعرّف يحتاج إنترنت', 'service-not-allowed': 'الجهاز يمنع التعرّف الصوتي في هذا المتصفح', aborted: '' }; if (M[ev.error]) say.textContent = M[ev.error]; if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; openMenu(true); } paint(); };
     rec.onend = () => { if (L.rec !== rec) return; L.rec = null; D.ends++; L.tEnd = Date.now(); if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(again, 30); } paint(); };   // يُعاد التشغيل فوراً تقريباً
     try { rec.start(); } catch (e) { D.err = 'start:' + (e.name || ''); L.on = false; mic.classList.remove('live'); L.rec = null; paint(); }
   }
@@ -120,7 +125,7 @@ async function tilawa(page) {
       window.__tlraf = requestAnimationFrame(tick);
       if (!L.E || !L.lines) return;
       const d = TlFlow.step(FS, L.st.pos, ts / 1000); D.d = d; D.v = FS.v;
-      document.querySelector('.tl-pg') && host.classList.toggle('on', L.on);
+      document.querySelector('.tl-pg') && host.classList.toggle('on', L.on); dots.classList.toggle('live', L.on); dots.classList.toggle('live', L.on);
       if (MODE === 'word') return;
       TlFlow.draw(L.E, L.lines, d, MODE);
     };

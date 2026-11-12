@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
 <link rel="stylesheet" href="/app.css?v=20261111a">
-<link rel="stylesheet" href="/tl2.css?v=20261112a">
+<link rel="stylesheet" href="/tl2.css?v=20261112b">
 <link rel="stylesheet" href="/frame.css?v=20261031c">
 </head>
 <body>
@@ -176,6 +176,11 @@ async function tilawa() {
     el('div', { class: 'tl-top' }, el('button', { class: 'xb', onclick: () => { stopListen(); home(); }, 'aria-label': 'رجوع' }, '✕'),
       el('button', { class: 'nb', 'aria-label': 'الصفحة السابقة', onclick: () => pick(page - 1) }, '›'), sel, el('button', { class: 'nb', 'aria-label': 'الصفحة التالية', onclick: () => pick(page + 1) }, '‹')),
     host, el('div', { class: 'tl-bot' }, mic, say, btn)));
+  const DEBUG = false;
+  const tlEl = document.querySelector('.tl'), dots = el('button', { class: 'tl-dots', 'aria-label': 'القائمة', onclick: () => openMenu(!tlEl.classList.contains('menu')) }, '⋯');
+  let menuT = null; const openMenu = on => { tlEl.classList.toggle('menu', on); clearTimeout(menuT); if (on && !DEBUG) menuT = setTimeout(() => tlEl.classList.remove('menu'), 7000); };
+  tlEl.appendChild(dots); host.addEventListener('pointerdown', () => { if (!DEBUG) tlEl.classList.remove('menu'); });
+  if (DEBUG) { tlEl.classList.add('dbg'); openMenu(true); }
   let c;
   try { c = await Mushaf.render(host, key, { fit: true, page }); c.setHidden(() => false); host.querySelectorAll('.mw.f').forEach(x => x.classList.remove('f')); } catch (_) { return; }
   clearTimeout(TL_RZ); window.onresize = () => { clearTimeout(TL_RZ); TL_RZ = setTimeout(() => { if (!L.on) tilawa(); }, 350); };
@@ -229,7 +234,7 @@ async function tilawa() {
     L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onresult = ev => { if (L.rec === rec) feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
-    rec.onerror = ev => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; } };
+    rec.onerror = ev => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; openMenu(true); } };
     rec.onend = () => { if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, 30); } };   // إعادة فورية: الفجوة تُضيّع كلمات
     try { rec.start(); } catch (_) { L.on = false; mic.classList.remove('live'); L.rec = null; }
   }
@@ -242,7 +247,7 @@ async function tilawa() {
     window.__tlraf = requestAnimationFrame(tick);
     if (!document.body.contains(host)) return cancelAnimationFrame(window.__tlraf);
     if (!L.E || !L.lines || !L.lines.length) return;
-    const d = TlFlow.step(FS, L.st.pos, ts / 1000); host.classList.toggle('on', L.on); TlFlow.draw(L.E, L.lines, d, MODE);
+    const d = TlFlow.step(FS, L.st.pos, ts / 1000); host.classList.toggle('on', L.on); dots.classList.toggle('live', L.on); TlFlow.draw(L.E, L.lines, d, MODE);
   };
   applyMode(); window.__tlraf = requestAnimationFrame(tick);
   build().then(() => { let a = '1'; try { a = localStorage.getItem('tl2_auto') || '1'; } catch (_) {} if (a !== '0' && SR) setTimeout(startListen, 400); });   // التسجيل تلقائي عند فتح الصفحة
