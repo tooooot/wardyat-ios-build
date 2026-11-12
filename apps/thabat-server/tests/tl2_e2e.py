@@ -21,12 +21,12 @@ def rec(name, ok, note=''): RES.append((name, bool(ok), note)); print(('PASS ' i
 with sync_playwright() as p:
     br = p.chromium.launch()
     dev = p.devices['Pixel 7']
-    def fresh(tol=None, auto=False):
+    def fresh(tol=None, auto=False, nodbg=False):
         ctx = br.new_context(**dev); ctx.add_init_script(INIT)
         if tol is not None: ctx.add_init_script(f"try{{localStorage.setItem('tl2_tol','{tol}')}}catch(e){{}}")
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: 'decode audio' not in str(e) and errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and '404' not in m.text and 'decode audio' not in m.text and errs.append(m.text))
-        pg.goto(B + '/tl-test.html?p=1' + ('' if auto else '&noauto=1')); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(800)
+        pg.goto(B + '/tl-test.html?p=1' + ('' if auto else '&noauto=1') + ('' if nodbg else '&debug=1')); pg.wait_for_selector('.mw[data-k]', timeout=20000); pg.wait_for_timeout(800)
         return ctx, pg, errs
     dbg = lambda pg: pg.inner_text('#dbg').replace('\n', ' ')
     # 1) الزر موجود ويُنقر فعلاً (بلا تجاوز عائق) ويبدأ الاستماع
@@ -80,6 +80,11 @@ with sync_playwright() as p:
     sub = list(FAT); sub[9] = 'خالقهم'
     pg.evaluate('t=>window.__say(t)', ' '.join(sub[:16])); pg.wait_for_timeout(400)
     rec('كلمة مُبدَلة تُلوَّن أحمر والتتبع يستمر', pg.locator('.mw.err').count() == 1 and pg.locator('.mw.rd').count() >= 12 and 'live' in (pg.get_attribute('.micb', 'class') or ''), f"err={pg.locator('.mw.err').count()} " + dbg(pg)); ctx.close()
+    # 5هـ) صفحة المصحف وحدها: الأزرار مخفية وتظهر بلمسة النقاط
+    ctx, pg, errs = fresh(nodbg=True)
+    op = lambda: pg.evaluate("getComputedStyle(document.querySelector('.tl-bot')).opacity")
+    a = op(); pg.click('.tl-dots'); pg.wait_for_timeout(400); b = op()
+    rec('الصفحة بلا مشتتات: الأزرار مخفية وتظهر بلمسة النقاط', a == '0' and b == '1' and not pg.is_visible('#dbg'), f'{a}->{b}'); ctx.close()
     # 6) اختيار السورة ينقل الصفحة، وتبديل النمط يُحفظ
     ctx, pg, errs = fresh(); pg.select_option('select', label='2. البقرة'); pg.wait_for_timeout(2500)
     rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md:has-text("متسامح")'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md:has-text("صارم")') == 'صارم'); ctx.close()
