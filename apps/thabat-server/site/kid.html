@@ -28,6 +28,7 @@
 <script src="/touch.js?v=20261112b"></script>
 <script src="/tl2.js?v=20261112e"></script>
 <script src="/tlflow.js?v=20261112c"></script>
+<script src="/tlrec.js?v=20261112b"></script>
 <script>
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
 const TOKEN = location.pathname.split('/')[2];
@@ -191,8 +192,8 @@ async function tilawa() {
 
   // ---- الاستماع لقراءة الولد: يمشي معه ولا يوقفه؛ الشك علامة برتقالية، وإن سبق المؤشر بأسطر قفز إلى موضعه ----
   let RK = window.BUNDLED ? '1' : null, RR = null;   // داخل التطبيق: سجلّ الجلسة (نص فقط، بلا صوت) يُرفع تلقائياً بلا زر ولا مفتاح — مرحلة اختبار
-  const rlg = o => { if (RR) RR.add(o); };
-  const recBegin = () => { if (RK && !RR) RR = TlRec.create(RK, 'a' + page, { page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); };   // يُنشأ فوراً حتى لو بدأ الاستماع قبل إدخال المفتاح
+  const rlg = o => { try { if (RR) RR.add(o); } catch (_) {} };
+  const recBegin = () => { try { if (RK && !RR && typeof TlRec !== 'undefined') RR = TlRec.create(RK, 'a' + page, { page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); } catch (_) {} };   // يُنشأ فوراً حتى لو بدأ الاستماع قبل إدخال المفتاح
   const MODES = [['word', 'كلمة بكلمة'], ['bar', 'شريط'], ['wash', 'تظليل'], ['focus', 'تركيز']];
   let MODE = (() => { try { const m = localStorage.getItem('tl2_mode'); return MODES.some(x => x[0] === m) ? m : 'wash'; } catch (_) { return 'wash'; } })();
   const mm = el('button', { class: 'md', onclick: () => { MODE = MODES[(MODES.findIndex(x => x[0] === MODE) + 1) % MODES.length][0]; try { localStorage.setItem('tl2_mode', MODE); } catch (_) {} applyMode(); } }, '');
@@ -244,7 +245,7 @@ async function tilawa() {
     try { rec.start(); } catch (_) { L.on = false; mic.classList.remove('live'); L.rec = null; }
   }
   const startListenAgain = () => { if (L.on) { L.on = false; startListen(); } };
-  function stopListen() { if (RR) { TlRec.finish(RR); RR = null; } L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); say.textContent = REM; }
+  function stopListen() { if (RR) { try { TlRec.finish(RR); } catch (_) {} RR = null; } L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); say.textContent = REM; }
   // حلقة الرسم: مؤشر عائم ينساب بدل القفز كلمة كلمة
   const FS = TlFlow.create();
   cancelAnimationFrame(window.__tlraf);
