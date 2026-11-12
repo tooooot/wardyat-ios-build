@@ -19,7 +19,7 @@
   function liveAlign2(E, st, H, final, opts) {
     const tol = !opts || opts.tol === undefined ? 1 : opts.tol, sw = mk(tol);
     const WIN = tol ? 6 : 3, MAXSKIP = tol ? 2 : 0, BADMAX = tol ? 3 : 2;
-    const hits = [], soft = []; let err = null, kind = '';
+    const hits = [], soft = [], wrong = []; let err = null, kind = '';
     const lim = final ? H.length : Math.max(st.used, H.length - 1);
     const real = i => E[i] && !E[i].v;
     while (st.used < lim && err === null && st.pos < E.length) {
@@ -42,7 +42,8 @@
       if (k) {
         const nx = H[st.used + 1], confirmed = nx !== undefined && real(st.pos + k + 1) && sw(E[st.pos + k + 1].w, nx);   // الكلمة التالية تؤكد أن القارئ فعلاً أمامنا
         if (k <= MAXSKIP || (tol && confirmed)) {   // المتعرّف أسقط كلمات (قراءة سريعة): نعدّها مقروءة ونكمل
-          for (let q = 0; q < k; q++) { hits.push(st.pos + q); soft.push(st.pos + q); }
+          const sub = Math.min(k, st.bad || 0);   // سمعنا كلمة غريبة ثم أتت التالية صحيحة ← القارئ أبدل كلمة (لا أن المتعرّف أسقطها): تُعلَّم خطأً ويستمر التتبع
+          for (let q = 0; q < k; q++) { hits.push(st.pos + q); (q < sub ? wrong : soft).push(st.pos + q); }
           hits.push(st.pos + k); st.pos += k + 1; st.used++; st.bad = 0; continue;
         }
         err = st.pos; kind = 'skip'; break;
@@ -51,7 +52,7 @@
       st.bad = (st.bad || 0) + 1; st.used++;
       if (st.bad >= BADMAX) { err = st.pos; kind = 'wrong'; }
     }
-    return { hits, err, kind, soft };
+    return { hits, err, kind, soft, wrong };
   }
   // إعادة المزامنة: القارئ سبق المؤشر بأسطر (سرعة، أو المتعرّف أسقط كثيراً) ← نبحث في الصفحة كلها (للأمام فقط) عن آخر ثلاث كلمات مسموعة متتالية ونقفز إليها
   function resync(E, st, H, opts) {
