@@ -22,8 +22,8 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 <script src="/common.js?v=20261111a"></script>
 <script src="/native.js?v=20261104a"></script>
 <script src="/mushaf.js?v=20261111a"></script>
-<script src="/touch.js?v=20261109n"></script>
-<script src="/tl2.js?v=20261112a"></script>
+<script src="/touch.js?v=20261112b"></script>
+<script src="/tl2.js?v=20261112b"></script>
 <script src="/tlflow.js?v=20261112a"></script>
 <script>
 // صفحة تجربة التلاوة: بلا حساب ولا حفظ. المحاذاة الجديدة liveAlign2 + سجل مباشر لما يسمعه الميكروفون.
@@ -86,9 +86,9 @@ async function tilawa(page) {
       D.soft += r.soft.length;
       if (r.hits.length) L.stall = 0; else L.stall = (L.stall || 0) + Math.max(0, H.length - (L.prevLen || 0));
       L.prevLen = H.length;
-      if (r.err !== null || L.stall >= 3) {   // سبقتُ المؤشر بأسطر؟ نقفز إلى حيث وصل القارئ بدل أن نتأخر عنه
+      if (r.err !== null || L.stall >= 2) {   // سبقتُ المؤشر بأسطر؟ نقفز إلى حيث وصل القارئ بدل أن نتأخر عنه
         const rs = (liveAlign2.resync || (() => null))(L.E, L.st, H, { tol: TOL });
-        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd')) s.classList.add((q < rs.j ? (rs.j - L.st.pos <= 4 ? 'dbt' : 'sf') : 'rd')); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; D.jumps = (D.jumps || 0) + 1; break; }
+        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd')) s.classList.add((q < rs.j ? 'sf' : 'rd')); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; D.jumps = (D.jumps || 0) + 1; break; }
       }
       if (r.err === null) break;
       const n = r.kind === 'wrong' ? (TOL ? 3 : 2) : 1;   // «خطأ»: الكلمات الخاطئة المسموعة؛ «تخطٍّ»: نعلّم الكلمة ونمضي نحو ما سمعناه
