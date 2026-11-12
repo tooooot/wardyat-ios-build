@@ -1,0 +1,21 @@
+.fm-word .mw.rd{color:#0e6b45}
+.fm-word .mw.sf{color:#8a7a2a}
+.mw.dbt{text-decoration:underline dotted #d9822b 3px;text-underline-offset:6px;background:rgba(217,130,43,.16);border-radius:4px}
+.tl-pg:not(.fm-word) .mw.cur2{background:none}
+.mline{position:relative}
+.mline .fl{position:absolute;right:0;top:0;bottom:0;width:0;pointer-events:none;z-index:0}
+.mline .mw{position:relative;z-index:1}
+.fm-word .fl{display:none}
+/* شريط: خط ينساب تحت السطر + نقطة مضيئة عند الرأس */
+.fm-bar .fl{top:auto;bottom:1px;height:4px;border-radius:3px;background:linear-gradient(to left,#0e6b45,#35b07a);opacity:.55}
+.fm-bar .fl.cur{opacity:1}
+.fm-bar .fl.cur::after{content:"";position:absolute;left:-6px;top:-4px;width:12px;height:12px;border-radius:50%;background:#ffd76a;box-shadow:0 0 12px 3px #ffd76a99}
+/* تظليل: غسل ذهبي ينساب على السطر كالكاريوكي */
+.fm-wash .fl{background:linear-gradient(to left,rgba(200,150,46,.30) 92%,rgba(200,150,46,0));border-radius:6px}
+.fm-wash .fl:not(.cur){background:rgba(200,150,46,.14)}
+/* تركيز: السطر الحالي ساطع وغيره خافت + تظليل */
+.fm-focus .fl{background:linear-gradient(to left,rgba(14,107,69,.22) 92%,rgba(14,107,69,0));border-radius:6px}
+.fm-focus .mline{transition:opacity .35s}
+.fm-focus.on .mline:not(.curline){opacity:.38}
+.tl-bot .md{flex:none;border:1px solid #c9a447;background:#fcf7e6;color:#3b2a06;border-radius:10px;padding:8px 10px;font:700 13px system-ui}
+.tl-bot{flex-wrap:wrap}
