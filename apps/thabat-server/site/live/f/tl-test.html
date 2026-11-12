@@ -23,7 +23,7 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 <script src="/native.js?v=20261104a"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
-<script src="/tl2.js?v=20261112e"></script>
+<script src="/tl2.js?v=20261112g"></script>
 <script src="/tlflow.js?v=20261112c"></script>
 <script>
 // صفحة تجربة التلاوة: بلا حساب ولا حفظ. المحاذاة الجديدة liveAlign2 + سجل مباشر لما يسمعه الميكروفون.
@@ -84,7 +84,7 @@ async function tilawa(page) {
   }
   // الشك علامة لا توقف: الكلمة المشكوك فيها تُعلَّم بخط برتقالي منقّط ويستمر التتبع والاستماع (المس الكلمة لتسمعها أو لتُزيل العلامة)
   function feed(H, fin) {
-    L.lastH = H; D.words = Math.max(D.words, H.length); D.last = H;
+    L.lastH = H; D.words = Math.max(D.words, H.length); D.last = H; rlog({ k: 'res', n: H.length, w: H.slice(-6).join(' '), fin: fin ? 1 : 0, pos: L.st.pos });
     for (let g = 0; g < 40; g++) {
       const r = liveAlign2(L.E, L.st, H, fin || L.st.pos >= L.E.length - 3, { tol: TOL });
       r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.wrong.includes(i) ? 'err' : r.soft.includes(i) ? 'sf' : 'rd'); });
@@ -93,11 +93,11 @@ async function tilawa(page) {
       L.prevLen = H.length;
       if (r.err !== null || L.stall >= 2) {   // سبقتُ المؤشر بأسطر؟ نقفز إلى حيث وصل القارئ بدل أن نتأخر عنه
         const rs = (liveAlign2.resync || (() => null))(L.E, L.st, H, { tol: TOL });
-        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd') && !s.classList.contains('err')) s.classList.add((q < rs.j ? 'sf' : 'rd')); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; D.jumps = (D.jumps || 0) + 1; break; }
+        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd') && !s.classList.contains('err')) s.classList.add((q < rs.j ? 'sf' : 'rd')); } L.st.pos = rs.end; rlog({ k: 'jump', from: L.st.pos - (rs.end - rs.j), to: rs.end, j: rs.j }); L.st.used = H.length; L.st.bad = 0; L.stall = 0; D.jumps = (D.jumps || 0) + 1; break; }
       }
       if (r.err === null) break;
       const n = r.kind === 'wrong' ? (TOL ? 3 : 2) : 1;   // «خطأ»: الكلمات الخاطئة المسموعة؛ «تخطٍّ»: نعلّم الكلمة ونمضي نحو ما سمعناه
-      for (let q = 0; q < n && r.err + q < L.E.length; q++) { const w = L.E[r.err + q].s; if (w) { w.classList.add('err'); w.classList.remove('rd', 'sf'); } D.errs++; }
+      for (let q = 0; q < n && r.err + q < L.E.length; q++) { const w = L.E[r.err + q].s; if (w) { w.classList.add('err'); w.classList.remove('rd', 'sf'); rlog({ k: 'err', i: r.err + q, w: L.E[r.err + q].w }); } D.errs++; }
       L.st.pos = Math.min(L.E.length, r.err + n); L.st.bad = 0;
       while (L.st.pos < L.E.length && L.E[L.st.pos].v) L.st.pos++;
     }
@@ -106,8 +106,41 @@ async function tilawa(page) {
     if (L.st.pos >= L.E.length && !L.done) { L.done = true; stopListen(); say.textContent = 'ما شاء الله، أتممت الصفحة ✓ ننتقل للتالية'; if (!new URLSearchParams(location.search).get('noauto')) setTimeout(() => { if (page < 604 && document.body.contains(host)) tilawa(page + 1); }, 1200); }
   }
   host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.err'); if (w) setTimeout(() => w.classList.remove('err'), 1500); });
+  // ---- تسجيل جلسة الاختبار (برابط فيه rec=المفتاح فقط): الصوت + سجلّ التظليل يُرفعان ليحلّلهما Claude ----
+  const RECKEY = new URLSearchParams(location.search).get('rec');
+  let R = null; const rt = () => Math.round(performance.now() - (R ? R.t0 : 0)), rlog = o => { if (R) R.log.push(Object.assign({ t: rt() }, o)); };
+  async function recStart() {
+    if (!RECKEY || R || !window.MediaRecorder || !navigator.mediaDevices) return;
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const mt = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(m => MediaRecorder.isTypeSupported(m));
+      const mr = new MediaRecorder(st, mt ? { mimeType: mt } : {}), ch = [];
+      R = { mr, st, ch, t0: performance.now(), log: [], sid: new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14) + '-p' + page, mime: mr.mimeType };
+      mr.ondataavailable = e => e.data && e.data.size && ch.push(e.data); mr.start(1000);
+      R.iv = setInterval(() => recUp(R, false), 8000);   // رفع دوري: لا يضيع شيء إن أُغلقت الصفحة قبل إتمامها
+      rlog({ k: 'start', page, ua: navigator.userAgent, mode: MODE, tol: TOL, words: (L.E || []).map(x => x.w), vw: (L.E || []).map(x => x.v ? 1 : 0) });
+      say.textContent = 'يُسجَّل صوتك للتحليل';
+    } catch (e) { D.err = 'rec:' + (e.name || ''); R = null; }
+  }
+  async function recUp(r, last) {
+    if (!r || r.busy) return; r.busy = true;
+    try {
+      const base = '/api/tltest/up?key=' + encodeURIComponent(RECKEY) + '&sid=' + r.sid, a = await fetch(base + '&part=audio', { method: 'POST', body: new Blob(r.ch, { type: r.mime || 'audio/webm' }) });
+      await fetch(base + '&part=log', { method: 'POST', body: JSON.stringify({ sid: r.sid, mime: r.mime, log: r.log }) });
+      D.up = (D.up || 0) + 1; D.err = (a.ok ? 'رُفع ✓' : 'فشل الرفع ' + a.status) + ' ' + r.sid + ' ×' + D.up;
+    } catch (e) { D.err = 'upload:' + (e.name || ''); }
+    r.busy = false; paint();
+  }
+  function recFinish() {
+    const r = R; if (!r) return; R = null; rlog.call(null, {}); r.log.push({ t: Math.round(performance.now() - r.t0), k: 'end' });
+    clearInterval(r.iv); const up = async () => { r.busy = false; await recUp(r, true); };
+    r.mr.onstop = up; try { r.mr.stop(); } catch (_) { up(); } try { r.st.getTracks().forEach(t => t.stop()); } catch (_) {}
+  }
+  window.addEventListener('pagehide', () => { if (R) recFinish(); });
   async function startListen() {
     if (!SR || L.on) return; if (!L.E && !(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
+    if (RECKEY && !R) await recStart();
+    if (L.on) return;
     L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark(); paint();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onstart = () => { D.st++; paint(); }; rec.onaudiostart = () => { D.aud++; paint(); }; rec.onspeechstart = () => { D.sp++; paint(); };
@@ -127,11 +160,11 @@ async function tilawa(page) {
       const d = TlFlow.step(FS, L.st.pos, ts / 1000); D.d = d; D.v = FS.v;
       document.querySelector('.tl-pg') && host.classList.toggle('on', L.on); dots.classList.toggle('live', L.on); dots.classList.toggle('live', L.on);
       if (MODE === 'word') return;
-      TlFlow.draw(L.E, L.lines, d, MODE);
+      TlFlow.draw(L.E, L.lines, d, MODE); if (R && ts - (R.lt || 0) > 200) { R.lt = ts; rlog({ k: 'd', d: +d.toFixed(2), pos: L.st.pos, v: +FS.v.toFixed(2) }); }
     };
     window.__tlraf = requestAnimationFrame(tick);
   }
-  function stopListen() { L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); if (L.err === null) say.textContent = 'اضغط الميكروفون ثم اقرأ'; paint(); }
+  function stopListen() { recFinish(); L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); if (L.err === null) say.textContent = 'اضغط الميكروفون ثم اقرأ'; paint(); }
   applyMode(); paint(); startFlow();
   build().then(() => { if (LS.get('tl2_auto') !== '0' && SR && !new URLSearchParams(location.search).get('noauto')) setTimeout(startListen, 400); });   // التسجيل تلقائي عند فتح الصفحة   // تحميل نص الصفحة مسبقاً ليبدأ الميكروفون فور اللمس
 }
