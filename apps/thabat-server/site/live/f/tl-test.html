@@ -23,7 +23,7 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 <script src="/native.js?v=20261104a"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
-<script src="/tl2.js?v=20261112j"></script>
+<script src="/tl2.js?v=20261112k"></script>
 <script src="/tlflow.js?v=20261112c"></script>
 <script>
 // صفحة تجربة التلاوة: بلا حساب ولا حفظ. المحاذاة الجديدة liveAlign2 + سجل مباشر لما يسمعه الميكروفون.
@@ -112,7 +112,7 @@ async function tilawa(page) {
   let R = null, RECOFF = false; const rt = () => Math.round(performance.now() - (R ? R.t0 : 0)), rlog = o => { if (R) R.log.push(Object.assign({ t: rt() }, o)); };
   async function recStart() {
     if (!RECKEY || R) return;
-    if (!RECAUDIO) { R = { mr: null, st: null, ch: [], t0: performance.now(), log: [], sid: new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14) + '-p' + page, mime: '' }; R.iv = setInterval(() => recUp(R, false), 8000); rlog({ k: 'start', page, ua: navigator.userAgent, mode: MODE, tol: TOL, noaudio: 1, words: (L.E || []).map(x => x.w), vw: (L.E || []).map(x => x.v ? 1 : 0) }); say.textContent = 'يُسجَّل سجلّ التتبع للتحليل'; return; }
+    if (!RECAUDIO) { R = { mr: null, st: null, ch: [], t0: performance.now(), log: [], sid: new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14) + '-p' + page, mime: '' }; R.iv = setInterval(() => recUp(R, false), 5000); rlog({ k: 'start', page, ua: navigator.userAgent, mode: MODE, tol: TOL, noaudio: 1, words: (L.E || []).map(x => x.w), vw: (L.E || []).map(x => x.v ? 1 : 0) }); say.textContent = 'يُسجَّل سجلّ التتبع للتحليل'; return; }
     if (!window.MediaRecorder || !navigator.mediaDevices) return;
     try {
       const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
@@ -168,7 +168,8 @@ async function tilawa(page) {
   }
   function stopListen() { recFinish(); L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); if (L.err === null) say.textContent = 'اضغط الميكروفون ثم اقرأ'; paint(); }
   applyMode(); paint(); startFlow();
-  build().then(() => { if (LS.get('tl2_auto') !== '0' && SR && !new URLSearchParams(location.search).get('noauto')) setTimeout(startListen, 400); });   // التسجيل تلقائي عند فتح الصفحة   // تحميل نص الصفحة مسبقاً ليبدأ الميكروفون فور اللمس
+  if (RECKEY && !RECAUDIO) { window.addEventListener('error', e => rlog({ k: 'js_error', m: String(e.message).slice(0, 160) })); window.addEventListener('unhandledrejection', e => rlog({ k: 'rejection', m: String(e.reason).slice(0, 160) })); }
+  build().then(() => { if (RECKEY && !RECAUDIO && !R) { recStart(); rlog({ k: 'boot', sr: !!SR, auto: LS.get('tl2_auto'), n: (L.E || []).length, secure: window.isSecureContext }); } if (LS.get('tl2_auto') !== '0' && SR && !new URLSearchParams(location.search).get('noauto')) setTimeout(startListen, 400); });   // التسجيل تلقائي عند فتح الصفحة   // تحميل نص الصفحة مسبقاً ليبدأ الميكروفون فور اللمس
 }
 tilawa(new URLSearchParams(location.search).get('p'));
 </script>

@@ -14,20 +14,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;700&display=swap">
 <link rel="stylesheet" href="/app.css?v=20261111a">
-<link rel="stylesheet" href="/tl2.css?v=20261112b">
+<link rel="stylesheet" href="/tl2.css?v=20261112c">
 <link rel="stylesheet" href="/frame.css?v=20261031c">
 </head>
 <body>
 <div class="wrap" id="app"><p class="mute">جارٍ التحميل…</p></div>
 <script src="/common.js?v=20261111a"></script>
 <script src="/diag.js?v=20261109n"></script>
-<script src="/native.js?v=20261104a"></script>
+<script src="/native.js?v=20261112g"></script>
 <script src="/fx.js?v=20261106b"></script>
 <script src="/rec.js?v=20261101k"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
 <script src="/tl2.js?v=20261112e"></script>
 <script src="/tlflow.js?v=20261112c"></script>
+<script src="/tlrec.js?v=20261112b"></script>
+<script src="/buildno.js"></script>
 <script>
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
 const TOKEN = location.pathname.split('/')[2];
@@ -175,7 +177,7 @@ async function tilawa() {
   show(el('div', { class: 'tl' },
     el('div', { class: 'tl-top' }, el('button', { class: 'xb', onclick: () => { stopListen(); home(); }, 'aria-label': 'رجوع' }, '✕'),
       el('button', { class: 'nb', 'aria-label': 'الصفحة السابقة', onclick: () => pick(page - 1) }, '›'), sel, el('button', { class: 'nb', 'aria-label': 'الصفحة التالية', onclick: () => pick(page + 1) }, '‹')),
-    host, el('div', { class: 'tl-bot' }, mic, say, btn)));
+    host, el('div', { class: 'tl-bot' }, mic, say, btn), el('div', { class: 'tl-bn' }, String(window.BUILD_NO || '؟'))));
   const DEBUG = false;
   const tlEl = document.querySelector('.tl'), dots = el('button', { class: 'tl-dots', 'aria-label': 'القائمة', onclick: () => openMenu(!tlEl.classList.contains('menu')) }, '⋯');
   let menuT = null; const openMenu = on => { tlEl.classList.toggle('menu', on); clearTimeout(menuT); if (on && !DEBUG) menuT = setTimeout(() => tlEl.classList.remove('menu'), 7000); };
@@ -190,6 +192,10 @@ async function tilawa() {
   } catch (_) {}
 
   // ---- الاستماع لقراءة الولد: يمشي معه ولا يوقفه؛ الشك علامة برتقالية، وإن سبق المؤشر بأسطر قفز إلى موضعه ----
+  let RK = window.BUNDLED ? '1' : null, RR = null;   // داخل التطبيق: سجلّ الجلسة (نص فقط، بلا صوت) يُرفع تلقائياً بلا زر ولا مفتاح — مرحلة اختبار
+  const rlg = o => { try { if (RR) RR.add(o); } catch (_) {} };
+  window.__srlog = o => { rlg(o); try { if (o.s === 'start_called') say.textContent = 'جارٍ تجهيز الميكروفون… انتظر'; if (o.s === 'state' && o.v === 'started') say.textContent = 'اقرأ، أنا أسمعك'; } catch (_) {} };
+  const recBegin = () => { try { if (RK && !RR && typeof TlRec !== 'undefined') RR = TlRec.create(RK, 'a' + page, { build: window.BUILD_NO, page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); } catch (_) {} };   // يُنشأ فوراً حتى لو بدأ الاستماع قبل إدخال المفتاح
   const MODES = [['word', 'كلمة بكلمة'], ['bar', 'شريط'], ['wash', 'تظليل'], ['focus', 'تركيز']];
   let MODE = (() => { try { const m = localStorage.getItem('tl2_mode'); return MODES.some(x => x[0] === m) ? m : 'wash'; } catch (_) { return 'wash'; } })();
   const mm = el('button', { class: 'md', onclick: () => { MODE = MODES[(MODES.findIndex(x => x[0] === MODE) + 1) % MODES.length][0]; try { localStorage.setItem('tl2_mode', MODE); } catch (_) {} applyMode(); } }, '');
@@ -207,7 +213,7 @@ async function tilawa() {
     L.E = E; L.lines = TlFlow.lines(c, E); return E.length > 0;
   }
   function feed(H, fin) {
-    L.lastH = H;
+    L.lastH = H; rlg({ k: 'res', n: H.length, w: H.join(' ').slice(-500), fin: fin ? 1 : 0, pos: L.st.pos });
     for (let g = 0; g < 40; g++) {
       const r = liveAlign2(L.E, L.st, H, fin || L.st.pos >= L.E.length - 3, { tol: 1 });
       r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.wrong.includes(i) ? 'err' : r.soft.includes(i) ? 'sf' : 'rd'); });
@@ -215,11 +221,11 @@ async function tilawa() {
       L.prevLen = H.length;
       if (r.err !== null || L.stall >= 2) {   // سبق المؤشرَ بأسطر: نقفز إلى حيث وصل
         const rs = (liveAlign2.resync || (() => null))(L.E, L.st, H, { tol: 1 });
-        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd') && !s.classList.contains('err')) s.classList.add((q < rs.j ? 'sf' : 'rd')); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; try { Diag && Diag.ev && Diag.ev('tilawa_jump'); } catch (_) {} break; }
+        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd') && !s.classList.contains('err')) s.classList.add((q < rs.j ? 'sf' : 'rd')); } rlg({ k: 'jump', from: L.st.pos, to: rs.end, j: rs.j }); L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; try { Diag && Diag.ev && Diag.ev('tilawa_jump'); } catch (_) {} break; }
       }
       if (r.err === null) break;
       const n = r.kind === 'wrong' ? 3 : 1;
-      for (let q = 0; q < n && r.err + q < L.E.length; q++) { const w = L.E[r.err + q].s; if (w) { w.classList.add('err'); w.classList.remove('rd', 'sf'); } }
+      for (let q = 0; q < n && r.err + q < L.E.length; q++) { const w = L.E[r.err + q].s; if (w) { w.classList.add('err'); w.classList.remove('rd', 'sf'); rlg({ k: 'err', i: r.err + q, w: L.E[r.err + q].w }); } }
       L.st.pos = Math.min(L.E.length, r.err + n); L.st.bad = 0;
       while (L.st.pos < L.E.length && L.E[L.st.pos].v) L.st.pos++;
       try { Diag && Diag.ev && Diag.ev('tilawa_doubt_' + r.kind); } catch (_) {}
@@ -231,15 +237,17 @@ async function tilawa() {
   host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.err'); if (w) setTimeout(() => w.classList.remove('err'), 1500); });   // يسمع الشيخ ثم تزول العلامة
   async function startListen() {
     if (!SR || L.on) return; if (!(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
-    L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
+    L.on = true; L.st.used = 0; L.st.bad = 0; L.lastH = [];   /* جلسة استماع جديدة: لا نعيد تغذية كلمات الجلسة السابقة */ L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
+    recBegin();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onstart = () => rlg({ k: 'sr_start' }); rec.onaudiostart = () => rlg({ k: 'sr_audio' }); rec.onspeechstart = () => rlg({ k: 'sr_speech' });
     rec.onresult = ev => { if (L.rec === rec) feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
-    rec.onerror = ev => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; openMenu(true); } };
-    rec.onend = () => { if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, 30); } };   // إعادة فورية: الفجوة تُضيّع كلمات
+    rec.onerror = ev => { rlg({ k: 'sr_error', e: ev.error }); if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; openMenu(true); } };
+    rec.onend = () => { rlg({ k: 'sr_end' }); if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, window.BUNDLED ? 400 : 30); } };   // إعادة فورية: الفجوة تُضيّع كلمات
     try { rec.start(); } catch (_) { L.on = false; mic.classList.remove('live'); L.rec = null; }
   }
   const startListenAgain = () => { if (L.on) { L.on = false; startListen(); } };
-  function stopListen() { L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); say.textContent = REM; }
+  function stopListen() { if (RR) { try { TlRec.finish(RR); } catch (_) {} RR = null; } L.on = false; const r = L.rec; L.rec = null; try { r && r.stop(); } catch (_) {} mic && mic.classList.remove('live'); say.textContent = REM; }
   // حلقة الرسم: مؤشر عائم ينساب بدل القفز كلمة كلمة
   const FS = TlFlow.create();
   cancelAnimationFrame(window.__tlraf);
@@ -248,6 +256,7 @@ async function tilawa() {
     if (!document.body.contains(host)) return cancelAnimationFrame(window.__tlraf);
     if (!L.E || !L.lines || !L.lines.length) return;
     const d = TlFlow.step(FS, L.st.pos, ts / 1000); host.classList.toggle('on', L.on); dots.classList.toggle('live', L.on); TlFlow.draw(L.E, L.lines, d, MODE);
+    if (RR && ts - (RR.lt || 0) > 200) { RR.lt = ts; RR.add({ k: 'd', d: +d.toFixed(2), pos: L.st.pos, v: +FS.v.toFixed(2) }); }
   };
   applyMode(); window.__tlraf = requestAnimationFrame(tick);
   build().then(() => { let a = '1'; try { a = localStorage.getItem('tl2_auto') || '1'; } catch (_) {} if (a !== '0' && SR) setTimeout(startListen, 400); });   // التسجيل تلقائي عند فتح الصفحة

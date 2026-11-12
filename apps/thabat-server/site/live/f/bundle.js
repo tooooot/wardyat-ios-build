@@ -105,7 +105,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 600000) runCheck(); });
   window.audioCacheStats = () => ({ files: CACHED.size, pending: pending.size, enabled: !!(FS && CBASE) });
 
-  const HEAVY = /^\/(audio|audio-ab|audio-sud|syl|wrd|wrd_en)\//;
+  const HEAVY = /^\/(audio|audio-ab|audio-ab2|audio-sud|syl|wrd|wrd_en)\//;
   const REMOTE_FIRST = /^\/words\.json(\?|$)/;   // كلماتي: النسخة الحيّة تحمل اختيارات الأصوات، والمحلية احتياط
   const rewrite = u => {
     if (typeof u !== 'string') return u;
