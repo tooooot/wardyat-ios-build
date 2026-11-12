@@ -57,12 +57,13 @@ with sync_playwright() as p:
     for tol, expect in ((1, False), (0, True)):
         ctx, pg, errs = fresh(tol); pg.click('.micb'); pg.wait_for_timeout(500)
         pg.evaluate('t=>window.__say(t)', ' '.join(drop)); pg.wait_for_timeout(200); pg.evaluate('window.__end()'); pg.wait_for_timeout(600)
-        e = pg.locator('.mw.err').count(); rd = pg.locator('.mw.rd, .mw.sf').count()
+        e = pg.locator('.mw.dbt').count(); rd = pg.locator('.mw.rd, .mw.sf').count()
         rec(f'سقوط 3 كلمات: {"متسامح بلا خطأ" if tol else "صارم يعلن خطأ"}', (e > 0) == expect and (tol == 0 or rd >= tot - 1), f'err={e} rd={rd}/{tot}'); pg.screenshot(path=os.path.join(OUT, f'4_drop_tol{tol}.png')); ctx.close()
     # 5) خطأ حقيقي: كلمات لا تمت للنص
     ctx, pg, errs = fresh(); pg.click('.micb'); pg.wait_for_timeout(500)
     pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:5]) + ' قلم بيت شباك كرسي طاولة'); pg.wait_for_timeout(300)
-    rec('خطأ حقيقي يُعلَن ويتوقف الميكروفون', pg.locator('.mw.err').count() == 1 and 'live' not in (pg.get_attribute('.micb', 'class') or ''), dbg(pg)); ctx.close()
+    pg.evaluate('t=>window.__say(t)', ' '.join(FAT[:5]) + ' قلم بيت شباك ' + ' '.join(FAT[5:12])); pg.wait_for_timeout(300)
+    rec('الشك علامة لا توقف: يعلّم الكلمة ويواصل الاستماع والتتبع', pg.locator('.mw.dbt').count() >= 1 and 'live' in (pg.get_attribute('.micb', 'class') or '') and pg.locator('.mw.rd').count() >= 10, dbg(pg)); ctx.close()
     # 6) اختيار السورة ينقل الصفحة، وتبديل النمط يُحفظ
     ctx, pg, errs = fresh(); pg.select_option('select', label='2. البقرة'); pg.wait_for_timeout(2500)
     rec('اختيار السورة ينقل الصفحة (البقرة ص2)', 'ص 2' in pg.inner_text('.tl-top'), pg.inner_text('.tl-top')[:80]); pg.click('.md:has-text("متسامح")'); rec('زر المتسامح/الصارم يبدّل', pg.inner_text('.md:has-text("صارم")') == 'صارم'); ctx.close()

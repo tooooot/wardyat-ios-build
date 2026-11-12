@@ -16,6 +16,7 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 #dbg b{color:#ffd76a}
 .fm-word .mw.rd{color:#0e6b45}
 .fm-word .mw.sf{color:#8a7a2a}
+.mw.dbt{text-decoration:underline dotted #d9822b 3px;text-underline-offset:6px;background:rgba(217,130,43,.16);border-radius:4px}
 .tl-pg:not(.fm-word) .mw.cur2{background:none}
 .mline{position:relative}
 .mline .fl{position:absolute;right:0;top:0;bottom:0;width:0;pointer-events:none;z-index:0}
@@ -83,7 +84,7 @@ async function tilawa(page) {
     const heard = D.last.slice(-8).join(' ');
     dbg.innerHTML = `${L.on ? '🔴 <b>يستمع</b>' : '⚪ متوقف'} · بدأ <b>${D.st}</b> · التقط صوتاً <b>${D.aud}</b> · كلام <b>${D.sp}</b> · نتائج المتعرّف <b>${D.res}</b> · كلمات مسموعة <b>${D.words}</b> · سرعتك <b>${(D.v || 0).toFixed(1)}</b> كلمة/ث · أُنجز <b>${L.E ? L.E.slice(0, L.st.pos).filter(x => !x.v).length : 0}/${total() || '؟'}</b> · أُكمل افتراضاً <b>${D.soft}</b> · إعادة تشغيل <b>${D.restarts}</b> (أطول فجوة <b>${D.gapMax}</b>ms) · أخطاء <b>${D.errs}</b>${D.err ? ' · ⚠ ' + D.err : ''}<br>سمعتُ: ${heard || '—'}`;
   }
-  const mark = () => { host.querySelectorAll('.mw.cur2').forEach(x => x.classList.remove('cur2')); const n = L.E && L.E.slice(L.st.pos).find(x => x.s); if (n && L.err === null) n.s.classList.add('cur2'); };
+  const mark = () => { host.querySelectorAll('.mw.cur2').forEach(x => x.classList.remove('cur2')); const n = L.E && L.E.slice(L.st.pos).find(x => x.s); if (n) n.s.classList.add('cur2'); };
   async function build() {
     if (L.E) return true;
     const W = await fetch('/data/words.json').then(r => r.json()).catch(() => null); if (!W) return false;
@@ -96,24 +97,23 @@ async function tilawa(page) {
     L.lines = [...c.el.querySelectorAll('.mline')].map(ln => { const sp = [...ln.querySelectorAll('.mw[data-k]')]; const idx = sp.map(x => E.findIndex(e => e.s === x)).filter(i => i >= 0); if (!idx.length) return null; const fl = el('i', { class: 'fl' }); ln.prepend(fl); return { ln, fl, a: Math.min(...idx), b: Math.max(...idx) }; }).filter(Boolean);
     return E.length > 0;
   }
+  // الشك علامة لا توقف: الكلمة المشكوك فيها تُعلَّم بخط برتقالي منقّط ويستمر التتبع والاستماع (المس الكلمة لتسمعها أو لتُزيل العلامة)
   function feed(H, fin) {
     L.lastH = H; D.words = Math.max(D.words, H.length); D.last = H;
-    const r = liveAlign2(L.E, L.st, H, fin, { tol: TOL });
-    r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.soft.includes(i) ? 'sf' : 'rd'); });
-    D.soft += r.soft.length;
-    if (r.err !== null) return onErr(r.err, r.kind);
+    for (let g = 0; g < 40; g++) {
+      const r = liveAlign2(L.E, L.st, H, fin, { tol: TOL });
+      r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.soft.includes(i) ? 'sf' : 'rd'); });
+      D.soft += r.soft.length;
+      if (r.err === null) break;
+      const n = r.kind === 'wrong' ? (TOL ? 3 : 2) : 1;   // «خطأ»: الكلمات الخاطئة المسموعة؛ «تخطٍّ»: نعلّم الكلمة ونمضي نحو ما سمعناه
+      for (let q = 0; q < n && r.err + q < L.E.length; q++) { const w = L.E[r.err + q].s; if (w) { w.classList.add('dbt'); w.classList.remove('rd', 'sf'); } D.errs++; }
+      L.st.pos = Math.min(L.E.length, r.err + n); L.st.bad = 0;
+      while (L.st.pos < L.E.length && L.E[L.st.pos].v) L.st.pos++;
+    }
     mark(); paint();
     if (L.st.pos >= L.E.length) { stopListen(); say.textContent = 'ما شاء الله، أتممت قراءة الصفحة ✓'; }
   }
-  function onErr(i, kind) {
-    L.err = i; D.errs++; const w = L.E[i].s; if (w) w.classList.add('err');
-    try { L.rec && L.rec.stop(); } catch (_) {} L.on = false; mic && mic.classList.remove('live'); mark(); paint();
-    say.textContent = 'المس الكلمة الحمراء لتسمعها ثم أكمل';
-  }
-  host.addEventListener('click', e => {
-    const w = e.target.closest && e.target.closest('.mw.err'); if (!w || L.err === null || L.fixing) return; L.fixing = true;
-    setTimeout(() => { w.classList.remove('err'); L.st.pos = L.err + 1; L.st.used = 0; L.st.bad = 0; L.err = null; L.fixing = false; say.textContent = 'اقرأ، أنا أسمعك'; startListen(); }, 1600);
-  });
+  host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.dbt'); if (w) setTimeout(() => w.classList.remove('dbt'), 1500); });
   async function startListen() {
     if (!SR || L.on) return; if (!L.E && !(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
     L.on = true; L.st.used = 0; L.st.bad = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark(); paint();
@@ -143,7 +143,7 @@ async function tilawa(page) {
         if (d >= g.b + 1) w = fr.right - lf.left;
         else if (d > g.a) {
           const i = Math.min(g.b, Math.floor(d)), sp = L.E[i] && L.E[i].s;
-          if (sp) { const r = sp.getBoundingClientRect(); w = Math.max(0, fr.right - (r.right - (d - i) * r.width)); }
+          if (sp) { const r = sp.getBoundingClientRect(), nx = i < g.b && L.E[i + 1].s ? L.E[i + 1].s.getBoundingClientRect().right : r.left; w = Math.max(0, fr.right - (r.right - (d - i) * (r.right - nx))); }   // المقطع = الكلمة + الفراغ بعدها: لا قفزة عند الحدود
           cur = true;
         }
         g.fl.style.width = w.toFixed(1) + 'px'; g.fl.classList.toggle('cur', cur);
