@@ -26,7 +26,7 @@
 <script src="/rec.js?v=20261101k"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
-<script src="/tl2.js?v=20261112d"></script>
+<script src="/tl2.js?v=20261112e"></script>
 <script src="/tlflow.js?v=20261112c"></script>
 <script>
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (_) {}
@@ -220,7 +220,7 @@ async function tilawa() {
       try { Diag && Diag.ev && Diag.ev('tilawa_doubt_' + r.kind); } catch (_) {}
     }
     mark();
-    clearTimeout(L.endT); if (L.st.pos >= L.E.length - 1 && !L.done) L.endT = setTimeout(() => { L.st.pos = L.E.length; feed(L.lastH, true); }, 1500);   // الكلمة الأخيرة بلا لاحقة: ننتقل بعد لحظة صمت
+    clearTimeout(L.endT); if (L.st.pos >= L.E.length - 3 && !L.done) L.endT = setTimeout(() => { feed(L.lastH, true); if (L.st.pos >= L.E.length - 1 && !L.done) { L.st.pos = L.E.length; feed(L.lastH, true); } }, 1500);   // الكلمة الأخيرة بلا لاحقة: ننتقل بعد لحظة صمت
     if (L.st.pos >= L.E.length && !L.done) { L.done = true; stopListen(); say.textContent = 'ما شاء الله، أتممت الصفحة ✓ ننتقل للتالية'; setTimeout(() => { if (document.body.contains(host)) btn.click(); }, 1200); }
   }
   host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.err'); if (w) setTimeout(() => w.classList.remove('err'), 1500); });   // يسمع الشيخ ثم تزول العلامة

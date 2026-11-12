@@ -23,7 +23,7 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 <script src="/native.js?v=20261104a"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
-<script src="/tl2.js?v=20261112d"></script>
+<script src="/tl2.js?v=20261112e"></script>
 <script src="/tlflow.js?v=20261112c"></script>
 <script>
 // صفحة تجربة التلاوة: بلا حساب ولا حفظ. المحاذاة الجديدة liveAlign2 + سجل مباشر لما يسمعه الميكروفون.
@@ -97,8 +97,8 @@ async function tilawa(page) {
       while (L.st.pos < L.E.length && L.E[L.st.pos].v) L.st.pos++;
     }
     mark(); paint();
-    clearTimeout(L.endT); if (L.st.pos >= L.E.length - 1 && !L.done) L.endT = setTimeout(() => { L.st.pos = L.E.length; feed(L.lastH, true); }, 1500);   // الكلمة الأخيرة بلا لاحقة: ننتقل بعد لحظة صمت
-    if (L.st.pos >= L.E.length && !L.done) { L.done = true; stopListen(); say.textContent = 'ما شاء الله، أتممت الصفحة ✓ ننتقل للتالية'; setTimeout(() => { if (page < 604 && document.body.contains(host)) tilawa(page + 1); }, 1200); }
+    clearTimeout(L.endT); if (L.st.pos >= L.E.length - 3 && !L.done) L.endT = setTimeout(() => { feed(L.lastH, true); if (L.st.pos >= L.E.length - 1 && !L.done) { L.st.pos = L.E.length; feed(L.lastH, true); } }, 1500);   // الكلمة الأخيرة بلا لاحقة: ننتقل بعد لحظة صمت
+    if (L.st.pos >= L.E.length && !L.done) { L.done = true; stopListen(); say.textContent = 'ما شاء الله، أتممت الصفحة ✓ ننتقل للتالية'; if (!new URLSearchParams(location.search).get('noauto')) setTimeout(() => { if (page < 604 && document.body.contains(host)) tilawa(page + 1); }, 1200); }
   }
   host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.err'); if (w) setTimeout(() => w.classList.remove('err'), 1500); });
   async function startListen() {
