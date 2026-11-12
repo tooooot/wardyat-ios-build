@@ -70,7 +70,7 @@ test('تنويع سماع (ربي بدل رب، فانف بدل فانفخ) لا
   const s2 = fresh(), r2 = liveAlign2(e2, s2, H('على هدى من خالقهم واولئك هم المفلحون'), true, T); assert.deepEqual(r2.wrong, [3]);
 });
 test('إعادة تشغيل جلسة حقيقية: لا حمرة كثيرة ولا يتوقف التتبع', () => {
-  const { replay } = require('../tools/replay.js'), f = path.join(__dirname, 'fixtures', 'tl_session_p56.json');
+  const { replay } = require('./replay.js'), f = path.join(__dirname, 'fixtures', 'tl_session_p56.json');
   if (!fs.existsSync(f)) return;
   const r = replay(JSON.parse(fs.readFileSync(f)).log); assert.ok(r.reach >= r.n - 3, 'بلغ نهاية الصفحة'); assert.ok(r.red <= 6, 'حمرة قليلة: ' + r.red);
 });
