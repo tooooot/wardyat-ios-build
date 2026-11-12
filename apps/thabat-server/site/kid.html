@@ -21,7 +21,7 @@
 <div class="wrap" id="app"><p class="mute">جارٍ التحميل…</p></div>
 <script src="/common.js?v=20261111a"></script>
 <script src="/diag.js?v=20261109n"></script>
-<script src="/native.js?v=20261112e"></script>
+<script src="/native.js?v=20261112f"></script>
 <script src="/fx.js?v=20261106b"></script>
 <script src="/rec.js?v=20261101k"></script>
 <script src="/mushaf.js?v=20261111a"></script>
@@ -237,7 +237,7 @@ async function tilawa() {
   host.addEventListener('click', e => { const w = e.target.closest && e.target.closest('.mw.err'); if (w) setTimeout(() => w.classList.remove('err'), 1500); });   // يسمع الشيخ ثم تزول العلامة
   async function startListen() {
     if (!SR || L.on) return; if (!(await build())) { say.textContent = 'تعذّر تحميل نص الصفحة'; return; }
-    L.on = true; L.st.used = 0; L.st.bad = 0; L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
+    L.on = true; L.st.used = 0; L.st.bad = 0; L.lastH = [];   /* جلسة استماع جديدة: لا نعيد تغذية كلمات الجلسة السابقة */ L.stall = 0; L.prevLen = 0; mic.classList.add('live'); say.textContent = 'اقرأ، أنا أسمعك'; mark();
     recBegin();
     const rec = L.rec = new SR(); rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onstart = () => rlg({ k: 'sr_start' }); rec.onaudiostart = () => rlg({ k: 'sr_audio' }); rec.onspeechstart = () => rlg({ k: 'sr_speech' });
