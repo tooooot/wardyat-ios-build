@@ -5,6 +5,9 @@
 قاعدة: انشر دائماً قبل بناء إصدار متجر جديد حتى لا يكون الحيّ أقدم من الحزمة المضمّنة."""
 import json, os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.path.join(os.path.dirname(HERE), 'site'); LIVE = os.path.join(SITE, 'live')
+# رقم الإصدار البسيط: يزداد 1 مع كل نشر، ويظهر في أعلى صفحة التلاوة (site/buildno.js)
+_bn = os.path.join(SITE, 'buildno.txt'); BN = int(open(_bn).read().strip() or 0) + 1; open(_bn, 'w').write(str(BN))
+open(os.path.join(SITE, 'buildno.js'), 'w').write('window.BUILD_NO=%d;' % BN)
 tmp = tempfile.mkdtemp(); out = os.path.join(tmp, 'www')
 subprocess.run([sys.executable, os.path.join(HERE, 'build_www.py'), out], check=True)
 bver = json.load(open(os.path.join(out, 'bver.json')))
@@ -21,4 +24,4 @@ json.dump({'version': bver['version'], 'enabled': enabled, 'files': bver['files'
 shutil.rmtree(LIVE + '.old', ignore_errors=True)
 if os.path.exists(LIVE): os.rename(LIVE, LIVE + '.old')
 os.rename(tmpl, LIVE); shutil.rmtree(LIVE + '.old', ignore_errors=True); shutil.rmtree(tmp, ignore_errors=True)
-print(json.dumps({'version': bver['version'], 'enabled': enabled, 'files': len(bver['files'])}))
+print('BUILD_NO', BN); print(json.dumps({'version': bver['version'], 'enabled': enabled, 'files': len(bver['files'])}))

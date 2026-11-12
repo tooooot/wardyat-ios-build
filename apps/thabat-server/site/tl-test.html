@@ -20,7 +20,7 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 <body>
 <div id="app"></div>
 <script src="/common.js?v=20261111a"></script>
-<script src="/native.js?v=20261104a"></script>
+<script src="/native.js?v=20261112g"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
 <script src="/tl2.js?v=20261112k"></script>
@@ -110,6 +110,7 @@ async function tilawa(page) {
   const RECKEY = new URLSearchParams(location.search).get('rec');
   const RECAUDIO = new URLSearchParams(location.search).get('audio') === '1';   // تسجيل الصوت يعطّل المتعرّف على بعض الجوالات: الافتراضي سجلّ بلا صوت
   let R = null, RECOFF = false; const rt = () => Math.round(performance.now() - (R ? R.t0 : 0)), rlog = o => { if (R) R.log.push(Object.assign({ t: rt() }, o)); };
+  window.__srlog = o => rlog(o);   // خطوات المتعرّف الأصلي في التطبيق
   async function recStart() {
     if (!RECKEY || R) return;
     if (!RECAUDIO) { R = { mr: null, st: null, ch: [], t0: performance.now(), log: [], sid: new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14) + '-p' + page, mime: '' }; R.iv = setInterval(() => recUp(R, false), 5000); rlog({ k: 'start', page, ua: navigator.userAgent, mode: MODE, tol: TOL, noaudio: 1, words: (L.E || []).map(x => x.w), vw: (L.E || []).map(x => x.v ? 1 : 0) }); say.textContent = 'يُسجَّل سجلّ التتبع للتحليل'; return; }
