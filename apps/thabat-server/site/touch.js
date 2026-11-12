@@ -3,6 +3,7 @@
 // الصوت يُحمَّل ويُفكّ ترميزه مسبقاً (Web Audio) فتكون الاستجابة فورية؛ وإن تعذّر يُستعمل عنصر صوت عادي.
 const Touch = (() => {
   const AC = window.AudioContext || window.webkitAudioContext;
+  const PAD = 2;
   let ctx = null, node = null, plan = {}, fast = true, tm = null, ev = () => {};
   // الآيات خارج الحفظ ليس لها صوت بطيء: تُقرأ بالسريع دائماً
   const isF = k => fast || !((plan[k] || {}).ss), buf = {}, url = k => (isF(k) ? ((plan[k] || {}).ab2 ? '/audio-ab2/' : '/audio-ab/') : '/audio/') + k + '.mp3', tag = k => (isF(k) ? 'f' : 's') + k;
@@ -52,7 +53,11 @@ const Touch = (() => {
       if (!down) return; clearTimeout(down.h); const d = down; down = null;
       if (held) { setTimeout(() => mark(null), 900); return; }
       const k = d.w.dataset.k, a = +d.w.dataset.i, b = +d.last.dataset.i, lo = Math.min(a, b), hi = Math.max(a, b);
-      const s0 = seg(k, lo), s1 = seg(k, hi); if (!s0 || !s1) { mark(null); return; }
+      // توقيت الكلمة الواحدة قد يخطئ بجزء من الثانية: نقرأ مقطعاً حول الكلمة (كلمتان قبلها وبعدها) فتُسمع الكلمة المقصودة داخله دائماً
+      const all = (plan[k] || {}).fs || [], mx = all.length ? Math.max(...all.map(x => x[0])) : hi, pad = lo === hi ? PAD : 0;
+      const lo2 = Math.max(0, lo - pad), hi2 = Math.min(mx, hi + pad);
+      const s0 = seg(k, lo2) || seg(k, lo), s1 = seg(k, hi2) || seg(k, hi); if (!s0 || !s1) { mark(null); return; }
+      if (pad) { root.querySelectorAll('.mw.tc').forEach(x => x.classList.remove('tc')); root.querySelectorAll(`.mw[data-k="${k}"]`).forEach(x => { const i = +x.dataset.i; if (i >= lo2 && i <= hi2) x.classList.add('tc'); }); }
       play(k, s0[1], s1[2]); ev(lo === hi ? 'word' : 'range'); setTimeout(() => mark(null), Math.max(500, (s1[2] - s0[1]) * 1000 + 200));
     };
     root.addEventListener('pointerup', end); root.addEventListener('pointercancel', () => { if (down) { clearTimeout(down.h); down = null; mark(null); } });

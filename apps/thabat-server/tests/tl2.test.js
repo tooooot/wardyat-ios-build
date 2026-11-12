@@ -50,3 +50,9 @@ test('مزامنة: القارئ سبق المؤشر بأسطر ← قفز لل�
   assert.equal(resync(e, { pos: 20, used: 0 }, H('ان الذين كفروا'), { tol: 1 }), null);   // الخلف لا يُقبل
   assert.equal(resync(e, st, H('لا ام لم'), { tol: 1 }), null);   // قصيرة جداً
 });
+test('مزامنة بكلمتين طويلتين عند تعذّر الثلاث', () => {
+  const e = E('ان الذين كفروا سواء عليهم ءانذرتهم ام لم تنذرهم لا يؤمنون ختم الله على قلوبهم وعلى سمعهم');
+  const r = resync(e, { pos: 1, used: 0 }, H('كلام ءانذرتهم تنذرهم'), { tol: 1 }); assert.equal(r, null);   // غير متتاليتين
+  const r2 = resync(e, { pos: 1, used: 0 }, H('قلوبهم وعلى سمعهم'), { tol: 1 }); assert.equal(r2.j, 14);
+  const r3 = resync(e, { pos: 1, used: 0 }, H('xx قلوبهم وعلى'), { tol: 1 }); assert.ok(r3 && r3.j === 14 && r3.end === 16);
+});
