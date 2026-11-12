@@ -33,7 +33,7 @@
       constructor() { this.lang = 'ar-SA'; this.continuous = true; this.interimResults = true; this.maxAlternatives = 3; this._live = false; }
       async start() {
         try {
-          lg({ s: 'start_called' }); const perm = await SRP.requestPermissions(); lg({ s: 'perm', p: perm && perm.speechRecognition });
+          lg({ s: 'start_called' }); const perm = window.__srPerm ? { speechRecognition: 'granted' } : await SRP.requestPermissions(); if (perm && perm.speechRecognition === 'granted') window.__srPerm = 1; lg({ s: 'perm', p: perm && perm.speechRecognition });
           if (perm.speechRecognition !== 'granted') { this.onerror && this.onerror({ error: 'not-allowed' }); this.onend && this.onend(); return; }
           this._live = true; this._hs = []; this._got = 0;
           try { await Promise.race([SRP.stop(), new Promise(r => setTimeout(r, 300))]); } catch (_) {}   /* لا ننتظر ردّ الإيقاف: قد لا يأتي أبداً */    // نُنظّف جلسة سابقة عالقة قبل البدء
