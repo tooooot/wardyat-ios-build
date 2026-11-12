@@ -38,6 +38,6 @@ test('كلمات المصحف كاملة وتطابق مواضع الصفحات 
 test('شاشة التلاوة: بلا تعليمات فوق الصفحة، اختيار السورة، وزر الاستماع', () => {
   const k = fs.readFileSync(path.join(__dirname, '..', 'site', 'kid.html'), 'utf8'), v = fs.readFileSync(path.join(__dirname, '..', 'server', 'v2.js'), 'utf8');
   assert.ok(!k.includes('أخطأت؟ المس الكلمة ليقرأها الشيخ'));
-  assert.match(k, /fit: true, page/); assert.match(k, /chapters\.json/); assert.match(k, /read-page/); assert.match(k, /liveAlign\(L\.E/);
+  assert.match(k, /fit: true, page/); assert.match(k, /chapters\.json/); assert.match(k, /read-page/); assert.match(k, /liveAlign2\(L\.E/);
   assert.match(v, /sub === 'read-page' && m === 'POST'/);
 });

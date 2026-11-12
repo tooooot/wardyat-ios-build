@@ -88,7 +88,7 @@ async function tilawa(page) {
       L.prevLen = H.length;
       if (r.err !== null || L.stall >= 3) {   // سبقتُ المؤشر بأسطر؟ نقفز إلى حيث وصل القارئ بدل أن نتأخر عنه
         const rs = liveAlign2.resync(L.E, L.st, H, { tol: TOL });
-        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd')) s.classList.add(q < rs.j ? 'sf' : 'rd'); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; D.jumps = (D.jumps || 0) + 1; break; }
+        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd')) s.classList.add((q < rs.j ? (rs.j - L.st.pos <= 4 ? 'dbt' : 'sf') : 'rd')); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; D.jumps = (D.jumps || 0) + 1; break; }
       }
       if (r.err === null) break;
       const n = r.kind === 'wrong' ? (TOL ? 3 : 2) : 1;   // «خطأ»: الكلمات الخاطئة المسموعة؛ «تخطٍّ»: نعلّم الكلمة ونمضي نحو ما سمعناه

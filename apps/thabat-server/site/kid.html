@@ -210,7 +210,7 @@ async function tilawa() {
       L.prevLen = H.length;
       if (r.err !== null || L.stall >= 3) {   // سبق المؤشرَ بأسطر: نقفز إلى حيث وصل
         const rs = liveAlign2.resync(L.E, L.st, H, { tol: 1 });
-        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd')) s.classList.add(q < rs.j ? 'sf' : 'rd'); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; try { Diag && Diag.ev && Diag.ev('tilawa_jump'); } catch (_) {} break; }
+        if (rs) { for (let q = L.st.pos; q < rs.end; q++) { const s = L.E[q].s; if (s && !s.classList.contains('rd')) s.classList.add((q < rs.j ? (rs.j - L.st.pos <= 4 ? 'dbt' : 'sf') : 'rd')); } L.st.pos = rs.end; L.st.used = H.length; L.st.bad = 0; L.stall = 0; try { Diag && Diag.ev && Diag.ev('tilawa_jump'); } catch (_) {} break; }
       }
       if (r.err === null) break;
       const n = r.kind === 'wrong' ? 3 : 1;
