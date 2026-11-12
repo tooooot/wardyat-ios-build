@@ -35,17 +35,19 @@
         try {
           lg({ s: 'start_called' }); const perm = await SRP.requestPermissions(); lg({ s: 'perm', p: perm && perm.speechRecognition });
           if (perm.speechRecognition !== 'granted') { this.onerror && this.onerror({ error: 'not-allowed' }); this.onend && this.onend(); return; }
-          this._live = true; this._hs = [];
-          this._hs.push(await SRP.addListener('partialResults', d => {
+          this._live = true; this._hs = []; this._got = 0;
+          try { await SRP.stop(); } catch (_) {} await new Promise(r => setTimeout(r, 250));   // نُنظّف جلسة سابقة عالقة قبل البدء
+          this._hs.push(await SRP.addListener('partialResults', d => { this._got++;
             const m = (d && d.matches) || []; lg({ s: 'partial', n: m.length, live: this._live, t: String(m[0] || '').slice(0, 40) }); if (!m.length || !this._live) return;
             this.onresult && this.onresult({ results: [m.slice(0, 3).map(t => ({ transcript: t }))] });
           }));
           this._hs.push(await SRP.addListener('listeningState', s => { lg({ s: 'state', v: s && s.status }); if (s && s.status === 'stopped') this._end(); }));
+          const LNG = ['ar-SA', 'ar-AE', 'ar'], li = (window.__srLi || 0) % 3; this.lang = LNG[li]; this._t0 = Date.now(); lg({ s: 'lang', v: this.lang });
           lg({ s: 'listeners_ok' }); const r0 = await SRP.start({ language: this.lang, maxResults: 3, partialResults: true, popup: false }); lg({ s: 'started', r: JSON.stringify(r0 || null).slice(0, 80) });
         } catch (e) { lg({ s: 'throw', m: String((e && e.message) || e).slice(0, 120) }); this.onerror && this.onerror({ error: 'audio-capture' }); this._end(); }
       }
       stop() { try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
-      _end() { lg({ s: 'end', live: this._live }); if (!this._live) return; this._live = false; (this._hs || []).forEach(h => { try { h.remove(); } catch (_) {} }); this.onend && this.onend(); }
+      _end() { lg({ s: 'end', live: this._live, got: this._got }); if (!this._live) return; if (!this._got && Date.now() - (this._t0 || 0) < 4000) window.__srLi = (window.__srLi || 0) + 1; /* انتهت سريعاً بلا نتائج: نجرّب لغة أخرى */ this._live = false; (this._hs || []).forEach(h => { try { h.remove(); } catch (_) {} }); this.onend && this.onend(); }
     };
   }
   // تذكير يومي محلي بلا خادم

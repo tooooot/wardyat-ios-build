@@ -21,7 +21,7 @@
 <div class="wrap" id="app"><p class="mute">جارٍ التحميل…</p></div>
 <script src="/common.js?v=20261111a"></script>
 <script src="/diag.js?v=20261109n"></script>
-<script src="/native.js?v=20261112b"></script>
+<script src="/native.js?v=20261112c"></script>
 <script src="/fx.js?v=20261106b"></script>
 <script src="/rec.js?v=20261101k"></script>
 <script src="/mushaf.js?v=20261111a"></script>
@@ -194,7 +194,7 @@ async function tilawa() {
   // ---- الاستماع لقراءة الولد: يمشي معه ولا يوقفه؛ الشك علامة برتقالية، وإن سبق المؤشر بأسطر قفز إلى موضعه ----
   let RK = window.BUNDLED ? '1' : null, RR = null;   // داخل التطبيق: سجلّ الجلسة (نص فقط، بلا صوت) يُرفع تلقائياً بلا زر ولا مفتاح — مرحلة اختبار
   const rlg = o => { try { if (RR) RR.add(o); } catch (_) {} };
-  window.__srlog = rlg;
+  window.__srlog = o => { rlg(o); try { if (o.s === 'start_called') say.textContent = 'جارٍ تجهيز الميكروفون… انتظر'; if (o.s === 'state' && o.v === 'started') say.textContent = 'اقرأ، أنا أسمعك'; } catch (_) {} };
   const recBegin = () => { try { if (RK && !RR && typeof TlRec !== 'undefined') RR = TlRec.create(RK, 'a' + page, { build: window.BUILD_NO, page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); } catch (_) {} };   // يُنشأ فوراً حتى لو بدأ الاستماع قبل إدخال المفتاح
   const MODES = [['word', 'كلمة بكلمة'], ['bar', 'شريط'], ['wash', 'تظليل'], ['focus', 'تركيز']];
   let MODE = (() => { try { const m = localStorage.getItem('tl2_mode'); return MODES.some(x => x[0] === m) ? m : 'wash'; } catch (_) { return 'wash'; } })();
@@ -243,7 +243,7 @@ async function tilawa() {
     rec.onstart = () => rlg({ k: 'sr_start' }); rec.onaudiostart = () => rlg({ k: 'sr_audio' }); rec.onspeechstart = () => rlg({ k: 'sr_speech' });
     rec.onresult = ev => { if (L.rec === rec) feed(norm(joinResults(ev.results)).split(' ').filter(Boolean), false); };
     rec.onerror = ev => { rlg({ k: 'sr_error', e: ev.error }); if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(ev.error)) { L.on = false; mic.classList.remove('live'); say.textContent = 'اسمح للتطبيق باستخدام الميكروفون'; openMenu(true); } };
-    rec.onend = () => { rlg({ k: 'sr_end' }); if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, 30); } };   // إعادة فورية: الفجوة تُضيّع كلمات
+    rec.onend = () => { rlg({ k: 'sr_end' }); if (L.rec !== rec) return; L.rec = null; if (L.on) { feed(L.lastH, true); if (L.on) setTimeout(startListenAgain, window.BUNDLED ? 400 : 30); } };   // إعادة فورية: الفجوة تُضيّع كلمات
     try { rec.start(); } catch (_) { L.on = false; mic.classList.remove('live'); L.rec = null; }
   }
   const startListenAgain = () => { if (L.on) { L.on = false; startListen(); } };
