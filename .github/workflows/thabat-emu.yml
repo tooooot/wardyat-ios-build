@@ -65,7 +65,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio -grpc 8554
+          emulator-options: ${{ inputs.offline == '1' && '-dns-server 127.0.0.1' || '' }} -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio -grpc 8554
           script: timeout 840 bash ci/emu_run.sh || true
       - if: always()
         uses: actions/upload-artifact@v4

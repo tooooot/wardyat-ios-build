@@ -11,8 +11,9 @@ adb install -r ci/app-debug.apk
 adb shell pm grant net.wardyat.thabat android.permission.RECORD_AUDIO
 adb emu avd hostmicoff || true
 if [ "${OFFLINE:-0}" = "1" ]; then
-  timeout 20 adb shell svc wifi disable; timeout 20 adb shell svc data disable
-  sleep 3; echo "NET after disable:"; timeout 10 adb shell ping -c 1 -W 2 8.8.8.8 || echo "NO NETWORK (expected)"
+  echo "== فحص انقطاع الإنترنت (DNS معطّل من إقلاع المحاكي) =="
+  timeout 10 adb shell ping -c 1 -W 3 google.com || echo "DNS FAIL (expected)"
+  timeout 10 adb shell "toybox nc -w 3 142.250.74.46 443 </dev/null && echo TCP_OK || echo TCP_FAIL"
 fi
 i=0
 for RUN in "normal 0" "fast 0"; do
