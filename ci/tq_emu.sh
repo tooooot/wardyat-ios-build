@@ -6,5 +6,6 @@ adb install -r ci/app-debug.apk
 adb shell pm grant net.wardyat.thabat android.permission.RECORD_AUDIO
 adb emu avd hostmicoff || true
 python3 ci/tq_run.py
+adb logcat -d > ci/out/logcat.txt
 adb exec-out screencap -p > ci/out/after.png
 adb logcat -d > ci/out/logcat.txt

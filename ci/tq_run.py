@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """يعمل داخل المحاكي: يفتح انطلاقة (الإحماء)، ويحقن صوت كل كلمة تظهر (صحيحة/مغلوطة/صمت حسب الخطة) ويسجّل ما قبله التطبيق."""
-import json, subprocess, sys, time, threading, re, random
+import json, subprocess, sys, time, threading, re, random, signal, os
 man = json.load(open('ci/tq/manifest.json')); words = list(man)
 PLAN = {0: 'ok', 1: 'ok', 2: 'ok', 3: 'wrong', 4: 'silence', 5: 'ok', 6: 'ok', 7: 'ok'}
 ev, led = [], []
@@ -9,6 +9,11 @@ def inject(w): subprocess.run(['python3', 'ci/inject.py', man[w], '0'], capture_
 sh('adb', 'logcat', '-c'); sh('adb', 'shell', 'am', 'force-stop', 'net.wardyat.thabat'); sh('adb', 'shell', 'am', 'start', '-n', 'net.wardyat.thabat/.MainActivity')
 p = subprocess.Popen(['adb', 'logcat', '-v', 'time', 'chromium:I', 'Capacitor/Console:I', '*:S'], stdout=subprocess.PIPE, text=True, errors='ignore')
 n = 0; t0 = time.time(); cur = None; advs = 0
+def dump():
+    json.dump({'events': ev, 'plan': led}, open('ci/out/tq_events.json', 'w'), ensure_ascii=False)
+def onalarm(*a):
+    dump(); print('TIMEOUT', 'ADV', advs, 'WARMS', n, flush=True); os._exit(0)
+signal.signal(signal.SIGALRM, onalarm); signal.alarm(520)
 def act(i, w, k):
     kind = PLAN.get(k, 'ok'); time.sleep(2.0)
     if kind == 'ok': led.append({'k': k, 'i': i, 'w': w, 'plan': 'ok', 't': round(time.time() - t0, 1)}); inject(w)
@@ -20,7 +25,7 @@ for line in p.stdout:
     if m:
         try: e = json.loads(m.group(1))
         except Exception: continue
-        e['t'] = round(time.time() - t0, 1); ev.append(e); print(e, flush=True)
+        e['t'] = round(time.time() - t0, 1); ev.append(e); print(e, flush=True); dump()
         if e['k'] == 'warm': threading.Thread(target=act, args=(e['i'], e['w'], n), daemon=True).start(); n += 1
         if e['k'] == 'adv': advs += 1
     if advs >= 8 or time.time() - t0 > 330: break
