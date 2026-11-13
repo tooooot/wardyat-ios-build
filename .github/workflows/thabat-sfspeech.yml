@@ -25,7 +25,11 @@ jobs:
           for DB in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
             sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('kTCCServiceSpeechRecognition','$BIN',1,2,3,1,'UNUSED',0);" && echo "TCC ok: $DB" || { echo "TCC FAIL: $DB"; sudo sqlite3 "$DB" ".schema access" | head -5; }
           done
-          csrutil status || true
+          for DB in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('kTCCServiceSpeechRecognition','net.wardyat.sfrec',0,2,3,1,'UNUSED',0);" || true
+          done
+          sudo killall tccd 2>/dev/null || true; killall tccd 2>/dev/null || true; sleep 3
+          sudo sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service,client,client_type,auth_value from access where service like '%Speech%';" 
       - name: تشغيل (عادي ثم أسرع)
         run: |
           for V in normal fast; do
