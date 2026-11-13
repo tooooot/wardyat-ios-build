@@ -32,7 +32,7 @@ jobs:
           python3 - <<'PY'
           import json
           c = json.load(open('capacitor.config.json'))
-          if '${{ inputs.offline }}' == '1':
+          if '${{ inputs.offline }}' in ('1', '2'):
               # الواجهة من داخل التطبيق نفسه (localhost) كما في المتجر؛ لا رابط بعيد
               open('www/index.html', 'w').write('<!DOCTYPE html><meta charset="utf-8"><script>location.replace("/tl-test.html?p=${{ inputs.page }}&rec=emu")</script>')
               c['server'] = {'androidScheme': 'https'}
