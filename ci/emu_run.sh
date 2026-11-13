@@ -16,7 +16,7 @@ if [ "${OFFLINE:-0}" = "1" ]; then
   timeout 10 adb shell "toybox nc -w 3 142.250.74.46 443 </dev/null && echo TCP_OK || echo TCP_FAIL"
 fi
 i=0
-for RUN in "normal 0" "fast 0"; do
+for RUN in "normal 0" "fast 0" "fast16 0" "fast20 0"; do
   set -- $RUN; i=$((i+1))
   adb shell am force-stop net.wardyat.thabat
   adb shell am start -n net.wardyat.thabat/.MainActivity

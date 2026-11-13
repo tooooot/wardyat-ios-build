@@ -29,7 +29,7 @@ function replay(log, opt) {
     if (x.k === 'res' && !x.__skip) { const H = x.w ? x.w.split(' ').filter(Boolean) : []; feed(H, !!x.fin); }
     if (x.k === 'sr_end' || (x.k === 'shim' && x.s === 'start_called')) { st.used = 0; st.bad = 0; lastH = []; prevLen = 0; stall = 0; }
   }
-  return { n: E.length, reach: st.pos, red: red.size, soft: soft.size, jumps: jumps.length, kinds };
+  return { redWords: [...red].sort((a, b) => a - b).map(i => i + ':' + E[i].w), n: E.length, reach: st.pos, red: red.size, soft: soft.size, jumps: jumps.length, kinds };
 }
 module.exports = { replay };
 if (require.main === module) {
