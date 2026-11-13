@@ -67,7 +67,7 @@ jobs:
             xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
             xcrun simctl spawn "$UDID" log stream --predicate 'process == "App"' --style compact > ci/out/oslog_$V.txt 2>&1 &
             LP=$!
-            xcrun simctl launch "$UDID" "$BID"
+            xcrun simctl launch --terminate-running-process --stdout=$PWD/ci/out/stdout_$V.txt --stderr=$PWD/ci/out/stderr_$V.txt "$UDID" "$BID"
             sleep 25
             xcrun simctl io "$UDID" screenshot ci/out/before_$V.png
             echo "PLAY $V $(date +%T)"
