@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       page: { description: 'رقم الصفحة', default: '56' }
+      only: { description: 'سرعة واحدة فقط (fast/fast16/fast20) أو فارغ', default: '' }
       offline: { description: 'بلا إنترنت: واجهة مضمّنة في التطبيق وقطع الشبكة (1/0)', default: '0' }
 
 jobs:
@@ -56,6 +57,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           OFFLINE: ${{ inputs.offline }}
+          ONLY: ${{ inputs.only }}
           QEMU_AUDIO_DRV: pa
           QEMU_PA_SOURCE: vmic.monitor
           QEMU_PA_SINK: vmic
