@@ -7,8 +7,11 @@ let path = a[1], loc = a.count > 2 ? a[2] : "ar-SA", speed = a.count > 3 ? Doubl
 setvbuf(stdout, nil, _IOLBF, 0)
 func out(_ o: [String: Any]) { if let d = try? JSONSerialization.data(withJSONObject: o), let s = String(data: d, encoding: .utf8) { print(s) } }
 let sem = DispatchSemaphore(value: 0)
-SFSpeechRecognizer.requestAuthorization { st in out(["k": "auth", "v": st.rawValue]); sem.signal() }
-if sem.wait(timeout: .now() + 40) == .timedOut { out(["k": "auth_timeout"]); exit(3) }
+out(["k": "auth0", "v": SFSpeechRecognizer.authorizationStatus().rawValue])
+if SFSpeechRecognizer.authorizationStatus() != .authorized {
+  SFSpeechRecognizer.requestAuthorization { st in out(["k": "auth", "v": st.rawValue]); sem.signal() }
+  if sem.wait(timeout: .now() + 40) == .timedOut { out(["k": "auth_timeout"]); exit(3) }
+}
 guard let rec = SFSpeechRecognizer(locale: Locale(identifier: loc)) else { out(["k": "no_recognizer", "loc": loc]); exit(4) }
 out(["k": "info", "avail": rec.isAvailable, "ondevice": rec.supportsOnDeviceRecognition, "loc": loc])
 let req = SFSpeechAudioBufferRecognitionRequest(); req.shouldReportPartialResults = true

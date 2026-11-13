@@ -20,7 +20,12 @@ jobs:
           mkdir -p ci/out
           defaults write com.apple.assistant.support "Dictation Enabled" -bool true || true
           defaults write com.apple.speech.recognition.AppleSpeechRecognition.prefs DictationIMMasterDictationEnabled -bool true || true
-          swiftc -O ci/sfrec.swift -o ci/sfrec 2>&1 | tail -20
+          swiftc -O ci/sfrec.swift -o ci/sfrec -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker ci/sf.plist 2>&1 | tail -20
+          BIN="$PWD/ci/sfrec"
+          for DB in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('kTCCServiceSpeechRecognition','$BIN',1,2,3,1,'UNUSED',0);" && echo "TCC ok: $DB" || { echo "TCC FAIL: $DB"; sudo sqlite3 "$DB" ".schema access" | head -5; }
+          done
+          csrutil status || true
       - name: تشغيل (عادي ثم أسرع)
         run: |
           for V in normal fast; do
