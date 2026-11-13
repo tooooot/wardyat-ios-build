@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       page: { description: 'رقم الصفحة', default: '56' }
+      only: { description: 'سرعات/أصوات مفصولة بمسافة (فارغ = الأربع)', default: '' }
 
 jobs:
   sf:
@@ -38,7 +39,7 @@ jobs:
           sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,flags) VALUES ('kTCCServiceSpeechRecognition','$BID',0,2,2,1,0);"
           sqlite3 "$DB" "select service,client,auth_value from access where service like '%Speech%';"
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
-          for V in normal fast fast16 fast20; do
+          for V in ${{ inputs.only || 'normal fast fast16 fast20' }}; do
             echo "== $V"; rm -f ci/out/sf_$V.jsonl; touch ci/out/sf_$V.jsonl
             xcrun simctl launch --terminate-running-process --stdout="$PWD/ci/out/sf_$V.jsonl" --stderr="$PWD/ci/out/sf_$V.err" "$UDID" "$BID" "$PWD/ci/speech_$V.wav" ar-SA 1
             for i in $(seq 1 90); do sleep 5; grep -q '"k":"done"' ci/out/sf_$V.jsonl && break; done
