@@ -1,0 +1,32 @@
+name: ثبات — متعرّف آبل بصوت حقيقي (macOS)
+
+# يغذّي تلاوة مسجّلة (عادية/أسرع) لمحرّك آبل SFSpeechRecognizer نفسه (الذي يستعمله آيفون) ويحفظ النتائج الجزئية بأزمنتها ليُحلَّل ما يسمعه.
+on:
+  workflow_dispatch:
+    inputs:
+      page: { description: 'رقم الصفحة', default: '56' }
+
+jobs:
+  sf:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ffmpeg
+      - name: تلاوة مسجّلة
+        run: bash ci/emu_audio.sh ${{ inputs.page }}
+      - name: تفعيل الإملاء وبناء الأداة
+        run: |
+          mkdir -p ci/out
+          defaults write com.apple.assistant.support "Dictation Enabled" -bool true || true
+          defaults write com.apple.speech.recognition.AppleSpeechRecognition.prefs DictationIMMasterDictationEnabled -bool true || true
+          swiftc -O ci/sfrec.swift -o ci/sfrec 2>&1 | tail -20
+      - name: تشغيل (عادي ثم أسرع)
+        run: |
+          for V in normal fast; do
+            echo "== $V"; timeout 300 ./ci/sfrec ci/speech_$V.wav ar-SA 1 > ci/out/sf_$V.jsonl 2> ci/out/sf_$V.err || echo "exit $?"
+            head -c 600 ci/out/sf_$V.jsonl; echo; wc -l ci/out/sf_$V.jsonl
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: sf, path: ci/out/ }
