@@ -1,6 +1,7 @@
-name: ثبات — متعرّف آبل بصوت حقيقي (macOS)
+name: ثبات — متعرّف آبل بصوت حقيقي (محاكي iPhone)
 
-# يغذّي تلاوة مسجّلة (عادية/أسرع) لمحرّك آبل SFSpeechRecognizer نفسه (الذي يستعمله آيفون) ويحفظ النتائج الجزئية بأزمنتها ليُحلَّل ما يسمعه.
+# يغذّي تلاوة مسجّلة (عادية/أسرع) لمحرّك آبل SFSpeechRecognizer نفسه (الذي يستعمله آيفون) داخل محاكي iPhone،
+# ويحفظ النتائج الجزئية بأزمنتها ليُحلَّل ما يسمعه. لا أسرار.
 on:
   workflow_dispatch:
     inputs:
@@ -9,32 +10,39 @@ on:
 jobs:
   sf:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
       - run: brew install ffmpeg
       - name: تلاوة مسجّلة
         run: bash ci/emu_audio.sh ${{ inputs.page }}
-      - name: تفعيل الإملاء وبناء الأداة
+      - name: أداة التعرّف لمحاكي iPhone
         run: |
           mkdir -p ci/out
-          defaults write com.apple.assistant.support "Dictation Enabled" -bool true || true
-          defaults write com.apple.speech.recognition.AppleSpeechRecognition.prefs DictationIMMasterDictationEnabled -bool true || true
-          swiftc -O ci/sfrec.swift -o ci/sfrec -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker ci/sf.plist 2>&1 | tail -20
-          BIN="$PWD/ci/sfrec"
-          for DB in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
-            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('kTCCServiceSpeechRecognition','$BIN',1,2,3,1,'UNUSED',0);" && echo "TCC ok: $DB" || { echo "TCC FAIL: $DB"; sudo sqlite3 "$DB" ".schema access" | head -5; }
-          done
-          for DB in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
-            sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('kTCCServiceSpeechRecognition','net.wardyat.sfrec',0,2,3,1,'UNUSED',0);" || true
-          done
-          sudo killall tccd 2>/dev/null || true; killall tccd 2>/dev/null || true; sleep 3
-          sudo sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service,client,client_type,auth_value from access where service like '%Speech%';" 
-      - name: تشغيل (عادي ثم أسرع)
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          swiftc -O -sdk "$SDK" -target arm64-apple-ios17.0-simulator ci/sfrec.swift -o ci/sfrec \
+            -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker ci/sf.plist 2>&1 | tail -20
+          codesign -f -s - ci/sfrec; file ci/sfrec
+      - name: تشغيل داخل المحاكي (عادي ثم أسرع)
         run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          devs=[x for k,v in d.items() if 'iOS' in k for x in v]
+          pick=[x for x in devs if 'Pro Max' in x['name']] or [x for x in devs if 'iPhone' in x['name']]
+          print(pick[-1]['udid'])")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          BIN="$PWD/ci/sfrec"
+          DB=$(find ~/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/TCC -name TCC.db | head -1); echo "TCC=$DB"
+          for C in "$BIN:1" "net.wardyat.sfrec:0"; do
+            sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,flags) VALUES ('kTCCServiceSpeechRecognition','${C%:*}',${C#*:},2,2,1,0);" || sqlite3 "$DB" ".schema access"
+          done
+          sqlite3 "$DB" "select service,client,client_type,auth_value from access;"
           for V in normal fast; do
-            echo "== $V"; perl -e 'alarm 300; exec @ARGV' ./ci/sfrec ci/speech_$V.wav ar-SA 1 > ci/out/sf_$V.jsonl 2> ci/out/sf_$V.err || echo "exit $?"
-            head -c 600 ci/out/sf_$V.jsonl; echo; wc -l ci/out/sf_$V.jsonl
+            echo "== $V"; perl -e 'alarm 400; exec @ARGV' xcrun simctl spawn "$UDID" "$BIN" "$PWD/ci/speech_$V.wav" ar-SA 1 > ci/out/sf_$V.jsonl 2> ci/out/sf_$V.err || echo "exit $?"
+            head -c 500 ci/out/sf_$V.jsonl; echo; wc -l ci/out/sf_$V.jsonl; head -3 ci/out/sf_$V.err
           done
       - if: always()
         uses: actions/upload-artifact@v4
