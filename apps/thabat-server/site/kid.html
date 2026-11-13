@@ -194,7 +194,7 @@ async function tilawa() {
   // ---- الاستماع لقراءة الولد: يمشي معه ولا يوقفه؛ الشك علامة برتقالية، وإن سبق المؤشر بأسطر قفز إلى موضعه ----
   let RK = window.BUNDLED ? '1' : null, RR = null;   // داخل التطبيق: سجلّ الجلسة (نص فقط، بلا صوت) يُرفع تلقائياً بلا زر ولا مفتاح — مرحلة اختبار
   const rlg = o => { try { if (RR) RR.add(o); } catch (_) {} };
-  window.__srlog = o => { rlg(o); try { if (o.s === 'start_called') say.textContent = 'جارٍ تجهيز الميكروفون… انتظر'; if (o.s === 'state' && o.v === 'started') say.textContent = 'اقرأ، أنا أسمعك'; } catch (_) {} };
+  window.__srlog = o => { rlg(o); try { if (o.s === 'start_called') say.textContent = 'جارٍ تجهيز الميكروفون… انتظر'; if (o.s === 'state' && o.v === 'started') say.textContent = 'اقرأ، أنا أسمعك'; if (o.s === 'watchdog' && navigator.onLine === false) { L.wd = (L.wd || 0) + 1; if (L.wd >= 2) say.textContent = 'لا إنترنت: التعرّف على الصوت يحتاج اتصالاً. اقرأ من المصحف ثم اضغط «أتممتها»'; } if (o.s === 'partial') L.wd = 0; } catch (_) {} };
   const recBegin = () => { try { if (RK && !RR && typeof TlRec !== 'undefined') RR = TlRec.create(RK, 'a' + page, { build: window.BUILD_NO, page, mode: MODE, words: L.E.map(x => x.w), vw: L.E.map(x => x.v ? 1 : 0) }); } catch (_) {} };   // يُنشأ فوراً حتى لو بدأ الاستماع قبل إدخال المفتاح
   const MODES = [['word', 'كلمة بكلمة'], ['bar', 'شريط'], ['wash', 'تظليل'], ['focus', 'تركيز']];
   let MODE = (() => { try { const m = localStorage.getItem('tl2_mode'); return MODES.some(x => x[0] === m) ? m : 'wash'; } catch (_) { return 'wash'; } })();
