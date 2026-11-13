@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """يركّب تسلسلاً زمنياً ثابتاً لإحماء انطلاقة: 8 كلمات (صحيحة، صحيحة، صحيحة، مغلوطة×2، صمت، صحيحة×3) بفواصل ثابتة، ويكتب أزمنة البدء."""
 import json, subprocess, sys, wave
-d, out, plan_f = sys.argv[1:4]; man = json.load(open(f'{d}/manifest.json')); W = list(man)[:12]
-steps = [('ok', W[0]), ('ok', W[1]), ('ok', W[2]), ('wrong', W[3], W[9]), ('wrong', W[3], W[10]), ('silence', W[4]), ('ok', W[5]), ('ok', W[6]), ('ok', W[7])]
+d, out, plan_f = sys.argv[1:4]; man = json.load(open(f'{d}/manifest.json')); W = list(man)[:8]
+steps = [('ok', W[0]), ('ok', W[1]), ('ok', W[2]), ('wrong', W[3], W[7]), ('wrong', W[3], W[6]), ('silence', W[4]), ('ok', W[5]), ('ok', W[6]), ('ok', W[7])]
 GAP = 4.0; parts = []; t = 0.0; plan = []
 subprocess.check_call(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', f'anullsrc=r=16000:cl=mono', '-t', str(GAP), '-c:a', 'pcm_s16le', f'{d}/gap.wav'])
 def dur(f): w = wave.open(f); return w.getnframes() / w.getframerate()
