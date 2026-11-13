@@ -303,15 +303,15 @@ function warmup(){const pool=[...(C.words[S.it.l]||C.words[1])].sort(()=>Math.ra
  let live=Speech.supported(),sp=null,tmr=0,silent=0,done=false,att=0,base=0;
  const stopSp=()=>{clearTimeout(tmr);clearTimeout(silent);try{sp&&sp.stop()}catch(_){}sp=null};
  const cnt=t=>E.norm(t||'').split(' ').filter(Boolean);
- const adv=ok=>{if(done)return;done=true;clearTimeout(tmr);clearTimeout(silent);S.warm.n++;if(ok)S.warm.ok++;const w=app.querySelector('.word');if(ok&&w)w.style.color='#1f8a4c';i++;setTimeout(show,ok?650:900)};
+ const adv=ok=>{if(done)return;done=true;try{console.log('TQLOG '+JSON.stringify({k:'adv',i,ok:!!ok}))}catch(_){}clearTimeout(tmr);clearTimeout(silent);S.warm.n++;if(ok)S.warm.ok++;const w=app.querySelector('.word');if(ok&&w)w.style.color='#1f8a4c';i++;setTimeout(show,ok?650:900)};
  const manual=()=>{live=false;stopSp();show()};
  const show=()=>{if(i>=pool.length){stopSp();return listen()}
-  done=false;att=0;clearTimeout(silent);
+  done=false;att=0;clearTimeout(silent);try{console.log('TQLOG '+JSON.stringify({k:'warm',i,w:pool[i]}))}catch(_){}
   app.innerHTML=stepsBar(0)+`<div class="center fade"><div class="lbl">اقْرَأِ الْكَلِمَةَ · ${i+1} / ${pool.length}</div><div class="word ${EN()?'en':''}">${esc(EN()?pool[i]:fmt(pool[i],S.it.l>=5?'shadda':'full'))}</div>
 </div><div class="dock">${live?'<span id="st" class="mic"><i></i> أَسْمَعُكَ… اقْرَأْهَا</span>':`<button class="btn ok big" id="y">${ico.check} قَرَأْتُهَا</button><button class="btn sec big" id="n">لَمْ أَعْرِفْهَا</button>`}</div>`;
   $('#quit').onclick=()=>{stopSp();quit()};
   if(!live){$('#y').onclick=()=>{S.warm.ok++;S.warm.n++;i++;show()};$('#n').onclick=()=>{S.warm.n++;i++;show()};return}
-  if(!sp){sp=Speech.create({lang:EN()?'en-US':'ar-SA',onText:t=>{if(done||i>=pool.length)return;const exp=E.norm(pool[i]),H=cnt(t);
+  if(!sp){sp=Speech.create({lang:EN()?'en-US':'ar-SA',onText:t=>{if(done||i>=pool.length)return;const exp=E.norm(pool[i]),H=cnt(t);try{console.log('TQLOG '+JSON.stringify({k:'res',i,h:H.slice(-3).join(' ')}))}catch(_){}
     if(H.length&&(E.isMatch(exp,H[H.length-1])||H.slice(base).some(h=>E.isMatch(exp,h))))return adv(true);
     clearTimeout(tmr);tmr=setTimeout(()=>{if(done)return;att++;if(att>=2)return adv(false);const s=$('#st');if(s)s.innerHTML='<span class="hint">حَاوِلْ مَرَّةً أُخْرَى</span>'},1700)},
     onError:k=>{diag('sr_error','warm:'+k);manual()}});
@@ -382,6 +382,8 @@ async function placement(){let lvl=K.level;const used=new Set(K.done);
  app.innerHTML=`<div class="center fade">${ico.star}<h1 style="font-size:38px">مُسْتَوَاكَ: ${toAr(K.level)}</h1><div class="hint" style="font-size:22px">سَنَبْدَأُ مِنْ هُنَا، وَيَرْتَفِعُ تِلْقَائِيًّا حِينَ تَتَقَدَّمُ</div><button class="btn big" id="h">هَيَّا نَبْدَأ</button></div>`;
  $('#h').onclick=home}
 boot().catch(()=>{app.innerHTML='<div class="center"><h2>لَا يُوجَدُ اتِّصَال</h2><button class="btn" onclick="location.reload()">إِعَادَة</button></div>'});
+// تشغيل آلي لاختبار الأجهزة فقط (?autogo=1): يضغط «ابدأ» ويتخطى الشرح
+if(/[?&]autogo=1/.test(location.search)){let n=0;const t=setInterval(()=>{if(++n>60)return clearInterval(t);const g=document.querySelector('#gd'),b=document.querySelector('#go');if(g)g.click();else if(b){clearInterval(t);b.click();setTimeout(()=>{const g2=document.querySelector('#gd');g2&&g2.click()},700)}},700)}
 </script>
 </body>
 </html>

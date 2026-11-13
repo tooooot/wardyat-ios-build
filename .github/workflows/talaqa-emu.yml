@@ -1,0 +1,82 @@
+name: انطلاقة — إحماء الكلمات على محاكي أندرويد بصوت حقيقي
+
+# يبني تطبيق ثبات (debug) يفتح صفحة التلاوة التجريبية، ويشغّله على محاكي أندرويد حقيقي فيه خدمة جوجل للتعرّف،
+# ثم يشغّل تلاوة مسجّلة في ميكروفون المحاكي فيسمعها المتعرّف الأصلي نفسه؛ والسجل يصل السيرفر لتحليله.
+on:
+  workflow_dispatch:
+    inputs:
+      level: { description: 'مستوى الكلمات', default: '3' }
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: أدوات الصوت
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio pulseaudio-utils ffmpeg
+      - name: خادم انطلاقة على الجهاز المضيف + ولد تجريبي
+        run: |
+          mkdir -p /tmp/tqdata
+          cp apps/thabat-server/site/native.js apps/talaqa-server/site/native.js
+          sed -i 's#<script src="/speech.js"></script>#<script src="/native.js"></script><script src="/speech.js"></script>#' apps/talaqa-server/site/index.html
+          grep -c native.js apps/talaqa-server/site/index.html
+          (cd apps/talaqa-server && THABAT_HABIT_SECRET=t THABAT_URL=http://127.0.0.1:4555 DATA_DIR=/tmp/tqdata PORT=3000 nohup node server/server.js > /tmp/tq-server.log 2>&1 &)
+          for i in $(seq 1 20); do curl -s localhost:3000/content.json >/dev/null && break; sleep 1; done
+          PAR=$(cut -d/ -f3 /tmp/tqdata/PARENT_LINK.txt | tr -d '\n')
+          KID=$(curl -s -XPOST localhost:3000/api/p/$PAR/kids -H 'content-type: application/json' -d '{"name":"اختبار","age":9}' | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")
+          curl -s -XPUT localhost:3000/api/p/$PAR/kid/$KID -H 'content-type: application/json' -d '{"level":${{ inputs.level }}}' >/dev/null
+          echo "KID=$KID" ; echo "$KID" > ci/kid.txt
+      - name: صوت الكلمات
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg || true
+          python3 ci/tq_audio.py apps/talaqa-server/site ${{ inputs.level }} ci/tq
+      - name: بناء تطبيق الاختبار (debug) يفتح انطلاقة من الخادم المحلي
+        working-directory: apps/thabat-app
+        run: |
+          python3 ../thabat-server/tools/build_www.py www ../thabat-server/site ../kalimati-server/site ../talaqa-server/site
+          npm install --no-audit --no-fund
+          KID=$(cat ../../ci/kid.txt)
+          python3 - <<PY
+          import json
+          c = json.load(open('capacitor.config.json'))
+          open('www/index.html', 'w').write('<!DOCTYPE html><meta charset="utf-8"><script>location.replace("http://10.0.2.2:3000/k/$KID?autogo=1")</script>')
+          c['server'] = {'androidScheme': 'https', 'cleartext': True, 'allowNavigation': ['10.0.2.2']}
+          json.dump(c, open('capacitor.config.json', 'w'), ensure_ascii=False)
+          PY
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../ci/app-debug.apk
+      - name: ميكروفون افتراضي (PulseAudio)
+        run: |
+          pulseaudio --start --exit-idle-time=-1 --daemonize || true
+          sleep 2
+          pactl load-module module-null-sink sink_name=vmic sink_properties=device.description=vmic
+          pactl set-default-source vmic.monitor
+          pactl list short sources; pactl list short sinks
+      - name: المحاكي
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QEMU_AUDIO_DRV: pa
+          QEMU_PA_SOURCE: vmic.monitor
+          QEMU_PA_SINK: vmic
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio -grpc 8554
+          script: timeout 900 bash ci/tq_emu.sh || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emu
+          path: ci/out/
