@@ -33,13 +33,14 @@ jobs:
           devs=[x for k,v in d.items() if 'iOS' in k for x in v]
           pick=[x for x in devs if 'Pro Max' in x['name']] or [x for x in devs if 'iPhone' in x['name']]
           print(pick[-1]['udid'])")
-          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b; xcrun simctl shutdown "$UDID"; sleep 3   # أنشئ قاعدة الصلاحيات ثم أطفئ كي لا يحتفظ النظام بقرار قديم
           BIN="$PWD/ci/sfrec"
           DB=$(find ~/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/TCC -name TCC.db | head -1); echo "TCC=$DB"
           for C in "$BIN:1" "net.wardyat.sfrec:0"; do
             sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,flags) VALUES ('kTCCServiceSpeechRecognition','${C%:*}',${C#*:},2,2,1,0);" || sqlite3 "$DB" ".schema access"
           done
-          sqlite3 "$DB" "select service,client,client_type,auth_value from access;"
+          sqlite3 "$DB" "select service,client,client_type,auth_value from access where service like '%Speech%';"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           for V in normal fast; do
             echo "== $V"; perl -e 'alarm 400; exec @ARGV' xcrun simctl spawn "$UDID" "$BIN" "$PWD/ci/speech_$V.wav" ar-SA 1 > ci/out/sf_$V.jsonl 2> ci/out/sf_$V.err || echo "exit $?"
             head -c 500 ci/out/sf_$V.jsonl; echo; wc -l ci/out/sf_$V.jsonl; head -3 ci/out/sf_$V.err
