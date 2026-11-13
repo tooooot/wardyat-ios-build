@@ -18,13 +18,12 @@ jobs:
       - run: brew install ffmpeg
       - name: تلاوة مسجّلة
         run: bash ci/emu_audio.sh ${{ inputs.page }}
-      - name: أداة التعرّف لمحاكي iPhone
+      - name: تطبيق التعرّف لمحاكي iPhone
         run: |
-          mkdir -p ci/out
+          mkdir -p ci/out ci/sfrec.app
           SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
-          swiftc -O -sdk "$SDK" -target arm64-apple-ios17.0-simulator ci/sfrec.swift -o ci/sfrec \
-            -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker ci/sf.plist 2>&1 | tail -20
-          codesign -f -s - ci/sfrec; file ci/sfrec
+          swiftc -O -sdk "$SDK" -target arm64-apple-ios17.0-simulator ci/sfrec.swift -o ci/sfrec.app/sfrec 2>&1 | tail -20
+          cp ci/sf.plist ci/sfrec.app/Info.plist; codesign -f -s - ci/sfrec.app; ls ci/sfrec.app
       - name: تشغيل داخل المحاكي (عادي ثم أسرع)
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "
@@ -33,16 +32,16 @@ jobs:
           devs=[x for k,v in d.items() if 'iOS' in k for x in v]
           pick=[x for x in devs if 'Pro Max' in x['name']] or [x for x in devs if 'iPhone' in x['name']]
           print(pick[-1]['udid'])")
-          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b; xcrun simctl shutdown "$UDID"; sleep 3   # أنشئ قاعدة الصلاحيات ثم أطفئ كي لا يحتفظ النظام بقرار قديم
-          BIN="$PWD/ci/sfrec"
+          BID=net.wardyat.sfrec
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b; xcrun simctl install "$UDID" ci/sfrec.app; xcrun simctl shutdown "$UDID"; sleep 3
           DB=$(find ~/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/TCC -name TCC.db | head -1); echo "TCC=$DB"
-          for C in "$BIN:1" "net.wardyat.sfrec:0"; do
-            sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,flags) VALUES ('kTCCServiceSpeechRecognition','${C%:*}',${C#*:},2,2,1,0);" || sqlite3 "$DB" ".schema access"
-          done
-          sqlite3 "$DB" "select service,client,client_type,auth_value from access where service like '%Speech%';"
+          sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,flags) VALUES ('kTCCServiceSpeechRecognition','$BID',0,2,2,1,0);"
+          sqlite3 "$DB" "select service,client,auth_value from access where service like '%Speech%';"
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           for V in normal fast; do
-            echo "== $V"; perl -e 'alarm 400; exec @ARGV' xcrun simctl spawn "$UDID" "$BIN" "$PWD/ci/speech_$V.wav" ar-SA 1 > ci/out/sf_$V.jsonl 2> ci/out/sf_$V.err || echo "exit $?"
+            echo "== $V"; rm -f ci/out/sf_$V.jsonl; touch ci/out/sf_$V.jsonl
+            xcrun simctl launch --terminate-running-process --stdout="$PWD/ci/out/sf_$V.jsonl" --stderr="$PWD/ci/out/sf_$V.err" "$UDID" "$BID" "$PWD/ci/speech_$V.wav" ar-SA 1
+            for i in $(seq 1 80); do sleep 5; grep -q '"k":"done"' ci/out/sf_$V.jsonl && break; done
             head -c 500 ci/out/sf_$V.jsonl; echo; wc -l ci/out/sf_$V.jsonl; head -3 ci/out/sf_$V.err
           done
       - if: always()
