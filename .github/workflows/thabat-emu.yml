@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       page: { description: 'رقم الصفحة', default: '56' }
+      offline: { description: 'بلا إنترنت: واجهة مضمّنة في التطبيق وقطع الشبكة (1/0)', default: '0' }
 
 jobs:
   emu:
@@ -31,7 +32,12 @@ jobs:
           python3 - <<'PY'
           import json
           c = json.load(open('capacitor.config.json'))
-          c['server'] = {'androidScheme': 'https', 'url': 'https://thabat.wardyat.net/tl-test.html?p=${{ inputs.page }}&rec=emu', 'allowNavigation': ['thabat.wardyat.net']}
+          if '${{ inputs.offline }}' == '1':
+              # الواجهة من داخل التطبيق نفسه (localhost) كما في المتجر؛ لا رابط بعيد
+              open('www/index.html', 'w').write('<!DOCTYPE html><meta charset="utf-8"><script>location.replace("/tl-test.html?p=${{ inputs.page }}&rec=emu")</script>')
+              c['server'] = {'androidScheme': 'https'}
+          else:
+              c['server'] = {'androidScheme': 'https', 'url': 'https://thabat.wardyat.net/tl-test.html?p=${{ inputs.page }}&rec=emu', 'allowNavigation': ['thabat.wardyat.net']}
           json.dump(c, open('capacitor.config.json', 'w'), ensure_ascii=False)
           PY
           npx cap sync android
@@ -49,6 +55,7 @@ jobs:
       - name: المحاكي
         uses: reactivecircus/android-emulator-runner@v2
         env:
+          OFFLINE: ${{ inputs.offline }}
           QEMU_AUDIO_DRV: pa
           QEMU_PA_SOURCE: vmic.monitor
           QEMU_PA_SINK: vmic

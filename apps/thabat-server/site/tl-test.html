@@ -19,11 +19,11 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 </head>
 <body>
 <div id="app"></div>
-<script src="/common.js?v=20261111a"></script>
+<script src="/common.js?v=20261113a"></script>
 <script src="/native.js?v=20261112g"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
-<script src="/tl2.js?v=20261112k"></script>
+<script src="/tl2.js?v=20261112m"></script>
 <script src="/tlflow.js?v=20261112c"></script>
 <script>
 // صفحة تجربة التلاوة: بلا حساب ولا حفظ. المحاذاة الجديدة liveAlign2 + سجل مباشر لما يسمعه الميكروفون.
@@ -109,7 +109,7 @@ async function tilawa(page) {
   // ---- تسجيل جلسة الاختبار (برابط فيه rec=المفتاح فقط): الصوت + سجلّ التظليل يُرفعان ليحلّلهما Claude ----
   const RECKEY = new URLSearchParams(location.search).get('rec');
   const RECAUDIO = new URLSearchParams(location.search).get('audio') === '1';   // تسجيل الصوت يعطّل المتعرّف على بعض الجوالات: الافتراضي سجلّ بلا صوت
-  let R = null, RECOFF = false; const rt = () => Math.round(performance.now() - (R ? R.t0 : 0)), rlog = o => { if (R) R.log.push(Object.assign({ t: rt() }, o)); };
+  let R = null, RECOFF = false; const rt = () => Math.round(performance.now() - (R ? R.t0 : 0)), rlog = o => { try { console.log('TLLOG ' + JSON.stringify(o).slice(0, 300)); } catch (_) {} if (R) R.log.push(Object.assign({ t: rt() }, o)); };
   window.__srlog = o => rlog(o);   // خطوات المتعرّف الأصلي في التطبيق
   async function recStart() {
     if (!RECKEY || R) return;

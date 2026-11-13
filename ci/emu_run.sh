@@ -10,6 +10,11 @@ python3 -m pip install -q grpcio
 adb install -r ci/app-debug.apk
 adb shell pm grant net.wardyat.thabat android.permission.RECORD_AUDIO
 adb emu avd hostmicoff || true
+if [ "${OFFLINE:-0}" = "1" ]; then
+  adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable || true
+  sleep 3; echo "NET after disable:"; adb shell ping -c 1 -W 2 8.8.8.8 || echo "NO NETWORK (expected)"
+  adb shell dumpsys connectivity | grep -i -E "NetworkAgentInfo|state:" | head -5
+fi
 i=0
 for RUN in "normal 0" "fast 0"; do
   set -- $RUN; i=$((i+1))
@@ -22,4 +27,4 @@ for RUN in "normal 0" "fast 0"; do
   adb exec-out screencap -p > ci/out/after_$i.png
 done
 adb logcat -d > ci/out/logcat.txt
-grep -E "RecognitionClient|plugin error|FinalS3|NO_SPEECH|AudioRecordSource" ci/out/logcat.txt | cut -c1-220 > ci/out/logcat_speech.txt
+grep -E "chromium|Capacitor/Console|RecognitionClient|plugin error|FinalS3|NO_SPEECH|AudioRecordSource" ci/out/logcat.txt | cut -c1-220 > ci/out/logcat_speech.txt

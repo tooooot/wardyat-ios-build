@@ -10,10 +10,49 @@ const el = (tag, attrs = {}, ...kids) => {
   kids.flat(Infinity).forEach(c => { if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(c)); });
   return e;
 };
+// ── العمل بلا إنترنت: آخر حالة تُحفظ بالجهاز، وتسجيل صفحة التلاوة يُؤجَّل ثم يُرسَل عند عودة الاتصال ──
+const OFL = {
+  g: k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } },
+  s: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+  kid: p => (/^v2\/kids\/([^\/?]+)/.exec(p) || [])[1],
+  busy: false,
+  async flush() {
+    if (OFL.busy) return; OFL.busy = true;
+    try {
+      let q = OFL.g('ofl_q') || [];
+      while (q.length) {
+        const it = q[0];
+        let r; try { r = await fetch('/api/' + it.path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(it.sess ? { 'X-Session': it.sess } : {}) }, body: JSON.stringify(it.body) }); } catch (_) { break; }   // لا اتصال: نبقيه
+        if (r.status >= 500) break;
+        q.shift(); OFL.s('ofl_q', q);   // نجح، أو 409 مسجّل سابقاً، أو رُفض: لا نكرره
+      }
+    } finally { OFL.busy = false; }
+  },
+  queued: () => (OFL.g('ofl_q') || []).length,
+  // تقدير الحالة محلياً بعد تسجيل صفحة بلا اتصال
+  apply(path, body, st) {
+    if (!st) return null; st = JSON.parse(JSON.stringify(st)); const R = st.reading;
+    if (/\/read-page$/.test(path)) { st.readPage = +body.page || st.readPage; return st; }
+    if (/\/read$/.test(path) && R) { R.done = (R.done || 0) + 1; R.left = Math.max(0, (R.target || 0) - R.done); R.complete = R.target > 0 && R.done >= R.target; st.readPage = ((+body.page || 0) % 604) + 1; st.offlinePending = true; }
+    return st;
+  },
+};
+if (typeof window !== 'undefined') window.addEventListener('online', () => OFL.flush());
 async function api(path, method = 'GET', body) {
-  const r = await fetch('/api/' + path, { method, headers: { 'Content-Type': 'application/json', ...(() => { try { const s = localStorage.getItem('ayah_session'); return s ? { 'X-Session': s } : {}; } catch (_) { return {}; } })() }, body: body ? JSON.stringify(body) : undefined });
+  const sess = (() => { try { return localStorage.getItem('ayah_session'); } catch (_) { return null; } })(), kid = OFL.kid(path);
+  let r;
+  try { r = await fetch('/api/' + path, { method, headers: { 'Content-Type': 'application/json', ...(sess ? { 'X-Session': sess } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
+  catch (e) {   // لا اتصال
+    if (kid && method === 'GET') { const c = OFL.g('ofl_st_' + kid); if (c && c.reading) return Object.assign({}, c, { offline: true }); }
+    if (kid && method === 'POST' && /\/read(-page)?$/.test(path)) {
+      const q = OFL.g('ofl_q') || []; q.push({ path, body, sess }); OFL.s('ofl_q', q);
+      const st = OFL.apply(path, body || {}, OFL.g('ofl_st_' + kid)); if (st) { OFL.s('ofl_st_' + kid, st); return Object.assign({}, st, { offline: true }); }
+    }
+    throw e;
+  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || 'خطأ'), { status: r.status });
+  if (kid && j && j.reading) { OFL.s('ofl_st_' + kid, j); if (method === 'GET' && OFL.queued()) OFL.flush(); }
   return j;
 }
 const AR_DIGITS = n => String(n); // أرقام لاتينية: أوضح في الخط ولا تلخبط الاتجاه
