@@ -23,7 +23,7 @@ body{background:#efe6cc;overflow:hidden;height:100dvh;margin:0}
 <script src="/native.js?v=20261112g"></script>
 <script src="/mushaf.js?v=20261111a"></script>
 <script src="/touch.js?v=20261112b"></script>
-<script src="/tl2.js?v=20261113a"></script>
+<script src="/tl2.js?v=20261113b"></script>
 <script src="/tlflow.js?v=20261112c"></script>
 <script>
 // صفحة تجربة التلاوة: بلا حساب ولا حفظ. المحاذاة الجديدة liveAlign2 + سجل مباشر لما يسمعه الميكروفون.
@@ -72,7 +72,7 @@ async function tilawa(page) {
   const mark = () => { host.querySelectorAll('.mw.cur2').forEach(x => x.classList.remove('cur2')); const n = L.E && L.E.slice(L.st.pos).find(x => x.s); if (n) n.s.classList.add('cur2'); };
   async function build() {
     if (L.E) return true;
-    const W = await fetch('/data/words.json').then(r => r.json()).catch(() => null); if (!W) return false;
+    const W = await fetch('/data/words.json').then(r => r.json()).catch(() => null); if (!W) return false; if (!liveAlign2.vocab) { const V = new Set(); for (const k in W) for (const w of W[k]) V.add(w); liveAlign2.vocab = V; }
     const E = [];
     [...c.el.children].forEach(ch => {
       if (ch.classList.contains('mbis')) ['بسم', 'الله', 'الرحمن', 'الرحيم'].forEach(w => E.push({ w, v: 1, s: null }));

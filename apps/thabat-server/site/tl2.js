@@ -43,8 +43,8 @@
         const nx = H[st.used + 1], confirmed = nx !== undefined && real(st.pos + k + 1) && sw(E[st.pos + k + 1].w, nx);   // الكلمة التالية تؤكد أن القارئ فعلاً أمامنا
         if (k <= MAXSKIP || (tol && confirmed)) {   // المتعرّف أسقط كلمات (قراءة سريعة): نعدّها مقروءة ونكمل
           const sub = Math.min(k, st.bad || 0), bw = st.bw || [];
-          const far = q => { const x = E[st.pos + q].w, y = bw[bw.length - sub + q] || ''; return ((lev(x, y) >= 3 && lev(x, y) / Math.max(x.length, y.length) >= 0.5) || (lev(x, y) >= 2 && lev(x, y) / Math.max(x.length, y.length) >= 0.6)) && !x.startsWith(y) && !y.startsWith(x) && !x.endsWith(y) && !y.endsWith(x); };   // الحمرة فقط لكلمة مسموعة بعيدة فعلاً (لا تنويع سماع)   // سمعنا كلمة غريبة ثم أتت التالية صحيحة ← القارئ أبدل كلمة (لا أن المتعرّف أسقطها): تُعلَّم خطأً ويستمر التتبع
-          for (let q = 0; q < k; q++) { hits.push(st.pos + q); (q < sub && far(q) ? wrong : soft).push(st.pos + q); }
+          const far = q => { const x = E[st.pos + q].w, y = bw[bw.length - sub + q] || ''; return ((lev(x, y) >= 3 && lev(x, y) / Math.max(x.length, y.length) >= 0.5) || (lev(x, y) >= 2 && lev(x, y) / Math.max(x.length, y.length) >= 0.6)) && !x.startsWith(y) && !y.startsWith(x) && !x.endsWith(y) && !y.endsWith(x) && y.length >= 3 && (!liveAlign2.vocab || liveAlign2.vocab.has(y)) && (st.pos + q - (st.lastRed === undefined ? -99 : st.lastRed) >= 6); };   // الحمرة فقط إن كانت المسموعة كلمة قرآنية حقيقية (لا خطأ سماع) وبعيدة عن حمرة سابقة   // الحمرة فقط لكلمة مسموعة بعيدة فعلاً (لا تنويع سماع)   // سمعنا كلمة غريبة ثم أتت التالية صحيحة ← القارئ أبدل كلمة (لا أن المتعرّف أسقطها): تُعلَّم خطأً ويستمر التتبع
+          for (let q = 0; q < k; q++) { hits.push(st.pos + q); if (q < sub && far(q)) { wrong.push(st.pos + q); st.lastRed = st.pos + q; } else soft.push(st.pos + q); }
           hits.push(st.pos + k); st.pos += k + 1; st.used++; st.bad = 0; st.bw = []; continue;
         }
         err = st.pos; kind = 'skip'; break;
