@@ -87,7 +87,7 @@ async function tilawa(page) {
     L.lastH = H; D.words = Math.max(D.words, H.length); D.last = H; rlog({ k: 'res', n: H.length, w: H.join(' ').slice(-500), fin: fin ? 1 : 0, pos: L.st.pos });
     for (let g = 0; g < 40; g++) {
       const r = liveAlign2(L.E, L.st, H, fin || L.st.pos >= L.E.length - 3, { tol: TOL });
-      r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.wrong.includes(i) ? 'err' : r.soft.includes(i) ? 'sf' : 'rd'); });
+      r.wrong.forEach(i => rlog({ k: 'wrong', i, w: L.E[i].w })); r.hits.forEach(i => { const s = L.E[i].s; if (s) s.classList.add(r.wrong.includes(i) ? 'err' : r.soft.includes(i) ? 'sf' : 'rd'); });
       D.soft += r.soft.length;
       if (r.hits.length) L.stall = 0; else L.stall = (L.stall || 0) + Math.max(0, H.length - (L.prevLen || 0));
       L.prevLen = H.length;
