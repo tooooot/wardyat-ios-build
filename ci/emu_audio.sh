@@ -12,4 +12,6 @@ for a in $AY; do
 done
 ffmpeg -loglevel error -y -f concat -safe 0 -i ci/a/list.txt -c:a pcm_s16le ci/speech_normal.wav
 ffmpeg -loglevel error -y -i ci/speech_normal.wav -filter:a "atempo=1.3" ci/speech_fast.wav
+ffmpeg -loglevel error -y -i ci/speech_normal.wav -filter:a "atempo=1.6" ci/speech_fast16.wav
+ffmpeg -loglevel error -y -i ci/speech_normal.wav -filter:a "atempo=2.0" ci/speech_fast20.wav
 ls -la ci/*.wav
