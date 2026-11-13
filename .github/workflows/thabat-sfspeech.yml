@@ -24,7 +24,7 @@ jobs:
       - name: تشغيل (عادي ثم أسرع)
         run: |
           for V in normal fast; do
-            echo "== $V"; timeout 300 ./ci/sfrec ci/speech_$V.wav ar-SA 1 > ci/out/sf_$V.jsonl 2> ci/out/sf_$V.err || echo "exit $?"
+            echo "== $V"; perl -e 'alarm 300; exec @ARGV' ./ci/sfrec ci/speech_$V.wav ar-SA 1 > ci/out/sf_$V.jsonl 2> ci/out/sf_$V.err || echo "exit $?"
             head -c 600 ci/out/sf_$V.jsonl; echo; wc -l ci/out/sf_$V.jsonl
           done
       - if: always()
