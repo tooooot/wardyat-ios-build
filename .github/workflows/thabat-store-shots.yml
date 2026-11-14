@@ -1,0 +1,24 @@
+name: ثبات — لقطات المتجر (آيفون وآيباد)
+on:
+  workflow_dispatch:
+env:
+  WEB_OPEN: "1"
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/thabat-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install playwright && python -m playwright install chromium
+      - run: |
+          SHOT_W=1032 SHOT_H=1376 SHOT_SCALE=2 SHOT_DIR=ipad python3 tests/store_shots.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipad-shots
+          path: apps/thabat-server/out/ipad/

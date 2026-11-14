@@ -3,7 +3,7 @@
 out/store/*.png"""
 import io, json, math, os, socket, struct, subprocess, sys, tempfile, time, urllib.request, wave
 from playwright.sync_api import sync_playwright
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(ROOT, 'out', 'store'); os.makedirs(OUT, exist_ok=True)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(ROOT, 'out', os.environ.get('SHOT_DIR', 'store')); os.makedirs(OUT, exist_ok=True)
 s = socket.socket(); s.bind(('127.0.0.1', 0)); PT = s.getsockname()[1]; s.close(); BT = f'http://127.0.0.1:{PT}'; D = tempfile.mkdtemp()
 srv = subprocess.Popen(['node', os.path.join(ROOT, 'server/server.js')], env={**os.environ, 'PORT': str(PT), 'DATA_DIR': D, 'ORIGIN': BT, 'TEST_AUTH': '1', 'GOOGLE_CLIENT_ID': 'g', 'GOOGLE_CLIENT_SECRET': 's'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for _ in range(60):
@@ -28,11 +28,11 @@ for i, (name, age, method) in enumerate([('سارة', 9, 'voice'), ('خالد', 
     st = get(f'/api/v2/kids/{kid["id"]}/state', ks); rid = upload(ks, kid['id'], wav(3.0))
     post(f'/api/v2/kids/{kid["id"]}/result', {'key': st['next']['key'], 'kind': 'new', 'method': method, 'score': 1 if method == 'voice' else 0, 'rec': rid, 'secs': 120, 'diag': {'sr': method == 'voice'}}, ks)
     kids.append((kid, ks))
-W, H = 430, 932
+W, H = int(os.environ.get('SHOT_W', 430)), int(os.environ.get('SHOT_H', 932)); SC_F = int(os.environ.get('SHOT_SCALE', 3))
 with sync_playwright() as p:
     br = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
     def ctx(sess, stub=False):
-        c = br.new_context(viewport={'width': W, 'height': H}, device_scale_factor=3, locale='ar-SA', is_mobile=True, has_touch=True)
+        c = br.new_context(viewport={'width': W, 'height': H}, device_scale_factor=SC_F, locale='ar-SA', is_mobile=True, has_touch=True)
         if stub: c.add_init_script(STUB)
         c.add_init_script(f"try{{localStorage.setItem('ayah_session','{sess}')}}catch(e){{}}"); return c
     # 1) لوحة الأب: كل ولد ببطاقته وأزرار الاستماع والموافقة
