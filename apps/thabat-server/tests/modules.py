@@ -146,7 +146,7 @@ def drive_talaqa(pg):
     while time.time() - t0 < 420:
       try:
         st = pg.evaluate("""()=>({tb:!!document.querySelector('#tb'),h:!!document.querySelector('#h'),bt:!!document.querySelector('#bt.ok'),y:!!document.querySelector('#y'),gd:!!document.querySelector('#gd'),
-          nx:!!document.querySelector('#nx')&&document.querySelector('#nx').offsetParent!==null,pl:!!document.querySelector('#pl'),opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
+          nx:!!document.querySelector('#nx')&&document.querySelector('#nx').offsetParent!==null,pl:!!document.querySelector('#pl'),wd:(document.querySelector('.center .word')||{}).innerText||'',opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
         if st['tb']: return reads
         if st['sk']:   # iOS: شاشة «سجّل قراءتك لأبيك» بعد انتهاء التعرّف
             pg.click('#bt'); pg.wait_for_timeout(1500); pg.click('#bt'); pg.wait_for_timeout(800); continue
@@ -168,6 +168,7 @@ def drive_talaqa(pg):
             continue
         if st['opt']: pg.click('.opt >> nth=0'); pg.wait_for_timeout(2000); continue
         if st['nx']: pg.click('#nx'); pg.wait_for_timeout(300); continue
+        if st['wd'] and not st['bt']: pg.evaluate('t=>window.__say(t)', st['wd']); pg.wait_for_timeout(1500); continue   # كلمة التسخين: يقرؤها الولد فيسمعه التطبيق
         if st['pl']: pg.click('#pl'); pg.wait_for_timeout(1200); continue   # الاستماع: لا «التالي» قبل أن يسمع الولد القطعة
         if st['h'] and not st['tb']: pg.click('#h'); pg.wait_for_timeout(500); continue   # «هيّا نبدأ» بعد تحديد المستوى (شاشة النتيجة يظهر فيها زر العودة فننتهي قبلها)
         if st['go']: pg.click('#go'); pg.wait_for_timeout(300); continue
