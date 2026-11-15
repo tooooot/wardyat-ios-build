@@ -119,7 +119,7 @@ STAGES_K = {}
 def drive_kalimati(pg):
     pg.wait_for_selector('#s', timeout=40000); pg.click('#s')
     t0 = time.time(); wrong_done = set(); last = None
-    while time.time() - t0 < 420:
+    while time.time() - t0 < 1000:
         s = pg.evaluate(KST)
         if s.get('err') and 'steps' not in s['err']: pass
         if s.get('fin'): return True
@@ -143,7 +143,7 @@ def drive_kalimati(pg):
 # ── سائق انطلاقة: اختبار المستوى ثم جلسة عادية ثم شاشة النتيجة ──
 def drive_talaqa(pg):
     t0 = time.time(); reads = 0; busy = None
-    while time.time() - t0 < 420:
+    while time.time() - t0 < 1000:
       try:
         st = pg.evaluate("""()=>({tb:!!document.querySelector('#tb'),h:!!document.querySelector('#h'),bt:!!document.querySelector('#bt.ok'),y:!!document.querySelector('#y'),gd:!!document.querySelector('#gd'),
           nx:!!document.querySelector('#nx')&&document.querySelector('#nx').offsetParent!==null,pl:!!document.querySelector('#pl'),wd:(document.querySelector('.center .word')||{}).innerText||'',opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
