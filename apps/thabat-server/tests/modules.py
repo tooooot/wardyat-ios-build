@@ -153,7 +153,11 @@ def drive_talaqa(pg):
             ws = pg.evaluate("()=>[...document.querySelectorAll('#txt .w')].map(s=>s.innerText)")
             for k in range(1, len(ws) + 1):
                 pg.evaluate("t=>window.__say(t)", ' '.join(ws[:k])); pg.wait_for_timeout(120)
-            reads += 1; pg.wait_for_timeout(900); continue
+            reads += 1; pg.wait_for_timeout(900)
+            try:   # بعد اكتمال الكلمات يظهر زر «انتهيت»: الولد يضغطه لإنهاء القراءة
+                if pg.evaluate("()=>{const b=document.querySelector('#bt');return !!b&&!b.classList.contains('hid')}"): pg.click('#bt', timeout=3000)
+            except Exception: pass
+            continue
         if st['gd']: pg.click('#gd'); continue
         if st['y']:
             for _ in range(8):
