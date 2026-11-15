@@ -144,6 +144,7 @@ def drive_kalimati(pg):
 def drive_talaqa(pg):
     t0 = time.time(); reads = 0; busy = None
     while time.time() - t0 < 420:
+      try:
         st = pg.evaluate("""()=>({tb:!!document.querySelector('#tb'),h:!!document.querySelector('#h'),bt:!!document.querySelector('#bt.ok'),y:!!document.querySelector('#y'),gd:!!document.querySelector('#gd'),
           nx:!!document.querySelector('#nx'),opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
         if st['tb']: return reads
@@ -170,6 +171,9 @@ def drive_talaqa(pg):
         if st['h'] and not st['tb']: pg.click('#h'); pg.wait_for_timeout(500); continue   # «هيّا نبدأ» بعد تحديد المستوى (شاشة النتيجة يظهر فيها زر العودة فننتهي قبلها)
         if st['go']: pg.click('#go'); pg.wait_for_timeout(300); continue
         pg.wait_for_timeout(400)
+      except Exception as e:
+        if 'Timeout' not in str(e): raise
+        pg.wait_for_timeout(300)
     return reads
 
 def run_device(p, name, idx):
