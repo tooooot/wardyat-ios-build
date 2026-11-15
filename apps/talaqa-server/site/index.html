@@ -312,7 +312,7 @@ function warmup(){const pool=[...(C.words[S.it.l]||C.words[1])].sort(()=>Math.ra
   $('#quit').onclick=()=>{stopSp();quit()};
   if(!live){$('#y').onclick=()=>{S.warm.ok++;S.warm.n++;i++;show()};$('#n').onclick=()=>{S.warm.n++;i++;show()};return}
   if(!sp){sp=Speech.create({lang:EN()?'en-US':'ar-SA',onText:t=>{if(done||i>=pool.length)return;clearTimeout(silent);const exp=E.norm(pool[i]),H=cnt(t);try{console.log('TQLOG '+JSON.stringify({k:'res',i,h:H.slice(-3).join(' ')}))}catch(_){}
-    if(H.length&&(E.isMatch(exp,H[H.length-1])||H.slice(base).some(h=>E.isMatch(exp,h))))return adv(true);
+    const kw=exp.split(' ').filter(Boolean).length;if(H.length&&(E.isMatch(exp,H[H.length-1])||H.slice(base).some(h=>E.isMatch(exp,h))||(kw>1&&(E.isMatch(exp,H.slice(-kw).join(' '))||H.slice(-kw).join(' ')===exp))))return adv(true);   // كلمة من عدة كلمات («على الرغم»): تُقارن بآخر كلماتها المسموعة
     clearTimeout(tmr);tmr=setTimeout(()=>{if(done)return;att++;if(att>=2)return adv(false);const s=$('#st');if(s)s.innerHTML='<span class="hint">حَاوِلْ مَرَّةً أُخْرَى</span>'},1700)},
     onError:k=>{diag('sr_error','warm:'+k);manual()}});
    try{sp.start()}catch(e){diag('sr_start_fail','warm');manual();return}}
