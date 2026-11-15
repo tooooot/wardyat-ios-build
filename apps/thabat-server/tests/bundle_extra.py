@@ -85,6 +85,17 @@ with sync_playwright() as p:
     # إعادة تحميل: القائمة تُقرأ من الجهاز
     pg.goto(f'http://localhost:{PW}/app'); pg.wait_for_function('window.audioCacheStats && window.audioCacheStats().files>=1', timeout=15000); RES['بعد إعادة التشغيل: الملف معروف'] = '/_f/' in pg.evaluate("bundleUrl('/audio/001001.mp3')")
     ctx.close()
+    # ٢-ب) التنزيل المسبق في الخلفية لصوت انطلاقة وكلماتي
+    ctx = br.new_context(); ctx.add_init_script(FSSTUB); pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:120]))
+    pg.route('**/api/audio-list', lambda r: r.fulfill(status=200, content_type='application/json', body='{"files":["audio/pf1.mp3","syl/pf2.mp3"]}'))
+    pg.route('**/audio/pf1.mp3', lambda r: r.fulfill(status=200, content_type='audio/mpeg', body=b'x' * 500))
+    pg.route('**/syl/pf2.mp3', lambda r: r.fulfill(status=200, content_type='audio/mpeg', body=b'y' * 500))
+    pg.goto(f'http://localhost:{PW}/app'); pg.wait_for_function('window.audioCacheStats && window.audioCacheStats().enabled', timeout=15000)
+    pg.evaluate('window.prefetchAudio()')
+    try: pg.wait_for_function("window.__files && window.__files['audio__pf1.mp3'] && window.__files['syl__pf2.mp3']", timeout=15000); RES['تنزيل مسبق: الملفان حُفظا بالخلفية'] = True
+    except Exception: RES['تنزيل مسبق: الملفان حُفظا بالخلفية'] = False
+    pg.wait_for_timeout(1500); RES['تنزيل مسبق: سُجّل الاكتمال (لا يُعاد قبل أسبوع)'] = pg.evaluate("+localStorage.getItem('pf_ok')>0")
+    ctx.close()
     # ٣) التحديث الحي
     ctx = br.new_context(); ctx.add_init_script(FSSTUB); pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:120]))
     pg.goto(f'http://localhost:{PW}/app'); pg.wait_for_function('window.audioCacheStats && window.audioCacheStats().enabled', timeout=15000)

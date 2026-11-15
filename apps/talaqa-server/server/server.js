@@ -133,7 +133,10 @@ function card(){const t=today();return{contract:'wardyat.module-card',version:1,
 const body=(req,max=80000)=>new Promise((ok,no)=>{let b='';req.on('data',c=>{b+=c;if(b.length>max){no(new Error('big'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(b||'{}'))}catch(e){no(e)}})});
 const J=(res,o,c=200,h={})=>{res.writeHead(c,{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...h});res.end(JSON.stringify(o))};
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.mp3':'audio/mpeg','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
-function stat(res,rel,req){const f=path.join(SITE,path.normalize(rel).replace(/^(\.\.[\/\\])+/,''));if(!f.startsWith(SITE)){res.writeHead(403);return res.end()}
+const WEB_OPEN=process.env.WEB_OPEN==='1';   // الويب مغلق (قرار المالك 2026-11-15): يُخدَّم فقط الصوت والخطوط للتطبيق؛ WEB_OPEN=1 للاختبارات
+function webT(req){if(WEB_OPEN)return true;try{const sec=fs.readFileSync(path.join(DATA,'webtest.secret'),'utf8').trim();if(!sec||!req)return false;if(new URL(req.url,'http://x').searchParams.get('wt')===sec)return 'set:'+sec;return (req.headers.cookie||'').split(/;\s*/).includes('wt='+sec)}catch(e){return false}}
+function stat(res,rel,req){const wt=webT(req);if(typeof wt==='string')res.setHeader('Set-Cookie','wt='+wt.slice(4)+'; Path=/; Max-Age=7200; Secure; SameSite=None');if(!wt&&!/^\/(audio|syl|wrd|wrd_en|fonts)\//.test('/'+String(rel).replace(/^\/+/,''))){res.writeHead(404,{'content-type':'text/plain'});return res.end('404')}
+  const f=path.join(SITE,path.normalize(rel).replace(/^(\.\.[\/\\])+/,''));if(!f.startsWith(SITE)){res.writeHead(403);return res.end()}
  fs.stat(f,(e,st)=>{if(e||!st.isFile()){res.writeHead(404);return res.end('404')}const x=path.extname(f);
   const h={'content-type':MIME[x]||'application/octet-stream','cache-control':(x==='.mp3'||x==='.woff2')?'public, max-age=604800':'no-cache','x-robots-tag':'noindex, nofollow','accept-ranges':'bytes'};
   const rg=req&&req.headers.range&&/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);   // الصوت يحتاج Range ليقفز إلى كلمة بعينها
@@ -147,6 +150,7 @@ const CORS_OK=new Set(['capacitor://localhost','https://localhost','http://local
 function cors(q,r){const o=q.headers.origin;if(o&&(CORS_OK.has(o)||(process.env.CORS_LOCALHOST_ANYPORT==='1'&&/^http:\/\/localhost:\d+$/.test(o)))){r.setHeader('Access-Control-Allow-Origin',o);r.setHeader('Vary','Origin');r.setHeader('Access-Control-Allow-Headers','content-type,authorization,x-signature,x-session');r.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');r.setHeader('Access-Control-Max-Age','600');if(q.method==='OPTIONS'){r.statusCode=204;r.end();return true}}return false}
 http.createServer(async(req,res)=>{try{if(cors(req,res))return;
  const u=new URL(req.url,'http://x'),p=u.pathname;let m;
+ if(req.method==='GET'&&p==='/api/audio-list'){if(!global.__AL){const o=[];for(const d of['audio','syl','wrd','wrd_en']){const w=(dd)=>{for(const e of fs.readdirSync(path.join(SITE,dd),{withFileTypes:true})){if(e.isDirectory())w(dd+'/'+e.name);else if(/\.mp3$/.test(e.name))o.push(dd+'/'+e.name)}};try{w(d)}catch(e){}}global.__AL=o}return J(res,{files:global.__AL})}
  if(req.method==='GET'&&p==='/api/kids')return J(res,Object.values(db.kids).filter(k=>!k.thabat).map(k=>({id:k.id,name:k.name,track:k.track,lang:langOf(k)})));   // أولاد ثبات لا يظهرون في قائمة الاختيار
  if(req.method==='GET'&&(m=p.match(/^\/api\/kid\/([\w-]+)$/))){const k=kidOf(m[1]);return k?J(res,summary(k)):J(res,{error:'nf'},404)}
  if(req.method==='POST'&&(m=p.match(/^\/api\/kid\/([\w-]+)\/session$/))){

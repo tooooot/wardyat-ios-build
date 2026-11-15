@@ -142,7 +142,9 @@ http.createServer((q,r)=>{if(cors(q,r))return;const chunks=[];let got=0;q.on('da
   const a=JSON.parse(body);f.kids.push({id:rid().slice(0,6),name:String(a.name).slice(0,30),token:rid(),newPerDay:1,log:[],hears:{}});save();return json(r,200,{})}
  if((m=p.match(/^\/api\/p\/([\w-]+)\/kid\/(\w+)\/settings$/))&&q.method==='POST'){const{f,role}=find(m[1]);if(role!=='p')return json(r,404,{});
   const k=f.kids.find(k=>k.id===m[2]);if(!k)return json(r,404,{});const bb=JSON.parse(body);if(bb.newPerDay!=null)k.newPerDay=Math.max(1,Math.min(3,+bb.newPerDay||1));if(bb.level!=null){k.level=Math.max(0,Math.min(5,+bb.level||0));k.placed=true}save();return json(r,200,{})}
+ if(p==='/api/audio-list'&&q.method==='GET'){if(!global.__AL){global.__AL=[];try{global.__AL=fs.readdirSync(path.join(SITE,'audio')).filter(x=>/\.mp3$/.test(x)).map(x=>'audio/'+x)}catch(e){}}return json(r,200,{files:global.__AL})}
  let file=p.startsWith('/k/')?'index.html':p.startsWith('/p/')?'parent.html':p.startsWith('/a/')?'audio.html':p==='/joy'?'joy.html':p.slice(1)||'index.html';
+ if(process.env.WEB_OPEN!=='1'&&!/^(audio|img)\//.test(file)){r.writeHead(404);return r.end('')}   // الويب مغلق (قرار المالك 2026-11-15): الصوت والصور للتطبيق فقط
  const fp=path.join(SITE,file);if(!fp.startsWith(SITE)||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){r.writeHead(404);return r.end('')}
  const size=fs.statSync(fp).size,ct=MIME[path.extname(fp)]||'application/octet-stream',h={'content-type':ct,'accept-ranges':'bytes','cache-control':/\.(mp3|webp)$/.test(file)?'public,max-age=86400':'no-cache','x-robots-tag':'noindex'};
  const rg=q.headers.range&&q.headers.range.match(/bytes=(\d*)-(\d*)/);

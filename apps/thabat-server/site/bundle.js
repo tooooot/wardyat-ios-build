@@ -103,6 +103,32 @@
   };
   setTimeout(async () => { const r = await runCheck(); if (r === 'failed' || r === 'error') setTimeout(runCheck, 60000); }, 6000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 600000) runCheck(); });
+  // ── تنزيل صوت انطلاقة وكلماتي في الخلفية: بلا إزعاج (بعد 25 ثانية من التشغيل، بخيطين، ويستأنف في كل تشغيل، ويتوقف إن انقطع الاتصال أو وُفّر البيانات) ──
+  const prefetch = async () => {
+    try {
+      await window.bundleReady; if (!FS || !CBASE || !navigator.onLine) return;
+      const c = navigator.connection; if (c && (c.saveData || c.type === 'cellular')) return;
+      const last = +lsg('pf_ok') || 0; if (Date.now() - last < 7 * 864e5) return;
+      let todo = [];
+      for (const m of ['talaqa', 'kalimati']) {
+        try { const l = await (await f0(origin(m) + '/api/audio-list', { cache: 'no-store' })).json(); (l.files || []).forEach(u => { const n = flat('/' + u); if (!CACHED.has(n)) todo.push([origin(m) + '/' + u, n]); }); } catch (_) { return; }
+      }
+      let i = 0, fail = 0, got = 0;
+      await Promise.all([0, 1].map(async () => {
+        while (i < todo.length && fail < 20) {
+          if (!navigator.onLine) { fail = 99; return; }
+          const [url, name] = todo[i++]; if (CACHED.has(name)) continue;
+          try { const r = await f0(url); if (!r.ok) throw 0; await FS.writeFile({ path: 'acache/' + name, data: await b64(await r.blob()), directory: 'DATA', recursive: true }); CACHED.add(name); got++; }
+          catch (_) { fail++; }
+          await new Promise(r => setTimeout(r, 120));
+        }
+      }));
+      if (fail < 20 && i >= todo.length) { lss('pf_ok', String(Date.now())); }
+      try { window.diag && window.diag('prefetch', got + '/' + todo.length + ' fail' + fail); } catch (_) {}
+    } catch (_) {}
+  };
+  setTimeout(prefetch, 25000);
+  window.prefetchAudio = () => { lss('pf_ok', null); return prefetch(); };
   window.audioCacheStats = () => ({ files: CACHED.size, pending: pending.size, enabled: !!(FS && CBASE) });
 
   const HEAVY = /^\/(audio|audio-ab|audio-ab2|audio-sud|syl|wrd|wrd_en)\//;

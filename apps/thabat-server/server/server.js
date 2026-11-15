@@ -269,6 +269,9 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const p = decodeURIComponent(url.pathname);
     countWeb(req, p, url);
+    // مفتاح اختبارات الأجهزة على GitHub: ?wt=<السر> (من DATA_DIR/webtest.secret) يفتح صفحات الويب لتلك الجلسة بكوكي، والإنتاج للجمهور يبقى مغلقاً
+    let WEBT = WEB_OPEN;
+    if (!WEBT) { try { const sec = fs.readFileSync(path.join(DATA_DIR, 'webtest.secret'), 'utf8').trim(); if (sec) { if (url.searchParams.get('wt') === sec) { WEBT = true; res.setHeader('Set-Cookie', 'wt=' + sec + '; Path=/; Max-Age=7200; Secure; SameSite=None'); } else if ((req.headers.cookie || '').split(/;\s*/).includes('wt=' + sec)) WEBT = true; } } catch (_) {} }
     if (p === '/healthz') return send(res, 200, { ok: true });
     // الروابط العميقة: iOS Universal Links وAndroid App Links (بصمة التوقيع من البيئة)
     if (p === '/.well-known/apple-app-site-association')
@@ -290,7 +293,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/') return serveFile(req, res, path.join(SITE, WEB_OPEN ? 'app.html' : GET_APP), 'no-store');
     const rel = p;
     // الويب مغلق: لا يُخدَّم من الملفات إلا ما يحتاجه التطبيقان (الحزمة الحيّة والصوت والخطوط) والصفحات القانونية (قرار المالك 2026-11-15)
-    if (!WEB_OPEN && !/^\/(live|audio|audio-fast|audio-sud|audio-ab|audio-ab2|fonts)\//.test(rel) && !/^\/(app\.css|common\.js|native\.js|icon-192\.png|icon-512\.png)$/.test(rel)) return send(res, 404, { error: 'غير موجود' });
+    if (!WEBT && !/^\/(live|audio|audio-fast|audio-sud|audio-ab|audio-ab2|fonts)\//.test(rel) && !/^\/(app\.css|common\.js|native\.js|icon-192\.png|icon-512\.png)$/.test(rel)) return send(res, 404, { error: 'غير موجود' });
     const file = path.normalize(path.join(SITE, rel));
     if (!file.startsWith(SITE + path.sep)) return send(res, 403, { error: 'no' });
     const cache = /^\/(audio|audio-fast|audio-sud|audio-ab|fonts)\//.test(rel) ? 'public, max-age=31536000, immutable' : 'no-cache';
