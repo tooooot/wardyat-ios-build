@@ -59,10 +59,10 @@ const startAuth = prov => {
   setTimeout(tick, 600);
 };
 function reviewerBox() {   // دخول مراجعي المتاجر (حساب موحّد لكل تطبيقاتنا)
-  const u = el('input', { placeholder: 'اسم المستخدم', autocomplete: 'username', dir: 'ltr' }), p = el('input', { type: 'password', placeholder: 'كلمة المرور', autocomplete: 'current-password', dir: 'ltr' }), m = el('div', { class: 'mute' });
+  const u = el('input', { placeholder: 'اسم المستخدم', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' }), p = el('input', { type: 'password', placeholder: 'كلمة المرور', autocomplete: 'current-password', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' }), m = el('div', { class: 'mute' });
   let role = 'guardian';
   const seg = el('div', { class: 'seg' }, [['guardian', 'أب/أم'], ['student', 'ابن']].map(([r, t]) => el('button', { class: r === role ? 'on' : '', onclick: e => { role = r; [...seg.children].forEach(c => c.classList.toggle('on', c === e.target)); } }, t)));
-  const f = el('div', { hidden: true }, seg, u, p, el('button', { class: 'btn ghost', onclick: async () => { try { const r = await api('auth/reviewer', 'POST', { user: u.value, pass: p.value, role }); ls.set('ayah_session', r.session); location.href = '/app'; } catch (e) { m.textContent = errMsg(e); } } }, 'دخول'), m);
+  const f = el('div', { hidden: true }, seg, u, p, el('button', { class: 'btn ghost', onclick: async () => { try { const r = await api('auth/reviewer', 'POST', { user: u.value.trim(), pass: p.value.trim(), role }); ls.set('ayah_session', r.session); location.href = '/app'; } catch (e) { m.textContent = errMsg(e); } } }, 'دخول'), m);
   return el('div', { style: 'text-align:center' }, el('button', { class: 'link', style: 'font-size:.8rem;color:var(--mute);font-weight:600', onclick: () => { f.hidden = !f.hidden; } }, 'دخول المراجعين (للمتاجر)'), f);
 }
 function signin(inv, who) {
@@ -74,14 +74,14 @@ function signin(inv, who) {
     !CFG.google && !CFG.apple ? el('p', { class: 'note' }, 'الدخول بالحساب سيُفعَّل قريباً.') : null];
   mountRaw(el('div', { class: 'signin' }, top, el('div', { class: 'sheetcard' }, el('h2', {}, inv ? 'تابع للدخول' : who === 'student' ? 'دخول الابن' : 'ابدأ الآن'), el('p', { class: 'lead' }, inv ? 'بحسابك الخاص، خطوة واحدة.' : who === 'student' ? 'ادخل بحسابك. هذه أول مرة؟ افتح رابط الدعوة الذي أرسله لك أبوك من هذا الجهاز.' : 'ادخل أو أنشئ حسابك بحساب واحد في خطوة واحدة.'), btns,
     !inv && who ? el('button', { class: 'link', style: 'margin-top:10px', onclick: () => { ls.del('ayah_want'); chooser(); } }, 'رجوع') : null,
-    el('p', { class: 'legal' }, 'بمتابعتك توافق على ', el('a', { href: '/privacy' }, 'سياسة الخصوصية')), CFG.reviewer ? reviewerBox() : null)));
+    el('p', { class: 'legal' }, 'بمتابعتك توافق على ', el('a', { href: '/privacy' }, 'سياسة الخصوصية')), CFG.reviewer && window.BUNDLED ? reviewerBox() : null)));
 }
 function chooser() {   // أول شاشة بلا دعوة ولا جلسة: من أنت؟
   const pick = who => { ls.set('ayah_want', who); signin(null, who); };
   mountRaw(el('div', { class: 'signin' }, el('div', { class: 'top' }, el('img', { class: 'logo', src: '/icon-192.png', alt: '' }), el('h1', {}, 'ثبات'), el('p', { class: 'tagline' }, 'عادات يومية صغيرة تثبت: آية، وكلمة، وقراءة.')),
     el('div', { class: 'sheetcard' }, el('h2', {}, 'من أنت؟'), el('p', { class: 'lead' }, 'اختر لنبدأ بما يناسبك.'),
       el('button', { class: 'btn gold', onclick: () => pick('guardian') }, 'أنا أب / أم'), el('button', { class: 'btn ghost', onclick: () => pick('student') }, 'أنا ابن'), el('button', { class: 'link', style: 'margin-top:6px', onclick: pasteInvite }, 'وصلتني دعوة'),
-      el('p', { class: 'legal' }, 'بمتابعتك توافق على ', el('a', { href: '/privacy' }, 'سياسة الخصوصية')), CFG.reviewer ? reviewerBox() : null)));
+      el('p', { class: 'legal' }, 'بمتابعتك توافق على ', el('a', { href: '/privacy' }, 'سياسة الخصوصية')), CFG.reviewer && window.BUNDLED ? reviewerBox() : null)));
 }
 
 // ───── ربط الدعوة بعد التثبيت (أول تشغيل بلا حساب) ─────

@@ -52,13 +52,14 @@ test('الروابط العميقة والصفحات المطلوبة للمتج
   const cfg = (await E.j('/api/auth/config')).j; assert.ok(cfg.google && cfg.apple && cfg.signup);
 });
 
-test('حساب المراجعين: دخول وصيّ وابن، رفض الخطأ، حدّ المحاولات', async () => {
-  const post = body => E.call('', 'POST', '/api/auth/reviewer', body);
+test('حساب المراجعين: دخول وصيّ وابن، رفض الخطأ، بلا حدّ للمحاولات، ومن التطبيق فقط', async () => {
+  const post = body => E.j('/api/auth/reviewer', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://localhost' }, body: JSON.stringify(body) });
+  assert.equal((await E.call('', 'POST', '/api/auth/reviewer', { user: 'rev@test.net', pass: 'rev-pass-123' })).r.status, 404);   // من الويب (بلا أصل التطبيق) غير متاح
   assert.equal((await E.j('/api/auth/config')).j.reviewer, true);
   const g = await post({ user: 'REV@test.net', pass: 'rev-pass-123' }); assert.equal(g.r.status, 200); assert.equal(g.j.role, 'guardian');
   const fam = (await E.call(g.j.session, 'GET', '/api/v2/family')).j; assert.equal(fam.kids.length, 1); assert.equal(fam.kids[0].name, 'ولدي');
   const st = await post({ user: 'rev@test.net', pass: 'rev-pass-123', role: 'student' }); assert.equal(st.j.role, 'student');
   const me = (await E.call(st.j.session, 'GET', '/api/v2/me')).j; assert.equal(me.profiles.length, 1); assert.equal(me.onboarding, null);
-  for (let i = 0; i < 5; i++) assert.equal((await post({ user: 'rev@test.net', pass: 'wrong' + i })).r.status, 401);
-  assert.equal((await post({ user: 'rev@test.net', pass: 'rev-pass-123' })).r.status, 429);
+  for (let i = 0; i < 8; i++) assert.equal((await post({ user: 'rev@test.net', pass: 'wrong' + i })).r.status, 401);
+  assert.equal((await post({ user: 'rev@test.net', pass: 'rev-pass-123' })).r.status, 200);
 });

@@ -155,11 +155,11 @@ function mount(ctx) {
     }
     if (p === '/api/auth/reviewer' && req.method === 'POST') {
       if (!REV) return send(res, 404, { error: 'غير متاح' });
+      if (!/^(capacitor|ionic|https?):\/\/localhost$/.test(String(req.headers.origin || ''))) return send(res, 404, { error: 'غير متاح' });   // من داخل التطبيق فقط (قرار المالك 2026-11-15)
       const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), now = Date.now();
-      const fl = (FAILS.get(ip) || []).filter(t => now - t < 600e3); FAILS.set(ip, fl); if (FAILS.size > 5000) FAILS.clear();
-      if (fl.length >= 5) return send(res, 429, { error: 'محاولات كثيرة، حاول لاحقاً' });
+      const fl = [];   // بلا حدّ للمحاولات (قرار المالك 2026-11-14): الحساب تجريبي للمراجعين
       const b = await ctx.readBody(req);
-      if (!revCheck(b.user, b.pass)) { fl.push(now); return send(res, 401, { error: 'بيانات غير صحيحة' }); }
+      if (!revCheck(b.user, b.pass)) { try { console.log('REVFAIL', JSON.stringify({ user: String(b.user || '').slice(0, 60), plen: String(b.pass || '').length, p0: String(b.pass || '').slice(0, 1), role: b.role, ua: String(req.headers['user-agent'] || '').slice(0, 60) })); } catch (_) {} fl.push(now); return send(res, 401, { error: 'بيانات غير صحيحة' }); }
       let f = db.families.find(x => x.reviewer);
       if (!f) {
         f = { id: ctx.rid(6), name: 'عائلتي', kids: [], created: ctx.today(), reviewer: true, guardians: [] };
