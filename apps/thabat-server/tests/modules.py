@@ -146,8 +146,8 @@ def drive_talaqa(pg):
     while time.time() - t0 < 1000:
       try:
         st = pg.evaluate("""()=>({tb:!!document.querySelector('#tb'),h:!!document.querySelector('#h'),bt:!!document.querySelector('#bt.ok'),y:!!document.querySelector('#y'),gd:!!document.querySelector('#gd'),
-          nx:!!document.querySelector('#nx')&&document.querySelector('#nx').offsetParent!==null,pl:!!document.querySelector('#pl'),wd:(document.querySelector('.center .word')||{}).innerText||'',opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
-        if st['tb']: return reads
+          nx:!!document.querySelector('#nx')&&document.querySelector('#nx').offsetParent!==null,pl:!!document.querySelector('#pl'),back:!!document.querySelector('#back'),wd:(document.querySelector('.center .word')||{}).innerText||'',opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
+        if st['tb'] or (reads >= 4 and st['back'] and st['go']): return reads   # الرئيسية بعد إتمام الجلسة
         if st['sk']:   # iOS: شاشة «سجّل قراءتك لأبيك» بعد انتهاء التعرّف
             pg.click('#bt'); pg.wait_for_timeout(1500); pg.click('#bt'); pg.wait_for_timeout(800); continue
         if st['bt']:
@@ -232,12 +232,12 @@ def run_device(p, name, idx):
         pg.locator('#hb-read button').first.click(); pg.wait_for_url((WB + '/k/**') if BUNDLE else (BA + '/**'), timeout=30000)
         step('انطلاقة: تفتح داخل التطبيق (نفس النافذة)', pg.url.startswith((WB + '/k/') if BUNDLE else BA) and not popups)
         reads = drive_talaqa_with_setup(pg)
-        if reads < 4 or not pg.locator('#tb').count():
+        if reads < 4 or not (pg.locator('#tb').count() or pg.locator('#back').count()):
             try: note.append(f'انطلاقة توقف: قراءات={reads} شاشة=' + pg.evaluate("document.body.innerText").replace(chr(10), ' ')[:200] + ' | ids=' + ','.join(pg.evaluate("[...document.querySelectorAll('[id]')].map(e=>e.id).slice(0,25)")))
             except Exception as e: note.append('تشخيص انطلاقة فشل ' + str(e)[:60])
         pg.screenshot(path=f'{OUT}/{idx:02d}_{tag}_read.png')
         step('انطلاقة: القراءات كلها حتى شاشة النتيجة', reads >= 4)
-        step('انطلاقة: زر العودة إلى ثبات ظاهر', pg.locator('#tb').count() > 0)
+        step('انطلاقة: زر العودة إلى ثبات ظاهر', (pg.locator('#tb').count() + pg.locator('#back').count()) > 0)
         def read_rec():
             st = get(f'/api/v2/kids/{kid["id"]}/state', dad); sk = [x for x in st.get('skills', []) if x['habit'] == 'read']
             return sk and sk[0].get('recs')
@@ -250,6 +250,8 @@ def run_device(p, name, idx):
             note.append('انطلاقة: لا تسجيل' + (' (الإنجاز وصل بلا صوت)' if sk and sk[0].get('last') else ' (ولا إنجاز)') + ' | سجل: ' + srvlog(BA))
         if pg.locator('#tb').count():
             pg.locator('#tb').click(); pg.wait_for_timeout(1500)
+        elif pg.locator('#back').count():
+            pg.locator('#back').click(); pg.wait_for_timeout(2500)
         step('انطلاقة: العودة إلى ثبات داخل التطبيق (مضيف مسموح)', (pg.url.startswith(WB + '/app') and not back) if BUNDLE else bool(back) and PROD['thabat'] in back[-1])
         # ═══ مراجعة الأب من الرئيسية: تسجيلات كلماتي وانطلاقة تظهر أمام الولد ويؤكدها «موافق» ═══
         try:
