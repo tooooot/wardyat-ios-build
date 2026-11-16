@@ -33,7 +33,9 @@ try:
         def page(ua='Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', sess=None):
             ctx = b.new_context(viewport={'width': 390, 'height': 844}, user_agent=ua, locale='ar-SA')
             if sess: ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{sess}')}}catch(e){{}}")
-            return ctx.new_page()
+            pg_ = ctx.new_page(); _g = pg_.goto
+            pg_.goto = lambda url, **kw: _g(url, **{'wait_until': 'domcontentloaded', **kw})   # صفحة الدعوة تحوّل تلقائياً إلى thabat:// أو intent:// على الجوال فلا ينتهي «load»
+            return pg_
         # أ) الويب مغلق
         pg = page(); pg.goto(BC + '/i/' + tokC); pg.wait_for_function("document.getElementById('t').textContent.includes('سلمان')", timeout=8000)
         check('صفحة الدعوة (أندرويد): تعرّفت على المدعو باسمه', 'سلمان' in pg.inner_text('#t'))

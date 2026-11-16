@@ -67,7 +67,7 @@ try:
         # ٤. الابن: رابط الدعوة ← دخول ← ارتباط تلقائي ← يبدأ مباشرة
         token = link.split('/i/')[1]
         pg = page(); pg.goto(B + '/i/' + token + '?web=1'); pg.wait_for_selector('.invitehero', timeout=10000)
-        check('رابط الدعوة بلا حساب: شاشة دخول باسم الولد والعائلة', 'سلمان' in pg.inner_text('.invitehero') and 'آل الاختبار' in pg.inner_text('.invitehero'))
+        check('رابط الدعوة بلا حساب: شاشة دخول باسم الولد والعائلة', 'سلمان' in pg.inner_text('.invitehero') and 'عائلتي' in pg.inner_text('.invitehero'))
         pg.screenshot(path=OUT + '/12_invite_signin.png'); pg.close()
         ss_ = acct('kid-ui'); pg = page(ss_); pg.goto(B + '/i/' + token + '?web=1'); pg.wait_for_selector('.tabbar', timeout=15000)
         check('بعد الدخول يرتبط تلقائياً بلا أي ضغطة: ثلاثة تبويبات وزر «ابدأ الآن»', pg.locator('.tabbar .tab').count() == 3 and pg.get_by_text('ابدأ الآن').count() == 1)
