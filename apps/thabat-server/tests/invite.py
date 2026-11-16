@@ -98,7 +98,7 @@ try:
         pg.get_by_text('أنا ابن / وصلتني دعوة').click(); pg.get_by_text('وصلتني دعوة', exact=True).click(); pg.wait_for_selector('input', timeout=5000); pg.fill('input', 'انسخ هذا: https://thabat.wardyat.net/i/' + tokO + ' شكراً')
         pg.get_by_text('متابعة', exact=True).last.click(); pg.wait_for_selector('.invitehero', timeout=10000)
         check('لصق رابط الدعوة يدوياً يتعرف على المدعو', 'سلمان' in pg.inner_text('.invitehero'))
-        pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.sheetcard'); pg.get_by_text('وصلتني دعوة').click(); pg.fill('input', 'نص عادي'); pg.get_by_text('متابعة', exact=True).last.click(); pg.wait_for_timeout(500)
+        pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.sheetcard'); pg.get_by_text('أنا ابن / وصلتني دعوة').click(); pg.get_by_text('وصلتني دعوة', exact=True).click(); pg.fill('input', 'نص عادي'); pg.get_by_text('متابعة', exact=True).last.click(); pg.wait_for_timeout(500)
         check('نص ليس رابط دعوة: رسالة واضحة', 'ليس رابط دعوة' in pg.inner_text('body'))
         b.close()
 finally:
