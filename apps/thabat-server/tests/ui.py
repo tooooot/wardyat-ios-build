@@ -46,7 +46,7 @@ try:
         check('بعد إضافة أول ولد: شاشة الدعوات مباشرة (بلا شاشة مكافأة)', 'أرسل الدعوات' in pg.inner_text('body') and pg.locator('.seg').count() == 0)
         check('خطوة الدعوات: زر إرسال لكل ولد', pg.locator('.kidmini .btn').count() == 1); pg.screenshot(path=OUT + '/05_journey_invites.png')
         kid = get('/api/v2/family', gs)['kids'][0]; link = kid['invite']['url']; check('رابط الدعوة /i/', '/i/' in link, link)
-        fam = get('/api/v2/family', gs); check('اسم العائلة الافتراضي «عائلتي» (يُعدَّل من الإعدادات)', fam.get('name') == 'عائلتي', fam.get('name'))
+        fam = get('/api/v2/family', gs); check('اسم العائلة الافتراضي «عائلتي» (يُعدَّل من الإعدادات)', (fam.get('family') or {}).get('name') == 'عائلتي', fam.get('family'))
         pg.get_by_text('إنهاء، إلى الرئيسية').click(); pg.wait_for_selector('.tabbar', timeout=10000)
         tabs = pg.locator('.tabbar .tab'); check('الأب: خمسة تبويبات في الشريط السفلي', tabs.count() == 5, tabs.count())
         check('الرئيسية: قائمة «ابدأ في 5 دقائق» لأب جديد', 'ابدأ في 5 دقائق' in pg.inner_text('body'));
@@ -59,17 +59,17 @@ try:
         # ٣. صفحة الولد والمكافأة
         pg = page(gs); pg.goto(B + f'/app#/kid/{kid["id"]}'); pg.wait_for_selector('.seg'); pg.wait_for_timeout(600)
         pg.get_by_role('button', name='المصروف').click(); pg.fill('input[aria-label="المبلغ"]', '300'); pg.wait_for_timeout(300)
-        calc = pg.locator('.note').last.inner_text(); check('حساب المكافأة الحي يظهر قيمة اليوم الكامل', 'اليوم الكامل' in calc and 'ريال' in calc, calc)
+        calc = pg.locator('.note', has_text='اليوم الكامل').last.inner_text(); check('حساب المكافأة الحي يظهر قيمة اليوم الكامل', 'اليوم الكامل' in calc and 'ريال' in calc, calc)
         pg.screenshot(path=OUT + '/11_kid_detail.png', full_page=True)
         pg.get_by_text('حفظ المكافأة').click(); pg.wait_for_timeout(1200)
         st = get(f'/api/v2/kids/{kid["id"]}/state', gs); check('المكافأة حُفظت في الخادم', st['points']['mode'] == 'allowance' and st['points']['amount'] == 300, st['points'])
         pg.close()
         # ٤. الابن: رابط الدعوة ← دخول ← ارتباط تلقائي ← يبدأ مباشرة
         token = link.split('/i/')[1]
-        pg = page(); pg.goto(B + '/i/' + token); pg.wait_for_selector('.invitehero', timeout=10000)
+        pg = page(); pg.goto(B + '/i/' + token + '?web=1'); pg.wait_for_selector('.invitehero', timeout=10000)
         check('رابط الدعوة بلا حساب: شاشة دخول باسم الولد والعائلة', 'سلمان' in pg.inner_text('.invitehero') and 'آل الاختبار' in pg.inner_text('.invitehero'))
         pg.screenshot(path=OUT + '/12_invite_signin.png'); pg.close()
-        ss_ = acct('kid-ui'); pg = page(ss_); pg.goto(B + '/i/' + token); pg.wait_for_selector('.tabbar', timeout=15000)
+        ss_ = acct('kid-ui'); pg = page(ss_); pg.goto(B + '/i/' + token + '?web=1'); pg.wait_for_selector('.tabbar', timeout=15000)
         check('بعد الدخول يرتبط تلقائياً بلا أي ضغطة: ثلاثة تبويبات وزر «ابدأ الآن»', pg.locator('.tabbar .tab').count() == 3 and pg.get_by_text('ابدأ الآن').count() == 1)
         check('لم يُطلب منه اختيار دور', 'أنا أب' not in pg.inner_text('body') and 'سمِّ عائلتك' not in pg.inner_text('body'))
         hero = pg.inner_text('.hero'); check('الابن: يرى «نقاط اليوم: 0 من 100» والحلقة تعرض النقاط لا الأيام', 'نقاط اليوم: 0 من 100' in hero and pg.locator('.ring b').inner_text().strip() == '0', hero)
