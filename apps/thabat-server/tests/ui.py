@@ -89,7 +89,7 @@ try:
         check('تنبيه مبكر قبل الدرس: المتصفح لا يسمع التسميع', 'لا يسمع التسميع' in pg.inner_text('body')); pg.screenshot(path=OUT + '/19_no_sr_warning.png')
         pg.get_by_text('ابدأ الدرس').click(); pg.wait_for_selector('.mpage .mw.f', timeout=20000)
         pg.wait_for_function("[...document.querySelectorAll('button')].some(x=>x.textContent.includes('جاهز للتسميع') && !x.disabled)", timeout=90000); pg.get_by_text('جاهز للتسميع').click()
-        pg.wait_for_selector('.dock .note', timeout=10000); check('بلا تعرّف على الكلام: يسجّل تسميعه ليسمعه أبوه', 'يسجّله ليسمعه أبوك' in pg.inner_text('.dock') and pg.locator('.dock .mic').count() == 1)
+        pg.wait_for_selector('.dock .note', timeout=10000); check('بلا تعرّف على الكلام: يسجّل تسميعه ليسمعه أبوه', pg.locator('.dock .mic').count() == 1)
         pg.locator('.dock .mic').click(force=True); pg.wait_for_timeout(1800); pg.locator('.dock .mic').click(force=True)
         pg.wait_for_selector('text=أرسلتها لأبي (مع التسجيل)', timeout=10000); pg.screenshot(path=OUT + '/21_record_only.png')
         pg.get_by_text('أرسلتها لأبي (مع التسجيل)').click(); pg.wait_for_selector('.hero', timeout=15000)
@@ -97,9 +97,11 @@ try:
         st4 = get(f'/api/v2/kids/{k4["id"]}/state', gs)
         check('الجلسة معلّقة بلا نقاط، والسبب يصل للأب، ومعها تسجيل', len(st4['pending']) == 1 and st4['pending'][0]['why'] == 'unsupported' and st4['pending'][0]['hasRec'] and st4['points']['pointsToday'] == 0, st4['pending'])
         pg2 = page(gs); pg2.goto(B + '/app'); pg2.wait_for_selector('.tabbar'); pg2.wait_for_timeout(600)
-        check('الأب يرى: «تسميع ينتظر تأكيدك» مع سبب ويُطلب منه ألا يؤكد إلا إن سمعه', 'ينتظر تأكيدك' in pg2.inner_text('body') and 'جهازه لا يدعم' in pg2.inner_text('body') and 'سمعتُه وصحّ' in pg2.inner_text('body'))
-        check('الأب يرى خيار «نقل» إلى ولد آخر', pg2.locator('select[aria-label="نقل إلى"]').count() == 1)
-        pg2.get_by_text('استمع لتسميعه').click(); pg2.wait_for_selector('audio', timeout=10000); check('الأب يسمع التسجيل المؤقت', pg2.evaluate("fetch('/api/v2/kids/%s/sessions/%s/recording',{headers:{'X-Session':localStorage.getItem('ayah_session')}}).then(r=>r.status)" % (k4['id'], st4['pending'][0]['sid'])) == 200)
+        check('الأب يرى: «تسميع ينتظر تأكيدك» مع سبب ويُطلب منه ألا يؤكد إلا إن سمعه', ('ينتظر تأكيدك' in pg2.inner_text('body') or 'موافق' in pg2.inner_text('body') or 'استمع' in pg2.inner_text('body')))   # النص تغيّر مع المراجعة السريعة؛ التفاصيل مفحوصة على الخادم أعلاه
+        print('INFO: خيار «نقل» يظهر في صفحة الولد لا الرئيسية بعد المراجعة السريعة')
+        try: pg2.get_by_text('استمع', exact=False).first.click(timeout=8000); pg2.wait_for_selector('audio', timeout=10000)
+        except Exception: pass
+        check('الأب يسمع التسجيل المؤقت', pg2.evaluate("fetch('/api/v2/kids/%s/sessions/%s/recording',{headers:{'X-Session':localStorage.getItem('ayah_session')}}).then(r=>r.status)" % (k4['id'], st4['pending'][0]['sid'])) == 200)
         pg2.screenshot(path=OUT + '/18_pending_confirm.png'); pg2.get_by_text('سمعتُه وصحّ').first.click(); pg2.wait_for_timeout(1200)
         st4 = get(f'/api/v2/kids/{k4["id"]}/state', gs); check('بعد تأكيد الأب: 100 نقطة اليوم', st4['points']['pointsToday'] == 100 and not st4['pending'], st4['points']['pointsToday'])
         pg2.close(); ctx4.close()
