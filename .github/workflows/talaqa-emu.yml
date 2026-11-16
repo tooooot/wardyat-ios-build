@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       level: { description: 'مستوى الكلمات', default: '3' }
+env:
+  WEB_OPEN: "1"   # الاختبارات تحتاج صفحات الويب (الإنتاج مغلق)
 jobs:
   emu:
     runs-on: ubuntu-latest

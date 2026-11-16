@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       page: { description: 'رقم الصفحة', default: '56' }
+      wt: { description: 'مفتاح اختبار الويب', default: '' }
 
 jobs:
   sim:
@@ -29,7 +30,7 @@ jobs:
         working-directory: apps/thabat-app
         run: |
           python3 ../thabat-server/tools/build_www.py www ../thabat-server/site ../kalimati-server/site ../talaqa-server/site
-          printf '<!DOCTYPE html><meta charset="utf-8"><script>location.replace("/tl-test.html?p=${{ inputs.page }}&rec=ios")</script>' > www/index.html
+          printf '<!DOCTYPE html><meta charset="utf-8"><script>location.replace("/tl-test.html?p=${{ inputs.page }}&rec=ios&wt=${{ inputs.wt }}")</script>' > www/index.html
           npm install --no-audit --no-fund
           pip3 install --quiet pillow --break-system-packages || pip3 install --quiet pillow
           npx cap add ios

@@ -90,10 +90,10 @@ try:
         # الدخول: صفحة نجاح تفتح التطبيق فوراً بلا انتظار
         pg = page(); pg.goto(BO + '/app?web=1'); pg.evaluate("localStorage.setItem('ayah_kind','student')"); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.signin', timeout=10000)
         check('جهاز ابن معروف: يصل مباشرة إلى الدخول بلا سؤال «أب أم ابن؟»', 'من أنت' not in pg.inner_text('body') and pg.locator('.btn.google').count() == 1, pg.inner_text('body')[:120])
-        pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.signin'); check('جهاز جديد بلا دعوة: يسأل «من أنت؟» كالسابق', 'من أنت' in pg.inner_text('body'))
+        pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.signin'); check('جهاز جديد بلا دعوة: دخول الأب مباشرة (ضغطة واحدة) وفيه رابط «أنا ابن»', 'من أنت' not in pg.inner_text('body') and pg.locator('.btn.google').count() == 1 and 'أنا ابن' in pg.inner_text('body'))
         # لصق الرابط يدوياً داخل التطبيق
         pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.sheetcard', timeout=10000)
-        pg.get_by_text('وصلتني دعوة').click(); pg.wait_for_selector('input', timeout=5000); pg.fill('input', 'انسخ هذا: https://thabat.wardyat.net/i/' + tokO + ' شكراً')
+        pg.get_by_text('أنا ابن / وصلتني دعوة').click(); pg.get_by_text('وصلتني دعوة', exact=True).click(); pg.wait_for_selector('input', timeout=5000); pg.fill('input', 'انسخ هذا: https://thabat.wardyat.net/i/' + tokO + ' شكراً')
         pg.get_by_text('متابعة', exact=True).last.click(); pg.wait_for_selector('.invitehero', timeout=10000)
         check('لصق رابط الدعوة يدوياً يتعرف على المدعو', 'سلمان' in pg.inner_text('.invitehero'))
         pg = page(); pg.goto(BO + '/app?web=1'); pg.wait_for_selector('.sheetcard'); pg.get_by_text('وصلتني دعوة').click(); pg.fill('input', 'نص عادي'); pg.get_by_text('متابعة', exact=True).last.click(); pg.wait_for_timeout(500)

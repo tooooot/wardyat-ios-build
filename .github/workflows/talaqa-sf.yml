@@ -7,6 +7,8 @@ on:
     inputs:
       level: { description: 'مستوى الكلمات', default: '3' }
 
+env:
+  WEB_OPEN: "1"   # الاختبارات تحتاج صفحات الويب (الإنتاج مغلق)
 jobs:
   sf:
     runs-on: macos-15

@@ -73,10 +73,12 @@ function signin(inv, who) {
     CFG.apple ? el('button', { class: 'btn apple', onclick: () => startAuth('apple') }, raw(APPLE), 'المتابعة بـ Apple') : null,
     !CFG.google && !CFG.apple ? el('p', { class: 'note' }, 'الدخول بالحساب سيُفعَّل قريباً.') : null];
   mountRaw(el('div', { class: 'signin' }, top, el('div', { class: 'sheetcard' }, el('h2', {}, inv ? 'تابع للدخول' : who === 'student' ? 'دخول الابن' : 'ابدأ الآن'), el('p', { class: 'lead' }, inv ? 'بحسابك الخاص، خطوة واحدة.' : who === 'student' ? 'ادخل بحسابك. هذه أول مرة؟ افتح رابط الدعوة الذي أرسله لك أبوك من هذا الجهاز.' : 'ادخل أو أنشئ حسابك بحساب واحد في خطوة واحدة.'), btns,
-    !inv && who ? el('button', { class: 'link', style: 'margin-top:10px', onclick: () => { ls.del('ayah_want'); chooser(); } }, 'رجوع') : null,
+    !inv && who === 'guardian' ? el('button', { class: 'link', style: 'margin-top:10px', onclick: () => { ls.del('ayah_want'); chooserFull(); } }, 'أنا ابن / وصلتني دعوة') : null,
+    !inv && who === 'student' ? el('button', { class: 'link', style: 'margin-top:10px', onclick: () => { ls.del('ayah_want'); chooser(); } }, 'رجوع') : null,
     el('p', { class: 'legal' }, 'بمتابعتك توافق على ', el('a', { href: '/privacy' }, 'سياسة الخصوصية')), CFG.reviewer && window.BUNDLED ? reviewerBox() : null)));
 }
-function chooser() {   // أول شاشة بلا دعوة ولا جلسة: من أنت؟
+function chooser() { ls.set('ayah_want', 'guardian'); signin(null, 'guardian'); }   // ٣ خطوات: لا سؤال «من أنت؟»؛ الأب هو الافتراضي وفي الشاشة رابط «أنا ابن»
+function chooserFull() {   // «من أنت؟» تظهر فقط لمن يطلبها
   const pick = who => { ls.set('ayah_want', who); signin(null, who); };
   mountRaw(el('div', { class: 'signin' }, el('div', { class: 'top' }, el('img', { class: 'logo', src: '/icon-192.png', alt: '' }), el('h1', {}, 'ثبات'), el('p', { class: 'tagline' }, 'عادات يومية صغيرة تثبت: آية، وكلمة، وقراءة.')),
     el('div', { class: 'sheetcard' }, el('h2', {}, 'من أنت؟'), el('p', { class: 'lead' }, 'اختر لنبدأ بما يناسبك.'),
@@ -168,7 +170,7 @@ function journeyShell(step, illus, title, lead, body, { next, nextLabel, skip, b
 }
 function journey() {
   const ob = ME.onboarding, saved = +ls.get('ayah_j');
-  if (ob === 'family') return jFamily();
+  if (ob === 'family') { api('v2/family', 'POST', { name: 'عائلتي' }).then(async () => { ls.set('ayah_j', '1'); await refreshMe(); route(); }).catch(e => { toast(errMsg(e)); jFamily(); }); return mount([skeleton(2)], true); }   // الاسم الافتراضي يُعدَّل لاحقاً من الإعدادات: خطوة أقل
   if (ob === 'kid' || !saved || saved === 1) return jKids();
   if (saved === 2) return jReward();
   return jInvites();
@@ -196,7 +198,7 @@ async function jKids() {
   };
   journeyShell(1, 'kid', FAM.kids.length ? 'أضف ولداً آخر؟' : 'أضف ولدك الأول', 'الاسم والعمر فقط، والباقي يُضبط تلقائياً بحسب العمر ويمكنك تعديله لاحقاً.',
     el('div', {}, list, full ? el('div', { class: 'card' }, el('p', { class: 'lead' }, 'وصلت إلى الحد الأقصى: 8 أعضاء. احذف عضواً من القائمة أعلاه إن أردت إضافة آخر، أو اخرج بزر الرجوع.')) : el('div', { class: 'card' }, el('label', {}, 'اسم الولد'), name, el('label', {}, 'العمر'), age, el('label', {}, 'تبدأ الخطة من سورة (آية واحدة يومياً)'), start,
-      el('button', { class: FAM.kids.length ? 'btn ghost' : 'btn', onclick: async () => { if (await add()) { toast('أُضيف'); jKids(); } } }, FAM.kids.length ? 'إضافة ولد آخر' : 'إضافة الولد'))),
+      el('button', { class: FAM.kids.length ? 'btn ghost' : 'btn', onclick: async () => { if (await add()) { toast('أُضيف'); if (FAM.kids.length) jKids(); else { ls.set('ayah_j', '3'); route(); } } } }, FAM.kids.length ? 'إضافة ولد آخر' : 'إضافة الولد'))),
     FAM.kids.length ? { next: async () => { if (!full && name.value.trim() && !(await add())) return; ls.set('ayah_j', '2'); route(); }, nextLabel: 'متابعة إلى المكافأة', back: () => { ls.del('ayah_j'); go('kids'); } } : {});
 }
 function rewardEditor(k, { compact, onSaved } = {}) {

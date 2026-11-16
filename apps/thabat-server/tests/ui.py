@@ -10,7 +10,7 @@ def check(name, ok, info=''):
     if not ok: FAILS.append(name)
 s = socket.socket(); s.bind(('127.0.0.1', 0)); PORT = s.getsockname()[1]; s.close(); B = f'http://127.0.0.1:{PORT}'
 D = tempfile.mkdtemp()
-srv = subprocess.Popen(['node', os.path.join(ROOT, 'server/server.js')], env={**os.environ, 'PORT': str(PORT), 'DATA_DIR': D, 'ORIGIN': B, 'TEST_AUTH': '1', 'GOOGLE_CLIENT_ID': 'gid', 'GOOGLE_CLIENT_SECRET': 'gsec', 'APPLE_SERVICE_ID': 's', 'APPLE_TEAM_ID': 't', 'APPLE_KEY_ID': 'k', 'APPLE_KEY_P8': 'x'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = subprocess.Popen(['node', os.path.join(ROOT, 'server/server.js')], env={**os.environ, 'PORT': str(PORT), 'DATA_DIR': D, 'ORIGIN': B, 'TEST_AUTH': '1', 'WEB_OPEN': '1', 'GOOGLE_CLIENT_ID': 'gid', 'GOOGLE_CLIENT_SECRET': 'gsec', 'APPLE_SERVICE_ID': 's', 'APPLE_TEAM_ID': 't', 'APPLE_KEY_ID': 'k', 'APPLE_KEY_P8': 'x'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for _ in range(50):
     try: urllib.request.urlopen(B + '/healthz'); break
     except Exception: time.sleep(.2)
@@ -38,18 +38,15 @@ try:
         pg = page(); pg.goto(B + '/app'); pg.wait_for_selector('.signin .btn'); pg.screenshot(path=OUT + '/01_signin.png')
         txt = pg.inner_text('body'); check('الدخول: أزرار Google وApple وسياسة الخصوصية', 'المتابعة بـ Google' in txt and 'المتابعة بـ Apple' in txt and 'سياسة الخصوصية' in txt)
         check('الدخول: لا إنشاء رابط ولا اختيار دور', 'رابط' not in txt.replace('الرابط', '') and 'أنا أب' not in txt); noscroll(pg, 'شاشة الدخول'); pg.close()
-        # ٢. رحلة الأب: عائلة ← أولاد ← مكافأة ← دعوات ← رئيسية
-        gs = acct('dad-ui'); pg = page(gs); pg.goto(B + '/app'); pg.wait_for_selector('input[aria-label="اسم العائلة"]')
-        check('حساب جديد يبدأ رحلة الأب مباشرة (بلا اختيار دور)', pg.locator('.cardrole').count() == 0 and 'سمِّ عائلتك' in pg.inner_text('body'))
-        pg.screenshot(path=OUT + '/02_journey_family.png'); pg.fill('input[aria-label="اسم العائلة"]', 'آل الاختبار'); pg.get_by_text('متابعة', exact=True).click()
-        pg.wait_for_selector('input[aria-label="اسم الولد"]', timeout=10000); pg.fill('input[aria-label="اسم الولد"]', 'سلمان'); pg.screenshot(path=OUT + '/03_journey_kids.png')
-        pg.get_by_text('إضافة الولد').click(); pg.wait_for_selector('.kidmini', timeout=10000); check('الولد أُضيف وظهر في القائمة', 'سلمان' in pg.inner_text('.kidmini'))
-        pg.get_by_text('متابعة إلى المكافأة').click(); pg.wait_for_selector('.seg', timeout=10000); pg.get_by_role('button', name='المصروف').click(); pg.fill('input[aria-label="المبلغ"]', '300'); pg.wait_for_timeout(300)
-        check('خطوة المكافأة: حساب حي لقيمة اليوم الكامل', 'اليوم الكامل' in pg.locator('.note').last.inner_text()); pg.screenshot(path=OUT + '/04_journey_reward.png')
-        noscroll(pg, 'خطوة المكافأة'); pg.get_by_text('حفظ ومتابعة').click(); pg.wait_for_selector('.kidmini .btn', timeout=10000)
+        # ٢. رحلة الأب بثلاث خطوات: (١ الدخول) ← اسم الولد + «إضافة» ← إرسال الدعوة. العائلة تُنشأ تلقائياً والمكافأة لاحقاً.
+        gs = acct('dad-ui'); pg = page(gs); pg.goto(B + '/app'); pg.wait_for_selector('input[aria-label="اسم الولد"]', timeout=15000)
+        check('حساب جديد: لا شاشة «سمِّ عائلتك» ولا اختيار دور (العائلة تلقائية)', pg.locator('.cardrole').count() == 0 and 'سمِّ عائلتك' not in pg.inner_text('body'))
+        pg.fill('input[aria-label="اسم الولد"]', 'سلمان'); pg.screenshot(path=OUT + '/03_journey_kids.png')
+        pg.get_by_text('إضافة الولد').click(); pg.wait_for_selector('.kidmini .btn', timeout=10000)   # الضغطة الثانية ← شاشة الدعوات مباشرة
+        check('بعد إضافة أول ولد: شاشة الدعوات مباشرة (بلا شاشة مكافأة)', 'أرسل الدعوات' in pg.inner_text('body') and pg.locator('.seg').count() == 0)
         check('خطوة الدعوات: زر إرسال لكل ولد', pg.locator('.kidmini .btn').count() == 1); pg.screenshot(path=OUT + '/05_journey_invites.png')
         kid = get('/api/v2/family', gs)['kids'][0]; link = kid['invite']['url']; check('رابط الدعوة /i/', '/i/' in link, link)
-        st0 = get(f'/api/v2/kids/{kid["id"]}/state', gs); check('المكافأة حُفظت (مصروف 300)', st0['points']['mode'] == 'allowance' and st0['points']['amount'] == 300, st0['points'])
+        fam = get('/api/v2/family', gs); check('اسم العائلة الافتراضي «عائلتي» (يُعدَّل من الإعدادات)', fam.get('name') == 'عائلتي', fam.get('name'))
         pg.get_by_text('إنهاء، إلى الرئيسية').click(); pg.wait_for_selector('.tabbar', timeout=10000)
         tabs = pg.locator('.tabbar .tab'); check('الأب: خمسة تبويبات في الشريط السفلي', tabs.count() == 5, tabs.count())
         check('الرئيسية: قائمة «ابدأ في 5 دقائق» لأب جديد', 'ابدأ في 5 دقائق' in pg.inner_text('body'));

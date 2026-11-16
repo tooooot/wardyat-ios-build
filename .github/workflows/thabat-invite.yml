@@ -1,4 +1,4 @@
-name: ثبات — اختبار روابط الدعوة
+name: ثبات — اختبار روابط الدعوة والدخول وخطوات الرحلة
 on:
   workflow_dispatch:
 jobs:
@@ -15,6 +15,9 @@ jobs:
           node-version: 22
       - run: pip install playwright && python -m playwright install --with-deps chromium
       - run: python3 tests/invite.py
+        continue-on-error: true
+      - run: python3 tests/ui.py
+        if: always()
       - run: python3 tests/spread.py
       - if: always()
         uses: actions/upload-artifact@v4

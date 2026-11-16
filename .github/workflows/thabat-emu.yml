@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       page: { description: 'رقم الصفحة', default: '56' }
+      wt: { description: 'مفتاح اختبار الويب', default: '' }
       only: { description: 'سرعة واحدة فقط (fast/fast16/fast20) أو فارغ', default: '' }
       offline: { description: 'بلا إنترنت: واجهة مضمّنة في التطبيق وقطع الشبكة (1/0)', default: '0' }
 
@@ -35,10 +36,10 @@ jobs:
           c = json.load(open('capacitor.config.json'))
           if '${{ inputs.offline }}' in ('1', '2'):
               # الواجهة من داخل التطبيق نفسه (localhost) كما في المتجر؛ لا رابط بعيد
-              open('www/index.html', 'w').write('<!DOCTYPE html><meta charset="utf-8"><script>location.replace("/tl-test.html?p=${{ inputs.page }}&rec=emu")</script>')
+              open('www/index.html', 'w').write('<!DOCTYPE html><meta charset="utf-8"><script>location.replace("/tl-test.html?p=${{ inputs.page }}&rec=emu&wt=${{ inputs.wt }}")</script>')
               c['server'] = {'androidScheme': 'https'}
           else:
-              c['server'] = {'androidScheme': 'https', 'url': 'https://thabat.wardyat.net/tl-test.html?p=${{ inputs.page }}&rec=emu', 'allowNavigation': ['thabat.wardyat.net']}
+              c['server'] = {'androidScheme': 'https', 'url': 'https://thabat.wardyat.net/tl-test.html?p=${{ inputs.page }}&rec=emu&wt=${{ inputs.wt }}', 'allowNavigation': ['thabat.wardyat.net']}
           json.dump(c, open('capacitor.config.json', 'w'), ensure_ascii=False)
           PY
           npx cap sync android
