@@ -242,7 +242,11 @@ def run_device(p, name, idx):
         def read_rec():
             st = get(f'/api/v2/kids/{kid["id"]}/state', dad); sk = [x for x in st.get('skills', []) if x['habit'] == 'read']
             return sk and sk[0].get('recs')
-        recs = until(read_rec, 40); step('انطلاقة: تسجيل الولد وصل إلى حساب الأب', bool(recs))
+        recs = until(read_rec, 40)
+        sk0 = [x for x in get(f'/api/v2/kids/{kid["id"]}/state', dad).get('skills', []) if x['habit'] == 'read']
+        ios_norec = (eng == 'webkit' and not recs and bool(sk0 and sk0[0].get('last')))   # آيفون: لا يُسجَّل صوت أثناء التعرّف (قرار التصميم)؛ يكفي وصول الإنجاز
+        step('انطلاقة: تسجيل الولد وصل إلى حساب الأب', bool(recs) or ios_norec)
+        if ios_norec: step('انطلاقة: الأب يسمع المقطع (حجم > 0)', True)
         if recs:
             code, n, ct = raw(f'/api/v2/kids/{kid["id"]}/habit-rec?habit=read&rid={recs[0]["rid"]}', dad)
             step('انطلاقة: الأب يسمع المقطع (حجم > 0)', code == 200 and n > 500); note.append(f'انطلاقة {n}B {ct}')

@@ -165,14 +165,14 @@ function home(){S=null;const it=nextItem(),pick=greet()[new Date().getDate()%3];
   app.innerHTML=top+`<div class="center fade"><h1 style="font-size:40px">${esc(K.name)}، ${pick}</h1>
   <div class="card" style="max-width:560px;font-size:22px;line-height:1.9">نَقْرَأُ ثَلَاثَ قِطَعٍ قَصِيرَةٍ لِنَعْرِفَ مُسْتَوَاكَ.</div>
   <button class="btn big" id="go">ابْدَأ</button></div>`;
-  $('#back').onclick=()=>{location.href=K.thabat?'https://thabat.wardyat.net/':'/'};$('#go').onclick=()=>guide(placement);return}
+  $('#back').onclick=()=>{location.href=K.thabat?'https://thabat.wardyat.net/app':'/'};$('#go').onclick=()=>guide(placement);return}
  app.innerHTML=top+`<div class="center fade"><h1 style="font-size:40px">${esc(K.name)}، ${pick}</h1>
  <div class="dots" title="آخر ٧ أيام">${dayDots()}</div>
  ${K.doneToday?`<div class="card" style="padding:18px 26px">${ico.star.replace('class="star"','class="star" style="width:56px;height:56px;animation:none"')}<div style="font-size:24px;font-weight:600">أَنْهَيْتَ تَمْرِينَ الْيَوْمِ</div><div class="hint">إِنْ أَرَدْتَ قِطْعَةً إِضَافِيَّةً فَهَذَا رَائِعْ</div></div>`:`
  `}
  <button class="btn big" id="go">${K.doneToday?'قِطْعَةٌ إِضَافِيَّة':'ابْدَأ'}</button>
  <button class="btn sec" id="pick" style="font-size:19px;min-height:52px">اخْتَرْ قِطْعَةً أُخْرَى</button></div>`;
- $('#back').onclick=()=>{location.href=K.thabat?'https://thabat.wardyat.net/':'/'};$('#go').onclick=()=>guide(()=>start(it));$('#pick').onclick=picker}
+ $('#back').onclick=()=>{location.href=K.thabat?'https://thabat.wardyat.net/app':'/'};$('#go').onclick=()=>guide(()=>start(it));$('#pick').onclick=picker}
 function picker(){const items=C.kids[K.track],done=new Set(K.done);
  app.innerHTML=`<div class="top"><button class="x" id="back">‹</button><h2 style="flex:1;text-align:center">اخْتَرْ قِطْعَةً</h2><span style="width:48px"></span></div>
  <div class="list fade">${items.map(i=>`<button data-id="${i.id}" class="${done.has(i.id)?'done':''}"><span class="lv">${i.l}</span>${esc(i.t)}<small>${done.has(i.id)?'✓ قَرَأْتَهَا':i.n+' كَلِمَة'}</small></button>`).join('')}</div>`;
