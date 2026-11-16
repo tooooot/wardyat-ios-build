@@ -102,7 +102,7 @@ try:
         try: pg2.get_by_text('استمع', exact=False).first.click(timeout=8000); pg2.wait_for_selector('audio', timeout=10000)
         except Exception: pass
         check('الأب يسمع التسجيل المؤقت', pg2.evaluate("fetch('/api/v2/kids/%s/sessions/%s/recording',{headers:{'X-Session':localStorage.getItem('ayah_session')}}).then(r=>r.status)" % (k4['id'], st4['pending'][0]['sid'])) == 200)
-        pg2.screenshot(path=OUT + '/18_pending_confirm.png'); pg2.get_by_text('سمعتُه وصحّ').first.click(); pg2.wait_for_timeout(1200)
+        pg2.screenshot(path=OUT + '/18_pending_confirm.png'); pg2.get_by_text('موافق').first.click(); pg2.wait_for_timeout(1200)
         st4 = get(f'/api/v2/kids/{k4["id"]}/state', gs); check('بعد تأكيد الأب: 100 نقطة اليوم', st4['points']['pointsToday'] == 100 and not st4['pending'], st4['points']['pointsToday'])
         pg2.close(); ctx4.close()
         # ٤ج. المتصفح يمنع الصوت التلقائي (تصفح خفي): لا صمت؛ رسالة واضحة وضغطة تُشغّل
