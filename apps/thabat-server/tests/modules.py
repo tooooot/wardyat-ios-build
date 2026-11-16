@@ -142,12 +142,13 @@ def drive_kalimati(pg):
 
 # ── سائق انطلاقة: اختبار المستوى ثم جلسة عادية ثم شاشة النتيجة ──
 def drive_talaqa(pg):
-    t0 = time.time(); reads = 0; busy = None
+    t0 = time.time(); reads = 0; busy = None; quiz = False
     while time.time() - t0 < 1000:
       try:
         st = pg.evaluate("""()=>({tb:!!document.querySelector('#tb'),h:!!document.querySelector('#h'),bt:!!document.querySelector('#bt.ok'),y:!!document.querySelector('#y'),gd:!!document.querySelector('#gd'),
           nx:!!document.querySelector('#nx')&&document.querySelector('#nx').offsetParent!==null,pl:!!document.querySelector('#pl'),back:!!document.querySelector('#back'),wd:(document.querySelector('.center .word')||{}).innerText||'',opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
-        if st['tb'] or (reads >= 4 and st['back'] and st['go']): return reads   # الرئيسية بعد إتمام الجلسة
+        if st['opt']: quiz = True
+        if st['tb'] or (quiz and reads >= 4 and st['back'] and st['go']): return reads   # الرئيسية بعد إتمام الجلسة
         if st['sk']:   # iOS: شاشة «سجّل قراءتك لأبيك» بعد انتهاء التعرّف
             pg.click('#bt'); pg.wait_for_timeout(1500); pg.click('#bt'); pg.wait_for_timeout(800); continue
         if st['bt']:
