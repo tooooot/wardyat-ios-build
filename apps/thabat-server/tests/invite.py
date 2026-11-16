@@ -34,7 +34,7 @@ try:
             ctx = b.new_context(viewport={'width': 390, 'height': 844}, user_agent=ua, locale='ar-SA')
             if sess: ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{sess}')}}catch(e){{}}")
             pg_ = ctx.new_page(); _g = pg_.goto
-            pg_.goto = lambda url, **kw: _g(url, **{'wait_until': 'domcontentloaded', **kw})   # صفحة الدعوة تحوّل تلقائياً إلى thabat:// أو intent:// على الجوال فلا ينتهي «load»
+            pg_.goto = lambda url, **kw: _g(url, **{'wait_until': 'commit', **kw})   # صفحة الدعوة تحوّل تلقائياً إلى thabat:// أو intent:// على الجوال فلا ينتهي «load»
             return pg_
         # أ) الويب مغلق
         pg = page(); pg.goto(BC + '/i/' + tokC); pg.wait_for_function("document.getElementById('t').textContent.includes('سلمان')", timeout=8000)
