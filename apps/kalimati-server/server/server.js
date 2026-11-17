@@ -45,7 +45,10 @@ function sendHabit(k,t,onFail,partial){const body=habitBody(k,t,partial);
  return fetch(THABAT_URL+'/api/v2/habit-events',{method:'POST',headers:{'content-type':'application/json','x-signature':crypto.createHmac('sha256',HSECRET).update(body).digest('hex')},body})
   .then(r=>{if(!r.ok)throw new Error('http '+r.status)}).catch(e=>{console.error('thabat report failed',e.message);onFail&&onFail()})}
 function thabatCheck(){if(!HSECRET||reporting)return;const t=today();
- for(const f of db.families)for(const k of f.kids){if(!k.thabat||k.reported===t)continue;
+ for(const f of db.families)for(const k of f.kids){if(!k.thabat)continue;
+  if(k.reported!==t){const rr=Object.values(k.recs||{}).filter(v=>v.date===t&&v.id).sort((x,y)=>(y.t||0)-(x.t||0))[0];   // تسجيل اليوم لم يصل لأبيه (لم تكتمل الجلسة): نرسله دون إنجاز
+   if(rr&&k.repRec!==rr.id){reporting=true;k.repRec=rr.id;sendHabit(k,t,()=>{k.repRec=null},true).finally(()=>{reporting=false;fs.writeFileSync(DB+'.tmp',JSON.stringify(db));fs.renameSync(DB+'.tmp',DB)});return}}
+  if(k.reported===t)continue;
   if(!(k.log.some(x=>x.date===t&&x.ok!==false&&!x.known)&&plan(k).items.length===0))continue;// أنهى جلسة اليوم: لا بقي جديد ولا مراجعة
   reporting=true;k.reported=t;
   sendHabit(k,t,()=>{k.reported=null}).finally(()=>{reporting=false;fs.writeFileSync(DB+'.tmp',JSON.stringify(db));fs.renameSync(DB+'.tmp',DB)});

@@ -29,7 +29,9 @@ copy(TA, out, HEAVY, {'index.html', 'listen.html', 'mic.html', 'parent.html', 's
 shutil.copy2(os.path.join(TA, 'index.html'), os.path.join(out, 'talaqa.html'))
 for f in ('kalimati.html', 'talaqa.html'):   # العودة لثبات داخل التطبيق لا إلى الموقع
     p = os.path.join(out, f); s = open(p, encoding='utf-8').read()
-    s = s.replace('https://thabat.wardyat.net/app', '/app'); open(p, 'w', encoding='utf-8').write(s)
+    s = s.replace('https://thabat.wardyat.net/app', '/app')
+    if f == 'talaqa.html' and 'native.js' not in s: s = s.replace('<head>', '<head>\n<script src="/native.js"></script>', 1)   # التعرّف الأصلي على الصوت: بدونه يستعمل WebView متعرّفه الخاص فيرفض (not-allowed)
+    open(p, 'w', encoding='utf-8').write(s)
 shutil.copy2(os.path.join(HERE, 'router_index.html'), os.path.join(out, 'index.html'))
 shutil.copy2(os.path.join(AY, 'bundle.js'), os.path.join(out, 'bundle.js'))
 
