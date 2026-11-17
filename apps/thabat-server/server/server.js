@@ -196,7 +196,7 @@ function serveFile(req, res, file, cache) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, { error: 'not found' });
     const type = MIME[path.extname(file)] || 'application/octet-stream';
-    const h = { 'Content-Type': type, 'Cache-Control': cache, 'Accept-Ranges': 'bytes', ...SEC };
+    const h = { 'Content-Type': type, 'Cache-Control': cache, 'Accept-Ranges': 'bytes', ...SEC, ...(/^(privacy|terms|delete)\.html$/.test(path.basename(file)) ? { 'X-Robots-Tag': 'all' } : {}) };
     const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
     if (m) {
       let a = m[1] === '' ? st.size - +m[2] : +m[1], b = m[2] === '' || m[1] === '' ? st.size - 1 : +m[2];

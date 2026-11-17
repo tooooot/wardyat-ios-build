@@ -6,6 +6,7 @@ on:
     inputs:
       version_code: { description: 'versionCode', default: '1' }
       version_name: { description: 'versionName', default: '1.0.0' }
+      app_id: { description: 'applicationId (نسخة تجريبية جانبية تُثبَّت بجوار المتجر)', default: 'net.wardyat.thabat' }
 
 jobs:
   build:
@@ -30,6 +31,11 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Version
         run: sed -i -E "s/versionCode [0-9]+/versionCode ${{ inputs.version_code }}/; s/versionName \"[^\"]+\"/versionName \"${{ inputs.version_name }}\"/" android/app/build.gradle
+      - name: Test package id (optional)
+        if: ${{ inputs.app_id != 'net.wardyat.thabat' }}
+        run: |
+          sed -i -E 's/applicationId "[^"]+"/applicationId "${{ inputs.app_id }}"/' android/app/build.gradle
+          sed -i -E 's#<string name="app_name">[^<]*</string>#<string name="app_name">ثبات تجريبي</string>#' android/app/src/main/res/values/strings.xml
       - name: Sync Capacitor Android
         run: npx cap sync android
       - name: Build unsigned AAB
