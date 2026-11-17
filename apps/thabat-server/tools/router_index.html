@@ -17,7 +17,7 @@
       mode = m[1];
       const t = new URLSearchParams(location.search).get('t') || '';
       const r = await fetch(bundleOrigin(mode) + '/?t=' + encodeURIComponent(t));   // يتبع التحويل 302 إلى /k/<معرّف>
-      if (!r.ok) throw new Error('رمز الدخول غير صالح أو انتهت صلاحيته. افتح الوحدة من ثبات مرة أخرى.');
+      if (r.status === 401 || r.status === 400) throw new Error('رمز الدخول غير صالح أو انتهت صلاحيته. افتح الوحدة من ثبات مرة أخرى.');   // 404 على /k/<معرّف> متوقع: ويب الوحدة مغلق والصفحة من التطبيق نفسه
       p = new URL(r.url).pathname;
       if (!/^\/k\/[\w-]+$/.test(p)) throw new Error('تعذّر فتح الوحدة');
       history.replaceState(null, '', p);
