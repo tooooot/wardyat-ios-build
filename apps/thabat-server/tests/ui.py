@@ -130,14 +130,7 @@ try:
         pgr = page(rp); pgr.goto(B + f'/lesson/{k7["id"]}?kind=new'); pgr.wait_for_selector('text=ابدأ الدرس', timeout=15000); pgr.get_by_text('ابدأ الدرس').click(); pgr.wait_for_selector('.dots2 i', timeout=20000)
         check('تكرار 3: ست نقاط في الحلقة (3 استماعات + 3 ترديدات)', pgr.locator('.dots2 i').count() == 6, pgr.locator('.dots2 i').count()); pgr.close()
         pgp = page(gs); pgp.goto(B + f'/app#/kid/{k7["id"]}'); pgp.wait_for_selector('text=تكرار الحلقة', timeout=15000); check('صفحة الولد: ضبط عدد التكرارات', pgp.get_by_role('button', name='10 (الأكمل)').count() == 1); pgp.close()
-        # ٥. جهاز مشترك: ولدان على حساب واحد
-        k2 = post('/api/v2/kids', {'name': 'نوف', 'age': 8}, gs); k3 = post('/api/v2/kids', {'name': 'ريم', 'age': 6}, gs); dev = acct('shared-ui')
-        for k_ in (k2, k3):
-            try: post('/api/v2/invites/' + k_['invite']['url'].split('/i/')[1] + '/claim', {}, dev)
-            except Exception as e_: print('INFO claim', getattr(e_, 'code', e_), getattr(e_, 'read', lambda: b'')()[:200])
-        pg = page(dev); pg.goto(B + '/app'); pg.wait_for_selector('.pick'); check('جهاز مشترك: شاشة «من يتعلم الآن؟» ببطاقتين', pg.locator('.pick .card').count() == 2)
-        pg.screenshot(path=OUT + '/16_picker.png'); pg.locator('.pick .card', has_text='نوف').click(); pg.wait_for_selector('.tabbar')
-        check('بعد الاختيار: يوم نوف', 'نوف' in pg.inner_text('body')); pg.close()
+        # ٥. (ملغى: حساب واحد = ولد واحد)
         # ٦. إعدادات + أجهزة صغيرة
         pg = page(gs, 360, 740); pg.goto(B + '/app#/settings'); pg.wait_for_selector('.hdr h1'); noscroll(pg, 'الإعدادات 360'); pg.screenshot(path=OUT + '/17_settings_360.png')
         check('الإعدادات: خروج وحذف حساب وخصوصية', all(t in pg.inner_text('body') for t in ('تسجيل الخروج', 'حذف حسابي', 'سياسة الخصوصية')))
