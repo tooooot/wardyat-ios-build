@@ -243,7 +243,7 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
  const NAT=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());   // في التطبيق المثبّت: لا تسجيل متزامن مع التعرّف (يقتل متعرّف أندرويد بعد أول كلمة: سجلات 2026-11-17)
  const startRec=()=>{if(IOS||NAT||rec||conflicted||noRec()||!(K.thabat||Rec.enabled())||!Rec.supported())return;rec=Rec.recorder();recT=Date.now();rec.start().catch(e=>{diag('rec_fail',e&&e.name);rec=null;recT=0})};
  const recConflict=()=>{conflicted=true;diag('rec_conflict','mic busy');try{rec&&rec.stop()}catch(_){}rec=null;recT=0;LSset('talaqaNoRec',String(Date.now()))};
- const cleanup=()=>{clearInterval(iv);try{sp&&sp.stop()}catch(_){}player&&player.stop();hideHelp(true)};
+ const cleanup=()=>{window.__srGrammar=null;clearInterval(iv);try{sp&&sp.stop()}catch(_){}player&&player.stop();hideHelp(true)};
  $('#quit').onclick=()=>{cleanup();quit()};
  const draw=()=>{const f=tr.frontier;spans.forEach((s,i)=>{s.classList.toggle('got',i<f);s.classList.toggle('next',i===f)});if(at&&spans[f])at(spans[f]);if(spans[f]){const r=spans[f].getBoundingClientRect();if(r.bottom>innerHeight-220||r.top<90)spans[f].scrollIntoView({block:'center',behavior:'smooth'})}};
  let offTap=null,attT=0,speakDone=false,helpBase=0;
@@ -273,6 +273,8 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
    tr=E.createTracker(words,{now:Date.now(),helpAfter:K.helpDelay||4});t0=Date.now();
    const mkSp=()=>Speech.create({lang:EN()?'en-US':'ar-SA',onText:(t,now)=>{heard++;if(heard===1)startRec();const st=tr.feed(t,now);draw();if(helpIdx>=0){if(tr.frontier>helpIdx)hideHelp();else if(speakDone&&E.norm(t).split(' ').filter(Boolean).length>helpBase){clearTimeout(attT);const hi=helpIdx;attT=setTimeout(()=>{if(helpIdx!==hi||ended)return;hideHelp();if(tr.frontier<=hi){tr.skip(Date.now());draw()}},1700)}}if(st.done){const b=$('#bt');if(b){b.classList.remove('hid');b.textContent='انْتَهَيْت ‹'}}},
     onError:(kind,raw)=>{diag('sr_error',kind+':'+raw);if(recT&&(kind==='mic'||kind==='fail')&&Date.now()-recT<12000&&!conflicted){recConflict();sp=mkSp();try{sp.start()}catch(_){}return}cleanup();if(!ended){ended=true;$('#st').innerHTML=`<span class="note">${kind==='denied'||kind==='mic'?'لَا أَسْتَطِيعُ سَمَاعَكَ. اسْمَحْ لِلْمُتَصَفِّحِ بِاسْتِعْمَالِ الْمَيْكْرُوفُونِ ثُمَّ أَعِدْ.':'تَوَقَّفَ الِاسْتِمَاعُ.'} سَنُكْمِلُ بِطَرِيقَةٍ أُخْرَى.</span>`;setTimeout(async()=>resolve(await manualRead(it,Math.round((Date.now()-t0)/1000),step)),2200)}}});
+   try{if(!window.__voskOov)window.__voskOov=await fetch('/vosk_oov.json').then(r=>r.json()).catch(()=>({}));const oo=window.__voskOov[it.id];   // قطعة فيها كلمات خارج قاموس المحرك: بلا تقييد
+    window.__srGrammar=oo&&oo.length?null:[...new Set(words.map(w=>E.norm(w)).join(' ').split(' ').filter(Boolean))]}catch(_){window.__srGrammar=null}
    sp=mkSp();
    try{sp.start()}catch(e){diag('sr_start_fail',e&&e.message);ended=true;return resolve(await manualRead(it,0,step,true))}
    iv=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#tm').textContent=toAr(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));

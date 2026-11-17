@@ -6,7 +6,7 @@ import os, re, shutil, sys, json
 out = sys.argv[1]
 AY, KA, TA = (sys.argv[2:5] + ['/root/ayah-youm/site', '/root/kalimati/site', '/root/talaqa/site'][len(sys.argv[2:5]):])[:3]
 HERE = os.path.dirname(os.path.abspath(__file__))
-HEAVY = {'audio', 'audio-ab', 'audio-ab2', 'audio-sud', 'syl', 'wrd', 'wrd_en'}
+HEAVY = {'audio', 'audio-ab', 'audio-ab2', 'audio-sud', 'syl', 'wrd', 'wrd_en', 'models'}
 SKIP_FILES = re.compile(r'\.(bak|bak-[\w-]+|orig|map)$|\.bak-')
 
 def copy(src, dst, skip_dirs=(), skip_names=()):

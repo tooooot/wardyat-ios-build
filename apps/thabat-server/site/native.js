@@ -29,10 +29,44 @@
   const SRP = P.SpeechRecognition;
   if (!window.__srlog) { window.__srlog = o => { try { window.diag && window.diag('sr', o.s, JSON.stringify(o).slice(0, 160)); } catch (_) {} }; window.__srlog.__def = 1; }   // تشخيص المتعرّف على الجهاز الحقيقي (يصل لسجل التشخيص)
   const lg = o => { try { window.__srlog && window.__srlog(Object.assign({ k: 'shim' }, o)); } catch (_) {} };   // تشخيص خطوات المتعرّف الأصلي (يُسجَّل في جلسة الاختبار)
+  // ── محرك التعرّف المستمر على الجهاز (Vosk): نلتقط الميكروفون بأنفسنا فلا تنتهي الجلسة عند الوقفات ──
+  const VK = P.VoskStt, VURL = (window.BUNDLED && window.bundleOrigin ? window.bundleOrigin('ayah') : location.origin) + '/models/vosk-small-ar-0.3.zip', VSHA = '8696c91f39ec67a08c513845cfac26dbd4e81937be4fba25233e6c5435c18ca9';
+  window.__voskReady = false;
+  if (VK && /Android/.test(navigator.userAgent)) {
+    const vd = (k, m) => { try { window.diag && window.diag('vosk:' + k, String(m || '').slice(0, 120)); } catch (_) {} };
+    VK.status().then(st => {
+      window.__voskReady = !!(st && st.ready); vd('status', st && st.ready ? 'ready' : 'absent');
+      if (window.__voskReady) return;
+      setTimeout(async () => {   // التنزيل بعد 20 ثانية من الفتح، وليس على بيانات الجوال
+        const c = navigator.connection; if (c && (c.saveData || c.type === 'cellular')) { vd('skip', 'cellular'); return; }
+        try { VK.addListener('prepareProgress', d => { if (d && d.pct % 20 === 0) vd('dl', d.pct + '%'); }); } catch (_) {}
+        try { const r = await VK.prepare({ url: VURL, sha256: VSHA }); window.__voskReady = !!(r && r.ready); vd('prepared', r && r.ready ? 'ready' : 'no'); } catch (e) { vd('prep_fail', (e && e.message) || e); }
+      }, 20000);
+    }).catch(e => vd('status_fail', (e && e.message) || e));
+  }
   if (SRP) {
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
       constructor() { this.lang = 'ar-SA'; this.continuous = true; this.interimResults = true; this.maxAlternatives = 3; this._live = false; }
       async start() {
+        if (window.__voskReady && VK) { if (await this._startVosk()) return; }
+        return this._startAndroid();
+      }
+      async _startVosk() {
+        this._live = true; this._hs = []; this._got = 0; this._vosk = true; this._t0 = Date.now();
+        try {
+          this._hs.push(await VK.addListener('sttText', d => { if (!this._live) return; const t = String((d && d.text) || ''); if (!t) return; this._got++; this._ok = 1; window.__srEver = 1; lg({ s: 'vtext', n: t.split(' ').length, tx: t.slice(-30) }); this.onresult && this.onresult({ results: [[{ transcript: t }]] }); }));
+          this._hs.push(await VK.addListener('sttError', d => { lg({ s: 'verror', m: String(d && d.error).slice(0, 80) }); window.__voskReady = false; try { VK.stop(); } catch (_) {} if (this._live) this._end(); }));   // عطل المحرك: يعيد التطبيق التشغيل بمتعرّف أندرويد
+          const g = window.__srGrammar && window.__srGrammar.length ? JSON.stringify(window.__srGrammar.concat(['[unk]'])) : null;
+          lg({ s: 'vstart', g: g ? window.__srGrammar.length : 0 });
+          await VK.start({ grammar: g }); lg({ s: 'vstarted' });
+          return true;
+        } catch (e) {
+          lg({ s: 'vthrow', m: String((e && e.message) || e).slice(0, 100) }); window.__voskReady = false; this._live = false; this._vosk = false;
+          (this._hs || []).forEach(h => { try { h.remove(); } catch (_) {} }); this._hs = [];
+          return false;   // نعود لمتعرّف أندرويد في هذه الجلسة
+        }
+      }
+      async _startAndroid() {
         try {
           lg({ s: 'start_called' }); const perm = window.__srPerm ? { speechRecognition: 'granted' } : await SRP.requestPermissions(); if (perm && perm.speechRecognition === 'granted') window.__srPerm = 1; lg({ s: 'perm', p: perm && perm.speechRecognition });
           if (perm.speechRecognition !== 'granted') { this.onerror && this.onerror({ error: 'not-allowed' }); this.onend && this.onend(); return; }
@@ -48,7 +82,7 @@
           setTimeout(() => { if (this._live && !this._ok) { lg({ s: 'watchdog' }); try { SRP.stop(); } catch (_) {} this._end(); } }, 8000);   // لم يبدأ الاستماع: نعيد المحاولة بدل الصمت
         } catch (e) { lg({ s: 'throw', m: String((e && e.message) || e).slice(0, 120) }); this.onerror && this.onerror({ error: 'audio-capture' }); this._end(); }
       }
-      stop() { try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
+      stop() { if (this._vosk && VK) { try { VK.stop(); } catch (_) {} setTimeout(() => this._end(), 60); return; } try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
       _end() { lg({ s: 'end', live: this._live, got: this._got });
         if (this._live) { const code = window.__srLastErr || 0, benign = code === 0 || code === 6 || code === 7, quick = Date.now() - (this._t0 || 0) < 2500;   // 6/7: صمت أو لا تطابق (طبيعي)
           if (this._got) { window.__srFail = 0; window.__srBackoff = 0; }

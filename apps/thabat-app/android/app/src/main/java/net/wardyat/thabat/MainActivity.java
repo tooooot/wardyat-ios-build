@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(InstallReferrerPlugin.class);
+        registerPlugin(VoskSttPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

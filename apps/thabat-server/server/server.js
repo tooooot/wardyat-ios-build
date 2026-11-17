@@ -293,10 +293,10 @@ const server = http.createServer(async (req, res) => {
     if (p === '/') return serveFile(req, res, path.join(SITE, WEB_OPEN ? 'app.html' : GET_APP), 'no-store');
     const rel = p;
     // الويب مغلق: لا يُخدَّم من الملفات إلا ما يحتاجه التطبيقان (الحزمة الحيّة والصوت والخطوط) والصفحات القانونية (قرار المالك 2026-11-15)
-    if (!WEBT && !/^\/(live|audio|audio-fast|audio-sud|audio-ab|audio-ab2|fonts)\//.test(rel) && !/^\/(app\.css|common\.js|native\.js|icon-192\.png|icon-512\.png)$/.test(rel)) return send(res, 404, { error: 'غير موجود' });
+    if (!WEBT && !/^\/(live|audio|audio-fast|audio-sud|audio-ab|audio-ab2|fonts|models)\//.test(rel) && !/^\/(app\.css|common\.js|native\.js|icon-192\.png|icon-512\.png)$/.test(rel)) return send(res, 404, { error: 'غير موجود' });
     const file = path.normalize(path.join(SITE, rel));
     if (!file.startsWith(SITE + path.sep)) return send(res, 403, { error: 'no' });
-    const cache = /^\/(audio|audio-fast|audio-sud|audio-ab|fonts)\//.test(rel) ? 'public, max-age=31536000, immutable' : 'no-cache';
+    const cache = /^\/(audio|audio-fast|audio-sud|audio-ab|fonts|models)\//.test(rel) ? 'public, max-age=31536000, immutable' : 'no-cache';
     return serveFile(req, res, file, cache);
   } catch (e) {
     console.error(e);
