@@ -296,10 +296,10 @@ function manualRead(it,secs,step,needTimer){return new Promise(res=>{
  $('#st2').onclick=function(){if(!t0){t0=Date.now();iv=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('#tm').textContent=toAr(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'))},250);this.textContent='انْتَهَيْت';this.classList.add('ok')}else{clearInterval(iv);mark((Date.now()-t0)/1000)}}})}
 
 // ───── الجلسة ─────
-const STEPS=['warm','listen','read1','read2','quiz'];
+const STEPS=['read1','read2','quiz'];   // بلا إحماء ولا استماع: قراءة ثم قراءة ثانية ثم أسئلة (طلب المالك 2026-11-17)
 function stepsBar(cur){return `<div class="top"><button class="x" id="quit" aria-label="خروج">✕</button><div class="steps">${STEPS.map((s,i)=>`<i class="${i<cur?'on':i===cur?'cur':''}"></i>`).join('')}</div><span style="width:48px"></span></div>`}
 function quit(){if(confirm('تُنْهِي التَّمْرِينَ الآنَ؟ لَنْ يُحْفَظُ شَيْءٌ.')){stopAudio();location.href='/k/'+kidId}}
-function start(it){S={it,warm:{ok:0,n:0},runs:[],q:{ok:0,n:0},blobs:[]};warmup()}
+function start(it){S={it,warm:{ok:0,n:0},runs:[],q:{ok:0,n:0},blobs:[]};runRead(1)}
 function warmup(){const pool=[...(C.words[S.it.l]||C.words[1])].sort(()=>Math.random()-.5).slice(0,8);let i=0;
  // لا زر تخطٍّ: الكلمة التالية تظهر بعد أن يقرأها الولد ويسمعه التطبيق (أو بعد محاولتين مسموعتين)؛ الأزرار اليدوية فقط إن لم يتوفر التعرّف على الصوت
  let live=Speech.supported(),sp=null,tmr=0,silent=0,done=false,att=0,base=0,rst=0;
@@ -340,16 +340,16 @@ async function listen(){let tm=[];try{tm=await api('/audio/'+S.it.id+'.json?v='+
 // كلمات تعثّر فيها الطفل في قراءة (للعرض والتدريب)
 function troubleWords(run,words){const seen=new Set(),out=[];run.w.forEach((c,i)=>{if(((c&3)!==0||(c&12)!==0)&&!seen.has(clean(words[i]))){seen.add(clean(words[i]));out.push({i,w:clean(words[i])})}});return out.slice(0,8)}
 async function runRead(n){const label=n===1?'اقْرَأِ الْقِطْعَةَ بِصَوْتٍ عَالٍ':'مَرَّةٌ أُخْرَى! حَاوِلْ أَنْ تَكُونَ أَسْرَعَ وَأَدَقّ';
- const r=await readOnce(S.it,label,1+n);S.runs.push(r.run);if(r.blob)S.blobs.push({blob:r.blob,secs:r.run.secs});
+ const r=await readOnce(S.it,label,n-1);S.runs.push(r.run);if(r.blob)S.blobs.push({blob:r.blob,secs:r.run.secs});
  if(n===1){const sm=E.summarize(r.run.w,r.run.secs);flash(sm,troubleWords(r.run,r.words),()=>runRead(2))}else quiz()}
-function flash(sm,tw,next){app.innerHTML=stepsBar(2)+`<div class="center fade"><div class="hint" style="font-size:22px">قِرَاءَتُكَ الْأُولَى</div>
+function flash(sm,tw,next){app.innerHTML=stepsBar(1)+`<div class="center fade"><div class="hint" style="font-size:22px">قِرَاءَتُكَ الْأُولَى</div>
  <div class="stat"><div><b>${toAr(sm.wcpm)}</b><span>كَلِمَةٌ صَحِيحَةٌ فِي الدَّقِيقَة</span></div><div><b>${toAr(sm.acc)}٪</b><span>الدِّقَّة</span></div></div>
  ${tw.length?`<div class="hint" style="font-size:20px">كَلِمَاتٌ نَنْتَبِهُ لَهَا فِي الْمَرَّةِ الْقَادِمَةِ</div><div class="chips">${tw.slice(0,5).map(x=>`<button class="${EN()?'en':''}" data-i="${x.i}">${esc(x.w)}</button>`).join('')}</div>`:'<div class="hint" style="font-size:21px">قِرَاءَةٌ نَظِيفَةٌ! حَاوِلْ أَنْ تَكُونَ أَسْرَعَ</div>'}
  <button class="btn big" id="nx">هَيَّا</button></div>`;
  $('#quit').onclick=quit;wordPlayer(S.it).then(p=>app.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>p.word(+b.dataset.i,.85,tw.find(x=>x.i==b.dataset.i).w)));$('#nx').onclick=()=>{const p=WP[S.it.id];p&&p.stop();next()}}
 function quiz(){let qi=0;const qs=S.it.q;
  const show=()=>{if(qi>=qs.length)return finish();const [q,good,...bad]=qs[qi],opts=[good,...bad].sort(()=>Math.random()-.5);
-  app.innerHTML=stepsBar(4)+`<div class="fade"><div class="card"><div class="q ${EN()?'en':''}">${esc(q)}</div>${opts.map(o=>`<button class="opt ${EN()?'en':''}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
+  app.innerHTML=stepsBar(2)+`<div class="fade"><div class="card"><div class="q ${EN()?'en':''}">${esc(q)}</div>${opts.map(o=>`<button class="opt ${EN()?'en':''}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
   $('#quit').onclick=quit;let lock=false;
   app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(lock)return;lock=true;S.q.n++;const ok=b.dataset.o===good;if(ok)S.q.ok++;b.classList.add(ok?'good':'wrong');
    if(!ok)app.querySelectorAll('.opt').forEach(x=>{if(x.dataset.o===good)x.classList.add('good')});setTimeout(()=>{qi++;show()},ok?900:1700)})};show()}
