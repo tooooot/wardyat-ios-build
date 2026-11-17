@@ -22,7 +22,7 @@ const Speech = (() => {
         if (cur) { segs.push(cur); cur = ''; }
         if (!running) return;
         if (++restarts > 80) { running = false; onError('fail', 'restarts'); return; }
-        setTimeout(() => { if (running) { try { rec = make(); rec.start(); } catch (_) { if (++errs > 4) { running = false; onError('fail', 'restart'); } } } }, 30);
+        setTimeout(() => { if (running) { try { rec = make(); rec.start(); } catch (_) { if (++errs > 4) { running = false; onError('fail', 'restart'); } } } }, 120);
       };
       return r;
     }
