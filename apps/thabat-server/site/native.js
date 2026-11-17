@@ -39,17 +39,17 @@
           this._live = true; this._hs = []; this._got = 0;
           if (window.__srBusy) { try { await Promise.race([SRP.stop(), new Promise(r => setTimeout(r, 300))]); } catch (_) {} }   /* نُنظّف جلسة سابقة عالقة فقط إن وُجدت (الإيقاف لا يردّ أحياناً: كان يُضيّع 300ms في كل إعادة تشغيل فيفوت أول الكلام) */
           this._hs.push(await SRP.addListener('partialResults', d => { this._got++;
-            const m = (d && d.matches) || []; this._ok = 1; lg({ s: 'partial', n: m.length, live: this._live, tx: String(m[0] || '').slice(0, 40) }); if (!m.length || !this._live) return;
+            const m = (d && d.matches) || []; this._ok = 1; if (m.length && String(m[0] || '').trim()) window.__srEver = 1; lg({ s: 'partial', n: m.length, live: this._live, tx: String(m[0] || '').slice(0, 40) }); if (!m.length || !this._live) return;
             this.onresult && this.onresult({ results: [m.slice(0, 3).map(t => ({ transcript: t }))] });
           }));
-          this._hs.push(await SRP.addListener('listeningState', s => { if (s && s.status === 'started') this._ok = 1; lg({ s: 'state', v: s && s.status }); if (s && s.status === 'stopped') this._end(); }));
+          this._hs.push(await SRP.addListener('listeningState', s => { if (s && s.status === 'started') this._ok = 1; lg({ s: 'state', v: s && s.status }); try { if (this._live) document.dispatchEvent(new CustomEvent('srstate', { detail: s && s.status })); } catch (_) {} if (s && s.status === 'stopped') this._end(); }));
           const LNG = ['ar-SA', 'ar-AE', 'ar'], li = (window.__srLi || 0) % 3; this.lang = LNG[li]; this._t0 = Date.now(); lg({ s: 'lang', v: this.lang });
           lg({ s: 'listeners_ok' }); window.__srBusy = true; const r0 = await SRP.start({ language: this.lang, maxResults: 3, partialResults: true, popup: false }); lg({ s: 'started', r: JSON.stringify(r0 || null).slice(0, 80) });
           setTimeout(() => { if (this._live && !this._ok) { lg({ s: 'watchdog' }); try { SRP.stop(); } catch (_) {} this._end(); } }, 3000);   // لم يبدأ الاستماع: نعيد المحاولة بدل الصمت
         } catch (e) { lg({ s: 'throw', m: String((e && e.message) || e).slice(0, 120) }); this.onerror && this.onerror({ error: 'audio-capture' }); this._end(); }
       }
       stop() { try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
-      _end() { window.__srBusy = false; lg({ s: 'end', live: this._live, got: this._got }); if (!this._live) return; if (!this._got && Date.now() - (this._t0 || 0) < 4000) window.__srLi = (window.__srLi || 0) + 1; /* انتهت سريعاً بلا نتائج: نجرّب لغة أخرى */ this._live = false; (this._hs || []).forEach(h => { try { h.remove(); } catch (_) {} }); this.onend && this.onend(); }
+      _end() { window.__srBusy = false; lg({ s: 'end', live: this._live, got: this._got }); if (!this._live) return; if (!this._got && !window.__srEver && Date.now() - (this._t0 || 0) < 4000) window.__srLi = (window.__srLi || 0) + 1; /* انتهت سريعاً بلا نتائج: نجرّب لغة أخرى */ this._live = false; (this._hs || []).forEach(h => { try { h.remove(); } catch (_) {} }); this.onend && this.onend(); }
     };
   }
   // تذكير يومي محلي بلا خادم
