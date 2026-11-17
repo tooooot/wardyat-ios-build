@@ -29,6 +29,8 @@ jobs:
         run: python3 ../thabat-server/tools/build_www.py www ../thabat-server/site ../kalimati-server/site ../talaqa-server/site
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Patch speech plugin (جلسة مقطّعة + صمت أطول + حدث إيقاف عند الخطأ)
+        run: python3 ../../ci/patch_speech_plugin.py
       - name: Version
         run: sed -i -E "s/versionCode [0-9]+/versionCode ${{ inputs.version_code }}/; s/versionName \"[^\"]+\"/versionName \"${{ inputs.version_name }}\"/" android/app/build.gradle
       - name: Test package id (optional)
