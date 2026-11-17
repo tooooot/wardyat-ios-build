@@ -45,7 +45,7 @@
           this._hs.push(await SRP.addListener('listeningState', s => { if (s && s.status === 'started') this._ok = 1; lg({ s: 'state', v: s && s.status }); if (s && s.status === 'stopped') this._end(); }));
           const LNG = ['ar-SA', 'ar-AE', 'ar'], li = (window.__srLi || 0) % 3; this.lang = LNG[li]; this._t0 = Date.now(); lg({ s: 'lang', v: this.lang });
           lg({ s: 'listeners_ok' }); const r0 = await SRP.start({ language: this.lang, maxResults: 3, partialResults: true, popup: false }); lg({ s: 'started', r: JSON.stringify(r0 || null).slice(0, 80) });
-          setTimeout(() => { if (this._live && !this._ok) { lg({ s: 'watchdog' }); try { SRP.stop(); } catch (_) {} this._end(); } }, 3000);   // لم يبدأ الاستماع: نعيد المحاولة بدل الصمت
+          setTimeout(() => { if (this._live && !this._ok) { lg({ s: 'watchdog' }); try { SRP.stop(); } catch (_) {} this._end(); } }, 8000);   // لم يبدأ الاستماع: نعيد المحاولة بدل الصمت
         } catch (e) { lg({ s: 'throw', m: String((e && e.message) || e).slice(0, 120) }); this.onerror && this.onerror({ error: 'audio-capture' }); this._end(); }
       }
       stop() { try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
