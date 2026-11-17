@@ -27,6 +27,7 @@
   window.closeNativeBrowser = () => { try { P.Browser && P.Browser.close(); } catch (_) {} };
   // WebView لا يدعم Web Speech API: نحوّل SpeechRecognition إلى إضافة التعرّف الأصلية (أندرويد/iOS) بالواجهة نفسها
   const SRP = P.SpeechRecognition;
+  if (!window.__srlog) window.__srlog = o => { try { window.diag && window.diag('sr', o.s, JSON.stringify(o).slice(0, 160)); } catch (_) {} };   // تشخيص المتعرّف على الجهاز الحقيقي (يصل لسجل التشخيص)
   const lg = o => { try { window.__srlog && window.__srlog(Object.assign({ k: 'shim' }, o)); } catch (_) {} };   // تشخيص خطوات المتعرّف الأصلي (يُسجَّل في جلسة الاختبار)
   if (SRP) {
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
