@@ -142,13 +142,13 @@ def drive_kalimati(pg):
 
 # ── سائق انطلاقة: اختبار المستوى ثم جلسة عادية ثم شاشة النتيجة ──
 def drive_talaqa(pg):
-    t0 = time.time(); reads = 0; busy = None; quiz = False
+    t0 = time.time(); reads = 0; busy = None; quiz = False; hc = 0
     while time.time() - t0 < 1000:
       try:
         st = pg.evaluate("""()=>({tb:!!document.querySelector('#tb'),h:!!document.querySelector('#h'),bt:!!document.querySelector('#bt.ok'),y:!!document.querySelector('#y'),gd:!!document.querySelector('#gd'),
           nx:!!document.querySelector('#nx')&&document.querySelector('#nx').offsetParent!==null,pl:!!document.querySelector('#pl'),back:!!document.querySelector('#back'),wd:(document.querySelector('.center .word')||{}).innerText||'',opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
         if st['opt']: quiz = True
-        if st['tb'] or (quiz and reads >= 4 and st['back'] and st['go']): return reads   # الرئيسية بعد إتمام الجلسة
+        if st['tb'] or (hc >= 2 and st['back'] and st['go']): return reads   # بلا أسئلة: نتيجة تحديد المستوى ثم نتيجة الجلسة (زر «الرئيسية» مرتين) ثم الرئيسية   # الرئيسية بعد إتمام الجلسة
         if st['sk']:   # iOS: شاشة «سجّل قراءتك لأبيك» بعد انتهاء التعرّف
             pg.click('#bt'); pg.wait_for_timeout(1500); pg.click('#bt'); pg.wait_for_timeout(800); continue
         if st['bt']:
@@ -171,7 +171,7 @@ def drive_talaqa(pg):
         if st['nx']: pg.click('#nx'); pg.wait_for_timeout(300); continue
         if st['wd'] and not st['bt']: pg.evaluate('t=>window.__say(t)', st['wd']); pg.wait_for_timeout(1500); continue   # كلمة التسخين: يقرؤها الولد فيسمعه التطبيق
         if st['pl']: pg.click('#pl'); pg.wait_for_timeout(1200); continue   # الاستماع: لا «التالي» قبل أن يسمع الولد القطعة
-        if st['h'] and not st['tb']: pg.click('#h'); pg.wait_for_timeout(500); continue   # «هيّا نبدأ» بعد تحديد المستوى (شاشة النتيجة يظهر فيها زر العودة فننتهي قبلها)
+        if st['h'] and not st['tb']: pg.click('#h'); hc += 1; pg.wait_for_timeout(500); continue   # «هيّا نبدأ» بعد تحديد المستوى (شاشة النتيجة يظهر فيها زر العودة فننتهي قبلها)
         if st['go']: pg.click('#go'); pg.wait_for_timeout(300); continue
         pg.wait_for_timeout(400)
       except Exception as e:
