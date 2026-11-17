@@ -35,13 +35,13 @@ function thabatKid(token){// يتحقق من رمز ثبات ويرجع ولد �
  save();return k}
 let reporting=false;
 const AD=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
-function habitBody(k,t){// حدث v2: الإنجاز + تسجيلات اليوم (≤10) + نص إحصاء للأب
+function habitBody(k,t,partial){// حدث v2: الإنجاز + تسجيلات اليوم (≤10) + نص إحصاء للأب
  const units=new Set(k.log.filter(x=>x.date===t&&x.ok!==false&&!x.known).map(x=>x.en)).size,
   rs=Object.entries(k.recs||{}).filter(([,v])=>v.date===t&&v.id).slice(-10).map(([en,v])=>({id:v.id,secs:v.secs||3,label:en.slice(0,60),t:v.t})),
   all=Object.values(k.recs||{}).filter(v=>v.date===t),ok=all.filter(v=>v.mark!==false).length,rc=recall(k),pct=rc.n?Math.round(rc.ok/rc.n*100):null,
   txt=[all.length?`نطق ${AD(ok)} من ${AD(all.length)}`:null,pct!==null?`تذكّر ${AD(pct)}٪`:null].filter(Boolean).join(' · ');
- const o={kidId:k.thabat,habit:'word',date:t,units,secs:0,confirmed:true};if(rs.length)o.recs=rs;if(txt)o.stats={text:txt};return JSON.stringify(o)}
-function sendHabit(k,t,onFail){const body=habitBody(k,t);
+ const o={kidId:k.thabat,habit:'word',date:t,units,secs:0,confirmed:!partial};if(rs.length)o.recs=rs;if(txt)o.stats={text:txt};return JSON.stringify(o)}
+function sendHabit(k,t,onFail,partial){const body=habitBody(k,t,partial);
  return fetch(THABAT_URL+'/api/v2/habit-events',{method:'POST',headers:{'content-type':'application/json','x-signature':crypto.createHmac('sha256',HSECRET).update(body).digest('hex')},body})
   .then(r=>{if(!r.ok)throw new Error('http '+r.status)}).catch(e=>{console.error('thabat report failed',e.message);onFail&&onFail()})}
 function thabatCheck(){if(!HSECRET||reporting)return;const t=today();
@@ -123,7 +123,7 @@ http.createServer((q,r)=>{if(cors(q,r))return;const chunks=[];let got=0;q.on('da
  if((m=p.match(/^\/api\/k\/([\w-]+)\/rec$/))&&q.method==='POST'){const{k}=find(m[1]);if(!k)return json(r,404,{});const en=u.searchParams.get('en'),ext=/mp4|aac/.test(q.headers['content-type']||'')?'m4a':'webm';
   if(!WORDS.some(w=>w.en===en)||raw.length<500||got>1.5e6)return json(r,400,{});fs.mkdirSync(path.join(RECDIR,k.id),{recursive:true});
   for(const e of ['m4a','webm'])try{fs.unlinkSync(path.join(RECDIR,k.id,slug(en)+'.'+e))}catch(x){}
-  fs.writeFileSync(path.join(RECDIR,k.id,slug(en)+'.'+ext),raw);k.recs=k.recs||{};const t0=Date.now();k.recs[en]={date:today(),ext,mark:null,id:slug(en)+'_'+t0.toString(36),t:t0,secs:3};save();if(HSECRET&&k.thabat&&k.reported===today())sendHabit(k,today());return json(r,200,{})}
+  fs.writeFileSync(path.join(RECDIR,k.id,slug(en)+'.'+ext),raw);k.recs=k.recs||{};const t0=Date.now();k.recs[en]={date:today(),ext,mark:null,id:slug(en)+'_'+t0.toString(36),t:t0,secs:3};save();if(HSECRET&&k.thabat)sendHabit(k,today(),null,k.reported!==today());return json(r,200,{})}   // يصل تسجيل الكلمة لرئيسية الأب فوراً (محاولة غير مكتملة confirmed:false حتى ينهي الولد جلسته)
  if((m=p.match(/^\/api\/p\/([\w-]+)\/rec\/(\w+)\/([\w-]+)$/))&&q.method==='GET'){const{f,role}=find(m[1]);if(role!=='p')return json(r,404,{});const k=f.kids.find(k=>k.id===m[2]);
   const en=Object.keys(k?.recs||{}).find(e=>slug(e)===m[3]);if(!en)return json(r,404,{});const v=k.recs[en],fp=path.join(RECDIR,k.id,m[3]+'.'+v.ext);if(!fs.existsSync(fp))return json(r,404,{});
   r.writeHead(200,{'content-type':v.ext==='m4a'?'audio/mp4':'audio/webm','cache-control':'no-store'});return fs.createReadStream(fp).pipe(r)}

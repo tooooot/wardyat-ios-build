@@ -170,14 +170,14 @@ async function s7(en){const w=W[en],L=LET(en);for(let r=0;r<1;r++){const hole=Ma
 /* تسجيل صوت الولد: يسمع ثم يقول ثم يسمع نفسه */
 async function s8(en){const w=W[en];st.innerHTML=`${vis(w,'sm')}<div class="en">${w.en}</div><div class="meter" id="mt">${'<i></i>'.repeat(9)}</div><div class="hint" id="h"></div>`;enter($('.vis'));
  let stream;try{if(!navigator.mediaDevices||!window.MediaRecorder)throw new Error('nomic');stream=await Promise.race([navigator.mediaDevices.getUserMedia({audio:true}),new Promise((_,j)=>setTimeout(()=>j(new Error('gumTimeout')),60000))]);dg('gum','ok')}catch(e){dg('gum',(e&&(e.name||e.message))||'err');micFail=true;$('#h').textContent='🎤 اسمح للميكروفون ليسمعك أبوك';await sleep(1800);return next()}
- let raf,an;try{if(!AC)throw 0;const src=AC.createMediaStreamSource(stream);an=AC.createAnalyser();an.fftSize=256;src.connect(an);const buf=new Uint8Array(an.fftSize),bars=[...document.querySelectorAll('#mt i')];
-  const loop=()=>{an.getByteTimeDomainData(buf);let m=0;for(const x of buf)m=Math.max(m,Math.abs(x-128));bars.forEach((b,i)=>b.style.height=(8+Math.min(52,m*(.6+((i*7)%5)/5)))+'px');raf=requestAnimationFrame(loop)};loop()}catch(e){}
+ let raf,an,LV=0,hasAn=false;try{if(!AC)throw 0;const src=AC.createMediaStreamSource(stream);an=AC.createAnalyser();an.fftSize=256;src.connect(an);const buf=new Uint8Array(an.fftSize),bars=[...document.querySelectorAll('#mt i')];
+  hasAn=true;const loop=()=>{an.getByteTimeDomainData(buf);let m=0;for(const x of buf)m=Math.max(m,Math.abs(x-128));LV=m;bars.forEach((b,i)=>b.style.height=(8+Math.min(52,m*(.6+((i*7)%5)/5)))+'px');raf=requestAnimationFrame(loop)};loop()}catch(e){}
  const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
  await sleep(600);
- for(let at=0;at<2;at++){$('#h').textContent='اسمع 👂';anim($('.vis'));if(at===0)await say(en,'s');
+ for(let at=0;at<1;at++){$('#h').textContent='اسمع 👂';anim($('.vis'));if(at===0)await say(en,'s');
   for(const c of ['٣','٢','١']){$('#h').textContent=c;sfx('pop');await sleep(550)}
   $('#h').textContent='قلها الآن! 🎤';mood('wow',3200);
-  const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{}),ch=[];rec.ondataavailable=e=>e.data&&e.data.size&&ch.push(e.data);const done=new Promise(r=>rec.onstop=r);rec.start(250);await new Promise(r=>setTimeout(r,3000));try{rec.stop()}catch(e){dg('recstop',e&&e.name)}await Promise.race([done,new Promise(r=>setTimeout(r,2500))]);const sz=ch.reduce((a,b)=>a+b.size,0);dg('rec',sz+'B#'+at);
+  const rec=new MediaRecorder(stream,mime?{mimeType:mime}:{}),ch=[];rec.ondataavailable=e=>e.data&&e.data.size&&ch.push(e.data);const done=new Promise(r=>rec.onstop=r);rec.start(250);if(hasAn){const t0=Date.now();let spoke=0,last=0;while(Date.now()-t0<6500){await sleep(100);if(LV>16){spoke=1;last=Date.now()}if(spoke&&Date.now()-last>900&&Date.now()-t0>1500)break}}else await new Promise(r=>setTimeout(r,3500));try{rec.stop()}catch(e){dg('recstop',e&&e.name)}await Promise.race([done,new Promise(r=>setTimeout(r,2500))]);const sz=ch.reduce((a,b)=>a+b.size,0);dg('rec',sz+'B#'+at);
   if(sz<800&&at===0){$('#h').textContent='🎤 مرة ثانية';await sleep(700);continue}
   lastBlob=new Blob(ch,{type:rec.mimeType||mime||'audio/webm'});$('#h').textContent='اسمع نفسك 🎧';
   await play(URL.createObjectURL(lastBlob));await sleep(300);$('#h').textContent='🙂';await say(en,'n');await sleep(300);break}
