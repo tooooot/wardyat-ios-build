@@ -240,7 +240,8 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
  const noRec=()=>{const t=+LSget('talaqaNoRec');return t&&Date.now()-t<7*864e5};
  // تسجيل قراءة الولد: يبدأ بعد أول كلمة مسموعة (التعرّف أولاً)، وإن تعارض الميكروفون نعطّل التسجيل ولا تفشل القراءة
  const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- const startRec=()=>{if(IOS||rec||conflicted||noRec()||!(K.thabat||Rec.enabled())||!Rec.supported())return;rec=Rec.recorder();recT=Date.now();rec.start().catch(e=>{diag('rec_fail',e&&e.name);rec=null;recT=0})};
+ const NAT=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());   // في التطبيق المثبّت: لا تسجيل متزامن مع التعرّف (يقتل متعرّف أندرويد بعد أول كلمة: سجلات 2026-11-17)
+ const startRec=()=>{if(IOS||NAT||rec||conflicted||noRec()||!(K.thabat||Rec.enabled())||!Rec.supported())return;rec=Rec.recorder();recT=Date.now();rec.start().catch(e=>{diag('rec_fail',e&&e.name);rec=null;recT=0})};
  const recConflict=()=>{conflicted=true;diag('rec_conflict','mic busy');try{rec&&rec.stop()}catch(_){}rec=null;recT=0;LSset('talaqaNoRec',String(Date.now()))};
  const cleanup=()=>{clearInterval(iv);try{sp&&sp.stop()}catch(_){}player&&player.stop();hideHelp(true)};
  $('#quit').onclick=()=>{cleanup();quit()};
