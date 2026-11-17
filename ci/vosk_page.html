@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="font-size:28px">vosk test</body>
+<script>
+const L=(k,v)=>console.log('VKLOG '+JSON.stringify({k:k,v:v,t:Date.now()}));
+const WORDS='دخلت المتجر مع اخي اردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب'.split(' ');
+(async()=>{
+ const C=window.Capacitor,V=C&&C.Plugins&&C.Plugins.VoskStt; if(!V){L('error','no plugin');return}
+ try{V.addListener('prepareProgress',d=>L('dl',d.pct))}catch(e){}
+ const st=await V.status(); L('status',st);
+ if(!st.ready){const r=await V.prepare({url:'https://thabat.wardyat.net/models/vosk-small-ar-0.3.zip',sha256:'8696c91f39ec67a08c513845cfac26dbd4e81937be4fba25233e6c5435c18ca9'}); L('prepared',r)}
+ await V.addListener('sttText',d=>L('text',d.text)); await V.addListener('sttError',d=>L('sterror',d)); await V.addListener('sttEnded',d=>L('ended',1));
+ await V.start({grammar:JSON.stringify(WORDS.concat(['[unk]']))}); L('started',1);
+})().catch(e=>L('exception',String(e&&e.message||e)));
+</script>
