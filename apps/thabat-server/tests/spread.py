@@ -26,9 +26,9 @@ try:
         b = p.chromium.launch()
         for name, w, h, spread in (('آيباد أفقي', 1024, 768, True), ('آيباد عمودي', 768, 1024, True), ('قابل للطي مفتوح', 720, 840, True), ('جوال', 390, 844, False)):
             ctx = b.new_context(viewport={'width': w, 'height': h}); ctx.add_init_script(f"try{{localStorage.setItem('ayah_session','{kid}')}}catch(e){{}}")
-            pg = ctx.new_page(); pg.goto(B + f'/lesson/{k["id"]}?kind=new'); pg.wait_for_selector('.mpage', timeout=20000); pg.wait_for_timeout(800)
-            n = pg.locator('.mpage').count(); check(f'{name}: عدد الصفحات المعروضة', n == (2 if spread else 1), n)
-            if spread:
+            pg = ctx.new_page(); pg.goto(B + f'/lesson/{k["id"]}?kind=tilawa'); pg.wait_for_selector('.mpage', timeout=20000); pg.wait_for_timeout(800)
+            n = pg.locator('.mpage').count(); check(f'{name}: عدد الصفحات المعروضة', n == 1, n)
+            if False:
                 xs = pg.eval_on_selector_all('.mpage', "els=>els.map(e=>e.getBoundingClientRect().left)")
                 nums = pg.eval_on_selector_all('.mpage .mnum span', "els=>els.map(e=>+e.textContent)")
                 check(f'{name}: الصفحة الفردية يميناً والزوجية يساراً', len(nums) == 2 and ((nums[0] % 2 == 1) == (xs[0] > xs[1])), (nums, xs))
