@@ -81,6 +81,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 .syl{display:flex;justify-content:center;gap:8px;direction:rtl;font-family:var(--face);font-size:clamp(46px,11vw,84px);font-weight:700;line-height:1.5;flex-wrap:wrap}
 .syl span{padding:0 6px;border-radius:12px}.syl span:nth-child(odd){color:var(--acc)}.syl span:nth-child(even){color:var(--acc2)}
+.shk{animation:shk .45s}@keyframes shk{0%,100%{transform:translateX(0)}20%{transform:translateX(-12px)}40%{transform:translateX(12px)}60%{transform:translateX(-8px)}80%{transform:translateX(8px)}}
 .syl span{cursor:pointer;transition:background .15s}.syl span.act{background:var(--hl)}
 .how{display:flex;gap:12px;align-items:center;background:var(--accsoft);border-radius:18px;padding:12px 16px;margin:0 0 12px;font-size:20px;line-height:1.7}.how .mi{font-size:34px;flex:none}.how b{display:block}.how span{color:var(--mute);font-size:17px}
 .steps4{display:grid;gap:14px;max-width:560px;text-align:right;width:100%}.steps4 div{display:flex;gap:14px;align-items:center;font-size:23px;line-height:1.7}.steps4 b{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;flex:none;font-size:22px}
@@ -118,6 +119,7 @@ async function api(path,opt){const r=await fetch(path,opt);if(!r.ok)throw new Er
 const post=(p,b)=>api(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});
 const DG={n:0,seen:{}};
 function diag(ev,msg){try{const m=String(msg||'').slice(0,160),k=ev+'|'+m;if(DG.seen[k]||++DG.n>25)return;DG.seen[k]=1;const C=window.Capacitor,nat=!!(C&&C.isNativePlatform&&C.isNativePlatform()),ua=navigator.userAgent,pf=/iP(hone|ad|od)/.test(ua)?'ios':/Android/.test(ua)?'android':'other';fetch('/api/diag',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({kid:(typeof kidId!=='undefined'&&kidId)||'',ev,msg:m,pf,nat,sr:!!(window.SpeechRecognition||window.webkitSpeechRecognition),v:'AV'+(typeof AV!=='undefined'?AV:'')+'/SV'+(typeof SV!=='undefined'?SV:'')+'/N3'})})}catch(_){}}
+if(!window.__srlog||window.__srlog.__def){window.__srlog=o=>{try{diag('sr:'+o.s,JSON.stringify(o).slice(0,150))}catch(_){}}}   // خطوات المتعرّف الأصلي تصل لسجل التشخيص
 window.addEventListener('error',e=>diag('js_error',(e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+(e.lineno||'')));
 window.addEventListener('unhandledrejection',e=>diag('js_reject',String((e.reason&&(e.reason.message||e.reason.name))||e.reason||'')));
 
@@ -234,7 +236,7 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
   <div class="dock"><div class="timer" id="tm" style="font-size:38px">٠:٠٠</div><span id="st" class="hint">${live?'':'سَيَضْغَطُ الْأَبُ عَلَى الْأَخْطَاءِ بَعْدَ الْقِرَاءَةِ'}</span><button class="btn big" id="bt">${live?'ابْدَأ':'ابْدَأ'}</button></div>`;
  const spans=[...app.querySelectorAll('.w')],at=rulerSetup(live);
  let player=null;if(live)wordPlayer(it).then(p=>{player=p});   // لا ننتظره: الزر يعمل فوراً
- let recT=0,conflicted=false,helpTimer=0,tr=null,sp=null,rec=null,t0=0,iv=0,heard=0,helps=0,helpIdx=-1,ended=false,warned=false;
+ let hw=0,recT=0,conflicted=false,helpTimer=0,tr=null,sp=null,rec=null,t0=0,iv=0,heard=0,helps=0,helpIdx=-1,ended=false,warned=false;
  const noRec=()=>{const t=+LSget('talaqaNoRec');return t&&Date.now()-t<7*864e5};
  // تسجيل قراءة الولد: يبدأ بعد أول كلمة مسموعة (التعرّف أولاً)، وإن تعارض الميكروفون نعطّل التسجيل ولا تفشل القراءة
  const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -245,7 +247,7 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
  const draw=()=>{const f=tr.frontier;spans.forEach((s,i)=>{s.classList.toggle('got',i<f);s.classList.toggle('next',i===f)});if(at&&spans[f])at(spans[f]);if(spans[f]){const r=spans[f].getBoundingClientRect();if(r.bottom>innerHeight-220||r.top<90)spans[f].scrollIntoView({block:'center',behavior:'smooth'})}};
  let offTap=null,attT=0,speakDone=false,helpBase=0;
  const cntHeard=()=>{try{return E.norm(sp?sp.text:'').split(' ').filter(Boolean).length}catch(_){return 0}};
- function hideHelp(nr){clearTimeout(helpTimer);clearTimeout(attT);if(offTap){document.removeEventListener('pointerdown',offTap,true);offTap=null}if(player)player.stop();const h=$('#help');if(h)h.remove();helpIdx=-1;if(sp&&!ended&&!nr)try{sp.resume()}catch(_){}}   // الاستماع يعود دائماً
+ function hideHelp(nr){clearTimeout(hw);clearTimeout(helpTimer);clearTimeout(attT);if(offTap){document.removeEventListener('pointerdown',offTap,true);offTap=null}if(player)player.stop();const h=$('#help');if(h)h.remove();helpIdx=-1;if(sp&&!ended&&!nr)try{sp.resume()}catch(_){}}   // الاستماع يعود دائماً
  const say=async fn=>{if(sp){sp.pause();await new Promise(r=>setTimeout(r,250))}try{await Promise.race([fn(),new Promise(r=>setTimeout(r,15000))])}finally{if(sp&&!ended)try{sp.resume()}catch(_){}}};   // مهلة: لو علق الصوت لا يتوقف الاستماع   // لا نسمع صوت التطبيق نفسه
  function showHelp(i){helpIdx=i;tr.help(i,Date.now());helps++;speakDone=K.autoHelp===false;helpBase=speakDone?cntHeard():0;const sy=E.syllabify(clean(words[i]));
   const h=document.createElement('div');h.className='sheet';h.id='help';
@@ -255,7 +257,7 @@ function readOnce(it,label,step){return new Promise(async resolve=>{
   offTap=e=>{if(!h.contains(e.target))hideHelp()};setTimeout(()=>{if($('#help')===h&&offTap)document.addEventListener('pointerdown',offTap,true)},350);   // الضغط في أي فراغ يُزيلها
   const sp2=[...h.querySelectorAll('.syl span')],lit=j=>sp2.forEach((x,k)=>x.classList.toggle('act',k===j));
   sp2.forEach((x,j)=>x.onclick=()=>say(async()=>{lit(j);await player.syl(i,sy,j);lit(-1)}));
-  const speak=()=>say(async()=>{if(!player||!(player.has(i)||player.canSyl(sy))){diag('help_no_audio','word '+i);return}await player.syllables(i,sy,lit);if(player.has(i)||player.canSyl(sy)){await new Promise(r=>setTimeout(r,250));await player.word(i,.85,clean(words[i]))}if(player.failed){const t=h.querySelector('.hint');if(t)t.textContent='لَا يُسْمَعُ الصَّوْتُ؟ ارْفَعْ صَوْتَ الْجِهَازِ ثُمَّ اضْغَطْ «اسْمَعْهَا»'}else{const t=h.querySelector('.hint');if(t&&$('#help')===h)t.textContent='الْآنَ رَدِّدْهَا بِصَوْتِكَ'}if($('#help')===h){speakDone=true;helpBase=cntHeard()}});
+  const speak=()=>say(async()=>{if(!player||!(player.has(i)||player.canSyl(sy))){diag('help_no_audio','word '+i);return}await player.syllables(i,sy,lit);if(player.has(i)||player.canSyl(sy)){await new Promise(r=>setTimeout(r,250));await player.word(i,.85,clean(words[i]))}if(player.failed){const t=h.querySelector('.hint');if(t)t.textContent='لَا يُسْمَعُ الصَّوْتُ؟ ارْفَعْ صَوْتَ الْجِهَازِ ثُمَّ اضْغَطْ «اسْمَعْهَا»'}else{const t=h.querySelector('.hint');if(t&&$('#help')===h)t.textContent='الْآنَ رَدِّدْهَا بِصَوْتِكَ'}if($('#help')===h){speakDone=true;helpBase=cntHeard();clearTimeout(hw);hw=setTimeout(()=>{if(helpIdx!==i||ended||$('#help')!==h)return;hideHelp();if(tr.frontier<=i){diag('help_timeout','word '+i);tr.skip(Date.now());draw()}},9000)}});
   $('#hp').onclick=()=>{clearTimeout(helpTimer);speak()};
   if(K.autoHelp!==false)speak();   // أولاً يحاول الولد بنفسه 5 ثوانٍ، ثم نهجّيها له وننطقها
   }
@@ -303,7 +305,7 @@ function warmup(){const pool=[...(C.words[S.it.l]||C.words[1])].sort(()=>Math.ra
  let live=Speech.supported(),sp=null,tmr=0,silent=0,done=false,att=0,base=0,rst=0;
  const stopSp=()=>{clearTimeout(tmr);clearTimeout(silent);try{sp&&sp.stop()}catch(_){}sp=null};
  const cnt=t=>E.norm(t||'').split(' ').filter(Boolean);
- const adv=ok=>{if(done)return;done=true;rst=0;try{console.log('TQLOG '+JSON.stringify({k:'adv',i,ok:!!ok}))}catch(_){}clearTimeout(tmr);clearTimeout(silent);S.warm.n++;if(ok)S.warm.ok++;const w=app.querySelector('.word');if(ok&&w)w.style.color='#1f8a4c';i++;setTimeout(show,ok?650:900)};
+ const adv=ok=>{if(done)return;done=true;rst=0;try{console.log('TQLOG '+JSON.stringify({k:'adv',i,ok:!!ok}))}catch(_){}clearTimeout(tmr);clearTimeout(silent);S.warm.n++;if(ok)S.warm.ok++;const w=app.querySelector('.word');if(ok&&w)w.style.color='#1f8a4c';else if(w){w.style.color='#c0392b';w.classList.remove('shk');void w.offsetWidth;w.classList.add('shk')}i++;setTimeout(show,ok?650:900)};
  const manual=()=>{live=false;stopSp();show()};
  const show=()=>{if(i>=pool.length){stopSp();return listen()}
   done=false;att=0;clearTimeout(silent);try{console.log('TQLOG '+JSON.stringify({k:'warm',i,w:pool[i]}))}catch(_){}
@@ -313,8 +315,9 @@ function warmup(){const pool=[...(C.words[S.it.l]||C.words[1])].sort(()=>Math.ra
   if(!live){$('#y').onclick=()=>{S.warm.ok++;S.warm.n++;i++;show()};$('#n').onclick=()=>{S.warm.n++;i++;show()};return}
   if(!sp){sp=Speech.create({lang:EN()?'en-US':'ar-SA',onText:t=>{if(done||i>=pool.length)return;clearTimeout(silent);const exp=E.norm(pool[i]),H=cnt(t);try{console.log('TQLOG '+JSON.stringify({k:'res',i,h:H.slice(-3).join(' ')}))}catch(_){}
     const kw=exp.split(' ').filter(Boolean).length;if(H.length&&(E.isMatch(exp,H[H.length-1])||H.slice(base).some(h=>E.isMatch(exp,h))||(kw>1&&(E.isMatch(exp,H.slice(-kw).join(' '))||H.slice(-kw).join(' ')===exp))))return adv(true);   // كلمة من عدة كلمات («على الرغم»): تُقارن بآخر كلماتها المسموعة
-    clearTimeout(tmr);tmr=setTimeout(()=>{if(done)return;att++;if(att>=2)return adv(false);const s=$('#st');if(s)s.innerHTML='<span class="hint">حَاوِلْ مَرَّةً أُخْرَى</span>'},1700)},
-    onError:k=>{diag('sr_error','warm:'+k);manual()}});
+    {const s0=$('#st');if(s0)s0.innerHTML='<span class="hint">سَمِعْتُكَ: '+esc(H.slice(-2).join(' '))+' …</span>'}   // يرى الولد أن التطبيق يسمعه فلا يظن أنه علق
+    clearTimeout(tmr);tmr=setTimeout(()=>{if(done)return;att++;const w=app.querySelector('.word');if(w){w.classList.remove('shk');void w.offsetWidth;w.classList.add('shk')}if(att>=2)return adv(false);const s=$('#st');if(s)s.innerHTML='<span class="hint" style="color:#c0392b;font-weight:700">✗ لَمْ تُطَابِقْ · حَاوِلْ مَرَّةً أُخْرَى</span>'},1700)},
+    onError:k=>{diag('sr_error','warm:'+k);const s1=$('#st');if(s1&&(k==='denied'||k==='mic'))s1.innerHTML='<span class="note">لَا أَسْتَطِيعُ سَمَاعَكَ · اسْمَحْ لِلْمَيْكْرُوفُونِ مِنْ إِعْدَادَاتِ الْجَوَّالِ</span>';setTimeout(manual,k==='denied'||k==='mic'?2600:0)}});
    try{sp.start()}catch(e){diag('sr_start_fail','warm');manual();return}}
   base=cnt(sp.text).length;
   silent=setTimeout(()=>{if(done)return;if(rst++<1){stopSp();show();return}adv(false)},9000)};   // لم يصل شيء من المتعرّف: نعيد تشغيله مرة (قد يكون سقط بين جلستين) ثم نعدّها غير مقروءة   // صمت تام نصف دقيقة: لا نعلق، نعدّها غير مقروءة
