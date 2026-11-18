@@ -176,16 +176,16 @@ public class Main extends Activity {
 
     private static String strip(String w) { return w.length() > 3 && w.startsWith("ال") ? w.substring(2) : w; }
     private static int lev(String a, String b) { int[] p = new int[b.length() + 1], c = new int[b.length() + 1]; for (int j = 0; j <= b.length(); j++) p[j] = j; for (int i = 1; i <= a.length(); i++) { c[0] = i; for (int j = 1; j <= b.length(); j++) c[j] = Math.min(Math.min(c[j - 1], p[j]) + 1, p[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1)); int[] t = p; p = c; c = t; } return p[b.length()]; }
-    private static double subCost(String a, String b) { if (a.equals(b)) return 0; String x = strip(a), y = strip(b); if (x.equals(y)) return 0.2; int d = lev(x, y); return d <= Math.max(1, Math.min(x.length(), y.length()) / 4) ? 0.3 : 1.0; }
+    private static double subCost(String a, String b) { if (a.equals(b)) return 0; String x = strip(a), y = strip(b); if (x.equals(y)) return 0.2; int d = lev(x, y); int ml = Math.min(x.length(), y.length()); return ml >= 5 && d <= Math.max(1, ml / 4) ? 0.3 : 1.0; }
 
     /** المرحلة 2: محاذاة الكلمات المسموعة مع القطعة. 0 لم يُقرأ بعد، 1 صحيحة (أخضر)، 2 مشكوك (رصاصي)، 3 خطأ مؤكد (أحمر). */
     private int[] align() {
         String[] r = norm(REF), hw = norm(fullText()); int n = r.length, m = hw.length;
         StringBuilder fs = new StringBuilder(); for (String f : finals) fs.append(f).append(' ');
         int fc = norm(fs.toString()).length;
-        double[][] D = new double[n + 1][m + 1]; for (int j = 1; j <= m; j++) D[0][j] = 0.3 * j; for (int i = 1; i <= n; i++) D[i][0] = i;
+        double[][] D = new double[n + 1][m + 1]; for (int j = 1; j <= m; j++) D[0][j] = 0.5 * j; for (int i = 1; i <= n; i++) D[i][0] = i;
         for (int i = 1; i <= n; i++) for (int j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j - 1] + subCost(r[i - 1], hw[j - 1]), Math.min(D[i - 1][j] + 1, D[i][j - 1] + 0.6));
-        int bi = 0, bj = m; double best = 1e9; for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { double c = D[i][j] + 0.3 * (m - j); if (c < best - 1e-9) { best = c; bi = i; bj = j; } }
+        int bi = 0, bj = m; double best = 1e9; for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { double c = D[i][j] + 0.5 * (m - j); if (c < best - 1e-9) { best = c; bi = i; bj = j; } }
         int[] out = new int[n]; int i = bi, j = bj;
         while (i > 0) {
             if (j > 0 && Math.abs(D[i][j] - (D[i - 1][j - 1] + subCost(r[i - 1], hw[j - 1]))) < 1e-9) { double c = subCost(r[i - 1], hw[j - 1]); out[i - 1] = c == 0 ? 1 : (c < 1 || j > fc ? 2 : 3); i--; j--; }
