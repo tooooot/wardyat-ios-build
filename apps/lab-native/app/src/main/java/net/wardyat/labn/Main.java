@@ -52,8 +52,12 @@ public class Main extends Activity {
     private volatile boolean micOn = false; private volatile int sid = 0; private AudioRecord ar; private long qDrop = 0;
     private final StringBuilder tl = new StringBuilder();
     private final java.io.ByteArrayOutputStream pcmAll = new java.io.ByteArrayOutputStream();
-    private static final String REF = "دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب";
-    private static final String DISP = "دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ";
+    private static final String[] PREF = {"دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب", "I went to the store with my brother we wanted to buy sports shoes we found nice shoes at a good price", "قل هو الله أحد الله الصمد لم يلد ولم يولد ولم يكن له كفوا أحد"};
+    private static final String[] PDISP = {"دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ", "I went to the store with my brother. We wanted to buy sports shoes. We found nice shoes at a good price.".replace(".", ""), "قُلْ هُوَ اللَّهُ أَحَدٌ اللَّهُ الصَّمَدُ لَمْ يَلِدْ وَلَمْ يُولَدْ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ"};
+    private static final String[] PLOC = {"ar-SA", "en-US", "ar-SA"}; private static final String[] PNAME = {"عربي", "English", "قرآن"};
+    private int pi = 0; private String REF = PREF[0]; private String DISP = PDISP[0]; private String LOC = "ar-SA";
+    private static final String REF_OLD = "دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب";
+    private static final String DISP_OLD = "دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ";
     private int[] st = new int[0]; private boolean paused = false; private TextToSpeech tts; private TextView spell; private LinearLayout spellBox; private org.json.JSONObject SP; private android.media.MediaPlayer mp; private int spellTok = 0; private final java.util.Set<Integer> spelled = new java.util.HashSet<>(); private int spellFor = -1;
     private int mode = 0;            // 1 عادي، 2 مقطّع، 3 على الجهاز
     private boolean on = false;
@@ -80,6 +84,9 @@ public class Main extends Activity {
         try { java.io.InputStream in = getAssets().open("spell.json"); byte[] bb = new byte[in.available()]; in.read(bb); in.close(); SP = new org.json.JSONObject(new String(bb, "UTF-8")); } catch (Exception e) { SP = null; }
         stat = new TextView(this); stat.setTextSize(13); stat.setTextColor(Color.DKGRAY); root.addView(stat);
         logv = new TextView(this); logv.setTextSize(10); logv.setTextColor(Color.GRAY); logv.setMaxLines(6); root.addView(logv);
+        LinearLayout r0 = new LinearLayout(this); r0.setOrientation(LinearLayout.HORIZONTAL);
+        for (int q0 = 0; q0 < 3; q0++) { final int qq = q0; r0.addView(btn(PNAME[q0], v -> pick(qq))); }
+        root.addView(r0);
         LinearLayout r2 = new LinearLayout(this); r2.setOrientation(LinearLayout.HORIZONTAL);
         r2.addView(btn("ابدأ القراءة", v -> go(6))); r2.addView(btn("إيقاف وإرسال", v -> stopAll(true))); r2.addView(btn("مسح", v -> { finals.clear(); partial = ""; draw(); }));
         root.addView(r2);
@@ -90,6 +97,7 @@ public class Main extends Activity {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
     }
 
+    private void pick(int q) { stopAll(false); pi = q; REF = PREF[q]; DISP = PDISP[q]; LOC = PLOC[q]; mode = 6; finals.clear(); partial = ""; st = new int[0]; draw(); lg("قطعة: " + PNAME[q]); }
     private Button btn(String t, View.OnClickListener l) { Button x = new Button(this); x.setText(t); x.setOnClickListener(l); x.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); return x; }
 
     private void lg(String s) { long t = (System.currentTimeMillis() - t0) / 100; String l = (t / 10.0) + "s " + s; log.append(l).append('\n'); if (log.length() > 3000) log.delete(0, 1000); logv.setText(l + "\n" + logv.getText().toString().split("\n", 6)[0]); }
@@ -137,7 +145,7 @@ public class Main extends Activity {
             sr.setRecognitionListener(new L());
             Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA");
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, LOC);
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 20000L);
@@ -238,7 +246,7 @@ public class Main extends Activity {
     private long[] errAt = new long[64]; private long lastSpellEnd = 0; private boolean recheck = false;
     /** تدخّل سريع: كلمة رصاصية أو حمراء قرأها للتو وبقيت كذلك 0.6 ثانية. رصاصية: تُنطق الكلمة فقط. حمراء: مقاطع ثم الكلمة. */
     private void intervene() {
-        if (mode != 6 || !on) return;
+        if (mode != 6 || !on || pi != 0) return;
         long now = System.currentTimeMillis(); boolean wait = false;
         for (int k = 0; k < st.length && k < errAt.length; k++) {
             if (st[k] < 2) { errAt[k] = 0; if (st[k] == 1) spelled.remove(k); continue; }
@@ -302,7 +310,7 @@ public class Main extends Activity {
     }
 
     private String fullText() { StringBuilder sb = new StringBuilder(); for (String f : finals) sb.append(f).append(' '); sb.append(partial); return sb.toString().trim(); }
-    private static String[] norm(String t) { String x = t.replaceAll("[\\u064B-\\u065F\\u0640]", "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه').replaceAll("[^\\p{L}\\s]", " ").trim(); return x.isEmpty() ? new String[0] : x.split("\\s+"); }
+    private static String[] norm(String t) { String x = t.replaceAll("[\\u064B-\\u065F\\u0640]", "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه').toLowerCase().replaceAll("[^\\p{L}\\s]", " ").trim(); return x.isEmpty() ? new String[0] : x.split("\\s+"); }
     private static int lcs(String[] a, String[] b) { int[][] d = new int[a.length + 1][b.length + 1]; for (int i = 1; i <= a.length; i++) for (int j = 1; j <= b.length; j++) d[i][j] = a[i - 1].equals(b[j - 1]) ? d[i - 1][j - 1] + 1 : Math.max(d[i - 1][j], d[i][j - 1]); return d[a.length][b.length]; }
 
     private void stopAll(boolean send) {
@@ -311,7 +319,7 @@ public class Main extends Activity {
         if (was && send) {
             long secs = (System.currentTimeMillis() - t0) / 1000;
             String full = fullText(); String[] hw = norm(full), rw = norm(REF); int hit = lcs(rw, hw);
-            send("m" + mode + (mode >= 10 ? svcs.get(mode - 10).getPackageName().replace("com.google.android.", "g.").replace("com.samsung.android.", "s.") : "") + " " + Build.MODEL + " a" + Build.VERSION.SDK_INT + " " + secs + "s S" + sessions + " E" + errors + "[" + errCodes + "] dead" + (deadTotal / 1000) + "s max" + (maxGap / 1000.0) + "s G" + cnt(1) + "Y" + cnt(2) + "R" + cnt(3) + " w" + hw.length + " hit" + hit + "/" + rw.length);
+            send("p" + PNAME[pi] + " m" + mode + (mode >= 10 ? svcs.get(mode - 10).getPackageName().replace("com.google.android.", "g.").replace("com.samsung.android.", "s.") : "") + " " + Build.MODEL + " a" + Build.VERSION.SDK_INT + " " + secs + "s S" + sessions + " E" + errors + "[" + errCodes + "] dead" + (deadTotal / 1000) + "s max" + (maxGap / 1000.0) + "s G" + cnt(1) + "Y" + cnt(2) + "R" + cnt(3) + " w" + hw.length + " hit" + hit + "/" + rw.length);
             final String body = "{\"mode\":\"" + mode + "\",\"dev\":" + org.json.JSONObject.quote(Build.MODEL) + ",\"secs\":" + secs + ",\"sessions\":" + sessions + ",\"errors\":" + org.json.JSONObject.quote(errCodes.toString()) + ",\"text\":" + org.json.JSONObject.quote(full) + ",\"tl\":" + org.json.JSONObject.quote(tl.toString()) + ",\"log\":" + org.json.JSONObject.quote(log.length() > 20000 ? log.substring(log.length() - 20000) : log.toString()) + "}";
             final byte[] pcm; synchronized (pcmAll) { pcm = pcmAll.toByteArray(); }
             new Thread(() -> { post("https://talaqa.wardyat.net/api/lab", body.getBytes(java.nio.charset.StandardCharsets.UTF_8), "application/json"); if (pcm.length > 1000) post("https://talaqa.wardyat.net/api/vaudio?kid=lab" + mode, android.util.Base64.encodeToString(pcm, android.util.Base64.NO_WRAP).getBytes(), "text/plain"); }).start();
