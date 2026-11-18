@@ -65,7 +65,9 @@ public class Main extends Activity {
         for (int k = 0; k < svcs.size(); k++) { final int kk = k; String nm = svcs.get(k).getPackageName(); r3.addView(btn("4." + (k + 1) + " " + nm.replace("com.google.android.", "g.").replace("com.samsung.android.", "s."), v -> go(10 + kk))); }
         if (svcs.isEmpty()) { TextView no = new TextView(this); no.setText("لا محركات ظاهرة"); r3.addView(no); }
         root.addView(r3);
+        root.setOnApplyWindowInsetsListener((v, ins) -> { v.setPadding(24, ins.getSystemWindowInsetTop() + 16, 24, ins.getSystemWindowInsetBottom() + 16); return ins; });
         setContentView(root);
+        root.requestApplyInsets();
         draw();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
     }
