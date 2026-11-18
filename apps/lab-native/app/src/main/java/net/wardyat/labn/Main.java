@@ -12,6 +12,13 @@ import android.os.Looper;
 import android.content.ComponentName;
 import android.content.pm.ResolveInfo;
 import android.speech.RecognitionService;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.os.ParcelFileDescriptor;
+import java.io.OutputStream;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -35,6 +42,8 @@ public class Main extends Activity {
     private SpeechRecognizer sr;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final List<ComponentName> svcs = new ArrayList<>();
+    private final LinkedBlockingQueue<byte[]> q = new LinkedBlockingQueue<>();
+    private volatile boolean micOn = false; private volatile int sid = 0; private AudioRecord ar; private long qDrop = 0;
     private int mode = 0;            // 1 عادي، 2 مقطّع، 3 على الجهاز
     private boolean on = false;
     private final List<String> finals = new ArrayList<>();
@@ -54,7 +63,7 @@ public class Main extends Activity {
         stat = new TextView(this); stat.setTextSize(13); stat.setTextColor(Color.DKGRAY); root.addView(stat);
         logv = new TextView(this); logv.setTextSize(10); logv.setTextColor(Color.GRAY); logv.setMaxLines(6); root.addView(logv);
         LinearLayout r1 = new LinearLayout(this); r1.setOrientation(LinearLayout.HORIZONTAL);
-        r1.addView(btn("1 عادي", v -> go(1))); r1.addView(btn("2 مقطّع", v -> go(2))); r1.addView(btn("3 على الجهاز", v -> go(3)));
+        r1.addView(btn("1 عادي", v -> go(1))); r1.addView(btn("2 مقطّع", v -> go(2))); r1.addView(btn("3 على الجهاز", v -> go(3))); r1.addView(btn("5 صوتنا", v -> go(5)));
         root.addView(r1);
         LinearLayout r2 = new LinearLayout(this); r2.setOrientation(LinearLayout.HORIZONTAL);
         r2.addView(btn("إيقاف وإرسال", v -> stopAll(true))); r2.addView(btn("مسح", v -> { finals.clear(); partial = ""; draw(); }));
@@ -88,7 +97,22 @@ public class Main extends Activity {
         mode = m; on = true; sessions = errors = results = 0; deadTotal = maxGap = 0; errCodes.setLength(0); log.setLength(0); t0 = System.currentTimeMillis(); endAt = t0; finals.clear(); partial = "";
         if (m == 3 && !(Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))) { lg("on-device غير متاح"); on = false; stat.setText("نمط 3 غير متاح على هذا الجهاز"); return; }
         if (m == 2 && Build.VERSION.SDK_INT < 33) { lg("segmented يحتاج 13+"); on = false; stat.setText("نمط 2 يحتاج أندرويد 13"); return; }
+        if (m == 5) { if (Build.VERSION.SDK_INT < 33) { on = false; stat.setText("نمط 5 يحتاج أندرويد 13"); return; } startMic(); }
         startSession();
+    }
+
+    private void startMic() {
+        q.clear(); micOn = true;
+        new Thread(() -> {
+            AudioRecord a = null;
+            try {
+                int mb = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                a = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(mb, 32000) * 2);
+                a.startRecording(); ar = a; short[] buf = new short[1600];
+                while (micOn) { int n = a.read(buf, 0, buf.length); if (n <= 0) continue; byte[] b = new byte[n * 2]; for (int k = 0; k < n; k++) { b[2 * k] = (byte) (buf[k] & 0xff); b[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); } q.offer(b); }
+            } catch (Throwable e) { h.post(() -> lg("mic fail " + e)); }
+            finally { try { if (a != null) { a.stop(); a.release(); } } catch (Exception ignored) {} }
+        }).start();
     }
 
     private void startSession() {
@@ -106,7 +130,15 @@ public class Main extends Activity {
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 20000L);
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60000L);
             if (mode == 2 && Build.VERSION.SDK_INT >= 33) i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, true);
-            sessions++; lg("start s" + sessions); sr.startListening(i);
+            if (mode == 5 && Build.VERSION.SDK_INT >= 33) {
+                final ParcelFileDescriptor[] pp = ParcelFileDescriptor.createPipe(); final int my = ++sid;
+                i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pp[0]);
+                i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
+                i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT);
+                i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16000);
+                new Thread(() -> { try (OutputStream o = new ParcelFileDescriptor.AutoCloseOutputStream(pp[1])) { while (sid == my && on) { byte[] b = q.poll(100, TimeUnit.MILLISECONDS); if (b != null) o.write(b); } } catch (Exception e) { h.post(() -> lg("pipe " + e.getClass().getSimpleName())); } }).start();
+            }
+            sessions++; lg("start s" + sessions + " q=" + q.size()); sr.startListening(i);
         } catch (Throwable e) { lg("throw " + e); errors++; errCodes.append('T'); h.postDelayed(this::startSession, 500); }
         draw();
     }
@@ -115,6 +147,7 @@ public class Main extends Activity {
         if (endAt == 0 || readyAt > endAt) endAt = System.currentTimeMillis();
         lg("end:" + why);
         if (partial.length() > 0) { finals.add(partial); partial = ""; }
+        sid++;
         if (on) h.postDelayed(this::startSession, 50);
         draw();
     }
@@ -134,7 +167,7 @@ public class Main extends Activity {
     }
 
     private void stopAll(boolean send) {
-        boolean was = on; on = false;
+        boolean was = on; on = false; micOn = false; sid++;
         if (sr != null) { try { sr.stopListening(); sr.destroy(); } catch (Exception ignored) {} sr = null; }
         if (was && send) {
             long secs = (System.currentTimeMillis() - t0) / 1000;
