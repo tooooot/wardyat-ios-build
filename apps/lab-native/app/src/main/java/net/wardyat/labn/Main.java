@@ -58,7 +58,7 @@ public class Main extends Activity {
     private int pi = 0; private String REF = PREF[0]; private String DISP = PDISP[0]; private String LOC = "ar-SA";
     private static final String REF_OLD = "دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب";
     private static final String DISP_OLD = "دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ";
-    private int[] st = new int[0]; private boolean paused = false; private TextToSpeech tts; private TextView spell; private LinearLayout spellBox; private org.json.JSONObject SP; private android.media.MediaPlayer mp; private int spellTok = 0; private final java.util.Set<Integer> spelled = new java.util.HashSet<>(); private int spellFor = -1;
+    private int[] st = new int[0]; private boolean paused = false; private TextToSpeech tts; private TextView spell; private LinearLayout spellBox; private org.json.JSONObject SP, QJ; private android.media.MediaPlayer mp; private int spellTok = 0; private final java.util.Set<Integer> spelled = new java.util.HashSet<>(); private int spellFor = -1;
     private int mode = 0;            // 1 عادي، 2 مقطّع، 3 على الجهاز
     private boolean on = false;
     private final List<String> finals = new ArrayList<>();
@@ -82,6 +82,7 @@ public class Main extends Activity {
         spell = new TextView(this); spell.setTextSize(26); spell.setGravity(Gravity.CENTER); spell.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); spellBox.addView(spell);
         Button skip = btn("تخطّي ✕", v -> endSpell()); spellBox.addView(skip); spellBox.setOnClickListener(v -> endSpell()); root.addView(spellBox);
         try { java.io.InputStream in = getAssets().open("spell.json"); byte[] bb = new byte[in.available()]; in.read(bb); in.close(); SP = new org.json.JSONObject(new String(bb, "UTF-8")); } catch (Exception e) { SP = null; }
+        try { java.io.InputStream in2 = getAssets().open("quran.json"); byte[] b2 = new byte[in2.available()]; in2.read(b2); in2.close(); QJ = new org.json.JSONObject(new String(b2, "UTF-8")); } catch (Exception e) { QJ = null; }
         stat = new TextView(this); stat.setTextSize(13); stat.setTextColor(Color.DKGRAY); root.addView(stat);
         logv = new TextView(this); logv.setTextSize(10); logv.setTextColor(Color.GRAY); logv.setMaxLines(6); root.addView(logv);
         LinearLayout r0 = new LinearLayout(this); r0.setOrientation(LinearLayout.HORIZONTAL);
@@ -246,7 +247,7 @@ public class Main extends Activity {
     private long[] errAt = new long[64]; private long lastSpellEnd = 0; private boolean recheck = false;
     /** تدخّل سريع: كلمة رصاصية أو حمراء قرأها للتو وبقيت كذلك 0.6 ثانية. رصاصية: تُنطق الكلمة فقط. حمراء: مقاطع ثم الكلمة. */
     private void intervene() {
-        if (mode != 6 || !on || pi != 0) return;
+        if (mode != 6 || !on || pi == 1) return;
         long now = System.currentTimeMillis(); boolean wait = false;
         for (int k = 0; k < st.length && k < errAt.length; k++) {
             if (st[k] < 2) { errAt[k] = 0; if (st[k] == 1) spelled.remove(k); continue; }
@@ -273,6 +274,7 @@ public class Main extends Activity {
             credits--; credits(); if (spellFor >= 0) endSpell();
         } else if (!on || spellFor >= 0 || k >= st.length || st[k] < 2) return;
         final int stk = k < st.length ? st[k] : 0;
+        if (pi == 2) { quranPlay(k, manual); return; }
         final String word = DISP.split(" ")[k]; org.json.JSONObject o = null; try { if (SP != null) o = SP.optJSONObject(word); } catch (Exception ignored) {}
         final org.json.JSONObject info = o; final int tok = ++spellTok;
         final List<String> u = new ArrayList<>(); final List<String> files = new ArrayList<>(); final List<Long> durs = new ArrayList<>(); String wfile = null; final long[] wdur = {900L};
@@ -294,6 +296,27 @@ public class Main extends Activity {
             else endSpell();
         } };
         h.post(step);
+    }
+
+    /** القرآن: يسمع الطفل صوت الشيخ لا التهجئة. تدخّل تلقائي = الآية كاملة بصوت خافت. لمس كلمة = الكلمة وحدها. */
+    private void quranPlay(int k, boolean manual) {
+        try {
+            if (QJ == null) return; org.json.JSONArray ay = QJ.getJSONArray("ayat"); int base = 0, ai = -1, wi = 0, n = 0;
+            for (int a = 0; a < ay.length(); a++) { n = ay.getJSONObject(a).getInt("n"); if (k < base + n) { ai = a; wi = k - base; break; } base += n; }
+            if (ai < 0) return;
+            org.json.JSONObject o = ay.getJSONObject(ai); org.json.JSONArray fs = o.getJSONArray("fs");
+            double s0 = manual ? fs.getJSONArray(wi).getDouble(0) : fs.getJSONArray(0).getDouble(0), e0 = manual ? fs.getJSONArray(wi).getDouble(1) : fs.getJSONArray(fs.length() - 1).getDouble(1);
+            final int ms = (int) (Math.max(0, s0 - 0.05) * 1000); final long dur = (long) ((e0 - s0) * 1000) + 250;
+            String[] w = DISP.split(" "); SpannableStringBuilder b = new SpannableStringBuilder();
+            for (int q = base; q < base + n && q < w.length; q++) { int a0 = b.length(); b.append(w[q]); if (q == k) { b.setSpan(new ForegroundColorSpan(Color.parseColor("#d42b2b")), a0, b.length(), 0); b.setSpan(new RelativeSizeSpan(1.2f), a0, b.length(), 0); } b.append(" "); }
+            if (manual) { b.clear(); b.append(w[k]); }
+            spell.setText(b); spellBox.setVisibility(View.VISIBLE); spellFor = k; muted = true; final int tok = ++spellTok;
+            if (mp != null) { try { mp.release(); } catch (Exception ignored) {} }
+            android.content.res.AssetFileDescriptor fd = getAssets().openFd(o.getString("f") + ".mp3"); mp = new android.media.MediaPlayer(); mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); fd.close(); mp.prepare();
+            float vol = manual ? 0.7f : 0.4f; mp.setVolume(vol, vol); mp.setOnSeekCompleteListener(m -> m.start()); mp.seekTo(ms);
+            lg("quran " + (manual ? "word" : "ayah") + " " + (ai + 1) + ":" + (wi + 1));
+            h.postDelayed(() -> { if (tok == spellTok) endSpell(); }, dur + 200);
+        } catch (Exception e) { lg("quran " + e.getClass().getSimpleName()); endSpell(); }
     }
 
     private void play(String f, long ms) {
