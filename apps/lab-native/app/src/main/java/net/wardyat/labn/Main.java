@@ -1,0 +1,149 @@
+package net.wardyat.labn;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+
+/** تجربة أصلية خالصة: SpeechRecognizer في أندرويد بلا WebView. تقيس الانقطاع بين الجلسات بثلاثة أنماط. */
+public class Main extends Activity {
+    private TextView txt, stat, logv;
+    private SpeechRecognizer sr;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private int mode = 0;            // 1 عادي، 2 مقطّع، 3 على الجهاز
+    private boolean on = false;
+    private final List<String> finals = new ArrayList<>();
+    private String partial = "";
+    private int sessions = 0, errors = 0, results = 0;
+    private long t0, endAt = 0, deadTotal = 0, maxGap = 0, readyAt = 0;
+    private final StringBuilder errCodes = new StringBuilder();
+    private final StringBuilder log = new StringBuilder();
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(24, 48, 24, 24);
+        root.setBackgroundColor(Color.parseColor("#FBF8F1"));
+        TextView title = new TextView(this); title.setText("مختبر التفريغ — أندرويد الأصلي"); title.setTextSize(18); title.setTextColor(Color.BLACK); root.addView(title);
+        txt = new TextView(this); txt.setTextSize(24); txt.setTextColor(Color.parseColor("#1d2a22")); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START);
+        ScrollView sv = new ScrollView(this); sv.addView(txt); root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        stat = new TextView(this); stat.setTextSize(13); stat.setTextColor(Color.DKGRAY); root.addView(stat);
+        logv = new TextView(this); logv.setTextSize(10); logv.setTextColor(Color.GRAY); logv.setMaxLines(6); root.addView(logv);
+        LinearLayout r1 = new LinearLayout(this); r1.setOrientation(LinearLayout.HORIZONTAL);
+        r1.addView(btn("1 عادي", v -> go(1))); r1.addView(btn("2 مقطّع", v -> go(2))); r1.addView(btn("3 على الجهاز", v -> go(3)));
+        root.addView(r1);
+        LinearLayout r2 = new LinearLayout(this); r2.setOrientation(LinearLayout.HORIZONTAL);
+        r2.addView(btn("إيقاف وإرسال", v -> stopAll(true))); r2.addView(btn("مسح", v -> { finals.clear(); partial = ""; draw(); }));
+        root.addView(r2);
+        setContentView(root);
+        draw();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+    }
+
+    private Button btn(String t, View.OnClickListener l) { Button x = new Button(this); x.setText(t); x.setOnClickListener(l); x.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); return x; }
+
+    private void lg(String s) { long t = (System.currentTimeMillis() - t0) / 100; String l = (t / 10.0) + "s " + s; log.append(l).append('\n'); if (log.length() > 3000) log.delete(0, 1000); logv.setText(l + "\n" + logv.getText().toString().split("\n", 6)[0]); }
+
+    private void draw() {
+        StringBuilder sb = new StringBuilder(); for (String f : finals) sb.append(f).append(' '); sb.append(partial);
+        txt.setText(sb.length() == 0 ? "اختر نمطاً وتكلّم…" : sb.toString());
+        stat.setText("نمط " + mode + " · " + (on ? "يستمع" : "متوقف") + " · جلسات " + sessions + " · نتائج " + results + " · أخطاء " + errors + " [" + errCodes + "] · زمن ميت " + (deadTotal / 1000.0) + "s · أطول فجوة " + (maxGap / 1000.0) + "s");
+    }
+
+    private void go(int m) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1); return; }
+        stopAll(false);
+        mode = m; on = true; sessions = errors = results = 0; deadTotal = maxGap = 0; errCodes.setLength(0); log.setLength(0); t0 = System.currentTimeMillis(); endAt = t0; finals.clear(); partial = "";
+        if (m == 3 && !(Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))) { lg("on-device غير متاح"); on = false; stat.setText("نمط 3 غير متاح على هذا الجهاز"); return; }
+        if (m == 2 && Build.VERSION.SDK_INT < 33) { lg("segmented يحتاج 13+"); on = false; stat.setText("نمط 2 يحتاج أندرويد 13"); return; }
+        startSession();
+    }
+
+    private void startSession() {
+        if (!on) return;
+        try {
+            if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} }
+            sr = (mode == 3 && Build.VERSION.SDK_INT >= 33) ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this);
+            sr.setRecognitionListener(new L());
+            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA");
+            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 20000L);
+            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 20000L);
+            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60000L);
+            if (mode == 2 && Build.VERSION.SDK_INT >= 33) i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, true);
+            sessions++; lg("start s" + sessions); sr.startListening(i);
+        } catch (Throwable e) { lg("throw " + e); errors++; errCodes.append('T'); h.postDelayed(this::startSession, 500); }
+        draw();
+    }
+
+    private void sessionEnded(String why) {
+        if (endAt == 0 || readyAt > endAt) endAt = System.currentTimeMillis();
+        lg("end:" + why);
+        if (partial.length() > 0) { finals.add(partial); partial = ""; }
+        if (on) h.postDelayed(this::startSession, 50);
+        draw();
+    }
+
+    private class L implements RecognitionListener {
+        public void onReadyForSpeech(Bundle p) { readyAt = System.currentTimeMillis(); long gap = readyAt - endAt; if (sessions > 1 && endAt > 0) { deadTotal += gap; if (gap > maxGap) maxGap = gap; } lg("ready gap=" + gap); draw(); }
+        public void onBeginningOfSpeech() { lg("speech"); }
+        public void onRmsChanged(float v) {}
+        public void onBufferReceived(byte[] b) {}
+        public void onEndOfSpeech() { lg("eos"); endAt = System.currentTimeMillis(); }
+        public void onError(int e) { errors++; if (errCodes.length() < 60) errCodes.append(e).append(','); lg("err " + e); sessionEnded("err" + e); }
+        public void onResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); results++; if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } lg("final"); sessionEnded("res"); }
+        public void onPartialResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { partial = a.get(0); results++; draw(); } }
+        public void onEvent(int t, Bundle p) {}
+        public void onSegmentResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } results++; lg("segment"); draw(); }
+        public void onEndOfSegmentedSession() { lg("seg-end"); sessionEnded("segend"); }
+    }
+
+    private void stopAll(boolean send) {
+        boolean was = on; on = false;
+        if (sr != null) { try { sr.stopListening(); sr.destroy(); } catch (Exception ignored) {} sr = null; }
+        if (was && send) {
+            long secs = (System.currentTimeMillis() - t0) / 1000;
+            StringBuilder all = new StringBuilder(); for (String f : finals) all.append(f).append(' ');
+            send("m" + mode + " " + Build.MODEL + " a" + Build.VERSION.SDK_INT + " " + secs + "s S" + sessions + " E" + errors + "[" + errCodes + "] dead" + (deadTotal / 1000) + "s max" + (maxGap / 1000.0) + "s w" + all.toString().trim().split("\\s+").length);
+        }
+        draw();
+    }
+
+    private void send(final String msg) {
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL("https://talaqa.wardyat.net/api/diag").openConnection();
+                c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); c.setConnectTimeout(8000);
+                String body = "{\"kid\":\"lab\",\"ev\":\"lab:native\",\"msg\":" + org.json.JSONObject.quote(msg.length() > 155 ? msg.substring(0, 155) : msg) + ",\"pf\":\"android\",\"v\":\"labn1\"}";
+                try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
+                c.getResponseCode(); c.disconnect();
+                h.post(() -> logv.setText("أُرسل السجل ✓"));
+            } catch (Exception e) { h.post(() -> logv.setText("فشل الإرسال " + e)); }
+        }).start();
+    }
+
+    @Override protected void onDestroy() { stopAll(false); super.onDestroy(); }
+}
