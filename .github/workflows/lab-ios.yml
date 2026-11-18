@@ -1,0 +1,53 @@
+name: مختبر آيفون (تفريغ أصلي)
+
+# build فقط = فحص الترجمة. upload = أرشفة ورفع إلى TestFlight (يلزم سجل التطبيق net.wardyat.labn في App Store Connect)
+on:
+  workflow_dispatch:
+    inputs:
+      upload: { description: 'رفع إلى TestFlight', type: boolean, default: false }
+      build_no: { description: 'رقم البناء', default: '1' }
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: Generate project
+        working-directory: apps/lab-ios
+        run: brew install xcodegen && xcodegen generate
+      - name: Compile check (simulator)
+        if: ${{ !inputs.upload }}
+        working-directory: apps/lab-ios
+        run: xcodebuild -project LabIOS.xcodeproj -scheme LabIOS -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -n 40
+      - name: Install App Store Connect API key
+        if: ${{ inputs.upload }}
+        run: |
+          mkdir -p ~/private_keys
+          echo "${{ secrets.ASC_KEY_P8 }}" > ~/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          sed -i '' "s/__TEAM_ID__/${TEAM_ID}/" ci/ExportOptions.plist
+      - name: Archive
+        if: ${{ inputs.upload }}
+        working-directory: apps/lab-ios
+        run: |
+          xcodebuild -project LabIOS.xcodeproj -scheme LabIOS -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Lab.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="${{ inputs.build_no }}" \
+            -allowProvisioningUpdates -authenticationKeyPath ~/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" archive | tail -n 30
+      - name: Export & upload
+        if: ${{ inputs.upload }}
+        run: |
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Lab.xcarchive" \
+            -exportOptionsPlist ci/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath ~/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Remove key
+        if: always()
+        run: rm -rf ~/private_keys

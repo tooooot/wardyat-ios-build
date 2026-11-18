@@ -1,0 +1,26 @@
+name: LabIOS
+options:
+  bundleIdPrefix: net.wardyat
+  deploymentTarget: { iOS: "16.0" }
+targets:
+  LabIOS:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: مختبر التفريغ
+        NSMicrophoneUsageDescription: نستخدم الميكروفون لاختبار تحويل الكلام إلى نص.
+        NSSpeechRecognitionUsageDescription: نستخدم التعرّف على الكلام لاختبار تحويل القراءة إلى نص.
+        UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.wardyat.labn
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
