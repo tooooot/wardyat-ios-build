@@ -69,7 +69,8 @@ public class Main extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(24, 48, 24, 24);
         root.setBackgroundColor(Color.parseColor("#FBF8F1"));
         TextView title = new TextView(this); title.setText("المرحلة 3: التهجئة عند الخطأ"); title.setTextSize(18); title.setTextColor(Color.BLACK); root.addView(title);
-        TextView ref = new TextView(this); ref.setText("المس أي كلمة لتسمعها · عند الخطأ يتدخل صوت خافت: الكلمة ثم تهجئتها · المس الشريط للتخطي"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
+        credv = new TextView(this); credv.setTextSize(16); credv.setTextColor(Color.parseColor("#1f7a4d")); credv.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(credv);
+        TextView ref = new TextView(this); ref.setText("اقرأ أولاً: اللمس يعمل على الكلمات التي حاولتَ قراءتها فقط، وله رصيد تكسبه بالقراءة الصحيحة"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
         txt = new TextView(this); txt.setTextSize(24); txt.setTextColor(Color.parseColor("#1d2a22")); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START);
         now = new TextView(this); now.setTextSize(30); now.setTypeface(null, android.graphics.Typeface.BOLD); now.setTextColor(Color.parseColor("#1f7a4d")); now.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); now.setMinLines(2); now.setText("…"); root.addView(now);
         sv = new ScrollView(this); sv.addView(txt); root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -95,7 +96,7 @@ public class Main extends Activity {
 
     private void draw() {
         StringBuilder sb = new StringBuilder(); for (String f : finals) sb.append(f).append(' '); sb.append(partial);
-        if (mode == 6) { txt.setText(readingSpan(sb.toString())); intervene(); txt.setMovementMethod(LinkMovementMethod.getInstance()); txt.setHighlightColor(Color.TRANSPARENT); }
+        if (mode == 6) { txt.setText(readingSpan(sb.toString())); credits(); intervene(); txt.setMovementMethod(LinkMovementMethod.getInstance()); txt.setHighlightColor(Color.TRANSPARENT); }
         else txt.setText(sb.length() == 0 ? "اختر نمطاً وتكلّم…" : sb.toString());
         String all = sb.toString().trim(); now.setText(on ? (all.isEmpty() ? "يستمع… تكلّم" : (all.length() > 70 ? "…" + all.substring(all.length() - 70) : all)) : "متوقف");
         sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
@@ -107,7 +108,7 @@ public class Main extends Activity {
         stopAll(false);
         mode = m; on = true; sessions = errors = results = 0; deadTotal = maxGap = 0; errCodes.setLength(0); log.setLength(0); t0 = System.currentTimeMillis(); endAt = t0; finals.clear(); partial = ""; tl.setLength(0); pcmAll.reset();
         if (m == 3 && !(Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))) { lg("on-device غير متاح"); on = false; stat.setText("نمط 3 غير متاح على هذا الجهاز"); return; }
-        paused = false; spellBox.setVisibility(View.GONE); st = new int[0]; spelled.clear(); spellTok++; java.util.Arrays.fill(errAt, 0);
+        paused = false; spellBox.setVisibility(View.GONE); st = new int[0]; spelled.clear(); spellTok++; credits = 2; greenCount = 0; java.util.Arrays.fill(greenSeen, false); java.util.Arrays.fill(errAt, 0);
         if (m == 2 && Build.VERSION.SDK_INT < 33) { lg("segmented يحتاج 13+"); on = false; stat.setText("نمط 2 يحتاج أندرويد 13"); return; }
         if (m == 5) { if (Build.VERSION.SDK_INT < 33) { on = false; stat.setText("نمط 5 يحتاج أندرويد 13"); return; } startMic(); }
         if (m == 6 && Build.VERSION.SDK_INT >= 33) startMic();
@@ -227,6 +228,13 @@ public class Main extends Activity {
     }
 
     /** المرحلة 3: تهجئة بأصوات ElevenLabs المخزّنة (مقاطع ثم الكلمة). تبدأ تلقائياً عند أول خطأ مؤكد، قابلة للتخطي. */
+    private TextView credv; private int credits = 2, greenCount = 0; private final boolean[] greenSeen = new boolean[64];
+    private void note(String msg) { spell.setText(msg); spellBox.setVisibility(View.VISIBLE); final int t = spellTok; h.postDelayed(() -> { if (spellFor < 0 && t == spellTok) spellBox.setVisibility(View.GONE); }, 1800); }
+    /** رصيد الاستماع: كل 3 كلمات جديدة صحيحة = استماع واحد. الكلمات غير المحاوَلة مقفلة. */
+    private void credits() {
+        for (int k = 0; k < st.length && k < greenSeen.length; k++) if (st[k] == 1 && !greenSeen[k]) { greenSeen[k] = true; greenCount++; if (greenCount % 3 == 0 && credits < 3) credits++; }
+        credv.setText("🔊 رصيد الاستماع: " + credits + "   ·   كلمات صحيحة نحو الرصيد التالي: " + (greenCount % 3) + "/3");
+    }
     private long[] errAt = new long[64]; private long lastSpellEnd = 0; private boolean recheck = false;
     /** تدخّل سريع: كلمة رصاصية أو حمراء قرأها للتو وبقيت كذلك 0.6 ثانية. رصاصية: تُنطق الكلمة فقط. حمراء: مقاطع ثم الكلمة. */
     private void intervene() {
@@ -251,7 +259,11 @@ public class Main extends Activity {
     }
     private void spell(int k, boolean manual) {
         if (mode != 6) return;
-        if (manual) { if (spellFor >= 0) endSpell(); } else if (!on || spellFor >= 0 || k >= st.length || st[k] < 2) return;
+        if (manual) {
+            if (k >= st.length || st[k] == 0) { note("🔒 اقرأ هذه الكلمة أولاً ثم المسها"); return; }
+            if (credits <= 0) { note("اقرأ " + (3 - greenCount % 3) + " كلمات صحيحة لتسمع من جديد"); return; }
+            credits--; credits(); if (spellFor >= 0) endSpell();
+        } else if (!on || spellFor >= 0 || k >= st.length || st[k] < 2) return;
         final int stk = k < st.length ? st[k] : 0;
         final String word = DISP.split(" ")[k]; org.json.JSONObject o = null; try { if (SP != null) o = SP.optJSONObject(word); } catch (Exception ignored) {}
         final org.json.JSONObject info = o; final int tok = ++spellTok;
