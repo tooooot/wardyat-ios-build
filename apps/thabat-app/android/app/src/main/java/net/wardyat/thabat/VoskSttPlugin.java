@@ -155,24 +155,27 @@ public class VoskSttPlugin extends Plugin {
         running = true;
         worker = new Thread(() -> {
             AudioRecord rec = null; Recognizer rc = null;
+            java.io.ByteArrayOutputStream pcm = new java.io.ByteArrayOutputStream();
+            boolean resolved = false;
             try {
+                int minBuf = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                int bufSize = Math.max(minBuf, RATE * 2 * 8); // نحو 8 ثوانٍ: يحفظ الصوت أثناء تحميل النموذج فلا تضيع أول الكلمات
+                rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize);
+                if (rec.getState() != AudioRecord.STATE_INITIALIZED) { call.reject("audio-capture"); running = false; return; }
+                rec.startRecording();
+                call.resolve(); resolved = true;
                 if (model == null || !modelDirName.equals(d.getName())) {
                     LibVosk.setLogLevel(LogLevel.WARNINGS);
                     model = new Model(d.getAbsolutePath()); modelDirName = d.getName();
                 }
                 rc = (grammar != null && grammar.length() > 2) ? new Recognizer(model, RATE, grammar) : new Recognizer(model, RATE);
-                int minBuf = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-                int bufSize = Math.max(minBuf, RATE); // ~0.5 ثانية
-                rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize);
-                if (rec.getState() != AudioRecord.STATE_INITIALIZED) { call.reject("audio-capture"); running = false; return; }
-                rec.startRecording();
-                call.resolve();
                 short[] buf = new short[4000];
                 StringBuilder acc = new StringBuilder();
                 String lastEmit = "";
                 while (running) {
                     int n = rec.read(buf, 0, buf.length);
                     if (n <= 0) { if (n < 0) break; continue; }
+                    if (pcm.size() < RATE * 2 * 75) { byte[] bb = new byte[n * 2]; for (int i = 0; i < n; i++) { bb[2 * i] = (byte) (buf[i] & 0xff); bb[2 * i + 1] = (byte) ((buf[i] >> 8) & 0xff); } pcm.write(bb, 0, bb.length); }
                     String cur;
                     if (rc.acceptWaveForm(buf, n)) {
                         String t = new JSONObject(rc.getResult()).optString("text", "");
@@ -195,14 +198,30 @@ public class VoskSttPlugin extends Plugin {
             } catch (Throwable ex) {
                 running = false;
                 JSObject o = new JSObject(); o.put("error", String.valueOf(ex.getMessage())); notifyListeners("sttError", o);
-                try { call.reject(String.valueOf(ex.getMessage())); } catch (Exception ignored) {}
+                if (!resolved) { try { call.reject(String.valueOf(ex.getMessage())); } catch (Exception ignored) {} }
             } finally {
                 try { if (rec != null) { rec.stop(); rec.release(); } } catch (Exception ignored) {}
                 try { if (rc != null) rc.close(); } catch (Exception ignored) {}
+                try { if (pcm.size() > 0) { try (FileOutputStream fo = new FileOutputStream(new File(getContext().getCacheDir(), "vlast.pcm"))) { pcm.writeTo(fo); } } } catch (Exception ignored) {}
                 JSObject o = new JSObject(); notifyListeners("sttEnded", o);
             }
         });
         worker.start();
+    }
+
+    /** آخر جلسة صوتية (PCM 16kHz) بترميز base64، لتشخيص ما سمعه المحرك فعلاً. */
+    @PluginMethod
+    public void audio(PluginCall call) {
+        JSObject o = new JSObject();
+        try {
+            File f = new File(getContext().getCacheDir(), "vlast.pcm");
+            if (f.exists()) {
+                byte[] b = new byte[(int) f.length()];
+                try (FileInputStream in = new FileInputStream(f)) { int off = 0, n; while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n; }
+                o.put("b64", android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP));
+            } else o.put("b64", "");
+        } catch (Exception e) { o.put("b64", ""); }
+        call.resolve(o);
     }
 
     private void stopInternal() {

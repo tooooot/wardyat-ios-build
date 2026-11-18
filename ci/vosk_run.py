@@ -9,7 +9,7 @@ p = subprocess.Popen(['adb', 'logcat', '-v', 'time', 'chromium:I', 'Capacitor/Co
 ev = []; started = threading.Event(); t0 = time.time()
 def dump(): json.dump(ev, open('ci/out/vosk_events.json', 'w'), ensure_ascii=False)
 def inject():
-    started.wait(); time.sleep(2)
+    started.wait(); time.sleep(0)   # صعب: نحقن الصوت فور فتح الميكروفون والنموذج ما زال يُحمَّل (إقلاع بارد)
     print('INJECT start', round(time.time() - t0), flush=True); ev.append({'k': 'inject_start', 't': time.time()})
     subprocess.run(['python3', 'ci/inject.py', 'ci/vosk_test/b07_gap.wav', '0'], capture_output=True)
     ev.append({'k': 'inject_end', 't': time.time()}); print('INJECT end', flush=True)
@@ -21,7 +21,7 @@ def finish():
     heard = last.split(); sm = difflib.SequenceMatcher(None, EXP, heard); hit = sum(b.size for b in sm.get_matching_blocks())
     ie = [e['t'] for e in ev if e.get('k') == 'inject_end']; endt = ie[0] if ie else time.time()
     print('VKRESULT', json.dumps({'status': [e['v'] for e in ev if e.get('k') == 'status'], 'prepared': [e['v'] for e in ev if e.get('k') == 'prepared'], 'started': any(e.get('k') == 'started' for e in ev),
-        'errors': [e['v'] for e in ev if e.get('k') in ('error', 'exception', 'sterror')], 'text_events': len(texts), 'words_hit': hit, 'words_expected': len(EXP), 'final_text': last}, ensure_ascii=False), flush=True)
+        'errors': [e['v'] for e in ev if e.get('k') in ('error', 'exception', 'sterror')], 'text_events': len(texts), 'words_hit': hit, 'words_expected': len(EXP), 'first_words_ok': heard[:2]==EXP[:2], 'audio_bytes': ([e['v'] for e in ev if e.get('k')=='audio'] or [0])[0], 'final_text': last}, ensure_ascii=False), flush=True)
 signal.signal(signal.SIGALRM, onalarm); signal.alarm(840)
 done_at = None
 for line in p.stdout:
@@ -35,5 +35,5 @@ for line in p.stdout:
     if e['k'] == 'started': started.set()
     if e['k'] in ('error', 'exception', 'sterror'): break
     ie = [x['t'] for x in ev if x.get('k') == 'inject_end']
-    if ie and time.time() - ie[0] > 12: break
+    if ie and time.time() - ie[0] > 25: break
 time.sleep(1); p.kill(); finish()

@@ -9,5 +9,6 @@ const WORDS='دخلت المتجر مع اخي اردنا شراء حذاء ري
  if(!st.ready){const r=await V.prepare({url:'https://thabat.wardyat.net/models/vosk-small-ar-0.3.zip',sha256:'8696c91f39ec67a08c513845cfac26dbd4e81937be4fba25233e6c5435c18ca9'}); L('prepared',r)}
  await V.addListener('sttText',d=>L('text',d.text)); await V.addListener('sttError',d=>L('sterror',d)); await V.addListener('sttEnded',d=>L('ended',1));
  await V.start({grammar:JSON.stringify(WORDS.concat(['[unk]']))}); L('started',1);
+ setTimeout(async()=>{try{await V.stop();await new Promise(r=>setTimeout(r,2500));const a=await V.audio();L('audio',(a.b64||'').length*3/4|0)}catch(e){L('exception','audio '+e)}},30000);
 })().catch(e=>L('exception',String(e&&e.message||e)));
 </script>
