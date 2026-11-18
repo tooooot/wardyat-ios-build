@@ -34,6 +34,11 @@ jobs:
           npx cap add ios
           python3 ../../ci/thabat_ios_prep.py .
           npx cap sync ios
+      - name: Add LiveStt plugin (التفريغ المتصل)
+        working-directory: apps/thabat-app
+        run: |
+          sudo gem install xcodeproj --no-document
+          ruby ../../ci/thabat_livestt_ios.rb .
       - name: Add App Clip target
         working-directory: apps/thabat-app
         run: |

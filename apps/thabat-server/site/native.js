@@ -32,7 +32,10 @@
   // ── محرك التعرّف المستمر على الجهاز (Vosk): نلتقط الميكروفون بأنفسنا فلا تنتهي الجلسة عند الوقفات ──
   const VK = P.VoskStt, VURL = (window.BUNDLED && window.bundleOrigin ? window.bundleOrigin('ayah') : location.origin) + '/models/vosk-small-ar-0.3.zip', VSHA = '8696c91f39ec67a08c513845cfac26dbd4e81937be4fba25233e6c5435c18ca9';
   window.__voskReady = false;
-  if (VK && /Android/.test(navigator.userAgent)) {
+  // ── التفريغ المتصل الموحّد (LiveStt): أندرويد وآيفون. مفتاح الإيقاف عن بُعد: window.LIVESTT_ON=false في الحزمة الحيّة ──
+  const LS = P.LiveStt; window.LIVESTT_ON = window.LIVESTT_ON !== false; window.__liveFail = 0;
+  window.__sttMute = on => { try { LS && LS.mute({ on: !!on }); } catch (_) {} };   // يكتم الميكروفون أثناء تشغيل مقطع صوتي من التطبيق
+  if (VK && /Android/.test(navigator.userAgent) && !(LS && window.LIVESTT_ON)) {   // لا نزيّل نموذج Vosk (50MB) إن كان المحرك الموحّد متاحاً
     const vd = (k, m) => { try { window.diag && window.diag('vosk:' + k, String(m || '').slice(0, 120)); } catch (_) {} };
     VK.status().then(st => {
       window.__voskReady = !!(st && st.ready); vd('status', st && st.ready ? 'ready' : 'absent'); if (window.__voskReady) { try { VK.warm(); } catch (_) {} }
@@ -48,8 +51,24 @@
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
       constructor() { this.lang = 'ar-SA'; this.continuous = true; this.interimResults = true; this.maxAlternatives = 3; this._live = false; }
       async start() {
+        this._ls = false; this._vosk = false;
+        if (LS && window.LIVESTT_ON && window.__liveFail < 2) { if (await this._startLive()) return; }
         if (window.__voskReady && VK) { if (await this._startVosk()) return; }
         return this._startAndroid();
+      }
+      async _startLive() {
+        this._live = true; this._hs = []; this._got = 0; this._ls = true; this._t0 = Date.now();
+        try {
+          this._hs.push(await LS.addListener('sttText', d => { if (!this._live) return; const t = String((d && d.text) || ''); if (!t) return; this._got++; this._ok = 1; window.__srEver = 1; window.__liveFail = 0; lg({ s: 'ltext', n: t.split(' ').length, tx: t.slice(-30) }); this.onresult && this.onresult({ results: [[{ transcript: t }]] }); }));
+          this._hs.push(await LS.addListener('sttError', d => { lg({ s: 'lerror', m: String(d && d.error).slice(0, 80) }); window.__liveFail = (window.__liveFail || 0) + 1; if (String(d && d.error) === 'not-allowed') { this.onerror && this.onerror({ error: 'not-allowed' }); } try { LS.stop(); } catch (_) {} if (this._live) this._end(); }));
+          await LS.start({ lang: this.lang || 'ar-SA' }); lg({ s: 'lstarted', l: this.lang });
+          return true;
+        } catch (e) {
+          lg({ s: 'lthrow', m: String((e && e.message) || e).slice(0, 100) }); window.__liveFail = (window.__liveFail || 0) + 1; this._live = false; this._ls = false;
+          (this._hs || []).forEach(h => { try { h.remove(); } catch (_) {} }); this._hs = [];
+          if (e && e.message === 'not-allowed') { this.onerror && this.onerror({ error: 'not-allowed' }); this.onend && this.onend(); return true; }
+          return false;   // نرجع للمحرك القديم في هذه الجلسة
+        }
       }
       async _startVosk() {
         this._live = true; this._hs = []; this._got = 0; this._vosk = true; this._t0 = Date.now();
@@ -82,7 +101,8 @@
           setTimeout(() => { if (this._live && !this._ok) { lg({ s: 'watchdog' }); try { SRP.stop(); } catch (_) {} this._end(); } }, 8000);   // لم يبدأ الاستماع: نعيد المحاولة بدل الصمت
         } catch (e) { lg({ s: 'throw', m: String((e && e.message) || e).slice(0, 120) }); this.onerror && this.onerror({ error: 'audio-capture' }); this._end(); }
       }
-      stop() { if (this._vosk && VK) { try { VK.stop(); } catch (_) {} setTimeout(() => { try { VK.audio().then(a => { if (a && a.b64 && window.__onVoxAudio) window.__onVoxAudio(a.b64); }).catch(() => {}); } catch (_) {} }, 1800); setTimeout(() => this._end(), 60); return; } try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
+      stop() { if (this._ls && LS) { try { LS.stop(); } catch (_) {} setTimeout(() => { try { LS.audio().then(a => { if (a && a.b64 && window.__onVoxAudio) window.__onVoxAudio(a.b64); }).catch(() => {}); } catch (_) {} }, 400); setTimeout(() => this._end(), 60); return; }
+        if (this._vosk && VK) { try { VK.stop(); } catch (_) {} setTimeout(() => { try { VK.audio().then(a => { if (a && a.b64 && window.__onVoxAudio) window.__onVoxAudio(a.b64); }).catch(() => {}); } catch (_) {} }, 1800); setTimeout(() => this._end(), 60); return; } try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
       _end() { lg({ s: 'end', live: this._live, got: this._got });
         if (this._live) { const code = window.__srLastErr || 0, benign = code === 0 || code === 6 || code === 7, quick = Date.now() - (this._t0 || 0) < 2500;   // 6/7: صمت أو لا تطابق (طبيعي)
           if (this._got) { window.__srFail = 0; window.__srBackoff = 0; }

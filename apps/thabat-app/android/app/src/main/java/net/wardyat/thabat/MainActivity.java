@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(InstallReferrerPlugin.class);
         registerPlugin(VoskSttPlugin.class);
+        registerPlugin(LiveSttPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
