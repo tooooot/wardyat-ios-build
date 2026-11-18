@@ -69,7 +69,7 @@ public class Main extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(24, 48, 24, 24);
         root.setBackgroundColor(Color.parseColor("#FBF8F1"));
         TextView title = new TextView(this); title.setText("المرحلة 3: التهجئة عند الخطأ"); title.setTextSize(18); title.setTextColor(Color.BLACK); root.addView(title);
-        TextView ref = new TextView(this); ref.setText("عند الخطأ المؤكد (أحمر) تُهجّى الكلمة تلقائياً · «تخطّي» لتتجاوز · المس أي رصاصية/حمراء لتُهجّى"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
+        TextView ref = new TextView(this); ref.setText("الاستماع لا يتوقف · عند الخطأ المؤكد (أحمر) تُهجّى الكلمة · «تخطّي» لتتجاوز"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
         txt = new TextView(this); txt.setTextSize(24); txt.setTextColor(Color.parseColor("#1d2a22")); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START);
         now = new TextView(this); now.setTextSize(30); now.setTypeface(null, android.graphics.Typeface.BOLD); now.setTextColor(Color.parseColor("#1f7a4d")); now.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); now.setMinLines(2); now.setText("…"); root.addView(now);
         sv = new ScrollView(this); sv.addView(txt); root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -171,10 +171,10 @@ public class Main extends Activity {
         public void onBufferReceived(byte[] b) {}
         public void onEndOfSpeech() { lg("eos"); endAt = System.currentTimeMillis(); }
         public void onError(int e) { errors++; if (errCodes.length() < 60) errCodes.append(e).append(','); lg("err " + e); sessionEnded("err" + e); }
-        public void onResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); results++; if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } lg("final"); sessionEnded("res"); }
-        public void onPartialResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { partial = a.get(0); results++; tl.append((System.currentTimeMillis() - t0) / 100).append(':').append(partial.split("\\s+").length).append(' '); draw(); } }
+        public void onResults(Bundle r) { if (muted) { sessionEnded("res-muted"); return; } ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); results++; if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } lg("final"); sessionEnded("res"); }
+        public void onPartialResults(Bundle r) { if (muted) return; ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { partial = a.get(0); results++; tl.append((System.currentTimeMillis() - t0) / 100).append(':').append(partial.split("\\s+").length).append(' '); draw(); } }
         public void onEvent(int t, Bundle p) {}
-        public void onSegmentResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } results++; lg("segment"); draw(); }
+        public void onSegmentResults(Bundle r) { if (muted) return; ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } results++; lg("segment"); draw(); }
         public void onEndOfSegmentedSession() { lg("seg-end"); sessionEnded("segend"); }
     }
 
@@ -183,17 +183,18 @@ public class Main extends Activity {
     private static double subCost(String a, String b) { if (a.equals(b)) return 0; String x = strip(a), y = strip(b); if (x.equals(y)) return 0.2; int d = lev(x, y); int ml = Math.min(x.length(), y.length()); if (ml >= 3 && (x.startsWith(y) || y.startsWith(x))) return 0.3; return ml >= 5 && d <= Math.max(1, ml / 4) ? 0.3 : 1.0; }
 
     /** المرحلة 2: محاذاة الكلمات المسموعة مع القطعة. 0 لم يُقرأ بعد، 1 صحيحة (أخضر)، 2 مشكوك (رصاصي)، 3 خطأ مؤكد (أحمر). */
+    private static double sc(String a, String b) { double c = subCost(a, b); return c == 0 ? -0.4 : c; }
     private int[] align() {
         String[] r = norm(REF), hw = norm(fullText()); int n = r.length, m = hw.length;
         StringBuilder fs = new StringBuilder(); for (String f : finals) fs.append(f).append(' ');
-        int fc = norm(fs.toString()).length;
-        double[][] D = new double[n + 1][m + 1]; for (int j = 1; j <= m; j++) D[0][j] = 0.5 * j; for (int i = 1; i <= n; i++) D[i][0] = i;
-        for (int i = 1; i <= n; i++) for (int j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j - 1] + subCost(r[i - 1], hw[j - 1]), Math.min(D[i - 1][j] + 1, D[i][j - 1] + 0.6));
-        int bi = 0, bj = m; double best = 1e9; for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { double c = D[i][j] + 0.5 * (m - j); if (c < best - 1e-9) { best = c; bi = i; bj = j; } }
-        int[] out = new int[n]; int i = bi, j = bj;
+        int fc = norm(fs.toString()).length; final double DEL = 0.8, INS = 0.8, LEAD = 1.2;
+        double[][] D = new double[n + 1][m + 1]; for (int j = 1; j <= m; j++) D[0][j] = LEAD * j; for (int i = 1; i <= n; i++) D[i][0] = i * DEL;
+        for (int i = 1; i <= n; i++) for (int j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j - 1] + sc(r[i - 1], hw[j - 1]), Math.min(D[i - 1][j] + DEL, D[i][j - 1] + INS));
+        int bi = 0; for (int i = 0; i <= n; i++) if (D[i][m] < D[bi][m] - 1e-9) bi = i;
+        int[] out = new int[n]; int i = bi, j = m;
         while (i > 0) {
-            if (j > 0 && Math.abs(D[i][j] - (D[i - 1][j - 1] + subCost(r[i - 1], hw[j - 1]))) < 1e-9) { double c = subCost(r[i - 1], hw[j - 1]); out[i - 1] = c == 0 ? 1 : (c < 1 || j > fc ? 2 : 3); i--; j--; }
-            else if (j == 0 || Math.abs(D[i][j] - (D[i - 1][j] + 1)) < 1e-9) { out[i - 1] = 2; i--; }
+            if (j > 0 && Math.abs(D[i][j] - (D[i - 1][j - 1] + sc(r[i - 1], hw[j - 1]))) < 1e-9) { double c = subCost(r[i - 1], hw[j - 1]); out[i - 1] = c == 0 ? 1 : (c < 1 || j > fc ? 2 : 3); i--; j--; }
+            else if (j == 0 || Math.abs(D[i][j] - (D[i - 1][j] + DEL)) < 1e-9) { out[i - 1] = 2; i--; }
             else j--;
         }
         for (int k = 0; k < n; k++) if (out[k] == 3 && !(k > 0 && out[k - 1] == 1 && k < n - 1 && out[k + 1] == 1)) out[k] = 2;
@@ -214,8 +215,9 @@ public class Main extends Activity {
     }
 
     /** المرحلة 3: تهجئة بأصوات ElevenLabs المخزّنة (مقاطع ثم الكلمة). تبدأ تلقائياً عند أول خطأ مؤكد، قابلة للتخطي. */
+    private volatile boolean muted = false;
     private void spell(int k) {
-        if (mode != 6 || !on || paused || k >= st.length || st[k] < 2) return;
+        if (mode != 6 || !on || spellFor >= 0 || k >= st.length || st[k] < 2) return;
         final String word = DISP.split(" ")[k]; org.json.JSONObject o = null; try { if (SP != null) o = SP.optJSONObject(word); } catch (Exception ignored) {}
         final org.json.JSONObject info = o; final int tok = ++spellTok;
         final List<String> u = new ArrayList<>(); final List<String> files = new ArrayList<>(); final List<Long> durs = new ArrayList<>(); String wfile = null; final long[] wdur = {900L};
@@ -224,12 +226,11 @@ public class Main extends Activity {
         } catch (Exception e) { u.clear(); files.clear(); durs.clear(); }
         if (u.isEmpty()) { for (int c = 0; c < word.length(); c++) { char ch = word.charAt(c); boolean mark = (ch >= 0x064B && ch <= 0x0652) || ch == 0x0670; if (mark && !u.isEmpty()) u.set(u.size() - 1, u.get(u.size() - 1) + ch); else u.add(String.valueOf(ch)); files.add(null); durs.add(600L); } }
         final String wf = wfile;
-        paused = true; spellFor = k; if (partial.length() > 0) { finals.add(partial); partial = ""; }
-        sid++; if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} sr = null; }
+        spellFor = k; muted = true;
         spellBox.setVisibility(View.VISIBLE); lg("spell " + word);
         final int[] idx = {0};
         Runnable step = new Runnable() { public void run() {
-            if (!paused || tok != spellTok) return;
+            if (spellFor < 0 || tok != spellTok) return;
             if (idx[0] < u.size()) {
                 SpannableStringBuilder b = new SpannableStringBuilder(); for (int q2 = 0; q2 < u.size(); q2++) { int a = b.length(); b.append(u.get(q2)); if (q2 == idx[0]) { b.setSpan(new ForegroundColorSpan(Color.parseColor("#d42b2b")), a, b.length(), 0); b.setSpan(new RelativeSizeSpan(1.3f), a, b.length(), 0); } b.append(q2 < u.size() - 1 ? " - " : ""); } spell.setText(b);
                 long d = durs.get(idx[0]); play(files.get(idx[0])); idx[0]++; h.postDelayed(this, d + 120);
@@ -247,9 +248,9 @@ public class Main extends Activity {
     }
 
     private void endSpell() {
-        if (!paused) return; spellTok++; paused = false; spellFor = -1; spellBox.setVisibility(View.GONE);
+        if (spellFor < 0) return; spellTok++; spellFor = -1; muted = false; spellBox.setVisibility(View.GONE);
         if (mp != null) { try { mp.release(); } catch (Exception ignored) {} mp = null; }
-        if (on) startSession();
+        if (on) { if (partial.length() > 0) { finals.add(partial); partial = ""; } startSession(); }
     }
 
     private String fullText() { StringBuilder sb = new StringBuilder(); for (String f : finals) sb.append(f).append(' '); sb.append(partial); return sb.toString().trim(); }
