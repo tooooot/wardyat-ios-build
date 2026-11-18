@@ -343,7 +343,7 @@ class _ToolsScreen extends StatelessWidget {
 
   Widget _item(BuildContext c, String title, String sub, IconData icon, VoidCallback on, {Color? color}) => ListTile(
         dense: true,
-        visualDensity: VisualDensity.compact,
+        visualDensity: VisualDensity.standard,
         leading: Icon(icon, color: color ?? const Color(0xFF233D7B)),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
         subtitle: Text(sub, style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -765,7 +765,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
       child: ListView(padding: const EdgeInsets.all(12), children: [
         SizedBox(width: double.infinity, child: SegmentedButton<String>(
           showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact, padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4))),
+          style: const ButtonStyle(visualDensity: VisualDensity.standard, minimumSize: WidgetStatePropertyAll(Size(48, 48)), padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4))),
           segments: [
             for (final f in const [('live', 'جارية'), ('all', 'الكل'), ('done', 'منتهية'), ('cancelled', 'ملغاة')])
               ButtonSegment(value: f.$1, label: Text(f.$1 == 'live' ? '${f.$2} ($live)' : f.$2, key: Key('rf_${f.$1}'), style: const TextStyle(fontSize: 13))),

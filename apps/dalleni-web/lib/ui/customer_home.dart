@@ -389,7 +389,7 @@ class _RequestFormState extends State<_RequestForm> {
             Row(children: [
               Expanded(child: Text('طلب ${craftName(widget.craft)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
               OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 12)),
                 onPressed: _photos.length >= 3 ? null : _pick,
                 icon: const Icon(Icons.add_a_photo_outlined, size: 18),
                 label: Text('صورة (${_photos.length}/3)', style: const TextStyle(fontSize: 13)),

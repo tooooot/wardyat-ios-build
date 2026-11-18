@@ -781,7 +781,7 @@ class _DashboardState extends State<_Dashboard> {
   }
 
 
-  Widget _mini(String label, Widget btn) => Column(mainAxisSize: MainAxisSize.min, children: [btn, Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))]);
+  Widget _mini(String label, Widget btn) => Column(mainAxisSize: MainAxisSize.min, children: [btn, Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))]);
 
   static const _stageText = {'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصلت', 'inspecting': 'تعاين', 'quoted': 'فاتورة بانتظار العميل', 'working': 'تعمل', 'awaiting_payment': 'بانتظار الدفع كاشاً', 'done': 'بانتظار تقييم العميل'};
   static const _label = {'assigned': 'أنا في الطريق', 'enroute': 'وصلت', 'arrived': 'بدأت الكشف', 'inspecting': 'أرسل الفاتورة للعميل', 'working': 'أنجزت العمل', 'awaiting_payment': 'استلمت المبلغ كاشاً'};
@@ -930,14 +930,14 @@ class _DashboardState extends State<_Dashboard> {
                         else if (r['status'] != 'done') SizedBox(width: double.infinity, child: FilledButton(key: Key('advance_${r['id']}'), onPressed: () => _advance(r), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: Text(_label[r['status']] ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))),
                         const SizedBox(height: 6),
                         Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                          _mini('اتصال', IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, onPressed: () => safeOpen(context, 'tel:+${r['customerPhone']}', error: 'تعذّر فتح الاتصال'), icon: const Icon(Icons.call))),
-                          _mini('محادثة', IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, tooltip: 'محادثة', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: r['id'], worker: true, peer: 'العميل'))), icon: const Icon(Icons.chat_bubble_outline))),
+                          _mini('اتصال', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), onPressed: () => safeOpen(context, 'tel:+${r['customerPhone']}', error: 'تعذّر فتح الاتصال'), icon: const Icon(Icons.call))),
+                          _mini('محادثة', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), tooltip: 'محادثة', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: r['id'], worker: true, peer: 'العميل'))), icon: const Icon(Icons.chat_bubble_outline))),
                           _mini('الطريق', IconButton.filledTonal(
-                            visualDensity: VisualDensity.compact, iconSize: 18,
+                            iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                             onPressed: () => safeOpen(context, 'https://www.google.com/maps/search/?api=1&query=${r['lat']},${r['lng']}', error: 'تعذّر فتح الخرائط'),
                             icon: const Icon(Icons.navigation_outlined),
                           )),
-                          _mini('بلاغ', IconButton.filledTonal(visualDensity: VisualDensity.compact, iconSize: 18, key: Key('report_${r['id']}'), tooltip: 'بلاغ للإدارة', onPressed: () => _report(r), icon: const Icon(Icons.flag_outlined))),
+                          _mini('بلاغ', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), key: Key('report_${r['id']}'), tooltip: 'بلاغ للإدارة', onPressed: () => _report(r), icon: const Icon(Icons.flag_outlined))),
                         ]),
                       ]),
                     ),

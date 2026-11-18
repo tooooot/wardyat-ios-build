@@ -57,7 +57,7 @@ class DalleniApp extends StatelessWidget {
         title: 'معلم',
         debugShowCheckedModeBanner: false,
         locale: const Locale('ar'),
-        builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: ListenableBuilder(
+        builder: (c, child0) { final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: child0)); return Directionality(textDirection: TextDirection.rtl, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
           listenable: session,
           builder: (_, _) => session.tryLabel == null ? child! : Column(children: [
             Material(color: const Color(0xFF6A1B9A), child: SafeArea(bottom: false, child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 8, 6), child: Row(children: [
@@ -66,9 +66,10 @@ class DalleniApp extends StatelessWidget {
             ])))),
             Expanded(child: MediaQuery.removePadding(context: c, removeTop: true, child: child!)),
           ]),
-        )),
+        ))); },
         theme: ThemeData(
           useMaterial3: true,
+          materialTapTargetSize: MaterialTapTargetSize.padded,   // مساحة لمس ≥ 48 نقطة لكل زر (توجيه Apple 4)
           fontFamily: 'Tajawal',
           fontFamilyFallback: const ['NotoEmoji'],            // إيموجي مضمَّن: لا مربعات فارغة بانتظار تحميل الخط من الشبكة
           colorScheme: ColorScheme.fromSeed(seedColor: navy).copyWith(
@@ -88,10 +89,10 @@ class DalleniApp extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
-          outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: navy, side: const BorderSide(color: navy), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+          outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48), foregroundColor: navy, side: const BorderSide(color: navy), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
           // كل الأزرار مربعة بزوايا الهوية: لا دوائر ولا أقراص (أيقونات الاتصال والإرسال، مؤشر الشريط السفلي، أزرار النص)
-          iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
-          textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+          iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+          textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
           floatingActionButtonTheme: FloatingActionButtonThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
           navigationBarTheme: NavigationBarThemeData(indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
         ),
