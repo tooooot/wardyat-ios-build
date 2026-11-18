@@ -35,12 +35,12 @@
   if (VK && /Android/.test(navigator.userAgent)) {
     const vd = (k, m) => { try { window.diag && window.diag('vosk:' + k, String(m || '').slice(0, 120)); } catch (_) {} };
     VK.status().then(st => {
-      window.__voskReady = !!(st && st.ready); vd('status', st && st.ready ? 'ready' : 'absent');
+      window.__voskReady = !!(st && st.ready); vd('status', st && st.ready ? 'ready' : 'absent'); if (window.__voskReady) { try { VK.warm(); } catch (_) {} }
       if (window.__voskReady) return;
       setTimeout(async () => {   // التنزيل بعد 20 ثانية من الفتح، وليس على بيانات الجوال
         const c = navigator.connection; if (c && (c.saveData || c.type === 'cellular')) { vd('skip', 'cellular'); return; }
         try { VK.addListener('prepareProgress', d => { if (d && d.pct % 20 === 0) vd('dl', d.pct + '%'); }); } catch (_) {}
-        try { const r = await VK.prepare({ url: VURL, sha256: VSHA }); window.__voskReady = !!(r && r.ready); vd('prepared', r && r.ready ? 'ready' : 'no'); } catch (e) { vd('prep_fail', (e && e.message) || e); }
+        try { const r = await VK.prepare({ url: VURL, sha256: VSHA }); window.__voskReady = !!(r && r.ready); vd('prepared', r && r.ready ? 'ready' : 'no'); if (window.__voskReady) { try { VK.warm(); } catch (_) {} } } catch (e) { vd('prep_fail', (e && e.message) || e); }
       }, 20000);
     }).catch(e => vd('status_fail', (e && e.message) || e));
   }
@@ -82,7 +82,7 @@
           setTimeout(() => { if (this._live && !this._ok) { lg({ s: 'watchdog' }); try { SRP.stop(); } catch (_) {} this._end(); } }, 8000);   // لم يبدأ الاستماع: نعيد المحاولة بدل الصمت
         } catch (e) { lg({ s: 'throw', m: String((e && e.message) || e).slice(0, 120) }); this.onerror && this.onerror({ error: 'audio-capture' }); this._end(); }
       }
-      stop() { if (this._vosk && VK) { try { VK.stop(); } catch (_) {} setTimeout(() => this._end(), 60); return; } try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
+      stop() { if (this._vosk && VK) { try { VK.stop(); } catch (_) {} setTimeout(() => { try { VK.audio().then(a => { if (a && a.b64 && window.__onVoxAudio) window.__onVoxAudio(a.b64); }).catch(() => {}); } catch (_) {} }, 1800); setTimeout(() => this._end(), 60); return; } try { SRP.stop(); } catch (_) {} setTimeout(() => this._end(), 150); }
       _end() { lg({ s: 'end', live: this._live, got: this._got });
         if (this._live) { const code = window.__srLastErr || 0, benign = code === 0 || code === 6 || code === 7, quick = Date.now() - (this._t0 || 0) < 2500;   // 6/7: صمت أو لا تطابق (طبيعي)
           if (this._got) { window.__srFail = 0; window.__srBackoff = 0; }
