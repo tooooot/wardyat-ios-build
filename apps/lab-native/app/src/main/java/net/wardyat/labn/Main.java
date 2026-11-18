@@ -194,15 +194,16 @@ public class Main extends Activity {
         String[] r = norm(REF), hw = norm(fullText()); int n = r.length, m = hw.length;
         StringBuilder fs = new StringBuilder(); for (String f : finals) fs.append(f).append(' ');
         int fc = norm(fs.toString()).length;
-        double[][] D = new double[n + 1][m + 1]; for (int j = 1; j <= m; j++) D[0][j] = 0.4 * j; for (int i = 1; i <= n; i++) D[i][0] = i;
-        for (int i = 1; i <= n; i++) for (int j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j - 1] + subCost(r[i - 1], hw[j - 1]), Math.min(D[i - 1][j] + 1, D[i][j - 1] + 0.4));
-        int bi = 0; for (int i = 0; i <= n; i++) if (D[i][m] < D[bi][m] - 1e-9) bi = i;
-        int[] out = new int[n]; int i = bi, j = m;
+        double[][] D = new double[n + 1][m + 1]; for (int j = 1; j <= m; j++) D[0][j] = 0.3 * j; for (int i = 1; i <= n; i++) D[i][0] = i;
+        for (int i = 1; i <= n; i++) for (int j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j - 1] + subCost(r[i - 1], hw[j - 1]), Math.min(D[i - 1][j] + 1, D[i][j - 1] + 0.6));
+        int bi = 0, bj = m; double best = 1e9; for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { double c = D[i][j] + 0.3 * (m - j); if (c < best - 1e-9) { best = c; bi = i; bj = j; } }
+        int[] out = new int[n]; int i = bi, j = bj;
         while (i > 0) {
             if (j > 0 && Math.abs(D[i][j] - (D[i - 1][j - 1] + subCost(r[i - 1], hw[j - 1]))) < 1e-9) { double c = subCost(r[i - 1], hw[j - 1]); out[i - 1] = c == 0 ? 1 : (c < 1 || j > fc ? 2 : 3); i--; j--; }
             else if (j == 0 || Math.abs(D[i][j] - (D[i - 1][j] + 1)) < 1e-9) { out[i - 1] = 2; i--; }
             else j--;
         }
+        for (int k = 0; k < n; k++) if (out[k] == 3 && !(k > 0 && out[k - 1] == 1 && k < n - 1 && out[k + 1] == 1)) out[k] = 2;
         return out;
     }
 
