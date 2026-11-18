@@ -69,13 +69,13 @@ public class Main extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(24, 48, 24, 24);
         root.setBackgroundColor(Color.parseColor("#FBF8F1"));
         TextView title = new TextView(this); title.setText("المرحلة 3: التهجئة عند الخطأ"); title.setTextSize(18); title.setTextColor(Color.BLACK); root.addView(title);
-        TextView ref = new TextView(this); ref.setText("المؤشر (الخط تحت الكلمة) يتبعك: اقفز أو ارجع أو أعد من البداية · عند الخطأ المؤكد (أحمر) تُهجّى الكلمة"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
+        TextView ref = new TextView(this); ref.setText("الخط تحت الكلمة = موضعك · عند الخطأ (رصاصي أو أحمر) يتدخل صوت خافت سريع · المس الشريط للتخطي"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
         txt = new TextView(this); txt.setTextSize(24); txt.setTextColor(Color.parseColor("#1d2a22")); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START);
         now = new TextView(this); now.setTextSize(30); now.setTypeface(null, android.graphics.Typeface.BOLD); now.setTextColor(Color.parseColor("#1f7a4d")); now.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); now.setMinLines(2); now.setText("…"); root.addView(now);
         sv = new ScrollView(this); sv.addView(txt); root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
                 spellBox = new LinearLayout(this); spellBox.setOrientation(LinearLayout.VERTICAL); spellBox.setBackgroundColor(Color.parseColor("#EFE8D6")); spellBox.setVisibility(View.GONE); spellBox.setPadding(12, 8, 12, 8);
-        spell = new TextView(this); spell.setTextSize(32); spell.setGravity(Gravity.CENTER); spell.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); spellBox.addView(spell);
-        Button skip = btn("تخطّي ✕", v -> endSpell()); spellBox.addView(skip); root.addView(spellBox);
+        spell = new TextView(this); spell.setTextSize(26); spell.setGravity(Gravity.CENTER); spell.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); spellBox.addView(spell);
+        Button skip = btn("تخطّي ✕", v -> endSpell()); spellBox.addView(skip); spellBox.setOnClickListener(v -> endSpell()); root.addView(spellBox);
         try { java.io.InputStream in = getAssets().open("spell.json"); byte[] bb = new byte[in.available()]; in.read(bb); in.close(); SP = new org.json.JSONObject(new String(bb, "UTF-8")); } catch (Exception e) { SP = null; }
         stat = new TextView(this); stat.setTextSize(13); stat.setTextColor(Color.DKGRAY); root.addView(stat);
         logv = new TextView(this); logv.setTextSize(10); logv.setTextColor(Color.GRAY); logv.setMaxLines(6); root.addView(logv);
@@ -95,7 +95,7 @@ public class Main extends Activity {
 
     private void draw() {
         StringBuilder sb = new StringBuilder(); for (String f : finals) sb.append(f).append(' '); sb.append(partial);
-        if (mode == 6) { txt.setText(readingSpan(sb.toString())); for (int k = 0; k < st.length; k++) if (st[k] == 3 && on && !paused && spelled.add(k)) { final int kk2 = k; h.post(() -> spell(kk2)); break; } txt.setMovementMethod(LinkMovementMethod.getInstance()); txt.setHighlightColor(Color.TRANSPARENT); }
+        if (mode == 6) { txt.setText(readingSpan(sb.toString())); intervene(); txt.setMovementMethod(LinkMovementMethod.getInstance()); txt.setHighlightColor(Color.TRANSPARENT); }
         else txt.setText(sb.length() == 0 ? "اختر نمطاً وتكلّم…" : sb.toString());
         String all = sb.toString().trim(); now.setText(on ? (all.isEmpty() ? "يستمع… تكلّم" : (all.length() > 70 ? "…" + all.substring(all.length() - 70) : all)) : "متوقف");
         sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
@@ -107,7 +107,7 @@ public class Main extends Activity {
         stopAll(false);
         mode = m; on = true; sessions = errors = results = 0; deadTotal = maxGap = 0; errCodes.setLength(0); log.setLength(0); t0 = System.currentTimeMillis(); endAt = t0; finals.clear(); partial = ""; tl.setLength(0); pcmAll.reset();
         if (m == 3 && !(Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))) { lg("on-device غير متاح"); on = false; stat.setText("نمط 3 غير متاح على هذا الجهاز"); return; }
-        paused = false; spellBox.setVisibility(View.GONE); st = new int[0]; spelled.clear(); spellTok++;
+        paused = false; spellBox.setVisibility(View.GONE); st = new int[0]; spelled.clear(); spellTok++; java.util.Arrays.fill(errAt, 0);
         if (m == 2 && Build.VERSION.SDK_INT < 33) { lg("segmented يحتاج 13+"); on = false; stat.setText("نمط 2 يحتاج أندرويد 13"); return; }
         if (m == 5) { if (Build.VERSION.SDK_INT < 33) { on = false; stat.setText("نمط 5 يحتاج أندرويد 13"); return; } startMic(); }
         if (m == 6 && Build.VERSION.SDK_INT >= 33) startMic();
@@ -227,6 +227,21 @@ public class Main extends Activity {
     }
 
     /** المرحلة 3: تهجئة بأصوات ElevenLabs المخزّنة (مقاطع ثم الكلمة). تبدأ تلقائياً عند أول خطأ مؤكد، قابلة للتخطي. */
+    private long[] errAt = new long[64]; private long lastSpellEnd = 0; private boolean recheck = false;
+    /** تدخّل سريع: كلمة رصاصية أو حمراء قرأها للتو وبقيت كذلك 0.6 ثانية. رصاصية: تُنطق الكلمة فقط. حمراء: مقاطع ثم الكلمة. */
+    private void intervene() {
+        if (mode != 6 || !on) return;
+        if (spellFor >= 0 && spellFor < st.length && st[spellFor] == 1) { endSpell(); return; }
+        long now = System.currentTimeMillis(); boolean wait = false;
+        for (int k = 0; k < st.length && k < errAt.length; k++) {
+            if (st[k] < 2) { errAt[k] = 0; if (st[k] == 1) spelled.remove(k); continue; }
+            if (k < cur - 3 || k > cur - 1) continue;
+            if (errAt[k] == 0) errAt[k] = now;
+            if (spelled.contains(k) || spellFor >= 0 || now - lastSpellEnd < 2500) continue;
+            if (now - errAt[k] >= 600) { spelled.add(k); spell(k); break; } else wait = true;
+        }
+        if (wait && !recheck) { recheck = true; h.postDelayed(() -> { recheck = false; draw(); }, 650); }
+    }
     private volatile boolean muted = false; private long lastPartialAt = 0;
     /** في الجلسة الواحدة يبدأ المحرك نصاً جديداً بعد كل صمت: نحفظ السابق قبل أن يُستبدل. */
     private void commitIfNewUtterance(String nw) {
@@ -241,33 +256,34 @@ public class Main extends Activity {
         final org.json.JSONObject info = o; final int tok = ++spellTok;
         final List<String> u = new ArrayList<>(); final List<String> files = new ArrayList<>(); final List<Long> durs = new ArrayList<>(); String wfile = null; final long[] wdur = {900L};
         try {
-            if (info != null) { org.json.JSONArray t = info.getJSONArray("t"), sa = info.getJSONArray("s"); for (int q2 = 0; q2 < t.length(); q2++) { u.add(t.getString(q2)); org.json.JSONArray c = sa.isNull(q2) ? null : sa.getJSONArray(q2); files.add(c == null ? null : c.getString(0)); durs.add(c == null ? 350L : (long) (c.getDouble(1) * 1000)); } if (!info.isNull("w")) { wfile = info.getJSONArray("w").getString(0); wdur[0] = (long) (info.getJSONArray("w").getDouble(1) * 1000); } }
+            if (info != null) { org.json.JSONArray t = info.getJSONArray("t"), sa = info.getJSONArray("s"); for (int q2 = 0; q2 < t.length(); q2++) { u.add(t.getString(q2)); org.json.JSONArray c = sa.isNull(q2) ? null : sa.getJSONArray(q2); files.add(c == null ? null : c.getString(0)); durs.add(c == null ? 250L : (long) (c.getDouble(1) * 1000)); } if (!info.isNull("w")) { wfile = info.getJSONArray("w").getString(0); wdur[0] = (long) (info.getJSONArray("w").getDouble(1) * 1000); } }
         } catch (Exception e) { u.clear(); files.clear(); durs.clear(); }
         if (u.isEmpty()) { for (int c = 0; c < word.length(); c++) { char ch = word.charAt(c); boolean mark = (ch >= 0x064B && ch <= 0x0652) || ch == 0x0670; if (mark && !u.isEmpty()) u.set(u.size() - 1, u.get(u.size() - 1) + ch); else u.add(String.valueOf(ch)); files.add(null); durs.add(600L); } }
         final String wf = wfile;
         spellFor = k; muted = true;
         spellBox.setVisibility(View.VISIBLE); lg("spell " + word);
-        final int[] idx = {0};
+        final int[] idx = {st[k] == 3 ? 0 : u.size()};
         Runnable step = new Runnable() { public void run() {
             if (spellFor < 0 || tok != spellTok) return;
             if (idx[0] < u.size()) {
                 SpannableStringBuilder b = new SpannableStringBuilder(); for (int q2 = 0; q2 < u.size(); q2++) { int a = b.length(); b.append(u.get(q2)); if (q2 == idx[0]) { b.setSpan(new ForegroundColorSpan(Color.parseColor("#d42b2b")), a, b.length(), 0); b.setSpan(new RelativeSizeSpan(1.3f), a, b.length(), 0); } b.append(q2 < u.size() - 1 ? " - " : ""); } spell.setText(b);
-                long d = durs.get(idx[0]); play(files.get(idx[0])); idx[0]++; h.postDelayed(this, d + 120);
-            } else if (idx[0] == u.size()) { spell.setText(word); play(wf); idx[0]++; h.postDelayed(this, wdur[0] + 250); }
+                long d = durs.get(idx[0]); play(files.get(idx[0]), d); idx[0]++; h.postDelayed(this, d + 60);
+            } else if (idx[0] == u.size()) { spell.setText(word); play(wf, wdur[0]); idx[0]++; h.postDelayed(this, wdur[0] + 200); }
             else endSpell();
         } };
         h.post(step);
     }
 
-    private void play(String f) {
+    private void play(String f, long ms) {
         if (f == null) return;
         try { if (mp != null) { try { mp.release(); } catch (Exception ignored) {} }
-            android.content.res.AssetFileDescriptor fd = getAssets().openFd(f + ".mp3"); mp = new android.media.MediaPlayer(); mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); fd.close(); mp.prepare(); mp.start();
+            android.content.res.AssetFileDescriptor fd = getAssets().openFd(f + ".mp3"); mp = new android.media.MediaPlayer(); mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); fd.close(); mp.prepare(); mp.setVolume(0.35f, 0.35f); muted = true; mp.start();
+            h.postDelayed(() -> muted = false, ms + 150);
         } catch (Exception e) { lg("play " + e.getClass().getSimpleName()); }
     }
 
     private void endSpell() {
-        if (spellFor < 0) return; spellTok++; spellFor = -1; muted = false; spellBox.setVisibility(View.GONE);
+        if (spellFor < 0) return; spellTok++; spellFor = -1; muted = false; lastSpellEnd = System.currentTimeMillis(); spellBox.setVisibility(View.GONE);
         if (mp != null) { try { mp.release(); } catch (Exception ignored) {} mp = null; }
     }
 
