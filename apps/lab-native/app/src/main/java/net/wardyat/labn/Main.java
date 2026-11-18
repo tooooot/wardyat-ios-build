@@ -69,7 +69,7 @@ public class Main extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(24, 48, 24, 24);
         root.setBackgroundColor(Color.parseColor("#FBF8F1"));
         TextView title = new TextView(this); title.setText("المرحلة 3: التهجئة عند الخطأ"); title.setTextSize(18); title.setTextColor(Color.BLACK); root.addView(title);
-        TextView ref = new TextView(this); ref.setText("الخط تحت الكلمة = موضعك · عند الخطأ (رصاصي أو أحمر) يتدخل صوت خافت سريع · المس الشريط للتخطي"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
+        TextView ref = new TextView(this); ref.setText("المس أي كلمة لتسمعها · عند الخطأ يتدخل صوت خافت: الكلمة ثم تهجئتها · المس الشريط للتخطي"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
         txt = new TextView(this); txt.setTextSize(24); txt.setTextColor(Color.parseColor("#1d2a22")); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START);
         now = new TextView(this); now.setTextSize(30); now.setTypeface(null, android.graphics.Typeface.BOLD); now.setTextColor(Color.parseColor("#1f7a4d")); now.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); now.setMinLines(2); now.setText("…"); root.addView(now);
         sv = new ScrollView(this); sv.addView(txt); root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -217,7 +217,7 @@ public class Main extends Activity {
         for (int k = 0; k < w.length; k++) {
             final int kk = k; int a = sb.length(); sb.append(w[k]);
             final int col = k >= st.length ? Color.parseColor("#1d2a22") : (st[k] == 1 ? Color.parseColor("#1f7a4d") : st[k] == 2 ? Color.parseColor("#8a8f8c") : st[k] == 3 ? Color.parseColor("#d42b2b") : Color.parseColor("#1d2a22"));
-            sb.setSpan(new ClickableSpan() { public void onClick(View v) { spell(kk); } public void updateDrawState(TextPaint t) { t.setColor(col); t.setUnderlineText(false); } }, a, sb.length(), 0);
+            sb.setSpan(new ClickableSpan() { public void onClick(View v) { spell(kk, true); } public void updateDrawState(TextPaint t) { t.setColor(col); t.setUnderlineText(false); } }, a, sb.length(), 0);
             if (k < st.length && (st[k] == 2 || st[k] == 3)) sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a, sb.length(), 0);
             if (k == cur && on) sb.setSpan(new UnderlineSpan(), a, sb.length(), 0);
             sb.append("  ");
@@ -231,14 +231,13 @@ public class Main extends Activity {
     /** تدخّل سريع: كلمة رصاصية أو حمراء قرأها للتو وبقيت كذلك 0.6 ثانية. رصاصية: تُنطق الكلمة فقط. حمراء: مقاطع ثم الكلمة. */
     private void intervene() {
         if (mode != 6 || !on) return;
-        if (spellFor >= 0 && spellFor < st.length && st[spellFor] == 1) { endSpell(); return; }
         long now = System.currentTimeMillis(); boolean wait = false;
         for (int k = 0; k < st.length && k < errAt.length; k++) {
             if (st[k] < 2) { errAt[k] = 0; if (st[k] == 1) spelled.remove(k); continue; }
             if (k < cur - 3 || k > cur - 1) continue;
             if (errAt[k] == 0) errAt[k] = now;
             if (spelled.contains(k) || spellFor >= 0 || now - lastSpellEnd < 2500) continue;
-            if (now - errAt[k] >= 600) { spelled.add(k); spell(k); break; } else wait = true;
+            if (now - errAt[k] >= 600) { spelled.add(k); spell(k, false); break; } else wait = true;
         }
         if (wait && !recheck) { recheck = true; h.postDelayed(() -> { recheck = false; draw(); }, 650); }
     }
@@ -250,8 +249,10 @@ public class Main extends Activity {
         if (restart) { finals.add(partial); partial = ""; }
         lastPartialAt = now;
     }
-    private void spell(int k) {
-        if (mode != 6 || !on || spellFor >= 0 || k >= st.length || st[k] < 2) return;
+    private void spell(int k, boolean manual) {
+        if (mode != 6) return;
+        if (manual) { if (spellFor >= 0) endSpell(); } else if (!on || spellFor >= 0 || k >= st.length || st[k] < 2) return;
+        final int stk = k < st.length ? st[k] : 0;
         final String word = DISP.split(" ")[k]; org.json.JSONObject o = null; try { if (SP != null) o = SP.optJSONObject(word); } catch (Exception ignored) {}
         final org.json.JSONObject info = o; final int tok = ++spellTok;
         final List<String> u = new ArrayList<>(); final List<String> files = new ArrayList<>(); final List<Long> durs = new ArrayList<>(); String wfile = null; final long[] wdur = {900L};
@@ -262,10 +263,11 @@ public class Main extends Activity {
         final String wf = wfile;
         spellFor = k; muted = true;
         spellBox.setVisibility(View.VISIBLE); lg("spell " + word);
-        final int[] idx = {st[k] == 3 ? 0 : u.size()};
+        final int[] idx = {manual ? -1 : 0};
         Runnable step = new Runnable() { public void run() {
             if (spellFor < 0 || tok != spellTok) return;
-            if (idx[0] < u.size()) {
+            if (idx[0] < 0) { spell.setText(word); play(wf, wdur[0]); idx[0] = stk >= 2 ? 0 : u.size() + 1; h.postDelayed(this, wdur[0] + 250); }
+            else if (idx[0] < u.size()) {
                 SpannableStringBuilder b = new SpannableStringBuilder(); for (int q2 = 0; q2 < u.size(); q2++) { int a = b.length(); b.append(u.get(q2)); if (q2 == idx[0]) { b.setSpan(new ForegroundColorSpan(Color.parseColor("#d42b2b")), a, b.length(), 0); b.setSpan(new RelativeSizeSpan(1.3f), a, b.length(), 0); } b.append(q2 < u.size() - 1 ? " - " : ""); } spell.setText(b);
                 long d = durs.get(idx[0]); play(files.get(idx[0]), d); idx[0]++; h.postDelayed(this, d + 60);
             } else if (idx[0] == u.size()) { spell.setText(word); play(wf, wdur[0]); idx[0]++; h.postDelayed(this, wdur[0] + 200); }
