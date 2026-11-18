@@ -133,6 +133,24 @@ public class VoskSttPlugin extends Plugin {
         f.delete();
     }
 
+    /** يحمّل النموذج في الخلفية مسبقاً فلا يتأخر بدء الاستماع ولا تضيع أول الكلمات. */
+    @PluginMethod
+    public void warm(PluginCall call) {
+        final File d = findModelDir();
+        if (d == null) { call.resolve(); return; }
+        new Thread(() -> {
+            try {
+                synchronized (VoskSttPlugin.this) {
+                    if (model == null || !modelDirName.equals(d.getName())) {
+                        LibVosk.setLogLevel(LogLevel.WARNINGS);
+                        model = new Model(d.getAbsolutePath()); modelDirName = d.getName();
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }).start();
+        call.resolve();
+    }
+
     @PluginMethod
     public void start(PluginCall call) {
         if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -158,17 +176,19 @@ public class VoskSttPlugin extends Plugin {
             java.io.ByteArrayOutputStream pcm = new java.io.ByteArrayOutputStream();
             boolean resolved = false;
             try {
+                synchronized (VoskSttPlugin.this) {
+                    if (model == null || !modelDirName.equals(d.getName())) {
+                        LibVosk.setLogLevel(LogLevel.WARNINGS);
+                        model = new Model(d.getAbsolutePath()); modelDirName = d.getName();
+                    }
+                }
+                rc = (grammar != null && grammar.length() > 2) ? new Recognizer(model, RATE, grammar) : new Recognizer(model, RATE);
                 int minBuf = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-                int bufSize = Math.max(minBuf, RATE * 2 * 8); // نحو 8 ثوانٍ: يحفظ الصوت أثناء تحميل النموذج فلا تضيع أول الكلمات
+                int bufSize = Math.max(minBuf, RATE * 2 * 2);
                 rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize);
                 if (rec.getState() != AudioRecord.STATE_INITIALIZED) { call.reject("audio-capture"); running = false; return; }
                 rec.startRecording();
                 call.resolve(); resolved = true;
-                if (model == null || !modelDirName.equals(d.getName())) {
-                    LibVosk.setLogLevel(LogLevel.WARNINGS);
-                    model = new Model(d.getAbsolutePath()); modelDirName = d.getName();
-                }
-                rc = (grammar != null && grammar.length() > 2) ? new Recognizer(model, RATE, grammar) : new Recognizer(model, RATE);
                 short[] buf = new short[4000];
                 StringBuilder acc = new StringBuilder();
                 String lastEmit = "";
