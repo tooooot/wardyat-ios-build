@@ -43,7 +43,7 @@ jobs:
         run: |
           grep -q "if (!m.enabled) return 'disabled';" www/bundle.js
           sed -i "s/if (!m.enabled) return 'disabled';/if (!m.enabled || window.NOLIVE) return 'disabled';/" www/bundle.js
-          sed -i '1i window.NOLIVE = 1;' www/bundle.js
+          sed -i '1a window.NOLIVE = 1;' www/bundle.js
           grep -c NOLIVE www/bundle.js
       - name: Sync Capacitor Android
         run: npx cap sync android
