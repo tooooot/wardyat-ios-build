@@ -69,7 +69,7 @@ public class Main extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(24, 48, 24, 24);
         root.setBackgroundColor(Color.parseColor("#FBF8F1"));
         TextView title = new TextView(this); title.setText("المرحلة 3: التهجئة عند الخطأ"); title.setTextSize(18); title.setTextColor(Color.BLACK); root.addView(title);
-        TextView ref = new TextView(this); ref.setText("الاستماع لا يتوقف · عند الخطأ المؤكد (أحمر) تُهجّى الكلمة · «تخطّي» لتتجاوز"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
+        TextView ref = new TextView(this); ref.setText("المؤشر (الخط تحت الكلمة) يتبعك: اقفز أو ارجع أو أعد من البداية · عند الخطأ المؤكد (أحمر) تُهجّى الكلمة"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
         txt = new TextView(this); txt.setTextSize(24); txt.setTextColor(Color.parseColor("#1d2a22")); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START);
         now = new TextView(this); now.setTextSize(30); now.setTypeface(null, android.graphics.Typeface.BOLD); now.setTextColor(Color.parseColor("#1f7a4d")); now.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); now.setMinLines(2); now.setText("…"); root.addView(now);
         sv = new ScrollView(this); sv.addView(txt); root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -184,22 +184,32 @@ public class Main extends Activity {
     private static double subCost(String a, String b) { if (a.equals(b)) return 0; String x = strip(a), y = strip(b); if (x.equals(y)) return 0.2; int d = lev(x, y); int ml = Math.min(x.length(), y.length()); if (ml >= 3 && (x.startsWith(y) || y.startsWith(x))) return 0.3; return ml >= 5 && d <= Math.max(1, ml / 4) ? 0.3 : 1.0; }
 
     /** المرحلة 2: محاذاة الكلمات المسموعة مع القطعة. 0 لم يُقرأ بعد، 1 صحيحة (أخضر)، 2 مشكوك (رصاصي)، 3 خطأ مؤكد (أحمر). */
-    private static double sc(String a, String b) { double c = subCost(a, b); return c == 0 ? -0.4 : c; }
+    private int cur = 0;
+    private static boolean eq(String a, String b) { return subCost(a, b) == 0; }
+    private static boolean near(String a, String b) { return subCost(a, b) < 1; }
+    /** تتبّع المؤشر: يتقدّم مع القارئ، ويقفز معه أماماً أو خلفاً (بشرط تأكيد الكلمة التالية). 0 لم يُقرأ، 1 صحيحة، 2 مشكوك، 3 خطأ. */
     private int[] align() {
-        String[] r = norm(REF), hw = norm(fullText()); int n = r.length, m = hw.length;
+        String[] R = norm(REF), h = norm(fullText()); int n = R.length, m = h.length;
         StringBuilder fs = new StringBuilder(); for (String f : finals) fs.append(f).append(' ');
-        int fc = norm(fs.toString()).length; final double DEL = 0.8, INS = 0.8, LEAD = 1.2;
-        double[][] D = new double[n + 1][m + 1]; for (int j = 1; j <= m; j++) D[0][j] = LEAD * j; for (int i = 1; i <= n; i++) D[i][0] = i * DEL;
-        for (int i = 1; i <= n; i++) for (int j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j - 1] + sc(r[i - 1], hw[j - 1]), Math.min(D[i - 1][j] + DEL, D[i][j - 1] + INS));
-        int bi = 0; for (int i = 0; i <= n; i++) if (D[i][m] < D[bi][m] - 1e-9) bi = i;
-        int[] out = new int[n]; int i = bi, j = m;
-        while (i > 0) {
-            if (j > 0 && Math.abs(D[i][j] - (D[i - 1][j - 1] + sc(r[i - 1], hw[j - 1]))) < 1e-9) { double c = subCost(r[i - 1], hw[j - 1]); out[i - 1] = c == 0 ? 1 : (c < 1 || j > fc ? 2 : 3); i--; j--; }
-            else if (j == 0 || Math.abs(D[i][j] - (D[i - 1][j] + DEL)) < 1e-9) { out[i - 1] = 2; i--; }
-            else j--;
+        int fc = norm(fs.toString()).length; int[] st = new int[n]; int c = 0, j = 0;
+        while (j < m) {
+            String w = h[j], nx = j + 1 < m ? h[j + 1] : null; int p = -1;
+            for (int q = c; q < Math.min(n, c + 5); q++) if (eq(R[q], w)) { p = q; break; }
+            if (p < 0) for (int q = 0; q < n; q++) {
+                if (q >= c && q < c + 5) continue;
+                if (!eq(R[q], w)) continue;
+                boolean conf = nx != null && q + 1 < n && near(R[q + 1], nx);
+                if (!conf && nx == null && w.length() >= 4) { int u = 0; for (String x : R) if (eq(x, w)) u++; conf = u == 1; }
+                if (conf) { p = q; break; }
+            }
+            if (p >= 0) { if (p >= c && p - c <= 2) for (int g = c; g < p; g++) if (st[g] == 0) st[g] = 2; st[p] = 1; c = p + 1; j++; continue; }
+            int q2 = -1; for (int q = c; q < Math.min(n, c + 3); q++) if (near(R[q], w)) { q2 = q; break; }
+            if (q2 >= 0) { if (q2 - c <= 2) for (int g = c; g < q2; g++) if (st[g] == 0) st[g] = 2; st[q2] = 2; c = q2 + 1; j++; continue; }
+            if (c < n && !(nx != null && near(R[c], nx))) { st[c] = j < fc ? 3 : 2; c++; }
+            j++;
         }
-        for (int k = 0; k < n; k++) if (out[k] == 3 && !(k > 0 && out[k - 1] == 1 && k < n - 1 && out[k + 1] == 1)) out[k] = 2;
-        return out;
+        for (int k = 0; k < n; k++) if (st[k] == 3 && !(k > 0 && st[k - 1] == 1 && k < n - 1 && st[k + 1] == 1)) st[k] = 2;
+        cur = c; return st;
     }
 
     private SpannableStringBuilder readingSpan(String heard) {
@@ -209,6 +219,7 @@ public class Main extends Activity {
             final int col = k >= st.length ? Color.parseColor("#1d2a22") : (st[k] == 1 ? Color.parseColor("#1f7a4d") : st[k] == 2 ? Color.parseColor("#8a8f8c") : st[k] == 3 ? Color.parseColor("#d42b2b") : Color.parseColor("#1d2a22"));
             sb.setSpan(new ClickableSpan() { public void onClick(View v) { spell(kk); } public void updateDrawState(TextPaint t) { t.setColor(col); t.setUnderlineText(false); } }, a, sb.length(), 0);
             if (k < st.length && (st[k] == 2 || st[k] == 3)) sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a, sb.length(), 0);
+            if (k == cur && on) sb.setSpan(new UnderlineSpan(), a, sb.length(), 0);
             sb.append("  ");
         }
         sb.append("\n\n"); int a = sb.length(); sb.append(heard.trim()); sb.setSpan(new RelativeSizeSpan(0.6f), a, sb.length(), 0); sb.setSpan(new ForegroundColorSpan(Color.parseColor("#8a8f8c")), a, sb.length(), 0);
