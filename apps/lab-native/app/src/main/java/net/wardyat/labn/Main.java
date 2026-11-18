@@ -9,6 +9,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.content.ComponentName;
+import android.content.pm.ResolveInfo;
+import android.speech.RecognitionService;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -31,6 +34,7 @@ public class Main extends Activity {
     private TextView txt, stat, logv;
     private SpeechRecognizer sr;
     private final Handler h = new Handler(Looper.getMainLooper());
+    private final List<ComponentName> svcs = new ArrayList<>();
     private int mode = 0;            // 1 عادي، 2 مقطّع، 3 على الجهاز
     private boolean on = false;
     private final List<String> finals = new ArrayList<>();
@@ -55,6 +59,12 @@ public class Main extends Activity {
         LinearLayout r2 = new LinearLayout(this); r2.setOrientation(LinearLayout.HORIZONTAL);
         r2.addView(btn("إيقاف وإرسال", v -> stopAll(true))); r2.addView(btn("مسح", v -> { finals.clear(); partial = ""; draw(); }));
         root.addView(r2);
+        try { for (ResolveInfo ri : getPackageManager().queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE), 0)) svcs.add(new ComponentName(ri.serviceInfo.packageName, ri.serviceInfo.name)); } catch (Exception ignored) {}
+        LinearLayout r3 = new LinearLayout(this); r3.setOrientation(LinearLayout.VERTICAL);
+        TextView hd = new TextView(this); hd.setText("محركات التعرّف المثبتة على الجوال (جرّب كل واحد):"); hd.setTextSize(12); r3.addView(hd);
+        for (int k = 0; k < svcs.size(); k++) { final int kk = k; String nm = svcs.get(k).getPackageName(); r3.addView(btn("4." + (k + 1) + " " + nm.replace("com.google.android.", "g.").replace("com.samsung.android.", "s."), v -> go(10 + kk))); }
+        if (svcs.isEmpty()) { TextView no = new TextView(this); no.setText("لا محركات ظاهرة"); r3.addView(no); }
+        root.addView(r3);
         setContentView(root);
         draw();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
@@ -83,7 +93,7 @@ public class Main extends Activity {
         if (!on) return;
         try {
             if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} }
-            sr = (mode == 3 && Build.VERSION.SDK_INT >= 33) ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this);
+            sr = (mode == 3 && Build.VERSION.SDK_INT >= 33) ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : (mode >= 10 ? SpeechRecognizer.createSpeechRecognizer(this, svcs.get(mode - 10)) : SpeechRecognizer.createSpeechRecognizer(this));
             sr.setRecognitionListener(new L());
             Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -127,7 +137,7 @@ public class Main extends Activity {
         if (was && send) {
             long secs = (System.currentTimeMillis() - t0) / 1000;
             StringBuilder all = new StringBuilder(); for (String f : finals) all.append(f).append(' ');
-            send("m" + mode + " " + Build.MODEL + " a" + Build.VERSION.SDK_INT + " " + secs + "s S" + sessions + " E" + errors + "[" + errCodes + "] dead" + (deadTotal / 1000) + "s max" + (maxGap / 1000.0) + "s w" + all.toString().trim().split("\\s+").length);
+            send("m" + mode + (mode >= 10 ? svcs.get(mode - 10).getPackageName().replace("com.google.android.", "g.").replace("com.samsung.android.", "s.") : "") + " " + Build.MODEL + " a" + Build.VERSION.SDK_INT + " " + secs + "s S" + sessions + " E" + errors + "[" + errCodes + "] dead" + (deadTotal / 1000) + "s max" + (maxGap / 1000.0) + "s w" + all.toString().trim().split("\\s+").length);
         }
         draw();
     }
