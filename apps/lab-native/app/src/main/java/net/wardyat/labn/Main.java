@@ -218,9 +218,9 @@ public class Main extends Activity {
         if (mode != 6 || !on || paused || k >= st.length || st[k] < 2) return;
         final String word = DISP.split(" ")[k]; org.json.JSONObject o = null; try { if (SP != null) o = SP.optJSONObject(word); } catch (Exception ignored) {}
         final org.json.JSONObject info = o; final int tok = ++spellTok;
-        final List<String> u = new ArrayList<>(); final List<String> files = new ArrayList<>(); final List<Long> durs = new ArrayList<>(); String wfile = null;
+        final List<String> u = new ArrayList<>(); final List<String> files = new ArrayList<>(); final List<Long> durs = new ArrayList<>(); String wfile = null; final long[] wdur = {900L};
         try {
-            if (info != null) { org.json.JSONArray t = info.getJSONArray("t"), sa = info.getJSONArray("s"); for (int q2 = 0; q2 < t.length(); q2++) { u.add(t.getString(q2)); org.json.JSONArray c = sa.isNull(q2) ? null : sa.getJSONArray(q2); files.add(c == null ? null : c.getString(0)); durs.add(c == null ? 700L : (long) (c.getDouble(1) * 1000)); } if (!info.isNull("w")) wfile = info.getJSONArray("w").getString(0); }
+            if (info != null) { org.json.JSONArray t = info.getJSONArray("t"), sa = info.getJSONArray("s"); for (int q2 = 0; q2 < t.length(); q2++) { u.add(t.getString(q2)); org.json.JSONArray c = sa.isNull(q2) ? null : sa.getJSONArray(q2); files.add(c == null ? null : c.getString(0)); durs.add(c == null ? 350L : (long) (c.getDouble(1) * 1000)); } if (!info.isNull("w")) { wfile = info.getJSONArray("w").getString(0); wdur[0] = (long) (info.getJSONArray("w").getDouble(1) * 1000); } }
         } catch (Exception e) { u.clear(); files.clear(); durs.clear(); }
         if (u.isEmpty()) { for (int c = 0; c < word.length(); c++) { char ch = word.charAt(c); boolean mark = (ch >= 0x064B && ch <= 0x0652) || ch == 0x0670; if (mark && !u.isEmpty()) u.set(u.size() - 1, u.get(u.size() - 1) + ch); else u.add(String.valueOf(ch)); files.add(null); durs.add(600L); } }
         final String wf = wfile;
@@ -232,8 +232,8 @@ public class Main extends Activity {
             if (!paused || tok != spellTok) return;
             if (idx[0] < u.size()) {
                 SpannableStringBuilder b = new SpannableStringBuilder(); for (int q2 = 0; q2 < u.size(); q2++) { int a = b.length(); b.append(u.get(q2)); if (q2 == idx[0]) { b.setSpan(new ForegroundColorSpan(Color.parseColor("#d42b2b")), a, b.length(), 0); b.setSpan(new RelativeSizeSpan(1.3f), a, b.length(), 0); } b.append(q2 < u.size() - 1 ? " - " : ""); } spell.setText(b);
-                long d = durs.get(idx[0]); play(files.get(idx[0])); idx[0]++; h.postDelayed(this, d + 250);
-            } else if (idx[0] == u.size()) { spell.setText(word); play(wf); idx[0]++; h.postDelayed(this, 1500); }
+                long d = durs.get(idx[0]); play(files.get(idx[0])); idx[0]++; h.postDelayed(this, d + 120);
+            } else if (idx[0] == u.size()) { spell.setText(word); play(wf); idx[0]++; h.postDelayed(this, wdur[0] + 250); }
             else endSpell();
         } };
         h.post(step);
