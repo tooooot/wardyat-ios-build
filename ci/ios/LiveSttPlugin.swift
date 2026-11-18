@@ -76,7 +76,7 @@ public class LiveSttPlugin: CAPPlugin, CAPBridgedPlugin {
     if engine.isRunning { engine.inputNode.removeTap(onBus: 0); engine.stop() }
     lock.lock(); let o = req; req = nil; lock.unlock(); o?.endAudio(); task?.cancel(); task = nil
     DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = false }
-    if was && notify { notifyListeners("sttEnded", [:]) }
+    if was && notify { notifyListeners("sttEnded", data: [:]) }
   }
 
   private func startEngine() throws {
@@ -138,7 +138,7 @@ public class LiveSttPlugin: CAPPlugin, CAPBridgedPlugin {
     let t = texts.joined(separator: " ").trimmingCharacters(in: .whitespaces)
     if t.isEmpty || t == lastEmit { return }
     lastEmit = t
-    notifyListeners("sttText", ["text": t, "sessions": sessions])
+    notifyListeners("sttText", data: ["text": t, "sessions": sessions])
   }
 
   private func restartSoon() {
