@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">مختبر التفريغ</string>
+    <string name="asset_statements">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"android_app\",\"package_name\":\"net.wardyat.thabat.lab\",\"sha256_cert_fingerprints\":[\"D5:3E:61:10:88:B4:67:AC:5D:4F:70:CC:98:45:63:C9:E2:F8:99:37:B2:7E:2C:3F:06:9A:D1:EA:71:A7:A5:33\"]}}]</string>
+</resources>
