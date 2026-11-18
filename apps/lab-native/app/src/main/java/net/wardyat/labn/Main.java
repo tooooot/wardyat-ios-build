@@ -110,6 +110,7 @@ public class Main extends Activity {
         paused = false; spellBox.setVisibility(View.GONE); st = new int[0]; spelled.clear(); spellTok++;
         if (m == 2 && Build.VERSION.SDK_INT < 33) { lg("segmented يحتاج 13+"); on = false; stat.setText("نمط 2 يحتاج أندرويد 13"); return; }
         if (m == 5) { if (Build.VERSION.SDK_INT < 33) { on = false; stat.setText("نمط 5 يحتاج أندرويد 13"); return; } startMic(); }
+        if (m == 6 && Build.VERSION.SDK_INT >= 33) startMic();
         startSession();
     }
 
@@ -121,7 +122,7 @@ public class Main extends Activity {
                 int mb = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
                 a = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(mb, 32000) * 2);
                 a.startRecording(); ar = a; short[] buf = new short[1600];
-                while (micOn) { int n = a.read(buf, 0, buf.length); if (n <= 0) continue; byte[] b = new byte[n * 2]; for (int k = 0; k < n; k++) { b[2 * k] = (byte) (buf[k] & 0xff); b[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); } q.offer(b); if (pcmAll.size() < 16000 * 2 * 90) synchronized (pcmAll) { pcmAll.write(b, 0, b.length); } }
+                while (micOn) { int n = a.read(buf, 0, buf.length); if (n <= 0) continue; byte[] b = new byte[n * 2]; if (!muted) for (int k = 0; k < n; k++) { b[2 * k] = (byte) (buf[k] & 0xff); b[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); } q.offer(b); if (pcmAll.size() < 16000 * 2 * 90) synchronized (pcmAll) { pcmAll.write(b, 0, b.length); } }
             } catch (Throwable e) { h.post(() -> lg("mic fail " + e)); }
             finally { try { if (a != null) { a.stop(); a.release(); } } catch (Exception ignored) {} }
         }).start();
@@ -142,7 +143,7 @@ public class Main extends Activity {
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 20000L);
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60000L);
             if (mode == 2 && Build.VERSION.SDK_INT >= 33) i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, true);
-            if (mode == 5 && Build.VERSION.SDK_INT >= 33) {
+            if ((mode == 5 || mode == 6) && Build.VERSION.SDK_INT >= 33) {
                 final ParcelFileDescriptor[] pp = ParcelFileDescriptor.createPipe(); final int my = ++sid;
                 i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pp[0]);
                 i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
@@ -171,10 +172,10 @@ public class Main extends Activity {
         public void onBufferReceived(byte[] b) {}
         public void onEndOfSpeech() { lg("eos"); endAt = System.currentTimeMillis(); }
         public void onError(int e) { errors++; if (errCodes.length() < 60) errCodes.append(e).append(','); lg("err " + e); sessionEnded("err" + e); }
-        public void onResults(Bundle r) { if (muted) { sessionEnded("res-muted"); return; } ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); results++; if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } lg("final"); sessionEnded("res"); }
-        public void onPartialResults(Bundle r) { if (muted) return; ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { partial = a.get(0); results++; tl.append((System.currentTimeMillis() - t0) / 100).append(':').append(partial.split("\\s+").length).append(' '); draw(); } }
+        public void onResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); results++; if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } lg("final"); sessionEnded("res"); }
+        public void onPartialResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { commitIfNewUtterance(a.get(0)); partial = a.get(0); results++; tl.append((System.currentTimeMillis() - t0) / 100).append(':').append(partial.split("\\s+").length).append(' '); draw(); } }
         public void onEvent(int t, Bundle p) {}
-        public void onSegmentResults(Bundle r) { if (muted) return; ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } results++; lg("segment"); draw(); }
+        public void onSegmentResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { finals.add(a.get(0)); partial = ""; } results++; lg("segment"); draw(); }
         public void onEndOfSegmentedSession() { lg("seg-end"); sessionEnded("segend"); }
     }
 
@@ -215,7 +216,14 @@ public class Main extends Activity {
     }
 
     /** المرحلة 3: تهجئة بأصوات ElevenLabs المخزّنة (مقاطع ثم الكلمة). تبدأ تلقائياً عند أول خطأ مؤكد، قابلة للتخطي. */
-    private volatile boolean muted = false;
+    private volatile boolean muted = false; private long lastPartialAt = 0;
+    /** في الجلسة الواحدة يبدأ المحرك نصاً جديداً بعد كل صمت: نحفظ السابق قبل أن يُستبدل. */
+    private void commitIfNewUtterance(String nw) {
+        long now = System.currentTimeMillis(); String[] pw = partial.trim().isEmpty() ? new String[0] : partial.trim().split("\\s+"), nn = nw.trim().split("\\s+");
+        boolean restart = pw.length > 0 && (nn.length + 1 < pw.length || (now - lastPartialAt > 2500 && !nn[0].equals(pw[0])));
+        if (restart) { finals.add(partial); partial = ""; }
+        lastPartialAt = now;
+    }
     private void spell(int k) {
         if (mode != 6 || !on || spellFor >= 0 || k >= st.length || st[k] < 2) return;
         final String word = DISP.split(" ")[k]; org.json.JSONObject o = null; try { if (SP != null) o = SP.optJSONObject(word); } catch (Exception ignored) {}
@@ -250,7 +258,6 @@ public class Main extends Activity {
     private void endSpell() {
         if (spellFor < 0) return; spellTok++; spellFor = -1; muted = false; spellBox.setVisibility(View.GONE);
         if (mp != null) { try { mp.release(); } catch (Exception ignored) {} mp = null; }
-        if (on) { if (partial.length() > 0) { finals.add(partial); partial = ""; } startSession(); }
     }
 
     private String fullText() { StringBuilder sb = new StringBuilder(); for (String f : finals) sb.append(f).append(' '); sb.append(partial); return sb.toString().trim(); }
