@@ -97,7 +97,8 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     private void stopListen() { listening = false; mv.setLive(false); eng.stop(); }
     @Override public void onText(String t, int fc) {
         if (done) return;
-        String[] hh = Main.norm(t); Track.Res r = Track.align(R, hh, fc); st = r.st; cur = r.cur; mv.setState(st);
+        String[] hh = Main.norm(t); Track.Res r = Track.align(R, hh, fc); st = r.st; cur = r.cur; for (int i = 0; i < st.length; i++) if (st[i] == 3) st[i] = 2;   // القرآن: لا حمرة تلقائية، الشك فقط (الأحمر ينتظر قرار المالك)
+        mv.setState(st);
         int g = 0, y = 0, rd = 0; for (int v : st) { if (v == 1) g++; else if (v == 2) y++; else if (v == 3) rd++; }
         android.util.Log.d("LABN", "tilawa cur=" + cur + "/" + R.length + " G" + g + "Y" + y + "R" + rd);
         int resolved = g + y + rd;

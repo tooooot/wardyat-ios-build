@@ -60,10 +60,10 @@ public class MushafView extends View {
         bg.setStyle(Paint.Style.STROKE); bg.setStrokeWidth(Ds.dp(getContext(), 1)); bg.setColor(Color.parseColor("#c9a447")); cv.drawRoundRect(new RectF(Ds.dp(getContext(), 4), Ds.dp(getContext(), 4), VW - Ds.dp(getContext(), 4), H - Ds.dp(getContext(), 4)), 3, 3, bg);
         padX += fs0(); float avail = VW - 2 * padX;
         // خط يتسع لأعرض سطر وارتفاع الصفحة
-        wp.setTypeface(pageTf); wp.setTextSize(100); float widest = 1;
+        wp.setTypeface(pageTf); wp.setSubpixelText(true); wp.setLinearText(true); wp.setTextSize(100); float widest = 1;
         for (Ln l : lines) if (l.kind.equals("line")) { float s = 0; for (W w : l.ws) s += wp.measureText(w.glyph); widest = Math.max(widest, s * 1.0f); }
         float headH = 0, footH = 0;
-        float fsW = 100 * avail * 0.93f / widest;
+        float fsW = 100 * avail * 0.91f / widest;
         float fsH0 = (H - Ds.dp(getContext(), 54)) / (rows * 1.72f);
         fs = Math.min(fsW, fsH0); wp.setTextSize(fs);
         headH = fs * 0.95f; footH = fs * 1.05f; rowH = (H - headH - footH - Ds.dp(getContext(), 14)) / rows; top = headH + Ds.dp(getContext(), 8);
@@ -91,7 +91,7 @@ public class MushafView extends View {
                     float xs = fw.x1, xe; boolean cur = false;
                     if (d >= l.b + 1) xe = lw.x0;
                     else { int i = (int) Math.min(l.b, Math.floor(d)); W r = null, nxt = null; for (int k = 0; k < n; k++) { W w = l.ws.get(k); if (w.e == i) { r = w; for (int q = k + 1; q < n; q++) if (l.ws.get(q).e >= 0) { nxt = l.ws.get(q); break; } } } if (r == null) r = fw; float nr = nxt != null ? nxt.x1 : r.x0; xe = r.x1 - (float) (d - i) * (r.x1 - nr); cur = true; }
-                    fp.setColor(cur && live ? Color.argb(77, 200, 150, 46) : Color.argb(36, 200, 150, 46)); cv.drawRoundRect(new RectF(Math.min(xe, xs), y0 + rowH * 0.08f, xs + 4, y0 + rowH * 0.92f), 12, 12, fp);
+                    fp.setColor(cur && live ? Color.argb(77, 200, 150, 46) : Color.argb(36, 200, 150, 46)); cv.drawRoundRect(new RectF(Math.max(Ds.dp(getContext(), 6), Math.min(xe, xs)), y0 + rowH * 0.08f, Math.min(VW - Ds.dp(getContext(), 6), xs + 4), y0 + rowH * 0.92f), 12, 12, fp);
                 }
             }
             for (int i = 0; i < n; i++) {
