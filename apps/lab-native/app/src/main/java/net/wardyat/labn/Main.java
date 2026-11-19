@@ -31,6 +31,7 @@ import java.util.Locale;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.graphics.Typeface;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -70,28 +71,44 @@ public class Main extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(24, 48, 24, 24);
-        root.setBackgroundColor(Color.parseColor("#FBF8F1"));
-        TextView title = new TextView(this); title.setText("المرحلة 3: التهجئة عند الخطأ"); title.setTextSize(18); title.setTextColor(Color.BLACK); root.addView(title);
-        credv = new TextView(this); credv.setTextSize(16); credv.setTextColor(Color.parseColor("#1f7a4d")); credv.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(credv);
-        TextView ref = new TextView(this); ref.setText("اقرأ أولاً: اللمس يعمل على الكلمات التي حاولتَ قراءتها فقط، وله رصيد تكسبه بالقراءة الصحيحة"); ref.setTextSize(15); ref.setTextColor(Color.parseColor("#6b7a70")); ref.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); root.addView(ref);
-        txt = new TextView(this); txt.setTextSize(24); txt.setTextColor(Color.parseColor("#1d2a22")); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START);
-        now = new TextView(this); now.setTextSize(30); now.setTypeface(null, android.graphics.Typeface.BOLD); now.setTextColor(Color.parseColor("#1f7a4d")); now.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); now.setMinLines(2); now.setText("…"); root.addView(now);
-        sv = new ScrollView(this); sv.addView(txt); root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-                spellBox = new LinearLayout(this); spellBox.setOrientation(LinearLayout.VERTICAL); spellBox.setBackgroundColor(Color.parseColor("#EFE8D6")); spellBox.setVisibility(View.GONE); spellBox.setPadding(12, 8, 12, 8);
-        spell = new TextView(this); spell.setTextSize(26); spell.setGravity(Gravity.CENTER); spell.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); spellBox.addView(spell);
-        Button skip = btn("تخطّي ✕", v -> endSpell()); spellBox.addView(skip); spellBox.setOnClickListener(v -> endSpell()); root.addView(spellBox);
+        NASKH = Typeface.createFromAsset(getAssets(), "fonts/naskh400.ttf"); NASKHB = Typeface.createFromAsset(getAssets(), "fonts/naskh700.ttf");
+        READEX = Typeface.createFromAsset(getAssets(), "fonts/readex600ar.ttf"); READEX_EN = Typeface.createFromAsset(getAssets(), "fonts/readex600.ttf");
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.setBackgroundColor(BG);
+        // الشريط العلوي: خروج + خطوات التقدّم (نفس شريط ثبات)
+        LinearLayout top = new LinearLayout(this); top.setOrientation(LinearLayout.HORIZONTAL); top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView x = new TextView(this); x.setText("✕"); x.setTextSize(20); x.setTextColor(INK); x.setGravity(Gravity.CENTER); x.setBackground(box(CARD, LINE, 14)); x.setOnClickListener(v -> stopAll(true));
+        top.addView(x, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout steps = new LinearLayout(this); steps.setGravity(Gravity.CENTER); stepBars = new View[5];
+        for (int i = 0; i < 5; i++) { View bar = new View(this); bar.setBackground(box(LINE, LINE, 6)); stepBars[i] = bar; LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(10), 1f); lp.setMargins(dp(3), 0, dp(3), 0); steps.addView(bar, lp); }
+        LinearLayout.LayoutParams sp0 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); sp0.setMargins(dp(12), 0, dp(12), 0); top.addView(steps, sp0);
+        credv = new TextView(this); credv.setTextSize(14); credv.setTypeface(READEX); credv.setTextColor(INK); credv.setPadding(dp(14), dp(6), dp(14), dp(6)); credv.setBackground(box(CARD, LINE, 999)); credv.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        top.addView(credv); root.addView(top);
+        // اختيار القطعة (شرائح)
+        LinearLayout r0 = new LinearLayout(this); r0.setOrientation(LinearLayout.HORIZONTAL); r0.setGravity(Gravity.CENTER); r0.setPadding(0, dp(12), 0, dp(10)); chips = new TextView[3];
+        for (int q0 = 0; q0 < 3; q0++) { final int qq = q0; TextView c = new TextView(this); c.setText(PNAME[q0]); c.setTextSize(17); c.setTypeface(READEX); c.setGravity(Gravity.CENTER); c.setPadding(dp(18), dp(8), dp(18), dp(8)); c.setOnClickListener(v -> pick(qq)); chips[q0] = c; LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); cp.setMargins(dp(5), 0, dp(5), 0); r0.addView(c, cp); }
+        root.addView(r0);
+        // بطاقة النص
+        txt = new TextView(this); txt.setTextSize(30); txt.setTextColor(INK); txt.setTypeface(NASKH); txt.setLineSpacing(0, 1.85f); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START); txt.setPadding(dp(22), dp(18), dp(22), dp(18));
+        sv = new ScrollView(this); sv.setBackground(box(CARD, LINE, 24)); sv.addView(txt); sv.setVerticalScrollBarEnabled(false);
+        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        // شريط الأخبار: سطر واحد يعطي إشارة «نسمعك»
+        now = new TextView(this); now.setTextSize(16); now.setTypeface(READEX); now.setTextColor(MUTE); now.setSingleLine(true); now.setEllipsize(TextUtils.TruncateAt.START); now.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); now.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); now.setPadding(dp(16), 0, dp(16), 0); now.setBackground(box(CARD, LINE, 999)); now.setText("…");
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)); np.setMargins(0, dp(12), 0, 0); root.addView(now, np);
+        // تدخّل التهجئة (هادئ وقابل للتخطي)
+        spellBox = new LinearLayout(this); spellBox.setOrientation(LinearLayout.VERTICAL); spellBox.setBackground(box(ACCSOFT, LINE, 20)); spellBox.setVisibility(View.GONE); spellBox.setPadding(dp(14), dp(10), dp(14), dp(10));
+        spell = new TextView(this); spell.setTextSize(28); spell.setTypeface(NASKHB); spell.setTextColor(INK); spell.setGravity(Gravity.CENTER); spell.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); spellBox.addView(spell);
+        Button skip = btn("تخطّي ✕", v -> endSpell()); spellBox.addView(skip); spellBox.setOnClickListener(v -> endSpell());
+        LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); sbp.setMargins(0, dp(10), 0, 0); root.addView(spellBox, sbp);
         try { java.io.InputStream in = getAssets().open("spell.json"); byte[] bb = new byte[in.available()]; in.read(bb); in.close(); SP = new org.json.JSONObject(new String(bb, "UTF-8")); } catch (Exception e) { SP = null; }
         try { java.io.InputStream in2 = getAssets().open("quran.json"); byte[] b2 = new byte[in2.available()]; in2.read(b2); in2.close(); QJ = new org.json.JSONObject(new String(b2, "UTF-8")); } catch (Exception e) { QJ = null; }
-        stat = new TextView(this); stat.setTextSize(13); stat.setTextColor(Color.DKGRAY); root.addView(stat);
-        logv = new TextView(this); logv.setTextSize(10); logv.setTextColor(Color.GRAY); logv.setMaxLines(6); root.addView(logv);
-        LinearLayout r0 = new LinearLayout(this); r0.setOrientation(LinearLayout.HORIZONTAL);
-        for (int q0 = 0; q0 < 3; q0++) { final int qq = q0; r0.addView(btn(PNAME[q0], v -> pick(qq))); }
-        root.addView(r0);
-        LinearLayout r2 = new LinearLayout(this); r2.setOrientation(LinearLayout.HORIZONTAL);
-        r2.addView(btn("ابدأ القراءة", v -> go(6))); r2.addView(btn("إيقاف وإرسال", v -> stopAll(true))); r2.addView(btn("مسح", v -> { finals.clear(); partial = ""; draw(); }));
+        // الأزرار
+        LinearLayout r2 = new LinearLayout(this); r2.setOrientation(LinearLayout.HORIZONTAL); r2.setPadding(0, dp(14), 0, dp(4));
+        r2.addView(btnP("ابدأ القراءة", v -> go(6))); r2.addView(btn("إيقاف وإرسال", v -> stopAll(true))); r2.addView(btn("مسح", v -> { finals.clear(); partial = ""; draw(); }));
         root.addView(r2);
-        root.setOnApplyWindowInsetsListener((v, ins) -> { v.setPadding(24, ins.getSystemWindowInsetTop() + 16, 24, ins.getSystemWindowInsetBottom() + 16); return ins; });
+        stat = new TextView(this); stat.setTextSize(10); stat.setTextColor(MUTE); stat.setAlpha(0.7f); root.addView(stat);
+        logv = new TextView(this); logv.setTextSize(9); logv.setTextColor(MUTE); logv.setAlpha(0.6f); logv.setMaxLines(2); root.addView(logv);
+        root.setOnApplyWindowInsetsListener((v, ins) -> { v.setPadding(dp(16), ins.getSystemWindowInsetTop() + dp(10), dp(16), ins.getSystemWindowInsetBottom() + dp(10)); return ins; });
         setContentView(root);
         root.requestApplyInsets();
         draw();
@@ -99,7 +116,22 @@ public class Main extends Activity {
     }
 
     private void pick(int q) { stopAll(false); pi = q; REF = PREF[q]; DISP = PDISP[q]; LOC = PLOC[q]; mode = 6; finals.clear(); partial = ""; st = new int[0]; draw(); lg("قطعة: " + PNAME[q]); }
-    private Button btn(String t, View.OnClickListener l) { Button x = new Button(this); x.setText(t); x.setOnClickListener(l); x.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); return x; }
+    private static final int BG = Color.parseColor("#FBF3E0"), CARD = Color.parseColor("#FFFBF0"), INK = Color.parseColor("#2B2A33"), MUTE = Color.parseColor("#6C6A74"), LINE = Color.parseColor("#E9DDC0"), ACC = Color.parseColor("#E8791B"), ACC2 = Color.parseColor("#1F9C98"), ACCSOFT = Color.parseColor("#FDE7CF"), OK = Color.parseColor("#2E9E5B"), BAD = Color.parseColor("#D6453D"), DOUBT = Color.parseColor("#9A98A0");
+    private Typeface NASKH, NASKHB, READEX, READEX_EN; private View[] stepBars; private TextView[] chips;
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+    private android.graphics.drawable.GradientDrawable box(int fill, int stroke, int radiusDp) { android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(); g.setColor(fill); g.setStroke(dp(2), stroke); g.setCornerRadius(dp(radiusDp)); return g; }
+    /** زر ثلاثي الأبعاد كأزرار ثبات: ظلّ سفلي بلون أغمق. */
+    private android.graphics.drawable.Drawable d3(int fill, int shadow, int stroke) {
+        android.graphics.drawable.GradientDrawable sh = new android.graphics.drawable.GradientDrawable(); sh.setColor(shadow); sh.setCornerRadius(dp(18));
+        android.graphics.drawable.GradientDrawable top = new android.graphics.drawable.GradientDrawable(); top.setColor(fill); top.setCornerRadius(dp(18)); if (stroke != 0) top.setStroke(dp(2), stroke);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{sh, top}); ld.setLayerInset(0, 0, dp(5), 0, 0); ld.setLayerInset(1, 0, 0, 0, dp(5)); return ld;
+    }
+    private Button mk(String t, int fill, int shadow, int stroke, int ink, View.OnClickListener l) {
+        Button x = new Button(this); x.setText(t); x.setAllCaps(false); x.setTypeface(READEX); x.setTextSize(17); x.setTextColor(ink); x.setStateListAnimator(null); x.setBackground(d3(fill, shadow, stroke)); x.setPadding(dp(8), dp(10), dp(8), dp(16)); x.setOnClickListener(l);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(62), 1f); p.setMargins(dp(4), 0, dp(4), 0); x.setLayoutParams(p); return x;
+    }
+    private Button btnP(String t, View.OnClickListener l) { return mk(t, ACC, Color.parseColor("#B85A0E"), 0, Color.WHITE, l); }
+    private Button btn(String t, View.OnClickListener l) { return mk(t, CARD, LINE, LINE, INK, l); }
 
     private void lg(String s) { long t = (System.currentTimeMillis() - t0) / 100; String l = (t / 10.0) + "s " + s; log.append(l).append('\n'); if (log.length() > 3000) log.delete(0, 1000); logv.setText(l + "\n" + logv.getText().toString().split("\n", 6)[0]); }
 
@@ -107,7 +139,12 @@ public class Main extends Activity {
         StringBuilder sb = new StringBuilder(); for (String f : finals) sb.append(f).append(' '); sb.append(partial);
         if (mode == 6) { txt.setText(readingSpan(sb.toString())); credits(); intervene(); txt.setMovementMethod(LinkMovementMethod.getInstance()); txt.setHighlightColor(Color.TRANSPARENT); }
         else txt.setText(sb.length() == 0 ? "اختر نمطاً وتكلّم…" : sb.toString());
-        String all = sb.toString().trim(); now.setText(on ? (all.isEmpty() ? "يستمع… تكلّم" : (all.length() > 70 ? "…" + all.substring(all.length() - 70) : all)) : "متوقف");
+        String all = sb.toString().trim(); String tail = all.length() > 42 ? all.substring(all.length() - 42) : all;
+        now.setText(on ? (all.isEmpty() ? "🎙  نسمعك… ابدأ القراءة" : "🎙  " + tail) : "متوقف");
+        txt.setTypeface(pi == 1 ? READEX_EN : NASKH); txt.setLayoutDirection(pi == 1 ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL); txt.setTextSize(pi == 1 ? 26 : 30);
+        for (int i = 0; i < chips.length; i++) { boolean sel = i == pi; chips[i].setTextColor(sel ? Color.WHITE : INK); chips[i].setBackground(box(sel ? ACC : CARD, sel ? ACC : LINE, 999)); }
+        int nWords = REF.split(" ").length, gc = 0; for (int v : st) if (v == 1) gc++; int lit = Math.min(5, (gc * 5 + nWords - 1) / Math.max(1, nWords));
+        for (int i = 0; i < stepBars.length; i++) stepBars[i].setBackground(box(i < lit ? ACC : (i == lit && on ? ACC2 : LINE), i < lit ? ACC : (i == lit && on ? ACC2 : LINE), 6));
         sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
         stat.setText("نمط " + mode + " · " + (on ? "يستمع" : "متوقف") + " · جلسات " + sessions + " · نتائج " + results + " · أخطاء " + errors + " [" + errCodes + "] · زمن ميت " + (deadTotal / 1000.0) + "s · أطول فجوة " + (maxGap / 1000.0) + "s");
     }
@@ -226,13 +263,13 @@ public class Main extends Activity {
         st = align(); String[] w = DISP.split(" "); SpannableStringBuilder sb = new SpannableStringBuilder();
         for (int k = 0; k < w.length; k++) {
             final int kk = k; int a = sb.length(); sb.append(w[k]);
-            final int col = k >= st.length ? Color.parseColor("#1d2a22") : (st[k] == 1 ? Color.parseColor("#1f7a4d") : st[k] == 2 ? Color.parseColor("#8a8f8c") : st[k] == 3 ? Color.parseColor("#d42b2b") : Color.parseColor("#1d2a22"));
+            final int col = k >= st.length ? INK : (st[k] == 1 ? OK : st[k] == 2 ? DOUBT : st[k] == 3 ? BAD : INK);
             sb.setSpan(new ClickableSpan() { public void onClick(View v) { spell(kk, true); } public void updateDrawState(TextPaint t) { t.setColor(col); t.setUnderlineText(false); } }, a, sb.length(), 0);
             if (k < st.length && (st[k] == 2 || st[k] == 3)) sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a, sb.length(), 0);
-            if (k == cur && on) sb.setSpan(new UnderlineSpan(), a, sb.length(), 0);
+            if (k == cur && on) { sb.setSpan(new UnderlineSpan(), a, sb.length(), 0); sb.setSpan(new BackgroundColorSpan(ACCSOFT), a, sb.length(), 0); }
             sb.append("  ");
         }
-        sb.append("\n\n"); int a = sb.length(); sb.append(heard.trim()); sb.setSpan(new RelativeSizeSpan(0.6f), a, sb.length(), 0); sb.setSpan(new ForegroundColorSpan(Color.parseColor("#8a8f8c")), a, sb.length(), 0);
+        // النص المسموع لا يُعرض هنا: شريط الأخبار يكفي
         return sb;
     }
 
@@ -242,7 +279,7 @@ public class Main extends Activity {
     /** رصيد الاستماع: كل 3 كلمات جديدة صحيحة = استماع واحد. الكلمات غير المحاوَلة مقفلة. */
     private void credits() {
         for (int k = 0; k < st.length && k < greenSeen.length; k++) if (st[k] == 1 && !greenSeen[k]) { greenSeen[k] = true; greenCount++; if (greenCount % 3 == 0 && credits < 3) credits++; }
-        credv.setText("🔊 رصيد الاستماع: " + credits + "   ·   كلمات صحيحة نحو الرصيد التالي: " + (greenCount % 3) + "/3");
+        credv.setText("🔊 " + credits + "  ·  " + (greenCount % 3) + "/3");
     }
     private long[] errAt = new long[64]; private long lastSpellEnd = 0; private boolean recheck = false;
     /** تدخّل سريع: كلمة رصاصية أو حمراء قرأها للتو وبقيت كذلك 0.6 ثانية. رصاصية: تُنطق الكلمة فقط. حمراء: مقاطع ثم الكلمة. */
@@ -290,7 +327,7 @@ public class Main extends Activity {
             if (spellFor < 0 || tok != spellTok) return;
             if (idx[0] < 0) { spell.setText(word); play(wf, wdur[0]); idx[0] = stk >= 2 ? 0 : u.size() + 1; h.postDelayed(this, wdur[0] + 250); }
             else if (idx[0] < u.size()) {
-                SpannableStringBuilder b = new SpannableStringBuilder(); for (int q2 = 0; q2 < u.size(); q2++) { int a = b.length(); b.append(u.get(q2)); if (q2 == idx[0]) { b.setSpan(new ForegroundColorSpan(Color.parseColor("#d42b2b")), a, b.length(), 0); b.setSpan(new RelativeSizeSpan(1.3f), a, b.length(), 0); } b.append(q2 < u.size() - 1 ? " - " : ""); } spell.setText(b);
+                SpannableStringBuilder b = new SpannableStringBuilder(); for (int q2 = 0; q2 < u.size(); q2++) { int a = b.length(); b.append(u.get(q2)); if (q2 == idx[0]) { b.setSpan(new ForegroundColorSpan(BAD), a, b.length(), 0); b.setSpan(new RelativeSizeSpan(1.3f), a, b.length(), 0); } b.append(q2 < u.size() - 1 ? " - " : ""); } spell.setText(b);
                 long d = durs.get(idx[0]); play(files.get(idx[0]), d); idx[0]++; h.postDelayed(this, d + 60);
             } else if (idx[0] == u.size()) { spell.setText(word); play(wf, wdur[0]); idx[0]++; h.postDelayed(this, wdur[0] + 200); }
             else endSpell();
@@ -308,7 +345,7 @@ public class Main extends Activity {
             double s0 = manual ? fs.getJSONArray(wi).getDouble(0) : fs.getJSONArray(0).getDouble(0), e0 = manual ? fs.getJSONArray(wi).getDouble(1) : fs.getJSONArray(fs.length() - 1).getDouble(1);
             final int ms = (int) (Math.max(0, s0 - 0.05) * 1000); final long dur = (long) ((e0 - s0) * 1000) + 250;
             String[] w = DISP.split(" "); SpannableStringBuilder b = new SpannableStringBuilder();
-            for (int q = base; q < base + n && q < w.length; q++) { int a0 = b.length(); b.append(w[q]); if (q == k) { b.setSpan(new ForegroundColorSpan(Color.parseColor("#d42b2b")), a0, b.length(), 0); b.setSpan(new RelativeSizeSpan(1.2f), a0, b.length(), 0); } b.append(" "); }
+            for (int q = base; q < base + n && q < w.length; q++) { int a0 = b.length(); b.append(w[q]); if (q == k) { b.setSpan(new ForegroundColorSpan(BAD), a0, b.length(), 0); b.setSpan(new RelativeSizeSpan(1.2f), a0, b.length(), 0); } b.append(" "); }
             if (manual) { b.clear(); b.append(w[k]); }
             spell.setText(b); spellBox.setVisibility(View.VISIBLE); spellFor = k; muted = true; final int tok = ++spellTok;
             if (mp != null) { try { mp.release(); } catch (Exception ignored) {} }
