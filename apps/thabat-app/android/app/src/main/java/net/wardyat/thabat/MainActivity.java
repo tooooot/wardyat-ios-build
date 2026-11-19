@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(InstallReferrerPlugin.class);
         registerPlugin(VoskSttPlugin.class);
         registerPlugin(LiveSttPlugin.class);
+        registerPlugin(ReadModulesPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

@@ -549,6 +549,7 @@ function studentShell(tab, title, build, tabs) {
   api(`v2/kids/${p.kidId}/state`).then(s => { KS = s; document.body.classList.toggle('simple', !!s.simple); root.replaceChildren(el('div', { class: 'screen' }, header(title, { actions: act }), build(s, p)), tabbar(tabs || STABS, tab)); window.scrollTo(0, 0); })
     .catch(e => { if (e.status === 401) { ls.del('ayah_session'); return boot(); } root.replaceChildren(el('div', { class: 'screen' }, header(title), errorBox(() => studentShell(tab, title, build, tabs))), tabbar(tabs || STABS, tab)); });
 }
+const RM = () => { try { return window.Capacitor && Capacitor.getPlatform && Capacitor.getPlatform() === 'android' && Capacitor.Plugins && Capacitor.Plugins.ReadModules || null; } catch (_) { return null; } };   // وحدتا انطلاقة والتلاوة الأصليتان (أندرويد)
 const lessonUrl = (id, kind, key, extra) => `/lesson/${id}?kind=${kind}${key ? '&key=' + key : ''}${extra ? '&extra=1' : ''}`;
 // احتفال الولد: خبر تثبيت الأب («ثبتت نجومك») + أول رؤية لإنجاز عادة خارجية (كلماتي/انطلاقة) أُنجزت في وحدتها
 function fxToday(s, p) {
@@ -601,17 +602,17 @@ function todayTab(tab, tabs) {
     if ((s.habits || []).includes('read') && CFG.talaqa) {   // انطلاقة (طلاقة): الوحدة تقيس قراءة الولد بنفسها وتبلّغنا بالإنجاز
       const rd = s.habitsDone && s.habitsDone.read;
       cards.push(el('div', { class: 'card', id: 'hb-read' }, el('div', { class: 'row' }, el('div', { class: 'avatar av2' }, rd ? ic('check') : ic('star')), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, 'انطلاقة'), el('div', { class: 'mute' }, rd ? 'أحسنت! أتممت انطلاقة اليوم' : 'اقرأ قطعة بصوت عالٍ وسيسمعك التطبيق'))),
-        el('button', { class: rd ? 'btn ghost' : 'btn gold', onclick: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=read`); location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } }, rd ? 'اقرأ مرة أخرى' : 'ابدأ القراءة')));
+        el('button', { class: rd ? 'btn ghost' : 'btn gold', onclick: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=read`); if (RM()) { await RM().openReading({ url: r.url }); location.reload(); return; } location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } }, rd ? 'اقرأ مرة أخرى' : 'ابدأ القراءة')));
     }
     if ((s.habits || []).includes('read_en') && CFG.talaqa) {   // انطلاقة بالإنجليزية: مهارة منفصلة بإنجازها الخاص
       const re = s.habitsDone && s.habitsDone.read_en;
       cards.push(el('div', { class: 'card', id: 'hb-read_en' }, el('div', { class: 'row' }, el('div', { class: 'avatar av2' }, re ? ic('check') : ic('star')), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, 'انطلاقة (إنجليزي)'), el('div', { class: 'mute' }, re ? 'Great! أتممت قراءة اليوم' : 'اقرأ قطعة إنجليزية بصوت عالٍ وسيسمعك التطبيق'))),
-        el('button', { class: re ? 'btn ghost' : 'btn gold', onclick: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=read_en`); location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } }, re ? 'اقرأ مرة أخرى' : 'ابدأ القراءة بالإنجليزية')));
+        el('button', { class: re ? 'btn ghost' : 'btn gold', onclick: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=read_en`); if (RM()) { await RM().openReading({ url: r.url }); location.reload(); return; } location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } }, re ? 'اقرأ مرة أخرى' : 'ابدأ القراءة بالإنجليزية')));
     }
     if ((s.habits || []).includes('tilawa') && s.reading && s.reading.target) {   // تلاوة اليوم: صفحات المصحف بعدد يومي
       const r = s.reading;
       cards.push(el('div', { class: r.complete ? 'card' : 'ayahcard', id: 'hb-tilawa' }, el('div', { class: 'row' }, el('div', { class: 'avatar av2' }, r.complete ? ic('check') : ic('star')), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, r.complete ? 'أتممت تلاوة اليوم' : `تلاوة اليوم: ${AR_N(r.done)} من ${AR_N(r.target)} صفحات`), el('div', { class: 'mute' }, r.complete ? 'بارك الله لك' : 'اقرأ الصفحة ثم اضغط «أتممتها»'))),
-        el('button', { class: r.complete ? 'btn ghost' : 'btn gold', onclick: () => { location.href = lessonUrl(p.kidId, 'tilawa'); } }, r.complete ? 'اقرأ المزيد' : 'ابدأ التلاوة')));
+        el('button', { class: r.complete ? 'btn ghost' : 'btn gold', onclick: async () => { if (RM()) { try { const sv = await api('v2/kids/' + p.kidId + '/state'); await RM().openTilawa({ kid: p.kidId, sess: (() => { try { return localStorage.getItem('ayah_session') || ''; } catch (_) { return ''; } })(), origin: 'https://thabat.wardyat.net', page: +sv.readPage || 1 }); location.reload(); } catch (e) { toast(errMsg(e)); } return; } location.href = lessonUrl(p.kidId, 'tilawa'); } }, r.complete ? 'اقرأ المزيد' : 'ابدأ التلاوة')));
     }
     if (s.reviews.length) cards.push(el('div', { class: 'card' }, el('h2', {}, 'مراجعة اليوم'), s.reviews.map(u => el('button', { class: 'btn ghost', onclick: () => { location.href = lessonUrl(p.kidId, 'review', u.key); } }, `راجع: ${u.name} ${u.i}`))));
     if (tab === 'plan') cards.push(el('button', { class: 'btn ghost', onclick: () => go('kid/' + p.kidId) }, 'إعدادات خطتي'));

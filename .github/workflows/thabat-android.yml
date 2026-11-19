@@ -45,6 +45,24 @@ jobs:
           sed -i "s/if (!m.enabled) return 'disabled';/if (!m.enabled || window.NOLIVE) return 'disabled';/" www/bundle.js
           sed -i '1a window.NOLIVE = 1;' www/bundle.js
           grep -c NOLIVE www/bundle.js
+      - name: بيانات المصحف (صفحات وكلمات وتوقيت الشيخ) وخطوط الصفحات TTF
+        run: |
+          pip3 install --quiet fonttools brotli
+          A=apps/thabat-app/android/app/src/main/assets
+          mkdir -p $A/qp $A/qd $A/qf
+          cp apps/thabat-server/site/data/pages/p*.json $A/qp/
+          for f in words plan_ab2 chapters; do cp apps/thabat-server/site/data/$f.json $A/qd/; done
+          python3 - <<'PY'
+          import glob, os
+          from fontTools.ttLib import TTFont
+          out = 'apps/thabat-app/android/app/src/main/assets/qf'
+          for p in sorted(glob.glob('apps/thabat-server/site/fonts/p*.woff2')):
+              f = TTFont(p); f.flavor = None
+              for t in ('GPOS', 'GSUB', 'GDEF', 'DSIG', 'kern', 'hdmx', 'LTSH', 'VDMX', 'fpgm', 'prep', 'cvt ', 'gasp', 'meta', 'STAT', 'morx', 'feat', 'just', 'prop'):
+                  if t in f: del f[t]
+              f.save(os.path.join(out, os.path.basename(p).replace('.woff2', '.ttf')))
+          print(len(os.listdir(out)), 'fonts')
+          PY
       - name: Sync Capacitor Android
         run: npx cap sync android
       - name: Build unsigned AAB
