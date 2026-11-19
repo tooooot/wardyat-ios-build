@@ -85,7 +85,7 @@ public class Main extends Activity {
         { TextView g = Ds.chip(this, "التصميم", false, v -> startActivity(new android.content.Intent(this, Gallery.class))); LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-2, -2); gp.setMargins(dp(5), 0, dp(5), 0); r0.addView(g, gp); }
         root.addView(r0);
         // بطاقة النص
-        txt = new TextView(this); txt.setTextSize(30); txt.setTextColor(INK); txt.setTypeface(NASKH); txt.setLineSpacing(0, 1.85f); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START); txt.setPadding(dp(22), dp(18), dp(22), dp(18));
+        txt = new TextView(this); txt.setTextSize(30); txt.setTextColor(INK); txt.setTypeface(NASKH); txt.setLineSpacing(0, 1.3f); txt.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); txt.setGravity(Gravity.START); txt.setPadding(dp(22), dp(18), dp(22), dp(18));
         sv = new ScrollView(this); sv.setBackground(box(CARD, LINE, 24)); sv.addView(txt); sv.setVerticalScrollBarEnabled(false);
         root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         // شريط الأخبار: سطر واحد يعطي إشارة «نسمعك»
@@ -358,7 +358,7 @@ public class Main extends Activity {
             final int col = k >= st.length ? INK : (st[k] == 1 ? OK : st[k] == 2 ? DOUBT : st[k] == 3 ? BAD : INK);
             sb.setSpan(new ClickableSpan() { public void onClick(View v) { spell(kk, true); } public void updateDrawState(TextPaint t) { t.setColor(col); t.setUnderlineText(false); } }, a, sb.length(), 0);
             if (k < st.length && (st[k] == 2 || st[k] == 3)) sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a, sb.length(), 0);
-            if (k == cur && on) { sb.setSpan(new UnderlineSpan(), a, sb.length(), 0); sb.setSpan(new BackgroundColorSpan(ACCSOFT), a, sb.length(), 0); }
+            if (k == cur && on) { sb.setSpan(new UnderlineSpan(), a, sb.length(), 0); sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a, sb.length(), 0); }
             sb.append("  ");
         }
         // النص المسموع لا يُعرض هنا: شريط الأخبار يكفي
