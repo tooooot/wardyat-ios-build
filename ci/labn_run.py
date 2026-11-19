@@ -45,13 +45,12 @@ while time.time() - t0 < 900 and results < 2:
         if not injected.get(('cur', last)):
             injected[('cur', last)] = 1; ev('readscreen', item=it['id'] if it else None)
             if it and it['id'] in WAV:
-                use = 'a07_err' if (it['id'] == 'a07' and 'a07_err' in WAV and not injected.get('errdone')) else it['id']
-                if use == 'a07_err': injected['errdone'] = 1
+                use = it['id']
                 time.sleep(3); subprocess.Popen(['python3', 'ci/inject.py', WAV[use], '0']); ev('inject', item=use)
-                if use == 'a07_err':
+                if not injected.get('tapdone'):
+                    injected['tapdone'] = 1
                     big = max(nodes, key=lambda n: len(n[0]))[1]
-                    time.sleep(9); sh('adb', 'shell', 'input', 'tap', str(big[2] - 90), str(big[1] + 70)); ev('tap', what='first-word'); time.sleep(4); shot('after-tap')
-                    time.sleep(8); shot('mid-help')
+                    time.sleep(7); sh('adb', 'shell', 'input', 'tap', str(big[2] - 90), str(big[1] + 70)); ev('tap', what='first-word'); time.sleep(3); shot('after-tap')
         if time.time() - stage_since > 100: tap(find(nodes, 'انْتَهَيْت')); ev('tap', what='finish-timeout'); time.sleep(2)
         time.sleep(2); continue
     if find(nodes, 'هَيَّا') and any('قِرَاءَتُكَ الْأُولَى' in t for t in texts): shot('flash'); tap(find(nodes, 'هَيَّا')); ev('tap', what='flash-next'); time.sleep(2); continue

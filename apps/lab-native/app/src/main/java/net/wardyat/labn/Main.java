@@ -236,7 +236,7 @@ public class Main extends Activity {
         txt.setTypeface(LOC.startsWith("en") ? READEX_EN : NASKH); txt.setLayoutDirection(LOC.startsWith("en") ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL); txt.setTextSize(LOC.startsWith("en") ? 26 : 30);
         for (int i = 0; i < chips.length; i++) { boolean sel = i == pi; Ds.setChip(chips[i], sel); }
         int nWords = REF.split(" ").length, gc = 0; for (int v : st) if (v == 1) gc++; int lit = Math.min(5, (gc * 5 + nWords - 1) / Math.max(1, nWords));
-        if (custom) { Ds.setSteps(stepsRef, stepIdx, true); int nW = REF.split(" ").length; int resolved = 0; for (int q9 = 0; q9 < st.length && q9 < nW; q9++) if (st[q9] != 0) resolved++; if (on && !finishing && st.length >= nW && st[nW - 1] == 1 && resolved >= Math.ceil(nW * 0.8)) { finishing = true; h.postDelayed(this::doneRead, 1300); } } else Ds.setSteps(stepsRef, lit, on);
+        if (custom) { Ds.setSteps(stepsRef, stepIdx, true); int nW = REF.split(" ").length; int resolved = 0; for (int q9 = 0; q9 < st.length && q9 < nW; q9++) if (st[q9] != 0) resolved++; if (on && !finishing && st.length >= nW && st[nW - 1] == 1 && resolved >= Math.ceil(nW * 0.7)) { finishing = true; h.postDelayed(this::doneRead, 1300); } } else Ds.setSteps(stepsRef, lit, on);
         sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
         stat.setText("نمط " + mode + " · " + (on ? "يستمع" : "متوقف") + " · جلسات " + sessions + " · نتائج " + results + " · أخطاء " + errors + " [" + errCodes + "] · زمن ميت " + (deadTotal / 1000.0) + "s · أطول فجوة " + (maxGap / 1000.0) + "s");
     }
