@@ -56,7 +56,7 @@ public class Main extends Activity {
     private static final String[] PREF = {"دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب", "I went to the store with my brother we wanted to buy sports shoes we found nice shoes at a good price", "قل هو الله أحد الله الصمد لم يلد ولم يولد ولم يكن له كفوا أحد"};
     private static final String[] PDISP = {"دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ", "I went to the store with my brother. We wanted to buy sports shoes. We found nice shoes at a good price.".replace(".", ""), "قُلْ هُوَ اللَّهُ أَحَدٌ اللَّهُ الصَّمَدُ لَمْ يَلِدْ وَلَمْ يُولَدْ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ"};
     private static final String[] PLOC = {"ar-SA", "en-US", "ar-SA"}; private static final String[] PNAME = {"عربي", "English", "قرآن"};
-    private boolean custom = false; private int pi = 0; private String REF = PREF[0]; private String DISP = PDISP[0]; private String LOC = "ar-SA";
+    private boolean custom = false, finishing = false; private int stepIdx = 0; private LinearLayout btnRow; private int pi = 0; private String REF = PREF[0]; private String DISP = PDISP[0]; private String LOC = "ar-SA";
     private static final String REF_OLD = "دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب";
     private static final String DISP_OLD = "دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ";
     private int[] st = new int[0]; private boolean paused = false; private TextToSpeech tts; private TextView spell; private LinearLayout spellBox; private org.json.JSONObject SP, QJ; private android.media.MediaPlayer mp; private int spellTok = 0; private final java.util.Set<Integer> spelled = new java.util.HashSet<>(); private int spellFor = -1;
@@ -78,7 +78,7 @@ public class Main extends Activity {
         // الشريط العلوي: خروج + خطوات التقدّم (نفس شريط ثبات)
         LinearLayout stepsL = Ds.steps(this, 5); stepBars = new View[5]; for (int i = 0; i < 5; i++) stepBars[i] = stepsL.getChildAt(i); stepsRef = stepsL;
         credv = new TextView(this); credv.setTextSize(Ds.T_SMALL); credv.setTypeface(READEX); credv.setTextColor(INK); credv.setPadding(dp(14), dp(6), dp(14), dp(6)); credv.setBackground(Ds.box(this, CARD, LINE, 999)); credv.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.addView(Ds.topBar(this, Ds.Icon.CLOSE, v -> stopAll(true), stepsL, credv));
+        root.addView(Ds.topBar(this, Ds.Icon.CLOSE, v -> { if (custom) quitRead(); else stopAll(true); }, stepsL, credv));
         // اختيار القطعة (شرائح)
         LinearLayout r0 = new LinearLayout(this); r0.setOrientation(LinearLayout.HORIZONTAL); r0.setGravity(Gravity.CENTER); r0.setPadding(0, dp(12), 0, dp(10)); chips = new TextView[3];
         for (int q0 = 0; q0 < 3; q0++) { final int qq = q0; TextView c = Ds.chip(this, PNAME[q0], false, v -> pick(qq)); chips[q0] = c; LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); cp.setMargins(dp(5), 0, dp(5), 0); r0.addView(c, cp); }
@@ -99,7 +99,7 @@ public class Main extends Activity {
         try { java.io.InputStream in = getAssets().open("spell.json"); byte[] bb = new byte[in.available()]; in.read(bb); in.close(); SP = new org.json.JSONObject(new String(bb, "UTF-8")); } catch (Exception e) { SP = null; }
         try { java.io.InputStream in2 = getAssets().open("quran.json"); byte[] b2 = new byte[in2.available()]; in2.read(b2); in2.close(); QJ = new org.json.JSONObject(new String(b2, "UTF-8")); } catch (Exception e) { QJ = null; }
         // الأزرار
-        LinearLayout r2 = new LinearLayout(this); r2.setOrientation(LinearLayout.HORIZONTAL); r2.setPadding(0, dp(14), 0, dp(4));
+        LinearLayout r2 = new LinearLayout(this); btnRow = r2; r2.setOrientation(LinearLayout.HORIZONTAL); r2.setPadding(0, dp(14), 0, dp(4));
         r2.addView(btnP("ابدأ القراءة", v -> go(6))); r2.addView(btn("إيقاف وإرسال", v -> stopAll(true))); r2.addView(btn("مسح", v -> { finals.clear(); partial = ""; draw(); }));
         root.addView(r2);
         stat = new TextView(this); stat.setTextSize(10); stat.setTextColor(MUTE); stat.setAlpha(0.7f); root.addView(stat);
@@ -110,14 +110,31 @@ public class Main extends Activity {
         String itxt = getIntent().getStringExtra("item_text");
         if (itxt != null) {   // قطعة من انطلاقة: القراءة بنفس المحرك
             custom = true; LOC = getIntent().getStringExtra("lang") == null ? "ar-SA" : getIntent().getStringExtra("lang"); DISP = itxt; mode = 6; pi = 3;
-            String[] dw = itxt.trim().split("\\s+"); StringBuilder rb = new StringBuilder();
+            String[] dw = itxt.split(" "); StringBuilder rb = new StringBuilder();
             for (String w : dw) { String r = LOC.startsWith("en") ? w.toLowerCase().replaceAll("[^a-z']", "") : w.replaceAll("[\\u064B-\\u0652\\u0670\\u0640]", "").replaceAll("[.,!?؟،:;\"'()«»]", ""); if (r.isEmpty()) r = w; if (rb.length() > 0) rb.append(' '); rb.append(r); }
             REF = rb.toString(); st = new int[0]; ((View) chips[0].getParent()).setVisibility(View.GONE);
+            stepIdx = getIntent().getIntExtra("step", 0); while (stepsRef.getChildCount() > 2) stepsRef.removeViewAt(stepsRef.getChildCount() - 1);
+            credv.setVisibility(View.GONE); stat.setVisibility(View.GONE); logv.setVisibility(View.GONE);
+            TextView lb = Ds.label(this, getIntent().getStringExtra("label") == null ? "" : getIntent().getStringExtra("label"), false); lb.setTextSize(19); lb.setGravity(Gravity.CENTER); lb.setPadding(0, dp(10), 0, 0); root.addView(lb, 1);
+            btnRow.removeAllViews(); btnRow.addView(btnP("انْتَهَيْت", v -> doneRead()));
+            h.postDelayed(() -> { if (!on) go(6); }, 700);
         }
         draw();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
     }
 
+    /** تنتهي القراءة: نحوّل حالات الكلمات إلى رموز انطلاقة (0 صحيحة، 1 بدّلها، 2 تخطّاها، +4 تردّد) ونعيدها لشاشة التدفق. */
+    private void doneRead() {
+        if (!custom || isFinishing()) return;
+        long secs = Math.max(1, (System.currentTimeMillis() - t0) / 1000); int n = REF.split(" ").length; int[] w = new int[n];
+        for (int k = 0; k < n; k++) { int v = k < st.length ? st[k] : 0; w[k] = v == 1 ? 0 : v == 3 ? 1 : v == 2 ? 4 : 2; }
+        on = false; stopAll(false);
+        Intent r = new Intent(); r.putExtra("w", w); r.putExtra("secs", (int) secs); setResult(RESULT_OK, r); finish();
+    }
+    private void quitRead() {
+        new android.app.AlertDialog.Builder(this).setMessage("تُنْهِي التَّمْرِينَ الآنَ؟ لَنْ يُحْفَظَ شَيْءٌ.").setPositiveButton("نَعَم", (d, x) -> { on = false; stopAll(false); setResult(RESULT_CANCELED); finish(); }).setNegativeButton("لا", null).show();
+    }
+    @Override public void onBackPressed() { if (custom) quitRead(); else super.onBackPressed(); }
     private void pick(int q) { stopAll(false); pi = q; REF = PREF[q]; DISP = PDISP[q]; LOC = PLOC[q]; mode = 6; finals.clear(); partial = ""; st = new int[0]; draw(); lg("قطعة: " + PNAME[q]); }
     private static final int BG = Ds.BG, CARD = Ds.CARD, INK = Ds.INK, MUTE = Ds.MUTE, LINE = Ds.LINE, ACC = Ds.ACC, ACC2 = Ds.ACC2, ACCSOFT = Ds.ACCSOFT, OK = Ds.OK, BAD = Ds.BAD, DOUBT = Ds.DOUBT;
     private Typeface NASKH, NASKHB, READEX, READEX_EN; private View[] stepBars; private LinearLayout stepsRef; private TextView[] chips;
@@ -143,7 +160,7 @@ public class Main extends Activity {
         txt.setTypeface(LOC.startsWith("en") ? READEX_EN : NASKH); txt.setLayoutDirection(LOC.startsWith("en") ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL); txt.setTextSize(LOC.startsWith("en") ? 26 : 30);
         for (int i = 0; i < chips.length; i++) { boolean sel = i == pi; Ds.setChip(chips[i], sel); }
         int nWords = REF.split(" ").length, gc = 0; for (int v : st) if (v == 1) gc++; int lit = Math.min(5, (gc * 5 + nWords - 1) / Math.max(1, nWords));
-        Ds.setSteps(stepsRef, lit, on);
+        if (custom) { Ds.setSteps(stepsRef, stepIdx, true); int nW = REF.split(" ").length; if (on && !finishing && st.length >= nW && st[nW - 1] == 1) { finishing = true; h.postDelayed(this::doneRead, 1300); } } else Ds.setSteps(stepsRef, lit, on);
         sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
         stat.setText("نمط " + mode + " · " + (on ? "يستمع" : "متوقف") + " · جلسات " + sessions + " · نتائج " + results + " · أخطاء " + errors + " [" + errCodes + "] · زمن ميت " + (deadTotal / 1000.0) + "s · أطول فجوة " + (maxGap / 1000.0) + "s");
     }
