@@ -6,4 +6,5 @@ adb install -r ci/labn-debug.apk
 adb shell pm grant net.wardyat.labn android.permission.RECORD_AUDIO
 adb emu avd hostmicoff || true
 python3 ci/labn_run.py
+python3 ci/labn_tilawa.py
 adb logcat -d > ci/out/logcat.txt

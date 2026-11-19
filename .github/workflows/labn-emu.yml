@@ -32,6 +32,24 @@ jobs:
           echo "$KID" > ci/kid.txt; echo "KID=$KID"; curl -s localhost:3000/api/kids
       - name: صوت القطع
         run: python3 ci/labn_audio.py ci/labn_audio
+      - name: بيانات المصحف (صفحات وكلمات وتوقيت الشيخ) وخطوط الصفحات TTF
+        run: |
+          pip3 install --quiet fonttools brotli
+          A=apps/lab-native/app/src/main/assets
+          mkdir -p $A/qp $A/qd $A/qf
+          cp apps/thabat-server/site/data/pages/p*.json $A/qp/
+          for f in words plan_ab2 chapters; do cp apps/thabat-server/site/data/$f.json $A/qd/; done
+          python3 - <<'PY'
+          import glob, os
+          from fontTools.ttLib import TTFont
+          out = 'apps/lab-native/app/src/main/assets/qf'
+          for p in sorted(glob.glob('apps/thabat-server/site/fonts/p*.woff2')):
+              f = TTFont(p); f.flavor = None
+              for t in ('GPOS', 'GSUB', 'GDEF', 'DSIG', 'kern', 'hdmx', 'LTSH', 'VDMX', 'fpgm', 'prep', 'cvt ', 'gasp', 'meta', 'STAT', 'morx', 'feat', 'just', 'prop'):
+                  if t in f: del f[t]
+              f.save(os.path.join(out, os.path.basename(p).replace('.woff2', '.ttf')))
+          print(len(os.listdir(out)), 'fonts')
+          PY
       - name: بناء labn (debug، يسمح بالاتصال المحلي)
         working-directory: apps/lab-native
         run: |

@@ -335,14 +335,14 @@ public class Main extends Activity {
         public void onEndOfSegmentedSession() { lg("seg-end"); sessionEnded("segend"); }
     }
 
-    private static String strip(String w) { return w.length() > 3 && w.startsWith("ال") ? w.substring(2) : w; }
-    private static int lev(String a, String b) { int[] p = new int[b.length() + 1], c = new int[b.length() + 1]; for (int j = 0; j <= b.length(); j++) p[j] = j; for (int i = 1; i <= a.length(); i++) { c[0] = i; for (int j = 1; j <= b.length(); j++) c[j] = Math.min(Math.min(c[j - 1], p[j]) + 1, p[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1)); int[] t = p; p = c; c = t; } return p[b.length()]; }
-    private static double subCost(String a, String b) { if (a.equals(b)) return 0; String x = strip(a), y = strip(b); if (x.equals(y)) return 0.2; int d = lev(x, y); int ml = Math.min(x.length(), y.length()); if (ml >= 3 && (x.startsWith(y) || y.startsWith(x))) return 0.3; return ml >= 5 && d <= Math.max(1, ml / 4) ? 0.3 : 1.0; }
+    static String strip(String w) { return w.length() > 3 && w.startsWith("ال") ? w.substring(2) : w; }
+    static int lev(String a, String b) { int[] p = new int[b.length() + 1], c = new int[b.length() + 1]; for (int j = 0; j <= b.length(); j++) p[j] = j; for (int i = 1; i <= a.length(); i++) { c[0] = i; for (int j = 1; j <= b.length(); j++) c[j] = Math.min(Math.min(c[j - 1], p[j]) + 1, p[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1)); int[] t = p; p = c; c = t; } return p[b.length()]; }
+    static double subCost(String a, String b) { if (a.equals(b)) return 0; String x = strip(a), y = strip(b); if (x.equals(y)) return 0.2; int d = lev(x, y); int ml = Math.min(x.length(), y.length()); if (ml >= 3 && (x.startsWith(y) || y.startsWith(x))) return 0.3; return ml >= 5 && d <= Math.max(1, ml / 4) ? 0.3 : 1.0; }
 
     /** المرحلة 2: محاذاة الكلمات المسموعة مع القطعة. 0 لم يُقرأ بعد، 1 صحيحة (أخضر)، 2 مشكوك (رصاصي)، 3 خطأ مؤكد (أحمر). */
     private int cur = 0;
-    private static boolean eq(String a, String b) { return subCost(a, b) == 0; }
-    private static boolean near(String a, String b) { return subCost(a, b) < 1; }
+    static boolean eq(String a, String b) { return subCost(a, b) == 0; }
+    static boolean near(String a, String b) { return subCost(a, b) < 1; }
     /** تتبّع المؤشر: يتقدّم مع القارئ، ويقفز معه أماماً أو خلفاً (بشرط تأكيد الكلمة التالية). 0 لم يُقرأ، 1 صحيحة، 2 مشكوك، 3 خطأ. */
     private int[] align() {
         String[] R = norm(REF), h = norm(fullText()); int n = R.length, m = h.length;
@@ -480,7 +480,7 @@ public class Main extends Activity {
     }
 
     private String fullText() { StringBuilder sb = new StringBuilder(); for (String f : finals) sb.append(f).append(' '); sb.append(partial); return sb.toString().trim(); }
-    private static String[] norm(String t) { String x = t.replaceAll("[\\u064B-\\u065F\\u0640]", "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه').toLowerCase().replaceAll("[^\\p{L}\\s]", " ").trim(); return x.isEmpty() ? new String[0] : x.split("\\s+"); }
+    static String[] norm(String t) { String x = t.replaceAll("[\\u064B-\\u065F\\u0640]", "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه').toLowerCase().replaceAll("[^\\p{L}\\s]", " ").trim(); return x.isEmpty() ? new String[0] : x.split("\\s+"); }
     private static int lcs(String[] a, String[] b) { int[][] d = new int[a.length + 1][b.length + 1]; for (int i = 1; i <= a.length; i++) for (int j = 1; j <= b.length; j++) d[i][j] = a[i - 1].equals(b[j - 1]) ? d[i - 1][j - 1] + 1 : Math.max(d[i - 1][j], d[i][j - 1]); return d[a.length][b.length]; }
 
     private void stopAll(boolean send) {

@@ -49,6 +49,7 @@ public class Home extends Activity {
         TextView t = Ds.title(this, "انطلاقة"); t.setTextSize(46); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(40), 0, 0); col.addView(t);
         TextView s = Ds.label(this, "مَنِ الَّذِي سَيَقْرَأُ الْيَوْمَ؟", true); s.setTextSize(20); s.setGravity(Gravity.CENTER); s.setPadding(0, dp(6), 0, dp(24)); col.addView(s);
         final LinearLayout list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); col.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        TextView til = Ds.button(this, "التلاوة (المصحف)", Ds.Kind.TEAL, v -> startActivity(new Intent(this, Tilawa.class))); LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2); tlp.setMargins(0, 0, 0, dp(12)); col.addView(til, tlp);
         TextView lab = Ds.button(this, "المختبر (تجربة التفريغ)", Ds.Kind.SECONDARY, v -> startActivity(new Intent(this, Main.class))); col.addView(lab, new LinearLayout.LayoutParams(-1, -2));
         TextView load = Ds.label(this, "…جارٍ التحميل", true); load.setGravity(Gravity.CENTER); list.addView(load);
         setScreen(col, 0);
