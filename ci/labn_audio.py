@@ -12,7 +12,7 @@ for t in C['kids'].values():
         except Exception as e: print('skip', it['id'], e); continue
         wav = f"{out}/{it['id']}.wav"
         subprocess.check_call(['ffmpeg', '-loglevel', 'error', '-y', '-i', mp3, '-ar', '16000', '-ac', '1', '-af', 'apad=pad_dur=1.0', '-c:a', 'pcm_s16le', wav]); man[it['id']] = wav
-json.dump(man, open(f'{out}/manifest.json', 'w')); print(len(man), 'قطعة'); sys.exit(0 if man else 1)
+json.dump(man, open(f'{out}/manifest.json', 'w')); print(len(man), 'قطعة')
 
 # قراءة فيها أخطاء: كلمات 7-9 من a07 تُستبدل بصوت قطعة أخرى
 try:
@@ -35,3 +35,5 @@ try:
         wav = f'{out}/ab2_{ay}.wav'; subprocess.check_call(['ffmpeg', '-loglevel', 'error', '-y', '-i', mp3, '-ar', '16000', '-ac', '1', '-af', 'apad=pad_dur=0.5', '-c:a', 'pcm_s16le', wav]); lst.write(f"file 'ab2_{ay}.wav'\n")
     lst.close(); subprocess.check_call(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{out}/t604.txt', '-c', 'copy', f'{out}/t604.wav']); print('t604 ok', len(keys), 'ayat')
 except Exception as e: print('t604 fail', e)
+
+sys.exit(0 if man else 1)

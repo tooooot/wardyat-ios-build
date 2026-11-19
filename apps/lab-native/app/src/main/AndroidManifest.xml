@@ -7,6 +7,6 @@
         <activity android:name=".Home" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
         <activity android:name=".Main" android:exported="false" android:windowSoftInputMode="stateHidden"/>
         <activity android:name=".Gallery" android:exported="false"/>
-        <activity android:name=".Tilawa" android:exported="true"/>
+        <activity android:name=".Tilawa" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
     </application>
 </manifest>

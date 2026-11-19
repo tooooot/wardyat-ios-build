@@ -23,6 +23,7 @@ public class MushafView extends View {
     private float fs, rowH, top, padX; private Tap tap; private Typeface pageTf;
     private long downAt; private float dx, dy;
 
+    private float fs0() { return fs * 0.14f; }
     public MushafView(Context c) { super(c); setLayerType(LAYER_TYPE_HARDWARE, null); Ds.init(c); }
     public void setTap(Tap t) { tap = t; }
     public void setLive(boolean l) { live = l; invalidate(); }
@@ -57,7 +58,7 @@ public class MushafView extends View {
         // ورق المصحف
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG); bg.setColor(Color.parseColor("#f9f1d8")); cv.drawRoundRect(new RectF(0, 0, VW, H), Ds.dp(getContext(), 6), Ds.dp(getContext(), 6), bg);
         bg.setStyle(Paint.Style.STROKE); bg.setStrokeWidth(Ds.dp(getContext(), 1)); bg.setColor(Color.parseColor("#c9a447")); cv.drawRoundRect(new RectF(Ds.dp(getContext(), 4), Ds.dp(getContext(), 4), VW - Ds.dp(getContext(), 4), H - Ds.dp(getContext(), 4)), 3, 3, bg);
-        float avail = VW - 2 * padX;
+        padX += fs0(); float avail = VW - 2 * padX;
         // خط يتسع لأعرض سطر وارتفاع الصفحة
         wp.setTypeface(pageTf); wp.setTextSize(100); float widest = 1;
         for (Ln l : lines) if (l.kind.equals("line")) { float s = 0; for (W w : l.ws) s += wp.measureText(w.glyph); widest = Math.max(widest, s * 1.0f); }
