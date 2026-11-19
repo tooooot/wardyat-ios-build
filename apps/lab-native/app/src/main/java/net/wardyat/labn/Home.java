@@ -77,10 +77,12 @@ public class Home extends Activity {
     }
     private void loadKid() {
         new Thread(() -> {
-            try { final JSONObject k = new JSONObject(get("/api/kid/" + kidId)); kid = k; runOnUiThread(this::showHome); }
+            try { final JSONObject k = new JSONObject(get("/api/kid/" + kidId)); kid = k; runOnUiThread(() -> safe(this::showHome)); }
             catch (Exception e) { runOnUiThread(() -> toast("تعذّر تحميل بيانات الولد")); }
         }).start();
     }
+    /** يعرض أي استثناء على الشاشة بدل ابتلاعه (يُقرأ في الاختبار الآلي). */
+    private void safe(Runnable r) { try { r.run(); } catch (Throwable t) { android.util.Log.e("LABN", "screen failed", t); java.io.StringWriter w = new java.io.StringWriter(); t.printStackTrace(new java.io.PrintWriter(w)); TextView e = new TextView(this); e.setText("ERR " + w.toString().substring(0, Math.min(900, w.toString().length()))); e.setTextSize(11); e.setTextColor(Ds.BAD); setScreen(e, 9); } }
     private boolean en() { return kid != null && "en".equals(kid.optString("lang")); }
     private JSONArray items() { try { return (en() ? contentEn : content).getJSONObject("kids").getJSONArray(kid.optString("track", "a")); } catch (Exception e) { return new JSONArray(); } }
     private Set<String> doneSet() { Set<String> s = new HashSet<>(); JSONArray d = kid.optJSONArray("done"); if (d != null) for (int i = 0; i < d.length(); i++) s.add(d.optString(i)); return s; }

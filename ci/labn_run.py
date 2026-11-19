@@ -6,7 +6,8 @@ C = json.load(open('apps/talaqa-server/site/content.json')); ITEMS = [i for t in
 WAV = json.load(open('ci/labn_audio/manifest.json'))
 def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout
 def dump():
-    sh('adb', 'shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = sh('adb', 'exec-out', 'cat', '/sdcard/u.xml')
+    sh('adb', 'shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = sh('adb', 'exec-out', 'cat', '/sdcard/u.xml'); global NDUMP; NDUMP = globals().get('NDUMP', 0) + 1
+    if NDUMP in (4, 8, 12): open(f'{OUT}/ui{NDUMP}.xml', 'w').write(x)
     try: root = ET.fromstring(x[x.index('<'):])
     except Exception: return []
     out = []
