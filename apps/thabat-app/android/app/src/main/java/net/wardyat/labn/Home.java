@@ -32,7 +32,23 @@ public class Home extends Activity {
         host = new FrameLayout(this); host.setBackgroundColor(Ds.BG); setContentView(host); if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 6);
         host.setOnApplyWindowInsetsListener((v, ins) -> { v.setPadding(dp(16), ins.getSystemWindowInsetTop() + dp(10), dp(16), ins.getSystemWindowInsetBottom() + dp(10)); return ins; });
         try { content = new JSONObject(asset("content.json")); contentEn = new JSONObject(asset("content_en.json")); } catch (Exception e) { toast("المحتوى المضمّن تالف"); }
-        showChooser();
+        String tok = getIntent().getStringExtra("tok");
+        if (tok != null) { embedded = true; setResult(RESULT_OK); openToken(tok); } else showChooser();
+    }
+    private boolean embedded = false;
+    /** من ثبات: رابط رمز الولد (…/?t=…) يُحوَّل إلى ملف الولد في طلاقة دون شاشة اختيار. */
+    private void openToken(final String url) {
+        TextView load = Ds.label(this, "…جارٍ التحميل", true); load.setGravity(Gravity.CENTER); setScreen(load, 9);
+        new Thread(() -> {
+            try {
+                java.net.URL u = new java.net.URL(url); BASE = u.getProtocol() + "://" + u.getAuthority();
+                HttpURLConnection c = (HttpURLConnection) u.openConnection(); c.setInstanceFollowRedirects(false); c.setConnectTimeout(8000); c.setReadTimeout(12000);
+                String loc = c.getHeaderField("Location"); int code = c.getResponseCode();
+                if (loc == null || !loc.contains("/k/")) throw new Exception("http " + code);
+                kidId = loc.substring(loc.indexOf("/k/") + 3).split("[?#]")[0];
+                runOnUiThread(this::loadKid);
+            } catch (Exception e) { runOnUiThread(() -> { toast("تعذّر فتح انطلاقة، حاول مرة أخرى"); finish(); }); }
+        }).start();
     }
     private String asset(String n) throws Exception { InputStream in = getAssets().open(n); byte[] b = new byte[in.available()]; in.read(b); in.close(); return new String(b, "UTF-8"); }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
@@ -45,6 +61,7 @@ public class Home extends Activity {
 
     // ── 1) اختيار الولد ──
     private void showChooser() {
+        if (embedded) { finish(); return; }
         LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL); col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         TextView t = Ds.title(this, "انطلاقة"); t.setTextSize(46); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(40), 0, 0); col.addView(t);
         TextView s = Ds.label(this, "مَنِ الَّذِي سَيَقْرَأُ الْيَوْمَ؟", true); s.setTextSize(20); s.setGravity(Gravity.CENTER); s.setPadding(0, dp(6), 0, dp(24)); col.addView(s);
