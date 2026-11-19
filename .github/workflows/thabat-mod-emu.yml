@@ -1,0 +1,105 @@
+name: ثبات — اختبار دمج انطلاقة والتلاوة على المحاكي
+
+# يبني وحدة labn (debug) ويشغّلها على محاكي بميكروفون افتراضي مع خادم انطلاقة محلي، ويمرّر الدورة كاملة بصوت القطع. لا أسرار.
+on:
+  workflow_dispatch:
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.10.2 }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: أدوات الصوت
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio pulseaudio-utils ffmpeg
+      - name: خادم انطلاقة محلي + ولد تجريبي
+        run: |
+          mkdir -p /tmp/tqdata
+          (cd apps/talaqa-server && THABAT_HABIT_SECRET=t THABAT_URL=http://127.0.0.1:4555 DATA_DIR=/tmp/tqdata PORT=3000 nohup node server/server.js > /tmp/tq-server.log 2>&1 &)
+          for i in $(seq 1 20); do curl -s localhost:3000/api/kids >/dev/null && break; sleep 1; done
+          PAR=$(cut -d/ -f3 /tmp/tqdata/PARENT_LINK.txt | tr -d '\n')
+          KID=$(curl -s -XPOST localhost:3000/api/p/$PAR/kids -H 'content-type: application/json' -d '{"name":"اختبار","age":9}' | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")
+          curl -s -XPUT localhost:3000/api/p/$PAR/kid/$KID -H 'content-type: application/json' -d '{"level":2}' >/dev/null
+          echo "$KID" > ci/kid.txt; echo "KID=$KID"; curl -s localhost:3000/api/kids
+      - name: خادم ثبات وهمي (يسجّل ما يصله)
+        run: |
+          mkdir -p ci/out; (nohup python3 ci/mock_thabat.py > /tmp/mock.out 2>&1 &); sleep 1
+      - name: صوت القطع
+        run: python3 ci/labn_audio.py ci/labn_audio
+      - name: بيانات المصحف وخطوطه TTF (لثبات)
+        run: |
+          pip3 install --quiet fonttools brotli
+          A=apps/thabat-app/android/app/src/main/assets
+          mkdir -p $A/qp $A/qd $A/qf
+          cp apps/thabat-server/site/data/pages/p*.json $A/qp/
+          for f in words plan_ab2 chapters; do cp apps/thabat-server/site/data/$f.json $A/qd/; done
+          python3 - <<'PY'
+          import glob, os
+          from fontTools.ttLib import TTFont
+          out = 'apps/thabat-app/android/app/src/main/assets/qf'
+          for p in sorted(glob.glob('apps/thabat-server/site/fonts/p*.woff2')):
+              f = TTFont(p); f.flavor = None
+              for t in ('GPOS', 'GSUB', 'GDEF', 'DSIG', 'kern', 'hdmx', 'LTSH', 'VDMX', 'fpgm', 'prep', 'cvt ', 'gasp', 'meta', 'STAT', 'morx', 'feat', 'just', 'prop'):
+                  if t in f: del f[t]
+              f.save(os.path.join(out, os.path.basename(p).replace('.woff2', '.ttf')))
+          PY
+      - name: بناء ثبات (debug) مع فتح الأنشطة للاختبار والاتصال المحلي
+        working-directory: apps/thabat-app
+        run: |
+          python3 ../thabat-server/tools/build_www.py www ../thabat-server/site ../kalimati-server/site ../talaqa-server/site
+          npm install --no-audit --no-fund
+          python3 ../../ci/patch_speech_plugin.py
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:exported="false" android:theme="@android:style\/Theme.DeviceDefault.NoActionBar"/android:exported="true" android:theme="@android:style\/Theme.DeviceDefault.NoActionBar"/g' $M
+          sed -i 's/android:allowBackup="true"/android:allowBackup="true" android:usesCleartextTraffic="true"/' $M
+          grep -c 'exported="true"' $M
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../ci/thabat-debug.apk
+      - name: ميكروفون افتراضي (PulseAudio)
+        run: |
+          pulseaudio --start --exit-idle-time=-1 --daemonize || true
+          sleep 2
+          pactl load-module module-null-sink sink_name=vmic sink_properties=device.description=vmic
+          pactl set-default-source vmic.monitor
+      - name: المحاكي
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QEMU_AUDIO_DRV: pa
+          QEMU_PA_SOURCE: vmic.monitor
+          QEMU_PA_SINK: vmic
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio -grpc 8554
+          script: timeout 1000 bash ci/thabat_mod_emu.sh || true
+      - if: always()
+        name: حالة الخادم بعد الاختبار
+        run: |
+          KID=$(cat ci/kid.txt); mkdir -p ci/out
+          curl -s localhost:3000/api/kid/$KID > ci/out/server_kid.json || true
+          python3 - <<'PY' || true
+          import json
+          d = json.load(open('/tmp/tqdata/db.json')); k = d['kids']
+          kid = [v for v in k.values() if v.get('thabat')][0]
+          json.dump({'placed': kid.get('placed'), 'level': kid.get('level'), 'log': kid.get('log')}, open('ci/out/server_log.json', 'w'), ensure_ascii=False)
+          PY
+          tail -n 30 /tmp/tq-server.log > ci/out/server.log || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: thabat-mod-emu
+          path: ci/out/
+          retention-days: 2
