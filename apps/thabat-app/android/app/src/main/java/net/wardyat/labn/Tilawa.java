@@ -25,7 +25,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     private static final String TBASE = "https://thabat.wardyat.net";
     private final Handler h = new Handler(Looper.getMainLooper());
     private MushafView mv; private LiveEngine eng; private JSONObject words, plan, waqf; private JSONArray chapters;
-    private int tbNext = 0; private String tbKid, tbSess, tbOrigin; private boolean tbDone = false;
+    private int tbNext = 0; private String tbKid, tbSess, tbOrigin;
     private int page = 604; private final List<MushafView.W> E = new ArrayList<>(); private String[] R = new String[0]; private int[] st = new int[0];
     private final Track.Flow flow = new Track.Flow(); private boolean done = false, listening = false, frameOn = false; private int cur = 0;
     private LinearLayout topBar, botBar; private TextView say; private android.media.MediaPlayer mp; private FrameLayout root; private int tokP = 0;
@@ -179,7 +179,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
                     });
                 } catch (Exception e3) { android.util.Log.d("LABN", "sheikh net " + e3); h.post(() -> { android.widget.Toast.makeText(this, "تعذّر تحميل صوت الشيخ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); }); }
             }).start();
-            h.postDelayed(() -> { if (my == tokP && mp == null) eng.mute(false); }, 15000);
+            h.postDelayed(() -> { if (my == tokP) { try { if (mp != null) mp.release(); } catch (Exception ignored) {} mp = null; eng.mute(false); mv.setPlay(null, 0, 0); } }, 20000);
         } catch (Exception e) { android.util.Log.d("LABN", "sheikh exc " + e); android.widget.Toast.makeText(this, "تعذّر تشغيل صوت الشيخ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); }
     }
     @Override protected void onDestroy() { listening = false; try { eng.stop(); } catch (Exception ignored) {} if (mp != null) { try { mp.release(); } catch (Exception ignored) {} } super.onDestroy(); }

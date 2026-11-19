@@ -261,7 +261,7 @@ public class Main extends Activity {
     private void go(int m) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1); return; }
         stopAll(false);
-        mode = m; on = true; sessions = errors = results = 0; deadTotal = maxGap = 0; errCodes.setLength(0); log.setLength(0); t0 = System.currentTimeMillis(); endAt = t0; finals.clear(); partial = ""; tl.setLength(0); pcmAll.reset();
+        mode = m; on = true; stuckMute = stuckSpell = 0; h.removeCallbacks(guard); h.postDelayed(guard, 1000); sessions = errors = results = 0; deadTotal = maxGap = 0; errCodes.setLength(0); log.setLength(0); t0 = System.currentTimeMillis(); endAt = t0; finals.clear(); partial = ""; tl.setLength(0); pcmAll.reset();
         if (m == 3 && !(Build.VERSION.SDK_INT >= 33 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))) { lg("on-device غير متاح"); on = false; stat.setText("نمط 3 غير متاح على هذا الجهاز"); return; }
         paused = false; spellBox.setVisibility(View.GONE); st = new int[0]; spelled.clear(); spellTok++; credits = 2; greenCount = 0; java.util.Arrays.fill(greenSeen, false); java.util.Arrays.fill(errAt, 0);
         if (m == 2 && Build.VERSION.SDK_INT < 33) { lg("segmented يحتاج 13+"); on = false; stat.setText("نمط 2 يحتاج أندرويد 13"); return; }
@@ -384,6 +384,15 @@ public class Main extends Activity {
 
     /** المرحلة 3: تهجئة بأصوات ElevenLabs المخزّنة (مقاطع ثم الكلمة). تبدأ تلقائياً عند أول خطأ مؤكد، قابلة للتخطي. */
     private TextView credv; private int credits = 2, greenCount = 0; private final boolean[] greenSeen = new boolean[128];
+    private void hint(String msg) { android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show(); }
+    /** حارس: لا يبقى الميكروفون مكتوماً ولا تبقى التهجئة معلّقة إن تعثّر مقطع صوتي. */
+    private int stuckMute = 0, stuckSpell = 0;
+    private final Runnable guard = new Runnable() { public void run() {
+        if (!on) return;
+        if (muted && spellFor < 0) { if (++stuckMute >= 4) { muted = false; stuckMute = 0; lg("حارس: فكّ الكتم"); } } else stuckMute = 0;
+        if (spellFor >= 0) { if (++stuckSpell >= 30) { stuckSpell = 0; lg("حارس: إنهاء تهجئة معلّقة"); endSpell(); muted = false; } } else stuckSpell = 0;
+        h.postDelayed(this, 1000);
+    } };
     private void note(String msg) { spell.setText(msg); spellBox.setVisibility(View.VISIBLE); final int t = spellTok; h.postDelayed(() -> { if (spellFor < 0 && t == spellTok) spellBox.setVisibility(View.GONE); }, 1800); }
     /** رصيد الاستماع: كل 3 كلمات جديدة صحيحة = استماع واحد. الكلمات غير المحاوَلة مقفلة. */
     private void credits() {
@@ -415,8 +424,8 @@ public class Main extends Activity {
     private void spell(int k, boolean manual) {
         if (mode != 6) return;
         if (manual) {
-            if (k >= st.length || st[k] == 0) { note("🔒 اقرأ هذه الكلمة أولاً ثم المسها"); return; }
-            if (credits <= 0) { note("اقرأ " + (3 - greenCount % 3) + " كلمات صحيحة لتسمع من جديد"); return; }
+            if (k >= st.length || st[k] == 0) { hint("🔒 اقرأ هذه الكلمة أولاً ثم المسها"); return; }
+            if (credits <= 0) { hint("اقرأ " + (3 - greenCount % 3) + " كلمات صحيحة لتسمع من جديد"); return; }
             credits--; credits(); if (spellFor >= 0) endSpell();
         } else if (!on || spellFor >= 0 || k >= st.length || st[k] < 2) return;
         final int stk = k < st.length ? st[k] : 0;
