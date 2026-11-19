@@ -368,14 +368,21 @@ public class Main extends Activity {
         cur = c; return st;
     }
 
+    private int lastCur = 0; private long jumpUntil = 0;
     private SpannableStringBuilder readingSpan(String heard) {
-        st = align(); String[] w = DISP.split(" "); SpannableStringBuilder sb = new SpannableStringBuilder();
+        st = align();
+        if (cur != lastCur) { if (cur > lastCur + 1 || cur < lastCur) { jumpUntil = System.currentTimeMillis() + 1100; h.postDelayed(() -> { if (on && !paused) draw(); }, 1150); } lastCur = cur; } String[] w = DISP.split(" "); SpannableStringBuilder sb = new SpannableStringBuilder();
         for (int k = 0; k < w.length; k++) {
             final int kk = k; int a = sb.length(); sb.append(w[k]);
             final int col = k >= st.length ? INK : (st[k] == 1 ? OK : st[k] == 2 ? DOUBT : st[k] == 3 ? BAD : INK);
             sb.setSpan(new ClickableSpan() { public void onClick(View v) { spell(kk, true); } public void updateDrawState(TextPaint t) { t.setColor(col); t.setUnderlineText(false); } }, a, sb.length(), 0);
             if (k < st.length && (st[k] == 2 || st[k] == 3)) sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a, sb.length(), 0);
-            if (k == cur && on) { sb.setSpan(new UnderlineSpan(), a, sb.length(), 0); sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a, sb.length(), 0); }
+            if (k == cur && on) {
+                boolean jmp = System.currentTimeMillis() < jumpUntil;
+                sb.setSpan(new android.text.style.BackgroundColorSpan(Color.parseColor(jmp ? "#FFC85A" : "#FFE9B8")), a, sb.length(), 0);
+                sb.setSpan(new UnderlineSpan(), a, sb.length(), 0); sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), a, sb.length(), 0);
+                if (jmp) sb.setSpan(new android.text.style.RelativeSizeSpan(1.12f), a, sb.length(), 0);
+            }
             sb.append("  ");
         }
         // النص المسموع لا يُعرض هنا: شريط الأخبار يكفي

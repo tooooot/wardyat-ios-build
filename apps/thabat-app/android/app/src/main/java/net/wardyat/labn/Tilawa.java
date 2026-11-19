@@ -26,6 +26,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     private final Handler h = new Handler(Looper.getMainLooper());
     private MushafView mv; private LiveEngine eng; private JSONObject words, plan, waqf; private JSONArray chapters;
     private int tbNext = 0; private String tbKid, tbSess, tbOrigin;
+    private int prevCur = 0;
     private int page = 604; private final List<MushafView.W> E = new ArrayList<>(); private String[] R = new String[0]; private int[] st = new int[0];
     private final Track.Flow flow = new Track.Flow(); private boolean done = false, listening = false, frameOn = false; private int cur = 0;
     private LinearLayout topBar, botBar; private TextView say; private android.media.MediaPlayer mp; private FrameLayout root; private int tokP = 0;
@@ -100,6 +101,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     @Override public void onText(String t, int fc) {
         if (done) return;
         String[] hh = Main.norm(t); Track.Res r = Track.align(R, hh, fc); st = r.st; cur = r.cur; for (int i = 0; i < st.length; i++) if (st[i] == 3) st[i] = 2;   // القرآن: لا حمرة تلقائية، الشك فقط (الأحمر ينتظر قرار المالك)
+        mv.setCur(cur < R.length ? cur : R.length - 1, cur > prevCur + 1 || cur < prevCur); prevCur = cur;
         mv.setState(st);
         int g = 0, y = 0, rd = 0; for (int v : st) { if (v == 1) g++; else if (v == 2) y++; else if (v == 3) rd++; }
         android.util.Log.d("LABN", "tilawa cur=" + cur + "/" + R.length + " G" + g + "Y" + y + "R" + rd);

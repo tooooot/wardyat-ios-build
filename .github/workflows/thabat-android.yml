@@ -46,6 +46,7 @@ jobs:
           sed -i '1a window.NOLIVE = 1;' www/bundle.js
           grep -c NOLIVE www/bundle.js
       - name: بيانات المصحف (صفحات وكلمات وتوقيت الشيخ) وخطوط الصفحات TTF
+        working-directory: ${{ github.workspace }}
         run: |
           pip3 install --quiet fonttools brotli
           A=apps/thabat-app/android/app/src/main/assets
