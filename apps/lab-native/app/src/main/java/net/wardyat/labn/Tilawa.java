@@ -119,7 +119,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     // ── لمس كلمة: يسمعها من الشيخ؛ ضغطة طويلة: الآية كلها ──
     private void onTapWord(MushafView.W w, boolean longPress) {
         try {
-            String[] kv = w.key.split(":"); String ay = String.format("%03d%03d", Integer.parseInt(kv[0]), Integer.parseInt(kv[1])); JSONObject o = plan.optJSONObject(ay); if (o == null) { android.widget.Toast.makeText(this, "لا صوت لهذه الآية " + ay, android.widget.Toast.LENGTH_SHORT).show(); return; }
+            String[] kv = w.key.split(":"); String ay = String.format(java.util.Locale.US, "%03d%03d", Integer.parseInt(kv[0]), Integer.parseInt(kv[1])); JSONObject o = plan.optJSONObject(ay); if (o == null) { android.widget.Toast.makeText(this, "لا صوت لهذه الآية " + ay, android.widget.Toast.LENGTH_SHORT).show(); return; }
             JSONArray fs = o.optJSONArray("fs"); if (fs == null || fs.length() == 0) { android.widget.Toast.makeText(this, "لا توقيت للآية " + ay, android.widget.Toast.LENGTH_SHORT).show(); return; } double s0, e0;
             if (longPress) { s0 = fs.getJSONArray(0).getDouble(1); e0 = fs.getJSONArray(fs.length() - 1).getDouble(2); }
             else { JSONArray f = null; for (int i = 0; i < fs.length(); i++) if (fs.getJSONArray(i).getInt(0) == w.idx - 1) f = fs.getJSONArray(i); if (f == null) { s0 = fs.getJSONArray(0).getDouble(1); e0 = fs.getJSONArray(fs.length() - 1).getDouble(2); } else { s0 = f.getDouble(1); e0 = f.getDouble(2); } }
