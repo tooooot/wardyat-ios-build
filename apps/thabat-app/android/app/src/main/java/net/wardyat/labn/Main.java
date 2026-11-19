@@ -201,8 +201,10 @@ public class Main extends Activity {
         }).start();
     }
     /** تنتهي القراءة: نحوّل حالات الكلمات إلى رموز انطلاقة (0 صحيحة، 1 بدّلها، 2 تخطّاها، +4 تردّد) ونعيدها لشاشة التدفق. */
+    private boolean readyToFinish() { int n = REF.split(" ").length, res = 0; for (int k = 0; k < n && k < st.length; k++) if (st[k] != 0) res++; return res >= Math.ceil(n * 0.7); }
     private void doneRead() {
         if (!custom || isFinishing()) return;
+        if (!readyToFinish()) { hint("اقْرَأِ الْقِطْعَةَ أَوَّلًا ثُمَّ اضْغَطْ انْتَهَيْت"); return; }
         long secs = Math.max(1, (System.currentTimeMillis() - t0) / 1000); int n = REF.split(" ").length; int[] w = new int[n];
         for (int k = 0; k < n; k++) { int v = k < st.length ? st[k] : 0; w[k] = v == 1 ? 0 : v == 3 ? 1 : v == 2 ? 4 : 2; }
         on = false; stopAll(false);
