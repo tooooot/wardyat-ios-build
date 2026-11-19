@@ -133,7 +133,7 @@ public final class Ds {
     public static LinearLayout topBar(Context c, Icon lead, View.OnClickListener onLead, LinearLayout steps, View trailing) {
         LinearLayout top = new LinearLayout(c); top.setOrientation(LinearLayout.HORIZONTAL); top.setGravity(Gravity.CENTER_VERTICAL); top.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         top.addView(iconButton(c, lead, onLead), new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); sp.setMargins(dp(c, 12), 0, dp(c, 12), 0); top.addView(steps != null ? steps : new View(c), sp);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); sp.setMargins(dp(c, 12), 0, dp(c, 12), 0); top.addView(steps != null ? steps : new android.widget.Space(c), sp);   // View عادي بلا خطوات كان يملأ ارتفاع الشاشة كله
         if (trailing != null) top.addView(trailing); else top.addView(new View(c), new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
         return top;
     }
