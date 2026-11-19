@@ -379,7 +379,7 @@ function lesson(u, kind, extra) {
     const N = S.quick ? 1 : Math.max(1, Math.min(10, +S.repeats || 10));   // ولد اختبار المدير (quick): مرة واحدة فقط
     //   // لكل مقطع صوتي: N استماعات متتالية تلقائياً ثم N ترديدات (القارئ يقرأ ثم الطفل)؛ الافتراضي 10، ويضبطه الأب
     const rounds = (w, fs, fe, tag, g, slowFirst) => [
-      ...Array.from({ length: N }, (_, i) => ({ slow: slowFirst && i === 0, listen: true, w, fs, fe, g, lv: 0, tag, n: i + 1, of: N })),
+      ...Array.from({ length: N }, (_, i) => ({ slow: false, listen: true, w, fs, fe, g, lv: 0, tag, n: i + 1, of: N })),
       ...Array.from({ length: N }, (_, i) => ({ slow: false, w, fs, fe, g, lv: lvOf(i, N), tag, n: i + 1, of: N }))];
     if (info.ch) {   // الآية الطويلة: التكرار على كل مقطع (حدوده علامات الوقف) لا على الآية كاملة، ثم ربط بالآية كاملة ثلاث مرات
       const out = []; info.ch.forEach(([w0, w1, fs, fe], c) => out.push(...rounds([w0, w1], fs, fe, `الجزء ${c + 1}/${info.ch.length}`, c, false)));

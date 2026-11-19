@@ -56,7 +56,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v, ins) -> { mv.setPadding(0, 0, 0, 0); FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mv.getLayoutParams(); lp.setMargins(dp(4), ins.getSystemWindowInsetTop() + dp(2), dp(4), ins.getSystemWindowInsetBottom() + dp(2)); mv.setLayoutParams(lp); ((FrameLayout.LayoutParams) topBar.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop(); ((FrameLayout.LayoutParams) botBar.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom(); return ins; });
         root.requestApplyInsets();
-        eng = new LiveEngine(this, this);
+        eng = new LiveEngine(this, this); eng.setBarge(true, () -> { if (pOn) { android.util.Log.d("LABN", "barge-in"); stopSheikh(); } });
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 3);
         loadPage(page); h.postDelayed(() -> { if (!done) startListen(); }, 900);
     }
@@ -136,7 +136,11 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     private void frameNext(long ns) { if (isFinishing()) { frameOn = false; return; } if (R.length > 0) mv.setPointer(flow.step(cur, ns / 1e9)); Choreographer.getInstance().postFrameCallback(frameCb); }
 
     // ── لمس كلمة: يسمعها من الشيخ؛ ضغطة طويلة: الآية كلها ──
+    private String pKey; private int pA, pB; private boolean pOn = false;
+    /** مقاطعة الشيخ: لمسة على المقطع الجاري تُسكته فوراً. */
+    private void stopSheikh() { tokP++; try { if (mp != null) mp.release(); } catch (Exception ignored) {} mp = null; eng.mute(false); mv.setPlay(null, 0, 0); pOn = false; android.util.Log.d("LABN", "sheikh stop"); }
     private void onTapWord(MushafView.W w, boolean longPress) {
+        if (pOn && w.key.equals(pKey) && w.idx >= pA && w.idx <= pB) { stopSheikh(); return; }
         try {
             String[] kv = w.key.split(":"); String ay = String.format(java.util.Locale.US, "%03d%03d", Integer.parseInt(kv[0]), Integer.parseInt(kv[1])); JSONObject o = plan.optJSONObject(ay); if (o == null) { android.widget.Toast.makeText(this, "لا صوت لهذه الآية " + ay, android.widget.Toast.LENGTH_SHORT).show(); return; }
             JSONArray fs = o.optJSONArray("fs"); if (fs == null || fs.length() == 0) { android.widget.Toast.makeText(this, "لا توقيت للآية " + ay, android.widget.Toast.LENGTH_SHORT).show(); return; } double s0, e0;
@@ -148,7 +152,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
             }
             if (segA < 1) segA = 1; if (segB > fs.length()) segB = fs.length();
             s0 = fs.getJSONArray(segA - 1).getDouble(1); e0 = fs.getJSONArray(segB - 1).getDouble(2);
-            mv.setPlay(w.key, segA, segB);
+            mv.setPlay(w.key, segA, segB); pKey = w.key; pA = segA; pB = segB; pOn = true;
             final int start = (int) (Math.max(0, s0 - 0.12) * 1000); final long dur = (long) ((e0 - s0 + 0.12) * 1000) + 350; final int my = ++tokP;
             eng.mute(true); if (mp != null) { try { mp.release(); } catch (Exception ignored) {} mp = null; }
             android.util.Log.d("LABN", "sheikh " + ay + (longPress ? " ayah" : " word " + w.idx));
@@ -173,7 +177,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
                             final boolean[] started = {false};
                             m.setOnPreparedListener(mm -> { android.util.Log.d("LABN", "sheikh prepared dur=" + mm.getDuration());
                                 final Runnable go = () -> { if (started[0] || my != tokP) return; started[0] = true; try { mm.start(); } catch (Exception ignored) {} android.util.Log.d("LABN", "sheikh start");
-                                    h.postDelayed(() -> { if (my == tokP) { try { mm.release(); } catch (Exception ignored) {} if (mp == mm) mp = null; eng.mute(false); mv.setPlay(null, 0, 0); } }, dur + 300); };
+                                    h.postDelayed(() -> { if (my == tokP) { try { mm.release(); } catch (Exception ignored) {} if (mp == mm) mp = null; eng.mute(false); mv.setPlay(null, 0, 0); pOn = false; } }, dur + 300); };
                                 mm.setOnSeekCompleteListener(x -> go.run()); mm.seekTo(start); h.postDelayed(go, 900); });
                             h.postDelayed(() -> { if (my == tokP && !started[0]) { android.widget.Toast.makeText(this, "الصوت لم يبدأ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); } }, 4000);
                             m.prepareAsync();
@@ -181,7 +185,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
                     });
                 } catch (Exception e3) { android.util.Log.d("LABN", "sheikh net " + e3); h.post(() -> { android.widget.Toast.makeText(this, "تعذّر تحميل صوت الشيخ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); }); }
             }).start();
-            h.postDelayed(() -> { if (my == tokP) { try { if (mp != null) mp.release(); } catch (Exception ignored) {} mp = null; eng.mute(false); mv.setPlay(null, 0, 0); } }, 20000);
+            h.postDelayed(() -> { if (my == tokP) { try { if (mp != null) mp.release(); } catch (Exception ignored) {} mp = null; eng.mute(false); mv.setPlay(null, 0, 0); pOn = false; } }, 20000);
         } catch (Exception e) { android.util.Log.d("LABN", "sheikh exc " + e); android.widget.Toast.makeText(this, "تعذّر تشغيل صوت الشيخ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); }
     }
     @Override protected void onDestroy() { listening = false; try { eng.stop(); } catch (Exception ignored) {} if (mp != null) { try { mp.release(); } catch (Exception ignored) {} } super.onDestroy(); }

@@ -53,7 +53,11 @@ public class LiveEngine {
         if (s != null) h.post(() -> { try { s.cancel(); } catch (Exception ignored) {} try { s.destroy(); } catch (Exception ignored) {} });
         if (was) lg("إيقاف");
     }
-    public void mute(boolean m) { muted = m; }
+    public void mute(boolean m) { if (m && !muted) { mutedSince = System.currentTimeMillis(); leakBase = 0; hot = 0; } muted = m; }
+    // مقاطعة صوتية: أثناء كتم الميكروفون لتشغيل مقطع نرصد ارتفاع صوت القارئ فوق تسرّب السماعة، فنفكّ الكتم ونعيد آخر لحظات صوته إلى المتعرّف.
+    private volatile boolean bargeOn = false; private volatile Runnable bargeCb; private volatile long mutedSince = 0; private double leakBase = 0; private int hot = 0;
+    private final java.util.ArrayDeque<byte[]> ring = new java.util.ArrayDeque<>();
+    public void setBarge(boolean on, Runnable cb) { bargeOn = on; bargeCb = cb; }
 
     private void startMic() {
         q.clear(); micOn = true;
@@ -62,11 +66,20 @@ public class LiveEngine {
             try {
                 int mb = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
                 a = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(mb, 32000) * 2);
+                try { if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) { android.media.audiofx.AcousticEchoCanceler e1 = android.media.audiofx.AcousticEchoCanceler.create(a.getAudioSessionId()); if (e1 != null) e1.setEnabled(true); } if (android.media.audiofx.NoiseSuppressor.isAvailable()) { android.media.audiofx.NoiseSuppressor n1 = android.media.audiofx.NoiseSuppressor.create(a.getAudioSessionId()); if (n1 != null) n1.setEnabled(true); } } catch (Throwable ignored) {}
                 a.startRecording(); short[] buf = new short[1600];
                 while (micOn) {
                     int n = a.read(buf, 0, buf.length); if (n <= 0) continue;
-                    byte[] b = new byte[n * 2];
-                    if (!muted) for (int k = 0; k < n; k++) { b[2 * k] = (byte) (buf[k] & 0xff); b[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); }
+                    byte[] b = new byte[n * 2], raw = new byte[n * 2];
+                    for (int k = 0; k < n; k++) { raw[2 * k] = (byte) (buf[k] & 0xff); raw[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); }
+                    if (muted && bargeOn) {
+                        double sum = 0; for (int k = 0; k < n; k++) sum += (double) buf[k] * buf[k]; double rms = Math.sqrt(sum / n);
+                        ring.addLast(raw); while (ring.size() > 3) ring.pollFirst();
+                        if (System.currentTimeMillis() - mutedSince < 700) leakBase = Math.max(leakBase, rms);
+                        else { leakBase = leakBase * 0.98 + rms * 0.02 * 0 + Math.max(0, 0); if (rms > Math.max(1400, leakBase * 2.0)) hot++; else hot = 0; }
+                        if (hot >= 2) { hot = 0; muted = false; for (byte[] r : ring) q.offer(r); ring.clear(); final Runnable bc = bargeCb; lg("مقاطعة صوتية rms=" + (int) rms); if (bc != null) h.post(bc); continue; }
+                    } else ring.clear();
+                    if (!muted) b = raw;
                     q.offer(b);
                 }
             } catch (Throwable e) { final String m = "mic:" + e.getClass().getSimpleName(); h.post(() -> cb.onError(m)); }
