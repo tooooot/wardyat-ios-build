@@ -50,7 +50,7 @@ while time.time() - t0 < 900 and results < 2:
                 if not injected.get('tapdone'):
                     injected['tapdone'] = 1
                     big = max(nodes, key=lambda n: len(n[0]))[1]
-                    time.sleep(7); sh('adb', 'shell', 'input', 'tap', str(big[2] - 90), str(big[1] + 70)); ev('tap', what='first-word'); time.sleep(3); shot('after-tap')
+                    time.sleep(7); sh('adb', 'shell', 'input', 'tap', str(big[2] - 90), str(big[1] + 70)); ev('tap', what='first-word'); time.sleep(0.35); shot('sheet-a'); time.sleep(0.25); shot('sheet-b'); time.sleep(2.5); shot('after-tap')
         if time.time() - stage_since > 100: tap(find(nodes, 'انْتَهَيْت')); ev('tap', what='finish-timeout'); time.sleep(2)
         time.sleep(2); continue
     if find(nodes, 'هَيَّا') and any('قِرَاءَتُكَ الْأُولَى' in t for t in texts): shot('flash'); tap(find(nodes, 'هَيَّا')); ev('tap', what='flash-next'); time.sleep(2); continue
