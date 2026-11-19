@@ -1,0 +1,78 @@
+name: انطلاقة الأصلية — اختبار على محاكي أندرويد
+
+# يبني وحدة labn (debug) ويشغّلها على محاكي بميكروفون افتراضي مع خادم انطلاقة محلي، ويمرّر الدورة كاملة بصوت القطع. لا أسرار.
+on:
+  workflow_dispatch:
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.10.2 }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: أدوات الصوت
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio pulseaudio-utils ffmpeg
+      - name: خادم انطلاقة محلي + ولد تجريبي
+        run: |
+          mkdir -p /tmp/tqdata
+          (cd apps/talaqa-server && THABAT_HABIT_SECRET=t THABAT_URL=http://127.0.0.1:4555 DATA_DIR=/tmp/tqdata PORT=3000 nohup node server/server.js > /tmp/tq-server.log 2>&1 &)
+          for i in $(seq 1 20); do curl -s localhost:3000/api/kids >/dev/null && break; sleep 1; done
+          PAR=$(cut -d/ -f3 /tmp/tqdata/PARENT_LINK.txt | tr -d '\n')
+          KID=$(curl -s -XPOST localhost:3000/api/p/$PAR/kids -H 'content-type: application/json' -d '{"name":"اختبار","age":9}' | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")
+          curl -s -XPUT localhost:3000/api/p/$PAR/kid/$KID -H 'content-type: application/json' -d '{"level":2}' >/dev/null
+          echo "$KID" > ci/kid.txt; echo "KID=$KID"; curl -s localhost:3000/api/kids
+      - name: صوت القطع
+        run: python3 ci/labn_audio.py ci/labn_audio
+      - name: بناء labn (debug، يسمح بالاتصال المحلي)
+        working-directory: apps/lab-native
+        run: |
+          sed -i 's/android:supportsRtl="true"/android:supportsRtl="true" android:usesCleartextTraffic="true"/' app/src/main/AndroidManifest.xml
+          gradle :app:assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../ci/labn-debug.apk
+      - name: ميكروفون افتراضي (PulseAudio)
+        run: |
+          pulseaudio --start --exit-idle-time=-1 --daemonize || true
+          sleep 2
+          pactl load-module module-null-sink sink_name=vmic sink_properties=device.description=vmic
+          pactl set-default-source vmic.monitor
+      - name: المحاكي
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QEMU_AUDIO_DRV: pa
+          QEMU_PA_SOURCE: vmic.monitor
+          QEMU_PA_SINK: vmic
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio -grpc 8554
+          script: timeout 1000 bash ci/labn_emu.sh || true
+      - if: always()
+        name: حالة الخادم بعد الاختبار
+        run: |
+          KID=$(cat ci/kid.txt); mkdir -p ci/out
+          curl -s localhost:3000/api/kid/$KID > ci/out/server_kid.json || true
+          python3 - <<'PY' || true
+          import json
+          d = json.load(open('/tmp/tqdata/db.json')); k = d['kids']
+          kid = [v for v in k.values() if v.get('name') == 'اختبار'][0]
+          json.dump({'placed': kid.get('placed'), 'level': kid.get('level'), 'log': kid.get('log')}, open('ci/out/server_log.json', 'w'), ensure_ascii=False)
+          PY
+          tail -n 30 /tmp/tq-server.log > ci/out/server.log || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: labn-emu
+          path: ci/out/
+          retention-days: 2

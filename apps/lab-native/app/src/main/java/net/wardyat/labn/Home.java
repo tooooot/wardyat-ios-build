@@ -20,7 +20,7 @@ import java.util.Set;
 
 /** شاشات انطلاقة الأصلية (الجزء 1): اختيار الولد، الرئيسية، اختيار القطعة. تقرأ من خادم انطلاقة نفسه ومن المحتوى المضمّن. */
 public class Home extends Activity {
-    private static final String BASE = "https://talaqa.wardyat.net";
+    private static String BASE = "https://talaqa.wardyat.net";
     private FrameLayout host; private JSONObject kid, content, contentEn; private String kidId; private int screen = 0;
     private int dp(float v) { return Ds.dp(this, v); }
     private static final String[] AR_DIG = {"٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"};
@@ -28,6 +28,7 @@ public class Home extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); Ds.init(this);
+        if (getIntent().getStringExtra("base") != null) BASE = getIntent().getStringExtra("base");   // للاختبار الآلي على خادم محلي
         host = new FrameLayout(this); host.setBackgroundColor(Ds.BG); setContentView(host); if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 6);
         host.setOnApplyWindowInsetsListener((v, ins) -> { v.setPadding(dp(16), ins.getSystemWindowInsetTop() + dp(10), dp(16), ins.getSystemWindowInsetBottom() + dp(10)); return ins; });
         try { content = new JSONObject(asset("content.json")); contentEn = new JSONObject(asset("content_en.json")); } catch (Exception e) { toast("المحتوى المضمّن تالف"); }
