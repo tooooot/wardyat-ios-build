@@ -96,6 +96,7 @@ public class MushafView extends View {
             }
             for (int i = 0; i < n; i++) {
                 W w = l.ws.get(i); int s = w.e >= 0 && w.e < st.length ? st[w.e] : 0; int col = Color.parseColor("#1c1a14");
+                if (playKey != null && !w.marker && playKey.equals(w.key) && w.idx >= playA && w.idx <= playB) { Paint pg = new Paint(Paint.ANTI_ALIAS_FLAG); pg.setColor(Color.argb(70, 46, 158, 91)); cv.drawRoundRect(new RectF(w.x0 - fs * 0.05f, y0 + rowH * 0.1f, w.x1 + fs * 0.05f, y0 + rowH * 0.9f), 10, 10, pg); }
                 if (s == 3) col = Ds.BAD; else if (s == 2) col = Color.parseColor("#8d6a2a");
                 wp.setColor(col); wp.setFakeBoldText(s == 3); cv.drawText(w.glyph, w.x0, base, wp); wp.setFakeBoldText(false);
                 if (s == 2) { Paint u = new Paint(Paint.ANTI_ALIAS_FLAG); u.setColor(Color.parseColor("#d9822b")); u.setStrokeWidth(3); u.setPathEffect(new DashPathEffect(new float[]{4, 5}, 0)); cv.drawLine(w.x0 + 4, base + fs * 0.32f, w.x1 - 4, base + fs * 0.32f, u); }
@@ -106,6 +107,8 @@ public class MushafView extends View {
         cv.drawRoundRect(new RectF(VW / 2f - pw / 2, cy - fs * 0.45f, VW / 2f + pw / 2, cy + fs * 0.45f), 40, 40, pill); tp.setColor(Color.parseColor("#7a5a12")); cv.drawText(pageNo, VW / 2f, cy + fs * 0.2f, tp);
     }
 
+    private String playKey; private int playA, playB;
+    public void setPlay(String key, int a, int b) { playKey = key; playA = a; playB = b; invalidate(); }
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (e.getAction() == MotionEvent.ACTION_DOWN) { downAt = System.currentTimeMillis(); dx = e.getX(); dy = e.getY(); return true; }
         if (e.getAction() == MotionEvent.ACTION_UP && tap != null) {
