@@ -111,7 +111,8 @@ public class MushafView extends View {
         if (e.getAction() == MotionEvent.ACTION_UP && tap != null) {
             if (Math.abs(e.getX() - dx) > 30 || Math.abs(e.getY() - dy) > 30) return true;
             boolean lng = System.currentTimeMillis() - downAt > 450; int row = (int) Math.floor((e.getY() - top) / rowH) + 1;
-            for (Ln l : lines) if (l.row == row) for (W w : l.ws) if (!w.marker && e.getX() >= w.x0 - fs * 0.15f && e.getX() <= w.x1 + fs * 0.15f) { tap.word(w, lng); return true; }
+            W best = null; float bd = 1e9f; for (Ln l : lines) if (l.row == row) for (W w : l.ws) if (!w.marker) { float c = (w.x0 + w.x1) / 2f, d = e.getX() >= w.x0 && e.getX() <= w.x1 ? 0 : Math.min(Math.abs(e.getX() - w.x0), Math.abs(e.getX() - w.x1)); if (d < bd) { bd = d; best = w; } }
+            if (best != null && bd < fs * 0.9f) { android.util.Log.d("LABN", "tap " + best.key + " #" + best.idx + (lng ? " long" : "")); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); tap.word(best, lng); }
         }
         return true;
     }

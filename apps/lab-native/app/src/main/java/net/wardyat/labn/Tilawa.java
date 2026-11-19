@@ -122,13 +122,15 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
             String[] kv = w.key.split(":"); String ay = String.format("%03d%03d", Integer.parseInt(kv[0]), Integer.parseInt(kv[1])); JSONObject o = plan.optJSONObject(ay); if (o == null) return;
             JSONArray fs = o.optJSONArray("fs"); if (fs == null || fs.length() == 0) return; double s0, e0;
             if (longPress) { s0 = fs.getJSONArray(0).getDouble(1); e0 = fs.getJSONArray(fs.length() - 1).getDouble(2); }
-            else { JSONArray f = null; for (int i = 0; i < fs.length(); i++) if (fs.getJSONArray(i).getInt(0) == w.idx - 1) f = fs.getJSONArray(i); if (f == null) return; s0 = f.getDouble(1); e0 = f.getDouble(2); }
+            else { JSONArray f = null; for (int i = 0; i < fs.length(); i++) if (fs.getJSONArray(i).getInt(0) == w.idx - 1) f = fs.getJSONArray(i); if (f == null) { s0 = fs.getJSONArray(0).getDouble(1); e0 = fs.getJSONArray(fs.length() - 1).getDouble(2); } else { s0 = f.getDouble(1); e0 = f.getDouble(2); } }
             final int start = (int) (Math.max(0, s0 - 0.05) * 1000); final long dur = (long) ((e0 - s0) * 1000) + 250; final int my = ++tokP;
             eng.mute(true); if (mp != null) { try { mp.release(); } catch (Exception ignored) {} }
-            mp = new android.media.MediaPlayer(); mp.setDataSource(TBASE + "/audio-ab2/" + ay + ".mp3"); mp.setOnPreparedListener(m -> { m.setOnSeekCompleteListener(x -> x.start()); m.seekTo(start); });
+            mp = new android.media.MediaPlayer(); mp.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()); mp.setVolume(1f, 1f);
+            mp.setOnErrorListener((m, what, ex) -> { android.util.Log.d("LABN", "sheikh error " + what + "/" + ex); android.widget.Toast.makeText(this, "تعذّر تشغيل صوت الشيخ (" + what + ")", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); return true; });
+            mp.setDataSource(TBASE + "/audio-ab2/" + ay + ".mp3"); mp.setOnPreparedListener(m -> { android.util.Log.d("LABN", "sheikh prepared"); m.setOnSeekCompleteListener(x -> { android.util.Log.d("LABN", "sheikh start"); x.start(); }); m.seekTo(start); });
             mp.prepareAsync(); android.util.Log.d("LABN", "sheikh " + ay + (longPress ? " ayah" : " word " + w.idx));
             h.postDelayed(() -> { if (my == tokP) { try { if (mp != null) mp.release(); } catch (Exception ignored) {} mp = null; eng.mute(false); } }, dur + 900);
-        } catch (Exception e) { eng.mute(false); }
+        } catch (Exception e) { android.util.Log.d("LABN", "sheikh exc " + e); android.widget.Toast.makeText(this, "تعذّر تشغيل صوت الشيخ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); }
     }
     @Override protected void onDestroy() { listening = false; try { eng.stop(); } catch (Exception ignored) {} if (mp != null) { try { mp.release(); } catch (Exception ignored) {} } super.onDestroy(); }
 }
