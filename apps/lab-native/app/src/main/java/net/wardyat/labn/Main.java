@@ -31,6 +31,7 @@ import java.util.Locale;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.graphics.Typeface;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -56,7 +57,7 @@ public class Main extends Activity {
     private static final String[] PREF = {"دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب", "I went to the store with my brother we wanted to buy sports shoes we found nice shoes at a good price", "قل هو الله أحد الله الصمد لم يلد ولم يولد ولم يكن له كفوا أحد"};
     private static final String[] PDISP = {"دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ", "I went to the store with my brother. We wanted to buy sports shoes. We found nice shoes at a good price.".replace(".", ""), "قُلْ هُوَ اللَّهُ أَحَدٌ اللَّهُ الصَّمَدُ لَمْ يَلِدْ وَلَمْ يُولَدْ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ"};
     private static final String[] PLOC = {"ar-SA", "en-US", "ar-SA"}; private static final String[] PNAME = {"عربي", "English", "قرآن"};
-    private boolean custom = false, finishing = false; private int stepIdx = 0; private LinearLayout btnRow; private int pi = 0; private String REF = PREF[0]; private String DISP = PDISP[0]; private String LOC = "ar-SA";
+    private FrameLayout frame; private boolean custom = false, finishing = false; private int stepIdx = 0; private LinearLayout btnRow; private int pi = 0; private String REF = PREF[0]; private String DISP = PDISP[0]; private String LOC = "ar-SA";
     private static final String REF_OLD = "دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب";
     private static final String DISP_OLD = "دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ";
     private int[] st = new int[0]; private boolean paused = false; private TextToSpeech tts; private TextView spell; private LinearLayout spellBox; private org.json.JSONObject SP, QJ; private android.media.MediaPlayer mp; private int spellTok = 0; private final java.util.Set<Integer> spelled = new java.util.HashSet<>(); private int spellFor = -1;
@@ -92,10 +93,10 @@ public class Main extends Activity {
         now = Ds.ticker(this); now.setText("…");
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)); np.setMargins(0, dp(12), 0, 0); root.addView(now, np);
         // تدخّل التهجئة (هادئ وقابل للتخطي)
-        spellBox = new LinearLayout(this); spellBox.setOrientation(LinearLayout.VERTICAL); spellBox.setBackground(box(ACCSOFT, LINE, 20)); spellBox.setVisibility(View.GONE); spellBox.setPadding(dp(14), dp(10), dp(14), dp(10));
+        spellBox = new Sheet(this); spellBox.setOrientation(LinearLayout.VERTICAL); spellBox.setBackground(Ds.box(this, Ds.CARD, Ds.LINE, 28)); spellBox.setElevation(dp(14)); spellBox.setVisibility(View.GONE); spellBox.setPadding(dp(18), dp(14), dp(18), dp(14));
         spell = new TextView(this); spell.setTextSize(28); spell.setTypeface(NASKHB); spell.setTextColor(INK); spell.setGravity(Gravity.CENTER); spell.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); spellBox.addView(spell);
         TextView skip = btn("تخطّي", v -> endSpell()); skip.setLayoutParams(new LinearLayout.LayoutParams(-1, -2)); spellBox.addView(skip); spellBox.setOnClickListener(v -> endSpell());
-        LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); sbp.setMargins(0, dp(10), 0, 0); root.addView(spellBox, sbp);
+        frame = new FrameLayout(this); // الصفحة المنزلقة تعلو الشاشة فلا تحرّك النص
         try { java.io.InputStream in = getAssets().open("spell.json"); byte[] bb = new byte[in.available()]; in.read(bb); in.close(); SP = new org.json.JSONObject(new String(bb, "UTF-8")); } catch (Exception e) { SP = null; }
         try { java.io.InputStream in2 = getAssets().open("quran.json"); byte[] b2 = new byte[in2.available()]; in2.read(b2); in2.close(); QJ = new org.json.JSONObject(new String(b2, "UTF-8")); } catch (Exception e) { QJ = null; }
         // الأزرار
@@ -104,8 +105,8 @@ public class Main extends Activity {
         root.addView(r2);
         stat = new TextView(this); stat.setTextSize(10); stat.setTextColor(MUTE); stat.setAlpha(0.7f); root.addView(stat);
         logv = new TextView(this); logv.setTextSize(9); logv.setTextColor(MUTE); logv.setAlpha(0.6f); logv.setMaxLines(2); root.addView(logv);
-        root.setOnApplyWindowInsetsListener((v, ins) -> { v.setPadding(dp(16), ins.getSystemWindowInsetTop() + dp(10), dp(16), ins.getSystemWindowInsetBottom() + dp(10)); return ins; });
-        setContentView(root);
+        root.setOnApplyWindowInsetsListener((v, ins) -> { v.setPadding(dp(16), ins.getSystemWindowInsetTop() + dp(10), dp(16), ins.getSystemWindowInsetBottom() + dp(10)); FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM); fp.setMargins(dp(14), 0, dp(14), ins.getSystemWindowInsetBottom() + dp(84)); spellBox.setLayoutParams(fp); return ins; });
+        frame.addView(root, new FrameLayout.LayoutParams(-1, -1)); { FrameLayout.LayoutParams fp0 = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM); fp0.setMargins(dp(14), 0, dp(14), dp(100)); frame.addView(spellBox, fp0); } setContentView(frame);
         root.requestApplyInsets();
         String itxt = getIntent().getStringExtra("item_text");
         if (itxt != null) {   // قطعة من انطلاقة: القراءة بنفس المحرك
@@ -211,6 +212,22 @@ public class Main extends Activity {
         new android.app.AlertDialog.Builder(this).setMessage("تُنْهِي التَّمْرِينَ الآنَ؟ لَنْ يُحْفَظَ شَيْءٌ.").setPositiveButton("نَعَم", (d, x) -> { on = false; stopAll(false); setResult(RESULT_CANCELED); finish(); }).setNegativeButton("لا", null).show();
     }
     @Override public void onBackPressed() { if (custom) quitRead(); else super.onBackPressed(); }
+
+    /** صفحة منزلقة من الأسفل: تظهر وتختفي بحركة فوق الشاشة دون أن تحرّك مكوّنات الصفحة. */
+    private class Sheet extends LinearLayout {
+        private boolean hiding = false;
+        Sheet(android.content.Context c) { super(c); super.setVisibility(View.GONE); }
+        @Override public void setVisibility(int v) {
+            if (v == View.VISIBLE) {
+                hiding = false; animate().cancel();
+                if (getVisibility() != View.VISIBLE) { super.setVisibility(View.VISIBLE); setTranslationY(dp(260)); setAlpha(0f); }
+                animate().translationY(0).alpha(1f).setDuration(240).start();
+            } else if (getVisibility() == View.VISIBLE && !hiding) {
+                hiding = true; animate().cancel();
+                animate().translationY(dp(260)).alpha(0f).setDuration(200).withEndAction(() -> { if (hiding) { hiding = false; Sheet.super.setVisibility(View.GONE); } }).start();
+            } else if (getVisibility() != View.VISIBLE) super.setVisibility(v);
+        }
+    }
     private void pick(int q) { stopAll(false); pi = q; REF = PREF[q]; DISP = PDISP[q]; LOC = PLOC[q]; mode = 6; finals.clear(); partial = ""; st = new int[0]; draw(); lg("قطعة: " + PNAME[q]); }
     private static final int BG = Ds.BG, CARD = Ds.CARD, INK = Ds.INK, MUTE = Ds.MUTE, LINE = Ds.LINE, ACC = Ds.ACC, ACC2 = Ds.ACC2, ACCSOFT = Ds.ACCSOFT, OK = Ds.OK, BAD = Ds.BAD, DOUBT = Ds.DOUBT;
     private Typeface NASKH, NASKHB, READEX, READEX_EN; private View[] stepBars; private LinearLayout stepsRef; private TextView[] chips;
