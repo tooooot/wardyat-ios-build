@@ -119,8 +119,8 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     // ── لمس كلمة: يسمعها من الشيخ؛ ضغطة طويلة: الآية كلها ──
     private void onTapWord(MushafView.W w, boolean longPress) {
         try {
-            String[] kv = w.key.split(":"); String ay = String.format("%03d%03d", Integer.parseInt(kv[0]), Integer.parseInt(kv[1])); JSONObject o = plan.optJSONObject(ay); if (o == null) return;
-            JSONArray fs = o.optJSONArray("fs"); if (fs == null || fs.length() == 0) return; double s0, e0;
+            String[] kv = w.key.split(":"); String ay = String.format("%03d%03d", Integer.parseInt(kv[0]), Integer.parseInt(kv[1])); JSONObject o = plan.optJSONObject(ay); if (o == null) { android.widget.Toast.makeText(this, "لا صوت لهذه الآية " + ay, android.widget.Toast.LENGTH_SHORT).show(); return; }
+            JSONArray fs = o.optJSONArray("fs"); if (fs == null || fs.length() == 0) { android.widget.Toast.makeText(this, "لا توقيت للآية " + ay, android.widget.Toast.LENGTH_SHORT).show(); return; } double s0, e0;
             if (longPress) { s0 = fs.getJSONArray(0).getDouble(1); e0 = fs.getJSONArray(fs.length() - 1).getDouble(2); }
             else { JSONArray f = null; for (int i = 0; i < fs.length(); i++) if (fs.getJSONArray(i).getInt(0) == w.idx - 1) f = fs.getJSONArray(i); if (f == null) { s0 = fs.getJSONArray(0).getDouble(1); e0 = fs.getJSONArray(fs.length() - 1).getDouble(2); } else { s0 = f.getDouble(1); e0 = f.getDouble(2); } }
             final int start = (int) (Math.max(0, s0 - 0.05) * 1000); final long dur = (long) ((e0 - s0) * 1000) + 250; final int my = ++tokP;
@@ -144,8 +144,10 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
                             m.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()); m.setVolume(1f, 1f);
                             m.setOnErrorListener((mm, what, ex) -> { android.util.Log.d("LABN", "sheikh error " + what + "/" + ex); android.widget.Toast.makeText(this, "تعذّر تشغيل صوت الشيخ (" + what + ")", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); return true; });
                             m.setDataSource(f.getAbsolutePath());
-                            m.setOnPreparedListener(mm -> { android.util.Log.d("LABN", "sheikh prepared"); mm.setOnSeekCompleteListener(x -> { android.util.Log.d("LABN", "sheikh start"); x.start();
-                                h.postDelayed(() -> { if (my == tokP) { try { x.release(); } catch (Exception ignored) {} if (mp == x) mp = null; eng.mute(false); } }, dur + 400); }); mm.seekTo(start); });
+                            final boolean[] started = {false};
+                            m.setOnPreparedListener(mm -> { android.util.Log.d("LABN", "sheikh prepared dur=" + mm.getDuration()); started[0] = true; mm.start(); if (start > 0) mm.seekTo(start); android.util.Log.d("LABN", "sheikh start");
+                                h.postDelayed(() -> { if (my == tokP) { try { mm.release(); } catch (Exception ignored) {} if (mp == mm) mp = null; eng.mute(false); } }, dur + 500); });
+                            h.postDelayed(() -> { if (my == tokP && !started[0]) { android.widget.Toast.makeText(this, "الصوت لم يبدأ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); } }, 4000);
                             m.prepareAsync();
                         } catch (Exception e2) { android.util.Log.d("LABN", "sheikh exc2 " + e2); android.widget.Toast.makeText(this, "تعذّر تشغيل صوت الشيخ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); }
                     });
