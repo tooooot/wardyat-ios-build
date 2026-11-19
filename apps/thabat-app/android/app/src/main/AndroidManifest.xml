@@ -42,6 +42,8 @@
         <activity android:name="net.wardyat.labn.Main" android:exported="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:windowSoftInputMode="stateHidden"/>
         <activity android:name="net.wardyat.labn.Tilawa" android:exported="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
 
+        <activity android:name="net.wardyat.labn.Gallery" android:exported="false"/>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
