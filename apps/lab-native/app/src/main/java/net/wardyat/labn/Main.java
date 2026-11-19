@@ -56,7 +56,7 @@ public class Main extends Activity {
     private static final String[] PREF = {"دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب", "I went to the store with my brother we wanted to buy sports shoes we found nice shoes at a good price", "قل هو الله أحد الله الصمد لم يلد ولم يولد ولم يكن له كفوا أحد"};
     private static final String[] PDISP = {"دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ", "I went to the store with my brother. We wanted to buy sports shoes. We found nice shoes at a good price.".replace(".", ""), "قُلْ هُوَ اللَّهُ أَحَدٌ اللَّهُ الصَّمَدُ لَمْ يَلِدْ وَلَمْ يُولَدْ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ"};
     private static final String[] PLOC = {"ar-SA", "en-US", "ar-SA"}; private static final String[] PNAME = {"عربي", "English", "قرآن"};
-    private int pi = 0; private String REF = PREF[0]; private String DISP = PDISP[0]; private String LOC = "ar-SA";
+    private boolean custom = false; private int pi = 0; private String REF = PREF[0]; private String DISP = PDISP[0]; private String LOC = "ar-SA";
     private static final String REF_OLD = "دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب";
     private static final String DISP_OLD = "دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ";
     private int[] st = new int[0]; private boolean paused = false; private TextToSpeech tts; private TextView spell; private LinearLayout spellBox; private org.json.JSONObject SP, QJ; private android.media.MediaPlayer mp; private int spellTok = 0; private final java.util.Set<Integer> spelled = new java.util.HashSet<>(); private int spellFor = -1;
@@ -107,6 +107,13 @@ public class Main extends Activity {
         root.setOnApplyWindowInsetsListener((v, ins) -> { v.setPadding(dp(16), ins.getSystemWindowInsetTop() + dp(10), dp(16), ins.getSystemWindowInsetBottom() + dp(10)); return ins; });
         setContentView(root);
         root.requestApplyInsets();
+        String itxt = getIntent().getStringExtra("item_text");
+        if (itxt != null) {   // قطعة من انطلاقة: القراءة بنفس المحرك
+            custom = true; LOC = getIntent().getStringExtra("lang") == null ? "ar-SA" : getIntent().getStringExtra("lang"); DISP = itxt; mode = 6; pi = 3;
+            String[] dw = itxt.trim().split("\\s+"); StringBuilder rb = new StringBuilder();
+            for (String w : dw) { String r = LOC.startsWith("en") ? w.toLowerCase().replaceAll("[^a-z']", "") : w.replaceAll("[\\u064B-\\u0652\\u0670\\u0640]", "").replaceAll("[.,!?؟،:;\"'()«»]", ""); if (r.isEmpty()) r = w; if (rb.length() > 0) rb.append(' '); rb.append(r); }
+            REF = rb.toString(); st = new int[0]; ((View) chips[0].getParent()).setVisibility(View.GONE);
+        }
         draw();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
     }
@@ -133,7 +140,7 @@ public class Main extends Activity {
         else txt.setText(sb.length() == 0 ? "اختر نمطاً وتكلّم…" : sb.toString());
         String all = sb.toString().trim(); String tail = all.length() > 42 ? all.substring(all.length() - 42) : all;
         now.setText(on ? (all.isEmpty() ? "🎙  نسمعك… ابدأ القراءة" : "🎙  " + tail) : "متوقف");
-        txt.setTypeface(pi == 1 ? READEX_EN : NASKH); txt.setLayoutDirection(pi == 1 ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL); txt.setTextSize(pi == 1 ? 26 : 30);
+        txt.setTypeface(LOC.startsWith("en") ? READEX_EN : NASKH); txt.setLayoutDirection(LOC.startsWith("en") ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL); txt.setTextSize(LOC.startsWith("en") ? 26 : 30);
         for (int i = 0; i < chips.length; i++) { boolean sel = i == pi; Ds.setChip(chips[i], sel); }
         int nWords = REF.split(" ").length, gc = 0; for (int v : st) if (v == 1) gc++; int lit = Math.min(5, (gc * 5 + nWords - 1) / Math.max(1, nWords));
         Ds.setSteps(stepsRef, lit, on);
@@ -276,6 +283,7 @@ public class Main extends Activity {
     private long[] errAt = new long[64]; private long lastSpellEnd = 0; private boolean recheck = false;
     /** تدخّل سريع: كلمة رصاصية أو حمراء قرأها للتو وبقيت كذلك 0.6 ثانية. رصاصية: تُنطق الكلمة فقط. حمراء: مقاطع ثم الكلمة. */
     private void intervene() {
+        if (custom) return;
         if (mode != 6 || !on || pi == 1) return;
         long now = System.currentTimeMillis(); boolean wait = false;
         for (int k = 0; k < st.length && k < errAt.length; k++) {
@@ -296,6 +304,7 @@ public class Main extends Activity {
         lastPartialAt = now;
     }
     private void spell(int k, boolean manual) {
+        if (custom) return;
         if (mode != 6) return;
         if (manual) {
             if (k >= st.length || st[k] == 0) { note("🔒 اقرأ هذه الكلمة أولاً ثم المسها"); return; }
