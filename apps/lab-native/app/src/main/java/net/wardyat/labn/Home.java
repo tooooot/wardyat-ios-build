@@ -41,7 +41,7 @@ public class Home extends Activity {
         try (InputStream in = c.getInputStream()) { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] bb = new byte[8192]; int n; while ((n = in.read(bb)) > 0) o.write(bb, 0, n); return o.toString("UTF-8"); }
     }
     private void setScreen(View v, int id) { screen = id; host.removeAllViews(); host.addView(v, new FrameLayout.LayoutParams(-1, -1)); }
-    @Override public void onBackPressed() { if (screen == 2) showHome(); else if (screen == 1) showChooser(); else if (screen >= 3) showHome(); else super.onBackPressed(); }
+    @Override public void onBackPressed() { if (embedded && (screen == 4 || screen == 0)) finish(); else if (screen == 2) showHome(); else if (screen == 1) showChooser(); else if (screen >= 3) showHome(); else super.onBackPressed(); }
 
     // ── 1) اختيار الولد ──
     private void showChooser() {
@@ -108,8 +108,8 @@ public class Home extends Activity {
         if (!placed) { LinearLayout c = Ds.card(this); TextView t = Ds.label(this, "نَقْرَأُ ثَلَاثَ قِطَعٍ قَصِيرَةٍ لِنَعْرِفَ مُسْتَوَاكَ.", false); t.setTextSize(20); t.setLineSpacing(0, 1.5f); t.setGravity(Gravity.CENTER); c.addView(t); mid.addView(c, cardLp()); }
         else if (doneToday) { LinearLayout c = Ds.card(this); c.setGravity(Gravity.CENTER_HORIZONTAL); ImageView st = Ds.icon(this, Ds.Icon.STAR, 56, Color.parseColor("#F5B301")); c.addView(st, new LinearLayout.LayoutParams(dp(56), dp(56))); TextView t = Ds.title(this, "أَنْهَيْتَ تَمْرِينَ الْيَوْمِ"); t.setTextSize(24); t.setGravity(Gravity.CENTER); c.addView(t); TextView s = Ds.label(this, "إِنْ أَرَدْتَ قِطْعَةً إِضَافِيَّةً فَهَذَا رَائِعٌ", true); s.setGravity(Gravity.CENTER); c.addView(s); mid.addView(c, cardLp()); }
         col.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1f));
-        TextView go = Ds.button(this, doneToday ? "قِطْعَةٌ إِضَافِيَّة" : "ابْدَأ", Ds.Kind.PRIMARY, v -> read(nextItem())); go.setTextSize(24); go.setMinHeight(dp(72)); col.addView(go, new LinearLayout.LayoutParams(-1, -2));
-        TextView pk = Ds.button(this, "اخْتَرْ قِطْعَةً أُخْرَى", Ds.Kind.SECONDARY, v -> showPicker()); LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2); pp.setMargins(0, dp(12), 0, dp(4)); col.addView(pk, pp);
+        TextView go = Ds.button(this, embedded && doneToday ? "الْعَوْدَةُ إِلَى ثَبَات" : doneToday ? "قِطْعَةٌ إِضَافِيَّة" : "ابْدَأ", Ds.Kind.PRIMARY, v -> { if (embedded && doneToday) finish(); else read(nextItem()); }); go.setTextSize(24); go.setMinHeight(dp(72)); col.addView(go, new LinearLayout.LayoutParams(-1, -2));
+        TextView pk = Ds.button(this, "اخْتَرْ قِطْعَةً أُخْرَى", Ds.Kind.SECONDARY, v -> showPicker()); LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2); pp.setMargins(0, dp(12), 0, dp(4)); if (!(embedded && doneToday)) col.addView(pk, pp);
         setScreen(col, 1);
     }
     private TextView chip(String s) { return Ds.chip(this, s, false, null); }
@@ -261,23 +261,39 @@ public class Home extends Activity {
             final JSONObject fr = res; runOnUiThread(() -> showResult(fr));
         }).start();
     }
+    /** فرحة الإنجاز: قصاصات ملوّنة تتساقط ونغمتان قصيرتان. */
+    private void celebrate() {
+        try {
+            final FrameLayout ov = new FrameLayout(this); host.addView(ov, new FrameLayout.LayoutParams(-1, -1)); ov.setClickable(false);
+            int[] cols = {0xFFE8791B, 0xFF1F9C98, 0xFF2E9E5B, 0xFFF5B301, 0xFFD6453D, 0xFF7B5EA7}; java.util.Random r = new java.util.Random();
+            int W = Math.max(host.getWidth(), getResources().getDisplayMetrics().widthPixels), H = Math.max(host.getHeight(), getResources().getDisplayMetrics().heightPixels);
+            for (int i = 0; i < 48; i++) {
+                View v = new View(this); v.setBackgroundColor(cols[r.nextInt(cols.length)]); int sz = dp(7 + r.nextInt(8));
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(sz, (int) (sz * 1.7f)); lp.leftMargin = r.nextInt(W); lp.topMargin = -dp(30); ov.addView(v, lp);
+                v.setRotation(r.nextInt(360)); v.animate().translationY(H + dp(60)).translationX((r.nextFloat() - 0.5f) * dp(140)).rotationBy(r.nextBoolean() ? 400 : -400).setStartDelay(r.nextInt(700)).setDuration(1900 + r.nextInt(1500)).start();
+            }
+            host.postDelayed(() -> { try { host.removeView(ov); } catch (Exception ignored) {} }, 4600);
+            final android.media.ToneGenerator tg = new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 70);
+            tg.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 260); host.postDelayed(() -> { tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 380); }, 420); host.postDelayed(tg::release, 1500);
+        } catch (Exception ignored) {}
+    }
     private void showResult(JSONObject res) {
         int[] last = runW.get(runW.size() - 1); int[] sm = sum(last, runSecs.get(runSecs.size() - 1)); boolean up = runW.size() > 1 && sum(runW.get(1), runSecs.get(1))[1] > sum(runW.get(0), runSecs.get(0))[1];
         String msg = "a".equals(kid.optString("track")) ? (up ? "أَسْرَعُ مِنَ الْمَرَّةِ الْأُولَى! أَنْتَ بَطَل" : "أَحْسَنْتَ! كُلُّ يَوْمٍ تَصِيرُ أَقْوَى") : (up ? "تَحَسُّنٌ وَاضِحٌ فِي الْمَرَّةِ الثَّانِيَة" : "عَمَلٌ مُنْتَظِمٌ، وَالنَّتَائِجُ سَتَظْهَرُ");
-        ScrollView sv = new ScrollView(this); sv.setVerticalScrollBarEnabled(false); LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL); col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); col.setPadding(0, dp(30), 0, dp(10)); sv.addView(col);
-        col.addView(Ds.icon(this, Ds.Icon.STAR, 84, Color.parseColor("#F5B301")), new LinearLayout.LayoutParams(dp(84), dp(84)));
-        TextView h = Ds.title(this, msg); h.setTextSize(30); h.setGravity(Gravity.CENTER); h.setPadding(0, dp(12), 0, dp(14)); col.addView(h);
+        LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL); col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); col.setGravity(Gravity.CENTER); col.setPadding(0, dp(8), 0, dp(8)); final LinearLayout sv = col;
+        ImageView starV = Ds.icon(this, Ds.Icon.STAR, 68, Color.parseColor("#F5B301")); col.addView(starV, new LinearLayout.LayoutParams(dp(68), dp(68))); starV.setScaleX(0f); starV.setScaleY(0f); starV.animate().scaleX(1f).scaleY(1f).setDuration(700).setInterpolator(new android.view.animation.OvershootInterpolator(3f)).start();
+        TextView h = Ds.title(this, msg); h.setTextSize(26); h.setGravity(Gravity.CENTER); h.setPadding(dp(8), dp(8), dp(8), dp(10)); col.addView(h);
         LinearLayout[] st = qN > 0 ? new LinearLayout[]{stat(ar(String.valueOf(sm[1])), "كَلِمَةٌ صَحِيحَةٌ فِي الدَّقِيقَة"), stat(ar(sm[0] + "٪"), "الدِّقَّة"), stat(ar(qOk + "/" + qN), "الْفَهْم")} : new LinearLayout[]{stat(ar(String.valueOf(sm[1])), "كَلِمَةٌ صَحِيحَةٌ فِي الدَّقِيقَة"), stat(ar(sm[0] + "٪"), "الدِّقَّة")};
         col.addView(statRow(st), new LinearLayout.LayoutParams(-1, -2));
-        if (runW.size() > 1) { TextView t = Ds.label(this, "الْمَرَّةُ الْأُولَى " + ar(String.valueOf(sum(runW.get(0), runSecs.get(0))[1])) + " ← الثَّانِيَةُ " + ar(String.valueOf(sm[1])), true); t.setTextSize(19); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(14), 0, 0); col.addView(t); }
+        if (runW.size() > 1) { TextView t = Ds.label(this, "الْمَرَّةُ الْأُولَى " + ar(String.valueOf(sum(runW.get(0), runSecs.get(0))[1])) + " ← الثَّانِيَةُ " + ar(String.valueOf(sm[1])), true); t.setTextSize(17); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(10), 0, 0); col.addView(t); }
         JSONObject lc = res == null ? null : res.optJSONObject("levelChange");
         if (lc != null) { int to = lc.optInt("to"), fr = lc.optInt("from"); TextView t = Ds.label(this, to > fr ? "ارْتَقَيْتَ إِلَى الْمُسْتَوَى " + ar(String.valueOf(to)) : "سَنَعُودُ إِلَى الْمُسْتَوَى " + ar(String.valueOf(to)) + " لِنُثَبِّتَ الْقِرَاءَةَ", false); t.setTextColor(Ds.ACC); t.setTextSize(20); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(14), 0, 0); col.addView(t); }
-        java.util.List<String> tw = trouble(last, cur.optString("x").split(" "));
-        if (!tw.isEmpty()) { TextView t = Ds.label(this, "كَلِمَاتٌ تَدَرَّبْ عَلَيْهَا · اضْغَطْ لِتَسْمَعَ", true); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(20), 0, dp(6)); col.addView(t); final TextView sy = new TextView(this); sy.setTypeface(en() ? Ds.READEX_EN : Ds.NASKH_B); sy.setTextSize(34); sy.setTextColor(Ds.ACC); sy.setGravity(Gravity.CENTER); sy.setMinHeight(dp(60)); col.addView(sy); chipsOfWords(col, tw, sy); }
+        java.util.List<String> tw = trouble(last, cur.optString("x").split(" ")); if (tw.size() > 3) tw = new java.util.ArrayList<>(tw.subList(0, 3));
+        if (!tw.isEmpty()) { TextView t = Ds.label(this, "كَلِمَاتٌ تَدَرَّبْ عَلَيْهَا · اضْغَطْ لِتَسْمَعَ", true); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(12), 0, dp(4)); col.addView(t); final TextView sy = new TextView(this); sy.setTypeface(en() ? Ds.READEX_EN : Ds.NASKH_B); sy.setTextSize(28); sy.setTextColor(Ds.ACC); sy.setGravity(Gravity.CENTER); sy.setMinHeight(dp(44)); col.addView(sy); chipsOfWords(col, tw, sy); }
         if (res == null) { TextView t = Ds.label(this, "لَمْ يُحْفَظِ التَّمْرِينُ (لَا يُوجَدُ اتِّصَال)", false); t.setTextColor(Ds.BAD); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(14), 0, 0); col.addView(t); }
-        LinearLayout outer = new LinearLayout(this); outer.setOrientation(LinearLayout.VERTICAL); outer.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
-        TextView hb = Ds.button(this, "الرَّئِيسِيَّة", Ds.Kind.PRIMARY, v -> showHome()); hb.setTextSize(24); hb.setMinHeight(dp(72)); outer.addView(hb, new LinearLayout.LayoutParams(-1, -2));
-        setScreen(outer, 4);
+        LinearLayout outer = new LinearLayout(this); outer.setOrientation(LinearLayout.VERTICAL); outer.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f)); sv.setClipChildren(false);
+        TextView hb = Ds.button(this, embedded ? "الْعَوْدَةُ إِلَى ثَبَات" : "الرَّئِيسِيَّة", Ds.Kind.PRIMARY, v -> { if (embedded) finish(); else showHome(); }); hb.setTextSize(24); hb.setMinHeight(dp(72)); outer.addView(hb, new LinearLayout.LayoutParams(-1, -2));
+        setScreen(outer, 4); if (res != null) celebrate();
     }
 
     // ── تحديد المستوى (أول مرة): ثلاث قراءات تتكيّف ──

@@ -64,7 +64,8 @@ while time.time() - t0 < 900 and results < 2:
     if q and not find(nodes, 'ابْدَأ'):
         opts = [(t, b) for t, b in nodes if not (t.startswith('مَا ') or t.endswith('؟')) and b[1] > min(x[1][3] for x in nodes if x[0].endswith('؟') or x[0].startswith('مَا '))]
         if opts: quizzes += 1; tap(opts[0][1]); ev('quiz', n=quizzes); time.sleep(2.5); continue
-    if find(nodes, 'الرَّئِيسِيَّة'): results += 1; shot(f'result{results}'); ev('result', texts=[t for t in texts][:10]); tap(find(nodes, 'الرَّئِيسِيَّة')); time.sleep(2.5); continue
+    if find(nodes, 'الْعَوْدَةُ إِلَى ثَبَات'):
+        results += 1; time.sleep(1.5); shot(f'result{results}'); ev('result', texts=[t for t in texts][:10]); tap(find(nodes, 'الْعَوْدَةُ إِلَى ثَبَات')); time.sleep(3); top = sh('adb', 'shell', 'dumpsys', 'activity', 'activities'); ev('after-return', top=[l.strip()[:100] for l in top.splitlines() if 'topResumedActivity' in l or 'ResumedActivity' in l][:2]); shot(f'ret{results}'); break
     if find(nodes, 'ابْدَأ') or find(nodes, 'قِطْعَةٌ إِضَافِيَّة'): tap(find(nodes, 'ابْدَأ') or find(nodes, 'قِطْعَةٌ إِضَافِيَّة')); ev('tap', what='start'); time.sleep(2.5); continue
     time.sleep(1.5)
 ev('done', results=results)
