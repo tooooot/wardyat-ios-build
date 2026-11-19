@@ -117,12 +117,88 @@ public class Main extends Activity {
             credv.setVisibility(View.GONE); stat.setVisibility(View.GONE); logv.setVisibility(View.GONE);
             TextView lb = Ds.label(this, getIntent().getStringExtra("label") == null ? "" : getIntent().getStringExtra("label"), false); lb.setTextSize(19); lb.setGravity(Gravity.CENTER); lb.setPadding(0, dp(10), 0, 0); root.addView(lb, 1);
             btnRow.removeAllViews(); btnRow.addView(btnP("انْتَهَيْت", v -> doneRead()));
-            h.postDelayed(() -> { if (!on) go(6); }, 700);
+            prefetch(); h.postDelayed(() -> { if (!on) go(6); }, 700);
         }
         draw();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
     }
 
+    // ══ صوت المساعدة لقطع انطلاقة: مقاطع وكلمات من خادم انطلاقة نفسه ══
+    private org.json.JSONObject sylIdx, wrdIdx; private org.json.JSONArray tmArr; private volatile int csTok = 0;
+    private java.io.File cfile(String path) { return new java.io.File(getCacheDir(), "c_" + path.replaceAll("[^A-Za-z0-9.]", "_")); }
+    private java.io.File fetch(String path) {
+        java.io.File f = cfile(path); if (f.exists() && f.length() > 0) return f;
+        try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(Home.BASE + path).openConnection(); c.setConnectTimeout(8000); c.setReadTimeout(15000);
+            try (java.io.InputStream in = c.getInputStream(); java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); } return f; } catch (Exception e) { f.delete(); return null; }
+    }
+    private org.json.JSONObject jsonOf(String path) { try { java.io.File f = fetch(path); if (f == null) return null; return new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8")); } catch (Exception e) { return null; } }
+    private boolean isEn() { return LOC.startsWith("en"); }
+    private String cleanW(String w) { return isEn() ? w.replaceAll("[^A-Za-z']", "").toLowerCase() : w.replaceAll("[^\\u0621-\\u064A\\u064B-\\u0652\\u0670]", ""); }
+    /** نحمّل الفهارس وملفات كلمات القطعة مسبقاً كي لا يتأخر الصوت عند الخطأ. */
+    private void prefetch() {
+        final String id = getIntent().getStringExtra("item_id"); final String[] words = DISP.split(" ");
+        new Thread(() -> {
+            try {
+                if (isEn()) wrdIdx = jsonOf("/wrd_en/index.json?v=4"); else { sylIdx = jsonOf("/syl/index.json?v=4"); wrdIdx = jsonOf("/wrd/index.json?v=4"); }
+                try { java.io.File t = fetch("/audio/" + id + ".json?v=2"); if (t != null) tmArr = new org.json.JSONArray(new String(java.nio.file.Files.readAllBytes(t.toPath()), "UTF-8")); } catch (Exception ignored) {}
+                fetch("/audio/" + id + ".mp3?v=2");
+                for (String w : words) for (String[] c : clipsOf(cleanW(w))) if (c[0] != null) fetch(c[0]);
+                h.post(() -> lg("جاهز: أصوات المساعدة"));
+            } catch (Exception e) { h.post(() -> lg("prefetch " + e.getClass().getSimpleName())); }
+        }).start();
+    }
+    /** مسارات ملفات الكلمة (مقاطعها + الكلمة كاملة) كمصفوفة [path, durMs, startMs]. الأخيرة هي الكلمة. */
+    private java.util.List<String[]> clipsOf(String cw) {
+        java.util.ArrayList<String[]> out = new java.util.ArrayList<>();
+        try {
+            if (isEn()) {
+                org.json.JSONObject e = wrdIdx == null ? null : wrdIdx.optJSONObject(cw); if (e == null) return out;
+                org.json.JSONArray s = e.optJSONArray("s"), b = e.optJSONArray("b"), n = e.optJSONArray("n");
+                if (s != null && b != null) for (int j = 0; j + 1 < b.length(); j++) out.add(new String[]{"/wrd_en/" + s.optString(0) + ".mp3?v=4", String.valueOf((long) ((b.optDouble(j + 1) - b.optDouble(j)) * 1000) + 60), String.valueOf((long) (b.optDouble(j) * 1000))});
+                if (n != null) out.add(new String[]{"/wrd_en/" + n.optString(0) + ".mp3?v=4", String.valueOf((long) (n.optDouble(1) * 1000) + 90), "0"});
+            } else {
+                for (String sy : Syl.split(cw)) { org.json.JSONArray e = sylIdx == null ? null : sylIdx.optJSONArray(sy); out.add(e == null ? new String[]{null, "0", "0"} : new String[]{"/syl/" + e.optString(0) + ".mp3?v=4", String.valueOf((long) (e.optDouble(1) * 1000) + 90), "0"}); }
+                org.json.JSONArray w = wrdIdx == null ? null : wrdIdx.optJSONArray(cw); out.add(w == null ? new String[]{null, "0", "0"} : new String[]{"/wrd/" + w.optString(0) + ".mp3?v=4", String.valueOf((long) (w.optDouble(1) * 1000) + 90), "0"});
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+    /** تشغيل مقطع من ملف محلي من startMs لمدة durMs؛ يعيد بعد انتهائه. */
+    private void playFile(java.io.File f, int startMs, long durMs, float vol, float speed) {
+        final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        h.post(() -> { try { if (mp != null) { try { mp.release(); } catch (Exception ignored) {} } mp = new android.media.MediaPlayer(); mp.setDataSource(f.getAbsolutePath()); mp.prepare(); mp.setVolume(vol, vol);
+            if (speed != 1f) try { mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(speed)); } catch (Exception ignored) {}
+            if (startMs > 0) { mp.setOnSeekCompleteListener(m -> m.start()); mp.seekTo(startMs); } else mp.start(); } catch (Exception e) { lg("clip " + e.getClass().getSimpleName()); } done.countDown(); });
+        try { done.await(2, java.util.concurrent.TimeUnit.SECONDS); Thread.sleep((long) (durMs / speed)); } catch (InterruptedException ignored) {}
+    }
+    private void customSpell(final int k, final boolean manual, final int stk) {
+        final String word = DISP.split(" ")[k], cw = cleanW(word); final int tok = ++csTok; ++spellTok; spellFor = k; muted = true; spellBox.setVisibility(View.VISIBLE); lg("مساعدة " + cw + (manual ? " (لمس)" : " (تلقائي)"));
+        final String id = getIntent().getStringExtra("item_id"); final float vol = manual ? 0.8f : 0.4f;
+        new Thread(() -> {
+            try {
+                java.util.List<String[]> cl = clipsOf(cw); String[] wordClip = cl.isEmpty() ? null : cl.get(cl.size() - 1); final java.util.List<String> sy = isEn() ? java.util.Collections.singletonList(word) : Syl.split(cw);
+                // الكلمة كاملة: ملفها المنفصل، وإلا مقطعها من تسجيل القطعة
+                Runnable sayWord = () -> {
+                    h.post(() -> spell.setText(word));
+                    java.io.File f = wordClip != null && wordClip[0] != null ? fetch(wordClip[0]) : null;
+                    if (f != null) playFile(f, Integer.parseInt(wordClip[2]), Long.parseLong(wordClip[1]), vol, 1f);
+                    else if (tmArr != null && k < tmArr.length()) { java.io.File r = fetch("/audio/" + id + ".mp3?v=2"); org.json.JSONArray t = tmArr.optJSONArray(k); if (r != null && t != null) playFile(r, (int) Math.max(0, (t.optDouble(0) - 0.03) * 1000), (long) ((t.optDouble(1) - t.optDouble(0) + 0.13) * 1000), vol, 0.85f); }
+                };
+                boolean syl = !isEn() && (!manual || stk >= 2);   // لمس كلمة صحيحة: الكلمة فقط
+                if (manual) { sayWord.run(); }
+                if (syl && cl.size() > 1) {
+                    for (int j = 0; j < cl.size() - 1 && tok == csTok; j++) {
+                        final int jj = j; h.post(() -> { SpannableStringBuilder b = new SpannableStringBuilder(); for (int q2 = 0; q2 < sy.size(); q2++) { int a = b.length(); b.append(sy.get(q2)); if (q2 == jj) b.setSpan(new ForegroundColorSpan(BAD), a, b.length(), 0); b.append(q2 < sy.size() - 1 ? " · " : ""); } spell.setText(b); });
+                        String[] c = cl.get(j); java.io.File f = c[0] == null ? null : fetch(c[0]); if (f != null) playFile(f, Integer.parseInt(c[2]), Long.parseLong(c[1]), vol, 1f); else Thread.sleep(450);
+                        Thread.sleep(120);
+                    }
+                    if (tok == csTok) sayWord.run();
+                } else if (!manual && tok == csTok) sayWord.run();
+                Thread.sleep(200);
+            } catch (Exception e) { h.post(() -> lg("help " + e.getClass().getSimpleName())); }
+            h.post(() -> { if (tok == csTok) endSpell(); });
+        }).start();
+    }
     /** تنتهي القراءة: نحوّل حالات الكلمات إلى رموز انطلاقة (0 صحيحة، 1 بدّلها، 2 تخطّاها، +4 تردّد) ونعيدها لشاشة التدفق. */
     private void doneRead() {
         if (!custom || isFinishing()) return;
@@ -149,7 +225,7 @@ public class Main extends Activity {
     private TextView btnP(String t, View.OnClickListener l) { TextView x = Ds.button(this, t, Ds.Kind.PRIMARY, l); x.setLayoutParams(Ds.weight(this)); return x; }
     private TextView btn(String t, View.OnClickListener l) { TextView x = Ds.button(this, t, Ds.Kind.SECONDARY, l); x.setLayoutParams(Ds.weight(this)); return x; }
 
-    private void lg(String s) { long t = (System.currentTimeMillis() - t0) / 100; String l = (t / 10.0) + "s " + s; log.append(l).append('\n'); if (log.length() > 3000) log.delete(0, 1000); logv.setText(l + "\n" + logv.getText().toString().split("\n", 6)[0]); }
+    private void lg(String s) { android.util.Log.d("LABN", s); long t = (System.currentTimeMillis() - t0) / 100; String l = (t / 10.0) + "s " + s; log.append(l).append('\n'); if (log.length() > 3000) log.delete(0, 1000); logv.setText(l + "\n" + logv.getText().toString().split("\n", 6)[0]); }
 
     private void draw() {
         StringBuilder sb = new StringBuilder(); for (String f : finals) sb.append(f).append(' '); sb.append(partial);
@@ -160,7 +236,7 @@ public class Main extends Activity {
         txt.setTypeface(LOC.startsWith("en") ? READEX_EN : NASKH); txt.setLayoutDirection(LOC.startsWith("en") ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL); txt.setTextSize(LOC.startsWith("en") ? 26 : 30);
         for (int i = 0; i < chips.length; i++) { boolean sel = i == pi; Ds.setChip(chips[i], sel); }
         int nWords = REF.split(" ").length, gc = 0; for (int v : st) if (v == 1) gc++; int lit = Math.min(5, (gc * 5 + nWords - 1) / Math.max(1, nWords));
-        if (custom) { Ds.setSteps(stepsRef, stepIdx, true); int nW = REF.split(" ").length; if (on && !finishing && st.length >= nW && st[nW - 1] == 1) { finishing = true; h.postDelayed(this::doneRead, 1300); } } else Ds.setSteps(stepsRef, lit, on);
+        if (custom) { Ds.setSteps(stepsRef, stepIdx, true); int nW = REF.split(" ").length; int resolved = 0; for (int q9 = 0; q9 < st.length && q9 < nW; q9++) if (st[q9] != 0) resolved++; if (on && !finishing && st.length >= nW && st[nW - 1] == 1 && resolved >= Math.ceil(nW * 0.8)) { finishing = true; h.postDelayed(this::doneRead, 1300); } } else Ds.setSteps(stepsRef, lit, on);
         sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
         stat.setText("نمط " + mode + " · " + (on ? "يستمع" : "متوقف") + " · جلسات " + sessions + " · نتائج " + results + " · أخطاء " + errors + " [" + errCodes + "] · زمن ميت " + (deadTotal / 1000.0) + "s · أطول فجوة " + (maxGap / 1000.0) + "s");
     }
@@ -290,17 +366,16 @@ public class Main extends Activity {
     }
 
     /** المرحلة 3: تهجئة بأصوات ElevenLabs المخزّنة (مقاطع ثم الكلمة). تبدأ تلقائياً عند أول خطأ مؤكد، قابلة للتخطي. */
-    private TextView credv; private int credits = 2, greenCount = 0; private final boolean[] greenSeen = new boolean[64];
+    private TextView credv; private int credits = 2, greenCount = 0; private final boolean[] greenSeen = new boolean[128];
     private void note(String msg) { spell.setText(msg); spellBox.setVisibility(View.VISIBLE); final int t = spellTok; h.postDelayed(() -> { if (spellFor < 0 && t == spellTok) spellBox.setVisibility(View.GONE); }, 1800); }
     /** رصيد الاستماع: كل 3 كلمات جديدة صحيحة = استماع واحد. الكلمات غير المحاوَلة مقفلة. */
     private void credits() {
         for (int k = 0; k < st.length && k < greenSeen.length; k++) if (st[k] == 1 && !greenSeen[k]) { greenSeen[k] = true; greenCount++; if (greenCount % 3 == 0 && credits < 3) credits++; }
         credv.setText("🔊 " + credits + "  ·  " + (greenCount % 3) + "/3");
     }
-    private long[] errAt = new long[64]; private long lastSpellEnd = 0; private boolean recheck = false;
+    private long[] errAt = new long[128]; private long lastSpellEnd = 0; private boolean recheck = false;
     /** تدخّل سريع: كلمة رصاصية أو حمراء قرأها للتو وبقيت كذلك 0.6 ثانية. رصاصية: تُنطق الكلمة فقط. حمراء: مقاطع ثم الكلمة. */
     private void intervene() {
-        if (custom) return;
         if (mode != 6 || !on || pi == 1) return;
         long now = System.currentTimeMillis(); boolean wait = false;
         for (int k = 0; k < st.length && k < errAt.length; k++) {
@@ -321,7 +396,6 @@ public class Main extends Activity {
         lastPartialAt = now;
     }
     private void spell(int k, boolean manual) {
-        if (custom) return;
         if (mode != 6) return;
         if (manual) {
             if (k >= st.length || st[k] == 0) { note("🔒 اقرأ هذه الكلمة أولاً ثم المسها"); return; }
@@ -329,6 +403,7 @@ public class Main extends Activity {
             credits--; credits(); if (spellFor >= 0) endSpell();
         } else if (!on || spellFor >= 0 || k >= st.length || st[k] < 2) return;
         final int stk = k < st.length ? st[k] : 0;
+        if (custom) { customSpell(k, manual, stk); return; }
         if (pi == 2) { quranPlay(k, manual); return; }
         final String word = DISP.split(" ")[k]; org.json.JSONObject o = null; try { if (SP != null) o = SP.optJSONObject(word); } catch (Exception ignored) {}
         final org.json.JSONObject info = o; final int tok = ++spellTok;
@@ -383,7 +458,7 @@ public class Main extends Activity {
     }
 
     private void endSpell() {
-        if (spellFor < 0) return; spellTok++; spellFor = -1; muted = false; lastSpellEnd = System.currentTimeMillis(); spellBox.setVisibility(View.GONE);
+        if (spellFor < 0) return; csTok++; spellTok++; spellFor = -1; muted = false; lastSpellEnd = System.currentTimeMillis(); spellBox.setVisibility(View.GONE);
         if (mp != null) { try { mp.release(); } catch (Exception ignored) {} mp = null; }
     }
 

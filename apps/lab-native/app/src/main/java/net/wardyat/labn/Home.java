@@ -20,7 +20,7 @@ import java.util.Set;
 
 /** شاشات انطلاقة الأصلية (الجزء 1): اختيار الولد، الرئيسية، اختيار القطعة. تقرأ من خادم انطلاقة نفسه ومن المحتوى المضمّن. */
 public class Home extends Activity {
-    private static String BASE = "https://talaqa.wardyat.net";
+    static String BASE = "https://talaqa.wardyat.net";
     private FrameLayout host; private JSONObject kid, content, contentEn; private String kidId; private int screen = 0;
     private int dp(float v) { return Ds.dp(this, v); }
     private static final String[] AR_DIG = {"٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"};
