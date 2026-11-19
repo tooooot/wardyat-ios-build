@@ -6,8 +6,10 @@ C = json.load(open('apps/talaqa-server/site/content.json')); man = {}
 for t in C['kids'].values():
     for it in t:
         mp3 = f"{out}/{it['id']}.mp3"
-        try: urllib.request.urlretrieve(f"https://talaqa.wardyat.net/audio/{it['id']}.mp3?v=2", mp3)
+        try:
+            rq = urllib.request.Request(f"https://talaqa.wardyat.net/audio/{it['id']}.mp3?v=2", headers={'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) labn-test'})
+            open(mp3, 'wb').write(urllib.request.urlopen(rq, timeout=30).read())
         except Exception as e: print('skip', it['id'], e); continue
         wav = f"{out}/{it['id']}.wav"
         subprocess.check_call(['ffmpeg', '-loglevel', 'error', '-y', '-i', mp3, '-ar', '16000', '-ac', '1', '-af', 'apad=pad_dur=1.0', '-c:a', 'pcm_s16le', wav]); man[it['id']] = wav
-json.dump(man, open(f'{out}/manifest.json', 'w')); print(len(man), 'قطعة')
+json.dump(man, open(f'{out}/manifest.json', 'w')); print(len(man), 'قطعة'); sys.exit(0 if man else 1)
