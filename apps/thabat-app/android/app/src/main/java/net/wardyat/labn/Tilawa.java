@@ -61,7 +61,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v, ins) -> { mv.setPadding(0, 0, 0, 0); FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mv.getLayoutParams(); lp.setMargins(dp(4), ins.getSystemWindowInsetTop() + dp(2), dp(4), ins.getSystemWindowInsetBottom() + dp(2)); mv.setLayoutParams(lp); ((FrameLayout.LayoutParams) topBar.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop(); ((FrameLayout.LayoutParams) botBar.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom(); return ins; });
         root.requestApplyInsets();
-        eng = new LiveEngine(this, this); eng.setBarge(true, () -> { if (pOn) { android.util.Log.d("LABN", "barge-in"); Telem.step("barge", "p" + page); stopSheikh(); } });
+        eng = new LiveEngine(this, this); eng.setBarge(false, () -> { if (pOn) { android.util.Log.d("LABN", "barge-in"); Telem.step("barge", "p" + page); stopSheikh(); } });
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 3);
         loadPage(page); h.postDelayed(() -> { if (!done) startListen(); }, 900);
     }
@@ -73,7 +73,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         final String[] names = new String[chapters.length()]; for (int i = 0; i < names.length; i++) { JSONObject c = chapters.optJSONObject(i); names[i] = c.optInt("n") + ". " + c.optString("name"); }
         new android.app.AlertDialog.Builder(this).setItems(names, (d, i) -> goPage(chapters.optJSONObject(i).optInt("page"))).show();
     }
-    private void goPage(int p) { p = Math.max(1, Math.min(604, p)); if (p == page && !done) return; if (tbKid != null) tbCall("read-page", "{\"page\":" + p + "}", null); stopListen(); page = p; done = false; loadPage(p); h.postDelayed(() -> { if (!done) startListen(); }, 400); }
+    private void goPage(int p) { menu(false); p = Math.max(1, Math.min(604, p)); if (p == page && !done) return; if (tbKid != null) tbCall("read-page", "{\"page\":" + p + "}", null); stopListen(); page = p; done = false; loadPage(p); h.postDelayed(() -> { if (!done) startListen(); }, 400); }
 
     /** نحمّل الصفحة: بياناتها وخطها، ونبني قائمة الكلمات المتتبَّعة (بلا علامات نهاية الآية). */
     private void loadPage(int p) {
@@ -116,7 +116,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         else if (R.length > 0 && cur >= R.length - 1 && !endTimer) { endTimer = true; final int pg = page; h.postDelayed(() -> { endTimer = false; if (!done && pg == page && cur >= R.length - 1) { int rs = 0; for (int v : st) if (v != 0) rs++; if (rs >= Math.ceil(R.length * 0.3)) finishPage(); } }, 4000); }
     }
     private void finishPage() {
-        if (done) return; done = true; stopListen(); say.setText("ما شاء الله، أتممت الصفحة ✓"); android.util.Log.d("LABN", "tilawa done page=" + page); Telem.ev("n_page", "done p" + page); Telem.flush(); menu(true);
+        if (done) return; done = true; stopListen(); say.setText("ما شاء الله، أتممت الصفحة ✓"); android.util.Log.d("LABN", "tilawa done page=" + page); Telem.ev("n_page", "done p" + page); Telem.flush(); Toast.makeText(this, "ما شاء الله، أتممتَ الصفحة ✓", Toast.LENGTH_SHORT).show();
         if (tbKid != null) tbCall("read", "{\"page\":" + page + "}", r -> { JSONObject rd = r.optJSONObject("reading"); if (rd != null) { if (rd.optBoolean("complete")) Toast.makeText(this, "🎉 أتممتَ إنجازك اليومي، وتابع إن شئت", Toast.LENGTH_LONG).show(); say.setText(rd.optBoolean("complete") ? "ما شاء الله، أتممت تلاوة اليوم ✓" : "أتممت " + rd.optInt("done") + " من " + rd.optInt("target") + " صفحات اليوم ✓"); int np = r.optInt("readPage", page + 1); tbNext = np >= 1 && np <= 604 ? np : page + 1; } });
         h.postDelayed(() -> { int np = tbNext > 0 ? tbNext : (page < 604 ? page + 1 : 0); tbNext = 0; if (np > 0) goPage(np); }, tbKid != null ? 2600 : 1500);   // انتقال تلقائي دائماً، والخروج بزر ✕
     }
