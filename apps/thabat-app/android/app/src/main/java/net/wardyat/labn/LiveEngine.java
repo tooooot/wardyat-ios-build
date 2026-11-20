@@ -38,6 +38,7 @@ public class LiveEngine {
     public boolean isOn() { return on; }
     // مراقب التعليق: لو سكت المتعرّف تماماً (لا ردود ولا مستوى صوت) أكثر من 12ث ونحن غير مكتومين، نعيد الجلسة بدل أن يظل الاستماع ميتاً.
     private volatile long lastEvt = System.currentTimeMillis();
+    public String stats() { return "جلسات " + sessions + " · أخطاء " + errors + " · " + (muted ? "مكتوم" : "مفتوح") + " · آخر نشاط قبل " + ((System.currentTimeMillis() - lastEvt) / 1000) + "ث · " + (on ? "يعمل" : "متوقف"); }
     private void evt() { lastEvt = System.currentTimeMillis(); }
     private final Runnable wd = new Runnable() { public void run() {
         if (!on) return;

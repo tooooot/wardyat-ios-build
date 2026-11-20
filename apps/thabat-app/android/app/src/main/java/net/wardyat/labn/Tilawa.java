@@ -25,6 +25,9 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     private static final String TBASE = "https://thabat.wardyat.net";
     private final Handler h = new Handler(Looper.getMainLooper());
     private MushafView mv; private LiveEngine eng; private JSONObject words, plan, waqf; private JSONArray chapters;
+    private TextView dbg; private String lastHeard = ""; private int dbgG, dbgY;
+    private final Runnable dbgTick = new Runnable() { public void run() { dbgDraw(); if (dbg != null && dbg.getVisibility() == View.VISIBLE) h.postDelayed(this, 500); } };
+    private void dbgDraw() { if (dbg == null) return; String ht = lastHeard.length() > 90 ? "…" + lastHeard.substring(lastHeard.length() - 90) : lastHeard; dbg.setText("وضع الاختبار\nسمعتُ: " + (ht.isEmpty() ? "— لا شيء بعد —" : ht) + "\nالمؤشر " + cur + "/" + R.length + " · أخضر " + dbgG + " · مشكوك " + dbgY + "\n" + eng.stats() + (pOn ? "\nالشيخ يقرأ" : "")); }
     private int tbNext = 0; private String tbKid, tbSess, tbOrigin;
     private int prevCur = 0;
     private int page = 604; private final List<MushafView.W> E = new ArrayList<>(); private String[] R = new String[0]; private int[] st = new int[0];
@@ -41,8 +44,10 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         root = new FrameLayout(this); root.setBackgroundColor(Color.parseColor("#efe6cc"));
         mv = new MushafView(this); mv.setTap(this::onTapWord); root.addView(mv, new FrameLayout.LayoutParams(-1, -1));
         // القائمة تظهر بلمسة على النقاط وتختفي وحدها (كما في ثبات)
-        TextView dots = new TextView(this); dots.setText("⋯"); dots.setTextSize(22); dots.setTextColor(Color.parseColor("#14503a")); dots.setGravity(Gravity.CENTER); dots.setAlpha(0.55f); dots.setOnClickListener(v -> menu(true));
+        TextView dots = new TextView(this); dots.setText("⋯"); dots.setTextSize(22); dots.setTextColor(Color.parseColor("#14503a")); dots.setGravity(Gravity.CENTER); dots.setAlpha(0.55f); dots.setOnClickListener(v -> menu(true)); dots.setOnLongClickListener(v -> { if (dbg == null) return true; boolean on = dbg.getVisibility() != View.VISIBLE; dbg.setVisibility(on ? View.VISIBLE : View.GONE); Telem.step("testmode", on ? "on" : "off"); if (on) h.post(dbgTick); return true; });
         FrameLayout.LayoutParams dp0 = new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP | Gravity.LEFT); root.addView(dots, dp0);
+        dbg = new TextView(this); dbg.setTextSize(12); dbg.setTextColor(Color.WHITE); dbg.setBackgroundColor(Color.parseColor("#cc10241c")); dbg.setPadding(dp(10), dp(6), dp(10), dp(6)); dbg.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); dbg.setVisibility(View.GONE); dbg.setClickable(false);
+        FrameLayout.LayoutParams dbp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM); dbp.bottomMargin = dp(96); root.addView(dbg, dbp);
         topBar = new LinearLayout(this); topBar.setOrientation(LinearLayout.HORIZONTAL); topBar.setGravity(Gravity.CENTER_VERTICAL); topBar.setBackgroundColor(Color.parseColor("#f7f0dc")); topBar.setElevation(dp(8)); topBar.setPadding(dp(10), dp(8), dp(10), dp(8)); topBar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); topBar.setVisibility(View.GONE);
         topBar.addView(Ds.iconButton(this, Ds.Icon.CLOSE, v -> finish()), new LinearLayout.LayoutParams(dp(46), dp(46)));
         TextView nx = Ds.chip(this, "›", false, v -> goPage(page - 1)); topBar.addView(nx);
@@ -105,6 +110,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         mv.setState(st);
         int g = 0, y = 0, rd = 0; for (int v : st) { if (v == 1) g++; else if (v == 2) y++; else if (v == 3) rd++; }
         android.util.Log.d("LABN", "tilawa cur=" + cur + "/" + R.length + " G" + g + "Y" + y + "R" + rd);
+        lastHeard = t; dbgG = g; dbgY = y; if (dbg != null && dbg.getVisibility() == View.VISIBLE) dbgDraw();
         int resolved = g + y + rd;
         if (R.length > 0 && st[R.length - 1] == 1 && resolved >= Math.ceil(R.length * 0.7)) finishPage();
     }
