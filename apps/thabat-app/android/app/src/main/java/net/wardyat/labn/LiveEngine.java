@@ -39,6 +39,16 @@ public class LiveEngine {
     public void setBarge(boolean on, Runnable cb) {}
     public String stats() { return "المحرك القديم المستقر"; }
     public boolean isOn() { return on; }
+    public volatile double level = 0; public volatile long lastMicAt = 0; private volatile java.io.OutputStream recOut; private volatile long recBytes = 0; private java.io.File recFile;
+    /** تسجيل صوت الميكروفون الخام (WAV 16kHz) لاختبارات المالك. */
+    public synchronized boolean startRec(java.io.File f) { try { stopRec(); recFile = f; java.io.FileOutputStream o = new java.io.FileOutputStream(f); o.write(new byte[44]); recBytes = 0; recOut = o; return true; } catch (Exception e) { return false; } }
+    public synchronized java.io.File stopRec() {
+        java.io.OutputStream o = recOut; recOut = null; if (o == null) return null;
+        try { o.close(); java.io.RandomAccessFile r = new java.io.RandomAccessFile(recFile, "rw"); long d = recBytes; java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            bb.put("RIFF".getBytes()).putInt((int) (36 + d)).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1).putInt(RATE).putInt(RATE * 2).putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt((int) d); r.seek(0); r.write(bb.array()); r.close(); } catch (Exception ignored) {}
+        return recFile;
+    }
+    public boolean isRec() { return recOut != null; }
     private void lg(String s) { cb.onLog(s); }
 
     public void start(String language) {
@@ -68,8 +78,11 @@ public class LiveEngine {
                 a.startRecording(); short[] buf = new short[1600];
                 while (micOn) {
                     int n = a.read(buf, 0, buf.length); if (n <= 0) continue;
-                    byte[] b = new byte[n * 2];
-                    if (!muted) for (int k = 0; k < n; k++) { b[2 * k] = (byte) (buf[k] & 0xff); b[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); }
+                    byte[] b = new byte[n * 2], raw = new byte[n * 2]; double sq = 0;
+                    for (int k = 0; k < n; k++) { raw[2 * k] = (byte) (buf[k] & 0xff); raw[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); sq += (double) buf[k] * buf[k]; }
+                    level = Math.sqrt(sq / n); lastMicAt = System.currentTimeMillis();
+                    java.io.OutputStream ro = recOut; if (ro != null) { try { ro.write(raw); recBytes += raw.length; } catch (Exception ignored) {} }
+                    if (!muted) System.arraycopy(raw, 0, b, 0, raw.length);
                     q.offer(b);
                 }
             } catch (Throwable e) { final String m = "mic:" + e.getClass().getSimpleName(); h.post(() -> cb.onError(m)); }

@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 exports.mount = function (ctx) {
   const DIR = path.join(ctx.DATA_DIR, 'diag'); try { fs.mkdirSync(DIR, { recursive: true }); } catch (_) {}
-  const HITS = new Map();
+  const HITS = new Map(), RECH = new Map();
   const purge = () => { try { const keep = new Set([0, 1, 2].map(i => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); return d.toISOString().slice(0, 7) + '.jsonl'; })); for (const f of fs.readdirSync(DIR)) if (f.endsWith('.jsonl') && !keep.has(f)) fs.unlinkSync(path.join(DIR, f)); } catch (_) {} };   // تُحذف التقارير الأقدم من نحو 90 يوماً
   purge(); setInterval(purge, 864e5).unref();
   const cut = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
@@ -50,6 +50,29 @@ exports.mount = function (ctx) {
       const c = clean(b); if (!c || (!c.events.length && !c.steps.length)) return ctx.send(res, 200, { ok: true });
       fs.appendFile(file(), JSON.stringify({ ts: now, ...c }) + '\n', () => {});
       return ctx.send(res, 200, { ok: true });
+    }
+    // تسجيلات اختبار يرفعها المالك من وضع الاختبار (صوته هو): حدّ حجم وعدد، وقراءتها بالتوكن فقط
+    if (p === '/api/diag/rec' && req.method === 'POST') {
+      const ip = String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress), now = Date.now();
+      const h = (RECH.get(ip) || []).filter(t => now - t < 3600e3); h.push(now); RECH.set(ip, h); if (RECH.size > 500) RECH.clear();
+      if (h.length > 15) return ctx.send(res, 429, { ok: false });
+      const did = cut(url.searchParams.get('did'), 40).replace(/[^\w-]/g, ''), pg = String(+url.searchParams.get('page') || 0), note = cut(url.searchParams.get('note'), 30).replace(/[^\w\u0600-\u06ff-]/g, '');
+      if (did.length < 8) return ctx.send(res, 400, { ok: false });
+      const RD = path.join(DIR, 'rec'); try { fs.mkdirSync(RD, { recursive: true }); } catch (_) {}
+      let tot = 0; try { for (const f of fs.readdirSync(RD)) tot += fs.statSync(path.join(RD, f)).size; } catch (_) {}
+      if (tot > 600e6) return ctx.send(res, 507, { ok: false, error: 'مساحة التسجيلات ممتلئة' });
+      const name = `${now}_${did}_p${pg}${note ? '_' + note : ''}.wav`, out = fs.createWriteStream(path.join(RD, name));
+      let n = 0, bad = false;
+      req.on('data', c => { n += c.length; if (n > 40e6) { bad = true; req.destroy(); out.destroy(); } else out.write(c); });
+      req.on('end', () => { out.end(); if (bad) return; ctx.send(res, 200, { ok: true, name, bytes: n }); });
+      req.on('error', () => { try { out.destroy(); } catch (_) {} });
+      return;
+    }
+    if (p === '/api/diag/recs' && req.method === 'GET') {
+      const tok = process.env.DIAG_TOKEN || '';
+      if (!tok || req.headers['x-diag-token'] !== tok) return ctx.send(res, 401, { error: 'غير مصرّح' });
+      let fl = []; try { fl = fs.readdirSync(path.join(DIR, 'rec')); } catch (_) {}
+      return ctx.send(res, 200, { files: fl.sort() });
     }
     if (p === '/api/diag/summary' && req.method === 'GET') {
       const tok = process.env.DIAG_TOKEN || '';

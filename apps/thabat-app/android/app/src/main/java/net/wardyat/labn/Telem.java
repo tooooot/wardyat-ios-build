@@ -46,4 +46,17 @@ final class Telem {
             } catch (Exception ignored) {}
         }).start();
     }
+    /** رفع تسجيل اختبار (WAV) للسيرفر: صوت المالك نفسه بطلبه. */
+    static void uploadRec(final java.io.File f, final int page, final String note, final java.util.function.Consumer<Boolean> done) {
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url.replace("/api/diag", "/api/diag/rec") + "?did=" + did + "&page=" + page + "&note=" + java.net.URLEncoder.encode(note, "UTF-8")).openConnection();
+                c.setRequestMethod("POST"); c.setDoOutput(true); c.setFixedLengthStreamingMode(f.length()); c.setConnectTimeout(8000); c.setReadTimeout(60000); c.setRequestProperty("Content-Type", "audio/wav");
+                try (java.io.InputStream in = new java.io.FileInputStream(f); java.io.OutputStream o = c.getOutputStream()) { byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); }
+                ok = c.getResponseCode() == 200; c.disconnect();
+            } catch (Exception ignored) {}
+            final boolean r = ok; if (r) f.delete(); step("rec_upload", r ? "ok" : "fail"); if (done != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> done.accept(r));
+        }).start();
+    }
 }

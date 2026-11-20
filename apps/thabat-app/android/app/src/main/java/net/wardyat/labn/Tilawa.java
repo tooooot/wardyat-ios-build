@@ -28,6 +28,22 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     private TextView dbg; private String lastHeard = ""; private int dbgG, dbgY;
     private final Runnable dbgTick = new Runnable() { public void run() { dbgDraw(); if (dbg != null && dbg.getVisibility() == View.VISIBLE) h.postDelayed(this, 500); } };
     private void dbgDraw() { if (dbg == null) return; String ht = lastHeard.length() > 90 ? "…" + lastHeard.substring(lastHeard.length() - 90) : lastHeard; dbg.setText("وضع الاختبار\nسمعتُ: " + (ht.isEmpty() ? "— لا شيء بعد —" : ht) + "\nالمؤشر " + cur + "/" + R.length + " · أخضر " + dbgG + " · مشكوك " + dbgY + "\n" + eng.stats() + (pOn ? "\nالشيخ يقرأ" : "")); }
+    private LinearLayout strip; private TextView stripTx, recBtn; private long lastTextAt = 0; private int stripTop = 0;
+    private final Runnable stripTick = new Runnable() { public void run() {
+        double lv = eng.level; int bars = lv < 150 ? 0 : lv < 500 ? 1 : lv < 1500 ? 2 : lv < 4000 ? 3 : 4; StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 4; i++) sb.append(i < bars ? '▮' : '▯');
+        boolean micOk = listening && System.currentTimeMillis() - eng.lastMicAt < 1500;
+        String ht = lastHeard.length() > 46 ? "…" + lastHeard.substring(lastHeard.length() - 46) : lastHeard;
+        long age = lastTextAt == 0 ? -1 : (System.currentTimeMillis() - lastTextAt) / 1000;
+        stripTx.setText((micOk ? "🎙 " : "⏸ ") + sb + (pOn ? " الشيخ يقرأ" : "") + (ht.isEmpty() ? "  — لم أسمع بعد —" : "  " + ht) + (age > 4 ? "  (قبل " + age + "ث)" : ""));
+        if (eng.isRec()) recBtn.setText("■"); else recBtn.setText("●");
+        h.postDelayed(this, 300); } };
+    private void toggleRec() {
+        if (eng.isRec()) { final java.io.File f = eng.stopRec(); recBtn.setTextColor(Color.parseColor("#ff8a80")); if (f == null) return; Toast.makeText(this, "جارٍ رفع التسجيل…", Toast.LENGTH_SHORT).show(); Telem.uploadRec(f, page, "", ok -> Toast.makeText(this, ok ? "رُفع التسجيل ✓" : "تعذّر رفع التسجيل", Toast.LENGTH_LONG).show()); return; }
+        if (!listening) startListen();
+        java.io.File f = new java.io.File(getCacheDir(), "rec_" + System.currentTimeMillis() + ".wav");
+        if (eng.startRec(f)) { recBtn.setTextColor(Color.RED); Toast.makeText(this, "يسجّل… اقرأ، ثم اضغط ■ للإيقاف والرفع", Toast.LENGTH_SHORT).show(); } else Toast.makeText(this, "تعذّر بدء التسجيل", Toast.LENGTH_SHORT).show();
+    }
     private boolean endTimer = false; private int tbNext = 0; private String tbKid, tbSess, tbOrigin;
     private int prevCur = 0;
     private int page = 604; private final List<MushafView.W> E = new ArrayList<>(); private String[] R = new String[0]; private int[] st = new int[0];
@@ -48,6 +64,11 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         FrameLayout.LayoutParams dp0 = new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP | Gravity.LEFT); root.addView(dots, dp0);
         dbg = new TextView(this); dbg.setTextSize(12); dbg.setTextColor(Color.WHITE); dbg.setBackgroundColor(Color.parseColor("#cc10241c")); dbg.setPadding(dp(10), dp(6), dp(10), dp(6)); dbg.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); dbg.setVisibility(View.GONE); dbg.setClickable(false);
         FrameLayout.LayoutParams dbp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM); dbp.bottomMargin = dp(96); root.addView(dbg, dbp);
+        strip = new LinearLayout(this); strip.setOrientation(LinearLayout.HORIZONTAL); strip.setGravity(Gravity.CENTER_VERTICAL); strip.setBackgroundColor(Color.parseColor("#e610241c")); strip.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); strip.setPadding(dp(8), 0, dp(8), 0);
+        stripTx = new TextView(this); stripTx.setTextSize(12); stripTx.setTextColor(Color.WHITE); stripTx.setSingleLine(true); stripTx.setEllipsize(android.text.TextUtils.TruncateAt.START); stripTx.setText("🎙 …");
+        recBtn = new TextView(this); recBtn.setText("●"); recBtn.setTextSize(18); recBtn.setTextColor(Color.parseColor("#ff8a80")); recBtn.setGravity(Gravity.CENTER); recBtn.setOnClickListener(v -> toggleRec());
+        strip.addView(recBtn, new LinearLayout.LayoutParams(dp(36), dp(28))); strip.addView(stripTx, new LinearLayout.LayoutParams(0, -2, 1f));
+        root.addView(strip, new FrameLayout.LayoutParams(-1, dp(28), Gravity.TOP));
         topBar = new LinearLayout(this); topBar.setOrientation(LinearLayout.HORIZONTAL); topBar.setGravity(Gravity.CENTER_VERTICAL); topBar.setBackgroundColor(Color.parseColor("#f7f0dc")); topBar.setElevation(dp(8)); topBar.setPadding(dp(10), dp(8), dp(10), dp(8)); topBar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); topBar.setVisibility(View.GONE);
         topBar.addView(Ds.iconButton(this, Ds.Icon.CLOSE, v -> finish()), new LinearLayout.LayoutParams(dp(46), dp(46)));
         TextView nx = Ds.chip(this, "›", false, v -> goPage(page - 1)); topBar.addView(nx);
@@ -59,8 +80,8 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         say = Ds.label(this, "", true); say.setPadding(dp(12), 0, dp(12), 0); botBar.addView(say, new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(botBar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         setContentView(root);
-        root.setOnApplyWindowInsetsListener((v, ins) -> { mv.setPadding(0, 0, 0, 0); FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mv.getLayoutParams(); lp.setMargins(dp(4), ins.getSystemWindowInsetTop() + dp(2), dp(4), ins.getSystemWindowInsetBottom() + dp(2)); mv.setLayoutParams(lp); ((FrameLayout.LayoutParams) topBar.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop(); ((FrameLayout.LayoutParams) botBar.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom(); return ins; });
-        root.requestApplyInsets();
+        root.setOnApplyWindowInsetsListener((v, ins) -> { mv.setPadding(0, 0, 0, 0); FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mv.getLayoutParams(); lp.setMargins(dp(4), ins.getSystemWindowInsetTop() + dp(32), dp(4), ins.getSystemWindowInsetBottom() + dp(2)); mv.setLayoutParams(lp); ((FrameLayout.LayoutParams) topBar.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop(); ((FrameLayout.LayoutParams) strip.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop() + dp(2); ((FrameLayout.LayoutParams) botBar.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom(); return ins; });
+        root.requestApplyInsets(); h.post(stripTick);
         eng = new LiveEngine(this, this); eng.setBarge(false, () -> { if (pOn) { android.util.Log.d("LABN", "barge-in"); Telem.step("barge", "p" + page); stopSheikh(); } });
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 3);
         loadPage(page); h.postDelayed(() -> { if (!done) startListen(); }, 900);
@@ -110,7 +131,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         mv.setState(st);
         int g = 0, y = 0, rd = 0; for (int v : st) { if (v == 1) g++; else if (v == 2) y++; else if (v == 3) rd++; }
         android.util.Log.d("LABN", "tilawa cur=" + cur + "/" + R.length + " G" + g + "Y" + y + "R" + rd);
-        lastHeard = t; dbgG = g; dbgY = y; if (dbg != null && dbg.getVisibility() == View.VISIBLE) dbgDraw();
+        lastHeard = t; lastTextAt = System.currentTimeMillis(); dbgG = g; dbgY = y; if (dbg != null && dbg.getVisibility() == View.VISIBLE) dbgDraw();
         int resolved = g + y + rd;
         if (R.length > 0 && resolved >= Math.ceil(R.length * 0.5) && (st[R.length - 1] == 1 || cur >= R.length - 1)) finishPage();   // وصل المؤشر آخر كلمة ونصف الصفحة محسوم (القراءة السريعة تقفز)
         else if (R.length > 0 && cur >= R.length - 1 && !endTimer) { endTimer = true; final int pg = page; h.postDelayed(() -> { endTimer = false; if (!done && pg == page && cur >= R.length - 1) { int rs = 0; for (int v : st) if (v != 0) rs++; if (rs >= Math.ceil(R.length * 0.3)) finishPage(); } }, 4000); }
@@ -196,5 +217,5 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         } catch (Exception e) { android.util.Log.d("LABN", "sheikh exc " + e); android.widget.Toast.makeText(this, "تعذّر تشغيل صوت الشيخ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); }
     }
     @Override protected void onPause() { Telem.step("pause", "p" + page + " c" + cur + "/" + R.length); Telem.flush(); super.onPause(); }
-    @Override protected void onDestroy() { Telem.flush(); listening = false; try { eng.stop(); } catch (Exception ignored) {} if (mp != null) { try { mp.release(); } catch (Exception ignored) {} } super.onDestroy(); }
+    @Override protected void onDestroy() { h.removeCallbacks(stripTick); try { eng.stopRec(); } catch (Exception ignored) {} Telem.flush(); listening = false; try { eng.stop(); } catch (Exception ignored) {} if (mp != null) { try { mp.release(); } catch (Exception ignored) {} } super.onDestroy(); }
 }
