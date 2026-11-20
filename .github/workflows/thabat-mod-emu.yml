@@ -6,6 +6,7 @@ on:
     inputs:
       wav_url: { description: 'رابط تسجيل قراءة المالك (اختياري)', required: false, default: '' }
       page: { description: 'رقم الصفحة', required: false, default: '60' }
+      mode: { description: 'truth = قياس التأخر والدقة بصوت الشيخ المعروف التوقيت', required: false, default: '' }
 jobs:
   emu:
     runs-on: ubuntu-latest
@@ -80,6 +81,7 @@ jobs:
           QEMU_AUDIO_DRV: pa
           WAV_URL: ${{ inputs.wav_url }}
           PAGE: ${{ inputs.page }}
+          MODE: ${{ inputs.mode }}
           QEMU_PA_SOURCE: vmic.monitor
           QEMU_PA_SINK: vmic
         with:
