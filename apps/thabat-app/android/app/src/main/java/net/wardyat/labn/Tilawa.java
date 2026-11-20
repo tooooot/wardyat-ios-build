@@ -36,6 +36,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         String ht = lastHeard.length() > 46 ? "…" + lastHeard.substring(lastHeard.length() - 46) : lastHeard;
         long age = lastTextAt == 0 ? -1 : (System.currentTimeMillis() - lastTextAt) / 1000;
         stripTx.setText((micOk ? "🎙 " : "⏸ ") + sb + (pOn ? " الشيخ يقرأ" : "") + (ht.isEmpty() ? "  — لم أسمع بعد —" : "  " + ht) + (age > 4 ? "  (قبل " + age + "ث)" : ""));
+        if (!done && R.length > 0 && hiIdx() != lastHi) { lastHi = hiIdx(); mv.setCur(lastHi, false); }
         if (eng.isRec()) recBtn.setText("■"); else recBtn.setText("●");
         h.postDelayed(this, 300); } };
     private void toggleRec() {
@@ -44,6 +45,9 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         java.io.File f = new java.io.File(getCacheDir(), "rec_" + System.currentTimeMillis() + ".wav");
         if (eng.startRec(f)) { recBtn.setTextColor(Color.RED); Toast.makeText(this, "يسجّل… اقرأ، ثم اضغط ■ للإيقاف والرفع", Toast.LENGTH_SHORT).show(); } else Toast.makeText(this, "تعذّر بدء التسجيل", Toast.LENGTH_SHORT).show();
     }
+    /** المؤشر المعروض: التفريغ يتأخر عن القارئ بكلمة تقريباً (قياس المحاكي: وسيط كلمة واحدة)، فنقدّم التظليل كلمة واحدة ما دام يتكلم الآن، وعند سكوته نعرض الموضع الدقيق. */
+    private int hiIdx() { if (R.length == 0) return 0; int lead = (listening && System.currentTimeMillis() - eng.lastLoudAt < 1500) ? 1 : 0; return Math.min(R.length - 1, cur + lead); }
+    private int lastHi = -1;
     private boolean endTimer = false; private int tbNext = 0; private String tbKid, tbSess, tbOrigin;
     private int prevCur = 0;
     private int page = 604; private final List<MushafView.W> E = new ArrayList<>(); private String[] R = new String[0]; private int[] st = new int[0];
@@ -127,7 +131,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     @Override public void onText(String t, int fc) {
         if (done) return;
         String[] hh = Main.norm(t); Track.Res r = Track.align(R, hh, fc); st = r.st; cur = r.cur; for (int i = 0; i < st.length; i++) if (st[i] == 3) st[i] = 2;   // القرآن: لا حمرة تلقائية، الشك فقط (الأحمر ينتظر قرار المالك)
-        mv.setCur(cur < R.length ? cur : R.length - 1, cur > prevCur + 1 || cur < prevCur); prevCur = cur;
+        mv.setCur(hiIdx(), cur > prevCur + 1 || cur < prevCur); lastHi = hiIdx(); prevCur = cur;
         mv.setState(st);
         int g = 0, y = 0, rd = 0; for (int v : st) { if (v == 1) g++; else if (v == 2) y++; else if (v == 3) rd++; }
         android.util.Log.d("LABN", "tilawa cur=" + cur + "/" + R.length + " G" + g + "Y" + y + "R" + rd);
