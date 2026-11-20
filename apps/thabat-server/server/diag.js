@@ -7,7 +7,7 @@ exports.mount = function (ctx) {
   const purge = () => { try { const keep = new Set([0, 1, 2].map(i => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); return d.toISOString().slice(0, 7) + '.jsonl'; })); for (const f of fs.readdirSync(DIR)) if (f.endsWith('.jsonl') && !keep.has(f)) fs.unlinkSync(path.join(DIR, f)); } catch (_) {} };   // تُحذف التقارير الأقدم من نحو 90 يوماً
   purge(); setInterval(purge, 864e5).unref();
   const cut = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
-  const KINDS = new Set(['js_error', 'promise_error', 'api_fail', 'audio_error', 'audio_blocked', 'audio_route', 'mic_fail', 'signin_loop', 'auth_click', 'tap_storm', 'ping', 'rec_fail', 'sr_fail', 'note']);
+  const KINDS = new Set(['js_error', 'promise_error', 'api_fail', 'audio_error', 'audio_blocked', 'audio_route', 'mic_fail', 'signin_loop', 'auth_click', 'tap_storm', 'ping', 'rec_fail', 'sr_fail', 'note', 'n_stall', 'n_page']);
   const file = () => path.join(DIR, new Date().toISOString().slice(0, 7) + '.jsonl');
   function clean(b) {
     if (!b || typeof b !== 'object') return null;
@@ -31,7 +31,7 @@ exports.mount = function (ctx) {
       d.info = r.info; d.last = r.ts; d.reports++; if (r.steps.length) d.lastSteps = r.steps;
       for (const e of r.events) { d.kinds[e.k] = (d.kinds[e.k] || 0) + 1; (d.samples[e.k] = d.samples[e.k] || []).length < 3 && d.samples[e.k].push((e.msg || e.d || '') + (e.at ? ' @' + e.at : '')); }
     }
-    const HARD = ['js_error', 'promise_error', 'api_fail', 'audio_error', 'audio_blocked', 'mic_fail', 'signin_loop', 'rec_fail', 'sr_fail'], SOFT = ['tap_storm'];
+    const HARD = ['js_error', 'promise_error', 'api_fail', 'audio_error', 'audio_blocked', 'mic_fail', 'signin_loop', 'rec_fail', 'sr_fail'], SOFT = ['tap_storm', 'n_stall'];
     const devices = Object.values(by).map(d => {
       const hard = HARD.filter(k => d.kinds[k]), soft = SOFT.filter(k => d.kinds[k]);
       return { ...d, status: hard.length ? 'عطل مؤكد' : soft.length ? 'سلوك مريب' : Object.keys(d.kinds).filter(k => k !== 'ping').length ? 'ملاحظات' : 'سليم/بيانات قليلة', hard, soft };

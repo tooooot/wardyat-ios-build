@@ -36,7 +36,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); Ds.init(this);
         page = getIntent().getIntExtra("page", 604);
-        tbKid = getIntent().getStringExtra("kid"); tbSess = getIntent().getStringExtra("sess"); tbOrigin = getIntent().getStringExtra("origin"); setResult(RESULT_OK);
+        tbKid = getIntent().getStringExtra("kid"); tbSess = getIntent().getStringExtra("sess"); tbOrigin = getIntent().getStringExtra("origin"); setResult(RESULT_OK); Telem.init(this, tbOrigin, "tilawa"); Telem.step("open", "p" + page);
         try { words = new JSONObject(asset("qd/words.json")); plan = new JSONObject(asset("qd/plan_ab2.json")); chapters = new JSONArray(asset("qd/chapters.json")); try { waqf = new JSONObject(asset("waqf.json")); } catch (Exception e) { waqf = new JSONObject(); } } catch (Exception e) { Toast.makeText(this, "بيانات المصحف غير موجودة", Toast.LENGTH_LONG).show(); finish(); return; }
         root = new FrameLayout(this); root.setBackgroundColor(Color.parseColor("#efe6cc"));
         mv = new MushafView(this); mv.setTap(this::onTapWord); root.addView(mv, new FrameLayout.LayoutParams(-1, -1));
@@ -96,8 +96,8 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     }
 
     // ── الاستماع ──
-    private void startListen() { if (listening || R.length == 0) return; listening = true; mv.setLive(true); startFrames(); eng.start("ar-SA"); say.setText("اقرأ، أنا أسمعك"); }
-    private void stopListen() { listening = false; mv.setLive(false); eng.stop(); }
+    private void startListen() { if (listening || R.length == 0) return; listening = true; mv.setLive(true); startFrames(); eng.start("ar-SA"); Telem.step("listen", "p" + page); say.setText("اقرأ، أنا أسمعك"); }
+    private void stopListen() { if (listening) Telem.step("stop", "p" + page + " c" + cur + "/" + R.length); listening = false; mv.setLive(false); eng.stop(); }
     @Override public void onText(String t, int fc) {
         if (done) return;
         String[] hh = Main.norm(t); Track.Res r = Track.align(R, hh, fc); st = r.st; cur = r.cur; for (int i = 0; i < st.length; i++) if (st[i] == 3) st[i] = 2;   // القرآن: لا حمرة تلقائية، الشك فقط (الأحمر ينتظر قرار المالك)
@@ -109,7 +109,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         if (R.length > 0 && st[R.length - 1] == 1 && resolved >= Math.ceil(R.length * 0.7)) finishPage();
     }
     private void finishPage() {
-        if (done) return; done = true; stopListen(); say.setText("ما شاء الله، أتممت الصفحة ✓"); android.util.Log.d("LABN", "tilawa done page=" + page); menu(true);
+        if (done) return; done = true; stopListen(); say.setText("ما شاء الله، أتممت الصفحة ✓"); android.util.Log.d("LABN", "tilawa done page=" + page); Telem.ev("n_page", "done p" + page); Telem.flush(); menu(true);
         if (tbKid != null) tbCall("read", "{\"page\":" + page + "}", r -> { JSONObject rd = r.optJSONObject("reading"); if (rd != null) { if (rd.optBoolean("complete")) Toast.makeText(this, "🎉 أتممتَ إنجازك اليومي، وتابع إن شئت", Toast.LENGTH_LONG).show(); say.setText(rd.optBoolean("complete") ? "ما شاء الله، أتممت تلاوة اليوم ✓" : "أتممت " + rd.optInt("done") + " من " + rd.optInt("target") + " صفحات اليوم ✓"); int np = r.optInt("readPage", page + 1); tbNext = np >= 1 && np <= 604 ? np : page + 1; } });
         h.postDelayed(() -> { int np = tbNext > 0 ? tbNext : (page < 604 ? page + 1 : 0); tbNext = 0; if (np > 0) goPage(np); }, tbKid != null ? 2600 : 1500);   // انتقال تلقائي دائماً، والخروج بزر ✕
     }
@@ -127,8 +127,8 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
             } catch (Exception e) { android.util.Log.d("LABN", "tb fail " + e); h.post(() -> Toast.makeText(this, "تعذّر الحفظ: لا اتصال", Toast.LENGTH_LONG).show()); }
         }).start();
     }
-    @Override public void onLog(String s) { android.util.Log.d("LABN", s); }
-    @Override public void onError(String why) { android.util.Log.d("LABN", "engine error " + why); say.setText("لا أستطيع السماع: " + why); }
+    @Override public void onLog(String s) { android.util.Log.d("LABN", s); if (s.startsWith("err ")) Telem.step("srerr", s); else if (s.startsWith("watchdog")) Telem.ev("n_stall", "p" + page + " c" + cur + "/" + R.length + " " + s); }
+    @Override public void onError(String why) { android.util.Log.d("LABN", "engine error " + why); Telem.ev("sr_fail", "p" + page + " " + why); Telem.flush(); say.setText("لا أستطيع السماع: " + why); }
 
     // ── الانسياب ──
     private void startFrames() { if (frameOn) return; frameOn = true; Choreographer.getInstance().postFrameCallback(frameCb); }
@@ -188,5 +188,6 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
             h.postDelayed(() -> { if (my == tokP) { try { if (mp != null) mp.release(); } catch (Exception ignored) {} mp = null; eng.mute(false); mv.setPlay(null, 0, 0); pOn = false; } }, 20000);
         } catch (Exception e) { android.util.Log.d("LABN", "sheikh exc " + e); android.widget.Toast.makeText(this, "تعذّر تشغيل صوت الشيخ", android.widget.Toast.LENGTH_SHORT).show(); eng.mute(false); }
     }
-    @Override protected void onDestroy() { listening = false; try { eng.stop(); } catch (Exception ignored) {} if (mp != null) { try { mp.release(); } catch (Exception ignored) {} } super.onDestroy(); }
+    @Override protected void onPause() { Telem.step("pause", "p" + page + " c" + cur + "/" + R.length); Telem.flush(); super.onPause(); }
+    @Override protected void onDestroy() { Telem.flush(); listening = false; try { eng.stop(); } catch (Exception ignored) {} if (mp != null) { try { mp.release(); } catch (Exception ignored) {} } super.onDestroy(); }
 }

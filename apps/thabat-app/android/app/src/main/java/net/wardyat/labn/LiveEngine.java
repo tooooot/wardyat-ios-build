@@ -36,6 +36,14 @@ public class LiveEngine {
 
     public LiveEngine(Context c, Cb cb) { this.ctx = c; this.cb = cb; }
     public boolean isOn() { return on; }
+    // مراقب التعليق: لو سكت المتعرّف تماماً (لا ردود ولا مستوى صوت) أكثر من 12ث ونحن غير مكتومين، نعيد الجلسة بدل أن يظل الاستماع ميتاً.
+    private volatile long lastEvt = System.currentTimeMillis();
+    private void evt() { lastEvt = System.currentTimeMillis(); }
+    private final Runnable wd = new Runnable() { public void run() {
+        if (!on) return;
+        if (!muted && System.currentTimeMillis() - lastEvt > 12000) { lg("watchdog restart sessions=" + sessions + " errors=" + errors); lastEvt = System.currentTimeMillis(); try { final SpeechRecognizer s = sr; if (s != null) s.cancel(); } catch (Exception ignored) {} sessionEnded(); }
+        h.postDelayed(this, 4000);
+    } };
     private void lg(String s) { cb.onLog(s); }
 
     public void start(String language) {
@@ -45,6 +53,7 @@ public class LiveEngine {
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) { cb.onError("no-recognizer"); on = false; return; }
         lg("بدء " + lang + (Build.VERSION.SDK_INT >= 33 ? " متصل" : " حلقة"));
         if (Build.VERSION.SDK_INT >= 33) startMic();
+        lastEvt = System.currentTimeMillis(); h.removeCallbacks(wd); h.postDelayed(wd, 4000);
         h.post(this::startSession);
     }
     public void stop() {
@@ -53,7 +62,7 @@ public class LiveEngine {
         if (s != null) h.post(() -> { try { s.cancel(); } catch (Exception ignored) {} try { s.destroy(); } catch (Exception ignored) {} });
         if (was) lg("إيقاف");
     }
-    public void mute(boolean m) { if (m && !muted) { mutedSince = System.currentTimeMillis(); leakBase = 0; hot = 0; } muted = m; }
+    public void mute(boolean m) { if (!m) evt(); if (m && !muted) { mutedSince = System.currentTimeMillis(); leakBase = 0; hot = 0; } muted = m; }
     // مقاطعة صوتية: أثناء كتم الميكروفون لتشغيل مقطع نرصد ارتفاع صوت القارئ فوق تسرّب السماعة، فنفكّ الكتم ونعيد آخر لحظات صوته إلى المتعرّف.
     private volatile boolean bargeOn = false; private volatile Runnable bargeCb; private volatile long mutedSince = 0; private double leakBase = 0; private int hot = 0;
     private final java.util.ArrayDeque<byte[]> ring = new java.util.ArrayDeque<>();
@@ -136,9 +145,9 @@ public class LiveEngine {
         cb.onText(t, Main.norm(fs.toString()).length);
     }
     private class L implements RecognitionListener {
-        public void onReadyForSpeech(Bundle p) {} public void onBeginningOfSpeech() {} public void onRmsChanged(float v) {} public void onBufferReceived(byte[] b) {} public void onEndOfSpeech() {} public void onEvent(int t, Bundle p) {}
-        public void onError(int e) { errors++; if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { cb.onError("not-allowed"); stop(); return; } sessionEnded(); }
-        public void onResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { commitIfNewUtterance(a.get(0)); partial = a.get(0); } emit(); sessionEnded(); }
-        public void onPartialResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty() && !a.get(0).trim().isEmpty()) { commitIfNewUtterance(a.get(0)); partial = a.get(0); emit(); } }
+        public void onReadyForSpeech(Bundle p) { evt(); } public void onBeginningOfSpeech() { evt(); } public void onRmsChanged(float v) { evt(); } public void onBufferReceived(byte[] b) {} public void onEndOfSpeech() {} public void onEvent(int t, Bundle p) {}
+        public void onError(int e) { errors++; evt(); lg("err " + e + " #" + errors); if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { cb.onError("not-allowed"); stop(); return; } sessionEnded(); }
+        public void onResults(Bundle r) { evt(); ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { commitIfNewUtterance(a.get(0)); partial = a.get(0); } emit(); sessionEnded(); }
+        public void onPartialResults(Bundle r) { evt(); ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty() && !a.get(0).trim().isEmpty()) { commitIfNewUtterance(a.get(0)); partial = a.get(0); emit(); } }
     }
 }
