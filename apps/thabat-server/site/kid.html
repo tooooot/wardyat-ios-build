@@ -279,6 +279,7 @@ function startV2() {
   const u = kind === 'review' ? (S.reviews || []).find(x => x.key === key) : kind === 'practice' ? S.todayUnit : S.next;
   if (!u) return void (location.href = '/app');
   // شاشة «جاهز؟»: ضغطة المستخدم على هذه الصفحة تُجيز تشغيل الصوت (المتصفحات تمنع الصوت التلقائي بعد الانتقال بين الصفحات وفي التصفح الخفي)
+  if (window.NATIVE) return lesson(u, kind, q.get('extra') === '1');   // داخل التطبيق: لا شاشة «جاهز؟»، يبدأ الدرس مباشرة
   const noSr = kind === 'new' && !SR && !window.NATIVE;
   const label = kind === 'review' ? 'مراجعة' : kind === 'practice' ? 'تدريب' : 'آية جديدة';
   show(el('div', { class: 'card', style: 'text-align:center;margin-top:12vh' },
@@ -334,8 +335,10 @@ function lesson(u, kind, extra) {
   function doneScreen(method) {
       try {
         const per = Math.round(((S.habitPts || {}).ayah || 0) / Math.max(1, S.target || 1)), pend = method === 'pending';
-        if (window.Fx && kind === 'new') Fx.celebrate({ emoji: pend ? '🌟' : '🏆', title: pend ? 'أحسنت! سجّلتَ التسميع' : 'ما شاء الله، حفظتَ!', sub: `${u.name} ${u.i}${S.streak > 1 ? ` · 🔥 ${S.streak} أيام متواصلة` : ''}`, pts: per, pending: pend ? 'نجومك تنتظر أباك، وتثبت عندما يسمعك' : '', btn: 'يا سلام! 🎉' });
-        else if (window.Fx && kind === 'review') Fx.celebrate({ emoji: '💪', title: 'مراجعة ممتازة!', sub: `${u.name} ${u.i}`, btn: 'تمام' });
+        const direct = !!window.NATIVE && !(LINKQ && LINKQ.length) && (kind === 'new' || kind === 'review');
+        const autoBack = ov => { if (direct && ov) setTimeout(() => { const b = ov.querySelector('.fxbtn'); if (b && document.body.contains(ov)) b.click(); }, 4200); };
+        if (window.Fx && kind === 'new') autoBack(Fx.celebrate({ emoji: pend ? '🌟' : '🏆', title: pend ? 'أحسنت! سجّلتَ التسميع' : 'ما شاء الله، حفظتَ!', sub: `${u.name} ${u.i}${S.streak > 1 ? ` · 🔥 ${S.streak} أيام متواصلة` : ''}`, pts: per, pending: pend ? 'نجومك تنتظر أباك، وتثبت عندما يسمعك' : '', btn: 'يا سلام! 🎉', onClose: direct ? home : undefined }));
+        else if (window.Fx && kind === 'review') autoBack(Fx.celebrate({ emoji: '💪', title: 'مراجعة ممتازة!', sub: `${u.name} ${u.i}`, btn: 'تمام', onClose: direct ? home : undefined }));
       } catch (_) {}
       show(el('div', { class: 'hero' },
         el('div', { class: 'big-num' }, '🌟'),

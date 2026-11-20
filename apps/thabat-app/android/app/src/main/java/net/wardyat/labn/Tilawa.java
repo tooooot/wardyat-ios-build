@@ -110,8 +110,8 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     }
     private void finishPage() {
         if (done) return; done = true; stopListen(); say.setText("ما شاء الله، أتممت الصفحة ✓"); android.util.Log.d("LABN", "tilawa done page=" + page); menu(true);
-        if (tbKid != null) tbCall("read", "{\"page\":" + page + "}", r -> { JSONObject rd = r.optJSONObject("reading"); if (rd != null) { say.setText(rd.optBoolean("complete") ? "ما شاء الله، أتممت تلاوة اليوم ✓" : "أتممت " + rd.optInt("done") + " من " + rd.optInt("target") + " صفحات اليوم ✓"); int np = r.optInt("readPage", page + 1); tbNext = np >= 1 && np <= 604 ? np : page + 1; } });
-        h.postDelayed(() -> { int np = tbNext > 0 ? tbNext : (page < 604 ? page + 1 : 0); tbNext = 0; if (np > 0) goPage(np); }, tbKid != null ? 2600 : 1500);
+        if (tbKid != null) tbCall("read", "{\"page\":" + page + "}", r -> { JSONObject rd = r.optJSONObject("reading"); if (rd != null) { if (rd.optBoolean("complete")) Toast.makeText(this, "🎉 أتممتَ إنجازك اليومي، وتابع إن شئت", Toast.LENGTH_LONG).show(); say.setText(rd.optBoolean("complete") ? "ما شاء الله، أتممت تلاوة اليوم ✓" : "أتممت " + rd.optInt("done") + " من " + rd.optInt("target") + " صفحات اليوم ✓"); int np = r.optInt("readPage", page + 1); tbNext = np >= 1 && np <= 604 ? np : page + 1; } });
+        h.postDelayed(() -> { int np = tbNext > 0 ? tbNext : (page < 604 ? page + 1 : 0); tbNext = 0; if (np > 0) goPage(np); }, tbKid != null ? 2600 : 1500);   // انتقال تلقائي دائماً، والخروج بزر ✕
     }
     /** ثبات: نسجّل الصفحة المُتمّة ونعرض تقدّم اليوم (نفس واجهة v2 التي كانت تستخدمها صفحة الويب). */
     private void tbCall(final String path, final String json, final java.util.function.Consumer<JSONObject> ok) {

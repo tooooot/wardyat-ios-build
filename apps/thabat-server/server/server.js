@@ -109,7 +109,7 @@ setInterval(() => { if (!webDirty) return; webDirty = false; const keep = Object
 const LOC = (() => { try { return JSON.parse(fs.readFileSync(path.join(SITE, 'data', 'loc.json'), 'utf8')); } catch (_) { return {}; } })();
 const PLAN_CACHE = new Map();
 function dayPlan(kid, mem) {
-  const t = today(), type = kid.memoSet ? kid.memoType : 'ayat', amount = kid.memoSet ? kid.memoAmount : LEVELS[levelOf(kid)].perDay;
+  const t = today(), type = kid.memoSet ? kid.memoType : 'lines', amount = kid.memoSet ? kid.memoAmount : 1;   // الافتراضي: سطر واحد يومياً (تُقصّ عند نهاية آية)
   const ck = [kid.id, t, kid.start, type, amount, [...mem.values()].filter(m => m.first < t).length].join('|');
   let r = PLAN_CACHE.get(ck);
   if (!r) {

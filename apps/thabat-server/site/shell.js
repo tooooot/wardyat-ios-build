@@ -486,9 +486,9 @@ function levelCard(k) {   // مستوى الحفظ: كم آية جديدة وم�
   return el('div', { class: 'card' }, el('h2', {}, 'مستوى الحفظ'), el('p', { class: 'mute' }, 'اختر ما يناسب ولدك الآن؛ يمكنك رفعه أو خفضه في أي وقت. تُحسب نقاط الحفظ كاملة عند إتمام عدد آيات يومه.'), sgCard || '', list, test);
 }
 const AR_N = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-const MEMO_OPTS = { ayat: [['آيات', [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30]], 'آية', 'آيات'], lines: [['أسطر', [3, 5, 8, 10, 15, 20, 30, 45]], 'سطر', 'سطراً'], pages: [['صفحات', [0.5, 1, 1.5, 2, 2.5, 3]], 'صفحة', 'صفحة'] };
+const MEMO_OPTS = { ayat: [['آيات', [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30]], 'آية', 'آيات'], lines: [['أسطر', [1, 2, 3, 5, 8, 10, 15, 20, 30, 45]], 'سطر', 'سطراً'], pages: [['صفحات', [0.5, 1, 1.5, 2, 2.5, 3]], 'صفحة', 'صفحة'] };
 function memoCard(k) {   // كمية الحفظ اليومية يحدّدها الأب/المستخدم: آيات أو أسطر أو صفحات؛ يقصّ التطبيق عند نهاية آية
-  let type = k.memoSet ? k.memoType : 'ayat', amount = k.memoSet ? k.memoAmount : (k.target || 1);
+  let type = k.memoSet ? k.memoType : 'lines', amount = k.memoSet ? k.memoAmount : 1;
   const sum = el('div', { class: 'note', style: 'margin-top:8px' }), types = el('div', { class: 'seg' }), amts = el('div', { class: 'seg', style: 'flex-wrap:wrap' });
   const fmt = n => String(n).replace('.5', n < 1 ? '½' : ' ونصف').replace(/^0$/, '');
   const draw = () => {
