@@ -85,9 +85,9 @@ public class LiveEngine {
                     if (muted && bargeOn) {
                         double sum = 0; for (int k = 0; k < n; k++) sum += (double) buf[k] * buf[k]; double rms = Math.sqrt(sum / n);
                         ring.addLast(raw); while (ring.size() > 3) ring.pollFirst();
-                        if (System.currentTimeMillis() - mutedSince < 700) leakBase = Math.max(leakBase, rms);
-                        else { leakBase = leakBase * 0.98 + rms * 0.02 * 0 + Math.max(0, 0); if (rms > Math.max(1400, leakBase * 2.0)) hot++; else hot = 0; }
-                        if (hot >= 2) { hot = 0; muted = false; for (byte[] r : ring) q.offer(r); ring.clear(); final Runnable bc = bargeCb; lg("مقاطعة صوتية rms=" + (int) rms); if (bc != null) h.post(bc); continue; }
+                        if (System.currentTimeMillis() - mutedSince < 1500) leakBase = Math.max(leakBase, rms);   // تسرّب السماعة في بداية المقطع
+                        else if (rms > Math.max(2600, leakBase * 2.5)) hot++; else { hot = 0; leakBase = Math.max(leakBase * 0.995, rms); }
+                        if (hot >= 4) { hot = 0; muted = false; for (byte[] r : ring) q.offer(r); ring.clear(); final Runnable bc = bargeCb; lg("مقاطعة صوتية rms=" + (int) rms); if (bc != null) h.post(bc); continue; }
                     } else ring.clear();
                     if (!muted) b = raw;
                     q.offer(b);

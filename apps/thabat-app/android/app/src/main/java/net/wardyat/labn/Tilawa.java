@@ -28,7 +28,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     private TextView dbg; private String lastHeard = ""; private int dbgG, dbgY;
     private final Runnable dbgTick = new Runnable() { public void run() { dbgDraw(); if (dbg != null && dbg.getVisibility() == View.VISIBLE) h.postDelayed(this, 500); } };
     private void dbgDraw() { if (dbg == null) return; String ht = lastHeard.length() > 90 ? "…" + lastHeard.substring(lastHeard.length() - 90) : lastHeard; dbg.setText("وضع الاختبار\nسمعتُ: " + (ht.isEmpty() ? "— لا شيء بعد —" : ht) + "\nالمؤشر " + cur + "/" + R.length + " · أخضر " + dbgG + " · مشكوك " + dbgY + "\n" + eng.stats() + (pOn ? "\nالشيخ يقرأ" : "")); }
-    private int tbNext = 0; private String tbKid, tbSess, tbOrigin;
+    private boolean endTimer = false; private int tbNext = 0; private String tbKid, tbSess, tbOrigin;
     private int prevCur = 0;
     private int page = 604; private final List<MushafView.W> E = new ArrayList<>(); private String[] R = new String[0]; private int[] st = new int[0];
     private final Track.Flow flow = new Track.Flow(); private boolean done = false, listening = false, frameOn = false; private int cur = 0;
@@ -61,7 +61,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v, ins) -> { mv.setPadding(0, 0, 0, 0); FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mv.getLayoutParams(); lp.setMargins(dp(4), ins.getSystemWindowInsetTop() + dp(2), dp(4), ins.getSystemWindowInsetBottom() + dp(2)); mv.setLayoutParams(lp); ((FrameLayout.LayoutParams) topBar.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop(); ((FrameLayout.LayoutParams) botBar.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom(); return ins; });
         root.requestApplyInsets();
-        eng = new LiveEngine(this, this); eng.setBarge(true, () -> { if (pOn) { android.util.Log.d("LABN", "barge-in"); stopSheikh(); } });
+        eng = new LiveEngine(this, this); eng.setBarge(true, () -> { if (pOn) { android.util.Log.d("LABN", "barge-in"); Telem.step("barge", "p" + page); stopSheikh(); } });
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 3);
         loadPage(page); h.postDelayed(() -> { if (!done) startListen(); }, 900);
     }
@@ -112,7 +112,8 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         android.util.Log.d("LABN", "tilawa cur=" + cur + "/" + R.length + " G" + g + "Y" + y + "R" + rd);
         lastHeard = t; dbgG = g; dbgY = y; if (dbg != null && dbg.getVisibility() == View.VISIBLE) dbgDraw();
         int resolved = g + y + rd;
-        if (R.length > 0 && st[R.length - 1] == 1 && resolved >= Math.ceil(R.length * 0.7)) finishPage();
+        if (R.length > 0 && resolved >= Math.ceil(R.length * 0.5) && (st[R.length - 1] == 1 || cur >= R.length - 1)) finishPage();   // وصل المؤشر آخر كلمة ونصف الصفحة محسوم (القراءة السريعة تقفز)
+        else if (R.length > 0 && cur >= R.length - 1 && !endTimer) { endTimer = true; final int pg = page; h.postDelayed(() -> { endTimer = false; if (!done && pg == page && cur >= R.length - 1) { int rs = 0; for (int v : st) if (v != 0) rs++; if (rs >= Math.ceil(R.length * 0.3)) finishPage(); } }, 4000); }
     }
     private void finishPage() {
         if (done) return; done = true; stopListen(); say.setText("ما شاء الله، أتممت الصفحة ✓"); android.util.Log.d("LABN", "tilawa done page=" + page); Telem.ev("n_page", "done p" + page); Telem.flush(); menu(true);
