@@ -68,7 +68,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         stripTx = new TextView(this); stripTx.setTextSize(12); stripTx.setTextColor(Color.WHITE); stripTx.setSingleLine(true); stripTx.setEllipsize(android.text.TextUtils.TruncateAt.START); stripTx.setText("🎙 …");
         recBtn = new TextView(this); recBtn.setText("●"); recBtn.setTextSize(18); recBtn.setTextColor(Color.parseColor("#ff8a80")); recBtn.setGravity(Gravity.CENTER); recBtn.setOnClickListener(v -> toggleRec());
         strip.addView(recBtn, new LinearLayout.LayoutParams(dp(36), dp(28))); strip.addView(stripTx, new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(strip, new FrameLayout.LayoutParams(-1, dp(28), Gravity.TOP));
+        root.addView(strip, new FrameLayout.LayoutParams(-1, dp(28), Gravity.BOTTOM));
         topBar = new LinearLayout(this); topBar.setOrientation(LinearLayout.HORIZONTAL); topBar.setGravity(Gravity.CENTER_VERTICAL); topBar.setBackgroundColor(Color.parseColor("#f7f0dc")); topBar.setElevation(dp(8)); topBar.setPadding(dp(10), dp(8), dp(10), dp(8)); topBar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); topBar.setVisibility(View.GONE);
         topBar.addView(Ds.iconButton(this, Ds.Icon.CLOSE, v -> finish()), new LinearLayout.LayoutParams(dp(46), dp(46)));
         TextView nx = Ds.chip(this, "›", false, v -> goPage(page - 1)); topBar.addView(nx);
@@ -80,7 +80,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         say = Ds.label(this, "", true); say.setPadding(dp(12), 0, dp(12), 0); botBar.addView(say, new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(botBar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         setContentView(root);
-        root.setOnApplyWindowInsetsListener((v, ins) -> { mv.setPadding(0, 0, 0, 0); FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mv.getLayoutParams(); lp.setMargins(dp(4), ins.getSystemWindowInsetTop() + dp(32), dp(4), ins.getSystemWindowInsetBottom() + dp(2)); mv.setLayoutParams(lp); ((FrameLayout.LayoutParams) topBar.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop(); ((FrameLayout.LayoutParams) strip.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop() + dp(2); ((FrameLayout.LayoutParams) botBar.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom(); return ins; });
+        root.setOnApplyWindowInsetsListener((v, ins) -> { mv.setPadding(0, 0, 0, 0); FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mv.getLayoutParams(); lp.setMargins(dp(4), ins.getSystemWindowInsetTop() + dp(2), dp(4), ins.getSystemWindowInsetBottom() + dp(32)); mv.setLayoutParams(lp); ((FrameLayout.LayoutParams) topBar.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop(); ((FrameLayout.LayoutParams) strip.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom() + dp(2); ((FrameLayout.LayoutParams) botBar.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom(); return ins; });
         root.requestApplyInsets(); h.post(stripTick);
         eng = new LiveEngine(this, this); eng.setBarge(false, () -> { if (pOn) { android.util.Log.d("LABN", "barge-in"); Telem.step("barge", "p" + page); stopSheikh(); } });
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 3);
@@ -155,7 +155,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
             } catch (Exception e) { android.util.Log.d("LABN", "tb fail " + e); h.post(() -> Toast.makeText(this, "تعذّر الحفظ: لا اتصال", Toast.LENGTH_LONG).show()); }
         }).start();
     }
-    @Override public void onLog(String s) { android.util.Log.d("LABN", s); if (s.startsWith("err ")) Telem.step("srerr", s); else if (s.startsWith("watchdog")) Telem.ev("n_stall", "p" + page + " c" + cur + "/" + R.length + " " + s); }
+    @Override public void onLog(String s) { android.util.Log.d("LABN", s); if (s.startsWith("err ")) Telem.step("srerr", s); else if (s.startsWith("watchdog") || s.startsWith("stall")) Telem.ev("n_stall", "p" + page + " c" + cur + "/" + R.length + " " + s); }
     @Override public void onError(String why) { android.util.Log.d("LABN", "engine error " + why); Telem.ev("sr_fail", "p" + page + " " + why); Telem.flush(); say.setText("لا أستطيع السماع: " + why); }
 
     // ── الانسياب ──

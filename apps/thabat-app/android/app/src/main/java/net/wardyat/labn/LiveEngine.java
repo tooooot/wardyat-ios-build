@@ -39,6 +39,7 @@ public class LiveEngine {
     public void setBarge(boolean on, Runnable cb) {}
     public String stats() { return "المحرك القديم المستقر"; }
     public boolean isOn() { return on; }
+    private volatile long speechAcc = 0;   // ملي ثانية من كلام عالٍ بلا أي نص جديد؛ إن بلغت 6000 أعدنا الجلسة (المتعرّف علق)
     public volatile double level = 0; public volatile long lastMicAt = 0; private volatile java.io.OutputStream recOut; private volatile long recBytes = 0; private java.io.File recFile;
     /** تسجيل صوت الميكروفون الخام (WAV 16kHz) لاختبارات المالك. */
     public synchronized boolean startRec(java.io.File f) { try { stopRec(); recFile = f; java.io.FileOutputStream o = new java.io.FileOutputStream(f); o.write(new byte[44]); recBytes = 0; recOut = o; return true; } catch (Exception e) { return false; } }
@@ -81,6 +82,8 @@ public class LiveEngine {
                     byte[] b = new byte[n * 2], raw = new byte[n * 2]; double sq = 0;
                     for (int k = 0; k < n; k++) { raw[2 * k] = (byte) (buf[k] & 0xff); raw[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); sq += (double) buf[k] * buf[k]; }
                     level = Math.sqrt(sq / n); lastMicAt = System.currentTimeMillis();
+                    if (!muted && on) { if (level > 1200) speechAcc += n * 1000L / RATE; else if (level < 400 && speechAcc > 0) speechAcc = Math.max(0, speechAcc - n * 1000L / RATE);
+                        if (speechAcc >= 6000) { speechAcc = 0; h.post(() -> { if (!on) return; lg("stall-restart sessions=" + sessions + " errors=" + errors); try { final SpeechRecognizer x = sr; if (x != null) x.cancel(); } catch (Exception ignored) {} sessionEnded(); }); } }
                     java.io.OutputStream ro = recOut; if (ro != null) { try { ro.write(raw); recBytes += raw.length; } catch (Exception ignored) {} }
                     if (!muted) System.arraycopy(raw, 0, b, 0, raw.length);
                     q.offer(b);
@@ -135,7 +138,7 @@ public class LiveEngine {
         StringBuilder sb = new StringBuilder(), fs = new StringBuilder();
         for (String f : finals) { sb.append(f).append(' '); fs.append(f).append(' '); }
         sb.append(partial);
-        String t = sb.toString().trim(); if (t.isEmpty() || t.equals(lastEmit)) return; lastEmit = t;
+        String t = sb.toString().trim(); if (t.isEmpty() || t.equals(lastEmit)) return; lastEmit = t; speechAcc = 0;
         cb.onText(t, Main.norm(fs.toString()).length);
     }
     private class L implements RecognitionListener {
