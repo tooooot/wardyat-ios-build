@@ -25,8 +25,10 @@ for L in sorted(pg['lines'], key=int):
         if fs: tl.append((o + fs[1], o + fs[2]))
         else: tl.append((o, o))
 print('كلمات الخط الزمني', len(tl), 'مدة الصوت', round(total, 1), flush=True)
-sh('adb', 'logcat', '-c'); sh('adb', 'shell', 'am', 'force-stop', 'net.wardyat.thabat')
-sh('adb', 'shell', 'am', 'start', '-n', 'net.wardyat.thabat/net.wardyat.labn.Tilawa', '--ei', 'page', '604', '--es', 'kid', 'tk1', '--es', 'sess', 'x', '--es', 'origin', 'http://10.0.2.2:4555'); time.sleep(9)
+PKG = os.environ.get('PKG', 'net.wardyat.thabat'); ACT = os.environ.get('ACT', 'net.wardyat.thabat/net.wardyat.labn.Tilawa')
+sh('adb', 'logcat', '-c'); sh('adb', 'shell', 'am', 'force-stop', PKG)
+extra = ['--es', 'kid', 'tk1', '--es', 'sess', 'x', '--es', 'origin', 'http://10.0.2.2:4555'] if PKG.endswith('thabat') else []
+sh('adb', 'shell', 'am', 'start', '-n', ACT, '--ei', 'page', '604', *extra); time.sleep(9)
 t0 = time.time(); p = subprocess.Popen(['python3', 'ci/inject.py', f'{A}/t604.wav', '1'])
 while time.time() - t0 < total + 12:
     time.sleep(5)

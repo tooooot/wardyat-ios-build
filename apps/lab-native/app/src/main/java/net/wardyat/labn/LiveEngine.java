@@ -40,6 +40,7 @@ public class LiveEngine {
     public String stats() { return "المحرك القديم المستقر"; }
     public boolean isOn() { return on; }
     private volatile long speechAcc = 0;   // ملي ثانية من كلام عالٍ بلا أي نص جديد؛ إن بلغت 3500 أعدنا الجلسة (المتعرّف علق)
+    public volatile long lastLoudAt = 0;
     public volatile double level = 0; public volatile long lastMicAt = 0; private volatile java.io.OutputStream recOut; private volatile long recBytes = 0; private java.io.File recFile;
     /** تسجيل صوت الميكروفون الخام (WAV 16kHz) لاختبارات المالك. */
     public synchronized boolean startRec(java.io.File f) { try { stopRec(); recFile = f; java.io.FileOutputStream o = new java.io.FileOutputStream(f); o.write(new byte[44]); recBytes = 0; recOut = o; return true; } catch (Exception e) { return false; } }
@@ -81,7 +82,7 @@ public class LiveEngine {
                     int n = a.read(buf, 0, buf.length); if (n <= 0) continue;
                     byte[] b = new byte[n * 2], raw = new byte[n * 2]; double sq = 0;
                     for (int k = 0; k < n; k++) { raw[2 * k] = (byte) (buf[k] & 0xff); raw[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); sq += (double) buf[k] * buf[k]; }
-                    level = Math.sqrt(sq / n); lastMicAt = System.currentTimeMillis();
+                    level = Math.sqrt(sq / n); lastMicAt = System.currentTimeMillis(); if (level > 1200 && !muted) lastLoudAt = lastMicAt;
                     if (!muted && on) { if (level > 1200) speechAcc += n * 1000L / RATE; else if (level < 400 && speechAcc > 0) speechAcc = Math.max(0, speechAcc - n * 1000L / RATE);
                         if (speechAcc >= 3500) { speechAcc = 0; h.post(() -> { if (!on) return; lg("stall-restart sessions=" + sessions + " errors=" + errors); try { final SpeechRecognizer x = sr; if (x != null) x.cancel(); } catch (Exception ignored) {} sessionEnded(); }); } }
                     java.io.OutputStream ro = recOut; if (ro != null) { try { ro.write(raw); recBytes += raw.length; } catch (Exception ignored) {} }
