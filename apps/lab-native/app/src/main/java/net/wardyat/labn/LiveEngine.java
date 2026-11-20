@@ -39,6 +39,14 @@ public class LiveEngine {
     public void setBarge(boolean on, Runnable cb) {}
     public String stats() { return "المحرك القديم المستقر"; }
     public boolean isOn() { return on; }
+    // ذاكرة آخر 12ث من الصوت: عند علوق المتعرّف نُعيد تغذية ما قيل منذ آخر نص جديد للجلسة الجديدة فلا يضيع الكلام
+    private final java.util.ArrayDeque<Object[]> hist = new java.util.ArrayDeque<>(); private volatile long lastNewTextAt = 0, startAt = 0;
+    public static int testFlags = 0;   // اختبار فقط: 8 = محاكاة علوق 5ث بعد 20ث (يبتلع المتعرّف الصوت)، 16 = بلا إعادة تغذية
+    private void replay() {
+        long now = System.currentTimeMillis(), from = Math.max(lastNewTextAt - 500, now - 12000); int n = 0;
+        synchronized (hist) { q.clear(); for (Object[] e : hist) if ((Long) e[0] >= from) { q.offer((byte[]) e[1]); n++; } }
+        lg("replay chunks=" + n);
+    }
     private volatile long speechAcc = 0;   // ملي ثانية من كلام عالٍ بلا أي نص جديد؛ إن بلغت 3500 أعدنا الجلسة (المتعرّف علق)
     public volatile long lastLoudAt = 0;
     public volatile double level = 0; public volatile long lastMicAt = 0; private volatile java.io.OutputStream recOut; private volatile long recBytes = 0; private java.io.File recFile;
@@ -56,7 +64,7 @@ public class LiveEngine {
     public void start(String language) {
         stop();
         lang = language == null || language.isEmpty() ? "ar-SA" : language;
-        finals.clear(); partial = ""; lastEmit = ""; sessions = errors = 0; muted = false; on = true;
+        finals.clear(); partial = ""; lastEmit = ""; sessions = errors = 0; muted = false; on = true; startAt = lastNewTextAt = System.currentTimeMillis(); synchronized (hist) { hist.clear(); }
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) { cb.onError("no-recognizer"); on = false; return; }
         lg("بدء " + lang + (Build.VERSION.SDK_INT >= 33 ? " متصل" : " حلقة"));
         if (Build.VERSION.SDK_INT >= 33) startMic();
@@ -84,10 +92,10 @@ public class LiveEngine {
                     for (int k = 0; k < n; k++) { raw[2 * k] = (byte) (buf[k] & 0xff); raw[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); sq += (double) buf[k] * buf[k]; }
                     level = Math.sqrt(sq / n); lastMicAt = System.currentTimeMillis(); if (level > 1200 && !muted) lastLoudAt = lastMicAt;
                     if (!muted && on) { if (level > 1200) speechAcc += n * 1000L / RATE; else if (level < 400 && speechAcc > 0) speechAcc = Math.max(0, speechAcc - n * 1000L / RATE);
-                        if (speechAcc >= 3500) { speechAcc = 0; h.post(() -> { if (!on) return; lg("stall-restart sessions=" + sessions + " errors=" + errors); try { final SpeechRecognizer x = sr; if (x != null) x.cancel(); } catch (Exception ignored) {} sessionEnded(); }); } }
+                        if (speechAcc >= 3500) { speechAcc = 0; h.post(() -> { if (!on) return; lg("stall-restart sessions=" + sessions + " errors=" + errors); try { final SpeechRecognizer x = sr; if (x != null) x.cancel(); } catch (Exception ignored) {} if ((testFlags & 16) == 0) replay(); sessionEnded(); }); } }
                     java.io.OutputStream ro = recOut; if (ro != null) { try { ro.write(raw); recBytes += raw.length; } catch (Exception ignored) {} }
                     if (!muted) System.arraycopy(raw, 0, b, 0, raw.length);
-                    q.offer(b);
+                    q.offer(b); { long nw = System.currentTimeMillis(); synchronized (hist) { hist.addLast(new Object[]{nw, b}); while (!hist.isEmpty() && nw - (Long) hist.peekFirst()[0] > 12000) hist.pollFirst(); } }
                 }
             } catch (Throwable e) { final String m = "mic:" + e.getClass().getSimpleName(); h.post(() -> cb.onError(m)); }
             finally { try { if (a != null) { a.stop(); a.release(); } } catch (Exception ignored) {} }
@@ -116,7 +124,7 @@ public class LiveEngine {
                 i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE);
                 new Thread(() -> {
                     try (OutputStream o = new ParcelFileDescriptor.AutoCloseOutputStream(pp[1])) {
-                        while (sid == my && on) { byte[] b = q.poll(100, TimeUnit.MILLISECONDS); if (b != null) o.write(b); }
+                        while (sid == my && on) { byte[] b = q.poll(100, TimeUnit.MILLISECONDS); if (b != null) { long el = System.currentTimeMillis() - startAt; if ((testFlags & 8) != 0 && el > 20000 && el < 25000) continue; o.write(b); } }
                     } catch (Exception ignored) {}
                 }).start();
             }
@@ -139,7 +147,7 @@ public class LiveEngine {
         StringBuilder sb = new StringBuilder(), fs = new StringBuilder();
         for (String f : finals) { sb.append(f).append(' '); fs.append(f).append(' '); }
         sb.append(partial);
-        String t = sb.toString().trim(); if (t.isEmpty() || t.equals(lastEmit)) return; lastEmit = t; speechAcc = 0;
+        String t = sb.toString().trim(); if (t.isEmpty() || t.equals(lastEmit)) return; lastEmit = t; speechAcc = 0; lastNewTextAt = System.currentTimeMillis();
         cb.onText(t, Main.norm(fs.toString()).length);
     }
     private class L implements RecognitionListener {

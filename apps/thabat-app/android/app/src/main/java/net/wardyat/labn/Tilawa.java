@@ -59,7 +59,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); Ds.init(this);
         page = getIntent().getIntExtra("page", 604);
-        tbKid = getIntent().getStringExtra("kid"); tbSess = getIntent().getStringExtra("sess"); tbOrigin = getIntent().getStringExtra("origin"); setResult(RESULT_OK); iso = getIntent().getIntExtra("iso", 0); Telem.off = (iso & 2) != 0; Telem.init(this, tbOrigin, "tilawa"); Telem.step("open", "p" + page);
+        tbKid = getIntent().getStringExtra("kid"); tbSess = getIntent().getStringExtra("sess"); tbOrigin = getIntent().getStringExtra("origin"); setResult(RESULT_OK); iso = getIntent().getIntExtra("iso", 0); LiveEngine.testFlags = iso; Telem.off = (iso & 2) != 0; Telem.init(this, tbOrigin, "tilawa"); Telem.step("open", "p" + page);
         try { words = new JSONObject(asset("qd/words.json")); plan = new JSONObject(asset("qd/plan_ab2.json")); chapters = new JSONArray(asset("qd/chapters.json")); try { waqf = new JSONObject(asset("waqf.json")); } catch (Exception e) { waqf = new JSONObject(); } } catch (Exception e) { Toast.makeText(this, "بيانات المصحف غير موجودة", Toast.LENGTH_LONG).show(); finish(); return; }
         root = new FrameLayout(this); root.setBackgroundColor(Color.parseColor("#efe6cc"));
         mv = new MushafView(this); mv.setTap(this::onTapWord); root.addView(mv, new FrameLayout.LayoutParams(-1, -1));
