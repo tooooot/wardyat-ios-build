@@ -11,6 +11,7 @@ final class Telem {
     private static final JSONArray ev = new JSONArray(), st = new JSONArray();
     private static String did, model, url = "https://thabat.wardyat.net/api/diag", mod = "";
     private static long t0;
+    static volatile boolean off = false;   // اختبار العزل: يوقف القياس كلياً
     static synchronized void init(Context c, String origin, String module) {
         mod = module == null ? "" : module; if (origin != null && origin.startsWith("http")) url = origin.replaceAll("/+$", "") + "/api/diag";
         if (did != null) return;
@@ -19,14 +20,17 @@ final class Telem {
         model = Build.MANUFACTURER + " " + Build.MODEL; t0 = System.currentTimeMillis();
     }
     static synchronized void step(String a, String x) {
+        if (off) return;
         try { JSONObject o = new JSONObject(); o.put("t", System.currentTimeMillis()); o.put("a", a); o.put("x", x == null ? "" : x); st.put(o); while (st.length() > 40) st.remove(0); } catch (Exception ignored) {}
     }
     /** حدث ذو أثر (خلل أو توقف أو ملخص جلسة). */
     static synchronized void ev(String k, String msg) {
+        if (off) return;
         try { JSONObject o = new JSONObject(); o.put("k", k); o.put("t", System.currentTimeMillis()); o.put("msg", msg == null ? "" : msg); o.put("at", mod); if (ev.length() < 30) ev.put(o); } catch (Exception ignored) {}
         step(k, msg == null ? "" : (msg.length() > 36 ? msg.substring(0, 36) : msg));
     }
     static void flush() {
+        if (off) return;
         final String body;
         synchronized (Telem.class) {
             if (did == null || (ev.length() == 0 && st.length() == 0)) return;

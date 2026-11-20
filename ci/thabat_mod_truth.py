@@ -27,7 +27,8 @@ for L in sorted(pg['lines'], key=int):
 print('كلمات الخط الزمني', len(tl), 'مدة الصوت', round(total, 1), flush=True)
 PKG = os.environ.get('PKG', 'net.wardyat.thabat'); ACT = os.environ.get('ACT', 'net.wardyat.thabat/net.wardyat.labn.Tilawa')
 sh('adb', 'logcat', '-c'); sh('adb', 'shell', 'am', 'force-stop', PKG)
-extra = ['--es', 'kid', 'tk1', '--es', 'sess', 'x', '--es', 'origin', 'http://10.0.2.2:4555'] if PKG.endswith('thabat') else []
+ISO = os.environ.get('ISO', '0'); TAG = os.environ.get('TAG', 'x')
+extra = ['--es', 'kid', 'tk1', '--es', 'sess', 'x', '--es', 'origin', 'http://10.0.2.2:4555', '--ei', 'iso', ISO] if PKG.endswith('thabat') else []
 sh('adb', 'shell', 'am', 'start', '-n', ACT, '--ei', 'page', '604', *extra); time.sleep(9)
 t0 = time.time(); p = subprocess.Popen(['python3', 'ci/inject.py', f'{A}/t604.wav', '1'])
 while time.time() - t0 < total + 12:
@@ -35,7 +36,7 @@ while time.time() - t0 < total + 12:
     if 'tilawa done' in sh('adb', 'logcat', '-d', '-s', 'LABN:D'): break
 t1 = time.time()
 log = sh('adb', 'logcat', '-d', '-v', 'epoch', '-s', 'LABN:D')
-open(f'{OUT}/truth_log.txt', 'w').write(log)
+open(f'{OUT}/truth_log_{TAG}.txt', 'w').write(log)
 ev = [(float(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5)), int(m.group(6))) for m in re.finditer(r'(\d+\.\d+)\s+\d+\s+\d+ D LABN\s*: tilawa cur=(\d+)/(\d+) G(\d+)Y(\d+)R(\d+)', log)]
 res = []
 res.append(f'عدد أحداث التفريغ: {len(ev)}؛ كلمات الصفحة: {len(tl)}؛ مدة الصوت: {total:.1f}ث')
@@ -56,4 +57,4 @@ if ev:
     res.append('تقدّم المؤشر مع الزمن (ث:مؤشر): ' + ' '.join(f'{int(e[0]-t0)}:{e[1]}' for e in ev[::max(1, len(ev)//15)]))
 res.append('تم الإتمام: ' + ('نعم' if 'tilawa done' in log else 'لا'))
 res.append('إعادات جلسة (stall-restart): ' + str(log.count('stall-restart')))
-open(f'{OUT}/truth.txt', 'w').write('\n'.join(res)); print('\n'.join(res))
+open(f'{OUT}/truth_{TAG}.txt', 'w').write(f'== iso={ISO} ==\n' + '\n'.join(res)); print(f'== iso={ISO} ==\n' + '\n'.join(res))

@@ -46,9 +46,9 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         if (eng.startRec(f)) { recBtn.setTextColor(Color.RED); Toast.makeText(this, "يسجّل… اقرأ، ثم اضغط ■ للإيقاف والرفع", Toast.LENGTH_SHORT).show(); } else Toast.makeText(this, "تعذّر بدء التسجيل", Toast.LENGTH_SHORT).show();
     }
     /** المؤشر المعروض: التفريغ يتأخر عن القارئ بكلمة تقريباً (قياس المحاكي: وسيط كلمة واحدة)، فنقدّم التظليل كلمة واحدة ما دام يتكلم الآن، وعند سكوته نعرض الموضع الدقيق. */
-    private int hiIdx() { if (R.length == 0) return 0; int lead = (listening && System.currentTimeMillis() - eng.lastLoudAt < 1500) ? 1 : 0; return Math.min(R.length - 1, cur + lead); }
+    private int hiIdx() { if (R.length == 0) return 0; int lead = (iso & 4) != 0 ? 0 : (listening && System.currentTimeMillis() - eng.lastLoudAt < 1500) ? 1 : 0; return Math.min(R.length - 1, cur + lead); }
     private int lastHi = -1;
-    private boolean endTimer = false; private int tbNext = 0; private String tbKid, tbSess, tbOrigin;
+    private boolean endTimer = false; private int iso = 0; private int tbNext = 0; private String tbKid, tbSess, tbOrigin;
     private int prevCur = 0;
     private int page = 604; private final List<MushafView.W> E = new ArrayList<>(); private String[] R = new String[0]; private int[] st = new int[0];
     private final Track.Flow flow = new Track.Flow(); private boolean done = false, listening = false, frameOn = false; private int cur = 0;
@@ -59,7 +59,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); Ds.init(this);
         page = getIntent().getIntExtra("page", 604);
-        tbKid = getIntent().getStringExtra("kid"); tbSess = getIntent().getStringExtra("sess"); tbOrigin = getIntent().getStringExtra("origin"); setResult(RESULT_OK); Telem.init(this, tbOrigin, "tilawa"); Telem.step("open", "p" + page);
+        tbKid = getIntent().getStringExtra("kid"); tbSess = getIntent().getStringExtra("sess"); tbOrigin = getIntent().getStringExtra("origin"); setResult(RESULT_OK); iso = getIntent().getIntExtra("iso", 0); Telem.off = (iso & 2) != 0; Telem.init(this, tbOrigin, "tilawa"); Telem.step("open", "p" + page);
         try { words = new JSONObject(asset("qd/words.json")); plan = new JSONObject(asset("qd/plan_ab2.json")); chapters = new JSONArray(asset("qd/chapters.json")); try { waqf = new JSONObject(asset("waqf.json")); } catch (Exception e) { waqf = new JSONObject(); } } catch (Exception e) { Toast.makeText(this, "بيانات المصحف غير موجودة", Toast.LENGTH_LONG).show(); finish(); return; }
         root = new FrameLayout(this); root.setBackgroundColor(Color.parseColor("#efe6cc"));
         mv = new MushafView(this); mv.setTap(this::onTapWord); root.addView(mv, new FrameLayout.LayoutParams(-1, -1));
@@ -85,7 +85,7 @@ public class Tilawa extends Activity implements LiveEngine.Cb {
         root.addView(botBar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v, ins) -> { mv.setPadding(0, 0, 0, 0); FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mv.getLayoutParams(); lp.setMargins(dp(4), ins.getSystemWindowInsetTop() + dp(2), dp(4), ins.getSystemWindowInsetBottom() + dp(32)); mv.setLayoutParams(lp); ((FrameLayout.LayoutParams) topBar.getLayoutParams()).topMargin = ins.getSystemWindowInsetTop(); ((FrameLayout.LayoutParams) strip.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom() + dp(2); ((FrameLayout.LayoutParams) botBar.getLayoutParams()).bottomMargin = ins.getSystemWindowInsetBottom(); return ins; });
-        root.requestApplyInsets(); h.post(stripTick);
+        root.requestApplyInsets(); if ((iso & 1) == 0) h.post(stripTick);
         eng = new LiveEngine(this, this); eng.setBarge(false, () -> { if (pOn) { android.util.Log.d("LABN", "barge-in"); Telem.step("barge", "p" + page); stopSheikh(); } });
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 3);
         loadPage(page); h.postDelayed(() -> { if (!done) startListen(); }, 900);
