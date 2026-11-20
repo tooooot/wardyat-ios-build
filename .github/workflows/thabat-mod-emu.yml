@@ -3,6 +3,9 @@ name: ثبات — اختبار دمج انطلاقة والتلاوة على ا
 # يبني وحدة labn (debug) ويشغّلها على محاكي بميكروفون افتراضي مع خادم انطلاقة محلي، ويمرّر الدورة كاملة بصوت القطع. لا أسرار.
 on:
   workflow_dispatch:
+    inputs:
+      wav_url: { description: 'رابط تسجيل قراءة المالك (اختياري)', required: false, default: '' }
+      page: { description: 'رقم الصفحة', required: false, default: '60' }
 jobs:
   emu:
     runs-on: ubuntu-latest
@@ -75,6 +78,8 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           QEMU_AUDIO_DRV: pa
+          WAV_URL: ${{ inputs.wav_url }}
+          PAGE: ${{ inputs.page }}
           QEMU_PA_SOURCE: vmic.monitor
           QEMU_PA_SINK: vmic
         with:

@@ -35,6 +35,9 @@ public class LiveEngine {
     public int sessions = 0, errors = 0;
 
     public LiveEngine(Context c, Cb cb) { this.ctx = c; this.cb = cb; }
+    // نسخة المحرك القديمة المستقرة (v35): المقاطعة بالصوت ملغاة، وهذه الدوال للتوافق فقط
+    public void setBarge(boolean on, Runnable cb) {}
+    public String stats() { return "المحرك القديم المستقر"; }
     public boolean isOn() { return on; }
     private void lg(String s) { cb.onLog(s); }
 
