@@ -148,11 +148,11 @@ public class LiveEngine {
         for (String f : finals) { sb.append(f).append(' '); fs.append(f).append(' '); }
         sb.append(partial);
         String t = sb.toString().trim(); if (t.isEmpty() || t.equals(lastEmit)) return; lastEmit = t; speechAcc = 0; lastNewTextAt = System.currentTimeMillis();
-        cb.onText(t, Main.norm(fs.toString()).length);
+        cb.onLog("heard f" + finals.size() + " " + t); cb.onText(t, Main.norm(fs.toString()).length);
     }
     private class L implements RecognitionListener {
         public void onReadyForSpeech(Bundle p) {} public void onBeginningOfSpeech() {} public void onRmsChanged(float v) {} public void onBufferReceived(byte[] b) {} public void onEndOfSpeech() {} public void onEvent(int t, Bundle p) {}
-        public void onError(int e) { errors++; if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { cb.onError("not-allowed"); stop(); return; } sessionEnded(); }
+        public void onError(int e) { errors++; cb.onLog("sr-error " + e); if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { cb.onError("not-allowed"); stop(); return; } sessionEnded(); }
         public void onResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty()) { commitIfNewUtterance(a.get(0)); partial = a.get(0); } emit(); sessionEnded(); }
         public void onPartialResults(Bundle r) { ArrayList<String> a = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION); if (a != null && !a.isEmpty() && !a.get(0).trim().isEmpty()) { commitIfNewUtterance(a.get(0)); partial = a.get(0); emit(); } }
     }

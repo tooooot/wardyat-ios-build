@@ -20,6 +20,7 @@ def one(item, warm):
         if 'tilawa done' in sh('adb', 'logcat', '-d', '-s', 'LABN:D'): break
     p.terminate()
     log = sh('adb', 'logcat', '-d', '-v', 'epoch', '-s', 'LABN:D')
+    open(f"{OUT}/benchlog_{TAG}_{item['id']}_{'w' if warm else 'r'}{item.get('_i',0)}.txt", 'w').write(log)
     ev = [(float(m[1]) - t0, int(m[2]), int(m[3]), int(m[4])) for m in re.finditer(r'(\d+\.\d+)\s+\d+\s+\d+ D LABN\s*: tilawa cur=(\d+)/(\d+) G(\d+)Y\d+R\d+', log)]
     r = {'item': item['id'], 'warmup': warm, 'events': len(ev), 'done': 'tilawa done' in log, 'stall_restarts': log.count('stall-restart'), 'dur': round(total, 1)}
     if ev:
@@ -33,5 +34,5 @@ for it in corpus:
     if ONLY and it['id'] not in ONLY: continue
     if not os.path.exists(f"{A}/{it['wav']}"): print('تخطي (لا ملف):', it['id']); continue
     for i in range(RUNS + 1):
-        r = one(it, i == 0); r['run'] = i; res.append(r); print(json.dumps(r, ensure_ascii=False), flush=True)
+        it['_i'] = i; r = one(it, i == 0); r['run'] = i; res.append(r); print(json.dumps(r, ensure_ascii=False), flush=True)
 json.dump(res, open(f'{OUT}/bench_{TAG}.json', 'w'), ensure_ascii=False, indent=1)
