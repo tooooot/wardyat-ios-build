@@ -13,7 +13,7 @@ public final class Track {
                 if (q >= c && q < c + 5) continue;
                 if (!Main.eq(R[q], w)) continue;
                 boolean conf = nx != null && q + 1 < n && Main.near(R[q + 1], nx);
-                if (!conf && nx == null && w.length() >= 4) { int u = 0; for (String x : R) if (Main.eq(x, w)) u++; conf = u == 1; }
+                // قفزة بعيدة تحتاج تأكيد الكلمة التالية؛ حُذفت قاعدة «كلمة فريدة أخيرة» لأنها تقفز خطأً (قياس 2026-11-21: 202 من 624 قفزة خاطئة)
                 if (conf) { p = q; break; }
             }
             if (p >= 0) { if (p >= c && p - c <= 2) for (int g = c; g < p; g++) if (st[g] == 0) st[g] = 2; st[p] = 1; c = p + 1; j++; continue; }

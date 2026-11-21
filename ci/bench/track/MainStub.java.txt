@@ -1,0 +1,9 @@
+package net.wardyat.labn;
+public class Main {
+    static String strip(String w) { return w.length() > 3 && w.startsWith("ال") ? w.substring(2) : w; }
+    static int lev(String a, String b) { int[] p = new int[b.length() + 1], c = new int[b.length() + 1]; for (int j = 0; j <= b.length(); j++) p[j] = j; for (int i = 1; i <= a.length(); i++) { c[0] = i; for (int j = 1; j <= b.length(); j++) c[j] = Math.min(Math.min(c[j - 1], p[j]) + 1, p[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1)); int[] t = p; p = c; c = t; } return p[b.length()]; }
+    static double subCost(String a, String b) { if (a.equals(b)) return 0; String x = strip(a), y = strip(b); if (x.equals(y)) return 0.2; int d = lev(x, y); int ml = Math.min(x.length(), y.length()); if (ml >= 3 && (x.startsWith(y) || y.startsWith(x))) return 0.3; return ml >= 5 && d <= Math.max(1, ml / 4) ? 0.3 : 1.0; }
+    static boolean eq(String a, String b) { return subCost(a, b) == 0; }
+    static boolean near(String a, String b) { return subCost(a, b) < 1; }
+    static String[] norm(String t) { String x = t.replaceAll("[\\u064B-\\u065F\\u0640]", "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه').toLowerCase().replaceAll("[^\\p{L}\\s]", " ").trim(); return x.isEmpty() ? new String[0] : x.split("\\s+"); }
+}

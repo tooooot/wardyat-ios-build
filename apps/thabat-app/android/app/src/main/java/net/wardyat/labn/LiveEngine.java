@@ -47,6 +47,7 @@ public class LiveEngine {
         synchronized (hist) { q.clear(); for (Object[] e : hist) if ((Long) e[0] >= from) { q.offer((byte[]) e[1]); n++; } }
         lg("replay chunks=" + n);
     }
+    private volatile long sessStart = 0;
     private volatile long speechAcc = 0;   // ملي ثانية من كلام عالٍ بلا أي نص جديد؛ إن بلغت 3500 أعدنا الجلسة (المتعرّف علق)
     public volatile long lastLoudAt = 0;
     public volatile double level = 0; public volatile long lastMicAt = 0; private volatile java.io.OutputStream recOut; private volatile long recBytes = 0; private java.io.File recFile;
@@ -91,7 +92,8 @@ public class LiveEngine {
                     byte[] b = new byte[n * 2], raw = new byte[n * 2]; double sq = 0;
                     for (int k = 0; k < n; k++) { raw[2 * k] = (byte) (buf[k] & 0xff); raw[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); sq += (double) buf[k] * buf[k]; }
                     level = Math.sqrt(sq / n); lastMicAt = System.currentTimeMillis(); if (level > 1200 && !muted) lastLoudAt = lastMicAt;
-                    if (!muted && on) { if (level > 1200) speechAcc += n * 1000L / RATE; 
+                    if (!muted && on) { if (level > 1200) speechAcc += n * 1000L / RATE; if ((testFlags & 256) != 0 && sessStart > 0 && System.currentTimeMillis() - sessStart > 8000) { sessStart = 0; h.post(() -> { if (!on) return; lg("chunk-restart sessions=" + sessions); try { final SpeechRecognizer x = sr; if (x != null) x.cancel(); } catch (Exception ignored) {} sessionEnded(); }); }
+                        
                         if (speechAcc >= ((testFlags & 64) != 0 ? 1500 : 3500) && (testFlags & 32) == 0) { speechAcc = 0; h.post(() -> { if (!on) return; lg("stall-restart sessions=" + sessions + " errors=" + errors); try { final SpeechRecognizer x = sr; if (x != null) x.cancel(); } catch (Exception ignored) {} sessionEnded(); }); } }
                     java.io.OutputStream ro = recOut; if (ro != null) { try { ro.write(raw); recBytes += raw.length; } catch (Exception ignored) {} }
                     if (!muted) System.arraycopy(raw, 0, b, 0, raw.length);
@@ -113,9 +115,15 @@ public class LiveEngine {
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 20000L);
-            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 20000L);
-            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60000L);
+            if ((testFlags & 128) != 0) {   // تجربة: جلسات قصيرة تنتهي بوقفة قصيرة
+                i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L);
+                i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 800L);
+            } else {
+                i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 20000L);
+                i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 20000L);
+                i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60000L);
+            }
+            sessStart = System.currentTimeMillis();
             if (Build.VERSION.SDK_INT >= 33) {
                 final ParcelFileDescriptor[] pp = ParcelFileDescriptor.createPipe(); final int my = ++sid;
                 i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pp[0]);
