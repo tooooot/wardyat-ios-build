@@ -9,7 +9,7 @@ adb shell am start -n net.wardyat.thabat/.MainActivity; sleep 15; adb exec-out s
 if [ "${MODE:-}" = "bench" ]; then
   if [ -n "${WAV_URL:-}" ]; then   # WAV_URL = name=url,name=url (أصوات المالك برابط مؤقت)
     mkdir -p ci/labn_audio; for kv in ${WAV_URL//,/ }; do curl -sfL -o "ci/labn_audio/${kv%%=*}.wav" "${kv#*=}" && ls -la "ci/labn_audio/${kv%%=*}.wav"; done
-    export ITEMS=$(for kv in ${WAV_URL//,/ }; do printf "%s," "${kv%%=*}"; done); export RUNS=${RUNS:-4}
+    export ITEMS=$(for kv in ${WAV_URL//,/ }; do printf "%s," "${kv%%=*}"; done); export RUNS=${RUNS:-4}; export ISO=${ISO_LIST%% *}
   fi
   PKG=net.wardyat.thabat ACT=net.wardyat.thabat/net.wardyat.labn.Tilawa TAG=${TAG:-thabat} python3 ci/bench/run_bench.py
 elif [ "${MODE:-}" = "truth" ]; then

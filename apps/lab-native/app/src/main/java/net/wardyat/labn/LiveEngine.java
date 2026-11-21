@@ -92,7 +92,7 @@ public class LiveEngine {
                     for (int k = 0; k < n; k++) { raw[2 * k] = (byte) (buf[k] & 0xff); raw[2 * k + 1] = (byte) ((buf[k] >> 8) & 0xff); sq += (double) buf[k] * buf[k]; }
                     level = Math.sqrt(sq / n); lastMicAt = System.currentTimeMillis(); if (level > 1200 && !muted) lastLoudAt = lastMicAt;
                     if (!muted && on) { if (level > 1200) speechAcc += n * 1000L / RATE; 
-                        if (speechAcc >= 3500) { speechAcc = 0; h.post(() -> { if (!on) return; lg("stall-restart sessions=" + sessions + " errors=" + errors); try { final SpeechRecognizer x = sr; if (x != null) x.cancel(); } catch (Exception ignored) {} sessionEnded(); }); } }
+                        if (speechAcc >= 3500 && (testFlags & 32) == 0) { speechAcc = 0; h.post(() -> { if (!on) return; lg("stall-restart sessions=" + sessions + " errors=" + errors); try { final SpeechRecognizer x = sr; if (x != null) x.cancel(); } catch (Exception ignored) {} sessionEnded(); }); } }
                     java.io.OutputStream ro = recOut; if (ro != null) { try { ro.write(raw); recBytes += raw.length; } catch (Exception ignored) {} }
                     if (!muted) System.arraycopy(raw, 0, b, 0, raw.length);
                     q.offer(b);

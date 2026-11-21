@@ -12,7 +12,7 @@ def dur(p):
 def one(item, warm):
     wav = f"{A}/{item['wav']}"; total = dur(wav)
     sh('adb', 'logcat', '-c'); sh('adb', 'shell', 'am', 'force-stop', PKG)
-    extra = ['--es', 'kid', 'tk1', '--es', 'sess', 'x', '--es', 'origin', 'http://10.0.2.2:4555'] if PKG.endswith('thabat') else []
+    extra = ['--es', 'kid', 'tk1', '--es', 'sess', 'x', '--es', 'origin', 'http://10.0.2.2:4555', '--ei', 'iso', os.environ.get('ISO', '0')] if PKG.endswith('thabat') else []
     sh('adb', 'shell', 'am', 'start', '-n', ACT, '--ei', 'page', str(item['page']), *extra); time.sleep(9)
     t0 = time.time(); p = subprocess.Popen(['python3', 'ci/inject.py', wav, '1'], stdout=subprocess.DEVNULL)
     while time.time() - t0 < total + 12:
