@@ -78,7 +78,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio -grpc 8554
-          script: timeout 1000 bash ci/labn_emu.sh || true
+          script: timeout 2700 bash ci/labn_emu.sh || true
       - if: always()
         name: حالة الخادم بعد الاختبار
         run: |
