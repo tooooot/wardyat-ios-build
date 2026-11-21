@@ -1,7 +1,35 @@
 {
  "_doc": "كل عنصر: id، wav (اسم الملف في ci/labn_audio أو رابط مؤقت)، page، kind (sheikh=توقيت معروف | owner=صوت المالك)، ref (نص مرجعي اختياري: قائمة كلمات الصفحة التي قُرئت فعلاً مع علامة الخطأ). الأصوات الحقيقية لا تُرفع للمستودع: تُقدَّم برابط عشوائي مؤقت أثناء التشغيل وتُحذف بعده.",
  "items": [
-  {"id": "sheikh604", "wav": "t604.wav", "page": 604, "kind": "sheikh"},
-  {"id": "owner60_a", "wav": "owner60_a.wav", "page": 60, "kind": "owner", "ref": null}
+  {
+   "id": "sheikh604",
+   "wav": "t604.wav",
+   "page": 604,
+   "kind": "sheikh"
+  },
+  {
+   "id": "owner61_a",
+   "wav": "owner61_a.wav",
+   "page": 61,
+   "kind": "owner",
+   "ref": null,
+   "phone": {
+    "cur_end": 90,
+    "n": 127,
+    "note": "على جوال المالك: توقف المؤشر عند 90/127 بعد 67.7ث"
+   }
+  },
+  {
+   "id": "owner61_b",
+   "wav": "owner61_b.wav",
+   "page": 61,
+   "kind": "owner",
+   "ref": null,
+   "phone": {
+    "cur_end": 10,
+    "n": 127,
+    "note": "على جوال المالك: توقف المؤشر عند 10/127 بعد 45.6ث"
+   }
+  }
  ]
 }
