@@ -611,6 +611,9 @@ function todayTab(tab, tabs) {
     }
     if ((s.habits || []).includes('tilawa') && s.reading && s.reading.target) {   // تلاوة اليوم: صفحات المصحف بعدد يومي
       const r = s.reading;
+      if (RM() && window.TILAWA_LOCK !== false) {   // التلاوة مقفلة في تطبيق أندرويد مؤقتاً حتى يُحلّ انقطاع الاستماع (قرار المالك 2026-11-21)؛ الويب لا يتأثر
+        cards.push(el('div', { class: 'card', id: 'hb-tilawa' }, el('div', { class: 'row' }, el('div', { class: 'avatar av2' }, '🔒'), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, 'التلاوة مقفلة مؤقتاً'), el('div', { class: 'mute' }, 'نحسّن الاستماع ونعود إليها قريباً إن شاء الله')))));
+      } else
       cards.push(el('div', { class: r.complete ? 'card' : 'ayahcard', id: 'hb-tilawa' }, el('div', { class: 'row' }, el('div', { class: 'avatar av2' }, r.complete ? ic('check') : ic('star')), el('div', { class: 'grow' }, el('h2', { style: 'margin:0' }, r.complete ? 'أتممت تلاوة اليوم' : `تلاوة اليوم: ${AR_N(r.done)} من ${AR_N(r.target)} صفحات`), el('div', { class: 'mute' }, r.complete ? 'بارك الله لك' : 'اقرأ الصفحة ثم اضغط «أتممتها»'))),
         el('button', { class: r.complete ? 'btn ghost' : 'btn gold', onclick: async () => { if (RM()) { try { const sv = await api('v2/kids/' + p.kidId + '/state'); await RM().openTilawa({ kid: p.kidId, sess: (() => { try { return localStorage.getItem('ayah_session') || ''; } catch (_) { return ''; } })(), origin: 'https://thabat.wardyat.net', page: +sv.readPage || 1 }); location.reload(); } catch (e) { toast(errMsg(e)); } return; } location.href = lessonUrl(p.kidId, 'tilawa'); } }, r.complete ? 'اقرأ المزيد' : 'ابدأ التلاوة')));
     }
