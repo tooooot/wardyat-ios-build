@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       page: { description: 'رقم الصفحة', default: '56' }
+      wav_url: { description: 'name=url,name=url (أصوات المالك برابط مؤقت)', default: '' }
       only: { description: 'سرعات/أصوات مفصولة بمسافة (فارغ = الأربع)', default: '' }
 
 jobs:
@@ -18,7 +19,13 @@ jobs:
         with: { xcode-version: latest-stable }
       - run: brew install ffmpeg
       - name: تلاوة مسجّلة
+        if: ${{ inputs.wav_url == '' }}
         run: bash ci/emu_audio.sh ${{ inputs.page }}
+      - name: أصوات المالك
+        if: ${{ inputs.wav_url != '' }}
+        env: { WAV_URL: "${{ inputs.wav_url }}" }
+        run: |
+          for kv in ${WAV_URL//,/ }; do n=${kv%%=*}; curl -sfL -o /tmp/in_$n.wav "${kv#*=}" && ffmpeg -loglevel error -y -i /tmp/in_$n.wav -ar 16000 -ac 1 -c:a pcm_s16le ci/speech_$n.wav; done; ls -la ci/*.wav
       - name: تطبيق التعرّف لمحاكي iPhone
         run: |
           mkdir -p ci/out ci/sfrec.app
