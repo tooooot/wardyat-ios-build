@@ -1,0 +1,29 @@
+name: Whisper — هل يسمع محرك مفتوح ما يفوت محرك Google؟
+
+# يفرّغ تسجيلات المالك (برابط مؤقت) بنماذج Whisper على المعالج ويحفظ النص مع توقيت الكلمات. لا أسرار، ولا يُرفع الصوت.
+on:
+  workflow_dispatch:
+    inputs:
+      wav_url: { description: 'name=url,name=url', required: true }
+      models: { description: 'نماذج faster-whisper مفصولة بمسافة', required: false, default: 'small large-v3' }
+jobs:
+  whisper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install -q faster-whisper
+      - name: تنزيل التسجيلات
+        run: |
+          mkdir -p ci/out wav
+          for kv in $(echo "${{ inputs.wav_url }}" | tr ',' ' '); do curl -sfL -o "wav/${kv%%=*}.wav" "${kv#*=}" && ls -la "wav/${kv%%=*}.wav"; done
+      - name: تفريغ
+        run: python3 ci/whisper/run.py "${{ inputs.models }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: whisper-out
+          path: ci/out/
+          retention-days: 2
