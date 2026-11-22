@@ -313,7 +313,7 @@ struct CalendarWidget: Widget {
         }
         .configurationDisplayName("تقويم الورديات")
         .description("تقويم الشهر كاملاً بألوان ورديتك")
-        .supportedFamilies([.systemLarge])
+        .supportedFamilies([.systemLarge, .systemExtraLarge])
     }
 }
 

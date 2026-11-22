@@ -15,6 +15,7 @@ export function StoreLanding() {
           <a href={APPLE_URL} className="block rounded-xl bg-white py-3 font-semibold text-[#0f2a4a]">تحميل من App Store</a>
           <a href={PLAY_URL} className="block rounded-xl bg-white py-3 font-semibold text-[#0f2a4a]">تحميل من Google Play</a>
         </div>
+        <a href="https://apps.wardyat.net/petro/petro.apk" download className="block rounded-xl border border-white/50 py-3 font-semibold text-white">جوال هواوي؟ حمّل ملف التطبيق (APK)</a>
         <a href="https://apps.wardyat.net/petro/privacy" className="block text-xs text-white/60 underline">سياسة الخصوصية</a>
       </div>
     </main>
