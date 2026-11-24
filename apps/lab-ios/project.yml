@@ -15,6 +15,8 @@ targets:
         NSSpeechRecognitionUsageDescription: نستخدم التعرّف على الكلام لاختبار تحويل القراءة إلى نص.
         UILaunchScreen: {}
         ITSAppUsesNonExemptEncryption: false
+        CFBundleVersion: "2"
+        CFBundleShortVersionString: "1.0"
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
