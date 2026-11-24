@@ -9,7 +9,8 @@ android {
     namespace = "com.petroshift.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "net.wardyat.petro"
+        // تجربة فقط: -PpetroIdSuffix=.test يثبّت نسخة بحزمة مختلفة بجانب نسخة المتجر (بلا دخول Google/Firebase). الإنتاج بلا لاحقة.
+        applicationId "net.wardyat.petro" + (project.findProperty("petroIdSuffix") ?: "")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 17
