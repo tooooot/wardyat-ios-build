@@ -4,14 +4,12 @@ import { useWorkLogs } from '@/hooks/useWorkLogs';
 import { usePaySettings } from '@/hooks/usePaySettings';
 import { usePayRules } from '@/hooks/usePayRules';
 import { useScheduleSync } from '@/hooks/useScheduleSync';
-import { PayRulesAdmin } from '@/components/PayRulesAdmin';
 import { syncShiftWidget } from '@/utils/shiftWidget';
 import { useReminderSettings } from '@/hooks/useReminderSettings';
 import { syncOvertimeReminders, onReminderOpened } from '@/utils/overtimeReminderNative';
 import { PayPeriodPage } from '@/components/PayPeriodPage';
-import { AdminPayrollPage } from '@/components/AdminPayrollPage';
-import { AdminHub } from '@/components/AdminHub';
-import { CalendarAdminPage } from '@/components/CalendarAdminPage';
+import { ControlPanel } from '@/components/ControlPanel';
+import { useAdminTodo } from '@/components/AdminGuide';
 import { usePayrollCalendar } from '@/hooks/usePayrollCalendar';
 import { isStubDay, withDerivedStub } from '@/utils/payrollCalendar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -40,12 +38,10 @@ import { CountdownsPage } from '@/components/CountdownsPage';
 import { HomeFootballCard } from '@/components/HomeFootballCard';
 import { HomeCountdownStrip, useSalaryDaysLeft } from '@/components/HomeCountdownStrip';
 import { RemindersPage } from '@/components/RemindersPage';
-import { SowalifPage } from '@/components/SowalifPage';
 import { FootballPage } from '@/components/FootballPage';
 import { LoginPage } from '@/components/LoginPage';
 import { useFootballCalls } from '@/hooks/useFootballCalls';
 import type { FootballCallEvent } from '@/utils/footballCalls';
-import { BooksFeedPage } from '@/components/BooksFeedPage';
 import { MorePage } from '@/components/MorePage';
 import { LegendPage } from '@/components/LegendPage';
 import { ContactUsPage } from '@/components/ContactUsPage';
@@ -150,6 +146,7 @@ const Index = () => {
   }, [payrollEntries, paySettings.stubDay]);
 
   const [activeTab, setActiveTab] = useState<TabType>('home');
+  const adminTodo = useAdminTodo(isAdmin, activeTab);
   const salaryDaysLeft = useSalaryDaysLeft(config.salaryDay, payrollEntries);
   // نداء كورة وصل (إشعار/شاشة نداء): نفتح تبويب الكورة ونسلّمه الحدث ليعرض نافذة الرد
   const [incomingCall, setIncomingCall] = useState<FootballCallEvent | null>(null);
@@ -225,14 +222,6 @@ const Index = () => {
               )}
             </button>
 
-            {/* Settings */}
-            <button
-              onClick={() => setShowSettings(true)}
-              className="p-2 rounded-lg hover:bg-white/10 transition-colors"
-            >
-              <Settings className="w-5 h-5" />
-            </button>
-
             {/* الحساب — يفتح «المزيد» حيث الحساب في أعلاه */}
             <button
               onClick={() => setActiveTab('more')}
@@ -249,32 +238,12 @@ const Index = () => {
       <main className="flex-1 overflow-hidden flex flex-col pb-24 safe-area-bottom">
         {activeTab === 'home' && (
           <div className="flex-1 flex flex-col overflow-y-auto p-3 gap-2">
-            {/* Notification Permission Banner */}
-            <NotificationPermissionBanner 
-              onPermissionGranted={() => {
-                addNotification({
-                  title: 'تم تفعيل الإشعارات',
-                  body: 'ستصلك الآن تذكيرات بمواعيد الدوام',
-                  type: 'general',
-                });
-              }}
-            />
-
             {/* العدّاد: كم يوم للراتب والكت أوف وأقرب إجازة */}
             <HomeCountdownStrip salaryDay={config.salaryDay} payroll={payrollEntries} events={countdownEvents} onOpen={() => setActiveTab('countdowns')} />
 
-            <HomeFootballCard group={selectedGroup} onOpen={() => setActiveTab('football')} onSetHousing={(v) => updatePaySettings({ livesInHousing: v })} />
+            <HomeFootballCard group={selectedGroup} onOpen={() => setActiveTab('football')} />
 
-            {/* Holidays Legend Bar - Above Calendar */}
-            {showLegendBar && (
-              <HolidaysLegendBar
-                visibleHolidays={visibleHolidays}
-                onToggleHoliday={toggleHoliday}
-              />
-            )}
-
-            {/* Color legend (always visible — explains the day strip colors) */}
-            <EventColorBar />
+            <button onClick={() => setActiveTab('legend')} data-testid="legend-open" className="self-start rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground/70">ⓘ شرح الألوان والعطل</button>
 
             {/* Calendar */}
             <div>
@@ -288,10 +257,6 @@ const Index = () => {
               />
             </div>
 
-            {/* Shifts Legend Bar - Below Calendar */}
-            {showLegendBar && (
-              <ShiftsLegendBar />
-            )}
           </div>
         )}
 
@@ -304,6 +269,11 @@ const Index = () => {
               <ChevronRight className="w-4 h-4" />
               <span className="text-sm">رجوع</span>
             </button>
+            <button
+              onClick={() => { setSelectedDate(new Date()); setShowAddEvent(true); }}
+              data-testid="add-event"
+              className="w-full rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground"
+            >＋ إضافة حدث أو إجازة</button>
             <EventsList events={events} onRemove={removeEvent} />
           </div>
         )}
@@ -323,6 +293,11 @@ const Index = () => {
               <ChevronRight className="w-4 h-4" />
               <span className="text-sm">رجوع</span>
             </button>
+            <NotificationPermissionBanner
+              onPermissionGranted={() => {
+                addNotification({ title: 'تم تفعيل الإشعارات', body: 'ستصلك الآن تذكيرات بمواعيد الدوام', type: 'general' });
+              }}
+            />
             <RemindersPage
               notificationSettings={notificationSettings}
               onNotificationSettingsChange={setNotificationSettings}
@@ -339,7 +314,12 @@ const Index = () => {
               <ChevronRight className="w-4 h-4" />
               <span className="text-sm">رجوع</span>
             </button>
-            <LegendPage />
+            <div className="space-y-3">
+              <HolidaysLegendBar visibleHolidays={visibleHolidays} onToggleHoliday={toggleHoliday} />
+              <EventColorBar />
+              <ShiftsLegendBar />
+              <LegendPage />
+            </div>
           </div>
         )}
 
@@ -352,6 +332,7 @@ const Index = () => {
               livesInHousing={paySettings.livesInHousing}
               onSetHousing={(v) => updatePaySettings({ livesInHousing: v })}
               groupLabel={`مجموعة ${selectedGroup}`}
+              adminTodo={adminTodo}
             />
           </div>
         )}
@@ -376,29 +357,18 @@ const Index = () => {
           </div>
         )}
 
-        {activeTab === 'adminhub' && isAdmin && (
-          <div className="flex-1 overflow-auto p-4 pb-24">
-            <AdminHub onBack={() => setActiveTab('more')} onNavigate={setActiveTab} />
-          </div>
-        )}
-
-        {activeTab === 'calendaradmin' && canEditCalendar && (
-          <div className="flex-1 overflow-auto p-4 pb-24">
-            <CalendarAdminPage onBack={() => setActiveTab('more')} />
-          </div>
-        )}
-
-        {activeTab === 'payrolladmin' && canEnterData && (
+        {activeTab === 'controlpanel' && (
           <div className="flex-1 overflow-auto p-4">
-            <button
-              onClick={() => setActiveTab('more')}
-              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-4"
-            >
-              <ChevronRight className="w-4 h-4" />
-              <span className="text-sm">رجوع</span>
-            </button>
-            <AdminPayrollPage entries={payrollRaw} error={payrollError} onSave={savePayroll} onRemove={removePayroll} />
-            {canEditPayroll && <div className="mt-4"><PayRulesAdmin rules={payRules} onSave={savePayRules} /></div>}
+            <ControlPanel
+              onBack={() => setActiveTab('more')}
+              onNavigate={setActiveTab}
+              payrollRaw={payrollRaw}
+              payrollError={payrollError}
+              savePayroll={savePayroll}
+              removePayroll={removePayroll}
+              payRules={payRules}
+              savePayRules={savePayRules}
+            />
           </div>
         )}
 
@@ -406,10 +376,6 @@ const Index = () => {
           <div className="flex-1 overflow-auto p-4">
             <ContactUsPage onBack={() => setActiveTab('more')} />
           </div>
-        )}
-
-        {activeTab === 'sowalif' && (
-          <SowalifPage />
         )}
 
         {activeTab === 'football' && (
@@ -428,11 +394,6 @@ const Index = () => {
           </div>
         )}
 
-        {activeTab === 'books' && (
-          <div className="flex-1 overflow-hidden">
-            <BooksFeedPage />
-          </div>
-        )}
       </main>
 
       {/* Bottom Navigation */}
@@ -441,10 +402,7 @@ const Index = () => {
         onTabChange={setActiveTab}
         payBadge={payBadge}
         countdownDays={salaryDaysLeft}
-        onAddClick={() => {
-          setSelectedDate(new Date());
-          setShowAddEvent(true);
-        }}
+        adminTodo={adminTodo}
         position={showPhoneFrame ? 'absolute' : 'fixed'}
       />
 

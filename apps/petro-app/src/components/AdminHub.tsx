@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { TeamManager } from '@/components/TeamManager';
-import { AdminGuide, GuideTarget } from '@/components/AdminGuide';
-import type { TabType } from '@/components/BottomNav';
 
 // القاعدة تسمح للمدير وحده بكل ما هنا (RLS + دوال admin_*)؛ الواجهة لا تُظهر الصفحة لغيره.
 const db = supabase as any;
@@ -14,7 +10,7 @@ const db = supabase as any;
 interface Field { id: string; name: string; requires_housing: boolean }
 interface Player { user_id: string; display_name: string | null; email: string; provider: string | null; shift_group: string | null; lives_in_housing: boolean; banned: boolean; has_push: boolean; field_ids: string[]; last_active: string }
 interface Gathering { id: string; field_id: string; gathering_time: string; status: string; shift_group: string | null; announced_at: string | null; max_players: number | null }
-interface Holiday { id: string; title: string; start_date: string; end_date: string; is_active: boolean | null }
+interface Holiday { id: string; title: string; start_date: string; end_date: string; is_active: boolean | null; type?: string | null; note?: string | null }
 
 const WINDOWS: { key: string; label: string; def: [number, number] }[] = [
   { key: 'morning8', label: 'صباح 8 ساعات (6–14)', def: [17, 22] },
@@ -48,7 +44,7 @@ function Section({ id, title, children, openSignal }: { id: string; title: strin
 }
 
 // ───────── الملاعب ─────────
-function FieldsSection() {
+export function FieldsSection() {
   const [fields, setFields] = useState<Field[]>([]);
   const [name, setName] = useState('');
   const [housing, setHousing] = useState(false);
@@ -88,7 +84,7 @@ function FieldsSection() {
 }
 
 // ───────── القواعد: نوافذ الفراغ + عتبة تنبيه الكابتن (football_rules.rules) ─────────
-function RulesSection() {
+export function RulesSection() {
   const [rules, setRules] = useState<Record<string, any>>({});
   const [draft, setDraft] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -140,7 +136,7 @@ function RulesSection() {
 
 // ───────── التجمّع المتكرر (football_settings) ─────────
 interface Setting { id: string; field_id: string; play_time: string; reminder_minutes: number; is_active: boolean; notification_days: string[] }
-function RecurringSection() {
+export function RecurringSection() {
   const [fields, setFields] = useState<Field[]>([]);
   const [rows, setRows] = useState<Setting[]>([]);
   const load = useCallback(async () => {
@@ -193,7 +189,7 @@ function RecurringSection() {
 }
 
 // ───────── اللاعبون ─────────
-function PlayersSection() {
+export function PlayersSection() {
   const [players, setPlayers] = useState<Player[] | null>(null);
   const [fields, setFields] = useState<Field[]>([]);
   const load = useCallback(async () => {
@@ -240,7 +236,7 @@ function PlayersSection() {
 }
 
 // ───────── نتائج التجمّعات ─────────
-function ResultsSection() {
+export function ResultsSection() {
   const [fields, setFields] = useState<Field[]>([]);
   const [list, setList] = useState<Gathering[]>([]);
   const [res, setRes] = useState<Record<string, { player_name: string; kind: string }[]>>({});
@@ -279,21 +275,37 @@ function ResultsSection() {
   );
 }
 
-// ───────── العطل الرسمية للجميع ─────────
+// ───────── الأعياد والمناسبات للجميع (تغذّي التقويم و«العداد») ─────────
+const HOLIDAY_TYPES: { id: string; label: string }[] = [
+  { id: 'eid_fitr', label: 'عيد الفطر' },
+  { id: 'eid_adha', label: 'عيد الأضحى' },
+  { id: 'national_day', label: 'اليوم الوطني' },
+  { id: 'founding_day', label: 'يوم التأسيس' },
+  { id: 'ramadan', label: 'رمضان' },
+  { id: 'school', label: 'إجازة مدرسية' },
+  { id: 'citizen_account', label: 'حساب المواطن' },
+  { id: 'occasion', label: 'مناسبة' },
+  { id: 'national', label: 'عطلة رسمية أخرى' },
+];
+const typeLabel = (t: string) => HOLIDAY_TYPES.find((x) => x.id === t)?.label ?? t;
+
 export function HolidaysSection() {
   const [list, setList] = useState<Holiday[]>([]);
+  const [year, setYear] = useState(new Date().getFullYear() + 1);
+  const [type, setType] = useState('occasion');
   const [title, setTitle] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
+  const [note, setNote] = useState('');
   const load = useCallback(async () => {
-    const { data } = await db.from('public_holidays').select('id, title, start_date, end_date, is_active').order('start_date', { ascending: false }).limit(30);
+    const { data } = await db.from('public_holidays').select('id, title, start_date, end_date, is_active, type, note').gte('start_date', `${year}-01-01`).lte('start_date', `${year}-12-31`).order('start_date', { ascending: true }).limit(200);
     setList((data ?? []) as Holiday[]);
-  }, []);
+  }, [year]);
   useEffect(() => { void load(); }, [load]);
   const add = async () => {
-    const { error } = await db.from('public_holidays').insert({ title: title.trim(), start_date: start, end_date: end || start, type: 'national', is_active: true });
-    if (error) { toast.error('تعذّر الإضافة'); return; }
-    setTitle(''); setStart(''); setEnd(''); toast.success('أُضيفت العطلة لكل المستخدمين'); void load();
+    const { error } = await db.from('public_holidays').insert({ title: title.trim(), start_date: start, end_date: end || start, type, note: note.trim() || null, is_active: true });
+    if (error) { toast.error('تعذّرت الإضافة'); return; }
+    setTitle(''); setStart(''); setEnd(''); setNote(''); toast.success('أُضيفت وتصل كل المستخدمين'); void load();
   };
   const remove = async (h: Holiday) => {
     if (!window.confirm(`حذف «${h.title}»؟`)) return;
@@ -303,33 +315,46 @@ export function HolidaysSection() {
   };
   const shiftYear = (d: string, n: number) => `${Number(d.slice(0, 4)) + n}${d.slice(4)}`;
   const copyYear = async () => {
-    const from = window.prompt('انسخ عطل أي سنة؟ (مثال 2026)', String(new Date().getFullYear()));
-    const y = Number(from);
-    if (!y) return;
-    const { data } = await db.from('public_holidays').select('title, start_date, end_date, type').gte('start_date', `${y}-01-01`).lte('start_date', `${y}-12-31`);
-    const rows = ((data ?? []) as { title: string; start_date: string; end_date: string; type: string }[])
-      .map((h) => ({ title: h.title, start_date: shiftYear(h.start_date, 1), end_date: shiftYear(h.end_date, 1), type: h.type, is_active: true }));
-    if (!rows.length) { toast.error(`لا عطل في ${y}`); return; }
-    if (!window.confirm(`نسخ ${rows.length} عطلة إلى ${y + 1}؟ راجع التواريخ بعدها (الأعياد الهجرية تتغيّر).`)) return;
+    const y = year - 1;
+    const { data } = await db.from('public_holidays').select('title, start_date, end_date, type, note').gte('start_date', `${y}-01-01`).lte('start_date', `${y}-12-31`);
+    const rows = ((data ?? []) as { title: string; start_date: string; end_date: string; type: string; note: string | null }[])
+      .map((h) => ({ title: h.title, start_date: shiftYear(h.start_date, 1), end_date: shiftYear(h.end_date, 1), type: h.type, note: h.note, is_active: true }));
+    if (!rows.length) { toast.error(`لا شيء مسجّل في ${y}`); return; }
+    if (list.length && !window.confirm(`في ${year} ${list.length} بنداً أصلاً، وسيتكرر ما يتطابق. متابعة؟`)) return;
+    if (!window.confirm(`نسخ ${rows.length} بنداً من ${y} إلى ${year}؟ راجع التواريخ بعدها (الأعياد الهجرية تتغيّر).`)) return;
     const { error } = await db.from('public_holidays').insert(rows);
     if (error) { toast.error('تعذّر النسخ'); return; }
-    toast.success(`نُسخت ${rows.length} عطلة`); void load();
+    toast.success(`نُسخ ${rows.length} بنداً`); void load();
   };
   return (
     <>
-      <Button variant="outline" size="sm" data-testid="holiday-copy" onClick={copyYear}>نسخ عطل سنة إلى السنة التالية</Button>
-      <p className="text-xs text-muted-foreground">تظهر لكل المستخدمين في تقويمهم ومعامل العطل.</p>
+      <div className="flex items-center justify-between">
+        <Button variant="outline" size="sm" onClick={() => setYear((y) => y - 1)} aria-label="السنة السابقة">‹</Button>
+        <span data-testid="holiday-year" className="font-bold">{year}</span>
+        <Button variant="outline" size="sm" onClick={() => setYear((y) => y + 1)} aria-label="السنة التالية">›</Button>
+      </div>
+      <Button variant="outline" size="sm" data-testid="holiday-copy" onClick={copyYear}>انسخ بنود {year - 1} إلى {year}</Button>
+      <p className="text-xs text-muted-foreground">تظهر لكل المستخدمين في تقويمهم وفي «العداد».</p>
+      {list.length === 0 && <div className="rounded-lg border border-dashed border-red-400 p-3 text-sm text-red-500">لا شيء مسجّل في {year} — أضف أو انسخ.</div>}
       {list.map((h) => (
-        <div key={h.id} className="flex items-center justify-between rounded-lg border border-border p-2 text-sm">
-          <span>{h.title} — {h.start_date}{h.end_date !== h.start_date ? ` → ${h.end_date}` : ''}</span>
-          <button onClick={() => remove(h)} className="text-xs text-destructive">حذف</button>
+        <div key={h.id} className="flex items-start justify-between gap-2 rounded-lg border border-border p-2 text-sm">
+          <span className="min-w-0">
+            <span className="block font-semibold">{h.title} <span className="text-[11px] font-normal text-muted-foreground">· {typeLabel(h.type ?? '')}</span></span>
+            <span className="block text-xs text-muted-foreground">{h.start_date}{h.end_date !== h.start_date ? ` → ${h.end_date}` : ''}</span>
+            {h.note && <span className="block text-xs">{h.note}</span>}
+          </span>
+          <button onClick={() => remove(h)} className="shrink-0 text-xs text-destructive">حذف</button>
         </div>
       ))}
       <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
-        <Input className="col-span-2" data-testid="holiday-title" placeholder="اسم العطلة" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <select data-testid="holiday-type" aria-label="النوع" className="col-span-2 h-10 rounded-md border border-input bg-background px-3 text-sm" value={type} onChange={(e) => setType(e.target.value)}>
+          {HOLIDAY_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+        </select>
+        <Input className="col-span-2" data-testid="holiday-title" placeholder="الاسم" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Input type="date" aria-label="من" value={start} onChange={(e) => setStart(e.target.value)} />
         <Input type="date" aria-label="إلى" value={end} onChange={(e) => setEnd(e.target.value)} />
-        <Button className="col-span-2" data-testid="holiday-add" disabled={!title.trim() || !start} onClick={add}>إضافة عطلة</Button>
+        <Input className="col-span-2" data-testid="holiday-note" placeholder="المهام أو الملاحظة (اختياري)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Button className="col-span-2" data-testid="holiday-add" disabled={!title.trim() || !start} onClick={add}>إضافة وإرسال للجميع</Button>
       </div>
     </>
   );
@@ -358,33 +383,5 @@ export function ShiftOffsetsSection() {
         </div>
       ))}
     </>
-  );
-}
-
-/** صفحة «الإدارة» الموحّدة — للمدير فقط. كل قسم يعمل على القاعدة مباشرة بصلاحية المدير. */
-export function AdminHub({ onBack, onNavigate }: { onBack: () => void; onNavigate?: (t: TabType) => void }) {
-  const [signal, setSignal] = useState<{ id: string; n: number } | null>(null);
-  const go = (t: GuideTarget) => {
-    if ('tab' in t) onNavigate?.(t.tab);
-    else setSignal((s) => ({ id: t.section, n: (s?.n ?? 0) + 1 }));
-  };
-  const S = (id: string, title: string, child: React.ReactNode) => <Section id={id} title={title} openSignal={signal}>{child}</Section>;
-  return (
-    <div data-testid="admin-hub" dir="rtl" className="space-y-3">
-      <button onClick={onBack} className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
-        <ChevronRight className="h-4 w-4" /><span className="text-sm">رجوع</span>
-      </button>
-      <h1 className="text-xl font-bold text-foreground">🛡️ الإدارة</h1>
-      <AdminGuide onGo={go} />
-      <div className="pt-1 text-xs font-semibold text-muted-foreground">كل الأدوات</div>
-      {S('team', 'الفريق والأدوار (مدير، كابتن رئيسي، كباتن الورديات)', <TeamManager />)}
-      {S('players', 'اللاعبون والإحصائيات', <PlayersSection />)}
-      {S('results', 'نتائج التجمّعات', <ResultsSection />)}
-      {S('fields', 'الملاعب', <FieldsSection />)}
-      {S('rules', 'نوافذ الفراغ وتنبيهات الكابتن', <RulesSection />)}
-      {S('recurring', 'التجمّع اليومي المتكرر', <RecurringSection />)}
-      {S('shifts', 'إزاحة دورة الورديات', <ShiftOffsetsSection />)}
-      {S('holidays', 'العطل الرسمية للجميع', <HolidaysSection />)}
-    </div>
   );
 }

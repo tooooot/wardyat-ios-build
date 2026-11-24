@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Timer, Wallet, ShieldCheck, CalendarDays, HelpCircle, ChevronLeft, MessageCircle, Settings, FileText, BookOpen } from 'lucide-react';
+import { Bell, ShieldCheck, CalendarDays, HelpCircle, ChevronLeft, MessageCircle, Settings, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageToggle } from './LanguageToggle';
 import { useAuth } from '@/contexts/AuthContext';
@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { LoginPage } from './LoginPage';
 import { useFootballPush } from '@/hooks/useFootballPush';
 
-type Page = 'reminders' | 'countdowns' | 'events' | 'legend' | 'contact' | 'sowalif' | 'payperiod' | 'payrolladmin' | 'calendaradmin' | 'football' | 'books' | 'adminhub';
+type Page = 'reminders' | 'events' | 'legend' | 'contact' | 'football' | 'controlpanel';
 
 interface MorePageProps {
   onNavigate: (page: Page) => void;
@@ -16,10 +16,10 @@ interface MorePageProps {
   livesInHousing?: boolean;
   onSetHousing?: (v: boolean) => void;
   groupLabel?: string;
+  /** عدد المهام الحمراء التي تنتظر المسؤول في لوحة التحكم */
+  adminTodo?: number;
 }
 
-// سوالف (دردشة عامة): تبقى مخفية في المتجرين حتى تُنجز ميزة الإبلاغ والحجب المطلوبة لمراجعة Apple/Google
-const SOWALIF_ENABLED = false;
 const PRIVACY_URL = 'https://apps.wardyat.net/petro/privacy';
 
 interface Item {
@@ -33,23 +33,18 @@ interface Item {
 
 const GROUPS: { title: string; items: Item[] }[] = [
   {
-    title: 'راتبي',
+    title: 'لوحة التحكم',
     items: [
-      { id: 'payperiod', title: 'كعب الشيك', description: 'ساعاتي وأوفرتايمي وراتبي المتوقع', icon: Wallet, color: 'text-teal-500', bgColor: 'bg-teal-500/10' },
-      { id: 'adminhub', title: 'الإدارة', description: 'الأدوار والكباتن واللاعبون والملاعب وقواعد الكورة والعطل (للمدير)', icon: ShieldCheck, color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
-      { id: 'calendaradmin', title: 'المواعيد والأعياد (للمحرر)', description: 'العطل الرسمية والمناسبات وإزاحة دورة الورديات لكل الموظفين', icon: ShieldCheck, color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
-      { id: 'payrolladmin', title: 'مواعيد الرواتب (للإدارة)', description: 'إعلان الكت أوف وكعب الشيك والراتب لكل الموظفين', icon: ShieldCheck, color: 'text-rose-500', bgColor: 'bg-rose-500/10' },
+      { id: 'controlpanel', title: 'لوحة التحكم', description: 'العدّاد والمواعيد، الرواتب، الكورة، الأشخاص (لأصحاب الأدوار)', icon: ShieldCheck, color: 'text-emerald-600', bgColor: 'bg-emerald-500/10' },
     ],
   },
   {
-    title: 'أدواتي',
+    title: 'حسابي',
     items: [
-      { id: 'settings', title: 'الإعدادات', description: 'مجموعتي، الجدول المخصص، تذكير الأوفرتايم', icon: Settings, color: 'text-slate-500', bgColor: 'bg-slate-500/10' },
-      { id: 'reminders', title: 'المنبه', description: 'تنبيهات بداية الدوام والتذكيرات', icon: Bell, color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
-      { id: 'countdowns', title: 'العداد', description: 'كم باقي على الراتب والإجازات', icon: Timer, color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
+      { id: 'settings', title: 'الإعدادات', description: 'مجموعتي، الجدول المخصص، العرض، تذكير الأوفرتايم', icon: Settings, color: 'text-slate-500', bgColor: 'bg-slate-500/10' },
+      { id: 'reminders', title: 'التنبيهات', description: 'تنبيهات بداية الدوام والتذكيرات', icon: Bell, color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
       { id: 'events', title: 'أحداثي', description: 'إجازاتي ومناسباتي التي أضفتها', icon: CalendarDays, color: 'text-green-500', bgColor: 'bg-green-500/10' },
-      { id: 'books', title: 'جرعة', description: 'مقاطع قصيرة من الكتب والمعرفة', icon: BookOpen, color: 'text-red-500', bgColor: 'bg-red-500/10' },
-      { id: 'sowalif', title: 'سوالف', description: 'دردشة عامة مع زملاء الدوام', icon: MessageCircle, color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
+      { id: 'football', title: 'الكورة', description: 'تجمعات كروية حسب ورديتك', icon: Bell, color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
     ],
   },
   {
@@ -62,8 +57,9 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
 ];
 
-export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, onSetHousing, groupLabel }: MorePageProps) {
-  const { user, isAnonymous, roles, isAdmin, canEnterData, canEditCalendar, signOut, deleteAccount } = useAuth();
+export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, onSetHousing, groupLabel, adminTodo = 0 }: MorePageProps) {
+  const { user, isAnonymous, roles, isAdmin, canEnterData, canEditCalendar, isLead, signOut, deleteAccount } = useAuth();
+  const hasPanel = isAdmin || canEnterData || canEditCalendar || isLead || roles.some((r) => r.role === 'captain');
   const push = useFootballPush();
   const [showDelete, setShowDelete] = useState(false);
   const [confirmText, setConfirmText] = useState('');
@@ -76,10 +72,7 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
   const roleLabel = Array.from(new Set(roles.map((r) => ROLE_NAMES[r.role]).filter(Boolean))).join(' · ') || 'موظف';
 
   const visible = (it: Item) =>
-    !(it.id === 'sowalif' && !SOWALIF_ENABLED) &&
-    !(it.id === 'payrolladmin' && !canEnterData) &&
-    !(it.id === 'calendaradmin' && !canEditCalendar) &&
-    !(it.id === 'adminhub' && !isAdmin) &&
+    !(it.id === 'controlpanel' && !hasPanel) &&
     !(it.id === 'settings' && !onOpenSettings);
 
   const open = (it: Item) => {
@@ -212,7 +205,7 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
                   <item.icon className={cn('w-5 h-5', item.color)} />
                 </div>
                 <div className="flex-1 text-right">
-                  <h4 className="font-semibold text-foreground">{item.title}</h4>
+                  <h4 className="font-semibold text-foreground">{item.title}{item.id === 'controlpanel' && adminTodo > 0 && (<span data-testid="panel-todo-count" className="mr-2 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{adminTodo}</span>)}</h4>
                   <p className="text-xs text-muted-foreground">{item.description}</p>
                 </div>
                 <ChevronLeft className="w-5 h-5 text-muted-foreground group-hover:text-foreground transition-colors" />

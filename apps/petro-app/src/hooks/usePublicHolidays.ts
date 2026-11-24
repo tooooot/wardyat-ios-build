@@ -10,6 +10,7 @@ interface PublicHoliday {
   end_date: string;
   type: string;
   is_active: boolean;
+  note?: string | null;
 }
 
 export function usePublicHolidays() {
@@ -118,6 +119,7 @@ export function usePublicHolidays() {
         date: holiday.start_date,
         endDate: holiday.end_date,
         type: evType,
+        description: holiday.note ?? undefined,
         filterId,
       }];
     } catch {

@@ -8,7 +8,7 @@ const GROUPS = ['A', 'B', 'C', 'D'];
 
 export type GuideTarget = { section: string } | { tab: TabType };
 
-interface Task {
+export interface Task {
   id: string;
   title: string;
   /** سبب الأهمية، سطر واحد */
@@ -23,8 +23,9 @@ interface Task {
 const today = () => new Date().toISOString().slice(0, 10);
 const plusDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
-async function compute(): Promise<Task[]> {
-  const [cal, hol, caps, fields, gath, players, rules] = await Promise.all([
+export async function loadAdminTasks(): Promise<Task[]> {
+  const nextYear = new Date().getFullYear() + 1;
+  const [cal, hol, caps, fields, gath, players, rules, nyHol, nySchool, citizen] = await Promise.all([
     db.from('payroll_calendar').select('period_end, stub_date, salary_date').gte('period_end', today()).order('period_end').limit(3),
     db.from('public_holidays').select('id').gte('end_date', today()).lte('start_date', plusDays(120)).limit(1),
     db.rpc('list_captains'),
@@ -32,6 +33,9 @@ async function compute(): Promise<Task[]> {
     db.from('football_gatherings').select('id').eq('status', 'active').gte('gathering_time', new Date().toISOString()).limit(1),
     db.rpc('admin_players'),
     db.from('payroll_rules').select('id').eq('id', 'default').maybeSingle(),
+    db.from('public_holidays').select('id').gte('start_date', `${nextYear}-01-01`).lte('start_date', `${nextYear}-12-31`).neq('type', 'school').neq('type', 'citizen_account').limit(1),
+    db.from('public_holidays').select('id').eq('type', 'school').gte('end_date', today()).lte('start_date', plusDays(400)).limit(1),
+    db.from('public_holidays').select('id').eq('type', 'citizen_account').gte('end_date', today()).lte('start_date', plusDays(200)).limit(1),
   ]);
 
   const tasks: Task[] = [];
@@ -43,7 +47,7 @@ async function compute(): Promise<Task[]> {
     id: 'payroll', title: 'مواعيد الرواتب القادمة', why: 'كل موظف يبني عدّاده وكعب شيكه عليها',
     done: calOk,
     detail: !next ? 'لا يوجد كت أوف قادم معلن — أضف مواعيد هذا الشهر' : !calOk ? 'الكت أوف القادم ينقصه موعد الراتب أو كعب الشيك' : `أقرب كت أوف بعد ${calDays} يوم، مكتمل`,
-    cta: 'افتح مواعيد الرواتب', target: { tab: 'payrolladmin' },
+    cta: 'افتح مواعيد الرواتب', target: { section: 'holidays' },
   });
 
   tasks.push({
@@ -51,6 +55,27 @@ async function compute(): Promise<Task[]> {
     done: (hol.data ?? []).length > 0,
     detail: (hol.data ?? []).length ? 'عطل الأربعة أشهر القادمة مسجّلة' : 'لا عطلة مسجّلة خلال ١٢٠ يوماً — انسخ عطل السنة الماضية وراجعها',
     cta: 'افتح العطل', target: { section: 'holidays' },
+  });
+
+  tasks.push({
+    id: 'nextyear', title: `أعياد ومناسبات ${nextYear}`, why: 'يراها الجميع في «العداد» مبكراً ويخططون عليها',
+    done: (nyHol.data ?? []).length > 0,
+    detail: (nyHol.data ?? []).length ? `مسجّلة لسنة ${nextYear}` : `لا شيء مسجّل لسنة ${nextYear} — أضف الأعياد والمناسبات أو انسخها من هذه السنة وراجع التواريخ`,
+    cta: 'افتح الأعياد والمناسبات', target: { section: 'holidays' },
+  });
+
+  tasks.push({
+    id: 'school', title: 'الإجازات المدرسية القادمة', why: 'تظهر في «العداد» وتقويم الجميع',
+    done: (nySchool.data ?? []).length > 0,
+    detail: (nySchool.data ?? []).length ? 'مسجّلة' : 'لا إجازة مدرسية مسجّلة للفترة القادمة — أضفها بنوع «مدرسية»',
+    cta: 'أضف الإجازات المدرسية', target: { section: 'holidays' },
+  });
+
+  tasks.push({
+    id: 'citizen', title: 'مواعيد حساب المواطن', why: 'موعد يترقبه الجميع في «العداد»',
+    done: (citizen.data ?? []).length > 0,
+    detail: (citizen.data ?? []).length ? 'مسجّلة' : 'لا موعد حساب مواطن قادم — أضفه بنوع «حساب المواطن»',
+    cta: 'أضف موعد حساب المواطن', target: { section: 'holidays' },
   });
 
   const capRows = ((caps.data ?? []) as { shift_group: string | null; kind: string; active: boolean }[]).filter((c) => c.active && c.kind === 'captain');
@@ -90,11 +115,23 @@ async function compute(): Promise<Task[]> {
   tasks.push({
     id: 'rules', title: 'قواعد الراتب (بدلات وخصومات)', why: 'تُبنى عليها أرقام كعب الشيك عند الجميع',
     done: !!rules.data, detail: rules.data ? 'محفوظة' : 'لم تُحفظ بعد — راجعها واحفظها مرة واحدة',
-    cta: 'افتح القواعد', target: { tab: 'payrolladmin' },
+    cta: 'افتح القواعد', target: { section: 'payroll' },
   });
 
   // غير المنجز أولاً بترتيب الأهمية الموضوع أعلاه
   return [...tasks.filter((t) => !t.done), ...tasks.filter((t) => t.done)];
+}
+
+/** عدد المهام المفتوحة للمسؤول (النقطة الحمراء على «حسابي»)؛ 0 لغير المدير أو عند الفشل */
+export function useAdminTodo(enabled: boolean, refreshKey: unknown = 0): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!enabled) { setN(0); return; }
+    let live = true;
+    loadAdminTasks().then((t) => { if (live) setN(t.filter((x) => !x.done).length); }).catch(() => { if (live) setN(0); });
+    return () => { live = false; };
+  }, [enabled, refreshKey]);
+  return n;
 }
 
 /** «مهامك» — أول ما يراه المدير: ما ينقص بالتحديد، وزر واحد لكل خطوة */
@@ -102,7 +139,7 @@ export function AdminGuide({ onGo }: { onGo: (t: GuideTarget) => void }) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
-    try { setTasks(await compute()); setFailed(false); } catch { setFailed(true); }
+    try { setTasks(await loadAdminTasks()); setFailed(false); } catch { setFailed(true); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -139,7 +176,7 @@ export function AdminGuide({ onGo }: { onGo: (t: GuideTarget) => void }) {
           <div className="text-xs font-semibold text-muted-foreground">بعدها</div>
           {open.slice(1).map((t) => (
             <button key={t.id} onClick={() => onGo(t.target)} className="flex w-full items-center gap-2 rounded-xl border border-border bg-card p-3 text-right">
-              <CircleAlert className="h-4 w-4 shrink-0 text-amber-500" />
+              <CircleAlert className="h-4 w-4 shrink-0 text-red-500" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-foreground">{t.title}</span>
                 <span className="block text-[11px] text-muted-foreground">{t.detail}</span>

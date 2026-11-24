@@ -40,6 +40,8 @@ interface Row {
   overlaps: { title: string; kind: EventKind }[];
   /** Source event id — used to dedupe overlap-with-self */
   sourceEventId?: string;
+  /** المهام/الملاحظة التي أدخلها المسؤول للمناسبة */
+  note?: string;
 }
 
 export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPageProps) {
@@ -48,7 +50,8 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
   const num = (n: number) => (isAr ? toArabicNumerals(n) : String(n));
   const locale = isAr ? ar : enUS;
   const payDates = useMemo(() => (payroll.length ? nextDates(new Date(), payroll) : null), [payroll]);
-  const [timeFilter, setTimeFilter] = useState<typeof TIME_FILTERS[number]['key']>('three');
+  const [timeFilter, setTimeFilter] = useState<typeof TIME_FILTERS[number]['key']>('year');
+  const [cat, setCat] = useState<'all' | 'eid' | 'school' | 'occasion' | 'citizen'>('all');
 
   const rows = useMemo(() => {
     const today = startOfDay(new Date());
@@ -84,8 +87,6 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
         .filter((r) => r.ev.id !== sourceId && date >= r.start && date <= r.end)
         .map((r) => ({ title: r.ev.title, kind: r.kind }));
 
-    let citizenSeen = 0;
-
     for (const ev of events) {
       try {
         const start = parseISO(ev.date);
@@ -96,10 +97,6 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
         // Skip events fully in the past BEFORE counting toward citizen limit
         if (!isAfter(end, today)) continue;
 
-        if (kind === 'citizen_account') {
-          if (citizenSeen >= 2) continue;
-          citizenSeen += 1;
-        }
 
         if (isMulti) {
           if (isAfter(start, today)) {
@@ -112,6 +109,7 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
               variant: 'start',
               sourceEventId: ev.id,
               overlaps: overlapsOn(start, ev.id),
+              note: ev.description,
             });
           }
           if (isAfter(end, today)) {
@@ -124,6 +122,7 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
               variant: 'end',
               sourceEventId: ev.id,
               overlaps: overlapsOn(end, ev.id),
+              note: ev.description,
             });
           }
         } else {
@@ -137,6 +136,7 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
             variant: 'single',
             sourceEventId: ev.id,
             overlaps: overlapsOn(start, ev.id),
+            note: ev.description,
           });
         }
       } catch {}
@@ -144,8 +144,14 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
 
     items.sort((a, b) => a.daysLeft - b.daysLeft);
     const filter = TIME_FILTERS.find((f) => f.key === timeFilter)!;
-    return items.filter((it) => it.daysLeft <= filter.maxDays);
-  }, [events, salaryDay, timeFilter, t]);
+    const inCat = (k: EventKind) =>
+      cat === 'all' ? true
+      : cat === 'eid' ? ['eid_fitr', 'eid_adha', 'ramadan', 'national_day', 'founding_day'].includes(k)
+      : cat === 'school' ? k === 'school' || k === 'school_eid'
+      : cat === 'citizen' ? k === 'citizen_account'
+      : ['personal', 'other', 'vacation'].includes(k);
+    return items.filter((it) => it.daysLeft <= filter.maxDays && (it.kind === 'salary' ? cat === 'all' : inCat(it.kind)));
+  }, [events, salaryDay, timeFilter, cat, t]);
 
   // Find the NEXT Eid (Fitr or Adha) anywhere in the future — independent of
   // the time-filter so users always see the Eid countdown.
@@ -182,6 +188,13 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
             >
               {t(f.i18nKey)}
             </button>
+          ))}
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto pb-2 hide-scrollbar" data-testid="countdown-cats">
+          {([['all', 'الكل'], ['eid', 'أعياد ومناسبات وطنية'], ['school', 'مدرسية'], ['occasion', 'مناسبات'], ['citizen', 'حساب المواطن']] as const).map(([k, label]) => (
+            <button key={k} onClick={() => setCat(k)}
+              className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-bold ${cat === k ? 'bg-foreground text-background' : 'bg-secondary text-foreground/70'}`}>{label}</button>
           ))}
         </div>
 
@@ -270,6 +283,7 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
                     <div className={`text-sm font-bold leading-tight ${meta.text}`}>{r.title}</div>
                   </div>
                   <div className="text-[11px] text-foreground/60 mt-0.5">{dateLabel}</div>
+                  {r.note && <div data-testid="countdown-note" className="text-xs mt-1 leading-relaxed whitespace-pre-line">{r.note}</div>}
 
                   {/* Overlap chips — other events active on this same date */}
                   {r.overlaps.length > 0 && (
