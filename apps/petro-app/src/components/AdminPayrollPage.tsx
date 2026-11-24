@@ -44,7 +44,7 @@ export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
 
       <div className="rounded-xl border border-border bg-card p-4 space-y-3">
         <div>
-          <label className="text-sm font-semibold">يوم الكت أوف (آخر يوم في الفترة)</label>
+          <label className="text-sm font-semibold">قفل الراتب في الشركة (لا يحدد ساعات الموظف: فترته آخر الشهر)</label>
           <Input aria-label="يوم الكت أوف" type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
         </div>
         <div>
@@ -52,7 +52,7 @@ export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
           <Input aria-label="نزول كعب الشيك" type="date" value={stub} onChange={(e) => setStub(e.target.value)} />
         </div>
         <div>
-          <label className="text-sm font-semibold">نزول الراتب</label>
+          <label className="text-sm font-semibold">يوم إيداع الراتب في البنك</label>
           <Input aria-label="نزول الراتب" type="date" value={salary} onChange={(e) => setSalary(e.target.value)} />
         </div>
         {(stub !== '' && stub <= periodEnd) || (salary !== '' && salary <= periodEnd) ? (

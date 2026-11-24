@@ -22,6 +22,12 @@ const sorted = (e: PayrollEntry[]) => [...e].sort((a, b) => a.periodEnd.localeCo
  * بلا إعلان تعود لتقدير المستخدم (cutoffDay).
  */
 export function getPeriodFromCalendar(today: Date, entries: PayrollEntry[], fallbackCutoffDay: number): Period & { announced: boolean } {
+  // وضع الشهر الكامل (الافتراضي): كعوب الشركة تنتهي آخر الشهر وتُدفع مسبقاً حسب الجدول؛ فنهاية الفترة آخر الشهر،
+  // و«قفل الراتب» المعلن (نحو 21) لا يحدد الساعات بل يبقى مرجعاً للشركة فقط. التواريخ المفيدة هنا: الإيداع والكعب.
+  if (clampCutoff(fallbackCutoffDay) === 0) {
+    const per = getPeriodFor(today, 0);
+    return { ...per, announced: entries.some((e) => (e.salaryDate ?? '').slice(0, 7) === per.to.slice(0, 7)) };
+  }
   const t = key(today);
   const list = sorted(entries);
   const next = list.find((e) => e.periodEnd >= t);
@@ -49,6 +55,8 @@ export function getPeriodFromCalendar(today: Date, entries: PayrollEntry[], fall
  * ما دام الراتب (أو الكعب، أو 45 يوماً كحدّ أقصى عند غياب التواريخ) لم يمضِ.
  */
 export function getPendingPeriod(today: Date, entries: PayrollEntry[], fallbackCutoffDay: number): (Period & { entry: PayrollEntry }) | null {
+  // في وضع الشهر الكامل يُدفع الراتب قبل نهاية الشهر، فلا فترة «منتهية لم يُصرف راتبها»
+  if (clampCutoff(fallbackCutoffDay) === 0) return null;
   const t = key(today);
   const list = sorted(entries);
   const last = [...list].reverse().find((e) => e.periodEnd < t);

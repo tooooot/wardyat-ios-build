@@ -13,12 +13,15 @@ import { differenceInDays, parseISO, startOfDay, isAfter, format } from 'date-fn
 import { ar, enUS } from 'date-fns/locale';
 import { classifyEvent, COLOR_META, EventKind } from '@/utils/eventColors';
 import { PayrollEntry, nextDates } from '@/utils/payrollCalendar';
+import { AnnualUpcoming } from '@/utils/annualPayments';
 
 interface CountdownsPageProps {
   salaryDay: number;
   events: CalendarEvent[];
   /** مواعيد الشركة المعلنة (كت أوف / كعب الشيك / الراتب) */
   payroll?: PayrollEntry[];
+  /** دفعاتي السنوية القادمة من «كعب الشيك» */
+  annual?: AnnualUpcoming[];
 }
 
 const TIME_FILTERS = [
@@ -44,7 +47,7 @@ interface Row {
   note?: string;
 }
 
-export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPageProps) {
+export function CountdownsPage({ salaryDay, events, payroll = [], annual = [] }: CountdownsPageProps) {
   const { t, i18n } = useTranslation();
   const isAr = i18n.language?.startsWith('ar') ?? true;
   const num = (n: number) => (isAr ? toArabicNumerals(n) : String(n));
@@ -206,7 +209,7 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
         {payDates && (payDates.cutoff || payDates.stub || payDates.salary) && (
           <div className="rounded-2xl border border-border bg-card p-3 mb-4 space-y-1.5" data-testid="payroll-countdown">
             <div className="text-xs text-muted-foreground">مواعيد الراتب</div>
-            {([['الكت أوف', payDates.cutoff], ['كعب الشيك', payDates.stub], ['الراتب', payDates.salary]] as const)
+            {([['قفل الراتب (الشركة)', payDates.cutoff], ['كعب الشيك', payDates.stub], ['الراتب', payDates.salary]] as const)
               .filter(([, u]) => u).map(([label, u]) => (
                 <div key={label} className="flex items-center justify-between text-sm">
                   <span className="font-semibold">{label}</span>
@@ -215,6 +218,23 @@ export function CountdownsPage({ salaryDay, events, payroll = [] }: CountdownsPa
                   </span>
                 </div>
               ))}
+          </div>
+        )}
+
+        {/* دفعاتي السنوية */}
+        {annual.length > 0 && (
+          <div className="rounded-2xl border border-border bg-card p-3 mb-4 space-y-1.5" data-testid="annual-countdown">
+            <div className="text-xs text-muted-foreground">دفعاتي السنوية</div>
+            {annual.map((a) => (
+              <div key={a.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="font-semibold">{a.name}{a.amount != null ? ` · ${num(Math.round(a.amount))} ريال` : ''}</span>
+                <span className="whitespace-nowrap">
+                  {a.date && a.daysLeft != null
+                    ? <>{format(parseISO(a.date), 'd MMMM', { locale })} · <b className="text-primary">{a.daysLeft === 0 ? 'اليوم' : `بعد ${num(a.daysLeft)} يوم`}</b></>
+                    : <span className="text-muted-foreground">الموعد غير محدد</span>}
+                </span>
+              </div>
+            ))}
           </div>
         )}
 

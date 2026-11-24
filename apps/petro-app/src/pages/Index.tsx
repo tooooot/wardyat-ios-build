@@ -12,6 +12,7 @@ import { ControlPanel } from '@/components/ControlPanel';
 import { useAdminTodo } from '@/components/AdminGuide';
 import { usePayrollCalendar } from '@/hooks/usePayrollCalendar';
 import { isStubDay, withDerivedStub } from '@/utils/payrollCalendar';
+import { upcomingAnnual } from '@/utils/annualPayments';
 import { useAuth } from '@/contexts/AuthContext';
 import { dateKey } from '@/utils/workLogs';
 import { LeaveMap, leaveCodeFromTitle, leaveTitle } from '@/utils/payPeriod';
@@ -148,6 +149,7 @@ const Index = () => {
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const adminTodo = useAdminTodo(isAdmin, activeTab);
   const salaryDaysLeft = useSalaryDaysLeft(config.salaryDay, payrollEntries);
+  const annualUp = useMemo(() => upcomingAnnual(new Date(), paySettings.annualPayments, paySettings.basicSalary), [paySettings.annualPayments, paySettings.basicSalary]);
   // نداء كورة وصل (إشعار/شاشة نداء): نفتح تبويب الكورة ونسلّمه الحدث ليعرض نافذة الرد
   const [incomingCall, setIncomingCall] = useState<FootballCallEvent | null>(null);
   useFootballCalls((e) => { setIncomingCall(e); setActiveTab('football'); });
@@ -280,7 +282,7 @@ const Index = () => {
 
         {activeTab === 'countdowns' && (
           <div className="flex-1 overflow-auto p-4">
-            <CountdownsPage salaryDay={config.salaryDay} events={countdownEvents} payroll={payrollEntries} />
+            <CountdownsPage salaryDay={config.salaryDay} events={countdownEvents} payroll={payrollEntries} annual={annualUp} />
           </div>
         )}
 

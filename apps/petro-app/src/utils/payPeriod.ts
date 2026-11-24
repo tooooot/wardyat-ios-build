@@ -2,6 +2,7 @@
 import { addDays, format } from 'date-fns';
 import { WorkLogMap, dateKey } from './workLogs';
 import { toHijri } from './hijriConverter';
+import type { AnnualPayment } from './annualPayments';
 
 export type HoursSystem = 8 | 12;
 
@@ -34,8 +35,10 @@ export interface DayType {
 
 export interface PaySettings {
   hoursSystem: HoursSystem;
-  /** آخر يوم في الفترة (شامل). الفترة: من اليوم التالي له في الشهر السابق حتى هذا اليوم */
+  /** آخر يوم في الفترة (شامل). 0 = آخر يوم في الشهر (الافتراضي: كعوب الشركة تنتهي آخر الشهر)؛ وإلا من اليوم التالي له في الشهر السابق حتى هذا اليوم */
   cutoffDay: number;
+  /** رقم نسخة تعريف الفترة: لترحيل من بقي على 15 الافتراضي القديم إلى نهاية الشهر مرة واحدة */
+  cutoffV?: number;
   /** قيمة الساعة يدخلها المستخدم (اختياري) */
   hourlyRate: number | null;
   /** أنواع أيام إضافية بمعاملها (عطل…) — تُدار من المستخدم */
@@ -84,6 +87,8 @@ export interface PaySettings {
   archiveMonths: number;
   /** أنهى المستخدم أسئلة البداية (أو تخطّاها) */
   setupDone: boolean;
+  /** دفعات سنوية (بدل إجازة، راتب 13، مكافآت) تظهر في العدّاد */
+  annualPayments: AnnualPayment[];
 }
 
 export type OverridableRate = 'transportPct' | 'housingPct' | 'hazardPct' | 'sanedPct' | 'gosiPct' | 'homeLoanPct';
@@ -92,7 +97,8 @@ export type DeductionBase = 'basic' | 'basic_allow' | 'basic_allow_ot';
 
 export const DEFAULT_PAY_SETTINGS: PaySettings = {
   hoursSystem: 8,
-  cutoffDay: 15,
+  cutoffDay: 0,
+  cutoffV: 2,
   hourlyRate: null,
   // العطل (عيد/يوم وطني/تأسيس/إجازة طويلة): الساعة بساعتين — أكّده المستخدم 2026-10-11
   dayTypes: [{ id: 'holiday', name: 'عطلة رسمية', multiplier: 2 }],
@@ -120,6 +126,7 @@ export const DEFAULT_PAY_SETTINGS: PaySettings = {
   rateOverrides: {},
   archiveMonths: 12,
   setupDone: false,
+  annualPayments: [],
 };
 
 /** معامل الأوفرتايم العادي: 12 ساعة = الساعة بساعتها، 8 ساعات = ساعة ونصف */
@@ -133,7 +140,8 @@ export const RAMADAN_MULTIPLIER = 1.5;
 export const isRamadan = (d: Date) => toHijri(d).month === 9;
 
 export function clampCutoff(day: number): number {
-  if (!Number.isFinite(day)) return 15;
+  if (!Number.isFinite(day)) return 0;
+  if (day === 0) return 0;
   return Math.min(28, Math.max(1, Math.round(day)));
 }
 
@@ -150,6 +158,8 @@ export interface PayRules {
   housingMinYearly: number;
   sanedPct: number;
   gosiPct: number;
+  /** الأجر الخاضع للتأمينات وساند = البيسك × هذا المعامل (7/6 من كعوب وبوابة الموارد) */
+  insurableFactor: number;
   /** بدل الخطر لموظفي الأمن: نسبة من البيسك */
   hazardPct: number;
   /** الهوم لون: نسبة تُخصم من البيسك لمن عليه هوم لون */
@@ -168,9 +178,10 @@ export const DEFAULT_PAY_RULES: PayRules = {
   transportPct: 10,
   housingPct: 25,
   housingMinYearly: 35000,
-  // النسب المعتمدة حالياً (أكّدها المالك 2026-10-14): كعوب 2022 كانت 0.875 و10.5؛ يعدّلها المستخدم من «نسبي الخاصة»
-  sanedPct: 1,
-  gosiPct: 11,
+  // 9% (معاشات) و0.75% (ساند) على أجر خاضع = البيسك × 7/6: يطابق كعوب 2022-2026 وحصة الشركة في بوابة الموارد. ساند برمجية فقط ولا تُعرض، وللمستخدم تعديلها لنفسه
+  sanedPct: 0.75,
+  gosiPct: 9,
+  insurableFactor: 7 / 6,
   homeLoanPct: 25,
   hazardPct: 15,
   // كعب الشيك ينزل قبل الراتب بيومين (أكّده المالك)
@@ -189,9 +200,13 @@ export function applyOverrides(rules: PayRules, o?: PaySettings['rateOverrides']
   return out;
 }
 
+/** مفاتيح لا تُقرأ من القاعدة: قيمتها من الكود فقط (ساند لا تُعرض ولا تُدار من لوحة المسؤول) */
+const CODE_ONLY: (keyof PayRules)[] = ['sanedPct'];
+
 export function mergeRules(r?: Partial<PayRules> | null): PayRules {
   const out = { ...DEFAULT_PAY_RULES };
   if (r) for (const k of Object.keys(out) as (keyof PayRules)[]) {
+    if (CODE_ONLY.includes(k)) continue;
     const v = (r as any)[k];
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = v;
   }
@@ -232,6 +247,8 @@ export function getPeriodFor(today: Date, cutoffDay: number): Period {
   const c = clampCutoff(cutoffDay);
   const y = today.getFullYear();
   const m = today.getMonth();
+  // 0 = شهر ميلادي كامل (من 1 إلى آخر يوم)
+  if (c === 0) return { from: format(new Date(y, m, 1), 'yyyy-MM-dd'), to: format(new Date(y, m + 1, 0), 'yyyy-MM-dd') };
   const endThis = new Date(y, m, c);
   const end = today.getDate() <= c ? endThis : new Date(y, m + 1, c);
   const prevEnd = new Date(end.getFullYear(), end.getMonth() - 1, c);
@@ -531,7 +548,8 @@ export function estimatePay(s: PeriodSummary, settings: PaySettings, rulesIn?: P
   const basic = settings.basicSalary && settings.basicSalary > 0 ? settings.basicSalary : 0;
   const periodFrac = s.periodDays ? s.periodDaysSoFar / s.periodDays : 0;
   const base = (alloc: number, otPay: number, frac: number) => {
-    let b = basic * frac;
+    // الأجر الخاضع = البيسك × معامل 7/6 (كعوب الشركة)، ويضاف إليه ما يختاره المستخدم من الأساس
+    let b = basic * frac * (rules.insurableFactor > 0 ? rules.insurableFactor : 1);
     if (settings.deductionBase !== 'basic') b += alloc;
     if (settings.deductionBase === 'basic_allow_ot') b += otPay;
     return b;
@@ -650,6 +668,10 @@ export function dailyBreakdown(
 export function nextOccurrence(today: Date, day: number): { date: string; daysLeft: number } {
   const c = clampCutoff(day);
   const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (c === 0) {
+    const e = new Date(t0.getFullYear(), t0.getMonth() + 1, 0);
+    return { date: dateKey(e), daysLeft: Math.round((e.getTime() - t0.getTime()) / 86400000) };
+  }
   let d = new Date(t0.getFullYear(), t0.getMonth(), c);
   if (d < t0) d = new Date(t0.getFullYear(), t0.getMonth() + 1, c);
   return { date: dateKey(d), daysLeft: Math.round((d.getTime() - t0.getTime()) / 86400000) };

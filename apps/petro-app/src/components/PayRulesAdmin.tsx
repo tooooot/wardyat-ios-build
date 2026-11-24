@@ -11,7 +11,6 @@ const FIELDS: { key: keyof PayRules; label: string; hint?: string }[] = [
   { key: 'transportPct', label: 'بدل المواصلات % من البيسك' },
   { key: 'housingPct', label: 'بدل السكن % من البيسك' },
   { key: 'housingMinYearly', label: 'حد أدنى سنوي لبدل السكن (ريال)' },
-  { key: 'sanedPct', label: 'ساند %' },
   { key: 'gosiPct', label: 'التأمينات %' },
   { key: 'homeLoanPct', label: 'خصم الهوم لون % من البيسك' },
   { key: 'stubDaysBefore', label: 'كعب الشيك ينزل قبل الراتب بـ (يوم)', hint: '0 = غير محدد' },

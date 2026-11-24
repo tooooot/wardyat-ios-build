@@ -11,6 +11,12 @@ function load(): PaySettings {
     // من أدخل بياناته سابقاً لا يُعاد عليه المعالج
     const had = saved.setupDone ?? !!(saved.basicSalary || saved.hourlyRate);
     const merged = { ...DEFAULT_PAY_SETTINGS, ...saved, setupDone: had };
+    // ترحيل مرة واحدة: من بقي على 15 الافتراضي القديم ينتقل إلى نهاية الشهر (كعوب الشركة تنتهي آخر الشهر)؛ ومن اختار يوماً آخر يبقى عليه
+    if (!saved.cutoffV) {
+      if (saved.cutoffDay === 15 || saved.cutoffDay == null) merged.cutoffDay = 0;
+      merged.cutoffV = 2;
+    }
+    if (!Array.isArray(merged.annualPayments)) merged.annualPayments = [];
     if (!HOURS_12_AVAILABLE) merged.hoursSystem = 8;
     return merged;
   } catch {

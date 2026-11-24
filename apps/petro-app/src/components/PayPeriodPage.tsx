@@ -8,6 +8,7 @@ import { HeroCard, QuickStat, Section, ExplainRow, InfoCard, Collapsible } from 
 import { Input } from '@/components/ui/input';
 import { ShiftConfig, ShiftGroup } from '@/types/shift';
 import { getShiftForDate, getShiftRun, toArabicNumerals } from '@/utils/shiftCalculator';
+import { AnnualPaymentsEditor } from '@/components/pay/AnnualPaymentsEditor';
 import { HOURS_12_AVAILABLE, PaySettings, PayRules, DEFAULT_PAY_RULES, effectiveRate, monthlyAllowances, AllowanceMethod, DeductionBase, LeaveCode, summarize, HoursSystem, DayType, estimatePay, buildStubLines, DayHours, applyOverrides, OverridableRate, dailyBreakdown, LeaveMap, LEAVE_TYPES, earnsSeventhDay, nextOccurrence, baseMultiplier, OFF_DAY_MULTIPLIER, RAMADAN_MULTIPLIER } from '@/utils/payPeriod';
 import { WorkLogMap } from '@/utils/workLogs';
 import { useStubArchive, StubSnapshot } from '@/hooks/useStubArchive';
@@ -81,6 +82,9 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
     [pending, logs, settings, group, config, leaves],
   );
   const next = nextDates(today, payroll);
+  /** وضع الشهر الكامل: نهاية الفترة آخر الشهر (كعوب الشركة)، والمواعيد المعلنة للإيداع والكعب فقط */
+  const monthMode = settings.cutoffDay === 0;
+  const cutoffUp = monthMode || payroll.length === 0 ? nextOccurrence(today, settings.cutoffDay) : next.cutoff;
   const stubToday = isStubDay(today, payroll) || (payroll.length === 0 && settings.stubDay != null && today.getDate() === settings.stubDay);
   const est = useMemo(() => estimatePay(s, settings, rules), [s, settings]);
   const rows = useMemo(() => dailyBreakdown(cur, today, logs, settings, isWork, earns, leaves, dayHours), [cur, logs, settings, group, config, leaves]);
@@ -115,7 +119,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
   }, [archive.items]);
   const money = (x: number | null) => (x == null ? '—' : `${n(x)} ريال`);
   const dueLabel = (u: { daysLeft: number } | null) => (u ? (u.daysLeft === 0 ? 'اليوم' : `بعد ${n(u.daysLeft)} يوم`) : '—');
-  const baseText = settings.deductionBase === 'basic' ? 'البيسك' : settings.deductionBase === 'basic_allow' ? 'البيسك مع البدلات' : 'البيسك والبدلات والأوفرتايم';
+  const baseText = settings.deductionBase === 'basic' ? 'الأجر الخاضع للاشتراك' : settings.deductionBase === 'basic_allow' ? 'البيسك مع البدلات' : 'البيسك والبدلات والأوفرتايم';
   const r2n = (x: number) => Math.round(x * 100) / 100;
   const hcSo = r2n(est.allowanceFull.housingCompany * est.allowFracSo);
   const hcTot = r2n(est.allowanceFull.housingCompany * est.allowFracTot);
@@ -234,7 +238,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
             progress={soFarFrac}
             progressLabel={`اليوم ${n(s.periodDaysSoFar)} من ${n(s.periodDays)} يوماً في الفترة · ${cur.announced ? 'فترة الشركة' : 'فترة تقديرية'}`}
             chips={[
-              { label: 'الكت أوف', value: dueLabel(payroll.length > 0 ? next.cutoff : nextOccurrence(today, settings.cutoffDay)) },
+              { label: monthMode ? 'نهاية الفترة' : 'الكت أوف', value: dueLabel(cutoffUp) },
               { label: 'كعب الشيك', value: dueLabel(next.stub ?? personal.stub) },
               { label: 'الراتب', value: dueLabel(next.salary ?? personal.salary) },
             ]}
@@ -344,14 +348,14 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
           <InfoCard title={payroll.length > 0 ? 'مواعيد الشركة' : 'مواعيدك (من إدخالك)'} testid="company-dates">
             <div className="space-y-1">
               {payroll.length > 0 ? (<>
-                <DateRow label="الكت أوف" u={next.cutoff} />
+                <DateRow label={monthMode ? 'نهاية الفترة' : 'الكت أوف'} u={cutoffUp} />
                 <DateRow label="كعب الشيك" u={next.stub ?? personal.stub} />
                 <DateRow label="الراتب" u={next.salary ?? personal.salary} />
-                {payroll.find((e) => e.periodEnd === cur.to)?.note && (
-                  <div className="pt-1 text-[11px] text-muted-foreground" data-testid="payroll-note">{payroll.find((e) => e.periodEnd === cur.to)!.note}</div>
+                {(payroll.find((e) => (monthMode ? (e.salaryDate ?? '').slice(0, 7) === cur.to.slice(0, 7) : e.periodEnd === cur.to)))?.note && (
+                  <div className="pt-1 text-[11px] text-muted-foreground" data-testid="payroll-note">{payroll.find((e) => (monthMode ? (e.salaryDate ?? '').slice(0, 7) === cur.to.slice(0, 7) : e.periodEnd === cur.to))!.note}</div>
                 )}
               </>) : (<>
-                <DateRow label="الكت أوف" u={nextOccurrence(today, settings.cutoffDay)} />
+                <DateRow label={monthMode ? 'نهاية الفترة' : 'الكت أوف'} u={nextOccurrence(today, settings.cutoffDay)} />
                 <DateRow label="كعب الشيك" u={personal.stub} />
                 <DateRow label="الراتب" u={personal.salary} />
               </>)}
@@ -544,7 +548,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
             'بدل المواصلات والسكن وبدل الخطر تُحسب من البيسك.',
             'من يسكن في سكن الشركة لا يُحسب له بدل السكن.',
             'من عنده سيارة من الشركة يطفئ بدل المواصلات.',
-            'ساند والتأمينات يُخصمان من البيسك.',
+            'ساند والتأمينات يُخصمان من الأجر الخاضع للاشتراك.',
             'سعر الساعة يُحسب من البيسك.',
             'اختر في «المدخلات» ما ينطبق عليك فقط.',
           ]} />
@@ -592,10 +596,6 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                 <input type="checkbox" checked={rawSettings.livesInHousing} onChange={(e) => onUpdateSettings({ livesInHousing: e.target.checked })} />
               </label>
               <label className="flex items-center justify-between text-sm">
-                ساكن في سكن الشركة
-                <input type="checkbox" checked={rawSettings.livesInHousing} onChange={(e) => onUpdateSettings({ livesInHousing: e.target.checked })} />
-              </label>
-              <label className="flex items-center justify-between text-sm">
                 أعمل في الأمن (سيكيوريتي)
                 <input data-testid="security-toggle" type="checkbox" checked={rawSettings.security} onChange={(e) => onUpdateSettings({ security: e.target.checked })} />
               </label>
@@ -624,7 +624,8 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                     <div key={k}>
                       <label className="text-xs font-semibold">{label}</label>
                       <Input type="number" inputMode="decimal" min="0" step="0.01" data-testid={`rate-${k}`}
-                        value={rawSettings.rateOverrides?.[k] ?? rulesProp[k]}
+                        value={rawSettings.rateOverrides?.[k] ?? (k === 'sanedPct' ? '' : rulesProp[k])}
+                        placeholder={k === 'sanedPct' ? 'حسب التطبيق' : undefined}
                         onChange={(e) => {
                           const next = { ...(rawSettings.rateOverrides ?? {}) };
                           if (e.target.value === '') delete next[k]; else next[k] = Math.max(0, parseFloat(e.target.value) || 0);
@@ -668,11 +669,16 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                   </label>
                 ))}
               </div>
+              <AnnualPaymentsEditor
+                items={rawSettings.annualPayments ?? []}
+                basic={rawSettings.basicSalary}
+                onChange={(list) => onUpdateSettings({ annualPayments: list })}
+              />
               <div data-testid="deduction-base">
                 <div className="text-sm font-semibold mb-1">على أي أساس يُخصم ساند والتأمينات؟</div>
                 <p className="text-[11px] text-muted-foreground mb-2">هذا الخيار يغيّر <b>مبلغ الخصم</b> فقط، ولا يزيد راتبك: كلما شمل الأساس بنوداً أكثر زاد الخصم وقلّ صافيك. بدلاتك تدخل في راتبك في كل الأحوال.</p>
                 {([
-                  ['basic', 'البيسك فقط (الافتراضي)'],
+                  ['basic', 'الأجر الخاضع للاشتراك (الافتراضي)'],
                   ['basic_allow', 'البيسك مع البدلات'],
                   ['basic_allow_ot', 'البيسك والبدلات والأوفرتايم'],
                 ] as [DeductionBase, string][]).map(([id, title]) => {
@@ -695,10 +701,15 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-xs font-semibold">يوم الكت أوف</label>
-                <Input type="number" min="1" max="28" value={settings.cutoffDay}
-                  disabled={announced}
-                  onChange={(e) => onUpdateSettings({ cutoffDay: parseInt(e.target.value) || 15 })} />
+                <label className="text-xs font-semibold">نهاية الفترة</label>
+                <label className="flex items-center gap-1.5 text-xs" data-testid="cutoff-month-end">
+                  <input type="checkbox" checked={settings.cutoffDay === 0} onChange={(e) => onUpdateSettings({ cutoffDay: e.target.checked ? 0 : 15 })} />
+                  آخر الشهر
+                </label>
+                {settings.cutoffDay !== 0 && (
+                  <Input type="number" min="1" max="28" value={settings.cutoffDay} disabled={announced}
+                    onChange={(e) => onUpdateSettings({ cutoffDay: parseInt(e.target.value) || 15 })} />
+                )}
               </div>
               <div>
                 <label className="text-xs font-semibold">يوم كعب الشيك</label>
