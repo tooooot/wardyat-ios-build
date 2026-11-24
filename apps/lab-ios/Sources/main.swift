@@ -9,6 +9,7 @@ let PASSAGES = [
   Passage(name: "عربي", loc: "ar-SA", ref: "دخلت المتجر مع أخي أردنا شراء حذاء رياضي وجدنا حذاء جميلا بسعر مناسب", shown: "دَخَلْتُ الْمَتْجَرَ مَعَ أَخِي. أَرَدْنَا شِرَاءَ حِذَاءٍ رِيَاضِي. وَجَدْنَا حِذَاءً جَمِيلاً بِسِعْرٍ مُنَاسِبٍ."),
   Passage(name: "English", loc: "en-US", ref: "I went to the store with my brother we wanted to buy sports shoes we found nice shoes at a good price", shown: "I went to the store with my brother. We wanted to buy sports shoes. We found nice shoes at a good price."),
   Passage(name: "قرآن", loc: "ar-SA", ref: "قل هو الله أحد الله الصمد لم يلد ولم يولد ولم يكن له كفوا أحد", shown: "قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ")
+  Passage(name: "ص61", loc: "ar-SA", ref: "قل ءامنا بالله وما انزل علينا وما انزل علي ابرهيم واسمعيل واسحق ويعقوب والاسباط وما اوتي موسي وعيسي والنبيون من ربهم لا نفرق بين احد منهم ونحن له مسلمون ومن يبتغ غير الاسلم دينا فلن يقبل منه وهو في الاخره من الخسرين كيف يهدي الله قوما كفروا بعد ايمنهم وشهدوا ان الرسول حق وجاءهم البينت والله لا يهدي القوم الظلمين اوليك جزاوهم ان عليهم لعنه الله والمليكه والناس اجمعين خلدين فيها لا يخفف عنهم العذاب ولا هم ينظرون الا الذين تابوا من بعد ذلك واصلحوا فان الله غفور رحيم ان الذين كفروا بعد ايمنهم ثم ازدادوا كفرا لن تقبل توبتهم واوليك هم الضالون ان الذين كفروا وماتوا وهم كفار فلن يقبل من احدهم ملء الارض ذهبا ولو افتدي به اوليك لهم عذاب اليم وما لهم من نصرين", shown: "قل ءامنا بالله وما انزل علينا وما انزل علي ابرهيم واسمعيل واسحق ويعقوب والاسباط وما اوتي موسي وعيسي والنبيون من ربهم لا نفرق بين احد منهم ونحن له مسلمون ومن يبتغ غير الاسلم دينا فلن يقبل منه وهو في الاخره من الخسرين كيف يهدي الله قوما كفروا بعد ايمنهم وشهدوا ان الرسول حق وجاءهم البينت والله لا يهدي القوم الظلمين اوليك جزاوهم ان عليهم لعنه الله والمليكه والناس اجمعين خلدين فيها لا يخفف عنهم العذاب ولا هم ينظرون الا الذين تابوا من بعد ذلك واصلحوا فان الله غفور رحيم ان الذين كفروا بعد ايمنهم ثم ازدادوا كفرا لن تقبل توبتهم واوليك هم الضالون ان الذين كفروا وماتوا وهم كفار فلن يقبل من احدهم ملء الارض ذهبا ولو افتدي به اوليك لهم عذاب اليم وما لهم من نصرين"),
 ]
 
 func norm(_ t: String) -> [String] {
@@ -21,6 +22,26 @@ func norm(_ t: String) -> [String] {
   let parts = s.components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty }
   return parts
 }
+// أي كلمة مسموعة تطابق كلمة من النص المرجعي (أطول تتابع مشترك): الأخضر للمطابق فقط، والباقي رمادي، كي لا يبدو كل المسموع صحيحاً
+func matchedHeard(_ ref: [String], _ hs: [String]) -> [Bool] {
+  let hn = hs.map { norm($0).joined() }
+  var out = Array(repeating: false, count: hs.count)
+  if ref.isEmpty || hn.isEmpty { return out }
+  var d = Array(repeating: Array(repeating: 0, count: hn.count + 1), count: ref.count + 1)
+  for i in 1...ref.count { for j in 1...hn.count { d[i][j] = ref[i-1] == hn[j-1] ? d[i-1][j-1] + 1 : max(d[i-1][j], d[i][j-1]) } }
+  var i = ref.count, j = hn.count
+  while i > 0 && j > 0 { if ref[i-1] == hn[j-1] { out[j-1] = true; i -= 1; j -= 1 } else if d[i-1][j] >= d[i][j-1] { i -= 1 } else { j -= 1 } }
+  return out
+}
+func colored(_ f: String, _ ref: [String], size: CGFloat, bold: Bool) -> NSAttributedString {
+  let hs = f.split(separator: " ").map(String.init), m = matchedHeard(ref, hs)
+  let font: UIFont = bold ? .boldSystemFont(ofSize: size) : .systemFont(ofSize: size)
+  let g = UIColor(red: 0.12, green: 0.48, blue: 0.3, alpha: 1), gr = UIColor(white: 0.5, alpha: 1)
+  let r = NSMutableAttributedString()
+  for (k, w) in hs.enumerated() { r.append(NSAttributedString(string: w + " ", attributes: [.font: font, .foregroundColor: m[k] ? g : gr])) }
+  return r
+}
+
 func lcs(_ a: [String], _ b: [String]) -> Int {
   if a.isEmpty || b.isEmpty { return 0 }
   var d = Array(repeating: Array(repeating: 0, count: b.count + 1), count: a.count + 1)
@@ -55,7 +76,7 @@ final class VC: UIViewController {
     view.backgroundColor = UIColor(red: 0.98, green: 0.97, blue: 0.945, alpha: 1)
     seg.selectedSegmentIndex = 0; seg.addTarget(self, action: #selector(changed), for: .valueChanged)
     refL.numberOfLines = 0; refL.textAlignment = .right; refL.font = .systemFont(ofSize: 17); refL.textColor = UIColor(white: 0.35, alpha: 1)
-    nowL.numberOfLines = 3; nowL.textAlignment = .right; nowL.font = .boldSystemFont(ofSize: 28); nowL.textColor = UIColor(red: 0.12, green: 0.48, blue: 0.3, alpha: 1); nowL.text = "…"
+    nowL.numberOfLines = 3; nowL.textAlignment = .right; nowL.font = .boldSystemFont(ofSize: 28); nowL.textColor = UIColor(white: 0.25, alpha: 1); nowL.text = "…"
     tv.isEditable = false; tv.font = .systemFont(ofSize: 20); tv.textAlignment = .right; tv.backgroundColor = .clear
     statL.numberOfLines = 0; statL.font = .systemFont(ofSize: 12); statL.textColor = .darkGray
     logL.numberOfLines = 3; logL.font = .systemFont(ofSize: 10); logL.textColor = .gray
@@ -167,8 +188,8 @@ final class VC: UIViewController {
   func full() -> String { texts.joined(separator: " ").trimmingCharacters(in: .whitespaces) }
   func draw() {
     let f = full()
-    nowL.text = running ? (f.isEmpty ? "يستمع… تكلّم" : (f.count > 70 ? "…" + String(f.suffix(70)) : f)) : "متوقف"
-    tv.text = f.isEmpty ? "اختر اللغة واضغط ابدأ…" : f
+    if running && !f.isEmpty { let t = f.count > 70 ? "…" + String(f.suffix(70)) : f; nowL.attributedText = colored(t, norm(P.ref), size: 28, bold: true) } else { nowL.attributedText = nil; nowL.text = running ? "يستمع… تكلّم" : "متوقف" }
+    if f.isEmpty { tv.text = "اختر اللغة واضغط ابدأ…" } else { tv.attributedText = colored(f, norm(P.ref), size: 20, bold: false) }
     if !f.isEmpty { tv.scrollRangeToVisible(NSRange(location: max(0, tv.text.count - 1), length: 1)) }
     statL.text = "\(running ? "يستمع" : "متوقف") · جلسات \(sessions) · نتائج \(results) · أخطاء \(errors) [\(errCodes)] · أطول صمت بلا نتيجة \(String(format: "%.1f", maxQuiet))s · مقاطعات \(interruptions)"
   }
