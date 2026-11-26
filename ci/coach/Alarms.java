@@ -54,6 +54,20 @@ final class Alarms {
         scheduleNext(c);
     }
 
+    static int skipsLeft(Context c) { return 2 - sp(c).getInt("skips_" + today(), 0); }
+    private static String today() { return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()); }
+
+    /** «ليس الآن»: لا حصة حتى موعد ما بعد الصلاة القادمة (مرتان في اليوم) */
+    static synchronized void skip(Context c, JSONObject item) {
+        try {
+            JSONObject q = obj(c, "quiet"), s = obj(c, "snoozed");
+            q.put(key(item), item.optLong("until")); s.remove(key(item));
+            put(c, "quiet", q); put(c, "snoozed", s); put(c, "active", new JSONObject());
+            if (!"test".equals(item.optString("date"))) sp(c).edit().putInt("skips_" + today(), 2 - skipsLeft(c) + 1).commit();
+        } catch (Exception ignored) { }
+        scheduleNext(c);
+    }
+
     static synchronized void donePrayer(Context c, JSONObject item, String where) {
         try {
             if (!"test".equals(item.optString("date"))) {

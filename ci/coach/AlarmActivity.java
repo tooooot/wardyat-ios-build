@@ -49,6 +49,14 @@ public class AlarmActivity extends Activity {
             button(box, "صلّيتُ في البيت  (٥)", "#FFFFFF", () -> Alarms.donePrayer(this, item, "home"));
             button(box, "أنا ذاهب للمسجد — اسكت ٣٥ دقيقة", "#9FC9BA", () -> Alarms.snooze(this, item, 35));
             button(box, "بعد ٥ دقائق", "#9FC9BA", () -> Alarms.snooze(this, item, 5));
+        } else if ("session".equals(item.optString("kind"))) {
+            button(box, "ابدأ الحصة", "#E0B04A", () -> {
+                Alarms.sp(this).edit().putBoolean("start", true).commit();
+                startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            });
+            button(box, "بعد ١٠ دقائق", "#9FC9BA", () -> Alarms.snooze(this, item, 10));
+            int left = Alarms.skipsLeft(this);
+            if (left > 0) button(box, "ليس الآن — بعد الصلاة القادمة (بقي " + left + ")", "#9FC9BA", () -> Alarms.skip(this, item));
         } else {
             button(box, "ابدأ الآن", "#E0B04A", () -> { Alarms.snooze(this, item, 20); startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)); });
             button(box, "بعد ١٠ دقائق", "#9FC9BA", () -> Alarms.snooze(this, item, 10));

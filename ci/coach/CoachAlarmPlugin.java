@@ -19,8 +19,47 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "CoachAlarm")
 public class CoachAlarmPlugin extends Plugin {
     static boolean foreground;
-    @Override protected void handleOnResume() { foreground = true; }
-    @Override protected void handleOnPause() { foreground = false; }
+    private int started;   // load() يسبق onStart، فتُحسب الشاشة الأولى عند بدئها
+
+    /** نعدّ شاشات التطبيق كلها (ومنها قارئ انطلاقة الأصلي) عدا شاشة المنبّه */
+    @Override
+    public void load() {
+        getActivity().getApplication().registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityStarted(android.app.Activity a) { if (a instanceof AlarmActivity) return; if (started++ == 0) { foreground = true; back(); } }
+            @Override public void onActivityStopped(android.app.Activity a) { if (a instanceof AlarmActivity || a.isChangingConfigurations()) return; if (--started <= 0) { started = 0; foreground = false; left(); } }
+            @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) { }
+            @Override public void onActivityResumed(android.app.Activity a) { }
+            @Override public void onActivityPaused(android.app.Activity a) { }
+            @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) { }
+            @Override public void onActivityDestroyed(android.app.Activity a) { }
+        });
+    }
+
+    private JSONObject active() { JSONObject i = Alarms.obj(getContext(), "active"); return i.optLong("until") > System.currentTimeMillis() ? i : null; }
+
+    /** خرجتَ أثناء الحصة: مهلة ١٠ دقائق ثم منبّه يسمّي ما بقي */
+    private void left() { JSONObject i = active(); if (i != null) Alarms.snooze(getContext(), i, 10); }
+
+    private void back() {
+        JSONObject i = active(); if (i == null) return;
+        JSONObject s = Alarms.obj(getContext(), "snoozed"), q = Alarms.obj(getContext(), "quiet"); s.remove(Alarms.key(i)); q.remove(Alarms.key(i));
+        Alarms.put(getContext(), "snoozed", s); Alarms.put(getContext(), "quiet", q); Alarms.scheduleNext(getContext());
+    }
+
+    /** item = ما بقي من الحصة الجارية، أو {} لإنهائها */
+    @PluginMethod
+    public void session(PluginCall call) {
+        JSObject i = call.getObject("item", new JSObject());
+        Alarms.put(getContext(), "active", i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void takeStart(PluginCall call) {
+        JSObject r = new JSObject(); r.put("start", Alarms.sp(getContext()).getBoolean("start", false));
+        Alarms.sp(getContext()).edit().putBoolean("start", false).commit();
+        call.resolve(r);
+    }
 
     @PluginMethod
     public void set(PluginCall call) {
@@ -30,7 +69,7 @@ public class CoachAlarmPlugin extends Plugin {
         Alarms.put(c, "done", new JSONObject());   // القائمة الجديدة لا تحوي ما أُنجز
         if (items.length() == 0) { Alarms.put(c, "snoozed", new JSONObject()); Alarms.put(c, "quiet", new JSONObject()); }
         // تأجيل لمهمة أُنجزت (لم تعد في القائمة) يُحذف
-        java.util.Set<String> keys = new java.util.HashSet<>(); keys.add("test|test");
+        java.util.Set<String> keys = new java.util.HashSet<>(); keys.add("test|test"); keys.add("test|session");
         for (int n = 0; n < items.length(); n++) { JSONObject i = items.optJSONObject(n); if (i != null) keys.add(Alarms.key(i)); }
         JSONObject snoozed = Alarms.obj(c, "snoozed"); java.util.List<String> gone = new java.util.ArrayList<>();
         for (java.util.Iterator<String> it = snoozed.keys(); it.hasNext(); ) { String k = it.next(); if (!keys.contains(k)) gone.add(k); }
@@ -71,8 +110,11 @@ public class CoachAlarmPlugin extends Plugin {
     @PluginMethod
     public void test(PluginCall call) {
         try {
-            Alarms.snooze(getContext(), new JSONObject().put("kind", "prayer").put("date", "test").put("prayer", "test").put("title", "تجربة المنبّه").put("body", "هكذا ألاحقك. اختر أي زر لإيقافه."), 0);
-            JSONObject s = Alarms.obj(getContext(), "snoozed"); s.getJSONObject("test|test").put("at", System.currentTimeMillis() + 10000); Alarms.put(getContext(), "snoozed", s);
+            boolean ses = "session".equals(call.getString("kind", "prayer"));
+            JSONObject i = new JSONObject().put("kind", ses ? "session" : "prayer").put("date", "test").put("prayer", ses ? "" : "test")
+                .put("title", ses ? "حصة المدرّب" : "تجربة المنبّه").put("body", call.getString("body", "هكذا ألاحقك. اختر أي زر لإيقافه."));
+            Alarms.snooze(getContext(), i, 0);
+            JSONObject s = Alarms.obj(getContext(), "snoozed"); s.getJSONObject(Alarms.key(i)).put("at", System.currentTimeMillis() + 10000); Alarms.put(getContext(), "snoozed", s);
             Alarms.scheduleNext(getContext());
         } catch (Exception e) { call.reject("test"); return; }
         call.resolve();

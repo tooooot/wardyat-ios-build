@@ -48,7 +48,7 @@ public class AlarmService extends Service {
         show();
         h.removeCallbacksAndMessages(null);
         h.postDelayed(new Runnable() { @Override public void run() {
-            if (++ticks >= 9) { try { Alarms.snooze(AlarmService.this, new JSONObject(raw), 5); } catch (Exception ignored) { } AlarmActivity.close(); stopSelf(); return; }
+            if (++ticks >= 9) { try { JSONObject it = new JSONObject(raw); Alarms.snooze(AlarmService.this, it, "session".equals(it.optString("kind")) ? 10 : 5); } catch (Exception ignored) { } AlarmActivity.close(); stopSelf(); return; }
             if (!AlarmActivity.visible) show();
             h.postDelayed(this, 10000);
         } }, 10000);

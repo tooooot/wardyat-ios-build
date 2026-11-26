@@ -17,7 +17,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             JSONObject s = Alarms.obj(c, "snoozed"); s.remove(Alarms.key(item)); Alarms.put(c, "snoozed", s);
             AudioManager au = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
             if (au.getMode() != AudioManager.MODE_NORMAL) Alarms.snooze(c, item, 5);   // أنت في مكالمة
-            else if ("habit".equals(item.optString("kind")) && !"test".equals(item.optString("date")) && CoachAlarmPlugin.foreground) Alarms.snooze(c, item, 10);   // أنت داخل ثبات الآن
+            else if ("session".equals(item.optString("kind")) && !"test".equals(item.optString("date")) && CoachAlarmPlugin.foreground) Alarms.snooze(c, item, 10);   // أنت داخل ثبات الآن
             else ContextCompat.startForegroundService(c, new Intent(c, AlarmService.class).putExtra("item", raw));
         } catch (Exception e) { android.util.Log.e("coach", "ring", e); }
         Alarms.scheduleNext(c);
