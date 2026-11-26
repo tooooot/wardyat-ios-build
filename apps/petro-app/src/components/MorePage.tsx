@@ -41,7 +41,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: 'حسابي',
     items: [
-      { id: 'settings', title: 'الإعدادات', description: 'مجموعتي، الجدول المخصص، العرض، تذكير الأوفرتايم', icon: Settings, color: 'text-slate-500', bgColor: 'bg-slate-500/10' },
+      { id: 'settings', title: 'الإعدادات', description: 'مجموعتي، الجدول المخصص، العرض، تذكير العمل الإضافي', icon: Settings, color: 'text-slate-500', bgColor: 'bg-slate-500/10' },
       { id: 'reminders', title: 'التنبيهات', description: 'تنبيهات بداية الدوام والتذكيرات', icon: Bell, color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
       { id: 'events', title: 'أحداثي', description: 'إجازاتي ومناسباتي التي أضفتها', icon: CalendarDays, color: 'text-green-500', bgColor: 'bg-green-500/10' },
       { id: 'football', title: 'الكورة', description: 'تجمعات كروية حسب ورديتك', icon: Bell, color: 'text-sky-500', bgColor: 'bg-sky-500/10' },
@@ -102,7 +102,7 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
         <div data-testid="account-section" className="p-4 bg-card rounded-xl border border-border space-y-2">
           <div className="font-semibold text-foreground">الحساب اختياري</div>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            الأوفرتايم والراتب والبدلات والإجازات وسعر الساعة محفوظة على جوالك فقط، ولا تُرسل لأي جهة. الحساب يلزم للكورة وتنبيهاتها فقط، وفيه يُحفظ اسمك ومجموعتك وجدول ورديتك لأسبوعين ليعرف التطبيق متى تكون متاحاً.
+            العمل الإضافي والراتب والبدلات والإجازات وسعر الساعة محفوظة على جوالك فقط، ولا تُرسل لأي جهة. الحساب يلزم للكورة وتنبيهاتها فقط، وفيه يُحفظ اسمك ومجموعتك وجدول ورديتك لأسبوعين ليعرف التطبيق متى تكون متاحاً.
           </p>
           <button data-testid="admin-login" onClick={() => setShowLogin(true)} className="w-full rounded-lg bg-primary py-2 text-sm font-semibold text-primary-foreground">
             تسجيل الدخول (Google / Apple)
@@ -158,7 +158,7 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
           {push.error && <div className="text-xs text-destructive">{push.error}</div>}
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          يُرفع من جدولك: مجموعتك وورديات أسبوعين قادمين (مع تعديلاتك) فقط. الراتب والأوفرتايم والبدلات تبقى على جوالك.
+          يُرفع من جدولك: مجموعتك وورديات أسبوعين قادمين (مع تعديلاتك) فقط. الراتب والعمل الإضافي والبدلات تبقى على جوالك.
         </p>
         <button onClick={() => setShowDelete((v) => !v)} className="text-xs text-muted-foreground underline">
           إدارة الحساب

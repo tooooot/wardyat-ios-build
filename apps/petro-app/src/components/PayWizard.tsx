@@ -20,17 +20,17 @@ type Step = {
 };
 
 const STEPS: Step[] = [
-  { id: 'hours', q: 'ما نظام دوامك؟', why: '٨ ساعات: الأوفرتايم ×١٫٥ · ١٢ ساعة: الأوفرتايم بساعته', kind: 'hours', field: 'hoursSystem' },
-  { id: 'basic', q: 'كم البيسك سالاري؟', why: 'منه تُحسب البدلات وسعر الساعة والخصومات', kind: 'number', field: 'basicSalary', unit: 'ريال / شهر' },
-  { id: 'grade', q: 'ما درجتك (القريد كود)؟', why: 'تحدد بدل الشيفت', kind: 'number', field: 'grade' },
+  { id: 'hours', q: 'ما نظام دوامك؟', why: '٨ ساعات: العمل الإضافي ×١٫٥ · ١٢ ساعة: العمل الإضافي بساعته', kind: 'hours', field: 'hoursSystem' },
+  { id: 'basic', q: 'كم راتبك الأساسي؟', why: 'منه تُحسب البدلات وسعر الساعة والخصومات', kind: 'number', field: 'basicSalary', unit: 'ريال / شهر' },
+  { id: 'grade', q: 'ما درجتك الوظيفية؟', why: 'تحدد بدل الشيفت', kind: 'number', field: 'grade' },
   { id: 'housing', q: 'هل تسكن في سكن الشركة؟', why: 'إن كنت ساكناً لا يُحسب لك بدل السكن', kind: 'yesno', field: 'livesInHousing' },
-  { id: 'loan', q: 'هل عليك هوم لون؟', why: 'يُخصم من راتبك كل شهر', kind: 'yesno', field: 'homeLoan' },
+  { id: 'loan', q: 'هل عليك قرض إسكان؟', why: 'يُخصم من راتبك كل شهر', kind: 'yesno', field: 'homeLoan' },
   { id: 'car', q: 'هل عندك سيارة من الشركة؟', why: 'من عنده سيارة لا يُحسب له بدل المواصلات', kind: 'yesno', field: 'allowTransport', invert: true },
-  { id: 'security', q: 'هل تعمل في الأمن (سيكيوريتي)؟', why: 'موظفو الأمن لهم بدل خطر', kind: 'yesno', field: 'security' },
+  { id: 'security', q: 'هل تعمل في الأمن؟', why: 'موظفو الأمن لهم بدل خطر', kind: 'yesno', field: 'security' },
   { id: 'savings', q: 'كم ادخارك الشهري؟', why: 'اتركه فارغاً إن لم يكن لديك', kind: 'number', field: 'savings', unit: 'ريال / شهر' },
 ];
 
-/** أسئلة البداية لكعب الشيك: سؤال واحد في كل شاشة، وكل سؤال يمكن تخطّيه */
+/** أسئلة البداية لكعب الراتب: سؤال واحد في كل شاشة، وكل سؤال يمكن تخطّيه */
 export function PayWizard({ settings, onUpdate, onDone }: Props) {
   const [i, setI] = useState(0);
   const step = STEPS[i];

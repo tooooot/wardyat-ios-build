@@ -14,7 +14,7 @@ interface Props {
 
 const fmt = (k: string | null) => (k ? format(parseISO(k), 'EEEE d MMMM', { locale: ar }) : '—');
 
-/** شاشة المدير: يعلن مواعيد الكت أوف وكعب الشيك والراتب لكل شهر */
+/** شاشة المدير: يعلن مواعيد قفل الراتب وكعب الراتب والراتب لكل شهر */
 export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
   const [periodEnd, setPeriodEnd] = useState('');
   const [stub, setStub] = useState('');
@@ -45,18 +45,18 @@ export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
       <div className="rounded-xl border border-border bg-card p-4 space-y-3">
         <div>
           <label className="text-sm font-semibold">قفل الراتب في الشركة (لا يحدد ساعات الموظف: فترته آخر الشهر)</label>
-          <Input aria-label="يوم الكت أوف" type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
+          <Input aria-label="يوم قفل الراتب" type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
         </div>
         <div>
-          <label className="text-sm font-semibold">نزول كعب الشيك</label>
-          <Input aria-label="نزول كعب الشيك" type="date" value={stub} onChange={(e) => setStub(e.target.value)} />
+          <label className="text-sm font-semibold">نزول كعب الراتب</label>
+          <Input aria-label="نزول كعب الراتب" type="date" value={stub} onChange={(e) => setStub(e.target.value)} />
         </div>
         <div>
           <label className="text-sm font-semibold">يوم إيداع الراتب في البنك</label>
           <Input aria-label="نزول الراتب" type="date" value={salary} onChange={(e) => setSalary(e.target.value)} />
         </div>
         {(stub !== '' && stub <= periodEnd) || (salary !== '' && salary <= periodEnd) ? (
-          <div className="text-xs text-destructive">كعب الشيك والراتب يجب أن يكونا بعد يوم الكت أوف.</div>
+          <div className="text-xs text-destructive">كعب الراتب والراتب يجب أن يكونا بعد يوم قفل الراتب.</div>
         ) : null}
         {error && <div className="text-xs text-destructive" role="alert">تعذّر الحفظ: {error}</div>}
         <button
@@ -66,7 +66,7 @@ export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
         >
           {busy ? 'جارٍ الحفظ…' : 'حفظ الموعد'}
         </button>
-        <p className="text-[11px] text-muted-foreground">إن وُجدت فترة بنفس يوم الكت أوف فسيُعدَّل موعدها.</p>
+        <p className="text-[11px] text-muted-foreground">إن وُجدت فترة بنفس يوم قفل الراتب فسيُعدَّل موعدها.</p>
       </div>
 
       <div className="space-y-2">
@@ -74,8 +74,8 @@ export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
           <div key={e.periodEnd} className="rounded-xl border border-border bg-card p-3">
             <div className="flex items-center justify-between">
               <button onClick={() => edit(e)} className="text-right flex-1">
-                <div className="font-semibold text-sm">كت أوف: {fmt(e.periodEnd)}</div>
-                <div className="text-xs text-muted-foreground">كعب الشيك: {fmt(e.stubDate)}</div>
+                <div className="font-semibold text-sm">قفل الراتب: {fmt(e.periodEnd)}</div>
+                <div className="text-xs text-muted-foreground">كعب الراتب: {fmt(e.stubDate)}</div>
                 <div className="text-xs text-muted-foreground">الراتب: {fmt(e.salaryDate)}</div>
               </button>
               <button aria-label="حذف الفترة" onClick={() => onRemove(e.periodEnd)}>

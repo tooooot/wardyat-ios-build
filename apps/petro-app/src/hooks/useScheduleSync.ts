@@ -27,7 +27,7 @@ export function buildScheduleRows(from: Date, group: ShiftGroup, config: ShiftCo
 
 /**
  * للمسجَّلين فقط (الكورة والتنبيهات): يرفع الجدول الفعلي لأسبوعين قادمين وبيانات الملف (المجموعة، السكن).
- * الراتب والأوفرتايم والبدلات لا تُرفع إطلاقاً.
+ * الراتب والعمل الإضافي والبدلات لا تُرفع إطلاقاً.
  */
 export function useScheduleSync(config: ShiftConfig, group: ShiftGroup, livesInHousing: boolean, defaultHours: 8 | 12) {
   const { user } = useAuth();

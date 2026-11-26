@@ -88,7 +88,7 @@ const Index = () => {
   useScheduleSync(config, selectedGroup, paySettings.livesInHousing, paySettings.hoursSystem);
   const { logs: workLogs, setOvertime, clearOvertime, setShortfall, clearShortfall, setDetails, replaceLogs, defaultHours, setDefaultHours } = useWorkLogs();
 
-  // تذكير الأوفرتايم: يُعاد جدولته عند تغيّر الجدول أو السجلات أو الإعدادات، وعند فتح التطبيق
+  // تذكير العمل الإضافي: يُعاد جدولته عند تغيّر الجدول أو السجلات أو الإعدادات، وعند فتح التطبيق
   useEffect(() => {
     void syncOvertimeReminders(new Date(), selectedGroup, config, workLogs, reminder);
   }, [selectedGroup, config, workLogs, reminder]);
@@ -120,7 +120,7 @@ const Index = () => {
   // Calendar feed — ONE event per day (for cell coloring)
   const allEvents = useMemo(() => {
     const filteredHolidays = holidayEvents.filter(e => visibleHolidays.includes(e.filterId));
-    // عطلك الشخصية (من كعب الشيك ← القواعد) تظهر في تقويمك أنت فقط
+    // عطلك الشخصية (من كعب الراتب ← القواعد) تظهر في تقويمك أنت فقط
     const mine = paySettings.holidays.map((h) => ({ id: `my-holiday-${h.date}`, title: h.name, date: h.date, endDate: h.date, type: 'holiday' as const }));
     return [...filteredHolidays, ...mine, ...events];
   }, [events, visibleHolidays, holidayEvents, paySettings.holidays]);
@@ -140,7 +140,7 @@ const Index = () => {
   }, [events]);
 
   const accountInitial = ((authUser?.user_metadata?.full_name || authUser?.user_metadata?.name || authUser?.email || '؟') as string).trim()[0]?.toUpperCase() ?? '؟';
-  // يوم نزول كعب الشيك: إعلان الشركة، أو يوم أدخله المستخدم إن لم تعلن الشركة
+  // يوم نزول كعب الراتب: إعلان الشركة، أو يوم أدخله المستخدم إن لم تعلن الشركة
   const payBadge = useMemo(() => {
     const now = new Date();
     return isStubDay(now, payrollEntries) || (payrollEntries.length === 0 && paySettings.stubDay != null && now.getDate() === paySettings.stubDay);
@@ -240,7 +240,7 @@ const Index = () => {
       <main className="flex-1 overflow-hidden flex flex-col pb-24 safe-area-bottom">
         {activeTab === 'home' && (
           <div className="flex-1 flex flex-col overflow-y-auto p-3 gap-2">
-            {/* العدّاد: كم يوم للراتب والكت أوف وأقرب إجازة */}
+            {/* العدّاد: كم يوم للراتب وقفل الراتب وأقرب إجازة */}
             <HomeCountdownStrip salaryDay={config.salaryDay} payroll={payrollEntries} events={countdownEvents} onOpen={() => setActiveTab('countdowns')} />
 
             <HomeFootballCard group={selectedGroup} onOpen={() => setActiveTab('football')} />

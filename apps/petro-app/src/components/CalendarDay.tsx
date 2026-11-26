@@ -98,7 +98,7 @@ export function CalendarDay({ date, shiftType, events, hijriPrimary = false, ove
       {overtimeHours != null && (
         <div
           className="absolute top-0.5 left-0.5 px-1 rounded bg-primary text-primary-foreground text-[8px] font-bold leading-tight"
-          aria-label={`أوفرتايم ${overtimeHours} ساعة`}
+          aria-label={`عمل إضافي ${overtimeHours} ساعة`}
         >
           +{overtimeHours}
         </div>

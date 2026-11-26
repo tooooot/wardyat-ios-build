@@ -15,7 +15,7 @@ const ROWS: { key: keyof ReminderSettings['times']; label: string; hint: string 
   { key: 'night', label: 'بعد الوردية الليلية', hint: 'صباح اليوم التالي' },
 ];
 
-/** تذكير يومي بتسجيل الأوفرتايم — متوقف افتراضياً، ويظهر على الجوال فقط */
+/** تذكير يومي بتسجيل العمل الإضافي — متوقف افتراضياً، ويظهر على الجوال فقط */
 export function OvertimeReminderSettings({ settings, onChange }: Props) {
   if (!reminderSupported()) return null;
 
@@ -32,12 +32,12 @@ export function OvertimeReminderSettings({ settings, onChange }: Props) {
     <div className="space-y-3" data-testid="reminder-settings">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">تذكير الأوفرتايم</h3>
+          <h3 className="text-lg font-semibold text-foreground">تذكير العمل الإضافي</h3>
           <p className="text-xs text-muted-foreground">
-            إشعار هادئ بعد نهاية كل وردية يسألك: هل اشتغلت أوفرتايم؟ ولا يظهر في اليوم الذي سجّلته فيه.
+            إشعار هادئ بعد نهاية كل وردية يسألك: هل اشتغلت عملاً إضافياً؟ ولا يظهر في اليوم الذي سجّلته فيه.
           </p>
         </div>
-        <Switch aria-label="تفعيل تذكير الأوفرتايم" checked={settings.enabled} onCheckedChange={toggle} />
+        <Switch aria-label="تفعيل تذكير العمل الإضافي" checked={settings.enabled} onCheckedChange={toggle} />
       </div>
       {settings.enabled && (
         <div className="rounded-xl border border-border bg-card p-3 space-y-3">

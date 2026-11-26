@@ -90,7 +90,7 @@ export function ControlPanel({ onBack, onNavigate, payrollRaw, payrollError, sav
             <ShiftOffsetsSection />
           </>)}
           {canEnterData && (<>
-            <div className="text-sm font-bold pt-2">مواعيد الرواتب والكعب والكت أوف</div>
+            <div className="text-sm font-bold pt-2">مواعيد الرواتب والكعب وقفل الراتب</div>
             <AdminPayrollPage entries={payrollRaw} error={payrollError} onSave={savePayroll} onRemove={removePayroll} />
           </>)}
         </Block>

@@ -12,7 +12,7 @@ interface Props {
   onOpen: () => void;
 }
 
-/** شريط العدّاد في الرئيسية: كم يوم للراتب والكت أوف وأقرب إجازة — يفتح صفحة العدّاد بنقرة */
+/** شريط العدّاد في الرئيسية: كم يوم للراتب وقفل الراتب وأقرب إجازة — يفتح صفحة العدّاد بنقرة */
 export function useSalaryDaysLeft(salaryDay: number, payroll: PayrollEntry[]): number {
   return useMemo(() => {
     const next = payroll.length ? nextDates(new Date(), payroll).salary : null;
@@ -55,7 +55,7 @@ export function HomeCountdownStrip({ salaryDay, payroll, events, onOpen }: Props
       className="flex w-full items-stretch gap-2 rounded-2xl border border-event-salary/20 bg-gradient-to-l from-event-salary/15 to-event-salary/5 p-1.5 text-right active:scale-[0.99]"
     >
       {cell(<Wallet className="h-4 w-4" />, 'الراتب', salary)}
-      {cutoff && cell(<CalendarClock className="h-4 w-4" />, 'الكت أوف', cutoff.daysLeft)}
+      {cutoff && cell(<CalendarClock className="h-4 w-4" />, 'قفل الراتب', cutoff.daysLeft)}
       {nextEvent && cell(<CalendarHeart className="h-4 w-4" />, nextEvent.title, nextEvent.days)}
     </button>
   );

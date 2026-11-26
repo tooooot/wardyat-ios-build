@@ -15,7 +15,7 @@ interface BottomNavProps {
    * "absolute" = يلتصق بأسفل الحاوية (مناسب داخل PhoneFrame)
    */
   position?: 'fixed' | 'absolute';
-  /** نقطة حمراء على «كعب الشيك» (يوم نزول الكعب) */
+  /** نقطة حمراء على «كعب الراتب» (يوم نزول الكعب) */
   payBadge?: boolean;
   /** أيام الراتب المتبقية تظهر على زر العدّاد */
   countdownDays?: number;
@@ -33,7 +33,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { id: 'home', label: 'الدوام', Icon: Briefcase, testId: 'nav-home' },
   { id: 'countdowns', label: 'العداد', Icon: Timer, testId: 'nav-countdowns' },
-  { id: 'payperiod', label: 'كعب الشيك', Icon: Wallet, testId: 'nav-pay' },
+  { id: 'payperiod', label: 'كعب الراتب', Icon: Wallet, testId: 'nav-pay' },
   { id: 'more', label: 'حسابي', Icon: UserRound, testId: 'nav-account' },
 ];
 

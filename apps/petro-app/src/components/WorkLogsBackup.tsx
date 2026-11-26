@@ -42,7 +42,7 @@ export function WorkLogsBackup({ logs, onRestore }: Props) {
   const btn = 'w-full flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold active:scale-95 transition-transform disabled:opacity-40';
   return (
     <div className="space-y-2" data-testid="worklogs-backup">
-      <h3 className="text-lg font-semibold text-foreground">سجل الأوفرتايم: نسخة احتياطية</h3>
+      <h3 className="text-lg font-semibold text-foreground">سجل العمل الإضافي: نسخة احتياطية</h3>
       <p className="text-xs text-muted-foreground">
         السجل محفوظ على هذا الجهاز فقط ويضيع إن حُذف التطبيق أو تغيّر الجوال. صدّره دورياً وأرسله لبريدك (تاريخ البريد ختم زمني مستقل). {n} يوم مسجّل.
       </p>

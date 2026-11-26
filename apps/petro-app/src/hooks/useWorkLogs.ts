@@ -15,7 +15,7 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
-/** الأوفرتايم يُحفظ على هذا الجهاز فقط ولا يُرسل لأي سحابة (قرار المستخدم: بلا حساب) */
+/** العمل الإضافي يُحفظ على هذا الجهاز فقط ولا يُرسل لأي سحابة (قرار المستخدم: بلا حساب) */
 export function useWorkLogs() {
   const [logs, setLogs] = useState<WorkLogMap>(() => load<WorkLogMap>(LOGS_KEY, {}));
   const [defaultHours, setDefaultHoursState] = useState<number>(() =>

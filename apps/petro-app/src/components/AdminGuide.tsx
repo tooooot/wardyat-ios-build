@@ -46,12 +46,12 @@ export async function loadAdminTasks(): Promise<Task[]> {
   tasks.push({
     id: 'payroll', title: 'مواعيد الرواتب القادمة', why: 'كل موظف يبني عدّاده وكعب شيكه عليها',
     done: calOk,
-    detail: !next ? 'لا يوجد كت أوف قادم معلن — أضف مواعيد هذا الشهر' : !calOk ? 'الكت أوف القادم ينقصه موعد الراتب أو كعب الشيك' : `أقرب كت أوف بعد ${calDays} يوم، مكتمل`,
+    detail: !next ? 'لا يوجد قفل الراتب قادم معلن — أضف مواعيد هذا الشهر' : !calOk ? 'قفل الراتب القادم ينقصه موعد الراتب أو كعب الراتب' : `أقرب قفل راتب بعد ${calDays} يوم، مكتمل`,
     cta: 'افتح مواعيد الرواتب', target: { section: 'holidays' },
   });
 
   tasks.push({
-    id: 'holidays', title: 'العطل الرسمية القادمة', why: 'تظهر في تقويم الجميع وتدخل في حساب الأوفرتايم',
+    id: 'holidays', title: 'العطل الرسمية القادمة', why: 'تظهر في تقويم الجميع وتدخل في حساب العمل الإضافي',
     done: (hol.data ?? []).length > 0,
     detail: (hol.data ?? []).length ? 'عطل الأربعة أشهر القادمة مسجّلة' : 'لا عطلة مسجّلة خلال ١٢٠ يوماً — انسخ عطل السنة الماضية وراجعها',
     cta: 'افتح العطل', target: { section: 'holidays' },
@@ -113,7 +113,7 @@ export async function loadAdminTasks(): Promise<Task[]> {
   });
 
   tasks.push({
-    id: 'rules', title: 'قواعد الراتب (بدلات وخصومات)', why: 'تُبنى عليها أرقام كعب الشيك عند الجميع',
+    id: 'rules', title: 'قواعد الراتب (بدلات وخصومات)', why: 'تُبنى عليها أرقام كعب الراتب عند الجميع',
     done: !!rules.data, detail: rules.data ? 'محفوظة' : 'لم تُحفظ بعد — راجعها واحفظها مرة واحدة',
     cta: 'افتح القواعد', target: { section: 'payroll' },
   });

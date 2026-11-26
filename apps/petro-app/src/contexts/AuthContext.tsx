@@ -24,7 +24,7 @@ interface AuthContextValue {
   canEnterData: boolean;
   /** مدير أو محرر المواعيد: العطل والمناسبات وإزاحة دورة الورديات */
   canEditCalendar: boolean;
-  /** مدير أو محرر الرواتب: قواعد الأوفرتايم والبدلات */
+  /** مدير أو محرر الرواتب: قواعد العمل الإضافي والبدلات */
   canEditPayroll: boolean;
   /** كابتن هذا الملعب (أو أدمن). مع group: هل نطاقه يشمل هذه المجموعة؟ (بلا group = أي نطاق على الملعب) */
   isCaptainOf: (fieldId: string, group?: ShiftGroupId | null) => boolean;

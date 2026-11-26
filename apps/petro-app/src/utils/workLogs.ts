@@ -1,4 +1,4 @@
-/** سجل الأوفرتايم اليومي — منطق نقي بلا اعتماد على الواجهة */
+/** سجل العمل الإضافي اليومي — منطق نقي بلا اعتماد على الواجهة */
 import { format } from 'date-fns';
 
 export interface WorkLog {
@@ -60,7 +60,7 @@ export function withOvertime(map: WorkLogMap, key: string, hours: number, kindId
   return { ...map, [key]: carry(map[key], log, now) };
 }
 
-/** يحفظ تفاصيل يوم (وردية/دخول/خروج/معتمِد/سبب)؛ نص فارغ = حذف الحقل. لا ينشئ سجلاً لا أوفرتايم فيه */
+/** يحفظ تفاصيل يوم (وردية/دخول/خروج/معتمِد/سبب)؛ نص فارغ = حذف الحقل. لا ينشئ سجلاً لا عمل إضافي فيه */
 export function withDetails(map: WorkLogMap, key: string, patch: Partial<Record<DetailKey, string>>, now: Date = new Date()): WorkLogMap {
   const cur = map[key];
   if (!cur) return map;
@@ -75,7 +75,7 @@ export function withDetails(map: WorkLogMap, key: string, patch: Partial<Record<
 
 export function withoutOvertime(map: WorkLogMap, key: string): WorkLogMap {
   const { [key]: cur, ...rest } = map;
-  // إن بقيت ساعات ناقصة في اليوم نُبقي السجل بلا أوفرتايم
+  // إن بقيت ساعات ناقصة في اليوم نُبقي السجل بلا عمل إضافي
   return cur?.shortHours ? { ...rest, [key]: { date: key, overtimeHours: 0, shortHours: cur.shortHours, recordedAt: cur.recordedAt, updatedAt: new Date().toISOString() } } : rest;
 }
 
@@ -97,7 +97,7 @@ export function withoutShortfall(map: WorkLogMap, key: string): WorkLogMap {
   return { ...map, [key]: rest };
 }
 
-/** مجموع الأوفرتايم في فترة [from, to] شاملة الطرفين (yyyy-MM-dd) */
+/** مجموع العمل الإضافي في فترة [from, to] شاملة الطرفين (yyyy-MM-dd) */
 export function sumOvertime(map: WorkLogMap, from: string, to: string) {
   let hours = 0;
   let days = 0;

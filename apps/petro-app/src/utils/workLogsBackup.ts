@@ -1,4 +1,4 @@
-/** تصدير واستعادة سجل الأوفرتايم — منطق نقي (الملف يبقى عند المستخدم، لا رفع لأي سحابة) */
+/** تصدير واستعادة سجل العمل الإضافي — منطق نقي (الملف يبقى عند المستخدم، لا رفع لأي سحابة) */
 import { WorkLog, WorkLogMap, DETAIL_KEYS } from '@/utils/workLogs';
 
 export const BACKUP_FORMAT = 'petro-work-logs';
@@ -12,7 +12,7 @@ export function buildBackup(logs: WorkLogMap, now: Date = new Date()): BackupFil
 
 const CSV_COLS: { h: string; get: (l: WorkLog) => string | number }[] = [
   { h: 'التاريخ', get: (l) => l.date },
-  { h: 'ساعات الأوفرتايم', get: (l) => l.overtimeHours },
+  { h: 'ساعات العمل الإضافي', get: (l) => l.overtimeHours },
   { h: 'ساعات ناقصة', get: (l) => l.shortHours ?? '' },
   { h: 'نوع اليوم', get: (l) => l.kindId ?? '' },
   { h: 'الوردية', get: (l) => l.shift ?? '' },

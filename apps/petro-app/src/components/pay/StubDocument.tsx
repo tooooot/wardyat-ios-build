@@ -5,11 +5,11 @@ import { StubSnapshot } from '@/hooks/useStubArchive';
 import { toArabicNumerals } from '@/utils/shiftCalculator';
 
 const ad = (t: string) => t.replace(/\d/g, (c) => '٠١٢٣٤٥٦٧٨٩'[+c]);
-const n = (x: number) => toArabicNumerals(Math.round(x * 100) / 100).replace('.', '٫');
+const n = (x: number) => x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (x: number | null | undefined) => (x == null ? '—' : `${n(x)} ريال`);
 const d = (k: string) => format(parseISO(k), 'd MMMM yyyy', { locale: ar });
 
-/** كشف الراتب التقديري لفترة منتهية: يُصدر تلقائياً بعد الكت أوف ويُحفظ كما هو */
+/** كشف الراتب التقديري لفترة منتهية: يُصدر تلقائياً بعد قفل الراتب ويُحفظ كما هو */
 export function StubDocument({ snap, onClose }: { snap: StubSnapshot | null; onClose: () => void }) {
   if (!snap) return null;
   const lines = snap.lines ?? [];
@@ -30,7 +30,7 @@ export function StubDocument({ snap, onClose }: { snap: StubSnapshot | null; onC
           <div className="rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-700 to-slate-900 p-4 text-white">
             <div className="text-xs text-white/80">صافي الفترة</div>
             <div className="text-3xl font-extrabold" data-testid="doc-net">{money(snap.net)}</div>
-            <div className="mt-1 text-[11px] text-white/75">{n(snap.days)} يوم دوام · {n(snap.overtimeHours)} ساعة أوفرتايم{snap.seventhHours > 0 ? ` · سابع ${n(snap.seventhHours)} ساعة` : ''}</div>
+            <div className="mt-1 text-[11px] text-white/75">{n(snap.days)} يوم دوام · {n(snap.overtimeHours)} ساعة عمل إضافي{snap.seventhHours > 0 ? ` · سابع ${n(snap.seventhHours)} ساعة` : ''}</div>
           </div>
 
           {lines.length === 0 ? (
@@ -41,7 +41,7 @@ export function StubDocument({ snap, onClose }: { snap: StubSnapshot | null; onC
           </>)}
 
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            هذا كشف تقديري صنعه التطبيق مما سجّلتَه أنت، وليس مستنداً رسمياً من الشركة. كعب الشيك الرسمي هو المرجع. أي ملاحظة راجع فيها المبرمج.
+            هذا كشف تقديري صنعه التطبيق مما سجّلتَه أنت، وليس مستنداً رسمياً من الشركة. كعب الراتب الرسمي هو المرجع. أي ملاحظة راجع فيها المبرمج.
           </p>
 
         </div>

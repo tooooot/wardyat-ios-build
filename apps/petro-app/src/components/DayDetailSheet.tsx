@@ -22,7 +22,7 @@ interface Props {
   date: Date | null;
   shiftType: ShiftType | null;
   events: CalendarEvent[];
-  /** ساعات الأوفرتايم المسجّلة لهذا اليوم (null = لا أوفرتايم) */
+  /** ساعات العمل الإضافي المسجّلة لهذا اليوم (null = لا عمل إضافي) */
   overtimeHours?: number | null;
   defaultOvertimeHours?: number;
   /** رمز الإجازة/الغياب المسجّل في هذا اليوم (تقطع مكافأة اليوم السابع) وتغييره؛ null يلغيه */
@@ -124,17 +124,17 @@ export const DayDetailSheet = ({ open, onClose, date, shiftType, events, overtim
           </div>
         )}
 
-        {/* Overtime — ضغطتان: اليوم ثم «اشتغلت أوفرتايم» */}
+        {/* Overtime — ضغطتان: اليوم ثم «اشتغلت عملاً إضافياً» */}
         {onSetOvertime && (
           <div className="mt-3">
             {overtimeHours == null ? (
               <>
               <button
-                onClick={() => { onSetOvertime(defaultOvertimeHours); toast.success(`تم تسجيل ${defaultOvertimeHours} ساعات أوفرتايم`); }}
+                onClick={() => { onSetOvertime(defaultOvertimeHours); toast.success(`تم تسجيل ${defaultOvertimeHours} ساعات عمل إضافي`); }}
                 className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/40 px-4 py-3 text-primary font-bold active:scale-95 transition-transform"
               >
                 <Clock className="w-5 h-5" />
-                اشتغلت أوفرتايم
+                اشتغلت عملاً إضافياً
               </button>
               </>
             ) : (
@@ -142,7 +142,7 @@ export const DayDetailSheet = ({ open, onClose, date, shiftType, events, overtim
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-primary font-bold">
                     <Clock className="w-5 h-5" />
-                    أوفرتايم
+                    عمل إضافي
                   </div>
                   <div className="flex items-center gap-3">
                     <button
@@ -193,13 +193,13 @@ export const DayDetailSheet = ({ open, onClose, date, shiftType, events, overtim
                         <input type="time" defaultValue={overtimeDetails?.outTime ?? ''} onBlur={(e) => onSetDetails({ outTime: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-2 text-sm" />
                       </label>
                       <input aria-label="المعتمِد" placeholder="من كلّفك/اعتمد (اسم)" maxLength={60} defaultValue={overtimeDetails?.approver ?? ''} onBlur={(e) => onSetDetails({ approver: e.target.value })} className="col-span-2 rounded-lg border border-border bg-card px-3 py-2" />
-                      <input aria-label="السبب" placeholder="سبب الأوفرتايم (مثال: تغطية غياب)" maxLength={100} defaultValue={overtimeDetails?.reason ?? ''} onBlur={(e) => onSetDetails({ reason: e.target.value })} className="col-span-2 rounded-lg border border-border bg-card px-3 py-2" />
+                      <input aria-label="السبب" placeholder="سبب العمل الإضافي (مثال: تغطية غياب)" maxLength={100} defaultValue={overtimeDetails?.reason ?? ''} onBlur={(e) => onSetDetails({ reason: e.target.value })} className="col-span-2 rounded-lg border border-border bg-card px-3 py-2" />
                     </div>
                   </details>
                 )}
                 <button
                   data-testid="overtime-save"
-                  onClick={() => { toast.success(`تم حفظ الأوفرتايم (${overtimeHours} س)`); onClose(); }}
+                  onClick={() => { toast.success(`تم حفظ العمل الإضافي (${overtimeHours} س)`); onClose(); }}
                   className="mt-3 w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground active:scale-95 transition-transform"
                 >
                   حفظ
@@ -208,7 +208,7 @@ export const DayDetailSheet = ({ open, onClose, date, shiftType, events, overtim
                   onClick={onClearOvertime}
                   className="mt-2 text-xs text-destructive font-semibold"
                 >
-                  إلغاء الأوفرتايم لهذا اليوم
+                  إلغاء العمل الإضافي لهذا اليوم
                 </button>
               </div>
             )}
@@ -224,7 +224,7 @@ export const DayDetailSheet = ({ open, onClose, date, shiftType, events, overtim
                 className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-destructive/40 px-4 py-3 text-destructive font-bold active:scale-95 transition-transform"
               >
                 <Minus className="w-5 h-5" />
-                نقصت ساعات (تأخير / خروج مبكر)
+                ساعات ناقصة (تأخير / خروج مبكر)
               </button>
             ) : (
               <div className="rounded-xl bg-destructive/10 border border-destructive/30 px-4 py-3">

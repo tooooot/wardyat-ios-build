@@ -1,4 +1,4 @@
-/** تذكير الأوفرتايم: إشعار محلي هادئ بعد نهاية وردية كل يوم دوام (بلا Firebase ولا إنترنت). */
+/** تذكير العمل الإضافي: إشعار محلي هادئ بعد نهاية وردية كل يوم دوام (بلا Firebase ولا إنترنت). */
 import { addDays, format } from 'date-fns';
 import { ShiftConfig, ShiftGroup, ShiftType } from '@/types/shift';
 import { getShiftForDate } from '@/utils/shiftCalculator';
@@ -44,7 +44,7 @@ export function planReminders(
     const type = getShiftForDate(day, group, config);
     if (type === 'off') continue;
     const key = format(day, 'yyyy-MM-dd');
-    if (logs[key] && logs[key].overtimeHours > 0) continue; // سجّل أوفرتايمه فعلاً
+    if (logs[key] && logs[key].overtimeHours > 0) continue; // سجّل عمل إضافيه فعلاً
     const m = /^(\d{1,2}):(\d{2})$/.exec(settings.times[type] ?? '');
     if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) continue;
     const at = new Date(day.getFullYear(), day.getMonth(), day.getDate() + (NEXT_DAY[type] ? 1 : 0), Number(m[1]), Number(m[2]), 0, 0);

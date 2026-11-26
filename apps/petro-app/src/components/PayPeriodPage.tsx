@@ -35,31 +35,21 @@ interface Props {
 }
 
 const fmtDate = (k: string) => format(parseISO(k), 'd MMMM', { locale: ar });
-const n = (x: number) => toArabicNumerals(Math.round(x * 10) / 10).replace('.', '٫');
+// أرقام غربية كما في كعب الراتب الرسمي (لتسهل المقارنة)؛ المبالغ بخانتين عشريتين
+const n = (x: number) => (Math.round(x * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 });
+const m2 = (x: number) => x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUpdateSettings, payroll = [], leaves, rules: rulesProp = DEFAULT_PAY_RULES, onSetLeaveRange }: Props) {
   const [tab, setTab] = useState<'stub' | 'rules' | 'leaves' | 'archive' | 'help'>('stub');
   const archive = useStubArchive();
   const [docOf, setDocOf] = useState<StubSnapshot | null>(null);
   useEffect(() => { archive.prune(rawSettings.archiveMonths ?? 12); }, [rawSettings.archiveMonths]);
-  const rules = useMemo(() => applyOverrides(rulesProp, rawSettings.rateOverrides), [rulesProp, rawSettings.rateOverrides]);
+  // القواعد محسومة من كعوب الشركة ودليل الموارد: لا خيارات للمستخدم فيها (النسب، أساس الخصم والعمل الإضافي، توزيع البدلات، سعر الساعة)
+  const rules = rulesProp;
   const eff = useMemo(() => {
-    const hourlyRate = effectiveRate(rawSettings, rules);
-    // الأوفرتايم «مع البدلات»: (البيسك + البدلات الشهرية) ÷ القاسم؛ أعلى من البيسك فقط. السعر المدخل يدوياً يبقى كما هو.
-    let overtimeRate: number | null = null;
-    if (rawSettings.overtimeBase === 'basic_allow' && !(rawSettings.hourlyRate && rawSettings.hourlyRate > 0) && rawSettings.basicSalary && rules.hourDivisor > 0) {
-      overtimeRate = Math.round(((rawSettings.basicSalary + monthlyAllowances({ ...rawSettings, hourlyRate }, rules).total) / rules.hourDivisor) * 10000) / 10000;
-    }
-    return { ...rawSettings, hourlyRate, overtimeRate };
+    const fixed = { ...rawSettings, hourlyRate: null, rateOverrides: {}, allowanceMethod: 'period' as AllowanceMethod, deductionBase: 'basic' as DeductionBase, overtimeBase: 'basic' as const };
+    return { ...fixed, hourlyRate: effectiveRate(fixed, rules), overtimeRate: null as number | null };
   }, [rawSettings, rules]);
-  const otRates = useMemo(() => {
-    const manual = !!(rawSettings.hourlyRate && rawSettings.hourlyRate > 0);
-    const base = eff.hourlyRate;
-    const withAllow = !manual && rawSettings.basicSalary && rules.hourDivisor > 0
-      ? Math.round(((rawSettings.basicSalary + monthlyAllowances(eff, rules).total) / rules.hourDivisor) * 10000) / 10000
-      : base;
-    return { basic: base, basic_allow: withAllow };
-  }, [eff, rawSettings, rules]);
   const settings = eff;
   const dayHours = useMemo<DayHours>(() => {
     const m: DayHours = {};
@@ -77,7 +67,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
     () => summarize(new Date(), logs, settings, isWork, { from: cur.from, to: cur.to }, earns, leaves, dayHours),
     [logs, settings, group, config, cur.from, cur.to, leaves],
   );
-  // الفترة المنتهية التي لم يُصرف راتبها: هي المهمة يوم كعب الشيك
+  // الفترة المنتهية التي لم يُصرف راتبها: هي المهمة يوم كعب الراتب
   const pending = useMemo(() => getPendingPeriod(new Date(), payroll, settings.cutoffDay), [payroll, settings.cutoffDay]);
   const p = useMemo(
     () => (pending ? summarize(new Date(pending.to + 'T12:00:00'), logs, settings, isWork, { from: pending.from, to: pending.to }, earns, leaves, dayHours) : null),
@@ -119,9 +109,9 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
     const top = list[0];
     return top && differenceInCalendarDays(today, parseISO(top.to)) <= 7 ? top : null;
   }, [archive.items]);
-  const money = (x: number | null) => (x == null ? '—' : `${n(x)} ريال`);
+  const money = (x: number | null) => (x == null ? '—' : `${m2(x)} ريال`);
   const dueLabel = (u: { daysLeft: number } | null) => (u ? (u.daysLeft === 0 ? 'اليوم' : `بعد ${n(u.daysLeft)} يوم`) : '—');
-  const baseText = settings.deductionBase === 'basic' ? 'الأجر الخاضع للاشتراك' : settings.deductionBase === 'basic_allow' ? 'البيسك مع البدلات' : 'البيسك والبدلات والأوفرتايم';
+  const baseText = settings.deductionBase === 'basic' ? 'الأجر الخاضع للتأمينات' : settings.deductionBase === 'basic_allow' ? 'البيسك مع البدلات' : 'البيسك والبدلات والعمل الإضافي';
   const r2n = (x: number) => Math.round(x * 100) / 100;
   const hcSo = r2n(est.allowanceFull.housingCompany * est.allowFracSo);
   const hcTot = r2n(est.allowanceFull.housingCompany * est.allowFracTot);
@@ -132,6 +122,27 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
   const incSo = r2n(baseSo + (est.overtimePay ?? 0) + (est.seventhPaySoFar ?? 0) + est.allowancesCalcSoFar + hcSo + est.allowances);
   const incTot = r2n(baseTot + (est.overtimePay ?? 0) + (est.seventhPayTotal ?? 0) + est.allowancesCalcTotal + hcTot + est.allowances);
   const dedSo = r2n(hcSo + est.absenceDeductionSoFar + est.shortDeduction + est.sanedSoFar + est.gosiSoFar + loanSo + savSo + est.deductions);
+
+  const [reportMsg, setReportMsg] = useState('');
+  /** يجهّز نص البلاغ (الفترة + بنود التقدير + صافيك الفعلي إن أدخلتَه) ويشاركه أو ينسخه؛ لا يُرسل شيء تلقائياً */
+  const reportDiff = async () => {
+    const e0 = checkEst ?? est;
+    const cs = buildCompanyStub(pending && p ? p : s, e0, settings);
+    const actual = settings.stubChecks?.[checkKey];
+    const lines = [
+      `بلاغ فرق — كعب الراتب (فترة تنتهي ${cs.periodEnding})`,
+      ...cs.comp.map((l) => `+ ${l.label}: ${m2(l.amount)}`),
+      ...cs.ded.map((l) => `- ${l.label}: ${m2(l.amount)}`),
+      `صافي التطبيق: ${m2(cs.net)}`,
+      actual != null ? `صافي كعبي الفعلي: ${m2(actual)}` : 'صافي كعبي الفعلي: (لم أدخله)',
+      'الفرق في بند: ',
+    ].join('\n');
+    try {
+      if (navigator.share) { await navigator.share({ text: lines }); setReportMsg('تمت المشاركة.'); return; }
+      await navigator.clipboard.writeText(lines);
+      setReportMsg('نُسخ نص البلاغ؛ الصقه في رسالة لمن تتواصل معه.');
+    } catch { setReportMsg('تعذّر النسخ أو المشاركة.'); }
+  };
 
   const updateType = (id: string, patch: Partial<DayType>) =>
     onUpdateSettings({ dayTypes: settings.dayTypes.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
@@ -192,12 +203,12 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
 
   return (
     <div className="space-y-4 pb-24">
-      <h2 className="text-xl font-bold text-foreground">كعب الشيك</h2>
+      <h2 className="text-xl font-bold text-foreground">كعب الراتب</h2>
       {!rawSettings.setupDone ? (
         <PayWizard settings={rawSettings} onUpdate={onUpdateSettings} onDone={() => { onUpdateSettings({ setupDone: true }); setTab('stub'); }} />
       ) : (<>
       <div className="grid grid-cols-5 gap-1 rounded-2xl bg-secondary/70 p-1" role="tablist">
-        {([['stub', 'كعب الشيك'], ['rules', 'المدخلات'], ['leaves', 'الإجازات'], ['archive', 'الأرشيف'], ['help', 'التعليمات']] as const).map(([id, label]) => (
+        {([['stub', 'كعب الراتب'], ['rules', 'المدخلات'], ['leaves', 'الإجازات'], ['archive', 'الأرشيف'], ['help', 'التعليمات']] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`rounded-xl px-1 py-2 text-[11px] font-bold transition-all ${tab === id ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground'}`}>
             {label}
@@ -208,9 +219,9 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
       {tab === 'stub' && (<>
         {stubToday && p && (
           <div role="status" className="rounded-2xl border-2 border-primary bg-primary/10 p-4">
-            <div className="font-bold text-primary">نزل كعب الشيك اليوم</div>
+            <div className="font-bold text-primary">نزل كعب الراتب اليوم</div>
             <div className="mt-1 text-sm">
-              ما سجّلته للفترة المنتهية: {n(p.workDaysTotal)} يوم دوام + {n(p.overtimeHours)} ساعة أوفرتايم{p.overtimePay != null ? ` (≈ ${n(p.overtimePay)} ريال)` : ''}. قارنها بكعب الشيك.
+              ما سجّلته للفترة المنتهية: {n(p.workDaysTotal)} يوم دوام + {n(p.overtimeHours)} ساعة عمل إضافي{p.overtimePay != null ? ` (≈ ${n(p.overtimePay)} ريال)` : ''}. قارنها بكعب الراتب.
             </div>
           </div>
         )}
@@ -240,15 +251,15 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
             progress={soFarFrac}
             progressLabel={`اليوم ${n(s.periodDaysSoFar)} من ${n(s.periodDays)} يوماً في الفترة · ${cur.announced ? 'فترة الشركة' : 'فترة تقديرية'}`}
             chips={[
-              { label: monthMode ? 'نهاية الفترة' : 'الكت أوف', value: dueLabel(cutoffUp) },
-              { label: 'كعب الشيك', value: dueLabel(next.stub ?? personal.stub) },
+              { label: monthMode ? 'نهاية الفترة' : 'قفل الراتب', value: dueLabel(cutoffUp) },
+              { label: 'كعب الراتب', value: dueLabel(next.stub ?? personal.stub) },
               { label: 'الراتب', value: dueLabel(next.salary ?? personal.salary) },
             ]}
           />
 
           <div className="grid grid-cols-3 gap-2.5">
             <QuickStat icon={CalendarCheck} label="أيام الدوام" value={n(s.workDaysSoFar)} sub={`من ${n(s.workDaysTotal)}`} />
-            <QuickStat icon={Clock} label="أوفرتايم" value={n(s.overtimeHours)} sub={`ساعة · ${n(s.overtimeDays)} يوم`} tone="accent" />
+            <QuickStat icon={Clock} label="عمل إضافي" value={n(s.overtimeHours)} sub={`ساعة · ${n(s.overtimeDays)} يوم`} tone="accent" />
             <QuickStat icon={Sparkles} label="اليوم السابع" value={n(s.seventhDays)} sub={s.futureBonusWeighted > 0 ? `متوقع بعدها ${n(upcomingSeventh)}` : 'يوم'} tone="accent" />
           </div>
 
@@ -287,21 +298,21 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
 
           <div data-testid="stub-lines" className={`space-y-3 ${settings.stubStyle === 'company' ? 'hidden' : ''}`}>
             <Section tone="in" title="الدخل" total={money(incSo)}>
-              <ExplainRow tone="in" icon={Wallet} title={settings.basicSalary ? 'الراتب الأساسي (البيسك)' : 'ساعات الدوام (ستريت أور)'}
+              <ExplainRow tone="in" icon={Wallet} title={settings.basicSalary ? 'الراتب الأساسي (البيسك)' : 'ساعات الدوام العادية'}
                 subtitle={settings.basicSalary ? 'ثابت كل فترة' : `${n(s.regularHoursSoFar)} ساعة`}
                 value={money(baseSo)} soon={money(baseTot)}
                 explain={settings.basicSalary
                   ? <>البيسك الذي أدخلتَه ({money(settings.basicSalary)}) يُصرف ثابتاً كل فترة مهما كان عدد أيام دوامك. «حتى اليوم» هو نصيب الأيام التي مضت: {n(s.periodDaysSoFar)} من {n(s.periodDays)} يوماً. لا يُخصم منه إلا الغياب أو الساعات الناقصة.</>
-                  : <>ساعات دوامك × سعر الساعة الذي أدخلتَه. أدخل البيسك ليصير الراتب ثابتاً كما في كعب الشيك.</>} />
+                  : <>ساعات دوامك × سعر الساعة الذي أدخلتَه. أدخل البيسك ليصير الراتب ثابتاً كما في كعب الراتب.</>} />
               {s.byType.map((b) => (
-                <ExplainRow key={b.id || 'base'} tone="in" icon={Clock} title={`أوفرتايم ${b.name}`} subtitle={`${n(b.hours)} ساعة × ${n(b.multiplier)}`}
+                <ExplainRow key={b.id || 'base'} tone="in" icon={Clock} title={`عمل إضافي ${b.name}`} subtitle={`${n(b.hours)} ساعة × ${n(b.multiplier)}`}
                   value={money(Math.round(b.hours * b.multiplier * (est.rate ?? 0) * 100) / 100)}
                   explain={<>الساعات التي سجّلتَها بنفسك ({n(b.hours)} ساعة) × سعر ساعتك ({money(est.rate)}) × المعامل ({n(b.multiplier)}). المعامل: نظام ٨ ساعات ساعة ونصف، ونظام ١٢ ساعة بساعتها (وفي رمضان ساعة ونصف)، والعطلة الرسمية ساعتان، ويوم الراحة ساعة ونصف.</>} />
               ))}
               {(s.seventhHours > 0 || s.futureBonusWeighted > 0) && (
                 <ExplainRow tone="in" icon={Sparkles} title="اليوم السابع" subtitle={`${n(s.seventhHours)} ساعة`}
                   value={money(est.seventhPaySoFar)} soon={money(est.seventhPayTotal)}
-                  explain={<>مكافأة تُضاف تلقائياً حين تكمل سبعة أيام دوام متتالية بلا إجازة أو غياب. تُحسب بعدد ساعات يومك ({n(settings.hoursSystem)}) × سعر ساعتك × معامل اليوم. بند مستقل عن الأوفرتايم الذي سجّلتَه.</>} />
+                  explain={<>مكافأة تُضاف تلقائياً حين تكمل سبعة أيام دوام متتالية بلا إجازة أو غياب. تُحسب بعدد ساعات يومك ({n(settings.hoursSystem)}) × سعر ساعتك × معامل اليوم. بند مستقل عن العمل الإضافي الذي سجّلتَه.</>} />
               )}
               {(est.allowanceFull.total > 0 || est.allowanceFull.housingCompany > 0) && ([
                 ['بدل الشيفت', est.allowanceFull.shift, Briefcase, <>بدل شهري يعتمد على درجتك. يُحسب لك بقدر أيام الفترة التي لم تكن فيها في إجازة، ثم يُوزَّع حسب الطريقة التي اخترتها في «المدخلات».</>],
@@ -326,7 +337,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
               )}
               {s.shortHours > 0 && (
                 <ExplainRow tone="out" icon={MinusCircle} title="ساعات ناقصة" subtitle={`${n(s.shortHours)} ساعة`} value={`− ${money(est.shortDeduction)}`}
-                  explain={<>الساعات التي سجّلتَها «نقصت ساعات» ({n(s.shortHours)}) × سعر ساعتك، وتُخصم من البيسك.</>} />
+                  explain={<>الساعات التي سجّلتَها «ساعات ناقصة» ({n(s.shortHours)}) × سعر ساعتك، وتُخصم من البيسك.</>} />
               )}
               {est.sanedTotal > 0 && (
                 <ExplainRow tone="out" icon={ShieldCheck} title="ساند" subtitle="خصم نظامي" value={`− ${money(est.sanedSoFar)}`} soon={`− ${money(est.sanedTotal)}`}
@@ -342,8 +353,8 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                   explain={<>لأنك ساكن في سكن الشركة يُخصم بدل السكن المضاف بالمثل، فصافي أثره عليك صفر.</>} />
               )}
               {est.homeLoan > 0 && (
-                <ExplainRow tone="out" icon={Home} title="هوم لون" subtitle="قسط شهري" value={`− ${money(loanSo)}`} soon={`− ${money(est.homeLoan)}`}
-                  explain={<>نسبة من البيسك تُخصم شهرياً لأنك فعّلتَ «هوم لون». «حتى اليوم» هو نصيب الأيام الماضية من الفترة.</>} />
+                <ExplainRow tone="out" icon={Home} title="قرض الإسكان" subtitle="قسط شهري" value={`− ${money(loanSo)}`} soon={`− ${money(est.homeLoan)}`}
+                  explain={<>نسبة من البيسك تُخصم شهرياً لأنك فعّلتَ «قرض الإسكان». «حتى اليوم» هو نصيب الأيام الماضية من الفترة.</>} />
               )}
               {est.savings > 0 && (
                 <ExplainRow tone="out" icon={PiggyBank} title="ادخار" subtitle="من إدخالك" value={`− ${money(savSo)}`} soon={`− ${money(est.savings)}`}
@@ -373,7 +384,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
 
           <InfoCard title="كيف يُحسب سعر ساعتك؟" testid="rate-card">
             <p className="text-[12px] leading-relaxed text-foreground/85">
-              سعر الساعة = البيسك السنوي ÷ ساعات السنة. سعر ساعتك الآن <b>{money(est.rate)}</b>. يُستعمل في الأوفرتايم واليوم السابع وخصم الغياب والساعات الناقصة.
+              سعر الساعة = البيسك السنوي ÷ ساعات السنة. سعر ساعتك الآن <b>{money(est.rate)}</b>. يُستعمل في العمل الإضافي واليوم السابع وخصم الغياب والساعات الناقصة.
               {rawSettings.hourlyRate ? ' (أنت أدخلتَ السعر يدوياً.)' : ' وتستطيع تثبيته بيدك من «المدخلات».'}
             </p>
           </InfoCard>
@@ -383,15 +394,15 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
           <InfoCard title={payroll.length > 0 ? 'مواعيد الشركة' : 'مواعيدك (من إدخالك)'} testid="company-dates">
             <div className="space-y-1">
               {payroll.length > 0 ? (<>
-                <DateRow label={monthMode ? 'نهاية الفترة' : 'الكت أوف'} u={cutoffUp} />
-                <DateRow label="كعب الشيك" u={next.stub ?? personal.stub} />
+                <DateRow label={monthMode ? 'نهاية الفترة' : 'قفل الراتب'} u={cutoffUp} />
+                <DateRow label="كعب الراتب" u={next.stub ?? personal.stub} />
                 <DateRow label="الراتب" u={next.salary ?? personal.salary} />
                 {(payroll.find((e) => (monthMode ? (e.salaryDate ?? '').slice(0, 7) === cur.to.slice(0, 7) : e.periodEnd === cur.to)))?.note && (
                   <div className="pt-1 text-[11px] text-muted-foreground" data-testid="payroll-note">{payroll.find((e) => (monthMode ? (e.salaryDate ?? '').slice(0, 7) === cur.to.slice(0, 7) : e.periodEnd === cur.to))!.note}</div>
                 )}
               </>) : (<>
-                <DateRow label={monthMode ? 'نهاية الفترة' : 'الكت أوف'} u={nextOccurrence(today, settings.cutoffDay)} />
-                <DateRow label="كعب الشيك" u={personal.stub} />
+                <DateRow label={monthMode ? 'نهاية الفترة' : 'قفل الراتب'} u={nextOccurrence(today, settings.cutoffDay)} />
+                <DateRow label="كعب الراتب" u={personal.stub} />
                 <DateRow label="الراتب" u={personal.salary} />
               </>)}
             </div>
@@ -419,7 +430,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                     <span className="mr-2 text-xs text-muted-foreground">{r.leave ? `${r.leave} Time` + (r.straightHours === 0 && r.worked ? ' (مخصوم)' : '') : r.worked ? `دوام ${n(r.straightHours)}س` : 'راحة'}</span>
                     {r.bonusHours > 0 && <span className="mr-2 text-xs text-primary">+{n(r.bonusHours)}س اليوم السابع</span>}
                     {r.overtimeHours > 0 && (
-                      <span className="mr-2 text-xs text-primary">+{n(r.overtimeHours)}س أوفرتايم{r.overtimeLabel && r.overtimeLabel !== 'عادي' ? ` (${r.overtimeLabel})` : ''} · ×{n(r.overtimeMult)}</span>
+                      <span className="mr-2 text-xs text-primary">+{n(r.overtimeHours)}س عمل إضافي{r.overtimeLabel && r.overtimeLabel !== 'عادي' ? ` (${r.overtimeLabel})` : ''} · ×{n(r.overtimeMult)}</span>
                     )}
                     {r.shortHours > 0 && <span className="mr-2 text-xs font-bold text-destructive">−{n(r.shortHours)}</span>}
                   </div>
@@ -438,11 +449,11 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
             <div className="grid grid-cols-3 gap-2 text-center">
               <Mini label="أيام" value={n(p.workDaysTotal)} />
               <Mini label="ساعات" value={n(p.regularHoursTotal)} />
-              <Mini label="أوفرتايم" value={n(p.overtimeHours)} />
+              <Mini label="عمل إضافي" value={n(p.overtimeHours)} />
             </div>
             {estP && estP.rate != null && (
               <div className="mt-2 space-y-0.5 text-sm">
-                <div>الأساسي: <b>{money(estP.straightPayTotal)}</b> · أوفرتايم: <b>{money(estP.overtimePay)}</b></div>
+                <div>الأساسي: <b>{money(estP.straightPayTotal)}</b> · عمل إضافي: <b>{money(estP.overtimePay)}</b></div>
                 <div>المتوقع (صافي): <b>{money(estP.netProjected)}</b></div>
               </div>
             )}
@@ -450,8 +461,8 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
         )}
 
         {checkEst && checkEst.netProjected != null && (
-          <InfoCard title="قارن بكعب الشيك الرسمي" testid="stub-check">
-            <label className="text-xs text-muted-foreground">صافي كعب الشيك الفعلي (ريال)</label>
+          <InfoCard title="قارن بكعب الراتب الرسمي" testid="stub-check">
+            <label className="text-xs text-muted-foreground">صافي كعب الراتب الفعلي (ريال)</label>
             {numField(actual ?? null, (x) => {
               const next = { ...settings.stubChecks };
               if (x == null) delete next[checkKey]; else next[checkKey] = x;
@@ -461,7 +472,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
               const diff = Math.round((actual - checkEst.netProjected!) * 100) / 100;
               return (
                 <div className={`mt-2 text-sm font-semibold ${diff === 0 ? 'text-primary' : 'text-destructive'}`}>
-                  {diff === 0 ? 'مطابق لتقديرك' : diff > 0 ? `الفعلي أعلى من تقديرك بـ ${n(diff)} ريال` : `الفعلي أقل من تقديرك بـ ${n(-diff)} ريال — قارن البنود بكعبك وراجع المبرمج`}
+                  {diff === 0 ? 'مطابق لتقديرك' : diff > 0 ? `الفعلي أعلى من تقديرك بـ ${m2(diff)} ريال` : `الفعلي أقل من تقديرك بـ ${m2(-diff)} ريال — قارن البنود بكعبك وراجع المبرمج`}
                 </div>
               );
             })()}
@@ -472,11 +483,17 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
           <ul className="list-disc space-y-1.5 pr-5">
             <li>التطبيق يحسب مما سجّلتَه أنت فقط؛ ما لم تسجّله لا يظهر.</li>
             <li>التسويات والفروقات الرجعية (Retro) التي تضيفها الشركة لا يعرفها التطبيق.</li>
-            <li>النسب وطريقة توزيع البدلات تقريبية، وتستطيع تعديلها من «المدخلات».</li>
+            <li>النسب وتوزيع البدلات مأخوذة من كعوب الشركة ودليل الموارد، وقد تختلف حالتك الخاصة.</li>
             <li>التقريب بالريال قد يعطي فرقاً صغيراً.</li>
-            <li>كعب الشيك الرسمي هو المرجع النهائي دائماً. وأي ملاحظة على الحساب راجع فيها المبرمج.</li>
+            <li>كعب الراتب الرسمي هو المرجع النهائي دائماً. وإن وجدت فرقاً فاضغط «أبلغ عن فرق».</li>
           </ul>
         </Collapsible>
+
+        <button type="button" data-testid="report-diff" onClick={reportDiff}
+          className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold text-primary">
+          أبلغ عن فرق عن كعب الراتب
+        </button>
+        {reportMsg && <div data-testid="report-msg" className="text-center text-[11px] text-muted-foreground">{reportMsg}</div>}
       </>)}
 
       {tab === 'leaves' && (
@@ -526,7 +543,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground">الأقدم يُحذف تلقائياً من جوالك ليبقى التطبيق خفيفاً.</p>
             </div>
-            <p className="text-xs text-muted-foreground">يصدر كشف كل فترة تلقائياً بعد الكت أوف ويُحفظ على جوالك كما صدر، ولا يتغير بتعديل إعداداتك. اضغط أي فترة لتفتح كشفها.</p>
+            <p className="text-xs text-muted-foreground">يصدر كشف كل فترة تلقائياً بعد قفل الراتب ويُحفظ على جوالك كما صدر، ولا يتغير بتعديل إعداداتك. اضغط أي فترة لتفتح كشفها.</p>
             {list.length === 0 && <div className="rounded-xl border border-dashed border-border p-4 text-sm">لا فترات منتهية محفوظة بعد. تظهر هنا بعد انتهاء أول فترة (يلزم سعر الساعة أو البيسك).</div>}
             {years.map((y) => {
               const ys = list.filter((x) => x.to.startsWith(y));
@@ -535,13 +552,13 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
               return (
                 <div key={y} className="rounded-xl border border-border bg-card p-3 space-y-2">
                   <div className="flex justify-between font-bold"><span>{y}</span><span className="text-primary">{money(total)}</span></div>
-                  <div className="text-[11px] text-muted-foreground">{n(ys.length)} فترة · {n(ot)} ساعة أوفرتايم فعلية</div>
+                  <div className="text-[11px] text-muted-foreground">{n(ys.length)} فترة · {n(ot)} ساعة عمل إضافي فعلية</div>
                   {ys.map((x) => (
                     <button key={x.to} type="button" data-testid="archive-item" onClick={() => setDocOf(x)} className="flex w-full items-center justify-between border-t border-border/50 pt-1.5 text-right text-sm active:bg-secondary/40">
                       <div>
                         <div className="font-semibold">{fmtDate(x.from)} – {fmtDate(x.to)}</div>
                         <div className="text-[11px] text-muted-foreground">
-                          {n(x.days)} يوم · أوفرتايم {n(x.overtimeHours)}س{x.seventhHours > 0 ? ` · سابع ${n(x.seventhHours)}س` : ''} · بدلات {n(x.allowances)} · خصومات {n(x.deductions)}
+                          {n(x.days)} يوم · عمل إضافي {n(x.overtimeHours)}س{x.seventhHours > 0 ? ` · سابع ${n(x.seventhHours)}س` : ''} · بدلات {n(x.allowances)} · خصومات {n(x.deductions)}
                         </div>
                       </div>
                       <div className="font-semibold">{money(x.net)}</div>
@@ -558,22 +575,22 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
         <div className="space-y-3" data-testid="help">
           <div className="rounded-xl border border-border bg-card p-3 space-y-1">
             <div className="text-xs text-muted-foreground">المعاملات (نظام {n(settings.hoursSystem)} ساعة)</div>
-            <Line label="ساعة الدوام (ستريت أور)" value={`×${n(1)}`} />
-            <Line label="أوفرتايم عادي" value={`×${n(baseMultiplier(settings.hoursSystem))}`} />
-            <Line label="أوفرتايم في يوم الراحة" value={`×${n(OFF_DAY_MULTIPLIER)}`} />
-            {settings.hoursSystem === 12 && <Line label="أوفرتايم في رمضان" value={`×${n(RAMADAN_MULTIPLIER)}`} />}
+            <Line label="ساعة الدوام العادية" value={`×${n(1)}`} />
+            <Line label="عمل إضافي عادي" value={`×${n(baseMultiplier(settings.hoursSystem))}`} />
+            <Line label="عمل إضافي في يوم الراحة" value={`×${n(OFF_DAY_MULTIPLIER)}`} />
+            {settings.hoursSystem === 12 && <Line label="عمل إضافي في رمضان" value={`×${n(RAMADAN_MULTIPLIER)}`} />}
             {settings.dayTypes.map((d) => <Line key={d.id} label={d.name} value={`×${n(d.multiplier)}`} />)}
             <Line label="ساعة ناقصة" value="−١" red />
           </div>
-          <HelpList title="الأوفرتايم والناقص" items={[
-            'اضغط اليوم ثم «اشتغلت أوفرتايم» ثم «حفظ».',
+          <HelpList title="العمل الإضافي والناقص" items={[
+            'اضغط اليوم ثم «اشتغلت عملاً إضافياً» ثم «حفظ».',
             '٨ ساعات: الساعة بساعة ونصف. ١٢ ساعة: الساعة بساعتها.',
             'العطلة الرسمية ×٢ وتغلب غيرها.',
             'الشغل في يوم الراحة ×١٫٥.',
-            '«نقصت ساعات»: تُخصم الساعة من البيسك بسعرها.',
+            '«ساعات ناقصة»: تُخصم الساعة من البيسك بسعرها.',
           ]} />
           <HelpList title="اليوم السابع" items={[
-            'بند مستقل عن الأوفرتايم.',
+            'بند مستقل عن العمل الإضافي.',
             'يُضاف تلقائياً عند إكمال ٧ أيام دوام متتالية.',
             'أي إجازة أو غياب في الأيام السبعة يلغيه.',
           ]} />
@@ -583,13 +600,13 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
             'بدل المواصلات والسكن وبدل الخطر تُحسب من البيسك.',
             'من يسكن في سكن الشركة لا يُحسب له بدل السكن.',
             'من عنده سيارة من الشركة يطفئ بدل المواصلات.',
-            'ساند والتأمينات يُخصمان من الأجر الخاضع للاشتراك.',
+            'ساند والتأمينات يُخصمان من الأجر الخاضع للتأمينات.',
             'سعر الساعة يُحسب من البيسك.',
             'اختر في «المدخلات» ما ينطبق عليك فقط.',
           ]} />
           <HelpList title="تنبيه" items={[
-            'الأرقام تقديرية للمراجعة فقط، وأي ملاحظة راجع فيها المبرمج.',
-            'كعب الشيك الرسمي من الشركة هو المرجع.',
+            'الأرقام تقديرية؛ وإن وجدت فرقاً عن كعبك فاضغط «أبلغ عن فرق».',
+            'كعب الراتب الرسمي من الشركة هو المرجع.',
             'كل مدخلاتك تبقى على جوالك.',
           ]} />
         </div>
@@ -599,7 +616,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
         <div className="space-y-4">
           <div className="rounded-xl border border-border bg-card p-4 space-y-4">
             <div className="flex items-center justify-between">
-              <div className="text-xs text-muted-foreground">مدخلاتك — تحت مسؤوليتك، وتبقى على جهازك.</div>
+              <div className="text-xs text-muted-foreground">مدخلاتك تبقى على جهازك.</div>
               <button onClick={() => onUpdateSettings({ setupDone: false })} className="text-xs text-primary font-semibold" data-testid="rerun-wizard">أعد الأسئلة</button>
             </div>
             <div>
@@ -608,7 +625,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                 {([8, 12] as HoursSystem[]).map((h) => (
                   <button key={h} disabled={h === 12 && !HOURS_12_AVAILABLE} onClick={() => onUpdateSettings({ hoursSystem: h })}
                     className={`flex-1 rounded-lg border p-2 text-sm disabled:opacity-50 ${settings.hoursSystem === h ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}`}>
-                    {n(h)} ساعة {h === 12 ? (HOURS_12_AVAILABLE ? '(الأوفرتايم بساعته)' : '(غير متاح مؤقتاً)') : '(ساعة ونصف)'}
+                    {n(h)} ساعة {h === 12 ? (HOURS_12_AVAILABLE ? '(العمل الإضافي بساعته)' : '(غير متاح مؤقتاً)') : '(ساعة ونصف)'}
                   </button>
                 ))}
               </div>
@@ -618,11 +635,11 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
               <div className="text-sm font-semibold">الراتب الأساسي والبدلات</div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-semibold">البيسك سالاري (ريال/شهر)</label>
+                  <label className="text-xs font-semibold">الراتب الأساسي (ريال/شهر)</label>
                   {numField(rawSettings.basicSalary, (x) => onUpdateSettings({ basicSalary: x }), { min: '0', step: '1' })}
                 </div>
                 <div>
-                  <label className="text-xs font-semibold">الدرجة (القريد كود)</label>
+                  <label className="text-xs font-semibold">الدرجة الوظيفية</label>
                   {numField(rawSettings.grade, (x) => onUpdateSettings({ grade: x == null ? null : Math.round(x) }), { min: '0', max: '30', step: '1' })}
                 </div>
               </div>
@@ -631,7 +648,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                 <input type="checkbox" checked={rawSettings.livesInHousing} onChange={(e) => onUpdateSettings({ livesInHousing: e.target.checked })} />
               </label>
               <label className="flex items-center justify-between text-sm">
-                أعمل في الأمن (سيكيوريتي)
+                أعمل في الأمن
                 <input data-testid="security-toggle" type="checkbox" checked={rawSettings.security} onChange={(e) => onUpdateSettings({ security: e.target.checked })} />
               </label>
               <div>
@@ -646,35 +663,11 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                   note={rawSettings.livesInHousing ? 'مقفل: أنت ساكن في سكن الشركة' : undefined} onChange={(v) => onUpdateSettings({ allowHousing: v })} testid="allow-housing" />
                 <Toggle label="بدل الخطر (للأمن)" checked={rawSettings.security} onChange={(v) => onUpdateSettings({ security: v })} testid="allow-hazard" />
               </div>
-              <div data-testid="rate-overrides" className="rounded-lg border border-border/60 p-3 space-y-2">
-                <div className="text-sm font-semibold">نسبي الخاصة</div>
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] text-muted-foreground">القيم الحالية هي الافتراضية. عدّل أي نسبة تختلف عندك.</p>
-                  {Object.keys(rawSettings.rateOverrides ?? {}).length > 0 && (
-                    <button onClick={() => onUpdateSettings({ rateOverrides: {} })} className="whitespace-nowrap text-[11px] font-bold text-primary" data-testid="rates-reset">رجوع للافتراضي</button>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {([['transportPct', 'المواصلات %'], ['housingPct', 'السكن %'], ['hazardPct', 'الخطر %'], ['sanedPct', 'ساند %'], ['gosiPct', 'التأمينات %'], ['homeLoanPct', 'الهوم لون %']] as [OverridableRate, string][]).map(([k, label]) => (
-                    <div key={k}>
-                      <label className="text-xs font-semibold">{label}</label>
-                      <Input type="number" inputMode="decimal" min="0" step="0.01" data-testid={`rate-${k}`}
-                        value={rawSettings.rateOverrides?.[k] ?? (k === 'sanedPct' ? '' : rulesProp[k])}
-                        placeholder={k === 'sanedPct' ? 'حسب التطبيق' : undefined}
-                        onChange={(e) => {
-                          const next = { ...(rawSettings.rateOverrides ?? {}) };
-                          if (e.target.value === '') delete next[k]; else next[k] = Math.max(0, parseFloat(e.target.value) || 0);
-                          onUpdateSettings({ rateOverrides: next });
-                        }} />
-                    </div>
-                  ))}
-                </div>
-              </div>
               <div data-testid="deduct-choices" className="rounded-lg border border-border/60 p-3 space-y-2">
                 <div className="text-sm font-semibold">خصوماتي (فعّل ما يُخصم منك)</div>
                 <Toggle label="ساند" checked={rawSettings.deductSaned} onChange={(v) => onUpdateSettings({ deductSaned: v })} testid="deduct-saned" />
                 <Toggle label="التأمينات" checked={rawSettings.deductGosi} onChange={(v) => onUpdateSettings({ deductGosi: v })} testid="deduct-gosi" />
-                <Toggle label="هوم لون" checked={rawSettings.homeLoan} onChange={(v) => onUpdateSettings({ homeLoan: v })} testid="deduct-loan" />
+                <Toggle label="قرض الإسكان" checked={rawSettings.homeLoan} onChange={(v) => onUpdateSettings({ homeLoan: v })} testid="deduct-loan" />
                 {rawSettings.homeLoan && (() => {
                   const bal = rawSettings.homeLoanBalance;
                   const usual = rawSettings.basicSalary ? Math.round(rawSettings.basicSalary * rulesProp.homeLoanPct) / 100 : 0;
@@ -693,63 +686,11 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                   );
                 })()}
               </div>
-              <div>
-                <div className="text-sm font-semibold mb-1">كيف تُوزَّع البدلات على أيام الفترة؟</div>
-                <p className="text-[11px] text-muted-foreground mb-2">لا نعرف طريقة الشركة بالضبط، فاختر الأقرب لكعب شيكك. أي خطأ فيها تقديري فقط.</p>
-                {([
-                  ['period', 'على أيام الفترة', 'البدل ÷ عدد أيام الفترة (٢٨–٣١). كل يوم إجازة ينقص يوماً من البدلات.'],
-                  ['workdays', 'على أيام الدوام', 'البدل ÷ أيام الدوام فقط (بدون أيام الراحة). تنقص أيام الدوام التي سقطت بإجازة.'],
-                  ['hours', 'على ساعات الفترة', 'البدل ÷ ساعات الدوام. يزيد إذا اشتغلت أوفرتايم، وينقص بالغياب والإجازة.'],
-                ] as [AllowanceMethod, string, string][]).map(([id, title, desc]) => (
-                  <label key={id} className={`block rounded-lg border p-2 mb-1.5 text-sm ${rawSettings.allowanceMethod === id ? 'border-primary bg-primary/10' : 'border-border'}`}>
-                    <input type="radio" name="allowance-method" className="ml-2" checked={rawSettings.allowanceMethod === id} onChange={() => onUpdateSettings({ allowanceMethod: id })} />
-                    <b>{title}</b><div className="text-[11px] text-muted-foreground">{desc}</div>
-                  </label>
-                ))}
-              </div>
-              <div data-testid="overtime-base">
-                <div className="text-sm font-semibold mb-1">على أي أساس تُحسب ساعة الأوفرتايم؟</div>
-                <p className="text-[11px] text-muted-foreground mb-2">«مع البدلات» يرفع سعر ساعة الأوفرتايم واليوم السابع، فيزيد مجموعك عن «البيسك فقط». (لا يعمل إن أدخلتَ سعر الساعة يدوياً.)</p>
-                {([
-                  ['basic', 'البيسك فقط (الافتراضي)'],
-                  ['basic_allow', 'البيسك مع البدلات'],
-                ] as ['basic' | 'basic_allow', string][]).map(([id, title]) => (
-                  <label key={id} className={`block rounded-lg border p-2 mb-1.5 text-sm ${(rawSettings.overtimeBase ?? 'basic') === id ? 'border-primary bg-primary/10' : 'border-border'}`}>
-                    <input type="radio" name="overtime-base" className="ml-2" checked={(rawSettings.overtimeBase ?? 'basic') === id} onChange={() => onUpdateSettings({ overtimeBase: id })} />
-                    {title}
-                    <div className="text-[11px] text-muted-foreground">سعر ساعة الأوفرتايم: {money(otRates[id])}</div>
-                  </label>
-                ))}
-              </div>
               <AnnualPaymentsEditor
                 items={rawSettings.annualPayments ?? []}
                 basic={rawSettings.basicSalary}
                 onChange={(list) => onUpdateSettings({ annualPayments: list })}
               />
-              <div data-testid="deduction-base">
-                <div className="text-sm font-semibold mb-1">على أي أساس يُخصم ساند والتأمينات؟</div>
-                <p className="text-[11px] text-muted-foreground mb-2">هذا الخيار يغيّر <b>مبلغ الخصم</b> فقط، ولا يزيد راتبك: كلما شمل الأساس بنوداً أكثر زاد الخصم وقلّ صافيك. بدلاتك تدخل في راتبك في كل الأحوال.</p>
-                {([
-                  ['basic', 'الأجر الخاضع للاشتراك (الافتراضي)'],
-                  ['basic_allow', 'البيسك مع البدلات'],
-                  ['basic_allow_ot', 'البيسك والبدلات والأوفرتايم'],
-                ] as [DeductionBase, string][]).map(([id, title]) => {
-                  const alt = estimatePay(s, { ...settings, deductionBase: id }, rules);
-                  const cut = alt.sanedTotal + alt.gosiTotal;
-                  return (
-                    <label key={id} className={`block rounded-lg border p-2 mb-1.5 text-sm ${rawSettings.deductionBase === id ? 'border-primary bg-primary/10' : 'border-border'}`}>
-                      <input type="radio" name="deduction-base" className="ml-2" checked={rawSettings.deductionBase === id} onChange={() => onUpdateSettings({ deductionBase: id })} />
-                      {title}
-                      <div className="text-[11px] text-muted-foreground">خصم ساند والتأمينات بهذا الأساس: {money(cut)}</div>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <label className="text-sm font-semibold">سعر الساعة — ستريت أور (ريال)</label>
-              {numField(rawSettings.hourlyRate, (x) => onUpdateSettings({ hourlyRate: x }), { min: '0', step: '0.01' })}
-              <p className="text-[11px] text-muted-foreground mt-1">اتركه فارغاً ليُحسب تلقائياً من البيسك ÷ {n(rules.hourDivisor)} ساعة{settings.hourlyRate && !rawSettings.hourlyRate ? ` (الآن ${n(settings.hourlyRate)} ريال)` : ''}.</p>
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
@@ -764,7 +705,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                 )}
               </div>
               <div>
-                <label className="text-xs font-semibold">يوم كعب الشيك</label>
+                <label className="text-xs font-semibold">يوم كعب الراتب</label>
                 {numField(settings.stubDay, (x) => onUpdateSettings({ stubDay: x == null ? null : Math.min(28, Math.max(1, Math.round(x))) }), { min: '1', max: '28', disabled: announced })}
               </div>
               <div>
@@ -781,14 +722,14 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                 {numField(settings.allowances, (x) => onUpdateSettings({ allowances: x }), { min: '0', step: '0.01' })}
               </div>
               <div>
-                <label className="text-xs font-semibold">خصومات ثابتة (تأمينات…)</label>
+                <label className="text-xs font-semibold">خصومات أخرى ثابتة</label>
                 {numField(settings.deductions, (x) => onUpdateSettings({ deductions: x }), { min: '0', step: '0.01' })}
               </div>
             </div>
 
             <div>
               <div className="text-sm font-semibold mb-1">أيام العطل (عيد، يوم وطني، تأسيس، إجازة طويلة)</div>
-              <p className="text-xs text-muted-foreground mb-2">الأوفرتايم في هذه التواريخ يُحسب بمعامل العطلة تلقائياً.</p>
+              <p className="text-xs text-muted-foreground mb-2">العمل الإضافي في هذه التواريخ يُحسب بمعامل العطلة تلقائياً.</p>
               <div className="space-y-1.5">
                 {[...settings.holidays].sort((x, y) => x.date.localeCompare(y.date)).map((h) => (
                   <div key={h.date} className="flex items-center justify-between text-sm rounded-lg bg-secondary/50 px-3 py-1.5">
@@ -820,7 +761,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
 
             <div>
               <div className="text-sm font-semibold mb-1">أنواع الأيام الخاصة ومعاملاتها</div>
-              <p className="text-xs text-muted-foreground mb-2">تظهر في قائمة «نوع اليوم» عند تسجيل الأوفرتايم.</p>
+              <p className="text-xs text-muted-foreground mb-2">تظهر في قائمة «نوع اليوم» عند تسجيل العمل الإضافي.</p>
               <div className="space-y-2">
                 {settings.dayTypes.map((d) => (
                   <div key={d.id} className="flex items-center gap-2">

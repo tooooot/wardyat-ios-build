@@ -3,7 +3,7 @@ import { addDays, addMonths, differenceInCalendarDays, format } from 'date-fns';
 import { Period, clampCutoff, getPeriodFor } from './payPeriod';
 
 export interface PayrollEntry {
-  /** يوم الكت أوف yyyy-MM-dd */
+  /** يوم قفل الراتب yyyy-MM-dd */
   periodEnd: string;
   stubDate: string | null;
   salaryDate: string | null;
@@ -18,7 +18,7 @@ const parse = (k: string) => {
 const sorted = (e: PayrollEntry[]) => [...e].sort((a, b) => a.periodEnd.localeCompare(b.periodEnd));
 
 /**
- * الفترة الحالية: تنتهي بأقرب كت أوف معلن لم يمضِ (≥ اليوم)، وتبدأ بعد الكت أوف المعلن السابق.
+ * الفترة الحالية: تنتهي بأقرب قفل راتب معلن لم يمضِ (≥ اليوم)، وتبدأ بعد قفل الراتب المعلن السابق.
  * بلا إعلان تعود لتقدير المستخدم (cutoffDay).
  */
 export function getPeriodFromCalendar(today: Date, entries: PayrollEntry[], fallbackCutoffDay: number): Period & { announced: boolean } {
@@ -33,7 +33,7 @@ export function getPeriodFromCalendar(today: Date, entries: PayrollEntry[], fall
   const next = list.find((e) => e.periodEnd >= t);
   if (!next) {
     if (list.length === 0) return { ...getPeriodFor(today, fallbackCutoffDay), announced: false };
-    // كل المعلن مضى: قدّر شهراً بعد آخر كت أوف معلن، وابدأ من اليوم التالي له
+    // كل المعلن مضى: قدّر شهراً بعد آخر قفل الراتب معلن، وابدأ من اليوم التالي له
     let prevEnd = parse(list[list.length - 1].periodEnd);
     let end = addMonths(prevEnd, 1);
     while (key(end) < t) {
@@ -51,7 +51,7 @@ export function getPeriodFromCalendar(today: Date, entries: PayrollEntry[], fall
 }
 
 /**
- * الفترة المنتهية التي لم يُصرف راتبها بعد (تهم الموظف يوم الكعب): آخر كت أوف قبل اليوم
+ * الفترة المنتهية التي لم يُصرف راتبها بعد (تهم الموظف يوم الكعب): آخر قفل الراتب قبل اليوم
  * ما دام الراتب (أو الكعب، أو 45 يوماً كحدّ أقصى عند غياب التواريخ) لم يمضِ.
  */
 export function getPendingPeriod(today: Date, entries: PayrollEntry[], fallbackCutoffDay: number): (Period & { entry: PayrollEntry }) | null {

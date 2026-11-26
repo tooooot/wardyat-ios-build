@@ -12,8 +12,8 @@ const FIELDS: { key: keyof PayRules; label: string; hint?: string }[] = [
   { key: 'housingPct', label: 'بدل السكن % من البيسك' },
   { key: 'housingMinYearly', label: 'حد أدنى سنوي لبدل السكن (ريال)' },
   { key: 'gosiPct', label: 'التأمينات %' },
-  { key: 'homeLoanPct', label: 'خصم الهوم لون % من البيسك' },
-  { key: 'stubDaysBefore', label: 'كعب الشيك ينزل قبل الراتب بـ (يوم)', hint: '0 = غير محدد' },
+  { key: 'homeLoanPct', label: 'خصم القرض الإسكان % من البيسك' },
+  { key: 'stubDaysBefore', label: 'كعب الراتب ينزل قبل الراتب بـ (يوم)', hint: '0 = غير محدد' },
   { key: 'hazardPct', label: 'بدل الخطر % من البيسك (للأمن)' },
   { key: 'hourDivisor', label: 'قاسم سعر الساعة (البيسك ÷ هذا)', hint: 'الافتراضي 248 ساعة في الشهر' },
 ];
@@ -41,7 +41,7 @@ export function PayRulesAdmin({ rules, onSave }: { rules: PayRules; onSave: (r: 
     <div data-testid="pay-rules-admin" className="space-y-3 rounded-xl border border-border bg-card p-4">
       <h3 className="font-semibold text-foreground">قواعد البدلات والخصومات</h3>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        هذه القيم ثابتة لكل الموظفين: تصلهم تلقائياً ولا يعدّلونها. الموظف يدخل فقط بيسكه ودرجته وحالته (سكن/هوم لون/ادخار).
+        هذه القيم ثابتة لكل الموظفين: تصلهم تلقائياً ولا يعدّلونها. الموظف يدخل فقط بيسكه ودرجته وحالته (سكن/قرض الإسكان/ادخار).
       </p>
       {FIELDS.map((f) => (
         <label key={f.key} className="block text-sm">

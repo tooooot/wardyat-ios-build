@@ -33,7 +33,7 @@ export function usePayrollCalendar() {
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  /** للأدمن: إضافة/تعديل فترة (المفتاح يوم الكت أوف) */
+  /** للأدمن: إضافة/تعديل فترة (المفتاح يوم قفل الراتب) */
   const save = useCallback(async (e: PayrollEntry) => {
     setError(null);
     const { error: err } = await table().upsert(

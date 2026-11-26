@@ -10,7 +10,7 @@ interface Holder { email: string; role: Role; active: boolean; fieldId?: string;
 const GROUPS = ['A', 'B', 'C', 'D'];
 interface FieldRow { id: string; name: string }
 
-const ROLE_LABEL: Record<Role, string> = { admin: 'مدير (كل الصلاحيات)', moderator: 'مُدخِل بيانات (يضيف المواعيد)', captain: 'كابتن وردية (ينشئ التجمّعات لمجموعته)', lead_captain: 'كابتن رئيسي (يصرّح لكباتن الورديات)', calendar_editor: 'محرر المواعيد (الأعياد والعطل وإزاحة الورديات)', payroll_editor: 'محرر الرواتب (الأوفرتايم والبدلات ومواعيد الراتب)' };
+const ROLE_LABEL: Record<Role, string> = { admin: 'مدير (كل الصلاحيات)', moderator: 'مُدخِل بيانات (يضيف المواعيد)', captain: 'كابتن وردية (ينشئ التجمّعات لمجموعته)', lead_captain: 'كابتن رئيسي (يصرّح لكباتن الورديات)', calendar_editor: 'محرر المواعيد (الأعياد والعطل وإزاحة الورديات)', payroll_editor: 'محرر الرواتب (العمل الإضافي والبدلات ومواعيد الراتب)' };
 
 /** للمدير فقط: تعيين أشخاص بإيميلهم؛ يُمنح الدور فوراً أو عند أول دخول لهم */
 /** leadMode: للكابتن الرئيسي — يعيّن كباتن ورديات فقط ضمن ملاعبه (الحماية الفعلية في القاعدة) */

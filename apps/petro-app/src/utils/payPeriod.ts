@@ -1,4 +1,4 @@
-/** فترة الراتب (الكت أوف) وكشف الساعات — منطق نقي، بلا واجهة */
+/** فترة الراتب (قفل الراتب) وكشف الساعات — منطق نقي، بلا واجهة */
 import { addDays, format } from 'date-fns';
 import { WorkLogMap, dateKey } from './workLogs';
 import { toHijri } from './hijriConverter';
@@ -46,24 +46,24 @@ export interface PaySettings {
   hourlyRate: number | null;
   /** أنواع أيام إضافية بمعاملها (عطل…) — تُدار من المستخدم */
   dayTypes: DayType[];
-  /** أيام العطل التي يدخلها المستخدم (عيد/وطني/تأسيس/إجازة طويلة) — الأوفرتايم فيها بمعامل العطلة تلقائياً */
+  /** أيام العطل التي يدخلها المستخدم (عيد/وطني/تأسيس/إجازة طويلة) — العمل الإضافي فيها بمعامل العطلة تلقائياً */
   holidays: { date: string; name: string }[];
-  /** يوم نزول كعب الشيك والراتب من الشهر (إدخال المستخدم، يُستعمل حين لا تعلن الشركة) */
+  /** يوم نزول كعب الراتب والراتب من الشهر (إدخال المستخدم، يُستعمل حين لا تعلن الشركة) */
   stubDay: number | null;
   salaryDay: number | null;
   /** بدلات وخصومات ثابتة للفترة (إدخال المستخدم) للصافي التقديري */
   allowances: number | null;
   deductions: number | null;
-  /** صافي كعب الشيك الفعلي الذي أدخله المستخدم للمقارنة، بمفتاح آخر يوم في الفترة */
+  /** صافي كعب الراتب الفعلي الذي أدخله المستخدم للمقارنة، بمفتاح آخر يوم في الفترة */
   stubChecks: Record<string, number>;
   /** مكافأة اليوم السابع التلقائية (تُلغى إن انقطع أحد أيام الشفت السبعة بإجازة مسجّلة) */
   seventhDayBonus: boolean;
-  /** البيسك سالاري (إدخال المستخدم) والدرجة (القريد كود) */
+  /** الراتب الأساسي (إدخال المستخدم) والدرجة الوظيفية */
   basicSalary: number | null;
   grade: number | null;
   /** ساكن في سكن الشركة ← يُلغى بدل السكن */
   livesInHousing: boolean;
-  /** عليه هوم لون ← خصم مستقل (نسبة من البيسك تضعها الإدارة) */
+  /** عليه قرض الإسكان ← خصم مستقل (نسبة من البيسك تضعها الإدارة) */
   homeLoan: boolean;
   /** رصيد قرض الإسكان من الكعب (اختياري): به يتوقف الخصم تلقائياً عند السداد */
   homeLoanBalance?: HomeLoanBalance | null;
@@ -73,9 +73,9 @@ export interface PaySettings {
   allowanceMethod: AllowanceMethod;
   /** أساس ساند والتأمينات */
   deductionBase: DeductionBase;
-  /** أساس سعر ساعة الأوفرتايم واليوم السابع: البيسك فقط، أو البيسك مع البدلات (يرفع الأوفرتايم) */
+  /** أساس سعر ساعة العمل الإضافي واليوم السابع: البيسك فقط، أو البيسك مع البدلات (يرفع العمل الإضافي) */
   overtimeBase: 'basic' | 'basic_allow';
-  /** مشتق وقت العرض (لا يُحفظ): سعر ساعة الأوفرتايم حين يشمل البدلات */
+  /** مشتق وقت العرض (لا يُحفظ): سعر ساعة العمل الإضافي حين يشمل البدلات */
   overtimeRate?: number | null;
   /** يعمل في الأمن (سيكيوريتي) ← يُضاف بدل الخطر */
   security: boolean;
@@ -134,10 +134,10 @@ export const DEFAULT_PAY_SETTINGS: PaySettings = {
   annualPayments: [],
 };
 
-/** معامل الأوفرتايم العادي: 12 ساعة = الساعة بساعتها، 8 ساعات = ساعة ونصف */
+/** معامل العمل الإضافي العادي: 12 ساعة = الساعة بساعتها، 8 ساعات = ساعة ونصف */
 export const baseMultiplier = (system: HoursSystem) => (system === 12 ? 1 : 1.5);
 
-/** الأوفرتايم في يوم راحة: ساعة ونصف (أكّده المستخدم 2026-10-11) */
+/** العمل الإضافي في يوم راحة: ساعة ونصف (أكّده المستخدم 2026-10-11) */
 export const OFF_DAY_MULTIPLIER = 1.5;
 /** نظام 12 ساعة: الساعة بساعتها إلا في رمضان فبساعة ونصف */
 export const RAMADAN_MULTIPLIER = 1.5;
@@ -171,9 +171,9 @@ export interface PayRules {
   insurableCap: number;
   /** بدل الخطر لموظفي الأمن: نسبة من البيسك */
   hazardPct: number;
-  /** الهوم لون: نسبة تُخصم من البيسك لمن عليه هوم لون */
+  /** القرض الإسكان: نسبة تُخصم من البيسك لمن عليه قرض الإسكان */
   homeLoanPct: number;
-  /** كعب الشيك ينزل قبل الراتب بكم يوم (0 = غير محدد) */
+  /** كعب الراتب ينزل قبل الراتب بكم يوم (0 = غير محدد) */
   stubDaysBefore: number;
   /** سعر الساعة الافتراضي = البيسك ÷ هذا الرقم */
   hourDivisor: number;
@@ -195,7 +195,7 @@ export const DEFAULT_PAY_RULES: PayRules = {
   insurableCap: 45000,
   homeLoanPct: 25,
   hazardPct: 15,
-  // كعب الشيك ينزل قبل الراتب بيومين (أكّده المالك)
+  // كعب الراتب ينزل قبل الراتب بيومين (أكّده المالك)
   stubDaysBefore: 2,
   // مثبَّت من كعب شيك حقيقي: سعر الساعة = البيسك × 12 ÷ (365 × 8) = البيسك ÷ 243.33
   hourDivisor: 243.3333,
@@ -245,7 +245,7 @@ export function monthlyAllowances(settings: PaySettings, rules: PayRules): Month
   const housing = settings.livesInHousing ? 0 : housingFull;
   const hazard = settings.security ? (basic * rules.hazardPct) / 100 : 0;
   const r2 = (x: number) => Math.round(x * 100) / 100;
-  return { shift: r2(shift), transport: r2(transport), housing: r2(housing), hazard: r2(hazard), total: r2(shift + transport + housing + hazard), housingCompany: settings.livesInHousing ? r2(housingFull) : 0 };
+  return { shift: r2(shift), transport: r2(transport), housing: r2(housing), hazard: r2(hazard), total: r2(shift + transport + housing + hazard), housingCompany: 0 };
 }
 
 export interface Period {
@@ -253,7 +253,7 @@ export interface Period {
   to: string;
 }
 
-/** الفترة التي يقع فيها `today`: تنتهي في cutoffDay (شامل) وتبدأ في اليوم التالي للكت أوف السابق */
+/** الفترة التي يقع فيها `today`: تنتهي في cutoffDay (شامل) وتبدأ في اليوم التالي للقفل الراتب السابق */
 export function getPeriodFor(today: Date, cutoffDay: number): Period {
   const c = clampCutoff(cutoffDay);
   const y = today.getFullYear();
@@ -275,7 +275,7 @@ export interface PeriodSummary {
   regularHoursTotal: number;
   overtimeHours: number;
   overtimeDays: number;
-  /** ساعات الأوفرتايم مضروبة بمعاملها */
+  /** ساعات العمل الإضافي مضروبة بمعاملها */
   weightedOvertimeHours: number;
   overtimePay: number | null;
   /** اليوم السابع بند مستقل: ساعاته الفعلية ومعادلها المالي حتى اليوم */
@@ -318,7 +318,7 @@ export type DayHours = Record<string, HoursSystem>;
 export interface OvertimeRate { id: string; name: string; mult: number }
 
 /**
- * معامل ساعة الأوفرتايم ليوم معيّن. الأسبقية: العطلة (المختارة أو المدخلة بتاريخها) ← يوم الراحة ← رمضان (نظام 12) ← العادي.
+ * معامل ساعة العمل الإضافي ليوم معيّن. الأسبقية: العطلة (المختارة أو المدخلة بتاريخها) ← يوم الراحة ← رمضان (نظام 12) ← العادي.
  */
 export function overtimeRateFor(
   key: string,
@@ -467,10 +467,10 @@ export function summarize(
   };
 }
 
-// ───────── كعب الشيك: تقدير مالي وتفصيل يومي (إرشادي) ─────────
+// ───────── كعب الراتب: تقدير مالي وتفصيل يومي (إرشادي) ─────────
 
 export interface PayEstimate {
-  /** سعر ساعة الأوفرتايم (يساوي rate ما لم يُشمل البدلات) */
+  /** سعر ساعة العمل الإضافي (يساوي rate ما لم يُشمل البدلات) */
   otRate: number | null;
   rate: number | null;
   straightHoursSoFar: number;
@@ -482,7 +482,7 @@ export interface PayEstimate {
   absenceDeductionTotal: number;
   /** خصم الساعات الناقصة من البيسك (موجب = مقدار الخصم) */
   shortDeduction: number;
-  /** الأوفرتايم اليدوي فقط (بند مستقل عن السابع) */
+  /** العمل الإضافي اليدوي فقط (بند مستقل عن السابع) */
   overtimePay: number | null;
   /** اليوم السابع بند مستقل: حتى اليوم، وللفترة كلها (يشمل القادم) */
   seventhPaySoFar: number | null;
@@ -504,7 +504,7 @@ export interface PayEstimate {
   /** بدلات/خصومات يدوية إضافية (إدخال المستخدم) */
   allowances: number;
   deductions: number;
-  /** المكتسب حتى اليوم (دوام + أوفرتايم + سابع + بدلات) قبل الخصومات */
+  /** المكتسب حتى اليوم (دوام + عمل إضافي + سابع + بدلات) قبل الخصومات */
   earnedSoFar: number | null;
   /** المتوقع نهاية الفترة قبل الخصومات */
   grossProjected: number | null;
@@ -521,7 +521,7 @@ export function estimatePay(s: PeriodSummary, settings: PaySettings, rulesIn?: P
   const deductions = settings.deductions && settings.deductions > 0 ? settings.deductions : 0;
   const dSo = rate ? r2(s.deductedHoursSoFar * rate) : 0;
   const dTot = rate ? r2(s.deductedHoursTotal * rate) : 0;
-  // البيسك شهري ثابت للفترة كلها (كما في كعب الشيك الفعلي)، ويُخصم منه الغياب فقط؛ بلا بيسك: ساعات × سعر الساعة
+  // البيسك شهري ثابت للفترة كلها (كما في كعب الراتب الفعلي)، ويُخصم منه الغياب فقط؛ بلا بيسك: ساعات × سعر الساعة
   const basicFix = settings.basicSalary && settings.basicSalary > 0 ? settings.basicSalary : 0;
   const fracDays = s.periodDays ? s.periodDaysSoFar / s.periodDays : 0;
   const sSo = rate ? r2((basicFix ? basicFix * fracDays : s.regularHoursSoFar * rate) - dSo) : null;
@@ -691,7 +691,7 @@ export function nextOccurrence(today: Date, day: number): { date: string; daysLe
 }
 
 /**
- * مكافأة اليوم السابع: من اليوم الأول إلى السابع من الشفت دوام، فيضاف للسابع أوفرتايم كامل تلقائياً
+ * مكافأة اليوم السابع: من اليوم الأول إلى السابع من الشفت دوام، فيضاف للسابع عمل إضافي كامل تلقائياً
  * (8 ساعات نظام 8، 12 نظام 12) بشرط ألا ينقطع أحد الأيام السبعة بإجازة/سيك ليف مسجّل في التقويم.
  */
 export function earnsSeventhDay(
@@ -720,7 +720,7 @@ export function buildStubLines(s: PeriodSummary, e: PayEstimate, settings: PaySe
   out.push({ kind: 'in', title: hasBasic ? 'الراتب الأساسي (البيسك)' : 'ساعات الدوام', sub: hasBasic ? 'ثابت للفترة' : `${s.regularHoursTotal} ساعة`,
     amount: r2((e.straightPayTotal ?? 0) + e.absenceDeductionTotal) });
   for (const b of s.byType) {
-    out.push({ kind: 'in', title: `أوفرتايم ${b.name}`, sub: `${b.hours} ساعة × ${b.multiplier}`, amount: r2(b.hours * b.multiplier * (e.otRate ?? e.rate ?? 0)) });
+    out.push({ kind: 'in', title: `عمل إضافي ${b.name}`, sub: `${b.hours} ساعة × ${b.multiplier}`, amount: r2(b.hours * b.multiplier * (e.otRate ?? e.rate ?? 0)) });
   }
   if (e.seventhPayTotal) out.push({ kind: 'in', title: 'اليوم السابع', sub: `${s.seventhDays} يوم`, amount: r2(e.seventhPayTotal) });
   const ratio = e.allowFracTot;
@@ -733,7 +733,7 @@ export function buildStubLines(s: PeriodSummary, e: PayEstimate, settings: PaySe
   if (e.shortDeduction > 0) out.push({ kind: 'out', title: 'ساعات ناقصة', sub: `${s.shortHours} ساعة`, amount: e.shortDeduction });
   if (e.sanedTotal > 0) out.push({ kind: 'out', title: 'ساند', amount: e.sanedTotal });
   if (e.gosiTotal > 0) out.push({ kind: 'out', title: 'التأمينات', amount: e.gosiTotal });
-  if (e.homeLoan > 0) out.push({ kind: 'out', title: 'هوم لون', amount: e.homeLoan });
+  if (e.homeLoan > 0) out.push({ kind: 'out', title: 'قرض الإسكان', amount: e.homeLoan });
   if (e.savings > 0) out.push({ kind: 'out', title: 'ادخار', amount: e.savings });
   if (e.deductions > 0) out.push({ kind: 'out', title: 'خصومات أخرى', sub: 'من إدخالك', amount: e.deductions });
   return out;

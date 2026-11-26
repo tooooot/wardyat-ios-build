@@ -311,8 +311,8 @@ export function SettingsPanel({
       {/* Default overtime hours — يُحفظ فوراً */}
       {onDefaultOvertimeHoursChange && (
         <div className="space-y-2">
-          <h3 className="text-lg font-semibold text-foreground">ساعات الأوفرتايم الافتراضية</h3>
-          <p className="text-xs text-muted-foreground">تُسجَّل عند الضغط على «اشتغلت أوفرتايم» في أي يوم، ويمكن تعديلها لكل يوم.</p>
+          <h3 className="text-lg font-semibold text-foreground">ساعات العمل الإضافي الافتراضية</h3>
+          <p className="text-xs text-muted-foreground">تُسجَّل عند الضغط على «اشتغلت عملاً إضافياً» في أي يوم، ويمكن تعديلها لكل يوم.</p>
           <Input
             type="number"
             min="0.5"
