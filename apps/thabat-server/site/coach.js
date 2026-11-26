@@ -127,36 +127,65 @@
   }
   const fmt = d => d.toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
 
-  // بطاقة اليوم. open = {ayah:fn, word:fn}
-  function card(s, open) {
+  // ── شاشة اليوم: الدرجة، ثم شيء واحد تفعله الآن، ثم حال الصلوات والمهام؛ وما عداها مطويّ ──
+  const CSS = `.co-score{text-align:center;padding:6px 0 2px}.co-score b{font-size:3.4rem;line-height:1.1;color:var(--em1)}.co-score span{color:var(--mute)}
+.co-now{background:linear-gradient(160deg,var(--em1),var(--em0));color:#fff;border-radius:var(--r);padding:22px 18px;text-align:center;margin:12px 0 18px;box-shadow:var(--sh)}
+.co-now h2{margin:0 0 4px;font-size:1.7rem;color:#fff}.co-now p{margin:0;color:#bfe0d4}.co-two{display:flex;gap:10px}.co-two .btn{margin:14px 0 0}
+.co-now .btn.ghost{color:#fff;box-shadow:inset 0 0 0 1.6px #ffffff55}
+.co-strip{display:grid;gap:8px;margin:0 0 12px}.co-strip.p{grid-template-columns:repeat(5,1fr)}.co-strip.t{grid-template-columns:repeat(var(--n),1fr)}
+.co-t{border:0;border-radius:16px;background:var(--card);box-shadow:var(--sh);padding:10px 2px;font:inherit;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:76px;justify-content:center}
+.co-t i{font-style:normal;font-size:1.35rem;font-weight:800;line-height:1.2}.co-t small{color:var(--mute);font-size:.72rem}
+.co-t.ok{background:#dff3e6}.co-t.ok i{color:var(--ok)}.co-t.half{background:#fdf0d4}.co-t.due i{color:var(--mute)}.co-t.ask{box-shadow:0 0 0 3px var(--gold)}.co-t.later{opacity:.5}
+.co-more{margin-top:18px}.co-more summary{color:var(--mute);text-align:center;padding:12px;cursor:pointer}`;
+  let moreOpen = false;
+  function card(s, open, extra) {
     wr('coach_on', true);
+    if (!document.getElementById('co-css')) document.head.append(el('style', { id: 'co-css' }, CSS));
     const box = el('div', {});
+    let sel = null;   // صلاة اخترتَها من الشريط لتعدّلها
     const draw = () => {
       const now = new Date(), key = dkey(now), r = dayRec(key), t = times(now), y = dayRec(dkey(dayAt(now, -1, 720)));
-      const prayerRow = ([k, nm]) => {
-        const due = now >= t[k];
-        const pick = (w, label) => el('button', { class: 'btn sm' + (r[k] === w ? '' : ' ghost'), style: 'margin-inline-start:6px', disabled: !due, onclick: async () => { await mark(key, k, r[k] === w ? null : w); draw(); } }, label);
-        return el('div', { class: 'sw' }, el('span', {}, el('b', {}, nm), el('span', { class: 'mute' }, ` ${fmt(t[k])}`)), el('span', {}, pick('mosque', 'المسجد'), pick('home', 'البيت')));
-      };
-      const habitRow = (id, nm, done) => el('div', { class: 'sw' }, el('span', {}, el('b', {}, nm), el('span', { class: 'mute' }, ` ${PTS[id]} درجة`)),
-        done ? el('span', { class: 'chip ok' }, 'تمّت') : el('button', { class: 'btn sm gold', onclick: open[id] }, 'ابدأ'));
+      const have = s.habits || ['ayah'], tasks = TASKS.filter(([k]) => k === 'ayah' || have.includes(k)), todo = tasks.filter(([k]) => !r[k]);
+      const due = PR.filter(([k]) => now >= t[k]), ask = sel || [...due].reverse().find(([k]) => !r[k]), nextP = PR.find(([k]) => now < t[k]);
       const warn = [];
-      if (status.perm === false) warn.push(el('div', { class: 'note' }, 'الإشعارات مغلقة، فلن أستطيع تنبيهك. افتح إعدادات الجوال ← التطبيقات ← ثبات ← الإشعارات.'));
-      if (status.perm && status.exact === false) warn.push(el('div', { class: 'note' }, 'المنبّهات الدقيقة مغلقة فقد يتأخر التنبيه. ', el('button', { class: 'btn sm', onclick: async () => { try { await LN().changeExactNotificationSetting(); } catch (_) {} await schedule(); draw(); } }, 'اسمح بها')));
-      const need = (k, text) => { if (status.ca && status.ca[k] === false) warn.push(el('div', { class: 'note' }, text + ' ', el('button', { class: 'btn sm', onclick: () => CA().open({ which: k }) }, 'اسمح'))); };
-      need('overlay', 'بدون «الظهور فوق التطبيقات» لن تملأ الشاشة وأنت تستعمل الجوال. إن كان الخيار رمادياً: إعدادات ← التطبيقات ← ثبات تجربه ← ⋮ ← السماح بالإعدادات المقيّدة.');
-      need('fullScreen', 'إشعارات ملء الشاشة مغلقة.');
-      if (status.err) warn.push(el('div', { class: 'note' }, 'تعذّرت جدولة التنبيهات: ' + status.err));
-      const sel = el('select', { 'aria-label': 'المدينة', onchange: async e => { wr('coach_city', e.target.value); await schedule(); draw(); } }, cities().map(c => el('option', { value: c[0], selected: c[0] === city()[0] }, c[0])));
-      box.replaceChildren(el('div', { class: 'card' },
-        el('div', { class: 'row sb' }, el('h2', { style: 'margin:0' }, `درجتك اليوم: ${score(r)} من 100`), el('span', { class: 'chip gray' }, Object.keys(y).length ? `أمس ${score(y)}` : 'أول يوم')),
-        el('div', { class: 'bar' }, el('i', { style: `width:${score(r)}%` })),
-        warn, habitRow('ayah', 'آية اليوم', r.ayah), habitRow('word', 'كلمة اليوم', r.word), (s.habits || []).includes('read') ? habitRow('read', 'القراءة', r.read) : '',
-        left(r).length ? el('button', { class: 'btn gold', onclick: () => { startSession(); runSession(s, open); } }, 'ابدأ الحصة الآن') : '',
-        PR.map(prayerRow),
-        el('div', { class: 'sw' }, el('span', {}, 'مدينتك'), sel),
-        el('div', { class: 'mute' }, status.next ? `التنبيه القادم: ${fmt(status.next.at)} — ${status.next.title}` : ''),
-        el('button', { class: 'link', onclick: async () => { wr('coach_pause', rd('coach_pause', '') === key ? '' : key); await schedule(); draw(); } }, rd('coach_pause', '') === key ? 'المدرّب موقوف لليوم — أعد تشغيله' : 'أوقف المدرّب لبقية اليوم')));
+      const need = (text, fn) => warn.push(el('div', { class: 'note', style: 'margin-bottom:10px' }, text + ' ', fn ? el('button', { class: 'btn sm', onclick: fn }, 'اسمح') : ''));
+      if (status.perm === false) need('الإشعارات مغلقة. افتح إعدادات الجوال ← التطبيقات ← ثبات ← الإشعارات.');
+      if (status.perm && status.exact === false) need('المنبّهات الدقيقة مغلقة.', async () => { try { await LN().changeExactNotificationSetting(); } catch (_) {} await schedule(); draw(); });
+      if (status.ca && status.ca.overlay === false) need('لن تملأ الشاشة دون «الظهور فوق التطبيقات».', () => CA().open({ which: 'overlay' }));
+      if (status.ca && status.ca.fullScreen === false) need('إشعارات ملء الشاشة مغلقة.', () => CA().open({ which: 'fullScreen' }));
+      if (status.err) need('تعذّرت جدولة التنبيهات: ' + status.err);
+      const paused = rd('coach_pause', '') === key;
+      if (paused) need('المدرّب موقوف لبقية اليوم.');
+
+      const choose = (k, w) => async () => { sel = null; await mark(key, k, r[k] === w ? null : w); draw(); };
+      let focus;
+      if (ask) {
+        const [k, nm] = ask;
+        focus = [el('h2', {}, `صلّيت ${nm}؟`), el('p', {}, r[k] ? 'اضغط اختيارك مرة أخرى لإلغائه' : `أُذّن ${fmt(t[k])}`),
+          el('div', { class: 'co-two' }, el('button', { class: 'btn' + (r[k] === 'home' ? ' ghost' : ' gold'), onclick: choose(k, 'mosque') }, 'في المسجد'), el('button', { class: 'btn' + (r[k] === 'home' ? ' gold' : ' ghost'), onclick: choose(k, 'home') }, 'في البيت'))];
+      } else if (todo.length) {
+        focus = [el('h2', {}, todo.length === tasks.length ? 'حصتك تنتظرك' : 'أكمل حصتك'), el('p', {}, todo.map(x => x[1]).join(' ← ')),
+          el('button', { class: 'btn gold', onclick: () => { startSession(); runSession(s, open); } }, `ابدأ ${todo[0][1]}`)];
+      } else {
+        focus = [el('h2', {}, nextP ? `التالي: ${nextP[1]}` : 'يومك تم'), el('p', {}, nextP ? fmt(t[nextP[0]]) : 'ما شاء الله')];
+      }
+      const prayers = el('div', { class: 'co-strip p' }, PR.map(p => {
+        const [k, nm] = p, isDue = now >= t[k], w = r[k];
+        return el('button', { class: 'co-t ' + (w === 'mosque' ? 'ok' : w === 'home' ? 'half' : isDue ? 'due' : 'later') + (ask && ask[0] === k ? ' ask' : ''), disabled: !isDue, 'aria-label': `${nm} ${w === 'mosque' ? 'في المسجد' : w === 'home' ? 'في البيت' : 'لم تُسجّل'}`, onclick: () => { sel = p; draw(); } },
+          el('i', {}, w === 'mosque' ? '✓' : w === 'home' ? '½' : isDue ? '؟' : '·'), nm, el('small', {}, t[k].toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' }).replace(/\s*[صم]$/, '')));
+      }));
+      const strip = el('div', { class: 'co-strip t', style: `--n:${tasks.length}` }, tasks.map(([k, nm]) =>
+        el('button', { class: 'co-t ' + (r[k] ? 'ok' : 'due'), disabled: !!r[k], onclick: open[k] }, el('i', {}, r[k] ? '✓' : '○'), nm)));
+      const city_ = el('select', { 'aria-label': 'المدينة', onchange: async e => { wr('coach_city', e.target.value); await schedule(); draw(); } }, cities().map(c => el('option', { value: c[0], selected: c[0] === city()[0] }, c[0])));
+      const more = el('details', { class: 'co-more', open: moreOpen, ontoggle: e => { moreOpen = e.target.open; } }, el('summary', {}, 'المزيد'),
+        el('div', { class: 'card' }, ((extra && extra.reviews) || []).map(x => el('button', { class: 'btn ghost', onclick: x.fn }, x.label)),
+          el('div', { class: 'sw' }, el('span', {}, 'مدينتك'), city_),
+          el('div', { class: 'mute' }, status.next ? `التنبيه القادم: ${fmt(status.next.at)} — ${status.next.title}` : ''),
+          extra && extra.settings ? el('button', { class: 'btn ghost', onclick: extra.settings }, 'إعدادات خطتي') : '',
+          el('button', { class: 'link', onclick: async () => { wr('coach_pause', paused ? '' : key); await schedule(); draw(); } }, paused ? 'أعد تشغيل المدرّب' : 'أوقف المدرّب لبقية اليوم')));
+      box.replaceChildren(...warn,
+        el('div', { class: 'co-score' }, el('b', {}, score(r)), el('span', {}, ' / 100'), el('div', { class: 'bar' }, el('i', { style: `width:${score(r)}%` })), Object.keys(y).length ? el('span', {}, `أمس ${score(y)}`) : ''),
+        el('div', { class: 'co-now' }, ...focus), prayers, strip, more);
     };
     const today = dkey(new Date()), before = dayRec(today);
     const ayah = !!(s.newToday || s.finished), word = !!((s.habitsDone || {}).word || (s.habitsPending || {}).word), read = !!((s.habitsDone || {}).read || (s.habitsPending || {}).read);

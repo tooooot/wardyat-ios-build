@@ -245,7 +245,7 @@ const inviteChip = k => { const s = k.invite && k.invite.status; return el('span
 
 // ───── الأب ─────
 const GTABS0 = [['home', 'الرئيسية', 'home'], ['kids', 'الأولاد', 'users'], ['habits', 'العادات', 'habits'], ['progress', 'التقدّم', 'chart'], ['profile', 'البروفايل', 'user']];
-const gtabs = () => (ME && ME.selfKidId ? [GTABS0[0], ['plan', 'خطتي', 'star'], ...GTABS0.slice(1)] : GTABS0);   // «خطتي» للأب تظهر بعد إنشائها
+const gtabs = () => (window.Coach && ME && Coach.active(ME.selfKidId) ? [['plan', 'يومي', 'star'], ['settings', 'الإعدادات', 'gear']] : ME && ME.selfKidId ? [GTABS0[0], ['plan', 'خطتي', 'star'], ...GTABS0.slice(1)] : GTABS0);   // «خطتي» للأب تظهر بعد إنشائها
 function guardianShell(tab, title, build, { back, actions } = {}) {
   mount([header(title, { back, actions }), skeleton(3)]);
   api('v2/family').then(f => { FAM = f; root.replaceChildren(el('div', { class: 'screen' }, header(title, { back, actions }), build(f)), tabbar(gtabs(), tab)); window.scrollTo(0, 0); })
@@ -430,7 +430,7 @@ function settingsScreen() {
   const body = el('div', {},
     el('div', { class: 'card' }, el('h2', {}, 'الحساب'), el('p', { class: 'mute' }, guard ? 'حساب أب/أم' : 'حساب ابن')),
     diagCard(),
-    window.NATIVE ? updateCard() : null,
+    window.NATIVE && !(window.Coach && Coach.active(ME.selfKidId)) ? updateCard() : null,
     window.NATIVE && !(window.Coach && Coach.active(ME.selfKidId)) ? roundsCard() : null,
     window.NATIVE && !guard ? reminderCard() : null,
     el('div', { class: 'card' }, el('a', { class: 'btn ghost', href: '/privacy' }, 'سياسة الخصوصية'), el('button', { class: 'btn ghost', onclick: logout }, 'تسجيل الخروج'),
@@ -438,7 +438,8 @@ function settingsScreen() {
         if (!(await confirmTyped(guard ? 'سيُحذف حسابك وعائلتك وكل أولادك وسجلاتهم نهائياً ولا يمكن التراجع. متابعة؟' : 'سيُفك ارتباط حسابك بملفك ويُحذف حسابك. متابعة؟'))) return;
         try { await api('v2/account', 'DELETE', { confirm: 'حذف' }); ['ayah_session', 'ayah_j'].forEach(ls.del); location.href = '/app'; } catch (e) { toast(errMsg(e)); }
       } }, guard ? 'حذف حسابي وكل بيانات العائلة' : 'حذف حسابي')));
-  mount([header('الإعدادات', { back: guard ? 'profile' : 'me' }), body]); root.append(tabbar(guard ? gtabs() : STABS, guard ? 'profile' : 'me'));
+  const solo = guard && window.Coach && Coach.active(ME.selfKidId);
+  mount([header('الإعدادات', solo ? {} : { back: guard ? 'profile' : 'me' }), body]); root.append(tabbar(guard ? gtabs() : STABS, solo ? 'settings' : guard ? 'profile' : 'me'));
 }
 async function kidForm(k) {   // نموذج تعديل بيانات الولد: يرجع قائمة عقد
   const names = await surahNames();
@@ -571,7 +572,13 @@ function fxToday(s, p) {
 }
 function todayTab(tab, tabs) {
   tab = tab || 'today';
-  studentShell(tab, tab === 'plan' ? 'خطتي' : 'اليوم', (s, p) => {
+  studentShell(tab, window.Coach && Coach.active((curKid() || {}).kidId) ? 'يومي' : tab === 'plan' ? 'خطتي' : 'اليوم', (s, p) => {
+    if (window.Coach && Coach.active(p.kidId)) return Coach.card(s, {
+      ayah: () => { if (s.next) location.href = lessonUrl(p.kidId, 'new'); },
+      word: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=word`); location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } },
+      read: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=read`); if (RM()) { await RM().openReading({ url: r.url }); location.reload(); return; } location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } }, {
+      reviews: (s.reviews || []).map(u => ({ label: `راجع: ${u.name} ${u.i}`, fn: () => { location.href = lessonUrl(p.kidId, 'review', u.key); } })),
+      settings: () => go('kid/' + p.kidId) });
     const pts = s.points || {}, cards = [];
     const srOk = !!(window.SpeechRecognition || window.webkitSpeechRecognition) || window.NATIVE;
     if (!srOk) cards.push(el('div', { class: 'note', style: 'margin-bottom:12px' }, 'هذا المتصفح لا يدعم سماع التسميع بالصوت. افتح ثبات من Chrome (أندرويد أو كمبيوتر) أو من تطبيق ثبات، وإلا سيحتاج تسميعك إلى أن يسمعك أبوك ويؤكد.'));
@@ -584,12 +591,7 @@ function todayTab(tab, tabs) {
     if (hs.includes('read_en') && CFG.talaqa) chips.push(['hb-read_en', 'انطلاقة EN', !!hd.read_en, hp.read_en]);
     const hpend = s.habitsPending || {}, pendOf = id => hpend[id.replace('hb-', '')] || (id === 'hb-ayah' && (s.pending || []).length > 0 && !hd.ayah);
     try { fxToday(s, p); } catch (_) {}
-    const coach = !!(window.Coach && Coach.active(p.kidId));
-    if (coach) try { cards.unshift(Coach.card(s, {
-      ayah: () => { if (s.next) location.href = lessonUrl(p.kidId, 'new'); },
-      word: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=word`); location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } },
-      read: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=read`); if (RM()) { await RM().openReading({ url: r.url }); location.reload(); return; } location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } })); } catch (e) { try { window.diag && window.diag('coach_err', String(e.message || e)); } catch (_) {} }
-    try { if (!coach && window.Rounds && window.NATIVE && Rounds.get().on) Rounds.schedule(s.habits); } catch (_) {}
+    try { if (window.Rounds && window.NATIVE && Rounds.get().on) Rounds.schedule(s.habits); } catch (_) {}
     if (pts.pendingToday) cards.push(el('div', { class: 'pendnote' }, `⏳ ${pts.pendingToday} نقطة بانتظار أبيك لتثبت`));
     if (chips.length > 1) cards.push(el('div', { class: 'hstrip' }, chips.map(([id, nm, dn, pt]) => el('button', { class: 'hchip' + (dn ? ' done' : '') + (!dn && pendOf(id) ? ' pend' : ''), 'aria-label': nm + (dn ? ' منجز' : ' غير منجز'), onclick: () => { const t = document.getElementById(id); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, el('span', { class: 'hm' }, dn ? '✓' : pendOf(id) ? '⏳' : '○'), nm, pt != null ? el('span', { class: 'hpt' }, `${dn ? pt : 0}/${pt}`) : '')), el('div', { class: 'mute hcount' }, `أنجزتَ ${chips.filter(c => c[2]).length} من ${chips.length} · ${chips.reduce((a, c) => a + (c[2] ? (c[3] || 0) : 0), 0)} نقطة من 100`)));
     if (!s.finished) {
