@@ -60,12 +60,12 @@ public final class CalendarModel {
                 r.vac = "1".equals(f[7]);
                 if (f.length >= 9 && !f[8].isEmpty()) {
                     String[] cs = f[8].split(":");
-                    int[] out = new int[Math.min(4, cs.length)];
+                    int[] cols = new int[Math.min(4, cs.length)];
                     int n = 0;
-                    for (int i = 0; i < out.length; i++) {
-                        try { out[n] = 0xFF000000 | Integer.parseInt(cs[i], 16); n++; } catch (NumberFormatException ignored) { /* لون تالف */ }
+                    for (int i = 0; i < cols.length; i++) {
+                        try { cols[n] = 0xFF000000 | Integer.parseInt(cs[i], 16); n++; } catch (NumberFormatException ignored) { /* لون تالف */ }
                     }
-                    r.strips = java.util.Arrays.copyOf(out, n);
+                    r.strips = java.util.Arrays.copyOf(cols, n);
                 }
             }
             out.put(f[0], r);
