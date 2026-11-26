@@ -8,9 +8,9 @@ export function WidgetThemeSettings() {
   const pick = (id: WidgetThemeId) => { setTheme(id); void setWidgetTheme(id); };
   return (
     <div data-testid="widget-theme" className="space-y-3">
-      <h3 className="text-lg font-semibold text-foreground">ثيم الويدجت</h3>
+      <h3 className="text-lg font-semibold text-foreground">ألوان الأداة</h3>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        أضف الويدجت من شاشة جوالك الرئيسية (ضغط مطوّل على الشاشة الرئيسية ← الويدجتس ← ورديات بترو): ورديتي، وشريط الوردية (أندرويد)، وتقويم الورديات. اختر ألوانها هنا.
+        أضف الأداة من شاشة جوالك الرئيسية (ضغط مطوّل على الشاشة الرئيسية ← الأدوات ← ورديات بترو): ورديتي، وشريط الوردية (أندرويد)، وتقويم الورديات. اختر ألوانها هنا.
       </p>
       <div className="grid grid-cols-5 gap-2">
         {WIDGET_THEMES.map((t) => (

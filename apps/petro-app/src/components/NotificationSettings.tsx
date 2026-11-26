@@ -38,7 +38,7 @@ export function NotificationSettings({ settings, onUpdate }: NotificationSetting
       } else {
         toast({
           title: 'لم يتم التفعيل',
-          description: 'يرجى السماح بالإشعارات من إعدادات المتصفح',
+          description: 'يرجى السماح بالإشعارات من إعدادات الجهاز',
           variant: 'destructive',
         });
       }
@@ -121,7 +121,7 @@ export function NotificationSettings({ settings, onUpdate }: NotificationSetting
               <div>
                 <p className="font-medium text-foreground">تنبيه آخر يوم إجازة</p>
                 <p className="text-sm text-muted-foreground">
-                  تنبيهك مساءً أن بكرة دوام
+                  تنبيهك مساءً أن غداً دوام
                 </p>
               </div>
             </div>

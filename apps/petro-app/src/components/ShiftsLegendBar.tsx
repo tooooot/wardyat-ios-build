@@ -20,11 +20,11 @@ const shiftItems: ShiftLegendItem[] = [
   },
   { 
     type: 'afternoon', 
-    label: 'دوام افترنون', 
+    label: 'دوام العصر', 
     short: 'م', 
     bgColor: 'bg-orange-100 dark:bg-emerald-900/50',
     textColor: 'text-orange-600 dark:text-emerald-300',
-    description: 'وردية المساء'
+    description: 'وردية العصر'
   },
   { 
     type: 'night', 

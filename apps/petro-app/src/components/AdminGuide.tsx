@@ -44,7 +44,7 @@ export async function loadAdminTasks(): Promise<Task[]> {
   const calDays = next ? Math.round((new Date(next.period_end).getTime() - Date.now()) / 86400000) : null;
   const calOk = !!next && !!next.salary_date && !!next.stub_date;
   tasks.push({
-    id: 'payroll', title: 'مواعيد الرواتب القادمة', why: 'كل موظف يبني عدّاده وكعب شيكه عليها',
+    id: 'payroll', title: 'مواعيد الرواتب القادمة', why: 'كل موظف يبني عدّاده وكعب راتبه عليها',
     done: calOk,
     detail: !next ? 'لا يوجد قفل الراتب قادم معلن — أضف مواعيد هذا الشهر' : !calOk ? 'قفل الراتب القادم ينقصه موعد الراتب أو كعب الراتب' : `أقرب قفل راتب بعد ${calDays} يوم، مكتمل`,
     cta: 'افتح مواعيد الرواتب', target: { section: 'holidays' },

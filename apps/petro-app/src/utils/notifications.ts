@@ -45,7 +45,7 @@ export function sendLastOffDayReminder(nextShiftType: ShiftType) {
   if (nextShiftType === 'off') return;
 
   const shiftLabel = SHIFT_LABELS[nextShiftType];
-  const title = `📅 بكرة دوام!`;
+  const title = `📅 غداً دوام!`;
   const body = `غداً تبدأ وردية ${shiftLabel}`;
 
   new Notification(title, {

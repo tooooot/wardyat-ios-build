@@ -212,7 +212,8 @@ export function applyOverrides(rules: PayRules, o?: PaySettings['rateOverrides']
 }
 
 /** مفاتيح لا تُقرأ من القاعدة: قيمتها من الكود فقط (ساند لا تُعرض ولا تُدار من لوحة المسؤول) */
-const CODE_ONLY: (keyof PayRules)[] = ['sanedPct'];
+// ثوابت محسومة من الكعوب ودليل الموارد: لا تُقرأ من القاعدة (ساند لا تُعرض أصلاً، والتأمينات 9%، وقاسم الساعة 243.33)
+const CODE_ONLY: (keyof PayRules)[] = ['sanedPct', 'gosiPct', 'hourDivisor'];
 
 export function mergeRules(r?: Partial<PayRules> | null): PayRules {
   const out = { ...DEFAULT_PAY_RULES };
@@ -240,10 +241,12 @@ export function monthlyAllowances(settings: PaySettings, rules: PayRules): Month
   const basic = settings.basicSalary && settings.basicSalary > 0 ? settings.basicSalary : 0;
   const g = settings.grade ?? 0;
   const shift = !settings.allowShift ? 0 : g >= rules.shiftHighGrade ? rules.shiftAllowanceHigh : g >= rules.shiftMinGrade ? rules.shiftAllowanceLow : 0;
-  const transport = settings.allowTransport ? (basic * rules.transportPct) / 100 : 0;
+  // بدل النقل بحد أدنى 1000 وأقصى 2000 (2500 من الدرجة 16)
+  const transport = settings.allowTransport && basic > 0 ? Math.min(Math.max((basic * rules.transportPct) / 100, 1000), g >= 16 ? 2500 : 2000) : 0;
   const housingFull = !settings.allowHousing || basic === 0 ? 0 : Math.max((basic * rules.housingPct * 12) / 100, rules.housingMinYearly) / 12;
   const housing = settings.livesInHousing ? 0 : housingFull;
-  const hazard = settings.security ? (basic * rules.hazardPct) / 100 : 0;
+  // بدل الأمن الصناعي لا يقل عن 750
+  const hazard = settings.security && basic > 0 ? Math.max((basic * rules.hazardPct) / 100, 750) : 0;
   const r2 = (x: number) => Math.round(x * 100) / 100;
   return { shift: r2(shift), transport: r2(transport), housing: r2(housing), hazard: r2(hazard), total: r2(shift + transport + housing + hazard), housingCompany: 0 };
 }

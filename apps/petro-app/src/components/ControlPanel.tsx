@@ -97,7 +97,7 @@ export function ControlPanel({ onBack, onNavigate, payrollRaw, payrollError, sav
       )}
 
       {(canEditPayroll) && (
-        <Block id="payroll" title="الرواتب" hint="قواعد البدلات والخصومات التي يبني عليها كل موظف كعب شيكه" todo={todo('payroll')} openId={signal.id} openN={signal.n}>
+        <Block id="payroll" title="الرواتب" hint="قواعد البدلات والخصومات التي يبني عليها كل موظف كعب راتبه" todo={todo('payroll')} openId={signal.id} openN={signal.n}>
           <PayRulesAdmin rules={payRules} onSave={savePayRules} />
         </Block>
       )}

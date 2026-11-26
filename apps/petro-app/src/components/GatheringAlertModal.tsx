@@ -216,7 +216,7 @@ export function GatheringAlertModal({
                   disabled
                 >
                   <CheckCircle className="w-5 h-5 ml-2" />
-                  أنت مسجل! نشوفك هناك ✓
+                  أنت مسجل! نراك هناك ✓
                 </Button>
                 <Button
                   variant="ghost"
@@ -243,7 +243,7 @@ export function GatheringAlertModal({
                   onClick={handleJoin}
                   disabled={isLoading}
                 >
-                  {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : '🙋 جاي معكم!'}
+                  {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : '🙋 سأحضر!'}
                 </Button>
                 <Button
                   variant="outline"

@@ -48,7 +48,7 @@ export function LoginPage({ embedded = false }: { embedded?: boolean }) {
           )}
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          تطبيق غير رسمي. باستمرارك توافق على سياسة الخصوصية. نستخدم اسمك وبريدك لتعريفك في تجمّعات الكورة فقط.
+          باستمرارك توافق على سياسة الخصوصية. نستخدم اسمك وبريدك لتعريفك في تجمّعات الكورة فقط.
         </p>
       </div>
     </div>

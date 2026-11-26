@@ -103,7 +103,7 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
       toast.error('تعذّر تسجيل ردّك، حاول مرة ثانية');
       return;
     }
-    toast.success(status === 'arrived' ? '📍 وصلت! الكابتن يشوفك' : status === 'coming' ? '🏃 الكابتن عرف إنك في الطريق' : 'تم، إن شاء الله المرة الجاية');
+    toast.success(status === 'arrived' ? '📍 وصلتَ! عرف الكابتن بوصولك' : status === 'coming' ? '🏃 عرف الكابتن أنك في الطريق' : 'تم، لعلها في المرة القادمة');
     load();
   }
 
@@ -154,7 +154,7 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
     setBusy(true);
     try {
       const name = (localStorage.getItem('football_player_name') || playerName || '').trim() || 'الكابتن';
-      const message = kind === 'call' ? `تجمّعوا يا شباب! ${fieldName} الحين` : `ما سمعنا ردّك! الكابتن ينتظرك في ${fieldName}`;
+      const message = kind === 'call' ? `هيا إلى التجمّع! ${fieldName} الآن` : `لم يصلنا ردّك! الكابتن ينتظرك في ${fieldName}`;
       const { data: call, error } = await supabase
         .from('football_calls')
         .insert({ gathering_id: gatheringId, captain_device_id: deviceId, captain_name: name, message, kind })
@@ -202,7 +202,7 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
         onClick={() => requireName(() => startCall('call'))}
       >
         <Megaphone className="w-5 h-5 ml-2" />
-        أنا الكابتن — انادِ التجمّع{freeNow ? ` (متاح الآن ${freeNow.available})` : ''}
+        أنا الكابتن — ناد التجمّع{freeNow ? ` (متاح الآن ${freeNow.available})` : ''}
       </Button>
     );
   }
@@ -223,12 +223,12 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
           <div className="flex gap-1 text-xs">
             {freeNow && <Badge variant="outline">متاح الآن {freeNow.available}</Badge>}
             <Badge className="bg-green-600">وصل {counts.arrived}</Badge>
-            <Badge className="bg-blue-600">بالطريق {counts.coming}</Badge>
-            <Badge variant="secondary">ما ردّ {counts.silent}</Badge>
+            <Badge className="bg-blue-600">في الطريق {counts.coming}</Badge>
+            <Badge variant="secondary">لم يردّ {counts.silent}</Badge>
           </div>
         </div>
         <ul className="space-y-1">
-          {board.length === 0 && <li className="text-sm text-muted-foreground">ما في لاعبين مسجّلين بعد</li>}
+          {board.length === 0 && <li className="text-sm text-muted-foreground">لا يوجد لاعبون مسجّلون بعد</li>}
           {board.map(b => {
             const st = b.arrival?.status;
             const late = isLate && st !== 'arrived' && st !== 'cant';
@@ -239,8 +239,8 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
                   {late && <Badge variant="destructive">متأخر</Badge>}
                   {st === 'arrived' && <span className="text-green-600">📍 وصل</span>}
                   {st === 'coming' && <span className="text-blue-600">🏃 في الطريق{b.arrival?.eta_minutes ? ` (${b.arrival.eta_minutes} د)` : ''}</span>}
-                  {st === 'cant' && <span className="text-muted-foreground">😅 ما يقدر</span>}
-                  {!st && <span className="text-muted-foreground">⏳ ما ردّ</span>}
+                  {st === 'cant' && <span className="text-muted-foreground">😅 لا يستطيع</span>}
+                  {!st && <span className="text-muted-foreground">⏳ لم يردّ</span>}
                 </span>
               </li>
             );
@@ -271,7 +271,7 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
       {myArrival?.status === 'arrived' ? (
         <div className="text-green-600 font-bold text-center py-2">📍 سجّلنا وصولك</div>
       ) : myArrival?.status === 'cant' ? (
-        <div className="text-center text-muted-foreground py-2">😅 أبلغت الكابتن إنك ما تقدر</div>
+        <div className="text-center text-muted-foreground py-2">😅 أبلغتَ الكابتن أنك لا تستطيع</div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2">
@@ -279,11 +279,11 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
               <MapPinCheck className="w-5 h-5 ml-1" /> وصلت
             </Button>
             <Button data-testid="btn-cant" variant="outline" className="h-12" onClick={() => requireName(() => respond('cant'))}>
-              <XCircle className="w-5 h-5 ml-1" /> ما أقدر
+              <XCircle className="w-5 h-5 ml-1" /> لا أستطيع
             </Button>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm flex items-center gap-1"><Footprints className="w-4 h-4" /> في الطريق، أوصل خلال:</span>
+            <span className="text-sm flex items-center gap-1"><Footprints className="w-4 h-4" /> أنا في الطريق، سأصل خلال:</span>
             {ETA_CHOICES.map(m => (
               <Button
                 key={m}

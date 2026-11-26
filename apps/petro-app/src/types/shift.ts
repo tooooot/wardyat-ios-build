@@ -60,7 +60,7 @@ export interface VacationSuggestion {
 
 export const SHIFT_LABELS: Record<ShiftType, string> = {
   morning: 'دوام صبح',
-  afternoon: 'دوام افترنون',
+  afternoon: 'دوام العصر',
   night: 'دوام ليل',
   off: 'راحة',
 };

@@ -18,7 +18,7 @@ interface CalendarProps {
   onDayClick?: (date: Date) => void;
 }
 
-const WEEKDAYS_AR = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+const WEEKDAYS_AR = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function Calendar({ selectedGroup, config, events, hijriPrimary = false, workLogs, onDayClick }: CalendarProps) {

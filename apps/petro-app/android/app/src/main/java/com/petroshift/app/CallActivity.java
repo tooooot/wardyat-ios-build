@@ -68,7 +68,7 @@ public class CallActivity extends Activity {
         View spacer = new View(this);
         root.addView(spacer, new LinearLayout.LayoutParams(0, 0, 1f));
 
-        root.addView(button("🙋 جاي معكم", 0xFF22C55E, Color.WHITE, "join"), lp(dp(64), dp(0)));
+        root.addView(button("🙋 سأحضر", 0xFF22C55E, Color.WHITE, "join"), lp(dp(64), dp(0)));
         root.addView(button("😅 مشغول", 0x33FFFFFF, Color.WHITE, "busy"), lp(dp(56), dp(14)));
         TextView open = text("فتح التطبيق", 15, 0xCCFFFFFF, false);
         open.setOnClickListener(v -> proceed("open"));

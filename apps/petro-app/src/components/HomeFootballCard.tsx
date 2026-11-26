@@ -44,7 +44,7 @@ export function HomeFootballCard({ group, onOpen }: Props) {
       <span className="text-2xl" aria-hidden>⚽</span>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-bold text-foreground">تجمّع قادم: {timeAr(next.time)}</div>
-        <div className="truncate text-[11px] text-muted-foreground">{next.field} — اضغط وقل «جاي» أو «ما أقدر»</div>
+        <div className="truncate text-[11px] text-muted-foreground">{next.field} — اضغط «سأحضر» أو «لا أستطيع»</div>
       </div>
     </div>
   );

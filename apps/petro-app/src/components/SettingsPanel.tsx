@@ -224,7 +224,7 @@ export function SettingsPanel({
 
         {/* Afternoon */}
         <div className="p-4 rounded-xl bg-orange-100/50 dark:bg-orange-900/20 border border-orange-300/30 dark:border-orange-700/30">
-          <h4 className="font-medium text-orange-600 dark:text-orange-400 mb-3">دوام افترنون</h4>
+          <h4 className="font-medium text-orange-600 dark:text-orange-400 mb-3">دوام العصر</h4>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm text-muted-foreground">أيام العمل</Label>
@@ -298,7 +298,7 @@ export function SettingsPanel({
 
       {/* Salary Day */}
       <div className="space-y-2">
-        <h3 className="text-lg font-semibold text-foreground">يوم الراتب</h3>
+        <h3 className="text-lg font-semibold text-foreground">يوم الراتب (للعدّاد عند عدم إعلان الشركة)</h3>
         <Input
           type="number"
           min="1"

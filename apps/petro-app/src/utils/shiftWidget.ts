@@ -68,15 +68,15 @@ export async function syncShiftWidget(group: ShiftGroup, config: ShiftConfig): P
     const now = new Date();
     await ShiftWidget.update({ data: buildWidgetData(now, group, config), cal: buildCalendarData(now, group, config), theme: getWidgetTheme() });
   } catch {
-    /* الويدجت اختياري */
+    /* الأداة اختياري */
   }
 }
 
-/** يحفظ ثيم الويدجت ويطبّقه فوراً (أندرويد) */
+/** يحفظ ألوان الأداة ويطبّقه فوراً (أندرويد) */
 export async function setWidgetTheme(id: WidgetThemeId): Promise<void> {
   try { localStorage.setItem(THEME_KEY, id); } catch { /* ignore */ }
   try {
     if (!isWidgetPlatform()) return;
     await ShiftWidget.setTheme({ theme: id });
-  } catch { /* الويدجت اختياري */ }
+  } catch { /* الأداة اختياري */ }
 }

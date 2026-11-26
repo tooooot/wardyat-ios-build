@@ -21,7 +21,7 @@ import java.util.Map;
  * يستلم رسائل FCM (بيانات فقط، أولوية عالية) لنداء الكورة ويبني الإشعار بنفسه:
  *  - قناة عالية الأهمية + ظهور كامل على شاشة القفل
  *  - fullScreenIntent → CallActivity (شاشة النداء الكاملة فوق القفل، كمكالمة)
- *  - زرّا «جاي معكم» و«مشغول» في الإشعار نفسه
+ *  - زرّا «سأحضر» و«مشغول» في الإشعار نفسه
  * إن كان التطبيق مفتوحاً لا نبني شيئاً: الواجهة تعرض نافذة الرد بنفسها (نمرّر الرسالة للإضافة الأصلية).
  */
 public class PetroMessagingService extends MessagingService {
@@ -92,7 +92,7 @@ public class PetroMessagingService extends MessagingService {
                 .setTimeoutAfter(30 * 60 * 1000L)
                 .setContentIntent(open)
                 .setFullScreenIntent(full, true)
-                .addAction(0, "🙋 جاي معكم", join)
+                .addAction(0, "🙋 سأحضر", join)
                 .addAction(0, "😅 مشغول", busy);
 
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);

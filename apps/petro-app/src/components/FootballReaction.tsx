@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 export type Reaction = 'goal' | 'miss';
 
 const COPY: Record<Reaction, { src: string; title: string; sub: string; emoji: string; bg: string }> = {
-  goal: { src: '/football/goal.mp4', title: 'هدف! 🎉', sub: 'تم تسجيلك، نشوفك في الملعب', emoji: '⚽🥅', bg: 'from-emerald-600 to-green-900' },
-  miss: { src: '/football/miss.mp4', title: 'ضاعت منا!', sub: 'إن شاء الله المرة الجاية', emoji: '😩', bg: 'from-slate-600 to-slate-900' },
+  goal: { src: '/football/goal.mp4', title: 'هدف! 🎉', sub: 'تم تسجيلك، نراك في الملعب', emoji: '⚽🥅', bg: 'from-emerald-600 to-green-900' },
+  miss: { src: '/football/miss.mp4', title: 'فاتتنا الفرصة!', sub: 'لعلها في المرة القادمة', emoji: '😩', bg: 'from-slate-600 to-slate-900' },
 };
 const WAIT_SRC = '/football/wait.mp4';
 /** إن لم يصل الرد خلال هذه المدة نُغلق دون نتيجة (الخطأ يظهر في toast من الصفحة) */

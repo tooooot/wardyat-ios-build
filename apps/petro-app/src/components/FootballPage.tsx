@@ -687,7 +687,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       {push.optout && (
         <div data-testid="football-optout-on" className="rounded-2xl border border-border bg-card p-4 space-y-2">
           <div className="font-bold text-foreground">أوقفتَ تنبيهات الكورة</div>
-          <p className="text-xs text-muted-foreground">لن يصلك أي نداء. تقدر ترجعها وقت ما تحب.</p>
+          <p className="text-xs text-muted-foreground">لن يصلك أي نداء. يمكنك إعادتها متى شئت.</p>
           <Button size="sm" onClick={() => push.setOptout(false)}>أعد تشغيل التنبيهات</Button>
         </div>
       )}
@@ -889,14 +889,14 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                         handleJoinGathering(activeGathering);
                       }}
                     >
-                      🏃 أنا جاي!
+                      🏃 سأحضر!
                     </Button>
                     <Button 
                       variant="outline"
                       className="flex-1 h-14 text-lg"
                       onClick={() => {
                         saveUserResponse(activeGathering, 'busy');
-                        toast.info('إن شاء الله المرة الجاية!');
+                        toast.info('لعلها في المرة القادمة!');
                       }}
                     >
                       😅 مشغول
@@ -1126,7 +1126,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                         size="sm"
                         onClick={() => handleJoinGathering(gathering)}
                       >
-                        أنا جاي!
+                        سأحضر!
                       </Button>
                     )}
                   </div>
@@ -1167,7 +1167,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
             closeAlertModal();
             // Then save response
             saveUserResponse(alertGathering, 'busy');
-            toast.info('إن شاء الله المرة الجاية!');
+            toast.info('لعلها في المرة القادمة!');
           }}
         />
       )}

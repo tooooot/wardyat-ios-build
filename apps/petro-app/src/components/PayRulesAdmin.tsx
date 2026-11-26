@@ -9,13 +9,9 @@ const FIELDS: { key: keyof PayRules; label: string; hint?: string }[] = [
   { key: 'shiftMinGrade', label: 'أول درجة تستحق بدل الشيفت' },
   { key: 'shiftHighGrade', label: 'الدرجة التي يبدأ منها البدل الأعلى' },
   { key: 'transportPct', label: 'بدل المواصلات % من البيسك' },
-  { key: 'housingPct', label: 'بدل السكن % من البيسك' },
-  { key: 'housingMinYearly', label: 'حد أدنى سنوي لبدل السكن (ريال)' },
-  { key: 'gosiPct', label: 'التأمينات %' },
-  { key: 'homeLoanPct', label: 'خصم القرض الإسكان % من البيسك' },
+  { key: 'homeLoanPct', label: 'خصم قرض الإسكان % من البيسك' },
   { key: 'stubDaysBefore', label: 'كعب الراتب ينزل قبل الراتب بـ (يوم)', hint: '0 = غير محدد' },
   { key: 'hazardPct', label: 'بدل الخطر % من البيسك (للأمن)' },
-  { key: 'hourDivisor', label: 'قاسم سعر الساعة (البيسك ÷ هذا)', hint: 'الافتراضي 248 ساعة في الشهر' },
 ];
 
 /** للأدمن فقط: القيم الثابتة التي يقرؤها كل المستخدمين تلقائياً */
@@ -24,13 +20,12 @@ export function PayRulesAdmin({ rules, onSave }: { rules: PayRules; onSave: (r: 
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
-    const next = { ...DEFAULT_PAY_RULES } as any;
+    const next = { ...rules } as any; // الحقول المحذوفة من الشاشة تبقى بقيمها المحفوظة
     for (const f of FIELDS) {
       const v = parseFloat(draft[f.key]);
       if (!Number.isFinite(v) || v < 0) { toast.error(`قيمة غير صحيحة: ${f.label}`); return; }
       next[f.key] = v;
     }
-    if (next.hourDivisor <= 0) { toast.error('القاسم يجب أن يكون أكبر من صفر'); return; }
     setBusy(true);
     const err = await onSave(next as PayRules);
     setBusy(false);
@@ -41,7 +36,7 @@ export function PayRulesAdmin({ rules, onSave }: { rules: PayRules; onSave: (r: 
     <div data-testid="pay-rules-admin" className="space-y-3 rounded-xl border border-border bg-card p-4">
       <h3 className="font-semibold text-foreground">قواعد البدلات والخصومات</h3>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        هذه القيم ثابتة لكل الموظفين: تصلهم تلقائياً ولا يعدّلونها. الموظف يدخل فقط بيسكه ودرجته وحالته (سكن/قرض الإسكان/ادخار).
+        هذه القيم ثابتة لكل الموظفين: تصلهم تلقائياً ولا يعدّلونها. الموظف يدخل فقط راتبه الأساسي ودرجته وحالته (سكن/قرض الإسكان/ادخار).
       </p>
       {FIELDS.map((f) => (
         <label key={f.key} className="block text-sm">
