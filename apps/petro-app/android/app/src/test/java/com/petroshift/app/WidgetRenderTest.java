@@ -82,7 +82,10 @@ public class WidgetRenderTest {
         assertEquals("أحد", text(v, R.id.cw0));
         assertEquals("سبت", text(v, R.id.cw6));
         int days = 0;
-        for (int id : WidgetCommon.CAL_IDS) if (!text(v, id).isEmpty()) days++;
+        for (int id : WidgetCommon.CAL_IDS) {
+            CharSequence d = v.findViewById(id).getContentDescription();
+            if (d != null && d.length() > 0) days++;
+        }
         assertTrue(days >= 28 && days <= 31);
         assertEquals("ص صباح", text(v, R.id.lg0));
     }

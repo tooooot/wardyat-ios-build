@@ -15,12 +15,21 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // بدء بارد من شاشة النداء/أزرار الإشعار: الواجهة لم تُحمَّل بعد، فنحفظ الإجراء لتأخذه عبر FootballCall.consume()
         if (FootballCallState.isCall(getIntent())) FootballCallState.setPending(getIntent());
+        // بدء بارد من ضغط يوم في ويدجت التقويم
+        WidgetDayState.setPending(WidgetDayState.dayOf(getIntent()));
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        String widgetDay = WidgetDayState.dayOf(intent);
+        if (widgetDay != null && getBridge() != null && getBridge().getWebView() != null) {
+            // التطبيق حيّ: نرسل اليوم للواجهة مباشرة (والتاريخ تحقّقنا من صيغته)
+            final String js = "window.dispatchEvent(new CustomEvent('petro-widget-day',{detail:'" + widgetDay + "'}));";
+            getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
+            WidgetDayState.setPending(null);
+        }
         if (!FootballCallState.isCall(intent) || getBridge() == null || getBridge().getWebView() == null) return;
         // التطبيق حيّ: نرسل الحدث للواجهة مباشرة
         try {

@@ -5,7 +5,11 @@ import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.content.SharedPreferences;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -108,28 +112,30 @@ final class WidgetCommon {
         v.setInt(R.id.widget_root, "setBackgroundResource", th.bgRes);
         v.setTextViewText(R.id.w_title, s.title);
         v.setTextColor(R.id.w_title, th.primary);
+        v.setTextViewText(R.id.w_hijri, s.dateLine);
+        v.setTextColor(R.id.w_hijri, th.accent);
+        v.setViewVisibility(R.id.w_hijri, s.dateLine.isEmpty() ? View.GONE : View.VISIBLE);
         v.setTextColor(R.id.w_prev, s.canPrev ? th.accent : (th.secondary & 0x55FFFFFF));
         v.setTextColor(R.id.w_next, s.canNext ? th.accent : (th.secondary & 0x55FFFFFF));
         for (int i = 0; i < 7; i++) {
             v.setTextViewText(WD_IDS[i], CalendarModel.WEEKDAYS[i]);
             v.setTextColor(WD_IDS[i], th.secondary);
         }
+        Bitmap blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
         for (int i = 0; i < CalendarModel.CELLS; i++) {
             CalendarModel.Cell c = s.cells[i];
             int id = CAL_IDS[i];
-            v.setTextViewText(id, c.text);
             if (!c.inMonth) {
-                v.setInt(id, "setBackgroundResource", 0);
-            } else if (c.type == 0) {
-                v.setInt(id, "setBackgroundResource", 0);
-                v.setTextColor(id, th.secondary);
-            } else {
-                // اليوم الحالي بتظليل «الآن»، وبقية الأيام بحسب ماضٍ/قادم
-                v.setInt(id, "setBackgroundResource", CELL_BG[typeIndex(c.type)][c.state]);
-                v.setTextColor(id, th.cellText[c.state]);
+                v.setImageViewBitmap(id, blank);
+                v.setCharSequence(id, "setContentDescription", null);
+                continue;
             }
+            // الخانة تُرسم كما في تقويم التطبيق، والضغط عليها يفتح ورقة اليوم نفسها
+            v.setImageViewBitmap(id, CalendarCellRenderer.draw(c, th.accent));
+            v.setCharSequence(id, "setContentDescription", c.text + (c.hijri.isEmpty() ? "" : " — " + c.hijri));
+            v.setOnClickPendingIntent(id, dayIntent(ctx, c.key, i));
         }
-        String[] lg = {"ص صباح", "ع عصر", "ل ليل", "ر راحة"};
+        String[] lg = {"ص صباح", "م مساء", "ل ليل", "ر راحة"};
         for (int i = 0; i < 4; i++) {
             v.setTextViewText(LEGEND_IDS[i], lg[i]);
             v.setTextColor(LEGEND_IDS[i], th.cellText[CalendarModel.FUTURE]);
@@ -140,6 +146,16 @@ final class WidgetCommon {
         v.setOnClickPendingIntent(R.id.w_prev, navIntent(ctx, -1));
         v.setOnClickPendingIntent(R.id.w_next, navIntent(ctx, +1));
         return v;
+    }
+
+    /** يفتح التطبيق على ورقة اليوم المضغوط؛ data فريدة لكل يوم حتى لا تُدمج النيّات */
+    static PendingIntent dayIntent(Context ctx, String key, int slot) {
+        Intent i = new Intent(ctx, MainActivity.class)
+            .setAction(Intent.ACTION_VIEW)
+            .setData(android.net.Uri.parse("petro://day/" + key))
+            .putExtra(WidgetDayState.EXTRA_DAY, key)
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(ctx, 100 + slot, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     static PendingIntent navIntent(Context ctx, int delta) {

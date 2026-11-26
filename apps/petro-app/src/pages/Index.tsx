@@ -4,7 +4,7 @@ import { useWorkLogs } from '@/hooks/useWorkLogs';
 import { usePaySettings } from '@/hooks/usePaySettings';
 import { usePayRules } from '@/hooks/usePayRules';
 import { useScheduleSync } from '@/hooks/useScheduleSync';
-import { syncShiftWidget } from '@/utils/shiftWidget';
+import { syncShiftWidget, onWidgetDay } from '@/utils/shiftWidget';
 import { useReminderSettings } from '@/hooks/useReminderSettings';
 import { syncOvertimeReminders, onReminderOpened } from '@/utils/overtimeReminderNative';
 import { PayPeriodPage } from '@/components/PayPeriodPage';
@@ -79,7 +79,6 @@ const Index = () => {
 
   const { isAdmin, canEnterData, canEditCalendar, canEditPayroll, user: authUser } = useAuth();
   // ويدجت أندرويد: يُعاد حساب الجدول عند أي تغيير في الجدول أو المجموعة، وعند فتح التطبيق
-  useEffect(() => { void syncShiftWidget(selectedGroup, config); }, [selectedGroup, config]);
   const { entries: payrollRaw, save: savePayroll, remove: removePayroll, error: payrollError } = usePayrollCalendar();
   const { settings: reminder, update: updateReminder } = useReminderSettings();
   const { settings: paySettings, update: updatePaySettings } = usePaySettings();
@@ -124,6 +123,15 @@ const Index = () => {
     const mine = paySettings.holidays.map((h) => ({ id: `my-holiday-${h.date}`, title: h.name, date: h.date, endDate: h.date, type: 'holiday' as const }));
     return [...filteredHolidays, ...mine, ...events];
   }, [events, visibleHolidays, holidayEvents, paySettings.holidays]);
+
+  // ويدجت التقويم: يطابق تقويم التطبيق (أحداث، إجازة، عمل إضافي/ناقص)؛ يُعاد الإرسال عند تغيّر أي منها
+  useEffect(() => { void syncShiftWidget(selectedGroup, config, { events: allEvents, workLogs }); }, [selectedGroup, config, allEvents, workLogs]);
+  // الضغط على يوم في الويدجت يفتح ورقة اليوم نفسها
+  useEffect(() => onWidgetDay((key) => {
+    setActiveTab('home');
+    setSelectedDate(_parseISO(key));
+    setShowDayDetail(true);
+  }), []);
 
   // Countdowns feed — ONE event per holiday (with start/end), so multi-day
   // events render as 2 rows (start + end), not N rows per day.

@@ -54,6 +54,12 @@ public final class WidgetModel {
         }
     }
 
+    public static String arabicDigits(String t) {
+        StringBuilder sb = new StringBuilder();
+        for (char c : t.toCharArray()) sb.append(c >= '0' && c <= '9' ? (char) ('٠' + (c - '0')) : (c == '.' ? '٫' : c));
+        return sb.toString();
+    }
+
     public static String arabicDigits(int n) {
         StringBuilder sb = new StringBuilder();
         for (char c : String.valueOf(n).toCharArray()) sb.append((char) ('٠' + (c - '0')));

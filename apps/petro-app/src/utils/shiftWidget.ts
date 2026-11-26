@@ -3,6 +3,10 @@ import { registerPlugin, Capacitor } from '@capacitor/core';
 import { addDays, addMonths, startOfMonth, differenceInCalendarDays, format } from 'date-fns';
 import { ShiftConfig, ShiftGroup, ShiftType } from '@/types/shift';
 import { getShiftRun } from '@/utils/shiftCalculator';
+import { toHijri } from '@/utils/hijriConverter';
+import type { CalendarEvent } from '@/types/shift';
+import type { WorkLogMap } from '@/utils/workLogs';
+import { COLOR_META, distinctKinds } from '@/utils/eventColors';
 
 const CODE: Record<ShiftType, string> = { morning: 'm', afternoon: 'a', night: 'n', off: 'o' };
 export const WIDGET_DAYS = 60;
@@ -24,15 +28,35 @@ export function buildWidgetData(
   return 'v1;' + recs.join(';');
 }
 
-/** "c1;yyyy-MM-dd,type;..." — من أول الشهر الماضي حتى نهاية الشهر +2؛ يطابق CalendarModel.java */
-export function buildCalendarData(from: Date, group: ShiftGroup, config: ShiftConfig): string {
+export interface WidgetCalendarExtras { events?: CalendarEvent[]; workLogs?: WorkLogMap }
+
+/**
+ * "c1;yyyy-MM-dd,type,hd,hm,hy,ot,sh,vac,strips;..." — من أول الشهر الماضي حتى نهاية الشهر +2؛ يطابق CalendarModel.java.
+ * ot/sh ساعات العمل الإضافي والناقص (0 = لا شيء)، vac=1 يوم إجازة مسجّلة، strips ألوان الأحداث hex بلا # مفصولة بـ:
+ * نفس ما يعرضه تقويم التطبيق في CalendarDay (شرائط الأحداث، حلقة الإجازة، شارتا +/−).
+ */
+export function buildCalendarData(from: Date, group: ShiftGroup, config: ShiftConfig, extras: WidgetCalendarExtras = {}): string {
   const start = startOfMonth(addMonths(from, -1));
   const end = addDays(startOfMonth(addMonths(from, 3)), -1);
   const n = differenceInCalendarDays(end, start) + 1;
+  const byDate = new Map<string, CalendarEvent[]>();
+  for (const ev of extras.events ?? []) {
+    const k = ev.date.slice(0, 10);
+    const list = byDate.get(k);
+    if (list) list.push(ev); else byDate.set(k, [ev]);
+  }
   const recs: string[] = [];
   for (let i = 0; i < n; i++) {
     const d = addDays(start, i);
-    recs.push(`${format(d, 'yyyy-MM-dd')},${CODE[getShiftRun(d, group, config).type]}`);
+    const k = format(d, 'yyyy-MM-dd');
+    const h = toHijri(d);
+    const evs = byDate.get(k) ?? [];
+    const log = extras.workLogs?.[k];
+    const ot = log && log.overtimeHours > 0 ? log.overtimeHours : 0;
+    const sh = log?.shortHours && log.shortHours > 0 ? log.shortHours : 0;
+    const vac = evs.some((e) => e.type === 'vacation') ? 1 : 0;
+    const strips = distinctKinds(evs).map((kd) => COLOR_META[kd].hex.replace('#', '')).join(':');
+    recs.push(`${k},${CODE[getShiftRun(d, group, config).type]},${h.day},${h.month},${h.year},${ot},${sh},${vac},${strips}`);
   }
   return 'c1;' + recs.join(';');
 }
@@ -54,6 +78,8 @@ export function getWidgetTheme(): WidgetThemeId {
 }
 
 interface ShiftWidgetPlugin {
+  takePendingDay(): Promise<{ day?: string }>;
+  addListener(ev: 'widgetDay', cb: (d: { day: string }) => void): Promise<{ remove: () => Promise<void> }>;
   update(opts: { data: string; cal?: string; theme?: string }): Promise<void>;
   setTheme(opts: { theme: string }): Promise<void>;
 }
@@ -61,15 +87,36 @@ const ShiftWidget = registerPlugin<ShiftWidgetPlugin>('ShiftWidget');
 
 export const isWidgetPlatform = () => ['android', 'ios'].includes(Capacitor.getPlatform());
 
-/** لا يفعل شيئاً خارج أندرويد وiOS، ولا يرمي أخطاء للواجهة */
-export async function syncShiftWidget(group: ShiftGroup, config: ShiftConfig): Promise<void> {
+let lastSig = '';
+/** لا يفعل شيئاً خارج أندرويد وiOS، ولا يرمي أخطاء للواجهة. يتجاهل الإرسال المكرر لنفس البيانات */
+export async function syncShiftWidget(group: ShiftGroup, config: ShiftConfig, extras: WidgetCalendarExtras = {}): Promise<void> {
   try {
     if (!isWidgetPlatform()) return;
     const now = new Date();
-    await ShiftWidget.update({ data: buildWidgetData(now, group, config), cal: buildCalendarData(now, group, config), theme: getWidgetTheme() });
+    const data = buildWidgetData(now, group, config);
+    const cal = buildCalendarData(now, group, config, extras);
+    const theme = getWidgetTheme();
+    const sig = `${format(now, 'yyyy-MM-dd')}|${theme}|${data}|${cal}`;
+    if (sig === lastSig) return;
+    lastSig = sig;
+    await ShiftWidget.update({ data, cal, theme });
   } catch {
     /* الأداة اختياري */
   }
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** الضغط على يوم في ويدجت التقويم: يستدعي cb بمفتاح اليوم (yyyy-MM-dd). يلتقط الضغطة التي فتحت التطبيق من البدء البارد أيضاً. */
+export function onWidgetDay(cb: (dayKey: string) => void): () => void {
+  if (!isWidgetPlatform()) return () => {};
+  const fire = (k: unknown) => { if (typeof k === 'string' && DAY_RE.test(k)) cb(k); };
+  const onEvt = (e: Event) => fire((e as CustomEvent).detail);
+  window.addEventListener('petro-widget-day', onEvt);
+  let remove: (() => Promise<void>) | null = null;
+  let alive = true;
+  void ShiftWidget.takePendingDay().then((r) => fire(r?.day)).catch(() => {});
+  void ShiftWidget.addListener('widgetDay', (d) => fire(d?.day)).then((h) => { if (alive) remove = h.remove; else void h.remove(); }).catch(() => {});
+  return () => { alive = false; window.removeEventListener('petro-widget-day', onEvt); if (remove) void remove(); };
 }
 
 /** يحفظ ألوان الأداة ويطبّقه فوراً (أندرويد) */

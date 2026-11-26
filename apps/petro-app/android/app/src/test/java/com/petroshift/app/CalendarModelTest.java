@@ -58,4 +58,32 @@ public class CalendarModelTest {
         CalendarModel.State bad = CalendarModel.render("c1;garbage;2026-10-01,", "2026-10-11", 0);
         assertFalse(bad.hasData);
     }
+
+    @Test public void hijriDateLineAndCellDay() {
+        String d = "c1;2026-10-11,a,6,7,1440;2026-10-12,a,7,7,1440;2026-10-31,o,26,8,1440;2026-10-01,m,29,6,1440;";
+        CalendarModel.State s = CalendarModel.render(d, "2026-10-11", 0);
+        assertEquals("٦ رجب ١٤٤٠ هـ الموافق ١١ أكتوبر ٢٠٢٦", s.dateLine);
+        assertEquals("٢٩", s.cells[4].hijri);       // 1 أكتوبر
+        assertEquals("", s.cells[5].hijri);          // 2 أكتوبر بلا بيانات هجرية
+        CalendarModel.State n = CalendarModel.render(d, "2026-10-11", 1);
+        assertEquals("", n.dateLine);                // لا بيانات هجرية لأول/آخر نوفمبر
+        CalendarModel.State old = CalendarModel.render("c1;2026-10-11,a;", "2026-10-11", 0);
+        assertEquals("", old.dateLine);              // صيغة قديمة بلا هجري تبقى صالحة
+    }
+
+    @Test public void extrasParsedFromNineFieldRecords() {
+        String d = "c1;2026-10-11,a,6,7,1440,4,1,1,10b981:ec4899;2026-10-12,m,7,7,1440,0,0,0,;";
+        CalendarModel.State s = CalendarModel.render(d, "2026-10-11", 0);
+        CalendarModel.Cell c = s.cells[14]; // 11 أكتوبر 2026: 1 أكتوبر خميس (الخانة 4) فاليوم 11 الخانة 14
+        assertEquals("2026-10-11", c.key);
+        assertEquals("٤", c.ot);
+        assertEquals("١", c.sh);
+        assertTrue(c.vac);
+        assertEquals(2, c.strips.length);
+        assertEquals(0xFF10B981, c.strips[0]);
+        CalendarModel.Cell n = s.cells[15];
+        assertEquals("", n.ot);
+        assertFalse(n.vac);
+        assertEquals(0, n.strips.length);
+    }
 }

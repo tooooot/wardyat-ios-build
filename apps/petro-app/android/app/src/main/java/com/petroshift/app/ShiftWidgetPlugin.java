@@ -30,6 +30,15 @@ public class ShiftWidgetPlugin extends Plugin {
         call.resolve(new JSObject());
     }
 
+    /** اليوم الذي ضُغط في الويدجت وفتح التطبيق من البدء البارد (مرة واحدة) */
+    @PluginMethod
+    public void takePendingDay(PluginCall call) {
+        JSObject r = new JSObject();
+        String d = WidgetDayState.take();
+        if (d != null) r.put("day", d);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void setTheme(PluginCall call) {
         String theme = call.getString("theme");
