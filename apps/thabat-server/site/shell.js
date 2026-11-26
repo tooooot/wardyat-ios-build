@@ -431,7 +431,7 @@ function settingsScreen() {
     el('div', { class: 'card' }, el('h2', {}, 'الحساب'), el('p', { class: 'mute' }, guard ? 'حساب أب/أم' : 'حساب ابن')),
     diagCard(),
     window.NATIVE ? updateCard() : null,
-    window.NATIVE ? roundsCard() : null,
+    window.NATIVE && !(window.Coach && Coach.active(ME.selfKidId)) ? roundsCard() : null,
     window.NATIVE && !guard ? reminderCard() : null,
     el('div', { class: 'card' }, el('a', { class: 'btn ghost', href: '/privacy' }, 'سياسة الخصوصية'), el('button', { class: 'btn ghost', onclick: logout }, 'تسجيل الخروج'),
       el('button', { class: 'btn danger', onclick: async () => {
@@ -584,7 +584,11 @@ function todayTab(tab, tabs) {
     if (hs.includes('read_en') && CFG.talaqa) chips.push(['hb-read_en', 'انطلاقة EN', !!hd.read_en, hp.read_en]);
     const hpend = s.habitsPending || {}, pendOf = id => hpend[id.replace('hb-', '')] || (id === 'hb-ayah' && (s.pending || []).length > 0 && !hd.ayah);
     try { fxToday(s, p); } catch (_) {}
-    try { if (window.Rounds && window.NATIVE && Rounds.get().on) Rounds.schedule(s.habits); } catch (_) {}
+    const coach = !!(window.Coach && Coach.active(p.kidId));
+    if (coach) try { cards.unshift(Coach.card(s, {
+      ayah: () => { if (s.next) location.href = lessonUrl(p.kidId, 'new'); },
+      word: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=word`); location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } })); } catch (e) { try { window.diag && window.diag('coach_err', String(e.message || e)); } catch (_) {} }
+    try { if (!coach && window.Rounds && window.NATIVE && Rounds.get().on) Rounds.schedule(s.habits); } catch (_) {}
     if (pts.pendingToday) cards.push(el('div', { class: 'pendnote' }, `⏳ ${pts.pendingToday} نقطة بانتظار أبيك لتثبت`));
     if (chips.length > 1) cards.push(el('div', { class: 'hstrip' }, chips.map(([id, nm, dn, pt]) => el('button', { class: 'hchip' + (dn ? ' done' : '') + (!dn && pendOf(id) ? ' pend' : ''), 'aria-label': nm + (dn ? ' منجز' : ' غير منجز'), onclick: () => { const t = document.getElementById(id); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, el('span', { class: 'hm' }, dn ? '✓' : pendOf(id) ? '⏳' : '○'), nm, pt != null ? el('span', { class: 'hpt' }, `${dn ? pt : 0}/${pt}`) : '')), el('div', { class: 'mute hcount' }, `أنجزتَ ${chips.filter(c => c[2]).length} من ${chips.length} · ${chips.reduce((a, c) => a + (c[2] ? (c[3] || 0) : 0), 0)} نقطة من 100`)));
     if (!s.finished) {
@@ -680,6 +684,7 @@ function checklistCard(f) {   // «ابدأ في 5 دقائق»: تظهر حتى
     el('button', { class: 'link', onclick: () => go('guide') }, 'اقرأ دليل الأب'));
 }
 function guardianRoute() {
+  if (!here() && window.Coach && Coach.active(ME.selfKidId)) history.replaceState(null, '', '#/plan');
   const h = here(), m = /^kid\/(.+)$/.exec(h);
   if (h === 'guide' || /^guide\/\d+$/.test(h)) return guideScreen();
   if (m && m[1] === 'new') return newKid();
@@ -719,6 +724,7 @@ async function boot() {
   if (ls.get('ayah_join')) return joinAccept(ls.get('ayah_join'));
   route();
 }
+window.addEventListener('coach-change', () => { if (ME && here() === 'plan') route(); });
 window.addEventListener('hashchange', () => { if (ME) route(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ME && ME.account.role === 'guardian' && !/^(kid\/|settings)/.test(here()) && !ls.get('ayah_j')) route(); });
 boot();
