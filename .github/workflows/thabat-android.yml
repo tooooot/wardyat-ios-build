@@ -7,6 +7,7 @@ on:
       version_code: { description: 'versionCode', default: '1' }
       version_name: { description: 'versionName', default: '1.0.0' }
       app_id: { description: 'applicationId (نسخة تجريبية جانبية تُثبَّت بجوار المتجر)', default: 'net.wardyat.thabat' }
+      app_label: { description: 'اسم النسخة الجانبية', default: 'ثبات تجريبي' }
 
 jobs:
   build:
@@ -37,7 +38,8 @@ jobs:
         if: ${{ inputs.app_id != 'net.wardyat.thabat' }}
         run: |
           sed -i -E 's/applicationId "[^"]+"/applicationId "${{ inputs.app_id }}"/' android/app/build.gradle
-          sed -i -E 's#<string name="app_name">[^<]*</string>#<string name="app_name">ثبات تجريبي</string>#' android/app/src/main/res/values/strings.xml
+          sed -i -E "s#<string name=\"(app_name|title_activity_main)\">[^<]*</string>#<string name=\"\1\">${{ inputs.app_label }}</string>#" android/app/src/main/res/values/strings.xml
+          grep -E "app_name|title_activity_main" android/app/src/main/res/values/strings.xml
       - name: Test build ignores the live bundle (الحزمة الحيّة القديمة كانت تحجب الكود الجديد)
         if: ${{ inputs.app_id != 'net.wardyat.thabat' }}
         run: |
