@@ -13,6 +13,8 @@ import { CustomScheduleEditor } from '@/components/CustomScheduleEditor';
 import { WidgetThemeSettings } from '@/components/WidgetThemeSettings';
 import { OvertimeReminderSettings } from '@/components/OvertimeReminderSettings';
 import { ReminderSettings } from '@/utils/overtimeReminder';
+import { WorkLogsBackup } from '@/components/WorkLogsBackup';
+import type { WorkLogMap } from '@/utils/workLogs';
 
 interface SettingsPanelProps {
   config: ShiftConfig;
@@ -34,6 +36,8 @@ interface SettingsPanelProps {
   onHoursSystemChange?: (h: 8 | 12) => void;
   reminder?: ReminderSettings;
   onReminderChange?: (patch: Partial<ReminderSettings>) => void;
+  workLogs?: WorkLogMap;
+  onRestoreWorkLogs?: (next: WorkLogMap) => void;
 }
 
 const groups: ShiftGroup[] = ['A', 'B', 'C', 'D'];
@@ -57,6 +61,8 @@ export function SettingsPanel({
   onDefaultOvertimeHoursChange,
   onHoursSystemChange,
   reminder,
+  workLogs,
+  onRestoreWorkLogs,
   onReminderChange,
 }: SettingsPanelProps) {
   const [pattern, setPattern] = useState<ShiftPattern>(config.pattern);
@@ -280,6 +286,8 @@ export function SettingsPanel({
       {reminder && onReminderChange && (
         <OvertimeReminderSettings settings={reminder} onChange={onReminderChange} />
       )}
+
+      {workLogs && onRestoreWorkLogs && <WorkLogsBackup logs={workLogs} onRestore={onRestoreWorkLogs} />}
 
       {/* جدول مخصص — يُحفظ فوراً ولا يمس النمط أعلاه */}
       <CustomScheduleEditor

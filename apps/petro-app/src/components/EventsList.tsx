@@ -16,6 +16,10 @@ const eventIcons: Record<CalendarEvent['type'], React.ReactNode> = {
   occasion: <Gift className="w-4 h-4" />,
   holiday: <Calendar className="w-4 h-4" />,
   salary: <Wallet className="w-4 h-4" />,
+  school: <Calendar className="w-4 h-4" />,
+  religious: <Calendar className="w-4 h-4" />,
+  national: <Calendar className="w-4 h-4" />,
+  citizen_account: <Wallet className="w-4 h-4" />,
 };
 
 // ألوان موحدة مع التقويم
@@ -24,6 +28,10 @@ const eventColors: Record<CalendarEvent['type'], string> = {
   occasion: 'bg-event-occasion/10 text-event-occasion border-event-occasion/30',
   holiday: 'bg-event-occasion/10 text-event-occasion border-event-occasion/30', // نفس لون occasion
   salary: 'bg-event-salary/10 text-event-salary border-event-salary/30',
+  school: 'bg-event-occasion/10 text-event-occasion border-event-occasion/30',
+  religious: 'bg-event-occasion/10 text-event-occasion border-event-occasion/30',
+  national: 'bg-event-occasion/10 text-event-occasion border-event-occasion/30',
+  citizen_account: 'bg-event-salary/10 text-event-salary border-event-salary/30',
 };
 
 interface GroupedHoliday {

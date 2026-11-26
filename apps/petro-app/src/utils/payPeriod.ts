@@ -3,6 +3,7 @@ import { addDays, format } from 'date-fns';
 import { WorkLogMap, dateKey } from './workLogs';
 import { toHijri } from './hijriConverter';
 import type { AnnualPayment } from './annualPayments';
+import { loanInstallmentFor, type HomeLoanBalance } from './homeLoan';
 
 export type HoursSystem = 8 | 12;
 
@@ -39,6 +40,8 @@ export interface PaySettings {
   cutoffDay: number;
   /** رقم نسخة تعريف الفترة: لترحيل من بقي على 15 الافتراضي القديم إلى نهاية الشهر مرة واحدة */
   cutoffV?: number;
+  /** شكل عرض الكشف: تطبيق (الافتراضي) أو مطابق لكعب الشركة */
+  stubStyle?: 'app' | 'company';
   /** قيمة الساعة يدخلها المستخدم (اختياري) */
   hourlyRate: number | null;
   /** أنواع أيام إضافية بمعاملها (عطل…) — تُدار من المستخدم */
@@ -62,6 +65,8 @@ export interface PaySettings {
   livesInHousing: boolean;
   /** عليه هوم لون ← خصم مستقل (نسبة من البيسك تضعها الإدارة) */
   homeLoan: boolean;
+  /** رصيد قرض الإسكان من الكعب (اختياري): به يتوقف الخصم تلقائياً عند السداد */
+  homeLoanBalance?: HomeLoanBalance | null;
   /** ادخار شهري يدخله المستخدم بنفسه */
   savings: number | null;
   /** طريقة توزيع البدلات على أيام الفترة (للمكتسب حتى اليوم والإجازات) */
@@ -159,7 +164,11 @@ export interface PayRules {
   sanedPct: number;
   gosiPct: number;
   /** الأجر الخاضع للتأمينات وساند = البيسك × هذا المعامل (7/6 من كعوب وبوابة الموارد) */
-  insurableFactor: number;
+  /** الأجر الخاضع = البيسك × أشهر/12: ساكن سكن الشركة 14 (شهران بدل سكن)، وغيره 15 (ثلاثة أشهر) — دليل الموارد ص67 */
+  insurableMonthsOn: number;
+  insurableMonthsOff: number;
+  /** سقف الأجر الشهري الخاضع (ريال) */
+  insurableCap: number;
   /** بدل الخطر لموظفي الأمن: نسبة من البيسك */
   hazardPct: number;
   /** الهوم لون: نسبة تُخصم من البيسك لمن عليه هوم لون */
@@ -181,7 +190,9 @@ export const DEFAULT_PAY_RULES: PayRules = {
   // 9% (معاشات) و0.75% (ساند) على أجر خاضع = البيسك × 7/6: يطابق كعوب 2022-2026 وحصة الشركة في بوابة الموارد. ساند برمجية فقط ولا تُعرض، وللمستخدم تعديلها لنفسه
   sanedPct: 0.75,
   gosiPct: 9,
-  insurableFactor: 7 / 6,
+  insurableMonthsOn: 14,
+  insurableMonthsOff: 15,
+  insurableCap: 45000,
   homeLoanPct: 25,
   hazardPct: 15,
   // كعب الشيك ينزل قبل الراتب بيومين (أكّده المالك)
@@ -548,8 +559,10 @@ export function estimatePay(s: PeriodSummary, settings: PaySettings, rulesIn?: P
   const basic = settings.basicSalary && settings.basicSalary > 0 ? settings.basicSalary : 0;
   const periodFrac = s.periodDays ? s.periodDaysSoFar / s.periodDays : 0;
   const base = (alloc: number, otPay: number, frac: number) => {
-    // الأجر الخاضع = البيسك × معامل 7/6 (كعوب الشركة)، ويضاف إليه ما يختاره المستخدم من الأساس
-    let b = basic * frac * (rules.insurableFactor > 0 ? rules.insurableFactor : 1);
+    // الأجر الخاضع = البيسك × 14/12 لساكن سكن الشركة أو 15/12 لغيره (دليل الموارد ص67؛ طابق كعوب المالك)، ويضاف إليه ما يختاره المستخدم من الأساس
+    const months = settings.livesInHousing ? rules.insurableMonthsOn : rules.insurableMonthsOff;
+    let b = basic * frac * (months > 0 ? months / 12 : 1);
+    if (rules.insurableCap > 0) b = Math.min(b, rules.insurableCap * frac);
     if (settings.deductionBase !== 'basic') b += alloc;
     if (settings.deductionBase === 'basic_allow_ot') b += otPay;
     return b;
@@ -562,7 +575,7 @@ export function estimatePay(s: PeriodSummary, settings: PaySettings, rulesIn?: P
   const sanedTot = r2((base(alTot, otTot, 1) * sP) / 100);
   const gosiSo = r2((base(alSoFar, otSo, periodFrac) * gP) / 100);
   const gosiTot = r2((base(alTot, otTot, 1) * gP) / 100);
-  const loan = settings.homeLoan && basic > 0 ? r2((basic * rules.homeLoanPct) / 100) : 0;
+  const loan = settings.homeLoan && basic > 0 ? loanInstallmentFor(r2((basic * rules.homeLoanPct) / 100), settings.homeLoanBalance, s.period.to) : 0;
   const sav = settings.savings && settings.savings > 0 ? settings.savings : 0;
 
   const earned = sSo != null && ot != null ? r2(sSo - shortDed + ot + (sevSo ?? 0) + alSoFar) : null;

@@ -66,6 +66,7 @@ interface Gathering {
   expires_at: string | null;
   max_players: number;
   is_full: boolean;
+  shift_group?: string | null;
 }
 
 interface Registration {

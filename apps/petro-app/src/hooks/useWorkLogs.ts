@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import {
-  WorkLogMap, DEFAULT_OVERTIME_HOURS, clampHours, withOvertime, withoutOvertime, withShortfall, withoutShortfall,
+  WorkLogMap, DEFAULT_OVERTIME_HOURS, clampHours, withOvertime, withoutOvertime, withShortfall, withoutShortfall, withDetails, DetailKey,
 } from '@/utils/workLogs';
 
 const LOGS_KEY = 'work-logs-v1';
@@ -42,11 +42,15 @@ export function useWorkLogs() {
   const setShortfall = useCallback((key: string, hours: number) => { persist(withShortfall(logsRef.current, key, hours)); }, []);
   const clearShortfall = useCallback((key: string) => { persist(withoutShortfall(logsRef.current, key)); }, []);
 
+  const setDetails = useCallback((key: string, patch: Partial<Record<DetailKey, string>>) => { persist(withDetails(logsRef.current, key, patch)); }, []);
+  /** استبدال كامل بعد استعادة مدموجة (الدمج يتم خارجاً) */
+  const replaceLogs = useCallback((next: WorkLogMap) => { persist(next); }, []);
+
   const setDefaultHours = useCallback((h: number) => {
     const v = clampHours(h);
     setDefaultHoursState(v);
     localStorage.setItem(DEFAULT_HOURS_KEY, JSON.stringify(v));
   }, []);
 
-  return { logs, setOvertime, clearOvertime, setShortfall, clearShortfall, defaultHours, setDefaultHours };
+  return { logs, setOvertime, clearOvertime, setShortfall, clearShortfall, setDetails, replaceLogs, defaultHours, setDefaultHours };
 }

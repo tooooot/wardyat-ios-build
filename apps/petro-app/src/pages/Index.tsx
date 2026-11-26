@@ -86,7 +86,7 @@ const Index = () => {
   const { rules: payRules, save: savePayRules } = usePayRules();
   const payrollEntries = useMemo(() => withDerivedStub(payrollRaw, payRules.stubDaysBefore), [payrollRaw, payRules.stubDaysBefore]);
   useScheduleSync(config, selectedGroup, paySettings.livesInHousing, paySettings.hoursSystem);
-  const { logs: workLogs, setOvertime, clearOvertime, setShortfall, clearShortfall, defaultHours, setDefaultHours } = useWorkLogs();
+  const { logs: workLogs, setOvertime, clearOvertime, setShortfall, clearShortfall, setDetails, replaceLogs, defaultHours, setDefaultHours } = useWorkLogs();
 
   // تذكير الأوفرتايم: يُعاد جدولته عند تغيّر الجدول أو السجلات أو الإعدادات، وعند فتح التطبيق
   useEffect(() => {
@@ -459,6 +459,8 @@ const Index = () => {
                 onDefaultOvertimeHoursChange={setDefaultHours}
                 onHoursSystemChange={(h) => updatePaySettings({ hoursSystem: h })}
                 reminder={reminder}
+                workLogs={workLogs}
+                onRestoreWorkLogs={replaceLogs}
                 onReminderChange={updateReminder}
                 hijriPrimary={hijriPrimary}
                 onHijriPrimaryChange={setHijriPrimary}
@@ -515,6 +517,8 @@ const Index = () => {
         }}
         onSetOvertime={(h) => selectedDate && setOvertime(dateKey(selectedDate), h)}
         onClearOvertime={() => selectedDate && clearOvertime(dateKey(selectedDate))}
+        overtimeDetails={selectedDate ? workLogs[dateKey(selectedDate)] ?? null : null}
+        onSetDetails={(p) => selectedDate && setDetails(dateKey(selectedDate), p)}
         dayTypes={paySettings.dayTypes}
         overtimeKindId={selectedDate ? workLogs[dateKey(selectedDate)]?.kindId ?? null : null}
         onSetOvertimeKind={(k) => {

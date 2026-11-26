@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { loanPayoff } from '@/utils/homeLoan';
+import { buildCompanyStub } from '@/utils/companyStub';
 import { format, parseISO, differenceInCalendarDays } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { Plus, Trash2, Wallet, Clock, Sparkles, Car, Home, ShieldAlert, Briefcase, Landmark, PiggyBank, UserX, MinusCircle, CalendarCheck, ShieldCheck, ReceiptText, LucideIcon } from 'lucide-react';
@@ -250,7 +252,40 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
             <QuickStat icon={Sparkles} label="اليوم السابع" value={n(s.seventhDays)} sub={s.futureBonusWeighted > 0 ? `متوقع بعدها ${n(upcomingSeventh)}` : 'يوم'} tone="accent" />
           </div>
 
-          <div data-testid="stub-lines" className="space-y-3">
+          <div data-testid="stub-style-toggle" className="flex gap-1 rounded-xl border border-border bg-card p-1 text-xs font-bold">
+            {([['app', 'عرض التطبيق'], ['company', 'مطابق لكعب الشركة']] as const).map(([id, label]) => (
+              <button key={id} type="button" data-testid={`stub-style-${id}`} onClick={() => onUpdateSettings({ stubStyle: id })}
+                className={`flex-1 rounded-lg px-3 py-2 ${(settings.stubStyle ?? 'app') === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>{label}</button>
+            ))}
+          </div>
+
+          {settings.stubStyle === 'company' && (() => {
+            const cs = buildCompanyStub(s, est, settings);
+            const f = (x: number) => x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const rows = Math.max(cs.comp.length, cs.ded.length);
+            return (
+              <div data-testid="company-stub" dir="ltr" className="rounded-2xl border border-border bg-card p-4 text-[12px] leading-6">
+                <div className="text-center font-bold">Earnings and Deductions Statement</div>
+                <div className="mb-2 text-center text-muted-foreground">Period Ending : {cs.periodEnding} (estimate)</div>
+                <div className="mb-2 flex justify-between"><span>Paid Hours</span><b>{f(cs.paidHours)}</b></div>
+                {cs.premiumHours > 0 && <div className="mb-2 flex justify-between"><span>Premium Hours</span><b>{f(cs.premiumHours)}</b></div>}
+                <div className="grid grid-cols-2 gap-x-4 border-t border-border pt-2 font-bold"><span>COMPENSATIONS</span><span>DEDUCTIONS</span></div>
+                {Array.from({ length: rows }, (_, i) => (
+                  <div key={i} className="grid grid-cols-2 gap-x-4">
+                    <span className="flex justify-between">{cs.comp[i] ? <><span>{cs.comp[i].label}</span><span>{f(cs.comp[i].amount)}</span></> : null}</span>
+                    <span className="flex justify-between">{cs.ded[i] ? <><span>{cs.ded[i].label}</span><span>{f(cs.ded[i].amount)}</span></> : null}</span>
+                  </div>
+                ))}
+                <div className="mt-2 grid grid-cols-2 gap-x-4 border-t border-border pt-2 font-bold">
+                  <span className="flex justify-between"><span>Total Compensations</span><span>{f(cs.totalComp)}</span></span>
+                  <span className="flex justify-between"><span>Total Deductions</span><span>{f(cs.totalDed)}</span></span>
+                </div>
+                <div className="mt-1 flex justify-between border-t border-border pt-2 text-sm font-extrabold"><span>Net Pay</span><span>{f(cs.net)}</span></div>
+              </div>
+            );
+          })()}
+
+          <div data-testid="stub-lines" className={`space-y-3 ${settings.stubStyle === 'company' ? 'hidden' : ''}`}>
             <Section tone="in" title="الدخل" total={money(incSo)}>
               <ExplainRow tone="in" icon={Wallet} title={settings.basicSalary ? 'الراتب الأساسي (البيسك)' : 'ساعات الدوام (ستريت أور)'}
                 subtitle={settings.basicSalary ? 'ثابت كل فترة' : `${n(s.regularHoursSoFar)} ساعة`}
@@ -640,6 +675,23 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                 <Toggle label="ساند" checked={rawSettings.deductSaned} onChange={(v) => onUpdateSettings({ deductSaned: v })} testid="deduct-saned" />
                 <Toggle label="التأمينات" checked={rawSettings.deductGosi} onChange={(v) => onUpdateSettings({ deductGosi: v })} testid="deduct-gosi" />
                 <Toggle label="هوم لون" checked={rawSettings.homeLoan} onChange={(v) => onUpdateSettings({ homeLoan: v })} testid="deduct-loan" />
+                {rawSettings.homeLoan && (() => {
+                  const bal = rawSettings.homeLoanBalance;
+                  const usual = rawSettings.basicSalary ? Math.round(rawSettings.basicSalary * rulesProp.homeLoanPct) / 100 : 0;
+                  const po = loanPayoff(usual, bal);
+                  return (
+                    <div data-testid="loan-balance" className="rounded-lg bg-muted/40 p-2 space-y-2">
+                      <div className="text-[11px] text-muted-foreground">لإيقاف الخصم عند السداد: أدخل «HOP Balance» وتاريخه (as of) من آخر كعب لك.</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="الرصيد" data-testid="loan-amount"
+                          value={bal?.amount ?? ''} onChange={(e) => onUpdateSettings({ homeLoanBalance: e.target.value === '' ? null : { amount: Number(e.target.value), asOf: bal?.asOf ?? '' } })} />
+                        <Input type="date" data-testid="loan-asof" value={bal?.asOf ?? ''}
+                          onChange={(e) => onUpdateSettings({ homeLoanBalance: bal ? { ...bal, asOf: e.target.value } : { amount: 0, asOf: e.target.value } })} />
+                      </div>
+                      {po && <div data-testid="loan-payoff" className="text-[11px]">آخر خصم متوقع: <b>{po.lastMonth}</b> ({po.count} أقساط، الأخير {po.lastAmount} ريال)</div>}
+                    </div>
+                  );
+                })()}
               </div>
               <div>
                 <div className="text-sm font-semibold mb-1">كيف تُوزَّع البدلات على أيام الفترة؟</div>

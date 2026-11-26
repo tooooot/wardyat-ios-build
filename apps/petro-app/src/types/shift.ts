@@ -44,7 +44,9 @@ export interface CalendarEvent {
   id: string;
   title: string;
   date: string;
-  type: 'holiday' | 'occasion' | 'vacation' | 'salary';
+  type: 'holiday' | 'occasion' | 'vacation' | 'salary' | 'school' | 'religious' | 'national' | 'citizen_account';
+  /** نهاية فترة متعددة الأيام (اختياري) */
+  endDate?: string;
   description?: string;
 }
 

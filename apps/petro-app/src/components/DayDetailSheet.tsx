@@ -13,7 +13,7 @@ import { getHijriFullDate } from '@/utils/hijriConverter';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { eventMeta, classifyEvent } from '@/utils/eventColors';
-import { clampHours } from '@/utils/workLogs';
+import { clampHours, WorkLog, DetailKey } from '@/utils/workLogs';
 import { DayType, HOURS_12_AVAILABLE } from '@/utils/payPeriod';
 
 interface Props {
@@ -37,6 +37,8 @@ interface Props {
   dayTypes?: DayType[];
   overtimeKindId?: string | null;
   onSetOvertimeKind?: (kindId: string | null) => void;
+  overtimeDetails?: WorkLog | null;
+  onSetDetails?: (patch: Partial<Record<DetailKey, string>>) => void;
   /** تعديل وردية هذا اليوم (تبديل/تغطية) وساعاتها 8 أو 12 */
   shiftOverride?: ShiftOverride | null;
   onSetShiftOverride?: (o: ShiftOverride | null) => void;
@@ -49,7 +51,7 @@ const shiftLabel: Record<ShiftType, { name: string; emoji: string; color: string
   off:       { name: 'راحة',          emoji: '🛋️', color: 'text-gray-500' },
 };
 
-export const DayDetailSheet = ({ open, onClose, date, shiftType, events, overtimeHours = null, defaultOvertimeHours = 4, leaveCode = null, onSetLeave, onSetOvertime, onClearOvertime, shortHours = null, onSetShortfall, onClearShortfall, dayTypes = [], overtimeKindId = null, onSetOvertimeKind, shiftOverride = null, onSetShiftOverride }: Props) => {
+export const DayDetailSheet = ({ open, onClose, date, shiftType, events, overtimeHours = null, defaultOvertimeHours = 4, leaveCode = null, onSetLeave, onSetOvertime, onClearOvertime, shortHours = null, onSetShortfall, onClearShortfall, dayTypes = [], overtimeKindId = null, onSetOvertimeKind, overtimeDetails = null, onSetDetails, shiftOverride = null, onSetShiftOverride }: Props) => {
   const { i18n } = useTranslation();
   const [changing, setChanging] = useState(false);
   const [ovHours, setOvHours] = useState<8 | 12>(8);
@@ -172,6 +174,28 @@ export const DayDetailSheet = ({ open, onClose, date, shiftType, events, overtim
                       <option key={t.id} value={t.id}>{t.name} (×{t.multiplier})</option>
                     ))}
                   </select>
+                )}
+                {onSetDetails && (
+                  <details key={overtimeDetails?.date} className="mt-3 text-sm" data-testid="overtime-details">
+                    <summary className="cursor-pointer font-semibold text-primary">تفاصيل اختيارية (تقوّي السجل كدليل)</summary>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <select aria-label="الوردية" defaultValue={overtimeDetails?.shift ?? ''} onChange={(e) => onSetDetails({ shift: e.target.value })} className="col-span-2 rounded-lg border border-border bg-card px-3 py-2">
+                        <option value="">الوردية: غير محددة</option>
+                        <option value="صباحية">صباحية</option>
+                        <option value="عصر">عصر</option>
+                        <option value="ليلية">ليلية</option>
+                        <option value="نهارية">نهارية (يوم عمل)</option>
+                      </select>
+                      <label className="text-xs">دخول
+                        <input type="time" defaultValue={overtimeDetails?.inTime ?? ''} onBlur={(e) => onSetDetails({ inTime: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-2 text-sm" />
+                      </label>
+                      <label className="text-xs">خروج
+                        <input type="time" defaultValue={overtimeDetails?.outTime ?? ''} onBlur={(e) => onSetDetails({ outTime: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-2 text-sm" />
+                      </label>
+                      <input aria-label="المعتمِد" placeholder="من كلّفك/اعتمد (اسم)" maxLength={60} defaultValue={overtimeDetails?.approver ?? ''} onBlur={(e) => onSetDetails({ approver: e.target.value })} className="col-span-2 rounded-lg border border-border bg-card px-3 py-2" />
+                      <input aria-label="السبب" placeholder="سبب الأوفرتايم (مثال: تغطية غياب)" maxLength={100} defaultValue={overtimeDetails?.reason ?? ''} onBlur={(e) => onSetDetails({ reason: e.target.value })} className="col-span-2 rounded-lg border border-border bg-card px-3 py-2" />
+                    </div>
+                  </details>
                 )}
                 <button
                   data-testid="overtime-save"
