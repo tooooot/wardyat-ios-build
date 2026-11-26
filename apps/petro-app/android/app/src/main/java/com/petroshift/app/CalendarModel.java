@@ -16,6 +16,7 @@ public final class CalendarModel {
     public static final int MIN_OFFSET = -12, MAX_OFFSET = 12;
     static final String[] MONTHS = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
     static final String[] HIJRI_MONTHS = {"محرم", "صفر", "ربيع الأول", "ربيع الثاني", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"};
+    static final String[] DAYNAMES = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
     public static final String[] WEEKDAYS = {"أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"};
 
     public static final class Cell {
@@ -36,6 +37,8 @@ public final class CalendarModel {
         public String title = "";
         /** سطر التاريخ: الشهر الحالي «٦ رجب ١٤٤٠ هـ الموافق ٥ نوفمبر ٢٠٢٦»، وغيره «رجب – شعبان ١٤٤٠ هـ» */
         public String dateLine = "";
+        /** صندوق «اليوم»: هجري وميلادي كبيران (فارغة إن لم تصل بيانات هجرية) */
+        public String hDay = "", hMonthYear = "", gDay = "", gMonthYear = "", weekday = "";
         public Cell[] cells = new Cell[CELLS];
         public boolean hasData;
         public boolean canPrev, canNext;
@@ -74,7 +77,7 @@ public final class CalendarModel {
     }
 
     static String fmtHours(double h) {
-        return WidgetModel.arabicDigits(h == Math.rint(h) ? String.valueOf((int) h) : String.valueOf(h));
+        return WidgetModel.num(h == Math.rint(h) ? String.valueOf((int) h) : String.valueOf(h));
     }
 
     static boolean validH(Rec r) { return r != null && r.hd >= 1 && r.hd <= 30 && r.hm >= 1 && r.hm <= 12 && r.hy > 1000; }
@@ -98,7 +101,7 @@ public final class CalendarModel {
         int month = first.get(Calendar.MONTH), year = first.get(Calendar.YEAR);
 
         State s = new State();
-        s.title = MONTHS[month] + " " + WidgetModel.arabicDigits(year);
+        s.title = MONTHS[month] + " " + WidgetModel.num(year);
         s.canPrev = offset > MIN_OFFSET;
         s.canNext = offset < MAX_OFFSET;
 
@@ -110,12 +113,12 @@ public final class CalendarModel {
             c.inMonth = d.get(Calendar.MONTH) == month;
             String k = key(d);
             if (c.inMonth) {
-                c.text = WidgetModel.arabicDigits(d.get(Calendar.DAY_OF_MONTH));
+                c.text = WidgetModel.num(d.get(Calendar.DAY_OF_MONTH));
                 Rec ty = map.get(k);
                 c.key = k;
                 if (ty != null) {
                     c.type = ty.type; s.hasData = true;
-                    if (validH(ty)) c.hijri = WidgetModel.arabicDigits(ty.hd);
+                    if (validH(ty)) c.hijri = WidgetModel.num(ty.hd);
                     if (ty.ot > 0) c.ot = fmtHours(ty.ot);
                     if (ty.sh > 0) c.sh = fmtHours(ty.sh);
                     c.vac = ty.vac;
@@ -128,27 +131,27 @@ public final class CalendarModel {
             s.cells[i] = c;
             d.add(Calendar.DAY_OF_MONTH, 1);
         }
-        s.dateLine = dateLine(map, tk, first, offset, month, year);
+        s.dateLine = dateLine(map, first);
+        Rec tr = map.get(tk);
+        s.gDay = WidgetModel.num(today.get(Calendar.DAY_OF_MONTH));
+        s.gMonthYear = MONTHS[today.get(Calendar.MONTH)] + " " + WidgetModel.num(today.get(Calendar.YEAR));
+        s.weekday = DAYNAMES[today.get(Calendar.DAY_OF_WEEK) - 1];
+        if (validH(tr)) {
+            s.hDay = WidgetModel.num(tr.hd);
+            s.hMonthYear = HIJRI_MONTHS[tr.hm - 1] + " " + WidgetModel.num(tr.hy) + " هـ";
+        }
         return s;
     }
 
-    private static String dateLine(Map<String, Rec> map, String todayKey, Calendar first, int offset, int month, int year) {
-        if (offset == 0) {
-            Rec t = map.get(todayKey);
-            if (validH(t)) {
-                String[] p = todayKey.split("-");
-                return WidgetModel.arabicDigits(t.hd) + " " + HIJRI_MONTHS[t.hm - 1] + " " + WidgetModel.arabicDigits(t.hy) + " هـ الموافق "
-                    + WidgetModel.arabicDigits(Integer.parseInt(p[2])) + " " + MONTHS[Integer.parseInt(p[1]) - 1] + " " + WidgetModel.arabicDigits(Integer.parseInt(p[0]));
-            }
-            return "";
-        }
+    /** الأشهر الهجرية التي يغطيها الشهر المعروض: «جمادى الآخرة – رجب 1448 هـ» (تحت اسم الشهر كما في التطبيق) */
+    private static String dateLine(Map<String, Rec> map, Calendar first) {
         Calendar last = (Calendar) first.clone();
         last.set(Calendar.DAY_OF_MONTH, last.getActualMaximum(Calendar.DAY_OF_MONTH));
         Rec a = map.get(key(first)), z = map.get(key(last));
         if (!validH(a) || !validH(z)) return "";
-        if (a.hm == z.hm && a.hy == z.hy) return HIJRI_MONTHS[a.hm - 1] + " " + WidgetModel.arabicDigits(a.hy) + " هـ";
-        if (a.hy == z.hy) return HIJRI_MONTHS[a.hm - 1] + " – " + HIJRI_MONTHS[z.hm - 1] + " " + WidgetModel.arabicDigits(a.hy) + " هـ";
-        return HIJRI_MONTHS[a.hm - 1] + " " + WidgetModel.arabicDigits(a.hy) + " – " + HIJRI_MONTHS[z.hm - 1] + " " + WidgetModel.arabicDigits(z.hy) + " هـ";
+        if (a.hm == z.hm && a.hy == z.hy) return HIJRI_MONTHS[a.hm - 1] + " " + WidgetModel.num(a.hy) + " هـ";
+        if (a.hy == z.hy) return HIJRI_MONTHS[a.hm - 1] + " – " + HIJRI_MONTHS[z.hm - 1] + " " + WidgetModel.num(a.hy) + " هـ";
+        return HIJRI_MONTHS[a.hm - 1] + " " + WidgetModel.num(a.hy) + " – " + HIJRI_MONTHS[z.hm - 1] + " " + WidgetModel.num(z.hy) + " هـ";
     }
 
     private CalendarModel() {}

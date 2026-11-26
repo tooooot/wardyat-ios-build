@@ -20,11 +20,11 @@ public class CalendarModelTest {
 
     @Test public void monthLayoutSundayFirst() {
         CalendarModel.State s = CalendarModel.render(data(), "2026-10-11", 0);
-        assertEquals("أكتوبر ٢٠٢٦", s.title);
+        assertEquals("أكتوبر 2026", s.title);
         // 1 أكتوبر 2026 خميس → الخانة 4 (الأحد=0)
         assertFalse(s.cells[3].inMonth);
         assertTrue(s.cells[4].inMonth);
-        assertEquals("١", s.cells[4].text);
+        assertEquals("1", s.cells[4].text);
         int inMonth = 0; for (CalendarModel.Cell c : s.cells) if (c.inMonth) inMonth++;
         assertEquals(31, inMonth);
         assertTrue(s.hasData);
@@ -33,7 +33,7 @@ public class CalendarModelTest {
     @Test public void todayAndStates() {
         CalendarModel.State s = CalendarModel.render(data(), "2026-10-11", 0);
         CalendarModel.Cell today = s.cells[4 + 10];
-        assertEquals("١١", today.text);
+        assertEquals("11", today.text);
         assertTrue(today.today);
         assertEquals(CalendarModel.NOW, today.state);
         assertEquals(CalendarModel.PAST, s.cells[4].state);
@@ -41,17 +41,17 @@ public class CalendarModelTest {
     }
 
     @Test public void navigationClampedAndTitles() {
-        assertEquals("سبتمبر ٢٠٢٦", CalendarModel.render(data(), "2026-10-11", -1).title);
-        assertEquals("نوفمبر ٢٠٢٦", CalendarModel.render(data(), "2026-10-11", 1).title);
+        assertEquals("سبتمبر 2026", CalendarModel.render(data(), "2026-10-11", -1).title);
+        assertEquals("نوفمبر 2026", CalendarModel.render(data(), "2026-10-11", 1).title);
         // التصفح سنة للخلف وسنة للأمام ثم يتوقف
-        assertEquals("أكتوبر ٢٠٢٥", CalendarModel.render(data(), "2026-10-11", -12).title);
+        assertEquals("أكتوبر 2025", CalendarModel.render(data(), "2026-10-11", -12).title);
         assertEquals(CalendarModel.render(data(), "2026-10-11", -12).title, CalendarModel.render(data(), "2026-10-11", -40).title);
-        assertEquals("أكتوبر ٢٠٢٧", CalendarModel.render(data(), "2026-10-11", 12).title);
+        assertEquals("أكتوبر 2027", CalendarModel.render(data(), "2026-10-11", 12).title);
         assertFalse(CalendarModel.render(data(), "2026-10-11", -12).canPrev);
         assertFalse(CalendarModel.render(data(), "2026-10-11", 12).canNext);
         assertTrue(CalendarModel.render(data(), "2026-10-11", 0).canNext);
         // يناير: السنة تنتقل
-        assertEquals("يناير ٢٠٢٧", CalendarModel.render(data(), "2026-12-20", 1).title);
+        assertEquals("يناير 2027", CalendarModel.render(data(), "2026-12-20", 1).title);
     }
 
     @Test public void missingDataIsSafe() {
@@ -66,13 +66,20 @@ public class CalendarModelTest {
     @Test public void hijriDateLineAndCellDay() {
         String d = "c1;2026-10-11,a,6,7,1440;2026-10-12,a,7,7,1440;2026-10-31,o,26,8,1440;2026-10-01,m,29,6,1440;";
         CalendarModel.State s = CalendarModel.render(d, "2026-10-11", 0);
-        assertEquals("٦ رجب ١٤٤٠ هـ الموافق ١١ أكتوبر ٢٠٢٦", s.dateLine);
-        assertEquals("٢٩", s.cells[4].hijri);       // 1 أكتوبر
+        assertEquals("جمادى الآخرة – شعبان 1440 هـ", s.dateLine);
+        assertEquals("6", s.hDay);
+        assertEquals("رجب 1440 هـ", s.hMonthYear);
+        assertEquals("11", s.gDay);
+        assertEquals("أكتوبر 2026", s.gMonthYear);
+        assertEquals("الأحد", s.weekday);
+        assertEquals("29", s.cells[4].hijri);       // 1 أكتوبر
         assertEquals("", s.cells[5].hijri);          // 2 أكتوبر بلا بيانات هجرية
         CalendarModel.State n = CalendarModel.render(d, "2026-10-11", 1);
         assertEquals("", n.dateLine);                // لا بيانات هجرية لأول/آخر نوفمبر
+        assertEquals("6", n.hDay);                   // صندوق اليوم دائماً لليوم الحالي مهما تصفحتَ
         CalendarModel.State old = CalendarModel.render("c1;2026-10-11,a;", "2026-10-11", 0);
         assertEquals("", old.dateLine);              // صيغة قديمة بلا هجري تبقى صالحة
+        assertEquals("", old.hDay);
     }
 
     @Test public void extrasParsedFromNineFieldRecords() {
@@ -80,8 +87,8 @@ public class CalendarModelTest {
         CalendarModel.State s = CalendarModel.render(d, "2026-10-11", 0);
         CalendarModel.Cell c = s.cells[14]; // 11 أكتوبر 2026: 1 أكتوبر خميس (الخانة 4) فاليوم 11 الخانة 14
         assertEquals("2026-10-11", c.key);
-        assertEquals("٤", c.ot);
-        assertEquals("١", c.sh);
+        assertEquals("4", c.ot);
+        assertEquals("1", c.sh);
         assertTrue(c.vac);
         assertEquals(2, c.strips.length);
         assertEquals(0xFF10B981, c.strips[0]);

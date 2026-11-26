@@ -57,7 +57,7 @@ public class WidgetRenderTest {
         assertTrue(text(v, R.id.w_progress).startsWith("اليوم"));
         assertTrue(text(v, R.id.w_remaining).startsWith("باقي"));
         assertEquals(View.VISIBLE, v.findViewById(R.id.wc0).getVisibility());
-        assertEquals("١", text(v, R.id.wc0));
+        assertEquals("1", text(v, R.id.wc0));
         assertNotNull(v.findViewById(R.id.w_logo));
     }
 
@@ -87,7 +87,7 @@ public class WidgetRenderTest {
             if (d != null && d.length() > 0) days++;
         }
         assertTrue(days >= 28 && days <= 31);
-        assertEquals("ص صباح", text(v, R.id.lg0));
+        assertEquals("ص دوام صبح", text(v, R.id.lg0));
     }
 
     @Test public void calendarNavigationChangesMonth() {

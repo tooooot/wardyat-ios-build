@@ -6,7 +6,7 @@
     <string name="custom_url_scheme">net.wardyat.petro</string>
     <string name="widget_description">ورديتك واليوم الحالي والأيام المتبقية منها</string>
     <string name="widget_strip_description">شريط الوردية: اليوم الحالي والمتبقي في سطر واحد</string>
-    <string name="widget_calendar_description">تقويم الشهر كاملاً بألوان ورديتك</string>
+    <string name="widget_calendar_description">تقويم كبير: التاريخ الهجري والميلادي، الراتب وكعب الشيك، وشهرك بألوان ورديتك</string>
     <string name="widget_name_shift">ورديتي</string>
     <string name="widget_name_strip">ورديتي (شريط)</string>
     <string name="widget_name_calendar">تقويم الورديات</string>

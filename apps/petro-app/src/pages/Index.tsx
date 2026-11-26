@@ -125,7 +125,7 @@ const Index = () => {
   }, [events, visibleHolidays, holidayEvents, paySettings.holidays]);
 
   // ويدجت التقويم: يطابق تقويم التطبيق (أحداث، إجازة، عمل إضافي/ناقص)؛ يُعاد الإرسال عند تغيّر أي منها
-  useEffect(() => { void syncShiftWidget(selectedGroup, config, { events: allEvents, workLogs }); }, [selectedGroup, config, allEvents, workLogs]);
+  useEffect(() => { void syncShiftWidget(selectedGroup, config, { events: allEvents, workLogs, payroll: payrollEntries, salaryDay: config.salaryDay }); }, [selectedGroup, config, allEvents, workLogs, payrollEntries]);
   // الضغط على يوم في الويدجت يفتح ورقة اليوم نفسها
   useEffect(() => onWidgetDay((key) => {
     setActiveTab('home');

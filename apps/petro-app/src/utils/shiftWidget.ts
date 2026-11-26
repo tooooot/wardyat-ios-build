@@ -5,6 +5,8 @@ import { ShiftConfig, ShiftGroup, ShiftType } from '@/types/shift';
 import { getShiftRun } from '@/utils/shiftCalculator';
 import { toHijri } from '@/utils/hijriConverter';
 import type { CalendarEvent } from '@/types/shift';
+import type { PayrollEntry } from '@/utils/payrollCalendar';
+import { getDaysUntilSalary } from '@/utils/shiftCalculator';
 import type { WorkLogMap } from '@/utils/workLogs';
 import { COLOR_META, distinctKinds } from '@/utils/eventColors';
 
@@ -30,7 +32,16 @@ export function buildWidgetData(
   return 'v1;' + recs.join(';');
 }
 
-export interface WidgetCalendarExtras { events?: CalendarEvent[]; workLogs?: WorkLogMap }
+export interface WidgetCalendarExtras { events?: CalendarEvent[]; workLogs?: WorkLogMap; payroll?: PayrollEntry[]; salaryDay?: number }
+
+/** "t1;s=yyyy-MM-dd,...;k=yyyy-MM-dd,..." — مواعيد الراتب (s) وكعب الشيك (k) القادمة؛ الويدجت يحسب الأيام المتبقية بنفسه كل يوم */
+export function buildTopData(payroll: PayrollEntry[] = [], salaryDay = 27, today: Date = new Date()): string {
+  const t = format(today, 'yyyy-MM-dd');
+  const pick = (get: (e: PayrollEntry) => string | null) => payroll.map(get).filter((d): d is string => !!d && d >= t).sort().slice(0, 6);
+  const sal = pick((e) => e.salaryDate);
+  if (!sal.length) sal.push(format(addDays(today, getDaysUntilSalary(salaryDay)), 'yyyy-MM-dd'));
+  return `t1;s=${sal.join(',')};k=${pick((e) => e.stubDate).join(',')}`;
+}
 
 /**
  * "c1;yyyy-MM-dd,type,hd,hm,hy,ot,sh,vac,strips;..." — سنة للخلف وسنة للأمام؛ يطابق CalendarModel.java.
@@ -85,7 +96,7 @@ export function getWidgetTheme(): WidgetThemeId {
 interface ShiftWidgetPlugin {
   takePendingDay(): Promise<{ day?: string }>;
   addListener(ev: 'widgetDay', cb: (d: { day: string }) => void): Promise<{ remove: () => Promise<void> }>;
-  update(opts: { data: string; cal?: string; theme?: string }): Promise<void>;
+  update(opts: { data: string; cal?: string; theme?: string; top?: string }): Promise<void>;
   setTheme(opts: { theme: string }): Promise<void>;
 }
 const ShiftWidget = registerPlugin<ShiftWidgetPlugin>('ShiftWidget');
@@ -101,10 +112,11 @@ export async function syncShiftWidget(group: ShiftGroup, config: ShiftConfig, ex
     const data = buildWidgetData(now, group, config);
     const cal = buildCalendarData(now, group, config, extras);
     const theme = getWidgetTheme();
-    const sig = `${format(now, 'yyyy-MM-dd')}|${theme}|${data}|${cal}`;
+    const top = buildTopData(extras.payroll, extras.salaryDay, now);
+    const sig = `${format(now, 'yyyy-MM-dd')}|${theme}|${data}|${cal}|${top}`;
     if (sig === lastSig) return;
     lastSig = sig;
-    await ShiftWidget.update({ data, cal, theme });
+    await ShiftWidget.update({ data, cal, theme, top });
   } catch {
     /* الأداة اختياري */
   }

@@ -23,6 +23,8 @@ public class ShiftWidgetPlugin extends Plugin {
         Context ctx = getContext();
         android.content.SharedPreferences.Editor e = WidgetCommon.prefs(ctx).edit().putString(WidgetCommon.KEY_DATA, data);
         if (cal != null) e.putString(WidgetCommon.KEY_CAL, cal);
+        String top = call.getString("top");
+        if (top != null && top.startsWith("t1;") && top.length() <= 4000) e.putString(WidgetCommon.KEY_TOP, top);
         String theme = call.getString("theme");
         if (theme != null) e.putString(WidgetCommon.KEY_THEME, WidgetTheme.byId(theme).id);
         e.apply();

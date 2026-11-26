@@ -54,24 +54,17 @@ public final class WidgetModel {
         }
     }
 
-    public static String arabicDigits(String t) {
-        StringBuilder sb = new StringBuilder();
-        for (char c : t.toCharArray()) sb.append(c >= '0' && c <= '9' ? (char) ('٠' + (c - '0')) : (c == '.' ? '٫' : c));
-        return sb.toString();
-    }
+    /** أرقام غربية (1 2 3) كما في التطبيق، لا هندية */
+    public static String num(String t) { return t; }
 
-    public static String arabicDigits(int n) {
-        StringBuilder sb = new StringBuilder();
-        for (char c : String.valueOf(n).toCharArray()) sb.append((char) ('٠' + (c - '0')));
-        return sb.toString();
-    }
+    public static String num(int n) { return String.valueOf(n); }
 
     /** عدد الأيام بصيغته الصحيحة: يوم واحد / يومان / ٣ أيام / ١١ يوماً */
     public static String days(int n) {
         if (n == 1) return "يوم واحد";
         if (n == 2) return "يومان";
-        if (n >= 3 && n <= 10) return arabicDigits(n) + " أيام";
-        return arabicDigits(n) + " يوماً";
+        if (n >= 3 && n <= 10) return num(n) + " أيام";
+        return num(n) + " يوماً";
     }
 
     public static State render(String data, String todayKey) {
@@ -80,7 +73,7 @@ public final class WidgetModel {
         if (e == null) { s.stale = true; s.title = "افتح التطبيق لتحديث الجدول"; return s; }
         s.type = e.type;
         s.title = label(e.type);
-        s.progress = "اليوم " + arabicDigits(e.day) + " من " + arabicDigits(e.len);
+        s.progress = "اليوم " + num(e.day) + " من " + num(e.len);
         int rem = e.len - e.day;
         s.remaining = rem == 0 ? "آخر يوم في هذه الفترة" : "باقي " + days(rem);
         s.next = "بعدها: " + label(e.nextType) + " " + days(e.nextLen);
@@ -90,7 +83,7 @@ public final class WidgetModel {
         s.cellCount = count;
         for (int i = 0; i < count; i++) {
             int abs = start + i; // 0-based داخل الكتلة
-            s.cellText[i] = arabicDigits(abs + 1);
+            s.cellText[i] = num(abs + 1);
             s.cellState[i] = abs < e.day - 1 ? PAST : (abs == e.day - 1 ? NOW : FUTURE);
         }
         return s;

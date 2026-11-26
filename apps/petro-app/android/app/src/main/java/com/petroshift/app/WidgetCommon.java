@@ -24,6 +24,7 @@ final class WidgetCommon {
     static final String KEY_DATA = "data";
     static final String KEY_CAL = "cal";
     static final String KEY_THEME = "theme";
+    static final String KEY_TOP = "top";
     static final String KEY_OFFSET = "cal_offset";
     static final String ACTION_MIDNIGHT = "com.petroshift.app.WIDGET_MIDNIGHT";
 
@@ -60,78 +61,35 @@ final class WidgetCommon {
         WidgetModel.State s = WidgetModel.render(sp.getString(KEY_DATA, null), todayKey());
         RemoteViews v = new RemoteViews(ctx.getPackageName(), layout);
         v.setInt(R.id.widget_root, "setBackgroundResource", th.bgRes);
+        // شريط الشهر الأخضر كما في التطبيق: الشهر الميلادي ثم الأشهر الهجرية تحته
         v.setTextViewText(R.id.w_title, s.title);
-        v.setTextColor(R.id.w_title, th.primary);
-        v.setTextViewText(R.id.w_remaining, s.remaining);
-        v.setTextColor(R.id.w_remaining, full ? th.primary : th.secondary);
-        if (full) {
-            v.setTextViewText(R.id.w_progress, s.progress);
-            v.setTextColor(R.id.w_progress, th.secondary);
-            v.setTextViewText(R.id.w_next, s.next);
-            v.setTextColor(R.id.w_next, th.secondary);
-        }
-        v.setViewVisibility(R.id.w_cells, s.stale ? View.GONE : View.VISIBLE);
-        int ti = typeIndex(s.type);
-        for (int i = 0; i < CELL_IDS.length; i++) {
-            if (i < s.cellCount) {
-                v.setViewVisibility(CELL_IDS[i], View.VISIBLE);
-                v.setTextViewText(CELL_IDS[i], s.cellText[i]);
-                v.setInt(CELL_IDS[i], "setBackgroundResource", CELL_BG[ti][s.cellState[i]]);
-                v.setTextColor(CELL_IDS[i], th.cellText[s.cellState[i]]);
-            } else {
-                v.setViewVisibility(CELL_IDS[i], View.GONE);
-            }
-        }
-        v.setOnClickPendingIntent(R.id.widget_root, openApp(ctx));
-        return v;
-    }
+        v.setTextViewText(R.id.w_hijri, s.dateLine);
+        v.setViewVisibility(R.id.w_hijri, s.dateLine.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextColor(R.id.w_prev, s.canPrev ? 0xFFFFFFFF : 0x66FFFFFF);
+        v.setTextColor(R.id.w_next, s.canNext ? 0xFFFFFFFF : 0x66FFFFFF);
 
-    static final int[] CAL_IDS = new int[CalendarModel.CELLS];
-    static final int[] WD_IDS = {R.id.cw0, R.id.cw1, R.id.cw2, R.id.cw3, R.id.cw4, R.id.cw5, R.id.cw6};
-    static final int[] LEGEND_IDS = {R.id.lg0, R.id.lg1, R.id.lg2, R.id.lg3};
-    static {
-        int[] ids = {
-            R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7, R.id.c8, R.id.c9,
-            R.id.c10, R.id.c11, R.id.c12, R.id.c13, R.id.c14, R.id.c15, R.id.c16, R.id.c17, R.id.c18, R.id.c19,
-            R.id.c20, R.id.c21, R.id.c22, R.id.c23, R.id.c24, R.id.c25, R.id.c26, R.id.c27, R.id.c28, R.id.c29,
-            R.id.c30, R.id.c31, R.id.c32, R.id.c33, R.id.c34, R.id.c35, R.id.c36, R.id.c37, R.id.c38, R.id.c39,
-            R.id.c40, R.id.c41};
-        System.arraycopy(ids, 0, CAL_IDS, 0, ids.length);
-    }
+        // لا بيانات (تطبيق جديد لم يُفتح بعد) أو بيانات قديمة بلا هجري: نقول للمستخدم ما يفعل بدل أن يبدو الويدجت جامداً
+        boolean stale = !s.hasData || s.hDay.isEmpty();
+        v.setViewVisibility(R.id.w_stale, stale ? View.VISIBLE : View.GONE);
+        v.setTextViewText(R.id.w_stale, "افتح التطبيق مرة لتحديث التقويم");
+        if (stale) v.setOnClickPendingIntent(R.id.w_stale, openApp(ctx));
 
-    static int calOffset(Context ctx) {
-        return Math.max(CalendarModel.MIN_OFFSET, Math.min(CalendarModel.MAX_OFFSET, prefs(ctx).getInt(KEY_OFFSET, 0)));
-    }
+        // صندوق اليوم: هجري وميلادي كبيران
+        v.setTextViewText(R.id.box_h_day, s.hDay.isEmpty() ? "—" : s.hDay);
+        v.setTextViewText(R.id.box_h_my, s.hMonthYear);
+        v.setTextViewText(R.id.box_g_lbl, "ميلادي · " + s.weekday);
+        v.setTextViewText(R.id.box_g_day, s.gDay);
+        v.setTextViewText(R.id.box_g_my, s.gMonthYear);
+        for (int id : new int[]{R.id.box_h_day, R.id.box_g_day}) v.setTextColor(id, th.accent);
+        for (int id : new int[]{R.id.box_h_my, R.id.box_g_my, R.id.cd_salary, R.id.cd_stub}) v.setTextColor(id, th.primary);
+        for (int id : new int[]{R.id.box_h_lbl, R.id.box_g_lbl, R.id.cd_salary_lbl, R.id.cd_stub_lbl}) v.setTextColor(id, th.secondary);
 
-    /** يرسم ويدجت التقويم؛ عند أي خطأ يعرض سببه على الويدجت نفسه بدل أن يجمد صامتاً (للتشخيص) */
-    static RemoteViews buildCalendar(Context ctx) {
-        try {
-            return buildCalendarInner(ctx);
-        } catch (Throwable t) {
-            RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.calendar_widget);
-            v.setTextViewText(R.id.w_title, "خطأ في التقويم: " + t.getClass().getSimpleName() + " " + String.valueOf(t.getMessage()));
-            v.setOnClickPendingIntent(R.id.w_title, openApp(ctx));
-            return v;
-        }
-    }
-
-    private static RemoteViews buildCalendarInner(Context ctx) {
-        SharedPreferences sp = prefs(ctx);
-        WidgetTheme th = theme(ctx);
-        int off = calOffset(ctx);
-        CalendarModel.State s = CalendarModel.render(sp.getString(KEY_CAL, null), todayKey(), off);
-        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.calendar_widget);
-        v.setInt(R.id.widget_root, "setBackgroundResource", th.bgRes);
-        v.setTextViewText(R.id.w_title, s.title);
-        v.setTextColor(R.id.w_title, th.primary);
-        // لا بيانات (تطبيق جديد لم يُفتح بعد) أو بيانات بصيغة قديمة بلا هجري: نقول للمستخدم ما يفعل بدل أن يبدو الويدجت جامداً
-        boolean stale = !s.hasData || s.dateLine.isEmpty() && calOffset(ctx) == 0;
-        v.setTextViewText(R.id.w_hijri, stale ? "افتح التطبيق مرة لتحديث التقويم" : s.dateLine);
-        v.setTextColor(R.id.w_hijri, th.accent);
-        v.setViewVisibility(R.id.w_hijri, (stale || !s.dateLine.isEmpty()) ? View.VISIBLE : View.GONE);
-        if (stale) v.setOnClickPendingIntent(R.id.w_hijri, openApp(ctx));
-        v.setTextColor(R.id.w_prev, s.canPrev ? th.accent : (th.secondary & 0x55FFFFFF));
-        v.setTextColor(R.id.w_next, s.canNext ? th.accent : (th.secondary & 0x55FFFFFF));
+        // الراتب وكعب الشيك: عدد الأيام المتبقية من مواعيد الشركة التي يرسلها التطبيق
+        String top = sp.getString(KEY_TOP, null);
+        v.setTextViewText(R.id.cd_salary, TopModel.label(TopModel.nextDays(top, 's', todayKey())));
+        v.setTextViewText(R.id.cd_stub, TopModel.label(TopModel.nextDays(top, 'k', todayKey())));
+        v.setOnClickPendingIntent(R.id.cd_salary_box, openApp(ctx));
+        v.setOnClickPendingIntent(R.id.cd_stub_box, openApp(ctx));
         for (int i = 0; i < 7; i++) {
             v.setTextViewText(WD_IDS[i], CalendarModel.WEEKDAYS[i]);
             v.setTextColor(WD_IDS[i], th.secondary);
@@ -150,14 +108,13 @@ final class WidgetCommon {
             v.setCharSequence(id, "setContentDescription", c.text + (c.hijri.isEmpty() ? "" : " — " + c.hijri));
             v.setOnClickPendingIntent(id, dayIntent(ctx, c.key, i));
         }
-        String[] lg = {"ص صباح", "م مساء", "ل ليل", "ر راحة"};
+        String[] lg = {"ص دوام صبح", "م دوام افترنون", "ل دوام ليل", "ر راحة"};
         for (int i = 0; i < 4; i++) {
             v.setTextViewText(LEGEND_IDS[i], lg[i]);
             v.setTextColor(LEGEND_IDS[i], th.cellText[CalendarModel.FUTURE]);
             v.setInt(LEGEND_IDS[i], "setBackgroundResource", CELL_BG[i][CalendarModel.FUTURE]);
         }
-        v.setOnClickPendingIntent(R.id.w_title, openApp(ctx));
-        v.setOnClickPendingIntent(R.id.w_logo, openApp(ctx));
+        v.setOnClickPendingIntent(R.id.w_titlebox, openApp(ctx));
         v.setOnClickPendingIntent(R.id.w_prev, navIntent(ctx, -1));
         v.setOnClickPendingIntent(R.id.w_next, navIntent(ctx, +1));
         return v;

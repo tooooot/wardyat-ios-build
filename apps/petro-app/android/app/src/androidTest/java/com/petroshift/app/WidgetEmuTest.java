@@ -65,7 +65,10 @@ public class WidgetEmuTest {
             i++;
         }
         rep.append("cal data chars: ").append(cal.length()).append('\n');
-        WidgetCommon.prefs(ctx).edit().putString(WidgetCommon.KEY_DATA, v1.toString()).putString(WidgetCommon.KEY_CAL, cal.toString())
+        Calendar t3 = Calendar.getInstance(); t3.add(Calendar.DAY_OF_MONTH, 3);
+        Calendar t1 = Calendar.getInstance(); t1.add(Calendar.DAY_OF_MONTH, 1);
+        String top = "t1;s=" + CalendarModel.key(t3) + ";k=" + CalendarModel.key(t1);
+        WidgetCommon.prefs(ctx).edit().putString(WidgetCommon.KEY_TOP, top).putString(WidgetCommon.KEY_DATA, v1.toString()).putString(WidgetCommon.KEY_CAL, cal.toString())
             .putInt(WidgetCommon.KEY_OFFSET, 0).putString(WidgetCommon.KEY_THEME, "petro").commit();
     }
 
@@ -78,7 +81,7 @@ public class WidgetEmuTest {
         rep.append(name).append(" parcel bytes: ").append(p.dataSize()).append('\n');
         p.recycle();
         final float den = ctx.getResources().getDisplayMetrics().density;
-        final int w = Math.round(340 * den), h = Math.round(360 * den);
+        final int w = Math.round(340 * den), h = Math.round(500 * den);
         final Bitmap[] out = new Bitmap[1];
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             try {

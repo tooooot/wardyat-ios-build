@@ -12,12 +12,13 @@ import android.graphics.Typeface;
  * يُرسم صورة لأن RemoteViews لا تضع شارات وشرائط فوق نص.
  */
 final class CalendarCellRenderer {
-    static final int W = 112, H = 96;
+    static final int W = 112, H = 104;
 
     // amber-100 / orange-200 / indigo-100 / gray-100، ونصوصها amber-700 / orange-700 / indigo-700 / gray-500 كما في التطبيق
     private static final int[] BG = {0xFFFEF3C7, 0xFFFED7AA, 0xFFE0E7FF, 0xFFF3F4F6};
     private static final int[] FG = {0xFFB45309, 0xFFC2410C, 0xFF4338CA, 0xFF6B7280};
     private static final int RED = 0xFFDC2626;
+    private static final String[] LETTER = {"ص", "م", "ل", "ر"};
 
     static Bitmap draw(CalendarModel.Cell c, int accent) {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
@@ -40,7 +41,7 @@ final class CalendarCellRenderer {
             float w = box.width() / c.strips.length;
             for (int i = 0; i < c.strips.length; i++) {
                 p.setColor(c.strips[i]);
-                cv.drawRect(box.left + i * w, box.bottom - 11, box.left + (i + 1) * w + 0.5f, box.bottom, p);
+                cv.drawRect(box.left + i * w, box.bottom - 9, box.left + (i + 1) * w + 0.5f, box.bottom, p);
             }
             cv.restore();
         }
@@ -50,7 +51,7 @@ final class CalendarCellRenderer {
         if (c.vac) { p.setColor(RED); p.setStrokeWidth(5); cv.drawRoundRect(new RectF(4, 4, W - 4, H - 4), r, r, p); }
         if (c.today) { p.setColor(accent); p.setStrokeWidth(5); cv.drawRoundRect(new RectF(c.vac ? 10 : 4, c.vac ? 10 : 4, W - (c.vac ? 10 : 4), H - (c.vac ? 10 : 4)), r, r, p); }
 
-        // الأرقام: ميلادي كبير وهجري صغير تحته
+        // الأرقام: ميلادي كبير، هجري صغير، ثم حرف الوردية (ص م ل ر) كما في التطبيق
         p.setStyle(Paint.Style.FILL);
         p.setTypeface(Typeface.DEFAULT_BOLD);
         p.setTextAlign(Paint.Align.CENTER);
@@ -58,13 +59,20 @@ final class CalendarCellRenderer {
         p.setColor(fg);
         boolean two = !c.hijri.isEmpty();
         p.setTextSize(two ? 40 : 46);
-        float baseY = two ? H * 0.50f : H * 0.62f;
+        float baseY = two ? 38 : H * 0.62f;
         cv.drawText(c.text, W / 2f, baseY, p);
         if (two) {
             p.setTypeface(Typeface.DEFAULT);
-            p.setTextSize(24);
-            p.setAlpha(170);
-            cv.drawText(c.hijri, W / 2f, baseY + 28, p);
+            p.setTextSize(23);
+            p.setAlpha(190);
+            cv.drawText(c.hijri, W / 2f, baseY + 27, p);
+            p.setAlpha(255);
+        }
+        if (c.type != 0) {
+            p.setTypeface(Typeface.DEFAULT);
+            p.setTextSize(20);
+            p.setAlpha(150);
+            cv.drawText(LETTER[ti], W / 2f, two ? 90 : 88, p);
             p.setAlpha(255);
         }
 
@@ -76,7 +84,7 @@ final class CalendarCellRenderer {
         p.setTextSize(20);
         p.setTextAlign(Paint.Align.CENTER);
         if (!c.ot.isEmpty()) badge(cv, p, "+" + c.ot, 6, 6, accent);
-        if (!c.sh.isEmpty()) badge(cv, p, "−" + c.sh, 6, H - (c.strips.length > 0 ? 40 : 30), RED);
+        if (!c.sh.isEmpty()) badge(cv, p, "−" + c.sh, 6, H - (c.strips.length > 0 ? 44 : 34), RED);
         return bmp;
     }
 
