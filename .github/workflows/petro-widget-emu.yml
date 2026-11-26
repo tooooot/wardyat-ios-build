@@ -1,0 +1,53 @@
+name: Petro widget on real Android emulator
+
+on:
+  workflow_dispatch:
+
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/petro-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Build debug + androidTest APKs
+        working-directory: apps/petro-app
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build
+          npx cap sync android
+          cd android && chmod +x gradlew
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+      - name: Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          working-directory: apps/petro-app/android
+          script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -e class com.petroshift.app.WidgetEmuTest net.wardyat.petro.test/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument.txt 2>&1 || true
+            cat /tmp/instrument.txt
+            mkdir -p /tmp/out && adb pull /sdcard/Android/data/net.wardyat.petro/files/. /tmp/out/ || true
+            cp /tmp/instrument.txt /tmp/out/ || true
+            adb logcat -d -s AndroidRuntime:E WidgetCommon:E > /tmp/out/logcat.txt || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: widget-emu
+          path: /tmp/out/
