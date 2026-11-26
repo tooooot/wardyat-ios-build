@@ -7,7 +7,7 @@
   const PTS = { mosque: 10, home: 5, ayah: 25, word: 15, read: 10 };
   const TASKS = [['ayah', 'الآية'], ['word', 'الكلمة'], ['read', 'القراءة']], SESSION_AFTER = 40;
   const PRAYER_EVERY = 15, DAY_START = 6 * 60 + 30, DAY_END = 23 * 60;
-  const ID0 = 500, ID1 = 2000, TEST_ID = 499, CH = 'coach';
+  const ID0 = 500, ID1 = 2000, CH = 'coach';
   const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } };
   const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const LN = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
@@ -108,7 +108,7 @@
     const go = () => { clearInterval(timer); wr('coach_session', { date: key, last: id }); closeSession(); open[id](); };
     const info = el('div', {}, `التالي: ${nm} (${i + 1} من ${tasks.length})`);
     box.append(info, el('button', { class: 'btn gold', onclick: go }, `ابدأ ${nm}`),
-      el('button', { class: 'btn ghost', onclick: () => { clearInterval(timer); closeSession(); toast('سأذكّرك بعد 10 دقائق من خروجك من التطبيق'); } }, 'خروج'));
+      el('button', { class: 'btn ghost', onclick: () => { clearInterval(timer); wr('coach_session', { date: key, last: id }); closeSession(); toast('سأذكّرك بعد 10 دقائق من خروجك من التطبيق'); } }, 'خروج'));
     if (st.last !== id) { let n = 4; timer = setInterval(() => { if (--n <= 0) go(); else info.textContent = `التالي: ${nm} (${i + 1} من ${tasks.length}) — يبدأ بعد ${n}`; }, 1000); }   // رجعتَ دون إنجازها: لا نعيد فتحها قسراً
   }
   async function checkStart() {
@@ -153,11 +153,9 @@
         el('div', { class: 'bar' }, el('i', { style: `width:${score(r)}%` })),
         warn, habitRow('ayah', 'آية اليوم', r.ayah), habitRow('word', 'كلمة اليوم', r.word), (s.habits || []).includes('read') ? habitRow('read', 'القراءة', r.read) : '',
         left(r).length ? el('button', { class: 'btn gold', onclick: () => { startSession(); runSession(s, open); } }, 'ابدأ الحصة الآن') : '',
-        CA() ? el('button', { class: 'btn ghost', onclick: async () => { await CA().test({ kind: 'session', body: left(r).length ? sessionText(r) : 'تجربة: الآية · الكلمة · القراءة' }); toast('سيرن بعد 10 ثوانٍ: اقفل الشاشة'); } }, 'جرّب حصة المدرّب') : '',
         PR.map(prayerRow),
         el('div', { class: 'sw' }, el('span', {}, 'مدينتك'), sel),
         el('div', { class: 'mute' }, status.next ? `التنبيه القادم: ${fmt(status.next.at)} — ${status.next.title}` : ''),
-        el('button', { class: 'btn ghost', onclick: async () => { if (CA()) { await CA().test(); toast('سيرن بعد 10 ثوانٍ: اقفل الشاشة أو افتح تطبيقاً آخر'); return; } try { await LN().schedule({ notifications: [{ id: TEST_ID, title: 'تجربة المدرّب', body: 'التنبيه يعمل.', channelId: CH, schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true } }] }); toast('سيصلك بعد 10 ثوانٍ، اخرج من التطبيق'); } catch (_) { toast('تعذّر التنبيه'); } } }, 'جرّب التنبيه'),
         el('button', { class: 'link', onclick: async () => { wr('coach_pause', rd('coach_pause', '') === key ? '' : key); await schedule(); draw(); } }, rd('coach_pause', '') === key ? 'المدرّب موقوف لليوم — أعد تشغيله' : 'أوقف المدرّب لبقية اليوم')));
     };
     const today = dkey(new Date()), before = dayRec(today);
