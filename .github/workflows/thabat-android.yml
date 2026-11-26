@@ -40,6 +40,9 @@ jobs:
           sed -i -E 's/applicationId "[^"]+"/applicationId "${{ inputs.app_id }}"/' android/app/build.gradle
           sed -i -E "s#<string name=\"(app_name|title_activity_main)\">[^<]*</string>#<string name=\"\1\">${{ inputs.app_label }}</string>#" android/app/src/main/res/values/strings.xml
           grep -E "app_name|title_activity_main" android/app/src/main/res/values/strings.xml
+      - name: منبّه المدرّب ملء الشاشة (نسخة التجربة فقط)
+        if: ${{ inputs.app_id == 'net.wardyat.thabat.coach' }}
+        run: python3 ../../ci/coach/apply.py
       - name: Test build ignores the live bundle (الحزمة الحيّة القديمة كانت تحجب الكود الجديد)
         if: ${{ inputs.app_id != 'net.wardyat.thabat' }}
         run: |

@@ -10,6 +10,7 @@
   const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } };
   const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const LN = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+  const CA = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CoachAlarm;   // المنبّه ملء الشاشة (نسخة التجربة على أندرويد)
   const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const dayAt = (base, add, min) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + add, 0, min || 0);
   const cities = () => (window.Rounds && window.Rounds.CITIES) || [['جدة', 21.5, 39.17]];
@@ -25,17 +26,18 @@
     const out = [];
     const add = (at, title, body, extra, actions) => { if (at > now) out.push({ at, title, body, extra, actions }); };
     for (let d = 0; d < 3; d++) {
+      if (dkey(dayAt(now, d, 12 * 60)) === rd('coach_pause', '')) continue;
       const day = dayAt(now, d, 12 * 60), key = dkey(day), r = dayRec(key), t = times(day), end = dayAt(now, d, DAY_END);
       PR.forEach(([k, nm], i) => {
         if (r[k]) return;
         const next = k === 'fajr' ? t.sunrise : i < 4 ? t[PR[i + 1][0]] : end;
         const stop = Math.min(+next, +end);
         for (let at = +t[k], n = 0; n === 0 || at < stop; at += PRAYER_EVERY * 6e4, n++)
-          add(new Date(at), n ? `لم تسجّل صلاة ${nm} بعد` : `حان وقت صلاة ${nm}`, n ? 'قم الآن، ثم سجّل أين صليت.' : 'بعد الصلاة سجّل: المسجد 10 درجات، البيت 5.', { coach: 'prayer', date: key, prayer: k }, true);
+          add(new Date(at), n ? `لم تسجّل صلاة ${nm} بعد` : `حان وقت صلاة ${nm}`, n ? 'قم الآن، ثم سجّل أين صليت.' : 'بعد الصلاة سجّل: المسجد 10 درجات، البيت 5.', { coach: 'prayer', date: key, prayer: k, until: stop }, true);
       });
       const todo = [...(r.ayah ? [] : ['آية اليوم']), ...(r.word ? [] : ['كلمة اليوم'])];
       if (todo.length) for (let m = DAY_START; m < DAY_END; m += HABIT_EVERY)
-        add(dayAt(now, d, m), `باقي عليك: ${todo.join(' و')}`, `درجتك الآن ${score(r)} من 100. لا تؤجّلها.`, { coach: 'habit', date: key });
+        add(dayAt(now, d, m), `باقي عليك: ${todo.join(' و')}`, `درجتك الآن ${score(r)} من 100. لا تؤجّلها.`, { coach: 'habit', date: key, until: +end });
       add(end, `تقرير اليوم: ${score(r)} من 100`, missing(r).length ? `فاتك: ${missing(r).join('، ')}` : 'يوم كامل، ما شاء الله.', { coach: 'report', date: key });
     }
     for (let d = 3; d < 13; d++) add(dayAt(now, d, DAY_START), 'مدرّبك ينتظرك', 'افتح ثبات لتعود المتابعة.', { coach: 'idle' });
@@ -46,6 +48,8 @@
   async function doSchedule() {
     const ln = LN(); if (!ln || !window.BilalCalc || !window.adhan || !rd('coach_on', false)) return status;
     try {
+      const ca = CA();
+      if (ca) { ((await ca.take()).actions || []).forEach(a => patch(a.date, { [a.prayer]: a.where })); status.ca = await ca.status(); }
       let p = await ln.checkPermissions(); if (p.display !== 'granted') p = await ln.requestPermissions();
       status.perm = p.display === 'granted'; if (!status.perm) return status;
       try { status.exact = (await ln.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (_) { status.exact = null; }   // iOS لا يملك هذا الإذن
@@ -53,9 +57,15 @@
       try { await ln.registerActionTypes({ types: [{ id: 'coach_prayer', actions: [{ id: 'mosque', title: 'في المسجد', foreground: true }, { id: 'home', title: 'في البيت', foreground: true }, { id: 'later', title: 'لم أصلِّ بعد' }] }] }); } catch (_) {}
       const pend = ((await ln.getPending()).notifications || []).filter(n => n.id === 1 || (n.id >= 200 && n.id < 300) || (n.id >= ID0 && n.id < ID1));   // نلغي أيضاً التذكير القديم ومنبّه الجولة
       if (pend.length) await ln.cancel({ notifications: pend.map(n => ({ id: n.id })) });
-      const list = plan(new Date());
+      let list = plan(new Date());
+      status.next = list[0] || null;
+      if (ca) {
+        const ring = x => x.extra.coach === 'prayer' || x.extra.coach === 'habit';
+        await ca.set({ items: list.filter(ring).map(x => ({ at: +x.at, kind: x.extra.coach, title: x.title, body: x.body, date: x.extra.date, prayer: x.extra.prayer || '', until: x.extra.until })) });
+        list = list.filter(x => !ring(x));
+      }
       if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: x.id, title: x.title, body: x.body, channelId: CH, extra: x.extra, ...(x.actions ? { actionTypeId: 'coach_prayer' } : {}), schedule: { at: x.at, allowWhileIdle: true } })) });
-      status.next = list[0] || null; status.err = '';
+      status.err = '';
     } catch (e) { status.err = String((e && e.message) || e).slice(0, 100); try { window.diag && window.diag('coach_err', status.err); } catch (_) {} }
     return status;
   }
@@ -90,6 +100,9 @@
       const warn = [];
       if (status.perm === false) warn.push(el('div', { class: 'note' }, 'الإشعارات مغلقة، فلن أستطيع تنبيهك. افتح إعدادات الجوال ← التطبيقات ← ثبات ← الإشعارات.'));
       if (status.perm && status.exact === false) warn.push(el('div', { class: 'note' }, 'المنبّهات الدقيقة مغلقة فقد يتأخر التنبيه. ', el('button', { class: 'btn sm', onclick: async () => { try { await LN().changeExactNotificationSetting(); } catch (_) {} await schedule(); draw(); } }, 'اسمح بها')));
+      const need = (k, text) => { if (status.ca && status.ca[k] === false) warn.push(el('div', { class: 'note' }, text + ' ', el('button', { class: 'btn sm', onclick: () => CA().open({ which: k }) }, 'اسمح'))); };
+      need('overlay', 'بدون «الظهور فوق التطبيقات» لن تملأ الشاشة وأنت تستعمل الجوال. إن كان الخيار رمادياً: إعدادات ← التطبيقات ← ثبات تجربه ← ⋮ ← السماح بالإعدادات المقيّدة.');
+      need('fullScreen', 'إشعارات ملء الشاشة مغلقة.');
       if (status.err) warn.push(el('div', { class: 'note' }, 'تعذّرت جدولة التنبيهات: ' + status.err));
       const sel = el('select', { 'aria-label': 'المدينة', onchange: async e => { wr('coach_city', e.target.value); await schedule(); draw(); } }, cities().map(c => el('option', { value: c[0], selected: c[0] === city()[0] }, c[0])));
       box.replaceChildren(el('div', { class: 'card' },
@@ -98,7 +111,8 @@
         warn, habitRow('ayah', 'آية اليوم', r.ayah), habitRow('word', 'كلمة اليوم', r.word), PR.map(prayerRow),
         el('div', { class: 'sw' }, el('span', {}, 'مدينتك'), sel),
         el('div', { class: 'mute' }, status.next ? `التنبيه القادم: ${fmt(status.next.at)} — ${status.next.title}` : ''),
-        el('button', { class: 'btn ghost', onclick: async () => { try { await LN().schedule({ notifications: [{ id: TEST_ID, title: 'تجربة المدرّب', body: 'التنبيه يعمل.', channelId: CH, schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true } }] }); toast('سيصلك بعد 10 ثوانٍ، اخرج من التطبيق'); } catch (_) { toast('تعذّر التنبيه'); } } }, 'جرّب التنبيه')));
+        el('button', { class: 'btn ghost', onclick: async () => { if (CA()) { await CA().test(); toast('سيرن بعد 10 ثوانٍ: اقفل الشاشة أو افتح تطبيقاً آخر'); return; } try { await LN().schedule({ notifications: [{ id: TEST_ID, title: 'تجربة المدرّب', body: 'التنبيه يعمل.', channelId: CH, schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true } }] }); toast('سيصلك بعد 10 ثوانٍ، اخرج من التطبيق'); } catch (_) { toast('تعذّر التنبيه'); } } }, 'جرّب التنبيه'),
+        el('button', { class: 'link', onclick: async () => { wr('coach_pause', rd('coach_pause', '') === key ? '' : key); await schedule(); draw(); } }, rd('coach_pause', '') === key ? 'المدرّب موقوف لليوم — أعد تشغيله' : 'أوقف المدرّب لبقية اليوم')));
     };
     const today = dkey(new Date()), before = dayRec(today);
     const ayah = !!(s.newToday || s.finished), word = !!((s.habitsDone || {}).word || (s.habitsPending || {}).word);

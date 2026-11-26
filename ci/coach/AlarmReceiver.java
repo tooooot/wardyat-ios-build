@@ -1,0 +1,25 @@
+package net.wardyat.thabat;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioManager;
+import androidx.core.content.ContextCompat;
+import org.json.JSONObject;
+
+public class AlarmReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context c, Intent in) {
+        String raw = in.getStringExtra("item");
+        if (raw == null) { Alarms.scheduleNext(c); return; }   // إقلاع الجهاز أو تحديث التطبيق
+        try {
+            JSONObject item = new JSONObject(raw);
+            JSONObject s = Alarms.obj(c, "snoozed"); s.remove(Alarms.key(item)); Alarms.put(c, "snoozed", s);
+            AudioManager au = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            if (au.getMode() != AudioManager.MODE_NORMAL) Alarms.snooze(c, item, 5);   // أنت في مكالمة
+            else if ("habit".equals(item.optString("kind")) && !"test".equals(item.optString("date")) && CoachAlarmPlugin.foreground) Alarms.snooze(c, item, 10);   // أنت داخل ثبات الآن
+            else ContextCompat.startForegroundService(c, new Intent(c, AlarmService.class).putExtra("item", raw));
+        } catch (Exception e) { android.util.Log.e("coach", "ring", e); }
+        Alarms.scheduleNext(c);
+    }
+}
