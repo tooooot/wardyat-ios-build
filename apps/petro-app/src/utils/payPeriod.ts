@@ -42,6 +42,8 @@ export interface PaySettings {
   cutoffV?: number;
   /** شكل عرض الكشف: تطبيق (الافتراضي) أو مطابق لكعب الشركة */
   stubStyle?: 'app' | 'company';
+  /** رصيد الإجازة كما في آخر كعب (إدخال يدوي أو من رفع كعب) — لا يحسبه التطبيق */
+  vacationBalance?: number | null;
   /** قيمة الساعة يدخلها المستخدم (اختياري) */
   hourlyRate: number | null;
   /** أنواع أيام إضافية بمعاملها (عطل…) — تُدار من المستخدم */

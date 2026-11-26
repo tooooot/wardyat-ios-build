@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { loanPayoff } from '@/utils/homeLoan';
 import { buildCompanyStub } from '@/utils/companyStub';
+import { CompanyStubView } from '@/components/pay/CompanyStubView';
+import { StubImportPanel } from '@/components/pay/StubImportPanel';
 import { format, parseISO, differenceInCalendarDays } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { Plus, Trash2, Wallet, Clock, Sparkles, Car, Home, ShieldAlert, Briefcase, Landmark, PiggyBank, UserX, MinusCircle, CalendarCheck, ShieldCheck, ReceiptText, LucideIcon } from 'lucide-react';
@@ -122,6 +124,14 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
   const incSo = r2n(baseSo + (est.overtimePay ?? 0) + (est.seventhPaySoFar ?? 0) + est.allowancesCalcSoFar + hcSo + est.allowances);
   const incTot = r2n(baseTot + (est.overtimePay ?? 0) + (est.seventhPayTotal ?? 0) + est.allowancesCalcTotal + hcTot + est.allowances);
   const dedSo = r2n(hcSo + est.absenceDeductionSoFar + est.shortDeduction + est.sanedSoFar + est.gosiSoFar + loanSo + savSo + est.deductions);
+
+  /** تقدير التطبيق لفترة تنتهي في هذا التاريخ (لمقارنة كعب رسمي سابق) */
+  const appStubFor = (periodEnding: string) => {
+    if (!settings.hourlyRate) return null;
+    const per = getPeriodFromCalendar(parseISO(periodEnding + 'T12:00:00'), payroll, settings.cutoffDay);
+    const sum = summarize(parseISO(per.to + 'T12:00:00'), logs, settings, isWork, { from: per.from, to: per.to }, earns, leaves, dayHours);
+    return buildCompanyStub(sum, estimatePay(sum, settings, rules), settings);
+  };
 
   const [reportMsg, setReportMsg] = useState('');
   /** يجهّز نص البلاغ (الفترة + بنود التقدير + صافيك الفعلي إن أدخلتَه) ويشاركه أو ينسخه؛ لا يُرسل شيء تلقائياً */
@@ -270,31 +280,21 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
             ))}
           </div>
 
-          {settings.stubStyle === 'company' && (() => {
-            const cs = buildCompanyStub(s, est, settings);
-            const f = (x: number) => x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            const rows = Math.max(cs.comp.length, cs.ded.length);
-            return (
-              <div data-testid="company-stub" dir="ltr" className="rounded-2xl border border-border bg-card p-4 text-[12px] leading-6">
-                <div className="text-center font-bold">Earnings and Deductions Statement</div>
-                <div className="mb-2 text-center text-muted-foreground">Period Ending : {cs.periodEnding} (estimate)</div>
-                <div className="mb-2 flex justify-between"><span>Paid Hours</span><b>{f(cs.paidHours)}</b></div>
-                {cs.premiumHours > 0 && <div className="mb-2 flex justify-between"><span>Premium Hours</span><b>{f(cs.premiumHours)}</b></div>}
-                <div className="grid grid-cols-2 gap-x-4 border-t border-border pt-2 font-bold"><span>COMPENSATIONS</span><span>DEDUCTIONS</span></div>
-                {Array.from({ length: rows }, (_, i) => (
-                  <div key={i} className="grid grid-cols-2 gap-x-4">
-                    <span className="flex justify-between">{cs.comp[i] ? <><span>{cs.comp[i].label}</span><span>{f(cs.comp[i].amount)}</span></> : null}</span>
-                    <span className="flex justify-between">{cs.ded[i] ? <><span>{cs.ded[i].label}</span><span>{f(cs.ded[i].amount)}</span></> : null}</span>
-                  </div>
-                ))}
-                <div className="mt-2 grid grid-cols-2 gap-x-4 border-t border-border pt-2 font-bold">
-                  <span className="flex justify-between"><span>Total Compensations</span><span>{f(cs.totalComp)}</span></span>
-                  <span className="flex justify-between"><span>Total Deductions</span><span>{f(cs.totalDed)}</span></span>
-                </div>
-                <div className="mt-1 flex justify-between border-t border-border pt-2 text-sm font-extrabold"><span>Net Pay</span><span>{f(cs.net)}</span></div>
-              </div>
-            );
-          })()}
+          {settings.stubStyle === 'company' && (
+            <div className="space-y-2">
+              <CompanyStubView cs={buildCompanyStub(s, est, settings)} vacationDays={settings.vacationBalance ?? null} />
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2 text-xs">
+                <span>رصيد الإجازة (اختياري). لا يحسبه التطبيق؛ يؤخذ من كعبك ويظهر في النسخة المطابقة.</span>
+                <input data-testid="vacation-balance" type="number" inputMode="numeric" min="0" className="w-20 rounded-lg border border-border bg-background px-2 py-1 text-center"
+                  value={settings.vacationBalance ?? ''} onChange={(e) => onUpdateSettings({ vacationBalance: e.target.value === '' ? null : Number(e.target.value) })} />
+              </label>
+            </div>
+          )}
+
+          <details className="rounded-2xl">
+            <summary className="cursor-pointer rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold">مقارنة كعب رسمي بالتطبيق</summary>
+            <div className="mt-2"><StubImportPanel settings={settings} onUpdateSettings={onUpdateSettings} appStubFor={appStubFor} /></div>
+          </details>
 
           <div data-testid="stub-lines" className={`space-y-3 ${settings.stubStyle === 'company' ? 'hidden' : ''}`}>
             <Section tone="in" title="الدخل" total={money(incSo)}>
