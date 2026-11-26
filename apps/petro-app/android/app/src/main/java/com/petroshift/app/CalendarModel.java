@@ -154,28 +154,27 @@ public final class CalendarModel {
         return HIJRI_MONTHS[a.hm - 1] + " " + WidgetModel.num(a.hy) + " – " + HIJRI_MONTHS[z.hm - 1] + " " + WidgetModel.num(z.hy) + " هـ";
     }
 
-    /** ما يناسب حجم الويدجت الفعلي: الويدجت يُرسم متكيّفاً (4×4 مضغوط، 4×5 فأكثر كامل) */
+    /** ما يناسب حجم الويدجت الفعلي. 4×6: صف للراتب وصف للتاريخ و4 للتقويم؛ ما دونه (4×4) تقويم فقط. */
     public static final class Plan {
-        public boolean full;       // يعرض صندوقي التاريخ الكبيرين وبطاقتي الراتب والكعب
-        public boolean countdown;  // صف الراتب وكعب الشيك
-        public int daySp;          // حجم رقم صندوق التاريخ
+        public boolean top;        // صفّا الراتب/الكعب والتاريخ الهجري/الميلادي فوق التقويم
+        public boolean legend;     // سطر وسيلة الإيضاح أسفل التقويم
         public int cellH;          // ارتفاع صورة خانة اليوم بالبكسل المرجعي (عرضها 112)
         public boolean letter;     // حرف الوردية في السطر الثالث
         public boolean hijri;      // الرقم الهجري تحت الميلادي
     }
 
-    /** widthDp/heightDp: حجم الويدجت بوحدات dp. القيم التقريبية لارتفاع العناصر الثابتة مقاسة من التخطيط. */
+    /** widthDp/heightDp: حجم الويدجت بوحدات dp. الثوابت مقاسة من لقطات التخطيط على محاكي حقيقي. */
     public static Plan plan(int widthDp, int heightDp) {
         Plan p = new Plan();
-        p.full = heightDp >= 450;
-        p.countdown = heightDp >= 400;
-        p.daySp = p.full ? 40 : 26;
-        int chrome = (p.full ? 120 : 78) + (p.countdown ? 58 : 0) + 54 + 16 + 24 + 30 + 30;
-        double cellH = Math.max(40, heightDp - chrome) / 6.0;
-        double cellW = Math.max(30, (widthDp - 16) / 7.0 - 2);
-        p.cellH = (int) Math.max(60, Math.min(104, Math.round(112 * cellH / cellW)));
+        p.top = heightDp >= 330;
+        p.legend = heightDp >= 300;
+        // شريط الشهر 52 + أيام الأسبوع 20 + هوامش 20 + وسيلة الإيضاح 24 + (صفّا الراتب والتاريخ 54+58+12)
+        int fixed = 52 + 20 + 20 + (p.legend ? 24 : 0) + (p.top ? 124 : 0);
+        double cellH = Math.max(150, heightDp - fixed) / 6.0;
+        double cellW = Math.max(30, (widthDp - 24) / 7.0 - 2);
+        p.cellH = (int) Math.max(56, Math.min(104, Math.round(112 * cellH / cellW)));
         p.letter = p.cellH >= 96;
-        p.hijri = p.cellH >= 64;
+        p.hijri = p.cellH >= 66;
         return p;
     }
 

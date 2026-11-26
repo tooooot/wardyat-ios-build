@@ -162,6 +162,7 @@ final class WidgetCommon {
         v.setTextViewText(R.id.box_h_day, s.hDay.isEmpty() ? "—" : s.hDay);
         v.setTextViewText(R.id.box_h_my, s.hMonthYear);
         v.setTextViewText(R.id.box_g_lbl, "ميلادي · " + s.weekday);
+        v.setTextViewText(R.id.box_h_lbl, "هجري");
         v.setTextViewText(R.id.box_g_day, s.gDay);
         v.setTextViewText(R.id.box_g_my, s.gMonthYear);
         for (int id : new int[]{R.id.box_h_day, R.id.box_g_day}) v.setTextColor(id, th.accent);
@@ -172,8 +173,8 @@ final class WidgetCommon {
         String top = sp.getString(KEY_TOP, null);
         v.setTextViewText(R.id.cd_salary, TopModel.label(TopModel.nextDays(top, 's', todayKey())));
         v.setTextViewText(R.id.cd_stub, TopModel.label(TopModel.nextDays(top, 'k', todayKey())));
-        v.setViewVisibility(R.id.w_cdrow, plan.countdown ? View.VISIBLE : View.GONE);
-        for (int id : new int[]{R.id.box_h_day, R.id.box_g_day}) v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_SP, plan.daySp);
+        v.setViewVisibility(R.id.w_top, plan.top ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.w_legend, plan.legend ? View.VISIBLE : View.GONE);
         v.setOnClickPendingIntent(R.id.cd_salary_box, openApp(ctx));
         v.setOnClickPendingIntent(R.id.cd_stub_box, openApp(ctx));
         for (int i = 0; i < 7; i++) {

@@ -99,20 +99,14 @@ public class CalendarModelTest {
     }
 
     @Test public void planAdaptsToWidgetSize() {
-        CalendarModel.Plan big = CalendarModel.plan(340, 500);
-        assertTrue(big.full);
-        assertTrue(big.countdown);
-        assertEquals(40, big.daySp);
-        CalendarModel.Plan mid = CalendarModel.plan(340, 430);
-        assertFalse(mid.full);
-        assertTrue(mid.countdown);
-        CalendarModel.Plan small = CalendarModel.plan(340, 340);
-        assertFalse(small.full);
-        assertFalse(small.countdown);
-        assertEquals(26, small.daySp);
-        assertTrue(small.cellH >= 60 && small.cellH <= 104);
-        // أصغر ارتفاع لا يكسر شيئاً
+        CalendarModel.Plan big = CalendarModel.plan(340, 420);   // 4×6
+        assertTrue(big.top);
+        assertTrue(big.legend);
+        assertTrue(big.hijri);
+        CalendarModel.Plan small = CalendarModel.plan(340, 250); // 4×4: تقويم فقط
+        assertFalse(small.top);
+        assertTrue(small.cellH >= 56 && small.cellH <= 104);
         CalendarModel.Plan tiny = CalendarModel.plan(250, 120);
-        assertTrue(tiny.cellH >= 60);
+        assertTrue(tiny.cellH >= 56);
     }
 }

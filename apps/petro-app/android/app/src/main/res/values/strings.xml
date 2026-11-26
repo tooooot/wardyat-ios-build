@@ -11,5 +11,5 @@
     <string name="widget_name_strip">ورديتي (شريط)</string>
     <string name="widget_name_calendar">تقويم الورديات</string>
     <string name="widget_name_calendar_big">تقويم بترو الكبير</string>
-    <string name="widget_calendar_big_description">الأكبر: التاريخ الهجري والميلادي، الراتب وكعب الشيك، وشهرك بألوان ورديتك (يتكيّف مع الحجم)</string>
+    <string name="widget_calendar_big_description">4×6: الراتب وكعب الشيك، التاريخ الهجري والميلادي، ثم تقويم الشهر بألوان ورديتك</string>
 </resources>

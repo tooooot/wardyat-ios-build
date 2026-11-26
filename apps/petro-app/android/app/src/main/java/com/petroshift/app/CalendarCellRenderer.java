@@ -61,7 +61,7 @@ final class CalendarCellRenderer {
         p.setColor(fg);
         boolean two = hijriLine && !c.hijri.isEmpty();
         p.setTextSize(two ? 40 : 46);
-        float baseY = two ? (letter ? 38 : H * 0.50f) : H * 0.62f;
+        float baseY = two ? (letter ? 38 : H * 0.50f) : (H * 0.5f + 16);
         cv.drawText(c.text, W / 2f, baseY, p);
         if (two) {
             p.setTypeface(Typeface.DEFAULT);
