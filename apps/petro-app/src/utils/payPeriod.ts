@@ -164,7 +164,7 @@ export interface PayRules {
   sanedPct: number;
   gosiPct: number;
   /** الأجر الخاضع للتأمينات وساند = البيسك × هذا المعامل (7/6 من كعوب وبوابة الموارد) */
-  /** الأجر الخاضع = البيسك × أشهر/12: ساكن سكن الشركة 14 (شهران بدل سكن)، وغيره 15 (ثلاثة أشهر) — دليل الموارد ص67 */
+  /** الأجر الخاضع = البيسك × أشهر/12: ساكن سكن الشركة 14 (شهران بدل سكن)، وغيره 15 (ثلاثة أشهر) */
   insurableMonthsOn: number;
   insurableMonthsOff: number;
   /** سقف الأجر الشهري الخاضع (ريال) */
@@ -212,7 +212,7 @@ export function applyOverrides(rules: PayRules, o?: PaySettings['rateOverrides']
 }
 
 /** مفاتيح لا تُقرأ من القاعدة: قيمتها من الكود فقط (ساند لا تُعرض ولا تُدار من لوحة المسؤول) */
-// ثوابت محسومة من الكعوب ودليل الموارد: لا تُقرأ من القاعدة (ساند لا تُعرض أصلاً، والتأمينات 9%، وقاسم الساعة 243.33)
+// ثوابت محسومة من الكعوب: لا تُقرأ من القاعدة (ساند لا تُعرض أصلاً، والتأمينات 9%، وقاسم الساعة 243.33)
 const CODE_ONLY: (keyof PayRules)[] = ['sanedPct', 'gosiPct', 'hourDivisor'];
 
 export function mergeRules(r?: Partial<PayRules> | null): PayRules {
@@ -562,7 +562,7 @@ export function estimatePay(s: PeriodSummary, settings: PaySettings, rulesIn?: P
   const basic = settings.basicSalary && settings.basicSalary > 0 ? settings.basicSalary : 0;
   const periodFrac = s.periodDays ? s.periodDaysSoFar / s.periodDays : 0;
   const base = (alloc: number, otPay: number, frac: number) => {
-    // الأجر الخاضع = البيسك × 14/12 لساكن سكن الشركة أو 15/12 لغيره (دليل الموارد ص67؛ طابق كعوب المالك)، ويضاف إليه ما يختاره المستخدم من الأساس
+    // الأجر الخاضع = البيسك × 14/12 لساكن سكن الشركة أو 15/12 لغيره (طابق الكعوب)، ويضاف إليه ما يختاره المستخدم من الأساس
     const months = settings.livesInHousing ? rules.insurableMonthsOn : rules.insurableMonthsOff;
     let b = basic * frac * (months > 0 ? months / 12 : 1);
     if (rules.insurableCap > 0) b = Math.min(b, rules.insurableCap * frac);

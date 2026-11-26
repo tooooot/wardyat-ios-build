@@ -44,7 +44,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
   const archive = useStubArchive();
   const [docOf, setDocOf] = useState<StubSnapshot | null>(null);
   useEffect(() => { archive.prune(rawSettings.archiveMonths ?? 12); }, [rawSettings.archiveMonths]);
-  // القواعد محسومة من كعوب الشركة ودليل الموارد: لا خيارات للمستخدم فيها (النسب، أساس الخصم والعمل الإضافي، توزيع البدلات، سعر الساعة)
+  // القواعد محسومة من كعوب الراتب: لا خيارات للمستخدم فيها (النسب، أساس الخصم والعمل الإضافي، توزيع البدلات، سعر الساعة)
   const rules = rulesProp;
   const eff = useMemo(() => {
     const fixed = { ...rawSettings, hourlyRate: null, rateOverrides: {}, allowanceMethod: 'period' as AllowanceMethod, deductionBase: 'basic' as DeductionBase, overtimeBase: 'basic' as const };
@@ -483,7 +483,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
           <ul className="list-disc space-y-1.5 pr-5">
             <li>التطبيق يحسب مما سجّلتَه أنت فقط؛ ما لم تسجّله لا يظهر.</li>
             <li>التسويات والفروقات الرجعية (Retro) التي تضيفها الشركة لا يعرفها التطبيق.</li>
-            <li>النسب وتوزيع البدلات مأخوذة من كعوب الشركة ودليل الموارد، وقد تختلف حالتك الخاصة.</li>
+            <li>النسب وتوزيع البدلات مأخوذة من كعوب الراتب، وقد تختلف حالتك الخاصة.</li>
             <li>التقريب بالريال قد يعطي فرقاً صغيراً.</li>
             <li>كعب الراتب الرسمي هو المرجع النهائي دائماً. وإن وجدت فرقاً فاضغط «أبلغ عن فرق».</li>
           </ul>
