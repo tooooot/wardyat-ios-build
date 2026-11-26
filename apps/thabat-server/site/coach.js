@@ -82,6 +82,13 @@
     mark(x.date, x.prayer, a.actionId).then(() => window.dispatchEvent(new Event('coach-change')));
   });
 
+  let asked = false;   // نفتح صفحة الإذن بأنفسنا مرة واحدة في كل تشغيل بدل أن يبحث عنها
+  function askOverlay() {
+    if (asked || !CA() || !status.ca || status.ca.overlay !== false) return;
+    asked = true;
+    alert('لمسة واحدة يفرضها أندرويد: في الصفحة التالية فعّل المفتاح (اختر «ثبات تجربه» إن ظهرت قائمة) ثم ارجع.');
+    CA().open({ which: 'overlay' });
+  }
   const fmt = d => d.toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
 
   // بطاقة اليوم. open = {ayah:fn, word:fn}
@@ -118,7 +125,7 @@
     const ayah = !!(s.newToday || s.finished), word = !!((s.habitsDone || {}).word || (s.habitsPending || {}).word);
     if ((ayah && !before.ayah) || (word && !before.word)) clearShown();
     patch(today, { ayah, word });
-    draw(); schedule().then(draw);
+    draw(); schedule().then(() => { draw(); askOverlay(); });
     return box;
   }
   window.Coach = { active: kidId => !!(window.NATIVE && TRIAL.includes(kidId)), card, plan, score };
