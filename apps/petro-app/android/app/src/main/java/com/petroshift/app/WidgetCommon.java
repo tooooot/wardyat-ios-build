@@ -124,9 +124,12 @@ final class WidgetCommon {
         v.setInt(R.id.widget_root, "setBackgroundResource", th.bgRes);
         v.setTextViewText(R.id.w_title, s.title);
         v.setTextColor(R.id.w_title, th.primary);
-        v.setTextViewText(R.id.w_hijri, s.dateLine);
+        // لا بيانات (تطبيق جديد لم يُفتح بعد) أو بيانات بصيغة قديمة بلا هجري: نقول للمستخدم ما يفعل بدل أن يبدو الويدجت جامداً
+        boolean stale = !s.hasData || s.dateLine.isEmpty() && calOffset(ctx) == 0;
+        v.setTextViewText(R.id.w_hijri, stale ? "افتح التطبيق مرة لتحديث التقويم" : s.dateLine);
         v.setTextColor(R.id.w_hijri, th.accent);
-        v.setViewVisibility(R.id.w_hijri, s.dateLine.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.w_hijri, (stale || !s.dateLine.isEmpty()) ? View.VISIBLE : View.GONE);
+        if (stale) v.setOnClickPendingIntent(R.id.w_hijri, openApp(ctx));
         v.setTextColor(R.id.w_prev, s.canPrev ? th.accent : (th.secondary & 0x55FFFFFF));
         v.setTextColor(R.id.w_next, s.canNext ? th.accent : (th.secondary & 0x55FFFFFF));
         for (int i = 0; i < 7; i++) {
