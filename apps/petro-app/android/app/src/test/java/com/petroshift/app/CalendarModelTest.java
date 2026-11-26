@@ -97,4 +97,22 @@ public class CalendarModelTest {
         assertFalse(n.vac);
         assertEquals(0, n.strips.length);
     }
+
+    @Test public void planAdaptsToWidgetSize() {
+        CalendarModel.Plan big = CalendarModel.plan(340, 500);
+        assertTrue(big.full);
+        assertTrue(big.countdown);
+        assertEquals(40, big.daySp);
+        CalendarModel.Plan mid = CalendarModel.plan(340, 430);
+        assertFalse(mid.full);
+        assertTrue(mid.countdown);
+        CalendarModel.Plan small = CalendarModel.plan(340, 340);
+        assertFalse(small.full);
+        assertFalse(small.countdown);
+        assertEquals(26, small.daySp);
+        assertTrue(small.cellH >= 60 && small.cellH <= 104);
+        // أصغر ارتفاع لا يكسر شيئاً
+        CalendarModel.Plan tiny = CalendarModel.plan(250, 120);
+        assertTrue(tiny.cellH >= 60);
+    }
 }

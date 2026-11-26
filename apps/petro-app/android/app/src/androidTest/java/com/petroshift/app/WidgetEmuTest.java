@@ -74,14 +74,17 @@ public class WidgetEmuTest {
 
     File outDir(Context ctx) { File f = ctx.getExternalFilesDir(null); f.mkdirs(); return f; }
 
-    void shot(Context ctx, String name) throws Throwable {
+    void shot(Context ctx, String name) throws Throwable { shot(ctx, name, 340, 500); }
+
+    void shot(Context ctx, String name, int wDp, int hDp) throws Throwable {
+        WidgetCommon.sizeOverride = new int[]{wDp, hDp};
         final RemoteViews rv = WidgetCommon.buildCalendar(ctx);
         Parcel p = Parcel.obtain();
         rv.writeToParcel(p, 0);
         rep.append(name).append(" parcel bytes: ").append(p.dataSize()).append('\n');
         p.recycle();
         final float den = ctx.getResources().getDisplayMetrics().density;
-        final int w = Math.round(340 * den), h = Math.round(500 * den);
+        final int w = Math.round(wDp * den), h = Math.round(hDp * den);
         final Bitmap[] out = new Bitmap[1];
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             try {
@@ -108,6 +111,10 @@ public class WidgetEmuTest {
             long t0 = System.nanoTime();
             shot(ctx, "cal_now");
             rep.append("render ms: ").append((System.nanoTime() - t0) / 1000000).append('\n');
+
+            shot(ctx, "cal_4x5", 340, 430);
+            shot(ctx, "cal_4x4", 340, 340);
+            WidgetCommon.sizeOverride = null;
 
             // السهم «التالي» كما يضغطه المستخدم: يمرّ عبر PendingIntent إلى CalendarWidgetProvider
             final RemoteViews rv = WidgetCommon.buildCalendar(ctx);

@@ -10,8 +10,13 @@ public class CalendarWidgetProvider extends AppWidgetProvider {
     static final String ACTION_NAV = "com.petroshift.app.CALENDAR_NAV";
 
     @Override public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        for (int id : ids) mgr.updateAppWidget(id, WidgetCommon.buildCalendar(ctx));
+        for (int id : ids) mgr.updateAppWidget(id, WidgetCommon.buildCalendar(ctx, id));
         WidgetCommon.scheduleMidnight(ctx);
+    }
+
+    /** تغيّر حجم الويدجت (سحب الأطراف): نعيد الرسم ليتكيّف التخطيط */
+    @Override public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, android.os.Bundle newOptions) {
+        mgr.updateAppWidget(id, WidgetCommon.buildCalendar(ctx, id));
     }
 
     @Override public void onReceive(Context ctx, Intent intent) {

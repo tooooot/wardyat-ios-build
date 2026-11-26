@@ -105,9 +105,29 @@ final class WidgetCommon {
     }
 
     /** يرسم ويدجت التقويم؛ عند أي خطأ يعرض سببه على الويدجت نفسه بدل أن يجمد صامتاً (للتشخيص) */
-    static RemoteViews buildCalendar(Context ctx) {
+    static RemoteViews buildCalendar(Context ctx) { return buildCalendar(ctx, 0); }
+
+    /** حجم الويدجت بوحدات dp (عرض/ارتفاع للوضع العمودي)، أو قيمة افتراضية كبيرة إن لم يُعرف */
+    /** للاختبار فقط: يفرض حجماً (w,h بـdp) بدل حجم الويدجت الفعلي */
+    static int[] sizeOverride;
+
+    static int[] sizeDp(Context ctx, int widgetId) {
+        if (sizeOverride != null) return sizeOverride;
+        int w = 340, h = 500;
+        if (widgetId != 0) {
+            try {
+                android.os.Bundle o = AppWidgetManager.getInstance(ctx).getAppWidgetOptions(widgetId);
+                int ow = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0), oh = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+                if (ow > 0) w = ow;
+                if (oh > 0) h = oh;
+            } catch (RuntimeException ignored) { /* نبقى على الافتراضي */ }
+        }
+        return new int[]{w, h};
+    }
+
+    static RemoteViews buildCalendar(Context ctx, int widgetId) {
         try {
-            return buildCalendarInner(ctx);
+            return buildCalendarInner(ctx, widgetId);
         } catch (Throwable t) {
             RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.calendar_widget);
             v.setTextViewText(R.id.w_title, "خطأ في التقويم: " + t.getClass().getSimpleName() + " " + String.valueOf(t.getMessage()));
@@ -116,7 +136,9 @@ final class WidgetCommon {
         }
     }
 
-    private static RemoteViews buildCalendarInner(Context ctx) {
+    private static RemoteViews buildCalendarInner(Context ctx, int widgetId) {
+        int[] dp = sizeDp(ctx, widgetId);
+        CalendarModel.Plan plan = CalendarModel.plan(dp[0], dp[1]);
         SharedPreferences sp = prefs(ctx);
         WidgetTheme th = theme(ctx);
         int off = calOffset(ctx);
@@ -150,6 +172,8 @@ final class WidgetCommon {
         String top = sp.getString(KEY_TOP, null);
         v.setTextViewText(R.id.cd_salary, TopModel.label(TopModel.nextDays(top, 's', todayKey())));
         v.setTextViewText(R.id.cd_stub, TopModel.label(TopModel.nextDays(top, 'k', todayKey())));
+        v.setViewVisibility(R.id.w_cdrow, plan.countdown ? View.VISIBLE : View.GONE);
+        for (int id : new int[]{R.id.box_h_day, R.id.box_g_day}) v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_SP, plan.daySp);
         v.setOnClickPendingIntent(R.id.cd_salary_box, openApp(ctx));
         v.setOnClickPendingIntent(R.id.cd_stub_box, openApp(ctx));
         for (int i = 0; i < 7; i++) {
@@ -166,7 +190,7 @@ final class WidgetCommon {
                 continue;
             }
             // الخانة تُرسم كما في تقويم التطبيق، والضغط عليها يفتح ورقة اليوم نفسها
-            v.setImageViewBitmap(id, CalendarCellRenderer.draw(c, th.accent));
+            v.setImageViewBitmap(id, CalendarCellRenderer.draw(c, th.accent, plan.cellH, plan.letter, plan.hijri));
             v.setCharSequence(id, "setContentDescription", c.text + (c.hijri.isEmpty() ? "" : " — " + c.hijri));
             v.setOnClickPendingIntent(id, dayIntent(ctx, c.key, i));
         }
@@ -203,8 +227,9 @@ final class WidgetCommon {
             mgr.updateAppWidget(id, buildShift(ctx, R.layout.shift_widget, true));
         for (int id : mgr.getAppWidgetIds(new ComponentName(ctx, ShiftStripWidgetProvider.class)))
             mgr.updateAppWidget(id, buildShift(ctx, R.layout.shift_strip_widget, false));
-        for (int id : mgr.getAppWidgetIds(new ComponentName(ctx, CalendarWidgetProvider.class)))
-            mgr.updateAppWidget(id, buildCalendar(ctx));
+        for (Class<?> k : new Class<?>[]{CalendarWidgetProvider.class, CalendarBigWidgetProvider.class})
+            for (int id : mgr.getAppWidgetIds(new ComponentName(ctx, k)))
+                mgr.updateAppWidget(id, buildCalendar(ctx, id));
         scheduleMidnight(ctx);
     }
 
@@ -212,7 +237,8 @@ final class WidgetCommon {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         return mgr.getAppWidgetIds(new ComponentName(ctx, ShiftWidgetProvider.class)).length
             + mgr.getAppWidgetIds(new ComponentName(ctx, ShiftStripWidgetProvider.class)).length
-            + mgr.getAppWidgetIds(new ComponentName(ctx, CalendarWidgetProvider.class)).length > 0;
+            + mgr.getAppWidgetIds(new ComponentName(ctx, CalendarWidgetProvider.class)).length
+            + mgr.getAppWidgetIds(new ComponentName(ctx, CalendarBigWidgetProvider.class)).length > 0;
     }
 
     static void scheduleMidnight(Context ctx) {

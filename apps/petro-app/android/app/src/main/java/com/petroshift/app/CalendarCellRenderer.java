@@ -12,7 +12,7 @@ import android.graphics.Typeface;
  * يُرسم صورة لأن RemoteViews لا تضع شارات وشرائط فوق نص.
  */
 final class CalendarCellRenderer {
-    static final int W = 112, H = 104;
+    static final int W = 112, H = 104; // H الأقصى؛ الارتفاع الفعلي يتبع حجم الويدجت
 
     // amber-100 / orange-200 / indigo-100 / gray-100، ونصوصها amber-700 / orange-700 / indigo-700 / gray-500 كما في التطبيق
     private static final int[] BG = {0xFFFEF3C7, 0xFFFED7AA, 0xFFE0E7FF, 0xFFF3F4F6};
@@ -20,7 +20,9 @@ final class CalendarCellRenderer {
     private static final int RED = 0xFFDC2626;
     private static final String[] LETTER = {"ص", "م", "ل", "ر"};
 
-    static Bitmap draw(CalendarModel.Cell c, int accent) {
+    static Bitmap draw(CalendarModel.Cell c, int accent) { return draw(c, accent, H, true, true); }
+
+    static Bitmap draw(CalendarModel.Cell c, int accent, int H, boolean letter, boolean hijriLine) {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bmp);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -57,9 +59,9 @@ final class CalendarCellRenderer {
         p.setTextAlign(Paint.Align.CENTER);
         int fg = c.today ? accent : (c.type == 0 ? 0xFF6B7280 : FG[ti]);
         p.setColor(fg);
-        boolean two = !c.hijri.isEmpty();
+        boolean two = hijriLine && !c.hijri.isEmpty();
         p.setTextSize(two ? 40 : 46);
-        float baseY = two ? 38 : H * 0.62f;
+        float baseY = two ? (letter ? 38 : H * 0.50f) : H * 0.62f;
         cv.drawText(c.text, W / 2f, baseY, p);
         if (two) {
             p.setTypeface(Typeface.DEFAULT);
@@ -68,7 +70,7 @@ final class CalendarCellRenderer {
             cv.drawText(c.hijri, W / 2f, baseY + 27, p);
             p.setAlpha(255);
         }
-        if (c.type != 0) {
+        if (c.type != 0 && letter) {
             p.setTypeface(Typeface.DEFAULT);
             p.setTextSize(20);
             p.setAlpha(150);

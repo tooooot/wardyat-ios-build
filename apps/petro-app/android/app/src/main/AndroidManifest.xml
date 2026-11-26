@@ -60,6 +60,18 @@
                 android:resource="@xml/calendar_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".CalendarBigWidgetProvider"
+            android:label="@string/widget_name_calendar_big"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_big_widget_info" />
+        </receiver>
+
         <receiver android:name=".WidgetTickReceiver" android:exported="false" />
 
         <!-- نداء الكورة: خدمة FCM الخاصة بنا تستبدل خدمة إضافة الإشعارات (رسائل بيانات → إشعار بشاشة كاملة وأزرار) -->
