@@ -43,8 +43,12 @@ public class CalendarModelTest {
     @Test public void navigationClampedAndTitles() {
         assertEquals("سبتمبر ٢٠٢٦", CalendarModel.render(data(), "2026-10-11", -1).title);
         assertEquals("نوفمبر ٢٠٢٦", CalendarModel.render(data(), "2026-10-11", 1).title);
-        assertEquals(CalendarModel.render(data(), "2026-10-11", -1).title, CalendarModel.render(data(), "2026-10-11", -9).title);
-        assertFalse(CalendarModel.render(data(), "2026-10-11", -1).canPrev);
+        // التصفح سنة للخلف وسنة للأمام ثم يتوقف
+        assertEquals("أكتوبر ٢٠٢٥", CalendarModel.render(data(), "2026-10-11", -12).title);
+        assertEquals(CalendarModel.render(data(), "2026-10-11", -12).title, CalendarModel.render(data(), "2026-10-11", -40).title);
+        assertEquals("أكتوبر ٢٠٢٧", CalendarModel.render(data(), "2026-10-11", 12).title);
+        assertFalse(CalendarModel.render(data(), "2026-10-11", -12).canPrev);
+        assertFalse(CalendarModel.render(data(), "2026-10-11", 12).canNext);
         assertTrue(CalendarModel.render(data(), "2026-10-11", 0).canNext);
         // يناير: السنة تنتقل
         assertEquals("يناير ٢٠٢٧", CalendarModel.render(data(), "2026-12-20", 1).title);

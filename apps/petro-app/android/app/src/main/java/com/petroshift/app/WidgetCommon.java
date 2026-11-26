@@ -103,7 +103,19 @@ final class WidgetCommon {
         return Math.max(CalendarModel.MIN_OFFSET, Math.min(CalendarModel.MAX_OFFSET, prefs(ctx).getInt(KEY_OFFSET, 0)));
     }
 
+    /** يرسم ويدجت التقويم؛ عند أي خطأ يعرض سببه على الويدجت نفسه بدل أن يجمد صامتاً (للتشخيص) */
     static RemoteViews buildCalendar(Context ctx) {
+        try {
+            return buildCalendarInner(ctx);
+        } catch (Throwable t) {
+            RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.calendar_widget);
+            v.setTextViewText(R.id.w_title, "خطأ في التقويم: " + t.getClass().getSimpleName() + " " + String.valueOf(t.getMessage()));
+            v.setOnClickPendingIntent(R.id.w_title, openApp(ctx));
+            return v;
+        }
+    }
+
+    private static RemoteViews buildCalendarInner(Context ctx) {
         SharedPreferences sp = prefs(ctx);
         WidgetTheme th = theme(ctx);
         int off = calOffset(ctx);
