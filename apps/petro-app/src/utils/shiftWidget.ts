@@ -10,6 +10,8 @@ import { COLOR_META, distinctKinds } from '@/utils/eventColors';
 
 const CODE: Record<ShiftType, string> = { morning: 'm', afternoon: 'a', night: 'n', off: 'o' };
 export const WIDGET_DAYS = 60;
+/** كم شهراً يتصفح ويدجت التقويم للخلف وللأمام (يطابق CalendarModel.MIN/MAX_OFFSET) */
+export const WIDGET_CAL_MONTHS = 12;
 
 /** "v1;yyyy-MM-dd,type,day,len,nextType,nextLen;..." — يطابق WidgetModel.java */
 export function buildWidgetData(
@@ -31,13 +33,14 @@ export function buildWidgetData(
 export interface WidgetCalendarExtras { events?: CalendarEvent[]; workLogs?: WorkLogMap }
 
 /**
- * "c1;yyyy-MM-dd,type,hd,hm,hy,ot,sh,vac,strips;..." — من أول الشهر الماضي حتى نهاية الشهر +2؛ يطابق CalendarModel.java.
+ * "c1;yyyy-MM-dd,type,hd,hm,hy,ot,sh,vac,strips;..." — سنة للخلف وسنة للأمام؛ يطابق CalendarModel.java.
  * ot/sh ساعات العمل الإضافي والناقص (0 = لا شيء)، vac=1 يوم إجازة مسجّلة، strips ألوان الأحداث hex بلا # مفصولة بـ:
  * نفس ما يعرضه تقويم التطبيق في CalendarDay (شرائط الأحداث، حلقة الإجازة، شارتا +/−).
  */
 export function buildCalendarData(from: Date, group: ShiftGroup, config: ShiftConfig, extras: WidgetCalendarExtras = {}): string {
-  const start = startOfMonth(addMonths(from, -1));
-  const end = addDays(startOfMonth(addMonths(from, 3)), -1);
+  // سنة للخلف وسنة للأمام ليتصفح المستخدم كما في التطبيق؛ 
+  const start = startOfMonth(addMonths(from, -WIDGET_CAL_MONTHS));
+  const end = addDays(startOfMonth(addMonths(from, WIDGET_CAL_MONTHS + 1)), -1);
   const n = differenceInCalendarDays(end, start) + 1;
   const byDate = new Map<string, CalendarEvent[]>();
   for (const ev of extras.events ?? []) {
@@ -50,13 +53,15 @@ export function buildCalendarData(from: Date, group: ShiftGroup, config: ShiftCo
     const d = addDays(start, i);
     const k = format(d, 'yyyy-MM-dd');
     const h = toHijri(d);
+    const head = `${k},${CODE[getShiftRun(d, group, config).type]},${h.day},${h.month},${h.year}`;
     const evs = byDate.get(k) ?? [];
     const log = extras.workLogs?.[k];
     const ot = log && log.overtimeHours > 0 ? log.overtimeHours : 0;
     const sh = log?.shortHours && log.shortHours > 0 ? log.shortHours : 0;
     const vac = evs.some((e) => e.type === 'vacation') ? 1 : 0;
     const strips = distinctKinds(evs).map((kd) => COLOR_META[kd].hex.replace('#', '')).join(':');
-    recs.push(`${k},${CODE[getShiftRun(d, group, config).type]},${h.day},${h.month},${h.year},${ot},${sh},${vac},${strips}`);
+    // الأيام بلا شيء إضافي تُسجَّل بخمسة حقول فقط لإبقاء الحجم صغيراً في نطاق السنتين
+    recs.push(ot || sh || vac || strips ? `${head},${ot},${sh},${vac},${strips}` : head);
   }
   return 'c1;' + recs.join(';');
 }

@@ -13,7 +13,7 @@ import java.text.SimpleDateFormat;
  */
 public final class CalendarModel {
     public static final int CELLS = 42, PAST = 0, NOW = 1, FUTURE = 2;
-    public static final int MIN_OFFSET = -1, MAX_OFFSET = 2;
+    public static final int MIN_OFFSET = -12, MAX_OFFSET = 12;
     static final String[] MONTHS = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
     static final String[] HIJRI_MONTHS = {"محرم", "صفر", "ربيع الأول", "ربيع الثاني", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"};
     public static final String[] WEEKDAYS = {"أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"};

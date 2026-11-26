@@ -16,7 +16,7 @@ public class ShiftWidgetPlugin extends Plugin {
         String data = call.getString("data");
         String cal = call.getString("cal");
         if (data == null || !data.startsWith("v1;") || data.length() > 20000
-                || (cal != null && (!cal.startsWith("c1;") || cal.length() > 20000))) {
+                || (cal != null && (!cal.startsWith("c1;") || cal.length() > 60000))) {
             call.reject("invalid data");
             return;
         }

@@ -1,0 +1,32 @@
+name: Petro widget unit tests
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/petro-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/petro-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - run: npx vite build
+      - run: npx cap sync android
+      - name: Unit tests (Robolectric widgets)
+        working-directory: apps/petro-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon --tests 'com.petroshift.app.*' -i 2>&1 | grep -E "Test.*(PASSED|FAILED)|FAILED|Exception|Error|expected|tests completed|BUILD|at com.petroshift" | head -120
+          exit ${PIPESTATUS[0]}
