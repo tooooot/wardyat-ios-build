@@ -53,18 +53,18 @@ public class WidgetRenderTest {
 
     @Test public void shiftWidget4x2() {
         View v = inflate(WidgetCommon.buildShift(ctx, R.layout.shift_widget, true));
-        assertEquals("وردية الصباح", text(v, R.id.w_title));
-        assertTrue(text(v, R.id.w_progress).startsWith("اليوم"));
-        assertTrue(text(v, R.id.w_remaining).startsWith("باقي"));
+        assertTrue(text(v, R.id.w_title).startsWith("وردية الصباح · اليوم"));
+        assertTrue(text(v, R.id.w_progress).startsWith("الراتب"));
+        assertTrue(text(v, R.id.w_remaining).startsWith("بعدها"));
         assertEquals(View.VISIBLE, v.findViewById(R.id.wc0).getVisibility());
-        assertEquals("1", text(v, R.id.wc0));
+        assertEquals(View.VISIBLE, v.findViewById(R.id.wc6).getVisibility());
         assertNotNull(v.findViewById(R.id.w_logo));
     }
 
     @Test public void stripWidget4x1() {
         View v = inflate(WidgetCommon.buildShift(ctx, R.layout.shift_strip_widget, false));
         assertEquals("وردية الصباح", text(v, R.id.w_title));
-        assertTrue(text(v, R.id.w_remaining).startsWith("باقي"));
+        assertTrue(text(v, R.id.w_remaining).contains("الراتب"));
         assertEquals(View.VISIBLE, v.findViewById(R.id.w_cells).getVisibility());
         assertEquals(View.VISIBLE, v.findViewById(R.id.wc6).getVisibility());
     }

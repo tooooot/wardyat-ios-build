@@ -4,6 +4,7 @@ import { useWorkLogs } from '@/hooks/useWorkLogs';
 import { usePaySettings } from '@/hooks/usePaySettings';
 import { usePayRules } from '@/hooks/usePayRules';
 import { useScheduleSync } from '@/hooks/useScheduleSync';
+import { AddWidgetCard } from '@/components/AddWidgetCard';
 import { syncShiftWidget, onWidgetDay } from '@/utils/shiftWidget';
 import { useReminderSettings } from '@/hooks/useReminderSettings';
 import { syncOvertimeReminders, onReminderOpened } from '@/utils/overtimeReminderNative';
@@ -252,6 +253,8 @@ const Index = () => {
             <HomeCountdownStrip salaryDay={config.salaryDay} payroll={payrollEntries} events={countdownEvents} onOpen={() => setActiveTab('countdowns')} />
 
             <HomeFootballCard group={selectedGroup} onOpen={() => setActiveTab('football')} />
+
+            <AddWidgetCard />
 
             <button onClick={() => setActiveTab('legend')} data-testid="legend-open" className="self-start rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground/70">ⓘ شرح الألوان والعطل</button>
 

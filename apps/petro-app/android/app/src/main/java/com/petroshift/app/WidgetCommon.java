@@ -66,23 +66,34 @@ final class WidgetCommon {
         v.setTextColor(R.id.w_title, tk.fg);
         v.setTextViewText(R.id.w_remaining, s.remaining);
         v.setTextColor(R.id.w_remaining, full ? tk.fg : tk.muted);
+        String top = sp.getString(KEY_TOP, null);
         if (full) {
-            v.setTextViewText(R.id.w_progress, s.progress);
-            v.setTextColor(R.id.w_progress, tk.muted);
-            v.setTextViewText(R.id.w_next, s.next);
-            v.setTextColor(R.id.w_next, tk.muted);
+            v.setTextViewText(R.id.w_title, s.stale ? s.title : s.title + " · " + s.progress);
+            v.setTextViewText(R.id.w_progress, s.stale ? "" : "الراتب · " + TopModel.label(TopModel.nextDays(top, 's', todayKey())));
+            v.setTextColor(R.id.w_progress, tk.salary);
+            v.setTextViewText(R.id.w_remaining, s.next);
+            v.setTextColor(R.id.w_remaining, tk.muted);
+        } else if (!s.stale) {
+            v.setTextViewText(R.id.w_remaining, s.progress + " · الراتب " + TopModel.label(TopModel.nextDays(top, 's', todayKey())));
         }
         v.setViewVisibility(R.id.w_cells, s.stale ? View.GONE : View.VISIBLE);
-        int ti = typeIndex(s.type);
+        // الأسبوع بالحروف: ثلاثة أيام قبل اليوم وثلاثة بعده من بيانات التقويم
+        java.util.Map<String, CalendarModel.Rec> map = CalendarModel.parse(sp.getString(KEY_CAL, null));
+        android.graphics.Typeface bold = font(ctx, R.font.tajawal_bold, android.graphics.Typeface.DEFAULT_BOLD);
+        android.graphics.Typeface regular = font(ctx, R.font.tajawal_regular, android.graphics.Typeface.DEFAULT);
+        java.util.Calendar base = java.util.Calendar.getInstance(java.util.Locale.US);
+        String[] tk0 = todayKey().split("-");
+        base.clear();
+        base.set(Integer.parseInt(tk0[0]), Integer.parseInt(tk0[1]) - 1, Integer.parseInt(tk0[2]), 12, 0, 0);
         for (int i = 0; i < CELL_IDS.length; i++) {
-            if (i < s.cellCount) {
-                v.setViewVisibility(CELL_IDS[i], View.VISIBLE);
-                v.setTextViewText(CELL_IDS[i], s.cellText[i]);
-                v.setInt(CELL_IDS[i], "setBackgroundResource", CELL_BG[ti][s.cellState[i]]);
-                v.setTextColor(CELL_IDS[i], th.cellText[s.cellState[i]]);
-            } else {
-                v.setViewVisibility(CELL_IDS[i], View.GONE);
-            }
+            java.util.Calendar d = (java.util.Calendar) base.clone();
+            d.add(java.util.Calendar.DAY_OF_MONTH, i - 3);
+            CalendarModel.Rec r = map.get(CalendarModel.key(d));
+            String type = r == null ? "" : String.valueOf(r.type);
+            if (i == 3 && type.isEmpty() && !s.stale) type = String.valueOf(s.type);
+            String wd = CalendarModel.WEEKDAYS[d.get(java.util.Calendar.DAY_OF_WEEK) - 1];
+            v.setViewVisibility(CELL_IDS[i], View.VISIBLE);
+            v.setImageViewBitmap(CELL_IDS[i], CalendarCellRenderer.week(type, wd, String.valueOf(d.get(java.util.Calendar.DAY_OF_MONTH)), i == 3, i < 3, full, tk, bold, regular));
         }
         v.setOnClickPendingIntent(R.id.widget_root, openApp(ctx));
         return v;

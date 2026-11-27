@@ -1,3 +1,4 @@
+import { InstallSheet } from '@/components/InstallSheet';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=net.wardyat.petro';
 const APPLE_URL = 'https://apps.apple.com/sa/app/petro-shifts/id6818854174';
 
@@ -18,6 +19,7 @@ export function StoreLanding() {
         <a href="https://apps.wardyat.net/petro/petro.apk" download className="block rounded-xl border border-white/50 py-3 font-semibold text-white">جوال هواوي؟ حمّل ملف التطبيق (APK)</a>
         <a href="https://apps.wardyat.net/petro/privacy" className="block text-xs text-white/60 underline">سياسة الخصوصية</a>
       </div>
+      <InstallSheet />
     </main>
   );
 }

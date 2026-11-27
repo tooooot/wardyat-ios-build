@@ -50,4 +50,30 @@ public class ShiftWidgetPlugin extends Plugin {
         WidgetCommon.updateAll(ctx);
         call.resolve(new JSObject());
     }
+
+    /** هل على الشاشة أي ويدجت من بترو؟ وهل يدعم المشغّل الإضافة بضغطة؟ */
+    @PluginMethod
+    public void hasWidget(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("has", WidgetCommon.anyWidget(getContext()));
+        boolean can = false;
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            can = android.appwidget.AppWidgetManager.getInstance(getContext()).isRequestPinAppWidgetSupported();
+        }
+        r.put("canPin", can);
+        call.resolve(r);
+    }
+
+    /** نافذة النظام «إضافة الويدجت؟» — لا تُضاف دون موافقة المستخدم */
+    @PluginMethod
+    public void pinWidget(PluginCall call) {
+        Context ctx = getContext();
+        if (android.os.Build.VERSION.SDK_INT < 26) { call.reject("unsupported"); return; }
+        android.appwidget.AppWidgetManager mgr = android.appwidget.AppWidgetManager.getInstance(ctx);
+        if (!mgr.isRequestPinAppWidgetSupported()) { call.reject("unsupported"); return; }
+        boolean ok = mgr.requestPinAppWidget(new android.content.ComponentName(ctx, CalendarBigWidgetProvider.class), null, null);
+        JSObject r = new JSObject();
+        r.put("requested", ok);
+        call.resolve(r);
+    }
 }

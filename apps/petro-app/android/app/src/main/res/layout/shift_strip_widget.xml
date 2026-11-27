@@ -16,12 +16,12 @@
         <TextView android:id="@+id/w_remaining" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:fontFamily="@font/tajawal_regular" android:maxLines="1" android:textColor="#737B8C" />
     </LinearLayout>
     <LinearLayout android:id="@+id/w_cells" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal">
-        <TextView android:id="@+id/wc0" android:layout_width="24dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#374151" />
-        <TextView android:id="@+id/wc1" android:layout_width="24dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#374151" />
-        <TextView android:id="@+id/wc2" android:layout_width="24dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#374151" />
-        <TextView android:id="@+id/wc3" android:layout_width="24dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#374151" />
-        <TextView android:id="@+id/wc4" android:layout_width="24dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#374151" />
-        <TextView android:id="@+id/wc5" android:layout_width="24dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#374151" />
-        <TextView android:id="@+id/wc6" android:layout_width="24dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#374151" />
+        <ImageView android:id="@+id/wc0" android:layout_width="26dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+        <ImageView android:id="@+id/wc1" android:layout_width="26dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+        <ImageView android:id="@+id/wc2" android:layout_width="26dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+        <ImageView android:id="@+id/wc3" android:layout_width="26dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+        <ImageView android:id="@+id/wc4" android:layout_width="26dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+        <ImageView android:id="@+id/wc5" android:layout_width="26dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+        <ImageView android:id="@+id/wc6" android:layout_width="26dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:contentDescription="@null" />
     </LinearLayout>
 </LinearLayout>

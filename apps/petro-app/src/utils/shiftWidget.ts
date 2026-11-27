@@ -98,6 +98,8 @@ interface ShiftWidgetPlugin {
   addListener(ev: 'widgetDay', cb: (d: { day: string }) => void): Promise<{ remove: () => Promise<void> }>;
   update(opts: { data: string; cal?: string; theme?: string; top?: string }): Promise<void>;
   setTheme(opts: { theme: string }): Promise<void>;
+  hasWidget(): Promise<{ has: boolean; canPin: boolean }>;
+  pinWidget(): Promise<{ requested: boolean }>;
 }
 const ShiftWidget = registerPlugin<ShiftWidgetPlugin>('ShiftWidget');
 
@@ -143,4 +145,15 @@ export async function setWidgetTheme(id: WidgetThemeId): Promise<void> {
     if (!isWidgetPlatform()) return;
     await ShiftWidget.setTheme({ theme: id });
   } catch { /* الأداة اختياري */ }
+}
+
+/** أندرويد: هل الويدجت على الشاشة، وهل يمكن عرض نافذة النظام للإضافة. iOS: لا واجهة، فنعرض الخطوات فقط */
+export async function widgetStatus(): Promise<{ has: boolean; canPin: boolean }> {
+  try {
+    if (Capacitor.getPlatform() !== 'android') return { has: false, canPin: false };
+    return await ShiftWidget.hasWidget();
+  } catch { return { has: false, canPin: false }; }
+}
+export async function requestPinWidget(): Promise<boolean> {
+  try { return (await ShiftWidget.pinWidget()).requested; } catch { return false; }
 }

@@ -112,6 +112,42 @@ final class CalendarCellRenderer {
         return bmp;
     }
 
+
+    /** خانة «الأسبوع بالحروف» (ورديتي 4×2 خيار ب، والشريط 4×1 خيار و): اسم اليوم (اختياري) + رقمه (اختياري) + حرف الوردية؛ اليوم بحلقة التمييز */
+    static Bitmap week(String type, String wd, String day, boolean today, boolean past, boolean full, AppTokens tk, Typeface bold, Typeface regular) {
+        final int w = W, h = full ? 150 : 130;
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        boolean has = type != null && !type.isEmpty();
+        int ti = has ? WidgetCommon.typeIndex(type.charAt(0)) : 3;
+        float r = 8 * S * 0.62f, ins = today ? 4 : 0;
+        if (today) {
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5); p.setColor(tk.primary);
+            cv.drawRoundRect(new RectF(2.5f, 2.5f, w - 2.5f, h - 2.5f), r, r, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(has ? tk.cellBg[ti] : (tk.dark ? 0x40292C3D : 0x99E9EEF2));
+        RectF box = new RectF(ins + 3, ins + 3, w - ins - 3, h - ins - 3);
+        cv.drawRoundRect(box, r, r, p);
+        int fg = has ? tk.cellFg[ti] : tk.muted;
+        int alpha = past && !today ? 170 : 255;
+        p.setTextAlign(Paint.Align.CENTER);
+        float cx = w / 2f;
+        if (full) {
+            p.setTypeface(regular); p.setTextSize(24); p.setColor(fg); p.setAlpha((int) (alpha * 0.7f));
+            cv.drawText(wd, cx, 34, p);
+            p.setTypeface(bold); p.setTextSize(52); p.setColor(fg); p.setAlpha(alpha);
+            cv.drawText(day, cx, 90, p);
+            p.setTextSize(30); p.setAlpha((int) (alpha * 0.85f));
+            cv.drawText(has ? LETTER[ti] : "", cx, 130, p);
+        } else {
+            p.setTypeface(bold); p.setTextSize(today ? 78 : 64); p.setColor(fg); p.setAlpha(alpha);
+            cv.drawText(has ? LETTER[ti] : "·", cx, h / 2f + (today ? 27 : 22), p);
+        }
+        return bmp;
+    }
+
     private static void badge(Canvas cv, Paint p, String t, float x, float y, int color) {
         p.setTextAlign(Paint.Align.CENTER);
         float w = p.measureText(t) + 8 * 1.6f, h = 11 * S * 0.8f;
