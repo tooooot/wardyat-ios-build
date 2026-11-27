@@ -1,0 +1,51 @@
+name: Petro APK install check
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'APK public URL'
+        type: string
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Download and inspect
+        run: |
+          mkdir -p out && curl -sfL -o out/app.apk "${{ inputs.apk_url }}"
+          ls -la out/app.apk; sha256sum out/app.apk | tee out/sha.txt
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          { echo "== apksigner"; "$BT/apksigner" verify -v --print-certs out/app.apk 2>&1 | head -20
+            echo "== zipalign"; "$BT/zipalign" -c -P 16 4 out/app.apk && echo aligned-ok || echo NOT-ALIGNED
+            echo "== badging"; "$BT/aapt" dump badging out/app.apk | grep -E "^package|sdkVersion|targetSdk|native-code|launchable" | head
+            echo "== receivers"; "$BT/aapt" dump xmltree out/app.apk AndroidManifest.xml | grep -E "receiver|service|activity" -A1 | grep -E "name" | head -30; } > out/inspect.txt 2>&1
+          cat out/inspect.txt
+      - name: Emulator install
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: |
+            adb install -r out/app.apk > out/install.txt 2>&1 || true
+            cat out/install.txt
+            adb shell pm list packages | grep wardyat > out/pkgs.txt || true
+            adb shell monkey -p net.wardyat.petro.test -c android.intent.category.LAUNCHER 1 > out/launch.txt 2>&1 || true
+            sleep 8
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > out/resumed.txt || true
+            adb exec-out screencap -p > out/screen.png || true
+            adb logcat -d -s AndroidRuntime:E ActivityManager:W PackageManager:W > out/logcat.txt || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-install
+          path: out/
