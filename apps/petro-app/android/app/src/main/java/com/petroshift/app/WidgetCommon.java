@@ -190,12 +190,11 @@ final class WidgetCommon {
 
         android.graphics.Typeface bold = font(ctx, R.font.tajawal_bold, android.graphics.Typeface.DEFAULT_BOLD);
         android.graphics.Typeface regular = font(ctx, R.font.tajawal_regular, android.graphics.Typeface.DEFAULT);
-        Bitmap blank = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
         for (int i = 0; i < CalendarModel.CELLS; i++) {
             CalendarModel.Cell c = s.cells[i];
             int id = CAL_IDS[i];
             if (!c.inMonth) {
-                v.setImageViewBitmap(id, blank);
+                v.setImageViewBitmap(id, CalendarCellRenderer.empty(tk, plan.cellH));
                 v.setCharSequence(id, "setContentDescription", null);
                 continue;
             }
@@ -214,6 +213,20 @@ final class WidgetCommon {
             v.setTextViewText(LEGEND_IDS[i], sp2);
             v.setTextColor(LEGEND_IDS[i], tk.legendFg[i]);
             v.setInt(LEGEND_IDS[i], "setBackgroundResource", tk.pillRes[i]);
+        }
+        // بطاقة اليوم: وردية اليوم وتقدمها والتي بعدها (تملأ المساحة الفائضة بدل فراغ)
+        v.setViewVisibility(R.id.w_panel, plan.panel ? View.VISIBLE : View.GONE);
+        if (plan.panel) {
+            WidgetModel.State day = WidgetModel.render(sp.getString(KEY_DATA, null), todayKey());
+            v.setInt(R.id.w_panel, "setBackgroundResource", tk.cardRes);
+            v.setInt(R.id.pn_dot, "setColorFilter", day.stale ? tk.muted : tk.cellFg[typeIndex(day.type)]);
+            v.setTextViewText(R.id.pn_title, day.title);
+            v.setTextViewText(R.id.pn_sub, day.stale ? "" : day.progress + " · " + day.remaining);
+            v.setTextViewText(R.id.pn_next, day.next);
+            v.setTextColor(R.id.pn_title, tk.fg);
+            v.setTextColor(R.id.pn_sub, tk.muted);
+            v.setTextColor(R.id.pn_next, tk.muted);
+            v.setOnClickPendingIntent(R.id.w_panel, openApp(ctx));
         }
         v.setOnClickPendingIntent(R.id.w_titlebox, openApp(ctx));
         v.setOnClickPendingIntent(R.id.w_prev, navIntent(ctx, -1));

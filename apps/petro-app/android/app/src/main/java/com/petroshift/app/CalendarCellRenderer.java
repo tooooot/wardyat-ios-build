@@ -102,6 +102,16 @@ final class CalendarCellRenderer {
         return bmp;
     }
 
+    /** خانة فارغة (قبل أول الشهر وبعد آخره): بلاطة باهتة كما في التطبيق (bg-muted/20) بدل فراغ */
+    static Bitmap empty(AppTokens tk, int bmpH) {
+        Bitmap bmp = Bitmap.createBitmap(W, bmpH, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(tk.dark ? 0x40292C3D : 0x99E9EEF2);
+        cv.drawRoundRect(new RectF(1, 1, W - 1, bmpH - 1), 8 * S * 0.62f, 8 * S * 0.62f, p);
+        return bmp;
+    }
+
     private static void badge(Canvas cv, Paint p, String t, float x, float y, int color) {
         p.setTextAlign(Paint.Align.CENTER);
         float w = p.measureText(t) + 8 * 1.6f, h = 11 * S * 0.8f;

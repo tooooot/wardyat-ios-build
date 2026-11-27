@@ -106,4 +106,12 @@
         <TextView android:id="@+id/lg2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="2dp" android:paddingHorizontal="7dp" android:paddingVertical="4dp" android:textSize="11sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
         <TextView android:id="@+id/lg3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="2dp" android:paddingHorizontal="7dp" android:paddingVertical="4dp" android:textSize="11sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
     </LinearLayout>
+    <LinearLayout android:id="@+id/w_panel" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:minHeight="56dp" android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="14dp" android:background="@drawable/app_card">
+        <ImageView android:id="@+id/pn_dot" android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/app_dot" android:contentDescription="@null" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp" android:orientation="vertical">
+            <TextView android:id="@+id/pn_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="16sp" android:fontFamily="@font/tajawal_bold" android:textColor="#2B303B" android:maxLines="1" />
+            <TextView android:id="@+id/pn_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:fontFamily="@font/tajawal_regular" android:textColor="#737B8C" android:maxLines="1" />
+            <TextView android:id="@+id/pn_next" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:fontFamily="@font/tajawal_regular" android:textColor="#737B8C" android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

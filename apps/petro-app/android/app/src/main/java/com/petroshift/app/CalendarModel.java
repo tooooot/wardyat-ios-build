@@ -166,6 +166,7 @@ public final class CalendarModel {
         public int cellH;          // ارتفاع صورة خانة اليوم بالبكسل المرجعي (عرضها 112)
         public boolean hijri;      // الرقم الهجري تحت الميلادي
         public boolean letter;     // حرف الوردية في السطر الثالث
+        public boolean panel;      // بطاقة «اليوم» أسفل التقويم تملأ ما بقي من الارتفاع بدل فراغ فارغ
     }
 
     public static Plan plan(int widthDp, int heightDp) { return plan(widthDp, heightDp, 6); }
@@ -185,8 +186,11 @@ public final class CalendarModel {
         if (heightDp >= base + strip + legend + need) { p.strip = true; p.legend = true; }
         else if (heightDp >= base + legend + need) { p.legend = true; }
         int fixed = base + (p.strip ? strip : 0) + (p.legend ? legend : 0);
-        double cellSlot = Math.max(50, heightDp - fixed) / (double) r;
-        double ratio = Math.min(1.0, Math.max(0.5, (cellSlot - 4) / side));
+        double leftover = heightDp - fixed - need;
+        // ما بقي بعد خانات مربعة: بطاقة «اليوم» إن اتسع لها، وإلا تمتد الخانات حتى 8% فقط ليختفي الفراغ دون أن تبدو مستطيلة
+        p.panel = leftover >= 64;
+        double cellSlot = Math.max(50, heightDp - fixed - (p.panel ? 70 : 0)) / (double) r;
+        double ratio = Math.min(p.panel ? 1.0 : 1.08, Math.max(0.5, (cellSlot - 4) / side));
         p.cellH = (int) Math.round(112 * ratio);
         p.hijri = p.cellH >= 66;
         p.letter = p.cellH >= 92;

@@ -102,15 +102,17 @@ public class CalendarModelTest {
         CalendarModel.Plan big = CalendarModel.plan(340, 560, 5);   // محتوى كامل
         assertTrue(big.strip);
         assertTrue(big.legend);
-        assertEquals(112, big.cellH);                                // مربعة
-        CalendarModel.Plan mid = CalendarModel.plan(340, 440, 5);   // بلا شريط الراتب
+        assertTrue(big.cellH >= 112 && big.cellH <= 121);            // مربعة (حتى +8%)
+        CalendarModel.Plan mid = CalendarModel.plan(340, 400, 5);   // بلا شريط الراتب
         assertFalse(mid.strip);
         assertTrue(mid.legend);
         CalendarModel.Plan small = CalendarModel.plan(340, 300, 5); // لا يتسع: خانات أقصر لا أطول
         assertFalse(small.strip);
         assertFalse(small.legend);
         assertTrue(small.cellH < 112 && small.cellH >= 56);
-        for (int h = 150; h < 800; h += 50) assertTrue(CalendarModel.plan(340, h, 6).cellH <= 112);
+        for (int h = 150; h < 800; h += 50) assertTrue(CalendarModel.plan(340, h, 6).cellH <= 121);
+        assertTrue(CalendarModel.plan(340, 700, 5).panel);   // ارتفاع زائد: بطاقة اليوم لا فراغ
+        assertFalse(CalendarModel.plan(340, 300, 5).panel);
     }
 
     @Test public void emptyWeekRowsAreCounted() {
