@@ -153,22 +153,19 @@ final class WidgetCommon {
         String top = sp.getString(KEY_TOP, null);
         v.setViewVisibility(R.id.w_strip, plan.strip ? View.VISIBLE : View.GONE);
         v.setInt(R.id.w_strip, "setBackgroundResource", tk.stripRes);
-        for (int id : new int[]{R.id.st1_box, R.id.st2_box, R.id.st3_box}) {
+        for (int id : new int[]{R.id.st1_box, R.id.st2_box}) {
             v.setInt(id, "setBackgroundResource", tk.stripCellRes);
             v.setOnClickPendingIntent(id, openApp(ctx));
         }
         v.setImageViewResource(R.id.ic1, R.drawable.ic_wallet);
         v.setImageViewResource(R.id.ic2, R.drawable.ic_stub);
-        v.setImageViewResource(R.id.ic3, R.drawable.ic_cal);
-        for (int id : new int[]{R.id.ic1, R.id.ic2, R.id.ic3}) v.setInt(id, "setColorFilter", tk.salary);
+        for (int id : new int[]{R.id.ic1, R.id.ic2}) v.setInt(id, "setColorFilter", tk.salary);
         v.setTextViewText(R.id.st1_lbl, "الراتب");
         v.setTextViewText(R.id.st1_val, TopModel.label(TopModel.nextDays(top, 's', todayKey())));
         v.setTextViewText(R.id.st2_lbl, "كعب الشيك");
         v.setTextViewText(R.id.st2_val, TopModel.label(TopModel.nextDays(top, 'k', todayKey())));
-        v.setTextViewText(R.id.st3_lbl, s.hDay.isEmpty() ? "اليوم" : s.hDay + " " + s.hMonthYear);
-        v.setTextViewText(R.id.st3_val, s.gDay + " " + s.gMonthYear.replaceAll(" \\d+$", ""));
-        for (int id : new int[]{R.id.st1_lbl, R.id.st2_lbl, R.id.st3_lbl}) v.setTextColor(id, tk.muted);
-        for (int id : new int[]{R.id.st1_val, R.id.st2_val, R.id.st3_val}) v.setTextColor(id, tk.fg);
+        for (int id : new int[]{R.id.st1_lbl, R.id.st2_lbl}) v.setTextColor(id, tk.muted);
+        for (int id : new int[]{R.id.st1_val, R.id.st2_val}) v.setTextColor(id, tk.fg);
 
         // لا بيانات (تطبيق جديد لم يُفتح بعد): نقول للمستخدم ما يفعل بدل أن يبدو الويدجت جامداً
         boolean stale = !s.hasData || s.hDay.isEmpty();

@@ -74,7 +74,7 @@ public class WidgetEmuTest {
 
     File outDir(Context ctx) { File f = ctx.getExternalFilesDir(null); f.mkdirs(); return f; }
 
-    void shot(Context ctx, String name) throws Throwable { shot(ctx, name, 340, 420); }
+    void shot(Context ctx, String name) throws Throwable { shot(ctx, name, 340, 520); }
 
     void shot(Context ctx, String name, int wDp, int hDp) throws Throwable {
         WidgetCommon.sizeOverride = new int[]{wDp, hDp};
@@ -113,11 +113,11 @@ public class WidgetEmuTest {
             rep.append("render ms: ").append((System.nanoTime() - t0) / 1000000).append('\n');
 
             shot(ctx, "cal_tall", 360, 640);
-            shot(ctx, "cal_4x6", 340, 420);
-            shot(ctx, "cal_4x5", 340, 340);
-            shot(ctx, "cal_4x4", 340, 250);
+            shot(ctx, "cal_4x6", 340, 520);
+            shot(ctx, "cal_4x5", 340, 430);
+            shot(ctx, "cal_4x4", 340, 300);
             WidgetCommon.prefs(ctx).edit().putString(WidgetCommon.KEY_THEME, "dark").commit();
-            shot(ctx, "cal_dark", 340, 420);
+            shot(ctx, "cal_dark", 340, 520);
             WidgetCommon.prefs(ctx).edit().putString(WidgetCommon.KEY_THEME, "petro").commit();
             WidgetCommon.sizeOverride = null;
 

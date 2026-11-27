@@ -170,16 +170,24 @@ public final class CalendarModel {
 
     public static Plan plan(int widthDp, int heightDp) { return plan(widthDp, heightDp, 6); }
 
-    /** rows: عدد صفوف الأسابيع الظاهرة فعلاً. الثوابت مقاسة من التخطيط على محاكي حقيقي. */
+    /**
+     * الخانة مربعة كما في التطبيق (aspect-square) والويدجت يلائم محتواه: تُسقَط وسيلة الإيضاح ثم شريط الراتب حين يضيق الارتفاع،
+     * وإن بقي ضيقاً قصُر ارتفاع الخانة (لا يزيد عن عرضها أبداً). الثوابت مقاسة من التخطيط على محاكي حقيقي.
+     */
     public static Plan plan(int widthDp, int heightDp, int rows) {
         Plan p = new Plan();
-        p.strip = heightDp >= 340;
-        p.legend = heightDp >= 300;
-        // حشوة 16 + شريط الشهر 52 + أيام الأسبوع 28 + حشوة الشبكة 4 + (الشريط 62) + (وسيلة الإيضاح 38)
-        int fixed = 16 + 52 + 28 + 4 + (p.strip ? 62 : 0) + (p.legend ? 38 : 0);
-        double cellH = Math.max(100, heightDp - fixed) / (double) Math.max(4, rows);
-        double cellW = Math.max(30, (widthDp - 16 - 4) / 7.0 - 4);
-        p.cellH = (int) Math.max(56, Math.min(210, Math.round(112 * cellH / cellW)));
+        int r = Math.max(4, rows);
+        double side = Math.max(24, (widthDp - 16 - 4) / 7.0 - 4);  // عرض الخانة بلا هوامشها
+        double slot = side + 4;                                     // مع هامش 2dp من كل جهة
+        int base = 16 + 52 + 28 + 4;                                // حشوة + شريط الشهر + أيام الأسبوع + حشوة الشبكة
+        int strip = 62, legend = 38;
+        double need = r * slot;
+        if (heightDp >= base + strip + legend + need) { p.strip = true; p.legend = true; }
+        else if (heightDp >= base + legend + need) { p.legend = true; }
+        int fixed = base + (p.strip ? strip : 0) + (p.legend ? legend : 0);
+        double cellSlot = Math.max(50, heightDp - fixed) / (double) r;
+        double ratio = Math.min(1.0, Math.max(0.5, (cellSlot - 4) / side));
+        p.cellH = (int) Math.round(112 * ratio);
         p.hijri = p.cellH >= 66;
         p.letter = p.cellH >= 92;
         return p;

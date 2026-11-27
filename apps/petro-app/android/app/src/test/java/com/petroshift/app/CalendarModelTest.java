@@ -99,16 +99,18 @@ public class CalendarModelTest {
     }
 
     @Test public void planAdaptsToWidgetSize() {
-        CalendarModel.Plan big = CalendarModel.plan(340, 420, 5);   // 4×5
+        CalendarModel.Plan big = CalendarModel.plan(340, 560, 5);   // محتوى كامل
         assertTrue(big.strip);
         assertTrue(big.legend);
-        assertTrue(big.hijri);
-        CalendarModel.Plan small = CalendarModel.plan(340, 300, 5); // 4×4 صغيرة: بلا شريط الراتب
+        assertEquals(112, big.cellH);                                // مربعة
+        CalendarModel.Plan mid = CalendarModel.plan(340, 440, 5);   // بلا شريط الراتب
+        assertFalse(mid.strip);
+        assertTrue(mid.legend);
+        CalendarModel.Plan small = CalendarModel.plan(340, 300, 5); // لا يتسع: خانات أقصر لا أطول
         assertFalse(small.strip);
-        assertTrue(small.legend);
-        CalendarModel.Plan tiny = CalendarModel.plan(250, 120, 6);
-        assertTrue(tiny.cellH >= 56 && tiny.cellH <= 210);
-        assertTrue(CalendarModel.plan(340, 420, 4).cellH >= CalendarModel.plan(340, 420, 6).cellH);
+        assertFalse(small.legend);
+        assertTrue(small.cellH < 112 && small.cellH >= 56);
+        for (int h = 150; h < 800; h += 50) assertTrue(CalendarModel.plan(340, h, 6).cellH <= 112);
     }
 
     @Test public void emptyWeekRowsAreCounted() {
