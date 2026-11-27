@@ -74,7 +74,7 @@ final class WidgetCommon {
             v.setTextViewText(R.id.w_remaining, s.next);
             v.setTextColor(R.id.w_remaining, tk.muted);
         } else if (!s.stale) {
-            v.setTextViewText(R.id.w_remaining, s.progress + " · الراتب " + TopModel.label(TopModel.nextDays(top, 's', todayKey())));
+            v.setTextViewText(R.id.w_remaining, s.progress.replace("اليوم ","").replace(" من ", "/") + " · الراتب " + TopModel.label(TopModel.nextDays(top, 's', todayKey())));
         }
         v.setViewVisibility(R.id.w_cells, s.stale ? View.GONE : View.VISIBLE);
         // الأسبوع بالحروف: ثلاثة أيام قبل اليوم وثلاثة بعده من بيانات التقويم
