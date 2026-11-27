@@ -23,7 +23,7 @@
                     <TextView android:id="@+id/st2_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:fontFamily="@font/tajawal_bold" android:textColor="#2B303B" android:maxLines="1" />
                 </LinearLayout>
             </LinearLayout>
-            <LinearLayout android:id="@+id/st3_box" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:background="@drawable/app_strip_cell">
+            <LinearLayout android:id="@+id/st3_box" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1.5" android:layout_marginHorizontal="3dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:background="@drawable/app_strip_cell">
                 <ImageView android:id="@+id/ic3" android:layout_width="18dp" android:layout_height="18dp" android:contentDescription="@null" />
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:orientation="vertical">
                     <TextView android:id="@+id/st3_lbl" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:fontFamily="@font/tajawal_regular" android:textColor="#737B8C" android:maxLines="1" />
@@ -33,7 +33,7 @@
     </LinearLayout>
     <TextView android:id="@+id/w_stale" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#B45309" android:visibility="gone" />
     <LinearLayout android:id="@+id/w_card" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:background="@drawable/app_card">
-        <LinearLayout android:id="@+id/w_band" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="10dp" android:paddingVertical="8dp" android:background="@drawable/app_band">
+        <LinearLayout android:id="@+id/w_band" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="10dp" android:paddingVertical="6dp" android:background="@drawable/app_band">
             <ImageView android:id="@+id/w_prev" android:layout_width="36dp" android:layout_height="32dp" android:padding="6dp" android:src="@drawable/ic_chev_right" android:tint="#FFFFFF" android:contentDescription="@null" />
             <LinearLayout android:id="@+id/w_titlebox" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
                 <TextView android:id="@+id/w_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="16sp" android:fontFamily="@font/tajawal_bold" android:textColor="#FFFFFF" />
@@ -108,9 +108,9 @@
         </LinearLayout>
     </LinearLayout>
     <LinearLayout android:id="@+id/w_legend" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center">
-        <TextView android:id="@+id/lg0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="3dp" android:paddingHorizontal="10dp" android:paddingVertical="5dp" android:textSize="12sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
-        <TextView android:id="@+id/lg1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="3dp" android:paddingHorizontal="10dp" android:paddingVertical="5dp" android:textSize="12sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
-        <TextView android:id="@+id/lg2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="3dp" android:paddingHorizontal="10dp" android:paddingVertical="5dp" android:textSize="12sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
-        <TextView android:id="@+id/lg3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="3dp" android:paddingHorizontal="10dp" android:paddingVertical="5dp" android:textSize="12sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
+        <TextView android:id="@+id/lg0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="2dp" android:paddingHorizontal="7dp" android:paddingVertical="4dp" android:textSize="11sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
+        <TextView android:id="@+id/lg1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="2dp" android:paddingHorizontal="7dp" android:paddingVertical="4dp" android:textSize="11sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
+        <TextView android:id="@+id/lg2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="2dp" android:paddingHorizontal="7dp" android:paddingVertical="4dp" android:textSize="11sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
+        <TextView android:id="@+id/lg3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginHorizontal="2dp" android:paddingHorizontal="7dp" android:paddingVertical="4dp" android:textSize="11sp" android:fontFamily="@font/tajawal_medium" android:textColor="#374151" android:maxLines="1" />
     </LinearLayout>
 </LinearLayout>
