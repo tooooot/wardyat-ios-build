@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
@@ -21,37 +22,45 @@ import android.provider.Settings;
 import androidx.core.app.NotificationCompat;
 import org.json.JSONObject;
 
-/** يرنّ ويهتز ويُظهر شاشة المنبّه فوق كل شيء، ويعيدها إن غادرتَها. بعد ٩٠ ثانية بلا رد يعود بعد ٥ دقائق. */
+/**
+ * يُظهر شاشة المنبّه فوق كل شيء دقيقة واحدة. مع الصوت: رنّة، ثم صوت يشرح الأزرار (لمن لا يقرأ)، ثم الرنّة.
+ * coach2 صامت: يضيء الشاشة فقط. من لم يرد يبقى له إشعار صامت، بلا إعادة.
+ */
 public class AlarmService extends Service {
-    private static final String CH = "coach_alarm";
+    private static final String CH = "coach_alarm", MISSED = "coach_missed";
     private final Handler h = new Handler(Looper.getMainLooper());
-    private MediaPlayer player;
+    private MediaPlayer player, voice;
     private String raw;
-    private int ticks;
 
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override
     public int onStartCommand(Intent in, int flags, int startId) {
         if (in == null || in.getStringExtra("item") == null) { stopSelf(); return START_NOT_STICKY; }
-        raw = in.getStringExtra("item"); ticks = 0;
-        JSONObject item; try { item = new JSONObject(raw); } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
+        h.removeCallbacksAndMessages(null); stopSound();
+        raw = in.getStringExtra("item");
+        final JSONObject item; try { item = new JSONObject(raw); } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (Build.VERSION.SDK_INT >= 26) { NotificationChannel ch = new NotificationChannel(CH, "منبّه المدرّب", NotificationManager.IMPORTANCE_HIGH); ch.setSound(null, null); nm.createNotificationChannel(ch); }
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(CH, "منبّه المدرّب", NotificationManager.IMPORTANCE_HIGH); ch.setSound(null, null); ch.enableVibration(false); nm.createNotificationChannel(ch);
+            NotificationChannel m = new NotificationChannel(MISSED, "منبّه فاتك", NotificationManager.IMPORTANCE_LOW); nm.createNotificationChannel(m);
+        }
         PendingIntent open = PendingIntent.getActivity(this, 7003, screen(), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = new NotificationCompat.Builder(this, CH).setSmallIcon(getApplicationInfo().icon)
             .setContentTitle(item.optString("title")).setContentText(item.optString("body")).setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(true)
             .setContentIntent(open).setFullScreenIntent(open, true).build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(7004, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(7004, n);
-        ring();
+        if (!"coach2".equals(item.optString("kind"))) ring(item);
         show();
-        h.removeCallbacksAndMessages(null);
-        h.postDelayed(new Runnable() { @Override public void run() {
-            if (++ticks >= 9) { try { JSONObject it = new JSONObject(raw); Alarms.snooze(AlarmService.this, it, "session".equals(it.optString("kind")) ? 10 : 5); } catch (Exception ignored) { } AlarmActivity.close(); stopSelf(); return; }
-            if (!AlarmActivity.visible) show();
-            h.postDelayed(this, 10000);
-        } }, 10000);
+        h.postDelayed(() -> {   // دقيقة بلا رد
+            Alarms.result(this, item, "ignored");
+            Notification missed = new NotificationCompat.Builder(this, MISSED).setSmallIcon(getApplicationInfo().icon)
+                .setContentTitle(item.optString("title")).setContentText(item.optString("body")).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(this, 7005, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build();
+            try { nm.notify(7006, missed); } catch (SecurityException ignored) { }
+            AlarmActivity.close(); stopSelf();
+        }, 60000);
         return START_NOT_STICKY;
     }
 
@@ -61,22 +70,40 @@ public class AlarmService extends Service {
         if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) try { startActivity(screen()); } catch (Exception ignored) { }
     }
 
-    private void ring() {
-        stopSound();
+    private static AudioAttributes alarmAudio() { return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(); }
+
+    private void ring(JSONObject item) {
         AudioManager au = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         if (v != null) v.vibrate(new long[]{0, 800, 600}, 0, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+        h.postDelayed(() -> { if (v != null) v.cancel(); }, 20000);
         if (au.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;   // جوالك على الصامت (في المسجد مثلاً): اهتزاز وشاشة فقط
         try {
             player = new MediaPlayer();
-            player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            player.setAudioAttributes(alarmAudio());
             player.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));
             player.setLooping(true); player.prepare(); player.start();
         } catch (Exception e) { player = null; }
+        String file = "adhan".equals(item.optString("kind")) ? "adhan" : !Alarms.prayed(this, item) ? "ask" : "session";
+        h.postDelayed(() -> speak(file), 7000);
+        h.postDelayed(() -> { if (player != null) try { player.pause(); } catch (Exception ignored) { } }, 30000);   // نصف دقيقة صوت ثم هدوء
+    }
+
+    private void speak(String file) {
+        try {
+            if (player != null) player.pause();
+            AssetFileDescriptor fd = getAssets().openFd("coach/" + file + ".mp3");
+            voice = new MediaPlayer();
+            voice.setAudioAttributes(alarmAudio());
+            voice.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); fd.close();
+            voice.setOnCompletionListener(m -> { if (player != null) try { player.start(); } catch (Exception ignored) { } });
+            voice.prepare(); voice.start();
+        } catch (Exception e) { if (player != null) try { player.start(); } catch (Exception ignored) { } }
     }
 
     private void stopSound() {
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
+        if (voice != null) { try { voice.stop(); } catch (Exception ignored) { } voice.release(); voice = null; }
         Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE); if (v != null) v.cancel();
     }
 

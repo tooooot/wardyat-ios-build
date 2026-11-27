@@ -6,6 +6,8 @@ main = pathlib.Path('android/app/src/main'); java = main / 'java/net/wardyat/tha
 for f in here.glob('*.java'): shutil.copy(f, java / f.name)
 def edit(p, a, b):
     s = p.read_text(encoding='utf-8'); assert s.count(a) == 1, (p, a); p.write_text(s.replace(a, b), encoding='utf-8')
+assets = main / 'assets/coach'; assets.mkdir(parents=True, exist_ok=True)
+for f in (here / 'assets').iterdir(): shutil.copy(f, assets / f.name)
 edit(java / 'MainActivity.java', 'super.onCreate(savedInstanceState);', 'registerPlugin(CoachAlarmPlugin.class);\n        super.onCreate(savedInstanceState);')
 m = main / 'AndroidManifest.xml'
 edit(m, '</application>', '''    <activity android:name="net.wardyat.thabat.AlarmActivity" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:enableOnBackInvokedCallback="false" android:screenOrientation="portrait" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>

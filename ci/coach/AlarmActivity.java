@@ -1,25 +1,23 @@
 package net.wardyat.thabat;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 import org.json.JSONObject;
 import java.lang.ref.WeakReference;
 
-/** شاشة المنبّه: تملأ الشاشة ولا تُغلق إلا بإجابة. */
+/** شاشة المنبّه (صفحة assets/coach/alarm.html): تملأ الشاشة، أزرارها كبيرة بألوان وصور. */
 public class AlarmActivity extends Activity {
-    static boolean visible;
     private static WeakReference<AlarmActivity> current;
     private JSONObject item = new JSONObject();
+    private WebView web;
 
     static void close() { AlarmActivity a = current == null ? null : current.get(); if (a != null) a.finish(); }
 
@@ -29,52 +27,53 @@ public class AlarmActivity extends Activity {
         current = new WeakReference<>(this);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-        build(getIntent());
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#0F3D33"));
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new Bridge(), "A");
+        setContentView(web);
+        load(getIntent());
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); build(i); }
-    @Override protected void onResume() { super.onResume(); visible = true; }
-    @Override protected void onPause() { visible = false; super.onPause(); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); load(i); }
+    @Override protected void onDestroy() { if (web != null) web.destroy(); web = null; super.onDestroy(); }
     @Override public void onBackPressed() { /* لا خروج بزر الرجوع */ }
 
-    private void build(Intent in) {
-        try { item = new JSONObject(in.getStringExtra("item")); } catch (Exception ignored) { }
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setBackgroundColor(Color.parseColor("#0F3D33"));
-        box.setPadding(dp(24), dp(40), dp(24), dp(40)); box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        box.addView(text(item.optString("title"), 34, "#FFFFFF"));
-        box.addView(text(item.optString("body"), 18, "#BFE0D4"));
-        if ("prayer".equals(item.optString("kind"))) {
-            button(box, "صلّيتُ في المسجد  (١٠)", "#E0B04A", () -> Alarms.donePrayer(this, item, "mosque"));
-            button(box, "صلّيتُ في البيت  (٥)", "#FFFFFF", () -> Alarms.donePrayer(this, item, "home"));
-            button(box, "أنا ذاهب للمسجد — اسكت ٣٥ دقيقة", "#9FC9BA", () -> Alarms.snooze(this, item, 35));
-            button(box, "بعد ٥ دقائق", "#9FC9BA", () -> Alarms.snooze(this, item, 5));
-        } else if ("session".equals(item.optString("kind"))) {
-            button(box, "ابدأ الحصة", "#E0B04A", () -> {
-                Alarms.sp(this).edit().putBoolean("start", true).commit();
-                startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-            });
-            button(box, "بعد ١٠ دقائق", "#9FC9BA", () -> Alarms.snooze(this, item, 10));
-            int left = Alarms.skipsLeft(this);
-            if (left > 0) button(box, "ليس الآن — بعد الصلاة القادمة (بقي " + left + ")", "#9FC9BA", () -> Alarms.skip(this, item));
-        } else {
-            button(box, "ابدأ الآن", "#E0B04A", () -> { Alarms.snooze(this, item, 20); startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)); });
-            button(box, "بعد ١٠ دقائق", "#9FC9BA", () -> Alarms.snooze(this, item, 10));
+    private void load(Intent in) {
+        String raw = in.getStringExtra("item"); if (raw == null) { finish(); return; }
+        try {
+            JSONObject next = new JSONObject(raw);
+            if (next.optLong("log") == item.optLong("log") && item.length() > 0) return;   // نفس المنبّه: لا نعيد تحميل الشاشة
+            item = next;
+        } catch (Exception e) { finish(); return; }
+        web.loadUrl("file:///android_asset/coach/alarm.html");
+    }
+
+    private void stopRinging() { stopService(new Intent(this, AlarmService.class)); }
+
+    private class Bridge {
+        @JavascriptInterface public String info() {
+            try {
+                JSONObject o = new JSONObject(item.toString());
+                o.put("prayed", Alarms.prayed(AlarmActivity.this, item));
+                o.put("left", Alarms.left(AlarmActivity.this, item));
+                o.put("sound", !"coach2".equals(item.optString("kind")) && ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).getRingerMode() == AudioManager.RINGER_MODE_NORMAL);
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
         }
-        setContentView(box);
+        @JavascriptInterface public void act(String a) { runOnUiThread(() -> {
+            stopRinging();
+            if ("close".equals(a)) { finish(); return; }
+            Alarms.result(AlarmActivity.this, item, a);
+            if ("mosque".equals(a) || "home".equals(a)) Alarms.donePrayer(AlarmActivity.this, item, a);
+            else if ("later10".equals(a)) { Alarms.snooze(AlarmActivity.this, item, 10); finish(); }
+            else if ("start".equals(a)) {
+                Alarms.sp(AlarmActivity.this).edit().putBoolean("start", true).commit();
+                startActivity(new Intent(AlarmActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                finish();
+            }
+            else if ("dismiss".equals(a)) finish();
+        }); }
     }
-
-    private TextView text(String s, int size, String color) {
-        TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Color.parseColor(color)); t.setGravity(Gravity.CENTER); t.setPadding(0, 0, 0, dp(18)); return t;
-    }
-
-    private void button(LinearLayout box, String label, String color, Runnable act) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(19); b.setAllCaps(false); b.setTextColor(Color.parseColor("#0F3D33"));
-        GradientDrawable bg = new GradientDrawable(); bg.setColor(Color.parseColor(color)); bg.setCornerRadius(dp(18)); b.setBackground(bg);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64)); p.setMargins(0, dp(8), 0, dp(8));
-        b.setOnClickListener(v -> { stopService(new Intent(this, AlarmService.class)); act.run(); finish(); });
-        box.addView(b, p);
-    }
-
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 }

@@ -202,7 +202,8 @@ async function r3(en){const w=W[en],L=LET(en);let pos=0;st.innerHTML=`${vis(w,'s
 
 function flush(){flushDiag();const rest=tapLog.slice(flushed);if(!rest.length)return;flushed=tapLog.length;try{navigator.sendBeacon(`/api/k/${T}/steps`,new Blob([JSON.stringify(rest)],{type:'application/json'}))}catch(e){fetch(`/api/k/${T}/steps`,{method:'POST',body:JSON.stringify(rest),keepalive:true}).catch(()=>{})}}
 addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
-function finish(){$('#dots').innerHTML='';flush();const nw=plan.items.filter(i=>i.mode==='new').length,rv=plan.items.length-nw;
+function coachDone(){try{const c=window.Capacitor&&window.Capacitor.Plugins.CoachAlarm;if(c)c.done({task:'word'}).catch(()=>{})}catch(e){}}
+function finish(){$('#dots').innerHTML='';flush();coachDone();const nw=plan.items.filter(i=>i.mode==='new').length,rv=plan.items.length-nw;
  st.innerHTML=`<div class="big">🌟</div><div class="ar" style="font-size:36px">أحسنت يا ${plan.kid}!</div>${nw?`<div class="ar">سمعت الكلمة الجديدة ${loopHears} مرة</div>`:''}${rv?`<div class="ar">راجعت ${rv} كلمات قديمة</div>`:''}${audioFail?'<div class="hint">⚠️ بعض الأصوات لم تعمل — أخبر أبوك</div>':''}${plan.thabat?'<button class="btn" id="tb" style="margin-top:14px" onclick="location.href=\'https://thabat.wardyat.net/app\'">↩ العودة إلى ثبات</button>':''}`;
  mood('star',60000);sfx('cheer');burst(30);play('audio/cheer/c'+(Math.random()*8|0)+'.mp3')}
 /* ═══════ تخطّي المعروف ولعبة التعارف ═══════ */

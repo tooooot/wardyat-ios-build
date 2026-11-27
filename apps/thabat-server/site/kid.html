@@ -340,6 +340,8 @@ function lesson(u, kind, extra) {
   }
 
   function doneScreen(method) {
+      /* المدرّب: أُنجزت آية اليوم، فيسقط تنبيهها فوراً */
+      try { const ca = window.Capacitor && window.Capacitor.Plugins.CoachAlarm; if (ca && S.self && kind === 'new' && method !== 'pending' && S.newToday) ca.done({ task: 'ayah' }).catch(() => {}); } catch (_) {}
       try {
         const per = Math.round(((S.habitPts || {}).ayah || 0) / Math.max(1, S.target || 1)), pend = method === 'pending';
         const direct = !!window.NATIVE && !(LINKQ && LINKQ.length) && (kind === 'new' || kind === 'review');

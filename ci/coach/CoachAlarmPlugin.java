@@ -25,41 +25,14 @@ public class CoachAlarmPlugin extends Plugin {
     @Override
     public void load() {
         getActivity().getApplication().registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
-            @Override public void onActivityStarted(android.app.Activity a) { if (a instanceof AlarmActivity) return; if (started++ == 0) { foreground = true; back(); } }
-            @Override public void onActivityStopped(android.app.Activity a) { if (a instanceof AlarmActivity || a.isChangingConfigurations()) return; if (--started <= 0) { started = 0; foreground = false; left(); } }
+            @Override public void onActivityStarted(android.app.Activity a) { if (a instanceof AlarmActivity) return; if (started++ == 0) foreground = true; }
+            @Override public void onActivityStopped(android.app.Activity a) { if (a instanceof AlarmActivity || a.isChangingConfigurations()) return; if (--started <= 0) { started = 0; foreground = false; } }
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) { }
             @Override public void onActivityResumed(android.app.Activity a) { }
             @Override public void onActivityPaused(android.app.Activity a) { }
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) { }
             @Override public void onActivityDestroyed(android.app.Activity a) { }
         });
-    }
-
-    private JSONObject active() { JSONObject i = Alarms.obj(getContext(), "active"); return i.optLong("until") > System.currentTimeMillis() ? i : null; }
-
-    /** خرجتَ أثناء الحصة: مهلة ١٠ دقائق ثم منبّه يسمّي ما بقي */
-    private void left() { JSONObject i = active(); if (i != null && System.currentTimeMillis() >= Alarms.sp(getContext()).getLong("hold", 0)) Alarms.snooze(getContext(), i, 10); }
-
-    private void back() {
-        JSONObject i = active(); if (i == null) return;
-        JSONObject s = Alarms.obj(getContext(), "snoozed"), q = Alarms.obj(getContext(), "quiet"); s.remove(Alarms.key(i)); q.remove(Alarms.key(i));
-        Alarms.put(getContext(), "snoozed", s); Alarms.put(getContext(), "quiet", q); Alarms.scheduleNext(getContext());
-    }
-
-    /** item = ما بقي من الحصة الجارية، أو {} لإنهائها */
-    @PluginMethod
-    public void session(PluginCall call) {
-        JSObject i = call.getObject("item", new JSObject());
-        Alarms.put(getContext(), "active", i);
-        call.resolve();
-    }
-
-    /** بدأتَ الحصة بنفسك: يُلغى «ليس الآن» */
-    @PluginMethod
-    public void unhold(PluginCall call) {
-        Alarms.sp(getContext()).edit().putLong("hold", 0).commit();
-        Alarms.scheduleNext(getContext());
-        call.resolve();
     }
 
     @PluginMethod
@@ -69,22 +42,47 @@ public class CoachAlarmPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** items = المواعيد القادمة، done = الصلوات المسجلة، tasks = الباقي من المهام لكل يوم */
     @PluginMethod
     public void set(PluginCall call) {
         JSArray items = call.getArray("items", new JSArray());
         Context c = getContext();
+        try {
+            JSONObject done = call.getObject("done", new JSObject());
+            org.json.JSONArray acts = Alarms.arr(c, "actions");   // ما سُجّل من شاشة المنبّه ولم يصل التطبيق بعد
+            for (int n = 0; n < acts.length(); n++) { JSONObject a = acts.optJSONObject(n); if (a != null) done.put(a.optString("date") + "|" + a.optString("prayer"), a.optString("where")); }
+            Alarms.put(c, "done", done);
+        } catch (Exception ignored) { }
+        Alarms.put(c, "tasks", call.getObject("tasks", new JSObject()));
         Alarms.put(c, "list", items);
-        Alarms.put(c, "done", new JSONObject());   // القائمة الجديدة لا تحوي ما أُنجز
-        if (items.length() == 0) { Alarms.put(c, "snoozed", new JSONObject()); Alarms.put(c, "quiet", new JSONObject()); }
-        // تأجيل لمهمة أُنجزت (لم تعد في القائمة) يُحذف
-        java.util.Set<String> keys = new java.util.HashSet<>(); keys.add("test|test"); keys.add("test|session");
+        // تأجيل لموعد لم يعد مطلوباً (أُنجز أو أُوقف المدرّب) يُحذف
+        java.util.Set<String> keys = new java.util.HashSet<>();
         for (int n = 0; n < items.length(); n++) { JSONObject i = items.optJSONObject(n); if (i != null) keys.add(Alarms.key(i)); }
         JSONObject snoozed = Alarms.obj(c, "snoozed"); java.util.List<String> gone = new java.util.ArrayList<>();
-        for (java.util.Iterator<String> it = snoozed.keys(); it.hasNext(); ) { String k = it.next(); if (!keys.contains(k)) gone.add(k); }
+        String paused = call.getString("paused", "");
+        for (java.util.Iterator<String> it = snoozed.keys(); it.hasNext(); ) {
+            String k = it.next(); JSONObject i = snoozed.optJSONObject(k);
+            // المؤجَّل وقتُ أصله مضى فلا يظهر في القائمة الجديدة: نحذفه فقط إن لم يعد له داعٍ
+            if (i == null || i.optString("date").equals(paused) || !Alarms.needed(c, i)) gone.add(k);
+        }
         for (String k : gone) snoozed.remove(k);
         Alarms.put(c, "snoozed", snoozed);
         Alarms.scheduleNext(c);
         call.resolve();
+    }
+
+    /** أُنجزت مهمة داخل صفحة الدرس */
+    @PluginMethod
+    public void done(PluginCall call) {
+        Alarms.doneTask(getContext(), call.getString("task", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void log(PluginCall call) {
+        JSObject r = new JSObject();
+        try { r.put("entries", Alarms.arr(getContext(), "log")); } catch (Exception ignored) { }
+        call.resolve(r);
     }
 
     @PluginMethod
@@ -101,8 +99,6 @@ public class CoachAlarmPlugin extends Plugin {
         r.put("overlay", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c));
         r.put("fullScreen", Build.VERSION.SDK_INT < 34 || ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).canUseFullScreenIntent());
         r.put("exact", Build.VERSION.SDK_INT < 31 || ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms());
-        r.put("skipped", Alarms.sp(c).getLong("skipped", 0));
-        r.put("hold", Alarms.sp(c).getLong("hold", 0));
         r.put("notifications", NotificationManagerCompat.from(c).areNotificationsEnabled());
         call.resolve(r);
     }
@@ -114,19 +110,6 @@ public class CoachAlarmPlugin extends Plugin {
         if ("overlay".equals(w) && Build.VERSION.SDK_INT >= 23) i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg);
         else if ("fullScreen".equals(w) && Build.VERSION.SDK_INT >= 34) i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg);
         try { getContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { call.reject("settings"); return; }
-        call.resolve();
-    }
-
-    @PluginMethod
-    public void test(PluginCall call) {
-        try {
-            boolean ses = "session".equals(call.getString("kind", "prayer"));
-            JSONObject i = new JSONObject().put("kind", ses ? "session" : "prayer").put("date", "test").put("prayer", ses ? "" : "test")
-                .put("title", ses ? "حصة المدرّب" : "تجربة المنبّه").put("body", call.getString("body", "هكذا ألاحقك. اختر أي زر لإيقافه."));
-            Alarms.snooze(getContext(), i, 0);
-            JSONObject s = Alarms.obj(getContext(), "snoozed"); s.getJSONObject(Alarms.key(i)).put("at", System.currentTimeMillis() + 10000); Alarms.put(getContext(), "snoozed", s);
-            Alarms.scheduleNext(getContext());
-        } catch (Exception e) { call.reject("test"); return; }
         call.resolve();
     }
 }

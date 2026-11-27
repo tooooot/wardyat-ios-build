@@ -323,6 +323,14 @@ function mount(ctx) {
       if (sub === 'month' && m === 'GET') return send(res, 200, (await kidView(k, false)).points);
       if (sub === 'ack-news' && m === 'POST') { k.seenConf = Date.now(); await save(); return send(res, 200, { ok: true }); }
       if (!guard) return bad(403, 'للأب أو الأم فقط');
+      if (sub === 'alarmlog' && m === 'POST') {   // سجل تنبيهات المدرّب (أوقات ونتائج فقط) للمراجعة؛ آخر ٥٠٠
+        const dir = path.join(path.dirname(RELAY_DIR), 'alarmlog'), file = path.join(dir, k.id + '.json');
+        let old = []; try { old = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) {}
+        const all = new Map(old.map(e => [e.t, e]));
+        for (const e of (Array.isArray(body.entries) ? body.entries : []).slice(-100)) if (+e.t) all.set(+e.t, { t: +e.t, kind: String(e.kind || '').slice(0, 10), prayer: String(e.prayer || '').slice(0, 10), snooze: !!e.snooze, r: String(e.r || '').slice(0, 60) });
+        fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify([...all.values()].sort((a, b) => a.t - b.t).slice(-500)));
+        return send(res, 200, { ok: true });
+      }
       if (sub === 'habit-heard' && m === 'POST') {   // الأب سمع تسجيلات وحدة (كلماتي/انطلاقة): تُعلَّم مسموعة فتغيب من المراجعة
         const habit = String(body.habit || ''), rids = new Set((Array.isArray(body.rids) ? body.rids : []).map(String));
         (k.hlog || []).filter(e => e.habit === habit).forEach(e => (e.recs || []).forEach(r => { if (rids.has(r.id)) r.heard = true; if (!e.confAt && e.recs.every(x => x.heard)) e.confAt = Date.now(); }));

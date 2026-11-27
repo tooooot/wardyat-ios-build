@@ -9,27 +9,37 @@ import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** قائمة منبّهات المدرّب: لا نضبط في النظام إلا الأقرب، ثم نضبط التالي عند رنينه. */
+/**
+ * منبّهات المدرّب: لكل صلاة ثلاثة على الأكثر (adhan ثم coach1 بصوت ثم coach2 صامت)، ولا إعادة إلا بطلب المستخدم.
+ * لا نضبط في النظام إلا الأقرب، ثم نضبط التالي عند رنينه. وكل رنّة تُسجَّل.
+ */
 final class Alarms {
     static SharedPreferences sp(Context c) { return c.getSharedPreferences("coach_alarm", Context.MODE_PRIVATE); }
     static JSONArray arr(Context c, String k) { try { return new JSONArray(sp(c).getString(k, "[]")); } catch (Exception e) { return new JSONArray(); } }
     static JSONObject obj(Context c, String k) { try { return new JSONObject(sp(c).getString(k, "{}")); } catch (Exception e) { return new JSONObject(); } }
     static void put(Context c, String k, Object v) { sp(c).edit().putString(k, v.toString()).commit(); }
-    /** مفتاح المهمة: صلاة بعينها في يومها، أو العادات */
-    static String key(JSONObject i) { return i.optString("date") + "|" + ("prayer".equals(i.optString("kind")) ? i.optString("prayer") : i.optString("kind")); }
+
+    static String key(JSONObject i) { return i.optString("date") + "|" + i.optString("prayer") + "|" + i.optString("kind"); }
+    static boolean known(JSONObject i) { String k = i.optString("kind"); return "adhan".equals(k) || "coach1".equals(k) || "coach2".equals(k); }
+    static boolean prayed(Context c, JSONObject i) { return obj(c, "done").has(i.optString("date") + "|" + i.optString("prayer")); }
+    /** ما بقي من مهام ذلك اليوم: [{id,name}] */
+    static JSONArray left(Context c, JSONObject i) { JSONArray a = obj(c, "tasks").optJSONArray(i.optString("date")); return a == null ? new JSONArray() : a; }
+    /** هل بقي لهذا المنبّه داعٍ؟ */
+    static boolean needed(Context c, JSONObject i) {
+        if ("adhan".equals(i.optString("kind"))) return !prayed(c, i);
+        return !prayed(c, i) || left(c, i).length() > 0;
+    }
 
     static synchronized void scheduleNext(Context c) {
         long now = System.currentTimeMillis();
-        JSONArray list = arr(c, "list"); JSONObject quiet = obj(c, "quiet"), snoozed = obj(c, "snoozed"), done = obj(c, "done");
-        JSONObject best = null;
+        JSONArray list = arr(c, "list"); JSONObject snoozed = obj(c, "snoozed");
         java.util.List<JSONObject> all = new java.util.ArrayList<>();
-        for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i != null && i.optLong("at") >= quiet.optLong(key(i))) all.add(i); }
-        for (java.util.Iterator<String> it = snoozed.keys(); it.hasNext(); ) { JSONObject i = snoozed.optJSONObject(it.next()); if (i != null && (i.optLong("until") == 0 || i.optLong("at") < i.optLong("until"))) all.add(i); }
-        long hold = sp(c).getLong("hold", 0);
+        for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i != null) all.add(i); }
+        for (java.util.Iterator<String> it = snoozed.keys(); it.hasNext(); ) { JSONObject i = snoozed.optJSONObject(it.next()); if (i != null) all.add(i); }
+        JSONObject best = null;
         for (JSONObject i : all) {
-            if ("session".equals(i.optString("kind")) && !"test".equals(i.optString("date")) && i.optLong("at") < hold) continue;
-            if (i.optLong("at") <= now + 1000 || done.has(key(i))) continue;
-            if (best == null || i.optLong("at") < best.optLong("at") || (i.optLong("at") == best.optLong("at") && "prayer".equals(i.optString("kind")))) best = i;
+            if (!known(i) || i.optLong("at") <= now + 1000) continue;
+            if (best == null || i.optLong("at") < best.optLong("at")) best = i;
         }
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         Intent fire = new Intent(c, AlarmReceiver.class);
@@ -46,44 +56,53 @@ final class Alarms {
         } catch (SecurityException e) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best.optLong("at"), pi); }
     }
 
+    /** تأجيل: بطلب المستخدم (١٠ دقائق)، أو لأنه في مكالمة أو داخل التطبيق */
     static synchronized void snooze(Context c, JSONObject item, int minutes) {
         try {
-            JSONObject i = new JSONObject(item.toString()), quiet = obj(c, "quiet"), snoozed = obj(c, "snoozed");
-            long at = System.currentTimeMillis() + minutes * 60000L;
-            i.put("at", at); quiet.put(key(i), at); snoozed.put(key(i), i);
-            put(c, "quiet", quiet); put(c, "snoozed", snoozed);
+            JSONObject i = new JSONObject(item.toString()), snoozed = obj(c, "snoozed");
+            i.put("at", System.currentTimeMillis() + minutes * 60000L); i.put("snooze", true); i.remove("log");
+            snoozed.put(key(i), i); put(c, "snoozed", snoozed);
         } catch (Exception ignored) { }
         scheduleNext(c);
     }
 
-    static int skipsLeft(Context c) { return 2 - sp(c).getInt("skips_" + today(), 0); }
-    private static String today() { return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()); }
-
-    /** «ليس الآن»: لا حصة حتى موعد ما بعد الصلاة القادمة (مرتان في اليوم) */
-    static synchronized void skip(Context c, JSONObject item) {
+    /** سجل التنبيهات: سطر لكل موعد، ونتيجته تُكتب فيه لاحقاً. يُحفظ آخر ٣٠٠ */
+    static synchronized long log(Context c, JSONObject item, String result) {
+        long t = System.currentTimeMillis();
         try {
-            // موعد الحصة بعد الصلاة القادمة = أول حصة مجدولة تأتي بعد أكثر من ٤٠ دقيقة؛ وإن لم توجد فلا شيء بقية اليوم
-            long now = System.currentTimeMillis(), hold = 0; JSONArray list = arr(c, "list");
-            for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i != null && "session".equals(i.optString("kind")) && i.optLong("at") > now + 40 * 60000L && (hold == 0 || i.optLong("at") < hold)) hold = i.optLong("at"); }
-            java.util.Calendar mid = java.util.Calendar.getInstance(); mid.add(java.util.Calendar.DATE, 1); mid.set(java.util.Calendar.HOUR_OF_DAY, 0); mid.set(java.util.Calendar.MINUTE, 0);
-            if (hold == 0 || hold > mid.getTimeInMillis()) hold = mid.getTimeInMillis();
-            JSONObject q = obj(c, "quiet"), s = obj(c, "snoozed");
-            q.remove(key(item)); s.remove(key(item));
-            put(c, "quiet", q); put(c, "snoozed", s); put(c, "active", new JSONObject());
-            sp(c).edit().putLong("hold", hold).putLong("skipped", now).commit();
-            if (!"test".equals(item.optString("date"))) sp(c).edit().putInt("skips_" + today(), 2 - skipsLeft(c) + 1).commit();
+            JSONArray a = arr(c, "log");
+            a.put(new JSONObject().put("t", t).put("kind", item.optString("kind")).put("prayer", item.optString("prayer")).put("snooze", item.optBoolean("snooze")).put("r", result));
+            while (a.length() > 300) a.remove(0);
+            put(c, "log", a);
         } catch (Exception ignored) { }
-        scheduleNext(c);
+        return t;
+    }
+
+    static synchronized void result(Context c, JSONObject item, String result) {
+        try {
+            long t = item.optLong("log"); JSONArray a = arr(c, "log");
+            for (int n = a.length() - 1; n >= 0; n--) { JSONObject e = a.optJSONObject(n); if (e != null && e.optLong("t") == t) { e.put("r", e.optString("r").isEmpty() ? result : e.optString("r") + "," + result); break; } }
+            put(c, "log", a);
+        } catch (Exception ignored) { }
     }
 
     static synchronized void donePrayer(Context c, JSONObject item, String where) {
         try {
-            if (!"test".equals(item.optString("date"))) {
-                JSONArray a = arr(c, "actions"); a.put(new JSONObject().put("date", item.optString("date")).put("prayer", item.optString("prayer")).put("where", where)); put(c, "actions", a);
-                JSONObject d = obj(c, "done"); d.put(key(item), true); put(c, "done", d);
-            }
-            JSONObject s = obj(c, "snoozed"); s.remove(key(item)); put(c, "snoozed", s);
+            JSONArray a = arr(c, "actions"); a.put(new JSONObject().put("date", item.optString("date")).put("prayer", item.optString("prayer")).put("where", where)); put(c, "actions", a);
+            JSONObject d = obj(c, "done"); d.put(item.optString("date") + "|" + item.optString("prayer"), where); put(c, "done", d);
         } catch (Exception ignored) { }
         scheduleNext(c);
+    }
+
+    static String today() { return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()); }
+
+    /** إنجاز مهمة من داخل صفحة الدرس: يسقط منبّهها فوراً */
+    static synchronized void doneTask(Context c, String task) {
+        try {
+            JSONObject all = obj(c, "tasks"); JSONArray a = all.optJSONArray(today()), keep = new JSONArray();
+            if (a == null) return;
+            for (int n = 0; n < a.length(); n++) { JSONObject t = a.optJSONObject(n); if (t != null && !task.equals(t.optString("id"))) keep.put(t); }
+            all.put(today(), keep); put(c, "tasks", all);
+        } catch (Exception ignored) { }
     }
 }
