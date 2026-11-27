@@ -110,10 +110,10 @@ function centerAyah(c) {
   c.cam = api; return api;
 }
 function stopAudio() { if (audio) { audio.onended = null; audio.pause(); audio = null; } }
-const audioOf = key => new Audio('/audio/' + key + '.mp3');
+const audioOf = key => new Audio(((PLAN[key] || {}).ds ? '/audio/' : '/audio-ab/') + key + '.mp3');
 
 async function load() {
-  try { await Mushaf.init(); PLAN = await fetch('/data/plan.json?v=20261101ac').then(r => r.json()).catch(() => ({})); S = await api(stateApi()); RATE = Math.max(.8, Math.min(1.5, +S.speed || 1)); if (V2) return new URLSearchParams(location.search).get('placement') ? startPlacement() : startV2(); home(); }
+  try { await Mushaf.init(); PLAN = await fetch('/data/plan.json?v=20261101ac').then(r => r.json()).catch(() => ({})); PLAN = Object.assign({}, await fetch('/data/plan_all.json?v=1').then(r => r.json()).catch(() => ({})), PLAN); /* باقي المصحف: توقيت الكلمات */ S = await api(stateApi()); RATE = Math.max(.8, Math.min(1.5, +S.speed || 1)); if (V2) return new URLSearchParams(location.search).get('placement') ? startPlacement() : startV2(); home(); }
   catch (e) { if (V2) return void (location.href = '/app'); show(el('div', { class: 'card' }, el('h2', {}, 'الرابط غير صحيح'), el('p', { class: 'mute' }, 'اطلب من أبيك الرابط الخاص بك.'))); }
 }
 // اختبار المستوى «أكمل من هذه الآية»: تُعرض بداية ست آيات من مقرّره ويكمل الولد الباقي؛ النتيجة تُحفظ ويقترح التطبيق مستوى والأب يعتمد

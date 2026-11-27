@@ -529,7 +529,7 @@ function kidDetail(id) {
     const edit = el('div', { class: 'card' }, el('h2', {}, 'البيانات والعادات'), skeleton(1));
     kidForm(k).then(form => edit.replaceChildren(el('h2', {}, 'البيانات والعادات'), ...form)).catch(() => edit.replaceChildren(errorBox(() => kidDetail(id))));
     return el('div', {}, mine ? '' : el('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(k.name, idx, 56), el('div', { class: 'grow' }, el('h1', { style: 'margin:0' }, k.name), statusChip(k))),
-      ...(!mine && pendingBox(k) ? [pendingBox(k)] : []), mine ? '' : kidRecordingsCard(k), k.self ? '' : inv,
+      mine ? surahCard(k) : '', ...(!mine && pendingBox(k) ? [pendingBox(k)] : []), mine ? '' : kidRecordingsCard(k), k.self ? '' : inv,
       mine ? '' : el('div', { class: 'card' }, el('h2', {}, 'المكافأة والنقاط'), el('p', { class: 'mute' }, 'كل يوم كامل = 100 نقطة. التطبيق لا يدفع؛ أنت تسلّم المكافأة.'), rw.node, el('button', { class: 'btn', onclick: async () => { try { await rw.save(); } catch (e) { toast(errMsg(e)); } } }, 'حفظ المكافأة')),
       mine ? '' : skillsCard(k),
       memoCard(k),
@@ -689,6 +689,12 @@ function checklistCard(f) {   // «ابدأ في 5 دقائق»: تظهر حتى
   return el('div', { class: 'card' }, el('div', { class: 'row sb' }, el('h2', { style: 'margin:0' }, 'ابدأ في 5 دقائق'), el('span', { class: 'chip' }, `${done}/5`)), el('div', { class: 'bar' }, el('i', { style: `width:${done * 20}%` })),
     steps.map(([t, ok, fn]) => el('div', { class: 'sw tap', style: 'cursor:pointer', onclick: fn }, el('span', { style: ok ? 'color:var(--mute);text-decoration:line-through' : 'font-weight:700' }, t), ok ? el('span', { class: 'chip ok' }, ic('check', '')) : el('span', { class: 'chip warn' }, 'الآن'))),
     el('button', { class: 'link', onclick: () => go('guide') }, 'اقرأ دليل الأب'));
+}
+function surahCard(k) {   // أول ما في «خطتي»: أي سورة أحفظ؟ (المصحف كله)
+  const sel = el('select', { 'aria-label': 'السورة' }), msg = el('div', { class: 'mute' });
+  surahNames().then(names => sel.append(...names.map(s => el('option', { value: s.n, selected: s.n === k.start }, `${s.n}. ${s.name}`)))).catch(() => { msg.textContent = 'تعذّر تحميل السور'; });
+  return el('div', { class: 'card' }, el('h2', {}, 'السورة التي أحفظها'), sel,
+    el('button', { class: 'btn gold', onclick: async () => { try { const r = await api('v2/kids/' + k.id, 'PUT', { start: +sel.value }); k.start = +sel.value; msg.textContent = r.next ? `✓ آيتك التالية: ${r.next.name} ${r.next.i}` : '✓ حُفظت (أتممت هذه السورة)'; } catch (e) { msg.textContent = errMsg(e); } } }, 'ابدأ هذه السورة'), msg);
 }
 function myProgress() {   // تقدّمي: درجاتي وحفظي وصوتي
   studentShell('mine', 'تقدّمي', s => el('div', {},
