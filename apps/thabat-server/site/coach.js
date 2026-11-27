@@ -53,7 +53,7 @@
     const ln = LN(); if (!ln || !window.BilalCalc || !window.adhan || !rd('coach_on', false)) return status;
     try {
       const ca = CA();
-      if (ca) { ((await ca.take()).actions || []).forEach(a => patch(a.date, { [a.prayer]: a.where })); status.ca = await ca.status(); }
+      if (ca) { ((await ca.take()).actions || []).forEach(a => patch(a.date, { [a.prayer]: a.where })); status.ca = await ca.status(); if (ses() && status.ca.skipped > (ses().ts || 0)) { wr('coach_session', null); closeSession(); } }   // «ليس الآن» تنهي الحصة المفتوحة
       let p = await ln.checkPermissions(); if (p.display !== 'granted') p = await ln.requestPermissions();
       status.perm = p.display === 'granted'; if (!status.perm) return status;
       try { status.exact = (await ln.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (_) { status.exact = null; }   // iOS لا يملك هذا الإذن
@@ -92,7 +92,7 @@
   const ses = () => rd('coach_session', null);
   const setNative = item => { const ca = CA(); if (ca) ca.session({ item }).catch(() => {}); };
   function endSession() { wr('coach_session', null); setNative({}); closeSession(); }
-  function startSession() { wr('coach_session', { date: dkey(new Date()), last: '' }); }
+  function startSession() { wr('coach_session', { date: dkey(new Date()), last: '', ts: Date.now() }); const ca = CA(); if (ca && ca.unhold) ca.unhold().catch(() => {}); }
   function runSession(s, open) {
     closeSession();
     const now = new Date(), key = dkey(now), st = ses();
@@ -105,10 +105,10 @@
     if (i < 0) { box.append(el('h2', {}, 'أتممت حصة اليوم، ما شاء الله'), el('button', { class: 'btn gold', onclick: endSession }, 'تم')); wr('coach_session', null); setNative({}); return; }
     const [id, nm] = tasks[i];
     setNative({ kind: 'session', date: key, prayer: '', title: 'لم تكمل حصتك', body: sessionText(r), until: +dayAt(now, 0, DAY_END) });
-    const go = () => { clearInterval(timer); wr('coach_session', { date: key, last: id }); closeSession(); open[id](); };
+    const go = () => { clearInterval(timer); wr('coach_session', { ...st, last: id }); closeSession(); open[id](); };
     const info = el('div', {}, `التالي: ${nm} (${i + 1} من ${tasks.length})`);
     box.append(info, el('button', { class: 'btn gold', onclick: go }, `ابدأ ${nm}`),
-      el('button', { class: 'btn ghost', onclick: () => { clearInterval(timer); wr('coach_session', { date: key, last: id }); closeSession(); toast('سأذكّرك بعد 10 دقائق من خروجك من التطبيق'); } }, 'خروج'));
+      el('button', { class: 'btn ghost', onclick: () => { clearInterval(timer); wr('coach_session', { ...st, last: id }); closeSession(); toast('سأذكّرك بعد 10 دقائق من خروجك من التطبيق'); } }, 'خروج'));
     if (st.last !== id) { let n = 4; timer = setInterval(() => { if (--n <= 0) go(); else info.textContent = `التالي: ${nm} (${i + 1} من ${tasks.length}) — يبدأ بعد ${n}`; }, 1000); }   // رجعتَ دون إنجازها: لا نعيد فتحها قسراً
   }
   async function checkStart() {
@@ -156,6 +156,7 @@
       if (status.err) need('تعذّرت جدولة التنبيهات: ' + status.err);
       const paused = rd('coach_pause', '') === key;
       if (paused) need('المدرّب موقوف لبقية اليوم.');
+      else if (status.ca && status.ca.hold > Date.now() && todo.length) warn.push(el('div', { class: 'mute', style: 'text-align:center' }, new Date(status.ca.hold).getDate() === now.getDate() ? `أجّلتَ الحصة حتى ${fmt(new Date(status.ca.hold))}` : 'أجّلتَ الحصة إلى الغد'));
 
       const choose = (k, w) => async () => { sel = null; await mark(key, k, r[k] === w ? null : w); draw(); };
       let focus;
@@ -191,8 +192,7 @@
     const ayah = !!(s.newToday || s.finished), word = !!((s.habitsDone || {}).word || (s.habitsPending || {}).word), read = !!((s.habitsDone || {}).read || (s.habitsPending || {}).read);
     if ((ayah && !before.ayah) || (word && !before.word) || (read && !before.read)) clearShown();
     patch(today, { ayah, word, read });
-    draw(); schedule().then(() => { draw(); askOverlay(); });
-    setTimeout(() => runSession(s, open), 0);
+    draw(); schedule().then(() => { draw(); askOverlay(); runSession(s, open); });
     return box;
   }
   window.Coach = { active: kidId => !!(window.NATIVE && TRIAL.includes(kidId)), card, plan, score };

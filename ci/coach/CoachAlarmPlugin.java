@@ -38,7 +38,7 @@ public class CoachAlarmPlugin extends Plugin {
     private JSONObject active() { JSONObject i = Alarms.obj(getContext(), "active"); return i.optLong("until") > System.currentTimeMillis() ? i : null; }
 
     /** خرجتَ أثناء الحصة: مهلة ١٠ دقائق ثم منبّه يسمّي ما بقي */
-    private void left() { JSONObject i = active(); if (i != null) Alarms.snooze(getContext(), i, 10); }
+    private void left() { JSONObject i = active(); if (i != null && System.currentTimeMillis() >= Alarms.sp(getContext()).getLong("hold", 0)) Alarms.snooze(getContext(), i, 10); }
 
     private void back() {
         JSONObject i = active(); if (i == null) return;
@@ -51,6 +51,14 @@ public class CoachAlarmPlugin extends Plugin {
     public void session(PluginCall call) {
         JSObject i = call.getObject("item", new JSObject());
         Alarms.put(getContext(), "active", i);
+        call.resolve();
+    }
+
+    /** بدأتَ الحصة بنفسك: يُلغى «ليس الآن» */
+    @PluginMethod
+    public void unhold(PluginCall call) {
+        Alarms.sp(getContext()).edit().putLong("hold", 0).commit();
+        Alarms.scheduleNext(getContext());
         call.resolve();
     }
 
@@ -93,6 +101,8 @@ public class CoachAlarmPlugin extends Plugin {
         r.put("overlay", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c));
         r.put("fullScreen", Build.VERSION.SDK_INT < 34 || ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).canUseFullScreenIntent());
         r.put("exact", Build.VERSION.SDK_INT < 31 || ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms());
+        r.put("skipped", Alarms.sp(c).getLong("skipped", 0));
+        r.put("hold", Alarms.sp(c).getLong("hold", 0));
         r.put("notifications", NotificationManagerCompat.from(c).areNotificationsEnabled());
         call.resolve(r);
     }

@@ -25,7 +25,9 @@ final class Alarms {
         java.util.List<JSONObject> all = new java.util.ArrayList<>();
         for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i != null && i.optLong("at") >= quiet.optLong(key(i))) all.add(i); }
         for (java.util.Iterator<String> it = snoozed.keys(); it.hasNext(); ) { JSONObject i = snoozed.optJSONObject(it.next()); if (i != null && (i.optLong("until") == 0 || i.optLong("at") < i.optLong("until"))) all.add(i); }
+        long hold = sp(c).getLong("hold", 0);
         for (JSONObject i : all) {
+            if ("session".equals(i.optString("kind")) && !"test".equals(i.optString("date")) && i.optLong("at") < hold) continue;
             if (i.optLong("at") <= now + 1000 || done.has(key(i))) continue;
             if (best == null || i.optLong("at") < best.optLong("at") || (i.optLong("at") == best.optLong("at") && "prayer".equals(i.optString("kind")))) best = i;
         }
@@ -60,9 +62,15 @@ final class Alarms {
     /** «ليس الآن»: لا حصة حتى موعد ما بعد الصلاة القادمة (مرتان في اليوم) */
     static synchronized void skip(Context c, JSONObject item) {
         try {
+            // موعد الحصة بعد الصلاة القادمة = أول حصة مجدولة تأتي بعد أكثر من ٤٠ دقيقة؛ وإن لم توجد فلا شيء بقية اليوم
+            long now = System.currentTimeMillis(), hold = 0; JSONArray list = arr(c, "list");
+            for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i != null && "session".equals(i.optString("kind")) && i.optLong("at") > now + 40 * 60000L && (hold == 0 || i.optLong("at") < hold)) hold = i.optLong("at"); }
+            java.util.Calendar mid = java.util.Calendar.getInstance(); mid.add(java.util.Calendar.DATE, 1); mid.set(java.util.Calendar.HOUR_OF_DAY, 0); mid.set(java.util.Calendar.MINUTE, 0);
+            if (hold == 0 || hold > mid.getTimeInMillis()) hold = mid.getTimeInMillis();
             JSONObject q = obj(c, "quiet"), s = obj(c, "snoozed");
-            q.put(key(item), item.optLong("until")); s.remove(key(item));
+            q.remove(key(item)); s.remove(key(item));
             put(c, "quiet", q); put(c, "snoozed", s); put(c, "active", new JSONObject());
+            sp(c).edit().putLong("hold", hold).putLong("skipped", now).commit();
             if (!"test".equals(item.optString("date"))) sp(c).edit().putInt("skips_" + today(), 2 - skipsLeft(c) + 1).commit();
         } catch (Exception ignored) { }
         scheduleNext(c);
