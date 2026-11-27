@@ -245,10 +245,14 @@ const inviteChip = k => { const s = k.invite && k.invite.status; return el('span
 
 // ───── الأب ─────
 const GTABS0 = [['home', 'الرئيسية', 'home'], ['kids', 'الأولاد', 'users'], ['habits', 'العادات', 'habits'], ['progress', 'التقدّم', 'chart'], ['profile', 'البروفايل', 'user']];
-const gtabs = () => (window.Coach && ME && Coach.active(ME.selfKidId) ? [['plan', 'يومي', 'star'], ['settings', 'الإعدادات', 'gear']] : ME && ME.selfKidId ? [GTABS0[0], ['plan', 'خطتي', 'star'], ...GTABS0.slice(1)] : GTABS0);   // «خطتي» للأب تظهر بعد إنشائها
+const trial = () => !!(window.Coach && ME && Coach.active(ME.selfKidId));   // «ثبات تجربه»: وضعان منفصلان، شخصي وولي أمر
+const personal = () => trial() && Coach.mode() === 'me';
+const modeBtn = () => (trial() ? el('button', { class: 'btn sm ghost', onclick: () => Coach.setMode(personal() ? 'guardian' : 'me') }, personal() ? 'أولادي' : 'يومي') : null);
+const gtabs = () => (personal() ? [['plan', 'يومي', 'star'], ['settings', 'الإعدادات', 'gear']] : trial() ? GTABS0 : ME && ME.selfKidId ? [GTABS0[0], ['plan', 'خطتي', 'star'], ...GTABS0.slice(1)] : GTABS0);   // «خطتي» للأب تظهر بعد إنشائها
 function guardianShell(tab, title, build, { back, actions } = {}) {
   mount([header(title, { back, actions }), skeleton(3)]);
-  api('v2/family').then(f => { FAM = f; root.replaceChildren(el('div', { class: 'screen' }, header(title, { back, actions }), build(f)), tabbar(gtabs(), tab)); window.scrollTo(0, 0); })
+  if (trial() && !back && !actions) actions = modeBtn();
+  api('v2/family').then(f => { if (trial() && !personal()) f = { ...f, kids: f.kids.filter(k => !k.self) }; FAM = f; root.replaceChildren(el('div', { class: 'screen' }, header(title, { back, actions }), build(f)), tabbar(gtabs(), tab)); window.scrollTo(0, 0); })
     .catch(e => { if (e.status === 401) { ls.del('ayah_session'); return boot(); } root.replaceChildren(el('div', { class: 'screen' }, header(title), errorBox(() => guardianShell(tab, title, build, { back, actions }))), tabbar(gtabs(), tab)); });
 }
 const statusChip = k => k.newToday ? el('span', { class: 'chip ok' }, ic('check', ''), 'أنجز اليوم') : el('span', { class: 'chip warn' }, 'لم يبدأ');
@@ -434,11 +438,11 @@ function settingsScreen() {
     window.NATIVE && !(window.Coach && Coach.active(ME.selfKidId)) ? roundsCard() : null,
     window.NATIVE && !guard ? reminderCard() : null,
     el('div', { class: 'card' }, el('a', { class: 'btn ghost', href: '/privacy' }, 'سياسة الخصوصية'), el('button', { class: 'btn ghost', onclick: logout }, 'تسجيل الخروج'),
-      el('button', { class: 'btn danger', onclick: async () => {
+      personal() ? null : el('button', { class: 'btn danger', onclick: async () => {
         if (!(await confirmTyped(guard ? 'سيُحذف حسابك وعائلتك وكل أولادك وسجلاتهم نهائياً ولا يمكن التراجع. متابعة؟' : 'سيُفك ارتباط حسابك بملفك ويُحذف حسابك. متابعة؟'))) return;
         try { await api('v2/account', 'DELETE', { confirm: 'حذف' }); ['ayah_session', 'ayah_j'].forEach(ls.del); location.href = '/app'; } catch (e) { toast(errMsg(e)); }
       } }, guard ? 'حذف حسابي وكل بيانات العائلة' : 'حذف حسابي')));
-  const solo = guard && window.Coach && Coach.active(ME.selfKidId);
+  const solo = personal();
   mount([header('الإعدادات', solo ? {} : { back: guard ? 'profile' : 'me' }), body]); root.append(tabbar(guard ? gtabs() : STABS, solo ? 'settings' : guard ? 'profile' : 'me'));
 }
 async function kidForm(k) {   // نموذج تعديل بيانات الولد: يرجع قائمة عقد
@@ -515,7 +519,8 @@ function speedCard(k) {   // سرعة تشغيل القارئ: تسرّع الإ
   return el('div', { class: 'card' }, el('h2', {}, 'سرعة القارئ'), el('p', { class: 'mute' }, 'تسريع الصوت مع بقاء نبرته ووقفاته. للأصغر 1×، وللأكبر 1.25× ليكون الدرس أنشط.'), d);
 }
 function kidDetail(id) {
-  guardianShell('kids', 'ملف الولد', f => {
+  const mine = personal() && id === ME.selfKidId;
+  guardianShell(mine ? 'plan' : 'kids', mine ? 'إعدادات خطتي' : 'ملف الولد', f => {
     const idx = f.kids.findIndex(x => x.id === id), k = f.kids[idx];
     if (idx < 0) return empty('users', 'غير موجود', 'ربما حُذف هذا الملف.', el('button', { class: 'btn', onclick: () => go('kids') }, 'رجوع'));
     const rw = rewardEditor(k, { onSaved: () => { toast('تم حفظ المكافأة'); kidDetail(id); } });
@@ -527,7 +532,7 @@ function kidDetail(id) {
     kidForm(k).then(form => edit.replaceChildren(el('h2', {}, 'البيانات والعادات'), ...form)).catch(() => edit.replaceChildren(errorBox(() => kidDetail(id))));
     return el('div', {}, el('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(k.name, idx, 56), el('div', { class: 'grow' }, el('h1', { style: 'margin:0' }, k.name), statusChip(k))),
       ...(pendingBox(k) ? [pendingBox(k)] : []), recordingsCard(k), k.self ? '' : inv,
-      el('div', { class: 'card' }, el('h2', {}, 'المكافأة والنقاط'), el('p', { class: 'mute' }, 'كل يوم كامل = 100 نقطة. التطبيق لا يدفع؛ أنت تسلّم المكافأة.'), rw.node, el('button', { class: 'btn', onclick: async () => { try { await rw.save(); } catch (e) { toast(errMsg(e)); } } }, 'حفظ المكافأة')),
+      mine ? '' : el('div', { class: 'card' }, el('h2', {}, 'المكافأة والنقاط'), el('p', { class: 'mute' }, 'كل يوم كامل = 100 نقطة. التطبيق لا يدفع؛ أنت تسلّم المكافأة.'), rw.node, el('button', { class: 'btn', onclick: async () => { try { await rw.save(); } catch (e) { toast(errMsg(e)); } } }, 'حفظ المكافأة')),
       skillsCard(k),
       memoCard(k),
       levelCard(k),
@@ -535,8 +540,8 @@ function kidDetail(id) {
       speedCard(k),
       el('div', { class: 'card' }, el('div', { class: 'sw' }, el('div', {}, el('h2', { style: 'margin:0' }, 'تسجيل التسميع'), el('div', { class: 'mute' }, 'يُسجَّل صوت ولدك أثناء التسميع ويبقى على جهازه 14 يوماً. وإن لم يتحقق التطبيق من تسميعه تصلك نسخة مؤقتة لتسمعها (تُحذف بعد قرارك أو بعد 72 ساعة).')),
         (() => { const t = el('button', { class: 'toggle' + (k.recordVoice !== false ? ' on' : ''), 'aria-label': 'تسجيل التسميع', onclick: async () => { const on = !t.classList.contains('on'); try { await api('v2/kids/' + k.id, 'PUT', { recordVoice: on }); t.classList.toggle('on', on); toast(on ? 'فُعّل التسجيل' : 'أُوقف التسجيل'); } catch (e) { toast(errMsg(e)); } } }); return t; })())),
-      edit, el('button', { class: 'btn danger', onclick: async () => { if (await confirmTyped(`حذف ${k.name} وكل سجله نهائياً؟`)) { try { await api('v2/kids/' + k.id, 'DELETE'); go('kids'); } catch (e) { toast(errMsg(e)); } } } }, 'حذف الولد'));
-  }, { back: 'kids' });
+      edit, mine ? '' : el('button', { class: 'btn danger', onclick: async () => { if (await confirmTyped(`حذف ${k.name} وكل سجله نهائياً؟`)) { try { await api('v2/kids/' + k.id, 'DELETE'); go('kids'); } catch (e) { toast(errMsg(e)); } } } }, 'حذف الولد'));
+  }, { back: personal() && id === ME.selfKidId ? 'plan' : 'kids' });
 }
 function newKid() { ls.set('ayah_j', '1'); jKids(); }
 
@@ -545,7 +550,7 @@ const STABS = [['today', 'اليوم', 'today'], ['achv', 'إنجازي', 'star'
 const curKid = () => ME.profiles[0] || (ME.account.role === 'guardian' && ME.selfKidId ? { kidId: ME.selfKidId, name: 'أنا' } : null);   // الأب بخطته الخاصة = ملف «أنا»   // حساب الابن = ملف واحد؛ لا تبديل بين الإخوة
 function studentShell(tab, title, build, tabs) {
   const p = curKid(); if (!p) return mount([empty('mail', 'لا يوجد ملف مرتبط', 'افتح رابط الدعوة الذي أرسله لك أبوك.')], true);
-  const act = '';
+  const act = modeBtn() || '';
   mount([header(title, { actions: act }), skeleton(3)]);
   api(`v2/kids/${p.kidId}/state`).then(s => { KS = s; document.body.classList.toggle('simple', !!s.simple); root.replaceChildren(el('div', { class: 'screen' }, header(title, { actions: act }), build(s, p)), tabbar(tabs || STABS, tab)); window.scrollTo(0, 0); })
     .catch(e => { if (e.status === 401) { ls.del('ayah_session'); return boot(); } root.replaceChildren(el('div', { class: 'screen' }, header(title), errorBox(() => studentShell(tab, title, build, tabs))), tabbar(tabs || STABS, tab)); });
@@ -687,7 +692,8 @@ function checklistCard(f) {   // «ابدأ في 5 دقائق»: تظهر حتى
     el('button', { class: 'link', onclick: () => go('guide') }, 'اقرأ دليل الأب'));
 }
 function guardianRoute() {
-  if (!here() && window.Coach && Coach.active(ME.selfKidId)) history.replaceState(null, '', '#/plan');
+  if (personal() && !['plan', 'settings', 'kid/' + ME.selfKidId].includes(here())) history.replaceState(null, '', '#/plan');
+  if (trial() && !personal() && here() === 'plan') history.replaceState(null, '', '#/home');
   const h = here(), m = /^kid\/(.+)$/.exec(h);
   if (h === 'guide' || /^guide\/\d+$/.test(h)) return guideScreen();
   if (m && m[1] === 'new') return newKid();

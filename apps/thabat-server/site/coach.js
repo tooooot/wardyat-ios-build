@@ -113,7 +113,7 @@
   }
   async function checkStart() {
     const ca = CA(); if (!ca) return;
-    try { if ((await ca.takeStart()).start) { startSession(); if (location.hash === '#/plan') window.dispatchEvent(new Event('coach-change')); else location.hash = '#/plan'; } } catch (_) {}
+    try { if ((await ca.takeStart()).start) { wr('coach_mode', 'me'); startSession(); if (location.hash === '#/plan') window.dispatchEvent(new Event('coach-change')); else location.hash = '#/plan'; } } catch (_) {}
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkStart(); });
   checkStart();
@@ -195,5 +195,10 @@
     draw(); schedule().then(() => { draw(); askOverlay(); runSession(s, open); });
     return box;
   }
-  window.Coach = { active: kidId => !!(window.NATIVE && TRIAL.includes(kidId)), card, plan, score };
+  const active = kidId => !!(window.NATIVE && CA() && TRIAL.includes(kidId));
+  const mode = () => (rd('coach_mode', 'me') === 'guardian' ? 'guardian' : 'me');
+  const setMode = m => { wr('coach_mode', m); location.hash = m === 'guardian' ? '#/home' : '#/plan'; };
+  // ثبات الأصلي: نلغي مرة واحدة ما جدولته بطاقة المدرّب الأولى من إشعارات
+  if (!CA() && ln0 && rd('coach_on', false)) ln0.getPending().then(p => { const n = ((p && p.notifications) || []).filter(x => x.id >= ID0 && x.id < ID1).map(x => ({ id: x.id })); return n.length ? ln0.cancel({ notifications: n }) : null; }).then(() => wr('coach_on', false)).catch(() => {});
+  window.Coach = { active, mode, setMode, card, plan, score };
 })();
