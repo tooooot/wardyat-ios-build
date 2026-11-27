@@ -78,7 +78,10 @@ public class WidgetEmuTest {
 
     void shot(Context ctx, String name, int wDp, int hDp) throws Throwable {
         WidgetCommon.sizeOverride = new int[]{wDp, hDp};
-        final RemoteViews rv = WidgetCommon.buildCalendar(ctx);
+        shotView(ctx, name, WidgetCommon.buildCalendar(ctx), wDp, hDp);
+    }
+
+    void shotView(Context ctx, String name, final RemoteViews rv, int wDp, int hDp) throws Throwable {
         Parcel p = Parcel.obtain();
         rv.writeToParcel(p, 0);
         rep.append(name).append(" parcel bytes: ").append(p.dataSize()).append('\n');
@@ -120,6 +123,9 @@ public class WidgetEmuTest {
             shot(ctx, "cal_dark", 340, 520);
             WidgetCommon.prefs(ctx).edit().putString(WidgetCommon.KEY_THEME, "petro").commit();
             WidgetCommon.sizeOverride = null;
+            shotView(ctx, "shift_4x2", WidgetCommon.buildShift(ctx, R.layout.shift_widget, true), 340, 150);
+            shotView(ctx, "shift_4x2_tall", WidgetCommon.buildShift(ctx, R.layout.shift_widget, true), 340, 230);
+            shotView(ctx, "shift_4x1", WidgetCommon.buildShift(ctx, R.layout.shift_strip_widget, false), 340, 80);
 
             // السهم «التالي» كما يضغطه المستخدم: يمرّ عبر PendingIntent إلى CalendarWidgetProvider
             final RemoteViews rv = WidgetCommon.buildCalendar(ctx);

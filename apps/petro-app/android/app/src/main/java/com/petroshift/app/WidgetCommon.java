@@ -58,18 +58,19 @@ final class WidgetCommon {
     static RemoteViews buildShift(Context ctx, int layout, boolean full) {
         SharedPreferences sp = prefs(ctx);
         WidgetTheme th = theme(ctx);
+        AppTokens tk = AppTokens.of(th);
         WidgetModel.State s = WidgetModel.render(sp.getString(KEY_DATA, null), todayKey());
         RemoteViews v = new RemoteViews(ctx.getPackageName(), layout);
-        v.setInt(R.id.widget_root, "setBackgroundResource", th.bgRes);
+        v.setInt(R.id.widget_root, "setBackgroundResource", tk.bgRes);
         v.setTextViewText(R.id.w_title, s.title);
-        v.setTextColor(R.id.w_title, th.primary);
+        v.setTextColor(R.id.w_title, tk.fg);
         v.setTextViewText(R.id.w_remaining, s.remaining);
-        v.setTextColor(R.id.w_remaining, full ? th.primary : th.secondary);
+        v.setTextColor(R.id.w_remaining, full ? tk.fg : tk.muted);
         if (full) {
             v.setTextViewText(R.id.w_progress, s.progress);
-            v.setTextColor(R.id.w_progress, th.secondary);
+            v.setTextColor(R.id.w_progress, tk.muted);
             v.setTextViewText(R.id.w_next, s.next);
-            v.setTextColor(R.id.w_next, th.secondary);
+            v.setTextColor(R.id.w_next, tk.muted);
         }
         v.setViewVisibility(R.id.w_cells, s.stale ? View.GONE : View.VISIBLE);
         int ti = typeIndex(s.type);
