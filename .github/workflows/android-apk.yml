@@ -64,7 +64,8 @@ jobs:
             rm -f app/google-services.json
             sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">بترو تجربة</string>#; s#<string name="title_activity_main">[^<]*</string>#<string name="title_activity_main">بترو تجربة</string>#' app/src/main/res/values/strings.xml
           fi
-          ./gradlew :app:assembleRelease --no-daemon -PpetroIdSuffix="${{ inputs.test_suffix }}"
+          if [ -n "${{ inputs.test_suffix }}" ]; then VC="-PpetroVersionCode=$((1000 + ${{ github.run_number }}))"; else VC=""; fi
+          ./gradlew :app:assembleRelease --no-daemon -PpetroIdSuffix="${{ inputs.test_suffix }}" $VC
       - name: Build AAB (optional)
         if: ${{ inputs.bundle }}
         working-directory: apps/petro-app/android

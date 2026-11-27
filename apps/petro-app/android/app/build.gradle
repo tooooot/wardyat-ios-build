@@ -13,7 +13,8 @@ android {
         applicationId "net.wardyat.petro" + (project.findProperty("petroIdSuffix") ?: "")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 19
+        // تجارب .test: يمرّر الـworkflow رقماً متصاعداً لكل بناء كي لا يتعارض مع نسخة مثبّتة بنفس الرقم؛ المتجر يبقى 19
+        versionCode (project.findProperty("petroVersionCode") ?: "19").toString().toInteger()
         versionName "1.8.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
