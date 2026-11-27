@@ -180,7 +180,7 @@ public final class CalendarModel {
         int fixed = 52 + 20 + 20 + (p.legend ? 24 : 0) + (p.top ? 124 : 0);
         double cellH = Math.max(120, heightDp - fixed) / Math.max(4, rows);
         double cellW = Math.max(30, (widthDp - 24) / 7.0 - 2);
-        p.cellH = (int) Math.max(56, Math.min(150, Math.round(112 * cellH / cellW)));
+        p.cellH = (int) Math.max(56, Math.min(210, Math.round(112 * cellH / cellW)));
         p.letter = p.cellH >= 92;
         p.hijri = p.cellH >= 66;
         return p;

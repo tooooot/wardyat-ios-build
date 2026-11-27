@@ -27,7 +27,7 @@ final class CalendarCellRenderer {
         Canvas cv = new Canvas(bmp);
         // ارتفاع أكبر من التصميم المرجعي (104): نمدّ الرسم عمودياً فقط للخلفية والحلقات، والنص يبقى بنسبته (لا تشوّه)
         final int H = bmpH;
-        float ts = H > 104 ? Math.min(1.35f, H / 104f) : 1f;
+        float ts = H > 104 ? Math.min(1.5f, H / 104f) : 1f;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         RectF box = new RectF(2, 2, W - 2, H - 2);
         int ti = c.type == 0 ? 3 : WidgetCommon.typeIndex(c.type);
