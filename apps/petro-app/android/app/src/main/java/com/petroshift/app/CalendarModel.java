@@ -41,6 +41,8 @@ public final class CalendarModel {
         public String hDay = "", hMonthYear = "", gDay = "", gMonthYear = "", weekday = "";
         public Cell[] cells = new Cell[CELLS];
         public boolean hasData;
+        /** عدد صفوف الأسابيع التي فيها أيام من الشهر (4–6)، والباقي يُخفى ليكبر ما بقي */
+        public int rows = 6;
         public boolean canPrev, canNext;
     }
 
@@ -131,6 +133,9 @@ public final class CalendarModel {
             s.cells[i] = c;
             d.add(Calendar.DAY_OF_MONTH, 1);
         }
+        int usedRows = 0;
+        for (int r = 0; r < 6; r++) { boolean any = false; for (int k = 0; k < 7; k++) any |= s.cells[r * 7 + k].inMonth; if (any) usedRows = r + 1; }
+        s.rows = Math.max(4, usedRows);
         s.dateLine = dateLine(map, first);
         Rec tr = map.get(tk);
         s.gDay = WidgetModel.num(today.get(Calendar.DAY_OF_MONTH));
@@ -138,7 +143,7 @@ public final class CalendarModel {
         s.weekday = DAYNAMES[today.get(Calendar.DAY_OF_WEEK) - 1];
         if (validH(tr)) {
             s.hDay = WidgetModel.num(tr.hd);
-            s.hMonthYear = HIJRI_MONTHS[tr.hm - 1] + " " + WidgetModel.num(tr.hy) + " هـ";
+            s.hMonthYear = HIJRI_MONTHS[tr.hm - 1] + " " + WidgetModel.num(tr.hy);
         }
         return s;
     }
@@ -164,16 +169,19 @@ public final class CalendarModel {
     }
 
     /** widthDp/heightDp: حجم الويدجت بوحدات dp. الثوابت مقاسة من لقطات التخطيط على محاكي حقيقي. */
-    public static Plan plan(int widthDp, int heightDp) {
+    public static Plan plan(int widthDp, int heightDp) { return plan(widthDp, heightDp, 6); }
+
+    /** rows: عدد صفوف الأسابيع الظاهرة فعلاً (الصفوف الفارغة تُخفى فيكبر ارتفاع الخانة) */
+    public static Plan plan(int widthDp, int heightDp, int rows) {
         Plan p = new Plan();
         p.top = heightDp >= 330;
         p.legend = heightDp >= 300;
         // شريط الشهر 52 + أيام الأسبوع 20 + هوامش 20 + وسيلة الإيضاح 24 + (صفّا الراتب والتاريخ 54+58+12)
         int fixed = 52 + 20 + 20 + (p.legend ? 24 : 0) + (p.top ? 124 : 0);
-        double cellH = Math.max(150, heightDp - fixed) / 6.0;
+        double cellH = Math.max(120, heightDp - fixed) / Math.max(4, rows);
         double cellW = Math.max(30, (widthDp - 24) / 7.0 - 2);
-        p.cellH = (int) Math.max(56, Math.min(104, Math.round(112 * cellH / cellW)));
-        p.letter = p.cellH >= 96;
+        p.cellH = (int) Math.max(56, Math.min(150, Math.round(112 * cellH / cellW)));
+        p.letter = p.cellH >= 92;
         p.hijri = p.cellH >= 66;
         return p;
     }

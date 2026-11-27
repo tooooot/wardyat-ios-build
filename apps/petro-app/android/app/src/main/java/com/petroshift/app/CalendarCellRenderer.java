@@ -22,9 +22,12 @@ final class CalendarCellRenderer {
 
     static Bitmap draw(CalendarModel.Cell c, int accent) { return draw(c, accent, H, true, true); }
 
-    static Bitmap draw(CalendarModel.Cell c, int accent, int H, boolean letter, boolean hijriLine) {
-        Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+    static Bitmap draw(CalendarModel.Cell c, int accent, int bmpH, boolean letter, boolean hijriLine) {
+        Bitmap bmp = Bitmap.createBitmap(W, bmpH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bmp);
+        // ارتفاع أكبر من التصميم المرجعي (104): نمدّ الرسم عمودياً فقط للخلفية والحلقات، والنص يبقى بنسبته (لا تشوّه)
+        final int H = bmpH;
+        float ts = H > 104 ? Math.min(1.35f, H / 104f) : 1f;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         RectF box = new RectF(2, 2, W - 2, H - 2);
         int ti = c.type == 0 ? 3 : WidgetCommon.typeIndex(c.type);
@@ -60,21 +63,21 @@ final class CalendarCellRenderer {
         int fg = c.today ? accent : (c.type == 0 ? 0xFF6B7280 : FG[ti]);
         p.setColor(fg);
         boolean two = hijriLine && !c.hijri.isEmpty();
-        p.setTextSize(two ? 40 : 46);
-        float baseY = two ? (letter ? 38 : H * 0.50f) : (H * 0.5f + 16);
+        p.setTextSize((two ? 40 : 46) * ts);
+        float baseY = two ? (letter ? 38 * ts + (H - 104 * ts) * 0.5f : H * 0.50f) : (H * 0.5f + 16 * ts);
         cv.drawText(c.text, W / 2f, baseY, p);
         if (two) {
             p.setTypeface(Typeface.DEFAULT);
-            p.setTextSize(23);
+            p.setTextSize(23 * ts);
             p.setAlpha(190);
-            cv.drawText(c.hijri, W / 2f, baseY + 27, p);
+            cv.drawText(c.hijri, W / 2f, baseY + 27 * ts, p);
             p.setAlpha(255);
         }
         if (c.type != 0 && letter) {
             p.setTypeface(Typeface.DEFAULT);
-            p.setTextSize(20);
+            p.setTextSize(20 * ts);
             p.setAlpha(150);
-            cv.drawText(LETTER[ti], W / 2f, two ? 90 : 88, p);
+            cv.drawText(LETTER[ti], W / 2f, two ? (baseY + 52 * ts) : (baseY + 46 * ts), p);
             p.setAlpha(255);
         }
 

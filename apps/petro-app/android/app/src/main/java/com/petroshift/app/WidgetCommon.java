@@ -88,6 +88,7 @@ final class WidgetCommon {
     }
 
     static final int[] CAL_IDS = new int[CalendarModel.CELLS];
+    static final int[] ROW_IDS = {R.id.w_row0, R.id.w_row1, R.id.w_row2, R.id.w_row3, R.id.w_row4, R.id.w_row5};
     static final int[] WD_IDS = {R.id.cw0, R.id.cw1, R.id.cw2, R.id.cw3, R.id.cw4, R.id.cw5, R.id.cw6};
     static final int[] LEGEND_IDS = {R.id.lg0, R.id.lg1, R.id.lg2, R.id.lg3};
     static {
@@ -138,12 +139,13 @@ final class WidgetCommon {
 
     private static RemoteViews buildCalendarInner(Context ctx, int widgetId) {
         int[] dp = sizeDp(ctx, widgetId);
-        CalendarModel.Plan plan = CalendarModel.plan(dp[0], dp[1]);
         SharedPreferences sp = prefs(ctx);
         WidgetTheme th = theme(ctx);
         int off = calOffset(ctx);
         CalendarModel.State s = CalendarModel.render(sp.getString(KEY_CAL, null), todayKey(), off);
+        CalendarModel.Plan plan = CalendarModel.plan(dp[0], dp[1], s.rows);
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.calendar_widget);
+        for (int r = 0; r < 6; r++) v.setViewVisibility(ROW_IDS[r], r < s.rows ? View.VISIBLE : View.GONE);
         v.setInt(R.id.widget_root, "setBackgroundResource", th.bgRes);
         // شريط الشهر الأخضر كما في التطبيق: الشهر الميلادي ثم الأشهر الهجرية تحته
         v.setTextViewText(R.id.w_title, s.title);

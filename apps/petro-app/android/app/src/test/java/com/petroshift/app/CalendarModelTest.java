@@ -68,7 +68,7 @@ public class CalendarModelTest {
         CalendarModel.State s = CalendarModel.render(d, "2026-10-11", 0);
         assertEquals("جمادى الآخرة – شعبان 1440 هـ", s.dateLine);
         assertEquals("6", s.hDay);
-        assertEquals("رجب 1440 هـ", s.hMonthYear);
+        assertEquals("رجب 1440", s.hMonthYear);
         assertEquals("11", s.gDay);
         assertEquals("أكتوبر 2026", s.gMonthYear);
         assertEquals("الأحد", s.weekday);
@@ -108,5 +108,14 @@ public class CalendarModelTest {
         assertTrue(small.cellH >= 56 && small.cellH <= 104);
         CalendarModel.Plan tiny = CalendarModel.plan(250, 120);
         assertTrue(tiny.cellH >= 56);
+    }
+
+    @Test public void emptyWeekRowsAreCounted() {
+        // أكتوبر 2026: يبدأ الخميس وفيه 31 يوماً → 5 صفوف
+        assertEquals(5, CalendarModel.render(data(), "2026-10-11", 0).rows);
+        // فبراير 2026 يبدأ الأحد وفيه 28 يوماً → 4 صفوف بالضبط
+        assertEquals(4, CalendarModel.render(null, "2026-02-10", 0).rows);
+        // نوفمبر 2026 يبدأ الأحد وفيه 30 يوماً → 5 صفوف
+        assertEquals(5, CalendarModel.render(null, "2026-11-10", 0).rows);
     }
 }
