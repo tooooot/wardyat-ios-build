@@ -179,7 +179,7 @@ public final class CalendarModel {
         int r = Math.max(4, rows);
         double side = Math.max(24, (widthDp - 16 - 4) / 7.0 - 4);  // عرض الخانة بلا هوامشها
         double slot = side + 4;                                     // مع هامش 2dp من كل جهة
-        int base = 16 + 52 + 28 + 4;                                // حشوة + شريط الشهر + أيام الأسبوع + حشوة الشبكة
+        int base = 16 + 48 + 24 + 4 + 8;                            // حشوة + شريط الشهر + أيام الأسبوع + حشوة الشبكة + هامش أمان
         int strip = 62, legend = 38;
         double need = r * slot;
         if (heightDp >= base + strip + legend + need) { p.strip = true; p.legend = true; }

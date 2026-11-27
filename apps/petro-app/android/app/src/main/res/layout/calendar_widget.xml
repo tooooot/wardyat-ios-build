@@ -9,14 +9,14 @@
     android:padding="8dp"
     android:background="@drawable/app_bg">
     <LinearLayout android:id="@+id/w_strip" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:orientation="horizontal" android:padding="3dp" android:background="@drawable/app_strip">
-            <LinearLayout android:id="@+id/st1_box" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="6dp" android:paddingVertical="6dp" android:background="@drawable/app_strip_cell">
+            <LinearLayout android:id="@+id/st1_box" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="6dp" android:paddingVertical="4dp" android:background="@drawable/app_strip_cell">
                 <ImageView android:id="@+id/ic1" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" />
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
                     <TextView android:id="@+id/st1_lbl" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:fontFamily="@font/tajawal_regular" android:textColor="#737B8C" android:maxLines="1" />
                     <TextView android:id="@+id/st1_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:fontFamily="@font/tajawal_bold" android:textColor="#2B303B" android:maxLines="1" />
                 </LinearLayout>
             </LinearLayout>
-            <LinearLayout android:id="@+id/st2_box" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="6dp" android:paddingVertical="6dp" android:background="@drawable/app_strip_cell">
+            <LinearLayout android:id="@+id/st2_box" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="6dp" android:paddingVertical="4dp" android:background="@drawable/app_strip_cell">
                 <ImageView android:id="@+id/ic2" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" />
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
                     <TextView android:id="@+id/st2_lbl" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:fontFamily="@font/tajawal_regular" android:textColor="#737B8C" android:maxLines="1" />
@@ -26,7 +26,7 @@
     </LinearLayout>
     <TextView android:id="@+id/w_stale" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#B45309" android:visibility="gone" />
     <LinearLayout android:id="@+id/w_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/app_card">
-        <LinearLayout android:id="@+id/w_band" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="10dp" android:paddingVertical="6dp" android:background="@drawable/app_band">
+        <LinearLayout android:id="@+id/w_band" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="10dp" android:paddingVertical="4dp" android:background="@drawable/app_band">
             <ImageView android:id="@+id/w_prev" android:layout_width="36dp" android:layout_height="32dp" android:padding="6dp" android:src="@drawable/ic_chev_right" android:tint="#FFFFFF" android:contentDescription="@null" />
             <LinearLayout android:id="@+id/w_titlebox" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
                 <TextView android:id="@+id/w_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="16sp" android:fontFamily="@font/tajawal_bold" android:textColor="#FFFFFF" />
@@ -34,7 +34,7 @@
             </LinearLayout>
             <ImageView android:id="@+id/w_next" android:layout_width="36dp" android:layout_height="32dp" android:padding="6dp" android:src="@drawable/ic_chev_left" android:tint="#FFFFFF" android:contentDescription="@null" />
         </LinearLayout>
-        <LinearLayout android:id="@+id/w_wd" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingVertical="6dp" android:background="@drawable/app_wd">
+        <LinearLayout android:id="@+id/w_wd" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingVertical="4dp" android:background="@drawable/app_wd">
             <TextView android:id="@+id/cw0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#737B8C" />
             <TextView android:id="@+id/cw1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#737B8C" />
             <TextView android:id="@+id/cw2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:fontFamily="@font/tajawal_bold" android:textColor="#737B8C" />
