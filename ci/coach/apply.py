@@ -17,6 +17,6 @@ edit(m, '</application>', '''    <activity android:name="net.wardyat.thabat.Alar
             </intent-filter>
         </receiver>
     </application>''')
-perms = ['SYSTEM_ALERT_WINDOW', 'USE_FULL_SCREEN_INTENT', 'USE_EXACT_ALARM', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'VIBRATE', 'RECEIVE_BOOT_COMPLETED']
+perms = ['SYSTEM_ALERT_WINDOW', 'USE_FULL_SCREEN_INTENT', 'USE_EXACT_ALARM', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'VIBRATE', 'RECEIVE_BOOT_COMPLETED', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION']
 edit(m, '</manifest>', ''.join(f'    <uses-permission android:name="android.permission.{p}"/>\n' for p in perms) + '</manifest>')
 print('coach alarm added')

@@ -15,7 +15,25 @@
   const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const dayAt = (base, add, min) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + add, 0, min || 0);
   const cities = () => (window.Rounds && window.Rounds.CITIES) || [['جدة', 21.5, 39.17]];
-  const city = () => cities().find(c => c[0] === rd('coach_city', '')) || cities()[0];
+  const km = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return 6371 * Math.hypot(x, y); };
+  // الموقع من الجهاز؛ والاسم أقرب مدينة معروفة. حتى يصل الموقع أول مرة: جدة
+  const city = () => {
+    const g = rd('coach_loc', null);
+    if (!g) return cities()[0];
+    const near = cities().map(c => ({ c, d: km(g.lat, g.lon, c[1], c[2]) })).sort((a, b) => a.d - b.d)[0];
+    return [near.d <= 60 ? near.c[0] : 'موقعك', g.lat, g.lon];
+  };
+  let locErr = '', located = false;
+  function locate(done) {   // مرة في كل تشغيل؛ نعيد الجدولة فقط إن تحركتَ أكثر من ٣ كم
+    if (located || !navigator.geolocation) return;
+    located = true;
+    navigator.geolocation.getCurrentPosition(p => {
+      const g = rd('coach_loc', null), lat = +p.coords.latitude.toFixed(3), lon = +p.coords.longitude.toFixed(3);
+      locErr = '';
+      if (g && km(g.lat, g.lon, lat, lon) < 3) return done(false);
+      wr('coach_loc', { lat, lon }); done(true);
+    }, e => { located = false; locErr = e && e.code === 1 ? 'denied' : 'fail'; done(false); }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 36e5 });
+  }
   const times = d => { const c = city(); return window.BilalCalc.compute(c[1], c[2], d, { method: 'auto' }); };
   const dayRec = key => (rd('coach_log', {})[key]) || {};
   const patch = (key, o) => { const all = rd('coach_log', {}); all[key] = { ...(all[key] || {}), ...o }; Object.keys(all).sort().slice(0, -60).forEach(k => delete all[k]); wr('coach_log', all); };
@@ -178,10 +196,10 @@
       }));
       const strip = el('div', { class: 'co-strip t', style: `--n:${tasks.length}` }, tasks.map(([k, nm]) =>
         el('button', { class: 'co-t ' + (r[k] ? 'ok' : 'due'), disabled: !!r[k], onclick: open[k] }, el('i', {}, r[k] ? '✓' : '○'), nm)));
-      const city_ = el('select', { 'aria-label': 'المدينة', onchange: async e => { wr('coach_city', e.target.value); await schedule(); draw(); } }, cities().map(c => el('option', { value: c[0], selected: c[0] === city()[0] }, c[0])));
+      if (!rd('coach_loc', null) && locErr) need(locErr === 'denied' ? 'الموقع مغلق، فالمواقيت الآن على جدة. اسمح بالموقع من: الأذونات ← الموقع.' : 'لم أحدد موقعك بعد، فالمواقيت الآن على جدة. تأكد من تشغيل الموقع.', locErr === 'denied' && CA() ? () => CA().open({ which: 'app' }) : null);
       const more = el('details', { class: 'co-more', open: moreOpen, ontoggle: e => { moreOpen = e.target.open; } }, el('summary', {}, 'المزيد'),
         el('div', { class: 'card' }, ((extra && extra.reviews) || []).map(x => el('button', { class: 'btn ghost', onclick: x.fn }, x.label)),
-          el('div', { class: 'sw' }, el('span', {}, 'مدينتك'), city_),
+          el('div', { class: 'sw' }, el('span', {}, 'المواقيت حسب'), el('b', {}, rd('coach_loc', null) ? city()[0] : 'جدة (بانتظار الموقع)')),
           el('div', { class: 'mute' }, status.next ? `التنبيه القادم: ${fmt(status.next.at)} — ${status.next.title}` : ''),
           el('button', { class: 'link', onclick: async () => { wr('coach_pause', paused ? '' : key); await schedule(); draw(); } }, paused ? 'أعد تشغيل المدرّب' : 'أوقف المدرّب لبقية اليوم')));
       const judge = mineP.map(x => { const slot = el('div'); return el('div', { class: 'card' }, el('h2', {}, 'اسمع نفسك ثم احكم'), el('div', { class: 'mute' }, `${x.label} — ${x.date}`),
@@ -195,7 +213,7 @@
     const ayah = !!((s.newToday && !(s.pending || []).some(p => p.date === today)) || s.finished), word = !!((s.habitsDone || {}).word || (s.habitsPending || {}).word), read = !!((s.habitsDone || {}).read || (s.habitsPending || {}).read);
     if ((ayah && !before.ayah) || (word && !before.word) || (read && !before.read)) clearShown();
     patch(today, { ayah, word, read });
-    draw(); schedule().then(() => { draw(); askOverlay(); runSession(s, open); });
+    draw(); schedule().then(() => { draw(); askOverlay(); runSession(s, open); locate(async moved => { if (moved) await schedule(); draw(); }); });
     return box;
   }
   const active = kidId => !!(window.NATIVE && CA() && TRIAL.includes(kidId));
