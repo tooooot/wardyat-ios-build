@@ -247,7 +247,7 @@ const inviteChip = k => { const s = k.invite && k.invite.status; return el('span
 const GTABS0 = [['home', 'الرئيسية', 'home'], ['kids', 'الأولاد', 'users'], ['habits', 'العادات', 'habits'], ['progress', 'التقدّم', 'chart'], ['profile', 'البروفايل', 'user']];
 const trial = () => !!(window.Coach && ME && Coach.active(ME.selfKidId));   // «ثبات تجربه»: وضعان منفصلان، شخصي وولي أمر
 const personal = () => trial() && Coach.mode() === 'me';
-const gtabs = () => (personal() ? [['plan', 'يومي', 'star'], ['to-kids', 'أولادي', 'users'], ['settings', 'الإعدادات', 'gear']] : trial() ? [['to-me', 'يومي', 'star'], ...GTABS0.filter(t => t[0] !== 'habits')] : ME && ME.selfKidId ? [GTABS0[0], ['plan', 'خطتي', 'star'], ...GTABS0.slice(1)] : GTABS0);   // «خطتي» للأب تظهر بعد إنشائها
+const gtabs = () => (personal() ? [['plan', 'يومي', 'star'], ['myplan', 'خطتي', 'habits'], ['mine', 'تقدّمي', 'chart'], ['to-kids', 'أولادي', 'users'], ['settings', 'الإعدادات', 'gear']] : trial() ? [['to-me', 'يومي', 'star'], ...GTABS0.filter(t => t[0] !== 'habits')] : ME && ME.selfKidId ? [GTABS0[0], ['plan', 'خطتي', 'star'], ...GTABS0.slice(1)] : GTABS0);   // «خطتي» للأب تظهر بعد إنشائها
 function guardianShell(tab, title, build, { back, actions } = {}) {
   mount([header(title, { back, actions }), skeleton(3)]);
   api('v2/family').then(f => { if (trial() && !personal()) f = { ...f, kids: f.kids.filter(k => !k.self) }; FAM = f; root.replaceChildren(el('div', { class: 'screen' }, header(title, { back, actions }), build(f)), tabbar(gtabs(), tab)); window.scrollTo(0, 0); })
@@ -279,7 +279,7 @@ function listenBox(k) {   // تسجيلات سليمة بانتظار استما
   if (!rs.length) return null;
   return el('div', { class: 'card' }, el('h2', {}, `بانتظار استماعك — ${k.name}`), el('p', { class: 'note' }, 'اضغط ▶ للاستماع ثم «✓ سمعته». تبقى نسخة على جهازك 14 يوماً.'), ...listenRows(k, rs));
 }
-function recordingsCard(k) {   // صفحة الولد: ما لم يُسمَع بعد + ما حُفظ على جهاز الأب
+function kidRecordingsCard(k) {   // صفحة الولد: ما لم يُسمَع بعد + ما حُفظ على جهاز الأب
   const box = el('div', { class: 'card' }, el('h2', {}, 'التسجيلات')), b = listenBox(k);
   if (b) box.append(...Array.from(b.children).slice(1)); else box.append(el('p', { class: 'mute' }, 'لا يوجد تسجيل بانتظار استماعك. تظهر هنا تسجيلات التسميع الجديدة.'));
   if (typeof Rec !== 'undefined' && Rec.supported()) Rec.list('p:' + k.id).then(list => { if (!list.length) return; box.append(el('h3', { style: 'margin-top:12px' }, 'محفوظ على جهازك'), ...list.map(r => { const row = el('div', { class: 'kidmini' }, el('div', { class: 'grow' }, el('b', {}, r.label), el('div', { class: 'mute' }, r.date)),
@@ -430,7 +430,7 @@ function updateCard() {   // نسخة الواجهة المعروضة + تحدي
 function settingsScreen() {
   const guard = ME.account.role === 'guardian';
   const body = el('div', {},
-    el('div', { class: 'card' }, el('h2', {}, 'الحساب'), el('p', { class: 'mute' }, guard ? 'حساب أب/أم' : 'حساب ابن')),
+    el('div', { class: 'card' }, el('h2', {}, 'الحساب'), el('p', { class: 'mute' }, personal() ? 'حسابك' : guard ? 'حساب أب/أم' : 'حساب ابن')),
     diagCard(),
     window.NATIVE && !(window.Coach && Coach.active(ME.selfKidId)) ? updateCard() : null,
     window.NATIVE && !(window.Coach && Coach.active(ME.selfKidId)) ? roundsCard() : null,
@@ -504,21 +504,21 @@ function memoCard(k) {   // كمية الحفظ اليومية يحدّدها ا
   draw();
   const mk = (title, on, fn) => { const t = el('button', { class: 'toggle' + (on ? ' on' : ''), 'aria-label': title, onclick: async () => { const v = !t.classList.contains('on'); try { await fn(v); t.classList.toggle('on', v); } catch (e) { toast(errMsg(e)); } } }); return el('div', { class: 'sw', style: 'margin-top:12px' }, el('div', {}, el('b', {}, title)), t); };
   const extra = [
-    el('div', { class: 'sw', style: 'margin-top:12px' }, el('b', {}, 'نوع العضو'), el('div', { class: 'seg', style: 'margin:0' }, [['child', 'ولد'], ['adult', 'بالغ']].map(([v, t]) => el('button', { class: (k.kind || 'child') === v ? 'on' : '', onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { kind: v, age: v === 'adult' ? Math.max(19, k.age || 30) : Math.min(18, k.age || 8) }); k.kind = v; [...e.target.parentNode.children].forEach(c => c.classList.toggle('on', c === e.target)); toast('تم'); } catch (er) { toast(errMsg(er)); } } }, t)))),
+    personal() && k.self ? '' : el('div', { class: 'sw', style: 'margin-top:12px' }, el('b', {}, 'نوع العضو'), el('div', { class: 'seg', style: 'margin:0' }, [['child', 'ولد'], ['adult', 'بالغ']].map(([v, t]) => el('button', { class: (k.kind || 'child') === v ? 'on' : '', onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { kind: v, age: v === 'adult' ? Math.max(19, k.age || 30) : Math.min(18, k.age || 8) }); k.kind = v; [...e.target.parentNode.children].forEach(c => c.classList.toggle('on', c === e.target)); toast('تم'); } catch (er) { toast(errMsg(er)); } } }, t)))),
     mk('الشاشة المبسّطة (خط كبير، مناسبة للوالدة)', !!k.simple, async v => { await api('v2/kids/' + k.id, 'PUT', { simple: v }); k.simple = v; })];
   return el('div', { class: 'card' }, el('h2', {}, 'كمية الحفظ اليومية'), el('p', { class: 'mute' }, 'اختر كم يحفظ يومياً: آيات أو أسطراً من المصحف أو صفحات. يمرّ على كل آية بحلقتها، وتُحتسب النقاط كاملة عند إتمام الكمية.'), types, amts, sum, ...extra);
 }
 function repeatsCard(k) {   // عدد التكرارات لكل مقطع صوتي (استماعاً ثم ترديداً)
   const cur = k.repeats || 10, d = el('div', { class: 'seg' }, [[10, '10 (الأكمل)'], [7, '7'], [5, '5'], [3, '3'], [2, '2'], [1, '1 (للتجربة)']].map(([v, t]) => el('button', { class: v === cur ? 'on' : '', onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { repeats: v }); [...d.children].forEach(c => c.classList.toggle('on', c === e.target)); toast('تم ضبط التكرار'); } catch (er) { toast(errMsg(er)); } } }, t)));
-  return el('div', { class: 'card' }, el('h2', {}, 'تكرار الحلقة'), el('p', { class: 'mute' }, 'كم مرة يستمع ولدك ثم يردد كل مقطع من الآية. الأكمل 10، وللأصغر أو الآيات الطويلة اختر أقل ليقصر الدرس.'), d);
+  return el('div', { class: 'card' }, el('h2', {}, 'تكرار الحلقة'), el('p', { class: 'mute' }, (personal() ? 'كم مرة تستمع ثم تردد كل مقطع من الآية. الأكمل 10.' : 'كم مرة يستمع ولدك ثم يردد كل مقطع من الآية. الأكمل 10، وللأصغر أو الآيات الطويلة اختر أقل ليقصر الدرس.')), d);
 }
 function speedCard(k) {   // سرعة تشغيل القارئ: تسرّع الإيقاع مع بقاء الوقفات عند علامات الوقف
   const cur = k.speed || 1, d = el('div', { class: 'seg' }, [[1, '1× (الأبطأ)'], [1.15, '1.15×'], [1.25, '1.25× (الأسرع)']].map(([v, t]) => el('button', { class: v === cur ? 'on' : '', onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { speed: v }); [...d.children].forEach(c => c.classList.toggle('on', c === e.target)); toast('تم ضبط السرعة'); } catch (er) { toast(errMsg(er)); } } }, t)));
-  return el('div', { class: 'card' }, el('h2', {}, 'سرعة القارئ'), el('p', { class: 'mute' }, 'تسريع الصوت مع بقاء نبرته ووقفاته. للأصغر 1×، وللأكبر 1.25× ليكون الدرس أنشط.'), d);
+  return el('div', { class: 'card' }, el('h2', {}, 'سرعة القارئ'), el('p', { class: 'mute' }, personal() ? 'تسريع الصوت مع بقاء نبرته ووقفاته.' : 'تسريع الصوت مع بقاء نبرته ووقفاته. للأصغر 1×، وللأكبر 1.25× ليكون الدرس أنشط.'), d);
 }
 function kidDetail(id) {
   const mine = personal() && id === ME.selfKidId;
-  guardianShell(mine ? 'plan' : 'kids', mine ? 'إعدادات خطتي' : 'ملف الولد', f => {
+  guardianShell(mine ? 'myplan' : 'kids', mine ? 'خطتي' : 'ملف الولد', f => {
     const idx = f.kids.findIndex(x => x.id === id), k = f.kids[idx];
     if (idx < 0) return empty('users', 'غير موجود', 'ربما حُذف هذا الملف.', el('button', { class: 'btn', onclick: () => go('kids') }, 'رجوع'));
     const rw = rewardEditor(k, { onSaved: () => { toast('تم حفظ المكافأة'); kidDetail(id); } });
@@ -528,18 +528,18 @@ function kidDetail(id) {
       el('button', { class: 'btn ghost', onclick: async () => { if (k.invite && k.invite.status === 'claimed' && !confirm('تجديد الدعوة يفصل حساب ولدك الحالي عن ملفه. متابعة؟')) return; try { await api(`v2/kids/${k.id}/invite`, 'POST', {}); toast('جُدّدت الدعوة'); kidDetail(id); } catch (e) { toast(errMsg(e)); } } }, 'تجديد الدعوة'));
     const edit = el('div', { class: 'card' }, el('h2', {}, 'البيانات والعادات'), skeleton(1));
     kidForm(k).then(form => edit.replaceChildren(el('h2', {}, 'البيانات والعادات'), ...form)).catch(() => edit.replaceChildren(errorBox(() => kidDetail(id))));
-    return el('div', {}, el('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(k.name, idx, 56), el('div', { class: 'grow' }, el('h1', { style: 'margin:0' }, k.name), statusChip(k))),
-      ...(pendingBox(k) ? [pendingBox(k)] : []), recordingsCard(k), k.self ? '' : inv,
+    return el('div', {}, mine ? '' : el('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(k.name, idx, 56), el('div', { class: 'grow' }, el('h1', { style: 'margin:0' }, k.name), statusChip(k))),
+      ...(!mine && pendingBox(k) ? [pendingBox(k)] : []), mine ? '' : kidRecordingsCard(k), k.self ? '' : inv,
       mine ? '' : el('div', { class: 'card' }, el('h2', {}, 'المكافأة والنقاط'), el('p', { class: 'mute' }, 'كل يوم كامل = 100 نقطة. التطبيق لا يدفع؛ أنت تسلّم المكافأة.'), rw.node, el('button', { class: 'btn', onclick: async () => { try { await rw.save(); } catch (e) { toast(errMsg(e)); } } }, 'حفظ المكافأة')),
-      skillsCard(k),
+      mine ? '' : skillsCard(k),
       memoCard(k),
-      levelCard(k),
+      mine ? '' : levelCard(k),
       repeatsCard(k),
       speedCard(k),
-      el('div', { class: 'card' }, el('div', { class: 'sw' }, el('div', {}, el('h2', { style: 'margin:0' }, 'تسجيل التسميع'), el('div', { class: 'mute' }, 'يُسجَّل صوت ولدك أثناء التسميع ويبقى على جهازه 14 يوماً. وإن لم يتحقق التطبيق من تسميعه تصلك نسخة مؤقتة لتسمعها (تُحذف بعد قرارك أو بعد 72 ساعة).')),
+      el('div', { class: 'card' }, el('div', { class: 'sw' }, el('div', {}, el('h2', { style: 'margin:0' }, 'تسجيل التسميع'), el('div', { class: 'mute' }, mine ? 'يُسجَّل صوتك أثناء التسميع لتسمع نفسك وتحكم، وتبقى التسجيلات على جوالك 14 يوماً.' : 'يُسجَّل صوت ولدك أثناء التسميع ويبقى على جهازه 14 يوماً. وإن لم يتحقق التطبيق من تسميعه تصلك نسخة مؤقتة لتسمعها (تُحذف بعد قرارك أو بعد 72 ساعة).')),
         (() => { const t = el('button', { class: 'toggle' + (k.recordVoice !== false ? ' on' : ''), 'aria-label': 'تسجيل التسميع', onclick: async () => { const on = !t.classList.contains('on'); try { await api('v2/kids/' + k.id, 'PUT', { recordVoice: on }); t.classList.toggle('on', on); toast(on ? 'فُعّل التسجيل' : 'أُوقف التسجيل'); } catch (e) { toast(errMsg(e)); } } }); return t; })())),
       edit, mine ? '' : el('button', { class: 'btn danger', onclick: async () => { if (await confirmTyped(`حذف ${k.name} وكل سجله نهائياً؟`)) { try { await api('v2/kids/' + k.id, 'DELETE'); go('kids'); } catch (e) { toast(errMsg(e)); } } } }, 'حذف الولد'));
-  }, { back: personal() && id === ME.selfKidId ? 'plan' : 'kids' });
+  }, personal() && id === ME.selfKidId ? {} : { back: 'kids' });
 }
 function newKid() { ls.set('ayah_j', '1'); jKids(); }
 
@@ -581,7 +581,8 @@ function todayTab(tab, tabs) {
       word: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=word`); location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } },
       read: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=read`); if (RM()) { await RM().openReading({ url: r.url }); location.reload(); return; } location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } }, {
       reviews: (s.reviews || []).map(u => ({ label: `راجع: ${u.name} ${u.i}`, fn: () => { location.href = lessonUrl(p.kidId, 'review', u.key); } })),
-      settings: () => go('kid/' + p.kidId) });
+      pending: (s.pending || []).map(x => ({ date: x.date, label: x.label, hasRec: x.hasRec, n: x.nRec || 1,
+        play: (slot, i) => playRec({ id: p.kidId }, x, slot, i), judge: ok => confirmSession({ id: p.kidId }, x, ok) })) });
     const pts = s.points || {}, cards = [];
     const srOk = !!(window.SpeechRecognition || window.webkitSpeechRecognition) || window.NATIVE;
     if (!srOk) cards.push(el('div', { class: 'note', style: 'margin-bottom:12px' }, 'هذا المتصفح لا يدعم سماع التسميع بالصوت. افتح ثبات من Chrome (أندرويد أو كمبيوتر) أو من تطبيق ثبات، وإلا سيحتاج تسميعك إلى أن يسمعك أبوك ويؤكد.'));
@@ -689,10 +690,19 @@ function checklistCard(f) {   // «ابدأ في 5 دقائق»: تظهر حتى
     steps.map(([t, ok, fn]) => el('div', { class: 'sw tap', style: 'cursor:pointer', onclick: fn }, el('span', { style: ok ? 'color:var(--mute);text-decoration:line-through' : 'font-weight:700' }, t), ok ? el('span', { class: 'chip ok' }, ic('check', '')) : el('span', { class: 'chip warn' }, 'الآن'))),
     el('button', { class: 'link', onclick: () => go('guide') }, 'اقرأ دليل الأب'));
 }
+function myProgress() {   // تقدّمي: درجاتي وحفظي وصوتي
+  studentShell('mine', 'تقدّمي', s => el('div', {},
+    Coach.history(),
+    el('div', { class: 'card' }, el('h2', {}, 'حفظي'), el('div', { class: 'stats' }, [[s.memorized, 'آية محفوظة'], [s.streak, 'أيام متواصلة'], [s.weekNew + '/7', 'هذا الأسبوع']].map(([v, l]) => el('div', { class: 'stat' }, el('b', {}, v), el('span', {}, l)))),
+      s.next ? el('p', { class: 'mute' }, `الآية التالية: ${s.next.name} ${s.next.i}`) : ''),
+    recordingsCard()), gtabs());
+}
 function guardianRoute() {
   if (trial() && (here() === 'to-me' || here() === 'to-kids')) return Coach.setMode(here() === 'to-me' ? 'me' : 'guardian');   // تبويبا الانتقال بين الوضعين
-  if (personal() && !['plan', 'settings', 'kid/' + ME.selfKidId].includes(here())) history.replaceState(null, '', '#/plan');
+  if (personal() && !['plan', 'myplan', 'mine', 'settings'].includes(here())) history.replaceState(null, '', '#/plan');
   if (trial() && !personal() && here() === 'plan') history.replaceState(null, '', '#/home');
+  if (personal() && here() === 'myplan') return kidDetail(ME.selfKidId);
+  if (personal() && here() === 'mine') return myProgress();
   const h = here(), m = /^kid\/(.+)$/.exec(h);
   if (h === 'guide' || /^guide\/\d+$/.test(h)) return guideScreen();
   if (m && m[1] === 'new') return newKid();
@@ -734,5 +744,5 @@ async function boot() {
 }
 window.addEventListener('coach-change', () => { if (ME && here() === 'plan') route(); });
 window.addEventListener('hashchange', () => { if (ME) route(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ME && ME.account.role === 'guardian' && !/^(kid\/|settings)/.test(here()) && !ls.get('ayah_j')) route(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ME && ME.account.role === 'guardian' && !/^(kid\/|settings|myplan)/.test(here()) && !ls.get('ayah_j')) route(); });
 boot();

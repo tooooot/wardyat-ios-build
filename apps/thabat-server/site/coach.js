@@ -148,6 +148,7 @@
       const have = s.habits || ['ayah'], tasks = TASKS.filter(([k]) => k === 'ayah' || have.includes(k)), todo = tasks.filter(([k]) => !r[k]);
       const due = PR.filter(([k]) => now >= t[k]), ask = sel || [...due].reverse().find(([k]) => !r[k]), nextP = PR.find(([k]) => now < t[k]);
       const warn = [];
+      const mineP = (extra && extra.pending) || [];
       const need = (text, fn) => warn.push(el('div', { class: 'note', style: 'margin-bottom:10px' }, text + ' ', fn ? el('button', { class: 'btn sm', onclick: fn }, 'اسمح') : ''));
       if (status.perm === false) need('الإشعارات مغلقة. افتح إعدادات الجوال ← التطبيقات ← ثبات ← الإشعارات.');
       if (status.perm && status.exact === false) need('المنبّهات الدقيقة مغلقة.', async () => { try { await LN().changeExactNotificationSetting(); } catch (_) {} await schedule(); draw(); });
@@ -182,14 +183,16 @@
         el('div', { class: 'card' }, ((extra && extra.reviews) || []).map(x => el('button', { class: 'btn ghost', onclick: x.fn }, x.label)),
           el('div', { class: 'sw' }, el('span', {}, 'مدينتك'), city_),
           el('div', { class: 'mute' }, status.next ? `التنبيه القادم: ${fmt(status.next.at)} — ${status.next.title}` : ''),
-          extra && extra.settings ? el('button', { class: 'btn ghost', onclick: extra.settings }, 'إعدادات خطتي') : '',
           el('button', { class: 'link', onclick: async () => { wr('coach_pause', paused ? '' : key); await schedule(); draw(); } }, paused ? 'أعد تشغيل المدرّب' : 'أوقف المدرّب لبقية اليوم')));
-      box.replaceChildren(...warn,
+      const judge = mineP.map(x => { const slot = el('div'); return el('div', { class: 'card' }, el('h2', {}, 'اسمع نفسك ثم احكم'), el('div', { class: 'mute' }, `${x.label} — ${x.date}`),
+        x.hasRec ? el('div', {}, Array.from({ length: x.n }, (_, i) => el('button', { class: 'btn ghost', onclick: () => x.play(slot, i) }, x.n > 1 ? `▶ المقطع ${i + 1}` : '▶ استمع لصوتك'))) : el('div', { class: 'mute' }, 'لا يوجد تسجيل'), slot,
+        el('div', { class: 'co-two' }, el('button', { class: 'btn gold', onclick: () => x.judge(true) }, '✓ أتقنتها'), el('button', { class: 'btn ghost', onclick: () => x.judge(false) }, '↻ أعيدها'))); });
+      box.replaceChildren(...warn, ...judge,
         el('div', { class: 'co-score' }, el('b', {}, score(r)), el('span', {}, ' / 100'), el('div', { class: 'bar' }, el('i', { style: `width:${score(r)}%` })), Object.keys(y).length ? el('span', {}, `أمس ${score(y)}`) : ''),
         el('div', { class: 'co-now' }, ...focus), prayers, strip, more);
     };
     const today = dkey(new Date()), before = dayRec(today);
-    const ayah = !!(s.newToday || s.finished), word = !!((s.habitsDone || {}).word || (s.habitsPending || {}).word), read = !!((s.habitsDone || {}).read || (s.habitsPending || {}).read);
+    const ayah = !!((s.newToday && !(s.pending || []).some(p => p.date === today)) || s.finished), word = !!((s.habitsDone || {}).word || (s.habitsPending || {}).word), read = !!((s.habitsDone || {}).read || (s.habitsPending || {}).read);
     if ((ayah && !before.ayah) || (word && !before.word) || (read && !before.read)) clearShown();
     patch(today, { ayah, word, read });
     draw(); schedule().then(() => { draw(); askOverlay(); runSession(s, open); });
@@ -200,5 +203,13 @@
   const setMode = m => { wr('coach_mode', m); location.hash = m === 'guardian' ? '#/home' : '#/plan'; };
   // ثبات الأصلي: نلغي مرة واحدة ما جدولته بطاقة المدرّب الأولى من إشعارات
   if (!CA() && ln0 && rd('coach_on', false)) ln0.getPending().then(p => { const n = ((p && p.notifications) || []).filter(x => x.id >= ID0 && x.id < ID1).map(x => ({ id: x.id })); return n.length ? ln0.cancel({ notifications: n }) : null; }).then(() => wr('coach_on', false)).catch(() => {});
-  window.Coach = { active, mode, setMode, card, plan, score };
+  // درجاتي في آخر سبعة أيام
+  function history() {
+    const log = rd('coach_log', {}), days = [];
+    for (let i = 6; i >= 0; i--) { const d = dayAt(new Date(), -i, 720); days.push({ d, r: log[dkey(d)] || {} }); }
+    const all = days.reduce((a, x) => a + PR.filter(([k]) => x.r[k]).length, 0), mosque = days.reduce((a, x) => a + PR.filter(([k]) => x.r[k] === 'mosque').length, 0);
+    return el('div', { class: 'card' }, el('h2', {}, 'درجاتي'), el('div', { class: 'week' }, days.map(x => el('div', { class: 'b' }, el('span', { class: 'v' }, score(x.r)), el('i', { style: `height:${Math.max(4, Math.round(score(x.r) * .62))}px;${score(x.r) ? '' : 'background:var(--line)'}` }), el('span', { class: 'd' }, x.d.toLocaleDateString('ar', { weekday: 'short' }))))),
+      el('p', { class: 'mute' }, `صلواتي المسجلة: ${all} من 35، منها ${mosque} في المسجد`));
+  }
+  window.Coach = { history, active, mode, setMode, card, plan, score };
 })();

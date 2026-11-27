@@ -315,6 +315,12 @@ function lesson(u, kind, extra) {
     if (kind === 'review') return stepRecite(sc);
     stepLoop({ plan: makePlan().filter(e => e.g === i), next: () => stepRecite(sc), chunkIdx: i });
   }
+  async function confirmSelf(method, before) {
+    if (!S.self || method !== 'pending') return method;
+    const mine = (S.pending || []).filter(p => !before.includes(p.sid)).pop();
+    if (!mine) return method;
+    try { S = await api(`v2/kids/${TOKEN}/confirm`, 'POST', { sid: mine.sid, ok: true }); return 'self'; } catch (_) { return method; }   // تعذّر: يبقى في «يومي» لتحكم عليه
+  }
   async function finishParts() {
     const pend = parts.some(p => p.method === 'pending'), selfd = parts.some(p => p.method === 'self');
     const method = pend ? 'pending' : selfd ? 'self' : 'voice', score = parts.length ? Math.min(...parts.map(p => p.score)) : 0;
@@ -327,9 +333,10 @@ function lesson(u, kind, extra) {
         try { const r = await fetch(`/api/v2/kids/${TOKEN}/relay`, { method: 'POST', headers: { 'Content-Type': p.blob.type || 'audio/webm', 'X-Session': sess }, body: p.blob }); if (r.ok) recs.push((await r.json()).rid); } catch (_) {}
       }
     }
+    const before = (S.pending || []).map(p => p.sid);
     try { S = await api(resultApi(), 'POST', { key: u.key, kind, method, score, ...(recs.length ? { rec: recs[0], recs } : {}), extra: !!extra, secs: Math.min(3600, Math.round((Date.now() - T0) / 1000)), diag: { sr: !!SR, err: L.srErr || '', fails: parts.reduce((a, p) => a + p.fails, 0), rec: parts.some(p => p.blob) ? 'ok' : (canRecG() ? 'none' : 'off'), chunks: CH.length, native: !!window.NATIVE, ua: navigator.userAgent.slice(0, 80) } }); }
     catch (e) { return alert('تعذّر الحفظ: ' + e.message); }
-    doneScreen(method);
+    doneScreen(await confirmSelf(method, before));
   }
 
   function doneScreen(method) {
@@ -342,7 +349,7 @@ function lesson(u, kind, extra) {
       } catch (_) {}
       show(el('div', { class: 'hero' },
         el('div', { class: 'big-num' }, '🌟'),
-        el('h1', {}, method === 'pending' ? 'سُجّلت، وينتظر أبوك' : 'ما شاء الله!'),
+        el('h1', {}, method === 'pending' ? (S.self ? 'سُجّلت، احكم عليها من «يومي»' : 'سُجّلت، وينتظر أبوك') : 'ما شاء الله!'),
         el('div', {}, kind === 'new' ? `حفظتَ ${u.name} ${u.i}` : kind === 'practice' ? `ثبّتَّ ${u.name} ${u.i}` : `راجعتَ ${u.name} ${u.i}`),
         el('div', { class: 'mute' }, `أيامك المتواصلة: ${S.streak}`)),
         LINKQ && LINKQ.length ? el('button', { class: 'btn gold', onclick: () => lesson(LINKQ.shift(), 'practice', false) }, 'الآية التالية') : '',
@@ -581,7 +588,8 @@ function lesson(u, kind, extra) {
     let rec = null, heardAlts = [];
     // تسجيل صوت الولد أثناء التسميع (V2 فقط): يُحفظ على جهازه 14 يوماً، وتُرسل نسخة مؤقتة للأب إن بقي التسميع معلّقاً
     const canRec = V2 && kind !== 'practice' && S.recordVoice !== false && Rec.supported();
-    const recOnly = canRec && kind === 'new';   // حفظ آية جديدة: الولد يسجّل صوته ويصل أباه ليسمعه ويؤكد، بلا حكم آلي على الكلمات
+    const SELF = !!S.self;   // خطتي أنا: أسمع صوتي وأحكم بنفسي
+    const recOnly = canRec && (kind === 'new' || (SELF && kind === 'review'));   // حفظ آية جديدة: الولد يسجّل صوته ويصل أباه ليسمعه ويؤكد، بلا حكم آلي على الكلمات
     let recorder = null, lastBlob = null, recErr = '', noConc = !!window.NATIVE || IOS_WEB;   // التسجيل المتزامن مع التعرّف يُعطَّل تلقائياً إن تعارض الميكروفون (وفي التطبيق المثبّت دائماً)
     const startRec = async () => { if (!canRec) return; lastBlob = null; recorder = Rec.recorder(); try { await recorder.start(); recErr = ''; } catch (e) { recorder = null; recErr = e && e.name || 'err'; } };
     const stopRec = async () => { if (!recorder) return; try { lastBlob = await recorder.stop(); } catch (_) {} recorder = null; };
@@ -613,9 +621,19 @@ function lesson(u, kind, extra) {
     // جهاز بلا تعرّف على الكلام: نسجّل تسميعه ليسمعه أبوه ويؤكد
     async function toggleRecordOnly() {
       if (!canRec) return;
-      if (recorder && recorder.active) { mic.classList.remove('live'); await stopRec(); if (lastBlob) { msg.textContent = 'تم التسجيل. استمع إليه ثم أرسله لأبيك.'; actions.replaceChildren(el('button', { class: 'btn ghost', onclick: () => { stopAudio(); audio = new Audio(URL.createObjectURL(lastBlob)); audio.play().catch(() => {}); } }, 'استمع لتسجيلك'), parentBtn('أرسلتها لأبي (مع التسجيل)')); } else msg.textContent = 'لم يُلتقط صوت. أعد التسجيل.'; return; }
+      if (recorder && recorder.active) { mic.classList.remove('live'); await stopRec(); if (lastBlob && SELF) return judgeSelf(); if (lastBlob) { msg.textContent = 'تم التسجيل. استمع إليه ثم أرسله لأبيك.'; actions.replaceChildren(el('button', { class: 'btn ghost', onclick: () => { stopAudio(); audio = new Audio(URL.createObjectURL(lastBlob)); audio.play().catch(() => {}); } }, 'استمع لتسجيلك'), parentBtn('أرسلتها لأبي (مع التسجيل)')); } else msg.textContent = 'لم يُلتقط صوت. أعد التسجيل.'; return; }
       stopAudio(); actions.replaceChildren(); msg.textContent = 'جارٍ التسجيل… سمّع الآية ثم اضغط لإنهاء التسجيل.';
       await startRec(); if (recorder) mic.classList.add('live'); else msg.textContent = 'لم أستطع فتح الميكروفون. اسمح له من إعدادات المتصفح.';
+    }
+    function judgeSelf() {   // يُشغَّل صوتك فوراً والآية مكشوفة أمامك لتقارن
+      const play = () => { stopAudio(); audio = new Audio(URL.createObjectURL(lastBlob)); audio.play().catch(() => {}); };
+      if (pg.box.c) pg.box.c.setHidden(() => false);
+      document.querySelectorAll('.note').forEach(n => { n.hidden = true; });
+      msg.textContent = 'اسمع نفسك وقارن بالآية ثم احكم';
+      actions.replaceChildren(el('button', { class: 'btn ghost', onclick: play }, '▶ أعد الاستماع'),
+        el('button', { class: 'btn gold', onclick: () => { stopAudio(); finish(kind === 'new' ? 'pending' : 'self', 0); } }, '✓ أتقنتها'),
+        el('button', { class: 'btn ghost', onclick: () => { stopAudio(); lastBlob = null; hideAll(); actions.replaceChildren(); msg.textContent = 'اضغط الميكروفون وأعد التسميع'; } }, '↻ أعيدها'));
+      play();
     }
     async function evaluate() {
       if (!heardAlts.some(Boolean)) { if (!L.srErr) { if (lastBlob) noConc = true; L.fails++; msg.textContent = 'لم أسمع شيئاً. أعد.'; if (L.fails >= 2) actions.replaceChildren(...fb()); } return; }
@@ -638,7 +656,7 @@ function lesson(u, kind, extra) {
     // بعد محاولتين فاشلتين: سجّل تسميعك ليسمعه أبوك (بلا تعرّف)، أو أخبر أباك مباشرة
     function fb() {
       const out = [];
-      if (canRec && kind === 'new') out.push(el('button', { class: 'btn ghost', onclick: async () => {
+      if (canRec && kind === 'new' && !SELF) out.push(el('button', { class: 'btn ghost', onclick: async () => {
         stopAudio(); noConc = true; actions.replaceChildren(); msg.textContent = 'جارٍ التسجيل… سمّع الآية ثم اضغط «إنهاء التسجيل».';
         await startRec(); if (!recorder) { msg.textContent = 'لم أستطع فتح الميكروفون. اسمح له من إعدادات المتصفح.'; actions.replaceChildren(parentBtn()); return; }
         actions.replaceChildren(el('button', { class: 'btn', onclick: async () => { await stopRec(); if (lastBlob) { msg.textContent = 'تم التسجيل. استمع إليه ثم أرسله لأبيك.'; actions.replaceChildren(el('button', { class: 'btn ghost', onclick: () => { stopAudio(); audio = new Audio(URL.createObjectURL(lastBlob)); audio.play().catch(() => {}); } }, 'استمع لتسجيلك'), parentBtn('أرسلتها لأبي (مع التسجيل)')); } else { msg.textContent = 'لم يُلتقط صوت.'; actions.replaceChildren(...fb()); } } }, 'إنهاء التسجيل'));
@@ -646,8 +664,8 @@ function lesson(u, kind, extra) {
       out.push(parentBtn()); return out;
     }
     function parentBtn(txt) {
-      return el('button', { class: 'btn ghost', onclick: () => { if (kind === 'new' && !lastBlob && !confirm('هل أبوك بجانبك الآن ليسمع تسميعك؟ لن تُحسب الآية إلا بعد أن يؤكد أنه سمعها.')) return; finish(kind === 'new' ? 'pending' : 'self', 0); } },
-        txt || (kind === 'new' ? 'سمّعتها لأبي (ينتظر تأكيده)' : kind === 'practice' ? 'أنهيت التدريب' : 'راجعتها بدون ميكروفون'));
+      return el('button', { class: 'btn ghost', onclick: () => { if (kind === 'new' && !SELF && !lastBlob && !confirm('هل أبوك بجانبك الآن ليسمع تسميعك؟ لن تُحسب الآية إلا بعد أن يؤكد أنه سمعها.')) return; finish(kind === 'new' ? 'pending' : 'self', 0); } },
+        txt || (SELF && kind === 'new' ? 'أتقنتها (بلا تسجيل)' : kind === 'new' ? 'سمّعتها لأبي (ينتظر تأكيده)' : kind === 'practice' ? 'أنهيت التدريب' : 'راجعتها بدون ميكروفون'));
     }
     async function finish(method, score) {
       mic.disabled = true;
@@ -660,15 +678,16 @@ function lesson(u, kind, extra) {
           try { const r = await fetch(`/api/v2/kids/${TOKEN}/relay`, { method: 'POST', headers: { 'Content-Type': lastBlob.type || 'audio/webm', 'X-Session': (() => { try { return localStorage.getItem('ayah_session') || ''; } catch (_) { return ''; } })() }, body: lastBlob }); if (r.ok) recId = (await r.json()).rid; } catch (_) {}
         }
       }
+      const before = (S.pending || []).map(p => p.sid);
       try { S = await api(resultApi(), 'POST', { key: u.key, kind, method, score, ...(recId ? { rec: recId } : {}), extra: !!extra, secs: Math.min(1800, Math.round((Date.now() - T0) / 1000)), diag: { sr: !!SR, err: L.srErr || '', fails: L.fails, rec: lastBlob ? 'ok' : (recErr || (canRec ? 'none' : 'off')), native: !!window.NATIVE, ua: navigator.userAgent.slice(0, 80) } }); }
       catch (e) { msg.textContent = 'تعذّر الحفظ: ' + e.message; mic.disabled = false; return; }
-      done(method);
+      done(await confirmSelf(method, before));
     }
     const done = doneScreen;
 
     const dockNodes = [msg];
     if (SR || canRec) dockNodes.push(mic);
-    if (recOnly) dockNodes.push(el('div', { class: 'note' }, 'اضغط الميكروفون وسمّع الآية، ثم اضغطه لإنهاء التسجيل. يصل صوتك إلى أبيك ليسمعه ويؤكد.'), actions);
+    if (recOnly) dockNodes.push(el('div', { class: 'note' }, SELF ? 'اضغط الميكروفون وسمّع، ثم اضغطه ثانية لتسمع نفسك.' : 'اضغط الميكروفون وسمّع الآية، ثم اضغطه لإنهاء التسجيل. يصل صوتك إلى أبيك ليسمعه ويؤكد.'), actions);
     else if (SR) {} else if (canRec) dockNodes.push(el('div', { class: 'note' }, 'هذا الجهاز لا يستطيع سماع تسميعك، لكنه يسجّله ليسمعه أبوك ويؤكد. اضغط الميكروفون وسمّع الآية.'), actions); else dockNodes.push(el('div', { class: 'note' }, 'هذا الجهاز أو المتصفح لا يدعم سماع التسميع. افتح ثبات من Chrome على أندرويد أو من تطبيق ثبات، أو سمّع لأبيك.'), parentBtn());
     if (!dockNodes.includes(actions)) dockNodes.push(actions);
     setDock(topCard(''), ...dockNodes);
