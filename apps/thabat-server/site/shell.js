@@ -247,11 +247,9 @@ const inviteChip = k => { const s = k.invite && k.invite.status; return el('span
 const GTABS0 = [['home', 'الرئيسية', 'home'], ['kids', 'الأولاد', 'users'], ['habits', 'العادات', 'habits'], ['progress', 'التقدّم', 'chart'], ['profile', 'البروفايل', 'user']];
 const trial = () => !!(window.Coach && ME && Coach.active(ME.selfKidId));   // «ثبات تجربه»: وضعان منفصلان، شخصي وولي أمر
 const personal = () => trial() && Coach.mode() === 'me';
-const modeBtn = () => (trial() ? el('button', { class: 'btn sm ghost', onclick: () => Coach.setMode(personal() ? 'guardian' : 'me') }, personal() ? 'أولادي' : 'يومي') : null);
-const gtabs = () => (personal() ? [['plan', 'يومي', 'star'], ['settings', 'الإعدادات', 'gear']] : trial() ? GTABS0 : ME && ME.selfKidId ? [GTABS0[0], ['plan', 'خطتي', 'star'], ...GTABS0.slice(1)] : GTABS0);   // «خطتي» للأب تظهر بعد إنشائها
+const gtabs = () => (personal() ? [['plan', 'يومي', 'star'], ['to-kids', 'أولادي', 'users'], ['settings', 'الإعدادات', 'gear']] : trial() ? [['to-me', 'يومي', 'star'], ...GTABS0.filter(t => t[0] !== 'habits')] : ME && ME.selfKidId ? [GTABS0[0], ['plan', 'خطتي', 'star'], ...GTABS0.slice(1)] : GTABS0);   // «خطتي» للأب تظهر بعد إنشائها
 function guardianShell(tab, title, build, { back, actions } = {}) {
   mount([header(title, { back, actions }), skeleton(3)]);
-  if (trial() && !back && !actions) actions = modeBtn();
   api('v2/family').then(f => { if (trial() && !personal()) f = { ...f, kids: f.kids.filter(k => !k.self) }; FAM = f; root.replaceChildren(el('div', { class: 'screen' }, header(title, { back, actions }), build(f)), tabbar(gtabs(), tab)); window.scrollTo(0, 0); })
     .catch(e => { if (e.status === 401) { ls.del('ayah_session'); return boot(); } root.replaceChildren(el('div', { class: 'screen' }, header(title), errorBox(() => guardianShell(tab, title, build, { back, actions }))), tabbar(gtabs(), tab)); });
 }
@@ -550,7 +548,7 @@ const STABS = [['today', 'اليوم', 'today'], ['achv', 'إنجازي', 'star'
 const curKid = () => ME.profiles[0] || (ME.account.role === 'guardian' && ME.selfKidId ? { kidId: ME.selfKidId, name: 'أنا' } : null);   // الأب بخطته الخاصة = ملف «أنا»   // حساب الابن = ملف واحد؛ لا تبديل بين الإخوة
 function studentShell(tab, title, build, tabs) {
   const p = curKid(); if (!p) return mount([empty('mail', 'لا يوجد ملف مرتبط', 'افتح رابط الدعوة الذي أرسله لك أبوك.')], true);
-  const act = modeBtn() || '';
+  const act = '';
   mount([header(title, { actions: act }), skeleton(3)]);
   api(`v2/kids/${p.kidId}/state`).then(s => { KS = s; document.body.classList.toggle('simple', !!s.simple); root.replaceChildren(el('div', { class: 'screen' }, header(title, { actions: act }), build(s, p)), tabbar(tabs || STABS, tab)); window.scrollTo(0, 0); })
     .catch(e => { if (e.status === 401) { ls.del('ayah_session'); return boot(); } root.replaceChildren(el('div', { class: 'screen' }, header(title), errorBox(() => studentShell(tab, title, build, tabs))), tabbar(tabs || STABS, tab)); });
@@ -692,6 +690,7 @@ function checklistCard(f) {   // «ابدأ في 5 دقائق»: تظهر حتى
     el('button', { class: 'link', onclick: () => go('guide') }, 'اقرأ دليل الأب'));
 }
 function guardianRoute() {
+  if (trial() && (here() === 'to-me' || here() === 'to-kids')) return Coach.setMode(here() === 'to-me' ? 'me' : 'guardian');   // تبويبا الانتقال بين الوضعين
   if (personal() && !['plan', 'settings', 'kid/' + ME.selfKidId].includes(here())) history.replaceState(null, '', '#/plan');
   if (trial() && !personal() && here() === 'plan') history.replaceState(null, '', '#/home');
   const h = here(), m = /^kid\/(.+)$/.exec(h);
