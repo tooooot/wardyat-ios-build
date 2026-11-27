@@ -89,6 +89,7 @@ final class WidgetCommon {
 
     static final int[] CAL_IDS = new int[CalendarModel.CELLS];
     static final int[] ROW_IDS = {R.id.w_row0, R.id.w_row1, R.id.w_row2, R.id.w_row3, R.id.w_row4, R.id.w_row5};
+    static final int[] PC_IDS = {R.id.pc0, R.id.pc1, R.id.pc2, R.id.pc3, R.id.pc4, R.id.pc5, R.id.pc6};
     static final int[] WD_IDS = {R.id.cw0, R.id.cw1, R.id.cw2, R.id.cw3, R.id.cw4, R.id.cw5, R.id.cw6};
     static final int[] LEGEND_IDS = {R.id.lg0, R.id.lg1, R.id.lg2, R.id.lg3};
     static {
@@ -227,6 +228,19 @@ final class WidgetCommon {
             v.setTextColor(R.id.pn_sub, tk.muted);
             v.setTextColor(R.id.pn_next, tk.muted);
             v.setOnClickPendingIntent(R.id.w_panel, openApp(ctx));
+            // الأيام السبعة القادمة بلون وردية كل يوم (من بيانات ويدجت الوردية)
+            v.setViewVisibility(R.id.pn_chips, plan.chips && !day.stale ? View.VISIBLE : View.GONE);
+            if (plan.chips && !day.stale) {
+                int ti = typeIndex(day.type);
+                for (int i = 0; i < PC_IDS.length; i++) {
+                    if (i < day.cellCount) {
+                        v.setViewVisibility(PC_IDS[i], View.VISIBLE);
+                        v.setTextViewText(PC_IDS[i], day.cellText[i]);
+                        v.setInt(PC_IDS[i], "setBackgroundResource", CELL_BG[ti][day.cellState[i]]);
+                        v.setTextColor(PC_IDS[i], th.cellText[day.cellState[i]]);
+                    } else v.setViewVisibility(PC_IDS[i], View.INVISIBLE);
+                }
+            }
         }
         v.setOnClickPendingIntent(R.id.w_titlebox, openApp(ctx));
         v.setOnClickPendingIntent(R.id.w_prev, navIntent(ctx, -1));
