@@ -147,38 +147,35 @@ final class WidgetCommon {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.calendar_widget);
         for (int r = 0; r < 6; r++) v.setViewVisibility(ROW_IDS[r], r < s.rows ? View.VISIBLE : View.GONE);
         v.setInt(R.id.widget_root, "setBackgroundResource", th.bgRes);
-        // شريط الشهر الأخضر كما في التطبيق: الشهر الميلادي ثم الأشهر الهجرية تحته
+        // سطر علوي رفيع: التاريخ الميلادي والهجري يميناً، الراتب والكعب يساراً (نص بلا صناديق)
+        v.setTextViewText(R.id.w_dateg, s.gDay + " " + s.gMonthYear);
+        v.setTextViewText(R.id.w_dateh, s.hDay.isEmpty() ? "" : s.hDay + " " + s.hMonthYear + " هـ");
+        v.setTextColor(R.id.w_dateg, th.primary);
+        v.setTextColor(R.id.w_dateh, th.secondary);
+        String top = sp.getString(KEY_TOP, null);
+        v.setTextViewText(R.id.cd_salary, "الراتب · " + TopModel.label(TopModel.nextDays(top, 's', todayKey())));
+        v.setTextViewText(R.id.cd_stub, "الكعب · " + TopModel.label(TopModel.nextDays(top, 'k', todayKey())));
+        v.setTextColor(R.id.cd_salary, th.accent);
+        v.setTextColor(R.id.cd_stub, th.secondary);
+        v.setOnClickPendingIntent(R.id.w_cdbox, openApp(ctx));
+        v.setOnClickPendingIntent(R.id.w_datebox, openApp(ctx));
+        v.setOnClickPendingIntent(R.id.w_logo, openApp(ctx));
+
+        // شريط الشهر: عنوان الشهر مع الأشهر الهجرية تحته، وأسهم بلون التمييز
         v.setTextViewText(R.id.w_title, s.title);
         v.setTextViewText(R.id.w_hijri, s.dateLine);
-        v.setViewVisibility(R.id.w_hijri, s.dateLine.isEmpty() ? View.GONE : View.VISIBLE);
-        v.setTextColor(R.id.w_prev, s.canPrev ? 0xFFFFFFFF : 0x66FFFFFF);
-        v.setTextColor(R.id.w_next, s.canNext ? 0xFFFFFFFF : 0x66FFFFFF);
+        v.setTextColor(R.id.w_title, th.primary);
+        v.setTextColor(R.id.w_hijri, th.secondary);
+        v.setViewVisibility(R.id.w_hijri, (s.dateLine.isEmpty() || !plan.legend) ? View.GONE : View.VISIBLE);
+        v.setTextColor(R.id.w_prev, s.canPrev ? th.accent : (th.secondary & 0x55FFFFFF));
+        v.setTextColor(R.id.w_next, s.canNext ? th.accent : (th.secondary & 0x55FFFFFF));
 
-        // لا بيانات (تطبيق جديد لم يُفتح بعد) أو بيانات قديمة بلا هجري: نقول للمستخدم ما يفعل بدل أن يبدو الويدجت جامداً
+        // لا بيانات (تطبيق جديد لم يُفتح بعد): نقول للمستخدم ما يفعل بدل أن يبدو الويدجت جامداً
         boolean stale = !s.hasData || s.hDay.isEmpty();
         v.setViewVisibility(R.id.w_stale, stale ? View.VISIBLE : View.GONE);
         v.setTextViewText(R.id.w_stale, "افتح التطبيق مرة لتحديث التقويم");
         if (stale) v.setOnClickPendingIntent(R.id.w_stale, openApp(ctx));
-
-        // صندوق اليوم: هجري وميلادي كبيران
-        v.setTextViewText(R.id.box_h_day, s.hDay.isEmpty() ? "—" : s.hDay);
-        v.setTextViewText(R.id.box_h_my, s.hMonthYear);
-        v.setTextViewText(R.id.box_g_lbl, "ميلادي · " + s.weekday);
-        v.setTextViewText(R.id.box_h_lbl, "هجري");
-        v.setTextViewText(R.id.box_g_day, s.gDay);
-        v.setTextViewText(R.id.box_g_my, s.gMonthYear);
-        for (int id : new int[]{R.id.box_h_day, R.id.box_g_day}) v.setTextColor(id, th.accent);
-        for (int id : new int[]{R.id.box_h_my, R.id.box_g_my, R.id.cd_salary, R.id.cd_stub}) v.setTextColor(id, th.primary);
-        for (int id : new int[]{R.id.box_h_lbl, R.id.box_g_lbl, R.id.cd_salary_lbl, R.id.cd_stub_lbl}) v.setTextColor(id, th.secondary);
-
-        // الراتب وكعب الشيك: عدد الأيام المتبقية من مواعيد الشركة التي يرسلها التطبيق
-        String top = sp.getString(KEY_TOP, null);
-        v.setTextViewText(R.id.cd_salary, TopModel.label(TopModel.nextDays(top, 's', todayKey())));
-        v.setTextViewText(R.id.cd_stub, TopModel.label(TopModel.nextDays(top, 'k', todayKey())));
-        v.setViewVisibility(R.id.w_top, plan.top ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.w_legend, plan.legend ? View.VISIBLE : View.GONE);
-        v.setOnClickPendingIntent(R.id.cd_salary_box, openApp(ctx));
-        v.setOnClickPendingIntent(R.id.cd_stub_box, openApp(ctx));
         for (int i = 0; i < 7; i++) {
             v.setTextViewText(WD_IDS[i], CalendarModel.WEEKDAYS[i]);
             v.setTextColor(WD_IDS[i], th.secondary);
@@ -193,11 +190,11 @@ final class WidgetCommon {
                 continue;
             }
             // الخانة تُرسم كما في تقويم التطبيق، والضغط عليها يفتح ورقة اليوم نفسها
-            v.setImageViewBitmap(id, CalendarCellRenderer.draw(c, th.accent, plan.cellH, plan.letter, plan.hijri));
+            v.setImageViewBitmap(id, CalendarCellRenderer.draw(c, th.accent, plan.cellH, plan.hijri, th == WidgetTheme.DARK || th == WidgetTheme.GLASS));
             v.setCharSequence(id, "setContentDescription", c.text + (c.hijri.isEmpty() ? "" : " — " + c.hijri));
             v.setOnClickPendingIntent(id, dayIntent(ctx, c.key, i));
         }
-        String[] lg = {"ص دوام صبح", "م دوام افترنون", "ل دوام ليل", "ر راحة"};
+        String[] lg = {"صباح", "افترنون", "ليل", "راحة"};
         for (int i = 0; i < 4; i++) {
             v.setTextViewText(LEGEND_IDS[i], lg[i]);
             v.setTextColor(LEGEND_IDS[i], th.cellText[CalendarModel.FUTURE]);

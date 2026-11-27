@@ -99,15 +99,16 @@ public class CalendarModelTest {
     }
 
     @Test public void planAdaptsToWidgetSize() {
-        CalendarModel.Plan big = CalendarModel.plan(340, 420);   // 4×6
-        assertTrue(big.top);
+        CalendarModel.Plan big = CalendarModel.plan(340, 420, 5);   // 4×5
         assertTrue(big.legend);
         assertTrue(big.hijri);
-        CalendarModel.Plan small = CalendarModel.plan(340, 250); // 4×4: تقويم فقط
-        assertFalse(small.top);
-        assertTrue(small.cellH >= 56 && small.cellH <= 104);
-        CalendarModel.Plan tiny = CalendarModel.plan(250, 120);
+        CalendarModel.Plan small = CalendarModel.plan(340, 250, 5); // 4×4 على شبكة صغيرة: تقويم بلا وسيلة إيضاح
+        assertFalse(small.legend);
+        assertTrue(small.cellH >= 56 && small.cellH <= 210);
+        CalendarModel.Plan tiny = CalendarModel.plan(250, 120, 6);
         assertTrue(tiny.cellH >= 56);
+        // صفوف أقل → خانات أطول
+        assertTrue(CalendarModel.plan(340, 420, 4).cellH >= CalendarModel.plan(340, 420, 6).cellH);
     }
 
     @Test public void emptyWeekRowsAreCounted() {

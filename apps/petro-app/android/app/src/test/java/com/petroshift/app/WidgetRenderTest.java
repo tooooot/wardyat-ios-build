@@ -87,7 +87,7 @@ public class WidgetRenderTest {
             if (d != null && d.length() > 0) days++;
         }
         assertTrue(days >= 28 && days <= 31);
-        assertEquals("ص دوام صبح", text(v, R.id.lg0));
+        assertEquals("صباح", text(v, R.id.lg0));
     }
 
     @Test public void calendarNavigationChangesMonth() {

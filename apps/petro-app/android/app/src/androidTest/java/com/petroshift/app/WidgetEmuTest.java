@@ -116,6 +116,9 @@ public class WidgetEmuTest {
             shot(ctx, "cal_4x6", 340, 420);
             shot(ctx, "cal_4x5", 340, 340);
             shot(ctx, "cal_4x4", 340, 250);
+            WidgetCommon.prefs(ctx).edit().putString(WidgetCommon.KEY_THEME, "dark").commit();
+            shot(ctx, "cal_dark", 340, 420);
+            WidgetCommon.prefs(ctx).edit().putString(WidgetCommon.KEY_THEME, "petro").commit();
             WidgetCommon.sizeOverride = null;
 
             // السهم «التالي» كما يضغطه المستخدم: يمرّ عبر PendingIntent إلى CalendarWidgetProvider
