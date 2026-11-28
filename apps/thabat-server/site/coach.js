@@ -90,7 +90,8 @@
       list = plan(new Date());
       status.next = list[0] || null;
       if (ca) {
-        await ca.set({ items: list.filter(ringKind).map(x => ({ at: +x.at, kind: x.extra.coach, title: x.title, body: x.body, date: x.extra.date, prayer: x.extra.prayer, name: x.extra.name })), ...facts(new Date()) });
+        await ca.set({ items: list.filter(ringKind).map(x => ({ at: +x.at, kind: x.extra.coach, title: x.title, body: x.body, date: x.extra.date, prayer: x.extra.prayer, name: x.extra.name })), ...facts(new Date()),
+          url: rd('coach_kid', '') ? `https://thabat.wardyat.net/api/v2/kids/${rd('coach_kid', '')}/alarmlog` : '', session: localStorage.getItem('ayah_session') || '' });
         list = list.filter(x => !ringKind(x));
       }
     } catch (e) { errs.push('المنبّه: ' + String((e && e.message) || e).slice(0, 100)); }
@@ -178,13 +179,13 @@
     const ca = CA(); if (!ca || !ca.log) return;
     try {
       entries = (await ca.log()).entries || [];
-      const c = status.ca || {}, st = { app: '1.13', perm: status.perm, notifications: c.notifications, overlay: c.overlay, fullScreen: c.fullScreen, exact: c.exact, battery: c.battery, count: c.count, next: c.next, paused: rd('coach_pause', ''), loc: !!rd('coach_loc', null), err: status.err };
+      const c = status.ca || {}, st = { app: '1.14', perm: status.perm, notifications: c.notifications, overlay: c.overlay, fullScreen: c.fullScreen, exact: c.exact, battery: c.battery, count: c.count, next: c.next, paused: rd('coach_pause', ''), loc: !!rd('coach_loc', null), err: status.err };
       const data = { entries: entries.slice(-80), status: st }, body = JSON.stringify(data);
       if (body !== sent && window.api) { await window.api(`v2/kids/${kidId}/alarmlog`, 'POST', data); sent = body; }
     } catch (_) {}
   }
   function logBox() {
-    const today = entries.filter(e => dkey(new Date(e.t)) === dkey(new Date()));
+    const today = entries.filter(e => KIND[e.kind] && dkey(new Date(e.t)) === dkey(new Date()));
     return el('details', {}, el('summary', {}, `سجل التنبيهات — رنّ اليوم ${today.filter(rang).length}`),
       today.length ? today.slice().reverse().map(e => el('div', { class: 'sw' }, el('span', {}, `${fmt(new Date(e.t))} · ${(PR.find(p => p[0] === e.prayer) || [])[1] || ''} · ${KIND[e.kind] || e.kind}${e.snooze ? ' (إعادة)' : ''}`), el('span', { class: 'mute' }, e.r.split(',').map(x => RES[x] || x).join(' ← ')))) : el('div', { class: 'mute' }, 'لا تنبيهات اليوم.'));
   }
@@ -192,6 +193,7 @@
   function card(s, open, extra) {
     wr('coach_on', true);
     wr('coach_habits', s.habits || ['ayah']);
+    wr('coach_kid', s.id);
     if (!document.getElementById('co-css')) document.head.append(el('style', { id: 'co-css' }, CSS));
     const box = el('div', {});
     let sel = null;   // صلاة اخترتَها من الشريط لتعدّلها

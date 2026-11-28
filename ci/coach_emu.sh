@@ -16,7 +16,7 @@ import json,sys,html
 now=int(sys.argv[1])*1000; d=sys.argv[2]
 items=[{'at':now+60000,'kind':'adhan','title':'حان وقت صلاة الفجر','body':'x','date':d,'prayer':'fajr','name':'الفجر'},
        {'at':now+180000,'kind':'coach2','title':'هل صلّيت الفجر؟','body':'x','date':d,'prayer':'fajr','name':'الفجر'}]
-m={'list':json.dumps(items,ensure_ascii=False),'done':'{}','tasks':json.dumps({d:[{'id':'word','name':'الكلمة'}]},ensure_ascii=False)}
+m={'url':'https://thabat.wardyat.net/api/v2/kids/emutest/alarmlog','session':'emulator-fake','list':json.dumps(items,ensure_ascii=False),'done':'{}','tasks':json.dumps({d:[{'id':'word','name':'الكلمة'}]},ensure_ascii=False)}
 open('ci/out/coach_alarm.xml','w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"+''.join(f'<string name="{k}">{html.escape(v)}</string>\n' for k,v in m.items())+'</map>\n')
 PY
 U=$(adb shell stat -c %u /data/data/$P | tr -d '\r')
@@ -36,3 +36,4 @@ echo "== at coach2"; adb shell dumpsys activity activities | grep -E "AlarmActiv
 echo "== saved log"; adb shell cat /data/data/$P/shared_prefs/coach_alarm.xml | grep 'name="log"'
 adb logcat -d > ci/out/logcat.txt
 echo "== errors"; grep -nE "FATAL|AndroidRuntime|coach|AlarmReceiver|AlarmService|AlarmActivity|ForegroundService|Background start|BAL|$P.*(Exception|denied)" ci/out/logcat.txt | cut -c1-260 | head -80
+echo "== upload"; grep -E " coach *: sync" ci/out/logcat.txt | cut -c1-120 | head -8

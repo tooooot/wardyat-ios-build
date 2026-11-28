@@ -81,7 +81,7 @@ final class Alarms {
                 h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(8000); h.setReadTimeout(8000);
                 h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("X-Session", session);
                 try (java.io.OutputStream o = h.getOutputStream()) { o.write(new JSONObject().put("entries", last).toString().getBytes("UTF-8")); }
-                h.getResponseCode(); h.disconnect();
+                android.util.Log.i("coach", "sync " + h.getResponseCode()); h.disconnect();
             } catch (Exception e) { android.util.Log.w("coach", "sync", e); }
         }).start();
     }
