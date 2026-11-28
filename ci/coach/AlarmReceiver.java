@@ -11,7 +11,7 @@ public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent in) {
         String raw = in.getStringExtra("item");
-        if (raw == null) { Alarms.scheduleNext(c); return; }   // إقلاع الجهاز أو تحديث التطبيق
+        if (raw == null) { Alarms.event(c, "boot"); Alarms.sp(c).edit().remove("given").commit(); Alarms.scheduleNext(c); return; }   // إقلاع الجهاز أو تحديث التطبيق
         try {
             JSONObject item = new JSONObject(raw);
             JSONObject s = Alarms.obj(c, "snoozed"); s.remove(Alarms.key(item)); Alarms.put(c, "snoozed", s);

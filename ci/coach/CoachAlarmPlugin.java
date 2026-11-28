@@ -55,6 +55,7 @@ public class CoachAlarmPlugin extends Plugin {
         } catch (Exception ignored) { }
         Alarms.put(c, "tasks", call.getObject("tasks", new JSObject()));
         Alarms.put(c, "list", items);
+        Alarms.sp(c).edit().putString("url", call.getString("url", "")).putString("session", call.getString("session", "")).commit();
         // تأجيل لموعد لم يعد مطلوباً (أُنجز أو أُوقف المدرّب) يُحذف
         java.util.Set<String> keys = new java.util.HashSet<>();
         for (int n = 0; n < items.length(); n++) { JSONObject i = items.optJSONObject(n); if (i != null) keys.add(Alarms.key(i)); }
@@ -68,6 +69,7 @@ public class CoachAlarmPlugin extends Plugin {
         for (String k : gone) snoozed.remove(k);
         Alarms.put(c, "snoozed", snoozed);
         Alarms.scheduleNext(c);
+        Alarms.sync(c);
         call.resolve();
     }
 
@@ -84,6 +86,7 @@ public class CoachAlarmPlugin extends Plugin {
         try {
             JSONObject i = new JSONObject().put("kind", "adhan").put("date", "test").put("prayer", "test").put("name", "التجربة").put("title", "تجربة المنبّه").put("body", "هكذا يظهر عند الأذان").put("at", System.currentTimeMillis() + 10000);
             JSONObject s = Alarms.obj(getContext(), "snoozed"); s.put(Alarms.key(i), i); Alarms.put(getContext(), "snoozed", s);
+            Alarms.event(getContext(), "test");
             Alarms.scheduleNext(getContext());
         } catch (Exception e) { call.reject("test"); return; }
         call.resolve();

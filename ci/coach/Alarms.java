@@ -46,6 +46,9 @@ final class Alarms {
         if (best != null) fire.putExtra("item", best.toString());
         PendingIntent pi = PendingIntent.getBroadcast(c, 7001, fire, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         am.cancel(pi);
+        // يُسجَّل الموعد المسلَّم لأندرويد حين يتغيّر: إن لم يتبعه رنين عرفنا أن النظام لم ينفّذه
+        String given = best == null ? "none" : "next " + new java.text.SimpleDateFormat("dd HH:mm", java.util.Locale.US).format(new java.util.Date(best.optLong("at"))) + " " + best.optString("kind") + (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms() ? " inexact" : "");
+        if (!given.equals(sp(c).getString("given", ""))) { sp(c).edit().putString("given", given).commit(); event(c, given); }
         if (best == null) return;
         try {
             if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best.optLong("at"), pi);
@@ -66,6 +69,28 @@ final class Alarms {
         scheduleNext(c);
     }
 
+    /** يرسل السجل إلى خادم المالك من المنبّه نفسه دون فتح التطبيق؛ ما فشل يُعاد مع الإرسال التالي */
+    static void sync(Context c) {
+        final String url = sp(c).getString("url", ""), session = sp(c).getString("session", "");
+        if (url.isEmpty() || session.isEmpty()) return;
+        final JSONArray all = arr(c, "log"), last = new JSONArray();
+        for (int n = Math.max(0, all.length() - 90); n < all.length(); n++) last.put(all.opt(n));
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(8000); h.setReadTimeout(8000);
+                h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("X-Session", session);
+                try (java.io.OutputStream o = h.getOutputStream()) { o.write(new JSONObject().put("entries", last).toString().getBytes("UTF-8")); }
+                h.getResponseCode(); h.disconnect();
+            } catch (Exception e) { android.util.Log.w("coach", "sync", e); }
+        }).start();
+    }
+
+    /** حدث من أحداث المنبّه نفسه (جدولة، إقلاع، إنجاز) */
+    static synchronized void event(Context c, String what) {
+        try { log(c, new JSONObject().put("kind", "sys"), what); } catch (Exception ignored) { }
+    }
+
     /** سجل التنبيهات: سطر لكل موعد، ونتيجته تُكتب فيه لاحقاً. يُحفظ آخر ٣٠٠ */
     static synchronized long log(Context c, JSONObject item, String result) {
         long t = System.currentTimeMillis();
@@ -75,6 +100,7 @@ final class Alarms {
             while (a.length() > 300) a.remove(0);
             put(c, "log", a);
         } catch (Exception ignored) { }
+        sync(c);
         return t;
     }
 
@@ -84,6 +110,7 @@ final class Alarms {
             for (int n = a.length() - 1; n >= 0; n--) { JSONObject e = a.optJSONObject(n); if (e != null && e.optLong("t") == t) { e.put("r", e.optString("r").isEmpty() ? result : e.optString("r") + "," + result); break; } }
             put(c, "log", a);
         } catch (Exception ignored) { }
+        sync(c);
     }
 
     static synchronized void donePrayer(Context c, JSONObject item, String where) {
@@ -103,6 +130,7 @@ final class Alarms {
             if (a == null) return;
             for (int n = 0; n < a.length(); n++) { JSONObject t = a.optJSONObject(n); if (t != null && !task.equals(t.optString("id"))) keep.put(t); }
             all.put(today(), keep); put(c, "tasks", all);
+            event(c, "done " + task);
         } catch (Exception ignored) { }
     }
 }
