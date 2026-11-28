@@ -4,13 +4,14 @@ set -u
 REPO=tooooot/wardyat-ios-build; T=$(tr -d '\n ' < /root/env/github_token.txt); R=/root/wardyat-ios-build; DEV="${1:-}"
 api() { curl -s -H "Authorization: Bearer $T" -H "Accept: application/vnd.github+json" "$@"; }
 trap 'api -X PATCH https://api.github.com/repos/$REPO -d "{\"private\":true}" >/dev/null' EXIT
-rsync -a --delete --exclude 'site/audio*' --exclude out /root/ayah-youm/{server,site,tests} $R/apps/thabat-server/
+rsync -a --delete --exclude 'site/audio*' --exclude out --exclude site/models /root/ayah-youm/{server,site,tests} $R/apps/thabat-server/
 [ -n "${KID:-}" ] && cp "$KID" $R/apps/thabat-server/site/kid.html   # تجربة نسخة لم تُنشر بعد
 cd $R && git add -A apps/thabat-server .github/workflows/thabat-line.yml && git commit -qm "ثبات: اختبار مقطع اليوم
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 api -X PATCH https://api.github.com/repos/$REPO -d '{"private":false}' >/dev/null; sleep 3
 git push -q "https://x-access-token:$T@github.com/$REPO.git" main 2>&1 | sed "s/$T/…/g" | tail -2
+[ ${PIPESTATUS[0]} = 0 ] || { echo "✘ فشل الدفع: لا اختبار"; exit 1; }
 PREV=$(api "https://api.github.com/repos/$REPO/actions/workflows/thabat-line.yml/runs?per_page=1" | python3 -c "import json,sys;r=json.load(sys.stdin)['workflow_runs'];print(r[0]['id'] if r else 0)")
 sleep 5; api -X POST https://api.github.com/repos/$REPO/actions/workflows/thabat-line.yml/dispatches -d "{\"ref\":\"main\"}"
 sleep 15
