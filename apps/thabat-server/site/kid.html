@@ -24,7 +24,7 @@
 <script src="/native.js?v=20261112g"></script>
 <script src="/fx.js?v=20261106b"></script>
 <script src="/rec.js?v=20261101k"></script>
-<script src="/mushaf.js?v=20261111a"></script>
+<script src="/mushaf.js?v=20261128a"></script>
 <script src="/touch.js?v=20261112b"></script>
 <script src="/tl2.js?v=20261113b"></script>
 <script src="/tlflow.js?v=20261112c"></script>
@@ -261,6 +261,16 @@ async function tilawa() {
   applyMode(); window.__tlraf = requestAnimationFrame(tick);
   build().then(() => { let a = '1'; try { a = localStorage.getItem('tl2_auto') || '1'; } catch (_) {} if (a !== '0' && SR) setTimeout(startListen, 400); });   // التسجيل تلقائي عند فتح الصفحة
 }
+// مقطع اليوم (سطر أو أكثر حسب الإعدادات) جلسة واحدة وتسجيل واحد: آياته من السورة والصفحة نفسهما تُجمع في وحدة
+function groupOf(next) {
+  const P = (S.passage || []), pg = k => (Mushaf.describe(k) || {}).page;
+  if (P.length < 2 || !P.some(x => x.key === next.key && !x.done)) return null;
+  const seg = P.filter(x => x.key.slice(0, 3) === next.key.slice(0, 3) && pg(x.key) === pg(next.key));
+  if (seg.length < 2) return null;
+  let off = 0;
+  const subs = seg.map(x => { const n = x.t.split(' ').length, o = { key: x.key, off, n, done: x.done }; off += n; return o; });
+  return { key: seg[0].key, keys: seg.map(x => x.key), subs, name: next.name, i: `${seg[0].i}–${seg[seg.length - 1].i}`, t: seg.map(x => x.t).join(' '), c: seg.map(x => x.c).join(' ') };
+}
 function startV2() {
   const q = new URLSearchParams(location.search), kind0 = q.get('kind') || 'new', key = q.get('key');
   if (kind0 === 'tilawa') return tilawa();
@@ -276,14 +286,15 @@ function startV2() {
       el('button', { class: 'btn ghost', onclick: home }, 'رجوع')));
   }
   const kind = kind0;
-  const u = kind === 'review' ? (S.reviews || []).find(x => x.key === key) : kind === 'practice' ? S.todayUnit : S.next;
+  let u = kind === 'review' ? (S.reviews || []).find(x => x.key === key) : kind === 'practice' ? S.todayUnit : S.next;
   if (!u) return void (location.href = '/app');
+  if (kind === 'new' && q.get('extra') !== '1') u = groupOf(u) || u;
   // شاشة «جاهز؟»: ضغطة المستخدم على هذه الصفحة تُجيز تشغيل الصوت (المتصفحات تمنع الصوت التلقائي بعد الانتقال بين الصفحات وفي التصفح الخفي)
   if (window.NATIVE) return lesson(u, kind, q.get('extra') === '1');   // داخل التطبيق: لا شاشة «جاهز؟»، يبدأ الدرس مباشرة
   const noSr = kind === 'new' && !SR && !window.NATIVE;
   const label = kind === 'review' ? 'مراجعة' : kind === 'practice' ? 'تدريب' : 'آية جديدة';
   show(el('div', { class: 'card', style: 'text-align:center;margin-top:12vh' },
-    el('div', { class: 'mute' }, label), el('h1', {}, `سورة ${u.name} — الآية ${u.i}`),
+    el('div', { class: 'mute' }, label), el('h1', {}, `سورة ${u.name} — ${u.subs ? 'الآيات' : 'الآية'} ${u.i}`),
     el('p', { class: 'mute' }, 'سنشغّل الصوت الآن: ارفع صوت الجوال وتأكد أنه ليس صامتاً.'),
     noSr ? el('p', { class: 'note' }, 'هذا المتصفح لا يسمع التسميع بالصوت (مثل Firefox وبعض متصفحات آيفون). افتح ثبات من Chrome على أندرويد أو الكمبيوتر أو من تطبيق ثبات؛ وإن أكملتَ هنا فسيحتاج تسميعك إلى أن يسمعك أبوك ويؤكد.') : '',
     el('button', { class: 'btn gold', onclick: () => lesson(u, kind, q.get('extra') === '1') }, 'ابدأ الدرس'),
@@ -302,7 +313,7 @@ function lesson(u, kind, extra) {
   const full = kind !== 'review';   // new وpractice: استماع وترديد ثم تسميع؛ review: تسميع فقط
   const L = { fails: 0 }, T0 = Date.now();
   const words = u.t.split(' ');
-  const CH = (PLAN[u.key] || {}).ch;   // الآية الطويلة: حلقة وتسميع لكل مقطع، والإنجاز يكتمل بالمقاطع لا بالآية كلها
+  const CH = u.subs ? null : (PLAN[u.key] || {}).ch;   // الآية الطويلة: حلقة وتسميع لكل مقطع، والإنجاز يكتمل بالمقاطع لا بالآية كلها
   const parts = [];                   // نتائج تسميع المقاطع
   const cl = u.c.split(' '), gi = []; { let wi = 0; cl.forEach(t => { gi.push(Math.min(wi, words.length - 1)); if (t !== 'يا') wi++; }); }
   function chunkStep(i) {
@@ -317,9 +328,12 @@ function lesson(u, kind, extra) {
   }
   async function confirmSelf(method, before) {
     if (!S.self || method !== 'pending') return method;
-    const mine = (S.pending || []).filter(p => !before.includes(p.sid)).pop();
-    if (!mine) return method;
-    try { S = await api(`v2/kids/${TOKEN}/confirm`, 'POST', { sid: mine.sid, ok: true }); return 'self'; } catch (_) { return method; }   // تعذّر: يبقى في «يومي» لتحكم عليه
+    for (let n = 0; n < 50; n++) {   // مقطع من عدة آيات: يُحكم عليها كلها
+      const mine = (S.pending || []).filter(p => !before.includes(p.sid)).pop();
+      if (!mine) return n ? 'self' : method;
+      try { S = await api(`v2/kids/${TOKEN}/confirm`, 'POST', { sid: mine.sid, ok: true }); } catch (_) { return method; }   // تعذّر: يبقى في «يومي» لتحكم عليه
+    }
+    return 'self';
   }
   async function finishParts() {
     const pend = parts.some(p => p.method === 'pending'), selfd = parts.some(p => p.method === 'self');
@@ -344,7 +358,7 @@ function lesson(u, kind, extra) {
       try { const ca = window.Capacitor && window.Capacitor.Plugins.CoachAlarm; if (ca && S.self && kind === 'new' && method !== 'pending' && S.newToday) ca.done({ task: 'ayah' }).catch(() => {}); } catch (_) {}
       try {
         const per = Math.round(((S.habitPts || {}).ayah || 0) / Math.max(1, S.target || 1)), pend = method === 'pending';
-        const direct = !!window.NATIVE && !(LINKQ && LINKQ.length) && (kind === 'new' || kind === 'review');
+        const direct = !!window.NATIVE && !(LINKQ && LINKQ.length) && !(u.subs && !S.newToday) && (kind === 'new' || kind === 'review');
         const autoBack = ov => { if (direct && ov) setTimeout(() => { const b = ov.querySelector('.fxbtn'); if (b && document.body.contains(ov)) b.click(); }, 4200); };
         if (window.Fx && kind === 'new') autoBack(Fx.celebrate({ emoji: pend ? '🌟' : '🏆', title: pend ? 'أحسنت! سجّلتَ التسميع' : 'ما شاء الله، حفظتَ!', sub: `${u.name} ${u.i}${S.streak > 1 ? ` · 🔥 ${S.streak} أيام متواصلة` : ''}`, pts: per, pending: pend ? 'نجومك تنتظر أباك، وتثبت عندما يسمعك' : '', btn: 'يا سلام! 🎉', onClose: direct ? home : undefined }));
         else if (window.Fx && kind === 'review') autoBack(Fx.celebrate({ emoji: '💪', title: 'مراجعة ممتازة!', sub: `${u.name} ${u.i}`, btn: 'تمام', onClose: direct ? home : undefined }));
@@ -355,6 +369,7 @@ function lesson(u, kind, extra) {
         el('div', {}, kind === 'new' ? `حفظتَ ${u.name} ${u.i}` : kind === 'practice' ? `ثبّتَّ ${u.name} ${u.i}` : `راجعتَ ${u.name} ${u.i}`),
         el('div', { class: 'mute' }, `أيامك المتواصلة: ${S.streak}`)),
         LINKQ && LINKQ.length ? el('button', { class: 'btn gold', onclick: () => lesson(LINKQ.shift(), 'practice', false) }, 'الآية التالية') : '',
+        u.subs && !S.newToday ? el('button', { class: 'btn gold', onclick: () => location.reload() }, 'أكمل المقطع') : '',
         el('button', { class: LINKQ && LINKQ.length ? 'btn ghost' : 'btn gold', onclick: home }, 'رجوع'));
     }
   const canRecG = () => V2 && kind !== 'practice' && S.recordVoice !== false && Rec.supported();
@@ -378,10 +393,11 @@ function lesson(u, kind, extra) {
   function page() {
     const host = el('div'), box = { c: null };
     const wide = innerWidth >= 680; app.classList.toggle('wide', wide);   // آيباد/قابل الطي: الصفحة المجاورة تظهر بجانب صفحة الآية
-    (wide ? Mushaf.spread(host, u.key).then(r => r.c) : Mushaf.render(host, u.key)).then(c => { box.c = c; if (box.onReady) box.onReady(c); centerAyah(c); }).catch(() => {});
+    (wide ? Mushaf.spread(host, u.keys || u.key).then(r => r.c) : Mushaf.render(host, u.keys || u.key)).then(c => { box.c = c; if (box.onReady) box.onReady(c); centerAyah(c); }).catch(() => {});
     return { host, box };
   }
-  const playBtn = (label = '🔊 استمع') => el('button', { class: 'btn ghost', onclick: () => { stopAudio(); audio = audioOf(u.key); audio.play().catch(() => {}); } }, label);
+  const playAll = () => { const ks = u.keys || [u.key]; let i = 0; const go = () => { audio = audioOf(ks[i]); audio.onended = () => { if (++i < ks.length) go(); }; audio.play().catch(() => {}); }; stopAudio(); go(); };
+  const playBtn = (label = '🔊 استمع') => el('button', { class: 'btn ghost', onclick: playAll }, label);
 
   // خطة الحلقة: ١٠ استماعات متتالية تلقائياً ثم ١٠ ترديدات (القارئ يقرأ والطفل يردّد) ثم التسميع.
   // الآية الطويلة (>12 كلمة): مقطعاً مقطعاً ثم كاملة. سقف الزمن ≈ 5 دقائق (التقليل حتى 5)
@@ -393,6 +409,14 @@ function lesson(u, kind, extra) {
     const rounds = (w, fs, fe, tag, g, slowFirst) => [
       ...Array.from({ length: N }, (_, i) => ({ slow: false, listen: true, w, fs, fe, g, lv: 0, tag, n: i + 1, of: N })),
       ...Array.from({ length: N }, (_, i) => ({ slow: false, w, fs, fe, g, lv: lvOf(i, N), tag, n: i + 1, of: N }))];
+    if (u.subs) {
+      const pair = (subs, n, tag, g, w) => [
+        ...Array.from({ length: n }, (_, i) => ({ slow: false, listen: true, subs, w, g, lv: 0, tag, n: i + 1, of: n })),
+        ...Array.from({ length: n }, (_, i) => ({ slow: false, subs, w, g, lv: lvOf(i, n), tag, n: i + 1, of: n }))];
+      const all = u.subs.map((_, i) => i);
+      if (words.length <= 15) return pair(all, N, '', 0, null);
+      return [...u.subs.flatMap((s, i) => pair([i], N, `الآية ${i + 1}/${u.subs.length}`, i, [s.off, s.off + s.n])), ...pair(all, Math.min(3, N), 'كاملة', u.subs.length, null)];
+    }
     if (info.ch) {   // الآية الطويلة: التكرار على كل مقطع (حدوده علامات الوقف) لا على الآية كاملة، ثم ربط بالآية كاملة ثلاث مرات
       const out = []; info.ch.forEach(([w0, w1, fs, fe], c) => out.push(...rounds([w0, w1], fs, fe, `الجزء ${c + 1}/${info.ch.length}`, c, false)));
       const g = info.ch.length;
@@ -421,8 +445,9 @@ function lesson(u, kind, extra) {
     let FID = 0;
     function follow(e, slow, ms, id, a) {
       const my = ++FID;
-      const segs = slow ? info.ss : info.fs, [w0, w1] = e.w || [0, words.length];
-      const T0 = slow || !e.w ? 0 : e.fs, T1 = slow ? info.ds : e.w ? e.fe : info.df, t0 = performance.now();
+      const sub = e.part !== undefined ? u.subs[e.part] : null, si = sub ? PLAN[sub.key] || {} : info, off = sub ? sub.off : 0;
+      const segs = sub ? si.fs : e.subs ? null : slow ? info.ss : info.fs, [w0, w1] = sub ? [off, off + sub.n] : e.w || [0, words.length], clip = !!(sub || e.w);
+      const T0 = slow || sub || !e.w || e.subs ? 0 : e.fs, T1 = sub ? si.df : slow ? info.ds : e.w && !e.subs ? e.fe : info.df, t0 = performance.now();
       const tot = wt.slice(w0, w1).reduce((x, y) => x + y, 0);
       const tick = () => {
         if (id !== LOOP || my !== FID) return;
@@ -431,8 +456,8 @@ function lesson(u, kind, extra) {
         let cur = -1;
         if (segs && segs.length) {
           const t = a && a.currentTime > 0 ? a.currentTime : T0 + f * (T1 - T0);
-          for (const s of segs) { if (s[1] <= t + .02) cur = s[0]; else break; }
-          if (e.w && (cur < w0 || cur >= w1)) cur = cur < w0 ? w0 : w1 - 1;
+          for (const s of segs) { if (s[1] <= t + .02) cur = off + s[0]; else break; }
+          if (clip && (cur < w0 || cur >= w1)) cur = cur < w0 ? w0 : w1 - 1;
         } else {
           let acc = 0; cur = w1 - 1;
           for (let i = w0; i < w1; i++) { acc += wt[i] / tot; if (f < acc) { cur = i; break; } }
@@ -458,14 +483,21 @@ function lesson(u, kind, extra) {
     const savedR = (() => { try { const v = JSON.parse(localStorage.getItem(PK) || 'null'); return v && v.d === TODAY && v.n === plan.length && v.r > 0 && v.r <= plan.length ? v.r : 0; } catch (_) { return 0; } })();
     const saveR = n => { try { localStorage.setItem(PK, JSON.stringify({ d: TODAY, n: plan.length, r: n })); } catch (_) {} };
     let r = savedR, playing = false, skip = null, live = null;
-    const slowUrl = `/audio/${u.key}.mp3`, fastUrl = `/audio-ab/${u.key}.mp3`;
     const sleep = ms => new Promise(res => setTimeout(res, ms));
-    const dOf = e => (e.w ? e.fe - e.fs : (e.slow ? info.ds : info.df)) || 4;
+    const subInfo = i => PLAN[u.subs[i].key] || {};
+    const dOf = e => e.part !== undefined ? subInfo(e.part).df || 4 : e.subs ? e.subs.reduce((a, i) => a + (subInfo(i).df || 4), 0) : (e.w ? e.fe - e.fs : (e.slow ? info.ds : info.df)) || 4;
+    async function playSubs(e, id) {   // آيات المقطع متتالية في الدور الواحد
+      let total = 0;
+      for (const i of e.subs) { if (id !== LOOP) break; total += await playOnce({ slow: false, part: i }, id); }
+      return total;
+    }
     function playOnce(e, id) {   // يرجع مدة ما سُمع بالثواني
+      if (e.subs) return playSubs(e, id);
+      const key = e.part !== undefined ? u.subs[e.part].key : u.key;
       return new Promise(res => {
         const go1 = (slow, fallback) => {
           const a0 = e.fs, a1 = e.fe, seg = !!e.w && !slow;
-          const a = audio = new Audio(slow ? slowUrl : fastUrl); let timer = null, started = false;
+          const a = audio = new Audio(slow ? `/audio/${key}.mp3` : `/audio-ab/${key}.mp3`); let timer = null, started = false;
           const fail = () => { clearTimeout(timer); if (fallback) go1(true, false); else res(4); };
           const rate = slow ? 1 : RATE;   // سرعة القارئ السريع (يضبطها الأب)؛ البطيء بسرعته
           try { a.playbackRate = rate; a.preservesPitch = true; a.webkitPreservesPitch = true; } catch (_) {}
@@ -681,7 +713,14 @@ function lesson(u, kind, extra) {
         }
       }
       const before = (S.pending || []).map(p => p.sid);
-      try { S = await api(resultApi(), 'POST', { key: u.key, kind, method, score, ...(recId ? { rec: recId } : {}), extra: !!extra, secs: Math.min(1800, Math.round((Date.now() - T0) / 1000)), diag: { sr: !!SR, err: L.srErr || '', fails: L.fails, rec: lastBlob ? 'ok' : (recErr || (canRec ? 'none' : 'off')), native: !!window.NATIVE, ua: navigator.userAgent.slice(0, 80) } }); }
+      const todo = u.subs && kind === 'new' ? u.subs.filter(s => !s.done) : [{ key: u.key }];
+      try {
+        const secs = Math.min(1800, Math.round((Date.now() - T0) / 1000 / todo.length));
+        for (const s of todo) {
+          S = await api(resultApi(), 'POST', { key: s.key, kind, method, score, ...(recId ? { rec: recId } : {}), extra: !!extra, secs, diag: { sr: !!SR, err: L.srErr || '', fails: L.fails, rec: lastBlob ? 'ok' : (recErr || (canRec ? 'none' : 'off')), native: !!window.NATIVE, ua: navigator.userAgent.slice(0, 80) } });
+          s.done = true;   // إن تعذّر ما بعدها لا يُعاد إرسالها
+        }
+      }
       catch (e) { msg.textContent = 'تعذّر الحفظ: ' + e.message; mic.disabled = false; return; }
       done(await confirmSelf(method, before));
     }

@@ -1,0 +1,29 @@
+name: ثبات — مقطع اليوم جلسة واحدة
+
+on:
+  workflow_dispatch:
+
+env:
+  WEB_OPEN: "1"
+jobs:
+  line:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/thabat-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          pip install playwright
+          for i in 1 2 3; do sudo apt-get update -qq; python -m playwright install --with-deps chromium && break; sleep 10; done
+      - run: node --test tests/plans.test.js
+      - run: python3 tests/line_e2e.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: line
+          path: apps/thabat-server/out/line/

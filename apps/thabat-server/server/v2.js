@@ -366,7 +366,8 @@ function mount(ctx) {
       if (sub === 'invite' && m === 'POST') { unlink(k); k.invite = newInvite(); await save(); return send(res, 200, { status: 'invited', url: `${ORIGIN}/i/${k.invite.token}` }); }
       if (sub === 'confirm' && m === 'POST') {
         const s = k.log.find(x => x.id === body.sid && x.status === 'pending'); if (!s) return bad(404, 'غير موجود');
-        s.status = body.ok ? 'ok' : 'rejected'; if (body.ok) s.confAt = Date.now(); [s.rec, ...(s.recs || [])].filter(Boolean).forEach(dropRelay); await save();   // قراره = بعد الاستماع: تُحذف نسخة الخادم
+        for (const x of k.log.filter(x => x === s || (s.rec && x.rec === s.rec && x.status === 'pending'))) { x.status = body.ok ? 'ok' : 'rejected'; if (body.ok) x.confAt = Date.now(); }   // تسجيل واحد لمقطع من عدة آيات: حكم واحد يشملها
+        [s.rec, ...(s.recs || [])].filter(Boolean).forEach(dropRelay); await save();   // قراره = بعد الاستماع: تُحذف نسخة الخادم
         return send(res, 200, await kidView(k, true));
       }
       if (sub === 'sessions' && seg[3] && seg[4] === 'recording' && m === 'GET') {   // استماع الأب للتسميع المعلّق
