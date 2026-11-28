@@ -40,13 +40,13 @@ sleep 125; adb exec-out screencap -p > ci/out/2_coach2.png
 echo "== at coach2"; adb shell dumpsys activity activities | grep -E "AlarmActivity|ResumedActivity" | head -5
 sleep 105; echo "== volume button"; playing; adb shell input keyevent 25; sleep 4; playing; adb logcat -d -s coach | grep quiet
 adb exec-out screencap -p > ci/out/3_after_volume.png
-sleep 112; echo "== screen button"; playing; adb exec-out screencap -p > ci/out/4_stop_button.png
-adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml > ci/out/u.xml
+sleep 125; echo "== screen button"; playing; adb exec-out screencap -p > ci/out/4_stop_button.png
+python3 -c "import PIL" 2>/dev/null || pip install -q pillow
 XY=$(python3 - <<'PY'
-import re
-for n in re.findall(r'<node [^>]*>', open('ci/out/u.xml',encoding='utf-8').read()):
-    if 'أوقف الصوت' in n:
-        a,b,c,d=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()); print((a+c)//2,(b+d)//2); break
+from PIL import Image
+im=Image.open('ci/out/4_stop_button.png').convert('RGB'); W,H=im.size; px=im.load()
+pts=[(x,y) for y in range(0,H,3) for x in range(0,W,3) if abs(px[x,y][0]-229)<8 and abs(px[x,y][1]-72)<8 and abs(px[x,y][2]-77)<8]
+if len(pts)>200: print(sum(p[0] for p in pts)//len(pts), (min(p[1] for p in pts)+max(p[1] for p in pts))//2)
 PY
 )
 echo "button at: $XY"; [ -n "$XY" ] && adb shell input tap $XY; sleep 4; playing; adb exec-out screencap -p > ci/out/5_after_button.png; adb logcat -d -s coach | grep quiet
