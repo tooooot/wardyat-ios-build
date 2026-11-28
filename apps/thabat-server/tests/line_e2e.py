@@ -32,7 +32,7 @@ try:
             n = pg.locator('.mpage .mw.f:not(.me)').count(); check(shot + ': كل كلمات السطر معلّمة', n == 6, n)
             pg.screenshot(path=f'{OUT}/{shot}_1_listen.png')
             pg.wait_for_selector('button:has-text("جاهز للتسميع"):not([disabled])', timeout=90000)
-            plays = pg.evaluate('__plays'); check(shot + ': كل دور يقرأ الآيات الثلاث متتالية', len(plays) >= 12 and plays == ['036001.mp3', '036002.mp3', '036003.mp3'] * (len(plays) // 3), (len(plays), plays[:7]))
+            plays = pg.evaluate('__plays'); check(shot + ': كل آية تُردَّد وحدها حتى تنتهي ثم التي بعدها', plays == ['036001.mp3'] * 4 + ['036002.mp3'] * 4 + ['036003.mp3'] * 4, (len(plays), plays))
             pg.click('text=جاهز للتسميع'); pg.wait_for_selector('button.mic'); pg.wait_for_timeout(500)
             hidden = pg.locator('.mpage .mw.f.h:not(.me)').count(); check(shot + ': السطر كله مخفي في التسميع', hidden == 6, hidden)
             pg.screenshot(path=f'{OUT}/{shot}_2_recite.png')

@@ -5,6 +5,7 @@ REPO=tooooot/wardyat-ios-build; T=$(tr -d '\n ' < /root/env/github_token.txt); R
 api() { curl -s -H "Authorization: Bearer $T" -H "Accept: application/vnd.github+json" "$@"; }
 trap 'api -X PATCH https://api.github.com/repos/$REPO -d "{\"private\":true}" >/dev/null' EXIT
 rsync -a --delete --exclude 'site/audio*' --exclude out /root/ayah-youm/{server,site,tests} $R/apps/thabat-server/
+[ -n "${KID:-}" ] && cp "$KID" $R/apps/thabat-server/site/kid.html   # تجربة نسخة لم تُنشر بعد
 cd $R && git add -A apps/thabat-server .github/workflows/thabat-line.yml && git commit -qm "ثبات: اختبار مقطع اليوم
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"

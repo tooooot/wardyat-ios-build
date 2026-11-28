@@ -409,13 +409,19 @@ function lesson(u, kind, extra) {
     const rounds = (w, fs, fe, tag, g, slowFirst) => [
       ...Array.from({ length: N }, (_, i) => ({ slow: false, listen: true, w, fs, fe, g, lv: 0, tag, n: i + 1, of: N })),
       ...Array.from({ length: N }, (_, i) => ({ slow: false, w, fs, fe, g, lv: lvOf(i, N), tag, n: i + 1, of: N }))];
-    if (u.subs) {
-      const pair = (subs, n, tag, g, w) => [
-        ...Array.from({ length: n }, (_, i) => ({ slow: false, listen: true, subs, w, g, lv: 0, tag, n: i + 1, of: n })),
-        ...Array.from({ length: n }, (_, i) => ({ slow: false, subs, w, g, lv: lvOf(i, n), tag, n: i + 1, of: n }))];
-      const all = u.subs.map((_, i) => i);
-      if (words.length <= 15) return pair(all, N, '', 0, null);
-      return [...u.subs.flatMap((s, i) => pair([i], N, `الآية ${i + 1}/${u.subs.length}`, i, [s.off, s.off + s.n])), ...pair(all, Math.min(3, N), 'كاملة', u.subs.length, null)];
+    if (u.subs) {   // كل آية تُحفظ وحدها (استماع ثم ترديد) ثم التي بعدها؛ لا ترديد لآيتين معاً مهما كبر المقطع، والتسجيل واحد في الآخر
+      const out = []; let g = 0;
+      u.subs.forEach((s, i) => {
+        const name = `الآية ${i + 1}/${u.subs.length}`, ch = (PLAN[s.key] || {}).ch;
+        const pair = (extra, tag) => {
+          out.push(...Array.from({ length: N }, (_, k) => ({ slow: false, listen: true, ...extra, g, lv: 0, tag, n: k + 1, of: N })),
+            ...Array.from({ length: N }, (_, k) => ({ slow: false, ...extra, g, lv: lvOf(k, N), tag, n: k + 1, of: N })));
+          g++;
+        };
+        if (ch) ch.forEach(([w0, w1, fs, fe], c) => pair({ part: i, w: [s.off + w0, s.off + w1], fs, fe }, `${name} · الجزء ${c + 1}/${ch.length}`));   // الآية الطويلة بمقاطعها
+        else pair({ subs: [i], w: [s.off, s.off + s.n] }, name);
+      });
+      return out;
     }
     if (info.ch) {   // الآية الطويلة: التكرار على كل مقطع (حدوده علامات الوقف) لا على الآية كاملة، ثم ربط بالآية كاملة ثلاث مرات
       const out = []; info.ch.forEach(([w0, w1, fs, fe], c) => out.push(...rounds([w0, w1], fs, fe, `الجزء ${c + 1}/${info.ch.length}`, c, false)));
@@ -446,8 +452,8 @@ function lesson(u, kind, extra) {
     function follow(e, slow, ms, id, a) {
       const my = ++FID;
       const sub = e.part !== undefined ? u.subs[e.part] : null, si = sub ? PLAN[sub.key] || {} : info, off = sub ? sub.off : 0;
-      const segs = sub ? si.fs : e.subs ? null : slow ? info.ss : info.fs, [w0, w1] = sub ? [off, off + sub.n] : e.w || [0, words.length], clip = !!(sub || e.w);
-      const T0 = slow || sub || !e.w || e.subs ? 0 : e.fs, T1 = sub ? si.df : slow ? info.ds : e.w && !e.subs ? e.fe : info.df, t0 = performance.now();
+      const segs = sub ? si.fs : e.subs ? null : slow ? info.ss : info.fs, [w0, w1] = sub ? e.w || [off, off + sub.n] : e.w || [0, words.length], clip = !!(sub || e.w);
+      const T0 = sub ? e.fs || 0 : slow || !e.w || e.subs ? 0 : e.fs, T1 = sub ? e.fe || si.df : slow ? info.ds : e.w && !e.subs ? e.fe : info.df, t0 = performance.now();
       const tot = wt.slice(w0, w1).reduce((x, y) => x + y, 0);
       const tick = () => {
         if (id !== LOOP || my !== FID) return;
@@ -485,7 +491,7 @@ function lesson(u, kind, extra) {
     let r = savedR, playing = false, skip = null, live = null;
     const sleep = ms => new Promise(res => setTimeout(res, ms));
     const subInfo = i => PLAN[u.subs[i].key] || {};
-    const dOf = e => e.part !== undefined ? subInfo(e.part).df || 4 : e.subs ? e.subs.reduce((a, i) => a + (subInfo(i).df || 4), 0) : (e.w ? e.fe - e.fs : (e.slow ? info.ds : info.df)) || 4;
+    const dOf = e => e.part !== undefined ? (e.fe !== undefined ? e.fe - e.fs : subInfo(e.part).df || 4) : e.subs ? e.subs.reduce((a, i) => a + (subInfo(i).df || 4), 0) : (e.w ? e.fe - e.fs : (e.slow ? info.ds : info.df)) || 4;
     async function playSubs(e, id) {   // آيات المقطع متتالية في الدور الواحد
       let total = 0;
       for (const i of e.subs) { if (id !== LOOP) break; total += await playOnce({ slow: false, part: i }, id); }
@@ -581,7 +587,7 @@ function lesson(u, kind, extra) {
       while (r < plan.length && id === LOOP) {
         const e = plan[r];
         apply(e); if (pg.box.c) pg.box.c.el.dataset.hl = e.lv; hit(() => false); setDots(r);
-        setTurn(false, (e.listen ? '🔊 استمع للقارئ' : '🔊 اسمع القارئ ثم اقرأ') + (/^(الجزء|كاملة)/.test(e.tag) ? ' — ' + e.tag : ''));
+        setTurn(false, (e.listen ? '🔊 استمع للقارئ' : '🔊 اسمع القارئ ثم اقرأ') + (/^(الآية|الجزء|كاملة)/.test(e.tag) ? ' — ' + e.tag : ''));
         const d = await playOnce(e, id);
         if (id !== LOOP) return;
         FID++; mark(-1);
