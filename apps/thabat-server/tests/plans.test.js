@@ -49,6 +49,12 @@ test('التجميع بالأسطر: أقرب كمية للهدف دون قطع 
   assert.deepEqual(PL.groupUnits(['a', 'b', 'c', 'd', 'e'], l, 'lines', 8).map(x => x.keys), [['a', 'b', 'c'], ['d', 'e']]);   // 9 أقرب إلى 8 من 6
   assert.deepEqual(PL.groupUnits(['a', 'b', 'c', 'd', 'e'], l, 'pages', 1).map(x => x.keys), [['a', 'b', 'c', 'd', 'e']]);   // صفحة = 15 سطراً
 });
+test('سطر واحد = كل الآيات التي على السطر (يس 1–3)، لا أول آية فقط', () => {
+  const keys = Object.keys(loc).filter(k => k.startsWith('036')).sort();
+  assert.deepEqual(PL.groupUnits(keys, loc, 'lines', 1)[0].keys, ['036001', '036002', '036003']);
+  const l = { a: [[2, 1, 1]], b: [[2, 1, 1]], c: [[1, 1, 1]] };   // سورة سابقة لا تُضم
+  assert.deepEqual(PL.groupUnits(['a', 'b', 'c'], l, 'lines', 1).map(x => x.keys), [['a', 'b'], ['c']]);
+});
 test('آية أطول من الهدف تبقى وحدة وحدها، وآية بلا موضع كذلك', () => {
   const l = { a: [[1, 1, 12]], b: [[1, 13, 14]] };
   assert.deepEqual(PL.groupUnits(['a', 'b', 'x'], l, 'lines', 5).map(x => x.keys), [['a'], ['b'], ['x']]);

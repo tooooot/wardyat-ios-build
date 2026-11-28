@@ -38,7 +38,8 @@ function play(f) { if (!I.sound) return; try { new Audio('' + f + '.mp3').play()
 // عند الأذان
 function adhan() {
   show([el('icon', '🕌'), el('', 'حان وقت صلاة ' + N, 'h1'), el('sub', 'حيَّ على الصلاة · حيَّ على الفلاح'),
-    btn('go', '🚶', 'سأذهب إلى الصلاة', go), snooze()]);
+    btn('go', '🚶', 'سأذهب إلى الصلاة', go), snooze(),
+    el('src', I.sound && !I.snooze ? 'أذان الحرم المكي · 3omar Faruq · CC BY 3.0' : '')]);
 }
 
 // البهجة: يرى نفسه منطلقاً، مع دعوة وبشرى

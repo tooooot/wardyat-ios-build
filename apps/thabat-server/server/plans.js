@@ -51,10 +51,11 @@ function groupUnits(keys, loc, type, amount) {
   for (const k of keys) {
     const sp = spanOf(loc, k);
     if (!sp) { push(); out.push({ id: k, keys: [k], page: null, lines: 0 }); continue; }   // آية بلا موضع تبقى وحدها
-    if (!cur) { cur = { keys: [k], s: sp.s, e: sp.e, page: sp.page }; if (cur.e - cur.s + 1 >= target) push(); continue; }
+    if (!cur) { cur = { keys: [k], s: sp.s, e: sp.e, page: sp.page }; continue; }
     const with_ = Math.max(cur.e, sp.e) - cur.s + 1, now = cur.e - cur.s + 1;
-    if (Math.abs(with_ - target) <= Math.abs(now - target)) { cur.keys.push(k); cur.e = Math.max(cur.e, sp.e); if (with_ >= target) push(); }   // الأقرب للهدف
-    else { push(); cur = { keys: [k], s: sp.s, e: sp.e, page: sp.page }; if (cur.e - cur.s + 1 >= target) push(); }
+    // الأقرب للهدف؛ ولا تُغلق الوحدة عند بلوغه: بقية الآيات القصيرة على السطر نفسه منها. (سورة سابقة في المصحف لا تُضم بعد البلوغ)
+    if (Math.abs(with_ - target) <= Math.abs(now - target) && (now < target || sp.s >= cur.s)) { cur.keys.push(k); cur.e = Math.max(cur.e, sp.e); }
+    else { push(); cur = { keys: [k], s: sp.s, e: sp.e, page: sp.page }; }
   }
   push(); return out;
 }

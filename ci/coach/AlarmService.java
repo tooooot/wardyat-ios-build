@@ -23,7 +23,7 @@ import androidx.core.app.NotificationCompat;
 import org.json.JSONObject;
 
 /**
- * يُظهر شاشة المنبّه فوق كل شيء دقيقة واحدة. مع الصوت: رنّة، ثم صوت يشرح الأزرار (لمن لا يقرأ)، ثم الرنّة.
+ * يُظهر شاشة المنبّه فوق كل شيء دقيقة واحدة. عند وقت الصلاة: الأذان كاملاً مرة واحدة. في غيره: رنّة، ثم صوت يشرح الأزرار (لمن لا يقرأ)، ثم الرنّة.
  * coach2 صامت: يضيء الشاشة فقط. من لم يرد يبقى له إشعار صامت، بلا إعادة.
  */
 public class AlarmService extends Service {
@@ -51,16 +51,16 @@ public class AlarmService extends Service {
             .setPriority(NotificationCompat.PRIORITY_MAX).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(true)
             .setContentIntent(open).setFullScreenIntent(open, true).build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(7004, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(7004, n);
-        if (!"coach2".equals(item.optString("kind"))) ring(item);
+        int wait = "coach2".equals(item.optString("kind")) ? 60000 : ring(item);
         show();
-        h.postDelayed(() -> {   // دقيقة بلا رد
+        h.postDelayed(() -> {   // بلا رد (دقيقة، أو حتى ينتهي الأذان)
             Alarms.result(this, item, "ignored");
             Notification missed = new NotificationCompat.Builder(this, MISSED).setSmallIcon(getApplicationInfo().icon)
                 .setContentTitle(item.optString("title")).setContentText(item.optString("body")).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(this, 7005, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build();
             try { nm.notify(7006, missed); } catch (SecurityException ignored) { }
             AlarmActivity.close(); stopSelf();
-        }, 60000);
+        }, wait);
         return START_NOT_STICKY;
     }
 
@@ -72,21 +72,34 @@ public class AlarmService extends Service {
 
     private static AudioAttributes alarmAudio() { return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(); }
 
-    private void ring(JSONObject item) {
+    /** يعيد مدة بقاء الشاشة بالملّي ثانية. */
+    private int ring(JSONObject item) {
         AudioManager au = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        boolean adhan = "adhan".equals(item.optString("kind")) && !item.optBoolean("snooze");   // التذكير المؤجَّل رنّة لا أذان
+        boolean normal = au.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
         if (v != null) v.vibrate(new long[]{0, 800, 600}, 0, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
-        h.postDelayed(() -> { if (v != null) v.cancel(); }, 20000);
-        if (au.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;   // جوالك على الصامت (في المسجد مثلاً): اهتزاز وشاشة فقط
+        h.postDelayed(() -> { if (v != null) v.cancel(); }, adhan && normal ? 3000 : 20000);
+        if (!normal) return 60000;   // جوالك على الصامت (في المسجد مثلاً): اهتزاز وشاشة فقط
+        if (adhan) try {   // أذان الحرم المكي: 3omar Faruq، ويكيميديا كومنز، CC BY 3.0
+            AssetFileDescriptor fd = getAssets().openFd("coach/adhan_haram.ogg");
+            player = new MediaPlayer();
+            player.setAudioAttributes(alarmAudio());
+            player.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); fd.close();
+            player.prepare(); player.start();
+            android.util.Log.i("coach", "adhan " + player.getDuration() + "ms");
+            return player.getDuration() + 10000;
+        } catch (Exception e) { android.util.Log.e("coach", "adhan", e); player = null; }
         try {
             player = new MediaPlayer();
             player.setAudioAttributes(alarmAudio());
             player.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));
             player.setLooping(true); player.prepare(); player.start();
         } catch (Exception e) { player = null; }
-        String file = "adhan".equals(item.optString("kind")) ? "adhan" : !Alarms.prayed(this, item) ? "ask" : "session";
+        String file = !Alarms.prayed(this, item) ? "ask" : "session";
         h.postDelayed(() -> speak(file), 7000);
         h.postDelayed(() -> { if (player != null) try { player.pause(); } catch (Exception ignored) { } }, 30000);   // نصف دقيقة صوت ثم هدوء
+        return 60000;
     }
 
     private void speak(String file) {
