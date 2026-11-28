@@ -78,6 +78,17 @@ public class CoachAlarmPlugin extends Plugin {
         call.resolve();
     }
 
+    /** تجربة المنبّه بعد ١٠ ثوانٍ، ليتأكد بنفسه بعد كل تثبيت */
+    @PluginMethod
+    public void test(PluginCall call) {
+        try {
+            JSONObject i = new JSONObject().put("kind", "adhan").put("date", "test").put("prayer", "test").put("name", "التجربة").put("title", "تجربة المنبّه").put("body", "هكذا يظهر عند الأذان").put("at", System.currentTimeMillis() + 10000);
+            JSONObject s = Alarms.obj(getContext(), "snoozed"); s.put(Alarms.key(i), i); Alarms.put(getContext(), "snoozed", s);
+            Alarms.scheduleNext(getContext());
+        } catch (Exception e) { call.reject("test"); return; }
+        call.resolve();
+    }
+
     @PluginMethod
     public void log(PluginCall call) {
         JSObject r = new JSObject();
@@ -100,6 +111,10 @@ public class CoachAlarmPlugin extends Plugin {
         r.put("fullScreen", Build.VERSION.SDK_INT < 34 || ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).canUseFullScreenIntent());
         r.put("exact", Build.VERSION.SDK_INT < 31 || ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms());
         r.put("notifications", NotificationManagerCompat.from(c).areNotificationsEnabled());
+        r.put("battery", Build.VERSION.SDK_INT < 23 || ((android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName()));
+        long now = System.currentTimeMillis(), next = 0; int count = 0; org.json.JSONArray list = Alarms.arr(c, "list");
+        for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i == null || !Alarms.known(i) || i.optLong("at") <= now) continue; count++; if (next == 0 || i.optLong("at") < next) next = i.optLong("at"); }
+        r.put("count", count); r.put("next", next);
         call.resolve(r);
     }
 

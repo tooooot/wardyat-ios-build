@@ -79,27 +79,37 @@
   }
 
   let chain = Promise.resolve(), status = { perm: null, exact: null, err: '', next: null };
+  // المنبّه الأصلي يُجدول أولاً وحده: لا يوقفه إذن إشعارات ناقص ولا خطأ في الإشعارات العادية
+  const ringKind = x => x.extra.coach === 'adhan' || x.extra.coach.startsWith('coach');
   async function doSchedule() {
-    const ln = LN(); if (!ln || !window.BilalCalc || !window.adhan || !rd('coach_on', false)) return status;
+    const ln = LN(), ca = CA(); if (!window.BilalCalc || !window.adhan || !rd('coach_on', false)) return status;
+    const errs = [];
+    let list = [];
     try {
-      const ca = CA();
-      if (ca) { ((await ca.take()).actions || []).forEach(a => patch(a.date, { [a.prayer]: a.where })); status.ca = await ca.status(); }
-      let p = await ln.checkPermissions(); if (p.display !== 'granted') p = await ln.requestPermissions();
-      status.perm = p.display === 'granted'; if (!status.perm) return status;
-      try { status.exact = (await ln.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (_) { status.exact = null; }   // iOS لا يملك هذا الإذن
-      try { await ln.createChannel({ id: CH, name: 'المدرّب', importance: 5, vibration: true, visibility: 1 }); } catch (_) {}
-      const pend = ((await ln.getPending()).notifications || []).filter(n => n.id === 1 || (n.id >= 200 && n.id < 300) || (n.id >= ID0 && n.id < ID1));   // نلغي أيضاً التذكير القديم ومنبّه الجولة
-      if (pend.length) await ln.cancel({ notifications: pend.map(n => ({ id: n.id })) });
-      let list = plan(new Date());
+      if (ca) ((await ca.take()).actions || []).forEach(a => patch(a.date, { [a.prayer]: a.where }));
+      list = plan(new Date());
       status.next = list[0] || null;
       if (ca) {
-        const ring = x => x.extra.coach === 'adhan' || x.extra.coach.startsWith('coach');
-        await ca.set({ items: list.filter(ring).map(x => ({ at: +x.at, kind: x.extra.coach, title: x.title, body: x.body, date: x.extra.date, prayer: x.extra.prayer, name: x.extra.name })), ...facts(new Date()) });
-        list = list.filter(x => !ring(x));
+        await ca.set({ items: list.filter(ringKind).map(x => ({ at: +x.at, kind: x.extra.coach, title: x.title, body: x.body, date: x.extra.date, prayer: x.extra.prayer, name: x.extra.name })), ...facts(new Date()) });
+        list = list.filter(x => !ringKind(x));
       }
-      if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: x.id, title: x.title, body: x.body, channelId: CH, extra: x.extra, schedule: { at: x.at, allowWhileIdle: true } })) });
-      status.err = '';
-    } catch (e) { status.err = String((e && e.message) || e).slice(0, 100); try { window.diag && window.diag('coach_err', status.err); } catch (_) {} }
+    } catch (e) { errs.push('المنبّه: ' + String((e && e.message) || e).slice(0, 100)); }
+    try {
+      if (ln) {
+        let p = await ln.checkPermissions(); if (p.display !== 'granted') p = await ln.requestPermissions();
+        status.perm = p.display === 'granted';
+        if (status.perm) {
+          try { status.exact = (await ln.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (_) { status.exact = null; }   // iOS لا يملك هذا الإذن
+          try { await ln.createChannel({ id: CH, name: 'المدرّب', importance: 5, vibration: true, visibility: 1 }); } catch (_) {}
+          const pend = ((await ln.getPending()).notifications || []).filter(n => n.id === 1 || (n.id >= 200 && n.id < 300) || (n.id >= ID0 && n.id < ID1));   // نلغي أيضاً التذكير القديم ومنبّه الجولة
+          if (pend.length) await ln.cancel({ notifications: pend.map(n => ({ id: n.id })) });
+          if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: x.id, title: x.title, body: x.body, channelId: CH, extra: x.extra, schedule: { at: x.at, allowWhileIdle: true } })) });
+        }
+      }
+    } catch (e) { errs.push('الإشعارات: ' + String((e && e.message) || e).slice(0, 100)); }
+    try { if (ca) status.ca = await ca.status(); } catch (e) { errs.push('الحالة: ' + String((e && e.message) || e).slice(0, 100)); }
+    status.err = errs.join(' | ');
+    if (status.err) try { window.diag && window.diag('coach_err', status.err); } catch (_) {}
     return status;
   }
   const schedule = () => (chain = chain.then(doSchedule, doSchedule));
@@ -168,8 +178,9 @@
     const ca = CA(); if (!ca || !ca.log) return;
     try {
       entries = (await ca.log()).entries || [];
-      const body = JSON.stringify(entries.slice(-80));
-      if (body !== sent && window.api) { await window.api(`v2/kids/${kidId}/alarmlog`, 'POST', { entries: entries.slice(-80) }); sent = body; }
+      const c = status.ca || {}, st = { app: '1.13', perm: status.perm, notifications: c.notifications, overlay: c.overlay, fullScreen: c.fullScreen, exact: c.exact, battery: c.battery, count: c.count, next: c.next, paused: rd('coach_pause', ''), loc: !!rd('coach_loc', null), err: status.err };
+      const data = { entries: entries.slice(-80), status: st }, body = JSON.stringify(data);
+      if (body !== sent && window.api) { await window.api(`v2/kids/${kidId}/alarmlog`, 'POST', data); sent = body; }
     } catch (_) {}
   }
   function logBox() {
@@ -197,6 +208,7 @@
       if (status.ca && status.ca.fullScreen === false) need('إشعارات ملء الشاشة مغلقة.', () => CA().open({ which: 'fullScreen' }));
       if (status.err) need('تعذّرت جدولة التنبيهات: ' + status.err);
       const paused = rd('coach_pause', '') === key;
+      if (status.ca && status.ca.count === 0 && !paused) need('لا يوجد أي منبّه مجدول.');
       if (paused) need('المدرّب موقوف لبقية اليوم.');
 
       const choose = (k, w) => async () => { sel = null; await mark(key, k, r[k] === w ? null : w); draw(); };
@@ -222,7 +234,9 @@
       const more = el('details', { class: 'co-more', open: moreOpen, ontoggle: e => { moreOpen = e.target.open; } }, el('summary', {}, 'المزيد'),
         el('div', { class: 'card' }, ((extra && extra.reviews) || []).map(x => el('button', { class: 'btn ghost', onclick: x.fn }, x.label)),
           el('div', { class: 'sw' }, el('span', {}, 'المواقيت حسب'), el('b', {}, rd('coach_loc', null) ? city()[0] : 'جدة (بانتظار الموقع)')),
-          el('div', { class: 'mute' }, status.next ? `التنبيه القادم: ${fmt(status.next.at)} — ${status.next.title}` : ''),
+          el('div', { class: 'mute' }, status.next ? `أقرب موعد: ${fmt(status.next.at)} — ${status.next.title}` : ''),
+          status.ca ? el('div', { class: 'mute' }, `المنبّهات المجدولة: ${status.ca.count}${status.ca.next ? ` — القادم ${fmt(new Date(status.ca.next))}` : ''}`) : '',
+          CA() && CA().test ? el('button', { class: 'btn ghost', onclick: async () => { await CA().test(); toast('اقفل الشاشة الآن، يرن بعد 10 ثوانٍ'); } }, 'جرّب المنبّه الآن') : '',
           logBox(),
           el('button', { class: 'link', onclick: async () => { wr('coach_pause', paused ? '' : key); await schedule(); draw(); } }, paused ? 'أعد تشغيل المدرّب' : 'أوقف المدرّب لبقية اليوم')));
       const judge = mineP.map(x => { const slot = el('div'); return el('div', { class: 'card' }, el('h2', {}, 'اسمع نفسك ثم احكم'), el('div', { class: 'mute' }, `${x.label} — ${x.date}`),

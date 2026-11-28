@@ -329,6 +329,7 @@ function mount(ctx) {
         const all = new Map(old.map(e => [e.t, e]));
         for (const e of (Array.isArray(body.entries) ? body.entries : []).slice(-100)) if (+e.t) all.set(+e.t, { t: +e.t, kind: String(e.kind || '').slice(0, 10), prayer: String(e.prayer || '').slice(0, 10), snooze: !!e.snooze, r: String(e.r || '').slice(0, 60) });
         fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify([...all.values()].sort((a, b) => a.t - b.t).slice(-500)));
+        if (body.status && typeof body.status === 'object') fs.writeFileSync(path.join(dir, k.id + '.status.json'), JSON.stringify({ at: Date.now(), ...body.status }).slice(0, 1000));
         return send(res, 200, { ok: true });
       }
       if (sub === 'habit-heard' && m === 'POST') {   // الأب سمع تسجيلات وحدة (كلماتي/انطلاقة): تُعلَّم مسموعة فتغيب من المراجعة
