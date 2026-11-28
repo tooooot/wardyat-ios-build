@@ -27,6 +27,7 @@
       "@capacitor/share",
       "@capgo/capacitor-social-login"
     ],
+    "appendUserAgent": "LabanApp/2",
     "contentInset": "always",
     "backgroundColor": "#fbf7f0"
   },

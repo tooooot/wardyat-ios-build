@@ -11,6 +11,8 @@ for f in (app / 'Assets.xcassets/Splash.imageset').glob('*.png'):
 p = app / 'Info.plist'; info = plistlib.load(open(p, 'rb'))
 info.update({
     'CFBundleDisplayName': 'عروض', 'CFBundleDevelopmentRegion': 'ar', 'CFBundleLocalizations': ['ar', 'en'],
+    # دخول Google على iOS: مخطط الرابط المعكوس لمعرّف OAuth الخاص بالحزمة
+    'CFBundleURLTypes': [{'CFBundleURLSchemes': ['com.googleusercontent.apps.37245051104-d75iq16ke53pniuoqgcmi1s4gan38eio']}],
     'ITSAppUsesNonExemptEncryption': False, 'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'], 'UIRequiresFullScreen': True,
     'NSLocationWhenInUseUsageDescription': 'لترتيب العروض بالأقرب إليك. يُحسب موقعك على جوالك ولا يُرسل إلى أي خادم.',
     'NSLocationAlwaysAndWhenInUseUsageDescription': 'لترتيب العروض بالأقرب إليك أثناء استخدام التطبيق فقط. يُحسب موقعك على جوالك ولا يُرسل إلى أي خادم.',
