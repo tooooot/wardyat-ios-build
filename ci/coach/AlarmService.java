@@ -5,6 +5,9 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.os.SystemClock;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
@@ -31,13 +34,35 @@ public class AlarmService extends Service {
     private final Handler h = new Handler(Looper.getMainLooper());
     private MediaPlayer player, voice;
     private String raw;
+    private static AlarmService live;
+    private boolean quiet;
+    private long since;
+    /** زر التشغيل الجانبي يطفئ الشاشة أو يضيئها: كلاهما يُسكت المنبّه (إضاءة المنبّه نفسه للشاشة في أول ثوانيه لا تُحسب) */
+    private final BroadcastReceiver power = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (SystemClock.elapsedRealtime() - since > (Intent.ACTION_SCREEN_ON.equals(i.getAction()) ? 5000 : 800)) quiet("power");
+        }
+    };
+
+    /** يُسكت الصوت والاهتزاز وتبقى الشاشة وأزرارها */
+    static void quiet(String by) {
+        AlarmService s = live; if (s == null || s.quiet) return;
+        s.quiet = true; s.stopSound();
+        android.util.Log.i("coach", "quiet " + by);
+    }
+
+    @Override public void onCreate() {
+        super.onCreate(); live = this;
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_SCREEN_ON);
+        androidx.core.content.ContextCompat.registerReceiver(this, power, f, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override
     public int onStartCommand(Intent in, int flags, int startId) {
         if (in == null || in.getStringExtra("item") == null) { stopSelf(); return START_NOT_STICKY; }
-        h.removeCallbacksAndMessages(null); stopSound();
+        h.removeCallbacksAndMessages(null); stopSound(); quiet = false; since = SystemClock.elapsedRealtime();
         raw = in.getStringExtra("item");
         final JSONObject item; try { item = new JSONObject(raw); } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -103,6 +128,7 @@ public class AlarmService extends Service {
     }
 
     private void speak(String file) {
+        if (quiet) return;
         try {
             if (player != null) player.pause();
             AssetFileDescriptor fd = getAssets().openFd("coach/" + file + ".mp3");
@@ -120,5 +146,5 @@ public class AlarmService extends Service {
         Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE); if (v != null) v.cancel();
     }
 
-    @Override public void onDestroy() { h.removeCallbacksAndMessages(null); stopSound(); super.onDestroy(); }
+    @Override public void onDestroy() { if (live == this) live = null; try { unregisterReceiver(power); } catch (Exception ignored) { } h.removeCallbacksAndMessages(null); stopSound(); super.onDestroy(); }
 }

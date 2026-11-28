@@ -12,6 +12,7 @@ h1{font-size:34px;line-height:1.4}
 .go{background:linear-gradient(160deg,#6af0a2,#2fbf6d);min-height:110px;animation:pulse 1.6s ease-in-out infinite;box-shadow:0 0 34px #43d17f88}
 .snooze{background:transparent;color:#cfe8df;border:2px solid #ffffff44;min-height:62px;font-size:19px}
 .snooze b{font-size:26px}
+.stop{background:#e5484d;color:#fff;min-height:96px;font-size:28px;flex:none}
 .link{background:none;border:0;color:#8fb9ab;font:inherit;font-size:16px;padding:8px 20px}
 @keyframes pulse{50%{transform:scale(1.035)}}
 .path{position:relative;width:100%;max-width:340px;height:104px;direction:ltr}
@@ -31,7 +32,15 @@ var N = I.name || 'الصلاة';
 function act(a) { try { window.A.act(a); } catch (e) {} }
 function el(cls, html, tag) { var e = document.createElement(tag || 'div'); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
 function btn(cls, icon, text, fn) { var b = el('btn ' + cls, '<b>' + icon + '</b><span>' + text + '</span>', 'button'); b.onclick = fn; return b; }
-function show(nodes) { document.body.replaceChildren.apply(document.body, nodes); }
+var hushed = false;
+function show(nodes) {
+  // ما دام المنبّه يصوّت: زر إيقاف أحمر أول ما تقع عليه العين
+  if (I.sound && !hushed) {
+    var s = btn('stop', '🔇', 'أوقف الصوت', function () { hushed = true; try { window.A.quiet(); } catch (e) {} s.remove(); });
+    nodes = [s].concat(nodes);
+  }
+  document.body.replaceChildren.apply(document.body, nodes);
+}
 function snooze() { return btn('snooze', '⏰', 'نبّهني بعد 10 دقائق', function () { act('later10'); }); }
 function play(f) { if (!I.sound) return; try { new Audio('' + f + '.mp3').play(); } catch (e) {} }
 
@@ -49,7 +58,7 @@ var HADITH = [
   ['«بَشِّرِ المَشَّائِينَ فِي الظُّلَمِ إِلَى المَسَاجِدِ بِالنُّورِ التَّامِّ يَوْمَ القِيَامَةِ»', 'رواه أبو داود والترمذي']
 ];
 function go() {
-  act('go');
+  hushed = true; act('go');
   var h = HADITH[{ fajr: 2, dhuhr: 0, asr: 1, maghrib: 0, isha: 2 }[I.prayer] || 0];
   var path = el('path', '<span class="mosque">🕌</span><span class="man">🚶</span>');
   show([path, el('in', 'تقبّل الله خُطاك 🤍', 'h1'),
@@ -68,11 +77,11 @@ function ask() {
   show([el('icon', '🕌'), el('', 'هل صلّيت ' + N + '؟', 'h1'),
     btn('green', '🕌', 'في المسجد', function () { prayed('mosque'); }),
     btn('yellow', '🏠', 'في البيت', function () { prayed('home'); }),
-    btn('gray', '⏳', 'لم أصلِّ بعد', function () { act('notyet'); adhan(); }),
+    btn('gray', '⏳', 'لم أصلِّ بعد', function () { hushed = true; act('notyet'); adhan(); }),
     snooze()]);
 }
 function prayed(where) {
-  act(where);
+  hushed = true; act(where);
   show([el('icon', '🤍'), el('in', 'تقبّل الله منك', 'h1'), el('sub', where === 'mosque' ? 'جماعة في بيت الله، ما شاء الله' : 'المرة القادمة في المسجد بإذن الله')]);
   play('done');
   setTimeout(function () { if ((I.left || []).length) session(); else act('close'); }, 2600);

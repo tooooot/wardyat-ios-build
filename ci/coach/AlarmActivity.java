@@ -40,6 +40,16 @@ public class AlarmActivity extends Activity {
     @Override protected void onDestroy() { if (web != null) web.destroy(); web = null; super.onDestroy(); }
     @Override public void onBackPressed() { /* لا خروج بزر الرجوع */ }
 
+    /** أزرار رفع الصوت وخفضه تُسكت المنبّه */
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int k = e.getKeyCode();
+        if (k == android.view.KeyEvent.KEYCODE_VOLUME_UP || k == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || k == android.view.KeyEvent.KEYCODE_VOLUME_MUTE) {
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) AlarmService.quiet("volume");
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
     private void load(Intent in) {
         String raw = in.getStringExtra("item"); if (raw == null) { finish(); return; }
         try {
@@ -62,6 +72,7 @@ public class AlarmActivity extends Activity {
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }
+        @JavascriptInterface public void quiet() { runOnUiThread(() -> AlarmService.quiet("button")); }
         @JavascriptInterface public void act(String a) { runOnUiThread(() -> {
             stopRinging();
             if ("close".equals(a)) { finish(); return; }
