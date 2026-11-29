@@ -32,6 +32,12 @@ function forUser(user, now = Date.now(), who = {}) {
     for (const t of tickets.filter((t) => t.partnerId === p.id && t.status === 'open_supervisor')) add('shop_ticket', 'بلاغ على فريقك', (d().workers[t.workerId] || {}).name, { urgent: true, dueAt: t.dueAt || null });
     for (const m of Object.values(d().workers).filter((m) => m.partnerId === p.id && m.claimed && !m.verified && !m.partnerRemoved)) add('pending_worker', `${m.name} ينتظر قبولك`, craft(m.craft));
   }
+  // المؤسسة: بلاغ على أحد عمالها
+  const est = Object.values(d().establishments || {}).find((x) => x.userId === user.id);
+  if (est) {
+    const ids = new Set(Object.values(d().workers).filter((x) => x.estId === est.id).map((x) => x.id));
+    for (const t of tickets.filter((t) => ids.has(t.workerId) && OPEN_T.includes(t.status))) add('est_ticket', 'بلاغ على أحد عمالك', (d().workers[t.workerId] || {}).name, { urgent: true });
+  }
   // المدير: أين وقف كل مشرف دعاه
   if (who.owner) {
     for (const x of require('./network').supervisorSteps(now)) {

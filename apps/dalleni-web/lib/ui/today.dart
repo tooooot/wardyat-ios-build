@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'net/supervisor_money.dart';
+import 'net/common.dart' show actionsAr;
 import '../api.dart';
 import 'net/areas.dart';
 
@@ -71,7 +72,7 @@ class _TodayViewState extends State<TodayView> {
       child: ListView(key: const Key('today_list'), padding: const EdgeInsets.all(14), children: [
         const SupervisorIncome(),
         const AreasBanner(),
-        Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text('ينتظرك $total إجراء', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text('ينتظرك ${actionsAr(total)}', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
         for (final c in cards) _card(c),
       ]),
     );

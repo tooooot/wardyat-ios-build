@@ -11,6 +11,8 @@ import 'add_customers.dart';
 import 'areas.dart';
 import 'common.dart';
 import 'shop_more.dart';
+import '../tickets_admin.dart';
+import '../support_admin.dart';
 
 /// رمز لوحة المحل من رابطها
 String? shopToken(Object? panel) => RegExp(r'/p/([a-f0-9]{32}|[A-Za-z0-9_-]+)$').firstMatch('${panel ?? ''}')?.group(1);
@@ -134,6 +136,8 @@ class _ShopHomeState extends State<ShopHome> {
     return [
       Progress(title: 'محلاتك المرتبطة', done: linked, total: mine.isEmpty ? 1 : mine.length, hint: mine.isEmpty ? 'ابدأ بأول محل تعرفه في حيّك' : '${waiting.length} لم يكمل بعد'),
       TaskCard(key: const Key('task_shops'), icon: Icons.add_business, title: waiting.isEmpty ? 'أضف محلات' : 'تابع ${waiting.length} محلاً لم يكمل', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
+      InfoRow(key: const Key('hood_tickets'), icon: Icons.flag_outlined, title: 'بلاغات حيّك', onTap: () => _push(const TicketsAdminScreen())),
+      InfoRow(key: const Key('hood_messages'), icon: Icons.forum_outlined, title: 'رسائل العملاء', onTap: () => _push(const SupportAdminScreen())),
       InfoRow(key: const Key('hood_candidates'), icon: Icons.map_outlined, title: 'محلات مرشحة في حيّك', sub: 'من الخريطة، الأكبر أولاً', onTap: () => _push(const AreasScreen())),
       for (final i in waiting.take(6)) InfoRow(icon: Icons.storefront_outlined, title: '${i['name']}', sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل بياناته'}[i['status']] ?? '${i['status']}', onTap: _addShops),
       InfoRow(icon: Icons.payments_outlined, title: 'دخلك من الحي: ${income['total'] ?? 0} ريال', sub: 'استلمت ${income['paid'] ?? 0} ريال · ${income['perOrder'] ?? 2} ريال عن كل طلب من محلاتك · ${income['orders'] ?? 0} طلباً'),
@@ -173,10 +177,10 @@ class _ShopHomeState extends State<ShopHome> {
       InfoRow(key: const Key('more_prices'), icon: Icons.sell_outlined, title: 'أسعار المحل', onTap: () => _push(ShopPrices(token: token))),
       InfoRow(key: const Key('more_poster'), icon: Icons.qr_code_2, title: 'ملصق محلك', sub: 'كل عميل يمسحه يُحسب لك', onTap: () => _push(ShopPoster(token: token))),
       InfoRow(key: const Key('more_add_workers'), icon: Icons.person_add_alt_1, title: 'أضف فنيين', sub: 'دعوة شخصية تضمّه لفريقك', onTap: _addWorkers),
-      if (st?['quality'] != null) InfoRow(icon: Icons.verified_outlined, title: 'ملاحظات الجودة: ${q['strikes'] ?? 0} من ${q['limit'] ?? ''}'),
+      if (st?['quality'] != null) InfoRow(icon: Icons.verified_outlined, title: (q['strikes'] ?? 0) == 0 ? 'لا ملاحظات على فريقك' : 'ملاحظات على فريقك: ${q['strikes']}', sub: (q['strikes'] ?? 0) == 0 ? '' : 'يوقف المحل عند ${q['limit']}'),
       if (!viewing) ...[
         InfoRow(icon: Icons.person_outline, title: 'وضع العميل', sub: 'اطلب خدمة لنفسك', onTap: () => session.setMode(false)),
-        if (session.isStaff) InfoRow(icon: Icons.admin_panel_settings_outlined, title: 'لوحة الإشراف الكاملة', onTap: () => session.openStaff()),
+        if (session.isOwner) InfoRow(icon: Icons.admin_panel_settings_outlined, title: 'لوحة الإشراف الكاملة', onTap: () => session.openStaff()),
         InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
       ],
     ];

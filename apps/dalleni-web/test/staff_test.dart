@@ -176,23 +176,6 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('المسجلون: تظهر علامة الاعتماد ولا زر تعيين', (t) async {
-    await staffApp(t, role: 'owner');
-    server.json('GET', '/api/admin/users', {'items': [
-      {'id': 'u1', 'name': 'محمد الشهري', 'email': 'm@x.com', 'phone': null, 'supervisor': null},
-      {'id': 'u2', 'name': 'سعد', 'email': 's@x.com', 'phone': '966555111222', 'supervisor': {'district': 'الروضة', 'craft': 'كهرباء', 'panel': 'https://x/p/abc'}},
-    ]});
-    server.json('GET', '/api/admin/districts', {'crafts': [{'id': 'electric', 'name': 'كهرباء'}, {'id': 'ac', 'name': 'مكيفات'}], 'districts': [{'id': 'd1', 'name': 'الحمراء', 'slots': {}}]});
-    server.json('POST', '/api/admin/users/u1/supervisor', {'ok': true, 'panel': 'https://x/p/zzz', 'district': 'الحمراء', 'craft': 'كهرباء'});
-    await goPeople(t, 'people');
-    await settle(t, 10);
-    expect(text('✅ مشرف كهرباء — الروضة'), findsOneWidget);
-    await t.tap(text('محمد الشهري'));
-    await settle(t);
-    expect(find.byKey(const Key('appoint_u1')), findsNothing);
-    await closeApp(t);
-  });
-
   testWidgets('بيئة التجربة: المالك يضغط «جرّب كعميل» فيظهر الشريط البنفسجي ثم يعود لحسابه', (t) async {
     await staffApp(t, role: 'owner');
     server.json('POST', '/api/admin/try', {'token': 'demo-tok', 'as': 'customer', 'label': 'عميل'});
@@ -240,19 +223,19 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('الأشخاص: شرائح الفنيين والمسجلين والعملاء للمالك، وللمشرف الفنيون والعملاء فقط، وبطاقة اليوم تفتح الشريحة', (t) async {
+  testWidgets('الأشخاص: شريحتا الفنيين والعملاء فقط، وبطاقة اليوم تفتح الشريحة', (t) async {
     await staffApp(t, role: 'owner');
-    server.json('GET', '/api/admin/actions', {'cards': [{'key': 'workers', 'icon': 'engineering', 'title': 'فنيون ينتظرون التوثيق', 'count': 2, 'go': 'workers', 'sev': 'warn', 'tops': []}, {'key': 'identities_x', 'icon': 'badge', 'title': 'x', 'count': 1, 'go': 'people', 'sev': 'info', 'tops': []}]});
+    server.json('GET', '/api/admin/actions', {'cards': [{'key': 'workers', 'icon': 'engineering', 'title': 'فنيون ينتظرون التوثيق', 'count': 2, 'go': 'workers', 'sev': 'warn', 'tops': []}, {'key': 'identities_x', 'icon': 'badge', 'title': 'x', 'count': 1, 'go': 'workers', 'sev': 'info', 'tops': []}]});
     await t.tap(nav('الطلبات'));
     await settle(t);
     await t.tap(nav('اليوم'));
     await settle(t, 8);
-    await t.tap(find.byKey(const Key('act_identities_x')));          // go: people ← شريحة المسجلين
+    await t.tap(find.byKey(const Key('act_identities_x')));
     await settle(t, 8);
     expect(find.byKey(const Key('seg_workers')), findsOneWidget);
-    expect(find.byKey(const Key('seg_people')), findsOneWidget);
+    expect(find.byKey(const Key('seg_people')), findsNothing);
     expect(find.byKey(const Key('seg_customers')), findsOneWidget);
-    expect(t.widget<SegmentedButton<String>>(find.byKey(const Key('people_seg'))).selected, {'people'});
+    expect(t.widget<SegmentedButton<String>>(find.byKey(const Key('people_seg'))).selected, {'workers'});
     await closeApp(t);
     await staffApp(t, role: 'area');
     await t.tap(nav('الأشخاص'));
@@ -516,7 +499,7 @@ void main() {
     await t.tap(text('الطلبات'));
     await settle(t, 3);
     expect(find.byKey(const Key('recruit_q1')), findsOneWidget);
-    expect(text('جنّد (متاح 1 من 5)'), findsOneWidget);
+    expect(text('ابحث عن فني (عندك 1 من 5)'), findsOneWidget);
     expect(find.byKey(const Key('recruit_q2')), findsNothing);
     await t.tap(find.byKey(const Key('recruit_q1')));
     await settle(t, 3);

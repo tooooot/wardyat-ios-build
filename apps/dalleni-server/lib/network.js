@@ -125,7 +125,7 @@ function bind(token, user, claims, { identityFor, ua }) {
     const email = String(claims.email || '').toLowerCase(); const verified = claims.email_verified === true || claims.email_verified === 'true';
     if (!email || !verified) return fail('email', 'يلزم حساب ببريد موثّق');
     const key = sha('email:' + email); const who = identityFor(email);
-    if (who && !(inv.boundAt && inv.userId === user.id)) return fail('conflict', 'هذا البريد مضاف في الفريق من قبل');
+    if (who && !(inv.boundAt && inv.userId === user.id)) return fail('conflict', 'هذا الرابط لشخص آخر، وأنت داخل بحساب في فريق معلم. أرسله لصاحبه ولا تفتحه من جوالك.');
     d().staff = d().staff || {};
     if (!d().staff[key]) d().staff[key] = { name: inv.name, role: 'area', email, at: now(), districts: inv.district ? [inv.district] : [], phone: inv.phone, invitedBy: inv.by.id };
     inv.staffId = key.slice(0, 10); inv.email = email; inv.doneAt = now();

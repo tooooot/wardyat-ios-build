@@ -65,3 +65,14 @@ test('بلا مسوّق لا تظهر للمدير بطاقات النشر وا�
   const keys = async () => (await admin('GET', '/api/admin/actions')).j.cards.map((c) => c.key);
   for (const k of ['post', 'postlate', 'weekvideos', 'stale', 'nominees', 'progress']) assert.ok(!(await keys()).includes(k), k);
 });
+
+test('رابط المشرف يفتحه عضو في الفريق: رسالة تقول إنه لغيره، والفني المعلّق يظهر إيصاله', async () => {
+  await admin('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'ماهر', phone: '0555123222' }], district: dd.id });
+  const x = Object.values(network.invites()).find((v) => v.phone === '966555123222');
+  user('boss2', 'boss@example.com', 'tok-boss2');
+  const r = await app('tok-boss2', 'POST', '/api/link/bind', { path: `/l/${x.token}` });
+  assert.equal(r.s, 409); assert.match(r.j.error, /لشخص آخر/);
+  const finance = require('../lib/finance');
+  assert.equal(finance.recordPayment({ id: 'w9' }, { amount: 10, ref: 'abc123' }).ok, true);
+  assert.equal(finance.pendingOf('w9'), 10); assert.equal(finance.pendingOf('nobody'), 0);
+});

@@ -4,6 +4,7 @@ import '../../api.dart';
 import '../../main.dart' show session, navy;
 import 'add_people.dart';
 import 'common.dart';
+import '../notices.dart';
 
 class EstHome extends StatefulWidget {
   const EstHome({super.key});
@@ -83,7 +84,7 @@ class _EstHomeState extends State<EstHome> {
       ];
     }
     return Scaffold(
-      appBar: AppBar(title: Text('${session.net?['est']?['name'] ?? 'مؤسستي'}'), leading: const Icon(Icons.apartment, color: Colors.white), backgroundColor: navy),
+      appBar: AppBar(title: Text('${session.net?['est']?['name'] ?? 'مؤسستي'}'), leading: const Icon(Icons.apartment, color: Colors.white), backgroundColor: navy, actions: const [NoticesButton()]),
       body: RefreshIndicator(onRefresh: load, child: ListView(key: const Key('est_home'), padding: const EdgeInsets.all(14), children: body)),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,

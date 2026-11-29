@@ -46,7 +46,7 @@ const _tabsByRole = <String, List<String>>{
   'finance': ['today', 'work'],
 };
 /// تبويب «الأشخاص» يجمع الفنيين والمسجلين والعملاء في مكان واحد بدل ثلاثة تبويبات؛ المسجلون للمالك فقط
-List<String> _segsFor(String role) => role == 'owner' ? const ['workers', 'people', 'customers'] : const ['workers', 'customers'];
+List<String> _segsFor(String role) => const ['workers', 'customers'];
 
 const _segLabel = {'workers': 'الفنيون', 'people': 'المسجلون', 'customers': 'العملاء'};
 
@@ -393,7 +393,8 @@ class _ToolsScreen extends StatelessWidget {
     final area = role == 'area';
     // (القسم، العنوان، الوصف، الأيقونة، الشاشة، هل هي من «الأهم»)
     final all = <(String, String, String, IconData, Widget, bool)>[
-      if (full) ('التسويق', 'الفيديوهات والمنشورات', 'ما ينتظر نشرك اليوم', Icons.movie_outlined, const PostsAdminScreen(), true),
+      if (full || area) ('الشبكة', 'المشرفون والمحلات', 'أضف وأرسل الدعوة بالواتساب', Icons.person_add_alt_1, const NetworkAdminScreen(), true),
+      if (full && session.user?['staff']?['hasMarketer'] == true) ('التسويق', 'الفيديوهات والمنشورات', 'ما ينتظر نشرك اليوم', Icons.movie_outlined, const PostsAdminScreen(), true),
       if (full || area) ('الدعم', 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, const TicketsAdminScreen(), true),
       if (area) ('الدعم', 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, const SupportAdminScreen(), true),
       if (full) ('الجودة والمال', 'المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, const FinanceAdminScreen(), true),
@@ -415,7 +416,6 @@ class _ToolsScreen extends StatelessWidget {
       if (full) ('الجودة والمال', 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, const MetricsScreen(), false),
       if (full) ('المتابعة', 'الخريطة الحية', 'الفنيون والطلبات على الخريطة', Icons.map, const LiveMapScreen(), false),
       if (full) ('المتابعة', 'نظرة مباشرة', 'أرقام اللحظة', Icons.speed_outlined, const LiveAdminScreen(), false),
-      if (full || area) ('الشبكة', 'المشرفون والمحلات', 'أضف وأرسل الدعوة بالواتساب', Icons.person_add_alt_1, const NetworkAdminScreen(), true),
       if (owner) ('الفريق', 'الفريق والأدوار', 'أضف موظفاً وحدد دوره', Icons.groups_outlined, const TeamAdminScreen(), false),
       if (owner) ('النظام', 'الذكاء الاصطناعي', 'حالة الوكيل وتعليماته', Icons.smart_toy_outlined, const AiAdminScreen(), false),
       if (owner) ('النظام', 'صحة النظام', 'القرص والنسخ ومفتاح إيقاف الرسائل', Icons.monitor_heart_outlined, const HealthAdminScreen(), false),
@@ -443,7 +443,7 @@ class _ToolsScreen extends StatelessWidget {
           child: ExpansionTile(
             key: const Key('tools_more'),
             leading: const Icon(Icons.apps_rounded, color: Color(0xFF233D7B)),
-            title: const Text('المزيد', style: TextStyle(fontWeight: FontWeight.w800)),
+            title: const Text('متقدم', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${restAll.length} أداة في ${groups.length} أقسام', style: const TextStyle(fontSize: 12)),
             children: [
               for (final g in groups) ExpansionTile(
@@ -823,7 +823,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
                       style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
                       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())),
                       icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-                      label: Text('جنّد (متاح ${r['recruit']['have']} من ${r['recruit']['min']})'),
+                      label: Text('ابحث عن فني (عندك ${r['recruit']['have']} من ${r['recruit']['min']})'),
                     ),
                 ]),
               ]),
@@ -903,7 +903,8 @@ class _WorkersTabState extends State<_WorkersTab> with _Live {
                 const SizedBox(height: 6),
                 Row(children: [
                   // الإجراء المطلوب (توثيق) هو الأصفر الواسع، والاتصال ثانوي بإطار فقط
-                  if (w['verified'] != true && canVerify) Expanded(child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/verify', {})); load(); }, child: const Text('توثيق'))),
+                  if (w['verified'] != true && canVerify && w['noShop'] == true) const Expanded(child: Text('ينتظر محلاً', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF8A4B00)))),
+                  if (w['verified'] != true && canVerify && w['noShop'] != true) Expanded(child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/verify', {})); load(); }, child: const Text('توثيق'))),
                   if (w['verified'] != true && canVerify) const SizedBox(width: 8),
                   if (w['phone'] != null) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => openExternal('tel:+${w['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
                   if (w['verified'] == true && canSuspend) ...[const SizedBox(width: 8), OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/suspend', {})); load(); }, child: const Text('إيقاف'))],

@@ -67,14 +67,14 @@ class _MyMenuTabState extends State<MyMenuTab> {
       appBar: AppBar(title: const Text('خدماتي وأسعاري'), leading: workerProfileButton(context), actions: const [AppMenuButton()]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         if (w['hasCar'] == true && w['hasCarOk'] != true)
-          Card(color: const Color(0xFFFFE6C7), child: ListTile(leading: const Text('🚗', style: TextStyle(fontSize: 26)), title: Text(car?['status'] == 'rejected' ? 'رُفضت سيارتك: ${car?['note'] ?? ''}' : 'سيارتك بانتظار اعتماد الإدارة'), subtitle: const Text('تُفعَّل شارة الكشف المجاني بعد الاعتماد. التفاصيل في «ملفي».', style: TextStyle(fontSize: 12)))),
+          Card(color: const Color(0xFFFFE6C7), child: ListTile(leading: const Text('🚗', style: TextStyle(fontSize: 26)), title: Text(car?['status'] == 'rejected' ? 'رُفضت سيارتك: ${car?['note'] ?? ''}' : 'سيارتك بانتظار اعتماد الإدارة'), subtitle: const Text('تُفعَّل شارة الكشف المجاني بعد الاعتماد. التفاصيل في «ملفي».', style: TextStyle(fontSize: 14)))),
         Row(children: [
           const Text('خدماتي الخاصة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const Spacer(),
           ActionIcon(key: const Key('add_own'), icon: Icons.add, label: 'أضف', onTap: _busy ? null : () => _edit()),
         ]),
-        const Text('تظهر فوراً في فاتورتك بوسم «خاصة». اسحب لإعادة الترتيب.', style: TextStyle(fontSize: 12, color: Colors.black54)),
-        if (mine.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Text('لا خدمات خاصة بعد. أضف ما تقدّمه ولا تجده في القائمة.', style: TextStyle(color: Colors.black54, fontSize: 12))),
+        const Text('تظهر فوراً في فاتورتك بوسم «خاصة». اسحب لإعادة الترتيب.', style: TextStyle(fontSize: 14, color: Colors.black54)),
+        if (mine.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Text('لا خدمات خاصة بعد. أضف ما تقدّمه ولا تجده في القائمة.', style: TextStyle(color: Colors.black54, fontSize: 14))),
         ReorderableListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -101,7 +101,7 @@ class _MyMenuTabState extends State<MyMenuTab> {
         ),
         const SizedBox(height: 8),
         const Text('خدمات المنصة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const Text('اضبط السعر بـ ± واضغط على الخدمة لإيقافها أو تفعيلها.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+        const Text('اضبط السعر بـ ± واضغط على الخدمة لإيقافها أو تفعيلها.', style: TextStyle(fontSize: 14, color: Colors.black54)),
         const SizedBox(height: 8),
         CashierPanel(craft: (w['craft'] ?? 'other').toString(), worker: w, showCar: false, save: (b) async { try { await Api.post('/api/worker/prices', b); await session.refresh(); } on ApiError catch (_) {} }),
       ]),

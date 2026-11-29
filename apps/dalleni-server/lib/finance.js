@@ -23,6 +23,7 @@ function recordPayment(w, { amount, ref }, receipt) {
   const p = { id: store.id('y'), workerId: w.id, amount: r2(a), ref: rf, at: Date.now(), status: 'pending', ...(receipt ? { receipt } : {}) };
   payments().push(p); store.save(); return { ok: true, payment: p };
 }
+const pendingOf = (workerId) => r2(payments().filter((p) => p.workerId === workerId && p.status === 'pending').reduce((a, p) => a + p.amount, 0));
 // تأكيد الإدارة: تُسدَّد القيود الأقدم أولاً بقدر المبلغ
 function confirmPayment(id, by) {
   const p = payments().find((x) => x.id === id); if (!p || p.status !== 'pending') return { ok: false, error: 'غير موجود أو محسوم' };
@@ -50,4 +51,4 @@ function report() {
   return { orders: cs.length, collectedFromWorkers: sum((c) => c.status === 'paid'), dueFromWorkers: sum((c) => c.status === 'due'), platformShare: r2(cs.reduce((a, c) => a + (c.platform != null ? c.platform : c.amount), 0)), sponsorAccrued: lsum('accrued'), sponsorHeld: lsum('held'), sponsorPaid: lsum('paid'),
     debtors: Object.values(byWorker).sort((a, b) => b.due - a.due).slice(0, 50), pendingPayments: payments().filter((p) => p.status === 'pending').map((p) => ({ ...p, worker: (d().workers[p.workerId] || {}).name || '' })) };
 }
-module.exports = { workerStatement, recordPayment, confirmPayment, rejectPayment, partnerStatement, report };
+module.exports = { pendingOf, workerStatement, recordPayment, confirmPayment, rejectPayment, partnerStatement, report };
