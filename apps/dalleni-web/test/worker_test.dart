@@ -65,7 +65,7 @@ void main() {
     server.json('POST', '/api/worker/profile', {'worker': worker(verified: false)});
     await openApp(t);
     expect(text('أكمل بياناتك لتبدأ استقبال الطلبات'), findsOneWidget);
-    expect(find.byType(TextField), findsNWidgets(4));               // الاسم + اسم الكفيل + جواله + رمز الدعوة: له جوال، والحرفة بلاطات لا كتابة
+    expect(find.byType(TextField), findsNWidgets(3));               // الاسم + اسم الكفيل + جواله: له جوال، والحرفة بلاطات لا كتابة
     expect(text('الكفيل (اختياري)'), findsOneWidget);
     expect(find.byKey(const Key('craft_plumbing')), findsOneWidget);
     await t.enterText(find.byType(TextField).first, 'وليد');
