@@ -14,6 +14,8 @@ class LinkBinder {
   static bool _asked = false;
 
   static bool get has => _pending != null;
+  /// أُقلع التطبيق من رابط دعوة (يبقى صحيحاً حتى بعد الربط)
+  static bool invited = false;
   /// بيانات تنقص المربوط حديثاً (محل أو فني): تُفتح صفحتها بعد الربط
   static Map<String, dynamic>? setup;
   static bool valid(String? v) => v != null && _re.hasMatch(v);
@@ -26,6 +28,7 @@ class LinkBinder {
     if (v != null) { try { await p?.setString(_key, v); } catch (_) {} }
     v ??= p?.getString(_key);
     _pending = valid(v) ? v : null;
+    invited = _pending != null;
   }
 
   static Future<void> _clear() async {

@@ -13,6 +13,7 @@ import '../main.dart';
 import 'dmap.dart';
 import 'district_plaque.dart';
 import 'location.dart';
+import 'link_bind.dart';
 import 'widgets.dart';
 import 'menus.dart';
 import 'request_screen.dart';
@@ -96,7 +97,8 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     } else {
       _focus(_pos, 12);
       // لم نعرف موقعه: لا نتركه يظن أن جدة موقعه، نشرح السبب ونطلب منه التفعيل أو التحديد على الخريطة
-      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) showLocationHelp(context); });
+      // من جاء من رابط دعوة لا تقاطعه نافذة الموقع فوق صفحة الدخول
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && !LinkBinder.invited && (ModalRoute.of(context)?.isCurrent ?? true)) showLocationHelp(context); });
     }
     _coverage();
     await _loadActive();   // لا نفتح الطلب النشط تلقائياً: تبقى بطاقته أعلى الخريطة والعميل يفتحه بنفسه
