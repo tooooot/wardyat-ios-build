@@ -1,0 +1,18 @@
+name: تصيير فيديوهات أدوار معلم
+
+# يصيّر الفيديوهات من مشاهد جاهزة (ffmpeg) هنا لا على السيرفر. لا أسرار ولا نشر.
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: bash apps/dalleni-videos/render.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dalleni-role-videos
+          path: apps/dalleni-videos/out
