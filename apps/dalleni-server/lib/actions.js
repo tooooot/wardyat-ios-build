@@ -28,7 +28,7 @@ function compute(admin, { inScope, userInScope }) {
     const tk = Object.values(tickets.all()).filter((t) => t.status === 'open_admin' && (owner || inScope(admin, d.requests[t.requestId])));
     card('tickets', 'flag', 'بلاغات تنتظر قرارك', tk.length, 'tickets', 'warn', tk.map((t) => t.text || 'بلاغ'));
   }
-  if (owner || role === 'area' || role === 'marketer') {   // تقدّم المرشَّحين تلقائياً (دخل بالرابط، أتمّ الدورة): يزول حين يتصرف صاحب الترشيح
+  if (owner || role === 'marketer') {   // تقدّم المرشَّحين تلقائياً (دخل بالرابط، أتمّ الدورة): يزول حين يتصرف صاحب الترشيح
     const mine = Object.values(journeys.contacts()).filter((c) => c.news && (owner || role === 'marketer' || (c.by && c.by.role === role && c.by.name === (admin.name || ''))));
     card('progress', 'trending_up', 'مرشحون تقدّموا ويحتاجون خطوتك', mine.length, 'journeys', 'warn', mine.map((c) => `${c.name}: ${c.news.text}`));
   }
@@ -66,11 +66,6 @@ function compute(admin, { inScope, userInScope }) {
     if (mk.started) card('postlate', 'alarm', 'المسوّق لم ينشر', mk.late, 'posts', 'critical', mk.lateTops);
     const sys = al.filter((a) => a.kind === 'system');
     card('system', 'dns', 'تنبيه نظام', sys.length, 'alerts', 'critical', sys.map((a) => a.title));
-  }
-  if (role === 'area') {   // مشرف المنطقة: مرشحوه الذين أضافهم بنفسه فقط
-    const act = Object.values(journeys.contacts()).filter((c) => c.by && c.by.role === 'area' && c.by.name === (admin.name || ''))
-      .map((c) => journeys.view(c)).filter((c) => !c.done && c.current && c.current.kind !== 'confirm' && !(c.current.kind === 'nominate' && c.nominated));
-    card('field', 'phone_in_talk', 'مرشحون ينتظرون خطوتك', act.length, 'journeys', 'warn', act.map((c) => c.name));
   }
   if (role === 'marketer') {   // المسوّق: المنشورات وكل المرشحين (آلياً ومن الميدان)
     const mk = marketing.view({ adsDir: process.env.ADS_DIR || '/ads-in', baseUrl: cfg.baseUrl });

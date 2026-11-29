@@ -8,6 +8,7 @@ import 'package:fanni/ui/link_bind.dart';
 import 'package:fanni/ui/net/add_people.dart';
 import 'package:fanni/ui/net/setup.dart';
 import 'package:fanni/ui/net/shop_home.dart';
+import 'package:fanni/ui/net/supervisor_money.dart';
 import 'package:fanni/ui/net/add_supervisor.dart';
 import 'package:fanni/ui/net/shop_more.dart';
 import 'package:fanni/ui/net/network_admin.dart';
@@ -381,5 +382,36 @@ void main() {
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/admin/invites').single.$3, {'type': 'supervisor', 'district': 'd1', 'items': [{'name': 'خالد', 'phone': '0555333111'}]});
     expect(launched.single, startsWith('https://wa.me/966555333111'));
+  });
+
+  testWidgets('محل المشرف: يُملأ من الخريطة ويُرسل، أو «ليس عندي محل»', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/setup/$tok', {'go': '/team'});
+    server.json('GET', '/api/me', me());
+    server.json('GET', '/api/me/network', net(supervisor: true));
+    await t.pumpWidget(MaterialApp(home: InviteSetupScreen(setup: {'token': tok, 'key': 'k9', 'type': 'supervisor', 'name': 'خالد', 'by': 'إدارة معلم', 'crafts': ['ac'], 'lat': 21.54, 'lng': 39.17})));
+    expect(find.byKey(const Key('setup_no_shop')), findsOneWidget);
+    await t.tap(find.byKey(const Key('setup_next')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('setup_send')));
+    await t.tap(find.byKey(const Key('setup_send')));
+    await t.pumpAndSettle();
+    final c = server.where('POST', '/api/link/setup/$tok').single.$3;
+    expect(c['crafts'], ['ac']);
+    expect(c['lat'], 21.54);
+  });
+
+  testWidgets('حصص المشرفين: «حوّلتُ له» يؤكَّد ثم يسجَّل', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/supervisors/money', {'items': [{'id': 'abc', 'name': 'خالد', 'due': 6, 'paid': 0, 'orders': 3}]});
+    server.json('POST', '/api/admin/supervisors/abc/settle', {'ok': true, 'sum': 6});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: SupervisorShares())));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sup_pay_abc')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/supervisors/abc/settle'), isEmpty);
+    await t.tap(find.byKey(const Key('sup_paid_yes')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/supervisors/abc/settle'), hasLength(1));
   });
 }

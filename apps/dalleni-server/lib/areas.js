@@ -29,17 +29,28 @@ function mine(staffId) {
 }
 const invitesFor = (type) => Object.values(network.invites()).filter((x) => x.type === type);
 
+// أحياء فيها محل (له صاحب مرتبط أو موافق) بفني موثّق اتصل مرة على الأقل
+function liveDistricts() {
+  const out = new Set();
+  for (const w of Object.values(d().workers)) {
+    if (w.test || !w.verified || !w.claimed || !w.lastSeen || w.partnerRemoved) continue;
+    const p = w.partnerId && (d().partners || {})[w.partnerId]; const s = p && p.shopId && d().shops[p.shopId];
+    if (!p || p.status !== 'active' || !s || s.lat == null) continue;
+    const dd = districts.nearest(s, RADIUS); if (dd) out.add(dd.id);
+  }
+  return out;
+}
 function overview(by) {
-  const shops = byDistrict(); const own = by.type === 'owner' ? null : mine(by.id);
+  const shops = byDistrict(); const own = by.type === 'owner' ? null : mine(by.id); const live = liveDistricts();
   const rows = districts.list().filter((x) => !own || own.has(x.id)).map((x) => {
     const l = shops.get(x.id) || [];
     const sup = supervisorsOf(x.id);
-    return { id: x.id, name: x.name, shops: l.length, reachable: l.filter((s) => s.phone).length, supervisor: sup[0] || null,
+    return { id: x.id, name: x.name, shops: l.length, reachable: l.filter((s) => s.phone).length, supervisor: sup[0] || null, closed: !!sup[0] && live.has(x.id),
       invited: invitesFor('supervisor').filter((v) => v.district === x.id && !v.doneAt).length };
   });
   rows.sort((a, b) => (a.supervisor ? 1 : 0) - (b.supervisor ? 1 : 0) || b.reachable - a.reachable);
   const best = rows.find((r) => !r.supervisor && !r.invited && r.reachable > 0) || null;
-  return { total: rows.length, covered: rows.filter((r) => r.supervisor).length, best, items: rows };
+  return { total: rows.length, covered: rows.filter((r) => r.supervisor).length, closed: rows.filter((r) => r.closed).length, best, items: rows };
 }
 
 function candidates(districtId, by) {

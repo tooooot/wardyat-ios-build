@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'menus.dart';
+import 'notices.dart';
 import 'expansion_admin.dart';
 import 'tickets_admin.dart';
 import 'services_admin.dart';
@@ -232,7 +233,7 @@ class _StaffHomeState extends State<StaffHome> {
       appBar: AppBar(
         title: Text(session.user?['staff']?['roleName'] ?? 'الإدارة'),
         leading: const ProfileButton(),
-        actions: const [AppMenuButton()],
+        actions: const [NoticesButton(), AppMenuButton()],
       ),
       body: _i == tabs.length ? const _MoreTab() : switch (tabs[_i]) {
         'today' => TodayView(onGo: _goAction),
@@ -367,16 +368,14 @@ class _ToolsScreen extends StatelessWidget {
     final area = role == 'area';
     // (القسم، العنوان، الوصف، الأيقونة، الشاشة، هل هي من «الأهم»)
     final all = <(String, String, String, IconData, Widget, bool)>[
-      if (full || area) ('التجنيد والميدان', 'إقفال الحي', 'الحي الحالي: محل وباركود لكل حرفة ثم الحي التالي', Icons.lock_outline, const StageAdminScreen(), true),
-      if (full || area) ('التسويق', 'الفيديوهات والمنشورات', 'ما ينتظر نشرك اليوم', Icons.movie_outlined, const PostsAdminScreen(), true),
+      if (full) ('التسويق', 'الفيديوهات والمنشورات', 'ما ينتظر نشرك اليوم', Icons.movie_outlined, const PostsAdminScreen(), true),
       if (full || area) ('الدعم', 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, const TicketsAdminScreen(), true),
       if (area) ('الدعم', 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, const SupportAdminScreen(), true),
       if (full) ('الجودة والمال', 'المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, const FinanceAdminScreen(), true),
       if (full) ('الجودة والمال', 'مراجعة الهويات', 'هويات الفنيين بانتظار الاعتماد', Icons.badge_outlined, const IdentityAdminScreen(), true),
-      if (full) ('النزاعات', 'الوساطة والنزاعات', 'المحل ثم الكفيل ثم شيخ الجالية', Icons.balance_outlined, const MediationAdminScreen(), true),
-      if (full || area) ('التجنيد والميدان', 'المسارات والتجنيد', 'رسائل المتابعة لكل دور', Icons.route_outlined, const JourneysAdminScreen(), area),
-      if (full || area) ('التجنيد والميدان', 'الميدان', 'مناطق المسوّق ومشرفو كل حرفة', Icons.explore_outlined, const FieldAdminScreen(), false),
-      if (full || area) ('التجنيد والميدان', 'تغطية المحلات', 'محل شريك كل 5 كم', Icons.share_location_outlined, const CoverageAdminScreen(), false),
+      if (full) ('التجنيد والميدان', 'المسارات والتجنيد', 'رسائل المتابعة لكل دور', Icons.route_outlined, const JourneysAdminScreen(), area),
+      if (full) ('التجنيد والميدان', 'الميدان', 'مناطق المسوّق ومشرفو كل حرفة', Icons.explore_outlined, const FieldAdminScreen(), false),
+      if (full) ('التجنيد والميدان', 'تغطية المحلات', 'محل شريك كل 5 كم', Icons.share_location_outlined, const CoverageAdminScreen(), false),
       if (full) ('التجنيد والميدان', 'غرفة التوسع', 'المرشحون والمستبعدون وفنيون للتجنيد', Icons.add_business_outlined, const ExpansionAdminScreen(), false),
       if (full || role == 'finance') ('الشبكة', 'الشركاء', 'مشرفو المناطق وحصصهم', Icons.handshake_outlined, const PartnersAdminScreen(), false),
       if (full) ('الشبكة', 'المحلات والشركاء', 'دعوة المحلات واعتمادها ولوحاتها', Icons.storefront_outlined, const ShopsAdminScreen(), false),

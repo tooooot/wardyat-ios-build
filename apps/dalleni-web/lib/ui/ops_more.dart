@@ -377,11 +377,6 @@ class _FieldState extends _AdminState<FieldAdminScreen> {
               if (_l(c['candidates']).length > 1) ExpansionTile(tilePadding: EdgeInsets.zero, title: Text('مرشحون آخرون (${_l(c['candidates']).length - 1})', style: const TextStyle(fontSize: 13)), children: [for (final x in _l(c['candidates']).skip(1)) _cand(x, c, '${dd['name']}')]),
             ],
           ]))),
-        _h('مستثمر الحي'),
-        _note('لكل حي مستثمر بلوحة برابط خاص فيها أرقام الحي والتكلفة والأرباح المتوقعة بصراحة. تنفّذ إعلاناته من ميزانيته وتسجّل ما صرفته فعلاً.'),
-        if (ivs.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا مستثمر لهذا الحي بعد')),
-        for (final x in ivs) _investor(x),
-        OutlinedButton.icon(onPressed: () => _ask('مستثمر جديد لحي ${dd['name']}', [('الاسم', false), ('الجوال', false), ('ميزانية التسويق شهرياً', true)], (v) async { await act('/api/admin/investors', {'name': v[0], 'phone': v[1], 'districtId': did, 'budget': v[2]}); }), icon: const Icon(Icons.add), label: const Text('إنشاء لوحة مستثمر')),
         _h('تجار مرشّحون لاستثمار الحي (${mcs.length})'),
         if (mcs.isNotEmpty) _note('مرتّبون بحجم نشاطهم وقربهم من الحي. لا نعرف رأس مالهم ولا رغبتهم؛ هم أسماء للاتصال فقط.'),
         for (final m in mcs.take(10))

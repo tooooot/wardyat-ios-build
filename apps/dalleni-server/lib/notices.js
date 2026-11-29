@@ -6,7 +6,7 @@ const DAY = 24 * 3600 * 1000;
 const craft = (id) => (cfg.crafts.find((c) => c.id === id) || {}).name || '';
 const OPEN_T = ['open_supervisor', 'open_admin'];
 
-function forUser(user, now = Date.now()) {
+function forUser(user, now = Date.now(), who = {}) {
   const out = [];
   const add = (kind, title, sub, extra) => out.push({ kind, title, sub: sub || '', ...extra });
   const tickets = Object.values(d().tickets || {});
@@ -31,6 +31,15 @@ function forUser(user, now = Date.now()) {
   if (p) {
     for (const t of tickets.filter((t) => t.partnerId === p.id && t.status === 'open_supervisor')) add('shop_ticket', 'بلاغ على فريقك', (d().workers[t.workerId] || {}).name, { urgent: true, dueAt: t.dueAt || null });
     for (const m of Object.values(d().workers).filter((m) => m.partnerId === p.id && m.claimed && !m.verified && !m.partnerRemoved)) add('pending_worker', `${m.name} ينتظر قبولك`, craft(m.craft));
+  }
+  // المدير: أين وقف كل مشرف دعاه
+  if (who.owner) {
+    for (const x of require('./network').supervisorSteps(now)) {
+      const sub1 = [x.inv.name, x.where].filter(Boolean).join(' · ');
+      if (x.late) add('sup_late', x.opened ? 'فتح الرابط ولم يدخل منذ يومين' : 'لم يفتح الدعوة منذ يومين', sub1, { urgent: true });
+      else if (x.opened) add('sup_open', 'فتح رابط الدعوة', sub1);
+      else if (x.linked && now - x.inv.doneAt < 3 * DAY) add('sup_linked', 'ارتبط المشرف ✓', sub1);
+    }
   }
   out.sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
   return { items: out.slice(0, 30) };

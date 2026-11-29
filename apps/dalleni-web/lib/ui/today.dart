@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'net/supervisor_money.dart';
 import '../api.dart';
 import 'net/areas.dart';
 
@@ -55,6 +56,7 @@ class _TodayViewState extends State<TodayView> {
     if (cards == null) return Center(child: _err != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_err!, textAlign: TextAlign.center)) : const CircularProgressIndicator());
     if (cards.isEmpty) {
       return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: const [
+        SupervisorIncome(),
         AreasBanner(),
         SizedBox(height: 60),
         Icon(Icons.check_circle_outline, size: 72, color: Color(0xFF5CB85C)),
@@ -67,6 +69,7 @@ class _TodayViewState extends State<TodayView> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(key: const Key('today_list'), padding: const EdgeInsets.all(14), children: [
+        const SupervisorIncome(),
         const AreasBanner(),
         Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text('ينتظرك $total إجراء', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
         for (final c in cards) _card(c),

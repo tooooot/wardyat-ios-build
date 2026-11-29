@@ -136,7 +136,7 @@ class _ShopHomeState extends State<ShopHome> {
       TaskCard(key: const Key('task_shops'), icon: Icons.add_business, title: waiting.isEmpty ? 'أضف محلات' : 'تابع ${waiting.length} محلاً لم يكمل', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
       InfoRow(key: const Key('hood_candidates'), icon: Icons.map_outlined, title: 'محلات مرشحة في حيّك', sub: 'من الخريطة، الأكبر أولاً', onTap: () => _push(const AreasScreen())),
       for (final i in waiting.take(6)) InfoRow(icon: Icons.storefront_outlined, title: '${i['name']}', sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل بياناته'}[i['status']] ?? '${i['status']}', onTap: _addShops),
-      InfoRow(icon: Icons.payments_outlined, title: 'دخلك من الحي: ${income['total'] ?? 0} ريال', sub: '${income['perOrder'] ?? 2} ريال عن كل طلب مكتمل · ${income['orders'] ?? 0} طلباً'),
+      InfoRow(icon: Icons.payments_outlined, title: 'دخلك من الحي: ${income['total'] ?? 0} ريال', sub: 'استلمت ${income['paid'] ?? 0} ريال · ${income['perOrder'] ?? 2} ريال عن كل طلب من محلاتك · ${income['orders'] ?? 0} طلباً'),
     ];
   }
 

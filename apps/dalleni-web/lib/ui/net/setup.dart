@@ -130,8 +130,20 @@ class _InviteSetupState extends State<InviteSetupScreen> {
   String? waiting;
   bool done = false;
 
-  bool get shop => widget.setup['type'] == 'shop';
+  bool get supervisor => widget.setup['type'] == 'supervisor';
+  bool get shop => widget.setup['type'] == 'shop' || supervisor;
   static const total = 2;
+
+  @override
+  void initState() {
+    super.initState();
+    // محل المشرف المرشَّح من الخريطة: نملأ ما نعرفه ويصحّحه
+    for (final c in (widget.setup['crafts'] as List? ?? const [])) {
+      crafts.add('$c');
+    }
+    final lat = widget.setup['lat'], lng = widget.setup['lng'];
+    if (lat is num && lng is num) at = LatLng(lat.toDouble(), lng.toDouble());
+  }
 
   Future<void> _submit() async {
     setState(() => busy = true);
@@ -171,7 +183,7 @@ class _InviteSetupState extends State<InviteSetupScreen> {
       final craftStep = step == 1;
       if (craftStep) {
         children.addAll([
-          _Q(shop ? 'ماذا تصلّحون؟' : 'ما حرفتك؟', shop ? 'اختر كل ما ينطبق' : 'دعاك ${widget.setup['by']}'),
+          _Q(supervisor ? 'محلك: ماذا تصلّحون؟' : shop ? 'ماذا تصلّحون؟' : 'ما حرفتك؟', supervisor ? 'صرت مشرف حيّك. سجّل محلك لتكون لك صفحة واحدة' : shop ? 'اختر كل ما ينطبق' : 'دعاك ${widget.setup['by']}'),
           CraftGrid(
             selected: crafts,
             onTap: (id) => setState(() {
@@ -186,6 +198,7 @@ class _InviteSetupState extends State<InviteSetupScreen> {
             }),
           ),
           if (shop) Padding(padding: const EdgeInsets.only(top: 16), child: GuideButton('التالي', key: const Key('setup_next'), onPressed: crafts.isEmpty ? null : () => setState(() => step++))),
+          if (supervisor) Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(key: const Key('setup_no_shop'), onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst), child: const Text('ليس عندي محل'))),
         ]);
       } else {
         children.addAll([

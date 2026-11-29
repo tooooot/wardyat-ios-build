@@ -158,7 +158,7 @@ const PERMS = {
   area: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|areas|areas\/[\w-]+)$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/sent|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
-  finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|journeys\/[^/]+\/(next|back|later))$/]],
+  finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
 };
 const cleanDistricts = (a) => [...new Set((Array.isArray(a) ? a : []).map(String))].filter((i) => (db().districts || {})[i]);
 // نطاق مشرف المناطق: يرى ما كان داخل أحيائه فقط (غيره بلا قيد)
@@ -716,7 +716,7 @@ async function api(req, res, url) {
     const bl = account.blockers(user); if (bl.length) return fail(res, 409, bl.join('. '));
     account.remove(user); return send(res, 200, { ok: true });
   }
-  if (p === '/api/me/notices' && m === 'GET') return send(res, 200, require('./lib/notices').forUser(user));
+  if (p === '/api/me/notices' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/notices').forUser(user, Date.now(), { owner: !!who && who.role === 'owner' })); }
   if (p === '/api/me/network' && m === 'GET') {
     const me = network.whoAmI(user, identityFor);
     if (me.supervisor) me.supervisor.income = partners.supervisorTotals(me.supervisor.id);
@@ -930,6 +930,7 @@ async function api(req, res, url) {
         const est = inv.estId ? network.ests()[inv.estId] : null;
         return send(res, 200, { ok: true, type: inv.type, setup: { token: inv.token, key: inv.setupKey, type: inv.type, name: inv.name, by: inv.by.name, estName: est ? est.name : null } });
       }
+      if (inv.type === 'supervisor' && !inv.partnerId) return send(res, 200, { ok: true, type: inv.type, message: 'صرت مشرف منطقة', setup: { token: inv.token, key: inv.setupKey, type: inv.type, name: inv.name, by: inv.by.name, ...network.ownShopHint(inv) } });
       return send(res, 200, { ok: true, type: inv.type, message: { supervisor: 'صرت مشرف منطقة', shop: 'ارتبط محلك', est: 'ارتبطت مؤسستك' }[inv.type] || 'تم الربط' });
     }
     const mt = String(body.path || '').match(/^\/([ij])\/([a-f0-9]{32})$/); if (!mt) return fail(res, 400, 'رابط غير صالح');
@@ -1065,6 +1066,19 @@ function staffTick() {
     }
   }
   actionsTick(sUsers, alertPinged);
+  supervisorTick(sUsers);
+}
+function supervisorTick(sUsers) {
+  const owners = sUsers.filter((u) => { const w = identityFor(String(u.email).toLowerCase()); return w && w.role === 'owner'; });
+  let changed = false;
+  for (const x of network.supervisorSteps()) {
+    const k = x.linked ? 'linked' : x.late ? 'late' : x.opened ? 'open' : null; if (!k) continue;
+    x.inv.pushed = x.inv.pushed || {}; if (x.inv.pushed[k]) continue;
+    x.inv.pushed[k] = now(); changed = true;
+    const title = { linked: 'ارتبط المشرف ✓', late: 'مشرف تأخر يومين', open: 'مشرف فتح رابطه' }[k];
+    for (const u of owners) ping(u.id, { title, body: [x.inv.name, x.where].filter(Boolean).join(' · '), data: { type: 'alerts' }, tag: `sup-${x.inv.id}` });
+  }
+  if (changed) store.save();
 }
 // «اليوم» تدفع للموظف بهدوء: إجراء جديد ← إشعار واحد (لا أكثر من مرة كل 10 دقائق إلا للحرج)، ورقم الأيقونة = مجموع ما ينتظره.
 // ما نُفّذ ينقص الرقم بصمت. لا واتساب ولا رسائل لأحد غير الموظف نفسه.
@@ -1527,7 +1541,7 @@ async function admin(req, res, url, body) {
     const out = { role, goal: { target: 10, done: doneHere, label: rabigh ? 'طلبات مكتملة في ' + rabigh.name : 'طلبات مكتملة' } };
     if (role === 'marketer') { const mk = marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl }); if (mk.started) out.post = { pending: mk.pending, late: mk.late, tops: mk.tops }; }
     const jc = Object.values(journeys.contacts()).filter(own).map((c) => ({ ...journeys.view(c), registered: !!(c.phone && Object.values(d.users).some((u) => !u.test && u.phone === c.phone)) })).filter((c) => !c.done && c.script).sort((a, b) => b.step - a.step || a.createdAt - b.createdAt);
-    if (role === 'area' || role === 'owner' || role === 'marketer') {
+    if (role === 'owner' || role === 'marketer') {
       // الفعل الآن: خطوة إرسال/ترشيح. ما ينتظر ردّ الشخص (تأكيد/ترشيح قيد الاعتماد) يذهب لقائمة «ينتظرون»
       const snz = (c) => (journeys.contacts()[c.id] || {}).snoozeUntil > now();
       const act = jc.filter((c) => c.current && c.current.kind !== 'confirm' && !(c.current.kind === 'nominate' && c.nominated) && !snz(c));
@@ -1756,6 +1770,22 @@ async function admin(req, res, url, body) {
   }
   if (p === '/backups' && m === 'GET') return send(res, 200, require('./lib/backup').status());
   if (p === '/finance' && m === 'GET') return send(res, 200, finance.report());
+  if (p === '/supervisors/money' && m === 'GET') {
+    const items = Object.entries(d.staff || {}).filter(([, x]) => x.role === 'area' && !x.test).map(([h, x]) => {
+      const t = partners.supervisorTotals(h.slice(0, 10));
+      const due = (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === h.slice(0, 10) && e.status === 'accrued').reduce((a, e) => a + e.share, 0);
+      return { id: h.slice(0, 10), name: x.name, phone: x.phone || null, orders: t.orders, total: t.total, paid: t.paid, due };
+    }).sort((a, b) => b.due - a.due || b.total - a.total);
+    return send(res, 200, { items });
+  }
+  mm = p.match(/^\/supervisors\/([a-f0-9]{10})\/settle$/);
+  if (mm && m === 'POST') {   // «حوّلتُ له»: تسجيل أن المبلغ حُوّل خارج التطبيق
+    let n = 0; let sum = 0;
+    for (const e of d.ledger || []) if (e.kind === 'supervisor' && e.staffId === mm[1] && e.status === 'accrued') { e.status = 'paid'; e.paidAt = now(); e.paidBy = req.admin && req.admin.name; n++; sum += e.share; }
+    if (!n) return fail(res, 404, 'لا مبلغ مستحق له');
+    audit('supervisorPaid', { staff: mm[1], sum, by: req.admin && req.admin.name }); store.save();
+    return send(res, 200, { ok: true, entries: n, sum });
+  }
   mm = p.match(/^\/payments\/([^/]+)\/receipt$/);
   if (mm && m === 'GET') {
     const y = (d.payments || []).find((x) => x.id === mm[1]); const f = y && y.receipt && path.join(dataDir('private'), path.basename(y.receipt));

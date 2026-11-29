@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'net/supervisor_money.dart';
 import '../api.dart';
 import 'ext.dart';
 
@@ -97,6 +98,7 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                   _kv('حصص المشرفين المتراكمة', x['sponsorAccrued']),
                   _kv('حصص المشرفين المجمّدة', x['sponsorHeld']),
                 ]))),
+                const SupervisorShares(),
                 const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('حوالات بانتظار تأكيدك', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
                 if ((x['pendingPayments'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا حوالات معلّقة', style: TextStyle(color: Colors.black54))),
                 for (final p in (x['pendingPayments'] as List).cast<Map<String, dynamic>>())

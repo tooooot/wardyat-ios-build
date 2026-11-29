@@ -36,7 +36,7 @@ class _AreasBannerState extends State<AreasBanner> {
     final best = d['best'] == null ? null : Map<String, dynamic>.from(d['best'] as Map);
     void open(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => load());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Progress(title: 'أحياء لها مشرف', done: d['covered'] as int, total: d['total'] as int, hint: best == null ? '' : '${best['name']} فيه ${best['reachable']} محلاً بلا مشرف'),
+      Progress(title: 'أحياء مقفلة', done: (d['closed'] ?? 0) as int, total: d['total'] as int, hint: best == null ? '' : '${best['name']} فيه ${best['reachable']} محلاً بلا مشرف'),
       if (best != null) TaskCard(key: const Key('areas_best'), icon: Icons.map_outlined, title: 'عيّن مشرف ${best['name']}', sub: 'اختر من أكبر محلاته وأرسل الدعوة', onTap: () => open(AreaScreen(id: '${best['id']}'))),
       InfoRow(key: const Key('areas_all'), icon: Icons.grid_view_outlined, title: 'كل المناطق', onTap: () => open(const AreasScreen())),
       const SizedBox(height: 10),
@@ -79,14 +79,14 @@ class _AreasState extends State<AreasScreen> {
           : RefreshIndicator(
               onRefresh: load,
               child: ListView(key: const Key('areas_list'), padding: const EdgeInsets.all(14), children: [
-                Progress(title: 'أحياء لها مشرف', done: d['covered'] as int, total: d['total'] as int),
+                Progress(title: 'أحياء مقفلة', done: (d['closed'] ?? 0) as int, total: d['total'] as int, hint: 'المقفل: له مشرف، وفيه محل بفني اتصل. لها مشرف: ${d['covered']}'),
                 for (final r in maps(d['items']))
                   InfoRow(
                     key: Key('area_${r['id']}'),
-                    icon: r['supervisor'] != null ? Icons.check_circle : Icons.location_on_outlined,
+                    icon: r['closed'] == true ? Icons.check_circle : r['supervisor'] != null ? Icons.badge_outlined : Icons.location_on_outlined,
                     title: '${r['name']}',
                     sub: r['supervisor'] != null
-                        ? 'المشرف: ${r['supervisor']}'
+                        ? '${r['closed'] == true ? 'مقفل ✓' : 'لم يُقفل'} · المشرف: ${r['supervisor']}'
                         : (r['invited'] as num) > 0
                             ? 'دعوة تنتظر القبول'
                             : (r['reachable'] as num) > 0 ? '${r['reachable']} محلاً بجوال · بلا مشرف' : 'لا محلات محفوظة بجوال',

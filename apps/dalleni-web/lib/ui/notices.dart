@@ -2,11 +2,13 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import 'net/common.dart';
+import 'net/network_admin.dart';
 import 'request_screen.dart';
 
 const _icons = {
   'offer': Icons.local_offer_outlined, 'bill': Icons.receipt_long_outlined, 'enroute': Icons.directions_car_outlined, 'pay': Icons.payments_outlined,
   'warranty': Icons.verified_outlined, 'work_ticket': Icons.report_outlined, 'dues': Icons.account_balance_wallet_outlined, 'shop_ticket': Icons.flag_outlined, 'pending_worker': Icons.person_add_alt,
+  'sup_late': Icons.hourglass_bottom, 'sup_open': Icons.mark_email_read_outlined, 'sup_linked': Icons.check_circle_outline,
 };
 const _customer = {'offer', 'bill', 'enroute', 'pay', 'warranty'};
 
@@ -73,6 +75,8 @@ class _NoticesState extends State<NoticesScreen> {
     // سطور العميل تفتح الطلب. غيرها تنفيذها في الصفحة التي جاء منها
     if (_customer.contains(i['kind']) && i['requestId'] != null) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestScreen(requestId: '${i['requestId']}'))).then((_) => load());
+    } else if ('${i['kind']}'.startsWith('sup_')) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NetworkAdminScreen())).then((_) => load());
     } else {
       Navigator.of(context).pop();
     }

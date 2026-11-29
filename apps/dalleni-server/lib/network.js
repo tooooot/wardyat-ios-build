@@ -129,6 +129,8 @@ function bind(token, user, claims, { identityFor, ua }) {
     d().staff = d().staff || {};
     if (!d().staff[key]) d().staff[key] = { name: inv.name, role: 'area', email, at: now(), districts: inv.district ? [inv.district] : [], phone: inv.phone, invitedBy: inv.by.id };
     inv.staffId = key.slice(0, 10); inv.email = email; inv.doneAt = now();
+    const own = Object.values(d().partners || {}).find((x) => x.phone === inv.phone);
+    if (own && (!own.userId || own.userId === user.id)) { own.userId = user.id; inv.partnerId = own.id; }
   }
   if (inv.type === 'est') {
     const e = ests()[inv.estId]; if (!e) return fail('conflict', 'المؤسسة غير موجودة');
@@ -167,6 +169,20 @@ function setup(token, body, normPhone) {
   const user = d().users[inv.userId]; if (!user) return fail('الحساب غير موجود');
   const lat = Number(body.lat); const lng = Number(body.lng);
   const hasPt = body.lat != null && body.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && lat >= 15 && lat <= 33 && lng >= 34 && lng <= 56;
+  if (inv.type === 'supervisor') {   // محل المشرف نفسه. لا يُسجَّل له supervisorId: حصة المشرف عن محلات يضيفها لا عن محله
+    if (inv.partnerId) return { go: next(inv) };
+    const picked = [...new Set((Array.isArray(body.crafts) ? body.crafts : []).map(String))].filter((c) => crafts().some((x) => x.id === c));
+    if (!picked.length) return fail('اختر تخصصاً واحداً على الأقل');
+    if (!hasPt) return fail('حدّد موقع المحل على الخريطة');
+    const sh = (inv.shopId && d().shops[inv.shopId]) || Object.values(d().shops).find((s) => s.phone === inv.phone) || { id: store.id('s'), createdAt: now(), name: inv.name };
+    Object.assign(sh, { phone: inv.phone, craft: picked[0], crafts: picked, lat, lng, status: 'responsible', userId: user.id, source: sh.source || 'signup', city: sh.city || 'manual' });
+    d().shops[sh.id] = sh;
+    let p = Object.values(d().partners || {}).find((x) => x.shopId === sh.id && (!x.userId || x.userId === user.id));
+    if (!p) p = partners.create({ name: sh.name || inv.name, phone: inv.phone, type: 'shop', shopId: sh.id, area: 'محل المشرف' });
+    p.consent = true; p.userId = user.id; if (!user.phone) user.phone = inv.phone;
+    inv.partnerId = p.id; store.save(); partners.placeWaiting();
+    return { go: next(inv) };
+  }
   if (inv.type === 'shop') {
     if (inv.doneAt) return { go: next(inv) };
     const picked = [...new Set((Array.isArray(body.crafts) ? body.crafts : []).map(String))].filter((c) => crafts().some((x) => x.id === c));
@@ -234,4 +250,18 @@ function whoAmI(user, identityFor) {
     supervisor: supId ? { id: supId, name: who.name, shopLink: `${cfg.baseUrl}/shop?s=${supId}` } : null, owner: !!(who && who.role === 'owner') };
 }
 
-module.exports = { renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+function ownShopHint(inv) {
+  const sh = inv.shopId && d().shops[inv.shopId];
+  return sh ? { shopName: sh.name, crafts: crafts().some((c) => c.id === sh.craft) ? [sh.craft] : [], lat: sh.lat, lng: sh.lng } : {};
+}
+// ق6: مسار دعوات المدير للمشرفين: فتح، ارتبط، تأخر يومين
+const LATE = 2 * 24 * 3600 * 1000;
+function supervisorSteps(at = now()) {
+  return Object.values(invites()).filter((x) => x.type === 'supervisor' && x.by.type === 'owner').map((x) => {
+    const where = x.districtName || '';
+    const late = !x.doneAt && (x.openedAt || x.sentAt) && at - (x.openedAt || x.sentAt) > LATE;
+    return { inv: x, where, late: !!late, opened: !!x.openedAt && !x.doneAt, linked: !!x.doneAt };
+  });
+}
+
+module.exports = { ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
