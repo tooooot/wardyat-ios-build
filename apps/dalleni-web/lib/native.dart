@@ -22,6 +22,8 @@ class Native {
   /// دخول Apple الأصلي داخل التطبيق (iOS): null = غير متاح فيُستعمل المتصفح
   static Future<Map<String, String>?> Function(String nonce) appleFn = n.nativeAppleSignIn;
   static Future<Map<String, String>?> Function() appInfoFn = n.nativeAppInfo;
+  /// يرفق ملفاً من التطبيق في واتساب. false = غير متاح
+  static Future<bool> Function(String asset, String text, String phone) shareFileFn = n.nativeShareFile;
   /// دخول Google الأصلي (أندرويد): null = غير متاح، {'cancelled':'1'} = ألغى، وإلا {id_token}
   static Future<Map<String, String>?> Function(String clientId, String nonce) googleFn = n.nativeGoogleSignIn;
   /// هل تتوفر نافذة دخول داخل التطبيق (iOS)

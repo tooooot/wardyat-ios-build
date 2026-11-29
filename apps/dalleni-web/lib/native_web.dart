@@ -109,6 +109,18 @@ Future<Map<String, String>?> nativeGoogleSignIn(String clientId, String nonce) a
   }
 }
 
+Future<bool> nativeShareFile(String asset, String text, String phone) async {
+  try {
+    await _ensureBridge();
+    final r = _n?.callMethodVarArgs<JSAny?>('shareFile'.toJS, [asset.toJS, text.toJS, phone.toJS]);
+    if (r == null) return false;
+    final o = await (r as JSPromise<JSAny?>).toDart;
+    return o.isA<JSBoolean>() && (o as JSBoolean).toDart;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<Map<String, String>?> nativeAppInfo() async {
   try {
     await _ensureBridge();

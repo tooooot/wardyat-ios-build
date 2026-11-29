@@ -31,7 +31,13 @@ function log(kind, inv, extra = {}) {
   if (same) { same.count++; same.at = e.at; if (e.ua) same.ua = e.ua; store.save(); return same; }
   L.push(e); if (L.length > 500) L.splice(0, L.length - 500); store.save(); return e;
 }
-const openErrors = () => linklog().filter((x) => !x.resolved && x.level === 'error');
+// يبدأ حين يتعثر من فتح الرابط، وينتهي: بارتباط صاحبه، أو برابط جديد، أو بإزالتك له، أو تلقائياً بعد 7 أيام أو بانتهاء الدعوة
+const ERROR_DAYS = 7;
+const openErrors = () => linklog().filter((x) => {
+  if (x.resolved || x.level !== 'error' || now() - x.at > ERROR_DAYS * 24 * 3600 * 1000) return false;
+  const inv = x.inviteId && invites()[x.inviteId];
+  return !inv || (!inv.doneAt && !(inv.expiresAt < now()));
+});
 function resolve(id) { const e = linklog().find((x) => x.id === id); if (!e) return false; e.resolved = true; e.resolvedAt = now(); store.save(); return true; }
 
 const KIND_AR = { bad_token: 'رابط غير صالح', expired: 'رابط منتهٍ', used: 'رابط استُخدم بحساب آخر', login: 'فشل تسجيل الدخول', email: 'بريد غير موثّق',
@@ -125,7 +131,8 @@ function bind(token, user, claims, { identityFor, ua }) {
     const email = String(claims.email || '').toLowerCase(); const verified = claims.email_verified === true || claims.email_verified === 'true';
     if (!email || !verified) return fail('email', 'يلزم حساب ببريد موثّق');
     const key = sha('email:' + email); const who = identityFor(email);
-    if (who && !(inv.boundAt && inv.userId === user.id)) return fail('conflict', 'هذا الرابط لشخص آخر، وأنت داخل بحساب في فريق معلم. أرسله لصاحبه ولا تفتحه من جوالك.');
+    // عضو في الفريق فتح رابط غيره: نُعلمه ولا نسجّلها مشكلة في الدعوة
+    if (who && !(inv.boundAt && inv.userId === user.id)) return { error: 'هذا الرابط لشخص آخر، وأنت داخل بحساب في فريق معلم. أرسله لصاحبه ولا تفتحه من جوالك.' };
     d().staff = d().staff || {};
     if (!d().staff[key]) d().staff[key] = { name: inv.name, role: 'area', email, at: now(), districts: inv.district ? [inv.district] : [], phone: inv.phone, invitedBy: inv.by.id };
     inv.staffId = key.slice(0, 10); inv.email = email; inv.doneAt = now();

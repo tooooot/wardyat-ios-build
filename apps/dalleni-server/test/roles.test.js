@@ -96,3 +96,14 @@ test('آيبان استلام العمولة: يُرفض الخاطئ، ويظه
   assert.equal(ok.s, 200); assert.equal(ok.j.payTo.iban, 'SA0380000000608010167519');
   assert.equal((await admin('GET', '/api/admin/finance')).j.payTo.name, 'معلم');
 });
+
+test('خطأ الربط: عضو الفريق لا يُسجَّل خطأً، والخطأ يزول بعد 7 أيام أو بالارتباط', async () => {
+  const before = network.openErrors().length;
+  const x = Object.values(network.invites()).find((v) => v.phone === '966555123222');
+  assert.equal((await app('tok-boss2', 'POST', '/api/link/bind', { path: `/l/${x.token}` })).s, 409);
+  assert.equal(network.openErrors().length, before);
+  const L = network.linklog(); L.push({ id: 'old1', at: Date.now() - 8 * 86400000, level: 'error', kind: 'setup', resolved: false, count: 1 });
+  L.push({ id: 'new1', at: Date.now(), level: 'error', kind: 'setup', inviteId: x.id, resolved: false, count: 1 });
+  assert.ok(!network.openErrors().some((e) => e.id === 'old1')); assert.ok(network.openErrors().some((e) => e.id === 'new1'));
+  x.doneAt = Date.now(); assert.ok(!network.openErrors().some((e) => e.id === 'new1'));
+});

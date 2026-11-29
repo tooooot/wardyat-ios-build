@@ -4,6 +4,7 @@ import '../../api.dart';
 import '../../main.dart' show navy;
 import '../../native.dart';
 import '../ext.dart';
+import '../send_invite.dart';
 import 'common.dart';
 import '../staff_home.dart' show staffNavBar;
 
@@ -45,7 +46,7 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
     final added = maps(j['added']);
     if (added.isEmpty) return toast(context, '${maps(j['failed']).firstOrNull?['error'] ?? 'تعذّرت الإضافة'}');
     final inv = added.first;
-    await safeOpen(context, '${inv['wa']}', error: 'تعذّر فتح واتساب على جوالك');
+    await sendInvite(context, '${inv['wa']}');
     if (!mounted) return;
     await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
     if (mounted) Navigator.pop(context);

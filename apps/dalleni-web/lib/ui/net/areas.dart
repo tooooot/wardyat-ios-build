@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../ext.dart';
+import '../send_invite.dart';
 import 'common.dart';
 import 'add_supervisor.dart';
 import '../staff_home.dart' show staffNavBar;
@@ -137,7 +138,7 @@ class _AreaState extends State<AreaScreen> {
       if (j == null || !mounted) return;
       inv = Map<String, dynamic>.from(j['invite'] as Map);
     }
-    await safeOpen(context, '${inv['wa']}', error: 'تعذّر فتح واتساب على جوالك');
+    await sendInvite(context, '${inv['wa']}');
     if (!mounted) return;
     await call(context, () => Api.post('/api/admin/invites/${inv!['id']}/sent', {}));
     if (mounted) await load();

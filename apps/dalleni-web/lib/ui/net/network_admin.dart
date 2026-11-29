@@ -5,6 +5,7 @@ import '../ext.dart';
 import 'add_people.dart';
 import 'areas.dart';
 import 'add_supervisor.dart';
+import '../send_invite.dart';
 import 'common.dart';
 import '../staff_home.dart' show staffNavBar;
 
@@ -34,7 +35,7 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
   }
 
   Future<void> _remind(Map<String, dynamic> i) async {
-    await safeOpen(context, '${i['wa']}', error: 'تعذّر فتح واتساب على جوالك');
+    await sendInvite(context, '${i['wa']}');
     if (!mounted) return;
     await call(context, () => Api.post('/api/admin/invites/${i['id']}/sent', {}));
     if (mounted) await load();

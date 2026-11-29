@@ -67,7 +67,7 @@ function compute(opt = {}) {
     add({ key: 'pending-workers', sev: oldest > 12 ? 'warn' : 'info', title: `${pend.length} ${pend.length === 1 ? 'فني' : 'فنيين'} بانتظار التوثيق`, detail: `أقدمهم منذ ${Math.round(oldest)} ساعة. راجعهم من تبويب الفنيين`, kind: 'pending' });
   }
   const net = require('./network');
-  for (const e of net.openErrors()) add({ key: `link:${e.id}`, sev: 'warn', title: `خطأ ربط: ${net.TYPE_AR[e.type] || 'رابط'} ${e.name || ''}`, detail: `${net.KIND_AR[e.kind] || e.kind}: ${e.message}`, kind: 'link' });
+  for (const e of net.openErrors()) add({ key: `link:${e.id}`, sev: 'warn', title: `خطأ ربط: ${net.TYPE_AR[e.type] || 'رابط'} ${e.name || ''}`, detail: `${net.KIND_AR[e.kind] || e.kind}: ${e.message} · يزول حين يرتبط من رابطه، أو بعد 7 أيام`, kind: 'link' });
   for (const s of Object.values(d.shops || {})) {
     if (s.status === 'pending' && !s.test) add({ key: `shopreg:${s.id}`, sev: 'warn', title: `محل «${s.name}» سجّل وينتظر اعتمادك (${craftName(s.craft)})`, detail: 'من «المحلات والشركاء» اضغط «اعتمد المحل»', kind: 'shopreg' });
     if (s.status === 'registered' && s.registeredAt && now - s.registeredAt < 72 * 3600e3 && !s.test) add({ key: `shopreg:${s.id}`, sev: 'warn', title: `محل «${s.name}» قبل الدعوة وسجّل (${craftName(s.craft)})`, detail: 'عيّنه مشرفاً من غرفة التوسع ليصله الطلب فوراً', kind: 'shopreg' });

@@ -8,6 +8,7 @@ import 'package:fanni/ui/link_bind.dart';
 import 'package:fanni/ui/net/add_people.dart';
 import 'package:fanni/ui/net/setup.dart';
 import 'package:fanni/ui/net/shop_home.dart';
+import 'package:fanni/ui/send_invite.dart';
 import 'package:fanni/ui/net/pay_to.dart';
 import 'package:fanni/ui/net/supervisor_money.dart';
 import 'package:fanni/ui/net/add_supervisor.dart';
@@ -453,5 +454,22 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('SA03 8000'), findsOneWidget);
     expect(find.byKey(const Key('copy_iban')), findsOneWidget);
+  });
+
+  testWidgets('الدعوة: المقطع يُرفق ملفاً ويُحذف رابطه من النص، وإن تعذّر يفتح واتساب بالرابط', (t) async {
+    await setupApp(t, user: me());
+    final wa = 'https://wa.me/966555000111?text=${Uri.encodeComponent('السلام عليكم\nمقطع قصير:\nhttps://moallem.wardyat.net/v/shop.mp4\n\nثم اضغط رابطك:\nhttps://moallem.wardyat.net/l/abc')}';
+    final v = inviteVideo(wa)!;
+    expect(v.asset, 'v/shop.mp4'); expect(v.phone, '966555000111');
+    expect(v.text, isNot(contains('shop.mp4'))); expect(v.text, contains('/l/abc'));
+    final shared = <String>[];
+    Native.shareFileFn = (a, txt, p) async { shared.add('$a|$p'); return true; };
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(home: Builder(builder: (c) { ctx = c; return const SizedBox(); })));
+    await sendInvite(ctx, wa);
+    expect(shared, ['v/shop.mp4|966555000111']); expect(launched, isEmpty);
+    Native.shareFileFn = (a, txt, p) async => false;
+    await sendInvite(ctx, wa);
+    expect(launched.single, startsWith('https://wa.me/966555000111'));
   });
 }

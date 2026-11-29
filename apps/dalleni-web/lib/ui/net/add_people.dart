@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../native.dart';
 import '../ext.dart';
+import '../send_invite.dart';
 import 'common.dart';
 
 class AddPeopleScreen extends StatefulWidget {
@@ -109,7 +110,7 @@ class _AddPeopleState extends State<AddPeopleScreen> {
   }
 
   Future<void> _send(Map<String, dynamic> i) async {
-    await safeOpen(context, i['wa'].toString(), error: 'تعذّر فتح واتساب على جوالك');
+    await sendInvite(context, i['wa'].toString());
     if (!mounted) return;
     await call(context, () => Api.post(widget.sentPath(i['id'].toString()), {}));
     if (mounted) await _load();

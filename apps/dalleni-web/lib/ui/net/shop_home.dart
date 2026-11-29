@@ -9,6 +9,7 @@ import '../notices.dart';
 import 'add_people.dart';
 import 'add_customers.dart';
 import 'areas.dart';
+import '../send_invite.dart';
 import 'common.dart';
 import 'shop_more.dart';
 import '../tickets_admin.dart';
@@ -286,7 +287,7 @@ class ShopWorkerScreen extends StatelessWidget {
           final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EditWorkerScreen(token: token, worker: worker)));
           if (ok == true && context.mounted) Navigator.pop(context);
         }),
-        if (worker['claimed'] != true && worker['share'] != null) GuideButton('أرسل له الدعوة بالواتساب', color: const Color(0xFF25D366), onPressed: () => safeOpen(context, '${worker['share']}')),
+        if (worker['claimed'] != true && worker['share'] != null) GuideButton('أرسل له الدعوة بالواتساب', color: const Color(0xFF25D366), onPressed: () => sendInvite(context, '${worker['share']}')),
         TextButton(onPressed: () => _act(context, paused ? 'resume' : 'pause', paused ? 'عاد للعمل' : 'أوقفته مؤقتاً'), child: Text(paused ? 'أعده للعمل' : 'أوقفه مؤقتاً')),
         TextButton(onPressed: () => _act(context, 'remove', 'أُزيل من فريقك'), child: const Text('أزله من فريقي', style: TextStyle(color: guideRed))),
       ]),
