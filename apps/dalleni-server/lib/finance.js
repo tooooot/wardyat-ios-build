@@ -24,6 +24,24 @@ function recordPayment(w, { amount, ref }, receipt) {
   payments().push(p); store.save(); return { ok: true, payment: p };
 }
 const pendingOf = (workerId) => r2(payments().filter((p) => p.workerId === workerId && p.status === 'pending').reduce((a, p) => a + p.amount, 0));
+// حساب استلام العمولة: يكتبه المالك ويراه الفني عند «سدّدت». يُتحقق من الآيبان السعودي (SA و22 رقماً ومعامل 97)
+function ibanOk(iban) {
+  if (!/^SA\d{22}$/.test(iban)) return false;
+  let rem = 0;
+  for (const ch of iban.slice(4) + '2810' + iban.slice(2, 4)) rem = (rem * 10 + Number(ch)) % 97;   // S=28 و A=10
+  return rem === 1;
+}
+const payTo = () => (d().settings && d().settings.payTo) || null;
+function setPayTo({ name, bank, iban }) {
+  const clean = String(iban || '').replace(/[\s-]/g, '').toUpperCase().replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));
+  d().settings = d().settings || {};
+  if (!clean && !String(name || '').trim()) { delete d().settings.payTo; store.save(); return { ok: true, payTo: null }; }
+  const nm = String(name || '').trim().slice(0, 60);
+  if (!nm) return { ok: false, error: 'اكتب اسم صاحب الحساب' };
+  if (!ibanOk(clean)) return { ok: false, error: 'الآيبان غير صحيح. راجعه: SA ثم 22 رقماً' };
+  d().settings.payTo = { name: nm, bank: String(bank || '').trim().slice(0, 40), iban: clean };
+  store.save(); return { ok: true, payTo: d().settings.payTo };
+}
 // تأكيد الإدارة: تُسدَّد القيود الأقدم أولاً بقدر المبلغ
 function confirmPayment(id, by) {
   const p = payments().find((x) => x.id === id); if (!p || p.status !== 'pending') return { ok: false, error: 'غير موجود أو محسوم' };
@@ -51,4 +69,4 @@ function report() {
   return { orders: cs.length, collectedFromWorkers: sum((c) => c.status === 'paid'), dueFromWorkers: sum((c) => c.status === 'due'), platformShare: r2(cs.reduce((a, c) => a + (c.platform != null ? c.platform : c.amount), 0)), sponsorAccrued: lsum('accrued'), sponsorHeld: lsum('held'), sponsorPaid: lsum('paid'),
     debtors: Object.values(byWorker).sort((a, b) => b.due - a.due).slice(0, 50), pendingPayments: payments().filter((p) => p.status === 'pending').map((p) => ({ ...p, worker: (d().workers[p.workerId] || {}).name || '' })) };
 }
-module.exports = { pendingOf, workerStatement, recordPayment, confirmPayment, rejectPayment, partnerStatement, report };
+module.exports = { payTo, setPayTo, ibanOk, pendingOf, workerStatement, recordPayment, confirmPayment, rejectPayment, partnerStatement, report };

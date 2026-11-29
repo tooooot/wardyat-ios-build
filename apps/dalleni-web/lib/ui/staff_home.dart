@@ -46,7 +46,7 @@ const _tabsByRole = <String, List<String>>{
   'finance': ['today', 'work'],
 };
 /// تبويب «الأشخاص» يجمع الفنيين والمسجلين والعملاء في مكان واحد بدل ثلاثة تبويبات؛ المسجلون للمالك فقط
-List<String> _segsFor(String role) => const ['workers', 'customers'];
+List<String> _segsFor(String role) => role == 'owner' ? const ['workers', 'people', 'customers'] : const ['workers', 'customers'];
 
 const _segLabel = {'workers': 'الفنيون', 'people': 'المسجلون', 'customers': 'العملاء'};
 

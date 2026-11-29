@@ -8,6 +8,7 @@ import 'package:fanni/ui/link_bind.dart';
 import 'package:fanni/ui/net/add_people.dart';
 import 'package:fanni/ui/net/setup.dart';
 import 'package:fanni/ui/net/shop_home.dart';
+import 'package:fanni/ui/net/pay_to.dart';
 import 'package:fanni/ui/net/supervisor_money.dart';
 import 'package:fanni/ui/net/add_supervisor.dart';
 import 'package:fanni/ui/net/shop_more.dart';
@@ -433,5 +434,24 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('المنتزهات · محل'), findsNothing);
     expect(find.textContaining('المنتزهات'), findsWidgets);
+  });
+
+  testWidgets('آيبان العمولة: المالك يضيفه، والفني يراه وينسخه', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('POST', '/api/admin/finance/payto', {'ok': true});
+    var saved = 0;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: PayToAdmin(payTo: null, onSaved: () async => saved++))));
+    await t.tap(find.byKey(const Key('payto_edit')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('payto_name')), 'معلم');
+    await t.enterText(find.byKey(const Key('payto_iban')), 'SA0380000000608010167519');
+    await t.tap(find.byKey(const Key('payto_save')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/finance/payto').single.$3['iban'], 'SA0380000000608010167519');
+    expect(saved, 1);
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: PayToCard(payTo: {'name': 'معلم', 'bank': 'الراجحي', 'iban': 'SA0380000000608010167519'}))));
+    await t.pumpAndSettle();
+    expect(find.textContaining('SA03 8000'), findsOneWidget);
+    expect(find.byKey(const Key('copy_iban')), findsOneWidget);
   });
 }

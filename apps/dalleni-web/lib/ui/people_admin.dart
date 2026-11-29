@@ -39,6 +39,28 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
 
   void _msg(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
+  Future<void> _delete(Map<String, dynamic> u, String name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('حذف حساب $name؟'),
+        content: const Text('يُمسح اسمه وجواله وملفه ولا يمكن استرجاعها. تبقى السجلات المالية بلا اسم.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
+          FilledButton(key: const Key('delete_yes'), style: FilledButton.styleFrom(minimumSize: const Size(96, 44), backgroundColor: const Color(0xFFC62828), foregroundColor: Colors.white), onPressed: () => Navigator.pop(ctx, true), child: const Text('احذفه')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await Api.post('/api/admin/users/${u['id']}/delete', {'confirm': true});
+      _msg('حُذف الحساب');
+      await load();
+    } on ApiError catch (e) {
+      _msg(e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = items;
@@ -46,7 +68,7 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(key: const Key('people_view'), padding: const EdgeInsets.all(12), children: [
-        const Padding(padding: EdgeInsets.fromLTRB(4, 4, 4, 10), child: Text('المسجلون في التطبيق. المشرف يُعيَّن من «المشرفون والمحلات».', style: TextStyle(color: Colors.black54))),
+        const Padding(padding: EdgeInsets.fromLTRB(4, 4, 4, 10), child: Text('كل من سجّل في التطبيق. افتح الاسم لتحذف حسابه.', style: TextStyle(color: Colors.black54))),
         for (final u in l) _card(u),
         if (l.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Center(child: Text('لا مسجلين بعد'))),
       ]),
@@ -77,6 +99,10 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
             SizedBox(height: 48, child: FilledButton.icon(onPressed: () => openShopPanel(context, sup['panel'], name), icon: const Icon(Icons.storefront_outlined), label: const Text('افتح لوحته'))),
             const SizedBox(height: 8),
             SizedBox(height: 48, child: OutlinedButton.icon(onPressed: () { Clipboard.setData(ClipboardData(text: '${sup['panel']}')); _msg('نُسخ الرابط'); }, icon: const Icon(Icons.copy), label: const Text('انسخ رابط لوحته'))),
+          ],
+          if (u['staffRole'] == null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(key: Key('delete_${u['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFC62828), side: const BorderSide(color: Color(0xFFC62828))), onPressed: () => _delete(u, name), icon: const Icon(Icons.delete_outline), label: const Text('احذف الحساب')),
           ],
         ],
       ),

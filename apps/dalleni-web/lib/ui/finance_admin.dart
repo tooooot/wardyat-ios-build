@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'net/supervisor_money.dart';
+import 'net/pay_to.dart';
+import '../main.dart' show session;
 import '../api.dart';
 import 'ext.dart';
 
@@ -98,6 +100,7 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                   _kv('حصص المشرفين المتراكمة', x['sponsorAccrued']),
                   _kv('حصص المشرفين المجمّدة', x['sponsorHeld']),
                 ]))),
+                if (session.isOwner) PayToAdmin(payTo: x['payTo'] as Map?, onSaved: load),
                 const SupervisorShares(),
                 const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('حوالات بانتظار تأكيدك', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
                 if ((x['pendingPayments'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا حوالات معلّقة', style: TextStyle(color: Colors.black54))),
@@ -118,7 +121,7 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                     Text('${c['name']} · ${c['due']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
                     Text('${c['count']} طلب', style: const TextStyle(color: Colors.black54)),
                     Wrap(spacing: 8, children: [
-                      if (c['phone'] != null) OutlinedButton(onPressed: () => openExternal('https://wa.me/${c['phone']}?text=${Uri.encodeComponent('السلام عليكم، عليكم عمولة معلم ${c['due']} ريال عن ${c['count']} طلب. حوّلوها من التطبيق (حسابي ← العمولة) وأرسلوا لنا الإيصال. شكراً لكم')}'), child: const Text('تذكير يدوي')),
+                      if (c['phone'] != null) OutlinedButton(onPressed: () => openExternal('https://wa.me/${c['phone']}?text=${Uri.encodeComponent('السلام عليكم، عليكم عمولة معلم ${c['due']} ريال عن ${c['count']} طلب. ادفعوها لنا، ثم من التطبيق: الأرباح ← سدّدت وارفعوا الإيصال. شكراً لكم')}'), child: const Text('تذكير يدوي')),
                       FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _post('/api/admin/commissions/${c['workerId']}/settle', 'تسوية ${c['due']} ريال على «${c['name']}» كمستلمة؟ لا تسوِّ إلا ما وصلك فعلاً.'), child: const Text('سوِّ ما وصل')),
                     ]),
                   ]))),

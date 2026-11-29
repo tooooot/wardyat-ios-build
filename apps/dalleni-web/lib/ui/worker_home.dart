@@ -11,6 +11,7 @@ import 'chat.dart';
 import 'notices.dart';
 import 'menus.dart';
 import 'services.dart';
+import 'net/pay_to.dart';
 import 'net/common.dart' show PersonCard;
 import 'worker_menu.dart';
 import 'account.dart';
@@ -271,6 +272,8 @@ class _EarningsTabState extends State<_EarningsTab> {
       builder: (ctx) => AlertDialog(
         title: const Text('تسجيل سداد المستحقات'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
+          PayToCard(payTo: stmt['payTo'] as Map?),
+          const SizedBox(height: 8),
           const Text('حوّل المبلغ للإدارة ثم ارفع صورة الإيصال، أو اكتب رقم الحوالة.', style: TextStyle(fontSize: 13)),
           TextField(key: const Key('pay_amount'), controller: amt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ريال)')),
           const SizedBox(height: 8),

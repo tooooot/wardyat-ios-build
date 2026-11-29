@@ -1274,7 +1274,7 @@ async function worker(req, res, url, body, user) {
     const name = `${w.id}-g${Date.now().toString(36)}.${im.ext}`; fs.writeFileSync(path.join(dataDir('photos'), name), im.buf);
     w.gallery.push(`/photos/${name}`); store.save(); return send(res, 200, { worker: workerSelf(w) });
   }
-  if (p === '/api/worker/statement' && m === 'GET') return send(res, 200, finance.workerStatement(w));
+  if (p === '/api/worker/statement' && m === 'GET') return send(res, 200, { ...finance.workerStatement(w), payTo: finance.payTo() });
   if (p === '/api/worker/payments' && m === 'POST') {
     let file = null; let im = null;
     if (body.image) { im = imgData(body.image, 1500 * 1024); if (!im) return fail(res, 400, 'صورة غير صالحة'); if (im.big) return fail(res, 413, 'الصورة كبيرة، صغّرها'); file = `${w.id}-pay-${Date.now().toString(36)}.${im.ext}`; }
@@ -1522,6 +1522,17 @@ async function admin(req, res, url, body) {
       return { id: u.id, name: u.name || '', phone: u.phone || null, appRole: u.role || 'customer', email: em || null, canPromote: !!em && !who, staffRole: who ? ROLE_AR[who.role] : null, createdAt: u.createdAt || 0, supervisor: supOf(u), journey: j ? { role: j.role, roleName: journeys.ROLE_NAMES[j.role], step: j.step } : null };
     }).sort((a, b) => b.createdAt - a.createdAt);
     return send(res, 200, { items, roles: STAFF_ROLES.filter((r) => r !== 'area').map((r) => ({ role: r, name: ROLE_AR[r] })) });
+  }
+  mm = p.match(/^\/users\/([^/]+)\/delete$/);
+  if (mm && m === 'POST') {   // المالك يحذف حساباً: يُمسح ما يعرّف به وتبقى السجلات المالية مجهولة. لا رجعة
+    if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
+    if (body.confirm !== true) return fail(res, 400, 'أكّد الحذف');
+    const u = d.users[mm[1]]; if (!u) return fail(res, 404, 'الحساب غير موجود');
+    const em = u.emailVerified ? String(u.email || '').toLowerCase() : '';
+    if (em && identityFor(em)) return fail(res, 409, 'هذا الحساب في الفريق. احذفه من «الفريق والأدوار» أولاً');
+    const bl = account.blockers(u); if (bl.length) return fail(res, 409, bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه').replace(/أنهِ[^.]*|سدّدها أولاً/g, '').trim());
+    account.remove(u); audit('userDeleted', { by: req.admin.name }); store.save();
+    return send(res, 200, { ok: true });
   }
   // ترقية مسجَّل إلى مشرف حيّ لحرفة: يُنشأ له «محل» يدوي بجواله في الحي ثم يُعتمد بخطوة واحدة (شريك + خانة + لوحة)
   mm = p.match(/^\/users\/([^/]+)\/supervisor$/);
@@ -1785,14 +1796,12 @@ async function admin(req, res, url, body) {
     return send(res, 200, { ok: true, idStatus: x.idStatus });
   }
   if (p === '/backups' && m === 'GET') return send(res, 200, require('./lib/backup').status());
-  if (p === '/finance' && m === 'GET') return send(res, 200, finance.report());
-  if (p === '/supervisors/money' && m === 'GET') {
-    const items = Object.entries(d.staff || {}).filter(([, x]) => x.role === 'area' && !x.test).map(([h, x]) => {
-      const t = partners.supervisorTotals(h.slice(0, 10));
-      const due = (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === h.slice(0, 10) && e.status === 'accrued').reduce((a, e) => a + e.share, 0);
-      return { id: h.slice(0, 10), name: x.name, phone: x.phone || null, orders: t.orders, total: t.total, paid: t.paid, due };
-    }).sort((a, b) => b.due - a.due || b.total - a.total);
-    return send(res, 200, { items });
+  if (p === '/finance' && m === 'GET') return send(res, 200, { ...finance.report(), payTo: finance.payTo() });
+  if (p === '/finance/payto' && m === 'POST') {
+    if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
+    const r = finance.setPayTo(body); if (!r.ok) return fail(res, 400, r.error);
+    audit('payTo', { by: req.admin.name, set: !!r.payTo }); store.save();
+    return send(res, 200, r);
   }
   mm = p.match(/^\/supervisors\/([a-f0-9]{10})\/settle$/);
   if (mm && m === 'POST') {   // «حوّلتُ له»: تسجيل أن المبلغ حُوّل خارج التطبيق

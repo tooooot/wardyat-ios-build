@@ -76,3 +76,23 @@ test('رابط المشرف يفتحه عضو في الفريق: رسالة تق
   assert.equal(finance.recordPayment({ id: 'w9' }, { amount: 10, ref: 'abc123' }).ok, true);
   assert.equal(finance.pendingOf('w9'), 10); assert.equal(finance.pendingOf('nobody'), 0);
 });
+
+test('المالك يحذف حساباً: لا يحذف عضواً في الفريق، ولا من عليه مستحقات، ويفك ربط محله', async () => {
+  const d = store.data();
+  const u = user('gone1', 'gone@example.com', 'tok-gone'); d.partners.pgone = { id: 'pgone', userId: 'gone1', status: 'active', shopId: null, token: 'z'.repeat(32) };
+  assert.equal((await admin('POST', `/api/admin/users/${u.id}/delete`, {})).s, 400);
+  assert.equal((await admin('POST', '/api/admin/users/boss/delete', { confirm: true })).s, 409);
+  d.workers.wg = { id: 'wg', userId: 'gone1', name: 'x' }; d.commissions = (d.commissions || []).concat([{ id: 'cg', workerId: 'wg', amount: 10, status: 'due' }]);
+  const blocked = await admin('POST', `/api/admin/users/${u.id}/delete`, { confirm: true });
+  assert.equal(blocked.s, 409); assert.match(blocked.j.error, /عليه مستحقات/);
+  d.commissions.find((c) => c.id === 'cg').status = 'paid';
+  assert.equal((await admin('POST', `/api/admin/users/${u.id}/delete`, { confirm: true })).s, 200);
+  assert.equal(d.users.gone1, undefined); assert.equal(d.workers.wg, undefined); assert.equal(d.partners.pgone.userId, undefined); assert.equal(d.sessions['tok-gone'], undefined);
+});
+
+test('آيبان استلام العمولة: يُرفض الخاطئ، ويظهر الصحيح للمالية', async () => {
+  assert.equal((await admin('POST', '/api/admin/finance/payto', { name: 'معلم', iban: 'SA0000000000000000000000' })).s, 400);
+  const ok = await admin('POST', '/api/admin/finance/payto', { name: 'معلم', bank: 'الراجحي', iban: 'SA03 8000 0000 6080 1016 7519' });
+  assert.equal(ok.s, 200); assert.equal(ok.j.payTo.iban, 'SA0380000000608010167519');
+  assert.equal((await admin('GET', '/api/admin/finance')).j.payTo.name, 'معلم');
+});
