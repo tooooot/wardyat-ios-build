@@ -7,6 +7,7 @@ const tickets = require('./tickets');
 const journeys = require('./journeys');
 const marketing = require('./marketing');
 const cfg = require('./config');
+const shoprule = require('./shoprule');
 
 const REQ_KINDS = ['stuck', 'recruit', 'noaccept', 'idle', 'late', 'lost'];
 
@@ -41,7 +42,9 @@ function compute(admin, { inScope, userInScope }) {
     card('identities', 'badge', 'هويات تنتظر مراجعتك', ids.length, 'identities', 'warn', ids.map((x) => x.name));
     // كل فني ينتظر التوثيق: من صفحة التسجيل أو من داخل التطبيق (تحويل عميل إلى فني). لا يُعدّ الموقوف ولا من أزاله محله ولا حسابات الاختبار
     const pend = Object.values(d.workers).filter((w) => !w.verified && (w.source === 'join' || w.claimed) && !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt);
-    card('workers', 'engineering', 'فنيون ينتظرون التوثيق', pend.length, 'workers', 'warn', pend.map((w) => w.name));
+    const ready = pend.filter((w) => shoprule.shopOk(w)); const noShop = pend.filter((w) => !shoprule.shopOk(w));
+    card('workers', 'engineering', 'فنيون ينتظرون التوثيق', ready.length, 'workers', 'warn', ready.map((w) => w.name));
+    card('noshop', 'storefront', 'فنيون ينتظرون محلاً يقبلهم', noShop.length, 'workers', 'info', noShop.map((w) => w.name));
     const veh = al.filter((a) => a.kind === 'vehicle');
     card('vehicles', 'directions_car', 'سيارات تنتظر الاعتماد', veh.length, 'vehicles', 'info', veh.map((a) => a.title));
     const shops = al.filter((a) => a.kind === 'shopreg');

@@ -87,7 +87,7 @@ function joinPage({ crafts, partner }) {
 <label>جنسيتك</label><select name="nationality"><option value="">—</option>${mediation.NATIONS.map((n) => `<option>${n}</option>`).join('')}</select>
 <label>اسم شيخ/كبير جاليتك في منطقتك (اختياري)</label><input name="elderName" maxlength="60"><label>جواله (05xxxxxxxx)</label><input name="elderPhone" inputmode="tel" maxlength="14">
 <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:12px"><input type="checkbox" name="mc" style="width:auto;margin-top:5px"><span>أوافق أن يتواصل معلم مع كفيلي وكبير جاليتي عند أي شكوى عليّ، ويُطلعهم على موضوعها دون بيانات العميل.</span></label></div>
-${partner ? '' : '<div class="card"><b>الكفيل (مطلوب)</b><p class="muted">كل فني يحتاج كفيلاً (محلاً معتمداً) يتحمل مسؤولية عمله. أدخل بياناته.</p><label>اسم الكفيل</label><input name="sponsorName" required maxlength="60"><label>جوال الكفيل (05xxxxxxxx)</label><input name="sponsorPhone" required inputmode="tel" maxlength="14"></div>'}
+${partner ? '' : '<div class="card"><b>المحل الذي تتبعه (مطلوب)</b><p class="muted">لا يعمل فني بلا محل: لا تظهر للعملاء ولا تصلك طلبات حتى يقبلك المحل.</p><label>اسم المحل</label><input name="sponsorName" required maxlength="60"><label>جوال المحل (05xxxxxxxx)</label><input name="sponsorPhone" required inputmode="tel" maxlength="14"></div>'}
 <div id="shopbox" class="card" style="display:none;background:#fff8e1;border:1px solid #ffd13c"></div>
 <label>موقعك (اضغط على الخريطة لتحديد مكان عملك)</label>
 <div id="map" style="height:240px;border-radius:12px"></div>

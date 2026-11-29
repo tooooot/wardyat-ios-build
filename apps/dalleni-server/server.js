@@ -26,6 +26,7 @@ const learn = require('./lib/learn');
 const investors = require('./lib/investors');
 const merchants = require('./lib/merchants');
 const shopSignup = require('./lib/shopsignup');
+const shoprule = require('./lib/shoprule');
 const shopSignupHits = {};
 const districts = require('./lib/districts');
 const ads = require('./lib/ads');
@@ -480,7 +481,7 @@ async function api(req, res, url) {
     if (m === 'POST' && pm[3]) {
       const w = db().workers[pm[3]]; if (!w) return fail(res, 404, 'العامل غير موجود');
       if (pm[4] === 'approve') { const r = partners.approve(pt, w); return r.ok ? send(res, 200, { ok: true }) : fail(res, 400, r.error); }
-      if (w.partnerId === pt.id && !w.verified) { w.partnerId = null; store.save(); return send(res, 200, { ok: true }); }
+      if (w.partnerId === pt.id && !w.verified) { w.partnerId = null; delete w.autoPlaced; w.rejectedBy = [...new Set([...(w.rejectedBy || []), pt.id])]; store.save(); return send(res, 200, { ok: true }); }
       return fail(res, 400, 'لا يمكن رفض عامل موثّق');
     }
   }
@@ -832,7 +833,7 @@ async function api(req, res, url) {
       const w = db().workers[r.assignedWorkerId];
       if (w) {
         w.rating = ((w.rating || 0) * (w.ratingCount || 0) + wr) / ((w.ratingCount || 0) + 1); w.ratingCount = (w.ratingCount || 0) + 1; w.jobs = (w.jobs || 0) + 1;
-        if (w.nominatedBy && wr >= 4 && !w.verified) { w.verified = true; w.autoVerified = true; }
+        if (w.nominatedBy && wr >= 4 && !w.verified && shoprule.shopOk(w)) { w.verified = true; w.autoVerified = true; }
       }
       const s = db().shops[r.assignedShopId];
       if (s && sr) { s.rating = ((s.rating || 0) * (s.ratingCount || 0) + sr) / ((s.ratingCount || 0) + 1); s.ratingCount = (s.ratingCount || 0) + 1; }
@@ -1190,6 +1191,7 @@ async function worker(req, res, url, body, user) {
     if (body.online === true && process.env.REQUIRE_ID === '1' && w.idStatus !== 'approved') return fail(res, 403, 'وثّق هويتك أولاً من حسابي لتستقبل الطلبات');
     if (body.online === true && duesOf(w) >= DUES_LIMIT()) return fail(res, 402, duesMsg(w));
     if (body.online === true && sponsorRequired() && !partners.hasSponsor(w)) return fail(res, 400, 'أكمل بيانات الكفيل أولاً (من حسابي ← تعديل ملفي)');
+    if (body.online === true && !shoprule.shopOk(w)) return fail(res, 403, w.partnerId && w.autoPlaced ? 'طلبك عند أقرب محل، تستقبل الطلبات بعد أن يقبلك' : 'لا تستقبل الطلبات قبل أن تنضم لمحل: اطلب من محلك أن يضيفك برقم جوالك');
     if (typeof body.online === 'boolean') w.online = body.online;
     w.lastSeen = now(); store.save();
     if (lat != null) {   // أثناء المهمة: يصل العميل موقع الفني ووقت الوصول لحظة بلحظة
@@ -1367,7 +1369,7 @@ async function admin(req, res, url, body) {
       partner: pt ? pt.name : null, sponsor: w.sponsorName || null, paused: !!w.paused, partnerRemoved: !!w.partnerRemoved, jobsList: jobs, lat: w.lat, lng: w.lng });
   }
   mm = p.match(/^\/workers\/([^/]+)\/(verify|suspend)$/);
-  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); w.verified = mm[2] === 'verify'; if (w.verified) delete w.suspendedAt; else { w.online = false; w.suspendedAt = now(); } audit(mm[2], { worker: w.name }); store.save(); return send(res, 200, { ok: true }); }
+  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); if (mm[2] === 'verify' && !shoprule.shopOk(w)) return fail(res, 400, 'لا يوثَّق فني بلا محل يقبله'); w.verified = mm[2] === 'verify'; if (w.verified) delete w.suspendedAt; else { w.online = false; w.suspendedAt = now(); } audit(mm[2], { worker: w.name }); store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/shops\/([^/]+)\/status$/);
   if (mm && m === 'POST') { const s = d.shops[mm[1]]; if (!s || !['unreached', 'contacted', 'registered', 'responsible', 'suspended'].includes(body.status)) return fail(res, 400, 'bad'); s.status = body.status; audit('shopStatus', { shop: s.name, to: body.status }); store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/requests\/([^/]+)\/resolve$/);
@@ -1603,7 +1605,7 @@ async function admin(req, res, url, body) {
   mm = p.match(/^\/workers\/([^/]+)\/sponsor$/);
   if (mm && m === 'POST') {
     const w = d.workers[mm[1]]; const pt = (d.partners || {})[body.partnerId]; if (!w || !pt) return fail(res, 404, 'غير موجود');
-    w.partnerId = pt.id; w.partnerSince = now(); w.sponsorPending = false; w.sponsor = { name: pt.name, phone: pt.phone }; audit('linkSponsor', { worker: w.id, partner: pt.name, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true });
+    w.partnerId = pt.id; delete w.autoPlaced; w.partnerSince = now(); w.sponsorPending = false; w.sponsor = { name: pt.name, phone: pt.phone }; audit('linkSponsor', { worker: w.id, partner: pt.name, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true });
   }
   if (p === '/districts/discover' && m === 'POST') {
     // يكمّل الحرف الناقصة في الأحياء: بحث Google Places واحد لكل (حي × حرفة)، ضمن السقف الشهري، ويُخزَّن 30 يوماً فقط
@@ -2052,6 +2054,8 @@ async function admin(req, res, url, body) {
     const shop = body.shopId ? d.shops[body.shopId] : Object.values(d.shops).find((s) => s.phone === ph);
     if (shop) { x.shopId = shop.id; x.type = 'shop'; if (shop.status !== 'suspended') shop.status = 'responsible'; }
     if (shop) { try { await places.details(shop); } catch (e) { logErr(e); } }
+    x.consent = true;
+    for (const o of partners.placeWaiting()) ping(o.userId, { title: 'محل أقرب لك', body: `${o.name} يبعد ${o.km} كم. اتصل به${o.phone ? ' على +' + o.phone : ''} ليضيفك إلى فريقه`, data: { type: 'nearerShop' }, tag: 'nearer' });
     audit('addPartner', { name: nm }); store.save();
     return send(res, 200, { id: x.id, code: x.code, panel: `${cfg.baseUrl}/p/${x.token}`, recruit: `${cfg.baseUrl}/join?p=${x.code}`, ...partnerInvite(x) });
   }

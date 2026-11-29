@@ -4,6 +4,7 @@ const cfg = require('./config');
 const store = require('./store');
 const { km } = require('./geo');
 const engine = require('./engine');
+const shoprule = require('./shoprule');
 
 const MONTH = 30 * 24 * 3600 * 1000;
 const d = () => store.data();
@@ -28,7 +29,7 @@ function addWorker(p, { name, phone, craft }, normPhone) {
   if (!nm || !ph) return { ok: false, error: 'الاسم ورقم الجوال مطلوبان' };
   if (!cfg.crafts.some((c) => c.id === craft)) return { ok: false, error: 'اختر الحرفة' };
   const existing = Object.values(d().workers).find((x) => x.phone === ph && !x.test);
-  if (existing && existing.partnerId && existing.partnerId !== p.id && !existing.partnerRemoved) return { ok: false, error: 'هذا الرقم عامل لدى شريك آخر' };
+  if (existing && existing.partnerId && existing.partnerId !== p.id && !existing.partnerRemoved && !existing.autoPlaced && !(existing.nearer && existing.nearer.partnerId === p.id)) return { ok: false, error: 'هذا الرقم عامل لدى شريك آخر' };
   if (!(existing && existing.verified) && unrated(p) >= p.maxUnrated) return { ok: false, error: `بلغت حد ${p.maxUnrated} عمال غير مقيَّمين؛ ننتظر تقييماتهم أو مراجعة الإدارة` };
   const shop = p.shopId ? d().shops[p.shopId] : null;
   const code = () => require('crypto').randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
@@ -40,6 +41,7 @@ function addWorker(p, { name, phone, craft }, normPhone) {
   }
   Object.assign(w, { name: w.claimed ? w.name : nm, craft: w.claimed ? w.craft : craft, partnerId: p.id, partnerSince: Date.now(), partnerRemoved: null, nominatedBy: p.shopId || w.nominatedBy || null, addedByShop: true,
     verified: true, vouchedBy: p.id, approvedAt: Date.now() });
+  delete w.autoPlaced; delete w.heldForShop; delete w.nearer;
   if (w.lat == null && shop && shop.lat != null) { w.lat = shop.lat; w.lng = shop.lng; w.approxLocation = true; }   // موقع المحل مؤقتاً حتى يدخل الفني ويشغّل GPS
   if (!w.inviteToken) w.inviteToken = store.token();
   if (!w.inviteCode) w.inviteCode = code();
@@ -57,7 +59,7 @@ function approve(p, w) {
   if (p.status !== 'active') return { ok: false, error: 'حسابك موقوف' };
   if (w.partnerId !== p.id) return { ok: false, error: 'هذا العامل ليس من فريقك' };
   if (!w.verified && unrated(p) >= p.maxUnrated) return { ok: false, error: `بلغت حد ${p.maxUnrated} عمال غير مقيَّمين؛ ننتظر مراجعة الإدارة أو تقييمات` };
-  w.verified = true; w.vouchedBy = p.id; w.approvedAt = Date.now(); store.save();
+  w.verified = true; w.vouchedBy = p.id; w.approvedAt = Date.now(); delete w.autoPlaced; delete w.heldForShop; store.save();
   return { ok: true };
 }
 
@@ -129,15 +131,19 @@ function qrStats(p) {
 
 // توزيع العامل الجديد تلقائياً على محل: مسؤول حيّه في حرفته، وإلا أقرب محل شريك نشط من الحرفة نفسها، وإلا أقرب شريك أياً كانت حرفته (ضمن PLACE_KM)
 const placeKm = () => Number(process.env.PLACE_KM || 15);
-function placeFor({ craft, lat, lng }) {
+function placeFor({ craft, lat, lng, skip }) {
   if (process.env.AUTO_PLACE === '0' || lat == null || lng == null) return null;
   const districts = require('./districts'); const hit = districts.forRequest({ lat, lng, craft });
+  const usable = (x) => x && shoprule.consenting(x) && !(skip || []).includes(x.id);
   let pt = hit && hit.shop ? byShop(hit.shop.id) : null; let how = 'district';
+  if (!usable(pt)) pt = null;
   const shopOf = (x) => x.shopId && d().shops[x.shopId];
-  const near = (filter) => Object.values(d().partners || {}).filter((x) => x.status === 'active' && x.type === 'shop' && filter(x)).map((x) => ({ x, k: shopOf(x) && shopOf(x).lat != null ? km({ lat, lng }, shopOf(x)) : Infinity }))
-    .filter((e) => e.k <= placeKm()).sort((a, b) => a.k - b.k)[0];
-  if (!pt) { const e = near((x) => (shopOf(x) || {}).craft === craft); if (e) { pt = e.x; how = 'craft'; } }
+  const near = (filter, max) => Object.values(d().partners || {}).filter((x) => x.status === 'active' && x.type === 'shop' && usable(x) && filter(x)).map((x) => ({ x, k: shopOf(x) && shopOf(x).lat != null ? km({ lat, lng }, shopOf(x)) : Infinity }))
+    .filter((e) => e.k <= (max || placeKm())).sort((a, b) => a.k - b.k)[0];
+  const serves = (x) => { const s = shopOf(x) || {}; return (s.crafts || [s.craft]).includes(craft); };
+  if (!pt) { const e = near(serves); if (e) { pt = e.x; how = 'craft'; } }
   if (!pt) { const e = near(() => true); if (e) { pt = e.x; how = 'nearest'; } }
+  if (!pt && shoprule.on()) { const far = Number(process.env.FAR_KM || 200); const e = near(serves, far) || near(() => true, far); if (e) { pt = e.x; how = 'far'; } }
   if (!pt) return null;
   const sh = shopOf(pt) || {}; const dd = sh.lat != null ? { km: Math.round(km({ lat, lng }, sh) * 10) / 10 } : {};
   return { partner: pt, how, name: pt.name, km: dd.km != null ? dd.km : null, phone: sh.phone || pt.phone || null, mapsUrl: sh.lat != null ? `https://www.google.com/maps/search/?api=1&query=${sh.lat},${sh.lng}` : null, district: hit && hit.district ? hit.district.name : null };
@@ -145,15 +151,40 @@ function placeFor({ craft, lat, lng }) {
 
 // عامل سجّل من التطبيق (أو بلا محل): يُوزَّع فور توفّر حرفته وموقعه، ولا يُعاد توزيعه إن أزاله محله أو عيّنته الإدارة
 function autoPlace(w) {
-  if (w.partnerId || w.partnerRemoved || w.test || w.internal || w.lat == null || !w.craft) return null;
-  const pl = placeFor({ craft: w.craft, lat: w.lat, lng: w.lng }); if (!pl) return null;
+  if (w.partnerRemoved || w.test || w.internal || w.lat == null || !w.craft) return null;
+  const cur = w.partnerId && (d().partners || {})[w.partnerId];
+  // مربوط بالفعل: لا يُعاد توزيعه، إلا إن كان ينتظر محلاً لم يوافق أصلاً على استقبال أحد
+  if (w.partnerId && !(w.autoPlaced && cur && !shoprule.consenting(cur))) return null;
+  const pl = placeFor({ craft: w.craft, lat: w.lat, lng: w.lng, skip: w.rejectedBy }); if (!pl) return null;
   w.partnerId = pl.partner.id; w.partnerSince = Date.now(); w.autoPlaced = pl.how; store.save(); return pl;
+}
+// محل جديد اعتُمد: المنتظر يُحوَّل إليه إن كان أقرب، والمقبول لدى محل أبعد يُشعَر (ولا يُنقل إلا إن تواصل مع المحل الأقرب فأضافه)
+const kmTo = (w, pid) => { const p = (d().partners || {})[pid]; const s = p && p.shopId && d().shops[p.shopId]; return s && s.lat != null && w.lat != null ? km(w, s) : null; };
+const closerBy = () => Number(process.env.CLOSER_KM || 3);
+function placeWaiting() {
+  const offers = [];
+  if (!shoprule.on()) return offers;
+  for (const w of Object.values(d().workers)) {
+    if (w.test || w.internal || w.partnerRemoved || !w.claimed || w.lat == null || !w.craft) continue;
+    if (!w.partnerId) { autoPlace(w); continue; }
+    const cur = kmTo(w, w.partnerId); if (cur == null) { autoPlace(w); continue; }
+    const pl = placeFor({ craft: w.craft, lat: w.lat, lng: w.lng, skip: w.rejectedBy });
+    if (!pl || pl.partner.id === w.partnerId) continue;
+    const next = kmTo(w, pl.partner.id); if (next == null || cur - next < closerBy()) continue;
+    if (w.autoPlaced && !shoprule.shopOk(w)) { w.partnerId = pl.partner.id; w.partnerSince = Date.now(); w.autoPlaced = pl.how; continue; }
+    if (w.nearer && w.nearer.partnerId === pl.partner.id) continue;
+    w.nearer = { partnerId: pl.partner.id, name: pl.name, phone: pl.phone, km: Math.round(next * 10) / 10, at: Date.now() };
+    offers.push({ userId: w.userId, ...w.nearer });
+  }
+  store.save(); return offers;
 }
 // بطاقة محل العامل كما يراها في تطبيقه
 function shopCard(w) {
   const p = w.partnerId && !w.partnerRemoved && (d().partners || {})[w.partnerId]; if (!p) return null;
   const sh = p.shopId && d().shops[p.shopId];
-  return { name: p.name, phone: (sh && sh.phone) || p.phone || null, km: sh && sh.lat != null && w.lat != null ? Math.round(km(w, sh) * 10) / 10 : null, verified: !!w.verified };
+  const n = w.nearer && w.nearer.partnerId !== w.partnerId ? w.nearer : null;
+  // التطبيق المنشور يعرض الاسم فقط، فنضع فيه المحل الأقرب ورقمه حتى يراه الفني دون تحديث
+  return { name: n ? `${p.name} — يوجد محل أقرب لك: ${n.name} (${n.km} كم) ${n.phone ? '+' + n.phone : ''}`.trim() : p.name, nearer: n, phone: (sh && sh.phone) || p.phone || null, km: sh && sh.lat != null && w.lat != null ? Math.round(km(w, sh) * 10) / 10 : null, verified: !!w.verified };
 }
 
 // ضمان الكفيل: مخالفات فريقه (بلاغات على أعماله، وتقييمات 2 فأقل). عند بلوغ الحد يُوقَف حسابه وتتوقف عمولاته
@@ -253,4 +284,4 @@ function journey(w) {
     : 'يعمل ويستلم أجره من العملاء';
   return { steps, done, next, labels: ['أُضيف', 'دُعي', 'سجّل', 'متصل', 'أول عمل'] };
 }
-module.exports = { autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };
+module.exports = { placeWaiting, autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };
