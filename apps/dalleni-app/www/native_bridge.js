@@ -31,7 +31,7 @@
   (function () {
     function go(u) {
       try {
-        var m = String(u || '').match(/^(?:https:\/\/moallem\.wardyat\.net|dalleni:\/)(\/[ijl]\/[a-f0-9]{32})/); if (!m) return;
+        var m = String(u || '').match(/^(?:https:\/\/moallem\.wardyat\.net|dalleni:\/)(\/[ijl]\/[a-f0-9]{32}|\/q\/[A-Za-z0-9]{4,8}(?=$|\?))/); if (!m) return;
         if (sessionStorage.getItem('dl_link') === m[1]) return;
         sessionStorage.setItem('dl_link', m[1]);
         location.replace('/?link=' + encodeURIComponent(m[1]));
@@ -59,6 +59,25 @@
         if (!r || r.cancelled) return { cancelled: true };
         return { id_token: r.id_token, given: r.given || '', family: r.family || '' };
       } catch (e) { note('apple err=' + e); return null; }
+    },
+    // دخول Google الأصلي (أندرويد): قائمة الحسابات فوق التطبيق. null = غير متاح فيُستعمل المتصفح
+    googleSignIn: async function (clientId, nonce) {
+      if (!native || !C.getPlatform || C.getPlatform() !== 'android') return null;
+      try {
+        var P = plugin('GoogleSignIn'); if (!P) return null;
+        var r = await P.signIn({ serverClientId: clientId, nonce: nonce });
+        if (r && r.cancelled) return { cancelled: true };
+        return r && r.id_token ? { id_token: r.id_token } : null;
+      } catch (e) { note('google err=' + e); return null; }
+    },
+    // نافذة دخول داخل التطبيق (iOS): تُغلق نفسها عند العودة إلى dalleni://
+    canSheet: function () { return !!(native && C.getPlatform && C.getPlatform() === 'ios' && (!C.isPluginAvailable || C.isPluginAvailable('WebAuth'))); },
+    webAuth: async function (url) {
+      try {
+        var P = plugin('WebAuth'); if (!P) return null;
+        var r = await P.open({ url: url, scheme: 'dalleni' });
+        return { done: !(r && r.cancelled) };
+      } catch (e) { note('webauth err=' + e); return null; }
     },
     available: function () { return native; },
     diag: function () { return 'notify=' + (window.__nres || 'never') + ' | ' + steps.slice(-8).join(' | '); },
