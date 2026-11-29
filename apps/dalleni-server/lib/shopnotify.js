@@ -41,10 +41,12 @@ function subscribe(partner, endpoint) {
   store.save(); return true;
 }
 function notices(endpoint) {
-  const p = Object.values(d().partners || {}).find((x) => (x.webpush || []).some((s) => s.endpoint === endpoint));
+  const has = (x) => (x.webpush || []).some((s) => s.endpoint === endpoint);
+  const e = Object.values(d().establishments || {}).find(has);
+  const p = Object.values(d().partners || {}).find(has) || e;
   if (!p) return null;
   const n = (p.notices || []).slice(-1)[0] || { title: 'معلم', body: 'افتح لوحة محلك' };
-  return { title: n.title, body: n.body, url: `/p/${p.token}` };
+  return { title: n.title, body: n.body, url: `/${p === e ? 'e' : 'p'}/${p.token}` };
 }
 async function toShop(partner, title, body) {
   partner.notices = [...(partner.notices || []), { title, body, at: Date.now() }].slice(-20); store.save();
@@ -78,6 +80,13 @@ const CAT = () => require('./tickets').CATS.customer;
 function run(pingUser) {
   const out = []; const partners = d().partners || {};
   const emit = (p, kind, title, body) => out.push({ p, kind, title, body });
+  const ests = d().establishments || {};
+  // المؤسسة تُشعَر ببلاغ على عاملها (الرد للمحل أولاً)
+  for (const t of Object.values(d().tickets || {})) {
+    const w = d().workers[t.workerId]; const e = w && w.estId && ests[w.estId];
+    if (!e || t.estNotified || !['open_supervisor', 'open_admin'].includes(t.status) || t.reporter === 'worker') continue;
+    t.estNotified = Date.now(); out.push({ p: e, est: true, kind: 'ticket', title: 'بلاغ على أحد عمالك', body: `${w.name || 'عامل'}: ${CAT()[t.category] || 'بلاغ'}. تابعه من لوحة مؤسستك` });
+  }
   for (const t of Object.values(d().tickets || {})) {
     if (t.shopNotified || t.status !== 'open_supervisor' || !partners[t.partnerId]) continue;
     t.shopNotified = Date.now(); const w = d().workers[t.workerId] || {};
@@ -85,7 +94,7 @@ function run(pingUser) {
   }
   for (const w of Object.values(d().workers)) {
     const p = w.partnerId && partners[w.partnerId];
-    if (!p || p.status !== 'active' || w.test || w.partnerRemoved || w.verified || !w.claimed || w.suspendedAt || w.shopNotified === w.partnerId) continue;
+    if (!p || p.status !== 'active' || w.test || w.partnerRemoved || w.verified || !w.claimed || w.suspendedAt || w.shopNotified === w.partnerId || (w.heldForShop && w.vouchedBy === w.partnerId)) continue;
     w.shopNotified = w.partnerId;
     emit(p, 'worker', 'فني ينتظر التفعيل', `${w.name || 'فني'} يريد الانضمام لفريقك. افتح لوحتك لقبوله`);
   }
@@ -93,7 +102,7 @@ function run(pingUser) {
   store.save();
   return Promise.all(out.map(async (e) => {
     e.sent = await toShop(e.p, e.title, e.body);
-    for (const u of supervisorsOf(e.p)) pingUser(u.id, { title: e.title, body: `محل ${e.p.name}: ${e.body.split('.')[0]}`, data: { type: 'shop', kind: e.kind }, tag: `shop-${e.kind}`, urgent: e.kind === 'ticket' });
+    for (const u of (e.est ? [] : supervisorsOf(e.p))) pingUser(u.id, { title: e.title, body: `محل ${e.p.name}: ${e.body.split('.')[0]}`, data: { type: 'shop', kind: e.kind }, tag: `shop-${e.kind}`, urgent: e.kind === 'ticket' });
     return e;
   }));
 }
@@ -107,9 +116,9 @@ return self.registration.showNotification(n.title||'معلم',{body:n.body||'ا�
 self.addEventListener('notificationclick',function(e){e.notification.close();e.waitUntil(clients.openWindow(e.notification.data.url))});`;
 
 // زر التفعيل داخل لوحة المحل
-function panelSnippet(token) {
+function panelSnippet(token, o = {}) {
   return `<script>
-(function(){var T=${JSON.stringify(token)},KEY=${JSON.stringify(vapid().pub)};
+(function(){var T=${JSON.stringify(token)},API=${JSON.stringify(o.api || '/api/partner/')},SCOPE=${JSON.stringify(o.scope || '/p/')},KEY=${JSON.stringify(vapid().pub)};
 var box=document.createElement('div');box.id='npush';box.style.cssText='margin:10px 16px;padding:12px 14px;border-radius:14px;background:#fff3d1;border:1px solid #f0cf72;color:#17233f';
 var msg=document.createElement('div'),btn=document.createElement('button');btn.type='button';box.appendChild(msg);box.appendChild(btn);
 var top=document.querySelector('.top');if(!top)return;top.parentNode.insertBefore(box,top.nextSibling);
@@ -117,13 +126,13 @@ var ok=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification
 var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
 if(!ok){btn.remove();msg.textContent=ios?'لتصلك الإشعارات على الآيفون: اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية»، وافتح اللوحة من الأيقونة.':'هذا المتصفح لا يدعم الإشعارات. افتح رابط اللوحة في Chrome.';return}
 function key(s){var p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,function(c){return c.charCodeAt(0)})}
-function post(path,body){return fetch('/api/partner/'+T+'/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'تعذّر');return j})})}
+function post(path,body){return fetch(API+T+'/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'تعذّر');return j})})}
 function on(){msg.textContent='الإشعارات مفعّلة: يصلك البلاغ وطلب الفني الجديد.';btn.textContent='جرّب الإشعار';btn.onclick=function(){post('push-test').then(function(j){msg.textContent=j.sent?'أرسلنا إشعاراً تجريبياً':'لم يُرسل، أعد فتح اللوحة وفعّل من جديد'})}}
 function enable(){msg.textContent='جارٍ التفعيل…';Notification.requestPermission().then(function(p){if(p!=='granted')throw new Error('لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح.');
-return navigator.serviceWorker.register('/sw-shop.js',{scope:'/p/'}).then(function(reg){var w=reg.active?Promise.resolve():new Promise(function(res){var x=reg.installing||reg.waiting;x.addEventListener('statechange',function(){if(x.state==='activated')res()})});
+return navigator.serviceWorker.register('/sw-shop.js',{scope:SCOPE}).then(function(reg){var w=reg.active?Promise.resolve():new Promise(function(res){var x=reg.installing||reg.waiting;x.addEventListener('statechange',function(){if(x.state==='activated')res()})});
 return w.then(function(){return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key(KEY)})})})}).then(function(s){return post('push',{endpoint:s.endpoint})}).then(on).catch(function(e){msg.textContent=e.message})}
 msg.textContent='فعّل الإشعارات ليصلك البلاغ وطلب الفني الجديد فوراً.';btn.textContent='فعّل الإشعارات';btn.style.cssText='margin-top:8px';btn.onclick=enable;
-if(Notification.permission==='granted')navigator.serviceWorker.getRegistration('/p/').then(function(reg){return reg&&reg.pushManager.getSubscription()}).then(function(s){if(s)post('push',{endpoint:s.endpoint}).then(on)});
+if(Notification.permission==='granted')navigator.serviceWorker.getRegistration(SCOPE).then(function(reg){return reg&&reg.pushManager.getSubscription()}).then(function(s){if(s)post('push',{endpoint:s.endpoint}).then(on)});
 })();
 </script>`;
 }

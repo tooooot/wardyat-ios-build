@@ -44,9 +44,11 @@ function compute(admin, { inScope, userInScope }) {
     const pend = Object.values(d.workers).filter((w) => !w.verified && (w.source === 'join' || w.claimed) && !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt);
     const ready = pend.filter((w) => shoprule.shopOk(w)); const noShop = pend.filter((w) => !shoprule.shopOk(w));
     card('workers', 'engineering', 'فنيون ينتظرون التوثيق', ready.length, 'workers', 'warn', ready.map((w) => w.name));
-    card('noshop', 'storefront', 'فنيون ينتظرون محلاً يقبلهم', noShop.length, 'workers', 'info', noShop.map((w) => w.name));
+    card('noshop', 'storefront', 'فنيون ينتظرون محلاً أو مؤسسة', noShop.length, 'workers', 'info', noShop.map((w) => w.name));
     const veh = al.filter((a) => a.kind === 'vehicle');
     card('vehicles', 'directions_car', 'سيارات تنتظر الاعتماد', veh.length, 'vehicles', 'info', veh.map((a) => a.title));
+    const link = al.filter((a) => a.kind === 'link');
+    card('linkerr', 'link_off', 'أخطاء في ربط الحسابات', link.length, 'alerts', 'warn', link.map((a) => a.title));
     const shops = al.filter((a) => a.kind === 'shopreg');
     card('shops', 'storefront', 'محلات سجّلت وتنتظر تعيينك', shops.length, 'shops', 'warn', shops.map((a) => a.title));
     const q = d.outbox.filter((o) => o.manual && !o.manualSent && d.requests[o.requestId] && !d.requests[o.requestId].test && ['searching', 'open'].includes(d.requests[o.requestId].status));

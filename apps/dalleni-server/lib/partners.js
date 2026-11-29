@@ -42,6 +42,7 @@ function addWorker(p, { name, phone, craft }, normPhone) {
   Object.assign(w, { name: w.claimed ? w.name : nm, craft: w.claimed ? w.craft : craft, partnerId: p.id, partnerSince: Date.now(), partnerRemoved: null, nominatedBy: p.shopId || w.nominatedBy || null, addedByShop: true,
     verified: true, vouchedBy: p.id, approvedAt: Date.now() });
   delete w.autoPlaced; delete w.heldForShop; delete w.nearer;
+  if (!shoprule.estOk(w)) { w.verified = false; w.heldForShop = Date.now(); }   // يعمل حين تكتمل مؤسسته
   if (w.lat == null && shop && shop.lat != null) { w.lat = shop.lat; w.lng = shop.lng; w.approxLocation = true; }   // موقع المحل مؤقتاً حتى يدخل الفني ويشغّل GPS
   if (!w.inviteToken) w.inviteToken = store.token();
   if (!w.inviteCode) w.inviteCode = code();
@@ -59,7 +60,7 @@ function approve(p, w) {
   if (p.status !== 'active') return { ok: false, error: 'حسابك موقوف' };
   if (w.partnerId !== p.id) return { ok: false, error: 'هذا العامل ليس من فريقك' };
   if (!w.verified && unrated(p) >= p.maxUnrated) return { ok: false, error: `بلغت حد ${p.maxUnrated} عمال غير مقيَّمين؛ ننتظر مراجعة الإدارة أو تقييمات` };
-  w.verified = true; w.vouchedBy = p.id; w.approvedAt = Date.now(); delete w.autoPlaced; delete w.heldForShop; store.save();
+  w.verified = true; w.vouchedBy = p.id; w.approvedAt = Date.now(); delete w.autoPlaced; delete w.heldForShop; if (!shoprule.estOk(w)) { w.verified = false; w.heldForShop = Date.now(); } store.save();
   return { ok: true };
 }
 

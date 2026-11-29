@@ -1,0 +1,258 @@
+// صفحات ومسارات شبكة الربط: /l/<رابط شخصي>، /team (المدير والمشرف بدخول Google)، /e/<لوحة مؤسسة>، /add/p/<لوحة محل>
+const store = require('./store');
+const cfg = require('./config');
+const pages = require('./pages');
+const partners = require('./partners');
+const shoprule = require('./shoprule');
+const shopnotify = require('./shopnotify');
+const network = require('./network');
+const oauth = require('./oauth');
+
+const d = () => store.data();
+const now = () => Date.now();
+const esc = pages.esc;
+const J = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+const APP_LINK = 'https://get.wardyat.net/#dalleni';
+
+const CSS = `<style>.row{border:1px solid #e3e6ee;border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff}.row b{display:block}.row small{color:#667;display:block}
+.row .err{color:#b3261e}.mini{display:inline-block;width:auto;padding:7px 14px;margin:6px 0 0 6px;font-size:14px;border-radius:99px;border:0;cursor:pointer;text-decoration:none}
+.wa{background:#25D366;color:#fff}.sec{background:#eaedf7;color:#233d7b}textarea{width:100%;min-height:90px;box-sizing:border-box;border:1px solid #ccd;border-radius:12px;padding:10px;font:inherit}</style>`;
+
+// أداة الإضافة الموحّدة: اسم وجوال، أو جهات الاتصال (حيث يدعمها المتصفح)، أو ملف vCard، أو لصق قائمة
+function adder(title) {
+  return `<div class="card" id="adder"><b>${title}</b>
+<label>الاسم</label><input id="an" maxlength="60"><label>الجوال (05xxxxxxxx)</label><input id="ap" inputmode="tel" maxlength="20">
+<button type="button" id="a1">أضف</button>
+<p class="muted">أو أضف مجموعة:</p>
+<button type="button" class="mini sec" id="apick" style="display:none">من جهات الاتصال</button>
+<label class="mini sec" style="font-weight:600">ملف جهات اتصال (vcf)<input type="file" id="avcf" accept=".vcf,text/vcard" style="display:none"></label>
+<textarea id="alist" placeholder="سطر لكل شخص: الاسم 0555555555"></textarea>
+<button type="button" id="aall">أضف القائمة</button><p class="muted" id="amsg"></p></div><div id="alistout"></div>`;
+}
+// منطق الأداة: يتطلب في الصفحة API() و HEAD و extra()
+const ADDER_JS = `
+function $(i){return document.getElementById(i)}
+function req(path,body){return fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:Object.assign({'content-type':'application/json'},HEAD),body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||'تعذّر');e.status=r.status;throw e}return j})})}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+var ST={new:'لم يُرسل',sent:'أُرسلت الرسالة',opened:'فتح الرابط',setup:'سجّل ولم يكمل',linked:'مرتبط ✓'};
+function render(items){var box=$('alistout');box.textContent='';(items||[]).forEach(function(i){var r=el('div','row');r.appendChild(el('b',null,i.name+' · '+i.typeName));r.appendChild(el('small',null,'+'+i.phone+' — '+ST[i.status]));
+if(i.error)r.appendChild(el('small','err',i.error));
+if(i.status!=='linked'){var a=el('a','mini wa','أرسل بالواتساب');a.href=i.wa;a.target='_blank';a.rel='noopener';a.onclick=function(){req(API+'/'+i.id+'/sent',{}).then(load)};r.appendChild(a)}box.appendChild(r)})}
+function digits(s){return String(s).replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c)}).replace(/[۰-۹]/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)})}
+function parse(txt){return digits(txt).split(/\\n+/).map(function(l){var m=l.match(/(\\+?[\\d][\\d\\s\\-()]{7,})/);if(!m)return l.trim()?{name:l.trim(),phone:''}:null;return{name:l.replace(m[1],' ').replace(/[,،:;|\\t]+/g,' ').trim(),phone:m[1].replace(/[^\\d+]/g,'')}}).filter(Boolean)}
+function send(items){if(!items.length){$('amsg').textContent='لا يوجد من يُضاف';return Promise.resolve()}var p=Object.assign({items:items},extra());$('amsg').textContent='جارٍ الإضافة…';
+return req(API,p).then(function(j){$('amsg').textContent='أُضيف '+j.added.length+(j.failed.length?' — تعذّر: '+j.failed.map(function(f){return f.name+' ('+f.error+')'}).join('، '):'')+'. اضغط «أرسل بالواتساب» عند كل اسم.';load();return j}).catch(function(e){$('amsg').textContent=e.message})}
+$('a1').onclick=function(){send([{name:$('an').value,phone:digits($('ap').value)}]).then(function(j){if(j&&j.added.length){$('an').value='';$('ap').value=''}})};
+$('aall').onclick=function(){send(parse($('alist').value)).then(function(j){if(j&&!j.failed.length)$('alist').value=''})};
+function put(rows){$('alist').value=($('alist').value?$('alist').value+'\\n':'')+rows.join('\\n');$('amsg').textContent='راجع القائمة ثم اضغط «أضف القائمة»'}
+if(navigator.contacts&&window.ContactsManager){$('apick').style.display='';$('apick').onclick=function(){navigator.contacts.select(['name','tel'],{multiple:true}).then(function(c){put(c.map(function(x){return((x.name||[])[0]||'')+' '+((x.tel||[])[0]||'').replace(/\\s/g,'')}))}).catch(function(){$('amsg').textContent='تعذّر فتح جهات الاتصال'})}}
+$('avcf').onchange=function(){var f=this.files[0];if(!f)return;f.text().then(function(t){var rows=t.split(/BEGIN:VCARD/i).map(function(c){var n=c.match(/^FN[^:\\n]*:(.*)$/mi),p=c.match(/^(?:item\\d+\\.)?TEL[^:\\n]*:(.*)$/mi);return p?((n?n[1].trim():'')+' '+p[1].replace(/[^\\d+]/g,'')):null}).filter(Boolean);put(rows)})};
+`;
+
+const plain = (title, body) => pages.shell(title, CSS + body);
+
+function linkPage(r, token) {
+  if (r.error) return plain('رابط معلم', `<h1>تعذّر فتح الرابط</h1><p>${esc(r.error)}</p>`);
+  const { inv } = r; const on = oauth.enabled();
+  const what = { supervisor: 'مشرف منطقة', shop: 'محل', worker: 'فني', est: 'مؤسسة' }[inv.type];
+  return plain('رابط معلم', `<h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
+${r.inapp ? '<div class="card" style="background:#fff3d1"><b>افتح الرابط في المتصفح</b><p>اضغط ⋮ ثم «فتح في Chrome» أو «فتح في Safari»، فقد يمنع Google الدخول من هنا.</p></div>' : ''}
+<p>سجّل الدخول بحسابك ليرتبط بهذه الدعوة. لا رموز.</p>
+${on.includes('google') ? `<a class="btn" href="/l/${token}/go/google">الدخول بـ Google</a>` : ''}${on.includes('apple') ? `<a class="btn" href="/l/${token}/go/apple" style="background:#000;color:#fff">الدخول بـ Apple</a>` : ''}
+<p class="muted">الرابط خاص بك، لا تشاركه.</p>`);
+}
+
+const locJs = `var pt=null,map=null,mk=null;function setPt(a,b){pt=[a,b];if(map){if(mk)mk.setLatLng(pt);else mk=L.marker(pt).addTo(map);map.setView(pt,15)}}
+document.getElementById('loc').onclick=function(){var m=document.getElementById('msg');if(!navigator.geolocation){m.textContent='حدّد الموقع على الخريطة';return}m.textContent='جارٍ تحديد الموقع…';navigator.geolocation.getCurrentPosition(function(p){setPt(p.coords.latitude,p.coords.longitude);m.textContent='تم تحديد الموقع'},function(){m.textContent='تعذّر تحديد الموقع'},{enableHighAccuracy:true,timeout:15000})};`;
+
+// صفحة إكمال البيانات بعد الدخول
+function setupPage(inv) {
+  const boxes = network.crafts().map((c) => `<label style="display:flex;gap:8px;font-weight:400"><input type="checkbox" name="c" value="${c.id}" style="width:auto"><span>${esc(c.name)}</span></label>`).join('');
+  const shop = inv.type === 'shop';
+  const est = inv.estId ? network.ests()[inv.estId] : null;
+  const fields = shop
+    ? `<label>تخصصات المحل</label>${boxes}<label>موقع المحل (اضغط على الخريطة)</label><div id="map" style="height:220px;border-radius:12px"></div><button type="button" id="loc" class="mini sec">أنا في المحل: استخدم موقعي</button>`
+    : `<label>حرفتك</label><select id="craft">${network.crafts().map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+${est ? `<p>مؤسستك: <b>${esc(est.name)}</b></p>` : '<label>اسم مؤسستك (صاحبة إقامتك)</label><input id="en" maxlength="60"><label>جوال المؤسسة (05xxxxxxxx)</label><input id="ep" inputmode="tel" maxlength="14">'}
+<button type="button" id="loc" class="mini sec">استخدم موقعي</button>`;
+  return plain('أكمل بياناتك', `<h1 class="ok">تم ربط حسابك</h1><p>${shop ? 'بقي تخصص المحل وموقعه.' : 'بقي حرفتك ومؤسستك.'}</p>
+<div class="card">${fields}<button type="button" id="go">حفظ</button><p id="msg" class="muted"></p></div>
+${shop ? '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>' : ''}
+<script>var T=${J(inv.token)},KEY=${J(inv.setupKey)},SHOP=${shop};${locJs}
+if(SHOP&&window.L){map=L.map('map').setView([21.5433,39.1728],11);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);map.on('click',function(e){setPt(e.latlng.lat,e.latlng.lng)})}
+function v(i){var e=document.getElementById(i);return e?e.value:''}
+document.getElementById('go').onclick=function(){var b=this,m=document.getElementById('msg');b.disabled=true;m.textContent='جارٍ الحفظ…';
+var body={key:KEY,craft:v('craft'),estName:v('en'),estPhone:v('ep'),lat:pt?pt[0]:null,lng:pt?pt[1]:null,crafts:[].slice.call(document.querySelectorAll('input[name=c]:checked')).map(function(x){return x.value})};
+fetch('/api/link/setup/'+T,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(j){
+if(j.error){m.textContent=j.error;b.disabled=false;return}if(j.go){location.href=j.go;return}
+var main=document.querySelector('main');main.innerHTML='<h1 class="ok">اكتمل تسجيلك</h1><p id="w"></p><p>حمّل التطبيق وادخل <b>بالحساب نفسه</b>.</p><a class="btn" href="${APP_LINK}">تحميل معلم</a>';document.getElementById('w').textContent=j.waiting||''}).catch(function(){m.textContent='تعذّر الإرسال';b.disabled=false;fetch('/api/linklog/client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:T,message:'تعذّر إرسال البيانات'})})})};
+window.addEventListener('error',function(e){fetch('/api/linklog/client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:T,message:String(e.message)})})});
+</script>`);
+}
+
+// المدير ومشرف المنطقة: دخول Google ثم الإضافة
+function teamPage() {
+  return plain('فريقي — معلم', `<h1>فريقي</h1><p id="who" class="muted">جارٍ التحقق…</p>
+<div id="login" style="display:none"><p>ادخل بحساب Google المضاف في فريق معلم.</p><button type="button" id="gl">الدخول بـ Google</button></div>
+<div id="app" style="display:none">
+<label>أضيف</label><select id="type"></select>
+${adder('إضافة')}
+<div id="ests"></div><div id="errs"></div></div>
+<script>var API='/api/admin/invites',HEAD={'x-requested-with':'dalleni'};function extra(){return{type:document.getElementById('type').value}}
+${ADDER_JS}
+var items=[];function show(){var t=$('type').value;render(items.filter(function(i){return i.type===t}))}
+function load(){return req(API).then(function(j){$('login').style.display='none';$('app').style.display='';$('who').textContent=j.me.roleName+(j.me.name?' · '+j.me.name:'');
+if(!$('type').options.length){j.canAdd.forEach(function(c){var o=el('option',null,c.name);o.value=c.type;$('type').appendChild(o)});$('type').onchange=show}
+items=j.items;show();
+var E=$('ests');E.textContent='';if(j.ests.length){E.appendChild(el('h2',null,'مؤسسات تنتظر رابط لوحتها'));j.ests.forEach(function(x){var r=el('div','row');r.appendChild(el('b',null,x.name));r.appendChild(el('small',null,'+'+x.phone+' — '+x.workers+' عامل'));var a=el('a','mini wa','أرسل رابط اللوحة');a.href=x.wa;a.target='_blank';a.rel='noopener';a.onclick=function(){req(API+'/'+x.inviteId+'/sent',{}).then(load)};r.appendChild(a);E.appendChild(r)})}
+var R=$('errs');R.textContent='';if(j.errors&&j.errors.length){R.appendChild(el('h2',null,'أخطاء الربط'));j.errors.forEach(function(x){var r=el('div','row');r.appendChild(el('b',null,x.kindName+' — '+(x.name||'')));r.appendChild(el('small','err',x.message));r.appendChild(el('small',null,new Date(x.at).toLocaleString('ar-SA')+(x.count>1?' · تكرر '+x.count:'')));var b=el('button','mini sec','تم حله');b.onclick=function(){req('/api/admin/linklog/'+x.id+'/resolve',{}).then(load)};r.appendChild(b);R.appendChild(r)})}
+}).catch(function(e){if(e.status===401||e.status===403){$('who').textContent='';$('login').style.display=''}else $('who').textContent=e.message})}
+$('gl').onclick=function(){req('/api/admin-auth/start',{next:'/team'}).then(function(j){location.href=j.url}).catch(function(e){$('who').textContent=e.message})};
+load();setInterval(function(){if($('app').style.display!=='none')load()},20000);
+</script>`);
+}
+
+// إضافة فنيين من لوحة المحل
+function shopAddPage(p) {
+  return plain('أضف فنييك', `<h1>أضف فنيي ${esc(p.name)}</h1><p><a href="/p/${p.token}">العودة إلى لوحة المحل</a></p>${adder('فني جديد')}<div id="noest"></div>
+<script>var API=${J(`/api/partner/${p.token}/invites`)},HEAD={};function extra(){return{}}
+${ADDER_JS}
+function load(){return req(API).then(function(j){render(j.items);var N=$('noest');N.textContent='';if(!j.noEst.length)return;N.appendChild(el('h2',null,'فنيون بلا مؤسسة'));
+j.noEst.forEach(function(w){var r=el('div','row');r.appendChild(el('b',null,w.name));var n=el('input');n.placeholder='اسم مؤسسته';var ph=el('input');ph.placeholder='جوال المؤسسة';ph.inputMode='tel';var b=el('button','mini sec','احفظ');b.onclick=function(){req(${J(`/api/partner/${p.token}/est`)},{workerId:w.id,estName:n.value,estPhone:digits(ph.value)}).then(load).catch(function(e){alert(e.message)})};r.appendChild(n);r.appendChild(ph);r.appendChild(b);N.appendChild(r)})})}
+load();
+</script>`);
+}
+
+function estPage(e) {
+  return plain(`لوحة ${e.name}`, `<h1>مؤسسة ${esc(e.name)}</h1><p>عمالك في معلم: تابعهم، وأضف، وأوقف من تشاء.</p><div class="top"></div>
+<h2>عمالي</h2><div id="ws"></div><h2>البلاغات على عمالي</h2><div id="tk"></div>
+<h2>أضف عمالاً</h2><label>تحت أي محل؟</label><select id="shop"></select><p class="muted">لا يعمل العامل حتى يقبله المحل.</p>${adder('عامل جديد')}
+<script>var API=${J(`/api/est/${e.token}/invites`)},HEAD={},BASE=${J(`/api/est/${e.token}`)};function extra(){return{shopId:document.getElementById('shop').value}}
+${ADDER_JS}
+function load(){return req(BASE+'/state').then(function(j){render(j.invites);
+var s=$('shop');if(s.options.length!==j.shops.length){s.textContent='';j.shops.forEach(function(x){var o=el('option',null,x.name+(x.crafts?' — '+x.crafts:''));o.value=x.id;s.appendChild(o)})}
+var W=$('ws');W.textContent='';if(!j.workers.length)W.appendChild(el('p','muted','لا عمال بعد'));j.workers.forEach(function(w){var r=el('div','row');r.appendChild(el('b',null,w.name+' · '+w.craft));r.appendChild(el('small',null,(w.shop?'محل '+w.shop:'بلا محل')+' — '+w.status));
+var b=el('button','mini sec',w.paused?'تشغيل':'إيقاف');b.onclick=function(){req(BASE+'/workers/'+w.id+'/'+(w.paused?'resume':'pause'),{}).then(load)};r.appendChild(b);
+var x=el('button','mini sec','ليس من عمالي');x.onclick=function(){if(confirm('إزالة '+w.name+' من مؤسستك؟'))req(BASE+'/workers/'+w.id+'/reject',{}).then(load)};r.appendChild(x);W.appendChild(r)});
+var T=$('tk');T.textContent='';if(!j.tickets.length)T.appendChild(el('p','muted','لا بلاغات'));j.tickets.forEach(function(t){var r=el('div','row');r.appendChild(el('b',null,t.category+' — '+t.worker));r.appendChild(el('small',null,t.status));T.appendChild(r)})})}
+load();setInterval(load,30000);
+</script>`) + shopnotify.panelSnippet(e.token, { api: '/api/est/', scope: '/e/', path: '/e/' });
+}
+
+const TK_AR = { open_supervisor: 'عند المحل', open_admin: 'عند الإدارة', resolved: 'عولج', upheld: 'ثبت', rejected: 'لم يثبت' };
+function estState(e) {
+  const ws = network.workersOfEst(e); const P = d().partners || {}; const craftAr = (id) => (cfg.crafts.find((c) => c.id === id) || {}).name || id;
+  const ids = new Set(ws.map((w) => w.id));
+  return { name: e.name,
+    workers: ws.map((w) => ({ id: w.id, name: w.name, craft: craftAr(w.craft), shop: P[w.partnerId] ? P[w.partnerId].name : null, paused: !!w.estPaused, status: w.estPaused ? 'أوقفتَه' : w.verified ? 'يعمل' : 'بانتظار قبول المحل' })),
+    tickets: Object.values(d().tickets || {}).filter((t) => ids.has(t.workerId)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 30).map((t) => ({ worker: (d().workers[t.workerId] || {}).name || '', category: require('./tickets').CATS.customer[t.category] || t.category, status: TK_AR[t.status] || t.status })),
+    shops: Object.values(P).filter((p) => p.status === 'active' && p.type === 'shop' && shoprule.consenting(p)).map((p) => ({ id: p.id, name: p.name, crafts: (((d().shops[p.shopId] || {}).crafts) || []).map(craftAr).join('، ') })),
+    invites: network.listBy({ type: 'est', id: e.id }) };
+}
+
+// ───── صفحات (GET)
+function web(req, res, p, { html }) {
+  let m;
+  if (p === '/team') { html(res, 200, teamPage()); return true; }
+  if ((m = p.match(/^\/l\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/))) {
+    const r = network.open(m[1], req.headers['user-agent'] || '');
+    if (r.error) { html(res, 404, linkPage(r, m[1])); return true; }
+    if (m[2]) {
+      if (!oauth.enabled().includes(m[2])) { network.log('login', r.inv, { message: `الدخول بـ${m[2]} غير مفعّل`, step: 'start' }); html(res, 400, plain('معلم', '<h1>الدخول غير متاح الآن</h1>')); return true; }
+      const h = store.token(); d().handoff = d().handoff || {}; d().handoff[h] = { at: now(), done: false, invite: m[1] }; store.save();
+      res.writeHead(302, { location: oauth.authUrl(m[2], h), 'cache-control': 'no-store' }); res.end(); return true;
+    }
+    html(res, 200, linkPage(r, m[1])); return true;
+  }
+  if ((m = p.match(/^\/e\/([a-f0-9]{32})$/))) { const e = network.estByToken(m[1]); html(res, e ? 200 : 404, e ? estPage(e) : plain('معلم', '<h1>الرابط غير صالح</h1>')); return true; }
+  if ((m = p.match(/^\/add\/p\/([a-f0-9]{32})$/))) { const pt = partners.byToken(m[1]); html(res, pt ? 200 : 404, pt ? shopAddPage(pt) : plain('معلم', '<h1>الرابط غير صالح</h1>')); return true; }
+  return false;
+}
+
+// ───── واجهات عامة (بلا جلسة إدارة)
+const hits = {};
+async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
+  let x;
+  if ((x = p.match(/^\/api\/link\/setup\/([a-f0-9]{32})$/)) && m === 'POST') { const r = network.setup(x[1], body, normPhone); if (r.error) fail(res, 400, r.error); else send(res, 200, r); return true; }
+  if (p === '/api/linklog/client' && m === 'POST') {
+    const inv = network.byToken(String(body.token || ''));
+    if (inv && (hits[inv.id] = (hits[inv.id] || 0) + 1) <= 5) network.log('client', inv, { message: String(body.message || ''), ua: req.headers['user-agent'], step: 'page' });
+    send(res, 200, { ok: true }); return true;
+  }
+  if ((x = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(invites(?:\/([^/]+)\/sent)?|est)$/))) {
+    const pt = partners.byToken(x[1]); if (!pt || pt.status !== 'active') { fail(res, 404, 'غير موجود'); return true; }
+    const by = { type: 'shop', id: pt.id, name: pt.name };
+    if (x[2] === 'invites' && m === 'GET') send(res, 200, { items: network.listBy(by), noEst: partners.workersOf(pt).filter((w) => !w.estId && !w.test).map((w) => ({ id: w.id, name: w.name })) });
+    else if (x[2] === 'invites' && m === 'POST') { const r = network.add('worker', body.items, by, { shopPartnerId: pt.id }, normPhone); send(res, 200, r); }
+    else if (x[3] && m === 'POST') { if (network.sent(x[3], by)) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
+    else if (x[2] === 'est' && m === 'POST') {
+      const w = d().workers[body.workerId]; const nm = String(body.estName || '').trim(); const ph = normPhone(body.estPhone);
+      if (!w || w.partnerId !== pt.id || w.estId) fail(res, 404, 'غير موجود');
+      else if (!nm || !ph || ph === w.phone) fail(res, 400, 'اكتب اسم المؤسسة ورقمها (غير رقم العامل)');
+      else { w.estId = network.findOrCreateEst(nm, ph).id; store.save(); network.restore(); send(res, 200, { ok: true }); }
+    } else fail(res, 404, 'غير موجود');
+    return true;
+  }
+  if ((x = p.match(/^\/api\/est\/([a-f0-9]{32})\/(.+)$/))) {
+    const e = network.estByToken(x[1]); if (!e) { fail(res, 404, 'غير موجود'); return true; }
+    const by = { type: 'est', id: e.id, name: e.name }; const rest = x[2]; let y;
+    if (rest === 'state' && m === 'GET') send(res, 200, estState(e));
+    else if (rest === 'invites' && m === 'POST') {
+      const pt = (d().partners || {})[body.shopId];
+      if (!e.confirmedAt) fail(res, 403, 'افتح رابط الدعوة وسجّل الدخول أولاً');
+      else if (!pt || pt.status !== 'active' || !shoprule.consenting(pt)) fail(res, 400, 'اختر المحل');
+      else send(res, 200, network.add('worker', body.items, by, { shopPartnerId: pt.id, estId: e.id }, normPhone));
+    } else if ((y = rest.match(/^invites\/([^/]+)\/sent$/)) && m === 'POST') { if (network.sent(y[1], by)) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
+    else if ((y = rest.match(/^workers\/([^/]+)\/(pause|resume|reject)$/)) && m === 'POST') {
+      const w = d().workers[y[1]];
+      if (!w || w.estId !== e.id) fail(res, 404, 'غير موجود');
+      else if (!e.confirmedAt) fail(res, 403, 'افتح رابط الدعوة وسجّل الدخول أولاً');
+      else {
+        if (y[2] === 'pause') { w.estPaused = now(); if (w.verified) { w.verified = false; w.heldForShop = now(); } w.online = false; }
+        else if (y[2] === 'resume') delete w.estPaused;
+        else { delete w.estId; delete w.estPaused; if (w.verified && !shoprule.estOk(w)) { w.verified = false; w.heldForShop = now(); w.online = false; } }
+        store.save(); network.restore(); send(res, 200, { ok: true });
+      }
+    } else if (rest === 'push' && m === 'POST') { if (shopnotify.subscribe(e, String(body.endpoint || ''))) send(res, 200, { ok: true }); else fail(res, 400, 'تعذّر تفعيل الإشعارات'); }
+    else if (rest === 'push-test' && m === 'POST') { if (now() - (e.pushTestAt || 0) < 20000) fail(res, 429, 'انتظر قليلاً'); else { e.pushTestAt = now(); send(res, 200, { sent: await shopnotify.toShop(e, 'تجربة الإشعار', 'إشعارات مؤسستك تعمل') }); } }
+    else fail(res, 404, 'غير موجود');
+    return true;
+  }
+  return false;
+}
+
+// ───── واجهات الإدارة (بعد التحقق من الدور)
+function admin(req, res, p, m, body, { send, fail, normPhone }) {
+  const me = req.admin; let x;
+  const owner = me.role === 'owner';
+  // هوية المشرف: مفتاح سجله في الفريق (يطابق ‎?s=‎ ورابط دعوته)
+  const staffId = () => { const h = Object.entries(d().staff || {}).find(([, s]) => s.email && s.email === me.email) || Object.entries(d().staff || {}).find(([, s]) => s.name === me.name && s.role === me.role); return h ? h[0].slice(0, 10) : null; };
+  const by = () => (owner ? { type: 'owner', id: 'owner', name: 'إدارة معلم' } : { type: 'supervisor', id: staffId(), name: me.name });
+  const allowed = owner ? ['supervisor', 'shop'] : ['shop'];
+  if (p === '/invites' && m === 'GET') {
+    const b = by(); if (!b.id) { fail(res, 403, 'حسابك غير معروف في الفريق'); return true; }
+    const myShops = owner ? null : new Set(Object.values(d().partners || {}).filter((pt) => ((d().shops[pt.shopId] || {}).supervisorId) === b.id).map((pt) => pt.id));
+    const ests = Object.values(network.ests()).filter((e) => !e.confirmedAt && (owner || network.workersOfEst(e).some((w) => myShops.has(w.partnerId)))).map((e) => {
+      const inv = network.estInvite(e, b); const v = network.view(inv);
+      return { name: e.name, phone: e.phone, workers: network.workersOfEst(e).length, inviteId: inv.id, wa: v.wa };
+    });
+    send(res, 200, { me: { role: me.role, roleName: owner ? 'المدير' : 'مشرف منطقة', name: owner ? '' : me.name }, canAdd: allowed.map((t) => ({ type: t, name: network.TYPE_AR[t] })),
+      items: network.listBy(b).filter((i) => i.type !== 'est'), ests,
+      errors: owner ? network.openErrors().slice(-50).reverse().map((e) => ({ id: e.id, at: e.at, kindName: network.KIND_AR[e.kind] || e.kind, name: e.name, message: e.message, count: e.count })) : [] });
+    return true;
+  }
+  if (p === '/invites' && m === 'POST') {
+    const b = by(); if (!b.id || !allowed.includes(body.type)) { fail(res, 403, 'لا تستطيع إضافة هذا النوع'); return true; }
+    send(res, 200, network.add(body.type, body.items, b, null, normPhone)); return true;
+  }
+  if ((x = p.match(/^\/invites\/([^/]+)\/sent$/)) && m === 'POST') {
+    const inv = network.invites()[x[1]];
+    if (!inv || !(owner || inv.type === 'est' || (inv.by.type === 'supervisor' && inv.by.id === staffId()))) fail(res, 404, 'غير موجود'); else { network.sent(inv.id); send(res, 200, { ok: true }); }
+    return true;
+  }
+  if (p === '/linklog' && m === 'GET') { send(res, 200, { kinds: network.KIND_AR, items: network.linklog().slice(-200).reverse() }); return true; }
+  if ((x = p.match(/^\/linklog\/([^/]+)\/resolve$/)) && m === 'POST') { if (network.resolve(x[1])) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); return true; }
+  return false;
+}
+
+module.exports = { web, api, admin, linkPage, setupPage, estState, plain };

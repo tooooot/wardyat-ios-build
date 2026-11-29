@@ -28,6 +28,8 @@ const merchants = require('./lib/merchants');
 const shopSignup = require('./lib/shopsignup');
 const shoprule = require('./lib/shoprule');
 const shopnotify = require('./lib/shopnotify');
+const network = require('./lib/network');
+const netpages = require('./lib/netpages');
 const shopSignupHits = {};
 const districts = require('./lib/districts');
 const ads = require('./lib/ads');
@@ -153,7 +155,7 @@ const STAFF_ROLES = ['area', 'marketer', 'finance'];
 // صلاحيات الأدوار: [طريقة، نمط المسار]
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
-  area: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets)$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
+  area: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites)$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/sent)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|journeys\/[^/]+\/(next|back|later))$/]],
@@ -631,10 +633,12 @@ async function api(req, res, url) {
       interested: Object.values(db().waitlist || {}).filter((x) => km({ lat, lng }, x) <= 25).length });
   }
 
+  if (await netpages.api(req, res, p, m, body, { send, fail, normPhone, ping })) return;
+
   // ----- أدمن -----
   if (p === '/api/admin-auth/start' && m === 'POST') {
     if (!oauth.enabled().includes('google')) return fail(res, 400, 'دخول Google غير مفعّل');
-    const h = store.token(); db().handoff = db().handoff || {}; db().handoff[h] = { at: now(), done: false, purpose: 'admin' };
+    const h = store.token(); db().handoff = db().handoff || {}; db().handoff[h] = { at: now(), done: false, purpose: 'admin', next: body.next === '/team' ? '/team' : null };
     store.save(); return send(res, 200, { url: oauth.authUrl('google', h) });
   }
 
@@ -643,6 +647,7 @@ async function api(req, res, url) {
     if (!who) return fail(res, 401, 'unauthorized');
     if (!roleAllows(who.role, m, p.replace('/api/admin', ''))) return fail(res, 403, 'صلاحيتك لا تسمح بهذا الإجراء');
     req.admin = who;
+    if (netpages.admin(req, res, p.replace('/api/admin', ''), m, body, { send, fail, normPhone })) return;
     return admin(req, res, url, body);
   }
 
@@ -1041,6 +1046,7 @@ function rtSweep() {
   for (const r of Object.values(db().requests)) if (['searching', 'waiting', 'open', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)) pushRequest(r);
   staffTick();
   shopnotify.run(ping).catch(logErr);
+  network.sweep(); network.restore();
 }
 
 // الكشف المجاني بالسيارة: من عنده سيارة بلا سجل (قديم) يبقى، ومن سجّل سيارته تلزمه موافقة الإدارة
@@ -2138,6 +2144,7 @@ async function webPages(req, res, url) {
     const ap = oauth.enabled().includes('apple'); const gg = oauth.enabled().includes('google');
     return html(res, 200, pages.shell('معلم', `<h1>أهلاً ${pages.esc(c.name || '')} 👋</h1><p>سجّل الدخول بحسابك ونكمل معك بقية الخطوات، دون أي رمز.</p>${gg ? `<a class="btn" href="/j/${mm0[1]}/go/google">الدخول بـ Google</a>` : ''}${ap ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/j/${mm0[1]}/go/apple">الدخول بـ Apple</a>` : ''}`));
   }
+  if (m === 'GET' && netpages.web(req, res, p, { html })) return;
   if (p === '/shop' && m === 'GET') return html(res, 200, shopSignup.page());
   if (p === '/sw-shop.js' && m === 'GET') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(shopnotify.SW); }
   mm0 = p.match(/^\/p\/([a-f0-9]{32})\.webmanifest$/);
@@ -2151,7 +2158,8 @@ async function webPages(req, res, url) {
   if (mm0 && m === 'GET') return html(res, Object.values(investors.map()).some((i) => i.token === mm0[1]) ? 200 : 404, pages.investorPage(mm0[1]));
   mm0 = p.match(/^\/p\/([a-f0-9]{32})$/);
   if (mm0 && m === 'GET') { const pt = partners.byToken(mm0[1]); return pt ? html(res, 200, pages.partnerPage({ token: pt.token, name: pt.name, crafts: cfg.crafts })
-    .replace('<meta name="theme-color"', `<link rel="manifest" href="/p/${pt.token}.webmanifest"><meta name="theme-color"`) + shopnotify.panelSnippet(pt.token)) : html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>')); }
+    .replace('<meta name="theme-color"', `<link rel="manifest" href="/p/${pt.token}.webmanifest"><meta name="theme-color"`) + shopnotify.panelSnippet(pt.token)
+    + `<a href="/add/p/${pt.token}" style="position:fixed;bottom:64px;inset-inline-start:14px;z-index:20;background:#233d7b;color:#fff;border-radius:99px;padding:11px 18px;text-decoration:none;font-weight:700">＋ أضف فنيين</a>`) : html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>')); }
   mm0 = p.match(/^\/auth\/(google|apple)\/callback$/);
   if (mm0 && m === 'POST') {
     const form = await readBody(req).catch(() => ({}));
@@ -2180,7 +2188,8 @@ async function webPages(req, res, url) {
         d.adminSessions[sha(tk)] = { email, exp: now() + 12 * 3600 * 1000 };
         audit('login', { name: who.name, role: who.role, via: 'google' }); store.save();
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': `dl_admin=${tk}; Path=/; Max-Age=${12 * 3600}; HttpOnly; Secure; SameSite=Lax` });
-        return res.end(pages.shell('معلم', '<h1 class="ok">تم الدخول</h1><p>جارٍ فتح لوحة الإدارة…</p><a class="btn" href="/admin">افتح اللوحة</a><script>setTimeout(function(){location.replace("/admin")},700)</script>'));
+        const dest = e.next === '/team' ? '/team' : '/admin';
+        return res.end(pages.shell('معلم', `<h1 class="ok">تم الدخول</h1><p>جارٍ الفتح…</p><a class="btn" href="${dest}">افتح</a><script>setTimeout(function(){location.replace("${dest}")},700)</script>`));
       }
       const ident = `${mm0[1]}:${claims.sub}`;
       const emailVerified = claims.email_verified === true || claims.email_verified === 'true';
@@ -2192,6 +2201,22 @@ async function webPages(req, res, url) {
         u = { id: store.id('u'), phone: null, role: 'customer', name: String(nm).slice(0, 60), email: claims.email || null, emailVerified, identities: [ident], createdAt: now() };
         d.users[u.id] = u;
       }
+      if (e.invite) {   // ربط دعوة: يربط الحساب بمن أضافه
+        delete d.handoff[st.handoff];
+        const r = network.bind(e.invite, u, claims, { identityFor, ua: req.headers['user-agent'] });
+        store.save();
+        if (r.error) return html(res, 409, netpages.plain('تعذّر الربط', `<h1>تعذّر الربط</h1><p>${pages.esc(r.error)}</p><a class="btn" href="/l/${pages.esc(e.invite)}">أعد المحاولة</a>`));
+        const to = network.next(r.inv);
+        if (!to) return html(res, 200, netpages.setupPage(r.inv));
+        const head = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
+        if (r.inv.type === 'supervisor') {
+          const tk = require('crypto').randomBytes(16).toString('hex'); d.adminSessions = d.adminSessions || {};
+          d.adminSessions[sha(tk)] = { email: r.inv.email, exp: now() + 12 * 3600 * 1000 }; store.save();
+          head['set-cookie'] = `dl_admin=${tk}; Path=/; Max-Age=${12 * 3600}; HttpOnly; Secure; SameSite=Lax`;
+        }
+        res.writeHead(200, head);
+        return res.end(netpages.plain('تم الربط', `<h1 class="ok">تم ربط حسابك</h1><p>احفظ هذه الصفحة أو أضفها إلى الشاشة الرئيسية.</p><a class="btn" href="${to}">افتح صفحتك</a><script>setTimeout(function(){location.replace(${JSON.stringify(to)})},900)</script>`));
+      }
       if (e.contact) { try { journeys.bind(e.contact, u); } catch (er) { logErr(er); } }
       if (e.worker) { try { claimWorkerByToken(e.worker, u); } catch (er) { logErr(er); } }   // رابط دعوة العامل: يربط الحساب بملفه بضغطة
       const t = store.token(); d.sessions[t] = u.id; e.done = true; e.doneAt = now(); e.token = t; store.save();
@@ -2201,6 +2226,10 @@ async function webPages(req, res, url) {
       const back = android ? `intent://done#Intent;scheme=dalleni;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(web)};end` : ios ? 'dalleni://done' : null;
       return html(res, 200, pages.shell('معلم', `<h1 class="ok">تم الدخول</h1><p>${back ? 'اضغط الزر للعودة إلى تطبيق معلم.' : 'جارٍ فتح معلم…'}</p><a class="btn" href="${pages.esc(back || web)}">${back ? 'العودة إلى معلم' : 'افتح معلم'}</a>${back ? `<p class="muted">إن لم يفتح التطبيق، ارجع إليه يدوياً من قائمة التطبيقات وسيكتمل الدخول تلقائياً.</p>` : ''}<script>setTimeout(function(){${back ? `location.href=${JSON.stringify(back)}` : `location.replace(${JSON.stringify(web)})`}},${back ? 500 : 900})</script>`));
     } catch (err) {
+      try {   // فشل دخول رابط ربط: يُسجَّل بتشخيصه
+        const st0 = oauth.readState(form.state); const h0 = (d.handoff || {})[st0.handoff];
+        if (h0 && h0.invite) network.log('login', network.byToken(h0.invite), { message: `${err.message}${form.error ? ` (${form.error})` : ''}`.slice(0, 200), ua: req.headers['user-agent'], step: 'login' });
+      } catch (_) {}
       if (asJson) return fail(res, 400, String(err.message || 'تعذّر الدخول'));
       return html(res, 400, msg(String(err.message || 'تعذّر الدخول'), false));
     }

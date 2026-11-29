@@ -1,0 +1,211 @@
+// شبكة الربط: المدير ← مشرف المنطقة ← المحل ← العامل ← المؤسسة (صاحبة إقامته).
+// الإضافة بالاسم والجوال فقط، ثم رسالة واتساب يرسلها المُضيف بيده فيها رابط شخصي (/l/<token>).
+// الربط: يفتح الرابط ← يدخل بـ Google أو Apple ← يُربط حسابه بمن أضافه. لا رموز ولا بصمة جهاز.
+// كل تعثّر يُسجَّل في سجل الربط بتشخيصه، ويظهر للمدير تنبيهاً.
+const crypto = require('crypto');
+const store = require('./store');
+const cfg = require('./config');
+const partners = require('./partners');
+const shoprule = require('./shoprule');
+
+const d = () => store.data();
+const now = () => Date.now();
+const DAY = 24 * 3600 * 1000;
+const TTL = () => Number(process.env.INVITE_DAYS || 14) * DAY;
+const sha = (k) => crypto.createHash('sha256').update(String(k)).digest('hex');
+const crafts = () => cfg.crafts.filter((c) => c.id !== 'other');
+const TYPE_AR = { supervisor: 'مشرف منطقة', shop: 'محل', worker: 'فني', est: 'مؤسسة' };
+const invites = () => (d().invites = d().invites || {});
+const ests = () => (d().establishments = d().establishments || {});
+const byToken = (t) => Object.values(invites()).find((x) => x.token === t) || null;
+const estByToken = (t) => Object.values(ests()).find((x) => x.token === t) || null;
+
+// ───── سجل الربط
+const linklog = () => (d().linklog = d().linklog || []);
+function log(kind, inv, extra = {}) {
+  const L = linklog();
+  const e = { id: store.id('k'), at: now(), kind, level: extra.level || 'error', inviteId: inv ? inv.id : null, type: inv ? inv.type : null, name: inv ? inv.name : null, phone: inv ? inv.phone : null,
+    by: inv ? inv.by : null, message: String(extra.message || '').slice(0, 300), step: extra.step || null, ua: String(extra.ua || '').slice(0, 220), resolved: false, count: 1 };
+  // تكرار المشكلة نفسها لا يملأ السجل
+  const same = L.find((x) => !x.resolved && x.kind === e.kind && x.inviteId === e.inviteId && x.message === e.message);
+  if (same) { same.count++; same.at = e.at; if (e.ua) same.ua = e.ua; store.save(); return same; }
+  L.push(e); if (L.length > 500) L.splice(0, L.length - 500); store.save(); return e;
+}
+const openErrors = () => linklog().filter((x) => !x.resolved && x.level === 'error');
+function resolve(id) { const e = linklog().find((x) => x.id === id); if (!e) return false; e.resolved = true; e.resolvedAt = now(); store.save(); return true; }
+
+const KIND_AR = { bad_token: 'رابط غير صالح', expired: 'رابط منتهٍ', used: 'رابط استُخدم بحساب آخر', login: 'فشل تسجيل الدخول', email: 'بريد غير موثّق',
+  conflict: 'تعارض في الربط', setup: 'تعذّر إكمال البيانات', inapp: 'فُتح داخل متصفح تطبيق', stuck: 'فتح الرابط ولم يكمل', client: 'خطأ في صفحة الربط' };
+
+// ───── المؤسسة
+function findOrCreateEst(name, phone) {
+  let e = Object.values(ests()).find((x) => x.phone === phone);
+  if (!e) { e = { id: store.id('e'), token: store.token(), name: String(name).slice(0, 60), phone, status: 'pending', createdAt: now() }; ests()[e.id] = e; }
+  return e;
+}
+const workersOfEst = (e) => Object.values(d().workers).filter((w) => w.estId === e.id);
+// من عُلّق لغياب شرط يرجع حين يكتمل
+function restore() {
+  let n = 0;
+  for (const w of Object.values(d().workers)) if (w.heldForShop && !w.verified && !w.suspendedAt && shoprule.shopOk(w)) { w.verified = true; delete w.heldForShop; n++; }
+  if (n) store.save(); return n;
+}
+
+// ───── الدعوات
+const linkOf = (inv) => `${cfg.baseUrl}/l/${inv.token}`;
+function message(inv, fromName) {
+  const first = { supervisor: 'أضفتك مشرف منطقة في «معلم»: تضيف محلات منطقتك وتتابعها.', shop: 'أضفنا محلكم في «معلم»: تصلكم طلبات الصيانة وتضيفون فنييكم.',
+    worker: 'أضفتك فنياً في «معلم»: تصلك طلبات صيانة قريبة منك.', est: 'عمالكم مسجّلون في «معلم». من لوحة مؤسستكم تتابعونهم وتضيفون وتوقفون.' }[inv.type];
+  return `السلام عليكم ${inv.name} 👋\n${first}\n${fromName ? `من: ${fromName}\n` : ''}\nافتح رابطك الخاص وسجّل الدخول (لا تشاركه):\n${linkOf(inv)}`;
+}
+function view(inv) {
+  const status = inv.boundAt ? (inv.doneAt ? 'linked' : 'setup') : inv.openedAt ? 'opened' : inv.sentAt ? 'sent' : 'new';
+  const err = openErrors().find((x) => x.inviteId === inv.id);
+  const text = message(inv, inv.by.name);
+  return { id: inv.id, type: inv.type, typeName: TYPE_AR[inv.type], name: inv.name, phone: inv.phone, status, error: err ? `${KIND_AR[err.kind] || err.kind}: ${err.message}` : null,
+    link: linkOf(inv), wa: `https://wa.me/${inv.phone}?text=${encodeURIComponent(text)}`, createdAt: inv.createdAt };
+}
+const sameOwner = (inv, by) => inv.by.type === by.type && inv.by.id === by.id;
+// يضيف قائمة (اسم + جوال). الرقم المضاف سابقاً من المُضيف نفسه يُجدَّد رابطه ولا يتكرر
+function add(type, items, by, extra, normPhone) {
+  if (!TYPE_AR[type]) return { error: 'نوع غير صحيح' };
+  const added = []; const failed = [];
+  for (const it of (Array.isArray(items) ? items : []).slice(0, 100)) {
+    const name = String((it && it.name) || '').trim().slice(0, 60); const phone = normPhone(it && it.phone);
+    if (!name || !phone) { failed.push({ name: name || String((it && it.phone) || ''), error: 'اسم أو رقم غير صحيح' }); continue; }
+    let inv = Object.values(invites()).find((x) => x.type === type && x.phone === phone && sameOwner(x, by));
+    if (!inv) {
+      if (Object.values(invites()).filter((x) => sameOwner(x, by) && now() - x.createdAt < DAY).length >= 200) { failed.push({ name, error: 'بلغت حد الإضافة اليومي' }); continue; }
+      inv = { id: store.id('v'), token: store.token(), type, name, phone, by: { type: by.type, id: by.id, name: by.name }, createdAt: now(), ...(extra || {}) }; invites()[inv.id] = inv;
+    } else Object.assign(inv, extra || {});
+    inv.name = name; inv.expiresAt = now() + TTL(); added.push(view(inv));
+  }
+  store.save();
+  return { added, failed };
+}
+const listBy = (by) => Object.values(invites()).filter((x) => sameOwner(x, by)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300).map(view);
+function sent(id, by) { const inv = invites()[id]; if (!inv || (by && !sameOwner(inv, by))) return false; inv.sentAt = now(); store.save(); return true; }
+// دعوة لوحة مؤسسة: يرسلها المدير أو المشرف
+function estInvite(e, by) {
+  let inv = Object.values(invites()).find((x) => x.type === 'est' && x.estId === e.id);
+  if (!inv) { inv = { id: store.id('v'), token: store.token(), type: 'est', name: e.name, phone: e.phone, estId: e.id, by: { type: by.type, id: by.id, name: by.name }, createdAt: now() }; invites()[inv.id] = inv; }
+  if (!inv.boundAt) inv.expiresAt = now() + TTL();
+  store.save(); return inv;
+}
+
+const INAPP = /FBAN|FBAV|Instagram|Snapchat|TikTok|Line\/|; wv\)|WhatsApp/i;
+function open(token, ua) {
+  const inv = byToken(token);
+  if (!inv) { log('bad_token', null, { message: 'رابط ربط غير موجود', ua, step: 'open' }); return { error: 'الرابط غير صالح. اطلب رابطاً جديداً ممن أرسله لك.' }; }
+  if (!inv.boundAt && inv.expiresAt < now()) { log('expired', inv, { ua, step: 'open', message: 'انتهت صلاحية الرابط' }); return { error: 'انتهت صلاحية الرابط. اطلب رابطاً جديداً ممن أرسله لك.' }; }
+  if (!inv.openedAt) { inv.openedAt = now(); store.save(); }
+  const inapp = INAPP.test(ua || '');
+  if (inapp) log('inapp', inv, { ua, step: 'open', level: 'warn', message: 'قد يمنع Google الدخول من هذا المتصفح' });
+  return { inv, inapp };
+}
+
+// بعد دخول Google/Apple: يربط الحساب بالدعوة
+function bind(token, user, claims, { identityFor, ua }) {
+  const inv = byToken(token);
+  if (!inv) { log('bad_token', null, { message: 'رابط غير موجود بعد الدخول', ua, step: 'bind' }); return { error: 'الرابط غير صالح' }; }
+  const fail = (kind, msg) => { log(kind, inv, { message: msg, ua, step: 'bind' }); return { error: msg }; };
+  if (inv.boundAt && inv.userId !== user.id) return fail('used', 'هذا الرابط مربوط بحساب آخر. ادخل بالحساب نفسه أو اطلب رابطاً جديداً.');
+  if (!inv.boundAt && inv.expiresAt < now()) return fail('expired', 'انتهت صلاحية الرابط');
+  if (inv.type === 'supervisor') {
+    const email = String(claims.email || '').toLowerCase(); const verified = claims.email_verified === true || claims.email_verified === 'true';
+    if (!email || !verified) return fail('email', 'يلزم حساب ببريد موثّق');
+    const key = sha('email:' + email); const who = identityFor(email);
+    if (who && !(inv.boundAt && inv.userId === user.id)) return fail('conflict', 'هذا البريد مضاف في الفريق من قبل');
+    d().staff = d().staff || {};
+    if (!d().staff[key]) d().staff[key] = { name: inv.name, role: 'area', email, at: now(), districts: [], phone: inv.phone, invitedBy: inv.by.id };
+    inv.staffId = key.slice(0, 10); inv.email = email; inv.doneAt = now();
+  }
+  if (inv.type === 'est') {
+    const e = ests()[inv.estId]; if (!e) return fail('conflict', 'المؤسسة غير موجودة');
+    if (e.userId && e.userId !== user.id) return fail('used', 'هذه المؤسسة مربوطة بحساب آخر');
+    e.userId = user.id; e.confirmedAt = e.confirmedAt || now(); e.status = e.status === 'suspended' ? 'suspended' : 'active'; inv.doneAt = now();
+  }
+  if (inv.type === 'shop') {
+    const p = Object.values(d().partners || {}).find((x) => x.phone === inv.phone);
+    if (p) { if (p.userId && p.userId !== user.id) return fail('used', 'هذا المحل مربوط بحساب آخر'); p.userId = user.id; inv.partnerId = p.id; inv.doneAt = now(); }
+  }
+  if (inv.type === 'worker') {
+    const mine = Object.values(d().workers).find((w) => w.userId === user.id);
+    const byPhone = Object.values(d().workers).find((w) => w.phone === inv.phone && !w.test);
+    if (mine && byPhone && mine.id !== byPhone.id) return fail('conflict', 'حسابك مربوط بملف فني برقم آخر');
+    if (byPhone && byPhone.userId && byPhone.userId !== user.id) return fail('used', 'هذا الرقم مربوط بحساب آخر');
+  }
+  inv.boundAt = inv.boundAt || now(); inv.userId = user.id; inv.setupKey = store.token(); inv.setupAt = now();
+  // ما سبق من أخطاء لهذه الدعوة انحلّ
+  for (const x of linklog()) if (x.inviteId === inv.id && !x.resolved) { x.resolved = true; x.resolvedAt = now(); }
+  store.save(); if (inv.type === 'est') restore();
+  return { ok: true, inv };
+}
+
+const next = (inv) => {
+  if (inv.type === 'supervisor') return '/team';
+  if (inv.type === 'est') return `/e/${ests()[inv.estId].token}`;
+  if (inv.type === 'shop' && inv.doneAt) return `/p/${d().partners[inv.partnerId].token}`;
+  return null;   // يحتاج إكمال بيانات
+};
+
+// إكمال بيانات المحل (التخصصات والموقع) أو الفني (الحرفة والمؤسسة)
+function setup(token, body, normPhone) {
+  const inv = byToken(token);
+  if (!inv || !inv.setupKey || String(body.key || '') !== inv.setupKey || now() - inv.setupAt > DAY) return { error: 'انتهت الجلسة. افتح رابطك وسجّل الدخول من جديد.' };
+  const fail = (msg) => { log('setup', inv, { message: msg, step: 'setup' }); return { error: msg }; };
+  const user = d().users[inv.userId]; if (!user) return fail('الحساب غير موجود');
+  const lat = Number(body.lat); const lng = Number(body.lng);
+  const hasPt = body.lat != null && body.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && lat >= 15 && lat <= 33 && lng >= 34 && lng <= 56;
+  if (inv.type === 'shop') {
+    if (inv.doneAt) return { go: next(inv) };
+    const picked = [...new Set((Array.isArray(body.crafts) ? body.crafts : []).map(String))].filter((c) => crafts().some((x) => x.id === c));
+    if (!picked.length) return fail('اختر تخصصاً واحداً على الأقل');
+    if (!hasPt) return fail('حدّد موقع المحل على الخريطة');
+    const sh = Object.values(d().shops).find((s) => s.phone === inv.phone) || { id: store.id('s'), createdAt: now() };
+    Object.assign(sh, { name: inv.name, phone: inv.phone, craft: picked[0], crafts: picked, lat, lng, city: 'manual', source: 'signup', status: 'responsible', userId: user.id, supervisorId: inv.by.type === 'supervisor' ? inv.by.id : sh.supervisorId || null });
+    d().shops[sh.id] = sh;
+    const p = partners.create({ name: inv.name, phone: inv.phone, type: 'shop', shopId: sh.id, area: inv.by.type === 'supervisor' ? `مشرف: ${inv.by.name}` : '' });
+    p.consent = true; p.userId = user.id; if (!user.phone) user.phone = inv.phone;
+    inv.partnerId = p.id; inv.doneAt = now(); store.save(); partners.placeWaiting();
+    return { go: next(inv) };
+  }
+  if (inv.type === 'worker') {
+    const p = (d().partners || {})[inv.shopPartnerId];
+    if (!p || p.status !== 'active') return fail('المحل الذي أُضفت إليه غير متاح');
+    const craft = String(body.craft || ''); if (!crafts().some((c) => c.id === craft)) return fail('اختر حرفتك');
+    let e = inv.estId ? ests()[inv.estId] : null;
+    if (!e) {
+      const nm = String(body.estName || '').trim().slice(0, 60); const ph = normPhone(body.estPhone);
+      if (!nm || !ph) return fail('اكتب اسم مؤسستك ورقم جوالها');
+      if (ph === inv.phone) return fail('رقم المؤسسة لا يكون رقمك');
+      e = findOrCreateEst(nm, ph);
+    }
+    let w = Object.values(d().workers).find((x) => x.userId === user.id) || Object.values(d().workers).find((x) => x.phone === inv.phone && !x.test);
+    const fromShop = inv.by.type === 'shop';
+    if (w && w.partnerId && w.partnerId !== p.id && !w.partnerRemoved && !w.autoPlaced) return fail('أنت ضمن فريق محل آخر. اطلب منه إزالتك أولاً.');
+    if (!w) { const { slugify } = require('./core'); w = { id: store.id('w'), phone: inv.phone, name: inv.name, craft, slug: slugify(inv.name), claimed: false, verified: false, online: false, jobs: 0, rating: 0, ratingCount: 0, createdAt: now() }; d().workers[w.id] = w; }
+    Object.assign(w, { craft, claimed: true, userId: user.id, estId: e.id, partnerId: p.id, partnerSince: now(), partnerRemoved: null });
+    delete w.autoPlaced; delete w.estPaused;
+    const sh = p.shopId && d().shops[p.shopId];
+    if (hasPt) { w.lat = lat; w.lng = lng; } else if (w.lat == null && sh) { w.lat = sh.lat; w.lng = sh.lng; w.approxLocation = true; }
+    // أضافه محله: موثّق بكفالته. أضافته مؤسسته: ينتظر قبول المحل
+    if (fromShop) { w.vouchedBy = p.id; w.approvedAt = now(); w.verified = true; delete w.heldForShop; w.shopNotified = p.id; }
+    else { w.verified = false; delete w.shopNotified; }
+    user.role = 'worker'; user.name = user.name || w.name; if (!user.phone) user.phone = inv.phone;
+    inv.doneAt = now(); inv.workerId = w.id; store.save();
+    if (w.verified && !shoprule.shopOk(w)) { w.verified = false; w.heldForShop = now(); store.save(); }
+    return { done: true, waiting: !w.verified ? (fromShop ? `بانتظار مؤسسة «${e.name}» أن تفتح لوحتها` : 'بانتظار قبول المحل') : null };
+  }
+  return fail('لا يحتاج هذا الرابط بيانات إضافية');
+}
+
+// دورياً: من فتح رابطه ولم يكمل خلال ساعتين يُسجَّل مرة واحدة
+function sweep() {
+  for (const inv of Object.values(invites())) {
+    if (inv.doneAt || inv.stuckLogged || !inv.openedAt || now() - inv.openedAt < Number(process.env.STUCK_HOURS || 2) * 3600e3 || inv.expiresAt < now()) continue;
+    inv.stuckLogged = now(); log('stuck', inv, { step: inv.boundAt ? 'setup' : 'login', message: inv.boundAt ? 'سجّل الدخول ولم يكمل بياناته' : 'فتح الرابط ولم يسجّل الدخول' });
+  }
+}
+
+module.exports = { add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
