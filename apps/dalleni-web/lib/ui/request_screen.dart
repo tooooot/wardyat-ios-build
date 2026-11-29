@@ -35,6 +35,9 @@ List<Map<String, dynamic>> sortOffers(List<Map<String, dynamic>> offers, String 
       });
 }
 
+/// مرّت عشرون دقيقة على الطلب بلا فني
+bool slowSearch(Map<String, dynamic> r) => r['createdAt'] is num && DateTime.now().millisecondsSinceEpoch - (r['createdAt'] as num) > 20 * 60000;
+
 class RequestScreen extends StatefulWidget {
   final String requestId;
   const RequestScreen({super.key, required this.requestId});
@@ -450,7 +453,7 @@ class _RequestScreenState extends State<RequestScreen> {
     if (status == 'open') {
       out.add(Text(offers.isEmpty ? 'بانتظار عروض الفنيين القريبين' : 'وصلك ${offers.length == 1 ? 'عرض' : 'عروض'}، اختر الفني المناسب', key: const Key('offers_heading'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)));
       out.add(const SizedBox(height: 8));
-      if (offers.isEmpty) out.add(const Text('أرسلنا طلبك للفنيين المتاحين قربك، وستظهر العروض هنا.', style: TextStyle(height: 1.6)));
+      if (offers.isEmpty) out.add(Text(slowSearch(r) ? 'لم يصل عرض بعد. طلبك قائم، ويمكنك مراسلة الإدارة من أيقونة المحادثة أعلى الشاشة.' : 'أرسلنا طلبك للفنيين المتاحين قربك، وستظهر العروض هنا.', style: const TextStyle(height: 1.6)));
       if (offers.length > 1) {
         out.add(SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
           for (final e in const {'best': 'المقترح', 'price': 'الأرخص', 'eta': 'الأسرع', 'rating': 'التقييم'}.entries)
@@ -486,15 +489,24 @@ class _RequestScreenState extends State<RequestScreen> {
   }
 
   Widget _searchCard(Map<String, dynamic> r, String status, ColorScheme cs) {
+    // حين يطول الانتظار: سبب واضح ومخرج، لا دوران صامت
+    final late = status == 'waiting' || slowSearch(r);
     return Card(
       key: const Key('wait_card'),
       color: cs.primaryContainer,
-      child: const Padding(
-        padding: EdgeInsets.all(18),
-        child: Row(children: [
-          SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3)),
-          SizedBox(width: 14),
-          Expanded(child: Text('نبحث عن فني لك', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3)),
+            SizedBox(width: 14),
+            Expanded(child: Text('نبحث عن فني لك', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+          ]),
+          if (late) ...[
+            const SizedBox(height: 8),
+            const Text('لا فني متاح الآن. طلبك مسجّل ونخبرك فور توفره.', key: Key('no_tech'), style: TextStyle(height: 1.5)),
+            TextButton.icon(key: const Key('ask_admin'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.support_agent), label: const Text('راسل الإدارة')),
+          ],
         ]),
       ),
     );

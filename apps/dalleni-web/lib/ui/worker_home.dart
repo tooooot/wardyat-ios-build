@@ -167,6 +167,59 @@ Future<String?> Function() pickReceipt = () async {
   return 'data:image/jpeg;base64,${base64Encode(await x.readAsBytes())}';
 };
 
+/// المحل الأقرب (ينتقل أو يبقى)، ومن لم يقبله محل
+class _ShopNotice extends StatefulWidget {
+  const _ShopNotice();
+  @override
+  State<_ShopNotice> createState() => _ShopNoticeState();
+}
+
+class _ShopNoticeState extends State<_ShopNotice> {
+  bool _busy = false;
+
+  Future<void> _answer(bool move) async {
+    setState(() => _busy = true);
+    try {
+      await Api.post('/api/worker/nearer', {'move': move});
+      await session.refresh();
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = session.worker ?? const {};
+    final shop = w['shop'] is Map ? w['shop'] as Map : null;
+    final n = shop?['nearer'] is Map ? shop!['nearer'] as Map : null;
+    if (n != null) {
+      return Card(
+        key: const Key('nearer_card'),
+        color: const Color(0xFFFFF4CC),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('محل أقرب لك: ${n['name']} · ${n['km']} كم', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const Text('بعد الانتقال تتوقف طلباتك حتى يقبلك المحل الجديد.', style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 8),
+            FilledButton(key: const Key('nearer_move'), onPressed: _busy ? null : () => _answer(true), child: const Text('اطلب الانتقال')),
+            TextButton(key: const Key('nearer_stay'), onPressed: _busy ? null : () => _answer(false), child: const Text('أبقى')),
+          ]),
+        ),
+      );
+    }
+    if (w['shopRejected'] == true) {
+      return const Card(
+        key: Key('shop_rejected'),
+        color: Color(0xFFFFE6C7),
+        child: ListTile(leading: Icon(Icons.person_off_outlined), title: Text('لم يقبلك المحل', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('نربطك بأقرب محل آخر ونخبرك. وإن كان لك محل فاطلب منه إضافتك برقم جوالك.')),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+}
+
 class _EarningsTab extends StatefulWidget {
   const _EarningsTab();
 
@@ -897,6 +950,7 @@ class _DashboardState extends State<_Dashboard> {
                 ]),
               ),
               const WorkerTickets(),
+              const _ShopNotice(),
               if (w['needsSponsor'] == true)
                 Card(color: const Color(0xFFFFE6C7), child: ListTile(key: const Key('sponsor_banner'), leading: const Icon(Icons.warning_amber_rounded), title: const Text('أكمل بيانات الكفيل لتصلك الطلبات'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))))),
               if ((w['commissionDue'] ?? 0) > 0)

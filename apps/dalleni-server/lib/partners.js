@@ -188,6 +188,7 @@ function placeWaiting() {
     const next = kmTo(w, pl.partner.id); if (next == null || cur - next < closerBy()) continue;
     if (w.autoPlaced && !shoprule.shopOk(w)) { w.partnerId = pl.partner.id; w.partnerSince = Date.now(); w.autoPlaced = pl.how; continue; }
     if (w.nearer && w.nearer.partnerId === pl.partner.id) continue;
+    if (w.nearerNo === pl.partner.id) continue;   // اختار البقاء: لا نعيد عرضه
     w.nearer = { partnerId: pl.partner.id, name: pl.name, phone: pl.phone, km: Math.round(next * 10) / 10, at: Date.now() };
     offers.push({ userId: w.userId, ...w.nearer });
   }

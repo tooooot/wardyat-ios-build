@@ -26,6 +26,16 @@ Future<void> workerApp(WidgetTester t, {Map<String, dynamic>? w, List open = con
 }
 
 void main() {
+  testWidgets('محل أقرب: «أبقى» يرسل الرفض', (t) async {
+    await workerApp(t, w: {...worker(), 'shop': {'name': 'البعيد', 'verified': true, 'nearer': {'partnerId': 'n', 'name': 'القريب', 'km': 1.2}}});
+    server.json('POST', '/api/worker/nearer', {'worker': worker()});
+    await t.ensureVisible(find.byKey(const Key('nearer_stay')));
+    await t.tap(find.byKey(const Key('nearer_stay')));
+    await settle(t, 5);
+    expect(server.where('POST', '/api/worker/nearer').single.$3, {'move': false});
+    await closeApp(t);
+  });
+
   testWidgets('الإشعارات: العاجل بطاقة بارزة، والفارغة تقول لا شيء', (t) async {
     await setupApp(t, user: me());
     server.json('GET', '/api/me/notices', {'items': [{'kind': 'shop_ticket', 'title': 'بلاغ على فريقك', 'sub': 'سالم', 'urgent': true}, {'kind': 'pending_worker', 'title': 'نادر ينتظر قبولك', 'sub': 'سباكة'}]});

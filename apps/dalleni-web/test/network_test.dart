@@ -10,6 +10,7 @@ import 'package:fanni/ui/net/setup.dart';
 import 'package:fanni/ui/net/shop_home.dart';
 import 'package:fanni/ui/net/network_admin.dart';
 import 'package:fanni/ui/net/areas.dart';
+import 'package:fanni/ui/net/add_customers.dart';
 import 'helpers.dart';
 
 final tok = 'a' * 32;
@@ -222,5 +223,19 @@ void main() {
     expect(server.where('POST', '/api/admin/areas/d9/invite').single.$3['shopId'], 's1');
     expect(launched.single, contains('wa.me/966555000002'));
     expect(server.where('POST', '/api/admin/invites/v5/sent'), hasLength(1));
+  });
+
+  testWidgets('أضف عملاءك: رسالة باسم المحل برابطه إلى رقم بصيغة واتساب', (t) async {
+    await setupApp(t, user: me());
+    expect(waNumber('055 512 3456'), '966555123456');
+    Native.pickContactFn = () async => {'name': 'أبو خالد', 'phone': '0555123456'};
+    await t.pumpWidget(const MaterialApp(home: AddCustomersScreen(shopName: 'محل الأمانة', link: 'https://x/q')));
+    await t.tap(find.byKey(const Key('cu_contacts')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('cu_wa_0555123456')));
+    await t.pumpAndSettle();
+    expect(launched.single, startsWith('https://wa.me/966555123456?text='));
+    expect(Uri.decodeComponent(launched.single), contains('محل الأمانة'));
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
   });
 }

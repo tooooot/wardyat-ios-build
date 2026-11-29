@@ -7,6 +7,7 @@ import '../ext.dart';
 import '../menus.dart';
 import '../notices.dart';
 import 'add_people.dart';
+import 'add_customers.dart';
 import 'areas.dart';
 import 'common.dart';
 
@@ -99,6 +100,8 @@ class _ShopHomeState extends State<ShopHome> {
       out.add(InfoRow(icon: Icons.person_outline, title: '${w['name']} ينتظر قبولك', sub: '${w['craft'] ?? ''}', onTap: () => _pending(w)));
     }
     if (open.isNotEmpty || pending.isNotEmpty) out.add(InfoRow(icon: Icons.person_add_alt, title: 'أضف فنيين', onTap: _addWorkers));
+    final qr = '${st?['qr']?['link'] ?? ''}';
+    if (workers.isNotEmpty && qr.isNotEmpty) out.add(InfoRow(key: const Key('add_customers'), icon: Icons.group_add_outlined, title: 'أضف عملاءك', sub: 'دعوة باسم محلك من واتساب', onTap: () => _push(AddCustomersScreen(shopName: '${session.net?['shop']?['name'] ?? 'محلنا'}', link: qr))));
     out.add(InfoRow(icon: Icons.payments_outlined, title: 'ربح محلك: ${st?['money']?['accrued'] ?? 0} ريال', sub: '$online متصل من ${workers.length}'));
     return out;
   }

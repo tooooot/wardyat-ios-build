@@ -1093,7 +1093,7 @@ function workerSelf(w) {
   const _sp = w.partnerId && (db().partners || {})[w.partnerId];
   return { idStatus: w.idStatus || 'none', idNote: w.idNote || null, disabledServices: w.disabledServices || [], paused: !!w.paused, duesLimit: DUES_LIMIT(), commissionDue: ((db().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0)), needsSponsor: sponsorRequired() && !partners.hasSponsor(w), sponsorName: _sp ? _sp.name : (w.sponsor ? w.sponsor.name : null), sponsorLinked: !!_sp, hasCar: !!w.hasCar, prices: w.prices || {}, lat: w.lat ?? null, lng: w.lng ?? null, id: w.id, name: w.name, craft: w.craft, online: !!w.online, verified: !!w.verified, claimed: !!w.claimed, slug: w.slug,
     rating: w.rating || 0, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, photo: w.photo || null, shopName: w.nominatedBy ? (db().shops[w.nominatedBy] || {}).name : null,
-    pageUrl: `${cfg.baseUrl}/w/${w.slug}`, lat: w.lat, lng: w.lng, shop: partners.shopCard(w),
+    pageUrl: `${cfg.baseUrl}/w/${w.slug}`, lat: w.lat, lng: w.lng, shop: partners.shopCard(w), shopRejected: !!((w.rejectedBy || []).length && !w.partnerId && !w.verified),
     myServices: w.myServices || [], serviceOrder: w.serviceOrder || [], radiusKm: w.radiusKm || null, gallery: w.gallery || [],
     vehicle: w.vehicle ? { type: w.vehicle.type, color: w.vehicle.color, plate: w.vehicle.plate, status: w.vehicle.status, note: w.vehicle.note || null, hasImage: !!w.vehicle.image } : null, hasCarOk: vehicleOk(w) };
 }
@@ -1227,6 +1227,15 @@ async function worker(req, res, url, body, user) {
     return send(res, 200, x);
   }
   if (p === '/api/worker/me' && m === 'GET') return send(res, 200, { worker: workerSelf(w) });
+  if (p === '/api/worker/nearer' && m === 'POST') {   // المحل الأقرب: ينتقل (وينتظر قبوله) أو يبقى
+    const n = w.nearer; if (!n || !(db().partners || {})[n.partnerId]) return fail(res, 404, 'لا عرض قائم');
+    if (body.move === true) {
+      if (Object.values(db().requests).some((r) => r.assignedWorkerId === w.id && !['done', 'cancelled'].includes(r.status))) return fail(res, 409, 'أنهِ طلبك الجاري أولاً');
+      Object.assign(w, { partnerId: n.partnerId, partnerSince: now(), autoPlaced: 'nearest', verified: false, online: false });
+      delete w.vouchedBy; delete w.approvedAt; delete w.heldForShop; delete w.shopNotified;
+    } else w.nearerNo = n.partnerId;
+    delete w.nearer; store.save(); return send(res, 200, { worker: workerSelf(w) });
+  }
   if (p === '/api/worker/online' && m === 'POST') {
     const lat = num(body.lat); const lng = num(body.lng);
     if (lat != null && lng != null) { w.lat = lat; w.lng = lng; try { partners.autoPlace(w); } catch (e) { logErr(e); } }
