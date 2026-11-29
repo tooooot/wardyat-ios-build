@@ -25,6 +25,8 @@ const journeys = require('./lib/journeys');
 const learn = require('./lib/learn');
 const investors = require('./lib/investors');
 const merchants = require('./lib/merchants');
+const shopSignup = require('./lib/shopsignup');
+const shopSignupHits = {};
 const districts = require('./lib/districts');
 const ads = require('./lib/ads');
 const ADS_DIR = () => process.env.ADS_DIR || '/ads-in';   // مجلد رفع مصنع الصور (للقراءة فقط)
@@ -342,6 +344,14 @@ async function api(req, res, url) {
     clientErrs.push({ at: now(), kind: String(body.kind || '').slice(0, 20), text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400), page: String(body.page || '').slice(0, 80), ua: String(req.headers['user-agent'] || '').slice(0, 160) });
     if (clientErrs.length > 80) clientErrs.shift();
     return send(res, 200, { ok: true });
+  }
+  if (p === '/api/shop-signup' && m === 'POST') {
+    // حد لكل جهاز: يكفي مشرف منطقة يسجّل عدة محلات، ويمنع الإغراق
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const hits = (shopSignupHits[ip] = (shopSignupHits[ip] || []).filter((t) => now() - t < 3600e3));
+    if (hits.length >= Number(process.env.SHOP_SIGNUP_LIMIT || 30)) return fail(res, 429, 'محاولات كثيرة، حاول بعد ساعة');
+    hits.push(now());
+    const r0 = shopSignup.submit(body, normPhone); return r0.ok ? send(res, 200, { ok: true }) : fail(res, r0.code, r0.error);
   }
   if (p === '/api/join/shop' && m === 'GET') {   // أي محل سيكون العامل تحته؟ (للمعاينة في صفحة التسجيل)
     const pl = partners.placeFor({ craft: url.searchParams.get('craft') || '', lat: num(url.searchParams.get('lat')), lng: num(url.searchParams.get('lng')) });
@@ -1343,7 +1353,10 @@ async function admin(req, res, url, body) {
   }
   if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
   if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => ({ ...workerSelf(w), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null })) });
-  if (p === '/shops') return send(res, 200, { items: Object.values(d.shops).sort((a, b) => (b.sent || 0) - (a.sent || 0)).slice(0, 400).map((s) => ({ id: s.id, name: s.name, phone: s.phone || null, craft: s.craft, city: s.city, status: s.status, sent: s.sent || 0, responses: s.responses || 0, optedOut: !!s.optedOut, ...(s.phone ? { invite: shopInvite(s) } : {}), partner: !!Object.values(d.partners || {}).find((x) => x.shopId === s.id && x.status === 'active'), rating: s.rating || 0, ratingCount: s.ratingCount || 0 })), total: Object.keys(d.shops).length });
+  if (p === '/shop-signup' && m === 'GET') return send(res, 200, { open: shopSignup.isOpen(), link: `${cfg.baseUrl}/shop` });
+  if (p === '/shop-signup' && m === 'POST') { const open = shopSignup.setOpen(body.open === true); audit('shopSignup', { open, by: req.admin && req.admin.name }); return send(res, 200, { open }); }
+  // المنتظرون الاعتماد أولاً حتى لا يسقطوا خارج أول 400
+  if (p === '/shops') return send(res, 200, { items: Object.values(d.shops).sort((a, b) => (b.status === 'pending') - (a.status === 'pending') || (b.sent || 0) - (a.sent || 0)).slice(0, 400).map((s) => ({ id: s.id, name: s.name, phone: s.phone || null, craft: s.craft, city: s.city, status: s.status, sent: s.sent || 0, responses: s.responses || 0, optedOut: !!s.optedOut, ...(s.phone ? { invite: shopInvite(s) } : {}), partner: !!Object.values(d.partners || {}).find((x) => x.shopId === s.id && x.status === 'active'), rating: s.rating || 0, ratingCount: s.ratingCount || 0 })), total: Object.keys(d.shops).length });
   if (p === '/outbox') return send(res, 200, { items: d.outbox.slice(-200).reverse() });
   mm = p.match(/^\/workers\/([^/]+)$/);
   if (mm && m === 'GET') {
@@ -2109,6 +2122,7 @@ async function webPages(req, res, url) {
     const ap = oauth.enabled().includes('apple'); const gg = oauth.enabled().includes('google');
     return html(res, 200, pages.shell('معلم', `<h1>أهلاً ${pages.esc(c.name || '')} 👋</h1><p>سجّل الدخول بحسابك ونكمل معك بقية الخطوات، دون أي رمز.</p>${gg ? `<a class="btn" href="/j/${mm0[1]}/go/google">الدخول بـ Google</a>` : ''}${ap ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/j/${mm0[1]}/go/apple">الدخول بـ Apple</a>` : ''}`));
   }
+  if (p === '/shop' && m === 'GET') return html(res, 200, shopSignup.page());
   if (p === '/join' && m === 'GET') return html(res, 200, pages.joinPage({ partner: url.searchParams.get('p') || '', crafts: cfg.crafts.filter((c) => c.id !== 'other').concat(cfg.crafts.filter((c) => c.id === 'other')) }));
   mm0 = p.match(/^\/inv\/([a-f0-9]{32})$/);
   if (mm0 && m === 'GET') return html(res, Object.values(investors.map()).some((i) => i.token === mm0[1]) ? 200 : 404, pages.investorPage(mm0[1]));

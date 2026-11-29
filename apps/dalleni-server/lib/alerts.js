@@ -67,6 +67,7 @@ function compute(opt = {}) {
     add({ key: 'pending-workers', sev: oldest > 12 ? 'warn' : 'info', title: `${pend.length} ${pend.length === 1 ? 'فني' : 'فنيين'} بانتظار التوثيق`, detail: `أقدمهم منذ ${Math.round(oldest)} ساعة. راجعهم من تبويب الفنيين`, kind: 'pending' });
   }
   for (const s of Object.values(d.shops || {})) {
+    if (s.status === 'pending' && !s.test) add({ key: `shopreg:${s.id}`, sev: 'warn', title: `محل «${s.name}» سجّل وينتظر اعتمادك (${craftName(s.craft)})`, detail: 'من «المحلات والشركاء» اضغط «اعتمد المحل»', kind: 'shopreg' });
     if (s.status === 'registered' && s.registeredAt && now - s.registeredAt < 72 * 3600e3 && !s.test) add({ key: `shopreg:${s.id}`, sev: 'warn', title: `محل «${s.name}» قبل الدعوة وسجّل (${craftName(s.craft)})`, detail: 'عيّنه مشرفاً من غرفة التوسع ليصله الطلب فوراً', kind: 'shopreg' });
   }
   for (const t of Object.values(d.support || {})) if (t.unread > 0 && (!t.partnerId || now - t.at > 2 * 3600e3)) add({ key: `support:${t.userId}`, sev: 'warn', title: `رسالة من ${t.name} للإدارة (${t.unread})`, detail: 'ردّ عليه من المزيد ← رسائل العملاء', kind: 'support' });
