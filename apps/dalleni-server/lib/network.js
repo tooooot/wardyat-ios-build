@@ -169,7 +169,7 @@ function setup(token, body, normPhone) {
   const user = d().users[inv.userId]; if (!user) return fail('الحساب غير موجود');
   const lat = Number(body.lat); const lng = Number(body.lng);
   const hasPt = body.lat != null && body.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && lat >= 15 && lat <= 33 && lng >= 34 && lng <= 56;
-  if (inv.type === 'supervisor') {   // محل المشرف نفسه. لا يُسجَّل له supervisorId: حصة المشرف عن محلات يضيفها لا عن محله
+  if (inv.type === 'supervisor') {   // محل المشرف نفسه (يتبعه عند أول قراءة لصفحته: whoAmI)
     if (inv.partnerId) return { go: next(inv) };
     const picked = [...new Set((Array.isArray(body.crafts) ? body.crafts : []).map(String))].filter((c) => crafts().some((x) => x.id === c));
     if (!picked.length) return fail('اختر تخصصاً واحداً على الأقل');

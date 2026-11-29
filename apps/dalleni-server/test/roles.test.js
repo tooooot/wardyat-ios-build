@@ -14,7 +14,7 @@ const user = (id, email, token) => { const d = store.data(); d.users[id] = { id,
 const app = async (token, m, p, body) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json() }; };
 
 let inv; let staffId;
-test('المشرف يرتبط ثم يسجّل محله: صفحة محل وإشراف معاً، بلا حصة على محله', async () => {
+test('المشرف يرتبط ثم يسجّل محله: صفحة محل وإشراف معاً', async () => {
   const r = await admin('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'خالد', phone: '0555123000' }], district: dd.id });
   assert.equal(r.s, 200);
   inv = Object.values(network.invites()).find((x) => x.phone === '966555123000');
@@ -27,7 +27,7 @@ test('المشرف يرتبط ثم يسجّل محله: صفحة محل وإشر
   const me = (await app('tok-sup', 'GET', '/api/me/network')).j;
   assert.ok(me.shop); assert.ok(me.supervisor);
   const p = store.data().partners[inv.partnerId];
-  assert.equal(store.data().shops[p.shopId].supervisorId, undefined);
+  assert.equal(store.data().shops[p.shopId].supervisorId, staffId);   // محله يتبعه (قاعدة قائمة)
 });
 
 test('حصة المشرف تظهر للمدير، و«حوّلتُ له» يسجّلها مدفوعة مرة واحدة', async () => {

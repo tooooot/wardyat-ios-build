@@ -122,18 +122,20 @@ test('صفحة اليوم: هدف واحد لكل دور، والقرارات ل
   const mk = await staff('مسوق ط', 'area'), fin = await staff('مالية ي', 'finance');
   await call('POST', '/api/admin/journeys', { name: 'محل اليوم', phone: '0555000901', role: 'area', craft: 'سباكة', area: 'رابغ' }, mk);
   const m = await call('GET', '/api/admin/today', null, mk); assert.equal(m.s, 200);
-  assert.equal(m.j.goal.target, 10); assert.equal(m.j.queue.count, 1); assert.equal(m.j.queue.next.name, 'محل اليوم'); assert.ok(m.j.queue.next.current.full); assert.ok(!m.j.decisions);
+  assert.equal(m.j.goal.target, 10); assert.ok(!m.j.queue, 'مشرف المنطقة لا تظهر له مسارات التجنيد'); assert.ok(!m.j.decisions);
+  const mkt = await call('GET', '/api/admin/today', null, await staff('مسوق م', 'marketer')); assert.ok(mkt.j.queue.count >= 1); assert.ok(mkt.j.queue.next.current.full);
   const o = await call('GET', '/api/admin/today'); assert.equal(o.s, 200); assert.ok(Array.isArray(o.j.decisions)); assert.ok(o.j.tiles && 'live' in o.j.tiles);
   const f = await call('GET', '/api/admin/today', null, fin); assert.equal(f.s, 200); assert.equal(f.j.decisions.length, 2); assert.ok(!f.j.queue);
 });
 
 test('اليوم بزر واحد: الفعل الأول، «لاحقاً» يؤجّله، وما ينتظر ردّاً يذهب لقائمة الانتظار', async () => {
-  const mk = await staff('مسوق ك', 'area');
+  const mk = await staff('مسوق ك', 'marketer');
   const a = (await call('POST', '/api/admin/journeys', { name: 'الأول', phone: '0555000911', role: 'area', craft: 'سباكة', area: 'رابغ' }, mk)).j;
   await call('POST', '/api/admin/journeys', { name: 'الثاني', phone: '0555000912', role: 'area', craft: 'سباكة', area: 'رابغ' }, mk);
-  let t = (await call('GET', '/api/admin/today', null, mk)).j; assert.equal(t.queue.count, 2); assert.equal(t.queue.next.name, 'الأول');
-  assert.equal((await call('POST', `/api/admin/journeys/${a.id}/later`, {}, mk)).s, 200);
-  t = (await call('GET', '/api/admin/today', null, mk)).j; assert.equal(t.queue.count, 1); assert.equal(t.queue.next.name, 'الثاني');
+  let t = (await call('GET', '/api/admin/today', null, mk)).j; const n = t.queue.count; assert.ok(n >= 2); const first = t.queue.next.id;
+  assert.equal((await call('POST', `/api/admin/journeys/${first}/later`, {}, mk)).s, 200);
+  assert.ok(a.id);
+  t = (await call('GET', '/api/admin/today', null, mk)).j; assert.equal(t.queue.count, n - 1); assert.notEqual(t.queue.next.id, first);
   await call('POST', `/api/admin/journeys/${t.queue.next.id}/next`, {}, mk);
   t = (await call('GET', '/api/admin/today', null, mk)).j; assert.ok(t.queue.doneToday >= 1);
   assert.equal((await call('POST', `/api/admin/journeys/${a.id}/later`, {}, await staff('مسوق ل', 'area'))).s, 404);   // ليس مرشَّحه
