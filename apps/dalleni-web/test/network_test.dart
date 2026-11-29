@@ -9,6 +9,7 @@ import 'package:fanni/ui/net/add_people.dart';
 import 'package:fanni/ui/net/setup.dart';
 import 'package:fanni/ui/net/shop_home.dart';
 import 'package:fanni/ui/net/network_admin.dart';
+import 'package:fanni/ui/net/areas.dart';
 import 'helpers.dart';
 
 final tok = 'a' * 32;
@@ -199,5 +200,27 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('add_supervisor')), findsNothing);
     expect(find.byKey(const Key('add_shop')), findsOneWidget);
+  });
+
+  testWidgets('المناطق: البطاقة تفتح أكبر محلات الحي، والواتساب يجهّز الدعوة ويرسلها بيده', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/areas', {'total': 21, 'covered': 3, 'best': {'id': 'd9', 'name': 'الصفا', 'reachable': 10}, 'items': []});
+    server.json('GET', '/api/admin/areas/d9', {'district': {'id': 'd9', 'name': 'الصفا'}, 'type': 'supervisor', 'supervisor': null, 'items': [
+      {'shopId': 's1', 'name': 'مؤسسة التبريد', 'craft': 'تكييف', 'rating': 4.6, 'reviews': 212, 'phone': '966555000002', 'mapUrl': null, 'partner': false, 'invite': null},
+      {'shopId': 's2', 'name': 'محل بلا جوال', 'craft': 'تكييف', 'rating': null, 'reviews': 0, 'phone': null, 'mapUrl': null, 'partner': false, 'invite': null},
+    ]});
+    server.json('POST', '/api/admin/areas/d9/invite', {'invite': {'id': 'v5', 'status': 'new', 'wa': 'https://wa.me/966555000002?text=x'}});
+    server.json('POST', '/api/admin/invites/v5/sent', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: AreasBanner()))));
+    await t.pumpAndSettle();
+    expect(find.textContaining('3 من 21'), findsOneWidget);
+    await t.tap(find.byKey(const Key('areas_best')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('invite_s2')), findsNothing);
+    await t.tap(find.byKey(const Key('invite_s1')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/areas/d9/invite').single.$3['shopId'], 's1');
+    expect(launched.single, contains('wa.me/966555000002'));
+    expect(server.where('POST', '/api/admin/invites/v5/sent'), hasLength(1));
   });
 }

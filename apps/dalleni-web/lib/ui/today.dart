@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'net/areas.dart';
 
 const _icons = <String, IconData>{
   'assignment_late': Icons.assignment_late_outlined, 'gavel': Icons.gavel, 'forum': Icons.forum_outlined, 'campaign': Icons.campaign_outlined, 'movie': Icons.movie_outlined, 'alarm': Icons.alarm, 'flag': Icons.flag_outlined,
@@ -53,8 +54,9 @@ class _TodayViewState extends State<TodayView> {
     final cards = _cards;
     if (cards == null) return Center(child: _err != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_err!, textAlign: TextAlign.center)) : const CircularProgressIndicator());
     if (cards.isEmpty) {
-      return RefreshIndicator(onRefresh: _load, child: ListView(children: const [
-        SizedBox(height: 120),
+      return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: const [
+        AreasBanner(),
+        SizedBox(height: 60),
         Icon(Icons.check_circle_outline, size: 72, color: Color(0xFF5CB85C)),
         SizedBox(height: 12),
         Center(child: Text('كل شيء تمام', key: Key('today_empty'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
@@ -65,6 +67,7 @@ class _TodayViewState extends State<TodayView> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(key: const Key('today_list'), padding: const EdgeInsets.all(14), children: [
+        const AreasBanner(),
         Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text('ينتظرك $total إجراء', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
         for (final c in cards) _card(c),
       ]),

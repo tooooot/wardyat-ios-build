@@ -6,6 +6,7 @@ import '../../main.dart' show session, navy;
 import '../ext.dart';
 import '../menus.dart';
 import 'add_people.dart';
+import 'areas.dart';
 import 'common.dart';
 
 class ShopHome extends StatefulWidget {
@@ -109,6 +110,7 @@ class _ShopHomeState extends State<ShopHome> {
     return [
       Progress(title: 'محلاتك المرتبطة', done: linked, total: mine.isEmpty ? 1 : mine.length, hint: mine.isEmpty ? 'ابدأ بأول محل تعرفه في حيّك' : '${waiting.length} لم يكمل بعد'),
       TaskCard(key: const Key('task_shops'), icon: Icons.add_business, title: waiting.isEmpty ? 'أضف محلات' : 'تابع ${waiting.length} محلاً لم يكمل', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
+      InfoRow(key: const Key('hood_candidates'), icon: Icons.map_outlined, title: 'محلات مرشحة في حيّك', sub: 'من الخريطة، الأكبر أولاً', onTap: () => _push(const AreasScreen())),
       for (final i in waiting.take(6)) InfoRow(icon: Icons.storefront_outlined, title: '${i['name']}', sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل بياناته'}[i['status']] ?? '${i['status']}', onTap: _addShops),
       InfoRow(icon: Icons.payments_outlined, title: 'دخلك من الحي: ${income['total'] ?? 0} ريال', sub: '${income['perOrder'] ?? 2} ريال عن كل طلب مكتمل · ${income['orders'] ?? 0} طلباً'),
     ];

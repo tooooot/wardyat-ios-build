@@ -6,6 +6,7 @@ const partners = require('./partners');
 const shoprule = require('./shoprule');
 const shopnotify = require('./shopnotify');
 const network = require('./network');
+const areas = require('./areas');
 const oauth = require('./oauth');
 
 const d = () => store.data();
@@ -236,7 +237,7 @@ function admin(req, res, p, m, body, { send, fail, normPhone }) {
     });
     send(res, 200, { me: { role: me.role, roleName: owner ? 'المدير' : 'مشرف منطقة', name: owner ? '' : me.name }, canAdd: allowed.map((t) => ({ type: t, name: network.TYPE_AR[t] })),
       items: network.listBy(b).filter((i) => i.type !== 'est'), ests,
-      errors: owner ? network.openErrors().slice(-50).reverse().map((e) => ({ id: e.id, at: e.at, kindName: network.KIND_AR[e.kind] || e.kind, name: e.name, message: e.message, count: e.count })) : [] });
+      errors: owner ? network.openErrors().slice(-50).reverse().map((e) => ({ id: e.id, at: e.at, kindName: network.KIND_AR[e.kind] || e.kind, name: e.name, message: e.message, count: e.count, inviteId: e.inviteId, canRenew: !!(e.inviteId && network.invites()[e.inviteId] && !network.invites()[e.inviteId].doneAt) })) : [] });
     return true;
   }
   if (p === '/invites' && m === 'POST') {
@@ -247,6 +248,13 @@ function admin(req, res, p, m, body, { send, fail, normPhone }) {
     const inv = network.invites()[x[1]];
     if (!inv || !(owner || inv.type === 'est' || (inv.by.type === 'supervisor' && inv.by.id === staffId()))) fail(res, 404, 'غير موجود'); else { network.sent(inv.id); send(res, 200, { ok: true }); }
     return true;
+  }
+  if (p === '/areas' && m === 'GET') { const b = by(); if (!b.id) fail(res, 403, 'حسابك غير معروف في الفريق'); else send(res, 200, areas.overview(b)); return true; }
+  if ((x = p.match(/^\/areas\/([\w-]+)$/)) && m === 'GET') { const r = by().id && areas.candidates(x[1], by()); if (!r) fail(res, 404, 'غير موجود'); else send(res, 200, r); return true; }
+  if ((x = p.match(/^\/areas\/([\w-]+)\/invite$/)) && m === 'POST') { const r = by().id ? areas.invite(x[1], String(body.shopId || ''), by(), normPhone) : { error: 'حسابك غير معروف في الفريق' }; if (r.error) fail(res, 400, r.error); else send(res, 200, r); return true; }
+  if ((x = p.match(/^\/invites\/([^/]+)\/renew$/)) && m === 'POST') {
+    if (!owner) { fail(res, 403, 'للمدير فقط'); return true; }
+    const r = network.renew(x[1]); if (r.error) fail(res, 400, r.error); else send(res, 200, r); return true;
   }
   if (p === '/linklog' && m === 'GET') { send(res, 200, { kinds: network.KIND_AR, items: network.linklog().slice(-200).reverse() }); return true; }
   if ((x = p.match(/^\/linklog\/([^/]+)\/resolve$/)) && m === 'POST') { if (network.resolve(x[1])) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); return true; }

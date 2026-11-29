@@ -1,0 +1,61 @@
+// «المناطق»: المرشحون الأكبر أولاً، ودعوة المشرف تربطه بحيّه، وتجديد رابط لم يكتمل
+const test = require('node:test');
+const assert = require('node:assert');
+const os = require('os'); const path = require('path'); const fs = require('fs');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-areas-'));
+Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', ADMIN_EMAILS: 'boss@example.com', BASE_URL: 'http://t', EXPANSION: '0' });
+const { server } = require('../server');
+const store = require('../lib/store'); const network = require('../lib/network'); const districts = require('../lib/districts');
+let base; let dd;
+test.before(() => new Promise((r) => server.listen(0, () => {
+  base = `http://127.0.0.1:${server.address().port}`;
+  dd = districts.list()[0];
+  const add = (id, name, extra) => { store.data().shops[id] = { id, name, craft: 'ac', lat: dd.lat, lng: dd.lng, status: 'unreached', ...extra }; };
+  add('s_small', 'محل صغير للتكييف', { phone: '966555000001', rating: 4.9, ratingCount: 5 });
+  add('s_big', 'مؤسسة التبريد', { phone: '966555000002', rating: 4.4, ratingCount: 200 });
+  add('s_nophone', 'محل بلا جوال', { ratingCount: 900 });
+  add('s_stub', 'محل مرشح (مؤرشف)', { stub: true, phone: '966555000003' });
+  r();
+})));
+test.after(() => server.close());
+const call = async (m, p, body, key = 'k') => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', 'x-admin-key': key }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { s: r.status, j: await r.json() }; };
+
+test('المدير: الأحياء بلا مشرف وأفضلها، والمرشحون: من له جوال ثم الأكبر، بلا المؤرشف', async () => {
+  const o = (await call('GET', '/api/admin/areas')).j;
+  assert.equal(o.covered, 0); assert.ok(o.total > 5); assert.equal(o.best.id, dd.id); assert.equal(o.best.reachable, 2);
+  const c = (await call('GET', `/api/admin/areas/${dd.id}`)).j;
+  assert.equal(c.type, 'supervisor'); assert.deepEqual(c.items.map((x) => x.shopId), ['s_big', 's_small', 's_nophone']);
+  assert.equal((await call('GET', '/api/admin/areas/nope')).s, 404);
+});
+
+test('دعوة المرشح مشرفاً: رسالة باسم الحي، وبعد ربطه يصير الحي مغطى', async () => {
+  assert.equal((await call('POST', `/api/admin/areas/${dd.id}/invite`, { shopId: 's_nophone' })).s, 400);
+  const r = await call('POST', `/api/admin/areas/${dd.id}/invite`, { shopId: 's_big' }); assert.equal(r.s, 200);
+  assert.ok(decodeURIComponent(r.j.invite.wa).includes(`محلكم من محلات ${dd.name}`));
+  assert.equal((await call('GET', '/api/admin/areas')).j.items.find((x) => x.id === dd.id).invited, 1);
+  const user = (store.data().users.u1 = { id: 'u1', email: 'big@example.com', emailVerified: true, role: 'customer', createdAt: 1 });
+  const b = network.bind(r.j.invite.link.split('/l/')[1], user, { email: 'big@example.com', email_verified: true }, { identityFor: () => null, ua: 't' });
+  assert.equal(b.ok, true);
+  const o = (await call('GET', '/api/admin/areas')).j;
+  assert.equal(o.covered, 1); assert.equal(o.items.find((x) => x.id === dd.id).supervisor, 'مؤسسة التبريد'); assert.notEqual((o.best || {}).id, dd.id);
+});
+
+test('المشرف يرى أحياءه وحدها ويدعو محلاتها', async () => {
+  const other = districts.list()[5];
+  const mk = await call('POST', '/api/admin/staff', { name: 'ريم', role: 'area', districts: [dd.id] }); const key = mk.j.key;
+  const o = (await call('GET', '/api/admin/areas', null, key)).j; assert.deepEqual(o.items.map((x) => x.id), [dd.id]);
+  assert.equal((await call('GET', `/api/admin/areas/${other.id}`, null, key)).s, 404);
+  const c = (await call('GET', `/api/admin/areas/${dd.id}`, null, key)).j; assert.equal(c.type, 'shop');
+  const r = await call('POST', `/api/admin/areas/${dd.id}/invite`, { shopId: 's_small' }, key); assert.equal(r.s, 200); assert.equal(r.j.invite.type, 'shop');
+});
+
+test('رابط جديد: للمدير وحده، يبطل القديم، ولا يمس من ارتبط', async () => {
+  const r = await call('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'سعد', phone: '0555100009' }] });
+  const inv = r.j.added[0]; const old = inv.link.split('/l/')[1];
+  const mk = await call('POST', '/api/admin/staff', { name: 'نوف', role: 'area', districts: [dd.id] });
+  assert.equal((await call('POST', `/api/admin/invites/${inv.id}/renew`, {}, mk.j.key)).s, 403);
+  const n = await call('POST', `/api/admin/invites/${inv.id}/renew`, {}); assert.equal(n.s, 200);
+  assert.notEqual(n.j.invite.link.split('/l/')[1], old); assert.equal(network.byToken(old), null);
+  const done = Object.values(network.invites()).find((x) => x.doneAt);
+  assert.equal((await call('POST', `/api/admin/invites/${done.id}/renew`, {})).s, 400);
+});

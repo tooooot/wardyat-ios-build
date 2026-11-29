@@ -1,0 +1,72 @@
+// «المناطق»: أي حي له مشرف، ومن أكبر محلاته. المدير يعرض الإشراف على أكبرها، والمشرف يدعو محلات حيّه.
+// المرشحون من المحلات المحفوظة فقط (لا استدعاء مدفوع لـ Google). المؤرشف بلا اسم لا يُعرض.
+const store = require('./store');
+const districts = require('./districts');
+const relevance = require('./relevance');
+const network = require('./network');
+const cfg = require('./config');
+const { km } = require('./geo');
+
+const d = () => store.data();
+const RADIUS = 5; // كم من مركز الحي
+const usable = (s) => s && !s.stub && s.name && s.lat != null && !s.optedOut && s.status !== 'suspended' && !relevance.unfit(s.name);
+const craftName = (id) => (cfg.crafts.find((c) => c.id === id) || {}).name || '';
+
+function byDistrict() {
+  const list = districts.list(); const out = new Map(list.map((x) => [x.id, []]));
+  for (const s of Object.values(d().shops)) {
+    if (!usable(s)) continue;
+    const dd = districts.nearest(s, RADIUS); if (dd) out.get(dd.id).push(s);
+  }
+  return out;
+}
+const supervisorsOf = (id) => Object.values(d().staff || {}).filter((s) => s.role === 'area' && !s.test && (s.districts || []).includes(id)).map((s) => s.name);
+// المشرف يرى أحياءه. من لا حي له بعد يرى الكل
+function mine(staffId) {
+  if (!staffId) return null;
+  const h = Object.entries(d().staff || {}).find(([k]) => k.slice(0, 10) === staffId);
+  const ids = h && h[1].districts; return ids && ids.length ? new Set(ids) : null;
+}
+const invitesFor = (type) => Object.values(network.invites()).filter((x) => x.type === type);
+
+function overview(by) {
+  const shops = byDistrict(); const own = by.type === 'owner' ? null : mine(by.id);
+  const rows = districts.list().filter((x) => !own || own.has(x.id)).map((x) => {
+    const l = shops.get(x.id) || [];
+    const sup = supervisorsOf(x.id);
+    return { id: x.id, name: x.name, shops: l.length, reachable: l.filter((s) => s.phone).length, supervisor: sup[0] || null,
+      invited: invitesFor('supervisor').filter((v) => v.district === x.id && !v.doneAt).length };
+  });
+  rows.sort((a, b) => (a.supervisor ? 1 : 0) - (b.supervisor ? 1 : 0) || b.reachable - a.reachable);
+  const best = rows.find((r) => !r.supervisor && !r.invited && r.reachable > 0) || null;
+  return { total: rows.length, covered: rows.filter((r) => r.supervisor).length, best, items: rows };
+}
+
+function candidates(districtId, by) {
+  const dd = districts.list().find((x) => x.id === districtId); if (!dd) return null;
+  const own = by.type === 'owner' ? null : mine(by.id); if (own && !own.has(districtId)) return null;
+  const type = by.type === 'owner' ? 'supervisor' : 'shop';
+  const sent = invitesFor(type); const partners = Object.values(d().partners || {});
+  const items = (byDistrict().get(districtId) || []).map((s) => {
+    const inv = s.phone && sent.find((v) => v.phone === s.phone);
+    return { shopId: s.id, name: s.name.replace(/\s+/g, ' ').slice(0, 60), craft: craftName(s.craft), rating: s.rating || null, reviews: s.ratingCount || 0,
+      phone: s.phone || null, km: Math.round(km(dd, s) * 10) / 10, mapUrl: relevance.mapUrl(s),
+      partner: partners.some((p) => p.shopId === s.id && p.userId), invite: inv ? network.view(inv) : null };
+  });
+  // من له جوال أولاً، ثم الأكبر نشاطاً
+  items.sort((a, b) => (b.phone ? 1 : 0) - (a.phone ? 1 : 0) || b.reviews - a.reviews || (b.rating || 0) - (a.rating || 0) || a.km - b.km);
+  return { district: { id: dd.id, name: dd.name }, type, supervisor: supervisorsOf(districtId)[0] || null, items: items.slice(0, 60) };
+}
+
+// دعوة مرشح بضغطة: لا تُرسل شيئاً، بل تجهّز رسالة الواتساب
+function invite(districtId, shopId, by, normPhone) {
+  const c = candidates(districtId, by); if (!c) return { error: 'الحي غير متاح لك' };
+  const s = c.items.find((x) => x.shopId === shopId); if (!s) return { error: 'المحل غير موجود في هذا الحي' };
+  if (!s.phone) return { error: 'لا جوال محفوظ لهذا المحل' };
+  const extra = c.type === 'supervisor' ? { district: districtId, districtName: c.district.name, shopId } : { shopId };
+  const r = network.add(c.type, [{ name: s.name, phone: s.phone }], by, extra, normPhone);
+  if (r.error || !r.added.length) return { error: r.error || (r.failed[0] || {}).error || 'تعذّرت الإضافة' };
+  return { invite: r.added[0] };
+}
+
+module.exports = { overview, candidates, invite };

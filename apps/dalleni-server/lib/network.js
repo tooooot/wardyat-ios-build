@@ -54,7 +54,7 @@ function restore() {
 // ───── الدعوات
 const linkOf = (inv) => `${cfg.baseUrl}/l/${inv.token}`;
 function message(inv, fromName) {
-  const first = { supervisor: 'أضفتك مشرف منطقة في «معلم»: تضيف محلات منطقتك وتتابعها.', shop: 'أضفنا محلكم في «معلم»: تصلكم طلبات الصيانة وتضيفون فنييكم.',
+  const first = { supervisor: inv.districtName ? `محلكم من محلات ${inv.districtName} المعروفة، ونرشّحكم مشرفاً للحي في «معلم»: تضيفون محلات الحي وتتابعونها، ولكم ${Number(process.env.SUPERVISOR_FLAT || 2)} ريال عن كل طلب مكتمل منها.` : 'أضفتك مشرف منطقة في «معلم»: تضيف محلات منطقتك وتتابعها.', shop: 'أضفنا محلكم في «معلم»: تصلكم طلبات الصيانة وتضيفون فنييكم.',
     worker: 'أضفتك فنياً في «معلم»: تصلك طلبات صيانة قريبة منك.', est: 'عمالكم مسجّلون في «معلم». من لوحة مؤسستكم تتابعونهم وتضيفون وتوقفون.' }[inv.type];
   const video = inv.type === 'worker' ? 'tech' : inv.type === 'est' ? null : 'shop';
   return `السلام عليكم ${inv.name} 👋\n${first}\n${fromName ? `من: ${fromName}\n` : ''}${video ? `\nمقطع قصير:\n${cfg.baseUrl}/v/${video}.mp4\n` : ''}\nثم اضغط رابطك الخاص (لا تشاركه):\n${linkOf(inv)}`;
@@ -86,6 +86,15 @@ function add(type, items, by, extra, normPhone) {
 }
 const listBy = (by) => Object.values(invites()).filter((x) => sameOwner(x, by)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300).map(view);
 function sent(id, by) { const inv = invites()[id]; if (!inv || (by && !sameOwner(inv, by))) return false; inv.sentAt = now(); store.save(); return true; }
+// رابط جديد لدعوة لم تكتمل: يبطل القديم ويفك ما عُلّق عليه
+function renew(id) {
+  const inv = invites()[id]; if (!inv) return { error: 'الدعوة غير موجودة' };
+  if (inv.doneAt) return { error: 'ارتبط صاحبها بالفعل' };
+  inv.token = store.token(); inv.expiresAt = now() + TTL();
+  delete inv.boundAt; delete inv.userId; delete inv.openedAt; delete inv.setupKey; delete inv.setupAt; delete inv.stuckLogged;
+  for (const x of linklog()) if (x.inviteId === inv.id && !x.resolved) { x.resolved = true; x.resolvedAt = now(); }
+  store.save(); return { invite: view(inv) };
+}
 // دعوة لوحة مؤسسة: يرسلها المدير أو المشرف
 function estInvite(e, by) {
   let inv = Object.values(invites()).find((x) => x.type === 'est' && x.estId === e.id);
@@ -118,7 +127,7 @@ function bind(token, user, claims, { identityFor, ua }) {
     const key = sha('email:' + email); const who = identityFor(email);
     if (who && !(inv.boundAt && inv.userId === user.id)) return fail('conflict', 'هذا البريد مضاف في الفريق من قبل');
     d().staff = d().staff || {};
-    if (!d().staff[key]) d().staff[key] = { name: inv.name, role: 'area', email, at: now(), districts: [], phone: inv.phone, invitedBy: inv.by.id };
+    if (!d().staff[key]) d().staff[key] = { name: inv.name, role: 'area', email, at: now(), districts: inv.district ? [inv.district] : [], phone: inv.phone, invitedBy: inv.by.id };
     inv.staffId = key.slice(0, 10); inv.email = email; inv.doneAt = now();
   }
   if (inv.type === 'est') {
@@ -225,4 +234,4 @@ function whoAmI(user, identityFor) {
     supervisor: supId ? { id: supId, name: who.name, shopLink: `${cfg.baseUrl}/shop?s=${supId}` } : null, owner: !!(who && who.role === 'owner') };
 }
 
-module.exports = { whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+module.exports = { renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };

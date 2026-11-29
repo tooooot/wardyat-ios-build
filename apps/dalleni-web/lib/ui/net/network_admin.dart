@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../ext.dart';
 import 'add_people.dart';
+import 'areas.dart';
 import 'common.dart';
 
 class NetworkAdminScreen extends StatefulWidget {
@@ -30,6 +31,19 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
     if (mounted) await load();
   }
 
+  Future<void> _remind(Map<String, dynamic> i) async {
+    await safeOpen(context, '${i['wa']}', error: 'تعذّر فتح واتساب على جوالك');
+    if (!mounted) return;
+    await call(context, () => Api.post('/api/admin/invites/${i['id']}/sent', {}));
+    if (mounted) await load();
+  }
+
+  Future<void> _renew(Map<String, dynamic> x) async {
+    final j = await call(context, () => Api.post('/api/admin/invites/${x['inviteId']}/renew', {}));
+    if (j == null || !mounted) return;
+    await _remind(Map<String, dynamic>.from(j['invite'] as Map));
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = data;
@@ -50,8 +64,18 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
                   InfoRow(icon: Icons.add_business_outlined, title: 'أضف محلاً', sub: '${linked('shop')} مرتبط من ${count('shop')}', onTap: () => _add('shop', 'أضف محلات')),
                 ] else
                   TaskCard(key: const Key('add_shop'), icon: Icons.add_business, title: 'أضف محلات', sub: '${linked('shop')} مرتبط من ${count('shop')}', onTap: () => _add('shop', 'أضف محلات')),
-                for (final i in items.where((i) => i['status'] != 'linked').take(10))
-                  InfoRow(icon: i['type'] == 'supervisor' ? Icons.badge_outlined : Icons.storefront_outlined, title: '${i['name']}', sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل'}[i['status']] ?? '', onTap: () => _add('${i['type']}', i['type'] == 'supervisor' ? 'أضف مشرفين' : 'أضف محلات')),
+                InfoRow(key: const Key('net_areas'), icon: Icons.map_outlined, title: 'المناطق', sub: 'مرشحون من الخريطة، الأكبر أولاً', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AreasScreen())).then((_) => load())),
+                if (items.any((i) => i['status'] != 'linked')) const Padding(padding: EdgeInsets.only(top: 16), child: Text('متابعة المدعوين', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+                for (final i in items.where((i) => i['status'] != 'linked').take(30))
+                  InfoRow(
+                    icon: i['type'] == 'supervisor' ? Icons.badge_outlined : Icons.storefront_outlined,
+                    title: '${i['name']}',
+                    sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل'}[i['status']] ?? '',
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(key: Key('follow_call_${i['id']}'), tooltip: 'اتصال', onPressed: () => safeOpen(context, 'tel:+${i['phone']}'), icon: const Icon(Icons.call)),
+                      IconButton(key: Key('follow_wa_${i['id']}'), tooltip: 'واتساب', onPressed: () => _remind(i), icon: const Icon(Icons.chat, color: Color(0xFF128C4A))),
+                    ]),
+                  ),
                 if (maps(d['ests']).isNotEmpty) const Padding(padding: EdgeInsets.only(top: 16), child: Text('مؤسسات تنتظر رابطها', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
                 for (final e in maps(d['ests']))
                   InfoRow(
@@ -72,13 +96,16 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
                     icon: Icons.link_off,
                     title: '${x['kindName']} · ${x['name'] ?? ''}',
                     sub: '${x['message']}',
-                    trailing: TextButton(
-                      onPressed: () async {
-                        await call(context, () => Api.post('/api/admin/linklog/${x['id']}/resolve', {}));
-                        if (mounted) await load();
-                      },
-                      child: const Text('تم حله'),
-                    ),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (x['inviteId'] != null && x['canRenew'] == true) TextButton(key: Key('renew_${x['id']}'), onPressed: () => _renew(x), child: const Text('رابط جديد')),
+                      TextButton(
+                        onPressed: () async {
+                          await call(context, () => Api.post('/api/admin/linklog/${x['id']}/resolve', {}));
+                          if (mounted) await load();
+                        },
+                        child: const Text('تم حله'),
+                      ),
+                    ]),
                   ),
               ]),
             ),
