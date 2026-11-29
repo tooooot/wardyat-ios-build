@@ -360,7 +360,6 @@ class ShopPoster extends StatelessWidget {
                 const SizedBox(height: 14),
                 Container(color: Colors.white, padding: const EdgeInsets.all(14), child: CustomPaint(key: const Key('qr_paint'), size: const Size(230, 230), painter: _Qr(rows))),
                 const SizedBox(height: 10),
-                Text('${d['code'] ?? ''}', style: const TextStyle(color: sun, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 4)),
               ]),
             ),
             const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('للطباعة: التقط صورة للشاشة ثم اطبعها.', textAlign: TextAlign.center)),

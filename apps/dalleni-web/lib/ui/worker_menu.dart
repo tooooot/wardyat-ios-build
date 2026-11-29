@@ -6,7 +6,7 @@ import 'widgets.dart';
 import 'menus.dart';
 import 'worker_home.dart' show workerProfileButton;
 
-const _pickEmoji = ['🛠️', '🔧', '🔩', '⚙️', '🔌', '💡', '🚿', '🚽', '💧', '🧰', '🪚', '🪛', '🧱', '🪟', '🚪', '🔐', '🧹', '🧼', '🛢️', '🔥', '❄️', '🌀', '🪣', '📦'];
+
 
 /// «قائمتي»: أسعار خدمات المنصة وتشغيلها، وخدماتي الخاصة (أضيفها وأسعّرها وأرتّبها فتظهر فوراً في فاتورتي).
 class MyMenuTab extends StatefulWidget {
@@ -35,7 +35,7 @@ class _MyMenuTabState extends State<MyMenuTab> {
   Future<void> _edit([Map<String, dynamic>? x]) async {
     final n = TextEditingController(text: x?['name']?.toString() ?? '');
     final pr = TextEditingController(text: x?['price']?.toString() ?? '');
-    String icon = x?['icon']?.toString() ?? '🛠️';
+    final icon = x?['icon']?.toString() ?? craftEmoji[session.worker?['craft']] ?? '🛠️';
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -46,24 +46,10 @@ class _MyMenuTabState extends State<MyMenuTab> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Center(child: Text(x == null ? 'خدمة جديدة' : 'تعديل الخدمة', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
             const SizedBox(height: 10),
-            Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
-              for (final e in _pickEmoji)
-                GestureDetector(
-                  onTap: () => set(() => icon = e),
-                  child: Container(
-                    width: 44, height: 44, alignment: Alignment.center,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: icon == e ? const Color(0xFFFFD13C) : Colors.black12.withValues(alpha: .06)),
-                    child: Text(e, style: const TextStyle(fontSize: 22)),
-                  ),
-                ),
-            ]),
             TextField(key: const Key('own_name'), controller: n, maxLength: 24, decoration: const InputDecoration(labelText: 'اسم الخدمة')),
             TextField(key: const Key('own_price'), controller: pr, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سعرها (ريال)')),
             const SizedBox(height: 10),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              ActionIcon(key: const Key('own_save'), icon: Icons.check, label: 'حفظ', tone: ActionTone.ok, big: true, onTap: () => Navigator.pop(ctx, true)),
-              ActionIcon(icon: Icons.close, label: 'إلغاء', tone: ActionTone.quiet, big: true, onTap: () => Navigator.pop(ctx, false)),
-            ]),
+            FilledButton(key: const Key('own_save'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
           ]),
         ),
       ),

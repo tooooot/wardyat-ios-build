@@ -7,10 +7,8 @@ import '../api.dart';
 import '../main.dart';
 import 'account.dart';
 import 'ext.dart';
-import 'intro.dart';
 import 'widgets.dart';
 
-String _roleKey() => session.staffMode && session.isStaff ? 'staff' : (session.workerMode ? 'worker' : 'customer');
 
 /// دائرة البروفايل: تفتح كل ما يخص «أنا» (الحساب، الدور، الخروج). مكانها ثابت في أعلى كل شاشة رئيسية.
 class ProfileButton extends StatelessWidget {
@@ -52,8 +50,6 @@ class AppMenuButton extends StatelessWidget {
       icon: Icon(Icons.more_vert, color: color),
       onSelected: (v) async {
         switch (v) {
-          case 'tour':
-            showTour(context, _roleKey());
           case 'help':
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: supportExtra?.call() ?? const {})));
           case 'wish':
@@ -70,7 +66,6 @@ class AppMenuButton extends StatelessWidget {
         }
       },
       itemBuilder: (_) => const [
-        PopupMenuItem(key: Key('menu_tour'), value: 'tour', child: ListTile(leading: Icon(Icons.slideshow_outlined), title: Text('كيف يعمل معلم'), dense: true)),
         PopupMenuItem(key: Key('menu_help'), value: 'help', child: ListTile(leading: Icon(Icons.support_agent_outlined), title: Text('راسلنا'), dense: true)),
         PopupMenuItem(key: Key('menu_wish'), value: 'wish', child: ListTile(leading: Icon(Icons.lightbulb_outline), title: Text('اقتراح'), dense: true)),
         PopupMenuItem(key: Key('menu_share'), value: 'share', child: ListTile(leading: Icon(Icons.ios_share), title: Text('شارك التطبيق'), dense: true)),

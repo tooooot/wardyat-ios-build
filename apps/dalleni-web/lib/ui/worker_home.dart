@@ -492,14 +492,6 @@ class _ProfileState extends State<_Profile> {
           if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
           const SizedBox(height: 10),
           FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: _busy ? null : _save, child: const Text('حفظ')),
-          if (!widget.edit) ...[
-            const Divider(height: 22),
-            const Text('رشّحك محل؟', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-            const SizedBox(height: 6),
-            TextField(controller: _invite, textCapitalization: TextCapitalization.characters, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'لدي رمز دعوة', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
-            const SizedBox(height: 10),
-            OutlinedButton(onPressed: _busy ? null : _claim, child: const Text('ربط ملفي بالترشيح')),
-          ],
         ]),
       );
 }

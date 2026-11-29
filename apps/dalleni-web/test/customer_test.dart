@@ -56,7 +56,6 @@ void main() {
   squareButtonsTests();
   craftsTests();
   shellTests();
-  tourTests();
   deleteTests();
   testWidgets('لوحة الحي: اسم الحي فقط بلا ترحيب ولا أرقام', (t) async {
     await homeWith(t, cov: {...coverage(), 'district': {'name': 'الحمراء', 'done': 12}}, at: const LatLng(21.5433, 39.1728));
@@ -140,7 +139,7 @@ void main() {
     await openForm(t);
     expect(text('مكيفات'), findsWidgets);
     expect(t.widget<FilledButton>(send).onPressed, isNull);               // بلا اختيار لا إرسال
-    expect(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), findsOneWidget);   // رمز المحل الاختياري فقط (له جوال محفوظ)
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), findsNothing);   // لا رموز، وله جوال محفوظ
     await t.tap(text('فحص'));
     await t.tap(text('تنظيف'));
     await settle(t, 2);
@@ -363,23 +362,7 @@ void shellTests() {
   });
 }
 
-void tourTests() {
-  testWidgets('الجولة: لا تظهر تلقائياً بعد الدخول، وتُفتح من «كيف يعمل معلم» بقائمة النقاط الثلاث', (t) async {
-    await setupApp(t, user: me(), prefs: {'tour_customer': false});
-    server.json('GET', '/api/coverage', coverage());
-    server.json('GET', '/api/me', me());
-    server.json('GET', '/api/requests/active', {'request': null});
-    await openApp(t);
-    await settle(t, 4);
-    expect(find.text('ابدأ من الرئيسية'), findsNothing);
-    await t.tap(find.byKey(const Key('app_menu')));
-    await settle(t);
-    await t.tap(find.byKey(const Key('menu_tour')));
-    await settle(t, 3);
-    expect(find.text('ابدأ من الرئيسية'), findsOneWidget);
-    await closeApp(t);
-  });
-}
+
 
 
 void deleteTests() {

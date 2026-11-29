@@ -74,10 +74,7 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
             const SizedBox(height: 10),
             Center(child: ActionIcon(key: const Key('car_photo'), icon: img != null ? Icons.check : Icons.add_a_photo_outlined, label: img != null ? 'أُضيفت الصورة' : (v?['hasImage'] == true ? 'غيّر الصورة' : 'صورة السيارة'), tone: img != null ? ActionTone.ok : ActionTone.go, onTap: () async { final i = await _pickImage(1000); if (i != null) set(() => img = i); })),
             const SizedBox(height: 12),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              ActionIcon(key: const Key('car_send'), icon: Icons.send, label: 'أرسل للاعتماد', tone: ActionTone.ok, big: true, onTap: () => Navigator.pop(ctx, true)),
-              ActionIcon(icon: Icons.close, label: 'إلغاء', tone: ActionTone.quiet, big: true, onTap: () => Navigator.pop(ctx, false)),
-            ]),
+            FilledButton(key: const Key('car_send'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () => Navigator.pop(ctx, true), child: const Text('أرسل للاعتماد')),
           ]),
         ),
       ),

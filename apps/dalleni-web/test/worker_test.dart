@@ -82,27 +82,12 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('ملف الفني: رمز الدعوة يُرسل ويربط الملف', (t) async {
+  testWidgets('ملف الفني: لا خانة رمز دعوة، والربط بالرابط وحده', (t) async {
     await setupApp(t, user: me(role: 'worker'), workerMode: true);
-    server.json('GET', '/api/me', me(role: 'worker', worker: worker()));
-    server.json('GET', '/api/worker/requests', {'assigned': [], 'open': [], 'today': {'jobs': 0, 'earned': 0}, 'hot': []});
-    server.json('POST', '/api/worker/claim', {'worker': worker()});
     await openApp(t);
-    await t.enterText(find.widgetWithText(TextField, 'لدي رمز دعوة'), 'abc123');
-    await t.tap(find.widgetWithText(OutlinedButton, 'ربط ملفي بالترشيح'));
-    await settle(t, 20);
-    expect(server.where('POST', '/api/worker/claim').single.$3['code'], 'abc123');
-    await closeApp(t);
-  });
-
-  testWidgets('ملف الفني: رمز دعوة خاطئ يعرض رسالة الخادم', (t) async {
-    await setupApp(t, user: me(role: 'worker'), workerMode: true);
-    server.json('POST', '/api/worker/claim', {'error': 'رمز الدعوة غير صحيح أو مستخدم'}, status: 404);
-    await openApp(t);
-    await t.enterText(find.widgetWithText(TextField, 'لدي رمز دعوة'), 'zzz');
-    await t.tap(find.widgetWithText(OutlinedButton, 'ربط ملفي بالترشيح'));
     await settle(t);
-    expect(text('رمز الدعوة غير صحيح'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'لدي رمز دعوة'), findsNothing);
+    expect(text('رشّحك محل؟'), findsNothing);
     await closeApp(t);
   });
 

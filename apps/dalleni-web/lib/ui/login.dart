@@ -7,6 +7,8 @@ import '../api.dart';
 import '../main.dart';
 import '../native.dart';
 import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart';
+import 'google_logo.dart';
+import 'link_bind.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -149,23 +151,33 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   child: Center(child: ClipRRect(borderRadius: BorderRadius.circular(22), child: Image.asset('assets/brand/logo.png', key: const Key('brand_logo'), width: 84, height: 84, semanticLabel: 'معلم'))),
                 ),
                 const SizedBox(height: 14),
-                Text('سجّل دخولك لمتابعة طلبك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text(LinkBinder.has ? 'ادخل لتفعيل دعوتك' : 'سجّل دخولك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 22),
-                if (_providers.contains('google'))
-                  OutlinedButton.icon(
-                    onPressed: _waiting ? null : () => _social('google'),
-                    icon: const Icon(Icons.g_mobiledata, size: 32),
-                    label: const Text('المتابعة بحساب Google'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                  ),
-                if (_providers.contains('apple')) ...[
-                  const SizedBox(height: 10),
-                  FilledButton.icon(
-                    onPressed: _waiting ? null : () => _social('apple'),
-                    icon: const Icon(Icons.apple),
-                    label: const Text('المتابعة بحساب Apple'),
-                    style: FilledButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white),
-                  ),
+                if (_waiting) ...[
+                  const Center(child: SizedBox(width: 44, height: 44, child: CircularProgressIndicator(strokeWidth: 4))),
+                  const SizedBox(height: 14),
+                  const Text('أكمل الدخول في المتصفح ثم ارجع هنا', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 18),
+                  FilledButton(key: const Key('login_done'), onPressed: _resume, child: const Text('أكملت الدخول')),
+                  const SizedBox(height: 8),
+                  TextButton(key: const Key('login_cancel'), onPressed: () => setState(() { _cancel = true; _waiting = false; }), child: const Text('إلغاء')),
+                ] else ...[
+                  if (_providers.contains('apple'))
+                    FilledButton.icon(
+                      onPressed: () => _social('apple'),
+                      icon: const Icon(Icons.apple),
+                      label: const Text('المتابعة بحساب Apple'),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: Colors.black, foregroundColor: Colors.white),
+                    ),
+                  if (_providers.contains('google')) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => _social('google'),
+                      icon: const GoogleLogo(),
+                      label: const Text('المتابعة بحساب Google'),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 12),
                 Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -174,16 +186,6 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   const Text(' و', style: TextStyle(fontSize: 12, color: Colors.black54)),
                   GestureDetector(key: const Key('login_privacy'), onTap: () => launchUrl(Uri.parse('${Api.base}/privacy'), mode: LaunchMode.externalApplication), child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('سياسة الخصوصية', style: TextStyle(fontSize: 12, color: cs.primary, decoration: TextDecoration.underline)))),
                 ]),
-                if (_waiting) Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5)),
-                    const SizedBox(width: 10),
-                    const Flexible(child: Text('أكمل الدخول في المتصفح ثم ارجع هنا…', style: TextStyle(fontSize: 13))),
-                    TextButton(onPressed: _resume, child: const Text('أكملت الدخول')),
-                    TextButton(onPressed: () => setState(() { _cancel = true; _waiting = false; }), child: const Text('إلغاء')),
-                  ]),
-                ),
                 if (_providers.isEmpty && !_devMode) Padding(padding: const EdgeInsets.only(top: 12), child: Text('جارٍ تجهيز تسجيل الدخول…', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant))),
                 if (_err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_err!, style: TextStyle(color: cs.error))),
                 if (_devMode && (!_review || _showReview)) ...[

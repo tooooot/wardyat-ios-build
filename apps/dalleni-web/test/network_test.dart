@@ -306,7 +306,7 @@ void main() {
 
     await open('more_poster');
     expect(find.byKey(const Key('qr_paint')), findsOneWidget);
-    expect(find.text('ABC123'), findsOneWidget);
+    expect(find.text('ABC123'), findsNothing);
     await back();
 
     await open('more_add_workers');
