@@ -8,6 +8,7 @@ process.env.AUTH_SECRET = 's'; process.env.BASE_URL = 'http://t'; process.env.DE
 const { server } = require('../server');
 const oauth = require('../lib/oauth');
 const store = require('../lib/store');
+store.data().staff = Object.assign(store.data().staff || {}, { mk9: { name: 'مسوّق', role: 'marketer', at: Date.now() } });   // بطاقة التقدّم للمدير تفترض مسوّقاً
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };

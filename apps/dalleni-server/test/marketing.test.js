@@ -8,6 +8,7 @@ Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'own
 const { server } = require('../server');
 const store = require('../lib/store');
 const marketing = require('../lib/marketing');
+store.data().staff = { mk1: { name: 'مسوّق', role: 'marketer', at: Date.now() } };
 let base;
 test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
 test.after(() => server.close());
