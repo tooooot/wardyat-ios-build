@@ -206,7 +206,7 @@ void main() {
 
   testWidgets('المناطق: البطاقة تفتح أكبر محلات الحي، والواتساب يجهّز الدعوة ويرسلها بيده', (t) async {
     await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
-    server.json('GET', '/api/admin/areas', {'total': 21, 'covered': 3, 'best': {'id': 'd9', 'name': 'الصفا', 'reachable': 10}, 'items': []});
+    server.json('GET', '/api/admin/areas', {'total': 21, 'covered': 3, 'closed': 3, 'best': {'id': 'd9', 'name': 'الصفا', 'reachable': 10}, 'items': []});
     server.json('GET', '/api/admin/areas/d9', {'district': {'id': 'd9', 'name': 'الصفا'}, 'type': 'supervisor', 'supervisor': null, 'items': [
       {'shopId': 's1', 'name': 'مؤسسة التبريد', 'craft': 'تكييف', 'rating': 4.6, 'reviews': 212, 'phone': '966555000002', 'mapUrl': null, 'partner': false, 'invite': null},
       {'shopId': 's2', 'name': 'محل بلا جوال', 'craft': 'تكييف', 'rating': null, 'reviews': 0, 'phone': null, 'mapUrl': null, 'partner': false, 'invite': null},
