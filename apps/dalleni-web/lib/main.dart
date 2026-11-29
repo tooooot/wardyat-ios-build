@@ -38,7 +38,7 @@ void main() {
     session.boot();
     LinkBinder.init(Uri.base.queryParameters['link']).then((_) {
       session.addListener(() => LinkBinder.tick(navKey, msgKey));
-      WidgetsBinding.instance.addPostFrameCallback((_) => LinkBinder.tick(navKey, msgKey));
+      LinkBinder.start(navKey, msgKey);
     });
   }
   runApp(const DalleniApp());

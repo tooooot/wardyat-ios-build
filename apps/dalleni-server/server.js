@@ -113,7 +113,7 @@ const clientActiveOnly = () => process.env.CLIENT_ACTIVE_ONLY === '1' && activeC
 const CANCEL_REASONS = ['customer', 'price', 'too_slow', 'found_other', 'mistake', 'other'];
 const PUBLIC = path.join(__dirname, 'public');
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+const MIME = { '.mp4': 'video/mp4', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.wasm': 'application/wasm',
   '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json' };
 
@@ -2373,7 +2373,7 @@ function appAllowed(req) {
   if (/DalleniApp/.test(req.headers['user-agent'] || '')) return true;                      // الغلاف يضيف هذه العلامة لهويته
   return !!PREVIEW && (req.headers.cookie || '').split(/;\s*/).includes(previewCookie());     // مفتاح المعاينة للمالك فقط
 }
-const OPEN_PATHS = new Set(['/privacy', '/terms', '/delete-account', '/admin', '/admin.html', '/voices', '/voices.html', '/dalleni.apk', '/robots.txt', '/favicon.png', '/logo.png', '/icons/Icon-192.png', '/icons/Icon-512.png', '/assets/assets/fonts/Tajawal-Regular.ttf', '/assets/assets/fonts/Tajawal-Bold.ttf', '/assets/assets/fonts/Tajawal-ExtraBold.ttf']);
+const OPEN_PATHS = new Set(['/v/shop.mp4', '/v/tech.mp4', '/privacy', '/terms', '/delete-account', '/admin', '/admin.html', '/voices', '/voices.html', '/dalleni.apk', '/robots.txt', '/favicon.png', '/logo.png', '/icons/Icon-192.png', '/icons/Icon-512.png', '/assets/assets/fonts/Tajawal-Regular.ttf', '/assets/assets/fonts/Tajawal-Bold.ttf', '/assets/assets/fonts/Tajawal-ExtraBold.ttf']);
 const isApkPath = (p) => /^\/dalleni(-[\d.]+)?\.apk$/.test(p);
 
 function serveStatic(req, res, url) {

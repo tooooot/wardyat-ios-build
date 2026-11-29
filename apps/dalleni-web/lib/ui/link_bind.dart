@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
@@ -54,14 +55,30 @@ class LinkBinder {
     }
   }
 
+  /// عند الإقلاع من رابط: لا نعتمد على إطار قادم قد لا يأتي؛ نعيد المحاولة حتى يجهز المنقّل وتنتهي قراءة الجلسة
+  static Timer? _timer;
+  static void start(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) {
+    _timer?.cancel();
+    if (!has) return;
+    var n = 0;
+    _timer = Timer.periodic(const Duration(milliseconds: 400), (t) {
+      if (!has || ++n > 150) {
+        t.cancel();
+      } else if (!session.loading && !session.offline && nav.currentState != null) {
+        t.cancel();
+        tick(nav, msg);
+      }
+    });
+  }
+
   /// يُستدعى عند كل تغيّر في الجلسة: غير مسجّل ← شاشة الدخول مرة واحدة؛ مسجّل ← الربط
   static Future<void> tick(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) async {
     if (!has || session.loading || session.offline) return;
     if (!session.loggedIn) {
-      if (_asked) return;
-      _asked = true;
       final n = nav.currentState;
-      if (n != null) await pushLogin(n);
+      if (_asked || n == null) return;
+      _asked = true;
+      await pushLogin(n);
       return;
     }
     final m = await flush();

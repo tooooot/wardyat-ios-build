@@ -35,6 +35,17 @@ void main() {
     ]);
   });
 
+  testWidgets('الإقلاع من رابط دعوة لغير المسجّل يفتح صفحة الدخول', (t) async {
+    await setupApp(t);
+    await LinkBinder.init('/l/$tok');
+    await t.pumpWidget(const DalleniApp());
+    LinkBinder.start(navKey, msgKey);
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('login_close')), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('دعوة /l/ تنقصها بيانات: يربط ثم يفتح صفحة الإكمال', (t) async {
     await setupApp(t, user: me());
     server.json('POST', '/api/link/bind', {'ok': true, 'type': 'shop', 'setup': {'token': tok, 'key': 'k1', 'type': 'shop', 'name': 'محل الأمانة', 'by': 'سعد'}});
