@@ -31,3 +31,14 @@ test('الباركود مصفوفة مربعة، والترشيح لطلب ال�
   assert.equal(ok.s, 200); assert.equal(d.referrals.f1.status, 'nominated'); assert.equal(d.referrals.f1.etaMin, 20);
   assert.equal((await call('POST', `/api/partner/${pt.token}/referrals/${ref}`, { name: 'فهد', phone: '0555020202' })).s, 409);
 });
+
+test('المؤسسة تُضاف لاحقاً من رئيسية الفني مرة واحدة', async () => {
+  const o = await call('POST', '/api/auth/otp', { phone: '0555030303' });
+  const v = await call('POST', '/api/auth/verify', { phone: '0555030303', code: o.j.devCode, role: 'worker' });
+  const auth = async (p, body) => { const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${v.j.token}` }, body: JSON.stringify(body) }); return { s: r.status, j: await r.json() }; };
+  assert.equal((await auth('/api/worker/profile', { name: 'سالم', craft: 'ac', lat: 21.54, lng: 39.17 })).s, 200);
+  assert.equal((await auth('/api/worker/est', { name: 'مؤسسة النخيل', phone: '0555030303' })).s, 400);
+  const r = await auth('/api/worker/est', { name: 'مؤسسة النخيل', phone: '0555040404' });
+  assert.equal(r.s, 200); assert.equal(r.j.worker.estName, 'مؤسسة النخيل');
+  assert.equal((await auth('/api/worker/est', { name: 'أخرى', phone: '0555050505' })).s, 409);
+});

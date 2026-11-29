@@ -4,9 +4,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../api.dart';
 import '../../main.dart' show session, navy;
-import '../../native.dart';
 import '../dmap.dart' show mapTilesEnabled;
 import '../location.dart';
+import '../account.dart' show localPhone;
 import 'common.dart';
 
 const shopCrafts = [('ac', 'مكيفات', Icons.ac_unit), ('plumbing', 'سباكة', Icons.plumbing), ('electric', 'كهرباء', Icons.electrical_services), ('paint', 'دهان', Icons.format_paint), ('carpentry', 'نجارة', Icons.carpenter)];
@@ -60,12 +60,12 @@ class _PickMapState extends State<PickMap> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          height: 240,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: FlutterMap(
+  Widget build(BuildContext context) => SizedBox(
+        height: 320,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Stack(children: [
+            FlutterMap(
               mapController: ctl,
               options: MapOptions(initialCenter: widget.value ?? const LatLng(21.5433, 39.1728), initialZoom: 11, onMapReady: () => ready = true, onTap: (_, p) => widget.onPick(p)),
               children: [
@@ -73,10 +73,20 @@ class _PickMapState extends State<PickMap> {
                 if (widget.value != null) MarkerLayer(markers: [Marker(point: widget.value!, width: 44, height: 44, child: const Icon(Icons.location_on, size: 44, color: guideRed))]),
               ],
             ),
-          ),
+            PositionedDirectional(
+              bottom: 12,
+              end: 12,
+              child: FilledButton.icon(
+                key: const Key('use_my_location'),
+                style: FilledButton.styleFrom(minimumSize: const Size(110, 46), backgroundColor: Colors.white, foregroundColor: navy, elevation: 3),
+                onPressed: locate,
+                icon: const Icon(Icons.my_location),
+                label: const Text('موقعي'),
+              ),
+            ),
+          ]),
         ),
-        TextButton.icon(key: const Key('use_my_location'), onPressed: locate, icon: const Icon(Icons.my_location), label: const Text('استخدم موقعي')),
-      ]);
+      );
 }
 
 class Steps extends StatelessWidget {
@@ -104,7 +114,7 @@ class _Q extends StatelessWidget {
       );
 }
 
-/// دعوة ربطت الحساب وتنقصها بيانات: محل (تخصصات ← موقع) أو فني (حرفة ← مؤسسة اختيارية ← موقع)
+/// دعوة ربطت الحساب وتنقصها بيانات: خطوتان، تخصص ثم موقع. المؤسسة تُضاف لاحقاً من رئيسية الفني
 class InviteSetupScreen extends StatefulWidget {
   const InviteSetupScreen({super.key, required this.setup});
   final Map<String, dynamic> setup;
@@ -116,24 +126,12 @@ class _InviteSetupState extends State<InviteSetupScreen> {
   int step = 1;
   final crafts = <String>{};
   LatLng? at;
-  final estName = TextEditingController(), estPhone = TextEditingController();
   bool busy = false;
   String? waiting;
   bool done = false;
 
   bool get shop => widget.setup['type'] == 'shop';
-  bool get hasEst => widget.setup['estName'] != null;
-  int get total => shop ? 2 : (hasEst ? 2 : 3);
-
-  Future<void> _contactEst() async {
-    final c = await Native.pickContactFn();
-    if (c == null || !mounted) return;
-    setState(() {
-      estName.text = c['name'] ?? '';
-      estPhone.text = c['phone'] ?? '';
-      step++;
-    });
-  }
+  static const total = 2;
 
   Future<void> _submit() async {
     setState(() => busy = true);
@@ -141,8 +139,6 @@ class _InviteSetupState extends State<InviteSetupScreen> {
           'key': widget.setup['key'],
           'crafts': crafts.toList(),
           'craft': crafts.firstOrNull,
-          'estName': estName.text.trim(),
-          'estPhone': estPhone.text.trim(),
           'lat': at?.latitude,
           'lng': at?.longitude,
         }));
@@ -173,7 +169,6 @@ class _InviteSetupState extends State<InviteSetupScreen> {
     } else {
       children.add(Steps(step, total));
       final craftStep = step == 1;
-      final estStep = !shop && !hasEst && step == 2;
       if (craftStep) {
         children.addAll([
           _Q(shop ? 'ماذا تصلّحون؟' : 'ما حرفتك؟', shop ? 'اختر كل ما ينطبق' : 'دعاك ${widget.setup['by']}'),
@@ -192,27 +187,9 @@ class _InviteSetupState extends State<InviteSetupScreen> {
           ),
           if (shop) Padding(padding: const EdgeInsets.only(top: 16), child: GuideButton('التالي', key: const Key('setup_next'), onPressed: crafts.isEmpty ? null : () => setState(() => step++))),
         ]);
-      } else if (estStep) {
-        children.addAll([
-          const _Q('من صاحب إقامتك؟', 'لا توقف عملك: أضفها الآن أو لاحقاً'),
-          GuideButton('اختره من جهات الاتصال', key: const Key('est_contact'), onPressed: _contactEst),
-          const SizedBox(height: 12),
-          TextField(key: const Key('est_name'), controller: estName, decoration: const InputDecoration(labelText: 'أو اسم المؤسسة')),
-          TextField(key: const Key('est_phone'), controller: estPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'جوال المؤسسة')),
-          const SizedBox(height: 12),
-          OutlinedButton(key: const Key('est_next'), onPressed: () => setState(() => step++), child: const Text('التالي')),
-          TextButton(
-              key: const Key('est_later'),
-              onPressed: () => setState(() {
-                    estName.clear();
-                    estPhone.clear();
-                    step++;
-                  }),
-              child: const Text('لاحقاً')),
-        ]);
       } else {
         children.addAll([
-          _Q(shop ? 'أين المحل؟' : 'من أين تنطلق؟', 'اضغط «استخدم موقعي» أو اضغط على الخريطة'),
+          _Q(shop ? 'أين المحل؟' : 'من أين تنطلق؟', 'اضغط «موقعي» أو المس الخريطة'),
           PickMap(value: at, onPick: (p) => setState(() => at = p)),
           const SizedBox(height: 12),
           GuideButton(shop ? 'ابدأ' : 'إنهاء', key: const Key('setup_send'), onPressed: busy || (shop && at == null) ? null : _submit),
@@ -229,7 +206,7 @@ class _InviteSetupState extends State<InviteSetupScreen> {
   }
 }
 
-/// «عندي محل: أسجّله» — ثلاث خطوات، ثم ينتظر اعتماد المدير
+/// «عندي محل: أسجّله» — خطوتان (المحل ثم موقعه)، ثم ينتظر اعتماد المدير. المسؤول وجواله من الحساب إن عُرفا
 class ShopSignupScreen extends StatefulWidget {
   const ShopSignupScreen({super.key});
   @override
@@ -238,7 +215,10 @@ class ShopSignupScreen extends StatefulWidget {
 
 class _ShopSignupState extends State<ShopSignupScreen> {
   int step = 1;
-  final name = TextEditingController(), contact = TextEditingController(), phone = TextEditingController();
+  final name = TextEditingController();
+  late final contact = TextEditingController(text: '${session.user?['name'] ?? ''}');
+  late final phone = TextEditingController(text: session.user?['phone'] == null ? '' : localPhone('${session.user!['phone']}'));
+  late bool editContact = contact.text.trim().isEmpty || phone.text.trim().length < 9;
   final crafts = <String>{};
   LatLng? at;
   bool busy = false, done = false;
@@ -254,6 +234,12 @@ class _ShopSignupState extends State<ShopSignupScreen> {
     }
   }
 
+  void _next() {
+    if (name.text.trim().isEmpty || contact.text.trim().isEmpty || phone.text.trim().length < 9) return toast(context, 'أكمل اسم المحل والمسؤول وجواله');
+    if (crafts.isEmpty) return toast(context, 'اختر ما تصلّحون');
+    setState(() => step = 2);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('سجّل محلك'), leading: !done && step > 1 ? IconButton(icon: const BackButtonIcon(), onPressed: () => setState(() => step--)) : null),
@@ -264,29 +250,27 @@ class _ShopSignupState extends State<ShopSignupScreen> {
             const Center(child: _Q('وصل طلبك', 'يصلك إشعار حين نعتمده')),
             GuideButton('حسناً', onPressed: () => Navigator.pop(context)),
           ] else ...[
-            Steps(step, 3),
+            Steps(step, 2),
             if (step == 1) ...[
-              const _Q('ما اسم محلك؟'),
+              const _Q('محلك'),
               TextField(key: const Key('sg_name'), controller: name, decoration: const InputDecoration(labelText: 'اسم المحل')),
-              TextField(key: const Key('sg_contact'), controller: contact, decoration: const InputDecoration(labelText: 'اسم المسؤول')),
-              TextField(key: const Key('sg_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'جوال فيه واتساب', hintText: '05xxxxxxxx')),
-              const SizedBox(height: 16),
-              GuideButton('التالي', key: const Key('sg_next1'), onPressed: () {
-                if (name.text.trim().isEmpty || contact.text.trim().isEmpty || phone.text.trim().length < 9) return toast(context, 'أكمل الاسم والمسؤول والجوال');
-                setState(() => step = 2);
-              }),
-            ],
-            if (step == 2) ...[
               const _Q('ماذا تصلّحون؟'),
               CraftGrid(selected: crafts, onTap: (id) => setState(() => crafts.contains(id) ? crafts.remove(id) : crafts.add(id))),
+              const SizedBox(height: 14),
+              const Text('المسؤول', style: TextStyle(fontWeight: FontWeight.w800)),
+              if (editContact) ...[
+                TextField(key: const Key('sg_contact'), controller: contact, decoration: const InputDecoration(labelText: 'اسم المسؤول')),
+                TextField(key: const Key('sg_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'جوال فيه واتساب', hintText: '05xxxxxxxx')),
+              ] else
+                PersonCard(title: contact.text, sub: '\u2066${phone.text}\u2069', action: 'تغيير', actionKey: const Key('sg_change'), onAction: () => setState(() => editContact = true)),
               const SizedBox(height: 16),
-              GuideButton('التالي', key: const Key('sg_next2'), onPressed: crafts.isEmpty ? null : () => setState(() => step = 3)),
+              GuideButton('التالي', key: const Key('sg_next1'), onPressed: _next),
             ],
-            if (step == 3) ...[
-              const _Q('أين المحل؟'),
+            if (step == 2) ...[
+              const _Q('أين المحل؟', 'اضغط «موقعي» أو المس الخريطة'),
               PickMap(value: at, onPick: (p) => setState(() => at = p)),
               const SizedBox(height: 12),
-              GuideButton('أرسل', key: const Key('sg_send'), onPressed: busy || at == null ? null : _send),
+              GuideButton('أرسل الطلب', key: const Key('sg_send'), onPressed: busy || at == null ? null : _send),
             ],
           ],
         ]),

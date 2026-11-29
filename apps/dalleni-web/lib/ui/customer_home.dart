@@ -194,7 +194,9 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => _SnapSheet(bytes: bytes, video: video, mime: mime, crafts: _crafts, pos: _pos, initialCraft: _pick),
     );
-    if (r != null && mounted) _openRequest(r['id']);
+    if (r == null || !mounted) return;
+    if (r['retake'] == true) return _snap(video: r['video'] == true);
+    _openRequest(r['id']);
   }
 
   // نص مكتوب بلا مهنة: يُختار المهنة ثم يُرسَل
@@ -394,10 +396,9 @@ class _RequestFormState extends State<_RequestForm> {
                 style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 12)),
                 onPressed: _photos.length >= 3 ? null : _pick,
                 icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-                label: Text('صورة (${_photos.length}/3)', style: const TextStyle(fontSize: 13)),
+                label: Text(_photos.isEmpty ? 'صورة' : 'صورة ${_photos.length}', style: const TextStyle(fontSize: 13)),
               ),
             ]),
-            Text(widget.located ? 'سنستخدم موقعك الحالي. اختر ما تحتاجه:' : 'سنستخدم النقطة التي حددتها على الخريطة. اختر ما تحتاجه:', style: const TextStyle(color: Colors.black54, fontSize: 13)),
             const SizedBox(height: 6),
             ServicePicker(
               craft: widget.craft,
@@ -405,7 +406,6 @@ class _RequestFormState extends State<_RequestForm> {
               onToggle: (id) => setState(() => _sel.contains(id) ? _sel.remove(id) : _sel.add(id)),
               onTotal: (t) { if (t != _total) setState(() => _total = t); },
             ),
-            const Padding(padding: EdgeInsets.only(top: 6), child: Text('الأسعار تقديرية، ويتفق عليها مع الفني قبل البدء.', style: TextStyle(fontSize: 11, color: Colors.black54))),
             if (session.user?['hasPhone'] != true) ...[
               const SizedBox(height: 8),
               TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوالك ليتواصل معك الفني', prefixIcon: const Icon(Icons.phone, size: 20), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
@@ -421,7 +421,7 @@ class _RequestFormState extends State<_RequestForm> {
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                   : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       Text(_sel.isEmpty ? 'اختر خدمة واحدة على الأقل' : 'إرسال الطلب'),
-                      if (_total > 0) Text('  ·  ${money(_total)} ريال', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      if (_total > 0) Text('  ·  تقديري ${money(_total)} ريال', style: const TextStyle(fontWeight: FontWeight.w900)),
                     ]),
             ),
           ]),
@@ -513,15 +513,15 @@ class _SnapSheetState extends State<_SnapSheet> {
   late final _desc = TextEditingController(text: widget.initialText ?? '');
   String? _busy, _err, _stage;
   bool _change = false;
+  bool _ready = false;
   String? _sel;   // المهنة المحدَّدة في الشبكة؛ لا يُرسل شيء بلمسة عليها
-  bool _armed = false;
   Timer? _arm;
 
   @override
   void initState() {
     super.initState();
-    // لمسة شاردة تصل مع عودة الكاميرا لا تُرسل الطلب: نتجاهل اللمس في أول ثانيتين من ظهور الورقة
-    _arm = Timer(const Duration(milliseconds: 2000), () => _armed = true);
+    // لمسة شاردة تصل مع عودة الكاميرا لا تُرسل الطلب: زر الإرسال باهت حتى يجهز بعد لحظة
+    _arm = Timer(const Duration(milliseconds: 900), () { if (mounted) setState(() => _ready = true); });
   }
 
   @override
@@ -534,7 +534,7 @@ class _SnapSheetState extends State<_SnapSheet> {
 
   Future<void> _send(String craft) async {
     if (_busy != null) return;
-    if (!_armed) return;
+    if (!_ready) return;
     if (!await needLogin(context)) return;   // الزائر يتصفح بحرية، ويسجّل دخوله عند الإرسال فقط
     if (!mounted) return;
     final needPhone = session.user?['hasPhone'] != true;
@@ -564,15 +564,32 @@ class _SnapSheetState extends State<_SnapSheet> {
       padding: EdgeInsets.fromLTRB(14, 12, 14, 12 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            widget.video
-                ? Container(width: 84, height: 84, decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.play_circle_fill, color: Colors.white, size: 40))
-                : widget.bytes == null
-                    ? Container(width: 84, height: 84, decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(12)), child: Icon(Icons.edit_note, color: cs.primary, size: 40))
-                    : ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(widget.bytes!, width: 84, height: 84, fit: BoxFit.cover)),
-            const SizedBox(width: 12),
-            Expanded(child: Text(widget.initialCraft != null && !_change ? 'سيصل طلبك لفنيي ${craftName(widget.initialCraft!)} القريبين منك' : 'اختر المهنة المناسبة، فيصل طلبك لفنيي هذه المهنة القريبين منك', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.5))),
-          ]),
+          if (widget.video || widget.bytes != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                height: 150,
+                child: Stack(fit: StackFit.expand, children: [
+                  widget.video
+                      ? ColoredBox(color: cs.primary, child: const Icon(Icons.play_circle_fill, color: Colors.white, size: 56))
+                      : Image.memory(widget.bytes!, fit: BoxFit.cover),
+                  PositionedDirectional(
+                    bottom: 8,
+                    end: 8,
+                    child: FilledButton.icon(
+                      key: const Key('snap_retake'),
+                      style: FilledButton.styleFrom(minimumSize: const Size(80, 40), backgroundColor: Colors.white, foregroundColor: cs.primary),
+                      onPressed: _busy != null ? null : () => Navigator.pop(context, {'retake': true, 'video': widget.video}),
+                      icon: const Icon(Icons.replay, size: 18),
+                      label: const Text('أعد التصوير'),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Text(widget.initialCraft != null && !_change ? 'سيصل طلبك لفنيي ${craftName(widget.initialCraft!)} القريبين منك' : 'ما المهنة؟', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           TextField(key: const Key('snap_desc'), controller: _desc, maxLength: 200, decoration: InputDecoration(isDense: true, counterText: '', hintText: 'أضف وصفاً قصيراً (اختياري)', prefixIcon: const Icon(Icons.edit_outlined, size: 20), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
           const SizedBox(height: 10),
@@ -584,7 +601,7 @@ class _SnapSheetState extends State<_SnapSheet> {
             FilledButton(
               key: const Key('snap_ok'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-              onPressed: _busy != null ? null : () => _send(widget.initialCraft!),
+              onPressed: _busy != null || !_ready ? null : () => _send(widget.initialCraft!),
               child: _busy != null ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)) : const Text('إرسال', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
             ),
             TextButton(key: const Key('snap_change'), onPressed: _busy != null ? null : () => setState(() => _change = true), child: const Text('غيّر المهنة')),
@@ -622,8 +639,8 @@ class _SnapSheetState extends State<_SnapSheet> {
             FilledButton(
               key: const Key('snap_send'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-              onPressed: _busy != null || _sel == null ? null : () => _send(_sel!),
-              child: _busy != null ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)) : Text(_sel == null ? 'اختر المهنة ثم أرسل' : 'إرسال', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              onPressed: _busy != null || _sel == null || !_ready ? null : () => _send(_sel!),
+              child: _busy != null ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)) : Text(_sel == null ? 'اختر المهنة ثم أرسل' : 'أرسل لفنيي ${craftName(_sel!)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
             ),
           ],
           if (_stage != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_stage!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54))),

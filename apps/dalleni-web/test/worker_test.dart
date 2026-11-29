@@ -64,20 +64,21 @@ void main() {
     server.json('GET', '/api/worker/requests', {'assigned': [], 'open': [], 'today': {'jobs': 0, 'earned': 0}, 'hot': []});
     server.json('POST', '/api/worker/profile', {'worker': worker(verified: false)});
     await openApp(t);
-    expect(text('أكمل بياناتك لتبدأ استقبال الطلبات'), findsOneWidget);
-    expect(find.byType(TextField), findsNWidgets(3));               // الاسم + اسم الكفيل + جواله: له جوال، والحرفة بلاطات لا كتابة
-    expect(text('الكفيل (اختياري)'), findsOneWidget);
-    expect(find.byKey(const Key('craft_plumbing')), findsOneWidget);
-    await t.enterText(find.byType(TextField).first, 'وليد');
-    await t.enterText(find.byKey(const Key('sponsor_name')), 'محل النور');
-    await t.enterText(find.byKey(const Key('sponsor_phone')), '0500000111');
-    await t.tap(find.widgetWithText(FilledButton, 'حفظ'));
+    expect(text('ما حرفتك؟'), findsOneWidget);
+    expect(text('يقبلك محل'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);                  // الاسم والجوال من الحساب بطاقة، ولا كفيل ولا رمز
+    expect(find.byKey(const Key('sponsor_name')), findsNothing);
+    await t.tap(find.byKey(const Key('name_change')));
+    await settle(t);
+    await t.enterText(find.byKey(const Key('worker_name')), 'وليد');
+    await t.tap(find.byKey(const Key('craft_plumbing')));
+    await t.ensureVisible(find.byKey(const Key('profile_save')));
+    await t.tap(find.byKey(const Key('profile_save')));
     await settle(t, 20);
     final b = server.where('POST', '/api/worker/profile').single.$3;
     expect(b['name'], 'وليد');
-    expect(b['craft'], 'ac');
-    expect(b['sponsorName'], 'محل النور');
-    expect(b['sponsorPhone'], '0500000111');
+    expect(b['craft'], 'plumbing');
+    expect(b.containsKey('sponsorName'), false);
     expect(text('قيد التوثيق'), findsWidgets);
     await closeApp(t);
   });
@@ -109,14 +110,19 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('العرض: سعر قائمتي بنقرة، والوقت يُختار برمز، ويتعذّر بعد انتهاء الوقت', (t) async {
-    await workerApp(t, w: worker(), open: [{...openReq(), 'services': svc, 'quote': 190}, {...openReq(id: 'q8', minutes: -1), 'services': svc, 'quote': 190}]);
-    server.json('POST', '/api/worker/requests/q9/offer', {'ok': true});
+  Future<void> openOffer(WidgetTester t) async {
     await t.tap(find.byWidgetPredicate((w) => w.key is ValueKey && w.key.toString().contains('offer_')).first);
     await settle(t);
-    expect(find.textContaining('كشف مجاني'), findsNothing);              // بلا سيارة لا زر مجاني
-    await t.tap(text('30 دقيقة'));
-    await t.tap(text('سعر قائمتي للخدمات المطلوبة'));
+  }
+
+  testWidgets('العرض: سعر قائمتي بزر، والوقت يُختار، ويتعذّر بعد انتهاء الوقت', (t) async {
+    await workerApp(t, w: worker(), open: [{...openReq(), 'services': svc, 'quote': 190}, {...openReq(id: 'q8', minutes: -1), 'services': svc, 'quote': 190}]);
+    server.json('POST', '/api/worker/requests/q9/offer', {'ok': true});
+    await openOffer(t);
+    expect(find.byKey(const Key('offer_free')), findsNothing);              // بلا سيارة لا زر مجاني
+    expect(text('الكشف المجاني يظهرك أولاً'), findsOneWidget);
+    await t.tap(find.byKey(const Key('eta_30')));
+    await t.tap(find.byKey(const Key('offer_quote')));
     await settle(t);
     final b = server.where('POST', '/api/worker/requests/q9/offer').single.$3;
     expect(b['price'], 190);
@@ -125,27 +131,38 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('العرض: صاحب السيارة يرى «كشف مجاني» أولاً ويرسل free بالوقت المختار', (t) async {
+  testWidgets('العرض: صاحب السيارة يرى الكشف المجاني أكبر زر وفوق سعره، ويرسل free', (t) async {
     await workerApp(t, w: worker(), open: [{...openReq(), 'services': svc, 'quote': 190, 'canFree': true}]);
     server.json('POST', '/api/worker/requests/q9/offer', {'ok': true});
-    await t.tap(find.byWidgetPredicate((w) => w.key is ValueKey && w.key.toString().contains('offer_')).first);
+    await openOffer(t);
+    final free = find.byKey(const Key('offer_free')), paid = find.byKey(const Key('offer_quote'));
+    expect(t.getTopLeft(free).dy < t.getTopLeft(paid).dy, true);
+    expect(t.getSize(free).height > t.getSize(paid).height, true);
+    await t.tap(find.byKey(const Key('eta_10')));
+    await t.tap(free);
     await settle(t);
-    final free = t.getTopLeft(text('أحضر بسيارتي وأعاين بلا مقابل')).dy, paid = t.getTopLeft(text('سعر قائمتي للخدمات المطلوبة')).dy;
-    expect(free < paid, true);                                    // المجاني فوق المدفوع
-    await t.tap(text('10 دقيقة'));
-    await t.tap(text('أحضر بسيارتي وأعاين بلا مقابل'));
-    await settle(t);
-    final b = server.where('POST', '/api/worker/requests/q9/offer').single.$3;
-    expect(b, {'free': true, 'etaMin': 10});
+    expect(server.where('POST', '/api/worker/requests/q9/offer').single.$3, {'free': true, 'etaMin': 10});
     await closeApp(t);
   });
 
-  testWidgets('العرض: بلا خدمات مختارة تظهر أسعار سريعة بأرقام عريضة', (t) async {
+  testWidgets('العرض: «أضف سيارتك» ينقل إلى «ملفي» ولا يرسل عرضاً', (t) async {
+    await workerApp(t, w: worker(), open: [openReq()]);
+    await openOffer(t);
+    await t.tap(find.byKey(const Key('offer_add_car')));
+    await settle(t, 6);
+    expect(workerTab.value, 3);
+    expect(server.where('POST', '/api/worker/requests/q9/offer'), isEmpty);
+    await closeApp(t);
+  });
+
+  testWidgets('العرض: السعر لا يُرسل بلمسة، يُختار ثم يُرسل', (t) async {
     await workerApp(t, w: worker(), open: [openReq()]);
     server.json('POST', '/api/worker/requests/q9/offer', {'ok': true});
-    await t.tap(find.byWidgetPredicate((w) => w.key is ValueKey && w.key.toString().contains('offer_')).first);
+    await openOffer(t);
+    await t.tap(find.widgetWithText(ChoiceChip, '150 ريال'));
     await settle(t);
-    await t.tap(find.widgetWithText(ActionChip, '150 ريال'));
+    expect(server.where('POST', '/api/worker/requests/q9/offer'), isEmpty);
+    await t.tap(find.byKey(const Key('offer_send_price')));
     await settle(t);
     expect(server.where('POST', '/api/worker/requests/q9/offer').single.$3, {'etaMin': 15, 'price': 150});
     await closeApp(t);
@@ -154,11 +171,27 @@ void main() {
   testWidgets('العرض: رفض الخادم (مثل غير موثّق) يظهر برسالته', (t) async {
     await workerApp(t, w: worker(), open: [openReq()]);
     server.json('POST', '/api/worker/requests/q9/offer', {'error': 'لا يمكن تقديم عرض'}, status: 400);
-    await t.tap(find.byWidgetPredicate((w) => w.key is ValueKey && w.key.toString().contains('offer_')).first);
+    await openOffer(t);
+    await t.tap(find.widgetWithText(ChoiceChip, '50 ريال'));
     await settle(t);
-    await t.tap(find.widgetWithText(ActionChip, '50 ريال'));
+    await t.tap(find.byKey(const Key('offer_send_price')));
     await settle(t);
     expect(text('لا يمكن تقديم عرض'), findsOneWidget);
+    await closeApp(t);
+  });
+
+  testWidgets('المؤسسة: مهمة في الرئيسية لمن لا مؤسسة له، تُحفظ من ورقة', (t) async {
+    await workerApp(t, w: {...worker(online: true), 'estName': null});
+    server.json('POST', '/api/worker/est', {'worker': worker()});
+    await settle(t, 6);
+    await t.ensureVisible(find.byKey(const Key('est_task')));
+    await t.tap(find.byKey(const Key('est_task')));
+    await settle(t, 4);
+    await t.enterText(find.byKey(const Key('est_name')), 'مؤسسة النخيل');
+    await t.enterText(find.byKey(const Key('est_phone')), '0555040404');
+    await t.tap(find.byKey(const Key('est_save')));
+    await settle(t, 6);
+    expect(server.where('POST', '/api/worker/est').single.$3, {'name': 'مؤسسة النخيل', 'phone': '0555040404'});
     await closeApp(t);
   });
 

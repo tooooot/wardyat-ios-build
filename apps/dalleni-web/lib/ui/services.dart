@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../main.dart' show session;
 import '../api.dart';
 
 const _green = Color(0xFF1E8E3E);
@@ -206,22 +207,10 @@ class _OfferSheet extends StatefulWidget {
 
 class _OfferSheetState extends State<_OfferSheet> {
   int _eta = 15;
-  static const _etas = [5, 10, 15, 20, 30, 45, 60];
+  bool _other = false;   // «سعر آخر» يفتح الأسعار السريعة
+  num? _picked;
+  static const _etas = [10, 15, 30, 60];
   static const _quick = [50, 80, 100, 150, 200, 300];
-
-  Widget _big(String label, Color c, VoidCallback f, {String? sub}) => Expanded(
-        child: GestureDetector(
-          onTap: f,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(18)),
-            child: Column(children: [
-              Text(label, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white)),
-              if (sub != null) Text(sub, style: const TextStyle(fontSize: 12, color: Colors.white70)),
-            ]),
-          ),
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -229,6 +218,8 @@ class _OfferSheetState extends State<_OfferSheet> {
     final r = widget.r;
     final quote = (r['quote'] ?? 0) as num;
     final canFree = r['canFree'] == true;
+    final pending = session.worker?['vehicle']?['status'] == 'pending';
+    final showQuick = _other || (quote <= 0);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -237,41 +228,54 @@ class _OfferSheetState extends State<_OfferSheet> {
           const Icon(Icons.near_me, size: 18),
           Text(' ${r['distanceKm']} كم', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         ]),
-        const SizedBox(height: 12),
-        const Text('أصل خلال', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        const Text('أصل خلال (دقيقة)', style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
+        Wrap(alignment: WrapAlignment.center, spacing: 10, children: [
           for (final e in _etas)
-            ChoiceChip(
-              label: Text('$e دقيقة', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-              selected: _eta == e,
-              onSelected: (_) => setState(() => _eta = e),
-            ),
+            ChoiceChip(key: Key('eta_$e'), label: Text('$e', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)), selected: _eta == e, onSelected: (_) => setState(() => _eta = e)),
         ]),
         const SizedBox(height: 14),
-        if (canFree) ...[
-          Row(children: [_big('كشف مجاني', _green, () => Navigator.pop(context, {'free': true, 'etaMin': _eta}), sub: 'أحضر بسيارتي وأعاين بلا مقابل')]),
-          const SizedBox(height: 10),
-        ],
-        if (quote > 0)
-          Row(children: [_big('أرسل عرضك: ${money(quote)} ريال', cs.primary, () => Navigator.pop(context, {'etaMin': _eta, 'price': quote}), sub: 'سعر قائمتي للخدمات المطلوبة')])
+        if (canFree)
+          FilledButton(
+            key: const Key('offer_free'),
+            style: FilledButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(96), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+            onPressed: () => Navigator.pop(context, {'free': true, 'etaMin': _eta}),
+            child: const Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('أعرض كشفاً مجانياً', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white)),
+              SizedBox(height: 4),
+              Text('تظهر للعميل أولاً. تعاين بلا مقابل، وأجرة الإصلاح بعد موافقته.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.white)),
+            ]),
+          )
         else
-          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-            for (final p in _quick)
-              ActionChip(
-                label: Text('$p ريال', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _green)),
-                onPressed: () => Navigator.pop(context, {'etaMin': _eta, 'price': p}),
-              ),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFFFFF4CC), borderRadius: BorderRadius.circular(20)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('الكشف المجاني يظهرك أولاً', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              Text(pending ? 'سيارتك بانتظار اعتماد الإدارة' : 'يتطلب سيارة معتمدة', textAlign: TextAlign.center),
+              if (!pending) ...[
+                const SizedBox(height: 8),
+                FilledButton.icon(key: const Key('offer_add_car'), onPressed: () => Navigator.pop(context, {'addCar': true}), icon: const Icon(Icons.directions_car), label: const Text('أضف سيارتك')),
+              ],
+            ]),
+          ),
+        const SizedBox(height: 10),
+        if (quote > 0)
+          Row(children: [
+            Expanded(child: OutlinedButton(key: const Key('offer_quote'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: () => Navigator.pop(context, {'etaMin': _eta, 'price': quote}), child: Text('بسعري: ${money(quote)} ريال'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton(key: const Key('offer_other'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: _other ? cs.primaryContainer : null), onPressed: () => setState(() => _other = !_other), child: const Text('سعر آخر'))),
           ]),
-        if (quote > 0) ...[
+        if (showQuick) ...[
           const SizedBox(height: 10),
           Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
             for (final p in _quick)
-              ActionChip(
-                label: Text('$p ريال', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _green)),
-                onPressed: () => Navigator.pop(context, {'etaMin': _eta, 'price': p}),
-              ),
+              ChoiceChip(label: Text('$p ريال', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)), selected: _picked == p, onSelected: (_) => setState(() => _picked = p)),
           ]),
+          const SizedBox(height: 10),
+          // لا يُرسل السعر بلمسة: يُختار ثم يُرسل
+          OutlinedButton(key: const Key('offer_send_price'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _picked == null ? null : () => Navigator.pop(context, {'etaMin': _eta, 'price': _picked}), child: Text(_picked == null ? 'اختر السعر ثم أرسل' : 'أرسل: ${money(_picked!)} ريال')),
         ],
       ]),
     );

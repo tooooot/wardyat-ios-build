@@ -8,6 +8,7 @@ import 'package:fanni/ui/link_bind.dart';
 import 'package:fanni/ui/net/add_people.dart';
 import 'package:fanni/ui/net/setup.dart';
 import 'package:fanni/ui/net/shop_home.dart';
+import 'package:fanni/ui/net/add_supervisor.dart';
 import 'package:fanni/ui/net/shop_more.dart';
 import 'package:fanni/ui/net/network_admin.dart';
 import 'package:fanni/ui/net/areas.dart';
@@ -105,7 +106,7 @@ void main() {
     expect(find.byKey(const Key('setup_done')), findsOneWidget);
   });
 
-  testWidgets('إعداد الفني: حرفة بلمسة، والمؤسسة «لاحقاً»، ثم إنهاء', (t) async {
+  testWidgets('إعداد الفني: حرفة بلمسة ثم موقع ثم إنهاء', (t) async {
     await setupApp(t, user: me());
     server.json('POST', '/api/link/setup/$tok', {'done': true, 'waiting': null});
     server.json('GET', '/api/me', me(role: 'worker', worker: worker()));
@@ -113,15 +114,13 @@ void main() {
     await t.pumpWidget(MaterialApp(home: InviteSetupScreen(setup: {'token': tok, 'key': 'k2', 'type': 'worker', 'name': 'سالم', 'by': 'محل الأمانة'})));
     await t.tap(find.byKey(const Key('craft_ac')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.byKey(const Key('est_later')));
-    await t.tap(find.byKey(const Key('est_later')));
-    await t.pumpAndSettle();
+    expect(find.text('من صاحب إقامتك؟'), findsNothing);               // خطوتان فقط
     await t.ensureVisible(find.byKey(const Key('setup_send')));
     await t.tap(find.byKey(const Key('setup_send')));
     await t.pumpAndSettle();
     final c = server.where('POST', '/api/link/setup/$tok').single.$3;
     expect(c['craft'], 'ac');
-    expect(c['estName'], '');
+    expect(c.containsKey('estName'), false);
     session.preferCustomer = false;
   });
 
@@ -325,5 +324,62 @@ void main() {
     await t.tap(find.byKey(const Key('edit_save')));
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/partner/p1/workers/w1/edit').single.$3, {'name': 'نادر علي', 'phone': '0555020202', 'craft': 'plumbing'});
+  });
+
+  testWidgets('تسجيل المحل: خطوتان، والمسؤول بطاقة من الحساب', (t) async {
+    await setupApp(t, user: me(), location: const LatLng(21.54, 39.17));
+    session.user = {...me()['user'] as Map<String, dynamic>};
+    server.json('POST', '/api/shop-signup', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: ShopSignupScreen()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('sg_change')), findsOneWidget);
+    expect(find.byKey(const Key('sg_phone')), findsNothing);
+    await t.enterText(find.byKey(const Key('sg_name')), 'محل النور');
+    await t.ensureVisible(find.byKey(const Key('craft_ac')));
+    await t.tap(find.byKey(const Key('craft_ac')));
+    await t.ensureVisible(find.byKey(const Key('sg_next1')));
+    await t.tap(find.byKey(const Key('sg_next1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('use_my_location')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const Key('sg_send')));
+    await t.tap(find.byKey(const Key('sg_send')));
+    await t.pumpAndSettle();
+    final c = server.where('POST', '/api/shop-signup').single.$3;
+    expect(c['contact'], 'سعد');
+    expect(c['phone'], '0500000001');
+    expect(c['crafts'], ['ac']);
+    session.user = null;
+  });
+
+  testWidgets('تعيين مشرف: لا إرسال قبل اختيار الحي، والحي يرافق الدعوة', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/areas', {'total': 2, 'covered': 1, 'items': [
+      {'id': 'd1', 'name': 'الصفا', 'reachable': 10, 'supervisor': null, 'invited': 0},
+      {'id': 'd2', 'name': 'النزهة', 'reachable': 6, 'supervisor': 'سعد', 'invited': 0},
+    ]});
+    server.json('POST', '/api/admin/invites', {'added': [{'id': 'v7', 'wa': 'https://wa.me/966555333111?text=x'}], 'failed': []});
+    server.json('POST', '/api/admin/invites/v7/sent', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: AddSupervisorScreen()));
+    await t.enterText(find.byKey(const Key('sup_name')), 'خالد');
+    await t.enterText(find.byKey(const Key('sup_phone')), '0555333111');
+    await t.pumpAndSettle();
+    expect(t.widget<ButtonStyleButton>(find.byKey(const Key('sup_send'))).onPressed, isNull);
+    await t.tap(find.byKey(const Key('sup_pick')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('district_d2')), findsNothing);          // من له مشرف لا يظهر إلا في «الكل»
+    await t.tap(find.byKey(const Key('district_all')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('district_d2')), findsOneWidget);
+    await t.enterText(find.byKey(const Key('district_search')), 'الصفا');
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('district_d2')), findsNothing);
+    await t.tap(find.byKey(const Key('district_d1')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('sup_send')));
+    await t.tap(find.byKey(const Key('sup_send')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/invites').single.$3, {'type': 'supervisor', 'district': 'd1', 'items': [{'name': 'خالد', 'phone': '0555333111'}]});
+    expect(launched.single, startsWith('https://wa.me/966555333111'));
   });
 }

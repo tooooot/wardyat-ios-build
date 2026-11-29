@@ -242,7 +242,13 @@ function admin(req, res, p, m, body, { send, fail, normPhone }) {
   }
   if (p === '/invites' && m === 'POST') {
     const b = by(); if (!b.id || !allowed.includes(body.type)) { fail(res, 403, 'لا تستطيع إضافة هذا النوع'); return true; }
-    send(res, 200, network.add(body.type, body.items, b, null, normPhone)); return true;
+    let extra = null;
+    if (body.type === 'supervisor' && body.district) {
+      const dd = require('./districts').list().find((x) => x.id === body.district);
+      if (!dd) { fail(res, 400, 'الحي غير معروف'); return true; }
+      extra = { district: dd.id, districtName: dd.name };
+    }
+    send(res, 200, network.add(body.type, body.items, b, extra, normPhone)); return true;
   }
   if ((x = p.match(/^\/invites\/([^/]+)\/sent$/)) && m === 'POST') {
     const inv = network.invites()[x[1]];

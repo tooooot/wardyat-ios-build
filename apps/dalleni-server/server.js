@@ -1111,7 +1111,7 @@ function publicProfile(w) {
 }
 function workerSelf(w) {
   const _sp = w.partnerId && (db().partners || {})[w.partnerId];
-  return { idStatus: w.idStatus || 'none', idNote: w.idNote || null, disabledServices: w.disabledServices || [], paused: !!w.paused, duesLimit: DUES_LIMIT(), commissionDue: ((db().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0)), needsSponsor: sponsorRequired() && !partners.hasSponsor(w), sponsorName: _sp ? _sp.name : (w.sponsor ? w.sponsor.name : null), sponsorLinked: !!_sp, hasCar: !!w.hasCar, prices: w.prices || {}, lat: w.lat ?? null, lng: w.lng ?? null, id: w.id, name: w.name, craft: w.craft, online: !!w.online, verified: !!w.verified, claimed: !!w.claimed, slug: w.slug,
+  return { idStatus: w.idStatus || 'none', idNote: w.idNote || null, disabledServices: w.disabledServices || [], paused: !!w.paused, duesLimit: DUES_LIMIT(), commissionDue: ((db().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0)), needsSponsor: sponsorRequired() && !partners.hasSponsor(w), estName: w.estId && network.ests()[w.estId] ? network.ests()[w.estId].name : null, sponsorName: _sp ? _sp.name : (w.sponsor ? w.sponsor.name : null), sponsorLinked: !!_sp, hasCar: !!w.hasCar, prices: w.prices || {}, lat: w.lat ?? null, lng: w.lng ?? null, id: w.id, name: w.name, craft: w.craft, online: !!w.online, verified: !!w.verified, claimed: !!w.claimed, slug: w.slug,
     rating: w.rating || 0, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, photo: w.photo || null, shopName: w.nominatedBy ? (db().shops[w.nominatedBy] || {}).name : null,
     pageUrl: `${cfg.baseUrl}/w/${w.slug}`, lat: w.lat, lng: w.lng, shop: partners.shopCard(w), shopRejected: !!((w.rejectedBy || []).length && !w.partnerId && !w.verified),
     myServices: w.myServices || [], serviceOrder: w.serviceOrder || [], radiusKm: w.radiusKm || null, gallery: w.gallery || [],
@@ -1247,6 +1247,14 @@ async function worker(req, res, url, body, user) {
     return send(res, 200, x);
   }
   if (p === '/api/worker/me' && m === 'GET') return send(res, 200, { worker: workerSelf(w) });
+  if (p === '/api/worker/est' && m === 'POST') {   // مؤسسة صاحب الإقامة: أُجّلت من التسجيل
+    if (w.estId && network.ests()[w.estId]) return fail(res, 409, 'مؤسستك مسجّلة');
+    const name = String(body.name || '').trim().slice(0, 60); const phone = normPhone(body.phone);
+    if (!name || !phone) return fail(res, 400, 'اكتب اسم المؤسسة ورقم جوالها');
+    if (phone === w.phone) return fail(res, 400, 'رقم المؤسسة لا يكون رقمك');
+    w.estId = network.findOrCreateEst(name, phone).id; store.save();
+    return send(res, 200, { worker: workerSelf(w) });
+  }
   if (p === '/api/worker/nearer' && m === 'POST') {   // المحل الأقرب: ينتقل (وينتظر قبوله) أو يبقى
     const n = w.nearer; if (!n || !(db().partners || {})[n.partnerId]) return fail(res, 404, 'لا عرض قائم');
     if (body.move === true) {

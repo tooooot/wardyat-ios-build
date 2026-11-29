@@ -299,7 +299,9 @@ void craftsTests() {
     await homeWith(t);
     await openForm(t);
     await settle(t);
-    expect(text('الأسعار تقديرية'), findsOneWidget);
+    await t.tap(text('فحص'));
+    await settle(t, 2);
+    expect(find.textContaining('تقديري'), findsOneWidget);
     await closeApp(t);
   });
 }

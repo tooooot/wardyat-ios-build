@@ -11,6 +11,7 @@ import 'chat.dart';
 import 'notices.dart';
 import 'menus.dart';
 import 'services.dart';
+import 'net/common.dart' show PersonCard;
 import 'worker_menu.dart';
 import 'account.dart';
 import 'worker_profile.dart';
@@ -398,13 +399,14 @@ class _ProfileState extends State<_Profile> {
   bool get _needSponsor => !widget.edit || session.worker?['needsSponsor'] == true;
   late String _craft = _prev('craft') ?? 'ac';
   bool _busy = false;
+  bool _editName = false;
   String? _err;
 
   Future<void> _save() async {
     setState(() { _busy = true; _err = null; });
     try {
       final loc = await currentLocation();
-      await Api.post('/api/worker/profile', {'name': _name.text, 'craft': _craft, if (_needSponsor) 'sponsorName': _sponsorName.text.trim(), if (_needSponsor) 'sponsorPhone': _sponsorPhone.text.trim(), if (session.user?['hasPhone'] != true) 'phone': _phone.text, if (loc != null) 'lat': loc.latitude, if (loc != null) 'lng': loc.longitude});
+      await Api.post('/api/worker/profile', {'name': _name.text, 'craft': _craft, if (widget.edit && _needSponsor) 'sponsorName': _sponsorName.text.trim(), if (widget.edit && _needSponsor) 'sponsorPhone': _sponsorPhone.text.trim(), if (session.user?['hasPhone'] != true) 'phone': _phone.text, if (loc != null) 'lat': loc.latitude, if (loc != null) 'lng': loc.longitude});
       await session.refresh();
       if (widget.edit && mounted) Navigator.of(context).pop();
     } on ApiError catch (e) {
@@ -441,13 +443,14 @@ class _ProfileState extends State<_Profile> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.edit ? 'تعديل ملفي' : 'ملفك كفني'), actions: widget.edit ? null : [TextButton(style: TextButton.styleFrom(foregroundColor: Colors.white), onPressed: () => session.setMode(false), child: const Text('وضع العميل')), IconButton(tooltip: 'خروج', onPressed: () => session.logout(), icon: const Icon(Icons.logout))]),
+        appBar: AppBar(title: Text(widget.edit ? 'تعديل ملفي' : 'تسجيل فني'), actions: widget.edit ? null : [IconButton(key: const Key('signup_close'), tooltip: 'رجوع لوضع العميل', onPressed: () => session.setMode(false), icon: const Icon(Icons.close))]),
         body: ListView(padding: const EdgeInsets.all(14), children: [
-          if (!widget.edit) const Text('أكمل بياناتك لتبدأ استقبال الطلبات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          if (!widget.edit) const SizedBox(height: 10),
-          TextField(controller: _name, decoration: InputDecoration(isDense: true, labelText: 'الاسم', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
-          const SizedBox(height: 10),
-          const Text('الحرفة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          if (!widget.edit) ...[const _JoinSteps(), const SizedBox(height: 12), const Text('ما حرفتك؟', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))],
+          if (widget.edit) ...[
+            TextField(controller: _name, decoration: InputDecoration(isDense: true, labelText: 'الاسم', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+            const SizedBox(height: 10),
+            const Text('الحرفة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ],
           const SizedBox(height: 6),
           LayoutBuilder(builder: (_, c) {
             final w = (c.maxWidth - 8 * 2) / 3;
@@ -467,7 +470,7 @@ class _ProfileState extends State<_Profile> {
                 ),
             ]);
           }),
-          if (_needSponsor) ...[
+          if (widget.edit && _needSponsor) ...[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(10),
@@ -482,18 +485,109 @@ class _ProfileState extends State<_Profile> {
                 TextField(key: const Key('sponsor_phone'), controller: _sponsorPhone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوال الكفيل', hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
               ]),
             ),
-          ] else if (session.worker?['sponsorName'] != null)
+          ] else if (widget.edit && session.worker?['sponsorName'] != null)
             Padding(padding: const EdgeInsets.only(top: 14), child: Text('الكفيل: ${session.worker!['sponsorName']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+          if (!widget.edit) ...[
+            const SizedBox(height: 12),
+            if (_editName || '${session.user?['name'] ?? ''}'.trim().isEmpty)
+              TextField(key: const Key('worker_name'), controller: _name, decoration: InputDecoration(isDense: true, labelText: 'اسمك', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))))
+            else
+              PersonCard(title: _name.text, sub: session.user?['phone'] == null ? '' : '\u2066${localPhone('${session.user!['phone']}')}\u2069', action: 'تغيير', actionKey: const Key('name_change'), onAction: () => setState(() => _editName = true)),
+          ],
           if (session.user?['hasPhone'] != true) ...[
             const SizedBox(height: 10),
             TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوالك (يراه العميل بعد قبولك)', hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
           ],
-          if (!widget.edit) const Padding(padding: EdgeInsets.only(top: 10), child: Text('ستُراجَع بياناتك قبل ظهورك للعملاء. وإن رشّحك محل فتوثيقك أسرع.', style: TextStyle(color: Colors.black54, height: 1.6))),
           if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
           const SizedBox(height: 10),
-          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: _busy ? null : _save, child: const Text('حفظ')),
+          FilledButton(key: const Key('profile_save'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _busy ? null : _save, child: Text(widget.edit ? 'حفظ' : 'سجّلني')),
         ]),
       );
+}
+
+/// ما بعد التسجيل مرئياً: تسجّل ← يقبلك محل ← تصلك الطلبات
+class _JoinSteps extends StatelessWidget {
+  const _JoinSteps();
+  @override
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (i, t) in const ['تسجّل', 'يقبلك محل', 'تصلك الطلبات'].indexed)
+          Expanded(child: Column(children: [
+            CircleAvatar(radius: 15, backgroundColor: i == 0 ? const Color(0xFFFFD13C) : const Color(0xFFE4E7EE), child: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF16213C)))),
+            const SizedBox(height: 4),
+            Text(t, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: i == 0 ? const Color(0xFF16213C) : Colors.black45)),
+          ])),
+      ]);
+}
+
+/// مؤسسة صاحب الإقامة: أُجّلت من التسجيل، تُضاف من هنا أو تُخفى
+class _EstTask extends StatefulWidget {
+  const _EstTask();
+  @override
+  State<_EstTask> createState() => _EstTaskState();
+}
+
+class _EstTaskState extends State<_EstTask> {
+  bool hidden = true;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) { if (mounted) setState(() => hidden = p.getBool('est_later') ?? false); }).catchError((_) {});
+  }
+
+  Future<void> _later() async {
+    setState(() => hidden = true);
+    try { await (await SharedPreferences.getInstance()).setBool('est_later', true); } catch (_) {}
+  }
+
+  Future<void> _add() async {
+    final name = TextEditingController(), phone = TextEditingController();
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('من صاحب إقامتك؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          OutlinedButton.icon(
+            onPressed: () async { final c = await Native.pickContactFn(); if (c != null) { name.text = c['name'] ?? ''; phone.text = c['phone'] ?? ''; } },
+            icon: const Icon(Icons.contacts_outlined),
+            label: const Text('من جهات الاتصال'),
+          ),
+          TextField(key: const Key('est_name'), controller: name, decoration: const InputDecoration(labelText: 'اسم المؤسسة')),
+          TextField(key: const Key('est_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'جوالها')),
+          const SizedBox(height: 12),
+          FilledButton(key: const Key('est_save'), onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+        ]),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Api.post('/api/worker/est', {'name': name.text.trim(), 'phone': phone.text.trim()});
+      await session.refresh();
+      if (mounted) setState(() {});
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // تظهر لمن يعرف الخادم أنه بلا مؤسسة فقط
+    final w = session.worker;
+    if (hidden || w == null || !w.containsKey('estName') || w['estName'] != null) return const SizedBox.shrink();
+    return Card(
+      key: const Key('est_task'),
+      child: ListTile(
+        leading: const Icon(Icons.apartment),
+        title: const Text('أضف مؤسسة إقامتك'),
+        subtitle: const Text('لا توقف عملك'),
+        onTap: _add,
+        trailing: IconButton(key: const Key('est_hide'), tooltip: 'لاحقاً', icon: const Icon(Icons.close), onPressed: _later),
+      ),
+    );
+  }
 }
 
 class _Dashboard extends StatefulWidget {
@@ -706,6 +800,7 @@ class _DashboardState extends State<_Dashboard> {
   Future<void> _offer(Map<String, dynamic> r) async {
     final body = await showOfferSheet(context, r);
     if (body == null) return;
+    if (body['addCar'] == true) { workerTab.value = 3; return; }
     try {
       await Api.post('/api/worker/requests/${r['id']}/offer', body);
       _poll();
@@ -943,6 +1038,7 @@ class _DashboardState extends State<_Dashboard> {
               ),
               const WorkerTickets(),
               const _ShopNotice(),
+              const _EstTask(),
               if (w['needsSponsor'] == true)
                 Card(color: const Color(0xFFFFE6C7), child: ListTile(key: const Key('sponsor_banner'), leading: const Icon(Icons.warning_amber_rounded), title: const Text('أكمل بيانات الكفيل لتصلك الطلبات'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))))),
               if ((w['commissionDue'] ?? 0) > 0)

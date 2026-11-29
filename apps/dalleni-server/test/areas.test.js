@@ -59,3 +59,11 @@ test('رابط جديد: للمدير وحده، يبطل القديم، ولا 
   const done = Object.values(network.invites()).find((x) => x.doneAt);
   assert.equal((await call('POST', `/api/admin/invites/${done.id}/renew`, {})).s, 400);
 });
+
+test('أضف مشرف منطقة: الحي يرافق الدعوة، والمجهول يُرفض', async () => {
+  assert.equal((await call('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'خالد', phone: '0555333111' }], district: 'nope' })).s, 400);
+  const r = await call('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'خالد', phone: '0555333111' }], district: dd.id });
+  assert.equal(r.s, 200);
+  const inv = Object.values(network.invites()).find((x) => x.phone === '966555333111');
+  assert.equal(inv.district, dd.id); assert.equal(inv.districtName, dd.name);
+});

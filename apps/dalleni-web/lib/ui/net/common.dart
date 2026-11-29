@@ -127,3 +127,29 @@ List<Map<String, dynamic>> maps(Object? v) => ((v ?? []) as List).map((e) => Map
 
 /// رقم الجوال باتجاهه الصحيح داخل نص عربي
 String ltr(Object? v) => v == null || '$v'.isEmpty ? '' : '⁦+$v⁩';
+
+/// بطاقة معلومة جاهزة بزر «تغيير» بدل سطر تحته خط
+class PersonCard extends StatelessWidget {
+  const PersonCard({super.key, this.icon, required this.title, this.sub = '', this.action, this.actionKey, this.onAction});
+  final IconData? icon;
+  final String title;
+  final String sub;
+  final String? action;
+  final Key? actionKey;
+  final VoidCallback? onAction;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: const Color(0xFFF4F6FA), borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          CircleAvatar(backgroundColor: navy, foregroundColor: Colors.white, child: icon != null ? Icon(icon, size: 20) : Text(title.isEmpty ? '؟' : title.substring(0, 1))),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: muted)),
+          ])),
+          if (action != null) OutlinedButton(key: actionKey, style: OutlinedButton.styleFrom(minimumSize: const Size(72, 40), padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: onAction, child: Text(action!)),
+        ]),
+      );
+}

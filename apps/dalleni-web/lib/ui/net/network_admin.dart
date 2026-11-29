@@ -4,6 +4,7 @@ import '../../api.dart';
 import '../ext.dart';
 import 'add_people.dart';
 import 'areas.dart';
+import 'add_supervisor.dart';
 import 'common.dart';
 
 class NetworkAdminScreen extends StatefulWidget {
@@ -60,7 +61,7 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
               child: ListView(key: const Key('network_admin'), padding: const EdgeInsets.all(14), children: [
                 if (can.contains('supervisor')) ...[
                   Progress(title: 'مشرفون ارتبطوا', done: linked('supervisor'), total: count('supervisor') == 0 ? 1 : count('supervisor'), hint: 'خذ أكبر محل في الحي واجعله مشرفاً'),
-                  TaskCard(key: const Key('add_supervisor'), icon: Icons.badge, title: 'أضف مشرف منطقة', sub: 'الاسم والجوال، ثم دعوة بالواتساب', onTap: () => _add('supervisor', 'أضف مشرفين')),
+                  TaskCard(key: const Key('add_supervisor'), icon: Icons.badge, title: 'أضف مشرف منطقة', sub: 'الاسم والجوال وحيّه، ثم دعوة بالواتساب', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen())).then((_) => load())),
                   InfoRow(icon: Icons.add_business_outlined, title: 'أضف محلاً', sub: '${linked('shop')} مرتبط من ${count('shop')}', onTap: () => _add('shop', 'أضف محلات')),
                 ] else
                   TaskCard(key: const Key('add_shop'), icon: Icons.add_business, title: 'أضف محلات', sub: '${linked('shop')} مرتبط من ${count('shop')}', onTap: () => _add('shop', 'أضف محلات')),
