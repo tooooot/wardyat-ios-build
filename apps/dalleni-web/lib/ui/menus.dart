@@ -62,7 +62,7 @@ class AppMenuButton extends StatelessWidget {
             await Clipboard.setData(ClipboardData(text: Api.base));
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نُسخ رابط معلم، أرسله لمن تحب')));
           case 'about':
-            showAboutDialog(context: context, applicationName: 'معلم', applicationVersion: '1.1.0', applicationLegalese: 'دليل ثقة لصيانة المنزل في جدة');
+            showAboutDialog(context: context, applicationName: 'معلم', applicationVersion: '1.5.0', applicationLegalese: 'دليل ثقة لصيانة المنزل في جدة');
         }
       },
       itemBuilder: (_) => const [
