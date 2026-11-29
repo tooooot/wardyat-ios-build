@@ -453,7 +453,7 @@ class _RequestScreenState extends State<RequestScreen> {
       if (offers.isEmpty) out.add(const Text('أرسلنا طلبك للفنيين المتاحين قربك، وستظهر العروض هنا.', style: TextStyle(height: 1.6)));
       if (offers.length > 1) {
         out.add(SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-          for (final e in const {'best': 'الأفضل', 'price': 'الأرخص', 'eta': 'الأسرع', 'rating': 'التقييم'}.entries)
+          for (final e in const {'best': 'المقترح', 'price': 'الأرخص', 'eta': 'الأسرع', 'rating': 'التقييم'}.entries)
             Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ChoiceChip(key: Key('sort_${e.key}'), label: Text(e.value), selected: _sort == e.key, onSelected: (_) => setState(() => _sort = e.key))),
         ])));
       }
