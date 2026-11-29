@@ -38,10 +38,11 @@
       } catch (e) {}
     }
     try {
-      var A = native && plugin('App'); if (!A) return;
-      A.addListener('appUrlOpen', function (e) { go(e && e.url); });
-      if (A.getLaunchUrl) A.getLaunchUrl().then(function (r) { if (r && r.url) go(r.url); });
-    } catch (e) { note('applink err=' + e); }
+      var A = native && plugin('App'); console.log('DLLINK native=' + native + ' app=' + !!A + ' plugins=' + Object.keys((C && C.Plugins) || {}).join(','));
+      if (!A) return;
+      A.addListener('appUrlOpen', function (e) { console.log('DLLINK open ' + (e && e.url)); go(e && e.url); });
+      if (A.getLaunchUrl) A.getLaunchUrl().then(function (r) { console.log('DLLINK launch ' + JSON.stringify(r)); if (r && r.url) go(r.url); }).catch(function (e) { console.log('DLLINK launch err ' + e); });
+    } catch (e) { console.log('DLLINK err ' + e); note('applink err=' + e); }
   })();
   window.dalleniNative = {
     // اختيار جهة اتصال بمنتقي النظام (بلا إذن). يعيد {name, phone} أو {} عند الإلغاء
