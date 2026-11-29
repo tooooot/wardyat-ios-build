@@ -8,6 +8,7 @@ import 'package:fanni/ui/link_bind.dart';
 import 'package:fanni/ui/net/add_people.dart';
 import 'package:fanni/ui/net/setup.dart';
 import 'package:fanni/ui/net/shop_home.dart';
+import 'package:fanni/ui/net/shop_more.dart';
 import 'package:fanni/ui/net/network_admin.dart';
 import 'package:fanni/ui/net/areas.dart';
 import 'package:fanni/ui/net/add_customers.dart';
@@ -237,5 +238,92 @@ void main() {
     expect(launched.single, startsWith('https://wa.me/966555123456?text='));
     expect(Uri.decodeComponent(launched.single), contains('محل الأمانة'));
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
+  });
+
+  testWidgets('طلب محوَّل للمحل: يظهر في «اليوم» ويرشّح من فريقه داخل التطبيق', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/partner/p1/state', {...state(workers: [{'id': 'w1', 'name': 'نادر', 'craft': 'سباكة', 'phone': '966555020202', 'verified': true, 'claimed': true}]), 'openRequests': [{'craft': 'سباكة', 'km': 1.2, 'minutesLeft': 9, 'ref': 'r1', 'desc': 'تسريب'}]});
+    server.json('GET', '/api/partner/p1/tickets', {'items': [], 'team': []});
+    server.json('POST', '/api/partner/p1/referrals/r1', {'ok': true, 'name': 'نادر'});
+    await t.pumpWidget(const MaterialApp(home: ShopHome(viewToken: 'p1', viewName: 'محل الأمانة')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('open_r1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('nom_w1')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/partner/p1/referrals/r1').single.$3, {'name': 'نادر', 'phone': '966555020202', 'eta': 30});
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('المزيد في صفحة المحل: رسائل وكشف وأسعار ومتابعة وملصق، كلها داخل التطبيق', (t) async {
+    await setupApp(t, user: me());
+    shopRoutes();
+    server.json('GET', '/api/partner/p1/support', {'threads': [{'userId': 'u7', 'name': 'هند', 'unread': 1, 'messages': [{'from': 'user', 'text': 'متى يصل؟'}]}]});
+    server.json('POST', '/api/partner/p1/support/u7', {'ok': true});
+    server.json('GET', '/api/partner/p1/statement', {'totals': {'accrued': 10, 'paid': 0, 'held': 0, 'orders': 2}, 'items': [{'worker': 'نادر', 'share': 5, 'collected': 100, 'at': 1700000000000, 'status': 'accrued'}]});
+    server.json('GET', '/api/partner/p1/menu', {'crafts': [{'id': 'ac', 'name': 'مكيفات', 'services': [{'id': 'clean', 'icon': '', 'name': 'تنظيف', 'price': null, 'market': null, 'base': 80}]}]});
+    server.json('POST', '/api/partner/p1/menu', {'ok': true});
+    server.json('GET', '/api/partner/p1/live', {'workers': [{'id': 'w1', 'name': 'نادر', 'craft': 'ac', 'phone': '966555020202', 'state': 'offline'}], 'claims': [{'text': 'عاد العطل', 'status': 'open'}]});
+    server.json('GET', '/api/partner/p1/qr', {'name': 'محل الأمانة', 'code': 'ABC123', 'link': 'https://x/q/ABC123', 'rows': ['101', '010', '101']});
+    await t.pumpWidget(const MaterialApp(home: ShopHome(viewToken: 'p1', viewName: 'محل الأمانة')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('المزيد'));
+    await t.pumpAndSettle();
+
+    Future<void> open(String key) async {
+      await t.tap(find.byKey(Key(key)));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> back() async {
+      await t.pageBack();
+      await t.pumpAndSettle();
+    }
+
+    await open('more_messages');
+    await t.tap(find.byKey(const Key('reply_u7')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('reply_text')), 'خلال ساعة');
+    await t.tap(find.byKey(const Key('reply_send')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/partner/p1/support/u7').single.$3, {'text': 'خلال ساعة'});
+    await back();
+
+    await open('more_statement');
+    expect(find.textContaining('نادر · 5 ريال'), findsOneWidget);
+    await back();
+
+    await open('more_prices');
+    await t.enterText(find.byKey(const Key('price_clean')), '90');
+    await t.tap(find.byKey(const Key('prices_save')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/partner/p1/menu').single.$3, {'prices': {'clean': 90}});
+    await back();
+
+    await open('more_live');
+    expect(find.text('عاد العطل'), findsOneWidget);
+    await back();
+
+    await open('more_poster');
+    expect(find.byKey(const Key('qr_paint')), findsOneWidget);
+    expect(find.text('ABC123'), findsOneWidget);
+    await back();
+
+    await open('more_add_workers');
+    expect(find.byType(AddPeopleScreen), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('تعديل بيانات الفني من صفحة المحل', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/config', {'crafts': [{'id': 'ac', 'name': 'مكيفات'}, {'id': 'plumbing', 'name': 'سباكة'}]});
+    server.json('POST', '/api/partner/p1/workers/w1/edit', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: EditWorkerScreen(token: 'p1', worker: {'id': 'w1', 'name': 'نادر', 'phone': '966555020202', 'craftId': 'ac', 'claimed': false})));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('edit_name')), 'نادر علي');
+    await t.tap(find.text('سباكة'));
+    await t.tap(find.byKey(const Key('edit_save')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/partner/p1/workers/w1/edit').single.$3, {'name': 'نادر علي', 'phone': '0555020202', 'craft': 'plumbing'});
   });
 }

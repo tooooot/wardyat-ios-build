@@ -34,7 +34,7 @@ test('مفتاح المعاينة يضبط كوكي للمالك فقط، ومف
 
 test('الصفحات التي تُفتح من واتساب تبقى متاحة لأي متصفح', async () => {
   const B = { 'user-agent': 'Mozilla/5.0 Chrome' };
-  for (const u of ['/join', '/shop']) assert.equal((await fetch(base + u, { headers: B, redirect: 'manual' })).status, 302); assert.equal((await get('/admin', B)).status, 200); assert.equal((await get('/healthz', B)).status, 200);
+  for (const u of ['/join', '/shop']) assert.equal((await fetch(base + u, { headers: B, redirect: 'manual' })).status, 302); for (const u of ['/admin', '/m/' + '0'.repeat(32), '/inv/' + '0'.repeat(32)]) assert.equal((await get(u, B)).status, 302); assert.equal((await get('/healthz', B)).status, 200);
   assert.equal((await get('/p/' + '0'.repeat(32), B)).status, 404);          // رمز خاطئ → 404 من الصفحة نفسها لا من الحجب
   assert.match(await (await get('/p/' + '0'.repeat(32), B)).text(), /غير صالح/);
   assert.equal((await get('/r/' + '0'.repeat(32), B)).status, 404); assert.equal((await get('/w/nobody', B)).status, 404);

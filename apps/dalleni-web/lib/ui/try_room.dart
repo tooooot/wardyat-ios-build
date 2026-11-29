@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../main.dart' show session;
-import 'ext.dart';
+import 'net/shop_home.dart';
 
 /// بيئة التجربة للمالك: ضغطة واحدة تنقلك لحساب تجريبي معزول بدور محدد، وشريط بنفسجي في الأعلى يعيدك لحسابك.
 /// الحسابات التجريبية بعيدة عن الفنيين والعملاء الحقيقيين، ولا تُرسل أي رسالة لأحد.
@@ -19,7 +19,6 @@ class _TryRoomState extends State<TryRoomScreen> {
     ['supervisor', 'مشرف مهنة (المحل)', 'فريق جاهز بخمس مراحل من الدعوة إلى أول عمل', 'storefront_outlined'],
     ['area', 'مسوّق (مشرف منطقة)', 'يرى منشورات اليوم ليعلّم «تم النشر»، ويجنّد محلات حيّه ويتابع مساراتهم', 'map_outlined'],
     ['finance', 'المالية', 'الحوالات والمستحقات والتسويات', 'account_balance_wallet_outlined'],
-    ['investor', 'مستثمر', 'لوحة المستثمر: الميزانية والعائد', 'trending_up'],
   ];
 
   static const _icons = <String, IconData>{
@@ -35,7 +34,7 @@ class _TryRoomState extends State<TryRoomScreen> {
       final j = await session.tryAs(as);
       if (!mounted) return;
       if (j['panel'] != null) {
-        openExternal(j['panel'].toString());
+        openShopPanel(context, j['panel'], '${j['label'] ?? 'محل'}');
       } else {
         Navigator.of(context).popUntil((r) => r.isFirst);
       }

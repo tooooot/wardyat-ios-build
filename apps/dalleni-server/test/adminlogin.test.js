@@ -110,7 +110,7 @@ test('الموظف داخل التطبيق: جلسة المستخدم نفسها
 test('نطاق التحويل moallem-go يعيد /admin لنطاقنا فقط', async () => {
   const http = require('http'); const port = server.address().port;
   const hit = (pth) => new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: pth, headers: { host: 'moallem-go.wardyat.net' } }, (r) => { r.resume(); resolve({ s: r.statusCode, loc: r.headers.location }); }));
-  const a = await hit('/admin'); assert.equal(a.s, 302); assert.equal(a.loc, 'http://t/admin');
+  const a = await hit('/admin'); assert.equal(a.s, 302); assert.equal(a.loc, 'http://t/admin');   // ثم يحوّلها نطاقنا للرئيسية
   assert.equal((await hit('/api/config')).s, 404);
 });
 

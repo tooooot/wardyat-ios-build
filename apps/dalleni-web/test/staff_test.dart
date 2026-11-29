@@ -721,11 +721,15 @@ void shopsTests() {
     await closeApp(t);
   });
 
-  testWidgets('الشريك: «افتح لوحته (معاينة)» يفتح رابط لوحة المحل ليجرّبها المالك', (t) async {
+  testWidgets('الشريك: «لوحته» تفتح صفحة المحل داخل التطبيق لا في المتصفح', (t) async {
     await openShops(t);
+    server.json('GET', '/api/partner/abc/state', {'workers': [], 'money': {}, 'openRequests': []});
+    server.json('GET', '/api/partner/abc/tickets', {'items': [], 'team': []});
     await t.tap(find.byKey(const Key('shop_panel_s2')));
-    await settle(t, 4);
-    expect(launched.single, 'https://moallem.wardyat.net/p/abc');
+    await settle(t, 6);
+    expect(find.byKey(const Key('shop_home')), findsOneWidget);
+    expect(server.where('GET', '/api/partner/abc/state'), isNotEmpty);
+    expect(launched, isEmpty);
     await closeApp(t);
   });
 }

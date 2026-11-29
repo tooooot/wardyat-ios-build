@@ -10,9 +10,22 @@ import 'add_people.dart';
 import 'add_customers.dart';
 import 'areas.dart';
 import 'common.dart';
+import 'shop_more.dart';
+
+/// رمز لوحة المحل من رابطها
+String? shopToken(Object? panel) => RegExp(r'/p/([a-f0-9]{32}|[A-Za-z0-9_-]+)$').firstMatch('${panel ?? ''}')?.group(1);
+
+/// يفتح لوحة محل داخل التطبيق (للإدارة)
+void openShopPanel(BuildContext context, Object? panel, String name) {
+  final t = shopToken(panel);
+  if (t == null) return toast(context, 'لا لوحة لهذا المحل');
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShopHome(viewToken: t, viewName: name)));
+}
 
 class ShopHome extends StatefulWidget {
-  const ShopHome({super.key});
+  const ShopHome({super.key, this.viewToken, this.viewName});
+  final String? viewToken;
+  final String? viewName;
   @override
   State<ShopHome> createState() => _ShopHomeState();
 }
@@ -25,8 +38,10 @@ class _ShopHomeState extends State<ShopHome> {
   String? err;
   Timer? timer;
 
-  String get token => '${session.net?['shop']?['token']}';
-  Map<String, dynamic>? get sup => session.net?['supervisor'] == null ? null : Map<String, dynamic>.from(session.net!['supervisor']);
+  bool get viewing => widget.viewToken != null;
+  String get token => widget.viewToken ?? '${session.net?['shop']?['token']}';
+  String get shopName => widget.viewName ?? '${session.net?['shop']?['name'] ?? 'محلي'}';
+  Map<String, dynamic>? get sup => viewing || session.net?['supervisor'] == null ? null : Map<String, dynamic>.from(session.net!['supervisor']);
 
   @override
   void initState() {
@@ -92,7 +107,12 @@ class _ShopHomeState extends State<ShopHome> {
     }
     final ready = [workers.isNotEmpty, verified > 0, online > 0].where((x) => x).length;
     out.add(Progress(title: 'محلك جاهز للطلبات', done: ready, total: 3, hint: workers.isEmpty ? 'أول خطوة: فني واحد' : verified == 0 ? 'اقبل فنييك' : online == 0 ? 'اطلب من فنييك تفعيل «متصل»' : 'تستقبل الطلبات الآن'));
+    final partner = Map<String, dynamic>.from((st?['partner'] ?? {}) as Map);
+    if (partner['status'] == 'suspended') out.add(InfoRow(icon: Icons.block, title: 'حسابك موقوف', sub: '${partner['suspendReason'] ?? 'تواصل مع الإدارة'}'));
     out.add(task);
+    for (final r in maps(st?['openRequests'])) {
+      out.add(InfoRow(key: Key('open_${r['ref']}'), icon: Icons.home_repair_service_outlined, title: 'طلب ${r['craft']} ينتظر ترشيحك', sub: '${r['km'] ?? '—'} كم · يتبقى ${r['minutesLeft']} دقيقة', onTap: () => _push(NominateScreen(token: token, request: r, team: workers.where((w) => w['verified'] == true && w['paused'] != true).toList()))));
+    }
     for (final t in open.skip(1)) {
       out.add(InfoRow(icon: Icons.flag_outlined, title: 'بلاغ: ${t['categoryName'] ?? ''}', sub: '${t['workerName'] ?? ''}', onTap: () => _ticket(t)));
     }
@@ -101,7 +121,7 @@ class _ShopHomeState extends State<ShopHome> {
     }
     if (open.isNotEmpty || pending.isNotEmpty) out.add(InfoRow(icon: Icons.person_add_alt, title: 'أضف فنيين', onTap: _addWorkers));
     final qr = '${st?['qr']?['link'] ?? ''}';
-    if (workers.isNotEmpty && qr.isNotEmpty) out.add(InfoRow(key: const Key('add_customers'), icon: Icons.group_add_outlined, title: 'أضف عملاءك', sub: 'دعوة باسم محلك من واتساب', onTap: () => _push(AddCustomersScreen(shopName: '${session.net?['shop']?['name'] ?? 'محلنا'}', link: qr))));
+    if (workers.isNotEmpty && qr.isNotEmpty) out.add(InfoRow(key: const Key('add_customers'), icon: Icons.group_add_outlined, title: 'أضف عملاءك', sub: 'دعوة باسم محلك من واتساب', onTap: () => _push(AddCustomersScreen(shopName: shopName, link: qr))));
     out.add(InfoRow(icon: Icons.payments_outlined, title: 'ربح محلك: ${st?['money']?['accrued'] ?? 0} ريال', sub: '$online متصل من ${workers.length}'));
     return out;
   }
@@ -144,19 +164,26 @@ class _ShopHomeState extends State<ShopHome> {
   }
 
   List<Widget> _more() {
-    final q = Map<String, dynamic>.from((st?['qr'] ?? {}) as Map);
+    final q = Map<String, dynamic>.from((st?['quality'] ?? {}) as Map);
+    final unread = (st?['supportUnread'] ?? 0) as num;
     return [
-      InfoRow(icon: Icons.qr_code_2, title: 'باركود محلك', sub: 'شاركه مع عملائك: يُحسب لك ربح طلباتهم', onTap: () => safeOpen(context, 'https://wa.me/?text=${Uri.encodeComponent('اطلب الصيانة عبر معلم من رابط محلنا:\n${q['link'] ?? ''}')}')),
-      InfoRow(icon: Icons.open_in_browser, title: 'رابط انضمام الفنيين', onTap: () => safeOpen(context, '${st?['share'] ?? ''}')),
-      InfoRow(icon: Icons.person_outline, title: 'وضع العميل', sub: 'اطلب خدمة لنفسك', onTap: () => session.setMode(false)),
-      if (session.isStaff) InfoRow(icon: Icons.admin_panel_settings_outlined, title: 'لوحة الإشراف الكاملة', onTap: () => session.openStaff()),
-      InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
+      InfoRow(key: const Key('more_live'), icon: Icons.my_location, title: 'فريقي الآن', sub: 'من متصل ومن في عمل، وبلاغات الضمان', onTap: () => _push(ShopLive(token: token))),
+      InfoRow(key: const Key('more_messages'), icon: Icons.chat_outlined, title: 'رسائل العملاء', sub: unread > 0 ? '$unread محادثة جديدة' : '', onTap: () => _push(ShopMessages(token: token))),
+      InfoRow(key: const Key('more_statement'), icon: Icons.receipt_long_outlined, title: 'كشف الحساب', onTap: () => _push(ShopStatement(token: token))),
+      InfoRow(key: const Key('more_prices'), icon: Icons.sell_outlined, title: 'أسعار المحل', onTap: () => _push(ShopPrices(token: token))),
+      InfoRow(key: const Key('more_poster'), icon: Icons.qr_code_2, title: 'ملصق محلك', sub: 'كل عميل يمسحه يُحسب لك', onTap: () => _push(ShopPoster(token: token))),
+      InfoRow(key: const Key('more_add_workers'), icon: Icons.person_add_alt_1, title: 'أضف فنيين', sub: 'دعوة شخصية تضمّه لفريقك', onTap: _addWorkers),
+      if (st?['quality'] != null) InfoRow(icon: Icons.verified_outlined, title: 'ملاحظات الجودة: ${q['strikes'] ?? 0} من ${q['limit'] ?? ''}'),
+      if (!viewing) ...[
+        InfoRow(icon: Icons.person_outline, title: 'وضع العميل', sub: 'اطلب خدمة لنفسك', onTap: () => session.setMode(false)),
+        if (session.isStaff) InfoRow(icon: Icons.admin_panel_settings_outlined, title: 'لوحة الإشراف الكاملة', onTap: () => session.openStaff()),
+        InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
+      ],
     ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final name = '${session.net?['shop']?['name'] ?? 'محلي'}';
     final List<Widget> body;
     if (st == null) {
       body = [Padding(padding: const EdgeInsets.all(40), child: Center(child: err == null ? const CircularProgressIndicator() : Column(children: [Text(err!), TextButton(onPressed: load, child: const Text('أعد المحاولة'))])))];
@@ -182,9 +209,9 @@ class _ShopHomeState extends State<ShopHome> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text(name),
-        leading: Padding(padding: const EdgeInsets.all(10), child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/brand/logo.png'))),
-        actions: const [NoticesButton(), AppMenuButton()],
+        title: Text(shopName),
+        leading: viewing ? const BackButton() : Padding(padding: const EdgeInsets.all(10), child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/brand/logo.png'))),
+        actions: viewing ? null : const [NoticesButton(), AppMenuButton()],
       ),
       body: RefreshIndicator(onRefresh: load, child: ListView(key: const Key('shop_home'), padding: const EdgeInsets.all(14), children: body)),
       bottomNavigationBar: NavigationBar(
@@ -251,6 +278,10 @@ class ShopWorkerScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         InfoRow(icon: Icons.build_outlined, title: '${worker['craft'] ?? ''}', sub: '${worker['jobs'] ?? 0} عملاً · التقييم ${worker['rating'] ?? '—'}'),
         InfoRow(icon: Icons.call, title: 'اتصل به', sub: ltr(worker['phone']), onTap: () => safeOpen(context, 'tel:+${worker['phone']}')),
+        InfoRow(key: const Key('edit_worker'), icon: Icons.edit_outlined, title: 'عدّل بياناته', onTap: () async {
+          final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EditWorkerScreen(token: token, worker: worker)));
+          if (ok == true && context.mounted) Navigator.pop(context);
+        }),
         if (worker['claimed'] != true && worker['share'] != null) GuideButton('أرسل له الدعوة بالواتساب', color: const Color(0xFF25D366), onPressed: () => safeOpen(context, '${worker['share']}')),
         TextButton(onPressed: () => _act(context, paused ? 'resume' : 'pause', paused ? 'عاد للعمل' : 'أوقفته مؤقتاً'), child: Text(paused ? 'أعده للعمل' : 'أوقفه مؤقتاً')),
         TextButton(onPressed: () => _act(context, 'remove', 'أُزيل من فريقك'), child: const Text('أزله من فريقي', style: TextStyle(color: guideRed))),

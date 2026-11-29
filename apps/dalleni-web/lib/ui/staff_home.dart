@@ -390,7 +390,7 @@ class _ToolsScreen extends StatelessWidget {
       if (full) ('الجودة والمال', 'الخدمات المقترحة', 'خدمات اقترحها الفنيون والمحلات', Icons.playlist_add_outlined, const ServicesAdminScreen(), false),
       if (full) ('الجودة والمال', 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, const MetricsScreen(), false),
       if (full) ('المتابعة', 'الخريطة الحية', 'الفنيون والطلبات على الخريطة', Icons.map, const LiveMapScreen(), false),
-      if (full) ('المتابعة', 'نظرة مباشرة', 'أرقام اللحظة ورابط تسجيل الفنيين', Icons.speed_outlined, const LiveAdminScreen(), false),
+      if (full) ('المتابعة', 'نظرة مباشرة', 'أرقام اللحظة', Icons.speed_outlined, const LiveAdminScreen(), false),
       if (full || area) ('الشبكة', 'المشرفون والمحلات', 'أضف وأرسل الدعوة بالواتساب', Icons.person_add_alt_1, const NetworkAdminScreen(), true),
       if (owner) ('الفريق', 'الفريق والأدوار', 'أضف موظفاً وحدد دوره', Icons.groups_outlined, const TeamAdminScreen(), false),
       if (owner) ('النظام', 'الذكاء الاصطناعي', 'حالة الوكيل وتعليماته', Icons.smart_toy_outlined, const AiAdminScreen(), false),

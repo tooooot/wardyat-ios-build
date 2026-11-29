@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
+import 'net/shop_home.dart';
 import '../native.dart';
 import '../main.dart' show session;
 import 'package:flutter_map/flutter_map.dart';
@@ -145,7 +146,6 @@ class _MediationState extends _AdminState<MediationAdminScreen> {
         ListTile(
           title: Text('${m['name']} · ${m['roleName']}'),
           subtitle: Text('${m['nationality'] ?? ''} · عماله ${m['workers']}'),
-          trailing: IconButton(onPressed: () => copy('${m['link']}', 'رابطه'), icon: const Icon(Icons.copy)),
         ),
     ]);
   }
@@ -338,8 +338,6 @@ class _FieldState extends _AdminState<FieldAdminScreen> {
       Text('ميزانية ${x['budget']} ريال/شهر · تكلفة العميل ${cac['used']} · أقصى تكلفة مربحة ${x['breakEvenCac']}${x['losing'] == true ? ' — يخسّر بهذه التكلفة' : ''}', style: TextStyle(fontSize: 12, color: x['losing'] == true ? Colors.red : Colors.black54)),
       Text('عمولته: ${er['orders']} طلب · مستحق ${er['earned']} · سُوّي ${er['paidOut']} · الرصيد ${er['balance']}', style: const TextStyle(fontSize: 13)),
       Wrap(spacing: 6, children: [
-        OutlinedButton(onPressed: () => openExternal('${x['panel']}'), child: const Text('لوحته')),
-        OutlinedButton(onPressed: () => copy('${x['panel']}', 'الرابط'), child: const Text('نسخ الرابط')),
         TextButton(onPressed: () => _ask('الميزانية الشهرية (ريال)', [('الميزانية', true)], (v) async { await act('/api/admin/investors/${x['id']}/update', {'budget': v[0]}); }, init: ['${x['budget']}']), child: const Text('تعديل الميزانية')),
         TextButton(onPressed: () => _ask('تسجيل صرف إعلان', [('المبلغ المصروف', true), ('القناة', false), ('عملاء جدد', true)], (v) async { await act('/api/admin/investors/${x['id']}/spend', {'amount': v[0], 'channel': v[1], 'newCustomers': v[2]}); }), child: const Text('سجّل الصرف')),
         if (_isOwner && (er['balance'] ?? 0) > 0) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/investors/${x['id']}/payout', {'amount': er['balance']}, 'تسجيل صرف ${er['balance']} ريال للمستثمر؟ (قيد في الدفتر فقط؛ حوّل المبلغ بنفسك)'), child: const Text('سوِّ الرصيد')),
@@ -428,13 +426,6 @@ class _LiveState extends _AdminState<LiveAdminScreen> {
         _stat('بانتظار التوثيق', o['pendingWorkers'], c: (o['pendingWorkers'] ?? 0) > 0 ? Colors.orange : null),
         _stat('نزاعات', o['disputes'], c: (o['disputes'] ?? 0) > 0 ? Colors.red : null),
       ]),
-      if (o['joinUrl'] != null) ...[
-        _h('رابط تسجيل الفنيين'),
-        Card(child: ListTile(title: Text('${o['joinUrl']}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12)), trailing: Wrap(children: [
-          IconButton(onPressed: () => copy('${o['joinUrl']}', 'الرابط'), icon: const Icon(Icons.copy)),
-          IconButton(onPressed: () => openExternal('https://wa.me/?text=${Uri.encodeComponent('سجّل كفني في تطبيق معلم لتصلك طلبات صيانة قريبة منك، مجاناً: ${o['joinUrl']}')}'), icon: const Icon(Icons.send)),
-        ]))),
-      ],
     ]);
   }
 }
@@ -733,9 +724,8 @@ class _PartnersState extends _AdminState<PartnersAdminScreen> {
           Text('${x['area'] ?? ''} · الفريق ${x['verified']}/${x['workers']}${(x['pending'] ?? 0) > 0 ? ' · ${x['pending']} بانتظار' : ''} · ${x['jobs']} عمل', style: const TextStyle(fontSize: 12, color: Colors.black54)),
           Text('الحصة المتراكمة ${x['money']['accrued']} ريال · المصروف ${x['money']['paid']} ريال', style: const TextStyle(fontSize: 13)),
           Wrap(spacing: 6, children: [
-            if (x['panel'] != null) OutlinedButton(onPressed: () => openExternal('${x['panel']}'), child: const Text('لوحته')),
+            if (x['panel'] != null) OutlinedButton(onPressed: () => openShopPanel(context, x['panel'], '${x['name']}'), child: const Text('لوحته')),
             if (x['wa'] != null) OutlinedButton(onPressed: () => openExternal('${x['wa']}'), child: const Text('واتساب')),
-            if (x['recruit'] != null) TextButton(onPressed: () => copy('${x['recruit']}', 'رابط التجنيد'), child: const Text('رابط التجنيد')),
             if (_isOwner && x['status'] == 'active') TextButton(onPressed: () => act('/api/admin/partners/${x['id']}/suspend', {}, 'إيقاف الشريك؟ يُسحب توثيق عماله غير المقيَّمين.'), child: const Text('إيقاف', style: TextStyle(color: Colors.red))),
             if (_isOwner && x['status'] != 'active') TextButton(onPressed: () => act('/api/admin/partners/${x['id']}/resume'), child: const Text('استئناف')),
             if (_isOwner && (x['money']['accrued'] ?? 0) > 0) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/partners/${x['id']}/settle', {}, 'تعليم ${x['money']['accrued']} ريال كمصروفة؟ (يسجَّل في الدفتر فقط؛ حوّل المبلغ بنفسك)'), child: const Text('تسوية')),

@@ -43,7 +43,7 @@ test('مستثمر الحي: لوحة برابط، صرف فعلي يغيّر ا
   assert.equal((await call('POST', `/api/admin/investors/${id}/spend`, { amount: 5, newCustomers: 1 }, mk2)).s, 404);
   const tok = (await call('GET', '/api/admin/investors', null, mk)).j.items[0].panel.split('/inv/')[1];
   const pub = await fetch(`${base}/api/inv/${tok}`); assert.equal(pub.status, 200); const pj = await pub.json(); assert.ok(!('phone' in pj));
-  assert.equal((await fetch(`${base}/inv/${tok}`)).status, 200); assert.equal((await fetch(`${base}/inv/${'0'.repeat(32)}`)).status, 404);
+  assert.equal((await fetch(`${base}/inv/${tok}`, { redirect: 'manual' })).status, 302);
 });
 
 test('عمولة المستثمر 5 ريال: تُحمَّل على الفني وتتراكم وتُسوّى من الإدارة فقط', async () => {

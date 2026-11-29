@@ -434,6 +434,26 @@ async function api(req, res, url) {
     if (body.craft && !craftOk(body.craft)) return fail(res, 400, 'حرفة غير صحيحة');
     Object.assign(w, { name: nm, phone: ph, craft: body.craft || w.craft }); store.save(); return send(res, 200, { ok: true });
   }
+  const pqr = p.match(/^\/api\/partner\/([a-f0-9]{32})\/qr$/);
+  if (pqr && m === 'GET') {
+    const pt = partners.byToken(pqr[1]); if (!pt) return fail(res, 404, 'غير موجود');
+    const link = partners.qrLink(pt);
+    return send(res, 200, { name: pt.name, code: pt.code, link, rows: require('./lib/qr').matrix(link) });
+  }
+  const prf = p.match(/^\/api\/partner\/([a-f0-9]{32})\/referrals\/([a-f0-9]{32})$/);
+  if (prf && m === 'POST') {
+    const pt = partners.byToken(prf[1]); if (!pt) return fail(res, 404, 'غير موجود');
+    const d = db(); const ref = Object.values(d.referrals).find((f) => f.token === prf[2]);
+    if (!ref || !pt.shopId || ref.shopId !== pt.shopId) return fail(res, 404, 'الطلب غير موجود');
+    const r = d.requests[ref.requestId];
+    if (!r || ref.status !== 'sent' || !['searching', 'open', 'waiting'].includes(r.status)) return fail(res, 409, 'انتهى هذا الطلب');
+    const phone = normPhone(body.phone); const name = String(body.name || '').trim().slice(0, 60);
+    if (!phone || !name) return fail(res, 400, 'تحقق من الاسم ورقم الجوال');
+    const shop = d.shops[ref.shopId];
+    const w = require('./lib/core').nominate({ ref, shop, req: r, name, phone, eta: body.eta });
+    notifyNomination(r, shop, w, ref);
+    return send(res, 200, { ok: true, name: w.name });
+  }
   const md = p.match(/^\/api\/mediator\/([a-f0-9]{32})\/(cases|answer)$/);
   if (md) {
     const me = mediation.byToken(md[1]); if (!me || me.status === 'rejected') return fail(res, 404, 'غير موجود');
@@ -2159,8 +2179,8 @@ async function webPages(req, res, url) {
   if (mm0 && m === 'GET') { const f = path.join(PUBLIC, 'learn', mm0[1] + '.pdf'); if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="dalleni-${mm0[1]}.pdf"`, 'cache-control': 'public, max-age=300' }); return fs.createReadStream(f).pipe(res); }
   mm0 = p.match(/^\/learn\/(area|tech|marketer|staff|investor)$/);
   if (mm0 && m === 'GET') return html(res, 200, learn.page(mm0[1], url.searchParams.get('print') === '1'));
-  mm0 = p.match(/^\/m\/([a-f0-9]{32})$/);
-  if (mm0 && m === 'GET') { const me = mediation.byToken(mm0[1]); return me && me.status !== 'rejected' ? html(res, 200, pages.mediatorPage({ token: me.token })) : html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>')); }
+  if ((/^\/(m|inv)\/[a-f0-9]{32}$/.test(p) || p === '/admin' || p === '/admin/' || p === '/admin.html') && m === 'GET') { res.writeHead(302, { location: '/', 'cache-control': 'no-store' }); return res.end(); }   // تطبيقات فقط
+
   mm0 = p.match(/^\/q\/([A-Za-z0-9]{4,8})\.svg$/);
   if (mm0 && m === 'GET') { const pt = partners.byCode(mm0[1]); if (!pt) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=3600' }); return res.end(pages.qrSvg(partners.qrLink(pt))); }
   mm0 = p.match(/^\/q\/([A-Za-z0-9]{4,8})(\/poster)?$/);
@@ -2196,8 +2216,8 @@ async function webPages(req, res, url) {
     res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8' });
     return res.end(JSON.stringify({ name: 'لوحة محلي — معلم', short_name: 'لوحة محلي', start_url: `/p/${pt.token}`, scope: '/p/', display: 'standalone', dir: 'rtl', lang: 'ar', background_color: '#ffffff', theme_color: '#233d7b', icons: [{ src: '/icons/Icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icons/Icon-512.png', sizes: '512x512', type: 'image/png' }] }));
   }
-  mm0 = p.match(/^\/inv\/([a-f0-9]{32})$/);
-  if (mm0 && m === 'GET') return html(res, Object.values(investors.map()).some((i) => i.token === mm0[1]) ? 200 : 404, pages.investorPage(mm0[1]));
+
+
   mm0 = p.match(/^\/p\/([a-f0-9]{32})$/);
   if (mm0 && m === 'GET') { const pt = partners.byToken(mm0[1]); return pt ? html(res, 200, pages.partnerPage({ token: pt.token, name: pt.name, crafts: cfg.crafts })
     .replace('<meta name="theme-color"', `<link rel="manifest" href="/p/${pt.token}.webmanifest"><meta name="theme-color"`) + shopnotify.panelSnippet(pt.token)
@@ -2394,7 +2414,7 @@ function appAllowed(req) {
   if (/DalleniApp/.test(req.headers['user-agent'] || '')) return true;                      // الغلاف يضيف هذه العلامة لهويته
   return !!PREVIEW && (req.headers.cookie || '').split(/;\s*/).includes(previewCookie());     // مفتاح المعاينة للمالك فقط
 }
-const OPEN_PATHS = new Set(['/v/shop.mp4', '/v/tech.mp4', '/privacy', '/terms', '/delete-account', '/admin', '/admin.html', '/voices', '/voices.html', '/dalleni.apk', '/robots.txt', '/favicon.png', '/logo.png', '/icons/Icon-192.png', '/icons/Icon-512.png', '/assets/assets/fonts/Tajawal-Regular.ttf', '/assets/assets/fonts/Tajawal-Bold.ttf', '/assets/assets/fonts/Tajawal-ExtraBold.ttf']);
+const OPEN_PATHS = new Set(['/v/shop.mp4', '/v/tech.mp4', '/privacy', '/terms', '/delete-account', '/voices', '/voices.html', '/dalleni.apk', '/robots.txt', '/favicon.png', '/logo.png', '/icons/Icon-192.png', '/icons/Icon-512.png', '/assets/assets/fonts/Tajawal-Regular.ttf', '/assets/assets/fonts/Tajawal-Bold.ttf', '/assets/assets/fonts/Tajawal-ExtraBold.ttf']);
 const isApkPath = (p) => /^\/dalleni(-[\d.]+)?\.apk$/.test(p);
 
 function serveStatic(req, res, url) {
@@ -2407,7 +2427,6 @@ function serveStatic(req, res, url) {
     res.writeHead(404, { 'cache-control': 'no-store, private' }); return res.end();   // لا يُخزَّن عند Cloudflare فلا يسمّم الأصول عن الغلاف
   }
   let rel = decodeURIComponent(url.pathname);
-  if (rel === '/admin' || rel === '/admin/') rel = '/admin.html';
   if (rel === '/voices') rel = '/voices.html';
   let file = path.join(PUBLIC, rel);
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }

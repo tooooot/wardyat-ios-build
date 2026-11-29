@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
-import 'ext.dart';
+import 'net/shop_home.dart';
 
 /// المسجلون في التطبيق ببطاقات: يعتمد المدير أي مسجل مشرف حي لحرفة بخطوة واحدة (حي + حرفة + جوال).
 class PeopleAdminView extends StatefulWidget {
@@ -99,7 +99,7 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
           content: Text('مشرف ${r['craft']} في ${r['district']}.\nهذا رابط لوحته، أرسله له أو افتحه.'),
           actions: [
             TextButton(onPressed: () { Clipboard.setData(ClipboardData(text: '${r['panel']}')); Navigator.pop(ctx); _msg('نُسخ الرابط'); }, child: const Text('انسخ الرابط')),
-            FilledButton(onPressed: () { Navigator.pop(ctx); openExternal('${r['panel']}'); }, child: const Text('افتح لوحته')),
+            FilledButton(onPressed: () { Navigator.pop(ctx); openShopPanel(context, r['panel'], 'لوحة المحل'); }, child: const Text('افتح لوحته')),
           ],
         ),
       );
@@ -139,7 +139,7 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
           if ((u['phone'] ?? '').toString().isNotEmpty) Text('${u['phone']}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.black54)),
           const SizedBox(height: 10),
           if (sup != null && sup['panel'] != null) ...[
-            SizedBox(height: 48, child: FilledButton.icon(onPressed: () => openExternal('${sup['panel']}'), icon: const Icon(Icons.open_in_new), label: const Text('افتح لوحته'))),
+            SizedBox(height: 48, child: FilledButton.icon(onPressed: () => openShopPanel(context, sup['panel'], name), icon: const Icon(Icons.storefront_outlined), label: const Text('افتح لوحته'))),
             const SizedBox(height: 8),
             SizedBox(height: 48, child: OutlinedButton.icon(onPressed: () { Clipboard.setData(ClipboardData(text: '${sup['panel']}')); _msg('نُسخ الرابط'); }, icon: const Icon(Icons.copy), label: const Text('انسخ رابط لوحته'))),
           ] else if (sup == null)

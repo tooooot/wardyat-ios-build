@@ -256,7 +256,7 @@ function state(p) {
     const shop = d().shops[p.shopId];
     open = Object.values(d().referrals).filter((f) => f.shopId === p.shopId && f.status === 'sent')
       .map((f) => ({ f, r: d().requests[f.requestId] })).filter((x) => x.r && ['searching', 'open', 'waiting'].includes(x.r.status))
-      .map(({ f, r }) => ({ craft: engine.craftName(r.craft), km: shop ? Math.round(km(r, shop) * 10) / 10 : null, minutesLeft: Math.max(0, Math.round((f.deadlineAt - Date.now()) / 60000)), link: `${cfg.baseUrl}/r/${f.token}` }));
+      .map(({ f, r }) => ({ craft: engine.craftName(r.craft), km: shop ? Math.round(km(r, shop) * 10) / 10 : null, minutesLeft: Math.max(0, Math.round((f.deadlineAt - Date.now()) / 60000)), ref: f.token, desc: r.desc || '', link: `${cfg.baseUrl}/r/${f.token}` }));
   }
   const link = `${cfg.baseUrl}/join?p=${p.code}`;
   return {

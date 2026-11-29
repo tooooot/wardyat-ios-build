@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'net/shop_home.dart';
 import 'ext.dart';
 
 /// المحلات التي نختارها: اعتماد المحل شريكاً (تُنشأ له لوحة يضيف منها عماله) وإرسال لوحته على واتساب مباشرة.
@@ -125,7 +126,7 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
           ]),
           Text('${craftName(s['craft'])}${(s['invite'] as Map?)?['district'] != null ? ' · حي ${(s['invite'] as Map)['district']}' : ''} · راسلناه ${s['sent']} مرة · ردّ ${s['responses']}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
           const SizedBox(height: 8),
-          if (p != null && p['panel'] != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: OutlinedButton(key: Key('shop_panel_${s['id']}'), onPressed: () => _wa(p['panel'].toString()), child: const Text('افتح لوحته (معاينة)'))),
+          if (p != null && p['panel'] != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: OutlinedButton(key: Key('shop_panel_${s['id']}'), onPressed: () => openShopPanel(context, p['panel'], '${s['name']}'), child: const Text('لوحته'))),
           if (p != null)
             FilledButton.icon(
               key: Key('shop_send_${s['id']}'),
