@@ -19,7 +19,8 @@ function compute(opt = {}) {
   const snoozed = d.alertSnooze || {};
   const add = (a) => { if (opt.ignoreSnooze || (snoozed[a.key] || 0) < now) out.push(a); };
 
-  for (const r of Object.values(d.requests).filter((x) => !x.test && !x.internal)) {
+  // طلب أقدم من 24 ساعة ولم يتحرك: ليس عاجلاً ولا يستحق دفع إشعار (يبقى ظاهراً في قوائم الطلبات)
+  for (const r of Object.values(d.requests).filter((x) => !x.test && !x.internal && now - x.createdAt < 24 * 3600e3)) {
     const age = (now - r.createdAt) / MIN;
     const base = { requestId: r.id, customerPhone: phone(r.customerId), craft: craftName(r.craft) };
     const refs = (r.referrals || []).map((id) => d.referrals[id]).filter(Boolean);
@@ -55,7 +56,7 @@ function compute(opt = {}) {
   for (const c of Object.values(d.convos || {})) {
     if (c.needsHuman) add({ key: `convo:${c.phone}`, sev: 'warn', title: `محادثة واتساب تحتاج تدخلاً (${c.role})`, detail: `${c.handoffReason || 'طلب الوكيل تدخلاً بشرياً'} — ${c.phone}`, kind: 'convo' });
   }
-  const queued = d.outbox.filter((o) => o.manual && !o.manualSent && d.requests[o.requestId] && !d.requests[o.requestId].test && ['searching', 'open'].includes(d.requests[o.requestId].status));
+  const queued = d.outbox.filter((o) => o.manual && !o.manualSent && d.requests[o.requestId] && !d.requests[o.requestId].test && now - d.requests[o.requestId].createdAt < 24 * 3600e3 && ['searching', 'open'].includes(d.requests[o.requestId].status));
   if (queued.length) {
     const oldest = (now - Math.min(...queued.map((o) => o.at))) / MIN;
     add({ key: 'manual-queue', sev: oldest > 10 ? 'critical' : 'warn', title: `${queued.length} رسالة للمحلات بانتظار إرسالك`, detail: `أقدمها منذ ${Math.round(oldest)} دقيقة. افتح تبويب «الإرسال اليدوي»`, kind: 'manual' });

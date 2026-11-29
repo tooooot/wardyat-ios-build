@@ -1354,7 +1354,7 @@ async function admin(req, res, url, body) {
       partner: pt ? pt.name : null, sponsor: w.sponsorName || null, paused: !!w.paused, partnerRemoved: !!w.partnerRemoved, jobsList: jobs, lat: w.lat, lng: w.lng });
   }
   mm = p.match(/^\/workers\/([^/]+)\/(verify|suspend)$/);
-  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); w.verified = mm[2] === 'verify'; if (!w.verified) w.online = false; audit(mm[2], { worker: w.name }); store.save(); return send(res, 200, { ok: true }); }
+  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); w.verified = mm[2] === 'verify'; if (w.verified) delete w.suspendedAt; else { w.online = false; w.suspendedAt = now(); } audit(mm[2], { worker: w.name }); store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/shops\/([^/]+)\/status$/);
   if (mm && m === 'POST') { const s = d.shops[mm[1]]; if (!s || !['unreached', 'contacted', 'registered', 'responsible', 'suspended'].includes(body.status)) return fail(res, 400, 'bad'); s.status = body.status; audit('shopStatus', { shop: s.name, to: body.status }); store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/requests\/([^/]+)\/resolve$/);
