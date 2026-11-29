@@ -31,13 +31,9 @@ function log(kind, inv, extra = {}) {
   if (same) { same.count++; same.at = e.at; if (e.ua) same.ua = e.ua; store.save(); return same; }
   L.push(e); if (L.length > 500) L.splice(0, L.length - 500); store.save(); return e;
 }
-// يبدأ حين يتعثر من فتح الرابط، وينتهي: بارتباط صاحبه، أو برابط جديد، أو بإزالتك له، أو تلقائياً بعد 7 أيام أو بانتهاء الدعوة
+// يبدأ حين يتعثر من فتح الرابط، وينتهي: بارتباط صاحبه، أو برابط جديد، أو بإزالتك له، أو تلقائياً بعد 7 أيام
 const ERROR_DAYS = 7;
-const openErrors = () => linklog().filter((x) => {
-  if (x.resolved || x.level !== 'error' || now() - x.at > ERROR_DAYS * 24 * 3600 * 1000) return false;
-  const inv = x.inviteId && invites()[x.inviteId];
-  return !inv || (!inv.doneAt && !(inv.expiresAt < now()));
-});
+const openErrors = () => linklog().filter((x) => !x.resolved && x.level === 'error' && now() - x.at <= ERROR_DAYS * 24 * 3600 * 1000);
 function resolve(id) { const e = linklog().find((x) => x.id === id); if (!e) return false; e.resolved = true; e.resolvedAt = now(); store.save(); return true; }
 
 const KIND_AR = { bad_token: 'رابط غير صالح', expired: 'رابط منتهٍ', used: 'رابط استُخدم بحساب آخر', login: 'فشل تسجيل الدخول', email: 'بريد غير موثّق',

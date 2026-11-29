@@ -105,5 +105,5 @@ test('خطأ الربط: عضو الفريق لا يُسجَّل خطأً، وا
   const L = network.linklog(); L.push({ id: 'old1', at: Date.now() - 8 * 86400000, level: 'error', kind: 'setup', resolved: false, count: 1 });
   L.push({ id: 'new1', at: Date.now(), level: 'error', kind: 'setup', inviteId: x.id, resolved: false, count: 1 });
   assert.ok(!network.openErrors().some((e) => e.id === 'old1')); assert.ok(network.openErrors().some((e) => e.id === 'new1'));
-  x.doneAt = Date.now(); assert.ok(!network.openErrors().some((e) => e.id === 'new1'));
+  network.resolve('new1'); assert.ok(!network.openErrors().some((e) => e.id === 'new1'));
 });
