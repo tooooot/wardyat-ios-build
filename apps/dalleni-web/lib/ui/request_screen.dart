@@ -23,6 +23,18 @@ const _steps = [
 /// الحالة في الخادم ← موضعها في شريط المراحل (الفاتورة بعد الكشف، والإنجاز بانتظار الدفع ضمن مرحلة العمل)
 const _stageOf = {'assigned': 0, 'enroute': 1, 'arrived': 2, 'inspecting': 3, 'quoted': 3, 'working': 4, 'awaiting_payment': 4, 'done': 5};
 
+/// «الأفضل» هو ترتيب الخادم كما وصل. المجاني أرخص من أي سعر.
+List<Map<String, dynamic>> sortOffers(List<Map<String, dynamic>> offers, String by) {
+  if (by == 'best') return offers;
+  num price(Map<String, dynamic> o) => o['free'] == true ? 0 : (o['price'] as num? ?? 1 << 30);
+  num rating(Map<String, dynamic> o) => ((o['worker'] as Map?)?['rating'] as num?) ?? 0;
+  return [...offers]..sort((a, b) => switch (by) {
+        'price' => price(a).compareTo(price(b)),
+        'eta' => ((a['etaMin'] as num?) ?? 1 << 30).compareTo((b['etaMin'] as num?) ?? 1 << 30),
+        _ => rating(b).compareTo(rating(a)),
+      });
+}
+
 class RequestScreen extends StatefulWidget {
   final String requestId;
   const RequestScreen({super.key, required this.requestId});
@@ -42,6 +54,8 @@ class _RequestScreenState extends State<RequestScreen> {
   RouteInfo? _route;   // مسافة ووقت الطريق الحقيقي: نفس رقم شريحة الخريطة في عنوان الورقة
   double _wRate = 0, _sRate = 0;   // فارغة حتى يختار العميل، فلا يُرسل تقييم لم يقصده
   final _comment = TextEditingController();
+  String _sort = 'best';   // ترتيب العروض
+  bool _note = false;      // أظهر الملاحظة وتقييم المحل
 
   @override
   void initState() {
@@ -246,7 +260,15 @@ class _RequestScreenState extends State<RequestScreen> {
             Row(children: [const Expanded(child: Text('الإجمالي', style: TextStyle(fontWeight: FontWeight.w900))), Text('${money(j['total'])} ريال', style: const TextStyle(fontWeight: FontWeight.w900))]),
             Text('الدفع: ${j['method']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
           ])),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق'))],
+          actions: [
+            TextButton.icon(
+              key: const Key('receipt_share'),
+              onPressed: () => safeOpen(context, 'https://wa.me/?text=${Uri.encodeComponent(['إيصال معلم ${j['number']}', '${j['craft']} · ${j['worker']}', for (final x in (j['items'] as List)) '${x['name']} × ${x['qty']}', 'الإجمالي: ${money(j['total'])} ريال · ${j['method']}'].join('\n'))}'),
+              icon: const Icon(Icons.share_outlined),
+              label: const Text('شارك'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          ],
         ),
       );
     } on ApiError catch (e) {
@@ -429,7 +451,13 @@ class _RequestScreenState extends State<RequestScreen> {
       out.add(Text(offers.isEmpty ? 'بانتظار عروض الفنيين القريبين' : 'وصلك ${offers.length == 1 ? 'عرض' : 'عروض'}، اختر الفني المناسب', key: const Key('offers_heading'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)));
       out.add(const SizedBox(height: 8));
       if (offers.isEmpty) out.add(const Text('أرسلنا طلبك للفنيين المتاحين قربك، وستظهر العروض هنا.', style: TextStyle(height: 1.6)));
-      for (final o in offers) {
+      if (offers.length > 1) {
+        out.add(SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+          for (final e in const {'best': 'الأفضل', 'price': 'الأرخص', 'eta': 'الأسرع', 'rating': 'التقييم'}.entries)
+            Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ChoiceChip(key: Key('sort_${e.key}'), label: Text(e.value), selected: _sort == e.key, onSelected: (_) => setState(() => _sort = e.key))),
+        ])));
+      }
+      for (final o in sortOffers(offers, _sort)) {
         final ow = o['worker'] as Map<String, dynamic>?;
         out.add(Card(
           shape: o['best'] == true ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: cs.primary, width: 2)) : null,
@@ -564,6 +592,32 @@ class _RequestScreenState extends State<RequestScreen> {
     if (note != null) await _act('bill', {'approve': false, 'note': note});
   }
 
+  Future<void> _review(Map<String, dynamic>? w) async {
+    if (_busy) return;
+    await _act('review', {'workerRating': _wRate, if (w?['shopName'] != null && _sRate > 0) 'shopRating': _sRate, 'comment': _comment.text});
+  }
+
+  /// مدخل واحد للمشكلة بعد الانتهاء: داخل الضمان يختار نوعها، وخارجه يكتبها للإدارة
+  Future<void> _problem(Map<String, dynamic> r) async {
+    final left = r['warrantyUntil'] == null ? 0 : (r['warrantyUntil'] as num).toInt() - DateTime.now().millisecondsSinceEpoch;
+    if (left <= 0 || r['paymentMethod'] != 'cash' || r['warrantyOpen'] == true) return _dispute();
+    final k = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(padding: EdgeInsets.all(12), child: Text('ما المشكلة؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          for (final e in const {'warranty': ('رجع العطل', Icons.replay), 'price': ('السعر', Icons.payments_outlined), 'behavior': ('سلوك غير لائق', Icons.report_outlined), 'other': ('شيء آخر', Icons.edit_outlined)}.entries)
+            ListTile(key: Key('problem_${e.key}'), leading: Icon(e.value.$2), title: Text(e.value.$1), onTap: () => Navigator.pop(ctx, e.key)),
+        ]),
+      ),
+    );
+    if (k == null || !mounted) return;
+    if (k == 'warranty') return _warranty();
+    if (k == 'other') return _dispute();
+    await _act('complain', {'category': k});
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصل بلاغك، ونتابعه معك')));
+  }
+
   List<Widget> _done(Map<String, dynamic> r, Map<String, dynamic>? w, ColorScheme cs) {
     final billWidget = r['bill'] != null ? [BillView(r['bill']), if (r['paymentMethod'] == 'cash') const Padding(padding: EdgeInsets.only(top: 6), child: Text('أكّد الفني استلام المبلغ كاشاً', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E)))), const SizedBox(height: 14)] : <Widget>[];
     if (r['reviewed'] == true) {
@@ -577,16 +631,19 @@ class _RequestScreenState extends State<RequestScreen> {
       if (_paidBox(r) != null) _paidBox(r)!,
       const Text('انتهت الخدمة. كيف كانت؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      stars('قيّم الفني', _wRate, (v) => _wRate = v),
-      if (w?['shopName'] != null) stars(w!['shopName'], _sRate, (v) => _sRate = v),
-      TextField(controller: _comment, maxLines: 2, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)', border: OutlineInputBorder())),
-      const SizedBox(height: 14),
-      FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _busy || _wRate == 0 ? null : () => _act('review', {'workerRating': _wRate, if (w?['shopName'] != null && _sRate > 0) 'shopRating': _sRate, 'comment': _comment.text}), child: const Text('إرسال التقييم')),
+      const Text('لمسة النجمة ترسل تقييمك', style: TextStyle(color: Colors.black54)),
+      stars('قيّم الفني', _wRate, (v) { _wRate = v; _review(w); }),
+      if (!_note)
+        Center(child: TextButton(key: const Key('add_note'), onPressed: () => setState(() => _note = true), child: Text(w?['shopName'] != null ? 'أضف ملاحظة أو قيّم المحل أولاً' : 'أضف ملاحظة أولاً')))
+      else ...[
+        if (w?['shopName'] != null) stars(w!['shopName'], _sRate, (v) => _sRate = v),
+        TextField(key: const Key('review_note'), controller: _comment, maxLines: 2, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)', border: OutlineInputBorder())),
+      ],
       const SizedBox(height: 14),
       ...billWidget,
       Center(child: ActionIcon(key: const Key('receipt_btn'), icon: Icons.receipt_long_outlined, label: 'الإيصال', onTap: _receipt)),
       if (_warrantyBox(r) != null) _warrantyBox(r)!,
-      Center(child: ActionIcon(key: const Key('dispute_btn'), icon: Icons.flag_outlined, label: 'بلاغ', tone: ActionTone.danger, onTap: _dispute)),
+      Center(child: ActionIcon(key: const Key('dispute_btn'), icon: Icons.flag_outlined, label: 'عندي مشكلة', tone: ActionTone.danger, onTap: () => _problem(r))),
     ];
   }
 }

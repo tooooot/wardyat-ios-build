@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fanni/ui/request_screen.dart';
 import 'helpers.dart';
 import 'package:fanni/realtime.dart';
 import 'package:fanni/ui/tracking.dart';
@@ -28,6 +29,7 @@ Map<String, dynamic> offer(String id, String name, num price, num eta, {bool bes
 
 void main() {
   warrantyTests();
+  problemTests();
   ticketTests();
   paidTests();
   codeReceiptTests();
@@ -209,15 +211,16 @@ void main() {
     expect(text('انتهت الخدمة. كيف كانت؟'), findsOneWidget);
     server.json('POST', '/api/requests/q1/review', request(status: 'done', w: wk(), reviewed: true));
     server.json('GET', '/api/requests/q1', request(status: 'done', w: wk(), reviewed: true));
-    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'إرسال التقييم')).onPressed, isNull);   // معطّل حتى يختار نجوماً
-    await t.tap(find.byKey(const Key('star_w_5')));
-    await t.tap(find.byKey(const Key('star_s_5')));
+    await t.tap(find.byKey(const Key('add_note')));
     await t.pump();
-    await t.tap(find.widgetWithText(FilledButton, 'إرسال التقييم'));
+    if (find.byKey(const Key('star_s_5')).evaluate().isNotEmpty) await t.tap(find.byKey(const Key('star_s_5')));
+    await t.pump();
+    expect(server.where('POST', '/api/requests/q1/review'), isEmpty);   // تقييم المحل وحده لا يرسل
+    await t.tap(find.byKey(const Key('star_w_5')));
     await settle(t);
     final b = server.where('POST', '/api/requests/q1/review').single.$3;
     expect(b['workerRating'], 5.0);
-    expect(b['shopRating'], 5.0);
+    if (wk()['shopName'] != null) expect(b['shopRating'], 5.0);
     expect(text('شكراً لتقييمك'), findsOneWidget);
     server.json('GET', '/api/requests/active', {'request': null});   // بعد الإنهاء/الإلغاء لا طلب نشط في الخادم
     await t.tap(find.byKey(const Key('back_home')));
@@ -352,12 +355,43 @@ void codeReceiptTests() {
     await t.tap(find.byKey(const Key('receipt_btn')));
     await settle(t, 4);
     expect(find.byKey(const Key('receipt_title')), findsOneWidget);
+    await t.tap(find.byKey(const Key('receipt_share')));
+    await settle(t, 2);
+    expect(launched.single, contains('wa.me/?text='));
     expect(text('فحص × 1'), findsOneWidget);
     expect(text('130 ريال'), findsWidgets);
     await closeApp(t);
   });
 }
 
+
+void problemTests() {
+  testWidgets('مدخل واحد للمشكلة داخل الضمان: «السعر» يرسل بلاغاً بفئته', (t) async {
+    final r = {...request(status: 'done', w: wk(), reviewed: false), 'paymentMethod': 'cash', 'price': 80, 'bill': {'items': [], 'total': 80, 'status': 'approved'}, 'warrantyUntil': DateTime.now().millisecondsSinceEpoch + 6 * 86400000};
+    await openWith(t, r);
+    server.json('POST', '/api/requests/q1/complain', r);
+    await t.ensureVisible(find.byKey(const Key('dispute_btn')));
+    await t.tap(find.byKey(const Key('dispute_btn')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('problem_price')));
+    await settle(t);
+    expect(server.where('POST', '/api/requests/q1/complain').single.$3, {'category': 'price'});
+    await closeApp(t);
+  });
+
+  test('ترتيب العروض: الأرخص يقدّم المجاني، والأسرع، والتقييم', () {
+    final o = [
+      {'id': 'a', 'price': 90, 'etaMin': 12, 'worker': {'rating': 4.8}},
+      {'id': 'b', 'free': true, 'etaMin': 25, 'worker': {'rating': 4.9}},
+      {'id': 'c', 'price': 60, 'etaMin': 35, 'worker': {'rating': 4.2}},
+    ];
+    String ids(String by) => sortOffers(o, by).map((x) => x['id']).join();
+    expect(ids('best'), 'abc');
+    expect(ids('price'), 'bca');
+    expect(ids('eta'), 'abc');
+    expect(ids('rating'), 'bac');
+  });
+}
 
 void ticketTests() {
   Map<String, dynamic> active({Map<String, dynamic>? ticket}) => {...request(status: 'working', w: wk()), if (ticket != null) 'ticket': ticket};

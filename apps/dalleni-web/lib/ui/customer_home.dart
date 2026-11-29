@@ -19,6 +19,7 @@ import 'menus.dart';
 import 'request_screen.dart';
 import 'services.dart';
 import 'prices_tab.dart';
+import 'browse_workers.dart';
 
 const _icons = {
   'ac': Icons.ac_unit, 'plumbing': Icons.plumbing, 'electric': Icons.electrical_services,
@@ -321,7 +322,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
               const SizedBox(width: 12),
               _Shutter(onTap: () => _snap(), onLongPress: () => _snap(video: true)),
             ]),
-            const SizedBox(height: 6),
+            Center(child: TextButton(key: const Key('browse_workers'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrowseWorkersScreen(pos: _pos, crafts: _crafts))), child: const Text('تصفّح الفنيين'))),
           ],
         ]),
       ]),

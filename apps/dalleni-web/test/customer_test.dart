@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:latlong2/latlong.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:fanni/ui/prices_tab.dart';
+import 'package:fanni/ui/browse_workers.dart';
 import 'helpers.dart';
 
 Future<void> homeWith(WidgetTester t, {Map<String, dynamic>? cov, Map<String, dynamic>? who, Map<String, dynamic>? active, LatLng? at}) async {
@@ -36,6 +37,22 @@ Future<void> openForm(WidgetTester t) async {
 }
 
 void main() {
+  testWidgets('تصفّح الفنيين: بالمهنة، من الأقرب', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/coverage', coverage(techs: [
+      {'id': 'w1', 'name': 'وليد', 'craft': 'plumbing', 'rating': 4.8, 'ratingCount': 3, 'jobs': 9, 'distanceKm': 1.2},
+      {'id': 'w2', 'name': 'سالم', 'craft': 'ac', 'rating': 0, 'ratingCount': 0, 'jobs': 0, 'distanceKm': 2.5},
+    ]));
+    await t.pumpWidget(const MaterialApp(home: BrowseWorkersScreen(pos: LatLng(21.5, 39.1), crafts: [{'id': 'ac', 'name': 'مكيفات'}, {'id': 'plumbing', 'name': 'سباكة'}])));
+    await settle(t);
+    expect(find.byKey(const Key('worker_w1')), findsOneWidget);
+    await t.tap(find.byKey(const Key('browse_ac')));
+    await t.pump();
+    expect(find.byKey(const Key('worker_w1')), findsNothing);
+    expect(find.byKey(const Key('worker_w2')), findsOneWidget);
+    await closeApp(t);
+  });
+
   squareButtonsTests();
   craftsTests();
   shellTests();
