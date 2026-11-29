@@ -127,7 +127,7 @@ class _AddPeopleState extends State<AddPeopleScreen> {
           GuideButton('من جهات الاتصال', key: const Key('np_contacts'), onPressed: _contact)
         else
           OutlinedButton.icon(key: const Key('np_contacts'), onPressed: _contact, icon: const Icon(Icons.contacts_outlined), label: const Text('من جهات الاتصال')),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Wrap(alignment: WrapAlignment.center, children: [
           TextButton(key: const Key('np_type'), onPressed: _type, child: const Text('أكتب الاسم والرقم')),
           TextButton(key: const Key('np_paste_btn'), onPressed: _paste, child: const Text('ألصق قائمة')),
         ]),
