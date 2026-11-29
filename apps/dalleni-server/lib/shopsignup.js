@@ -30,6 +30,9 @@ function submit(body, normPhone) {
   if (!(same && same.status === 'pending') && Object.values(d().shops).filter((s) => s.status === 'pending').length >= MAX_PENDING) return { code: 429, error: 'طلبات كثيرة بانتظار المراجعة، حاول لاحقاً' };
   const sh = same || { id: store.id('s'), createdAt: Date.now() };
   Object.assign(sh, { name, contact, phone, craft: picked[0], crafts: picked, lat, lng, city: 'manual', source: 'signup', status: 'pending', registeredAt: Date.now(), referredBy: String(body.ref || '').trim().slice(0, 60) || null });
+  // رابط مشرف المنطقة (?s=) يربط المحل به لتصله إشعاراته
+  const sup = /^[a-f0-9]{10}$/.test(String(body.s || '')) && Object.keys(d().staff || {}).find((h) => h.startsWith(body.s));
+  if (sup) sh.supervisorId = String(body.s);
   d().shops[sh.id] = sh; store.save();
   return { ok: true };
 }
@@ -63,7 +66,7 @@ var cr=[].slice.call(f.querySelectorAll('input[name=craft]:checked')).map(functi
 if(!cr.length){msg.textContent='اختر تخصصاً واحداً على الأقل';return}
 if(!pt){msg.textContent='حدّد موقع المحل على الخريطة';return}
 go.disabled=true;
-fetch('/api/shop-signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:f.elements.name.value,contact:f.contact.value,phone:f.phone.value,crafts:cr,lat:pt[0],lng:pt[1],ref:f.ref.value,owner:f.owner.checked})}).then(function(r){return r.json()}).then(function(j){
+fetch('/api/shop-signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:f.elements.name.value,contact:f.contact.value,phone:f.phone.value,crafts:cr,lat:pt[0],lng:pt[1],ref:f.ref.value,owner:f.owner.checked,s:new URLSearchParams(location.search).get('s')||''})}).then(function(r){return r.json()}).then(function(j){
 if(j.error){msg.textContent=j.error;go.disabled=false;return}
 document.querySelector('main').innerHTML='<h1 class="ok">وصل طلب محلك</h1><p>سنراجعه، وبعد الاعتماد نرسل رابط لوحتك على واتساب الرقم الذي كتبته.</p><a class="btn" href="/shop">تسجيل محل آخر</a>'}).catch(function(){msg.textContent='تعذّر الإرسال، تأكد من الاتصال وأعد المحاولة';go.disabled=false})};
 </script>`);

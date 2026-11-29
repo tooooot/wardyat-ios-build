@@ -27,6 +27,7 @@ const investors = require('./lib/investors');
 const merchants = require('./lib/merchants');
 const shopSignup = require('./lib/shopsignup');
 const shoprule = require('./lib/shoprule');
+const shopnotify = require('./lib/shopnotify');
 const shopSignupHits = {};
 const districts = require('./lib/districts');
 const ads = require('./lib/ads');
@@ -346,6 +347,14 @@ async function api(req, res, url) {
     if (clientErrs.length > 80) clientErrs.shift();
     return send(res, 200, { ok: true });
   }
+  if (p === '/api/webpush/notices' && m === 'POST') { const n = shopnotify.notices(String(body.endpoint || '')); return n ? send(res, 200, n) : fail(res, 404, 'غير موجود'); }
+  { const wp = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(push|push-test)$/);
+    if (wp && m === 'POST') {
+      const pt = partners.byToken(wp[1]); if (!pt) return fail(res, 404, 'غير موجود');
+      if (wp[2] === 'push') return shopnotify.subscribe(pt, String(body.endpoint || '')) ? send(res, 200, { ok: true }) : fail(res, 400, 'تعذّر تفعيل الإشعارات على هذا المتصفح');
+      if (now() - (pt.pushTestAt || 0) < 20000) return fail(res, 429, 'انتظر قليلاً ثم أعد المحاولة');
+      pt.pushTestAt = now(); return send(res, 200, { sent: await shopnotify.toShop(pt, 'تجربة الإشعار', 'إشعارات محلك تعمل') });
+    } }
   if (p === '/api/shop-signup' && m === 'POST') {
     // حد لكل جهاز: يكفي مشرف منطقة يسجّل عدة محلات، ويمنع الإغراق
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -1031,6 +1040,7 @@ function actionsTick(sUsers, alertPinged) {
 function rtSweep() {
   for (const r of Object.values(db().requests)) if (['searching', 'waiting', 'open', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)) pushRequest(r);
   staffTick();
+  shopnotify.run(ping).catch(logErr);
 }
 
 // الكشف المجاني بالسيارة: من عنده سيارة بلا سجل (قديم) يبقى، ومن سجّل سيارته تلزمه موافقة الإدارة
@@ -1355,7 +1365,8 @@ async function admin(req, res, url, body) {
   }
   if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
   if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => ({ ...workerSelf(w), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null })) });
-  if (p === '/shop-signup' && m === 'GET') return send(res, 200, { open: shopSignup.isOpen(), link: `${cfg.baseUrl}/shop` });
+  if (p === '/shop-signup' && m === 'GET') return send(res, 200, { open: shopSignup.isOpen(), link: `${cfg.baseUrl}/shop`,
+    supervisors: Object.entries(d.staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ name: s.name, link: `${cfg.baseUrl}/shop?s=${h.slice(0, 10)}` })) });
   if (p === '/shop-signup' && m === 'POST') { const open = shopSignup.setOpen(body.open === true); audit('shopSignup', { open, by: req.admin && req.admin.name }); return send(res, 200, { open }); }
   // المنتظرون الاعتماد أولاً حتى لا يسقطوا خارج أول 400
   if (p === '/shops') return send(res, 200, { items: Object.values(d.shops).sort((a, b) => (b.status === 'pending') - (a.status === 'pending') || (b.sent || 0) - (a.sent || 0)).slice(0, 400).map((s) => ({ id: s.id, name: s.name, phone: s.phone || null, craft: s.craft, city: s.city, status: s.status, sent: s.sent || 0, responses: s.responses || 0, optedOut: !!s.optedOut, ...(s.phone ? { invite: shopInvite(s) } : {}), partner: !!Object.values(d.partners || {}).find((x) => x.shopId === s.id && x.status === 'active'), rating: s.rating || 0, ratingCount: s.ratingCount || 0 })), total: Object.keys(d.shops).length });
@@ -2055,6 +2066,7 @@ async function admin(req, res, url, body) {
     if (shop) { x.shopId = shop.id; x.type = 'shop'; if (shop.status !== 'suspended') shop.status = 'responsible'; }
     if (shop) { try { await places.details(shop); } catch (e) { logErr(e); } }
     x.consent = true;
+    if (shop && !x.area && shopnotify.supervisorName(shop)) x.area = `مشرف: ${shopnotify.supervisorName(shop)}`;
     for (const o of partners.placeWaiting()) ping(o.userId, { title: 'محل أقرب لك', body: `${o.name} يبعد ${o.km} كم. اتصل به${o.phone ? ' على +' + o.phone : ''} ليضيفك إلى فريقه`, data: { type: 'nearerShop' }, tag: 'nearer' });
     audit('addPartner', { name: nm }); store.save();
     return send(res, 200, { id: x.id, code: x.code, panel: `${cfg.baseUrl}/p/${x.token}`, recruit: `${cfg.baseUrl}/join?p=${x.code}`, ...partnerInvite(x) });
@@ -2127,11 +2139,19 @@ async function webPages(req, res, url) {
     return html(res, 200, pages.shell('معلم', `<h1>أهلاً ${pages.esc(c.name || '')} 👋</h1><p>سجّل الدخول بحسابك ونكمل معك بقية الخطوات، دون أي رمز.</p>${gg ? `<a class="btn" href="/j/${mm0[1]}/go/google">الدخول بـ Google</a>` : ''}${ap ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/j/${mm0[1]}/go/apple">الدخول بـ Apple</a>` : ''}`));
   }
   if (p === '/shop' && m === 'GET') return html(res, 200, shopSignup.page());
+  if (p === '/sw-shop.js' && m === 'GET') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(shopnotify.SW); }
+  mm0 = p.match(/^\/p\/([a-f0-9]{32})\.webmanifest$/);
+  if (mm0 && m === 'GET') {
+    const pt = partners.byToken(mm0[1]); if (!pt) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8' });
+    return res.end(JSON.stringify({ name: 'لوحة محلي — معلم', short_name: 'لوحة محلي', start_url: `/p/${pt.token}`, scope: '/p/', display: 'standalone', dir: 'rtl', lang: 'ar', background_color: '#ffffff', theme_color: '#233d7b', icons: [{ src: '/icons/Icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icons/Icon-512.png', sizes: '512x512', type: 'image/png' }] }));
+  }
   if (p === '/join' && m === 'GET') return html(res, 200, pages.joinPage({ partner: url.searchParams.get('p') || '', crafts: cfg.crafts.filter((c) => c.id !== 'other').concat(cfg.crafts.filter((c) => c.id === 'other')) }));
   mm0 = p.match(/^\/inv\/([a-f0-9]{32})$/);
   if (mm0 && m === 'GET') return html(res, Object.values(investors.map()).some((i) => i.token === mm0[1]) ? 200 : 404, pages.investorPage(mm0[1]));
   mm0 = p.match(/^\/p\/([a-f0-9]{32})$/);
-  if (mm0 && m === 'GET') { const pt = partners.byToken(mm0[1]); return pt ? html(res, 200, pages.partnerPage({ token: pt.token, name: pt.name, crafts: cfg.crafts })) : html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>')); }
+  if (mm0 && m === 'GET') { const pt = partners.byToken(mm0[1]); return pt ? html(res, 200, pages.partnerPage({ token: pt.token, name: pt.name, crafts: cfg.crafts })
+    .replace('<meta name="theme-color"', `<link rel="manifest" href="/p/${pt.token}.webmanifest"><meta name="theme-color"`) + shopnotify.panelSnippet(pt.token)) : html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>')); }
   mm0 = p.match(/^\/auth\/(google|apple)\/callback$/);
   if (mm0 && m === 'POST') {
     const form = await readBody(req).catch(() => ({}));
