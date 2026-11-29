@@ -1803,6 +1803,14 @@ async function admin(req, res, url, body) {
     audit('payTo', { by: req.admin.name, set: !!r.payTo }); store.save();
     return send(res, 200, r);
   }
+  if (p === '/supervisors/money' && m === 'GET') {
+    const items = Object.entries(d.staff || {}).filter(([, x]) => x.role === 'area' && !x.test).map(([h, x]) => {
+      const t = partners.supervisorTotals(h.slice(0, 10));
+      const due = (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === h.slice(0, 10) && e.status === 'accrued').reduce((a, e) => a + e.share, 0);
+      return { id: h.slice(0, 10), name: x.name, phone: x.phone || null, orders: t.orders, total: t.total, paid: t.paid, due };
+    }).sort((a, b) => b.due - a.due || b.total - a.total);
+    return send(res, 200, { items });
+  }
   mm = p.match(/^\/supervisors\/([a-f0-9]{10})\/settle$/);
   if (mm && m === 'POST') {   // «حوّلتُ له»: تسجيل أن المبلغ حُوّل خارج التطبيق
     let n = 0; let sum = 0;
