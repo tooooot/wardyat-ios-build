@@ -39,8 +39,11 @@ class Session extends ChangeNotifier {
     setStaff();
   }
 
+  /// بعد ربط دعوة: يفتح فوراً على دوره الجديد دون إغلاق التطبيق
   void openPartner() {
     preferCustomer = false;
+    staffMode = isStaff;
+    workerMode = !isStaff && user?['role'] == 'worker' && worker != null;
     notifyListeners();
   }
   /// بيئة التجربة: اسم الدور الذي يجرّبه المالك الآن (null = حسابه الحقيقي)، وجلسته الأصلية محفوظة للعودة

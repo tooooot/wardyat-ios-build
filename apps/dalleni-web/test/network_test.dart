@@ -59,6 +59,19 @@ void main() {
     LinkBinder.setup = null;
   });
 
+  testWidgets('المشرف بعد ربط دعوته يفتح على لوحته فوراً', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/bind', {'ok': true, 'type': 'supervisor', 'message': 'صرت مشرف منطقة'});
+    server.json('GET', '/api/me', me(staff: {'role': 'area', 'roleName': 'مشرف منطقة'}));
+    server.json('GET', '/api/me/network', net(shop: false, supervisor: true));
+    expect(session.staffMode, false);
+    await LinkBinder.init('/l/$tok');
+    expect(await LinkBinder.flush(), 'صرت مشرف منطقة');
+    expect(session.staffMode, true);
+    expect(session.partnerShop, false);
+    session.net = null;
+  });
+
   testWidgets('رفض ربط دعوة /l/ يظهر سببه', (t) async {
     await setupApp(t, user: me());
     server.json('POST', '/api/link/bind', {'error': 'هذا الرابط مربوط بحساب آخر'}, status: 409);
