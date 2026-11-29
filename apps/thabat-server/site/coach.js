@@ -1,13 +1,14 @@
 'use strict';
 // وضع المدرّب (تجربة المالك على ملف «أنا» فقط): آية + كلمة + خمس صلوات بدرجة من 100.
-// ثلاثة منبهات لكل صلاة على الأكثر: عند الأذان، ثم المدرّب بصوت بعد ٤٠ دقيقة، ثم صامت بعد ٧٥؛ وما أُنجز لا يُنبَّه له.
+// ثلاثة منبهات لكل صلاة على الأكثر: الحصة قبل الأذان بعشر دقائق، ثم الأذان، ثم «هل صلّيت؟» صامتاً بعد ساعة (بعد الخروج من المسجد)؛
+// ومن الأذان إلى ساعة بعده لا يرن غير الأذان. وما أُنجز لا يُنبَّه له.
 // كل شيء مفعّل افتراضياً. السجل على الجهاز (localStorage). يعتمد على BilalCalc (prayer/calc.js) وإشعارات Capacitor المحلية.
 (function () {
   const TRIAL = ['-nXKPaht'];
   const PR = [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
   const PTS = { mosque: 10, home: 5, ayah: 25, word: 15, read: 10 };
   const TASKS = [['ayah', 'الآية'], ['word', 'الكلمة'], ['read', 'القراءة']];
-  const COACH = [['coach1', 40], ['coach2', 75]];   // دقائق بعد الأذان
+  const PRE = 10, AFTER = 60;   // الحصة قبل الأذان بدقائق، والسؤال بعده (وقت الصلاة من الأذان إلى AFTER)
   const DAY_START = 6 * 60 + 30, DAY_END = 23 * 60;
   const ID0 = 500, ID1 = 2000, CH = 'coach';
   const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } };
@@ -54,13 +55,12 @@
       if (dkey(dayAt(now, d, 12 * 60)) === rd('coach_pause', '')) continue;
       const day = dayAt(now, d, 12 * 60), key = dkey(day), r = dayRec(key), t = times(day), end = dayAt(now, d, DAY_END);
       PR.forEach(([k, nm], i) => {
-        const next = k === 'fajr' ? t.sunrise : i < 4 ? t[PR[i + 1][0]] : end;
-        const stop = Math.min(+next, +end), x = kind => ({ coach: kind, date: key, prayer: k, name: nm });
+        const next = i < 4 ? +t[PR[i + 1][0]] - PRE * 6e4 : +end;
+        const stop = Math.min(next, +end), x = kind => ({ coach: kind, date: key, prayer: k, name: nm });
+        if (left(r).length) add(new Date(+t[k] - PRE * 6e4), `حصتك قبل أذان ${nm}`, `بقي: ${names(r)}`, x('pre'));
         if (!r[k]) add(new Date(+t[k]), `حان وقت صلاة ${nm}`, 'حيَّ على الصلاة', x('adhan'));
-        if (!r[k] || left(r).length) COACH.forEach(([kind, min]) => {
-          const at = +t[k] + min * 6e4;
-          if (at < stop) add(new Date(at), r[k] ? 'حصة المدرّب' : `هل صلّيت ${nm}؟`, left(r).length ? `بقي: ${names(r)}` : 'سجّل صلاتك', x(kind));
-        });
+        const after = +t[k] + AFTER * 6e4;
+        if ((!r[k] || left(r).length) && after < stop) add(new Date(after), r[k] ? 'حصة المدرّب' : `هل صلّيت ${nm}؟`, left(r).length ? `بقي: ${names(r)}` : 'سجّل صلاتك', x('coach2'));
       });
       add(end, `تقرير اليوم: ${score(r)} من 100`, missing(r).length ? `فاتك: ${missing(r).join('، ')}` : 'يوم كامل، ما شاء الله.', { coach: 'report', date: key });
     }
@@ -69,18 +69,19 @@
   }
   // ما يحتاجه المنبّه ليقرّر عند موعده: الصلوات المسجلة والباقي من المهام
   function facts(now) {
-    const done = {}, tasks = {};
+    const done = {}, tasks = {}, adhans = [];
     for (let d = 0; d < 3; d++) {
       const key = dkey(dayAt(now, d, 12 * 60)), r = dayRec(key);
       PR.forEach(([k]) => { if (r[k]) done[`${key}|${k}`] = r[k]; });
       tasks[key] = left(r).map(([id, name]) => ({ id, name }));
+      const t = times(dayAt(now, d, 12 * 60)); PR.forEach(([k]) => adhans.push(+t[k]));
     }
-    return { done, tasks, paused: rd('coach_pause', '') };
+    return { done, tasks, adhans, paused: rd('coach_pause', '') };
   }
 
   let chain = Promise.resolve(), status = { perm: null, exact: null, err: '', next: null };
   // المنبّه الأصلي يُجدول أولاً وحده: لا يوقفه إذن إشعارات ناقص ولا خطأ في الإشعارات العادية
-  const ringKind = x => x.extra.coach === 'adhan' || x.extra.coach.startsWith('coach');
+  const ringKind = x => ['adhan', 'pre', 'coach2'].includes(x.extra.coach);
   async function doSchedule() {
     const ln = LN(), ca = CA(); if (!window.BilalCalc || !window.adhan || !rd('coach_on', false)) return status;
     const errs = [];
@@ -171,15 +172,15 @@
 .co-more{margin-top:18px}.co-more summary{color:var(--mute);text-align:center;padding:12px;cursor:pointer}`;
   let moreOpen = false;
   // ── سجل التنبيهات: يُقرأ من المنبّه، ويُنسخ إلى الخادم للمراجعة ──
-  const KIND = { adhan: 'الأذان', coach1: 'المدرّب بصوت', coach2: 'المدرّب صامت' };
-  const RES = { '': 'رنّ', noneed: 'لم يرن: أنجزتَ', call: 'أُجّل: مكالمة', inapp: 'أُجّل: كنتَ في التطبيق', ignored: 'لم ترد', go: 'سأذهب للصلاة', mosque: 'في المسجد', home: 'في البيت', notyet: 'لم أصلِّ بعد', later10: 'بعد 10 دقائق', start: 'بدأت الحصة', dismiss: 'ليس الآن' };
-  const rang = e => !['noneed', 'call', 'inapp'].includes(e.r);
+  const KIND = { pre: 'الحصة قبل الأذان', adhan: 'الأذان', coach1: 'المدرّب بصوت', coach2: 'بعد المسجد' };
+  const RES = { '': 'رنّ', noneed: 'لم يرن: أنجزتَ', call: 'أُجّل: مكالمة', inapp: 'أُجّل: كنتَ في التطبيق', inprayer: 'أُجّل: وقت صلاة', ignored: 'لم ترد', go: 'سأذهب للصلاة', mosque: 'في المسجد', home: 'في البيت', notyet: 'لم أصلِّ بعد', later10: 'بعد 10 دقائق', start: 'بدأت الحصة', dismiss: 'ليس الآن' };
+  const rang = e => !['noneed', 'call', 'inapp', 'inprayer'].includes(e.r);
   let entries = [], sent = '';
   async function syncLog(kidId) {
     const ca = CA(); if (!ca || !ca.log) return;
     try {
       entries = (await ca.log()).entries || [];
-      const c = status.ca || {}, st = { app: '1.14', perm: status.perm, notifications: c.notifications, overlay: c.overlay, fullScreen: c.fullScreen, exact: c.exact, battery: c.battery, count: c.count, next: c.next, paused: rd('coach_pause', ''), loc: !!rd('coach_loc', null), err: status.err };
+      const c = status.ca || {}, st = { app: c.version || '', perm: status.perm, notifications: c.notifications, overlay: c.overlay, fullScreen: c.fullScreen, exact: c.exact, battery: c.battery, count: c.count, next: c.next, paused: rd('coach_pause', ''), loc: !!rd('coach_loc', null), err: status.err };
       const data = { entries: entries.slice(-80), status: st }, body = JSON.stringify(data);
       if (body !== sent && window.api) { await window.api(`v2/kids/${kidId}/alarmlog`, 'POST', data); sent = body; }
     } catch (_) {}
