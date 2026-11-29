@@ -14,7 +14,7 @@ const post = async (body) => { const r = await fetch(`${base}/api/worker/nearer`
 test('البقاء ثم الانتقال', async () => {
   const d = store.data();
   d.users.u1 = { id: 'u1', role: 'worker', createdAt: 1 };
-  d.sessions.tk = { userId: 'u1', at: Date.now(), createdAt: Date.now() };
+  d.sessions.tk = 'u1';
   d.partners = { far: { id: 'far', name: 'البعيد', status: 'active' }, near: { id: 'near', name: 'القريب', status: 'active' } };
   d.workers.w1 = { id: 'w1', userId: 'u1', name: 'سالم', craft: 'ac', slug: 's', partnerId: 'far', verified: true, claimed: true, nearer: { partnerId: 'near', name: 'القريب', km: 1 } };
   assert.equal((await post({ move: false })).s, 200);
