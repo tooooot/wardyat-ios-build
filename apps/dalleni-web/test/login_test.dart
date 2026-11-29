@@ -206,7 +206,7 @@ void main() {
     await settle(t, 12);
     expect(session.loggedIn, true);
     expect(session.workerMode, true);
-    expect(text('أكمل بياناتك'), findsOneWidget);                     // فني بلا ملف → نموذج الملف لا واجهة العميل
+    expect(text('ما حرفتك؟'), findsOneWidget);                     // فني بلا ملف → نموذج الملف لا واجهة العميل
     await closeApp(t);
   });
 

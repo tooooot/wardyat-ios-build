@@ -254,7 +254,7 @@ void main() {
     await t.scrollUntilVisible(text('وضع الفني'), 300, scrollable: find.byType(Scrollable).first);
     await t.tap(text('وضع الفني'));                                      // قائمة لوحة الإدارة نصية
     await settle(t);
-    expect(text('أكمل بياناتك'), findsOneWidget);
+    expect(text('ما حرفتك؟'), findsOneWidget);
     await closeApp(t);
   });
 
