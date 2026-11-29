@@ -2236,6 +2236,7 @@ async function webPages(req, res, url) {
   }
   // ربط الروابط العميقة: الرابط الشخصي يفتح التطبيق مباشرة إن كان مثبتاً (أندرويد App Links وiOS Universal Links)
   if (p === '/.well-known/assetlinks.json' && m === 'GET') return send(res, 200, [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.wardyat.dalleni',
+    sha256_cert_fingerprints: ['5B:DF:4B:1F:A9:05:7D:29:B0:B0:1D:CA:D9:56:3F:79:06:69:F0:ED:99:FE:6C:8E:67:2F:9E:DF:9F:C7:8E:C0', '77:5F:2F:8C:52:88:7D:D2:9C:BE:7D:B0:24:24:28:2B:BC:3C:24:B6:9D:B1:41:86:9E:00:5C:7B:33:F7:3A:D1'] } }, { relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.wardyat.dalleni.test',
     sha256_cert_fingerprints: ['5B:DF:4B:1F:A9:05:7D:29:B0:B0:1D:CA:D9:56:3F:79:06:69:F0:ED:99:FE:6C:8E:67:2F:9E:DF:9F:C7:8E:C0', '77:5F:2F:8C:52:88:7D:D2:9C:BE:7D:B0:24:24:28:2B:BC:3C:24:B6:9D:B1:41:86:9E:00:5C:7B:33:F7:3A:D1'] } }]);
   if (p === '/.well-known/apple-app-site-association' && m === 'GET') return send(res, 200, { applinks: { details: [{ appIDs: ['823299AJGN.net.wardyat.dalleni'], components: [{ '/': '/i/*' }, { '/': '/j/*' }, { '/': '/l/*' }, { '/': '/q/*.svg', exclude: true }, { '/': '/q/*/poster', exclude: true }, { '/': '/q/*' }] }] } });
   // الرابط الشخصي للمرشَّح: صفحة ترحيب بزرّي الدخول؛ الدخول يربط حسابه بسجله مباشرة (بلا رموز)
