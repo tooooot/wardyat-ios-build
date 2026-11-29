@@ -114,3 +114,11 @@ test('دخول Apple الأصلي داخل التطبيق: جمهور معرّف
   const g = await begin('google');
   assert.equal((await call('POST', '/auth/google/callback', { state: g.state, id_token: sign(claimsFor(g.nonce, { aud: 'net.wardyat.dalleni' })) })).s, 400);
 });
+
+test('نافذة الدخول داخل التطبيق: بعد النجاح تحويل إلى dalleni://done فتُغلق، ثم poll يعطي الجلسة', async () => {
+  const s = await (await fetch(`${base}/api/auth/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'google', sheet: true }) })).json();
+  const u = new URL(s.url);
+  const r = await fetch(`${base}/auth/google/callback`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ state: u.searchParams.get('state'), id_token: sign({ iss: 'https://accounts.google.com', aud: 'cid-test', sub: 'sheet-1', email: 'sheet@example.com', email_verified: true, nonce: u.searchParams.get('nonce'), iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 600 }) }).toString() });
+  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'dalleni://done');
+  assert.equal((await (await fetch(`${base}/api/auth/poll?h=${s.handoff}`)).json()).status, 'ok');
+});

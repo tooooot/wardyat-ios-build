@@ -525,14 +525,14 @@ async function api(req, res, url) {
 
   if (p === '/api/config' && m === 'GET') return send(res, 200, { crafts: cfg.crafts.map(({ id, name, icon }) => ({ id, name, icon })), cities: cfg.cities });
 
-  if (p === '/api/auth/providers' && m === 'GET') return send(res, 200, { providers: oauth.enabled(), dev: cfg.devOtp, review: !!(cfg.reviewCode && cfg.reviewPhones.length) });
+  if (p === '/api/auth/providers' && m === 'GET') return send(res, 200, { providers: oauth.enabled(), googleNative: process.env.GOOGLE_NATIVE === '1', dev: cfg.devOtp, review: !!(cfg.reviewCode && cfg.reviewPhones.length) });
 
   if (p === '/api/auth/start' && m === 'POST') {
     if (!oauth.enabled().includes(body.provider)) return fail(res, 400, 'مزوّد غير مفعّل');
     const h = store.token();
     db().handoff = db().handoff || {};
     for (const [k, v] of Object.entries(db().handoff)) if (now() - v.at > 20 * 60 * 1000) delete db().handoff[k];
-    db().handoff[h] = { at: now(), done: false };
+    db().handoff[h] = { at: now(), done: false, ...(body.sheet === true ? { sheet: true } : {}) };   // sheet: نافذة دخول داخل التطبيق تُغلق نفسها
     store.save();
     return send(res, 200, { url: oauth.authUrl(body.provider, h), handoff: h });
   }
@@ -912,6 +912,12 @@ async function api(req, res, url) {
 
   // ----- الفني -----
   if (p === '/api/link/bind' && m === 'POST') {   // رابط شخصي فتح التطبيق: يربط الحساب الحالي (/j/ مرشَّح، /i/ فني) بلا رموز
+    const mq = String(body.path || '').match(/^\/q\/([A-Za-z0-9]{4,8})$/);
+    if (mq) {   // باركود المحل فتح التطبيق: يُنسب العميل إلى المحل (أول ربط يبقى)
+      const r = partners.attribute(user, mq[1], 'link');
+      if (!r.ok) return fail(res, 409, r.error);
+      return send(res, 200, { ok: true, message: `رُبطت بمحل ${r.name}` });
+    }
     const ml = String(body.path || '').match(/^\/l\/([a-f0-9]{32})$/);
     if (ml) {   // دعوة من واتساب فتحت التطبيق: يُربط الحساب الحالي بمن أضافه
       const ua = req.headers['user-agent'] || '';
@@ -2201,7 +2207,7 @@ async function webPages(req, res, url) {
   // ربط الروابط العميقة: الرابط الشخصي يفتح التطبيق مباشرة إن كان مثبتاً (أندرويد App Links وiOS Universal Links)
   if (p === '/.well-known/assetlinks.json' && m === 'GET') return send(res, 200, [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.wardyat.dalleni',
     sha256_cert_fingerprints: ['5B:DF:4B:1F:A9:05:7D:29:B0:B0:1D:CA:D9:56:3F:79:06:69:F0:ED:99:FE:6C:8E:67:2F:9E:DF:9F:C7:8E:C0', '77:5F:2F:8C:52:88:7D:D2:9C:BE:7D:B0:24:24:28:2B:BC:3C:24:B6:9D:B1:41:86:9E:00:5C:7B:33:F7:3A:D1'] } }]);
-  if (p === '/.well-known/apple-app-site-association' && m === 'GET') return send(res, 200, { applinks: { details: [{ appIDs: ['823299AJGN.net.wardyat.dalleni'], components: [{ '/': '/i/*' }, { '/': '/j/*' }, { '/': '/l/*' }] }] } });
+  if (p === '/.well-known/apple-app-site-association' && m === 'GET') return send(res, 200, { applinks: { details: [{ appIDs: ['823299AJGN.net.wardyat.dalleni'], components: [{ '/': '/i/*' }, { '/': '/j/*' }, { '/': '/l/*' }, { '/': '/q/*.svg', exclude: true }, { '/': '/q/*/poster', exclude: true }, { '/': '/q/*' }] }] } });
   // الرابط الشخصي للمرشَّح: صفحة ترحيب بزرّي الدخول؛ الدخول يربط حسابه بسجله مباشرة (بلا رموز)
   mm0 = p.match(/^\/j\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
   if (mm0 && m === 'GET') {
@@ -2291,6 +2297,7 @@ async function webPages(req, res, url) {
       if (e.worker) { try { claimWorkerByToken(e.worker, u); } catch (er) { logErr(er); } }   // رابط دعوة العامل: يربط الحساب بملفه بضغطة
       const t = store.token(); d.sessions[t] = u.id; e.done = true; e.doneAt = now(); e.token = t; store.save();
       if (asJson) return send(res, 200, { ok: true });
+      if (e.sheet) { res.writeHead(302, { location: 'dalleni://done', 'cache-control': 'no-store' }); return res.end(); }
       const ua = req.headers['user-agent'] || ''; const android = /Android/.test(ua); const ios = /iPhone|iPad/.test(ua);
       const web = `${cfg.baseUrl}/?h=${st.handoff}`;
       const back = android ? `intent://done#Intent;scheme=dalleni;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(web)};end` : ios ? 'dalleni://done' : null;

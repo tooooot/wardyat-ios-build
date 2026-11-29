@@ -35,7 +35,7 @@ test('ملفا الروابط العميقة: assetlinks وapple-app-site-associ
   assert.equal(al[0].target.package_name, 'net.wardyat.dalleni'); assert.ok(al[0].target.sha256_cert_fingerprints.length >= 2);
   const aa = await (await fetch(`${base}/.well-known/apple-app-site-association`)).json();
   assert.deepEqual(aa.applinks.details[0].appIDs, ['823299AJGN.net.wardyat.dalleni']);
-  assert.deepEqual(aa.applinks.details[0].components.map((c) => c['/']), ['/i/*', '/j/*', '/l/*']);
+  assert.deepEqual(aa.applinks.details[0].components.map((c) => c['/']), ['/i/*', '/j/*', '/l/*', '/q/*.svg', '/q/*/poster', '/q/*']);
 });
 
 test('دعوة الفني بلا رمز: الدخول من رابطها يربط الحساب بملفه، ورابط /api/link/bind يفعل المثل من التطبيق', async () => {

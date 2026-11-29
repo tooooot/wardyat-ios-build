@@ -42,3 +42,21 @@ test('المؤسسة تُضاف لاحقاً من رئيسية الفني مرة
   assert.equal(r.s, 200); assert.equal(r.j.worker.estName, 'مؤسسة النخيل');
   assert.equal((await auth('/api/worker/est', { name: 'أخرى', phone: '0555050505' })).s, 409);
 });
+
+test('باركود المحل رابط يربط العميل بلا رمز مكتوب، وصفحته وملصقه بلا رمز', async () => {
+  const d = store.data(); const pt = partners.byShop('s1');
+  const page = await (await fetch(`${base}/q/${pt.code}`)).text();
+  assert.match(page, /امسح باركود المحل مرة أخرى/); assert.ok(page.includes(`dalleni://q/${pt.code}`)); assert.doesNotMatch(page, /رمز المحل/);
+  assert.doesNotMatch(await (await fetch(`${base}/q/${pt.code}/poster`)).text(), /رمز المحل|class="c"/);
+  const o = await call('POST', '/api/auth/otp', { phone: '0555060606' });
+  const v = await call('POST', '/api/auth/verify', { phone: '0555060606', code: o.j.devCode });
+  const bind = async (p) => { const r = await fetch(base + '/api/link/bind', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${v.j.token}` }, body: JSON.stringify({ path: p }) }); return { s: r.status, j: await r.json() }; };
+  const ok = await bind(`/q/${pt.code}`);
+  assert.equal(ok.s, 200); assert.match(ok.j.message, /محل البحر/);
+  assert.equal(Object.values(d.users).find((u) => u.phone === '966555060606').refPartnerId, pt.id);
+  assert.equal((await bind('/q/ZZZZZZ')).s, 409);
+});
+
+test('دخول Google: لا يُفعَّل الأصلي قبل إعداده', async () => {
+  const p = (await call('GET', '/api/auth/providers')).j; assert.equal(p.googleNative, false);
+});

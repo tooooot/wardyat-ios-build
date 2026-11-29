@@ -21,6 +21,12 @@ class Native {
   static Future<Map<String, String>?> Function() pickContactFn = n.nativePickContact;
   /// دخول Apple الأصلي داخل التطبيق (iOS): null = غير متاح فيُستعمل المتصفح
   static Future<Map<String, String>?> Function(String nonce) appleFn = n.nativeAppleSignIn;
+  /// دخول Google الأصلي (أندرويد): null = غير متاح، {'cancelled':'1'} = ألغى، وإلا {id_token}
+  static Future<Map<String, String>?> Function(String clientId, String nonce) googleFn = n.nativeGoogleSignIn;
+  /// هل تتوفر نافذة دخول داخل التطبيق (iOS)
+  static Future<bool> Function() canSheetFn = n.nativeCanSheet;
+  /// null = تعذّرت (يُستعمل المتصفح)، true = اكتملت، false = أغلقها المستخدم
+  static Future<bool?> Function(String url) sheetFn = n.nativeWebAuth;
 
   /// إشعار محلي بصوت واهتزاز في شريط الإشعارات (والتطبيق مفتوح)
   static Future<void> notify(String title, String body) async {

@@ -6,10 +6,12 @@ import '../main.dart' show session;
 import 'login.dart';
 import 'net/setup.dart';
 
-/// رابط شخصي وصل من واتساب وفتح التطبيق (/i/ دعوة فني، /j/ مرشَّح): يُحفظ، وبعد الدخول يُربط الحساب به مباشرة بلا أي رمز.
+/// رابط فتح التطبيق: دعوة واتساب (/l/ /i/ /j/) أو باركود محل (/q/): يُحفظ، وبعد الدخول يُربط الحساب به مباشرة بلا أي رمز.
 class LinkBinder {
   static const _key = 'pending_link';
-  static final _re = RegExp(r'^/([ijl])/([a-f0-9]{32})$');
+  static final _re = RegExp(r'^(/[ijl]/[a-f0-9]{32}|/q/[A-Za-z0-9]{4,8})$');
+  /// باركود محل: لا يفرض دخولاً (التصفح مفتوح)، ويُربط عند أول دخول
+  static bool get _shopQr => _pending?.startsWith('/q/') ?? false;
   static String? _pending;
   static bool _asked = false;
 
@@ -28,7 +30,7 @@ class LinkBinder {
     if (v != null) { try { await p?.setString(_key, v); } catch (_) {} }
     v ??= p?.getString(_key);
     _pending = valid(v) ? v : null;
-    invited = _pending != null;
+    invited = _pending != null && !_shopQr;
   }
 
   static Future<void> _clear() async {
@@ -44,7 +46,7 @@ class LinkBinder {
       final j = await Api.post('/api/link/bind', {'path': p});
       await _clear();
       await session.refresh();
-      session.openPartner();
+      if (!p.startsWith('/q/')) session.openPartner();
       if (j['setup'] != null) {
         setup = Map<String, dynamic>.from(j['setup']);
         return '';
@@ -52,7 +54,7 @@ class LinkBinder {
       return (j['message'] ?? 'تم ربط حسابك').toString();
     } on ApiError catch (e) {
       await _clear();   // رابط غير صالح أو مستخدم: لا نكرره
-      return p.startsWith('/l/') ? e.message : null;   // دعوة الواتساب: يعرف سبب التعذّر
+      return p.startsWith('/l/') || p.startsWith('/q/') ? e.message : null;   // دعوة الواتساب: يعرف سبب التعذّر
     } catch (_) {
       return null;      // شبكة: نبقيه ونعيد المحاولة لاحقاً
     }
@@ -78,6 +80,7 @@ class LinkBinder {
   static Future<void> tick(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) async {
     if (!has || session.loading || session.offline) return;
     if (!session.loggedIn) {
+      if (_shopQr) return;
       final n = nav.currentState;
       if (_asked || n == null) return;
       _asked = true;

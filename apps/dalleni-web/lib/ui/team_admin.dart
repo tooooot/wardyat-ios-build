@@ -13,7 +13,9 @@ String staffRoleName(String? r) => r == 'owner' ? 'المالك' : kStaffRoles.w
 
 /// اختيار الدور (وأحياء مشرف المناطق) داخل ورقة سفلية: يُستعمل للإضافة وللتغيير
 class _RolePicker extends StatelessWidget {
-  const _RolePicker({required this.role, required this.districts, required this.all, required this.onRole, required this.onDistrict});
+  const _RolePicker({required this.role, required this.districts, required this.all, required this.onRole, required this.onDistrict, this.allowArea = true});
+  /// الإضافة لا تعيّن مشرف منطقة (يُدعى من «المشرفون والمحلات»)؛ تغيير أحياء مشرف قائم يبقى
+  final bool allowArea;
   final String role;
   final Set<String> districts;
   final List<Map<String, dynamic>> all;
@@ -22,7 +24,7 @@ class _RolePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final r in kStaffRoles)
+        for (final r in kStaffRoles.where((x) => allowArea || x.$1 != 'area'))
           Card(
             key: Key('role_${r.$1}'),
             color: role == r.$1 ? const Color(0xFFE3E8F3) : null,
@@ -97,7 +99,7 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
   }
 
   /// ورقة الدور: تُعيد (دور، أحياء) أو null. ترفض حفظ مشرف مناطق بلا أحياء.
-  Future<(String, List<String>)?> _roleSheet({required String title, required String initialRole, required Set<String> initialDistricts, String save = 'احفظ', List<Widget> top = const [], Key? sheetKey}) {
+  Future<(String, List<String>)?> _roleSheet({required String title, required String initialRole, required Set<String> initialDistricts, String save = 'احفظ', List<Widget> top = const [], Key? sheetKey, bool allowArea = true}) {
     var role = initialRole;
     final ds = {...initialDistricts};
     return showModalBottomSheet<(String, List<String>)>(
@@ -110,7 +112,7 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
           child: AutoSheet(sheetKey: sheetKey ?? const Key('role_sheet'), maxFraction: .92, children: [
             Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
             ...top,
-            _RolePicker(role: role, districts: ds, all: districts, onRole: (r) => set(() => role = r), onDistrict: (d) => set(() => ds.contains(d) ? ds.remove(d) : ds.add(d))),
+            _RolePicker(allowArea: allowArea, role: role, districts: ds, all: districts, onRole: (r) => set(() => role = r), onDistrict: (d) => set(() => ds.contains(d) ? ds.remove(d) : ds.add(d))),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: OutlinedButton(key: const Key('role_cancel'), onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء'))),
@@ -132,7 +134,8 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
     if (!mounted) return;
     final r = await _roleSheet(
       title: 'إضافة موظف',
-      initialRole: 'area',
+      initialRole: 'marketer',
+      allowArea: false,
       initialDistricts: const {},
       save: 'أضف',
       sheetKey: const Key('add_sheet'),
@@ -159,7 +162,7 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
 
   Future<void> _change(Map<String, dynamic> x) async {
     final cur = ((x['districts'] ?? []) as List).cast<String>();
-    final r = await _roleSheet(title: 'دور ${x['name']}', initialRole: '${x['role']}', initialDistricts: cur.toSet());
+    final r = await _roleSheet(title: 'دور ${x['name']}', initialRole: '${x['role']}', initialDistricts: cur.toSet(), allowArea: x['role'] == 'area');
     if (r == null) return;
     final sameRole = r.$1 == x['role'];
     await _run(() async {

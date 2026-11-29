@@ -14,8 +14,9 @@ void routesAfterLogin({bool worker = false}) {
 }
 
 void main() {
-  tearDown(() { Native.appleFn = (_) async => null; });
+  tearDown(() { Native.appleFn = (_) async => null; Native.googleFn = (_, _) async => null; Native.canSheetFn = () async => false; Native.sheetFn = (_) async => null; });
   introTests();
+  inAppSignInTests();
   offlineTests();
   testWidgets('الدخول: زرّا Google وApple يظهران عند تفعيلهما، ودخول التجربة مخفي', (t) async {
     await setupApp(t);
@@ -281,6 +282,43 @@ void introTests() {
     await settle(t);
     expect(find.byKey(const Key('nav_home')), findsOneWidget);
     expect(server.where('POST', '/api/requests'), isEmpty);
+    await closeApp(t);
+  });
+}
+
+void inAppSignInTests() {
+  testWidgets('Google الأصلي (أندرويد): قائمة الحسابات ثم الرمز للخادم دون متصفح', (t) async {
+    await setupApp(t);
+    routesAfterLogin();
+    server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false, 'googleNative': true});
+    server.json('POST', '/api/auth/start', {'url': 'https://accounts.google.com/o?client_id=c1&nonce=n1&state=s1', 'handoff': 'h1'});
+    server.json('POST', '/auth/google/callback', {'ok': true});
+    server.json('GET', '/api/auth/poll', {'status': 'ok', 'token': 'tok-n'});
+    Native.googleFn = (id, nonce) async => id == 'c1' && nonce == 'n1' ? {'id_token': 'jwt-1'} : null;
+    await openLogin(t);
+    await t.tap(text('المتابعة بحساب Google'));
+    await settle(t, 12);
+    expect(server.where('POST', '/auth/google/callback').single.$3, {'state': 's1', 'id_token': 'jwt-1'});
+    expect(session.loggedIn, true);
+    expect(launched, isEmpty);
+    await closeApp(t);
+  });
+
+  testWidgets('آيفون: النافذة داخل التطبيق، وإغلاقها لا يتركه منتظراً', (t) async {
+    await setupApp(t);
+    server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
+    server.json('POST', '/api/auth/start', {'url': 'https://accounts.google.com/o?x=1', 'handoff': 'h2'});
+    server.json('GET', '/api/auth/poll', {'status': 'pending'});
+    Native.canSheetFn = () async => true;
+    final opened = <String>[];
+    Native.sheetFn = (u) async { opened.add(u); return false; };
+    await openLogin(t);
+    await t.tap(text('المتابعة بحساب Google'));
+    await settle(t, 12);
+    expect(opened.single, startsWith('https://accounts.google.com'));
+    expect(server.where('POST', '/api/auth/start').single.$3['sheet'], true);
+    expect(launched, isEmpty);
+    expect(text('أكمل الدخول في المتصفح'), findsNothing);
     await closeApp(t);
   });
 }

@@ -24,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   String? _err, _devCode;
   late String _role = Uri.base.queryParameters['role'] == 'worker' || (Uri.base.queryParameters['invite'] ?? '').isNotEmpty ? 'worker' : 'customer';
   List<String> _providers = [];
+  bool _googleNative = false;
   bool _devMode = false, _review = false, _waiting = false, _cancel = false, _showReview = false;
   int _taps = 0;
 
@@ -35,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     if (inv != null && inv.isNotEmpty) SharedPreferences.getInstance().then((p) => p.setString('pending_invite', inv)).catchError((_) => false);   // رابط دعوة المشرف يُحفظ ليصمد أمام الخروج إلى المتصفح للدخول
     _resume();
     Api.get('/api/auth/providers').then((j) {
-      if (mounted) setState(() { _providers = (j['providers'] as List).cast<String>(); _devMode = j['dev'] == true || j['review'] == true; _review = j['review'] == true && j['dev'] != true; });
+      if (mounted) setState(() { _googleNative = j['googleNative'] == true; _providers = (j['providers'] as List).cast<String>(); _devMode = j['dev'] == true || j['review'] == true; _review = j['review'] == true && j['dev'] != true; });
     }).catchError((_) {});
   }
 
@@ -71,7 +72,21 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   Future<void> _social(String provider) async {
     setState(() { _err = null; _waiting = true; _cancel = false; });
     try {
-      final j = await Api.post('/api/auth/start', {'provider': provider});
+      final sheet = await Native.canSheetFn();
+      final j = await Api.post('/api/auth/start', {'provider': provider, if (sheet) 'sheet': true});
+      if (provider == 'google' && _googleNative) {
+        // أندرويد: قائمة حسابات Google فوق التطبيق بلا متصفح
+        final q = Uri.tryParse(j['url'] as String)?.queryParameters ?? const {};
+        final nat = await Native.googleFn(q['client_id'] ?? '', q['nonce'] ?? '');
+        if (nat != null) {
+          if (nat['cancelled'] == '1') return;
+          await Api.post('/auth/google/callback', {'state': q['state'], 'id_token': nat['id_token']});
+          final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
+          if (r['status'] == 'ok') { await session.loginWithToken(r['token'], _role); return; }
+          if (mounted) setState(() => _err = 'لم يكتمل الدخول. حاول مرة أخرى.');
+          return;
+        }
+      }
       if (provider == 'apple') {
         // داخل تطبيق iOS: نافذة Apple الأصلية بلا متصفح؛ وإن لم تتوفر نكمل بالمسار القديم
         final nonce = Uri.tryParse(j['url'] as String)?.queryParameters['nonce'] ?? '';
@@ -95,7 +110,14 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         await prefs.setString('pending_h', j['handoff']);
         await prefs.setString('pending_role', _role);
       } catch (_) {}
-      await launchUrl(Uri.parse(j['url']), mode: LaunchMode.externalApplication, webOnlyWindowName: inCapacitor ? '_self' : '_blank');
+      final inApp = sheet ? await Native.sheetFn(j['url'] as String) : null;
+      if (inApp == false) {
+        // أغلق النافذة: لا نبقيه على «جارٍ الدخول»
+        final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
+        if (r['status'] == 'ok') await session.loginWithToken(r['token'], _role);
+        return;
+      }
+      if (inApp == null) await launchUrl(Uri.parse(j['url']), mode: LaunchMode.externalApplication, webOnlyWindowName: inCapacitor ? '_self' : '_blank');
       for (var i = 0; i < 150 && !_cancel; i++) {
         await Future.delayed(const Duration(seconds: 2));
         final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
@@ -151,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   child: Center(child: ClipRRect(borderRadius: BorderRadius.circular(22), child: Image.asset('assets/brand/logo.png', key: const Key('brand_logo'), width: 84, height: 84, semanticLabel: 'معلم'))),
                 ),
                 const SizedBox(height: 14),
-                Text(LinkBinder.has ? 'ادخل لتفعيل دعوتك' : 'سجّل دخولك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text(LinkBinder.invited && LinkBinder.has ? 'ادخل لتفعيل دعوتك' : 'سجّل دخولك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 22),
                 if (_waiting) ...[
                   const Center(child: SizedBox(width: 44, height: 44, child: CircularProgressIndicator(strokeWidth: 4))),

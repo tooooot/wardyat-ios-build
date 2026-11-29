@@ -93,6 +93,45 @@ Future<Map<String, String>?> nativeAppleSignIn(String nonce) async {
   }
 }
 
+Future<Map<String, String>?> nativeGoogleSignIn(String clientId, String nonce) async {
+  try {
+    await _ensureBridge();
+    final r = _n?.callMethodVarArgs<JSAny?>('googleSignIn'.toJS, [clientId.toJS, nonce.toJS]);
+    if (r == null) return null;
+    final o = await (r as JSPromise<JSAny?>).toDart;
+    if (o == null) return null;
+    final ob = o as JSObject;
+    if (ob['cancelled'].isA<JSBoolean>()) return {'cancelled': '1'};
+    final t = ob['id_token'];
+    return t.isA<JSString>() ? {'id_token': (t as JSString).toDart} : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<bool> nativeCanSheet() async {
+  try {
+    await _ensureBridge();
+    final r = _n?.callMethodVarArgs<JSAny?>('canSheet'.toJS, []);
+    return r.isA<JSBoolean>() && (r as JSBoolean).toDart;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<bool?> nativeWebAuth(String url) async {
+  try {
+    final r = _n?.callMethodVarArgs<JSAny?>('webAuth'.toJS, [url.toJS]);
+    if (r == null) return null;
+    final o = await (r as JSPromise<JSAny?>).toDart;
+    if (o == null) return null;
+    final v = (o as JSObject)['done'];
+    return v.isA<JSBoolean>() ? (v as JSBoolean).toDart : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<bool> nativeNotify(String title, String body) => _call('notify', [title.toJS, body.toJS]);
 
 /// رقم الأيقونة للتطبيق المثبّت من المتصفح (PWA) حيث يدعمه؛ يُتجاهل بصمت حيث لا يُدعم

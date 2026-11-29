@@ -356,11 +356,11 @@ const qr = require('./qr');
 const mediation = require('./mediation');
 // صفحة الهبوط بعد مسح باركود المحل: تعدّ المسح، وتعرض رمز المحل ليكتبه العميل عند أول طلب
 function qrLanding({ name, code, play, appstore }) {
-  const pl = play ? play + (play.includes('?') ? '&' : '?') + 'referrer=' + encodeURIComponent('shop=' + code) : '';
+  const pl = play;
   const btn = (href, label) => href ? `<a class="btn" href="${esc(href)}">${esc(label)}</a>` : '';
   return shell('معلم — دليل ثقة للصيانة', `<meta name="robots" content="noindex"><style>main{text-align:center}</style><h1>أهلاً بك في معلم</h1><p>جاءك الرابط من <b>${esc(name)}</b>. فنيون موثّقو الهوية قريبون منك، بأسعار واضحة قبل التنفيذ.</p>
 <div class="card"><b>حمّل التطبيق</b>${btn(pl, 'Google Play')}${btn(appstore, 'App Store')}</div>
-<div class="card"><b>رمز المحل</b><p class="muted">اكتبه في التطبيق عند أول طلب ليُنسب إلى ${esc(name)}:</p><p style="font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;margin:8px 0">${esc(code)}</p></div>`);
+<div class="card"><b>بعد التنزيل</b><p class="muted">امسح باركود المحل مرة أخرى، فيفتح التطبيق ويُحسب طلبك لـ${esc(name)}.</p><a class="btn" href="dalleni://q/${esc(code)}">عندي التطبيق: افتحه</a></div>`);
 }
 // ملصق للطباعة (A4): باركود المحل ورمزه
 function qrPoster({ name, code, link }) {
@@ -370,7 +370,7 @@ function qrPoster({ name, code, link }) {
 img.l{width:110px;border-radius:24px}h1{font-size:40px;margin:6px 0 0;width:100%}.n{font-size:34px;font-weight:800;color:#ffd13c;width:100%;line-height:1.4}p{font-size:22px;margin:0;width:100%}.q{background:#fff;border-radius:28px;padding:18px;display:flex;justify-content:center;margin:14px 0}.c{font-size:42px;font-weight:800;letter-spacing:8px;color:#ffd13c;width:100%}
 .s{font-size:18px;opacity:.85}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.np{display:none}}</style></head><body><div class="pg">
 <img class="l" src="/logo.png" alt=""><h1>فني موثّق قريب منك</h1><div class="n">${esc(name)}</div><p>امسح الباركود وحمّل تطبيق <b>معلم</b></p>
-<div class="q">${qr.svg(link, { size: 360 })}</div><p class="s">أو اكتب رمز المحل عند أول طلب</p><div class="c">${esc(code)}</div>
+<div class="q">${qr.svg(link, { size: 360 })}</div><p class="s">بعد التنزيل امسحه مرة أخرى</p>
 <p class="np"><button onclick="print()" style="padding:12px 28px;font:inherit;font-weight:800;border:0;border-radius:12px;background:#ffd13c;color:#233d7b;margin-top:20px">طباعة</button></p></div></body></html>`;
 }
 
