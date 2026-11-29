@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'staff_home.dart' show staffNavBar;
 import '../api.dart';
 import '../main.dart';
 import 'ext.dart';
@@ -399,7 +400,7 @@ class WorkerNavBar extends StatelessWidget {
 
 /// شريط الدور الحالي لصفحة تُفتح فوق الهيكل (حسابي، المحادثة): يعيد المستخدم إلى تبويبه. الإدارة بلا شريط هنا (أدواتها تُفتح من «المزيد»).
 Widget? roleNavBar(BuildContext context, {int customerIndex = 0, int workerIndex = 0, bool customerNeutral = false}) {
-  if (session.staffMode && session.isStaff) return null;
+  if (session.staffMode && session.isStaff) return staffNavBar(context);
   void home() => Navigator.of(context).popUntil((x) => x.isFirst);
   if (session.workerMode) return WorkerNavBar(index: workerIndex, onTap: (v) { workerTab.value = v; home(); });
   return CustomerNavBar(index: customerIndex, neutral: customerNeutral, onTap: (v) { customerTab.value = v; home(); });

@@ -60,3 +60,8 @@ test('المدير يرى في الجرس من تأخر يومين ومن ارت
   assert.equal(notices.forUser({ id: 'other' }).items.length, 0);
   assert.ok(boss);
 });
+
+test('بلا مسوّق لا تظهر للمدير بطاقات النشر والمرشحين المتأخرين', async () => {
+  const keys = async () => (await admin('GET', '/api/admin/actions')).j.cards.map((c) => c.key);
+  for (const k of ['post', 'postlate', 'weekvideos', 'stale', 'nominees', 'progress']) assert.ok(!(await keys()).includes(k), k);
+});

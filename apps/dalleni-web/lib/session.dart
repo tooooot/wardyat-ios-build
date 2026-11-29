@@ -11,6 +11,8 @@ class Session extends ChangeNotifier {
   bool workerMode = false;
   bool staffMode = false;
   bool get isStaff => user?['staff'] != null;
+  /// المدير يبدأ بلوحته ولو كان له ملف فني
+  bool get isOwner => user?['staff']?['role'] == 'owner';
   /// دوري في الشبكة: محل و/أو مؤسسة و/أو مشرف
   Map<String, dynamic>? net;
   bool preferCustomer = false;
@@ -73,7 +75,7 @@ class Session extends ChangeNotifier {
       for (var i = 0; i < 3 && !loggedIn && !offline; i++) {
         try {
           await refresh();
-          workerMode = Uri.base.queryParameters['role'] == 'worker' || (user?['role'] == 'worker' && worker != null && Uri.base.queryParameters['role'] != 'customer');
+          workerMode = Uri.base.queryParameters['role'] == 'worker' || (!isOwner && user?['role'] == 'worker' && worker != null && Uri.base.queryParameters['role'] != 'customer');
           if (isStaff && !workerMode) staffMode = true;              // الموظف يفتح لوحته مباشرة لا شاشة العميل
           if (tryLabel != null) { staffMode = isStaff; workerMode = !isStaff && user?['role'] == 'worker' && worker != null; }
         } on ApiError catch (e) {
@@ -104,7 +106,7 @@ class Session extends ChangeNotifier {
     await Api.saveToken(token);
     if (role == 'worker') await Api.post('/api/me/role', {'role': 'worker'});
     await refresh();
-    workerMode = role == 'worker' || (user?['role'] == 'worker' && worker != null);   // فني عاد للدخول بلا اختيار دور: يُفتح كفني
+    workerMode = role == 'worker' || (!isOwner && user?['role'] == 'worker' && worker != null);   // فني عاد للدخول بلا اختيار دور: يُفتح كفني
     staffMode = isStaff && !workerMode;
     notifyListeners();
   }

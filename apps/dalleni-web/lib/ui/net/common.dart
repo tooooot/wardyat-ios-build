@@ -153,3 +153,6 @@ class PersonCard extends StatelessWidget {
         ]),
       );
 }
+
+/// عدد المحلات بصيغته العربية
+String shopsAr(num n) => n == 1 ? 'محل واحد' : n == 2 ? 'محلان' : n >= 3 && n <= 10 ? '$n محلات' : '$n محلاً';

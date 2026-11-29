@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../ext.dart';
 import 'common.dart';
+import 'add_supervisor.dart';
+import '../staff_home.dart' show staffNavBar;
+import '../../main.dart' show session;
 
 const _status = {'new': 'لم تُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط ✓'};
 
@@ -36,8 +39,9 @@ class _AreasBannerState extends State<AreasBanner> {
     final best = d['best'] == null ? null : Map<String, dynamic>.from(d['best'] as Map);
     void open(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => load());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Progress(title: 'أحياء مقفلة', done: (d['closed'] ?? 0) as int, total: d['total'] as int, hint: best == null ? '' : '${best['name']} فيه ${best['reachable']} محلاً بلا مشرف'),
+      Progress(title: 'أحياء مقفلة', done: (d['closed'] ?? 0) as int, total: d['total'] as int, hint: best == null ? '' : '${best['name']} فيه ${shopsAr(best['reachable'] as num)} بلا مشرف'),
       if (best != null) TaskCard(key: const Key('areas_best'), icon: Icons.map_outlined, title: 'عيّن مشرف ${best['name']}', sub: 'اختر من أكبر محلاته وأرسل الدعوة', onTap: () => open(AreaScreen(id: '${best['id']}'))),
+      if (session.isOwner) InfoRow(key: const Key('areas_add_self'), icon: Icons.person_add_alt_1, title: 'أضيف مشرفاً بنفسي', sub: 'باسمه وجواله، وتختار حيّه', onTap: () => open(const AddSupervisorScreen())),
       InfoRow(key: const Key('areas_all'), icon: Icons.grid_view_outlined, title: 'كل المناطق', onTap: () => open(const AreasScreen())),
       const SizedBox(height: 10),
     ]);
@@ -74,6 +78,7 @@ class _AreasState extends State<AreasScreen> {
     final d = data;
     return Scaffold(
       appBar: AppBar(title: const Text('المناطق')),
+      bottomNavigationBar: staffNavBar(context),
       body: d == null
           ? Center(child: err == null ? const CircularProgressIndicator() : Text(err!))
           : RefreshIndicator(
@@ -89,7 +94,7 @@ class _AreasState extends State<AreasScreen> {
                         ? '${r['closed'] == true ? 'مقفل ✓' : 'لم يُقفل'} · المشرف: ${r['supervisor']}'
                         : (r['invited'] as num) > 0
                             ? 'دعوة تنتظر القبول'
-                            : (r['reachable'] as num) > 0 ? '${r['reachable']} محلاً بجوال · بلا مشرف' : 'لا محلات محفوظة بجوال',
+                            : (r['reachable'] as num) > 0 ? '${shopsAr(r['reachable'] as num)} بجوال · بلا مشرف' : 'لا محلات محفوظة بجوال',
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AreaScreen(id: '${r['id']}'))).then((_) => load()),
                   ),
               ]),
@@ -184,6 +189,7 @@ class _AreaState extends State<AreaScreen> {
     final sup = d?['type'] == 'supervisor';
     return Scaffold(
       appBar: AppBar(title: Text(d == null ? 'الحي' : '${d['district']['name']}')),
+      bottomNavigationBar: staffNavBar(context),
       body: d == null
           ? Center(child: err == null ? const CircularProgressIndicator() : Text(err!))
           : RefreshIndicator(
@@ -191,6 +197,8 @@ class _AreaState extends State<AreaScreen> {
               child: ListView(key: const Key('area_screen'), padding: const EdgeInsets.all(14), children: [
                 Text(sup ? 'أكبر المحلات أولاً. اختر واحداً مشرفاً.' : 'محلات حيّك، الأكبر أولاً.', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 if (d['supervisor'] != null) Text('للحي مشرف: ${d['supervisor']}', style: const TextStyle(color: muted)),
+                const SizedBox(height: 6),
+                if (session.isOwner) OutlinedButton.icon(key: const Key('area_add_self'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddSupervisorScreen(district: {'id': widget.id, 'name': d['district']['name'], 'reachable': list.where((s) => s['phone'] != null).length}))).then((_) => load()), icon: const Icon(Icons.person_add_alt_1), label: const Text('أضيف مشرفاً باسمه وجواله')),
                 const SizedBox(height: 6),
                 if (list.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا محلات محفوظة في هذا الحي. أضف محلاً من جهات اتصالك.', textAlign: TextAlign.center))),
                 for (final s in list) _row(s, identical(s, next)),

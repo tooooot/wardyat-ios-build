@@ -6,6 +6,7 @@ import 'add_people.dart';
 import 'areas.dart';
 import 'add_supervisor.dart';
 import 'common.dart';
+import '../staff_home.dart' show staffNavBar;
 
 class NetworkAdminScreen extends StatefulWidget {
   const NetworkAdminScreen({super.key});
@@ -54,6 +55,7 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
     int linked(String t) => items.where((i) => i['type'] == t && i['status'] == 'linked').length;
     return Scaffold(
       appBar: AppBar(title: const Text('المشرفون والمحلات')),
+      bottomNavigationBar: staffNavBar(context),
       body: d == null
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(

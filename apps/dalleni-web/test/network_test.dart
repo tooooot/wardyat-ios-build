@@ -414,4 +414,24 @@ void main() {
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/admin/supervisors/abc/settle'), hasLength(1));
   });
+
+  testWidgets('المدير: «أضيف مشرفاً بنفسي» من «اليوم» ومن صفحة الحي بحيّه جاهزاً', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/areas', {'total': 22, 'covered': 0, 'closed': 0, 'best': {'id': 'd1', 'name': 'الصفا', 'reachable': 10}, 'items': []});
+    server.json('GET', '/api/admin/areas/d1', {'district': {'id': 'd1', 'name': 'المنتزهات'}, 'type': 'supervisor', 'supervisor': null, 'items': []});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: AreasBanner()))));
+    await t.pumpAndSettle();
+    expect(find.textContaining('10 محلات'), findsOneWidget);
+    await t.tap(find.byKey(const Key('areas_add_self')));
+    await t.pumpAndSettle();
+    expect(find.byType(AddSupervisorScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);                 // الشريط السفلي يبقى
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(const MaterialApp(home: AreaScreen(id: 'd1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('area_add_self')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('المنتزهات · محل'), findsNothing);
+    expect(find.textContaining('المنتزهات'), findsWidgets);
+  });
 }

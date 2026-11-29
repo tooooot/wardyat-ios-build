@@ -5,16 +5,19 @@ import '../../main.dart' show navy;
 import '../../native.dart';
 import '../ext.dart';
 import 'common.dart';
+import '../staff_home.dart' show staffNavBar;
 
 class AddSupervisorScreen extends StatefulWidget {
-  const AddSupervisorScreen({super.key});
+  const AddSupervisorScreen({super.key, this.district});
+  /// الحي معروف حين تُفتح من صفحته
+  final Map<String, dynamic>? district;
   @override
   State<AddSupervisorScreen> createState() => _AddSupervisorState();
 }
 
 class _AddSupervisorState extends State<AddSupervisorScreen> {
   final name = TextEditingController(), phone = TextEditingController();
-  Map<String, dynamic>? district;
+  late Map<String, dynamic>? district = widget.district;
   bool busy = false;
 
   bool get ready => name.text.trim().isNotEmpty && phone.text.trim().length >= 9 && district != null && !busy;
@@ -51,6 +54,7 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('تعيين مشرف')),
+        bottomNavigationBar: staffNavBar(context),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           const Text('من المشرف؟', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
@@ -64,7 +68,7 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
             key: const Key('sup_district_card'),
             icon: Icons.location_on,
             title: 'الحي',
-            sub: district == null ? 'لم يُختر' : '${district!['name']} · ${district!['reachable']} محلاً بجوال',
+            sub: district == null ? 'لم يُختر' : '${district!['name']} · ${shopsAr(district!['reachable'] as num)} بجوال',
             action: district == null ? 'اختر' : 'تغيير',
             actionKey: const Key('sup_pick'),
             onAction: _pick,
@@ -131,7 +135,7 @@ class _DistrictPickerState extends State<DistrictPicker> {
                   title: '${r['name']}',
                   sub: r['supervisor'] != null
                       ? 'المشرف: ${r['supervisor']}'
-                      : [if ((r['invited'] as num? ?? 0) > 0) 'دعوة تنتظر القبول', '${r['reachable']} محلاً بجوال'].join(' · '),
+                      : [if ((r['invited'] as num? ?? 0) > 0) 'دعوة تنتظر القبول', '${shopsAr(r['reachable'] as num)} بجوال'].join(' · '),
                   trailing: const Icon(Icons.chevron_left, color: navy),
                   onTap: () => Navigator.pop(context, r),
                 ),

@@ -126,8 +126,30 @@ class StaffHome extends StatefulWidget {
   State<StaffHome> createState() => _StaffHomeState();
 }
 
+/// تبويب الإدارة المختار، تشاركه الشاشات المفتوحة فوق اللوحة
+final ValueNotifier<int> staffTab = ValueNotifier<int>(0);
+
+/// شريط الإدارة نفسه لشاشة تُفتح فوق اللوحة. null لغير الإدارة
+Widget? staffNavBar(BuildContext context) {
+  if (!session.staffMode || !session.isStaff) return null;
+  final tabs = _tabsByRole[canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}')] ?? const ['alerts'];
+  return NavigationBar(
+    selectedIndex: staffTab.value.clamp(0, tabs.length),
+    indicatorColor: Theme.of(context).colorScheme.secondary,
+    onDestinationSelected: (i) {
+      Navigator.of(context).popUntil((x) => x.isFirst);
+      staffTab.value = i;
+    },
+    destinations: [
+      for (final t in tabs) NavigationDestination(icon: Icon(_meta[t]!.$2), label: _meta[t]!.$1),
+      const NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'المزيد'),
+    ],
+  );
+}
+
 class _StaffHomeState extends State<StaffHome> {
   int _i = 0;
+  void _fromBar() { if (mounted) setState(() => _i = staffTab.value); }
   Map<String, dynamic> _o = {};
   int _act = 0;
   String _seg = 'workers';
@@ -140,6 +162,8 @@ class _StaffHomeState extends State<StaffHome> {
   @override
   void initState() {
     super.initState();
+    staffTab.value = 0;
+    staffTab.addListener(_fromBar);
     _poll();
     _prefetch();
     _t = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
@@ -159,6 +183,7 @@ class _StaffHomeState extends State<StaffHome> {
 
   @override
   void dispose() {
+    staffTab.removeListener(_fromBar);
     _t?.cancel();
     _rt?.cancel();
     super.dispose();
@@ -249,7 +274,7 @@ class _StaffHomeState extends State<StaffHome> {
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _i,
-        onDestinationSelected: (i) => setState(() => _i = i),
+        onDestinationSelected: (i) { staffTab.value = i; setState(() => _i = i); },
         indicatorColor: cs.secondary,
         destinations: [
           for (final t in tabs) NavigationDestination(icon: _badge(t, Icon(_meta[t]!.$2)), label: _meta[t]!.$1),

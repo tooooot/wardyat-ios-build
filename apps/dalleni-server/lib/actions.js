@@ -16,6 +16,7 @@ function compute(admin, { inScope, userInScope }) {
   const cards = [];
   const card = (key, icon, title, n, go, sev, tops = []) => { if (n > 0) cards.push({ key, icon, title, count: n, go, sev, tops: tops.slice(0, 3) }); };
   const reqOk = (a) => owner || (a.requestId && inScope(admin, d.requests[a.requestId]));
+  const hasMarketer = Object.values(d.staff || {}).some((x) => x.role === 'marketer' && !x.test);   // بلا مسوّق لا يُلام أحد على منشور
 
   if (owner || role === 'area') {
     const al = alerts.compute({ ignoreSnooze: true }).filter((a) => (a.requestId || owner) && (!a.requestId || reqOk(a)));
@@ -28,7 +29,7 @@ function compute(admin, { inScope, userInScope }) {
     const tk = Object.values(tickets.all()).filter((t) => t.status === 'open_admin' && (owner || inScope(admin, d.requests[t.requestId])));
     card('tickets', 'flag', 'بلاغات تنتظر قرارك', tk.length, 'tickets', 'warn', tk.map((t) => t.text || 'بلاغ'));
   }
-  if (owner || role === 'marketer') {   // تقدّم المرشَّحين تلقائياً (دخل بالرابط، أتمّ الدورة): يزول حين يتصرف صاحب الترشيح
+  if ((owner && hasMarketer) || role === 'marketer') {   // تقدّم المرشَّحين تلقائياً (دخل بالرابط، أتمّ الدورة): يزول حين يتصرف صاحب الترشيح
     const mine = Object.values(journeys.contacts()).filter((c) => c.news && (owner || role === 'marketer' || (c.by && c.by.role === role && c.by.name === (admin.name || ''))));
     card('progress', 'trending_up', 'مرشحون تقدّموا ويحتاجون خطوتك', mine.length, 'journeys', 'warn', mine.map((c) => `${c.name}: ${c.news.text}`));
   }
@@ -56,14 +57,14 @@ function compute(admin, { inScope, userInScope }) {
     const cv = Object.values(d.convos || {}).filter((c) => c.needsHuman);
     card('convos', 'support_agent', 'محادثات تحتاج تدخلاً', cv.length, 'convos', 'warn', cv.map((c) => c.name || c.phone));
     const stale = Object.values(journeys.contacts()).map((c) => journeys.view(c)).filter((c) => !c.done && c.current && c.current.kind !== 'confirm' && !(c.current.kind === 'nominate' && c.nominated) && Date.now() - Math.max(c.createdAt || 0, ((c.history || []).slice(-1)[0] || {}).at || 0) > 2 * 86400e3);
-    card('stale', 'hourglass_bottom', 'مرشحون تأخرت متابعتهم (تصرّف بدل المسوّق)', stale.length, 'journeys', 'warn', stale.map((c) => c.name));
+    if (hasMarketer) card('stale', 'hourglass_bottom', 'مرشحون تأخرت متابعتهم (تصرّف بدل المسوّق)', stale.length, 'journeys', 'warn', stale.map((c) => c.name));
     const nom = Object.values(journeys.contacts()).filter((c) => c.nominated && !c.nominated.approvedAt);
-    card('nominees', 'how_to_reg', 'مرشحون ينتظرون اعتمادك', nom.length, 'journeys', 'warn', nom.map((c) => c.name));
+    if (hasMarketer) card('nominees', 'how_to_reg', 'مرشحون ينتظرون اعتمادك', nom.length, 'journeys', 'warn', nom.map((c) => c.name));
     const mk = marketing.view({ adsDir: process.env.ADS_DIR || '/ads-in', baseUrl: cfg.baseUrl });
-    if (!mk.started) { if (mk.items.some((i) => i.ready)) card('post', 'campaign', 'خطة المحتوى جاهزة: ابدأها', 1, 'posts', 'info', ['اليوم الأول: تجنيد الفنيين']); }
+    if (!hasMarketer) { /* لا مسوّق: لا بطاقات نشر */ } else if (!mk.started) { if (mk.items.some((i) => i.ready)) card('post', 'campaign', 'خطة المحتوى جاهزة: ابدأها', 1, 'posts', 'info', ['اليوم الأول: تجنيد الفنيين']); }
     else card('post', 'campaign', 'منشورات تنتظر نشرك', mk.pending, 'posts', 'warn', mk.tops);
-    if (mk.started && mk.ahead <= 2) card('weekvideos', 'movie', 'ولّد فيديوهات الأسبوع القادم', 1, 'posts', 'warn', [mk.ahead ? `مواد الخطة تنتهي بعد ${mk.ahead} يوم` : 'مواد الخطة انتهت']);
-    if (mk.started) card('postlate', 'alarm', 'المسوّق لم ينشر', mk.late, 'posts', 'critical', mk.lateTops);
+    if (hasMarketer && mk.started && mk.ahead <= 2) card('weekvideos', 'movie', 'ولّد فيديوهات الأسبوع القادم', 1, 'posts', 'warn', [mk.ahead ? `مواد الخطة تنتهي بعد ${mk.ahead} يوم` : 'مواد الخطة انتهت']);
+    if (hasMarketer && mk.started) card('postlate', 'alarm', 'المسوّق لم ينشر', mk.late, 'posts', 'critical', mk.lateTops);
     const sys = al.filter((a) => a.kind === 'system');
     card('system', 'dns', 'تنبيه نظام', sys.length, 'alerts', 'critical', sys.map((a) => a.title));
   }
