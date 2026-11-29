@@ -1124,7 +1124,7 @@ void moreByRoleTests() {
       expect(text('تسجيل الخروج'), findsOneWidget, reason: role);
       await openTools(t);
       expect(await hasTool(t, 'غرفة التوسع'), sees, reason: role);
-      expect(await hasTool(t, 'الفيديوهات والمنشورات'), sees, reason: role);   // مشرف المنطقة لا يرى ما ليس من عمله
+      expect(await hasTool(t, 'الفيديوهات والمنشورات'), false, reason: role);   // بلا مسوّق في الفريق لا تظهر لأحد
       expect(await hasTool(t, 'الوساطة والنزاعات'), false, reason: role);
       expect(await hasTool(t, 'العملاء حسب المنطقة'), true, reason: role);
       expect(await hasTool(t, 'الفريق والأدوار'), role == 'owner', reason: role);
