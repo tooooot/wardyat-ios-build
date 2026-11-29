@@ -109,6 +109,20 @@ Future<Map<String, String>?> nativeGoogleSignIn(String clientId, String nonce) a
   }
 }
 
+Future<Map<String, String>?> nativeAppInfo() async {
+  try {
+    await _ensureBridge();
+    final r = _n?.callMethodVarArgs<JSAny?>('appInfo'.toJS, []);
+    if (r == null) return null;
+    final o = await (r as JSPromise<JSAny?>).toDart;
+    if (o == null) return null;
+    String s(String k) { final v = (o as JSObject)[k]; return v.isA<JSString>() ? (v as JSString).toDart : ''; }
+    return {'id': s('id'), 'version': s('version')};
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<bool> nativeCanSheet() async {
   try {
     await _ensureBridge();

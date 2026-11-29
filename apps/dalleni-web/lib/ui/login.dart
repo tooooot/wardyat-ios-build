@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../main.dart';
 import '../native.dart';
+import '../screen_log.dart';
 import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart';
 import 'google_logo.dart';
 import 'link_bind.dart';
@@ -73,7 +74,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     setState(() { _err = null; _waiting = true; _cancel = false; });
     try {
       final sheet = await Native.canSheetFn();
-      final j = await Api.post('/api/auth/start', {'provider': provider, if (sheet) 'sheet': true});
+      final j = await Api.post('/api/auth/start', {'provider': provider, if (sheet) 'sheet': true, if (ScreenLog.active) 'pkg': ScreenLog.testPackage});
       if (provider == 'google' && _googleNative) {
         // أندرويد: قائمة حسابات Google فوق التطبيق بلا متصفح
         final q = Uri.tryParse(j['url'] as String)?.queryParameters ?? const {};

@@ -74,6 +74,10 @@ const joinHits = {};
 // الكفيل اختياري في المرحلة الأولى؛ REQUIRE_SPONSOR=1 يعيد اشتراطه لاحقاً
 const sponsorRequired = () => process.env.REQUIRE_SPONSOR === '1';
 const clientErrHits = {}; const clientErrs = [];
+// النسخة التجريبية وحدها ترسل ما يظهر على الشاشة، ليُقرأ عند ملاحظة المالك. الأرقام الطويلة والبريد تُحجب قبل الحفظ
+const TEST_PKG = 'net.wardyat.dalleni.test';
+const screenHits = {};
+const maskText = (x) => String(x).slice(0, 120).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '«بريد»').replace(/[0-9٠-٩][0-9٠-٩ ]{6,}/g, '«رقم»');
 
 store.load();
 const db = () => store.data();
@@ -339,6 +343,18 @@ async function api(req, res, url) {
   { const iq = p.match(/^\/api\/inv\/([a-f0-9]{32})$/);
     if (iq && m === 'GET') { const x = Object.values(investors.map()).find((i) => i.token === iq[1]); return x ? send(res, 200, investors.view(x)) : send(res, 404, { error: 'الرابط غير صالح' }); } }
   if (p === '/api/learn/done' && m === 'POST') return send(res, 200, journeys.completeCourse(body.token, body.course, body.answers));
+  if (p === '/api/screen-log' && m === 'POST') {
+    if (body.pkg !== TEST_PKG || !Array.isArray(body.texts)) return fail(res, 400, 'للنسخة التجريبية فقط');
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const hits = (screenHits[ip] = (screenHits[ip] || []).filter((t) => now() - t < 3600e3));
+    if (hits.length >= 600) return send(res, 200, { ok: true });
+    hits.push(now());
+    const u = authUser(req); const who = u && u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null;
+    const file = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, 'data', 'db.json')), 'screenlog.jsonl');
+    try { if (fs.statSync(file).size > 3e6) fs.renameSync(file, file + '.old'); } catch (_) {}
+    fs.appendFileSync(file, JSON.stringify({ at: now(), v: String(body.v || '').slice(0, 20), who: who ? who.role : u ? 'user' : 'guest', texts: body.texts.slice(0, 80).map(maskText) }) + '\n', { mode: 0o600 });
+    return send(res, 200, { ok: true });
+  }
   if (p === '/api/client-error' && m === 'POST') {
     // سجل أعطال التطبيق من أجهزة المستخدمين (لتشخيص ما لا نراه: اختفاء أزرار، فقدان سياق الرسم...). محدود لكل جهاز، ويُحفظ آخر 80 فقط
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -532,7 +548,7 @@ async function api(req, res, url) {
     const h = store.token();
     db().handoff = db().handoff || {};
     for (const [k, v] of Object.entries(db().handoff)) if (now() - v.at > 20 * 60 * 1000) delete db().handoff[k];
-    db().handoff[h] = { at: now(), done: false, ...(body.sheet === true ? { sheet: true } : {}) };   // sheet: نافذة دخول داخل التطبيق تُغلق نفسها
+    db().handoff[h] = { at: now(), done: false, ...(body.sheet === true ? { sheet: true } : {}), ...(body.pkg === TEST_PKG ? { pkg: TEST_PKG } : {}) };   // sheet: نافذة دخول داخل التطبيق تُغلق نفسها
     store.save();
     return send(res, 200, { url: oauth.authUrl(body.provider, h), handoff: h });
   }
@@ -2331,7 +2347,7 @@ async function webPages(req, res, url) {
       if (e.sheet) { res.writeHead(302, { location: 'dalleni://done', 'cache-control': 'no-store' }); return res.end(); }
       const ua = req.headers['user-agent'] || ''; const android = /Android/.test(ua); const ios = /iPhone|iPad/.test(ua);
       const web = `${cfg.baseUrl}/?h=${st.handoff}`;
-      const back = android ? `intent://done#Intent;scheme=dalleni;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(web)};end` : ios ? 'dalleni://done' : null;
+      const back = android ? `intent://done#Intent;scheme=dalleni;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(web)};end`.replace('package=net.wardyat.dalleni;', `package=${e.pkg || 'net.wardyat.dalleni'};`) : ios ? 'dalleni://done' : null;
       return html(res, 200, pages.shell('معلم', `<h1 class="ok">تم الدخول</h1><p>${back ? 'اضغط الزر للعودة إلى تطبيق معلم.' : 'جارٍ فتح معلم…'}</p><a class="btn" href="${pages.esc(back || web)}">${back ? 'العودة إلى معلم' : 'افتح معلم'}</a>${back ? `<p class="muted">إن لم يفتح التطبيق، ارجع إليه يدوياً من قائمة التطبيقات وسيكتمل الدخول تلقائياً.</p>` : ''}<script>setTimeout(function(){${back ? `location.href=${JSON.stringify(back)}` : `location.replace(${JSON.stringify(web)})`}},${back ? 500 : 900})</script>`));
     } catch (err) {
       try {   // فشل دخول رابط ربط: يُسجَّل بتشخيصه

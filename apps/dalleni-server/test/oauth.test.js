@@ -122,3 +122,15 @@ test('نافذة الدخول داخل التطبيق: بعد النجاح تح�
   assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'dalleni://done');
   assert.equal((await (await fetch(`${base}/api/auth/poll?h=${s.handoff}`)).json()).status, 'ok');
 });
+
+test('النسخة التجريبية: العودة من المتصفح إلى حزمتها لا إلى نسخة المتجر، وسجل الشاشة محجوب الأرقام', async () => {
+  const s = await (await fetch(`${base}/api/auth/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'google', pkg: 'net.wardyat.dalleni.test' }) })).json();
+  const u = new URL(s.url);
+  const r = await fetch(`${base}/auth/google/callback`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'Android' }, body: new URLSearchParams({ state: u.searchParams.get('state'), id_token: sign(claimsFor(u.searchParams.get('nonce'), { sub: 'tp-1' })) }).toString() });
+  assert.match(await r.text(), /package=net\.wardyat\.dalleni\.test;/);
+  const log = (body) => fetch(`${base}/api/screen-log`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await log({ pkg: 'net.wardyat.dalleni', texts: ['x'] })).status, 400);
+  assert.equal((await log({ pkg: 'net.wardyat.dalleni.test', v: 't', texts: ['اتصل 0555123456 أو a@b.com'] })).status, 200);
+  const line = require('fs').readFileSync(path.join(path.dirname(process.env.DB_FILE), 'screenlog.jsonl'), 'utf8');
+  assert.match(line, /«رقم»/); assert.match(line, /«بريد»/); assert.doesNotMatch(line, /0555123456/);
+});

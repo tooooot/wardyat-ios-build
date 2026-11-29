@@ -2,6 +2,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'session.dart';
 import 'api.dart';
+import 'screen_log.dart';
 import 'ui/net/shop_home.dart';
 import 'ui/net/est_home.dart';
 import 'ui/login.dart';
@@ -42,6 +43,23 @@ void main() {
     });
   }
   runApp(const DalleniApp());
+  ScreenLog.start();
+}
+
+/// شريط رفيع أعلى النسخة التجريبية وحدها: رقم الإصدار، فلا تُخلط بنسخة المتجر
+class _TestStrip extends StatelessWidget {
+  const _TestStrip({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String?>(
+        valueListenable: ScreenLog.version,
+        builder: (c, v, _) => v == null
+            ? child
+            : Column(children: [
+                Material(color: const Color(0xFFB3261E), child: SafeArea(bottom: false, child: SizedBox(width: double.infinity, child: Text('تجريبية $v · تُسجَّل الشاشات', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800))))),
+                Expanded(child: MediaQuery.removePadding(context: c, removeTop: true, child: child)),
+              ]),
+      );
 }
 
 // هوية «معلم»: كحلي + أصفر (من ملف Figma)
@@ -59,7 +77,7 @@ class DalleniApp extends StatelessWidget {
         title: 'معلم',
         debugShowCheckedModeBanner: false,
         locale: const Locale('ar'),
-        builder: (c, child0) { final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: child0)); return Directionality(textDirection: TextDirection.rtl, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
+        builder: (c, child0) { final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _TestStrip(child: child0!))); return Directionality(textDirection: TextDirection.rtl, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
           listenable: session,
           builder: (_, _) => session.tryLabel == null ? child! : Column(children: [
             Material(color: const Color(0xFF6A1B9A), child: SafeArea(bottom: false, child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 8, 6), child: Row(children: [

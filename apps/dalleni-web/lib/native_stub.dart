@@ -8,6 +8,7 @@ Future<Map<String, String>?> nativePickContact() async => null;
 Future<Map<String, String>?> nativeAppleSignIn(String nonce) async => null;
 Future<Map<String, String>?> nativeGoogleSignIn(String clientId, String nonce) async => null;
 Future<bool> nativeCanSheet() async => false;
+Future<Map<String, String>?> nativeAppInfo() async => null;
 Future<bool?> nativeWebAuth(String url) async => null;
 
 /// رقم الأيقونة (في المتصفح/التطبيق المثبّت فقط)

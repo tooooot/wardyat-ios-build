@@ -79,6 +79,10 @@
         return { done: !(r && r.cancelled) };
       } catch (e) { note('webauth err=' + e); return null; }
     },
+    appInfo: async function () {
+      if (!native) return null;
+      try { var A = plugin('App'); var r = await A.getInfo(); return { id: String(r.id || ''), version: String(r.version || '') }; } catch (e) { note('info err=' + e); return null; }
+    },
     available: function () { return native; },
     diag: function () { return 'notify=' + (window.__nres || 'never') + ' | ' + steps.slice(-8).join(' | '); },
     initPush: async function (onToken, onTap) {
