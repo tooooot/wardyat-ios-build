@@ -2188,7 +2188,7 @@ async function webPages(req, res, url) {
     return html(res, 200, pages.shell('معلم', `<h1>أهلاً ${pages.esc(c.name || '')} 👋</h1><p>سجّل الدخول بحسابك ونكمل معك بقية الخطوات، دون أي رمز.</p>${gg ? `<a class="btn" href="/j/${mm0[1]}/go/google">الدخول بـ Google</a>` : ''}${ap ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/j/${mm0[1]}/go/apple">الدخول بـ Apple</a>` : ''}`));
   }
   if (m === 'GET' && netpages.web(req, res, p, { html })) return;
-  if (p === '/shop' && m === 'GET') return html(res, 200, shopSignup.page());
+  if ((p === '/shop' || p === '/join') && m === 'GET') { res.writeHead(302, { location: '/', 'cache-control': 'no-store' }); return res.end(); }   // تطبيقات فقط: التسجيل من داخل التطبيق
   if (p === '/sw-shop.js' && m === 'GET') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(shopnotify.SW); }
   mm0 = p.match(/^\/p\/([a-f0-9]{32})\.webmanifest$/);
   if (mm0 && m === 'GET') {
@@ -2196,7 +2196,6 @@ async function webPages(req, res, url) {
     res.writeHead(200, { 'content-type': 'application/manifest+json; charset=utf-8' });
     return res.end(JSON.stringify({ name: 'لوحة محلي — معلم', short_name: 'لوحة محلي', start_url: `/p/${pt.token}`, scope: '/p/', display: 'standalone', dir: 'rtl', lang: 'ar', background_color: '#ffffff', theme_color: '#233d7b', icons: [{ src: '/icons/Icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icons/Icon-512.png', sizes: '512x512', type: 'image/png' }] }));
   }
-  if (p === '/join' && m === 'GET') return html(res, 200, pages.joinPage({ partner: url.searchParams.get('p') || '', crafts: cfg.crafts.filter((c) => c.id !== 'other').concat(cfg.crafts.filter((c) => c.id === 'other')) }));
   mm0 = p.match(/^\/inv\/([a-f0-9]{32})$/);
   if (mm0 && m === 'GET') return html(res, Object.values(investors.map()).some((i) => i.token === mm0[1]) ? 200 : 404, pages.investorPage(mm0[1]));
   mm0 = p.match(/^\/p\/([a-f0-9]{32})$/);
@@ -2317,7 +2316,7 @@ async function webPages(req, res, url) {
       res.writeHead(302, { location: oauth.authUrl(mm[2], h), 'cache-control': 'no-store' }); return res.end();
     }
     const pt = w.partnerId ? (d.partners || {})[w.partnerId] : null;
-    return html(res, 200, pages.inviteInfoPage({ code: w.inviteCode, token: w.inviteToken, providers: oauth.enabled(), workerName: w.name, shopName: pt ? pt.name : (w.nominatedBy ? (d.shops[w.nominatedBy] || {}).name : null), appUrl: cfg.baseUrl, journey: partners.journey(w), apk: fs.existsSync(path.join(__dirname, 'public', 'dalleni.apk')) }));
+    return html(res, 200, pages.inviteInfoPage({ code: w.inviteCode, token: w.inviteToken, providers: oauth.enabled(), workerName: w.name, shopName: pt ? pt.name : (w.nominatedBy ? (d.shops[w.nominatedBy] || {}).name : null), appUrl: cfg.baseUrl, journey: partners.journey(w), play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '' }));
   }
   return null;
 }
@@ -2404,7 +2403,7 @@ function serveStatic(req, res, url) {
     return res.end();
   }
   if (!appAllowed(req) && !OPEN_PATHS.has(url.pathname) && !isApkPath(url.pathname)) {
-    if (url.pathname === '/') return html(res, 200, pages.landingPage({ play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '', apk: fs.existsSync(path.join(PUBLIC, 'dalleni.apk')), loggedIn: !!url.searchParams.get('h') }));
+    if (url.pathname === '/') return html(res, 200, pages.landingPage({ play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '', loggedIn: !!url.searchParams.get('h') }));
     res.writeHead(404, { 'cache-control': 'no-store, private' }); return res.end();   // لا يُخزَّن عند Cloudflare فلا يسمّم الأصول عن الغلاف
   }
   let rel = decodeURIComponent(url.pathname);

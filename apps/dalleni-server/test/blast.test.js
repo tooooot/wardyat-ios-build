@@ -70,7 +70,7 @@ test('فشل Meta لا يكسر الطلب ويُسجَّل الخطأ، ومف�
 });
 
 test('صفحة تسجيل الفنيين العامة: تسجيل، تكرار، حدود، ثم توثيق وظهور على الخريطة', async () => {
-  const page = await fetch(`${base}/join`); assert.equal(page.status, 200); assert.match(await page.text(), /سجّل كفني/);
+  const gone = await fetch(`${base}/join`, { redirect: 'manual' }); assert.equal(gone.status, 302); assert.equal(gone.headers.get('location'), '/');
   const body = { name: 'عادل', phone: '0555111222', craft: 'ac', lat: 21.55, lng: 39.18, worksFor: 'محل النور', sponsorName: 'محل النور', sponsorPhone: '0500000999' };
   assert.equal((await call('POST', '/api/join', { ...body, sponsorName: '', sponsorPhone: '' })).s, 400);   // الكفيل شرط التسجيل المباشر
   const a = await call('POST', '/api/join', body); assert.equal(a.s, 200); assert.ok(a.j.code);

@@ -29,7 +29,7 @@ test('تسجيل فني برمز الشريك: ينتسب ويبقى بانتظ�
   const r = await reg('عادل', '0555111001', { partner: code.toLowerCase() }); assert.equal(r.s, 200); assert.equal(r.j.partner, 'مؤسسة النور');
   const st = (await call('GET', `/api/partner/${panel}/state`)).j; assert.equal(st.stats.pending, 1); assert.equal(st.workers[0].name, 'عادل');
   assert.equal((await call('GET', `/api/coverage?lat=21.54&lng=39.17&craft=ac`)).j.technicians.length, 0);
-  assert.match((await (await fetch(`${base}/join?p=${code}`)).text()), /ضمن فريق شريك المنطقة/);
+  const gone = await fetch(`${base}/join?p=${code}`, { redirect: 'manual' }); assert.equal(gone.status, 302); assert.equal(gone.headers.get('location'), '/');
 });
 
 test('موافقة الشريك توثّق العامل وتظهر شارة الشريك، والرفض يفكّ الانتساب', async () => {

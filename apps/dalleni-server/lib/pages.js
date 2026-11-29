@@ -56,7 +56,7 @@ ${(w.gallery || []).length ? `<div class="card"><p><b>من أعماله</b></p><
 <a class="btn" href="${esc(appUrl)}/?worker=${esc(w.slug)}">اطلبني الآن</a>`);
 }
 
-function inviteInfoPage({ code, token, providers, workerName, shopName, appUrl, journey, apk }) {
+function inviteInfoPage({ code, token, providers, workerName, shopName, appUrl, journey, play, appstore }) {
   const j = journey || { steps: [true, false, false, false, false] };
   const open = `${appUrl}/?role=worker&invite=${encodeURIComponent(code)}`;
   const st = [
@@ -70,7 +70,7 @@ function inviteInfoPage({ code, token, providers, workerName, shopName, appUrl, 
 <p>دعاك <b>${esc(shopName || 'مشرف منطقتك')}</b> للعمل مع «معلم»: تصلك طلبات صيانة من عملاء قريبين وتستلم أجرك منهم مباشرة.</p>
 ${(providers || []).includes('google') ? `<a class="btn" href="/i/${esc(token)}/go/google">الدخول بـ Google</a>` : ''}${(providers || []).includes('apple') ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/i/${esc(token)}/go/apple">الدخول بـ Apple</a>` : ''}
 <a class="btn" ${(providers || []).length ? 'style="background:#fff;color:var(--g);border:1px solid var(--g)" ' : ''}href="${esc(open)}">افتح معلم وابدأ</a>
-${apk ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/dalleni.apk">تحميل التطبيق لأندرويد</a>` : ''}
+${[[play, 'حمّل من Google Play'], [appstore, 'حمّل من App Store']].filter((x) => x[0]).map((x) => `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="${esc(x[0])}">${x[1]}</a>`).join('')}
 <div class="card"><b>خطواتك حتى أول مبلغ</b>${st.map((x) => `<div class="st${x[3] ? ' ok' : ''}"><i>${x[3] ? '✓' : x[0]}</i><div><b>${x[1]}</b><span>${x[2]}</span></div></div>`).join('')}</div>`);
 }
 
@@ -282,14 +282,14 @@ load();setInterval(load,20000);
 </script>`);
 }
 
-function landingPage({ play, appstore, apk, loggedIn }) {
+function landingPage({ play, appstore, loggedIn }) {
   const btn = (href, label, sub) => href
     ? `<a class="btn" href="${esc(href)}">${esc(label)}</a>`
     : `<div class="btn" style="background:#e4e7ee;color:#6b7280">${esc(label)} — ${esc(sub)}</div>`;
   const head = loggedIn ? '<h1 class="ok">تم تسجيل الدخول</h1><p>ارجع الآن إلى تطبيق <b>معلم</b> على جوالك وسيكتمل الدخول تلقائياً.</p><a class="btn" href="dalleni://done">العودة إلى التطبيق</a>' : '<h1>معلم</h1><p>دليل ثقة للصيانة المنزلية في جدة: نوصلك بأفضل حرفي قريب منك عبر محلات الحرفة المعروفة.</p>';
   return shell('معلم — حمّل التطبيق', `<meta name="robots" content="noindex">${head}
-<div class="card"><b>حمّل التطبيق</b>${btn(play, 'Google Play', 'قريباً')}${btn(appstore, 'App Store', 'قريباً')}${apk ? '<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/dalleni.apk">تحميل مباشر لأندرويد (تجريبي)</a>' : ''}</div>
-<div class="card"><b>فني أو صاحب محل؟</b><p class="muted">سجّل بدون تحميل التطبيق:</p><a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/join">سجّل كفني</a></div>`);
+<div class="card"><b>حمّل التطبيق</b>${btn(play, 'Google Play', 'قريباً')}${btn(appstore, 'App Store', 'قريباً')}</div>
+<div class="card"><b>فني أو صاحب محل؟</b><p class="muted">حمّل التطبيق وسجّل من داخله.</p></div>`);
 }
 
 const policyCss = '<style>main{max-width:640px}h2{font-size:17px;margin:22px 0 4px;color:var(--g)}li{line-height:1.9}.brand{display:flex;align-items:center;gap:10px;background:var(--g);color:#fff;border-radius:14px;padding:10px 14px;margin:0 0 14px;font-weight:800}.brand img{width:38px;height:38px;border-radius:10px}.brand span{font-size:17px}</style>';

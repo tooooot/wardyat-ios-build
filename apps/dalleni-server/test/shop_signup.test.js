@@ -13,8 +13,8 @@ const SHOP = { name: 'محل السلام', contact: 'أبو علي', phone: '05
 const shopCards = async () => (await call('GET', '/api/admin/actions', null, true)).j.cards.find((c) => c.key === 'shops');
 
 test('التسجيل والاعتماد وإضافة الفني', async () => {
-  const html = await (await fetch(`${base}/shop`)).text(); assert.match(html, /سجّل محلك/);
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]; assert.ok(scripts.length); for (const s of scripts) assert.doesNotThrow(() => new Function(s[1]));
+  const gone = await fetch(`${base}/shop`, { redirect: 'manual' }); assert.equal(gone.status, 302); assert.equal(gone.headers.get('location'), '/');
+
   for (const bad of [{ phone: '12' }, { crafts: [] }, { lat: null }, { owner: false }, { name: '' }]) assert.equal((await call('POST', '/api/shop-signup', { ...SHOP, ...bad })).s, 400);
   assert.equal((await call('POST', '/api/shop-signup', SHOP)).s, 200);
   assert.equal((await call('POST', '/api/shop-signup', SHOP)).s, 200);          // إعادة الإرسال لا تكرّر السجل
@@ -35,6 +35,6 @@ test('إغلاق التسجيل وفتحه للمدير', async () => {
   assert.equal((await call('POST', '/api/admin/shop-signup', { open: false })).s, 401);
   assert.equal((await call('POST', '/api/admin/shop-signup', { open: false }, true)).j.open, false);
   assert.equal((await call('POST', '/api/shop-signup', { ...SHOP, phone: '0555000333' })).s, 403);
-  assert.match(await (await fetch(`${base}/shop`)).text(), /مغلق/);
+
   assert.equal((await call('POST', '/api/admin/shop-signup', { open: true }, true)).j.open, true);
 });

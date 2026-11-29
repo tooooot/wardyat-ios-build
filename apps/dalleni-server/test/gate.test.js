@@ -13,7 +13,7 @@ const APP_UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mo
 
 test('متصفح عادي: صفحة تعريفية بأزرار المتاجر، والأصول محجوبة', async () => {
   const r = await get('/', { 'user-agent': 'Mozilla/5.0 Chrome' }); assert.equal(r.status, 200);
-  const t = await r.text(); assert.match(t, /حمّل التطبيق/); assert.match(t, /play\.google\.com/); assert.match(t, /noindex/); assert.match(t, /App Store — قريباً/);
+  const t = await r.text(); assert.match(t, /حمّل التطبيق/); assert.match(t, /play\.google\.com/); assert.match(t, /noindex/); assert.match(t, /App Store — قريباً/); assert.doesNotMatch(t, /dalleni\.apk|href="\/join"/);
   assert.doesNotMatch(t, /flutter_bootstrap/);
   for (const p of ['/main.dart.js', '/flutter_bootstrap.js', '/canvaskit/canvaskit.wasm', '/assets/AssetManifest.bin.json', '/manifest.json']) assert.equal((await get(p, { 'user-agent': 'Mozilla/5.0 Chrome' })).status, 404, p);
   assert.match(await (await get('/?h=abc', { 'user-agent': 'Mozilla/5.0' })).text(), /ارجع الآن إلى تطبيق/);
@@ -34,7 +34,7 @@ test('مفتاح المعاينة يضبط كوكي للمالك فقط، ومف
 
 test('الصفحات التي تُفتح من واتساب تبقى متاحة لأي متصفح', async () => {
   const B = { 'user-agent': 'Mozilla/5.0 Chrome' };
-  assert.equal((await get('/join', B)).status, 200); assert.equal((await get('/admin', B)).status, 200); assert.equal((await get('/healthz', B)).status, 200);
+  for (const u of ['/join', '/shop']) assert.equal((await fetch(base + u, { headers: B, redirect: 'manual' })).status, 302); assert.equal((await get('/admin', B)).status, 200); assert.equal((await get('/healthz', B)).status, 200);
   assert.equal((await get('/p/' + '0'.repeat(32), B)).status, 404);          // رمز خاطئ → 404 من الصفحة نفسها لا من الحجب
   assert.match(await (await get('/p/' + '0'.repeat(32), B)).text(), /غير صالح/);
   assert.equal((await get('/r/' + '0'.repeat(32), B)).status, 404); assert.equal((await get('/w/nobody', B)).status, 404);
