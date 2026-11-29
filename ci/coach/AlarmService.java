@@ -15,7 +15,6 @@ import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
-import android.media.RingtoneManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -26,7 +25,7 @@ import androidx.core.app.NotificationCompat;
 import org.json.JSONObject;
 
 /**
- * يُظهر شاشة المنبّه فوق كل شيء دقيقة واحدة. عند وقت الصلاة: الأذان كاملاً مرة واحدة. في غيره: رنّة، ثم صوت يشرح الأزرار (لمن لا يقرأ)، ثم الرنّة.
+ * يُظهر شاشة المنبّه فوق كل شيء دقيقة واحدة. عند وقت الصلاة: الأذان كاملاً مرة واحدة. في غيره: طرقات هادئة، ثم صوت يشرح الأزرار (لمن لا يقرأ)، ثم الطرقات.
  * coach2 صامت: يضيء الشاشة فقط. من لم يرد يبقى له إشعار صامت، بلا إعادة.
  */
 public class AlarmService extends Service {
@@ -118,7 +117,8 @@ public class AlarmService extends Service {
         try {
             player = new MediaPlayer();
             player.setAudioAttributes(alarmAudio());
-            player.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));
+            AssetFileDescriptor fd = getAssets().openFd("coach/knock.wav");   // طرقات لا موسيقى
+            player.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); fd.close();
             player.setLooping(true); player.prepare(); player.start();
         } catch (Exception e) { player = null; }
         String file = !Alarms.prayed(this, item) ? "ask" : "session";

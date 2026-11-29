@@ -17,6 +17,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             JSONObject s = Alarms.obj(c, "snoozed"); s.remove(Alarms.key(item)); Alarms.put(c, "snoozed", s);
             AudioManager au = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
             if (!Alarms.needed(c, item)) Alarms.log(c, item, "noneed");   // أنجزتَ: لا يرن
+            else if (Alarms.quietUntil(c, item) > 0) { Alarms.log(c, item, "inprayer"); Alarms.snoozeAt(c, item, Alarms.quietUntil(c, item)); }
             else if (au.getMode() != AudioManager.MODE_NORMAL) { Alarms.log(c, item, "call"); Alarms.snooze(c, item, 5); }
             else if (!"adhan".equals(item.optString("kind")) && CoachAlarmPlugin.foreground) { Alarms.log(c, item, "inapp"); Alarms.snooze(c, item, 10); }
             else {

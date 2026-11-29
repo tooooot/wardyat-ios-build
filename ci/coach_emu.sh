@@ -14,11 +14,12 @@ NOW=$(adb shell date +%s | tr -d '\r'); D=$(adb shell date +%F | tr -d '\r')
 python3 - "$NOW" "$D" <<'PY'
 import json,sys,html
 now=int(sys.argv[1])*1000; d=sys.argv[2]
-items=[{'at':now+60000,'kind':'adhan','title':'حان وقت صلاة الفجر','body':'x','date':d,'prayer':'fajr','name':'الفجر'},
+items=[{'at':now+40000,'kind':'pre','title':'حصتك قبل أذان الفجر','body':'x','date':d,'prayer':'fajr','name':'الفجر'},
+       {'at':now+60000,'kind':'adhan','title':'حان وقت صلاة الفجر','body':'x','date':d,'prayer':'fajr','name':'الفجر'},
        {'at':now+180000,'kind':'coach2','title':'هل صلّيت الفجر؟','body':'x','date':d,'prayer':'fajr','name':'الفجر'},
        {'at':now+300000,'kind':'adhan','title':'حان وقت صلاة الظهر','body':'x','date':d,'prayer':'dhuhr','name':'الظهر'},
        {'at':now+420000,'kind':'adhan','title':'حان وقت صلاة العصر','body':'x','date':d,'prayer':'asr','name':'العصر'}]
-m={'url':'https://thabat.wardyat.net/api/v2/kids/emutest/alarmlog','session':'emulator-fake','list':json.dumps(items,ensure_ascii=False),'done':'{}','tasks':json.dumps({d:[{'id':'word','name':'الكلمة'}]},ensure_ascii=False)}
+m={'adhans':json.dumps([now+60000]),'url':'https://thabat.wardyat.net/api/v2/kids/emutest/alarmlog','session':'emulator-fake','list':json.dumps(items,ensure_ascii=False),'done':'{}','tasks':json.dumps({d:[{'id':'word','name':'الكلمة'}]},ensure_ascii=False)}
 open('ci/out/coach_alarm.xml','w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"+''.join(f'<string name="{k}">{html.escape(v)}</string>\n' for k,v in m.items())+'</map>\n')
 PY
 U=$(adb shell stat -c %u /data/data/$P | tr -d '\r')
@@ -31,7 +32,8 @@ adb shell am broadcast -f 0x20 -n $P/$C.AlarmReceiver
 sleep 4
 echo "== alarms after scheduling"; adb shell dumpsys alarm | grep -B3 -A5 "$P" | head -40
 adb shell input keyevent 223
-sleep 75; adb exec-out screencap -p > ci/out/1_adhan.png
+sleep 45; echo "== pre (knocks)"; echo "-- playing: $(adb shell dumpsys audio | grep 'AudioPlaybackConfiguration' | grep 'USAGE_ALARM' | grep -c 'state:started')"; adb exec-out screencap -p > ci/out/0b_pre.png
+sleep 30; adb exec-out screencap -p > ci/out/1_adhan.png
 playing() { echo "-- playing alarm players: $(adb shell dumpsys audio | grep 'AudioPlaybackConfiguration' | grep 'USAGE_ALARM' | grep -c 'state:started')"; }
 echo "== power button"; playing; adb shell input keyevent 26; sleep 4; playing; adb logcat -d -s coach | grep quiet
 adb shell input keyevent 224; sleep 2

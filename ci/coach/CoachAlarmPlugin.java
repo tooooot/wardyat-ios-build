@@ -55,6 +55,7 @@ public class CoachAlarmPlugin extends Plugin {
         } catch (Exception ignored) { }
         Alarms.put(c, "tasks", call.getObject("tasks", new JSObject()));
         Alarms.put(c, "list", items);
+        Alarms.put(c, "adhans", call.getArray("adhans", new JSArray()));
         Alarms.sp(c).edit().putString("url", call.getString("url", "")).putString("session", call.getString("session", "")).commit();
         // تأجيل لموعد لم يعد مطلوباً (أُنجز أو أُوقف المدرّب) يُحذف
         java.util.Set<String> keys = new java.util.HashSet<>();
@@ -115,6 +116,7 @@ public class CoachAlarmPlugin extends Plugin {
         r.put("exact", Build.VERSION.SDK_INT < 31 || ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms());
         r.put("notifications", NotificationManagerCompat.from(c).areNotificationsEnabled());
         r.put("battery", Build.VERSION.SDK_INT < 23 || ((android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName()));
+        try { r.put("version", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName); } catch (Exception ignored) { }
         long now = System.currentTimeMillis(), next = 0; int count = 0; org.json.JSONArray list = Alarms.arr(c, "list");
         for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i == null || !Alarms.known(i) || i.optLong("at") <= now) continue; count++; if (next == 0 || i.optLong("at") < next) next = i.optLong("at"); }
         r.put("count", count); r.put("next", next);

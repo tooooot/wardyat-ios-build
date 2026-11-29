@@ -100,6 +100,16 @@ function session() {
   document.querySelector('.link').onclick = function () { act('dismiss'); };
 }
 
-if (I.kind === 'adhan') adhan(); else if (!I.prayed) ask(); else session();
+// قبل الأذان: الحصة فقط (لا نسأل عن صلاة لم يؤذن لها)
+function pre() {
+  var names = (I.left || []).map(function (t) { return t.name; }).join(' · ');
+  show([el('icon', '📖'), el('', 'حصتك قبل أذان ' + N, 'h1'), el('sub', 'بقي: ' + names),
+    btn('go', '▶️', 'ابدأ الحصة', function () { act('start'); }),
+    btn('snooze', '⏰', 'ذكّرني بعد الصلاة', function () { act('later10'); }),
+    el('link', 'ليس الآن', 'button')]);
+  document.querySelector('.link').onclick = function () { act('dismiss'); };
+}
+
+if (I.kind === 'adhan') adhan(); else if (I.kind === 'pre') pre(); else if (!I.prayed) ask(); else session();
 </script>
 </body></html>

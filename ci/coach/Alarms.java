@@ -10,7 +10,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * منبّهات المدرّب: لكل صلاة ثلاثة على الأكثر (adhan ثم coach1 بصوت ثم coach2 صامت)، ولا إعادة إلا بطلب المستخدم.
+ * منبّهات المدرّب: لكل صلاة ثلاثة على الأكثر (pre قبل الأذان، ثم adhan، ثم coach2 صامت بعد ساعة)، ولا إعادة إلا بطلب المستخدم.
  * لا نضبط في النظام إلا الأقرب، ثم نضبط التالي عند رنينه. وكل رنّة تُسجَّل.
  */
 final class Alarms {
@@ -20,14 +20,27 @@ final class Alarms {
     static void put(Context c, String k, Object v) { sp(c).edit().putString(k, v.toString()).commit(); }
 
     static String key(JSONObject i) { return i.optString("date") + "|" + i.optString("prayer") + "|" + i.optString("kind"); }
-    static boolean known(JSONObject i) { String k = i.optString("kind"); return "adhan".equals(k) || "coach1".equals(k) || "coach2".equals(k); }
+    static boolean known(JSONObject i) { String k = i.optString("kind"); return "adhan".equals(k) || "pre".equals(k) || "coach2".equals(k); }
     static boolean prayed(Context c, JSONObject i) { return obj(c, "done").has(i.optString("date") + "|" + i.optString("prayer")); }
     /** ما بقي من مهام ذلك اليوم: [{id,name}] */
     static JSONArray left(Context c, JSONObject i) { JSONArray a = obj(c, "tasks").optJSONArray(i.optString("date")); return a == null ? new JSONArray() : a; }
     /** هل بقي لهذا المنبّه داعٍ؟ */
     static boolean needed(Context c, JSONObject i) {
         if ("adhan".equals(i.optString("kind"))) return !prayed(c, i);
+        if ("pre".equals(i.optString("kind"))) return left(c, i).length() > 0;
         return !prayed(c, i) || left(c, i).length() > 0;
+    }
+
+    /** وقت الصلاة من الأذان إلى ساعة بعده: لا يرن فيه غير الأذان (وتذكيره الذي طلبتَه قبل الإقامة). يعيد متى يُسمح، أو صفراً */
+    static long quietUntil(Context c, JSONObject i) {
+        long now = System.currentTimeMillis(); JSONArray a = arr(c, "adhans"); boolean adhan = "adhan".equals(i.optString("kind"));
+        for (int n = 0; n < a.length(); n++) {
+            long t = a.optLong(n);
+            if (now < t || now >= t + 60 * 60000L) continue;
+            if (adhan && (!i.optBoolean("snooze") || now < t + 15 * 60000L)) return 0;
+            return t + 60 * 60000L;
+        }
+        return 0;
     }
 
     static synchronized void scheduleNext(Context c) {
@@ -60,10 +73,12 @@ final class Alarms {
     }
 
     /** تأجيل: بطلب المستخدم (١٠ دقائق)، أو لأنه في مكالمة أو داخل التطبيق */
-    static synchronized void snooze(Context c, JSONObject item, int minutes) {
+    static synchronized void snooze(Context c, JSONObject item, int minutes) { snoozeAt(c, item, System.currentTimeMillis() + minutes * 60000L); }
+
+    static synchronized void snoozeAt(Context c, JSONObject item, long at) {
         try {
             JSONObject i = new JSONObject(item.toString()), snoozed = obj(c, "snoozed");
-            i.put("at", System.currentTimeMillis() + minutes * 60000L); i.put("snooze", true); i.remove("log");
+            i.put("at", at); i.put("snooze", true); i.remove("log");
             snoozed.put(key(i), i); put(c, "snoozed", snoozed);
         } catch (Exception ignored) { }
         scheduleNext(c);
