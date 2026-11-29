@@ -44,6 +44,7 @@
                 <data android:scheme="https" android:host="moallem.wardyat.net" android:pathPrefix="/i/" />
                 <data android:scheme="https" android:host="moallem.wardyat.net" android:pathPrefix="/j/" />
                 <data android:scheme="https" android:host="moallem.wardyat.net" android:pathPrefix="/l/" />
+                <data android:scheme="https" android:host="moallem.wardyat.net" android:pathPrefix="/q/" />
             </intent-filter>
         </activity>
 

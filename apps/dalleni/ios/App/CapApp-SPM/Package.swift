@@ -15,7 +15,8 @@ let package = Package(
         .package(name: "CapacitorPushNotifications", path: "../vendor/push-notifications"),
         .package(name: "CapacitorApp", path: "../vendor/app"),
         .package(name: "ContactPicker", path: "../vendor/contact-picker"),
-        .package(name: "AppleSignIn", path: "../vendor/apple-signin")
+        .package(name: "AppleSignIn", path: "../vendor/apple-signin"),
+        .package(name: "WebAuth", path: "../vendor/web-auth")
     ],
     targets: [
         .target(
@@ -26,7 +27,8 @@ let package = Package(
                 .product(name: "CapacitorPushNotifications", package: "CapacitorPushNotifications"),
                 .product(name: "CapacitorApp", package: "CapacitorApp"),
                 .product(name: "ContactPicker", package: "ContactPicker"),
-                .product(name: "AppleSignIn", package: "AppleSignIn")
+                .product(name: "AppleSignIn", package: "AppleSignIn"),
+                .product(name: "WebAuth", package: "WebAuth")
             ]
         )
     ]

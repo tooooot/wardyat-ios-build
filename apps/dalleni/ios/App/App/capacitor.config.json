@@ -20,7 +20,8 @@
 		"PushNotificationsPlugin",
 		"AppPlugin",
 		"ContactPickerPlugin",
-		"AppleSignInPlugin"
+		"AppleSignInPlugin",
+		"WebAuthPlugin"
 	],
 	"plugins": {
 		"PushNotifications": {
