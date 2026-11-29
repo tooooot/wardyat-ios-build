@@ -5,6 +5,7 @@ import '../../api.dart';
 import '../../main.dart' show session, navy;
 import '../ext.dart';
 import '../menus.dart';
+import '../notices.dart';
 import 'add_people.dart';
 import 'areas.dart';
 import 'common.dart';
@@ -180,7 +181,7 @@ class _ShopHomeState extends State<ShopHome> {
       appBar: AppBar(
         title: Text(name),
         leading: Padding(padding: const EdgeInsets.all(10), child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/brand/logo.png'))),
-        actions: const [AppMenuButton()],
+        actions: const [NoticesButton(), AppMenuButton()],
       ),
       body: RefreshIndicator(onRefresh: load, child: ListView(key: const Key('shop_home'), padding: const EdgeInsets.all(14), children: body)),
       bottomNavigationBar: NavigationBar(

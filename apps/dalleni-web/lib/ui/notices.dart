@@ -1,0 +1,130 @@
+// الإشعارات من الجرس: كل سطر يفتح موضع تنفيذه. تُحسب في الخادم من الحالة نفسها.
+import 'package:flutter/material.dart';
+import '../api.dart';
+import 'net/common.dart';
+import 'request_screen.dart';
+
+const _icons = {
+  'offer': Icons.local_offer_outlined, 'bill': Icons.receipt_long_outlined, 'enroute': Icons.directions_car_outlined, 'pay': Icons.payments_outlined,
+  'warranty': Icons.verified_outlined, 'work_ticket': Icons.report_outlined, 'dues': Icons.account_balance_wallet_outlined, 'shop_ticket': Icons.flag_outlined, 'pending_worker': Icons.person_add_alt,
+};
+const _customer = {'offer', 'bill', 'enroute', 'pay', 'warranty'};
+
+Future<List<Map<String, dynamic>>> _fetch() async => maps((await Api.get('/api/me/notices'))['items']);
+
+/// جرس بعدد ما ينتظر. صامت إن تعذّر الجلب.
+class NoticesButton extends StatefulWidget {
+  const NoticesButton({super.key});
+  @override
+  State<NoticesButton> createState() => _NoticesButtonState();
+}
+
+class _NoticesButtonState extends State<NoticesButton> {
+  int n = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await _fetch();
+      if (mounted) setState(() => n = l.length);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        key: const Key('notices_btn'),
+        tooltip: 'الإشعارات',
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoticesScreen())).then((_) => _load()),
+        icon: n > 0 ? Badge(label: Text('$n'), child: const Icon(Icons.notifications_outlined)) : const Icon(Icons.notifications_outlined),
+      );
+}
+
+class NoticesScreen extends StatefulWidget {
+  const NoticesScreen({super.key});
+  @override
+  State<NoticesScreen> createState() => _NoticesState();
+}
+
+class _NoticesState extends State<NoticesScreen> {
+  List<Map<String, dynamic>>? items;
+  String? err;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final l = await _fetch();
+      if (mounted) setState(() { items = l; err = null; });
+    } on ApiError catch (e) {
+      if (mounted) setState(() => err = e.message);
+    }
+  }
+
+  void _open(Map<String, dynamic> i) {
+    // سطور العميل تفتح الطلب. غيرها تنفيذها في الصفحة التي جاء منها
+    if (_customer.contains(i['kind']) && i['requestId'] != null) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestScreen(requestId: '${i['requestId']}'))).then((_) => load());
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = items;
+    return Scaffold(
+      appBar: AppBar(title: const Text('الإشعارات')),
+      body: l == null
+          ? Center(child: err == null ? const CircularProgressIndicator() : Text(err!))
+          : RefreshIndicator(
+              onRefresh: load,
+              child: ListView(padding: const EdgeInsets.all(14), children: [
+                if (l.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا شيء ينتظرك الآن', key: Key('notices_empty')))),
+                for (var i = 0; i < l.length; i++)
+                  if (i == 0 && l[i]['urgent'] == true)
+                    TaskCard(key: const Key('notice_first'), icon: _icons[l[i]['kind']] ?? Icons.notifications_outlined, title: '${l[i]['title']}', sub: '${l[i]['sub']}', onTap: () => _open(l[i]))
+                  else
+                    InfoRow(icon: _icons[l[i]['kind']] ?? Icons.notifications_outlined, title: '${l[i]['title']}', sub: '${l[i]['sub']}', onTap: () => _open(l[i])),
+              ]),
+            ),
+    );
+  }
+}
+
+/// «بلاغ على عملك» في رئيسية الفني، مع بقية ما عليه
+class WorkerTickets extends StatefulWidget {
+  const WorkerTickets({super.key});
+  @override
+  State<WorkerTickets> createState() => _WorkerTicketsState();
+}
+
+class _WorkerTicketsState extends State<WorkerTickets> {
+  List<Map<String, dynamic>> items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await _fetch();
+      if (mounted) setState(() => items = l.where((i) => i['kind'] == 'work_ticket').toList());
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        for (final i in items) TaskCard(key: Key('wticket_${i['requestId']}'), icon: Icons.report_outlined, title: '${i['title']}', sub: '${i['sub']}', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoticesScreen()))),
+      ]);
+}

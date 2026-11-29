@@ -158,7 +158,7 @@ const PERMS = {
   area: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|areas|areas\/[\w-]+)$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/sent|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
-  finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|journeys\/[^/]+\/(next|back|later))$/]],
+  finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|journeys\/[^/]+\/(next|back|later))$/]],
 };
 const cleanDistricts = (a) => [...new Set((Array.isArray(a) ? a : []).map(String))].filter((i) => (db().districts || {})[i]);
 // نطاق مشرف المناطق: يرى ما كان داخل أحيائه فقط (غيره بلا قيد)
@@ -696,6 +696,7 @@ async function api(req, res, url) {
     const bl = account.blockers(user); if (bl.length) return fail(res, 409, bl.join('. '));
     account.remove(user); return send(res, 200, { ok: true });
   }
+  if (p === '/api/me/notices' && m === 'GET') return send(res, 200, require('./lib/notices').forUser(user));
   if (p === '/api/me/network' && m === 'GET') {
     const me = network.whoAmI(user, identityFor);
     if (me.supervisor) me.supervisor.income = partners.supervisorTotals(me.supervisor.id);
@@ -1218,7 +1219,13 @@ async function worker(req, res, url, body, user) {
     w.gallery.push(`/photos/${name}`); store.save(); return send(res, 200, { worker: workerSelf(w) });
   }
   if (p === '/api/worker/statement' && m === 'GET') return send(res, 200, finance.workerStatement(w));
-  if (p === '/api/worker/payments' && m === 'POST') { const x = finance.recordPayment(w, body); return x.ok ? send(res, 200, x) : fail(res, 400, x.error); }
+  if (p === '/api/worker/payments' && m === 'POST') {
+    let file = null; let im = null;
+    if (body.image) { im = imgData(body.image, 1500 * 1024); if (!im) return fail(res, 400, 'صورة غير صالحة'); if (im.big) return fail(res, 413, 'الصورة كبيرة، صغّرها'); file = `${w.id}-pay-${Date.now().toString(36)}.${im.ext}`; }
+    const x = finance.recordPayment(w, body, file); if (!x.ok) return fail(res, 400, x.error);
+    if (file) fs.writeFileSync(path.join(dataDir('private'), file), im.buf, { mode: 0o600 });
+    return send(res, 200, x);
+  }
   if (p === '/api/worker/me' && m === 'GET') return send(res, 200, { worker: workerSelf(w) });
   if (p === '/api/worker/online' && m === 'POST') {
     const lat = num(body.lat); const lng = num(body.lng);
@@ -1706,6 +1713,12 @@ async function admin(req, res, url, body) {
   }
   if (p === '/backups' && m === 'GET') return send(res, 200, require('./lib/backup').status());
   if (p === '/finance' && m === 'GET') return send(res, 200, finance.report());
+  mm = p.match(/^\/payments\/([^/]+)\/receipt$/);
+  if (mm && m === 'GET') {
+    const y = (d.payments || []).find((x) => x.id === mm[1]); const f = y && y.receipt && path.join(dataDir('private'), path.basename(y.receipt));
+    if (!f || !fs.existsSync(f)) return fail(res, 404, 'لا صورة');
+    return send(res, 200, { image: `data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(f).toString('base64')}` });
+  }
   mm = p.match(/^\/payments\/([^/]+)\/(confirm|reject)$/);
   if (mm && m === 'POST') { const x = mm[2] === 'confirm' ? finance.confirmPayment(mm[1], req.admin && req.admin.name) : finance.rejectPayment(mm[1], body.note); if (!x.ok) return fail(res, 400, x.error); audit('payment-' + mm[2], { id: mm[1] }); return send(res, 200, x); }
   mm = p.match(/^\/coverage\/([^/]+)\/contacted$/);

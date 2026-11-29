@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../api.dart';
 import 'ext.dart';
@@ -49,6 +50,17 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
     }
   }
 
+  Future<void> _showReceipt(String id) async {
+    try {
+      final j = await Api.get('/api/admin/payments/$id/receipt');
+      final bytes = base64Decode('${j['image']}'.split(',').last);
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (_) => Dialog(insetPadding: const EdgeInsets.all(12), child: InteractiveViewer(child: Image.memory(bytes, errorBuilder: (_, _, _) => const Padding(padding: EdgeInsets.all(30), child: Text('تعذّر عرض الصورة'))))));
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _post(String path, String confirm) async {
     final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(content: Text(confirm), actions: [
       TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
@@ -90,7 +102,8 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                 for (final p in (x['pendingPayments'] as List).cast<Map<String, dynamic>>())
                   Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${p['worker']} · ${p['amount']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('المرجع: ${p['ref']}', style: const TextStyle(color: Colors.black54)),
+                    if ('${p['ref']}'.isNotEmpty) Text('المرجع: ${p['ref']}', style: const TextStyle(color: Colors.black54)),
+                    if (p['receipt'] != null) TextButton.icon(key: Key('receipt_${p['id']}'), onPressed: () => _showReceipt('${p['id']}'), icon: const Icon(Icons.image_outlined), label: const Text('صورة الإيصال')),
                     Wrap(spacing: 8, children: [
                       FilledButton(key: Key('pay_ok_${p['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _act(p['id'].toString(), 'confirm'), child: const Text('أكّد الاستلام')),
                       OutlinedButton(key: Key('pay_no_${p['id']}'), onPressed: busy ? null : () => _act(p['id'].toString(), 'reject'), child: const Text('لم يصل')),

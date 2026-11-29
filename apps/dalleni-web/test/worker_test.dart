@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:fanni/ui/widgets.dart';
+import 'package:fanni/ui/notices.dart';
+import 'package:fanni/ui/worker_home.dart';
 import 'helpers.dart';
 
 Map<String, dynamic> openReq({String id = 'q9', num minutes = 25}) => {
@@ -24,6 +26,21 @@ Future<void> workerApp(WidgetTester t, {Map<String, dynamic>? w, List open = con
 }
 
 void main() {
+  testWidgets('الإشعارات: العاجل بطاقة بارزة، والفارغة تقول لا شيء', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/me/notices', {'items': [{'kind': 'shop_ticket', 'title': 'بلاغ على فريقك', 'sub': 'سالم', 'urgent': true}, {'kind': 'pending_worker', 'title': 'نادر ينتظر قبولك', 'sub': 'سباكة'}]});
+    await t.pumpWidget(const MaterialApp(home: NoticesScreen()));
+    await settle(t);
+    expect(find.byKey(const Key('notice_first')), findsOneWidget);
+    expect(find.text('نادر ينتظر قبولك'), findsOneWidget);
+    server.json('GET', '/api/me/notices', {'items': []});
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(const MaterialApp(home: NoticesScreen()));
+    await settle(t);
+    expect(find.byKey(const Key('notices_empty')), findsOneWidget);
+    await closeApp(t);
+  });
+
   accountTests();
   sponsorTests();
   arrivalTests();
@@ -413,6 +430,15 @@ void financeTests() {
     await t.tap(find.byKey(const Key('pay_send')));
     await settle(t, 5);
     expect(server.where('POST', '/api/worker/payments').single.$3, {'amount': 20.0, 'ref': 'SARIE-889'});
+    // «ارفع الإيصال» يرسل الصورة وحدها بلا مرجع
+    pickReceipt = () async => 'data:image/jpeg;base64,AAAA';
+    await t.ensureVisible(find.byKey(const Key('pay_btn')));
+    await t.tap(find.byKey(const Key('pay_btn')));
+    await settle(t, 3);
+    await t.enterText(find.byKey(const Key('pay_amount')), '20');
+    await t.tap(find.byKey(const Key('pay_image')));
+    await settle(t, 5);
+    expect(server.where('POST', '/api/worker/payments').last.$3, {'amount': 20.0, 'image': 'data:image/jpeg;base64,AAAA'});
     await closeApp(t);
   });
 

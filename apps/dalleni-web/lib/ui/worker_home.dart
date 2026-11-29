@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../realtime.dart';
 import 'chat.dart';
+import 'notices.dart';
 import 'menus.dart';
 import 'services.dart';
 import 'worker_menu.dart';
@@ -159,6 +160,13 @@ class _WorkerShellState extends State<_WorkerShell> {
 }
 
 /// الأرباح: اليوم والإجمالي والمستحق للمنصة والكفيل، بأرقام كبيرة
+/// يلتقط صورة إيصال التحويل من المعرض ويعيدها نصاً. قابلة للاستبدال في الاختبار.
+Future<String?> Function() pickReceipt = () async {
+  final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1400, imageQuality: 70);
+  if (x == null) return null;
+  return 'data:image/jpeg;base64,${base64Encode(await x.readAsBytes())}';
+};
+
 class _EarningsTab extends StatefulWidget {
   const _EarningsTab();
 
@@ -209,16 +217,33 @@ class _EarningsTabState extends State<_EarningsTab> {
       builder: (ctx) => AlertDialog(
         title: const Text('تسجيل سداد المستحقات'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('حوّل المبلغ للإدارة ثم سجّل رقم الحوالة. تُسدَّد مستحقاتك فور تأكيد الإدارة.', style: TextStyle(fontSize: 13)),
+          const Text('حوّل المبلغ للإدارة ثم ارفع صورة الإيصال، أو اكتب رقم الحوالة.', style: TextStyle(fontSize: 13)),
           TextField(key: const Key('pay_amount'), controller: amt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ريال)')),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            key: const Key('pay_image'),
+            onPressed: () async {
+              String? image;
+              try { image = await pickReceipt(); } catch (_) {}
+              if (image == null || !ctx.mounted) return;
+              Navigator.pop(ctx, false);
+              await _sendPayment({'amount': parseNum(amt.text) ?? 0, 'image': image});
+            },
+            icon: const Icon(Icons.receipt_long_outlined),
+            label: const Text('ارفع الإيصال ويُرسل'),
+          ),
           TextField(key: const Key('pay_ref'), controller: ref, decoration: const InputDecoration(labelText: 'رقم الحوالة أو مرجعها')),
         ]),
         actions: dlgActions(ctx, yesKey: const Key('pay_send'), yes: 'سجّل'),
       ),
     );
     if (ok != true) return;
+    await _sendPayment({'amount': parseNum(amt.text) ?? 0, 'ref': ref.text.trim()});
+  }
+
+  Future<void> _sendPayment(Map<String, dynamic> body) async {
     try {
-      await Api.post('/api/worker/payments', {'amount': parseNum(amt.text) ?? 0, 'ref': ref.text.trim()});
+      await Api.post('/api/worker/payments', body);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصل تسجيلك، بانتظار تأكيد الإدارة')));
       await _load();
     } on ApiError catch (e) {
@@ -233,7 +258,7 @@ class _EarningsTabState extends State<_EarningsTab> {
     final due = (w['commissionDue'] ?? 0) as num;
     final limit = (w['duesLimit'] ?? 50) as num;
     return Scaffold(
-      appBar: AppBar(title: const Text('الأرباح'), leading: workerProfileButton(context), actions: const [AppMenuButton()]),
+      appBar: AppBar(title: const Text('الأرباح'), leading: workerProfileButton(context), actions: const [NoticesButton(), AppMenuButton()]),
       body: Column(children: [
         if (!loaded) const LinearProgressIndicator(),
         Padding(
@@ -871,6 +896,7 @@ class _DashboardState extends State<_Dashboard> {
                   ]),
                 ]),
               ),
+              const WorkerTickets(),
               if (w['needsSponsor'] == true)
                 Card(color: const Color(0xFFFFE6C7), child: ListTile(key: const Key('sponsor_banner'), leading: const Icon(Icons.warning_amber_rounded), title: const Text('أكمل بيانات الكفيل لتصلك الطلبات'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))))),
               if ((w['commissionDue'] ?? 0) > 0)

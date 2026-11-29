@@ -9,6 +9,7 @@ import 'prices_tab.dart';
 import 'widgets.dart';
 import 'account.dart';
 import 'chat.dart';
+import 'notices.dart';
 import 'login.dart' show needLogin;
 
 /// هيكل العميل: شريط سفلي بمهمتين (الرئيسية • طلباتي)، والبروفايل والنقاط الثلاث في أعلى كل شاشة
@@ -148,7 +149,7 @@ Card(
   Widget build(BuildContext context) {
     final list = items;
     return Scaffold(
-      appBar: AppBar(title: const Text('طلباتي'), leading: const ProfileButton(), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh)), const AppMenuButton()]),
+      appBar: AppBar(title: const Text('طلباتي'), leading: const ProfileButton(), actions: [const NoticesButton(), IconButton(onPressed: load, icon: const Icon(Icons.refresh)), const AppMenuButton()]),
       body: RefreshIndicator(
         onRefresh: load,
         child: ListView(padding: const EdgeInsets.all(14), children: [

@@ -17,10 +17,10 @@ function workerStatement(w) {
 }
 
 // الفني يسجّل تحويله: يبقى معلّقاً حتى تؤكده الإدارة
-function recordPayment(w, { amount, ref }) {
+function recordPayment(w, { amount, ref }, receipt) {
   const a = Number(amount); if (!(a > 0) || a > 5000) return { ok: false, error: 'مبلغ غير صحيح' };
-  const rf = String(ref || '').trim().slice(0, 60); if (rf.length < 3) return { ok: false, error: 'اكتب رقم الحوالة أو مرجعها' };
-  const p = { id: store.id('y'), workerId: w.id, amount: r2(a), ref: rf, at: Date.now(), status: 'pending' };
+  const rf = String(ref || '').trim().slice(0, 60); if (rf.length < 3 && !receipt) return { ok: false, error: 'ارفع صورة الإيصال أو اكتب رقم الحوالة' };
+  const p = { id: store.id('y'), workerId: w.id, amount: r2(a), ref: rf, at: Date.now(), status: 'pending', ...(receipt ? { receipt } : {}) };
   payments().push(p); store.save(); return { ok: true, payment: p };
 }
 // تأكيد الإدارة: تُسدَّد القيود الأقدم أولاً بقدر المبلغ
