@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
   protected void onCreate(Bundle savedInstanceState) {
     registerPlugin(ContactPickerPlugin.class);
     registerPlugin(GoogleSignInPlugin.class);
+    registerPlugin(WaSharePlugin.class);
     super.onCreate(savedInstanceState);
     // قناة «عاجل»: أهمية قصوى ليظهر الإشعار منبثقاً فوق التطبيقات بصوت واهتزاز، ولا تعتمد على وصول الجسر
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
