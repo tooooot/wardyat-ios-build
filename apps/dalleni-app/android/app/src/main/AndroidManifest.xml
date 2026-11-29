@@ -43,6 +43,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="moallem.wardyat.net" android:pathPrefix="/i/" />
                 <data android:scheme="https" android:host="moallem.wardyat.net" android:pathPrefix="/j/" />
+                <data android:scheme="https" android:host="moallem.wardyat.net" android:pathPrefix="/l/" />
             </intent-filter>
         </activity>
 

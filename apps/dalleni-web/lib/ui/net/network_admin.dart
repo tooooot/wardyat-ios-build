@@ -1,0 +1,87 @@
+// «المشرفون والمحلات» للمدير ولمشرف المنطقة: أضف وأرسل الدعوة، ومؤسسات تنتظر رابطها، وأخطاء الربط.
+import 'package:flutter/material.dart';
+import '../../api.dart';
+import '../ext.dart';
+import 'add_people.dart';
+import 'common.dart';
+
+class NetworkAdminScreen extends StatefulWidget {
+  const NetworkAdminScreen({super.key});
+  @override
+  State<NetworkAdminScreen> createState() => _NetworkAdminState();
+}
+
+class _NetworkAdminState extends State<NetworkAdminScreen> {
+  Map<String, dynamic>? data;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final j = await call(context, () => Api.get('/api/admin/invites'));
+    if (j != null && mounted) setState(() => data = j);
+  }
+
+  Future<void> _add(String type, String title) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddPeopleScreen(title: title, only: type, extra: {'type': type}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent')));
+    if (mounted) await load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = data;
+    final can = maps(d?['canAdd']).map((c) => c['type']).toSet();
+    final items = maps(d?['items']);
+    int count(String t) => items.where((i) => i['type'] == t).length;
+    int linked(String t) => items.where((i) => i['type'] == t && i['status'] == 'linked').length;
+    return Scaffold(
+      appBar: AppBar(title: const Text('المشرفون والمحلات')),
+      body: d == null
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: load,
+              child: ListView(key: const Key('network_admin'), padding: const EdgeInsets.all(14), children: [
+                if (can.contains('supervisor')) ...[
+                  Progress(title: 'مشرفون ارتبطوا', done: linked('supervisor'), total: count('supervisor') == 0 ? 1 : count('supervisor'), hint: 'خذ أكبر محل في الحي واجعله مشرفاً'),
+                  TaskCard(key: const Key('add_supervisor'), icon: Icons.badge, title: 'أضف مشرف منطقة', sub: 'الاسم والجوال، ثم دعوة بالواتساب', onTap: () => _add('supervisor', 'أضف مشرفين')),
+                  InfoRow(icon: Icons.add_business_outlined, title: 'أضف محلاً', sub: '${linked('shop')} مرتبط من ${count('shop')}', onTap: () => _add('shop', 'أضف محلات')),
+                ] else
+                  TaskCard(key: const Key('add_shop'), icon: Icons.add_business, title: 'أضف محلات', sub: '${linked('shop')} مرتبط من ${count('shop')}', onTap: () => _add('shop', 'أضف محلات')),
+                for (final i in items.where((i) => i['status'] != 'linked').take(10))
+                  InfoRow(icon: i['type'] == 'supervisor' ? Icons.badge_outlined : Icons.storefront_outlined, title: '${i['name']}', sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل'}[i['status']] ?? '', onTap: () => _add('${i['type']}', i['type'] == 'supervisor' ? 'أضف مشرفين' : 'أضف محلات')),
+                if (maps(d['ests']).isNotEmpty) const Padding(padding: EdgeInsets.only(top: 16), child: Text('مؤسسات تنتظر رابطها', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+                for (final e in maps(d['ests']))
+                  InfoRow(
+                    icon: Icons.apartment,
+                    title: '${e['name']}',
+                    sub: '${ltr(e['phone'])} · ${e['workers']} عامل',
+                    trailing: TextButton(
+                      onPressed: () async {
+                        await safeOpen(context, '${e['wa']}');
+                        if (context.mounted) await call(context, () => Api.post('/api/admin/invites/${e['inviteId']}/sent', {}));
+                      },
+                      child: const Text('واتساب'),
+                    ),
+                  ),
+                if (maps(d['errors']).isNotEmpty) const Padding(padding: EdgeInsets.only(top: 16), child: Text('أخطاء الربط', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+                for (final x in maps(d['errors']))
+                  InfoRow(
+                    icon: Icons.link_off,
+                    title: '${x['kindName']} · ${x['name'] ?? ''}',
+                    sub: '${x['message']}',
+                    trailing: TextButton(
+                      onPressed: () async {
+                        await call(context, () => Api.post('/api/admin/linklog/${x['id']}/resolve', {}));
+                        if (mounted) await load();
+                      },
+                      child: const Text('تم حله'),
+                    ),
+                  ),
+              ]),
+            ),
+    );
+  }
+}

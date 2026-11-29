@@ -74,8 +74,22 @@ function accrue(req) {
   const price = Number(req.price) || 0;
   if (!(price > 0)) return null;
   const e = { id: store.id('l'), at: Date.now(), partnerId: pay.p.id, workerId: w.id, requestId: req.id, customerId: req.customerId, price, commission: Number(process.env.COMMISSION_FLAT || 5), share: sponsorFlat(), status: 'accrued', ...(pay.via === 'qr' ? { kind: 'qr' } : {}) };
-  d().ledger.push(e); store.save(); return e;
+  d().ledger.push(e);
+  // المشرف يأخذ من حصة التطبيق لا من المحل ولا من العميل؛ حصة التطبيق تنقص بمقدارها
+  const shop = pay.p.shopId && (d().shops || {})[pay.p.shopId];
+  const sup = shop && shop.supervisorId && Object.entries(d().staff || {}).find(([h, s]) => h.startsWith(shop.supervisorId) && !s.test);
+  if (sup) {
+    const share = Math.min(supervisorFlat(), e.commission);
+    d().ledger.push({ id: store.id('l'), at: e.at, kind: 'supervisor', staffId: shop.supervisorId, fromPartnerId: pay.p.id, workerId: w.id, requestId: req.id, price: 0, commission: 0, share, status: 'accrued' });
+    e.platformNet = e.commission - share;
+  }
+  store.save(); return e;
 }
+const supervisorFlat = () => Number(process.env.SUPERVISOR_FLAT || 2);
+const supervisorTotals = (staffId) => {
+  const l = (d().ledger || []).filter((x) => x.kind === 'supervisor' && x.staffId === staffId && x.status !== 'void');
+  return { orders: l.length, total: l.reduce((a, x) => a + x.share, 0), paid: l.filter((x) => x.status === 'paid').reduce((a, x) => a + x.share, 0), perOrder: supervisorFlat() };
+};
 
 
 // باركود المحل: عميل جاء من رمز المحل يُنسب إليه. العمولات ثلاث فقط لكل عمل (المنصة والمستثمر والمحل، لكلٍّ 5 ريال): عمولة «المحل» تذهب لمحل واحد فقط؛
@@ -285,4 +299,4 @@ function journey(w) {
     : 'يعمل ويستلم أجره من العملاء';
   return { steps, done, next, labels: ['أُضيف', 'دُعي', 'سجّل', 'متصل', 'أول عمل'] };
 }
-module.exports = { placeWaiting, autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };
+module.exports = { supervisorTotals, placeWaiting, autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };

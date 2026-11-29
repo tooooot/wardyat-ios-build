@@ -3,15 +3,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../main.dart' show session;
 import 'login.dart';
+import 'net/setup.dart';
 
 /// رابط شخصي وصل من واتساب وفتح التطبيق (/i/ دعوة فني، /j/ مرشَّح): يُحفظ، وبعد الدخول يُربط الحساب به مباشرة بلا أي رمز.
 class LinkBinder {
   static const _key = 'pending_link';
-  static final _re = RegExp(r'^/([ij])/([a-f0-9]{32})$');
+  static final _re = RegExp(r'^/([ijl])/([a-f0-9]{32})$');
   static String? _pending;
   static bool _asked = false;
 
   static bool get has => _pending != null;
+  /// بيانات تنقص المربوط حديثاً (محل أو فني): تُفتح صفحتها بعد الربط
+  static Map<String, dynamic>? setup;
   static bool valid(String? v) => v != null && _re.hasMatch(v);
 
   /// من وسيط `?link=` (يضعه جسر التطبيق عند فتح الرابط) أو من المحفوظ سابقاً
@@ -37,10 +40,15 @@ class LinkBinder {
       final j = await Api.post('/api/link/bind', {'path': p});
       await _clear();
       await session.refresh();
+      session.openPartner();
+      if (j['setup'] != null) {
+        setup = Map<String, dynamic>.from(j['setup']);
+        return '';
+      }
       return (j['message'] ?? 'تم ربط حسابك').toString();
-    } on ApiError {
+    } on ApiError catch (e) {
       await _clear();   // رابط غير صالح أو مستخدم: لا نكرره
-      return null;
+      return p.startsWith('/l/') ? e.message : null;   // دعوة الواتساب: يعرف سبب التعذّر
     } catch (_) {
       return null;      // شبكة: نبقيه ونعيد المحاولة لاحقاً
     }
@@ -57,6 +65,12 @@ class LinkBinder {
       return;
     }
     final m = await flush();
-    if (m != null) msg.currentState?.showSnackBar(SnackBar(content: Text(m)));
+    final s = setup;
+    if (s != null) {
+      setup = null;
+      nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => InviteSetupScreen(setup: s)));
+    } else if (m != null && m.isNotEmpty) {
+      msg.currentState?.showSnackBar(SnackBar(content: Text(m), duration: const Duration(seconds: 6)));
+    }
   }
 }

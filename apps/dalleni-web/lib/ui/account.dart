@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../main.dart';
 import 'widgets.dart';
+import 'net/setup.dart';
 import '../api.dart';
 
 /// حسابي: الاسم والجوال، وتغيير الدور (عميل / فني / الإدارة) والخروج. الدور يُغيَّر من هنا فقط، لا من الخريطة.
@@ -63,6 +64,21 @@ class AccountScreen extends StatelessWidget {
           OutlinedButton.icon(key: const Key('edit_worker'), onPressed: onEditWorker, icon: const Icon(Icons.edit_outlined), label: const Text('تعديل ملفي كفني')),
         ],
         const SizedBox(height: 24),
+        if (session.net?['shop'] != null || session.net?['est'] != null)
+          Card(child: ListTile(
+            key: const Key('open_partner'),
+            leading: const Icon(Icons.storefront),
+            title: Text('${session.net?['shop']?['name'] ?? session.net?['est']?['name']}'),
+            subtitle: const Text('صفحة محلك'),
+            onTap: () { Navigator.of(context).popUntil((r) => r.isFirst); session.openPartner(); },
+          ))
+        else
+          Card(child: ListTile(
+            key: const Key('register_shop'),
+            leading: const Icon(Icons.add_business),
+            title: const Text('عندي محل: أسجّله'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopSignupScreen())),
+          )),
         const Text('التبديل إلى', style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         SegmentedButton<String>(

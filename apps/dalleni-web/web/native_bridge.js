@@ -31,7 +31,7 @@
   (function () {
     function go(u) {
       try {
-        var m = String(u || '').match(/^https:\/\/moallem\.wardyat\.net(\/[ij]\/[a-f0-9]{32})/); if (!m) return;
+        var m = String(u || '').match(/^(?:https:\/\/moallem\.wardyat\.net|dalleni:\/)(\/[ijl]\/[a-f0-9]{32})/); if (!m) return;
         if (sessionStorage.getItem('dl_link') === m[1]) return;
         sessionStorage.setItem('dl_link', m[1]);
         location.replace('/?link=' + encodeURIComponent(m[1]));

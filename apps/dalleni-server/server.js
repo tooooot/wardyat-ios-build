@@ -363,7 +363,8 @@ async function api(req, res, url) {
     const hits = (shopSignupHits[ip] = (shopSignupHits[ip] || []).filter((t) => now() - t < 3600e3));
     if (hits.length >= Number(process.env.SHOP_SIGNUP_LIMIT || 30)) return fail(res, 429, 'محاولات كثيرة، حاول بعد ساعة');
     hits.push(now());
-    const r0 = shopSignup.submit(body, normPhone); return r0.ok ? send(res, 200, { ok: true }) : fail(res, r0.code, r0.error);
+    const owner = authUser(req);
+    const r0 = shopSignup.submit(body, normPhone, owner ? owner.id : null); return r0.ok ? send(res, 200, { ok: true }) : fail(res, r0.code, r0.error);
   }
   if (p === '/api/join/shop' && m === 'GET') {   // أي محل سيكون العامل تحته؟ (للمعاينة في صفحة التسجيل)
     const pl = partners.placeFor({ craft: url.searchParams.get('craft') || '', lat: num(url.searchParams.get('lat')), lng: num(url.searchParams.get('lng')) });
@@ -695,6 +696,11 @@ async function api(req, res, url) {
     const bl = account.blockers(user); if (bl.length) return fail(res, 409, bl.join('. '));
     account.remove(user); return send(res, 200, { ok: true });
   }
+  if (p === '/api/me/network' && m === 'GET') {
+    const me = network.whoAmI(user, identityFor);
+    if (me.supervisor) me.supervisor.income = partners.supervisorTotals(me.supervisor.id);
+    return send(res, 200, me);
+  }
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
@@ -885,6 +891,20 @@ async function api(req, res, url) {
 
   // ----- الفني -----
   if (p === '/api/link/bind' && m === 'POST') {   // رابط شخصي فتح التطبيق: يربط الحساب الحالي (/j/ مرشَّح، /i/ فني) بلا رموز
+    const ml = String(body.path || '').match(/^\/l\/([a-f0-9]{32})$/);
+    if (ml) {   // دعوة من واتساب فتحت التطبيق: يُربط الحساب الحالي بمن أضافه
+      const ua = req.headers['user-agent'] || '';
+      const o = network.open(ml[1], ua); if (o.error) return fail(res, 404, o.error);
+      const r = network.bind(ml[1], user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua });
+      if (r.error) return fail(res, 409, r.error);
+      const inv = r.inv;
+      if (!network.next(inv)) {
+        if (inv.doneAt) return send(res, 200, { ok: true, type: inv.type, message: 'حسابك مربوط' });
+        const est = inv.estId ? network.ests()[inv.estId] : null;
+        return send(res, 200, { ok: true, type: inv.type, setup: { token: inv.token, key: inv.setupKey, type: inv.type, name: inv.name, by: inv.by.name, estName: est ? est.name : null } });
+      }
+      return send(res, 200, { ok: true, type: inv.type, message: { supervisor: 'صرت مشرف منطقة', shop: 'ارتبط محلك', est: 'ارتبطت مؤسستك' }[inv.type] || 'تم الربط' });
+    }
     const mt = String(body.path || '').match(/^\/([ij])\/([a-f0-9]{32})$/); if (!mt) return fail(res, 400, 'رابط غير صالح');
     if (mt[1] === 'j') { const r = journeys.bind(mt[2], user); if (!r.ok) return fail(res, 404, 'الرابط غير صالح أو منتهٍ'); return send(res, 200, { ok: true, message: 'تم ربط حسابك، وسنكمل معك الخطوات' }); }
     if (!claimWorkerByToken(mt[2], user)) return fail(res, 409, 'تعذّر ربط حسابك بهذه الدعوة');
@@ -2072,6 +2092,7 @@ async function admin(req, res, url, body) {
     if (shop) { x.shopId = shop.id; x.type = 'shop'; if (shop.status !== 'suspended') shop.status = 'responsible'; }
     if (shop) { try { await places.details(shop); } catch (e) { logErr(e); } }
     x.consent = true;
+    if (shop && shop.userId) x.userId = shop.userId;
     if (shop && !x.area && shopnotify.supervisorName(shop)) x.area = `مشرف: ${shopnotify.supervisorName(shop)}`;
     for (const o of partners.placeWaiting()) ping(o.userId, { title: 'محل أقرب لك', body: `${o.name} يبعد ${o.km} كم. اتصل به${o.phone ? ' على +' + o.phone : ''} ليضيفك إلى فريقه`, data: { type: 'nearerShop' }, tag: 'nearer' });
     audit('addPartner', { name: nm }); store.save();
@@ -2130,7 +2151,7 @@ async function webPages(req, res, url) {
   // ربط الروابط العميقة: الرابط الشخصي يفتح التطبيق مباشرة إن كان مثبتاً (أندرويد App Links وiOS Universal Links)
   if (p === '/.well-known/assetlinks.json' && m === 'GET') return send(res, 200, [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.wardyat.dalleni',
     sha256_cert_fingerprints: ['5B:DF:4B:1F:A9:05:7D:29:B0:B0:1D:CA:D9:56:3F:79:06:69:F0:ED:99:FE:6C:8E:67:2F:9E:DF:9F:C7:8E:C0', '77:5F:2F:8C:52:88:7D:D2:9C:BE:7D:B0:24:24:28:2B:BC:3C:24:B6:9D:B1:41:86:9E:00:5C:7B:33:F7:3A:D1'] } }]);
-  if (p === '/.well-known/apple-app-site-association' && m === 'GET') return send(res, 200, { applinks: { details: [{ appIDs: ['823299AJGN.net.wardyat.dalleni'], components: [{ '/': '/i/*' }, { '/': '/j/*' }] }] } });
+  if (p === '/.well-known/apple-app-site-association' && m === 'GET') return send(res, 200, { applinks: { details: [{ appIDs: ['823299AJGN.net.wardyat.dalleni'], components: [{ '/': '/i/*' }, { '/': '/j/*' }, { '/': '/l/*' }] }] } });
   // الرابط الشخصي للمرشَّح: صفحة ترحيب بزرّي الدخول؛ الدخول يربط حسابه بسجله مباشرة (بلا رموز)
   mm0 = p.match(/^\/j\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
   if (mm0 && m === 'GET') {

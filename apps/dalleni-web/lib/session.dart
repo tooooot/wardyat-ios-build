@@ -11,6 +11,38 @@ class Session extends ChangeNotifier {
   bool workerMode = false;
   bool staffMode = false;
   bool get isStaff => user?['staff'] != null;
+  /// دوري في الشبكة: محل و/أو مؤسسة و/أو مشرف
+  Map<String, dynamic>? net;
+  bool preferCustomer = false;
+  /// صاحب محل (ولو كان مشرفاً) أو مؤسسة يفتح على صفحته، والمدير يبقى على لوحة الإدارة
+  bool get partnerShop => tryLabel == null && !preferCustomer && net?['shop'] != null && net?['owner'] != true;
+  bool get partnerEst => tryLabel == null && !preferCustomer && net?['est'] != null && net?['shop'] == null && net?['owner'] != true && !isStaff;
+
+  Future<void> loadNet() async {
+    try {
+      final j = await Api.get('/api/me/network');
+      net = j.containsKey('shop') ? j : null;
+    } catch (_) {
+      net = null;
+    }
+  }
+
+  void openWorker() {
+    staffMode = false;
+    workerMode = true;
+    preferCustomer = true;
+    notifyListeners();
+  }
+
+  void openStaff() {
+    preferCustomer = true;
+    setStaff();
+  }
+
+  void openPartner() {
+    preferCustomer = false;
+    notifyListeners();
+  }
   /// بيئة التجربة: اسم الدور الذي يجرّبه المالك الآن (null = حسابه الحقيقي)، وجلسته الأصلية محفوظة للعودة
   String? tryLabel;
   String? _ownerToken;
@@ -59,6 +91,7 @@ class Session extends ChangeNotifier {
     final j = await Api.get('/api/me');
     user = Map<String, dynamic>.from(j['user']);
     worker = j['worker'] == null ? null : Map<String, dynamic>.from(j['worker']);
+    await loadNet();
     Realtime.start();
     Native.initPush();
     notifyListeners();
@@ -90,6 +123,7 @@ class Session extends ChangeNotifier {
   }
 
   void setMode(bool w) {
+    preferCustomer = true;
     staffMode = false;
     workerMode = w;
     notifyListeners();
@@ -131,6 +165,8 @@ class Session extends ChangeNotifier {
     await Api.saveToken(null);
     user = null;
     worker = null;
+    net = null;
+    preferCustomer = false;
     workerMode = false;
     staffMode = false;
     notifyListeners();

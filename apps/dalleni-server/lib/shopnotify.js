@@ -102,7 +102,8 @@ function run(pingUser) {
   store.save();
   return Promise.all(out.map(async (e) => {
     e.sent = await toShop(e.p, e.title, e.body);
-    for (const u of (e.est ? [] : supervisorsOf(e.p))) pingUser(u.id, { title: e.title, body: `محل ${e.p.name}: ${e.body.split('.')[0]}`, data: { type: 'shop', kind: e.kind }, tag: `shop-${e.kind}`, urgent: e.kind === 'ticket' });
+    if (e.p.userId) pingUser(e.p.userId, { title: e.title, body: e.body, data: { type: 'shop', kind: e.kind }, tag: `own-${e.kind}`, urgent: e.kind === 'ticket' });
+    for (const u of (e.est ? [] : supervisorsOf(e.p).filter((x) => x.id !== e.p.userId))) pingUser(u.id, { title: e.title, body: `محل ${e.p.name}: ${e.body.split('.')[0]}`, data: { type: 'shop', kind: e.kind }, tag: `shop-${e.kind}`, urgent: e.kind === 'ticket' });
     return e;
   }));
 }

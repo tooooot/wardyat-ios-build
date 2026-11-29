@@ -11,7 +11,7 @@ function setOpen(v) { const x = d(); x.settings = x.settings || {}; x.settings.s
 const crafts = () => cfg.crafts.filter((c) => c.id !== 'other');
 const MAX_PENDING = 500;
 
-function submit(body, normPhone) {
+function submit(body, normPhone, userId) {
   if (!isOpen()) return { code: 403, error: 'التسجيل مغلق حالياً' };
   const name = String(body.name || '').trim().slice(0, 60);
   const contact = String(body.contact || '').trim().slice(0, 60);
@@ -33,6 +33,7 @@ function submit(body, normPhone) {
   // رابط مشرف المنطقة (?s=) يربط المحل به لتصله إشعاراته
   const sup = /^[a-f0-9]{10}$/.test(String(body.s || '')) && Object.keys(d().staff || {}).find((h) => h.startsWith(body.s));
   if (sup) sh.supervisorId = String(body.s);
+  if (userId) sh.userId = userId;
   d().shops[sh.id] = sh; store.save();
   return { ok: true };
 }

@@ -21,6 +21,7 @@ import 'vehicles_admin.dart';
 import 'shops_admin.dart';
 import 'districts_admin.dart';
 import 'team_admin.dart';
+import 'net/network_admin.dart';
 import 'services.dart' show money;
 import 'customers_admin.dart';
 import 'people_admin.dart';
@@ -390,6 +391,7 @@ class _ToolsScreen extends StatelessWidget {
       if (full) ('الجودة والمال', 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, const MetricsScreen(), false),
       if (full) ('المتابعة', 'الخريطة الحية', 'الفنيون والطلبات على الخريطة', Icons.map, const LiveMapScreen(), false),
       if (full) ('المتابعة', 'نظرة مباشرة', 'أرقام اللحظة ورابط تسجيل الفنيين', Icons.speed_outlined, const LiveAdminScreen(), false),
+      if (full || area) ('الشبكة', 'المشرفون والمحلات', 'أضف وأرسل الدعوة بالواتساب', Icons.person_add_alt_1, const NetworkAdminScreen(), true),
       if (owner) ('الفريق', 'الفريق والأدوار', 'أضف موظفاً وحدد دوره', Icons.groups_outlined, const TeamAdminScreen(), false),
       if (owner) ('النظام', 'الذكاء الاصطناعي', 'حالة الوكيل وتعليماته', Icons.smart_toy_outlined, const AiAdminScreen(), false),
       if (owner) ('النظام', 'صحة النظام', 'القرص والنسخ ومفتاح إيقاف الرسائل', Icons.monitor_heart_outlined, const HealthAdminScreen(), false),

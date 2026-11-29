@@ -56,7 +56,8 @@ const linkOf = (inv) => `${cfg.baseUrl}/l/${inv.token}`;
 function message(inv, fromName) {
   const first = { supervisor: 'أضفتك مشرف منطقة في «معلم»: تضيف محلات منطقتك وتتابعها.', shop: 'أضفنا محلكم في «معلم»: تصلكم طلبات الصيانة وتضيفون فنييكم.',
     worker: 'أضفتك فنياً في «معلم»: تصلك طلبات صيانة قريبة منك.', est: 'عمالكم مسجّلون في «معلم». من لوحة مؤسستكم تتابعونهم وتضيفون وتوقفون.' }[inv.type];
-  return `السلام عليكم ${inv.name} 👋\n${first}\n${fromName ? `من: ${fromName}\n` : ''}\nافتح رابطك الخاص وسجّل الدخول (لا تشاركه):\n${linkOf(inv)}`;
+  const video = inv.type === 'worker' ? 'tech' : inv.type === 'est' ? null : 'shop';
+  return `السلام عليكم ${inv.name} 👋\n${first}\n${fromName ? `من: ${fromName}\n` : ''}${video ? `\nمقطع قصير:\n${cfg.baseUrl}/v/${video}.mp4\n` : ''}\nثم اضغط رابطك الخاص (لا تشاركه):\n${linkOf(inv)}`;
 }
 function view(inv) {
   const status = inv.boundAt ? (inv.doneAt ? 'linked' : 'setup') : inv.openedAt ? 'opened' : inv.sentAt ? 'sent' : 'new';
@@ -176,16 +177,19 @@ function setup(token, body, normPhone) {
     const craft = String(body.craft || ''); if (!crafts().some((c) => c.id === craft)) return fail('اختر حرفتك');
     let e = inv.estId ? ests()[inv.estId] : null;
     if (!e) {
+      // المؤسسة لا توقف العمل: تُضاف الآن أو لاحقاً
       const nm = String(body.estName || '').trim().slice(0, 60); const ph = normPhone(body.estPhone);
-      if (!nm || !ph) return fail('اكتب اسم مؤسستك ورقم جوالها');
-      if (ph === inv.phone) return fail('رقم المؤسسة لا يكون رقمك');
-      e = findOrCreateEst(nm, ph);
+      if (nm || String(body.estPhone || '').trim()) {
+        if (!nm || !ph) return fail('اكتب اسم المؤسسة ورقم جوالها، أو اتركها لوقت لاحق');
+        if (ph === inv.phone) return fail('رقم المؤسسة لا يكون رقمك');
+        e = findOrCreateEst(nm, ph);
+      }
     }
     let w = Object.values(d().workers).find((x) => x.userId === user.id) || Object.values(d().workers).find((x) => x.phone === inv.phone && !x.test);
     const fromShop = inv.by.type === 'shop';
     if (w && w.partnerId && w.partnerId !== p.id && !w.partnerRemoved && !w.autoPlaced) return fail('أنت ضمن فريق محل آخر. اطلب منه إزالتك أولاً.');
     if (!w) { const { slugify } = require('./core'); w = { id: store.id('w'), phone: inv.phone, name: inv.name, craft, slug: slugify(inv.name), claimed: false, verified: false, online: false, jobs: 0, rating: 0, ratingCount: 0, createdAt: now() }; d().workers[w.id] = w; }
-    Object.assign(w, { craft, claimed: true, userId: user.id, estId: e.id, partnerId: p.id, partnerSince: now(), partnerRemoved: null });
+    Object.assign(w, { craft, claimed: true, userId: user.id, estId: e ? e.id : w.estId || null, partnerId: p.id, partnerSince: now(), partnerRemoved: null });
     delete w.autoPlaced; delete w.estPaused;
     const sh = p.shopId && d().shops[p.shopId];
     if (hasPt) { w.lat = lat; w.lng = lng; } else if (w.lat == null && sh) { w.lat = sh.lat; w.lng = sh.lng; w.approxLocation = true; }
@@ -195,7 +199,7 @@ function setup(token, body, normPhone) {
     user.role = 'worker'; user.name = user.name || w.name; if (!user.phone) user.phone = inv.phone;
     inv.doneAt = now(); inv.workerId = w.id; store.save();
     if (w.verified && !shoprule.shopOk(w)) { w.verified = false; w.heldForShop = now(); store.save(); }
-    return { done: true, waiting: !w.verified ? (fromShop ? `بانتظار مؤسسة «${e.name}» أن تفتح لوحتها` : 'بانتظار قبول المحل') : null };
+    return { done: true, waiting: !w.verified ? (fromShop && e ? `بانتظار مؤسسة «${e.name}» أن تفتح لوحتها` : 'بانتظار قبول المحل') : null };
   }
   return fail('لا يحتاج هذا الرابط بيانات إضافية');
 }
@@ -208,4 +212,17 @@ function sweep() {
   }
 }
 
-module.exports = { add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+// «من أنا في الشبكة»: محل و/أو مؤسسة و/أو مشرف، للمستخدم المسجّل
+function whoAmI(user, identityFor) {
+  const em = user.emailVerified ? String(user.email || '').toLowerCase() : '';
+  const who = em ? identityFor(em) : null;
+  const staff = em ? Object.entries(d().staff || {}).find(([, s]) => s.email === em) : null;
+  const supId = staff && who && who.role === 'area' ? staff[0].slice(0, 10) : null;
+  const p = Object.values(d().partners || {}).find((x) => x.userId === user.id && x.status === 'active');
+  if (p && supId) { const sh = p.shopId && d().shops[p.shopId]; if (sh && !sh.supervisorId) { sh.supervisorId = supId; store.save(); } }
+  const e = Object.values(ests()).find((x) => x.userId === user.id);
+  return { shop: p ? { token: p.token, id: p.id, name: p.name } : null, est: e ? { token: e.token, name: e.name } : null,
+    supervisor: supId ? { id: supId, name: who.name, shopLink: `${cfg.baseUrl}/shop?s=${supId}` } : null, owner: !!(who && who.role === 'owner') };
+}
+
+module.exports = { whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };

@@ -1,0 +1,179 @@
+// الربط من دعوة الواتساب، وصفحة المحل والمشرف، والإضافة والإرسال
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:fanni/main.dart';
+import 'package:fanni/native.dart';
+import 'package:fanni/ui/link_bind.dart';
+import 'package:fanni/ui/net/add_people.dart';
+import 'package:fanni/ui/net/setup.dart';
+import 'package:fanni/ui/net/shop_home.dart';
+import 'package:fanni/ui/net/network_admin.dart';
+import 'helpers.dart';
+
+final tok = 'a' * 32;
+
+Map<String, dynamic> net({bool shop = true, bool supervisor = false}) => {
+      'shop': shop ? {'token': 'p1', 'id': 'p1', 'name': 'محل الأمانة'} : null,
+      'est': null,
+      'supervisor': supervisor ? {'id': 's1', 'name': 'سعد', 'shopLink': 'x', 'income': {'total': 14, 'orders': 7, 'perOrder': 2}} : null,
+      'owner': false,
+    };
+
+Map<String, dynamic> state({List<Map<String, dynamic>> workers = const []}) => {'workers': workers, 'money': {'accrued': 35, 'paid': 0, 'held': 0, 'jobs': 7}, 'qr': {'link': 'https://x/q'}, 'share': 'https://wa.me/?text=x'};
+
+void shopRoutes({List<Map<String, dynamic>> workers = const [], List<Map<String, dynamic>> tickets = const []}) {
+  server.json('GET', '/api/partner/p1/state', state(workers: workers));
+  server.json('GET', '/api/partner/p1/tickets', {'items': tickets, 'team': []});
+}
+
+void main() {
+  test('لصق القائمة: الاسم قبل الرقم أو بعده، وبالأرقام العربية', () {
+    expect(parsePeople('أبو أحمد ٠٥٥٥١٢٣٤٥٦\n0501234567 محل النور\nسطر بلا رقم'), [
+      {'name': 'أبو أحمد', 'phone': '0555123456'},
+      {'name': 'محل النور', 'phone': '0501234567'},
+    ]);
+  });
+
+  testWidgets('دعوة /l/ تنقصها بيانات: يربط ثم يفتح صفحة الإكمال', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/bind', {'ok': true, 'type': 'shop', 'setup': {'token': tok, 'key': 'k1', 'type': 'shop', 'name': 'محل الأمانة', 'by': 'سعد'}});
+    server.json('GET', '/api/me', me());
+    server.json('GET', '/api/me/network', net(shop: false));
+    await LinkBinder.init('/l/$tok');
+    expect(LinkBinder.has, true);
+    expect(await LinkBinder.flush(), '');
+    expect(server.where('POST', '/api/link/bind').single.$3['path'], '/l/$tok');
+    expect(LinkBinder.setup?['type'], 'shop');
+    LinkBinder.setup = null;
+  });
+
+  testWidgets('رفض ربط دعوة /l/ يظهر سببه', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/bind', {'error': 'هذا الرابط مربوط بحساب آخر'}, status: 409);
+    await LinkBinder.init('/l/$tok');
+    expect(await LinkBinder.flush(), 'هذا الرابط مربوط بحساب آخر');
+    expect(LinkBinder.has, false);
+  });
+
+  testWidgets('إعداد المحل: تخصصات ثم موقع ثم إرسال بالمفتاح', (t) async {
+    await setupApp(t, user: me(), location: const LatLng(21.54, 39.17));
+    server.json('POST', '/api/link/setup/$tok', {'go': '/p/x'});
+    server.json('GET', '/api/me', me());
+    server.json('GET', '/api/me/network', net());
+    await t.pumpWidget(MaterialApp(home: InviteSetupScreen(setup: {'token': tok, 'key': 'k1', 'type': 'shop', 'name': 'محل', 'by': 'سعد'})));
+    await t.tap(find.byKey(const Key('craft_ac')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('setup_next')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('use_my_location')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const Key('setup_send')));
+    await t.tap(find.byKey(const Key('setup_send')));
+    await t.pumpAndSettle();
+    final c = server.where('POST', '/api/link/setup/$tok').single.$3;
+    expect(c['key'], 'k1');
+    expect(c['crafts'], ['ac']);
+    expect(c['lat'], 21.54);
+    expect(find.byKey(const Key('setup_done')), findsOneWidget);
+  });
+
+  testWidgets('إعداد الفني: حرفة بلمسة، والمؤسسة «لاحقاً»، ثم إنهاء', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/setup/$tok', {'done': true, 'waiting': null});
+    server.json('GET', '/api/me', me(role: 'worker', worker: worker()));
+    server.json('GET', '/api/me/network', net(shop: false));
+    await t.pumpWidget(MaterialApp(home: InviteSetupScreen(setup: {'token': tok, 'key': 'k2', 'type': 'worker', 'name': 'سالم', 'by': 'محل الأمانة'})));
+    await t.tap(find.byKey(const Key('craft_ac')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('est_later')));
+    await t.tap(find.byKey(const Key('est_later')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('setup_send')));
+    await t.tap(find.byKey(const Key('setup_send')));
+    await t.pumpAndSettle();
+    final c = server.where('POST', '/api/link/setup/$tok').single.$3;
+    expect(c['craft'], 'ac');
+    expect(c['estName'], '');
+    session.preferCustomer = false;
+  });
+
+  testWidgets('صاحب المحل يفتح على صفحته بتبويباتها، والمهمة البارزة قبول الفني', (t) async {
+    await setupApp(t, user: me());
+    session.net = net();
+    session.preferCustomer = false;
+    shopRoutes(workers: [{'id': 'w9', 'name': 'نادر', 'craft': 'سباكة', 'verified': false, 'claimed': true}]);
+    server.json('POST', '/api/partner/p1/workers/w9/approve', {'ok': true});
+    await t.pumpWidget(const DalleniApp());
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byType(ShopHome), findsOneWidget);
+    for (final s in ['اليوم', 'فريقي', 'عمولاتي', 'المزيد']) {
+      expect(find.text(s), findsWidgets);
+    }
+    expect(find.text('حيّي (مشرف)'), findsNothing);
+    await t.tap(find.byKey(const Key('task_pending')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('approve_worker')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/partner/p1/workers/w9/approve'), hasLength(1));
+    await t.pumpWidget(const SizedBox());
+    session.net = null;
+  });
+
+  testWidgets('المشرف صاحب المحل: صفحة واحدة بقسمين، ودخله ظاهر', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'area', 'roleName': 'مشرف منطقة'}), staffMode: true);
+    session.net = net(supervisor: true);
+    session.preferCustomer = false;
+    shopRoutes();
+    server.json('GET', '/api/me/network', net(supervisor: true));
+    server.json('GET', '/api/admin/invites', {'items': [{'id': 'v1', 'type': 'shop', 'name': 'محل النور', 'phone': '966555000001', 'status': 'sent', 'wa': 'https://wa.me/966555000001'}]});
+    await t.pumpWidget(const DalleniApp());
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byType(ShopHome), findsOneWidget);
+    await t.tap(find.text('حيّي (مشرف)'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('دخلك من الحي: 14'), findsOneWidget);
+    expect(find.text('محل النور'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    session.net = null;
+  });
+
+  testWidgets('الإضافة من جهات الاتصال ثم الإرسال بالواتساب وتعليمه مرسلاً', (t) async {
+    await setupApp(t, user: me());
+    Native.pickContactFn = () async => {'name': 'ماجد', 'phone': '0555111002'};
+    var added = false;
+    server.on('GET', '/api/partner/p1/invites', (_) => {'items': added ? [{'id': 'v7', 'type': 'worker', 'name': 'ماجد', 'phone': '966555111002', 'status': 'new', 'wa': 'https://wa.me/966555111002?text=hi'}] : []});
+    server.on('POST', '/api/partner/p1/invites', (_) {
+      added = true;
+      return {'added': [], 'failed': []};
+    });
+    server.json('POST', '/api/partner/p1/invites/v7/sent', {'ok': true});
+    await t.pumpWidget(MaterialApp(home: AddPeopleScreen(title: 'أضف فنيين', listPath: '/api/partner/p1/invites', addPath: '/api/partner/p1/invites', sentPath: (id) => '/api/partner/p1/invites/$id/sent')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('np_contacts')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('np_add')));
+    await t.pumpAndSettle();
+    final post = server.where('POST', '/api/partner/p1/invites').first.$3;
+    expect((post['items'] as List).single['phone'], '0555111002');
+    await t.tap(find.byKey(const Key('wa_v7')));
+    await t.pumpAndSettle();
+    expect(launched.single, contains('wa.me/966555111002'));
+    expect(server.where('POST', '/api/partner/p1/invites/v7/sent'), hasLength(1));
+  });
+
+  testWidgets('المدير: يضيف مشرفاً، ومشرف المنطقة لا يرى إلا المحلات', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/invites', {'canAdd': [{'type': 'supervisor'}, {'type': 'shop'}], 'items': [], 'ests': [], 'errors': [{'id': 'k1', 'kindName': 'رابط استُخدم بحساب آخر', 'name': 'محل', 'message': 'x'}]});
+    await t.pumpWidget(const MaterialApp(home: NetworkAdminScreen()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('add_supervisor')), findsOneWidget);
+    expect(find.textContaining('رابط استُخدم'), findsOneWidget);
+    server.json('GET', '/api/admin/invites', {'canAdd': [{'type': 'shop'}], 'items': [], 'ests': [], 'errors': []});
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(const MaterialApp(home: NetworkAdminScreen()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('add_supervisor')), findsNothing);
+    expect(find.byKey(const Key('add_shop')), findsOneWidget);
+  });
+}

@@ -1,0 +1,307 @@
+// صفحة المحل، ومعها «حيّي» إن كان صاحبه مشرف منطقة: اليوم · فريقي · عمولاتي · المزيد
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../../api.dart';
+import '../../main.dart' show session, navy;
+import '../ext.dart';
+import '../menus.dart';
+import 'add_people.dart';
+import 'common.dart';
+
+class ShopHome extends StatefulWidget {
+  const ShopHome({super.key});
+  @override
+  State<ShopHome> createState() => _ShopHomeState();
+}
+
+class _ShopHomeState extends State<ShopHome> {
+  int tab = 0;
+  int seg = 0;
+  Map<String, dynamic>? st;
+  List<Map<String, dynamic>> tickets = [], team = [], mine = [];
+  String? err;
+  Timer? timer;
+
+  String get token => '${session.net?['shop']?['token']}';
+  Map<String, dynamic>? get sup => session.net?['supervisor'] == null ? null : Map<String, dynamic>.from(session.net!['supervisor']);
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+    timer = Timer.periodic(const Duration(seconds: 30), (_) => load());
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    try {
+      final a = await Api.get('/api/partner/$token/state');
+      final b = await Api.get('/api/partner/$token/tickets');
+      Map<String, dynamic>? c;
+      if (sup != null) {
+        try {
+          c = await Api.get('/api/admin/invites');
+          await session.loadNet();
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        st = a;
+        tickets = maps(b['items']);
+        team = maps(b['team']);
+        if (c != null) mine = maps(c['items']).where((i) => i['type'] == 'shop').toList();
+        err = null;
+      });
+    } on ApiError catch (e) {
+      if (mounted) setState(() => err = e.message);
+    }
+  }
+
+  List<Map<String, dynamic>> get workers => maps(st?['workers']);
+  List<Map<String, dynamic>> get pending => workers.where((w) => w['verified'] != true && w['claimed'] == true).toList();
+  List<Map<String, dynamic>> get open => tickets.where((t) => t['canResolve'] == true).toList();
+
+  void _push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => load());
+
+  void _addWorkers() => _push(AddPeopleScreen(title: 'أضف فنيين', listPath: '/api/partner/$token/invites', addPath: '/api/partner/$token/invites', sentPath: (id) => '/api/partner/$token/invites/$id/sent'));
+  void _addShops() => _push(AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent'));
+  void _pending(Map<String, dynamic> w) => _push(PendingWorkerScreen(token: token, worker: w));
+  void _ticket(Map<String, dynamic> t) => _push(ShopTicketScreen(token: token, ticket: t, team: team));
+
+  // ───── اليوم
+  List<Widget> _today() {
+    final out = <Widget>[];
+    final online = workers.where((w) => w['online'] == true).length;
+    final verified = workers.where((w) => w['verified'] == true).length;
+    // مهمة واحدة بارزة بالأولوية: بلاغ ← فني ينتظر ← أضف فنيين
+    final Widget task;
+    if (open.isNotEmpty) {
+      task = TaskCard(key: const Key('task_ticket'), icon: Icons.flag, title: 'بلاغ: ${open.first['categoryName'] ?? ''}', sub: '${open.first['workerName'] ?? ''} · رد قبل انتهاء المهلة', onTap: () => _ticket(open.first));
+    } else if (pending.isNotEmpty) {
+      task = TaskCard(key: const Key('task_pending'), icon: Icons.person_add, title: '${pending.first['name']} ينتظر قبولك', sub: '${pending.first['craft'] ?? ''}', onTap: () => _pending(pending.first));
+    } else {
+      task = TaskCard(key: const Key('task_add'), icon: Icons.person_add_alt_1, title: workers.isEmpty ? 'أضف أول فني' : 'أضف فنيين', sub: 'من جهات الاتصال، ثم دعوة بالواتساب', onTap: _addWorkers);
+    }
+    final ready = [workers.isNotEmpty, verified > 0, online > 0].where((x) => x).length;
+    out.add(Progress(title: 'محلك جاهز للطلبات', done: ready, total: 3, hint: workers.isEmpty ? 'أول خطوة: فني واحد' : verified == 0 ? 'اقبل فنييك' : online == 0 ? 'اطلب من فنييك تفعيل «متصل»' : 'تستقبل الطلبات الآن'));
+    out.add(task);
+    for (final t in open.skip(1)) {
+      out.add(InfoRow(icon: Icons.flag_outlined, title: 'بلاغ: ${t['categoryName'] ?? ''}', sub: '${t['workerName'] ?? ''}', onTap: () => _ticket(t)));
+    }
+    for (final w in pending.skip(open.isEmpty ? 1 : 0)) {
+      out.add(InfoRow(icon: Icons.person_outline, title: '${w['name']} ينتظر قبولك', sub: '${w['craft'] ?? ''}', onTap: () => _pending(w)));
+    }
+    if (open.isNotEmpty || pending.isNotEmpty) out.add(InfoRow(icon: Icons.person_add_alt, title: 'أضف فنيين', onTap: _addWorkers));
+    out.add(InfoRow(icon: Icons.payments_outlined, title: 'ربح محلك: ${st?['money']?['accrued'] ?? 0} ريال', sub: '$online متصل من ${workers.length}'));
+    return out;
+  }
+
+  // ───── حيّي (مشرف المنطقة)
+  List<Widget> _hood() {
+    final income = Map<String, dynamic>.from((session.net?['supervisor']?['income'] ?? {}) as Map);
+    final linked = mine.where((i) => i['status'] == 'linked').length;
+    final waiting = mine.where((i) => i['status'] != 'linked').toList();
+    return [
+      Progress(title: 'محلاتك المرتبطة', done: linked, total: mine.isEmpty ? 1 : mine.length, hint: mine.isEmpty ? 'ابدأ بأول محل تعرفه في حيّك' : '${waiting.length} لم يكمل بعد'),
+      TaskCard(key: const Key('task_shops'), icon: Icons.add_business, title: waiting.isEmpty ? 'أضف محلات' : 'تابع ${waiting.length} محلاً لم يكمل', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
+      for (final i in waiting.take(6)) InfoRow(icon: Icons.storefront_outlined, title: '${i['name']}', sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل بياناته'}[i['status']] ?? '${i['status']}', onTap: _addShops),
+      InfoRow(icon: Icons.payments_outlined, title: 'دخلك من الحي: ${income['total'] ?? 0} ريال', sub: '${income['perOrder'] ?? 2} ريال عن كل طلب مكتمل · ${income['orders'] ?? 0} طلباً'),
+    ];
+  }
+
+  List<Widget> _teamTab() => [
+        GuideButton('أضف فنيين', key: const Key('team_add_btn'), onPressed: _addWorkers),
+        const SizedBox(height: 8),
+        if (workers.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا فنيين بعد'))),
+        for (final w in workers)
+          InfoRow(
+            leading: CircleAvatar(backgroundColor: navy, foregroundColor: Colors.white, child: Text('${w['name']}'.isEmpty ? '؟' : '${w['name']}'.substring(0, 1))),
+            title: '${w['name']} · ${w['craft'] ?? ''}',
+            sub: w['verified'] == true ? (w['paused'] == true ? 'موقوف منك' : w['online'] == true ? 'متصل' : 'غير متصل') : (w['claimed'] == true ? 'ينتظر قبولك' : 'لم يدخل التطبيق بعد'),
+            onTap: () => w['verified'] != true && w['claimed'] == true ? _pending(w) : _push(ShopWorkerScreen(token: token, worker: w)),
+          ),
+      ];
+
+  List<Widget> _money() {
+    final m = Map<String, dynamic>.from((st?['money'] ?? {}) as Map);
+    return [
+      Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [const Text('المستحق لمحلك', style: TextStyle(color: muted)), Text('${m['accrued'] ?? 0} ريال', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: navy))]))),
+      InfoRow(icon: Icons.check_circle_outline, title: 'مصروف', trailing: Text('${m['paid'] ?? 0} ريال')),
+      InfoRow(icon: Icons.lock_clock_outlined, title: 'محجوز لبلاغات', trailing: Text('${m['held'] ?? 0} ريال')),
+      InfoRow(icon: Icons.receipt_long_outlined, title: 'طلبات محتسبة', trailing: Text('${m['jobs'] ?? 0}')),
+    ];
+  }
+
+  List<Widget> _more() {
+    final q = Map<String, dynamic>.from((st?['qr'] ?? {}) as Map);
+    return [
+      InfoRow(icon: Icons.qr_code_2, title: 'باركود محلك', sub: 'شاركه مع عملائك: يُحسب لك ربح طلباتهم', onTap: () => safeOpen(context, 'https://wa.me/?text=${Uri.encodeComponent('اطلب الصيانة عبر معلم من رابط محلنا:\n${q['link'] ?? ''}')}')),
+      InfoRow(icon: Icons.open_in_browser, title: 'رابط انضمام الفنيين', onTap: () => safeOpen(context, '${st?['share'] ?? ''}')),
+      InfoRow(icon: Icons.person_outline, title: 'وضع العميل', sub: 'اطلب خدمة لنفسك', onTap: () => session.setMode(false)),
+      if (session.isStaff) InfoRow(icon: Icons.admin_panel_settings_outlined, title: 'لوحة الإشراف الكاملة', onTap: () => session.openStaff()),
+      InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = '${session.net?['shop']?['name'] ?? 'محلي'}';
+    final List<Widget> body;
+    if (st == null) {
+      body = [Padding(padding: const EdgeInsets.all(40), child: Center(child: err == null ? const CircularProgressIndicator() : Column(children: [Text(err!), TextButton(onPressed: load, child: const Text('أعد المحاولة'))])))];
+    } else {
+      body = switch (tab) {
+        0 => [
+            if (sup != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SegmentedButton<int>(
+                  segments: const [ButtonSegment(value: 0, label: Text('محلي')), ButtonSegment(value: 1, label: Text('حيّي (مشرف)'))],
+                  selected: {seg},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => setState(() => seg = v.first),
+                ),
+              ),
+            ...(sup != null && seg == 1 ? _hood() : _today()),
+          ],
+        1 => _teamTab(),
+        2 => _money(),
+        _ => _more(),
+      };
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(name),
+        leading: Padding(padding: const EdgeInsets.all(10), child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/brand/logo.png'))),
+        actions: const [AppMenuButton()],
+      ),
+      body: RefreshIndicator(onRefresh: load, child: ListView(key: const Key('shop_home'), padding: const EdgeInsets.all(14), children: body)),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'اليوم'),
+          NavigationDestination(icon: Icon(Icons.engineering_outlined), label: 'فريقي'),
+          NavigationDestination(icon: Icon(Icons.payments_outlined), label: 'عمولاتي'),
+          NavigationDestination(icon: Icon(Icons.menu), label: 'المزيد'),
+        ],
+      ),
+    );
+  }
+}
+
+/// فني ينتظر: قبول بضغطة
+class PendingWorkerScreen extends StatelessWidget {
+  const PendingWorkerScreen({super.key, required this.token, required this.worker});
+  final String token;
+  final Map<String, dynamic> worker;
+
+  Future<void> _act(BuildContext context, String a) async {
+    final j = await call(context, () => Api.post('/api/partner/$token/workers/${worker['id']}/$a', {}));
+    if (j != null && context.mounted) {
+      toast(context, a == 'approve' ? 'صار ضمن فريقك' : 'رُفض الطلب');
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('فني جديد')),
+        body: ListView(padding: const EdgeInsets.all(18), children: [
+          const SizedBox(height: 30),
+          const Icon(Icons.person, size: 90, color: navy),
+          Center(child: Text('${worker['name']} · ${worker['craft'] ?? ''}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+          Center(child: Text(ltr(worker['phone']), style: const TextStyle(color: muted))),
+          const Padding(padding: EdgeInsets.all(12), child: Text('بقبوله تكون مسؤولاً عن عمله.', textAlign: TextAlign.center)),
+          GuideButton('أقبله', key: const Key('approve_worker'), onPressed: () => _act(context, 'approve')),
+          TextButton(key: const Key('reject_worker'), onPressed: () => _act(context, 'reject'), child: const Text('لا أعرفه')),
+        ]),
+      );
+}
+
+class ShopWorkerScreen extends StatelessWidget {
+  const ShopWorkerScreen({super.key, required this.token, required this.worker});
+  final String token;
+  final Map<String, dynamic> worker;
+
+  Future<void> _act(BuildContext context, String a, String done) async {
+    final j = await call(context, () => Api.post('/api/partner/$token/workers/${worker['id']}/$a', {}));
+    if (j != null && context.mounted) {
+      toast(context, done);
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paused = worker['paused'] == true;
+    return Scaffold(
+      appBar: AppBar(title: Text('${worker['name']}')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        InfoRow(icon: Icons.build_outlined, title: '${worker['craft'] ?? ''}', sub: '${worker['jobs'] ?? 0} عملاً · التقييم ${worker['rating'] ?? '—'}'),
+        InfoRow(icon: Icons.call, title: 'اتصل به', sub: ltr(worker['phone']), onTap: () => safeOpen(context, 'tel:+${worker['phone']}')),
+        if (worker['claimed'] != true && worker['share'] != null) GuideButton('أرسل له الدعوة بالواتساب', color: const Color(0xFF25D366), onPressed: () => safeOpen(context, '${worker['share']}')),
+        TextButton(onPressed: () => _act(context, paused ? 'resume' : 'pause', paused ? 'عاد للعمل' : 'أوقفته مؤقتاً'), child: Text(paused ? 'أعده للعمل' : 'أوقفه مؤقتاً')),
+        TextButton(onPressed: () => _act(context, 'remove', 'أُزيل من فريقك'), child: const Text('أزله من فريقي', style: TextStyle(color: guideRed))),
+      ]),
+    );
+  }
+}
+
+/// بلاغ ضمان: الحل بضغطة
+class ShopTicketScreen extends StatelessWidget {
+  const ShopTicketScreen({super.key, required this.token, required this.ticket, required this.team});
+  final String token;
+  final Map<String, dynamic> ticket;
+  final List<Map<String, dynamic>> team;
+
+  Future<void> _resolve(BuildContext context, Map<String, dynamic> body) async {
+    final j = await call(context, () => Api.post('/api/partner/$token/tickets/${ticket['id']}/resolve', body));
+    if (j != null && context.mounted) {
+      toast(context, 'سُجّل الحل');
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _replacement(BuildContext context) async {
+    final id = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const Text('من ترسل؟'), children: [for (final w in team) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, '${w['id']}'), child: Text('${w['name']}'))]));
+    if (id != null && context.mounted) await _resolve(context, {'action': 'replacement', 'workerId': id});
+  }
+
+  Future<void> _compensate(BuildContext context) async {
+    final amount = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تعويض من حصتك'),
+        content: TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ريال)')),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد'))],
+      ),
+    );
+    if (ok == true && context.mounted) await _resolve(context, {'action': 'compensate', 'amount': num.tryParse(amount.text.trim()) ?? 0});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final can = ticket['canResolve'] == true;
+    return Scaffold(
+      appBar: AppBar(title: const Text('بلاغ')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        InfoRow(icon: Icons.flag, title: '${ticket['categoryName'] ?? ''}', sub: '${ticket['text'] ?? ''}'),
+        InfoRow(icon: Icons.person_outline, title: 'العميل: ${ticket['customerName'] ?? ''}', sub: 'الفني: ${ticket['workerName'] ?? ''} · ${ticket['price'] ?? 0} ريال'),
+        for (final l in maps(ticket['log'])) InfoRow(icon: Icons.history, title: '${l['text'] ?? ''}'),
+        if (can) ...[
+          const Padding(padding: EdgeInsets.only(top: 16, bottom: 8), child: Text('كيف تحله؟', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800))),
+          TaskCard(key: const Key('redo_same'), icon: Icons.build, title: 'نفس الفني يصلحه مجاناً', onTap: () => _resolve(context, {'action': 'redo_same'})),
+          InfoRow(icon: Icons.group_outlined, title: 'أرسل فنياً آخر', onTap: () => _replacement(context)),
+          InfoRow(icon: Icons.payments_outlined, title: 'أعوّض العميل من حصتي', onTap: () => _compensate(context)),
+        ],
+      ]),
+    );
+  }
+}

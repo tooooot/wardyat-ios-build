@@ -53,13 +53,17 @@ const plain = (title, body) => pages.shell(title, CSS + body);
 
 function linkPage(r, token) {
   if (r.error) return plain('رابط معلم', `<h1>تعذّر فتح الرابط</h1><p>${esc(r.error)}</p>`);
-  const { inv } = r; const on = oauth.enabled();
+  const { inv } = r;
   const what = { supervisor: 'مشرف منطقة', shop: 'محل', worker: 'فني', est: 'مؤسسة' }[inv.type];
+  const play = 'https://play.google.com/store/apps/details?id=net.wardyat.dalleni';
+  const apple = 'https://apps.apple.com/sa/app/id6822828381';
   return plain('رابط معلم', `<h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
-${r.inapp ? '<div class="card" style="background:#fff3d1"><b>افتح الرابط في المتصفح</b><p>اضغط ⋮ ثم «فتح في Chrome» أو «فتح في Safari»، فقد يمنع Google الدخول من هنا.</p></div>' : ''}
-<p>سجّل الدخول بحسابك ليرتبط بهذه الدعوة. لا رموز.</p>
-${on.includes('google') ? `<a class="btn" href="/l/${token}/go/google">الدخول بـ Google</a>` : ''}${on.includes('apple') ? `<a class="btn" href="/l/${token}/go/apple" style="background:#000;color:#fff">الدخول بـ Apple</a>` : ''}
-<p class="muted">الرابط خاص بك، لا تشاركه.</p>`);
+<a class="btn" id="open" href="dalleni://l/${token}">فتح في تطبيق معلم</a>
+<p><b>ليس عندك التطبيق؟</b> حمّله، ثم <b>ارجع إلى الواتساب واضغط الرابط مرة ثانية</b>.</p>
+<a class="btn" href="${apple}" style="background:#000;color:#fff">App Store (آيفون)</a>
+<a class="btn" href="${play}" style="background:#233d7b;color:#fff">Google Play (أندرويد)</a>
+<p class="muted">الرابط خاص بك، لا تشاركه.</p>
+<script>if(/Android/i.test(navigator.userAgent))document.getElementById('open').href='intent://moallem.wardyat.net/l/${token}#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(play)};end';</script>`);
 }
 
 const locJs = `var pt=null,map=null,mk=null;function setPt(a,b){pt=[a,b];if(map){if(mk)mk.setLatLng(pt);else mk=L.marker(pt).addTo(map);map.setView(pt,15)}}
@@ -154,15 +158,9 @@ function estState(e) {
 function web(req, res, p, { html }) {
   let m;
   if (p === '/team') { html(res, 200, teamPage()); return true; }
-  if ((m = p.match(/^\/l\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/))) {
+  if ((m = p.match(/^\/l\/([a-f0-9]{32})$/))) {
     const r = network.open(m[1], req.headers['user-agent'] || '');
-    if (r.error) { html(res, 404, linkPage(r, m[1])); return true; }
-    if (m[2]) {
-      if (!oauth.enabled().includes(m[2])) { network.log('login', r.inv, { message: `الدخول بـ${m[2]} غير مفعّل`, step: 'start' }); html(res, 400, plain('معلم', '<h1>الدخول غير متاح الآن</h1>')); return true; }
-      const h = store.token(); d().handoff = d().handoff || {}; d().handoff[h] = { at: now(), done: false, invite: m[1] }; store.save();
-      res.writeHead(302, { location: oauth.authUrl(m[2], h), 'cache-control': 'no-store' }); res.end(); return true;
-    }
-    html(res, 200, linkPage(r, m[1])); return true;
+    html(res, r.error ? 404 : 200, linkPage(r, m[1])); return true;
   }
   if ((m = p.match(/^\/e\/([a-f0-9]{32})$/))) { const e = network.estByToken(m[1]); html(res, e ? 200 : 404, e ? estPage(e) : plain('معلم', '<h1>الرابط غير صالح</h1>')); return true; }
   if ((m = p.match(/^\/add\/p\/([a-f0-9]{32})$/))) { const pt = partners.byToken(m[1]); html(res, pt ? 200 : 404, pt ? shopAddPage(pt) : plain('معلم', '<h1>الرابط غير صالح</h1>')); return true; }

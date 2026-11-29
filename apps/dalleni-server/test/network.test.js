@@ -61,7 +61,7 @@ test('المحل يضيف عاملاً: يكمل حرفته ومؤسسته، و�
   const r = await call('POST', `/api/partner/${shopPanel}/invites`, { items: [{ name: 'سالم', phone: '0555300001' }] }); assert.equal(r.j.added.length, 1);
   const b = bind(r.j.added[0], mkUser('u_w', 'w@example.com'), 'w@example.com'); assert.equal(b.ok, true);
   scriptsOk(netpages.setupPage(b.inv));
-  assert.equal((await call('POST', `/api/link/setup/${b.inv.token}`, { key: b.inv.setupKey, craft: 'ac' })).s, 400);   // بلا مؤسسة
+  assert.equal((await call('POST', `/api/link/setup/${b.inv.token}`, { key: b.inv.setupKey, craft: 'ac', estName: 'ناقصة' })).s, 400);   // اسم بلا رقم
   const s = await call('POST', `/api/link/setup/${b.inv.token}`, { key: b.inv.setupKey, craft: 'ac', estName: 'مؤسسة البناء', estPhone: '0555400001' });
   assert.equal(s.s, 200); assert.match(s.j.waiting, /مؤسسة/);
   const w = Object.values(store.data().workers).find((x) => x.name === 'سالم'); assert.equal(w.verified, false); assert.equal(w.userId, 'u_w');

@@ -1,0 +1,159 @@
+// الإضافة للجميع (المدير، المشرف، المحل، المؤسسة): من جهات الاتصال أو كتابة أو لصق ← ثم «أرسل بالواتساب» لكل اسم.
+import 'package:flutter/material.dart';
+import '../../api.dart';
+import '../../native.dart';
+import '../ext.dart';
+import 'common.dart';
+
+class AddPeopleScreen extends StatefulWidget {
+  const AddPeopleScreen({super.key, required this.title, required this.listPath, required this.addPath, required this.sentPath, this.extra = const {}, this.only});
+  final String title;
+  final String listPath;
+  final String addPath;
+  final String Function(String id) sentPath;
+  final Map<String, dynamic> extra;
+  final String? only; // نوع الدعوة المعروض (للإدارة)
+  @override
+  State<AddPeopleScreen> createState() => _AddPeopleState();
+}
+
+/// «الاسم 0555555555» أو العكس، بالأرقام العربية أيضاً
+List<Map<String, String>> parsePeople(String text) {
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  const fa = '۰۱۲۳۴۵۶۷۸۹';
+  final t = text.split('').map((c) {
+    var i = ar.indexOf(c);
+    if (i < 0) i = fa.indexOf(c);
+    return i >= 0 ? '$i' : c;
+  }).join();
+  final out = <Map<String, String>>[];
+  for (final line in t.split('\n')) {
+    final m = RegExp(r'\+?\d[\d \-()]{7,}').firstMatch(line);
+    if (m == null) continue;
+    final phone = m.group(0)!.replaceAll(RegExp(r'[^\d+]'), '');
+    final name = line.replaceFirst(m.group(0)!, ' ').replaceAll(RegExp(r'[,،:;|\t]+'), ' ').trim();
+    out.add({'name': name.isEmpty ? phone : name, 'phone': phone});
+  }
+  return out;
+}
+
+class _AddPeopleState extends State<AddPeopleScreen> {
+  List<Map<String, dynamic>> sentList = [];
+  final List<Map<String, String>> pending = [];
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final j = await call(context, () => Api.get(widget.listPath));
+    if (j == null || !mounted) return;
+    setState(() => sentList = maps(j['items'] ?? j['invites']).where((i) => widget.only == null || i['type'] == widget.only).toList());
+  }
+
+  Future<void> _contact() async {
+    final c = await Native.pickContactFn();
+    if (!mounted) return;
+    if (c == null) return toast(context, 'اختر من جهات الاتصال، أو اكتب الاسم والرقم');
+    setState(() => pending.add({'name': (c['name'] ?? '').isEmpty ? c['phone']! : c['name']!, 'phone': c['phone']!}));
+  }
+
+  Future<void> _type() async {
+    final name = TextEditingController(), phone = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('الاسم والجوال'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(key: const Key('np_name'), controller: name, decoration: const InputDecoration(labelText: 'الاسم')),
+          TextField(key: const Key('np_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'الجوال', hintText: '05xxxxxxxx')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(key: const Key('np_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('تم')),
+        ],
+      ),
+    );
+    if (ok == true && mounted && phone.text.trim().isNotEmpty) setState(() => pending.add({'name': name.text.trim(), 'phone': phone.text.trim()}));
+  }
+
+  Future<void> _paste() async {
+    final text = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ألصق قائمة'),
+        content: TextField(key: const Key('np_paste'), controller: text, maxLines: 6, decoration: const InputDecoration(hintText: 'سطر لكل شخص: الاسم 0555555555')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(key: const Key('np_paste_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('تم')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) setState(() => pending.addAll(parsePeople(text.text)));
+  }
+
+  Future<void> _add() async {
+    setState(() => busy = true);
+    final j = await call(context, () => Api.post(widget.addPath, {...widget.extra, 'items': pending}));
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (j == null) return;
+    final failed = maps(j['failed']);
+    setState(pending.clear);
+    if (failed.isNotEmpty) toast(context, 'تعذّر: ${failed.map((f) => '${f['name']} (${f['error']})').join('، ')}');
+    await _load();
+  }
+
+  Future<void> _send(Map<String, dynamic> i) async {
+    await safeOpen(context, i['wa'].toString(), error: 'تعذّر فتح واتساب على جوالك');
+    if (!mounted) return;
+    await call(context, () => Api.post(widget.sentPath(i['id'].toString()), {}));
+    if (mounted) await _load();
+  }
+
+  static const _status = {'new': 'لم يُرسل', 'sent': 'أُرسلت الدعوة', 'opened': 'فتح الرابط', 'setup': 'سجّل ولم يكمل', 'linked': 'مرتبط ✓'};
+
+  @override
+  Widget build(BuildContext context) {
+    final next = sentList.where((i) => i['status'] == 'new').firstOrNull;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (pending.isEmpty && next == null)
+          GuideButton('من جهات الاتصال', key: const Key('np_contacts'), onPressed: _contact)
+        else
+          OutlinedButton.icon(key: const Key('np_contacts'), onPressed: _contact, icon: const Icon(Icons.contacts_outlined), label: const Text('من جهات الاتصال')),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          TextButton(key: const Key('np_type'), onPressed: _type, child: const Text('أكتب الاسم والرقم')),
+          TextButton(key: const Key('np_paste_btn'), onPressed: _paste, child: const Text('ألصق قائمة')),
+        ]),
+        for (final p in pending)
+          InfoRow(icon: Icons.person_outline, title: p['name']!.isEmpty ? p['phone']! : p['name']!, sub: '⁦${p['phone']}⁩',
+              trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => pending.remove(p)))),
+        if (pending.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: GuideButton('أضف ${pending.length}', key: const Key('np_add'), onPressed: busy ? null : _add)),
+        if (sentList.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 18, bottom: 4), child: Text('لكل واحد رسالة باسمه', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+        for (final i in sentList)
+          InfoRow(
+            icon: i['status'] == 'linked' ? Icons.check_circle : Icons.person,
+            title: '${i['name']}',
+            sub: '${ltr(i['phone'])} · ${_status[i['status']] ?? i['status']}${i['error'] != null ? '\n${i['error']}' : ''}',
+            trailing: i['status'] == 'linked'
+                ? null
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (identical(i, next)) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: GuideDot()),
+                    FilledButton(
+                      key: Key('wa_${i['id']}'),
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size(84, 48)),
+                      onPressed: () => _send(i),
+                      child: const Text('واتساب'),
+                    ),
+                  ]),
+          ),
+      ]),
+    );
+  }
+}
