@@ -30,6 +30,7 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
   }
 
   bool get _shop => widget.shopToken != null;
+  bool get _area => session.user?['staff']?['role'] == 'area';
   String get _path => _shop ? '/api/partner/${widget.shopToken}/tickets' : '/api/admin/tickets?status=all';
 
   static bool _isOpen(Map<String, dynamic> t) => t['status'] == 'open_supervisor' || t['status'] == 'open_admin';
@@ -172,8 +173,8 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
                   for (final f in const [('open', 'مفتوحة'), ('late', 'متأخرة'), ('closed', 'مغلقة')])
                     Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('tf_${f.$1}'), showCheckmark: false, label: Text('${f.$2} ${groups[f.$1]!.length}'), selected: filter == f.$1, onSelected: (_) => setState(() => filter = f.$1))),
                 ]),
-                if (!_shop) Text('الصندوق ${((x['fund'] ?? {})['balance'] ?? 0)} ريال', key: const Key('fund_balance'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(_shop ? 'بلاغ العميل يصلك أولاً، وبعد ${x['slaHours'] ?? 4} ساعات ينتقل للإدارة.' : 'بلاغ العميل يصل مشرف الفني أولاً ${x['slaHours']} ساعات، ثم يصعَّد إليك. بلاغات الفنيين تصلك مباشرة.', style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.5)),
+                if (!_shop && !_area) Text('الصندوق ${((x['fund'] ?? {})['balance'] ?? 0)} ريال', key: const Key('fund_balance'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(_area ? 'تتابع وتتصل. المحل يحل أولاً، ثم الإدارة تقرر.' : _shop ? 'بلاغ العميل يصلك أولاً، وبعد ${x['slaHours'] ?? 4} ساعات ينتقل للإدارة.' : 'بلاغ العميل يصل مشرف الفني أولاً ${x['slaHours']} ساعات، ثم يصعَّد إليك. بلاغات الفنيين تصلك مباشرة.', style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.5)),
                 if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا بلاغات', key: Key('tickets_empty'), style: TextStyle(color: Colors.black54)))),
                 for (final t in items) _card(t),
               ]),

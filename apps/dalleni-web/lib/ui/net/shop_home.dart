@@ -164,7 +164,7 @@ class _ShopHomeState extends State<ShopHome> {
       ...actionCards(hoodCards, (go) {
         staffGo(context, go);
       }),
-      InfoRow(key: const Key('task_shops'), icon: Icons.add_business, title: waiting.isEmpty ? 'أضف محلات' : 'تابع ${waiting.length} محلاً لم يكمل', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
+      InfoRow(key: const Key('task_shops'), icon: Icons.add_business, title: 'أضف محلات', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
       InfoRow(key: const Key('hood_collect'), icon: Icons.receipt_long_outlined, title: 'التحصيل في حيّك', sub: collect.where((x) => x['as'] == 'supervisor').isEmpty ? 'لا عمولات مستحقة' : '${collect.where((x) => x['as'] == 'supervisor' && x['yours'] == true).length} تنتظر متابعتك', onTap: () => _push(const CollectionsScreen())),
       InfoRow(key: const Key('hood_tickets'), icon: Icons.flag_outlined, title: 'بلاغات حيّك', sub: hoodTickets == 0 ? 'لا شكاوى مفتوحة' : '$hoodTickets مفتوحة', onTap: () => _push(const TicketsAdminScreen())),
       InfoRow(key: const Key('hood_messages'), icon: Icons.forum_outlined, title: 'رسائل العملاء', sub: hoodUnread == 0 ? 'لا جديد' : '$hoodUnread تنتظر ردّك', onTap: () => _push(const SupportAdminScreen())),
