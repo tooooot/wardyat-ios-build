@@ -8,7 +8,7 @@ from transformers import AutoProcessor, CohereAsrForConditionalGeneration
 
 here = os.path.dirname(os.path.abspath(__file__))
 os.chdir(here)
-files = sorted(glob.glob('clips/*.mp3'))
+files = sorted(glob.glob(os.environ.get('CLIPS') or 'clips/*.mp3'))
 if os.environ.get('LIMIT'):
     files = files[:int(os.environ['LIMIT'])]
 
