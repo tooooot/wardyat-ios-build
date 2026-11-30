@@ -32,6 +32,8 @@ test('المحل ثم المشرف ثم المدير، والإيصال يُرف
 
   assert.equal((await call('x', 'GET', '/api/me/collections')).j.items.length, 0);
   const mine = (await call('o', 'GET', '/api/me/collections')).j;
+  assert.equal(mine.items[0].blocked, false);
+  d.commissions[0].amount = 60; assert.equal((await call('o', 'GET', '/api/me/collections')).j.items[0].blocked, true); d.commissions[0].amount = 10;
   assert.equal(mine.items[0].yours, true); assert.equal(mine.items[0].as, 'shop'); assert.equal(mine.canToggle, false);
   assert.match(decodeURIComponent(mine.items[0].wa), /عمولة معلم 10 ريال/);
   assert.equal((await call('s', 'GET', '/api/me/collections')).j.items[0].yours, false);   // لم تصل المشرف بعد

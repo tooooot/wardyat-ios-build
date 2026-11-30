@@ -74,7 +74,7 @@ function listFor(user, who, now = Date.now()) {
     const s = stageOf(w, now); const p = partnerOf(w); const last = ((d().collectionLog || {})[id] || []).slice(-1)[0] || null;
     const rejected = (d().payments || []).filter((x) => x.workerId === id).sort((a, b) => b.at - a.at)[0];
     items.push({ workerId: id, name: w.name || '', phone: w.phone || null, shop: p ? p.name : null, lang: w.lang || 'ar', ...s, as: mine,
-      yours: !s.covered && STAGES.indexOf(s.stage) >= STAGES.indexOf(mine), blocked: overdue(w), rejected: !!rejected && rejected.status === 'rejected',
+      yours: !s.covered && STAGES.indexOf(s.stage) >= STAGES.indexOf(mine), blocked: overdue(w) || s.amount >= Number(process.env.DUES_LIMIT || 50), rejected: !!rejected && rejected.status === 'rejected',
       lastContact: last ? { at: last.at, by: last.by, how: last.how } : null,
       wa: w.phone ? `https://wa.me/${w.phone}?text=${encodeURIComponent(message(w, s.amount))}` : null });
   }
