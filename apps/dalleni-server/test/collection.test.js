@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const os = require('os'); const path = require('path'); const fs = require('fs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-col-'));
-Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t', EXPANSION: '0', OWNER_EMAILS: 'boss@x.com' });
+Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t', EXPANSION: '0', ADMIN_EMAILS: 'boss@x.com' });
 const { server } = require('../server');
 const store = require('../lib/store'); const col = require('../lib/collection');
 let base;
