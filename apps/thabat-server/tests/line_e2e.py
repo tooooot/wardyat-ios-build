@@ -57,11 +57,14 @@ try:
         ctx = b.new_context(locale='ar-SA', timezone_id='Asia/Riyadh'); pg = ctx.new_page(); pg.goto(B + '/app.html')
         pg.wait_for_function('window.Coach && window.BilalCalc && window.adhan', timeout=30000)
         P = pg.evaluate("Coach.plan(new Date(2026, 11, 1, 0, 0)).filter(x => x.extra.date === '2026-12-01').map(x => [x.extra.coach, x.extra.prayer || '', +x.at])")
+        N = [(p, t) for k, p, t in P if k == 'nudge']; P = [x for x in P if x[0] != 'nudge']
         ad = {p: t for k, p, t in P if k == 'adhan'}; M = 60000
         rel = {p: sorted((round((t - ad[p]) / M), k) for k, q, t in P if q == p) for p in ad}
         check('لكل صلاة: حصة قبل ١٠، أذان، سؤال بعد ساعة', len(rel) == 5 and all(v == [(-10, 'pre'), (0, 'adhan'), (60, 'coach2')] for v in rel.values()), rel)
         inside = [(k, p, round((t - a) / M)) for k, p, t in P if k in ('pre', 'coach2') for a in ad.values() if a <= t < a + 60 * M]
         check('لا شيء غير الأذان من الأذان إلى ساعة بعده', not inside, inside); ctx.close()
+        quiet = [(p, t) for p, t in N for a in ad.values() if a - 10 * 60000 <= t < a + 60 * 60000]
+        check('ملاحقة صامتة بعد الصلاة كل ٤٥ دقيقة، لا في وقت صلاة', len(N) >= 5 and not quiet, (len(N), quiet))
         b.close()
 finally:
     srv.terminate()

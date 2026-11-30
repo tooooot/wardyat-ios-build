@@ -75,7 +75,7 @@ public class AlarmService extends Service {
             .setPriority(NotificationCompat.PRIORITY_MAX).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(true)
             .setContentIntent(open).setFullScreenIntent(open, true).build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(7004, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(7004, n);
-        int wait = "coach2".equals(item.optString("kind")) ? 60000 : ring(item);
+        int wait = Alarms.silent(item) ? 60000 : ring(item);
         show();
         h.postDelayed(() -> {   // بلا رد (دقيقة، أو حتى ينتهي الأذان)
             Alarms.result(this, item, "ignored");

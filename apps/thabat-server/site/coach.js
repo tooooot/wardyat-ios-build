@@ -10,6 +10,7 @@
   const TASKS = [['ayah', 'الآية'], ['word', 'الكلمة'], ['read', 'القراءة']];
   const PRE = 10, AFTER = 60;   // الحصة قبل الأذان بدقائق، والسؤال بعده (وقت الصلاة من الأذان إلى AFTER)
   const DAY_START = 6 * 60 + 30, DAY_END = 23 * 60;
+  const NUDGE = 45, NIGHT = 60;   // ملاحقة صامتة (إضاءة الشاشة) ما دام شيء باقياً؛ وبعد العشاء حتى الواحدة
   const ID0 = 500, ID1 = 2000, CH = 'coach';
   const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } };
   const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -51,6 +52,13 @@
   function plan(now) {
     const out = [];
     const add = (at, title, body, extra) => { if (at > now) out.push({ at, title, body, extra }); };
+    const nudges = (from, till, k, nm) => {
+      for (let n = from + NUDGE * 6e4; n < till; n += NUDGE * 6e4) {
+        const key = dkey(new Date(n)), r = dayRec(key);
+        if (key !== rd('coach_pause', '') && left(r).length) add(new Date(n), 'حصتك تنتظرك', `بقي: ${names(r)}`, { coach: 'nudge', date: key, prayer: k, name: nm });
+      }
+    };
+    nudges(+times(dayAt(now, -1, 12 * 60)).isha + AFTER * 6e4, +dayAt(now, 0, NIGHT), 'isha', 'العشاء');   // بقية ليلة أمس
     for (let d = 0; d < 3; d++) {
       if (dkey(dayAt(now, d, 12 * 60)) === rd('coach_pause', '')) continue;
       const day = dayAt(now, d, 12 * 60), key = dkey(day), r = dayRec(key), t = times(day), end = dayAt(now, d, DAY_END);
@@ -61,6 +69,7 @@
         if (!r[k]) add(new Date(+t[k]), `حان وقت صلاة ${nm}`, 'حيَّ على الصلاة', x('adhan'));
         const after = +t[k] + AFTER * 6e4;
         if ((!r[k] || left(r).length) && after < stop) add(new Date(after), r[k] ? 'حصة المدرّب' : `هل صلّيت ${nm}؟`, left(r).length ? `بقي: ${names(r)}` : 'سجّل صلاتك', x('coach2'));
+        nudges(after, i < 4 ? next : +dayAt(now, d + 1, NIGHT), k, nm);
       });
       add(end, `تقرير اليوم: ${score(r)} من 100`, missing(r).length ? `فاتك: ${missing(r).join('، ')}` : 'يوم كامل، ما شاء الله.', { coach: 'report', date: key });
     }
@@ -81,7 +90,7 @@
 
   let chain = Promise.resolve(), status = { perm: null, exact: null, err: '', next: null };
   // المنبّه الأصلي يُجدول أولاً وحده: لا يوقفه إذن إشعارات ناقص ولا خطأ في الإشعارات العادية
-  const ringKind = x => ['adhan', 'pre', 'coach2'].includes(x.extra.coach);
+  const ringKind = x => ['adhan', 'pre', 'coach2', 'nudge'].includes(x.extra.coach);
   async function doSchedule() {
     const ln = LN(), ca = CA(); if (!window.BilalCalc || !window.adhan || !rd('coach_on', false)) return status;
     const errs = [];
@@ -179,7 +188,7 @@
 .co-more{margin-top:18px}.co-more summary{color:var(--mute);text-align:center;padding:12px;cursor:pointer}`;
   let moreOpen = false;
   // ── سجل التنبيهات: يُقرأ من المنبّه، ويُنسخ إلى الخادم للمراجعة ──
-  const KIND = { pre: 'الحصة قبل الأذان', adhan: 'الأذان', coach1: 'المدرّب بصوت', coach2: 'بعد المسجد' };
+  const KIND = { pre: 'الحصة قبل الأذان', adhan: 'الأذان', coach1: 'المدرّب بصوت', coach2: 'بعد المسجد', nudge: 'تذكير مضيء' };
   const RES = { '': 'رنّ', noneed: 'لم يرن: أنجزتَ', call: 'أُجّل: مكالمة', inapp: 'أُجّل: كنتَ في التطبيق', inprayer: 'أُجّل: وقت صلاة', ignored: 'لم ترد', go: 'سأذهب للصلاة', mosque: 'في المسجد', home: 'في البيت', notyet: 'لم أصلِّ بعد', later10: 'بعد 10 دقائق', nextprayer: 'للصلاة القادمة', start: 'بدأت الحصة', dismiss: 'ليس الآن' };
   const rang = e => !['noneed', 'call', 'inapp', 'inprayer'].includes(e.r);
   let entries = [], sent = '';

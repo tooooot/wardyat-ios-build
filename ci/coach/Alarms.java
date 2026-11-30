@@ -20,14 +20,16 @@ final class Alarms {
     static void put(Context c, String k, Object v) { sp(c).edit().putString(k, v.toString()).commit(); }
 
     static String key(JSONObject i) { return i.optString("date") + "|" + i.optString("prayer") + "|" + i.optString("kind"); }
-    static boolean known(JSONObject i) { String k = i.optString("kind"); return "adhan".equals(k) || "pre".equals(k) || "coach2".equals(k); }
+    static boolean known(JSONObject i) { String k = i.optString("kind"); return "adhan".equals(k) || "pre".equals(k) || "coach2".equals(k) || "nudge".equals(k); }
+    /** لا صوت ولا اهتزاز: إضاءة الشاشة فقط */
+    static boolean silent(JSONObject i) { String k = i.optString("kind"); return "coach2".equals(k) || "nudge".equals(k); }
     static boolean prayed(Context c, JSONObject i) { return obj(c, "done").has(i.optString("date") + "|" + i.optString("prayer")); }
     /** ما بقي من مهام ذلك اليوم: [{id,name}] */
     static JSONArray left(Context c, JSONObject i) { JSONArray a = obj(c, "tasks").optJSONArray(i.optString("date")); return a == null ? new JSONArray() : a; }
     /** هل بقي لهذا المنبّه داعٍ؟ */
     static boolean needed(Context c, JSONObject i) {
         if ("adhan".equals(i.optString("kind"))) return !prayed(c, i);
-        if ("pre".equals(i.optString("kind"))) return left(c, i).length() > 0;
+        if ("pre".equals(i.optString("kind")) || "nudge".equals(i.optString("kind"))) return left(c, i).length() > 0;
         return !prayed(c, i) || left(c, i).length() > 0;
     }
 

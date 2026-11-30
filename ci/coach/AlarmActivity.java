@@ -68,7 +68,7 @@ public class AlarmActivity extends Activity {
                 JSONObject o = new JSONObject(item.toString());
                 o.put("prayed", Alarms.prayed(AlarmActivity.this, item));
                 o.put("left", Alarms.left(AlarmActivity.this, item));
-                o.put("sound", !"coach2".equals(item.optString("kind")) && ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).getRingerMode() == AudioManager.RINGER_MODE_NORMAL);
+                o.put("sound", !Alarms.silent(item) && ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).getRingerMode() == AudioManager.RINGER_MODE_NORMAL);
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }

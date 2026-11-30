@@ -101,5 +101,26 @@ echo "next button at: $XY"; [ -n "$XY" ] && adb shell input tap $XY; sleep 1; ad
 adb shell cat /data/data/$P/shared_prefs/coach_alarm.xml | grep -oE 'name="skipUntil" value="[0-9]+"'; echo "expected $((NOW*1000+1800000))"
 adb shell cat /data/data/$P/shared_prefs/coach_alarm.xml | grep -oE 'name="planned">.*' | sed 's/&quot;/"/g'
 adb logcat -d > ci/out/logcat.txt
+echo "== silent nudge"
+adb shell am force-stop $P
+NOW=$(adb shell date +%s | tr -d '\r')
+adb pull /data/data/$P/shared_prefs/coach_alarm.xml ci/out/p.xml >/dev/null
+python3 - "$NOW" "$D" <<'PY'
+import json,re,html,sys
+now=int(sys.argv[1])*1000; d=sys.argv[2]
+m={'list':[{'at':now+30000,'kind':'nudge','title':'حصتك تنتظرك','body':'x','date':d,'prayer':'isha','name':'العشاء'}],'adhans':[],'snoozed':{},'done':{},'tasks':{d:[{'id':'word','name':'الكلمة'}]}}
+s=open('ci/out/p.xml',encoding='utf-8').read()
+s=re.sub(r'\s*<(string|long) name="skipUntil"[^\n]*','',s)
+for k,v in m.items():
+    s=re.sub(r'\s*<string name="%s">.*?</string>'%k,'',s,flags=re.S)
+    s=s.replace('</map>','<string name="%s">%s</string>\n</map>'%(k,html.escape(json.dumps(v,ensure_ascii=False))))
+open('ci/out/p.xml','w',encoding='utf-8').write(s)
+PY
+adb push ci/out/p.xml /data/data/$P/shared_prefs/coach_alarm.xml >/dev/null
+adb shell "chown $U:$U /data/data/$P/shared_prefs/coach_alarm.xml; restorecon /data/data/$P/shared_prefs/coach_alarm.xml"
+adb shell am broadcast -f 0x20 -n $P/$C.AlarmReceiver; adb shell input keyevent 223; sleep 45
+echo "-- screen: $(adb shell dumpsys power | grep -o 'mWakefulness=[A-Za-z]*' | head -1)"; playing
+adb exec-out screencap -p > ci/out/8_nudge.png
+adb shell dumpsys activity activities | grep -E "topResumedActivity" | head -2
 echo "== errors"; grep -nE "FATAL|AndroidRuntime|coach|AlarmReceiver|AlarmService|AlarmActivity|ForegroundService|Background start|BAL|$P.*(Exception|denied)" ci/out/logcat.txt | cut -c1-260 | head -80
 echo "== upload"; grep -E " coach *: sync" ci/out/logcat.txt | cut -c1-120 | head -8

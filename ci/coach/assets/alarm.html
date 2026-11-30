@@ -113,6 +113,6 @@ function pre() {
     btn('go', '▶️', 'ابدأ الحصة', function () { act('start'); }), row(later('بعد هذه الصلاة'), next())]);
 }
 
-if (I.kind === 'adhan') adhan(); else if (I.kind === 'pre') pre(); else if (!I.prayed) ask(); else session();
+if (I.kind === 'adhan') adhan(); else if (I.kind === 'pre') pre(); else if (I.kind === 'nudge') session(); else if (!I.prayed) ask(); else session();
 </script>
 </body></html>
