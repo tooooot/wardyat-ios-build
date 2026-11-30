@@ -43,33 +43,83 @@ final class Alarms {
         return 0;
     }
 
+    static final int SLOTS = 20;
+
+    static String stamp(long at) { return new java.text.SimpleDateFormat("dd HH:mm", java.util.Locale.US).format(new java.util.Date(at)); }
+
+    /** رنّ فعلاً: يُشطب من المنتظَر */
+    static synchronized void fired(Context c, JSONObject item) {
+        JSONArray p = arr(c, "planned"), keep = new JSONArray();
+        for (int n = 0; n < p.length(); n++) { JSONObject e = p.optJSONObject(n); if (e != null && !(e.optLong("at") == item.optLong("at") && key(item).equals(e.optString("key")))) keep.put(e); }
+        put(c, "planned", keep);
+    }
+
+    /** ما سُلّم لأندرويد ومضى وقته ولم يصلنا: فات. ويُسجَّل سبب آخر إغلاق للتطبيق وتقييد النظام له */
+    static synchronized void health(Context c) {
+        long now = System.currentTimeMillis();
+        JSONArray p = arr(c, "planned"), keep = new JSONArray(); java.util.List<String> said = new java.util.ArrayList<>();
+        for (int n = 0; n < p.length(); n++) {
+            JSONObject e = p.optJSONObject(n); if (e == null || e.optLong("at") > now) continue;
+            if (e.optLong("at") > now - 3 * 60000L) keep.put(e);
+            else { said.add("missed " + stamp(e.optLong("at")) + " " + e.optString("kind")); sp(c).edit().putLong("missedAt", e.optLong("at")).commit(); }
+        }
+        put(c, "planned", keep);
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                long seen = sp(c).getLong("exitSeen", 0), top = seen;
+                android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+                for (android.app.ApplicationExitInfo x : am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 8)) {
+                    if (x.getTimestamp() <= seen) continue;
+                    top = Math.max(top, x.getTimestamp());
+                    String d = String.valueOf(x.getDescription()); if (d.length() > 70) d = d.substring(0, 70);
+                    said.add("exit " + stamp(x.getTimestamp()) + " r" + x.getReason() + " " + d.replace(',', ';'));
+                }
+                sp(c).edit().putLong("exitSeen", top).commit();
+            }
+            if (Build.VERSION.SDK_INT >= 28) {
+                int b = ((android.app.usage.UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE)).getAppStandbyBucket();
+                if (b != sp(c).getInt("bucket", -1)) { sp(c).edit().putInt("bucket", b).commit(); said.add("bucket " + b); }
+            }
+        } catch (Exception ignored) { }
+        for (String w : said) event(c, w);
+    }
+
+    /** نسلّم أندرويد كل المواعيد القريبة لا أقربها وحده: فوات واحد لا يقطع ما بعده */
     static synchronized void scheduleNext(Context c) {
+        health(c);
         long now = System.currentTimeMillis();
         JSONArray list = arr(c, "list"); JSONObject snoozed = obj(c, "snoozed");
         java.util.List<JSONObject> all = new java.util.ArrayList<>();
         for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i != null) all.add(i); }
         for (java.util.Iterator<String> it = snoozed.keys(); it.hasNext(); ) { JSONObject i = snoozed.optJSONObject(it.next()); if (i != null) all.add(i); }
-        JSONObject best = null;
-        for (JSONObject i : all) {
-            if (!known(i) || i.optLong("at") <= now + 1000) continue;
-            if (best == null || i.optLong("at") < best.optLong("at")) best = i;
-        }
+        java.util.List<JSONObject> next = new java.util.ArrayList<>();
+        for (JSONObject i : all) if (known(i) && i.optLong("at") > now + 1000) next.add(i);
+        java.util.Collections.sort(next, (a, b) -> Long.compare(a.optLong("at"), b.optLong("at")));
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        Intent fire = new Intent(c, AlarmReceiver.class);
-        if (best != null) fire.putExtra("item", best.toString());
-        PendingIntent pi = PendingIntent.getBroadcast(c, 7001, fire, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        am.cancel(pi);
-        // يُسجَّل الموعد المسلَّم لأندرويد حين يتغيّر: إن لم يتبعه رنين عرفنا أن النظام لم ينفّذه
-        String given = best == null ? "none" : "next " + new java.text.SimpleDateFormat("dd HH:mm", java.util.Locale.US).format(new java.util.Date(best.optLong("at"))) + " " + best.optString("kind") + (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms() ? " inexact" : "");
+        am.cancel(PendingIntent.getBroadcast(c, 7001, new Intent(c, AlarmReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+        JSONArray planned = arr(c, "planned");   // ما مضى للتو ولم يصل بعد (أبقاه الفحص)
+        for (int n = 0; n < SLOTS; n++) {
+            Intent fire = new Intent(c, AlarmReceiver.class);
+            JSONObject i = n < next.size() ? next.get(n) : null;
+            if (i != null) fire.putExtra("item", i.toString());
+            PendingIntent pi = PendingIntent.getBroadcast(c, 7100 + n, fire, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            am.cancel(pi);
+            if (i == null) continue;
+            long at = i.optLong("at");
+            try {
+                if (!exact) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+                else {
+                    PendingIntent show = PendingIntent.getActivity(c, 7002, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                    am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), pi);
+                }
+            } catch (SecurityException e) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); }
+            try { planned.put(new JSONObject().put("at", at).put("key", key(i)).put("kind", i.optString("kind"))); } catch (Exception ignored) { }
+        }
+        put(c, "planned", planned);
+        // يُسجَّل أقرب موعد حين يتغيّر
+        String given = next.isEmpty() ? "none" : "next " + stamp(next.get(0).optLong("at")) + " " + next.get(0).optString("kind") + (exact ? "" : " inexact");
         if (!given.equals(sp(c).getString("given", ""))) { sp(c).edit().putString("given", given).commit(); event(c, given); }
-        if (best == null) return;
-        try {
-            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best.optLong("at"), pi);
-            else {
-                PendingIntent show = PendingIntent.getActivity(c, 7002, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-                am.setAlarmClock(new AlarmManager.AlarmClockInfo(best.optLong("at"), show), pi);
-            }
-        } catch (SecurityException e) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best.optLong("at"), pi); }
     }
 
     /** تأجيل: بطلب المستخدم (١٠ دقائق)، أو لأنه في مكالمة أو داخل التطبيق */

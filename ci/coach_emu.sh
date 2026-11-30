@@ -55,5 +55,21 @@ echo "button at: $XY"; [ -n "$XY" ] && adb shell input tap $XY; sleep 4; playing
 adb logcat -d > ci/out/logcat.txt
 echo "== saved log"; adb shell cat /data/data/$P/shared_prefs/coach_alarm.xml | grep 'name="log"'
 adb logcat -d > ci/out/logcat.txt
+echo "== alarms set now: $(adb shell dumpsys alarm | grep -c "RTC_WAKEUP.*$P")"
+echo "== battery permission"; adb shell dumpsys package $P | grep -m2 IGNORE_BATTERY
+# فوات: نزرع موعداً سُلّم ومضى ولم يصل، ثم نغلق التطبيق قسراً ونوقظه
+adb shell am force-stop $P
+adb pull /data/data/$P/shared_prefs/coach_alarm.xml ci/out/p.xml >/dev/null
+python3 - <<'PY'
+import re,html
+s=open('ci/out/p.xml',encoding='utf-8').read()
+s=re.sub(r'\s*<string name="planned">.*?</string>','',s,flags=re.S)
+s=s.replace('</map>','<string name="planned">'+html.escape('[{"at":1000000,"key":"x","kind":"adhan"}]')+'</string>\n</map>')
+open('ci/out/p.xml','w',encoding='utf-8').write(s)
+PY
+adb push ci/out/p.xml /data/data/$P/shared_prefs/coach_alarm.xml >/dev/null
+adb shell "chown $U:$U /data/data/$P/shared_prefs/coach_alarm.xml; restorecon /data/data/$P/shared_prefs/coach_alarm.xml"
+adb shell am broadcast -f 0x20 -n $P/$C.AlarmReceiver; sleep 4
+echo "== health events"; adb shell cat /data/data/$P/shared_prefs/coach_alarm.xml | grep 'name="log"' | grep -oE '(missed|exit|bucket)[^&]*' | head
 echo "== errors"; grep -nE "FATAL|AndroidRuntime|coach|AlarmReceiver|AlarmService|AlarmActivity|ForegroundService|Background start|BAL|$P.*(Exception|denied)" ci/out/logcat.txt | cut -c1-260 | head -80
 echo "== upload"; grep -E " coach *: sync" ci/out/logcat.txt | cut -c1-120 | head -8

@@ -153,10 +153,17 @@
 
   let asked = false;   // نفتح صفحة الإذن بأنفسنا مرة واحدة في كل تشغيل بدل أن يبحث عنها
   function askOverlay() {
-    if (asked || !CA() || !status.ca || status.ca.overlay !== false) return;
+    if (asked || !CA() || !status.ca) return;
+    if (status.ca.overlay !== false) return askBattery();
     asked = true;
     alert('لمسة واحدة يفرضها أندرويد: في الصفحة التالية فعّل المفتاح (اختر «ثبات تجربه» إن ظهرت قائمة) ثم ارجع.');
     CA().open({ which: 'overlay' });
+  }
+  // وإذن العمل في الخلفية: نافذة النظام نفسها وفيها زر «سماح»
+  function askBattery() {
+    if (status.ca.battery !== false) return;
+    asked = true;
+    CA().open({ which: 'battery' }).catch(() => {});
   }
   const fmt = d => d.toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
 
@@ -209,6 +216,8 @@
       if (status.perm && status.exact === false) need('المنبّهات الدقيقة مغلقة.', async () => { try { await LN().changeExactNotificationSetting(); } catch (_) {} await schedule(); draw(); });
       if (status.ca && status.ca.overlay === false) need('لن تملأ الشاشة دون «الظهور فوق التطبيقات».', () => CA().open({ which: 'overlay' }));
       if (status.ca && status.ca.fullScreen === false) need('إشعارات ملء الشاشة مغلقة.', () => CA().open({ which: 'fullScreen' }));
+      if (status.ca && status.ca.battery === false) need('الجوال قد يوقف المنبّه لتوفير البطارية.', () => CA().open({ which: 'battery' }));
+      if (status.ca && status.ca.missed && dkey(new Date(status.ca.missed)) === key) need(`فات منبّه ${fmt(new Date(status.ca.missed))} ولم يرن.`);
       if (status.err) need('تعذّرت جدولة التنبيهات: ' + status.err);
       const paused = rd('coach_pause', '') === key;
       if (status.ca && status.ca.count === 0 && !paused) need('لا يوجد أي منبّه مجدول.');

@@ -120,6 +120,7 @@ public class CoachAlarmPlugin extends Plugin {
         long now = System.currentTimeMillis(), next = 0; int count = 0; org.json.JSONArray list = Alarms.arr(c, "list");
         for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i == null || !Alarms.known(i) || i.optLong("at") <= now) continue; count++; if (next == 0 || i.optLong("at") < next) next = i.optLong("at"); }
         r.put("count", count); r.put("next", next);
+        r.put("missed", Alarms.sp(c).getLong("missedAt", 0));
         call.resolve(r);
     }
 
@@ -129,6 +130,7 @@ public class CoachAlarmPlugin extends Plugin {
         Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
         if ("overlay".equals(w) && Build.VERSION.SDK_INT >= 23) i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg);
         else if ("fullScreen".equals(w) && Build.VERSION.SDK_INT >= 34) i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg);
+        else if ("battery".equals(w) && Build.VERSION.SDK_INT >= 23) i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
         try { getContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { call.reject("settings"); return; }
         call.resolve();
     }

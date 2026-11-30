@@ -14,6 +14,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         if (raw == null) { Alarms.event(c, "boot"); Alarms.sp(c).edit().remove("given").commit(); Alarms.scheduleNext(c); return; }   // إقلاع الجهاز أو تحديث التطبيق
         try {
             JSONObject item = new JSONObject(raw);
+            Alarms.fired(c, item);
             JSONObject s = Alarms.obj(c, "snoozed"); s.remove(Alarms.key(item)); Alarms.put(c, "snoozed", s);
             AudioManager au = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
             if (!Alarms.needed(c, item)) Alarms.log(c, item, "noneed");   // أنجزتَ: لا يرن
