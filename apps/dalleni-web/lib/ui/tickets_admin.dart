@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart' show session;
+import 'case_screen.dart';
 
 /// البلاغات: ما وصل الإدارة (تصعيد العميل، تأخر المشرف، بلاغات الفنيين) مع زري «ثبت وعوّض» و«لم يثبت».
 class TicketsAdminScreen extends StatefulWidget {
@@ -91,6 +92,7 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
           if (t['reopenText'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('العميل بعد الإجراء: ${t['reopenText']}', style: const TextStyle(color: Color(0xFFB23C00), height: 1.5))),
           if (log.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(log.map((e) => '• ${e['text']}').join('\n'), style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.6))),
           if (t['resolution'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('القرار: ${(t['resolution'] as Map)['type']}${((t['resolution'] as Map)['amount'] ?? 0) > 0 ? ' · تعويض ${(t['resolution'] as Map)['amount']} ريال' : ''}', style: const TextStyle(fontWeight: FontWeight.w700))),
+          OutlinedButton.icon(key: Key('tcase_${t['id']}'), onPressed: () => openCase(context, '${t['requestId']}').then((_) => load()), icon: const Icon(Icons.folder_open_outlined), label: const Text('ملف المشكلة')),
           // القرار والتعويض للإدارة وحدها: مشرف الحي يطّلع ويتصل
           if (open && session.user?['staff']?['role'] != 'area') ...[
             const SizedBox(height: 8),

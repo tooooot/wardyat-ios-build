@@ -80,7 +80,7 @@
 	<key>UIRequiresFullScreen</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>لتسجيل صوت فيديو المشكلة</string>
+	<string>لتسجيل رسالتك الصوتية في ملف المشكلة، وصوت فيديو المشكلة</string>
 	<key>NSCameraUsageDescription</key>
 	<string>لتصوير المشكلة وإرسالها للفني</string>
 	<key>UISupportedInterfaceOrientations</key>

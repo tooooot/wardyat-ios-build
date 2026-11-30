@@ -14,6 +14,7 @@ function forUser(user, now = Date.now(), who = {}) {
   for (const r of Object.values(d().requests).filter((x) => x.customerId === user.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 20)) {
     const x = { requestId: r.id };
     if (r.status === 'open' && (r.offers || []).length) add('offer', 'وصلك عرض', craft(r.craft), { ...x, urgent: true });
+    if (r.status === 'done' && r.report && !r.confirm && now - (r.doneAt || 0) < 7 * DAY) add('confirm', now - (r.doneAt || 0) >= DAY ? 'لم تؤكد: هل انحلت المشكلة؟' : 'هل انحلت المشكلة؟', craft(r.craft), { ...x, urgent: true });
     if (r.status === 'quoted') add('bill', 'فاتورة تنتظر موافقتك', craft(r.craft), { ...x, urgent: true });
     if (r.status === 'enroute') add('enroute', 'الفني في الطريق', craft(r.craft), x);
     if (r.status === 'awaiting_payment') add('pay', 'ادفع للفني كاشاً', craft(r.craft), { ...x, urgent: true });

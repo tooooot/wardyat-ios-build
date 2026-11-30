@@ -18,6 +18,7 @@ const places = require('./lib/places');
 const expansion = require('./lib/expansion');
 const aisort = require('./lib/aisort');
 const tickets = require('./lib/tickets');
+const casefile = require('./lib/casefile');
 const collection = require('./lib/collection');
 const agent = require('./lib/agent');
 const partners = require('./lib/partners');
@@ -261,7 +262,7 @@ function requestView(r, cust = false) {
   const delivered = d.outbox.filter((o) => o.requestId === r.id && (o.live || o.manualSent || o.queued)).length;
   const progress = { contacted: refsAll.length, delivered: Math.min(refsAll.length, delivered), windowEndsAt: refsAll.filter((f) => f.status === 'sent').reduce((m, f) => Math.max(m, f.deadlineAt), 0) || null, declined: refsAll.filter((f) => f.status === 'declined').length };
   const tk = cust ? tickets.forRequest(r.id, 'customer') : null;
-  const out = { ...(tk ? { ticket: tickets.view(tk) } : {}), warrantyJob: !!r.warrantyJob, longWait: !!r.expansion, ...(cust ? {} : { expansion: !!r.expansion, expansionUntil: r.expansion ? r.expansionUntil : null }), progress, photos: (r.photos || []).length, video: !!r.video, id: r.id, craft: r.craft, desc: r.desc, lat: r.lat, lng: r.lng, path: cust && r.path === 'expansion' ? 'waiting' : r.path, status: r.status,
+  const out = { ...(tk ? { ticket: tickets.view(tk) } : {}), ...casefile.forRequest(r, cust), warrantyJob: !!r.warrantyJob, longWait: !!r.expansion, ...(cust ? {} : { expansion: !!r.expansion, expansionUntil: r.expansion ? r.expansionUntil : null }), progress, photos: (r.photos || []).length, video: !!r.video, id: r.id, craft: r.craft, desc: r.desc, lat: r.lat, lng: r.lng, path: cust && r.path === 'expansion' ? 'waiting' : r.path, status: r.status,
     createdAt: r.createdAt, deadline: r.deadline, offers, nominated, events: r.events.slice(-12), price: r.price || null,
     reviewed: !!r.review, searchingShops: r.referrals.length,
     services: svcCards(r, null), bill: r.bill || null, billNote: r.billNote || null, paidAt: r.paidAt || null, paymentMethod: r.paymentMethod || null, paidAsk: !!(r.status === 'done' && r.paymentMethod === 'cash' && !r.paidAnswer), arrivalCode: cust && ['assigned', 'enroute', 'arrived'].includes(r.status) ? (r.arrivalCode || null) : null, warrantyUntil: r.warrantyUntil || null, warrantyOpen: !!(control.fund().claims.find((c) => c.requestId === r.id && c.status === 'open')), freeInspection: !!(r.assignedWorkerId && r.offers.some((o) => o.workerId === r.assignedWorkerId && o.free)) };
@@ -330,7 +331,10 @@ function streamVideo(req, res, url, id) {
 // من يرى مرفقات الطلب: صاحبه، والفني المقبول، والفنيون الموثّقون من نفس الحرفة ما دام مفتوحاً
 function canSeeRequestMedia(user, r) {
   const wk = Object.values(db().workers).find((x) => x.userId === user.id);
-  return !!r && (r.customerId === user.id || !!(wk && wk.verified && (r.assignedWorkerId === wk.id || (r.craft === wk.craft && r.status === 'open'))));
+  if (!r) return false;
+  if (r.customerId === user.id || !!(wk && wk.verified && (r.assignedWorkerId === wk.id || (r.craft === wk.craft && r.status === 'open')))) return true;
+  const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
+  return !!casefile.open(user, r.id, { who, inScope });   // المشاركون في ملف المشكلة: المحل والمشرف والإدارة وفنيو الزيارات
 }
 
 // ---------- مسارات API ----------
@@ -941,6 +945,10 @@ async function api(req, res, url) {
       if (w && w.userId) ping(w.userId, { title: 'بلاغ على عمل', body: 'تواصل مع العميل وأصلح المشكلة', data: { type: 'warranty', id: r.id }, tag: 'wr-' + r.id });
       return send(res, 200, { ...requestView(r, true), ok: true, ticketId: t.id, claimId: t.claimId || null, partner: pt ? pt.name : null });
     }
+    if (m === 'POST' && mm[2] === 'solved') {
+      const o = casefile.solved(r, body); if (!o.ok) return fail(res, 400, o.error);
+      if (o.ticket) { engine.event(r, 'ticket', 'قال العميل: ما انحلت'); caseNotSolved(r, o); } store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
+    }
     if (m === 'POST' && mm[2] === 'ticket') {
       const t = tickets.forRequest(r.id, 'customer'); if (!t) return fail(res, 404, 'لا بلاغ');
       const e = tickets.escalate(t.id, 'customer', body.text); if (!e.ok) return fail(res, 400, e.error);
@@ -979,6 +987,30 @@ async function api(req, res, url) {
     if (mt[1] === 'j') { const r = journeys.bind(mt[2], user); if (!r.ok) return fail(res, 404, 'الرابط غير صالح أو منتهٍ'); return send(res, 200, { ok: true, message: 'تم ربط حسابك، وسنكمل معك الخطوات' }); }
     if (!claimWorkerByToken(mt[2], user)) return fail(res, 409, 'تعذّر ربط حسابك بهذه الدعوة');
     store.save(); return send(res, 200, { ok: true, message: 'تم ربط حسابك بملفك، أكمل بياناتك وفعّل «متصل»' });
+  }
+  const cs = p.match(/^\/api\/me\/case\/([^/]+)(?:\/(msg|money|file)(?:\/([\w.-]+))?)?$/);
+  if (cs) {
+    const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
+    const load = () => casefile.open(user, cs[1], { who, inScope });
+    const c = load(); if (!c) return fail(res, 404, 'غير موجود');
+    if (m === 'GET' && !cs[2]) return send(res, 200, casefile.view(c));
+    if (m === 'GET' && cs[2] === 'file' && cs[3]) {
+      const f = casefile.file(c, cs[3]); if (!f) return fail(res, 404, 'غير موجود');
+      res.writeHead(200, { 'content-type': f.type, 'content-length': fs.statSync(f.path).size, 'cache-control': 'private, max-age=3600' }); return fs.createReadStream(f.path).pipe(res);
+    }
+    if (m === 'POST' && cs[2] === 'msg') {
+      const o = casefile.post(c, body, c.role === 'a' ? (who && who.name) || user.name : null); if (!o.ok) return fail(res, 400, o.error);
+      caseNotify(c, o, user.id); return send(res, 200, casefile.view(load()));
+    }
+    if (m === 'POST' && cs[2] === 'money') {
+      const o = cs[3] ? casefile.confirmMoney(c, cs[3]) : casefile.addMoney(c, body); if (!o.ok) return fail(res, 400, o.error);
+      if (!cs[3]) {
+        const to = o.money.kind === 'refund' ? [c.root.customerId] : o.money.kind === 'paid_worker' ? [(db().workers[o.money.workerId] || {}).userId] : [c.shop && c.shop.userId, ...(c.ticket && c.ticket.status === 'open_admin' ? ownerUsers().map((u) => u.id) : [])];
+        casePush(to.filter((id) => id !== user.id), { title: ['refund', 'paid_worker'].includes(o.money.kind) ? 'أكّد استلام مبلغ' : 'مطالبة مالية في ملف', body: `${o.money.amount} ريال` }, c.root.id);
+      }
+      return send(res, 200, casefile.view(load()));
+    }
+    return fail(res, 404, 'not found');
   }
   if (p.startsWith('/api/worker/')) return worker(req, res, url, body, user);
   return fail(res, 404, 'not found');
@@ -1053,6 +1085,30 @@ function chatPost(r, from, body, res, who) {
   const to = from === 'admin' ? [[r.customerId, 'رسالة من الإدارة'], [w && w.userId, 'رسالة من الإدارة']] : from === 'customer' ? [[w && w.userId, 'رسالة من العميل']] : [[r.customerId, `رسالة من ${w ? w.name : 'الفني'}`]];
   for (const [uid, title] of to) if (uid) ping(uid, { title, body: note, data: { type: 'chat', id: r.id }, tag: 'chat-' + r.id, urgent: true });
   return send(res, 200, { ok: true, msg });
+}
+// ---------- ملف المشكلة ----------
+const ownerUsers = () => staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner');
+const casePush = (uids, msg, rid) => { for (const id of new Set(uids.filter(Boolean))) ping(id, { ...msg, data: { type: 'case', id: rid }, tag: 'case-' + rid }); };
+function caseNotify(c, o, authorId) {
+  const t = c.ticket; const w = db().workers[c.current.assignedWorkerId];
+  const to = [c.shop && c.shop.userId, ...(t && t.status === 'open_admin' ? ownerUsers().map((u) => u.id) : [])];
+  if (!o.note) to.push(c.root.customerId, w && w.userId);
+  casePush(to.filter((id) => id !== authorId), { title: o.note ? 'ملاحظة داخلية في ملف' : 'رسالة في ملف المشكلة', body: o.msg.text ? o.msg.text.slice(0, 100) : o.msg.voice ? 'تسجيل صوتي' : 'صورة' }, c.root.id);
+  if (!o.note) { const payload = { requestId: o.requestId, msg: o.msg }; rt.emit(c.root.customerId, 'chat', payload); if (w && w.userId) rt.emit(w.userId, 'chat', payload); }
+}
+function caseReported(r, w, report) {
+  const name = casefile.RESULT[report.result];
+  ping(r.customerId, { title: 'تقرير الفني جاهز', body: `${w.name}: ${name}. هل انحلت المشكلة؟`, data: { type: 'status', id: r.id }, tag: 'rep-' + r.id, urgent: true });
+  if (report.result === 'done') return;
+  const chain = casefile.chainOf(casefile.rootOf(r)); const pt = w.partnerId && (db().partners || {})[w.partnerId];
+  const to = pt && pt.userId ? [pt.userId] : ownerUsers().map((u) => u.id);
+  casePush(to, { title: `تقرير فني: ${name}`, body: `${w.name} · الملف ما زال مفتوحاً` }, chain[0].id);
+}
+function caseNotSolved(r, o) {
+  const t = o.ticket; const w = db().workers[r.assignedWorkerId]; const pt = t.partnerId && (db().partners || {})[t.partnerId];
+  const to = [pt && pt.userId, ...(t.status === 'open_admin' ? ownerUsers().map((u) => u.id) : [])];
+  casePush(to, { title: 'العميل: ما انحلت', body: `${w ? w.name : 'فني'} · افتح الملف`, urgent: true }, casefile.rootOf(r).id);
+  if (w && w.userId) ping(w.userId, { title: 'بلاغ على عمل', body: 'العميل يقول إن المشكلة لم تنحل', data: { type: 'warranty', id: r.id }, tag: 'wr-' + r.id });
 }
 function serveChatPhoto(res, r, name) {
   if (!r || !(r.chat || []).some((c) => c.photo === name)) { res.writeHead(404); return res.end(); }
@@ -1151,6 +1207,7 @@ function rtSweep() {
   shopnotify.run(ping).catch(logErr);
   try { collection.tick(ping, () => staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner')); } catch (e) { logErr(e); }
   network.sweep(); network.restore();
+  for (const r of casefile.due()) ping(r.customerId, { title: 'هل انحلت المشكلة؟', body: 'جوابك يغلق الملف أو يفتح شكوى', data: { type: 'status', id: r.id }, tag: 'rep-' + r.id });
 }
 
 // الكشف المجاني بالسيارة: من عنده سيارة بلا سجل (قديم) يبقى، ومن سجّل سيارته تلزمه موافقة الإدارة
@@ -1380,6 +1437,10 @@ async function worker(req, res, url, body, user) {
       const ex = r.offers.find((o) => o.workerId === w.id);
       if (ex) { ex.price = price; ex.etaMin = eta; ex.free = free; } else r.offers.push({ id: store.id('b'), workerId: w.id, price, etaMin: eta, free, at: now() });
       engine.event(r, 'offer', 'وصل عرض جديد'); store.save(); pushRequest(r); ping(r.customerId, { title: free ? 'وصلك كشف مجاني 🚗' : 'وصلك عرض جديد', body: `${w.name} · ${free ? 'مجاني' : price + ' ريال'} · خلال ${eta} د`, data: { type: 'offer', id: r.id }, tag: 'offer-' + r.id, urgent: true }); return send(res, 200, { ok: true });
+    }
+    if (mm[2] === 'closing') {
+      const o = casefile.closing(r, w, body); if (!o.ok) return fail(res, 400, o.error);
+      pushRequest(r); caseReported(r, w, o.report); return send(res, 200, requestView(r));
     }
     if (mm[2] === 'report' && m === 'POST') {
       if (r.assignedWorkerId !== w.id) return fail(res, 403, 'غير مسموح');

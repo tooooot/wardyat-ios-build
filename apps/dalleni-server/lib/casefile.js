@@ -1,0 +1,260 @@
+// ملف المشكلة: الطلب الأصلي وكل زيارات الضمان المتفرعة منه في محادثة واحدة.
+// الأدوار: c العميل، t الفني (من زار)، s المحل، a مشرف الحي، m المدير. كل عنصر يحمل من يراه.
+// المال يُسجَّل ولا يُحوَّل: كل مبلغ يؤكده من استلمه.
+const fs = require('fs'); const path = require('path');
+const store = require('./store');
+const engine = require('./engine');
+const tickets = require('./tickets');
+
+const d = () => store.data();
+const now = () => Date.now();
+const DAY = 24 * 3600 * 1000;
+const ALL = 'ctsam'; const STAFF = 'sam';
+const RESULT = { done: 'تم الإصلاح', half: 'نصف الحل', not: 'لم يُحل' };
+const FAULTS = ['تسريب', 'قطعة تالفة', 'تنظيف وصيانة', 'خلل كهربائي', 'غير ذلك'];
+const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket'];
+const filesDir = () => { const x = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'chat'); fs.mkdirSync(x, { recursive: true }); return x; };
+const money2 = (n) => Math.round(n * 100) / 100;
+
+function rootOf(r) { let x = r; const seen = new Set(); while (x && x.warrantyOf && d().requests[x.warrantyOf] && !seen.has(x.id)) { seen.add(x.id); x = d().requests[x.warrantyOf]; } return x; }
+function chainOf(root) {
+  const all = Object.values(d().requests); const out = [root]; const ids = new Set([root.id]);
+  for (let i = 0; i < out.length; i++) for (const r of all) if (r.warrantyOf === out[i].id && !ids.has(r.id)) { ids.add(r.id); out.push(r); }
+  return out.sort((a, b) => a.createdAt - b.createdAt);
+}
+const workerOf = (r) => r && d().workers[r.assignedWorkerId];
+const partnerOf = (w) => w && w.partnerId && (d().partners || {})[w.partnerId];
+const latestVisit = (chain) => [...chain].reverse().find((r) => r.assignedWorkerId && r.status !== 'cancelled') || chain[0];
+function ticketOf(chain) {
+  const ids = new Set(chain.map((r) => r.id));
+  return Object.values(tickets.all()).filter((t) => ids.has(t.requestId) && t.reporter === 'customer').sort((a, b) => b.createdAt - a.createdAt)[0] || null;
+}
+// محل الملف: محل الشكوى، وإلا محل أول فني
+function shopOf(chain) {
+  const t = ticketOf(chain); if (t && t.partnerId && (d().partners || {})[t.partnerId]) return d().partners[t.partnerId];
+  for (const r of chain) { const p = partnerOf(workerOf(r)); if (p) return p; }
+  return null;
+}
+const areaUsers = (shop) => (shop ? require('./shopnotify').supervisorsOf(shop).filter((u) => u.id !== shop.userId) : []);
+
+// من هذا المستخدم في هذا الملف؟ null = لا يراه
+function open(user, requestId, ctx = {}) {
+  const r = d().requests[requestId]; if (!r) return null;
+  const root = rootOf(r); const chain = chainOf(root); const shop = shopOf(chain);
+  const mine = Object.values(d().workers).filter((w) => w.userId === user.id).map((w) => w.id);
+  const who = ctx.who || null; let role = null; let workerId = null;
+  if (root.customerId === user.id) role = 'c';
+  else if (chain.some((x) => mine.includes(x.assignedWorkerId))) { role = 't'; workerId = [...chain].reverse().find((x) => mine.includes(x.assignedWorkerId)).assignedWorkerId; }
+  else if (who && who.role === 'owner') role = 'm';
+  else if (shop && shop.userId === user.id) role = 's';
+  else if (areaUsers(shop).some((u) => u.id === user.id) || (who && who.role === 'area' && ctx.inScope && ctx.inScope(who, root))) role = 'a';
+  if (!role) return null;
+  return { user, role, workerId, root, chain, shop, current: latestVisit(chain), ticket: ticketOf(chain) };
+}
+
+const sees = (c, item) => {
+  if (!String(item.see || ALL).includes(c.role)) return false;
+  return !(c.role === 't' && item.onlyWorker && item.onlyWorker !== c.workerId);
+};
+
+const nameOf = (c, from, x) => {
+  if (from === 'customer') return c.role === 'c' ? 'أنا' : `${(d().users[c.root.customerId] || {}).name || 'العميل'} (العميل)`;
+  if (from === 'worker') { const w = d().workers[x.workerId]; return `${w ? w.name : 'الفني'} · فني`; }
+  if (from === 'admin') return 'إدارة معلم';
+  if (from === 'shop') return c.shop ? c.shop.name : 'المحل';
+  if (from === 'area') return `${x.by || 'مشرف الحي'} · مشرف`;
+  return '';
+};
+const SIDE = { c: 'customer', t: 'worker', s: 'shop', a: 'area', m: 'admin' };
+
+function items(c) {
+  const out = []; const push = (x) => out.push({ see: ALL, ...x });
+  const root = c.root;
+  push({ id: 'open', type: 'msg', from: 'customer', text: root.desc || '', at: root.createdAt, photos: (root.photos || []).length, video: !!root.video, requestId: root.id });
+  c.chain.forEach((r, i) => {
+    const w = workerOf(r); const p = partnerOf(w);
+    if (w) push({ id: 'v' + r.id, type: 'sys', text: `الزيارة ${i + 1} · ${w.name}${p ? ' · ' + p.name : ''}`, at: r.assignedAt || r.createdAt });
+    for (const e of r.events || []) if (CHAT_EV.includes(e.type)) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', text: e.text, at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
+    for (const m of r.chat || []) push({ id: m.id, type: 'msg', from: m.from, workerId: m.from === 'worker' ? (m.workerId || r.assignedWorkerId) : undefined, by: m.by, text: m.text, at: m.at, photo: m.photo, voice: m.voice, sec: m.sec });
+    if (r.report) push({ id: 'rp' + r.id, type: 'report', from: 'worker', workerId: r.report.workerId, at: r.report.at, fault: r.report.fault, text: r.report.text, voice: r.report.voice, sec: r.report.sec, photo: r.report.photo, result: r.report.result, resultName: RESULT[r.report.result] });
+    if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
+  });
+  for (const n of root.notes || []) push({ id: n.id, type: 'note', from: n.from, by: n.by, text: n.text, at: n.at, photo: n.photo, voice: n.voice, sec: n.sec, see: STAFF });
+  if (c.ticket) for (const [i, l] of (c.ticket.log || []).entries()) push({ id: `tl${c.ticket.id}${i}`, type: 'sys', text: l.text, at: l.at + 1, see: STAFF, flag: true });
+  for (const m of moneyRows(c)) push({ id: 'mo' + m.id, type: 'money', text: m.text, at: m.at, see: m.see, onlyWorker: m.onlyWorker });
+  return out.filter((x) => sees(c, x)).sort((a, b) => a.at - b.at).map((x) => {
+    const { see, onlyWorker, ...rest } = x;
+    return x.from ? { ...rest, name: nameOf(c, x.from, x), mine: x.from === SIDE[c.role] && (x.from !== 'worker' || x.workerId === c.workerId) } : rest;
+  });
+}
+
+const MONEY = {
+  customer_claim: (m) => `يطالب العميل باسترداد ${m.amount} ريال`,
+  worker_claim: (m, n) => `${n} يطالب بأجرة ${m.amount} ريال`,
+  refund: (m) => `سُجّل ردّ ${m.amount} ريال للعميل`,
+  paid_worker: (m, n) => `سُجّل دفع ${m.amount} ريال إلى ${n}`,
+};
+function moneyRows(c) {
+  const out = []; const root = c.root;
+  if (root.paidAt && root.paymentMethod === 'cash' && root.price > 0) {
+    const w = workerOf(root);
+    out.push({ id: 'paid', kind: 'paid', amount: root.price, at: root.paidAt, text: `دفع العميل ${root.price} ريال كاش${w ? ' إلى ' + w.name : ''}`, see: 'csam', confirmed: true });
+  }
+  for (const m of root.money || []) {
+    const w = m.workerId && d().workers[m.workerId]; const n = w ? w.name : 'الفني';
+    const own = m.kind === 'worker_claim' || m.kind === 'paid_worker';
+    out.push({ id: m.id, kind: m.kind, amount: m.amount, at: m.at, workerId: m.workerId, text: MONEY[m.kind](m, n), see: own ? 'tsam' : 'csam', onlyWorker: own ? m.workerId : undefined, confirmed: !!m.confirmedAt,
+      needsMe: !m.confirmedAt && ((m.kind === 'refund' && c.role === 'c') || (m.kind === 'paid_worker' && c.role === 't' && m.workerId === c.workerId)) });
+  }
+  return out;
+}
+const moneyKinds = (c) => (c.role === 'c' ? ['customer_claim'] : c.role === 't' ? ['worker_claim'] : c.role === 's' || c.role === 'm' ? ['refund', 'paid_worker'] : []);
+
+function visits(c) {
+  return c.chain.filter((r) => r.assignedWorkerId).map((r, i) => {
+    const w = workerOf(r); const msgs = (r.chat || []).filter((m) => m.from === 'worker');
+    const sent = [(r.report && r.report.voice) || msgs.some((m) => m.voice) ? 'صوت' : null, (r.report && r.report.photo) || msgs.some((m) => m.photo) ? 'صورة' : null, r.report ? 'تقرير' : null].filter(Boolean).join(' و');
+    const result = r.report ? RESULT[r.report.result] : r.status === 'cancelled' ? 'أُلغي' : r.status === 'done' ? 'أُنجز بلا تقرير' : 'جارٍ';
+    return { n: i + 1, requestId: r.id, workerId: r.assignedWorkerId, name: w ? w.name : '', sent: sent || '—', result, good: !!(r.report && r.report.result === 'done'), bad: !!(r.report && r.report.result !== 'done'), at: r.assignedAt || r.createdAt };
+  });
+}
+
+const stageName = (t) => (t && t.status === 'open_supervisor' ? 'المحل' : t && t.status === 'open_admin' ? 'الإدارة' : null);
+
+function view(c) {
+  const vs = visits(c); const t = c.ticket; const root = c.root;
+  const cust = d().users[root.customerId] || {};
+  const customerPhone = cust.phone || null;
+  const shopPhone = c.shop ? c.shop.phone || ((d().users[c.shop.userId] || {}).phone) || null : null;
+  const calls = [];
+  if (['s', 'a', 'm'].includes(c.role) && customerPhone) calls.push({ label: 'اتصل بالعميل', phone: customerPhone });
+  if (['a', 'm'].includes(c.role) && shopPhone) calls.push({ label: 'اتصل بالمحل', phone: shopPhone });
+  const currentTech = c.role === 't' && c.current.assignedWorkerId === c.workerId;
+  return {
+    id: root.id, role: c.role, craft: engine.craftName(root.craft), title: `ملف #${root.id.slice(-4)} · ${engine.craftName(root.craft)}`,
+    header: { visits: vs.length, techs: new Set(vs.map((v) => v.workerId)).size, days: Math.max(1, Math.ceil((now() - root.createdAt) / DAY)), complaint: t ? (t.status === 'open_supervisor' ? 'شكوى مفتوحة' : t.status === 'open_admin' ? 'شكوى مصعّدة' : 'شكوى مغلقة') : null, with: c.role === 'c' ? null : stageName(t) },
+    items: items(c), visits: vs, money: moneyRows(c).filter((m) => sees(c, m)).map(({ see, onlyWorker, ...m }) => m), moneyKinds: moneyKinds(c),
+    team: vs.map((v) => ({ id: v.workerId, name: v.name })),
+    canSend: ['c', 's', 'm'].includes(c.role) || currentTech, canNote: ['s', 'a', 'm'].includes(c.role), calls,
+    ticketId: t && ['s', 'a', 'm'].includes(c.role) ? t.id : null, ticketStatus: t ? t.status : null,
+    canSendTech: c.role === 's' && !!t && t.status === 'open_supervisor', canDecide: c.role === 'm' && !!t && t.status === 'open_admin',
+    shopToken: c.role === 's' && c.shop ? c.shop.token : null,
+  };
+}
+
+// ---------- مرفقات ----------
+const AUDIO = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg' };
+function saveVoice(prefix, data) {
+  const mt = String(data || '').match(/^data:(audio\/[\w.+-]+)(?:;[^,;]*)*;base64,(.+)$/);
+  if (!mt || !AUDIO[mt[1]]) return { error: 'تسجيل غير صالح' };
+  const buf = Buffer.from(mt[2], 'base64');
+  if (buf.length > 1500 * 1024) return { error: 'التسجيل طويل، اختصره' };
+  const ok = buf.length > 100 && (buf.slice(4, 8).toString('latin1') === 'ftyp' || buf.slice(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) || buf.slice(0, 4).toString('latin1') === 'OggS');
+  if (!ok) return { error: 'تسجيل غير صالح' };
+  const name = `cv-${prefix}-${now().toString(36)}.${AUDIO[mt[1]]}`; fs.writeFileSync(path.join(filesDir(), name), buf); return { name };
+}
+function savePhoto(prefix, data) {
+  const mt = String(data || '').match(/^data:image\/(jpeg|png);base64,(.+)$/); if (!mt) return { error: 'صورة غير صالحة' };
+  const buf = Buffer.from(mt[2], 'base64'); if (buf.length > 900 * 1024) return { error: 'الصورة كبيرة' };
+  const name = `cp-${prefix}-${now().toString(36)}.${mt[1] === 'png' ? 'png' : 'jpg'}`; fs.writeFileSync(path.join(filesDir(), name), buf); return { name };
+}
+// ملف مرفق: يُخدَّم فقط إن ظهر في عنصر يراه صاحب الدور
+function file(c, name) {
+  if (!items(c).some((x) => x.photo === name || x.voice === name)) return null;
+  const f = path.join(filesDir(), path.basename(name)); if (!fs.existsSync(f)) return null;
+  const ext = path.extname(f).slice(1);
+  return { path: f, type: { png: 'image/png', jpg: 'image/jpeg', m4a: 'audio/mp4', webm: 'audio/webm', ogg: 'audio/ogg' }[ext] || 'application/octet-stream' };
+}
+function attachments(prefix, body) {
+  const out = {};
+  if (body.photo) { const p = savePhoto(prefix, body.photo); if (p.error) return p; out.photo = p.name; }
+  if (body.voice) { const v = saveVoice(prefix, body.voice); if (v.error) return v; out.voice = v.name; out.sec = Math.min(180, Math.max(1, Math.round(Number(body.sec) || 1))); }
+  return out;
+}
+
+// رسالة في الملف. الملاحظة الداخلية لا تدخل محادثة العميل والفني
+function post(c, body, who) {
+  const note = body.note === true || c.role === 'a';
+  if (note && !['s', 'a', 'm'].includes(c.role)) return { ok: false, error: 'غير مسموح' };
+  if (!note && !view(c).canSend) return { ok: false, error: 'القراءة فقط: لست الفني الحالي' };
+  const text = String(body.text || '').trim().slice(0, 500);
+  const att = attachments(c.root.id, body); if (att.error) return { ok: false, error: att.error };
+  if (!text && !att.photo && !att.voice) return { ok: false, error: 'الرسالة فارغة' };
+  const msg = { id: store.id('m'), from: SIDE[c.role], text, at: now(), ...att, ...(who ? { by: String(who).slice(0, 40) } : {}), ...(c.role === 't' ? { workerId: c.workerId } : {}) };
+  if (note) { c.root.notes = c.root.notes || []; c.root.notes.push(msg); if (c.root.notes.length > 200) c.root.notes.shift(); }
+  else { const r = c.current; r.chat = r.chat || []; r.chat.push(msg); if (r.chat.length > 300) r.chat.shift(); }
+  store.save(); return { ok: true, msg, note, requestId: c.current.id };
+}
+
+function addMoney(c, body) {
+  const kind = String(body.kind || ''); if (!moneyKinds(c).includes(kind)) return { ok: false, error: 'غير مسموح' };
+  const amount = money2(Number(body.amount)); if (!(amount >= 1 && amount <= 5000)) return { ok: false, error: 'المبلغ من 1 إلى 5000' };
+  let workerId = null;
+  if (kind === 'worker_claim') workerId = c.workerId;
+  if (kind === 'paid_worker') { workerId = String(body.workerId || ''); if (!c.chain.some((r) => r.assignedWorkerId === workerId)) return { ok: false, error: 'اختر الفني' }; }
+  const list = (c.root.money = c.root.money || []);
+  if (list.some((m) => m.kind === kind && m.workerId === workerId && m.amount === amount && !m.confirmedAt)) return { ok: false, error: 'مسجّل من قبل' };
+  if (list.length >= 40) return { ok: false, error: 'سجل المال ممتلئ' };
+  const m = { id: store.id('y'), kind, amount, workerId, by: c.user.id, at: now() }; list.push(m); store.save(); return { ok: true, money: m };
+}
+function confirmMoney(c, id) {
+  const row = moneyRows(c).find((m) => m.id === id); if (!row || !row.needsMe) return { ok: false, error: 'لا يمكن تأكيده' };
+  const m = c.root.money.find((x) => x.id === id); m.confirmedAt = now(); store.save(); return { ok: true };
+}
+
+// ---------- تقرير الفني وتأكيد العميل ----------
+function closing(r, w, body) {
+  if (r.assignedWorkerId !== w.id) return { ok: false, error: 'غير مسموح' };
+  if (!['inspecting', 'quoted', 'working', 'awaiting_payment', 'done'].includes(r.status)) return { ok: false, error: 'التقرير بعد الكشف' };
+  if (r.confirm) return { ok: false, error: 'أكّد العميل هذا العمل' };
+  const result = String(body.result || ''); if (!RESULT[result]) return { ok: false, error: 'اختر النتيجة' };
+  if (!body.photo && !(r.report && r.report.photo)) return { ok: false, error: 'صوّر بعد العمل' };
+  const att = attachments(r.id, body); if (att.error) return { ok: false, error: att.error };
+  const text = String(body.text || '').trim().slice(0, 500);
+  if (!text && !att.voice && !(r.report && (r.report.voice || r.report.text))) return { ok: false, error: 'قل ماذا فعلت: سجّل أو اكتب' };
+  const prev = r.report || {};
+  r.report = { workerId: w.id, fault: String(body.fault || '').slice(0, 40) || prev.fault || '', text: text || prev.text || '', result, at: now(), photo: att.photo || prev.photo, voice: att.voice || prev.voice, sec: att.sec || prev.sec };
+  engine.event(r, 'report', `أرسل ${w.name} تقرير الزيارة: ${RESULT[result]}`); store.save(); return { ok: true, report: r.report };
+}
+
+// «انحلت / ما انحلت»: النفي يفتح شكوى في الملف نفسه، أو يصعّد شكوى حُلّت ولم تنفع
+function solved(r, body) {
+  if (r.status !== 'done') return { ok: false, error: 'لم ينته العمل بعد' };
+  if (r.confirm) return { ok: false, error: 'سجّلنا جوابك' };
+  const yes = body.solved === true;
+  if (!yes && now() - (r.doneAt || 0) > 7 * DAY) return { ok: false, error: 'انتهت مدة الضمان' };
+  let ticket = null; let escalated = false;
+  if (!yes) {
+    const chain = chainOf(rootOf(r)); const t = ticketOf(chain);
+    if (t && ['open_supervisor', 'open_admin'].includes(t.status)) { ticket = t; t.log = t.log || []; t.log.push({ at: now(), by: 'customer', text: 'قال العميل: ما انحلت' }); }
+    else {
+      const o = tickets.open({ requestId: r.id, reporter: 'customer', category: 'quality', text: body.text, force: true });
+      if (!o.ok) return o;
+      ticket = o.ticket;
+      if (t && t.status === 'resolved') { const e = tickets.escalate(ticket.id, 'customer', body.text); escalated = e.ok; }   // حُلّت مرة ولم تنفع: إلى الإدارة
+    }
+  }
+  r.confirm = { solved: yes, at: now() }; store.save(); return { ok: true, ticket, escalated };
+}
+
+// ما يظهر في شاشة الطلب
+function forRequest(r, cust) {
+  const root = rootOf(r); const chain = chainOf(root);
+  const rp = r.report;
+  return {
+    caseId: root.id, visits: chain.filter((x) => x.assignedWorkerId).length,
+    report: rp ? { result: rp.result, resultName: RESULT[rp.result], text: rp.text, fault: rp.fault, photo: rp.photo || null, voice: rp.voice || null, sec: rp.sec || null } : null,
+    askSolved: !!cust && r.status === 'done' && !r.confirm && !!rp && now() - (r.doneAt || 0) <= 7 * DAY,
+    solved: r.confirm ? r.confirm.solved : null,
+  };
+}
+
+// تذكير واحد بعد يوم لمن لم يؤكد
+function due(t = now()) {
+  const out = [];
+  for (const r of Object.values(d().requests)) if (r.report && !r.confirm && !r.confirmReminded && r.status === 'done' && !r.test && t - (r.doneAt || 0) >= DAY && t - (r.doneAt || 0) < 3 * DAY) { r.confirmReminded = t; out.push(r); }
+  if (out.length) store.save();
+  return out;
+}
+
+module.exports = { open, view, post, file, addMoney, confirmMoney, closing, solved, forRequest, due, rootOf, chainOf, ticketOf, areaUsers, FAULTS, RESULT };

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart' show session, navKey, navy;
 import '../realtime.dart';
+import 'case_screen.dart';
 import 'chat.dart';
 import 'collections.dart';
 import 'ext.dart';
@@ -15,7 +16,7 @@ import 'staff_home.dart' show staffGo;
 import 'tickets_admin.dart';
 import 'worker_home.dart' show workerEarningsRoute;
 
-const _customerKinds = {'offer', 'bill', 'enroute', 'pay', 'warranty'};
+const _customerKinds = {'offer', 'bill', 'enroute', 'pay', 'warranty', 'confirm'};
 
 Future<void> _push(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
 
@@ -47,6 +48,8 @@ Future<void> openNotice(BuildContext c, Map<String, dynamic> i) async {
   if (_customerKinds.contains(kind) && i['requestId'] != null) return _push(c, RequestScreen(requestId: '${i['requestId']}'));
   if (kind.startsWith('sup_')) return _push(c, const NetworkAdminScreen());
   switch (kind) {
+    case 'case':
+      await openCase(c, '${i['requestId']}');
     case 'action':
       staffGo(c, '${i['go']}');
     case 'shop_ticket' || 'shop_escalated':
@@ -78,6 +81,7 @@ Map<String, dynamic>? noticeFromPush(Map<String, dynamic> d) {
     'alerts' => {'kind': 'action', 'go': 'today'},
     'dues' || 'payment' => {'kind': 'dues'},
     'collect' => {'kind': 'collect'},
+    'case' => {'kind': 'case', 'requestId': id},
     'warranty' => {'kind': 'warranty_push'},
     _ => null,
   };
@@ -116,6 +120,8 @@ class WorkerTicketScreen extends StatelessWidget {
         InfoRow(icon: Icons.flag, title: '${notice['craft'] ?? ''} · ${notice['customerName'] ?? ''}', sub: '${notice['text'] ?? ''}'.isEmpty ? 'لم يكتب تفاصيل' : '${notice['text']}'),
         const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('اتصل بالعميل وأصلح المشكلة.', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
         if (phone.isNotEmpty) FilledButton.icon(key: const Key('wt_call'), onPressed: () => safeOpen(context, 'tel:+$phone'), icon: const Icon(Icons.call), label: const Text('اتصل بالعميل')),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(key: const Key('wt_case'), onPressed: () => openCase(context, '${notice['requestId']}'), icon: const Icon(Icons.folder_open_outlined, color: navy), label: const Text('ملف المشكلة')),
         const SizedBox(height: 10),
         OutlinedButton.icon(key: const Key('wt_chat'), onPressed: () => _push(context, ChatScreen(requestId: '${notice['requestId']}', worker: true, peer: 'العميل')), icon: const Icon(Icons.chat_outlined, color: navy), label: const Text('محادثة')),
       ]),

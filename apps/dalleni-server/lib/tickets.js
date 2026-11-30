@@ -35,17 +35,17 @@ function view(t) {
 }
 const forRequest = (rid, reporter = 'customer') => Object.values(all()).filter((t) => t.requestId === rid && t.reporter === reporter).sort((a, b) => b.createdAt - a.createdAt)[0] || null;
 
-function open({ requestId, reporter, category, text }) {
+function open({ requestId, reporter, category, text, force }) {
   const r = d().requests[requestId]; if (!r) return { ok: false, error: 'الطلب غير موجود' };
   const cats = CATS[reporter]; if (!cats) return { ok: false, error: 'نوع غير صحيح' };
   const cat = cats[category] ? category : 'other';
   const w = d().workers[r.assignedWorkerId]; if (!w) return { ok: false, error: 'لا فني على هذا الطلب' };
-  if (reporter === 'customer' && r.status === 'done' && (!r.warrantyUntil || now() > r.warrantyUntil)) return { ok: false, error: 'انتهت مدة الضمان' };
+  if (!force && reporter === 'customer' && r.status === 'done' && (!r.warrantyUntil || now() > r.warrantyUntil)) return { ok: false, error: 'انتهت مدة الضمان' };
   const prior = forRequest(requestId, reporter); if (prior && OPEN.includes(prior.status)) return { ok: false, error: 'لديك بلاغ مفتوح على هذا الطلب' };
   const t = { id: store.id('t'), requestId, reporter, workerId: w.id, category: cat, text: String(text || '').slice(0, 500), createdAt: now(), log: [] };
   if (reporter === 'customer') {
     if (r.status === 'done') {
-      if (!r.warrantyUntil || now() > r.warrantyUntil) return { ok: false, error: 'انتهت مدة الضمان' };
+      if (!force && (!r.warrantyUntil || now() > r.warrantyUntil)) return { ok: false, error: 'انتهت مدة الضمان' };
       if (r.price > 0 && !r.warrantyJob) { const c = control.claim(r, `${CATS.customer[cat]}: ${t.text}`); if (!c.ok) return c; t.claimId = c.claim.id; t.kind = 'warranty'; }
     }
     t.kind = t.kind || 'complaint';

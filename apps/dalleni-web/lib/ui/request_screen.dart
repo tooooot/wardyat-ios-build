@@ -4,7 +4,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../api.dart';
 import '../realtime.dart';
+import 'case_screen.dart';
 import 'chat.dart';
+import 'voice_widgets.dart';
 import 'services.dart';
 import '../native.dart';
 import 'dmap.dart';
@@ -221,6 +223,34 @@ class _RequestScreenState extends State<RequestScreen> {
     }
   }
 
+  /// تقرير الفني ثم سؤال «انحلت؟»
+  Widget _reportCard(Map<String, dynamic> r) {
+    final p = Map<String, dynamic>.from(r['report'] as Map);
+    final base = '/api/me/case/${widget.requestId}/file';
+    return Card(
+      key: const Key('report_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('تقرير الفني: ${p['resultName']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          if ('${p['text'] ?? ''}'.isNotEmpty) Text('${p['text']}'),
+          if (p['voice'] != null) Align(alignment: AlignmentDirectional.centerStart, child: VoiceBubble(path: '$base/${p['voice']}', sec: (p['sec'] as num?)?.toInt())),
+          if (p['photo'] != null) Align(alignment: AlignmentDirectional.centerStart, child: casePhoto(context, '$base/${p['photo']}', size: 120)),
+          if (r['askSolved'] == true) ...[
+            const SizedBox(height: 10),
+            const Text('هل انحلت المشكلة؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
+            const SizedBox(height: 8),
+            FilledButton.icon(key: const Key('solved_yes'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E8E3E), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : () => _act('solved', {'solved': true}), icon: const Icon(Icons.check), label: const Text('انحلت')),
+            const SizedBox(height: 8),
+            FilledButton.icon(key: const Key('solved_no'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC8321E), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : () => _act('solved', {'solved': false}), icon: const Icon(Icons.close), label: const Text('ما انحلت')),
+          ],
+          if (r['solved'] == true) const Text('أكدت أنها انحلت ✓', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E))),
+          if (r['solved'] == false) const Text('سجّلنا أنها ما انحلت، ونتابعها معك', style: TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+      ),
+    );
+  }
+
   Widget? _ticketCard(Map<String, dynamic> r) {
     final t = r['ticket'] as Map<String, dynamic>?;
     if (t == null) return null;
@@ -368,6 +398,7 @@ class _RequestScreenState extends State<RequestScreen> {
         const SizedBox(height: 8),
       ],
       if (_ticketCard(r) != null) _ticketCard(r)!,
+      if (r['report'] != null) _reportCard(r),
       ..._body(r, status, w, cs),
       if (chips && w == null) Padding(padding: const EdgeInsets.only(top: 12), child: Row(children: [Expanded(child: ServiceChips(r['services'], size: 28)), if (status != 'done' && r['bill'] == null) Text('${money(((r['services'] as List).fold<num>(0, (a, x) => a + (x['price'] as num))))} ريال', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E)))])),
       if (chips && w != null && status != 'done') Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [Expanded(child: ServiceChips(r['services'], size: 26)), const SizedBox.shrink()]))),
@@ -378,7 +409,7 @@ class _RequestScreenState extends State<RequestScreen> {
           child: FilledButton.icon(
             key: const Key('open_file'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: widget.requestId, worker: false, peer: '${w['name']}'))),
+            onPressed: () => openCase(context, widget.requestId).then((_) => _load()),
             icon: const Icon(Icons.forum_outlined),
             label: const Text('ملف الطلب والمحادثة', style: TextStyle(fontWeight: FontWeight.w800)),
           ),

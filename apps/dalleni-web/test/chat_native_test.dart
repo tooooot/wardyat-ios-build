@@ -261,7 +261,7 @@ void lifecycleTests() {
   });
 
   testWidgets('الفني: «أنجزت العمل» ثم «استلمت المبلغ كاشاً» بتأكيد صريح يرسل cashReceived', (t) async {
-    await workerApp(t, w: worker(online: true), assigned: [jobAt('working', bill: {..._bill, 'status': 'approved'})]);
+    await workerApp(t, w: worker(online: true), assigned: [{...jobAt('working', bill: {..._bill, 'status': 'approved'}), 'report': {'result': 'done'}}]);
     server.json('POST', '/api/worker/requests/q7/status', jobAt('awaiting_payment', bill: _bill));
     await settle(t, 6);
     await t.tap(find.text('مهامي'));

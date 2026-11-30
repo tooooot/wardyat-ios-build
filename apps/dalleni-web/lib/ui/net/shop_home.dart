@@ -1,4 +1,5 @@
 // صفحة المحل، ومعها «حيّي» إن كان صاحبه مشرف منطقة: اليوم · فريقي · عمولاتي · المزيد
+import '../case_screen.dart';
 import '../collections.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -353,6 +354,7 @@ class ShopTicketScreen extends StatelessWidget {
         InfoRow(icon: Icons.flag, title: '${ticket['categoryName'] ?? ''}', sub: '${ticket['text'] ?? ''}'),
         InfoRow(icon: Icons.person_outline, title: 'العميل: ${ticket['customerName'] ?? ''}', sub: 'الفني: ${ticket['workerName'] ?? ''} · ${ticket['price'] ?? 0} ريال'),
         for (final l in maps(ticket['log'])) InfoRow(icon: Icons.history, title: '${l['text'] ?? ''}'),
+        if (ticket['requestId'] != null) OutlinedButton.icon(key: const Key('shop_case'), onPressed: () => openCase(context, '${ticket['requestId']}'), icon: const Icon(Icons.folder_open_outlined), label: const Text('ملف المشكلة (كل ما جرى)')),
         if (can) ...[
           const Padding(padding: EdgeInsets.only(top: 16, bottom: 8), child: Text('كيف تحله؟', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800))),
           TaskCard(key: const Key('redo_same'), icon: Icons.build, title: 'نفس الفني يصلحه مجاناً', onTap: () => _resolve(context, {'action': 'redo_same'})),

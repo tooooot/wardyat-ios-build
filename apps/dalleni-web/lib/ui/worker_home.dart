@@ -7,6 +7,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../realtime.dart';
+import 'case_screen.dart';
+import 'closing_report.dart';
 import 'chat.dart';
 import 'notices.dart';
 import 'menus.dart';
@@ -858,6 +860,8 @@ class _DashboardState extends State<_Dashboard> {
         final bill = await showBillSheet(context, craft: r['craft'].toString(), prices: (session.worker?['prices'] ?? {}) as Map, preselected: (r['services'] ?? []) as List, mine: (session.worker?['myServices'] ?? []) as List, order: (session.worker?['serviceOrder'] ?? []) as List);
         if (bill == null) return;
         j = await Api.post('/api/worker/requests/${r['id']}/bill', {'bill': bill});
+        // كشف بلا عمل ينتهي فوراً: تقريره بعده
+        if (j['status'] == 'done' && j['report'] == null && mounted) await askClosingReport(context, '${r['id']}', finishing: false);
       } else if (st == 'awaiting_payment') {
         final total = r['bill'] != null ? money(r['bill']['total']) : '';
         final ok = await showDialog<bool>(
@@ -873,6 +877,8 @@ class _DashboardState extends State<_Dashboard> {
       } else {
         const next = {'assigned': 'enroute', 'enroute': 'arrived', 'arrived': 'inspecting', 'working': 'awaiting_payment'};
         if (next[st] == null) return;
+        // لا «أنجزت» بلا تقرير
+        if (st == 'working' && r['report'] == null && !await askClosingReport(context, '${r['id']}')) return;
         // «وصلت» تُقبل فقط قرب العميل: نرسل موقعك الحالي ليتحقق الخادم
         final loc = next[st] == 'arrived' ? await currentLocation() : null;
         j = await Api.post('/api/worker/requests/${r['id']}/status', {'status': next[st], if (loc != null) 'lat': loc.latitude, if (loc != null) 'lng': loc.longitude});
@@ -1124,7 +1130,7 @@ class _DashboardState extends State<_Dashboard> {
                 for (final r in [..._assigned.where((x) => x['status'] != 'done'), ..._assigned.where((x) => x['status'] == 'done')])   // الجارية أولاً، والمنتهية بانتظار التقييم أسفلها
                   if (r['status'] == 'done')
                     // المنتهي لا يحتاج من الفني شيئاً: سطر خافت بلا أزرار ولا يُحسب في العدّاد
-                    Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: Row(children: [const Icon(Icons.hourglass_empty, size: 16, color: Colors.black45), const SizedBox(width: 6), Expanded(child: Text('${craftName(r['craft'])} · بانتظار تقييم العميل', style: const TextStyle(color: Colors.black54)))]))
+                    Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: Row(children: [const Icon(Icons.hourglass_empty, size: 16, color: Colors.black45), const SizedBox(width: 6), Expanded(child: Text('${craftName(r['craft'])} · بانتظار تقييم العميل', style: const TextStyle(color: Colors.black54))), OutlinedButton(key: Key('case_${r['id']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(72, 40)), onPressed: () => openCase(context, '${r['id']}'), child: const Text('الملف'))]))
                   else Card(
                     margin: const EdgeInsets.symmetric(vertical: 3),
                     child: Padding(
@@ -1135,6 +1141,8 @@ class _DashboardState extends State<_Dashboard> {
                         if (['quoted', 'working', 'awaiting_payment'].contains(r['status']) && r['bill'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('الفاتورة: ${money(r['bill']['total'])} ريال', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E), fontSize: 18))),
                         if (((r['services'] ?? []) as List).isNotEmpty) ServiceChips(r['services'], size: 26) else if ((r['desc'] ?? '').toString().isNotEmpty) Text(r['desc']),
                         RequestPhotos(id: r['id'].toString(), n: (r['photos'] ?? 0) as int, video: r['video'] == true),
+                        // الفني الجديد يقرأ ما جرى قبل أن يصل
+                        if (((r['visits'] ?? 1) as num) > 1 || r['warrantyJob'] == true) OutlinedButton.icon(key: Key('case_${r['id']}'), onPressed: () => openCase(context, '${r['id']}'), icon: const Icon(Icons.folder_open_outlined), label: Text('اقرأ ملف المشكلة (${r['visits'] ?? 1} زيارات)')),
                         const SizedBox(height: 8),
                         // الزر الرئيسي بعرض البطاقة كاملاً حتى لا ينكسر نصه، وأزرار الاتصال والمحادثة والطريق والبلاغ في صف تحته
                         if (r['status'] == 'quoted') const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('بانتظار موافقة العميل على الفاتورة…', style: TextStyle(fontWeight: FontWeight.w700)))

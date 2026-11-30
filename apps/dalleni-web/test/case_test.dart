@@ -1,0 +1,94 @@
+// ملف المشكلة وتقرير الفني وسؤال «انحلت؟»
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fanni/ui/case_screen.dart';
+import 'package:fanni/ui/closing_report.dart';
+import 'package:fanni/voice.dart';
+import 'helpers.dart';
+
+Map<String, dynamic> caseData({String role = 's', List money = const [], bool sendTech = false}) => {
+      'id': 'r1', 'role': role, 'title': 'ملف #r1 · مكيفات',
+      'header': {'visits': 4, 'techs': 4, 'days': 4, 'complaint': 'شكوى مفتوحة', 'with': 'المحل'},
+      'items': [
+        {'id': 'v1', 'type': 'sys', 'text': 'الزيارة 1 · سعيد', 'at': 1},
+        {'id': 'rp', 'type': 'report', 'from': 'worker', 'name': 'خالد · فني', 'result': 'half', 'resultName': 'نصف الحل', 'fault': 'تسريب', 'text': 'باقي الغاز', 'at': 2},
+        {'id': 'n1', 'type': 'note', 'from': 'shop', 'name': 'محل', 'text': 'أخصم من سعيد', 'at': 3},
+      ],
+      'visits': [{'n': 1, 'name': 'سعيد', 'sent': 'صوت', 'result': 'لم يُحل', 'bad': true}],
+      'money': money, 'moneyKinds': ['refund', 'paid_worker'], 'team': [{'id': 'w4', 'name': 'خالد'}],
+      'canSend': true, 'canNote': true, 'canSendTech': sendTech, 'canDecide': false, 'ticketId': 't1', 'calls': [{'label': 'اتصل بالعميل', 'phone': '966500000000'}],
+    };
+
+void main() {
+  testWidgets('الملف: الترويسة والتقرير والملاحظة، وإرسال ملاحظة داخلية، وتبويبا الزيارات والمال', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/me/case/r1', caseData(sendTech: true));
+    server.json('POST', '/api/me/case/r1/msg', caseData());
+    await t.pumpWidget(const MaterialApp(home: CaseScreen(requestId: 'r1')));
+    await settle(t, 4);
+    expect(find.text('الزيارات 4'), findsOneWidget);
+    expect(find.byKey(const Key('case_with')), findsOneWidget);
+    expect(find.text('النتيجة: نصف الحل'), findsOneWidget);
+    expect(find.text('ملاحظة داخلية · محل'), findsOneWidget);
+    expect(find.byKey(const Key('case_send_tech')), findsOneWidget);
+    await t.tap(find.byKey(const Key('case_note')));
+    await t.enterText(find.byKey(const Key('case_text')), 'تأكدت');
+    await t.tap(find.byKey(const Key('case_send')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/me/case/r1/msg').single.$3, {'text': 'تأكدت', 'note': true});
+    await t.tap(find.byKey(const Key('case_tab_1')));
+    await settle(t, 2);
+    expect(find.text('سعيد'), findsOneWidget);
+    await t.tap(find.byKey(const Key('case_tab_2')));
+    await settle(t, 2);
+    expect(find.byKey(const Key('case_money_paid_worker')), findsOneWidget);
+    await closeApp(t);
+  });
+
+  testWidgets('المال: «استلمته» يؤكد المبلغ', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/me/case/r1', caseData(role: 'c', money: [{'id': 'y1', 'kind': 'refund', 'text': 'سُجّل ردّ 50 ريال للعميل', 'confirmed': false, 'needsMe': true}]));
+    server.json('POST', '/api/me/case/r1/money/y1', caseData(role: 'c'));
+    await t.pumpWidget(const MaterialApp(home: CaseScreen(requestId: 'r1')));
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('case_tab_2')));
+    await settle(t, 2);
+    await t.tap(find.byKey(const Key('case_got_y1')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/me/case/r1/money/y1').length, 1);
+    await closeApp(t);
+  });
+
+  testWidgets('تقرير الفني: لا يُرسل بلا صورة، ويرسل الصوت والنتيجة', (t) async {
+    await setupApp(t, user: me(role: 'worker'));
+    final oldPick = pickPhoto, oldStart = Voice.start, oldStop = Voice.stop;
+    pickPhoto = (_) async => 'data:image/jpeg;base64,AA==';
+    Voice.start = () async => true;
+    Voice.stop = () async => {'data': 'data:audio/mp4;base64,AA==', 'sec': 7};
+    addTearDown(() { pickPhoto = oldPick; Voice.start = oldStart; Voice.stop = oldStop; });
+    server.json('POST', '/api/worker/requests/q7/closing', {'id': 'q7'});
+    await t.binding.setSurfaceSize(const Size(500, 1200));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(const MaterialApp(home: ClosingReportScreen(requestId: 'q7')));
+    await settle(t, 2);
+    await t.tap(find.byKey(const Key('closing_send')));
+    await settle(t, 2);
+    expect(server.where('POST', '/api/worker/requests/q7/closing'), isEmpty);
+    await t.tap(find.byKey(const Key('closing_photo')));
+    await settle(t, 2);
+    await t.tap(find.byKey(const Key('mic')));
+    await settle(t, 2);
+    await t.tap(find.byKey(const Key('mic')));
+    await settle(t, 2);
+    await t.tap(find.byKey(const Key('res_half')));
+    await t.tap(find.byKey(const Key('closing_send')));
+    await settle(t, 4);
+    final body = jsonDecode(jsonEncode(server.where('POST', '/api/worker/requests/q7/closing').single.$3)) as Map;
+    expect(body['result'], 'half');
+    expect(body['sec'], 7);
+    expect(body['photo'], isNotNull);
+    expect(body['voice'], isNotNull);
+    await closeApp(t);
+  });
+}

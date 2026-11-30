@@ -1,0 +1,318 @@
+// ملف المشكلة: محادثة واحدة للطلب وكل زياراته، وكل دور يرى ما يخصه (الخادم يصفّي).
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../api.dart';
+import '../main.dart' show navy;
+import '../realtime.dart';
+import 'ext.dart';
+import 'net/common.dart';
+import 'open_notice.dart';
+import 'tickets_admin.dart';
+import 'voice_widgets.dart';
+import 'widgets.dart' show RequestPhotos;
+
+Future<void> openCase(BuildContext c, String requestId) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => CaseScreen(requestId: requestId)));
+
+/// اختيار صورة للإرسال (قابل للاستبدال في الاختبارات)
+Future<String?> Function(ImageSource) pickPhoto = (src) async {
+  final x = await ImagePicker().pickImage(source: src, maxWidth: 1024, imageQuality: 70);
+  return x == null ? null : 'data:image/jpeg;base64,${base64Encode(await x.readAsBytes())}';
+};
+
+Widget casePhoto(BuildContext c, String path, {double size = 150}) {
+  final url = '${Api.base}$path';
+  return GestureDetector(
+    onTap: () => showDialog<void>(context: c, builder: (_) => Dialog(insetPadding: const EdgeInsets.all(12), child: InteractiveViewer(child: Image.network(url, headers: Api.authHeaders, fit: BoxFit.contain)))),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Image.network(url, headers: Api.authHeaders, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(width: size, height: size, color: Colors.black12, child: const Icon(Icons.image_outlined))),
+    ),
+  );
+}
+
+const _moneyLabel = {'customer_claim': 'أطالب باسترداد مبلغ', 'worker_claim': 'أطالب بأجرتي', 'refund': 'سجّل: رددت للعميل', 'paid_worker': 'سجّل: دفعت للفني'};
+
+class CaseScreen extends StatefulWidget {
+  const CaseScreen({super.key, required this.requestId});
+  final String requestId;
+  @override
+  State<CaseScreen> createState() => _CaseState();
+}
+
+class _CaseState extends State<CaseScreen> {
+  Map<String, dynamic>? data;
+  String? err;
+  int tab = 0;
+  bool _note = false, _sending = false;
+  final _text = TextEditingController();
+  final _scroll = ScrollController();
+  StreamSubscription<RtEvent>? _sub;
+  Timer? _poll;
+
+  String get _path => '/api/me/case/${widget.requestId}';
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+    _poll = Timer.periodic(const Duration(seconds: 20), (_) => load(quiet: true));
+    _sub = Realtime.events.listen((e) {
+      if (e.type == 'chat' || e.type == 'request') load(quiet: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _sub?.cancel();
+    _text.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _apply(Map<String, dynamic> j) {
+    final grew = data == null || maps(j['items']).length > maps(data!['items']).length;
+    setState(() { data = j; err = null; });
+    if (grew) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients && tab == 0) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
+    }
+  }
+
+  Future<void> load({bool quiet = false}) async {
+    try {
+      final j = await Api.get(_path);
+      if (mounted) _apply(j);
+    } on ApiError catch (e) {
+      if (mounted && !quiet) setState(() => err = e.message);
+    }
+  }
+
+  Future<bool> _post(String sub, Map<String, dynamic> body) async {
+    setState(() => _sending = true);
+    final j = await call(context, () => Api.post('$_path/$sub', body));
+    if (!mounted) return false;
+    setState(() => _sending = false);
+    if (j == null) return false;
+    _apply(j);
+    return true;
+  }
+
+  Future<void> _send({String? photo, String? voice, int? sec}) async {
+    final t = _text.text.trim();
+    if ((t.isEmpty && photo == null && voice == null) || _sending) return;
+    final ok = await _post('msg', {'text': t, 'photo': ?photo, 'voice': ?voice, 'sec': ?sec, if (_note) 'note': true});
+    if (ok) _text.clear();
+  }
+
+  Future<void> _photo() async {
+    final src = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('الكاميرا'), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('المعرض'), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+        ]),
+      ),
+    );
+    if (src == null) return;
+    try {
+      final p = await pickPhoto(src);
+      if (p != null && mounted) await _send(photo: p);
+    } catch (_) {
+      if (mounted) toast(context, 'تعذّر اختيار الصورة');
+    }
+  }
+
+  Future<void> _money(String kind) async {
+    final team = maps(data!['team']);
+    final amount = TextEditingController();
+    var who = team.isEmpty ? '' : '${team.last['id']}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(_moneyLabel[kind]!),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (kind == 'paid_worker')
+              Wrap(spacing: 6, children: [for (final w in team) ChoiceChip(label: Text('${w['name']}'), selected: who == '${w['id']}', onSelected: (_) => set(() => who = '${w['id']}'))]),
+            TextField(key: const Key('case_amount'), controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ريال)')),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('case_amount_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('سجّل'))],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _post('money', {'kind': kind, 'amount': num.tryParse(amount.text.trim()) ?? 0, if (kind == 'paid_worker') 'workerId': who});
+  }
+
+  Widget _chip(String t, {bool red = false}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: red ? guideRed : const Color(0xFFEDF0F7), borderRadius: BorderRadius.circular(14)),
+        child: Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: red ? Colors.white : navy)),
+      );
+
+  Widget _header(Map<String, dynamic> d) {
+    final h = Map<String, dynamic>.from(d['header'] as Map);
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          _chip('الزيارات ${h['visits']}'),
+          _chip('الفنيون ${h['techs']}'),
+          _chip('اليوم ${h['days']}'),
+          if (h['complaint'] != null) _chip('${h['complaint']}', red: h['complaint'] != 'شكوى مغلقة'),
+        ]),
+        if (h['with'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('الآن عند: ${h['with']}', key: const Key('case_with'), style: const TextStyle(fontWeight: FontWeight.w800))),
+        Row(children: [
+          for (final (i, t) in const [(0, 'المحادثة'), (1, 'الزيارات'), (2, 'المال')])
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                child: ChoiceChip(key: Key('case_tab_$i'), showCheckmark: false, label: Center(child: Text(t)), selected: tab == i, onSelected: (_) => setState(() => tab = i)),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _item(Map<String, dynamic> m) {
+    final type = '${m['type']}';
+    final text = '${m['text'] ?? ''}';
+    if (type == 'sys' || type == 'money') {
+      final color = type == 'money' ? taskFill : m['ok'] == true ? const Color(0xFFD4F0E0) : m['flag'] == true ? const Color(0xFFFDE0DC) : const Color(0xFFE3E7F2);
+      return Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
+          child: Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+        ),
+      );
+    }
+    final note = type == 'note', report = type == 'report', mine = m['mine'] == true;
+    final bg = note ? const Color(0xFFFFF7D6) : m['from'] == 'admin' ? const Color(0xFFEFE3FF) : m['from'] == 'shop' ? const Color(0xFFE6ECFF) : mine ? const Color(0xFFDCF3E8) : Colors.white;
+    final base = '$_path/file';
+    return Align(
+      alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .82),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), border: note ? Border.all(color: const Color(0xFFD1A400)) : null, boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(note ? 'ملاحظة داخلية · ${m['name']}' : '${m['name']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: navy)),
+          if (report) ...[
+            const Text('تقرير زيارة', style: TextStyle(fontWeight: FontWeight.w900)),
+            if ('${m['fault'] ?? ''}'.isNotEmpty) Text('العطل: ${m['fault']}'),
+            Text('النتيجة: ${m['resultName']}', style: TextStyle(fontWeight: FontWeight.w900, color: m['result'] == 'done' ? const Color(0xFF12805C) : guideRed)),
+          ],
+          if (m['id'] == 'open') RequestPhotos(id: '${m['requestId']}', n: (m['photos'] ?? 0) as int, video: m['video'] == true, size: 96, base: '/api/requests/${m['requestId']}'),
+          if (m['photo'] != null) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: casePhoto(context, '$base/${m['photo']}')),
+          if (m['voice'] != null) VoiceBubble(path: '$base/${m['voice']}', sec: (m['sec'] as num?)?.toInt()),
+          if (text.isNotEmpty) Text(text, style: const TextStyle(height: 1.4)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _visits(Map<String, dynamic> d) => ListView(padding: const EdgeInsets.all(12), children: [
+        for (final v in maps(d['visits']))
+          Card(
+            child: ListTile(
+              leading: CircleAvatar(backgroundColor: navy, foregroundColor: Colors.white, child: Text('${v['n']}')),
+              title: Text('${v['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('أرسل: ${v['sent']}'),
+              trailing: Text('${v['result']}', style: TextStyle(fontWeight: FontWeight.w900, color: v['good'] == true ? const Color(0xFF12805C) : v['bad'] == true ? guideRed : muted)),
+            ),
+          ),
+      ]);
+
+  Widget _moneyTab(Map<String, dynamic> d) {
+    final rows = maps(d['money']);
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      if (rows.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا مبالغ مسجّلة'))),
+      for (final r in rows)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${r['text']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              if (r['kind'] == 'refund' || r['kind'] == 'paid_worker') Text(r['confirmed'] == true ? 'أكّد المستلم ✓' : 'لم يؤكده المستلم بعد', style: const TextStyle(color: muted)),
+              if (r['needsMe'] == true) FilledButton(key: Key('case_got_${r['id']}'), onPressed: () => _post('money/${r['id']}', {}), child: const Text('استلمته ✓')),
+            ]),
+          ),
+        ),
+      for (final k in (d['moneyKinds'] as List)) Padding(padding: const EdgeInsets.only(top: 6), child: OutlinedButton(key: Key('case_money_$k'), onPressed: () => _money('$k'), child: Text(_moneyLabel[k]!))),
+      const Padding(padding: EdgeInsets.only(top: 10), child: Text('التطبيق يسجّل ولا يحوّل مالاً. كل مبلغ يؤكده من استلمه.', style: TextStyle(color: muted, fontSize: 13))),
+    ]);
+  }
+
+  Widget _bottom(Map<String, dynamic> d) {
+    final canSend = d['canSend'] == true, canNote = d['canNote'] == true;
+    if (!canSend) _note = canNote;
+    final acts = <Widget>[
+      if (d['canSendTech'] == true) FilledButton(key: const Key('case_send_tech'), onPressed: () => openNotice(context, {'kind': 'shop_ticket', 'ticketId': d['ticketId']}).then((_) => load()), child: const Text('أرسل فنياً')),
+      if (d['canDecide'] == true) FilledButton(key: const Key('case_decide'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketsAdminScreen())).then((_) => load()), child: const Text('قرار وإغلاق')),
+      for (final c in maps(d['calls'])) OutlinedButton.icon(onPressed: () => safeOpen(context, 'tel:+${c['phone']}'), icon: const Icon(Icons.call, size: 18), label: Text('${c['label']}')),
+    ];
+    return SafeArea(
+      top: false,
+      child: Container(
+        color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (acts.isNotEmpty) Wrap(spacing: 8, children: acts),
+          if (canSend && canNote)
+            Align(alignment: AlignmentDirectional.centerStart, child: FilterChip(key: const Key('case_note'), label: const Text('ملاحظة داخلية'), selected: _note, onSelected: (v) => setState(() => _note = v))),
+          if (canSend || canNote)
+            Row(children: [
+              MicButton(onDone: (data, sec) => _send(voice: data, sec: sec)),
+              IconButton(key: const Key('case_photo'), tooltip: 'إرفاق صورة', onPressed: _sending ? null : _photo, icon: const Icon(Icons.add_a_photo_outlined)),
+              Expanded(
+                child: TextField(
+                  key: const Key('case_text'),
+                  controller: _text,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: InputDecoration(hintText: _note ? 'ملاحظة لا يراها العميل ولا الفني' : 'اكتب رسالة…', border: OutlineInputBorder(borderRadius: BorderRadius.circular(22)), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton.filled(key: const Key('case_send'), onPressed: _sending ? null : _send, icon: const Icon(Icons.send)),
+            ]),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = data;
+    if (d == null) return Scaffold(appBar: AppBar(title: const Text('ملف المشكلة')), body: Center(child: err == null ? const CircularProgressIndicator() : Text(err!)));
+    final items = maps(d['items']);
+    return Scaffold(
+      appBar: AppBar(title: Text('${d['title']}')),
+      body: Container(
+        color: const Color(0xFFEFEAE2),
+        child: Column(children: [
+          _header(d),
+          Expanded(
+            child: switch (tab) {
+              1 => _visits(d),
+              2 => _moneyTab(d),
+              _ => ListView(key: const Key('case_chat'), controller: _scroll, padding: const EdgeInsets.all(12), children: [for (final m in items) _item(m)]),
+            },
+          ),
+          if (tab == 0) _bottom(d),
+        ]),
+      ),
+    );
+  }
+}

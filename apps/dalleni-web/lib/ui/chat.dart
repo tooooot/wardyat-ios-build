@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../api.dart';
 import '../realtime.dart';
+import 'voice_widgets.dart';
 import 'widgets.dart';
 
 /// «ملف الطلب» كمحادثة طويلة على طريقة واتساب: شرح العميل بصوره وفيديوه، ثم أحداث الحالة، ثم رسائل من يشارك في الحل (العميل والفني والإدارة).
@@ -122,6 +123,7 @@ class _ChatScreenState extends State<ChatScreen> {
         'customer' => 'العميل',
         'worker' => widget.worker ? 'أنا' : widget.peer,
         'admin' => 'الإدارة',
+        'shop' => 'المحل',
         _ => '',
       };
 
@@ -162,6 +164,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (!widget.support && (!mine || isOpen)) Text(isOpen ? 'شرح المشكلة' : _who(m), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: adminMsg ? const Color(0xFF9A6A00) : mine ? Colors.white70 : cs.primary)),
           if (isOpen) RequestPhotos(id: widget.requestId, n: (m['photos'] ?? 0) as int, video: m['video'] == true, size: 96, base: _mediaRoot),
           if (m['photo'] != null) Padding(padding: const EdgeInsets.only(bottom: 4, top: 2), child: _photo('${Api.base}$_mediaRoot/chat-photo/${m['photo']}')),
+          if (m['voice'] != null) VoiceBubble(path: '/api/me/case/${widget.requestId}/file/${m['voice']}', sec: (m['sec'] as num?)?.toInt()),
           if (text.isNotEmpty) Padding(padding: EdgeInsets.only(top: isOpen ? 6 : 0), child: Text(text, style: TextStyle(color: fg, height: 1.4))),
         ]),
       ),
