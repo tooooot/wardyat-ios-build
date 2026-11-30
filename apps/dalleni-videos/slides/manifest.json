@@ -4,79 +4,79 @@
   "role": "sup",
   "name": "المشرف",
   "kind": "intro",
-  "scenes": 6,
-  "seconds": 31.6
+  "scenes": 8,
+  "seconds": 42.2
  },
  {
   "id": "guide_sup",
   "role": "sup",
   "name": "المشرف",
   "kind": "guide",
-  "scenes": 12,
-  "seconds": 69.9
+  "scenes": 11,
+  "seconds": 56.6
  },
  {
   "id": "intro_shop",
   "role": "shop",
   "name": "المحل",
   "kind": "intro",
-  "scenes": 6,
-  "seconds": 32.1
+  "scenes": 8,
+  "seconds": 41.5
  },
  {
   "id": "guide_shop",
   "role": "shop",
   "name": "المحل",
   "kind": "guide",
-  "scenes": 13,
-  "seconds": 69.6
+  "scenes": 11,
+  "seconds": 57.4
  },
  {
   "id": "intro_tech",
   "role": "tech",
   "name": "الفني",
   "kind": "intro",
-  "scenes": 6,
-  "seconds": 28.2
+  "scenes": 9,
+  "seconds": 45.7
  },
  {
   "id": "guide_tech",
   "role": "tech",
   "name": "الفني",
   "kind": "guide",
-  "scenes": 11,
-  "seconds": 61.4
+  "scenes": 10,
+  "seconds": 51.4
  },
  {
   "id": "intro_est",
   "role": "est",
   "name": "المؤسسة",
   "kind": "intro",
-  "scenes": 6,
-  "seconds": 29.4
+  "scenes": 7,
+  "seconds": 34.0
  },
  {
   "id": "guide_est",
   "role": "est",
   "name": "المؤسسة",
   "kind": "guide",
-  "scenes": 6,
-  "seconds": 31.0
+  "scenes": 5,
+  "seconds": 22.6
  },
  {
   "id": "intro_cust",
   "role": "cust",
   "name": "العميل",
   "kind": "intro",
-  "scenes": 6,
-  "seconds": 25.9
+  "scenes": 7,
+  "seconds": 30.8
  },
  {
   "id": "guide_cust",
   "role": "cust",
   "name": "العميل",
   "kind": "guide",
-  "scenes": 10,
-  "seconds": 52.8
+  "scenes": 9,
+  "seconds": 46.4
  }
 ]
