@@ -1,4 +1,6 @@
 // حذف الحساب بطلب من صاحبه: يُمسح كل ما يعرّف به، وتبقى السجلات المالية مجهولة الهوية
+const fs = require('fs');
+const path = require('path');
 const store = require('./store');
 const rt = require('./realtime');
 const d = () => store.data();
@@ -18,12 +20,29 @@ function blockers(user) {
   return out;
 }
 
+// ملفات الصوت والصور في مجلد المحادثة: تُمسح مع صاحبها، لا يكفي حذف السطر الذي يشير إليها
+const chatDir = () => path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'chat');
+function dropFiles(o) {
+  for (const k of ['voice', 'photo']) {
+    if (!o || !o[k]) continue;
+    try { fs.unlinkSync(path.join(chatDir(), path.basename(String(o[k])))); } catch (e) {}
+    delete o[k];
+  }
+  if (o) delete o.sec;
+}
+// all: طلب العميل المحذوف كله. وإلا فتقرير الفني المحذوف وحده مع محادثة طلبه
+function wipe(r, all, workerId) {
+  (r.chat || []).forEach(dropFiles); r.chat = [];
+  if (r.report && (all || r.report.workerId === workerId)) { dropFiles(r.report); r.report.text = ''; }
+  if (all) { (r.notes || []).forEach(dropFiles); delete r.notes; }
+}
+
 function remove(user) {
   const db = d(); const uid = user.id;
   const w = Object.values(db.workers).find((x) => x.userId === uid);
   for (const r of Object.values(db.requests)) {
-    if (r.customerId === uid) { r.customerId = 'deleted'; r.desc = null; r.chat = []; r.lat = Math.round(r.lat * 100) / 100; r.lng = Math.round(r.lng * 100) / 100; if (r.review) r.review.comment = ''; (r.disputes || []).forEach((x) => { x.text = ''; }); }
-    if (w && r.assignedWorkerId === w.id) { r.chat = []; }
+    if (r.customerId === uid) { wipe(r, true); r.customerId = 'deleted'; r.desc = null; r.lat = Math.round(r.lat * 100) / 100; r.lng = Math.round(r.lng * 100) / 100; if (r.review) r.review.comment = ''; (r.disputes || []).forEach((x) => { x.text = ''; }); }
+    if (w && r.assignedWorkerId === w.id) wipe(r, false, w.id);
   }
   if (w) { delete db.workers[w.id]; if (db.livetest && db.livetest.worker === w.id) delete db.livetest.worker; }
   if (db.support) delete db.support[uid];   // رسائل الدعم تُحذف مع الحساب
