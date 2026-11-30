@@ -29,8 +29,12 @@ jobs:
           LIMIT: ${{ inputs.limit }}
           CLIPS: ${{ inputs.clips }}
           PYTHONUNBUFFERED: '1'
+      # مساحة المخرجات في الحساب قد تمتلئ: النتيجة تُطبع في السجل أيضاً
+      - run: echo HEARD_B64=$(gzip -c apps/dalleni-voice/out/heard.json | base64 -w0)
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: voice-heard
           path: apps/dalleni-voice/out
