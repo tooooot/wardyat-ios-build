@@ -11,7 +11,8 @@ const shoprule = require('./shoprule');
 
 const REQ_KINDS = ['stuck', 'recruit', 'noaccept', 'idle', 'late', 'lost'];
 
-function compute(admin, { inScope, userInScope }) {
+// full: التطبيق الجديد يعرف صفحتي المتابعة والمناطق. نسخة المتجر السابقة لا تفتحهما فلا تُعرض لها بطاقاتهما
+function compute(admin, { inScope, userInScope }, full = true) {
   const d = store.data(); const role = admin.role; const owner = role === 'owner';
   const cards = [];
   const card = (key, icon, title, n, go, sev, tops = []) => { if (n > 0) cards.push({ key, icon, title, count: n, go, sev, tops: tops.slice(0, 3) }); };
@@ -99,6 +100,7 @@ function compute(admin, { inScope, userInScope }) {
     const owed = Object.values(tickets.all()).filter((t) => t.compensation && t.compensation.status === 'owed');
     card('comp', 'volunteer_activism', 'تعويضات تنتظر الصرف', owed.length, 'finance', 'warn', owed.map((t) => `${t.compensation.amount} ريال`));
   }
+  if (!full) for (let i = cards.length - 1; i >= 0; i--) if (['follow', 'areas'].includes(cards[i].go)) cards.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
   // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة ثم محل جديد
   const FIRST = owner ? ['payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['tickets', 'collect', 'support', 'inv_stalled'] : [];

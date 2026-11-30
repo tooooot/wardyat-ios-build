@@ -82,7 +82,7 @@ class _ShopHomeState extends State<ShopHome> {
         } catch (_) {}
         // «حيّي» بترتيب «اليوم» نفسه الذي يراه المشرف بلا محل
         try {
-          hoodCards = maps((await Api.get('/api/admin/actions'))['cards']);
+          hoodCards = maps((await Api.get('/api/admin/actions?v=2'))['cards']);
           hoodTickets = maps((await Api.get('/api/admin/tickets?status=open'))['items']).length;
           hoodUnread = maps((await Api.get('/api/admin/support'))['threads']).where((x) => ((x['unread'] ?? 0) as num) > 0).length;
         } catch (_) {}

@@ -226,7 +226,7 @@ class _StaffHomeState extends State<StaffHome> {
   /// تحميل مسبق لكل صفحات الإدارة بحسب الدور لتُفتح فوراً من المخبأ (الأهم أولاً)
   void _prefetch() {
     final tabs = _tabs;
-    const byTab = {'today': '/api/admin/actions', 'alerts': '/api/admin/alerts', 'dispatch': '/api/admin/dispatch-queue', 'convos': '/api/admin/convos', 'requests': '/api/admin/requests', 'workers': '/api/admin/workers', 'persons': '/api/admin/workers', 'customers': '/api/admin/customers'};
+    const byTab = {'today': '/api/admin/actions?v=2', 'alerts': '/api/admin/alerts', 'dispatch': '/api/admin/dispatch-queue', 'convos': '/api/admin/convos', 'requests': '/api/admin/requests', 'workers': '/api/admin/workers', 'persons': '/api/admin/workers', 'customers': '/api/admin/customers'};
     final full = _role == 'owner' || _role == 'ops';
     Api.prefetch([
       for (final t in tabs) if (byTab[t] != null) byTab[t]!,
@@ -237,7 +237,7 @@ class _StaffHomeState extends State<StaffHome> {
 
   Future<void> _pollActions() async {
     try {
-      final j = await Api.get('/api/admin/actions');
+      final j = await Api.get('/api/admin/actions?v=2');
       final n = ((j['cards'] ?? []) as List).fold<int>(0, (a, c) => a + ((c as Map)['count'] as int));
       Native.setBadge(n);
       if (mounted) setState(() => _act = n);
