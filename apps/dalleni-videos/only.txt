@@ -1,1 +1,10 @@
 intro_sup
+guide_sup
+intro_shop
+guide_shop
+intro_tech
+guide_tech
+intro_est
+guide_est
+intro_cust
+guide_cust
