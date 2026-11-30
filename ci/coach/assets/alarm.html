@@ -2,9 +2,9 @@
 <html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{min-height:100vh;background:radial-gradient(circle at 50% 18%,#1d6b57,#0f3d33 55%,#0a2b24);color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:28px 22px;text-align:center;overflow:hidden}
-.icon{font-size:76px;line-height:1.15}
-h1{font-size:34px;line-height:1.4}
+body{min-height:100vh;background:radial-gradient(circle at 50% 18%,#1d6b57,#0f3d33 55%,#0a2b24);color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:safe flex-end;gap:14px;padding:120px 22px 34px;text-align:center;overflow-x:hidden;overflow-y:auto}
+.icon{font-size:72px;line-height:1.15;margin-bottom:auto;margin-top:auto}
+h1{font-size:30px;line-height:1.4}
 .sub{font-size:19px;color:#bfe0d4;line-height:1.7}
 .btn{width:100%;max-width:420px;min-height:84px;border:0;border-radius:24px;font:inherit;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 16px;color:#0b2d25}
 .btn b{font-size:36px;font-weight:400}
@@ -12,9 +12,12 @@ h1{font-size:34px;line-height:1.4}
 .go{background:linear-gradient(160deg,#6af0a2,#2fbf6d);min-height:110px;animation:pulse 1.6s ease-in-out infinite;box-shadow:0 0 34px #43d17f88}
 .snooze{background:transparent;color:#cfe8df;border:2px solid #ffffff44;min-height:62px;font-size:19px}
 .snooze b{font-size:26px}
-.stop{background:#e5484d;color:#fff;font-size:28px;flex:none}
-body.loud .icon{font-size:48px}body.loud{gap:10px}
+.stop{background:#e5484d;color:#fff;font-size:21px;min-height:58px;border-radius:18px;flex:none}.stop b{font-size:24px}
+.row{width:100%;max-width:420px;display:flex;gap:10px}.row .btn{flex:1;min-width:0;min-height:76px;font-size:17px;flex-direction:column;gap:2px;line-height:1.4;padding:8px 6px}.row .btn b{font-size:24px}
+.next{background:#2f6f8f;color:#fff}
+body.loud .icon{font-size:52px}body.loud{gap:10px}
 .link{background:none;border:0;color:#8fb9ab;font:inherit;font-size:16px;padding:8px 20px}
+@media (max-height:700px){body{padding:100px 18px 18px}.icon{display:none}h1{font-size:25px}.go{min-height:90px}}
 @keyframes pulse{50%{transform:scale(1.035)}}
 .path{position:relative;width:100%;max-width:340px;height:104px;direction:ltr}
 .path .mosque{position:absolute;left:0;bottom:0;font-size:84px;line-height:1;filter:drop-shadow(0 0 22px #ffd25ccc)}
@@ -39,7 +42,7 @@ function show(nodes) {
   if (I.sound && !hushed) {
     var s = btn('stop', '🔇', 'أوقف الصوت', function () { hushed = true; try { window.A.quiet(); } catch (e) {} s.remove(); });
     // فوق أزرار الجواب لا في أعلى الشاشة: إشعار المنبّه يغطي الأعلى
-    var at = 0; while (at < nodes.length && !/\bbtn\b/.test(nodes[at].className)) at++;
+    var at = 0; while (at < nodes.length && !/\b(btn|row|path)\b/.test(nodes[at].className)) at++;
     nodes.splice(at, 0, s);
     s.addEventListener('click', function () { document.body.classList.remove('loud'); });
   }
@@ -47,6 +50,10 @@ function show(nodes) {
   document.body.replaceChildren.apply(document.body, nodes);
 }
 function snooze() { return btn('snooze', '⏰', 'نبّهني بعد 10 دقائق', function () { act('later10'); }); }
+// تأجيل الحصة إلى ما بعد الصلاة التالية (الأذان يبقى يرن)
+function row(a, b) { var r = el('row'); r.appendChild(a); if (b) r.appendChild(b); return r; }
+function next() { return btn('next', '🕌', 'للصلاة القادمة', function () { act('nextprayer'); }); }
+function later(label) { return btn('snooze', '⏰', label || 'بعد 10 دقائق', function () { act('later10'); }); }
 function play(f) { if (!I.sound) return; try { new Audio('' + f + '.mp3').play(); } catch (e) {} }
 
 // عند الأذان
@@ -83,7 +90,8 @@ function ask() {
     btn('green', '🕌', 'في المسجد', function () { prayed('mosque'); }),
     btn('yellow', '🏠', 'في البيت', function () { prayed('home'); }),
     btn('gray', '⏳', 'لم أصلِّ بعد', function () { hushed = true; act('notyet'); adhan(); }),
-    snooze()]);
+    (I.left || []).length ? el('sub', 'أو أجّل الحصة:') : el('sub'),
+    row(later(), (I.left || []).length ? next() : null)]);
 }
 function prayed(where) {
   hushed = true; act(where);
@@ -95,19 +103,14 @@ function prayed(where) {
 function session() {
   var names = (I.left || []).map(function (t) { return t.name; }).join(' · ');
   show([el('icon', '📖'), el('', 'حان وقت حصتك', 'h1'), el('sub', 'بقي: ' + names),
-    btn('go', '▶️', 'ابدأ الحصة', function () { act('start'); }), snooze(),
-    el('link', 'ليس الآن', 'button')]);
-  document.querySelector('.link').onclick = function () { act('dismiss'); };
+    btn('go', '▶️', 'ابدأ الحصة', function () { act('start'); }), row(later(), next())]);
 }
 
 // قبل الأذان: الحصة فقط (لا نسأل عن صلاة لم يؤذن لها)
 function pre() {
   var names = (I.left || []).map(function (t) { return t.name; }).join(' · ');
   show([el('icon', '📖'), el('', 'حصتك قبل أذان ' + N, 'h1'), el('sub', 'بقي: ' + names),
-    btn('go', '▶️', 'ابدأ الحصة', function () { act('start'); }),
-    btn('snooze', '⏰', 'ذكّرني بعد الصلاة', function () { act('later10'); }),
-    el('link', 'ليس الآن', 'button')]);
-  document.querySelector('.link').onclick = function () { act('dismiss'); };
+    btn('go', '▶️', 'ابدأ الحصة', function () { act('start'); }), row(later('بعد هذه الصلاة'), next())]);
 }
 
 if (I.kind === 'adhan') adhan(); else if (I.kind === 'pre') pre(); else if (!I.prayed) ask(); else session();

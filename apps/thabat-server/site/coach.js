@@ -180,7 +180,7 @@
   let moreOpen = false;
   // ── سجل التنبيهات: يُقرأ من المنبّه، ويُنسخ إلى الخادم للمراجعة ──
   const KIND = { pre: 'الحصة قبل الأذان', adhan: 'الأذان', coach1: 'المدرّب بصوت', coach2: 'بعد المسجد' };
-  const RES = { '': 'رنّ', noneed: 'لم يرن: أنجزتَ', call: 'أُجّل: مكالمة', inapp: 'أُجّل: كنتَ في التطبيق', inprayer: 'أُجّل: وقت صلاة', ignored: 'لم ترد', go: 'سأذهب للصلاة', mosque: 'في المسجد', home: 'في البيت', notyet: 'لم أصلِّ بعد', later10: 'بعد 10 دقائق', start: 'بدأت الحصة', dismiss: 'ليس الآن' };
+  const RES = { '': 'رنّ', noneed: 'لم يرن: أنجزتَ', call: 'أُجّل: مكالمة', inapp: 'أُجّل: كنتَ في التطبيق', inprayer: 'أُجّل: وقت صلاة', ignored: 'لم ترد', go: 'سأذهب للصلاة', mosque: 'في المسجد', home: 'في البيت', notyet: 'لم أصلِّ بعد', later10: 'بعد 10 دقائق', nextprayer: 'للصلاة القادمة', start: 'بدأت الحصة', dismiss: 'ليس الآن' };
   const rang = e => !['noneed', 'call', 'inapp', 'inprayer'].includes(e.r);
   let entries = [], sent = '';
   async function syncLog(kidId) {

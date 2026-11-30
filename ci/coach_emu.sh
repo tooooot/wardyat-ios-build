@@ -71,5 +71,35 @@ adb push ci/out/p.xml /data/data/$P/shared_prefs/coach_alarm.xml >/dev/null
 adb shell "chown $U:$U /data/data/$P/shared_prefs/coach_alarm.xml; restorecon /data/data/$P/shared_prefs/coach_alarm.xml"
 adb shell am broadcast -f 0x20 -n $P/$C.AlarmReceiver; sleep 4
 echo "== health events"; adb shell cat /data/data/$P/shared_prefs/coach_alarm.xml | grep 'name="log"' | grep -oE '(missed|exit|bucket)[^&]*' | head
+echo "== next prayer button"
+adb shell am force-stop $P
+NOW=$(adb shell date +%s | tr -d '\r')
+adb pull /data/data/$P/shared_prefs/coach_alarm.xml ci/out/p.xml >/dev/null
+python3 - "$NOW" "$D" <<'PY'
+import json,re,html,sys
+now=int(sys.argv[1])*1000; d=sys.argv[2]
+def it(at,k,p): return {'at':at,'kind':k,'title':'t','body':'x','date':d,'prayer':p,'name':'العصر'}
+m={'list':[it(now+30000,'pre','asr'),it(now+600000,'coach2','asr'),it(now+900000,'pre','maghrib'),it(now+1200000,'adhan','maghrib'),it(now+1800000,'coach2','maghrib')],'adhans':[],'snoozed':{},'done':{},'tasks':{d:[{'id':'word','name':'الكلمة'}]}}
+s=open('ci/out/p.xml',encoding='utf-8').read()
+for k,v in m.items():
+    s=re.sub(r'\s*<string name="%s">.*?</string>'%k,'',s,flags=re.S)
+    s=s.replace('</map>','<string name="%s">%s</string>\n</map>'%(k,html.escape(json.dumps(v,ensure_ascii=False))))
+open('ci/out/p.xml','w',encoding='utf-8').write(s)
+PY
+adb push ci/out/p.xml /data/data/$P/shared_prefs/coach_alarm.xml >/dev/null
+adb shell "chown $U:$U /data/data/$P/shared_prefs/coach_alarm.xml; restorecon /data/data/$P/shared_prefs/coach_alarm.xml"
+adb shell am broadcast -f 0x20 -n $P/$C.AlarmReceiver; sleep 45
+adb exec-out screencap -p > ci/out/6_next_button.png
+XY=$(python3 - <<'PY'
+from PIL import Image
+im=Image.open('ci/out/6_next_button.png').convert('RGB'); W,H=im.size; px=im.load()
+pts=[(x,y) for y in range(0,H,3) for x in range(0,W,3) if abs(px[x,y][0]-47)<5 and abs(px[x,y][1]-111)<5 and abs(px[x,y][2]-143)<5]
+if len(pts)>100: print(sum(p[0] for p in pts)//len(pts), (min(p[1] for p in pts)+max(p[1] for p in pts))//2)
+PY
+)
+echo "next button at: $XY"; [ -n "$XY" ] && adb shell input tap $XY; sleep 1; adb exec-out screencap -p > ci/out/7_after_next.png; sleep 3
+adb shell cat /data/data/$P/shared_prefs/coach_alarm.xml | grep -oE 'name="skipUntil" value="[0-9]+"'; echo "expected $((NOW*1000+1800000))"
+adb shell cat /data/data/$P/shared_prefs/coach_alarm.xml | grep -oE 'name="planned">.*' | sed 's/&quot;/"/g'
+adb logcat -d > ci/out/logcat.txt
 echo "== errors"; grep -nE "FATAL|AndroidRuntime|coach|AlarmReceiver|AlarmService|AlarmActivity|ForegroundService|Background start|BAL|$P.*(Exception|denied)" ci/out/logcat.txt | cut -c1-260 | head -80
 echo "== upload"; grep -E " coach *: sync" ci/out/logcat.txt | cut -c1-120 | head -8

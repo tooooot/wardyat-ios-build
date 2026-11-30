@@ -66,15 +66,15 @@ final class Alarms {
         put(c, "planned", keep);
         try {
             if (Build.VERSION.SDK_INT >= 30) {
-                long seen = sp(c).getLong("exitSeen", 0), top = seen;
+                long seen = sp(c).getLong("exitSeen2", 0), top = seen;
                 android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
                 for (android.app.ApplicationExitInfo x : am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 8)) {
                     if (x.getTimestamp() <= seen) continue;
                     top = Math.max(top, x.getTimestamp());
-                    String d = String.valueOf(x.getDescription()); if (d.length() > 70) d = d.substring(0, 70);
+                    String d = String.valueOf(x.getDescription()); d = d.replace("stop " + c.getPackageName(), "").trim(); if (d.length() > 70) d = d.substring(0, 70);
                     said.add("exit " + stamp(x.getTimestamp()) + " r" + x.getReason() + " " + d.replace(',', ';'));
                 }
-                sp(c).edit().putLong("exitSeen", top).commit();
+                sp(c).edit().putLong("exitSeen2", top).commit();
             }
             if (Build.VERSION.SDK_INT >= 28) {
                 int b = ((android.app.usage.UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE)).getAppStandbyBucket();
@@ -93,7 +93,8 @@ final class Alarms {
         for (int n = 0; n < list.length(); n++) { JSONObject i = list.optJSONObject(n); if (i != null) all.add(i); }
         for (java.util.Iterator<String> it = snoozed.keys(); it.hasNext(); ) { JSONObject i = snoozed.optJSONObject(it.next()); if (i != null) all.add(i); }
         java.util.List<JSONObject> next = new java.util.ArrayList<>();
-        for (JSONObject i : all) if (known(i) && i.optLong("at") > now + 1000) next.add(i);
+        long skip = sp(c).getLong("skipUntil", 0);   // أجّل الحصة للصلاة القادمة: لا يبقى إلا الأذان
+        for (JSONObject i : all) if (known(i) && i.optLong("at") > now + 1000 && ("adhan".equals(i.optString("kind")) || i.optLong("at") >= skip)) next.add(i);
         java.util.Collections.sort(next, (a, b) -> Long.compare(a.optLong("at"), b.optLong("at")));
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         am.cancel(PendingIntent.getBroadcast(c, 7001, new Intent(c, AlarmReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
@@ -120,6 +121,25 @@ final class Alarms {
         // يُسجَّل أقرب موعد حين يتغيّر
         String given = next.isEmpty() ? "none" : "next " + stamp(next.get(0).optLong("at")) + " " + next.get(0).optString("kind") + (exact ? "" : " inexact");
         if (!given.equals(sp(c).getString("given", ""))) { sp(c).edit().putString("given", given).commit(); event(c, given); }
+    }
+
+    /** لا تذكير بالحصة حتى ما بعد الصلاة التالية. يعيد موعد التذكير القادم */
+    static synchronized long skipLessons(Context c, JSONObject item) {
+        long now = System.currentTimeMillis(), until = 0; JSONArray list = arr(c, "list");
+        String mine = item.optString("date") + "|" + item.optString("prayer");
+        for (int n = 0; n < list.length(); n++) {
+            JSONObject i = list.optJSONObject(n);
+            if (i == null || !"coach2".equals(i.optString("kind")) || i.optLong("at") <= now || mine.equals(i.optString("date") + "|" + i.optString("prayer"))) continue;
+            if (until == 0 || i.optLong("at") < until) until = i.optLong("at");
+        }
+        if (until == 0) until = now + 3 * 3600000L;
+        sp(c).edit().putLong("skipUntil", until).commit();
+        JSONObject snoozed = obj(c, "snoozed"); java.util.List<String> gone = new java.util.ArrayList<>();
+        for (java.util.Iterator<String> it = snoozed.keys(); it.hasNext(); ) { String k = it.next(); JSONObject i = snoozed.optJSONObject(k); if (i != null && !"adhan".equals(i.optString("kind")) && i.optLong("at") < until) gone.add(k); }
+        for (String k : gone) snoozed.remove(k);
+        put(c, "snoozed", snoozed);
+        scheduleNext(c);
+        return until;
     }
 
     /** تأجيل: بطلب المستخدم (١٠ دقائق)، أو لأنه في مكالمة أو داخل التطبيق */

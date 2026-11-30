@@ -78,6 +78,11 @@ public class AlarmActivity extends Activity {
             if ("close".equals(a)) { finish(); return; }
             Alarms.result(AlarmActivity.this, item, a);
             if ("mosque".equals(a) || "home".equals(a)) Alarms.donePrayer(AlarmActivity.this, item, a);
+            else if ("nextprayer".equals(a)) {
+                long until = Alarms.skipLessons(AlarmActivity.this, item);
+                android.widget.Toast.makeText(AlarmActivity.this, "أذكّرك بالحصة الساعة " + new java.text.SimpleDateFormat("h:mm", java.util.Locale.US).format(new java.util.Date(until)), android.widget.Toast.LENGTH_LONG).show();
+                finish();
+            }
             else if ("later10".equals(a)) { Alarms.snooze(AlarmActivity.this, item, 10); finish(); }
             else if ("start".equals(a)) {
                 Alarms.sp(AlarmActivity.this).edit().putBoolean("start", true).commit();
