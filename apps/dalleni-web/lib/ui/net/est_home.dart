@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart' show session, navy;
 import 'add_people.dart';
+import '../ext.dart';
 import 'common.dart';
 import '../notices.dart';
 
@@ -39,6 +40,38 @@ class _EstHomeState extends State<EstHome> {
     if (j != null) await load();
   }
 
+  Map<String, dynamic>? _workerById(Object? id) => maps(st?['workers']).where((w) => w['id'] == id).firstOrNull;
+
+  Future<void> _notMine(Map<String, dynamic> w) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: Text('${w['name']}'), content: const Text('ليس من عمالك؟ يُفك ربطه بمؤسستك.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')), TextButton(key: const Key('est_not_mine_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('ليس من عمالي'))]));
+    if (ok == true) await _act(w, 'reject');
+  }
+
+  List<Widget> _actions(Map<String, dynamic> w) => [
+        if (w['phone'] != null) OutlinedButton.icon(onPressed: () => safeOpen(context, 'tel:+${w['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصل بالعامل')),
+        if (w['shopPhone'] != null) OutlinedButton.icon(onPressed: () => safeOpen(context, 'tel:+${w['shopPhone']}'), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('اتصل بالمحل')),
+        OutlinedButton(onPressed: () => _act(w, w['paused'] == true ? 'resume' : 'pause'), child: Text(w['paused'] == true ? 'تشغيل' : 'إيقاف')),
+      ];
+
+  Future<void> _ticket(Map<String, dynamic> t) async {
+    final w = _workerById(t['workerId']);
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${t['category']} · ${t['worker']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            if ('${t['text'] ?? ''}'.isNotEmpty) Text('${t['text']}'),
+            Text('${t['status']}', style: const TextStyle(color: muted)),
+            const SizedBox(height: 10),
+            if (w != null) Wrap(spacing: 8, runSpacing: 8, children: _actions(w)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _add() async {
     final shops = maps(st?['shops']);
     if (shops.isEmpty) return toast(context, 'لا محلات متاحة بعد');
@@ -52,29 +85,40 @@ class _EstHomeState extends State<EstHome> {
   Widget build(BuildContext context) {
     final ws = maps(st?['workers']);
     final tk = maps(st?['tickets']);
+    final openTk = tk.where((t) => t['open'] == true).toList();
+    final waiting = maps(st?['invites']).where((i) => i['status'] != 'linked').toList();
     final List<Widget> body;
     if (st == null) {
       body = [Padding(padding: const EdgeInsets.all(40), child: Center(child: err == null ? const CircularProgressIndicator() : Text(err!)))];
     } else if (tab == 0) {
       body = [
-        TaskCard(key: const Key('est_add'), icon: Icons.person_add_alt_1, title: 'أضف عمالاً', sub: 'تختار المحل ثم ترسل الدعوة', onTap: _add),
+        // مهمة واحدة: الشكوى، ثم دعوة لم تكتمل، ثم الإضافة
+        if (openTk.isNotEmpty)
+          TaskCard(key: const Key('est_ticket'), icon: Icons.flag, title: 'شكوى على ${openTk.first['worker']}', sub: '${openTk.first['category']}', onTap: () => _ticket(openTk.first))
+        else if (waiting.isNotEmpty)
+          TaskCard(key: const Key('est_waiting'), icon: Icons.hourglass_bottom, title: '${waiting.first['name']} لم يكمل دعوته', sub: 'ذكّره بالواتساب', onTap: () => safeOpen(context, '${waiting.first['wa']}'))
+        else
+          TaskCard(key: const Key('est_add'), icon: Icons.person_add_alt_1, title: 'أضف عمالاً', sub: 'تختار المحل ثم ترسل الدعوة', onTap: _add),
+        if (openTk.isNotEmpty || waiting.isNotEmpty) InfoRow(key: const Key('est_add'), icon: Icons.person_add_alt_1, title: 'أضف عمالاً', onTap: _add),
         if (ws.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا عمال بعد'))),
         for (final w in ws)
-          InfoRow(
-            icon: Icons.person_outline,
-            title: '${w['name']} · ${w['craft']}',
-            sub: '${w['shop'] ?? 'بلا محل'} · ${w['status']}',
-            trailing: TextButton(onPressed: () => _act(w, w['paused'] == true ? 'resume' : 'pause'), child: Text(w['paused'] == true ? 'تشغيل' : 'إيقاف')),
-            onTap: () async {
-              final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: Text('${w['name']}'), content: const Text('ليس من عمالك؟'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ليس من عمالي'))]));
-              if (ok == true) await _act(w, 'reject');
-            },
+          Card(
+            key: Key('est_w_${w['id']}'),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${w['name']} · ${w['craft']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text('${w['shop'] ?? 'بلا محل'} · ${w['status']}', style: const TextStyle(color: muted)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 6, children: [..._actions(w), OutlinedButton(key: Key('est_not_${w['id']}'), onPressed: () => _notMine(w), child: const Text('ليس من عمالي'))]),
+              ]),
+            ),
           ),
       ];
     } else if (tab == 1) {
       body = [
         if (tk.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا بلاغات'))),
-        for (final t in tk) InfoRow(icon: Icons.flag_outlined, title: '${t['category']} · ${t['worker']}', sub: '${t['status']}'),
+        for (final t in tk) InfoRow(key: Key('est_t_${t['id']}'), icon: Icons.flag_outlined, title: '${t['category']} · ${t['worker']}', sub: '${t['status']}', onTap: () => _ticket(t)),
       ];
     } else {
       body = [

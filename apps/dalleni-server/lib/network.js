@@ -267,4 +267,30 @@ function supervisorSteps(at = now()) {
   });
 }
 
-module.exports = { ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+// متابعة «أُرسلت ولم ترتبط»: لماذا لم يسجّل، ومتى نعود إليه
+const REASONS = ['لم يرد', 'مشغول', 'يبغى شرح', 'غير مقتنع', 'رقم خطأ', 'مشكلة تقنية', 'يحتاج زيارة'];
+function followList(by) {
+  const rows = Object.values(invites()).filter((x) => sameOwner(x, by) && x.type !== 'est' && !x.doneAt && (x.sentAt || x.openedAt || x.boundAt)).map((x) => {
+    const stage = x.boundAt ? 'setup' : x.openedAt ? 'opened' : 'sent';
+    const f = x.follow || {};
+    return { ...view(x), stage, since: x.boundAt || x.openedAt || x.sentAt, reason: f.reason || null, next: f.next || null, log: (f.log || []).slice(-8) };
+  });
+  // من حان موعده أولاً، ثم الأقدم
+  const t = now();
+  rows.sort((a, b) => ((a.next && a.next > t) ? 1 : 0) - ((b.next && b.next > t) ? 1 : 0) || a.since - b.since);
+  return { items: rows, reasons: REASONS };
+}
+function followUp(id, by, { reason, nextDays, how }) {
+  const inv = invites()[id]; if (!inv || !sameOwner(inv, by)) return { error: 'غير موجود' };
+  if (inv.doneAt) return { error: 'ارتبط صاحبها بالفعل' };
+  const f = (inv.follow = inv.follow || { log: [] });
+  if (how) f.log.push({ at: now(), text: how === 'call' ? 'اتصال' : 'تذكير بالواتساب' });
+  else {
+    if (!REASONS.includes(reason)) return { error: 'اختر السبب' };
+    const days = [1, 3, 7].includes(Number(nextDays)) ? Number(nextDays) : 1;
+    f.reason = reason; f.next = now() + days * DAY; f.log.push({ at: now(), text: reason });
+  }
+  f.log = f.log.slice(-30); store.save(); return { ok: true };
+}
+
+module.exports = { followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };

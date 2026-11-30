@@ -100,7 +100,8 @@ class _NoticesState extends State<NoticesScreen> {
 
 /// «بلاغ على عملك» في رئيسية الفني، مع بقية ما عليه
 class WorkerTickets extends StatefulWidget {
-  const WorkerTickets({super.key});
+  const WorkerTickets({super.key, this.onCount});
+  final void Function(int)? onCount;
   @override
   State<WorkerTickets> createState() => _WorkerTicketsState();
 }
@@ -117,7 +118,9 @@ class _WorkerTicketsState extends State<WorkerTickets> {
   Future<void> _load() async {
     try {
       final l = await _fetch();
-      if (mounted) setState(() => items = l.where((i) => i['kind'] == 'work_ticket').toList());
+      if (!mounted) return;
+      setState(() => items = l.where((i) => i['kind'] == 'work_ticket').toList());
+      widget.onCount?.call(items.length);
     } catch (_) {}
   }
 

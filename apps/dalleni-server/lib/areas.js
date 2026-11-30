@@ -80,4 +80,14 @@ function invite(districtId, shopId, by, normPhone) {
   return { invite: r.added[0] };
 }
 
-module.exports = { overview, candidates, invite };
+// أحياء فيها محل مرتبط بتطبيق ولا مشرف لها
+function bareDistricts() {
+  const ids = new Set();
+  for (const p of Object.values(d().partners || {})) {
+    if (p.status !== 'active' || !p.userId || p.test) continue; const s = p.shopId && d().shops[p.shopId]; if (!s || s.lat == null) continue;
+    const dd = districts.nearest(s, RADIUS); if (dd && !supervisorsOf(dd.id).length) ids.add(dd.id);
+  }
+  return districts.list().filter((x) => ids.has(x.id)).map((x) => ({ id: x.id, name: x.name }));
+}
+
+module.exports = { overview, candidates, invite, bareDistricts };

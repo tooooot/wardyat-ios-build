@@ -14,7 +14,7 @@ import 'notices.dart';
 import 'menus.dart';
 import 'services.dart';
 import 'net/pay_to.dart';
-import 'net/common.dart' show PersonCard;
+import 'net/common.dart' show PersonCard, TaskCard;
 import 'worker_menu.dart';
 import 'account.dart';
 import 'worker_profile.dart';
@@ -658,6 +658,7 @@ class _DashboardState extends State<_Dashboard> {
   int _tick = 0;
   int _tab = 0;
   int _pushSeq = 0;
+  int _tickets = 0;
   String? _msg;
 
   Map<String, dynamic> get w => session.worker!;
@@ -992,6 +993,21 @@ class _DashboardState extends State<_Dashboard> {
   }
 
 
+  /// بطاقة واحدة: ما يفعله الفني الآن
+  Widget? _next() {
+    final job = _assigned.where((x) => x['status'] != 'done' && x['status'] != 'quoted').firstOrNull;
+    final due = (w['commissionDue'] ?? 0) as num;
+    final unpaid = due > 0 && ((w['paymentPending'] ?? 0) as num) < due;
+    final (String, String, IconData, VoidCallback)? t = job != null
+        ? ('التالي لك: عملك الجاري', 'افتح «مهامي» وأكمله', Icons.build, () => setState(() => _tab = 1))
+        : unpaid
+            ? ('التالي لك: سدّد العمولة', 'حوّلها ثم ارفع الإيصال', Icons.account_balance_wallet, () => Navigator.of(context).push(workerEarningsRoute()))
+            : _open.isNotEmpty
+                ? ('التالي لك: طلب قريب', 'قدّم عرضك قبل أن ينتهي', Icons.local_offer, () => setState(() => _tab = 0))
+                : null;
+    return t == null ? null : Padding(padding: const EdgeInsets.only(bottom: 8), child: TaskCard(key: const Key('next_task'), icon: t.$3, title: t.$1, sub: t.$2, onTap: t.$4));
+  }
+
   Widget _mini(String label, Widget btn) => Column(mainAxisSize: MainAxisSize.min, children: [btn, Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))]);
 
   static const _stageText = {'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصلت', 'inspecting': 'تعاين', 'quoted': 'فاتورة بانتظار العميل', 'working': 'تعمل', 'awaiting_payment': 'بانتظار الدفع كاشاً', 'done': 'بانتظار تقييم العميل'};
@@ -1068,6 +1084,9 @@ class _DashboardState extends State<_Dashboard> {
           final head = <Widget>[
               if (w['verified'] != true)
                 Card(color: cs.tertiary.withValues(alpha: .1), child: const Padding(padding: EdgeInsets.all(12), child: Text('نراجع بياناتك قبل ظهورك للعملاء. وإن كنت مرشَّحاً من محل فسيصلك الطلب عبره مباشرة.', style: TextStyle(height: 1.6)))),
+              // شكوى، ثم عمل جارٍ، ثم دفع، ثم طلب جديد
+              WorkerTickets(onCount: (n) { if (mounted && n != _tickets) setState(() => _tickets = n); }),
+              if (_tickets == 0) ?_next(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(color: cs.primary.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
@@ -1082,7 +1101,6 @@ class _DashboardState extends State<_Dashboard> {
                   ]),
                 ]),
               ),
-              const WorkerTickets(),
               const _ShopNotice(),
               const _EstTask(),
               if (w['needsSponsor'] == true)
@@ -1101,8 +1119,9 @@ class _DashboardState extends State<_Dashboard> {
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('مستحق عليك: ${money(w['commissionDue'])} ريال', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF7A2A00))),
                       if (((w['paymentPending'] ?? 0) as num) > 0) Text('إيصالك (${money(w['paymentPending'])} ريال) بانتظار تأكيد الإدارة', key: const Key('due_waiting'), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF12805C))),
-                      const Text('اضغط لتسديدها', style: TextStyle(fontSize: 12, color: Color(0xFF7A2A00))),
                     ])),
+                    const SizedBox(width: 8),
+                    FilledButton(key: const Key('due_pay'), style: FilledButton.styleFrom(minimumSize: const Size(84, 44)), onPressed: () => Navigator.of(context).push(workerEarningsRoute()), child: const Text('سدّدت')),
                   ]),
                 )),
 ];

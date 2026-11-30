@@ -9,6 +9,7 @@ import 'prices_tab.dart';
 import 'widgets.dart';
 import 'account.dart';
 import 'chat.dart';
+import 'case_screen.dart';
 import 'notices.dart';
 import 'login.dart' show needLogin;
 
@@ -145,6 +146,35 @@ Card(
               ),
             );
 
+  Future<void> _problem(Map<String, dynamic> r) async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('عندي مشكلة'),
+        content: TextField(key: const Key('order_problem_text'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'ماذا عاد من العطل؟')),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('order_problem_send'), onPressed: () => Navigator.pop(ctx, true), child: const Text('أرسل'))],
+      ),
+    );
+    if (ok != true || c.text.trim().isEmpty) return;
+    try {
+      await Api.post('/api/requests/${r['id']}/warranty', {'text': c.text.trim()});
+      if (!mounted) return;
+      await openCase(context, '${r['id']}');
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+    if (mounted) load();
+  }
+
+  Widget _withProblem(Map<String, dynamic> r) => r['warranty'] != true || r['status'] != 'done'
+      ? _card(r)
+      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _card(r),
+          OutlinedButton.icon(key: Key('problem_${r['id']}'), onPressed: () => _problem(r), icon: const Icon(Icons.flag_outlined), label: const Text('عندي مشكلة')),
+          const SizedBox(height: 8),
+        ]);
+
   @override
   Widget build(BuildContext context) {
     final list = items;
@@ -171,7 +201,7 @@ Card(
           if (list != null && list.any(_isActive)) _head('طلباتي الحالية'),
           for (final r in (list ?? const <Map<String, dynamic>>[]).where(_isActive)) _card(r),
           if (list != null && list.any((r) => !_isActive(r))) _head('السابقة'),
-          for (final r in (list ?? const <Map<String, dynamic>>[]).where((r) => !_isActive(r))) _card(r),
+          for (final r in (list ?? const <Map<String, dynamic>>[]).where((r) => !_isActive(r))) _withProblem(r),
         ]),
       ),
     );

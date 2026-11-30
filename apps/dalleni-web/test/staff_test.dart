@@ -672,7 +672,9 @@ void shopsTests() {
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
     await openTools(t);
-    await tapTool(t, 'المحلات والشركاء');
+    await tapTool(t, 'إدارة الشبكة');
+    await settle(t, 4);
+    await t.tap(find.text('المحلات والشركاء'));
     await settle(t, 6);
   }
 
@@ -746,7 +748,9 @@ void districtsTests() {
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
     await openTools(t);
-    await tapTool(t, 'الأحياء والمحلات المسؤولة');
+    await tapTool(t, 'إدارة الشبكة');
+    await settle(t, 4);
+    await t.tap(find.text('الأحياء والمحلات المسؤولة'));
     await settle(t, 6);
   }
 
@@ -799,7 +803,9 @@ void inviteTests() {
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
     await openTools(t);
-    await tapTool(t, 'المحلات والشركاء');
+    await tapTool(t, 'إدارة الشبكة');
+    await settle(t, 4);
+    await t.tap(find.text('المحلات والشركاء'));
     await settle(t, 6);
     expect(text('حي الحمراء'), findsOneWidget);
     await t.tap(find.byKey(const Key('shop_invite_s1')));
@@ -816,7 +822,9 @@ void inviteTests() {
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
     await openTools(t);
-    await tapTool(t, 'الأحياء والمحلات المسؤولة');
+    await tapTool(t, 'إدارة الشبكة');
+    await settle(t, 4);
+    await t.tap(find.text('الأحياء والمحلات المسؤولة'));
     await settle(t, 6);
     await t.tap(find.byKey(const Key('discover')));
     await settle(t, 3);

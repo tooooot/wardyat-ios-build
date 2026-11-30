@@ -88,3 +88,21 @@ test('تذكير واحد بعد يوم لمن لم يؤكد', () => {
   d.requests.r9 = job('r9', 'w1', { report: { workerId: 'w1', result: 'done', at: t }, doneAt: t - 25 * 3600e3 });
   assert.deepEqual(casefile.due(t).map((r) => r.id), ['r9']); assert.equal(casefile.due(t).length, 0);
 });
+
+test('الترتيب: المدير مال ثم شكوى ثم مشرف متوقف، ومتابعة الدعوة بسبب وموعد', async () => {
+  const d = store.data(); const t = Date.now();
+  d.invites = { v1: { id: 'v1', token: 'b'.repeat(32), type: 'supervisor', name: 'محل النور', phone: '966522222222', by: { type: 'owner', id: 'owner', name: 'إدارة معلم' }, createdAt: t - 5 * 864e5, sentAt: t - 3 * 864e5, expiresAt: t + 1e9 } };
+  const actions = require('../lib/actions');
+  const keys = () => actions.compute({ role: 'owner', name: 'المالك' }, { inScope: () => true, userInScope: () => true }).cards.map((c) => c.key);
+  d.payments = [{ id: 'pay1', workerId: 'w1', amount: 10, status: 'pending', at: t }];
+  const k = keys();
+  assert.equal(k[0], 'payments');
+  assert.ok(k.indexOf('tickets') < k.indexOf('sup_stalled'));
+
+  let list = (await call('m', 'GET', '/api/admin/invites/follow')).j;
+  assert.equal(list.items.length, 1); assert.equal(list.items[0].stage, 'sent');
+  assert.equal((await call('m', 'POST', '/api/admin/invites/v1/follow', { reason: 'x' })).s, 400);
+  list = (await call('m', 'POST', '/api/admin/invites/v1/follow', { reason: 'يبغى شرح', nextDays: 3 })).j;
+  assert.equal(list.items[0].reason, 'يبغى شرح'); assert.ok(list.items[0].next - t > 2.9 * 864e5); assert.equal(list.items[0].log.length, 1);
+  assert.ok(!keys().includes('sup_stalled'));   // له موعد متابعة: لا يلحّ قبله
+});

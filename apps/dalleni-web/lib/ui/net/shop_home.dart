@@ -7,6 +7,8 @@ import '../../api.dart';
 import '../../main.dart' show session, navy;
 import '../ext.dart';
 import '../menus.dart';
+import '../today.dart' show actionCards;
+import '../staff_home.dart' show staffGo;
 import '../notices.dart';
 import 'add_people.dart';
 import 'add_customers.dart';
@@ -39,7 +41,8 @@ class _ShopHomeState extends State<ShopHome> {
   int tab = 0;
   int seg = 0;
   Map<String, dynamic>? st;
-  List<Map<String, dynamic>> tickets = [], team = [], mine = [], collect = [];
+  List<Map<String, dynamic>> tickets = [], team = [], mine = [], collect = [], hoodCards = [];
+  int hoodTickets = 0, hoodUnread = 0;
   String? err;
   Timer? timer;
 
@@ -76,6 +79,12 @@ class _ShopHomeState extends State<ShopHome> {
         try {
           c = await Api.get('/api/admin/invites');
           await session.loadNet();
+        } catch (_) {}
+        // «حيّي» بترتيب «اليوم» نفسه الذي يراه المشرف بلا محل
+        try {
+          hoodCards = maps((await Api.get('/api/admin/actions'))['cards']);
+          hoodTickets = maps((await Api.get('/api/admin/tickets?status=open'))['items']).length;
+          hoodUnread = maps((await Api.get('/api/admin/support'))['threads']).where((x) => ((x['unread'] ?? 0) as num) > 0).length;
         } catch (_) {}
       }
       if (!mounted) return;
@@ -141,7 +150,7 @@ class _ShopHomeState extends State<ShopHome> {
     if (open.isNotEmpty || pending.isNotEmpty) out.add(InfoRow(icon: Icons.person_add_alt, title: 'أضف فنيين', onTap: _addWorkers));
     final qr = '${st?['qr']?['link'] ?? ''}';
     if (workers.isNotEmpty && qr.isNotEmpty) out.add(InfoRow(key: const Key('add_customers'), icon: Icons.group_add_outlined, title: 'أضف عملاءك', sub: 'دعوة باسم محلك من واتساب', onTap: () => _push(AddCustomersScreen(shopName: shopName, link: qr))));
-    out.add(InfoRow(icon: Icons.payments_outlined, title: 'ربح محلك: ${st?['money']?['accrued'] ?? 0} ريال', sub: '$online متصل من ${workers.length}'));
+    if (workers.isNotEmpty) out.add(Padding(padding: const EdgeInsets.all(6), child: Text('$online متصل من ${workers.length}', style: const TextStyle(color: muted))));
     return out;
   }
 
@@ -152,10 +161,13 @@ class _ShopHomeState extends State<ShopHome> {
     final waiting = mine.where((i) => i['status'] != 'linked').toList();
     return [
       if (mine.isNotEmpty) Progress(title: 'محلاتك المرتبطة', done: linked, total: mine.length, hint: waiting.isEmpty ? 'كلها ارتبطت' : '${waiting.length} لم يكمل بعد'),
-      TaskCard(key: const Key('task_shops'), icon: Icons.add_business, title: waiting.isEmpty ? 'أضف محلات' : 'تابع ${waiting.length} محلاً لم يكمل', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
+      ...actionCards(hoodCards, (go) {
+        staffGo(context, go);
+      }),
+      InfoRow(key: const Key('task_shops'), icon: Icons.add_business, title: waiting.isEmpty ? 'أضف محلات' : 'تابع ${waiting.length} محلاً لم يكمل', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
       InfoRow(key: const Key('hood_collect'), icon: Icons.receipt_long_outlined, title: 'التحصيل في حيّك', sub: collect.where((x) => x['as'] == 'supervisor').isEmpty ? 'لا عمولات مستحقة' : '${collect.where((x) => x['as'] == 'supervisor' && x['yours'] == true).length} تنتظر متابعتك', onTap: () => _push(const CollectionsScreen())),
-      InfoRow(key: const Key('hood_tickets'), icon: Icons.flag_outlined, title: 'بلاغات حيّك', onTap: () => _push(const TicketsAdminScreen())),
-      InfoRow(key: const Key('hood_messages'), icon: Icons.forum_outlined, title: 'رسائل العملاء', onTap: () => _push(const SupportAdminScreen())),
+      InfoRow(key: const Key('hood_tickets'), icon: Icons.flag_outlined, title: 'بلاغات حيّك', sub: hoodTickets == 0 ? 'لا شكاوى مفتوحة' : '$hoodTickets مفتوحة', onTap: () => _push(const TicketsAdminScreen())),
+      InfoRow(key: const Key('hood_messages'), icon: Icons.forum_outlined, title: 'رسائل العملاء', sub: hoodUnread == 0 ? 'لا جديد' : '$hoodUnread تنتظر ردّك', onTap: () => _push(const SupportAdminScreen())),
       InfoRow(key: const Key('hood_candidates'), icon: Icons.map_outlined, title: 'محلات مرشحة في حيّك', sub: 'من الخريطة، الأكبر أولاً', onTap: () => _push(const AreasScreen())),
       for (final i in waiting.take(6)) InfoRow(icon: Icons.storefront_outlined, title: '${i['name']}', sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل بياناته'}[i['status']] ?? '${i['status']}', onTap: _addShops),
       InfoRow(icon: Icons.payments_outlined, title: 'دخلك من الحي: ${income['total'] ?? 0} ريال', sub: 'استلمت ${income['paid'] ?? 0} ريال · ${income['perOrder'] ?? 2} ريال عن كل طلب من محلاتك · ${income['orders'] ?? 0} طلباً'),
@@ -189,6 +201,7 @@ class _ShopHomeState extends State<ShopHome> {
     final q = Map<String, dynamic>.from((st?['quality'] ?? {}) as Map);
     final unread = (st?['supportUnread'] ?? 0) as num;
     return [
+      InfoRow(key: const Key('more_tickets'), icon: Icons.flag_outlined, title: 'الشكاوى', sub: 'مفتوحة ومتأخرة ومغلقة', onTap: () => _push(TicketsAdminScreen(shopToken: token, onShopTicket: (c, t, team) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => ShopTicketScreen(token: token, ticket: t, team: team)))))),
       InfoRow(key: const Key('more_live'), icon: Icons.my_location, title: 'فريقي الآن', sub: 'من متصل ومن في عمل، وبلاغات الضمان', onTap: () => _push(ShopLive(token: token))),
       InfoRow(key: const Key('more_messages'), icon: Icons.chat_outlined, title: 'رسائل العملاء', sub: unread > 0 ? '$unread محادثة جديدة' : '', onTap: () => _push(ShopMessages(token: token))),
       InfoRow(key: const Key('more_statement'), icon: Icons.receipt_long_outlined, title: 'كشف الحساب', onTap: () => _push(ShopStatement(token: token))),

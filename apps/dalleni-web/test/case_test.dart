@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/case_screen.dart';
 import 'package:fanni/ui/closing_report.dart';
+import 'package:fanni/ui/net/follow.dart';
 import 'package:fanni/voice.dart';
 import 'helpers.dart';
 
@@ -89,6 +90,25 @@ void main() {
     expect(body['sec'], 7);
     expect(body['photo'], isNotNull);
     expect(body['voice'], isNotNull);
+    await closeApp(t);
+  });
+
+  testWidgets('متابعة الدعوة: التصنيف، واختيار السبب والموعد', (t) async {
+    await setupApp(t, user: me());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final data = {'reasons': ['لم يرد', 'يبغى شرح'], 'items': [{'id': 'v1', 'name': 'محل النور', 'typeName': 'محل', 'stage': 'sent', 'since': now - 3 * 86400000, 'reason': null, 'next': null, 'log': [], 'phone': '966500000001', 'wa': 'https://wa.me/966500000001'}]};
+    server.json('GET', '/api/admin/invites/follow', data);
+    server.json('POST', '/api/admin/invites/v1/follow', data);
+    await t.pumpWidget(const MaterialApp(home: FollowScreen()));
+    await settle(t, 4);
+    expect(find.text('لم يفتح 1'), findsOneWidget);
+    await t.tap(find.byKey(const Key('fw_why_v1')));
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('why_يبغى شرح')));
+    await settle(t, 2);
+    await t.tap(find.byKey(const Key('why_save')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/admin/invites/v1/follow').single.$3, {'reason': 'يبغى شرح', 'nextDays': 1});
     await closeApp(t);
   });
 }

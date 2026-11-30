@@ -5,7 +5,10 @@ import 'case_screen.dart';
 
 /// البلاغات: ما وصل الإدارة (تصعيد العميل، تأخر المشرف، بلاغات الفنيين) مع زري «ثبت وعوّض» و«لم يثبت».
 class TicketsAdminScreen extends StatefulWidget {
-  const TicketsAdminScreen({super.key});
+  const TicketsAdminScreen({super.key, this.shopToken, this.onShopTicket});
+  /// شكاوى فنيي محل بعينه (المحل): بلا صندوق ولا قرار إداري
+  final String? shopToken;
+  final Future<void> Function(BuildContext, Map<String, dynamic>, List<Map<String, dynamic>>)? onShopTicket;
 
   @override
   State<TicketsAdminScreen> createState() => _TicketsAdminScreenState();
@@ -21,16 +24,53 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
   @override
   void initState() {
     super.initState();
-    final c = Api.peek('/api/admin/tickets?status=$filter');
+    final c = Api.peek(_path);
     if (c != null) _apply(c);
     load();
+  }
+
+  bool get _shop => widget.shopToken != null;
+  String get _path => _shop ? '/api/partner/${widget.shopToken}/tickets' : '/api/admin/tickets?status=all';
+
+  static bool _isOpen(Map<String, dynamic> t) => t['status'] == 'open_supervisor' || t['status'] == 'open_admin';
+  /// متأخرة: باقي أقل من ساعة عند المحل، أو أكثر من يوم عند الإدارة
+  static bool _isLate(Map<String, dynamic> t) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (t['status'] == 'open_supervisor') return t['dueAt'] != null && (t['dueAt'] as num) - now < 3600000;
+    return t['status'] == 'open_admin' && now - ((t['escalatedAt'] ?? t['createdAt'] ?? now) as num) > 86400000;
+  }
+
+  String _left(Map<String, dynamic> t) {
+    if (t['status'] == 'open_supervisor' && t['dueAt'] != null) {
+      final m = (((t['dueAt'] as num) - DateTime.now().millisecondsSinceEpoch) / 60000).round();
+      return m <= 0 ? 'انتهت المهلة' : m < 60 ? 'باقي $m دقيقة' : 'باقي ${(m / 60).ceil()} ساعة';
+    }
+    return t['createdAt'] == null ? '' : _ago(t['createdAt'] as num);
+  }
+
+  Widget _steps(String status) {
+    final at = status == 'open_supervisor' ? 0 : status == 'open_admin' ? 1 : 3;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        for (final (i, n) in const [(0, 'المحل'), (1, 'الإدارة'), (2, 'مغلقة')])
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              decoration: BoxDecoration(color: at == i ? const Color(0xFFFFD13C) : i < at ? const Color(0xFFBFE6D2) : const Color(0xFFE3E7F2), borderRadius: BorderRadius.circular(8)),
+              child: Text(n, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: at == i ? FontWeight.w900 : FontWeight.w400)),
+            ),
+          ),
+      ]),
+    );
   }
 
   void _apply(Map<String, dynamic> j) => setState(() { data = j; err = null; });
 
   Future<void> load() async {
     try {
-      final j = await Api.get('/api/admin/tickets?status=$filter');
+      final j = await Api.get(_path);
       if (mounted) _apply(j);
     } on ApiError catch (e) {
       if (mounted) setState(() => err = e.message);
@@ -80,6 +120,7 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
     return Card(
       key: Key('ticket_${t['id']}'),
       margin: const EdgeInsets.only(top: 10),
+      shape: _isLate(t) ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFC8321E), width: 2)) : null,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -90,11 +131,16 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
           Text('${byWorker ? 'من الفني' : 'من العميل'} · ${t['workerName']}${t['partnerName'] != null ? ' (${t['partnerName']})' : ''} · ${_ago(t['createdAt'] as num)}${(t['price'] ?? 0) > 0 ? ' · ${t['price']} ريال' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.5)),
           if ((t['text'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(t['text'].toString(), style: const TextStyle(height: 1.5))),
           if (t['reopenText'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('العميل بعد الإجراء: ${t['reopenText']}', style: const TextStyle(color: Color(0xFFB23C00), height: 1.5))),
-          if (log.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(log.map((e) => '• ${e['text']}').join('\n'), style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.6))),
+          _steps('${t['status']}'),
+          Row(children: [
+            Expanded(child: Text('${(t['visits'] ?? 1)} زيارات${log.isNotEmpty ? ' · ${log.last['text']}' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.6))),
+            if (_isOpen(t)) Text(_left(t), style: TextStyle(fontWeight: FontWeight.w900, color: _isLate(t) ? const Color(0xFFC8321E) : Colors.black87)),
+          ]),
           if (t['resolution'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('القرار: ${(t['resolution'] as Map)['type']}${((t['resolution'] as Map)['amount'] ?? 0) > 0 ? ' · تعويض ${(t['resolution'] as Map)['amount']} ريال' : ''}', style: const TextStyle(fontWeight: FontWeight.w700))),
           OutlinedButton.icon(key: Key('tcase_${t['id']}'), onPressed: () => openCase(context, '${t['requestId']}').then((_) => load()), icon: const Icon(Icons.folder_open_outlined), label: const Text('ملف المشكلة')),
           // القرار والتعويض للإدارة وحدها: مشرف الحي يطّلع ويتصل
-          if (open && session.user?['staff']?['role'] != 'area') ...[
+          if (_shop && t['canResolve'] == true && widget.onShopTicket != null) FilledButton(key: Key('solve_${t['id']}'), onPressed: () => widget.onShopTicket!(context, t, ((data!['team'] ?? []) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()).then((_) => load()), child: const Text('حلّها')),
+          if (!_shop && open && session.user?['staff']?['role'] != 'area') ...[
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: FilledButton(key: Key('upheld_${t['id']}'), onPressed: () => _resolve(t, 'upheld'), child: const Text('ثبت وعوّض'))),
@@ -110,7 +156,11 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
   @override
   Widget build(BuildContext context) {
     final x = data;
-    final items = x == null ? <Map<String, dynamic>>[] : (x['items'] as List).cast<Map<String, dynamic>>();
+    final all = x == null ? <Map<String, dynamic>>[] : (x['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final groups = {'open': all.where(_isOpen).toList(), 'late': all.where(_isLate).toList(), 'closed': all.where((t) => !_isOpen(t)).toList()};
+    // الأقرب انتهاءً أولاً
+    groups['open']!.sort((a, b) => ((a['dueAt'] ?? a['createdAt'] ?? 0) as num).compareTo((b['dueAt'] ?? b['createdAt'] ?? 0) as num));
+    final items = groups[filter]!;
     return Scaffold(
       appBar: AppBar(title: const Text('البلاغات'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
       body: x == null
@@ -119,12 +169,11 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
               onRefresh: load,
               child: ListView(padding: const EdgeInsets.all(14), children: [
                 Row(children: [
-                  for (final f in const [('open', 'المفتوحة'), ('all', 'الكل')])
-                    Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ChoiceChip(key: Key('tf_${f.$1}'), label: Text(f.$2), selected: filter == f.$1, onSelected: (_) { setState(() => filter = f.$1); load(); })),
-                  const Spacer(),
-                  Text('الصندوق ${((x['fund'] ?? {})['balance'] ?? 0)} ريال', key: const Key('fund_balance'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  for (final f in const [('open', 'مفتوحة'), ('late', 'متأخرة'), ('closed', 'مغلقة')])
+                    Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('tf_${f.$1}'), showCheckmark: false, label: Text('${f.$2} ${groups[f.$1]!.length}'), selected: filter == f.$1, onSelected: (_) => setState(() => filter = f.$1))),
                 ]),
-                Text('بلاغ العميل يصل مشرف الفني أولاً ${x['slaHours']} ساعات، ثم يصعَّد إليك. بلاغات الفنيين تصلك مباشرة.', style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.5)),
+                if (!_shop) Text('الصندوق ${((x['fund'] ?? {})['balance'] ?? 0)} ريال', key: const Key('fund_balance'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(_shop ? 'بلاغ العميل يصلك أولاً، وبعد ${x['slaHours'] ?? 4} ساعات ينتقل للإدارة.' : 'بلاغ العميل يصل مشرف الفني أولاً ${x['slaHours']} ساعات، ثم يصعَّد إليك. بلاغات الفنيين تصلك مباشرة.', style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.5)),
                 if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا بلاغات', key: Key('tickets_empty'), style: TextStyle(color: Colors.black54)))),
                 for (final t in items) _card(t),
               ]),

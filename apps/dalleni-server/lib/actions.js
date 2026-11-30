@@ -26,8 +26,9 @@ function compute(admin, { inScope, userInScope }) {
     card('dispute', 'gavel', 'نزاعات مفتوحة', disp.length, owner ? 'alerts' : 'requests', 'critical', disp.map((a) => a.detail || a.title));
     const sup = Object.values(d.support || {}).filter((t) => t.unread > 0 && (owner ? (!t.partnerId || Date.now() - t.at > 2 * 3600e3) : userInScope(admin, t.userId)));
     card('support', 'forum', 'رسائل عملاء تنتظر ردّك', sup.length, 'support', 'warn', sup.map((t) => t.name));
-    const tk = Object.values(tickets.all()).filter((t) => t.status === 'open_admin' && (owner || inScope(admin, d.requests[t.requestId])));
-    card('tickets', 'flag', 'بلاغات تنتظر قرارك', tk.length, 'tickets', 'warn', tk.map((t) => t.text || 'بلاغ'));
+    // المدير يقرر فيما وصله، ومشرف الحي يتابع كل شكوى مفتوحة في حيّه
+    const tk = Object.values(tickets.all()).filter((t) => (owner ? t.status === 'open_admin' : t.reporter === 'customer' && ['open_admin', 'open_supervisor'].includes(t.status)) && (owner || inScope(admin, d.requests[t.requestId])));
+    card('tickets', 'flag', owner ? 'بلاغات تنتظر قرارك' : 'شكاوى في حيّك', tk.length, 'tickets', owner ? 'warn' : 'critical', tk.map((t) => t.text || 'بلاغ'));
   }
   if ((owner && hasMarketer) || role === 'marketer') {   // تقدّم المرشَّحين تلقائياً (دخل بالرابط، أتمّ الدورة): يزول حين يتصرف صاحب الترشيح
     const mine = Object.values(journeys.contacts()).filter((c) => c.news && (owner || role === 'marketer' || (c.by && c.by.role === role && c.by.name === (admin.name || ''))));
@@ -38,7 +39,19 @@ function compute(admin, { inScope, userInScope }) {
     const mine = Object.values(d.workers).filter((w) => { if (w.test) return false; const s = col.stageOf(w); if (!s || s.covered) return false; if (owner) return s.stage === 'manager'; if (s.stage !== 'supervisor') return false; const p0 = (d.partners || {})[w.partnerId]; return !!p0 && require('./shopnotify').supervisorsOf(p0).some((u) => Object.values(d.staff || {}).some((x) => x.email === String(u.email || '').toLowerCase() && x.name === admin.name)); });
     card('collect', 'payments', 'عمولات متأخرة تحتاج متابعتك', mine.length, 'collect', 'critical', mine.map((w) => w.name));
   }
+  if (role === 'area') {   // دعواتي المتوقفة منذ يومين، ثم محل جديد
+    const network = require('./network');
+    const stalled = Object.values(network.invites()).filter((x) => x.type === 'shop' && x.by && x.by.type === 'supervisor' && x.by.name === admin.name && !x.doneAt && (x.openedAt || x.sentAt) && Date.now() - (x.openedAt || x.sentAt) > 2 * 86400e3 && !(x.follow && x.follow.next > Date.now()));
+    card('inv_stalled', 'hourglass_bottom', 'دعوات لم ترتبط', stalled.length, 'follow', 'warn', stalled.map((x) => x.name));
+    cards.push({ key: 'newshop', icon: 'storefront', title: 'أضف محلاً جديداً', count: 0, go: 'areas', sev: 'info', tops: ['من محلات حيّك المرشحة'] });
+  }
   if (owner) {
+    const network = require('./network');
+    const late = network.supervisorSteps().filter((x) => x.late && !(x.inv.follow && x.inv.follow.next > Date.now()));
+    card('sup_stalled', 'hourglass_bottom', 'مشرفون توقفوا قبل الارتباط', late.length, 'follow', 'warn', late.map((x) => x.inv.name));
+    // أحياء فيها محلات مرتبطة ولا مشرف لها
+    const bare = require('./areas').bareDistricts();
+    card('nosup', 'how_to_reg', 'أحياء فيها محلات بلا مشرف', bare.length, 'areas', 'info', bare.map((x) => x.name));
     const al = alerts.compute({ ignoreSnooze: true });
     const pay = (finance.report().pendingPayments || []);
     card('payments', 'payments', 'حوالات تنتظر تأكيدك', pay.length, 'finance', 'critical', pay.map((p) => `${p.amount || ''} ريال`));
@@ -87,7 +100,10 @@ function compute(admin, { inScope, userInScope }) {
     card('comp', 'volunteer_activism', 'تعويضات تنتظر الصرف', owed.length, 'finance', 'warn', owed.map((t) => `${t.compensation.amount} ريال`));
   }
   const rank = { critical: 0, warn: 1, info: 2 };
-  cards.sort((a, b) => rank[a.sev] - rank[b.sev] || b.count - a.count);
+  // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة ثم محل جديد
+  const FIRST = owner ? ['payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['tickets', 'collect', 'support', 'inv_stalled'] : [];
+  const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? 1000 : FIRST.length + rank[c.sev]; };
+  cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   return { cards, total: cards.reduce((n, c) => n + c.count, 0) };
 }
 

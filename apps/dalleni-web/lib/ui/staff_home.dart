@@ -24,6 +24,9 @@ import 'shops_admin.dart';
 import 'districts_admin.dart';
 import 'team_admin.dart';
 import 'net/network_admin.dart';
+import 'net/network_hub.dart';
+import 'net/follow.dart';
+import 'net/areas.dart';
 import 'services.dart' show money;
 import 'customers_admin.dart';
 import 'people_admin.dart';
@@ -143,6 +146,8 @@ void staffGo(BuildContext context, String go) {
     'tickets' => const TicketsAdminScreen(),
     'finance' => const FinanceAdminScreen(),
     'collect' => const CollectionsScreen(),
+    'follow' => const FollowScreen(),
+    'areas' => const AreasScreen(),
     'identities' => const IdentityAdminScreen(),
     'vehicles' => const VehiclesAdminScreen(),
     'shops' => const ShopsAdminScreen(),
@@ -226,7 +231,7 @@ class _StaffHomeState extends State<StaffHome> {
     Api.prefetch([
       for (final t in tabs) if (byTab[t] != null) byTab[t]!,
       if (_role == 'owner') ...const ['/api/admin/staff', '/api/admin/owner-emails'],
-      if (full) ...const ['/api/admin/customers', '/api/admin/ads', '/api/admin/tickets?status=open', '/api/admin/support', '/api/admin/finance', '/api/admin/metrics', '/api/admin/control', '/api/admin/shops', '/api/admin/partners', '/api/admin/districts', '/api/admin/hubs', '/api/admin/expansion', '/api/admin/rollout', '/api/admin/identities', '/api/admin/vehicles', '/api/admin/services?status=pending'],
+      if (full) ...const ['/api/admin/customers', '/api/admin/ads', '/api/admin/tickets?status=all', '/api/admin/support', '/api/admin/finance', '/api/admin/metrics', '/api/admin/control', '/api/admin/shops', '/api/admin/partners', '/api/admin/districts', '/api/admin/hubs', '/api/admin/expansion', '/api/admin/rollout', '/api/admin/identities', '/api/admin/vehicles', '/api/admin/services?status=pending'],
     ]);
   }
 
@@ -262,6 +267,8 @@ class _StaffHomeState extends State<StaffHome> {
       case 'journeys': push(const JourneysAdminScreen());
       case 'stage': push(const StageAdminScreen());
       case 'collect': push(const CollectionsScreen());
+      case 'follow': push(const FollowScreen());
+      case 'areas': push(const AreasScreen());
     }
   }
 
@@ -423,7 +430,9 @@ class _ToolsScreen extends StatelessWidget {
     final area = role == 'area';
     // (القسم، العنوان، الوصف، الأيقونة، الشاشة، هل هي من «الأهم»)
     final all = <(String, String, String, IconData, Widget, bool)>[
-      if (full || area) ('الشبكة', 'المشرفون والمحلات', 'أضف وأرسل الدعوة بالواتساب', Icons.person_add_alt_1, const NetworkAdminScreen(), true),
+      if (full) ('الشبكة', 'إدارة الشبكة', 'المشرفون والمحلات والأحياء والدعوات', Icons.hub_outlined, const NetworkHub(), true),
+      if (area) ('الشبكة', 'المشرفون والمحلات', 'أضف وأرسل الدعوة بالواتساب', Icons.person_add_alt_1, const NetworkAdminScreen(), true),
+      if (area) ('الشبكة', 'أُرسلت ولم ترتبط', 'من توقف ولماذا', Icons.hourglass_bottom, const FollowScreen(), true),
       if (full && session.user?['staff']?['hasMarketer'] == true) ('التسويق', 'الفيديوهات والمنشورات', 'ما ينتظر نشرك اليوم', Icons.movie_outlined, const PostsAdminScreen(), true),
       if (full || area) ('الجودة والمال', 'التحصيل', 'العمولات المتأخرة ومن يتابعها', Icons.receipt_long_outlined, const CollectionsScreen(), true),
       if (full || area) ('الدعم', 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, const TicketsAdminScreen(), true),
@@ -434,9 +443,7 @@ class _ToolsScreen extends StatelessWidget {
       if (full) ('التجنيد والميدان', 'الميدان', 'مناطق المسوّق ومشرفو كل حرفة', Icons.explore_outlined, const FieldAdminScreen(), false),
       if (full) ('التجنيد والميدان', 'تغطية المحلات', 'محل شريك كل 5 كم', Icons.share_location_outlined, const CoverageAdminScreen(), false),
       if (full) ('التجنيد والميدان', 'غرفة التوسع', 'المرشحون والمستبعدون وفنيون للتجنيد', Icons.add_business_outlined, const ExpansionAdminScreen(), false),
-      if (full || role == 'finance') ('الشبكة', 'الشركاء', 'مشرفو المناطق وحصصهم', Icons.handshake_outlined, const PartnersAdminScreen(), false),
-      if (full) ('الشبكة', 'المحلات والشركاء', 'دعوة المحلات واعتمادها ولوحاتها', Icons.storefront_outlined, const ShopsAdminScreen(), false),
-      if (full) ('الشبكة', 'الأحياء والمحلات المسؤولة', 'محل مسؤول لكل حرفة في كل حي', Icons.map_outlined, const DistrictsAdminScreen(), false),
+      if (role == 'finance') ('الشبكة', 'الشركاء', 'مشرفو المناطق وحصصهم', Icons.handshake_outlined, const PartnersAdminScreen(), false),
       if (full) ('الشبكة', 'مراكز الخريطة', 'مراكز الحرف التي يراها العميل', Icons.add_location_alt_outlined, const HubsAdminScreen(), false),
       if (full) ('الشبكة', 'خطة الانتشار', 'أين وصلنا من جدة وبكل الحرف', Icons.trending_up, const RolloutAdminScreen(), false),
       if (full || area) ('العملاء', 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى', Icons.people_outline, const CustomersAdminScreen(), false),

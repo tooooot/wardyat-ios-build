@@ -1,0 +1,134 @@
+// «أُرسلت ولم ترتبط»: لماذا لم يسجّل، ومتى نعود إليه. الرسالة يرسلها صاحبها بيده.
+import 'package:flutter/material.dart';
+import '../../api.dart';
+import '../ext.dart';
+import 'common.dart';
+
+const _stages = [('sent', 'لم يفتح'), ('opened', 'فتح ولم يدخل'), ('setup', 'لم يكمل')];
+
+class FollowScreen extends StatefulWidget {
+  const FollowScreen({super.key});
+  @override
+  State<FollowScreen> createState() => _FollowState();
+}
+
+class _FollowState extends State<FollowScreen> {
+  Map<String, dynamic>? data;
+  String? err, stage;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/admin/invites/follow');
+      if (mounted) setState(() { data = j; err = null; });
+    } on ApiError catch (e) {
+      if (mounted) setState(() => err = e.message);
+    }
+  }
+
+  Future<void> _post(String id, Map<String, dynamic> body) async {
+    final j = await call(context, () => Api.post('/api/admin/invites/$id/follow', body));
+    if (j != null && mounted) setState(() => data = j);
+  }
+
+  Future<void> _contact(Map<String, dynamic> i, String how) async {
+    await safeOpen(context, how == 'call' ? 'tel:+${i['phone']}' : '${i['wa']}');
+    if (mounted) await _post('${i['id']}', {'how': how});
+  }
+
+  Future<void> _reason(Map<String, dynamic> i) async {
+    String? reason = i['reason'] as String?;
+    var days = 1;
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text('ماذا حصل مع ${i['name']}؟', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [for (final r in (data!['reasons'] as List)) ChoiceChip(key: Key('why_$r'), label: Text('$r'), selected: reason == r, onSelected: (_) => set(() => reason = '$r'))]),
+              const SizedBox(height: 14),
+              const Text('متى أتابعه؟', style: TextStyle(fontWeight: FontWeight.w800)),
+              Wrap(spacing: 8, children: [for (final d in const [(1, 'غداً'), (3, 'بعد 3 أيام'), (7, 'الأسبوع القادم')]) ChoiceChip(label: Text(d.$2), selected: days == d.$1, onSelected: (_) => set(() => days = d.$1))]),
+              const SizedBox(height: 14),
+              FilledButton(key: const Key('why_save'), onPressed: reason == null ? null : () => Navigator.pop(ctx, true), child: const Text('احفظ')),
+              if ((i['log'] as List).isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text('السجل', style: TextStyle(fontWeight: FontWeight.w800)),
+                for (final l in maps(i['log'])) Text('• ${_date(l['at'] as num)} · ${l['text']}'),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (ok == true && mounted) await _post('${i['id']}', {'reason': reason, 'nextDays': days});
+  }
+
+  static String _date(num ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms.toInt());
+    return '${d.day}/${d.month}';
+  }
+
+  String _next(num? ms) {
+    if (ms == null) return 'تابعه اليوم';
+    final days = ((ms - DateTime.now().millisecondsSinceEpoch) / 86400000).ceil();
+    return days <= 0 ? 'تابعه اليوم' : days == 1 ? 'موعده غداً' : 'موعده بعد $days أيام';
+  }
+
+  Widget _card(Map<String, dynamic> i) {
+    final due = i['next'] == null || (i['next'] as num) <= DateTime.now().millisecondsSinceEpoch;
+    final since = ((DateTime.now().millisecondsSinceEpoch - (i['since'] as num)) / 86400000).floor();
+    return Card(
+      key: Key('fw_${i['id']}'),
+      shape: due ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: guideRed, width: 1.5)) : null,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('${i['name']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+            Text(_next(i['next'] as num?), style: TextStyle(fontWeight: FontWeight.w800, color: due ? guideRed : muted)),
+          ]),
+          Text('${i['typeName']} · ${_stages.firstWhere((s) => s.$1 == i['stage']).$2} · منذ $since يوم', style: const TextStyle(color: muted)),
+          Text('السبب: ${i['reason'] ?? 'لم يُسجَّل'}'),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size(96, 46)), onPressed: () => _contact(i, 'whatsapp'), child: const Text('ذكّره بالواتساب')),
+            OutlinedButton(onPressed: () => _contact(i, 'call'), child: const Text('اتصال')),
+            OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: () => _reason(i), child: const Text('ماذا حصل؟')),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = data == null ? <Map<String, dynamic>>[] : maps(data!['items']);
+    final shown = items.where((i) => stage == null || i['stage'] == stage).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('أُرسلت ولم ترتبط')),
+      body: data == null
+          ? Center(child: err == null ? const CircularProgressIndicator() : Text(err!))
+          : RefreshIndicator(
+              onRefresh: load,
+              child: ListView(padding: const EdgeInsets.all(14), children: [
+                Wrap(spacing: 8, children: [
+                  for (final s in _stages)
+                    ChoiceChip(key: Key('fw_${s.$1}'), showCheckmark: false, label: Text('${s.$2} ${items.where((i) => i['stage'] == s.$1).length}'), selected: stage == s.$1, onSelected: (v) => setState(() => stage = v ? s.$1 : null)),
+                ]),
+                if (shown.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا دعوات معلّقة ✓'))),
+                for (final i in shown) _card(i),
+              ]),
+            ),
+    );
+  }
+}

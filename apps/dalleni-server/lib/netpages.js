@@ -149,8 +149,8 @@ function estState(e) {
   const ws = network.workersOfEst(e); const P = d().partners || {}; const craftAr = (id) => (cfg.crafts.find((c) => c.id === id) || {}).name || id;
   const ids = new Set(ws.map((w) => w.id));
   return { name: e.name,
-    workers: ws.map((w) => ({ id: w.id, name: w.name, craft: craftAr(w.craft), shop: P[w.partnerId] ? P[w.partnerId].name : null, paused: !!w.estPaused, status: w.estPaused ? 'أوقفتَه' : w.verified ? 'يعمل' : 'بانتظار قبول المحل' })),
-    tickets: Object.values(d().tickets || {}).filter((t) => ids.has(t.workerId)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 30).map((t) => ({ worker: (d().workers[t.workerId] || {}).name || '', category: require('./tickets').CATS.customer[t.category] || t.category, status: TK_AR[t.status] || t.status })),
+    workers: ws.map((w) => ({ id: w.id, name: w.name, phone: w.phone || null, shopPhone: P[w.partnerId] ? P[w.partnerId].phone || null : null, craft: craftAr(w.craft), shop: P[w.partnerId] ? P[w.partnerId].name : null, paused: !!w.estPaused, status: w.estPaused ? 'أوقفتَه' : w.verified ? 'يعمل' : 'بانتظار قبول المحل' })),
+    tickets: Object.values(d().tickets || {}).filter((t) => ids.has(t.workerId)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 30).map((t) => ({ id: t.id, workerId: t.workerId, text: t.text || '', at: t.createdAt, open: ['open_supervisor', 'open_admin'].includes(t.status), worker: (d().workers[t.workerId] || {}).name || '', category: require('./tickets').CATS.customer[t.category] || t.category, status: TK_AR[t.status] || t.status })),
     shops: Object.values(P).filter((p) => p.status === 'active' && p.type === 'shop' && shoprule.consenting(p)).map((p) => ({ id: p.id, name: p.name, crafts: (((d().shops[p.shopId] || {}).crafts) || []).map(craftAr).join('، ') })),
     invites: network.listBy({ type: 'est', id: e.id }) };
 }
@@ -228,6 +228,8 @@ function admin(req, res, p, m, body, { send, fail, normPhone }) {
   const staffId = () => { const h = Object.entries(d().staff || {}).find(([, s]) => s.email && s.email === me.email) || Object.entries(d().staff || {}).find(([, s]) => s.name === me.name && s.role === me.role); return h ? h[0].slice(0, 10) : null; };
   const by = () => (owner ? { type: 'owner', id: 'owner', name: 'إدارة معلم' } : { type: 'supervisor', id: staffId(), name: me.name });
   const allowed = owner ? ['supervisor', 'shop'] : ['shop'];
+  if (p === '/invites/follow' && m === 'GET') { const b = by(); if (!b.id) fail(res, 403, 'حسابك غير معروف في الفريق'); else send(res, 200, network.followList(b)); return true; }
+  if ((x = p.match(/^\/invites\/([^/]+)\/follow$/)) && m === 'POST') { const r = network.followUp(x[1], by(), body); if (r.error) fail(res, 400, r.error); else send(res, 200, network.followList(by())); return true; }
   if (p === '/invites' && m === 'GET') {
     const b = by(); if (!b.id) { fail(res, 403, 'حسابك غير معروف في الفريق'); return true; }
     const myShops = owner ? null : new Set(Object.values(d().partners || {}).filter((pt) => ((d().shops[pt.shopId] || {}).supervisorId) === b.id).map((pt) => pt.id));

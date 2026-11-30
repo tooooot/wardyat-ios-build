@@ -161,7 +161,7 @@ const STAFF_ROLES = ['area', 'marketer', 'finance'];
 // صلاحيات الأدوار: [طريقة، نمط المسار]
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
-  area: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|areas|areas\/[\w-]+)$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/sent|areas\/[\w-]+\/invite)$/]],
+  area: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|areas|areas\/[\w-]+)$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
@@ -485,7 +485,7 @@ async function api(req, res, url) {
   if (pk) {
     const pt = partners.byToken(pk[1]); if (!pt) return fail(res, 404, 'غير موجود');
     if (m === 'GET' && !pk[2]) {
-      const items = Object.values(tickets.all()).filter((t) => t.partnerId === pt.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 60).map((t) => ({ ...tickets.row(t), canResolve: t.status === 'open_supervisor' }));
+      const items = Object.values(tickets.all()).filter((t) => t.partnerId === pt.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 60).map((t) => ({ ...ticketRow(t), canResolve: t.status === 'open_supervisor' }));
       return send(res, 200, { items, team: partners.workersOf(pt).filter((x) => x.verified && x.claimed && !x.paused).map((x) => ({ id: x.id, name: x.name })), slaHours: tickets.SLA() });
     }
     if (m === 'POST' && pk[2]) {
@@ -739,7 +739,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/me/notices' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; const out = require('./lib/notices').forUser(user, Date.now(), { owner: !!who && who.role === 'owner', area: !!who && who.role === 'area' });
     // الموظف يرى في الجرس ما في «اليوم» أيضاً، وكل سطر يفتح موضعه
-    if (who) { const cards = require('./lib/actions').compute(who, { inScope, userInScope }).cards; out.items = [...cards.map((c) => ({ kind: 'action', title: `${c.title} (${c.count})`, sub: (c.tops || []).join(' · '), go: c.go, urgent: c.sev === 'critical' })), ...out.items].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0)).slice(0, 30); }
+    if (who) { const cards = require('./lib/actions').compute(who, { inScope, userInScope }).cards; out.items = [...cards.filter((c) => c.count > 0).map((c) => ({ kind: 'action', title: `${c.title} (${c.count})`, sub: (c.tops || []).join(' · '), go: c.go, urgent: c.sev === 'critical' })), ...out.items].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0)).slice(0, 30); }
     return send(res, 200, out); }
   // التحصيل: المحل والمشرف يلاحقان الإيصال، والمدير يرى الكل. كلٌّ في نطاقه
   const col = p.match(/^\/api\/me\/collections(?:\/([\w-]+)\/(receipt|contact|lang))?$/);
@@ -1089,6 +1089,7 @@ function chatPost(r, from, body, res, who) {
 // ---------- ملف المشكلة ----------
 const ownerUsers = () => staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner');
 const casePush = (uids, msg, rid) => { for (const id of new Set(uids.filter(Boolean))) ping(id, { ...msg, data: { type: 'case', id: rid }, tag: 'case-' + rid }); };
+const ticketRow = (t) => { const q = db().requests[t.requestId]; return { ...tickets.row(t), visits: q ? casefile.chainOf(casefile.rootOf(q)).filter((x) => x.assignedWorkerId).length : 0, escalatedAt: t.escalatedAt || null }; };
 function caseNotify(c, o, authorId) {
   const t = c.ticket; const w = db().workers[c.current.assignedWorkerId];
   const to = [c.shop && c.shop.userId, ...(t && t.status === 'open_admin' ? ownerUsers().map((u) => u.id) : [])];
@@ -1942,7 +1943,7 @@ async function admin(req, res, url, body) {
   if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); mediation.setAuthorities(w, body, normPhone); audit('workerAuthorities', { id: w.id }); return send(res, 200, { ok: true, chain: mediation.chain(w) }); }
   if (p === '/tickets' && m === 'GET') {
     const st = url.searchParams.get('status') || 'open';
-    const items = Object.values(tickets.all()).filter((t) => inScope(req.admin, d.requests[t.requestId]) && (st === 'all' || (st === 'open' ? ['open_admin', 'open_supervisor'].includes(t.status) : t.status === st))).sort((a, b) => b.createdAt - a.createdAt).slice(0, 80).map(tickets.row);
+    const items = Object.values(tickets.all()).filter((t) => inScope(req.admin, d.requests[t.requestId]) && (st === 'all' || (st === 'open' ? ['open_admin', 'open_supervisor'].includes(t.status) : t.status === st))).sort((a, b) => b.createdAt - a.createdAt).slice(0, 80).map(ticketRow);
     const f = control.fund(); return send(res, 200, { items, fund: { balance: f.in - f.out }, cap: Number(process.env.CLAIM_CAP || 200), slaHours: tickets.SLA() });
   }
   mm = p.match(/^\/tickets\/([^/]+)\/resolve$/);
