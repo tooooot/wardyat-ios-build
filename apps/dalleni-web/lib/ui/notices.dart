@@ -2,15 +2,15 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import 'net/common.dart';
-import 'net/network_admin.dart';
-import 'request_screen.dart';
+import 'open_notice.dart';
 
 const _icons = {
   'offer': Icons.local_offer_outlined, 'bill': Icons.receipt_long_outlined, 'enroute': Icons.directions_car_outlined, 'pay': Icons.payments_outlined,
   'warranty': Icons.verified_outlined, 'work_ticket': Icons.report_outlined, 'dues': Icons.account_balance_wallet_outlined, 'shop_ticket': Icons.flag_outlined, 'pending_worker': Icons.person_add_alt,
   'est_ticket': Icons.flag_outlined, 'sup_late': Icons.hourglass_bottom, 'sup_open': Icons.mark_email_read_outlined, 'sup_linked': Icons.check_circle_outline,
+  'action': Icons.assignment_late_outlined, 'shop_escalated': Icons.upload_outlined, 'area_ticket': Icons.flag_outlined, 'area_worker': Icons.person_search_outlined,
+  'approved': Icons.check_circle_outline, 'pay_rejected': Icons.error_outline, 'pay_ok': Icons.check_circle_outline,
 };
-const _customer = {'offer', 'bill', 'enroute', 'pay', 'warranty'};
 
 Future<List<Map<String, dynamic>>> _fetch() async => maps((await Api.get('/api/me/notices'))['items']);
 
@@ -71,15 +71,9 @@ class _NoticesState extends State<NoticesScreen> {
     }
   }
 
-  void _open(Map<String, dynamic> i) {
-    // سطور العميل تفتح الطلب. غيرها تنفيذها في الصفحة التي جاء منها
-    if (_customer.contains(i['kind']) && i['requestId'] != null) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestScreen(requestId: '${i['requestId']}'))).then((_) => load());
-    } else if ('${i['kind']}'.startsWith('sup_')) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NetworkAdminScreen())).then((_) => load());
-    } else {
-      Navigator.of(context).pop();
-    }
+  Future<void> _open(Map<String, dynamic> i) async {
+    await openNotice(context, i);
+    if (mounted) await load();
   }
 
   @override
@@ -129,6 +123,6 @@ class _WorkerTicketsState extends State<WorkerTickets> {
 
   @override
   Widget build(BuildContext context) => Column(children: [
-        for (final i in items) TaskCard(key: Key('wticket_${i['requestId']}'), icon: Icons.report_outlined, title: '${i['title']}', sub: '${i['sub']}', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoticesScreen()))),
+        for (final i in items) TaskCard(key: Key('wticket_${i['requestId']}'), icon: Icons.report_outlined, title: '${i['title']}', sub: '${i['sub']}', onTap: () => openNotice(context, i)),
       ]);
 }

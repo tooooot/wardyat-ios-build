@@ -135,7 +135,7 @@ class _ShopHomeState extends State<ShopHome> {
     final linked = mine.where((i) => i['status'] == 'linked').length;
     final waiting = mine.where((i) => i['status'] != 'linked').toList();
     return [
-      Progress(title: 'محلاتك المرتبطة', done: linked, total: mine.isEmpty ? 1 : mine.length, hint: mine.isEmpty ? 'ابدأ بأول محل تعرفه في حيّك' : '${waiting.length} لم يكمل بعد'),
+      if (mine.isNotEmpty) Progress(title: 'محلاتك المرتبطة', done: linked, total: mine.length, hint: waiting.isEmpty ? 'كلها ارتبطت' : '${waiting.length} لم يكمل بعد'),
       TaskCard(key: const Key('task_shops'), icon: Icons.add_business, title: waiting.isEmpty ? 'أضف محلات' : 'تابع ${waiting.length} محلاً لم يكمل', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
       InfoRow(key: const Key('hood_tickets'), icon: Icons.flag_outlined, title: 'بلاغات حيّك', onTap: () => _push(const TicketsAdminScreen())),
       InfoRow(key: const Key('hood_messages'), icon: Icons.forum_outlined, title: 'رسائل العملاء', onTap: () => _push(const SupportAdminScreen())),

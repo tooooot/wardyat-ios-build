@@ -79,7 +79,7 @@ const CAT = () => require('./tickets').CATS.customer;
 // تُستدعى دورياً: ما لم يُبلَّغ عنه بعد (مهما كان طريق وصوله) يُرسل مرة واحدة
 function run(pingUser) {
   const out = []; const partners = d().partners || {};
-  const emit = (p, kind, title, body) => out.push({ p, kind, title, body });
+  const emit = (p, kind, title, body, ref) => out.push({ p, kind, title, body, ref });
   const ests = d().establishments || {};
   // المؤسسة تُشعَر ببلاغ على عاملها (الرد للمحل أولاً)
   for (const t of Object.values(d().tickets || {})) {
@@ -90,7 +90,14 @@ function run(pingUser) {
   for (const t of Object.values(d().tickets || {})) {
     if (t.shopNotified || t.status !== 'open_supervisor' || !partners[t.partnerId]) continue;
     t.shopNotified = Date.now(); const w = d().workers[t.workerId] || {};
-    emit(partners[t.partnerId], 'ticket', 'بلاغ على أحد فنييك', `${w.name || 'فني'}: ${CAT()[t.category] || 'بلاغ'}. رد من لوحتك قبل انتهاء المهلة`);
+    emit(partners[t.partnerId], 'ticket', 'بلاغ على أحد فنييك', `${w.name || 'فني'}: ${CAT()[t.category] || 'بلاغ'}. رد من لوحتك قبل انتهاء المهلة`, t.id);
+  }
+  // قبل انتهاء المهلة بساعة، وحين ينتقل البلاغ للإدارة (ما انتقل قبل ثلاث ساعات لا يُعاد التنبيه به)
+  const at = Date.now();
+  for (const t of Object.values(d().tickets || {})) {
+    const p = partners[t.partnerId]; if (!p || t.reporter === 'worker') continue; const w = d().workers[t.workerId] || {};
+    if (t.status === 'open_supervisor' && t.dueAt && t.dueAt - at > 0 && t.dueAt - at <= 3600e3 && !t.dueWarned && at - t.createdAt > 600e3) { t.dueWarned = at; emit(p, 'due', 'بقيت أقل من ساعة على البلاغ', `${w.name || 'فني'}: رد الآن وإلا انتقل للإدارة`, t.id); }
+    if (t.status === 'open_admin' && t.escalatedAt && at - t.escalatedAt < 3 * 3600e3 && !t.shopEscalNotified) { t.shopEscalNotified = at; emit(p, 'escalated', 'انتقل البلاغ إلى الإدارة', `${w.name || 'فني'}: ${t.escalatedBy === 'customer' ? 'العميل لم يرض عن الحل' : 'انتهت مهلتك'}`, t.id); }
   }
   for (const w of Object.values(d().workers)) {
     const p = w.partnerId && partners[w.partnerId];
@@ -102,8 +109,8 @@ function run(pingUser) {
   store.save();
   return Promise.all(out.map(async (e) => {
     e.sent = await toShop(e.p, e.title, e.body);
-    if (e.p.userId) pingUser(e.p.userId, { title: e.title, body: e.body, data: { type: 'shop', kind: e.kind }, tag: `own-${e.kind}`, urgent: e.kind === 'ticket' });
-    for (const u of (e.est ? [] : supervisorsOf(e.p).filter((x) => x.id !== e.p.userId))) pingUser(u.id, { title: e.title, body: `محل ${e.p.name}: ${e.body.split('.')[0]}`, data: { type: 'shop', kind: e.kind }, tag: `shop-${e.kind}`, urgent: e.kind === 'ticket' });
+    if (e.p.userId) pingUser(e.p.userId, { title: e.title, body: e.body, data: { type: 'shop', kind: e.kind, id: e.ref || '' }, tag: `own-${e.kind}`, urgent: ['ticket', 'due'].includes(e.kind) });
+    for (const u of (e.est ? [] : supervisorsOf(e.p).filter((x) => x.id !== e.p.userId))) pingUser(u.id, { title: e.title, body: `محل ${e.p.name}: ${e.body.split('.')[0]}`, data: { type: 'area', kind: e.kind, id: e.ref || '' }, tag: `shop-${e.kind}`, urgent: ['ticket', 'due'].includes(e.kind) });
     return e;
   }));
 }

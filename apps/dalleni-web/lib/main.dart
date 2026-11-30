@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'session.dart';
 import 'api.dart';
 import 'screen_log.dart';
+import 'ui/open_notice.dart';
 import 'ui/net/shop_home.dart';
 import 'ui/net/est_home.dart';
 import 'ui/login.dart';
@@ -42,6 +43,7 @@ void main() {
       LinkBinder.start(navKey, msgKey);
     });
   }
+  listenPushTaps();
   runApp(const DalleniApp());
   ScreenLog.start();
 }

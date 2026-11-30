@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../main.dart' show session;
 
 /// البلاغات: ما وصل الإدارة (تصعيد العميل، تأخر المشرف، بلاغات الفنيين) مع زري «ثبت وعوّض» و«لم يثبت».
 class TicketsAdminScreen extends StatefulWidget {
@@ -9,7 +10,7 @@ class TicketsAdminScreen extends StatefulWidget {
   State<TicketsAdminScreen> createState() => _TicketsAdminScreenState();
 }
 
-const _stLabel = {'open_supervisor': 'عند المشرف', 'open_admin': 'بانتظار قرارك', 'resolved': 'حلّه المشرف', 'upheld': 'ثبت وعُوّض', 'rejected': 'لم يثبت'};
+const _stLabel = {'open_supervisor': 'عند المحل', 'open_admin': 'عند الإدارة', 'resolved': 'حلّه المحل', 'upheld': 'ثبت وعُوّض', 'rejected': 'لم يثبت'};
 
 class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
   Map<String, dynamic>? data;
@@ -90,7 +91,8 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
           if (t['reopenText'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('العميل بعد الإجراء: ${t['reopenText']}', style: const TextStyle(color: Color(0xFFB23C00), height: 1.5))),
           if (log.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(log.map((e) => '• ${e['text']}').join('\n'), style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.6))),
           if (t['resolution'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('القرار: ${(t['resolution'] as Map)['type']}${((t['resolution'] as Map)['amount'] ?? 0) > 0 ? ' · تعويض ${(t['resolution'] as Map)['amount']} ريال' : ''}', style: const TextStyle(fontWeight: FontWeight.w700))),
-          if (open) ...[
+          // القرار والتعويض للإدارة وحدها: مشرف الحي يطّلع ويتصل
+          if (open && session.user?['staff']?['role'] != 'area') ...[
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: FilledButton(key: Key('upheld_${t['id']}'), onPressed: () => _resolve(t, 'upheld'), child: const Text('ثبت وعوّض'))),

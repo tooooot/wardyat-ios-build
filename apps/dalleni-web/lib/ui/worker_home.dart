@@ -161,6 +161,9 @@ class _WorkerShellState extends State<_WorkerShell> {
   }
 }
 
+/// صفحة الأرباح لمن جاءها من إشعار أو من مربع المستحق
+Route<void> workerEarningsRoute() => MaterialPageRoute(builder: (_) => const _EarningsTab());
+
 /// الأرباح: اليوم والإجمالي والمستحق للمنصة والكفيل، بأرقام كبيرة
 /// يلتقط صورة إيصال التحويل من المعرض ويعيدها نصاً. قابلة للاستبدال في الاختبار.
 Future<String?> Function() pickReceipt = () async {
@@ -1045,7 +1048,9 @@ class _DashboardState extends State<_Dashboard> {
               if (w['needsSponsor'] == true)
                 Card(color: const Color(0xFFFFE6C7), child: ListTile(key: const Key('sponsor_banner'), leading: const Icon(Icons.warning_amber_rounded), title: const Text('أكمل بيانات الكفيل لتصلك الطلبات'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))))),
               if ((w['commissionDue'] ?? 0) > 0)
-                Container(
+                GestureDetector(
+                  onTap: () => Navigator.of(context).push(workerEarningsRoute()),
+                  child: Container(
                   key: const Key('commission_due'),
                   margin: const EdgeInsets.only(top: 8),
                   padding: const EdgeInsets.all(12),
@@ -1056,10 +1061,10 @@ class _DashboardState extends State<_Dashboard> {
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('مستحق عليك: ${money(w['commissionDue'])} ريال', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF7A2A00))),
                       if (((w['paymentPending'] ?? 0) as num) > 0) Text('إيصالك (${money(w['paymentPending'])} ريال) بانتظار تأكيد الإدارة', key: const Key('due_waiting'), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF12805C))),
-                      const Text('عمولة المنصة والكفيل على الطلبات المدفوعة كاشاً', style: TextStyle(fontSize: 12, color: Color(0xFF7A2A00))),
+                      const Text('اضغط لتسديدها', style: TextStyle(fontSize: 12, color: Color(0xFF7A2A00))),
                     ])),
                   ]),
-                ),
+                )),
 ];
           final tabs = <Widget>[              const SizedBox(height: 8),
               Row(children: [

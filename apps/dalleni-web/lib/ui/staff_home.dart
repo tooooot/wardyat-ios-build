@@ -129,6 +129,33 @@ class StaffHome extends StatefulWidget {
 /// تبويب الإدارة المختار، تشاركه الشاشات المفتوحة فوق اللوحة
 final ValueNotifier<int> staffTab = ValueNotifier<int>(0);
 
+/// موضع تنفيذ بطاقة «اليوم»، من البطاقة أو من الجرس
+void staffGo(BuildContext context, String go) {
+  Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
+  final Widget? w = switch (go) {
+    'alerts' => page('التنبيهات', const _AlertsTab()),
+    'dispatch' => page('واتساب', const _DispatchTab()),
+    'convos' => page('المحادثات', const _ConvosTab()),
+    'requests' => page('الطلبات', const _RequestsTab()),
+    'workers' || 'persons' => page('الفنيون', const _WorkersTab()),
+    'support' => const SupportAdminScreen(),
+    'tickets' => const TicketsAdminScreen(),
+    'finance' => const FinanceAdminScreen(),
+    'identities' => const IdentityAdminScreen(),
+    'vehicles' => const VehiclesAdminScreen(),
+    'shops' => const ShopsAdminScreen(),
+    'posts' || 'post' => const PostsAdminScreen(),
+    'journeys' => const JourneysAdminScreen(),
+    'stage' => const StageAdminScreen(),
+    _ => null,
+  };
+  if (w == null) {
+    Navigator.of(context).popUntil((x) => x.isFirst);
+    return;
+  }
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+}
+
 /// شريط الإدارة نفسه لشاشة تُفتح فوق اللوحة. null لغير الإدارة
 Widget? staffNavBar(BuildContext context) {
   if (!session.staffMode || !session.isStaff) return null;

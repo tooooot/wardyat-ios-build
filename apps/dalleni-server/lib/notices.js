@@ -22,21 +22,37 @@ function forUser(user, now = Date.now(), who = {}) {
   // الفني
   const w = Object.values(d().workers).find((x) => x.userId === user.id);
   if (w) {
-    for (const t of tickets.filter((t) => t.workerId === w.id && t.reporter === 'customer' && OPEN_T.includes(t.status))) add('work_ticket', 'بلاغ على عملك', 'اتصل بالعميل وأصلح المشكلة', { requestId: t.requestId, urgent: true });
+    for (const t of tickets.filter((t) => t.workerId === w.id && t.reporter === 'customer' && OPEN_T.includes(t.status))) {
+      const q = d().requests[t.requestId] || {}; const c = d().users[q.customerId] || {};
+      add('work_ticket', 'بلاغ على عملك', 'اتصل بالعميل وأصلح المشكلة', { requestId: t.requestId, ticketId: t.id, text: t.text || '', craft: craft(q.craft), customerName: c.name || '', customerPhone: q.customerPhone || c.phone || null, urgent: true });
+    }
+    if (w.verified && w.approvedAt && now - w.approvedAt < DAY) add('approved', 'قبِلك المحل ✓', 'يمكنك استقبال الطلبات');
+    const last = (d().payments || []).filter((x) => x.workerId === w.id).sort((a, b) => b.at - a.at)[0];
+    if (last && last.status === 'rejected') add('pay_rejected', 'إيصالك لم يتأكد', last.note || 'ارفع إيصالاً صحيحاً', { urgent: true });
+    if (last && last.status === 'confirmed' && now - last.confirmedAt < DAY) add('pay_ok', 'وصل مبلغك ✓', `${last.amount} ريال`);
     const due = (d().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0);
     if (due > 0) add('dues', `عليك ${Math.round(due * 100) / 100} ريال`, 'يتوقف استقبال الطلبات عند الحد');
   }
   // المحل
   const p = Object.values(d().partners || {}).find((x) => x.userId === user.id && x.status === 'active');
   if (p) {
-    for (const t of tickets.filter((t) => t.partnerId === p.id && t.status === 'open_supervisor')) add('shop_ticket', 'بلاغ على فريقك', (d().workers[t.workerId] || {}).name, { urgent: true, dueAt: t.dueAt || null });
-    for (const m of Object.values(d().workers).filter((m) => m.partnerId === p.id && m.claimed && !m.verified && !m.partnerRemoved)) add('pending_worker', `${m.name} ينتظر قبولك`, craft(m.craft));
+    for (const t of tickets.filter((t) => t.partnerId === p.id && t.status === 'open_supervisor')) add('shop_ticket', 'بلاغ على فريقك', (d().workers[t.workerId] || {}).name, { urgent: true, dueAt: t.dueAt || null, ticketId: t.id });
+    for (const t of tickets.filter((t) => t.partnerId === p.id && t.reporter === 'customer' && t.status === 'open_admin' && t.escalatedAt && now - t.escalatedAt < 3 * DAY)) add('shop_escalated', 'انتقل البلاغ إلى الإدارة', (d().workers[t.workerId] || {}).name, { ticketId: t.id });
+    for (const m of Object.values(d().workers).filter((m) => m.partnerId === p.id && m.claimed && !m.verified && !m.partnerRemoved)) add('pending_worker', `${m.name} ينتظر قبولك`, craft(m.craft), { workerId: m.id });
   }
   // المؤسسة: بلاغ على أحد عمالها
   const est = Object.values(d().establishments || {}).find((x) => x.userId === user.id);
   if (est) {
     const ids = new Set(Object.values(d().workers).filter((x) => x.estId === est.id).map((x) => x.id));
-    for (const t of tickets.filter((t) => ids.has(t.workerId) && OPEN_T.includes(t.status))) add('est_ticket', 'بلاغ على أحد عمالك', (d().workers[t.workerId] || {}).name, { urgent: true });
+    for (const t of tickets.filter((t) => ids.has(t.workerId) && OPEN_T.includes(t.status))) add('est_ticket', 'بلاغ على أحد عمالك', (d().workers[t.workerId] || {}).name, { urgent: true, ticketId: t.id });
+  }
+  // مشرف المنطقة: ما في محلاته وأحيائه (محله الخاص سطوره أعلاه)
+  if (who.area) {
+    const { supervisorsOf } = require('./shopnotify');
+    const mine = new Set(Object.values(d().partners || {}).filter((x) => x.status === 'active' && (!p || x.id !== p.id) && supervisorsOf(x).some((u) => u.id === user.id)).map((x) => x.id));
+    const shopName = (id) => ((d().partners || {})[id] || {}).name || '';
+    for (const t of tickets.filter((t) => mine.has(t.partnerId) && t.reporter === 'customer' && OPEN_T.includes(t.status))) add('area_ticket', 'بلاغ في حيّك', `محل ${shopName(t.partnerId)}`, { urgent: true, ticketId: t.id });
+    for (const m of Object.values(d().workers).filter((m) => mine.has(m.partnerId) && m.claimed && !m.verified && !m.partnerRemoved && !m.test)) add('area_worker', `${m.name} ينتظر قبول محله`, `محل ${shopName(m.partnerId)}`);
   }
   // المدير: أين وقف كل مشرف دعاه
   if (who.owner) {

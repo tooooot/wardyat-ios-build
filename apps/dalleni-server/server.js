@@ -528,7 +528,7 @@ async function api(req, res, url) {
     if (pm[2] === 'live' && m === 'GET') return send(res, 200, { workers: control.live(pt, partners.workersOf), claims: control.claimsOf(pt, partners.workersOf), arrivalM: control.arrivalM() });
     if (m === 'POST' && pm[3]) {
       const w = db().workers[pm[3]]; if (!w) return fail(res, 404, 'العامل غير موجود');
-      if (pm[4] === 'approve') { const r = partners.approve(pt, w); return r.ok ? send(res, 200, { ok: true }) : fail(res, 400, r.error); }
+      if (pm[4] === 'approve') { const was = w.verified; const r = partners.approve(pt, w); if (r.ok && !was && w.verified) ping(w.userId, { title: 'قبِلك المحل ✓', body: `صرت ضمن فريق ${pt.name}، ويمكنك استقبال الطلبات`, data: { type: 'approved' }, tag: 'approved' }); return r.ok ? send(res, 200, { ok: true }) : fail(res, 400, r.error); }
       if (w.partnerId === pt.id && !w.verified) { w.partnerId = null; delete w.autoPlaced; w.rejectedBy = [...new Set([...(w.rejectedBy || []), pt.id])]; store.save(); return send(res, 200, { ok: true }); }
       return fail(res, 400, 'لا يمكن رفض عامل موثّق');
     }
@@ -732,7 +732,10 @@ async function api(req, res, url) {
     const bl = account.blockers(user); if (bl.length) return fail(res, 409, bl.join('. '));
     account.remove(user); return send(res, 200, { ok: true });
   }
-  if (p === '/api/me/notices' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/notices').forUser(user, Date.now(), { owner: !!who && who.role === 'owner' })); }
+  if (p === '/api/me/notices' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; const out = require('./lib/notices').forUser(user, Date.now(), { owner: !!who && who.role === 'owner', area: !!who && who.role === 'area' });
+    // الموظف يرى في الجرس ما في «اليوم» أيضاً، وكل سطر يفتح موضعه
+    if (who) { const cards = require('./lib/actions').compute(who, { inScope, userInScope }).cards; out.items = [...cards.map((c) => ({ kind: 'action', title: `${c.title} (${c.count})`, sub: (c.tops || []).join(' · '), go: c.go, urgent: c.sev === 'critical' })), ...out.items].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0)).slice(0, 30); }
+    return send(res, 200, out); }
   if (p === '/api/me/network' && m === 'GET') {
     const me = network.whoAmI(user, identityFor);
     if (me.supervisor) me.supervisor.income = partners.supervisorTotals(me.supervisor.id);
@@ -1389,7 +1392,7 @@ async function worker(req, res, url, body, user) {
         if (body.cashReceived !== true) return fail(res, 400, 'أكّد استلام المبلغ كاشاً');
         r.paidAt = now(); r.paymentMethod = 'cash'; r.price = r.bill ? r.bill.total : r.price;
         try { partners.accrue(r); } catch (e) { logErr(e); }
-        chargeCommission(r, w); control.onDone(r);
+        const before = duesOf(w); chargeCommission(r, w); if (before < DUES_LIMIT() && duesOf(w) >= DUES_LIMIT()) ping(w.userId, { title: 'توقف استقبال الطلبات', body: duesMsg(w), data: { type: 'dues' }, tag: 'dues', urgent: true }); control.onDone(r);
       }
       r.status = to; r[`${to}At`] = now();
       const TXT = { enroute: 'الفني في الطريق', arrived: 'وصل الفني', inspecting: 'بدأ الكشف', awaiting_payment: 'أُنجز العمل، بانتظار الدفع كاشاً', done: 'تم الدفع كاشاً وانتهت الخدمة' };
@@ -1817,6 +1820,8 @@ async function admin(req, res, url, body) {
     for (const e of d.ledger || []) if (e.kind === 'supervisor' && e.staffId === mm[1] && e.status === 'accrued') { e.status = 'paid'; e.paidAt = now(); e.paidBy = req.admin && req.admin.name; n++; sum += e.share; }
     if (!n) return fail(res, 404, 'لا مبلغ مستحق له');
     audit('supervisorPaid', { staff: mm[1], sum, by: req.admin && req.admin.name }); store.save();
+    const se = Object.entries(d.staff || {}).find(([h]) => h.startsWith(mm[1]));
+    if (se) for (const u of Object.values(d.users).filter((u) => u.emailVerified && String(u.email || '').toLowerCase() === se[1].email)) ping(u.id, { title: 'حُوّلت لك عمولتك', body: `${sum} ريال`, data: { type: 'supmoney' }, tag: 'supmoney' });
     return send(res, 200, { ok: true, entries: n, sum });
   }
   mm = p.match(/^\/payments\/([^/]+)\/receipt$/);
@@ -1826,7 +1831,9 @@ async function admin(req, res, url, body) {
     return send(res, 200, { image: `data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(f).toString('base64')}` });
   }
   mm = p.match(/^\/payments\/([^/]+)\/(confirm|reject)$/);
-  if (mm && m === 'POST') { const x = mm[2] === 'confirm' ? finance.confirmPayment(mm[1], req.admin && req.admin.name) : finance.rejectPayment(mm[1], body.note); if (!x.ok) return fail(res, 400, x.error); audit('payment-' + mm[2], { id: mm[1] }); return send(res, 200, x); }
+  if (mm && m === 'POST') { const x = mm[2] === 'confirm' ? finance.confirmPayment(mm[1], req.admin && req.admin.name) : finance.rejectPayment(mm[1], body.note); if (!x.ok) return fail(res, 400, x.error); audit('payment-' + mm[2], { id: mm[1] });
+    const pw0 = d.workers[x.payment.workerId]; if (pw0) ping(pw0.userId, mm[2] === 'confirm' ? { title: 'وصل مبلغك ✓', body: `${x.payment.amount} ريال`, data: { type: 'payment' }, tag: 'pay' } : { title: 'إيصالك لم يتأكد', body: x.payment.note || 'ارفع إيصالاً صحيحاً', data: { type: 'payment' }, tag: 'pay', urgent: true });
+    return send(res, 200, x); }
   mm = p.match(/^\/coverage\/([^/]+)\/contacted$/);
   if (mm && m === 'POST') { if (!require('./lib/coverage').mark(mm[1], !!body.undo)) return fail(res, 404, 'غير موجود'); return send(res, 200, { ok: true }); }
   if (p === '/coverage' && m === 'GET') return send(res, 200, require('./lib/coverage').report());
@@ -2017,7 +2024,7 @@ async function admin(req, res, url, body) {
     return send(res, 200, { items, total: items.reduce((a, x) => a + x.due, 0), flat: COMMISSION_FLAT() });
   }
   mm = p.match(/^\/commissions\/([^/]+)\/settle$/);
-  if (mm && m === 'POST') { let n = 0; for (const c of d.commissions || []) if (c.workerId === mm[1] && c.status === 'due') { c.status = 'paid'; c.paidAt = now(); c.paidBy = req.admin && req.admin.name; n++; } audit('commissionSettle', { worker: mm[1], n, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { settled: n }); }
+  if (mm && m === 'POST') { let n = 0; for (const c of d.commissions || []) if (c.workerId === mm[1] && c.status === 'due') { c.status = 'paid'; c.paidAt = now(); c.paidBy = req.admin && req.admin.name; n++; } audit('commissionSettle', { worker: mm[1], n, by: req.admin && req.admin.name }); store.save(); if (n && d.workers[mm[1]]) ping(d.workers[mm[1]].userId, { title: 'سُجّل استلام عمولتك ✓', body: 'لا يتوقف استقبال طلباتك', data: { type: 'payment' }, tag: 'pay' }); return send(res, 200, { settled: n }); }
   if (p === '/metrics/start' && m === 'POST') { d.trialStart = Date.now(); audit('trialStart', { by: req.admin && req.admin.name }); store.save(); return send(res, 200, { trialStart: d.trialStart }); }
   if (p === '/metrics' && m === 'GET') {
     // مقاييس التجربة الأولى: كم دقيقة حتى أول استجابة، نسبة رد المحلات، نسبة الإنجاز — بالأرقام لا بالانطباع

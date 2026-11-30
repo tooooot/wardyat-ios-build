@@ -32,3 +32,26 @@ test('السداد بصورة بلا مرجع، والصورة للإدارة ف
   const j = await (await fetch(url, { headers: { 'x-admin-key': 'k' } })).json();
   assert.equal(j.image, `data:image/png;base64,${Buffer.from('img').toString('base64')}`);
 });
+
+test('كل سطر يحمل ما يفتحه، ومشرف المنطقة يرى بلاغ حيّه، والمحل يعلم بالتصعيد وقرب المهلة', async () => {
+  const d = store.data(); const now = Date.now(); const shopnotify = require('../lib/shopnotify');
+  d.shops = { s9: { id: 's9', supervisorId: 'abcdefabcd' } }; d.staff = { abcdefabcd1111: { name: 'مشرف', role: 'area', email: 'a@x.com', districts: [] } };
+  d.users.sup9 = { id: 'sup9', email: 'a@x.com', emailVerified: true };
+  d.partners = { p9: { id: 'p9', userId: 'o9', status: 'active', shopId: 's9', name: 'محل' } };
+  d.workers = { w9: { id: 'w9', userId: 'u9', partnerId: 'p9', name: 'نادر', claimed: true, verified: true, approvedAt: now } };
+  d.requests = { r9: { id: 'r9', customerId: 'c9', craft: 'ac', status: 'done', customerPhone: '966500000009', createdAt: now } };
+  d.tickets = { t9: { id: 't9', workerId: 'w9', partnerId: 'p9', reporter: 'customer', status: 'open_supervisor', requestId: 'r9', text: 'لا يبرد', createdAt: now - 3600e3, dueAt: now + 1800e3 } };
+  d.commissions = []; d.payments = [{ workerId: 'w9', amount: 10, status: 'rejected', at: now }];
+  const w = notices.forUser({ id: 'u9' }).items;
+  assert.deepEqual(w.map((x) => x.kind).sort(), ['approved', 'pay_rejected', 'work_ticket']);
+  const wt = w.find((x) => x.kind === 'work_ticket'); assert.equal(wt.customerPhone, '966500000009'); assert.equal(wt.text, 'لا يبرد');
+  assert.deepEqual(notices.forUser({ id: 'sup9' }, now, { area: true }).items.map((x) => [x.kind, x.ticketId]), [['area_ticket', 't9']]);
+  const pings = []; const ping = (id, m) => pings.push([id, m.data.type, m.data.kind, m.data.id]);
+  let out = await shopnotify.run(ping);
+  assert.deepEqual(out.map((e) => e.kind), ['ticket', 'due']);
+  assert.ok(pings.some((x) => x[0] === 'o9' && x[2] === 'due' && x[3] === 't9') && pings.some((x) => x[0] === 'sup9' && x[1] === 'area'));
+  assert.equal((await shopnotify.run(ping)).length, 0);
+  require('../lib/tickets').escalate('t9', 'system');
+  out = await shopnotify.run(ping); assert.deepEqual(out.map((e) => e.kind), ['escalated']);
+  assert.deepEqual(notices.forUser({ id: 'o9' }).items.map((x) => x.kind), ['shop_escalated']);
+});
