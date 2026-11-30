@@ -68,10 +68,12 @@ class _TodayViewState extends State<TodayView> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(key: const Key('today_list'), padding: const EdgeInsets.all(14), children: [
-        const SupervisorIncome(),
-        const AreasBanner(),
         Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text(total > 0 ? 'ينتظرك ${actionsAr(total)}' : 'لا شيء متأخر', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
         ...actionCards(cards, widget.onGo),
+        // المهمة أولاً، والتقدّم والدخل بعدها
+        const SizedBox(height: 10),
+        const SupervisorIncome(),
+        const AreasBanner(),
       ]),
     );
   }

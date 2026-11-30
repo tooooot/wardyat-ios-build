@@ -258,9 +258,9 @@ class _CaseState extends State<CaseScreen> {
     final canSend = d['canSend'] == true, canNote = d['canNote'] == true;
     if (!canSend) _note = canNote;
     final acts = <Widget>[
-      if (d['canSendTech'] == true) FilledButton(key: const Key('case_send_tech'), onPressed: () => openNotice(context, {'kind': 'shop_ticket', 'ticketId': d['ticketId']}).then((_) => load()), child: const Text('أرسل فنياً')),
-      if (d['canDecide'] == true) FilledButton(key: const Key('case_decide'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketsAdminScreen())).then((_) => load()), child: const Text('قرار وإغلاق')),
-      for (final c in maps(d['calls'])) OutlinedButton.icon(onPressed: () => safeOpen(context, 'tel:+${c['phone']}'), icon: const Icon(Icons.call, size: 18), label: Text('${c['label']}')),
+      if (d['canSendTech'] == true) FilledButton(key: const Key('case_send_tech'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openNotice(context, {'kind': 'shop_ticket', 'ticketId': d['ticketId']}).then((_) => load()), child: const Text('أرسل فنياً')),
+      if (d['canDecide'] == true) FilledButton(key: const Key('case_decide'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketsAdminScreen())).then((_) => load()), child: const Text('قرار وإغلاق')),
+      for (final c in maps(d['calls'])) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => safeOpen(context, 'tel:+${c['phone']}'), icon: const Icon(Icons.call, size: 18), label: Text('${c['label']}')),
     ];
     return SafeArea(
       top: false,
@@ -268,9 +268,15 @@ class _CaseState extends State<CaseScreen> {
         color: Colors.white,
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (acts.isNotEmpty) Wrap(spacing: 8, children: acts),
-          if (canSend && canNote)
-            Align(alignment: AlignmentDirectional.centerStart, child: FilterChip(key: const Key('case_note'), label: const Text('ملاحظة داخلية'), selected: _note, onSelected: (v) => setState(() => _note = v))),
+          // صف واحد: الأزرار ومعها مفتاح الملاحظة الداخلية
+          if (acts.isNotEmpty || (canSend && canNote))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                ...acts,
+                if (canSend && canNote) FilterChip(key: const Key('case_note'), label: const Text('ملاحظة داخلية'), selected: _note, onSelected: (v) => setState(() => _note = v)),
+              ]),
+            ),
           if (canSend || canNote)
             Row(children: [
               MicButton(onDone: (data, sec) => _send(voice: data, sec: sec)),

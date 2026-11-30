@@ -126,7 +126,7 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('${t['categoryName']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
-            Chip(label: Text(_stLabel[t['status']] ?? t['status'].toString()), visualDensity: VisualDensity.compact, backgroundColor: open ? const Color(0xFFFFE08A) : const Color(0xFFE3E8F3)),
+            if (!_isOpen(t)) Chip(label: Text(_stLabel[t['status']] ?? t['status'].toString()), visualDensity: VisualDensity.compact, backgroundColor: open ? const Color(0xFFFFE08A) : const Color(0xFFE3E8F3)),
           ]),
           Text('${byWorker ? 'من الفني' : 'من العميل'} · ${t['workerName']}${t['partnerName'] != null ? ' (${t['partnerName']})' : ''} · ${_ago(t['createdAt'] as num)}${(t['price'] ?? 0) > 0 ? ' · ${t['price']} ريال' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.5)),
           if ((t['text'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(t['text'].toString(), style: const TextStyle(height: 1.5))),
