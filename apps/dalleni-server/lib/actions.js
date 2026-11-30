@@ -33,6 +33,11 @@ function compute(admin, { inScope, userInScope }) {
     const mine = Object.values(journeys.contacts()).filter((c) => c.news && (owner || role === 'marketer' || (c.by && c.by.role === role && c.by.name === (admin.name || ''))));
     card('progress', 'trending_up', 'مرشحون تقدّموا ويحتاجون خطوتك', mine.length, 'journeys', 'warn', mine.map((c) => `${c.name}: ${c.news.text}`));
   }
+  if (owner || role === 'area') {   // العمولات التي وصلت مرحلتك
+    const col = require('./collection');
+    const mine = Object.values(d.workers).filter((w) => { if (w.test) return false; const s = col.stageOf(w); if (!s || s.covered) return false; if (owner) return s.stage === 'manager'; if (s.stage !== 'supervisor') return false; const p0 = (d.partners || {})[w.partnerId]; return !!p0 && require('./shopnotify').supervisorsOf(p0).some((u) => Object.values(d.staff || {}).some((x) => x.email === String(u.email || '').toLowerCase() && x.name === admin.name)); });
+    card('collect', 'payments', 'عمولات متأخرة تحتاج متابعتك', mine.length, 'collect', 'critical', mine.map((w) => w.name));
+  }
   if (owner) {
     const al = alerts.compute({ ignoreSnooze: true });
     const pay = (finance.report().pendingPayments || []);

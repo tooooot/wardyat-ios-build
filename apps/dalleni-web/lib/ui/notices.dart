@@ -9,7 +9,7 @@ const _icons = {
   'warranty': Icons.verified_outlined, 'work_ticket': Icons.report_outlined, 'dues': Icons.account_balance_wallet_outlined, 'shop_ticket': Icons.flag_outlined, 'pending_worker': Icons.person_add_alt,
   'est_ticket': Icons.flag_outlined, 'sup_late': Icons.hourglass_bottom, 'sup_open': Icons.mark_email_read_outlined, 'sup_linked': Icons.check_circle_outline,
   'action': Icons.assignment_late_outlined, 'shop_escalated': Icons.upload_outlined, 'area_ticket': Icons.flag_outlined, 'area_worker': Icons.person_search_outlined,
-  'approved': Icons.check_circle_outline, 'pay_rejected': Icons.error_outline, 'pay_ok': Icons.check_circle_outline,
+  'approved': Icons.check_circle_outline, 'collect': Icons.receipt_long_outlined, 'pay_rejected': Icons.error_outline, 'pay_ok': Icons.check_circle_outline,
 };
 
 Future<List<Map<String, dynamic>>> _fetch() async => maps((await Api.get('/api/me/notices'))['items']);

@@ -1,3 +1,4 @@
+import 'collections.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'menus.dart';
@@ -141,6 +142,7 @@ void staffGo(BuildContext context, String go) {
     'support' => const SupportAdminScreen(),
     'tickets' => const TicketsAdminScreen(),
     'finance' => const FinanceAdminScreen(),
+    'collect' => const CollectionsScreen(),
     'identities' => const IdentityAdminScreen(),
     'vehicles' => const VehiclesAdminScreen(),
     'shops' => const ShopsAdminScreen(),
@@ -259,6 +261,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'posts': push(const PostsAdminScreen());
       case 'journeys': push(const JourneysAdminScreen());
       case 'stage': push(const StageAdminScreen());
+      case 'collect': push(const CollectionsScreen());
     }
   }
 
@@ -422,6 +425,7 @@ class _ToolsScreen extends StatelessWidget {
     final all = <(String, String, String, IconData, Widget, bool)>[
       if (full || area) ('الشبكة', 'المشرفون والمحلات', 'أضف وأرسل الدعوة بالواتساب', Icons.person_add_alt_1, const NetworkAdminScreen(), true),
       if (full && session.user?['staff']?['hasMarketer'] == true) ('التسويق', 'الفيديوهات والمنشورات', 'ما ينتظر نشرك اليوم', Icons.movie_outlined, const PostsAdminScreen(), true),
+      if (full || area) ('الجودة والمال', 'التحصيل', 'العمولات المتأخرة ومن يتابعها', Icons.receipt_long_outlined, const CollectionsScreen(), true),
       if (full || area) ('الدعم', 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, const TicketsAdminScreen(), true),
       if (area) ('الدعم', 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, const SupportAdminScreen(), true),
       if (full) ('الجودة والمال', 'المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, const FinanceAdminScreen(), true),

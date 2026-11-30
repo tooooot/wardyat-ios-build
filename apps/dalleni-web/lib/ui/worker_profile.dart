@@ -11,7 +11,7 @@ import 'worker_home.dart' show workerProfileButton;
 List<String> profileTodo(Map<String, dynamic> w, List<String> gallery) => [
       if (w['photo'] == null) 'أضف صورتك الشخصية (من «حسابي»)',
       if (w['idStatus'] != 'approved') 'وثّق هويتك (من «حسابي»)',
-      if (w['needsSponsor'] == true) 'أكمل بيانات الكفيل (من «بياناتي»)',
+      if (w['needsSponsor'] == true) 'أكمل بيانات المحل (من «بياناتي»)',
       if (gallery.isEmpty) 'أضف صورة واحدة على الأقل لمعرض أعمالك',
     ];
 

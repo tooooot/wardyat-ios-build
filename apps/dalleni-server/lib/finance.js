@@ -17,10 +17,11 @@ function workerStatement(w) {
 }
 
 // الفني يسجّل تحويله: يبقى معلّقاً حتى تؤكده الإدارة
-function recordPayment(w, { amount, ref }, receipt) {
+function recordPayment(w, { amount, ref }, receipt, extra = {}) {
   const a = Number(amount); if (!(a > 0) || a > 5000) return { ok: false, error: 'مبلغ غير صحيح' };
   const rf = String(ref || '').trim().slice(0, 60); if (rf.length < 3 && !receipt) return { ok: false, error: 'ارفع صورة الإيصال أو اكتب رقم الحوالة' };
-  const p = { id: store.id('y'), workerId: w.id, amount: r2(a), ref: rf, at: Date.now(), status: 'pending', ...(receipt ? { receipt } : {}) };
+  const p = { id: store.id('y'), workerId: w.id, amount: r2(a), ref: rf, at: Date.now(), status: 'pending', ...(receipt ? { receipt } : {}), ...extra };
+  if (p.hash && payments().some((x) => x.hash === p.hash && x.status !== 'rejected')) p.duplicate = true;   // الصورة نفسها رُفعت من قبل
   payments().push(p); store.save(); return { ok: true, payment: p };
 }
 const pendingOf = (workerId) => r2(payments().filter((p) => p.workerId === workerId && p.status === 'pending').reduce((a, p) => a + p.amount, 0));
@@ -42,12 +43,19 @@ function setPayTo({ name, bank, iban }) {
   d().settings.payTo = { name: nm, bank: String(bank || '').trim().slice(0, 40), iban: clean };
   store.save(); return { ok: true, payTo: d().settings.payTo };
 }
+// رقم متسلسل لكل مبلغ وصل. إيصال استلام وليس فاتورة ضريبية
+function nextNumber() { d().settings = d().settings || {}; const n = (d().settings.receiptSeq || 0) + 1; d().settings.receiptSeq = n; return `R-${String(n).padStart(6, '0')}`; }
+// استلمه المدير بيده («سوِّ ما وصل»): يُسجَّل مبلغاً مؤكداً برقم
+function received(workerId, amount, by) {
+  const p = { id: store.id('y'), workerId, amount: r2(amount), ref: 'استلام مباشر', at: Date.now(), status: 'confirmed', number: nextNumber(), by: by || null, confirmedAt: Date.now() };
+  payments().push(p); store.save(); return p;
+}
 // تأكيد الإدارة: تُسدَّد القيود الأقدم أولاً بقدر المبلغ
 function confirmPayment(id, by) {
   const p = payments().find((x) => x.id === id); if (!p || p.status !== 'pending') return { ok: false, error: 'غير موجود أو محسوم' };
   let left = p.amount; let n = 0;
   for (const c of (d().commissions || []).filter((x) => x.workerId === p.workerId && x.status === 'due').sort((a, b) => a.at - b.at)) { if (left + 1e-9 < c.amount) break; c.status = 'paid'; c.paidAt = Date.now(); left = r2(left - c.amount); n++; }
-  p.status = 'confirmed'; p.settled = n; p.leftover = left; p.by = by || null; p.confirmedAt = Date.now(); store.save(); return { ok: true, payment: p };
+  p.status = 'confirmed'; p.number = nextNumber(); p.settled = n; p.leftover = left; p.by = by || null; p.confirmedAt = Date.now(); store.save(); return { ok: true, payment: p };
 }
 function rejectPayment(id, note) {
   const p = payments().find((x) => x.id === id); if (!p || p.status !== 'pending') return { ok: false, error: 'غير موجود أو محسوم' };
@@ -69,4 +77,4 @@ function report() {
   return { orders: cs.length, collectedFromWorkers: sum((c) => c.status === 'paid'), dueFromWorkers: sum((c) => c.status === 'due'), platformShare: r2(cs.reduce((a, c) => a + (c.platform != null ? c.platform : c.amount), 0)), sponsorAccrued: lsum('accrued'), sponsorHeld: lsum('held'), sponsorPaid: lsum('paid'),
     debtors: Object.values(byWorker).sort((a, b) => b.due - a.due).slice(0, 50), pendingPayments: payments().filter((p) => p.status === 'pending').map((p) => ({ ...p, worker: (d().workers[p.workerId] || {}).name || '' })) };
 }
-module.exports = { payTo, setPayTo, ibanOk, pendingOf, workerStatement, recordPayment, confirmPayment, rejectPayment, partnerStatement, report };
+module.exports = { received, payTo, setPayTo, ibanOk, pendingOf, workerStatement, recordPayment, confirmPayment, rejectPayment, partnerStatement, report };

@@ -84,7 +84,7 @@ void main() {
 
   test('ملفي: نواقص الملف تُحسب من أربعة بنود، والمكتمل بلا نواقص', () {
     expect(profileTodo({'photo': null, 'idStatus': 'none'}, const []).length, 3);
-    expect(profileTodo({'photo': '/p.png', 'idStatus': 'approved', 'needsSponsor': true}, const ['g']), ['أكمل بيانات الكفيل (من «بياناتي»)']);
+    expect(profileTodo({'photo': '/p.png', 'idStatus': 'approved', 'needsSponsor': true}, const ['g']), ['أكمل بيانات المحل (من «بياناتي»)']);
     expect(profileTodo({'photo': '/p.png', 'idStatus': 'approved', 'needsSponsor': false}, const ['g']), isEmpty);
   });
 

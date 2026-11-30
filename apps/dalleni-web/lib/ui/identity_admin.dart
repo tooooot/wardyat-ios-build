@@ -68,7 +68,7 @@ class _IdentityAdminScreenState extends State<IdentityAdminScreen> {
                 for (final x in l)
                   Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${x['name']} · ${craftLabel(x['craft'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    if (x['partner'] != null) Text('الكفيل: ${x['partner']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    if (x['partner'] != null) Text('المحل: ${x['partner']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
                     ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network('${Api.base}/api/admin/identities/${x['id']}/image', headers: Api.authHeaders, height: 220, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Text('تعذّر عرض الصورة'))),
                     Wrap(spacing: 8, children: [

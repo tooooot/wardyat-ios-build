@@ -161,6 +161,39 @@ class _WorkerShellState extends State<_WorkerShell> {
   }
 }
 
+/// أين وصلت متابعة عمولتك، ولغة الرسائل التي تصلك عنها
+class _CollectionNote extends StatefulWidget {
+  const _CollectionNote({required this.worker});
+  final Map<String, dynamic> worker;
+  @override
+  State<_CollectionNote> createState() => _CollectionNoteState();
+}
+
+class _CollectionNoteState extends State<_CollectionNote> {
+  late String lang = '${widget.worker['lang'] ?? 'ar'}';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.worker['collection'] == null ? null : Map<String, dynamic>.from(widget.worker['collection'] as Map);
+    final left = c?['daysLeft'];
+    final text = c == null ? '' : switch ('${c['stage']}') { 'worker' => 'سدّد خلال $left يوم قبل أن يتابعك المحل', 'shop' => 'محلك يتابع سدادك الآن', 'supervisor' => 'مشرف الحي يتابع سدادك', _ => 'وصلت المتابعة إلى الإدارة' };
+    return Row(children: [
+      Expanded(child: Text(text, key: const Key('col_note'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+      DropdownButton<String>(
+        key: const Key('my_lang'),
+        value: lang,
+        items: const [DropdownMenuItem(value: 'ar', child: Text('العربية')), DropdownMenuItem(value: 'ur', child: Text('اردو')), DropdownMenuItem(value: 'en', child: Text('English')), DropdownMenuItem(value: 'hi', child: Text('हिन्दी')), DropdownMenuItem(value: 'bn', child: Text('বাংলা'))],
+        onChanged: (v) async {
+          try {
+            await Api.post('/api/me/collections/${widget.worker['id']}/lang', {'lang': v});
+            if (mounted) setState(() => lang = v!);
+          } on ApiError catch (_) {}
+        },
+      ),
+    ]);
+  }
+}
+
 /// صفحة الأرباح لمن جاءها من إشعار أو من مربع المستحق
 Route<void> workerEarningsRoute() => MaterialPageRoute(builder: (_) => const _EarningsTab());
 
@@ -341,6 +374,7 @@ class _EarningsTabState extends State<_EarningsTab> {
               if (due > 0) ...[const SizedBox(width: 8), ActionIcon(key: const Key('pay_btn'), icon: Icons.account_balance_wallet_outlined, label: 'سدّدت', onTap: _pay)],
             ]),
             if ((tt['pending'] ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('بانتظار تأكيد الإدارة: ${money(tt['pending'])} ريال', key: const Key('pay_pending'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
+            if (due > 0) _CollectionNote(worker: Map<String, dynamic>.from(w)),
             const Padding(padding: EdgeInsets.fromLTRB(2, 10, 2, 2), child: Align(alignment: AlignmentDirectional.centerStart, child: Text('كشف الحساب', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)))),
           ]),
         ),
@@ -348,19 +382,19 @@ class _EarningsTabState extends State<_EarningsTab> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), children: [
-              if (((stmt['items'] ?? []) as List).isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا طلبات مكتملة بعد. بعد كل طلب ستجد هنا المبلغ وعمولة المنصة والكفيل وصافيك.', key: Key('stmt_empty'), style: TextStyle(color: Colors.black54))),
+              if (((stmt['items'] ?? []) as List).isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا طلبات مكتملة بعد. بعد كل طلب ستجد هنا المبلغ وعمولة المنصة والمحل وصافيك.', key: Key('stmt_empty'), style: TextStyle(color: Colors.black54))),
               for (final x in ((stmt['items'] ?? []) as List).cast<Map<String, dynamic>>())
                 Card(margin: const EdgeInsets.symmetric(vertical: 2), child: ListTile(
                   dense: true,
                   visualDensity: VisualDensity.compact,
                   key: Key('stmt_${x['requestId']}'),
                   title: Text('${craftName(x['craft'])} · ${money(x['collected'])} ريال', style: const TextStyle(fontSize: 14)),
-                  subtitle: Text('عليك ${money(x['due'])} ريال (منصة ${money(x['platform'])} + كفيل ${money(x['sponsor'])}) · ${(){ final d = DateTime.fromMillisecondsSinceEpoch((x['at'] as num).toInt()); return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}'; }()}', style: const TextStyle(fontSize: 13)),
+                  subtitle: Text('عليك ${money(x['due'])} ريال (منصة ${money(x['platform'])} + المحل ${money(x['sponsor'])}) · ${(){ final d = DateTime.fromMillisecondsSinceEpoch((x['at'] as num).toInt()); return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}'; }()}', style: const TextStyle(fontSize: 13)),
                   trailing: Text(x['status'] == 'paid' ? 'مسدَّد' : 'مستحق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: x['status'] == 'paid' ? const Color(0xFF1E8E3E) : const Color(0xFFB23C00))),
                 )),
               Padding(
                 padding: const EdgeInsets.all(6),
-                child: Text('عمولة المنصة والكفيل تُدفع للإدارة: كاشاً أو بتحويل ترفع إيصاله من «سدّدت». عند بلوغ ${money(limit)} ريال يتوقف استقبال الطلبات حتى التسديد.', key: const Key('dues_note'), style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                child: Text('العمولة (للمنصة والمحل) تُحوَّل لحساب الإدارة، ثم ترفع الإيصال من «سدّدت». عند بلوغ ${money(limit)} ريال يتوقف استقبال الطلبات حتى التسديد.', key: const Key('dues_note'), style: const TextStyle(fontSize: 13, color: Colors.black54)),
               ),
             ]),
           ),
@@ -482,17 +516,17 @@ class _ProfileState extends State<_Profile> {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: const Color(0xFFFFF6D6), borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('الكفيل (اختياري)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                const Text('المحل (اختياري)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                 const SizedBox(height: 2),
-                const Text('إن كان لديك كفيل (محل معتمد) يتحمل مسؤولية عمله أضفه الآن، ويمكنك تخطي هذه الخطوة وإضافته لاحقاً من «ملفي». لا يمنعك غيابه من استقبال الطلبات.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                const Text('إن كنت تتبع محلاً معتمداً يتحمل مسؤولية عمله أضفه الآن، ويمكنك تخطي هذه الخطوة وإضافته لاحقاً من «ملفي». لا يمنعك غيابه من استقبال الطلبات.', style: TextStyle(fontSize: 12, color: Colors.black54)),
                 const SizedBox(height: 6),
-                TextField(key: const Key('sponsor_name'), controller: _sponsorName, decoration: InputDecoration(isDense: true, labelText: 'اسم الكفيل (المحل)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
+                TextField(key: const Key('sponsor_name'), controller: _sponsorName, decoration: InputDecoration(isDense: true, labelText: 'اسم المحل', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
                 const SizedBox(height: 6),
                 TextField(key: const Key('sponsor_phone'), controller: _sponsorPhone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوال الكفيل', hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
               ]),
             ),
           ] else if (widget.edit && session.worker?['sponsorName'] != null)
-            Padding(padding: const EdgeInsets.only(top: 14), child: Text('الكفيل: ${session.worker!['sponsorName']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+            Padding(padding: const EdgeInsets.only(top: 14), child: Text('المحل: ${session.worker!['sponsorName']}', style: const TextStyle(fontWeight: FontWeight.w700))),
           if (!widget.edit) ...[
             const SizedBox(height: 12),
             if (_editName || '${session.user?['name'] ?? ''}'.trim().isEmpty)
@@ -1046,7 +1080,7 @@ class _DashboardState extends State<_Dashboard> {
               const _ShopNotice(),
               const _EstTask(),
               if (w['needsSponsor'] == true)
-                Card(color: const Color(0xFFFFE6C7), child: ListTile(key: const Key('sponsor_banner'), leading: const Icon(Icons.warning_amber_rounded), title: const Text('أكمل بيانات الكفيل لتصلك الطلبات'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))))),
+                Card(color: const Color(0xFFFFE6C7), child: ListTile(key: const Key('sponsor_banner'), leading: const Icon(Icons.warning_amber_rounded), title: const Text('أكمل بيانات المحل لتصلك الطلبات'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))))),
               if ((w['commissionDue'] ?? 0) > 0)
                 GestureDetector(
                   onTap: () => Navigator.of(context).push(workerEarningsRoute()),

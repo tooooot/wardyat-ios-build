@@ -1,3 +1,5 @@
+import 'net/common.dart' show InfoRow;
+import 'collections.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'net/supervisor_money.dart';
@@ -44,14 +46,29 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
   Future<void> _act(String id, String a) async {
     setState(() => busy = true);
     try {
-      await Api.post('/api/admin/payments/$id/$a', {});
+      final j = await Api.post('/api/admin/payments/$id/$a', {});
       await load();
+      final p = j['payment'];
+      if (mounted && a == 'confirm' && p is Map && p['number'] != null) await _issued('${p['number']}', p['amount']);
     } on ApiError catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  /// رقم إيصال الاستلام يشاركه المدير مع الفني (ليس فاتورة ضريبية)
+  Future<void> _issued(String number, Object? amount) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('إيصال استلام $number', key: const Key('issued_number')),
+          content: Text('$amount ريال. إثبات استلام وليس فاتورة ضريبية.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+            TextButton(onPressed: () => openExternal('https://wa.me/?text=${Uri.encodeComponent('معلم · إيصال استلام عمولة $number\nالمبلغ: $amount ريال\nإثبات استلام وليس فاتورة ضريبية.')}'), child: const Text('أرسله بالواتساب')),
+          ],
+        ),
+      );
 
   Future<void> _showReceipt(String id) async {
     try {
@@ -72,8 +89,9 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
     if (ok != true) return;
     setState(() => busy = true);
     try {
-      await Api.post(path, {});
+      final j = await Api.post(path, {});
       await load();
+      if (mounted && j['number'] != null) await _issued('${j['number']}', j['amount']);
     } on ApiError catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
@@ -100,6 +118,7 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                   _kv('حصص المشرفين المتراكمة', x['sponsorAccrued']),
                   _kv('حصص المشرفين المجمّدة', x['sponsorHeld']),
                 ]))),
+                InfoRow(key: const Key('fin_collect'), icon: Icons.receipt_long_outlined, title: 'التحصيل: من تأخر ومن يتابعه', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectionsScreen())).then((_) => load())),
                 if (session.isOwner) PayToAdmin(payTo: x['payTo'] as Map?, onSaved: load),
                 const SupervisorShares(),
                 const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('حوالات بانتظار تأكيدك', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
@@ -107,6 +126,8 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                 for (final p in (x['pendingPayments'] as List).cast<Map<String, dynamic>>())
                   Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${p['worker']} · ${p['amount']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    if (p['uploadedBy'] != null) Text('رفعه: ${p['uploadedBy']}', style: const TextStyle(color: Colors.black54)),
+                    if (p['duplicate'] == true) const Text('تنبيه: هذه الصورة رُفعت من قبل', style: TextStyle(color: Color(0xFFB23C00), fontWeight: FontWeight.w800)),
                     if ('${p['ref']}'.isNotEmpty) Text('المرجع: ${p['ref']}', style: const TextStyle(color: Colors.black54)),
                     if (p['receipt'] != null) TextButton.icon(key: Key('receipt_${p['id']}'), onPressed: () => _showReceipt('${p['id']}'), icon: const Icon(Icons.image_outlined), label: const Text('صورة الإيصال')),
                     Wrap(spacing: 8, children: [

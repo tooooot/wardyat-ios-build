@@ -244,7 +244,8 @@ const hasSponsor = (w) => !!(w.partnerId || (w.sponsor && w.sponsor.phone));
 function totals(p) {
   const l = (d().ledger || []).filter((x) => x.partnerId === p.id);
   const sum = (st) => Math.round(l.filter((x) => x.status === st).reduce((a, x) => a + x.share, 0) * 100) / 100;
-  return { accrued: sum('accrued'), paid: sum('paid'), held: sum('held'), jobs: l.filter((x) => !x.kind).length };
+  const late = l.filter((x) => require('./collection').isHeld(x)).reduce((a, x) => a + x.share, 0);   // محجوز لتأخر عمولة الفني
+  return { accrued: sum('accrued') - late, paid: sum('paid'), held: sum('held'), late, jobs: l.filter((x) => !x.kind).length };
 }
 
 function state(p) {

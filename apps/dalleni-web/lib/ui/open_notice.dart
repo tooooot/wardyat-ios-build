@@ -5,6 +5,7 @@ import '../api.dart';
 import '../main.dart' show session, navKey, navy;
 import '../realtime.dart';
 import 'chat.dart';
+import 'collections.dart';
 import 'ext.dart';
 import 'net/common.dart';
 import 'net/network_admin.dart';
@@ -54,6 +55,8 @@ Future<void> openNotice(BuildContext c, Map<String, dynamic> i) async {
       await _pendingWorker(c, i['workerId']?.toString());
     case 'area_ticket' || 'area_worker':
       await _push(c, const TicketsAdminScreen());
+    case 'collect':
+      await _push(c, const CollectionsScreen());
     case 'work_ticket':
       await _push(c, WorkerTicketScreen(notice: i));
     case 'dues' || 'pay_rejected' || 'pay_ok':
@@ -74,6 +77,7 @@ Map<String, dynamic>? noticeFromPush(Map<String, dynamic> d) {
     'actions' => {'kind': 'action', 'go': 'today'},
     'alerts' => {'kind': 'action', 'go': 'today'},
     'dues' || 'payment' => {'kind': 'dues'},
+    'collect' => {'kind': 'collect'},
     'warranty' => {'kind': 'warranty_push'},
     _ => null,
   };

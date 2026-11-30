@@ -46,6 +46,11 @@ function forUser(user, now = Date.now(), who = {}) {
     const ids = new Set(Object.values(d().workers).filter((x) => x.estId === est.id).map((x) => x.id));
     for (const t of tickets.filter((t) => ids.has(t.workerId) && OPEN_T.includes(t.status))) add('est_ticket', 'بلاغ على أحد عمالك', (d().workers[t.workerId] || {}).name, { urgent: true, ticketId: t.id });
   }
+  // العمولات التي وصلت إلى المحل
+  if (p) {
+    const col = require('./collection');
+    for (const m of Object.values(d().workers).filter((m) => m.partnerId === p.id && !m.test)) { const s = col.stageOf(m, now); if (s && !s.covered && s.stage !== 'worker') add('collect', `حصّل إيصال ${m.name}`, `${s.amount} ريال`, { urgent: true }); }
+  }
   // مشرف المنطقة: ما في محلاته وأحيائه (محله الخاص سطوره أعلاه)
   if (who.area) {
     const { supervisorsOf } = require('./shopnotify');

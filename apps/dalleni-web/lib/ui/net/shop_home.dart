@@ -1,4 +1,5 @@
 // صفحة المحل، ومعها «حيّي» إن كان صاحبه مشرف منطقة: اليوم · فريقي · عمولاتي · المزيد
+import '../collections.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../api.dart';
@@ -37,7 +38,7 @@ class _ShopHomeState extends State<ShopHome> {
   int tab = 0;
   int seg = 0;
   Map<String, dynamic>? st;
-  List<Map<String, dynamic>> tickets = [], team = [], mine = [];
+  List<Map<String, dynamic>> tickets = [], team = [], mine = [], collect = [];
   String? err;
   Timer? timer;
 
@@ -63,6 +64,12 @@ class _ShopHomeState extends State<ShopHome> {
     try {
       final a = await Api.get('/api/partner/$token/state');
       final b = await Api.get('/api/partner/$token/tickets');
+      var col = <Map<String, dynamic>>[];
+      if (!viewing) {
+        try {
+          col = maps((await Api.get('/api/me/collections'))['items']);
+        } on ApiError catch (_) {}
+      }
       Map<String, dynamic>? c;
       if (sup != null) {
         try {
@@ -73,6 +80,7 @@ class _ShopHomeState extends State<ShopHome> {
       if (!mounted) return;
       setState(() {
         st = a;
+        collect = col;
         tickets = maps(b['items']);
         team = maps(b['team']);
         if (c != null) mine = maps(c['items']).where((i) => i['type'] == 'shop').toList();
@@ -86,6 +94,9 @@ class _ShopHomeState extends State<ShopHome> {
   List<Map<String, dynamic>> get workers => maps(st?['workers']);
   List<Map<String, dynamic>> get pending => workers.where((w) => w['verified'] != true && w['claimed'] == true).toList();
   List<Map<String, dynamic>> get open => tickets.where((t) => t['canResolve'] == true).toList();
+
+  // الخاص بمحلي: ما وصل مرحلتي ولم يُرفع إيصاله
+  List<Map<String, dynamic>> get mineToCollect => collect.where((x) => x['as'] == 'shop' && x['yours'] == true).toList();
 
   void _push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => load());
 
@@ -103,6 +114,9 @@ class _ShopHomeState extends State<ShopHome> {
     final Widget task;
     if (open.isNotEmpty) {
       task = TaskCard(key: const Key('task_ticket'), icon: Icons.flag, title: 'بلاغ: ${open.first['categoryName'] ?? ''}', sub: '${open.first['workerName'] ?? ''} · رد قبل انتهاء المهلة', onTap: () => _ticket(open.first));
+    } else if (mineToCollect.isNotEmpty) {
+      final x = mineToCollect.first;
+      task = TaskCard(key: const Key('task_collect'), icon: Icons.receipt_long, title: 'حصّل إيصال ${x['name']}', sub: '${x['amount']} ريال · ${x['daysLeft'] == null ? 'متأخر' : 'باقي ${x['daysLeft']} يوم'}', onTap: () => _push(const CollectionsScreen()));
     } else if (pending.isNotEmpty) {
       task = TaskCard(key: const Key('task_pending'), icon: Icons.person_add, title: '${pending.first['name']} ينتظر قبولك', sub: '${pending.first['craft'] ?? ''}', onTap: () => _pending(pending.first));
     } else {
@@ -113,6 +127,7 @@ class _ShopHomeState extends State<ShopHome> {
     final partner = Map<String, dynamic>.from((st?['partner'] ?? {}) as Map);
     if (partner['status'] == 'suspended') out.add(InfoRow(icon: Icons.block, title: 'حسابك موقوف', sub: '${partner['suspendReason'] ?? 'تواصل مع الإدارة'}'));
     out.add(task);
+    if (collect.isNotEmpty && (open.isNotEmpty || mineToCollect.isEmpty)) out.add(InfoRow(key: const Key('shop_collect'), icon: Icons.receipt_long_outlined, title: 'التحصيل (${collect.length})', sub: 'عمولات فنييك المستحقة', onTap: () => _push(const CollectionsScreen())));
     for (final r in maps(st?['openRequests'])) {
       out.add(InfoRow(key: Key('open_${r['ref']}'), icon: Icons.home_repair_service_outlined, title: 'طلب ${r['craft']} ينتظر ترشيحك', sub: '${r['km'] ?? '—'} كم · يتبقى ${r['minutesLeft']} دقيقة', onTap: () => _push(NominateScreen(token: token, request: r, team: workers.where((w) => w['verified'] == true && w['paused'] != true).toList()))));
     }
@@ -137,6 +152,7 @@ class _ShopHomeState extends State<ShopHome> {
     return [
       if (mine.isNotEmpty) Progress(title: 'محلاتك المرتبطة', done: linked, total: mine.length, hint: waiting.isEmpty ? 'كلها ارتبطت' : '${waiting.length} لم يكمل بعد'),
       TaskCard(key: const Key('task_shops'), icon: Icons.add_business, title: waiting.isEmpty ? 'أضف محلات' : 'تابع ${waiting.length} محلاً لم يكمل', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
+      InfoRow(key: const Key('hood_collect'), icon: Icons.receipt_long_outlined, title: 'التحصيل في حيّك', sub: collect.where((x) => x['as'] == 'supervisor').isEmpty ? 'لا عمولات مستحقة' : '${collect.where((x) => x['as'] == 'supervisor' && x['yours'] == true).length} تنتظر متابعتك', onTap: () => _push(const CollectionsScreen())),
       InfoRow(key: const Key('hood_tickets'), icon: Icons.flag_outlined, title: 'بلاغات حيّك', onTap: () => _push(const TicketsAdminScreen())),
       InfoRow(key: const Key('hood_messages'), icon: Icons.forum_outlined, title: 'رسائل العملاء', onTap: () => _push(const SupportAdminScreen())),
       InfoRow(key: const Key('hood_candidates'), icon: Icons.map_outlined, title: 'محلات مرشحة في حيّك', sub: 'من الخريطة، الأكبر أولاً', onTap: () => _push(const AreasScreen())),

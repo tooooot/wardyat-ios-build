@@ -361,7 +361,7 @@ void accountTests() {
 
 
 void sponsorTests() {
-  testWidgets('الكفيل: فني بلا كفيل يرى تنبيه «أكمل بيانات الكفيل» الذي يفتح الملف بحقوله', (t) async {
+  testWidgets('الكفيل: فني بلا كفيل يرى تنبيه «أكمل بيانات المحل» الذي يفتح الملف بحقوله', (t) async {
     await workerApp(t, w: {...worker(online: false), 'needsSponsor': true, 'sponsorName': null}, open: []);
     await settle(t, 6);
     expect(find.byKey(const Key('sponsor_banner')), findsOneWidget);
@@ -382,11 +382,11 @@ void sponsorTests() {
     await t.tap(find.byKey(const Key('edit_worker')));
     await settle(t, 4);
     expect(find.byKey(const Key('sponsor_name')), findsNothing);
-    expect(text('الكفيل: محل النور'), findsOneWidget);
+    expect(text('المحل: محل النور'), findsOneWidget);
     await closeApp(t);
   });
 
-  testWidgets('المستحقات: يرى الفني ما عليه للمنصة والكفيل بعد الطلبات المدفوعة كاشاً', (t) async {
+  testWidgets('المستحقات: يرى الفني ما عليه للمنصة والمحل بعد الطلبات المدفوعة كاشاً', (t) async {
     await workerApp(t, w: {...worker(online: true), 'commissionDue': 20}, open: []);
     await settle(t, 6);
     expect(find.byKey(const Key('commission_due')), findsOneWidget);
@@ -441,7 +441,7 @@ void financeTests() {
         'payments': [],
       };
 
-  testWidgets('كشف الحساب: كل طلب بمبلغه وما عليه (منصة + كفيل) وحالته، و«سدّدت» يسجّل الحوالة بمرجعها', (t) async {
+  testWidgets('كشف الحساب: كل طلب بمبلغه وما عليه (منصة + المحل) وحالته، و«سدّدت» يسجّل الحوالة بمرجعها', (t) async {
     await workerApp(t, w: {...worker(), 'commissionDue': 20, 'duesLimit': 50}, today: {'jobs': 1, 'earned': 130});
     server.json('GET', '/api/me', me(role: 'worker', worker: {...worker(), 'commissionDue': 20, 'duesLimit': 50}));
     server.json('GET', '/api/worker/statement', stmt());
