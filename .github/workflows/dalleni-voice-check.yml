@@ -1,0 +1,31 @@
+name: فحص نطق صوت معلم
+
+# يسمع المقاطع بنموذجين مفتوحين ويكتب ما سمعه. لا أسرار ولا نشر.
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: عدد المقاطع للتجربة (فارغ = الكل)
+        required: false
+        default: ''
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: apps/dalleni-voice
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -q -U transformers faster-whisper sentencepiece protobuf librosa
+      - run: python3 apps/dalleni-voice/check.py
+        env:
+          LIMIT: ${{ inputs.limit }}
+          PYTHONUNBUFFERED: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voice-heard
+          path: apps/dalleni-voice/out
