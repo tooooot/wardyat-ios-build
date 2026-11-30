@@ -23,7 +23,13 @@ def build(v, engine, name):
     d = f'slides/{v}'; says = json.load(open(f'{d}/say.json'))
     clips, secs = [], []
     for i, text in enumerate(says):
-        c = f'tmp/{name}_{i:02d}.wav'; speak(text, c, engine); clips.append(c)
+        c = f'tmp/{name}_{i:02d}.wav'
+        made = f'{d}/{i:02d}.mp3'   # تعليق جاهز (صوت معتمد) إن وُجد، وإلا الصوت المؤقت
+        if os.path.exists(made):
+            run('ffmpeg', '-v', 'error', '-y', '-i', made, '-af', 'loudnorm=I=-16:TP=-1.5', '-ar', '44100', '-ac', '1', c)
+        else:
+            speak(text, c, engine)
+        clips.append(c)
         secs.append(round(max(3.0, length(c) + LEAD + 0.65), 2))
     n = len(says); args, f, starts = [], '', [0.0]
     for i in range(n):
@@ -42,6 +48,7 @@ def build(v, engine, name):
     return total
 
 
-done = {v: build(v, 'google', v) for v in sorted(os.listdir('slides')) if os.path.isdir(f'slides/{v}')}
+ONLY = open('only.txt').read().split() if os.path.exists('only.txt') else None   # لتصيير فيديو بعينه
+done = {v: build(v, 'google', v) for v in sorted(os.listdir('slides')) if os.path.isdir(f'slides/{v}') and (not ONLY or v in ONLY)}
 if PIPER: build('intro_shop', 'piper', 'sample_piper_intro_shop')
 json.dump(done, open('out/durations.json', 'w'))
