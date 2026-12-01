@@ -3,7 +3,7 @@ import '../api.dart';
 import 'hub.dart';
 import 'ext.dart';
 import 'ops_request.dart';
-import '../session.dart';
+import '../main.dart' show session;
 
 /// رسائل العملاء: كل ما وصل المشرفين أو الإدارة، والإدارة ترد على أي منها.
 class SupportAdminScreen extends StatefulWidget {

@@ -3,7 +3,7 @@ import '../api.dart';
 import 'ext.dart';
 import 'hub.dart';
 import 'ops_request.dart';
-import '../session.dart';
+import '../main.dart' show session;
 
 const _st = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'quoted': 'عرض سعر', 'working': 'تنفيذ', 'awaiting_payment': 'بانتظار الدفع', 'done': 'منتهٍ', 'cancelled': 'ملغى'};
 
