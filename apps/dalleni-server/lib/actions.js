@@ -19,6 +19,15 @@ function compute(admin, { inScope, userInScope }, full = true) {
   const reqOk = (a) => owner || (a.requestId && inScope(admin, d.requests[a.requestId]));
   const hasMarketer = Object.values(d.staff || {}).some((x) => x.role === 'marketer' && !x.test);   // بلا مسوّق لا يُلام أحد على منشور
 
+  if (owner || role === 'area') {   // العميل المنتظر بلا فني أهم من أي إجراء آخر: بطاقة باسمه ودقائقه وزرّ الحل
+    const crafts = Object.fromEntries((cfg.crafts || []).map((c) => [c.id, c.name]));
+    const wait = Object.values(d.requests).filter((r) => !r.test && ['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId && (owner || inScope(admin, r))).sort((a, b) => a.createdAt - b.createdAt);
+    if (wait.length) {
+      const r = wait[0]; const u = d.users[r.customerId] || {}; const dd = require('./districts').nearest(r);
+      const mins = Math.max(0, Math.round((Date.now() - r.createdAt) / 60000));
+      cards.push({ key: 'waiting', icon: 'assignment_late', title: `${u.name || 'عميل'} ينتظر ${crafts[r.craft] || 'فنياً'}`, count: wait.length, go: 'expansion', sev: 'critical', tops: [dd ? `حي ${dd.name}` : null, `منذ ${mins} د`].filter(Boolean), req: { id: r.id, phone: u.phone || null, minutes: mins } });
+    }
+  }
   if (owner || role === 'area') {
     const al = alerts.compute({ ignoreSnooze: true }).filter((a) => (a.requestId || owner) && (!a.requestId || reqOk(a)));
     const stuck = al.filter((a) => REQ_KINDS.includes(a.kind));
@@ -103,7 +112,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
   if (!full) for (let i = cards.length - 1; i >= 0; i--) if (['follow', 'areas'].includes(cards[i].go)) cards.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
   // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة ثم محل جديد
-  const FIRST = owner ? ['payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['tickets', 'collect', 'support', 'inv_stalled'] : [];
+  const FIRST = owner ? ['waiting', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
   const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? 1000 : FIRST.length + rank[c.sev]; };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   return { cards, total: cards.reduce((n, c) => n + c.count, 0) };

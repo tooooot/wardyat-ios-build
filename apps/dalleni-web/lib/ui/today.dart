@@ -4,6 +4,7 @@ import 'net/supervisor_money.dart';
 import 'net/common.dart' show actionsAr;
 import '../api.dart';
 import 'net/areas.dart';
+import 'ext.dart' show openExternal;
 
 const _icons = <String, IconData>{
   'assignment_late': Icons.assignment_late_outlined, 'gavel': Icons.gavel, 'forum': Icons.forum_outlined, 'campaign': Icons.campaign_outlined, 'movie': Icons.movie_outlined, 'alarm': Icons.alarm, 'flag': Icons.flag_outlined,
@@ -82,7 +83,45 @@ class _TodayViewState extends State<TodayView> {
 Color _color(String sev) => switch (sev) { 'critical' => const Color(0xFFE53935), 'warn' => const Color(0xFFF57C00), _ => Colors.blueGrey };
 
 /// مهمة واحدة كبيرة «ابدأ بهذه»، والبقية قائمة قصيرة. الترتيب من الخادم. تستعملها «اليوم» و«حيّي».
-List<Widget> actionCards(List<Map<String, dynamic>> cards, void Function(String) onGo) => [for (var i = 0; i < cards.length; i++) _ActionCard(card: cards[i], first: i == 0, onGo: onGo)];
+List<Widget> actionCards(List<Map<String, dynamic>> cards, void Function(String) onGo) => [for (var i = 0; i < cards.length; i++) cards[i]['key'] == 'waiting' ? _WaitingCard(card: cards[i], onGo: onGo) : _ActionCard(card: cards[i], first: i == 0, onGo: onGo)];
+
+/// العميل المنتظر بلا فني: اسمه وحيّه ودقائقه، وزرّ يحلّ المشكلة وآخر للاتصال به
+class _WaitingCard extends StatelessWidget {
+  const _WaitingCard({required this.card, required this.onGo});
+  final Map<String, dynamic> card;
+  final void Function(String) onGo;
+
+  @override
+  Widget build(BuildContext context) {
+    final req = (card['req'] ?? {}) as Map<String, dynamic>;
+    final tops = ((card['tops'] ?? []) as List).map((e) => '$e').toList();
+    final n = (card['count'] ?? 1) as num;
+    return Card(
+      key: const Key('act_waiting'),
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      color: const Color(0xFFFFF4CC),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFFE53935), width: 2.5)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Text('ابدأ بهذه', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFE53935))),
+            const Spacer(),
+            if (n > 1) Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFE53935), borderRadius: BorderRadius.circular(99)), child: Text('$n ينتظرون', key: const Key('act_n_waiting'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13))),
+          ]),
+          Text('${card['title']}', key: const Key('waiting_title'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
+          if (tops.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(tops.join(' · '), style: const TextStyle(fontSize: 14, color: Colors.black54))),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            FilledButton.icon(key: const Key('waiting_solve'), style: FilledButton.styleFrom(minimumSize: const Size(0, 46), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => onGo('expansion'), icon: const Icon(Icons.how_to_reg_outlined, size: 20), label: const Text('دلّني على الحل', style: TextStyle(fontWeight: FontWeight.w900))),
+            if (req['phone'] != null) OutlinedButton.icon(key: const Key('waiting_call'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => openExternal('tel:+${req['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
+            if (req['id'] != null) OutlinedButton(key: const Key('waiting_open'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => onGo('request:${req['id']}'), child: const Text('الطلب')),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
 
 class _ActionCard extends StatelessWidget {
   const _ActionCard({required this.card, required this.first, required this.onGo});

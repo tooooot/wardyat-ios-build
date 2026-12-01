@@ -294,6 +294,9 @@ class _StaffHomeState extends State<StaffHome> {
       case 'collect': push(const CollectionsScreen());
       case 'follow': push(const FollowScreen());
       case 'areas': push(const AreasScreen());
+      case 'expansion': push(const ExpansionAdminScreen());
+      default:
+        if (go.startsWith('request:')) push(OpsRequestScreen(requestId: go.substring(8)));
     }
   }
 
