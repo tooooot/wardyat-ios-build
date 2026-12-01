@@ -23,7 +23,7 @@ public class WaSharePlugin extends Plugin {
     String asset = call.getString("asset", "");
     String text = call.getString("text", "");
     String phone = call.getString("phone", "");
-    if (asset == null || !asset.matches("v/[a-z]+\\.(mp4|pdf)")) { call.reject("bad-asset"); return; }
+    if (asset == null || !asset.matches("v/[a-z0-9]+(-[a-z0-9]+)*\\.(mp4|pdf)")) { call.reject("bad-asset"); return; }
     try {
       Context ctx = getContext();
       File dir = new File(ctx.getCacheDir(), "share");
