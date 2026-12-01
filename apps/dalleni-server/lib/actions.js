@@ -25,7 +25,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
     if (wait.length) {
       const r = wait[0]; const u = d.users[r.customerId] || {}; const dd = require('./districts').nearest(r);
       const mins = Math.max(0, Math.round((Date.now() - r.createdAt) / 60000));
-      cards.push({ key: 'waiting', icon: 'assignment_late', title: `${u.name || 'عميل'} ينتظر ${crafts[r.craft] || 'فنياً'}`, count: wait.length, go: 'expansion', sev: 'critical', tops: [dd ? `حي ${dd.name}` : null, `منذ ${mins} د`].filter(Boolean), req: { id: r.id, phone: u.phone || null, minutes: mins } });
+      cards.push({ key: 'waiting', icon: 'assignment_late', title: `${u.name || 'عميل'} ينتظر ${crafts[r.craft] || 'فنياً'}`, count: wait.length, go: 'expansion', sev: 'critical', tops: [dd ? `حي ${dd.name}` : null, (mins >= 2880 ? `منذ ${Math.floor(mins / 1440)} يوماً` : mins >= 120 ? `منذ ${Math.floor(mins / 60)} ساعة` : `منذ ${mins} د`)].filter(Boolean), req: { id: r.id, phone: u.phone || null, minutes: mins } });
     }
   }
   if (owner || role === 'area') {

@@ -116,7 +116,15 @@ class DalleniApp extends StatelessWidget {
           iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
           textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
           floatingActionButtonTheme: FloatingActionButtonThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-          navigationBarTheme: NavigationBarThemeData(indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          // الشريط السفلي الملوّن المعتمد: مؤشر كحلي وأيقونة صفراء للتبويب الحالي
+          navigationBarTheme: NavigationBarThemeData(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            indicatorColor: navy,
+            indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            iconTheme: WidgetStateProperty.resolveWith((st) => IconThemeData(color: st.contains(WidgetState.selected) ? sun : const Color(0xFF59627C))),
+            labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(fontFamily: 'Tajawal', fontSize: 12, fontWeight: st.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500, color: st.contains(WidgetState.selected) ? navy : const Color(0xFF59627C))),
+          ),
         ),
         home: _trackDemo ? (Uri.base.queryParameters['demo'] == 'trackw' ? TrackWorkerDemo(status: Uri.base.queryParameters['st'] ?? 'enroute') : TrackDemo(status: Uri.base.queryParameters['st'] ?? 'enroute')) : _demo ? const DemoHome() : ListenableBuilder(
           listenable: session,

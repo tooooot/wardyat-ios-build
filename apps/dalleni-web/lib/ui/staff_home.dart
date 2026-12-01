@@ -194,7 +194,6 @@ Widget? staffNavBar(BuildContext context) {
   final tabs = _tabsByRole[canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}')] ?? const ['alerts'];
   return NavigationBar(
     selectedIndex: staffTab.value.clamp(0, tabs.length),
-    indicatorColor: Theme.of(context).colorScheme.secondary,
     onDestinationSelected: (i) {
       Navigator.of(context).popUntil((x) => x.isFirst);
       staffTab.value = i;
@@ -340,7 +339,6 @@ class _StaffHomeState extends State<StaffHome> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _i,
         onDestinationSelected: (i) { staffTab.value = i; setState(() => _i = i); },
-        indicatorColor: cs.secondary,
         destinations: [
           for (final t in tabs) NavigationDestination(icon: _badge(t, Icon(_meta[t]!.$2)), label: _meta[t]!.$1),
           NavigationDestination(icon: _badge('more', const Icon(Icons.grid_view_rounded, key: Key('nav_more'))), label: 'المزيد'),
