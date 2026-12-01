@@ -54,12 +54,13 @@ class _FollowState extends State<FollowScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               Text('ماذا حصل مع ${i['name']}؟', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
-              Wrap(spacing: 8, runSpacing: 8, children: [for (final r in (data!['reasons'] as List)) ChoiceChip(key: Key('why_$r'), label: Text('$r'), selected: reason == r, onSelected: (_) => set(() => reason = '$r'))]),
-              const SizedBox(height: 14),
               const Text('متى أتابعه؟', style: TextStyle(fontWeight: FontWeight.w800)),
               Wrap(spacing: 8, children: [for (final d in const [(1, 'غداً'), (3, 'بعد 3 أيام'), (7, 'الأسبوع القادم')]) ChoiceChip(label: Text(d.$2), selected: days == d.$1, onSelected: (_) => set(() => days = d.$1))]),
               const SizedBox(height: 14),
-              FilledButton(key: const Key('why_save'), onPressed: reason == null ? null : () => Navigator.pop(ctx, true), child: const Text('احفظ')),
+              const Text('اختر السبب لتحفظ', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              // اختيار السبب يحفظ مباشرة بالموعد المختار (غداً افتراضياً)
+              Wrap(spacing: 8, runSpacing: 8, children: [for (final r in (data!['reasons'] as List)) ChoiceChip(key: Key('why_$r'), label: Text('$r'), selected: reason == r, onSelected: (_) { reason = '$r'; Navigator.pop(ctx, true); })]),
               if ((i['log'] as List).isNotEmpty) ...[
                 const SizedBox(height: 12),
                 const Text('السجل', style: TextStyle(fontWeight: FontWeight.w800)),

@@ -201,17 +201,24 @@ class _ShopPricesState extends State<ShopPrices> {
             fields['${s['id']}'] = TextEditingController(text: s['price'] == null ? '' : '${s['price']}');
           }
         }
+        _saved = _prices().toString();
       });
     } on ApiError catch (e) {
       if (mounted) setState(() => err = e.message);
     }
   }
 
+  String _saved = '';
+  Map<String, num> _prices() => {for (final e in fields.entries) e.key: num.tryParse(e.value.text.trim()) ?? 0};
+  // الحفظ تلقائي: عند انتهاء الكتابة أو الضغط خارج الخانة، ولا يُرسل إلا إن تغيّر شيء
+  void _autoSave() { if (!busy && _prices().toString() != _saved) _save(); }
+
   Future<void> _save() async {
     setState(() => busy = true);
     // فارغ أو صفر = العودة للسعر المعتاد
-    final prices = {for (final e in fields.entries) e.key: num.tryParse(e.value.text.trim()) ?? 0};
+    final prices = _prices();
     final j = await call(context, () => Api.post('/api/partner/${widget.token}/menu', {'prices': prices}));
+    if (j != null) _saved = prices.toString();
     if (!mounted) return;
     setState(() => busy = false);
     if (j != null) toast(context, 'حُفظت وصارت لعمالك');
@@ -231,12 +238,12 @@ class _ShopPricesState extends State<ShopPrices> {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(children: [
                         Expanded(child: Text('${s['icon'] ?? ''} ${s['name']}\n${s['market'] != null ? 'السوق ${s['market']}' : 'المعتاد ${s['base']}'}')),
-                        SizedBox(width: 90, child: TextField(key: Key('price_${s['id']}'), controller: fields['${s['id']}'], keyboardType: TextInputType.number, textAlign: TextAlign.center)),
+                        SizedBox(width: 90, child: TextField(key: Key('price_${s['id']}'), controller: fields['${s['id']}'], keyboardType: TextInputType.number, textAlign: TextAlign.center, onEditingComplete: () { FocusScope.of(context).unfocus(); _save(); }, onTapOutside: (_) => _autoSave())),
                       ]),
                     ),
                 ],
                 const SizedBox(height: 12),
-                if (crafts!.isEmpty) _empty('أضف فنياً أولاً لتظهر خدمات حرفته') else FilledButton(key: const Key('prices_save'), onPressed: busy ? null : _save, child: const Text('احفظ الأسعار')),
+                if (crafts!.isEmpty) _empty('أضف فنياً أولاً لتظهر خدمات حرفته') else const Text('تُحفظ الأسعار تلقائياً', style: TextStyle(color: muted), textAlign: TextAlign.center),
               ]),
       );
 }

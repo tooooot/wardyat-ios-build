@@ -297,7 +297,7 @@ void main() {
 
     await open('more_prices');
     await t.enterText(find.byKey(const Key('price_clean')), '90');
-    await t.tap(find.byKey(const Key('prices_save')));
+    await t.testTextInput.receiveAction(TextInputAction.done);   // الحفظ تلقائي عند انتهاء الكتابة
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/partner/p1/menu').single.$3, {'prices': {'clean': 90}});
     await back();

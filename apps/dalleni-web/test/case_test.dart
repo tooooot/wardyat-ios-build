@@ -104,9 +104,7 @@ void main() {
     expect(find.text('لم يفتح 1'), findsOneWidget);
     await t.tap(find.byKey(const Key('fw_why_v1')));
     await settle(t, 4);
-    await t.tap(find.byKey(const Key('why_يبغى شرح')));
-    await settle(t, 2);
-    await t.tap(find.byKey(const Key('why_save')));
+    await t.tap(find.byKey(const Key('why_يبغى شرح')));   // اختيار السبب يحفظ مباشرة
     await settle(t, 4);
     expect(server.where('POST', '/api/admin/invites/v1/follow').single.$3, {'reason': 'يبغى شرح', 'nextDays': 1});
     await closeApp(t);
