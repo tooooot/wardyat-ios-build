@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'ext.dart';
 import 'hub.dart';
+import 'ops_request.dart';
+import '../session.dart';
 
 const _st = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'quoted': 'عرض سعر', 'working': 'تنفيذ', 'awaiting_payment': 'بانتظار الدفع', 'done': 'منتهٍ', 'cancelled': 'ملغى'};
 
@@ -63,6 +65,8 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
                 Text((c['name'] as String).isEmpty ? 'عميل' : c['name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 const SizedBox(height: 2),
                 Text('${c['district']} · ${craftName(c['craft'])} · ${_st[c['lastStatus']] ?? c['lastStatus']} · ${c['requests']} طلب', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                if (c['lastRequestId'] != null && const ['owner', 'ops'].contains(session.user?['staff']?['role']))
+                  Align(alignment: AlignmentDirectional.centerStart, child: OutlinedButton(key: Key('cust_req_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${c['lastRequestId']}'))), child: const Text('طلبها'))),
                 if (c['phone'] != null) ...[
                   const SizedBox(height: 8),
                   FilledButton.icon(key: Key('cust_call_${c['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: () => openExternal('tel:+${c['phone']}'), icon: const Icon(Icons.call), label: const Text('اتصال')),

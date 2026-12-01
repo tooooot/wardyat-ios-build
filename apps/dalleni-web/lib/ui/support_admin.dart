@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import 'hub.dart';
+import 'ext.dart';
+import 'ops_request.dart';
+import '../session.dart';
 
 /// رسائل العملاء: كل ما وصل المشرفين أو الإدارة، والإدارة ترد على أي منها.
 class SupportAdminScreen extends StatefulWidget {
@@ -65,6 +68,10 @@ class _SupportAdminScreenState extends State<SupportAdminScreen> {
                                 Text('${t['name']} ← ${t['to']}${(t['unread'] ?? 0) > 0 ? ' · ${t['unread']} جديدة' : ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
                                 for (final m in ((t['messages'] ?? []) as List).cast<Map<String, dynamic>>().reversed.take(5).toList().reversed)
                                   Padding(padding: const EdgeInsets.only(top: 4), child: Text('${m['from'] == 'user' ? '' : '↩ '}${m['text']}', style: TextStyle(color: m['from'] == 'user' ? null : Colors.blue))),
+                                Wrap(spacing: 8, children: [
+                                  if (t['requestId'] != null && const ['owner', 'ops'].contains(session.user?['staff']?['role'])) FilledButton(key: Key('sup_req_${t['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${t['requestId']}'))), child: const Text('طلبها', style: TextStyle(fontWeight: FontWeight.w900))),
+                                  if (t['phone'] != null) OutlinedButton(key: Key('sup_call_${t['userId']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => openExternal('tel:+${t['phone']}'), child: const Text('اتصال')),
+                                ]),
                                 Row(children: [
                                   Expanded(child: TextField(key: Key('sup_text_${t['userId']}'), controller: _ctl.putIfAbsent('${t['userId']}', () => TextEditingController()), decoration: const InputDecoration(hintText: 'اكتب الرد'))),
                                   IconButton(key: Key('sup_send_${t['userId']}'), icon: const Icon(Icons.send), onPressed: () => _reply(t)),

@@ -543,6 +543,20 @@ void main() {
     await closeApp(t);
   });
 
+  testWidgets('العملاء والرسائل: زر «طلبها» يفتح طلب العميل من بطاقته', (t) async {
+    await staffApp(t, role: 'owner');
+    server.json('GET', '/api/admin/customers', {'total': 1, 'districts': [{'id': 'd1', 'name': 'الروضة', 'count': 1}], 'items': [
+      {'userId': 'u3', 'name': 'أم سارة', 'phone': '966507000003', 'requests': 1, 'lastRequestId': 'q1', 'lastAt': 1, 'lastStatus': 'searching', 'craft': 'ac', 'districtId': 'd1', 'district': 'الروضة'},
+    ]});
+    server.json('GET', '/api/admin/requests/q1/detail', opsDetail());
+    await goPeople(t, 'customers');
+    await settle(t, 3);
+    await t.tap(find.byKey(const Key('cust_req_u3')));
+    await settle(t, 6);
+    expect(text('المكيف لا يبرد'), findsOneWidget);
+    await closeApp(t);
+  });
+
   testWidgets('الفنيون: «ينتظر محلاً» بزر «اربطه بمحل» يختار محلاً ويحفظ الربط', (t) async {
     await staffApp(t, role: 'owner');
     server.json('GET', '/api/admin/workers', {'items': [

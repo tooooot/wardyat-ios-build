@@ -1552,7 +1552,7 @@ async function admin(req, res, url, body) {
     const dd = (r) => districts.nearest(r);
     const items = Object.values(by).map((c) => {
       const u = d.users[c.userId] || {}; const z = dd(c.last);
-      return { userId: c.userId, name: u.name || '', phone: u.phone || null, requests: c.n, lastAt: c.last.createdAt, lastStatus: c.last.status, craft: c.last.craft, districtId: z ? z.id : null, district: z ? z.name : 'خارج الأحياء' };
+      return { userId: c.userId, name: u.name || '', phone: u.phone || null, requests: c.n, lastRequestId: c.last.id, lastAt: c.last.createdAt, lastStatus: c.last.status, craft: c.last.craft, districtId: z ? z.id : null, district: z ? z.name : 'خارج الأحياء' };
     }).sort((a, b) => b.lastAt - a.lastAt);
     const sum = {}; items.forEach((i) => { const k = i.districtId || '-'; sum[k] = sum[k] || { id: i.districtId, name: i.district, count: 0 }; sum[k].count++; });
     const f = url.searchParams.get('district') || '';
@@ -1987,7 +1987,7 @@ async function admin(req, res, url, body) {
   let hb = p.match(/^\/hubs\/([^/]+)\/delete$/);
   if (hb && m === 'POST') { const x = d.shops[hb[1]]; if (!x || x.source !== 'manual') return fail(res, 404, 'غير موجود'); delete d.shops[x.id]; audit('hubDel', { name: x.name }); store.save(); return send(res, 200, { ok: true }); }
   if (p === '/support' && m === 'GET') {
-    const l = Object.values(db().support || {}).filter((t) => t.messages.length && userInScope(req.admin, t.userId)).sort((a1, b1) => b1.at - a1.at).map((t) => ({ userId: t.userId, name: t.name, unread: t.unread || 0, at: t.at, to: t.partnerId ? 'مشرف المنطقة' : 'الإدارة', messages: t.messages.slice(-50) }));
+    const l = Object.values(db().support || {}).filter((t) => t.messages.length && userInScope(req.admin, t.userId)).sort((a1, b1) => b1.at - a1.at).map((t) => ({ userId: t.userId, name: t.name, unread: t.unread || 0, at: t.at, to: t.partnerId ? 'مشرف المنطقة' : 'الإدارة', phone: (db().users[t.userId] || {}).phone || null, requestId: ((Object.values(db().requests).filter((r) => r.customerId === t.userId && !r.test).sort((x, y) => y.createdAt - x.createdAt)[0]) || {}).id || null, messages: t.messages.slice(-50) }));
     return send(res, 200, { threads: l });
   }
   let sp = p.match(/^\/support\/([^/]+)$/);
