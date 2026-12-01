@@ -584,6 +584,8 @@ void opsRoomTests() {
     expect(text('اعتذر'), findsWidgets);                              // الثاني اعتذر
     expect(text('المكيف لا يبرد'), findsOneWidget);
     expect(text('فحص'), findsOneWidget);                              // خدمة الطلب
+    expect(find.byKey(const Key('ops_stage')), findsOneWidget);       // شريط المراحل: مشرف، محل، فني، وصل
+    expect(text('فني متصل'), findsOneWidget);
     await closeApp(t);
   });
 

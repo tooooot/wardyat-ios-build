@@ -124,7 +124,28 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
     final shops = (r['shops'] as List).cast<Map<String, dynamic>>();
     final mins = ((DateTime.now().millisecondsSinceEpoch - (r['createdAt'] as num)) / 60000).round();
     final lat = r['lat'], lng = r['lng'];
+    // أين وصل الحل: مشرف ← محل ← فني ← وصل
+    final stage = const ['arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done'].contains(status) ? 3 : const ['assigned', 'enroute'].contains(status) ? 2 : shops.isNotEmpty ? 1 : 0;
     return [
+      if (status != 'cancelled')
+        Card(
+          key: const Key('ops_stage'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(children: [
+              for (var i = 0; i < 4; i++)
+                Expanded(
+                  child: Column(children: [
+                    Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: i < stage ? const Color(0xFF2E9E5B) : i == stage ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
+                    const SizedBox(height: 4),
+                    Text(const ['مشرف', 'محل', 'فني متصل', 'وصل'][i], style: TextStyle(fontSize: 11, fontWeight: i == stage ? FontWeight.w900 : FontWeight.w400)),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+      if (open && r['recruit'] != null)
+        Padding(padding: const EdgeInsets.only(bottom: 4), child: FilledButton.icon(key: const Key('ops_assign_sup'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), icon: const Icon(Icons.how_to_reg_outlined), label: const Text('دلّني على الحل: عيّن مشرفاً للحي', style: TextStyle(fontWeight: FontWeight.w900)))),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(14),
