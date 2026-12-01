@@ -103,6 +103,13 @@ Future<void> tapTool(WidgetTester t, String label) async {
   await settle(t, 6);
 }
 
+/// يمرّر القائمة الظاهرة حتى يُبنى العنصر (نزولاً ثم صعوداً)
+Future<void> reveal(WidgetTester t, Finder f) async {
+  for (final dy in [-400.0, 400.0]) {
+    for (var i = 0; i < 25 && f.evaluate().isEmpty; i++) { await t.drag(find.byType(Scrollable).last, Offset(0, dy), warnIfMissed: false); await settle(t, 3); }
+  }
+}
+
 /// «الأشخاص» ← «محل» ← «محلات الخريطة»
 Future<void> openMapShops(WidgetTester t) async {
   await goPeople(t, 'shops');
