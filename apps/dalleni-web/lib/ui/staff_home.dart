@@ -951,6 +951,37 @@ class _WorkersTabState extends State<_WorkersTab> with _Live {
     }
   }
 
+  /// يربط فنياً ينتظر محلاً بأحد المحلات المعتمدة: اختيار واحد ثم يُحفظ
+  Future<void> _linkShop(Map<String, dynamic> w) async {
+    List<Map<String, dynamic>> shops;
+    try {
+      final j = await Api.get('/api/admin/partners');
+      shops = ((j['items'] ?? []) as List).cast<Map<String, dynamic>>();
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (!mounted) return;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
+            Text('اربط ${w['name']} بمحل', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            if (shops.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('لا محلات مسجّلة بعد')),
+            for (final x in shops) ListTile(key: Key('link_to_${x['id']}'), title: Text('${x['name']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text([if (x['area'] != null) '${x['area']}', if (x['shop'] != null) '${x['shop']}'].join(' · ')), onTap: () => Navigator.pop(ctx, '${x['id']}')),
+          ]),
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    await guard(() async => await Api.post('/api/admin/workers/${w['id']}/sponsor', {'partnerId': pick}));
+    if (mounted) load();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (items == null) return Center(child: err != null ? Text(err!) : const CircularProgressIndicator());
@@ -977,7 +1008,11 @@ class _WorkersTabState extends State<_WorkersTab> with _Live {
                 const SizedBox(height: 6),
                 Row(children: [
                   // الإجراء المطلوب (توثيق) هو الأصفر الواسع، والاتصال ثانوي بإطار فقط
-                  if (w['verified'] != true && canVerify && w['noShop'] == true) const Expanded(child: Text('ينتظر محلاً', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF8A4B00)))),
+                  if (w['verified'] != true && canVerify && w['noShop'] == true) Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('ينتظر محلاً', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF8A4B00))),
+                    const SizedBox(height: 4),
+                    FilledButton.icon(key: Key('link_shop_${w['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => _linkShop(w), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('اربطه بمحل', style: TextStyle(fontWeight: FontWeight.w900))),
+                  ])),
                   if (w['verified'] != true && canVerify && w['noShop'] != true) Expanded(child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/verify', {})); load(); }, child: const Text('توثيق'))),
                   if (w['verified'] != true && canVerify) const SizedBox(width: 8),
                   if (w['phone'] != null) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => openExternal('tel:+${w['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),

@@ -543,6 +543,24 @@ void main() {
     await closeApp(t);
   });
 
+  testWidgets('الفنيون: «ينتظر محلاً» بزر «اربطه بمحل» يختار محلاً ويحفظ الربط', (t) async {
+    await staffApp(t, role: 'owner');
+    server.json('GET', '/api/admin/workers', {'items': [
+      {'id': 'w9', 'name': 'حسن', 'craft': 'plumbing', 'phone': '966555000999', 'verified': false, 'noShop': true, 'jobs': 0, 'rating': 0, 'ratingCount': 0},
+    ]});
+    server.json('GET', '/api/admin/partners', {'items': [{'id': 'p7', 'name': 'محل النور', 'area': 'السلامة', 'shop': null}]});
+    server.json('POST', '/api/admin/workers/w9/sponsor', {'ok': true});
+    await goPeople(t, 'workers');
+    await settle(t, 3);
+    expect(text('ينتظر محلاً'), findsOneWidget);
+    await t.tap(find.byKey(const Key('link_shop_w9')));
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('link_to_p7')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/admin/workers/w9/sponsor').single.$3, {'partnerId': 'p7'});
+    await closeApp(t);
+  });
+
   testWidgets('تبويب الطلبات: زر «جنّد» يظهر لطلب متاحوه أقل من الحد فقط ويفتح غرفة التوسع', (t) async {
     await staffApp(t, role: 'ops');
     server.json('GET', '/api/admin/expansion', {'items': [], 'total': 0, 'hours': 72});
