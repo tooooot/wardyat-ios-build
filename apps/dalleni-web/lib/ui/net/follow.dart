@@ -3,8 +3,28 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../ext.dart';
 import 'common.dart';
+import 'add_supervisor.dart';
 
 const _stages = [('sent', 'لم يفتح'), ('opened', 'فتح ولم يدخل'), ('setup', 'لم يكمل')];
+
+/// لون اسم المدعو بحسب مرحلته: يعرف المدير أين وقف كل واحد بنظرة
+const _stageColor = {'sent': Color(0xFFE67700), 'opened': Color(0xFFB8860B), 'setup': Color(0xFF1565C0)};
+
+/// رحلة المدعو حتى أول مبلغ يقبضه فنيّه: أُرسلت ← فتح ← سجّل ← المهام ← أول فني ← قبض
+Widget _journeyBar(String stage) {
+  const labels = ['أُرسلت', 'فتح', 'سجّل', 'المهام', 'أول فني', 'قبض'];
+  final at = const {'sent': 1, 'opened': 2, 'setup': 3}[stage] ?? 1;
+  return Row(key: const Key('fw_bar'), children: [
+    for (var k = 0; k < labels.length; k++)
+      Expanded(
+        child: Column(children: [
+          Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: k < at ? const Color(0xFF2E9E5B) : k == at ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
+          const SizedBox(height: 3),
+          Text(labels[k], style: TextStyle(fontSize: 10.5, fontWeight: k == at ? FontWeight.w900 : FontWeight.w400)),
+        ]),
+      ),
+  ]);
+}
 
 class FollowScreen extends StatefulWidget {
   const FollowScreen({super.key});
@@ -95,16 +115,19 @@ class _FollowState extends State<FollowScreen> {
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text('${i['name']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+            Expanded(child: Text('${i['name']}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _stageColor['${i['stage']}'] ?? Colors.black87))),
             Text(_next(i['next'] as num?), style: TextStyle(fontWeight: FontWeight.w800, color: due ? guideRed : muted)),
           ]),
           Text('${i['typeName']} · ${_stages.firstWhere((s) => s.$1 == i['stage']).$2} · منذ $since يوم', style: const TextStyle(color: muted)),
           Text('السبب: ${i['reason'] ?? 'لم يُسجَّل'}'),
           const SizedBox(height: 6),
+          _journeyBar('${i['stage']}'),
+          const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 6, children: [
             FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size(96, 46)), onPressed: () => _contact(i, 'whatsapp'), child: const Text('ذكّره بالواتساب')),
             OutlinedButton(onPressed: () => _contact(i, 'call'), child: const Text('اتصال')),
             OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: () => _reason(i), child: const Text('ماذا حصل؟')),
+            if (i['type'] == 'supervisor') OutlinedButton(key: Key('fw_replace_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFE64A19), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen())), child: const Text('استبدله')),
           ]),
         ]),
       ),

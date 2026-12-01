@@ -102,6 +102,8 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: FollowScreen()));
     await settle(t, 4);
     expect(find.text('لم يفتح 1'), findsOneWidget);
+    expect(find.byKey(const Key('fw_bar')), findsOneWidget);          // رحلة المدعو حتى «قبض»
+    expect(find.text('قبض'), findsOneWidget);
     await t.tap(find.byKey(const Key('fw_why_v1')));
     await settle(t, 4);
     await t.tap(find.byKey(const Key('why_يبغى شرح')));   // اختيار السبب يحفظ مباشرة

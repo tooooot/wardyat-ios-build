@@ -59,7 +59,7 @@ function compute(opt = {}) {
   const queued = d.outbox.filter((o) => o.manual && !o.manualSent && d.requests[o.requestId] && !d.requests[o.requestId].test && now - d.requests[o.requestId].createdAt < 24 * 3600e3 && ['searching', 'open'].includes(d.requests[o.requestId].status));
   if (queued.length) {
     const oldest = (now - Math.min(...queued.map((o) => o.at))) / MIN;
-    add({ key: 'manual-queue', sev: oldest > 10 ? 'critical' : 'warn', title: `${queued.length} رسالة للمحلات بانتظار إرسالك`, detail: `أقدمها منذ ${Math.round(oldest)} دقيقة. افتح تبويب «الإرسال اليدوي»`, kind: 'manual' });
+    add({ key: 'manual-queue', sev: oldest > 10 ? 'critical' : 'warn', title: `${queued.length} رسالة للمحلات بانتظار إرسالك`, detail: `أقدمها منذ ${Math.round(oldest)} دقيقة. افتح «واتساب» من اليوم`, kind: 'manual' });
   }
   const pend = Object.values(d.workers).filter((w) => !w.verified && w.source === 'join');
   if (pend.length) {
@@ -72,12 +72,15 @@ function compute(opt = {}) {
     if (s.status === 'pending' && !s.test) add({ key: `shopreg:${s.id}`, sev: 'warn', title: `محل «${s.name}» سجّل وينتظر اعتمادك (${craftName(s.craft)})`, detail: 'من «المحلات والشركاء» اضغط «اعتمد المحل»', kind: 'shopreg' });
     if (s.status === 'registered' && s.registeredAt && now - s.registeredAt < 72 * 3600e3 && !s.test) add({ key: `shopreg:${s.id}`, sev: 'warn', title: `محل «${s.name}» قبل الدعوة وسجّل (${craftName(s.craft)})`, detail: 'عيّنه مشرفاً من غرفة التوسع ليصله الطلب فوراً', kind: 'shopreg' });
   }
-  for (const t of Object.values(d.support || {})) if (t.unread > 0 && (!t.partnerId || now - t.at > 2 * 3600e3)) add({ key: `support:${t.userId}`, sev: 'warn', title: `رسالة من ${t.name} للإدارة (${t.unread})`, detail: 'ردّ عليه من المزيد ← رسائل العملاء', kind: 'support' });
+  for (const t of Object.values(d.support || {})) if (t.unread > 0 && (!t.partnerId || now - t.at > 2 * 3600e3)) add({ key: `support:${t.userId}`, sev: 'warn', title: `رسالة من ${t.name} للإدارة (${t.unread})`, detail: 'افتح الرسائل وردّ عليه', kind: 'support' });
   for (const w of Object.values(d.workers)) {
     if (w.vehicle && w.vehicle.status === 'pending' && !w.test) add({ key: `vehicle:${w.id}`, sev: 'info', title: `سيارة ${w.name} بانتظار الاعتماد`, detail: `${w.vehicle.type}${w.vehicle.plate ? ' · ' + w.vehicle.plate : ''}. راجع صورتها من «سيارات الفنيين»`, kind: 'vehicle' });
   }
   const free = diskFreeMB();
   if (free != null && free < 2048) add({ key: 'disk', sev: free < 1024 ? 'critical' : 'warn', title: `مساحة السيرفر قليلة: ${free} ميجا`, detail: 'قد تتوقف الخدمات المشتركة', kind: 'system' });
+  // طلب واحد = بطاقة واحدة: إن كان للطلب تنبيه «بلا ترشيح» فلا يتكرر معه تنبيه التجنيد
+  const stuckReq = new Set(out.filter((x) => x.kind === 'stuck' && x.requestId).map((x) => x.requestId));
+  for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'recruit' && stuckReq.has(out[i].requestId)) out.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
   return out.sort((a, b) => rank[a.sev] - rank[b.sev]);
 }
