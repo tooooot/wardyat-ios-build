@@ -112,6 +112,7 @@ Future<void> reveal(WidgetTester t, Finder f) async {
 
 /// «الأشخاص» ← «محل» ← «محلات الخريطة»
 Future<void> openMapShops(WidgetTester t) async {
+  server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'items': []});   // قائمة الأدوار تحمّل قبل أدواتها
   await goPeople(t, 'shops');
   await t.tap(find.byKey(const Key('people_map_shops')));
   await settle(t, 6);
