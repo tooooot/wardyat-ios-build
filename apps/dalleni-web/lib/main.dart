@@ -12,6 +12,7 @@ import 'ui/worker_home.dart';
 import 'ui/demo.dart';
 import 'ui/track_demo.dart';
 import 'ui/staff_home.dart';
+import 'ui/footer.dart';
 import 'ui/link_bind.dart';
 
 final session = Session();
@@ -73,13 +74,16 @@ class DalleniApp extends StatelessWidget {
   const DalleniApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) {
+    GlobalFooter.active = true;
+    return MaterialApp(
         navigatorKey: navKey,
+        navigatorObservers: [DepthObserver()],
         scaffoldMessengerKey: msgKey,
         title: 'معلم',
         debugShowCheckedModeBanner: false,
         locale: const Locale('ar'),
-        builder: (c, child0) { final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _TestStrip(child: child0!))); return Directionality(textDirection: TextDirection.rtl, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
+        builder: (c, child0) { final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _TestStrip(child: FooterHost(child: child0!)))); return Directionality(textDirection: TextDirection.rtl, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
           listenable: session,
           builder: (_, _) => session.tryLabel == null ? child! : Column(children: [
             Material(color: const Color(0xFF6A1B9A), child: SafeArea(bottom: false, child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 8, 6), child: Row(children: [
@@ -138,5 +142,6 @@ class DalleniApp extends StatelessWidget {
             return session.workerMode ? const WorkerHome() : const CustomerShell();   // بلا شرائح تعريف ولا جولة تلقائية: الجولة تبقى من القائمة «كيف يعمل معلم»
           },
         ),
-      );
+    );
+  }
 }

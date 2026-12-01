@@ -25,6 +25,7 @@ import 'districts_admin.dart';
 import 'team_admin.dart';
 import 'net/people_list.dart';
 import 'hub.dart';
+import 'footer.dart' show GlobalFooter;
 import 'net/follow.dart';
 import 'net/areas.dart';
 import 'services.dart' show money;
@@ -189,7 +190,10 @@ void staffGo(BuildContext context, String go) {
 }
 
 /// شريط الإدارة نفسه لشاشة تُفتح فوق اللوحة. null لغير الإدارة
-Widget? staffNavBar(BuildContext context) {
+Widget? staffNavBar(BuildContext context) => GlobalFooter.active ? null : buildStaffNav(context);
+
+/// يبني شريط الإدارة نفسه (الشريط العام في الأسفل يستعمله حين تُفتح صفحة فوق اللوحة)
+Widget? buildStaffNav(BuildContext context) {
   if (!session.staffMode || !session.isStaff || HubScope.of(context)) return null;
   final tabs = _tabsByRole[canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}')] ?? const ['alerts'];
   return NavigationBar(

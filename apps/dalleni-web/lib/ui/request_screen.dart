@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'footer.dart' show GlobalFooter;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../api.dart';
@@ -351,7 +352,7 @@ class _RequestScreenState extends State<RequestScreen> {
     final decision = status == 'quoted' || status == 'awaiting_payment' || (status == 'done' && r['reviewed'] != true) || (w == null && status == 'open' && offers.isNotEmpty);
     final init = decision ? (w == null ? (.3 + .17 * offers.length).clamp(.45, .7).toDouble() : .66) : (tracking ? .38 : .42);
     return Scaffold(
-      bottomNavigationBar: CustomerNavBar(index: 1, onTap: (v) { customerTab.value = v; Navigator.of(context).popUntil((x) => x.isFirst); }),
+      bottomNavigationBar: GlobalFooter.active ? null : CustomerNavBar(index: 1, onTap: (v) { customerTab.value = v; Navigator.of(context).popUntil((x) => x.isFirst); }),
       appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [Text('طلب ${craftName(r['craft'])}'), if (Realtime.connected) ...[const SizedBox(width: 8), const Icon(Icons.circle, size: 9, color: Color(0xFF5CB85C)), const SizedBox(width: 3), const Text('مباشر', style: TextStyle(fontSize: 11))]]), centerTitle: true, actions: [if (w == null) IconButton(key: const Key('support_btn'), tooltip: 'راسلنا', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.chat_bubble_outline)), if (w != null && r['warrantyJob'] != true) IconButton(key: const Key('report_btn'), tooltip: 'أبلغ عن مشكلة', onPressed: _report, icon: const Icon(Icons.flag_outlined)), IconButton(tooltip: 'الرئيسية', onPressed: _home, icon: const Icon(Icons.home_outlined))]),
       body: Stack(children: [
         // الخريطة بملء الشاشة دائماً، والكاميرا تُضبط فوق الورقة؛ سحب الورقة للأسفل يكشف مزيداً منها

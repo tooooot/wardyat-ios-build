@@ -1,0 +1,61 @@
+// شريط سفلي واحد لكل صفحة تُفتح فوق الرئيسية (الفاتورة، الطلب، كل أدوات الإدارة...)، ليبقى التنقل ممكناً من أي صفحة.
+// الهيكل الرئيسي له شريطه الخاص، فيظهر هذا الشريط حين يكون هناك صفحة مفتوحة فوقه فقط.
+import 'package:flutter/material.dart';
+import '../main.dart' show navKey, session;
+import 'staff_home.dart' show buildStaffNav;
+import 'widgets.dart' show CustomerNavBar, WorkerNavBar, customerTab, workerTab;
+
+class GlobalFooter {
+  /// يُضبط في التطبيق الحقيقي. حين يكون صحيحاً تكفّ الصفحات عن رسم شريطها الخاص (تفادياً للتكرار)
+  static bool active = false;
+}
+
+/// عدد الصفحات المفتوحة في المكدّس (1 = الرئيسية وحدها)
+final ValueNotifier<int> pageDepth = ValueNotifier<int>(1);
+
+class DepthObserver extends NavigatorObserver {
+  int _n = 1;
+  void _publish() => WidgetsBinding.instance.addPostFrameCallback((_) { if (pageDepth.value != _n) pageDepth.value = _n; });
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute && previousRoute != null) { _n++; _publish(); }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute && _n > 1) { _n--; _publish(); }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute && _n > 1) { _n--; _publish(); }
+  }
+}
+
+Widget? _nav() {
+  final ctx = navKey.currentContext;
+  if (ctx == null || session.user == null) return null;
+  void home() => Navigator.of(ctx).popUntil((x) => x.isFirst);
+  if (session.staffMode && session.isStaff) return buildStaffNav(ctx);
+  if (session.workerMode) return WorkerNavBar(index: workerTab.value, onTap: (v) { workerTab.value = v; home(); });
+  return CustomerNavBar(index: customerTab.value, onTap: (v) { customerTab.value = v; home(); });
+}
+
+/// يلفّ الملاح: الصفحات فوق، والشريط السفلي تحتها حين تكون هناك صفحة مفتوحة
+class FooterHost extends StatelessWidget {
+  const FooterHost({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([pageDepth, session, customerTab, workerTab]),
+        builder: (c, _) {
+          final nav = pageDepth.value > 1 ? _nav() : null;
+          return Column(children: [
+            Expanded(child: MediaQuery.removePadding(context: c, removeBottom: nav != null, child: child)),
+            if (nav != null) KeyedSubtree(key: const Key('app_footer'), child: nav),
+          ]);
+        },
+      );
+}
