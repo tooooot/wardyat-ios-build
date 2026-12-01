@@ -10,6 +10,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'dmap.dart';
 import 'ext.dart';
+import 'hub.dart';
 
 /// أقسام كانت في لوحة الويب فقط وانتقلت إلى التطبيق (1.3.0): الوساطة، التغطية، المسارات والميدان،
 /// النظرة المباشرة، الذكاء الاصطناعي، الصحة، السجل، الصادر. كلها فوق واجهات /api/admin نفسها.
@@ -75,7 +76,7 @@ abstract class _AdminState<T extends StatefulWidget> extends State<T> {
   Widget build(BuildContext context) {
     final d = data;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: hubBar(context, AppBar(title: Text(title))),
       body: d == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(onRefresh: load, child: body(d)),
@@ -168,7 +169,7 @@ class _CoverageState extends _AdminState<CoverageAdminScreen> {
   Widget body(_Json d) {
     final plan = _l(d['plan']), rows = _l(d['rows']);
     return ListView(key: const Key('coverage_list'), padding: const EdgeInsets.all(12), children: [
-      _note('الهدف: محل شريك نشط على بعد ${d['targetKm']} كم أو أقل من كل حي. القياس على مراكز الأحياء المسجّلة (تقريبي).'),
+      _note('الهدف: محل معتمد نشط على بعد ${d['targetKm']} كم أو أقل من كل حي. القياس على مراكز الأحياء المسجّلة (تقريبي).'),
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
         Column(children: [Text('${d['covered']}/${d['districts']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), const Text('حي مغطى')]),
         Column(children: [Text('${plan.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), const Text('محل يلزم تجنيده')]),
@@ -470,7 +471,7 @@ class _AiState extends State<AiAdminScreen> {
   Widget build(BuildContext context) {
     final d = m;
     return Scaffold(
-      appBar: AppBar(title: const Text('الذكاء الاصطناعي')),
+      appBar: hubBar(context, AppBar(title: const Text('الذكاء الاصطناعي'))),
       body: d == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : ListView(key: const Key('ai_list'), padding: const EdgeInsets.all(12), children: [
@@ -687,14 +688,14 @@ class _PartnersState extends _AdminState<PartnersAdminScreen> {
   @override
   String get path => '/api/admin/partners';
   @override
-  String get title => 'الشركاء';
+  String get title => 'حسابات المحلات';
 
   Future<void> _add() async {
     final n = TextEditingController(), ph = TextEditingController(), ar = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('إضافة شريك'),
+      title: const Text('إضافة محل'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: n, decoration: const InputDecoration(labelText: 'اسم الشريك / المحل')),
+        TextField(controller: n, decoration: const InputDecoration(labelText: 'اسم المحل')),
         TextField(controller: ph, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'الجوال 05xxxxxxxx')),
         TextField(controller: ar, decoration: const InputDecoration(labelText: 'المنطقة (مثل: شمال جدة)')),
       ])),
@@ -707,9 +708,9 @@ class _PartnersState extends _AdminState<PartnersAdminScreen> {
   Widget body(_Json d) {
     final items = _l(d['items']);
     return ListView(key: const Key('partners_list'), padding: const EdgeInsets.all(12), children: [
-      _note('شريك المنطقة (محل أو فرد) يجنّد فنيين برابط خاص ويكفلهم، ويربح ${d['sponsorFlat']} ريالاً على كل طلب مكتمل لأي فني من فريقه، بلا سقف زمني. عمولة المنصة ثابتة ${d['platformFlat']} ريال لكل طلب. الدفتر تراكمي والصرف يدوي.'),
-      if (_isOwner) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add_business_outlined), label: const Text('إضافة شريك'))),
-      if (items.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('لا شركاء بعد'))),
+      _note('المحل المعتمد يجنّد فنيين برابط خاص ويكفلهم، ويربح ${d['sponsorFlat']} ريالاً على كل طلب مكتمل لأي فني من فريقه، بلا سقف زمني. عمولة المنصة ثابتة ${d['platformFlat']} ريال لكل طلب. الدفتر تراكمي والصرف يدوي.'),
+      if (_isOwner) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add_business_outlined), label: const Text('إضافة محل'))),
+      if (items.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('لا محلات بعد'))),
       for (final x in items)
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -721,7 +722,7 @@ class _PartnersState extends _AdminState<PartnersAdminScreen> {
           Wrap(spacing: 6, children: [
             if (x['panel'] != null) OutlinedButton(onPressed: () => openShopPanel(context, x['panel'], '${x['name']}'), child: const Text('لوحته')),
             if (x['wa'] != null) OutlinedButton(onPressed: () => openExternal('${x['wa']}'), child: const Text('واتساب')),
-            if (_isOwner && x['status'] == 'active') TextButton(onPressed: () => act('/api/admin/partners/${x['id']}/suspend', {}, 'إيقاف الشريك؟ يُسحب توثيق عماله غير المقيَّمين.'), child: const Text('إيقاف', style: TextStyle(color: Colors.red))),
+            if (_isOwner && x['status'] == 'active') TextButton(onPressed: () => act('/api/admin/partners/${x['id']}/suspend', {}, 'إيقاف المحل؟ يُسحب توثيق عماله غير المقيَّمين.'), child: const Text('إيقاف', style: TextStyle(color: Colors.red))),
             if (_isOwner && x['status'] != 'active') TextButton(onPressed: () => act('/api/admin/partners/${x['id']}/resume'), child: const Text('استئناف')),
             if (_isOwner && (x['money']['accrued'] ?? 0) > 0) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/partners/${x['id']}/settle', {}, 'تعليم ${x['money']['accrued']} ريال كمصروفة؟ (يسجَّل في الدفتر فقط؛ حوّل المبلغ بنفسك)'), child: const Text('تسوية')),
           ]),

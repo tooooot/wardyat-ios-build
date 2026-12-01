@@ -228,6 +228,14 @@ function admin(req, res, p, m, body, { send, fail, normPhone }) {
   const staffId = () => { const h = Object.entries(d().staff || {}).find(([, s]) => s.email && s.email === me.email) || Object.entries(d().staff || {}).find(([, s]) => s.name === me.name && s.role === me.role); return h ? h[0].slice(0, 10) : null; };
   const by = () => (owner ? { type: 'owner', id: 'owner', name: 'إدارة معلم' } : { type: 'supervisor', id: staffId(), name: me.name });
   const allowed = owner ? ['supervisor', 'shop'] : ['shop'];
+  if ((x = p.match(/^\/people\/(supervisor|shop|worker|est)$/)) && m === 'GET') {
+    const b = by(); if (!b.id) fail(res, 403, 'حسابك غير معروف في الفريق'); else if (!owner && x[1] === 'supervisor') fail(res, 403, 'للمدير فقط'); else send(res, 200, require('./people').list(x[1], b));
+    return true;
+  }
+  if ((x = p.match(/^\/people\/(supervisor|shop|worker|est)\/([^/]+)\/tasked$/)) && m === 'POST') {
+    const b = by(); if (!b.id || (!owner && x[1] === 'supervisor') || !require('./people').markTasked(x[1], x[2], b)) fail(res, 404, 'غير موجود'); else send(res, 200, require('./people').list(x[1], b));
+    return true;
+  }
   if (p === '/invites/follow' && m === 'GET') { const b = by(); if (!b.id) fail(res, 403, 'حسابك غير معروف في الفريق'); else send(res, 200, network.followList(b)); return true; }
   if ((x = p.match(/^\/invites\/([^/]+)\/follow$/)) && m === 'POST') { const r = network.followUp(x[1], by(), body); if (r.error) fail(res, 400, r.error); else send(res, 200, network.followList(by())); return true; }
   if (p === '/invites' && m === 'GET') {

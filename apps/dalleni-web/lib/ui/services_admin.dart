@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'hub.dart';
 
 /// القائمة التشاركية: خدمات اقترحها الفنيون والمحلات، تعتمدها الإدارة فتدخل قائمة الحرفة للجميع.
 class ServicesAdminScreen extends StatefulWidget {
@@ -43,7 +44,7 @@ class _ServicesAdminScreenState extends State<ServicesAdminScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('الخدمات المقترحة')),
+        appBar: hubBar(context, AppBar(title: const Text('الخدمات المقترحة'))),
         body: err != null
             ? Center(child: Text(err!))
             : items == null

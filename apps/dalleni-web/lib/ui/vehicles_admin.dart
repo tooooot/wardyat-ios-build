@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'identity_admin.dart' show craftLabel;
 import 'widgets.dart';
+import 'hub.dart';
 
 /// اعتماد سيارات الفنيين: صورة السيارة للإدارة فقط، واعتماد يمنح الفني شارة «كشف مجاني بسيارتي»
 class VehiclesAdminScreen extends StatefulWidget {
@@ -57,7 +58,7 @@ class _VehiclesAdminScreenState extends State<VehiclesAdminScreen> {
   Widget build(BuildContext context) {
     final l = items;
     return Scaffold(
-      appBar: AppBar(title: const Text('سيارات الفنيين'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('سيارات الفنيين'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: l == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(12), children: [

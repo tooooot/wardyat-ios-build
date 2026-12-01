@@ -59,7 +59,7 @@ function message(inv, fromName) {
   const first = { supervisor: inv.districtName ? `محلكم من محلات ${inv.districtName} المعروفة، ونرشّحكم مشرفاً للحي في «معلم»: تضيفون محلات الحي وتتابعونها، ولكم ${Number(process.env.SUPERVISOR_FLAT || 2)} ريال عن كل طلب مكتمل منها.` : 'أضفتك مشرف منطقة في «معلم»: تضيف محلات منطقتك وتتابعها.', shop: 'أضفنا محلكم في «معلم»: تصلكم طلبات الصيانة وتضيفون فنييكم.',
     worker: 'أضفتك فنياً في «معلم»: تصلك طلبات صيانة قريبة منك.', est: 'عمالكم مسجّلون في «معلم». من لوحة مؤسستكم تتابعونهم وتضيفون وتوقفون.' }[inv.type];
   // أسماء لا يطابقها send_invite في التطبيقات القديمة، فترسل رابط المقطع الجديد بدل الملف القديم المضمّن
-  const video = { supervisor: 'sup', shop: 'shop-v2', worker: 'tech-v2' }[inv.type];
+  const video = { supervisor: 'sup', shop: 'shop-v2', worker: 'tech-v2', est: 'est' }[inv.type];
   return `السلام عليكم ${inv.name} 👋\n${first}\n${fromName ? `من: ${fromName}\n` : ''}${video ? `\nمقطع قصير:\n${cfg.baseUrl}/v/${video}.mp4\n` : ''}\nثم اضغط رابطك الخاص (لا تشاركه):\n${linkOf(inv)}`;
 }
 function view(inv) {

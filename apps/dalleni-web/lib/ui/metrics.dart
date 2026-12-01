@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'hub.dart';
 
 /// مقاييس التجربة الأولى (10 طلبات حقيقية): أرقام لا انطباعات، وثلاث بوابات للانتقال للمرحلة التالية.
 class MetricsScreen extends StatefulWidget {
@@ -41,7 +42,7 @@ class _MetricsScreenState extends State<MetricsScreen> {
   Widget build(BuildContext context) {
     final x = m;
     return Scaffold(
-      appBar: AppBar(title: const Text('مقاييس التجربة'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('مقاييس التجربة'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: x == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import 'ext.dart';
+import 'hub.dart';
 
 const _st = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'quoted': 'عرض سعر', 'working': 'تنفيذ', 'awaiting_payment': 'بانتظار الدفع', 'done': 'منتهٍ', 'cancelled': 'ملغى'};
 
@@ -78,5 +79,5 @@ class CustomersAdminScreen extends StatelessWidget {
   const CustomersAdminScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('العملاء حسب المنطقة')), body: const CustomersAdminView());
+  Widget build(BuildContext context) => Scaffold(appBar: hubBar(context, AppBar(title: const Text('العملاء حسب المنطقة'))), body: const CustomersAdminView());
 }

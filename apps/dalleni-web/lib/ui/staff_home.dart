@@ -23,8 +23,8 @@ import 'vehicles_admin.dart';
 import 'shops_admin.dart';
 import 'districts_admin.dart';
 import 'team_admin.dart';
-import 'net/network_admin.dart';
-import 'net/network_hub.dart';
+import 'net/people_list.dart';
+import 'hub.dart';
 import 'net/follow.dart';
 import 'net/areas.dart';
 import 'services.dart' show money;
@@ -49,10 +49,13 @@ const _tabsByRole = <String, List<String>>{
   'marketer': ['work'],
   'finance': ['today', 'work'],
 };
-/// تبويب «الأشخاص» يجمع الفنيين والمسجلين والعملاء في مكان واحد بدل ثلاثة تبويبات؛ المسجلون للمالك فقط
-List<String> _segsFor(String role) => role == 'owner' ? const ['workers', 'people', 'customers'] : const ['workers', 'customers'];
+/// «الأشخاص»: الأدوار الأربعة (مشرف، محل، فني، مؤسسة) ثم العملاء؛ لكل اسم زر خطوته التالية
+List<String> _segsFor(String role) => switch (role) {
+      'owner' || 'ops' => const ['supervisors', 'shops', 'workers', 'ests', 'customers', 'people'],
+      _ => const ['shops', 'workers', 'ests', 'customers'],
+    };
 
-const _segLabel = {'workers': 'الفنيون', 'people': 'المسجلون', 'customers': 'العملاء'};
+const _segLabel = {'supervisors': 'مشرف', 'shops': 'محل', 'workers': 'فني', 'ests': 'مؤسسة', 'customers': 'العملاء', 'people': 'المسجلون'};
 
 class _PeopleTab extends StatefulWidget {
   final List<String> segs;
@@ -66,19 +69,41 @@ class _PeopleTabState extends State<_PeopleTab> {
   late String _s = widget.segs.contains(widget.initial) ? widget.initial : widget.segs.first;
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-          child: SegmentedButton<String>(
-            key: const Key('people_seg'),
-            showSelectedIcon: false,
-            segments: [for (final k in widget.segs) ButtonSegment(value: k, label: Text(_segLabel[k]!, key: Key('seg_$k')))],
-            selected: {_s},
-            onSelectionChanged: (v) => setState(() => _s = v.first),
-          ),
-        ),
-        Expanded(child: switch (_s) { 'people' => const PeopleAdminView(), 'customers' => const CustomersAdminView(), _ => const _WorkersTab() }),
-      ]);
+  Widget build(BuildContext context) {
+    final owner = widget.segs.contains('supervisors');
+    return Column(children: [
+      SingleChildScrollView(
+        key: const Key('people_seg'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+        child: Row(children: [
+          for (final k in widget.segs)
+            Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('seg_$k'), showCheckmark: false, label: Text(_segLabel[k]!), selected: _s == k, onSelected: (_) => setState(() => _s = k))),
+        ]),
+      ),
+      Expanded(
+          child: switch (_s) {
+        'people' => const PeopleAdminView(),
+        'customers' => const CustomersAdminView(),
+        'supervisors' => const RolePeople(key: ValueKey('supervisor'), role: 'supervisor'),
+        'shops' => RolePeople(key: const ValueKey('shop'), role: 'shop', owner: owner),
+        'ests' => RolePeople(key: const ValueKey('est'), role: 'est', owner: owner),
+        _ => Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 0),
+              child: OutlinedButton.icon(
+                key: const Key('workers_tasks'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(42)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('دعوات ومهام الفنيين')), body: RolePeople(role: 'worker', owner: owner)))),
+                icon: const Icon(Icons.send_outlined, size: 18),
+                label: const Text('الدعوات وإرسال المهام'),
+              ),
+            ),
+            const Expanded(child: _WorkersTab()),
+          ]),
+      }),
+    ]);
+  }
 }
 
 const _meta = <String, (String, IconData)>{
@@ -165,7 +190,7 @@ void staffGo(BuildContext context, String go) {
 
 /// شريط الإدارة نفسه لشاشة تُفتح فوق اللوحة. null لغير الإدارة
 Widget? staffNavBar(BuildContext context) {
-  if (!session.staffMode || !session.isStaff) return null;
+  if (!session.staffMode || !session.isStaff || HubScope.of(context)) return null;
   final tabs = _tabsByRole[canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}')] ?? const ['alerts'];
   return NavigationBar(
     selectedIndex: staffTab.value.clamp(0, tabs.length),
@@ -346,11 +371,11 @@ class _WorkTab extends StatelessWidget {
         _item('الفيديوهات والمنشورات', 'فيديوهات التسويق وأوصافها: حمّل وانسخ وانشر ثم علّم «تم النشر»', Icons.movie_outlined, () => go(const PostsAdminScreen())),
         _item('المسارات والتجنيد', 'كل المرشحين ومرحلة كل واحد، والرسائل الجاهزة لواتساب', Icons.route_outlined, () => go(const JourneysAdminScreen())),
         _item('الميدان', 'كل المناطق والمرشحون والمستثمرون وتجار الحي', Icons.map_outlined, () => go(const FieldAdminScreen())),
-        _item('تغطية المحلات', 'محل شريك كل 5 كم', Icons.share_location_outlined, () => go(const CoverageAdminScreen())),
+        _item('تغطية المحلات', 'محل معتمد كل 5 كم', Icons.share_location_outlined, () => go(const CoverageAdminScreen())),
       ],
       if (role == 'finance') ...[
         _item('المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, () => go(const FinanceAdminScreen())),
-        _item('الشركاء', 'مشرفو المناطق وحصصهم وتسويتها', Icons.handshake_outlined, () => go(const PartnersAdminScreen())),
+        _item('حسابات المحلات', 'مبالغ المحلات وتسويتها', Icons.handshake_outlined, () => go(const PartnersAdminScreen())),
       ],
     ]);
   }
@@ -373,129 +398,99 @@ class _MoreTab extends StatelessWidget {
 
   Widget _h(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.black54)));
 
+  List<Widget> _sections(BuildContext c, String role) {
+    final all = _moreSections(role);
+    if (all.isEmpty) return [];
+    void open((String, String, IconData, List<(String, Widget)>) e) => Navigator.of(c).push(MaterialPageRoute(
+        builder: (ctx) => e.$4.length == 1 ? e.$4.first.$2 : HubScreen(title: e.$1, tabs: e.$4, bar: staffNavBar(ctx))));
+    return [
+      _h('الأقسام'),
+      Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            for (final e in all)
+              ListTile(
+                key: Key('sec_${e.$1}'),
+                dense: true,
+                visualDensity: VisualDensity.standard,
+                leading: Icon(e.$3, color: const Color(0xFF233D7B)),
+                title: Text(e.$1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                subtitle: Text(e.$2, style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => open(e),
+              ),
+          ])),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     final role = (session.user?['staff']?['role'] ?? '') as String;
     final owner = role == 'owner';
-    final full = owner || role == 'ops';
-    final area = role == 'area';
     return ListView(padding: const EdgeInsets.all(14), children: [
       if (owner && session.tryLabel == null) _item(context, 'بيئة التجربة', 'جرّب أي دور بضغطة بلا خروج ولا دخول', Icons.science_outlined, () => go(const TryRoomScreen())),
+      ..._sections(context, role),
       _h('حسابي'),
       _item(context, 'وضع العميل', 'جرّب التطبيق كعميل', Icons.person_outline, () => session.setMode(false)),
       _item(context, 'وضع الفني', 'جرّب التطبيق كفني', Icons.build_outlined, () => session.setMode(true)),
-      if (full || area) ...[
-        _h('أدوات'),
-        Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
-          key: const Key('tools_entry'),
-          leading: const CircleAvatar(backgroundColor: Color(0xFFE3E8F3), child: Icon(Icons.tune, color: Color(0xFF233D7B))),
-          title: const Text('الإعدادات والأدوات', style: TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: const Text('الشبكة والتسويق والمالية والفريق وغيرها', style: TextStyle(fontSize: 12)),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => go(const _ToolsScreen()),
-        )),
-      ],
       _item(context, 'تسجيل الخروج', 'الخروج من هذا الحساب', Icons.logout, () => session.logout(), color: Colors.redAccent),
     ]);
   }
 }
 
-/// «الإعدادات والأدوات»: كل ما ليس يومياً، بعيداً عن العين خلف ضغطة واحدة من «المزيد». ما يلزم يومياً يظهر في «اليوم» بعدّاداته.
-class _ToolsScreen extends StatelessWidget {
-  const _ToolsScreen();
-
-  Widget _item(BuildContext c, String title, String sub, IconData icon, VoidCallback on, {Color? color}) => ListTile(
-        dense: true,
-        visualDensity: VisualDensity.standard,
-        leading: Icon(icon, color: color ?? const Color(0xFF233D7B)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-        subtitle: Text(sub, style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: const Icon(Icons.chevron_left),
-        onTap: on,
-      );
-
-  /// قسم واحد: عنوان صغير وبطاقة واحدة تجمع أدواته بفواصل رفيعة بدل بطاقة لكل أداة
-  List<Widget> _sec(String t, List<Widget> items) => [
-        Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Colors.black54))),
-        Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias, child: Column(children: [for (var i = 0; i < items.length; i++) ...[if (i > 0) const Divider(height: 1, indent: 56), items[i]]])),
-      ];
-
-  @override
-  Widget build(BuildContext context) {
-    void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-    final role = (session.user?['staff']?['role'] ?? '') as String;
-    final owner = role == 'owner';
-    final full = owner || role == 'ops';
-    final area = role == 'area';
-    // (القسم، العنوان، الوصف، الأيقونة، الشاشة، هل هي من «الأهم»)
-    final all = <(String, String, String, IconData, Widget, bool)>[
-      if (full) ('الشبكة', 'إدارة الشبكة', 'المشرفون والمحلات والأحياء والدعوات', Icons.hub_outlined, const NetworkHub(), true),
-      if (area) ('الشبكة', 'المشرفون والمحلات', 'أضف وأرسل الدعوة بالواتساب', Icons.person_add_alt_1, const NetworkAdminScreen(), true),
-      if (area) ('الشبكة', 'أُرسلت ولم ترتبط', 'من توقف ولماذا', Icons.hourglass_bottom, const FollowScreen(), true),
-      if (full && session.user?['staff']?['hasMarketer'] == true) ('التسويق', 'الفيديوهات والمنشورات', 'ما ينتظر نشرك اليوم', Icons.movie_outlined, const PostsAdminScreen(), true),
-      if (full || area) ('الجودة والمال', 'التحصيل', 'العمولات المتأخرة ومن يتابعها', Icons.receipt_long_outlined, const CollectionsScreen(), true),
-      if (full || area) ('الدعم', 'البلاغات', 'بلاغات العملاء والفنيين والتعويض', Icons.flag_outlined, const TicketsAdminScreen(), true),
-      if (area) ('الدعم', 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, const SupportAdminScreen(), true),
-      if (full) ('الجودة والمال', 'المالية', 'المستحقات والحوالات وحصص المشرفين', Icons.account_balance_wallet_outlined, const FinanceAdminScreen(), true),
-      if (full) ('الجودة والمال', 'مراجعة الهويات', 'هويات الفنيين بانتظار الاعتماد', Icons.badge_outlined, const IdentityAdminScreen(), true),
-      if (full) ('التجنيد والميدان', 'المسارات والتجنيد', 'رسائل المتابعة لكل دور', Icons.route_outlined, const JourneysAdminScreen(), area),
-      if (full) ('التجنيد والميدان', 'الميدان', 'مناطق المسوّق ومشرفو كل حرفة', Icons.explore_outlined, const FieldAdminScreen(), false),
-      if (full) ('التجنيد والميدان', 'تغطية المحلات', 'محل شريك كل 5 كم', Icons.share_location_outlined, const CoverageAdminScreen(), false),
-      if (full) ('التجنيد والميدان', 'غرفة التوسع', 'المرشحون والمستبعدون وفنيون للتجنيد', Icons.add_business_outlined, const ExpansionAdminScreen(), false),
-      if (role == 'finance') ('الشبكة', 'الشركاء', 'مشرفو المناطق وحصصهم', Icons.handshake_outlined, const PartnersAdminScreen(), false),
-      if (full) ('الشبكة', 'مراكز الخريطة', 'مراكز الحرف التي يراها العميل', Icons.add_location_alt_outlined, const HubsAdminScreen(), false),
-      if (full) ('الشبكة', 'خطة الانتشار', 'أين وصلنا من جدة وبكل الحرف', Icons.trending_up, const RolloutAdminScreen(), false),
-      if (full || area) ('العملاء', 'العملاء حسب المنطقة', 'من أي حي طلبوا ومتى', Icons.people_outline, const CustomersAdminScreen(), false),
-      if (full) ('العملاء', 'رسائل العملاء', 'ما وصل المشرفين والإدارة، وردّ عليه', Icons.forum_outlined, const SupportAdminScreen(), false),
-      if (full) ('الجودة والمال', 'ضبط العمالة والضمان', 'المشتبه بهم وبلاغات الضمان والرصيد', Icons.verified_user_outlined, const ControlAdminScreen(), false),
-      if (full) ('الجودة والمال', 'سيارات الفنيين', 'اعتماد سيارات الكشف المجاني', Icons.directions_car_outlined, const VehiclesAdminScreen(), false),
-      if (full) ('الجودة والمال', 'الخدمات المقترحة', 'خدمات اقترحها الفنيون والمحلات', Icons.playlist_add_outlined, const ServicesAdminScreen(), false),
-      if (full) ('الجودة والمال', 'مقاييس التجربة', 'أرقام أول عشرة طلبات', Icons.insights_outlined, const MetricsScreen(), false),
-      if (full) ('المتابعة', 'الخريطة الحية', 'الفنيون والطلبات على الخريطة', Icons.map, const LiveMapScreen(), false),
-      if (full) ('المتابعة', 'نظرة مباشرة', 'أرقام اللحظة', Icons.speed_outlined, const LiveAdminScreen(), false),
-      if (owner) ('الفريق', 'الفريق والأدوار', 'أضف موظفاً وحدد دوره', Icons.groups_outlined, const TeamAdminScreen(), false),
-      if (owner) ('النظام', 'الذكاء الاصطناعي', 'حالة الوكيل وتعليماته', Icons.smart_toy_outlined, const AiAdminScreen(), false),
-      if (owner) ('النظام', 'صحة النظام', 'القرص والنسخ ومفتاح إيقاف الرسائل', Icons.monitor_heart_outlined, const HealthAdminScreen(), false),
-      if (owner) ('النظام', 'سجل العمليات', 'ما فعله الفريق', Icons.history, const AuditAdminScreen(), false),
-      if (owner) ('النظام', 'الرسائل الصادرة', 'رسائل المحلات المسجّلة', Icons.outbox_outlined, const OutboxAdminScreen(), false),
-    ];
-    Widget tile((String, String, String, IconData, Widget, bool) e) => _item(context, e.$2, e.$3, e.$4, () => go(e.$5));
-    final top = all.where((e) => e.$6).toList();
-    final rest = all.where((e) => !e.$6).toList();
-    final groups = <String>[]; for (final e in rest) { if (!groups.contains(e.$1)) groups.add(e.$1); }
-    // واتساب والمحادثات أداتان تعملان داخل هذا الملف
-    final chats = [
-      if (full) ('المحادثات', 'واتساب', 'الرسائل التي تنتظر إرسالك بضغطة', Icons.chat_outlined, Scaffold(appBar: AppBar(title: const Text('واتساب')), body: const _DispatchTab()), false),
-      if (full) ('المحادثات', 'المحادثات', 'محادثات العملاء والوكيل', Icons.forum_outlined, Scaffold(appBar: AppBar(title: const Text('المحادثات')), body: const _ConvosTab()), false),
-    ];
-    for (final e in chats) { if (!groups.contains(e.$1)) groups.add(e.$1); }
-    final restAll = [...rest, ...chats];
-    return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات والأدوات')),
-      body: ListView(key: const Key('tools_list'), padding: const EdgeInsets.all(14), children: [
-        ..._sec('الأهم الآن', [for (final e in top) tile(e)]),
-        const SizedBox(height: 14),
-        Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias, child: Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            key: const Key('tools_more'),
-            leading: const Icon(Icons.apps_rounded, color: Color(0xFF233D7B)),
-            title: const Text('متقدم', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('${restAll.length} أداة في ${groups.length} أقسام', style: const TextStyle(fontSize: 12)),
-            children: [
-              for (final g in groups) ExpansionTile(
-                key: Key('grp_$g'),
-                tilePadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: Text(g, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                children: [for (final e in restAll.where((e) => e.$1 == g)) tile(e)],
-              ),
-            ],
-          ),
-        )),
-      ]),
-    );
-  }
+/// أقسام «المزيد»: (العنوان، الوصف، الأيقونة، صفحاته). قسم بصفحة واحدة يفتحها مباشرة
+List<(String, String, IconData, List<(String, Widget)>)> _moreSections(String role) {
+  final owner = role == 'owner';
+  final full = owner || role == 'ops';
+  final area = role == 'area';
+  Widget page(String t, Widget b) => Builder(builder: (c) => Scaffold(appBar: hubBar(c, AppBar(title: Text(t))), body: b));
+  final hasMarketer = session.user?['staff']?['hasMarketer'] == true;
+  return [
+    ('بانتظار اعتمادك', 'الهويات والسيارات والخدمات والضمان', Icons.fact_check_outlined, [
+      if (full) ('الهويات', const IdentityAdminScreen()),
+      if (full) ('السيارات', const VehiclesAdminScreen()),
+      if (full) ('الخدمات', const ServicesAdminScreen()),
+      if (full) ('الضمان', const ControlAdminScreen()),
+    ]),
+    ('المال', 'المالية والتحصيل وحسابات المحلات', Icons.account_balance_wallet_outlined, [
+      if (full) ('المالية', const FinanceAdminScreen()),
+      if (full || area) ('التحصيل', const CollectionsScreen()),
+      if (full || role == 'finance') ('حسابات المحلات', const PartnersAdminScreen()),
+    ]),
+    ('الوارد', 'البلاغات والرسائل والمحادثات', Icons.inbox_outlined, [
+      if (full || area) ('البلاغات', const TicketsAdminScreen()),
+      if (full || area) ('رسائل العملاء', const SupportAdminScreen()),
+      if (full) ('المحادثات', page('المحادثات', const _ConvosTab())),
+      if (full) ('واتساب', page('واتساب', const _DispatchTab())),
+    ]),
+    ('المكان', 'الأحياء والتغطية والتوسع', Icons.map_outlined, [
+      if (full) ('الأحياء', const DistrictsAdminScreen()),
+      if (full) ('التغطية', const CoverageAdminScreen()),
+      if (full) ('التوسع', const ExpansionAdminScreen()),
+      if (full) ('الميدان', const FieldAdminScreen()),
+      if (full) ('الانتشار', const RolloutAdminScreen()),
+      if (full) ('مراكز الخريطة', const HubsAdminScreen()),
+    ]),
+    ('التجنيد والتسويق', 'مسارات المرشحين والمنشورات', Icons.campaign_outlined, [
+      if (full) ('المسارات', const JourneysAdminScreen()),
+      if (full && hasMarketer) ('المنشورات', const PostsAdminScreen()),
+    ]),
+    ('المتابعة', 'الخريطة الحية والأرقام والعملاء', Icons.speed_outlined, [
+      if (full) ('الخريطة الحية', const LiveMapScreen()),
+      if (full) ('الآن', const LiveAdminScreen()),
+      if (full) ('المقاييس', const MetricsScreen()),
+      if (full || area) ('العملاء بالمنطقة', const CustomersAdminScreen()),
+    ]),
+    ('النظام', 'الفريق والصحة والسجل', Icons.settings_outlined, [
+      if (owner) ('الفريق', const TeamAdminScreen()),
+      if (owner) ('صحة النظام', const HealthAdminScreen()),
+      if (owner) ('السجل', const AuditAdminScreen()),
+      if (owner) ('الصادر', const OutboxAdminScreen()),
+      if (owner) ('الذكاء الاصطناعي', const AiAdminScreen()),
+    ]),
+  ].where((e) => e.$4.isNotEmpty).toList();
 }
 
 // ───────────────────────── مساعدات

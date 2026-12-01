@@ -7,6 +7,7 @@ import 'ext.dart';
 import 'finance_admin.dart';
 import 'net/common.dart';
 import 'worker_home.dart' show pickReceipt;
+import 'hub.dart';
 
 const _stage = {'worker': 'عند الفني', 'shop': 'عند المحل', 'supervisor': 'عند المشرف', 'manager': 'عند الإدارة'};
 
@@ -109,7 +110,7 @@ class _CollectionsState extends State<CollectionsScreen> {
     final items = d == null ? <Map<String, dynamic>>[] : maps(d['items']);
     final langs = d == null ? <String, dynamic>{} : Map<String, dynamic>.from(d['langs'] as Map);
     return Scaffold(
-      appBar: AppBar(title: const Text('التحصيل')),
+      appBar: hubBar(context, AppBar(title: const Text('التحصيل'))),
       body: d == null
           ? Center(child: err == null ? const CircularProgressIndicator() : Text(err!))
           : RefreshIndicator(

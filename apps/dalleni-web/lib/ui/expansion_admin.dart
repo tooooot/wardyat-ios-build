@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'ext.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'hub.dart';
 
 /// غرفة التوسع: الطلبات التي لا مشرف لها مجمّعة بحي × حرفة، وتحت كل مجموعة أفضل المحلات مرتبة بدرجة الملاءمة.
 /// الإدارة ترسل الدعوة بنفسها على واتساب (الرسالة جاهزة)، ثم تعيّن المحل فيصله الطلب.
@@ -181,7 +182,7 @@ class _ExpansionAdminScreenState extends State<ExpansionAdminScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-      appBar: AppBar(title: const Text('غرفة التوسع'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))], bottom: const TabBar(tabs: [Tab(key: Key('tab_requests'), text: 'الطلبات والمرشحون'), Tab(key: Key('exp_individuals'), text: 'فنيون للتجنيد')])),
+      appBar: hubBar(context, AppBar(title: const Text('غرفة التوسع'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))], bottom: const TabBar(tabs: [Tab(key: Key('tab_requests'), text: 'الطلبات والمرشحون'), Tab(key: Key('exp_individuals'), text: 'فنيون للتجنيد')]))),
       body: TabBarView(children: [_requestsBody(x, items), const IndividualsBody()]),
     ));
   }

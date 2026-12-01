@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'hub.dart';
 
 /// رسائل العملاء: كل ما وصل المشرفين أو الإدارة، والإدارة ترد على أي منها.
 class SupportAdminScreen extends StatefulWidget {
@@ -47,7 +48,7 @@ class _SupportAdminScreenState extends State<SupportAdminScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('رسائل العملاء'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+        appBar: hubBar(context, AppBar(title: const Text('رسائل العملاء'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
         body: err != null
             ? Center(child: Text(err!))
             : threads == null

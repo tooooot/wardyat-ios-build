@@ -7,6 +7,7 @@ import 'net/pay_to.dart';
 import '../main.dart' show session;
 import '../api.dart';
 import 'ext.dart';
+import 'hub.dart';
 
 /// المالية: ما على الفنيين، وما حُوِّل بانتظار تأكيدك، وحصص المنصة والمشرفين
 class FinanceAdminScreen extends StatefulWidget {
@@ -105,7 +106,7 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
   Widget build(BuildContext context) {
     final x = r;
     return Scaffold(
-      appBar: AppBar(title: const Text('المالية'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('المالية'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: x == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

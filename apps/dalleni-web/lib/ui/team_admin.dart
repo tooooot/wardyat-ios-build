@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import 'widgets.dart';
+import 'hub.dart';
 
 /// الأدوار الإدارية وما يراه صاحب كل دور (مطابقة لصلاحيات الخادم)
 const kStaffRoles = [
@@ -186,7 +187,7 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
   Widget build(BuildContext context) {
     final l = items;
     return Scaffold(
-      appBar: AppBar(title: const Text('الفريق والأدوار'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('الفريق والأدوار'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       floatingActionButton: l == null ? null : FloatingActionButton.extended(key: const Key('team_add'), onPressed: busy ? null : _add, icon: const Icon(Icons.person_add_alt_1), label: const Text('إضافة موظف')),
       body: l == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())

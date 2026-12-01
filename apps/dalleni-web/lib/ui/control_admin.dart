@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'hub.dart';
 
 /// ضبط العمالة: رصيد الضمان، بلاغات الضمان المفتوحة، والفنيون المشتبه بهم
 class ControlAdminScreen extends StatefulWidget {
@@ -64,7 +65,7 @@ class _ControlAdminScreenState extends State<ControlAdminScreen> {
   Widget build(BuildContext context) {
     final x = c;
     return Scaffold(
-      appBar: AppBar(title: const Text('ضبط العمالة والضمان'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('ضبط العمالة والضمان'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: x == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

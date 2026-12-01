@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'hub.dart';
 
 /// خطة الانتشار: أين وصلنا من جدة؟ شريط تقدم عام، ثم المراحل الخمس، ثم كل حرفة، ثم كل حي
 class RolloutAdminScreen extends StatefulWidget {
@@ -43,7 +44,7 @@ class _RolloutAdminScreenState extends State<RolloutAdminScreen> {
   Widget build(BuildContext context) {
     final x = r;
     return Scaffold(
-      appBar: AppBar(title: const Text('خطة الانتشار'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('خطة الانتشار'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: x == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

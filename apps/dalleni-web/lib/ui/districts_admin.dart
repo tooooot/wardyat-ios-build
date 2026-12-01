@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'ext.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'hub.dart';
 
 /// خطة الأحياء: في كل حي محل مسؤول واحد لكل حرفة. الموظف يسند المحلات المعتمدة (الشركاء) إلى خانات الأحياء.
 class DistrictsAdminScreen extends StatefulWidget {
@@ -118,7 +119,7 @@ class _DistrictsAdminScreenState extends State<DistrictsAdminScreen> {
                   padding: const EdgeInsets.all(10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('${c['km']} كم${c['partner'] == true ? ' · شريك معتمد' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text('${c['km']} كم${c['partner'] == true ? ' · معتمد' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     if (c['mapUrl'] != null) TextButton.icon(key: Key('cand_map_${c['id']}'), style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)), onPressed: () => launchUrl(Uri.parse(c['mapUrl'].toString()), mode: LaunchMode.externalApplication), icon: const Icon(Icons.place_outlined, size: 18), label: const Text('تحقق من الموقع على الخريطة')),
                     const SizedBox(height: 6),
                     Wrap(spacing: 8, children: [
@@ -145,7 +146,7 @@ class _DistrictsAdminScreenState extends State<DistrictsAdminScreen> {
   Widget build(BuildContext context) {
     final o = ov;
     return Scaffold(
-      appBar: AppBar(title: const Text('الأحياء والمحلات المسؤولة'), actions: [IconButton(key: const Key('discover'), tooltip: 'اكتشاف المحلات الناقصة', onPressed: busy ? null : _discover, icon: const Icon(Icons.travel_explore)), IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('الأحياء والمحلات المسؤولة'), actions: [IconButton(key: const Key('discover'), tooltip: 'اكتشاف المحلات الناقصة', onPressed: busy ? null : _discover, icon: const Icon(Icons.travel_explore)), IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: o == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

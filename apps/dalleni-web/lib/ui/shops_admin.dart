@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'net/shop_home.dart';
 import 'ext.dart';
+import 'hub.dart';
 
 /// المحلات التي نختارها: اعتماد المحل شريكاً (تُنشأ له لوحة يضيف منها عماله) وإرسال لوحته على واتساب مباشرة.
 class ShopsAdminScreen extends StatefulWidget {
@@ -57,7 +58,7 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('اعتماد ${s['name']}'),
-        content: const Text('يصير شريكاً: تُنشأ له لوحة يضيف منها عماله ويدير طلباته، ثم تُرسل له اللوحة على واتساب.'),
+        content: const Text('يُعتمد المحل: تُنشأ له لوحة يضيف منها عماله ويدير طلباته، ثم تُرسل له اللوحة على واتساب.'),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('shop_confirm'), style: FilledButton.styleFrom(minimumSize: const Size(90, 44)), onPressed: () => Navigator.pop(ctx, true), child: const Text('اعتمد'))],
       ),
     );
@@ -86,7 +87,7 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
             return q.isEmpty || s['name'].toString().contains(q);
           }).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('المحلات والشركاء'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('محلات الخريطة'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: all == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : Column(children: [
@@ -97,7 +98,7 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Wrap(spacing: 8, children: [
-                  for (final f in const [('all', 'الكل'), ('p', 'الشركاء'), ('n', 'غير معتمدة')]) ChoiceChip(label: Text(f.$2), selected: filter == f.$1, onSelected: (_) => setState(() => filter = f.$1)),
+                  for (final f in const [('all', 'الكل'), ('p', 'المعتمدة'), ('n', 'غير معتمدة')]) ChoiceChip(label: Text(f.$2), selected: filter == f.$1, onSelected: (_) => setState(() => filter = f.$1)),
                 ]),
               ),
               Expanded(
@@ -122,7 +123,7 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text(s['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-            if (p != null) Chip(label: Text('شريك · ${p['workers'] ?? 0} عامل', style: const TextStyle(fontSize: 12)), backgroundColor: const Color(0xFFD7F0DD), visualDensity: VisualDensity.compact),
+            if (p != null) Chip(label: Text('معتمد · ${p['workers'] ?? 0} عامل', style: const TextStyle(fontSize: 12)), backgroundColor: const Color(0xFFD7F0DD), visualDensity: VisualDensity.compact),
           ]),
           Text('${craftName(s['craft'])}${(s['invite'] as Map?)?['district'] != null ? ' · حي ${(s['invite'] as Map)['district']}' : ''} · راسلناه ${s['sent']} مرة · ردّ ${s['responses']}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
           const SizedBox(height: 8),

@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import '../api.dart';
 import 'dmap.dart';
 import 'services.dart';
+import 'hub.dart';
 
 const _crafts = {'ac': 'تكييف', 'plumbing': 'سباكة', 'electric': 'كهرباء', 'paint': 'دهان', 'carpentry': 'نجارة'};
 
@@ -67,7 +68,7 @@ class _HubsAdminScreenState extends State<HubsAdminScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('مراكز الخريطة')),
+        appBar: hubBar(context, AppBar(title: const Text('مراكز الخريطة'))),
         body: ListView(children: [
           SizedBox(
             height: 280,

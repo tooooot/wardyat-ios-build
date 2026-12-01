@@ -1,0 +1,64 @@
+// «الأشخاص»: لكل دور (مشرف، محل، فني، مؤسسة) قائمة واحدة، ولكل اسم خطوة تالية واحدة:
+// أرسل الدعوة ← ذكّره ← أرسل المهام ← تم. الإرسال بيد صاحبه دائماً؛ هنا نجهّز النص ونحفظ ما أُرسل.
+const store = require('./store');
+const cfg = require('./config');
+const network = require('./network');
+
+const d = () => store.data();
+const ROLES = { supervisor: 'مشرف', shop: 'محل', worker: 'فني', est: 'مؤسسة' };
+const GUIDE = { supervisor: 'guide-sup', shop: 'guide-shop', worker: 'guide-tech', est: 'guide-est' };
+const INTRO_TASKS = { supervisor: 'مهامك مشرفاً', shop: 'مهام المحل', worker: 'مهامك فنياً', est: 'مهام المؤسسة' };
+const ORDER = { linked: 0, new: 1, opened: 2, setup: 3, sent: 4, tasked: 5 };
+
+const tasksText = (role, name) => `السلام عليكم ${name} 👋\nتم ربط حسابك في «معلم». هذا شرح ${INTRO_TASKS[role]} خطوة خطوة.\n\nمقطع قصير:\n${cfg.baseUrl}/v/${GUIDE[role]}.mp4\n\nثم افتح التطبيق وابدأ.`;
+const waOf = (phone, text) => (phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : null);
+const tasked = () => (d().tasked = d().tasked || {});
+const keyOf = (role, phone, id) => `${role}:${phone || id}`;
+
+// المرتبطون فعلاً من سجلات الدور، ولو لم يأتوا من دعوة
+function members(role, scope) {
+  if (role === 'supervisor') return scope ? [] : Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name, phone: s.phone }));
+  const mine = (p) => !scope || ((d().shops || {})[p.shopId] || {}).supervisorId === scope;
+  const partners = Object.values(d().partners || {}).filter((p) => !p.test && mine(p));
+  if (role === 'shop') return partners.filter((p) => p.status === 'active').map((p) => ({ id: p.id, name: p.name, phone: p.phone }));
+  const ids = new Set(partners.map((p) => p.id));
+  const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt && (!scope || ids.has(w.partnerId)));
+  if (role === 'worker') return workers.filter((w) => w.claimed).map((w) => ({ id: w.id, name: w.name, phone: w.phone }));
+  const estIds = new Set(workers.map((w) => w.estId));
+  return Object.values(network.ests()).filter((e) => e.confirmedAt && e.status !== 'suspended' && (!scope || estIds.has(e.id))).map((e) => ({ id: e.id, name: e.name, phone: e.phone }));
+}
+
+/** by: صاحب الطلب (المدير أو المشرف). المدير يرى كل الدعوات، والمشرف دعواته ومن تحت محلاته */
+function list(role, by) {
+  const scope = by.type === 'owner' ? null : by.id;
+  const rows = new Map();
+  // مؤسسة سجّلها عمالها ولم تفتح لوحتها بعد: تُجهَّز دعوتها لتظهر في القائمة
+  if (role === 'est') {
+    const mine = new Set(Object.values(d().partners || {}).filter((p) => !scope || ((d().shops || {})[p.shopId] || {}).supervisorId === scope).map((p) => p.id));
+    for (const e of Object.values(network.ests())) if (!e.confirmedAt && (!scope || network.workersOfEst(e).some((w) => mine.has(w.partnerId)))) network.estInvite(e, by);
+  }
+  for (const x of Object.values(network.invites())) {
+    if (x.type !== role || (scope && !(x.by.type === by.type && x.by.id === by.id))) continue;
+    const v = network.view(x);
+    rows.set(x.phone || x.id, { id: x.id, name: x.name, phone: x.phone, state: v.status, inviteId: x.doneAt ? null : x.id, wa: v.wa });
+  }
+  for (const m of members(role, scope)) {
+    const k = m.phone || m.id; const old = rows.get(k);
+    rows.set(k, { id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: 'linked', inviteId: null });
+  }
+  const items = [...rows.values()].map((r) => {
+    if (r.state !== 'linked') return r;
+    const at = tasked()[keyOf(role, r.phone, r.id)];
+    return { ...r, state: at ? 'tasked' : 'linked', tasksAt: at || null, wa: waOf(r.phone, tasksText(role, r.name)) };
+  });
+  items.sort((a, b) => ORDER[a.state] - ORDER[b.state]);
+  return { role, roleName: ROLES[role], items };
+}
+
+function markTasked(role, id, by) {
+  const it = list(role, by).items.find((x) => x.id === id);
+  if (!it || !['linked', 'tasked'].includes(it.state)) return false;
+  tasked()[keyOf(role, it.phone, it.id)] = Date.now(); store.save(); return true;
+}
+
+module.exports = { ROLES, GUIDE, list, markTasked, tasksText };

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'hub.dart';
 
 /// مراجعة الهويات: صورة الهوية للإدارة فقط، واعتماد أو رفض بسبب
 class IdentityAdminScreen extends StatefulWidget {
@@ -57,7 +58,7 @@ class _IdentityAdminScreenState extends State<IdentityAdminScreen> {
   Widget build(BuildContext context) {
     final l = items;
     return Scaffold(
-      appBar: AppBar(title: const Text('مراجعة الهويات'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('مراجعة الهويات'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: l == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

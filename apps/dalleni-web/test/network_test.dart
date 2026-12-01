@@ -458,16 +458,16 @@ void main() {
 
   testWidgets('الدعوة: المقطع يُرفق ملفاً ويُحذف رابطه من النص، وإن تعذّر يفتح واتساب بالرابط', (t) async {
     await setupApp(t, user: me());
-    final wa = 'https://wa.me/966555000111?text=${Uri.encodeComponent('السلام عليكم\nمقطع قصير:\nhttps://moallem.wardyat.net/v/shop.mp4\n\nثم اضغط رابطك:\nhttps://moallem.wardyat.net/l/abc')}';
+    final wa = 'https://wa.me/966555000111?text=${Uri.encodeComponent('السلام عليكم\nمقطع قصير:\nhttps://moallem.wardyat.net/v/guide-sup.mp4\n\nثم اضغط رابطك:\nhttps://moallem.wardyat.net/l/abc')}';
     final v = inviteVideo(wa)!;
-    expect(v.asset, 'v/shop.mp4'); expect(v.phone, '966555000111');
-    expect(v.text, isNot(contains('shop.mp4'))); expect(v.text, contains('/l/abc'));
+    expect(v.asset, 'v/guide-sup.mp4'); expect(v.phone, '966555000111');
+    expect(v.text, isNot(contains('guide-sup.mp4'))); expect(v.text, contains('/l/abc'));
     final shared = <String>[];
     Native.shareFileFn = (a, txt, p) async { shared.add('$a|$p'); return true; };
     late BuildContext ctx;
     await t.pumpWidget(MaterialApp(home: Builder(builder: (c) { ctx = c; return const SizedBox(); })));
     await sendInvite(ctx, wa);
-    expect(shared, ['v/shop.mp4|966555000111']); expect(launched, isEmpty);
+    expect(shared, ['v/guide-sup.mp4|966555000111']); expect(launched, isEmpty);
     Native.shareFileFn = (a, txt, p) async => false;
     await sendInvite(ctx, wa);
     expect(launched.single, startsWith('https://wa.me/966555000111'));

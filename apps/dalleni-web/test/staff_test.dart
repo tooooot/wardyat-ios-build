@@ -46,17 +46,12 @@ Future<void> staffApp(WidgetTester t, {String role = 'ops', bool launcherWorks =
   await openApp(t);
 }
 
-/// واتساب والمحادثات صارا في «المزيد» ليتّسع الشريط لتبويب «المسجلون»
+/// واتساب والمحادثات في «المزيد» ← «الوارد»
 Future<void> goTab(WidgetTester t, String label) async {
   if (label == 'واتساب' || label == 'المحادثات') {
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t, 5);
-    await openTools(t);
-    await reveal(t, find.widgetWithText(ListTile, label));
-    await t.ensureVisible(find.widgetWithText(ListTile, label).last);
-    await settle(t, 2);
-    await t.tap(find.widgetWithText(ListTile, label).last);
-    await settle(t, 5);
+    await tapTool(t, label);
   } else {
     await t.tap(nav(label));
   }
@@ -72,50 +67,47 @@ Future<void> openAlerts(WidgetTester t) async {
 Future<void> goPeople(WidgetTester t, String seg) async {
   await t.tap(nav('الأشخاص'));
   await settle(t, 5);
-  if (seg != 'workers') { await t.tap(find.byKey(Key('seg_$seg'))); await settle(t, 8); }
+  if (seg != 'workers') { await t.ensureVisible(find.byKey(Key('seg_$seg'))); await t.tap(find.byKey(Key('seg_$seg'))); await settle(t, 8); }
 }
 
-/// «المزيد» ← «الإعدادات والأدوات»: كل ما ليس يومياً خلف ضغطة واحدة
-Future<void> openTools(WidgetTester t, {bool expandAll = true}) async {
-  await t.tap(find.byKey(const Key('tools_entry')));
-  await settle(t, 5);
-  // الأدوات غير اليومية داخل «المزيد» ثم أقسام مطوية: تُفتح كلها ليجدها الاختبار
-  final more = find.byKey(const Key('tools_more'));
-  if (!expandAll || more.evaluate().isEmpty) return;
-  await t.ensureVisible(more);
-  await t.tap(find.descendant(of: more, matching: find.byType(ListTile)).first);
-  await settle(t, 3);
-  final keys = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('grp_')).evaluate().map((e) => e.widget.key!).toList();
-  for (final k in keys) {
-    final head = find.descendant(of: find.byKey(k), matching: find.byType(ListTile)).first;
-    await t.ensureVisible(head);
-    await settle(t, 3);
-    await t.ensureVisible(head);
-    await t.tap(head);
-    await settle(t, 6);
-  }
-}
+/// «المزيد» ← القسم ← اللسان: ثلاث ضغطات على الأكثر
+const _toolAt = {
+  'غرفة التوسع': ('المكان', 'التوسع'),
+  'خطة الانتشار': ('المكان', 'الانتشار'),
+  'مراكز الخريطة': ('المكان', 'مراكز الخريطة'),
+  'الأحياء والمحلات المسؤولة': ('المكان', 'الأحياء'),
+  'مقاييس التجربة': ('المتابعة', 'المقاييس'),
+  'ضبط العمالة والضمان': ('بانتظار اعتمادك', 'الضمان'),
+  'مراجعة الهويات': ('بانتظار اعتمادك', 'الهويات'),
+  'المالية': ('المال', 'المالية'),
+  'البلاغات': ('الوارد', 'البلاغات'),
+  'واتساب': ('الوارد', 'واتساب'),
+  'المحادثات': ('الوارد', 'المحادثات'),
+  'الفريق والأدوار': ('النظام', 'الفريق'),
+};
 
-/// عنصر في «الإعدادات والأدوات» قد يكون تحت حدّ الشاشة: يُجلب ثم يُضغط
+Future<void> openTools(WidgetTester t) async {}
+
 Future<void> tapTool(WidgetTester t, String label) async {
-  await reveal(t, find.text(label));
-  final g = find.text(label).evaluate().isNotEmpty ? find.text(label) : text(label);
-  await t.ensureVisible(g.last);
+  final at = _toolAt[label]!;
+  final sec = find.byKey(Key('sec_${at.$1}'));
+  await t.ensureVisible(sec);
   await settle(t, 2);
-  await t.tap(g.last);   // آخر المطابقات: الأداة لا عنوان القسم الذي يحمل الاسم نفسه
+  await t.tap(sec);
+  await settle(t, 6);
+  final tab = find.byKey(Key('tab_${at.$2}'));
+  if (tab.evaluate().isEmpty) return; // قسم بصفحة واحدة يفتحها مباشرة
+  await t.ensureVisible(tab);
+  await settle(t, 3);
+  await t.tap(tab);
+  await settle(t, 6);
 }
 
-/// قائمة الأدوات كسولة: يُمرَّر فيها حتى يُبنى العنصر (نزولاً ثم صعوداً)
-Future<void> reveal(WidgetTester t, Finder f) async {
-  final list = find.byKey(const Key('tools_list'));
-  for (final dy in [-400.0, 400.0]) {
-    for (var i = 0; i < 25 && f.evaluate().isEmpty; i++) { await t.drag(list, Offset(0, dy)); await settle(t, 3); }
-  }
-}
-
-Future<bool> hasTool(WidgetTester t, String label) async {
-  await reveal(t, text(label));
-  return text(label).evaluate().isNotEmpty;
+/// «الأشخاص» ← «محل» ← «محلات الخريطة»
+Future<void> openMapShops(WidgetTester t) async {
+  await goPeople(t, 'shops');
+  await t.tap(find.byKey(const Key('people_map_shops')));
+  await settle(t, 6);
 }
 
 Finder nav(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
@@ -253,7 +245,7 @@ void main() {
     expect(find.byKey(const Key('seg_workers')), findsOneWidget);
     expect(find.byKey(const Key('seg_people')), findsOneWidget);
     expect(find.byKey(const Key('seg_customers')), findsOneWidget);
-    expect(t.widget<SegmentedButton<String>>(find.byKey(const Key('people_seg'))).selected, {'people'});
+    expect(t.widget<ChoiceChip>(find.byKey(const Key('seg_people'))).selected, true);
     await closeApp(t);
     await staffApp(t, role: 'area');
     await t.tap(nav('الأشخاص'));
@@ -669,21 +661,15 @@ void shopsTests() {
       {'id': 's3', 'name': 'محل بلا جوال', 'phone': null, 'craft': 'ac', 'status': 'unreached', 'sent': 0, 'responses': 0, 'partner': false},
     ]});
     server.json('GET', '/api/admin/partners', {'items': [{'id': 'p1', 'shopId': 's2', 'name': 'مؤسسة الأمل', 'workers': 2, 'app': 'whatsapp://send?phone=966500000012&text=x', 'panel': 'https://moallem.wardyat.net/p/abc'}]});
-    await t.tap(find.byKey(const Key('nav_more')));
-    await settle(t);
-    await openTools(t);
-    await tapTool(t, 'إدارة الشبكة');
-    await settle(t, 4);
-    await t.tap(find.text('المحلات والشركاء'));
-    await settle(t, 6);
+    await openMapShops(t);
   }
 
   testWidgets('المحلات والشركاء: القائمة بحالة كل محل، والبحث والتصفية، ومحل بلا جوال لا يُعتمد', (t) async {
     await openShops(t);
     expect(text('محل النور للتكييف'), findsOneWidget);
-    expect(text('شريك · 2 عامل'), findsOneWidget);
+    expect(text('معتمد · 2 عامل'), findsOneWidget);
     expect(text('لا جوال لهذا المحل'), findsOneWidget);
-    await t.tap(find.text('الشركاء'));
+    await t.tap(find.text('المعتمدة'));
     await settle(t, 2);
     expect(text('محل النور للتكييف'), findsNothing);
     expect(text('مؤسسة الأمل'), findsOneWidget);
@@ -747,10 +733,7 @@ void districtsTests() {
     ]});
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
-    await openTools(t);
-    await tapTool(t, 'إدارة الشبكة');
-    await settle(t, 4);
-    await t.tap(find.text('الأحياء والمحلات المسؤولة'));
+    await tapTool(t, 'الأحياء والمحلات المسؤولة');
     await settle(t, 6);
   }
 
@@ -767,7 +750,7 @@ void districtsTests() {
     await settle(t, 4);
     expect(text('محل النور'), findsOneWidget);
     expect(text('0.8 كم'), findsOneWidget);
-    expect(text('1.9 كم · شريك معتمد'), findsOneWidget);
+    expect(text('1.9 كم · معتمد'), findsOneWidget);
     await t.tap(find.byKey(const Key('cand_invite_s1')));
     await settle(t, 3);
     expect(launched.single, 'whatsapp://send?phone=9665&text=invite');
@@ -800,13 +783,7 @@ void inviteTests() {
     await staffApp(t);
     server.json('GET', '/api/admin/shops', {'total': 1, 'items': [{'id': 's1', 'name': 'محل النور للتكييف', 'phone': '966500000011', 'craft': 'ac', 'status': 'unreached', 'sent': 0, 'responses': 0, 'partner': false, 'invite': {'district': 'الحمراء', 'app': 'whatsapp://send?phone=966500000011&text=invite'}}]});
     server.json('GET', '/api/admin/partners', {'items': []});
-    await t.tap(find.byKey(const Key('nav_more')));
-    await settle(t);
-    await openTools(t);
-    await tapTool(t, 'إدارة الشبكة');
-    await settle(t, 4);
-    await t.tap(find.text('المحلات والشركاء'));
-    await settle(t, 6);
+    await openMapShops(t);
     expect(text('حي الحمراء'), findsOneWidget);
     await t.tap(find.byKey(const Key('shop_invite_s1')));
     await settle(t, 4);
@@ -821,10 +798,7 @@ void inviteTests() {
     server.json('POST', '/api/admin/districts/discover', {'calls': 12, 'added': 85, 'withPhone': 60, 'skipped': {}, 'errors': 0, 'usage': 12, 'cap': 300});
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
-    await openTools(t);
-    await tapTool(t, 'إدارة الشبكة');
-    await settle(t, 4);
-    await t.tap(find.text('الأحياء والمحلات المسؤولة'));
+    await tapTool(t, 'الأحياء والمحلات المسؤولة');
     await settle(t, 6);
     await t.tap(find.byKey(const Key('discover')));
     await settle(t, 3);
@@ -1137,26 +1111,40 @@ void teamTests() {
 }
 
 void moreByRoleTests() {
-  testWidgets('المزيد: حسابي وبيئة التجربة وبوابة واحدة للأدوات؛ والأدوات تُخفي ما ليس يومياً وتختلف بحسب الدور', (t) async {
-    for (final (role, sees) in [('owner', true), ('area', false)]) {
+  testWidgets('المزيد: الأقسام مباشرة بلا طبقة زائدة وتختلف بحسب الدور', (t) async {
+    for (final (role, owner) in [('owner', true), ('area', false)]) {
       await staffApp(t, role: role);
       await t.tap(find.byKey(const Key('nav_more')));
       await settle(t);
-      // «المزيد» نفسه قصير: لا أقسام شبكة ولا مال ولا تسويق فيه
-      expect(text('غرفة التوسع'), findsNothing, reason: role);
-      expect(text('الفيديوهات والمنشورات'), findsNothing, reason: role);
-      expect(find.byKey(const Key('tools_entry')), findsOneWidget, reason: role);
+      expect(find.byKey(const Key('tools_entry')), findsNothing, reason: role);
       expect(text('وضع العميل'), findsOneWidget, reason: role);
-      expect(text('تسجيل الخروج'), findsOneWidget, reason: role);
-      await openTools(t);
-      expect(await hasTool(t, 'غرفة التوسع'), sees, reason: role);
-      expect(await hasTool(t, 'الفيديوهات والمنشورات'), false, reason: role);   // بلا مسوّق في الفريق لا تظهر لأحد
-      expect(await hasTool(t, 'الوساطة والنزاعات'), false, reason: role);
-      expect(await hasTool(t, 'العملاء حسب المنطقة'), true, reason: role);
-      expect(await hasTool(t, 'الفريق والأدوار'), role == 'owner', reason: role);
-      expect(await hasTool(t, 'المالية'), sees, reason: role);
+      expect(find.byKey(const Key('sec_المال'), skipOffstage: false), findsOneWidget, reason: role);
+      expect(find.byKey(const Key('sec_الوارد'), skipOffstage: false), findsOneWidget, reason: role);
+      for (final sec in ['بانتظار اعتمادك', 'المكان', 'النظام']) {
+        expect(find.byKey(Key('sec_$sec'), skipOffstage: false).evaluate().isNotEmpty, owner, reason: '$role $sec');
+      }
       await closeApp(t);
     }
+  });
+
+  testWidgets('الأشخاص: لكل اسم زر خطوته؛ «أرسل المهام» يفتح واتساب ويحفظ، و«أرسل الدعوة» يعلّمها مرسلة', (t) async {
+    await staffApp(t);
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': [
+      {'id': 'a1', 'name': 'سعد', 'phone': '966555000001', 'state': 'linked', 'inviteId': null, 'wa': 'https://wa.me/966555000001?text=tasks'},
+      {'id': 'v2', 'name': 'ريم', 'phone': '966555000002', 'state': 'new', 'inviteId': 'v2', 'wa': 'https://wa.me/966555000002?text=invite'},
+    ]});
+    server.json('POST', '/api/admin/people/supervisor/a1/tasked', {'ok': true});
+    server.json('POST', '/api/admin/invites/v2/sent', {'ok': true});
+    await goPeople(t, 'supervisors');
+    expect(text('أرسل المهام'), findsOneWidget);
+    await t.tap(find.byKey(const Key('next_a1')));
+    await settle(t, 6);
+    expect(launched.last, 'https://wa.me/966555000001?text=tasks');
+    expect(server.where('POST', '/api/admin/people/supervisor/a1/tasked'), hasLength(1));
+    await t.tap(find.byKey(const Key('next_v2')));
+    await settle(t, 6);
+    expect(server.where('POST', '/api/admin/invites/v2/sent'), hasLength(1));
+    await closeApp(t);
   });
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
 import 'ext.dart';
+import 'hub.dart';
 
 /// فيديوهات التسويق وأوصافها: كل فيديو بأوصاف منصاته (تيك توك، إنستغرام، إكس) ينسخها المسوّق وينشر بيده ثم يعلّم «تم النشر».
 /// الخطة نفسها (الأيام والبداية والمدينة) تُدار من لوحة الويب؛ هنا العرض والنسخ والتحميل والتعليم.
@@ -52,7 +53,7 @@ class _PostsAdminScreenState extends State<PostsAdminScreen> {
     final items = ((d?['items'] ?? []) as List).cast<Map<String, dynamic>>().where((i) => i['video'] == true).toList();
     final files = <String>[]; for (final i in items) { if (!files.contains(i['file'])) files.add('${i['file']}'); }
     return Scaffold(
-      appBar: AppBar(title: const Text('الفيديوهات والمنشورات')),
+      appBar: hubBar(context, AppBar(title: const Text('الفيديوهات والمنشورات'))),
       body: d == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

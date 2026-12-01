@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart' show session;
 import 'case_screen.dart';
+import 'hub.dart';
 
 /// البلاغات: ما وصل الإدارة (تصعيد العميل، تأخر المشرف، بلاغات الفنيين) مع زري «ثبت وعوّض» و«لم يثبت».
 class TicketsAdminScreen extends StatefulWidget {
@@ -163,7 +164,7 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
     groups['open']!.sort((a, b) => ((a['dueAt'] ?? a['createdAt'] ?? 0) as num).compareTo((b['dueAt'] ?? b['createdAt'] ?? 0) as num));
     final items = groups[filter]!;
     return Scaffold(
-      appBar: AppBar(title: const Text('البلاغات'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      appBar: hubBar(context, AppBar(title: const Text('البلاغات'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: x == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(
