@@ -33,8 +33,9 @@ android {
     buildTypes {
         release {
             signingConfig keystoreFile.exists() ? signingConfigs.release : null
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8: تقليص وإخفاء الأسماء (شرط Google Play، مهلته فبراير 2027). قواعد الإبقاء في proguard-rules.pro
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
