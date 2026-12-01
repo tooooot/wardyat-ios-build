@@ -1098,6 +1098,8 @@ void teamTests() {
     await settle(t, 2);
     await t.tap(find.byKey(const Key('del_btn_f6f7f8f9f0')));
     await settle(t, 3);
+    await t.ensureVisible(find.byKey(const Key('confirm_yes')));
+    await settle(t, 2);
     await t.tap(find.byKey(const Key('confirm_yes')));
     await settle(t, 6);
     expect(server.where('POST', '/api/admin/staff/f6f7f8f9f0/delete').length, 1);
