@@ -842,7 +842,11 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
             : const Center(child: Text('لا طلبات', style: TextStyle(color: Colors.black54)))),
         for (final r in shown)
           Card(
-            child: Padding(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: Key('req_open_${r['id']}'),
+              onTap: _fullAccess ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${r['id']}'))) : null,
+              child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [Text(craftName(r['craft']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), const SizedBox(width: 8), Chip(label: Text(_status[r['status']] ?? r['status'], style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact), if (r['test'] == true) const Padding(padding: EdgeInsetsDirectional.only(start: 4), child: Chip(label: Text('اختبار', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)), backgroundColor: Color(0xFFFFE9B5), side: BorderSide.none, visualDensity: VisualDensity.compact)), const Spacer(), Text(_ago(r['createdAt']), style: TextStyle(color: _stale(r) ? const Color(0xFFC5392B) : Colors.black54, fontWeight: _stale(r) ? FontWeight.w800 : FontWeight.w400, fontSize: 12))]),
@@ -850,6 +854,8 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
                 if ((r['desc'] ?? '').toString().isNotEmpty) Text(r['desc']),
                 if (r['lastAt'] != null && !_closed.contains(r['status'])) Padding(padding: const EdgeInsets.only(top: 2), child: Text('آخر تغيّر ${_ago(r['lastAt'])}', style: TextStyle(fontSize: 12, color: _stale(r) ? const Color(0xFFC5392B) : Colors.black54))),
                 if (r['worker'] != null || r['price'] != null || ((r['offers'] ?? []) as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text([if (r['worker'] != null) 'الفني: ${r['worker']['name']}', if (r['price'] != null) '${money(r['price'])} ريال', if (r['worker'] == null && ((r['offers'] ?? []) as List).isNotEmpty) '${(r['offers'] as List).length} عروض'].join(' · '), style: const TextStyle(fontWeight: FontWeight.w700))),
+                if (r['recruit'] != null && r['test'] != true && const ['searching', 'open', 'waiting'].contains(r['status']))
+                  Padding(padding: const EdgeInsets.only(top: 4), child: Text('ينقص فني متصل: عندك ${r['recruit']['have']} من ${r['recruit']['min']}', key: Key('need_${r['id']}'), style: const TextStyle(color: Color(0xFFC5392B), fontWeight: FontWeight.w800))),
                 if ((r['disputes'] as List).any((d) => d['resolved'] != true)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('نزاع: ${(r['disputes'] as List).firstWhere((d) => d['resolved'] != true)['text']}', style: const TextStyle(color: Color(0xFFFF7043), fontWeight: FontWeight.w700))),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -857,13 +863,14 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
                   if (_fullAccess && r['recruit'] != null && r['test'] != true && const ['searching', 'open', 'waiting'].contains(r['status']))
                     FilledButton.icon(
                       key: Key('recruit_${r['id']}'),
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)),
                       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())),
-                      icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-                      label: Text('ابحث عن فني (عندك ${r['recruit']['have']} من ${r['recruit']['min']})'),
+                      icon: const Icon(Icons.how_to_reg_outlined, size: 18),
+                      label: const Text('دلّني على الحل', style: TextStyle(fontWeight: FontWeight.w900)),
                     ),
                 ]),
               ]),
+            ),
             ),
           ),
         if (_owner) SwitchListTile(key: const Key('rf_tests'), dense: true, contentPadding: EdgeInsets.zero, title: Text('إظهار طلبات الاختبار والمراجعة', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)), value: _tests, onChanged: (v) { setState(() => _tests = v); load(); }),
