@@ -112,6 +112,21 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
           : RefreshIndicator(
               onRefresh: load,
               child: ListView(padding: const EdgeInsets.all(12), children: [
+                // ما ينتظر إجراءك أولاً، والأرقام بعده
+                const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('حوالات بانتظار تأكيدك', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                if ((x['pendingPayments'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا حوالات معلّقة', style: TextStyle(color: Colors.black54))),
+                for (final p in (x['pendingPayments'] as List).cast<Map<String, dynamic>>())
+                  Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${p['worker']} · ${p['amount']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    if (p['uploadedBy'] != null) Text('رفعه: ${p['uploadedBy']}', style: const TextStyle(color: Colors.black54)),
+                    if (p['duplicate'] == true) const Text('تنبيه: هذه الصورة رُفعت من قبل', style: TextStyle(color: Color(0xFFB23C00), fontWeight: FontWeight.w800)),
+                    if (p['ref'] != null && '${p['ref']}'.isNotEmpty) Text('المرجع: ${p['ref']}', style: const TextStyle(color: Colors.black54)),
+                    if (p['receipt'] != null) TextButton.icon(key: Key('receipt_${p['id']}'), onPressed: () => _showReceipt('${p['id']}'), icon: const Icon(Icons.image_outlined), label: const Text('صورة الإيصال')),
+                    Wrap(spacing: 8, children: [
+                      FilledButton(key: Key('pay_ok_${p['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _act(p['id'].toString(), 'confirm'), child: const Text('أكّد الاستلام')),
+                      OutlinedButton(key: Key('pay_no_${p['id']}'), onPressed: busy ? null : () => _act(p['id'].toString(), 'reject'), child: const Text('لم يصل')),
+                    ]),
+                  ]))),
                 Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
                   _kv('مستحق على الفنيين', x['dueFromWorkers']),
                   _kv('محصَّل من الفنيين', x['collectedFromWorkers']),
@@ -122,20 +137,6 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                 InfoRow(key: const Key('fin_collect'), icon: Icons.receipt_long_outlined, title: 'التحصيل: من تأخر ومن يتابعه', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectionsScreen())).then((_) => load())),
                 if (session.isOwner) PayToAdmin(payTo: x['payTo'] as Map?, onSaved: load),
                 const SupervisorShares(),
-                const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('حوالات بانتظار تأكيدك', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                if ((x['pendingPayments'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا حوالات معلّقة', style: TextStyle(color: Colors.black54))),
-                for (final p in (x['pendingPayments'] as List).cast<Map<String, dynamic>>())
-                  Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${p['worker']} · ${p['amount']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    if (p['uploadedBy'] != null) Text('رفعه: ${p['uploadedBy']}', style: const TextStyle(color: Colors.black54)),
-                    if (p['duplicate'] == true) const Text('تنبيه: هذه الصورة رُفعت من قبل', style: TextStyle(color: Color(0xFFB23C00), fontWeight: FontWeight.w800)),
-                    if ('${p['ref']}'.isNotEmpty) Text('المرجع: ${p['ref']}', style: const TextStyle(color: Colors.black54)),
-                    if (p['receipt'] != null) TextButton.icon(key: Key('receipt_${p['id']}'), onPressed: () => _showReceipt('${p['id']}'), icon: const Icon(Icons.image_outlined), label: const Text('صورة الإيصال')),
-                    Wrap(spacing: 8, children: [
-                      FilledButton(key: Key('pay_ok_${p['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _act(p['id'].toString(), 'confirm'), child: const Text('أكّد الاستلام')),
-                      OutlinedButton(key: Key('pay_no_${p['id']}'), onPressed: busy ? null : () => _act(p['id'].toString(), 'reject'), child: const Text('لم يصل')),
-                    ]),
-                  ]))),
                 Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('من عليه عمولة (${comm.length}) — الإجمالي $commTotal ريال', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
                 if (comm.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا عمولات مستحقة', style: TextStyle(color: Colors.black54))),
                 for (final c in comm)

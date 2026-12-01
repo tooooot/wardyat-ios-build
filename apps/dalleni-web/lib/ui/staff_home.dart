@@ -427,6 +427,36 @@ class _MoreTab extends StatelessWidget {
     ];
   }
 
+  /// «المزيد» للمالك ومدير التشغيل: قائمة واحدة بعناوين، كل أداة بضغطة أو ضغطتين. الأدوات النادرة تحت «أدوات أخرى»
+  List<Widget> _flat(BuildContext c, String role) {
+    final owner = role == 'owner';
+    final hasMarketer = session.user?['staff']?['hasMarketer'] == true;
+    void push(WidgetBuilder b) => Navigator.of(c).push(MaterialPageRoute(builder: b));
+    Widget row(String key, String title, String sub, IconData icon, WidgetBuilder b) => Card(
+          margin: const EdgeInsets.only(bottom: 6),
+          child: ListTile(key: Key('tool_$key'), leading: CircleAvatar(backgroundColor: const Color(0xFFE3E8F3), child: Icon(icon, color: const Color(0xFF233D7B))), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(sub, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.chevron_left), onTap: () => push(b)),
+        );
+    WidgetBuilder hubOf(String title, List<(String, Widget)> tabs) => (ctx) => HubScreen(title: title, tabs: tabs, bar: staffNavBar(ctx));
+    return [
+      _h('المتابعة'),
+      row('livemap', 'الخريطة الحية', 'الطلبات والفنيون الآن', Icons.map_outlined, (_) => const LiveMapScreen()),
+      row('numbers', 'الأرقام والتغطية', 'الآن، المقاييس، الانتشار', Icons.speed_outlined, hubOf('الأرقام', [('الآن', const LiveAdminScreen()), ('المقاييس', const MetricsScreen()), ('الانتشار', const RolloutAdminScreen()), ('التغطية', const CoverageAdminScreen())])),
+      row('control', 'الضمان والمشتبه بهم', 'رصيد الضمان ومؤشرات الشك', Icons.shield_outlined, (_) => const ControlAdminScreen()),
+      _h('المال والاعتمادات'),
+      row('money', 'المالية والتحصيل', 'الحوالات والمستحقات وحسابات المحلات', Icons.account_balance_wallet_outlined, hubOf('المال', [('المالية', const FinanceAdminScreen()), ('التحصيل', const CollectionsScreen()), ('حسابات المحلات', const PartnersAdminScreen())])),
+      row('approvals', 'الاعتمادات', 'الهويات والسيارات والخدمات', Icons.fact_check_outlined, hubOf('الاعتمادات', [('الهويات', const IdentityAdminScreen()), ('السيارات', const VehiclesAdminScreen()), ('الخدمات', const ServicesAdminScreen())])),
+      row('tickets', 'البلاغات', 'الشكاوى والتعويض', Icons.flag_outlined, (_) => const TicketsAdminScreen()),
+      _h('التجنيد'),
+      row('journeys', 'المسارات والميدان', 'المرشحون ومسار كل دور', Icons.alt_route, hubOf('التجنيد', [('المسارات', const JourneysAdminScreen()), ('الميدان', const FieldAdminScreen())])),
+      if (hasMarketer) row('posts', 'الفيديوهات والمنشورات', 'خطة النشر اليومية', Icons.campaign_outlined, (_) => const PostsAdminScreen()),
+      row('hubs', 'مراكز الخريطة', 'نقاط التجنيد على الخريطة', Icons.place_outlined, (_) => const HubsAdminScreen()),
+      _h('الإدارة'),
+      if (owner) row('team', 'الفريق وصلاحياته', 'الموظفون وأدوارهم', Icons.groups_outlined, (_) => const TeamAdminScreen()),
+      if (owner) row('system', 'النظام', 'الصحة والسجل والرسائل والذكاء', Icons.settings_outlined, hubOf('النظام', [('صحة النظام', const HealthAdminScreen()), ('السجل', const AuditAdminScreen()), ('الصادر', const OutboxAdminScreen()), ('الذكاء الاصطناعي', const AiAdminScreen())])),
+      row('other', 'أدوات أخرى', 'الأحياء والتغطية والتوسع والرسائل', Icons.more_horiz, (_) => Scaffold(appBar: AppBar(title: const Text('أدوات أخرى')), body: ListView(padding: const EdgeInsets.all(14), children: _sections(c, role)))),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
@@ -434,7 +464,7 @@ class _MoreTab extends StatelessWidget {
     final owner = role == 'owner';
     return ListView(padding: const EdgeInsets.all(14), children: [
       if (owner && session.tryLabel == null) _item(context, 'بيئة التجربة', 'جرّب أي دور بضغطة بلا خروج ولا دخول', Icons.science_outlined, () => go(const TryRoomScreen())),
-      ..._sections(context, role),
+      if (role == 'owner' || role == 'ops') ..._flat(context, role) else ..._sections(context, role),
       _h('حسابي'),
       _item(context, 'وضع العميل', 'جرّب التطبيق كعميل', Icons.person_outline, () => session.setMode(false)),
       _item(context, 'وضع الفني', 'جرّب التطبيق كفني', Icons.build_outlined, () => session.setMode(true)),

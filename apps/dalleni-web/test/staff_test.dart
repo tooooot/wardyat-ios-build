@@ -88,7 +88,40 @@ const _toolAt = {
 
 Future<void> openTools(WidgetTester t) async {}
 
+/// أدوات «المزيد» المسطّحة: (مفتاح الصف، اللسان داخل الصفحة إن وُجد). غيرها تحت «أدوات أخرى»
+const _flatAt = <String, (String, String?)>{
+  'خطة الانتشار': ('numbers', 'الانتشار'),
+  'مراكز الخريطة': ('hubs', null),
+  'مقاييس التجربة': ('numbers', 'المقاييس'),
+  'ضبط العمالة والضمان': ('control', null),
+  'مراجعة الهويات': ('approvals', 'الهويات'),
+  'المالية': ('money', 'المالية'),
+  'البلاغات': ('tickets', null),
+  'الفريق والأدوار': ('team', null),
+};
+
 Future<void> tapTool(WidgetTester t, String label) async {
+  final flat = _flatAt[label];
+  if (flat != null) {
+    final row = find.byKey(Key('tool_${flat.$1}'));
+    await t.ensureVisible(row);
+    await settle(t, 2);
+    await t.tap(row);
+    await settle(t, 6);
+    if (flat.$2 != null) {
+      final tab = find.byKey(Key('tab_${flat.$2}'));
+      await t.ensureVisible(tab);
+      await settle(t, 3);
+      await t.tap(tab);
+      await settle(t, 6);
+    }
+    return;
+  }
+  final other = find.byKey(const Key('tool_other'));
+  await t.ensureVisible(other);
+  await settle(t, 2);
+  await t.tap(other);
+  await settle(t, 4);
   final at = _toolAt[label]!;
   final sec = find.byKey(Key('sec_${at.$1}'));
   await t.ensureVisible(sec);
@@ -1131,10 +1164,18 @@ void moreByRoleTests() {
       await settle(t);
       expect(find.byKey(const Key('tools_entry')), findsNothing, reason: role);
       expect(text('وضع العميل'), findsOneWidget, reason: role);
-      expect(find.byKey(const Key('sec_المال'), skipOffstage: false), findsOneWidget, reason: role);
-      expect(find.byKey(const Key('sec_الوارد'), skipOffstage: false), findsOneWidget, reason: role);
-      for (final sec in ['بانتظار اعتمادك', 'المكان', 'النظام']) {
-        expect(find.byKey(Key('sec_$sec'), skipOffstage: false).evaluate().isNotEmpty, owner, reason: '$role $sec');
+      if (owner) {
+        // قائمة واحدة مسطّحة: كل أداة صف مباشر
+        for (final k in ['livemap', 'numbers', 'control', 'money', 'approvals', 'tickets', 'journeys', 'hubs', 'team', 'system', 'other']) {
+          expect(find.byKey(Key('tool_$k'), skipOffstage: false), findsOneWidget, reason: k);
+        }
+        expect(find.byKey(const Key('sec_المال'), skipOffstage: false), findsNothing);
+      } else {
+        expect(find.byKey(const Key('sec_المال'), skipOffstage: false), findsOneWidget, reason: role);
+        expect(find.byKey(const Key('sec_الوارد'), skipOffstage: false), findsOneWidget, reason: role);
+        for (final sec in ['بانتظار اعتمادك', 'المكان', 'النظام']) {
+          expect(find.byKey(Key('sec_$sec'), skipOffstage: false), findsNothing, reason: '$role $sec');
+        }
       }
       await closeApp(t);
     }
