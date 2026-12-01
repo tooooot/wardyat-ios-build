@@ -2607,6 +2607,18 @@ function serveStatic(req, res, url) {
   if (!fs.existsSync(file)) return html(res, 200, pages.shell('معلم', '<h1>معلم</h1><p>الخدمة تعمل. التطبيق قيد الإنشاء.</p>'));
   const ext = path.extname(file);
   if (ext === '.apk') { res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive', 'cache-control': 'no-store, private', 'content-disposition': 'attachment' }); return fs.createReadStream(file).pipe(res); }
+  // المقاطع بالمدى (Range): آيفون لا يشغّل فيديو من رابط بدونه
+  if (ext === '.mp4') {
+    const size = fs.statSync(file).size; const h = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=3600' };
+    const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (r && (r[1] || r[2])) {
+      const start = r[1] ? Number(r[1]) : Math.max(0, size - Number(r[2])); const end = r[1] && r[2] ? Math.min(Number(r[2]), size - 1) : size - 1;
+      if (start > end || start >= size) { res.writeHead(416, { 'content-range': `bytes */${size}` }); return res.end(); }
+      res.writeHead(206, { ...h, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { ...h, 'content-length': size }); return fs.createReadStream(file).pipe(res);
+  }
   const long = /\.(png|jpg|svg|ttf|otf|woff2|wasm)$/.test(ext);
   // canvaskit باسم ثابت لإصدار Flutter ولا يتغير إلا بترقية المحرك: شهر كامل (7MB) كي لا يُنزَّل يومياً
   if (/\/canvaskit\//.test(file)) { res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'public, max-age=2592000' }); return fs.createReadStream(file).pipe(res); }
