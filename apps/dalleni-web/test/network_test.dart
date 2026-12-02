@@ -487,6 +487,7 @@ void main() {
     expect(sent, isNot(contains('guide-sup.mp4')));
     expect(sent, contains('/l/abc'));
     expect(find.byKey(const Key('invite_video_bar')), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 600));
     await t.tap(find.text('أرسل الفيديو'));
     await t.pump();
     expect(shared, ['v/guide-sup.mp4|966555000111']);
