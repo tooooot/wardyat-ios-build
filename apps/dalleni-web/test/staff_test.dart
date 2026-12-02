@@ -1335,6 +1335,7 @@ void moreByRoleTests() {
     expect(find.byKey(const Key('fw_v2')), findsNothing);           // عاد إلى القائمة
     await closeApp(t);
   });
+}
 
 void restrictedButtonsTests() {
   testWidgets('الأزرار المحجوبة: مشرف النزاعات يرى «حلّ» والاتصال فقط، بلا «افتح الطلب» و«جنّد»؛ ومدير التشغيل يراها', (t) async {
