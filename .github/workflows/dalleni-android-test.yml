@@ -30,7 +30,7 @@ jobs:
           import json
           p = 'capacitor.config.json'
           j = json.load(open(p))
-          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net', '*.wardyat.net', 'accounts.google.com', 'appleid.apple.com']}
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']   # غيره (Google وApple وواتساب) يُفتح في متصفح الجوال لا داخل الواجهة}
           json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
           print(json.dumps(j['server']))
           PY
@@ -52,8 +52,8 @@ jobs:
               open(f, 'w', encoding='utf-8').write(s.replace(a, b))
           sub('android/app/build.gradle', 'applicationId "net.wardyat.dalleni"', 'applicationId "net.wardyat.dalleni.test"')
           sub('android/app/src/main/res/values/strings.xml', '>صيانة معلم<', '>معلم تجريبي<')
-          sub('android/app/build.gradle', 'versionCode 40', 'versionCode 64')
-          sub('android/app/build.gradle', 'versionName "1.6.0"', 'versionName "1.6.0-t26-live"')
+          sub('android/app/build.gradle', 'versionCode 40', 'versionCode 65')
+          sub('android/app/build.gradle', 'versionName "1.6.0"', 'versionName "1.6.0-t27-live"')
           PY
       - run: npx cap sync android
       - name: Build APK

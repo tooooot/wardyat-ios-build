@@ -25,7 +25,7 @@ jobs:
           if [ "${{ inputs.live }}" = "true" ]; then python3 - <<'PY'
           import json
           j = json.load(open('capacitor.config.json'))
-          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net', '*.wardyat.net', 'accounts.google.com', 'appleid.apple.com']}
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']   # غيره (Google وApple وواتساب) يُفتح في متصفح الجوال لا داخل الواجهة}
           json.dump(j, open('capacitor.config.json', 'w'), ensure_ascii=False, indent=2)
           PY
           fi
