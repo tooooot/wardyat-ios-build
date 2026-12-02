@@ -540,4 +540,23 @@ void main() {
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/admin/staff/a1b2c3d4e5/remove').single.$3, {'deleteAccount': false, 'transferTo': 'b2c3d4e5f6'});
   });
+
+  testWidgets('شاشة المشرف: حذفه وحسابه مع حذف محلاته من شاشة واحدة', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/staff/a1b2c3d4e5/detail', {'id': 'a1b2c3d4e5', 'name': 'منى', 'role': 'area', 'roleName': 'مشرف مناطق', 'email': 'mona@x.com', 'phone': '966555000001', 'districtNames': [],
+      'shopsCount': 2, 'shops': [{'id': 's1', 'name': 'محل النور'}, {'id': 's2', 'name': 'محل الأمانة'}], 'due': 0, 'paid': 0, 'orders': 0, 'others': []});
+    server.json('POST', '/api/admin/staff/a1b2c3d4e5/remove', {'ok': true, 'movable': 0, 'left': 0, 'shopsDeleted': 2, 'deleted': true});
+    await t.pumpWidget(MaterialApp(home: const SupervisorScreen(staffId: 'a1b2c3d4e5', name: 'منى'), navigatorObservers: const []));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('sup_tf_delete')));
+    await t.tap(find.byKey(const Key('sup_tf_delete')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('sup_delete')));
+    await t.tap(find.byKey(const Key('sup_delete')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('محلاته (2) تُحذف نهائياً'), findsOneWidget);
+    (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/staff/a1b2c3d4e5/remove').single.$3, {'deleteAccount': true, 'transferTo': 'delete'});
+  });
 }

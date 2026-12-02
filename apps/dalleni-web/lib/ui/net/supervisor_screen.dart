@@ -47,6 +47,7 @@ class _SupervisorState extends State<SupervisorScreen> {
     final n = (d!['shopsCount'] as num?) ?? 0;
     if (n == 0) return '';
     if (transfer == 'none') return 'محلاته ($n) تبقى بلا مشرف.';
+    if (transfer == 'delete') return 'محلاته ($n) تُحذف نهائياً.';
     if (transfer == 'auto') return 'محلاته ($n) تنتقل تلقائياً إلى مشرف حيّ كل محل، وما لا حيّ له يبقى بلا مشرف.';
     final to = maps(d!['others']).where((o) => o['id'] == transfer).firstOrNull;
     return 'محلاته ($n) كلها تنتقل إلى ${to?['name'] ?? ''}.';
@@ -70,6 +71,7 @@ class _SupervisorState extends State<SupervisorScreen> {
     final parts = [
       deleteAccount ? (j['deleted'] == true ? 'حُذف حسابه' : 'سُحبت صلاحيته${j['blocked'] != null ? '، ولم يُحذف الحساب: ${j['blocked']}' : ''}') : 'سُحبت صلاحيته',
       if ((j['movable'] as num? ?? 0) > 0) 'نُقل ${j['movable']} محلاً',
+      if ((j['shopsDeleted'] as num? ?? 0) > 0) 'حُذف ${j['shopsDeleted']} محلاً',
       if (left > 0) '$left بلا مشرف',
     ];
     toast(context, parts.join(' · '));
@@ -112,6 +114,7 @@ class _SupervisorState extends State<SupervisorScreen> {
                   Wrap(spacing: 8, runSpacing: 6, children: [
                     ChoiceChip(key: const Key('sup_tf_auto'), showCheckmark: false, label: const Text('تلقائياً حسب الحي'), selected: transfer == 'auto', onSelected: (_) => setState(() => transfer = 'auto')),
                     for (final o in maps(x['others'])) ChoiceChip(key: Key('sup_tf_${o['id']}'), showCheckmark: false, label: Text('كلها إلى ${o['name']}'), selected: transfer == o['id'], onSelected: (_) => setState(() => transfer = '${o['id']}')),
+                    ChoiceChip(key: const Key('sup_tf_delete'), showCheckmark: false, label: const Text('احذف محلاته'), selected: transfer == 'delete', onSelected: (_) => setState(() => transfer = 'delete')),
                     ChoiceChip(key: const Key('sup_tf_none'), showCheckmark: false, label: const Text('تبقى بلا مشرف'), selected: transfer == 'none', onSelected: (_) => setState(() => transfer = 'none')),
                   ]),
                   const SizedBox(height: 6),

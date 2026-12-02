@@ -1781,7 +1781,12 @@ async function admin(req, res, url, body) {
       for (const x of plan) x.to = tt; summary.movable = plan.length; summary.targets = [dest[1].name];
       for (const i of Object.values(d.invites || {})) if (i.by && i.by.type === 'supervisor' && i.by.id === sid) i.by = { ...i.by, id: tt, name: dest[1].name };
     } else if (tt === 'none') { for (const x of plan) x.to = null; summary.movable = 0; summary.targets = []; }
+    else if (tt === 'delete') { for (const x of plan) x.to = null; summary.movable = 0; summary.targets = []; }
     for (const x of plan) if (x.to) x.sh.supervisorId = x.to;
+    let shopsDeleted = 0;
+    if (tt === 'delete') {   // حذف محلاته نهائياً: تُغلق إحالاتها المفتوحة، وتبقى العمولات المكتسبة في السجل
+      for (const x of plan) { for (const f of Object.values(d.referrals || {})) if (f.shopId === x.sh.id && ['pending', 'sent', 'new'].includes(f.status)) f.status = 'declined'; delete d.shops[x.sh.id]; shopsDeleted++; }
+    }
     const em0 = String(sup.email || '').toLowerCase(); d.formerStaff = d.formerStaff || {}; d.formerStaff[sid] = { name: sup.name, email: em0, phone: sup.phone || null, role: sup.role, at: now() }; delete d.staff[h];
     const freed = network.release((x) => x.staffId === sid || (em0 && String(x.email || '').toLowerCase() === em0));
     let deleted = false; let blocked = null;
@@ -1789,8 +1794,8 @@ async function admin(req, res, url, body) {
       const u = Object.values(d.users).find((x) => x.emailVerified && String(x.email || '').toLowerCase() === em0);
       if (u) { const bl = account.blockers(u); if (bl.length) blocked = bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه'); else { const uid0 = u.id; account.remove(u); network.release((x) => x.userId === uid0); deleted = true; } }
     }
-    audit('removeSupervisor', { name: sup.name, moved: summary.movable, left: summary.shops - summary.movable, deleted, by: req.admin.name }); store.save();
-    return send(res, 200, { ok: true, ...summary, left: summary.shops - summary.movable, invitesFreed: freed, deleted, blocked });
+    audit('removeSupervisor', { name: sup.name, moved: summary.movable, left: summary.shops - summary.movable, shopsDeleted, deleted, by: req.admin.name }); store.save();
+    return send(res, 200, { ok: true, ...summary, left: summary.shops - summary.movable - shopsDeleted, shopsDeleted, invitesFreed: freed, deleted, blocked });
   }
   mm = p.match(/^\/staff\/([a-f0-9]{10})\/transfer$/);
   if (mm && m === 'POST') {   // نقل محلات مشرف (ودعواته المعلّقة) إلى مشرف آخر. العمولات المكتسبة تبقى لمن اكتسبها

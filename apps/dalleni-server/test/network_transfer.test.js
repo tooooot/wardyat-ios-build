@@ -74,3 +74,19 @@ test('شاشة المشرف: التفاصيل، والإزالة بنقل لمش
   assert.ok(r2.ok && r2.movable === 0 && r2.left === 2);
   assert.ok(Object.values(d.shops).every((x) => x.supervisorId === b));                                      // بلا نقل: تبقى معلّقة بمعرّفه
 });
+
+test('إزالة مشرف مع حذف محلاته نهائياً وحذف حسابه', async () => {
+  const d = store.data(); d.users = {}; d.invites = { w1: mkInv('w1') }; d.staff = {}; d.shops = {}; d.ledger = []; d.partners = {}; d.referrals = {};
+  d.users.u1 = { id: 'u1', role: 'customer', name: 'أ', email: 'w1@x.com', emailVerified: true, createdAt: Date.now() + 1 };
+  assert.ok(network.linkUser('w1', 'u1', ident).ok);
+  const kA = Object.keys(d.staff)[0]; const a = kA.slice(0, 10);
+  d.shops.s1 = { id: 's1', supervisorId: a }; d.shops.s2 = { id: 's2', supervisorId: a }; d.shops.s9 = { id: 's9', supervisorId: 'z'.repeat(10) };
+  d.referrals.f1 = { id: 'f1', shopId: 's1', status: 'sent' };
+  d.ledger.push({ id: 'l1', kind: 'supervisor', staffId: a, status: 'accrued', share: 3 });
+  const r = await (await fetch(base + `/api/admin/staff/${a}/remove`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-key': 'k' }, body: JSON.stringify({ transferTo: 'delete', deleteAccount: true }) })).json();
+  assert.ok(r.ok && r.shopsDeleted === 2 && r.left === 0 && r.deleted);
+  assert.deepEqual(Object.keys(d.shops), ['s9']);                  // محلات غيره لا تُمسّ
+  assert.equal(d.referrals.f1.status, 'declined');
+  assert.ok(!d.users.u1 && !d.staff[kA]);
+  assert.equal(d.ledger[0].status, 'accrued');                      // عمولته المكتسبة تبقى
+});
