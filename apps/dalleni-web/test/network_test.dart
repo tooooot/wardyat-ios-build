@@ -471,4 +471,40 @@ void main() {
     expect(sent, contains('guide-sup.mp4'));                                      // المقطع رابطاً في الرسالة الجاهزة
     expect(sent, contains('/l/abc'));
   });
+
+  testWidgets('الدعوة داخل التطبيق: المحادثة بلا رابط المقطع، وزر ثانٍ يرسله ملفاً مرة واحدة لكل رقم', (t) async {
+    await setupApp(t, user: me());
+    resetInviteVideoGuard();
+    String wa(String ph) => 'https://wa.me/$ph?text=${Uri.encodeComponent('السلام عليكم\nمقطع قصير:\nhttps://moallem.wardyat.net/v/guide-sup.mp4\n\nرابطك:\nhttps://moallem.wardyat.net/l/abc')}';
+    final shared = <String>[];
+    Native.shareFileFn = (a, txt, p) async { shared.add('$a|$p'); return true; };
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) { ctx = c; return const SizedBox(); }))));
+    await sendInvite(ctx, wa('966555000111'), native: true);
+    await t.pump();
+    final sent = Uri.parse(launched.single).queryParameters['text']!;
+    expect(sent, isNot(contains('guide-sup.mp4')));
+    expect(sent, contains('/l/abc'));
+    expect(shared, isEmpty);
+    await t.pump(const Duration(milliseconds: 600));
+    await t.tap(find.text('أرسل الفيديو'));
+    await t.pump();
+    expect(shared, ['v/guide-sup.mp4|966555000111']);
+    // دعوة ثانية لنفس الرقم ثم الضغط: يسأل قبل التكرار، و«لا» لا يرسل
+    await sendInvite(ctx, wa('966555000111'), native: true);
+    await t.pump(const Duration(milliseconds: 600));
+    await t.tap(find.text('أرسل الفيديو'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('video_again_no')), findsOneWidget);
+    await t.tap(find.byKey(const Key('video_again_no')));
+    await t.pumpAndSettle();
+    expect(shared.length, 1);
+    // رقم آخر: يرسل له هو لا للأول، وشريط الأول زال
+    await sendInvite(ctx, wa('966555000222'), native: true);
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('invite_video_bar')), findsOneWidget);
+    await t.tap(find.text('أرسل الفيديو'));
+    await t.pump();
+    expect(shared, ['v/guide-sup.mp4|966555000111', 'v/guide-sup.mp4|966555000222']);
+  });
 }

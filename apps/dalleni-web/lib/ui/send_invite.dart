@@ -1,5 +1,6 @@
-// إرسال الدعوة: يفتح محادثة صاحب الرقم مباشرة والرسالة جاهزة (ورابط المقطع داخل النص)؛ لا يُرفق ملف.
+// إرسال الدعوة: محادثة صاحب الرقم مباشرة والرسالة جاهزة، وزر ثانٍ يرسل المقطع ملفاً مرة واحدة لكل رقم.
 import 'package:flutter/material.dart';
+import '../native.dart';
 import 'ext.dart';
 import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart' show inCapacitor;
 
@@ -14,18 +15,67 @@ import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart' show inCapaci
   return (asset: 'v/${m.group(1)}.mp4', text: text.replaceRange(m.start, m.end, '\n'), phone: phone);
 }
 
-/// الدعوة تُفتح مباشرة في محادثة صاحب الرقم والرسالة جاهزة (ورابط المقطع داخل النص).
-/// لا يُرفق المقطع ملفاً: واتساب حينها يتجاهل الرقم ويطلب اختيار الاسم، وقد يذهب الملف لمحادثة خطأ (حادثة t18).
-/// داخل التطبيق نستعمل رابط واتساب المباشر (whatsapp://) فلا يمرّ بالمتصفح، وإن لم يوجد نرجع إلى wa.me.
-Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'تعذّر فتح واتساب على جوالك'}) async {
-  final app = whatsappAppUrl(waUrl);
-  if (app != null && inCapacitor) {
+/// ما أُرسل فيديوه في هذه الجلسة (رقم|مقطع) → وقت الإرسال: يمنع تكرار الفيديو لنفس الشخص
+final Map<String, DateTime> _videoSent = {};
+bool _videoBusy = false;
+
+/// للاختبار فقط
+void resetInviteVideoGuard() { _videoSent.clear(); _videoBusy = false; }
+
+/// الدعوة تُفتح مباشرة في محادثة صاحب الرقم والرسالة جاهزة (بلا رابط المقطع داخل التطبيق).
+/// المقطع يُرسل بزر ثانٍ ملفاً، مرة واحدة لكل رقم: واتساب يتجاهل الرقم مع الملف فلا يجوز تكراره بالخطأ (حادثة t18).
+Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'تعذّر فتح واتساب على جوالك', bool? native}) async {
+  final inApp = native ?? inCapacitor;
+  final m = ScaffoldMessenger.of(context);
+  m.clearSnackBars();   // لا يبقى شريط فيديو دعوة سابقة
+  final v = inApp ? inviteVideo(waUrl) : null;
+  final url = v == null ? waUrl : 'https://wa.me/${v.phone}?text=${Uri.encodeComponent(v.text)}';
+  final app = whatsappAppUrl(url);
+  var opened = false;
+  if (app != null && inApp) {
     try {
       await openExternal(app);
-      return;
+      opened = true;
     } catch (_) {}
   }
-  if (context.mounted) await safeOpen(context, waUrl, error: error);
+  if (!opened && context.mounted) await safeOpen(context, url, error: error);
+  if (v == null || !context.mounted) return;
+  final key = '${v.phone}|${v.asset}';
+  m.clearSnackBars();
+  m.showSnackBar(SnackBar(
+    key: const Key('invite_video_bar'),
+    duration: const Duration(seconds: 60),
+    content: Text('أرسلت الرسالة؟ أرسل المقطع التعريفي لـ ${v.phone.length > 4 ? '…${v.phone.substring(v.phone.length - 4)}' : v.phone}'),
+    action: SnackBarAction(
+      label: 'أرسل الفيديو',
+      onPressed: () async {
+        if (_videoBusy) return;
+        final before = _videoSent[key];
+        if (before != null && context.mounted) {
+          final again = await showDialog<bool>(
+            context: context,
+            builder: (c) => AlertDialog(
+              title: const Text('أُرسل الفيديو لهذا الرقم قبل قليل'),
+              content: const Text('هل تريد إرساله مرة ثانية؟'),
+              actions: [
+                TextButton(key: const Key('video_again_no'), onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
+                FilledButton(key: const Key('video_again_yes'), onPressed: () => Navigator.pop(c, true), child: const Text('نعم، أرسله')),
+              ],
+            ),
+          );
+          if (again != true) return;
+        }
+        _videoBusy = true;
+        try {
+          final ok = await Native.shareFileFn(v.asset, '', v.phone);
+          if (ok) _videoSent[key] = DateTime.now();
+          if (!ok && context.mounted) await safeOpen(context, waUrl, error: error);
+        } finally {
+          _videoBusy = false;
+        }
+      },
+    ),
+  ));
 }
 
 /// wa.me/<رقم>?text=... ← whatsapp://send?phone=<رقم>&text=... (null إن لم يكن رابط wa.me برقم)
