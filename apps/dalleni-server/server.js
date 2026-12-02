@@ -1687,7 +1687,11 @@ async function admin(req, res, url, body) {
   if (p === '/compensations' && m === 'GET') return send(res, 200, { items: Object.values(tickets.all()).filter((t) => t.compensation && t.compensation.status === 'owed').map((t) => { const q = db().requests[t.requestId] || {}; const u = db().users[q.customerId] || {}; const pt = (db().partners || {})[t.partnerId] || {}; return { ticketId: t.id, amount: t.compensation.amount, customer: u.name || '', phone: u.phone || null, partner: pt.name || '', at: t.compensation.at }; }) });
   mm = p.match(/^\/compensations\/([^/]+)\/paid$/);
   if (mm && m === 'POST') { const t = tickets.all()[mm[1]]; if (!t || !t.compensation || t.compensation.status !== 'owed') return fail(res, 404, 'غير موجود أو مصروف'); t.compensation.status = 'paid'; t.compensation.paidAt = now(); t.compensation.paidBy = req.admin && req.admin.name; audit('compensationPaid', { ticket: t.id, amount: t.compensation.amount, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true }); }
-  if (p === '/staff' && m === 'GET') return send(res, 200, { items: Object.entries(d.staff || {}).map(([h, x]) => ({ id: h.slice(0, 10), name: x.name, role: x.role, roleName: ROLE_AR[x.role], at: x.at, email: x.email || null, districts: x.districts || [], districtNames: (x.districts || []).map((i) => (db().districts[i] || {}).name).filter(Boolean) })) });
+  const supInfo = (sid) => ({
+    shops: Object.values(d.shops || {}).filter((x) => x.supervisorId === sid).length,
+    due: (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === sid && e.status === 'accrued').reduce((a, e) => a + e.share, 0),
+  });
+  if (p === '/staff' && m === 'GET') return send(res, 200, { items: Object.entries(d.staff || {}).map(([h, x]) => ({ id: h.slice(0, 10), name: x.name, role: x.role, roleName: ROLE_AR[x.role], at: x.at, email: x.email || null, districts: x.districts || [], districtNames: (x.districts || []).map((i) => (db().districts[i] || {}).name).filter(Boolean), ...(x.role === 'area' ? supInfo(h.slice(0, 10)) : {}) })) });
   if (p === '/staff' && m === 'POST') {
     if (!STAFF_ROLES.includes(body.role) || !String(body.name || '').trim()) return fail(res, 400, 'الاسم والدور مطلوبان');
     const dist = cleanDistricts(body.districts);
@@ -1747,7 +1751,20 @@ async function admin(req, res, url, body) {
     return send(res, 200, { items });
   }
   mm = p.match(/^\/staff\/([a-f0-9]{10})\/delete$/);
-  if (mm && m === 'POST') { const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود'); const nm = d.staff[h].name; const em0 = String(d.staff[h].email || '').toLowerCase(); delete d.staff[h]; const freed = network.release((x) => x.staffId === h.slice(0, 10) || (em0 && String(x.email || '').toLowerCase() === em0)); audit('removeStaff', { name: nm, invitesFreed: freed }); store.save(); return send(res, 200, { ok: true, invitesFreed: freed }); }
+  if (mm && m === 'POST') { const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود'); const nm = d.staff[h].name; const em0 = String(d.staff[h].email || '').toLowerCase(); d.formerStaff = d.formerStaff || {}; d.formerStaff[h.slice(0, 10)] = { name: nm, email: em0, phone: d.staff[h].phone || null, role: d.staff[h].role, at: now() }; delete d.staff[h]; const freed = network.release((x) => x.staffId === h.slice(0, 10) || (em0 && String(x.email || '').toLowerCase() === em0)); audit('removeStaff', { name: nm, invitesFreed: freed }); store.save(); return send(res, 200, { ok: true, invitesFreed: freed }); }
+
+  mm = p.match(/^\/staff\/([a-f0-9]{10})\/transfer$/);
+  if (mm && m === 'POST') {   // نقل محلات مشرف (ودعواته المعلّقة) إلى مشرف آخر. العمولات المكتسبة تبقى لمن اكتسبها
+    if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
+    const to = String(body.toId || ''); const toEntry = Object.entries(d.staff || {}).find(([h, x]) => h.startsWith(to) && x.role === 'area' && !x.test);
+    if (!/^[a-f0-9]{10}$/.test(to) || !toEntry) return fail(res, 400, 'اختر مشرف مناطق قائماً');
+    if (to === mm[1]) return fail(res, 400, 'هذا هو المشرف نفسه');
+    let shops = 0; let invs = 0;
+    for (const x of Object.values(d.shops || {})) if (x.supervisorId === mm[1]) { x.supervisorId = to; shops++; }
+    for (const i of Object.values(d.invites || {})) if (i.by && i.by.type === 'supervisor' && i.by.id === mm[1]) { i.by = { ...i.by, id: to, name: toEntry[1].name }; invs++; }
+    audit('transferShops', { from: mm[1], to, shops, invites: invs, by: req.admin.name }); store.save();
+    return send(res, 200, { ok: true, shops, invites: invs });
+  }
 
   // ───── غرفة العمليات: طلب واحد بكل تفاصيله ومحلاته، وتسجيل ردودهم بدل الوكيل الآلي
   mm = p.match(/^\/requests\/([^/]+)\/detail$/);
@@ -1903,7 +1920,14 @@ async function admin(req, res, url, body) {
       const t = partners.supervisorTotals(h.slice(0, 10));
       const due = (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === h.slice(0, 10) && e.status === 'accrued' && !collection.isHeld(e)).reduce((a, e) => a + e.share, 0);
       return { id: h.slice(0, 10), name: x.name, phone: x.phone || null, orders: t.orders, total: t.total, paid: t.paid, due };
-    }).sort((a, b) => b.due - a.due || b.total - a.total);
+    });
+    const known = new Set(items.map((x) => x.id));
+    for (const sid of new Set((d.ledger || []).filter((e) => e.kind === 'supervisor' && e.status === 'accrued' && !known.has(e.staffId)).map((e) => e.staffId))) {   // مشرف سُحبت صلاحيته وله مستحقات: لا تضيع
+      const t = partners.supervisorTotals(sid); const f = (d.formerStaff || {})[sid] || {};
+      const due = (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === sid && e.status === 'accrued' && !collection.isHeld(e)).reduce((a, e) => a + e.share, 0);
+      items.push({ id: sid, name: f.name || 'مشرف سابق', phone: f.phone || null, orders: t.orders, total: t.total, paid: t.paid, due, former: true });
+    }
+    items.sort((a, b) => b.due - a.due || b.total - a.total);
     return send(res, 200, { items });
   }
   mm = p.match(/^\/supervisors\/([a-f0-9]{10})\/settle$/);

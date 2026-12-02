@@ -62,3 +62,19 @@ test('سحب الصلاحية أو حذف الحساب يُرجع الدعوة �
   assert.equal(network.release((x) => x.userId === 'u1'), 1);                               // حذف الحساب
   assert.equal(network.release((x) => x.userId === 'u1'), 0);
 });
+
+test('سحب صلاحية مشرف: محلاته تبقى بلا مشرف دون أعطال، ويعود ارتباطها إن رُبط البريد نفسه', () => {
+  const notify = require('../lib/shopnotify'); const areas = require('../lib/areas');
+  const d = store.data(); d.users = {}; d.invites = { s1: mkInv('s1') }; d.staff = {}; d.shops = {}; d.partners = {};
+  d.users.u1 = { id: 'u1', role: 'customer', name: 'مشرف', email: 's@x.com', emailVerified: true, createdAt: Date.now() + 1 };
+  assert.ok(network.linkUser('s1', 'u1', ident).ok);
+  const key = Object.keys(d.staff)[0];
+  d.shops.sh1 = { id: 'sh1', name: 'محل', supervisorId: key.slice(0, 10) };
+  assert.equal(notify.supervisorName(d.shops.sh1), 'مشرف s1');
+  delete d.staff[key]; network.release((x) => x.staffId === key.slice(0, 10));
+  assert.equal(notify.supervisorName(d.shops.sh1), null);                       // لا مشرف الآن ولا عطل
+  assert.doesNotThrow(() => areas.bareDistricts());
+  assert.ok(network.linkUser('s1', 'u1', ident).ok);                            // نفس البريد ← نفس مفتاح الفريق
+  assert.equal(Object.keys(d.staff)[0], key);
+  assert.equal(notify.supervisorName(d.shops.sh1), 'مشرف s1');                  // المحل عاد إلى مشرفه
+});

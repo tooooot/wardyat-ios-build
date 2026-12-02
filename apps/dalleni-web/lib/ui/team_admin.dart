@@ -178,7 +178,41 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
     });
   }
 
+  /// نقل محلات مشرف (ودعواته المعلّقة) إلى مشرف آخر. العمولات المكتسبة تبقى لمن اكتسبها.
+  Future<void> _transfer(Map<String, dynamic> x) async {
+    final others = (items ?? []).where((y) => y['role'] == 'area' && y['id'] != x['id']).toList();
+    if (others.isEmpty) return _msg('لا مشرف مناطق آخر لتنقل إليه. أضف مشرفاً أولاً');
+    final to = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
+          Text('انقل محلات ${x['name']} (${x['shops']}) إلى:', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          for (final y in others)
+            ListTile(key: Key('transfer_to_${y['id']}'), leading: const Icon(Icons.person_outline), title: Text('${y['name']}'), subtitle: Text('${((y['districtNames'] ?? []) as List).join('، ')} · ${y['shops'] ?? 0} محلاً'), onTap: () => Navigator.pop(ctx, y)),
+        ]),
+      ),
+    );
+    if (to == null || !mounted) return;
+    if (!await confirmSheet(context, 'نقل ${x['shops']} محلاً ودعواته المعلّقة من ${x['name']} إلى ${to['name']}؟ عمولاته المكتسبة تبقى له.', yes: 'انقلها')) return;
+    await _run(() async {
+      final j = await Api.post('/api/admin/staff/${x['id']}/transfer', {'toId': to['id']});
+      if (mounted) _msg('نُقل ${j['shops']} محلاً');
+    });
+  }
+
   Future<void> _remove(Map<String, dynamic> x) async {
+    final due = (x['due'] as num?) ?? 0;
+    final shops = (x['shops'] as num?) ?? 0;
+    if (x['role'] == 'area' && (due > 0 || shops > 0)) {
+      final warn = [
+        if (shops > 0) 'له $shops محلاً: تبقى بلا مشرف حتى تنقلها («انقل محلاته») أو تعيد ربطه بالبريد نفسه',
+        if (due > 0) 'له $due ريال مستحقة: تبقى ظاهرة في «حصص المشرفين» لتسدّدها',
+      ].join('. ');
+      if (!await confirmSheet(context, 'سحب صلاحية ${x['name']}؟ $warn.', yes: 'اسحب الصلاحية')) return;
+      await _run(() async => Api.post('/api/admin/staff/${x['id']}/delete', {}));
+      return;
+    }
     if (!await confirmSheet(context, 'سحب صلاحية ${x['name']}؟ يُقطع وصوله فوراً ويبقى حسابه عميلاً، وتعود دعوته قابلة للاستعمال لتجربة جديدة. لحذف حسابه نهائياً: «المسجلون» ثم «احذف الحساب».', yes: 'اسحب الصلاحية')) return;
     await _run(() async => Api.post('/api/admin/staff/${x['id']}/delete', {}));
   }
@@ -213,10 +247,15 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
                       const SizedBox(height: 4),
                       Text(staffRoleName(x['role']?.toString()), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF233D7B))),
                       if (x['role'] == 'area') Text('الأحياء: ${((x['districtNames'] ?? []) as List).join('، ')}', key: Key('areas_${x['id']}'), style: const TextStyle(fontSize: 13)),
+                      if (x['role'] == 'area') Text('محلاته: ${x['shops'] ?? 0} · مستحقاته: ${x['due'] ?? 0} ريال', key: Key('sup_info_${x['id']}'), style: const TextStyle(fontSize: 13, color: Colors.black54)),
                       const SizedBox(height: 8),
                       Row(children: [
                         Expanded(child: FilledButton.icon(key: Key('role_btn_${x['id']}'), onPressed: busy ? null : () => _change(x), icon: const Icon(Icons.swap_horiz), label: const Text('الدور'))),
                         const SizedBox(width: 10),
+                        if (x['role'] == 'area' && ((x['shops'] as num?) ?? 0) > 0) ...[
+                          Expanded(child: OutlinedButton.icon(key: Key('transfer_btn_${x['id']}'), onPressed: busy ? null : () => _transfer(x), icon: const Icon(Icons.drive_file_move_outline), label: const Text('انقل محلاته'))),
+                          const SizedBox(width: 10),
+                        ],
                         Expanded(child: OutlinedButton.icon(key: Key('del_btn_${x['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFC5392B), side: const BorderSide(color: Color(0xFFC5392B), width: 1.5)), onPressed: busy ? null : () => _remove(x), icon: const Icon(Icons.delete_outline), label: const Text('اسحب الصلاحية'))),
                       ]),
                     ]),

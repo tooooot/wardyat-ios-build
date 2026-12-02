@@ -1175,6 +1175,45 @@ void teamTests() {
     await closeApp(t);
   });
 
+  testWidgets('الفريق: مشرف له محلات ومستحقات — يعرضها، وينقل محلاته إلى مشرف آخر، وسحب صلاحيته يحذّر منها', (t) async {
+    await staffApp(t, role: 'owner');
+    var members = [
+      {'id': 'a1b2c3d4e5', 'name': 'منى', 'role': 'area', 'roleName': 'مشرف منطقة', 'email': 'mona@company.com', 'districts': ['d5'], 'districtNames': ['الحمراء'], 'shops': 3, 'due': 8},
+      {'id': 'b2c3d4e5f6', 'name': 'سعد', 'role': 'area', 'roleName': 'مشرف منطقة', 'email': 'saad@company.com', 'districts': ['d1'], 'districtNames': ['الروضة'], 'shops': 0, 'due': 0},
+    ];
+    server.on('GET', '/api/admin/staff', (_) => (200, {'items': members}));
+    server.json('GET', '/api/admin/owner-emails', {'items': ['boss@gmail.com']});
+    server.json('GET', '/api/admin/districts', {'districts': [{'id': 'd1', 'name': 'الروضة'}, {'id': 'd5', 'name': 'الحمراء'}]});
+    server.json('GET', '/api/admin/users-promotable', {'items': []});
+    server.on('POST', '/api/admin/staff/a1b2c3d4e5/transfer', (_) { members[0] = {...members[0], 'shops': 0}; return (200, {'ok': true, 'shops': 3, 'invites': 0}); });
+    server.on('POST', '/api/admin/staff/a1b2c3d4e5/delete', (_) => (200, {'ok': true}));
+    await t.tap(find.byKey(const Key('nav_more')));
+    await settle(t);
+    await openTools(t);
+    await reveal(t, text('الفريق والأدوار'));
+    await tapTool(t, 'الفريق والأدوار');
+    await settle(t, 6);
+    expect(find.text('محلاته: 3 · مستحقاته: 8 ريال'), findsOneWidget);
+    expect(find.byKey(const Key('transfer_btn_a1b2c3d4e5')), findsOneWidget);
+    expect(find.byKey(const Key('transfer_btn_b2c3d4e5f6')), findsNothing, reason: 'بلا محلات لا نقل');
+    await t.ensureVisible(find.byKey(const Key('transfer_btn_a1b2c3d4e5')));
+    await settle(t, 2);
+    await t.tap(find.byKey(const Key('transfer_btn_a1b2c3d4e5')));
+    await settle(t, 3);
+    await t.tap(find.byKey(const Key('transfer_to_b2c3d4e5f6')));
+    await settle(t, 3);
+    (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
+    await settle(t, 6);
+    expect(server.where('POST', '/api/admin/staff/a1b2c3d4e5/transfer').single.$3, {'toId': 'b2c3d4e5f6'});
+    // سحب صلاحية من له مستحقات: التحذير يذكرها
+    await t.ensureVisible(find.byKey(const Key('del_btn_a1b2c3d4e5')));
+    await settle(t, 2);
+    await t.tap(find.byKey(const Key('del_btn_a1b2c3d4e5')));
+    await settle(t, 3);
+    expect(find.textContaining('له 8 ريال مستحقة'), findsOneWidget);
+    await closeApp(t);
+  });
+
   testWidgets('العملاء حسب المنطقة: تجميع بالأحياء وتصفية بحي، وتبويب العملاء لخدمة العملاء ومشرف المناطق', (t) async {
     for (final (role, labels) in [('area', ['اليوم', 'الطلبات', 'الأشخاص'])]) {
       await staffApp(t, role: role);

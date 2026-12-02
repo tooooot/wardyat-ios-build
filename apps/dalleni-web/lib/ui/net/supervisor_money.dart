@@ -70,7 +70,7 @@ class _SupervisorSharesState extends State<SupervisorShares> {
         InfoRow(
           key: Key('sup_money_${s['id']}'),
           icon: Icons.badge_outlined,
-          title: '${s['name']} · له ${s['due']} ريال',
+          title: '${s['name']}${s['former'] == true ? ' (سُحبت صلاحيته)' : ''} · له ${s['due']} ريال',
           sub: 'حُوّل له ${s['paid']} · ${s['orders']} طلباً',
           trailing: (s['due'] as num) > 0 ? FilledButton(key: Key('sup_pay_${s['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(96, 44)), onPressed: () => _paid(s), child: const Text('حوّلتُ له')) : null,
         ),
