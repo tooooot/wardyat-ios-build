@@ -56,7 +56,7 @@ function linkPage(r, token) {
   if (r.error) return plain('رابط معلم', `<h1>تعذّر فتح الرابط</h1><p>${esc(r.error)}</p>`);
   const { inv } = r;
   const what = { supervisor: 'مشرف منطقة', shop: 'محل', worker: 'فني', est: 'مؤسسة' }[inv.type];
-  const play = 'https://play.google.com/store/apps/details?id=net.wardyat.dalleni';
+  const play = `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_l_' + token)}`;   // رمز الدعوة يسافر مع التثبيت (Install Referrer)
   const apple = 'https://apps.apple.com/sa/app/id6822828381';
   return plain('رابط معلم', `<h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
 <a class="btn" id="open" href="dalleni://l/${token}">فتح في تطبيق معلم</a>
@@ -64,6 +64,12 @@ function linkPage(r, token) {
 <a class="btn" href="${apple}" style="background:#000;color:#fff">App Store (آيفون)</a>
 <a class="btn" href="${play}" style="background:#233d7b;color:#fff">Google Play (أندرويد)</a>
 <p class="muted">الرابط خاص بك، لا تشاركه.</p>
+<p class="muted" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) 30 دقيقة فقط، ثم تُمحى.</p>
+<script>(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);if(!ios&&!and)return;
+function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
+fetch('/api/link/hint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',fp:fp})}).catch(function(){});}
+var m=(ua.match(/Android [\\d.]+; ([^;)]+)/)||[])[1]||'',o=((ua.match(/(?:OS|Android) (\\d+)/)||[])[1])||'';
+if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platformVersion']).then(function(v){send(v.model||m,String(v.platformVersion||o).split('.')[0])},function(){send(m,o)})}else send(m,o);})();</script>
 <script>if(/Android/i.test(navigator.userAgent))document.getElementById('open').href='intent://moallem.wardyat.net/l/${token}#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(play)};end';</script>`);
 }
 
@@ -160,7 +166,7 @@ function web(req, res, p, { html }) {
   let m;
   if (p === '/team') { html(res, 200, teamPage()); return true; }
   if ((m = p.match(/^\/l\/([a-f0-9]{32})$/))) {
-    const r = network.open(m[1], req.headers['user-agent'] || '', String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim());
+    const r = network.open(m[1], req.headers['user-agent'] || '');
     html(res, r.error ? 404 : 200, linkPage(r, m[1])); return true;
   }
   if ((m = p.match(/^\/e\/([a-f0-9]{32})$/))) { const e = network.estByToken(m[1]); html(res, e ? 200 : 404, e ? estPage(e) : plain('معلم', '<h1>الرابط غير صالح</h1>')); return true; }
@@ -173,6 +179,10 @@ const hits = {};
 async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
   let x;
   if ((x = p.match(/^\/api\/link\/setup\/([a-f0-9]{32})$/)) && m === 'POST') { const r = network.setup(x[1], body, normPhone); if (r.error) fail(res, 400, r.error); else send(res, 200, r); return true; }
+  if (p === '/api/link/hint' && m === 'POST') {   // من صفحة الدعوة: مواصفات الجهاز العامة 30 دقيقة في الذاكرة
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const r = network.hint(body.token, body.fp, ip); if (r.error) fail(res, r.error === 'محاولات كثيرة' ? 429 : 404, r.error); else send(res, 200, r); return true;
+  }
   if (p === '/api/linklog/client' && m === 'POST') {
     const inv = network.byToken(String(body.token || ''));
     if (inv && (hits[inv.id] = (hits[inv.id] || 0) + 1) <= 5) network.log('client', inv, { message: String(body.message || ''), ua: req.headers['user-agent'], step: 'page' });

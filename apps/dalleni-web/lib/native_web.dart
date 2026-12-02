@@ -173,3 +173,34 @@ void nativeSetBadge(int n) {
     n > 0 ? nav.callMethod<JSAny?>('setAppBadge'.toJS, n.toJS) : nav.callMethod<JSAny?>('clearAppBadge'.toJS);
   } catch (_) {}
 }
+
+Future<String> nativeInstallReferrer() async {
+  try {
+    await _ensureBridge();
+    final r = _n?.callMethodVarArgs<JSAny?>('installReferrer'.toJS, []);
+    if (r == null) return '';
+    final o = await (r as JSPromise<JSAny?>).toDart;
+    return o.isA<JSString>() ? (o as JSString).toDart : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+Future<Map<String, String>> nativeDeviceFp() async {
+  try {
+    await _ensureBridge();
+    final r = _n?.callMethodVarArgs<JSAny?>('deviceFp'.toJS, []);
+    if (r == null) return {};
+    final o = await (r as JSPromise<JSAny?>).toDart;
+    if (o == null) return {};
+    final ob = o as JSObject;
+    final out = <String, String>{};
+    for (final k in ['plat', 'model', 'os', 'scr', 'lang', 'tz']) {
+      final v = ob[k];
+      if (v.isA<JSString>()) out[k] = (v as JSString).toDart;
+    }
+    return out;
+  } catch (_) {
+    return {};
+  }
+}

@@ -26,6 +26,10 @@ class Native {
   static Future<Map<String, String>?> Function() appInfoFn = n.nativeAppInfo;
   /// يرفق ملفاً من التطبيق في واتساب. false = غير متاح
   static Future<bool> Function(String asset, String text, String phone) shareFileFn = n.nativeShareFile;
+  /// مرجع تثبيت Play (أندرويد): النص الخام، فيه moallem_l_<رمز الدعوة> إن جاء من رابط دعوة
+  static Future<String> Function() installReferrerFn = n.nativeInstallReferrer;
+  /// مواصفات الجهاز العامة للربط المؤجّل (بلا عنوان شبكة)
+  static Future<Map<String, String>> Function() deviceFpFn = n.nativeDeviceFp;
   /// دخول Google الأصلي (أندرويد): null = غير متاح، {'cancelled':'1'} = ألغى، وإلا {id_token}
   static Future<Map<String, String>?> Function(String clientId, String nonce) googleFn = n.nativeGoogleSignIn;
   /// هل تتوفر نافذة دخول داخل التطبيق (iOS)

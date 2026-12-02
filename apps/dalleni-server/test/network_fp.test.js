@@ -3,48 +3,46 @@ const assert = require('node:assert');
 const os = require('os'); const path = require('path'); const fs = require('fs');
 process.env.DB_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fp-')), 'db.json');
 process.env.ADMIN_KEY = 'k';
-const store = require('../lib/store'); const network = require('../lib/network');
+const store = require('../lib/store'); const network = require('../lib/network'); const netpages = require('../lib/netpages');
 
-const WV = 'Mozilla/5.0 (Linux; Android 14; SM-S928B Build/UP1A.231005.007; wv) AppleWebKit/537.36 Version/4.0 Chrome/120.0 Mobile Safari/537.36';
-const WV2 = 'Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A; wv) AppleWebKit/537.36 Version/4.0 Chrome/120.0 Mobile Safari/537.36';
-const CH = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36';
 const mkInv = (id) => ({ id, token: id.padEnd(32, 'a'), type: 'supervisor', name: 'مشرف ' + id, phone: '9665500' + id.length + '000', by: { type: 'owner', id: 'owner', name: 'إدارة معلم' }, createdAt: Date.now(), sentAt: Date.now(), expiresAt: Date.now() + 1e9 });
-const user = (id, email) => { const u = { id, role: 'customer', name: id, email, emailVerified: true, createdAt: Date.now() + 5 }; store.data().users[id] = u; return u; };
-const claims = (u) => ({ email: u.email, email_verified: true });
+const FP = { plat: 'android', model: 'SM-S928B', os: '14', scr: '412x915@2.6', lang: 'ar-SA', tz: 'Asia/Riyadh' };
 const ident = () => null;
 
-test('بصمة الجهاز: تطابق كامل ووحيد يربط تلقائياً مشرفاً بلا رابط', () => {
+test('ربط مؤجّل: الصفحة تترك بصمة، والتطبيق يطابقها ويؤكد، والرمز يُسلَّم مرة واحدة', () => {
   const d = store.data(); d.users = {}; d.invites = { a1: mkInv('a1') }; d.staff = {};
-  network.open(d.invites.a1.token, WV, '5.5.5.5');                    // ضغط الرابط من متصفح واتساب
-  const u = user('u1', 'cand@example.com');
-  network.noteLogin(u, '5.5.5.5', WV);                                  // فتح التطبيق على الجهاز نفسه
-  assert.equal(network.fpMatch(u, d.invites.a1), 'strong');
-  const inv = network.autoBind(u, claims(u), { identityFor: ident, ua: WV });
-  assert.ok(inv && inv.doneAt && inv.userId === 'u1' && inv.autoLinked.how === 'device');
-  assert.ok(Object.values(d.staff).some((s) => s.email === 'cand@example.com' && s.role === 'area'));
+  assert.ok(network.hint(d.invites.a1.token, FP, '1.1.1.1').ok);
+  const m = network.match({ ...FP, model: 'sm-s928b' }, '2.2.2.2');
+  assert.equal(m.matches.length, 1); assert.equal(m.matches[0].name, 'مشرف a1'); assert.ok(!('token' in m.matches[0]));   // الاسم فقط، لا الرمز
+  const c = network.claim(m.matches[0].mid, '2.2.2.2'); assert.equal(c.token, d.invites.a1.token);
+  assert.equal(network.claim(m.matches[0].mid, '2.2.2.2').error, 'انتهت المطابقة');                                          // مرة واحدة
 });
 
-test('لا ربط تلقائي: شبكة مطابقة بلا جهاز، أو كروم مخفي الطراز، أو دعوتان مطابقتان', () => {
+test('بصمة كروم المخفية (الطراز K والإصدار 10) لا تُفشل المطابقة، وجهاز آخر لا يطابق', () => {
   const d = store.data(); d.users = {}; d.invites = { b1: mkInv('b1') }; d.staff = {};
-  network.open(d.invites.b1.token, WV, '6.6.6.6');
-  const other = user('u2', 'other@example.com'); network.noteLogin(other, '6.6.6.6', WV2);   // جهاز آخر على الشبكة نفسها
-  assert.equal(network.fpMatch(other, d.invites.b1), 'weak'); assert.equal(network.autoBind(other, claims(other), { identityFor: ident }), null);
-  const chrome = user('u3', 'c@example.com'); network.noteLogin(chrome, '6.6.6.6', CH);
-  network.open(d.invites.b1.token, CH, '7.7.7.7'); const c2 = user('u4', 'c2@example.com'); network.noteLogin(c2, '7.7.7.7', CH);
-  assert.notEqual(network.fpMatch(c2, d.invites.b1), 'strong');                                  // الطراز مخفي: ضعيف فقط
-  d.invites.b2 = mkInv('b2'); network.open(d.invites.b2.token, WV, '6.6.6.6');
-  const both = user('u5', 'd@example.com'); network.noteLogin(both, '6.6.6.6', WV);
-  assert.equal(network.autoBind(both, claims(both), { identityFor: ident }), null);              // دعوتان تطابقانه: لا تخمين
+  assert.ok(network.hint(d.invites.b1.token, { ...FP, model: 'K', os: '10' }, '3.3.3.3').ok);
+  assert.equal(network.match(FP, '4.4.4.4').matches.length, 1);
+  assert.equal(network.match({ ...FP, scr: '360x800@3' }, '4.4.4.4').matches.length, 0);          // شاشة أخرى
+  assert.equal(network.match({ ...FP, tz: 'Europe/London' }, '4.4.4.4').matches.length, 0);
+  assert.equal(network.match({ ...FP, plat: '' }, '4.4.4.4').matches.length, 0);
 });
 
-test('المرشحون للمدير يُرتَّبون بالتطابق، والربط اليدوي يعمل', () => {
-  const d = store.data(); d.users = {}; d.invites = { c1: mkInv('c1') }; d.staff = {};
-  network.open(d.invites.c1.token, WV, '8.8.8.8');
-  const weak = user('w1', 'w@example.com'); network.noteLogin(weak, '8.8.8.8', WV2);
-  const none = user('n1', 'n@example.com');
-  const list = network.followList({ type: 'owner', id: 'owner', name: 'إدارة معلم' }).items.find((x) => x.id === 'c1');
-  assert.deepEqual(list.candidates.map((c) => c.match), ['weak', 'none']);
-  assert.equal(network.linkUser('c1', 'nope', ident).error != null, true);
-  const r = network.linkUser('c1', 'w1', ident); assert.ok(r.ok && r.inv.autoLinked.how === 'owner');
-  assert.equal(network.followList({ type: 'supervisor', id: 'x', name: 'م' }).items.every((x) => x.candidates.length === 0), true);
+test('دعوة مربوطة أو منتهية لا تُترك لها بصمة، وسقف المحاولات', () => {
+  const d = store.data(); d.users = {}; d.invites = { c1: mkInv('c1'), c2: { ...mkInv('c2'), boundAt: Date.now() } }; d.staff = {};
+  assert.ok(network.hint(d.invites.c2.token, FP, '5.5.5.5').error);
+  assert.ok(network.hint('0'.repeat(32), FP, '5.5.5.5').error);
+  let blocked = 0; for (let i = 0; i < 40; i++) if (network.hint(d.invites.c1.token, FP, '6.6.6.6').error === 'محاولات كثيرة') blocked++;
+  assert.ok(blocked > 0);
+});
+
+test('المدير: مرشحون جدد ويربط يدوياً، والمشرف لا يرى المرشحين', () => {
+  const d = store.data(); d.users = {}; d.invites = { e1: mkInv('e1') }; d.staff = {};
+  d.users.u1 = { id: 'u1', role: 'customer', name: 'قديم', email: 'a@x.com', emailVerified: true, createdAt: Date.now() + 1 };
+  d.users.u2 = { id: 'u2', role: 'customer', name: 'جديد', email: 'b@x.com', emailVerified: true, createdAt: Date.now() + 9 };
+  const row = network.followList({ type: 'owner', id: 'owner', name: 'إدارة معلم' }).items.find((x) => x.id === 'e1');
+  assert.deepEqual(row.candidates.map((c) => c.id), ['u2', 'u1']);
+  assert.ok(network.linkUser('e1', 'nope', ident).error);
+  const r = network.linkUser('e1', 'u2', ident); assert.ok(r.ok && r.inv.userId === 'u2' && r.inv.doneAt);
+  assert.ok(Object.values(d.staff).some((s) => s.email === 'b@x.com' && s.role === 'area'));
+  assert.ok(network.followList({ type: 'supervisor', id: 'x', name: 'م' }).items.every((x) => x.candidates.length === 0));
 });

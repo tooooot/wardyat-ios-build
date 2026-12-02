@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../main.dart' show session;
+import '../native.dart';
 import 'login.dart';
 import 'net/setup.dart';
 
@@ -30,7 +31,65 @@ class LinkBinder {
     if (v != null) { try { await p?.setString(_key, v); } catch (_) {} }
     v ??= p?.getString(_key);
     _pending = valid(v) ? v : null;
+    // مرجع تثبيت Play: رابط الدعوة يحمل رمزها مع التثبيت، فيُربط الحساب بيقين بلا سؤال (مرة واحدة بعد التثبيت)
+    if (_pending == null && p != null && p.getString(_refDone) == null) {
+      try {
+        final ref = await Native.installReferrerFn();
+        await p.setString(_refDone, '1');
+        final m = RegExp(r'moallem_l_([a-f0-9]{32})').firstMatch(Uri.decodeComponent(ref));
+        if (m != null) {
+          _pending = '/l/${m.group(1)}';
+          try { await p.setString(_key, _pending!); } catch (_) {}
+        }
+      } catch (_) {}
+    }
     invited = _pending != null && !_shopQr;
+  }
+
+  static const _refDone = 'ref_done';
+  static const _dlSkip = 'dl_skip';
+  static bool _deferredAsked = false;
+  /// للاختبارات
+  static void resetDeferred() => _deferredAsked = false;
+
+  /// ربط مؤجّل: هل زار هذا الجهاز صفحة دعوة قبل دقائق؟ يسأل «هل أنت فلان؟» ولا يربط إلا بتأكيد (على طريقة ثبات).
+  /// يعيد true إن بدأ ربطاً (بعدها يتولاه flush)
+  static Future<bool> deferred(GlobalKey<NavigatorState> nav) async {
+    if (_deferredAsked || !session.loggedIn || session.isStaff || session.user?['role'] != 'customer') return false;
+    _deferredAsked = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final skip = int.tryParse(p.getString(_dlSkip) ?? '') ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch - skip < 30 * 60e3) return false;
+      final fp = await Native.deviceFpFn();
+      if (fp['plat'] == null) return false;
+      final r = await Api.post('/api/link/match', {'fp': fp});
+      final ms = (r['matches'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final ctx = nav.currentContext;
+      if (ms.isEmpty || ctx == null || !ctx.mounted) return false;
+      final pick = await showDialog<Map<String, dynamic>?>(
+        context: ctx,
+        barrierDismissible: false,
+        builder: (c) => AlertDialog(
+          title: Text(ms.length > 1 ? 'من أنت؟' : 'هل أنت ${ms.first['name']}؟'),
+          content: const Text('وجدنا دعوة أُرسلت إلى جوالك قبل قليل.'),
+          actions: [
+            for (final m in ms) FilledButton(key: Key('dl_yes_${m['mid']}'), onPressed: () => Navigator.pop(c, m), child: Text(ms.length > 1 ? '${m['name']}' : 'نعم، أنا ${m['name']}')),
+            TextButton(key: const Key('dl_no'), onPressed: () => Navigator.pop(c), child: const Text('لست أنا')),
+          ],
+        ),
+      );
+      if (pick == null) { await p.setString(_dlSkip, '${DateTime.now().millisecondsSinceEpoch}'); return false; }
+      final c = await Api.post('/api/link/claim', {'mid': pick['mid']});
+      final tok = '${c['token']}';
+      if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(tok)) return false;
+      _pending = '/l/$tok';
+      invited = true;
+      try { await p.setString(_key, _pending!); } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<void> _clear() async {
@@ -64,10 +123,9 @@ class LinkBinder {
   static Timer? _timer;
   static void start(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) {
     _timer?.cancel();
-    if (!has) return;
     var n = 0;
     _timer = Timer.periodic(const Duration(milliseconds: 400), (t) {
-      if (!has || ++n > 150) {
+      if (++n > 150) {
         t.cancel();
       } else if (!session.loading && !session.offline && nav.currentState != null) {
         t.cancel();
@@ -78,7 +136,11 @@ class LinkBinder {
 
   /// يُستدعى عند كل تغيّر في الجلسة: غير مسجّل ← شاشة الدخول مرة واحدة؛ مسجّل ← الربط
   static Future<void> tick(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) async {
-    if (!has || session.loading || session.offline) return;
+    if (session.loading || session.offline) return;
+    if (!has) {
+      if (await deferred(nav)) await tick(nav, msg);
+      return;
+    }
     if (!session.loggedIn) {
       if (_shopQr) return;
       final n = nav.currentState;

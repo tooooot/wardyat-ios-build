@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/link_bind.dart';
 import 'package:fanni/api.dart';
 import 'package:fanni/main.dart';
+import 'package:fanni/native.dart';
+import 'package:flutter/material.dart';
 import 'helpers.dart';
 
 void main() {
@@ -55,5 +57,54 @@ void main() {
     expect(LinkBinder.has, false);
     session.user = null;
     Api.token = null;
+  });
+
+  testWidgets('مرجع تثبيت Play يحمل رمز الدعوة: يُحفظ رابطاً معلّقاً مرة واحدة بلا سؤال', (t) async {
+    await setupApp(t);
+    var calls = 0;
+    Native.installReferrerFn = () async { calls++; return 'moallem_l_$tok'; };
+    await LinkBinder.init(null);
+    expect(LinkBinder.has, true);
+    expect(LinkBinder.invited, true);
+    await LinkBinder.init(null);   // قُرئ مرة واحدة فقط
+    expect(calls, 1);
+    Native.installReferrerFn = () async => '';
+  });
+
+  testWidgets('مرجع تثبيت بلا دعوة أو برمز تالف لا يعلّق شيئاً', (t) async {
+    await setupApp(t);
+    Native.installReferrerFn = () async => 'utm_source=google-play&utm_medium=organic';
+    await LinkBinder.init(null);
+    expect(LinkBinder.has, false);
+    Native.installReferrerFn = () async => '';
+  });
+
+  testWidgets('ربط مؤجّل: سؤال «هل أنت فلان؟» ثم تأكيد يستلم الرمز ويعلّقه للربط، و«لست أنا» لا يربط', (t) async {
+    await setupApp(t, user: me());
+    LinkBinder.resetDeferred();
+    Native.deviceFpFn = () async => {'plat': 'android', 'model': 'SM-S928B', 'os': '14', 'scr': '412x915@2.6', 'lang': 'ar-SA', 'tz': 'Asia/Riyadh'};
+    server.json('POST', '/api/link/match', {'matches': [{'mid': 'm1', 'name': 'رقمي Stc', 'type': 'supervisor'}]});
+    server.json('POST', '/api/link/claim', {'token': tok});
+    final key = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: key, home: const Scaffold(body: SizedBox())));
+    final f = LinkBinder.deferred(key);
+    await t.pumpAndSettle();
+    expect(find.text('هل أنت رقمي Stc؟'), findsOneWidget);
+    expect(server.where('POST', '/api/link/claim'), isEmpty, reason: 'لا رمز قبل التأكيد');
+    await t.tap(find.byKey(const Key('dl_yes_m1')));
+    await t.pumpAndSettle();
+    expect(await f, true);
+    expect(server.where('POST', '/api/link/match').single.$3['fp']['model'], 'SM-S928B');
+    expect(server.where('POST', '/api/link/claim').single.$3, {'mid': 'm1'});
+    expect(LinkBinder.has, true);
+    // «لست أنا»
+    await LinkBinder.init(null);
+    LinkBinder.resetDeferred();
+    final g = LinkBinder.deferred(key);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('dl_no')));
+    await t.pumpAndSettle();
+    expect(await g, false);
+    Native.deviceFpFn = () async => {};
   });
 }

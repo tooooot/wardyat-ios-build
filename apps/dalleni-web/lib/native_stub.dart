@@ -15,3 +15,5 @@ Future<bool?> nativeWebAuth(String url) async => null;
 
 /// رقم الأيقونة (في المتصفح/التطبيق المثبّت فقط)
 void nativeSetBadge(int n) {}
+Future<String> nativeInstallReferrer() async => '';
+Future<Map<String, String>> nativeDeviceFp() async => {};
