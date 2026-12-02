@@ -64,7 +64,7 @@ class _RolePeopleState extends State<RolePeople> {
         if (tools.isNotEmpty) Wrap(spacing: 8, runSpacing: 6, children: tools),
         if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا أحد بعد'))),
         for (final i in items)
-          PersonCard(key: ValueKey('${i['id']}:${i['state']}:${i['stage']}'), role: widget.role, i: i, reasons: (d['reasons'] as List? ?? const []).cast<String>(), owner: widget.owner, onChanged: load),
+          PersonActionCard(key: ValueKey('${i['id']}:${i['state']}:${i['stage']}'), role: widget.role, i: i, reasons: (d['reasons'] as List? ?? const []).cast<String>(), owner: widget.owner, onChanged: load),
       ]),
     );
   }

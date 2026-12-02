@@ -32,18 +32,18 @@ class JourneyBar extends StatelessWidget {
   }
 }
 
-class PersonCard extends StatefulWidget {
-  const PersonCard({super.key, required this.role, required this.i, required this.reasons, required this.owner, required this.onChanged});
+class PersonActionCard extends StatefulWidget {
+  const PersonActionCard({super.key, required this.role, required this.i, required this.reasons, required this.owner, required this.onChanged});
   final String role;
   final Map<String, dynamic> i;
   final List<String> reasons;
   final bool owner;
   final Future<void> Function() onChanged;
   @override
-  State<PersonCard> createState() => _PersonCardState();
+  State<PersonActionCard> createState() => _PersonActionCardState();
 }
 
-class _PersonCardState extends State<PersonCard> {
+class _PersonActionCardState extends State<PersonActionCard> {
   bool open = false, busy = false;
   /// مصير محلات المشرف عند إزالته: auto | none | delete | معرّف مشرف آخر
   String transfer = 'auto';
