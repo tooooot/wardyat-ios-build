@@ -34,10 +34,10 @@ class DepthObserver extends NavigatorObserver {
 }
 
 Widget? _nav() {
-  final ctx = navKey.currentContext;
-  if (ctx == null || session.user == null) return null;
-  void home() => Navigator.of(ctx).popUntil((x) => x.isFirst);
-  if (session.staffMode && session.isStaff) return buildStaffNav(ctx);
+  final nav = navKey.currentState;
+  if (nav == null || session.user == null) return null;
+  void home() => nav.popUntil((x) => x.isFirst);
+  if (session.staffMode && session.isStaff) return buildStaffNav(navKey.currentContext!, global: true);
   if (session.workerMode) return WorkerNavBar(index: workerTab.value, onTap: (v) { workerTab.value = v; home(); });
   return CustomerNavBar(index: customerTab.value, onTap: (v) { customerTab.value = v; home(); });
 }

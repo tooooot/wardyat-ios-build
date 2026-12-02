@@ -193,13 +193,13 @@ void staffGo(BuildContext context, String go) {
 Widget? staffNavBar(BuildContext context) => GlobalFooter.active ? null : buildStaffNav(context);
 
 /// يبني شريط الإدارة نفسه (الشريط العام في الأسفل يستعمله حين تُفتح صفحة فوق اللوحة)
-Widget? buildStaffNav(BuildContext context) {
-  if (!session.staffMode || !session.isStaff || HubScope.of(context)) return null;
+Widget? buildStaffNav(BuildContext context, {bool global = false}) {
+  if (!session.staffMode || !session.isStaff || (!global && HubScope.of(context))) return null;
   final tabs = _tabsByRole[canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}')] ?? const ['alerts'];
   return NavigationBar(
     selectedIndex: staffTab.value.clamp(0, tabs.length),
     onDestinationSelected: (i) {
-      Navigator.of(context).popUntil((x) => x.isFirst);
+      (global ? navKey.currentState! : Navigator.of(context)).popUntil((x) => x.isFirst);
       staffTab.value = i;
     },
     destinations: [
