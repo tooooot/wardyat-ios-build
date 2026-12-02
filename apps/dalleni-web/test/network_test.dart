@@ -487,13 +487,13 @@ void main() {
     expect(sent, contains('/l/abc'));
     expect(shared, isEmpty);
     await t.pumpAndSettle();
-    await (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
+    (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
     await t.pump();
     expect(shared, ['v/guide-sup.mp4|966555000111']);
     // دعوة ثانية لنفس الرقم ثم الضغط: يسأل قبل التكرار، و«لا» لا يرسل
     await sendInvite(ctx, wa('966555000111'), native: true);
     await t.pumpAndSettle();
-    await (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
+    (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
     await t.pumpAndSettle();
     expect(find.byKey(const Key('video_again_no')), findsOneWidget);
     await t.tap(find.byKey(const Key('video_again_no')));
@@ -503,7 +503,7 @@ void main() {
     await sendInvite(ctx, wa('966555000222'), native: true);
     await t.pumpAndSettle();
     expect(find.byKey(const Key('invite_video_bar')), findsOneWidget);
-    await (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
+    (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
     await t.pump();
     expect(shared, ['v/guide-sup.mp4|966555000111', 'v/guide-sup.mp4|966555000222']);
   });
