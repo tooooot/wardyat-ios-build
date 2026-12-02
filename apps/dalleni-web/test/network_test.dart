@@ -471,4 +471,24 @@ void main() {
     expect(sent, contains('guide-sup.mp4'));                                      // المقطع رابطاً في الرسالة الجاهزة
     expect(sent, contains('/l/abc'));
   });
+
+  testWidgets('الدعوة داخل التطبيق: المحادثة بنص بلا رابط المقطع، وزر ثانٍ يرسل المقطع ملفاً', (t) async {
+    await setupApp(t, user: me());
+    final text = 'السلام عليكم\nمقطع قصير:\nhttps://moallem.wardyat.net/v/guide-sup.mp4\n\nرابطك:\nhttps://moallem.wardyat.net/l/abc';
+    final wa = 'https://wa.me/966555000111?text=${Uri.encodeComponent(text)}';
+    final shared = <String>[];
+    Native.shareFileFn = (a, txt, p) async { shared.add('$a|$p'); return true; };
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) { ctx = c; return const SizedBox(); }))));
+    await sendInvite(ctx, wa, native: true);
+    await t.pump();
+    expect(shared, isEmpty);
+    final sent = Uri.parse(launched.single).queryParameters['text']!;
+    expect(sent, isNot(contains('guide-sup.mp4')));
+    expect(sent, contains('/l/abc'));
+    expect(find.byKey(const Key('invite_video_bar')), findsOneWidget);
+    await t.tap(find.text('أرسل الفيديو'));
+    await t.pump();
+    expect(shared, ['v/guide-sup.mp4|966555000111']);
+  });
 }

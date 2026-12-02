@@ -1,5 +1,6 @@
 // إرسال الدعوة: على أندرويد يُرفق المقطع ملفاً من داخل التطبيق (بلا تحميل من الخادم)، وإلا يفتح واتساب بالرسالة ورابط المقطع.
 import 'package:flutter/material.dart';
+import '../native.dart';
 import 'ext.dart';
 import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart' show inCapacitor;
 
@@ -17,15 +18,36 @@ import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart' show inCapaci
 /// الدعوة تُفتح مباشرة في محادثة صاحب الرقم والرسالة جاهزة (ورابط المقطع داخل النص).
 /// كان المقطع يُرفق ملفاً، لكن واتساب حينها يتجاهل الرقم والنص فيضطر المدير للبحث عن الاسم.
 /// داخل التطبيق نستعمل رابط واتساب المباشر (whatsapp://) فلا يمرّ بالمتصفح، وإن لم يوجد نرجع إلى wa.me.
-Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'تعذّر فتح واتساب على جوالك'}) async {
-  final app = whatsappAppUrl(waUrl);
-  if (app != null && inCapacitor) {
+Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'تعذّر فتح واتساب على جوالك', bool? native}) async {
+  final inApp = native ?? inCapacitor;
+  // داخل التطبيق: الدعوة تُفتح في محادثة الرقم بنصها، والمقطع يُرسل بزر ثانٍ ملفاً (واتساب لا يجمع الأمرين)
+  final v = inApp ? inviteVideo(waUrl) : null;
+  final url = v == null ? waUrl : 'https://wa.me/${v.phone}?text=${Uri.encodeComponent(v.text)}';
+  final app = whatsappAppUrl(url);
+  var opened = false;
+  if (app != null && inApp) {
     try {
       await openExternal(app);
-      return;
+      opened = true;
     } catch (_) {}
   }
-  if (context.mounted) await safeOpen(context, waUrl, error: error);
+  if (!opened && context.mounted) await safeOpen(context, url, error: error);
+  if (v != null && context.mounted) {
+    final m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(
+      key: const Key('invite_video_bar'),
+      duration: const Duration(seconds: 90),
+      content: const Text('أرسلت الرسالة؟ أرسل المقطع التعريفي أيضاً'),
+      action: SnackBarAction(
+        label: 'أرسل الفيديو',
+        onPressed: () async {
+          final ok = await Native.shareFileFn(v.asset, '', v.phone);
+          if (!ok && context.mounted) await safeOpen(context, waUrl, error: error);
+        },
+      ),
+    ));
+  }
 }
 
 /// wa.me/<رقم>?text=... ← whatsapp://send?phone=<رقم>&text=... (null إن لم يكن رابط wa.me برقم)
