@@ -59,6 +59,11 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const network = require('./network');
     const late = network.supervisorSteps().filter((x) => x.late && !(x.inv.follow && x.inv.follow.next > Date.now()));
     card('sup_stalled', 'hourglass_bottom', 'مشرفون توقفوا قبل الارتباط', late.length, 'follow', 'warn', late.map((x) => x.inv.name));
+    // مشرفون أُرسلت لهم الدعوة ولم يتأخروا بعد: طريق سهل لمتابعة رحلتهم (المرحلة في سطر البطاقة)
+    const lateIds = new Set(late.map((x) => x.inv.id));
+    const going = network.supervisorSteps().filter((x) => !x.linked && (x.inv.sentAt || x.inv.openedAt || x.inv.boundAt) && !lateIds.has(x.inv.id));
+    const stg = (v) => (v.boundAt ? 'سجّل ويكمل مهامه' : v.openedAt ? 'فتح الرابط' : 'أُرسلت له الدعوة');
+    card('sup_going', 'directions_walk', 'مشرفون في الطريق', going.length, 'follow', 'info', going.map((x) => `${x.inv.name} · ${stg(x.inv)}`));
     // أحياء فيها محلات مرتبطة ولا مشرف لها
     const bare = require('./areas').bareDistricts();
     card('nosup', 'how_to_reg', 'أحياء فيها محلات بلا مشرف', bare.length, 'areas', 'info', bare.map((x) => x.name));

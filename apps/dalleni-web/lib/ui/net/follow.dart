@@ -27,7 +27,9 @@ Widget _journeyBar(String stage) {
 }
 
 class FollowScreen extends StatefulWidget {
-  const FollowScreen({super.key});
+  /// دعوة تُعرض أولاً بإطار وتنبيه (بعد إرسالها للتو)
+  final String? focusId;
+  const FollowScreen({super.key, this.focusId});
   @override
   State<FollowScreen> createState() => _FollowState();
 }
@@ -138,6 +140,9 @@ class _FollowState extends State<FollowScreen> {
   Widget build(BuildContext context) {
     final items = data == null ? <Map<String, dynamic>>[] : maps(data!['items']);
     final shown = items.where((i) => stage == null || i['stage'] == stage).toList();
+    final fid = widget.focusId;
+    if (fid != null) shown.sort((a, b) => ('${b['id']}' == fid ? 1 : 0) - ('${a['id']}' == fid ? 1 : 0));
+    final focused = fid == null ? null : items.where((i) => '${i['id']}' == fid).firstOrNull;
     return Scaffold(
       appBar: AppBar(title: const Text('أُرسلت ولم ترتبط')),
       body: data == null
@@ -149,6 +154,14 @@ class _FollowState extends State<FollowScreen> {
                   for (final s in _stages)
                     ChoiceChip(key: Key('fw_${s.$1}'), showCheckmark: false, label: Text('${s.$2} ${items.where((i) => i['stage'] == s.$1).length}'), selected: stage == s.$1, onSelected: (v) => setState(() => stage = v ? s.$1 : null)),
                 ]),
+                if (focused != null)
+                  Container(
+                    key: const Key('fw_focus'),
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(12)),
+                    child: Text('أُرسلت الدعوة إلى ${focused['name']}. تابع رحلته هنا: حين يفتح الرابط ثم يسجّل ثم يبدأ بدعوة الفنيين يتحرك الشريط وحده. لا شيء مطلوب منك الآن إلا أن يتأخر.', style: const TextStyle(height: 1.5)),
+                  ),
                 if (shown.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا دعوات معلّقة ✓'))),
                 for (final i in shown) _card(i),
               ]),
