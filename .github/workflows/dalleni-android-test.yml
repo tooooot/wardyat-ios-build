@@ -30,7 +30,7 @@ jobs:
           import json
           p = 'capacitor.config.json'
           j = json.load(open(p))
-          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']   # غيره (Google وApple وواتساب) يُفتح في متصفح الجوال لا داخل الواجهة}
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
           json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
           print(json.dumps(j['server']))
           PY
