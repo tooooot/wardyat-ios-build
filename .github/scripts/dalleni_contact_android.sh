@@ -16,12 +16,12 @@ PID=$(adb shell pidof $P | tr -d '\r')
 SOCK=$(adb shell cat /proc/net/unix | tr -d '\r' | grep -o "webview_devtools_remote_$PID" | head -1)
 echo "CP: pid=$PID sock=$SOCK"
 adb forward tcp:9222 localabstract:$SOCK
-python3 - <<'PY'
+python3 - <<'PY' 2>&1 | sed 's/^/CP: py /'
 import json,urllib.request,websocket,time,subprocess,re
 def sh(c): return subprocess.run(c,shell=True,capture_output=True,text=True).stdout
 tabs=json.load(urllib.request.urlopen('http://127.0.0.1:9222/json'))
 print('CP: tabs',[t.get('url') for t in tabs])
-ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'],timeout=30)
+ws=websocket.create_connection(tabs[0]['webSocketDebuggerUrl'],timeout=30,suppress_origin=True)
 n=[0]
 def ev(js,await_=False):
     n[0]+=1;ws.send(json.dumps({'id':n[0],'method':'Runtime.evaluate','params':{'expression':js,'awaitPromise':await_,'returnByValue':True}}))
