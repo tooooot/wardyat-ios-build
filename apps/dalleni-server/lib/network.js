@@ -141,6 +141,22 @@ function claim(mid, ip) {
   return { token: inv.token };
 }
 const boundUserIds = () => new Set(Object.values(invites()).filter((x) => x.userId).map((x) => x.userId));
+// سحب الصلاحية أو حذف الحساب: الدعوات المربوطة بصاحبه تعود «مُرسلة» فيمكن إعادة التجربة بالرابط نفسه
+function release(match) {
+  let n = 0;
+  for (const inv of Object.values(invites())) {
+    if (!inv.boundAt && !inv.doneAt) continue;
+    if (!match(inv)) continue;
+    const p = inv.partnerId && (d().partners || {})[inv.partnerId];
+    if (p && p.userId && p.userId === inv.userId) delete p.userId;
+    for (const k of ['boundAt', 'doneAt', 'userId', 'staffId', 'email', 'setupKey', 'setupAt', 'stuckLogged', 'linkedBy', 'partnerId', 'openedAt']) delete inv[k];
+    inv.expiresAt = now() + TTL();
+    inv.sentAt = inv.sentAt || now();
+    n++;
+  }
+  if (n) store.save();
+  return n;
+}
 // المدير يربط حساباً مسجّلاً بدعوة يدوياً (حين لا يكفي التطابق التلقائي)
 function linkUser(invId, userId, identityFor) {
   const inv = invites()[invId]; const user = d().users[userId];
@@ -149,7 +165,6 @@ function linkUser(invId, userId, identityFor) {
   const r = bind(inv.token, user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua: 'owner-link' });
   if (r.error) return r;
   r.inv.linkedBy = { at: now(), userId: user.id, how: 'owner' };
-  log('fp_bound', r.inv, { message: `ربطه المدير يدوياً: ${user.name || ''}`, step: 'fp', level: 'info' });
   store.save(); return { ok: true, inv: r.inv };
 }
 // مسجّلون جدد لم يرتبطوا: يختار المدير منهم صاحب الدعوة
@@ -351,4 +366,4 @@ function followUp(id, by, { reason, nextDays, how }) {
   f.log = f.log.slice(-30); store.save(); return { ok: true };
 }
 
-module.exports = { linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+module.exports = { release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };

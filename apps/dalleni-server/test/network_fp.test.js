@@ -46,3 +46,19 @@ test('المدير: مرشحون جدد ويربط يدوياً، والمشرف
   assert.ok(Object.values(d.staff).some((s) => s.email === 'b@x.com' && s.role === 'area'));
   assert.ok(network.followList({ type: 'supervisor', id: 'x', name: 'م' }).items.every((x) => x.candidates.length === 0));
 });
+
+test('سحب الصلاحية أو حذف الحساب يُرجع الدعوة قابلة لإعادة التجربة بالرابط نفسه', () => {
+  const d = store.data(); d.users = {}; d.invites = { r1: mkInv('r1') }; d.staff = {};
+  d.users.u1 = { id: 'u1', role: 'customer', name: 'مرشح', email: 'r@x.com', emailVerified: true, createdAt: Date.now() + 1 };
+  assert.ok(network.linkUser('r1', 'u1', ident).ok);
+  const inv = d.invites.r1; assert.ok(inv.doneAt && inv.userId === 'u1');
+  const key = Object.keys(d.staff)[0]; assert.ok(key);
+  // سحب صلاحية فريق (كما في /staff/:id/delete)
+  delete d.staff[key];
+  assert.equal(network.release((x) => x.staffId === key.slice(0, 10)), 1);
+  assert.ok(!inv.doneAt && !inv.boundAt && !inv.userId && inv.sentAt && inv.expiresAt > Date.now());
+  assert.ok(network.hint(inv.token, FP, '9.9.9.9').ok);                                     // الرابط يعمل من جديد
+  assert.ok(network.linkUser('r1', 'u1', ident).ok);                                        // ويُربط الحساب نفسه ثانية
+  assert.equal(network.release((x) => x.userId === 'u1'), 1);                               // حذف الحساب
+  assert.equal(network.release((x) => x.userId === 'u1'), 0);
+});

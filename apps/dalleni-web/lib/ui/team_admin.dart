@@ -179,7 +179,7 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
   }
 
   Future<void> _remove(Map<String, dynamic> x) async {
-    if (!await confirmSheet(context, 'حذف ${x['name']} من الفريق؟ يُقطع وصوله فوراً')) return;
+    if (!await confirmSheet(context, 'سحب صلاحية ${x['name']}؟ يُقطع وصوله فوراً ويبقى حسابه عميلاً، وتعود دعوته قابلة للاستعمال لتجربة جديدة. لحذف حسابه نهائياً: «المسجلون» ثم «احذف الحساب».', yes: 'اسحب الصلاحية')) return;
     await _run(() async => Api.post('/api/admin/staff/${x['id']}/delete', {}));
   }
 
@@ -217,7 +217,7 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
                       Row(children: [
                         Expanded(child: FilledButton.icon(key: Key('role_btn_${x['id']}'), onPressed: busy ? null : () => _change(x), icon: const Icon(Icons.swap_horiz), label: const Text('الدور'))),
                         const SizedBox(width: 10),
-                        Expanded(child: OutlinedButton.icon(key: Key('del_btn_${x['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFC5392B), side: const BorderSide(color: Color(0xFFC5392B), width: 1.5)), onPressed: busy ? null : () => _remove(x), icon: const Icon(Icons.delete_outline), label: const Text('احذف'))),
+                        Expanded(child: OutlinedButton.icon(key: Key('del_btn_${x['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFC5392B), side: const BorderSide(color: Color(0xFFC5392B), width: 1.5)), onPressed: busy ? null : () => _remove(x), icon: const Icon(Icons.delete_outline), label: const Text('اسحب الصلاحية'))),
                       ]),
                     ]),
                   ),

@@ -1626,7 +1626,7 @@ async function admin(req, res, url, body) {
     const em = u.emailVerified ? String(u.email || '').toLowerCase() : '';
     if (em && identityFor(em)) return fail(res, 409, 'هذا الحساب في الفريق. احذفه من «الفريق والأدوار» أولاً');
     const bl = account.blockers(u); if (bl.length) return fail(res, 409, bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه').replace(/أنهِ[^.]*|سدّدها أولاً/g, '').trim());
-    account.remove(u); audit('userDeleted', { by: req.admin.name }); store.save();
+    const uid0 = u.id; account.remove(u); network.release((x) => x.userId === uid0); audit('userDeleted', { by: req.admin.name }); store.save();
     return send(res, 200, { ok: true });
   }
   // ترقية مسجَّل إلى مشرف حيّ لحرفة: يُنشأ له «محل» يدوي بجواله في الحي ثم يُعتمد بخطوة واحدة (شريك + خانة + لوحة)
@@ -1747,7 +1747,7 @@ async function admin(req, res, url, body) {
     return send(res, 200, { items });
   }
   mm = p.match(/^\/staff\/([a-f0-9]{10})\/delete$/);
-  if (mm && m === 'POST') { const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود'); const nm = d.staff[h].name; delete d.staff[h]; audit('removeStaff', { name: nm }); store.save(); return send(res, 200, { ok: true }); }
+  if (mm && m === 'POST') { const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود'); const nm = d.staff[h].name; const em0 = String(d.staff[h].email || '').toLowerCase(); delete d.staff[h]; const freed = network.release((x) => x.staffId === h.slice(0, 10) || (em0 && String(x.email || '').toLowerCase() === em0)); audit('removeStaff', { name: nm, invitesFreed: freed }); store.save(); return send(res, 200, { ok: true, invitesFreed: freed }); }
 
   // ───── غرفة العمليات: طلب واحد بكل تفاصيله ومحلاته، وتسجيل ردودهم بدل الوكيل الآلي
   mm = p.match(/^\/requests\/([^/]+)\/detail$/);
