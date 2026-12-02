@@ -4,6 +4,7 @@ import '../../api.dart';
 import '../ext.dart';
 import 'common.dart';
 import 'add_supervisor.dart';
+import '../send_invite.dart';
 
 const _stages = [('sent', 'لم يفتح'), ('opened', 'فتح ولم يدخل'), ('setup', 'لم يكمل')];
 
@@ -59,8 +60,41 @@ class _FollowState extends State<FollowScreen> {
   }
 
   Future<void> _contact(Map<String, dynamic> i, String how) async {
-    await safeOpen(context, how == 'call' ? 'tel:+${i['phone']}' : '${i['wa']}');
+    if (how == 'call') {
+      await safeOpen(context, 'tel:+${i['phone']}');
+    } else {
+      await sendInvite(context, '${i['wa']}');   // محادثته مباشرة، والمقطع يُرسل ملفاً بزر الشريط لا رابطاً
+    }
     if (mounted) await _post('${i['id']}', {'how': how});
+  }
+
+  Future<void> _linkUser(Map<String, dynamic> i) async {
+    final cands = maps(i['candidates']);
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
+          Text('من سجّل في التطبيق وهو ${i['name']}؟', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          const Text('حسابات سجّلت بعد إرسال الدعوة ولم ترتبط بأحد. الأرجح أولاً.', style: TextStyle(color: muted)),
+          const SizedBox(height: 8),
+          for (final c in cands)
+            ListTile(
+              key: Key('fw_cand_${c['id']}'),
+              leading: Icon(c['match'] == 'weak' ? Icons.person_search : Icons.person_outline),
+              title: Text('${c['name']}'),
+              subtitle: Text('${c['email']}${c['match'] == 'weak' ? ' · على الأرجح' : ''}'),
+              onTap: () => Navigator.pop(ctx, c),
+            ),
+        ]),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final j = await call(context, () => Api.post('/api/admin/invites/${i['id']}/link-user', {'userId': picked['id']}));
+    if (j != null && mounted) {
+      setState(() => data = j);
+      toast(context, 'رُبط ${picked['name']} بدعوة ${i['name']}');
+    }
   }
 
   Future<void> _reason(Map<String, dynamic> i) async {
@@ -128,6 +162,7 @@ class _FollowState extends State<FollowScreen> {
           Wrap(spacing: 8, runSpacing: 6, children: [
             FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size(96, 46)), onPressed: () => _contact(i, 'whatsapp'), child: const Text('ذكّره بالواتساب')),
             OutlinedButton(onPressed: () => _contact(i, 'call'), child: const Text('اتصال')),
+            if (maps(i['candidates']).isNotEmpty) FilledButton(key: Key('fw_link_${i['id']}'), onPressed: () => _linkUser(i), child: const Text('سجّل؟ اربطه')),
             OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: () => _reason(i), child: const Text('ماذا حصل؟')),
             if (i['type'] == 'supervisor') OutlinedButton(key: Key('fw_replace_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFE64A19), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen())), child: const Text('استبدله')),
           ]),

@@ -106,13 +106,85 @@ function estInvite(e, by) {
   store.save(); return inv;
 }
 
+// ───── بصمة الجهاز: من ضغط الرابط (عنوان الشبكة + طراز الجوال ونظامه) تُطابَق عند تسجيل الدخول
+// تُخزَّن مجزّأة ولمدة قصيرة فقط. هي احتمالية: الربط التلقائي لا يتم إلا عند تطابق قوي ووحيد، وغيره يُعرض على المدير ليؤكده.
+const FP_TTL = 48 * 3600e3;
+const hash = (x) => require('crypto').createHash('sha256').update('fp:' + String(x || '')).digest('hex').slice(0, 16);
+function deviceSig(ua) {
+  const s = String(ua || '');
+  let m = s.match(/Android\s+(\d+)[^;)]*;\s*([^;)]+?)\s*(?:Build|\)|;)/);
+  if (m) { const mod = m[2].trim().toLowerCase(); return mod === 'k' ? `r|android` : `a${m[1]}|${mod}`; }   // كروم الحديث يُخفي الطراز («K»): بصمة ضعيفة
+  m = s.match(/(iPhone|iPad)[^)]*OS (\d+)/);
+  return m ? `i${m[2]}|${m[1].toLowerCase()}` : '';
+}
+function noteClick(inv, ip, ua) {
+  const sig = deviceSig(ua);
+  if (!ip || !sig) return;
+  inv.clicks = (inv.clicks || []).filter((c) => now() - c.at < FP_TTL).slice(-4);
+  inv.clicks.push({ at: now(), ip: hash(ip), sig });
+  store.save();
+}
+// بصمة الحساب عند تسجيل الدخول: تُحفظ للمطابقة
+function noteLogin(user, ip, ua) {
+  const sig = deviceSig(ua);
+  if (!ip || !sig) return;
+  if (user.fp && !user.fp.sig.startsWith('r|') && sig.startsWith('r|') && now() - user.fp.at < FP_TTL) return;   // لا نستبدل بصمة كاملة بضعيفة
+  if (user.fp && user.fp.ip === hash(ip) && user.fp.sig === sig && now() - user.fp.at < 3600e3) return;          // لا كتابة متكررة
+  user.fp = { at: now(), ip: hash(ip), sig };
+}
+// قوة التطابق بين حساب ودعوة: strong = الشبكة والجهاز معاً، weak = أحدهما، none
+function fpMatch(user, inv) {
+  const f = user && user.fp; if (!f) return 'none';
+  let best = 'none';
+  for (const c of inv.clicks || []) {
+    if (Math.abs(f.at - c.at) > FP_TTL) continue;
+    const a = c.ip === f.ip; const b = c.sig === f.sig;
+    if (a && b && !c.sig.startsWith('r|')) return 'strong';
+    if (a || b) best = 'weak';   // الشبكة وحدها أو الجهاز وحده لا يكفيان للربط التلقائي
+  }
+  return best;
+}
+const boundUserIds = () => new Set(Object.values(invites()).filter((x) => x.userId).map((x) => x.userId));
+// ربط تلقائي: حساب جديد بلا ارتباط يطابق دعوة واحدة غير مربوطة تطابقاً قوياً
+function autoBind(user, claims, { identityFor, ua }) {
+  if (!user || !user.fp || boundUserIds().has(user.id)) return null;
+  if (identityFor && identityFor(String(claims.email || '').toLowerCase())) return null;   // عضو فريق قائم
+  const hits = Object.values(invites()).filter((x) => !x.boundAt && !x.doneAt && x.expiresAt > now() && x.type !== 'est' && fpMatch(user, x) === 'strong');
+  if (hits.length !== 1) return null;
+  const r = bind(hits[0].token, user, claims, { identityFor, ua });
+  if (r.error) return null;
+  r.inv.autoLinked = { at: now(), userId: user.id, how: 'device' };
+  log('fp_bound', r.inv, { message: `رُبط تلقائياً ببصمة الجهاز: ${user.name || ''}`, ua, step: 'fp', level: 'info' });
+  store.save(); return r.inv;
+}
+// المدير يربط حساباً مسجّلاً بدعوة يدوياً (حين لا يكفي التطابق التلقائي)
+function linkUser(invId, userId, identityFor) {
+  const inv = invites()[invId]; const user = d().users[userId];
+  if (!inv || !user) return { error: 'الدعوة أو الحساب غير موجود' };
+  if (!candidates(inv).some((c) => c.id === user.id)) return { error: 'هذا الحساب لا يصلح للربط بهذه الدعوة' };
+  const r = bind(inv.token, user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua: 'owner-link' });
+  if (r.error) return r;
+  r.inv.autoLinked = { at: now(), userId: user.id, how: 'owner' };
+  log('fp_bound', r.inv, { message: `ربطه المدير يدوياً: ${user.name || ''}`, step: 'fp', level: 'info' });
+  store.save(); return { ok: true, inv: r.inv };
+}
+// مسجّلون جدد لم يرتبطوا: يختار المدير منهم صاحب الدعوة
+function candidates(inv) {
+  if (inv.boundAt || inv.doneAt) return [];
+  const taken = boundUserIds(); const since = Math.min(inv.sentAt || inv.createdAt, inv.createdAt);
+  return Object.values(d().users || {}).filter((u) => !u.test && u.role === 'customer' && u.createdAt >= since && !taken.has(u.id))
+    .map((u) => ({ id: u.id, name: u.name || '', email: u.email || '', at: u.createdAt, match: fpMatch(u, inv) }))
+    .sort((a, b) => ({ strong: 0, weak: 1, none: 2 }[a.match] - { strong: 0, weak: 1, none: 2 }[b.match]) || b.at - a.at).slice(0, 5);
+}
+
 const INAPP = /FBAN|FBAV|Instagram|Snapchat|TikTok|Line\/|; wv\)|WhatsApp/i;
-function open(token, ua) {
+function open(token, ua, ip) {
   const inv = byToken(token);
   if (!inv) { log('bad_token', null, { message: 'رابط ربط غير موجود', ua, step: 'open' }); return { error: 'الرابط غير صالح. اطلب رابطاً جديداً ممن أرسله لك.' }; }
   if (!inv.boundAt && inv.expiresAt < now()) { log('expired', inv, { ua, step: 'open', message: 'انتهت صلاحية الرابط' }); return { error: 'انتهت صلاحية الرابط. اطلب رابطاً جديداً ممن أرسله لك.' }; }
   // معاينة الرابط التي ينشئها واتساب المرسِل (UA يبدأ بـWhatsApp/) ليست فتحاً من المرشح
   if (/^(WhatsApp|facebookexternalhit|TelegramBot|Twitterbot)/i.test(ua || '')) return { inv, inapp: false, preview: true };
+  noteClick(inv, ip, ua);
   if (!inv.openedAt) { inv.openedAt = now(); store.save(); }
   const inapp = INAPP.test(ua || '');
   if (inapp) log('inapp', inv, { ua, step: 'open', level: 'warn', message: 'قد يمنع Google الدخول من هذا المتصفح' });
@@ -276,7 +348,7 @@ function followList(by) {
   const rows = Object.values(invites()).filter((x) => sameOwner(x, by) && x.type !== 'est' && !x.doneAt && (x.sentAt || x.openedAt || x.boundAt)).map((x) => {
     const stage = x.boundAt ? 'setup' : x.openedAt ? 'opened' : 'sent';
     const f = x.follow || {};
-    return { ...view(x), stage, since: x.boundAt || x.openedAt || x.sentAt, reason: f.reason || null, next: f.next || null, log: (f.log || []).slice(-8) };
+    return { ...view(x), stage, since: x.boundAt || x.openedAt || x.sentAt, candidates: by && by.type === 'owner' ? candidates(x) : [], reason: f.reason || null, next: f.next || null, log: (f.log || []).slice(-8) };
   });
   // من حان موعده أولاً، ثم الأقدم
   const t = now();
@@ -296,4 +368,4 @@ function followUp(id, by, { reason, nextDays, how }) {
   f.log = f.log.slice(-30); store.save(); return { ok: true };
 }
 
-module.exports = { followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+module.exports = { linkUser, noteLogin, autoBind, candidates, fpMatch, deviceSig, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };

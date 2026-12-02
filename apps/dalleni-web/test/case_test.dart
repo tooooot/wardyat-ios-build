@@ -111,4 +111,23 @@ void main() {
     expect(server.where('POST', '/api/admin/invites/v1/follow').single.$3, {'reason': 'يبغى شرح', 'nextDays': 1});
     await closeApp(t);
   });
+
+  testWidgets('متابعة الدعوة: «سجّل؟ اربطه» يعرض المسجلين الجدد الأرجح أولاً ويربط الاختيار', (t) async {
+    await setupApp(t, user: me());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final item = {'id': 'v1', 'name': 'رقمي Stc', 'typeName': 'مشرف', 'type': 'supervisor', 'stage': 'opened', 'since': now, 'reason': null, 'next': null, 'log': [], 'phone': '966550688470', 'wa': 'https://wa.me/966550688470',
+      'candidates': [{'id': 'u9', 'name': 'Maryem M', 'email': 'm@x.com', 'at': now, 'match': 'weak'}, {'id': 'u8', 'name': 'آخر', 'email': 'o@x.com', 'at': now - 1, 'match': 'none'}]};
+    server.json('GET', '/api/admin/invites/follow', {'reasons': ['لم يرد'], 'items': [item]});
+    server.json('POST', '/api/admin/invites/v1/link-user', {'reasons': ['لم يرد'], 'items': []});
+    await t.pumpWidget(const MaterialApp(home: FollowScreen()));
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('fw_link_v1')));
+    await settle(t, 4);
+    expect(find.textContaining('على الأرجح'), findsOneWidget);
+    expect(t.getTopLeft(find.byKey(const Key('fw_cand_u9'))).dy, lessThan(t.getTopLeft(find.byKey(const Key('fw_cand_u8'))).dy));
+    await t.tap(find.byKey(const Key('fw_cand_u9')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/admin/invites/v1/link-user').single.$3, {'userId': 'u9'});
+    await closeApp(t);
+  });
 }

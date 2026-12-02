@@ -160,7 +160,7 @@ function web(req, res, p, { html }) {
   let m;
   if (p === '/team') { html(res, 200, teamPage()); return true; }
   if ((m = p.match(/^\/l\/([a-f0-9]{32})$/))) {
-    const r = network.open(m[1], req.headers['user-agent'] || '');
+    const r = network.open(m[1], req.headers['user-agent'] || '', String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim());
     html(res, r.error ? 404 : 200, linkPage(r, m[1])); return true;
   }
   if ((m = p.match(/^\/e\/([a-f0-9]{32})$/))) { const e = network.estByToken(m[1]); html(res, e ? 200 : 404, e ? estPage(e) : plain('معلم', '<h1>الرابط غير صالح</h1>')); return true; }
@@ -221,7 +221,7 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
 }
 
 // ───── واجهات الإدارة (بعد التحقق من الدور)
-function admin(req, res, p, m, body, { send, fail, normPhone }) {
+function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
   const me = req.admin; let x;
   const owner = me.role === 'owner';
   // هوية المشرف: مفتاح سجله في الفريق (يطابق ‎?s=‎ ورابط دعوته)
@@ -238,6 +238,11 @@ function admin(req, res, p, m, body, { send, fail, normPhone }) {
   }
   if (p === '/invites/follow' && m === 'GET') { const b = by(); if (!b.id) fail(res, 403, 'حسابك غير معروف في الفريق'); else send(res, 200, network.followList(b)); return true; }
   if ((x = p.match(/^\/invites\/([^/]+)\/follow$/)) && m === 'POST') { const r = network.followUp(x[1], by(), body); if (r.error) fail(res, 400, r.error); else send(res, 200, network.followList(by())); return true; }
+  if ((x = p.match(/^\/invites\/([^/]+)\/link-user$/)) && m === 'POST') {
+    if (!owner) { fail(res, 403, 'للمدير فقط'); return true; }
+    const r = network.linkUser(x[1], String(body.userId || ''), identityFor); if (r.error) fail(res, 400, r.error); else send(res, 200, network.followList(by()));
+    return true;
+  }
   if (p === '/invites' && m === 'GET') {
     const b = by(); if (!b.id) { fail(res, 403, 'حسابك غير معروف في الفريق'); return true; }
     const myShops = owner ? null : new Set(Object.values(d().partners || {}).filter((pt) => ((d().shops[pt.shopId] || {}).supervisorId) === b.id).map((pt) => pt.id));

@@ -689,7 +689,7 @@ async function api(req, res, url) {
     if (!who) return fail(res, 401, 'unauthorized');
     if (!roleAllows(who.role, m, p.replace('/api/admin', ''))) return fail(res, 403, 'صلاحيتك لا تسمح بهذا الإجراء');
     req.admin = who;
-    if (netpages.admin(req, res, p.replace('/api/admin', ''), m, body, { send, fail, normPhone })) return;
+    if (netpages.admin(req, res, p.replace('/api/admin', ''), m, body, { send, fail, normPhone, identityFor })) return;
     return admin(req, res, url, body);
   }
 
@@ -769,6 +769,14 @@ async function api(req, res, url) {
     return send(res, 200, me);
   }
   if (p === '/api/me' && m === 'GET') {
+    try {   // بصمة جهاز التطبيق نفسه (طرازه كاملاً)؛ حساب بلا ارتباط يطابق دعوة واحدة تطابقاً قوياً يُربط هنا فيرى دوره فوراً
+      if (user.role === 'customer' && !user.test) {
+        const ip1 = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+        const ua1 = req.headers['user-agent'] || '';
+        network.noteLogin(user, ip1, ua1);
+        if (user.emailVerified) network.autoBind(user, { email: user.email, email_verified: true }, { identityFor, ua: ua1 });
+      }
+    } catch (er) { logErr(er); }
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
     return send(res, 200, { user: { id: user.id, phone: user.phone || null, role: user.role, name: user.name, hasPhone: !!user.phone, staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
@@ -971,7 +979,7 @@ async function api(req, res, url) {
     const ml = String(body.path || '').match(/^\/l\/([a-f0-9]{32})$/);
     if (ml) {   // دعوة من واتساب فتحت التطبيق: يُربط الحساب الحالي بمن أضافه
       const ua = req.headers['user-agent'] || '';
-      const o = network.open(ml[1], ua); if (o.error) return fail(res, 404, o.error);
+      const o = network.open(ml[1], ua, String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim()); if (o.error) return fail(res, 404, o.error);
       const r = network.bind(ml[1], user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua });
       if (r.error) return fail(res, 409, r.error);
       const inv = r.inv;
@@ -2435,6 +2443,12 @@ async function webPages(req, res, url) {
         u = { id: store.id('u'), phone: null, role: 'customer', name: String(nm).slice(0, 60), email: claims.email || null, emailVerified, identities: [ident], createdAt: now() };
         d.users[u.id] = u;
       }
+      try {   // بصمة الجهاز: تُحفظ لحساب الدخول، ومن لم يأتِ برابط يُربط تلقائياً إن طابق دعوة واحدة تطابقاً قوياً
+        const ip0 = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+        network.noteLogin(u, ip0, req.headers['user-agent'] || '');
+        if (!e.invite) network.autoBind(u, claims, { identityFor, ua: req.headers['user-agent'] || '' });
+        store.save();
+      } catch (er) { logErr(er); }
       if (e.invite) {   // ربط دعوة: يربط الحساب بمن أضافه
         delete d.handoff[st.handoff];
         const r = network.bind(e.invite, u, claims, { identityFor, ua: req.headers['user-agent'] });
