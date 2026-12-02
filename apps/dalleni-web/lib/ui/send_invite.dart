@@ -45,7 +45,7 @@ Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'ت�
   m.showSnackBar(SnackBar(
     key: const Key('invite_video_bar'),
     duration: const Duration(seconds: 60),
-    content: Text('أرسلت الرسالة؟ أرسل المقطع التعريفي لـ ${v.phone.length > 4 ? '…${v.phone.substring(v.phone.length - 4)}' : v.phone}'),
+    content: Text('أرسلت الرسالة؟ للمقطع: اختر صاحب الرقم ${v.phone.length > 4 ? '…${v.phone.substring(v.phone.length - 4)}' : v.phone} من قائمة واتساب واضغط إرسال مرة واحدة'),
     action: SnackBarAction(
       label: 'أرسل الفيديو',
       onPressed: () async {
