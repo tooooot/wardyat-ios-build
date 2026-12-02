@@ -86,7 +86,7 @@ class _AreasState extends State<AreasScreen> {
               onRefresh: load,
               child: ListView(key: const Key('areas_list'), padding: const EdgeInsets.all(14), children: [
                 Progress(title: 'أحياء مقفلة', done: (d['closed'] ?? 0) as int, total: d['total'] as int, hint: 'المقفل: له مشرف، وفيه محل بفني اتصل. لها مشرف: ${d['covered']}'),
-                for (final r in maps(d['items']))
+                for (final r in [...maps(d['items'])]..sort((a, b) => ((a['supervisor'] == null ? 0 : 1) - (b['supervisor'] == null ? 0 : 1)) != 0 ? ((a['supervisor'] == null ? 0 : 1) - (b['supervisor'] == null ? 0 : 1)) : ((b['reachable'] ?? 0) as num).compareTo((a['reachable'] ?? 0) as num)))
                   InfoRow(
                     key: Key('area_${r['id']}'),
                     icon: r['closed'] == true ? Icons.check_circle : r['supervisor'] != null ? Icons.badge_outlined : Icons.location_on_outlined,
@@ -96,6 +96,9 @@ class _AreasState extends State<AreasScreen> {
                         : (r['invited'] as num) > 0
                             ? 'دعوة تنتظر القبول'
                             : (r['reachable'] as num) > 0 ? '${shopsAr(r['reachable'] as num)} بجوال · بلا مشرف' : 'لا محلات محفوظة بجوال',
+                    trailing: r['supervisor'] == null && (r['invited'] as num) == 0 && (r['reachable'] as num) > 0
+                        ? FilledButton(key: Key('area_assign_${r['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(64, 40), padding: const EdgeInsets.symmetric(horizontal: 14), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AreaScreen(id: '${r['id']}'))).then((_) => load()), child: const Text('عيّن', style: TextStyle(fontWeight: FontWeight.w900)))
+                        : null,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AreaScreen(id: '${r['id']}'))).then((_) => load()),
                   ),
               ]),

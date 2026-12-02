@@ -140,6 +140,8 @@ class _DalleniAppState extends State<DalleniApp> {
           iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
           textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
           floatingActionButtonTheme: FloatingActionButtonThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          // ألسنة الصفحات المدمجة على الشريط الكحلي: أبيض واضح، ومؤشر أصفر
+          tabBarTheme: const TabBarThemeData(labelColor: Colors.white, unselectedLabelColor: Color(0xB3FFFFFF), indicatorColor: sun, dividerColor: Colors.transparent, labelStyle: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 14), unselectedLabelStyle: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w500, fontSize: 14)),
           // الشريط السفلي الملوّن المعتمد: مؤشر كحلي وأيقونة صفراء للتبويب الحالي
           navigationBarTheme: NavigationBarThemeData(
             backgroundColor: Colors.white,

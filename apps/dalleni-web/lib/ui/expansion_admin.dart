@@ -3,6 +3,7 @@ import '../api.dart';
 import 'ext.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'hub.dart';
+import 'net/add_supervisor.dart';
 
 /// غرفة التوسع: الطلبات التي لا مشرف لها مجمّعة بحي × حرفة، وتحت كل مجموعة أفضل المحلات مرتبة بدرجة الملاءمة.
 /// الإدارة ترسل الدعوة بنفسها على واتساب (الرسالة جاهزة)، ثم تعيّن المحل فيصله الطلب.
@@ -194,6 +195,7 @@ class _ExpansionAdminScreenState extends State<ExpansionAdminScreen> {
               onRefresh: load,
               child: ListView(padding: const EdgeInsets.all(14), children: [
                 Text('${x['total']} طلب ينتظر مشرفاً. تنتهي مهلة كل طلب بعد ${x['hours']} ساعة ونعتذر للعميل.', key: const Key('exp_total'), style: const TextStyle(color: Colors.black54, height: 1.5)),
+                Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(key: const Key('exp_known'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen())), icon: const Icon(Icons.contacts_outlined), label: const Text('شخص أعرفه (من جهاتي)'))),
                 if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا طلبات توسع الآن', key: Key('exp_empty'), style: TextStyle(color: Colors.black54)))),
                 for (final g in items)
                   Card(

@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 import 'dmap.dart';
 import 'ext.dart';
 import 'hub.dart';
+import 'ops_request.dart';
 
 /// أقسام كانت في لوحة الويب فقط وانتقلت إلى التطبيق (1.3.0): الوساطة، التغطية، المسارات والميدان،
 /// النظرة المباشرة، الذكاء الاصطناعي، الصحة، السجل، الصادر. كلها فوق واجهات /api/admin نفسها.
@@ -754,7 +755,7 @@ class _LiveMapState extends _AdminState<LiveMapScreen> {
   Widget body(_Json d) {
     final ws = _l(d['workers']), rs = _l(d['requests']), ss = _l(d['shops']).where((s) => s['status'] == 'registered' || s['status'] == 'responsible' || s['status'] == null).take(300).toList();
     return Column(key: const Key('livemap'), children: [
-      Expanded(child: DMap(controller: _mc, layers: [
+      Expanded(flex: 3, child: DMap(controller: _mc, layers: [
         MarkerLayer(markers: [
           for (final s in ss) if (s['lat'] != null) _dot(s['lat'], s['lng'], const Color(0x88555555), 5, null),
           for (final r in rs) if (r['lat'] != null) _dot(r['lat'], r['lng'], const Color(0xFFD84315), 11, () => say('طلب ${r['craft']} · ${r['status']}')),
@@ -766,6 +767,24 @@ class _LiveMapState extends _AdminState<LiveMapScreen> {
         const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.circle, size: 12, color: Color(0xFFD84315)), SizedBox(width: 4), Text('طلب', style: TextStyle(fontSize: 12))]),
         Text('${ws.length} فني · ${rs.length} طلب', style: const TextStyle(fontSize: 12, color: Colors.black54)),
       ])),
+      // قائمة الطلبات تحت الخريطة: كل سطر يفتح الطلب
+      if (rs.isNotEmpty)
+        Expanded(
+          flex: 2,
+          child: ListView(key: const Key('livemap_list'), padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), children: [
+            for (final r in rs.take(30))
+              Card(
+                child: ListTile(
+                  key: Key('map_req_${r['id']}'),
+                  dense: true,
+                  leading: const Icon(Icons.circle, size: 14, color: Color(0xFFD84315)),
+                  title: Text('${craftName('${r['craft']}')} · ${const {'searching': 'يبحث', 'waiting': 'بانتظار مرشّح', 'open': 'عروض الفنيين', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'يعاين'}['${r['status']}'] ?? r['status']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: r['id'] == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${r['id']}'))),
+                ),
+              ),
+          ]),
+        ),
     ]);
   }
 }
