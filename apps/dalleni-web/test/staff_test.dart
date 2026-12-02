@@ -1274,6 +1274,25 @@ void moreByRoleTests() {
     await closeApp(t);
   });
 
+  testWidgets('الأشخاص: زر الحذف على صف المشرف: ضغطة وتأكيد فيُحذف مع حسابه ويُنقل محلاته تلقائياً', (t) async {
+    await staffApp(t);
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': [
+      {'id': 'a1', 'staffId': 'a1b2c3d4e5', 'name': 'سعد', 'phone': '966555000001', 'state': 'linked', 'inviteId': null, 'wa': 'https://wa.me/966555000001?text=tasks'},
+    ]});
+    server.json('POST', '/api/admin/staff/a1b2c3d4e5/remove', {'ok': true, 'shops': 3, 'due': 5, 'deleted': true});
+    await goPeople(t, 'supervisors');
+    await t.tap(find.byKey(const Key('del_a1')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('محلاته (3) تنتقل تلقائياً'), findsOneWidget);
+    expect(find.textContaining('مستحقاته (5 ريال)'), findsOneWidget);
+    (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
+    await t.pumpAndSettle();
+    final posts = server.where('POST', '/api/admin/staff/a1b2c3d4e5/remove');
+    expect(posts.first.$3, {'dryRun': true});
+    expect(posts.last.$3, {'deleteAccount': true, 'transferTo': 'auto'});
+    await closeApp(t);
+  });
+
   testWidgets('الأشخاص: لمس مشرف لم يرتبط حسابه يفتح بطاقته، ومنها حذف دعوته', (t) async {
     await staffApp(t);
     server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': [

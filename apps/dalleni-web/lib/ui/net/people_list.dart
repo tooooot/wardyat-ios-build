@@ -53,6 +53,32 @@ class _RolePeopleState extends State<RolePeople> {
     if (mounted) await load();
   }
 
+  /// حذف مشرف بضغطة واحدة من القائمة: ينقل محلاته تلقائياً ويحذف صلاحيته وحسابه (أو يحذف دعوته إن لم يرتبط)
+  Future<void> _quickDelete(Map<String, dynamic> i) async {
+    final name = '${i['name']}';
+    if (i['staffId'] == null) {
+      if (!await confirmSheet(context, 'حذف دعوة $name؟', yes: 'احذف')) return;
+      await call(context, () => Api.post('/api/admin/invites/${i['id']}/delete', {}));
+      if (mounted) await load();
+      return;
+    }
+    final base = '/api/admin/staff/${i['staffId']}/remove';
+    final s = await call(context, () => Api.post(base, {'dryRun': true}));
+    if (s == null || !mounted) return;
+    final shops = (s['shops'] as num?) ?? 0;
+    final due = (s['due'] as num?) ?? 0;
+    final msg = [
+      'حذف $name وحسابه نهائياً؟',
+      if (shops > 0) 'محلاته ($shops) تنتقل تلقائياً إلى مشرف حيّ كل محل.',
+      if (due > 0) 'مستحقاته ($due ريال) تبقى ظاهرة في «حصص المشرفين».',
+    ].join('\n');
+    if (!await confirmSheet(context, msg, yes: 'احذف')) return;
+    final j = await call(context, () => Api.post(base, {'deleteAccount': true, 'transferTo': 'auto'}));
+    if (!mounted) return;
+    if (j != null) toast(context, j['deleted'] == true ? 'حُذف $name وحسابه' : 'سُحبت صلاحيته${j['blocked'] != null ? '، ولم يُحذف الحساب: ${j['blocked']}' : ''}');
+    await load();
+  }
+
   /// بطاقة مشرف لم يرتبط حسابه بعد: متابعة دعوته أو حذفها
   Future<void> _inviteCard(Map<String, dynamic> i) async {
     final act = await showModalBottomSheet<String>(
@@ -118,7 +144,12 @@ class _RolePeopleState extends State<RolePeople> {
             key: i['staffId'] != null ? Key('person_${i['staffId']}') : Key('person_inv_${i['id']}'),
             title: '${i['name']}',
             sub: _stateAr[i['state']] ?? '',
-            trailing: _button(i),
+            trailing: widget.owner && widget.role == 'supervisor'
+                ? Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(key: Key('del_${i['id']}'), tooltip: 'احذف', color: const Color(0xFFC62828), icon: const Icon(Icons.delete_outline), onPressed: () => _quickDelete(i)),
+                    _button(i),
+                  ])
+                : _button(i),
             // المشرف المرتبط: تفتح شاشته الواحدة (نقل محلاته، سحب صلاحيته، حذفه)
             onTap: widget.owner && widget.role == 'supervisor'
                 ? (i['staffId'] != null ? () => _open(SupervisorScreen(staffId: '${i['staffId']}', name: '${i['name']}')) : (i['state'] != 'linked' && i['state'] != 'tasked' ? () => _inviteCard(i) : null))
