@@ -1,5 +1,4 @@
 // تعيين مشرف منطقة: الاسم والجوال، ثم حيّه من قائمة (إلزامي)، ثم دعوة بالواتساب يرسلها المدير بيده.
-import 'follow.dart';
 import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart' show navy;
@@ -67,7 +66,10 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
     await sendInvite(context, '${inv['wa']}');
     if (!mounted) return;
     await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
-    if (mounted) await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => FollowScreen(focusId: '${inv['id']}')));
+    if (mounted) {
+      toast(context, 'أُرسلت الدعوة إلى ${name.text.trim()}. تابعه من بطاقته في «الأشخاص».');
+      Navigator.of(context).pop(true);
+    }
   }
 
   @override

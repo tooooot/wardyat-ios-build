@@ -52,7 +52,25 @@ function list(role, by) {
     return { ...r, state: at ? 'tasked' : 'linked', tasksAt: at || null, wa: waOf(r.phone, tasksText(role, r.name)) };
   });
   items.sort((a, b) => ORDER[a.state] - ORDER[b.state]);
-  return { role, roleName: ROLES[role], items };
+  // كل ما تحتاجه البطاقة في الرد نفسه: مرحلة الدعوة وموعد المتابعة والمرشحون، وللمشرف المرتبط محلاته ومستحقاته
+  const fl = {}; for (const f of network.followList(by).items) fl[f.id] = f;
+  const sups = role === 'supervisor' && !scope ? Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name })) : [];
+  const partners = require('./partners');
+  for (const r of items) {
+    const f = fl[r.id];
+    if (f && r.inviteId) Object.assign(r, { stage: f.stage, since: f.since, reason: f.reason, next: f.next, candidates: f.candidates, log: f.log });
+    if (r.staffId) {
+      const sid = r.staffId; const entry = Object.entries(d().staff || {}).find(([h]) => h.startsWith(sid));
+      const shops = Object.values(d().shops || {}).filter((x) => x.supervisorId === sid);
+      const tot = partners.supervisorTotals(sid);
+      r.shopsCount = shops.length; r.shopNames = shops.slice(0, 8).map((x) => x.name || 'محل');
+      r.due = (d().ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === sid && e.status === 'accrued').reduce((a, e) => a + e.share, 0);
+      r.paid = tot.paid; r.orders = tot.orders;
+      r.districtNames = entry ? (entry[1].districts || []).map((i) => ((d().districts || {})[i] || {}).name).filter(Boolean) : [];
+      r.others = sups.filter((x) => x.id !== sid);
+    }
+  }
+  return { role, roleName: ROLES[role], items, reasons: network.REASONS };
 }
 
 function markTasked(role, id, by) {

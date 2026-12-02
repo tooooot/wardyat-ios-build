@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/case_screen.dart';
 import 'package:fanni/ui/closing_report.dart';
-import 'package:fanni/ui/net/follow.dart';
+import 'package:fanni/ui/net/people_list.dart';
+import 'package:fanni/ui/net/person_card.dart';
 import 'package:fanni/voice.dart';
 import 'helpers.dart';
 
@@ -93,16 +94,15 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('متابعة الدعوة: التصنيف، واختيار السبب والموعد', (t) async {
+  testWidgets('بطاقة الدعوة: مرحلتها وشريط الرحلة، واختيار السبب والموعد من البطاقة', (t) async {
     await setupApp(t, user: me());
     final now = DateTime.now().millisecondsSinceEpoch;
-    final data = {'reasons': ['لم يرد', 'يبغى شرح'], 'items': [{'id': 'v1', 'name': 'محل النور', 'typeName': 'محل', 'stage': 'sent', 'since': now - 3 * 86400000, 'reason': null, 'next': null, 'log': [], 'phone': '966500000001', 'wa': 'https://wa.me/966500000001'}]};
-    server.json('GET', '/api/admin/invites/follow', data);
-    server.json('POST', '/api/admin/invites/v1/follow', data);
-    await t.pumpWidget(const MaterialApp(home: FollowScreen()));
+    final data = {'role': 'shop', 'reasons': ['لم يرد', 'يبغى شرح'], 'items': [{'id': 'v1', 'name': 'محل النور', 'phone': '966555000001', 'state': 'sent', 'inviteId': 'v1', 'wa': 'https://wa.me/966555000001', 'stage': 'sent', 'since': now - 3 * 86400000, 'reason': null, 'next': null, 'log': []}]};
+    server.json('GET', '/api/admin/people/shop', data);
+    server.json('POST', '/api/admin/invites/v1/follow', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'shop'))));
     await settle(t, 4);
-    expect(find.text('لم يفتح 1'), findsOneWidget);
-    expect(find.byKey(const Key('fw_bar')), findsOneWidget);          // رحلة المدعو حتى «قبض»
+    expect(find.byType(JourneyBar), findsOneWidget);          // رحلة المدعو حتى «قبض»
     expect(find.text('قبض'), findsOneWidget);
     await t.tap(find.byKey(const Key('fw_why_v1')));
     await settle(t, 4);
@@ -112,14 +112,14 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('متابعة الدعوة: «سجّل؟ اربطه» يعرض المسجلين الجدد الأرجح أولاً ويربط الاختيار', (t) async {
+  testWidgets('بطاقة الدعوة: «سجّل؟ اربطه» يعرض المسجلين الجدد الأرجح أولاً ويربط الاختيار', (t) async {
     await setupApp(t, user: me());
     final now = DateTime.now().millisecondsSinceEpoch;
-    final item = {'id': 'v1', 'name': 'رقمي Stc', 'typeName': 'مشرف', 'type': 'supervisor', 'stage': 'opened', 'since': now, 'reason': null, 'next': null, 'log': [], 'phone': '966550688470', 'wa': 'https://wa.me/966550688470',
+    final item = {'id': 'v1', 'name': 'رقمي Stc', 'phone': '966550688470', 'state': 'opened', 'inviteId': 'v1', 'wa': 'https://wa.me/966550688470', 'stage': 'opened', 'since': now, 'reason': null, 'next': null, 'log': [],
       'candidates': [{'id': 'u9', 'name': 'Maryem M', 'email': 'm@x.com', 'at': now, 'match': 'weak'}, {'id': 'u8', 'name': 'آخر', 'email': 'o@x.com', 'at': now - 1, 'match': 'none'}]};
-    server.json('GET', '/api/admin/invites/follow', {'reasons': ['لم يرد'], 'items': [item]});
-    server.json('POST', '/api/admin/invites/v1/link-user', {'reasons': ['لم يرد'], 'items': []});
-    await t.pumpWidget(const MaterialApp(home: FollowScreen()));
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': ['لم يرد'], 'items': [item]});
+    server.json('POST', '/api/admin/invites/v1/link-user', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'supervisor'))));
     await settle(t, 4);
     await t.tap(find.byKey(const Key('fw_link_v1')));
     await settle(t, 4);

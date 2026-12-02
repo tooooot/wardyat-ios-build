@@ -1,6 +1,5 @@
 // الربط من دعوة الواتساب، وصفحة المحل والمشرف، والإضافة والإرسال
 import 'package:flutter/material.dart';
-import 'package:fanni/ui/net/supervisor_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:fanni/main.dart';
@@ -13,6 +12,7 @@ import 'package:fanni/ui/send_invite.dart';
 import 'package:fanni/ui/net/pay_to.dart';
 import 'package:fanni/ui/net/supervisor_money.dart';
 import 'package:fanni/ui/net/add_supervisor.dart';
+import 'package:fanni/ui/net/people_list.dart';
 import 'package:fanni/ui/net/shop_more.dart';
 import 'package:fanni/ui/net/network_admin.dart';
 import 'package:fanni/ui/net/areas.dart';
@@ -410,10 +410,8 @@ void main() {
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/admin/invites').single.$3, {'type': 'supervisor', 'district': 'd1', 'items': [{'name': 'خالد', 'phone': '0555333111'}]});
     expect(launched.single, startsWith('https://wa.me/966555333111'));
-    // بعد الإرسال: تُفتح المتابعة بالمرشح أولاً وبتنبيه رحلته
-    expect(find.byKey(const Key('fw_focus')), findsOneWidget);
+    // بعد الإرسال: يعود إلى «الأشخاص» ويُخبره أن بطاقته هناك (لا شاشة متابعة منفصلة)
     expect(find.textContaining('أُرسلت الدعوة إلى خالد'), findsOneWidget);
-    expect(t.getTopLeft(find.text('خالد').first).dy, lessThan(t.getTopLeft(find.text('قديم')).dy));
   });
 
   testWidgets('محل المشرف: يُملأ من الخريطة ويُرسل، أو «ليس عندي محل»', (t) async {
@@ -538,18 +536,23 @@ void main() {
     expect(shared, ['v/guide-sup.mp4|966555000111', 'v/guide-sup.mp4|966555000222']);
   });
 
-  testWidgets('شاشة المشرف: بياناته ومحلاته ومستحقاته، ونقل محلاته لمشرف محدد وسحب صلاحيته من مكان واحد', (t) async {
-    await setupApp(t, user: me());
-    server.json('GET', '/api/admin/staff/a1b2c3d4e5/detail', {'id': 'a1b2c3d4e5', 'name': 'منى', 'role': 'area', 'roleName': 'مشرف مناطق', 'email': 'mona@x.com', 'phone': '966555000001', 'districtNames': ['الحمراء'],
-      'shopsCount': 3, 'shops': [{'id': 's1', 'name': 'محل النور'}, {'id': 's2', 'name': 'محل الأمانة'}, {'id': 's3', 'name': 'محل الصفا'}], 'due': 8, 'paid': 4, 'orders': 12,
-      'others': [{'id': 'b2c3d4e5f6', 'name': 'سعد', 'districtNames': ['الروضة']}]});
+  Map<String, dynamic> supRow({int shops = 3, num due = 8}) => {'id': 'a1', 'staffId': 'a1b2c3d4e5', 'name': 'منى', 'phone': '966555000001', 'state': 'linked', 'inviteId': null, 'wa': 'https://wa.me/966555000001?text=t',
+        'districtNames': ['الحمراء'], 'shopsCount': shops, 'shopNames': ['محل النور', 'محل الأمانة', 'محل الصفا'].take(shops).toList(), 'due': due, 'paid': 4, 'orders': 12,
+        'others': [{'id': 'b2c3d4e5f6', 'name': 'سعد'}]};
+
+  testWidgets('بطاقة المشرف: أرقامه وكل أزراره على البطاقة، ونقل محلاته لمشرف محدد وسحب صلاحيته بلا شاشة أخرى', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': [], 'items': [supRow()]});
     server.json('POST', '/api/admin/staff/a1b2c3d4e5/remove', {'ok': true, 'movable': 3, 'left': 0, 'deleted': false});
-    await t.pumpWidget(MaterialApp(home: const SupervisorScreen(staffId: 'a1b2c3d4e5', name: 'منى'), navigatorObservers: const []));
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'supervisor'))));
     await t.pumpAndSettle();
-    expect(find.text('3'), findsOneWidget);                       // محلاته
-    expect(find.text('8 ريال'), findsOneWidget);                  // مستحقاته
-    expect(find.byKey(const Key('sup_settle')), findsOneWidget);
+    expect(find.byKey(const Key('sup_n_shops_a1b2c3d4e5')), findsOneWidget);
+    expect(find.text('8 ريال'), findsOneWidget);
+    expect(find.byKey(const Key('sup_settle_a1b2c3d4e5')), findsOneWidget);
+    expect(find.byKey(const Key('call_a1')), findsOneWidget);
     expect(find.textContaining('محل النور'), findsOneWidget);
+    await t.tap(find.byKey(const Key('rm_a1')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('sup_tf_b2c3d4e5f6')));
     await t.pumpAndSettle();
     await t.ensureVisible(find.byKey(const Key('sup_revoke')));
@@ -562,12 +565,13 @@ void main() {
     expect(server.where('POST', '/api/admin/staff/a1b2c3d4e5/remove').single.$3, {'deleteAccount': false, 'transferTo': 'b2c3d4e5f6'});
   });
 
-  testWidgets('شاشة المشرف: حذفه وحسابه مع حذف محلاته من شاشة واحدة', (t) async {
-    await setupApp(t, user: me());
-    server.json('GET', '/api/admin/staff/a1b2c3d4e5/detail', {'id': 'a1b2c3d4e5', 'name': 'منى', 'role': 'area', 'roleName': 'مشرف مناطق', 'email': 'mona@x.com', 'phone': '966555000001', 'districtNames': [],
-      'shopsCount': 2, 'shops': [{'id': 's1', 'name': 'محل النور'}, {'id': 's2', 'name': 'محل الأمانة'}], 'due': 0, 'paid': 0, 'orders': 0, 'others': []});
+  testWidgets('بطاقة المشرف: حذفه وحسابه مع حذف محلاته من البطاقة نفسها', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': [], 'items': [supRow(shops: 2, due: 0)]});
     server.json('POST', '/api/admin/staff/a1b2c3d4e5/remove', {'ok': true, 'movable': 0, 'left': 0, 'shopsDeleted': 2, 'deleted': true});
-    await t.pumpWidget(MaterialApp(home: const SupervisorScreen(staffId: 'a1b2c3d4e5', name: 'منى'), navigatorObservers: const []));
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'supervisor'))));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('rm_a1')));
     await t.pumpAndSettle();
     await t.ensureVisible(find.byKey(const Key('sup_tf_delete')));
     await t.tap(find.byKey(const Key('sup_tf_delete')));

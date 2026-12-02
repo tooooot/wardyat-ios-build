@@ -27,7 +27,6 @@ import 'team_admin.dart';
 import 'net/people_list.dart';
 import 'hub.dart';
 import 'footer.dart' show GlobalFooter;
-import 'net/follow.dart';
 import 'net/areas.dart';
 import 'services.dart' show money;
 import 'customers_admin.dart';
@@ -193,7 +192,6 @@ void staffGo(BuildContext context, String go) {
     'tickets' => const TicketsAdminScreen(),
     'finance' => const FinanceAdminScreen(),
     'collect' => const CollectionsScreen(),
-    'follow' => const FollowScreen(),
     'areas' => const AreasScreen(),
     'identities' => const IdentityAdminScreen(),
     'vehicles' => const VehiclesAdminScreen(),
@@ -299,7 +297,8 @@ class _StaffHomeState extends State<StaffHome> {
     void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => _pollActions());
     Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
     final pi = tabs.indexOf('persons');
-    if (pi >= 0 && const ['workers', 'people', 'customers'].contains(go) && _segsFor(_role).contains(go)) { setState(() { _seg = go; _segN++; _i = pi; }); return; }
+    final tgt = go == 'follow' ? (_segsFor(_role).contains('supervisors') ? 'supervisors' : 'shops') : go;   // المتابعة صارت بطاقات «الأشخاص»
+    if (pi >= 0 && const ['workers', 'people', 'customers', 'supervisors', 'shops'].contains(tgt) && _segsFor(_role).contains(tgt)) { setState(() { _seg = tgt; _segN++; _i = pi; }); return; }
     final i = tabs.indexOf(go);
     if (i >= 0) { setState(() => _i = i); return; }
     switch (go) {
@@ -316,7 +315,6 @@ class _StaffHomeState extends State<StaffHome> {
       case 'journeys': push(const JourneysAdminScreen());
       case 'stage': push(const StageAdminScreen());
       case 'collect': push(const CollectionsScreen());
-      case 'follow': push(const FollowScreen());
       case 'areas': push(const AreasScreen());
       case 'expansion': push(const ExpansionAdminScreen());
       default:

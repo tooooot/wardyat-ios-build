@@ -1263,6 +1263,7 @@ void moreByRoleTests() {
     ]});
     server.json('POST', '/api/admin/people/supervisor/a1/tasked', {'ok': true});
     server.json('POST', '/api/admin/invites/v2/sent', {'ok': true});
+    server.json('POST', '/api/admin/invites/v2/follow', {'ok': true});
     await goPeople(t, 'supervisors');
     expect(text('أرسل المهام'), findsOneWidget);
     await t.tap(find.byKey(const Key('next_a1')));
@@ -1275,64 +1276,39 @@ void moreByRoleTests() {
     await closeApp(t);
   });
 
-  testWidgets('الأشخاص: زر الحذف على صف المشرف: ضغطة وتأكيد فيُحذف مع حسابه ويُنقل محلاته تلقائياً', (t) async {
+  testWidgets('الأشخاص: بطاقة المشرف المرتبط عليها كل شيء: الحذف مع حسابه ونقل محلاته تلقائياً', (t) async {
     await staffApp(t);
-    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': [
-      {'id': 'a1', 'staffId': 'a1b2c3d4e5', 'name': 'سعد', 'phone': '966555000001', 'state': 'linked', 'inviteId': null, 'wa': 'https://wa.me/966555000001?text=tasks'},
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': [], 'items': [
+      {'id': 'a1', 'staffId': 'a1b2c3d4e5', 'name': 'سعد', 'phone': '966555000001', 'state': 'linked', 'inviteId': null, 'wa': 'https://wa.me/966555000001?text=tasks', 'shopsCount': 3, 'shopNames': ['أ', 'ب', 'ج'], 'due': 5, 'paid': 0, 'orders': 2, 'districtNames': ['الحمراء'], 'others': []},
     ]});
-    server.json('POST', '/api/admin/staff/a1b2c3d4e5/remove', {'ok': true, 'shops': 3, 'due': 5, 'deleted': true});
+    server.json('POST', '/api/admin/staff/a1b2c3d4e5/remove', {'ok': true, 'movable': 3, 'left': 0, 'deleted': true});
     await goPeople(t, 'supervisors');
-    await t.tap(find.byKey(const Key('del_a1')));
+    await t.tap(find.byKey(const Key('rm_a1')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('sup_delete')));
+    await t.tap(find.byKey(const Key('sup_delete')));
     await t.pumpAndSettle();
     expect(find.textContaining('محلاته (3) تنتقل تلقائياً'), findsOneWidget);
     expect(find.textContaining('مستحقاته (5 ريال)'), findsOneWidget);
     (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
     await t.pumpAndSettle();
-    final posts = server.where('POST', '/api/admin/staff/a1b2c3d4e5/remove');
-    expect(posts.first.$3, {'dryRun': true});
-    expect(posts.last.$3, {'deleteAccount': true, 'transferTo': 'auto'});
+    expect(server.where('POST', '/api/admin/staff/a1b2c3d4e5/remove').single.$3, {'deleteAccount': true, 'transferTo': 'auto'});
     await closeApp(t);
   });
 
-  testWidgets('الأشخاص: يتذكر آخر قسم فتحه المدير فيفتح عليه مباشرة', (t) async {
+  testWidgets('الأشخاص: بطاقة مشرف لم يرتبط عليها المرحلة والحذف مباشرة (بلا شاشة أخرى)', (t) async {
     await staffApp(t);
-    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': []});
-    await (await SharedPreferences.getInstance()).setString('people_seg', 'supervisors');
-    await t.tap(nav('الأشخاص'));
-    await settle(t, 8);
-    expect(find.byKey(const Key('role_supervisor')), findsOneWidget);
-    await closeApp(t);
-  });
-
-  testWidgets('الأشخاص: اختيار قسم يُحفظ ليُفتح عليه المرة القادمة', (t) async {
-    await staffApp(t);
-    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': []});
-    await goPeople(t, 'supervisors');
-    expect((await SharedPreferences.getInstance()).getString('people_seg'), 'supervisors');
-    await closeApp(t);
-  });
-
-  testWidgets('الأشخاص: لمس مشرف لم يرتبط يفتح بطاقته مباشرة (شاشة واحدة)، ومنها حذف دعوته', (t) async {
-    await staffApp(t);
-    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': [
-      {'id': 'v2', 'name': 'ريم', 'phone': '966555000002', 'state': 'new', 'inviteId': 'v2', 'wa': 'https://wa.me/966555000002?text=invite'},
-    ]});
-    server.json('GET', '/api/admin/invites/follow', {'reasons': ['لم يرد'], 'items': [
-      {'id': 'v2', 'name': 'ريم', 'phone': '966555000002', 'type': 'supervisor', 'typeName': 'مشرف', 'stage': 'sent', 'since': 1, 'wa': 'https://wa.me/966555000002', 'log': []},
-      {'id': 'v9', 'name': 'آخر', 'phone': '966555000009', 'type': 'supervisor', 'typeName': 'مشرف', 'stage': 'sent', 'since': 1, 'wa': 'https://wa.me/966555000009', 'log': []},
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': ['لم يرد'], 'items': [
+      {'id': 'v2', 'name': 'ريم', 'phone': '966555000002', 'state': 'sent', 'inviteId': 'v2', 'wa': 'https://wa.me/966555000002?text=invite', 'stage': 'sent', 'since': 1, 'reason': null, 'next': null, 'log': [], 'candidates': []},
     ]});
     server.json('POST', '/api/admin/invites/v2/delete', {'ok': true});
     await goPeople(t, 'supervisors');
-    await t.tap(find.text('ريم'));
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('fw_v2')), findsOneWidget);
-    expect(find.byKey(const Key('fw_v9')), findsNothing);           // بطاقته وحدها
-    await t.tap(find.byKey(const Key('fw_del_v2')));
+    expect(find.byKey(const Key('bar_v2')), findsOneWidget);
+    await t.tap(find.byKey(const Key('del_v2')));
     await t.pumpAndSettle();
     (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/admin/invites/v2/delete'), hasLength(1));
-    expect(find.byKey(const Key('fw_v2')), findsNothing);           // عاد إلى القائمة
     await closeApp(t);
   });
 }

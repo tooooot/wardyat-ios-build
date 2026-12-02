@@ -1,0 +1,281 @@
+// بطاقة الشخص: صفحة واحدة لكل شيء. الاسم والمرحلة والأرقام، وكل الأزرار عليها (إرسال، اتصال، ربط، متابعة، تحويل، سحب الصلاحية، حذف).
+import 'package:flutter/material.dart';
+import '../../api.dart';
+import '../../main.dart' show navy;
+import '../ext.dart';
+import '../send_invite.dart';
+import '../widgets.dart';
+import 'common.dart';
+
+const _stateAr = {'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'tasked': 'مرتبط · وصلته المهام'};
+const _stageColor = {'sent': Color(0xFFE67700), 'opened': Color(0xFFB8860B), 'setup': Color(0xFF1565C0)};
+const _red = Color(0xFFC62828);
+
+/// رحلة المدعو حتى أول مبلغ يقبضه فنيّه: أُرسلت ← فتح ← سجّل ← المهام ← أول فني ← قبض
+class JourneyBar extends StatelessWidget {
+  const JourneyBar(this.stage, {super.key});
+  final String stage;
+  @override
+  Widget build(BuildContext context) {
+    const labels = ['أُرسلت', 'فتح', 'سجّل', 'المهام', 'أول فني', 'قبض'];
+    final at = const {'sent': 1, 'opened': 2, 'setup': 3}[stage] ?? 1;
+    return Row(children: [
+      for (var k = 0; k < labels.length; k++)
+        Expanded(
+          child: Column(children: [
+            Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: k < at ? const Color(0xFF2E9E5B) : k == at ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
+            const SizedBox(height: 3),
+            Text(labels[k], style: TextStyle(fontSize: 10.5, fontWeight: k == at ? FontWeight.w900 : FontWeight.w400)),
+          ]),
+        ),
+    ]);
+  }
+}
+
+class PersonCard extends StatefulWidget {
+  const PersonCard({super.key, required this.role, required this.i, required this.reasons, required this.owner, required this.onChanged});
+  final String role;
+  final Map<String, dynamic> i;
+  final List<String> reasons;
+  final bool owner;
+  final Future<void> Function() onChanged;
+  @override
+  State<PersonCard> createState() => _PersonCardState();
+}
+
+class _PersonCardState extends State<PersonCard> {
+  bool open = false, busy = false;
+  /// مصير محلات المشرف عند إزالته: auto | none | delete | معرّف مشرف آخر
+  String transfer = 'auto';
+
+  Map<String, dynamic> get i => widget.i;
+  bool get linked => i['state'] == 'linked' || i['state'] == 'tasked';
+  bool get isSup => widget.role == 'supervisor';
+  String get path => '/api/admin/people/${widget.role}';
+
+  Future<void> _after() async => widget.onChanged();
+
+  Future<void> _next() async {
+    await sendInvite(context, '${i['wa']}');
+    if (!mounted) return;
+    if (linked) {
+      await call(context, () => Api.post('$path/${i['id']}/tasked', {}));
+    } else if (i['inviteId'] != null) {
+      await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/sent', {}));
+      await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/follow', {'how': 'whatsapp'}));
+    }
+    if (mounted) await _after();
+  }
+
+  Future<void> _call() async {
+    await safeOpen(context, 'tel:+${i['phone']}');
+    if (i['inviteId'] != null && mounted) {
+      await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/follow', {'how': 'call'}));
+      if (mounted) await _after();
+    }
+  }
+
+  Future<void> _linkUser() async {
+    final cands = maps(i['candidates']);
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
+          Text('من سجّل في التطبيق وهو ${i['name']}؟', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          const Text('حسابات سجّلت بعد إرسال الدعوة ولم ترتبط بأحد. الأرجح أولاً.', style: TextStyle(color: muted)),
+          const SizedBox(height: 8),
+          for (final c in cands)
+            ListTile(
+              key: Key('fw_cand_${c['id']}'),
+              leading: Icon(c['match'] == 'weak' ? Icons.person_search : Icons.person_outline),
+              title: Text('${c['name']}'),
+              subtitle: Text('${c['email']}${c['match'] == 'weak' ? ' · على الأرجح' : ''}'),
+              onTap: () => Navigator.pop(ctx, c),
+            ),
+        ]),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final j = await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/link-user', {'userId': picked['id']}));
+    if (j != null && mounted) {
+      toast(context, 'رُبط ${picked['name']} بدعوة ${i['name']}');
+      await _after();
+    }
+  }
+
+  Future<void> _why() async {
+    String? reason = i['reason'] as String?;
+    var days = 1;
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text('ماذا حصل مع ${i['name']}؟', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              const Text('متى أتابعه؟', style: TextStyle(fontWeight: FontWeight.w800)),
+              Wrap(spacing: 8, children: [for (final d in const [(1, 'غداً'), (3, 'بعد 3 أيام'), (7, 'الأسبوع القادم')]) ChoiceChip(label: Text(d.$2), selected: days == d.$1, onSelected: (_) => set(() => days = d.$1))]),
+              const SizedBox(height: 14),
+              const Text('اختر السبب لتحفظ', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: [for (final r in widget.reasons) ChoiceChip(key: Key('why_$r'), label: Text(r), selected: reason == r, onSelected: (_) { reason = r; Navigator.pop(ctx, true); })]),
+              if (maps(i['log']).isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text('السجل', style: TextStyle(fontWeight: FontWeight.w800)),
+                for (final l in maps(i['log'])) Text('• ${_date(l['at'] as num)} · ${l['text']}'),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (ok == true && mounted) {
+      await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/follow', {'reason': reason, 'nextDays': days}));
+      if (mounted) await _after();
+    }
+  }
+
+  static String _date(num ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms.toInt());
+    return '${d.day}/${d.month}';
+  }
+
+  Future<void> _deleteInvite() async {
+    if (!await confirmSheet(context, 'حذف دعوة ${i['name']}؟ يتوقف رابطها عن العمل.', yes: 'احذف')) return;
+    await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/delete', {}));
+    if (mounted) await _after();
+  }
+
+  Future<void> _settle() async {
+    final due = i['due'];
+    if (!await confirmSheet(context, 'حوّلتَ $due ريال إلى ${i['name']}؟ التطبيق لا يحوّل مالاً: حوّل من بنكك أولاً ثم سجّل هنا.', yes: 'نعم حوّلت')) return;
+    final j = await call(context, () => Api.post('/api/admin/supervisors/${i['staffId']}/settle', {}));
+    if (j != null && mounted) await _after();
+  }
+
+  String _plan() {
+    final n = (i['shopsCount'] as num?) ?? 0;
+    if (n == 0) return '';
+    if (transfer == 'none') return 'محلاته ($n) تبقى بلا مشرف.';
+    if (transfer == 'delete') return 'محلاته ($n) تُحذف نهائياً.';
+    if (transfer == 'auto') return 'محلاته ($n) تنتقل تلقائياً إلى مشرف حيّ كل محل، وما لا حيّ له يبقى بلا مشرف.';
+    final to = maps(i['others']).where((o) => o['id'] == transfer).firstOrNull;
+    return 'محلاته ($n) كلها تنتقل إلى ${to?['name'] ?? ''}.';
+  }
+
+  Future<void> _remove({required bool deleteAccount}) async {
+    final due = (i['due'] as num?) ?? 0;
+    final msg = [
+      deleteAccount ? 'حذف ${i['name']} وحسابه نهائياً؟ لا رجعة.' : 'سحب صلاحية ${i['name']}؟ يبقى حسابه عميلاً.',
+      if (_plan().isNotEmpty) _plan(),
+      if (due > 0) 'مستحقاته ($due ريال) تبقى ظاهرة في «حصص المشرفين».',
+    ].join('\n');
+    if (!await confirmSheet(context, msg, yes: deleteAccount ? 'احذف' : 'اسحب الصلاحية')) return;
+    setState(() => busy = true);
+    final j = await call(context, () => Api.post('/api/admin/staff/${i['staffId']}/remove', {'deleteAccount': deleteAccount, 'transferTo': transfer}));
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (j == null) return;
+    final left = (j['left'] as num?) ?? 0;
+    toast(context, [
+      deleteAccount ? (j['deleted'] == true ? 'حُذف ${i['name']} وحسابه' : 'سُحبت صلاحيته${j['blocked'] != null ? '، ولم يُحذف الحساب: ${j['blocked']}' : ''}') : 'سُحبت صلاحيته',
+      if ((j['movable'] as num? ?? 0) > 0) 'نُقل ${j['movable']} محلاً',
+      if ((j['shopsDeleted'] as num? ?? 0) > 0) 'حُذف ${j['shopsDeleted']} محلاً',
+      if (left > 0) '$left بلا مشرف',
+    ].join(' · '));
+    await _after();
+  }
+
+  Widget _num(String label, String value, {Key? key}) => Expanded(
+        child: Column(key: key, children: [
+          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: navy)),
+          Text(label, style: const TextStyle(fontSize: 12, color: muted)),
+        ]),
+      );
+
+  Widget _nextButton() {
+    final key = Key('next_${i['id']}');
+    if (i['wa'] == null) return const Text('لا جوال', style: TextStyle(color: muted));
+    const size = Size(104, 44);
+    return switch (i['state']) {
+      'tasked' => OutlinedButton(key: key, style: OutlinedButton.styleFrom(minimumSize: size), onPressed: _next, child: const Text('تم ✓')),
+      'linked' => FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: size), onPressed: _next, child: const Text('أرسل المهام')),
+      final s => FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: size, backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white), onPressed: _next, child: Text(s == 'new' ? 'أرسل الدعوة' : 'ذكّره')),
+    };
+  }
+
+  Widget _panel() => Container(
+        key: Key('rm_panel_${i['id']}'),
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: const Color(0xFFFFF4EE), borderRadius: BorderRadius.circular(10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (((i['shopsCount'] as num?) ?? 0) > 0) ...[
+            const Text('ماذا يحدث لمحلاته؟', style: TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              ChoiceChip(key: const Key('sup_tf_auto'), showCheckmark: false, label: const Text('تلقائياً حسب الحي'), selected: transfer == 'auto', onSelected: (_) => setState(() => transfer = 'auto')),
+              for (final o in maps(i['others'])) ChoiceChip(key: Key('sup_tf_${o['id']}'), showCheckmark: false, label: Text('كلها إلى ${o['name']}'), selected: transfer == o['id'], onSelected: (_) => setState(() => transfer = '${o['id']}')),
+              ChoiceChip(key: const Key('sup_tf_delete'), showCheckmark: false, label: const Text('احذف محلاته'), selected: transfer == 'delete', onSelected: (_) => setState(() => transfer = 'delete')),
+              ChoiceChip(key: const Key('sup_tf_none'), showCheckmark: false, label: const Text('تبقى بلا مشرف'), selected: transfer == 'none', onSelected: (_) => setState(() => transfer = 'none')),
+            ]),
+            const SizedBox(height: 8),
+          ],
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            OutlinedButton.icon(key: const Key('sup_revoke'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFE64A19), side: const BorderSide(color: Color(0xFFFF7043), width: 1.5)), onPressed: busy ? null : () => _remove(deleteAccount: false), icon: const Icon(Icons.person_off_outlined), label: const Text('اسحب الصلاحية (يبقى حسابه)')),
+            OutlinedButton.icon(key: const Key('sup_delete'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red, width: 1.5)), onPressed: busy ? null : () => _remove(deleteAccount: true), icon: const Icon(Icons.delete_outline), label: const Text('احذفه وحسابه')),
+          ]),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final stage = '${i['stage'] ?? ''}';
+    final pending = !linked && i['inviteId'] != null;
+    final due = (i['due'] as num?) ?? 0;
+    final dist = (i['districtNames'] is List) ? (i['districtNames'] as List).join('، ') : '';
+    final owner = widget.owner;
+    return Card(
+      key: i['staffId'] != null ? Key('person_${i['staffId']}') : Key('person_inv_${i['id']}'),
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${i['name']}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _stageColor[stage] ?? Colors.black87)),
+          Text('${_stateAr[i['state']] ?? ''}${dist.isEmpty ? '' : ' · $dist'}${i['phone'] != null ? ' · ${ltr(i['phone'])}' : ''}', style: const TextStyle(color: muted)),
+          if (pending && stage.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('السبب: ${i['reason'] ?? 'لم يُسجَّل'}'),
+            const SizedBox(height: 6),
+            JourneyBar(stage, key: Key('bar_${i['id']}')),
+          ],
+          if (i['staffId'] != null) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              _num('محلاته', '${i['shopsCount'] ?? 0}', key: Key('sup_n_shops_${i['staffId']}')),
+              _num('طلباته', '${i['orders'] ?? 0}'),
+              _num('مستحقاته', '$due ريال', key: Key('sup_n_due_${i['staffId']}')),
+            ]),
+            if (i['shopNames'] is List && (i['shopNames'] as List).isNotEmpty)
+              Text((i['shopNames'] as List).take(4).join('، ') + (((i['shopsCount'] as num?) ?? 0) > 4 ? ' …' : ''), style: const TextStyle(fontSize: 12.5, color: muted)),
+          ],
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            _nextButton(),
+            if (i['phone'] != null) OutlinedButton.icon(key: Key('call_${i['id']}'), onPressed: _call, icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
+            if (owner && maps(i['candidates']).isNotEmpty) FilledButton(key: Key('fw_link_${i['id']}'), onPressed: _linkUser, child: const Text('سجّل؟ اربطه')),
+            if (pending && stage.isNotEmpty) OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟')),
+            if (due > 0 && owner) FilledButton(key: Key('sup_settle_${i['staffId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC107), foregroundColor: Colors.black87), onPressed: busy ? null : _settle, child: const Text('حوّلتُ له المستحقات')),
+            if (owner && isSup && i['staffId'] != null) OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف')),
+            if (owner && pending) OutlinedButton.icon(key: Key('del_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: _deleteInvite, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('احذف الدعوة')),
+          ]),
+          if (open) _panel(),
+        ]),
+      ),
+    );
+  }
+}

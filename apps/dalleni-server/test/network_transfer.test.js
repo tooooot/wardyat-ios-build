@@ -105,3 +105,19 @@ test('حذف دعوة غير مرتبطة، ورفض حذف المرتبطة؛ �
   const rows = people.list('supervisor', { type: 'owner' }).items;
   assert.ok(rows.every((r) => r.staffId), 'كل مشرف مرتبط له staffId');
 });
+
+test('قائمة الأشخاص تحمل كل ما تحتاجه البطاقة: المحلات والمستحقات للمرتبط، والمرحلة للمعلّق', () => {
+  const people = require('../lib/people');
+  const d = store.data(); d.users = {}; d.staff = {}; d.shops = {}; d.partners = {}; d.ledger = [];
+  d.invites = { p1: mkInv('p1'), p2: { ...mkInv('p2'), phone: '966511111111', sentAt: Date.now() - 1000 } };
+  d.users.u1 = { id: 'u1', role: 'customer', name: 'أ', email: 'p1@x.com', emailVerified: true, createdAt: Date.now() + 1 };
+  assert.ok(network.linkUser('p1', 'u1', ident).ok);
+  const a = Object.keys(d.staff)[0].slice(0, 10);
+  d.shops.s1 = { id: 's1', name: 'محل 1', supervisorId: a };
+  d.ledger.push({ id: 'l1', kind: 'supervisor', staffId: a, status: 'accrued', share: 2 });
+  const l = people.list('supervisor', { type: 'owner', id: 'owner' });
+  const linked = l.items.find((x) => x.staffId === a); const pending = l.items.find((x) => x.id === 'p2');
+  assert.equal(linked.shopsCount, 1); assert.deepEqual(linked.shopNames, ['محل 1']); assert.equal(linked.due, 2); assert.ok(Array.isArray(linked.others));
+  assert.equal(pending.stage, 'sent'); assert.ok(Array.isArray(pending.candidates));
+  assert.ok(l.reasons.length > 3);
+});
