@@ -55,20 +55,25 @@ Future<void> nativeStopTracking() async {
 }
 
 /// جهة اتصال بمنتقي النظام (التطبيق الأصلي فقط): {name, phone} أو null
+String lastPickNote = '';
+
 Future<Map<String, String>?> nativePickContact() async {
+  lastPickNote = '';
   try {
     await _ensureBridge();
     final n = _n;
-    if (n == null) return null;
+    if (n == null) { lastPickNote = 'الجسر غير محمّل'; return null; }
     final r = n.callMethodVarArgs<JSAny?>('pickContact'.toJS, []);
-    if (r == null) return null;
+    if (r == null) { lastPickNote = 'المنتقي لم يعد شيئاً'; return null; }
     final o = await (r as JSPromise<JSAny?>).toDart;
-    if (o == null) return null;
+    if (o == null) { lastPickNote = 'نتيجة فارغة'; return null; }
     final ob = o as JSObject;
     String s(String k) { final v = ob[k]; return v == null ? '' : (v as JSString).toDart; }
     final name = s('name'), phone = s('phone');
-    return phone.isEmpty ? null : {'name': name, 'phone': phone};
-  } catch (_) {
+    if (phone.isEmpty) { lastPickNote = 'لم يُختر رقم (أُلغي الاختيار أو لا رقم للجهة)'; return null; }
+    return {'name': name, 'phone': phone};
+  } catch (e) {
+    lastPickNote = 'خطأ: $e';
     return null;
   }
 }

@@ -25,7 +25,8 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
 
   Future<void> _contact() async {
     final c = await Native.pickContactFn();
-    if (c == null || !mounted) return;
+    if (!mounted) return;
+    if (c == null) return toast(context, 'لم تُضف جهة اتصال${Native.pickNote.isEmpty ? '' : ' (${Native.pickNote})'}. اكتب الاسم والرقم');
     setState(() {
       name.text = c['name'] ?? '';
       phone.text = c['phone'] ?? '';

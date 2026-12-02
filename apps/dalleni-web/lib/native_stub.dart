@@ -4,6 +4,7 @@ Future<bool> nativeStartTracking(String url, String token) async => false;
 Future<void> nativeStopTracking() async {}
 Future<String> nativeDiag() async => 'no-native';
 Future<bool> nativeNotify(String title, String body) async => false;
+String lastPickNote = '';
 Future<Map<String, String>?> nativePickContact() async => null;
 Future<Map<String, String>?> nativeAppleSignIn(String nonce) async => null;
 Future<Map<String, String>?> nativeGoogleSignIn(String clientId, String nonce) async => null;

@@ -31,7 +31,7 @@ class _AddCustomersState extends State<AddCustomersScreen> {
   Future<void> _contact() async {
     final c = await Native.pickContactFn();
     if (!mounted) return;
-    if (c == null) return toast(context, 'تعذّر فتح جهات الاتصال. ألصق قائمة');
+    if (c == null) return toast(context, 'تعذّر فتح جهات الاتصال${Native.pickNote.isEmpty ? '' : ' (${Native.pickNote})'}. ألصق قائمة');
     setState(() => people.add({'name': (c['name'] ?? '').isEmpty ? c['phone']! : c['name']!, 'phone': c['phone']!}));
   }
 

@@ -58,7 +58,7 @@ class _AddPeopleState extends State<AddPeopleScreen> {
   Future<void> _contact() async {
     final c = await Native.pickContactFn();
     if (!mounted) return;
-    if (c == null) return toast(context, 'اختر من جهات الاتصال، أو اكتب الاسم والرقم');
+    if (c == null) return toast(context, 'لم تُضف جهة اتصال${Native.pickNote.isEmpty ? '' : ' (${Native.pickNote})'}. اكتب الاسم والرقم');
     setState(() => pending.add({'name': (c['name'] ?? '').isEmpty ? c['phone']! : c['name']!, 'phone': c['phone']!}));
   }
 
