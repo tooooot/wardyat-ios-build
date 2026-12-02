@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1296,14 +1297,18 @@ void moreByRoleTests() {
   testWidgets('الأشخاص: يتذكر آخر قسم فتحه المدير فيفتح عليه مباشرة', (t) async {
     await staffApp(t);
     server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': []});
-    await goPeople(t, 'supervisors');
-    expect(find.byKey(const Key('role_supervisor')), findsOneWidget);
-    await closeApp(t);
-    await staffApp(t);
-    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': []});
+    await (await SharedPreferences.getInstance()).setString('people_seg', 'supervisors');
     await t.tap(nav('الأشخاص'));
     await settle(t, 8);
     expect(find.byKey(const Key('role_supervisor')), findsOneWidget);
+    await closeApp(t);
+  });
+
+  testWidgets('الأشخاص: اختيار قسم يُحفظ ليُفتح عليه المرة القادمة', (t) async {
+    await staffApp(t);
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': []});
+    await goPeople(t, 'supervisors');
+    expect((await SharedPreferences.getInstance()).getString('people_seg'), 'supervisors');
     await closeApp(t);
   });
 
