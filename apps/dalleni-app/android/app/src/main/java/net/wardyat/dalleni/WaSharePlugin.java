@@ -45,7 +45,7 @@ public class WaSharePlugin extends Plugin {
       for (String pkg : new String[] { "com.whatsapp", "com.whatsapp.w4b" }) {
         Intent i = new Intent(base);
         i.setPackage(pkg);
-        if (phone != null && !phone.isEmpty()) i.putExtra("jid", phone + "@s.whatsapp.net");
+        // لا نمرّر "jid": مع ملف مرفق يتصرف واتساب بغير المتوقع (أُرسل الفيديو لمحادثتين). يختار المستخدم المحادثة مرة واحدة.
         try { getActivity().startActivity(i); call.resolve(ok); return; } catch (ActivityNotFoundException ignored) { }
       }
       getActivity().startActivity(Intent.createChooser(base, "أرسل الدعوة"));
