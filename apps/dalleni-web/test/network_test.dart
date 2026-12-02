@@ -389,7 +389,9 @@ void main() {
       {'id': 'v6', 'name': 'قديم', 'phone': '966555000006', 'type': 'supervisor', 'typeName': 'مشرف', 'stage': 'opened', 'since': 1, 'wa': 'https://wa.me/966555000006', 'log': []},
       {'id': 'v7', 'name': 'خالد', 'phone': '966555333111', 'type': 'supervisor', 'typeName': 'مشرف', 'stage': 'sent', 'since': 2, 'wa': 'https://wa.me/966555333111', 'log': []},
     ]});
-    await t.pumpWidget(const MaterialApp(home: AddSupervisorScreen()));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) => TextButton(key: const Key('open_add'), onPressed: () => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen())), child: const Text('افتح'))))));
+    await t.tap(find.byKey(const Key('open_add')));
+    await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('sup_name')), 'خالد');
     await t.enterText(find.byKey(const Key('sup_phone')), '0555333111');
     await t.pumpAndSettle();
@@ -411,6 +413,7 @@ void main() {
     expect(server.where('POST', '/api/admin/invites').single.$3, {'type': 'supervisor', 'district': 'd1', 'items': [{'name': 'خالد', 'phone': '0555333111'}]});
     expect(launched.single, startsWith('https://wa.me/966555333111'));
     // بعد الإرسال: يعود إلى «الأشخاص» ويُخبره أن بطاقته هناك (لا شاشة متابعة منفصلة)
+    expect(find.byType(AddSupervisorScreen), findsNothing);          // عاد إلى «الأشخاص»
     expect(find.textContaining('أُرسلت الدعوة إلى خالد'), findsOneWidget);
   });
 
