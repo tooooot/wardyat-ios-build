@@ -1300,7 +1300,7 @@ void moreByRoleTests() {
     ]});
     server.json('POST', '/api/admin/invites/v2/delete', {'ok': true});
     await goPeople(t, 'supervisors');
-    await t.tap(find.byKey(const Key('person_inv_v2')));
+    await t.tap(find.text('ريم'));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('inv_follow')), findsOneWidget);
     await t.tap(find.byKey(const Key('inv_delete')));
