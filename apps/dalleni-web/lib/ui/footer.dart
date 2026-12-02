@@ -10,12 +10,12 @@ class GlobalFooter {
   static bool active = false;
 }
 
-/// عدد الصفحات المفتوحة في المكدّس (1 = الرئيسية وحدها)
-final ValueNotifier<int> pageDepth = ValueNotifier<int>(1);
-
+/// يعدّ الصفحات المفتوحة في المكدّس (1 = الرئيسية وحدها). عدّاد كل تطبيق مستقل عن غيره
 class DepthObserver extends NavigatorObserver {
+  DepthObserver(this.depth);
+  final ValueNotifier<int> depth;
   int _n = 1;
-  void _publish() => WidgetsBinding.instance.addPostFrameCallback((_) { if (pageDepth.value != _n) pageDepth.value = _n; });
+  void _publish() => WidgetsBinding.instance.addPostFrameCallback((_) { if (depth.value != _n) depth.value = _n; });
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
@@ -44,14 +44,15 @@ Widget? _nav() {
 
 /// يلفّ الملاح: الصفحات فوق، والشريط السفلي تحتها حين تكون هناك صفحة مفتوحة
 class FooterHost extends StatelessWidget {
-  const FooterHost({super.key, required this.child});
+  const FooterHost({super.key, required this.depth, required this.child});
+  final ValueNotifier<int> depth;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([pageDepth, session, customerTab, workerTab]),
+        listenable: Listenable.merge([depth, session]),
         builder: (c, _) {
-          final nav = pageDepth.value > 1 ? _nav() : null;
+          final nav = depth.value > 1 ? _nav() : null;
           return Column(children: [
             Expanded(child: MediaQuery.removePadding(context: c, removeBottom: nav != null, child: child)),
             // الشريط خارج الملاح فلا Overlay فوقه (التلميحات تحتاجه): نعطيه Overlay خاصاً بارتفاع الشريط
