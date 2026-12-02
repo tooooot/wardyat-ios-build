@@ -1788,11 +1788,13 @@ async function admin(req, res, url, body) {
       for (const x of plan) { for (const f of Object.values(d.referrals || {})) if (f.shopId === x.sh.id && ['pending', 'sent', 'new'].includes(f.status)) f.status = 'declined'; delete d.shops[x.sh.id]; shopsDeleted++; }
     }
     const em0 = String(sup.email || '').toLowerCase(); d.formerStaff = d.formerStaff || {}; d.formerStaff[sid] = { name: sup.name, email: em0, phone: sup.phone || null, role: sup.role, at: now() }; delete d.staff[h];
-    const freed = network.release((x) => x.staffId === sid || (em0 && String(x.email || '').toLowerCase() === em0));
+    const isMine = (x) => x.staffId === sid || (em0 && String(x.email || '').toLowerCase() === em0);
+    const mineInv = Object.values(d.invites || {}).filter(isMine).map((x) => x.id);
+    const freed = network.release(isMine);
     let deleted = false; let blocked = null;
     if (body.deleteAccount === true && em0) {
       const u = Object.values(d.users).find((x) => x.emailVerified && String(x.email || '').toLowerCase() === em0);
-      if (u) { const bl = account.blockers(u); if (bl.length) blocked = bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه'); else { const uid0 = u.id; account.remove(u); network.release((x) => x.userId === uid0); deleted = true; } }
+      if (u) { const bl = account.blockers(u); if (bl.length) blocked = bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه'); else { const uid0 = u.id; account.remove(u); network.release((x) => x.userId === uid0); deleted = true; for (const id of mineInv) delete d.invites[id]; } }
     }
     audit('removeSupervisor', { name: sup.name, moved: summary.movable, left: summary.shops - summary.movable, shopsDeleted, deleted, by: req.admin.name }); store.save();
     return send(res, 200, { ok: true, ...summary, left: summary.shops - summary.movable - shopsDeleted, shopsDeleted, invitesFreed: freed, deleted, blocked });

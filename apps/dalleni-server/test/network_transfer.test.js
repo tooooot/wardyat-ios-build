@@ -88,6 +88,7 @@ test('إزالة مشرف مع حذف محلاته نهائياً وحذف حس�
   assert.deepEqual(Object.keys(d.shops), ['s9']);                  // محلات غيره لا تُمسّ
   assert.equal(d.referrals.f1.status, 'declined');
   assert.ok(!d.users.u1 && !d.staff[kA]);
+  assert.ok(!d.invites.w1, 'عند حذف حسابه تُحذف دعوته فلا يعود في القائمة «أُرسلت»');
   assert.equal(d.ledger[0].status, 'accrued');                      // عمولته المكتسبة تبقى
 });
 
