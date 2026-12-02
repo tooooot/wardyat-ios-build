@@ -101,3 +101,13 @@ test('رابط تالف أو منتهٍ أو لم يكتمل يُسجَّل', as
   assert.ok(kinds.includes('bad_token') && kinds.includes('expired'));
   assert.equal(network.linklog().filter((e) => e.kind === 'stuck' && e.inviteId === inv.id).length, 1);
 });
+
+test('معاينة رابط واتساب (UA يبدأ بـWhatsApp/) لا تُعدّ فتحاً من المرشح', async () => {
+  const r = await call('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'مرشح معاينة', phone: '0555200010' }] }, 'k');
+  const inv = network.invites()[r.j.added[0].id];
+  const before = network.linklog().length;
+  const p = network.open(inv.token, 'WhatsApp/2.23.20.0');
+  assert.equal(p.preview, true); assert.ok(!inv.openedAt); assert.equal(network.linklog().length, before);
+  const real = network.open(inv.token, 'Mozilla/5.0 (Linux; Android 14; wv) Chrome/120 Mobile Safari/537.36');
+  assert.ok(inv.openedAt && !real.preview);
+});

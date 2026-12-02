@@ -111,6 +111,8 @@ function open(token, ua) {
   const inv = byToken(token);
   if (!inv) { log('bad_token', null, { message: 'رابط ربط غير موجود', ua, step: 'open' }); return { error: 'الرابط غير صالح. اطلب رابطاً جديداً ممن أرسله لك.' }; }
   if (!inv.boundAt && inv.expiresAt < now()) { log('expired', inv, { ua, step: 'open', message: 'انتهت صلاحية الرابط' }); return { error: 'انتهت صلاحية الرابط. اطلب رابطاً جديداً ممن أرسله لك.' }; }
+  // معاينة الرابط التي ينشئها واتساب المرسِل (UA يبدأ بـWhatsApp/) ليست فتحاً من المرشح
+  if (/^(WhatsApp|facebookexternalhit|TelegramBot|Twitterbot)/i.test(ua || '')) return { inv, inapp: false, preview: true };
   if (!inv.openedAt) { inv.openedAt = now(); store.save(); }
   const inapp = INAPP.test(ua || '');
   if (inapp) log('inapp', inv, { ua, step: 'open', level: 'warn', message: 'قد يمنع Google الدخول من هذا المتصفح' });
