@@ -54,7 +54,8 @@ class FooterHost extends StatelessWidget {
           final nav = pageDepth.value > 1 ? _nav() : null;
           return Column(children: [
             Expanded(child: MediaQuery.removePadding(context: c, removeBottom: nav != null, child: child)),
-            if (nav != null) KeyedSubtree(key: const Key('app_footer'), child: nav),
+            // الشريط خارج الملاح فلا Overlay فوقه (التلميحات تحتاجه): نعطيه Overlay خاصاً بارتفاع الشريط
+            if (nav != null) SizedBox(key: const Key('app_footer'), height: 80 + MediaQuery.of(c).padding.bottom, child: Overlay(initialEntries: [OverlayEntry(builder: (_) => nav)])),
           ]);
         },
       );

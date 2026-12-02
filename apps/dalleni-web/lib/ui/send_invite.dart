@@ -1,6 +1,5 @@
 // إرسال الدعوة: على أندرويد يُرفق المقطع ملفاً من داخل التطبيق (بلا تحميل من الخادم)، وإلا يفتح واتساب بالرسالة ورابط المقطع.
 import 'package:flutter/material.dart';
-import '../native.dart';
 import 'ext.dart';
 
 /// المقطع الذي تشير إليه الرسالة، والنص بعد إزالة رابطه. null = لا مقطع
@@ -14,8 +13,8 @@ import 'ext.dart';
   return (asset: 'v/${m.group(1)}.mp4', text: text.replaceRange(m.start, m.end, '\n'), phone: phone);
 }
 
+/// الدعوة تُفتح مباشرة في محادثة صاحب الرقم والرسالة جاهزة (ورابط المقطع داخل النص).
+/// كان المقطع يُرفق ملفاً، لكن واتساب حينها يتجاهل الرقم والنص فيضطر المدير للبحث عن الاسم.
 Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'تعذّر فتح واتساب على جوالك'}) async {
-  final v = inviteVideo(waUrl);
-  if (v != null && await Native.shareFileFn(v.asset, v.text, v.phone)) return;
   if (context.mounted) await safeOpen(context, waUrl, error: error);
 }
