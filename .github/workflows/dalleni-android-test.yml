@@ -3,6 +3,10 @@ name: Android → نسخة تجريبية (حزمة مستقلة)
 # حزمة net.wardyat.dalleni.test باسم «معلم تجريبي» تُثبَّت بجانب نسخة المتجر. غير موقّعة هنا: تُوقَّع على السيرفر.
 on:
   workflow_dispatch:
+    inputs:
+      live:
+        description: "الواجهة تُحمَّل من الخادم مباشرة (true) أو مضمّنة (false)"
+        default: "false"
 
 jobs:
   build:
@@ -18,6 +22,18 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm install --no-audit --no-fund
+      - name: Live UI mode (الواجهة من الخادم مباشرة)
+        if: ${{ inputs.live == 'true' }}
+        working-directory: apps/dalleni-app
+        run: |
+          python3 - <<'PY'
+          import json
+          p = 'capacitor.config.json'
+          j = json.load(open(p))
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net', '*.wardyat.net', 'accounts.google.com', 'appleid.apple.com']}
+          json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
+          print(json.dumps(j['server']))
+          PY
       - name: Firebase config
         run: echo "${{ secrets.DALLENI_GOOGLE_SERVICES_B64 }}" | base64 -d > android/app/google-services.json
       - name: Rename package and app
