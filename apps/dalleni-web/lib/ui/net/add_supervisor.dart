@@ -51,7 +51,7 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
   }
 
   Future<void> _pick() async {
-    final d = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => const DistrictPicker()));
+    final d = await showModalBottomSheet<Map<String, dynamic>>(context: context, isScrollControlled: true, useSafeArea: true, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))), clipBehavior: Clip.antiAlias, builder: (_) => const DistrictPicker());   // ورقة فوق الشاشة لا شاشة جديدة
     if (d != null && mounted) setState(() { district = d; suggested = false; });
   }
 

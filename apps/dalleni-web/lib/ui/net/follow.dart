@@ -1,9 +1,9 @@
 // «أُرسلت ولم ترتبط»: لماذا لم يسجّل، ومتى نعود إليه. الرسالة يرسلها صاحبها بيده.
 import 'package:flutter/material.dart';
+import '../widgets.dart';
 import '../../api.dart';
 import '../ext.dart';
 import 'common.dart';
-import 'add_supervisor.dart';
 import '../send_invite.dart';
 
 const _stages = [('sent', 'لم يفتح'), ('opened', 'فتح ولم يدخل'), ('setup', 'لم يكمل')];
@@ -30,7 +30,9 @@ Widget _journeyBar(String stage) {
 class FollowScreen extends StatefulWidget {
   /// دعوة تُعرض أولاً بإطار وتنبيه (بعد إرسالها للتو)
   final String? focusId;
-  const FollowScreen({super.key, this.focusId});
+  /// بطاقة شخص واحد فقط (حين تُفتح من صفه في «الأشخاص»): بلا شرائح المراحل ولا بقية القائمة
+  final bool only;
+  const FollowScreen({super.key, this.focusId, this.only = false});
   @override
   State<FollowScreen> createState() => _FollowState();
 }
@@ -95,6 +97,14 @@ class _FollowState extends State<FollowScreen> {
       setState(() => data = j);
       toast(context, 'رُبط ${picked['name']} بدعوة ${i['name']}');
     }
+  }
+
+  Future<void> _delete(Map<String, dynamic> i) async {
+    if (!await confirmSheet(context, 'حذف دعوة ${i['name']}؟ يتوقف رابطها عن العمل.', yes: 'احذف')) return;
+    final j = await call(context, () => Api.post('/api/admin/invites/${i['id']}/delete', {}));
+    if (j == null || !mounted) return;
+    if (widget.only) { Navigator.of(context).pop(); return; }
+    await load();
   }
 
   Future<void> _reason(Map<String, dynamic> i) async {
@@ -164,7 +174,7 @@ class _FollowState extends State<FollowScreen> {
             OutlinedButton(onPressed: () => _contact(i, 'call'), child: const Text('اتصال')),
             if (maps(i['candidates']).isNotEmpty) FilledButton(key: Key('fw_link_${i['id']}'), onPressed: () => _linkUser(i), child: const Text('سجّل؟ اربطه')),
             OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: () => _reason(i), child: const Text('ماذا حصل؟')),
-            if (i['type'] == 'supervisor') OutlinedButton(key: Key('fw_replace_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFE64A19), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen())), child: const Text('استبدله')),
+            if (i['type'] == 'supervisor') OutlinedButton(key: Key('fw_del_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFC62828), side: const BorderSide(color: Color(0xFFC62828))), onPressed: () => _delete(i), child: const Text('احذف الدعوة')),
           ]),
         ]),
       ),
@@ -174,7 +184,7 @@ class _FollowState extends State<FollowScreen> {
   @override
   Widget build(BuildContext context) {
     final items = data == null ? <Map<String, dynamic>>[] : maps(data!['items']);
-    final shown = items.where((i) => stage == null || i['stage'] == stage).toList();
+    final shown = items.where((i) => widget.only ? '${i['id']}' == widget.focusId : (stage == null || i['stage'] == stage)).toList();
     final fid = widget.focusId;
     if (fid != null) shown.sort((a, b) => ('${b['id']}' == fid ? 1 : 0) - ('${a['id']}' == fid ? 1 : 0));
     final focused = fid == null ? null : items.where((i) => '${i['id']}' == fid).firstOrNull;
@@ -185,7 +195,7 @@ class _FollowState extends State<FollowScreen> {
           : RefreshIndicator(
               onRefresh: load,
               child: ListView(padding: const EdgeInsets.all(14), children: [
-                Wrap(spacing: 8, children: [
+                if (!widget.only) Wrap(spacing: 8, children: [
                   for (final s in _stages)
                     ChoiceChip(key: Key('fw_${s.$1}'), showCheckmark: false, label: Text('${s.$2} ${items.where((i) => i['stage'] == s.$1).length}'), selected: stage == s.$1, onSelected: (v) => setState(() => stage = v ? s.$1 : null)),
                 ]),

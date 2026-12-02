@@ -79,27 +79,6 @@ class _RolePeopleState extends State<RolePeople> {
     await load();
   }
 
-  /// بطاقة مشرف لم يرتبط حسابه بعد: متابعة دعوته أو حذفها
-  Future<void> _inviteCard(Map<String, dynamic> i) async {
-    final act = await showModalBottomSheet<String>(
-      context: context,
-      builder: (bc) => SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${i['name']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 4),
-        Text(_stateAr[i['state']] ?? '', style: const TextStyle(color: muted)),
-        const SizedBox(height: 14),
-        FilledButton.icon(key: const Key('inv_follow'), style: FilledButton.styleFrom(minimumSize: const Size(0, 50)), onPressed: () => Navigator.pop(bc, 'follow'), icon: const Icon(Icons.timeline), label: const Text('تابع دعوته واربط حسابه')),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(key: const Key('inv_delete'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50), foregroundColor: const Color(0xFFC62828), side: const BorderSide(color: Color(0xFFC62828), width: 1.5)), onPressed: () => Navigator.pop(bc, 'delete'), icon: const Icon(Icons.delete_outline), label: const Text('احذف الدعوة')),
-      ]))),
-    );
-    if (!mounted || act == null) return;
-    if (act == 'follow') return _open(FollowScreen(focusId: '${i['id']}'));
-    if (!await confirmSheet(context, 'حذف دعوة ${i['name']}؟ يتوقف رابطها عن العمل.', yes: 'احذف')) return;
-    await call(context, () => Api.post('/api/admin/invites/${i['id']}/delete', {}));
-    if (mounted) await load();
-  }
-
   Widget _button(Map<String, dynamic> i) {
     final key = Key('next_${i['id']}');
     if (i['wa'] == null) return const Text('لا جوال', style: TextStyle(color: muted));
@@ -116,7 +95,6 @@ class _RolePeopleState extends State<RolePeople> {
     return switch (widget.role) {
       'supervisor' => [
           b('add_supervisor', 'أضف مشرفاً', Icons.person_add_alt_1, const AddSupervisorScreen()),
-          b('people_follow', 'المتوقفون', Icons.hourglass_bottom, const FollowScreen()),
           b('people_net', 'المناطق وأخطاء الربط', Icons.map_outlined, const NetworkAdminScreen()),
         ],
       'shop' => [
@@ -152,7 +130,7 @@ class _RolePeopleState extends State<RolePeople> {
                 : _button(i),
             // المشرف المرتبط: تفتح شاشته الواحدة (نقل محلاته، سحب صلاحيته، حذفه)
             onTap: widget.owner && widget.role == 'supervisor'
-                ? (i['staffId'] != null ? () => _open(SupervisorScreen(staffId: '${i['staffId']}', name: '${i['name']}')) : (i['state'] != 'linked' && i['state'] != 'tasked' ? () => _inviteCard(i) : null))
+                ? (i['staffId'] != null ? () => _open(SupervisorScreen(staffId: '${i['staffId']}', name: '${i['name']}')) : (i['state'] != 'linked' && i['state'] != 'tasked' ? () => _open(FollowScreen(focusId: '${i['id']}', only: true)) : null))
                 : null,
           ),
       ]),

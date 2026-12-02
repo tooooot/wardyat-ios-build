@@ -1312,24 +1312,29 @@ void moreByRoleTests() {
     await closeApp(t);
   });
 
-  testWidgets('الأشخاص: لمس مشرف لم يرتبط حسابه يفتح بطاقته، ومنها حذف دعوته', (t) async {
+  testWidgets('الأشخاص: لمس مشرف لم يرتبط يفتح بطاقته مباشرة (شاشة واحدة)، ومنها حذف دعوته', (t) async {
     await staffApp(t);
     server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': [
       {'id': 'v2', 'name': 'ريم', 'phone': '966555000002', 'state': 'new', 'inviteId': 'v2', 'wa': 'https://wa.me/966555000002?text=invite'},
+    ]});
+    server.json('GET', '/api/admin/invites/follow', {'reasons': ['لم يرد'], 'items': [
+      {'id': 'v2', 'name': 'ريم', 'phone': '966555000002', 'type': 'supervisor', 'typeName': 'مشرف', 'stage': 'sent', 'since': 1, 'wa': 'https://wa.me/966555000002', 'log': []},
+      {'id': 'v9', 'name': 'آخر', 'phone': '966555000009', 'type': 'supervisor', 'typeName': 'مشرف', 'stage': 'sent', 'since': 1, 'wa': 'https://wa.me/966555000009', 'log': []},
     ]});
     server.json('POST', '/api/admin/invites/v2/delete', {'ok': true});
     await goPeople(t, 'supervisors');
     await t.tap(find.text('ريم'));
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('inv_follow')), findsOneWidget);
-    await t.tap(find.byKey(const Key('inv_delete')));
+    expect(find.byKey(const Key('fw_v2')), findsOneWidget);
+    expect(find.byKey(const Key('fw_v9')), findsNothing);           // بطاقته وحدها
+    await t.tap(find.byKey(const Key('fw_del_v2')));
     await t.pumpAndSettle();
     (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/admin/invites/v2/delete'), hasLength(1));
+    expect(find.byKey(const Key('fw_v2')), findsNothing);           // عاد إلى القائمة
     await closeApp(t);
   });
-}
 
 void restrictedButtonsTests() {
   testWidgets('الأزرار المحجوبة: مشرف النزاعات يرى «حلّ» والاتصال فقط، بلا «افتح الطلب» و«جنّد»؛ ومدير التشغيل يراها', (t) async {
