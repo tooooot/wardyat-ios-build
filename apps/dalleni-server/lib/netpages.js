@@ -287,6 +287,13 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
     if (!owner) { fail(res, 403, 'للمدير فقط'); return true; }
     const r = network.renew(x[1]); if (r.error) fail(res, 400, r.error); else send(res, 200, r); return true;
   }
+  if ((x = p.match(/^\/invites\/([^/]+)\/delete$/)) && m === 'POST') {   // حذف دعوة لم يرتبط بها أحد (المدير)
+    if (!owner) { fail(res, 403, 'للمدير فقط'); return true; }
+    const inv = network.invites()[x[1]];
+    if (!inv) fail(res, 404, 'غير موجودة'); else if (inv.doneAt || inv.staffId) fail(res, 400, 'هذه الدعوة مرتبطة بحساب: افتح شاشة صاحبها واسحب صلاحيته');
+    else { delete network.invites()[x[1]]; store.save(); send(res, 200, { ok: true }); }
+    return true;
+  }
   if (p === '/linklog' && m === 'GET') { send(res, 200, { kinds: network.KIND_AR, items: network.linklog().slice(-200).reverse() }); return true; }
   if ((x = p.match(/^\/linklog\/([^/]+)\/resolve$/)) && m === 'POST') { if (network.resolve(x[1])) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); return true; }
   return false;

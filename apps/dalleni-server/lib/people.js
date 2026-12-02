@@ -40,7 +40,7 @@ function list(role, by) {
   for (const x of Object.values(network.invites())) {
     if (x.type !== role || (scope && !(x.by.type === by.type && x.by.id === by.id))) continue;
     const v = network.view(x);
-    rows.set(x.phone || x.id, { id: x.id, name: x.name, phone: x.phone, state: v.status, inviteId: x.doneAt ? null : x.id, wa: v.wa });
+    rows.set(x.phone || x.id, { id: x.id, name: x.name, phone: x.phone, state: v.status, inviteId: x.doneAt ? null : x.id, wa: v.wa, ...(role === 'supervisor' && !scope && x.staffId && Object.keys(d().staff || {}).some((h) => h.startsWith(x.staffId)) ? { staffId: x.staffId } : {}) });
   }
   for (const m of members(role, scope)) {
     const k = m.phone || m.id; const old = rows.get(k);

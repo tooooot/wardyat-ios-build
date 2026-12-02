@@ -90,3 +90,17 @@ test('إزالة مشرف مع حذف محلاته نهائياً وحذف حس�
   assert.ok(!d.users.u1 && !d.staff[kA]);
   assert.equal(d.ledger[0].status, 'accrued');                      // عمولته المكتسبة تبقى
 });
+
+test('حذف دعوة غير مرتبطة، ورفض حذف المرتبطة؛ وصف المشرف المرتبط يحمل staffId', async () => {
+  const people = require('../lib/people');
+  const d = store.data(); d.users = {}; d.staff = {}; d.shops = {}; d.partners = {}; d.invites = { q1: mkInv('q1'), q2: mkInv('q2') };
+  d.users.u1 = { id: 'u1', role: 'customer', name: 'أ', email: 'q1@x.com', emailVerified: true, createdAt: Date.now() + 1 };
+  assert.ok(network.linkUser('q1', 'u1', ident).ok);
+  const post = async (p) => { const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-key': 'k' }, body: '{}' }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+  assert.equal((await post('/api/admin/invites/q1/delete')).s, 400);           // مرتبطة: تُسحب من شاشة المشرف
+  assert.ok(d.invites.q1);
+  assert.equal((await post('/api/admin/invites/q2/delete')).s, 200);
+  assert.ok(!d.invites.q2);
+  const rows = people.list('supervisor', { type: 'owner' }).items;
+  assert.ok(rows.every((r) => r.staffId), 'كل مشرف مرتبط له staffId');
+});
