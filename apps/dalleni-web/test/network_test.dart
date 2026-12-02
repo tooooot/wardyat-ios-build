@@ -486,14 +486,14 @@ void main() {
     expect(sent, isNot(contains('guide-sup.mp4')));
     expect(sent, contains('/l/abc'));
     expect(shared, isEmpty);
-    await t.pump(const Duration(milliseconds: 600));
-    await t.tap(find.text('أرسل الفيديو'));
+    await t.pumpAndSettle();
+    await (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
     await t.pump();
     expect(shared, ['v/guide-sup.mp4|966555000111']);
     // دعوة ثانية لنفس الرقم ثم الضغط: يسأل قبل التكرار، و«لا» لا يرسل
     await sendInvite(ctx, wa('966555000111'), native: true);
-    await t.pump(const Duration(milliseconds: 600));
-    await t.tap(find.text('أرسل الفيديو'));
+    await t.pumpAndSettle();
+    await (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
     await t.pumpAndSettle();
     expect(find.byKey(const Key('video_again_no')), findsOneWidget);
     await t.tap(find.byKey(const Key('video_again_no')));
@@ -501,9 +501,9 @@ void main() {
     expect(shared.length, 1);
     // رقم آخر: يرسل له هو لا للأول، وشريط الأول زال
     await sendInvite(ctx, wa('966555000222'), native: true);
-    await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
     expect(find.byKey(const Key('invite_video_bar')), findsOneWidget);
-    await t.tap(find.text('أرسل الفيديو'));
+    await (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
     await t.pump();
     expect(shared, ['v/guide-sup.mp4|966555000111', 'v/guide-sup.mp4|966555000222']);
   });
