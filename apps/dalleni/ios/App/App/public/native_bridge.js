@@ -88,6 +88,21 @@
       if (!native || !C.getPlatform || C.getPlatform() !== 'android') return false;
       try { var P = plugin('WaShare'); if (!P) return false; var r = await P.share({ asset: asset, text: text, phone: phone }); return !!(r && r.sent); } catch (e) { note('share err=' + e); return false; }
     },
+    // مرجع التثبيت من Google Play (أندرويد): رابط الدعوة يحمل رمزها مع التثبيت. يعيد النص الخام أو ''
+    installReferrer: async function () {
+      if (!native || !C.getPlatform || C.getPlatform() !== 'android') return '';
+      try { var P = plugin('InstallReferrer'); if (!P) return ''; var r = await P.get(); return String((r && r.referrer) || ''); } catch (e) { note('referrer err=' + e); return ''; }
+    },
+    // مواصفات الجهاز العامة للربط المؤجّل (بلا عنوان شبكة): نفس حقول صفحة الدعوة
+    deviceFp: async function () {
+      try {
+        var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), and = /Android/.test(ua);
+        if (!ios && !and) return {};
+        var m = (ua.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || '', o = ((ua.match(/(?:OS|Android) (\d+)/) || [])[1]) || '';
+        try { if (and && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) { var v = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); m = v.model || m; o = String(v.platformVersion || o).split('.')[0]; } } catch (e) {}
+        return { plat: ios ? 'ios' : 'android', model: m, os: o, scr: screen.width + 'x' + screen.height + '@' + (window.devicePixelRatio || 1), lang: navigator.language || '', tz: (Intl.DateTimeFormat().resolvedOptions().timeZone) || '' };
+      } catch (e) { return {}; }
+    },
     available: function () { return native; },
     diag: function () { return 'notify=' + (window.__nres || 'never') + ' | ' + steps.slice(-8).join(' | '); },
     initPush: async function (onToken, onTap) {
