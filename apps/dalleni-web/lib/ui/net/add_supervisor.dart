@@ -21,6 +21,22 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
   final name = TextEditingController(), phone = TextEditingController();
   late Map<String, dynamic>? district = widget.district;
   bool busy = false;
+  /// الحي مقترح تلقائياً (الأكبر بلا مشرف)، فلا يحتاج المدير إلى فتح القائمة
+  bool suggested = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (district == null) _suggest();
+  }
+
+  Future<void> _suggest() async {
+    try {
+      final j = await Api.get('/api/admin/areas');
+      final b = j['best'];
+      if (b is Map && mounted && district == null) setState(() { district = Map<String, dynamic>.from(b); suggested = true; });
+    } catch (_) {}
+  }
 
   bool get ready => name.text.trim().isNotEmpty && phone.text.trim().length >= 9 && district != null && !busy;
 
@@ -36,7 +52,7 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
 
   Future<void> _pick() async {
     final d = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => const DistrictPicker()));
-    if (d != null && mounted) setState(() => district = d);
+    if (d != null && mounted) setState(() { district = d; suggested = false; });
   }
 
   Future<void> _send() async {
@@ -71,7 +87,7 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
             key: const Key('sup_district_card'),
             icon: Icons.location_on,
             title: 'الحي',
-            sub: district == null ? 'لم يُختر' : '${district!['name']} · ${shopsAr(district!['reachable'] as num)} بجوال',
+            sub: district == null ? 'لم يُختر' : '${suggested ? 'مقترح: ' : ''}${district!['name']} · ${shopsAr(district!['reachable'] as num)} بجوال',
             action: district == null ? 'اختر' : 'تغيير',
             actionKey: const Key('sup_pick'),
             onAction: _pick,

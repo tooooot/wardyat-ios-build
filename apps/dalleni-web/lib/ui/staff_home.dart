@@ -1,6 +1,7 @@
 import 'collections.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'menus.dart';
 import 'notices.dart';
 import 'expansion_admin.dart';
@@ -70,6 +71,26 @@ class _PeopleTabState extends State<_PeopleTab> {
   late String _s = widget.segs.contains(widget.initial) ? widget.initial : widget.segs.first;
 
   @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  /// يتذكر آخر قسم فتحه المدير فلا يضغط عليه كل مرة (إلا إن جاء من رابط يحدد قسماً)
+  Future<void> _restore() async {
+    if (widget.initial != 'workers') return;
+    try {
+      final v = (await SharedPreferences.getInstance()).getString('people_seg');
+      if (v != null && v != _s && widget.segs.contains(v) && mounted) setState(() => _s = v);
+    } catch (_) {}
+  }
+
+  void _pick(String k) {
+    setState(() => _s = k);
+    SharedPreferences.getInstance().then((p) => p.setString('people_seg', k)).catchError((_) => false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final owner = widget.segs.contains('supervisors');
     return Column(children: [
@@ -79,7 +100,7 @@ class _PeopleTabState extends State<_PeopleTab> {
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
         child: Row(children: [
           for (final k in widget.segs)
-            Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('seg_$k'), showCheckmark: false, label: Text(_segLabel[k]!), selected: _s == k, onSelected: (_) => setState(() => _s = k))),
+            Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('seg_$k'), showCheckmark: false, label: Text(_segLabel[k]!), selected: _s == k, onSelected: (_) => _pick(k))),
         ]),
       ),
       Expanded(

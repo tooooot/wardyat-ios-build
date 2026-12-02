@@ -8,15 +8,15 @@ const store = require('../lib/store'); const actions = require('../lib/actions')
 const cards = () => actions.compute({ role: 'owner', name: 'المالك' }, { inScope: () => true, userInScope: () => true }).cards;
 const mk = (id, extra) => ({ id, token: id.padEnd(32, 'a'), type: 'supervisor', name: 'مشرف ' + id, phone: '96655500' + id.length, by: { type: 'owner', id: 'owner', name: 'إدارة معلم' }, createdAt: Date.now(), expiresAt: Date.now() + 1e9, ...extra });
 
-test('مشرف أُرسلت دعوته للتو يظهر في «مشرفون في الطريق» بمرحلته، والمتأخر في بطاقته', () => {
+test('بطاقة واحدة للمشرفين الذين لم يرتبطوا: المتأخر أولاً ثم من هو في الطريق بمرحلته', () => {
   const d = store.data(); const t = Date.now();
   d.invites = { g1: mk('g1', { sentAt: t - 60e3 }), g2: mk('g22', { sentAt: t - 5 * 864e5 }) };
-  const k = cards();
-  const going = k.find((c) => c.key === 'sup_going');
-  assert.equal(going.count, 1); assert.equal(going.go, 'follow'); assert.match(going.tops[0], /أُرسلت له الدعوة/);
-  assert.equal(k.find((c) => c.key === 'sup_stalled').count, 1);
+  let c = cards().find((x) => x.key === 'sup_stalled');
+  assert.equal(c.count, 2); assert.equal(c.go, 'follow'); assert.equal(c.sev, 'warn');
+  assert.match(c.tops[0], /مشرف g22/); assert.match(c.tops[1], /أُرسلت له الدعوة/);
+  assert.ok(!cards().some((x) => x.key === 'sup_going'));
   d.invites.g1.openedAt = t;
-  assert.match(cards().find((c) => c.key === 'sup_going').tops[0], /فتح الرابط/);
+  assert.match(cards().find((x) => x.key === 'sup_stalled').tops[1], /فتح الرابط/);
   d.invites.g1.doneAt = t; d.invites.g1.boundAt = t;
-  assert.ok(!cards().some((c) => c.key === 'sup_going'));
+  assert.equal(cards().find((x) => x.key === 'sup_stalled').count, 1);
 });

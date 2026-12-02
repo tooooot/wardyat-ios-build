@@ -1293,6 +1293,20 @@ void moreByRoleTests() {
     await closeApp(t);
   });
 
+  testWidgets('الأشخاص: يتذكر آخر قسم فتحه المدير فيفتح عليه مباشرة', (t) async {
+    await staffApp(t);
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': []});
+    await goPeople(t, 'supervisors');
+    expect(find.byKey(const Key('role_supervisor')), findsOneWidget);
+    await closeApp(t);
+    await staffApp(t);
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': []});
+    await t.tap(nav('الأشخاص'));
+    await settle(t, 8);
+    expect(find.byKey(const Key('role_supervisor')), findsOneWidget);
+    await closeApp(t);
+  });
+
   testWidgets('الأشخاص: لمس مشرف لم يرتبط حسابه يفتح بطاقته، ومنها حذف دعوته', (t) async {
     await staffApp(t);
     server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'items': [

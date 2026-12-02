@@ -356,6 +356,27 @@ void main() {
     session.user = null;
   });
 
+  testWidgets('تعيين مشرف: الحي الأكبر بلا مشرف يُقترح تلقائياً فيكفي الاسم والجوال ثم الإرسال', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/areas', {'total': 2, 'covered': 1, 'best': {'id': 'd1', 'name': 'الصفا', 'reachable': 10, 'supervisor': null, 'invited': 0}, 'items': [
+      {'id': 'd1', 'name': 'الصفا', 'reachable': 10, 'supervisor': null, 'invited': 0},
+    ]});
+    server.json('POST', '/api/admin/invites', {'added': [{'id': 'v8', 'wa': 'https://wa.me/966555333222?text=x'}], 'failed': []});
+    server.json('POST', '/api/admin/invites/v8/sent', {'ok': true});
+    server.json('GET', '/api/admin/invites/follow', {'reasons': [], 'items': []});
+    await t.pumpWidget(const MaterialApp(home: AddSupervisorScreen()));
+    await t.pumpAndSettle();
+    expect(find.textContaining('مقترح: الصفا'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('sup_name')), 'سلمى');
+    await t.enterText(find.byKey(const Key('sup_phone')), '0555333222');
+    await t.pumpAndSettle();
+    expect(t.widget<ButtonStyleButton>(find.byKey(const Key('sup_send'))).onPressed, isNotNull);
+    await t.ensureVisible(find.byKey(const Key('sup_send')));
+    await t.tap(find.byKey(const Key('sup_send')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/invites').single.$3['district'], 'd1');
+  });
+
   testWidgets('تعيين مشرف: لا إرسال قبل اختيار الحي، والحي يرافق الدعوة', (t) async {
     await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
     server.json('GET', '/api/admin/areas', {'total': 2, 'covered': 1, 'items': [

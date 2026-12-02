@@ -69,8 +69,8 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
                 ] else
                   TaskCard(key: const Key('add_shop'), icon: Icons.add_business, title: 'أضف محلات', sub: '${linked('shop')} مرتبط من ${count('shop')}', onTap: () => _add('shop', 'أضف محلات')),
                 InfoRow(key: const Key('net_areas'), icon: Icons.map_outlined, title: 'المناطق', sub: 'مرشحون من الخريطة، الأكبر أولاً', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AreasScreen())).then((_) => load())),
-                if (items.any((i) => i['status'] != 'linked')) const Padding(padding: EdgeInsets.only(top: 16), child: Text('متابعة المدعوين', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
-                for (final i in items.where((i) => i['status'] != 'linked').take(30))
+                if (items.any((i) => i['status'] != 'linked' && i['type'] != 'supervisor')) const Padding(padding: EdgeInsets.only(top: 16), child: Text('متابعة المدعوين', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+                for (final i in items.where((i) => i['status'] != 'linked' && i['type'] != 'supervisor').take(30))
                   InfoRow(
                     icon: i['type'] == 'supervisor' ? Icons.badge_outlined : Icons.storefront_outlined,
                     title: '${i['name']}',
