@@ -44,7 +44,7 @@ function list(role, by) {
   }
   for (const m of members(role, scope)) {
     const k = m.phone || m.id; const old = rows.get(k);
-    rows.set(k, { id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: 'linked', inviteId: null });
+    rows.set(k, { id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: 'linked', inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
   }
   const items = [...rows.values()].map((r) => {
     if (r.state !== 'linked') return r;

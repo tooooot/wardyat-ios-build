@@ -1,5 +1,6 @@
 // الربط من دعوة الواتساب، وصفحة المحل والمشرف، والإضافة والإرسال
 import 'package:flutter/material.dart';
+import 'package:fanni/ui/net/supervisor_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:fanni/main.dart';
@@ -514,5 +515,29 @@ void main() {
     (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
     await t.pump();
     expect(shared, ['v/guide-sup.mp4|966555000111', 'v/guide-sup.mp4|966555000222']);
+  });
+
+  testWidgets('شاشة المشرف: بياناته ومحلاته ومستحقاته، ونقل محلاته لمشرف محدد وسحب صلاحيته من مكان واحد', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/staff/a1b2c3d4e5/detail', {'id': 'a1b2c3d4e5', 'name': 'منى', 'role': 'area', 'roleName': 'مشرف مناطق', 'email': 'mona@x.com', 'phone': '966555000001', 'districtNames': ['الحمراء'],
+      'shopsCount': 3, 'shops': [{'id': 's1', 'name': 'محل النور'}, {'id': 's2', 'name': 'محل الأمانة'}, {'id': 's3', 'name': 'محل الصفا'}], 'due': 8, 'paid': 4, 'orders': 12,
+      'others': [{'id': 'b2c3d4e5f6', 'name': 'سعد', 'districtNames': ['الروضة']}]});
+    server.json('POST', '/api/admin/staff/a1b2c3d4e5/remove', {'ok': true, 'movable': 3, 'left': 0, 'deleted': false});
+    await t.pumpWidget(MaterialApp(home: const SupervisorScreen(staffId: 'a1b2c3d4e5', name: 'منى'), navigatorObservers: const []));
+    await t.pumpAndSettle();
+    expect(find.text('3'), findsOneWidget);                       // محلاته
+    expect(find.text('8 ريال'), findsOneWidget);                  // مستحقاته
+    expect(find.byKey(const Key('sup_settle')), findsOneWidget);
+    expect(find.textContaining('محل النور'), findsOneWidget);
+    await t.tap(find.byKey(const Key('sup_tf_b2c3d4e5f6')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('sup_revoke')));
+    await t.tap(find.byKey(const Key('sup_revoke')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('محلاته (3) كلها تنتقل إلى سعد'), findsOneWidget);
+    expect(find.textContaining('مستحقاته (8 ريال)'), findsOneWidget);
+    (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/staff/a1b2c3d4e5/remove').single.$3, {'deleteAccount': false, 'transferTo': 'b2c3d4e5f6'});
   });
 }

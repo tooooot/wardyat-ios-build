@@ -8,6 +8,7 @@ import 'add_supervisor.dart';
 import 'common.dart';
 import 'follow.dart';
 import 'network_admin.dart';
+import 'supervisor_screen.dart';
 
 const _stateAr = {'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'tasked': 'مرتبط · وصلته المهام'};
 
@@ -90,7 +91,15 @@ class _RolePeopleState extends State<RolePeople> {
       child: ListView(key: Key('role_${widget.role}'), padding: const EdgeInsets.all(14), children: [
         if (tools.isNotEmpty) Wrap(spacing: 8, runSpacing: 6, children: tools),
         if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا أحد بعد'))),
-        for (final i in items) InfoRow(title: '${i['name']}', sub: _stateAr[i['state']] ?? '', trailing: _button(i)),
+        for (final i in items)
+          InfoRow(
+            key: i['staffId'] != null ? Key('person_${i['staffId']}') : null,
+            title: '${i['name']}',
+            sub: _stateAr[i['state']] ?? '',
+            trailing: _button(i),
+            // المشرف المرتبط: تفتح شاشته الواحدة (نقل محلاته، سحب صلاحيته، حذفه)
+            onTap: widget.owner && widget.role == 'supervisor' && i['staffId'] != null ? () => _open(SupervisorScreen(staffId: '${i['staffId']}', name: '${i['name']}')) : null,
+          ),
       ]),
     );
   }

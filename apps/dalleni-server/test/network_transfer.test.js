@@ -30,3 +30,47 @@ test('نقل محلات مشرف إلى آخر، ومستحقات السابق �
   const money = (await call('GET', '/api/admin/supervisors/money')).j.items.find((x) => x.id === a);
   assert.ok(money && money.former && money.due === 2 && money.name === 'مشرف t1');            // لا تضيع مستحقاته
 });
+
+test('إزالة مشرف بخطوة واحدة: معاينة، نقل تلقائي لمشرف الحي، سحب الصلاحية، وحذف الحساب بطلب', async () => {
+  const districts = require('../lib/districts'); const dd = districts.list()[0];
+  const d = store.data(); d.users = {}; d.invites = { x1: mkInv('x1'), x2: mkInv('x2') }; d.staff = {}; d.shops = {}; d.ledger = []; d.partners = {};
+  d.users.u1 = { id: 'u1', role: 'customer', name: 'أ', email: 'x1@x.com', emailVerified: true, createdAt: Date.now() + 1 };
+  d.users.u2 = { id: 'u2', role: 'customer', name: 'ب', email: 'x2@x.com', emailVerified: true, createdAt: Date.now() + 2 };
+  assert.ok(network.linkUser('x1', 'u1', ident).ok); assert.ok(network.linkUser('x2', 'u2', ident).ok);
+  const [kA, kB] = Object.keys(d.staff); d.staff[kB].districts = [dd.id]; d.staff[kA].districts = [dd.id];
+  const a = kA.slice(0, 10); const b = kB.slice(0, 10);
+  d.shops.s1 = { id: 's1', supervisorId: a, lat: dd.lat, lng: dd.lng }; d.shops.s2 = { id: 's2', supervisorId: a };   // الثاني بلا موقع: لا يُنقل
+  d.ledger.push({ id: 'l1', kind: 'supervisor', staffId: a, status: 'accrued', share: 2 });
+  const call = async (p, body) => { const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-key': 'k' }, body: JSON.stringify(body || {}) }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+  const dry = (await call(`/api/admin/staff/${a}/remove`, { dryRun: true })).j;
+  assert.equal(dry.shops, 2); assert.equal(dry.movable, 1); assert.equal(dry.due, 2); assert.ok(d.staff[kA], 'المعاينة لا تغيّر شيئاً');
+  const r = (await call(`/api/admin/staff/${a}/remove`, { deleteAccount: false })).j;
+  assert.ok(r.ok && r.left === 1 && !r.deleted);
+  assert.equal(d.shops.s1.supervisorId, b); assert.equal(d.shops.s2.supervisorId, a);      // نُقل ما يُعرف حيّه فقط
+  assert.ok(!d.staff[kA] && d.users.u1);                                                    // سُحبت الصلاحية وبقي الحساب
+  assert.ok(!d.invites.x1.doneAt && !d.invites.x1.userId);                                  // الدعوة عادت للتجربة
+  assert.ok(d.formerStaff[a]);                                                              // ومستحقاته تبقى ظاهرة
+  const r2 = (await call(`/api/admin/staff/${b}/remove`, { deleteAccount: true })).j;
+  assert.ok(r2.ok && r2.deleted && !d.users.u2);
+});
+
+test('شاشة المشرف: التفاصيل، والإزالة بنقل لمشرف يختاره المدير أو بلا نقل', async () => {
+  const d = store.data(); d.users = {}; d.invites = { y1: mkInv('y1'), y2: mkInv('y2') }; d.staff = {}; d.shops = {}; d.ledger = []; d.partners = {};
+  d.users.u1 = { id: 'u1', role: 'customer', name: 'أ', email: 'y1@x.com', emailVerified: true, createdAt: Date.now() + 1 };
+  d.users.u2 = { id: 'u2', role: 'customer', name: 'ب', email: 'y2@x.com', emailVerified: true, createdAt: Date.now() + 2 };
+  assert.ok(network.linkUser('y1', 'u1', ident).ok); assert.ok(network.linkUser('y2', 'u2', ident).ok);
+  const [kA, kB] = Object.keys(d.staff); const a = kA.slice(0, 10); const b = kB.slice(0, 10);
+  d.shops.s1 = { id: 's1', name: 'محل 1', supervisorId: a }; d.shops.s2 = { id: 's2', name: 'محل 2', supervisorId: a };
+  const get = async (p) => { const r = await fetch(base + p, { headers: { 'x-admin-key': 'k' } }); return { s: r.status, j: await r.json() }; };
+  const post = async (p, body) => { const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-key': 'k' }, body: JSON.stringify(body) }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+  const det = (await get(`/api/admin/staff/${a}/detail`)).j;
+  assert.equal(det.shopsCount, 2); assert.deepEqual(det.shops.map((x) => x.name), ['محل 1', 'محل 2']); assert.deepEqual(det.others.map((x) => x.id), [b]);
+  assert.equal((await get('/api/admin/staff/' + 'f'.repeat(10) + '/detail')).s, 404);
+  assert.equal((await post(`/api/admin/staff/${a}/remove`, { transferTo: 'f'.repeat(10) })).s, 400);       // وجهة غير موجودة: لا يُمسّ شيء
+  assert.ok(d.staff[kA]);
+  const r = (await post(`/api/admin/staff/${a}/remove`, { transferTo: b })).j;
+  assert.ok(r.ok && r.movable === 2 && r.left === 0); assert.ok(Object.values(d.shops).every((x) => x.supervisorId === b));
+  const r2 = (await post(`/api/admin/staff/${b}/remove`, { transferTo: 'none' })).j;
+  assert.ok(r2.ok && r2.movable === 0 && r2.left === 2);
+  assert.ok(Object.values(d.shops).every((x) => x.supervisorId === b));                                      // بلا نقل: تبقى معلّقة بمعرّفه
+});

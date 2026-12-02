@@ -1753,6 +1753,45 @@ async function admin(req, res, url, body) {
   mm = p.match(/^\/staff\/([a-f0-9]{10})\/delete$/);
   if (mm && m === 'POST') { const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود'); const nm = d.staff[h].name; const em0 = String(d.staff[h].email || '').toLowerCase(); d.formerStaff = d.formerStaff || {}; d.formerStaff[h.slice(0, 10)] = { name: nm, email: em0, phone: d.staff[h].phone || null, role: d.staff[h].role, at: now() }; delete d.staff[h]; const freed = network.release((x) => x.staffId === h.slice(0, 10) || (em0 && String(x.email || '').toLowerCase() === em0)); audit('removeStaff', { name: nm, invitesFreed: freed }); store.save(); return send(res, 200, { ok: true, invitesFreed: freed }); }
 
+  mm = p.match(/^\/staff\/([a-f0-9]{10})\/detail$/);
+  if (mm && m === 'GET') {   // شاشة المشرف الواحدة: بياناته ومحلاته ومستحقاته وما يمكن فعله به
+    if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
+    const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود');
+    const sup = d.staff[h]; const sid = mm[1];
+    const shops = Object.values(d.shops || {}).filter((x) => x.supervisorId === sid).map((x) => ({ id: x.id, name: x.name || 'محل' }));
+    const t = partners.supervisorTotals(sid);
+    const others = Object.entries(d.staff).filter(([k, x]) => k !== h && x.role === 'area' && !x.test).map(([k, x]) => ({ id: k.slice(0, 10), name: x.name, districtNames: (x.districts || []).map((i) => (db().districts[i] || {}).name).filter(Boolean) }));
+    return send(res, 200, { id: sid, name: sup.name, role: sup.role, roleName: ROLE_AR[sup.role], email: sup.email || null, phone: sup.phone || null, districtNames: (sup.districts || []).map((i) => (db().districts[i] || {}).name).filter(Boolean),
+      shopsCount: shops.length, shops: shops.slice(0, 30), due: (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === sid && e.status === 'accrued').reduce((a, e) => a + e.share, 0), paid: t.paid, orders: t.orders, others });
+  }
+  mm = p.match(/^\/staff\/([a-f0-9]{10})\/remove$/);
+  if (mm && m === 'POST') {   // إزالة مشرف بخطوة واحدة: ينقل محلاته تلقائياً لمشرف حيّها، ويسحب صلاحيته ويحرّر دعوته، وبطلبه يحذف حسابه
+    if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
+    const h = Object.keys(d.staff || {}).find((x) => x.startsWith(mm[1])); if (!h) return fail(res, 404, 'غير موجود');
+    const sup = d.staff[h]; const sid = mm[1]; const dsts = require('./lib/districts');
+    const others = Object.entries(d.staff).filter(([k, x]) => k !== h && x.role === 'area' && !x.test);
+    const mine = Object.values(d.shops || {}).filter((x) => x.supervisorId === sid);
+    const plan = mine.map((sh) => { const dd = sh.lat != null ? dsts.nearest(sh) : null; const to = dd && others.find(([, x]) => (x.districts || []).includes(dd.id)); return { sh, to: to ? to[0].slice(0, 10) : null, toName: to ? to[1].name : null }; });
+    const due = (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === sid && e.status === 'accrued').reduce((a, e) => a + e.share, 0);
+    const summary = { name: sup.name, shops: mine.length, movable: plan.filter((x) => x.to).length, due, targets: [...new Set(plan.filter((x) => x.to).map((x) => x.toName))] };
+    if (body.dryRun) return send(res, 200, summary);
+    const tt = String(body.transferTo || 'auto');
+    if (/^[a-f0-9]{10}$/.test(tt) && tt !== sid) {   // نقل الكل إلى مشرف يختاره المدير
+      const dest = others.find(([k]) => k.startsWith(tt)); if (!dest) return fail(res, 400, 'اختر مشرف مناطق قائماً');
+      for (const x of plan) x.to = tt; summary.movable = plan.length; summary.targets = [dest[1].name];
+      for (const i of Object.values(d.invites || {})) if (i.by && i.by.type === 'supervisor' && i.by.id === sid) i.by = { ...i.by, id: tt, name: dest[1].name };
+    } else if (tt === 'none') { for (const x of plan) x.to = null; summary.movable = 0; summary.targets = []; }
+    for (const x of plan) if (x.to) x.sh.supervisorId = x.to;
+    const em0 = String(sup.email || '').toLowerCase(); d.formerStaff = d.formerStaff || {}; d.formerStaff[sid] = { name: sup.name, email: em0, phone: sup.phone || null, role: sup.role, at: now() }; delete d.staff[h];
+    const freed = network.release((x) => x.staffId === sid || (em0 && String(x.email || '').toLowerCase() === em0));
+    let deleted = false; let blocked = null;
+    if (body.deleteAccount === true && em0) {
+      const u = Object.values(d.users).find((x) => x.emailVerified && String(x.email || '').toLowerCase() === em0);
+      if (u) { const bl = account.blockers(u); if (bl.length) blocked = bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه'); else { const uid0 = u.id; account.remove(u); network.release((x) => x.userId === uid0); deleted = true; } }
+    }
+    audit('removeSupervisor', { name: sup.name, moved: summary.movable, left: summary.shops - summary.movable, deleted, by: req.admin.name }); store.save();
+    return send(res, 200, { ok: true, ...summary, left: summary.shops - summary.movable, invitesFreed: freed, deleted, blocked });
+  }
   mm = p.match(/^\/staff\/([a-f0-9]{10})\/transfer$/);
   if (mm && m === 'POST') {   // نقل محلات مشرف (ودعواته المعلّقة) إلى مشرف آخر. العمولات المكتسبة تبقى لمن اكتسبها
     if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
