@@ -79,6 +79,7 @@ const clientErrHits = {}; const clientErrs = [];
 // النسخة التجريبية وحدها ترسل ما يظهر على الشاشة، ليُقرأ عند ملاحظة المالك. الأرقام الطويلة والبريد تُحجب قبل الحفظ
 const TEST_PKG = 'net.wardyat.dalleni.test';
 const screenHits = {};
+const shotHits = {};
 const maskText = (x) => String(x).slice(0, 120).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '«بريد»').replace(/[0-9٠-٩][0-9٠-٩ ]{6,}/g, '«رقم»');
 
 store.load();
@@ -358,6 +359,22 @@ async function api(req, res, url) {
     const file = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, 'data', 'db.json')), 'screenlog.jsonl');
     try { if (fs.statSync(file).size > 3e6) fs.renameSync(file, file + '.old'); } catch (_) {}
     fs.appendFileSync(file, JSON.stringify({ at: now(), v: String(body.v || '').slice(0, 20), who: who ? who.role : u ? 'user' : 'guest', texts: body.texts.slice(0, 80).map(maskText) }) + '\n', { mode: 0o600 });
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/screen-shot' && m === 'POST') {   // لقطة شاشة من النسخة التجريبية وحدها (الشريط الأحمر يُعلم صاحبها)، تُحفظ 3 أيام لمراجعتها وحل المشاكل
+    if (body.pkg !== TEST_PKG || typeof body.png !== 'string' || body.png.length > 600e3) return fail(res, 400, 'للنسخة التجريبية فقط');
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const hits = (shotHits[ip] = (shotHits[ip] || []).filter((t) => now() - t < 3600e3));
+    if (hits.length >= 400) return send(res, 200, { ok: true });
+    hits.push(now());
+    const u = authUser(req); const who = u && u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null;
+    const dir = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, 'data', 'db.json')), 'screens');
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const who8 = String((u && u.id) || 'guest').replace(/[^\w]/g, '').slice(0, 8);
+    const name = `${new Date().toISOString().replace(/[:.]/g, '-')}_${who ? who.role : u ? 'user' : 'guest'}_${who8}.png`;
+    fs.writeFileSync(path.join(dir, name), Buffer.from(body.png, 'base64'), { mode: 0o600 });
+    fs.appendFileSync(path.join(dir, 'index.jsonl'), JSON.stringify({ at: now(), file: name, u: u ? String(u.name || '').slice(0, 30) : null, role: who ? who.role : null, v: String(body.v || '').slice(0, 20), why: String(body.why || '').slice(0, 60) }) + '\n', { mode: 0o600 });
+    try { for (const f of fs.readdirSync(dir)) if (f.endsWith('.png') && now() - fs.statSync(path.join(dir, f)).mtimeMs > 3 * 864e5) fs.unlinkSync(path.join(dir, f)); } catch (_) {}
     return send(res, 200, { ok: true });
   }
   if (p === '/api/client-error' && m === 'POST') {
@@ -2297,7 +2314,7 @@ async function admin(req, res, url, body) {
     control.reconcile();
     store.save(); return send(res, 200, { removed: n });
   }
-  if (p === '/recent' && m === 'GET') return send(res, 200, { items: recent.slice(-80).reverse() });
+  if (p === '/recent' && m === 'GET') { const q = url.searchParams.get('u'); const n = Math.min(Number(url.searchParams.get('n')) || 80, 600); return send(res, 200, { items: recent.filter((x) => !q || (x.u || '').includes(q)).slice(-n).reverse() }); }
   if (p === '/messenger' && m === 'GET') return send(res, 200, { ...messenger.status(), ai: !!process.env.DEEPSEEK_API_KEY, webhook: !!process.env.GREEN_WEBHOOK_SECRET, webhookUrl: process.env.GREEN_WEBHOOK_SECRET ? `${cfg.baseUrl}/webhooks/green/${process.env.GREEN_WEBHOOK_SECRET}` : null });
   if (p === '/convos' && m === 'GET') {
     const items = Object.values(d.convos || {}).sort((a, b) => b.lastAt - a.lastAt).slice(0, 100).map((c) => {
@@ -2724,10 +2741,13 @@ function serveStatic(req, res, url) {
 const recent = [];
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  if (/^\/(api|auth|webhooks)\//.test(url.pathname) && !url.pathname.startsWith('/api/admin')) {
+  if (/^\/(api|auth|webhooks)\//.test(url.pathname) && !/^\/api\/(screen-log|screen-shot|stream)/.test(url.pathname)) {
     const ent = { at: Date.now(), m: req.method, p: url.pathname.replace(/[a-f0-9]{24,}/g, ':id').replace(/\/webhooks\/green\/.+/, '/webhooks/green/:secret'), app: /DalleniApp/.test(req.headers['user-agent'] || ''), ua: /Android/.test(req.headers['user-agent'] || '') ? 'android' : /iPhone|iPad/.test(req.headers['user-agent'] || '') ? 'ios' : 'other' };
-    recent.push(ent); if (recent.length > 300) recent.shift();
-    res.on('finish', () => { ent.s = res.statusCode; });
+    recent.push(ent); if (recent.length > 1500) recent.shift();
+    res.on('finish', () => {
+      ent.s = res.statusCode; ent.ms = Date.now() - ent.at;
+      try { const u = authUser(req); if (u) { const w = u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null; ent.u = String(u.name || '').slice(0, 30); ent.role = w ? w.role : u.role; } } catch (_) {}
+    });
   }
   try {
     // نطاق «الخروج»: الغلاف يعامل أي نطاق غير نطاقه كخارجي فيفتحه في متصفح النظام، ومنه نعيد التوجيه لنطاقنا الرئيسي

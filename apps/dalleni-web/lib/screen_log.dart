@@ -1,6 +1,10 @@
 // النسخة التجريبية وحدها: شريط يعرّف بها، وتسجيل نصوص الشاشة الظاهرة لقراءتها عند الملاحظة.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' as ui;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'api.dart';
 import 'native.dart';
 
@@ -10,6 +14,10 @@ class ScreenLog {
   static final ValueNotifier<String?> version = ValueNotifier<String?>(null);
   static Timer? _timer;
   static String _last = '';
+  /// حدّ الرسم الذي تُلتقط منه لقطة الشاشة (يلفّ التطبيق كله في النسخة التجريبية)
+  static final GlobalKey boundary = GlobalKey();
+  static DateTime _lastShot = DateTime.fromMillisecondsSinceEpoch(0);
+  static bool _shooting = false;
 
   static bool get active => version.value != null;
 
@@ -19,10 +27,12 @@ class ScreenLog {
     version.value = info['version'] ?? '';
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 2), (_) => capture());
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
   }
 
   static void stop() {
     _timer?.cancel();
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
     version.value = null;
     _last = '';
   }
@@ -53,5 +63,40 @@ class ScreenLog {
     try {
       await Api.post('/api/screen-log', {'pkg': testPackage, 'v': version.value, 'texts': texts});
     } catch (_) {}
+    unawaited(shot('تغيّرت الشاشة'));
+  }
+
+  /// كل ضغطة: نص العنصر الذي لُمس، ثم لقطة بعدها بثانية ونصف لنرى أثرها
+  static void _onPointer(PointerEvent e) {
+    if (e is! PointerUpEvent) return;
+    final r = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(r, e.position, e.viewId);
+    String label = '';
+    for (final en in r.path) {
+      final t = en.target;
+      if (t is RenderParagraph) { label = t.text.toPlainText().trim(); break; }
+    }
+    final txt = '👆 ${label.isEmpty ? 'ضغطة بلا نص' : label} (${e.position.dx.round()}, ${e.position.dy.round()})';
+    Api.post('/api/screen-log', {'pkg': testPackage, 'v': version.value, 'texts': [txt]}).catchError((_) => <String, dynamic>{});
+    Timer(const Duration(milliseconds: 1500), () => shot('بعد الضغط', force: true));
+  }
+
+  /// لقطة لشاشة التطبيق ترفع إلى الخادم للتشخيص (النسخة التجريبية وحدها، والشريط الأحمر يعلم صاحبها)
+  static Future<void> shot(String why, {bool force = false}) async {
+    if (_shooting || !active) return;
+    final now = DateTime.now();
+    if (!force && now.difference(_lastShot).inSeconds < 5) return;
+    final b = boundary.currentContext?.findRenderObject();
+    if (b is! RenderRepaintBoundary) return;
+    _shooting = true;
+    _lastShot = now;
+    try {
+      final img = await b.toImage(pixelRatio: 0.9);
+      final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      if (data != null) await Api.post('/api/screen-shot', {'pkg': testPackage, 'v': version.value, 'why': why, 'png': base64Encode(data.buffer.asUint8List())});
+    } catch (_) {
+    } finally {
+      _shooting = false;
+    }
   }
 }

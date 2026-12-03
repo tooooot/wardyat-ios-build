@@ -162,3 +162,26 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
     );
   }
 }
+
+/// تفتح الرحلة من أي بطاقة (اليوم أو «حيّي» في صفحة المحل): تجلب حالتها من الخادم ثم تعرضها
+class JourneyPage extends StatefulWidget {
+  const JourneyPage({super.key});
+  @override
+  State<JourneyPage> createState() => _JourneyPageState();
+}
+
+class _JourneyPageState extends State<JourneyPage> {
+  Map<String, dynamic>? j;
+  String? err;
+
+  @override
+  void initState() {
+    super.initState();
+    Api.get('/api/admin/journey').then((v) { if (mounted) setState(() => j = v); }).catchError((Object e) { if (mounted) setState(() => err = '$e'); return <String, dynamic>{}; });
+  }
+
+  @override
+  Widget build(BuildContext context) => j == null
+      ? Scaffold(appBar: AppBar(title: const Text('أضف محلاتك')), body: Center(child: err == null ? const CircularProgressIndicator() : Text(err!)))
+      : SupervisorJourney(journey: j!, onExit: () => Navigator.of(context).pop(), onLater: () => Navigator.of(context).pop());
+}

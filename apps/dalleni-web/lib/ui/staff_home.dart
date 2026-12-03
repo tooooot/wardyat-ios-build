@@ -204,6 +204,10 @@ void staffGo(BuildContext context, String go) {
     'posts' || 'post' => const PostsAdminScreen(),
     'journeys' => const JourneysAdminScreen(),
     'stage' => const StageAdminScreen(),
+    'expansion' => const ExpansionAdminScreen(),
+    'journey' => const JourneyPage(),
+    'addshop' => const AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath),
+    'follow' => page(session.isOwner ? 'المشرفون' : 'محلاتي المدعوة', RolePeople(role: session.isOwner ? 'supervisor' : 'shop', owner: session.isOwner)),
     _ => null,
   };
   if (w == null) {

@@ -168,6 +168,43 @@ void main() {
     session.net = null;
   });
 
+  testWidgets('المشرف صاحب المحل: بطاقات «حيّي» تُضغط وتفتح وجهتها (الرحلة، إضافة المحل، متابعة المحلات)', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'area', 'roleName': 'مشرف منطقة'}), staffMode: true);
+    session.net = net(supervisor: true);
+    session.preferCustomer = false;
+    shopRoutes();
+    server.json('GET', '/api/me/network', net(supervisor: true));
+    server.json('GET', '/api/admin/invites', {'items': []});
+    server.json('GET', '/api/admin/actions', {'cards': [
+      {'key': 'journey', 'icon': 'flag', 'title': 'أكمل رحلتك: أضف محلاتك', 'count': 3, 'go': 'journey', 'sev': 'warn', 'tops': ['0 من 3']},
+      {'key': 'newshop', 'icon': 'storefront', 'title': 'أضف محلاً', 'count': 0, 'go': 'addshop', 'sev': 'info', 'tops': ['باسمه وجواله']},
+      {'key': 'inv_stalled', 'icon': 'hourglass_bottom', 'title': 'دعوات لم ترتبط', 'count': 1, 'go': 'follow', 'sev': 'warn', 'tops': ['محل النور']},
+    ]});
+    server.json('GET', '/api/admin/journey', {'goal': 3, 'added': 0, 'sent': 0, 'linked': 0, 'unsent': [], 'suggest': [
+      {'shopId': 'sf1', 'name': 'مركز شموع للسباكة', 'craft': 'سباكة', 'district': 'dppm8zo', 'districtName': 'مدينة رابغ'}], 'done': false});
+    server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'reasons': [], 'items': []});
+    await t.pumpWidget(const DalleniApp());
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('حيّي (مشرف)'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('act_journey')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('supervisor_journey')), findsOneWidget);          // لم تعد «غير قابلة للضغط»
+    expect(find.textContaining('مركز شموع للسباكة'), findsOneWidget);             // والمقترح من خريطة حيّه ظاهر
+    await t.tap(find.byKey(const Key('jr_later')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('act_newshop')));
+    await t.pumpAndSettle();
+    expect(find.text('أضف محلات'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('act_inv_stalled')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('role_shop')), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    session.net = null;
+  });
+
   testWidgets('الإضافة من جهات الاتصال ثم الإرسال بالواتساب وتعليمه مرسلاً', (t) async {
     await setupApp(t, user: me());
     Native.pickContactFn = () async => {'name': 'ماجد', 'phone': '0555111002'};

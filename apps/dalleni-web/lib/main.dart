@@ -58,10 +58,10 @@ class _TestStrip extends StatelessWidget {
         valueListenable: ScreenLog.version,
         builder: (c, v, _) => v == null
             ? child
-            : Column(children: [
-                Material(color: const Color(0xFFB3261E), child: SafeArea(bottom: false, child: SizedBox(width: double.infinity, child: Text('تجريبية $v · تُسجَّل الشاشات', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800))))),
+            : RepaintBoundary(key: ScreenLog.boundary, child: Column(children: [
+                Material(color: const Color(0xFFB3261E), child: SafeArea(bottom: false, child: SizedBox(width: double.infinity, child: Text('تجريبية $v · تُسجَّل الشاشات والضغطات ولقطاتها', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800))))),
                 Expanded(child: MediaQuery.removePadding(context: c, removeTop: true, child: child)),
-              ]),
+              ])),
       );
 }
 
