@@ -17,7 +17,9 @@ class Session extends ChangeNotifier {
   Map<String, dynamic>? net;
   bool preferCustomer = false;
   /// صاحب محل (ولو كان مشرفاً) أو مؤسسة يفتح على صفحته، والمدير يبقى على لوحة الإدارة
-  bool get partnerShop => tryLabel == null && !preferCustomer && net?['shop'] != null && net?['owner'] != true;
+  /// ربط للتوّ بدعوة محل: يفتح على صفحة محله ولو كان حسابه حساب المدير (يعود للوحة من القائمة)
+  bool shopFirst = false;
+  bool get partnerShop => tryLabel == null && !preferCustomer && net?['shop'] != null && (net?['owner'] != true || shopFirst);
   bool get partnerEst => tryLabel == null && !preferCustomer && net?['est'] != null && net?['shop'] == null && net?['owner'] != true && !isStaff;
 
   Future<void> loadNet() async {
@@ -37,13 +39,15 @@ class Session extends ChangeNotifier {
   }
 
   void openStaff() {
+    shopFirst = false;
     preferCustomer = true;
     setStaff();
   }
 
   /// بعد ربط دعوة: يفتح فوراً على دوره الجديد دون إغلاق التطبيق
-  void openPartner() {
+  void openPartner({bool shop = false}) {
     preferCustomer = false;
+    shopFirst = shop;
     staffMode = isStaff;
     workerMode = !isStaff && user?['role'] == 'worker' && worker != null;
     notifyListeners();
@@ -128,6 +132,7 @@ class Session extends ChangeNotifier {
   }
 
   void setMode(bool w) {
+    shopFirst = false;
     preferCustomer = true;
     staffMode = false;
     workerMode = w;

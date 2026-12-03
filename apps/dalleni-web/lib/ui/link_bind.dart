@@ -105,7 +105,7 @@ class LinkBinder {
       final j = await Api.post('/api/link/bind', {'path': p});
       await _clear();
       await session.refresh();
-      if (!p.startsWith('/q/')) session.openPartner();
+      if (!p.startsWith('/q/')) session.openPartner(shop: j['type'] == 'shop');
       if (j['setup'] != null) {
         setup = Map<String, dynamic>.from(j['setup']);
         return '';

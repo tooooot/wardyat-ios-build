@@ -142,6 +142,12 @@ function claim(mid, ip) {
 }
 const boundUserIds = () => new Set(Object.values(invites()).filter((x) => x.userId).map((x) => x.userId));
 // سحب الصلاحية أو حذف الحساب: الدعوات المربوطة بصاحبه تعود «مُرسلة» فيمكن إعادة التجربة بالرابط نفسه
+/** دعوات مربوطة بحسابات محذوفة (حُذفت قبل هذا الإصلاح): تعود قابلة للربط */
+function releaseOrphans() {
+  const us = d().users || {};
+  return release((x) => x.userId && !us[x.userId]);
+}
+
 function release(match) {
   let n = 0;
   for (const inv of Object.values(invites())) {
@@ -366,4 +372,4 @@ function followUp(id, by, { reason, nextDays, how }) {
   f.log = f.log.slice(-30); store.save(); return { ok: true };
 }
 
-module.exports = { release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+module.exports = { releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };

@@ -752,7 +752,8 @@ async function api(req, res, url) {
   if (p === '/api/me/delete' && m === 'POST') {
     if (body.confirm !== true) return fail(res, 400, 'أكّد الحذف');
     const bl = account.blockers(user); if (bl.length) return fail(res, 409, bl.join('. '));
-    account.remove(user); return send(res, 200, { ok: true });
+    const uid0 = user.id; account.remove(user); network.release((x) => x.userId === uid0);   // دعوته المربوطة تعود قابلة للربط، لا تبقى مربوطة بحساب محذوف
+    return send(res, 200, { ok: true });
   }
   if (p === '/api/me/notices' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; const out = require('./lib/notices').forUser(user, Date.now(), { owner: !!who && who.role === 'owner', area: !!who && who.role === 'area' });
     // الموظف يرى في الجرس ما في «اليوم» أيضاً، وكل سطر يفتح موضعه
@@ -2783,6 +2784,7 @@ server.keepAliveTimeout = 65000; server.headersTimeout = 66000;
 if (require.main === module) {
   const port = Number(process.env.PORT || 8080);
   { let n = 0; for (const r of Object.values(db().requests)) if (!r.internal && isInternalRequest(r)) { r.internal = true; n++; } if (n) { store.save(); console.log(`internal flag backfilled: ${n}`); } }
+  try { const n0 = network.releaseOrphans(); if (n0) console.log('released orphan invites', n0); } catch (e) { console.error('orphans', e.message); }
   server.listen(port, () => console.log(`dalleni listening on ${port} devOtp=${cfg.devOtp} whatsappLive=${cfg.whatsappLive}`));
   const backup = require('./lib/backup'); const bk = () => { try { const n = backup.tick(); if (n.length) console.log('backup', n.join(' ')); } catch (e) { console.error('backup failed', e.message); } };
   setTimeout(bk, 15000); setInterval(bk, 10 * 60 * 1000);

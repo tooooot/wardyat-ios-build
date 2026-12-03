@@ -70,6 +70,8 @@ Future<Map<String, String>?> nativePickContact() async {
     final ob = o as JSObject;
     String s(String k) { final v = ob[k]; return v == null ? '' : (v as JSString).toDart; }
     final name = s('name'), phone = s('phone');
+    final err = s('error');
+    if (err == 'no_contacts_app') { lastPickNote = 'لا تطبيق جهات اتصال على الجهاز (' + s('handlers') + ')'; return null; }
     if (phone.isEmpty) { lastPickNote = 'لم يُختر رقم (أُلغي الاختيار أو لا رقم للجهة)'; return null; }
     return {'name': name, 'phone': phone};
   } catch (e) {

@@ -107,4 +107,17 @@ void main() {
     expect(await g, false);
     Native.deviceFpFn = () async => {};
   });
+
+  test('ربط محل بحساب المدير: يفتح على صفحة المحل مرة، ويبقى للمدير لوحته بعدها', () {
+    session.net = {'shop': {'token': 't'}, 'owner': true};
+    session.tryLabel = null;
+    session.preferCustomer = false;
+    expect(session.partnerShop, isFalse);            // المدير يبدأ بلوحته عادةً
+    session.openPartner(shop: true);                 // وقد ربط للتوّ دعوة محل
+    expect(session.partnerShop, isTrue);
+    session.openStaff();                             // يعود إلى لوحته من القائمة
+    expect(session.partnerShop, isFalse);
+    session.net = null;
+    session.preferCustomer = false;
+  });
 }
