@@ -79,7 +79,11 @@ void main() {
       {'key': 'newshop', 'icon': 'storefront', 'title': 'أضف محلاً', 'count': 0, 'go': 'addshop', 'sev': 'info', 'tops': ['باسمه وجواله']},
     ]});
     server.json('GET', '/api/admin/invites', {'items': []});
+    server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'reasons': [], 'items': []});
+    await t.tap(nav('الأشخاص'));
     await settle(t, 6);
+    await t.tap(nav('اليوم'));
+    await settle(t, 8);
     expect(find.byKey(const Key('act_newshop')), findsOneWidget);
     await t.tap(find.byKey(const Key('act_newshop')));
     await settle(t, 8);
