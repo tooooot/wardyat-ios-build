@@ -122,7 +122,7 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
       final sg = shown;
       if (sg != null) {
         sub = '${sg['name']}\n${sg['craft'] ?? ''} · من خريطة ${sg['districtName'] ?? 'حيّك'}\nأرسل له الدعوة بالواتساب، وتأخذ 2 ريال عن كل طلب من محلاتك.';
-        button = 'أرسل له الدعوة';
+        button = 'أرسل الدعوة إلى ${sg['name']}';
         action = busy ? null : () => _inviteSuggested(sg);
         key = const Key('jr_suggest');
       } else {
@@ -157,66 +157,75 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
             const SizedBox(height: 10),
             FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60), backgroundColor: const Color(0xFF12805C), foregroundColor: Colors.white, textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)), onPressed: action, child: Text(button)),
             const SizedBox(height: 6),
-            if (!done && unsent.isEmpty && suggest.isNotEmpty) TextButton(key: const Key('jr_pick'), onPressed: busy ? null : _pick, child: const Text('اختر من جهاتي')),
-            if (!done) TextButton(key: const Key('jr_manual'), onPressed: busy ? null : _manual, child: const Text('اكتب الاسم والجوال بدل ذلك')),
-            if (!done) TextButton(key: const Key('jr_later'), onPressed: widget.onLater, child: const Text('لاحقاً', style: TextStyle(color: muted))),
+            if (!pickMode && !done) ..._moreLinks(),
           ]),
         ),
       ),
     );
   }
 
-  /// المرشحون: العدد الكلي، والمعروض الآن بنسبة ترشيحه وأسبابها ورابط خريطته ليتحقق منه المشرف قبل الإرسال، وبقيتهم تحته
-  Widget _pickContent(Map<String, dynamic> sg) {
+  List<Widget> _moreLinks() => [
+        if (suggest.isNotEmpty && unsent.isEmpty) TextButton(key: const Key('jr_pick'), onPressed: busy ? null : _pick, child: const Text('اختر من جهاتي')),
+        TextButton(key: const Key('jr_manual'), onPressed: busy ? null : _manual, child: const Text('اكتب الاسم والجوال بدل ذلك')),
+        TextButton(key: const Key('jr_later'), onPressed: widget.onLater, child: const Text('لاحقاً', style: TextStyle(color: muted))),
+      ];
+
+  /// المرشحون كلهم بطاقات متساوية: اضغط أي بطاقة فتتركّز (إطار أخضر وتفاصيلها ورابط خريطتها) ويصير الزر السفلي لها
+  Widget _pickContent(Map<String, dynamic> cur) {
     final total = (j['candidates'] as num?)?.toInt() ?? suggest.length;
     final idx = si % suggest.length;
-    final rating = (sg['rating'] as num?)?.toDouble();
-    final reviews = (sg['reviews'] as num?)?.toInt() ?? 0;
-    final km = sg['km'];
-    final facts = [
-      if (rating != null) '★ ${rating.toStringAsFixed(1)}${reviews > 0 ? ' من $reviews تقييماً' : ''}',
-      if (km != null) 'يبعد $km كم عن مركز الحي',
-    ].join(' · ');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(sent == 0 ? 'أضف أول محل في حيّك' : 'أضف المحل ${sent + 1} من $goal', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
       const SizedBox(height: 8),
-      Text('في ${sg['districtName'] ?? 'حيّك'} $total محلاً مرشحاً من الخريطة. نعرض لك الأعلى ترشيحاً أولاً، فافتحه على الخريطة وتحقق منه قبل أن ترسل.', key: const Key('jr_total'), textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.5)),
-      const SizedBox(height: 14),
-      Container(
-        key: const Key('jr_card'),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF12805C), width: 2)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3), decoration: BoxDecoration(color: idx == 0 ? const Color(0xFF12805C) : const Color(0xFF8A94AD), borderRadius: BorderRadius.circular(10)), child: Text(idx == 0 ? 'الأعلى ترشيحاً' : 'مرشح رقم ${idx + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5))),
-            const Spacer(),
-            Text('${sg['score']}%', key: const Key('jr_score'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF12805C))),
-          ]),
-          const SizedBox(height: 8),
-          Text('${sg['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-          Text('${sg['craft'] ?? ''}', style: const TextStyle(color: muted)),
-          if (facts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(facts)),
-          const SizedBox(height: 6),
-          const Text('نسبة الترشيح من تقييم الخريطة وعدد من قيّموه وقربه من مركز حيّك.', style: TextStyle(fontSize: 12.5, color: muted)),
-          if ('${sg['mapUrl'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(key: const Key('jr_map'), onPressed: () => safeOpen(context, '${sg['mapUrl']}'), icon: const Icon(Icons.map_outlined), label: const Text('افتحه على الخريطة وتحقق منه'))),
-        ]),
-      ),
-      if (suggest.length > 1) ...[
-        const SizedBox(height: 14),
-        const Text('مرشحون آخرون (اضغط لتعرضه)', style: TextStyle(fontWeight: FontWeight.w800)),
-        for (var k = 0; k < suggest.length; k++)
-          if (k != idx)
-            ListTile(
-              key: Key('jr_cand_$k'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text('${suggest[k]['name']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${suggest[k]['craft'] ?? ''}'),
-              trailing: Text('${suggest[k]['score']}%', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF12805C))),
-              onTap: () => setState(() => si = k),
-            ),
-      ],
+      Text('في ${cur['districtName'] ?? 'حيّك'} $total محلاً مرشحاً من الخريطة، الأعلى ترشيحاً أولاً. اضغط أي محل لتختاره، وافتحه على الخريطة وتحقق منه قبل أن ترسل.', key: const Key('jr_total'), textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.5)),
+      const SizedBox(height: 12),
+      for (var k = 0; k < suggest.length; k++) _candCard(k, k == idx),
+      const SizedBox(height: 6),
+      Wrap(alignment: WrapAlignment.center, children: _moreLinks()),
     ]);
+  }
+
+  Widget _candCard(int k, bool on) {
+    final c = suggest[k];
+    final rating = (c['rating'] as num?)?.toDouble();
+    final reviews = (c['reviews'] as num?)?.toInt() ?? 0;
+    final facts = [
+      if (rating != null) '★ ${rating.toStringAsFixed(1)}${reviews > 0 ? ' من $reviews تقييماً' : ''}',
+      if (c['km'] != null) 'يبعد ${c['km']} كم',
+    ].join(' · ');
+    final map = '${c['mapUrl'] ?? ''}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: Key('jr_cand_$k'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() => si = k),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: on ? const Color(0xFF12805C) : const Color(0xFFD5DAE6), width: on ? 2.5 : 1)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                if (k == 0) Container(margin: const EdgeInsetsDirectional.only(end: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: const Color(0xFF12805C), borderRadius: BorderRadius.circular(10)), child: const Text('الأعلى ترشيحاً', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
+                if (on) const Icon(Icons.check_circle, color: Color(0xFF12805C), size: 20),
+                const Spacer(),
+                Text('${c['score']}%', key: Key('jr_score_$k'), style: TextStyle(fontSize: on ? 24 : 18, fontWeight: FontWeight.w900, color: const Color(0xFF12805C))),
+              ]),
+              const SizedBox(height: 4),
+              Text('${c['name']}', style: TextStyle(fontSize: on ? 19 : 16.5, fontWeight: FontWeight.w900)),
+              Text('${c['craft'] ?? ''}${facts.isEmpty ? '' : ' · $facts'}', style: const TextStyle(color: muted, fontSize: 13.5)),
+              if (on) ...[
+                const SizedBox(height: 6),
+                const Text('نسبة الترشيح من تقييم الخريطة وعدد من قيّموه وقربه من مركز الحي.', style: TextStyle(fontSize: 12.5, color: muted)),
+                if (map.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(key: const Key('jr_map'), onPressed: () => safeOpen(context, map), icon: const Icon(Icons.map_outlined), label: const Text('افتحه على الخريطة وتحقق منه'))),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }
 

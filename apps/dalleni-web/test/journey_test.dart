@@ -102,16 +102,22 @@ void main() {
     expect(find.textContaining('32 محلاً مرشحاً'), findsOneWidget);              // يعرف أن المرشحين كثر
     expect(find.text('الأعلى ترشيحاً'), findsOneWidget);
     expect(find.text('78%'), findsOneWidget);                                    // نسبة الترشيح
+    expect(find.text('61%'), findsOneWidget);                                    // والثاني ظاهر بنسبته مثل الأول، لا نصاً صامتاً
+    expect(find.widgetWithText(FilledButton, 'أرسل الدعوة إلى مركز شموع للسباكة'), findsOneWidget);
     expect(find.textContaining('161 تقييماً'), findsOneWidget);                  // وأسبابها
     expect(find.textContaining('يبعد 0.4 كم'), findsOneWidget);
     await t.tap(find.byKey(const Key('jr_map')));
     await settle(t, 3);
     expect(launched.last, startsWith('https://www.google.com/maps'));            // يتحقق منه على الخريطة
     expect(server.where('POST', '/api/admin/areas/dppm8zo/invite'), isEmpty);    // ولم تُرسل دعوة بعد
-    await t.tap(find.byKey(const Key('jr_cand_1')));                             // يعرض مرشحاً آخر
+    await t.tap(find.byKey(const Key('jr_cand_1')));                             // يختار المرشح الثاني بضغطة فيتركّز
     await settle(t, 4);
-    expect(find.text('61%'), findsWidgets);
-    expect(find.text('مرشح رقم 2'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'أرسل الدعوة إلى مؤسسة المتحدون'), findsOneWidget);   // والزر السفلي صار له
+    expect(find.textContaining('نسبة الترشيح من تقييم الخريطة'), findsOneWidget);                  // وتفاصيله ظهرت
+    await t.tap(find.byKey(const Key('jr_cand_0')));                              // ويعود إلى الأول بالسهولة نفسها
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('jr_cand_1')));
+    await settle(t, 4);
     server.json('GET', '/api/admin/journey', jr(sent: 1));
     await t.tap(find.byKey(const Key('jr_suggest')));
     await settle(t, 8);
