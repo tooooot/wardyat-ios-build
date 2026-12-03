@@ -22,7 +22,7 @@ void main() {
     await t.tap(find.byKey(const Key('jr_add')));
     await settle(t, 6);
     expect(server.where('POST', '/api/admin/invites').single.$3, {'type': 'shop', 'items': [{'name': 'محل النور', 'phone': '0555000111'}]});
-    expect(launched.last, startsWith('whatsapp://send?phone=966555000111'));
+    expect(launched.last, startsWith('https://wa.me/966555000111'));
     expect(server.where('POST', '/api/admin/invites/s1/sent'), hasLength(1));
     expect(find.text('1 من 3'), findsOneWidget);
     expect(find.text('أضف المحل 2 من 3'), findsOneWidget);
