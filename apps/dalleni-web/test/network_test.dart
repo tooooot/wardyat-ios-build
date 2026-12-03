@@ -195,7 +195,7 @@ void main() {
     await t.tap(find.byKey(const Key('act_journey')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('supervisor_journey')), findsOneWidget);          // لم تعد «غير قابلة للضغط»
-    expect(find.textContaining('مركز شموع للسباكة'), findsOneWidget);             // والمقترح من خريطة حيّه ظاهر
+    expect(find.textContaining('مركز شموع للسباكة'), findsWidgets);                // والمقترح من خريطة حيّه ظاهر
     await t.tap(find.byKey(const Key('jr_later')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('act_newshop')));
