@@ -57,6 +57,8 @@ try:
         ctx = b.new_context(locale='ar-SA', timezone_id='Asia/Riyadh'); pg = ctx.new_page(); pg.goto(B + '/app.html')
         pg.wait_for_function('window.Coach && window.BilalCalc && window.adhan', timeout=30000)
         P = pg.evaluate("Coach.plan(new Date(2026, 11, 1, 0, 0)).filter(x => x.extra.date === '2026-12-01').map(x => [x.extra.coach, x.extra.prayer || '', +x.at])")
+        kid_src = open(ROOT + '/site/kid.html', encoding='utf-8').read()
+        check('لا زر «انتهيت» في دور الولد، وتبقى الشاشة مضاءة', '✓ انتهيت' not in kid_src and 'keepAwake' in kid_src)
         N = [(p, t) for k, p, t in P if k == 'nudge']; P = [x for x in P if x[0] != 'nudge']
         ad = {p: t for k, p, t in P if k == 'adhan'}; M = 60000
         rel = {p: sorted((round((t - ad[p]) / M), k) for k, q, t in P if q == p) for p in ad}

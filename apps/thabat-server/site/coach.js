@@ -174,6 +174,7 @@
     asked = true;
     CA().open({ which: 'battery' }).catch(() => {});
   }
+  try { CA() && CA().keepAwake && CA().keepAwake({ on: false }); } catch (_) {}
   const fmt = d => d.toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
 
   // ── شاشة اليوم: الدرجة، ثم شيء واحد تفعله الآن، ثم حال الصلوات والمهام؛ وما عداها مطويّ ──

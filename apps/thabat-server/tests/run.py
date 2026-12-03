@@ -111,7 +111,7 @@ const lines=[...r.querySelectorAll('.mline')];return {over:lines.filter(l=>l.scr
                     if not (st['tl'] and not st['zm']): turn_bad += 1
                 if 'دورك' in st['b']:
                     saw_mine += 1
-                    if not clicked and saw_mine == 3: pg2.get_by_text('✓ انتهيت').click(); clicked = True
+                    if st['b'] and pg2.locator('.dock .btn:has-text("انتهيت")').count(): turn_bad += 1   # لا زر «انتهيت»: ينتهي دوره وحده
                 if chunked and st['ready']:   # آية طويلة: بعد كل مقطع يأتي تسميعه (لا انتظار لنهاية الآية)
                     w0, w1 = plan[key]['ch'][ci][0], plan[key]['ch'][ci][1]; say = ' '.join(clw[j] for j in range(len(clw)) if w0 <= gmap[j] < w1)
                     pg2.get_by_text('جاهز للتسميع').click(); pg2.wait_for_selector('.mic'); pg2.wait_for_timeout(300)

@@ -306,6 +306,17 @@ function home() { location.href = '/app'; }
 
 // ───── الدرس ─────
 // ١ اعرف مكانها في صفحة المصحف ← ٢ حلقة استماع وترديد متواصلة (يخفى النص تدريجياً في الصفحة نفسها) ← ٣ تسميع بالصوت
+// الشاشة تبقى مضاءة أثناء الدرس (التطبيق الأصلي ثم المتصفح)
+(function keepAwake() {
+  const ca = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CoachAlarm;
+  let lock = null;
+  const on = async () => {
+    try { ca() && ca().keepAwake && ca().keepAwake({ on: true }); } catch (_) {}
+    try { if (navigator.wakeLock && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (_) {}
+  };
+  on(); document.addEventListener('visibilitychange', () => { if (!document.hidden) on(); });
+  window.addEventListener('pagehide', () => { try { ca() && ca().keepAwake && ca().keepAwake({ on: false }); } catch (_) {} try { lock && lock.release(); } catch (_) {} });
+})();
 const MINSAY = window.__fast ? (window.__live ? 1500 : 20) : 1200;   // أقل مدة صمت للترديد بين تلاوتين (ملي ثانية)
 let LOOP = 0;                                // يُبطل حلقة التكرار عند الخروج من الشاشة
 
@@ -571,14 +582,19 @@ function lesson(u, kind, extra) {
       ZOOM && ZOOM.classList.toggle('mine', mine);
       document.body.classList.toggle('tm', mine); document.body.classList.toggle('tl', !mine);
     }
-    // دور الطالب: بمقدار طول الآية؛ زر «انتهيت» يتخطّى الانتظار
+    // دور الطالب: بمقدار طول الآية، وينتهي وحده (لا زر يضغطه): بانتهاء المدة، أو حين يتأكد التعرّف أنه قرأها كلها
     async function myTurn(ms, id, e) {
       setTurn(true, '🎙 دورك — اقرأ الآن'); cue();
-      main.disabled = false; main.textContent = '✓ انتهيت'; main.onact = () => skip && skip();
+      main.disabled = true; main.textContent = '🎙 اقرأ…'; main.onact = null;
       pg.box.c && pg.box.c.cam && pg.box.c.cam.focus(e.w ? e.w[0] : 0);
       live = liveStart(e);
       if (!live) follow(e, false, ms, id, null);   // بلا تعرّف: يتلوّن النص بإيقاع القراءة ليسير معه
-      await new Promise(res => { skip = res; setTimeout(res, ms); });
+      await new Promise(res => {
+        let t = 0, iv = 0;
+        const fin = () => { clearTimeout(t); clearInterval(iv); res(); };
+        skip = fin; t = setTimeout(fin, ms);
+        if (live) iv = setInterval(() => { if (!live || live.frac() >= .95) fin(); }, 250);
+      });
       const ok = !live || live.frac() >= .5;
       live && live.stop(); live = null; skip = null; if (id === LOOP) { main.disabled = true; main.textContent = '…'; main.onact = null; }
       return ok;

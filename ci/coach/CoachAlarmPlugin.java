@@ -35,6 +35,14 @@ public class CoachAlarmPlugin extends Plugin {
         });
     }
 
+    /** الشاشة تبقى مضاءة ما دام الدرس مفتوحاً */
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        final boolean on = call.getBoolean("on", false);
+        getActivity().runOnUiThread(() -> { if (on) getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
+        call.resolve();
+    }
+
     @PluginMethod
     public void takeStart(PluginCall call) {
         JSObject r = new JSObject(); r.put("start", Alarms.sp(getContext()).getBoolean("start", false));
