@@ -7,7 +7,7 @@ import 'helpers.dart';
 
 const _names = {'owner': 'المالك', 'area': 'مشرف منطقة', 'ops': 'مدير التشغيل', 'disputes': 'مشرف النزاعات', 'quality': 'مراقب الجودة', 'marketer': 'مسوّق ميداني', 'finance': 'موظف إدارة (المال)'};
 
-Future<void> staffApp(WidgetTester t, {String role = 'ops', bool launcherWorks = true, List<Map<String, dynamic>>? alerts}) async {
+Future<void> staffApp(WidgetTester t, {String role = 'ops', bool launcherWorks = true, List<Map<String, dynamic>>? alerts, Map<String, dynamic>? journey}) async {
   final u = me(staff: {'role': role, 'roleName': _names[role]});
   await setupApp(t, user: u, staffMode: true, launcherWorks: launcherWorks);
   server.json('GET', '/api/me', u);
@@ -44,6 +44,7 @@ Future<void> staffApp(WidgetTester t, {String role = 'ops', bool launcherWorks =
     {'id': 'w1', 'name': 'وليد', 'craft': 'plumbing', 'phone': '966555000111', 'verified': true, 'jobs': 4, 'rating': 4.8, 'ratingCount': 5, 'shopName': 'مؤسسة النور'},
     {'id': 'w2', 'name': 'عادل', 'craft': 'ac', 'phone': '966555000222', 'verified': false, 'jobs': 0, 'rating': 0, 'ratingCount': 0, 'worksFor': 'محل الأمل'},
   ]});
+  if (journey != null) server.json('GET', '/api/admin/journey', journey);
   await openApp(t);
 }
 

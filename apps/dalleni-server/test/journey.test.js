@@ -1,0 +1,36 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const os = require('os'); const path = require('path'); const fs = require('fs');
+process.env.DB_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jr-')), 'db.json');
+const store = require('../lib/store'); const journey = require('../lib/journey');
+
+const inv = (id, extra) => ({ id, token: id.padEnd(32, 'a'), type: 'shop', name: 'محل ' + id, phone: '96655' + id, by: { type: 'supervisor', id: 'sup0000001', name: 'منى' }, createdAt: Date.now(), expiresAt: Date.now() + 1e9, ...extra });
+
+test('رحلة المشرف: تُحسب من دعواته، وتنتهي عند ثلاثة محلات أُرسلت، ولا يضيع تقدمها', () => {
+  const d = store.data(); d.invites = {};
+  let j = journey.supervisor('sup0000001');
+  assert.deepEqual([j.goal, j.added, j.sent, j.done], [3, 0, 0, false]);
+  d.invites.a = inv('a', { sentAt: Date.now() }); d.invites.b = inv('b');                // محل أُرسل وآخر أُضيف ولم يُرسل
+  d.invites.z = { ...inv('z', { sentAt: Date.now() }), by: { type: 'supervisor', id: 'other00001', name: 'آخر' } };   // دعوة غيره لا تُحسب
+  j = journey.supervisor('sup0000001');
+  assert.deepEqual([j.added, j.sent, j.done], [2, 1, false]);
+  assert.equal(j.unsent.length, 1); assert.equal(j.unsent[0].name, 'محل b');         // يعود إلى إرسال ما لم يُرسل
+  d.invites.b.sentAt = Date.now(); d.invites.c = inv('c', { sentAt: Date.now() });
+  assert.equal(journey.supervisor('sup0000001').done, true);
+});
+
+test('بطاقة «أكمل رحلتك» تظهر لمشرف المنطقة حتى تنتهي رحلته', () => {
+  const actions = require('../lib/actions');
+  const d = store.data(); d.staff = { ['k'.repeat(64)]: { name: 'منى', role: 'area', email: 'm@x.com', at: Date.now() - 3 * 864e5, districts: [] } };
+  const sid = 'k'.repeat(10);
+  d.invites = { a: inv('a', { by: { type: 'supervisor', id: sid, name: 'منى' }, sentAt: Date.now() }) };
+  const cards = () => actions.compute({ role: 'area', name: 'منى' }, { inScope: () => true, userInScope: () => true }).cards;
+  const c = cards().find((x) => x.key === 'journey');
+  assert.equal(c.go, 'journey'); assert.equal(c.count, 2);
+  assert.equal(cards()[0].key, 'journey');
+  for (const id of ['b', 'c']) d.invites[id] = inv(id, { by: { type: 'supervisor', id: sid, name: 'منى' }, sentAt: Date.now() });
+  assert.ok(!cards().some((x) => x.key === 'journey'));
+  // المالك يتذكر من لم يكمل
+  const owner = actions.compute({ role: 'owner', name: 'المالك' }, { inScope: () => true, userInScope: () => true }).cards;
+  assert.ok(!owner.some((x) => x.key === 'sup_shops'));
+});

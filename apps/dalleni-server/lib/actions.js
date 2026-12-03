@@ -51,6 +51,9 @@ function compute(admin, { inScope, userInScope }, full = true) {
   }
   if (role === 'area') {   // دعواتي المتوقفة منذ يومين، ثم محل جديد
     const network = require('./network');
+    const sid = (Object.entries(store.data().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);
+    const jr = sid ? require('./journey').supervisor(sid) : null;
+    if (jr && !jr.done) cards.push({ key: 'journey', icon: 'flag', title: 'أكمل رحلتك: أضف محلاتك', count: jr.goal - jr.sent, go: 'journey', sev: 'warn', tops: [`${jr.sent} من ${jr.goal} محلات أُرسلت دعوتها`] });
     const stalled = Object.values(network.invites()).filter((x) => x.type === 'shop' && x.by && x.by.type === 'supervisor' && x.by.name === admin.name && !x.doneAt && (x.openedAt || x.sentAt) && Date.now() - (x.openedAt || x.sentAt) > 2 * 86400e3 && !(x.follow && x.follow.next > Date.now()));
     card('inv_stalled', 'hourglass_bottom', 'دعوات لم ترتبط', stalled.length, 'follow', 'warn', stalled.map((x) => x.name));
     cards.push({ key: 'newshop', icon: 'storefront', title: 'أضف محلاً', count: 0, go: 'addshop', sev: 'info', tops: ['باسمه وجواله، ثم دعوة بالواتساب'] });
@@ -63,6 +66,11 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const going = network.supervisorSteps().filter((x) => !x.linked && (x.inv.sentAt || x.inv.openedAt || x.inv.boundAt) && !lateIds.has(x.inv.id) && !(x.inv.follow && x.inv.follow.next > Date.now()));   // من له موعد متابعة لا يظهر قبله
     const stg = (v) => (v.boundAt ? 'سجّل ويكمل مهامه' : v.openedAt ? 'فتح الرابط' : 'أُرسلت له الدعوة');
     card('sup_stalled', 'hourglass_bottom', 'مشرفون لم يرتبطوا', late.length + going.length, 'follow', late.length ? 'warn' : 'info', [...late, ...going].map((x) => `${x.inv.name} · ${stg(x.inv)}`));
+    // مشرفون ارتبطوا ولم يُرسلوا دعوات ثلاثة محلات بعد يوم: تذكّرهم بنفسك (لا إرسال آلي)
+    const journey = require('./journey');
+    const slow = Object.entries(store.data().staff || {}).filter(([, x]) => x.role === 'area' && !x.test && Date.now() - (x.at || 0) > 864e5)
+      .map(([h, x]) => ({ name: x.name, j: journey.supervisor(h.slice(0, 10)) })).filter((x) => !x.j.done);
+    card('sup_shops', 'storefront', 'مشرفون لم يضيفوا محلاتهم', slow.length, 'follow', 'info', slow.map((x) => `${x.name} · ${x.j.sent} من ${x.j.goal}`));
     // أحياء فيها محلات مرتبطة ولا مشرف لها
     const bare = require('./areas').bareDistricts();
     card('nosup', 'how_to_reg', 'أحياء فيها محلات بلا مشرف', bare.length, 'areas', 'info', bare.map((x) => x.name));
@@ -116,7 +124,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
   if (!full) for (let i = cards.length - 1; i >= 0; i--) if (['follow', 'areas'].includes(cards[i].go)) cards.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
   // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة ثم محل جديد
-  const FIRST = owner ? ['waiting', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
+  const FIRST = owner ? ['waiting', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
   const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   return { cards, total: cards.reduce((n, c) => n + c.count, 0) };

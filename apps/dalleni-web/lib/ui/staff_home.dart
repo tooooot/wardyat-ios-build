@@ -25,6 +25,7 @@ import 'shops_admin.dart';
 import 'districts_admin.dart';
 import 'team_admin.dart';
 import 'net/add_people.dart';
+import 'net/supervisor_journey.dart';
 import 'net/people_list.dart';
 import 'hub.dart';
 import 'footer.dart' show GlobalFooter;
@@ -239,6 +240,9 @@ class _StaffHomeState extends State<StaffHome> {
   int _act = 0;
   String _seg = 'workers';
   int _segN = 0;
+  /// رحلة المشرف الأولى (إضافة ثلاثة محلات): تظهر وحدها حتى تنتهي أو يختار «لاحقاً»
+  Map<String, dynamic>? _journey;
+  bool _showJourney = false;
   Timer? _t;
   StreamSubscription<RtEvent>? _rt;
   String get _role => canonStaffRole((session.user?['staff']?['role'] ?? 'owner') as String);
@@ -249,6 +253,7 @@ class _StaffHomeState extends State<StaffHome> {
     super.initState();
     staffTab.value = 0;
     staffTab.addListener(_fromBar);
+    if (_role == 'area') _loadJourney();
     _poll();
     _prefetch();
     _t = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
@@ -264,6 +269,13 @@ class _StaffHomeState extends State<StaffHome> {
         }
       }
     });
+  }
+
+  Future<void> _loadJourney() async {
+    try {
+      final j = await Api.get('/api/admin/journey');
+      if (mounted && j['done'] != true && (j['goal'] as num? ?? 0) > 0) setState(() { _journey = j; _showJourney = true; });
+    } catch (_) {}
   }
 
   @override
@@ -297,6 +309,7 @@ class _StaffHomeState extends State<StaffHome> {
 
   /// بطاقة «اليوم» تفتح الشاشة التي يُنفَّذ فيها الإجراء (تبويب أو شاشة كاملة)، وبعد العودة يُعاد الحساب
   Future<void> _goAction(String go) async {
+    if (go == 'journey') { await _loadJourney(); return; }
     final tabs = _tabs;
     void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => _pollActions());
     Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
@@ -343,6 +356,9 @@ class _StaffHomeState extends State<StaffHome> {
 
   @override
   Widget build(BuildContext context) {
+    if (_showJourney && _journey != null) {
+      return SupervisorJourney(journey: _journey!, onExit: () => setState(() => _showJourney = false), onLater: () => setState(() => _showJourney = false));
+    }
     final tabs = _tabs;
     if (_i > tabs.length) _i = 0;
     final cs = Theme.of(context).colorScheme;

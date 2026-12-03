@@ -1,0 +1,140 @@
+// رحلة المشرف الأولى: خيار واحد على الشاشة، التالي ثم التالي، حتى يرسل دعوات ثلاثة محلات.
+// الحالة تأتي من الخادم، فإن انقطع المشرف عاد إلى الخطوة نفسها حين يفتح التطبيق.
+import 'package:flutter/material.dart';
+import '../../api.dart';
+import '../../main.dart' show navy;
+import '../../native.dart';
+import '../ext.dart';
+import '../send_invite.dart';
+import 'common.dart';
+
+class SupervisorJourney extends StatefulWidget {
+  const SupervisorJourney({super.key, required this.journey, required this.onExit, required this.onLater});
+  final Map<String, dynamic> journey;
+  /// ينتهي المشرف من الرحلة ويدخل التطبيق كاملاً
+  final VoidCallback onExit;
+  /// «لاحقاً»: يدخل الآن وتعود إليه الرحلة في المرة القادمة
+  final VoidCallback onLater;
+  @override
+  State<SupervisorJourney> createState() => _SupervisorJourneyState();
+}
+
+class _SupervisorJourneyState extends State<SupervisorJourney> {
+  late Map<String, dynamic> j = widget.journey;
+  bool busy = false;
+
+  int get goal => (j['goal'] as num?)?.toInt() ?? 3;
+  int get sent => (j['sent'] as num?)?.toInt() ?? 0;
+  List<Map<String, dynamic>> get unsent => maps(j['unsent']);
+  bool get done => j['done'] == true;
+
+  Future<void> _refresh() async {
+    try {
+      final n = await Api.get('/api/admin/journey');
+      if (mounted) setState(() => j = n);
+    } catch (_) {}
+  }
+
+  /// يرسل الدعوة في واتساب ثم يسجّلها مرسلة (الإرسال بيده دائماً)
+  Future<void> _send(Map<String, dynamic> inv) async {
+    await sendInvite(context, '${inv['wa']}');
+    if (!mounted) return;
+    await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _add(String name, String phone) async {
+    setState(() => busy = true);
+    final r = await call(context, () => Api.post('/api/admin/invites', {'type': 'shop', 'items': [{'name': name, 'phone': phone}]}));
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (r == null) return;
+    final added = maps(r['added']);
+    if (added.isEmpty) return toast(context, '${maps(r['failed']).firstOrNull?['error'] ?? 'تعذّرت الإضافة'}');
+    await _send(added.first);
+  }
+
+  Future<void> _pick() async {
+    final c = await Native.pickContactFn();
+    if (!mounted) return;
+    if (c == null) return toast(context, 'لم تُضف جهة اتصال${Native.pickNote.isEmpty ? '' : ' (${Native.pickNote})'}. اكتب الاسم والرقم');
+    await _add(c['name'] ?? '', c['phone'] ?? '');
+  }
+
+  Future<void> _manual() async {
+    final name = TextEditingController(), phone = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('اكتب بيانات المحل'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(key: const Key('jr_name'), controller: name, decoration: const InputDecoration(labelText: 'اسم المحل أو صاحبه')),
+          TextField(key: const Key('jr_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'الجوال', hintText: '05xxxxxxxx')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(key: const Key('jr_manual_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('التالي')),
+        ],
+      ),
+    );
+    if (ok == true && name.text.trim().isNotEmpty && phone.text.trim().length >= 9 && mounted) await _add(name.text.trim(), phone.text.trim());
+  }
+
+  Widget _dots() => Row(key: const Key('jr_dots'), mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (var k = 0; k < goal; k++)
+          Container(margin: const EdgeInsets.symmetric(horizontal: 6), width: 34, height: 10, decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), color: k < sent ? const Color(0xFF2E9E5B) : k == sent && !done ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
+      ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final String title, sub, button;
+    final VoidCallback? action;
+    final Key key;
+    if (done) {
+      title = 'أحسنت! أرسلتَ $goal دعوات';
+      sub = 'بقي أن يفتح أصحاب المحلات الرابط. تتبّعهم من «الأشخاص»، ودخلك يظهر في «اليوم».';
+      button = 'ادخل إلى التطبيق';
+      action = widget.onExit;
+      key = const Key('jr_exit');
+    } else if (unsent.isNotEmpty) {
+      final u = unsent.first;
+      title = 'أرسل دعوة ${u['name']}';
+      sub = 'أضفتَه ولم تُرسل له الدعوة بعد. اضغط وأرسلها في واتساب.';
+      button = 'أرسل الدعوة';
+      action = busy ? null : () => _send(u);
+      key = const Key('jr_send');
+    } else {
+      title = sent == 0 ? 'أضف أول محل في حيّك' : 'أضف المحل ${sent + 1} من $goal';
+      sub = 'اختر صاحب المحل من جهات اتصالك، وترسل له الدعوة بالواتساب. تأخذ 2 ريال عن كل طلب من محلاتك.';
+      button = 'اختر من جهاتي';
+      action = busy ? null : _pick;
+      key = const Key('jr_add');
+    }
+    return Scaffold(
+      key: const Key('supervisor_journey'),
+      appBar: AppBar(title: const Text('أضف محلاتك')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(children: [
+            const SizedBox(height: 12),
+            _dots(),
+            const SizedBox(height: 6),
+            Text('$sent من $goal', style: const TextStyle(color: muted, fontWeight: FontWeight.w700)),
+            const Spacer(),
+            Icon(done ? Icons.celebration_outlined : Icons.storefront, size: 76, color: navy),
+            const SizedBox(height: 18),
+            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            Text(sub, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: muted, height: 1.5)),
+            const Spacer(),
+            FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60), backgroundColor: const Color(0xFF12805C), foregroundColor: Colors.white, textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)), onPressed: action, child: Text(button)),
+            const SizedBox(height: 10),
+            if (!done) TextButton(key: const Key('jr_manual'), onPressed: busy ? null : _manual, child: const Text('اكتب الاسم والجوال بدل ذلك')),
+            if (!done) TextButton(key: const Key('jr_later'), onPressed: widget.onLater, child: const Text('لاحقاً', style: TextStyle(color: muted))),
+          ]),
+        ),
+      ),
+    );
+  }
+}
