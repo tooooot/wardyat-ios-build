@@ -157,9 +157,13 @@ void main() {
     shopRoutes();
     server.json('GET', '/api/me/network', net(supervisor: true));
     server.json('GET', '/api/admin/invites', {'items': [{'id': 'v1', 'type': 'shop', 'name': 'محل النور', 'phone': '966555000001', 'status': 'sent', 'wa': 'https://wa.me/966555000001'}]});
+    server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'reasons': ['لم يرد'], 'items': [{'id': 'v1', 'name': 'محل النور', 'phone': '966555000001', 'state': 'sent', 'inviteId': 'v1', 'wa': 'https://wa.me/966555000001', 'stage': 'sent', 'since': 1, 'reason': null, 'next': null, 'log': [], 'candidates': []}]});
     await t.pumpWidget(const DalleniApp());
     await t.pump(const Duration(milliseconds: 300));
     expect(find.byType(ShopHome), findsOneWidget);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('hood_shops_title')), findsOneWidget);       // المشرف يفتح على «حيّي» مباشرة، ومحلاته بطاقات في «اليوم»
+    expect(find.byKey(const Key('person_inv_v1')), findsOneWidget);
     await t.tap(find.text('حيّي (مشرف)'));
     await t.pumpAndSettle();
     expect(find.textContaining('دخلك من الحي: 14'), findsOneWidget);

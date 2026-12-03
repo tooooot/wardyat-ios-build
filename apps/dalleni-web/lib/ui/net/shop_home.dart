@@ -11,6 +11,7 @@ import '../today.dart' show actionCards;
 import '../staff_home.dart' show staffGo;
 import '../notices.dart';
 import 'add_people.dart';
+import 'person_card.dart';
 import 'add_customers.dart';
 import 'areas.dart';
 import '../send_invite.dart';
@@ -40,6 +41,9 @@ class ShopHome extends StatefulWidget {
 class _ShopHomeState extends State<ShopHome> {
   int tab = 0;
   int seg = 0;
+  bool segTouched = false;   // المشرف يفتح على «حيّي»؛ إن اختار بيده بقي اختياره
+  List<Map<String, dynamic>> shopPeople = [];
+  List<String> reasons = [];
   Map<String, dynamic>? st;
   List<Map<String, dynamic>> tickets = [], team = [], mine = [], collect = [], hoodCards = [];
   int hoodTickets = 0, hoodUnread = 0;
@@ -83,6 +87,9 @@ class _ShopHomeState extends State<ShopHome> {
         // «حيّي» بترتيب «اليوم» نفسه الذي يراه المشرف بلا محل
         try {
           hoodCards = maps((await Api.get('/api/admin/actions?v=2&cap=2'))['cards']);
+          final pp = await Api.get('/api/admin/people/shop');
+          shopPeople = maps(pp['items']);
+          reasons = ((pp['reasons'] as List?) ?? const []).cast<String>();
           hoodTickets = maps((await Api.get('/api/admin/tickets?status=open'))['items']).length;
           hoodUnread = maps((await Api.get('/api/admin/support'))['threads']).where((x) => ((x['unread'] ?? 0) as num) > 0).length;
         } catch (_) {}
@@ -95,6 +102,7 @@ class _ShopHomeState extends State<ShopHome> {
         team = maps(b['team']);
         if (c != null) mine = maps(c['items']).where((i) => i['type'] == 'shop').toList();
         err = null;
+        if (sup != null && !segTouched) seg = 1;
       });
     } on ApiError catch (e) {
       if (mounted) setState(() => err = e.message);
@@ -157,19 +165,19 @@ class _ShopHomeState extends State<ShopHome> {
   // ───── حيّي (مشرف المنطقة)
   List<Widget> _hood() {
     final income = Map<String, dynamic>.from((session.net?['supervisor']?['income'] ?? {}) as Map);
-    final linked = mine.where((i) => i['status'] == 'linked').length;
-    final waiting = mine.where((i) => i['status'] != 'linked').toList();
     return [
-      if (mine.isNotEmpty) Progress(title: 'محلاتك المرتبطة', done: linked, total: mine.length, hint: waiting.isEmpty ? 'كلها ارتبطت' : '${waiting.length} لم يكمل بعد'),
       ...actionCards(hoodCards, (go) {
         staffGo(context, go);
       }),
+      // محلاتك التي أضفتها: بطاقة لكل محل بمرحلته وأزراره (تذكير، اتصال، ماذا حصل، حذف الدعوة)
+      Padding(padding: const EdgeInsets.only(top: 6, bottom: 6), child: Text('محلاتك${shopPeople.isEmpty ? '' : ' (${shopPeople.length})'}', key: const Key('hood_shops_title'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18))),
+      if (shopPeople.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('لم تُضف محلاً بعد. اضغط «أضف محلات» أو اختر من «محلات مرشحة في حيّك».', style: TextStyle(color: muted))),
+      for (final p in shopPeople) PersonActionCard(key: ValueKey('${p['id']}:${p['state']}:${p['stage']}'), role: 'shop', i: p, reasons: reasons, owner: false, onChanged: load),
       InfoRow(key: const Key('task_shops'), icon: Icons.add_business, title: 'أضف محلات', sub: 'دعوة بالواتساب برسالة ومقطع', onTap: _addShops),
       InfoRow(key: const Key('hood_collect'), icon: Icons.receipt_long_outlined, title: 'التحصيل في حيّك', sub: collect.where((x) => x['as'] == 'supervisor').isEmpty ? 'لا عمولات مستحقة' : '${collect.where((x) => x['as'] == 'supervisor' && x['yours'] == true).length} تنتظر متابعتك', onTap: () => _push(const CollectionsScreen())),
       InfoRow(key: const Key('hood_tickets'), icon: Icons.flag_outlined, title: 'بلاغات حيّك', sub: hoodTickets == 0 ? 'لا شكاوى مفتوحة' : '$hoodTickets مفتوحة', onTap: () => _push(const TicketsAdminScreen())),
       InfoRow(key: const Key('hood_messages'), icon: Icons.forum_outlined, title: 'رسائل العملاء', sub: hoodUnread == 0 ? 'لا جديد' : '$hoodUnread تنتظر ردّك', onTap: () => _push(const SupportAdminScreen())),
       InfoRow(key: const Key('hood_candidates'), icon: Icons.map_outlined, title: 'محلات مرشحة في حيّك', sub: 'من الخريطة، الأكبر أولاً', onTap: () => _push(const AreasScreen())),
-      for (final i in waiting.take(6)) InfoRow(icon: Icons.storefront_outlined, title: '${i['name']}', sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل بياناته'}[i['status']] ?? '${i['status']}', onTap: _addShops),
       InfoRow(icon: Icons.payments_outlined, title: 'دخلك من الحي: ${income['total'] ?? 0} ريال', sub: 'استلمت ${income['paid'] ?? 0} ريال · ${income['perOrder'] ?? 2} ريال عن كل طلب من محلاتك · ${income['orders'] ?? 0} طلباً'),
     ];
   }
@@ -232,7 +240,7 @@ class _ShopHomeState extends State<ShopHome> {
                   segments: const [ButtonSegment(value: 0, label: Text('محلي')), ButtonSegment(value: 1, label: Text('حيّي (مشرف)'))],
                   selected: {seg},
                   showSelectedIcon: false,
-                  onSelectionChanged: (v) => setState(() => seg = v.first),
+                  onSelectionChanged: (v) => setState(() { seg = v.first; segTouched = true; }),
                 ),
               ),
             ...(sup != null && seg == 1 ? _hood() : _today()),
