@@ -1276,6 +1276,34 @@ void moreByRoleTests() {
     await closeApp(t);
   });
 
+  testWidgets('الأشخاص: يتذكر آخر قسم فتحه المدير فيفتح عليه مباشرة', (t) async {
+    await staffApp(t);
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': [], 'items': []});
+    await (await SharedPreferences.getInstance()).setString('people_seg', 'supervisors');
+    await t.tap(nav('الأشخاص'));
+    await settle(t, 8);
+    expect(find.byKey(const Key('role_supervisor')), findsOneWidget);
+    await closeApp(t);
+  });
+
+  testWidgets('الأشخاص: اختيار قسم يُحفظ ليُفتح عليه المرة القادمة', (t) async {
+    await staffApp(t);
+    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': [], 'items': []});
+    await goPeople(t, 'supervisors');
+    expect((await SharedPreferences.getInstance()).getString('people_seg'), 'supervisors');
+    await closeApp(t);
+  });
+
+  testWidgets('مشرف المنطقة: «الأشخاص» يفتح على «محل» وفيه زر «أضف محلاً» الظاهر، لا على «فني» الفارغ', (t) async {
+    await staffApp(t, role: 'area');
+    server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'reasons': [], 'items': []});
+    await t.tap(nav('الأشخاص'));
+    await settle(t, 8);
+    expect(find.byKey(const Key('role_shop')), findsOneWidget);
+    expect(find.byKey(const Key('add_shop')), findsOneWidget);
+    await closeApp(t);
+  });
+
   testWidgets('الأشخاص: بطاقة المشرف المرتبط عليها كل شيء: الحذف مع حسابه ونقل محلاته تلقائياً', (t) async {
     await staffApp(t);
     server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': [], 'items': [

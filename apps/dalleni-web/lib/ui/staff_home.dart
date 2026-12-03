@@ -24,6 +24,7 @@ import 'vehicles_admin.dart';
 import 'shops_admin.dart';
 import 'districts_admin.dart';
 import 'team_admin.dart';
+import 'net/add_people.dart';
 import 'net/people_list.dart';
 import 'hub.dart';
 import 'footer.dart' show GlobalFooter;
@@ -50,6 +51,8 @@ const _tabsByRole = <String, List<String>>{
   'marketer': ['work'],
   'finance': ['today', 'work'],
 };
+String _shopSentPath(String id) => '/api/admin/invites/$id/sent';
+
 /// «الأشخاص»: الأدوار الأربعة (مشرف، محل، فني، مؤسسة) ثم العملاء؛ لكل اسم زر خطوته التالية
 List<String> _segsFor(String role) => switch (role) {
       'owner' || 'ops' => const ['supervisors', 'shops', 'workers', 'ests', 'customers', 'people'],
@@ -67,7 +70,8 @@ class _PeopleTab extends StatefulWidget {
 }
 
 class _PeopleTabState extends State<_PeopleTab> {
-  late String _s = widget.segs.contains(widget.initial) ? widget.initial : widget.segs.first;
+  /// غير المدير يبدأ من «محل» (عمله إضافة المحلات)، لا من «فني» الفارغ
+  late String _s = widget.segs.contains(widget.initial) && !(widget.initial == 'workers' && !widget.segs.contains('supervisors')) ? widget.initial : widget.segs.first;
 
   @override
   void initState() {
@@ -316,6 +320,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'stage': push(const StageAdminScreen());
       case 'collect': push(const CollectionsScreen());
       case 'areas': push(const AreasScreen());
+      case 'addshop': push(const AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath));
       case 'expansion': push(const ExpansionAdminScreen());
       default:
         if (go.startsWith('request:')) push(OpsRequestScreen(requestId: go.substring(8)));

@@ -53,7 +53,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const network = require('./network');
     const stalled = Object.values(network.invites()).filter((x) => x.type === 'shop' && x.by && x.by.type === 'supervisor' && x.by.name === admin.name && !x.doneAt && (x.openedAt || x.sentAt) && Date.now() - (x.openedAt || x.sentAt) > 2 * 86400e3 && !(x.follow && x.follow.next > Date.now()));
     card('inv_stalled', 'hourglass_bottom', 'دعوات لم ترتبط', stalled.length, 'follow', 'warn', stalled.map((x) => x.name));
-    cards.push({ key: 'newshop', icon: 'storefront', title: 'أضف محلاً جديداً', count: 0, go: 'areas', sev: 'info', tops: ['من محلات حيّك المرشحة'] });
+    cards.push({ key: 'newshop', icon: 'storefront', title: 'أضف محلاً', count: 0, go: 'addshop', sev: 'info', tops: ['باسمه وجواله، ثم دعوة بالواتساب'] });
   }
   if (owner) {
     const network = require('./network');
@@ -117,7 +117,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
   const rank = { critical: 0, warn: 1, info: 2 };
   // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة ثم محل جديد
   const FIRST = owner ? ['waiting', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
-  const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? 1000 : FIRST.length + rank[c.sev]; };
+  const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   return { cards, total: cards.reduce((n, c) => n + c.count, 0) };
 }

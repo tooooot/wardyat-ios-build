@@ -37,6 +37,7 @@ class _RolePeopleState extends State<RolePeople> {
   }
 
   List<Widget> _tools() {
+    Widget bigAdd(String key, String label, IconData icon, Widget w) => FilledButton.icon(key: Key(key), style: FilledButton.styleFrom(minimumSize: const Size(0, 48), backgroundColor: const Color(0xFF12805C), foregroundColor: Colors.white), onPressed: () => _open(w), icon: Icon(icon, size: 20), label: Text(label));
     Widget b(String key, String label, IconData icon, Widget w) => OutlinedButton.icon(key: Key(key), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => _open(w), icon: Icon(icon, size: 18), label: Text(label));
     return switch (widget.role) {
       'supervisor' => [
@@ -44,7 +45,7 @@ class _RolePeopleState extends State<RolePeople> {
           b('people_net', 'المناطق وأخطاء الربط', Icons.map_outlined, const NetworkAdminScreen()),
         ],
       'shop' => [
-          b('add_shop', 'أضف محلاً', Icons.add_business, AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent')),
+          bigAdd('add_shop', 'أضف محلاً (اسمه وجواله)', Icons.add_business, AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent')),
           if (widget.owner) b('people_map_shops', 'محلات الخريطة', Icons.storefront_outlined, const ShopsAdminScreen()),
           if (!widget.owner) b('people_net', 'المناطق', Icons.map_outlined, const NetworkAdminScreen()),
         ],

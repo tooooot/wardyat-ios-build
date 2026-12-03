@@ -20,3 +20,10 @@ test('بطاقة واحدة للمشرفين الذين لم يرتبطوا: ا�
   d.invites.g1.doneAt = t; d.invites.g1.boundAt = t;
   assert.equal(cards().find((x) => x.key === 'sup_stalled').count, 1);
 });
+
+test('مشرف المنطقة: بطاقة «أضف محلاً» تفتح إضافة المحل مباشرة، وتسبق بقية المعلومات', () => {
+  const r = actions.compute({ role: 'area', name: 'منى' }, { inScope: () => true, userInScope: () => true }).cards;
+  const c = r.find((x) => x.key === 'newshop');
+  assert.equal(c.go, 'addshop');
+}
+);
