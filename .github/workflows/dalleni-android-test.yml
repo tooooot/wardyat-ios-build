@@ -52,8 +52,8 @@ jobs:
               open(f, 'w', encoding='utf-8').write(s.replace(a, b))
           sub('android/app/build.gradle', 'applicationId "net.wardyat.dalleni"', 'applicationId "net.wardyat.dalleni.test"')
           sub('android/app/src/main/res/values/strings.xml', '>صيانة معلم<', '>معلم تجريبي<')
-          sub('android/app/build.gradle', 'versionCode 42', 'versionCode 66')
-          sub('android/app/build.gradle', 'versionName "1.6.2"', 'versionName "1.6.2-t28-live"')
+          sub('android/app/build.gradle', 'versionCode 43', 'versionCode 67')
+          sub('android/app/build.gradle', 'versionName "1.6.3"', 'versionName "1.6.3-t29-live"')
           PY
       - run: npx cap sync android
       - name: Build APK
