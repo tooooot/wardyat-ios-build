@@ -27,12 +27,12 @@ class ScreenLog {
     version.value = info['version'] ?? '';
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 2), (_) => capture());
-    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(onPointer);
   }
 
   static void stop() {
     _timer?.cancel();
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(onPointer);
     version.value = null;
     _last = '';
   }
@@ -67,7 +67,7 @@ class ScreenLog {
   }
 
   /// كل ضغطة: نص العنصر الذي لُمس، ثم لقطة بعدها بثانية ونصف لنرى أثرها
-  static void _onPointer(PointerEvent e) {
+  static void onPointer(PointerEvent e) {
     if (e is! PointerUpEvent) return;
     final r = HitTestResult();
     WidgetsBinding.instance.hitTestInView(r, e.position, e.viewId);

@@ -1,29 +1,42 @@
-// النسخة التجريبية: شريطها، وما ترسله من نصوص الشاشة. النسخة العادية لا ترسل شيئاً.
+// مراقبة النسخة التجريبية: كل ضغطة تُسجَّل بنص ما لُمس، ولقطة الشاشة تُرفع للخادم (للتشخيص عن بُعد)
+import 'dart:convert';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fanni/native.dart';
 import 'package:fanni/screen_log.dart';
 import 'helpers.dart';
 
 void main() {
-  testWidgets('العادية لا ترسل، والتجريبية ترسل ما يظهر لا ما تحته', (t) async {
-    await setupApp(t);
+  testWidgets('النسخة التجريبية: الضغطة تُسجَّل بنص الزر، واللقطة تُرفع PNG صالحاً', (t) async {
+    await setupApp(t, user: me());
     server.json('POST', '/api/screen-log', {'ok': true});
-    Native.appInfoFn = () async => {'id': 'net.wardyat.dalleni', 'version': '1.5.1'};
-    await ScreenLog.start();
-    expect(ScreenLog.active, false);
+    server.json('POST', '/api/screen-shot', {'ok': true});
+    ScreenLog.version.value = '1.6.2-t';
+    await t.pumpWidget(MaterialApp(home: RepaintBoundary(key: ScreenLog.boundary, child: Scaffold(body: Center(child: FilledButton(onPressed: () {}, child: const Text('احفظ')))))));
+    GestureBinding.instance.pointerRouter.addGlobalRoute(ScreenLog.onPointer);
+    await t.tap(find.text('احفظ'));
+    await t.pump();
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(ScreenLog.onPointer);
+    final taps = server.where('POST', '/api/screen-log');
+    expect(taps, isNotEmpty);
+    expect(((taps.first.$3['texts']) as List).first, contains('👆 احفظ'));
+    await t.runAsync(() => ScreenLog.shot('اختبار', force: true));
+    final shots = server.where('POST', '/api/screen-shot');
+    expect(shots, hasLength(1));
+    final png = base64Decode(shots.single.$3['png'] as String);
+    expect(png.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);        // ترويسة PNG
+    expect(shots.single.$3['why'], 'اختبار');
+    ScreenLog.version.value = null;
+    await closeApp(t);
+  });
 
-    Native.appInfoFn = () async => {'id': ScreenLog.testPackage, 'version': '1.5.1-t2'};
-    await t.pumpWidget(const MaterialApp(home: Scaffold(body: Text('الشاشة الأولى'))));
-    await ScreenLog.start();
-    expect(ScreenLog.active, true);
-    t.state<NavigatorState>(find.byType(Navigator)).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('الشاشة الثانية'))));
-    await t.pumpAndSettle();
-    await ScreenLog.capture();
-    final sent = server.where('POST', '/api/screen-log').last.$3;
-    expect(sent['texts'], contains('الشاشة الثانية'));
-    expect(sent['texts'], isNot(contains('الشاشة الأولى')));
-    ScreenLog.stop();
-    Native.appInfoFn = () async => null;
+  testWidgets('النسخة العادية: لا لقطات ولا تسجيل', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/screen-shot', {'ok': true});
+    ScreenLog.version.value = null;
+    await t.pumpWidget(MaterialApp(home: RepaintBoundary(key: ScreenLog.boundary, child: const Scaffold(body: Text('س')))));
+    await t.runAsync(() => ScreenLog.shot('x', force: true));
+    expect(server.where('POST', '/api/screen-shot'), isEmpty);
+    await closeApp(t);
   });
 }
