@@ -62,3 +62,21 @@ test('الرحلة تقترح محلات من حيّ المشرف (لها جوا
   d.invites.i1 = inv('x', { phone: '966566000001', by: { type: 'supervisor', id: sid, name: 'سلمى' } });   // دُعي فيخرج من المقترحات
   assert.equal(journey.supervisor(sid).suggest.length, 0);
 });
+
+test('الرحلة ترتّب المرشحين بنسبة ترشيح من التقييم وعدد المقيّمين والقرب، وتذكر العدد الكلي ورابط الخريطة', () => {
+  const districts = require('../lib/districts'); const dd = districts.list()[0];
+  const d = store.data(); d.invites = {}; d.partners = {};
+  d.staff = { ['w'.repeat(64)]: { name: 'هند', role: 'area', email: 'h@x.com', at: Date.now() - 864e5, districts: [dd.id] } };
+  d.shops = {
+    low: { id: 'low', name: 'محل صغير', phone: '966566000010', craft: 'ac', lat: dd.lat, lng: dd.lng, rating: 3.0, ratingCount: 2 },
+    top: { id: 'top', name: 'مركز كبير', phone: '966566000011', craft: 'ac', lat: dd.lat, lng: dd.lng, rating: 4.8, ratingCount: 300 },
+    mid: { id: 'mid', name: 'محل وسط', phone: '966566000012', craft: 'ac', lat: dd.lat, lng: dd.lng, rating: 4.0, ratingCount: 30 },
+  };
+  const j = journey.supervisor('w'.repeat(10));
+  assert.deepEqual(j.suggest.map((x) => x.shopId), ['top', 'mid', 'low']);           // الأعلى ترشيحاً أولاً
+  assert.equal(j.candidates, 3);
+  assert.ok(j.suggest[0].score > j.suggest[1].score && j.suggest[1].score > j.suggest[2].score);
+  assert.ok(j.suggest[0].score <= 100 && j.suggest[2].score >= 0);
+  assert.match(j.suggest[0].mapUrl, /^https:\/\/www\.google\.com\/maps/);             // ليتحقق من المحل بنفسه قبل الدعوة
+  assert.equal(j.suggest[0].reviews, 300);
+});

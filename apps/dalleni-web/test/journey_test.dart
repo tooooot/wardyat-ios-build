@@ -91,18 +91,27 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('رحلة المشرف: يقترح محلاً من خريطة حيّه بزر واحد «أرسل له الدعوة»، و«محل آخر مقترح» يبدّل المقترح', (t) async {
-    await staffApp(t, role: 'area', journey: {...jr(), 'suggest': [
-      {'shopId': 'sf1', 'name': 'مركز شموع للسباكة', 'craft': 'سباكة', 'district': 'dppm8zo', 'districtName': 'مدينة رابغ'},
-      {'shopId': 'sf2', 'name': 'مؤسسة المتحدون', 'craft': 'كهرباء', 'district': 'dppm8zo', 'districtName': 'مدينة رابغ'},
+  testWidgets('رحلة المشرف: يفهم أن هناك مرشحين كثراً، فيرى الأعلى ترشيحاً بنسبته وأسبابه ورابط خريطته قبل أن يرسل', (t) async {
+    await staffApp(t, role: 'area', journey: {...jr(), 'candidates': 32, 'suggest': [
+      {'shopId': 'sf1', 'name': 'مركز شموع للسباكة', 'craft': 'سباكة', 'district': 'dppm8zo', 'districtName': 'مدينة رابغ', 'rating': 3.8, 'reviews': 161, 'km': 0.4, 'mapUrl': 'https://www.google.com/maps/search/?api=1&query=x', 'score': 78},
+      {'shopId': 'sf2', 'name': 'مؤسسة المتحدون', 'craft': 'كهرباء', 'district': 'dppm8zo', 'districtName': 'مدينة رابغ', 'rating': 4.0, 'reviews': 30, 'km': 1.2, 'mapUrl': 'https://www.google.com/maps/search/?api=1&query=y', 'score': 61},
     ]});
     server.json('POST', '/api/admin/areas/dppm8zo/invite', {'invite': {'id': 'n1', 'wa': 'https://wa.me/966532113864?text=x'}});
     server.json('POST', '/api/admin/invites/n1/sent', {'ok': true});
     await settle(t, 6);
-    expect(find.textContaining('مركز شموع للسباكة'), findsOneWidget);
-    await t.tap(find.byKey(const Key('jr_next_suggest')));
+    expect(find.textContaining('32 محلاً مرشحاً'), findsOneWidget);              // يعرف أن المرشحين كثر
+    expect(find.text('الأعلى ترشيحاً'), findsOneWidget);
+    expect(find.text('78%'), findsOneWidget);                                    // نسبة الترشيح
+    expect(find.textContaining('161 تقييماً'), findsOneWidget);                  // وأسبابها
+    expect(find.textContaining('يبعد 0.4 كم'), findsOneWidget);
+    await t.tap(find.byKey(const Key('jr_map')));
+    await settle(t, 3);
+    expect(launched.last, startsWith('https://www.google.com/maps'));            // يتحقق منه على الخريطة
+    expect(server.where('POST', '/api/admin/areas/dppm8zo/invite'), isEmpty);    // ولم تُرسل دعوة بعد
+    await t.tap(find.byKey(const Key('jr_cand_1')));                             // يعرض مرشحاً آخر
     await settle(t, 4);
-    expect(find.textContaining('مؤسسة المتحدون'), findsOneWidget);
+    expect(find.text('61%'), findsWidgets);
+    expect(find.text('مرشح رقم 2'), findsOneWidget);
     server.json('GET', '/api/admin/journey', jr(sent: 1));
     await t.tap(find.byKey(const Key('jr_suggest')));
     await settle(t, 8);
