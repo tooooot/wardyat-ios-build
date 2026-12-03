@@ -1,0 +1,30 @@
+name: معلم → فحص تثبيت وتحديث النسخة التجريبية على المحاكي
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_url:
+        default: "https://get.wardyat.net/mgr-q7t3x9d5/moallem-test-t27-live.apk"
+      new_url:
+        default: "https://get.wardyat.net/mgr-q7t3x9d5/moallem-test-t28-live.apk"
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OLD_URL: ${{ inputs.old_url }}
+      NEW_URL: ${{ inputs.new_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          target: google_apis
+          script: bash .github/scripts/install_check.sh
