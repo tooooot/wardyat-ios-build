@@ -53,10 +53,11 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const network = require('./network');
     const sid = (Object.entries(store.data().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);
     const jr = sid ? require('./journey').supervisor(sid) : null;
-    if (jr && !jr.done) cards.push({ key: 'journey', icon: 'flag', title: 'أكمل رحلتك: أضف محلاتك', count: jr.goal - jr.sent, go: 'journey', sev: 'warn', tops: [`${jr.sent} من ${jr.goal} محلات أُرسلت دعوتها`] });
+    if (jr && !jr.done && Number(admin.cap) >= 2) cards.push({ key: 'journey', icon: 'flag', title: 'أكمل رحلتك: أضف محلاتك', count: jr.goal - jr.sent, go: 'journey', sev: 'warn', tops: [`${jr.sent} من ${jr.goal} محلات أُرسلت دعوتها`] });
     const stalled = Object.values(network.invites()).filter((x) => x.type === 'shop' && x.by && x.by.type === 'supervisor' && x.by.name === admin.name && !x.doneAt && (x.openedAt || x.sentAt) && Date.now() - (x.openedAt || x.sentAt) > 2 * 86400e3 && !(x.follow && x.follow.next > Date.now()));
     card('inv_stalled', 'hourglass_bottom', 'دعوات لم ترتبط', stalled.length, 'follow', 'warn', stalled.map((x) => x.name));
-    cards.push({ key: 'newshop', icon: 'storefront', title: 'أضف محلاً', count: 0, go: 'addshop', sev: 'info', tops: ['باسمه وجواله، ثم دعوة بالواتساب'] });
+    if (Number(admin.cap) >= 2) cards.push({ key: 'newshop', icon: 'storefront', title: 'أضف محلاً', count: 0, go: 'addshop', sev: 'info', tops: ['باسمه وجواله، ثم دعوة بالواتساب'] });
+    else cards.push({ key: 'newshop', icon: 'storefront', title: 'أضف محلاً جديداً', count: 0, go: 'areas', sev: 'info', tops: ['من محلات حيّك المرشحة'] });   // نسخة أقدم: الشاشة التي تعرفها
   }
   if (owner) {
     const network = require('./network');

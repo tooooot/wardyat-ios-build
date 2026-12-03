@@ -24,7 +24,7 @@ test('بطاقة «أكمل رحلتك» تظهر لمشرف المنطقة حت
   const d = store.data(); d.staff = { ['k'.repeat(64)]: { name: 'منى', role: 'area', email: 'm@x.com', at: Date.now() - 3 * 864e5, districts: [] } };
   const sid = 'k'.repeat(10);
   d.invites = { a: inv('a', { by: { type: 'supervisor', id: sid, name: 'منى' }, sentAt: Date.now() }) };
-  const cards = () => actions.compute({ role: 'area', name: 'منى' }, { inScope: () => true, userInScope: () => true }).cards;
+  const cards = () => actions.compute({ role: 'area', name: 'منى', cap: 2 }, { inScope: () => true, userInScope: () => true }).cards;
   const c = cards().find((x) => x.key === 'journey');
   assert.equal(c.go, 'journey'); assert.equal(c.count, 2);
   assert.equal(cards()[0].key, 'journey');
@@ -33,4 +33,16 @@ test('بطاقة «أكمل رحلتك» تظهر لمشرف المنطقة حت
   // المالك يتذكر من لم يكمل
   const owner = actions.compute({ role: 'owner', name: 'المالك' }, { inScope: () => true, userInScope: () => true }).cards;
   assert.ok(!owner.some((x) => x.key === 'sup_shops'));
+});
+
+test('نسخة التطبيق الأقدم (بلا cap) لا تُرسل لها بطاقات لا تفهمها: بلا «أكمل رحلتك»، و«أضف محلاً» تفتح المناطق', () => {
+  const actions = require('../lib/actions');
+  const d = store.data(); d.staff = { ['k'.repeat(64)]: { name: 'منى', role: 'area', email: 'm@x.com', at: Date.now() - 3 * 864e5, districts: [] } };
+  d.invites = {};
+  const old = actions.compute({ role: 'area', name: 'منى' }, { inScope: () => true, userInScope: () => true }).cards;
+  assert.ok(!old.some((x) => x.key === 'journey'));
+  assert.equal(old.find((x) => x.key === 'newshop').go, 'areas');
+  const neu = actions.compute({ role: 'area', name: 'منى', cap: 2 }, { inScope: () => true, userInScope: () => true }).cards;
+  assert.equal(neu.find((x) => x.key === 'newshop').go, 'addshop');
+  assert.ok(neu.some((x) => x.key === 'journey'));
 });

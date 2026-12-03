@@ -1653,7 +1653,7 @@ async function admin(req, res, url, body) {
     audit('promote', { name: u.name, role: body.role, by: req.admin && req.admin.name }); store.save();
     return send(res, 200, { ok: true, roleName: ROLE_AR[body.role], note: `يدخل ${u.name || em} بحساب Google نفسه من ${cfg.baseUrl}/admin، أو من التطبيق بعد التحديث` });
   }
-  if (p === '/actions' && m === 'GET') return send(res, 200, actions.compute(req.admin, { inScope, userInScope }, url.searchParams.get('v') === '2'));
+  if (p === '/actions' && m === 'GET') return send(res, 200, actions.compute({ ...req.admin, cap: Number(url.searchParams.get('cap')) || 0 }, { inScope, userInScope }, url.searchParams.get('v') === '2'));   // cap=2: الواجهة تفهم رحلة المشرف وإضافة المحل (النسخ الأقدم لا تعرفهما فلا نرسلهما لها)
   // صفحة «اليوم»: هدف واحد وما يحتاجك الآن فقط، بحسب الدور
   if (p === '/today' && m === 'GET') {
     const role = req.admin.role; const own = (c) => role === 'owner' || role === 'marketer' || (c.by && c.by.role === role && c.by.name === (req.admin.name || ''));

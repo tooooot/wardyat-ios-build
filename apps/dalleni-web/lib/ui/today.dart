@@ -43,7 +43,7 @@ class _TodayViewState extends State<TodayView> {
 
   Future<void> _load() async {
     try {
-      final j = await Api.get('/api/admin/actions?v=2');
+      final j = await Api.get('/api/admin/actions?v=2&cap=2');
       if (mounted) setState(() { _cards = ((j['cards'] ?? []) as List).cast<Map<String, dynamic>>(); _err = null; });
     } on ApiError catch (e) {
       if (mounted && _cards == null) setState(() => _err = e.message);

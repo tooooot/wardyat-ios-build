@@ -55,4 +55,35 @@ void main() {
     expect(nav('الأشخاص'), findsOneWidget);
     await closeApp(t);
   });
+
+  testWidgets('اللوحة: بطاقة «أكمل رحلتك» قابلة للضغط وتفتح الرحلة من جديد، وتعمل بعد «لاحقاً»', (t) async {
+    await staffApp(t, role: 'area', journey: jr(sent: 1));
+    server.json('GET', '/api/admin/actions', {'cards': [
+      {'key': 'journey', 'icon': 'flag', 'title': 'أكمل رحلتك: أضف محلاتك', 'count': 2, 'go': 'journey', 'sev': 'warn', 'tops': ['1 من 3 محلات أُرسلت دعوتها']},
+    ]});
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('jr_later')));
+    await settle(t, 6);
+    expect(find.byKey(const Key('supervisor_journey')), findsNothing);
+    expect(find.byKey(const Key('act_journey')), findsOneWidget);
+    await t.tap(find.byKey(const Key('act_journey')));
+    await settle(t, 8);
+    expect(find.byKey(const Key('supervisor_journey')), findsOneWidget);
+    expect(find.text('أضف المحل 2 من 3'), findsOneWidget);
+    await closeApp(t);
+  });
+
+  testWidgets('اللوحة: بطاقة «أضف محلاً» تفتح شاشة إضافة المحل مباشرة', (t) async {
+    await staffApp(t, role: 'area', journey: jr(sent: 3, done: true));
+    server.json('GET', '/api/admin/actions', {'cards': [
+      {'key': 'newshop', 'icon': 'storefront', 'title': 'أضف محلاً', 'count': 0, 'go': 'addshop', 'sev': 'info', 'tops': ['باسمه وجواله']},
+    ]});
+    server.json('GET', '/api/admin/invites', {'items': []});
+    await settle(t, 6);
+    expect(find.byKey(const Key('act_newshop')), findsOneWidget);
+    await t.tap(find.byKey(const Key('act_newshop')));
+    await settle(t, 8);
+    expect(find.text('أضف محلات'), findsOneWidget);
+    await closeApp(t);
+  });
 }

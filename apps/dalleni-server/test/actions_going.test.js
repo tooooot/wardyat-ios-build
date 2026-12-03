@@ -22,7 +22,7 @@ test('بطاقة واحدة للمشرفين الذين لم يرتبطوا: ا�
 });
 
 test('مشرف المنطقة: بطاقة «أضف محلاً» تفتح إضافة المحل مباشرة، وتسبق بقية المعلومات', () => {
-  const r = actions.compute({ role: 'area', name: 'منى' }, { inScope: () => true, userInScope: () => true }).cards;
+  const r = actions.compute({ role: 'area', name: 'منى', cap: 2 }, { inScope: () => true, userInScope: () => true }).cards;
   const c = r.find((x) => x.key === 'newshop');
   assert.equal(c.go, 'addshop');
 }
