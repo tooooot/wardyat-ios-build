@@ -27,6 +27,7 @@ void main() {
     expect(png.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);        // ترويسة PNG
     expect(shots.single.$3['why'], 'اختبار');
     ScreenLog.version.value = null;
+    await t.pump(const Duration(seconds: 2));   // يمرّ مؤقت اللقطة اللاحقة بعد الضغطة
     await closeApp(t);
   });
 
