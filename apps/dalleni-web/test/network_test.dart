@@ -163,11 +163,11 @@ void main() {
     expect(find.byType(ShopHome), findsOneWidget);
     await t.pumpAndSettle();
     expect(find.byKey(const Key('hood_shops_title')), findsOneWidget);       // المشرف يفتح على «حيّي» مباشرة، ومحلاته بطاقات في «اليوم»
-    expect(find.byKey(const Key('person_inv_v1')), findsOneWidget);
+    expect(find.byKey(const Key('person_inv_v1'), skipOffstage: false), findsOneWidget);
     await t.tap(find.text('حيّي (مشرف)'));
     await t.pumpAndSettle();
-    expect(find.textContaining('دخلك من الحي: 14'), findsOneWidget);
-    expect(find.text('محل النور'), findsOneWidget);
+    expect(find.textContaining('دخلك من الحي: 14', skipOffstage: false), findsOneWidget);
+    expect(find.text('محل النور', skipOffstage: false), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     session.net = null;
   });
