@@ -84,12 +84,15 @@ class _ShopHomeState extends State<ShopHome> {
           c = await Api.get('/api/admin/invites');
           await session.loadNet();
         } catch (_) {}
-        // «حيّي» بترتيب «اليوم» نفسه الذي يراه المشرف بلا محل
+        // محلاته بطاقات: يُجلب وحده فلا يمنعه تعثّر غيره
         try {
-          hoodCards = maps((await Api.get('/api/admin/actions?v=2&cap=2'))['cards']);
           final pp = await Api.get('/api/admin/people/shop');
           shopPeople = maps(pp['items']);
           reasons = ((pp['reasons'] as List?) ?? const []).cast<String>();
+        } catch (_) {}
+        // «حيّي» بترتيب «اليوم» نفسه الذي يراه المشرف بلا محل
+        try {
+          hoodCards = maps((await Api.get('/api/admin/actions?v=2&cap=2'))['cards']);
           hoodTickets = maps((await Api.get('/api/admin/tickets?status=open'))['items']).length;
           hoodUnread = maps((await Api.get('/api/admin/support'))['threads']).where((x) => ((x['unread'] ?? 0) as num) > 0).length;
         } catch (_) {}
