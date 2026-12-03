@@ -4,6 +4,10 @@ name: Android → AAB غير موقّع (معلم)
 # سر المستودع: DALLENI_GOOGLE_SERVICES_B64 (إعداد Firebase للدفع)
 on:
   workflow_dispatch:
+    inputs:
+      live:
+        description: "الواجهة تُحمَّل من الخادم مباشرة (true) أو مضمّنة (false)"
+        default: "false"
 
 jobs:
   build:
@@ -23,6 +27,17 @@ jobs:
           java-version: 21
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Live UI mode (الواجهة تُحمَّل من الخادم فيتحدّث التطبيق بلا إصدار متجر)
+        if: ${{ inputs.live == 'true' }}
+        working-directory: apps/dalleni-app
+        run: |
+          python3 - <<'PY'
+          import json
+          p = 'capacitor.config.json'
+          j = json.load(open(p))
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
+          json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
+          PY
       - name: Firebase config
         run: echo "${{ secrets.DALLENI_GOOGLE_SERVICES_B64 }}" | base64 -d > android/app/google-services.json
       - name: Sync Capacitor Android

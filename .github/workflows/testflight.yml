@@ -12,6 +12,9 @@ on:
         description: 'Upload to App Store Connect (needs the app record created first). Off = build only.'
         type: boolean
         default: true
+      live:
+        description: 'dalleni: الواجهة من الخادم مباشرة (true) أو مضمّنة (false)'
+        default: 'false'
       marketing_version:
         description: 'Version shown in the store (e.g. 1.0.0)'
         required: true
@@ -46,6 +49,16 @@ jobs:
           rm -rf ../petro/ios/App/App/public
           mkdir -p ../petro/ios/App/App/public
           cp -R dist/. ../petro/ios/App/App/public/
+      - name: "Live UI mode (dalleni, UI from server)"
+        if: ${{ inputs.app == 'dalleni' && inputs.live == 'true' }}
+        run: |
+          python3 - <<'PY'
+          import json
+          p = 'apps/dalleni/ios/App/App/capacitor.config.json'
+          j = json.load(open(p))
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
+          json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
+          PY
       - name: Install App Store Connect API key
         run: |
           mkdir -p ~/private_keys
