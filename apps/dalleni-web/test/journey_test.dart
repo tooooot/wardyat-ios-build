@@ -90,4 +90,26 @@ void main() {
     expect(find.text('أضف محلات'), findsOneWidget);
     await closeApp(t);
   });
+
+  testWidgets('رحلة المشرف: يقترح محلاً من خريطة حيّه بزر واحد «أرسل له الدعوة»، و«محل آخر مقترح» يبدّل المقترح', (t) async {
+    await staffApp(t, role: 'area', journey: {...jr(), 'suggest': [
+      {'shopId': 'sf1', 'name': 'مركز شموع للسباكة', 'craft': 'سباكة', 'district': 'dppm8zo', 'districtName': 'مدينة رابغ'},
+      {'shopId': 'sf2', 'name': 'مؤسسة المتحدون', 'craft': 'كهرباء', 'district': 'dppm8zo', 'districtName': 'مدينة رابغ'},
+    ]});
+    server.json('POST', '/api/admin/areas/dppm8zo/invite', {'invite': {'id': 'n1', 'wa': 'https://wa.me/966532113864?text=x'}});
+    server.json('POST', '/api/admin/invites/n1/sent', {'ok': true});
+    await settle(t, 6);
+    expect(find.textContaining('مركز شموع للسباكة'), findsOneWidget);
+    await t.tap(find.byKey(const Key('jr_next_suggest')));
+    await settle(t, 4);
+    expect(find.textContaining('مؤسسة المتحدون'), findsOneWidget);
+    server.json('GET', '/api/admin/journey', jr(sent: 1));
+    await t.tap(find.byKey(const Key('jr_suggest')));
+    await settle(t, 8);
+    expect(server.where('POST', '/api/admin/areas/dppm8zo/invite').single.$3, {'shopId': 'sf2'});
+    expect(launched.last, startsWith('https://wa.me/966532113864'));
+    expect(server.where('POST', '/api/admin/invites/n1/sent'), hasLength(1));
+    expect(find.text('1 من 3'), findsOneWidget);
+    await closeApp(t);
+  });
 }

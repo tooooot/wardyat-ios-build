@@ -22,11 +22,14 @@ class SupervisorJourney extends StatefulWidget {
 class _SupervisorJourneyState extends State<SupervisorJourney> {
   late Map<String, dynamic> j = widget.journey;
   bool busy = false;
+  int si = 0;   // المقترح المعروض الآن
 
   int get goal => (j['goal'] as num?)?.toInt() ?? 3;
   int get sent => (j['sent'] as num?)?.toInt() ?? 0;
   List<Map<String, dynamic>> get unsent => maps(j['unsent']);
   bool get done => j['done'] == true;
+  List<Map<String, dynamic>> get suggest => maps(j['suggest']);
+  Map<String, dynamic>? get shown => suggest.isEmpty ? null : suggest[si % suggest.length];
 
   Future<void> _refresh() async {
     try {
@@ -41,6 +44,17 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
     if (!mounted) return;
     await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
     if (mounted) await _refresh();
+  }
+
+  /// محل مقترح من خريطة حيّه: الخادم يجهّز الدعوة، ثم يرسلها المشرف بيده
+  Future<void> _inviteSuggested(Map<String, dynamic> s) async {
+    setState(() => busy = true);
+    final r = await call(context, () => Api.post('/api/admin/areas/${s['district']}/invite', {'shopId': s['shopId']}));
+    if (!mounted) return;
+    setState(() => busy = false);
+    final inv = r?['invite'];
+    if (inv is! Map) return;
+    await _send(Map<String, dynamic>.from(inv));
   }
 
   Future<void> _add(String name, String phone) async {
@@ -105,10 +119,18 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
       key = const Key('jr_send');
     } else {
       title = sent == 0 ? 'أضف أول محل في حيّك' : 'أضف المحل ${sent + 1} من $goal';
-      sub = 'اختر صاحب المحل من جهات اتصالك، وترسل له الدعوة بالواتساب. تأخذ 2 ريال عن كل طلب من محلاتك.';
-      button = 'اختر من جهاتي';
-      action = busy ? null : _pick;
-      key = const Key('jr_add');
+      final sg = shown;
+      if (sg != null) {
+        sub = '${sg['name']}\n${sg['craft'] ?? ''} · من خريطة ${sg['districtName'] ?? 'حيّك'}\nأرسل له الدعوة بالواتساب، وتأخذ 2 ريال عن كل طلب من محلاتك.';
+        button = 'أرسل له الدعوة';
+        action = busy ? null : () => _inviteSuggested(sg);
+        key = const Key('jr_suggest');
+      } else {
+        sub = 'اختر صاحب المحل من جهات اتصالك، وترسل له الدعوة بالواتساب. تأخذ 2 ريال عن كل طلب من محلاتك.';
+        button = 'اختر من جهاتي';
+        action = busy ? null : _pick;
+        key = const Key('jr_add');
+      }
     }
     return Scaffold(
       key: const Key('supervisor_journey'),
@@ -130,6 +152,8 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
             const Spacer(),
             FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60), backgroundColor: const Color(0xFF12805C), foregroundColor: Colors.white, textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)), onPressed: action, child: Text(button)),
             const SizedBox(height: 10),
+            if (!done && unsent.isEmpty && suggest.length > 1) TextButton(key: const Key('jr_next_suggest'), onPressed: () => setState(() => si++), child: const Text('محل آخر مقترح')),
+            if (!done && unsent.isEmpty && suggest.isNotEmpty) TextButton(key: const Key('jr_pick'), onPressed: busy ? null : _pick, child: const Text('اختر من جهاتي')),
             if (!done) TextButton(key: const Key('jr_manual'), onPressed: busy ? null : _manual, child: const Text('اكتب الاسم والجوال بدل ذلك')),
             if (!done) TextButton(key: const Key('jr_later'), onPressed: widget.onLater, child: const Text('لاحقاً', style: TextStyle(color: muted))),
           ]),

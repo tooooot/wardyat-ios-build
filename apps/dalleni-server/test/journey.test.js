@@ -46,3 +46,19 @@ test('نسخة التطبيق الأقدم (بلا cap) لا تُرسل لها �
   assert.equal(neu.find((x) => x.key === 'newshop').go, 'addshop');
   assert.ok(neu.some((x) => x.key === 'journey'));
 });
+
+test('الرحلة تقترح محلات من حيّ المشرف (لها جوال ولم تُدعَ)، وتختفي المدعوّة منها', () => {
+  const districts = require('../lib/districts'); const dd = districts.list()[0];
+  const d = store.data(); d.invites = {}; d.partners = {};
+  d.staff = { ['q'.repeat(64)]: { name: 'سلمى', role: 'area', email: 's@x.com', at: Date.now() - 864e5, districts: [dd.id] } };
+  d.shops = {
+    s1: { id: 's1', name: 'محل النور للتبريد', phone: '966566000001', craft: 'ac', lat: dd.lat, lng: dd.lng, ratingCount: 20, rating: 4.5 },
+    s2: { id: 's2', name: 'بلا جوال', craft: 'ac', lat: dd.lat, lng: dd.lng },
+  };
+  const sid = 'q'.repeat(10);
+  let j = journey.supervisor(sid);
+  assert.deepEqual(j.suggest.map((x) => x.name), ['محل النور للتبريد']);       // من له جوال فقط
+  assert.equal(j.suggest[0].district, dd.id);
+  d.invites.i1 = inv('x', { phone: '966566000001', by: { type: 'supervisor', id: sid, name: 'سلمى' } });   // دُعي فيخرج من المقترحات
+  assert.equal(journey.supervisor(sid).suggest.length, 0);
+});
