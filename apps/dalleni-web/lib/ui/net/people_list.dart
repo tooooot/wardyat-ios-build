@@ -45,7 +45,7 @@ class _RolePeopleState extends State<RolePeople> {
           b('people_net', 'المناطق وأخطاء الربط', Icons.map_outlined, const NetworkAdminScreen()),
         ],
       'shop' => [
-          bigAdd('add_shop', 'أضف محلاً (اسمه وجواله)', Icons.add_business, AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent')),
+          bigAdd('add_shop', 'أضف محلاً (اسمه وجواله)', Icons.add_business, AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent', cards: PersonCards(path: '/api/admin/people/shop', role: 'shop', api: PersonApi.admin('shop')))),
           if (widget.owner) b('people_map_shops', 'محلات الخريطة', Icons.storefront_outlined, const ShopsAdminScreen()),
           if (!widget.owner) b('people_net', 'المناطق', Icons.map_outlined, const NetworkAdminScreen()),
         ],

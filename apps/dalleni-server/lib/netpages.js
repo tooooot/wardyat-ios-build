@@ -188,12 +188,21 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
     if (inv && (hits[inv.id] = (hits[inv.id] || 0) + 1) <= 5) network.log('client', inv, { message: String(body.message || ''), ua: req.headers['user-agent'], step: 'page' });
     send(res, 200, { ok: true }); return true;
   }
-  if ((x = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(invites(?:\/([^/]+)\/sent)?|est)$/))) {
+  if ((x = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(invites(?:\/([^/]+)\/(sent|follow|delete))?|est|people(?:\/([^/]+)\/tasked)?)$/))) {
     const pt = partners.byToken(x[1]); if (!pt || pt.status !== 'active') { fail(res, 404, 'غير موجود'); return true; }
     const by = { type: 'shop', id: pt.id, name: pt.name };
     if (x[2] === 'invites' && m === 'GET') send(res, 200, { items: network.listBy(by), noEst: partners.workersOf(pt).filter((w) => !w.estId && !w.test).map((w) => ({ id: w.id, name: w.name })) });
     else if (x[2] === 'invites' && m === 'POST') { const r = network.add('worker', body.items, by, { shopPartnerId: pt.id }, normPhone); send(res, 200, r); }
-    else if (x[3] && m === 'POST') { if (network.sent(x[3], by)) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
+    else if (x[2] === 'people' && m === 'GET') send(res, 200, require('./people').list('worker', by, { partnerId: pt.id }));   // بطاقات فنييه: مراحل دعواتهم وأزرارهم
+    else if (x[5] && m === 'POST') { if (require('./people').markTasked('worker', x[5], by, { partnerId: pt.id })) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
+    else if (x[3] && x[4] === 'sent' && m === 'POST') { if (network.sent(x[3], by)) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
+    else if (x[3] && x[4] === 'follow' && m === 'POST') { const r = network.followUp(x[3], by, body); if (r.error) fail(res, 400, r.error); else send(res, 200, { ok: true }); }
+    else if (x[3] && x[4] === 'delete' && m === 'POST') {   // يحذف دعوته غير المرتبطة وحدها
+      const inv = network.invites()[x[3]];
+      if (!inv || inv.by.type !== by.type || inv.by.id !== by.id) fail(res, 404, 'غير موجود');
+      else if (inv.doneAt) fail(res, 400, 'ارتبط صاحبها بالفعل');
+      else { delete network.invites()[x[3]]; store.save(); send(res, 200, { ok: true }); }
+    }
     else if (x[2] === 'est' && m === 'POST') {
       const w = d().workers[body.workerId]; const nm = String(body.estName || '').trim(); const ph = normPhone(body.estPhone);
       if (!w || w.partnerId !== pt.id || w.estId) fail(res, 404, 'غير موجود');

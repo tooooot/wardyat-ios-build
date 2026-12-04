@@ -5,15 +5,27 @@ import '../../native.dart';
 import '../ext.dart';
 import '../send_invite.dart';
 import 'common.dart';
+import 'person_card.dart';
+
+/// إعداد عرض البطاقات: من أين تُجلب بطاقات الأشخاص، ودورهم، ومسارات إجراءاتهم
+class PersonCards {
+  const PersonCards({required this.path, required this.role, required this.api, this.owner = false});
+  final String path;
+  final String role;
+  final PersonApi api;
+  final bool owner;
+}
 
 class AddPeopleScreen extends StatefulWidget {
-  const AddPeopleScreen({super.key, required this.title, required this.listPath, required this.addPath, required this.sentPath, this.extra = const {}, this.only});
+  const AddPeopleScreen({super.key, required this.title, required this.listPath, required this.addPath, required this.sentPath, this.extra = const {}, this.only, this.cards});
   final String title;
   final String listPath;
   final String addPath;
   final String Function(String id) sentPath;
   final Map<String, dynamic> extra;
   final String? only; // نوع الدعوة المعروض (للإدارة)
+  /// إن وُجد: تُعرض الدعوات بطاقات متابعة (المرحلة، التذكير، الاتصال، الرابط، فيديو المهام، الحذف) بدل قائمة وواتساب فقط
+  final PersonCards? cards;
   @override
   State<AddPeopleScreen> createState() => _AddPeopleState();
 }
@@ -40,6 +52,8 @@ List<Map<String, String>> parsePeople(String text) {
 
 class _AddPeopleState extends State<AddPeopleScreen> {
   List<Map<String, dynamic>> sentList = [];
+  List<Map<String, dynamic>> cardItems = [];
+  List<String> reasons = [];
   final List<Map<String, String>> pending = [];
   bool busy = false;
 
@@ -50,6 +64,16 @@ class _AddPeopleState extends State<AddPeopleScreen> {
   }
 
   Future<void> _load() async {
+    final c = widget.cards;
+    if (c != null) {
+      final k = await call(context, () => Api.get(c.path));
+      if (k == null || !mounted) return;
+      setState(() {
+        cardItems = maps(k['items']).where((x) => x['state'] != 'linked' && x['state'] != 'tasked').toList();
+        reasons = ((k['reasons'] as List?) ?? const []).cast<String>();
+      });
+      return;
+    }
     final j = await call(context, () => Api.get(widget.listPath));
     if (j == null || !mounted) return;
     setState(() => sentList = maps(j['items'] ?? j['invites']).where((i) => widget.only == null || i['type'] == widget.only).toList());
@@ -120,7 +144,7 @@ class _AddPeopleState extends State<AddPeopleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final next = sentList.where((i) => i['status'] == 'new').firstOrNull;
+    final next = widget.cards != null ? cardItems.where((i) => i['state'] == 'new').firstOrNull : sentList.where((i) => i['status'] == 'new').firstOrNull;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -136,7 +160,13 @@ class _AddPeopleState extends State<AddPeopleScreen> {
           InfoRow(icon: Icons.person_outline, title: p['name']!.isEmpty ? p['phone']! : p['name']!, sub: '⁦${p['phone']}⁩',
               trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => pending.remove(p)))),
         if (pending.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: GuideButton('أضف ${pending.length}', key: const Key('np_add'), onPressed: busy ? null : _add)),
-        if (sentList.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 18, bottom: 4), child: Text('لكل واحد رسالة باسمه', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+        if (widget.cards != null && cardItems.isNotEmpty) ...[
+          const Padding(padding: EdgeInsets.only(top: 18, bottom: 8), child: Text('متابعة من أضفتَهم', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+          for (final i in cardItems)
+            PersonActionCard(key: ValueKey('${i['id']}:${i['state']}:${i['stage']}'), role: widget.cards!.role, i: i, reasons: reasons, owner: widget.cards!.owner, api: widget.cards!.api, onChanged: _load),
+        ],
+        if (widget.cards == null && sentList.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 18, bottom: 4), child: Text('لكل واحد رسالة باسمه', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+        if (widget.cards == null)
         for (final i in sentList)
           InfoRow(
             icon: i['status'] == 'linked' ? Icons.check_circle : Icons.person,

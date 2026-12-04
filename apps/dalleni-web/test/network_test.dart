@@ -13,6 +13,7 @@ import 'package:fanni/ui/net/pay_to.dart';
 import 'package:fanni/ui/net/supervisor_money.dart';
 import 'package:fanni/ui/net/add_supervisor.dart';
 import 'package:fanni/ui/net/people_list.dart';
+import 'package:fanni/ui/net/person_card.dart';
 import 'package:fanni/ui/net/shop_more.dart';
 import 'package:fanni/ui/net/network_admin.dart';
 import 'package:fanni/ui/net/areas.dart';
@@ -298,6 +299,56 @@ void main() {
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/partner/p1/referrals/r1').single.$3, {'name': 'نادر', 'phone': '966555020202', 'eta': 30});
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('فريق المحل: دعوة الفني بطاقة متابعة (المرحلة والرابط والفيديو والاتصال والحذف)، لا قائمة وواتساب فقط', (t) async {
+    await setupApp(t, user: me());
+    shopRoutes();
+    final shared = <String>[];
+    Native.shareFileFn = (asset, text, phone) async { shared.add('$asset|$phone'); return true; };
+    server.json('GET', '/api/partner/p1/people', {'role': 'worker', 'reasons': ['لم يرد'], 'items': [
+      {'id': 'w9', 'name': 'فني النور', 'phone': '966555000333', 'state': 'sent', 'inviteId': 'w9', 'wa': 'https://wa.me/966555000333?text=x', 'stage': 'sent', 'since': 1, 'reason': null, 'next': null, 'log': [], 'candidates': []},
+    ]});
+    server.json('POST', '/api/partner/p1/invites/w9/sent', {'ok': true});
+    server.json('POST', '/api/partner/p1/invites/w9/follow', {'ok': true});
+    server.json('POST', '/api/partner/p1/invites/w9/delete', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: ShopHome(viewToken: 'p1', viewName: 'محل الأمانة')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('فريقي'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('team_invites_title')), findsOneWidget);
+    expect(find.byKey(const Key('bar_w9')), findsOneWidget);                  // مرحلته على البطاقة
+    await t.tap(find.byKey(const Key('next_w9')));                            // «أعد إرسال الرابط» لمن فقده
+    await t.pumpAndSettle();
+    expect(launched.last, startsWith('https://wa.me/966555000333'));
+    expect(server.where('POST', '/api/partner/p1/invites/w9/sent'), hasLength(1));
+    await t.tap(find.byKey(const Key('vid_w9')));                             // وفيديو المهام وحده
+    await t.pumpAndSettle();
+    expect(shared, ['v/guide-tech.mp4|966555000333']);
+    await t.tap(find.byKey(const Key('del_w9')));
+    await t.pumpAndSettle();
+    (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/partner/p1/invites/w9/delete'), hasLength(1));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('إضافة الفني: بعد الإضافة تظهر بطاقة متابعته في الشاشة نفسها بدل قائمة وواتساب', (t) async {
+    await setupApp(t, user: me());
+    Native.pickContactFn = () async => {'name': 'ماجد', 'phone': '0555111002'};
+    var added = false;
+    server.on('GET', '/api/partner/p1/invites', (_) => {'items': []});
+    server.on('GET', '/api/partner/p1/people', (_) => {'role': 'worker', 'reasons': ['لم يرد'], 'items': added ? [{'id': 'v7', 'name': 'ماجد', 'phone': '966555111002', 'state': 'new', 'inviteId': 'v7', 'wa': 'https://wa.me/966555111002?text=hi', 'log': []}] : []});
+    server.on('POST', '/api/partner/p1/invites', (_) { added = true; return {'added': [], 'failed': []}; });
+    await t.pumpWidget(MaterialApp(home: AddPeopleScreen(title: 'أضف فنيين', listPath: '/api/partner/p1/invites', addPath: '/api/partner/p1/invites', sentPath: (id) => '/api/partner/p1/invites/$id/sent', cards: PersonCards(path: '/api/partner/p1/people', role: 'worker', api: PersonApi.partner('p1')))));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('np_contacts')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('np_add')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('person_inv_v7')), findsOneWidget);           // بطاقة متابعة
+    expect(find.byKey(const Key('vid_v7')), findsOneWidget);                  // فيها فيديو المهام
+    expect(find.byKey(const Key('next_v7')), findsOneWidget);                 // والرسالة بالرابط
   });
 
   testWidgets('المزيد في صفحة المحل: رسائل وكشف وأسعار ومتابعة وملصق، كلها داخل التطبيق', (t) async {

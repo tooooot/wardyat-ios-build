@@ -48,32 +48,7 @@ Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'ت�
     content: Text('أرسلت الرسالة؟ للمقطع: اختر صاحب الرقم ${v.phone.length > 4 ? '…${v.phone.substring(v.phone.length - 4)}' : v.phone} من قائمة واتساب واضغط إرسال مرة واحدة'),
     action: SnackBarAction(
       label: 'أرسل الفيديو',
-      onPressed: () async {
-        if (_videoBusy) return;
-        final before = _videoSent[key];
-        if (before != null && context.mounted) {
-          final again = await showDialog<bool>(
-            context: context,
-            builder: (c) => AlertDialog(
-              title: const Text('أُرسل الفيديو لهذا الرقم قبل قليل'),
-              content: const Text('هل تريد إرساله مرة ثانية؟'),
-              actions: [
-                TextButton(key: const Key('video_again_no'), onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
-                FilledButton(key: const Key('video_again_yes'), onPressed: () => Navigator.pop(c, true), child: const Text('نعم، أرسله')),
-              ],
-            ),
-          );
-          if (again != true) return;
-        }
-        _videoBusy = true;
-        try {
-          final ok = await Native.shareFileFn(v.asset, '', v.phone);
-          if (ok) _videoSent[key] = DateTime.now();
-          if (!ok && context.mounted) await safeOpen(context, waUrl, error: error);
-        } finally {
-          _videoBusy = false;
-        }
-      },
+      onPressed: () => sendGuideVideo(context, phone: v.phone, asset: v.asset, fallbackUrl: waUrl, error: error),
     ),
   ));
 }
@@ -86,4 +61,33 @@ String? whatsappAppUrl(String waUrl) {
   if (phone.isEmpty) return null;
   final text = u.queryParameters['text'] ?? '';
   return 'whatsapp://send?phone=$phone&text=${Uri.encodeComponent(text)}';
+}
+
+/// يرسل فيديو الشرح ملفاً وحده إلى هذا الرقم (لمن فقد الفيديو أو الرابط)، مع حارس يمنع تكراره بالخطأ لنفس الرقم
+Future<void> sendGuideVideo(BuildContext context, {required String phone, required String asset, String? fallbackUrl, String error = 'تعذّر فتح واتساب على جوالك'}) async {
+  if (_videoBusy) return;
+  final key = '$phone|$asset';
+  final before = _videoSent[key];
+  if (before != null && context.mounted) {
+    final again = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('أُرسل الفيديو لهذا الرقم قبل قليل'),
+        content: const Text('هل تريد إرساله مرة ثانية؟'),
+        actions: [
+          TextButton(key: const Key('video_again_no'), onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
+          FilledButton(key: const Key('video_again_yes'), onPressed: () => Navigator.pop(c, true), child: const Text('نعم، أرسله')),
+        ],
+      ),
+    );
+    if (again != true) return;
+  }
+  _videoBusy = true;
+  try {
+    final ok = await Native.shareFileFn(asset, '', phone);
+    if (ok) _videoSent[key] = DateTime.now();
+    if (!ok && context.mounted && fallbackUrl != null) await safeOpen(context, fallbackUrl, error: error);
+  } finally {
+    _videoBusy = false;
+  }
 }

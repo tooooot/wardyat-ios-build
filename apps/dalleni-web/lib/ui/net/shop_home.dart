@@ -45,7 +45,7 @@ class _ShopHomeState extends State<ShopHome> {
   List<Map<String, dynamic>> shopPeople = [];
   List<String> reasons = [];
   Map<String, dynamic>? st;
-  List<Map<String, dynamic>> tickets = [], team = [], mine = [], collect = [], hoodCards = [];
+  List<Map<String, dynamic>> tickets = [], team = [], mine = [], collect = [], hoodCards = [], teamInvites = [];
   int hoodTickets = 0, hoodUnread = 0;
   String? err;
   Timer? timer;
@@ -78,6 +78,12 @@ class _ShopHomeState extends State<ShopHome> {
           col = maps((await Api.get('/api/me/collections'))['items']);
         } on ApiError catch (_) {}
       }
+      // دعوات فنييه بطاقات متابعة: يُجلب وحده فلا يمنعه تعثّر غيره
+      try {
+        final tp = await Api.get('/api/partner/$token/people');
+        teamInvites = maps(tp['items']).where((x) => x['state'] != 'linked' && x['state'] != 'tasked').toList();
+        reasons = ((tp['reasons'] as List?) ?? const []).cast<String>();
+      } catch (_) {}
       Map<String, dynamic>? c;
       if (sup != null) {
         try {
@@ -121,8 +127,8 @@ class _ShopHomeState extends State<ShopHome> {
 
   void _push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => load());
 
-  void _addWorkers() => _push(AddPeopleScreen(title: 'أضف فنيين', listPath: '/api/partner/$token/invites', addPath: '/api/partner/$token/invites', sentPath: (id) => '/api/partner/$token/invites/$id/sent'));
-  void _addShops() => _push(AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent'));
+  void _addWorkers() => _push(AddPeopleScreen(title: 'أضف فنيين', listPath: '/api/partner/$token/invites', addPath: '/api/partner/$token/invites', sentPath: (id) => '/api/partner/$token/invites/$id/sent', cards: PersonCards(path: '/api/partner/$token/people', role: 'worker', api: PersonApi.partner(token))));
+  void _addShops() => _push(AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent', cards: PersonCards(path: '/api/admin/people/shop', role: 'shop', api: PersonApi.admin('shop'))));
   void _pending(Map<String, dynamic> w) => _push(PendingWorkerScreen(token: token, worker: w));
   void _ticket(Map<String, dynamic> t) => _push(ShopTicketScreen(token: token, ticket: t, team: team));
 
@@ -188,7 +194,11 @@ class _ShopHomeState extends State<ShopHome> {
   List<Widget> _teamTab() => [
         GuideButton('أضف فنيين', key: const Key('team_add_btn'), onPressed: _addWorkers),
         const SizedBox(height: 8),
-        if (workers.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا فنيين بعد'))),
+        if (teamInvites.isNotEmpty) ...[
+          const Padding(padding: EdgeInsets.only(top: 6, bottom: 8), child: Text('فنيون دعوتهم', key: Key('team_invites_title'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18))),
+          for (final p in teamInvites) PersonActionCard(key: ValueKey('${p['id']}:${p['state']}:${p['stage']}'), role: 'worker', i: p, reasons: reasons, owner: false, api: PersonApi.partner(token), onChanged: load),
+        ],
+        if (workers.isEmpty && teamInvites.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا فنيين بعد'))),
         for (final w in workers)
           InfoRow(
             leading: CircleAvatar(backgroundColor: navy, foregroundColor: Colors.white, child: Text('${w['name']}'.isEmpty ? '؟' : '${w['name']}'.substring(0, 1))),

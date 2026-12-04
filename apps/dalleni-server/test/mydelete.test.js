@@ -27,3 +27,22 @@ test('دعوات مربوطة بحسابات محذوفة سابقاً تُحر�
   assert.equal(network.releaseOrphans(), 1);
   assert.ok(!d.invites.dead.doneAt); assert.ok(d.invites.ok.doneAt);
 });
+
+test('بطاقات فنيي المحل: قائمة بمراحل دعواتهم، والمتابعة والحذف لدعواته وحدها', async () => {
+  const d = store.data(); d.users = {}; d.sessions = {}; d.workers = {}; d.invites = {};
+  d.partners = { pp: { id: 'pp', status: 'active', name: 'محل النور', phone: '96655pp', token: 'a'.repeat(32), shopId: 's1' }, pz: { id: 'pz', status: 'active', name: 'محل آخر', phone: '96655pz', token: 'b'.repeat(32) } };
+  const mk = (id, by) => ({ id, token: id.padEnd(32, 'c'), type: 'worker', name: 'فني ' + id, phone: '96655' + id, by, createdAt: Date.now(), expiresAt: Date.now() + 1e9, sentAt: Date.now(), shopPartnerId: by.id });
+  d.invites = { w1: mk('w1', { type: 'shop', id: 'pp', name: 'محل النور' }), w2: mk('w2', { type: 'shop', id: 'pz', name: 'محل آخر' }) };
+  const get = async (p) => (await fetch(base + p)).json();
+  const post = async (p, b) => { const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+  const L = await get('/api/partner/' + 'a'.repeat(32) + '/people');
+  assert.deepEqual(L.items.map((x) => x.id), ['w1']);                                  // فنيو محله وحده
+  assert.equal(L.items[0].stage, 'sent'); assert.ok(Array.isArray(L.reasons) && L.reasons.length > 3);
+  const base1 = '/api/partner/' + 'a'.repeat(32) + '/invites/';
+  assert.equal((await post(base1 + 'w2/follow', { reason: 'لم يرد', nextDays: 1 })).s, 400);   // دعوة محل آخر لا تُمسّ
+  assert.equal((await post(base1 + 'w1/follow', { reason: 'لم يرد', nextDays: 1 })).s, 200);
+  assert.equal((await get('/api/partner/' + 'a'.repeat(32) + '/people')).items[0].reason, 'لم يرد');
+  assert.equal((await post(base1 + 'w2/delete')).s, 404);
+  assert.equal((await post(base1 + 'w1/delete')).s, 200);
+  assert.ok(!d.invites.w1 && d.invites.w2);
+});

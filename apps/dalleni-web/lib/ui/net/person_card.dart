@@ -32,13 +32,35 @@ class JourneyBar extends StatelessWidget {
   }
 }
 
+/// مسارات الخادم لبطاقة الشخص: للإدارة والمشرف (admin) أو لصاحب المحل (partner) الذي لا يرى إلا فنييه
+class PersonApi {
+  const PersonApi({required this.tasked, required this.sent, required this.follow, required this.delete});
+  final String Function(String id) tasked, sent, follow, delete;
+  factory PersonApi.admin(String role) => PersonApi(
+        tasked: (id) => '/api/admin/people/$role/$id/tasked',
+        sent: (id) => '/api/admin/invites/$id/sent',
+        follow: (id) => '/api/admin/invites/$id/follow',
+        delete: (id) => '/api/admin/invites/$id/delete',
+      );
+  factory PersonApi.partner(String token) => PersonApi(
+        tasked: (id) => '/api/partner/$token/people/$id/tasked',
+        sent: (id) => '/api/partner/$token/invites/$id/sent',
+        follow: (id) => '/api/partner/$token/invites/$id/follow',
+        delete: (id) => '/api/partner/$token/invites/$id/delete',
+      );
+}
+
+/// فيديو شرح مهام كل دور (يُرسل ملفاً لمن فقده)
+const _guideAsset = {'supervisor': 'v/guide-sup.mp4', 'shop': 'v/guide-shop.mp4', 'worker': 'v/guide-tech.mp4', 'est': 'v/guide-est.mp4'};
+
 class PersonActionCard extends StatefulWidget {
-  const PersonActionCard({super.key, required this.role, required this.i, required this.reasons, required this.owner, required this.onChanged});
+  const PersonActionCard({super.key, required this.role, required this.i, required this.reasons, required this.owner, required this.onChanged, this.api});
   final String role;
   final Map<String, dynamic> i;
   final List<String> reasons;
   final bool owner;
   final Future<void> Function() onChanged;
+  final PersonApi? api;
   @override
   State<PersonActionCard> createState() => _PersonActionCardState();
 }
@@ -51,7 +73,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
   Map<String, dynamic> get i => widget.i;
   bool get linked => i['state'] == 'linked' || i['state'] == 'tasked';
   bool get isSup => widget.role == 'supervisor';
-  String get path => '/api/admin/people/${widget.role}';
+  PersonApi get api => widget.api ?? PersonApi.admin(widget.role);
 
   Future<void> _after() async => widget.onChanged();
 
@@ -59,10 +81,10 @@ class _PersonActionCardState extends State<PersonActionCard> {
     await sendInvite(context, '${i['wa']}');
     if (!mounted) return;
     if (linked) {
-      await call(context, () => Api.post('$path/${i['id']}/tasked', {}));
+      await call(context, () => Api.post(api.tasked('${i['id']}'), {}));
     } else if (i['inviteId'] != null) {
-      await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/sent', {}));
-      await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/follow', {'how': 'whatsapp'}));
+      await call(context, () => Api.post(api.sent('${i['inviteId']}'), {}));
+      await call(context, () => Api.post(api.follow('${i['inviteId']}'), {'how': 'whatsapp'}));
     }
     if (mounted) await _after();
   }
@@ -70,7 +92,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
   Future<void> _call() async {
     await safeOpen(context, 'tel:+${i['phone']}');
     if (i['inviteId'] != null && mounted) {
-      await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/follow', {'how': 'call'}));
+      await call(context, () => Api.post(api.follow('${i['inviteId']}'), {'how': 'call'}));
       if (mounted) await _after();
     }
   }
@@ -134,7 +156,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
       ),
     );
     if (ok == true && mounted) {
-      await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/follow', {'reason': reason, 'nextDays': days}));
+      await call(context, () => Api.post(api.follow('${i['inviteId']}'), {'reason': reason, 'nextDays': days}));
       if (mounted) await _after();
     }
   }
@@ -146,7 +168,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
 
   Future<void> _deleteInvite() async {
     if (!await confirmSheet(context, 'حذف دعوة ${i['name']}؟ يتوقف رابطها عن العمل.', yes: 'احذف')) return;
-    await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/delete', {}));
+    await call(context, () => Api.post(api.delete('${i['inviteId']}'), {}));
     if (mounted) await _after();
   }
 
@@ -204,7 +226,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
     return switch (i['state']) {
       'tasked' => OutlinedButton(key: key, style: OutlinedButton.styleFrom(minimumSize: size), onPressed: _next, child: const Text('تم ✓')),
       'linked' => FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: size), onPressed: _next, child: const Text('أرسل المهام')),
-      final s => FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: size, backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white), onPressed: _next, child: Text(s == 'new' ? 'أرسل الدعوة' : 'ذكّره')),
+      final s => FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: size, backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white), onPressed: _next, child: Text(s == 'new' ? 'أرسل الدعوة' : 'أعد إرسال الرابط')),
     };
   }
 
@@ -266,6 +288,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             _nextButton(),
+            if (i['phone'] != null && _guideAsset[widget.role] != null) OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: _guideAsset[widget.role]!), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام')),
             if (i['phone'] != null) OutlinedButton.icon(key: Key('call_${i['id']}'), onPressed: _call, icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
             if (owner && maps(i['candidates']).isNotEmpty) FilledButton(key: Key('fw_link_${i['id']}'), onPressed: _linkUser, child: const Text('سجّل؟ اربطه')),
             if (pending && stage.isNotEmpty) OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟')),

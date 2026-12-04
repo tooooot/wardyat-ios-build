@@ -27,6 +27,7 @@ import 'team_admin.dart';
 import 'net/add_people.dart';
 import 'net/supervisor_journey.dart';
 import 'net/people_list.dart';
+import 'net/person_card.dart';
 import 'hub.dart';
 import 'footer.dart' show GlobalFooter;
 import 'net/areas.dart';
@@ -206,7 +207,7 @@ void staffGo(BuildContext context, String go) {
     'stage' => const StageAdminScreen(),
     'expansion' => const ExpansionAdminScreen(),
     'journey' => const JourneyPage(),
-    'addshop' => const AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath),
+    'addshop' => AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath, cards: PersonCards(path: '/api/admin/people/shop', role: 'shop', api: PersonApi.admin('shop'))),
     'follow' => page(session.isOwner ? 'المشرفون' : 'محلاتي المدعوة', RolePeople(role: session.isOwner ? 'supervisor' : 'shop', owner: session.isOwner)),
     _ => null,
   };
@@ -337,7 +338,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'stage': push(const StageAdminScreen());
       case 'collect': push(const CollectionsScreen());
       case 'areas': push(const AreasScreen());
-      case 'addshop': push(const AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath));
+      case 'addshop': push(AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath, cards: PersonCards(path: '/api/admin/people/shop', role: 'shop', api: PersonApi.admin('shop'))));
       case 'expansion': push(const ExpansionAdminScreen());
       default:
         if (go.startsWith('request:')) push(OpsRequestScreen(requestId: go.substring(8)));
