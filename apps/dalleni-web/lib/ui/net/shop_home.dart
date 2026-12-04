@@ -274,7 +274,7 @@ class _ShopHomeState extends State<ShopHome> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined), label: tr('اليوم')),
           NavigationDestination(icon: Icon(Icons.engineering_outlined), label: tr('فريقي')),
           NavigationDestination(icon: Icon(Icons.payments_outlined), label: tr('عمولاتي')),

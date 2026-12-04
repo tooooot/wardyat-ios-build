@@ -391,7 +391,7 @@ class WorkerNavBar extends StatelessWidget {
   Widget build(BuildContext context) => NavigationBar(
         selectedIndex: index,
         onDestinationSelected: onTap,
-        destinations: const [
+        destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: Icon(Icons.home), label: tr('الرئيسية')),
           NavigationDestination(icon: Icon(Icons.sell_outlined, key: Key('nav_menu')), selectedIcon: Icon(Icons.sell), label: tr('خدماتي')),
           NavigationDestination(icon: Icon(Icons.payments_outlined, key: Key('nav_earnings')), selectedIcon: Icon(Icons.payments), label: tr('الأرباح')),
