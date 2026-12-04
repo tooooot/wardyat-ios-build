@@ -124,7 +124,7 @@ function estCard(w) {
   const v = view(inv); const f = inv.follow || {};
   const state = e.confirmedAt ? 'linked' : v.status;
   const stage = inv.boundAt ? 'setup' : inv.openedAt ? 'opened' : inv.sentAt ? 'sent' : null;
-  return { id: inv.id, name: e.name, phone: e.phone, state, inviteId: inv.id, wa: v.wa, lang: v.lang, ...(stage && state !== 'linked' ? { stage, since: inv.boundAt || inv.openedAt || inv.sentAt } : {}), reason: f.reason || null, next: f.next || null, log: (f.log || []).slice(-8), candidates: [] };
+  return { id: inv.id, name: e.name, phone: e.phone, state, inviteId: inv.id, wa: v.wa, lang: v.lang, guideVideo: `v/${require('./msgs').videoFor('guide-est', v.lang, path.join(__dirname, '..', 'public'))}.mp4`, ...(stage && state !== 'linked' ? { stage, since: inv.boundAt || inv.openedAt || inv.sentAt } : {}), reason: f.reason || null, next: f.next || null, log: (f.log || []).slice(-8), candidates: [] };
 }
 
 // ───── ربط الدعوة المؤجّل (بعد تثبيت التطبيق)، على طريقة «ثبات»:

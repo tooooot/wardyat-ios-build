@@ -52,11 +52,13 @@ function list(role, by, opts = {}) {
     const k = m.phone || m.id; const old = rows.get(k);
     rows.set(k, { id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: 'linked', inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
   }
+  const guideAsset = (r, lang) => `v/${require('./msgs').videoFor(GUIDE[role], require('./msgs').LANGS.includes(lang) ? lang : 'ar', require('path').join(__dirname, '..', 'public'))}.mp4`;
   const items = [...rows.values()].map((r) => {
     if (r.state !== 'linked') return r;
     const at = tasked()[keyOf(role, r.phone, r.id)];
-    return { ...r, state: at ? 'tasked' : 'linked', tasksAt: at || null, wa: waOf(r.phone, tasksText(role, r.name, langOf(r.phone))) };
+    return { ...r, state: at ? 'tasked' : 'linked', tasksAt: at || null, wa: waOf(r.phone, tasksText(role, r.name, langOf(r.phone))), guideVideo: guideAsset(r, langOf(r.phone)) };
   });
+  for (const r of items) if (!r.guideVideo) r.guideVideo = guideAsset(r, r.lang || require('./msgs').inferLang(r.phone));
   items.sort((a, b) => ORDER[a.state] - ORDER[b.state]);
   // كل ما تحتاجه البطاقة في الرد نفسه: مرحلة الدعوة وموعد المتابعة والمرشحون، وللمشرف المرتبط محلاته ومستحقاته
   const fl = {}; for (const f of network.followList(by).items) fl[f.id] = f;

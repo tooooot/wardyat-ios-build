@@ -2705,7 +2705,7 @@ function serveStatic(req, res, url) {
     res.writeHead(302, { 'set-cookie': `${previewCookie()}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`, location: '/' });
     return res.end();
   }
-  if (!appAllowed(req) && !OPEN_PATHS.has(url.pathname) && !isApkPath(url.pathname)) {
+  if (!appAllowed(req) && !OPEN_PATHS.has(url.pathname) && !isApkPath(url.pathname) && !/^\/v\/guide-(sup|shop|tech|est)-(ur|bn|hi|en|fil|new)\.mp4$/.test(url.pathname)) {   // فيديوهات الشرح بلغاتها تُفتح من رابط واتساب
     if (url.pathname === '/') return html(res, 200, pages.landingPage({ play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '', loggedIn: !!url.searchParams.get('h') }));
     res.writeHead(404, { 'cache-control': 'no-store, private' }); return res.end();   // لا يُخزَّن عند Cloudflare فلا يسمّم الأصول عن الغلاف
   }

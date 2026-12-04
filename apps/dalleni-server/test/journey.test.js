@@ -112,3 +112,15 @@ test('رسائل الدعوة بلغة المدعو: قرينة من رمز ال
   for (const l of M.LANGS) { inv.lang = l; for (const type of ['supervisor', 'shop', 'worker', 'est']) { inv.type = type; assert.ok(network.view(inv).wa.length > 50, l + type); } }
   const people = require('../lib/people'); assert.match(people.tasksText('worker', 'علي', 'bn'), /ছোট ভিডিও/);
 });
+
+test('فيديو المهام على البطاقة: يُختار بلغة صاحبه، والعربي أصل حين لا يوجد ملفها', () => {
+  const people = require('../lib/people'); const fs = require('fs'); const path = require('path');
+  const d = store.data(); d.invites = { g1: { id: 'g1', token: 'g'.repeat(32), type: 'worker', name: 'ساجد', phone: '923001234567', by: { type: 'owner', id: 'owner', name: 'x' }, createdAt: Date.now(), expiresAt: Date.now() + 1e9, sentAt: Date.now() } };
+  const f = path.join(__dirname, '..', 'public', 'v', 'guide-tech-ur.mp4');
+  assert.ok(fs.existsSync(f));
+  let row = people.list('worker', { type: 'owner', id: 'owner' }).items.find((x) => x.id === 'g1');
+  assert.equal(row.guideVideo, 'v/guide-tech-ur.mp4');
+  const keep = fs.readFileSync(f); fs.unlinkSync(f);
+  try { row = people.list('worker', { type: 'owner', id: 'owner' }).items.find((x) => x.id === 'g1'); assert.equal(row.guideVideo, 'v/guide-tech.mp4'); }
+  finally { fs.writeFileSync(f, keep); }
+});

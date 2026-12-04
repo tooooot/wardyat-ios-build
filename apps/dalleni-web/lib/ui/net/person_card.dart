@@ -329,7 +329,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             _nextButton(),
             if (pending && api.lang != null) OutlinedButton.icon(key: Key('lang_${i['id']}'), onPressed: _lang, icon: const Icon(Icons.translate, size: 18), label: Text('${kLangNames[i['lang'] ?? 'ar'] ?? ''}')),
-            if (i['phone'] != null && _guideAsset[widget.role] != null) OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: _guideAsset[widget.role]!), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام')),
+            if (i['phone'] != null && _guideAsset[widget.role] != null) OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: '${i['guideVideo'] ?? _guideAsset[widget.role]}'), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام')),
             if (i['phone'] != null) OutlinedButton.icon(key: Key('call_${i['id']}'), onPressed: _call, icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
             if (owner && maps(i['candidates']).isNotEmpty) FilledButton(key: Key('fw_link_${i['id']}'), onPressed: _linkUser, child: const Text('سجّل؟ اربطه')),
             if (pending && stage.isNotEmpty) OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟')),
