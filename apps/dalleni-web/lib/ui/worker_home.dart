@@ -53,7 +53,6 @@ class _WorkerAccountExtrasState extends State<_WorkerAccountExtras> {
       final b = await x.readAsBytes();
       await Api.post('/api/worker/photo', {'image': 'data:image/jpeg;base64,${base64Encode(b)}'});
       await session.refresh();
-      await _loadCard();
       if (mounted) setState(() {});
     } on ApiError catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -625,6 +624,7 @@ class _EstTaskState extends State<_EstTask> {
     try {
       await Api.post('/api/worker/est', {'name': name.text.trim(), 'phone': phone.text.trim()});
       await session.refresh();
+      await _loadCard();
       if (mounted) setState(() {});
     } on ApiError catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
