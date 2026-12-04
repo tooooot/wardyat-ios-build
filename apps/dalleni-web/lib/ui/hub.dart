@@ -1,5 +1,6 @@
 // «صفحة واحدة بألسنة»: الشاشات المتقاربة تُدمج تحت عنوان واحد بدل قائمة تفتح قوائم.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 
 class HubScope extends StatelessWidget {
   const HubScope({super.key, required this.child});

@@ -1,6 +1,7 @@
 // شريط سفلي واحد لكل صفحة تُفتح فوق الرئيسية (الفاتورة، الطلب، كل أدوات الإدارة...)، ليبقى التنقل ممكناً من أي صفحة.
 // الهيكل الرئيسي له شريطه الخاص، فيظهر هذا الشريط حين يكون هناك صفحة مفتوحة فوقه فقط.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../main.dart' show navKey, session;
 import 'staff_home.dart' show buildStaffNav;
 import 'widgets.dart' show CustomerNavBar, WorkerNavBar, customerTab, workerTab;

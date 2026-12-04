@@ -1,5 +1,6 @@
 // إرسال الدعوة: محادثة صاحب الرقم مباشرة والرسالة جاهزة، وزر ثانٍ يرسل المقطع ملفاً مرة واحدة لكل رقم.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../native.dart';
 import 'ext.dart';
 import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart' show inCapacitor;

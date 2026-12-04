@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart';
 

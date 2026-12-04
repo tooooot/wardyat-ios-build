@@ -1,5 +1,6 @@
 // شعار Google بألوانه الرسمية، مرسوم بلا ملف صورة
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 
 class GoogleLogo extends StatelessWidget {
   const GoogleLogo({super.key, this.size = 22});

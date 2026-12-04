@@ -1,5 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import 'session.dart';
 import 'api.dart';
 import 'screen_log.dart';
@@ -32,6 +33,7 @@ void _reportError(String kind, Object e, StackTrace? st) {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  I18n.load();
   final prev = FlutterError.onError;
   FlutterError.onError = (d) { prev?.call(d); _reportError('flutter', d.exception, d.stack); };
   PlatformDispatcher.instance.onError = (e, st) { _reportError('async', e, st); return false; };
@@ -96,14 +98,14 @@ class _DalleniAppState extends State<DalleniApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return ValueListenableBuilder<String>(valueListenable: I18n.lang, builder: (_, lang, _) => MaterialApp(
         navigatorKey: navKey,
         navigatorObservers: [_obs],
         scaffoldMessengerKey: msgKey,
         title: 'معلم',
         debugShowCheckedModeBanner: false,
-        locale: const Locale('ar'),
-        builder: (c, child0) { final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _TestStrip(child: FooterHost(depth: _depth, child: child0!)))); return Directionality(textDirection: TextDirection.rtl, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
+        locale: Locale(lang),
+        builder: (c, child0) { final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _TestStrip(child: FooterHost(depth: _depth, child: child0!)))); return Directionality(textDirection: I18n.direction, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
           listenable: session,
           builder: (_, _) => session.tryLabel == null ? child! : Column(children: [
             Material(color: const Color(0xFF6A1B9A), child: SafeArea(bottom: false, child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 8, 6), child: Row(children: [
@@ -117,7 +119,7 @@ class _DalleniAppState extends State<DalleniApp> {
           useMaterial3: true,
           materialTapTargetSize: MaterialTapTargetSize.padded,   // مساحة لمس ≥ 48 نقطة لكل زر (توجيه Apple 4)
           fontFamily: 'Tajawal',
-          fontFamilyFallback: const ['NotoEmoji'],            // إيموجي مضمَّن: لا مربعات فارغة بانتظار تحميل الخط من الشبكة
+          fontFamilyFallback: const ['NotoSansArabic', 'NotoSansDevanagari', 'NotoSansBengali', 'NotoEmoji'],            // إيموجي مضمَّن: لا مربعات فارغة بانتظار تحميل الخط من الشبكة
           colorScheme: ColorScheme.fromSeed(seedColor: navy).copyWith(
             primary: navy, onPrimary: Colors.white,
             secondary: sun, onSecondary: navy,
@@ -164,6 +166,6 @@ class _DalleniAppState extends State<DalleniApp> {
             return session.workerMode ? const WorkerHome() : const CustomerShell();   // بلا شرائح تعريف ولا جولة تلقائية: الجولة تبقى من القائمة «كيف يعمل معلم»
           },
         ),
-    );
+    ));
   }
 }

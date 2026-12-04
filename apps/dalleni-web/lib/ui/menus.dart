@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import 'login.dart' show needLogin;
+import 'language_screen.dart';
 import 'chat.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
@@ -61,6 +63,8 @@ class AppMenuButton extends StatelessWidget {
           case 'share':
             await Clipboard.setData(ClipboardData(text: Api.base));
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نُسخ رابط معلم، أرسله لمن تحب')));
+          case 'lang':
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LanguageScreen()));
           case 'about':
             showAboutDialog(context: context, applicationName: 'معلم', applicationVersion: '1.5.1', applicationLegalese: 'دليل ثقة لصيانة المنزل في جدة');
         }
@@ -72,6 +76,7 @@ class AppMenuButton extends StatelessWidget {
         PopupMenuDivider(),
         PopupMenuItem(key: Key('open_privacy'), value: 'privacy', child: ListTile(leading: Icon(Icons.privacy_tip_outlined), title: Text('سياسة الخصوصية'), dense: true)),
         PopupMenuItem(key: Key('open_terms'), value: 'terms', child: ListTile(leading: Icon(Icons.gavel_outlined), title: Text('شروط الاستخدام'), dense: true)),
+        PopupMenuItem(key: Key('menu_lang'), value: 'lang', child: ListTile(leading: Icon(Icons.language), title: Text('اللغة · Language'), dense: true)),
         PopupMenuItem(key: Key('menu_about'), value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('عن معلم'), dense: true)),
       ],
     );

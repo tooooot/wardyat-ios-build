@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../main.dart' show session;

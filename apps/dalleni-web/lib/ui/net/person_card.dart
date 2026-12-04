@@ -1,5 +1,6 @@
 // بطاقة الشخص: صفحة واحدة لكل شيء. الاسم والمرحلة والأرقام، وكل الأزرار عليها (إرسال، اتصال، ربط، متابعة، تحويل، سحب الصلاحية، حذف).
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
 import '../../main.dart' show navy;
 import '../ext.dart';

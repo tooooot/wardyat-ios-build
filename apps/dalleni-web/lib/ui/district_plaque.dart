@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 
 /// اسم حي العميل فقط، شارة كحلية بحدّ ذهبي رفيع تتوسط أعلى الخريطة تحت شريط الموقع. بلا صور ولا أرقام.
 class DistrictPlaque extends StatelessWidget {

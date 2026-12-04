@@ -1,5 +1,6 @@
 // الإشعارات من الجرس: كل سطر يفتح موضع تنفيذه. تُحسب في الخادم من الحالة نفسها.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
 import 'net/common.dart';
 import 'open_notice.dart';

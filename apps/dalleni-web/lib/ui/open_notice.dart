@@ -1,6 +1,7 @@
 // موضع تنفيذ كل إشعار: من الجرس ومن الضغط على إشعار الجوال. لا سطر يُغلق الصفحة بلا أثر.
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
 import '../main.dart' show session, navKey, navy;
 import '../realtime.dart';

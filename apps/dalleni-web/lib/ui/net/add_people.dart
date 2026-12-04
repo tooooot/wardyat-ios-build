@@ -1,5 +1,6 @@
 // الإضافة للجميع (المدير، المشرف، المحل، المؤسسة): من جهات الاتصال أو كتابة أو لصق ← ثم «أرسل بالواتساب» لكل اسم.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
 import '../../native.dart';
 import '../ext.dart';

@@ -1,5 +1,6 @@
 // ما كان في لوحة المحل على الويب: الطلبات المحوَّلة، رسائل العملاء، كشف الحساب، الأسعار، متابعة الفريق، تعديل الفني، ملصق الباركود.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_map/flutter_map.dart';
 import '../../api.dart';

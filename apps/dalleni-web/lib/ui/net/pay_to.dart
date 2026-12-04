@@ -1,5 +1,6 @@
 // حساب استلام العمولة: يكتبه المالك في «المالية»، ويراه الفني عند «سدّدت» وينسخه.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import 'package:flutter/services.dart';
 import '../../api.dart';
 import 'common.dart';

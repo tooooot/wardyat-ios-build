@@ -1,7 +1,8 @@
 import 'net/common.dart' show InfoRow;
 import 'collections.dart';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import 'net/supervisor_money.dart';
 import 'net/pay_to.dart';
 import '../main.dart' show session;

@@ -62,3 +62,14 @@ test('بطاقات عمّال المؤسسة: قائمة بدعواتهم، وم
   assert.equal((await post(`/api/est/${e.token}/invites/x1/delete`)).s, 200);
   assert.ok(!d.invites.x1 && d.invites.x2);
 });
+
+test('لغة المستخدم: تُحفظ في حسابه بلغة معروفة فقط، وتُرفض غيرها وغير المسجّل', async () => {
+  const d = store.data(); d.users = { u9: { id: 'u9', role: 'customer', name: 'ع', createdAt: 1 } }; d.sessions = { tok9: 'u9' }; d.workers = {};
+  const post = async (b, tok) => { const r = await fetch(base + '/api/me/lang', { method: 'POST', headers: { 'content-type': 'application/json', ...(tok ? { authorization: 'Bearer ' + tok } : {}) }, body: JSON.stringify(b) }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+  assert.equal((await post({ lang: 'ur' })).s, 401);
+  assert.equal((await post({ lang: 'xx' }, 'tok9')).s, 400);
+  assert.equal((await post({ lang: 'fil' }, 'tok9')).s, 200);
+  assert.equal(d.users.u9.lang, 'fil');
+  const me = await (await fetch(base + '/api/me', { headers: { authorization: 'Bearer tok9' } })).json();
+  assert.equal(me.user.lang, 'fil');
+});

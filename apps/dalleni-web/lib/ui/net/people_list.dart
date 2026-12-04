@@ -1,5 +1,6 @@
 // «الأشخاص» حسب الدور: كل اسم بحالته وزر واحد للخطوة التالية. الإرسال بيدك في واتساب.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
 import '../shops_admin.dart';
 import 'add_people.dart';

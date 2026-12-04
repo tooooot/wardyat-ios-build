@@ -1,5 +1,6 @@
 // تصفّح الفنيين القريبين: بالمهنة، ثم صفحة الفني بأعماله وتقييماته. مواقعهم تقريبية.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import 'package:latlong2/latlong.dart';
 import '../api.dart';
 import 'login.dart' show needLogin;

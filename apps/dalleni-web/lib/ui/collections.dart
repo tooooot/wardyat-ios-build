@@ -1,6 +1,7 @@
 // التحصيل: المحل ثم المشرف يلاحقان إيصال الفني (لا ماله)، والمدير يرى الكل ويتحقق من وصول المبلغ.
 // الرسالة يرسلها صاحبها بيده بلغة الفني.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
 import '../main.dart' show navy;
 import 'ext.dart';

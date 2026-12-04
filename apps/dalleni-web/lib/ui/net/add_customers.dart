@@ -1,5 +1,6 @@
 // «أضف عملاءك»: رسالة باسم المحل فيها رابطه، يرسلها صاحبه بيده من واتساب. لا يُحفظ رقم العميل عندنا.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../../native.dart';
 import '../ext.dart';
 import 'add_people.dart' show parsePeople;

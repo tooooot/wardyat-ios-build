@@ -78,6 +78,7 @@ const sponsorRequired = () => process.env.REQUIRE_SPONSOR === '1';
 const clientErrHits = {}; const clientErrs = [];
 // النسخة التجريبية وحدها ترسل ما يظهر على الشاشة، ليُقرأ عند ملاحظة المالك. الأرقام الطويلة والبريد تُحجب قبل الحفظ
 const TEST_PKG = 'net.wardyat.dalleni.test';
+const LANGS_ALL = { ar: 'العربية', ur: 'اردو', bn: 'বাংলা', hi: 'हिन्दी', en: 'English', fil: 'Filipino' };   // لغات المستخدم
 const screenHits = {};
 const shotHits = {};
 const maskText = (x) => String(x).slice(0, 120).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '«بريد»').replace(/[0-9٠-٩][0-9٠-٩ ]{6,}/g, '«رقم»');
@@ -786,10 +787,15 @@ async function api(req, res, url) {
     if (me.supervisor) me.supervisor.income = partners.supervisorTotals(me.supervisor.id);
     return send(res, 200, me);
   }
+  if (p === '/api/me/lang' && m === 'POST') {   // لغة المستخدم: يختارها بنفسه، فتصله رسائله وفيديوهاته بها
+    const L = String(body.lang || ''); if (!LANGS_ALL[L]) return fail(res, 400, 'لغة غير معروفة');
+    user.lang = L; const wk = Object.values(db().workers).find((x) => x.userId === user.id); if (wk && collection.LANGS[L]) wk.lang = L;
+    store.save(); return send(res, 200, { ok: true, lang: L });
+  }
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
-    return send(res, 200, { user: { id: user.id, phone: user.phone || null, role: user.role, name: user.name, hasPhone: !!user.phone, staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
+    return send(res, 200, { user: { id: user.id, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
   }
 
   const wpm = p.match(/^\/api\/workers\/([^/]+)\/profile$/);

@@ -1,5 +1,6 @@
 // حصة المشرف: يراها هو (ما كسب وما استلم)، ويراها المدير لكل مشرف ويسجّل تحويلها.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
 import '../../main.dart' show session;
 import 'common.dart';

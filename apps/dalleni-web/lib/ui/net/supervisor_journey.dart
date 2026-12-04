@@ -1,6 +1,7 @@
 // رحلة المشرف الأولى: خيار واحد على الشاشة، التالي ثم التالي، حتى يرسل دعوات ثلاثة محلات.
 // الحالة تأتي من الخادم، فإن انقطع المشرف عاد إلى الخطوة نفسها حين يفتح التطبيق.
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
 import '../../main.dart' show navy;
 import '../../native.dart';

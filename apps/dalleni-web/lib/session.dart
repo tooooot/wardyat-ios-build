@@ -1,3 +1,4 @@
+import 'package:fanni/i18n/i18n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
@@ -99,6 +100,8 @@ class Session extends ChangeNotifier {
   Future<void> refresh() async {
     final j = await Api.get('/api/me');
     user = Map<String, dynamic>.from(j['user']);
+    final srvLang = user?['lang'];
+    if (srvLang is String) I18n.applyServer(srvLang);   // لغته المحفوظة في حسابه تُطبَّق على جهاز جديد
     worker = j['worker'] == null ? null : Map<String, dynamic>.from(j['worker']);
     await loadNet();
     Realtime.start();

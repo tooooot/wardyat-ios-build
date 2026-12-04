@@ -1,6 +1,8 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
 import 'net/person_card.dart';
+import 'language_screen.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -427,6 +429,12 @@ class _Profile extends StatefulWidget {
 }
 
 class _ProfileState extends State<_Profile> {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.edit) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) maybeAskLanguage(context); });
+  }
+
   String? _prev(String k) {
     if (!widget.edit) return null;
     final w = session.worker;
