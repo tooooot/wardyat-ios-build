@@ -202,11 +202,7 @@ void main() {
     Native.shareFileFn = (asset, text, phone) async { shared.add('$asset|$phone'); return true; };
     server.json('GET', '/api/worker/est', {'reasons': ['لم يرد'], 'item': {'id': 'e1', 'name': 'مؤسسة النخيل', 'phone': '966555040404', 'state': 'sent', 'inviteId': 'e1', 'wa': 'https://wa.me/966555040404?text=x', 'stage': 'sent', 'since': 1, 'reason': null, 'next': null, 'log': [], 'candidates': []}});
     server.json('POST', '/api/worker/est/sent', {'ok': true});
-    server.json('POST', '/api/worker/est/follow', {'ok': true});
-    await t.pumpWidget(const SizedBox());
-    await workerApp(t, w: {...worker(online: true), 'estName': 'مؤسسة النخيل'});
-    server.json('GET', '/api/worker/est', {'reasons': ['لم يرد'], 'item': {'id': 'e1', 'name': 'مؤسسة النخيل', 'phone': '966555040404', 'state': 'sent', 'inviteId': 'e1', 'wa': 'https://wa.me/966555040404?text=x', 'stage': 'sent', 'since': 1, 'reason': null, 'next': null, 'log': [], 'candidates': []}});
-    server.json('POST', '/api/worker/est/sent', {'ok': true});
+    await session.refresh();
     await settle(t, 8);
     await t.ensureVisible(find.byKey(const Key('est_card_title')));
     expect(find.byKey(const Key('est_card_title')), findsOneWidget);

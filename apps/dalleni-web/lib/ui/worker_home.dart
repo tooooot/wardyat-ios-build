@@ -575,7 +575,20 @@ class _EstTaskState extends State<_EstTask> {
   Map<String, dynamic>? card;
   List<String> reasons = [];
 
+  bool _loading = false;
+
+  void _onSession() {
+    if (session.worker?['estName'] != null && card == null && !_loading) _loadCard();
+  }
+
+  @override
+  void dispose() {
+    session.removeListener(_onSession);
+    super.dispose();
+  }
+
   Future<void> _loadCard() async {
+    _loading = true;
     try {
       final j = await Api.get('/api/worker/est');
       if (!mounted) return;
@@ -583,12 +596,16 @@ class _EstTaskState extends State<_EstTask> {
         card = j['item'] == null ? null : Map<String, dynamic>.from(j['item'] as Map);
         reasons = ((j['reasons'] as List?) ?? const []).cast<String>();
       });
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _loading = false;
+    }
   }
 
   @override
   void initState() {
     super.initState();
+    session.addListener(_onSession);
     if (session.worker?['estName'] != null) _loadCard();
     SharedPreferences.getInstance().then((p) { if (mounted) setState(() => hidden = p.getBool('est_later') ?? false); }).catchError((_) {});
   }
