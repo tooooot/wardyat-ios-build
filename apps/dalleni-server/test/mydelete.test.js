@@ -46,3 +46,19 @@ test('بطاقات فنيي المحل: قائمة بمراحل دعواتهم،
   assert.equal((await post(base1 + 'w1/delete')).s, 200);
   assert.ok(!d.invites.w1 && d.invites.w2);
 });
+
+test('بطاقات عمّال المؤسسة: قائمة بدعواتهم، ومتابعة وحذف دعواتها وحدها', async () => {
+  const d = store.data(); d.invites = {}; d.workers = {};
+  const e = network.findOrCreateEst('مؤسسة الأمل', '966500000055'); e.confirmedAt = Date.now();
+  const e2 = network.findOrCreateEst('مؤسسة أخرى', '966500000066'); e2.confirmedAt = Date.now();
+  const mk = (id, est) => ({ id, token: id.padEnd(32, 'd'), type: 'worker', name: 'عامل ' + id, phone: '96655' + id, by: { type: 'est', id: est.id, name: est.name }, createdAt: Date.now(), expiresAt: Date.now() + 1e9, sentAt: Date.now(), estId: est.id });
+  d.invites = { x1: mk('x1', e), x2: mk('x2', e2) };
+  const get = async (p) => (await fetch(base + p)).json();
+  const post = async (p, b) => { const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+  const L = await get(`/api/est/${e.token}/people`);
+  assert.deepEqual(L.items.map((x) => x.id), ['x1']); assert.equal(L.items[0].stage, 'sent');
+  assert.equal((await post(`/api/est/${e.token}/invites/x2/follow`, { reason: 'لم يرد', nextDays: 1 })).s, 404);   // دعوة مؤسسة أخرى لا تُمسّ
+  assert.equal((await post(`/api/est/${e.token}/invites/x1/follow`, { reason: 'لم يرد', nextDays: 1 })).s, 200);
+  assert.equal((await post(`/api/est/${e.token}/invites/x1/delete`)).s, 200);
+  assert.ok(!d.invites.x1 && d.invites.x2);
+});

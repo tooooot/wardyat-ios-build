@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../main.dart' show session, navy;
 import 'add_people.dart';
+import 'person_card.dart';
 import '../ext.dart';
 import 'common.dart';
 import '../notices.dart';
@@ -17,6 +18,8 @@ class _EstHomeState extends State<EstHome> {
   int tab = 0;
   Map<String, dynamic>? st;
   String? err;
+  List<Map<String, dynamic>> workerInvites = [];
+  List<String> reasons = [];
 
   String get token => '${session.net?['est']?['token']}';
 
@@ -29,6 +32,12 @@ class _EstHomeState extends State<EstHome> {
   Future<void> load() async {
     try {
       final a = await Api.get('/api/est/$token/state');
+      // دعوات عمّالها بطاقات متابعة: يُجلب وحده فلا يمنعه تعثّر غيره
+      try {
+        final pp = await Api.get('/api/est/$token/people');
+        workerInvites = maps(pp['items']).where((x) => x['state'] != 'linked' && x['state'] != 'tasked').toList();
+        reasons = ((pp['reasons'] as List?) ?? const []).cast<String>();
+      } catch (_) {}
       if (mounted) setState(() => st = a);
     } on ApiError catch (e) {
       if (mounted) setState(() => err = e.message);
@@ -77,7 +86,7 @@ class _EstHomeState extends State<EstHome> {
     if (shops.isEmpty) return toast(context, 'لا محلات متاحة بعد');
     final id = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(title: const Text('تحت أي محل؟'), children: [for (final s in shops) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, '${s['id']}'), child: Text('${s['name']}'))]));
     if (id == null || !mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddPeopleScreen(title: 'أضف عمالاً', extra: {'shopId': id}, listPath: '/api/est/$token/state', addPath: '/api/est/$token/invites', sentPath: (i) => '/api/est/$token/invites/$i/sent')));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddPeopleScreen(title: 'أضف عمالاً', extra: {'shopId': id}, listPath: '/api/est/$token/state', addPath: '/api/est/$token/invites', sentPath: (i) => '/api/est/$token/invites/$i/sent', cards: PersonCards(path: '/api/est/$token/people', role: 'worker', api: PersonApi.est(token)))));
     await load();
   }
 
@@ -86,7 +95,7 @@ class _EstHomeState extends State<EstHome> {
     final ws = maps(st?['workers']);
     final tk = maps(st?['tickets']);
     final openTk = tk.where((t) => t['open'] == true).toList();
-    final waiting = maps(st?['invites']).where((i) => i['status'] != 'linked').toList();
+    
     final List<Widget> body;
     if (st == null) {
       body = [Padding(padding: const EdgeInsets.all(40), child: Center(child: err == null ? const CircularProgressIndicator() : Text(err!)))];
@@ -95,11 +104,13 @@ class _EstHomeState extends State<EstHome> {
         // مهمة واحدة: الشكوى، ثم دعوة لم تكتمل، ثم الإضافة
         if (openTk.isNotEmpty)
           TaskCard(key: const Key('est_ticket'), icon: Icons.flag, title: 'شكوى على ${openTk.first['worker']}', sub: '${openTk.first['category']}', onTap: () => _ticket(openTk.first))
-        else if (waiting.isNotEmpty)
-          TaskCard(key: const Key('est_waiting'), icon: Icons.hourglass_bottom, title: '${waiting.first['name']} لم يكمل دعوته', sub: 'ذكّره بالواتساب', onTap: () => safeOpen(context, '${waiting.first['wa']}'))
         else
           TaskCard(key: const Key('est_add'), icon: Icons.person_add_alt_1, title: 'أضف عمالاً', sub: 'تختار المحل ثم ترسل الدعوة', onTap: _add),
-        if (openTk.isNotEmpty || waiting.isNotEmpty) InfoRow(key: const Key('est_add'), icon: Icons.person_add_alt_1, title: 'أضف عمالاً', onTap: _add),
+        if (openTk.isNotEmpty || workerInvites.isNotEmpty) InfoRow(key: const Key('est_add'), icon: Icons.person_add_alt_1, title: 'أضف عمالاً', onTap: _add),
+        if (workerInvites.isNotEmpty) ...[
+          const Padding(padding: EdgeInsets.only(top: 6, bottom: 8), child: Text('عمال دعوتهم', key: Key('est_invites_title'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18))),
+          for (final p in workerInvites) PersonActionCard(key: ValueKey('${p['id']}:${p['state']}:${p['stage']}'), role: 'worker', i: p, reasons: reasons, owner: false, api: PersonApi.est(token), onChanged: load),
+        ],
         if (ws.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا عمال بعد'))),
         for (final w in ws)
           Card(

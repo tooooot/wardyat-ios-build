@@ -215,6 +215,14 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
     const e = network.estByToken(x[1]); if (!e) { fail(res, 404, 'غير موجود'); return true; }
     const by = { type: 'est', id: e.id, name: e.name }; const rest = x[2]; let y;
     if (rest === 'state' && m === 'GET') send(res, 200, estState(e));
+    else if (rest === 'people' && m === 'GET') send(res, 200, require('./people').list('worker', by, { estId: e.id }));   // بطاقات عمّاله: مراحل دعواتهم وأزرارهم
+    else if ((y = rest.match(/^invites\/([^/]+)\/(follow|delete)$/)) && m === 'POST') {
+      const inv = network.invites()[y[1]];
+      if (!inv || inv.by.type !== 'est' || inv.by.id !== e.id) fail(res, 404, 'غير موجود');
+      else if (y[2] === 'follow') { const r = network.followUp(inv.id, by, body); if (r.error) fail(res, 400, r.error); else send(res, 200, { ok: true }); }
+      else if (inv.doneAt) fail(res, 400, 'ارتبط صاحبها بالفعل');
+      else { delete network.invites()[inv.id]; store.save(); send(res, 200, { ok: true }); }
+    }
     else if (rest === 'invites' && m === 'POST') {
       const pt = (d().partners || {})[body.shopId];
       if (!e.confirmedAt) fail(res, 403, 'افتح رابط الدعوة وسجّل الدخول أولاً');

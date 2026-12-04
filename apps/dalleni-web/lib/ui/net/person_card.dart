@@ -42,6 +42,13 @@ class PersonApi {
         follow: (id) => '/api/admin/invites/$id/follow',
         delete: (id) => '/api/admin/invites/$id/delete',
       );
+  /// مؤسسة تضيف عمالها: تتابع دعواتها وحدها
+  factory PersonApi.est(String token) => PersonApi(
+        tasked: (id) => '/api/est/$token/invites/$id/sent',
+        sent: (id) => '/api/est/$token/invites/$id/sent',
+        follow: (id) => '/api/est/$token/invites/$id/follow',
+        delete: (id) => '/api/est/$token/invites/$id/delete',
+      );
   /// الفني ومؤسسته: دعوة واحدة له، فلا معرّف في المسارات
   factory PersonApi.worker() => PersonApi(
         tasked: (id) => '/api/worker/est/sent',

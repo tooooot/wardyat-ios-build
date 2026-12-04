@@ -16,13 +16,13 @@ const tasked = () => (d().tasked = d().tasked || {});
 const keyOf = (role, phone, id) => `${role}:${phone || id}`;
 
 // المرتبطون فعلاً من سجلات الدور، ولو لم يأتوا من دعوة
-function members(role, scope, partnerId) {
+function members(role, scope, partnerId, estId) {
   if (role === 'supervisor') return scope ? [] : Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name, phone: s.phone }));
   const mine = (p) => !scope || ((d().shops || {})[p.shopId] || {}).supervisorId === scope;
   const partners = Object.values(d().partners || {}).filter((p) => !p.test && mine(p));
   if (role === 'shop') return partners.filter((p) => p.status === 'active').map((p) => ({ id: p.id, name: p.name, phone: p.phone }));
   const ids = new Set(partners.map((p) => p.id));
-  const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt && (partnerId ? w.partnerId === partnerId : (!scope || ids.has(w.partnerId))));
+  const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt && (estId ? w.estId === estId : partnerId ? w.partnerId === partnerId : (!scope || ids.has(w.partnerId))));
   if (role === 'worker') return workers.filter((w) => w.claimed).map((w) => ({ id: w.id, name: w.name, phone: w.phone }));
   const estIds = new Set(workers.map((w) => w.estId));
   return Object.values(network.ests()).filter((e) => e.confirmedAt && e.status !== 'suspended' && (!scope || estIds.has(e.id))).map((e) => ({ id: e.id, name: e.name, phone: e.phone }));
@@ -42,7 +42,7 @@ function list(role, by, opts = {}) {
     const v = network.view(x);
     rows.set(x.phone || x.id, { id: x.id, name: x.name, phone: x.phone, state: v.status, inviteId: x.doneAt ? null : x.id, wa: v.wa, ...(role === 'supervisor' && !scope && x.staffId && Object.keys(d().staff || {}).some((h) => h.startsWith(x.staffId)) ? { staffId: x.staffId } : {}) });
   }
-  for (const m of members(role, scope, opts.partnerId)) {
+  for (const m of members(role, scope, opts.partnerId, opts.estId)) {
     const k = m.phone || m.id; const old = rows.get(k);
     rows.set(k, { id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: 'linked', inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
   }

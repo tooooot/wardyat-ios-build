@@ -15,6 +15,7 @@ import 'package:fanni/ui/net/add_supervisor.dart';
 import 'package:fanni/ui/net/people_list.dart';
 import 'package:fanni/ui/net/person_card.dart';
 import 'package:fanni/ui/net/shop_more.dart';
+import 'package:fanni/ui/net/est_home.dart';
 import 'package:fanni/ui/net/network_admin.dart';
 import 'package:fanni/ui/net/areas.dart';
 import 'package:fanni/ui/net/add_customers.dart';
@@ -349,6 +350,35 @@ void main() {
     expect(find.byKey(const Key('person_inv_v7')), findsOneWidget);           // بطاقة متابعة
     expect(find.byKey(const Key('vid_v7')), findsOneWidget);                  // فيها فيديو المهام
     expect(find.byKey(const Key('next_v7')), findsOneWidget);                 // والرسالة بالرابط
+  });
+
+  testWidgets('لوحة المؤسسة: دعوات عمّالها بطاقات متابعة (المرحلة، الرابط، الفيديو، الاتصال، الحذف)', (t) async {
+    await setupApp(t, user: me());
+    session.net = {'est': {'token': 'e1', 'name': 'مؤسسة الأمل'}, 'shop': null, 'owner': false};
+    final shared = <String>[];
+    Native.shareFileFn = (asset, text, phone) async { shared.add('$asset|$phone'); return true; };
+    server.json('GET', '/api/est/e1/state', {'name': 'مؤسسة الأمل', 'workers': [], 'tickets': [], 'shops': [{'id': 'p1', 'name': 'محل النور'}], 'invites': []});
+    server.json('GET', '/api/est/e1/people', {'role': 'worker', 'reasons': ['لم يرد'], 'items': [
+      {'id': 'x1', 'name': 'عامل أ', 'phone': '966555000444', 'state': 'sent', 'inviteId': 'x1', 'wa': 'https://wa.me/966555000444?text=x', 'stage': 'sent', 'since': 1, 'reason': null, 'next': null, 'log': [], 'candidates': []}]});
+    server.json('POST', '/api/est/e1/invites/x1/sent', {'ok': true});
+    server.json('POST', '/api/est/e1/invites/x1/delete', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: EstHome()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('est_invites_title')), findsOneWidget);
+    expect(find.byKey(const Key('bar_x1')), findsOneWidget);
+    await t.tap(find.byKey(const Key('next_x1')));
+    await t.pumpAndSettle();
+    expect(launched.last, startsWith('https://wa.me/966555000444'));
+    await t.tap(find.byKey(const Key('vid_x1')));
+    await t.pumpAndSettle();
+    expect(shared, ['v/guide-tech.mp4|966555000444']);
+    await t.tap(find.byKey(const Key('del_x1')));
+    await t.pumpAndSettle();
+    (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/est/e1/invites/x1/delete'), hasLength(1));
+    await t.pumpWidget(const SizedBox());
+    session.net = null;
   });
 
   testWidgets('المزيد في صفحة المحل: رسائل وكشف وأسعار ومتابعة وملصق، كلها داخل التطبيق', (t) async {
