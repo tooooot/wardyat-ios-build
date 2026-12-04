@@ -429,12 +429,6 @@ class _Profile extends StatefulWidget {
 }
 
 class _ProfileState extends State<_Profile> {
-  @override
-  void initState() {
-    super.initState();
-    if (!widget.edit) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) maybeAskLanguage(context); });
-  }
-
   String? _prev(String k) {
     if (!widget.edit) return null;
     final w = session.worker;
@@ -468,7 +462,10 @@ class _ProfileState extends State<_Profile> {
   @override
   void initState() {
     super.initState();
-    if (!widget.edit) _autoClaim();
+    if (!widget.edit) {
+      _autoClaim();
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) maybeAskLanguage(context); });   // اللغة أول ما يسجّل فنيّ جديد
+    }
   }
 
   /// رابط دعوة المشرف (?invite=) أو المحفوظ عند الدخول: يربط الملف بالدعوة دون أن يكتب العامل الرمز
