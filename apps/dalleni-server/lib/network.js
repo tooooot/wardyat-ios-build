@@ -3,6 +3,7 @@
 // الربط: يفتح الرابط ← يدخل بـ Google أو Apple ← يُربط حسابه بمن أضافه. لا رموز ولا بصمة جهاز.
 // كل تعثّر يُسجَّل في سجل الربط بتشخيصه، ويظهر للمدير تنبيهاً.
 const crypto = require('crypto');
+const path = require('path');
 const store = require('./store');
 const cfg = require('./config');
 const partners = require('./partners');
@@ -56,18 +57,28 @@ function restore() {
 // ───── الدعوات
 const linkOf = (inv) => `${cfg.baseUrl}/l/${inv.token}`;
 function message(inv, fromName) {
-  const first = { supervisor: inv.districtName ? `محلكم من محلات ${inv.districtName} المعروفة، ونرشّحكم مشرفاً للحي في «معلم»: تضيفون محلات الحي وتتابعونها، ولكم ${Number(process.env.SUPERVISOR_FLAT || 2)} ريال عن كل طلب مكتمل منها.` : 'أضفتك مشرف منطقة في «معلم»: تضيف محلات منطقتك وتتابعها.', shop: 'أضفنا محلكم في «معلم»: تصلكم طلبات الصيانة وتضيفون فنييكم.',
-    worker: 'أضفتك فنياً في «معلم»: تصلك طلبات صيانة قريبة منك.', est: 'عمالكم مسجّلون في «معلم». من لوحة مؤسستكم تتابعونهم وتضيفون وتوقفون.' }[inv.type];
+  const M = require('./msgs'); const lang = inv.lang && M.LANGS.includes(inv.lang) ? inv.lang : M.inferLang(inv.phone);
+  const flat = Number(process.env.SUPERVISOR_FLAT || 2);
+  const first = lang === 'ar'
+    ? { supervisor: inv.districtName ? `محلكم من محلات ${inv.districtName} المعروفة، ونرشّحكم مشرفاً للحي في «معلم»: تضيفون محلات الحي وتتابعونها، ولكم ${flat} ريال عن كل طلب مكتمل منها.` : M.SUP().ar, shop: M.FIRST.shop.ar, worker: M.FIRST.worker.ar, est: M.FIRST.est.ar }[inv.type]
+    : { supervisor: M.SUP()[lang], shop: M.FIRST.shop[lang], worker: M.FIRST.worker[lang], est: M.FIRST.est[lang] }[inv.type];
   // أسماء لا يطابقها send_invite في التطبيقات القديمة، فترسل رابط المقطع الجديد بدل الملف القديم المضمّن
-  const video = { supervisor: 'sup', shop: 'shop-v2', worker: 'tech-v2', est: 'est' }[inv.type];
-  return `السلام عليكم ${inv.name} 👋\n${first}\n${fromName ? `من: ${fromName}\n` : ''}${video ? `\nمقطع قصير:\n${cfg.baseUrl}/v/${video}.mp4\n` : ''}\nثم اضغط رابطك الخاص (لا تشاركه):\n${linkOf(inv)}`;
+  const base = { supervisor: 'sup', shop: 'shop-v2', worker: 'tech-v2', est: 'est' }[inv.type];
+  const video = base ? M.videoFor(base, lang, path.join(__dirname, '..', 'public')) : null;
+  return `${M.W.hello[lang](inv.name)}\n${first}\n${fromName ? `${M.W.from[lang]}: ${fromName}\n` : ''}${video ? `\n${M.W.video[lang]}:\n${cfg.baseUrl}/v/${video}.mp4\n` : ''}\n${M.W.link[lang]}:\n${linkOf(inv)}`;
+}
+/** المُرسِل يختار لغة رسالة دعوته (فتُبنى رسالتها ورابط فيديوها بها) */
+function setLang(id, by, lang) {
+  const inv = invites()[id]; if (!inv || (by && !sameOwner(inv, by))) return { error: 'غير موجود' };
+  if (!require('./msgs').LANGS.includes(lang)) return { error: 'لغة غير معروفة' };
+  inv.lang = lang; store.save(); return { ok: true, wa: view(inv).wa, lang };
 }
 function view(inv) {
   const status = inv.boundAt ? (inv.doneAt ? 'linked' : 'setup') : inv.openedAt ? 'opened' : inv.sentAt ? 'sent' : 'new';
   const err = openErrors().find((x) => x.inviteId === inv.id);
   const text = message(inv, inv.by.name);
   return { id: inv.id, type: inv.type, typeName: TYPE_AR[inv.type], name: inv.name, phone: inv.phone, status, error: err ? `${KIND_AR[err.kind] || err.kind}: ${err.message}` : null,
-    link: linkOf(inv), wa: `https://wa.me/${inv.phone}?text=${encodeURIComponent(text)}`, createdAt: inv.createdAt };
+    link: linkOf(inv), wa: `https://wa.me/${inv.phone}?text=${encodeURIComponent(text)}`, lang: inv.lang || require('./msgs').inferLang(inv.phone), createdAt: inv.createdAt };
 }
 const sameOwner = (inv, by) => inv.by.type === by.type && inv.by.id === by.id;
 // يضيف قائمة (اسم + جوال). الرقم المضاف سابقاً من المُضيف نفسه يُجدَّد رابطه ولا يتكرر
@@ -113,7 +124,7 @@ function estCard(w) {
   const v = view(inv); const f = inv.follow || {};
   const state = e.confirmedAt ? 'linked' : v.status;
   const stage = inv.boundAt ? 'setup' : inv.openedAt ? 'opened' : inv.sentAt ? 'sent' : null;
-  return { id: inv.id, name: e.name, phone: e.phone, state, inviteId: inv.id, wa: v.wa, ...(stage && state !== 'linked' ? { stage, since: inv.boundAt || inv.openedAt || inv.sentAt } : {}), reason: f.reason || null, next: f.next || null, log: (f.log || []).slice(-8), candidates: [] };
+  return { id: inv.id, name: e.name, phone: e.phone, state, inviteId: inv.id, wa: v.wa, lang: v.lang, ...(stage && state !== 'linked' ? { stage, since: inv.boundAt || inv.openedAt || inv.sentAt } : {}), reason: f.reason || null, next: f.next || null, log: (f.log || []).slice(-8), candidates: [] };
 }
 
 // ───── ربط الدعوة المؤجّل (بعد تثبيت التطبيق)، على طريقة «ثبات»:
@@ -382,4 +393,4 @@ function followUp(id, by, { reason, nextDays, how }) {
   f.log = f.log.slice(-30); store.save(); return { ok: true };
 }
 
-module.exports = { estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+module.exports = { setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };

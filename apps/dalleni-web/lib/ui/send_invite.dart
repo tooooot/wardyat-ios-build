@@ -10,7 +10,7 @@ import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart' show inCapaci
   final u = Uri.tryParse(waUrl);
   final text = u?.queryParameters['text'];
   if (u == null || text == null) return null;
-  final m = RegExp(r'\n?مقطع قصير:\n\S+/v/(sup|shop-v2|tech-v2|est|guide-sup|guide-shop|guide-tech|guide-est)\.mp4\n?').firstMatch(text);
+  final m = RegExp(r'\n?[^\n]{1,40}:\n\S+/v/((?:sup|shop-v2|tech-v2|est|guide-sup|guide-shop|guide-tech|guide-est)(?:-(?:ur|bn|hi|en|fil))?)\.mp4\n?').firstMatch(text);
   if (m == null) return null;
   final phone = u.pathSegments.isNotEmpty ? u.pathSegments.first.replaceAll(RegExp(r'\D'), '') : '';
   return (asset: 'v/${m.group(1)}.mp4', text: text.replaceRange(m.start, m.end, '\n'), phone: phone);

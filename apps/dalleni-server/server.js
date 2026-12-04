@@ -1407,9 +1407,10 @@ async function worker(req, res, url, body, user) {
     return send(res, 200, { worker: workerSelf(w) });
   }
   if (p === '/api/worker/est' && m === 'GET') return send(res, 200, { item: network.estCard(w), reasons: network.REASONS });   // بطاقة متابعة مؤسسته
-  if ((p === '/api/worker/est/sent' || p === '/api/worker/est/follow' || p === '/api/worker/est/remove') && m === 'POST') {
+  if ((p === '/api/worker/est/sent' || p === '/api/worker/est/follow' || p === '/api/worker/est/remove' || p === '/api/worker/est/lang') && m === 'POST') {
     const c = network.estCard(w); if (!c) return fail(res, 404, 'لا مؤسسة مسجّلة');
     const inv = network.invites()[c.inviteId];
+    if (p.endsWith('/lang')) { const r = network.setLang(inv.id, null, String(body.lang || '')); return r.error ? fail(res, 400, r.error) : send(res, 200, r); }
     if (p.endsWith('/sent')) { network.sent(inv.id, inv.by); return send(res, 200, { ok: true }); }
     if (p.endsWith('/follow')) { const r = network.followUp(inv.id, inv.by, body); return r.error ? fail(res, 400, r.error) : send(res, 200, { ok: true }); }
     if (c.state === 'linked' || inv.boundAt) return fail(res, 409, 'ارتبطت المؤسسة بالفعل');

@@ -95,3 +95,20 @@ test('بطاقة مؤسسة الفني: تُنشأ دعوتها بمرحلتها
   e.confirmedAt = Date.now();
   assert.equal(network.estCard(w).state, 'linked');
 });
+
+test('رسائل الدعوة بلغة المدعو: قرينة من رمز الدولة، واختيار المُرسِل يغلب، والعربية أصل وبقية اللغات حاضرة', () => {
+  const network = require('../lib/network'); const M = require('../lib/msgs');
+  assert.equal(M.inferLang('966555000111'), 'ar'); assert.equal(M.inferLang('923001234567'), 'ur');
+  assert.equal(M.inferLang('8801712345678'), 'bn'); assert.equal(M.inferLang('919876543210'), 'hi'); assert.equal(M.inferLang('639171234567'), 'fil');
+  const d = store.data(); d.invites = {};
+  const inv = { id: 'm1', token: 'm'.repeat(32), type: 'worker', name: 'أحمد', phone: '923001234567', by: { type: 'shop', id: 'p', name: 'محل النور' }, createdAt: Date.now(), expiresAt: Date.now() + 1e9 };
+  d.invites.m1 = inv;
+  let t = network.view(inv); assert.equal(t.lang, 'ur');
+  assert.match(decodeURIComponent(t.wa), /السلام علیکم أحمد/); assert.match(decodeURIComponent(t.wa), /\/l\/m{32}/);
+  assert.equal(network.setLang('m1', { type: 'shop', id: 'x' }, 'en').error, 'غير موجود');             // دعوة غيره لا تُمسّ
+  assert.equal(network.setLang('m1', { type: 'shop', id: 'p' }, 'xx').error, 'لغة غير معروفة');
+  const r = network.setLang('m1', { type: 'shop', id: 'p' }, 'en');
+  assert.equal(r.lang, 'en'); assert.match(decodeURIComponent(r.wa), /Peace be upon you أحمد/); assert.match(decodeURIComponent(r.wa), /private link/);
+  for (const l of M.LANGS) { inv.lang = l; for (const type of ['supervisor', 'shop', 'worker', 'est']) { inv.type = type; assert.ok(network.view(inv).wa.length > 50, l + type); } }
+  const people = require('../lib/people'); assert.match(people.tasksText('worker', 'علي', 'bn'), /ছোট ভিডিও/);
+});

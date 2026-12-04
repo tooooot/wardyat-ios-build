@@ -188,7 +188,7 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
     if (inv && (hits[inv.id] = (hits[inv.id] || 0) + 1) <= 5) network.log('client', inv, { message: String(body.message || ''), ua: req.headers['user-agent'], step: 'page' });
     send(res, 200, { ok: true }); return true;
   }
-  if ((x = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(invites(?:\/([^/]+)\/(sent|follow|delete))?|est|people(?:\/([^/]+)\/tasked)?)$/))) {
+  if ((x = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(invites(?:\/([^/]+)\/(sent|follow|delete|lang))?|est|people(?:\/([^/]+)\/tasked)?)$/))) {
     const pt = partners.byToken(x[1]); if (!pt || pt.status !== 'active') { fail(res, 404, 'غير موجود'); return true; }
     const by = { type: 'shop', id: pt.id, name: pt.name };
     if (x[2] === 'invites' && m === 'GET') send(res, 200, { items: network.listBy(by), noEst: partners.workersOf(pt).filter((w) => !w.estId && !w.test).map((w) => ({ id: w.id, name: w.name })) });
@@ -196,6 +196,7 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
     else if (x[2] === 'people' && m === 'GET') send(res, 200, require('./people').list('worker', by, { partnerId: pt.id }));   // بطاقات فنييه: مراحل دعواتهم وأزرارهم
     else if (x[5] && m === 'POST') { if (require('./people').markTasked('worker', x[5], by, { partnerId: pt.id })) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
     else if (x[3] && x[4] === 'sent' && m === 'POST') { if (network.sent(x[3], by)) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
+    else if (x[3] && x[4] === 'lang' && m === 'POST') { const r = network.setLang(x[3], by, String(body.lang || '')); if (r.error) fail(res, r.error === 'غير موجود' ? 404 : 400, r.error); else send(res, 200, r); }
     else if (x[3] && x[4] === 'follow' && m === 'POST') { const r = network.followUp(x[3], by, body); if (r.error) fail(res, 400, r.error); else send(res, 200, { ok: true }); }
     else if (x[3] && x[4] === 'delete' && m === 'POST') {   // يحذف دعوته غير المرتبطة وحدها
       const inv = network.invites()[x[3]];
@@ -216,6 +217,7 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
     const by = { type: 'est', id: e.id, name: e.name }; const rest = x[2]; let y;
     if (rest === 'state' && m === 'GET') send(res, 200, estState(e));
     else if (rest === 'people' && m === 'GET') send(res, 200, require('./people').list('worker', by, { estId: e.id }));   // بطاقات عمّاله: مراحل دعواتهم وأزرارهم
+    else if ((y = rest.match(/^invites\/([^/]+)\/lang$/)) && m === 'POST') { const r = network.setLang(y[1], by, String(body.lang || '')); if (r.error) fail(res, r.error === 'غير موجود' ? 404 : 400, r.error); else send(res, 200, r); }
     else if ((y = rest.match(/^invites\/([^/]+)\/(follow|delete)$/)) && m === 'POST') {
       const inv = network.invites()[y[1]];
       if (!inv || inv.by.type !== 'est' || inv.by.id !== e.id) fail(res, 404, 'غير موجود');
@@ -296,6 +298,12 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
       extra = { district: dd.id, districtName: dd.name };
     }
     send(res, 200, network.add(body.type, body.items, b, extra, normPhone)); return true;
+  }
+  if ((x = p.match(/^\/invites\/([^/]+)\/lang$/)) && m === 'POST') {   // لغة رسالة الدعوة
+    const inv = network.invites()[x[1]];
+    if (!inv || !(owner || inv.type === 'est' || (inv.by.type === 'supervisor' && inv.by.id === staffId()))) fail(res, 404, 'غير موجود');
+    else { const r = network.setLang(inv.id, null, String(body.lang || '')); if (r.error) fail(res, 400, r.error); else send(res, 200, r); }
+    return true;
   }
   if ((x = p.match(/^\/invites\/([^/]+)\/sent$/)) && m === 'POST') {
     const inv = network.invites()[x[1]];

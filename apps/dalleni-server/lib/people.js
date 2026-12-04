@@ -10,7 +10,13 @@ const GUIDE = { supervisor: 'guide-sup', shop: 'guide-shop', worker: 'guide-tech
 const INTRO_TASKS = { supervisor: 'مهامك مشرفاً', shop: 'مهام المحل', worker: 'مهامك فنياً', est: 'مهام المؤسسة' };
 const ORDER = { linked: 0, new: 1, opened: 2, setup: 3, sent: 4, tasked: 5 };
 
-const tasksText = (role, name) => `السلام عليكم ${name} 👋\nتم ربط حسابك في «معلم». هذا شرح ${INTRO_TASKS[role]} خطوة خطوة.\n\nمقطع قصير:\n${cfg.baseUrl}/v/${GUIDE[role]}.mp4\n\nثم افتح التطبيق وابدأ.`;
+const tasksText = (role, name, lang) => {
+  const M = require('./msgs'); const l = M.LANGS.includes(lang) ? lang : 'ar';
+  const v = M.videoFor(GUIDE[role], l, require('path').join(__dirname, '..', 'public'));
+  return `${M.W.hello[l](name)}\n${M.W.linked[l](M.ROLE[role][l])}\n\n${M.W.video[l]}:\n${cfg.baseUrl}/v/${v}.mp4\n\n${M.W.start[l]}`;
+};
+/** لغة صاحب الرقم: ما اختارها في حسابه، وإلا قرينة رمز دولة جواله */
+const langOf = (phone) => { const u = Object.values(d().users || {}).find((x) => x.phone && x.phone === phone); return (u && u.lang) || require('./msgs').inferLang(phone); };
 const waOf = (phone, text) => (phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : null);
 const tasked = () => (d().tasked = d().tasked || {});
 const keyOf = (role, phone, id) => `${role}:${phone || id}`;
@@ -49,7 +55,7 @@ function list(role, by, opts = {}) {
   const items = [...rows.values()].map((r) => {
     if (r.state !== 'linked') return r;
     const at = tasked()[keyOf(role, r.phone, r.id)];
-    return { ...r, state: at ? 'tasked' : 'linked', tasksAt: at || null, wa: waOf(r.phone, tasksText(role, r.name)) };
+    return { ...r, state: at ? 'tasked' : 'linked', tasksAt: at || null, wa: waOf(r.phone, tasksText(role, r.name, langOf(r.phone))) };
   });
   items.sort((a, b) => ORDER[a.state] - ORDER[b.state]);
   // كل ما تحتاجه البطاقة في الرد نفسه: مرحلة الدعوة وموعد المتابعة والمرشحون، وللمشرف المرتبط محلاته ومستحقاته
@@ -58,7 +64,7 @@ function list(role, by, opts = {}) {
   const partners = require('./partners');
   for (const r of items) {
     const f = fl[r.id];
-    if (f && r.inviteId) Object.assign(r, { stage: f.stage, since: f.since, reason: f.reason, next: f.next, candidates: f.candidates, log: f.log });
+    if (f && r.inviteId) Object.assign(r, { stage: f.stage, since: f.since, reason: f.reason, next: f.next, candidates: f.candidates, log: f.log, lang: f.lang });
     if (r.staffId) {
       const sid = r.staffId; const entry = Object.entries(d().staff || {}).find(([h]) => h.startsWith(sid));
       const shops = Object.values(d().shops || {}).filter((x) => x.supervisorId === sid);

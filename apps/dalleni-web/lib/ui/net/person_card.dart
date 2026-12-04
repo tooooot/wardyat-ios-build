@@ -35,13 +35,16 @@ class JourneyBar extends StatelessWidget {
 
 /// مسارات الخادم لبطاقة الشخص: للإدارة والمشرف (admin) أو لصاحب المحل (partner) الذي لا يرى إلا فنييه
 class PersonApi {
-  const PersonApi({required this.tasked, required this.sent, required this.follow, required this.delete});
+  const PersonApi({required this.tasked, required this.sent, required this.follow, required this.delete, this.lang});
   final String Function(String id) tasked, sent, follow, delete;
+  /// مسار تغيير لغة رسالة الدعوة (إن كان لهذه الجهة)
+  final String Function(String id)? lang;
   factory PersonApi.admin(String role) => PersonApi(
         tasked: (id) => '/api/admin/people/$role/$id/tasked',
         sent: (id) => '/api/admin/invites/$id/sent',
         follow: (id) => '/api/admin/invites/$id/follow',
         delete: (id) => '/api/admin/invites/$id/delete',
+        lang: (id) => '/api/admin/invites/$id/lang',
       );
   /// مؤسسة تضيف عمالها: تتابع دعواتها وحدها
   factory PersonApi.est(String token) => PersonApi(
@@ -49,6 +52,7 @@ class PersonApi {
         sent: (id) => '/api/est/$token/invites/$id/sent',
         follow: (id) => '/api/est/$token/invites/$id/follow',
         delete: (id) => '/api/est/$token/invites/$id/delete',
+        lang: (id) => '/api/est/$token/invites/$id/lang',
       );
   /// الفني ومؤسسته: دعوة واحدة له، فلا معرّف في المسارات
   factory PersonApi.worker() => PersonApi(
@@ -56,12 +60,14 @@ class PersonApi {
         sent: (id) => '/api/worker/est/sent',
         follow: (id) => '/api/worker/est/follow',
         delete: (id) => '/api/worker/est/remove',
+        lang: (id) => '/api/worker/est/lang',
       );
   factory PersonApi.partner(String token) => PersonApi(
         tasked: (id) => '/api/partner/$token/people/$id/tasked',
         sent: (id) => '/api/partner/$token/invites/$id/sent',
         follow: (id) => '/api/partner/$token/invites/$id/follow',
         delete: (id) => '/api/partner/$token/invites/$id/delete',
+        lang: (id) => '/api/partner/$token/invites/$id/lang',
       );
 }
 
@@ -179,6 +185,25 @@ class _PersonActionCardState extends State<PersonActionCard> {
   static String _date(num ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms.toInt());
     return '${d.day}/${d.month}';
+  }
+
+  /// لغة رسالة الدعوة: يختارها المُرسِل بلغة صاحب الرقم، فيُبنى نص الرسالة ورابط فيديوها بها
+  Future<void> _lang() async {
+    final cur = '${i['lang'] ?? 'ar'}';
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
+          const Text('بأي لغة تصله الرسالة؟', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          for (final e in kLangNames.entries)
+            ListTile(key: Key('msglang_${e.key}'), dense: true, title: Text(e.value, style: const TextStyle(fontSize: 18)), trailing: e.key == cur ? const Icon(Icons.check, color: Color(0xFF12805C)) : null, onTap: () => Navigator.pop(ctx, e.key)),
+        ]),
+      ),
+    );
+    if (pick == null || pick == cur || !mounted) return;
+    final j = await call(context, () => Api.post(api.lang!('${i['inviteId']}'), {'lang': pick}));
+    if (j != null && mounted) await _after();
   }
 
   Future<void> _deleteInvite() async {
@@ -303,6 +328,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             _nextButton(),
+            if (pending && api.lang != null) OutlinedButton.icon(key: Key('lang_${i['id']}'), onPressed: _lang, icon: const Icon(Icons.translate, size: 18), label: Text('${kLangNames[i['lang'] ?? 'ar'] ?? ''}')),
             if (i['phone'] != null && _guideAsset[widget.role] != null) OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: _guideAsset[widget.role]!), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام')),
             if (i['phone'] != null) OutlinedButton.icon(key: Key('call_${i['id']}'), onPressed: _call, icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
             if (owner && maps(i['candidates']).isNotEmpty) FilledButton(key: Key('fw_link_${i['id']}'), onPressed: _linkUser, child: const Text('سجّل؟ اربطه')),

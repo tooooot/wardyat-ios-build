@@ -352,6 +352,25 @@ void main() {
     expect(find.byKey(const Key('next_v7')), findsOneWidget);                 // والرسالة بالرابط
   });
 
+  testWidgets('بطاقة الدعوة: المُرسِل يختار لغة الرسالة، فتُبنى بلغتها ويصل الاختيار للخادم', (t) async {
+    await setupApp(t, user: me());
+    shopRoutes();
+    server.json('GET', '/api/partner/p1/people', {'role': 'worker', 'reasons': [], 'items': [
+      {'id': 'w9', 'name': 'أحمد', 'phone': '923001234567', 'state': 'sent', 'inviteId': 'w9', 'wa': 'https://wa.me/923001234567?text=x', 'stage': 'sent', 'lang': 'ur', 'since': 1, 'reason': null, 'next': null, 'log': [], 'candidates': []}]});
+    server.json('POST', '/api/partner/p1/invites/w9/lang', {'ok': true, 'lang': 'en', 'wa': 'https://wa.me/923001234567?text=y'});
+    await t.pumpWidget(const MaterialApp(home: ShopHome(viewToken: 'p1', viewName: 'محل الأمانة')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('فريقي'));
+    await t.pumpAndSettle();
+    expect(find.text('اردو'), findsWidgets);                                  // لغة رسالته المقترحة من رقمه
+    await t.tap(find.byKey(const Key('lang_w9')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('msglang_en')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/partner/p1/invites/w9/lang').single.$3, {'lang': 'en'});
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('لوحة المؤسسة: دعوات عمّالها بطاقات متابعة (المرحلة، الرابط، الفيديو، الاتصال، الحذف)', (t) async {
     await setupApp(t, user: me());
     session.net = {'est': {'token': 'e1', 'name': 'مؤسسة الأمل'}, 'shop': null, 'owner': false};
