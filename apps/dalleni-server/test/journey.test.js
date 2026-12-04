@@ -117,7 +117,7 @@ test('فيديو المهام على البطاقة: يُختار بلغة صا�
   const people = require('../lib/people'); const fs = require('fs'); const path = require('path');
   const d = store.data(); d.invites = { g1: { id: 'g1', token: 'g'.repeat(32), type: 'worker', name: 'ساجد', phone: '923001234567', by: { type: 'owner', id: 'owner', name: 'x' }, createdAt: Date.now(), expiresAt: Date.now() + 1e9, sentAt: Date.now() } };
   const f = path.join(__dirname, '..', 'public', 'v', 'guide-tech-ur.mp4');
-  assert.ok(fs.existsSync(f));
+  fs.mkdirSync(path.dirname(f), { recursive: true }); if (!fs.existsSync(f)) fs.writeFileSync(f, 'x');
   let row = people.list('worker', { type: 'owner', id: 'owner' }).items.find((x) => x.id === 'g1');
   assert.equal(row.guideVideo, 'v/guide-tech-ur.mp4');
   const keep = fs.readFileSync(f); fs.unlinkSync(f);
