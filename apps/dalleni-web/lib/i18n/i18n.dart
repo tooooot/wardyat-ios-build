@@ -8,6 +8,7 @@ import 'strings_bn.dart';
 import 'strings_en.dart';
 import 'strings_fil.dart';
 import 'strings_hi.dart';
+import 'strings_tpl.dart';
 import 'strings_ur.dart';
 
 /// اللغات المدعومة باسمها بخطّها (لا بالعربية) ليعرفها صاحبها
@@ -26,7 +27,35 @@ class I18n {
   static String t(String ar) {
     final l = lang.value;
     if (l == 'ar') return ar;
-    return _dicts[l]?[ar] ?? ar;
+    return _dicts[l]?[ar] ?? _tpl(ar, l) ?? ar;
+  }
+
+  static const _langIdx = {'ur': 0, 'bn': 1, 'hi': 2, 'en': 3, 'fil': 4};
+  static List<_Tpl>? _tpls;
+  static final Map<String, String?> _tplCache = {};
+
+  /// قوالب فيها متغيرات: يطابق النص المُركَّب ويعيد الترجمة بنفس القيم (والقيم النصية تُترجم إن أمكن)
+  @visibleForTesting
+  static String? tplMatch(String ar, String l) => _tpl(ar, l);
+
+  static String? _tpl(String ar, String l) {
+    final i = _langIdx[l];
+    if (i == null) return null;
+    final key = '$l|$ar';
+    if (_tplCache.containsKey(key)) return _tplCache[key];
+    _tpls ??= (kTpl.entries.map((e) => _Tpl(e.key, e.value)).toList()..sort((a, b) => b.literal.compareTo(a.literal)));
+    String? out;
+    for (final t in _tpls!) {
+      final mt = t.re.firstMatch(ar);
+      if (mt == null) continue;
+      out = t.out[i].replaceAllMapped(RegExp(r'\{(\d)\}'), (x) {
+        final v = mt.group(int.parse(x.group(1)!)) ?? '';
+        return _dicts[l]?[v] ?? v;
+      });
+      break;
+    }
+    if (_tplCache.length > 2000) _tplCache.clear();
+    return _tplCache[key] = out;
   }
 
   /// اللغة المحفوظة على الجهاز، وإلا لغة الجوال إن كانت مدعومة (اقتراح لا فرض)
@@ -99,4 +128,22 @@ class Text extends m.StatelessWidget {
           return m.Text(l == 'ar' ? d : I18n.t(d), style: style, textAlign: textAlign, textDirection: textDirection, softWrap: softWrap, overflow: overflow, maxLines: maxLines, semanticsLabel: semanticsLabel, textScaler: textScaler, locale: locale, strutStyle: strutStyle, textWidthBasis: textWidthBasis, textHeightBehavior: textHeightBehavior, selectionColor: selectionColor);
         },
       );
+}
+
+class _Tpl {
+  _Tpl(String key, this.out) {
+    final parts = key.split(RegExp(r'(\{#\}|\{\})'));
+    final marks = RegExp(r'\{#\}|\{\}').allMatches(key).map((m) => m.group(0)!).toList();
+    final b = StringBuffer('^');
+    for (var i = 0; i < parts.length; i++) {
+      b.write(RegExp.escape(parts[i]));
+      if (i < marks.length) b.write(marks[i] == '{#}' ? r'([\d.,٠-٩]+)' : r'(.+?)');
+    }
+    b.write(r'$');
+    re = RegExp(b.toString(), dotAll: true);
+    literal = key.replaceAll(RegExp(r'\{#\}|\{\}'), '');
+  }
+  final List<String> out;
+  late final RegExp re;
+  late final String literal;
 }

@@ -23,6 +23,20 @@ void main() {
     expect(I18n.t('نص لا ترجمة له'), 'نص لا ترجمة له');
   });
 
+  test('قوالب المتغيرات: تُطابق النص المُركَّب وتُبدّل القيم وتترجم القيم النصية', () {
+    I18n.lang.value = 'en';
+    expect(I18n.t('منذ 5 د'), '5 min ago');
+    expect(I18n.t('3 متصل من 7'), '3 online of 7');
+    expect(I18n.t('أضف المحل 2 من 3'), 'Add shop 2 of 3');
+    expect(I18n.t('طلب مكيفات'), 'Order: Air conditioners');
+    I18n.lang.value = 'ur';
+    expect(I18n.t('أضف المحل 2 من 3'), 'دکان 2 از 3 شامل کریں');
+    expect(I18n.t('منذ 12 س'), '12 گھنٹے پہلے');
+    expect(I18n.t('كلام مركّب بلا قالب 5'), 'كلام مركّب بلا قالب 5');
+    I18n.lang.value = 'ar';
+    expect(I18n.t('منذ 5 د'), 'منذ 5 د');
+  });
+
   test('الاتجاه: العربية والأردية من اليمين، والبقية من اليسار', () {
     for (final l in ['ar', 'ur']) { I18n.lang.value = l; expect(I18n.rtl, isTrue, reason: l); }
     for (final l in ['en', 'bn', 'hi', 'fil']) { I18n.lang.value = l; expect(I18n.rtl, isFalse, reason: l); }
