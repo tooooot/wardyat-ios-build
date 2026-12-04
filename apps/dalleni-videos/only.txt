@@ -1,10 +1,1 @@
-intro_sup
-guide_sup
-intro_shop
-guide_shop
-intro_tech
-guide_tech
-intro_est
-guide_est
-intro_cust
-guide_cust
+guide_est_ar guide_est_bn guide_est_en guide_est_fil guide_est_hi guide_est_ur guide_shop_ar guide_shop_bn guide_shop_en guide_shop_fil guide_shop_hi guide_shop_ur guide_sup_ar guide_sup_bn guide_sup_en guide_sup_fil guide_sup_hi guide_sup_ur guide_tech_ar guide_tech_bn guide_tech_en guide_tech_fil guide_tech_hi guide_tech_ur 
