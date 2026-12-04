@@ -48,7 +48,7 @@ class AppMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
       key: const Key('app_menu'),
-      tooltip: 'قائمة التطبيق',
+      tooltip: tr('قائمة التطبيق'),
       icon: Icon(Icons.more_vert, color: color),
       onSelected: (v) async {
         switch (v) {
@@ -113,7 +113,7 @@ Future<void> showWishDialog(BuildContext context) async {
         key: const Key('wish_dialog'),
         title: const Text('ما الذي تتمنى أن نضيفه أو نصلحه؟'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(key: const Key('wish_text'), controller: c, maxLength: 500, maxLines: 4, decoration: const InputDecoration(hintText: 'اكتب اقتراحك هنا')),
+          TextField(key: const Key('wish_text'), controller: c, maxLength: 500, maxLines: 4, decoration: InputDecoration(hintText: tr('اكتب اقتراحك هنا'))),
           if (msg != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(msg!, key: const Key('wish_msg'))),
         ]),
         actions: [

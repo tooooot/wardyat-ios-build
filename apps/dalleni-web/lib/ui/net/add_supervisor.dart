@@ -82,9 +82,9 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
           const SizedBox(height: 10),
           OutlinedButton.icon(key: const Key('sup_contact'), onPressed: _contact, icon: const Icon(Icons.contacts_outlined), label: const Text('من جهات الاتصال')),
           const SizedBox(height: 10),
-          TextField(key: const Key('sup_name'), controller: name, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'اسمه')),
+          TextField(key: const Key('sup_name'), controller: name, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('اسمه'))),
           const SizedBox(height: 10),
-          TextField(key: const Key('sup_phone'), controller: phone, onChanged: (_) => setState(() {}), keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'جواله', hintText: '05xxxxxxxx')),
+          TextField(key: const Key('sup_phone'), controller: phone, onChanged: (_) => setState(() {}), keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('جواله'), hintText: '05xxxxxxxx')),
           const SizedBox(height: 12),
           PersonCard(
             key: const Key('sup_district_card'),
@@ -143,7 +143,7 @@ class _DistrictPickerState extends State<DistrictPicker> {
       body: items == null
           ? Center(child: err == null ? const CircularProgressIndicator() : Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: load, child: const Text('أعد المحاولة'))]))
           : ListView(padding: const EdgeInsets.all(14), children: [
-              TextField(key: const Key('district_search'), onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'ابحث عن حي')),
+              TextField(key: const Key('district_search'), onChanged: (v) => setState(() => q = v), decoration: InputDecoration(prefixIcon: Icon(Icons.search), labelText: tr('ابحث عن حي'))),
               const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
                 ChoiceChip(label: const Text('بلا مشرف'), selected: !all, onSelected: (_) => setState(() => all = false)),

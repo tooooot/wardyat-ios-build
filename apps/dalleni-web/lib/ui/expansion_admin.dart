@@ -101,7 +101,7 @@ class _ExpansionAdminScreenState extends State<ExpansionAdminScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('اسم المنطقة'),
-          content: TextField(key: const Key('area_name'), controller: ctl, autofocus: true, decoration: const InputDecoration(hintText: 'مثال: العزيزية، مكة')),
+          content: TextField(key: const Key('area_name'), controller: ctl, autofocus: true, decoration: InputDecoration(hintText: tr('مثال: العزيزية، مكة'))),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')), FilledButton(key: const Key('area_ok'), onPressed: () => Navigator.pop(ctx, ctl.text.trim()), child: const Text('متابعة'))],
         ),
       );

@@ -42,7 +42,7 @@ class _AddCustomersState extends State<AddCustomersScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('ألصق قائمة'),
-        content: TextField(key: const Key('cu_paste'), controller: text, maxLines: 6, decoration: const InputDecoration(hintText: 'سطر لكل عميل: الاسم 0555555555')),
+        content: TextField(key: const Key('cu_paste'), controller: text, maxLines: 6, decoration: InputDecoration(hintText: tr('سطر لكل عميل: الاسم 0555555555'))),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), TextButton(key: const Key('cu_paste_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('تم'))],
       ),
     );

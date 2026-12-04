@@ -392,10 +392,10 @@ class WorkerNavBar extends StatelessWidget {
         selectedIndex: index,
         onDestinationSelected: onTap,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.sell_outlined, key: Key('nav_menu')), selectedIcon: Icon(Icons.sell), label: 'خدماتي'),
-          NavigationDestination(icon: Icon(Icons.payments_outlined, key: Key('nav_earnings')), selectedIcon: Icon(Icons.payments), label: 'الأرباح'),
-          NavigationDestination(icon: Icon(Icons.person_outline, key: Key('nav_profile')), selectedIcon: Icon(Icons.person), label: 'ملفي'),
+          NavigationDestination(icon: Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: Icon(Icons.home), label: tr('الرئيسية')),
+          NavigationDestination(icon: Icon(Icons.sell_outlined, key: Key('nav_menu')), selectedIcon: Icon(Icons.sell), label: tr('خدماتي')),
+          NavigationDestination(icon: Icon(Icons.payments_outlined, key: Key('nav_earnings')), selectedIcon: Icon(Icons.payments), label: tr('الأرباح')),
+          NavigationDestination(icon: Icon(Icons.person_outline, key: Key('nav_profile')), selectedIcon: Icon(Icons.person), label: tr('ملفي')),
         ],
       );
 }
@@ -429,9 +429,9 @@ class CustomerNavBar extends StatelessWidget {
       indicatorColor: neutral ? Colors.transparent : null,
       labelTextStyle: neutral ? WidgetStatePropertyAll(TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)) : null,
       destinations: [
-        NavigationDestination(icon: const Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: sel(Icons.home, Icons.home_outlined), label: 'الرئيسية'),
-        NavigationDestination(icon: const Icon(Icons.receipt_long_outlined, key: Key('nav_orders')), selectedIcon: sel(Icons.receipt_long, Icons.receipt_long_outlined), label: 'طلباتي'),
-        NavigationDestination(icon: const Icon(Icons.sell_outlined, key: Key('nav_prices')), selectedIcon: sel(Icons.sell, Icons.sell_outlined), label: 'الأسعار'),
+        NavigationDestination(icon: const Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: sel(Icons.home, Icons.home_outlined), label: tr('الرئيسية')),
+        NavigationDestination(icon: const Icon(Icons.receipt_long_outlined, key: Key('nav_orders')), selectedIcon: sel(Icons.receipt_long, Icons.receipt_long_outlined), label: tr('طلباتي')),
+        NavigationDestination(icon: const Icon(Icons.sell_outlined, key: Key('nav_prices')), selectedIcon: sel(Icons.sell, Icons.sell_outlined), label: tr('الأسعار')),
       ],
     );
   }

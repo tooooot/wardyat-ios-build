@@ -147,7 +147,7 @@ class _DistrictsAdminScreenState extends State<DistrictsAdminScreen> {
   Widget build(BuildContext context) {
     final o = ov;
     return Scaffold(
-      appBar: hubBar(context, AppBar(title: const Text('الأحياء والمحلات المسؤولة'), actions: [IconButton(key: const Key('discover'), tooltip: 'اكتشاف المحلات الناقصة', onPressed: busy ? null : _discover, icon: const Icon(Icons.travel_explore)), IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
+      appBar: hubBar(context, AppBar(title: const Text('الأحياء والمحلات المسؤولة'), actions: [IconButton(key: const Key('discover'), tooltip: tr('اكتشاف المحلات الناقصة'), onPressed: busy ? null : _discover, icon: const Icon(Icons.travel_explore)), IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: o == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

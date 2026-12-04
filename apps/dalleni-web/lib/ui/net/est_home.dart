@@ -146,9 +146,9 @@ class _EstHomeState extends State<EstHome> {
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.groups_outlined), label: 'عمالي'),
-          NavigationDestination(icon: Icon(Icons.flag_outlined), label: 'البلاغات'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
+          NavigationDestination(icon: Icon(Icons.groups_outlined), label: tr('عمالي')),
+          NavigationDestination(icon: Icon(Icons.flag_outlined), label: tr('البلاغات')),
+          NavigationDestination(icon: Icon(Icons.person_outline), label: tr('حسابي')),
         ],
       ),
     );

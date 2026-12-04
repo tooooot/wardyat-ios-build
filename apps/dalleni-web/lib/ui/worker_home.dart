@@ -103,7 +103,7 @@ class _WorkerAccountExtrasState extends State<_WorkerAccountExtras> {
       Row(children: [
         Expanded(child: SelectableText(w['pageUrl'] ?? '', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 13))),
         IconButton(onPressed: () { Clipboard.setData(ClipboardData(text: w['pageUrl'] ?? '')); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نُسخ الرابط'))); }, icon: const Icon(Icons.copy)),
-        IconButton(key: const Key('share_page'), tooltip: 'مشاركة', onPressed: () => safeOpen(context, 'https://wa.me/?text=${Uri.encodeComponent('اطلبني مباشرة عبر معلم: ${w['pageUrl'] ?? ''}')}'), icon: const Icon(Icons.share_outlined)),
+        IconButton(key: const Key('share_page'), tooltip: tr('مشاركة'), onPressed: () => safeOpen(context, 'https://wa.me/?text=${Uri.encodeComponent('اطلبني مباشرة عبر معلم: ${w['pageUrl'] ?? ''}')}'), icon: const Icon(Icons.share_outlined)),
       ]),
       Text('${jobsDone((w['jobs'] as num?)?.toInt() ?? 0)}${(w['ratingCount'] ?? 0) > 0 ? ' · ${(w['rating'] as num).toStringAsFixed(1)} ★' : ''}${w['shopName'] != null ? ' · مرشَّح من ${w['shopName']}' : ''}', style: TextStyle(color: cs.onSurfaceVariant)),
     ]);
@@ -316,7 +316,7 @@ class _EarningsTabState extends State<_EarningsTab> {
           PayToCard(payTo: stmt['payTo'] as Map?),
           const SizedBox(height: 8),
           const Text('حوّل المبلغ للإدارة ثم ارفع صورة الإيصال، أو اكتب رقم الحوالة.', style: TextStyle(fontSize: 13)),
-          TextField(key: const Key('pay_amount'), controller: amt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ريال)')),
+          TextField(key: const Key('pay_amount'), controller: amt, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('المبلغ (ريال)'))),
           const SizedBox(height: 8),
           FilledButton.icon(
             key: const Key('pay_image'),
@@ -330,7 +330,7 @@ class _EarningsTabState extends State<_EarningsTab> {
             icon: const Icon(Icons.receipt_long_outlined),
             label: const Text('ارفع الإيصال ويُرسل'),
           ),
-          TextField(key: const Key('pay_ref'), controller: ref, decoration: const InputDecoration(labelText: 'رقم الحوالة أو مرجعها')),
+          TextField(key: const Key('pay_ref'), controller: ref, decoration: InputDecoration(labelText: tr('رقم الحوالة أو مرجعها'))),
         ]),
         actions: dlgActions(ctx, yesKey: const Key('pay_send'), yes: 'سجّل'),
       ),
@@ -491,11 +491,11 @@ class _ProfileState extends State<_Profile> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.edit ? 'تعديل ملفي' : 'تسجيل فني'), actions: widget.edit ? null : [IconButton(key: const Key('signup_close'), tooltip: 'رجوع لوضع العميل', onPressed: () => session.setMode(false), icon: const Icon(Icons.close))]),
+        appBar: AppBar(title: Text(widget.edit ? 'تعديل ملفي' : 'تسجيل فني'), actions: widget.edit ? null : [IconButton(key: const Key('signup_close'), tooltip: tr('رجوع لوضع العميل'), onPressed: () => session.setMode(false), icon: const Icon(Icons.close))]),
         body: ListView(padding: const EdgeInsets.all(14), children: [
           if (!widget.edit) ...[const _JoinSteps(), const SizedBox(height: 12), const Text('ما حرفتك؟', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))],
           if (widget.edit) ...[
-            TextField(controller: _name, decoration: InputDecoration(isDense: true, labelText: 'الاسم', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+            TextField(controller: _name, decoration: InputDecoration(isDense: true, labelText: tr('الاسم'), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
             const SizedBox(height: 10),
             const Text('الحرفة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
           ],
@@ -528,9 +528,9 @@ class _ProfileState extends State<_Profile> {
                 const SizedBox(height: 2),
                 const Text('إن كنت تتبع محلاً معتمداً يتحمل مسؤولية عمله أضفه الآن، ويمكنك تخطي هذه الخطوة وإضافته لاحقاً من «ملفي». لا يمنعك غيابه من استقبال الطلبات.', style: TextStyle(fontSize: 12, color: Colors.black54)),
                 const SizedBox(height: 6),
-                TextField(key: const Key('sponsor_name'), controller: _sponsorName, decoration: InputDecoration(isDense: true, labelText: 'اسم المحل', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
+                TextField(key: const Key('sponsor_name'), controller: _sponsorName, decoration: InputDecoration(isDense: true, labelText: tr('اسم المحل'), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
                 const SizedBox(height: 6),
-                TextField(key: const Key('sponsor_phone'), controller: _sponsorPhone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوال الكفيل', hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
+                TextField(key: const Key('sponsor_phone'), controller: _sponsorPhone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: tr('جوال الكفيل'), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
               ]),
             ),
           ] else if (widget.edit && session.worker?['sponsorName'] != null)
@@ -538,13 +538,13 @@ class _ProfileState extends State<_Profile> {
           if (!widget.edit) ...[
             const SizedBox(height: 12),
             if (_editName || '${session.user?['name'] ?? ''}'.trim().isEmpty)
-              TextField(key: const Key('worker_name'), controller: _name, decoration: InputDecoration(isDense: true, labelText: 'اسمك', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))))
+              TextField(key: const Key('worker_name'), controller: _name, decoration: InputDecoration(isDense: true, labelText: tr('اسمك'), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))))
             else
               PersonCard(title: _name.text, sub: session.user?['phone'] == null ? '' : '\u2066${localPhone('${session.user!['phone']}')}\u2069', action: 'تغيير', actionKey: const Key('name_change'), onAction: () => setState(() => _editName = true)),
           ],
           if (session.user?['hasPhone'] != true) ...[
             const SizedBox(height: 10),
-            TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوالك (يراه العميل بعد قبولك)', hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
+            TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: tr('جوالك (يراه العميل بعد قبولك)'), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
           ],
           if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
           const SizedBox(height: 10),
@@ -635,8 +635,8 @@ class _EstTaskState extends State<_EstTask> {
             icon: const Icon(Icons.contacts_outlined),
             label: const Text('من جهات الاتصال'),
           ),
-          TextField(key: const Key('est_name'), controller: name, decoration: const InputDecoration(labelText: 'اسم المؤسسة')),
-          TextField(key: const Key('est_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'جوالها')),
+          TextField(key: const Key('est_name'), controller: name, decoration: InputDecoration(labelText: tr('اسم المؤسسة'))),
+          TextField(key: const Key('est_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('جوالها'))),
           const SizedBox(height: 12),
           FilledButton(key: const Key('est_save'), onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
         ]),
@@ -673,7 +673,7 @@ class _EstTaskState extends State<_EstTask> {
         title: const Text('أضف مؤسسة إقامتك'),
         subtitle: const Text('لا توقف عملك'),
         onTap: _add,
-        trailing: IconButton(key: const Key('est_hide'), tooltip: 'لاحقاً', icon: const Icon(Icons.close), onPressed: _later),
+        trailing: IconButton(key: const Key('est_hide'), tooltip: tr('لاحقاً'), icon: const Icon(Icons.close), onPressed: _later),
       ),
     );
   }
@@ -959,7 +959,7 @@ class _DashboardState extends State<_Dashboard> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 6, children: [for (final e in _cats.entries) ChoiceChip(key: Key('wcat_${e.key}'), label: Text(e.value), selected: cat == e.key, onSelected: (_) => set(() => cat = e.key))]),
               const SizedBox(height: 8),
-              TextField(key: const Key('wreport_text'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'اشرح باختصار')),
+              TextField(key: const Key('wreport_text'), controller: c, maxLines: 3, decoration: InputDecoration(hintText: tr('اشرح باختصار'))),
             ]),
           ),
           actions: dlgActions(ctx, yesKey: const Key('wreport_send'), yes: 'أرسل', yesIcon: Icons.send),
@@ -1216,13 +1216,13 @@ class _DashboardState extends State<_Dashboard> {
                         const SizedBox(height: 6),
                         Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                           _mini('اتصال', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), onPressed: () => safeOpen(context, 'tel:+${r['customerPhone']}', error: 'تعذّر فتح الاتصال'), icon: const Icon(Icons.call))),
-                          _mini('محادثة', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), tooltip: 'محادثة', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: r['id'], worker: true, peer: 'العميل'))), icon: const Icon(Icons.chat_bubble_outline))),
+                          _mini('محادثة', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), tooltip: tr('محادثة'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: r['id'], worker: true, peer: 'العميل'))), icon: const Icon(Icons.chat_bubble_outline))),
                           _mini('الطريق', IconButton.filledTonal(
                             iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                             onPressed: () => safeOpen(context, 'https://www.google.com/maps/search/?api=1&query=${r['lat']},${r['lng']}', error: 'تعذّر فتح الخرائط'),
                             icon: const Icon(Icons.navigation_outlined),
                           )),
-                          _mini('بلاغ', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), key: Key('report_${r['id']}'), tooltip: 'بلاغ للإدارة', onPressed: () => _report(r), icon: const Icon(Icons.flag_outlined))),
+                          _mini('بلاغ', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), key: Key('report_${r['id']}'), tooltip: tr('بلاغ للإدارة'), onPressed: () => _report(r), icon: const Icon(Icons.flag_outlined))),
                         ]),
                       ]),
                     ),

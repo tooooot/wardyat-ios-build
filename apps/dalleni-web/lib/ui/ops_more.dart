@@ -224,11 +224,11 @@ class _JourneysState extends _AdminState<JourneysAdminScreen> {
           if (c == null) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختيار جهة الاتصال متاح في التطبيق على الجوال فقط'))); return; }
           set(() { name.text = c['name'] ?? ''; phone.text = c['phone'] ?? ''; });
         }, icon: const Icon(Icons.contacts_outlined), label: const Text('من جهات الاتصال')),
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'الاسم')),
-        TextField(controller: phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'الجوال')),
+        TextField(controller: name, decoration: InputDecoration(labelText: tr('الاسم'))),
+        TextField(controller: phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: tr('الجوال'))),
         DropdownButtonFormField<String>(value: role, items: [for (final r in roles) DropdownMenuItem(value: '${r['role']}', child: Text('${r['name']}'))], onChanged: (v) => set(() => role = v ?? role)),
-        TextField(controller: craft, decoration: const InputDecoration(labelText: 'الحرفة')),
-        TextField(controller: area, decoration: const InputDecoration(labelText: 'الحي/المدينة')),
+        TextField(controller: craft, decoration: InputDecoration(labelText: tr('الحرفة'))),
+        TextField(controller: area, decoration: InputDecoration(labelText: tr('الحي/المدينة'))),
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة'))],
     )));
@@ -697,9 +697,9 @@ class _PartnersState extends _AdminState<PartnersAdminScreen> {
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('إضافة محل'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: n, decoration: const InputDecoration(labelText: 'اسم المحل')),
-        TextField(controller: ph, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'الجوال 05xxxxxxxx')),
-        TextField(controller: ar, decoration: const InputDecoration(labelText: 'المنطقة (مثل: شمال جدة)')),
+        TextField(controller: n, decoration: InputDecoration(labelText: tr('اسم المحل'))),
+        TextField(controller: ph, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: tr('الجوال 05xxxxxxxx'))),
+        TextField(controller: ar, decoration: InputDecoration(labelText: tr('المنطقة (مثل: شمال جدة)'))),
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة'))],
     ));

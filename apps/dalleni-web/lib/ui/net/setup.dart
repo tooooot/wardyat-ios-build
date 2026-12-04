@@ -267,14 +267,14 @@ class _ShopSignupState extends State<ShopSignupScreen> {
             Steps(step, 2),
             if (step == 1) ...[
               const _Q('محلك'),
-              TextField(key: const Key('sg_name'), controller: name, decoration: const InputDecoration(labelText: 'اسم المحل')),
+              TextField(key: const Key('sg_name'), controller: name, decoration: InputDecoration(labelText: tr('اسم المحل'))),
               const _Q('ماذا تصلّحون؟'),
               CraftGrid(selected: crafts, onTap: (id) => setState(() => crafts.contains(id) ? crafts.remove(id) : crafts.add(id))),
               const SizedBox(height: 14),
               const Text('المسؤول', style: TextStyle(fontWeight: FontWeight.w800)),
               if (editContact) ...[
-                TextField(key: const Key('sg_contact'), controller: contact, decoration: const InputDecoration(labelText: 'اسم المسؤول')),
-                TextField(key: const Key('sg_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'جوال فيه واتساب', hintText: '05xxxxxxxx')),
+                TextField(key: const Key('sg_contact'), controller: contact, decoration: InputDecoration(labelText: tr('اسم المسؤول'))),
+                TextField(key: const Key('sg_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('جوال فيه واتساب'), hintText: '05xxxxxxxx')),
               ] else
                 PersonCard(title: contact.text, sub: '\u2066${phone.text}\u2069', action: 'تغيير', actionKey: const Key('sg_change'), onAction: () => setState(() => editContact = true)),
               const SizedBox(height: 16),

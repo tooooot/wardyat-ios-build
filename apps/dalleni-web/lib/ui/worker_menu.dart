@@ -47,8 +47,8 @@ class _MyMenuTabState extends State<MyMenuTab> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Center(child: Text(x == null ? 'خدمة جديدة' : 'تعديل الخدمة', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
             const SizedBox(height: 10),
-            TextField(key: const Key('own_name'), controller: n, maxLength: 24, decoration: const InputDecoration(labelText: 'اسم الخدمة')),
-            TextField(key: const Key('own_price'), controller: pr, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سعرها (ريال)')),
+            TextField(key: const Key('own_name'), controller: n, maxLength: 24, decoration: InputDecoration(labelText: tr('اسم الخدمة'))),
+            TextField(key: const Key('own_price'), controller: pr, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('سعرها (ريال)'))),
             const SizedBox(height: 10),
             FilledButton(key: const Key('own_save'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
           ]),
@@ -94,8 +94,8 @@ class _MyMenuTabState extends State<MyMenuTab> {
                 title: Text(x['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${money(x['price'] as num)} ريال'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  IconButton(tooltip: 'تعديل', onPressed: _busy ? null : () => _edit(x), icon: const Icon(Icons.edit_outlined)),
-                  IconButton(key: Key('own_del_${x['id']}'), tooltip: 'حذف', onPressed: _busy ? null : () async { if (await confirmSheet(context, 'تحذف «${x['name']}»؟', yes: 'احذف', no: 'أبقِها')) _call('/api/worker/myservice', {'remove': x['id']}); }, icon: const Icon(Icons.delete_outline, color: Color(0xFFC5392B))),
+                  IconButton(tooltip: tr('تعديل'), onPressed: _busy ? null : () => _edit(x), icon: const Icon(Icons.edit_outlined)),
+                  IconButton(key: Key('own_del_${x['id']}'), tooltip: tr('حذف'), onPressed: _busy ? null : () async { if (await confirmSheet(context, 'تحذف «${x['name']}»؟', yes: 'احذف', no: 'أبقِها')) _call('/api/worker/myservice', {'remove': x['id']}); }, icon: const Icon(Icons.delete_outline, color: Color(0xFFC5392B))),
                 ]),
               ),
           ],

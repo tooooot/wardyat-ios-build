@@ -41,7 +41,7 @@ class _NoticesButtonState extends State<NoticesButton> {
   @override
   Widget build(BuildContext context) => IconButton(
         key: const Key('notices_btn'),
-        tooltip: 'الإشعارات',
+        tooltip: tr('الإشعارات'),
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoticesScreen())).then((_) => _load()),
         icon: n > 0 ? Badge(label: Text('$n'), child: const Icon(Icons.notifications_outlined)) : const Icon(Icons.notifications_outlined),
       );

@@ -165,7 +165,7 @@ class _RequestScreenState extends State<RequestScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('فتح نزاع'),
-        content: TextField(controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'اشرح المشكلة')),
+        content: TextField(controller: c, maxLines: 3, decoration: InputDecoration(hintText: tr('اشرح المشكلة'))),
         actions: dlgActions(context, yesKey: const Key('dispute_send'), yes: 'أرسل', yesIcon: Icons.send),
       ),
     );
@@ -184,7 +184,7 @@ class _RequestScreenState extends State<RequestScreen> {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('إن عاد العطل خلال مدة الضمان نصلحه لك دون مقابل.', style: TextStyle(fontSize: 13)),
           const SizedBox(height: 8),
-          TextField(key: const Key('warranty_text'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'ماذا عاد من العطل؟')),
+          TextField(key: const Key('warranty_text'), controller: c, maxLines: 3, decoration: InputDecoration(hintText: tr('ماذا عاد من العطل؟'))),
         ]),
         actions: dlgActions(context, yesKey: const Key('warranty_send'), yes: 'أرسل', yesIcon: Icons.send),
       ),
@@ -212,7 +212,7 @@ class _RequestScreenState extends State<RequestScreen> {
               const SizedBox(height: 8),
               Wrap(spacing: 6, children: [for (final e in _cats.entries) ChoiceChip(key: Key('cat_${e.key}'), label: Text(e.value), selected: cat == e.key, onSelected: (_) => set(() => cat = e.key))]),
               const SizedBox(height: 8),
-              TextField(key: const Key('report_text'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'اشرح لنا باختصار')),
+              TextField(key: const Key('report_text'), controller: c, maxLines: 3, decoration: InputDecoration(hintText: tr('اشرح لنا باختصار'))),
             ]),
           ),
           actions: dlgActions(ctx, yesKey: const Key('report_send'), yes: 'أرسل', yesIcon: Icons.send),
@@ -354,7 +354,7 @@ class _RequestScreenState extends State<RequestScreen> {
     final init = decision ? (w == null ? (.3 + .17 * offers.length).clamp(.45, .7).toDouble() : .66) : (tracking ? .38 : .42);
     return Scaffold(
       bottomNavigationBar: GlobalFooter.active ? null : CustomerNavBar(index: 1, onTap: (v) { customerTab.value = v; Navigator.of(context).popUntil((x) => x.isFirst); }),
-      appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [Text('طلب ${craftName(r['craft'])}'), if (Realtime.connected) ...[const SizedBox(width: 8), const Icon(Icons.circle, size: 9, color: Color(0xFF5CB85C)), const SizedBox(width: 3), const Text('مباشر', style: TextStyle(fontSize: 11))]]), centerTitle: true, actions: [if (w == null) IconButton(key: const Key('support_btn'), tooltip: 'راسلنا', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.chat_bubble_outline)), if (w != null && r['warrantyJob'] != true) IconButton(key: const Key('report_btn'), tooltip: 'أبلغ عن مشكلة', onPressed: _report, icon: const Icon(Icons.flag_outlined)), IconButton(tooltip: 'الرئيسية', onPressed: _home, icon: const Icon(Icons.home_outlined))]),
+      appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [Text('طلب ${craftName(r['craft'])}'), if (Realtime.connected) ...[const SizedBox(width: 8), const Icon(Icons.circle, size: 9, color: Color(0xFF5CB85C)), const SizedBox(width: 3), const Text('مباشر', style: TextStyle(fontSize: 11))]]), centerTitle: true, actions: [if (w == null) IconButton(key: const Key('support_btn'), tooltip: tr('راسلنا'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.chat_bubble_outline)), if (w != null && r['warrantyJob'] != true) IconButton(key: const Key('report_btn'), tooltip: tr('أبلغ عن مشكلة'), onPressed: _report, icon: const Icon(Icons.flag_outlined)), IconButton(tooltip: tr('الرئيسية'), onPressed: _home, icon: const Icon(Icons.home_outlined))]),
       body: Stack(children: [
         // الخريطة بملء الشاشة دائماً، والكاميرا تُضبط فوق الورقة؛ سحب الورقة للأسفل يكشف مزيداً منها
         Positioned.fill(
@@ -682,7 +682,7 @@ class _RequestScreenState extends State<RequestScreen> {
         Center(child: TextButton(key: const Key('add_note'), onPressed: () => setState(() => _note = true), child: Text(w?['shopName'] != null ? 'أضف ملاحظة أو قيّم المحل أولاً' : 'أضف ملاحظة أولاً')))
       else ...[
         if (w?['shopName'] != null) stars(w!['shopName'], _sRate, (v) => _sRate = v),
-        TextField(key: const Key('review_note'), controller: _comment, maxLines: 2, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)', border: OutlineInputBorder())),
+        TextField(key: const Key('review_note'), controller: _comment, maxLines: 2, decoration: InputDecoration(labelText: tr('ملاحظة (اختياري)'), border: OutlineInputBorder())),
       ],
       const SizedBox(height: 14),
       ...billWidget,

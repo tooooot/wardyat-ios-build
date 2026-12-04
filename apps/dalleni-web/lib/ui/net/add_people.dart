@@ -94,8 +94,8 @@ class _AddPeopleState extends State<AddPeopleScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('الاسم والجوال'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(key: const Key('np_name'), controller: name, decoration: const InputDecoration(labelText: 'الاسم')),
-          TextField(key: const Key('np_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'الجوال', hintText: '05xxxxxxxx')),
+          TextField(key: const Key('np_name'), controller: name, decoration: InputDecoration(labelText: tr('الاسم'))),
+          TextField(key: const Key('np_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('الجوال'), hintText: '05xxxxxxxx')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
@@ -112,7 +112,7 @@ class _AddPeopleState extends State<AddPeopleScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('ألصق قائمة'),
-        content: TextField(key: const Key('np_paste'), controller: text, maxLines: 6, decoration: const InputDecoration(hintText: 'سطر لكل شخص: الاسم 0555555555')),
+        content: TextField(key: const Key('np_paste'), controller: text, maxLines: 6, decoration: InputDecoration(hintText: tr('سطر لكل شخص: الاسم 0555555555'))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
           TextButton(key: const Key('np_paste_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('تم')),

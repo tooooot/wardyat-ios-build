@@ -83,8 +83,8 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
       builder: (ctx) => AlertDialog(
         title: const Text('اكتب بيانات المحل'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(key: const Key('jr_name'), controller: name, decoration: const InputDecoration(labelText: 'اسم المحل أو صاحبه')),
-          TextField(key: const Key('jr_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'الجوال', hintText: '05xxxxxxxx')),
+          TextField(key: const Key('jr_name'), controller: name, decoration: InputDecoration(labelText: tr('اسم المحل أو صاحبه'))),
+          TextField(key: const Key('jr_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('الجوال'), hintText: '05xxxxxxxx')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),

@@ -42,7 +42,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('ردّك على التقييم'),
-        content: TextField(key: const Key('reply_text'), controller: c, maxLines: 3, maxLength: 300, decoration: const InputDecoration(hintText: 'اشكر العميل أو وضّح بهدوء')),
+        content: TextField(key: const Key('reply_text'), controller: c, maxLines: 3, maxLength: 300, decoration: InputDecoration(hintText: tr('اشكر العميل أو وضّح بهدوء'))),
         actions: dlgActions(ctx, yesKey: const Key('reply_send'), yes: 'أرسل', yesIcon: Icons.send),
       ),
     );

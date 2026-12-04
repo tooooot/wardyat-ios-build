@@ -94,7 +94,7 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('رصيد الصندوق $bal ريال، والسقف $cap ريال للبلاغ. اكتب 0 إن كان التعويض إصلاحاً فقط.', style: const TextStyle(fontSize: 13, height: 1.5)),
             const SizedBox(height: 8),
-            TextField(key: const Key('ticket_amount'), controller: ctl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'مبلغ التعويض (ريال)')),
+            TextField(key: const Key('ticket_amount'), controller: ctl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('مبلغ التعويض (ريال)'))),
           ]),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('ticket_upheld_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('ثبّت البلاغ'))],
         ),

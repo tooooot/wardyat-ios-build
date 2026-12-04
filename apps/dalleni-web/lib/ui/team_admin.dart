@@ -149,9 +149,9 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
           ]),
           const SizedBox(height: 8),
         ],
-        TextField(key: const Key('team_name'), controller: name, decoration: const InputDecoration(labelText: 'الاسم')),
+        TextField(key: const Key('team_name'), controller: name, decoration: InputDecoration(labelText: tr('الاسم'))),
         const SizedBox(height: 8),
-        TextField(key: const Key('team_email'), controller: email, keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'بريد Google', helperText: 'يدخل به الموظف إلى التطبيق')),
+        TextField(key: const Key('team_email'), controller: email, keyboardType: TextInputType.emailAddress, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: tr('بريد Google'), helperText: 'يدخل به الموظف إلى التطبيق')),
         const SizedBox(height: 8),
       ],
     );

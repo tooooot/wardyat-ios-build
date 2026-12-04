@@ -140,7 +140,7 @@ class _CaseState extends State<CaseScreen> {
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             if (kind == 'paid_worker')
               Wrap(spacing: 6, children: [for (final w in team) ChoiceChip(label: Text('${w['name']}'), selected: who == '${w['id']}', onSelected: (_) => set(() => who = '${w['id']}'))]),
-            TextField(key: const Key('case_amount'), controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ريال)')),
+            TextField(key: const Key('case_amount'), controller: amount, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('المبلغ (ريال)'))),
           ]),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('case_amount_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('سجّل'))],
         ),
@@ -281,7 +281,7 @@ class _CaseState extends State<CaseScreen> {
           if (canSend || canNote)
             Row(children: [
               MicButton(onDone: (data, sec) => _send(voice: data, sec: sec)),
-              IconButton(key: const Key('case_photo'), tooltip: 'إرفاق صورة', onPressed: _sending ? null : _photo, icon: const Icon(Icons.add_a_photo_outlined)),
+              IconButton(key: const Key('case_photo'), tooltip: tr('إرفاق صورة'), onPressed: _sending ? null : _photo, icon: const Icon(Icons.add_a_photo_outlined)),
               Expanded(
                 child: TextField(
                   key: const Key('case_text'),

@@ -44,7 +44,7 @@ class _ControlAdminScreenState extends State<ControlAdminScreen> {
         content: upheld
             ? Column(mainAxisSize: MainAxisSize.min, children: [
                 const Text('يُصلح المحل مجاناً وتسقط حصته عن الطلب. يمكنك تعويض العميل من رصيد الضمان.', style: TextStyle(fontSize: 13)),
-                TextField(key: const Key('claim_amount'), controller: amt, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'مبلغ التعويض (اختياري)')),
+                TextField(key: const Key('claim_amount'), controller: amt, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('مبلغ التعويض (اختياري)'))),
               ])
             : const Text('تعود حصة المحل عن الطلب كما كانت.'),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('claim_confirm'), onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد'))],

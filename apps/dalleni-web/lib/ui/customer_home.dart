@@ -259,7 +259,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
                     const SizedBox(width: 4),
                     Expanded(child: Text(_located ? 'موقعك الحالي' : _picked ? 'الموقع الذي حددته' : 'اضغط على الخريطة لتحديد موقعك', style: const TextStyle(fontWeight: FontWeight.w600))),
                     IconButton(
-                      tooltip: 'موقعي',
+                      tooltip: tr('موقعي'),
                       onPressed: () async { final l = await currentLocation(); if (l != null) { lastKnownPos = l; setState(() { _pos = l; _located = true; }); _focus(l, 15); _coverage(); } else if (mounted) { await showLocationHelp(context); } },
                       icon: const Icon(Icons.my_location),
                     ),
@@ -316,7 +316,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _typed(),
                   decoration: InputDecoration(
-                    isDense: true, counterText: '', hintText: 'اكتب المشكلة…',
+                    isDense: true, counterText: '', hintText: tr('اكتب المشكلة…'),
                     suffixIcon: IconButton(key: const Key('home_text_send'), icon: const Icon(Icons.send), onPressed: _typed),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                   ),
@@ -409,7 +409,7 @@ class _RequestFormState extends State<_RequestForm> {
             ),
             if (session.user?['hasPhone'] != true) ...[
               const SizedBox(height: 8),
-              TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوالك ليتواصل معك الفني', prefixIcon: const Icon(Icons.phone, size: 20), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+              TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: tr('جوالك ليتواصل معك الفني'), prefixIcon: const Icon(Icons.phone, size: 20), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
             ],
             const SizedBox(height: 8),
             if (_err != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_err!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13))),
@@ -592,10 +592,10 @@ class _SnapSheetState extends State<_SnapSheet> {
           ],
           Text(widget.initialCraft != null && !_change ? 'سيصل طلبك لفنيي ${craftName(widget.initialCraft!)} القريبين منك' : 'ما المهنة؟', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
-          TextField(key: const Key('snap_desc'), controller: _desc, maxLength: 200, decoration: InputDecoration(isDense: true, counterText: '', hintText: 'أضف وصفاً قصيراً (اختياري)', prefixIcon: const Icon(Icons.edit_outlined, size: 20), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+          TextField(key: const Key('snap_desc'), controller: _desc, maxLength: 200, decoration: InputDecoration(isDense: true, counterText: '', hintText: tr('أضف وصفاً قصيراً (اختياري)'), prefixIcon: const Icon(Icons.edit_outlined, size: 20), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
           const SizedBox(height: 10),
           if (session.user?['hasPhone'] != true) ...[
-            TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: 'جوالك ليتواصل معك الفني', prefixIcon: const Icon(Icons.phone, size: 20), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+            TextField(controller: _phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(isDense: true, labelText: tr('جوالك ليتواصل معك الفني'), prefixIcon: const Icon(Icons.phone, size: 20), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
             const SizedBox(height: 10),
           ],
           if (widget.initialCraft != null && !_change) ...[

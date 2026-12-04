@@ -153,7 +153,7 @@ Card(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('عندي مشكلة'),
-        content: TextField(key: const Key('order_problem_text'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'ماذا عاد من العطل؟')),
+        content: TextField(key: const Key('order_problem_text'), controller: c, maxLines: 3, decoration: InputDecoration(hintText: tr('ماذا عاد من العطل؟'))),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('order_problem_send'), onPressed: () => Navigator.pop(ctx, true), child: const Text('أرسل'))],
       ),
     );

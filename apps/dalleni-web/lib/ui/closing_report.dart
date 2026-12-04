@@ -71,7 +71,7 @@ class _ClosingState extends State<ClosingReportScreen> {
           _title('ماذا فعلت؟'),
           MicButton(label: _voice == null ? 'اضغط وتكلم' : 'سُجّل $_sec ث ✓ أعد التسجيل', onDone: (d, s) => setState(() { _voice = d; _sec = s; })),
           const SizedBox(height: 8),
-          TextField(key: const Key('closing_text'), controller: _text, minLines: 1, maxLines: 4, decoration: const InputDecoration(hintText: 'أو اكتب', border: OutlineInputBorder())),
+          TextField(key: const Key('closing_text'), controller: _text, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: tr('أو اكتب'), border: OutlineInputBorder())),
           _title('صورة بعد العمل (مطلوبة)'),
           OutlinedButton.icon(key: const Key('closing_photo'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(64)), onPressed: _snap, icon: Icon(_photo == null ? Icons.photo_camera_outlined : Icons.check_circle, color: navy), label: Text(_photo == null ? 'صوّر' : 'صُوّرت ✓ أعد التصوير')),
           _title('النتيجة'),

@@ -57,7 +57,7 @@ class _CollectionsState extends State<CollectionsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('إيصال ${i['name']}'),
-        content: TextField(key: const Key('col_amount'), controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ في الإيصال (ريال)')),
+        content: TextField(key: const Key('col_amount'), controller: amount, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('المبلغ في الإيصال (ريال)'))),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), TextButton(key: const Key('col_send'), onPressed: () => Navigator.pop(ctx, true), child: const Text('أرسله للإدارة'))],
       ),
     );

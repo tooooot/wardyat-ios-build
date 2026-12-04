@@ -209,7 +209,7 @@ class _ChatScreenState extends State<ChatScreen> {
               color: Colors.white,
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
               child: Row(children: [
-                if (!widget.support) IconButton(key: const Key('chat_attach'), tooltip: 'إرفاق صورة', onPressed: _sending ? null : _attach, icon: const Icon(Icons.add_a_photo_outlined)),
+                if (!widget.support) IconButton(key: const Key('chat_attach'), tooltip: tr('إرفاق صورة'), onPressed: _sending ? null : _attach, icon: const Icon(Icons.add_a_photo_outlined)),
                 Expanded(
                   child: TextField(
                     controller: _text,
@@ -218,7 +218,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     maxLines: 3,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _send(),
-                    decoration: InputDecoration(hintText: 'اكتب رسالة…', counterText: '', border: OutlineInputBorder(borderRadius: BorderRadius.circular(22)), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+                    decoration: InputDecoration(hintText: tr('اكتب رسالة…'), counterText: '', border: OutlineInputBorder(borderRadius: BorderRadius.circular(22)), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
                   ),
                 ),
                 const SizedBox(width: 8),

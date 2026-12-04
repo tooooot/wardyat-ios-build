@@ -95,8 +95,8 @@ class _HubsAdminScreenState extends State<HubsAdminScreen> {
                 for (final e in _crafts.entries)
                   ChoiceChip(key: Key('hub_craft_${e.key}'), label: Text('${craftEmoji[e.key]} ${e.value}'), selected: _craft == e.key, onSelected: (_) => setState(() => _craft = e.key)),
               ]),
-              TextField(key: const Key('hub_name'), controller: _name, decoration: const InputDecoration(labelText: 'اسم داخلي (لا يراه العميل) — اختياري')),
-              TextField(key: const Key('hub_phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'جوال المحل للدعوة — اختياري')),
+              TextField(key: const Key('hub_name'), controller: _name, decoration: InputDecoration(labelText: tr('اسم داخلي (لا يراه العميل) — اختياري'))),
+              TextField(key: const Key('hub_phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('جوال المحل للدعوة — اختياري'))),
               const SizedBox(height: 10),
               FilledButton.icon(key: const Key('hub_add'), onPressed: _add, icon: const Icon(Icons.add_location_alt_outlined), label: const Text('أضف المركز')),
               if (_msg != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_msg!, key: const Key('hub_msg'))),

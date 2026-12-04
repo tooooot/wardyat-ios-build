@@ -275,10 +275,10 @@ class _ShopHomeState extends State<ShopHome> {
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'اليوم'),
-          NavigationDestination(icon: Icon(Icons.engineering_outlined), label: 'فريقي'),
-          NavigationDestination(icon: Icon(Icons.payments_outlined), label: 'عمولاتي'),
-          NavigationDestination(icon: Icon(Icons.menu), label: 'المزيد'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: tr('اليوم')),
+          NavigationDestination(icon: Icon(Icons.engineering_outlined), label: tr('فريقي')),
+          NavigationDestination(icon: Icon(Icons.payments_outlined), label: tr('عمولاتي')),
+          NavigationDestination(icon: Icon(Icons.menu), label: tr('المزيد')),
         ],
       ),
     );
@@ -373,7 +373,7 @@ class ShopTicketScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('تعويض من حصتك'),
-        content: TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ريال)')),
+        content: TextField(controller: amount, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('المبلغ (ريال)'))),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد'))],
       ),
     );

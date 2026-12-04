@@ -234,7 +234,7 @@ Widget? buildStaffNav(BuildContext context, {bool global = false}) {
     },
     destinations: [
       for (final t in tabs) NavigationDestination(icon: Icon(_meta[t]!.$2), label: _meta[t]!.$1),
-      const NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'المزيد'),
+      NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: tr('المزيد')),
     ],
   );
 }
@@ -391,7 +391,7 @@ class _StaffHomeState extends State<StaffHome> {
         onDestinationSelected: (i) { staffTab.value = i; setState(() => _i = i); },
         destinations: [
           for (final t in tabs) NavigationDestination(icon: _badge(t, Icon(_meta[t]!.$2)), label: _meta[t]!.$1),
-          NavigationDestination(icon: _badge('more', const Icon(Icons.grid_view_rounded, key: Key('nav_more'))), label: 'المزيد'),
+          NavigationDestination(icon: _badge('more', const Icon(Icons.grid_view_rounded, key: Key('nav_more'))), label: tr('المزيد')),
         ],
       ),
     );
@@ -613,7 +613,7 @@ class _AlertsTabState extends State<_AlertsTab> with _Live {
 
   Future<void> _resolve(String reqId) async {
     final c = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: const Text('حلّ النزاع'), content: TextField(controller: c, maxLines: 2, decoration: const InputDecoration(hintText: 'ملاحظة القرار')), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 44)), onPressed: () => Navigator.pop(context, true), child: const Text('حُلّ'))]));
+    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: const Text('حلّ النزاع'), content: TextField(controller: c, maxLines: 2, decoration: InputDecoration(hintText: tr('ملاحظة القرار'))), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 44)), onPressed: () => Navigator.pop(context, true), child: const Text('حُلّ'))]));
     if (ok == true) {
       await guard(() async => await Api.post('/api/admin/requests/$reqId/resolve', {'note': c.text}));
       load();
@@ -850,7 +850,7 @@ class _ConvoScreenState extends State<_ConvoScreen> with _Live {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
             child: Row(children: [
-              Expanded(child: TextField(controller: _t2, decoration: InputDecoration(hintText: 'اكتب ردّك (يُرسل من رقم معلم)', filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
+              Expanded(child: TextField(controller: _t2, decoration: InputDecoration(hintText: tr('اكتب ردّك (يُرسل من رقم معلم)'), filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
               const SizedBox(width: 8),
               IconButton.filled(onPressed: () async { final t = _t2.text.trim(); if (t.isEmpty) return; await guard(() async => await Api.post('/api/admin/convos/${widget.phone}/reply', {'text': t})); _t2.clear(); load(); }, icon: const Icon(Icons.send)),
             ]),

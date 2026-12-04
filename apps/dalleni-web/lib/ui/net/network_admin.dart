@@ -77,8 +77,8 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
                     title: '${i['name']}',
                     sub: const {'new': 'لم يُرسل', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل'}[i['status']] ?? '',
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(key: Key('follow_call_${i['id']}'), tooltip: 'اتصال', onPressed: () => safeOpen(context, 'tel:+${i['phone']}'), icon: const Icon(Icons.call)),
-                      IconButton(key: Key('follow_wa_${i['id']}'), tooltip: 'واتساب', onPressed: () => _remind(i), icon: const Icon(Icons.chat, color: Color(0xFF128C4A))),
+                      IconButton(key: Key('follow_call_${i['id']}'), tooltip: tr('اتصال'), onPressed: () => safeOpen(context, 'tel:+${i['phone']}'), icon: const Icon(Icons.call)),
+                      IconButton(key: Key('follow_wa_${i['id']}'), tooltip: tr('واتساب'), onPressed: () => _remind(i), icon: const Icon(Icons.chat, color: Color(0xFF128C4A))),
                     ]),
                   ),
                 if (maps(d['ests']).isNotEmpty) const Padding(padding: EdgeInsets.only(top: 16), child: Text('مؤسسات تنتظر رابطها', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),

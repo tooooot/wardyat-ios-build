@@ -94,7 +94,7 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
           : Column(children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                child: TextField(onChanged: (v) => setState(() => q = v.trim()), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'ابحث باسم المحل', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)), isDense: true)),
+                child: TextField(onChanged: (v) => setState(() => q = v.trim()), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr('ابحث باسم المحل'), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)), isDense: true)),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),

@@ -69,9 +69,9 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
           padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Center(child: Text('سيارتي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            TextField(key: const Key('car_type'), controller: t, decoration: const InputDecoration(labelText: 'النوع (مثل: هيلوكس)')),
-            TextField(key: const Key('car_color'), controller: c, decoration: const InputDecoration(labelText: 'اللون')),
-            TextField(key: const Key('car_plate'), controller: p, decoration: const InputDecoration(labelText: 'آخر أرقام اللوحة')),
+            TextField(key: const Key('car_type'), controller: t, decoration: InputDecoration(labelText: tr('النوع (مثل: هيلوكس)'))),
+            TextField(key: const Key('car_color'), controller: c, decoration: InputDecoration(labelText: tr('اللون'))),
+            TextField(key: const Key('car_plate'), controller: p, decoration: InputDecoration(labelText: tr('آخر أرقام اللوحة'))),
             const SizedBox(height: 10),
             Center(child: ActionIcon(key: const Key('car_photo'), icon: img != null ? Icons.check : Icons.add_a_photo_outlined, label: img != null ? 'أُضيفت الصورة' : (v?['hasImage'] == true ? 'غيّر الصورة' : 'صورة السيارة'), tone: img != null ? ActionTone.ok : ActionTone.go, onTap: () async { final i = await _pickImage(1000); if (i != null) set(() => img = i); })),
             const SizedBox(height: 12),

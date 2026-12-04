@@ -86,8 +86,8 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
         builder: (ctx, set) => AlertDialog(
           title: Text('ردّ ${s['shop']}'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم العامل الذي رشّحوه')),
-            TextField(controller: phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'جوال العامل', hintText: '05xxxxxxxx')),
+            TextField(controller: name, decoration: InputDecoration(labelText: tr('اسم العامل الذي رشّحوه'))),
+            TextField(controller: phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: tr('جوال العامل'), hintText: '05xxxxxxxx')),
             const SizedBox(height: 12),
             const Align(alignment: AlignmentDirectional.centerStart, child: Text('يصل خلال')),
             Wrap(spacing: 6, children: [for (final e in const [10, 20, 30, 45, 60]) ChoiceChip(label: Text('$e د'), selected: eta == e, onSelected: (_) => set(() => eta = e))]),

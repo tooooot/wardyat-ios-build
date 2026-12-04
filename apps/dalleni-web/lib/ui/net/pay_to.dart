@@ -51,9 +51,9 @@ class _PayToAdminState extends State<PayToAdmin> {
         padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('حساب استلام العمولة', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          TextField(key: const Key('payto_name'), controller: name, decoration: const InputDecoration(labelText: 'اسم صاحب الحساب')),
-          TextField(key: const Key('payto_bank'), controller: bank, decoration: const InputDecoration(labelText: 'البنك')),
-          TextField(key: const Key('payto_iban'), controller: iban, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'الآيبان', hintText: 'SA…')),
+          TextField(key: const Key('payto_name'), controller: name, decoration: InputDecoration(labelText: tr('اسم صاحب الحساب'))),
+          TextField(key: const Key('payto_bank'), controller: bank, decoration: InputDecoration(labelText: tr('البنك'))),
+          TextField(key: const Key('payto_iban'), controller: iban, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: tr('الآيبان'), hintText: 'SA…')),
           const SizedBox(height: 12),
           FilledButton(key: const Key('payto_save'), onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
         ]),

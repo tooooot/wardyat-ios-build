@@ -74,7 +74,7 @@ class _SupportAdminScreenState extends State<SupportAdminScreen> {
                                   if (t['phone'] != null) OutlinedButton(key: Key('sup_call_${t['userId']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => openExternal('tel:+${t['phone']}'), child: const Text('اتصال')),
                                 ]),
                                 Row(children: [
-                                  Expanded(child: TextField(key: Key('sup_text_${t['userId']}'), controller: _ctl.putIfAbsent('${t['userId']}', () => TextEditingController()), decoration: const InputDecoration(hintText: 'اكتب الرد'))),
+                                  Expanded(child: TextField(key: Key('sup_text_${t['userId']}'), controller: _ctl.putIfAbsent('${t['userId']}', () => TextEditingController()), decoration: InputDecoration(hintText: tr('اكتب الرد')))),
                                   IconButton(key: Key('sup_send_${t['userId']}'), icon: const Icon(Icons.send), onPressed: () => _reply(t)),
                                 ]),
                               ]),

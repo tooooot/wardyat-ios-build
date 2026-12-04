@@ -229,7 +229,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   enabled: !_sent,
                   keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr,
-                  decoration: InputDecoration(labelText: 'رقم الجوال', hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+                  decoration: InputDecoration(labelText: tr('رقم الجوال'), hintText: '05xxxxxxxx', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
                 ),
                 if (_sent) ...[
                   const SizedBox(height: 12),
@@ -237,7 +237,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                     controller: _code,
                     keyboardType: TextInputType.number,
                     textDirection: TextDirection.ltr,
-                    decoration: InputDecoration(labelText: 'رمز التحقق', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+                    decoration: InputDecoration(labelText: tr('رمز التحقق'), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
                   ),
                   if (_devCode != null)
                     Padding(
@@ -299,6 +299,6 @@ class _LoginPageState extends State<_LoginPage> {
   @override
   Widget build(BuildContext context) => Stack(children: [
         const LoginScreen(),
-        PositionedDirectional(top: 0, start: 4, child: SafeArea(child: IconButton(key: const Key('login_close'), tooltip: 'إغلاق', icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).maybePop()))),
+        PositionedDirectional(top: 0, start: 4, child: SafeArea(child: IconButton(key: const Key('login_close'), tooltip: tr('إغلاق'), icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).maybePop()))),
       ]);
 }
