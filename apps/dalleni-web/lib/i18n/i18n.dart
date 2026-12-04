@@ -43,7 +43,7 @@ class I18n {
     if (i == null) return null;
     final key = '$l|$ar';
     if (_tplCache.containsKey(key)) return _tplCache[key];
-    _tpls ??= (kTpl.entries.map((e) => _Tpl(e.key, e.value)).toList()..sort((a, b) => b.literal.compareTo(a.literal)));
+    _tpls ??= (kTpl.entries.map((e) => _Tpl(e.key, e.value)).toList()..sort((a, b) => b.literal.length.compareTo(a.literal.length)));
     String? out;
     for (final t in _tpls!) {
       final mt = t.re.firstMatch(ar);
