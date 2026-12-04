@@ -50,9 +50,20 @@ class I18n {
       if (mt == null) continue;
       out = t.out[i].replaceAllMapped(RegExp(r'\{(\d)\}'), (x) {
         final v = mt.group(int.parse(x.group(1)!)) ?? '';
-        return _dicts[l]?[v] ?? v;
+        return _dicts[l]?[v] ?? _tpl(v, l) ?? v;
       });
       break;
+    }
+    // سطر مركّب من أجزاء تفصلها «·»: كل جزء يُترجم على حدة
+    if (out == null && ar.contains('·')) {
+      var any = false;
+      final parts = ar.split('·').map((p) {
+        final x = p.trim();
+        final r = _dicts[l]?[x] ?? _tpl(x, l);
+        if (r != null) any = true;
+        return r ?? x;
+      }).toList();
+      if (any) out = parts.join(' · ');
     }
     if (_tplCache.length > 2000) _tplCache.clear();
     return _tplCache[key] = out;

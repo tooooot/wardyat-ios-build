@@ -33,6 +33,13 @@ void main() {
     expect(I18n.t('أضف المحل 2 من 3'), 'دکان 2 از 3 شامل کریں');
     expect(I18n.t('منذ 12 س'), '12 گھنٹے پہلے');
     expect(I18n.t('كلام مركّب بلا قالب 5'), 'كلام مركّب بلا قالب 5');
+    expect(I18n.t('حوّلتَ 120 ريال إلى ماهر؟'), 'کیا آپ نے ماهر کو 120 ریال بھیجے؟');
+    I18n.lang.value = 'en';
+    expect(I18n.t('وصلك 4 عروض'), 'You got 4 offers');
+    expect(I18n.t('على بعد 2.5 كم · يصل خلال نحو 9 دقيقة'), '2.5 km away · arrives in about 9 min');
+    expect(I18n.t('ماهر · له 40 ريال'), 'ماهر · Due 40 SAR');
+    expect(I18n.t('حي الجود فيه 3 محلات بلا مشرف'), 'حي الجود has 3 shops without a supervisor');
+    expect(I18n.t('دخلك من الحي: 30 ريال'), 'Your income from the neighborhood: 30 SAR');
     I18n.lang.value = 'ar';
     expect(I18n.t('منذ 5 د'), 'منذ 5 د');
   });
