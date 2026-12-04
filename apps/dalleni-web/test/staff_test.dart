@@ -261,7 +261,7 @@ void main() {
     await settle(t, 8);
     expect(find.byKey(const Key('today_total')), findsOneWidget);
     expect(text('ينتظرك 4 إجراء'), findsOneWidget);
-    expect(t.widget<Text>(find.byKey(const Key('act_n_payments'))).data, '3');
+    expect(t.widget<Text>(find.descendant(of: find.byKey(const Key('act_n_payments')), matching: find.byType(Text))).data, '3');
     // فتح البطاقة لا يطفئ العدّاد
     await t.tap(find.byKey(const Key('act_support')));
     await settle(t, 5);

@@ -72,7 +72,7 @@ final List<String> launched = [];
 Future<void> setupApp(WidgetTester tester, {Map<String, dynamic>? user, bool staffMode = false, bool workerMode = false, bool launcherWorks = true, Map<String, Object> prefs = const {}, LatLng? location, double height = 1500}) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   await loadFonts();
-  SharedPreferences.setMockInitialValues({'intro_seen': true, 'tour_customer': true, 'tour_worker': true, 'tour_staff': true, ...Map<String, Object>.from(prefs)});
+  SharedPreferences.setMockInitialValues({'lang_asked': true, 'intro_seen': true, 'tour_customer': true, 'tour_worker': true, 'tour_staff': true, ...Map<String, Object>.from(prefs)});
   mapTilesEnabled = false;
   currentLocation = () async => location;   // الافتراضي: الإذن مرفوض/غير متاح
   server = FakeServer();
