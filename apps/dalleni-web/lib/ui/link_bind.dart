@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../main.dart' show session;
 import '../native.dart';
+import '../screen_log.dart';
 import 'login.dart';
 import 'net/setup.dart';
 
@@ -101,8 +102,10 @@ class LinkBinder {
   static Future<String?> flush() async {
     final p = _pending;
     if (p == null || !session.loggedIn) return null;
+    ScreenLog.note('ربط: إرسال $p');
     try {
       final j = await Api.post('/api/link/bind', {'path': p});
+      ScreenLog.note('ربط: نجح type=${j['type']}');
       await _clear();
       await session.refresh();
       if (!p.startsWith('/q/')) session.openPartner(shop: j['type'] == 'shop');
@@ -112,9 +115,11 @@ class LinkBinder {
       }
       return (j['message'] ?? 'تم ربط حسابك').toString();
     } on ApiError catch (e) {
+      ScreenLog.note('ربط: رُفض ${e.message}');
       await _clear();   // رابط غير صالح أو مستخدم: لا نكرره
       return p.startsWith('/l/') || p.startsWith('/q/') ? e.message : null;   // دعوة الواتساب: يعرف سبب التعذّر
-    } catch (_) {
+    } catch (e) {
+      ScreenLog.note('ربط: تعثّر مؤقت $e');
       return null;      // شبكة: نبقيه ونعيد المحاولة لاحقاً
     }
   }
@@ -135,7 +140,9 @@ class LinkBinder {
   }
 
   /// يُستدعى عند كل تغيّر في الجلسة: غير مسجّل ← شاشة الدخول مرة واحدة؛ مسجّل ← الربط
+  static int _retries = 0;
   static Future<void> tick(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) async {
+    if (has) ScreenLog.note('ربط: tick pending=$_pending loggedIn=${session.loggedIn} loading=${session.loading} offline=${session.offline}');
     if (session.loading || session.offline) return;
     if (!has) {
       if (await deferred(nav)) await tick(nav, msg);
@@ -150,6 +157,14 @@ class LinkBinder {
       return;
     }
     final m = await flush();
+    // لم يتم الربط ولا يزال الرابط محفوظاً (تعثّر مؤقت): نعيد المحاولة بضع مرات بدل أن يبقى معلّقاً بصمت
+    if (m == null && has && session.loggedIn && _retries < 6) {
+      _retries++;
+      ScreenLog.note('ربط: لم يكتمل، إعادة المحاولة $_retries');
+      Timer(const Duration(seconds: 3), () => tick(nav, msg));
+    } else if (m != null) {
+      _retries = 0;
+    }
     final s = setup;
     if (s != null) {
       setup = null;

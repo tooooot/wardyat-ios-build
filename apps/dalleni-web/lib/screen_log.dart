@@ -66,6 +66,12 @@ class ScreenLog {
     unawaited(shot('تغيّرت الشاشة'));
   }
 
+  /// سطر تشخيص يظهر في سجل المراقبة (النسخة التجريبية وحدها): مثل مراحل ربط الدعوة
+  static void note(String what) {
+    if (!active) return;
+    Api.post('/api/screen-log', {'pkg': testPackage, 'v': version.value, 'texts': ['🔗 $what']}).catchError((_) => <String, dynamic>{});
+  }
+
   /// كل ضغطة: نص العنصر الذي لُمس، ثم لقطة بعدها بثانية ونصف لنرى أثرها
   static void onPointer(PointerEvent e) {
     if (e is! PointerUpEvent) return;
