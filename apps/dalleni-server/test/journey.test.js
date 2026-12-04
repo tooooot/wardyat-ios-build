@@ -80,3 +80,18 @@ test('الرحلة ترتّب المرشحين بنسبة ترشيح من الت
   assert.match(j.suggest[0].mapUrl, /^https:\/\/www\.google\.com\/maps/);             // ليتحقق من المحل بنفسه قبل الدعوة
   assert.equal(j.suggest[0].reviews, 300);
 });
+
+test('بطاقة مؤسسة الفني: تُنشأ دعوتها بمرحلتها وزر رابطها، ولا تُحذف بعد ارتباطها', () => {
+  const network = require('../lib/network');
+  const d = store.data(); d.invites = {}; d.ests = {};
+  const e = network.findOrCreateEst('مؤسسة الأمل', '966500000077');
+  const w = { id: 'w1', name: 'فني', phone: '966555000001', estId: e.id };
+  const c = network.estCard(w);
+  assert.equal(c.name, 'مؤسسة الأمل'); assert.equal(c.state, 'new'); assert.ok(c.wa.startsWith('https://wa.me/966500000077')); assert.ok(!c.stage);
+  const inv = network.invites()[c.inviteId]; inv.sentAt = Date.now();
+  assert.equal(network.estCard(w).stage, 'sent');
+  assert.equal(network.followUp(inv.id, inv.by, { reason: 'لم يرد', nextDays: 1 }).error, undefined);
+  assert.equal(network.estCard(w).reason, 'لم يرد');
+  e.confirmedAt = Date.now();
+  assert.equal(network.estCard(w).state, 'linked');
+});

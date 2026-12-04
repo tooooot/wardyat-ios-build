@@ -1400,6 +1400,15 @@ async function worker(req, res, url, body, user) {
     w.estId = network.findOrCreateEst(name, phone).id; store.save();
     return send(res, 200, { worker: workerSelf(w) });
   }
+  if (p === '/api/worker/est' && m === 'GET') return send(res, 200, { item: network.estCard(w), reasons: network.REASONS });   // بطاقة متابعة مؤسسته
+  if ((p === '/api/worker/est/sent' || p === '/api/worker/est/follow' || p === '/api/worker/est/remove') && m === 'POST') {
+    const c = network.estCard(w); if (!c) return fail(res, 404, 'لا مؤسسة مسجّلة');
+    const inv = network.invites()[c.inviteId];
+    if (p.endsWith('/sent')) { network.sent(inv.id, inv.by); return send(res, 200, { ok: true }); }
+    if (p.endsWith('/follow')) { const r = network.followUp(inv.id, inv.by, body); return r.error ? fail(res, 400, r.error) : send(res, 200, { ok: true }); }
+    if (c.state === 'linked' || inv.boundAt) return fail(res, 409, 'ارتبطت المؤسسة بالفعل');
+    delete network.invites()[inv.id]; delete w.estId; store.save(); return send(res, 200, { worker: workerSelf(w) });
+  }
   if (p === '/api/worker/nearer' && m === 'POST') {   // المحل الأقرب: ينتقل (وينتظر قبوله) أو يبقى
     const n = w.nearer; if (!n || !(db().partners || {})[n.partnerId]) return fail(res, 404, 'لا عرض قائم');
     if (body.move === true) {

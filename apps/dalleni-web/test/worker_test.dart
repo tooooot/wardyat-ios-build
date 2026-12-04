@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fanni/native.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:fanni/ui/widgets.dart';
 import 'package:fanni/ui/notices.dart';
@@ -192,6 +193,33 @@ void main() {
     await t.tap(find.byKey(const Key('est_save')));
     await settle(t, 6);
     expect(server.where('POST', '/api/worker/est').single.$3, {'name': 'مؤسسة النخيل', 'phone': '0555040404'});
+    await closeApp(t);
+  });
+
+  testWidgets('المؤسسة: بعد إضافتها تظهر بطاقة متابعتها في لوحة الفني (المرحلة، الرابط، الفيديو، الاتصال)', (t) async {
+    final shared = <String>[];
+    await workerApp(t, w: {...worker(online: true), 'estName': 'مؤسسة النخيل'});
+    Native.shareFileFn = (asset, text, phone) async { shared.add('$asset|$phone'); return true; };
+    server.json('GET', '/api/worker/est', {'reasons': ['لم يرد'], 'item': {'id': 'e1', 'name': 'مؤسسة النخيل', 'phone': '966555040404', 'state': 'sent', 'inviteId': 'e1', 'wa': 'https://wa.me/966555040404?text=x', 'stage': 'sent', 'since': 1, 'reason': null, 'next': null, 'log': [], 'candidates': []}});
+    server.json('POST', '/api/worker/est/sent', {'ok': true});
+    server.json('POST', '/api/worker/est/follow', {'ok': true});
+    await t.pumpWidget(const SizedBox());
+    await workerApp(t, w: {...worker(online: true), 'estName': 'مؤسسة النخيل'});
+    server.json('GET', '/api/worker/est', {'reasons': ['لم يرد'], 'item': {'id': 'e1', 'name': 'مؤسسة النخيل', 'phone': '966555040404', 'state': 'sent', 'inviteId': 'e1', 'wa': 'https://wa.me/966555040404?text=x', 'stage': 'sent', 'since': 1, 'reason': null, 'next': null, 'log': [], 'candidates': []}});
+    server.json('POST', '/api/worker/est/sent', {'ok': true});
+    await settle(t, 8);
+    await t.ensureVisible(find.byKey(const Key('est_card_title')));
+    expect(find.byKey(const Key('est_card_title')), findsOneWidget);
+    expect(find.byKey(const Key('bar_e1')), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('next_e1')));
+    await t.tap(find.byKey(const Key('next_e1')));
+    await settle(t, 6);
+    expect(launched.last, startsWith('https://wa.me/966555040404'));
+    expect(server.where('POST', '/api/worker/est/sent'), isNotEmpty);
+    await t.ensureVisible(find.byKey(const Key('vid_e1')));
+    await t.tap(find.byKey(const Key('vid_e1')));
+    await settle(t, 6);
+    expect(shared, ['v/guide-est.mp4|966555040404']);
     await closeApp(t);
   });
 

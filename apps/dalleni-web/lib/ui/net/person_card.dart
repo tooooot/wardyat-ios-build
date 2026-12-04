@@ -42,6 +42,13 @@ class PersonApi {
         follow: (id) => '/api/admin/invites/$id/follow',
         delete: (id) => '/api/admin/invites/$id/delete',
       );
+  /// الفني ومؤسسته: دعوة واحدة له، فلا معرّف في المسارات
+  factory PersonApi.worker() => PersonApi(
+        tasked: (id) => '/api/worker/est/sent',
+        sent: (id) => '/api/worker/est/sent',
+        follow: (id) => '/api/worker/est/follow',
+        delete: (id) => '/api/worker/est/remove',
+      );
   factory PersonApi.partner(String token) => PersonApi(
         tasked: (id) => '/api/partner/$token/people/$id/tasked',
         sent: (id) => '/api/partner/$token/invites/$id/sent',

@@ -106,6 +106,16 @@ function estInvite(e, by) {
   store.save(); return inv;
 }
 
+/** بطاقة متابعة مؤسسة الفني في لوحته: مرحلة دعوتها وزر الرابط والفيديو والمتابعة (الدعوة تُنشأ له إن لم تكن) */
+function estCard(w) {
+  const e = w.estId && ests()[w.estId]; if (!e) return null;
+  const inv = estInvite(e, { type: 'worker', id: w.id, name: w.name });
+  const v = view(inv); const f = inv.follow || {};
+  const state = e.confirmedAt ? 'linked' : v.status;
+  const stage = inv.boundAt ? 'setup' : inv.openedAt ? 'opened' : inv.sentAt ? 'sent' : null;
+  return { id: inv.id, name: e.name, phone: e.phone, state, inviteId: inv.id, wa: v.wa, ...(stage && state !== 'linked' ? { stage, since: inv.boundAt || inv.openedAt || inv.sentAt } : {}), reason: f.reason || null, next: f.next || null, log: (f.log || []).slice(-8), candidates: [] };
+}
+
 // ───── ربط الدعوة المؤجّل (بعد تثبيت التطبيق)، على طريقة «ثبات»:
 // صفحة الدعوة تترك مواصفات الجهاز العامة (بلا عنوان شبكة) في ذاكرة الخادم 30 دقيقة، والتطبيق عند أول دخول يسأل عن دعوة تطابقها
 // فيعرض «هل أنت فلان؟» ولا يُسلَّم الرمز إلا بتأكيد المستخدم. لا شيء منها يُكتب على القرص.
@@ -372,4 +382,4 @@ function followUp(id, by, { reason, nextDays, how }) {
   f.log = f.log.slice(-30); store.save(); return { ok: true };
 }
 
-module.exports = { releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+module.exports = { estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };

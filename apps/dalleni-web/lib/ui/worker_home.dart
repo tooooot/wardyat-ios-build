@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'net/person_card.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -52,6 +53,7 @@ class _WorkerAccountExtrasState extends State<_WorkerAccountExtras> {
       final b = await x.readAsBytes();
       await Api.post('/api/worker/photo', {'image': 'data:image/jpeg;base64,${base64Encode(b)}'});
       await session.refresh();
+      await _loadCard();
       if (mounted) setState(() {});
     } on ApiError catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -570,10 +572,25 @@ class _EstTask extends StatefulWidget {
 
 class _EstTaskState extends State<_EstTask> {
   bool hidden = true;
+  /// بطاقة متابعة مؤسسته بعد أن أضافها: مرحلة دعوتها وزر الرابط والفيديو والاتصال
+  Map<String, dynamic>? card;
+  List<String> reasons = [];
+
+  Future<void> _loadCard() async {
+    try {
+      final j = await Api.get('/api/worker/est');
+      if (!mounted) return;
+      setState(() {
+        card = j['item'] == null ? null : Map<String, dynamic>.from(j['item'] as Map);
+        reasons = ((j['reasons'] as List?) ?? const []).cast<String>();
+      });
+    } catch (_) {}
+  }
 
   @override
   void initState() {
     super.initState();
+    if (session.worker?['estName'] != null) _loadCard();
     SharedPreferences.getInstance().then((p) { if (mounted) setState(() => hidden = p.getBool('est_later') ?? false); }).catchError((_) {});
   }
 
@@ -618,7 +635,15 @@ class _EstTaskState extends State<_EstTask> {
   Widget build(BuildContext context) {
     // تظهر لمن يعرف الخادم أنه بلا مؤسسة فقط
     final w = session.worker;
-    if (hidden || w == null || !w.containsKey('estName') || w['estName'] != null) return const SizedBox.shrink();
+    if (w != null && w['estName'] != null) {
+      final c = card;
+      if (c == null || c['state'] == 'linked') return const SizedBox.shrink();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(padding: EdgeInsets.fromLTRB(4, 6, 4, 6), child: Text('مؤسستك: تابع دعوتها', key: Key('est_card_title'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17))),
+        PersonActionCard(key: ValueKey('${c['id']}:${c['state']}:${c['stage']}'), role: 'est', i: c, reasons: reasons, owner: false, api: PersonApi.worker(), onChanged: () async { await _loadCard(); await session.refresh(); }),
+      ]);
+    }
+    if (hidden || w == null || !w.containsKey('estName')) return const SizedBox.shrink();
     return Card(
       key: const Key('est_task'),
       child: ListTile(
