@@ -150,7 +150,11 @@ function kidState(kid) {
     .filter(x => x.due <= t && mem.get(x.key).last !== t)
     .sort((a, b) => a.due < b.due ? -1 : 1);
   const reviews = due.slice(0, Math.max(0, lv.rev - reviewedToday)).map(x => unitOf(x.key));
-  const next = queue(kid.start).find(u => !mem.has(u.key));
+  const qArr = queue(kid.start);
+  const next = qArr.find(u => !mem.has(u.key));
+  // ربط: الآية المحفوظة قبل آية اليوم مباشرة في الترتيب، لتسميعهما معاً بعد الحفظ
+  const todayNewKey = (() => { const l = kid.log.filter(s => s.kind === 'new' && s.date === t && s.status !== 'rejected').pop(); return l ? l.key : null; })();
+  const prevUnit = (() => { if (!todayNewKey) return null; const idx = qArr.findIndex(x => x.key === todayNewKey); return idx > 0 ? unitOf(qArr[idx - 1].key) : null; })();
   const streakFrom = (floor) => {
     let d = newDays.has(t) ? t : addDays(t, -1), c = 0;
     while (newDays.has(d) && (!floor || d > floor)) { c++; d = addDays(d, -1); }
@@ -170,7 +174,7 @@ function kidState(kid) {
     todayUnit: (() => { const l = kid.log.filter(x => x.kind === 'new' && x.date === t && x.status !== 'rejected').pop(); return l ? unitOf(l.key) : null; })(),
     avgNewSecs: (() => { const a = kid.log.filter(x => x.kind === 'new' && x.secs > 0).slice(-7).map(x => x.secs); return a.length ? Math.round(a.reduce((u, v) => u + v, 0) / a.length) : null; })(),
     avgReviewSecs: (() => { const a = kid.log.filter(x => x.kind === 'review' && x.secs > 0).slice(-7).map(x => x.secs); return a.length ? Math.round(a.reduce((u, v) => u + v, 0) / a.length) : null; })(),
-    reviews, threshold: thresholdFor(kid.age), repeats: repeatsFor(kid.age),
+    reviews, threshold: thresholdFor(kid.age), repeats: repeatsFor(kid.age), prevUnit,
     current: next ? label(next.key) : null,
   };
 }

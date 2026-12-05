@@ -365,11 +365,13 @@ function lesson(u, kind, extra) {
   }
 
   function doneScreen(method) {
+      // ربط: بعد حفظ آية جديدة نعرض إعادة تسميع الآية السابقة ثم الجديدة معاً، لا رجوعاً مباشراً
+      const canLink = kind === 'new' && method !== 'pending' && !!S.prevUnit && !(LINKQ && LINKQ.length);
       /* المدرّب: أُنجزت آية اليوم، فيسقط تنبيهها فوراً */
       try { const ca = window.Capacitor && window.Capacitor.Plugins.CoachAlarm; if (ca && S.self && kind === 'new' && method !== 'pending' && S.newToday) ca.done({ task: 'ayah' }).catch(() => {}); } catch (_) {}
       try {
         const per = Math.round(((S.habitPts || {}).ayah || 0) / Math.max(1, S.target || 1)), pend = method === 'pending';
-        const direct = !!window.NATIVE && !(LINKQ && LINKQ.length) && !(u.subs && !S.newToday) && (kind === 'new' || kind === 'review');
+        const direct = !!window.NATIVE && !(LINKQ && LINKQ.length) && !(u.subs && !S.newToday) && !canLink && (kind === 'new' || kind === 'review');
         const autoBack = ov => { if (direct && ov) setTimeout(() => { const b = ov.querySelector('.fxbtn'); if (b && document.body.contains(ov)) b.click(); }, 4200); };
         if (window.Fx && kind === 'new') autoBack(Fx.celebrate({ emoji: pend ? '🌟' : '🏆', title: pend ? 'أحسنت! سجّلتَ التسميع' : 'ما شاء الله، حفظتَ!', sub: `${u.name} ${u.i}${S.streak > 1 ? ` · 🔥 ${S.streak} أيام متواصلة` : ''}`, pts: per, pending: pend ? 'نجومك تنتظر أباك، وتثبت عندما يسمعك' : '', btn: 'يا سلام! 🎉', onClose: direct ? home : undefined }));
         else if (window.Fx && kind === 'review') autoBack(Fx.celebrate({ emoji: '💪', title: 'مراجعة ممتازة!', sub: `${u.name} ${u.i}`, btn: 'تمام', onClose: direct ? home : undefined }));
@@ -380,8 +382,9 @@ function lesson(u, kind, extra) {
         el('div', {}, kind === 'new' ? `حفظتَ ${u.name} ${u.i}` : kind === 'practice' ? `ثبّتَّ ${u.name} ${u.i}` : `راجعتَ ${u.name} ${u.i}`),
         el('div', { class: 'mute' }, `أيامك المتواصلة: ${S.streak}`)),
         LINKQ && LINKQ.length ? el('button', { class: 'btn gold', onclick: () => lesson(LINKQ.shift(), 'practice', false) }, 'الآية التالية') : '',
+        canLink ? el('button', { class: 'btn gold', onclick: () => { LINKQ = [u]; lesson(S.prevUnit, 'practice', false); } }, `🔗 اربطها مع ${S.prevUnit.name} ${S.prevUnit.i}`) : '',
         u.subs && !S.newToday ? el('button', { class: 'btn gold', onclick: () => location.reload() }, 'أكمل المقطع') : '',
-        el('button', { class: LINKQ && LINKQ.length ? 'btn ghost' : 'btn gold', onclick: home }, 'رجوع'));
+        el('button', { class: (LINKQ && LINKQ.length) || canLink ? 'btn ghost' : 'btn gold', onclick: home }, 'رجوع'));
     }
   const canRecG = () => V2 && kind !== 'practice' && S.recordVoice !== false && Rec.supported();
   const run = () => (CH ? chunkStep(0) : full ? stepLoop() : stepRecite());
