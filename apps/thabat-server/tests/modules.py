@@ -140,44 +140,16 @@ def drive_kalimati(pg):
         else: pg.wait_for_timeout(400)   # s8: تسجيل الصوت (٣ ثوانٍ × ٢)
     return False
 
-# ── سائق انطلاقة: اختبار المستوى ثم جلسة عادية ثم شاشة النتيجة ──
+# ── سائق انطلاقة (طلب المالك 2026-11-17): نص فقط بلا استماع ولا تتبّع، والتهجئة عند ضغط الكلمة ──
 def drive_talaqa(pg):
-    t0 = time.time(); reads = 0; busy = None; quiz = False; hc = 0
-    while time.time() - t0 < 1000:
-      try:
-        st = pg.evaluate("""()=>({tb:!!document.querySelector('#tb'),h:!!document.querySelector('#h'),bt:!!document.querySelector('#bt.ok'),y:!!document.querySelector('#y'),gd:!!document.querySelector('#gd'),
-          nx:!!document.querySelector('#nx')&&document.querySelector('#nx').offsetParent!==null,pl:!!document.querySelector('#pl'),back:!!document.querySelector('#back'),wd:(document.querySelector('.center .word')||{}).innerText||'',opt:document.querySelectorAll('.opt').length,go:!!document.querySelector('#go'),sk:!!document.querySelector('#sk')})""")
-        if st['opt']: quiz = True
-        if st['tb'] or (hc >= 2 and st['back'] and st['go']): return reads   # بلا أسئلة: نتيجة تحديد المستوى ثم نتيجة الجلسة (زر «الرئيسية» مرتين) ثم الرئيسية   # الرئيسية بعد إتمام الجلسة
-        if st['sk']:   # iOS: شاشة «سجّل قراءتك لأبيك» بعد انتهاء التعرّف
-            pg.click('#bt'); pg.wait_for_timeout(1500); pg.click('#bt'); pg.wait_for_timeout(800); continue
-        if st['bt']:
-            ws = pg.evaluate("()=>[...document.querySelectorAll('#txt .w')].map(s=>s.innerText)")
-            for k in range(1, len(ws) + 1):
-                pg.evaluate("t=>window.__say(t)", ' '.join(ws[:k])); pg.wait_for_timeout(120)
-            reads += 1; pg.wait_for_timeout(900)
-            try:   # بعد اكتمال الكلمات يظهر زر «انتهيت»: الولد يضغطه لإنهاء القراءة
-                if pg.evaluate("()=>{const b=document.querySelector('#bt');return !!b&&!b.classList.contains('hid')}"): pg.click('#bt', timeout=3000)
-            except Exception: pass
-            continue
-        if st['gd']: pg.click('#gd'); continue
-        if st['y']:
-            for _ in range(8):
-                try: pg.click('#y', timeout=1500)
-                except Exception: break
-                pg.wait_for_timeout(60)
-            continue
-        if st['opt']: pg.click('.opt >> nth=0'); pg.wait_for_timeout(2000); continue
-        if st['nx']: pg.click('#nx'); pg.wait_for_timeout(300); continue
-        if st['wd'] and not st['bt']: pg.evaluate('t=>window.__say(t)', st['wd']); pg.wait_for_timeout(1500); continue   # كلمة التسخين: يقرؤها الولد فيسمعه التطبيق
-        if st['pl']: pg.click('#pl'); pg.wait_for_timeout(1200); continue   # الاستماع: لا «التالي» قبل أن يسمع الولد القطعة
-        if st['h'] and not st['tb']: pg.click('#h'); hc += 1; pg.wait_for_timeout(500); continue   # «هيّا نبدأ» بعد تحديد المستوى (شاشة النتيجة يظهر فيها زر العودة فننتهي قبلها)
-        if st['go']: pg.click('#go'); pg.wait_for_timeout(300); continue
-        pg.wait_for_timeout(400)
-      except Exception as e:
-        if 'Timeout' not in str(e): raise
-        pg.wait_for_timeout(300)
-    return reads
+    r = {'spell': False, 'nomic': False, 'done': False}
+    pg.wait_for_selector('#go', timeout=40000); pg.click('#go')
+    pg.wait_for_selector('#txt .w', timeout=30000); pg.locator('#txt .w').first.click()
+    pg.wait_for_selector('#help .syl span', timeout=15000); r['spell'] = True; pg.click('#hx')
+    r['nomic'] = pg.locator('.mic, #bt').count() == 0
+    pg.wait_for_selector('#dn:not([disabled])', timeout=180000); pg.click('#dn')   # الزر يُفعَّل بعد زمن يكفي للقراءة
+    pg.wait_for_selector('#h', timeout=30000); r['done'] = True; pg.click('#h'); pg.wait_for_timeout(1000)
+    return r
 
 def run_device(p, name, idx):
     spec = spec_of(p, name)
@@ -232,27 +204,16 @@ def run_device(p, name, idx):
         back.clear(); pg.goto((WB if BUNDLE else BT) + '/app'); pg.wait_for_selector('#hb-read button', timeout=40000)
         pg.locator('#hb-read button').first.click(); pg.wait_for_url((WB + '/k/**') if BUNDLE else (BA + '/**'), timeout=30000)
         step('انطلاقة: تفتح داخل التطبيق (نفس النافذة)', pg.url.startswith((WB + '/k/') if BUNDLE else BA) and not popups)
-        reads = drive_talaqa_with_setup(pg)
-        if reads < 4 or not (pg.locator('#tb').count() or pg.locator('#back').count()):
-            try: note.append(f'انطلاقة توقف: قراءات={reads} شاشة=' + pg.evaluate("document.body.innerText").replace(chr(10), ' ')[:200] + ' | ids=' + ','.join(pg.evaluate("[...document.querySelectorAll('[id]')].map(e=>e.id).slice(0,25)")))
-            except Exception as e: note.append('تشخيص انطلاقة فشل ' + str(e)[:60])
+        rd = drive_talaqa_with_setup(pg)
         pg.screenshot(path=f'{OUT}/{idx:02d}_{tag}_read.png')
-        step('انطلاقة: القراءات كلها حتى شاشة النتيجة', reads >= 4)
+        step('انطلاقة: التهجئة تظهر عند ضغط الكلمة', rd['spell'])
+        step('انطلاقة: لا استماع ولا زر ميكروفون', rd['nomic'])
+        step('انطلاقة: القراءة حتى شاشة النتيجة', rd['done'])
         step('انطلاقة: زر العودة إلى ثبات ظاهر', (pg.locator('#tb').count() + pg.locator('#back').count()) > 0)
-        def read_rec():
+        def read_done():
             st = get(f'/api/v2/kids/{kid["id"]}/state', dad); sk = [x for x in st.get('skills', []) if x['habit'] == 'read']
-            return sk and sk[0].get('recs')
-        recs = until(read_rec, 40)
-        sk0 = [x for x in get(f'/api/v2/kids/{kid["id"]}/state', dad).get('skills', []) if x['habit'] == 'read']
-        ios_norec = (eng == 'webkit' and not recs and bool(sk0 and sk0[0].get('last')))   # آيفون: لا يُسجَّل صوت أثناء التعرّف (قرار التصميم)؛ يكفي وصول الإنجاز
-        step('انطلاقة: تسجيل الولد وصل إلى حساب الأب', bool(recs) or ios_norec)
-        if ios_norec: step('انطلاقة: الأب يسمع المقطع (حجم > 0)', True)
-        if recs:
-            code, n, ct = raw(f'/api/v2/kids/{kid["id"]}/habit-rec?habit=read&rid={recs[0]["rid"]}', dad)
-            step('انطلاقة: الأب يسمع المقطع (حجم > 0)', code == 200 and n > 500); note.append(f'انطلاقة {n}B {ct}')
-        else:
-            sk = [x for x in get(f'/api/v2/kids/{kid["id"]}/state', dad).get('skills', []) if x['habit'] == 'read']
-            note.append('انطلاقة: لا تسجيل' + (' (الإنجاز وصل بلا صوت)' if sk and sk[0].get('last') else ' (ولا إنجاز)') + ' | سجل: ' + srvlog(BA))
+            return sk and sk[0].get('last')
+        step('انطلاقة: الإنجاز وصل إلى حساب الأب', bool(until(read_done, 40)))
         if pg.locator('#tb').count():
             pg.locator('#tb').click(); pg.wait_for_timeout(1500)
         elif pg.locator('#back').count():
@@ -276,6 +237,8 @@ def run_device(p, name, idx):
         if ext: note.append('خارجي: ' + ext[0][:80])
     except Exception as e:
         note.append((type(e).__name__ + ': ' + str(e).splitlines()[0])[:200])
+        print('CLICKLOG', name, ' / '.join(l.strip() for l in str(e).splitlines()[1:] if any(k in l for k in ('waiting for', 'resolved to', 'intercepts', 'not visible', 'not stable', 'not enabled')))[:600], flush=True)
+        print('TRACE', name, ' / '.join(l.strip() for l in traceback.format_exc().splitlines() if 'modules.py' in l)[:300], flush=True)
         try: note.append('url=' + pg.url[:70]); pg.screenshot(path=f'{OUT}/{idx:02d}_FAIL_{tag}.png')
         except Exception: pass
     finally:
@@ -286,7 +249,6 @@ def run_device(p, name, idx):
 def drive_talaqa_with_setup(pg):
     pg.route('**/audio/*.json*', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps([[i * .5, i * .5 + .45] for i in range(60)])))
     pg.route('**/*/index.json*', lambda r: r.fulfill(status=200, content_type='application/json', body='{}'))
-    pg.wait_for_selector('#go', timeout=40000)
     return drive_talaqa(pg)
 
 def config_checks():

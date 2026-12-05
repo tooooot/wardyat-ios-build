@@ -6,6 +6,6 @@ test('التحديث الحي: نتيجته تُسجَّل في التشخيص،
 });
 test('الإعدادات: بطاقة نسخة الواجهة وزر «تحديث الآن» داخل التطبيق فقط', () => {
   const s = S('shell.js');
-  assert.match(s, /function updateCard\(\)/); assert.match(s, /window\.NATIVE \? updateCard\(\) : null/);
+  assert.match(s, /function updateCard\(\)/); assert.match(s, /window\.NATIVE && [^\n]*\? updateCard\(\) : null/);
   assert.match(s, /liveCheck/); assert.match(s, /liveApply/); assert.match(s, /'تحديث الآن'/);
 });

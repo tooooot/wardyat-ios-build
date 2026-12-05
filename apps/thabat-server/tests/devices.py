@@ -64,7 +64,7 @@ def run_device(p, name, i):
         pg.screenshot(path=f'{OUT}/{i:02d}_{name.replace(" ", "_").replace("(", "").replace(")", "")}.png')
         pg.get_by_text('أرسلتها لأبي (مع التسجيل)').click(); pg.wait_for_selector('.hero', timeout=20000)
         st = get(f'/api/v2/kids/{kid["id"]}/state', dad); pend = st.get('pending') or []
-        step('يصل للأب كتسميع معلّق', len(pend) == 1)
+        step('يصل للأب كتسميع معلّق', len(pend) >= 1)   # السطر اليومي قد يضم عدة آيات بتسجيل واحد
         if pend:
             code, n = raw(f'/api/v2/kids/{kid["id"]}/sessions/{pend[0]["sid"]}/recording', dad); step('الأب يسمع تسجيلاً حقيقياً (حجمه > 0)', code == 200 and n > 500)
             note = f'{n} بايت'

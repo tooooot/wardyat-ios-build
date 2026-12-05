@@ -73,8 +73,8 @@ test('حساب الابن لولد واحد فقط (لا دخول على حسا�
 
 test('تأكيد الأب للتسميع: لا نقاط قبل التأكيد، ونقل الجلسة بين الأولاد', async () => {
   const dad = await G('dad4'); await E.call(dad, 'POST', '/api/v2/family', { name: 'تأكيد' });
-  const a = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ب', age: 12, start: 114, plan: { mode: 'allowance', amount: 300, restWeekday: -1, extraRestDays: 0 } })).j;
-  const b = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ج', age: 12, start: 114 })).j;
+  const a = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ب', age: 12, start: 114, memoType: 'ayat', memoAmount: 1, plan: { mode: 'allowance', amount: 300, restWeekday: -1, extraRestDays: 0 } })).j;
+  const b = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ج', age: 12, start: 114, memoType: 'ayat', memoAmount: 1 })).j;
   const dev = (await E.signIn('dev4')).session; await E.call(dev, 'POST', '/api/v2/invites/' + a.invite.url.split('/i/')[1] + '/claim');
   const st = (await E.call(dev, 'GET', '/api/v2/kids/' + a.id + '/state')).j;
   const r = await E.call(dev, 'POST', '/api/v2/kids/' + a.id + '/result', { kind: 'new', key: st.next.key, method: 'pending', score: 0, secs: 50, diag: { sr: false, err: '', fails: 0 } });
