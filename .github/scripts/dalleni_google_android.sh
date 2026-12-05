@@ -38,8 +38,13 @@ client_id = os.environ['CLIENT_ID']
 nonce = os.environ['NONCE']
 js = "window.__gs='pending';window.dalleniNative.googleSignIn(%s,%s).then(function(r){window.__gs=JSON.stringify(r)}).catch(function(e){window.__gs='ERR '+e})" % (json.dumps(client_id), json.dumps(nonce))
 ev(js)
-time.sleep(10)
-print('CP: result', ev("window.__gs").get('result', {}).get('result', {}).get('value'))
+val = None
+for i in range(15):
+    time.sleep(2)
+    val = ev("window.__gs").get('result', {}).get('result', {}).get('value')
+    if val != 'pending':
+        break
+print('CP: result', val, 'after', (i + 1) * 2, 's')
 PY
 adb logcat -d > full_log.txt
 echo "CP: نتائج السجل ذات الصلة:"
