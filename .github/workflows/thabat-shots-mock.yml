@@ -1,0 +1,22 @@
+name: ثبات — الحالي والمقترح
+on:
+  workflow_dispatch:
+env:
+  WEB_OPEN: "1"
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/thabat-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          pip install playwright
+          sudo apt-get update -qq; sudo apt-get install -y -qq fonts-noto-core fonts-noto-color-emoji
+          python -m playwright install --with-deps chromium
+      - run: python3 tests/shots_mock.py
