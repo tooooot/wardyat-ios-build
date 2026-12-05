@@ -263,7 +263,7 @@ def config_checks():
     cfg = os.path.join(APPS, 'thabat-app', 'capacitor.config.json')
     if os.path.exists(cfg):
         sv = json.load(open(cfg)).get('server', {})
-        if BUNDLE:   # الحزمة المحلية: لا server.url (الواجهة من داخل التطبيق)
+        if BUNDLE or 'url' not in sv:   # الحزمة المحلية (منذ 1.2.0): لا server.url (الواجهة من داخل التطبيق)
             res['إعداد التطبيق بلا server.url (واجهة محلية)'] = 'url' not in sv
         else:
             allow = sv.get('allowNavigation', [])
