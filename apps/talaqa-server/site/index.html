@@ -162,7 +162,8 @@ function nextItem(){const items=C.kids[K.track],done=new Set(K.done);
  return items.find(i=>!done.has(i.id)&&i.l>=K.level)||items.find(i=>!done.has(i.id))||items.filter(i=>i.l>=K.level)[0]||items[0]}
 function dayDots(){const t=new Date(Date.now()+3*3600e3),days=new Set(K.recent.map(s=>s.date));let h='';for(let i=6;i>=0;i--){const d=new Date(t-i*864e5).toISOString().slice(0,10);h+=`<i class="${days.has(d)?'on':''}"></i>`}return h}
 const greet=()=>K.track==='a'?['يَا بَطَل','يَا نَجْم','يَا شَاطِر']:['أَهْلًا','مَرْحَبًا','يَوْمٌ سَعِيد'];
-function home(){S=null;const it=nextItem(),pick=greet()[new Date().getDate()%3];
+function home(){S=null;if(PLAIN&&K)K.placed=true;   // لا اختبار مستوى: لا استماع
+ const it=nextItem(),pick=greet()[new Date().getDate()%3];
  const top=`<div class="top"><button class="x" id="back" aria-label="رجوع">‹</button><div style="flex:1"></div><span class="chip">المستوى ${toAr(K.level)}</span><span id="ver" style="font-size:11px;opacity:.45;margin-inline-start:6px">نسخة ٣ نوفمبر</span>${K.streak?`<span class="chip">${ico.flame}${toAr(K.streak)}</span>`:''}</div>`;
  if(!K.placed){
   app.innerHTML=top+`<div class="center fade"><h1 style="font-size:40px">${esc(K.name)}، ${pick}</h1>
@@ -303,7 +304,30 @@ function manualRead(it,secs,step,needTimer){return new Promise(res=>{
 const STEPS=['read1','read2'];   // بلا إحماء ولا استماع: قراءة ثم قراءة ثانية ثم أسئلة (طلب المالك 2026-11-17)
 function stepsBar(cur){return `<div class="top"><button class="x" id="quit" aria-label="خروج">✕</button><div class="steps">${STEPS.map((s,i)=>`<i class="${i<cur?'on':i===cur?'cur':''}"></i>`).join('')}</div><span style="width:48px"></span></div>`}
 function quit(){if(confirm('تُنْهِي التَّمْرِينَ الآنَ؟ لَنْ يُحْفَظُ شَيْءٌ.')){stopAudio();location.href='/k/'+kidId}}
-function start(it){S={it,warm:{ok:0,n:0},runs:[],q:{ok:0,n:0},blobs:[]};runRead(1)}
+const PLAIN=true;   // طلب المالك: نص فقط. لا استماع ولا تتبّع، والتهجئة حين يضغط الولد كلمة
+function start(it){S={it,warm:{ok:0,n:0},runs:[],q:{ok:0,n:0},blobs:[]};plainRead(it)}
+function plainRead(it){const words=it.x.split(' '),need=Math.max(15,Math.round(words.length*0.6)),t0=Date.now();let player=null,tok=0;
+ app.innerHTML=`<div class="top"><button class="x" id="quit" aria-label="خروج">✕</button><h2 style="flex:1;text-align:center">${esc(it.t)}</h2><span style="width:48px"></span></div><div class="fade">${textHTML(it,'tap')}</div>
+  <div class="dock"><button class="btn ok big" id="dn" disabled>أَنْهَيْتُ الْقِرَاءَةَ</button></div>`;
+ const ready=wordPlayer(it).then(p=>player=p);
+ const close=()=>{tok++;player&&player.stop();const h=$('#help');if(h)h.remove()};
+ const timer=setTimeout(()=>{const b=$('#dn');if(b)b.disabled=false},window.__fast?200:need*1000);   // لا يُنهى قبل زمن يكفي لقراءته
+ $('#quit').onclick=()=>{close();clearTimeout(timer);quit()};
+ const spans=[...app.querySelectorAll('#txt .w')];
+ spans.forEach((s,i)=>{s.style.cursor='pointer';s.onclick=async()=>{close();const my=tok,sy=E.syllabify(clean(words[i]));if(!sy.length)return;
+  spans.forEach(x=>x.classList.toggle('cur',x===s));if(player&&player.unlock)player.unlock();
+  const h=document.createElement('div');h.className='sheet';h.id='help';
+  h.innerHTML=`<div class="syl ${EN()?'en':''}">${sy.map((x,j)=>`<span data-j="${j}">${esc(x)}</span>`).join('')}</div><div class="bar" style="margin-top:8px"><button class="btn" id="hp">${ico.play} أَعِدْ</button><button class="btn sec" id="hx">إِغْلَاق</button></div>`;
+  document.body.append(h);
+  const sp=[...h.querySelectorAll('.syl span')],lit=j=>sp.forEach((x,k)=>x.classList.toggle('act',k===j));
+  const speak=async()=>{await ready;if(my!==tok)return;if(player.has(i)||player.canSyl(sy)){await player.syllables(i,sy,lit);if(my!==tok)return;await new Promise(r=>setTimeout(r,250));await player.word(i,.85,clean(words[i]))}else diag('help_no_audio','word '+i)};
+  sp.forEach((x,j)=>x.onclick=async()=>{await ready;lit(j);await player.syl(i,sy,j);lit(-1)});
+  h.querySelector('#hp').onclick=speak;h.querySelector('#hx').onclick=()=>{close();s.classList.remove('cur')};speak()}});
+ $('#dn').onclick=()=>{close();plainDone(Math.round((Date.now()-t0)/1000))}}
+async function plainDone(secs){app.innerHTML='<div class="center"><div class="hint">…</div></div>';let res=null;
+ try{res=await post('/api/kid/'+kidId+'/session',{pid:S.it.id,kind:'normal',runs:[{mode:'plain',secs}]});K=await api('/api/kid/'+kidId);applyLook()}catch(e){}
+ app.innerHTML=`<div class="center fade">${ico.star}<h1 style="font-size:36px">أَحْسَنْتَ!</h1>${res&&!res.invalid?'':`<div class="hint" style="color:var(--bad)">${res?'اقْرَأْهَا بِتَمَهُّلٍ، فَلَمْ تُحْتَسَبْ':'لَمْ يُحْفَظِ التَّمْرِينُ (لَا يُوجَدُ اتِّصَال)'}</div>`}<button class="btn big" id="h">الرَّئِيسِيَّة</button></div>`;
+ $('#h').onclick=home}
 function warmup(){const pool=[...(C.words[S.it.l]||C.words[1])].sort(()=>Math.random()-.5).slice(0,8);let i=0;
  // لا زر تخطٍّ: الكلمة التالية تظهر بعد أن يقرأها الولد ويسمعه التطبيق (أو بعد محاولتين مسموعتين)؛ الأزرار اليدوية فقط إن لم يتوفر التعرّف على الصوت
  let live=Speech.supported(),sp=null,tmr=0,silent=0,done=false,att=0,base=0,rst=0;

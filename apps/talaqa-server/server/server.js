@@ -24,6 +24,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // ───── جلسة: تحقق وتلخيص ─────
 const stallOf=(r,n)=>Number.isInteger(r.stall)&&r.stall>=0&&r.stall<n?{stall:r.stall}:{};   // الكلمة التي توقف عندها الولد توقفاً طويلاً فأُنهيت الجلسة
 function cleanRun(r,n){const secs=clamp(Math.round(+r.secs||0),1,1800);
+ if(r.mode==='plain')return{mode:'plain',secs,w:new Array(n).fill(0),errs:[]};   // نص فقط بلا استماع (طلب المالك): لا دقة ولا سرعة تُقاس
  if(r.mode==='live'&&Array.isArray(r.w)&&r.w.length===n){
   const w=r.w.map(x=>clamp(x|0,0,15)),g=(Array.isArray(r.g)?r.g:[]).slice(0,n).map(x=>clamp(x|0,0,600));
   const subs=(Array.isArray(r.subs)?r.subs:[]).slice(0,12).filter(s=>Array.isArray(s)&&s[0]>=0&&s[0]<n).map(s=>[s[0]|0,String(s[1]||'').slice(0,30)]);
@@ -42,7 +43,7 @@ function streak(k){const days=new Set(k.log.filter(s=>s.kind!=='invalid').map(s=
 const good=s=>s.acc>=92&&s.trouble<=12, bad=s=>s.acc<75||s.trouble>35;
 function levelAfter(k){if(k.lock)return null;
  const since=(k.levelLog.length?k.levelLog[k.levelLog.length-1].ts:0);
- const L=k.log.filter(s=>s.kind==='normal'&&s.ts>since&&s.lvl===k.level);
+ const L=k.log.filter(s=>s.kind==='normal'&&!s.plain&&s.ts>since&&s.lvl===k.level);
  const last3=L.slice(-3),last2=L.slice(-2);let to=null,why='';
  if(last3.length===3&&last3.every(s=>good(s.sum))&&k.level<6){to=k.level+1;why='آخر ٣ جلسات بدقة وسلاسة عاليتين'}
  else if(last2.length===2&&last2.every(s=>bad(s.sum))&&k.level>1){to=k.level-1;why='صعوبة في آخر جلستين'}
@@ -104,7 +105,7 @@ function thabatBody(k){const t=today(),all=k.log.filter(s=>s.date===t),ss=all.fi
   if(recs0.length)b0.recs=recs0;return JSON.stringify(b0)}
  const units=ss.reduce((a,s)=>a+(ITEMS[s.pid]?ITEMS[s.pid].n:0),0),secs=Math.min(3600,ss.reduce((a,s)=>a+s.runs.reduce((b,r)=>b+r.secs,0),0));
  const recs=db.recs.filter(r=>r.kid===k.id&&r.day===t).sort((a,b)=>b.t-a.t).slice(0,10).map(r=>({id:r.id,secs:r.secs,label:r.label,t:r.t}));
- const last=ss[ss.length-1],stats={text:statsText(k,ss),level:k.level,wcpm:last.sum.wcpm,acc:last.sum.acc};
+ const last=ss[ss.length-1],stats=last.plain?{text:'قرأ النص: «'+(ITEMS[last.pid]?ITEMS[last.pid].t:'')+'»',level:k.level}:{text:statsText(k,ss),level:k.level,wcpm:last.sum.wcpm,acc:last.sum.acc};
  const body={kidId:k.thabat,habit:langOf(k)==='en'?'read_en':'read',date:t,units,secs,confirmed:true,stats};if(recs.length)body.recs=recs;return JSON.stringify(body)}
 async function thabatSend(k){if(!HSECRET||!k||!k.thabat)return;const body=thabatBody(k);if(!body)return;
  try{const r=await fetch(THABAT_URL+'/api/v2/habit-events',{method:'POST',headers:{'content-type':'application/json','x-signature':crypto.createHmac('sha256',HSECRET).update(body).digest('hex')},body,signal:AbortSignal.timeout(15000)});
@@ -157,11 +158,12 @@ http.createServer(async(req,res)=>{try{if(cors(req,res))return;
   const k=kidOf(m[1]);if(!k)return J(res,{error:'nf'},404);const b=await body(req),it=ITEMS[b.pid];
   if(!it||it.track!==k.track||it.lang!==langOf(k))return J(res,{error:'pid'},400);
   const runs=(Array.isArray(b.runs)?b.runs:[]).slice(0,3).map(r=>cleanRun(r,it.n));if(!runs.length)return J(res,{error:'runs'},400);
-  const sum=sumOf(runs[runs.length-1]),kind=b.kind==='placement'?'placement':(sum.acc>=60&&(runs[runs.length-1].mode==='live'||(runs[runs.length-1].mode==='guided'&&guidedOk(runs[runs.length-1],it.n))||!k.thabat)?'normal':'invalid');   // تخطٍّ متواصل أو لا قراءة فعلية ⇒ لا تُحتسب
+  const plain=runs[runs.length-1].mode==='plain';
+  const sum=sumOf(runs[runs.length-1]),kind=plain?(runs[runs.length-1].secs>=it.n*0.4?'normal':'invalid'):b.kind==='placement'?'placement':(sum.acc>=60&&(runs[runs.length-1].mode==='live'||(runs[runs.length-1].mode==='guided'&&guidedOk(runs[runs.length-1],it.n))||!k.thabat)?'normal':'invalid');   // تخطٍّ متواصل أو لا قراءة فعلية ⇒ لا تُحتسب
   const wm=b.warm&&+b.warm.n?{ok:Math.min(+b.warm.ok||0,+b.warm.n),n:+b.warm.n}:null,q=b.q&&+b.q.n?{ok:Math.min(+b.q.ok||0,+b.q.n),n:+b.q.n}:null;
   const lr=runs[runs.length-1],stop=lr.stall!=null?{i:lr.stall,w:it.x.split(' ')[lr.stall],n:it.n}:undefined;
-  k.log.push({date:today(),ts:Date.now(),pid:it.id,kind,pl:it.l,lvl:k.level,runs,sum,warm:wm,q,...(stop?{stop}:{})});if(k.log.length>1500)k.log.shift();
-  const ch=kind==='normal'?levelAfter(k):null;save();if(kind!=='placement'&&k.thabat)thabatSend(k);
+  k.log.push({date:today(),ts:Date.now(),pid:it.id,kind,pl:it.l,lvl:k.level,runs,sum,warm:wm,q,...(plain?{plain:1}:{}),...(stop?{stop}:{})});if(k.log.length>1500)k.log.shift();
+  const ch=kind==='normal'&&!plain?levelAfter(k):null;save();if(kind!=='placement'&&k.thabat)thabatSend(k);
   return J(res,{ok:1,invalid:kind==='invalid'?1:0,sums:runs.map(sumOf),level:k.level,levelChange:ch,streak:streak(k)})}
  if(req.method==='POST'&&(m=p.match(/^\/api\/kid\/([\w-]+)\/placement$/))){const k=kidOf(m[1]);if(!k)return J(res,{error:'nf'},404);
   const ch=finishPlacement(k);k.placed=true;save();return J(res,{ok:1,level:k.level,change:ch})}
