@@ -57,7 +57,7 @@ try:
         pg.locator('.tabbar .tab', has_text='البروفايل').click(); pg.get_by_text('دليل الأب').click(); pg.wait_for_selector('.card.tap'); check('دليل الأب: سبع بطاقات', pg.locator('.card.tap').count() == 7, pg.locator('.card.tap').count()); pg.screenshot(path=OUT + '/10b_guide.png')
         pg.locator('.card.tap').first.click(); pg.wait_for_selector('ol li'); check('بطاقة الدليل تعرض خطواتها', pg.locator('ol li').count() >= 4); pg.close()
         # ٣. صفحة الولد والمكافأة
-        pg = page(gs); pg.goto(B + f'/app#/kid/{kid["id"]}'); pg.wait_for_selector('.seg'); pg.wait_for_timeout(600)
+        pg = page(gs); pg.goto(B + f'/app#/kid/{kid["id"]}'); pg.wait_for_selector('.secbtn'); [b.click() for b in pg.locator('.secbtn').all()]; pg.wait_for_selector('.seg'); pg.wait_for_timeout(600)
         pg.get_by_role('button', name='المصروف').click(); pg.fill('input[aria-label="المبلغ"]', '300'); pg.wait_for_timeout(300)
         calc = pg.locator('.note', has_text='اليوم الكامل').last.inner_text(); check('حساب المكافأة الحي يظهر قيمة اليوم الكامل', 'اليوم الكامل' in calc and 'ريال' in calc, calc)
         pg.screenshot(path=OUT + '/11_kid_detail.png', full_page=True)
@@ -76,7 +76,7 @@ try:
         noscroll(pg, 'يوم الابن'); pg.screenshot(path=OUT + '/13_student_today.png')
         check('بطاقة الآية بنص المصحف', pg.locator('.ayahcard .q').count() == 1 and len(pg.inner_text('.ayahcard .q')) > 5)
         pg.locator('.tabbar .tab', has_text='إنجازي').click(); pg.wait_for_timeout(500); pg.screenshot(path=OUT + '/14_achv.png')
-        pg.locator('.tabbar .tab', has_text='البروفايل').click(); pg.wait_for_timeout(500); noscroll(pg, 'بروفايل الابن'); pg.screenshot(path=OUT + '/15_me.png')
+        pg.locator('.tabbar .tab', has_text='حسابي').click(); pg.wait_for_timeout(500); noscroll(pg, 'بروفايل الابن'); pg.screenshot(path=OUT + '/15_me.png')
         pg.locator('.tabbar .tab', has_text='اليوم').click(); pg.get_by_text('ابدأ الآن').click(); pg.wait_for_selector('text=ابدأ الدرس', timeout=15000)
         check('شاشة «جاهز؟» قبل الدرس (ضغطة تُجيز الصوت) ولم يبدأ الدرس بعد', pg.locator('.mpage').count() == 0); pg.screenshot(path=OUT + '/13b_ready.png')
         pg.get_by_text('ابدأ الدرس').click(); pg.wait_for_selector('.mpage .mw.f', timeout=20000)
@@ -129,7 +129,7 @@ try:
         req = urllib.request.Request(B + '/api/v2/kids/' + k7['id'], data=json.dumps({'repeats': 3}).encode(), headers={'Content-Type': 'application/json', 'X-Session': gs}, method='PUT'); urllib.request.urlopen(req)
         pgr = page(rp); pgr.goto(B + f'/lesson/{k7["id"]}?kind=new'); pgr.wait_for_selector('text=ابدأ الدرس', timeout=15000); pgr.get_by_text('ابدأ الدرس').click(); pgr.wait_for_selector('.dots2 i', timeout=20000)
         check('تكرار 3: ست نقاط في الحلقة (3 استماعات + 3 ترديدات)', pgr.locator('.dots2 i').count() == 6, pgr.locator('.dots2 i').count()); pgr.close()
-        pgp = page(gs); pgp.goto(B + f'/app#/kid/{k7["id"]}'); pgp.wait_for_selector('text=تكرار الحلقة', timeout=15000); check('صفحة الولد: ضبط عدد التكرارات', pgp.get_by_role('button', name='10 (الأكمل)').count() == 1); pgp.close()
+        pgp = page(gs); pgp.goto(B + f'/app#/kid/{k7["id"]}'); pgp.get_by_text('الاستماع والتسميع').click(); pgp.wait_for_selector('text=تكرار الحلقة', timeout=15000); check('صفحة الولد: ضبط عدد التكرارات', pgp.get_by_role('button', name='10 (الأكمل)').count() == 1); pgp.close()
         # ٥. (ملغى: حساب واحد = ولد واحد)
         # ٦. إعدادات + أجهزة صغيرة
         pg = page(gs, 360, 740); pg.goto(B + '/app#/settings'); pg.wait_for_selector('.hdr h1'); noscroll(pg, 'الإعدادات 360'); pg.screenshot(path=OUT + '/17_settings_360.png')

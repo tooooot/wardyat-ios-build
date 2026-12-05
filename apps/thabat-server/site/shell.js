@@ -18,7 +18,7 @@ const ICONS = {
   seed: 'M12 21v-9M12 12C12 8 9 6 5 6c0 4 3 6 7 6zM12 14c0-3 2-5 6-5 0 3-2 5-6 5z',
 };
 const NS = 'http://www.w3.org/2000/svg';
-const ic = (n, cls) => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); if (cls) s.setAttribute('class', cls); const p = document.createElementNS(NS, 'path'); p.setAttribute('d', ICONS[n]); s.append(p); return s; };
+const ic = (n, cls) => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', cls ? 'ic ' + cls : 'ic'); const p = document.createElementNS(NS, 'path'); p.setAttribute('d', ICONS[n]); s.append(p); return s; };
 const raw = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const GOOGLE = '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.5l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 019.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 000 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
 const APPLE = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
@@ -187,14 +187,14 @@ async function jKids() {
   try { FAM = await api('v2/family'); } catch (e) { return mount([errorBox(jKids)], true); }
   const names = await surahNames().catch(() => []);
   const name = el('input', { placeholder: 'اسم الولد', maxlength: 30, 'aria-label': 'اسم الولد' });
-  const age = el('select', { 'aria-label': 'العمر' }, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map(a => el('option', { value: a, selected: a === 9 }, `${a} سنة`)));
+  const age = el('select', { 'aria-label': 'العمر' }, Array.from({ length: 96 }, (_, i) => i + 4).map(a => el('option', { value: a, selected: a === 9 }, `${a} سنة`)));
   const start = el('select', { 'aria-label': 'سورة البداية' }, names.map(s => el('option', { value: s.n, selected: s.n === 114 }, `${s.name} (${s.n})`)));
   age.addEventListener('change', () => { start.value = ageStart(+age.value); });
   const list = FAM.kids.length ? el('div', { class: 'card' }, el('h2', {}, 'أولادك'), FAM.kids.map((k, i) => el('div', { class: 'kidmini' }, avatar(k.name, i, 42), el('div', { class: 'grow' }, el('h3', {}, k.name), el('div', { class: 'mute' }, `${k.age} سنة`)), el('button', { class: 'btn sm danger', 'aria-label': 'حذف ' + k.name, onclick: async () => { if (await confirmTyped(`حذف ${k.name} وكل سجله نهائياً؟`)) { try { await api('v2/kids/' + k.id, 'DELETE'); await refreshMe(); toast('حُذف'); jKids(); } catch (e) { toast(errMsg(e)); } } } }, 'حذف')))) : '';
   const full = FAM.kids.length >= 8;
   const add = async () => {
     if (!name.value.trim()) { toast('اكتب اسم الولد'); return false; }
-    try { await api('v2/kids', 'POST', { name: name.value, age: +age.value, start: +start.value, habits: ['ayah'] }); await refreshMe(); return true; } catch (e) { toast(errMsg(e)); return false; }
+    try { await api('v2/kids', 'POST', { name: name.value, age: +age.value, kind: +age.value > 18 ? 'adult' : 'child', start: +start.value, habits: ['ayah'] }); await refreshMe(); return true; } catch (e) { toast(errMsg(e)); return false; }
   };
   journeyShell(1, 'kid', FAM.kids.length ? 'أضف ولداً آخر؟' : 'أضف ولدك الأول', 'الاسم والعمر فقط، والباقي يُضبط تلقائياً بحسب العمر ويمكنك تعديله لاحقاً.',
     el('div', {}, list, full ? el('div', { class: 'card' }, el('p', { class: 'lead' }, 'وصلت إلى الحد الأقصى: 8 أعضاء. احذف عضواً من القائمة أعلاه إن أردت إضافة آخر، أو اخرج بزر الرجوع.')) : el('div', { class: 'card' }, el('label', {}, 'اسم الولد'), name, el('label', {}, 'العمر'), age, el('label', {}, 'تبدأ الخطة من سورة (آية واحدة يومياً)'), start,
@@ -371,8 +371,8 @@ function progressTab() {
       el('div', { class: 'dots' }, k.last14.map(on => el('i', { class: 'dot' + (on ? ' on' : '') }))),
       el('div', { class: 'stats' }, [[k.streak, 'متواصلة'], [k.memorized, 'محفوظ'], [k.weekNew + '/7', 'الأسبوع']].map(([v, l]) => el('div', { class: 'stat' }, el('b', {}, v), el('span', {}, l)))),
       k.avgNewSecs ? el('p', { class: 'mute' }, `متوسط درس الآية الجديدة: ${(k.avgNewSecs / 60).toFixed(1)} دقيقة (آخر 7 دروس)`) : '',
-      el('div', { style: 'margin-top:10px' }, el('div', { class: 'row sb' }, el('span', { class: 'mute' }, 'نقاط الدورة'), el('b', {}, `${Math.round(p.points)} / ${p.maxPoints}`)), el('div', { class: 'bar' }, el('i', { style: `width:${Math.min(100, Math.round(100 * p.points / p.maxPoints))}%` })),
-        weekBars(k.recent || []), p.mode !== 'none' ? el('div', { class: 'mute' }, `يستحق حتى الآن: ${p.earned} من ${p.amount} ريال`) : el('p', { class: 'mute' }, 'لم تُحدَّد مكافأة بعد (من صفحة الولد).')));
+      el('div', { style: 'margin-top:10px' }, p.points ? [el('div', { class: 'row sb' }, el('span', { class: 'mute' }, 'نقاط الدورة'), el('b', {}, `${Math.round(p.points)} / ${p.maxPoints}`)), el('div', { class: 'bar' }, el('i', { style: `width:${Math.min(100, Math.round(100 * p.points / p.maxPoints))}%` }))] : '',
+        (k.recent || []).some(d => d.pts) ? weekBars(k.recent) : el('p', { class: 'mute' }, 'يظهر رسم الأسبوع بعد أول إنجاز.'), p.mode !== 'none' ? el('div', { class: 'mute' }, `يستحق حتى الآن: ${p.earned} من ${p.amount} ريال`) : el('p', { class: 'mute' }, 'لم تُحدَّد مكافأة بعد (من صفحة الولد).')));
   })) : empty('chart', 'لا يوجد تقدّم بعد', 'أضف ولداً ليبدأ التقدّم بالظهور.'));
 }
 function profileTab() {
@@ -427,9 +427,9 @@ function updateCard() {   // نسخة الواجهة المعروضة + تحدي
   } }, 'تحديث الآن');
   return el('div', { class: 'card' }, el('div', { class: 'sw' }, el('b', {}, 'نسخة الواجهة'), ver), msg, btn);
 }
-function settingsScreen() {
+function settingsBody() {
   const guard = ME.account.role === 'guardian';
-  const body = el('div', {},
+  return el('div', {},
     el('div', { class: 'card' }, el('h2', {}, 'الحساب'), el('p', { class: 'mute' }, personal() ? 'حسابك' : guard ? 'حساب أب/أم' : 'حساب ابن')),
     diagCard(),
     window.NATIVE && !(window.Coach && Coach.active(ME.selfKidId)) ? updateCard() : null,
@@ -440,12 +440,15 @@ function settingsScreen() {
         if (!(await confirmTyped(guard ? 'سيُحذف حسابك وعائلتك وكل أولادك وسجلاتهم نهائياً ولا يمكن التراجع. متابعة؟' : 'سيُفك ارتباط حسابك بملفك ويُحذف حسابك. متابعة؟'))) return;
         try { await api('v2/account', 'DELETE', { confirm: 'حذف' }); ['ayah_session', 'ayah_j'].forEach(ls.del); location.href = '/app'; } catch (e) { toast(errMsg(e)); }
       } }, guard ? 'حذف حسابي وكل بيانات العائلة' : 'حذف حسابي')));
+}
+function settingsScreen() {
+  const guard = ME.account.role === 'guardian', body = settingsBody();
   const solo = personal();
   mount([header('الإعدادات', solo ? {} : { back: guard ? 'profile' : 'me' }), body]); root.append(tabbar(guard ? gtabs() : STABS, solo ? 'settings' : guard ? 'profile' : 'me'));
 }
 async function kidForm(k) {   // نموذج تعديل بيانات الولد: يرجع قائمة عقد
   const names = await surahNames();
-  const name = el('input', { value: k.name, maxlength: 30, 'aria-label': 'اسم الولد' }), age = el('select', {}, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(a => el('option', { value: a, selected: a === k.age }, `${a} سنة`)));
+  const name = el('input', { value: k.name, maxlength: 30, 'aria-label': 'اسم الولد' }), age = el('select', {}, Array.from({ length: 96 }, (_, i) => i + 4).map(a => el('option', { value: a, selected: a === k.age }, `${a} سنة`)));
   const start = el('select', {}, names.map(s => el('option', { value: s.n, selected: s.n === k.start }, `${s.name} (${s.n})`)));
   const habitSet = new Set(k.habits || ['ayah']);
   const wt = el('button', { class: 'toggle' + (habitSet.has('word') ? ' on' : ''), 'aria-label': 'كلماتي', onclick: () => { habitSet.has('word') ? habitSet.delete('word') : habitSet.add('word'); wt.classList.toggle('on', habitSet.has('word')); } });
@@ -460,7 +463,7 @@ async function kidForm(k) {   // نموذج تعديل بيانات الولد: 
   const tilRow = el('div', {}, el('div', { class: 'sw' }, el('span', {}, 'التلاوة (قراءة من المصحف)'), tl), pgs);
   const readEnRow = CFG.talaqa ? el('div', { class: 'sw' }, el('span', {}, 'انطلاقة (القراءة الإنجليزية)'), ret) : '';
   return [el('label', {}, 'الاسم'), name, el('label', {}, 'العمر'), age, el('label', {}, 'الخطة تبدأ من سورة'), start, el('div', { class: 'sw' }, el('span', {}, 'آية اليوم'), el('button', { class: 'toggle on', 'aria-label': 'آية اليوم', disabled: true })), wordRow, readRow, readEnRow, tilRow,
-    el('button', { class: 'btn', onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { name: name.value, age: +age.value, start: +start.value, habits: [...habitSet], readPages: habitSet.has('tilawa') ? +pgSel.value : 0 }); toast('تم الحفظ'); kidDetail(k.id); } catch (e) { toast(errMsg(e)); } } }, 'حفظ البيانات')];
+    el('button', { class: 'btn', onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { name: name.value, age: +age.value, kind: +age.value > 18 ? 'adult' : 'child', start: +start.value, habits: [...habitSet], readPages: habitSet.has('tilawa') ? +pgSel.value : 0 }); toast('تم الحفظ'); kidDetail(k.id); } catch (e) { toast(errMsg(e)); } } }, 'حفظ البيانات')];
 }
 function skillsCard(k) {   // مهارات الولد (كلماتي، انطلاقة): آخر 7 أيام وآخر نتيجة وتسجيلات يسمعها الأب
   const sk = k.skills || []; if (!sk.length) return '';
@@ -502,6 +505,13 @@ function speedCard(k) {   // سرعة تشغيل القارئ: تسرّع الإ
   const cur = k.speed || 1, d = el('div', { class: 'seg' }, [[1, '1× (الأبطأ)'], [1.15, '1.15×'], [1.25, '1.25× (الأسرع)']].map(([v, t]) => el('button', { class: v === cur ? 'on' : '', onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { speed: v }); [...d.children].forEach(c => c.classList.toggle('on', c === e.target)); toast('تم ضبط السرعة'); } catch (er) { toast(errMsg(er)); } } }, t)));
   return el('div', { class: 'card' }, el('h2', {}, 'سرعة القارئ'), el('p', { class: 'mute' }, personal() ? 'تسريع الصوت مع بقاء نبرته ووقفاته.' : 'تسريع الصوت مع بقاء نبرته ووقفاته. للأصغر 1×، وللأكبر 1.25× ليكون الدرس أنشط.'), d);
 }
+const openSecs = new Set();   // أقسام ملف الولد المفتوحة (تبقى بعد إعادة الرسم)
+function section(flat, title, ...nodes) {
+  if (flat) return nodes;   // «خطتي» تبقى مفتوحة كما هي
+  const box = el('div', { hidden: !openSecs.has(title) }, ...nodes), mark = el('span', {}, openSecs.has(title) ? '▾' : '‹');
+  const b = el('button', { class: 'btn ghost secbtn', style: 'justify-content:space-between', onclick: () => { box.hidden = !box.hidden; box.hidden ? openSecs.delete(title) : openSecs.add(title); mark.textContent = box.hidden ? '‹' : '▾'; } }, el('span', {}, title), mark);
+  return el('div', { style: 'margin-bottom:10px' }, b, box);
+}
 function kidDetail(id) {
   const mine = personal() && id === ME.selfKidId;
   guardianShell(mine ? 'myplan' : 'kids', mine ? 'خطتي' : 'ملف الولد', f => {
@@ -516,20 +526,20 @@ function kidDetail(id) {
     kidForm(k).then(form => edit.replaceChildren(el('h2', {}, 'البيانات والعادات'), ...form)).catch(() => edit.replaceChildren(errorBox(() => kidDetail(id))));
     return el('div', {}, mine ? '' : el('div', { class: 'row', style: 'margin-bottom:12px' }, avatar(k.name, idx, 56), el('div', { class: 'grow' }, el('h1', { style: 'margin:0' }, k.name), statusChip(k))),
       mine ? surahCard(k) : '', ...(!mine && pendingBox(k) ? [pendingBox(k)] : []), mine ? '' : kidRecordingsCard(k), k.self ? '' : inv,
-      mine ? '' : el('div', { class: 'card' }, el('h2', {}, 'المكافأة والنقاط'), el('p', { class: 'mute' }, 'كل يوم كامل = 100 نقطة. التطبيق لا يدفع؛ أنت تسلّم المكافأة.'), rw.node, el('button', { class: 'btn', onclick: async () => { try { await rw.save(); } catch (e) { toast(errMsg(e)); } } }, 'حفظ المكافأة')),
-      mine ? '' : skillsCard(k),
-      memoCard(k),
-      repeatsCard(k),
+      section(mine, 'المكافأة والنقاط', mine ? '' : el('div', { class: 'card' }, el('h2', {}, 'المكافأة والنقاط'), el('p', { class: 'mute' }, 'كل يوم كامل = 100 نقطة. التطبيق لا يدفع؛ أنت تسلّم المكافأة.'), rw.node, el('button', { class: 'btn', onclick: async () => { try { await rw.save(); } catch (e) { toast(errMsg(e)); } } }, 'حفظ المكافأة')),
+      mine ? '' : skillsCard(k)),
+      section(mine, 'كمية الحفظ', memoCard(k)),
+      section(mine, 'الاستماع والتسميع', repeatsCard(k),
       speedCard(k),
       el('div', { class: 'card' }, el('div', { class: 'sw' }, el('div', {}, el('h2', { style: 'margin:0' }, 'تسجيل التسميع'), el('div', { class: 'mute' }, mine ? 'يُسجَّل صوتك أثناء التسميع لتسمع نفسك وتحكم، وتبقى التسجيلات على جوالك 14 يوماً.' : 'يُسجَّل صوت ولدك أثناء التسميع ويبقى على جهازه 14 يوماً. وإن لم يتحقق التطبيق من تسميعه تصلك نسخة مؤقتة لتسمعها (تُحذف بعد قرارك أو بعد 72 ساعة).')),
         (() => { const t = el('button', { class: 'toggle' + (k.recordVoice !== false ? ' on' : ''), 'aria-label': 'تسجيل التسميع', onclick: async () => { const on = !t.classList.contains('on'); try { await api('v2/kids/' + k.id, 'PUT', { recordVoice: on }); t.classList.toggle('on', on); toast(on ? 'فُعّل التسجيل' : 'أُوقف التسجيل'); } catch (e) { toast(errMsg(e)); } } }); return t; })())),
-      edit, mine ? '' : el('button', { class: 'btn danger', onclick: async () => { if (await confirmTyped(`حذف ${k.name} وكل سجله نهائياً؟`)) { try { await api('v2/kids/' + k.id, 'DELETE'); go('kids'); } catch (e) { toast(errMsg(e)); } } } }, 'حذف الولد'));
+      section(mine, 'البيانات والعادات', edit, mine ? '' : el('button', { class: 'btn danger', onclick: async () => { if (await confirmTyped(`حذف ${k.name} وكل سجله نهائياً؟`)) { try { await api('v2/kids/' + k.id, 'DELETE'); go('kids'); } catch (e) { toast(errMsg(e)); } } } }, 'حذف الولد')));
   }, personal() && id === ME.selfKidId ? {} : { back: 'kids' });
 }
 function newKid() { ls.set('ayah_j', '1'); jKids(); }
 
 // ───── الابن ─────
-const STABS = [['today', 'اليوم', 'today'], ['achv', 'إنجازي', 'star'], ['me', 'البروفايل', 'user']];
+const STABS = [['today', 'اليوم', 'today'], ['achv', 'إنجازي', 'star'], ['me', 'حسابي', 'user']];
 const curKid = () => ME.profiles[0] || (ME.account.role === 'guardian' && ME.selfKidId ? { kidId: ME.selfKidId, name: 'أنا' } : null);   // الأب بخطته الخاصة = ملف «أنا»   // حساب الابن = ملف واحد؛ لا تبديل بين الإخوة
 function studentShell(tab, title, build, tabs) {
   const p = curKid(); if (!p) return mount([empty('mail', 'لا يوجد ملف مرتبط', 'افتح رابط الدعوة الذي أرسله لك أبوك.')], true);
@@ -642,8 +652,8 @@ function achvTab() {
   });
 }
 function meTab() {
-  studentShell('me', 'البروفايل', (s, p) => el('div', {}, el('div', { class: 'hero', style: 'text-align:center' }, el('div', { class: 'avatar av0', style: 'margin:0 auto 10px;width:70px;height:70px;font-size:2rem;background:#ffffff26' }, initial(s.name)), el('h1', {}, s.name), el('div', { class: 'mute' }, `عائلة ${p.family}`)),
-    window.NATIVE ? reminderCard() : '', el('button', { class: 'btn ghost', onclick: () => go('settings') }, ic('gear'), 'الإعدادات')));
+  studentShell('me', 'حسابي', (s, p) => el('div', {}, el('div', { class: 'hero', style: 'text-align:center' }, el('div', { class: 'avatar av0', style: 'margin:0 auto 10px;width:70px;height:70px;font-size:2rem;background:#ffffff26' }, initial(s.name)), el('h1', {}, s.name), el('div', { class: 'mute' }, `عائلة ${p.family}`)),
+    settingsBody()));
 }
 
 // ───── التوجيه والإقلاع ─────
@@ -671,9 +681,10 @@ function checklistCard(f) {   // «ابدأ في 5 دقائق»: تظهر حتى
     ['أرسل الدعوة وليرتبط ولدك', k.some(x => x.invite && x.invite.status === 'claimed'), () => k[0] ? go('kid/' + k[0].id) : go('kid/new')], ['أول درس لولدك', k.some(x => x.memorized > 0 || x.streak > 0), () => go('guide/0')]];
   if (ls.get('ayah_chk_done') || steps.every(x => x[1])) { if (steps.every(x => x[1])) ls.set('ayah_chk_done', '1'); return null; }
   const done = steps.filter(x => x[1]).length;
-  return el('div', { class: 'card' }, el('div', { class: 'row sb' }, el('h2', { style: 'margin:0' }, 'ابدأ في 5 دقائق'), el('span', { class: 'chip' }, `${done}/5`)), el('div', { class: 'bar' }, el('i', { style: `width:${done * 20}%` })),
+  const more = el('div', { hidden: true }, el('div', { class: 'bar' }, el('i', { style: `width:${done * 20}%` })),
     steps.map(([t, ok, fn]) => el('div', { class: 'sw tap', style: 'cursor:pointer', onclick: fn }, el('span', { style: ok ? 'color:var(--mute);text-decoration:line-through' : 'font-weight:700' }, t), ok ? el('span', { class: 'chip ok' }, ic('check', '')) : el('span', { class: 'chip warn' }, 'الآن'))),
-    el('button', { class: 'link', onclick: () => go('guide') }, 'اقرأ دليل الأب'));
+    el('button', { class: 'btn ghost', onclick: () => go('guide') }, 'اقرأ دليل الأب'));
+  return el('div', { class: 'card' }, el('button', { class: 'btn ghost', onclick: () => { more.hidden = !more.hidden; } }, `ابدأ في 5 دقائق · ${done} من 5`), more);
 }
 function surahCard(k) {   // أول ما في «خطتي»: أي سورة أحفظ؟ (المصحف كله)
   const sel = el('select', { 'aria-label': 'السورة' }), msg = el('div', { class: 'mute' });

@@ -21,12 +21,12 @@
 .tl-bot{flex-wrap:wrap}
 /* صفحة المصحف وحدها كأنك تمسك المصحف: الأزرار مخفية، تظهر بلمسة على النقاط الصغيرة في الزاوية وتختفي وحدها */
 .tl-top,.tl-bot{position:absolute;left:0;right:0;z-index:20;background:rgba(239,230,204,.97);box-shadow:0 2px 14px #0003;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
-.tl-top{top:env(safe-area-inset-top,0);transform:translateY(-8px)}
-.tl-bot{bottom:env(safe-area-inset-bottom,0);transform:translateY(8px)}
+.tl-top{top:var(--safe-area-inset-top,env(safe-area-inset-top,0px));transform:translateY(-8px)}
+.tl-bot{bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));transform:translateY(8px)}
 .tl.menu .tl-top,.tl.menu .tl-bot{opacity:1;pointer-events:auto;transform:none}
-.tl-dots{position:absolute;top:calc(env(safe-area-inset-top,0px) + 4px);left:6px;z-index:21;width:30px;height:30px;border-radius:50%;border:0;background:rgba(20,80,58,.10);color:#14503a;font:700 18px/1 system-ui;opacity:.45;padding:0}
+.tl-dots{position:absolute;top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 4px);left:6px;z-index:21;width:30px;height:30px;border-radius:50%;border:0;background:rgba(20,80,58,.10);color:#14503a;font:700 18px/1 system-ui;opacity:.45;padding:0}
 .tl-dots.live::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:#c0392b}
 #dbg{display:none}
 .tl.dbg #dbg{display:block;position:absolute;left:0;right:0;bottom:70px;z-index:19}
 
-.tl-bn{position:absolute;top:calc(env(safe-area-inset-top,0px) + 4px);left:50%;transform:translateX(-50%);z-index:22;background:#14503a;color:#fff;font:800 20px/1 system-ui;padding:5px 14px;border-radius:14px;pointer-events:none}
+.tl-bn{position:absolute;top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 4px);left:50%;transform:translateX(-50%);z-index:22;background:#14503a;color:#fff;font:800 20px/1 system-ui;padding:5px 14px;border-radius:14px;pointer-events:none}

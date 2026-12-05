@@ -112,9 +112,10 @@
         if (status.perm) {
           try { status.exact = (await ln.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (_) { status.exact = null; }   // iOS لا يملك هذا الإذن
           try { await ln.createChannel({ id: CH, name: 'المدرّب', importance: 5, vibration: true, visibility: 1 }); } catch (_) {}
+          try { await ln.createChannel({ id: CH + '_quiet', name: 'المدرّب (صامت)', importance: 2, vibration: true, visibility: 1 }); } catch (_) {}
           const pend = ((await ln.getPending()).notifications || []).filter(n => n.id === 1 || (n.id >= 200 && n.id < 300) || (n.id >= ID0 && n.id < ID1));   // نلغي أيضاً التذكير القديم ومنبّه الجولة
           if (pend.length) await ln.cancel({ notifications: pend.map(n => ({ id: n.id })) });
-          if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: x.id, title: x.title, body: x.body, channelId: CH, extra: x.extra, schedule: { at: x.at, allowWhileIdle: true } })) });
+          if (list.length) await ln.schedule({ notifications: list.map(x => ({ id: x.id, title: x.title, body: x.body, channelId: x.extra.coach === 'adhan' ? CH : CH + '_quiet', extra: x.extra, schedule: { at: x.at, allowWhileIdle: true } })) });
         }
       }
     } catch (e) { errs.push('الإشعارات: ' + String((e && e.message) || e).slice(0, 100)); }
@@ -252,7 +253,7 @@
       }));
       const strip = el('div', { class: 'co-strip t', style: `--n:${tasks.length}` }, tasks.map(([k, nm]) =>
         el('button', { class: 'co-t ' + (r[k] ? 'ok' : 'due'), disabled: !!r[k], onclick: open[k] }, el('i', {}, r[k] ? '✓' : '○'), nm)));
-      if (!rd('coach_loc', null) && locErr) need(locErr === 'denied' ? 'الموقع مغلق، فالمواقيت الآن على جدة. اسمح بالموقع من: الأذونات ← الموقع.' : 'لم أحدد موقعك بعد، فالمواقيت الآن على جدة. تأكد من تشغيل الموقع.', locErr === 'denied' && CA() ? () => CA().open({ which: 'app' }) : null);
+      if (!rd('coach_loc', null) && locErr) need(locErr === 'denied' ? 'الموقع مغلق، فالمواقيت الآن على جدة. اسمح بالموقع من: الأذونات ← الموقع.' : 'لم أحدد موقعك بعد، فالمواقيت الآن على جدة. تأكد من تشغيل الموقع.', locErr === 'denied' && CA() ? () => CA().open({ which: 'app' }) : () => { located = false; locate(moved => { if (moved) schedule(); draw(); }); });
       const more = el('details', { class: 'co-more', open: moreOpen, ontoggle: e => { moreOpen = e.target.open; } }, el('summary', {}, 'المزيد'),
         el('div', { class: 'card' }, ((extra && extra.reviews) || []).map(x => el('button', { class: 'btn ghost', onclick: x.fn }, x.label)),
           el('div', { class: 'sw' }, el('span', {}, 'المواقيت حسب'), el('b', {}, rd('coach_loc', null) ? city()[0] : 'جدة (بانتظار الموقع)')),
