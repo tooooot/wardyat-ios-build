@@ -18,7 +18,7 @@ import { WorkLogMap } from '@/utils/workLogs';
 import { useStubArchive, StubSnapshot } from '@/hooks/useStubArchive';
 import { addDays } from 'date-fns';
 import { PayWizard } from '@/components/PayWizard';
-import { PayrollEntry, getPeriodFromCalendar, getPendingPeriod, nextDates, isStubDay } from '@/utils/payrollCalendar';
+import { PayrollEntry, getPeriodFromCalendar, getPendingPeriod, nextDates, isStubDay, applyCutoffSource } from '@/utils/payrollCalendar';
 
 interface Props {
   logs: WorkLogMap;
@@ -61,24 +61,25 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
   const isWork = (d: Date) => getShiftForDate(d, group, config) !== 'off';
   const today = new Date();
   const earns = (d: Date) => earnsSeventhDay(d, (x) => getShiftRun(x, group, config), (k) => !!leaves?.[k]);
+  const cut = useMemo(() => applyCutoffSource(payroll, settings.cutoffSource, settings.cutoffDay || 15), [payroll, settings.cutoffSource, settings.cutoffDay]);
   const cur = useMemo(
-    () => getPeriodFromCalendar(new Date(), payroll, settings.cutoffDay),
-    [payroll, settings.cutoffDay],
+    () => getPeriodFromCalendar(new Date(), cut.entries, cut.day),
+    [cut],
   );
   const s = useMemo(
     () => summarize(new Date(), logs, settings, isWork, { from: cur.from, to: cur.to }, earns, leaves, dayHours),
     [logs, settings, group, config, cur.from, cur.to, leaves],
   );
   // الفترة المنتهية التي لم يُصرف راتبها: هي المهمة يوم كعب الراتب
-  const pending = useMemo(() => getPendingPeriod(new Date(), payroll, settings.cutoffDay), [payroll, settings.cutoffDay]);
+  const pending = useMemo(() => getPendingPeriod(new Date(), cut.entries, cut.day), [cut]);
   const p = useMemo(
     () => (pending ? summarize(new Date(pending.to + 'T12:00:00'), logs, settings, isWork, { from: pending.from, to: pending.to }, earns, leaves, dayHours) : null),
     [pending, logs, settings, group, config, leaves],
   );
-  const next = nextDates(today, payroll);
+  const next = nextDates(today, cut.entries);
   /** وضع الشهر الكامل: نهاية الفترة آخر الشهر (كعوب الشركة)، والمواعيد المعلنة للإيداع والكعب فقط */
-  const monthMode = settings.cutoffDay === 0;
-  const cutoffUp = monthMode || payroll.length === 0 ? nextOccurrence(today, settings.cutoffDay) : next.cutoff;
+  const monthMode = cut.day === 0;
+  const cutoffUp = monthMode || payroll.length === 0 ? nextOccurrence(today, cut.day) : next.cutoff;
   const stubToday = isStubDay(today, payroll) || (payroll.length === 0 && settings.stubDay != null && today.getDate() === settings.stubDay);
   const est = useMemo(() => estimatePay(s, settings, rules), [s, settings]);
   const rows = useMemo(() => dailyBreakdown(cur, today, logs, settings, isWork, earns, leaves, dayHours), [cur, logs, settings, group, config, leaves]);
@@ -99,7 +100,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
   const upcomingSeventh = useMemo(() => countSeventh(cur.from, cur.to, todayStr), [cur, group, config, leaves, settings.seventhDayBonus]);
   const basicMissing = !(rawSettings.basicSalary && rawSettings.basicSalary > 0);
   const soFarFrac = s.periodDays ? s.periodDaysSoFar / s.periodDays : 0;
-  const nextPeriod = useMemo(() => getPeriodFromCalendar(addDays(parseISO(cur.to), 1), payroll, settings.cutoffDay), [cur.to, payroll, settings.cutoffDay]);
+  const nextPeriod = useMemo(() => getPeriodFromCalendar(addDays(parseISO(cur.to), 1), cut.entries, cut.day), [cur.to, cut]);
   const nextSum = useMemo(
     () => summarize(addDays(parseISO(nextPeriod.from), -1), {}, settings, isWork, { from: nextPeriod.from, to: nextPeriod.to }, earns, leaves, dayHours),
     [nextPeriod, settings, group, config, leaves],
@@ -128,7 +129,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
   /** تقدير التطبيق لفترة تنتهي في هذا التاريخ (لمقارنة كعب رسمي سابق) */
   const appStubFor = (periodEnding: string) => {
     if (!settings.hourlyRate) return null;
-    const per = getPeriodFromCalendar(parseISO(periodEnding + 'T12:00:00'), payroll, settings.cutoffDay);
+    const per = getPeriodFromCalendar(parseISO((cut.day ? cut.entries.find((e) => e.periodEnd.slice(0, 7) === periodEnding.slice(0, 7))?.periodEnd ?? periodEnding : periodEnding) + 'T12:00:00'), cut.entries, cut.day);
     const sum = summarize(parseISO(per.to + 'T12:00:00'), logs, settings, isWork, { from: per.from, to: per.to }, earns, leaves, dayHours);
     return buildCompanyStub(sum, estimatePay(sum, settings, rules), settings);
   };
@@ -180,7 +181,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
     const snaps: StubSnapshot[] = [];
     let anchor = parseISO(cur.from);
     for (let i = 0; i < 24; i++) {
-      const per = getPeriodFromCalendar(addDays(anchor, -1), payroll, settings.cutoffDay);
+      const per = getPeriodFromCalendar(addDays(anchor, -1), cut.entries, cut.day);
       if (per.to < firstUse || per.to >= todayStr) break;
       const sum = summarize(parseISO(per.to + 'T12:00:00'), logs, settings, isWork, { from: per.from, to: per.to }, earns, leaves, dayHours);
       const e = estimatePay(sum, settings, rules);
@@ -397,11 +398,11 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                 <DateRow label={monthMode ? 'نهاية الفترة' : 'قفل الراتب'} u={cutoffUp} />
                 <DateRow label="كعب الراتب" u={next.stub ?? personal.stub} />
                 <DateRow label="الراتب" u={next.salary ?? personal.salary} />
-                {(payroll.find((e) => (monthMode ? (e.salaryDate ?? '').slice(0, 7) === cur.to.slice(0, 7) : e.periodEnd === cur.to)))?.note && (
-                  <div className="pt-1 text-[11px] text-muted-foreground" data-testid="payroll-note">{payroll.find((e) => (monthMode ? (e.salaryDate ?? '').slice(0, 7) === cur.to.slice(0, 7) : e.periodEnd === cur.to))!.note}</div>
+                {(cut.entries.find((e) => (monthMode ? (e.salaryDate ?? '').slice(0, 7) === cur.to.slice(0, 7) : e.periodEnd === cur.to)))?.note && (
+                  <div className="pt-1 text-[11px] text-muted-foreground" data-testid="payroll-note">{cut.entries.find((e) => (monthMode ? (e.salaryDate ?? '').slice(0, 7) === cur.to.slice(0, 7) : e.periodEnd === cur.to))!.note}</div>
                 )}
               </>) : (<>
-                <DateRow label={monthMode ? 'نهاية الفترة' : 'قفل الراتب'} u={nextOccurrence(today, settings.cutoffDay)} />
+                <DateRow label={monthMode ? 'نهاية الفترة' : 'قفل الراتب'} u={nextOccurrence(today, cut.day)} />
                 <DateRow label="كعب الراتب" u={personal.stub} />
                 <DateRow label="الراتب" u={personal.salary} />
               </>)}
@@ -694,13 +695,20 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-xs font-semibold">نهاية الفترة</label>
-                <label className="flex items-center gap-1.5 text-xs" data-testid="cutoff-month-end">
-                  <input type="checkbox" checked={settings.cutoffDay === 0} onChange={(e) => onUpdateSettings({ cutoffDay: e.target.checked ? 0 : 15 })} />
-                  آخر الشهر
-                </label>
-                {settings.cutoffDay !== 0 && (
-                  <Input type="number" min="1" max="28" value={settings.cutoffDay} disabled={announced}
+                <label className="text-xs font-semibold">قفل الراتب</label>
+                <select data-testid="cutoff-source" className="w-full h-10 rounded-md border border-input bg-background text-xs"
+                  value={settings.cutoffSource}
+                  onChange={(e) => {
+                    const v = e.target.value as typeof settings.cutoffSource;
+                    onUpdateSettings({ cutoffSource: v, cutoffDay: v === 'day' ? settings.cutoffDay || 15 : 0 });
+                  }}>
+                  <option value="first">التاريخ الأول (من نوفمبر 2026)</option>
+                  <option value="regular">القديم (نحو 21)</option>
+                  <option value="month">آخر الشهر</option>
+                  <option value="day">يوم أحدده</option>
+                </select>
+                {settings.cutoffSource === 'day' && (
+                  <Input type="number" min="1" max="28" value={settings.cutoffDay || 15}
                     onChange={(e) => onUpdateSettings({ cutoffDay: parseInt(e.target.value) || 15 })} />
                 )}
               </div>

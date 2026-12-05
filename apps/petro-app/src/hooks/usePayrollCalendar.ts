@@ -21,10 +21,10 @@ export function usePayrollCalendar() {
 
   const refresh = useCallback(async () => {
     try {
-      const { data, error: e } = await table().select('period_end, stub_date, salary_date, note').order('period_end');
+      const { data, error: e } = await table().select('period_end, first_cutoff, stub_date, salary_date, note').order('period_end');
       if (e) throw e;
       const next: PayrollEntry[] = (data ?? []).map((r: any) => ({
-        periodEnd: r.period_end, stubDate: r.stub_date, salaryDate: r.salary_date, note: r.note,
+        periodEnd: r.period_end, firstCutoff: r.first_cutoff, stubDate: r.stub_date, salaryDate: r.salary_date, note: r.note,
       }));
       setEntries(next);
       localStorage.setItem(CACHE_KEY, JSON.stringify(next));
@@ -37,7 +37,7 @@ export function usePayrollCalendar() {
   const save = useCallback(async (e: PayrollEntry) => {
     setError(null);
     const { error: err } = await table().upsert(
-      { period_end: e.periodEnd, stub_date: e.stubDate || null, salary_date: e.salaryDate || null, note: e.note || null },
+      { period_end: e.periodEnd, first_cutoff: e.firstCutoff || null, stub_date: e.stubDate || null, salary_date: e.salaryDate || null, note: e.note || null },
       { onConflict: 'period_end' },
     );
     if (err) { setError(err.message); return false; }

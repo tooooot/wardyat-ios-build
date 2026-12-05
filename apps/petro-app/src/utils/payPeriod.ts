@@ -38,6 +38,8 @@ export interface PaySettings {
   hoursSystem: HoursSystem;
   /** آخر يوم في الفترة (شامل). 0 = آخر يوم في الشهر (الافتراضي: كعوب الشركة تنتهي آخر الشهر)؛ وإلا من اليوم التالي له في الشهر السابق حتى هذا اليوم */
   cutoffDay: number;
+  /** مصدر قفل الراتب: التاريخ الأول (الافتراضي)، القديم، آخر الشهر، أو يوم يحدده المستخدم */
+  cutoffSource: 'first' | 'regular' | 'month' | 'day';
   /** رقم نسخة تعريف الفترة: لترحيل من بقي على 15 الافتراضي القديم إلى نهاية الشهر مرة واحدة */
   cutoffV?: number;
   /** شكل عرض الكشف: تطبيق (الافتراضي) أو مطابق لكعب الشركة */
@@ -105,6 +107,7 @@ export type DeductionBase = 'basic' | 'basic_allow' | 'basic_allow_ot';
 export const DEFAULT_PAY_SETTINGS: PaySettings = {
   hoursSystem: 8,
   cutoffDay: 0,
+  cutoffSource: 'first',
   cutoffV: 2,
   hourlyRate: null,
   // العطل (عيد/يوم وطني/تأسيس/إجازة طويلة): الساعة بساعتين — أكّده المستخدم 2026-10-11

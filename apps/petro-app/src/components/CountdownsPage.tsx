@@ -209,7 +209,7 @@ export function CountdownsPage({ salaryDay, events, payroll = [], annual = [] }:
         {payDates && (payDates.cutoff || payDates.stub || payDates.salary) && (
           <div className="rounded-2xl border border-border bg-card p-3 mb-4 space-y-1.5" data-testid="payroll-countdown">
             <div className="text-xs text-muted-foreground">مواعيد الراتب</div>
-            {([['قفل الراتب (الشركة)', payDates.cutoff], ['كعب الراتب', payDates.stub], ['الراتب', payDates.salary]] as const)
+            {([['قفل الراتب', payDates.cutoff], ['كعب الراتب', payDates.stub], ['الراتب', payDates.salary]] as const)
               .filter(([, u]) => u).map(([label, u]) => (
                 <div key={label} className="flex items-center justify-between text-sm">
                   <span className="font-semibold">{label}</span>

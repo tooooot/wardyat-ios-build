@@ -17,6 +17,7 @@ const fmt = (k: string | null) => (k ? format(parseISO(k), 'EEEE d MMMM', { loca
 /** شاشة المدير: يعلن مواعيد قفل الراتب وكعب الراتب والراتب لكل شهر */
 export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
   const [periodEnd, setPeriodEnd] = useState('');
+  const [first, setFirst] = useState('');
   const [stub, setStub] = useState('');
   const [salary, setSalary] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,13 +27,13 @@ export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
 
   const submit = async () => {
     setBusy(true);
-    const ok = await onSave({ periodEnd, stubDate: stub || null, salaryDate: salary || null });
+    const ok = await onSave({ periodEnd, firstCutoff: first || null, stubDate: stub || null, salaryDate: salary || null });
     setBusy(false);
-    if (ok) { setPeriodEnd(''); setStub(''); setSalary(''); }
+    if (ok) { setPeriodEnd(''); setFirst(''); setStub(''); setSalary(''); }
   };
 
   const edit = (e: PayrollEntry) => {
-    setPeriodEnd(e.periodEnd); setStub(e.stubDate ?? ''); setSalary(e.salaryDate ?? '');
+    setPeriodEnd(e.periodEnd); setFirst(e.firstCutoff ?? ''); setStub(e.stubDate ?? ''); setSalary(e.salaryDate ?? '');
   };
 
   return (
@@ -44,8 +45,12 @@ export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
 
       <div className="rounded-xl border border-border bg-card p-4 space-y-3">
         <div>
-          <label className="text-sm font-semibold">قفل الراتب في الشركة (لا يحدد ساعات الموظف: فترته آخر الشهر)</label>
+          <label className="text-sm font-semibold">القفل القديم (العمود الثالث في جدول الشركة)</label>
           <Input aria-label="يوم قفل الراتب" type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
+        </div>
+        <div>
+          <label className="text-sm font-semibold">قفل الراتب المعتمد (التاريخ الأول)</label>
+          <Input aria-label="التاريخ الأول" type="date" value={first} onChange={(e) => setFirst(e.target.value)} />
         </div>
         <div>
           <label className="text-sm font-semibold">نزول كعب الراتب</label>
@@ -74,7 +79,8 @@ export function AdminPayrollPage({ entries, error, onSave, onRemove }: Props) {
           <div key={e.periodEnd} className="rounded-xl border border-border bg-card p-3">
             <div className="flex items-center justify-between">
               <button onClick={() => edit(e)} className="text-right flex-1">
-                <div className="font-semibold text-sm">قفل الراتب: {fmt(e.periodEnd)}</div>
+                <div className="font-semibold text-sm">قفل الراتب: {fmt(e.firstCutoff ?? null)}</div>
+                <div className="text-xs text-muted-foreground">القديم: {fmt(e.periodEnd)}</div>
                 <div className="text-xs text-muted-foreground">كعب الراتب: {fmt(e.stubDate)}</div>
                 <div className="text-xs text-muted-foreground">الراتب: {fmt(e.salaryDate)}</div>
               </button>

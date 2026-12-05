@@ -12,7 +12,7 @@ import { PayPeriodPage } from '@/components/PayPeriodPage';
 import { ControlPanel } from '@/components/ControlPanel';
 import { useAdminTodo } from '@/components/AdminGuide';
 import { usePayrollCalendar } from '@/hooks/usePayrollCalendar';
-import { isStubDay, withDerivedStub } from '@/utils/payrollCalendar';
+import { isStubDay, withDerivedStub, applyCutoffSource } from '@/utils/payrollCalendar';
 import { upcomingAnnual } from '@/utils/annualPayments';
 import { useAuth } from '@/contexts/AuthContext';
 import { dateKey } from '@/utils/workLogs';
@@ -85,6 +85,7 @@ const Index = () => {
   const { settings: paySettings, update: updatePaySettings } = usePaySettings();
   const { rules: payRules, save: savePayRules } = usePayRules();
   const payrollEntries = useMemo(() => withDerivedStub(payrollRaw, payRules.stubDaysBefore), [payrollRaw, payRules.stubDaysBefore]);
+  const cutoffEntries = useMemo(() => applyCutoffSource(payrollEntries, paySettings.cutoffSource, paySettings.cutoffDay).entries, [payrollEntries, paySettings.cutoffSource, paySettings.cutoffDay]);
   useScheduleSync(config, selectedGroup, paySettings.livesInHousing, paySettings.hoursSystem);
   const { logs: workLogs, setOvertime, clearOvertime, setShortfall, clearShortfall, setDetails, replaceLogs, defaultHours, setDefaultHours } = useWorkLogs();
 
@@ -126,7 +127,7 @@ const Index = () => {
   }, [events, visibleHolidays, holidayEvents, paySettings.holidays]);
 
   // ويدجت التقويم: يطابق تقويم التطبيق (أحداث، إجازة، عمل إضافي/ناقص)؛ يُعاد الإرسال عند تغيّر أي منها
-  useEffect(() => { void syncShiftWidget(selectedGroup, config, { events: allEvents, workLogs, payroll: payrollEntries, salaryDay: config.salaryDay }); }, [selectedGroup, config, allEvents, workLogs, payrollEntries]);
+  useEffect(() => { void syncShiftWidget(selectedGroup, config, { events: allEvents, workLogs, payroll: cutoffEntries, salaryDay: config.salaryDay }); }, [selectedGroup, config, allEvents, workLogs, cutoffEntries]);
   // الضغط على يوم في الويدجت يفتح ورقة اليوم نفسها
   useEffect(() => onWidgetDay((key) => {
     setActiveTab('home');
@@ -250,7 +251,7 @@ const Index = () => {
         {activeTab === 'home' && (
           <div className="flex-1 flex flex-col overflow-y-auto p-3 gap-2">
             {/* العدّاد: كم يوم للراتب وقفل الراتب وأقرب إجازة */}
-            <HomeCountdownStrip salaryDay={config.salaryDay} payroll={payrollEntries} events={countdownEvents} onOpen={() => setActiveTab('countdowns')} />
+            <HomeCountdownStrip salaryDay={config.salaryDay} payroll={cutoffEntries} events={countdownEvents} onOpen={() => setActiveTab('countdowns')} />
 
             <HomeFootballCard group={selectedGroup} onOpen={() => setActiveTab('football')} />
 
@@ -293,7 +294,7 @@ const Index = () => {
 
         {activeTab === 'countdowns' && (
           <div className="flex-1 overflow-auto p-4">
-            <CountdownsPage salaryDay={config.salaryDay} events={countdownEvents} payroll={payrollEntries} annual={annualUp} />
+            <CountdownsPage salaryDay={config.salaryDay} events={countdownEvents} payroll={cutoffEntries} annual={annualUp} />
           </div>
         )}
 

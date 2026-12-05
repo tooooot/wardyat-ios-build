@@ -5,9 +5,30 @@ import { Period, clampCutoff, getPeriodFor } from './payPeriod';
 export interface PayrollEntry {
   /** يوم قفل الراتب yyyy-MM-dd */
   periodEnd: string;
+  /** التاريخ الأول في جدول الشركة (قفل الراتب المعتمد من نوفمبر 2026) */
+  firstCutoff?: string | null;
   stubDate: string | null;
   salaryDate: string | null;
   note?: string | null;
+}
+
+export type CutoffSource = 'first' | 'regular' | 'month' | 'day';
+
+/** أول شهر يُعتمد فيه التاريخ الأول؛ ما قبله يبقى على القديم */
+export const FIRST_CUTOFF_FROM = '2026-11';
+
+/**
+ * المواعيد حسب اختيار المستخدم، ومعها «يوم الاحتياط» الذي تُمرَّر به لدوال الفترة.
+ * first: التاريخ الأول من نوفمبر 2026 · regular: العمود القديم · month: آخر الشهر · day: يوم يحدده المستخدم
+ */
+export function applyCutoffSource(entries: PayrollEntry[], source: CutoffSource, customDay: number): { entries: PayrollEntry[]; day: number } {
+  if (source === 'month') return { entries, day: 0 };
+  if (source === 'day') return { entries, day: customDay };
+  if (source === 'regular') return { entries, day: 21 };
+  return {
+    entries: entries.map((e) => (e.firstCutoff && e.periodEnd.slice(0, 7) >= FIRST_CUTOFF_FROM ? { ...e, periodEnd: e.firstCutoff } : e)),
+    day: 7,
+  };
 }
 
 const key = (d: Date) => format(d, 'yyyy-MM-dd');

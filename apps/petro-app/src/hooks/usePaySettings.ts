@@ -16,6 +16,8 @@ function load(): PaySettings {
       if (saved.cutoffDay === 15 || saved.cutoffDay == null) merged.cutoffDay = 0;
       merged.cutoffV = 2;
     }
+    // من حدد يوماً بنفسه يبقى عليه؛ والبقية على التاريخ الأول (قرار المالك 2026-12-05)
+    if (!saved.cutoffSource) merged.cutoffSource = merged.cutoffDay ? 'day' : 'first';
     if (!Array.isArray(merged.annualPayments)) merged.annualPayments = [];
     if (!HOURS_12_AVAILABLE) merged.hoursSystem = 8;
     return merged;
