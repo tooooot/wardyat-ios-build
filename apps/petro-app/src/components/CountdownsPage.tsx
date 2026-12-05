@@ -66,7 +66,7 @@ export function CountdownsPage({ salaryDay, events, payroll = [], annual = [] }:
       title: t('countdowns.salaryNext'),
       daysLeft: getDaysUntilSalary(salaryDay),
       kind: 'salary',
-      date: today,
+      date: new Date(today.getFullYear(), today.getMonth(), today.getDate() + getDaysUntilSalary(salaryDay)),
       variant: 'single',
       overlaps: [],
     });

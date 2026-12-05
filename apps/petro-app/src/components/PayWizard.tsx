@@ -42,7 +42,7 @@ export function PayWizard({ settings, onUpdate, onDone }: Props) {
     <div className="space-y-5 rounded-2xl border border-border bg-card p-5" data-testid="pay-wizard">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>سؤال {i + 1} من {STEPS.length}</span>
-        <button onClick={onDone} className="underline" data-testid="wizard-skip-all">تخطّي الكل</button>
+        <button onClick={onDone} className="rounded-full bg-secondary px-3 py-1 font-semibold text-foreground/80" data-testid="wizard-skip-all">تخطّي الكل</button>
       </div>
       <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
         <div className="h-full bg-primary transition-all" style={{ width: `${((i + 1) / STEPS.length) * 100}%` }} />
