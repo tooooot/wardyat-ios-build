@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { useState, useMemo, useEffect } from 'react';
 import { useShiftConfig } from '@/hooks/useShiftConfig';
 import { useWorkLogs } from '@/hooks/useWorkLogs';
@@ -270,6 +271,16 @@ const Index = () => {
                 onDayClick={handleDayClick}
               />
             </div>
+
+            {!Capacitor.isNativePlatform() && (
+            <button
+              data-testid="get-app"
+              onClick={() => (window as unknown as { petroShowSheet?: () => void }).petroShowSheet?.()}
+              className="mx-auto flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-bold text-primary-foreground"
+            >
+              📲 حمّل التطبيق
+            </button>
+            )}
 
           </div>
         )}
