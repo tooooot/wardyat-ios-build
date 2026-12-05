@@ -202,6 +202,13 @@ def run_device(p, name, idx):
 
         # ═══ انطلاقة ═══
         back.clear(); pg.goto((WB if BUNDLE else BT) + '/app'); pg.wait_for_selector('#hb-read button', timeout=40000)
+        # شاشة الاحتفال بعد «كلماتي» تغطي الصفحة: يغلقها الولد بزر «يا سلام!»
+        try: pg.wait_for_selector('.fxbtn', timeout=8000)
+        except Exception: pass
+        shown = pg.locator('.fxbtn').count() > 0
+        step('احتفال الولد يظهر بعد كلماتي ويُغلق بزره', shown)
+        if shown:
+            pg.locator('.fxbtn').first.click(); pg.wait_for_selector('.fxov', state='detached', timeout=15000)
         pg.locator('#hb-read button').first.click(); pg.wait_for_url((WB + '/k/**') if BUNDLE else (BA + '/**'), timeout=30000)
         step('انطلاقة: تفتح داخل التطبيق (نفس النافذة)', pg.url.startswith((WB + '/k/') if BUNDLE else BA) and not popups)
         rd = drive_talaqa_with_setup(pg)
