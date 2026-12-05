@@ -246,6 +246,8 @@ def run_device(p, name, idx):
         note.append((type(e).__name__ + ': ' + str(e).splitlines()[0])[:200])
         print('CLICKLOG', name, ' / '.join(l.strip() for l in str(e).splitlines()[1:] if any(k in l for k in ('waiting for', 'resolved to', 'intercepts', 'not visible', 'not stable', 'not enabled')))[:600], flush=True)
         print('TRACE', name, ' / '.join(l.strip() for l in traceback.format_exc().splitlines() if 'modules.py' in l)[:300], flush=True)
+        try: print('PAGE', name, errs[:4], pg.evaluate('document.body.innerText')[:300].replace(chr(10), ' '), flush=True)
+        except Exception as e2: print('PAGE', name, e2, flush=True)
         try: note.append('url=' + pg.url[:70]); pg.screenshot(path=f'{OUT}/{idx:02d}_FAIL_{tag}.png')
         except Exception: pass
     finally:
