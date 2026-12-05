@@ -1,56 +1,84 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
 import { widgetStatus, requestPinWidget } from '@/utils/shiftWidget';
+import calendarShot from '@/assets/widgets/calendar.jpg';
+import shiftShot from '@/assets/widgets/shift.jpg';
 
-const KEY = 'petro-widget-card-v1';
-const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-const write = (v: string) => { try { localStorage.setItem(KEY, v); } catch { /* اختياري */ } };
+const KEY = 'petro-widget-sheet-v1';
+const WEEK = 7 * 864e5;
+type State = { opens?: number; later?: number; until?: number; done?: boolean };
+const read = (): State => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+const write = (v: State) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* اختياري */ } };
+let counted = false;
 
-/** بطاقة «ضع التقويم على شاشتك»: أندرويد يعرض نافذة النظام بضغطة، وiOS خطوات مختصرة. تختفي عند الإضافة أو الإغلاق. */
-export function AddWidgetCard() {
+/** الصفحة المنزلقة بصور الويدجت. أندرويد: نافذة النظام بضغطة، وiOS: خطوات مختصرة. */
+export function WidgetSheet({ onLater, onDone }: { onLater: () => void; onDone: () => void }) {
   const platform = Capacitor.getPlatform();
-  const [show, setShow] = useState(false);
   const [canPin, setCanPin] = useState(false);
   const [steps, setSteps] = useState(false);
+  useEffect(() => { void widgetStatus().then((s) => setCanPin(s.canPin)); }, []);
 
-  useEffect(() => {
-    if (platform !== 'android' && platform !== 'ios') return;
-    if (read()) return;
-    void widgetStatus().then((s) => {
-      if (s.has) { write('done'); return; }
-      setCanPin(s.canPin);
-      setShow(true);
-    });
-  }, [platform]);
-
-  if (!show) return null;
-  const close = () => { write('closed'); setShow(false); };
   const add = async () => {
-    if (platform === 'android' && canPin && await requestPinWidget()) { write('asked'); setShow(false); return; }
+    if (platform === 'android' && canPin && await requestPinWidget()) { onLater(); return; }
     setSteps(true);
   };
   const how = platform === 'ios'
-    ? 'اضغط مطولاً على الشاشة الرئيسية ثم زر + ثم ابحث عن «ورديات بترو» واختر الحجم.'
-    : 'اضغط مطولاً على مكان فارغ في الشاشة الرئيسية ثم «الأدوات» ثم «ورديات بترو».';
+    ? ['اضغط مطولاً على الشاشة الرئيسية', 'اضغط + أعلى الشاشة', 'ابحث عن «ورديات بترو» واختر الحجم']
+    : ['اضغط مطولاً على مكان فارغ في الشاشة الرئيسية', 'اختر «الأدوات»', 'اسحب «ورديات بترو» إلى الشاشة'];
 
-  return (
-    <div data-testid="add-widget-card" className="rounded-2xl border border-primary/30 bg-primary/5 p-3 text-sm">
-      <div className="flex items-start gap-2">
-        <div className="flex-1">
-          <div className="font-bold text-foreground">ضع التقويم على شاشتك</div>
-          <div className="mt-0.5 text-xs text-muted-foreground">وردية اليوم والتاريخ الهجري وكم باقي للراتب، بلا فتح التطبيق.</div>
-        </div>
-        <button onClick={close} aria-label="إغلاق" className="px-1 text-lg leading-none text-muted-foreground">×</button>
-      </div>
-      {steps ? (
-        <div className="mt-2 text-xs leading-relaxed text-foreground/80">{how}
-          <button onClick={close} className="mt-2 block rounded-full bg-primary px-4 py-1.5 font-semibold text-primary-foreground">تمام</button>
-        </div>
-      ) : (
-        <button onClick={add} className="mt-2 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">
-          {platform === 'android' && canPin ? 'أضف الآن' : 'كيف أضيفه؟'}
+  return createPortal(
+    <div className="fixed inset-x-0 bottom-0 z-[200] mx-auto max-w-md pointer-events-auto">
+      <div data-testid="add-widget-card" dir="rtl" role="dialog" className="max-h-[75vh] overflow-y-auto rounded-t-3xl border-t border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center shadow-2xl">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" />
+        <div className="font-bold text-foreground">ورديتك على شاشة جوالك</div>
+        <div className="mt-1 text-xs text-muted-foreground">بلا فتح التطبيق</div>
+        {steps ? (
+          <ol className="mt-3 space-y-2 text-right text-sm text-foreground">
+            {how.map((t, i) => (
+              <li key={t} className="flex items-center gap-2 rounded-xl bg-muted p-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>{t}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div className="mt-3 flex items-center gap-2">
+            <img src={shiftShot} alt="ويدجت ورديتي" className="w-1/2 rounded-xl border border-border" />
+            <img src={calendarShot} alt="ويدجت التقويم" className="w-1/2 rounded-xl border border-border" />
+          </div>
+        )}
+        <button onClick={steps ? onDone : add} className="mt-3 w-full rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground">
+          {steps ? 'تمام' : platform === 'android' && canPin ? 'أضف الآن' : 'كيف أضيفه؟'}
         </button>
-      )}
-    </div>
+        {!steps && <button onClick={onLater} className="mt-2 w-full rounded-xl bg-muted py-2.5 text-sm font-semibold text-foreground">لاحقاً</button>}
+      </div>
+    </div>,
+    document.body,
   );
+}
+
+/** تظهر من الفتحة الثالثة لمن لم يضف ويدجت، و«لاحقاً» مرتين كحد أقصى بينهما أسبوع. */
+export function AddWidgetCard() {
+  const platform = Capacitor.getPlatform();
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    if (platform !== 'android' && platform !== 'ios') return;
+    const s = read();
+    if (!counted) { counted = true; s.opens = (s.opens || 0) + 1; write(s); }
+    if (s.done || (s.opens || 0) < 3 || (s.later || 0) >= 2 || Date.now() < (s.until || 0)) return;
+    let timer: number | undefined;
+    let alive = true;
+    void widgetStatus().then((w) => {
+      if (!alive) return;
+      if (w.has) { write({ ...read(), done: true }); return; }
+      timer = window.setTimeout(() => setShow(true), 3000);
+    });
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [platform]);
+
+  if (!show) return null;
+  const later = () => { const s = read(); write({ ...s, later: (s.later || 0) + 1, until: Date.now() + WEEK }); setShow(false); };
+  const done = () => { write({ ...read(), done: true }); setShow(false); };
+  return <WidgetSheet onLater={later} onDone={done} />;
 }
