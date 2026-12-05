@@ -19,6 +19,7 @@ const Mushaf = (() => {
 
   // موضع الآية من الصفحة
   function describe(key) {
+    if (Array.isArray(key)) key = key[0];
     const seg = LOC && LOC[key]; if (!seg) return null;
     const [page, l1, l2] = seg[0], last = page === 1 ? 8 : 15;
     const frac = last > 1 ? ((l1 + l2) / 2 - 1) / (last - 1) : 0;
@@ -42,9 +43,9 @@ const Mushaf = (() => {
   // يرسم الصفحة داخل host. opts.focus = مفتاح آية للتلوين/الإخفاء
   async function render(host, focusKey, opts) {
     await init();
-    const d = describe(focusKey), n = (opts && opts.page) || d.page;
+    const d = describe(focusKey), n = (opts && opts.page) || d.page;   // focusKey: آية، أو آيات متتالية من الصفحة نفسها (مقطع اليوم)
     const [data] = await Promise.all([pageData(n), fontOf(n)]);
-    const fvk = vk(focusKey);
+    const fvk = new Set([].concat(focusKey).map(vk));
     const root = el('div', { class: 'mpage', style: `font-family:'QCF${n}'` });
     const focus = [];
     // رأس الصفحة كالمصحف: الجزء يساراً واسم السورة يميناً
@@ -58,7 +59,7 @@ const Mushaf = (() => {
       if (data.bism.includes(L)) { root.append(el('div', { class: 'mbis' }, BISM)); continue; }
       const ws = data.lines[L] || [], line = el('div', { class: 'mline' });
       ws.forEach(w => {
-        const f = w[0] === fvk;
+        const f = fvk.has(w[0]);
         const s = el('span', { class: 'mw' + (f ? ' f' : '') + (w[3] ? ' me' : '') }, w[2]);
         if (!w[3]) { const [vs, va] = w[0].split(':'); s.dataset.k = String(vs).padStart(3, '0') + String(va).padStart(3, '0'); s.dataset.i = String(w[1] - 1); }   // للمس: آية الكلمة وترتيبها
         if (f && !w[3]) { focus.push(s); s.addEventListener('click', () => s.classList.toggle('h')); }
