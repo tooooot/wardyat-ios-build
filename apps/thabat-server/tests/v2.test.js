@@ -73,8 +73,9 @@ test('حساب الابن لولد واحد فقط (لا دخول على حسا�
 
 test('تأكيد الأب للتسميع: لا نقاط قبل التأكيد، ونقل الجلسة بين الأولاد', async () => {
   const dad = await G('dad4'); await E.call(dad, 'POST', '/api/v2/family', { name: 'تأكيد' });
-  const a = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ب', age: 12, start: 114, memoType: 'ayat', memoAmount: 1, plan: { mode: 'allowance', amount: 300, restWeekday: -1, extraRestDays: 0 } })).j;
-  const b = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ج', age: 12, start: 114, memoType: 'ayat', memoAmount: 1 })).j;
+  const a = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ب', age: 12, start: 114, plan: { mode: 'allowance', amount: 300, restWeekday: -1, extraRestDays: 0 } })).j;
+  const b = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ج', age: 12, start: 114 })).j;
+  for (const k of [a, b]) await E.call(dad, 'PUT', '/api/v2/kids/' + k.id, { memoType: 'ayat', memoAmount: 1 });   // آية واحدة: الكمية تُضبط بالتعديل كما يفعل التطبيق
   const dev = (await E.signIn('dev4')).session; await E.call(dev, 'POST', '/api/v2/invites/' + a.invite.url.split('/i/')[1] + '/claim');
   const st = (await E.call(dev, 'GET', '/api/v2/kids/' + a.id + '/state')).j;
   const r = await E.call(dev, 'POST', '/api/v2/kids/' + a.id + '/result', { kind: 'new', key: st.next.key, method: 'pending', score: 0, secs: 50, diag: { sr: false, err: '', fails: 0 } });
@@ -86,7 +87,6 @@ test('تأكيد الأب للتسميع: لا نقاط قبل التأكيد، 
   assert.equal((await E.call(dad, 'GET', '/api/v2/kids/' + a.id + '/state')).j.pending.length, 0);
   const bs = (await E.call(dad, 'GET', '/api/v2/kids/' + b.id + '/state')).j; assert.equal(bs.pending.length, 1);
   const cf = await E.call(dad, 'POST', '/api/v2/kids/' + b.id + '/confirm', { sid: bs.pending[0].sid, ok: true }); assert.equal(cf.r.status, 200);
-  if (cf.j.points.pointsToday !== 100) console.log('DIAG68', JSON.stringify({ target: cf.j.target, todayCount: cf.j.todayCount, newToday: cf.j.newToday, habits: cf.j.habits, memoSet: cf.j.memoSet, memoType: cf.j.memoType, pts: cf.j.points, recent: cf.j.recent[6], pending: cf.j.pending, aKey: st.next && st.next.key, bKey: bs.next && bs.next.key, passage: (cf.j.passage || []).map(x => x.key + ':' + x.done), rev: cf.j.reviewsDue }));
   assert.equal(cf.j.points.pointsToday, 100); assert.equal(cf.j.recent[6].pts, 100, 'اليوم الكامل 100 نقطة بعد التأكيد'); assert.equal(Math.round(cf.j.points.points), 100);
 });
 
