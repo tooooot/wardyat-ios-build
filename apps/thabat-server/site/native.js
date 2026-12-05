@@ -118,8 +118,17 @@
     const perm = await LN.requestPermissions(); if (perm.display !== 'granted') return false;
     await LN.cancel({ notifications: [{ id: 1 }] });
     const [h, m] = hhmm.split(':').map(Number);
-    await LN.schedule({ notifications: [{ id: 1, title: 'ثبات', body: 'حان وقت عاداتك اليوم 🌙', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }] });
-    try { localStorage.setItem('ayah_rem', hhmm); } catch (_) {}
+    try { await LN.createChannel({ id: 'daily_quiet', name: 'التذكير اليومي (صامت)', importance: 2, vibration: true, visibility: 1 }); } catch (_) {}   // iOS بلا قنوات، وإشعاره صامت ما لم يُحدَّد صوت
+    await LN.schedule({ notifications: [{ id: 1, channelId: 'daily_quiet', title: 'ثبات', body: 'حان وقت عاداتك اليوم 🌙', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }] });
+    try { localStorage.setItem('ayah_rem', hhmm); localStorage.setItem('ayah_rem_quiet', '1'); } catch (_) {}
     return true;
   };
+  // تذكير ضُبط قبل أن يصير صامتاً: يُعاد جدولته مرة واحدة، وفقط إن كان ما زال مجدولاً
+  (async () => {
+    try {
+      const LN = P.LocalNotifications, t = localStorage.getItem('ayah_rem');
+      if (!LN || !t || localStorage.getItem('ayah_rem_quiet')) return;
+      if (((await LN.getPending()).notifications || []).some(n => n.id === 1)) await window.setDailyReminder(t);
+    } catch (_) {}
+  })();
 })();
