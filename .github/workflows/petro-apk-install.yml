@@ -39,7 +39,7 @@ jobs:
             adb install -r out/app.apk > out/install.txt 2>&1 || true
             cat out/install.txt
             adb shell pm list packages | grep wardyat > out/pkgs.txt || true
-            adb shell monkey -p net.wardyat.petro.test -c android.intent.category.LAUNCHER 1 > out/launch.txt 2>&1 || true
+            PKG=$("$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt" dump badging out/app.apk | sed -n "s/^package: name=.\([a-z.]*\).*/\1/p"); adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > out/launch.txt 2>&1 || true
             sleep 8
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > out/resumed.txt || true
             adb exec-out screencap -p > out/screen.png || true
