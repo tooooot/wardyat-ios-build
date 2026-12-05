@@ -86,6 +86,7 @@ test('تأكيد الأب للتسميع: لا نقاط قبل التأكيد، 
   assert.equal((await E.call(dad, 'GET', '/api/v2/kids/' + a.id + '/state')).j.pending.length, 0);
   const bs = (await E.call(dad, 'GET', '/api/v2/kids/' + b.id + '/state')).j; assert.equal(bs.pending.length, 1);
   const cf = await E.call(dad, 'POST', '/api/v2/kids/' + b.id + '/confirm', { sid: bs.pending[0].sid, ok: true }); assert.equal(cf.r.status, 200);
+  if (cf.j.points.pointsToday !== 100) console.log('DIAG68', JSON.stringify({ target: cf.j.target, todayCount: cf.j.todayCount, newToday: cf.j.newToday, habits: cf.j.habits, memoSet: cf.j.memoSet, memoType: cf.j.memoType, pts: cf.j.points, recent: cf.j.recent[6], pending: cf.j.pending, aKey: st.next && st.next.key, bKey: bs.next && bs.next.key, passage: (cf.j.passage || []).map(x => x.key + ':' + x.done), rev: cf.j.reviewsDue }));
   assert.equal(cf.j.points.pointsToday, 100); assert.equal(cf.j.recent[6].pts, 100, 'اليوم الكامل 100 نقطة بعد التأكيد'); assert.equal(Math.round(cf.j.points.points), 100);
 });
 
@@ -207,12 +208,12 @@ test('سرعة القارئ: افتراضي بالعمر ويُحصر في ال�
   assert.equal((await E.call(dad, 'PUT', '/api/v2/kids/' + a.id, { speed: 3 })).j.speed, 1.25, 'قيمة غير مسموحة تُتجاهل');
 });
 
-test('مستوى الحفظ: الهدف اليومي يتبع المستوى والنقاط عند إتمامه', async () => {
-  const dad = await G('dad14'); await E.call(dad, 'POST', '/api/v2/family', { name: 'مستوى' });
-  const kid = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ل', age: 9 })).j;
-  assert.equal(kid.level, 1); assert.equal(kid.target, 1);
-  const up = (await E.call(dad, 'PUT', '/api/v2/kids/' + kid.id, { level: 2 })).j; assert.equal(up.level, 2); assert.equal(up.target, 2);
-  assert.equal((await E.call(dad, 'PUT', '/api/v2/kids/' + kid.id, { level: 9 })).j.level, 2, 'قيمة غير مسموحة تُتجاهل');
+test('كمية الحفظ هي المتحكم الوحيد بالهدف اليومي (المستوى لا يغيّر العدد)', async () => {
+  const dad = await G('dad14'); await E.call(dad, 'POST', '/api/v2/family', { name: 'كمية' });
+  const kid = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ل', age: 9, start: 114 })).j;
+  assert.equal(kid.target, kid.passage.length, 'الافتراضي سطر واحد');
+  const up = (await E.call(dad, 'PUT', '/api/v2/kids/' + kid.id, { level: 2 })).j; assert.equal(up.target, kid.target, 'المستوى لا يغيّر العدد');
+  const q = (await E.call(dad, 'PUT', '/api/v2/kids/' + kid.id, { memoType: 'ayat', memoAmount: 2 })).j; assert.equal(q.target, 2);
 });
 
 test('اختبار المستوى: ست آيات عشوائية ثم نتيجة تقترح مستوى', async () => {

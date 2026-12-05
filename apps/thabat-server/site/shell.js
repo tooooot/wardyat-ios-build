@@ -474,20 +474,6 @@ function skillsCard(k) {   // مهارات الولد (كلماتي، انطلا
 async function playHabitRec(k, habit, r, slot) {
   try { const x = await fetch(`/api/v2/kids/${k.id}/habit-rec?habit=${habit}&rid=${encodeURIComponent(r.rid)}`, { headers: { 'X-Session': ls.get('ayah_session') || '' } }); if (!x.ok) throw new Error((await x.json().catch(() => ({}))).error || 'لا يوجد تسجيل'); const b = await x.blob(); slot.replaceChildren(el('audio', { controls: true, autoplay: true, src: URL.createObjectURL(b), style: 'width:100%;margin-top:6px' })); } catch (e) { toast(errMsg(e)); }
 }
-const LEVEL_CARDS = [[1, 'مبتدئ', 'آية جديدة يومياً وحتى 3 مراجعات. مناسب للبداية والصغار.'], [2, 'ثابت', 'آيتان يومياً وحتى 5 مراجعات. لمن ثبّت عادته.'], [3, 'نشيط', '3 آيات يومياً وحتى 7 مراجعات.'], [4, 'مجتهد', '4 آيات يومياً وحتى 10 مراجعات. للأقوى حفظاً.']];
-function levelCard(k) {   // مستوى الحفظ: كم آية جديدة ومراجعة كل يوم، مع تقدير زمنه من متوسط ولدك الفعلي
-  const cur = k.level || 1, mins = (n, r) => { const a = k.avgNewSecs, b = k.avgReviewSecs; return a ? Math.max(1, Math.round((a * n + (b || a * .5) * Math.min(r, k.reviewsDue || r)) / 60)) : null; };
-  const list = el('div', { class: 'levels' }, LEVEL_CARDS.map(([v, name, desc]) => { const per = v, rev = [0, 3, 5, 7, 10][v], m = mins(per, rev);
-    return el('button', { class: 'lvl' + (v === cur ? ' on' : ''), onclick: async e => { try { await api('v2/kids/' + k.id, 'PUT', { level: v }); [...list.children].forEach(c => c.classList.remove('on')); e.currentTarget.classList.add('on'); toast('تم ضبط المستوى'); } catch (er) { toast(errMsg(er)); } } },
-      el('b', {}, name), el('span', { class: 'mute' }, desc), m ? el('span', { class: 'chip' }, `≈ ${m} دقيقة يومياً (من متوسط ${k.name})`) : ''); }));
-  const sg = k.suggestion, sgCard = sg && el('div', { class: 'note', style: 'margin-bottom:10px' }, el('b', {}, sg.dir === 'up' ? `اقتراح: ارفع ${k.name} إلى «${LEVEL_CARDS[sg.to - 1][1]}»` : `اقتراح: خفّف على ${k.name} إلى «${LEVEL_CARDS[sg.to - 1][1]}»`), el('div', { class: 'mute' }, sg.why + '. القرار لك.'),
-    el('div', { class: 'row', style: 'margin-top:6px' }, el('button', { class: 'btn sm', onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { level: sg.to }); toast('تم تغيير المستوى'); route(); } catch (er) { toast(errMsg(er)); } } }, 'اعتمد'),
-      el('button', { class: 'btn sm ghost', onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { dismissSuggestion: true }); toast('سنذكّرك بعد أسبوع'); route(); } catch (er) { toast(errMsg(er)); } } }, 'ليس الآن')));
-  const pl = k.placement, sug = pl && LEVEL_CARDS.find(c => c[0] === pl.suggested);
-  const test = el('div', { style: 'margin-top:10px' }, el('button', { class: 'btn sm ghost', onclick: () => { location.href = `/lesson/${k.id}?placement=1`; } }, 'اختبار المستوى (6 آيات «أكمل من هذه الآية»)'),
-    pl ? el('div', { class: 'note', style: 'margin-top:8px' }, `آخر اختبار (${pl.date}): أكمل ${pl.passed} من ${pl.total} — يقترح التطبيق مستوى «${sug ? sug[1] : ''}». هذا يقيس ما يحفظه الآن لا طاقته؛ والقرار لك.`, pl.suggested !== cur ? el('button', { class: 'btn sm', style: 'margin-inline-start:8px', onclick: async () => { try { await api('v2/kids/' + k.id, 'PUT', { level: pl.suggested }); toast('اعتُمد المستوى'); route(); } catch (er) { toast(errMsg(er)); } } }, 'اعتمد المقترح') : '') : '');
-  return el('div', { class: 'card' }, el('h2', {}, 'مستوى الحفظ'), el('p', { class: 'mute' }, 'اختر ما يناسب ولدك الآن؛ يمكنك رفعه أو خفضه في أي وقت. تُحسب نقاط الحفظ كاملة عند إتمام عدد آيات يومه.'), sgCard || '', list, test);
-}
 const AR_N = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const MEMO_OPTS = { ayat: [['آيات', [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30]], 'آية', 'آيات'], lines: [['أسطر', [1, 2, 3, 5, 8, 10, 15, 20, 30, 45]], 'سطر', 'سطراً'], pages: [['صفحات', [0.5, 1, 1.5, 2, 2.5, 3]], 'صفحة', 'صفحة'] };
 function memoCard(k) {   // كمية الحفظ اليومية يحدّدها الأب/المستخدم: آيات أو أسطر أو صفحات؛ يقصّ التطبيق عند نهاية آية
@@ -533,7 +519,6 @@ function kidDetail(id) {
       mine ? '' : el('div', { class: 'card' }, el('h2', {}, 'المكافأة والنقاط'), el('p', { class: 'mute' }, 'كل يوم كامل = 100 نقطة. التطبيق لا يدفع؛ أنت تسلّم المكافأة.'), rw.node, el('button', { class: 'btn', onclick: async () => { try { await rw.save(); } catch (e) { toast(errMsg(e)); } } }, 'حفظ المكافأة')),
       mine ? '' : skillsCard(k),
       memoCard(k),
-      mine ? '' : levelCard(k),
       repeatsCard(k),
       speedCard(k),
       el('div', { class: 'card' }, el('div', { class: 'sw' }, el('div', {}, el('h2', { style: 'margin:0' }, 'تسجيل التسميع'), el('div', { class: 'mute' }, mine ? 'يُسجَّل صوتك أثناء التسميع لتسمع نفسك وتحكم، وتبقى التسجيلات على جوالك 14 يوماً.' : 'يُسجَّل صوت ولدك أثناء التسميع ويبقى على جهازه 14 يوماً. وإن لم يتحقق التطبيق من تسميعه تصلك نسخة مؤقتة لتسمعها (تُحذف بعد قرارك أو بعد 72 ساعة).')),
