@@ -81,9 +81,8 @@ function insights(k){const sg=signals(k),out=[],lv=k.level||0,N=sg.n,pre=N<30?' 
  return out}
 function plan(k){const t=today(),m=state(k);
  const learnedToday=Object.entries(m).filter(([,w])=>w.first===t).map(([en])=>en);
- const recent=Object.entries(m).filter(([,w])=>w.first<t&&w.last!==t).sort((x,y)=>y[1].first<x[1].first?-1:y[1].first>x[1].first?1:0).slice(0,5).map(x=>x[0]);
  const dueAll=Object.entries(m).filter(([,w])=>w.due<=t&&w.last!==t&&w.first<t).sort((x,y)=>x[1].box-y[1].box).map(x=>x[0]);
- const rev=[...new Set([...recent,...dueAll])].slice(0,7).map(en=>({en,mode:'rev',box:m[en].box}));
+ const rev=dueAll.slice(0,7).map(en=>({en,mode:'rev',box:m[en].box}));
  let fresh=[];
  if(dueAll.length<=12){const want=Math.max(0,(k.newPerDay||1)-learnedToday.length);
   {const sk=[];for(let i=0;i<want;i++){const w=pickNew(k,m,sk);if(!w)break;sk.push(w.en);fresh.push({en:w.en,mode:'new',box:0})}}}
