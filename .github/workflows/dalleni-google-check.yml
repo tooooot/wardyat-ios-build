@@ -38,7 +38,7 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
-          target: google_apis_playstore
+          target: google_apis
           script: bash .github/scripts/dalleni_google_android.sh
       - uses: actions/upload-artifact@v4
         if: always()
