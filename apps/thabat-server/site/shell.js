@@ -532,7 +532,7 @@ function kidDetail(id) {
       section(mine, 'الاستماع والتسميع', repeatsCard(k),
       speedCard(k),
       el('div', { class: 'card' }, el('div', { class: 'sw' }, el('div', {}, el('h2', { style: 'margin:0' }, 'تسجيل التسميع'), el('div', { class: 'mute' }, mine ? 'يُسجَّل صوتك أثناء التسميع لتسمع نفسك وتحكم، وتبقى التسجيلات على جوالك 14 يوماً.' : 'يُسجَّل صوت ولدك أثناء التسميع ويبقى على جهازه 14 يوماً. وإن لم يتحقق التطبيق من تسميعه تصلك نسخة مؤقتة لتسمعها (تُحذف بعد قرارك أو بعد 72 ساعة).')),
-        (() => { const t = el('button', { class: 'toggle' + (k.recordVoice !== false ? ' on' : ''), 'aria-label': 'تسجيل التسميع', onclick: async () => { const on = !t.classList.contains('on'); try { await api('v2/kids/' + k.id, 'PUT', { recordVoice: on }); t.classList.toggle('on', on); toast(on ? 'فُعّل التسجيل' : 'أُوقف التسجيل'); } catch (e) { toast(errMsg(e)); } } }); return t; })())),
+        (() => { const t = el('button', { class: 'toggle' + (k.recordVoice !== false ? ' on' : ''), 'aria-label': 'تسجيل التسميع', onclick: async () => { const on = !t.classList.contains('on'); try { await api('v2/kids/' + k.id, 'PUT', { recordVoice: on }); t.classList.toggle('on', on); toast(on ? 'فُعّل التسجيل' : 'أُوقف التسجيل'); } catch (e) { toast(errMsg(e)); } } }); return t; })()))),
       section(mine, 'البيانات والعادات', edit, mine ? '' : el('button', { class: 'btn danger', onclick: async () => { if (await confirmTyped(`حذف ${k.name} وكل سجله نهائياً؟`)) { try { await api('v2/kids/' + k.id, 'DELETE'); go('kids'); } catch (e) { toast(errMsg(e)); } } } }, 'حذف الولد')));
   }, personal() && id === ME.selfKidId ? {} : { back: 'kids' });
 }
