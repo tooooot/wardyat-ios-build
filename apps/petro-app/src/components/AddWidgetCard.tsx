@@ -57,6 +57,29 @@ export function WidgetSheet({ onLater, onDone }: { onLater: () => void; onDone: 
   );
 }
 
+/** زر ظاهر تحت التقويم لمن لم يضف ويدجت (أمر المالك 2026-12-05) */
+export function WidgetButton() {
+  const platform = Capacitor.getPlatform();
+  const [show, setShow] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (platform !== 'android' && platform !== 'ios') return;
+    const check = () => { void widgetStatus().then((w) => setShow(!w.has)); };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [platform]);
+  if (!show) return null;
+  return (
+    <>
+      <button data-testid="get-widget" onClick={() => setOpen(true)} className="mx-auto flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-bold text-primary-foreground">
+        📲 أضف ويدجت ورديتك
+      </button>
+      {open && <WidgetSheet onLater={() => setOpen(false)} onDone={() => setOpen(false)} />}
+    </>
+  );
+}
+
 /** تظهر من الفتحة الثالثة لمن لم يضف ويدجت، و«لاحقاً» مرتين كحد أقصى بينهما أسبوع. */
 export function AddWidgetCard() {
   const platform = Capacitor.getPlatform();

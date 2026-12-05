@@ -5,7 +5,7 @@ import { useWorkLogs } from '@/hooks/useWorkLogs';
 import { usePaySettings } from '@/hooks/usePaySettings';
 import { usePayRules } from '@/hooks/usePayRules';
 import { useScheduleSync } from '@/hooks/useScheduleSync';
-import { AddWidgetCard } from '@/components/AddWidgetCard';
+import { AddWidgetCard, WidgetButton } from '@/components/AddWidgetCard';
 import { syncShiftWidget, onWidgetDay } from '@/utils/shiftWidget';
 import { useReminderSettings } from '@/hooks/useReminderSettings';
 import { syncOvertimeReminders, onReminderOpened } from '@/utils/overtimeReminderNative';
@@ -271,6 +271,8 @@ const Index = () => {
                 onDayClick={handleDayClick}
               />
             </div>
+
+            <WidgetButton />
 
             {!Capacitor.isNativePlatform() && (
             <button
