@@ -25,13 +25,13 @@ import androidx.core.app.NotificationCompat;
 import org.json.JSONObject;
 
 /**
- * يُظهر شاشة المنبّه فوق كل شيء دقيقة واحدة. عند وقت الصلاة: الأذان كاملاً مرة واحدة. في غيره: طرقات هادئة، ثم صوت يشرح الأزرار (لمن لا يقرأ)، ثم الطرقات.
+ * يُظهر شاشة المنبّه فوق كل شيء دقيقة واحدة. الصوت للأذان وحده (كاملاً مرة واحدة)؛ كل ما سواه بلا صوت: شاشة واهتزاز.
  * coach2 صامت: يضيء الشاشة فقط. من لم يرد يبقى له إشعار صامت، بلا إعادة.
  */
 public class AlarmService extends Service {
     private static final String CH = "coach_alarm", MISSED = "coach_missed";
     private final Handler h = new Handler(Looper.getMainLooper());
-    private MediaPlayer player, voice;
+    private MediaPlayer player;
     private String raw;
     private static AlarmService live;
     private boolean quiet;
@@ -103,9 +103,9 @@ public class AlarmService extends Service {
         boolean adhan = "adhan".equals(item.optString("kind")) && !item.optBoolean("snooze");   // التذكير المؤجَّل رنّة لا أذان
         boolean normal = au.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
         if (v != null) v.vibrate(new long[]{0, 800, 600}, 0, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
-        h.postDelayed(() -> { if (v != null) v.cancel(); }, adhan && normal ? 3000 : 20000);
-        if (!normal) return 60000;   // جوالك على الصامت (في المسجد مثلاً): اهتزاز وشاشة فقط
-        if (adhan) try {   // أذان الحرم المكي: 3omar Faruq، ويكيميديا كومنز، CC BY 3.0
+        h.postDelayed(() -> { if (v != null) v.cancel(); }, !adhan || normal ? 3000 : 20000);
+        if (!normal || !adhan) return 60000;   // على الصامت، أو تنبيه غير الأذان: اهتزاز وشاشة فقط
+        try {   // أذان الحرم المكي: 3omar Faruq، ويكيميديا كومنز، CC BY 3.0
             AssetFileDescriptor fd = getAssets().openFd("coach/adhan_haram.ogg");
             player = new MediaPlayer();
             player.setAudioAttributes(alarmAudio());
@@ -114,35 +114,11 @@ public class AlarmService extends Service {
             android.util.Log.i("coach", "adhan " + player.getDuration() + "ms");
             return player.getDuration() + 10000;
         } catch (Exception e) { android.util.Log.e("coach", "adhan", e); player = null; }
-        try {
-            player = new MediaPlayer();
-            player.setAudioAttributes(alarmAudio());
-            AssetFileDescriptor fd = getAssets().openFd("coach/knock.wav");   // طرقات لا موسيقى
-            player.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); fd.close();
-            player.setLooping(true); player.prepare(); player.start();
-        } catch (Exception e) { player = null; }
-        String file = !Alarms.prayed(this, item) ? "ask" : "session";
-        h.postDelayed(() -> speak(file), 7000);
-        h.postDelayed(() -> { if (player != null) try { player.pause(); } catch (Exception ignored) { } }, 30000);   // نصف دقيقة صوت ثم هدوء
         return 60000;
-    }
-
-    private void speak(String file) {
-        if (quiet) return;
-        try {
-            if (player != null) player.pause();
-            AssetFileDescriptor fd = getAssets().openFd("coach/" + file + ".mp3");
-            voice = new MediaPlayer();
-            voice.setAudioAttributes(alarmAudio());
-            voice.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); fd.close();
-            voice.setOnCompletionListener(m -> { if (player != null) try { player.start(); } catch (Exception ignored) { } });
-            voice.prepare(); voice.start();
-        } catch (Exception e) { if (player != null) try { player.start(); } catch (Exception ignored) { } }
     }
 
     private void stopSound() {
         if (player != null) { try { player.stop(); } catch (Exception ignored) { } player.release(); player = null; }
-        if (voice != null) { try { voice.stop(); } catch (Exception ignored) { } voice.release(); voice = null; }
         Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE); if (v != null) v.cancel();
     }
 

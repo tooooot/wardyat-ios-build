@@ -32,7 +32,16 @@ public class AlarmActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(new Bridge(), "A");
-        setContentView(web);
+        // أندرويد يرسم تحت أشرطة النظام: نحجز مساحتها حتى لا تختفي الأزرار
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setBackgroundColor(Color.parseColor("#0F3D33"));
+        box.addView(web);
+        setContentView(box);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(box, (v, in) -> {
+            androidx.core.graphics.Insets s = in.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(s.left, s.top, s.right, s.bottom);
+            return androidx.core.view.WindowInsetsCompat.CONSUMED;
+        });
         load(getIntent());
     }
 
@@ -68,7 +77,7 @@ public class AlarmActivity extends Activity {
                 JSONObject o = new JSONObject(item.toString());
                 o.put("prayed", Alarms.prayed(AlarmActivity.this, item));
                 o.put("left", Alarms.left(AlarmActivity.this, item));
-                o.put("sound", !Alarms.silent(item) && ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).getRingerMode() == AudioManager.RINGER_MODE_NORMAL);
+                o.put("sound", "adhan".equals(item.optString("kind")) && !item.optBoolean("snooze") && ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).getRingerMode() == AudioManager.RINGER_MODE_NORMAL);
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }
