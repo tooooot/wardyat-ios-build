@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;background:radial-gradient(circle at 50% 18%,#1d6b57,#0f3d33 55%,#0a2b24);color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:safe flex-end;gap:14px;padding:120px 22px 34px;text-align:center;overflow-x:hidden;overflow-y:auto}
+.icon{font-size:72px;line-height:1.15;margin-bottom:auto;margin-top:auto}
+h1{font-size:30px;line-height:1.4}
+.sub{font-size:19px;color:#bfe0d4;line-height:1.7}
+.btn{width:100%;max-width:420px;min-height:84px;border:0;border-radius:24px;font:inherit;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 16px;color:#0b2d25}
+.btn b{font-size:36px;font-weight:400}
+.green{background:#43d17f}.yellow{background:#ffd25c}.gray{background:#c9d3d0}
+.go{background:linear-gradient(160deg,#6af0a2,#2fbf6d);min-height:110px;animation:pulse 1.6s ease-in-out infinite;box-shadow:0 0 34px #43d17f88}
+.snooze{background:transparent;color:#cfe8df;border:2px solid #ffffff44;min-height:62px;font-size:19px}
+.snooze b{font-size:26px}
+.stop{background:#e5484d;color:#fff;font-size:21px;min-height:58px;border-radius:18px;flex:none}.stop b{font-size:24px}
+.row{width:100%;max-width:420px;display:flex;gap:10px}.row .btn{flex:1;min-width:0;min-height:76px;font-size:17px;flex-direction:column;gap:2px;line-height:1.4;padding:8px 6px}.row .btn b{font-size:24px}
+.next{background:#2f6f8f;color:#fff}
+body.loud .icon{font-size:52px}body.loud{gap:10px}
+.link{background:none;border:0;color:#8fb9ab;font:inherit;font-size:16px;padding:8px 20px}
+@media (max-height:700px){body{padding:100px 18px 18px}.icon{display:none}h1{font-size:25px}.go{min-height:90px}}
+@keyframes pulse{50%{transform:scale(1.035)}}
+.path{position:relative;width:100%;max-width:340px;height:104px;direction:ltr}
+.path .mosque{position:absolute;left:0;bottom:0;font-size:84px;line-height:1;filter:drop-shadow(0 0 22px #ffd25ccc)}
+.path .man{position:absolute;right:0;bottom:2px;font-size:54px;line-height:1;animation:walk 4.5s ease-in-out forwards}
+@keyframes walk{0%{right:0}100%{right:calc(100% - 150px)}}
+.hadith{font-size:22px;line-height:2;color:#fff3cf;max-width:440px}
+.dua{font-size:20px;line-height:2;max-width:440px}
+.src{font-size:13px;color:#8fb9ab}
+.star{position:fixed;bottom:-30px;font-size:20px;animation:rise linear infinite;opacity:0;pointer-events:none}
+@keyframes rise{10%{opacity:.9}100%{transform:translateY(-105vh);opacity:0}}
+.in{animation:in .7s ease both}@keyframes in{from{opacity:0;transform:translateY(18px)}}
+</style></head><body>
+<script>
+var I = {}; try { I = JSON.parse(window.A.info()); } catch (e) {}
+var N = I.name || 'الصلاة';
+function act(a) { try { window.A.act(a); } catch (e) {} }
+function el(cls, html, tag) { var e = document.createElement(tag || 'div'); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
+function btn(cls, icon, text, fn) { var b = el('btn ' + cls, '<b>' + icon + '</b><span>' + text + '</span>', 'button'); b.onclick = fn; return b; }
+var hushed = false;
+function show(nodes) {
+  // ما دام المنبّه يصوّت: زر إيقاف أحمر أول ما تقع عليه العين
+  if (I.sound && !hushed) {
+    var s = btn('stop', '🔇', 'أوقف الصوت', function () { hushed = true; try { window.A.quiet(); } catch (e) {} s.remove(); });
+    // فوق أزرار الجواب لا في أعلى الشاشة: إشعار المنبّه يغطي الأعلى
+    var at = 0; while (at < nodes.length && !/\b(btn|row|path)\b/.test(nodes[at].className)) at++;
+    nodes.splice(at, 0, s);
+    s.addEventListener('click', function () { document.body.classList.remove('loud'); });
+  }
+  document.body.classList.toggle('loud', !!(I.sound && !hushed));
+  document.body.replaceChildren.apply(document.body, nodes);
+}
+function snooze() { return btn('snooze', '⏰', 'نبّهني بعد 10 دقائق', function () { act('later10'); }); }
+// تأجيل الحصة إلى ما بعد الصلاة التالية (الأذان يبقى يرن)
+function row(a, b) { var r = el('row'); r.appendChild(a); if (b) r.appendChild(b); return r; }
+function next() { return btn('next', '🕌', 'للصلاة القادمة', function () { act('nextprayer'); }); }
+function later(label) { return btn('snooze', '⏰', label || 'بعد 10 دقائق', function () { act('later10'); }); }
+function play(f) { if (!I.sound) return; try { new Audio('' + f + '.mp3').play(); } catch (e) {} }
+
+// عند الأذان
+function adhan() {
+  show([el('icon', '🕌'), el('', 'حان وقت صلاة ' + N, 'h1'), el('sub', 'حيَّ على الصلاة · حيَّ على الفلاح'),
+    btn('go', '🚶', 'سأذهب إلى الصلاة', go), snooze(),
+    el('src', I.sound && !I.snooze ? 'أذان الحرم المكي · 3omar Faruq · CC BY 3.0' : '')]);
+}
+
+// البهجة: يرى نفسه منطلقاً، مع دعوة وبشرى
+var HADITH = [
+  ['«مَنْ غَدَا إِلَى المَسْجِدِ أَوْ رَاحَ، أَعَدَّ اللَّهُ لَهُ فِي الجَنَّةِ نُزُلًا كُلَّمَا غَدَا أَوْ رَاحَ»', 'متفق عليه'],
+  ['«لَمْ يَخْطُ خَطْوَةً إِلَّا رُفِعَتْ لَهُ بِهَا دَرَجَةٌ، وَحُطَّ عَنْهُ بِهَا خَطِيئَةٌ»', 'متفق عليه'],
+  ['«بَشِّرِ المَشَّائِينَ فِي الظُّلَمِ إِلَى المَسَاجِدِ بِالنُّورِ التَّامِّ يَوْمَ القِيَامَةِ»', 'رواه أبو داود والترمذي']
+];
+function go() {
+  hushed = true; act('go');
+  var h = HADITH[{ fajr: 2, dhuhr: 0, asr: 1, maghrib: 0, isha: 2 }[I.prayer] || 0];
+  var path = el('path', '<span class="mosque">🕌</span><span class="man">🚶</span>');
+  show([path, el('in', 'تقبّل الله خُطاك 🤍', 'h1'),
+    el('hadith in', h[0]), el('src', h[1]),
+    el('dua in', 'اللَّهُمَّ اجْعَلْ فِي قَلْبِي نُورًا، وَفِي بَصَرِي نُورًا، وَفِي سَمْعِي نُورًا'),
+    btn('green', '🤲', 'آمين', function () { act('close'); })]);
+  ['✨', '🌟', '✨', '💫', '✨', '🌟', '✨', '💫'].forEach(function (s, i) {
+    var x = el('star', s, 'span'); x.style.left = (6 + i * 12) + '%'; x.style.animationDuration = (4 + i % 4) + 's'; x.style.animationDelay = (i % 5) * .5 + 's'; document.body.appendChild(x);
+  });
+  play('go');
+  setTimeout(function () { act('close'); }, 40000);
+}
+
+// السؤال: ثلاثة أزرار بألوان وصور ثابتة المكان
+function ask() {
+  show([el('icon', '🕌'), el('', 'هل صلّيت ' + N + '؟', 'h1'),
+    btn('green', '🕌', 'في المسجد', function () { prayed('mosque'); }),
+    btn('yellow', '🏠', 'في البيت', function () { prayed('home'); }),
+    btn('gray', '⏳', 'لم أصلِّ بعد', function () { hushed = true; act('notyet'); adhan(); }),
+    (I.left || []).length ? el('sub', 'أو أجّل الحصة:') : el('sub'),
+    row(later(), (I.left || []).length ? next() : null)]);
+}
+function prayed(where) {
+  hushed = true; act(where);
+  show([el('icon', '🤍'), el('in', 'تقبّل الله منك', 'h1'), el('sub', where === 'mosque' ? 'جماعة في بيت الله، ما شاء الله' : 'المرة القادمة في المسجد بإذن الله')]);
+  play('done');
+  setTimeout(function () { if ((I.left || []).length) session(); else act('close'); }, 2600);
+}
+
+function session() {
+  var names = (I.left || []).map(function (t) { return t.name; }).join(' · ');
+  show([el('icon', '📖'), el('', 'حان وقت حصتك', 'h1'), el('sub', 'بقي: ' + names),
+    btn('go', '▶️', 'ابدأ الحصة', function () { act('start'); }), row(later(), next())]);
+}
+
+// قبل الأذان: الحصة فقط (لا نسأل عن صلاة لم يؤذن لها)
+function pre() {
+  var names = (I.left || []).map(function (t) { return t.name; }).join(' · ');
+  show([el('icon', '📖'), el('', 'حصتك قبل أذان ' + N, 'h1'), el('sub', 'بقي: ' + names),
+    btn('go', '▶️', 'ابدأ الحصة', function () { act('start'); }), row(later('بعد هذه الصلاة'), next())]);
+}
+
+if (I.kind === 'adhan') adhan(); else if (I.kind === 'pre') pre(); else if (I.kind === 'nudge') session(); else if (!I.prayed) ask(); else session();
+</script>
+</body></html>
