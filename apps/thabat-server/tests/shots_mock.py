@@ -53,7 +53,7 @@ try:
                 if scroll: pg.evaluate('()=>{' + H + scroll + '}')
                 snap(pg, pid + '-a', full); pg.evaluate('()=>{' + H + js + '}')
                 if scroll: pg.evaluate('()=>{' + H + scroll + '}')
-                snap(pg, pid + '-b', full); ctx.close()
+                snap(pg, pid + '-b', full and pid != 'p10'); ctx.close()
             except Exception as e: print('ERR', pid, str(e).splitlines()[0][:200], flush=True)
         def alarm(pid, info, js, go_=False):
             try:
@@ -77,11 +77,11 @@ try:
         alarm('p08', {'kind': 'pre', 'sound': False}, ONE + "document.body.style.justifyContent='center';const i=document.querySelector('.icon');i.style.margin='0';i.style.fontSize='96px'")
         alarm('p09', {'kind': 'adhan'}, SAFE + "document.querySelectorAll('.star').forEach(e=>e.remove())", True)
         app('p10', G, 'kid/' + kid['id'], "const keep=['التسجيلات','الدعوة'];const cs=[...document.querySelectorAll('.screen .card')];cs.forEach(c=>{const t=(c.querySelector('h2')||{}).textContent||'';if(!keep.some(k=>t.includes(k)))c.style.display='none'});document.querySelectorAll('.btn.danger').forEach(b=>b.style.display='none');const n=document.createElement('div');n.className='card';n.innerHTML=['المكافأة والنقاط','كمية الحفظ','الاستماع والتسميع','البيانات والعادات'].map(t=>'<button class=\"btn ghost\" style=\"display:flex;justify-content:space-between\"><span>'+t+'</span><span>‹</span></button>').join('');cs[cs.length-1].after(n)", full=True)
-        app('p11', G, 'home', "const c=card('ابدأ في 5');c.innerHTML='<button class=\"btn ghost\">أكمل البداية: بقيت خطوة واحدة (4 من 5)</button>';document.querySelectorAll('.card.tap').forEach(k=>{k.style.border='0';k.style.boxShadow='0 2px 12px #10281f14'})")
+        app('p11', G, 'home', "const c=card('ابدأ في 5');c.innerHTML='<button class=\"btn ghost\">أكمل البداية: بقيت خطوة واحدة (4 من 5)</button>';document.querySelectorAll('.kidhome').forEach(k=>k.style.borderInlineStart='0')")
         app('p12', G, 'plan', "const n=document.querySelector('.note');if(n){n.innerHTML='المواقيت الآن على جدة.<button class=\"btn sm\" style=\"margin-top:8px\">اسمح بالموقع</button>';n.parentElement.appendChild(n)}const s=document.querySelector('summary');if(s){s.className='btn ghost';s.style.display='block';s.style.textAlign='center'}", True)
         app('p13', G, 'progress', "document.querySelectorAll('.week').forEach(w=>w.replaceWith(Object.assign(document.createElement('p'),{className:'mute',textContent:'يظهر رسم الأسبوع بعد أول إنجاز.'})));[...document.querySelectorAll('.card *')].filter(e=>e.children.length<3&&e.textContent.includes('نقاط الدورة')).forEach(e=>{const r=e.closest('.row')||e;if(r.nextElementSibling)r.nextElementSibling.remove();r.remove()})")
         app('p14', G, 'myplan', "const c=card('كمية الحفظ');const seg=c.querySelectorAll('.seg')[1];seg.innerHTML='<button style=\"flex:1;font-size:26px\">−</button><button class=\"on\" style=\"flex:2;font-size:20px\">1 سطر</button><button style=\"flex:1;font-size:26px\">+</button>'", True, scroll="card('كمية الحفظ').scrollIntoView();scrollBy(0,-40)")
-        app('p15', S, 'me', "const t=[...document.querySelectorAll('.tab')].find(b=>b.textContent.includes('البروفايل'));if(t)t.lastChild.textContent='حسابي';const s=document.querySelector('.screen');const n=document.createElement('div');n.className='card';n.innerHTML='<button class=\"btn ghost\">سياسة الخصوصية</button><button class=\"btn ghost\">تسجيل الخروج</button>';s.append(n);[...s.querySelectorAll('.btn')].filter(b=>b.textContent.trim()==='الإعدادات').forEach(b=>b.remove())")
+        app('p15', S, 'me', "const t=[...document.querySelectorAll('.tab')].find(b=>b.textContent.includes('البروفايل'));if(t)t.lastChild.textContent='حسابي';const s=document.querySelector('.screen');const n=document.createElement('div');n.className='card';n.innerHTML='<button class=\"btn ghost\">سياسة الخصوصية</button><button class=\"btn ghost\">تسجيل الخروج</button><button class=\"btn danger\">حذف حسابي</button>';s.append(n);[...s.querySelectorAll('.btn')].filter(b=>b.textContent.trim()==='الإعدادات').forEach(b=>b.remove())")
         app('p16', G, 'settings', "const st=document.createElement('style');st.textContent='.mute,.mute *{color:#3d4f47!important;font-size:1.04em}';document.head.append(st)")
         br.close()
 finally:
