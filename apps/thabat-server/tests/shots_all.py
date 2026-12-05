@@ -72,7 +72,7 @@ try:
                 ctx = br.new_context(viewport=vp, locale='ar-SA', is_mobile=True, has_touch=True)
                 ctx.add_init_script(BARS + 'window.A={info:()=>' + json.dumps(json.dumps(info, ensure_ascii=False)) + ',act:()=>{},quiet:()=>{}};')
                 pg = ctx.new_page(); pg.goto('file://' + ALARM); pg.wait_for_timeout(600)
-                if kind == 'go': pg.click('.btn.go'); pg.wait_for_timeout(1500)
+                if kind == 'go': pg.evaluate("document.querySelector('.btn.go').click()"); pg.wait_for_timeout(1500)
                 shot(pg, tag + '-alarm-' + kind); ctx.close()
         br.close()
 finally:
