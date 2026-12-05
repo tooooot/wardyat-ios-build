@@ -25,7 +25,8 @@ const VisitTracker = () => {
 };
 
 // الويب لم يعد تطبيقاً: صفحة تدعو لتحميله من المتجرين فقط
-const App = () => isNativeApp() ? (
+// VITE_WEB_APP=1: التطبيق كاملاً على الويب (مطلب المالك 2026-12-05)
+const App = () => isNativeApp() || import.meta.env.VITE_WEB_APP === "1" ? (
   <QueryClientProvider client={queryClient}>
     <AuthProviderRoot>
     <VisitTracker />
