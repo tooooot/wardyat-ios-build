@@ -22,7 +22,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** شاشة تنبيه كاملة بصوت واهتزاز فوق قفل الشاشة، تُغلق تلقائياً بعد 45 ثانية. */
+/** شاشة تنبيه كاملة فوق قفل الشاشة، تُغلق تلقائياً بعد 45 ثانية. بصوت واهتزاز للطلبات العاجلة، أو صامتة (silent=true) لمتابعة التسجيل. */
 public class AlertActivity extends Activity {
   private Ringtone tone;
   private Vibrator vib;
@@ -59,7 +59,8 @@ public class AlertActivity extends Activity {
     body.setPadding(0, 32, 0, 96);
     root.addView(body);
 
-    Button open = btn("فتح الطلب", "#1E8E3E", Color.WHITE);
+    boolean silent = src.getBooleanExtra("silent", false);
+    Button open = btn(silent ? "أكمل التسجيل" : "فتح الطلب", "#1E8E3E", Color.WHITE);
     open.setOnClickListener(v -> {
       Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
       if (src.getStringExtra("id") != null) i.putExtra("id", src.getStringExtra("id"));
@@ -74,15 +75,17 @@ public class AlertActivity extends Activity {
     root.addView(skip, lp);
     setContentView(root);
 
-    try {
-      tone = RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
-      if (tone != null) { if (Build.VERSION.SDK_INT >= 28) tone.setLooping(true); tone.play(); }
-    } catch (Exception ignored) {}
-    try {
-      vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-      long[] pat = {0, 700, 500};
-      if (vib != null) { if (Build.VERSION.SDK_INT >= 26) vib.vibrate(VibrationEffect.createWaveform(pat, 0)); else vib.vibrate(pat, 0); }
-    } catch (Exception ignored) {}
+    if (!silent) {
+      try {
+        tone = RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
+        if (tone != null) { if (Build.VERSION.SDK_INT >= 28) tone.setLooping(true); tone.play(); }
+      } catch (Exception ignored) {}
+      try {
+        vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        long[] pat = {0, 700, 500};
+        if (vib != null) { if (Build.VERSION.SDK_INT >= 26) vib.vibrate(VibrationEffect.createWaveform(pat, 0)); else vib.vibrate(pat, 0); }
+      } catch (Exception ignored) {}
+    }
     h.postDelayed(this::finish, 45000);
   }
 
@@ -105,7 +108,7 @@ public class AlertActivity extends Activity {
     try { if (tone != null) tone.stop(); } catch (Exception ignored) {}
     try { if (vib != null) vib.cancel(); } catch (Exception ignored) {}
     NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-    nm.cancel(7001);
+    nm.cancel(getIntent().getBooleanExtra("silent", false) ? 7002 : 7001);
     super.onDestroy();
   }
 }
