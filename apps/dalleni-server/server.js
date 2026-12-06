@@ -2811,6 +2811,15 @@ if (require.main === module) {
   setInterval(() => engine.promote().then((list) => list.forEach((r) => { pushRequest(r); notifyWorkers(r); })).catch((e) => logErr(e)), 15000);   // فنيّ ظهر بعد الطلب: يصله الطلب
   setInterval(() => messenger.tick().catch((e) => console.error('messenger', e)), 5000);
   setInterval(() => { try { rtSweep(); } catch (e) { logErr(e); } }, 3000);
+  // تذكير صامت بملء الشاشة لمن دخل برابط دعوة (مشرف/محل/فني) ولم يُذكَّر قبل، مرة واحدة فقط لكل دعوة (2026-12-05، قرار المالك)
+  setInterval(() => {
+    try {
+      for (const inv of network.dueNudges()) {
+        ping(inv.userId, { title: 'معلم', body: network.NUDGE_TEXT[inv.type], data: { type: 'journey' }, tag: 'journey-' + inv.id, fullScreen: true, silent: true });
+        network.markNudged(inv.id); audit('journeyNudge', { name: inv.name, type: inv.type });
+      }
+    } catch (e) { logErr(e); }
+  }, 3600e3);
   const bye = () => { store.flushNow(); process.exit(0); };
   process.on('SIGTERM', bye); process.on('SIGINT', bye);
 }

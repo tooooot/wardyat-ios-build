@@ -69,7 +69,8 @@ function apnsPayload(message) {
   const data = Object.fromEntries(Object.entries(message.data || {}).map(([k, v]) => [k, String(v)]));
   // badgeOnly: تحديث رقم الأيقونة بصمت (لا نص ولا صوت)؛ badge: الرقم يرافق الإشعار العادي
   if (message.badgeOnly) return JSON.stringify({ aps: { badge: Number(message.badge) || 0 }, ...data });
-  return JSON.stringify({ aps: { alert: { title: message.title, body: message.body }, sound: 'default', ...(message.badge != null ? { badge: Number(message.badge) || 0 } : {}), ...(message.tag ? { 'thread-id': String(message.tag) } : {}) }, ...data });
+  // silent: بلا صوت (لا يوجد مكافئ آيفوني لملء الشاشة بلا تدخل المستخدم؛ هذا أقرب بديل مسموح من آبل)
+  return JSON.stringify({ aps: { alert: { title: message.title, body: message.body }, ...(message.silent ? {} : { sound: 'default' }), ...(message.badge != null ? { badge: Number(message.badge) || 0 } : {}), ...(message.tag ? { 'thread-id': String(message.tag) } : {}) }, ...data });
 }
 async function sendApns(user, dev, message) {
   const c = apnsCfg();
@@ -106,11 +107,11 @@ async function send(user, message) {
   if (!a) { stats.skipped++; log({ to: user.id, title: message.title, skipped: 'FCM غير مفعّل' }); return n; }
   let at; try { at = await accessToken(a); } catch (e) { stats.failed++; log({ to: user.id, title: message.title, error: e.message }); return n; }
   for (const dev of droid) {
-    // fullScreen: رسالة data فقط (لا notification) ليعالجها التطبيق بنفسه ويعرضها بشاشة كاملة كالمكالمة
-    const dataObj = Object.fromEntries(Object.entries({ ...(message.data || {}), ...(message.fullScreen ? { title: message.title, body: message.body, fs: '1' } : {}) }).map(([k, v]) => [k, String(v)]));
+    // fullScreen: رسالة data فقط (لا notification) ليعالجها التطبيق بنفسه ويعرضها بشاشة كاملة كالمكالمة. silent: بلا صوت ولا اهتزاز (fs=2، قناة alert_silent)
+    const dataObj = Object.fromEntries(Object.entries({ ...(message.data || {}), ...(message.fullScreen ? { title: message.title, body: message.body, fs: message.silent ? '2' : '1' } : {}) }).map(([k, v]) => [k, String(v)]));
     const body = { message: { token: dev.token, ...(message.fullScreen ? {} : { notification: { title: message.title, body: message.body } }),
       data: dataObj,
-      android: { priority: message.urgent ? 'HIGH' : 'NORMAL', ttl: message.urgent ? '600s' : '3600s', notification: { channel_id: message.urgent ? 'urgent' : 'default', tag: message.tag || undefined, sound: 'default', ...(message.badge != null ? { notification_count: Number(message.badge) || 0 } : {}) } },
+      android: { priority: message.urgent ? 'HIGH' : 'NORMAL', ttl: message.urgent ? '600s' : '3600s', notification: { channel_id: message.silent ? 'alert_silent' : message.urgent ? 'urgent' : 'default', tag: message.tag || undefined, ...(message.silent ? {} : { sound: 'default' }), ...(message.badge != null ? { notification_count: Number(message.badge) || 0 } : {}) } },
       apns: { headers: { 'apns-priority': message.urgent ? '10' : '5' }, payload: { aps: { sound: 'default', ...(message.badge != null ? { badge: Number(message.badge) || 0 } : {}) } } } } };
     try {
       const r = await http(`https://fcm.googleapis.com/v1/projects/${a.project_id}/messages:send`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${at}` }, body: JSON.stringify(body) });

@@ -72,9 +72,14 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const slow = Object.entries(store.data().staff || {}).filter(([, x]) => x.role === 'area' && !x.test && Date.now() - (x.at || 0) > 864e5)
       .map(([h, x]) => ({ name: x.name, j: journey.supervisor(h.slice(0, 10)) })).filter((x) => !x.j.done);
     card('sup_shops', 'storefront', 'مشرفون لم يضيفوا محلاتهم', slow.length, 'follow', 'info', slow.map((x) => `${x.name} · ${x.j.sent} من ${x.j.goal}`));
-    // أحياء فيها محلات مرتبطة ولا مشرف لها
-    const bare = require('./areas').bareDistricts();
-    card('nosup', 'how_to_reg', 'أحياء فيها محلات بلا مشرف', bare.length, 'areas', 'info', bare.map((x) => x.name));
+    // أحياء فيها محلات مرتبطة ولا مشرف لها: المنطقة المقترحة التالية، بأفضل مرشّح لها فعلياً (طلب المالك 2026-12-05: بطاقة بارزة لا مدفونة)
+    const areasLib = require('./areas');
+    const bare = areasLib.bareDistricts();
+    if (bare.length) {
+      const top = areasLib.candidates(bare[0].id, { type: 'owner' }).items[0];
+      const topLine = top ? `${bare[0].name}: ${top.name}${top.rating ? ' ★' + top.rating : ''}` : `${bare[0].name}: لا مرشح محفوظ بعد`;
+      card('nosup', 'how_to_reg', 'المنطقة المقترحة التالية', bare.length, 'areas', 'info', [topLine, ...bare.slice(1).map((x) => x.name)]);
+    }
     const al = alerts.compute({ ignoreSnooze: true });
     const pay = (finance.report().pendingPayments || []);
     card('payments', 'payments', 'حوالات تنتظر تأكيدك', pay.length, 'finance', 'critical', pay.map((p) => `${p.amount || ''} ريال`));

@@ -393,4 +393,12 @@ function followUp(id, by, { reason, nextDays, how }) {
   f.log = f.log.slice(-30); store.save(); return { ok: true };
 }
 
-module.exports = { setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts };
+// تذكير صامت بملء الشاشة لمن دخل برابط دعوة (مشرف/محل/فني) ولم نذكّره قبل: مرة واحدة فقط لكل دعوة، بعد مدة كافية من أول دخول
+const NUDGE_AFTER = 20 * 3600 * 1000;
+const NUDGE_TEXT = { supervisor: 'أكمل تسجيلك: أضف محلات حيّك', shop: 'أكمل تسجيلك: أضف أول فني', worker: 'أكمل تسجيلك: أضف صورك وهويتك' };
+function dueNudges(at = now()) {
+  return Object.values(invites()).filter((x) => NUDGE_TEXT[x.type] && x.userId && x.boundAt && !x.nudgedAt && at - x.boundAt > NUDGE_AFTER);
+}
+function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
+
+module.exports = { setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
