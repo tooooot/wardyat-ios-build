@@ -1,0 +1,29 @@
+name: معلم → بناء تشخيصي بخريطة مصدر (لفكّ أخطاء JS المضغوطة)
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/dalleni-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release --no-wasm-dry-run --source-maps
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dalleni-web-sourcemap
+          path: |
+            apps/dalleni-web/build/web/main.dart.js
+            apps/dalleni-web/build/web/main.dart.js.map
+          retention-days: 1
+          if-no-files-found: error
