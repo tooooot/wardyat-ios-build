@@ -472,7 +472,7 @@ void main() {
     expect(server.where('POST', '/api/partner/p1/workers/w1/edit').single.$3, {'name': 'نادر علي', 'phone': '0555020202', 'craft': 'plumbing'});
   });
 
-  testWidgets('تسجيل المحل: خطوتان، والمسؤول بطاقة من الحساب', (t) async {
+  testWidgets('تسجيل المحل: ثلاث خطوات قصيرة، والمسؤول بطاقة من الحساب', (t) async {
     await setupApp(t, user: me(), location: const LatLng(21.54, 39.17));
     session.user = {...me()['user'] as Map<String, dynamic>};
     server.json('POST', '/api/shop-signup', {'ok': true});
@@ -481,10 +481,13 @@ void main() {
     expect(find.byKey(const Key('sg_change')), findsOneWidget);
     expect(find.byKey(const Key('sg_phone')), findsNothing);
     await t.enterText(find.byKey(const Key('sg_name')), 'محل النور');
-    await t.ensureVisible(find.byKey(const Key('craft_ac')));
-    await t.tap(find.byKey(const Key('craft_ac')));
     await t.ensureVisible(find.byKey(const Key('sg_next1')));
     await t.tap(find.byKey(const Key('sg_next1')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('craft_ac')));
+    await t.tap(find.byKey(const Key('craft_ac')));
+    await t.ensureVisible(find.byKey(const Key('sg_next2')));
+    await t.tap(find.byKey(const Key('sg_next2')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('use_my_location')));
     await t.pump();

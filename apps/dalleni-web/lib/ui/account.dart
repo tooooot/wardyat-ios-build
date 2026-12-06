@@ -66,34 +66,49 @@ class AccountScreen extends StatelessWidget {
           OutlinedButton.icon(key: const Key('edit_worker'), onPressed: onEditWorker, icon: const Icon(Icons.edit_outlined), label: const Text('تعديل ملفي كفني')),
         ],
         const SizedBox(height: 24),
-        if (session.net?['shop'] != null || session.net?['est'] != null)
-          Card(child: ListTile(
-            key: const Key('open_partner'),
-            leading: const Icon(Icons.storefront),
-            title: Text('${session.net?['shop']?['name'] ?? session.net?['est']?['name']}'),
-            subtitle: const Text('صفحة محلك'),
-            onTap: () { Navigator.of(context).popUntil((r) => r.isFirst); session.openPartner(); },
-          ))
-        else
-          Card(child: ListTile(
-            key: const Key('register_shop'),
-            leading: const Icon(Icons.add_business),
-            title: const Text('عندي محل: أسجّله'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopSignupScreen())),
-          )),
-        if (!session.isStaff) Card(child: ListTile(key: const Key('claim_invite'), leading: const Icon(Icons.mark_email_unread_outlined), title: const Text('جاءتني دعوة من معلم'), subtitle: const Text('اربط دعوتك برقم جوالك'), onTap: () => showInviteClaim(context))),
-        const Text('التبديل إلى', style: TextStyle(fontWeight: FontWeight.w700)),
+        const Text('أنا في معلم…', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         const SizedBox(height: 8),
-        SegmentedButton<String>(
-          key: const Key('role_switch'),
-          segments: [
-            const ButtonSegment(value: 'customer', label: Text('عميل'), icon: Icon(Icons.home_outlined)),
-            const ButtonSegment(value: 'worker', label: Text('فني'), icon: Icon(Icons.build_outlined)),
-            if (session.isStaff) const ButtonSegment(value: 'staff', label: Text('الإدارة'), icon: Icon(Icons.admin_panel_settings_outlined)),
-          ],
-          selected: {role},
-          onSelectionChanged: (s) => s.first == role ? null : pick(s.first),
-        ),
+        // ثلاثة أدوار متساوية في صف واحد: عميل، فني، صاحب محل (والإدارة رابعاً لمن له صلاحيتها)
+        Row(key: const Key('role_switch'), children: [
+          for (final t in [
+            ('customer', 'عميل', Icons.home_outlined),
+            ('worker', 'فني', Icons.build_outlined),
+            ('shop', session.net?['shop'] != null || session.net?['est'] != null ? 'محلي' : 'صاحب محل', Icons.storefront_outlined),
+            if (session.isStaff) ('staff', 'الإدارة', Icons.admin_panel_settings_outlined),
+          ])
+            Expanded(child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: InkWell(
+                key: Key('role_tile_${t.$1}'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  if (t.$1 == 'shop') {
+                    if (session.net?['shop'] != null || session.net?['est'] != null) {
+                      Navigator.of(context).popUntil((r) => r.isFirst);
+                      session.openPartner();
+                    } else {
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopSignupScreen()));
+                    }
+                  } else if (t.$1 != role) {
+                    pick(t.$1);
+                  }
+                },
+                child: Container(
+                  height: 78,
+                  decoration: BoxDecoration(
+                    color: t.$1 == role ? cs.primaryContainer : cs.surfaceContainerHighest,
+                    border: Border.all(color: t.$1 == role ? cs.primary : cs.outlineVariant, width: t.$1 == role ? 2 : 1),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(t.$3, size: 26, color: t.$1 == role ? cs.primary : cs.onSurfaceVariant),
+                    const SizedBox(height: 4),
+                    Text(t.$2, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: t.$1 == role ? cs.primary : cs.onSurface)),
+                  ]),
+                ),
+              ),
+            )),
+        ]),
         if (extra != null) ...[const SizedBox(height: 20), extra!],
         const Divider(height: 40),
         OutlinedButton.icon(
@@ -107,6 +122,7 @@ class AccountScreen extends StatelessWidget {
           label: const Text('تسجيل الخروج'),
         ),
         const SizedBox(height: 8),
+        if (!session.isStaff) TextButton(key: const Key('claim_invite'), onPressed: () => showInviteClaim(context), child: const Text('ما انربط حسابي بالدعوة؟')),
         TextButton(key: const Key('delete_account'), style: TextButton.styleFrom(foregroundColor: Colors.black54, minimumSize: const Size(120, 48)), onPressed: () => _delete(context), child: const Text('حذف حسابي')),
       ]),
     );

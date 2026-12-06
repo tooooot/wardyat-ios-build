@@ -768,4 +768,10 @@ const Map<String, String> kFil = {
   'أضف ملاحظة أو قيّم المحل أولاً': 'Magdagdag muna ng tala o i-rate ang tindahan',
   'أضف ملاحظة أولاً': 'Magdagdag muna ng tala',
   'ملاحظة (اختياري)': 'Tala (opsyonal)',
+  'أنا في معلم…': 'Ako sa Moallem bilang…',
+  'صاحب محل': 'May-ari ng shop',
+  'محلي': 'Aking shop',
+  'ما انربط حسابي بالدعوة؟': 'Hindi nakakonekta ang account ko sa imbitasyon?',
+  'نحدد موقعك…': 'Hinahanap ang lokasyon mo…',
+  'لم ننتهِ بعد، قد يتأخر أول مرة. لا تنتظر: المس الخريطة على موقع محلك مباشرة.': 'Hindi pa tapos, maaaring mabagal sa unang beses. Huwag maghintay: i-tap ang mapa sa lokasyon ng shop mo.',
 };

@@ -51,10 +51,16 @@ class PickMap extends StatefulWidget {
 class _PickMapState extends State<PickMap> {
   final ctl = MapController();
   bool ready = false;
+  bool locating = false, slow = false;
 
   Future<void> locate() async {
+    if (locating) return;
+    setState(() { locating = true; slow = false; });
+    final t = Future.delayed(const Duration(seconds: 6), () { if (mounted && locating) setState(() => slow = true); });
     final p = await currentLocation();
+    t.ignore();
     if (!mounted) return;
+    setState(() { locating = false; slow = false; });
     if (p == null) return toast(context, 'لا نستطيع تحديد موقعك. اسمح بالموقع أو اضغط على الخريطة');
     widget.onPick(p);
     if (ready) ctl.move(p, 15);
@@ -80,11 +86,22 @@ class _PickMapState extends State<PickMap> {
               child: FilledButton.icon(
                 key: const Key('use_my_location'),
                 style: FilledButton.styleFrom(minimumSize: const Size(110, 46), backgroundColor: Colors.white, foregroundColor: navy, elevation: 3),
-                onPressed: locate,
-                icon: const Icon(Icons.my_location),
-                label: const Text('موقعي'),
+                onPressed: locating ? null : locate,
+                icon: locating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Icon(Icons.my_location),
+                label: Text(locating ? 'نحدد موقعك…' : 'موقعي'),
               ),
             ),
+            if (slow)
+              PositionedDirectional(
+                top: 10,
+                start: 10,
+                end: 10,
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF4DC), borderRadius: BorderRadius.circular(12)),
+                  child: const Text('لم ننتهِ بعد، قد يتأخر أول مرة. لا تنتظر: المس الخريطة على موقع محلك مباشرة.', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                ),
+              ),
           ]),
         ),
       );
@@ -250,8 +267,12 @@ class _ShopSignupState extends State<ShopSignupScreen> {
 
   void _next() {
     if (name.text.trim().isEmpty || contact.text.trim().isEmpty || phone.text.trim().length < 9) return toast(context, 'أكمل اسم المحل والمسؤول وجواله');
-    if (crafts.isEmpty) return toast(context, 'اختر ما تصلّحون');
     setState(() => step = 2);
+  }
+
+  void _next2() {
+    if (crafts.isEmpty) return toast(context, 'اختر ما تصلّحون');
+    setState(() => step = 3);
   }
 
   @override
@@ -264,12 +285,10 @@ class _ShopSignupState extends State<ShopSignupScreen> {
             const Center(child: _Q('وصل طلبك', 'يصلك إشعار حين نعتمده')),
             GuideButton('حسناً', onPressed: () => Navigator.pop(context)),
           ] else ...[
-            Steps(step, 2),
+            Steps(step, 3),
             if (step == 1) ...[
               const _Q('محلك'),
               TextField(key: const Key('sg_name'), controller: name, decoration: InputDecoration(labelText: tr('اسم المحل'))),
-              const _Q('ماذا تصلّحون؟'),
-              CraftGrid(selected: crafts, onTap: (id) => setState(() => crafts.contains(id) ? crafts.remove(id) : crafts.add(id))),
               const SizedBox(height: 14),
               const Text('المسؤول', style: TextStyle(fontWeight: FontWeight.w800)),
               if (editContact) ...[
@@ -281,6 +300,12 @@ class _ShopSignupState extends State<ShopSignupScreen> {
               GuideButton('التالي', key: const Key('sg_next1'), onPressed: _next),
             ],
             if (step == 2) ...[
+              const _Q('ماذا تصلّحون؟'),
+              CraftGrid(selected: crafts, onTap: (id) => setState(() => crafts.contains(id) ? crafts.remove(id) : crafts.add(id))),
+              const SizedBox(height: 16),
+              GuideButton('التالي', key: const Key('sg_next2'), onPressed: _next2),
+            ],
+            if (step == 3) ...[
               const _Q('أين المحل؟', 'اضغط «موقعي» أو المس الخريطة'),
               PickMap(value: at, onPick: (p) => setState(() => at = p)),
               const SizedBox(height: 12),

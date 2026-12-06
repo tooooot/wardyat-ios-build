@@ -1684,7 +1684,7 @@ async function admin(req, res, url, body) {
     const aliasOf = (u) => { if (u.ownerAlias) return { alias: u.ownerAlias, src: 'owner' }; const iv = Object.values(network.invites()).find((x) => x.userId === u.id && x.boundAt && x.name); return iv ? { alias: iv.name, src: 'invite' } : null; };
     const items = Object.values(d.users).filter((u) => !u.test).map((u) => {
       const al = aliasOf(u); const ivp = Object.values(network.invites()).find((x) => x.userId === u.id && x.boundAt); const pf = ivp ? network.proof(ivp) : null; const em = u.emailVerified ? String(u.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null; const j = jc.find((c) => c.phone === u.phone);
-      return { id: u.id, name: al ? `${al.alias} ✔${pf && pf.code === 'diff' ? ' ⚠' : ''} · ${u.name || ''}`.trim() : (u.name || ''), alias: al ? al.alias : null, aliasSrc: al ? al.src : null, proof: pf ? pf.text : null, proofCode: pf ? pf.code : null, phone: u.phone || null, appRole: u.role || 'customer', email: em || null, canPromote: !!em && !who, staffRole: who ? ROLE_AR[who.role] : null, createdAt: u.createdAt || 0, supervisor: supOf(u), journey: j ? { role: j.role, roleName: journeys.ROLE_NAMES[j.role], step: j.step } : null };
+      return { id: u.id, name: al ? `${al.alias} ✔${pf && pf.code === 'diff' ? ' ⚠' : ''} · ${u.name || ''}`.trim() : (u.name || ''), alias: al ? al.alias : null, aliasSrc: al ? al.src : null, proof: pf ? pf.text : null, proofCode: pf ? pf.code : null, aliasOnly: u.ownerAlias || null, rawName: u.name || '', via: ivp ? `دعوة ${({ supervisor: 'مشرف', shop: 'محل', worker: 'فني', est: 'مؤسسة' })[ivp.type] || ivp.type} باسم «${ivp.name}»` : null, phone: u.phone || null, appRole: u.role || 'customer', email: em || null, canPromote: !!em && !who, staffRole: who ? ROLE_AR[who.role] : null, createdAt: u.createdAt || 0, supervisor: supOf(u), journey: j ? { role: j.role, roleName: journeys.ROLE_NAMES[j.role], step: j.step } : null };
     }).sort((a, b) => b.createdAt - a.createdAt);
     return send(res, 200, { items, roles: STAFF_ROLES.filter((r) => r !== 'area').map((r) => ({ role: r, name: ROLE_AR[r] })) });
   }
@@ -1698,6 +1698,13 @@ async function admin(req, res, url, body) {
     const bl = account.blockers(u); if (bl.length) return fail(res, 409, bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه').replace(/أنهِ[^.]*|سدّدها أولاً/g, '').trim());
     const uid0 = u.id; account.remove(u); network.release((x) => x.userId === uid0); audit('userDeleted', { by: req.admin.name }); store.save();
     return send(res, 200, { ok: true });
+  }
+  mm = p.match(/^\/users\/([^/]+)\/alias$/);   // اسمه عند المالك: يقين لأن المالك هو من ربطه
+  if (mm && m === 'POST') {
+    if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
+    const u = d.users[mm[1]]; if (!u) return fail(res, 404, 'الحساب غير موجود');
+    const al = String(body.alias || '').trim().slice(0, 40); if (al) u.ownerAlias = al; else delete u.ownerAlias;
+    audit('userAlias', { by: req.admin.name, user: u.id }); store.save(); return send(res, 200, { ok: true, alias: al || null });
   }
   // ترقية مسجَّل إلى مشرف حيّ لحرفة: يُنشأ له «محل» يدوي بجواله في الحي ثم يُعتمد بخطوة واحدة (شريك + خانة + لوحة)
   mm = p.match(/^\/users\/([^/]+)\/supervisor$/);

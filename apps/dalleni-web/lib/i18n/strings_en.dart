@@ -768,4 +768,10 @@ const Map<String, String> kEn = {
   'أضف ملاحظة أو قيّم المحل أولاً': 'Add a note or rate the shop first',
   'أضف ملاحظة أولاً': 'Add a note first',
   'ملاحظة (اختياري)': 'Note (optional)',
+  'أنا في معلم…': 'I am in Moallem as…',
+  'صاحب محل': 'Shop owner',
+  'محلي': 'My shop',
+  'ما انربط حسابي بالدعوة؟': 'My account didn\'t link to the invite?',
+  'نحدد موقعك…': 'Locating you…',
+  'لم ننتهِ بعد، قد يتأخر أول مرة. لا تنتظر: المس الخريطة على موقع محلك مباشرة.': 'Still working, the first time can be slow. Don\'t wait: tap the map on your shop\'s location.',
 };

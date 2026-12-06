@@ -62,6 +62,36 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
     }
   }
 
+  String _since(dynamic ms) {
+    final t = DateTime.fromMillisecondsSinceEpoch((ms as num?)?.toInt() ?? 0);
+    if (t.millisecondsSinceEpoch == 0) return '';
+    final d = DateTime.now().difference(t);
+    return d.inMinutes < 60 ? 'سجّل قبل ${d.inMinutes} د' : d.inHours < 48 ? 'سجّل قبل ${d.inHours} س' : 'سجّل ${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _alias(Map<String, dynamic> u) async {
+    final c = TextEditingController(text: (u['aliasOnly'] ?? '').toString());
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('اسمه عندك'),
+        content: TextField(key: const Key('alias_field'), controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'مثل: ماهر ولدي')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تراجع')),
+          FilledButton(key: const Key('alias_save'), onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('احفظ')),
+        ],
+      ),
+    );
+    if (v == null || !mounted) return;
+    try {
+      await Api.post('/api/admin/users/${u['id']}/alias', {'alias': v});
+      _msg(v.isEmpty ? 'أُزيل الاسم' : 'حُفظ: $v ✔');
+      await load();
+    } on ApiError catch (e) {
+      _msg(e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = items;
@@ -89,10 +119,23 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
         collapsedShape: const Border(),
         leading: CircleAvatar(backgroundColor: sup != null ? const Color(0xFFC8E6C9) : const Color(0xFFE3E8F3), child: Icon(sup != null ? Icons.verified : Icons.person_outline, color: sup != null ? const Color(0xFF1B5E20) : const Color(0xFF233D7B))),
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-        subtitle: Text(sup != null ? '✅ مشرف ${sup['craft']} — ${sup['district']}' : (u['staffRole'] ?? 'مسجّل').toString(), style: TextStyle(color: sup != null ? const Color(0xFF1B5E20) : Colors.black54, fontWeight: sup != null ? FontWeight.w700 : null)),
+        subtitle: Text(
+          [
+            if (sup != null) '✅ مشرف ${sup['craft']} — ${sup['district']}' else (u['staffRole'] ?? ({'worker': 'فني', 'customer': 'عميل'}[u['appRole']] ?? 'مسجّل')).toString(),
+            _since(u['createdAt']),
+            if (u['proofCode'] == 'diff') '⚠ جهاز آخر' else if (u['proofCode'] == 'same') '✔ نفس الجهاز',
+          ].where((x) => x.isNotEmpty).join(' · '),
+          style: TextStyle(color: sup != null ? const Color(0xFF1B5E20) : Colors.black54, fontWeight: sup != null ? FontWeight.w700 : null),
+        ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if ((u['rawName'] ?? '').toString().isNotEmpty && u['alias'] != null) Text('اسمه المسجَّل في Google: ${u['rawName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (u['via'] != null) Text('جاء بـ${u['via']}', style: const TextStyle(color: Colors.black87)),
+          if (u['proof'] != null) Text('${u['proof']}', style: TextStyle(fontWeight: FontWeight.w700, color: u['proofCode'] == 'diff' ? const Color(0xFFC62828) : const Color(0xFF1B5E20))),
+          if (u['alias'] == null && u['via'] == null) const Text('لم يرتبط بدعوة منك. إن كنت تعرفه فسمِّه ليظهر باسمك.', style: TextStyle(color: Colors.black54)),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(key: Key('alias_${u['id']}'), onPressed: () => _alias(u), icon: const Icon(Icons.edit_outlined), label: Text(u['aliasOnly'] != null ? 'غيّر اسمه عندي' : 'سمِّه عندي (مثل: ماهر ولدي)')),
           if ((u['email'] ?? '').toString().isNotEmpty) Text('${u['email']}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.black54)),
           if ((u['phone'] ?? '').toString().isNotEmpty) Text('${u['phone']}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.black54)),
           const SizedBox(height: 10),
