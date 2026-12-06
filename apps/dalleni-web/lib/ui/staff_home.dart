@@ -514,6 +514,7 @@ class _MoreTab extends StatelessWidget {
       if (owner && session.tryLabel == null) _item(context, 'بيئة التجربة', 'جرّب أي دور بضغطة بلا خروج ولا دخول', Icons.science_outlined, () => go(const TryRoomScreen())),
       if (role == 'owner' || role == 'ops') ..._flat(context, role) else ..._sections(context, role),
       _h('حسابي'),
+      if (session.net?['shop'] != null && !owner) _item(context, 'صفحة محلي', 'محلك: فنيوك وطلباتك', Icons.storefront_outlined, session.openMyShop),
       _item(context, 'وضع العميل', 'جرّب التطبيق كعميل', Icons.person_outline, () => session.setMode(false)),
       _item(context, 'وضع الفني', 'جرّب التطبيق كفني', Icons.build_outlined, () => session.setMode(true)),
       _item(context, 'تسجيل الخروج', 'الخروج من هذا الحساب', Icons.logout, () => session.logout(), color: Colors.redAccent),

@@ -20,7 +20,7 @@ class Session extends ChangeNotifier {
   /// صاحب محل (ولو كان مشرفاً) أو مؤسسة يفتح على صفحته، والمدير يبقى على لوحة الإدارة
   /// ربط للتوّ بدعوة محل: يفتح على صفحة محله ولو كان حسابه حساب المدير (يعود للوحة من القائمة)
   bool shopFirst = false;
-  bool get partnerShop => tryLabel == null && !preferCustomer && net?['shop'] != null && (net?['owner'] != true || shopFirst);
+  bool get partnerShop => tryLabel == null && !preferCustomer && net?['shop'] != null && (net?['owner'] != true || shopFirst) && !(isStaff && staffMode && !shopFirst);   // موظف الفريق (مشرف) يفتح لوحة الإدارة، ومحله من «المزيد»
   bool get partnerEst => tryLabel == null && !preferCustomer && net?['est'] != null && net?['shop'] == null && net?['owner'] != true && !isStaff;
 
   Future<void> loadNet() async {
@@ -127,8 +127,16 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// موظف له محل: يفتح صفحة محله من «المزيد» (ويعود للإدارة بشريط الأدوار)
+  void openMyShop() {
+    if (net?['shop'] == null) return;
+    shopFirst = true; preferCustomer = false; staffMode = false; workerMode = false;
+    notifyListeners();
+  }
+
   void setStaff() {
     if (!isStaff) return;
+    shopFirst = false;
     staffMode = true;
     workerMode = false;
     notifyListeners();
