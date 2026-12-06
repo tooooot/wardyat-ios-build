@@ -1,3 +1,4 @@
+import 'dart:async';
 // بعد ربط الدعوة (أو تسجيل محل جديد): سؤال واحد في كل خطوة، ثلاث خطوات كحد أقصى.
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
@@ -56,9 +57,9 @@ class _PickMapState extends State<PickMap> {
   Future<void> locate() async {
     if (locating) return;
     setState(() { locating = true; slow = false; });
-    final t = Future.delayed(const Duration(seconds: 6), () { if (mounted && locating) setState(() => slow = true); });
+    final t = Timer(const Duration(seconds: 6), () { if (mounted && locating) setState(() => slow = true); });
     final p = await currentLocation();
-    t.ignore();
+    t.cancel();
     if (!mounted) return;
     setState(() { locating = false; slow = false; });
     if (p == null) return toast(context, 'لا نستطيع تحديد موقعك. اسمح بالموقع أو اضغط على الخريطة');
