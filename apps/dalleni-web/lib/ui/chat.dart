@@ -42,6 +42,8 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    // محادثة الدعم تُحمَّل مسبقاً بعد الدخول (customer_home)؛ إن توفّرت تظهر فوراً بلا دوّامة تحميل، ثم تُحدَّث من الخادم
+    if (widget.support) { final c = Api.peek(_path); if (c != null) { _msgs = (c['messages'] as List).cast<Map<String, dynamic>>(); _loaded = true; } }
     _load();
     if (widget.support) _poll = Timer.periodic(const Duration(seconds: 15), (_) => _load());
     _sub = Realtime.events.listen((e) {

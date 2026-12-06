@@ -74,7 +74,7 @@ class Api {
 
   static Future<Map<String, dynamic>> get(String p) async {
     final j = await _go('GET', p);
-    if (p.startsWith('/api/admin/')) _cache[p] = j;
+    if (p.startsWith('/api/admin/') || p == '/api/support') _cache[p] = j;
     return j;
   }
 

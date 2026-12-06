@@ -54,6 +54,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     WidgetsBinding.instance.addObserver(this);
     _init();
     _loadCrafts();
+    Api.prefetch(const ['/api/support']);   // محادثة الدعم تُحمَّل مسبقاً هنا فتفتح فوراً من chat.dart بلا دوّامة تحميل
     if (Uri.base.queryParameters['go'] == 'new') Future<void>.delayed(const Duration(seconds: 6), () { if (mounted && _active == null) _request(); });   // للمعاينة واللقطات فقط
     pendingOrder.addListener(_fromPrices);
     _t = Timer.periodic(const Duration(seconds: 15), (_) => _coverage());
