@@ -4,7 +4,7 @@ import UIKit
 // App Clip «ثبات»: يستلم رابط الدعوة (thabat.wardyat.net/i/<رمز>)، يعرض اسم المدعو، ويسجّل دعوته على الخادم بمعرّف المورّد
 // (identifierForVendor) المشترك مع التطبيق الكامل، فيتعرّف التطبيق عليه بدقة عند أول تشغيل بعد التثبيت.
 private let API = "https://thabat.wardyat.net"
-private let INSTALL_URL = URL(string: "https://testflight.apple.com/join/uWbDsASY")!   // يُستبدل برابط App Store عند النشر العام
+private let INSTALL_URL = URL(string: "https://apps.apple.com/app/id6829158245")!   // App Store (لا روابط TestFlight في نسخة المتجر)
 
 @main
 struct ThabatClipApp: App {
