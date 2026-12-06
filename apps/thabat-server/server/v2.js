@@ -219,10 +219,14 @@ function mount(ctx) {
       a.role = body.role; await save(); return send(res, 200, { ok: true, onboarding: onboarding(a) });
     }
     if (seg[0] === 'invites' && seg[1] && seg[2] === 'claim' && m === 'POST') {
-      if (a.role === 'guardian') return bad(403, 'هذا الحساب حساب أب/أم؛ افتح الدعوة بحساب الابن');
+      // حساب «أب» فارغ (دخل مرة قبل فتح دعوته: لا أولاد ولا وصيّ آخر) ليس أباً فعلاً: يصير ابناً عند قبول دعوة عائلة أخرى
+      const own = a.role === 'guardian' ? famOf(a) : null;
+      const emptyParent = a.role === 'guardian' && (!own || (!own.reviewer && !own.kids.length && (own.guardians || []).every(g => g === a.id)));
+      if (a.role === 'guardian' && !emptyParent) return bad(403, 'هذا الحساب حساب أب/أم؛ افتح الدعوة بحساب الابن');
       for (const f of db.families) {
         const k = f.kids.find(x => x.invite && x.invite.token === seg[1]); if (!k) continue;
         if (k.invite.claimedBy && k.invite.claimedBy !== a.id) return bad(409, 'استُخدمت هذه الدعوة بحساب آخر');
+        if (emptyParent) { if (own) db.families.splice(db.families.indexOf(own), 1); a.familyId = null; }
         a.role = 'student'; k.invite.claimedBy = a.id; k.invite.claimedAt = today();
         if (a.profiles.length && !a.profiles.some(pf => pf.kidId === k.id)) return bad(409, 'هذا الحساب مرتبط بولد آخر. افتح دعوتك بحسابك أنت (لكل ولد حسابه).');   // حساب واحد = ولد واحد
         if (!a.profiles.some(pf => pf.kidId === k.id)) a.profiles.push({ kidId: k.id });

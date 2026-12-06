@@ -299,3 +299,11 @@ test('خطتي: الأب يضيف نفسه عضواً بالغاً بحسابه�
   // ابن لا يصنع خطة
   const kid = (await E.signIn('kid-no-self')).session; assert.equal((await E.call(kid, 'POST', '/api/v2/self', {})).r.status, 403);
 });
+
+test('حساب أب فارغ يقبل دعوة ابن فيصير ابناً', async () => {
+  const dad = await G('dad-claim'); await E.call(dad, 'POST', '/api/v2/family', { name: 'عائلة الربط' });
+  const k = (await E.call(dad, 'POST', '/api/v2/kids', { name: 'ولد الدعوة', age: 9 })).j, t = k.invite.url.split('/i/')[1];
+  const empty = await G('empty-parent'); await E.call(empty, 'POST', '/api/v2/family', { name: 'عائلتي' });
+  assert.equal((await E.call(empty, 'POST', `/api/v2/invites/${t}/claim`)).r.status, 200);
+  const me = (await E.call(empty, 'GET', '/api/v2/me')).j; assert.equal(me.account.role, 'student'); assert.equal(me.profiles[0].name, 'ولد الدعوة');
+});
