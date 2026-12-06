@@ -1,44 +1,55 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { AdminGuide, GuideTarget, Task, loadAdminTasks } from '@/components/AdminGuide';
+import { Task, loadAdminTasks } from '@/components/AdminGuide';
 import { HolidaysSection, ShiftOffsetsSection, FieldsSection, RulesSection, RecurringSection, PlayersSection, ResultsSection } from '@/components/AdminHub';
 import { TeamManager } from '@/components/TeamManager';
 import { AdminPayrollPage } from '@/components/AdminPayrollPage';
 import { PayRulesAdmin } from '@/components/PayRulesAdmin';
+import { PeopleList, PersonPage, RolePicker, InviteShare, type Person } from '@/components/PeoplePages';
 import type { PayrollEntry } from '@/utils/payrollCalendar';
 import type { TabType } from '@/components/BottomNav';
 
-type SectionId = 'counter' | 'payroll' | 'football' | 'people';
+type View =
+  | 'home' | 'tasks'
+  | 'people' | 'person' | 'role' | 'invite' | 'invited' | 'players'
+  | 'dates' | 'dates-hol' | 'dates-pay' | 'dates-shift'
+  | 'pay'
+  | 'ball' | 'ball-fields' | 'ball-rules' | 'ball-rec' | 'ball-res';
+type Door = 'people' | 'dates' | 'pay' | 'ball';
 
-/** أي مهمة (من AdminGuide) تتبع أي قسم: لتظهر العلامة الحمراء على القسم الصحيح */
-const SECTION_OF_TASK: Record<string, SectionId> = {
-  payroll: 'counter', holidays: 'counter', nextyear: 'counter', school: 'counter', citizen: 'counter',
-  rules: 'payroll',
-  fields: 'football', gathering: 'football',
-  captains: 'people', players: 'people',
+const PARENT: Partial<Record<View, View>> = {
+  tasks: 'home', people: 'home', person: 'people', role: 'person', invite: 'people', invited: 'people', players: 'people',
+  dates: 'home', 'dates-hol': 'dates', 'dates-pay': 'dates', 'dates-shift': 'dates', pay: 'home',
+  ball: 'home', 'ball-fields': 'ball', 'ball-rules': 'ball', 'ball-rec': 'ball', 'ball-res': 'ball',
+};
+const TITLE: Record<View, string> = {
+  home: 'لوحة التحكم', tasks: 'مهامي', people: 'الأشخاص', person: 'الشخص', role: 'إضافة دور', invite: 'دعوة شخص', invited: 'أرسل الدعوة', players: 'اللاعبون',
+  dates: 'المواعيد', 'dates-hol': 'الأعياد والإجازات وحساب المواطن', 'dates-pay': 'مواعيد الرواتب والكعب', 'dates-shift': 'إزاحة دورة الورديات',
+  pay: 'قواعد الرواتب', ball: 'الكورة', 'ball-fields': 'الملاعب', 'ball-rules': 'نوافذ الفراغ', 'ball-rec': 'التجمّع المتكرر', 'ball-res': 'النتائج',
+};
+/** أي باب تتبع كل مهمة: لتظهر العلامة الحمراء على الباب الصحيح */
+const DOOR_OF_TASK: Record<string, Door> = {
+  payroll: 'dates', holidays: 'dates', nextyear: 'dates', school: 'dates', citizen: 'dates',
+  rules: 'pay', fields: 'ball', gathering: 'ball', captains: 'people', players: 'people',
+};
+const VIEW_OF_TASK: Record<string, View> = {
+  payroll: 'dates-pay', holidays: 'dates-hol', nextyear: 'dates-hol', school: 'dates-hol', citizen: 'dates-hol',
+  rules: 'pay', fields: 'ball-fields', captains: 'invite', players: 'players',
 };
 
-function Block({ id, title, hint, todo, openId, openN, children }: { id: SectionId; title: string; hint: string; todo: number; openId: SectionId | null; openN: number; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (openId === id) { setOpen(true); setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
-  }, [openId, openN, id]);
+function Door({ title, hint, badge, onClick, testid }: { title: string; hint: string; badge?: number; onClick: () => void; testid?: string }) {
   return (
-    <div ref={ref} data-testid={`panel-sec-${id}`} className="rounded-2xl border border-border bg-card">
-      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-right">
-        <span className="min-w-0">
-          <span className="flex items-center gap-2 font-bold text-foreground">
-            {title}
-            {todo > 0 && <span data-testid={`panel-badge-${id}`} className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{todo}</span>}
-          </span>
-          <span className="block text-[11px] text-muted-foreground">{hint}</span>
+    <button data-testid={testid} onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-4 text-right active:scale-[0.99]">
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-base font-bold text-foreground">
+          {title}
+          {!!badge && badge > 0 && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{badge}</span>}
         </span>
-        <span className="shrink-0 text-xs text-muted-foreground">{open ? 'إخفاء' : 'فتح'}</span>
-      </button>
-      {open && <div className="space-y-4 border-t border-border p-4">{children}</div>}
-    </div>
+        <span className="block text-[11px] text-muted-foreground">{hint}</span>
+      </span>
+      <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+    </button>
   );
 }
 
@@ -53,71 +64,135 @@ interface Props {
   savePayRules: (r: any) => any;
 }
 
-/** لوحة التحكم الواحدة: تحلّ محل الإدارة والمواعيد والأعياد ومواعيد الرواتب. القاعدة تفرض الصلاحية (RLS)، والواجهة تُظهر لكل دور أقسامه فقط. */
+/** لوحة التحكم: مهمة واحدة في كل شاشة بأسلوب «معلم»: بطاقة «مهمتك الآن» ثم أبواب؛ القاعدة تفرض الصلاحية (RLS) والواجهة تُظهر لكل دور بابه فقط. */
 export function ControlPanel({ onBack, onNavigate, payrollRaw, payrollError, savePayroll, removePayroll, payRules, savePayRules }: Props) {
   const { isAdmin, canEnterData, canEditCalendar, canEditPayroll, isLead, roles } = useAuth();
   const isCaptain = roles.some((r) => r.role === 'captain');
-  const [signal, setSignal] = useState<{ id: SectionId | null; n: number }>({ id: null, n: 0 });
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const refresh = useCallback(() => { if (isAdmin) loadAdminTasks().then(setTasks).catch(() => setTasks([])); }, [isAdmin]);
-  useEffect(() => { refresh(); }, [refresh]);
-  const todo = (s: SectionId) => tasks.filter((t) => !t.done && SECTION_OF_TASK[t.id] === s).length;
+  const [view, setView] = useState<View>('home');
+  const [person, setPerson] = useState<Person | null>(null);
+  const [invited, setInvited] = useState<{ email: string; role: string } | null>(null);
+  const [reload, setReload] = useState(0);
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const go = (t: GuideTarget) => {
-    if ('tab' in t) { onNavigate(t.tab); return; }
-    const map: Record<string, SectionId> = { holidays: 'counter', payroll: 'payroll', team: 'people', players: 'people', fields: 'football' };
-    setSignal((x) => ({ id: map[t.section] ?? 'counter', n: x.n + 1 }));
+  const refresh = useCallback(() => {
+    if (!isAdmin) return;
+    loadAdminTasks().then((t) => { setTasks(t); setFailed(false); }).catch(() => setFailed(true));
+  }, [isAdmin]);
+  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { if (view === 'home') refresh(); }, [view, refresh]);
+
+  const open = (tasks ?? []).filter((t) => !t.done);
+  const badge = (d: Door) => open.filter((t) => DOOR_OF_TASK[t.id] === d).length;
+
+  const canDates = canEditCalendar || canEnterData;
+  const canPay = canEditPayroll;
+  const canBall = isAdmin;
+  const canPeople = isAdmin || isLead || isCaptain;
+
+  const go = (v: View) => { window.scrollTo?.({ top: 0 }); setView(v); };
+  const back = () => { const p = PARENT[view]; if (p) go(p); else onBack(); };
+  const runTask = (t: Task) => {
+    if ('tab' in t.target) { onNavigate(t.target.tab); return; }
+    go(VIEW_OF_TASK[t.id] ?? 'home');
   };
 
-  const canCounter = canEditCalendar || canEnterData;
-  const canFootball = isAdmin;
-  const canPeople = isAdmin || isLead || isCaptain;
+  const first = open[0];
 
   return (
     <div data-testid="control-panel" dir="rtl" className="space-y-3 pb-24">
-      <button onClick={onBack} className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
+      <button onClick={back} className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
         <ChevronRight className="h-4 w-4" /><span className="text-sm">رجوع</span>
       </button>
-      <h1 className="text-xl font-bold text-foreground">لوحة التحكم</h1>
-      {isAdmin && <AdminGuide onGo={go} />}
+      <h1 className="text-xl font-bold text-foreground">{view === 'person' && person ? (person.display_name || person.email) : TITLE[view]}</h1>
 
-      {canCounter && (
-        <Block id="counter" title="العدّاد والمواعيد" hint="الأعياد، الإجازات المدرسية، المناسبات، حساب المواطن، مواعيد الرواتب" todo={todo('counter')} openId={signal.id} openN={signal.n}>
-          {canEditCalendar && (<>
-            <div className="text-sm font-bold">الأعياد والمناسبات والإجازات المدرسية وحساب المواطن</div>
-            <HolidaysSection />
-            <div className="text-sm font-bold pt-2">إزاحة دورة الورديات</div>
-            <ShiftOffsetsSection />
-          </>)}
-          {canEnterData && (<>
-            <div className="text-sm font-bold pt-2">مواعيد الرواتب والكعب وقفل الراتب</div>
-            <AdminPayrollPage entries={payrollRaw} error={payrollError} onSave={savePayroll} onRemove={removePayroll} />
-          </>)}
-        </Block>
+      {view === 'home' && (
+        <div className="space-y-3">
+          {isAdmin && (
+            failed ? (
+              <div className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">تعذّر تحميل المهام. <button className="font-semibold text-primary" onClick={refresh}>أعد المحاولة</button></div>
+            ) : !tasks ? (
+              <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />أجهّز مهمتك…</div>
+            ) : first ? (
+              <div data-testid="guide-next" className="space-y-1 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+                <div className="text-xs font-semibold text-primary">مهمتك الآن · 1 من {open.length}</div>
+                <div className="text-base font-bold text-foreground">{first.title}</div>
+                <div className="text-sm leading-relaxed text-muted-foreground">{first.detail}</div>
+                <button onClick={() => runTask(first)} className="mt-2 flex w-full items-center justify-center gap-1 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground active:scale-[0.99]">
+                  {first.cta}<ChevronLeft className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div data-testid="guide-alldone" className="flex items-center gap-2 rounded-2xl border border-border bg-card p-4 text-sm font-semibold text-emerald-600"><CheckCircle2 className="h-5 w-5" />كل شيء جاهز، لا شيء ينتظرك اليوم.</div>
+            )
+          )}
+          {canPeople && <Door testid="door-people" title="الأشخاص" hint="الأدوار والدعوات" badge={badge('people')} onClick={() => go('people')} />}
+          {canDates && <Door testid="door-dates" title="المواعيد" hint="الأعياد، الإجازات، الرواتب" badge={badge('dates')} onClick={() => go('dates')} />}
+          {canPay && <Door testid="door-pay" title="الرواتب" hint="قواعد البدلات والخصومات" badge={badge('pay')} onClick={() => go('pay')} />}
+          {canBall && <Door testid="door-ball" title="الكورة" hint="الملاعب والتجمّعات والنتائج" badge={badge('ball')} onClick={() => go('ball')} />}
+          {isAdmin && tasks && tasks.length > 0 && (
+            <button onClick={() => go('tasks')} className="w-full rounded-xl border border-border py-3 text-sm font-semibold">كل مهامي ({open.length})</button>
+          )}
+        </div>
       )}
 
-      {(canEditPayroll) && (
-        <Block id="payroll" title="الرواتب" hint="قواعد البدلات والخصومات التي يبني عليها كل موظف كعب راتبه" todo={todo('payroll')} openId={signal.id} openN={signal.n}>
-          <PayRulesAdmin rules={payRules} onSave={savePayRules} />
-        </Block>
+      {view === 'tasks' && tasks && (
+        <div className="space-y-2">
+          {tasks.map((t) => (
+            <button key={t.id} onClick={() => runTask(t)} className="flex w-full items-center gap-2 rounded-xl border border-border bg-card p-3 text-right">
+              {t.done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" /> : <CircleAlert className="h-4 w-4 shrink-0 text-red-500" />}
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">{t.title}</span>
+                <span className="block text-[11px] text-muted-foreground">{t.detail}</span>
+              </span>
+              <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
+        </div>
       )}
 
-      {canFootball && (
-        <Block id="football" title="الكورة" hint="الملاعب، نوافذ الفراغ، التجمّع المتكرر، النتائج" todo={todo('football')} openId={signal.id} openN={signal.n}>
-          <FieldsSection />
-          <RulesSection />
-          <RecurringSection />
-          <ResultsSection />
-          <button onClick={() => onNavigate('football')} className="w-full rounded-xl border border-border py-2 text-sm font-semibold">افتح تبويب الكورة (التجمّعات و«أفضل الأوقات»)</button>
-        </Block>
+      {view === 'people' && (isAdmin ? (
+        <PeopleList reloadKey={reload} onInvite={() => go('invite')} onOpen={(p) => { setPerson(p); go('person'); }} />
+      ) : <TeamManager leadMode />)}
+      {view === 'person' && person && isAdmin && (
+        <PersonPage person={person} onAddRole={() => go('role')}
+          onChanged={() => { setReload((n) => n + 1); go('people'); }} />
       )}
+      {view === 'role' && person && isAdmin && (
+        <RolePicker person={person} onDone={() => { setReload((n) => n + 1); go('people'); }} />
+      )}
+      {view === 'invite' && isAdmin && (
+        <RolePicker onDone={(email, role) => { setInvited({ email: email ?? '', role: role ?? '' }); setReload((n) => n + 1); go('invited'); }} />
+      )}
+      {view === 'invited' && invited && <InviteShare email={invited.email} roleLabel={invited.role} onDone={() => go('people')} />}
+      {view === 'players' && isAdmin && <PlayersSection />}
 
-      {canPeople && (
-        <Block id="people" title="الأشخاص" hint="الأدوار والكباتن واللاعبون والحظر" todo={todo('people')} openId={signal.id} openN={signal.n}>
-          <TeamManager />
-          {isAdmin && <PlayersSection />}
-        </Block>
+      {view === 'dates' && (
+        <div className="space-y-3">
+          {canEditCalendar && <Door title="الأعياد والإجازات وحساب المواطن" hint="تظهر في تقويم الجميع" badge={open.filter((t) => VIEW_OF_TASK[t.id] === 'dates-hol').length} onClick={() => go('dates-hol')} />}
+          {canEnterData && <Door title="مواعيد الرواتب والكعب" hint="قفل الراتب وموعد الصرف" badge={open.filter((t) => VIEW_OF_TASK[t.id] === 'dates-pay').length} onClick={() => go('dates-pay')} />}
+          {canEditCalendar && <Door title="إزاحة دورة الورديات" hint="عند تغيّر الجدول" onClick={() => go('dates-shift')} />}
+        </div>
       )}
+      {view === 'dates-hol' && canEditCalendar && <HolidaysSection />}
+      {view === 'dates-pay' && canEnterData && <AdminPayrollPage entries={payrollRaw} error={payrollError} onSave={savePayroll} onRemove={removePayroll} />}
+      {view === 'dates-shift' && canEditCalendar && <ShiftOffsetsSection />}
+
+      {view === 'pay' && canPay && <PayRulesAdmin rules={payRules} onSave={savePayRules} />}
+
+      {view === 'ball' && canBall && (
+        <div className="space-y-3">
+          <Door title="الملاعب" hint="إضافة ملعب وتعديله" onClick={() => go('ball-fields')} />
+          <Door title="نوافذ الفراغ" hint="أوقات الفراغ لكل وردية" onClick={() => go('ball-rules')} />
+          <Door title="التجمّع المتكرر" hint="تجمّع ينشأ كل أسبوع" onClick={() => go('ball-rec')} />
+          <Door title="النتائج" hint="نتائج المباريات" onClick={() => go('ball-res')} />
+          <Door title="تبويب الكورة" hint="التجمّعات و«أفضل الأوقات»" onClick={() => onNavigate('football')} />
+        </div>
+      )}
+      {view === 'ball-fields' && canBall && <FieldsSection />}
+      {view === 'ball-rules' && canBall && <RulesSection />}
+      {view === 'ball-rec' && canBall && <RecurringSection />}
+      {view === 'ball-res' && canBall && <ResultsSection />}
     </div>
   );
 }
