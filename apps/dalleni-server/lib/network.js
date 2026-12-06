@@ -144,6 +144,7 @@ function hint(token, fp, ip) {
   const inv = byToken(String(token || '')); if (!inv || inv.doneAt || inv.boundAt || inv.expiresAt < now()) return { error: 'دعوة غير صالحة' };
   const f = cleanFp(fp); if (!f.plat) return { error: 'جهاز غير مدعوم' };
   const hs = liveHints(); const old = hs.findIndex((x) => x.token === inv.token && sameFp(x.fp, f)); if (old >= 0) hs.splice(old, 1);
+  evid(inv, 'web_fp', { ip, ua: (f.plat || '') + ' ' + (f.model || '') });
   hs.push({ mid: store.id('m'), token: inv.token, fp: f, t: now() }); if (hs.length > 500) hs.shift();
   return { ok: true };
 }
@@ -218,21 +219,40 @@ function claimByPhone(user, phone) {
   return { ok: true, message: 'وصل طلبك. إن كانت دعوتك مفتوحة بهذا الرقم فسيربطك صاحبها خلال وقت قصير.' };
 }
 
+// أدلة الجهاز لكل دعوة: متى فُتحت ومن أي جهاز/شبكة ومن ربطها. لا تحوي بريداً ولا رقماً، والـIP يُخزَّن مجزَّأً.
+const ipH = (ip) => ip ? sha('ip:' + ip).slice(0, 8) : '';
+function evid(inv, k, o = {}) {
+  if (!inv) return; const L = (inv.evidence = inv.evidence || []);
+  L.push({ t: now(), k, did: o.did ? String(o.did).slice(0, 40) : '', ip: ipH(o.ip), ua: String(o.ua || '').slice(0, 90), uid: o.uid || '' });
+  if (L.length > 20) L.splice(0, L.length - 20); store.save();
+}
+function proof(inv) {
+  const L = (inv && inv.evidence) || []; const b = [...L].reverse().find((e) => e.k === 'bind');
+  if (!b) return L.length ? { code: 'opened', text: 'فُتح الرابط ولم يرتبط بعد' } : null;
+  const before = L.filter((e) => e.k !== 'bind' && e.t <= b.t);
+  if (b.did && before.some((e) => e.did && e.did === b.did)) return { code: 'same', text: '✔ نفس الجهاز: الذي فتح الرابط هو الذي سجّل' };
+  const dids = before.filter((e) => e.did);
+  if (b.did && dids.length && !dids.some((e) => e.did === b.did)) return { code: 'diff', text: '⚠ فُتح الرابط من جهاز وسُجّل الحساب من جهاز آخر' };
+  if (b.ip && before.some((e) => e.ip && e.ip === b.ip)) return { code: 'net', text: '◐ نفس الشبكة فقط (ليس إثباتاً للجهاز)' };
+  if (!before.length) return { code: 'direct', text: 'ارتبط دون فتح مسجَّل للرابط (دخل التطبيق ثم ربط)' };
+  return { code: 'unknown', text: 'لا دليل جهاز كافٍ' };
+}
 const INAPP = /FBAN|FBAV|Instagram|Snapchat|TikTok|Line\/|; wv\)|WhatsApp/i;
-function open(token, ua) {
+function open(token, ua, ev) {
   const inv = byToken(token);
   if (!inv) { log('bad_token', null, { message: 'رابط ربط غير موجود', ua, step: 'open' }); return { error: 'الرابط غير صالح. اطلب رابطاً جديداً ممن أرسله لك.' }; }
   if (!inv.boundAt && inv.expiresAt < now()) { log('expired', inv, { ua, step: 'open', message: 'انتهت صلاحية الرابط' }); return { error: 'انتهت صلاحية الرابط. اطلب رابطاً جديداً ممن أرسله لك.' }; }
   // معاينة الرابط التي ينشئها واتساب المرسِل (UA يبدأ بـWhatsApp/) ليست فتحاً من المرشح
   if (/^(WhatsApp|facebookexternalhit|TelegramBot|Twitterbot)/i.test(ua || '')) return { inv, inapp: false, preview: true };
   if (!inv.openedAt) { inv.openedAt = now(); store.save(); }
+  if (ev) evid(inv, ev.k || 'open', { ...ev, ua });
   const inapp = INAPP.test(ua || '');
   if (inapp) log('inapp', inv, { ua, step: 'open', level: 'warn', message: 'قد يمنع Google الدخول من هذا المتصفح' });
   return { inv, inapp };
 }
 
 // بعد دخول Google/Apple: يربط الحساب بالدعوة
-function bind(token, user, claims, { identityFor, ua }) {
+function bind(token, user, claims, { identityFor, ua, did, ip }) {
   const inv = byToken(token);
   if (!inv) { log('bad_token', null, { message: 'رابط غير موجود بعد الدخول', ua, step: 'bind' }); return { error: 'الرابط غير صالح' }; }
   const fail = (kind, msg) => { log(kind, inv, { message: msg, ua, step: 'bind' }); return { error: msg }; };
@@ -268,6 +288,7 @@ function bind(token, user, claims, { identityFor, ua }) {
   inv.boundAt = inv.boundAt || now(); inv.userId = user.id; inv.setupKey = store.token(); inv.setupAt = now();
   // ما سبق من أخطاء لهذه الدعوة انحلّ
   for (const x of linklog()) if (x.inviteId === inv.id && !x.resolved) { x.resolved = true; x.resolvedAt = now(); }
+  evid(inv, 'bind', { did, ip, ua, uid: user.id });
   store.save(); if (inv.type === 'est') restore();
   return { ok: true, inv };
 }
@@ -418,4 +439,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

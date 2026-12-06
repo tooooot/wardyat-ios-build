@@ -166,7 +166,7 @@ function web(req, res, p, { html }) {
   let m;
   if (p === '/team') { html(res, 200, teamPage()); return true; }
   if ((m = p.match(/^\/l\/([a-f0-9]{32})$/))) {
-    const r = network.open(m[1], req.headers['user-agent'] || '');
+    const r = network.open(m[1], req.headers['user-agent'] || '', { k: 'web_open', ip: String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim() });
     html(res, r.error ? 404 : 200, linkPage(r, m[1])); return true;
   }
   if ((m = p.match(/^\/e\/([a-f0-9]{32})$/))) { const e = network.estByToken(m[1]); html(res, e ? 200 : 404, e ? estPage(e) : plain('معلم', '<h1>الرابط غير صالح</h1>')); return true; }

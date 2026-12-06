@@ -59,6 +59,8 @@ function list(role, by, opts = {}) {
     return { ...r, state: at ? 'tasked' : 'linked', tasksAt: at || null, wa: waOf(r.phone, tasksText(role, r.name, langOf(r.phone))), guideVideo: guideAsset(r, langOf(r.phone)) };
   });
   for (const r of items) if (!r.guideVideo) r.guideVideo = guideAsset(r, r.lang || require('./msgs').inferLang(r.phone));
+  { const SUF = { same: ' · ✔ نفس الجهاز', diff: ' · ⚠ جهاز آخر', net: ' · ◐ نفس الشبكة' };
+    for (const r of items) { const iv = Object.values(network.invites()).find((x) => x.type === role && x.boundAt && (x.id === r.id || x.id === r.inviteId || (r.phone && x.phone === r.phone))); const pf = iv ? network.proof(iv) : null; if (pf) { r.proof = pf.text; r.proofCode = pf.code; if (SUF[pf.code]) r.name = String(r.name || '') + SUF[pf.code]; } } }
   items.sort((a, b) => ORDER[a.state] - ORDER[b.state]);
   // كل ما تحتاجه البطاقة في الرد نفسه: مرحلة الدعوة وموعد المتابعة والمرشحون، وللمشرف المرتبط محلاته ومستحقاته
   const fl = {}; for (const f of network.followList(by).items) fl[f.id] = f;

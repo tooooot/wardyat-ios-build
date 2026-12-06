@@ -218,7 +218,7 @@ const core = require('./lib/core');
 
 // ---------- حالة العامل + سجلات المدير ----------
 const errors = [];
-const devdiag = require('./lib/devdiag'); devdiag.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
+const qa = require('./lib/qa'); const devdiag = require('./lib/devdiag'); devdiag.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json'))); qa.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
 const logErr = (e) => { errors.push({ at: Date.now(), msg: String((e && e.message) || e).slice(0, 200) }); if (errors.length > 50) errors.shift(); };
 const audit = (what, extra) => { const a = (db().audit = db().audit || []); a.push({ at: now(), what, ...extra }); if (a.length > 1000) a.splice(0, 200); };
 const ACTIVE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
@@ -1012,8 +1012,8 @@ async function api(req, res, url) {
     const ml = String(body.path || '').match(/^\/l\/([a-f0-9]{32})$/);
     if (ml) {   // دعوة من واتساب فتحت التطبيق: يُربط الحساب الحالي بمن أضافه
       const ua = req.headers['user-agent'] || '';
-      const o = network.open(ml[1], ua); devdiag.rec(req, o.error ? 'link_fail' : 'link_open', o.error || (ml[1].length > 8 ? '#' : ml[1]), user); if (o.error) return fail(res, 404, o.error);
-      const r = network.bind(ml[1], user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua }); devdiag.rec(req, r.error ? 'link_bind_fail' : 'link_bind_ok', r.error || (r.inv && r.inv.type) || '', user);
+      const did0 = String(req.headers['x-dl-did'] || ''); const ip0 = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); const o = network.open(ml[1], ua, { k: 'app_open', did: did0, ip: ip0 }); devdiag.rec(req, o.error ? 'link_fail' : 'link_open', o.error || (ml[1].length > 8 ? '#' : ml[1]), user); if (o.error) return fail(res, 404, o.error);
+      const r = network.bind(ml[1], user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua, did: did0, ip: ip0 }); devdiag.rec(req, r.error ? 'link_bind_fail' : 'link_bind_ok', r.error || (r.inv && r.inv.type) || '', user);
       if (r.error) return fail(res, 409, r.error);
       const inv = r.inv;
       if (!network.next(inv)) {
@@ -1681,9 +1681,10 @@ async function admin(req, res, url, body) {
       for (const sh of shs) for (const dd of ovs) for (const [cr, sl] of Object.entries(dd.slots)) if (sl && sl.shopId === sh.id) { const pt = partners.byShop(sh.id); return { district: dd.name, craft: (cfg.crafts.find((c) => c.id === cr) || {}).name || cr, panel: pt ? partnerInvite(pt).panel : null }; }
       return null;
     };
+    const aliasOf = (u) => { if (u.ownerAlias) return { alias: u.ownerAlias, src: 'owner' }; const iv = Object.values(network.invites()).find((x) => x.userId === u.id && x.boundAt && x.name); return iv ? { alias: iv.name, src: 'invite' } : null; };
     const items = Object.values(d.users).filter((u) => !u.test).map((u) => {
-      const em = u.emailVerified ? String(u.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null; const j = jc.find((c) => c.phone === u.phone);
-      return { id: u.id, name: u.name || '', phone: u.phone || null, appRole: u.role || 'customer', email: em || null, canPromote: !!em && !who, staffRole: who ? ROLE_AR[who.role] : null, createdAt: u.createdAt || 0, supervisor: supOf(u), journey: j ? { role: j.role, roleName: journeys.ROLE_NAMES[j.role], step: j.step } : null };
+      const al = aliasOf(u); const ivp = Object.values(network.invites()).find((x) => x.userId === u.id && x.boundAt); const pf = ivp ? network.proof(ivp) : null; const em = u.emailVerified ? String(u.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null; const j = jc.find((c) => c.phone === u.phone);
+      return { id: u.id, name: al ? `${al.alias} ✔${pf && pf.code === 'diff' ? ' ⚠' : ''} · ${u.name || ''}`.trim() : (u.name || ''), alias: al ? al.alias : null, aliasSrc: al ? al.src : null, proof: pf ? pf.text : null, proofCode: pf ? pf.code : null, phone: u.phone || null, appRole: u.role || 'customer', email: em || null, canPromote: !!em && !who, staffRole: who ? ROLE_AR[who.role] : null, createdAt: u.createdAt || 0, supervisor: supOf(u), journey: j ? { role: j.role, roleName: journeys.ROLE_NAMES[j.role], step: j.step } : null };
     }).sort((a, b) => b.createdAt - a.createdAt);
     return send(res, 200, { items, roles: STAFF_ROLES.filter((r) => r !== 'area').map((r) => ({ role: r, name: ROLE_AR[r] })) });
   }
@@ -2827,6 +2828,7 @@ const server = http.createServer(async (req, res) => {
         if (dg[2]) return send(res, 200, devdiag.list(url.searchParams.get('q')));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(devdiag.PAGE);
       } }
+    if (url.pathname.startsWith('/qa/') && qa.handle(req, res, url, { send, identityFor, dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), page: fs.readFileSync(path.join(__dirname, 'lib', 'qa_page.html'), 'utf8'), qrsvg: require('./lib/qr').svg })) return;
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });
     if (url.pathname.startsWith('/webhooks/green/') && req.method === 'POST') return await greenWebhook(req, res, url);
     if (url.pathname.startsWith('/photos/')) return servePhoto(res, url);
