@@ -7,6 +7,7 @@ import '../ext.dart';
 import '../send_invite.dart';
 import '../widgets.dart';
 import 'common.dart';
+import 'tree_screen.dart';
 
 const _stateAr = {'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'tasked': 'مرتبط · وصلته المهام'};
 const _stageColor = {'sent': Color(0xFFE67700), 'opened': Color(0xFFB8860B), 'setup': Color(0xFF1565C0)};
@@ -391,6 +392,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
             if (pending && stage.isNotEmpty) OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟')),
             if (due > 0 && owner) FilledButton(key: Key('sup_settle_${i['staffId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC107), foregroundColor: Colors.black87), onPressed: busy ? null : _settle, child: const Text('حوّلتُ له المستحقات')),
             if (owner && isSup && i['staffId'] != null) OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف')),
+            if (owner && linked) OutlinedButton.icon(key: Key('tree_${i['id']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TreeScreen(role: widget.role, id: '${i['staffId'] ?? i['id']}', name: '${i['name']}'))), icon: const Icon(Icons.account_tree_outlined, size: 18), label: const Text('الشجرة')),
             if (owner && linked) OutlinedButton.icon(key: Key('cv_${i['id']}'), onPressed: busy ? null : _convert, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('بدّل دوره')),
             if ((owner || widget.api != null) && pending) OutlinedButton.icon(key: Key('del_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: _deleteInvite, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('احذف الدعوة')),
           ]),

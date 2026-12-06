@@ -55,3 +55,16 @@ test('بلا رقم جوال محفوظ: يُرفض ولا يُجمَّد دور
   assert.throws(() => cv.run('supervisor', 'cccccccccc', 'shop', {}, norm), /رقم/);
   assert.ok(d.staff.cccccccccc33);
 });
+
+test('الشجرة: المشرف ← محلاته ← فنيّوها، والفني يرى من فوقه', () => {
+  const d = reset(); const tree = require('../lib/tree');
+  d.staff.dddddddddd44 = { name: 'ماكس', role: 'area', districts: [], at: 1 };
+  d.shops.s1 = { id: 's1', name: 'محل س', supervisorId: 'dddddddddd' }; d.shops.s2 = { id: 's2', name: 'خريطة', supervisorId: 'dddddddddd' };
+  d.partners.p1 = { id: 'p1', name: 'محل علي', phone: '966500000009', status: 'active', shopId: 's1' };
+  d.workers.w1 = { id: 'w1', name: 'ياسين', phone: '966500000010', claimed: true, verified: true, partnerId: 'p1' };
+  const t = tree.build('supervisor', 'dddddddddd');
+  assert.equal(t.root.name, 'ماكس'); assert.equal(t.root.children.length, 1); assert.equal(t.root.children[0].children[0].name, 'ياسين');
+  assert.match(t.root.extra, /1 محلات/);
+  const w = tree.build('worker', 'w1'); assert.deepEqual(w.up.map((x) => x.role), ['supervisor', 'shop']);
+  assert.equal(tree.build('shop', 'nope'), null);
+});
