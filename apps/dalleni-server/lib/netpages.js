@@ -256,7 +256,7 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
   // هوية المشرف: مفتاح سجله في الفريق (يطابق ‎?s=‎ ورابط دعوته)
   const staffId = () => { const h = Object.entries(d().staff || {}).find(([, s]) => s.email && s.email === me.email) || Object.entries(d().staff || {}).find(([, s]) => s.name === me.name && s.role === me.role); return h ? h[0].slice(0, 10) : null; };
   const by = () => (owner ? { type: 'owner', id: 'owner', name: 'إدارة معلم' } : { type: 'supervisor', id: staffId(), name: me.name });
-  const allowed = owner ? ['supervisor', 'shop'] : ['shop'];
+  const allowed = owner ? ['supervisor', 'shop', 'worker', 'est'] : ['shop'];
   if (p === '/journey' && m === 'GET') {   // رحلة المشرف: حالتها على الخادم، فإن انقطعت عاد إلى الخطوة نفسها
     const sid = owner ? null : staffId();
     send(res, 200, sid ? require('./journey').supervisor(sid) : { goal: 0, added: 0, sent: 0, linked: 0, done: true });
@@ -289,6 +289,15 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
       errors: owner ? network.openErrors().slice(-50).reverse().map((e) => ({ id: e.id, at: e.at, kindName: network.KIND_AR[e.kind] || e.kind, name: e.name, message: e.message, count: e.count, inviteId: e.inviteId, canRenew: !!(e.inviteId && network.invites()[e.inviteId] && !network.invites()[e.inviteId].doneAt) })) : [] });
     return true;
   }
+  if (p === '/people/convert' && m === 'POST') {   // تبديل دور شخص: للمالك وحده
+    if (!owner) { fail(res, 403, 'للمالك فقط'); return true; }
+    const cv = require('./convert');
+    try {
+      if (body.dryRun) { const pl = cv.plan(String(body.from || ''), String(body.id || '')); if (!pl) fail(res, 404, 'غير موجود'); else send(res, 200, pl); return true; }
+      send(res, 200, cv.run(String(body.from || ''), String(body.id || ''), String(body.to || ''), { transferTo: body.transferTo ? String(body.transferTo) : null, district: body.district || null, shopPartnerId: body.shopPartnerId || null }, normPhone, me.name));
+    } catch (e) { fail(res, e.status || 500, e.message); }
+    return true;
+  }
   if (p === '/invites' && m === 'POST') {
     const b = by(); if (!b.id || !allowed.includes(body.type)) { fail(res, 403, 'لا تستطيع إضافة هذا النوع'); return true; }
     let extra = null;
@@ -296,6 +305,19 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
       const dd = require('./districts').list().find((x) => x.id === body.district);
       if (!dd) { fail(res, 400, 'الحي غير معروف'); return true; }
       extra = { district: dd.id, districtName: dd.name };
+    }
+    if (body.type === 'worker' && body.shopPartnerId) {   // المالك يربط الفني بمحل اختياراً؛ بلا محل يبقى «بلا محل» حتى تربطه
+      const pt = (d().partners || {})[body.shopPartnerId]; if (!pt || pt.status !== 'active') { fail(res, 400, 'المحل غير متاح'); return true; }
+      extra = { shopPartnerId: pt.id };
+    }
+    if (body.type === 'est') {   // المؤسسة سجلّ قبل الدعوة: نُنشئها ثم نُصدر رابطها
+      const added = []; const failed = [];
+      for (const it of (Array.isArray(body.items) ? body.items : []).slice(0, 50)) {
+        const nm = String((it && it.name) || '').trim().slice(0, 60); const ph = normPhone(it && it.phone);
+        if (!nm || !ph) { failed.push({ name: nm || String((it && it.phone) || ''), error: 'اسم أو رقم غير صحيح' }); continue; }
+        const e = network.findOrCreateEst(nm, ph); added.push(network.view(network.estInvite(e, b)));
+      }
+      send(res, 200, { added, failed }); return true;
     }
     send(res, 200, network.add(body.type, body.items, b, extra, normPhone)); return true;
   }

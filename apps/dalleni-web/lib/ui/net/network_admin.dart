@@ -35,6 +35,25 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
     if (mounted) await load();
   }
 
+  /// المالك وحده: يحدّد دور الدعوة ثم يضيف الاسم والجوال ويرسل الرابط
+  Future<void> _pickRole() async {
+    const roles = {'supervisor': ('مشرف منطقة', Icons.badge), 'shop': ('محل', Icons.storefront), 'worker': ('فني', Icons.build_outlined), 'est': ('مؤسسة', Icons.apartment)};
+    final t = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
+          const Text('رابط لأي دور', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          const Text('اختر الدور ثم أضف الاسم والجوال، ويُنشأ رابط جديد جاهز للإرسال.', style: TextStyle(color: muted)),
+          for (final r in roles.entries) ListTile(key: Key('pick_${r.key}'), leading: Icon(r.value.$2), title: Text(r.value.$1, style: const TextStyle(fontWeight: FontWeight.w800)), onTap: () => Navigator.pop(ctx, r.key)),
+        ]),
+      ),
+    );
+    if (t == null || !mounted) return;
+    if (t == 'supervisor') { await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen())); if (mounted) await load(); return; }
+    await _add(t, 'أضف ${roles[t]!.$1}');
+  }
+
   Future<void> _remind(Map<String, dynamic> i) async {
     await sendInvite(context, '${i['wa']}');
     if (!mounted) return;
@@ -67,6 +86,7 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
                   Progress(title: 'مشرفون ارتبطوا', done: linked('supervisor'), total: count('supervisor') == 0 ? 1 : count('supervisor'), hint: 'خذ أكبر محل في الحي واجعله مشرفاً'),
                   TaskCard(key: const Key('add_supervisor'), icon: Icons.badge, title: 'أضف مشرف منطقة', sub: 'الاسم والجوال وحيّه، ثم دعوة بالواتساب', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen())).then((_) => load())),
                   InfoRow(icon: Icons.add_business_outlined, title: 'أضف محلاً', sub: '${linked('shop')} مرتبط من ${count('shop')}', onTap: () => _add('shop', 'أضف محلات')),
+                  if (can.contains('worker') && can.contains('est')) InfoRow(key: const Key('add_any_role'), icon: Icons.link, title: 'أنشئ رابطاً لدور تحدده', sub: 'مشرف أو محل أو فني أو مؤسسة: رابط جديد من الصفر', onTap: _pickRole),
                 ] else
                   TaskCard(key: const Key('add_shop'), icon: Icons.add_business, title: 'أضف محلات', sub: '${linked('shop')} مرتبط من ${count('shop')}', onTap: () => _add('shop', 'أضف محلات')),
                 InfoRow(key: const Key('net_areas'), icon: Icons.map_outlined, title: 'المناطق', sub: 'مرشحون من الخريطة، الأكبر أولاً', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AreasScreen())).then((_) => load())),

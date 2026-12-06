@@ -1,0 +1,57 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const os = require('os'); const path = require('path'); const fs = require('fs');
+process.env.DB_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cv-')), 'db.json');
+process.env.ADMIN_KEY = 'k';
+const store = require('../lib/store'); const network = require('../lib/network'); const cv = require('../lib/convert');
+const norm = (v) => String(v || '').replace(/\D/g, '') || null;
+const reset = () => { const d = store.data(); Object.assign(d, { users: {}, invites: {}, staff: {}, partners: {}, shops: {}, workers: {}, establishments: {}, ledger: [], audit: [] }); return d; };
+
+test('مشرف → فني: يُسحب من الفريق، محلاته تنتقل، ودعوة فني جديدة من الصفر', () => {
+  const d = reset();
+  d.staff.aaaaaaaaaa11 = { name: 'سعد', role: 'area', email: 's@x.com', phone: '966500000001', districts: [], at: 1 };
+  d.staff.bbbbbbbbbb22 = { name: 'ناصر', role: 'area', email: 'n@x.com', districts: [], at: 1 };
+  d.shops.s1 = { id: 's1', name: 'محل', supervisorId: 'aaaaaaaaaa' };
+  assert.equal(cv.plan('supervisor', 'aaaaaaaaaa').shops, 1);
+  assert.throws(() => cv.run('supervisor', 'aaaaaaaaaa', 'worker', {}, norm), /محلات/);   // بلا وجهة لا تبديل
+  assert.ok(d.staff.aaaaaaaaaa11);                                                          // لم يُمسّ
+  const r = cv.run('supervisor', 'aaaaaaaaaa', 'worker', { transferTo: 'bbbbbbbbbb' }, norm, 'المالك');
+  assert.equal(d.staff.aaaaaaaaaa11, undefined); assert.equal(d.shops.s1.supervisorId, 'bbbbbbbbbb');
+  assert.equal(r.invite.type, 'worker'); assert.equal(r.invite.status, 'new'); assert.match(r.invite.link, /\/l\/[a-f0-9]{32}$/);
+  assert.equal(d.audit.slice(-1)[0].what, 'convertRole');
+});
+
+test('فني → مشرف وفني → مؤسسة، ثم الرجوع: كل مرة رابط جديد بحالة «لم تُرسل»', () => {
+  const d = reset();
+  d.workers.w1 = { id: 'w1', name: 'ياسين', phone: '966500000002', claimed: true, verified: true, online: true, userId: 'u1' };
+  d.users.u1 = { id: 'u1', role: 'worker' };
+  const r1 = cv.run('worker', 'w1', 'supervisor', {}, norm);
+  assert.equal(d.workers.w1.verified, false); assert.ok(d.workers.w1.suspendedAt); assert.equal(d.users.u1.role, 'customer');
+  assert.equal(r1.invite.type, 'supervisor'); assert.equal(r1.invite.status, 'new');
+  const r2 = cv.run('worker', 'w1', 'est', {}, norm);
+  assert.equal(r2.invite.type, 'est'); assert.equal(Object.values(d.establishments).length, 1);
+  assert.throws(() => cv.run('worker', 'w1', 'worker', {}, norm), /الحالي/);
+});
+
+test('محل → فني: المحل يُجمَّد وفنيوه يصيرون بلا محل، وفني بلا محل يكمل التسجيل', () => {
+  const d = reset();
+  d.partners.p1 = { id: 'p1', name: 'علي', phone: '966500000003', status: 'active', userId: 'u2', shopId: 's9' };
+  d.workers.w2 = { id: 'w2', name: 'فني', phone: '966500000004', claimed: true, verified: true, partnerId: 'p1' };
+  const r = cv.run('shop', 'p1', 'worker', {}, norm);
+  assert.equal(d.partners.p1.status, 'suspended'); assert.equal(d.partners.p1.userId, undefined);
+  assert.equal(d.workers.w2.partnerId, null); assert.equal(r.workersFreed, 1);
+  // الفني بلا محل: يكمل التسجيل بدعوة المالك
+  d.users.u2 = { id: 'u2', name: 'علي', role: 'customer' };
+  const inv = network.invites()[r.invite.id]; assert.equal(inv.shopPartnerId, undefined);
+  const b = network.bind(inv.token, d.users.u2, {}, { identityFor: () => null, ua: 't' }); assert.ok(b.ok);
+  const s = network.setup(inv.token, { key: inv.setupKey, craft: require('../lib/config').crafts.find((c) => c.id !== 'other').id }, norm);
+  assert.ok(s.done, JSON.stringify(s)); assert.match(s.waiting, /ربطك بمحل/);
+  const w = Object.values(d.workers).find((x) => x.userId === 'u2'); assert.equal(w.verified, false); assert.ok(w.heldForShop);
+});
+
+test('بلا رقم جوال محفوظ: يُرفض ولا يُجمَّد دوره', () => {
+  const d = reset();
+  d.staff.cccccccccc33 = { name: 'بلا رقم', role: 'area', at: 1 };
+  assert.throws(() => cv.run('supervisor', 'cccccccccc', 'shop', {}, norm), /رقم/);
+  assert.ok(d.staff.cccccccccc33);
+});

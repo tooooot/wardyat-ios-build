@@ -1,0 +1,122 @@
+// تبديل دور شخص (للمالك فقط): يُجمَّد دوره القديم بلا حذف سجلاته، وتُنشأ له دعوة جديدة من الصفر بالدور الجديد.
+const store = require('./store');
+const network = require('./network');
+const partners = require('./partners');
+
+const d = () => store.data();
+const now = () => Date.now();
+const OWNER = { type: 'owner', id: 'owner', name: 'إدارة معلم' };
+const ROLES = ['supervisor', 'shop', 'worker', 'est'];
+
+/** يقرأ هوية الشخص من دوره الحالي: الاسم والرقم والسجل */
+function find(role, id) {
+  const inv = network.invites()[id];   // البطاقة قد تحمل معرّف دعوته لا معرّف سجله
+  if (inv && inv.type === role) id = (role === 'supervisor' ? inv.staffId : role === 'shop' ? inv.partnerId : role === 'worker' ? inv.workerId : inv.estId) || id;
+  if (role === 'supervisor') {
+    const h = Object.keys(d().staff || {}).find((x) => x.startsWith(String(id)) && d().staff[x].role === 'area'); if (!h) return null;
+    const s = d().staff[h]; const inv = Object.values(network.invites()).find((x) => x.type === 'supervisor' && x.staffId === h.slice(0, 10));
+    return { key: h, sid: h.slice(0, 10), name: s.name, phone: s.phone || (inv && inv.phone) || null, email: s.email || null };
+  }
+  if (role === 'shop') { const p = (d().partners || {})[id]; return p ? { p, name: p.name, phone: p.phone } : null; }
+  if (role === 'worker') { const w = (d().workers || {})[id]; return w ? { w, name: w.name, phone: w.phone } : null; }
+  if (role === 'est') { const e = network.ests()[id]; return e ? { e, name: e.name, phone: e.phone } : null; }
+  return null;
+}
+
+/** ما سيحدث، بلا تنفيذ: لتأكيد المالك */
+function plan(role, id) {
+  const x = find(role, id); if (!x) return null;
+  const out = { name: x.name, phone: x.phone, from: role, shops: 0, workers: 0, due: 0 };
+  if (role === 'supervisor') {
+    out.shops = Object.values(d().shops || {}).filter((s) => s.supervisorId === x.sid).length;
+    out.due = (d().ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === x.sid && e.status === 'accrued').reduce((a, e) => a + e.share, 0);
+  }
+  if (role === 'shop') out.workers = Object.values(d().workers || {}).filter((w) => w.partnerId === x.p.id && !w.partnerRemoved).length;
+  if (role === 'est') out.workers = network.workersOfEst(x.e).length;
+  return out;
+}
+
+/** يجمّد الدور القديم. المال والسجلات تبقى */
+function retire(role, x, opts) {
+  const T = now();
+  if (role === 'supervisor') {
+    const others = Object.entries(d().staff).filter(([k, s]) => k !== x.key && s.role === 'area' && !s.test);
+    const to = opts.transferTo && others.find(([k]) => k.startsWith(opts.transferTo));
+    const mine = Object.values(d().shops || {}).filter((s) => s.supervisorId === x.sid);
+    if (mine.length && !to) throw Object.assign(new Error('عنده محلات: اختر مشرفاً تنقل إليه محلاته'), { status: 400, needTransfer: true });
+    if (to) {
+      for (const s of mine) s.supervisorId = to[0].slice(0, 10);
+      for (const i of Object.values(network.invites())) if (i.by && i.by.type === 'supervisor' && i.by.id === x.sid) i.by = { ...i.by, id: to[0].slice(0, 10), name: to[1].name };
+    }
+    d().formerStaff = d().formerStaff || {};
+    d().formerStaff[x.sid] = { name: x.name, email: x.email, phone: x.phone, role: 'area', at: T };
+    delete d().staff[x.key];
+    network.release((i) => i.staffId === x.sid || (x.email && String(i.email || '').toLowerCase() === x.email));
+    return { shopsMoved: to ? mine.length : 0 };
+  }
+  if (role === 'shop') {
+    let n = 0;
+    for (const w of Object.values(d().workers || {})) if (w.partnerId === x.p.id && !w.partnerRemoved) { partners.removeWorker(x.p, w); n++; }
+    partners.suspend(x.p, 'تبديل الدور بقرار المالك');
+    network.release((i) => i.partnerId === x.p.id);
+    delete x.p.userId;
+    return { workersFreed: n };
+  }
+  if (role === 'worker') {
+    const w = x.w;
+    w.verified = false; w.online = false; w.paused = true; w.suspendedAt = T; w.convertedAt = T;
+    const u = w.userId && d().users[w.userId]; if (u && u.role === 'worker') u.role = 'customer';
+    network.release((i) => i.type === 'worker' && (i.workerId === w.id || (w.userId && i.userId === w.userId)));
+    return {};
+  }
+  const e = x.e;
+  e.status = 'suspended'; e.suspendedAt = T; e.convertedAt = T; delete e.userId;
+  network.release((i) => i.type === 'est' && i.estId === e.id);
+  return { workersFreed: network.workersOfEst(e).length };
+}
+
+/** دعوة جديدة من الصفر بالدور الجديد (رابط جديد، حالة «لم تُرسل») */
+function freshInvite(to, name, phone, opts, normPhone) {
+  const ph = normPhone(phone); if (!ph) throw Object.assign(new Error('لا رقم جوال لهذا الشخص: أضفه أولاً'), { status: 400 });
+  let inv;
+  if (to === 'est') {
+    let e = Object.values(network.ests()).find((x) => x.phone === ph);
+    if (!e) e = network.findOrCreateEst(name, ph);
+    if (e.status === 'suspended' || e.convertedAt) { e.status = 'pending'; delete e.confirmedAt; delete e.userId; delete e.suspendedAt; delete e.convertedAt; }
+    inv = network.estInvite(e, OWNER);
+    if (inv.doneAt || inv.boundAt) network.release((i) => i.id === inv.id);
+  } else {
+    if (to === 'shop') {   // محل قديم مجمَّد برقمه: لا يلتقطه الربط بدل رحلة جديدة
+      for (const p of Object.values(d().partners || {})) if (p.phone === ph && p.status === 'suspended' && p.suspendReason === 'تبديل الدور بقرار المالك') { p.phoneWas = p.phone; p.phone = null; }
+    }
+    let extra = null;
+    if (to === 'supervisor' && opts.district) {
+      const dd = require('./districts').list().find((z) => z.id === opts.district);
+      if (!dd) throw Object.assign(new Error('الحي غير معروف'), { status: 400 });
+      extra = { district: dd.id, districtName: dd.name };
+    }
+    if (to === 'worker' && opts.shopPartnerId) extra = { shopPartnerId: opts.shopPartnerId };
+    const old = Object.values(network.invites()).find((i) => i.type === to && i.phone === ph && i.by.type === 'owner');
+    if (old && (old.boundAt || old.doneAt)) network.release((i) => i.id === old.id);
+    const r = network.add(to, [{ name, phone: ph }], OWNER, extra, (v) => v);
+    if (r.failed.length) throw Object.assign(new Error(r.failed[0].error), { status: 400 });
+    inv = network.invites()[r.added[0].id];
+    const r2 = network.renew(inv.id); if (r2.error) throw Object.assign(new Error(r2.error), { status: 400 });
+  }
+  delete inv.sentAt; delete inv.openedAt; inv.convertedFrom = true; inv.createdAt = now();
+  store.save();
+  return network.view(inv);
+}
+
+function run(from, id, to, opts, normPhone, who) {
+  if (!ROLES.includes(from) || !ROLES.includes(to)) throw Object.assign(new Error('دور غير صحيح'), { status: 400 });
+  if (from === to) throw Object.assign(new Error('هذا دوره الحالي'), { status: 400 });
+  const x = find(from, id); if (!x) throw Object.assign(new Error('غير موجود'), { status: 404 });
+  if (!normPhone(x.phone)) throw Object.assign(new Error('لا رقم جوال محفوظ له: لا أستطيع إنشاء دعوة جديدة'), { status: 400 });
+  const r = retire(from, x, opts);
+  const invite = freshInvite(to, x.name, x.phone, opts, normPhone);
+  const a = (d().audit = d().audit || []); a.push({ at: now(), what: 'convertRole', name: x.name, from, to, by: who || 'owner' }); if (a.length > 1000) a.splice(0, a.length - 1000); store.save();
+  return { ok: true, name: x.name, from, to, ...r, invite };
+}
+
+module.exports = { plan, run, find, OWNER };

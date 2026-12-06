@@ -206,6 +206,62 @@ class _PersonActionCardState extends State<PersonActionCard> {
     if (j != null && mounted) await _after();
   }
 
+  /// تبديل الدور (للمالك): يُجمَّد دوره الحالي وتبدأ له بطاقة ودعوة جديدتان من الصفر
+  Future<void> _convert() async {
+    const names = {'supervisor': 'مشرف منطقة', 'shop': 'محل', 'worker': 'فني', 'est': 'مؤسسة'};
+    final to = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
+          Text('بدّل دور ${i['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          const Text('يُجمَّد دوره الحالي بلا حذف، وتبدأ له رحلة جديدة من الصفر بدعوة جديدة.', style: TextStyle(color: muted)),
+          const SizedBox(height: 8),
+          for (final r in names.entries.where((e) => e.key != widget.role))
+            ListTile(key: Key('cv_to_${r.key}_${i['id']}'), title: Text('يصير ${r.value}', style: const TextStyle(fontWeight: FontWeight.w800)), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.pop(ctx, r.key)),
+        ]),
+      ),
+    );
+    if (to == null || !mounted) return;
+    final body = {'from': widget.role, 'id': '${i['staffId'] ?? i['id']}', 'to': to};
+    final pl = await call(context, () => Api.post('/api/admin/people/convert', {...body, 'dryRun': true}));
+    if (pl == null || !mounted) return;
+    String? transferTo;
+    final shops = (pl['shops'] as num?)?.toInt() ?? 0;
+    if (shops > 0) {
+      final others = maps(i['others']);
+      if (others.isEmpty) { toast(context, 'عنده $shops محلات ولا مشرف آخر لتنقلها إليه. أضف مشرفاً أولاً'); return; }
+      transferTo = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
+            Text('لمن تنتقل $shops محلات؟', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            for (final o in others) ListTile(key: Key('cv_tr_${o['id']}'), title: Text('${o['name']}'), onTap: () => Navigator.pop(ctx, '${o['id']}')),
+          ]),
+        ),
+      );
+      if (transferTo == null || !mounted) return;
+    }
+    final extra = [
+      if (shops > 0) 'تنتقل محلاته ($shops) إلى المشرف الذي اخترت',
+      if (((pl['workers'] as num?) ?? 0) > 0) 'يصير فنيّوه (${pl['workers']}) بلا محل حتى تربطهم',
+      if (((pl['due'] as num?) ?? 0) > 0) 'مستحقاته ${pl['due']} ريال تبقى في سجله',
+    ];
+    if (!await confirmSheet(context, 'تحويل ${i['name']} إلى ${names[to]}؟\n${extra.join('\n')}${extra.isEmpty ? '' : '\n'}يتجمّد دوره القديم ولا يُحذف.', yes: 'بدّل')) return;
+    if (!mounted) return;
+    final r = await call(context, () => Api.post('/api/admin/people/convert', {...body, if (transferTo != null) 'transferTo': transferTo}));
+    if (r == null || !mounted) return;
+    await _after();
+    if (!mounted) return;
+    toast(context, 'صار ${i['name']} ${names[to]}. أرسل له دعوته الجديدة');
+    final inv = r['invite'];
+    if (inv is Map && inv['wa'] != null) {
+      await sendInvite(context, '${inv['wa']}');
+      if (mounted) await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
+      if (mounted) await _after();
+    }
+  }
+
   Future<void> _deleteInvite() async {
     if (!await confirmSheet(context, 'حذف دعوة ${i['name']}؟ يتوقف رابطها عن العمل.', yes: 'احذف')) return;
     await call(context, () => Api.post(api.delete('${i['inviteId']}'), {}));
@@ -335,6 +391,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
             if (pending && stage.isNotEmpty) OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟')),
             if (due > 0 && owner) FilledButton(key: Key('sup_settle_${i['staffId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC107), foregroundColor: Colors.black87), onPressed: busy ? null : _settle, child: const Text('حوّلتُ له المستحقات')),
             if (owner && isSup && i['staffId'] != null) OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف')),
+            if (owner && linked) OutlinedButton.icon(key: Key('cv_${i['id']}'), onPressed: busy ? null : _convert, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('بدّل دوره')),
             if ((owner || widget.api != null) && pending) OutlinedButton.icon(key: Key('del_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: _deleteInvite, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('احذف الدعوة')),
           ]),
           if (open) _panel(),

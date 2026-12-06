@@ -50,6 +50,9 @@ class _RolePeopleState extends State<RolePeople> {
           if (widget.owner) b('people_map_shops', 'محلات الخريطة', Icons.storefront_outlined, const ShopsAdminScreen()),
           if (!widget.owner) b('people_net', 'المناطق', Icons.map_outlined, const NetworkAdminScreen()),
         ],
+      'worker' || 'est' => [
+          if (widget.owner) bigAdd('add_${widget.role}', widget.role == 'worker' ? 'أنشئ رابط فني (اسمه وجواله)' : 'أنشئ رابط مؤسسة (اسمها وجوالها)', widget.role == 'worker' ? Icons.build_outlined : Icons.apartment, AddPeopleScreen(title: widget.role == 'worker' ? 'أضف فنيين' : 'أضف مؤسسات', only: widget.role, extra: {'type': widget.role}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent', cards: PersonCards(path: '/api/admin/people/${widget.role}', role: widget.role, api: PersonApi.admin(widget.role)))),
+        ],
       _ => [],
     };
   }

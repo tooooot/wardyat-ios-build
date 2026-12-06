@@ -301,7 +301,8 @@ function setup(token, body, normPhone) {
   }
   if (inv.type === 'worker') {
     const p = (d().partners || {})[inv.shopPartnerId];
-    if (!p || p.status !== 'active') return fail('المحل الذي أُضفت إليه غير متاح');
+    const noShop = !inv.shopPartnerId && inv.by.type === 'owner';   // دعوة المالك لفني بلا محل: يُسجَّل «بلا محل» حتى تربطه الإدارة
+    if (!noShop && (!p || p.status !== 'active')) return fail('المحل الذي أُضفت إليه غير متاح');
     const craft = String(body.craft || ''); if (!crafts().some((c) => c.id === craft)) return fail('اختر حرفتك');
     let e = inv.estId ? ests()[inv.estId] : null;
     if (!e) {
@@ -315,19 +316,20 @@ function setup(token, body, normPhone) {
     }
     let w = Object.values(d().workers).find((x) => x.userId === user.id) || Object.values(d().workers).find((x) => x.phone === inv.phone && !x.test);
     const fromShop = inv.by.type === 'shop';
-    if (w && w.partnerId && w.partnerId !== p.id && !w.partnerRemoved && !w.autoPlaced) return fail('أنت ضمن فريق محل آخر. اطلب منه إزالتك أولاً.');
+    if (p && w && w.partnerId && w.partnerId !== p.id && !w.partnerRemoved && !w.autoPlaced) return fail('أنت ضمن فريق محل آخر. اطلب منه إزالتك أولاً.');
     if (!w) { const { slugify } = require('./core'); w = { id: store.id('w'), phone: inv.phone, name: inv.name, craft, slug: slugify(inv.name), claimed: false, verified: false, online: false, jobs: 0, rating: 0, ratingCount: 0, createdAt: now() }; d().workers[w.id] = w; }
-    Object.assign(w, { craft, claimed: true, userId: user.id, estId: e ? e.id : w.estId || null, partnerId: p.id, partnerSince: now(), partnerRemoved: null });
-    delete w.autoPlaced; delete w.estPaused;
-    const sh = p.shopId && d().shops[p.shopId];
+    Object.assign(w, { craft, claimed: true, userId: user.id, estId: e ? e.id : w.estId || null, ...(p ? { partnerId: p.id, partnerSince: now(), partnerRemoved: null } : {}) });
+    delete w.autoPlaced; delete w.estPaused; delete w.suspendedAt; delete w.paused; delete w.convertedAt;
+    const sh = p && p.shopId && d().shops[p.shopId];
     if (hasPt) { w.lat = lat; w.lng = lng; } else if (w.lat == null && sh) { w.lat = sh.lat; w.lng = sh.lng; w.approxLocation = true; }
     // أضافه محله: موثّق بكفالته. أضافته مؤسسته: ينتظر قبول المحل
-    if (fromShop) { w.vouchedBy = p.id; w.approvedAt = now(); w.verified = true; delete w.heldForShop; w.shopNotified = p.id; }
+    if (!p) { w.verified = false; w.heldForShop = w.heldForShop || now(); }
+    else if (fromShop) { w.vouchedBy = p.id; w.approvedAt = now(); w.verified = true; delete w.heldForShop; w.shopNotified = p.id; }
     else { w.verified = false; delete w.shopNotified; }
     user.role = 'worker'; user.name = user.name || w.name; if (!user.phone) user.phone = inv.phone;
     inv.doneAt = now(); inv.workerId = w.id; store.save();
     if (w.verified && !shoprule.shopOk(w)) { w.verified = false; w.heldForShop = now(); store.save(); }
-    return { done: true, waiting: !w.verified ? (fromShop && e ? `بانتظار مؤسسة «${e.name}» أن تفتح لوحتها` : 'بانتظار قبول المحل') : null };
+    return { done: true, waiting: !w.verified ? (!p ? 'بانتظار ربطك بمحل من الإدارة' : fromShop && e ? `بانتظار مؤسسة «${e.name}» أن تفتح لوحتها` : 'بانتظار قبول المحل') : null };
   }
   return fail('لا يحتاج هذا الرابط بيانات إضافية');
 }
