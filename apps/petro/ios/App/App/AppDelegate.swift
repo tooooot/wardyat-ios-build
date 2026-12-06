@@ -8,9 +8,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // نداء الكورة: زرّا «جاي معكم/مشغول» يظهران على إشعار القفل بضغطة مطوّلة (category=FOOTBALL_CALL في حمولة APNs).
+        // نداء الكورة: زرّا «سأحضر/مشغول» يظهران على إشعار القفل بضغطة مطوّلة (category=FOOTBALL_CALL في حمولة APNs).
         // الأزرار تفتح التطبيق (.foreground) وتصل الواجهة عبر pushNotificationActionPerformed بمعرّف join|busy.
-        let join = UNNotificationAction(identifier: "join", title: "🙋 جاي معكم", options: [.foreground])
+        let join = UNNotificationAction(identifier: "join", title: "🙋 سأحضر", options: [.foreground])
         let busy = UNNotificationAction(identifier: "busy", title: "😅 مشغول", options: [.foreground])
         let football = UNNotificationCategory(identifier: "FOOTBALL_CALL", actions: [join, busy], intentIdentifiers: [], options: [])
         UNUserNotificationCenter.current().setNotificationCategories([football])
@@ -48,6 +48,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        // ضغطة يوم من ويدجت التقويم: petro://day/yyyy-MM-dd
+        if url.scheme == "petro", url.host == "day" { ShiftWidgetPlugin.deliverDay(url.lastPathComponent); return true }
         // Called when the app was launched with a url. Feel free to add additional processing here,
         // but if you want the App API to support tracking app url opens, make sure to keep this call
         return ApplicationDelegateProxy.shared.application(app, open: url, options: options)

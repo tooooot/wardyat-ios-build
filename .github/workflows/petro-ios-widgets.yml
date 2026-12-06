@@ -1,0 +1,38 @@
+name: Petro iOS widget shots
+on: { workflow_dispatch: {} }
+jobs:
+  shots:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: Build renderer
+        run: |
+          mkdir -p build/R.app
+          sed 's/^@main$//' apps/petro/ios/App/PetroWidget/PetroWidget.swift > build/Widget.swift
+          xcrun -sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios17.0-simulator build/Widget.swift ci/petro-widgets/render.swift -o build/R.app/R
+          xcrun actool apps/petro/ios/App/PetroWidget/Assets.xcassets --compile build/R.app --platform iphonesimulator --minimum-deployment-target 17.0 --output-format human-readable-text
+          cat > build/R.app/Info.plist <<'PL'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>CFBundleIdentifier</key><string>net.wardyat.render</string>
+          <key>CFBundleExecutable</key><string>R</string>
+          <key>CFBundleName</key><string>R</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>1.0</string>
+          <key>CFBundleVersion</key><string>1</string>
+          <key>UILaunchScreen</key><dict/>
+          </dict></plist>
+          PL
+      - name: Render on simulator
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 1[5-7]' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/R.app
+          xcrun simctl launch --console-pty "$UDID" net.wardyat.render || true
+          mkdir -p shots; cp "$(xcrun simctl get_app_container "$UDID" net.wardyat.render data)"/Documents/*.png shots/
+          ls -l shots
+      - uses: actions/upload-artifact@v4
+        with: { name: petro-ios-widgets, path: shots }

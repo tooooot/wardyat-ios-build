@@ -11,7 +11,24 @@ public class ShiftWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTheme", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takePendingDay", returnType: CAPPluginReturnPromise),
     ]
+
+    private static var pendingDay: String?
+    private static weak var instance: ShiftWidgetPlugin?
+    public override func load() { ShiftWidgetPlugin.instance = self }
+
+    /// ضغطة يوم من ويدجت التقويم (petro://day/yyyy-MM-dd): تُرسل للواجهة إن كانت حيّة، وتُحفظ للبدء البارد
+    static func deliverDay(_ key: String) {
+        guard key.range(of: "^\\d{4}-\\d{2}-\\d{2}$", options: .regularExpression) != nil else { return }
+        if let i = instance { i.notifyListeners("widgetDay", data: ["day": key]); pendingDay = nil } else { pendingDay = key }
+    }
+
+    @objc func takePendingDay(_ call: CAPPluginCall) {
+        let d = ShiftWidgetPlugin.pendingDay
+        ShiftWidgetPlugin.pendingDay = nil
+        call.resolve(d.map { ["day": $0] } ?? [:])
+    }
 
     private var group: String? { Bundle.main.object(forInfoDictionaryKey: "KeychainGroup") as? String }
 
@@ -37,9 +54,10 @@ public class ShiftWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("invalid data"); return
         }
         let cal = call.getString("cal")
-        if let c = cal, !(c.hasPrefix("c1;") && c.count <= 20000) { call.reject("invalid data"); return }
+        if let c = cal, !(c.hasPrefix("c1;") && c.count <= 60000) { call.reject("invalid data"); return }
         guard save("data", data) else { call.reject("keychain unavailable"); return }
         if let c = cal { _ = save("cal", c) }
+        if let top = call.getString("top"), top.hasPrefix("t1;"), top.count <= 2000 { _ = save("top", top) }
         if let t = call.getString("theme"), themes.contains(t) { _ = save("theme", t) }
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()

@@ -62,6 +62,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.googleusercontent.apps.37245051104-l3pvb3ng243mmgjqam85iehhhf19oqbe</string>
+				<string>petro</string>
 			</array>
 		</dict>
 	</array>
