@@ -8,6 +8,7 @@ import { ThemeProvider } from "next-themes";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { AuthProviderRoot } from "@/contexts/AuthContext";
+import { InviteGate } from "@/components/InviteGate";
 import { isNativeApp } from "@/utils/capacitorPush";
 import { StoreLanding } from "@/components/StoreLanding";
 
@@ -30,6 +31,7 @@ const App = () => isNativeApp() || import.meta.env.VITE_WEB_APP === "1" ? (
   <QueryClientProvider client={queryClient}>
     <AuthProviderRoot>
     <VisitTracker />
+    <InviteGate />
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <TooltipProvider>
         <Toaster />

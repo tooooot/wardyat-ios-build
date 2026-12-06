@@ -19,6 +19,8 @@ interface AuthContextValue {
   isAnonymous: boolean;
   loading: boolean;
   roles: RoleRow[];
+  /** يعيد تحميل الأدوار (بعد قبول دعوة مثلاً) */
+  refreshRoles: () => void;
   isAdmin: boolean;
   /** مدير أو مُدخِل بيانات أو محرر رواتب: يضيف مواعيد الرواتب */
   canEnterData: boolean;
@@ -88,11 +90,13 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
   }, []);
 
   const userId = session?.user?.id;
+  const [rolesTick, setRolesTick] = useState(0);
+  const refreshRoles = useCallback(() => setRolesTick((n) => n + 1), []);
   useEffect(() => {
     if (!userId) { setRoles([]); return; }
     supabase.from('user_roles').select('role, field_id, shift_group').eq('user_id', userId)
       .then(({ data }) => setRoles((data ?? []) as RoleRow[]));
-  }, [userId]);
+  }, [userId, rolesTick]);
 
   const isAdmin = roles.some(r => r.role === 'admin');
   const canEnterData = isAdmin || roles.some(r => r.role === 'moderator' || r.role === 'payroll_editor');
@@ -163,7 +167,7 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
   }, [signOut]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, user: session?.user ?? null, isAnonymous: !!session?.user?.is_anonymous, loading, roles, isAdmin, canEnterData, canEditCalendar, canEditPayroll, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount }),
+    () => ({ session, user: session?.user ?? null, isAnonymous: !!session?.user?.is_anonymous, loading, roles, refreshRoles, isAdmin, canEnterData, canEditCalendar, canEditPayroll, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount }),
     [session, loading, roles, isAdmin, canEnterData, canEditCalendar, canEditPayroll, isCaptainOf, isLead, isProviderConfigured, signIn, signOut, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, Share2, X } from 'lucide-react';
+import { ChevronLeft, Contact, Share2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
+import { inviteMessage, nativeContacts, pickContact, waNumber } from '@/utils/inviteLink';
 
 export type Role = 'admin' | 'moderator' | 'captain' | 'lead_captain' | 'calendar_editor' | 'payroll_editor';
 export interface RoleRow { role: Role; field_id: string | null; field_name: string | null; shift_group: string | null }
@@ -11,8 +12,6 @@ interface FieldRow { id: string; name: string }
 
 const db = supabase as any;
 const GROUPS = ['A', 'B', 'C', 'D'];
-const PLAY_URL = 'https://play.google.com/store/apps/details?id=net.wardyat.petro';
-const APPLE_URL = 'https://apps.apple.com/sa/app/petro-shifts/id6818854174';
 
 export const ROLE_NAME: Record<Role, string> = { admin: 'مدير', moderator: 'مُدخِل بيانات', captain: 'كابتن وردية', lead_captain: 'كابتن رئيسي', calendar_editor: 'محرر المواعيد', payroll_editor: 'محرر الرواتب' };
 /** سطر واحد يشرح كل دور قبل منحه */
@@ -36,7 +35,7 @@ function useFields() {
 }
 
 /** الصفحة 1: قائمة واحدة بالمسجّلين؛ اللمس يفتح صفحة الشخص */
-export function PeopleList({ onOpen, onInvite, reloadKey }: { onOpen: (p: Person) => void; onInvite: () => void; reloadKey: number }) {
+export function PeopleList({ onOpen, onInvite, onResend, reloadKey }: { onOpen: (p: Person) => void; onInvite: () => void; onResend: (l: PendingLink) => void; reloadKey: number }) {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [q, setQ] = useState('');
   const load = useCallback(async () => {
@@ -53,7 +52,8 @@ export function PeopleList({ onOpen, onInvite, reloadKey }: { onOpen: (p: Person
   }, [people, q]);
   return (
     <div data-testid="people-list" className="space-y-3">
-      <button data-testid="invite-open" onClick={onInvite} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground">دعوة شخص جديد</button>
+      <button data-testid="invite-open" onClick={onInvite} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground">إضافة مشرف</button>
+      <PendingInvites reloadKey={reloadKey} onResend={onResend} />
       <Input placeholder="ابحث بالاسم أو الإيميل" value={q} onChange={(e) => setQ(e.target.value)} />
       {people === null && <p className="text-xs text-muted-foreground">أجهّز القائمة…</p>}
       {people && shown.length === 0 && <p className="text-xs text-muted-foreground">لا أحد مطابق.</p>}
@@ -105,10 +105,35 @@ export function PersonPage({ person, onChanged, onAddRole }: { person: Person; o
   );
 }
 
-/** اختيار الدور: شاشة واحدة، سطر يشرح كل دور. person = منح لمسجّل، وإلا دعوة بإيميل */
-export function RolePicker({ person, leadMode, onDone }: { person?: Person; leadMode?: boolean; onDone: (invitedEmail?: string, roleLabel?: string) => void }) {
+export interface Invitee { name: string; phone: string }
+
+/** الخطوة ١: من المشرف؟ منتقي جهات الاتصال، أو الاسم والرقم يدوياً */
+export function ContactStep({ onNext }: { onNext: (i: Invitee) => void }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const fromContacts = async () => {
+    const c = await pickContact();
+    if (!c) { toast('لم تُختر جهة اتصال. اكتب الاسم والرقم'); return; }
+    onNext(c);
+  };
+  const ok = name.trim().length > 0 && waNumber(phone).length >= 9;
+  return (
+    <div data-testid="contact-step" className="space-y-3">
+      <div className="text-lg font-bold text-foreground">من المشرف؟</div>
+      {nativeContacts() && (
+        <button data-testid="pick-contact" onClick={fromContacts} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"><Contact className="h-4 w-4" />من جهات الاتصال</button>
+      )}
+      <div className="text-xs text-muted-foreground">{nativeContacts() ? 'أو اكتب الاسم والرقم:' : 'اكتب الاسم والرقم:'}</div>
+      <Input placeholder="اسمه" value={name} onChange={(e) => setName(e.target.value)} />
+      <Input dir="ltr" inputMode="tel" placeholder="05xxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} />
+      <button data-testid="contact-next" disabled={!ok} onClick={() => onNext({ name: name.trim(), phone: phone.trim() })} className="w-full rounded-xl border border-border py-3 text-sm font-semibold disabled:opacity-50">التالي</button>
+    </div>
+  );
+}
+
+/** اختيار الدور: شاشة واحدة، سطر يشرح كل دور. person = منح لمسجّل، وإلا رابط دعوة لـ invitee */
+export function RolePicker({ person, invitee, leadMode, onDone }: { person?: Person; invitee?: Invitee; leadMode?: boolean; onDone: (token?: string, roleLabel?: string) => void }) {
   const fields = useFields();
-  const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('captain');
   const [fieldId, setFieldId] = useState('');
   const [group, setGroup] = useState('');
@@ -116,36 +141,28 @@ export function RolePicker({ person, leadMode, onDone }: { person?: Person; lead
   useEffect(() => { if (!fieldId && fields[0]) setFieldId(fields[0].id); }, [fields, fieldId]);
   const roles = ROLE_ORDER.filter((r) => !leadMode || r === 'captain');
   const needsField = role === 'captain' || role === 'lead_captain';
-  const emailOk = !!person || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
-  const ok = emailOk && (!needsField || !!fieldId);
+  const ok = !needsField || !!fieldId;
 
   const submit = async () => {
     if (role === 'admin' && !window.confirm('دور «مدير» يعطي كل الصلاحيات ويستطيع تعيين غيره. متأكد؟')) return;
     setBusy(true);
-    let error: any;
     if (person) {
-      ({ error } = await db.rpc('grant_role_to_user', { _uid: person.user_id, _role: role, _field_id: needsField ? fieldId : null, _group: role === 'captain' && group ? group : null }));
-    } else if (role === 'captain') {
-      ({ error } = await db.rpc('grant_shift_captain_by_email', { _email: email.trim(), _field_id: fieldId, _group: group || null }));
-    } else if (role === 'lead_captain') {
-      ({ error } = await db.rpc('grant_lead_captain_by_email', { _email: email.trim(), _field_id: fieldId }));
-    } else {
-      ({ error } = await db.rpc('grant_role_by_email', { _email: email.trim(), _role: role }));
+      const { error } = await db.rpc('grant_role_to_user', { _uid: person.user_id, _role: role, _field_id: needsField ? fieldId : null, _group: role === 'captain' && group ? group : null });
+      setBusy(false);
+      if (error) { toast.error('تعذّر المنح'); return; }
+      toast.success('أُضيف الدور');
+      onDone();
+      return;
     }
+    const { data, error } = await db.rpc('create_role_invite_link', { _role: role, _field_id: needsField ? fieldId : null, _group: role === 'captain' && group ? group : null, _name: invitee?.name ?? null });
     setBusy(false);
-    if (error) { toast.error('تعذّر التعيين'); return; }
-    toast.success(person ? 'أُضيف الدور' : 'سُجّلت الدعوة');
-    onDone(person ? undefined : email.trim(), ROLE_NAME[role]);
+    if (error || typeof data !== 'string') { toast.error('تعذّر إنشاء الرابط'); return; }
+    onDone(data, ROLE_NAME[role]);
   };
 
   return (
     <div data-testid="role-picker" className="space-y-3">
-      {!person && (
-        <div className="space-y-1">
-          <div className="text-xs font-semibold text-muted-foreground">إيميل الشخص (نفس إيميل Google أو Apple الذي يدخل به)</div>
-          <Input dir="ltr" type="email" placeholder="name@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-      )}
+      {invitee && <div className="text-lg font-bold text-foreground">ماذا يفعل {invitee.name}؟</div>}
       <div className="space-y-2">
         {roles.map((r) => (
           <button key={r} onClick={() => setRole(r)} className={`flex w-full items-center gap-2 rounded-xl border p-3 text-right ${role === r ? 'border-primary bg-primary/10' : 'border-border bg-card'}`}>
@@ -168,15 +185,19 @@ export function RolePicker({ person, leadMode, onDone }: { person?: Person; lead
         </select>
       )}
       <button data-testid="role-confirm" disabled={!ok || busy} onClick={submit} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
-        {busy ? 'جارٍ الحفظ…' : person ? 'منح الدور' : 'تسجيل الدعوة'}
+        {busy ? 'جارٍ الحفظ…' : person ? 'منح الدور' : 'التالي'}
       </button>
     </div>
   );
 }
 
-/** بعد تسجيل الدعوة: رسالة جاهزة بروابط التحميل، تُرسل يدوياً (مشاركة أو نسخ) */
-export function InviteShare({ email, roleLabel, onDone }: { email: string; roleLabel: string; onDone: () => void }) {
-  const text = `دعوة لإدارة «ورديات بترو» بدور: ${roleLabel}\n\nحمّل التطبيق:\nأندرويد: ${PLAY_URL}\nآيفون: ${APPLE_URL}\n\nادخل بنفس الإيميل: ${email}\nيصلك الدور تلقائياً عند أول دخول.`;
+/** الخطوة ٣: الرسالة جاهزة برابطه الشخصي؛ تضغط الإرسال بيدك */
+export function InviteShare({ name, phone, roleLabel, token, onDone }: { name: string; phone?: string; roleLabel: string; token: string; onDone: () => void }) {
+  const text = inviteMessage(roleLabel, token);
+  const wa = async () => {
+    const n = waNumber(phone ?? '');
+    window.open(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  };
   const share = async () => {
     try {
       if (navigator.share) { await navigator.share({ text }); return; }
@@ -186,12 +207,39 @@ export function InviteShare({ email, roleLabel, onDone }: { email: string; roleL
   };
   return (
     <div data-testid="invite-share" className="space-y-3">
-      <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm leading-relaxed">
-        سُجّل الدور لـ <span dir="ltr" className="font-semibold">{email}</span>. يصله تلقائياً عند أول دخول بهذا الإيميل. أرسل له الرسالة ليحمّل التطبيق إن لم يكن عنده:
-      </div>
+      <div className="text-lg font-bold text-foreground">أرسل لـ {name}</div>
+      <div className="rounded-xl border border-border bg-card p-3 text-sm">دور: <b>{roleLabel}</b><div className="text-[11px] text-muted-foreground">الرابط له وحده، صالح ٣ أيام، ويُستعمل مرة واحدة.</div></div>
       <pre className="whitespace-pre-wrap rounded-xl border border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground">{text}</pre>
-      <button onClick={share} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"><Share2 className="h-4 w-4" />إرسال الدعوة</button>
-      <button onClick={onDone} className="w-full rounded-xl border border-border py-3 text-sm font-semibold">تم</button>
+      {!!phone && <button data-testid="send-wa" onClick={wa} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"><Share2 className="h-4 w-4" />أرسل بالواتساب</button>}
+      <button onClick={share} className="w-full rounded-xl border border-border py-3 text-sm font-semibold">مشاركة بتطبيق آخر</button>
+      <button onClick={onDone} className="w-full py-2 text-xs text-muted-foreground">تم</button>
+    </div>
+  );
+}
+
+export interface PendingLink { token: string; role: Role; invitee_name: string | null; field_name: string | null; shift_group: string | null; expires_at: string }
+/** دعوات أنشأتها ولم تُقبل بعد: إعادة إرسال أو إلغاء */
+export function PendingInvites({ reloadKey, onResend }: { reloadKey: number; onResend: (l: PendingLink) => void }) {
+  const [rows, setRows] = useState<PendingLink[]>([]);
+  const load = useCallback(async () => { const r = await db.rpc('list_role_invite_links'); setRows(r.error ? [] : ((r.data ?? []) as PendingLink[])); }, []);
+  useEffect(() => { void load(); }, [load, reloadKey]);
+  if (!rows.length) return null;
+  const cancel = async (l: PendingLink) => {
+    if (!window.confirm(`إلغاء دعوة ${l.invitee_name || 'هذا الشخص'}؟`)) return;
+    await db.rpc('revoke_role_invite_link', { _token: l.token }); void load();
+  };
+  return (
+    <div data-testid="pending-invites" className="space-y-2">
+      <div className="text-xs font-semibold text-muted-foreground">دعوات بانتظار القبول ({rows.length})</div>
+      {rows.map((l) => (
+        <div key={l.token} className="flex items-center gap-2 rounded-xl border border-border bg-card p-3">
+          <button onClick={() => onResend(l)} className="min-w-0 flex-1 text-right">
+            <span className="block truncate text-sm font-semibold text-foreground">{l.invitee_name || 'بدون اسم'}</span>
+            <span className="block truncate text-[11px] text-muted-foreground">{chipText({ role: l.role, field_name: l.field_name, shift_group: l.shift_group })} · اضغط لإعادة الإرسال</span>
+          </button>
+          <button aria-label="إلغاء الدعوة" onClick={() => cancel(l)} className="rounded-lg border border-border p-2 text-destructive"><X className="h-4 w-4" /></button>
+        </div>
+      ))}
     </div>
   );
 }

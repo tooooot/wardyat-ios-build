@@ -2,6 +2,8 @@ import Foundation
 import Capacitor
 import WidgetKit
 import Security
+import UIKit
+import ContactsUI
 
 /// يستلم من الواجهة جدول الورديات والتقويم والثيم ويحفظها في App Group ليقرأها ويدجت الشاشة الرئيسية.
 @objc(ShiftWidgetPlugin)
@@ -68,5 +70,52 @@ public class ShiftWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
         guard save("theme", t) else { call.reject("keychain unavailable"); return }
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
+    }
+}
+
+/// منتقي جهات الاتصال (بلا إذن: منتقي النظام يعيد الجهة المختارة فقط) + استلام رابط الدعوة petro://invite/<token>
+@objc(ContactPickPlugin)
+public class ContactPickPlugin: CAPPlugin, CAPBridgedPlugin, CNContactPickerDelegate {
+    public let identifier = "ContactPickPlugin"
+    public let jsName = "ContactPick"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takePendingInvite", returnType: CAPPluginReturnPromise),
+    ]
+    private static var pendingInvite: String?
+    private static weak var instance: ContactPickPlugin?
+    private var pickCall: CAPPluginCall?
+    public override func load() { ContactPickPlugin.instance = self }
+
+    static func deliverInvite(_ token: String) {
+        guard token.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else { return }
+        if let i = instance { i.notifyListeners("invite", data: ["token": token]); pendingInvite = nil } else { pendingInvite = token }
+    }
+
+    @objc func takePendingInvite(_ call: CAPPluginCall) {
+        let t = ContactPickPlugin.pendingInvite
+        ContactPickPlugin.pendingInvite = nil
+        call.resolve(t.map { ["token": $0] } ?? [:])
+    }
+
+    @objc func pick(_ call: CAPPluginCall) {
+        pickCall = call
+        DispatchQueue.main.async {
+            let vc = CNContactPickerViewController()
+            vc.delegate = self
+            vc.displayedPropertyKeys = [CNContactPhoneNumbersKey]
+            self.bridge?.viewController?.present(vc, animated: true)
+        }
+    }
+
+    public func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty) {
+        let c = contactProperty.contact
+        let phone = (contactProperty.value as? CNPhoneNumber)?.stringValue ?? ""
+        let name = CNContactFormatter.string(from: c, style: .fullName) ?? ""
+        pickCall?.resolve(["name": name, "phone": phone]); pickCall = nil
+    }
+
+    public func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
+        pickCall?.resolve([:]); pickCall = nil
     }
 }

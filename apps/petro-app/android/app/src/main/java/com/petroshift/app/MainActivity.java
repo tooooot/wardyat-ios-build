@@ -12,17 +12,21 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ShiftWidgetPlugin.class);
         registerPlugin(FootballCallPlugin.class);
+        registerPlugin(ContactPickPlugin.class);
         super.onCreate(savedInstanceState);
         // بدء بارد من شاشة النداء/أزرار الإشعار: الواجهة لم تُحمَّل بعد، فنحفظ الإجراء لتأخذه عبر FootballCall.consume()
         if (FootballCallState.isCall(getIntent())) FootballCallState.setPending(getIntent());
         // بدء بارد من ضغط يوم في ويدجت التقويم
         WidgetDayState.setPending(WidgetDayState.dayOf(getIntent()));
+        // بدء بارد من رابط دعوة petro://invite/<token>
+        ContactPickPlugin.setPending(ContactPickPlugin.tokenOf(getIntent()));
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        ContactPickPlugin.deliver(ContactPickPlugin.tokenOf(intent));
         String widgetDay = WidgetDayState.dayOf(intent);
         if (widgetDay != null && getBridge() != null && getBridge().getWebView() != null) {
             // التطبيق حيّ: نرسل اليوم للواجهة مباشرة (والتاريخ تحقّقنا من صيغته)

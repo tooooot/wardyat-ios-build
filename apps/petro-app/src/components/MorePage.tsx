@@ -189,6 +189,10 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
 
       )}
 
+      {isAdmin && (
+        <button data-testid="account-add-supervisor" onClick={() => { try { sessionStorage.setItem('petro_panel_start', 'invite'); } catch { /* */ } onNavigate('controlpanel'); }}
+          className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground">إضافة مشرف</button>
+      )}
       {GROUPS.map((g) => {
         const items = g.items.filter(visible);
         if (items.length === 0) return null;

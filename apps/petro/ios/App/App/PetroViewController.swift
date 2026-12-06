@@ -5,5 +5,6 @@ import Capacitor
 class PetroViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(ShiftWidgetPlugin())
+        bridge?.registerPluginInstance(ContactPickPlugin())
     }
 }

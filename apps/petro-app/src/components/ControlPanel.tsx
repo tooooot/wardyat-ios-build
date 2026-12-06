@@ -6,25 +6,25 @@ import { HolidaysSection, ShiftOffsetsSection, FieldsSection, RulesSection, Recu
 import { TeamManager } from '@/components/TeamManager';
 import { AdminPayrollPage } from '@/components/AdminPayrollPage';
 import { PayRulesAdmin } from '@/components/PayRulesAdmin';
-import { PeopleList, PersonPage, RolePicker, InviteShare, type Person } from '@/components/PeoplePages';
+import { PeopleList, PersonPage, RolePicker, InviteShare, ContactStep, chipText, type Person, type Invitee } from '@/components/PeoplePages';
 import type { PayrollEntry } from '@/utils/payrollCalendar';
 import type { TabType } from '@/components/BottomNav';
 
 type View =
   | 'home' | 'tasks'
-  | 'people' | 'person' | 'role' | 'invite' | 'invited' | 'players'
+  | 'people' | 'person' | 'role' | 'invite' | 'invite-role' | 'invited' | 'players'
   | 'dates' | 'dates-hol' | 'dates-pay' | 'dates-shift'
   | 'pay'
   | 'ball' | 'ball-fields' | 'ball-rules' | 'ball-rec' | 'ball-res';
 type Door = 'people' | 'dates' | 'pay' | 'ball';
 
 const PARENT: Partial<Record<View, View>> = {
-  tasks: 'home', people: 'home', person: 'people', role: 'person', invite: 'people', invited: 'people', players: 'people',
+  tasks: 'home', people: 'home', person: 'people', role: 'person', invite: 'people', 'invite-role': 'invite', invited: 'people', players: 'people',
   dates: 'home', 'dates-hol': 'dates', 'dates-pay': 'dates', 'dates-shift': 'dates', pay: 'home',
   ball: 'home', 'ball-fields': 'ball', 'ball-rules': 'ball', 'ball-rec': 'ball', 'ball-res': 'ball',
 };
 const TITLE: Record<View, string> = {
-  home: 'لوحة التحكم', tasks: 'مهامي', people: 'الأشخاص', person: 'الشخص', role: 'إضافة دور', invite: 'دعوة شخص', invited: 'أرسل الدعوة', players: 'اللاعبون',
+  home: 'لوحة التحكم', tasks: 'مهامي', people: 'الأشخاص', person: 'الشخص', role: 'إضافة دور', invite: 'إضافة مشرف · ١ من ٣', 'invite-role': 'إضافة مشرف · ٢ من ٣', invited: 'إضافة مشرف · ٣ من ٣', players: 'اللاعبون',
   dates: 'المواعيد', 'dates-hol': 'الأعياد والإجازات وحساب المواطن', 'dates-pay': 'مواعيد الرواتب والكعب', 'dates-shift': 'إزاحة دورة الورديات',
   pay: 'قواعد الرواتب', ball: 'الكورة', 'ball-fields': 'الملاعب', 'ball-rules': 'نوافذ الفراغ', 'ball-rec': 'التجمّع المتكرر', 'ball-res': 'النتائج',
 };
@@ -68,9 +68,10 @@ interface Props {
 export function ControlPanel({ onBack, onNavigate, payrollRaw, payrollError, savePayroll, removePayroll, payRules, savePayRules }: Props) {
   const { isAdmin, canEnterData, canEditCalendar, canEditPayroll, isLead, roles } = useAuth();
   const isCaptain = roles.some((r) => r.role === 'captain');
-  const [view, setView] = useState<View>('home');
+  const [view, setView] = useState<View>(() => { try { if (sessionStorage.getItem('petro_panel_start') === 'invite') { sessionStorage.removeItem('petro_panel_start'); return 'invite'; } } catch { /* */ } return 'home'; });
   const [person, setPerson] = useState<Person | null>(null);
-  const [invited, setInvited] = useState<{ email: string; role: string } | null>(null);
+  const [invitee, setInvitee] = useState<Invitee | null>(null);
+  const [invited, setInvited] = useState<{ name: string; phone?: string; role: string; token: string } | null>(null);
   const [reload, setReload] = useState(0);
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -126,6 +127,7 @@ export function ControlPanel({ onBack, onNavigate, payrollRaw, payrollError, sav
               <div data-testid="guide-alldone" className="flex items-center gap-2 rounded-2xl border border-border bg-card p-4 text-sm font-semibold text-emerald-600"><CheckCircle2 className="h-5 w-5" />كل شيء جاهز، لا شيء ينتظرك اليوم.</div>
             )
           )}
+          {isAdmin && <button data-testid="home-add-supervisor" onClick={() => go('invite')} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground">إضافة مشرف</button>}
           {canPeople && <Door testid="door-people" title="الأشخاص" hint="الأدوار والدعوات" badge={badge('people')} onClick={() => go('people')} />}
           {canDates && <Door testid="door-dates" title="المواعيد" hint="الأعياد، الإجازات، الرواتب" badge={badge('dates')} onClick={() => go('dates')} />}
           {canPay && <Door testid="door-pay" title="الرواتب" hint="قواعد البدلات والخصومات" badge={badge('pay')} onClick={() => go('pay')} />}
@@ -152,7 +154,8 @@ export function ControlPanel({ onBack, onNavigate, payrollRaw, payrollError, sav
       )}
 
       {view === 'people' && (isAdmin ? (
-        <PeopleList reloadKey={reload} onInvite={() => go('invite')} onOpen={(p) => { setPerson(p); go('person'); }} />
+        <PeopleList reloadKey={reload} onInvite={() => go('invite')} onOpen={(p) => { setPerson(p); go('person'); }}
+          onResend={(l) => { setInvited({ name: l.invitee_name || 'المشرف', role: chipText({ role: l.role, field_name: l.field_name, shift_group: l.shift_group }), token: l.token }); go('invited'); }} />
       ) : <TeamManager leadMode />)}
       {view === 'person' && person && isAdmin && (
         <PersonPage person={person} onAddRole={() => go('role')}
@@ -161,10 +164,11 @@ export function ControlPanel({ onBack, onNavigate, payrollRaw, payrollError, sav
       {view === 'role' && person && isAdmin && (
         <RolePicker person={person} onDone={() => { setReload((n) => n + 1); go('people'); }} />
       )}
-      {view === 'invite' && isAdmin && (
-        <RolePicker onDone={(email, role) => { setInvited({ email: email ?? '', role: role ?? '' }); setReload((n) => n + 1); go('invited'); }} />
+      {view === 'invite' && isAdmin && <ContactStep onNext={(i) => { setInvitee(i); go('invite-role'); }} />}
+      {view === 'invite-role' && isAdmin && invitee && (
+        <RolePicker invitee={invitee} onDone={(token, role) => { if (!token) return; setInvited({ name: invitee.name, phone: invitee.phone, role: role ?? '', token }); setReload((n) => n + 1); go('invited'); }} />
       )}
-      {view === 'invited' && invited && <InviteShare email={invited.email} roleLabel={invited.role} onDone={() => go('people')} />}
+      {view === 'invited' && invited && <InviteShare name={invited.name} phone={invited.phone} roleLabel={invited.role} token={invited.token} onDone={() => go('people')} />}
       {view === 'players' && isAdmin && <PlayersSection />}
 
       {view === 'dates' && (
