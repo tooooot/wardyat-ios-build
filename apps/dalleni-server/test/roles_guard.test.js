@@ -31,5 +31,5 @@ test('بطاقة المحل المنتظر ثانية في الأعلى وحرج
 test('قائمة المحلات: وسم الأصل وعدّاد التسجيل الفعلي', async () => {
   const j = (await call('GET', '/api/admin/shops', null, ADM)).j;
   assert.equal(j.items[0].id, '_summary'); assert.ok(j.counts.total >= 1);
-  assert.ok(j.items.some((x) => /سجّل بنفسه/.test(x.name)));
+  assert.ok(j.items.some((x) => /سجّل بنموذج التسجيل/.test(x.name)));
 });

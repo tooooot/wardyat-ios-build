@@ -1626,6 +1626,7 @@ async function admin(req, res, url, body) {
     const originOf = (sh) => {
       if (sh.test) return { k: 'test', rank: 5, tag: '🧪 تجربة' };
       const viaInv = invs.some((x) => (x.userId && x.userId === sh.userId) || (x.phone && x.phone === sh.phone));
+      if (sh.source === 'signup' && !sh.userId) return { k: 'self', rank: sh.status === 'pending' ? 0 : 1, tag: sh.supervisorId ? '🟢 سجّله مشرف المنطقة' : '🟢 سجّل بنموذج التسجيل' };
       if (sh.userId && sh.source === 'signup') return { k: 'self', rank: sh.status === 'pending' ? 0 : 1, tag: viaInv ? '🟢 سجّل بدعوة وبنفسه' : '🟢 سجّل بنفسه' };
       if (sh.userId || viaInv) return { k: 'invite', rank: 1, tag: '🟢 سجّل بدعوة' };
       if (sh.status === 'responsible') return { k: 'appointed', rank: 2, tag: '🟠 عيّنتَه ولم يسجّل بنفسه' };
