@@ -258,6 +258,7 @@ async function submitResult(k, body) {
 var V2 = require('./v2').mount({ queue, unitOf, LEVELS, levelOf, db, save, rid, today, ORIGIN, send, readBody, kidState, cleanKid, perDayOf, submitResult, snapshot, relayOf, dropRelay, dropKidRelays, RELAY_DIR });
 if (V2.migrate()) { try { fs.copyFileSync(DB_FILE, path.join(DATA_DIR, 'db.pre-v2.json')); } catch (_) {} save(); }
 const diagHandler = require('./diag').mount({ DATA_DIR, send, readBody });
+const trace = require('./trace').mount({ DATA_DIR, db });
 const tltestHandler = require('./tltest').mount({ DATA_DIR });
 const authHandler = require('./auth').mount({ db, save, rid, today, ORIGIN, send, readBody, V2 });
 const TEAM = process.env.APPLE_TEAM_PUB || '823299AJGN', BUNDLE = 'net.wardyat.thabat';
@@ -270,6 +271,7 @@ function cors(q,r){const o=q.headers.origin;if(o&&(CORS_OK.has(o)||(process.env.
 const server = http.createServer(async (req, res) => {
   try {
     if (cors(req, res)) return;
+    trace(req, res);
     const url = new URL(req.url, 'http://x');
     const p = decodeURIComponent(url.pathname);
     countWeb(req, p, url);

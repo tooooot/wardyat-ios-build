@@ -87,7 +87,8 @@ function chooserFull() {   // «من أنت؟» تظهر فقط لمن يطلب�
 }
 
 // ───── ربط الدعوة بعد التثبيت (أول تشغيل بلا حساب) ─────
-const devFp = () => { const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), and = /Android/.test(ua);
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);   // iPadOS قد يعرّف نفسه Macintosh
+const devFp = () => { const ua = navigator.userAgent, ios = isIOS(), and = /Android/.test(ua);
   return { plat: ios ? 'ios' : and ? 'android' : '', model: (ua.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || '', os: (ua.match(/(?:OS|Android) (\d+)/) || [])[1] || '', scr: screen.width + 'x' + screen.height + '@' + (window.devicePixelRatio || 1), lang: navigator.language || '', tz: (Intl.DateTimeFormat().resolvedOptions().timeZone) || '' }; };
 const takeToken = txt => { const m = /\/i\/([\w-]+)/.exec(String(txt || '')); return m ? m[1] : null; };
 function pasteInvite() {   // «وصلتني دعوة»: الصق الرابط من الحافظة أو يدوياً
@@ -116,7 +117,7 @@ async function referrerInvite() {   // أندرويد: Google Play يحمل رم
 }
 async function deferredInvite() {   // أول تشغيل داخل التطبيق: هل زار هذا الجهاز صفحة دعوة قبل دقائق؟
   if (!window.NATIVE || Date.now() - (+ls.get('ayah_dl_skip') || 0) < 30 * 60e3) return false;   // كل تشغيل بلا حساب (ليس مرة واحدة): قد يكون التطبيق مثبّتاً قبل الدعوة
-  let vid = ''; try { const D = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Device; if (D && /iPhone|iPad|iPod/.test(navigator.userAgent)) vid = ((await D.getId()) || {}).identifier || ''; } catch (_) {}   // iOS: معرّف المورّد نفسه الذي سجّله App Clip
+  let vid = ''; try { const D = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Device; if (D && isIOS()) vid = ((await D.getId()) || {}).identifier || ''; } catch (_) {}   // iOS: معرّف المورّد نفسه الذي سجّله App Clip
   let r; try { r = await api('v2/invite-match', 'POST', { fp: devFp(), vid }); } catch (_) { return false; }
   if (!r || !r.matches || !r.matches.length) return false;
   const pick = async mid => { try { const t = await api('v2/invite-match/claim', 'POST', { mid }); ls.set('ayah_invite', t.token); ls.set('ayah_kind', 'student'); boot(); } catch (_) { chooser(); } };
@@ -127,6 +128,13 @@ async function deferredInvite() {   // أول تشغيل داخل التطبيق
       el('button', { class: 'btn ghost', onclick: () => { ls.set('ayah_dl_skip', String(Date.now())); chooser(); } }, 'لست أنا'))));
   return true;
 }
+let rematching = false;   // رجوع الطفل للتطبيق بعد فتح صفحة الدعوة: نبحث عن دعوته من جديد دون أن يعود للرابط
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !window.NATIVE || rematching || ls.get('ayah_invite')) return;
+  const waiting = ls.get('ayah_session') ? !!(ME && ME.onboarding === 'invite') : !!document.querySelector('.signin');
+  if (!waiting) return;
+  rematching = true; try { if (!(await deferredInvite())) await clipboardInvite(); } finally { rematching = false; }
+});
 const inviteProblem = (title, text) => mount([empty('mail', title, text, el('button', { class: 'btn', onclick: () => { location.href = '/app'; } }, 'متابعة'))], true);
 async function claimInvite(token) {   // يُنفَّذ تلقائياً بعد الدخول: لا ضغطة إضافية ولا اختيار دور
   mount([el('div', { class: 'hero' }, el('div', { class: 'mute' }, 'لحظة…'), el('h1', {}, 'نربط حسابك بملفك')), skeleton(1)], true);
@@ -716,7 +724,7 @@ function route() {
   if (!ME) return;
   const ob = ME.onboarding;
   if (ME.account.role !== 'student' && (ob === 'family' || ob === 'kid' || ls.get('ayah_j'))) return journey();
-  if (ob === 'invite') return iAmKid();
+  if (ob === 'invite') { iAmKid(); deferredInvite().then(f => f || clipboardInvite()); return; }
   if (ME.account.role === 'guardian') return guardianRoute();
   if (here() === 'settings') return settingsScreen();
   ({ today: todayTab, achv: achvTab, me: meTab }[here()] || todayTab)();
