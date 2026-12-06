@@ -43,6 +43,8 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
       _apply(a, b);
     } on ApiError catch (e) {
       if (mounted) setState(() => err = e.message);
+    } catch (_) {
+      if (mounted) setState(() => err = 'تعذّر الاتصال');
     }
   }
 
@@ -92,6 +94,17 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
       body: all == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : Column(children: [
+              if (err != null)
+                Container(
+                  key: const Key('shops_stale'),
+                  width: double.infinity,
+                  color: const Color(0xFFFDE8E5),
+                  padding: const EdgeInsets.all(10),
+                  child: Row(children: [
+                    const Expanded(child: Text('تعذّر التحديث الآن، وهذه نسخة قديمة قد لا تحوي آخر التسجيلات.', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFA02015)))),
+                    TextButton(onPressed: load, child: const Text('أعد المحاولة')),
+                  ]),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
                 child: TextField(onChanged: (v) => setState(() => q = v.trim()), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr('ابحث باسم المحل'), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)), isDense: true)),

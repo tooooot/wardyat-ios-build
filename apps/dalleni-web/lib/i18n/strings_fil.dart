@@ -383,7 +383,6 @@ const Map<String, String> kFil = {
   'تصلهم دعوة باسم محلك. من يطلب من رابطك يُحسب لمحلك.': 'Makakatanggap sila ng imbitasyon sa pangalan ng tindahan mo. Ang mag-order mula sa link mo ay mabibilang sa tindahan mo.',
   'تعذّر فتح واتساب على جوالك': 'Hindi mabuksan ang WhatsApp sa phone mo',
   'لا لوحة لهذا المحل': 'Walang panel ang tindahang ito',
-  'محلي': 'Ang tindahan ko',
   'أضف فنيين': 'Magdagdag ng mga technician',
   'أضف محلات': 'Magdagdag ng mga tindahan',
   'متأخر': 'Huli',
@@ -770,8 +769,8 @@ const Map<String, String> kFil = {
   'ملاحظة (اختياري)': 'Tala (opsyonal)',
   'أنا في معلم…': 'Ako sa Moallem bilang…',
   'صاحب محل': 'May-ari ng shop',
-  'محلي': 'Aking shop',
   'ما انربط حسابي بالدعوة؟': 'Hindi nakakonekta ang account ko sa imbitasyon?',
   'نحدد موقعك…': 'Hinahanap ang lokasyon mo…',
   'لم ننتهِ بعد، قد يتأخر أول مرة. لا تنتظر: المس الخريطة على موقع محلك مباشرة.': 'Hindi pa tapos, maaaring mabagal sa unang beses. Huwag maghintay: i-tap ang mapa sa lokasyon ng shop mo.',
+  'محلي': 'Ang tindahan ko',
 };

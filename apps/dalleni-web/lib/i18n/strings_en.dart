@@ -383,7 +383,6 @@ const Map<String, String> kEn = {
   'تصلهم دعوة باسم محلك. من يطلب من رابطك يُحسب لمحلك.': 'They receive an invitation in your shop’s name. Anyone who orders from your link counts for your shop.',
   'تعذّر فتح واتساب على جوالك': 'Could not open WhatsApp on your phone',
   'لا لوحة لهذا المحل': 'This shop has no panel',
-  'محلي': 'My shop',
   'أضف فنيين': 'Add technicians',
   'أضف محلات': 'Add shops',
   'متأخر': 'Late',
@@ -770,8 +769,8 @@ const Map<String, String> kEn = {
   'ملاحظة (اختياري)': 'Note (optional)',
   'أنا في معلم…': 'I am in Moallem as…',
   'صاحب محل': 'Shop owner',
-  'محلي': 'My shop',
   'ما انربط حسابي بالدعوة؟': 'My account didn\'t link to the invite?',
   'نحدد موقعك…': 'Locating you…',
   'لم ننتهِ بعد، قد يتأخر أول مرة. لا تنتظر: المس الخريطة على موقع محلك مباشرة.': 'Still working, the first time can be slow. Don\'t wait: tap the map on your shop\'s location.',
+  'محلي': 'My shop',
 };
