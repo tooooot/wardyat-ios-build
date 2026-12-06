@@ -33,3 +33,10 @@ test('قائمة المحلات: وسم الأصل وعدّاد التسجيل �
   assert.equal(j.items[0].id, '_summary'); assert.ok(j.counts.total >= 1);
   assert.ok(j.items.some((x) => /سجّل بنموذج التسجيل/.test(x.name)));
 });
+
+test('محل سجّل بنفسه وينتظر الاعتماد يظهر في تبويب «محل» أولاً بحالة signup', async () => {
+  const d = store.data();
+  d.shops.sgx1 = { id: 'sgx1', name: 'QA محل', phone: '966500000777', craft: 'ac', source: 'signup', status: 'pending', userId: 'u_x', city: 'manual', createdAt: Date.now() };
+  const r = await call('GET', '/api/admin/people/shop', null, ADM); const it = r.j.items.find((x) => x.id === 'sgx1');
+  assert.ok(it, 'المحل المعلّق غير ظاهر'); assert.strictEqual(it.state, 'signup'); assert.strictEqual(r.j.items[0].id, 'sgx1');
+});

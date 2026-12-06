@@ -9,7 +9,7 @@ import '../widgets.dart';
 import 'common.dart';
 import 'tree_screen.dart';
 
-const _stateAr = {'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'tasked': 'مرتبط · وصلته المهام'};
+const _stateAr = {'signup': 'سجّل بنفسه · ينتظر اعتمادك', 'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'tasked': 'مرتبط · وصلته المهام'};
 const _stageColor = {'sent': Color(0xFFE67700), 'opened': Color(0xFFB8860B), 'setup': Color(0xFF1565C0)};
 const _red = Color(0xFFC62828);
 
@@ -108,6 +108,20 @@ class _PersonActionCardState extends State<PersonActionCard> {
       await call(context, () => Api.post(api.sent('${i['inviteId']}'), {}));
       await call(context, () => Api.post(api.follow('${i['inviteId']}'), {'how': 'whatsapp'}));
     }
+    if (mounted) await _after();
+  }
+
+  Future<void> _approveSignup() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('اعتماد ${i['name']}'),
+        content: const Text('تُنشأ للمحل لوحة يضيف منها فنييه ويدير طلباته.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('signup_confirm'), onPressed: () => Navigator.pop(ctx, true), child: const Text('اعتمد'))],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await call(context, () => Api.post('/api/admin/partners', {'name': i['name'], 'phone': i['phone'], 'shopId': i['shopId']}));
     if (mounted) await _after();
   }
 
@@ -318,6 +332,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
 
   Widget _nextButton() {
     final key = Key('next_${i['id']}');
+    if (i['state'] == 'signup') return FilledButton(key: Key('approve_${i['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(104, 44), backgroundColor: const Color(0xFF12805C)), onPressed: _approveSignup, child: const Text('اعتمد المحل'));
     if (i['wa'] == null) return const Text('لا جوال', style: TextStyle(color: muted));
     const size = Size(104, 44);
     return switch (i['state']) {

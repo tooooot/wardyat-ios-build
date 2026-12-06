@@ -8,7 +8,7 @@ const d = () => store.data();
 const ROLES = { supervisor: 'مشرف', shop: 'محل', worker: 'فني', est: 'مؤسسة' };
 const GUIDE = { supervisor: 'guide-sup', shop: 'guide-shop', worker: 'guide-tech', est: 'guide-est' };
 const INTRO_TASKS = { supervisor: 'مهامك مشرفاً', shop: 'مهام المحل', worker: 'مهامك فنياً', est: 'مهام المؤسسة' };
-const ORDER = { linked: 0, new: 1, opened: 2, setup: 3, sent: 4, tasked: 5 };
+const ORDER = { signup: -1, linked: 0, new: 1, opened: 2, setup: 3, sent: 4, tasked: 5 };
 
 const tasksText = (role, name, lang) => {
   const M = require('./msgs'); const l = M.LANGS.includes(lang) ? lang : 'ar';
@@ -51,6 +51,11 @@ function list(role, by, opts = {}) {
   for (const m of members(role, scope, opts.partnerId, opts.estId)) {
     const k = m.phone || m.id; const old = rows.get(k);
     rows.set(k, { id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: 'linked', inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
+  }
+  // محلات سجّلت بنفسها وتنتظر اعتماد المالك: لا دعوة ولا شريك بعد، فكانت لا تظهر في «محل» (ملاحظة المالك 2026-12-06)
+  if (role === 'shop' && !scope) for (const sh of Object.values(d().shops || {})) {
+    if (sh.source !== 'signup' || sh.status !== 'pending' || sh.test) continue;
+    rows.set('signup:' + sh.id, { id: sh.id, shopId: sh.id, name: sh.name, phone: sh.phone || null, state: 'signup', inviteId: null, wa: null });
   }
   const guideAsset = (r, lang) => `v/${require('./msgs').videoFor(GUIDE[role], require('./msgs').LANGS.includes(lang) ? lang : 'ar', require('path').join(__dirname, '..', 'public'))}.mp4`;
   const items = [...rows.values()].map((r) => {
