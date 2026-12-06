@@ -86,7 +86,8 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   void _focus(LatLng p, double zoom) {
     // نزيح مركز الخريطة للأسفل قليلاً حتى لا تغطي لوحة الخدمات موقع العميل
     final h = MediaQuery.of(context).size.height;
-    _map.move(shiftedCenter(p, zoom, h * 0.16), zoom);
+    // قد يستأنف التطبيق (موقع من الإعدادات) قبل أن تجهّز خريطة flutter_map تحكّمها الداخلي، فيرمي خطأ late-field: تجاهله ولا نُسقط الشاشة
+    try { _map.move(shiftedCenter(p, zoom, h * 0.16), zoom); } catch (_) {}
   }
 
   Future<void> _init() async {
