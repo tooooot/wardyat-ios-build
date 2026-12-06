@@ -2441,7 +2441,8 @@ async function admin(req, res, url, body) {
   if (p === '/partners' && m === 'GET') return send(res, 200, { items: Object.values(d.partners || {}).sort((a, b) => b.createdAt - a.createdAt).map((x) => ({ id: x.id, name: x.name, phone: x.phone, type: x.type, area: x.area, status: x.status, code: x.code, maxUnrated: x.maxUnrated, ...partners.state(x).stats, money: partners.totals(x), shop: x.shopId ? (d.shops[x.shopId] || {}).name : null, panel: `${cfg.baseUrl}/p/${x.token}`, recruit: `${cfg.baseUrl}/join?p=${x.code}`,
     ...partnerInvite(x) })), platformFlat: COMMISSION_FLAT(), sponsorFlat: partners.sponsorFlat() });
   if (p === '/partners' && m === 'POST') {
-    const ph = normPhone(body.phone); const nm = String(body.name || '').trim();
+    const ph = normPhone(body.phone); const shopRef = body.shopId && d.shops[body.shopId];
+    const nm = shopRef ? String(shopRef.name || '').trim() : String(body.name || '').trim();   // اسم المحل الحقيقي لا اسم العرض الموسوم في قائمة المحلات
     if (!ph || !nm) return fail(res, 400, 'الاسم والجوال مطلوبان');
     if (Object.values(d.partners || {}).some((x) => x.phone === ph)) return fail(res, 409, 'هذا الرقم شريك بالفعل');
     const x = partners.create({ name: nm, phone: ph, type: body.shopId ? 'shop' : body.type, shopId: body.shopId, area: body.area });

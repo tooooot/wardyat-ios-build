@@ -22,9 +22,10 @@ test('التسجيل والاعتماد وإضافة الفني', async () => {
   const list = (await call('GET', '/api/admin/shops', null, true)).j.items;
   assert.equal(list.filter((x) => x.status === 'pending').length, 2);
   assert.equal((await shopCards()).count, 2);
-  const sh = list.find((x) => x.name === 'محل السلام');
+  const sh = list.find((x) => x.name.endsWith('محل السلام'));   // الاسم في القائمة موسوم بمصدره
   const a = await call('POST', '/api/admin/partners', { name: sh.name, phone: sh.phone, shopId: sh.id }, true); assert.equal(a.s, 200);
   assert.equal((await shopCards()).count, 1);
+  assert.equal((await call('GET', '/api/admin/partners', null, true)).j.items.find((x) => x.shopId === sh.id || x.phone === sh.phone).name, 'محل السلام');   // لا يدخل الوسم في اسم الشريك
   const token = a.j.panel.split('/p/')[1];
   for (const [craft, phone] of [['ac', '0555111000'], ['electric', '0555111001']]) assert.equal((await call('POST', `/api/partner/${token}/workers`, { name: 'فني', phone, craft })).s, 200);
   assert.equal((await call('GET', `/api/partner/${token}/state`)).j.stats.workers, 2);
