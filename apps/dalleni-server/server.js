@@ -75,7 +75,7 @@ const STARTED = Date.now();
 const joinHits = {};
 // الكفيل اختياري في المرحلة الأولى؛ REQUIRE_SPONSOR=1 يعيد اشتراطه لاحقاً
 const sponsorRequired = () => process.env.REQUIRE_SPONSOR === '1';
-const clientErrHits = {}; const clientErrs = [];
+const diagHits = {}; const clientErrHits = {}; const clientErrs = [];
 // النسخة التجريبية وحدها ترسل ما يظهر على الشاشة، ليُقرأ عند ملاحظة المالك. الأرقام الطويلة والبريد تُحجب قبل الحفظ
 const TEST_PKG = 'net.wardyat.dalleni.test';
 const LANGS_ALL = { ar: 'العربية', ur: 'اردو', bn: 'বাংলা', hi: 'हिन्दी', en: 'English', fil: 'Filipino' };   // لغات المستخدم
@@ -218,6 +218,7 @@ const core = require('./lib/core');
 
 // ---------- حالة العامل + سجلات المدير ----------
 const errors = [];
+const devdiag = require('./lib/devdiag'); devdiag.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
 const logErr = (e) => { errors.push({ at: Date.now(), msg: String((e && e.message) || e).slice(0, 200) }); if (errors.length > 50) errors.shift(); };
 const audit = (what, extra) => { const a = (db().audit = db().audit || []); a.push({ at: now(), what, ...extra }); if (a.length > 1000) a.splice(0, 200); };
 const ACTIVE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
@@ -377,6 +378,11 @@ async function api(req, res, url) {
     fs.appendFileSync(path.join(dir, 'index.jsonl'), JSON.stringify({ at: now(), file: name, u: u ? String(u.name || '').slice(0, 30) : null, role: who ? who.role : null, v: String(body.v || '').slice(0, 20), why: String(body.why || '').slice(0, 60) }) + '\n', { mode: 0o600 });
     try { for (const f of fs.readdirSync(dir)) if (f.endsWith('.png') && now() - fs.statSync(path.join(dir, f)).mtimeMs > 3 * 864e5) fs.unlinkSync(path.join(dir, f)); } catch (_) {}
     return send(res, 200, { ok: true });
+  }
+  if (p === '/api/diag' && m === 'POST') {   // تشخيص الأجهزة: أحداث التطبيق لكل جهاز
+    const ip0 = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const h0 = (diagHits[ip0] = (diagHits[ip0] || []).filter((t) => now() - t < 600e3)); if (h0.length >= 120) return send(res, 200, { ok: true }); h0.push(now());
+    devdiag.ingest(body, authUser(req), req.headers['user-agent']); return send(res, 200, { ok: true });
   }
   if (p === '/api/client-error' && m === 'POST') {
     // سجل أعطال التطبيق من أجهزة المستخدمين (لتشخيص ما لا نراه: اختفاء أزرار، فقدان سياق الرسم...). محدود لكل جهاز، ويُحفظ آخر 80 فقط
@@ -572,7 +578,7 @@ async function api(req, res, url) {
     db().handoff = db().handoff || {};
     for (const [k, v] of Object.entries(db().handoff)) if (now() - v.at > 20 * 60 * 1000) delete db().handoff[k];
     db().handoff[h] = { at: now(), done: false, ...(body.sheet === true ? { sheet: true } : {}), ...(body.pkg === TEST_PKG ? { pkg: TEST_PKG } : {}) };   // sheet: نافذة دخول داخل التطبيق تُغلق نفسها
-    store.save();
+    store.save(); devdiag.rec(req, 'auth_start', body.provider + (body.sheet ? ' sheet' : ''));
     return send(res, 200, { url: oauth.authUrl(body.provider, h), handoff: h });
   }
 
@@ -582,7 +588,7 @@ async function api(req, res, url) {
     if (!e.done) return send(res, 200, { status: 'pending' });
     // يبقى قابلاً للقراءة 10 دقائق بعد الإتمام: صفحة «تم الدخول» والتطبيق قد يقرآنه معاً (نفس الحساب)
     if (now() - (e.doneAt || 0) > 10 * 60 * 1000) { delete db().handoff[h]; store.save(); return send(res, 200, { status: 'unknown' }); }
-    return send(res, 200, { status: 'ok', token: e.token });
+    devdiag.rec(req, 'auth_poll_ok', ''); return send(res, 200, { status: 'ok', token: e.token });
   }
 
   const isReviewPhone = (ph) => !!(cfg.reviewCode && ph && cfg.reviewPhones.includes(ph));
@@ -1006,8 +1012,8 @@ async function api(req, res, url) {
     const ml = String(body.path || '').match(/^\/l\/([a-f0-9]{32})$/);
     if (ml) {   // دعوة من واتساب فتحت التطبيق: يُربط الحساب الحالي بمن أضافه
       const ua = req.headers['user-agent'] || '';
-      const o = network.open(ml[1], ua); if (o.error) return fail(res, 404, o.error);
-      const r = network.bind(ml[1], user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua });
+      const o = network.open(ml[1], ua); devdiag.rec(req, o.error ? 'link_fail' : 'link_open', o.error || (ml[1].length > 8 ? '#' : ml[1]), user); if (o.error) return fail(res, 404, o.error);
+      const r = network.bind(ml[1], user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua }); devdiag.rec(req, r.error ? 'link_bind_fail' : 'link_bind_ok', r.error || (r.inv && r.inv.type) || '', user);
       if (r.error) return fail(res, 409, r.error);
       const inv = r.inv;
       if (!network.next(inv)) {
@@ -1322,6 +1328,10 @@ async function worker(req, res, url, body, user) {
       user.phone = ph;
     }
     let isNewWorker = false;
+    if (!w) {   // شخص واحد لا يقدّم طلبين معلّقين معاً (محل وفني): نصحّح النية بدل أن نكرّره (نقد المالك 2026-12-06)
+      const pendShop = Object.values(db().shops).find((x) => x.status === 'pending' && x.source === 'signup' && ((x.userId && x.userId === user.id) || (x.phone && x.phone === user.phone)));
+      if (pendShop) return fail(res, 409, `طلب تسجيل محلك «${pendShop.name}» ما زال بانتظار اعتماد الإدارة. بعد اعتماده تواصل معها إن أردت أن تعمل فنياً فيه أيضاً`);
+    }
     if (!w) {
       isNewWorker = true;
       w = { id: store.id('w'), userId: user.id, phone: user.phone, slug: slugify(body.name), claimed: true, verified: false, online: false, jobs: 0, rating: 0, ratingCount: 0, createdAt: now() };
@@ -1604,12 +1614,31 @@ async function admin(req, res, url, body) {
     return send(res, 200, { total: items.length, districts: Object.values(sum).sort((a, b) => b.count - a.count), items: (f ? items.filter((i) => (i.districtId || '-') === f) : items).slice(0, 300) });
   }
   if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
-  if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => ({ ...workerSelf(w), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null, noShop: !shoprule.shopOk(w) })) });
+  if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => { const own = Object.values(d.partners || {}).find((x) => x.status === 'active' && ((w.userId && x.userId === w.userId) || (w.phone && x.phone === w.phone))); const base = workerSelf(w); return { ...base, ...(own ? { name: `🏪 صاحب محل «${own.name}» وفني · ${base.name}` } : {}), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null, noShop: !shoprule.shopOk(w) }; }) });
   if (p === '/shop-signup' && m === 'GET') return send(res, 200, { open: shopSignup.isOpen(), link: `${cfg.baseUrl}/shop`,
     supervisors: Object.entries(d.staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ name: s.name, link: `${cfg.baseUrl}/shop?s=${h.slice(0, 10)}` })) });
   if (p === '/shop-signup' && m === 'POST') { const open = shopSignup.setOpen(body.open === true); audit('shopSignup', { open, by: req.admin && req.admin.name }); return send(res, 200, { open }); }
   // المنتظرون الاعتماد أولاً حتى لا يسقطوا خارج أول 400
-  if (p === '/shops') return send(res, 200, { items: Object.values(d.shops).sort((a, b) => (b.status === 'pending') - (a.status === 'pending') || (b.sent || 0) - (a.sent || 0)).slice(0, 400).map((s) => ({ id: s.id, name: s.name, phone: s.phone || null, craft: s.craft, city: s.city, status: s.status, sent: s.sent || 0, responses: s.responses || 0, optedOut: !!s.optedOut, ...(s.phone ? { invite: shopInvite(s) } : {}), partner: !!Object.values(d.partners || {}).find((x) => x.shopId === s.id && x.status === 'active'), rating: s.rating || 0, ratingCount: s.ratingCount || 0 })), total: Object.keys(d.shops).length });
+  if (p === '/shops') {
+    // الوسم: من أين جاء المحل وهل سجّل فعلاً؟ (طلب المالك 2026-12-06). الوسم يُضاف لاسم العرض فقط، لا يُحفظ في البيانات
+    const invs = Object.values(d.invites || {}).filter((x) => x.type === 'shop' && x.boundAt);
+    const ptOf = (sh) => Object.values(d.partners || {}).find((x) => x.shopId === sh.id && x.status === 'active');
+    const originOf = (sh) => {
+      if (sh.test) return { k: 'test', rank: 5, tag: '🧪 تجربة' };
+      const viaInv = invs.some((x) => (x.userId && x.userId === sh.userId) || (x.phone && x.phone === sh.phone));
+      if (sh.userId && sh.source === 'signup') return { k: 'self', rank: sh.status === 'pending' ? 0 : 1, tag: viaInv ? '🟢 سجّل بدعوة وبنفسه' : '🟢 سجّل بنفسه' };
+      if (sh.userId || viaInv) return { k: 'invite', rank: 1, tag: '🟢 سجّل بدعوة' };
+      if (sh.status === 'responsible') return { k: 'appointed', rank: 2, tag: '🟠 عيّنتَه ولم يسجّل بنفسه' };
+      if (sh.status === 'contacted') return { k: 'contacted', rank: 3, tag: '📞 تواصلنا ولم يسجّل' };
+      return { k: 'imported', rank: 9, tag: '' };
+    };
+    const all = Object.values(d.shops).map((sh) => ({ sh, o: originOf(sh) }));
+    const cnt = { total: all.length }; for (const x of all) cnt[x.o.k] = (cnt[x.o.k] || 0) + 1;
+    const real = (cnt.self || 0) + (cnt.invite || 0);
+    const items = all.sort((a, b) => a.o.rank - b.o.rank || (b.sh.sent || 0) - (a.sh.sent || 0)).slice(0, 400).map(({ sh: s, o }) => ({ id: s.id, name: o.tag ? `${o.tag} · ${s.name}` : s.name, phone: s.phone || null, craft: s.craft, city: s.city, status: s.status, sent: s.sent || 0, responses: s.responses || 0, optedOut: !!s.optedOut, origin: o.k, ...(s.phone ? { invite: shopInvite(s) } : {}), partner: !!ptOf(s), rating: s.rating || 0, ratingCount: s.ratingCount || 0 }));
+    items.unshift({ id: '_summary', name: `📊 سجّل فعلاً ${real} من ${cnt.total} · ${cnt.appointed || 0} عيّنتَهم · ${cnt.contacted || 0} تواصلنا · ${cnt.imported || 0} مستورد من الخريطة · ${cnt.test || 0} تجربة`, phone: null, craft: 'other', city: '', status: 'info', sent: 0, responses: 0, optedOut: false, origin: 'summary', partner: false, rating: 0, ratingCount: 0 });
+    return send(res, 200, { items, total: cnt.total, counts: { ...cnt, registered: real } });
+  }
   if (p === '/outbox') return send(res, 200, { items: d.outbox.slice(-200).reverse() });
   mm = p.match(/^\/workers\/([^/]+)$/);
   if (mm && m === 'GET') {
@@ -2569,6 +2598,7 @@ async function webPages(req, res, url) {
       if (e.contact) { try { journeys.bind(e.contact, u); } catch (er) { logErr(er); } }
       if (e.worker) { try { claimWorkerByToken(e.worker, u); } catch (er) { logErr(er); } }   // رابط دعوة العامل: يربط الحساب بملفه بضغطة
       const t = store.token(); d.sessions[t] = u.id; e.done = true; e.doneAt = now(); e.token = t; store.save();
+      devdiag.rec(req, 'auth_ok', mm0[1] + (asJson ? ' native' : ' web'), u);
       if (asJson) return send(res, 200, { ok: true });
       if (e.sheet) { res.writeHead(302, { location: 'dalleni://done', 'cache-control': 'no-store' }); return res.end(); }
       const ua = req.headers['user-agent'] || ''; const android = /Android/.test(ua); const ios = /iPhone|iPad/.test(ua);
@@ -2580,6 +2610,8 @@ async function webPages(req, res, url) {
         const st0 = oauth.readState(form.state); const h0 = (d.handoff || {})[st0.handoff];
         if (h0 && h0.invite) network.log('login', network.byToken(h0.invite), { message: `${err.message}${form.error ? ` (${form.error})` : ''}`.slice(0, 200), ua: req.headers['user-agent'], step: 'login' });
       } catch (_) {}
+      devdiag.rec(req, 'auth_fail', mm0[1] + (asJson ? ' native: ' : ' web: ') + String(err.message || err));
+      try { console.log('AUTHFAIL ' + JSON.stringify({ t: new Date().toISOString(), prov: mm0[1], native: asJson, err: String(err.message || err).slice(0, 120), form_err: String(form.error || '').slice(0, 80), has_token: !!form.id_token, ua: String(req.headers['user-agent'] || '').slice(0, 140) })); } catch (_) {}
       if (asJson) return fail(res, 400, String(err.message || 'تعذّر الدخول'));
       return html(res, 400, msg(String(err.message || 'تعذّر الدخول'), false));
     }
@@ -2781,17 +2813,28 @@ const server = http.createServer(async (req, res) => {
     const org = req.headers.origin;
     if (org === 'https://localhost' || org === 'capacitor://localhost') {
       res.setHeader('access-control-allow-origin', org); res.setHeader('vary', 'Origin');
-      res.setHeader('access-control-allow-headers', 'authorization, content-type'); res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('access-control-allow-headers', 'authorization, content-type, x-dl-did'); res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.setHeader('access-control-max-age', '86400');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     }
+  { const dg = url.pathname.match(/^\/dg\/([a-f0-9]{24})(\/list)?\/?$/);
+      if (dg && req.method === 'GET') {
+        let sec = ''; const sf = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'diag_secret');
+        try { sec = fs.readFileSync(sf, 'utf8').trim(); } catch (_) { sec = require('crypto').randomBytes(12).toString('hex'); fs.writeFileSync(sf, sec, { mode: 0o600 }); }
+        if (dg[1] !== sec) { res.writeHead(404); return res.end(); }
+        if (dg[2]) return send(res, 200, devdiag.list(url.searchParams.get('q')));
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(devdiag.PAGE);
+      } }
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });
     if (url.pathname.startsWith('/webhooks/green/') && req.method === 'POST') return await greenWebhook(req, res, url);
     if (url.pathname.startsWith('/photos/')) return servePhoto(res, url);
     if (url.pathname.startsWith('/api/ads/img/')) return serveAdImage(res, url);
     if (url.pathname.startsWith('/api/ads/vid/') || url.pathname.startsWith('/api/ads/m/')) return serveAdVideo(req, res, url);   // صور تسويقية عامة بأسماء مقيّدة
     if (url.pathname === '/api/voices') return await voiceEdits(req, res, url);
-    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (url.pathname.startsWith('/api/')) {   // تشخيص: كل رفض (4xx/5xx) يُسجَّل على جهاز صاحبه (ما عدا ضجيج التشخيص والاستقصاء)
+      if (req.headers['x-dl-did'] && !/^\/api\/(diag|client-error|auth\/poll)/.test(url.pathname)) res.on('finish', () => { if (res.statusCode >= 400) devdiag.rec(req, 'http_fail', `${req.method} ${url.pathname.replace(/[a-f0-9]{24,}/g, '#')} ${res.statusCode}`, authUser(req)); });
+      return await api(req, res, url);
+    }
     const handled = await webPages(req, res, url);
     if (handled === null) return serveStatic(req, res, url);
   } catch (e) {

@@ -97,7 +97,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const link = al.filter((a) => a.kind === 'link');
     card('linkerr', 'link_off', 'أخطاء في ربط الحسابات', link.length, 'alerts', 'warn', link.map((a) => a.title));
     const shops = al.filter((a) => a.kind === 'shopreg');
-    card('shops', 'storefront', 'محلات سجّلت وتنتظر تعيينك', shops.length, 'shops', 'warn', shops.map((a) => a.title));
+    card('shops', 'storefront', 'محل سجّل وينتظر اعتمادك', shops.length, 'shops', 'critical', shops.map((a) => a.title));   // طلب المالك 2026-12-06: ما ينتظر إجراءً منه يكون الأعلى
     const q = d.outbox.filter((o) => o.manual && !o.manualSent && d.requests[o.requestId] && !d.requests[o.requestId].test && ['searching', 'open'].includes(d.requests[o.requestId].status));
     card('manual', 'chat', 'رسائل واتساب تنتظر إرسالك', q.length, 'dispatch', 'critical', []);
     const cv = Object.values(d.convos || {}).filter((c) => c.needsHuman);
@@ -130,7 +130,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
   if (!full) for (let i = cards.length - 1; i >= 0; i--) if (['follow', 'areas'].includes(cards[i].go)) cards.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
   // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة ثم محل جديد
-  const FIRST = owner ? ['waiting', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
+  const FIRST = owner ? ['waiting', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
   const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   return { cards, total: cards.reduce((n, c) => n + c.count, 0) };

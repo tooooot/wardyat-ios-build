@@ -1,0 +1,35 @@
+// نقد الأدوار 2026-12-06: شخص واحد لا يقدّم طلبين معلّقين (محل وفني)، وبطاقة المحل المنتظر في الأعلى، وصاحب المحل الفني موسوم
+const test = require('node:test');
+const assert = require('node:assert');
+const os = require('os'); const path = require('path'); const fs = require('fs');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-roles-'));
+Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t', EXPANSION: '0' });
+const { server } = require('../server');
+const store = require('../lib/store');
+let base;
+test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
+test.after(() => server.close());
+const call = async (m, p, body, h = {}) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...h }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
+const ADM = { 'x-admin-key': 'k' };
+const SHOP = { name: 'مكيفاتنا', contact: 'ماكس', phone: '0564003377', crafts: ['ac'], lat: 21.54, lng: 39.17, owner: true };
+
+test('فني ينتظر التوثيق: لا يسجَّل محل بالرقم نفسه', async () => {
+  const d = store.data();
+  d.workers.w1 = { id: 'w1', name: 'ماكس', phone: '966564003377', claimed: true, verified: false, craft: 'ac', createdAt: Date.now() };
+  const r = await call('POST', '/api/shop-signup', SHOP);
+  assert.equal(r.s, 409); assert.match(r.j.error, /سجّل فنياً/);
+  d.workers.w1.verified = true;   // بعد التوثيق يُسمح
+  assert.equal((await call('POST', '/api/shop-signup', SHOP)).s, 200);
+});
+
+test('بطاقة المحل المنتظر ثانية في الأعلى وحرجة', async () => {
+  const c = (await call('GET', '/api/admin/actions', null, ADM)).j.cards;
+  const i = c.findIndex((x) => x.key === 'shops');
+  assert.ok(i >= 0 && i <= 1, 'ترتيبها ' + i); assert.equal(c[i].sev, 'critical');
+});
+
+test('قائمة المحلات: وسم الأصل وعدّاد التسجيل الفعلي', async () => {
+  const j = (await call('GET', '/api/admin/shops', null, ADM)).j;
+  assert.equal(j.items[0].id, '_summary'); assert.ok(j.counts.total >= 1);
+  assert.ok(j.items.some((x) => /سجّل بنفسه/.test(x.name)));
+});

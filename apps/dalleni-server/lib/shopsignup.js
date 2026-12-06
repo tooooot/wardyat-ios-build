@@ -25,6 +25,8 @@ function submit(body, normPhone, userId) {
   if (body.lat == null || body.lng == null || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < 15 || lat > 33 || lng < 34 || lng > 56) return { code: 400, error: 'حدّد موقع المحل على الخريطة' };
   if (body.owner !== true) return { code: 400, error: 'أكّد أنك صاحب المحل أو مفوّض عنه' };
   if (Object.values(d().partners || {}).some((x) => x.phone === phone)) return { code: 409, error: 'هذا الرقم مسجّل ومعتمد بالفعل' };
+  const wk = Object.values(d().workers || {}).find((w) => w.claimed && !w.verified && !w.test && ((userId && w.userId === userId) || w.phone === phone));
+  if (wk) return { code: 409, error: `هذا الرقم سجّل فنياً باسم «${wk.name}» وينتظر التوثيق. أكمل ذلك أولاً أو تواصل مع الإدارة قبل تسجيل محل بالرقم نفسه` };   // طلبان معلّقان لشخص واحد = التباس أدوار
   const same = Object.values(d().shops).find((s) => s.phone === phone);
   if (same && same.status === 'suspended') return { code: 409, error: 'تعذّر التسجيل بهذا الرقم، تواصل مع الإدارة' };
   if (!(same && same.status === 'pending') && Object.values(d().shops).filter((s) => s.status === 'pending').length >= MAX_PENDING) return { code: 429, error: 'طلبات كثيرة بانتظار المراجعة، حاول لاحقاً' };

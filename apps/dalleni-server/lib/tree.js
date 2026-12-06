@@ -10,7 +10,9 @@ const nWorker = (w, withEst) => ({ role: 'worker', id: w.id, name: w.name, phone
 const shopOf = (p) => (p.shopId && (d().shops || {})[p.shopId]) || null;
 const nShop = (p, deep) => {
   const ws = Object.values(d().workers || {}).filter((w) => w.partnerId === p.id && !w.partnerRemoved && !w.test);
-  return { role: 'shop', id: p.id, name: p.name, phone: p.phone, sub: p.status === 'active' ? `${ws.length} فنيين` : 'مجمَّد', children: deep ? ws.map((w) => nWorker(w, true)) : [] };
+  const sh = shopOf(p); const viaInv = Object.values(d().invites || {}).some((x) => x.type === 'shop' && x.boundAt && ((x.userId && p.userId && x.userId === p.userId) || (x.phone && x.phone === p.phone)));
+  const how = !sh ? '' : sh.test || p.test ? '🧪 تجربة' : sh.source === 'signup' ? (viaInv ? '🟢 سجّل بدعوة وبنفسه' : '🟢 سجّل بنفسه') : viaInv || sh.userId ? '🟢 سجّل بدعوة' : '🟠 عيّنتَه ولم يسجّل بنفسه';   // من أين جاء (طلب المالك 2026-12-06)
+  return { role: 'shop', id: p.id, name: p.name, phone: p.phone, sub: `${how ? how + ' · ' : ''}${p.status === 'active' ? `${ws.length} فنيين` : 'مجمَّد'}`, children: deep ? ws.map((w) => nWorker(w, true)) : [] };
 };
 const nEst = (e, deep) => ({ role: 'est', id: e.id, name: e.name, phone: e.phone, sub: e.status === 'suspended' ? 'مجمَّدة' : e.confirmedAt ? 'مفعّلة' : 'تنتظر', children: deep ? network.workersOfEst(e).map((w) => nWorker(w)) : [] });
 
