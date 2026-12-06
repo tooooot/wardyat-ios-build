@@ -9,6 +9,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import '../api.dart';
+import 'net/invite_claim.dart';
 import '../realtime.dart';
 import '../main.dart';
 import 'dmap.dart';
@@ -252,6 +253,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const InviteClaimCard(),
               Material(
                 elevation: 4, borderRadius: BorderRadius.circular(16), color: Colors.white,
                 child: Padding(

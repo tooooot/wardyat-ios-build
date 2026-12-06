@@ -198,9 +198,24 @@ function linkUser(invId, userId, identityFor) {
 function candidates(inv) {
   if (inv.boundAt || inv.doneAt) return [];
   const taken = boundUserIds(); const since = Math.min(inv.sentAt || inv.createdAt, inv.createdAt);
-  return Object.values(d().users || {}).filter((u) => !u.test && u.role === 'customer' && u.createdAt >= since && !taken.has(u.id))
+  const cl = inv.claim && d().users[inv.claim.userId];   // من كتب رقمه بنفسه: يتصدّر القائمة ولو سجّل قبل الدعوة
+  const claimed = cl && !cl.test && !taken.has(cl.id) ? [{ id: cl.id, name: cl.name || '', email: cl.email || '', at: inv.claim.at, claimed: true }] : [];
+  return [...claimed, ...Object.values(d().users || {}).filter((u) => !u.test && u.role === 'customer' && u.createdAt >= since && !taken.has(u.id) && !claimed.some((c) => c.id === u.id))
     .map((u) => ({ id: u.id, name: u.name || '', email: u.email || '', at: u.createdAt }))
-    .sort((a, b) => b.at - a.at).slice(0, 5);
+    .sort((a, b) => b.at - a.at)].slice(0, 5);
+}
+/** طلب ربط من المستخدم نفسه برقمه: لا يمنح شيئاً، بل يضعه أول المرشحين عند المالك. الرد واحد سواء وُجدت دعوة أم لا */
+const claimRate = new Map();
+function claimByPhone(user, phone) {
+  const t = now(); const r = (claimRate.get(user.id) || []).filter((x) => t - x < DAY); r.push(t); claimRate.set(user.id, r);
+  if (r.length > 5) return { error: 'محاولات كثيرة اليوم. حاول غداً' };
+  let n = 0;
+  for (const inv of Object.values(invites())) {
+    if (inv.phone !== phone || inv.boundAt || inv.doneAt || inv.expiresAt < t) continue;
+    inv.claim = { userId: user.id, at: t }; n++;
+  }
+  if (n) store.save();
+  return { ok: true, message: 'وصل طلبك. إن كانت دعوتك مفتوحة بهذا الرقم فسيربطك صاحبها خلال وقت قصير.' };
 }
 
 const INAPP = /FBAN|FBAV|Instagram|Snapchat|TikTok|Line\/|; wv\)|WhatsApp/i;
@@ -403,4 +418,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

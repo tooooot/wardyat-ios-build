@@ -3,6 +3,7 @@ import 'package:fanni/i18n/i18n.dart';
 import '../main.dart';
 import 'widgets.dart';
 import 'net/setup.dart';
+import 'net/invite_claim.dart';
 import '../api.dart';
 
 /// حسابي: الاسم والجوال، وتغيير الدور (عميل / فني / الإدارة) والخروج. الدور يُغيَّر من هنا فقط، لا من الخريطة.
@@ -80,6 +81,7 @@ class AccountScreen extends StatelessWidget {
             title: const Text('عندي محل: أسجّله'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopSignupScreen())),
           )),
+        if (!session.isStaff) Card(child: ListTile(key: const Key('claim_invite'), leading: const Icon(Icons.mark_email_unread_outlined), title: const Text('جاءتني دعوة من معلم'), subtitle: const Text('اربط دعوتك برقم جوالك'), onTap: () => showInviteClaim(context))),
         const Text('التبديل إلى', style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         SegmentedButton<String>(

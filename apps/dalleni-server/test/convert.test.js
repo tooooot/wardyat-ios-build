@@ -68,3 +68,17 @@ test('الشجرة: المشرف ← محلاته ← فنيّوها، والف�
   const w = tree.build('worker', 'w1'); assert.deepEqual(w.up.map((x) => x.role), ['supervisor', 'shop']);
   assert.equal(tree.build('shop', 'nope'), null);
 });
+
+test('«جاءتني دعوة»: الرقم يضع صاحبه أول المرشحين ولو سجّل قبل الدعوة، ولا يربطه بنفسه', () => {
+  const d = reset(); const T = Date.now();
+  d.users.u9 = { id: 'u9', role: 'customer', name: 'مشرف', email: 'a@x.com', emailVerified: true, createdAt: T - 50 * 86400e3 };
+  const inv = { id: 'v1', token: 'a'.repeat(32), type: 'supervisor', name: 'مشرف', phone: '966500000077', by: { type: 'owner', id: 'owner', name: 'x' }, createdAt: T - 86400e3, expiresAt: T + 86400e3 };
+  d.invites.v1 = inv;
+  assert.equal(network.candidates(inv).length, 0);                       // قبل الطلب: لم يسجّل بعد الدعوة
+  assert.ok(network.claimByPhone(d.users.u9, '966500000077').ok);
+  const c = network.candidates(inv); assert.equal(c.length, 1); assert.equal(c[0].claimed, true);
+  assert.ok(!inv.boundAt);                                              // لم يُربط: موافقة المالك مطلوبة
+  assert.ok(network.claimByPhone(d.users.u9, '966599999999').ok);        // رقم بلا دعوة: الرد نفسه
+  for (let i = 0; i < 6; i++) network.claimByPhone(d.users.u9, '96650000000' + i);
+  assert.ok(network.claimByPhone(d.users.u9, '966500000077').error);     // سقف المحاولات
+});

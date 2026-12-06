@@ -787,6 +787,11 @@ async function api(req, res, url) {
     if (me.supervisor) me.supervisor.income = partners.supervisorTotals(me.supervisor.id);
     return send(res, 200, me);
   }
+  if (p === '/api/me/invite-claim' && m === 'POST') {   // «جاءتني دعوة»: طلب ربط برقمي، يوافق عليه المالك
+    const ph = normPhone(body.phone); if (!ph) return fail(res, 400, 'اكتب رقم جوال صحيح');
+    const r = network.claimByPhone(user, ph); if (r.error) return fail(res, 429, r.error);
+    return send(res, 200, r);
+  }
   if (p === '/api/me/lang' && m === 'POST') {   // لغة المستخدم: يختارها بنفسه، فتصله رسائله وفيديوهاته بها
     const L = String(body.lang || ''); if (!LANGS_ALL[L]) return fail(res, 400, 'لغة غير معروفة');
     user.lang = L; const wk = Object.values(db().workers).find((x) => x.userId === user.id); if (wk && collection.LANGS[L]) wk.lang = L;
