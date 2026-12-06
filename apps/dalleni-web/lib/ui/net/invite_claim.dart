@@ -53,7 +53,7 @@ class _InviteClaimCardState extends State<InviteClaimCard> {
       child: ListTile(
         leading: const Icon(Icons.mark_email_unread_outlined),
         title: const Text('هل أرسل لك أحد دعوة من معلم؟', style: TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: const Text('مشرف أو محل أو فني: اربط دعوتك هنا'),
+        subtitle: const Text('اربط دعوتك برقم جوالك'),
         onTap: () => showInviteClaim(context),
         trailing: IconButton(icon: const Icon(Icons.close), onPressed: () async { setState(() => off = true); try { (await SharedPreferences.getInstance()).setBool(_offKey, true); } catch (_) {} }),
       ),
