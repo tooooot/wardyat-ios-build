@@ -304,6 +304,15 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
     if (!t) fail(res, 404, 'غير موجود'); else send(res, 200, t);
     return true;
   }
+  if ((x = p.match(/^\/control\/(supervisor|shop|worker|est|customer)\/([^/]+)$/))) {
+    const b = by(); const control = require('./control');
+    if (!b.id || (!owner && ['supervisor', 'customer'].includes(x[1]))) { fail(res, 403, 'ليست من صلاحيتك'); return true; }
+    try {
+      if (m === 'GET') { const v = control.view(x[1], x[2], b); if (!v) fail(res, 404, 'غير موجود'); else send(res, 200, v); return true; }
+      const r = control.act(x[1], x[2], b, body); send(res, 200, { ...r, view: r.gone ? null : control.view(x[1], x[2], b) });
+    } catch (e) { fail(res, e.status || 500, e.message); }
+    return true;
+  }
   if (p === '/people/convert' && m === 'POST') {   // تبديل دور شخص: للمالك وحده
     if (!owner) { fail(res, 403, 'للمالك فقط'); return true; }
     const cv = require('./convert');

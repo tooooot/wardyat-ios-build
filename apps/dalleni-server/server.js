@@ -161,9 +161,10 @@ const ROLE_MAP = { ops: 'owner', disputes: 'owner', quality: 'owner', support: '
 const canonRole = (r) => ROLE_MAP[r] || r;
 const STAFF_ROLES = ['area', 'marketer', 'finance'];
 // صلاحيات الأدوار: [طريقة، نمط المسار]
+const CONTROL_RE = /^\/control\/(shop|worker|est)\/[^/]+$/;   // المشرف: يرى ويطلب الإيقاف فقط (التحقق في control.js)
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
-  area: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
+  area: [['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
@@ -182,7 +183,7 @@ const userInScope = (admin, uid) => {
   return Object.values(d0.requests).some((r) => r.customerId === uid && inScope(admin, r)) || Object.values(d0.workers).some((w) => w.userId === uid && inScope(admin, w));
 };
 const OWNER_EMAILS = () => [...new Set([...(process.env.ADMIN_EMAILS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), ...((db().ownerEmails) || [])])];
-const staffByEmail = (em) => Object.values(db().staff || {}).find((x) => x.email && x.email === em);
+const staffByEmail = (em) => Object.values(db().staff || {}).find((x) => x.email && x.email === em && !x.suspended);
 function identityFor(em) {
   if (OWNER_EMAILS().includes(em)) return { role: 'owner', name: 'المالك' };
   const st = staffByEmail(em); return st ? { role: canonRole(st.role), name: st.name, districts: st.districts || [] } : null;
@@ -192,7 +193,7 @@ function adminRole(req) {
   if (k) {
     if (cfg.adminKey && k === cfg.adminKey) return { role: 'owner', name: 'المالك' };
     const st = (db().staff || {})[sha(k)];
-    return st ? { role: canonRole(st.role), name: st.name, districts: st.districts || [] } : null;
+    return st && !st.suspended ? { role: canonRole(st.role), name: st.name, districts: st.districts || [] } : null;
   }
   const bh = req.headers.authorization || '';
   if (bh.startsWith('Bearer ')) {                                                    // داخل التطبيق: الموظف يدخل بحسابه نفسه
@@ -409,6 +410,7 @@ async function api(req, res, url) {
     if (hits.length >= Number(process.env.SHOP_SIGNUP_LIMIT || 30)) return fail(res, 429, 'محاولات كثيرة، حاول بعد ساعة');
     hits.push(now());
     const owner = authUser(req);
+    if (require('./lib/persons').banned(normPhone(body.phone))) return fail(res, 403, require('./lib/persons').BANNED_MSG);
     const r0 = shopSignup.submit(body, normPhone, owner ? owner.id : null); return r0.ok ? send(res, 200, { ok: true }) : fail(res, r0.code, r0.error);
   }
   if (p === '/api/join/shop' && m === 'GET') {   // أي محل سيكون العامل تحته؟ (للمعاينة في صفحة التسجيل)
@@ -424,6 +426,7 @@ async function api(req, res, url) {
     const lat = num(body.lat); const lng = num(body.lng);
     if (!ph || !name || !craftOk(body.craft) || lat == null || lng == null) return fail(res, 400, 'تحقق من الاسم والجوال والحرفة والموقع');
     if (lat < 15 || lat > 33 || lng < 34 || lng > 56) return fail(res, 400, 'الموقع خارج نطاق الخدمة');
+    if (require('./lib/persons').banned(ph)) return fail(res, 403, require('./lib/persons').BANNED_MSG);
     let w = Object.values(db().workers).find((x) => x.phone === ph);
     if (w && w.claimed) return fail(res, 409, 'هذا الرقم مسجّل بالفعل، افتح التطبيق وسجّل الدخول');
     if (!w) {
@@ -872,6 +875,7 @@ async function api(req, res, url) {
       if (!ph) return send(res, 400, { error: 'أضف رقم جوالك ليتواصل معك الفني', needsPhone: true });
       user.phone = ph;
     }
+    if (user.suspended || require('./lib/persons').banned(user.phone)) return fail(res, 403, require('./lib/persons').BANNED_MSG);
     if (clientActiveOnly() && !user.test && !activeCrafts().includes(body.craft)) {
       db().waitlist = db().waitlist || {}; db().waitlist[`${user.id}:${body.craft}`] = { id: `${user.id}:${body.craft}`, userId: user.id, craft: body.craft, lat, lng, at: now() }; store.save();
       return send(res, 409, { error: 'هذه الخدمة لم تُفتح بعد في منطقتك، سجّلنا اهتمامك ونخبرك فور توفرها', waitlisted: true });
@@ -1650,7 +1654,7 @@ async function admin(req, res, url, body) {
       partner: pt ? pt.name : null, sponsor: w.sponsorName || null, paused: !!w.paused, partnerRemoved: !!w.partnerRemoved, jobsList: jobs, lat: w.lat, lng: w.lng });
   }
   mm = p.match(/^\/workers\/([^/]+)\/(verify|suspend)$/);
-  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); if (mm[2] === 'verify' && !shoprule.shopOk(w)) return fail(res, 400, 'لا يوثَّق فني بلا محل يقبله'); w.verified = mm[2] === 'verify'; if (w.verified) delete w.suspendedAt; else { w.online = false; w.suspendedAt = now(); } audit(mm[2], { worker: w.name }); store.save(); return send(res, 200, { ok: true }); }
+  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); if (mm[2] === 'verify' && require('./lib/persons').banned(w.phone)) return fail(res, 403, 'محظور: ارفع الحظر أولاً'); if (mm[2] === 'verify' && !shoprule.shopOk(w)) return fail(res, 400, 'لا يوثَّق فني بلا محل يقبله'); w.verified = mm[2] === 'verify'; if (w.verified) delete w.suspendedAt; else { w.online = false; w.suspendedAt = now(); } audit(mm[2], { worker: w.name }); store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/shops\/([^/]+)\/status$/);
   if (mm && m === 'POST') { const s = d.shops[mm[1]]; if (!s || !['unreached', 'contacted', 'registered', 'responsible', 'suspended'].includes(body.status)) return fail(res, 400, 'bad'); s.status = body.status; audit('shopStatus', { shop: s.name, to: body.status }); store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/requests\/([^/]+)\/resolve$/);

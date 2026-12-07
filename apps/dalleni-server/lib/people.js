@@ -29,12 +29,12 @@ function members(role, scope, partnerId, estId) {
   if (role === 'supervisor') return scope ? [] : Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name, phone: s.phone }));
   const mine = (p) => !scope || ((d().shops || {})[p.shopId] || {}).supervisorId === scope;
   const partners = Object.values(d().partners || {}).filter((p) => !p.test && mine(p));
-  if (role === 'shop') return partners.filter((p) => p.status === 'active').map((p) => ({ id: p.id, name: p.name, phone: p.phone, shopId: p.shopId, entered: !!p.userId, at: p.createdAt || p.approvedAt }));
+  if (role === 'shop') return partners.filter((p) => ['active', 'suspended', 'unapproved'].includes(p.status)).map((p) => ({ id: p.id, name: p.name, phone: p.phone, shopId: p.shopId, entered: !!p.userId, at: p.createdAt || p.approvedAt }));
   const ids = new Set(partners.map((p) => p.id));
-  const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt && (estId ? w.estId === estId : partnerId ? w.partnerId === partnerId : (!scope || ids.has(w.partnerId))));
-  if (role === 'worker') return workers.filter((w) => w.claimed || (!w.verified && w.source === 'join')).map((w) => { const pt = (d().partners || {})[w.partnerId]; return { id: w.id, name: w.name, phone: w.phone, at: w.createdAt, workerId: w.id, verified: !!w.verified, jobs: w.jobs || 0, rating: w.ratingCount ? Math.round(w.rating * 10) / 10 : null, shopName: pt ? pt.name : null, noShop: !require('./shoprule').shopOk(w), craftName: ((cfg.crafts || []).find((x) => x.id === w.craft) || {}).name || null }; });
+  const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && (!w.partnerRemoved || w.unapprovedAt) && (estId ? w.estId === estId : partnerId ? w.partnerId === partnerId : (!scope || ids.has(w.partnerId))));
+  if (role === 'worker') return workers.filter((w) => w.claimed || w.suspendedAt || w.unapprovedAt || (!w.verified && w.source === 'join')).map((w) => { const pt = (d().partners || {})[w.partnerId]; return { id: w.id, name: w.name, phone: w.phone, at: w.createdAt, workerId: w.id, verified: !!w.verified, jobs: w.jobs || 0, rating: w.ratingCount ? Math.round(w.rating * 10) / 10 : null, shopName: pt ? pt.name : null, noShop: !require('./shoprule').shopOk(w), craftName: ((cfg.crafts || []).find((x) => x.id === w.craft) || {}).name || null }; });
   const estIds = new Set(workers.map((w) => w.estId));
-  return Object.values(network.ests()).filter((e) => e.confirmedAt && e.status !== 'suspended' && (!scope || estIds.has(e.id))).map((e) => ({ id: e.id, name: e.name, phone: e.phone }));
+  return Object.values(network.ests()).filter((e) => (e.confirmedAt || e.unapprovedAt) && (!scope || estIds.has(e.id))).map((e) => ({ id: e.id, name: e.name, phone: e.phone }));
 }
 
 /** by: صاحب الطلب (المدير أو المشرف). المدير يرى كل الدعوات، والمشرف دعواته ومن تحت محلاته */
@@ -81,6 +81,17 @@ function list(role, by, opts = {}) {
     const tk = tasked()[keyOf(role, r.phone, r.id)]; add(tk, 'أُرسلت له المهام');
     const dc = decisions()[keyOf(role, r.phone, r.id)];
     if (dc) { for (const e of dc.log || []) add(e.t, `${DKIND[e.kind] || e.kind}${e.reason ? ' — ' + e.reason : ''}${e.by ? ' (' + e.by + ')' : ''}`); r.hidden = !!dc.hidden; r.hiddenReason = dc.reason || null; r.lastResend = ((dc.log || []).filter((e) => e.kind === 'resend').pop() || {}).reason || null; }
+    // الملف الدائم: حالته (موقوف/ملغى/محظور)، وطلب المشرف، وأنه عائد له سجل
+    const persons = require('./persons'); const rec = persons.get(r.phone);
+    const w0 = r.workerId && d().workers[r.workerId]; const p0 = role === 'shop' && (d().partners || {})[r.id]; const e0 = role === 'est' && network.ests()[r.id];
+    const s0 = role === 'supervisor' && Object.entries(d().staff || {}).find(([h]) => h.startsWith(r.staffId || r.id));
+    r.control = rec && rec.banned ? 'banned' : (w0 && w0.unapprovedAt) || (p0 && p0.status === 'unapproved') || (e0 && e0.unapprovedAt) ? 'unapproved' : (w0 && w0.suspendedAt) || (p0 && p0.status === 'suspended') || (e0 && e0.status === 'suspended') || (s0 && s0[1].suspended) ? 'suspended' : null;
+    if (rec) {
+      r.controlReason = rec.banned ? rec.banned.reason : ((rec.log || []).filter((e) => ['suspend', 'unapprove'].includes(e.action)).pop() || {}).reason || null;
+      r.ask = rec.ask || null;
+      r.returned = (rec.log || []).some((e) => ['delete', 'self_delete'].includes(e.action));
+      for (const e of rec.log || []) add(e.t, `${require('./control').ACTION_AR[e.action] || e.action}${e.reason ? ' — ' + e.reason : ''}`);
+    }
     r.events = ev.sort((a, b) => a.t - b.t);
     const info = [];
     if (sh) { if (sh.city) info.push(['المدينة', sh.city]); if ((sh.crafts || []).length) info.push(['الحِرَف', sh.crafts.map((c) => ((cfg.crafts || []).find((x) => x.id === c) || {}).name || c).join('، ')]); if (sh.lat) info.push(['الموقع', `${Number(sh.lat).toFixed(4)}, ${Number(sh.lng).toFixed(4)}`]); }

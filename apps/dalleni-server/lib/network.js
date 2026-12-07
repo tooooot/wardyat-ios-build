@@ -88,6 +88,7 @@ function add(type, items, by, extra, normPhone) {
   for (const it of (Array.isArray(items) ? items : []).slice(0, 100)) {
     const name = String((it && it.name) || '').trim().slice(0, 60); const phone = normPhone(it && it.phone);
     if (!name || !phone) { failed.push({ name: name || String((it && it.phone) || ''), error: 'اسم أو رقم غير صحيح' }); continue; }
+    if (require('./persons').banned(phone)) { failed.push({ name, error: 'محظور: لا تُرسل له دعوة' }); continue; }
     let inv = Object.values(invites()).find((x) => x.type === type && x.phone === phone && sameOwner(x, by));
     if (!inv) {
       if (Object.values(invites()).filter((x) => sameOwner(x, by) && now() - x.createdAt < DAY).length >= 200) { failed.push({ name, error: 'بلغت حد الإضافة اليومي' }); continue; }
@@ -260,6 +261,7 @@ function bind(token, user, claims, { identityFor, ua, did, ip }) {
   const fail = (kind, msg) => { log(kind, inv, { message: msg, ua, step: 'bind' }); return { error: msg }; };
   if (inv.boundAt && inv.userId !== user.id) return fail('used', 'هذا الرابط مربوط بحساب آخر. ادخل بالحساب نفسه أو اطلب رابطاً جديداً.');
   if (!inv.boundAt && inv.expiresAt < now()) return fail('expired', 'انتهت صلاحية الرابط');
+  if (require('./persons').banned(inv.phone) || require('./persons').banned(user.phone)) return fail('banned', require('./persons').BANNED_MSG);
   if (inv.type === 'supervisor') {
     const email = String(claims.email || '').toLowerCase(); const verified = claims.email_verified === true || claims.email_verified === 'true';
     if (!email || !verified) return fail('email', 'يلزم حساب ببريد موثّق');
