@@ -14,6 +14,7 @@ function create({ name, phone, type, shopId, area }) {
   const p = { id: store.id('p'), name: String(name).slice(0, 60), phone, type: type === 'shop' ? 'shop' : 'person', shopId: shopId || null, area: String(area || '').slice(0, 60),
     code: code6(), token: store.token(), status: 'active', maxUnrated: 15, createdAt: Date.now() };
   (d().partners = d().partners || {})[p.id] = p;
+  require("./supervise").auto(p);   // محل جديد: يُرشَّح له أقرب مشرف وينتظر قبوله
   return p;
 }
 const byToken = (t) => Object.values(d().partners || {}).find((p) => p.token === t);
@@ -46,7 +47,7 @@ function addWorker(p, { name, phone, craft }, normPhone) {
   if (w.lat == null && shop && shop.lat != null) { w.lat = shop.lat; w.lng = shop.lng; w.approxLocation = true; }   // موقع المحل مؤقتاً حتى يدخل الفني ويشغّل GPS
   if (!w.inviteToken) w.inviteToken = store.token();
   if (!w.inviteCode) w.inviteCode = code();
-  store.save(); require('./supervise').auto(p);
+  store.save();
   return { ok: true, worker: w };
 }
 
