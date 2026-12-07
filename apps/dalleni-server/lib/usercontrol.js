@@ -65,7 +65,7 @@ function holds(x) {
 }
 
 const shopRows = (from, skipId) => require('./partners').suggestFor(from).filter((s) => s.partnerId !== skipId && s.consent).slice(0, 3)
-  .map((s) => ({ id: s.partnerId, name: s.name, why: [s.km != null ? s.km + ' كم' : 'موقعه غير معروف', s.serves ? 'يخدم الحرفة' : null].filter(Boolean).join(' · ') }));
+  .map((s) => ({ id: s.partnerId, name: s.name, why: [s.km != null ? (s.km > 40 ? '⚠ بعيد: ' : '') + s.km + ' كم' : '⚠ موقعه غير معروف', s.serves ? 'يخدم الحرفة' : null].filter(Boolean).join(' · ') }));
 
 function workersFor(r, skipId) {
   return Object.values(d().workers).filter((w) => w.id !== skipId && w.verified && !w.test && !w.suspendedAt && w.craft === r.craft && !activeJobs(w).length && !persons.banned(w.phone))
