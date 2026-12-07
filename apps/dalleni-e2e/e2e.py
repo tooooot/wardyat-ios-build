@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+# اختبارات معلم من الطرف للطرف: نسخة معزولة ببيانات وهمية، حسابات لكل دور، ضغط حقيقي في الواجهة، تحقق، وصورة إثبات.
+# يعمل على GitHub (dalleni-e2e.yml). لا يلمس بيانات الإنتاج ولا يرسل شيئاً لأحد.
+import hashlib, json, os, re, subprocess, sys, time, traceback, urllib.request
+from playwright.sync_api import sync_playwright
+
+SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2])
+H = 'http://127.0.0.1:8080'; KEY = 'e2e-key'; PREV = 'e2e-prev'
+os.makedirs(OUT, exist_ok=True)
+DB = os.path.join(OUT, '..', 'e2e-db'); os.makedirs(DB, exist_ok=True)
+NOW = int(time.time() * 1000)
+
+
+def user(i, name, **kw):
+    return dict({'id': i, 'name': name, 'role': 'customer', 'createdAt': NOW - 5 * 864 * 10**5}, **kw)
+
+
+def mail(i, name, em):
+    return user(i, name, email=em, emailVerified=True)
+
+
+def staff(name, role, em, **kw):
+    return dict({'name': name, 'role': role, 'email': em, 'at': NOW}, **kw)
+
+
+def worker(i, name, phone, **kw):
+    return dict({'id': i, 'name': name, 'phone': phone, 'craft': 'ac', 'claimed': True, 'verified': True, 'jobs': 0, 'rating': 0, 'ratingCount': 0,
+                 'lat': 21.541, 'lng': 39.171, 'slug': i, 'createdAt': NOW - 864 * 10**5}, **kw)
+
+
+seed = {
+    'users': {
+        'uo': mail('uo', 'المالك', 'owner@e2e.test'), 'usup': mail('usup', 'سعد المشرف', 'sup@e2e.test'),
+        'ufin': mail('ufin', 'فهد المالية', 'fin@e2e.test'), 'umkt': mail('umkt', 'مها المسوقة', 'mkt@e2e.test'),
+        'ushop': user('ushop', 'صاحب محل البرد', phone='966500000001'), 'uest': user('uest', 'صاحب مؤسسة', phone='966500000002'),
+        'uw': user('uw', 'سالم الفني', phone='966500000003', role='worker'),
+    },
+    'sessions': {'towner': 'uo', 'tsup': 'usup', 'tfin': 'ufin', 'tmkt': 'umkt', 'tshop': 'ushop', 'test': 'uest', 'tw': 'uw'},
+    'districts': {'d1': {'id': 'd1', 'name': 'الصفا', 'lat': 21.545, 'lng': 39.172}, 'd2': {'id': 'd2', 'name': 'السلامة', 'lat': 21.60, 'lng': 39.15}},
+    'staff': {'a' * 64: staff('سعد المشرف', 'area', 'sup@e2e.test', districts=['d1'], phone='966500000021'),
+              'b' * 64: staff('بدر المشرف', 'area', 'sup2@e2e.test', districts=['d2'], phone='966500000022'),
+              'c' * 64: staff('فهد المالية', 'finance', 'fin@e2e.test'), 'e' * 64: staff('مها المسوقة', 'marketer', 'mkt@e2e.test')},
+    'workers': {
+        'w1': worker('w1', 'سالم الفني', '966500000003', userId='uw', partnerId='p1', estId='e1', jobs=3, rating=4.7, ratingCount=3),
+        'w2': worker('w2', 'ماجد المنتظر', '966500000004', verified=False, partnerId='p1', autoPlaced='suggested', source='join'),
+    },
+    'shops': {'s1': {'id': 's1', 'name': 'محل البرد', 'phone': '966500000001', 'lat': 21.54, 'lng': 39.17, 'crafts': ['ac'], 'craft': 'ac', 'status': 'registered', 'source': 'signup'}},
+    'partners': {'p1': {'id': 'p1', 'userId': 'ushop', 'name': 'محل البرد', 'phone': '966500000001', 'type': 'shop', 'status': 'active', 'shopId': 's1', 'token': 'a' * 32, 'code': 'AAA111', 'maxUnrated': 15, 'consent': True, 'createdAt': NOW}},
+    'establishments': {'e1': {'id': 'e1', 'name': 'مؤسسة النخبة', 'phone': '966500000002', 'userId': 'uest', 'token': 'b' * 32, 'confirmedAt': NOW, 'createdAt': NOW}},
+    'commissions': [{'id': 'c1', 'workerId': 'w1', 'requestId': 'r0', 'amount': 5, 'status': 'due', 'at': NOW - 864 * 10**5}],
+    'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0, 'ledger': [], 'invites': {}, 'audit': [],
+}
+json.dump(seed, open(os.path.join(DB, 'db.json'), 'w'), ensure_ascii=False)
+
+env = dict(os.environ, DB_FILE=os.path.join(DB, 'db.json'), ADMIN_KEY=KEY, APP_PREVIEW_KEY=PREV, AUTH_SECRET='e2e-secret', BASE_URL=H, PORT='8080',
+           ADMIN_EMAILS='owner@e2e.test', DEV_OTP='1', REQUIRE_SHOP='1', EXPANSION='0')
+srv = subprocess.Popen(['node', 'server.js'], cwd=SERVER, env=env, stdout=open(os.path.join(OUT, '..', 'server.log'), 'w'), stderr=subprocess.STDOUT)
+
+
+def api(method, path, body=None, token=None, admin=False):
+    h = {'content-type': 'application/json'}
+    if token:
+        h['authorization'] = 'Bearer ' + token
+    if admin:
+        h['x-admin-key'] = KEY
+    r = urllib.request.Request(H + path, method=method, headers=h, data=json.dumps(body).encode() if body is not None else None)
+    try:
+        with urllib.request.urlopen(r, timeout=30) as x:
+            return x.status, json.loads(x.read() or b'{}')
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b'{}')
+        except Exception:
+            return e.code, {}
+
+
+for _ in range(60):
+    try:
+        if api('GET', '/healthz')[0] == 200:
+            break
+    except Exception:
+        time.sleep(0.5)
+
+JS = """() => { const out=[]; for (const n of document.querySelectorAll('flt-semantics')) {
+  let t = n.getAttribute('aria-label') || '';
+  if (!t) { for (const c of n.childNodes) { if (c.nodeName !== 'FLT-SEMANTICS' && c.nodeName !== 'FLT-SEMANTICS-CONTAINER') t += ' ' + (c.textContent || ''); } }
+  t = t.replace(/[\\u200e\\u200f\\u2066-\\u2069\\u202a-\\u202e]/g,'').replace(/\\s+/g,' ').trim();
+  if (!t) continue; const r = n.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+  out.push({t, x:r.x + r.width/2, y:r.y + r.height/2, a:r.width*r.height, b: n.getAttribute('role') === 'button' || n.hasAttribute('flt-tappable')}); } return out; }"""
+
+
+class Fail(Exception):
+    pass
+
+
+class T:
+    def __init__(self, browser, tid):
+        self.b, self.id, self.shots, self.ctx, self.pg = browser, tid, [], None, None
+
+    def open(self, token):
+        self.close()
+        self.ctx = self.b.new_context(viewport={'width': 390, 'height': 844}, locale='ar-SA', geolocation={'latitude': 21.54, 'longitude': 39.17}, permissions=['geolocation'])
+        self.ctx.route(re.compile(r'https?://[^/]*wardyat\.net/.*'), lambda r: r.abort())
+        self.ctx.add_cookies([{'name': 'dl_preview', 'value': hashlib.sha256(('preview:' + PREV).encode()).hexdigest()[:24], 'url': H}])
+        self.pg = self.ctx.new_page()
+        self.pg.add_init_script("localStorage.setItem('flutter.token', JSON.stringify(%s));for(const k of ['intro_seen','tour_shop','tour_staff','tour_worker','tour_customer'])localStorage.setItem('flutter.'+k,'true');" % json.dumps(token))
+        self.pg.goto(H + '/', wait_until='load', timeout=90000)
+        self.pg.wait_for_selector('flt-semantics-placeholder', state='attached', timeout=90000)
+        self.wait(5000)
+        self.pg.evaluate("document.querySelector('flt-semantics-placeholder')?.click()")
+        self.wait(2000)
+
+    def close(self):
+        if self.ctx:
+            self.ctx.close()
+            self.ctx = None
+
+    def wait(self, ms=2500):
+        self.pg.wait_for_timeout(ms)
+
+    def nodes(self):
+        return self.pg.evaluate(JS)
+
+    def find(self, label, scroll=True):
+        for i in range(9 if scroll else 1):
+            hits = [n for n in self.nodes() if label in n['t'] and 0 < n['y'] < 838]
+            if hits:
+                hits.sort(key=lambda n: (n['t'] != label, not n['b'], n['a']))
+                return hits[0]
+            if scroll:
+                self.pg.mouse.move(195, 500)
+                self.pg.mouse.wheel(0, 380 if i < 6 else -1200)
+                self.wait(900)
+        return None
+
+    def see(self, label):
+        for _ in range(3):
+            n = self.find(label)
+            if n:
+                return n
+            self.wait(2000)
+        raise Fail('لم يظهر على الشاشة: «%s»' % label)
+
+    def click(self, x, y, ms=2800):
+        self.pg.mouse.move(x, y)
+        self.pg.mouse.down()
+        self.wait(130)
+        self.pg.mouse.up()
+        self.wait(ms)
+
+    def tap(self, label):
+        n = self.see(label)
+        self.click(n['x'], n['y'])
+
+    def top(self):
+        self.pg.mouse.move(195, 500)
+        self.pg.mouse.wheel(0, -5000)
+        self.wait(1200)
+
+    def shot(self, caption):
+        f = '%s-%d.jpg' % (self.id, len(self.shots) + 1)
+        self.pg.screenshot(path=os.path.join(OUT, f), type='jpeg', quality=72)
+        self.shots.append({'file': f, 'cap': caption})
+
+
+def check(cond, msg):
+    if not cond:
+        raise Fail(msg)
+
+
+TESTS = []
+
+
+def test(tid, sec, title, steps, expected):
+    def deco(fn):
+        TESTS.append({'id': tid, 'sec': sec, 'title': title, 'steps': steps, 'expected': expected, 'fn': fn})
+        return fn
+    return deco
+
+
+def manual(tid, sec, title, steps, expected, why):
+    TESTS.append({'id': tid, 'sec': sec, 'title': title, 'steps': steps, 'expected': expected, 'fn': None, 'why': why})
+
+
+S = {}
+
+
+def register(phone, name):
+    c = api('POST', '/api/auth/otp', {'phone': phone})[1].get('devCode')
+    st, j = api('POST', '/api/auth/verify', {'phone': phone, 'code': c, 'name': name})
+    check(st == 200 and j.get('token'), 'تعذّر التسجيل: %s %s' % (st, j))
+    me = api('GET', '/api/me', token=j['token'])[1]
+    return j['token'], (me.get('user') or me).get('id')
+
+
+def owner_segment(t, seg):
+    t.open('towner')
+    t.tap('الأشخاص')
+    t.tap(seg)
+
+
+def control_state(uid):
+    return api('GET', '/api/admin/control/customer/%s' % uid, admin=True)[1]
+
+
+def history_text(uid):
+    return ' | '.join(h['text'] for h in control_state(uid).get('history', []))
+
+
+def try_request(token):
+    return api('POST', '/api/requests', {'craft': 'ac', 'lat': 21.54, 'lng': 39.17, 'desc': 'مكيف لا يبرد'}, token=token)
+
+
+@test('N1', '١ · التسجيل وظهوره للمالك', 'عميل جديد يسجّل', ['ينشئ حساباً جديداً باسم «نورة العميلة»', 'يفتح التطبيق'], 'تظهر له الشاشة الرئيسية للعميل')
+def n1(t):
+    S['c'], S['cid'] = register('0500000101', 'نورة العميلة')
+    t.open(S['c'])
+    t.see('طلباتي')
+    t.shot('شاشة العميلة الجديدة')
+
+
+@test('N2', '١ · التسجيل وظهوره للمالك', 'المالك يرى المسجّلة ولم تطلب بعد', ['المالك: الأشخاص ← العملاء'], 'اسمها ظاهر مع «لم يطلب بعد»')
+def n2(t):
+    owner_segment(t, 'العملاء')
+    t.see('نورة العميلة')
+    t.see('لم يطلب بعد')
+    t.shot('قائمة العملاء عند المالك')
+
+
+@test('N3', '١ · التسجيل وظهوره للمالك', 'إشعار التسجيل في جرس المالك', ['المالك: يفتح الجرس'], 'سطر «سجّل عميل جديد» باسمها')
+def n3(t):
+    t.open('towner')
+    t.click(70, 57)
+    t.see('سجّل عميل جديد')
+    t.shot('جرس المالك')
+
+
+@test('H1', '٢ · التحكم والسجل', 'الضغط على الاسم يفتح سجله', ['المالك: العملاء', 'يضغط على «نورة العميلة»'], 'تفتح شاشة التحكم وفيها «سجّل في التطبيق»')
+def h1(t):
+    owner_segment(t, 'العملاء')
+    t.tap('نورة العميلة')
+    t.see('سجّل في التطبيق')
+    t.shot('سجلها')
+
+
+@test('H2', '٢ · التحكم والسجل', 'إيقاف مؤقت من الشاشة', ['المالك: «أوقفه مؤقتاً»', 'يختار السبب «شكاوى العملاء»'], 'تظهر «موقوف مؤقتاً»، وطلبها يُرفض')
+def h2(t):
+    owner_segment(t, 'العملاء')
+    t.tap('نورة العميلة')
+    t.tap('أوقفه مؤقتاً')
+    t.tap('شكاوى العملاء')
+    check(control_state(S['cid']).get('status') == 'suspended', 'لم تتغير حالتها في الخادم')
+    t.top()
+    t.shot('بعد الإيقاف')
+    owner_segment(t, 'العملاء')
+    t.see('موقوف مؤقتاً')
+    t.shot('البطاقة في قائمة العملاء')
+    st, j = try_request(S['c'])
+    check(st in (400, 403) and ('موقوف' in str(j) or st == 403), 'قُبل طلب حساب موقوف: %s %s' % (st, j))
+
+
+@test('H3', '٢ · التحكم والسجل', 'إعادة التفعيل', ['المالك: «أعده للعمل» ثم «نعم»'], 'تعود تعمل، ويُكتب «أُعيد للعمل» في السجل')
+def h3(t):
+    owner_segment(t, 'العملاء')
+    t.tap('نورة العميلة')
+    t.tap('أعده للعمل')
+    t.tap('نعم')
+    check(control_state(S['cid']).get('status') == 'active', 'لم تعد مفعّلة')
+    t.see('أُعيد للعمل')
+    t.shot('السجل بعد التفعيل')
+
+
+@test('H4', '٢ · التحكم والسجل', 'تحذف حسابها ثم تعود: السجل لا يضيع', ['العميلة تحذف حسابها', 'تسجّل بالرقم نفسه من جديد', 'المالك يفتح سجلها'], 'السجل فيه الإيقاف والتفعيل و«حذف حسابه بنفسه» و«عاد وسجّل من جديد»')
+def h4(t):
+    st, j = api('POST', '/api/me/delete', {'confirm': True}, token=S['c'])
+    check(st == 200, 'تعذّر الحذف: %s' % j)
+    S['c'], S['cid'] = register('0500000101', 'نورة العميلة')
+    h = history_text(S['cid'])
+    for w in ['أُوقف مؤقتاً', 'أُعيد للعمل', 'حذف حسابه بنفسه', 'عاد وسجّل من جديد']:
+        check(w in h, 'ناقص من السجل: ' + w)
+    owner_segment(t, 'العملاء')
+    t.tap('نورة العميلة')
+    t.see('عاد وسجّل من جديد')
+    t.shot('السجل الكامل بعد العودة')
+    t.see('حذف حسابه بنفسه')
+    t.shot('بقية السجل')
+
+
+@test('H5', '٢ · التحكم والسجل', 'الحظر ثم رفعه', ['المالك: «احظره» بسبب «احتيال»', 'يتأكد أن طلبها مرفوض', '«ارفع الحظر»'], 'محظورة ثم تعود تعمل')
+def h5(t):
+    owner_segment(t, 'العملاء')
+    t.tap('نورة العميلة')
+    t.tap('احظره')
+    t.tap('احتيال')
+    check(control_state(S['cid']).get('status') == 'banned', 'لم تُحظر')
+    t.top()
+    t.shot('محظورة')
+    check(try_request(S['c'])[0] == 403, 'قُبل طلب محظورة')
+    t.tap('ارفع الحظر')
+    t.tap('نعم')
+    check(control_state(S['cid']).get('status') != 'banned', 'لم يُرفع الحظر')
+    if control_state(S['cid']).get('status') == 'suspended':
+        t.top()
+        t.tap('أعده للعمل')
+        t.tap('نعم')
+    t.top()
+    t.shot('بعد رفع الحظر')
+
+
+@test('S1', '٣ · الفني والمحل', 'المالك يرى الفني المنتظر', ['المالك: الأشخاص ← فني'], '«ماجد المنتظر» ومحله لم يقبله بعد')
+def s1(t):
+    owner_segment(t, 'فني')
+    t.see('ماجد المنتظر')
+    t.see('لم يقبله بعد')
+    t.shot('بطاقة الفني المنتظر')
+
+
+@test('S2', '٣ · الفني والمحل', 'المحل يقبل الفني', ['صاحب المحل يفتح التطبيق', 'يضغط «أقبله»'], 'يصير الفني موثّقاً')
+def s2(t):
+    t.open('tshop')
+    t.shot('قبل القبول')
+    t.tap('ماجد المنتظر')
+    t.tap('أقبله')
+    if t.find('نعم', scroll=False):
+        t.tap('نعم')
+    p = api('GET', '/api/admin/people/worker', admin=True)[1]['items']
+    m = next(x for x in p if x['name'] == 'ماجد المنتظر')
+    check(m.get('state') in ('linked', 'tasked'), 'لم يصر مرتبطاً: %s' % m.get('state'))
+    t.shot('بعد القبول')
+
+
+@test('M1', '٤ · المحل والمشرف', 'محل بلا مشرف: بطاقته تقول ذلك', ['المالك: الأشخاص ← محل'], '«بلا مشرف» وزر «اربطه بمشرف»، وبطاقة في «اليوم»')
+def m1(t):
+    t.open('towner')
+    t.see('محلات بلا مشرف')
+    t.shot('«اليوم» عند المالك')
+    t.tap('الأشخاص')
+    t.tap('محل')
+    t.see('بلا مشرف')
+    t.see('اربطه بمشرف')
+    t.shot('بطاقة المحل')
+
+
+@test('M2', '٤ · المحل والمشرف', 'ترشيح المشرفين: الأقرب أولاً', ['المالك: «اربطه بمشرف»', 'يختار «سعد المشرف»'], 'القائمة مرتبة بالمسافة، ثم «بانتظار قبول سعد»')
+def m2(t):
+    owner_segment(t, 'محل')
+    t.tap('اربطه بمشرف')
+    a, b = t.see('سعد المشرف'), t.see('بدر المشرف')
+    check(a['y'] < b['y'], 'الأقرب ليس أولاً')
+    t.shot('المرشحون')
+    t.tap('سعد المشرف')
+    t.see('بانتظار قبول')
+    t.shot('بعد الاختيار')
+
+
+@test('M3', '٤ · المحل والمشرف', 'المشرف يقبل الإشراف', ['المشرف: «اليوم» ثم الأشخاص ← محل', 'يضغط «أقبل الإشراف»'], 'يصير «مشرفه: سعد المشرف»')
+def m3(t):
+    t.open('tsup')
+    t.see('ينتظر قبولك')
+    t.shot('«اليوم» عند المشرف')
+    t.tap('الأشخاص')
+    t.tap('أقبل الإشراف')
+    t.see('مشرفه: سعد المشرف')
+    t.shot('بعد القبول')
+
+
+@test('M4', '٤ · المحل والمشرف', 'بطاقة المشرف عند المالك', ['المالك: الأشخاص ← مشرف'], 'محلاته ١ واسم المحل')
+def m4(t):
+    owner_segment(t, 'مشرف')
+    t.see('محل البرد')
+    t.shot('بطاقة المشرف')
+
+
+@test('P1', '٥ · المال', 'تسجيل استلام العمولة', ['المالك: الأشخاص ← فني ← «تحكّم» لسالم', '«استلمتُ منه ٥ ريال» ثم «نعم استلمت»'], 'يختفي المستحق')
+def p1(t):
+    owner_segment(t, 'فني')
+    api_w = api('GET', '/api/admin/control/worker/w1', admin=True)[1]
+    check((api_w.get('dues') or {}).get('amount') == 5, 'لا مستحق في البداية: %s' % api_w.get('dues'))
+    n = t.see('سالم الفني')
+    btns = sorted((x for x in t.nodes() if x['t'] == 'تحكّم' and x['y'] > n['y']), key=lambda x: x['y'])
+    if not btns:
+        t.pg.mouse.wheel(0, 300)
+        t.wait(1200)
+        n = t.see('سالم الفني')
+        btns = sorted((x for x in t.nodes() if x['t'] == 'تحكّم' and x['y'] > n['y']), key=lambda x: x['y'])
+    check(btns, 'لا زر تحكّم')
+    t.click(btns[0]['x'], btns[0]['y'])
+    t.see('استلمت')
+    t.shot('قبل: عليه ٥ ريال')
+    t.tap('استلمت')
+    t.tap('نعم استلمت')
+    check(not api('GET', '/api/admin/control/worker/w1', admin=True)[1].get('dues'), 'المستحق باقٍ')
+    t.shot('بعد التسجيل')
+
+
+@test('K1', '٦ · الطلب', 'العميلة تطلب، والمالك يرى الطلب', ['العميلة ترسل طلب تكييف', 'المالك يفتح «الطلبات»'], 'الطلب ظاهر عند الاثنين')
+def k1(t):
+    st, j = try_request(S['c'])
+    check(st == 200, 'تعذّر الطلب: %s %s' % (st, j))
+    t.open(S['c'])
+    t.tap('طلباتي')
+    t.shot('طلباتي عند العميلة')
+    t.open('towner')
+    t.tap('الطلبات')
+    t.see('تكييف')
+    t.shot('الطلبات عند المالك')
+
+
+def screen(tid, title, token, taps, expect, caption):
+    @test(tid, '٧ · شاشات الأدوار', title, ['يدخل بحسابه'] + ['يضغط «%s»' % x for x in taps], 'تفتح الشاشة وفيها «%s»' % expect)
+    def run(t, token=token, taps=taps, expect=expect, caption=caption):
+        t.open(token)
+        for x in taps:
+            t.tap(x)
+        t.see(expect)
+        t.shot(caption)
+
+
+screen('V1', 'المالك: المزيد', 'towner', ['المزيد'], 'الفريق وصلاحياته', 'المزيد')
+screen('V2', 'المالك: كل المسجلين', 'towner', ['الأشخاص', 'كل المسجلين'], 'سعد المشرف', 'كل المسجلين')
+screen('V3', 'صاحب المحل: صفحته', 'tshop', [], 'محل البرد', 'صفحة المحل')
+screen('V4', 'صاحب المحل: المزيد', 'tshop', ['المزيد'], 'كشف الحساب', 'المزيد')
+screen('V5', 'المؤسسة: عمالها', 'test', [], 'سالم الفني', 'عمال المؤسسة')
+screen('V6', 'الفني: شاشته', 'tw', [], 'متصل', 'شاشة الفني')
+screen('V7', 'المشرف: اليوم', 'tsup', [], 'اليوم', 'اليوم')
+screen('V8', 'المالية: اليوم', 'tfin', [], 'اليوم', 'المالية')
+screen('V9', 'المسوّق: عمله', 'tmkt', [], 'عملي', 'المسوّق')
+
+manual('X1', '٨ · يحتاج جوالك (لا يُنفَّذ آلياً)', 'الدخول بحساب Google أو Apple', ['سجّل خروجاً ثم ادخل بحساب Google'], 'تدخل ولا ترجع لشاشة الدخول', 'قوقل وآبل لا يسمحان بدخول آلي')
+manual('X2', '٨ · يحتاج جوالك (لا يُنفَّذ آلياً)', 'وصول الإشعار على الجوال', ['سجّل حساباً جديداً من جوال آخر'], 'يرن إشعار على جوال المالك', 'لا جوال حقيقي في الاختبار (أكدتَ وصوله في ٧ ديسمبر قبل هذا الإصدار)')
+manual('X3', '٨ · يحتاج جوالك (لا يُنفَّذ آلياً)', 'رابط الدعوة يفتح التطبيق', ['أرسل رابط دعوة لنفسك وافتحه'], 'يفتح التطبيق ويربطك', 'يعتمد على الجوال والمتجر')
+
+results = []
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for x in TESTS:
+        r = {k: x[k] for k in ('id', 'sec', 'title', 'steps', 'expected')}
+        if x['fn'] is None:
+            r.update(status='manual', detail=x['why'], shots=[])
+        else:
+            t = T(b, x['id'])
+            try:
+                x['fn'](t)
+                r.update(status='pass', detail='')
+            except Exception as e:
+                r.update(status='fail', detail=str(e)[:300])
+                traceback.print_exc()
+                try:
+                    t.shot('الشاشة لحظة الفشل')
+                    open(os.path.join(OUT, x['id'] + '-nodes.txt'), 'w').write('\n'.join('%d,%d %s' % (n['x'], n['y'], n['t']) for n in t.nodes()))
+                except Exception:
+                    pass
+            r['shots'] = t.shots
+            t.close()
+        print(r['id'], r['status'], r['detail'], flush=True)
+        results.append(r)
+    b.close()
+srv.terminate()
+boot = open(os.path.join(SERVER, 'public', 'index.html')).read()
+m = re.search(r'flutter_bootstrap\.js\?v=(\w+)', boot)
+json.dump({'at': int(time.time() * 1000), 'version': os.environ.get('UI_VERSION') or (m.group(1) if m else ''), 'tests': results},
+          open(os.path.join(OUT, 'results.json'), 'w'), ensure_ascii=False)
+print('E2E_DONE', sum(r['status'] == 'pass' for r in results), 'pass', sum(r['status'] == 'fail' for r in results), 'fail')
