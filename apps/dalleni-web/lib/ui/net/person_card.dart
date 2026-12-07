@@ -497,6 +497,47 @@ class _PersonActionCardState extends State<PersonActionCard> {
   }
 
   /// كل التحكم في مكان واحد: عهدته وقرارك وبدلاؤه وسجله
+  /// مشرف المحل: مرتبط، أو ينتظر قبوله، أو بلا مشرف مع زر الربط
+  Widget _supRow() {
+    final s = (i['sup'] as Map).cast<String, dynamic>();
+    final state = '${s['state']}';
+    final mine = i['mySupRequest'] == true;
+    final text = state == 'linked' ? 'مشرفه: ${s['name']}' : state == 'pending' ? (mine ? 'ينتظر قبولك للإشراف عليه' : 'مشرفه: بانتظار قبول ${s['name']}') : 'بلا مشرف${s['why'] != null ? ' · ${s['why']}' : ''}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(text, key: Key('sup_state_${i['id']}'), style: TextStyle(fontWeight: FontWeight.w800, color: state == 'linked' ? navy : _amber)),
+        if (mine) Row(children: [
+          Expanded(child: FilledButton(key: Key('sup_yes_${i['id']}'), onPressed: () => _supervise({'accept': true}), child: const Text('أقبل الإشراف'))),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton(key: Key('sup_no_${i['id']}'), onPressed: () => _supervise({'accept': false}), child: const Text('أعتذر'))),
+        ]),
+        if (widget.owner && widget.api == null && state != 'linked' && s['why'] == null)
+          OutlinedButton.icon(key: Key('sup_pick_${i['id']}'), onPressed: _pickSup, icon: const Icon(Icons.supervisor_account_outlined, size: 18), label: Text(state == 'pending' ? 'رشّح غيره' : 'اربطه بمشرف')),
+      ]),
+    );
+  }
+
+  Future<void> _supervise(Map<String, dynamic> body) async {
+    final j = await call(context, () => Api.post('/api/admin/supervise/${i['partnerId']}', body));
+    if (j != null && mounted) await _after();
+  }
+
+  Future<void> _pickSup() async {
+    final j = await call(context, () => Api.get('/api/admin/supervise/${i['partnerId']}'));
+    if (j == null || !mounted) return;
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
+          const Text('المشرفون: الأقرب أولاً', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          for (final s in maps(j['items'])) ListTile(key: Key('sup_opt_${s['id']}'), title: Text('${s['name']}'), subtitle: Text('${s['km']} كم · ${s['districts']} · محلاته ${s['shops']}'), onTap: () => Navigator.pop(ctx, '${s['id']}')),
+        ]),
+      ),
+    );
+    if (id != null) await _supervise({'staffId': id});
+  }
+
   Future<void> _control() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ControlScreen(role: widget.role, id: '${i['id']}', name: _name)));
     if (mounted) await _after();
@@ -648,6 +689,8 @@ class _PersonActionCardState extends State<PersonActionCard> {
             if (i['shopNames'] is List && (i['shopNames'] as List).isNotEmpty)
               Text((i['shopNames'] as List).take(4).join('، ') + (((i['shopsCount'] as num?) ?? 0) > 4 ? ' …' : ''), style: const TextStyle(fontSize: 12.5, color: muted)),
           ],
+          if (i['sup'] is Map) _supRow(),
+          if (((i['waitingCount'] as num?) ?? 0) > 0) Text('محلات تنتظر قبوله: ${i['waitingCount']}', style: const TextStyle(color: _amber, fontWeight: FontWeight.w800)),
           if (i['workerId'] != null) Text([if (i['craftName'] != null) '${i['craftName']}', 'أعماله ${i['jobs'] ?? 0}', if (i['rating'] != null) '★ ${i['rating']}'].join(' · '), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: navy)),
           const SizedBox(height: 10),
           JourneyBar(stage, state: '${i['state']}', key: Key('bar_${i['id']}')),

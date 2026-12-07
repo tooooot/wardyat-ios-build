@@ -15,6 +15,7 @@ const REQ_KINDS = ['stuck', 'recruit', 'noaccept', 'idle', 'late', 'lost'];
 function compute(admin, { inScope, userInScope }, full = true) {
   const d = store.data(); const role = admin.role; const owner = role === 'owner';
   const cards = [];
+  const sv = require('./supervise'); sv.clean();
   const card = (key, icon, title, n, go, sev, tops = []) => { if (n > 0) cards.push({ key, icon, title, count: n, go, sev, tops: tops.slice(0, 3) }); };
   const reqOk = (a) => owner || (a.requestId && inScope(admin, d.requests[a.requestId]));
   const hasMarketer = Object.values(d.staff || {}).some((x) => x.role === 'marketer' && !x.test);   // بلا مسوّق لا يُلام أحد على منشور
@@ -49,10 +50,13 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const mine = Object.values(d.workers).filter((w) => { if (w.test) return false; const s = col.stageOf(w); if (!s || s.covered) return false; if (owner) return s.stage === 'manager'; if (s.stage !== 'supervisor') return false; const p0 = (d.partners || {})[w.partnerId]; return !!p0 && require('./shopnotify').supervisorsOf(p0).some((u) => Object.values(d.staff || {}).some((x) => x.email === String(u.email || '').toLowerCase() && x.name === admin.name)); });
     card('collect', 'payments', 'عمولات متأخرة تحتاج متابعتك', mine.length, 'collect', 'critical', mine.map((w) => w.name));
   }
+  if (owner) { const un = sv.unsupervised(); card('nosup', 'supervisor_account', 'محلات بلا مشرف', un.length, 'shops', 'warn', un.map((p) => p.name)); }
   if (role === 'area') {   // دعواتي المتوقفة منذ يومين، ثم محل جديد
     const network = require('./network');
     const sid = (Object.entries(store.data().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);
     const jr = sid ? require('./journey').supervisor(sid) : null;
+    const wait9 = sid ? sv.waitingFor(sid) : [];
+    if (wait9.length) cards.push({ key: 'sup_wait', icon: 'storefront', title: 'محل ينتظر قبولك', count: wait9.length, go: 'shops', sev: 'critical', tops: wait9.slice(0, 3).map((p) => p.name) });
     if (jr && !jr.done && Number(admin.cap) >= 2) cards.push({ key: 'journey', icon: 'flag', title: 'أكمل رحلتك: أضف محلاتك', count: jr.goal - jr.sent, go: 'journey', sev: 'warn', tops: [`${jr.sent} من ${jr.goal} محلات أُرسلت دعوتها`] });
     const stalled = Object.values(network.invites()).filter((x) => x.type === 'shop' && x.by && x.by.type === 'supervisor' && x.by.name === admin.name && !x.doneAt && (x.openedAt || x.sentAt) && Date.now() - (x.openedAt || x.sentAt) > 2 * 86400e3 && !(x.follow && x.follow.next > Date.now()));
     card('inv_stalled', 'hourglass_bottom', 'دعوات لم ترتبط', stalled.length, 'follow', 'warn', stalled.map((x) => x.name));

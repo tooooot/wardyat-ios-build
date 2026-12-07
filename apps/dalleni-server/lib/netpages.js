@@ -279,6 +279,15 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
     const b = by(); if (!b.id || (!owner && x[1] === 'supervisor') || !require('./people').markTasked(x[1], x[2], b)) fail(res, 404, 'غير موجود'); else send(res, 200, require('./people').list(x[1], b));
     return true;
   }
+  if ((x = p.match(/^\/supervise\/([^/]+)$/))) {   // x[1] = معرّف شريك المحل
+    const b = by(); const sv = require('./supervise'); const pt = (d().partners || {})[x[1]]; const sh = pt && (d().shops || {})[pt.shopId];
+    if (!b.id || !sh) { fail(res, 404, 'غير موجود'); return true; }
+    if (m === 'GET') { if (!owner) { fail(res, 403, 'للمدير فقط'); return true; } const items = sv.near(sh); send(res, 200, { items, note: items.length ? null : sv.whyNone(sh) }); return true; }
+    if (!owner && typeof body.accept !== 'boolean') { fail(res, 403, 'ليست من صلاحيتك'); return true; }
+    const r = owner ? sv.request(sh, String(body.staffId || ''), b.name) : sv.respond(sh, b.id, body.accept);
+    if (r.error) fail(res, 400, r.error); else send(res, 200, { ok: true, sup: sv.card(pt) });
+    return true;
+  }
   if (p === '/invites/follow' && m === 'GET') { const b = by(); if (!b.id) fail(res, 403, 'حسابك غير معروف في الفريق'); else send(res, 200, network.followList(b)); return true; }
   if ((x = p.match(/^\/invites\/([^/]+)\/follow$/)) && m === 'POST') { const r = network.followUp(x[1], by(), body); if (r.error) fail(res, 400, r.error); else send(res, 200, network.followList(by())); return true; }
   if ((x = p.match(/^\/invites\/([^/]+)\/link-user$/)) && m === 'POST') {

@@ -5,7 +5,7 @@ const d = () => store.data();
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const ACTIVE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
 const MOVABLE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted'];   // بعد بدء العمل لا يُنقل الطلب
-const ACTION_AR = { suspend: 'أُوقف مؤقتاً', resume: 'أُعيد للعمل', unapprove: 'أُلغي اعتماده', approve: 'أُعيد اعتماده', transfer: 'نُقلت عهدته', reassign: 'نُقل طلبه الجاري', ban: 'حُظر', unban: 'رُفع الحظر', delete: 'حُذف', ask_suspend: 'طلب المشرف إيقافه', dismiss_ask: 'رُفض طلب الإيقاف', self_delete: 'حذف حسابه بنفسه', register: 'سجّل في التطبيق', rejoin: 'عاد وسجّل من جديد' };
+const ACTION_AR = { suspend: 'أُوقف مؤقتاً', resume: 'أُعيد للعمل', unapprove: 'أُلغي اعتماده', approve: 'أُعيد اعتماده', transfer: 'نُقلت عهدته', reassign: 'نُقل طلبه الجاري', ban: 'حُظر', unban: 'رُفع الحظر', delete: 'حُذف', ask_suspend: 'طلب المشرف إيقافه', dismiss_ask: 'رُفض طلب الإيقاف', self_delete: 'حذف حسابه بنفسه', register: 'سجّل في التطبيق', rejoin: 'عاد وسجّل من جديد', sup_request: 'طُلب إشرافه', sup_accept: 'قُبل الإشراف', sup_decline: 'اعتذر المشرف عن الإشراف' };
 const km = (a, b) => { if (!a || !b || a.lat == null || b.lat == null) return null; const R = Math.PI / 180; const x = Math.sin((b.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin((b.lng - a.lng) * R / 2) ** 2; return Math.round(12742 * Math.asin(Math.sqrt(x)) * 10) / 10; };
 
 /** من هو صاحب البطاقة فعلاً في سجلات دوره */
@@ -96,7 +96,10 @@ function replacements(x) {
   }
   if (x.role === 'shop' && x.p) {
     if (teamOf(x.p).length) out.push(shopGroup('team', 'انقل فنييه إلى', x.sh || {}, x.p.id));
-    if (x.sh) out.push({ kind: 'supervisor', title: 'غيّر مشرفه إلى', items: supervisors(x.sh.supervisorId) });
+    if (x.sh) {
+      const sv = require('./supervise'); const items = sv.near(x.sh).filter((s) => s.id !== x.sh.supervisorId).slice(0, 3).map((s) => ({ id: s.id, name: s.name, why: `${s.km} كم · ${s.districts} · محلاته ${s.shops}` }));
+      out.push({ kind: 'supervisor', title: x.sh.supervisorId ? 'غيّر مشرفه إلى (يقبله المشرف)' : 'اربطه بمشرف (يقبله المشرف)', items, note: items.length ? null : sv.whyNone(x.sh) });
+    }
   }
   if (x.sid && Object.values(d().shops || {}).some((s) => s.supervisorId === x.sid)) out.push({ kind: 'supervisor', title: 'انقل محلاته ودعواته إلى', items: supervisors(x.sid) });
   return out;
@@ -196,12 +199,12 @@ function act(role, id, by, body) {
     } else if (kind === 'supervisor') {
       const s = supervisors(null).find((y) => y.id === to) || Object.entries(d().staff || {}).filter(([h, y]) => h.startsWith(to) && y.role === 'area').map(([h, y]) => ({ id: h.slice(0, 10), name: y.name }))[0];
       if (!s || to.length !== 10) throw err('اختر مشرف مناطق قائماً');
-      if (x.sh && role === 'shop') x.sh.supervisorId = s.id;
+      if (x.sh && role === 'shop') { const r = require('./supervise').request(x.sh, s.id, by.name); if (r.error) throw err(r.error); }
       else if (x.sid) {
         for (const sh of Object.values(d().shops || {})) if (sh.supervisorId === x.sid) sh.supervisorId = s.id;
         for (const i of Object.values(d().invites || {})) if (i.by && i.by.type === 'supervisor' && i.by.id === x.sid) i.by = { ...i.by, id: s.id, name: s.name };
       } else throw err('لا عهدة تُنقل');
-      log(action, `إلى المشرف ${s.name}`);
+      if (!(x.sh && role === 'shop')) log(action, `إلى المشرف ${s.name}`);
     } else throw err('نوع نقل غير معروف');
   } else if (action === 'reassign') {
     const r = d().requests[String(body.jobId || '')];

@@ -27,7 +27,7 @@ const DKIND = { hide: 'أُخفي', restore: 'أُعيد للقائمة', resend
 // المرتبطون فعلاً من سجلات الدور، ولو لم يأتوا من دعوة
 function members(role, scope, partnerId, estId) {
   if (role === 'supervisor') return scope ? [] : Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name, phone: s.phone }));
-  const mine = (p) => !scope || ((d().shops || {})[p.shopId] || {}).supervisorId === scope;
+  const mine = (p) => { const s = (d().shops || {})[p.shopId] || {}; return !scope || s.supervisorId === scope || (role === 'shop' && s.supPending && s.supPending.id === scope); };
   const partners = Object.values(d().partners || {}).filter((p) => !p.test && mine(p));
   if (role === 'shop') return partners.filter((p) => ['active', 'suspended', 'unapproved'].includes(p.status)).map((p) => ({ id: p.id, name: p.name, phone: p.phone, shopId: p.shopId, userId: p.userId || null, entered: !!p.userId, at: p.createdAt || p.approvedAt }));
   const ids = new Set(partners.map((p) => p.id));
@@ -107,6 +107,8 @@ function list(role, by, opts = {}) {
   const fl = {}; for (const f of network.followList(by).items) fl[f.id] = f;
   const sups = role === 'supervisor' && !scope ? Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name })) : [];
   const partners = require('./partners');
+  const sv = require('./supervise');
+  if (role === 'shop') for (const r of items) { const pt = (d().partners || {})[r.id]; const c = pt && sv.card(pt); if (c) { r.sup = c; r.partnerId = pt.id; r.mySupRequest = !!scope && c.state === 'pending' && c.id === scope; } }
   for (const r of items) {
     const f = fl[r.id];
     if (f && r.inviteId) Object.assign(r, { stage: f.stage, since: f.since, reason: f.reason, next: f.next, candidates: f.candidates, log: f.log, lang: f.lang });
@@ -114,6 +116,7 @@ function list(role, by, opts = {}) {
       const sid = r.staffId; const entry = Object.entries(d().staff || {}).find(([h]) => h.startsWith(sid));
       const shops = Object.values(d().shops || {}).filter((x) => x.supervisorId === sid);
       const tot = partners.supervisorTotals(sid);
+      r.waitingCount = sv.waitingFor(sid).length;
       r.shopsCount = shops.length; r.shopNames = shops.slice(0, 8).map((x) => x.name || 'محل');
       r.due = (d().ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === sid && e.status === 'accrued').reduce((a, e) => a + e.share, 0);
       r.paid = tot.paid; r.orders = tot.orders;

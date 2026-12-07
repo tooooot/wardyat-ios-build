@@ -46,7 +46,7 @@ function addWorker(p, { name, phone, craft }, normPhone) {
   if (w.lat == null && shop && shop.lat != null) { w.lat = shop.lat; w.lng = shop.lng; w.approxLocation = true; }   // موقع المحل مؤقتاً حتى يدخل الفني ويشغّل GPS
   if (!w.inviteToken) w.inviteToken = store.token();
   if (!w.inviteCode) w.inviteCode = code();
-  store.save();
+  store.save(); require('./supervise').auto(p);
   return { ok: true, worker: w };
 }
 
