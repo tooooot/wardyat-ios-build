@@ -305,7 +305,7 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
     return true;
   }
   if ((x = p.match(/^\/control\/(supervisor|shop|worker|est|customer)\/([^/]+)$/))) {
-    const b = by(); const control = require('./control');
+    const b = by(); const control = require('./usercontrol');
     if (!b.id || (!owner && ['supervisor', 'customer'].includes(x[1]))) { fail(res, 403, 'ليست من صلاحيتك'); return true; }
     try {
       if (m === 'GET') { const v = control.view(x[1], x[2], b); if (!v) fail(res, 404, 'غير موجود'); else send(res, 200, v); return true; }

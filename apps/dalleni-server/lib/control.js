@@ -1,210 +1,102 @@
-// «تحكّم» في بطاقة كل شخص: ما في عهدته، وما يمكنك فعله، والبدلاء الجاهزون، وسجله. كل إجراء بسبب ويُسجَّل
+// ضبط العمالة: إثبات الوصول، مؤشر الشك، المباشر للمحل، ضمان الخدمة ورصيد التعويض
 const store = require('./store');
-const persons = require('./persons');
+const { km } = require('./geo');
 const d = () => store.data();
-const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
-const ACTIVE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
-const MOVABLE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted'];   // بعد بدء العمل لا يُنقل الطلب
-const ACTION_AR = { suspend: 'أُوقف مؤقتاً', resume: 'أُعيد للعمل', unapprove: 'أُلغي اعتماده', approve: 'أُعيد اعتماده', transfer: 'نُقلت عهدته', reassign: 'نُقل طلبه الجاري', ban: 'حُظر', unban: 'رُفع الحظر', delete: 'حُذف', ask_suspend: 'طلب المشرف إيقافه', dismiss_ask: 'رُفض طلب الإيقاف', self_delete: 'حذف حسابه بنفسه' };
-const km = (a, b) => { if (!a || !b || a.lat == null || b.lat == null) return null; const R = Math.PI / 180; const x = Math.sin((b.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin((b.lng - a.lng) * R / 2) ** 2; return Math.round(12742 * Math.asin(Math.sqrt(x)) * 10) / 10; };
+const DAY = 24 * 3600 * 1000;
 
-/** من هو صاحب البطاقة فعلاً في سجلات دوره */
-function resolve(role, id, by) {
-  const people = require('./people');
-  let item = null;
-  if (role !== 'customer') item = people.list(role, by).items.find((x) => x.id === id) || people.list(role, by, { hidden: true }).items.find((x) => x.id === id);
-  if (!item && by.type !== 'owner') return null;
-  const phone0 = item && item.phone;
-  const out = { role, id, item, phone: phone0 || null, name: item ? item.name : null };
-  if (role === 'worker') out.w = d().workers[(item && item.workerId) || id] || (phone0 && Object.values(d().workers).find((x) => x.phone === phone0)) || null;
-  if (role === 'shop') {
-    out.p = (d().partners || {})[id] || (phone0 && Object.values(d().partners || {}).find((x) => x.phone === phone0)) || null;
-    out.sh = (d().shops || {})[(out.p && out.p.shopId) || (item && item.shopId) || id] || null;
+const arrivalM = () => Number(process.env.ARRIVAL_M || 250);
+const warrantyDays = () => Number(process.env.WARRANTY_DAYS || 7);
+const fundPerOrder = () => Number(process.env.FUND_PER_ORDER || 1);
+
+// وصل الفني فعلاً؟ يُقاس بموقعه الأخير (أحدث من دقيقتين) أو الذي أرسله مع الطلب
+function checkArrival(r, w, body) {
+  // بديل الموقع: الرمز المكوّن من 4 أرقام الذي يراه العميل في تطبيقه (للمباني الطويلة وضعف GPS). خمس محاولات فقط
+  if (body && body.code != null && String(body.code).trim() !== '') {
+    r.codeTries = (r.codeTries || 0) + 1;
+    if (r.codeTries > 5) return { ok: false, error: 'تجاوزت عدد المحاولات، اطلب من العميل المساعدة' };
+    if (String(body.code).trim() === String(r.arrivalCode)) return { ok: true, distM: null, by: 'code' };
+    return { ok: false, error: `الرمز غير صحيح (محاولة ${r.codeTries} من 5)` };
   }
-  if (role === 'est') { const es = require('./network').ests(); out.e = es[id] || (phone0 && Object.values(es).find((x) => x.phone === phone0)) || null; }
-  if (role === 'supervisor') { const sid = (item && item.staffId) || id; const hit = Object.entries(d().staff || {}).find(([h]) => h.startsWith(sid)); if (hit) { out.s = hit[1]; out.sid = hit[0].slice(0, 10); out.hash = hit[0]; } }
-  if (role === 'customer') { const u = (d().users || {})[id]; if (!u) return null; out.u = u; out.phone = u.phone || null; out.name = u.name || 'عميل'; }
-  const rec = out.w || out.p || out.e || out.s || out.sh;
-  if (!out.phone && rec) out.phone = rec.phone || null;
-  if (!out.name && rec) out.name = rec.name;
-  return out.name || rec || item ? out : null;
+  const lat = Number(body && body.lat); const lng = Number(body && body.lng);
+  const here = Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : (w.lat != null && Date.now() - (w.lastSeen || 0) < 2 * 60 * 1000 ? { lat: w.lat, lng: w.lng } : null);
+  if (!here) return { ok: false, error: 'فعّل الموقع ليتأكد التطبيق من وصولك' };
+  const m = Math.round(km(r, here) * 1000);
+  if (m > arrivalM()) return { ok: false, error: `لم تصل بعد، أنت على بعد ${m} م من العميل. إن كان الموقع غير دقيق اطلب من العميل رمز الوصول`, canUseCode: true };
+  return { ok: true, distM: m };
 }
 
-const teamOf = (p) => Object.values(d().workers).filter((w) => w.partnerId === p.id && !w.partnerRemoved && !w.test);
-const activeJobs = (w) => Object.values(d().requests).filter((r) => r.assignedWorkerId === w.id && ACTIVE.includes(r.status));
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 
-function statusOf(x) {
-  if (persons.banned(x.phone)) return 'banned';
-  if (x.role === 'worker' && x.w) return x.w.unapprovedAt ? 'unapproved' : x.w.suspendedAt ? 'suspended' : x.w.verified ? 'active' : 'pending';
-  if (x.role === 'shop' && x.p) return x.p.status === 'active' ? 'active' : x.p.status;
-  if (x.role === 'est' && x.e) return x.e.unapprovedAt ? 'unapproved' : x.e.status === 'suspended' ? 'suspended' : x.e.confirmedAt ? 'active' : 'pending';
-  if (x.role === 'supervisor' && x.s) return x.s.suspended ? 'suspended' : 'active';
-  if (x.role === 'customer') return x.u.suspended ? 'suspended' : 'active';
-  return 'pending';
+// مؤشر الشك لفني: نسبة المعاينات المجانية، إلغاءات بعد الوصول، فواتير أقل بكثير من المتوسط، تكرار عميل بلا فاتورة، ونزاعات
+function suspicion(w) {
+  const rs = Object.values(d().requests).filter((r) => r.assignedWorkerId === w.id && !r.test && !r.internal);
+  const done = rs.filter((r) => r.status === 'done'); const reasons = []; let score = 0;
+  const free = done.filter((r) => r.paymentMethod === 'none');
+  if (done.length >= 4 && free.length / done.length >= 0.5) { score += 2; reasons.push(`معاينات مجانية ${free.length} من ${done.length}`); }
+  const cancelled = rs.filter((r) => r.status === 'cancelled' && r.arrivedAt);
+  if (cancelled.length >= 2) { score += cancelled.length; reasons.push(`إلغاء بعد الوصول ${cancelled.length} مرة`); }
+  const peers = Object.values(d().requests).filter((r) => r.craft === w.craft && r.status === 'done' && r.price > 0 && !r.test && !r.internal).map((r) => r.price);
+  if (peers.length >= 5) {
+    const med = median(peers); const low = done.filter((r) => r.price > 0 && r.price < med * 0.5);
+    if (low.length >= 3) { score += 2; reasons.push(`فواتير أقل من نصف المتوسط ${low.length} مرات`); }
+  }
+  const byCust = {}; for (const r of free) byCust[r.customerId] = (byCust[r.customerId] || 0) + 1;
+  const rep = Object.values(byCust).filter((n) => n >= 2).length;
+  if (rep) { score += 2 * rep; reasons.push('عميل تكررت زيارته بلا فاتورة'); }
+  const disputes = rs.filter((r) => (r.disputes || []).length).length;
+  if (disputes) { score += disputes; reasons.push(`بلاغات ${disputes}`); }
+  return { score, level: score >= 4 ? 'high' : score >= 2 ? 'watch' : 'ok', reasons };
 }
 
-/** ما في عهدته: يُعرض قبل أي إجراء، وما فيه blocking يمنع الحذف حتى يُسلَّم */
-function holds(x) {
-  const out = [];
-  const add = (key, label, n, blocking = true) => { if (n > 0) out.push({ key, label, n, blocking }); };
-  if (x.w) {
-    add('jobs', 'طلبات جارية', activeJobs(x.w).length);
-    add('due', 'ريال مستحقة عليه', (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0));
-  }
-  if (x.role === 'shop' && x.p) {
-    add('team', 'فنيون في فريقه', teamOf(x.p).length);
-    add('money', 'ريال مستحقة له', (d().ledger || []).filter((e) => e.partnerId === x.p.id && e.status === 'accrued').reduce((a, e) => a + (e.share || 0), 0));
-  }
-  if (x.role === 'est' && x.e) add('team', 'عمال على إقامتها', Object.values(d().workers).filter((w) => w.estId === x.e.id).length, false);
-  if (x.sid) {
-    add('shops', 'محلات تحت إشرافه', Object.values(d().shops || {}).filter((s) => s.supervisorId === x.sid).length);
-    add('money', 'ريال مستحقة له', (d().ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === x.sid && e.status === 'accrued').reduce((a, e) => a + e.share, 0));
-  }
-  if (x.u) add('jobs', 'طلبات مفتوحة', Object.values(d().requests).filter((r) => r.customerId === x.u.id && !['done', 'cancelled', 'expired'].includes(r.status)).length);
-  return out;
-}
-
-const shopRows = (from, skipId) => require('./partners').suggestFor(from).filter((s) => s.partnerId !== skipId && s.consent).slice(0, 3)
-  .map((s) => ({ id: s.partnerId, name: s.name, why: [s.km != null ? s.km + ' كم' : 'موقعه غير معروف', s.serves ? 'يخدم الحرفة' : null].filter(Boolean).join(' · ') }));
-
-function workersFor(r, skipId) {
-  return Object.values(d().workers).filter((w) => w.id !== skipId && w.verified && !w.test && !w.suspendedAt && w.craft === r.craft && !activeJobs(w).length && !persons.banned(w.phone))
-    .map((w) => ({ w, k: km(w, r) })).sort((a, b) => (b.w.online ? 1 : 0) - (a.w.online ? 1 : 0) || (a.k ?? 1e9) - (b.k ?? 1e9) || (b.w.rating || 0) - (a.w.rating || 0)).slice(0, 3)
-    .map(({ w, k }) => ({ id: w.id, name: w.name, why: [w.online ? 'متصل الآن' : 'غير متصل', k != null ? k + ' كم' : null, w.ratingCount ? 'تقييمه ' + Math.round(w.rating * 10) / 10 : 'بلا تقييم'].filter(Boolean).join(' · ') }));
-}
-
-const supervisors = (skipSid) => Object.entries(d().staff || {}).filter(([h, s]) => s.role === 'area' && !s.test && !s.suspended && h.slice(0, 10) !== skipSid)
-  .map(([h, s]) => ({ id: h.slice(0, 10), name: s.name, why: (s.districts || []).map((i) => ((d().districts || {})[i] || {}).name).filter(Boolean).join('، ') || 'بلا حي' })).slice(0, 3);
-
-/** البدلاء الجاهزون لكل نوع عهدة */
-function replacements(x) {
-  const out = [];
-  if (x.w) {
-    out.push({ kind: 'shop', title: 'انقله إلى محل آخر (يقبله المحل)', items: shopRows(x.w, x.w.partnerId) });
-    for (const r of activeJobs(x.w)) out.push({ kind: 'job', jobId: r.id, title: `طلب جارٍ: ${require('./engine').craftName(r.craft)}`, items: MOVABLE.includes(r.status) ? workersFor(r, x.w.id) : [], note: MOVABLE.includes(r.status) ? null : 'بدأ العمل أو بقي الدفع: لا يُنقل' });
-  }
-  if (x.role === 'shop' && x.p) {
-    if (teamOf(x.p).length) out.push({ kind: 'team', title: 'انقل فنييه إلى', items: shopRows(x.sh || {}, x.p.id) });
-    if (x.sh) out.push({ kind: 'supervisor', title: 'غيّر مشرفه إلى', items: supervisors(x.sh.supervisorId) });
-  }
-  if (x.sid && Object.values(d().shops || {}).some((s) => s.supervisorId === x.sid)) out.push({ kind: 'supervisor', title: 'انقل محلاته ودعواته إلى', items: supervisors(x.sid) });
-  return out;
-}
-
-function history(x) {
-  const p = persons.get(x.phone);
-  return ((p && p.log) || []).slice().reverse().map((e) => ({ t: e.t, text: `${ACTION_AR[e.action] || e.action}${e.reason ? ' — ' + e.reason : ''}${e.by ? ' (' + e.by + ')' : ''}` }));
-}
-
-function view(role, id, by) {
-  const x = resolve(role, id, by); if (!x) return null;
-  const status = statusOf(x); const h = holds(x); const owner = by.type === 'owner';
-  const rec = persons.get(x.phone) || {};
-  const exists = !!(x.w || x.p || x.e || x.s || x.u);
-  const a = [];
-  if (!owner) a.push('ask_suspend');
-  else {
-    if (exists) {
-      if (status === 'suspended') a.push('resume'); else if (status === 'unapproved') a.push('approve'); else if (status === 'active') a.push('suspend');
-      if (['active', 'suspended'].includes(status) && ['worker', 'shop', 'est'].includes(role)) a.push('unapprove');
+// ما يراه المحل عن عماله الآن: الحالة والموقع (للمتصل أو صاحب المهمة فقط) والمهمة الجارية
+function live(p, workersOf) {
+  const reqs = Object.values(d().requests);
+  return workersOf(p).map((w) => {
+    const job = reqs.find((r) => r.assignedWorkerId === w.id && ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status));
+    const fresh = Date.now() - (w.lastSeen || 0) < 3 * 60 * 1000;
+    const visible = !!(job || (w.online && fresh));
+    const out = { id: w.id, name: w.name, craft: w.craft, phone: w.phone, verified: !!w.verified, online: !!(w.online && fresh), state: job ? 'busy' : (w.online && fresh) ? 'free' : 'offline', lastSeen: w.lastSeen || null,
+      lat: visible ? w.lat : null, lng: visible ? w.lng : null, suspicion: suspicion(w) };
+    if (job) {
+      out.job = { id: job.id, status: job.status, craft: job.craft, createdAt: job.createdAt };
+      if (['assigned', 'enroute'].includes(job.status) && w.lat != null) { out.job.distanceM = Math.round(km(job, w) * 1000); out.job.late = job.assignedAt && Date.now() - job.assignedAt > 30 * 60 * 1000 && job.status !== 'arrived'; }
+      if (job.arrivalProof) out.job.arrivalM = job.arrivalProof.distM;
     }
-    if (x.phone) a.push(status === 'banned' ? 'unban' : 'ban');
-    a.push('delete');
-  }
-  return { role, id, name: x.name, phone: x.phone, status, banned: persons.banned(x.phone), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
+    return out;
+  });
 }
 
-function suspend(x, reason) {
-  if (x.w) { x.w.verified = false; x.w.online = false; x.w.suspendedAt = Date.now(); }
-  if (x.p) require('./partners').suspend(x.p, reason);
-  if (x.e) x.e.status = 'suspended';
-  if (x.s) x.s.suspended = { at: Date.now(), reason };
-  if (x.u) x.u.suspended = { at: Date.now(), reason };
+// ضمان الخدمة: يفتحه العميل خلال المدة على طلب مدفوع، ويجمّد حصة الكفيل لذلك الطلب حتى القرار
+function fund() { const x = d(); x.fund = x.fund || { in: 0, out: 0, claims: [] }; return x.fund; }
+function onDone(r) { if (r.price > 0) { fund().in += fundPerOrder(); r.warrantyUntil = Date.now() + warrantyDays() * DAY; } }
+function claim(r, text) {
+  if (r.status !== 'done' || !(r.price > 0)) return { ok: false, error: 'الضمان للطلبات المدفوعة فقط' };
+  if (!r.warrantyUntil || Date.now() > r.warrantyUntil) return { ok: false, error: 'انتهت مدة الضمان' };
+  const f = fund(); if (f.claims.some((c) => c.requestId === r.id)) return { ok: false, error: 'سبق فتح بلاغ ضمان لهذا الطلب' };
+  const c = { id: store.id('g'), requestId: r.id, workerId: r.assignedWorkerId, text: String(text || '').slice(0, 500), at: Date.now(), status: 'open', paid: 0 };
+  f.claims.push(c);
+  for (const e of (d().ledger || []).filter((x) => x.requestId === r.id && x.status === 'accrued')) { e.status = 'held'; e.heldFor = c.id; }
+  store.save(); return { ok: true, claim: c };
 }
-function resume(x) {
-  if (x.w) { delete x.w.suspendedAt; delete x.w.unapprovedAt; x.w.partnerRemoved = null; x.w.verified = require('./shoprule').shopOk(x.w); }
-  if (x.p) { x.p.status = 'active'; delete x.p.suspendedAt; delete x.p.suspendReason; }
-  if (x.e) { delete x.e.status; if (x.e.unapprovedAt) { x.e.confirmedAt = x.e.confirmedAt || Date.now(); delete x.e.unapprovedAt; } }
-  if (x.s) delete x.s.suspended;
-  if (x.u) delete x.u.suspended;
+function resolveClaim(id, { outcome, amount, note }) {
+  const f = fund(); const c = f.claims.find((x) => x.id === id); if (!c || c.status !== 'open') return { ok: false, error: 'غير موجود أو محسوم' };
+  const es = (d().ledger || []).filter((x) => x.heldFor === id);
+  if (outcome === 'upheld') {   // الضمان مستحق: يُصلح الكفيل مجاناً، ويُعوَّض العميل من الرصيد عند الحاجة، وتسقط حصة الكفيل
+    const amt = Math.max(0, Math.min(Number(amount) || 0, f.in - f.out, Number(process.env.CLAIM_CAP || 200)));
+    f.out += amt; c.paid = amt; for (const e of es) e.status = 'void';
+  } else for (const e of es) { e.status = 'accrued'; delete e.heldFor; }
+  c.status = outcome === 'upheld' ? 'upheld' : 'rejected'; c.note = String(note || '').slice(0, 300); c.resolvedAt = Date.now(); store.save(); return { ok: true, claim: c };
+}
+function claimsOf(p, workersOf) { const ids = new Set(workersOf(p).map((w) => w.id)); return fund().claims.filter((c) => ids.has(c.workerId)); }
+
+// بعد حذف طلبات الاختبار: يسقط ما تعلّق بها من بلاغات وعمولات ودفتر، ويُعاد حساب رصيد الضمان من الطلبات الباقية
+function reconcile() {
+  const x = d(); const f = fund(); const has = (id) => !!x.requests[id];
+  f.claims = f.claims.filter((c) => has(c.requestId));
+  x.commissions = (x.commissions || []).filter((c) => has(c.requestId));
+  x.ledger = (x.ledger || []).filter((l) => has(l.requestId));
+  f.in = Object.values(x.requests).filter((r) => r.warrantyUntil).length * fundPerOrder();
+  f.out = f.claims.reduce((a, c) => a + (c.paid || 0), 0);
 }
 
-function act(role, id, by, body) {
-  const x = resolve(role, id, by); if (!x) throw err('غير موجود', 404);
-  const action = String(body.action || ''); const reason = String(body.reason || '').trim().slice(0, 160); const to = String(body.to || '');
-  const owner = by.type === 'owner';
-  const log = (a, why) => persons.note(x.phone, role, a, why, by.name);
-  if (!owner && action !== 'ask_suspend') throw err('هذا الإجراء للمدير وحده. اطلب الإيقاف وهو يقرّر', 403);
-  if (['suspend', 'unapprove', 'ban', 'delete', 'ask_suspend'].includes(action) && !reason) throw err('اذكر السبب');
-  if (action === 'ask_suspend') {
-    const p = persons.ensure(x.phone); if (!p) throw err('لا رقم له');
-    p.ask = { by: by.name, reason, at: Date.now() }; log(action, reason);
-  } else if (action === 'dismiss_ask') {
-    const p = persons.get(x.phone); if (p) delete p.ask; log(action, reason);
-  } else if (action === 'suspend') {
-    suspend(x, reason); const p = persons.get(x.phone); if (p) delete p.ask; log(action, reason);
-  } else if (action === 'resume' || action === 'approve') {
-    if (persons.banned(x.phone)) throw err('محظور: ارفع الحظر أولاً');
-    resume(x); log(action, reason);
-  } else if (action === 'unapprove') {
-    if (x.p && teamOf(x.p).length) throw err('له فنيون: انقلهم إلى بديل أولاً', 409);
-    if (x.w && activeJobs(x.w).length) throw err('له طلب جارٍ: انقله أولاً', 409);
-    if (x.w) Object.assign(x.w, { verified: false, online: false, unapprovedAt: Date.now(), partnerId: null, autoPlaced: undefined });
-    if (x.p) x.p.status = 'unapproved';
-    if (x.e) { x.e.unapprovedAt = Date.now(); delete x.e.confirmedAt; }
-    log(action, reason);
-  } else if (action === 'ban') {
-    if (!x.phone) throw err('لا رقم جوال له');
-    persons.ban(x.phone, reason, by.name); suspend(x, reason); log(action, reason);
-  } else if (action === 'unban') {
-    persons.unban(x.phone); log(action, reason);
-  } else if (action === 'transfer') {
-    const kind = String(body.kind || '');
-    if (kind === 'shop' && x.w) {
-      const pt = (d().partners || {})[to]; if (!pt || pt.status !== 'active') throw err('المحل غير متاح');
-      Object.assign(x.w, { partnerId: pt.id, partnerRemoved: null, autoPlaced: 'suggested', partnerSince: Date.now(), verified: false, online: false });
-      log(action, `إلى محل ${pt.name} بانتظار قبوله`);
-    } else if (kind === 'team' && x.p) {
-      const pt = (d().partners || {})[to]; if (!pt || pt.status !== 'active' || pt.id === x.p.id) throw err('المحل غير متاح');
-      const team = teamOf(x.p);
-      for (const w of team) { Object.assign(w, { partnerId: pt.id, autoPlaced: 'suggested', partnerSince: Date.now(), verified: false, online: false }); persons.note(w.phone, 'worker', 'transfer', `من ${x.p.name} إلى ${pt.name}`, by.name); }
-      log(action, `${team.length} فنيين إلى ${pt.name}`);
-    } else if (kind === 'supervisor') {
-      const s = supervisors(null).find((y) => y.id === to) || Object.entries(d().staff || {}).filter(([h, y]) => h.startsWith(to) && y.role === 'area').map(([h, y]) => ({ id: h.slice(0, 10), name: y.name }))[0];
-      if (!s || to.length !== 10) throw err('اختر مشرف مناطق قائماً');
-      if (x.sh && role === 'shop') x.sh.supervisorId = s.id;
-      else if (x.sid) {
-        for (const sh of Object.values(d().shops || {})) if (sh.supervisorId === x.sid) sh.supervisorId = s.id;
-        for (const i of Object.values(d().invites || {})) if (i.by && i.by.type === 'supervisor' && i.by.id === x.sid) i.by = { ...i.by, id: s.id, name: s.name };
-      } else throw err('لا عهدة تُنقل');
-      log(action, `إلى المشرف ${s.name}`);
-    } else throw err('نوع نقل غير معروف');
-  } else if (action === 'reassign') {
-    const r = d().requests[String(body.jobId || '')];
-    if (!x.w || !r || r.assignedWorkerId !== x.w.id) throw err('الطلب ليس معه', 404);
-    if (!MOVABLE.includes(r.status)) throw err('بدأ العمل أو بقي الدفع: لا يُنقل', 409);
-    const w2 = d().workers[to]; if (!w2 || !workersFor(r, x.w.id).some((y) => y.id === to)) throw err('البديل لم يعد متاحاً');
-    Object.assign(r, { assignedWorkerId: w2.id, status: 'assigned', assignedAt: Date.now(), arrivalCode: String(1000 + require('crypto').randomInt(9000)) });
-    delete r.price; delete r.quote;
-    require('./engine').event(r, 'reassigned', 'نُقل طلبك إلى فني آخر');
-    log(action, `إلى ${w2.name}`); persons.note(w2.phone, 'worker', 'reassign', `استلم طلباً من ${x.name}`, by.name);
-    const push = require('./push');
-    for (const [uid, title] of [[r.customerId, 'تغيّر فني طلبك'], [w2.userId, 'طلب جديد نُقل إليك']]) { const u = uid && d().users[uid]; if (u) Promise.resolve(push.send(u, { title, body: 'افتح معلم للتفاصيل' })).catch(() => {}); }
-  } else if (action === 'delete') {
-    if (x.sid) throw err('احذف المشرف من «الصلاحيات والحذف» في بطاقته', 409);
-    const blocking = holds(x).filter((y) => y.blocking);
-    if (blocking.length) throw err('سلّم عهدته أولاً: ' + blocking.map((y) => `${y.n} ${y.label}`).join('، '), 409);
-    log(action, reason);
-    const network = require('./network');
-    if (x.u) { const uid = x.u.id; require('./account').remove(x.u); network.release((y) => y.userId === uid); }
-    if (x.w) delete d().workers[x.w.id];
-    if (x.p) delete d().partners[x.p.id];
-    if (x.sh && role === 'shop') { for (const f of Object.values(d().referrals || {})) if (f.shopId === x.sh.id && ['pending', 'sent', 'new'].includes(f.status)) f.status = 'declined'; delete d().shops[x.sh.id]; }
-    if (x.e) delete network.ests()[x.e.id];
-    for (const [k, inv] of Object.entries(network.invites())) if (inv.type === role && (k === id || (x.phone && inv.phone === x.phone))) delete network.invites()[k];
-  } else throw err('إجراء غير معروف');
-  store.save();
-  return { ok: true, gone: action === 'delete' };
-}
-
-module.exports = { view, act, ACTION_AR };
+module.exports = { reconcile, arrivalM, warrantyDays, checkArrival, suspicion, live, onDone, claim, resolveClaim, claimsOf, fund };

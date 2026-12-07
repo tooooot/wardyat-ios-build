@@ -90,7 +90,7 @@ function list(role, by, opts = {}) {
       r.controlReason = rec.banned ? rec.banned.reason : ((rec.log || []).filter((e) => ['suspend', 'unapprove'].includes(e.action)).pop() || {}).reason || null;
       r.ask = rec.ask || null;
       r.returned = (rec.log || []).some((e) => ['delete', 'self_delete'].includes(e.action));
-      for (const e of rec.log || []) add(e.t, `${require('./control').ACTION_AR[e.action] || e.action}${e.reason ? ' — ' + e.reason : ''}`);
+      for (const e of rec.log || []) add(e.t, `${require('./usercontrol').ACTION_AR[e.action] || e.action}${e.reason ? ' — ' + e.reason : ''}`);
     }
     r.events = ev.sort((a, b) => a.t - b.t);
     const info = [];
