@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
+import '../widgets.dart' show confirmSheet;
 import 'common.dart';
 
 const _red = Color(0xFFC62828), _amber = Color(0xFFE67700), _green = Color(0xFF12805C);
