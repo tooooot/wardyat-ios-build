@@ -23,6 +23,7 @@ void main() {
     await settle(t, 6);
     expect(server.where('POST', '/api/admin/invites').single.$3, {'type': 'shop', 'items': [{'name': 'محل النور', 'phone': '0555000111'}]});
     expect(launched.last, startsWith('https://wa.me/966555000111'));
+    await yesSent(t);
     expect(server.where('POST', '/api/admin/invites/s1/sent'), hasLength(1));
     expect(find.text('1 من 3'), findsOneWidget);
     expect(find.text('أضف المحل 2 من 3'), findsOneWidget);
@@ -43,6 +44,7 @@ void main() {
     expect(find.text('أرسل دعوة محل الأمانة'), findsOneWidget);
     await t.tap(find.byKey(const Key('jr_send')));
     await settle(t, 6);
+    await yesSent(t);
     expect(server.where('POST', '/api/admin/invites/s9/sent'), hasLength(1));
     await closeApp(t);
   });
@@ -123,6 +125,7 @@ void main() {
     await settle(t, 8);
     expect(server.where('POST', '/api/admin/areas/dppm8zo/invite').single.$3, {'shopId': 'sf2'});
     expect(launched.last, startsWith('https://wa.me/966532113864'));
+    await yesSent(t);
     expect(server.where('POST', '/api/admin/invites/n1/sent'), hasLength(1));
     expect(find.text('1 من 3'), findsOneWidget);
     await closeApp(t);

@@ -123,6 +123,30 @@ void main() {
     await closeApp(t);
   });
 
+  testWidgets('الإرسال لا يُسجَّل إلا بتأكيد صاحبه، ويمكنه التراجع عن علامة «أُرسلت»', (t) async {
+    await setupApp(t, user: me());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'reasons': [], 'items': [{'id': 'v1', 'name': 'محل النور', 'phone': '966555000001', 'state': 'sent', 'inviteId': 'v1', 'wa': 'https://wa.me/966555000001', 'stage': 'sent', 'since': now, 'origin': 'invite', 'log': []}]});
+    server.json('POST', '/api/admin/invites/v1/sent', {'ok': true});
+    server.json('POST', '/api/admin/invites/v1/follow', {'ok': true});
+    server.json('POST', '/api/admin/invites/v1/unsent', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'shop'))));
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('next_v1')));
+    await settle(t, 4);
+    expect(find.byKey(const Key('sent_dialog')), findsOneWidget);       // يسأل: هل أرسلتها فعلاً؟
+    await t.tap(find.byKey(const Key('sent_no')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/admin/invites/v1/sent'), isEmpty); // «لا» لا يسجّل شيئاً
+    await openMore(t, 'v1');
+    await t.tap(find.byKey(const Key('unsent_v1')));
+    await settle(t, 4);
+    (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
+    await settle(t, 4);
+    expect(server.where('POST', '/api/admin/invites/v1/unsent'), hasLength(1));
+    await closeApp(t);
+  });
+
   testWidgets('طلب انضمام فني: يظهر بحالة «سجّل بنفسه» ويوثَّق من زر البطاقة', (t) async {
     await setupApp(t, user: me());
     final now = DateTime.now().millisecondsSinceEpoch;

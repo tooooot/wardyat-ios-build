@@ -108,7 +108,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
 
   Future<void> _next() async {
     await sendInvite(context, '${i['wa']}');
-    if (!mounted) return;
+    if (!mounted || !await confirmDidSend(context, '${i['name']}')) return;
     if (linked) {
       await call(context, () => Api.post(api.tasked('${i['id']}'), {}));
     } else if (i['inviteId'] != null) {
@@ -284,7 +284,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
     final inv = r['invite'];
     if (inv is Map && inv['wa'] != null) {
       await sendInvite(context, '${inv['wa']}');
-      if (mounted) await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
+      if (mounted && await confirmDidSend(context, '${i['name']}') && mounted) await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
       if (mounted) await _after();
     }
   }
@@ -428,6 +428,19 @@ class _PersonActionCardState extends State<PersonActionCard> {
     if (mounted) await _after();
   }
 
+  /// علامة «أُرسلت» وُضعت دون إرسال فعلي: يصفّرها المالك بيده
+  Future<void> _unsent() async {
+    if (!await confirmSheet(context, 'لم تُرسل الدعوة إلى ${i['name']} فعلاً؟ نعيدها «لم تُرسل» ويبقى رابطها كما هو.', yes: 'نعم، لم تُرسل', no: 'أبقِها')) return;
+    await call(context, () => Api.post('/api/admin/invites/${i['inviteId']}/unsent', {}));
+    if (mounted) await _after();
+  }
+
+  Future<void> _untask() async {
+    if (!await confirmSheet(context, 'لم تُرسل المهام إلى ${i['name']} فعلاً؟ نعيده «مرتبط · لم تُرسل المهام».', yes: 'نعم، لم تُرسل', no: 'أبقِها')) return;
+    await call(context, () => Api.post('/api/admin/people/${widget.role}/${i['id']}/untasked', {}));
+    if (mounted) await _after();
+  }
+
   Future<void> _suspend() async {
     if (!await confirmSheet(context, 'إيقاف ${i['name']}؟ لا يستقبل طلبات حتى توثّقه من جديد.', yes: 'أوقفه')) return;
     await call(context, () => Api.post('/api/admin/workers/${i['workerId']}/suspend', {}));
@@ -499,6 +512,8 @@ class _PersonActionCardState extends State<PersonActionCard> {
       if (owner && linked) ('بدّل دوره', OutlinedButton.icon(key: Key('cv_${i['id']}'), onPressed: busy ? null : _convert, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('بدّل دوره'))),
       if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] == true) ('إيقاف', OutlinedButton(key: Key('suspend_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: _suspend, child: const Text('إيقاف'))),
       if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] != true && i['state'] == 'signup' && i['noShop'] != true) ('اربطه بمحل آخر', OutlinedButton(key: Key('relink_${i['id']}'), onPressed: _linkShop, child: const Text('اربطه بمحل آخر'))),
+      if (owner && widget.api == null && '${i['state']}' == 'sent' && i['inviteId'] != null) ('لم أرسلها', OutlinedButton.icon(key: Key('unsent_${i['id']}'), onPressed: _unsent, icon: const Icon(Icons.undo, size: 18), label: const Text('لم أرسلها فعلاً'))),
+      if (owner && widget.api == null && '${i['state']}' == 'tasked') ('لم أرسل المهام', OutlinedButton.icon(key: Key('untask_${i['id']}'), onPressed: _untask, icon: const Icon(Icons.undo, size: 18), label: const Text('لم أرسل المهام فعلاً'))),
       if ((owner || widget.api != null) && pending) ('حذف الدعوة', OutlinedButton.icon(key: Key('del_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: _deleteInvite, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('احذف الدعوة'))),
     ];
   }

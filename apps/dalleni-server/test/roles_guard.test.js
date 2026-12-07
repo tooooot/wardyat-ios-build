@@ -63,3 +63,12 @@ test('محل بلوحة نشطة لم يدخلها صاحبه يظهر «panel»
   const a = r.j.items.find((x) => x.id === 'pnx1'), b = r.j.items.find((x) => x.id === 'pnx2');
   assert.strictEqual(a.state, 'panel'); assert.strictEqual(b.state, 'linked');
 });
+
+test('التراجع عن «أُرسلت»: يصفّر الإرسال ما لم يفتح صاحبها الرابط', async () => {
+  const net = require('../lib/network'); const d = store.data();
+  d.invites = d.invites || {};
+  d.invites.ivu1 = { id: 'ivu1', token: 't_u1', type: 'shop', name: 'QA مرسل', phone: '966500000321', by: { type: 'owner', id: 'owner', name: 'إدارة معلم' }, createdAt: Date.now(), sentAt: Date.now() };
+  d.invites.ivu2 = { id: 'ivu2', token: 't_u2', type: 'shop', name: 'QA فتح', phone: '966500000322', by: { type: 'owner', id: 'owner', name: 'إدارة معلم' }, createdAt: Date.now(), sentAt: Date.now(), openedAt: Date.now() };
+  assert.strictEqual(net.unsent('ivu1'), true); assert.strictEqual(d.invites.ivu1.sentAt, undefined);
+  assert.strictEqual(net.unsent('ivu2'), false); assert.ok(d.invites.ivu2.sentAt);
+});

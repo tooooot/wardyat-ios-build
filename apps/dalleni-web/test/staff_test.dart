@@ -1282,9 +1282,11 @@ void moreByRoleTests() {
     await t.tap(find.byKey(const Key('next_a1')));
     await settle(t, 6);
     expect(launched.last, 'https://wa.me/966555000001?text=tasks');
+    await yesSent(t);
     expect(server.where('POST', '/api/admin/people/supervisor/a1/tasked'), hasLength(1));
     await t.tap(find.byKey(const Key('next_v2')));
     await settle(t, 6);
+    await yesSent(t);
     expect(server.where('POST', '/api/admin/invites/v2/sent'), hasLength(1));
     await closeApp(t);
   });

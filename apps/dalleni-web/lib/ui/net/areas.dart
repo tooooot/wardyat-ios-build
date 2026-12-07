@@ -143,7 +143,7 @@ class _AreaState extends State<AreaScreen> {
       inv = Map<String, dynamic>.from(j['invite'] as Map);
     }
     await sendInvite(context, '${inv['wa']}');
-    if (!mounted) return;
+    if (!mounted || !await confirmDidSend(context, '${inv['name'] ?? ''}')) return;
     await call(context, () => Api.post('/api/admin/invites/${inv!['id']}/sent', {}));
     if (mounted) await load();
   }

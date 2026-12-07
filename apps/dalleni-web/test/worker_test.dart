@@ -212,6 +212,7 @@ void main() {
     await t.tap(find.byKey(const Key('next_e1')));
     await settle(t, 6);
     expect(launched.last, startsWith('https://wa.me/966555040404'));
+    await yesSent(t);
     expect(server.where('POST', '/api/worker/est/sent'), isNotEmpty);
     await openMore(t, 'e1');
     await t.ensureVisible(find.byKey(const Key('vid_e1')));

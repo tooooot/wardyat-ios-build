@@ -266,6 +266,10 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
     const b = by(); if (!b.id) fail(res, 403, 'حسابك غير معروف في الفريق'); else if (!owner && x[1] === 'supervisor') fail(res, 403, 'للمدير فقط'); else send(res, 200, require('./people').list(x[1], b));
     return true;
   }
+  if ((x = p.match(/^\/people\/(supervisor|shop|worker|est)\/([^/]+)\/untasked$/)) && m === 'POST') {
+    const b = by(); if (!owner || !b.id || !require('./people').unTasked(x[1], x[2], b)) fail(res, 404, 'غير موجود'); else send(res, 200, require('./people').list(x[1], b));
+    return true;
+  }
   if ((x = p.match(/^\/people\/(supervisor|shop|worker|est)\/([^/]+)\/tasked$/)) && m === 'POST') {
     const b = by(); if (!b.id || (!owner && x[1] === 'supervisor') || !require('./people').markTasked(x[1], x[2], b)) fail(res, 404, 'غير موجود'); else send(res, 200, require('./people').list(x[1], b));
     return true;
@@ -331,6 +335,10 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
     const inv = network.invites()[x[1]];
     if (!inv || !(owner || inv.type === 'est' || (inv.by.type === 'supervisor' && inv.by.id === staffId()))) fail(res, 404, 'غير موجود');
     else { const r = network.setLang(inv.id, null, String(body.lang || '')); if (r.error) fail(res, 400, r.error); else send(res, 200, r); }
+    return true;
+  }
+  if ((x = p.match(/^\/invites\/([^/]+)\/unsent$/)) && m === 'POST') {
+    if (!owner) fail(res, 403, 'للمدير فقط'); else if (!network.unsent(x[1])) fail(res, 400, 'لا يمكن التراجع: فتح صاحبها الرابط أو الدعوة غير موجودة'); else send(res, 200, { ok: true });
     return true;
   }
   if ((x = p.match(/^\/invites\/([^/]+)\/sent$/)) && m === 'POST') {

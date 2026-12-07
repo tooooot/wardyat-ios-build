@@ -99,6 +99,8 @@ function add(type, items, by, extra, normPhone) {
   return { added, failed };
 }
 const listBy = (by) => Object.values(invites()).filter((x) => sameOwner(x, by)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300).map(view);
+/** تراجع عن علامة «أُرسلت» التي سُجّلت بلا إرسال فعلي. لا يُسمح بعد أن فتح صاحبها الرابط */
+function unsent(id, by) { const inv = invites()[id]; if (!inv || (by && !sameOwner(inv, by)) || inv.openedAt || inv.boundAt) return false; delete inv.sentAt; store.save(); return true; }
 function sent(id, by) { const inv = invites()[id]; if (!inv || (by && !sameOwner(inv, by))) return false; inv.sentAt = now(); store.save(); return true; }
 // رابط جديد لدعوة لم تكتمل: يبطل القديم ويفك ما عُلّق عليه
 function renew(id) {
@@ -439,4 +441,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

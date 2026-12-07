@@ -233,6 +233,7 @@ void main() {
     await t.tap(find.byKey(const Key('wa_v7')));
     await t.pumpAndSettle();
     expect(launched.single, contains('wa.me/966555111002'));
+    await yesSent(t);
     expect(server.where('POST', '/api/partner/p1/invites/v7/sent'), hasLength(1));
   });
 
@@ -270,6 +271,7 @@ void main() {
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/admin/areas/d9/invite').single.$3['shopId'], 's1');
     expect(launched.single, contains('wa.me/966555000002'));
+    await yesSent(t);
     expect(server.where('POST', '/api/admin/invites/v5/sent'), hasLength(1));
   });
 
@@ -322,6 +324,7 @@ void main() {
     await t.tap(find.byKey(const Key('next_w9')));                            // «أعد إرسال الرابط» لمن فقده
     await t.pumpAndSettle();
     expect(launched.last, startsWith('https://wa.me/966555000333'));
+    await yesSent(t);
     expect(server.where('POST', '/api/partner/p1/invites/w9/sent'), hasLength(1));
     await openMore(t, 'w9');
     await t.tap(find.byKey(const Key('vid_w9')));                             // وفيديو المهام وحده

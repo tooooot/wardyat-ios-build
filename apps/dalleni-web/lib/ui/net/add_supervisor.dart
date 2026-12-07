@@ -66,9 +66,11 @@ class _AddSupervisorState extends State<AddSupervisorScreen> {
     final inv = added.first;
     await sendInvite(context, '${inv['wa']}');
     if (!mounted) return;
-    await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
+    final did = await confirmDidSend(context, name.text.trim());
+    if (!mounted) return;
+    if (did) await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
     if (mounted) {
-      toast(context, 'أُرسلت الدعوة إلى ${name.text.trim()}. تابعه من بطاقته في «الأشخاص».');
+      toast(context, did ? 'أُرسلت الدعوة إلى ${name.text.trim()}. تابعه من بطاقته في «الأشخاص».' : 'أُضيف ${name.text.trim()} ولم يُسجَّل إرسال. أرسلها من بطاقته حين تريد.');
       Navigator.of(context).pop(true);
     }
   }

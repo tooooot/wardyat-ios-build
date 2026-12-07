@@ -200,3 +200,11 @@ Future<void> openMore(WidgetTester t, String id) async {
   await t.tap(b);
   await t.pump(const Duration(milliseconds: 300));
 }
+
+/// يجيب «نعم، أرسلتها» على سؤال التأكيد بعد فتح واتساب (لا يفعل شيئاً إن لم يظهر)
+Future<void> yesSent(WidgetTester t) async {
+  final b = find.byKey(const Key('sent_yes'));
+  if (b.evaluate().isEmpty) return;
+  await t.tap(b);
+  await settle(t, 4);
+}

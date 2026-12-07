@@ -113,4 +113,11 @@ function markTasked(role, id, by, opts = {}) {
   tasked()[keyOf(role, it.phone, it.id)] = Date.now(); store.save(); return true;
 }
 
-module.exports = { ROLES, GUIDE, list, markTasked, tasksText };
+/** تراجع عن «وصلته المهام» حين لم تُرسل فعلاً */
+function unTasked(role, id, by, opts = {}) {
+  const it = list(role, by, opts).items.find((x) => x.id === id);
+  if (!it || it.state !== 'tasked') return false;
+  delete tasked()[keyOf(role, it.phone, it.id)]; store.save(); return true;
+}
+
+module.exports = { ROLES, GUIDE, list, markTasked, unTasked, tasksText };

@@ -42,7 +42,7 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
   /// يرسل الدعوة في واتساب ثم يسجّلها مرسلة (الإرسال بيده دائماً)
   Future<void> _send(Map<String, dynamic> inv) async {
     await sendInvite(context, '${inv['wa']}');
-    if (!mounted) return;
+    if (!mounted || !await confirmDidSend(context, '${inv['name'] ?? ''}')) return;
     await call(context, () => Api.post('/api/admin/invites/${inv['id']}/sent', {}));
     if (mounted) await _refresh();
   }

@@ -56,7 +56,7 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
 
   Future<void> _remind(Map<String, dynamic> i) async {
     await sendInvite(context, '${i['wa']}');
-    if (!mounted) return;
+    if (!mounted || !await confirmDidSend(context, '${i['name'] ?? ''}')) return;
     await call(context, () => Api.post('/api/admin/invites/${i['id']}/sent', {}));
     if (mounted) await load();
   }

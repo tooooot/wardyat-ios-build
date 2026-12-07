@@ -54,6 +54,25 @@ Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'ت�
   ));
 }
 
+/// بعد العودة من واتساب: التطبيق لا يعرف إن ضُغط «إرسال»، فيسأل صاحبه ولا يسجّل «أُرسلت» إلا بجوابه (ملاحظة المالك 2026-12-07)
+Future<bool> confirmDidSend(BuildContext context, String name) async {
+  if (!context.mounted) return false;
+  final r = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      key: const Key('sent_dialog'),
+      title: Text('هل أرسلتَ الرسالة إلى $name؟'),
+      content: const Text('إن أغلقتَ واتساب دون إرسال فاختر «لا، لم أرسل»، فلا نسجّل أنها أُرسلت.'),
+      actions: [
+        TextButton(key: const Key('sent_no'), onPressed: () => Navigator.pop(ctx, false), child: const Text('لا، لم أرسل')),
+        FilledButton(key: const Key('sent_yes'), onPressed: () => Navigator.pop(ctx, true), child: const Text('نعم، أرسلتها')),
+      ],
+    ),
+  );
+  return r == true;
+}
+
 /// wa.me/<رقم>?text=... ← whatsapp://send?phone=<رقم>&text=... (null إن لم يكن رابط wa.me برقم)
 String? whatsappAppUrl(String waUrl) {
   final u = Uri.tryParse(waUrl);
