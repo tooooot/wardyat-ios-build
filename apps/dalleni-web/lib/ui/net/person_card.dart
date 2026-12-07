@@ -13,21 +13,28 @@ const _stateAr = {'signup': 'سجّل بنفسه · ينتظر اعتمادك', 
 const _stageColor = {'sent': Color(0xFFE67700), 'opened': Color(0xFFB8860B), 'setup': Color(0xFF1565C0)};
 const _red = Color(0xFFC62828);
 
-/// رحلة المدعو حتى أول مبلغ يقبضه فنيّه: أُرسلت ← فتح ← سجّل ← المهام ← أول فني ← قبض
+/// رحلة كل شخص بنفس الستّ خطوات لكل الأدوار: أُضيف ← أُرسلت ← فتح ← سجّل ← اعتُمد ← يعمل.
+/// من سجّل بنفسه يعبر الخطوتين الثانية والثالثة ويقف عند «اعتُمد» حتى تعتمده.
 class JourneyBar extends StatelessWidget {
-  const JourneyBar(this.stage, {super.key});
-  final String stage;
+  const JourneyBar(this.stage, {super.key, this.state = ''});
+  final String stage, state;
+  static int at(String stage, String state) {
+    const byState = {'signup': 4, 'new': 1, 'sent': 2, 'opened': 3, 'setup': 3, 'linked': 5, 'tasked': 6};
+    if (stage.isNotEmpty && !{'linked', 'tasked', 'signup'}.contains(state)) return const {'sent': 2, 'opened': 3, 'setup': 3}[stage] ?? byState[state] ?? 1;
+    return byState[state] ?? const {'sent': 2, 'opened': 3, 'setup': 3}[stage] ?? 1;
+  }
+
   @override
   Widget build(BuildContext context) {
-    const labels = ['أُرسلت', 'فتح', 'سجّل', 'المهام', 'أول فني', 'قبض'];
-    final at = const {'sent': 1, 'opened': 2, 'setup': 3}[stage] ?? 1;
+    const labels = ['أُضيف', 'أُرسلت', 'فتح', 'سجّل', 'اعتُمد', 'يعمل'];
+    final cur = at(stage, state);
     return Row(children: [
       for (var k = 0; k < labels.length; k++)
         Expanded(
           child: Column(children: [
-            Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: k < at ? const Color(0xFF2E9E5B) : k == at ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
+            Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: k < cur ? const Color(0xFF2E9E5B) : k == cur ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
             const SizedBox(height: 3),
-            Text(labels[k], style: TextStyle(fontSize: 10.5, fontWeight: k == at ? FontWeight.w900 : FontWeight.w400)),
+            Text(labels[k], style: TextStyle(fontSize: 10.5, fontWeight: k == cur ? FontWeight.w900 : FontWeight.w400)),
           ]),
         ),
     ]);
@@ -330,6 +337,65 @@ class _PersonActionCardState extends State<PersonActionCard> {
         ]),
       );
 
+  Widget _originChip() {
+    final o = '${i['origin']}';
+    final (icon, text, color) = switch (o) {
+      'signup' => (Icons.how_to_reg_outlined, 'سجّل بنفسه', const Color(0xFF6A1B9A)),
+      'invite' => (Icons.link, 'جاء من دعوة', const Color(0xFF1565C0)),
+      _ => (Icons.person_add_alt_1_outlined, 'أُضيف مباشرة', const Color(0xFF546E7A)),
+    };
+    return Container(
+      key: Key('origin_${i['id']}'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: color.withValues(alpha: .1), borderRadius: BorderRadius.circular(20)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 14, color: color), const SizedBox(width: 4), Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color))]),
+    );
+  }
+
+  static String _stamp(num ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms.toInt());
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.day}/${d.month} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  /// تفاصيل الشخص: من أين جاء، وكل ما حصل معه بالترتيب
+  Future<void> _details() async {
+    final ev = maps(i['events']);
+    final info = (i['info'] is List) ? (i['info'] as List).whereType<List>().toList() : <List>[];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          key: const Key('who_sheet'),
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${i['name']}', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text('${i['originText'] ?? ''}', key: const Key('who_origin'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            Text('${_stateAr[i['state']] ?? ''}${i['phone'] != null ? ' · ${ltr(i['phone'])}' : ''}', style: const TextStyle(color: muted)),
+            const SizedBox(height: 10),
+            JourneyBar('${i['stage'] ?? ''}', state: '${i['state']}'),
+            if (info.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              for (final r in info) Padding(padding: const EdgeInsets.only(bottom: 3), child: Text('${r[0]}: ${r[1]}')),
+            ],
+            if (ev.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text('ماذا حصل', style: TextStyle(fontWeight: FontWeight.w800)),
+              for (final e in ev) Padding(padding: const EdgeInsets.only(top: 3), child: Text('• ${_stamp(e['t'] as num)} · ${e['text']}')),
+            ],
+            if (maps(i['log']).isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text('متابعتك', style: TextStyle(fontWeight: FontWeight.w800)),
+              for (final l in maps(i['log'])) Text('• ${_date(l['at'] as num)} · ${l['text']}'),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _nextButton() {
     final key = Key('next_${i['id']}');
     if (i['state'] == 'signup') return FilledButton(key: Key('approve_${i['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(104, 44), backgroundColor: const Color(0xFF12805C)), onPressed: _approveSignup, child: const Text('اعتمد المحل'));
@@ -379,14 +445,26 @@ class _PersonActionCardState extends State<PersonActionCard> {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${i['name']}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _stageColor[stage] ?? Colors.black87)),
+          InkWell(
+            key: Key('who_${i['id']}'),
+            onTap: _details,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(children: [
+                Flexible(child: Text('${i['name']}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _stageColor[stage] ?? Colors.black87))),
+                const SizedBox(width: 6),
+                const Icon(Icons.info_outline, size: 17, color: muted),
+              ]),
+            ),
+          ),
+          if (i['origin'] != null) Padding(padding: const EdgeInsets.only(bottom: 3), child: _originChip()),
           Text('${_stateAr[i['state']] ?? ''}${dist.isEmpty ? '' : ' · $dist'}${i['phone'] != null ? ' · ${ltr(i['phone'])}' : ''}', style: const TextStyle(color: muted)),
           if (pending && stage.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text('السبب: ${i['reason'] ?? 'لم يُسجَّل'}'),
-            const SizedBox(height: 6),
-            JourneyBar(stage, key: Key('bar_${i['id']}')),
           ],
+          const SizedBox(height: 6),
+          JourneyBar(stage, state: '${i['state']}', key: Key('bar_${i['id']}')),
           if (i['staffId'] != null) ...[
             const SizedBox(height: 8),
             Row(children: [

@@ -57,6 +57,26 @@ class _RolePeopleState extends State<RolePeople> {
     };
   }
 
+  /// ملخّص بالكلمات بدل الألوان: كم ينتظر اعتمادك، وكم أُرسل له ولم يكمل، وكم جاهز
+  Widget _summary(List<Map<String, dynamic>> items) {
+    int n(bool Function(String) f) => items.where((x) => f('${x['state']}')).length;
+    final wait = n((s) => s == 'signup'), sent = n((s) => const {'new', 'sent', 'opened', 'setup'}.contains(s)), ready = n((s) => s == 'linked' || s == 'tasked');
+    Widget chip(String key, int c, String t, Color col) => Container(
+          key: Key(key),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(color: col.withValues(alpha: .1), borderRadius: BorderRadius.circular(10)),
+          child: Text('$t ($c)', style: TextStyle(fontWeight: FontWeight.w800, color: col, fontSize: 13)),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 10),
+      child: Wrap(spacing: 8, runSpacing: 6, children: [
+        if (wait > 0) chip('sum_wait', wait, 'ينتظر اعتمادك', const Color(0xFF12805C)),
+        if (sent > 0) chip('sum_sent', sent, 'أُرسل له ولم يكمل', const Color(0xFFE67700)),
+        if (ready > 0) chip('sum_ready', ready, 'جاهزون', const Color(0xFF1565C0)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = data;
@@ -67,6 +87,7 @@ class _RolePeopleState extends State<RolePeople> {
       onRefresh: load,
       child: ListView(key: Key('role_${widget.role}'), padding: const EdgeInsets.all(14), children: [
         if (tools.isNotEmpty) Wrap(spacing: 8, runSpacing: 6, children: tools),
+        if (items.isNotEmpty) _summary(items),
         if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا أحد بعد'))),
         for (final i in items)
           PersonActionCard(key: ValueKey('${i['id']}:${i['state']}:${i['stage']}'), role: widget.role, i: i, reasons: (d['reasons'] as List? ?? const []).cast<String>(), owner: widget.owner, onChanged: load),

@@ -19,6 +19,7 @@ const tasksText = (role, name, lang) => {
 const langOf = (phone) => { const u = Object.values(d().users || {}).find((x) => x.phone && x.phone === phone); return (u && u.lang) || require('./msgs').inferLang(phone); };
 const waOf = (phone, text) => (phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : null);
 const tasked = () => (d().tasked = d().tasked || {});
+const fmtInv = (x) => ({ createdAt: x.createdAt, sentAt: x.sentAt, openedAt: x.openedAt, boundAt: x.boundAt, doneAt: x.doneAt, by: x.by && x.by.name });
 const keyOf = (role, phone, id) => `${role}:${phone || id}`;
 
 // المرتبطون فعلاً من سجلات الدور، ولو لم يأتوا من دعوة
@@ -26,10 +27,10 @@ function members(role, scope, partnerId, estId) {
   if (role === 'supervisor') return scope ? [] : Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name, phone: s.phone }));
   const mine = (p) => !scope || ((d().shops || {})[p.shopId] || {}).supervisorId === scope;
   const partners = Object.values(d().partners || {}).filter((p) => !p.test && mine(p));
-  if (role === 'shop') return partners.filter((p) => p.status === 'active').map((p) => ({ id: p.id, name: p.name, phone: p.phone }));
+  if (role === 'shop') return partners.filter((p) => p.status === 'active').map((p) => ({ id: p.id, name: p.name, phone: p.phone, shopId: p.shopId, at: p.createdAt || p.approvedAt }));
   const ids = new Set(partners.map((p) => p.id));
   const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt && (estId ? w.estId === estId : partnerId ? w.partnerId === partnerId : (!scope || ids.has(w.partnerId))));
-  if (role === 'worker') return workers.filter((w) => w.claimed).map((w) => ({ id: w.id, name: w.name, phone: w.phone }));
+  if (role === 'worker') return workers.filter((w) => w.claimed).map((w) => ({ id: w.id, name: w.name, phone: w.phone, at: w.createdAt }));
   const estIds = new Set(workers.map((w) => w.estId));
   return Object.values(network.ests()).filter((e) => e.confirmedAt && e.status !== 'suspended' && (!scope || estIds.has(e.id))).map((e) => ({ id: e.id, name: e.name, phone: e.phone }));
 }
@@ -46,16 +47,16 @@ function list(role, by, opts = {}) {
   for (const x of Object.values(network.invites())) {
     if (x.type !== role || (scope && !(x.by.type === by.type && x.by.id === by.id))) continue;
     const v = network.view(x);
-    rows.set(x.phone || x.id, { id: x.id, name: x.name, phone: x.phone, state: v.status, inviteId: x.doneAt ? null : x.id, wa: v.wa, ...(role === 'supervisor' && !scope && x.staffId && Object.keys(d().staff || {}).some((h) => h.startsWith(x.staffId)) ? { staffId: x.staffId } : {}) });
+    rows.set(x.phone || x.id, { origin: 'invite', ...fmtInv(x), id: x.id, name: x.name, phone: x.phone, state: v.status, inviteId: x.doneAt ? null : x.id, wa: v.wa, ...(role === 'supervisor' && !scope && x.staffId && Object.keys(d().staff || {}).some((h) => h.startsWith(x.staffId)) ? { staffId: x.staffId } : {}) });
   }
   for (const m of members(role, scope, opts.partnerId, opts.estId)) {
     const k = m.phone || m.id; const old = rows.get(k);
-    rows.set(k, { id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: 'linked', inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
+    const sh0 = m.shopId && (d().shops || {})[m.shopId]; rows.set(k, { ...(old ? { origin: 'invite', createdAt: old.createdAt, sentAt: old.sentAt, openedAt: old.openedAt, boundAt: old.boundAt, doneAt: old.doneAt, by: old.by } : sh0 && sh0.source === 'signup' ? { origin: 'signup', createdAt: sh0.createdAt, approvedAt: m.at } : { origin: 'direct', createdAt: m.at }), id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: 'linked', inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
   }
   // محلات سجّلت بنفسها وتنتظر اعتماد المالك: لا دعوة ولا شريك بعد، فكانت لا تظهر في «محل» (ملاحظة المالك 2026-12-06)
   if (role === 'shop' && !scope) for (const sh of Object.values(d().shops || {})) {
     if (sh.source !== 'signup' || sh.status !== 'pending' || sh.test) continue;
-    rows.set('signup:' + sh.id, { id: sh.id, shopId: sh.id, name: sh.name, phone: sh.phone || null, state: 'signup', inviteId: null, wa: null });
+    rows.set('signup:' + sh.id, { origin: 'signup', createdAt: sh.createdAt, id: sh.id, shopId: sh.id, name: sh.name, phone: sh.phone || null, state: 'signup', inviteId: null, wa: null });
   }
   const guideAsset = (r, lang) => `v/${require('./msgs').videoFor(GUIDE[role], require('./msgs').LANGS.includes(lang) ? lang : 'ar', require('path').join(__dirname, '..', 'public'))}.mp4`;
   const items = [...rows.values()].map((r) => {
@@ -66,6 +67,22 @@ function list(role, by, opts = {}) {
   for (const r of items) if (!r.guideVideo) r.guideVideo = guideAsset(r, r.lang || require('./msgs').inferLang(r.phone));
   { const SUF = { same: ' · ✔ نفس الجهاز', diff: ' · ⚠ جهاز آخر', net: ' · ◐ نفس الشبكة' };
     for (const r of items) { const iv = Object.values(network.invites()).find((x) => x.type === role && x.boundAt && (x.id === r.id || x.id === r.inviteId || (r.phone && x.phone === r.phone))); const pf = iv ? network.proof(iv) : null; if (pf) { r.proof = pf.text; r.proofCode = pf.code; if (SUF[pf.code]) r.name = String(r.name || '') + SUF[pf.code]; } } }
+  // أصل كل شخص: دعوة منك أم سجّل بنفسه أم أُضيف مباشرة، وسجلّه الزمني لشاشة التفاصيل
+  for (const r of items) {
+    const sh = r.shopId && (d().shops || {})[r.shopId];
+    r.originText = r.origin === 'signup' ? 'سجّل بنفسه من التطبيق' : r.origin === 'invite' ? `جاء من دعوة${r.by ? ' أرسلها ' + r.by : ''}` : 'أُضيف مباشرة';
+    const ev = [];
+    const add = (t, text) => { if (t) ev.push({ t, text }); };
+    if (r.origin === 'signup') { add(r.createdAt, 'سجّل المحل بنفسه'); add(r.approvedAt, 'اعتُمد وأُنشئت لوحته'); }
+    else if (r.origin === 'invite') { add(r.createdAt, 'أُضيفت الدعوة'); add(r.sentAt, 'أُرسل الرابط'); add(r.openedAt, 'فتح الرابط'); add(r.boundAt, 'دخل بحسابه'); add(r.doneAt, 'اكتمل ربطه'); }
+    else add(r.createdAt, 'أُضيف');
+    const tk = tasked()[keyOf(role, r.phone, r.id)]; add(tk, 'أُرسلت له المهام');
+    r.events = ev.sort((a, b) => a.t - b.t);
+    const info = [];
+    if (sh) { if (sh.city) info.push(['المدينة', sh.city]); if ((sh.crafts || []).length) info.push(['الحِرَف', sh.crafts.map((c) => ((cfg.crafts || []).find((x) => x.id === c) || {}).name || c).join('، ')]); if (sh.lat) info.push(['الموقع', `${Number(sh.lat).toFixed(4)}, ${Number(sh.lng).toFixed(4)}`]); }
+    if (r.proof) info.push(['هل هو نفس الجوال؟', r.proof]);
+    r.info = info;
+  }
   items.sort((a, b) => ORDER[a.state] - ORDER[b.state]);
   // كل ما تحتاجه البطاقة في الرد نفسه: مرحلة الدعوة وموعد المتابعة والمرشحون، وللمشرف المرتبط محلاته ومستحقاته
   const fl = {}; for (const f of network.followList(by).items) fl[f.id] = f;

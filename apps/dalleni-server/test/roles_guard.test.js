@@ -39,4 +39,10 @@ test('محل سجّل بنفسه وينتظر الاعتماد يظهر في ت�
   d.shops.sgx1 = { id: 'sgx1', name: 'QA محل', phone: '966500000777', craft: 'ac', source: 'signup', status: 'pending', userId: 'u_x', city: 'manual', createdAt: Date.now() };
   const r = await call('GET', '/api/admin/people/shop', null, ADM); const it = r.j.items.find((x) => x.id === 'sgx1');
   assert.ok(it, 'المحل المعلّق غير ظاهر'); assert.strictEqual(it.state, 'signup'); const first = r.j.items.findIndex((x) => x.state !== 'signup'); assert.ok(r.j.items.slice(0, first < 0 ? undefined : first).some((x) => x.id === 'sgx1'), 'ليس في أول القائمة');
+  assert.strictEqual(it.origin, 'signup'); assert.match(it.originText, /سجّل بنفسه/); assert.ok(it.events.length >= 1 && it.events[0].text.includes('سجّل'), 'سجل الأحداث ناقص');
+});
+
+test('كل شخص في «الأشخاص» له أصل (دعوة/تسجيل ذاتي/مباشر) وسجل أحداث', async () => {
+  const r = await call('GET', '/api/admin/people/supervisor', null, ADM);
+  for (const x of r.j.items) { assert.ok(['invite', 'signup', 'direct'].includes(x.origin), 'أصل مجهول: ' + x.name); assert.ok(typeof x.originText === 'string' && Array.isArray(x.events)); }
 });
