@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const os = require('os'); const path = require('path'); const fs = require('fs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-dir-'));
-Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t', EXPANSION: '0' });
+Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t', EXPANSION: '0', ADMIN_EMAILS: 'boss@x.com' });
 const { server } = require('../server');
 const store = require('../lib/store');
 let base;
@@ -27,4 +27,12 @@ test('كل أنواع الحسابات تظهر في قائمتها، ولا أ�
   assert.deepStrictEqual(r.missing, [], JSON.stringify(r.missing));
   const rec = require('../lib/directory').recent();
   assert.ok(rec.some((x) => x.sub === 'cust_new' && x.go === 'customers'), 'لا سطر في الجرس للمسجّل الجديد');
+});
+
+test('إشعار التسجيل يصل جوال المالك المعرَّف في إعدادات الخادم', () => {
+  const d = store.data(); d.users.boss = { id: 'boss', email: 'boss@x.com', emailVerified: true, createdAt: 1 };
+  const push = require('../lib/push'); const real = push.send; const got = [];
+  push.send = async (u, m) => { got.push([u.id, m.title]); return 1; };
+  require('../lib/directory').announce('سجّل مستخدم جديد', 'س'); push.send = real;
+  assert.deepStrictEqual(got, [['boss', 'سجّل مستخدم جديد']]);
 });

@@ -4,7 +4,10 @@ const store = require('./store');
 const districts = require('./districts');
 const d = () => store.data();
 const emailOf = (u) => (u.emailVerified && u.email ? String(u.email).toLowerCase() : '');
-const staffEmails = () => new Set([...Object.values(d().staff || {}).map((s) => String(s.email || '').toLowerCase()), ...(d().ownerEmails || []).map((e) => String(e).toLowerCase())].filter(Boolean));
+// المالك معرَّف في إعدادات الخادم (ADMIN_EMAILS) أو بالربط أو بقائمة الفريق
+const envOwners = () => String(process.env.ADMIN_EMAILS || '').split(/[,\s]+/).map((e) => e.toLowerCase()).filter(Boolean);
+const ownerEmails = () => new Set([...envOwners(), ...Object.values(d().staff || {}).filter((s) => s.role === 'owner' && !s.test).map((s) => String(s.email || '').toLowerCase()), ...(d().ownerEmails || []).map((e) => String(e).toLowerCase())].filter(Boolean));
+const staffEmails = () => new Set([...ownerEmails(), ...Object.values(d().staff || {}).map((s) => String(s.email || '').toLowerCase())].filter(Boolean));
 
 /** دور الحساب كما يراه المالك */
 function roleOf(u) {
@@ -39,8 +42,13 @@ function reconcile() {
   for (const role of ['shop', 'worker', 'est']) for (const hidden of [false, true]) for (const i of people.list(role, by, { hidden }).items) mark(i.userId, role);
   const users = Object.values(d().users).filter((u) => !u.test);
   for (const u of users) if (emailOf(u) && staffEmails().has(emailOf(u))) mark(u.id, 'staff');
-  const missing = users.filter((u) => !shown.has(u.id)).map((u) => ({ id: u.id, name: u.name || u.email || '', role: roleOf(u), createdAt: u.createdAt || 0 }));
-  return { users: users.length, shown: users.length - missing.length, missing };
+  const row = (u) => ({ id: u.id, name: u.name || u.email || '', role: roleOf(u), createdAt: u.createdAt || 0 });
+  // «داخلي»: حساب معلَّم عمداً أنه تجربة داخلية، يظهر في «كل المسجلين» لا في قوائم الأدوار؛ يُذكر ولا يُخفى
+  const internalIds = new Set(Object.values(d().workers).filter((w) => w.internal).map((w) => w.userId));
+  const rest = users.filter((u) => !shown.has(u.id));
+  const missing = rest.filter((u) => !internalIds.has(u.id)).map(row);
+  const internal = rest.filter((u) => internalIds.has(u.id)).map(row);
+  return { users: users.length, shown: users.length - rest.length, missing, internal };
 }
 
 const ROLE_NEW = { customer: ['عميل', 'customers'], worker: ['فني', 'workers'], shop: ['محل', 'shops'], est: ['مؤسسة', 'ests'] };
@@ -55,7 +63,7 @@ function recent(now = Date.now()) {
 function announce(title, name) {
   try {
     require('./realtime').emitStaff('people', {});
-    const push = require('./push'); const owners = new Set([...Object.values(d().staff || {}).filter((s) => s.role === 'owner' && !s.test).map((s) => String(s.email || '').toLowerCase()), ...(d().ownerEmails || []).map((e) => String(e).toLowerCase())].filter(Boolean));
+    const push = require('./push'); const owners = ownerEmails();
     for (const u of Object.values(d().users)) if (!u.test && owners.has(emailOf(u))) Promise.resolve(push.send(u, { title, body: name || 'افتح معلم', data: { type: 'actions' }, tag: 'newuser' })).catch(() => {});
   } catch (_) { /* الإعلان لا يُفشل التسجيل */ }
 }
