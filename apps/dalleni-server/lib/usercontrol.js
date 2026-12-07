@@ -64,8 +64,15 @@ function holds(x) {
   return out;
 }
 
-const shopRows = (from, skipId) => require('./partners').suggestFor(from).filter((s) => s.partnerId !== skipId && s.consent).slice(0, 3)
-  .map((s) => ({ id: s.partnerId, name: s.name, why: [s.km != null ? (s.km > 40 ? '⚠ بعيد: ' : '') + s.km + ' كم' : '⚠ موقعه غير معروف', s.serves ? 'يخدم الحرفة' : null].filter(Boolean).join(' · ') }));
+// البديل القريب فقط (40 كم): البعيد ومجهول الموقع لا يُعرضان بديلاً، ويُذكر السبب
+const nearShops = (from, skipId) => require('./partners').suggestFor(from).filter((s) => s.partnerId !== skipId && s.consent);
+const shopRows = (from, skipId) => nearShops(from, skipId).filter((s) => s.km != null && s.km <= 40).slice(0, 3)
+  .map((s) => ({ id: s.partnerId, name: s.name, why: [s.km + ' كم', s.serves ? 'يخدم الحرفة' : null].filter(Boolean).join(' · ') }));
+const shopGroup = (kind, title, from, skipId) => {
+  const items = shopRows(from, skipId); if (items.length) return { kind, title, items };
+  const far = nearShops(from, skipId).filter((s) => s.km != null).sort((a, b) => a.km - b.km)[0];
+  return { kind, title, items, note: far ? `لا محل قريباً: أقرب مسجّل يبعد ${far.km} كم` : 'لا محل قريباً مسجّلاً' };
+};
 
 function workersFor(r, skipId) {
   return Object.values(d().workers).filter((w) => w.id !== skipId && w.verified && !w.test && !w.suspendedAt && w.craft === r.craft && !activeJobs(w).length && !persons.banned(w.phone))
@@ -80,11 +87,11 @@ const supervisors = (skipSid) => Object.entries(d().staff || {}).filter(([h, s])
 function replacements(x) {
   const out = [];
   if (x.w) {
-    out.push({ kind: 'shop', title: 'انقله إلى محل آخر (يقبله المحل)', items: shopRows(x.w, x.w.partnerId) });
+    out.push(shopGroup('shop', require('./shoprule').shopOk(x.w) ? 'انقله إلى محل آخر (يقبله المحل)' : 'اربطه بمحل (يقبله المحل)', x.w, x.w.partnerId));
     for (const r of activeJobs(x.w)) out.push({ kind: 'job', jobId: r.id, title: `طلب جارٍ: ${require('./engine').craftName(r.craft)}`, items: MOVABLE.includes(r.status) ? workersFor(r, x.w.id) : [], note: MOVABLE.includes(r.status) ? null : 'بدأ العمل أو بقي الدفع: لا يُنقل' });
   }
   if (x.role === 'shop' && x.p) {
-    if (teamOf(x.p).length) out.push({ kind: 'team', title: 'انقل فنييه إلى', items: shopRows(x.sh || {}, x.p.id) });
+    if (teamOf(x.p).length) out.push(shopGroup('team', 'انقل فنييه إلى', x.sh || {}, x.p.id));
     if (x.sh) out.push({ kind: 'supervisor', title: 'غيّر مشرفه إلى', items: supervisors(x.sh.supervisorId) });
   }
   if (x.sid && Object.values(d().shops || {}).some((s) => s.supervisorId === x.sid)) out.push({ kind: 'supervisor', title: 'انقل محلاته ودعواته إلى', items: supervisors(x.sid) });
@@ -93,7 +100,10 @@ function replacements(x) {
 
 function history(x) {
   const p = persons.get(x.phone);
-  return ((p && p.log) || []).slice().reverse().map((e) => ({ t: e.t, text: `${ACTION_AR[e.action] || e.action}${e.reason ? ' — ' + e.reason : ''}${e.by ? ' (' + e.by + ')' : ''}` }));
+  const dec = ((p && p.log) || []).map((e) => ({ t: e.t, text: `${ACTION_AR[e.action] || e.action}${e.reason ? ' — ' + e.reason : ''}${e.by ? ' (' + e.by + ')' : ''}` }));
+  // أحداث رحلته من قائمة «الأشخاص» (بلا قرارات الملف الدائم حتى لا تتكرر)
+  const ev = ((x.item && x.item.events) || []).filter((e) => !dec.some((y) => y.t === e.t));
+  return [...dec, ...ev].sort((a, b) => b.t - a.t);
 }
 
 function view(role, id, by) {
@@ -108,10 +118,13 @@ function view(role, id, by) {
       if (status === 'suspended') a.push('resume'); else if (status === 'unapproved') a.push('approve'); else if (status === 'active') a.push('suspend');
       if (['active', 'suspended'].includes(status) && ['worker', 'shop', 'est'].includes(role)) a.push('unapprove');
     }
+    if (x.role === 'worker' && x.w && status === 'pending' && require('./shoprule').shopOk(x.w)) a.push('approve');
     if (x.phone) a.push(status === 'banned' ? 'unban' : 'ban');
     a.push('delete');
   }
-  return { role, id, name: x.name, phone: x.phone, status, banned: persons.banned(x.phone), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
+  const owed = owner && x.w ? (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((s, c) => s + c.amount, 0) : 0;
+  const dues = owed > 0 ? { workerId: x.w.id, amount: owed } : null;
+  return { role, id, name: x.name, phone: x.phone, dues, status, banned: persons.banned(x.phone), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
 }
 
 function suspend(x, reason) {

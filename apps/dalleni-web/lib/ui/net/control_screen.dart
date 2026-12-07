@@ -96,6 +96,12 @@ class _ControlScreenState extends State<ControlScreen> {
     await _post(kind == 'job' ? {'action': 'reassign', 'jobId': group['jobId'], 'to': to['id']} : {'action': 'transfer', 'kind': kind, 'to': to['id']});
   }
 
+  Future<void> _settle(Map dues) async {
+    if (!await confirmSheet(context, 'استلمتَ ${dues['amount']} ريال من ${widget.name}؟ سجّل بعد وصول المال فعلاً.', yes: 'نعم استلمت')) return;
+    final j = await call(context, () => Api.post('/api/admin/commissions/${dues['workerId']}/settle', {}));
+    if (j != null && mounted) await load();
+  }
+
   Widget _title(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 6), child: Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)));
 
   @override
@@ -112,6 +118,7 @@ class _ControlScreenState extends State<ControlScreen> {
               _title('في عهدته'),
               if (maps(d['holds']).isEmpty) const Text('لا شيء في عهدته', style: TextStyle(color: muted)),
               for (final h in maps(d['holds'])) Text('• ${h['n']} ${h['label']}', style: const TextStyle(fontSize: 16)),
+              if (d['dues'] is Map) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(key: const Key('ctl_settle'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: busy ? null : () => _settle(d['dues'] as Map), icon: const Icon(Icons.payments_outlined), label: Text('استلمتُ منه ${d['dues']['amount']} ريال'))),
               for (final g in maps(d['replacements'])) ...[
                 _title('${g['title']}'),
                 if (g['note'] != null) Text('${g['note']}', style: const TextStyle(color: _amber))
@@ -128,7 +135,7 @@ class _ControlScreenState extends State<ControlScreen> {
                       style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), foregroundColor: _actions[a]!.$3, side: BorderSide(color: _actions[a]!.$3)),
                       onPressed: busy || (a == 'delete' && d['canDelete'] != true) ? null : () => _act(a),
                       icon: Icon(_actions[a]!.$2),
-                      label: Text(_actions[a]!.$1),
+                      label: Text(a == 'approve' && d['status'] == 'pending' ? 'وثّقه' : _actions[a]!.$1),
                     ),
                   ),
               if (d['canDelete'] != true && (d['actions'] as List? ?? const []).contains('delete')) const Text('الحذف يُفتح بعد تسليم عهدته.', style: TextStyle(color: muted)),

@@ -62,6 +62,7 @@ function forUser(user, now = Date.now(), who = {}) {
   }
   // المدير: أين وقف كل مشرف دعاه
   if (who.owner) {
+    for (const x of require('./directory').recent(now).slice(0, 10)) add('new_user', x.title, x.sub, { go: x.go });
     for (const x of require('./network').supervisorSteps(now)) {
       const sub1 = [x.inv.name, x.where].filter(Boolean).join(' · ');
       if (x.late) add('sup_late', x.opened ? 'فتح الرابط ولم يدخل منذ يومين' : 'لم يفتح الدعوة منذ يومين', sub1, { urgent: true });

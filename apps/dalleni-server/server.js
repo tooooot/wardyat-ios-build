@@ -411,7 +411,7 @@ async function api(req, res, url) {
     hits.push(now());
     const owner = authUser(req);
     if (require('./lib/persons').banned(normPhone(body.phone))) return fail(res, 403, require('./lib/persons').BANNED_MSG);
-    const r0 = shopSignup.submit(body, normPhone, owner ? owner.id : null); return r0.ok ? send(res, 200, { ok: true }) : fail(res, r0.code, r0.error);
+    const r0 = shopSignup.submit(body, normPhone, owner ? owner.id : null); if (r0.ok) require('./lib/directory').announce('سجّل محل وينتظر اعتمادك', String(body.name || '').slice(0, 60)); return r0.ok ? send(res, 200, { ok: true }) : fail(res, r0.code, r0.error);
   }
   if (p === '/api/join/shop' && m === 'GET') {   // أي محل سيكون العامل تحته؟ (للمعاينة في صفحة التسجيل)
     const pl = partners.placeFor({ craft: url.searchParams.get('craft') || '', lat: num(url.searchParams.get('lat')), lng: num(url.searchParams.get('lng')) });
@@ -435,6 +435,7 @@ async function api(req, res, url) {
       db().workers[w.id] = w;
     }
     const isNew = !w.welcomed;
+    if (isNew) require('./lib/directory').announce('سجّل فني جديد', w.name);
     const pt = body.partner ? partners.byCode(body.partner) : null;
     if (!pt && !partners.hasSponsor(w) && (sponsorRequired() || body.sponsorName || body.sponsorPhone)) { const sr = partners.linkSponsor(w, body.sponsorName, body.sponsorPhone, normPhone); if (!sr.ok) return fail(res, 400, sr.error); }
     if (body.partner && (!pt || pt.status !== 'active')) return fail(res, 400, 'رمز الشريك غير صحيح');
@@ -617,7 +618,7 @@ async function api(req, res, url) {
     delete db().otps[phone];
     let u = Object.values(db().users).find((x) => x.phone === phone);
     const role = body.role === 'worker' ? 'worker' : 'customer';
-    if (!u) { u = { id: store.id('u'), phone, role, name: String(body.name || '').slice(0, 60), createdAt: now() }; db().users[u.id] = u; }
+    if (!u) { u = { id: store.id('u'), phone, role, name: String(body.name || '').slice(0, 60), createdAt: now() }; db().users[u.id] = u; require('./lib/directory').announce('سجّل مستخدم جديد', u.name); }
     if (role === 'worker') u.role = 'worker';
     if (role === 'worker') {
       const w = Object.values(db().workers).find((x) => x.phone === phone);
@@ -1602,21 +1603,12 @@ async function admin(req, res, url, body) {
   if (p === '/marketing/done' && m === 'POST') { if (!marketing.mark(body.key, !!body.undo, Date.now(), (req.admin && (req.admin.name || req.admin.roleName)) || 'المدير')) return fail(res, 400, 'منشور غير معروف'); return send(res, 200, marketing.view({ adsDir: ADS_DIR(), baseUrl: cfg.baseUrl })); }
   // العملاء حسب المنطقة: الحي من آخر طلب لكل عميل (أقرب مركز حي)، ومشرف المناطق يرى أحياءه فقط
   if (p === '/customers' && m === 'GET') {
-    const by = {};
-    for (const r of Object.values(d.requests)) {
-      if (r.test || !r.customerId || !inScope(req.admin, r)) continue;
-      const c = (by[r.customerId] = by[r.customerId] || { userId: r.customerId, n: 0, last: null });
-      c.n++; if (!c.last || r.createdAt > c.last.createdAt) c.last = r;
-    }
-    const dd = (r) => districts.nearest(r);
-    const items = Object.values(by).map((c) => {
-      const u = d.users[c.userId] || {}; const z = dd(c.last);
-      return { userId: c.userId, name: u.name || '', phone: u.phone || null, requests: c.n, lastRequestId: c.last.id, lastAt: c.last.createdAt, lastStatus: c.last.status, craft: c.last.craft, districtId: z ? z.id : null, district: z ? z.name : 'خارج الأحياء' };
-    }).sort((a, b) => b.lastAt - a.lastAt);
+    const items = require('./lib/directory').customers(req.admin.role === 'owner' ? null : (r) => inScope(req.admin, r));
     const sum = {}; items.forEach((i) => { const k = i.districtId || '-'; sum[k] = sum[k] || { id: i.districtId, name: i.district, count: 0 }; sum[k].count++; });
     const f = url.searchParams.get('district') || '';
     return send(res, 200, { total: items.length, districts: Object.values(sum).sort((a, b) => b.count - a.count), items: (f ? items.filter((i) => (i.districtId || '-') === f) : items).slice(0, 300) });
   }
+  if (p === '/reconcile' && m === 'GET') { if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط'); return send(res, 200, require('./lib/directory').reconcile()); }
   if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
   if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => { const own = Object.values(d.partners || {}).find((x) => x.status === 'active' && ((w.userId && x.userId === w.userId) || (w.phone && x.phone === w.phone))); const base = workerSelf(w); return { ...base, ...(own ? { name: `🏪 صاحب محل «${own.name}» وفني · ${base.name}` } : {}), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null, noShop: !shoprule.shopOk(w) }; }) });
   if (p === '/shop-signup' && m === 'GET') return send(res, 200, { open: shopSignup.isOpen(), link: `${cfg.baseUrl}/shop`,
@@ -2597,6 +2589,7 @@ async function webPages(req, res, url) {
         try { const ap = form.user ? JSON.parse(form.user) : null; if (ap && ap.name) nm = [ap.name.firstName, ap.name.lastName].filter(Boolean).join(' '); } catch (_) {}
         u = { id: store.id('u'), phone: null, role: 'customer', name: String(nm).slice(0, 60), email: claims.email || null, emailVerified, identities: [ident], createdAt: now() };
         d.users[u.id] = u;
+        require('./lib/directory').announce('سجّل مستخدم جديد', u.name || u.email);
       }
       if (e.invite) {   // ربط دعوة: يربط الحساب بمن أضافه
         delete d.handoff[st.handoff];

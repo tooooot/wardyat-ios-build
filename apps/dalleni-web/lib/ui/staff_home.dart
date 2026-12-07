@@ -59,11 +59,11 @@ String _shopSentPath(String id) => '/api/admin/invites/$id/sent';
 
 /// «الأشخاص»: الأدوار الأربعة (مشرف، محل، فني، مؤسسة) ثم العملاء؛ لكل اسم زر خطوته التالية
 List<String> _segsFor(String role) => switch (role) {
-      'owner' || 'ops' => const ['supervisors', 'shops', 'workers', 'ests', 'customers', 'people'],
+      'owner' || 'ops' => const ['people', 'supervisors', 'shops', 'workers', 'ests', 'customers'],
       _ => const ['shops', 'workers', 'ests', 'customers'],
     };
 
-const _segLabel = {'supervisors': 'مشرف', 'shops': 'محل', 'workers': 'فني', 'ests': 'مؤسسة', 'customers': 'العملاء', 'people': 'المسجلون'};
+const _segLabel = {'supervisors': 'مشرف', 'shops': 'محل', 'workers': 'فني', 'ests': 'مؤسسة', 'customers': 'العملاء', 'people': 'كل المسجلين'};
 
 class _PeopleTab extends StatefulWidget {
   final List<String> segs;
@@ -75,7 +75,7 @@ class _PeopleTab extends StatefulWidget {
 
 class _PeopleTabState extends State<_PeopleTab> {
   /// غير المدير يبدأ من «محل» (عمله إضافة المحلات)، لا من «فني» الفارغ
-  late String _s = widget.segs.contains(widget.initial) && !(widget.initial == 'workers' && !widget.segs.contains('supervisors')) ? widget.initial : widget.segs.first;
+  late String _s = widget.segs.contains(widget.initial) && !(widget.initial == 'workers' && !widget.segs.contains('supervisors')) ? widget.initial : (widget.segs.contains('supervisors') ? 'supervisors' : widget.segs.first);
 
   @override
   void initState() {
@@ -310,7 +310,7 @@ class _StaffHomeState extends State<StaffHome> {
     Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
     final pi = tabs.indexOf('persons');
     final tgt = go == 'follow' ? (_segsFor(_role).contains('supervisors') ? 'supervisors' : 'shops') : go;   // المتابعة صارت بطاقات «الأشخاص»
-    if (pi >= 0 && const ['workers', 'people', 'customers', 'supervisors', 'shops'].contains(tgt) && _segsFor(_role).contains(tgt)) { setState(() { _seg = tgt; _segN++; _i = pi; }); return; }
+    if (pi >= 0 && const ['workers', 'people', 'customers', 'supervisors', 'shops', 'ests'].contains(tgt) && _segsFor(_role).contains(tgt)) { setState(() { _seg = tgt; _segN++; _i = pi; }); return; }
     final i = tabs.indexOf(go);
     if (i >= 0) { setState(() => _i = i); return; }
     switch (go) {

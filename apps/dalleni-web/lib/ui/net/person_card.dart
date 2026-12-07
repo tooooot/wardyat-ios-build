@@ -35,7 +35,7 @@ class JourneyBar extends StatelessWidget {
           child: Column(children: [
             Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: k < cur ? const Color(0xFF2E9E5B) : k == cur ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
             const SizedBox(height: 3),
-            Text(k == 1 && cur == 1 ? 'لم تُرسل' : labels[k], style: TextStyle(fontSize: 10.5, fontWeight: k == cur ? FontWeight.w900 : FontWeight.w400)),
+            Text(k == 1 && cur == 1 ? 'لم تُرسل' : k == 4 && state == 'signup' ? 'ينتظرك' : labels[k], style: TextStyle(fontSize: 10.5, fontWeight: k == cur ? FontWeight.w900 : FontWeight.w400)),
           ]),
         ),
     ]);
@@ -364,7 +364,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
   static String _stamp(num ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms.toInt());
     String two(int n) => n.toString().padLeft(2, '0');
-    return '${d.day}/${d.month} ${two(d.hour)}:${two(d.minute)}';
+    return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
   }
 
   /// تفاصيل الشخص: من أين جاء، وكل ما حصل معه بالترتيب
@@ -389,15 +389,11 @@ class _PersonActionCardState extends State<PersonActionCard> {
               const SizedBox(height: 12),
               for (final r in info) Padding(padding: const EdgeInsets.only(bottom: 3), child: Text('${r[0]}: ${r[1]}')),
             ],
-            if (ev.isNotEmpty) ...[
+            if (ev.isNotEmpty || maps(i['log']).isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text('ماذا حصل', style: TextStyle(fontWeight: FontWeight.w800)),
-              for (final e in ev) Padding(padding: const EdgeInsets.only(top: 3), child: Text('• ${_stamp(e['t'] as num)} · ${e['text']}')),
-            ],
-            if (maps(i['log']).isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const Text('متابعتك', style: TextStyle(fontWeight: FontWeight.w800)),
-              for (final l in maps(i['log'])) Text('• ${_date(l['at'] as num)} · ${l['text']}'),
+              const Text('سجله', style: TextStyle(fontWeight: FontWeight.w800)),
+              // سجل واحد مرتّب: أحداث رحلته ومتابعتك معاً
+              for (final e in [...ev.map((e) => (e['t'] as num, '${e['text']}')), ...maps(i['log']).map((l) => (l['at'] as num, '${l['text']}'))]..sort((a, b) => a.$1.compareTo(b.$1))) Padding(padding: const EdgeInsets.only(top: 3), child: Text('• ${_stamp(e.$1)} · ${e.$2}')),
             ],
           ]),
         ),
@@ -521,7 +517,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
     if (widget.owner && i['ask'] is Map) return (say: 'المشرف ${i['ask']['by']} يطلب إيقافه: ${i['ask']['reason']}', label: 'قرّر', color: _red, run: _control, key: Key('ctl_step_${i['id']}'));
     switch ('${i['state']}') {
       case 'signup':
-        if (w && i['noShop'] == true) return (say: 'سجّل بنفسه ولا محل يقبله بعد. اربطه بمحل ثم وثّقه.', label: 'اربطه بمحل', color: _amber, run: _linkShop, key: Key('link_shop_${i['id']}'));
+        if (w && i['noShop'] == true) return (say: i['suggestedShop'] == true ? 'سجّل بنفسه ومحله لم يقبله بعد. انتظر قبوله أو اقترح غيره.' : 'سجّل بنفسه ولا محل له. اربطه بمحل.', label: 'اربطه بمحل', color: _amber, run: _linkShop, key: Key('link_shop_${i['id']}'));
         return (say: w ? 'سجّل بنفسه. توثيقك له يفتح له الطلبات.' : 'سجّل المحل بنفسه. اعتمادك ينشئ له لوحة.', label: w ? 'وثّق الفني' : 'اعتمد المحل', color: _green, run: _approveSignup, key: Key('approve_${i['id']}'));
       case 'panel':
         return (say: 'لوحته جاهزة ولم يدخلها صاحبها. قرّر: أعد دعوته أو أخفِه بسبب.', label: 'ماذا تفعل معه؟', color: Colors.blueGrey, run: _decide, key: Key('decide_${i['id']}'));
@@ -545,7 +541,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
     final dark = st.color == _amber;
     final done = '${i['state']}' == 'tasked';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
+      if (!(done || '${i['state']}' == 'linked') || '${i['control'] ?? ''}'.isNotEmpty || i['ask'] is Map) Container(
         key: Key('say_${i['id']}'),
         margin: const EdgeInsets.only(top: 10),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -636,7 +632,6 @@ class _PersonActionCardState extends State<PersonActionCard> {
               child: Row(children: [
                 Flexible(child: Text(_name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _stageColor[stage] ?? Colors.black87))),
                 const Spacer(),
-                const Text('التفاصيل', style: TextStyle(fontSize: 13, color: _blue, fontWeight: FontWeight.w700)),
                 const Icon(Icons.chevron_left, size: 20, color: _blue),
               ]),
             ),
@@ -653,14 +648,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
             if (i['shopNames'] is List && (i['shopNames'] as List).isNotEmpty)
               Text((i['shopNames'] as List).take(4).join('، ') + (((i['shopsCount'] as num?) ?? 0) > 4 ? ' …' : ''), style: const TextStyle(fontSize: 12.5, color: muted)),
           ],
-          if (i['workerId'] != null) ...[
-            const SizedBox(height: 6),
-            Row(children: [
-              _num('أعماله', '${i['jobs'] ?? 0}'),
-              _num('تقييمه', i['rating'] == null ? '—' : '${i['rating']} ★'),
-              if (i['craftName'] != null) _num('حرفته', '${i['craftName']}'),
-            ]),
-          ],
+          if (i['workerId'] != null) Text([if (i['craftName'] != null) '${i['craftName']}', 'أعماله ${i['jobs'] ?? 0}', if (i['rating'] != null) '★ ${i['rating']}'].join(' · '), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: navy)),
           const SizedBox(height: 10),
           JourneyBar(stage, state: '${i['state']}', key: Key('bar_${i['id']}')),
           if (i['reason'] != null && !linked) Padding(padding: const EdgeInsets.only(top: 6), child: Text('السبب: ${i['reason']}')),
@@ -670,9 +658,9 @@ class _PersonActionCardState extends State<PersonActionCard> {
             if (i['phone'] != null) OutlinedButton.icon(key: Key('call_${i['id']}'), onPressed: _call, icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
             if (owner && maps(i['candidates']).isNotEmpty) OutlinedButton.icon(key: Key('fw_link_${i['id']}'), style: OutlinedButton.styleFrom(side: const BorderSide(color: _blue, width: 1.5)), onPressed: _linkUser, icon: const Icon(Icons.person_search_outlined, size: 18), label: const Text('سجّل؟ اربطه')),
             if (due > 0 && owner) FilledButton(key: Key('sup_settle_${i['staffId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC107), foregroundColor: Colors.black87), onPressed: busy ? null : _settle, child: const Text('حوّلتُ له المستحقات')),
-            if (widget.api == null) FilledButton.tonalIcon(key: Key('control_${i['id']}'), onPressed: _control, icon: const Icon(Icons.tune, size: 18), label: const Text('تحكّم')),
+            if (widget.api == null) OutlinedButton.icon(key: Key('control_${i['id']}'), onPressed: _control, icon: const Icon(Icons.tune, size: 18), label: const Text('تحكّم')),
             if (i['returned'] == true) const Chip(label: Text('عائد: له سجل سابق')),
-            if (extras.isNotEmpty) OutlinedButton.icon(key: Key('more_${i['id']}'), onPressed: () => setState(() => more = !more), icon: Icon(more ? Icons.expand_less : Icons.expand_more, size: 20), label: Text(more ? 'أخفِ' : 'المزيد: ${extras.take(3).map((e) => e.$1).join('، ')}${extras.length > 3 ? '…' : ''}')),
+            if (extras.isNotEmpty) OutlinedButton.icon(key: Key('more_${i['id']}'), onPressed: () => setState(() => more = !more), icon: Icon(more ? Icons.expand_less : Icons.expand_more, size: 20), label: Text(more ? 'أخفِ' : 'المزيد')),
           ]),
           if (more && extras.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(key: Key('more_panel_${i['id']}'), spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [for (final e in extras) e.$2])),
           if (open) _panel(),

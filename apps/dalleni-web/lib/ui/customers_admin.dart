@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'net/control_screen.dart';
+import '../realtime.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
@@ -21,10 +23,18 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
   Map<String, dynamic>? data;
   String filter = '';   // معرّف الحي، أو فارغ للكل
   String? err;
+  StreamSubscription<RtEvent>? _rt;
+
+  @override
+  void dispose() {
+    _rt?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _rt = Realtime.events.listen((e) { if (mounted && e.type == 'people') load(); });   // من سجّل الآن يظهر فوراً
     final c = Api.peek('/api/admin/customers');
     if (c != null) data = c;
     load();
@@ -66,21 +76,26 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text((c['name'] as String).isEmpty ? 'عميل' : c['name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 const SizedBox(height: 2),
-                Text('${c['district']} · ${craftName(c['craft'])} · ${_st[c['lastStatus']] ?? c['lastStatus']} · ${c['requests']} طلب', style: const TextStyle(fontSize: 13, color: Colors.black54)),
-                if (c['lastRequestId'] != null && const ['owner', 'ops'].contains(session.user?['staff']?['role']))
-                  Align(alignment: AlignmentDirectional.centerStart, child: OutlinedButton(key: Key('cust_req_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${c['lastRequestId']}'))), child: const Text('طلبها'))),
-                if (session.user?['staff']?['role'] == 'owner')
-                  Align(alignment: AlignmentDirectional.centerStart, child: OutlinedButton.icon(key: Key('cust_control_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ControlScreen(role: 'customer', id: '${c['userId']}', name: '${c['name'] ?? 'عميل'}'))), icon: const Icon(Icons.tune, size: 18), label: const Text('تحكّم'))),
-                if (c['phone'] != null) ...[
-                  const SizedBox(height: 8),
-                  FilledButton.icon(key: Key('cust_call_${c['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: () => openExternal('tel:+${c['phone']}'), icon: const Icon(Icons.call), label: const Text('اتصال')),
-                ],
+                Text(c['lastRequestId'] == null ? 'سجّل ${_day(c['createdAt'])} · لم يطلب بعد' : '${c['district']} · ${craftName(c['craft'])} · ${_st[c['lastStatus']] ?? c['lastStatus']} · ${c['requests']} طلب', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  if (c['phone'] != null) FilledButton.icon(key: Key('cust_call_${c['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openExternal('tel:+${c['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
+                  if (c['lastRequestId'] != null && const ['owner', 'ops'].contains(session.user?['staff']?['role']))
+                    OutlinedButton(key: Key('cust_req_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${c['lastRequestId']}'))), child: const Text('آخر طلب')),
+                  if (session.user?['staff']?['role'] == 'owner')
+                    OutlinedButton.icon(key: Key('cust_control_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ControlScreen(role: 'customer', id: '${c['userId']}', name: '${c['name'] ?? 'عميل'}'))), icon: const Icon(Icons.tune, size: 18), label: const Text('تحكّم')),
+                ]),
               ]),
             ),
           ),
       ]),
     );
   }
+}
+
+String _day(dynamic ms) {
+  final t = DateTime.fromMillisecondsSinceEpoch((ms as num?)?.toInt() ?? 0);
+  return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
 }
 
 class CustomersAdminScreen extends StatelessWidget {

@@ -51,7 +51,7 @@ Future<void> openNotice(BuildContext c, Map<String, dynamic> i) async {
   switch (kind) {
     case 'case':
       await openCase(c, '${i['requestId']}');
-    case 'action':
+    case 'action' || 'new_user':
       staffGo(c, '${i['go']}');
     case 'shop_ticket' || 'shop_escalated':
       await _shopTicket(c, i['ticketId']?.toString());

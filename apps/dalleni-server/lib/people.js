@@ -29,12 +29,12 @@ function members(role, scope, partnerId, estId) {
   if (role === 'supervisor') return scope ? [] : Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name, phone: s.phone }));
   const mine = (p) => !scope || ((d().shops || {})[p.shopId] || {}).supervisorId === scope;
   const partners = Object.values(d().partners || {}).filter((p) => !p.test && mine(p));
-  if (role === 'shop') return partners.filter((p) => ['active', 'suspended', 'unapproved'].includes(p.status)).map((p) => ({ id: p.id, name: p.name, phone: p.phone, shopId: p.shopId, entered: !!p.userId, at: p.createdAt || p.approvedAt }));
+  if (role === 'shop') return partners.filter((p) => ['active', 'suspended', 'unapproved'].includes(p.status)).map((p) => ({ id: p.id, name: p.name, phone: p.phone, shopId: p.shopId, userId: p.userId || null, entered: !!p.userId, at: p.createdAt || p.approvedAt }));
   const ids = new Set(partners.map((p) => p.id));
-  const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && (!w.partnerRemoved || w.unapprovedAt) && (estId ? w.estId === estId : partnerId ? w.partnerId === partnerId : (!scope || ids.has(w.partnerId))));
-  if (role === 'worker') return workers.filter((w) => w.claimed || w.suspendedAt || w.unapprovedAt || (!w.verified && w.source === 'join')).map((w) => { const pt = (d().partners || {})[w.partnerId]; return { id: w.id, name: w.name, phone: w.phone, at: w.createdAt, workerId: w.id, verified: !!w.verified, jobs: w.jobs || 0, rating: w.ratingCount ? Math.round(w.rating * 10) / 10 : null, shopName: pt ? pt.name : null, noShop: !require('./shoprule').shopOk(w), craftName: ((cfg.crafts || []).find((x) => x.id === w.craft) || {}).name || null }; });
+  const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && (!w.partnerRemoved || w.unapprovedAt || (w.userId && !partnerId && !estId && !scope)) && (estId ? w.estId === estId : partnerId ? w.partnerId === partnerId : (!scope || ids.has(w.partnerId))));
+  if (role === 'worker') return workers.filter((w) => w.claimed || w.userId || w.suspendedAt || w.unapprovedAt || (!w.verified && w.source === 'join')).map((w) => { const pt = (d().partners || {})[w.partnerId]; return { id: w.id, name: w.name, phone: w.phone, at: w.createdAt, workerId: w.id, userId: w.userId || null, suggestedShop: !!(pt && !require('./shoprule').shopOk(w)), verified: !!w.verified, jobs: w.jobs || 0, rating: w.ratingCount ? Math.round(w.rating * 10) / 10 : null, shopName: pt ? (require('./shoprule').shopOk(w) ? pt.name : `${pt.name} (لم يقبله بعد)`) : null, noShop: !require('./shoprule').shopOk(w), craftName: ((cfg.crafts || []).find((x) => x.id === w.craft) || {}).name || null }; });
   const estIds = new Set(workers.map((w) => w.estId));
-  return Object.values(network.ests()).filter((e) => (e.confirmedAt || e.unapprovedAt) && (!scope || estIds.has(e.id))).map((e) => ({ id: e.id, name: e.name, phone: e.phone }));
+  return Object.values(network.ests()).filter((e) => (e.confirmedAt || e.unapprovedAt) && (!scope || estIds.has(e.id))).map((e) => ({ id: e.id, name: e.name, phone: e.phone, userId: e.userId || null }));
 }
 
 /** by: صاحب الطلب (المدير أو المشرف). المدير يرى كل الدعوات، والمشرف دعواته ومن تحت محلاته */
@@ -53,7 +53,7 @@ function list(role, by, opts = {}) {
   }
   for (const m of members(role, scope, opts.partnerId, opts.estId)) {
     let k = m.phone || m.id; let old = rows.get(k); if (old && old.origin !== 'invite') { k = 'm:' + m.id; old = null; }
-    const sh0 = m.shopId && (d().shops || {})[m.shopId]; rows.set(k, { ...(old ? { origin: 'invite', createdAt: old.createdAt, sentAt: old.sentAt, openedAt: old.openedAt, boundAt: old.boundAt, doneAt: old.doneAt, by: old.by } : sh0 && sh0.source === 'signup' ? { origin: 'signup', createdAt: sh0.createdAt, approvedAt: m.at } : m.verified === false ? { origin: 'signup', createdAt: m.at } : { origin: 'direct', createdAt: m.at }), id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: m.verified === false && !scope ? 'signup' : role === 'shop' && m.entered === false && (!old || !old.boundAt) ? 'panel' : 'linked', ...(m.workerId ? { workerId: m.workerId, verified: m.verified, jobs: m.jobs, rating: m.rating, shopName: m.shopName, noShop: m.noShop, craftName: m.craftName } : {}), inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
+    const sh0 = m.shopId && (d().shops || {})[m.shopId]; rows.set(k, { ...(old ? { origin: 'invite', createdAt: old.createdAt, sentAt: old.sentAt, openedAt: old.openedAt, boundAt: old.boundAt, doneAt: old.doneAt, by: old.by } : sh0 && sh0.source === 'signup' ? { origin: 'signup', createdAt: sh0.createdAt, approvedAt: m.at } : m.verified === false ? { origin: 'signup', createdAt: m.at } : { origin: 'direct', createdAt: m.at }), id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, userId: m.userId || null, ...(m.suggestedShop ? { suggestedShop: true } : {}), state: m.verified === false && !scope ? 'signup' : role === 'shop' && m.entered === false && (!old || !old.boundAt) ? 'panel' : 'linked', ...(m.workerId ? { workerId: m.workerId, verified: m.verified, jobs: m.jobs, rating: m.rating, shopName: m.shopName, noShop: m.noShop, craftName: m.craftName } : {}), inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
   }
   // محلات سجّلت بنفسها وتنتظر اعتماد المالك: لا دعوة ولا شريك بعد، فكانت لا تظهر في «محل» (ملاحظة المالك 2026-12-06)
   if (role === 'shop' && !scope) for (const sh of Object.values(d().shops || {})) {
@@ -75,7 +75,7 @@ function list(role, by, opts = {}) {
     r.originText = r.origin === 'signup' ? 'سجّل بنفسه من التطبيق' : r.origin === 'invite' ? `جاء من دعوة${r.by ? ' أرسلها ' + r.by : ''}` : 'أُضيف مباشرة';
     const ev = [];
     const add = (t, text) => { if (t) ev.push({ t, text }); };
-    if (r.origin === 'signup') { add(r.createdAt, 'سجّل المحل بنفسه'); add(r.approvedAt, 'اعتُمد وأُنشئت لوحته'); }
+    if (r.origin === 'signup') { add(r.createdAt, role === 'shop' ? 'سجّل المحل بنفسه' : 'سجّل بنفسه'); add(r.approvedAt, role === 'shop' ? 'اعتُمد وأُنشئت لوحته' : 'اعتُمد'); }
     else if (r.origin === 'invite') { add(r.createdAt, 'أُضيفت الدعوة'); add(r.sentAt, 'أُرسل الرابط'); add(r.openedAt, 'فتح الرابط'); add(r.boundAt, 'دخل بحسابه'); add(r.doneAt, 'اكتمل ربطه'); }
     else add(r.createdAt, 'أُضيف');
     const tk = tasked()[keyOf(role, r.phone, r.id)]; add(tk, 'أُرسلت له المهام');

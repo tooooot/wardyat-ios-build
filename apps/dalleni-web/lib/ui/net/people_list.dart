@@ -1,5 +1,7 @@
 // «الأشخاص» حسب الدور: كل اسم بحالته وزر واحد للخطوة التالية. الإرسال بيدك في واتساب.
+import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
+import '../../realtime.dart';
 import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
 import '../shops_admin.dart';
@@ -22,10 +24,18 @@ class _RolePeopleState extends State<RolePeople> {
   bool showHidden = false;
   String get path => '/api/admin/people/${widget.role}${showHidden ? '?hidden=1' : ''}';
 
+  StreamSubscription<RtEvent>? _rt;
   @override
   void initState() {
     super.initState();
+    _rt = Realtime.events.listen((e) { if (mounted && e.type == 'people') load(); });
     load();
+  }
+
+  @override
+  void dispose() {
+    _rt?.cancel();
+    super.dispose();
   }
 
   Future<void> load() async {
