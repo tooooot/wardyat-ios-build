@@ -119,16 +119,21 @@ class _PersonActionCardState extends State<PersonActionCard> {
   }
 
   Future<void> _approveSignup() async {
+    final worker = widget.role == 'worker';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('اعتماد ${i['name']}'),
-        content: const Text('تُنشأ للمحل لوحة يضيف منها فنييه ويدير طلباته.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('signup_confirm'), onPressed: () => Navigator.pop(ctx, true), child: const Text('اعتمد'))],
+        title: Text('${worker ? 'توثيق' : 'اعتماد'} ${i['name']}'),
+        content: Text(worker ? 'يصير الفني موثّقاً ويستقبل الطلبات.' : 'تُنشأ للمحل لوحة يضيف منها فنييه ويدير طلباته.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('signup_confirm'), onPressed: () => Navigator.pop(ctx, true), child: Text(worker ? 'وثّق' : 'اعتمد'))],
       ),
     );
     if (ok != true || !mounted) return;
-    await call(context, () => Api.post('/api/admin/partners', {'name': i['name'], 'phone': i['phone'], 'shopId': i['shopId']}));
+    if (worker) {
+      await call(context, () => Api.post('/api/admin/workers/${i['workerId']}/verify', {}));
+    } else {
+      await call(context, () => Api.post('/api/admin/partners', {'name': i['name'], 'phone': i['phone'], 'shopId': i['shopId']}));
+    }
     if (mounted) await _after();
   }
 
@@ -398,7 +403,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
 
   Widget _nextButton() {
     final key = Key('next_${i['id']}');
-    if (i['state'] == 'signup') return FilledButton(key: Key('approve_${i['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(104, 44), backgroundColor: const Color(0xFF12805C)), onPressed: _approveSignup, child: const Text('اعتمد المحل'));
+    if (i['state'] == 'signup') return FilledButton(key: Key('approve_${i['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(104, 44), backgroundColor: const Color(0xFF12805C)), onPressed: _approveSignup, child: Text(widget.role == 'worker' ? 'وثّق الفني' : 'اعتمد المحل'));
     if (i['wa'] == null) return const Text('لا جوال', style: TextStyle(color: muted));
     const size = Size(104, 44);
     return switch (i['state']) {

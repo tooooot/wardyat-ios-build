@@ -120,6 +120,23 @@ void main() {
     await closeApp(t);
   });
 
+  testWidgets('طلب انضمام فني: يظهر بحالة «سجّل بنفسه» ويوثَّق من زر البطاقة', (t) async {
+    await setupApp(t, user: me());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    server.json('GET', '/api/admin/people/worker', {'role': 'worker', 'reasons': [], 'items': [{'id': 'w7', 'workerId': 'w7', 'name': 'فني جديد', 'phone': '966555000007', 'state': 'signup', 'inviteId': null, 'wa': null, 'origin': 'signup', 'originText': 'سجّل بنفسه من التطبيق', 'events': [{'t': now, 'text': 'سجّل المحل بنفسه'}], 'info': [['الحرفة', 'تكييف']]}]});
+    server.json('POST', '/api/admin/workers/w7/verify', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'worker'))));
+    await settle(t, 4);
+    expect(find.byKey(const Key('sum_wait')), findsOneWidget);
+    expect(find.text('سجّل بنفسه'), findsOneWidget);
+    await t.tap(find.byKey(const Key('approve_w7')));
+    await settle(t, 3);
+    await t.tap(find.byKey(const Key('signup_confirm')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/admin/workers/w7/verify'), hasLength(1));
+    await closeApp(t);
+  });
+
   testWidgets('بطاقة الدعوة: «سجّل؟ اربطه» يعرض المسجلين الجدد الأرجح أولاً ويربط الاختيار', (t) async {
     await setupApp(t, user: me());
     final now = DateTime.now().millisecondsSinceEpoch;

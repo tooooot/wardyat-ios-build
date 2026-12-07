@@ -58,6 +58,12 @@ function list(role, by, opts = {}) {
     if (sh.source !== 'signup' || sh.status !== 'pending' || sh.test) continue;
     rows.set('signup:' + sh.id, { origin: 'signup', createdAt: sh.createdAt, id: sh.id, shopId: sh.id, name: sh.name, phone: sh.phone || null, state: 'signup', inviteId: null, wa: null });
   }
+  // فنيون سجّلوا بأنفسهم وينتظرون التوثيق (طلبات الانضمام): لا دعوة لهم فكانوا غائبين أو يظهرون «مرتبط» وهم غير موثّقين
+  if (role === 'worker' && !scope) for (const w of Object.values(d().workers || {})) {
+    if (w.verified || w.test || w.internal || w.partnerRemoved || w.suspendedAt || !(w.source === 'join' || w.claimed)) continue;
+    const cr = ((cfg.crafts || []).find((x) => x.id === w.craft) || {}).name;
+    rows.set(w.phone || 'signup:' + w.id, { origin: 'signup', createdAt: w.createdAt, id: w.id, workerId: w.id, name: w.name, phone: w.phone || null, state: 'signup', inviteId: null, wa: null, craftName: cr || null, noShop: !require('./shoprule').shopOk(w) });
+  }
   const guideAsset = (r, lang) => `v/${require('./msgs').videoFor(GUIDE[role], require('./msgs').LANGS.includes(lang) ? lang : 'ar', require('path').join(__dirname, '..', 'public'))}.mp4`;
   const items = [...rows.values()].map((r) => {
     if (r.state !== 'linked') return r;
@@ -81,6 +87,8 @@ function list(role, by, opts = {}) {
     const info = [];
     if (sh) { if (sh.city) info.push(['المدينة', sh.city]); if ((sh.crafts || []).length) info.push(['الحِرَف', sh.crafts.map((c) => ((cfg.crafts || []).find((x) => x.id === c) || {}).name || c).join('، ')]); if (sh.lat) info.push(['الموقع', `${Number(sh.lat).toFixed(4)}, ${Number(sh.lng).toFixed(4)}`]); }
     if (r.proof) info.push(['هل هو نفس الجوال؟', r.proof]);
+    if (r.craftName) info.push(['الحرفة', r.craftName]);
+    if (r.noShop) info.push(['تنبيه', 'لا يوجد محل يقبله بعد، فلن يُوثَّق قبل ذلك']);
     r.info = info;
   }
   items.sort((a, b) => ORDER[a.state] - ORDER[b.state]);

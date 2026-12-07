@@ -46,3 +46,10 @@ test('كل شخص في «الأشخاص» له أصل (دعوة/تسجيل ذا�
   const r = await call('GET', '/api/admin/people/supervisor', null, ADM);
   for (const x of r.j.items) { assert.ok(['invite', 'signup', 'direct'].includes(x.origin), 'أصل مجهول: ' + x.name); assert.ok(typeof x.originText === 'string' && Array.isArray(x.events)); }
 });
+
+test('فني سجّل بنفسه وينتظر التوثيق يظهر في تبويب «فني» أولاً بحالة signup', async () => {
+  const d = store.data();
+  d.workers.wjx1 = { id: 'wjx1', name: 'QA فني', phone: '966500000888', craft: 'ac', source: 'join', verified: false, claimed: false, createdAt: Date.now() };
+  const r = await call('GET', '/api/admin/people/worker', null, ADM); const it = r.j.items.find((x) => x.id === 'wjx1');
+  assert.ok(it, 'طلب الانضمام غير ظاهر'); assert.strictEqual(it.state, 'signup'); assert.strictEqual(it.origin, 'signup'); assert.strictEqual(it.workerId, 'wjx1');
+});
