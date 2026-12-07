@@ -134,7 +134,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
   if (!full) for (let i = cards.length - 1; i >= 0; i--) if (['follow', 'areas'].includes(cards[i].go)) cards.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
   // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة ثم محل جديد
-  const FIRST = owner ? ['waiting', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
+  const FIRST = owner ? ['waiting', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['sup_wait', 'journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
   const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   const stats = [];

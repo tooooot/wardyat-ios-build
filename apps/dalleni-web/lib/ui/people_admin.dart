@@ -121,7 +121,7 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
         subtitle: Text(
           [
-            if (sup != null) '✅ مشرف ${sup['craft']} — ${sup['district']}' else (u['staffRole'] ?? ({'worker': 'فني', 'customer': 'عميل'}[u['appRole']] ?? 'مسجّل')).toString(),
+            if (sup != null) '✅ مشرف ${sup['craft']} — ${sup['district']}' else (u['staffRole'] ?? ({'worker': 'فني', 'shop': 'محل', 'est': 'مؤسسة', 'customer': 'عميل'}[u['kind'] == 'staff' ? u['appRole'] : (u['kind'] ?? u['appRole'])] ?? 'مسجّل')).toString(),
             _since(u['createdAt']),
             if (u['proofCode'] == 'diff') '⚠ جهاز آخر' else if (u['proofCode'] == 'same') '✔ نفس الجهاز',
           ].where((x) => x.isNotEmpty).join(' · '),
