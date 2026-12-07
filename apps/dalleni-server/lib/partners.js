@@ -59,6 +59,7 @@ function removeWorker(p, w) {
 function approve(p, w) {
   if (p.status !== 'active') return { ok: false, error: 'حسابك موقوف' };
   if (w.partnerId !== p.id) return { ok: false, error: 'هذا العامل ليس من فريقك' };
+  if (require('./persons').banned(w.phone)) return { ok: false, error: require('./persons').BANNED_MSG };
   if (!w.verified && unrated(p) >= p.maxUnrated) return { ok: false, error: `بلغت حد ${p.maxUnrated} عمال غير مقيَّمين؛ ننتظر مراجعة الإدارة أو تقييمات` };
   w.verified = true; w.vouchedBy = p.id; w.approvedAt = Date.now(); delete w.autoPlaced; delete w.heldForShop; if (!shoprule.estOk(w)) { w.verified = false; w.heldForShop = Date.now(); } store.save();
   return { ok: true };

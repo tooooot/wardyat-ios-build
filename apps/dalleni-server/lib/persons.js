@@ -3,7 +3,9 @@ const crypto = require('crypto');
 const store = require('./store');
 const d = () => store.data();
 const all = () => (d().persons = d().persons || {});
-const keyOf = (phone) => (phone ? crypto.createHash('sha256').update('person:' + String(phone).replace(/\D/g, '')).digest('hex') : null);
+// بمفتاح سرّي في الخادم: لا يُستخرج الرقم من البصمة بتجربة الأرقام. تغيير AUTH_SECRET يُضيّع السجلات
+const secret = () => process.env.AUTH_SECRET || process.env.ADMIN_KEY || 'dalleni';
+const keyOf = (phone) => (phone ? crypto.createHmac('sha256', secret()).update('person:' + String(phone).replace(/\D/g, '')).digest('hex') : null);
 const get = (phone) => { const k = keyOf(phone); return k ? all()[k] || null : null; };
 function ensure(phone) { const k = keyOf(phone); if (!k) return null; return (all()[k] = all()[k] || { log: [] }); }
 function note(phone, role, action, reason, by) {

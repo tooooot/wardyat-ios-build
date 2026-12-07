@@ -63,3 +63,11 @@ test('الحظر يمنع العودة، والسجل يبقى بعد الحذف
   const inv = await call('POST', '/api/admin/invites', { type: 'shop', items: [{ name: 'محل', phone: '0500001001' }] }); assert.strictEqual(inv.j.added.length, 0);
   const rec = JSON.stringify(store.data().persons); assert.ok(!rec.includes('966500001001') && !rec.includes('محل أ"'));
 });
+
+test('المحل لا يقبل فنياً محظوراً، والبصمة بمفتاح سرّي', () => {
+  const persons = require('../lib/persons'); const partners = require('../lib/partners');
+  persons.ban('966500009999', 'احتيال', 'المالك');
+  const r = partners.approve({ id: 'pz', status: 'active', maxUnrated: 5 }, { id: 'wz', partnerId: 'pz', phone: '966500009999' });
+  assert.strictEqual(r.ok, false); assert.strictEqual(r.error, persons.BANNED_MSG);
+  assert.notStrictEqual(persons.keyOf('966500009999'), require('crypto').createHash('sha256').update('person:966500009999').digest('hex'));
+});
