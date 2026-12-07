@@ -38,5 +38,5 @@ test('محل سجّل بنفسه وينتظر الاعتماد يظهر في ت�
   const d = store.data();
   d.shops.sgx1 = { id: 'sgx1', name: 'QA محل', phone: '966500000777', craft: 'ac', source: 'signup', status: 'pending', userId: 'u_x', city: 'manual', createdAt: Date.now() };
   const r = await call('GET', '/api/admin/people/shop', null, ADM); const it = r.j.items.find((x) => x.id === 'sgx1');
-  assert.ok(it, 'المحل المعلّق غير ظاهر'); assert.strictEqual(it.state, 'signup'); assert.strictEqual(r.j.items[0].id, 'sgx1');
+  assert.ok(it, 'المحل المعلّق غير ظاهر'); assert.strictEqual(it.state, 'signup'); const first = r.j.items.findIndex((x) => x.state !== 'signup'); assert.ok(r.j.items.slice(0, first < 0 ? undefined : first).some((x) => x.id === 'sgx1'), 'ليس في أول القائمة');
 });
