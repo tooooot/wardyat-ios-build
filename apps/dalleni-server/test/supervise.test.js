@@ -45,3 +45,12 @@ test('المشرف يقبل عبر الخادم بحسابه، ولا يقدر �
   assert.strictEqual((await call('POST', { accept: true })).status, 200);
   assert.strictEqual(d.shops.s2.supervisorId, 'dddddddddd');
 });
+
+test('محل جاء بدعوة (معرّف بطاقته معرّف الدعوة) يظهر له سطر المشرف', () => {
+  const d = store.data();
+  d.shops.s3 = { id: 's3', name: 'محل ٣', phone: '966500000003', lat: 21.541, lng: 39.171 };
+  const p = partners.create({ name: 'محل ٣', phone: '966500000003', type: 'shop', shopId: 's3' }); p.userId = 'u3';
+  d.invites = { i3: { id: 'i3', type: 'shop', name: 'محل ٣', phone: '966500000003', by: { type: 'owner', id: 'owner', name: 'إدارة معلم' }, createdAt: Date.now(), sentAt: Date.now(), doneAt: Date.now(), userId: 'u3' } };
+  const row = require('../lib/people').list('shop', { type: 'owner', id: 'owner', name: 'إدارة معلم' }).items.find((x) => x.phone === '966500000003');
+  assert.ok(row && row.sup, 'لا سطر مشرف'); assert.strictEqual(row.partnerId, p.id);
+});

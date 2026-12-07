@@ -108,7 +108,7 @@ function list(role, by, opts = {}) {
   const sups = role === 'supervisor' && !scope ? Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name })) : [];
   const partners = require('./partners');
   const sv = require('./supervise');
-  if (role === 'shop') for (const r of items) { const pt = (d().partners || {})[r.id]; const c = pt && sv.card(pt); if (c) { r.sup = c; r.partnerId = pt.id; r.mySupRequest = !!scope && c.state === 'pending' && c.id === scope; } }
+  if (role === 'shop') for (const r of items) { const P = d().partners || {}; const pt = P[r.id] || (r.phone && Object.values(P).find((x) => x.type === 'shop' && x.phone === r.phone)); const c = pt && sv.card(pt);   // من جاء بدعوة معرّف بطاقته معرّف الدعوة if (c) { r.sup = c; r.partnerId = pt.id; r.mySupRequest = !!scope && c.state === 'pending' && c.id === scope; } }
   for (const r of items) {
     const f = fl[r.id];
     if (f && r.inviteId) Object.assign(r, { stage: f.stage, since: f.since, reason: f.reason, next: f.next, candidates: f.candidates, log: f.log, lang: f.lang });
