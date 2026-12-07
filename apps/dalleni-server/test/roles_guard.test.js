@@ -92,3 +92,16 @@ test('قرار المالك في شخص بلا إجراء: الإخفاء يطل
   assert.strictEqual((await dec('resend', 'لم تصل فعلاً (كانت تجربة للزر)')).s, 200);
   j = await get(); const a = j.items.find((x) => x.id === 'pnx1'); assert.ok(a && !a.hidden && /تجربة/.test(a.lastResend) && a.events.some((e) => /أُعيدت الدعوة/.test(e.text)));
 });
+
+test('اقتراح محل لفني: الأقرب أولاً، والربط اقتراح معلّق يقبله المحل', async () => {
+  const d = store.data();
+  d.shops.shn = { id: 'shn', name: 'قريب', lat: 21.54, lng: 39.17, crafts: ['ac'] }; d.shops.shf = { id: 'shf', name: 'بعيد', lat: 21.9, lng: 39.5, crafts: ['ac'] };
+  d.partners = d.partners || {};
+  d.partners.psn = { id: 'psn', name: 'قريب', type: 'shop', status: 'active', shopId: 'shn', token: 'tn', code: 'NNN111', createdAt: 1 };
+  d.partners.psf = { id: 'psf', name: 'بعيد', type: 'shop', status: 'active', shopId: 'shf', token: 'tf', code: 'NNN112', createdAt: 1 };
+  d.workers.wsg = { id: 'wsg', name: 'فني', phone: '966500000444', craft: 'ac', lat: 21.541, lng: 39.171, verified: false, createdAt: Date.now() };
+  const r = await call('GET', '/api/admin/workers/wsg/shops', null, ADM);
+  assert.strictEqual(r.j.items[0].partnerId, 'psn'); assert.ok(r.j.items[0].km < r.j.items[1].km);
+  assert.strictEqual((await call('POST', '/api/admin/workers/wsg/sponsor', { partnerId: 'psn', suggest: true }, ADM)).j.pending, true);
+  assert.strictEqual(d.workers.wsg.partnerId, 'psn'); assert.strictEqual(d.workers.wsg.autoPlaced, 'suggested');
+});

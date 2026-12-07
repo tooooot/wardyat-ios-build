@@ -576,16 +576,17 @@ void main() {
     server.json('GET', '/api/admin/people/worker', {'role': 'worker', 'reasons': [], 'items': [
       {'id': 'w9', 'workerId': 'w9', 'name': 'حسن', 'phone': '966555000999', 'state': 'signup', 'origin': 'signup', 'inviteId': null, 'wa': null, 'verified': false, 'noShop': true, 'jobs': 0, 'rating': null},
     ]});
-    server.json('GET', '/api/admin/partners', {'items': [{'id': 'p7', 'name': 'محل النور', 'area': 'السلامة', 'shop': null}]});
+    server.json('GET', '/api/admin/workers/w9/shops', {'items': [{'partnerId': 'p7', 'name': 'محل النور', 'area': 'السلامة', 'km': 1.2, 'serves': true}, {'partnerId': 'p8', 'name': 'محل أبعد', 'area': '', 'km': 9.0, 'serves': false}]});
     server.json('POST', '/api/admin/workers/w9/sponsor', {'ok': true});
     await goPeople(t, 'workers');
     await settle(t, 3);
     expect(find.textContaining('ولا محل يقبله بعد'), findsOneWidget);
     await t.tap(find.byKey(const Key('link_shop_w9')));
     await settle(t, 4);
+    expect(find.text('الأقرب'), findsOneWidget);     // التطبيق يقترح الأقرب أولاً
     await t.tap(find.byKey(const Key('link_to_p7')));
     await settle(t, 4);
-    expect(server.where('POST', '/api/admin/workers/w9/sponsor').single.$3, {'partnerId': 'p7'});
+    expect(server.where('POST', '/api/admin/workers/w9/sponsor').single.$3, {'partnerId': 'p7', 'suggest': true});
     await closeApp(t);
   });
 

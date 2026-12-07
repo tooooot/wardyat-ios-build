@@ -301,4 +301,15 @@ function journey(w) {
     : 'يعمل ويستلم أجره من العملاء';
   return { steps, done, next, labels: ['أُضيف', 'دُعي', 'سجّل', 'متصل', 'أول عمل'] };
 }
-module.exports = { supervisorTotals, placeWaiting, autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };
+/** محلات تقترحها الشبكة لفني: الأقرب أولاً، ومن تخدم حرفته قبل غيرها عند التساوي في القرب، ومن وافقت على الانضمام فقط */
+function suggestFor(w) {
+  const rows = Object.values(d().partners || {}).filter((x) => x.status === 'active' && x.type === 'shop').map((x) => {
+    const s = (x.shopId && d().shops[x.shopId]) || {};
+    const k = w.lat != null && s.lat != null ? Math.round(km(w, s) * 10) / 10 : null;
+    return { partnerId: x.id, name: x.name || s.name || 'محل', area: x.area || s.city || '', km: k, serves: (s.crafts || [s.craft]).includes(w.craft), consent: shoprule.consenting(x) };
+  });
+  rows.sort((a, b) => (a.km == null) - (b.km == null) || (a.km - b.km) || (b.serves - a.serves));
+  return rows;
+}
+
+module.exports = { suggestFor, supervisorTotals, placeWaiting, autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };

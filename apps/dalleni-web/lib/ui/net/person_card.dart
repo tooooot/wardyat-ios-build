@@ -407,8 +407,9 @@ class _PersonActionCardState extends State<PersonActionCard> {
   static const _green = Color(0xFF12805C), _wa = Color(0xFF25D366), _blue = Color(0xFF1565C0), _amber = Color(0xFFFFD13C);
 
   /// يربط فنياً ينتظر محلاً بأحد المحلات المعتمدة
+  /// ربط الفني بمحل: التطبيق يقترح الأقرب أولاً، والربط اقتراح يقبله المحل بنفسه (لا فرض)
   Future<void> _linkShop() async {
-    final j = await call(context, () => Api.get('/api/admin/partners'));
+    final j = await call(context, () => Api.get('/api/admin/workers/${i['workerId']}/shops'));
     if (j == null || !mounted) return;
     final shops = maps(j['items']);
     final pick = await showModalBottomSheet<String>(
@@ -418,16 +419,25 @@ class _PersonActionCardState extends State<PersonActionCard> {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
-            Text('اربط ${i['name']} بمحل', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
+            Text('اقترح محلاً لـ${i['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const Padding(padding: EdgeInsets.only(top: 4, bottom: 8), child: Text('الأقرب أولاً. يصل الاقتراح إلى المحل ويقبله بنفسه، ولا يعمل الفني قبل قبوله.', style: TextStyle(color: muted, fontSize: 13))),
             if (shops.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('لا محلات مسجّلة بعد')),
-            for (final x in shops) ListTile(key: Key('link_to_${x['id']}'), title: Text('${x['name']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('${x['area'] ?? ''}'), onTap: () => Navigator.pop(ctx, '${x['id']}')),
+            for (var n = 0; n < shops.length; n++)
+              ListTile(
+                key: Key('link_to_${shops[n]['partnerId']}'),
+                title: Row(children: [
+                  Flexible(child: Text('${shops[n]['name']}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                  if (n == 0 && shops[n]['km'] != null) Container(margin: const EdgeInsetsDirectional.only(start: 8), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: _green.withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: const Text('الأقرب', style: TextStyle(color: _green, fontWeight: FontWeight.w800, fontSize: 12))),
+                ]),
+                subtitle: Text([if (shops[n]['km'] != null) '${shops[n]['km']} كم', if (shops[n]['serves'] == true) 'يخدم حرفته', '${shops[n]['area'] ?? ''}'].where((s) => s.isNotEmpty).join(' · ')),
+                onTap: () => Navigator.pop(ctx, '${shops[n]['partnerId']}'),
+              ),
           ]),
         ),
       ),
     );
     if (pick == null || !mounted) return;
-    await call(context, () => Api.post('/api/admin/workers/${i['workerId']}/sponsor', {'partnerId': pick}));
+    await call(context, () => Api.post('/api/admin/workers/${i['workerId']}/sponsor', {'partnerId': pick, 'suggest': true}));
     if (mounted) await _after();
   }
 

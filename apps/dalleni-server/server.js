@@ -1965,9 +1965,14 @@ async function admin(req, res, url, body) {
   }
   if (p === '/districts' && m === 'GET') return send(res, 200, districts.overview());
   if (p === '/districts' && m === 'POST') { const r = districts.upsert(body); audit('districtUpsert', { name: body.name, by: req.admin && req.admin.name }); return r.ok ? send(res, 200, r) : fail(res, 400, r.error); }
+  mm = p.match(/^\/workers\/([^/]+)\/shops$/);
+  if (mm && m === 'GET') { const w = d.workers[mm[1]]; return w ? send(res, 200, { items: partners.suggestFor(w) }) : fail(res, 404, 'غير موجود'); }
   mm = p.match(/^\/workers\/([^/]+)\/sponsor$/);
   if (mm && m === 'POST') {
     const w = d.workers[mm[1]]; const pt = (d.partners || {})[body.partnerId]; if (!w || !pt) return fail(res, 404, 'غير موجود');
+    if (body.suggest) {   // اقتراح: يظهر في لوحة المحل ويبقى معلّقاً حتى يقبله المحل بنفسه
+      w.partnerId = pt.id; w.partnerRemoved = false; w.autoPlaced = 'suggested'; w.partnerSince = now(); audit('suggestShop', { worker: w.id, partner: pt.name, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true, pending: true });
+    }
     w.partnerId = pt.id; delete w.autoPlaced; w.partnerSince = now(); w.sponsorPending = false; w.sponsor = { name: pt.name, phone: pt.phone }; audit('linkSponsor', { worker: w.id, partner: pt.name, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true });
   }
   if (p === '/districts/discover' && m === 'POST') {
