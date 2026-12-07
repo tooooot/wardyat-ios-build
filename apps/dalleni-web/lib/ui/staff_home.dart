@@ -59,7 +59,7 @@ String _shopSentPath(String id) => '/api/admin/invites/$id/sent';
 
 /// «الأشخاص»: الأدوار الأربعة (مشرف، محل، فني، مؤسسة) ثم العملاء؛ لكل اسم زر خطوته التالية
 List<String> _segsFor(String role) => switch (role) {
-      'owner' || 'ops' => const ['people', 'supervisors', 'shops', 'workers', 'ests', 'customers'],
+      'owner' || 'ops' => const ['people', 'customers', 'supervisors', 'shops', 'workers', 'ests'],
       _ => const ['shops', 'workers', 'ests', 'customers'],
     };
 
@@ -80,6 +80,7 @@ class _PeopleTabState extends State<_PeopleTab> {
   @override
   void initState() {
     super.initState();
+    _showPicked();
     _restore();
   }
 
@@ -88,11 +89,20 @@ class _PeopleTabState extends State<_PeopleTab> {
     if (widget.initial != 'workers') return;
     try {
       final v = (await SharedPreferences.getInstance()).getString('people_seg');
-      if (v != null && v != _s && widget.segs.contains(v) && mounted) setState(() => _s = v);
+      if (v != null && v != _s && widget.segs.contains(v) && mounted) { setState(() => _s = v); _showPicked(); }
     } catch (_) {}
   }
 
+  final _segKeys = <String, GlobalKey>{};
+
+  /// القسم المختار ينزلق إلى منتصف الشريط فلا يبقى خارج الشاشة
+  void _showPicked() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _segKeys[_s]?.currentContext;
+        if (c != null && c.mounted) Scrollable.ensureVisible(c, alignment: .5, duration: const Duration(milliseconds: 200));
+      });
+
   void _pick(String k) {
+    _showPicked();
     setState(() => _s = k);
     SharedPreferences.getInstance().then((p) => p.setString('people_seg', k)).catchError((_) => false);
   }
@@ -101,14 +111,14 @@ class _PeopleTabState extends State<_PeopleTab> {
   Widget build(BuildContext context) {
     final owner = widget.segs.contains('supervisors');
     return Column(children: [
-      Padding(
+      SingleChildScrollView(
         key: const Key('people_seg'),
+        scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-        // كل الأقسام ظاهرة دائماً: كان «العملاء» خارج الشاشة فلا يُرى
-        child: SizedBox(width: double.infinity, child: Wrap(runSpacing: 4, children: [
+        child: Row(children: [
           for (final k in widget.segs)
-            Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('seg_$k'), showCheckmark: false, label: Text(_segLabel[k]!), selected: _s == k, onSelected: (_) => _pick(k))),
-        ])),
+            Padding(key: _segKeys.putIfAbsent(k, GlobalKey.new), padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('seg_$k'), showCheckmark: false, label: Text(_segLabel[k]!), selected: _s == k, onSelected: (_) => _pick(k))),
+        ]),
       ),
       Expanded(
           child: switch (_s) {
