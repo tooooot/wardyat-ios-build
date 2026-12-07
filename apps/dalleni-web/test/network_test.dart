@@ -365,8 +365,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('فريقي'));
     await t.pumpAndSettle();
-    expect(find.text('اردو'), findsWidgets);                                  // لغة رسالته المقترحة من رقمه
     await openMore(t, 'w9');
+    expect(find.text('اردو'), findsWidgets);                                  // لغة رسالته المقترحة من رقمه
     await t.tap(find.byKey(const Key('lang_w9')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('msglang_en')));
