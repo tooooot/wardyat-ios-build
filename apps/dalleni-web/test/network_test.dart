@@ -395,6 +395,7 @@ void main() {
     await t.tap(find.byKey(const Key('next_x1')));
     await t.pumpAndSettle();
     expect(launched.last, startsWith('https://wa.me/966555000444'));
+    await yesSent(t);
     await openMore(t, 'x1');
     await t.tap(find.byKey(const Key('vid_x1')));
     await t.pumpAndSettle();
@@ -566,6 +567,7 @@ void main() {
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/admin/invites').single.$3, {'type': 'supervisor', 'district': 'd1', 'items': [{'name': 'خالد', 'phone': '0555333111'}]});
     expect(launched.single, startsWith('https://wa.me/966555333111'));
+    await yesSent(t);
     // بعد الإرسال: يعود إلى «الأشخاص» ويُخبره أن بطاقته هناك (لا شاشة متابعة منفصلة)
     expect(find.byType(AddSupervisorScreen), findsNothing);          // عاد إلى «الأشخاص»
     expect(find.textContaining('أُرسلت الدعوة إلى خالد'), findsOneWidget);

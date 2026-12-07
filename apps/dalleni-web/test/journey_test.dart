@@ -30,6 +30,7 @@ void main() {
     server.json('GET', '/api/admin/journey', jr(sent: 3, done: true));
     await t.tap(find.byKey(const Key('jr_add')));
     await settle(t, 6);
+    await yesSent(t);
     expect(find.byKey(const Key('jr_exit')), findsOneWidget);
     await t.tap(find.byKey(const Key('jr_exit')));
     await settle(t, 4);
