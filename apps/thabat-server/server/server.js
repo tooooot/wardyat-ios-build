@@ -155,6 +155,8 @@ function kidState(kid) {
   // ربط: الآية المحفوظة قبل آية اليوم مباشرة في الترتيب، لتسميعهما معاً بعد الحفظ
   const todayNewKey = (() => { const l = kid.log.filter(s => s.kind === 'new' && s.date === t && s.status !== 'rejected').pop(); return l ? l.key : null; })();
   const prevUnit = (() => { if (!todayNewKey) return null; const idx = qArr.findIndex(x => x.key === todayNewKey); return idx > 0 ? unitOf(qArr[idx - 1].key) : null; })();
+  // الآية المحفوظة التي تسبق أول مقطع اليوم، والتي تسبق الآية التالية: للتسميع والربط
+  const beforeOf = k => { const i = qArr.findIndex(x => x.key === k); return i > 0 && mem.has(qArr[i - 1].key) ? unitOf(qArr[i - 1].key) : null; };
   const streakFrom = (floor) => {
     let d = newDays.has(t) ? t : addDays(t, -1), c = 0;
     while (newDays.has(d) && (!floor || d > floor)) { c++; d = addDays(d, -1); }
@@ -174,7 +176,7 @@ function kidState(kid) {
     todayUnit: (() => { const l = kid.log.filter(x => x.kind === 'new' && x.date === t && x.status !== 'rejected').pop(); return l ? unitOf(l.key) : null; })(),
     avgNewSecs: (() => { const a = kid.log.filter(x => x.kind === 'new' && x.secs > 0).slice(-7).map(x => x.secs); return a.length ? Math.round(a.reduce((u, v) => u + v, 0) / a.length) : null; })(),
     avgReviewSecs: (() => { const a = kid.log.filter(x => x.kind === 'review' && x.secs > 0).slice(-7).map(x => x.secs); return a.length ? Math.round(a.reduce((u, v) => u + v, 0) / a.length) : null; })(),
-    reviews, threshold: thresholdFor(kid.age), repeats: repeatsFor(kid.age), prevUnit,
+    reviews, threshold: thresholdFor(kid.age), repeats: repeatsFor(kid.age), prevUnit, before: beforeOf(dp.keys[0]), beforeNext: next ? beforeOf(next.key) : null,
     current: next ? label(next.key) : null,
   };
 }

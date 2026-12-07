@@ -19,12 +19,12 @@ img{width:84px;height:84px;border-radius:20px}h1{margin:12px 0 4px;font-size:1.5
 <a class="b" id="o" href="#" style="display:none">افتح في التطبيق</a>
 <a class="b g" id="a" href="https://play.google.com/store/apps/details?id=net.wardyat.thabat">حمّل من Google Play</a>
 <a class="b" id="i" href="https://testflight.apple.com/join/uWbDsASY">حمّل على الآيفون (TestFlight)</a>
-<div class="step"><b>بعد التثبيت:</b> ارجع إلى الرسالة التي وصلتك واضغط رابط الدعوة نفسه مرة ثانية، فيفتح التطبيق ويربط حسابك تلقائياً.</div>
+<div class="step"><b>بعد التثبيت:</b> افتح تطبيق ثبات فيسألك «هل أنت…؟»، اضغط نعم. وإن لم يسألك فاضغط رابط الدعوة في الرسالة مرة ثانية.</div>
 <p class="s" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) 30 دقيقة فقط، ثم تُمحى.</p>
 </div>
 <script>
 (function(){
-  var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);
+  var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/.test(ua);
   if(ios)document.getElementById('a').style.display='none';
   if(and){document.getElementById('i').style.display='none';}
   var m=location.pathname.match(/^\/[ir]\/([\w-]+)$/);

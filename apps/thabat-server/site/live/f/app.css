@@ -48,7 +48,7 @@ label{font-size:.9rem;color:var(--mute)}
 .quran .w.hid{line-height:1.25;padding:.1em .45em;min-width:1.6em}
 
 /* شريط التحكّم الثابت + النص الكبير */
-.dock{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 14px #0002;padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 14px #0002;padding:8px 16px calc(8px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
 .dock-in{max-width:560px;margin:0 auto}
 .dock .btn{margin:6px 0;padding:12px 14px}
 .dock .status{font-size:1.1rem;margin:2px 0}
@@ -176,7 +176,7 @@ body.simple .chips,body.simple .week,body.simple .fxrow{display:none}
 /* التلاوة: صفحة كاملة بلا تمرير (ارتفاع السطر أدق ليتسع المصحف كله في الشاشة) */
 .mpage.fit{--lh:1.72;margin:0 auto}
 .mpage.fit .mline,.mpage.fit .mban,.mpage.fit .mbis{height:calc(var(--fs)*var(--lh))}
-.tl{position:fixed;inset:0;display:flex;flex-direction:column;background:#efe6cc;z-index:5;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.tl{position:fixed;inset:0;display:flex;flex-direction:column;background:#efe6cc;z-index:5;padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px));padding-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))}
 .tl-top,.tl-bot{display:flex;align-items:center;gap:8px;padding:6px 10px;flex:none}
 .tl-top select{flex:1;min-width:0;font:600 15px system-ui;padding:6px 8px;border-radius:10px;border:1px solid #c9a447;background:#fcf7e6;color:#1c1a14}
 .tl-top .nb,.tl-top .xb{flex:none;min-width:38px;height:38px;border-radius:10px;border:1px solid #c9a447;background:#fcf7e6;color:#3b2a06;font:700 18px system-ui}
@@ -191,3 +191,6 @@ body.simple .chips,body.simple .week,body.simple .fxrow{display:none}
 .mw.cur2{background:#c8962e40;border-radius:6px}
 
 .tl-bot .btn{padding:12px 10px;font-size:16px;white-space:nowrap}
+
+/* زرّا الإغلاق والإيقاف تحت شريط الحالة */
+.zoombox.slim .backbtn,.zoombox.slim .ibtn{top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 6px)}

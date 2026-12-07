@@ -8,11 +8,11 @@
   } catch (_) {}
   if (!native) { window.nativeBrowser = u => { location.href = u; }; return; }
   const P = C.Plugins || {};
-  const open = raw => {
+  const open = (raw, launch) => {
     try {
-      let seen = ''; try { seen = localStorage.getItem('ayah_lu') || ''; } catch (_) {}
-      if (seen === raw) return;   // رابط الإطلاق يبقى متاحاً طوال عمر التطبيق: لا نعالجه مرتين وإلا دخلنا حلقة لا تنتهي
-      try { localStorage.setItem('ayah_lu', raw); } catch (_) {}
+      let seen = ''; try { seen = sessionStorage.getItem('ayah_lu') || ''; } catch (_) {}
+      if (launch && seen === raw) return;   // رابط الإطلاق يبقى متاحاً طوال عمر التطبيق: لا نعالجه مرتين وإلا دخلنا حلقة لا تنتهي
+      try { sessionStorage.setItem('ayah_lu', raw); } catch (_) {}
       const u = new URL(raw);
       if (u.protocol === 'thabat:' && (u.hostname === 'i' || u.hostname === 'r') && /^\/[\w-]+$/.test(u.pathname)) { location.href = '/' + u.hostname + u.pathname; return; }   // «افتح في التطبيق» من صفحة الدعوة (ولو فُتح الرابط داخل متصفح واتساب)
       if (u.protocol === 'thabat:') { location.href = '/auth/done?t=' + encodeURIComponent(u.searchParams.get('t') || ''); return; }
@@ -20,8 +20,8 @@
     } catch (_) {}
   };
   if (P.App) {
-    P.App.addListener('appUrlOpen', e => open(e.url));
-    P.App.getLaunchUrl && P.App.getLaunchUrl().then(r => { if (r && r.url) open(r.url); }).catch(() => {});
+    P.App.addListener('appUrlOpen', e => open(e.url));   // ضغطة من المستخدم: تُعالج دائماً ولو تكرر الرابط
+    P.App.getLaunchUrl && P.App.getLaunchUrl().then(r => { if (r && r.url) open(r.url, true); }).catch(() => {});
   }
   window.nativeBrowser = u => { const full = new URL(u, window.BUNDLED ? window.bundleOrigin('ayah') : location.origin).href; if (P.Browser) P.Browser.open({ url: full }); else location.href = full; };
   window.closeNativeBrowser = () => { try { P.Browser && P.Browser.close(); } catch (_) {} };
@@ -118,8 +118,17 @@
     const perm = await LN.requestPermissions(); if (perm.display !== 'granted') return false;
     await LN.cancel({ notifications: [{ id: 1 }] });
     const [h, m] = hhmm.split(':').map(Number);
-    await LN.schedule({ notifications: [{ id: 1, title: 'ثبات', body: 'حان وقت عاداتك اليوم 🌙', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }] });
-    try { localStorage.setItem('ayah_rem', hhmm); } catch (_) {}
+    try { await LN.createChannel({ id: 'daily_quiet', name: 'التذكير اليومي (صامت)', importance: 2, vibration: true, visibility: 1 }); } catch (_) {}   // iOS بلا قنوات، وإشعاره صامت ما لم يُحدَّد صوت
+    await LN.schedule({ notifications: [{ id: 1, channelId: 'daily_quiet', title: 'ثبات', body: 'حان وقت عاداتك اليوم 🌙', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }] });
+    try { localStorage.setItem('ayah_rem', hhmm); localStorage.setItem('ayah_rem_quiet', '1'); } catch (_) {}
     return true;
   };
+  // تذكير ضُبط قبل أن يصير صامتاً: يُعاد جدولته مرة واحدة، وفقط إن كان ما زال مجدولاً
+  (async () => {
+    try {
+      const LN = P.LocalNotifications, t = localStorage.getItem('ayah_rem');
+      if (!LN || !t || localStorage.getItem('ayah_rem_quiet')) return;
+      if (((await LN.getPending()).notifications || []).some(n => n.id === 1)) await window.setDailyReminder(t);
+    } catch (_) {}
+  })();
 })();
