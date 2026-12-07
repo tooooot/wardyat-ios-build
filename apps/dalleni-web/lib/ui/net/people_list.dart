@@ -60,7 +60,7 @@ class _RolePeopleState extends State<RolePeople> {
   /// ملخّص بالكلمات بدل الألوان: كم ينتظر اعتمادك، وكم أُرسل له ولم يكمل، وكم جاهز
   Widget _summary(List<Map<String, dynamic>> items) {
     int n(bool Function(String) f) => items.where((x) => f('${x['state']}')).length;
-    final wait = n((s) => s == 'signup'), sent = n((s) => const {'new', 'sent', 'opened', 'setup'}.contains(s)), ready = n((s) => s == 'linked' || s == 'tasked');
+    final wait = n((s) => s == 'signup'), sent = n((s) => const {'new', 'sent', 'opened', 'setup'}.contains(s)), ready = n((s) => s == 'linked' || s == 'tasked'), panel = n((s) => s == 'panel');
     Widget chip(String key, int c, String t, Color col) => Container(
           key: Key(key),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -72,6 +72,7 @@ class _RolePeopleState extends State<RolePeople> {
       child: Wrap(spacing: 8, runSpacing: 6, children: [
         if (wait > 0) chip('sum_wait', wait, 'ينتظر اعتمادك', const Color(0xFF12805C)),
         if (sent > 0) chip('sum_sent', sent, 'أُرسل له ولم يكمل', const Color(0xFFE67700)),
+        if (panel > 0) chip('sum_panel', panel, 'لوحة جاهزة ولم يدخل', const Color(0xFF6D4C41)),
         if (ready > 0) chip('sum_ready', ready, 'جاهزون', const Color(0xFF1565C0)),
       ]),
     );

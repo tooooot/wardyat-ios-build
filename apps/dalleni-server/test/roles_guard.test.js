@@ -53,3 +53,12 @@ test('فني سجّل بنفسه وينتظر التوثيق يظهر في تب�
   const r = await call('GET', '/api/admin/people/worker', null, ADM); const it = r.j.items.find((x) => x.id === 'wjx1');
   assert.ok(it, 'طلب الانضمام غير ظاهر'); assert.strictEqual(it.state, 'signup'); assert.strictEqual(it.origin, 'signup'); assert.strictEqual(it.workerId, 'wjx1');
 });
+
+test('محل بلوحة نشطة لم يدخلها صاحبه يظهر «panel» لا «مرتبط»، والمعتمد حديثاً قبل القديم', async () => {
+  const d = store.data();
+  d.partners.pnx1 = { id: 'pnx1', name: 'QA لوحة', phone: '966500000555', type: 'shop', status: 'active', token: 'tk1', code: 'ZZZ111', createdAt: Date.now() };
+  d.partners.pnx2 = { id: 'pnx2', name: 'QA دخل', phone: '966500000556', type: 'shop', status: 'active', token: 'tk2', code: 'ZZZ112', userId: 'u_in', createdAt: Date.now() - 1000 };
+  const r = await call('GET', '/api/admin/people/shop', null, ADM);
+  const a = r.j.items.find((x) => x.id === 'pnx1'), b = r.j.items.find((x) => x.id === 'pnx2');
+  assert.strictEqual(a.state, 'panel'); assert.strictEqual(b.state, 'linked');
+});

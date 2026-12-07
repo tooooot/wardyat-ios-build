@@ -8,7 +8,7 @@ const d = () => store.data();
 const ROLES = { supervisor: 'مشرف', shop: 'محل', worker: 'فني', est: 'مؤسسة' };
 const GUIDE = { supervisor: 'guide-sup', shop: 'guide-shop', worker: 'guide-tech', est: 'guide-est' };
 const INTRO_TASKS = { supervisor: 'مهامك مشرفاً', shop: 'مهام المحل', worker: 'مهامك فنياً', est: 'مهام المؤسسة' };
-const ORDER = { signup: -1, linked: 0, new: 1, opened: 2, setup: 3, sent: 4, tasked: 5 };
+const ORDER = { signup: -1, linked: 0, panel: 0.5, new: 1, opened: 2, setup: 3, sent: 4, tasked: 5 };
 
 const tasksText = (role, name, lang) => {
   const M = require('./msgs'); const l = M.LANGS.includes(lang) ? lang : 'ar';
@@ -27,7 +27,7 @@ function members(role, scope, partnerId, estId) {
   if (role === 'supervisor') return scope ? [] : Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name, phone: s.phone }));
   const mine = (p) => !scope || ((d().shops || {})[p.shopId] || {}).supervisorId === scope;
   const partners = Object.values(d().partners || {}).filter((p) => !p.test && mine(p));
-  if (role === 'shop') return partners.filter((p) => p.status === 'active').map((p) => ({ id: p.id, name: p.name, phone: p.phone, shopId: p.shopId, at: p.createdAt || p.approvedAt }));
+  if (role === 'shop') return partners.filter((p) => p.status === 'active').map((p) => ({ id: p.id, name: p.name, phone: p.phone, shopId: p.shopId, entered: !!p.userId, at: p.createdAt || p.approvedAt }));
   const ids = new Set(partners.map((p) => p.id));
   const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt && (estId ? w.estId === estId : partnerId ? w.partnerId === partnerId : (!scope || ids.has(w.partnerId))));
   if (role === 'worker') return workers.filter((w) => w.claimed).map((w) => ({ id: w.id, name: w.name, phone: w.phone, at: w.createdAt }));
@@ -51,7 +51,7 @@ function list(role, by, opts = {}) {
   }
   for (const m of members(role, scope, opts.partnerId, opts.estId)) {
     const k = m.phone || m.id; const old = rows.get(k);
-    const sh0 = m.shopId && (d().shops || {})[m.shopId]; rows.set(k, { ...(old ? { origin: 'invite', createdAt: old.createdAt, sentAt: old.sentAt, openedAt: old.openedAt, boundAt: old.boundAt, doneAt: old.doneAt, by: old.by } : sh0 && sh0.source === 'signup' ? { origin: 'signup', createdAt: sh0.createdAt, approvedAt: m.at } : { origin: 'direct', createdAt: m.at }), id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: 'linked', inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
+    const sh0 = m.shopId && (d().shops || {})[m.shopId]; rows.set(k, { ...(old ? { origin: 'invite', createdAt: old.createdAt, sentAt: old.sentAt, openedAt: old.openedAt, boundAt: old.boundAt, doneAt: old.doneAt, by: old.by } : sh0 && sh0.source === 'signup' ? { origin: 'signup', createdAt: sh0.createdAt, approvedAt: m.at } : { origin: 'direct', createdAt: m.at }), id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: !old && role === 'shop' && m.entered === false ? 'panel' : 'linked', inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
   }
   // محلات سجّلت بنفسها وتنتظر اعتماد المالك: لا دعوة ولا شريك بعد، فكانت لا تظهر في «محل» (ملاحظة المالك 2026-12-06)
   if (role === 'shop' && !scope) for (const sh of Object.values(d().shops || {})) {
@@ -91,7 +91,7 @@ function list(role, by, opts = {}) {
     if (r.noShop) info.push(['تنبيه', 'لا يوجد محل يقبله بعد، فلن يُوثَّق قبل ذلك']);
     r.info = info;
   }
-  items.sort((a, b) => ORDER[a.state] - ORDER[b.state]);
+  items.sort((a, b) => (ORDER[a.state] - ORDER[b.state]) || ((b.approvedAt || b.createdAt || 0) - (a.approvedAt || a.createdAt || 0)));
   // كل ما تحتاجه البطاقة في الرد نفسه: مرحلة الدعوة وموعد المتابعة والمرشحون، وللمشرف المرتبط محلاته ومستحقاته
   const fl = {}; for (const f of network.followList(by).items) fl[f.id] = f;
   const sups = role === 'supervisor' && !scope ? Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ id: h.slice(0, 10), name: s.name })) : [];

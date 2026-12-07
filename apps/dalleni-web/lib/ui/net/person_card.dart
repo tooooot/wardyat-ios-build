@@ -9,7 +9,7 @@ import '../widgets.dart';
 import 'common.dart';
 import 'tree_screen.dart';
 
-const _stateAr = {'signup': 'سجّل بنفسه · ينتظر اعتمادك', 'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'tasked': 'مرتبط · وصلته المهام'};
+const _stateAr = {'signup': 'سجّل بنفسه · ينتظر اعتمادك', 'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'panel': 'لوحته جاهزة · لم يدخلها صاحبها ولم يُرسل له شيء', 'tasked': 'مرتبط · وصلته المهام'};
 const _stageColor = {'sent': Color(0xFFE67700), 'opened': Color(0xFFB8860B), 'setup': Color(0xFF1565C0)};
 const _red = Color(0xFFC62828);
 
@@ -19,8 +19,8 @@ class JourneyBar extends StatelessWidget {
   const JourneyBar(this.stage, {super.key, this.state = ''});
   final String stage, state;
   static int at(String stage, String state) {
-    const byState = {'signup': 4, 'new': 1, 'sent': 2, 'opened': 3, 'setup': 3, 'linked': 5, 'tasked': 6};
-    if (stage.isNotEmpty && !{'linked', 'tasked', 'signup'}.contains(state)) return const {'sent': 2, 'opened': 3, 'setup': 3}[stage] ?? byState[state] ?? 1;
+    const byState = {'signup': 4, 'new': 1, 'sent': 2, 'opened': 3, 'setup': 3, 'linked': 5, 'tasked': 6, 'panel': 1};
+    if (stage.isNotEmpty && !{'linked', 'tasked', 'signup', 'panel'}.contains(state)) return const {'sent': 2, 'opened': 3, 'setup': 3}[stage] ?? byState[state] ?? 1;
     return byState[state] ?? const {'sent': 2, 'opened': 3, 'setup': 3}[stage] ?? 1;
   }
 
@@ -406,6 +406,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
   Widget _nextButton() {
     final key = Key('next_${i['id']}');
     if (i['state'] == 'signup') return FilledButton(key: Key('approve_${i['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(104, 44), backgroundColor: const Color(0xFF12805C)), onPressed: _approveSignup, child: Text(widget.role == 'worker' ? 'وثّق الفني' : 'اعتمد المحل'));
+    if (i['state'] == 'panel') return const Text('لا إرسال قبل الإنتاج', style: TextStyle(color: muted));
     if (i['wa'] == null) return const Text('لا جوال', style: TextStyle(color: muted));
     const size = Size(104, 44);
     return switch (i['state']) {
