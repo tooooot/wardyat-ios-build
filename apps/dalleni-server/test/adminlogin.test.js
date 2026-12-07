@@ -147,7 +147,7 @@ test('الفريق: مشرف المنطقة، نطاق الأحياء، العم
   assert.equal((await j('POST', `/api/admin/staff/${sara.id}/districts`, { districts: [rawb.id] }, OK)).s, 200);
   assert.deepEqual((await j('GET', '/api/admin/requests', null, SB)).j.items.map((x) => x.id), ['rq2']);
   // المالك يرى كل العملاء مجمّعين حسب الحي، ويصفّي بحيّ
-  const all = (await j('GET', '/api/admin/customers', null, OK)).j; assert.equal(all.total, 2); assert.deepEqual(all.districts.map((x) => x.name).sort(), ['الحمراء', 'الروضة']);
+  const all = (await j('GET', '/api/admin/customers', null, OK)).j; const asked = all.items.filter((x) => x.requests); assert.equal(asked.length, 2); assert.ok(all.items.filter((x) => !x.requests).every((x) => x.district === 'لم يطلب بعد')); assert.deepEqual(all.districts.filter((x) => x.id).map((x) => x.name).sort(), ['الحمراء', 'الروضة']);   // من سجّل ولم يطلب يظهر أيضاً
   assert.equal((await j('GET', `/api/admin/customers?district=${rawa.id}`, null, OK)).j.items.length, 1);
   // مشرف بحيّين: عملاؤهما وفنيوهما نعم، والمحادثات والمالية لا
   const KB = { authorization: `Bearer ${await appLogin('khalid@company.com')}` };

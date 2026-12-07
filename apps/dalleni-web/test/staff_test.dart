@@ -581,7 +581,7 @@ void main() {
     server.json('POST', '/api/admin/workers/w9/sponsor', {'ok': true});
     await goPeople(t, 'workers');
     await settle(t, 3);
-    expect(find.textContaining('ولا محل يقبله بعد'), findsOneWidget);
+    expect(find.textContaining('ولا محل له'), findsOneWidget);
     await t.tap(find.byKey(const Key('link_shop_w9')));
     await settle(t, 4);
     expect(find.text('الأقرب'), findsOneWidget);     // التطبيق يقترح الأقرب أولاً
