@@ -4,6 +4,9 @@ name: Web → واجهة معلم (Flutter)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,9 +23,10 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build web --release --no-wasm-dry-run
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dalleni-web
-          path: apps/dalleni-web/build/web
-          retention-days: 1
-          if-no-files-found: error
+      # حصة ملفات Actions تمتلئ فيفشل الرفع: نسلّم الناتج مرفقاً بإصدار مسودة (لا يراه إلا صاحب المستودع)
+      - run: |
+          tar czf /tmp/dalleni-web.tgz -C build/web .
+          gh release view dalleni-web-build >/dev/null 2>&1 || gh release create dalleni-web-build --draft --title dalleni-web-build --notes "ناتج بناء الواجهة"
+          gh release upload dalleni-web-build /tmp/dalleni-web.tgz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
