@@ -92,7 +92,7 @@ test('الموظف: ينال إشعار الإنذار الجديد وهو مغ�
   sent.length = 0;
   const ct = await login('0501300002'); await call('POST', '/api/requests', { craft: 'ac', ...J, phone: '0501300002' }, ct);   // يدخل طابور واتساب اليدوي
   rtSweep(); await flush();
-  const n = sent.find((x) => x.token === 'S'.repeat(40)); assert.ok(n, 'إشعار الموظف'); assert.equal(n.data.type, 'alerts');
+  const n = sent.find((x) => x.token === 'S'.repeat(40) && x.data.type === 'alerts'); assert.ok(n, 'إشعار الموظف'); assert.equal(n.data.type, 'alerts');
 });
 
 test('فشل FCM لا يُسقط الطلب: الخطأ يُسجَّل والعملية تنجح', async () => {
