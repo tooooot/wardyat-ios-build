@@ -19,7 +19,8 @@ class RolePeople extends StatefulWidget {
 
 class _RolePeopleState extends State<RolePeople> {
   Map<String, dynamic>? data;
-  String get path => '/api/admin/people/${widget.role}';
+  bool showHidden = false;
+  String get path => '/api/admin/people/${widget.role}${showHidden ? '?hidden=1' : ''}';
 
   @override
   void initState() {
@@ -91,8 +92,11 @@ class _RolePeopleState extends State<RolePeople> {
       onRefresh: load,
       child: ListView(key: Key('role_${widget.role}'), padding: const EdgeInsets.all(14), children: [
         if (tools.isNotEmpty) Wrap(spacing: 8, runSpacing: 6, children: tools),
-        if (items.isNotEmpty) _summary(items),
-        if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا أحد بعد'))),
+        if (items.isNotEmpty && !showHidden) _summary(items),
+        if (showHidden) const Padding(padding: EdgeInsets.only(top: 8), child: Text('المخفيون: لكل واحد سببه، وتعيده من بطاقته.', style: TextStyle(fontWeight: FontWeight.w800))),
+        if (((d['hiddenCount'] as num?) ?? 0) > 0 || showHidden)
+          Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(key: const Key('toggle_hidden'), onPressed: () { setState(() { showHidden = !showHidden; data = null; }); load(); }, icon: Icon(showHidden ? Icons.arrow_back : Icons.visibility_off_outlined, size: 18), label: Text(showHidden ? 'ارجع للقائمة' : 'المخفيون ${d['hiddenCount']}'))),
+        if (items.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(showHidden ? 'لا مخفيّ' : 'لا أحد بعد'))),
         for (final i in items)
           PersonActionCard(key: ValueKey('${i['id']}:${i['state']}:${i['stage']}'), role: widget.role, i: i, reasons: (d['reasons'] as List? ?? const []).cast<String>(), owner: widget.owner, onChanged: load),
       ]),

@@ -82,6 +82,9 @@ class PersonApi {
 /// فيديو شرح مهام كل دور (يُرسل ملفاً لمن فقده)
 const _guideAsset = {'supervisor': 'v/guide-sup.mp4', 'shop': 'v/guide-shop.mp4', 'worker': 'v/guide-tech.mp4', 'est': 'v/guide-est.mp4'};
 
+const _hideReasons = ['يرفض العمل معنا', 'لم يرد', 'غير مناسب', 'مكرّر'];
+const _resendReasons = ['لم تصل فعلاً (كانت تجربة للزر)', 'لم يرد', 'طلب إعادتها', 'تغيّر الرابط'];
+
 class PersonActionCard extends StatefulWidget {
   const PersonActionCard({super.key, required this.role, required this.i, required this.reasons, required this.owner, required this.onChanged, this.api});
   final String role;
@@ -441,6 +444,50 @@ class _PersonActionCardState extends State<PersonActionCard> {
     if (mounted) await _after();
   }
 
+  /// قرارك في شخص: أعد دعوته بسبب مكتوب، أو أخفِه بسبب، أو أعده للقائمة. الأسباب تُسجَّل في سجله
+  Future<void> _decide() async {
+    final hidden = i['hidden'] == true;
+    final data = _hideReasons;
+    final resend = _resendReasons;
+    final canResend = i['wa'] != null && !hidden;
+    final pick = await showModalBottomSheet<(String, String)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+          child: ListView(key: Key('decide_sheet_${i['id']}'), shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
+            Text('ماذا تفعل مع $_name؟', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            if (hidden) ...[
+              const SizedBox(height: 6),
+              Text('مخفيّ: ${i['hiddenReason'] ?? ''}', style: const TextStyle(color: muted)),
+              const SizedBox(height: 10),
+              FilledButton(key: Key('restore_${i['id']}'), onPressed: () => Navigator.pop(ctx, ('restore', '')), child: const Text('أعده للقائمة')),
+            ] else ...[
+              if (canResend) ...[
+                const SizedBox(height: 12),
+                const Text('أعد إرسال الدعوة، والسبب؟', style: TextStyle(fontWeight: FontWeight.w800)),
+                for (final r in resend) ListTile(key: Key('resend_why_${resend.indexOf(r)}'), dense: true, leading: const Icon(Icons.refresh, color: _wa), title: Text(r), onTap: () => Navigator.pop(ctx, ('resend', r))),
+              ],
+              const SizedBox(height: 12),
+              const Text('أخفِه من القائمة، والسبب؟', style: TextStyle(fontWeight: FontWeight.w800)),
+              for (final r in data) ListTile(key: Key('hide_why_${data.indexOf(r)}'), dense: true, leading: const Icon(Icons.visibility_off_outlined, color: _red), title: Text(r), onTap: () => Navigator.pop(ctx, ('hide', r))),
+              const Padding(padding: EdgeInsets.only(top: 6), child: Text('المخفيّ يبقى سجلّه ويمكن إعادته من «المخفيون».', style: TextStyle(color: muted, fontSize: 12.5))),
+            ],
+          ]),
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    final j = await call(context, () => Api.post('/api/admin/people/${widget.role}/${i['id']}/decide', {'kind': pick.$1, 'reason': pick.$2}));
+    if (j == null || !mounted) return;
+    if (pick.$1 == 'resend') {
+      await sendInvite(context, '${i['wa']}');
+      if (mounted && await confirmDidSend(context, '${i['name']}') && mounted && i['inviteId'] != null) await call(context, () => Api.post(api.sent('${i['inviteId']}'), {}));
+    }
+    if (mounted) await _after();
+  }
+
   Future<void> _suspend() async {
     if (!await confirmSheet(context, 'إيقاف ${i['name']}؟ لا يستقبل طلبات حتى توثّقه من جديد.', yes: 'أوقفه')) return;
     await call(context, () => Api.post('/api/admin/workers/${i['workerId']}/suspend', {}));
@@ -456,7 +503,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
         if (w && i['noShop'] == true) return (say: 'سجّل بنفسه ولا محل يقبله بعد. اربطه بمحل ثم وثّقه.', label: 'اربطه بمحل', color: _amber, run: _linkShop, key: Key('link_shop_${i['id']}'));
         return (say: w ? 'سجّل بنفسه. توثيقك له يفتح له الطلبات.' : 'سجّل المحل بنفسه. اعتمادك ينشئ له لوحة.', label: w ? 'وثّق الفني' : 'اعتمد المحل', color: _green, run: _approveSignup, key: Key('approve_${i['id']}'));
       case 'panel':
-        return (say: 'لوحته جاهزة ولم يدخلها صاحبها. لا إرسال قبل الإنتاج.', label: null, color: Colors.blueGrey, run: null, key: null);
+        return (say: 'لوحته جاهزة ولم يدخلها صاحبها. قرّر: أعد دعوته أو أخفِه بسبب.', label: 'ماذا تفعل معه؟', color: Colors.blueGrey, run: _decide, key: Key('decide_${i['id']}'));
       case 'tasked':
         return (say: 'اكتملت رحلته. وصلته مهام دوره.', label: no ? null : 'تم ✓', color: Colors.blueGrey, run: no ? null : _next, key: Key('next_${i['id']}'));
       case 'linked':
@@ -512,6 +559,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
       if (owner && linked) ('بدّل دوره', OutlinedButton.icon(key: Key('cv_${i['id']}'), onPressed: busy ? null : _convert, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('بدّل دوره'))),
       if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] == true) ('إيقاف', OutlinedButton(key: Key('suspend_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: _suspend, child: const Text('إيقاف'))),
       if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] != true && i['state'] == 'signup' && i['noShop'] != true) ('اربطه بمحل آخر', OutlinedButton(key: Key('relink_${i['id']}'), onPressed: _linkShop, child: const Text('اربطه بمحل آخر'))),
+      if (owner && widget.api == null && '${i['state']}' != 'signup') (i['hidden'] == true ? 'أعده' : 'أخفِه', OutlinedButton.icon(key: Key('hide_${i['id']}'), onPressed: _decide, icon: Icon(i['hidden'] == true ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18), label: Text(i['hidden'] == true ? 'أعده للقائمة' : 'أخفِه أو أعد دعوته بسبب'))),
       if (owner && widget.api == null && '${i['state']}' == 'sent' && i['inviteId'] != null) ('لم أرسلها', OutlinedButton.icon(key: Key('unsent_${i['id']}'), onPressed: _unsent, icon: const Icon(Icons.undo, size: 18), label: const Text('لم أرسلها فعلاً'))),
       if (owner && widget.api == null && '${i['state']}' == 'tasked') ('لم أرسل المهام', OutlinedButton.icon(key: Key('untask_${i['id']}'), onPressed: _untask, icon: const Icon(Icons.undo, size: 18), label: const Text('لم أرسل المهام فعلاً'))),
       if ((owner || widget.api != null) && pending) ('حذف الدعوة', OutlinedButton.icon(key: Key('del_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: _deleteInvite, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('احذف الدعوة'))),

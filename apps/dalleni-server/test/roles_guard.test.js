@@ -80,3 +80,15 @@ test('محل له دعوة لم تُربط ولوحته لم يدخلها صاح
   const r = await call('GET', '/api/admin/people/shop', null, ADM);
   const x = r.j.items.find((y) => y.phone === '966500000778'); assert.ok(x); assert.strictEqual(x.state, 'panel');
 });
+
+test('قرار المالك في شخص بلا إجراء: الإخفاء يطلب سبباً ويُسجَّل ويُسترجع، وإعادة الدعوة بسبب', async () => {
+  const get = async (q = '') => (await call('GET', '/api/admin/people/shop' + q, null, ADM)).j;
+  const dec = (kind, reason) => call('POST', '/api/admin/people/shop/pnx1/decide', { kind, reason }, ADM);
+  assert.strictEqual((await dec('hide', '')).s, 400);
+  assert.strictEqual((await dec('hide', 'يرفض العمل معنا')).s, 200);
+  let j = await get(); assert.ok(!j.items.find((x) => x.id === 'pnx1')); assert.ok(j.hiddenCount >= 1);
+  j = await get('?hidden=1'); const h = j.items.find((x) => x.id === 'pnx1'); assert.ok(h && h.hiddenReason === 'يرفض العمل معنا' && h.events.some((e) => /أُخفي/.test(e.text)));
+  assert.strictEqual((await dec('restore')).s, 200);
+  assert.strictEqual((await dec('resend', 'لم تصل فعلاً (كانت تجربة للزر)')).s, 200);
+  j = await get(); const a = j.items.find((x) => x.id === 'pnx1'); assert.ok(a && !a.hidden && /تجربة/.test(a.lastResend) && a.events.some((e) => /أُعيدت الدعوة/.test(e.text)));
+});

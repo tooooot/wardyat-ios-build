@@ -123,6 +123,23 @@ void main() {
     await closeApp(t);
   });
 
+  testWidgets('شخص بلا إجراء: زر «ماذا تفعل معه؟» يخيّر بين إعادة الدعوة والإخفاء، وكلاهما بسبب', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'reasons': [], 'hiddenCount': 1, 'items': [{'id': 'pn1', 'name': 'محل اللوحة', 'phone': '966555000009', 'state': 'panel', 'origin': 'direct', 'wa': 'https://wa.me/966555000009', 'events': []}]});
+    server.json('POST', '/api/admin/people/shop/pn1/decide', {'role': 'shop', 'items': []});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'shop'))));
+    await settle(t, 4);
+    expect(find.byKey(const Key('toggle_hidden')), findsOneWidget);
+    await t.tap(find.byKey(const Key('decide_pn1')));
+    await settle(t, 3);
+    expect(find.byKey(const Key('decide_sheet_pn1')), findsOneWidget);
+    expect(find.textContaining('تجربة للزر'), findsOneWidget);       // من أسباب إعادة الدعوة
+    await t.tap(find.byKey(const Key('hide_why_0')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/admin/people/shop/pn1/decide').single.$3, {'kind': 'hide', 'reason': 'يرفض العمل معنا'});
+    await closeApp(t);
+  });
+
   testWidgets('الإرسال لا يُسجَّل إلا بتأكيد صاحبه، ويمكنه التراجع عن علامة «أُرسلت»', (t) async {
     await setupApp(t, user: me());
     final now = DateTime.now().millisecondsSinceEpoch;

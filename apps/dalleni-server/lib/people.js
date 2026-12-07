@@ -21,6 +21,8 @@ const waOf = (phone, text) => (phone ? `https://wa.me/${phone}?text=${encodeURIC
 const tasked = () => (d().tasked = d().tasked || {});
 const fmtInv = (x) => ({ createdAt: x.createdAt, sentAt: x.sentAt, openedAt: x.openedAt, boundAt: x.boundAt, doneAt: x.doneAt, by: x.by && x.by.name });
 const keyOf = (role, phone, id) => `${role}:${phone || id}`;
+const decisions = () => (d().decisions = d().decisions || {});
+const DKIND = { hide: 'أُخفي', restore: 'أُعيد للقائمة', resend: 'أُعيدت الدعوة' };
 
 // المرتبطون فعلاً من سجلات الدور، ولو لم يأتوا من دعوة
 function members(role, scope, partnerId, estId) {
@@ -59,7 +61,7 @@ function list(role, by, opts = {}) {
     rows.set('signup:' + sh.id, { origin: 'signup', createdAt: sh.createdAt, id: sh.id, shopId: sh.id, name: sh.name, phone: sh.phone || null, state: 'signup', inviteId: null, wa: null });
   }
   const guideAsset = (r, lang) => `v/${require('./msgs').videoFor(GUIDE[role], require('./msgs').LANGS.includes(lang) ? lang : 'ar', require('path').join(__dirname, '..', 'public'))}.mp4`;
-  const items = [...rows.values()].map((r) => {
+  let items = [...rows.values()].map((r) => {
     if (r.state !== 'linked') return r;
     const at = tasked()[keyOf(role, r.phone, r.id)];
     return { ...r, state: at ? 'tasked' : 'linked', tasksAt: at || null, wa: waOf(r.phone, tasksText(role, r.name, langOf(r.phone))), guideVideo: guideAsset(r, langOf(r.phone)) };
@@ -77,6 +79,8 @@ function list(role, by, opts = {}) {
     else if (r.origin === 'invite') { add(r.createdAt, 'أُضيفت الدعوة'); add(r.sentAt, 'أُرسل الرابط'); add(r.openedAt, 'فتح الرابط'); add(r.boundAt, 'دخل بحسابه'); add(r.doneAt, 'اكتمل ربطه'); }
     else add(r.createdAt, 'أُضيف');
     const tk = tasked()[keyOf(role, r.phone, r.id)]; add(tk, 'أُرسلت له المهام');
+    const dc = decisions()[keyOf(role, r.phone, r.id)];
+    if (dc) { for (const e of dc.log || []) add(e.t, `${DKIND[e.kind] || e.kind}${e.reason ? ' — ' + e.reason : ''}${e.by ? ' (' + e.by + ')' : ''}`); r.hidden = !!dc.hidden; r.hiddenReason = dc.reason || null; r.lastResend = ((dc.log || []).filter((e) => e.kind === 'resend').pop() || {}).reason || null; }
     r.events = ev.sort((a, b) => a.t - b.t);
     const info = [];
     if (sh) { if (sh.city) info.push(['المدينة', sh.city]); if ((sh.crafts || []).length) info.push(['الحِرَف', sh.crafts.map((c) => ((cfg.crafts || []).find((x) => x.id === c) || {}).name || c).join('، ')]); if (sh.lat) info.push(['الموقع', `${Number(sh.lat).toFixed(4)}, ${Number(sh.lng).toFixed(4)}`]); }
@@ -85,6 +89,8 @@ function list(role, by, opts = {}) {
     if (r.noShop) info.push(['تنبيه', 'لا يوجد محل يقبله بعد، فلن يُوثَّق قبل ذلك']);
     r.info = info;
   }
+  const hiddenCount = items.filter((x) => x.hidden).length;
+  items = items.filter((x) => !!x.hidden === !!opts.hidden);
   items.sort((a, b) => (ORDER[a.state] - ORDER[b.state]) || ((b.approvedAt || b.createdAt || 0) - (a.approvedAt || a.createdAt || 0)));
   // كل ما تحتاجه البطاقة في الرد نفسه: مرحلة الدعوة وموعد المتابعة والمرشحون، وللمشرف المرتبط محلاته ومستحقاته
   const fl = {}; for (const f of network.followList(by).items) fl[f.id] = f;
@@ -104,7 +110,22 @@ function list(role, by, opts = {}) {
       r.others = sups.filter((x) => x.id !== sid);
     }
   }
-  return { role, roleName: ROLES[role], items, reasons: network.REASONS };
+  return { role, roleName: ROLES[role], items, hiddenCount, showingHidden: !!opts.hidden, reasons: network.REASONS, hideReasons: HIDE_REASONS, resendReasons: RESEND_REASONS };
+}
+
+const HIDE_REASONS = ['يرفض العمل معنا', 'لم يرد', 'غير مناسب', 'مكرّر'];
+const RESEND_REASONS = ['لم تصل فعلاً (كانت تجربة للزر)', 'لم يرد', 'طلب إعادتها', 'تغيّر الرابط'];
+/** قرار المالك في شخص لا إجراء له: أخفِه بسبب، أعده للقائمة، أو أعد دعوته بسبب. كله يُسجَّل في سجله */
+function decide(role, id, by, kind, reason) {
+  if (!['hide', 'restore', 'resend'].includes(kind)) return false;
+  if (kind !== 'restore' && !String(reason || '').trim()) return false;
+  const it = list(role, by, { hidden: kind === 'restore' }).items.find((x) => x.id === id);
+  if (!it) return false;
+  const k = keyOf(role, it.phone, it.id); const dc = decisions()[k] = decisions()[k] || { log: [] };
+  dc.log.push({ t: Date.now(), kind, reason: String(reason || '').trim().slice(0, 120) || null, by: by.name || null });
+  if (kind === 'hide') { dc.hidden = true; dc.reason = String(reason).trim().slice(0, 120); }
+  if (kind === 'restore') { dc.hidden = false; dc.reason = null; }
+  store.save(); return true;
 }
 
 function markTasked(role, id, by, opts = {}) {
@@ -120,4 +141,4 @@ function unTasked(role, id, by, opts = {}) {
   delete tasked()[keyOf(role, it.phone, it.id)]; store.save(); return true;
 }
 
-module.exports = { ROLES, GUIDE, list, markTasked, unTasked, tasksText };
+module.exports = { ROLES, GUIDE, list, decide, markTasked, unTasked, tasksText };
