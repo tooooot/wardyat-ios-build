@@ -75,8 +75,8 @@ test('التراجع عن «أُرسلت»: يصفّر الإرسال ما لم 
 
 test('محل له دعوة لم تُربط ولوحته لم يدخلها صاحبها يبقى «panel» لا «مرتبط»', async () => {
   const d = store.data(); d.partners = d.partners || {}; d.invites = d.invites || {};
-  d.partners.pnx3 = { id: 'pnx3', name: 'QA دعوة قديمة', phone: '966500000777', type: 'shop', status: 'active', token: 'tk3', code: 'ZZZ113', createdAt: Date.now() };
-  d.invites.ivx3 = { id: 'ivx3', token: 't_x3', type: 'shop', name: 'QA دعوة قديمة', phone: '966500000777', by: { type: 'owner', id: 'owner', name: 'إدارة معلم' }, createdAt: Date.now() };
+  d.partners.pnx3 = { id: 'pnx3', name: 'QA دعوة قديمة', phone: '966500000778', type: 'shop', status: 'active', token: 'tk3', code: 'ZZZ113', createdAt: Date.now() };
+  d.invites.ivx3 = { id: 'ivx3', token: 't_x3', type: 'shop', name: 'QA دعوة قديمة', phone: '966500000778', by: { type: 'owner', id: 'owner', name: 'إدارة معلم' }, createdAt: Date.now() };
   const r = await call('GET', '/api/admin/people/shop', null, ADM);
-  const x = r.j.items.find((y) => y.phone === '966500000777'); assert.ok(x); assert.strictEqual(x.state, 'panel');
+  const x = r.j.items.find((y) => y.phone === '966500000778'); assert.ok(x); assert.strictEqual(x.state, 'panel');
 });
