@@ -34,7 +34,7 @@ class JourneyBar extends StatelessWidget {
           child: Column(children: [
             Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: k < cur ? const Color(0xFF2E9E5B) : k == cur ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
             const SizedBox(height: 3),
-            Text(labels[k], style: TextStyle(fontSize: 10.5, fontWeight: k == cur ? FontWeight.w900 : FontWeight.w400)),
+            Text(k == 1 && cur == 1 ? 'لم تُرسل' : labels[k], style: TextStyle(fontSize: 10.5, fontWeight: k == cur ? FontWeight.w900 : FontWeight.w400)),
           ]),
         ),
     ]);
