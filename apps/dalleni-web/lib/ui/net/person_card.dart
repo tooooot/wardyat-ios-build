@@ -101,8 +101,6 @@ class _PersonActionCardState extends State<PersonActionCard> {
 
   Map<String, dynamic> get i => widget.i;
   bool get linked => i['state'] == 'linked' || i['state'] == 'tasked';
-  /// أزرار ثانوية تُطوى تحت «المزيد»: الزر الكبير الواحد هو الخطوة التالية
-  bool get _hasMore => i['phone'] != null || (widget.owner && (linked || (isSup && i['staffId'] != null))) || ((widget.owner || widget.api != null) && !linked && i['inviteId'] != null) || (!linked && i['inviteId'] != null && widget.api?.lang != null);
   bool get isSup => widget.role == 'supervisor';
   PersonApi get api => widget.api ?? PersonApi.admin(widget.role);
 
@@ -403,18 +401,110 @@ class _PersonActionCardState extends State<PersonActionCard> {
     );
   }
 
-  Widget _nextButton() {
-    final key = Key('next_${i['id']}');
-    if (i['state'] == 'signup') return FilledButton(key: Key('approve_${i['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(104, 44), backgroundColor: const Color(0xFF12805C)), onPressed: _approveSignup, child: Text(widget.role == 'worker' ? 'وثّق الفني' : 'اعتمد المحل'));
-    if (i['state'] == 'panel') return const Text('لا إرسال قبل الإنتاج', style: TextStyle(color: muted));
-    if (i['wa'] == null) return const Text('لا جوال', style: TextStyle(color: muted));
-    const size = Size(104, 44);
-    return switch (i['state']) {
-      'tasked' => OutlinedButton(key: key, style: OutlinedButton.styleFrom(minimumSize: size), onPressed: _next, child: const Text('تم ✓')),
-      'linked' => FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: size), onPressed: _next, child: const Text('أرسل المهام')),
-      final s => FilledButton(key: key, style: FilledButton.styleFrom(minimumSize: size, backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white), onPressed: _next, child: Text(s == 'new' ? 'أرسل الدعوة' : 'أعد إرسال الرابط')),
-    };
+  static const _green = Color(0xFF12805C), _wa = Color(0xFF25D366), _blue = Color(0xFF1565C0), _amber = Color(0xFFFFD13C);
+
+  /// يربط فنياً ينتظر محلاً بأحد المحلات المعتمدة
+  Future<void> _linkShop() async {
+    final j = await call(context, () => Api.get('/api/admin/partners'));
+    if (j == null || !mounted) return;
+    final shops = maps(j['items']);
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
+            Text('اربط ${i['name']} بمحل', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            if (shops.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('لا محلات مسجّلة بعد')),
+            for (final x in shops) ListTile(key: Key('link_to_${x['id']}'), title: Text('${x['name']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('${x['area'] ?? ''}'), onTap: () => Navigator.pop(ctx, '${x['id']}')),
+          ]),
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    await call(context, () => Api.post('/api/admin/workers/${i['workerId']}/sponsor', {'partnerId': pick}));
+    if (mounted) await _after();
   }
+
+  Future<void> _suspend() async {
+    if (!await confirmSheet(context, 'إيقاف ${i['name']}؟ لا يستقبل طلبات حتى توثّقه من جديد.', yes: 'أوقفه')) return;
+    await call(context, () => Api.post('/api/admin/workers/${i['workerId']}/suspend', {}));
+    if (mounted) await _after();
+  }
+
+  /// الخطوة التالية لكل مرحلة: جملة تقول ما المطلوب منك الآن، وزر واحد كبير ينفّذه
+  ({String say, String? label, Color color, VoidCallback? run, Key? key}) get _step {
+    final w = widget.role == 'worker';
+    final no = i['wa'] == null;
+    switch ('${i['state']}') {
+      case 'signup':
+        if (w && i['noShop'] == true) return (say: 'سجّل بنفسه ولا محل يقبله بعد. اربطه بمحل ثم وثّقه.', label: 'اربطه بمحل', color: _amber, run: _linkShop, key: Key('link_shop_${i['id']}'));
+        return (say: w ? 'سجّل بنفسه. توثيقك له يفتح له الطلبات.' : 'سجّل المحل بنفسه. اعتمادك ينشئ له لوحة.', label: w ? 'وثّق الفني' : 'اعتمد المحل', color: _green, run: _approveSignup, key: Key('approve_${i['id']}'));
+      case 'panel':
+        return (say: 'لوحته جاهزة ولم يدخلها صاحبها. لا إرسال قبل الإنتاج.', label: null, color: Colors.blueGrey, run: null, key: null);
+      case 'tasked':
+        return (say: 'اكتملت رحلته. وصلته مهام دوره.', label: no ? null : 'تم ✓', color: Colors.blueGrey, run: no ? null : _next, key: Key('next_${i['id']}'));
+      case 'linked':
+        return (say: 'ارتبط حسابه. أرسل له مهام دوره.', label: no ? null : 'أرسل المهام', color: _blue, run: no ? null : _next, key: Key('next_${i['id']}'));
+      case 'new':
+        return (say: 'أُضيف ولم تُرسل له الدعوة بعد.', label: no ? null : 'أرسل الدعوة', color: _wa, run: no ? null : _next, key: Key('next_${i['id']}'));
+      case 'opened':
+        return (say: 'فتح الرابط ولم يُكمل التسجيل. تابعه.', label: no ? null : 'أعد إرسال الرابط', color: _wa, run: no ? null : _next, key: Key('next_${i['id']}'));
+      case 'setup':
+        return (say: 'دخل ولم يُكمل إعداد حسابه. تابعه.', label: no ? null : 'أعد إرسال الرابط', color: _wa, run: no ? null : _next, key: Key('next_${i['id']}'));
+      default:
+        return (say: 'أُرسلت له الدعوة ولم يفتح الرابط. ذكّره.', label: no ? null : 'أعد إرسال الرابط', color: _wa, run: no ? null : _next, key: Key('next_${i['id']}'));
+    }
+  }
+
+  Widget _primary() {
+    final st = _step;
+    final dark = st.color == _amber;
+    final done = '${i['state']}' == 'tasked';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        key: Key('say_${i['id']}'),
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(color: st.color.withValues(alpha: .12), borderRadius: BorderRadius.circular(10), border: Border.all(color: st.color.withValues(alpha: .5))),
+        child: Row(children: [
+          Icon(done ? Icons.check_circle_outline : Icons.arrow_circle_left_outlined, size: 22, color: dark ? const Color(0xFF8A4B00) : st.color),
+          const SizedBox(width: 8),
+          Expanded(child: Text(st.say, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, height: 1.3))),
+        ]),
+      ),
+      if (st.label != null && st.run != null) ...[
+        const SizedBox(height: 8),
+        done
+            ? OutlinedButton(key: st.key, style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)), onPressed: st.run, child: Text(st.label!))
+            : FilledButton(key: st.key, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: st.color, foregroundColor: dark ? const Color(0xFF1A2033) : Colors.white, textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)), onPressed: st.run, child: Text(st.label!)),
+      ] else if (st.label == null && '${i['state']}' != 'panel')
+        const Padding(padding: EdgeInsets.only(top: 6), child: Text('لا جوال لإرسال الرسالة', style: TextStyle(color: muted))),
+    ]);
+  }
+
+  /// الثانويات تحت «المزيد» باسمها: لا تُخفى بلا عنوان
+  List<(String, Widget)> get _more {
+    final owner = widget.owner;
+    final pending = !linked && i['inviteId'] != null;
+    final stage = '${i['stage'] ?? ''}';
+    return [
+      if (i['phone'] != null && _guideAsset[widget.role] != null) ('فيديو المهام', OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: '${i['guideVideo'] ?? _guideAsset[widget.role]}'), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام'))),
+      if (pending && api.lang != null) ('لغة الرسالة', OutlinedButton.icon(key: Key('lang_${i['id']}'), onPressed: _lang, icon: const Icon(Icons.translate, size: 18), label: Text('${kLangNames[i['lang'] ?? 'ar'] ?? ''}'))),
+      if (pending && stage.isNotEmpty) ('ماذا حصل؟', OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟'))),
+      if (owner && isSup && i['staffId'] != null) ('الصلاحيات', OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف'))),
+      if (owner && linked) ('الشجرة', OutlinedButton.icon(key: Key('tree_${i['id']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TreeScreen(role: widget.role, id: '${i['staffId'] ?? i['id']}', name: '${i['name']}'))), icon: const Icon(Icons.account_tree_outlined, size: 18), label: const Text('الشجرة'))),
+      if (owner && linked) ('بدّل دوره', OutlinedButton.icon(key: Key('cv_${i['id']}'), onPressed: busy ? null : _convert, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('بدّل دوره'))),
+      if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] == true) ('إيقاف', OutlinedButton(key: Key('suspend_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: _suspend, child: const Text('إيقاف'))),
+      if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] != true && i['state'] == 'signup' && i['noShop'] != true) ('اربطه بمحل آخر', OutlinedButton(key: Key('relink_${i['id']}'), onPressed: _linkShop, child: const Text('اربطه بمحل آخر'))),
+      if ((owner || widget.api != null) && pending) ('حذف الدعوة', OutlinedButton.icon(key: Key('del_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: _deleteInvite, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('احذف الدعوة'))),
+    ];
+  }
+
+  /// اسم للعرض: بلا فواصل وعلامات في أوله تقلب اتجاه النص
+  String get _name => '${i['name']}'.replaceFirst(RegExp(r'^[\s،,.\-_]+'), '');
 
   Widget _panel() => Container(
         key: Key('rm_panel_${i['id']}'),
@@ -443,13 +533,14 @@ class _PersonActionCardState extends State<PersonActionCard> {
   @override
   Widget build(BuildContext context) {
     final stage = '${i['stage'] ?? ''}';
-    final pending = !linked && i['inviteId'] != null;
     final due = (i['due'] as num?) ?? 0;
     final dist = (i['districtNames'] is List) ? (i['districtNames'] as List).join('، ') : '';
     final owner = widget.owner;
+    final extras = _more;
+    final sub = [if (dist.isNotEmpty) dist, if (i['phone'] != null) ltr(i['phone']), if (i['shopName'] != null) 'محله: ${i['shopName']}'].join(' · ');
     return Card(
       key: i['staffId'] != null ? Key('person_${i['staffId']}') : Key('person_inv_${i['id']}'),
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -459,20 +550,15 @@ class _PersonActionCardState extends State<PersonActionCard> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(children: [
-                Flexible(child: Text('${i['name']}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _stageColor[stage] ?? Colors.black87))),
-                const SizedBox(width: 6),
-                const Icon(Icons.info_outline, size: 17, color: muted),
+                Flexible(child: Text(_name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _stageColor[stage] ?? Colors.black87))),
+                const Spacer(),
+                const Text('التفاصيل', style: TextStyle(fontSize: 13, color: _blue, fontWeight: FontWeight.w700)),
+                const Icon(Icons.chevron_left, size: 20, color: _blue),
               ]),
             ),
           ),
           if (i['origin'] != null) Padding(padding: const EdgeInsets.only(bottom: 3), child: _originChip()),
-          Text('${_stateAr[i['state']] ?? ''}${dist.isEmpty ? '' : ' · $dist'}${i['phone'] != null ? ' · ${ltr(i['phone'])}' : ''}', style: const TextStyle(color: muted)),
-          if (pending && stage.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('السبب: ${i['reason'] ?? 'لم يُسجَّل'}'),
-          ],
-          const SizedBox(height: 6),
-          JourneyBar(stage, state: '${i['state']}', key: Key('bar_${i['id']}')),
+          if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: muted)),
           if (i['staffId'] != null) ...[
             const SizedBox(height: 8),
             Row(children: [
@@ -483,23 +569,26 @@ class _PersonActionCardState extends State<PersonActionCard> {
             if (i['shopNames'] is List && (i['shopNames'] as List).isNotEmpty)
               Text((i['shopNames'] as List).take(4).join('، ') + (((i['shopsCount'] as num?) ?? 0) > 4 ? ' …' : ''), style: const TextStyle(fontSize: 12.5, color: muted)),
           ],
+          if (i['workerId'] != null) ...[
+            const SizedBox(height: 6),
+            Row(children: [
+              _num('أعماله', '${i['jobs'] ?? 0}'),
+              _num('تقييمه', i['rating'] == null ? '—' : '${i['rating']} ★'),
+              if (i['craftName'] != null) _num('حرفته', '${i['craftName']}'),
+            ]),
+          ],
+          const SizedBox(height: 10),
+          JourneyBar(stage, state: '${i['state']}', key: Key('bar_${i['id']}')),
+          if (i['reason'] != null && !linked) Padding(padding: const EdgeInsets.only(top: 6), child: Text('السبب: ${i['reason']}')),
+          _primary(),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            _nextButton(),
-            if (owner && maps(i['candidates']).isNotEmpty) FilledButton(key: Key('fw_link_${i['id']}'), onPressed: _linkUser, child: const Text('سجّل؟ اربطه')),
-            if (due > 0 && owner) FilledButton(key: Key('sup_settle_${i['staffId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC107), foregroundColor: Colors.black87), onPressed: busy ? null : _settle, child: const Text('حوّلتُ له المستحقات')),
-            if (_hasMore) TextButton.icon(key: Key('more_${i['id']}'), onPressed: () => setState(() => more = !more), icon: Icon(more ? Icons.expand_less : Icons.more_horiz, size: 20), label: const Text('المزيد')),
-          ]),
-          if (more) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(key: Key('more_panel_${i['id']}'), spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (pending && api.lang != null) OutlinedButton.icon(key: Key('lang_${i['id']}'), onPressed: _lang, icon: const Icon(Icons.translate, size: 18), label: Text('${kLangNames[i['lang'] ?? 'ar'] ?? ''}')),
-            if (i['phone'] != null && _guideAsset[widget.role] != null) OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: '${i['guideVideo'] ?? _guideAsset[widget.role]}'), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام')),
             if (i['phone'] != null) OutlinedButton.icon(key: Key('call_${i['id']}'), onPressed: _call, icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
-            if (pending && stage.isNotEmpty) OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟')),
-            if (owner && isSup && i['staffId'] != null) OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف')),
-            if (owner && linked) OutlinedButton.icon(key: Key('tree_${i['id']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TreeScreen(role: widget.role, id: '${i['staffId'] ?? i['id']}', name: '${i['name']}'))), icon: const Icon(Icons.account_tree_outlined, size: 18), label: const Text('الشجرة')),
-            if (owner && linked) OutlinedButton.icon(key: Key('cv_${i['id']}'), onPressed: busy ? null : _convert, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('بدّل دوره')),
-            if ((owner || widget.api != null) && pending) OutlinedButton.icon(key: Key('del_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: _deleteInvite, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('احذف الدعوة')),
-          ])),
+            if (owner && maps(i['candidates']).isNotEmpty) OutlinedButton.icon(key: Key('fw_link_${i['id']}'), style: OutlinedButton.styleFrom(side: const BorderSide(color: _blue, width: 1.5)), onPressed: _linkUser, icon: const Icon(Icons.person_search_outlined, size: 18), label: const Text('سجّل؟ اربطه')),
+            if (due > 0 && owner) FilledButton(key: Key('sup_settle_${i['staffId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC107), foregroundColor: Colors.black87), onPressed: busy ? null : _settle, child: const Text('حوّلتُ له المستحقات')),
+            if (extras.isNotEmpty) OutlinedButton.icon(key: Key('more_${i['id']}'), onPressed: () => setState(() => more = !more), icon: Icon(more ? Icons.expand_less : Icons.expand_more, size: 20), label: Text(more ? 'أخفِ' : 'المزيد: ${extras.take(3).map((e) => e.$1).join('، ')}${extras.length > 3 ? '…' : ''}')),
+          ]),
+          if (more && extras.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(key: Key('more_panel_${i['id']}'), spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [for (final e in extras) e.$2])),
           if (open) _panel(),
         ]),
       ),

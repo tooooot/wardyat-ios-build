@@ -30,7 +30,7 @@ function members(role, scope, partnerId, estId) {
   if (role === 'shop') return partners.filter((p) => p.status === 'active').map((p) => ({ id: p.id, name: p.name, phone: p.phone, shopId: p.shopId, entered: !!p.userId, at: p.createdAt || p.approvedAt }));
   const ids = new Set(partners.map((p) => p.id));
   const workers = Object.values(d().workers || {}).filter((w) => !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt && (estId ? w.estId === estId : partnerId ? w.partnerId === partnerId : (!scope || ids.has(w.partnerId))));
-  if (role === 'worker') return workers.filter((w) => w.claimed).map((w) => ({ id: w.id, name: w.name, phone: w.phone, at: w.createdAt }));
+  if (role === 'worker') return workers.filter((w) => w.claimed || (!w.verified && w.source === 'join')).map((w) => { const pt = (d().partners || {})[w.partnerId]; return { id: w.id, name: w.name, phone: w.phone, at: w.createdAt, workerId: w.id, verified: !!w.verified, jobs: w.jobs || 0, rating: w.ratingCount ? Math.round(w.rating * 10) / 10 : null, shopName: pt ? pt.name : null, noShop: !require('./shoprule').shopOk(w), craftName: ((cfg.crafts || []).find((x) => x.id === w.craft) || {}).name || null }; });
   const estIds = new Set(workers.map((w) => w.estId));
   return Object.values(network.ests()).filter((e) => e.confirmedAt && e.status !== 'suspended' && (!scope || estIds.has(e.id))).map((e) => ({ id: e.id, name: e.name, phone: e.phone }));
 }
@@ -50,19 +50,13 @@ function list(role, by, opts = {}) {
     rows.set(x.phone || x.id, { origin: 'invite', ...fmtInv(x), id: x.id, name: x.name, phone: x.phone, state: v.status, inviteId: x.doneAt ? null : x.id, wa: v.wa, ...(role === 'supervisor' && !scope && x.staffId && Object.keys(d().staff || {}).some((h) => h.startsWith(x.staffId)) ? { staffId: x.staffId } : {}) });
   }
   for (const m of members(role, scope, opts.partnerId, opts.estId)) {
-    const k = m.phone || m.id; const old = rows.get(k);
-    const sh0 = m.shopId && (d().shops || {})[m.shopId]; rows.set(k, { ...(old ? { origin: 'invite', createdAt: old.createdAt, sentAt: old.sentAt, openedAt: old.openedAt, boundAt: old.boundAt, doneAt: old.doneAt, by: old.by } : sh0 && sh0.source === 'signup' ? { origin: 'signup', createdAt: sh0.createdAt, approvedAt: m.at } : { origin: 'direct', createdAt: m.at }), id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: !old && role === 'shop' && m.entered === false ? 'panel' : 'linked', inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
+    let k = m.phone || m.id; let old = rows.get(k); if (old && old.origin !== 'invite') { k = 'm:' + m.id; old = null; }
+    const sh0 = m.shopId && (d().shops || {})[m.shopId]; rows.set(k, { ...(old ? { origin: 'invite', createdAt: old.createdAt, sentAt: old.sentAt, openedAt: old.openedAt, boundAt: old.boundAt, doneAt: old.doneAt, by: old.by } : sh0 && sh0.source === 'signup' ? { origin: 'signup', createdAt: sh0.createdAt, approvedAt: m.at } : m.verified === false ? { origin: 'signup', createdAt: m.at } : { origin: 'direct', createdAt: m.at }), id: old ? old.id : m.id, name: m.name || (old && old.name) || '', phone: m.phone || null, state: m.verified === false && !scope ? 'signup' : !old && role === 'shop' && m.entered === false ? 'panel' : 'linked', ...(m.workerId ? { workerId: m.workerId, verified: m.verified, jobs: m.jobs, rating: m.rating, shopName: m.shopName, noShop: m.noShop, craftName: m.craftName } : {}), inviteId: null, ...(role === 'supervisor' && !scope ? { staffId: m.id } : {}) });
   }
   // محلات سجّلت بنفسها وتنتظر اعتماد المالك: لا دعوة ولا شريك بعد، فكانت لا تظهر في «محل» (ملاحظة المالك 2026-12-06)
   if (role === 'shop' && !scope) for (const sh of Object.values(d().shops || {})) {
     if (sh.source !== 'signup' || sh.status !== 'pending' || sh.test) continue;
     rows.set('signup:' + sh.id, { origin: 'signup', createdAt: sh.createdAt, id: sh.id, shopId: sh.id, name: sh.name, phone: sh.phone || null, state: 'signup', inviteId: null, wa: null });
-  }
-  // فنيون سجّلوا بأنفسهم وينتظرون التوثيق (طلبات الانضمام): لا دعوة لهم فكانوا غائبين أو يظهرون «مرتبط» وهم غير موثّقين
-  if (role === 'worker' && !scope) for (const w of Object.values(d().workers || {})) {
-    if (w.verified || w.test || w.internal || w.partnerRemoved || w.suspendedAt || !(w.source === 'join' || w.claimed)) continue;
-    const cr = ((cfg.crafts || []).find((x) => x.id === w.craft) || {}).name;
-    rows.set(w.phone || 'signup:' + w.id, { origin: 'signup', createdAt: w.createdAt, id: w.id, workerId: w.id, name: w.name, phone: w.phone || null, state: 'signup', inviteId: null, wa: null, craftName: cr || null, noShop: !require('./shoprule').shopOk(w) });
   }
   const guideAsset = (r, lang) => `v/${require('./msgs').videoFor(GUIDE[role], require('./msgs').LANGS.includes(lang) ? lang : 'ar', require('path').join(__dirname, '..', 'public'))}.mp4`;
   const items = [...rows.values()].map((r) => {

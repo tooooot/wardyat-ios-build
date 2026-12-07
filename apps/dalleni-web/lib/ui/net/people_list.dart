@@ -57,24 +57,27 @@ class _RolePeopleState extends State<RolePeople> {
     };
   }
 
-  /// ملخّص بالكلمات بدل الألوان: كم ينتظر اعتمادك، وكم أُرسل له ولم يكمل، وكم جاهز
+  /// ملخّص بالكلمات في سطر واحد: كم ينتظر قرارك، وكم في الطريق، وكم جاهز
   Widget _summary(List<Map<String, dynamic>> items) {
     int n(bool Function(String) f) => items.where((x) => f('${x['state']}')).length;
     final wait = n((s) => s == 'signup'), sent = n((s) => const {'new', 'sent', 'opened', 'setup'}.contains(s)), ready = n((s) => s == 'linked' || s == 'tasked'), panel = n((s) => s == 'panel');
     Widget chip(String key, int c, String t, Color col) => Container(
           key: Key(key),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
           decoration: BoxDecoration(color: col.withValues(alpha: .1), borderRadius: BorderRadius.circular(10)),
-          child: Text('$t ($c)', style: TextStyle(fontWeight: FontWeight.w800, color: col, fontSize: 13)),
+          child: Text('$t $c', style: TextStyle(fontWeight: FontWeight.w800, color: col, fontSize: 12.5)),
         );
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 10),
-      child: Wrap(spacing: 8, runSpacing: 6, children: [
-        if (wait > 0) chip('sum_wait', wait, 'ينتظر اعتمادك', const Color(0xFF12805C)),
-        if (sent > 0) chip('sum_sent', sent, 'أُرسل له ولم يكمل', const Color(0xFFE67700)),
-        if (panel > 0) chip('sum_panel', panel, 'لوحة جاهزة ولم يدخل', const Color(0xFF6D4C41)),
-        if (ready > 0) chip('sum_ready', ready, 'جاهزون', const Color(0xFF1565C0)),
-      ]),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          if (wait > 0) ...[chip('sum_wait', wait, 'ينتظر قرارك', const Color(0xFF12805C)), const SizedBox(width: 6)],
+          if (sent > 0) ...[chip('sum_sent', sent, 'في الطريق', const Color(0xFFE67700)), const SizedBox(width: 6)],
+          if (panel > 0) ...[chip('sum_panel', panel, 'بلا دخول', const Color(0xFF6D4C41)), const SizedBox(width: 6)],
+          if (ready > 0) chip('sum_ready', ready, 'جاهزون', const Color(0xFF1565C0)),
+        ]),
+      ),
     );
   }
 

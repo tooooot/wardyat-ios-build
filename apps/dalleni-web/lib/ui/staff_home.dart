@@ -116,19 +116,7 @@ class _PeopleTabState extends State<_PeopleTab> {
         'supervisors' => const RolePeople(key: ValueKey('supervisor'), role: 'supervisor'),
         'shops' => RolePeople(key: const ValueKey('shop'), role: 'shop', owner: owner),
         'ests' => RolePeople(key: const ValueKey('est'), role: 'est', owner: owner),
-        _ => Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 2, 14, 0),
-              child: OutlinedButton.icon(
-                key: const Key('workers_tasks'),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(42)),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('دعوات ومهام الفنيين')), body: RolePeople(role: 'worker', owner: owner)))),
-                icon: const Icon(Icons.send_outlined, size: 18),
-                label: const Text('الدعوات وإرسال المهام'),
-              ),
-            ),
-            const Expanded(child: _WorkersTab()),
-          ]),
+        _ => RolePeople(key: const ValueKey('worker'), role: 'worker', owner: owner),
       }),
     ]);
   }
@@ -194,7 +182,7 @@ void staffGo(BuildContext context, String go) {
     'dispatch' => page('واتساب', const _DispatchTab()),
     'convos' => page('المحادثات', const _ConvosTab()),
     'requests' => page('الطلبات', const _RequestsTab()),
-    'workers' || 'persons' => page('الفنيون', const _WorkersTab()),
+    'workers' || 'persons' => page('الفنيون', RolePeople(key: const ValueKey('worker'), role: 'worker', owner: session.isOwner)),
     'support' => const SupportAdminScreen(),
     'tickets' => const TicketsAdminScreen(),
     'finance' => const FinanceAdminScreen(),
@@ -384,7 +372,7 @@ class _StaffHomeState extends State<StaffHome> {
         'customers' => const CustomersAdminView(),
         'work' => const _WorkTab(),
         'people' => const PeopleAdminView(),
-        _ => const _WorkersTab(),
+        _ => RolePeople(key: const ValueKey('worker'), role: 'worker', owner: session.isOwner),
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _i,
@@ -968,110 +956,3 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
 }
 
 // ───────────────────────── الفنيون
-class _WorkersTab extends StatefulWidget {
-  const _WorkersTab();
-  @override
-  State<_WorkersTab> createState() => _WorkersTabState();
-}
-
-class _WorkersTabState extends State<_WorkersTab> with _Live {
-  List<Map<String, dynamic>>? items;
-  String get _role => canonStaffRole((session.user?['staff']?['role'] ?? 'owner') as String);
-  @override
-  void initState() {
-    super.initState();
-    final c = Api.peek('/api/admin/workers');
-    if (c != null) items = _sortedWorkers(c);
-    startLive(15);
-  }
-
-  List<Map<String, dynamic>> _sortedWorkers(Map<String, dynamic> j) {
-    final l = (j['items'] as List).cast<Map<String, dynamic>>();
-    l.sort((a, b) => (a['verified'] == true ? 1 : 0).compareTo(b['verified'] == true ? 1 : 0));
-    return l;
-  }
-
-  @override
-  Future<void> load() async {
-    try {
-      final j = await Api.get('/api/admin/workers');
-      if (mounted) setState(() => items = _sortedWorkers(j));
-    } on ApiError catch (e) {
-      if (mounted) setState(() => err = e.message);
-    }
-  }
-
-  /// يربط فنياً ينتظر محلاً بأحد المحلات المعتمدة: اختيار واحد ثم يُحفظ
-  Future<void> _linkShop(Map<String, dynamic> w) async {
-    List<Map<String, dynamic>> shops;
-    try {
-      final j = await Api.get('/api/admin/partners');
-      shops = ((j['items'] ?? []) as List).cast<Map<String, dynamic>>();
-    } on ApiError catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-      return;
-    }
-    if (!mounted) return;
-    final pick = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
-          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
-            Text('اربط ${w['name']} بمحل', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            if (shops.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('لا محلات مسجّلة بعد')),
-            for (final x in shops) ListTile(key: Key('link_to_${x['id']}'), title: Text('${x['name']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text([if (x['area'] != null) '${x['area']}', if (x['shop'] != null) '${x['shop']}'].join(' · ')), onTap: () => Navigator.pop(ctx, '${x['id']}')),
-          ]),
-        ),
-      ),
-    );
-    if (pick == null || !mounted) return;
-    await guard(() async => await Api.post('/api/admin/workers/${w['id']}/sponsor', {'partnerId': pick}));
-    if (mounted) load();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (items == null) return Center(child: err != null ? Text(err!) : const CircularProgressIndicator());
-    if (items!.isEmpty) return _empty('لا فنيين بعد', icon: Icons.engineering_outlined);
-    final canVerify = _role == 'owner' || _role == 'ops';
-    final canSuspend = canVerify || _role == 'quality';
-    return RefreshIndicator(
-      onRefresh: load,
-      child: ListView(padding: const EdgeInsets.all(12), children: [
-        for (final w in items!)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Text(w['name'] ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 8),
-                  Text(craftName(w['craft'] ?? '')),
-                  const Spacer(),
-                  Chip(label: Text(w['verified'] == true ? 'موثّق' : 'غير موثّق', style: TextStyle(fontSize: 12, color: w['verified'] == true ? const Color(0xFF2E7D32) : const Color(0xFFFF7043))), visualDensity: VisualDensity.compact),
-                ]),
-                if ((w['ratingCount'] ?? 0) > 0 || (w['jobs'] ?? 0) > 0 || w['shopName'] != null || w['worksFor'] != null)
-                  Text([if ((w['ratingCount'] ?? 0) > 0) '${(w['rating'] as num).toStringAsFixed(1)} ★', if ((w['jobs'] ?? 0) > 0) '${w['jobs']} عمل', if (w['shopName'] != null) w['shopName'], if (w['worksFor'] != null) w['worksFor']].join(' · '), style: const TextStyle(color: Colors.black54)),
-                const SizedBox(height: 6),
-                Row(children: [
-                  // الإجراء المطلوب (توثيق) هو الأصفر الواسع، والاتصال ثانوي بإطار فقط
-                  if (w['verified'] != true && canVerify && w['noShop'] == true) Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('ينتظر محلاً', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF8A4B00))),
-                    const SizedBox(height: 4),
-                    FilledButton.icon(key: Key('link_shop_${w['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => _linkShop(w), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('اربطه بمحل', style: TextStyle(fontWeight: FontWeight.w900))),
-                  ])),
-                  if (w['verified'] != true && canVerify && w['noShop'] != true) Expanded(child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/verify', {})); load(); }, child: const Text('توثيق'))),
-                  if (w['verified'] != true && canVerify) const SizedBox(width: 8),
-                  if (w['phone'] != null) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: () => openExternal('tel:+${w['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
-                  if (w['verified'] == true && canSuspend) ...[const SizedBox(width: 8), OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: () async { await guard(() async => await Api.post('/api/admin/workers/${w['id']}/suspend', {})); load(); }, child: const Text('إيقاف'))],
-                ]),
-              ]),
-            ),
-          ),
-      ]),
-    );
-  }
-}

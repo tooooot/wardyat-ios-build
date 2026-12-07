@@ -44,6 +44,10 @@ Future<void> staffApp(WidgetTester t, {String role = 'ops', bool launcherWorks =
     {'id': 'w1', 'name': 'وليد', 'craft': 'plumbing', 'phone': '966555000111', 'verified': true, 'jobs': 4, 'rating': 4.8, 'ratingCount': 5, 'shopName': 'مؤسسة النور'},
     {'id': 'w2', 'name': 'عادل', 'craft': 'ac', 'phone': '966555000222', 'verified': false, 'jobs': 0, 'rating': 0, 'ratingCount': 0, 'worksFor': 'محل الأمل'},
   ]});
+  server.json('GET', '/api/admin/people/worker', {'role': 'worker', 'reasons': [], 'items': [
+    {'id': 'w2', 'workerId': 'w2', 'name': 'عادل', 'phone': '966555000222', 'state': 'signup', 'origin': 'signup', 'inviteId': null, 'wa': null, 'verified': false, 'noShop': false, 'jobs': 0, 'rating': null, 'craftName': 'تكييف'},
+    {'id': 'w1', 'workerId': 'w1', 'name': 'وليد', 'phone': '966555000111', 'state': 'linked', 'origin': 'direct', 'inviteId': null, 'wa': 'https://wa.me/966555000111', 'verified': true, 'noShop': false, 'jobs': 4, 'rating': 4.8, 'shopName': 'مؤسسة النور', 'craftName': 'سباكة'},
+  ]});
   if (journey != null) server.json('GET', '/api/admin/journey', journey);
   await openApp(t);
 }
@@ -487,11 +491,17 @@ void main() {
     final names = t.widgetList<Text>(find.byType(Text)).map((w) => w.data).whereType<String>().toList();
     expect(names.indexOf('عادل') < names.indexOf('وليد'), true);
     server.json('POST', '/api/admin/workers/w2/verify', {'ok': true});
-    await t.tap(find.widgetWithText(FilledButton, 'توثيق'));
+    await t.tap(find.byKey(const Key('approve_w2')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('signup_confirm')));
     await settle(t);
     expect(server.where('POST', '/api/admin/workers/w2/verify').length, 1);
     server.json('POST', '/api/admin/workers/w1/suspend', {'ok': true});
-    await t.tap(find.widgetWithText(OutlinedButton, 'إيقاف'));
+    await openMore(t, 'w1');
+    await t.ensureVisible(find.byKey(const Key('suspend_w1')));
+    await t.tap(find.byKey(const Key('suspend_w1')));
+    await settle(t);
+    (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
     await settle(t);
     expect(server.where('POST', '/api/admin/workers/w1/suspend').length, 1);
     await closeApp(t);
@@ -502,7 +512,9 @@ void main() {
     await goPeople(t, 'workers');
     await settle(t);
     server.json('POST', '/api/admin/workers/w2/verify', {'error': 'صلاحيتك لا تسمح بهذا الإجراء'}, status: 403);
-    await t.tap(find.widgetWithText(FilledButton, 'توثيق'));
+    await t.tap(find.byKey(const Key('approve_w2')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('signup_confirm')));
     await settle(t);
     expect(text('صلاحيتك لا تسمح بهذا الإجراء'), findsOneWidget);
     await closeApp(t);
@@ -561,14 +573,14 @@ void main() {
 
   testWidgets('الفنيون: «ينتظر محلاً» بزر «اربطه بمحل» يختار محلاً ويحفظ الربط', (t) async {
     await staffApp(t, role: 'owner');
-    server.json('GET', '/api/admin/workers', {'items': [
-      {'id': 'w9', 'name': 'حسن', 'craft': 'plumbing', 'phone': '966555000999', 'verified': false, 'noShop': true, 'jobs': 0, 'rating': 0, 'ratingCount': 0},
+    server.json('GET', '/api/admin/people/worker', {'role': 'worker', 'reasons': [], 'items': [
+      {'id': 'w9', 'workerId': 'w9', 'name': 'حسن', 'phone': '966555000999', 'state': 'signup', 'origin': 'signup', 'inviteId': null, 'wa': null, 'verified': false, 'noShop': true, 'jobs': 0, 'rating': null},
     ]});
     server.json('GET', '/api/admin/partners', {'items': [{'id': 'p7', 'name': 'محل النور', 'area': 'السلامة', 'shop': null}]});
     server.json('POST', '/api/admin/workers/w9/sponsor', {'ok': true});
     await goPeople(t, 'workers');
     await settle(t, 3);
-    expect(text('ينتظر محلاً'), findsOneWidget);
+    expect(find.textContaining('ولا محل يقبله بعد'), findsOneWidget);
     await t.tap(find.byKey(const Key('link_shop_w9')));
     await settle(t, 4);
     await t.tap(find.byKey(const Key('link_to_p7')));
