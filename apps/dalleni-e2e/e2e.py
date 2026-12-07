@@ -81,12 +81,12 @@ for _ in range(60):
     except Exception:
         time.sleep(0.5)
 
-JS = """() => { const out=[]; for (const n of document.querySelectorAll('flt-semantics')) {
+JS = """() => { const out=[]; const root=document.querySelector("flt-semantics"); const off=root?root.getBoundingClientRect().x:0; for (const n of document.querySelectorAll('flt-semantics')) {
   let t = n.getAttribute('aria-label') || '';
   if (!t) { for (const c of n.childNodes) { if (c.nodeName !== 'FLT-SEMANTICS' && c.nodeName !== 'FLT-SEMANTICS-CONTAINER') t += ' ' + (c.textContent || ''); } }
   t = t.replace(/[\\u200e\\u200f\\u2066-\\u2069\\u202a-\\u202e]/g,'').replace(/\\s+/g,' ').trim();
   if (!t) continue; const r = n.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
-  out.push({t, x:r.x + r.width/2, y:r.y + r.height/2, a:r.width*r.height, b: n.getAttribute('role') === 'button' || n.hasAttribute('flt-tappable')}); } return out; }"""
+  out.push({t, x:r.x - off + r.width/2, y:r.y + r.height/2, a:r.width*r.height, b: n.getAttribute('role') === 'button' || n.hasAttribute('flt-tappable')}); } return out; }"""
 
 
 class Fail(Exception):
