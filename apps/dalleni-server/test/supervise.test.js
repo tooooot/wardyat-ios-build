@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const os = require('os'); const path = require('path'); const fs = require('fs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-sup-'));
 Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t', EXPANSION: '0' });
-require('../server');
+const { server } = require('../server');
 const store = require('../lib/store');
 const sv = require('../lib/supervise');
 const partners = require('../lib/partners');
@@ -27,4 +27,21 @@ test('الترشيح بالمسافة، والقبول والاعتذار، وا
   assert.strictEqual(sv.card(p).state, 'linked');
   delete d.staff.bbbbbbbbbbbb;
   assert.strictEqual(sv.clean(), 1); assert.strictEqual(sv.card(p).state, 'none');
+});
+
+test('المشرف يقبل عبر الخادم بحسابه، ولا يقدر على الترشيح', async (t) => {
+  await new Promise((r) => server.listen(0, r)); t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const d = store.data();
+  d.staff = { dddddddddddd: { name: 'سعد', role: 'area', email: 'sup@x.test', districts: ['a'] } };
+  d.users.usup = { id: 'usup', name: 'سعد', email: 'sup@x.test', emailVerified: true, createdAt: 1 };
+  d.sessions = { ...(d.sessions || {}), tsup: 'usup' };
+  d.shops.s2 = { id: 's2', name: 'محل ٢', phone: '966500000002', lat: 21.541, lng: 39.171 };
+  const p = partners.create({ name: 'محل ٢', phone: '966500000002', type: 'shop', shopId: 's2' });
+  assert.strictEqual(d.shops.s2.supPending.id, 'dddddddddd');
+  const call = (m, body) => fetch(`${base}/api/admin/supervise/${p.id}`, { method: m, headers: { 'content-type': 'application/json', authorization: 'Bearer tsup' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  assert.strictEqual((await call('GET')).status, 403);
+  assert.strictEqual((await call('POST', { staffId: 'dddddddddd' })).status, 403);
+  assert.strictEqual((await call('POST', { accept: true })).status, 200);
+  assert.strictEqual(d.shops.s2.supervisorId, 'dddddddddd');
 });
