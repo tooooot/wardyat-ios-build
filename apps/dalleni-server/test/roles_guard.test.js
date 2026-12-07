@@ -56,6 +56,7 @@ test('فني سجّل بنفسه وينتظر التوثيق يظهر في تب�
 
 test('محل بلوحة نشطة لم يدخلها صاحبه يظهر «panel» لا «مرتبط»، والمعتمد حديثاً قبل القديم', async () => {
   const d = store.data();
+  d.partners = d.partners || {};
   d.partners.pnx1 = { id: 'pnx1', name: 'QA لوحة', phone: '966500000555', type: 'shop', status: 'active', token: 'tk1', code: 'ZZZ111', createdAt: Date.now() };
   d.partners.pnx2 = { id: 'pnx2', name: 'QA دخل', phone: '966500000556', type: 'shop', status: 'active', token: 'tk2', code: 'ZZZ112', userId: 'u_in', createdAt: Date.now() - 1000 };
   const r = await call('GET', '/api/admin/people/shop', null, ADM);
