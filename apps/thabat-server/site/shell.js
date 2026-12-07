@@ -576,17 +576,23 @@ function fxToday(s, p) {
   const pt = fresh.reduce((a, h) => a + ((s.habitPts || {})[h] || 0), 0), pend = fresh.some(h => hp[h] && !hd[h]);
   Fx.celebrate({ emoji: '🎉', title: `أنجزتَ ${fresh.map(h => NM[h]).join(' و')}!`, sub: s.streak > 1 ? `🔥 ${s.streak} أيام متواصلة` : 'بداية رائعة', pts: pt, pending: pend ? 'نجومك تنتظر أباك، وتثبت عندما يسمعك' : '', btn: 'يا سلام! 🎉' });
 }
+// بيئة تجربة لحساب المالك وحده: درس الآية التالية بلا تسجيل
+const LAB = ['-nXKPaht'];
+const labCard = (s, p) => LAB.includes(p.kidId) && s.next ? el('div', { class: 'card' }, el('h2', {}, '🧪 تجربة الدرس'), el('p', { class: 'mute' }, `${s.next.name} ${s.next.i} — لا يُسجَّل شيء`),
+  el('button', { class: 'btn gold', onclick: () => { location.href = lessonUrl(p.kidId, 'new', null, true) + '&test=1&quick=1'; } }, 'تجربة سريعة (مرة واحدة)'),
+  el('button', { class: 'btn ghost', onclick: () => { location.href = lessonUrl(p.kidId, 'new', null, true) + '&test=1'; } }, 'تجربة كاملة')) : '';
 function todayTab(tab, tabs) {
   tab = tab || 'today';
   studentShell(tab, window.Coach && Coach.active((curKid() || {}).kidId) ? 'يومي' : tab === 'plan' ? 'خطتي' : 'اليوم', (s, p) => {
-    if (window.Coach && Coach.active(p.kidId)) return Coach.card(s, {
+    if (window.Coach && Coach.active(p.kidId)) return el('div', {}, labCard(s, p), Coach.card(s, {
       ayah: () => { if (s.next) location.href = lessonUrl(p.kidId, 'new'); },
       word: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=word`); location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } },
       read: async () => { try { const r = await api(`v2/kids/${p.kidId}/habit-token?habit=read`); if (RM()) { await RM().openReading({ url: r.url }); location.reload(); return; } location.href = (window.HU || (x => x))(r.url); } catch (e) { toast(errMsg(e)); } } }, {
       reviews: (s.reviews || []).map(u => ({ label: `راجع: ${u.name} ${u.i}`, fn: () => { location.href = lessonUrl(p.kidId, 'review', u.key); } })),
       pending: (s.pending || []).map(x => ({ date: x.date, label: x.label, hasRec: x.hasRec, n: x.nRec || 1,
-        play: (slot, i) => playRec({ id: p.kidId }, x, slot, i), judge: ok => confirmSession({ id: p.kidId }, x, ok) })) });
+        play: (slot, i) => playRec({ id: p.kidId }, x, slot, i), judge: ok => confirmSession({ id: p.kidId }, x, ok) })) }));
     const pts = s.points || {}, cards = [];
+    cards.push(labCard(s, p));
     const srOk = !!(window.SpeechRecognition || window.webkitSpeechRecognition) || window.NATIVE;
     if (!srOk) cards.push(el('div', { class: 'note', style: 'margin-bottom:12px' }, 'هذا المتصفح لا يدعم سماع التسميع بالصوت. افتح ثبات من Chrome (أندرويد أو كمبيوتر) أو من تطبيق ثبات، وإلا سيحتاج تسميعك إلى أن يسمعك أبوك ويؤكد.'));
     cards.push(el('div', { class: 'hero' }, el('div', { class: 'ringwrap' }, ring(Math.round(pts.pointsToday), 100, Math.round(pts.pointsToday)),

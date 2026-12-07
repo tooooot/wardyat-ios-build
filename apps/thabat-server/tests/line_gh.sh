@@ -6,6 +6,7 @@ api() { curl -s -H "Authorization: Bearer $T" -H "Accept: application/vnd.github
 trap 'api -X PATCH https://api.github.com/repos/$REPO -d "{\"private\":true}" >/dev/null' EXIT
 rsync -a --delete --exclude 'site/audio*' --exclude out --exclude site/models /root/ayah-youm/{server,site,tests} $R/apps/thabat-server/
 [ -n "${KID:-}" ] && cp "$KID" $R/apps/thabat-server/site/kid.html   # تجربة نسخة لم تُنشر بعد
+rm -f $R/apps/thabat-server/site/shell.js.new; [ -n "${SHELLJS:-}" ] && cp "$SHELLJS" $R/apps/thabat-server/site/shell.js
 cd $R && git add -A apps/thabat-server .github/workflows/thabat-line.yml && git commit -qm "ثبات: اختبار مقطع اليوم
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"

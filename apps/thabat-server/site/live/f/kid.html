@@ -151,7 +151,6 @@ async function startPlacement() {
   ask();
 }
 // الوضع الجديد: التطبيق يفتح الدرس مباشرة بحسب kind وkey في الرابط
-let LINKQ = null;
 // تلاوة اليوم: صفحة المصحف وحدها بلا تمرير ولا تعليمات فوقها؛ اختيار السورة/الصفحة في الشريط العلوي،
 // والميكروفون يستمع لقراءة الولد ويشير بالأحمر إلى الكلمة الخاطئة ليلمسها فيسمعها من الشيخ ثم يكمل.
 let TL_RZ = null;
@@ -271,18 +270,25 @@ function groupOf(next) {
   const subs = seg.map(x => { const n = x.t.split(' ').length, o = { key: x.key, off, n, done: x.done }; off += n; return o; });
   return { key: seg[0].key, keys: seg.map(x => x.key), subs, name: next.name, i: `${seg[0].i}–${seg[seg.length - 1].i}`, t: seg.map(x => x.t).join(' '), c: seg.map(x => x.c).join(' ') };
 }
+// وحدة ربط: آيات متتالية محفوظة تُلقَّن موصولة (بلا تسجيل ولا حكم)
+function chainOf(list) {
+  let off = 0;
+  const subs = list.map(x => { const n = x.t.split(' ').length, o = { key: x.key, off, n, done: true }; off += n; return o; });
+  const a = list[0], z = list[list.length - 1];
+  return { key: a.key, keys: list.map(x => x.key), subs, name: a.name, i: list.length > 1 ? `${a.i}–${z.i}` : `${a.i}`, t: list.map(x => x.t).join(' '), c: list.map(x => x.c).join(' ') };
+}
 function startV2() {
   const q = new URLSearchParams(location.search), kind0 = q.get('kind') || 'new', key = q.get('key');
   if (kind0 === 'tilawa') return tilawa();
   // ربط المقطع: يسمّع آيات مقطع اليوم بالترتيب متتالية (تدريب بلا تسجيل نتيجة)
   if (kind0 === 'link') {
-    LINKQ = (S.passage || []).filter(x => x.done).map(x => ({ ...x }));
-    if (LINKQ.length < 2) return void (location.href = '/app');
-    const first = LINKQ.shift();
+    const done = (S.passage || []).filter(x => x.done), L = done.filter(x => x.key.slice(0, 3) === (done[0] || {}).key.slice(0, 3));
+    if (L.length < 2) return void (location.href = '/app');
+    const c = chainOf(L), go = () => lesson(c, 'link', false, home);
+    if (window.NATIVE) return go();
     return show(el('div', { class: 'card', style: 'text-align:center;margin-top:12vh' },
-      el('div', { class: 'mute' }, 'ربط المقطع'), el('h1', {}, `سورة ${first.name} — ${AR_DIGITS(first.i)} وما بعدها`),
-      el('p', { class: 'mute' }, `ستسمّع ${AR_DIGITS(LINKQ.length + 1)} آيات متتالية، واحدة بعد أخرى، لتربطها ببعض.`),
-      el('button', { class: 'btn gold', onclick: () => lesson(first, 'practice', false) }, 'ابدأ الربط'),
+      el('div', { class: 'mute' }, 'ربط المقطع'), el('h1', {}, `سورة ${c.name} — ${AR_DIGITS(c.i)}`),
+      el('button', { class: 'btn gold', onclick: go }, 'ابدأ الربط'),
       el('button', { class: 'btn ghost', onclick: home }, 'رجوع')));
   }
   const kind = kind0;
@@ -320,7 +326,19 @@ function home() { location.href = '/app'; }
 const MINSAY = window.__fast ? (window.__live ? 1500 : 20) : 1200;   // أقل مدة صمت للترديد بين تلاوتين (ملي ثانية)
 let LOOP = 0;                                // يُبطل حلقة التكرار عند الخروج من الشاشة
 
-function lesson(u, kind, extra) {
+function lesson(u, kind, extra, after) {
+  // الآية المحفوظة قبل هذه مباشرة (من السورة نفسها): تُسمَّع قبل الجديدة وتُلقَّن موصولة بها بعد حفظها
+  const prev = (() => {
+    if (kind !== 'new') return null;
+    const P = S.passage || [], j = P.findIndex(x => x.key === u.key), p = j > 0 ? (P[j - 1].done ? P[j - 1] : null) : j === 0 ? S.before : S.beforeNext;
+    return p && p.key < u.key && p.key.slice(0, 3) === u.key.slice(0, 3) ? p : null;
+  })();
+  const head = prev && (u.subs ? (S.passage || []).find(x => x.key === u.key) : u);
+  function afterSave(method) {
+    if (!head) return doneScreen(method);
+    try { const ca = window.Capacitor && window.Capacitor.Plugins.CoachAlarm; if (ca && S.self && method !== 'pending' && S.newToday) ca.done({ task: 'ayah' }).catch(() => {}); } catch (_) {}
+    lesson(chainOf([prev, head]), 'link', false, () => doneScreen(method));
+  }
   const full = kind !== 'review';   // new وpractice: استماع وترديد ثم تسميع؛ review: تسميع فقط
   const L = { fails: 0 }, T0 = Date.now();
   const words = u.t.split(' ');
@@ -361,17 +379,19 @@ function lesson(u, kind, extra) {
     const before = (S.pending || []).map(p => p.sid);
     try { S = await api(resultApi(), 'POST', { key: u.key, kind, method, score, ...(recs.length ? { rec: recs[0], recs } : {}), extra: !!extra, secs: Math.min(3600, Math.round((Date.now() - T0) / 1000)), diag: { sr: !!SR, err: L.srErr || '', fails: parts.reduce((a, p) => a + p.fails, 0), rec: parts.some(p => p.blob) ? 'ok' : (canRecG() ? 'none' : 'off'), chunks: CH.length, native: !!window.NATIVE, ua: navigator.userAgent.slice(0, 80) } }); }
     catch (e) { return alert('تعذّر الحفظ: ' + e.message); }
-    doneScreen(await confirmSelf(method, before));
+    afterSave(await confirmSelf(method, before));
   }
 
   function doneScreen(method) {
-      // ربط: بعد حفظ آية جديدة نعرض إعادة تسميع الآية السابقة ثم الجديدة معاً، لا رجوعاً مباشراً
-      const canLink = kind === 'new' && method !== 'pending' && !!S.prevUnit && !(LINKQ && LINKQ.length);
+      if (kind === 'review' && (S.reviews || []).length) {   // المراجعات سلسلة متتابعة بلا رجوع بينها
+        const nx = [...S.reviews].sort((a, b) => a.key < b.key ? -1 : 1), n = nx.find(x => x.key > u.key) || nx[0];
+        return void setTimeout(() => lesson(n, 'review', false), window.__fast ? 20 : 1500);
+      }
       /* المدرّب: أُنجزت آية اليوم، فيسقط تنبيهها فوراً */
       try { const ca = window.Capacitor && window.Capacitor.Plugins.CoachAlarm; if (ca && S.self && kind === 'new' && method !== 'pending' && S.newToday) ca.done({ task: 'ayah' }).catch(() => {}); } catch (_) {}
       try {
         const per = Math.round(((S.habitPts || {}).ayah || 0) / Math.max(1, S.target || 1)), pend = method === 'pending';
-        const direct = !!window.NATIVE && !(LINKQ && LINKQ.length) && !(u.subs && !S.newToday) && !canLink && (kind === 'new' || kind === 'review');
+        const direct = !(u.subs && !S.newToday) && (kind === 'new' || kind === 'review');
         const autoBack = ov => { if (direct && ov) setTimeout(() => { const b = ov.querySelector('.fxbtn'); if (b && document.body.contains(ov)) b.click(); }, 4200); };
         if (window.Fx && kind === 'new') autoBack(Fx.celebrate({ emoji: pend ? '🌟' : '🏆', title: pend ? 'أحسنت! سجّلتَ التسميع' : 'ما شاء الله، حفظتَ!', sub: `${u.name} ${u.i}${S.streak > 1 ? ` · 🔥 ${S.streak} أيام متواصلة` : ''}`, pts: per, pending: pend ? 'نجومك تنتظر أباك، وتثبت عندما يسمعك' : '', btn: 'يا سلام! 🎉', onClose: direct ? home : undefined }));
         else if (window.Fx && kind === 'review') autoBack(Fx.celebrate({ emoji: '💪', title: 'مراجعة ممتازة!', sub: `${u.name} ${u.i}`, btn: 'تمام', onClose: direct ? home : undefined }));
@@ -381,13 +401,27 @@ function lesson(u, kind, extra) {
         el('h1', {}, method === 'pending' ? (S.self ? 'سُجّلت، احكم عليها من «يومي»' : 'سُجّلت، وينتظر أبوك') : 'ما شاء الله!'),
         el('div', {}, kind === 'new' ? `حفظتَ ${u.name} ${u.i}` : kind === 'practice' ? `ثبّتَّ ${u.name} ${u.i}` : `راجعتَ ${u.name} ${u.i}`),
         el('div', { class: 'mute' }, `أيامك المتواصلة: ${S.streak}`)),
-        LINKQ && LINKQ.length ? el('button', { class: 'btn gold', onclick: () => lesson(LINKQ.shift(), 'practice', false) }, 'الآية التالية') : '',
-        canLink ? el('button', { class: 'btn gold', onclick: () => { LINKQ = [u]; lesson(S.prevUnit, 'practice', false); } }, `🔗 اربطها مع ${S.prevUnit.name} ${S.prevUnit.i}`) : '',
         u.subs && !S.newToday ? el('button', { class: 'btn gold', onclick: () => location.reload() }, 'أكمل المقطع') : '',
-        el('button', { class: (LINKQ && LINKQ.length) || canLink ? 'btn ghost' : 'btn gold', onclick: home }, 'رجوع'));
+        el('button', { class: 'btn gold', onclick: home }, 'رجوع'));
     }
   const canRecG = () => V2 && kind !== 'practice' && S.recordVoice !== false && Rec.supported();
-  const run = () => (CH ? chunkStep(0) : full ? stepLoop() : stepRecite());
+  const main_ = () => (CH ? chunkStep(0) : full ? stepLoop() : stepRecite());
+  const linkRounds = (extra, g) => { const J = S.quick ? 1 : Math.max(1, Math.min(3, +S.repeats || 3)); return [
+    ...Array.from({ length: J }, (_, i) => ({ slow: false, listen: true, ...extra, g, lv: 0, tag: 'الربط', n: i + 1, of: J })),
+    ...Array.from({ length: J }, (_, i) => ({ slow: false, ...extra, g, lv: 3, tag: 'الربط', n: i + 1, of: J }))]; };
+  const run = () => {
+    if (kind === 'link') return stepLoop({ plan: linkRounds({ subs: u.subs.map((_, i) => i) }, 0), next: after, label: 'تم الربط ✓' });
+    if (kind === 'warm') return stepWarm();
+    return prev ? lesson(chainOf([prev]), 'warm', false, main_) : main_();
+  };
+  // تسميع السابقة من الذاكرة قبل الجديدة: الكلمات مخفية (اللمس يكشف)، بلا تسجيل ولا حكم
+  function stepWarm() {
+    const pg = page(); pg.box.onReady = c => c.setHidden(() => true);
+    setDock(topCard(''), el('div', { class: 'say' }, 'أولاً: سمّع الآية السابقة من حفظك'),
+      el('button', { class: 'btn ghost', onclick: () => { pg.box.c && pg.box.c.setHidden(() => false); playAll(); } }, '🔊 اكشف واستمع'),
+      el('button', { class: 'btn gold', onclick: () => { stopAudio(); after(); } }, 'سمّعتها ← الآية الجديدة'));
+    PEND.zoom.classList.add('slim'); show(pg.host);
+  }
 
   // بطاقة النص الكبير في أعلى الشاشة (العنوان يميناً، النص في الوسط) — الإخفاء يُطبَّق على الصفحة أيضاً
   function strip() {
@@ -406,6 +440,11 @@ function lesson(u, kind, extra) {
   // صفحة المصحف بخطها الأصلي: الآية ملوّنة والباقي ضبابي؛ تُمرَّر الشاشة تلقائياً إلى الآية
   function page() {
     const host = el('div'), box = { c: null };
+    if (u.keys && new Set(u.keys.map(k => (Mushaf.describe(k) || {}).page)).size > 1) {
+      const st = strip(); host.append(st.box);
+      setTimeout(() => { box.c = { el: st.box, setHidden: st.setHidden, setDim: st.setDim, setHit: st.setHit, setCur: st.setCur, setMiss: () => {} }; if (box.onReady) box.onReady(box.c); });
+      return { host, box };
+    }
     const wide = innerWidth >= 680; app.classList.toggle('wide', wide);   // آيباد/قابل الطي: الصفحة المجاورة تظهر بجانب صفحة الآية
     (wide ? Mushaf.spread(host, u.keys || u.key).then(r => r.c) : Mushaf.render(host, u.keys || u.key)).then(c => { box.c = c; if (box.onReady) box.onReady(c); centerAyah(c); }).catch(() => {});
     return { host, box };
@@ -434,6 +473,7 @@ function lesson(u, kind, extra) {
         };
         if (ch) ch.forEach(([w0, w1, fs, fe], c) => pair({ part: i, w: [s.off + w0, s.off + w1], fs, fe }, `${name} · الجزء ${c + 1}/${ch.length}`));   // الآية الطويلة بمقاطعها
         else pair({ subs: [i], w: [s.off, s.off + s.n] }, name);
+        if (i) { out.push(...linkRounds({ subs: [i - 1, i], w: [u.subs[i - 1].off, s.off + s.n] }, g)); g++; }
       });
       return out;
     }
@@ -606,7 +646,7 @@ function lesson(u, kind, extra) {
       while (r < plan.length && id === LOOP) {
         const e = plan[r];
         apply(e); if (pg.box.c) pg.box.c.el.dataset.hl = e.lv; hit(() => false); setDots(r);
-        setTurn(false, (e.listen ? '🔊 استمع للقارئ' : '🔊 اسمع القارئ ثم اقرأ') + (/^(الآية|الجزء|كاملة)/.test(e.tag) ? ' — ' + e.tag : ''));
+        setTurn(false, (e.listen ? '🔊 استمع للقارئ' : '🔊 اسمع القارئ ثم اقرأ') + (/^(الآية|الجزء|كاملة|الربط)/.test(e.tag) ? ' — ' + e.tag : ''));
         const d = await playOnce(e, id);
         if (id !== LOOP) return;
         FID++; mark(-1);
@@ -747,7 +787,7 @@ function lesson(u, kind, extra) {
         }
       }
       catch (e) { msg.textContent = 'تعذّر الحفظ: ' + e.message; mic.disabled = false; return; }
-      done(await confirmSelf(method, before));
+      afterSave(await confirmSelf(method, before));
     }
     const done = doneScreen;
 
