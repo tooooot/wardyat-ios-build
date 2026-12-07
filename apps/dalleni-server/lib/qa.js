@@ -65,6 +65,10 @@ function handle(req, res, url, { send, identityFor, dir, page, qrsvg }) {
   const sub = m[2] || '/';
   if (sub === '/' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(page); return true; }
   if (sub === '/qr.svg') { res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' }); res.end(qrsvg(`https://moallem.wardyat.net/qa/${sec}/`)); return true; }
+  // إثباتات التنفيذ الآلي: نتائج وصور من اختبارات GitHub (scripts/e2e_gh.sh publish)
+  if (sub === '/api/proof' && req.method === 'GET') { let j = { tests: [] }; try { j = JSON.parse(fs.readFileSync(path.join(dir, 'qa_proof', 'results.json'), 'utf8')); } catch (_) {} send(res, 200, j); return true; }
+  const pm = sub.match(/^\/proof\/([A-Z]\d{1,2}-\d{1,2}\.jpg)$/);
+  if (pm && req.method === 'GET') { const pf = path.join(dir, 'qa_proof', pm[1]); if (!fs.existsSync(pf)) { res.writeHead(404); res.end(); return true; } res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }); fs.createReadStream(pf).pipe(res); return true; }
   if (sub === '/api/state' && req.method === 'GET') { send(res, 200, { ...st, now: Date.now(), checks: Object.keys(CHECKS) }); return true; }
   if (sub === '/api/check' && req.method === 'GET') { const id = url.searchParams.get('id'); const f = CHECKS[id]; send(res, 200, f ? { id, ...f(st.start || 0) } : { id, none: true }); return true; }
   if (sub === '/api/people') {

@@ -11,6 +11,9 @@ function score(x) {
   return Math.round(100 * (0.45 * rating + 0.4 * reviews + 0.15 * near));
 }
 
+// من له محل (أو محل ينتظر قبوله) لا تُحبسه رحلة «أضف أول محل»
+const hasShops = (sid) => Object.values(store.data().shops || {}).some((s) => s.supervisorId === sid || (s.supPending && s.supPending.id === sid));
+
 function supervisor(sid) {
   const mine = Object.values(network.invites()).filter((x) => x.type === 'shop' && x.by && x.by.type === 'supervisor' && x.by.id === sid);
   const sent = mine.filter((x) => x.sentAt).length;
@@ -24,7 +27,7 @@ function supervisor(sid) {
     if (c) suggest = suggest.concat(c.items.filter((x) => x.phone && !x.invite && !x.partner).map((x) => ({ shopId: x.shopId, name: x.name, craft: x.craft, district: did, districtName: c.district.name, rating: x.rating, reviews: x.reviews, km: x.km, mapUrl: x.mapUrl, score: score(x) })));
   }
   suggest.sort((a, b) => b.score - a.score);
-  return { goal: GOAL, added: mine.length, sent, linked: mine.filter((x) => x.doneAt).length, unsent, candidates: suggest.length, suggest: suggest.slice(0, 10), done: sent >= GOAL };
+  return { goal: GOAL, added: mine.length, sent, linked: mine.filter((x) => x.doneAt).length, unsent, candidates: suggest.length, suggest: suggest.slice(0, 10), done: sent >= GOAL || hasShops(sid) };
 }
 
 module.exports = { supervisor, GOAL, score };

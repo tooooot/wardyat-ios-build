@@ -108,7 +108,11 @@ class T:
         self.pg.wait_for_selector('flt-semantics-placeholder', state='attached', timeout=90000)
         self.wait(5000)
         self.pg.evaluate("document.querySelector('flt-semantics-placeholder')?.click()")
-        self.wait(2000)
+        # في العربية تُزاح عناصر طبقة القراءة أفقياً: اتجاهها ltr يطابق أماكنها بما على الشاشة (النص لا يتأثر)
+        self.pg.add_style_tag(content='flt-semantics-host, flt-semantics-host * { direction: ltr !important; }')
+        self.wait(2500)
+        if self.find('وأضف لاحقاً', scroll=False):
+            self.tap('وأضف لاحقاً')
 
     def close(self):
         if self.ctx:
@@ -230,7 +234,7 @@ def n2(t):
 @test('N3', '١ · التسجيل وظهوره للمالك', 'إشعار التسجيل في جرس المالك', ['المالك: يفتح الجرس'], 'سطر «سجّل عميل جديد» باسمها')
 def n3(t):
     t.open('towner')
-    t.click(70, 57)
+    t.tap('الإشعارات')
     t.see('سجّل عميل جديد')
     t.shot('جرس المالك')
 
