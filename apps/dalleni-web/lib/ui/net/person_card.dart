@@ -7,6 +7,7 @@ import '../ext.dart';
 import '../send_invite.dart';
 import '../widgets.dart';
 import 'common.dart';
+import 'control_screen.dart';
 import 'tree_screen.dart';
 
 const _stateAr = {'signup': 'سجّل بنفسه · ينتظر اعتمادك', 'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'panel': 'لوحته جاهزة · لم يدخلها صاحبها ولم يُرسل له شيء', 'tasked': 'مرتبط · وصلته المهام'};
@@ -499,6 +500,12 @@ class _PersonActionCardState extends State<PersonActionCard> {
     if (mounted) await _after();
   }
 
+  /// كل التحكم في مكان واحد: عهدته وقرارك وبدلاؤه وسجله
+  Future<void> _control() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ControlScreen(role: widget.role, id: '${i['id']}', name: _name)));
+    if (mounted) await _after();
+  }
+
   Future<void> _suspend() async {
     if (!await confirmSheet(context, 'إيقاف ${i['name']}؟ لا يستقبل طلبات حتى توثّقه من جديد.', yes: 'أوقفه')) return;
     await call(context, () => Api.post('/api/admin/workers/${i['workerId']}/suspend', {}));
@@ -509,6 +516,9 @@ class _PersonActionCardState extends State<PersonActionCard> {
   ({String say, String? label, Color color, VoidCallback? run, Key? key}) get _step {
     final w = widget.role == 'worker';
     final no = i['wa'] == null;
+    final c = '${i['control'] ?? ''}';
+    if (c.isNotEmpty) return (say: '${kControlStatus[c] ?? c}${i['controlReason'] != null ? ': ${i['controlReason']}' : ''}', label: 'قرّر في أمره', color: c == 'suspended' ? _amber : _red, run: _control, key: Key('ctl_step_${i['id']}'));
+    if (widget.owner && i['ask'] is Map) return (say: 'المشرف ${i['ask']['by']} يطلب إيقافه: ${i['ask']['reason']}', label: 'قرّر', color: _red, run: _control, key: Key('ctl_step_${i['id']}'));
     switch ('${i['state']}') {
       case 'signup':
         if (w && i['noShop'] == true) return (say: 'سجّل بنفسه ولا محل يقبله بعد. اربطه بمحل ثم وثّقه.', label: 'اربطه بمحل', color: _amber, run: _linkShop, key: Key('link_shop_${i['id']}'));
@@ -660,6 +670,8 @@ class _PersonActionCardState extends State<PersonActionCard> {
             if (i['phone'] != null) OutlinedButton.icon(key: Key('call_${i['id']}'), onPressed: _call, icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
             if (owner && maps(i['candidates']).isNotEmpty) OutlinedButton.icon(key: Key('fw_link_${i['id']}'), style: OutlinedButton.styleFrom(side: const BorderSide(color: _blue, width: 1.5)), onPressed: _linkUser, icon: const Icon(Icons.person_search_outlined, size: 18), label: const Text('سجّل؟ اربطه')),
             if (due > 0 && owner) FilledButton(key: Key('sup_settle_${i['staffId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC107), foregroundColor: Colors.black87), onPressed: busy ? null : _settle, child: const Text('حوّلتُ له المستحقات')),
+            if (widget.api == null) FilledButton.tonalIcon(key: Key('control_${i['id']}'), onPressed: _control, icon: const Icon(Icons.tune, size: 18), label: const Text('تحكّم')),
+            if (i['returned'] == true) const Chip(label: Text('عائد: له سجل سابق')),
             if (extras.isNotEmpty) OutlinedButton.icon(key: Key('more_${i['id']}'), onPressed: () => setState(() => more = !more), icon: Icon(more ? Icons.expand_less : Icons.expand_more, size: 20), label: Text(more ? 'أخفِ' : 'المزيد: ${extras.take(3).map((e) => e.$1).join('، ')}${extras.length > 3 ? '…' : ''}')),
           ]),
           if (more && extras.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(key: Key('more_panel_${i['id']}'), spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [for (final e in extras) e.$2])),

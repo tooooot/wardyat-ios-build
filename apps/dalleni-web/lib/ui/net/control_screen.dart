@@ -1,0 +1,140 @@
+// «تحكّم»: ما في عهدته، ثم قرارك، ثم البدلاء الجاهزون، ثم سجله. كل إجراء بسبب
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
+import '../../api.dart';
+import 'common.dart';
+
+const _red = Color(0xFFC62828), _amber = Color(0xFFE67700), _green = Color(0xFF12805C);
+const kControlStatus = {'active': 'يعمل', 'pending': 'لم يُعتمد بعد', 'suspended': 'موقوف مؤقتاً', 'unapproved': 'أُلغي اعتماده', 'banned': 'محظور'};
+const _actions = {
+  'ask_suspend': ('اطلب إيقافه من المدير', Icons.report_outlined, _amber),
+  'suspend': ('أوقفه مؤقتاً', Icons.pause_circle_outline, _amber),
+  'resume': ('أعده للعمل', Icons.play_circle_outline, _green),
+  'approve': ('أعد اعتماده', Icons.verified_outlined, _green),
+  'unapprove': ('ألغِ اعتماده', Icons.person_off_outlined, _amber),
+  'ban': ('احظره (لا يعود برقمه)', Icons.block, _red),
+  'unban': ('ارفع الحظر', Icons.lock_open, _green),
+  'delete': ('احذفه', Icons.delete_outline, _red),
+};
+const _reasons = {
+  'ask_suspend': ['شكاوى العملاء', 'تأخر متكرر', 'لا يرد', 'سلوك غير لائق'],
+  'suspend': ['شكاوى العملاء', 'تأخر متكرر', 'لا يرد', 'عليه مستحقات'],
+  'unapprove': ['بيانات غير صحيحة', 'لم يعد يعمل معنا', 'لا يلتزم'],
+  'ban': ['احتيال', 'أخذ المال خارج التطبيق', 'إساءة للعميل', 'مخالفات متكررة'],
+  'delete': ['طلب الحذف', 'سجل مكرر', 'سجل تجريبي', 'لم يعد يعمل معنا'],
+};
+
+class ControlScreen extends StatefulWidget {
+  const ControlScreen({super.key, required this.role, required this.id, required this.name});
+  final String role, id, name;
+  @override
+  State<ControlScreen> createState() => _ControlScreenState();
+}
+
+class _ControlScreenState extends State<ControlScreen> {
+  Map<String, dynamic>? v;
+  bool busy = false;
+  String get path => '/api/admin/control/${widget.role}/${widget.id}';
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final j = await call(context, () => Api.get(path));
+    if (j != null && mounted) setState(() => v = j);
+  }
+
+  Future<void> _post(Map<String, dynamic> body) async {
+    setState(() => busy = true);
+    final j = await call(context, () => Api.post(path, body));
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (j == null) return;
+    if (j['gone'] == true) {
+      Navigator.pop(context);
+      return;
+    }
+    toast(context, 'تم، وسُجّل في سجله');
+    await load();
+  }
+
+  Future<String?> _why(String action) {
+    final other = TextEditingController();
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(14, 14, 14, 14 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: ListView(key: const Key('ctl_why'), shrinkWrap: true, children: [
+            Text('${_actions[action]!.$1}: ما السبب؟', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            if (action == 'delete') const Text('الحذف لا رجعة فيه. يبقى له أثر مشفّر يعرّفنا به إن عاد.', style: TextStyle(color: _red)),
+            for (var k = 0; k < _reasons[action]!.length; k++) ListTile(key: Key('why_$k'), title: Text(_reasons[action]![k]), onTap: () => Navigator.pop(ctx, _reasons[action]![k])),
+            TextField(key: const Key('why_text'), controller: other, decoration: InputDecoration(hintText: tr('سبب آخر')), textInputAction: TextInputAction.done, onSubmitted: (t) { if (t.trim().isNotEmpty) Navigator.pop(ctx, t.trim()); }),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _act(String action) async {
+    if (!_reasons.containsKey(action)) {
+      if (!await confirmSheet(context, '${_actions[action]!.$1}: ${widget.name}؟', yes: 'نعم')) return;
+      return _post({'action': action});
+    }
+    final why = await _why(action);
+    if (why != null && mounted) await _post({'action': action, 'reason': why});
+  }
+
+  Future<void> _give(Map<String, dynamic> group, Map<String, dynamic> to) async {
+    if (!await confirmSheet(context, '${group['title']}: ${to['name']}؟', yes: 'انقل')) return;
+    final kind = '${group['kind']}';
+    await _post(kind == 'job' ? {'action': 'reassign', 'jobId': group['jobId'], 'to': to['id']} : {'action': 'transfer', 'kind': kind, 'to': to['id']});
+  }
+
+  Widget _title(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 6), child: Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)));
+
+  @override
+  Widget build(BuildContext context) {
+    final d = v;
+    return Scaffold(
+      appBar: AppBar(title: Text('تحكّم: ${widget.name}')),
+      body: d == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(key: const Key('control_list'), padding: const EdgeInsets.all(14), children: [
+              Text('حالته: ${kControlStatus['${d['status']}'] ?? d['status']}', key: const Key('ctl_status'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              if (d['banned'] is Map) Text('سبب الحظر: ${d['banned']['reason']}', style: const TextStyle(color: _red)),
+              if (d['ask'] is Map) Card(child: ListTile(title: Text('المشرف ${d['ask']['by']} يطلب إيقافه'), subtitle: Text('${d['ask']['reason']}'), trailing: TextButton(key: const Key('ctl_dismiss'), onPressed: () => _post({'action': 'dismiss_ask'}), child: const Text('ارفض')))),
+              _title('في عهدته'),
+              if (maps(d['holds']).isEmpty) const Text('لا شيء في عهدته', style: TextStyle(color: muted)),
+              for (final h in maps(d['holds'])) Text('• ${h['n']} ${h['label']}', style: const TextStyle(fontSize: 16)),
+              for (final g in maps(d['replacements'])) ...[
+                _title('${g['title']}'),
+                if (g['note'] != null) Text('${g['note']}', style: const TextStyle(color: _amber))
+                else if (maps(g['items']).isEmpty) const Text('لا بديل مناسباً الآن', style: TextStyle(color: _amber)),
+                for (final to in maps(g['items'])) Card(child: ListTile(key: Key('give_${g['kind']}_${to['id']}'), title: Text('${to['name']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('${to['why']}'), trailing: const Icon(Icons.swap_horiz), onTap: busy ? null : () => _give(g, to))),
+              ],
+              _title('قرارك'),
+              for (final a in (d['actions'] as List? ?? const []).cast<String>())
+                if (_actions[a] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton.icon(
+                      key: Key('ctl_$a'),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), foregroundColor: _actions[a]!.$3, side: BorderSide(color: _actions[a]!.$3)),
+                      onPressed: busy || (a == 'delete' && d['canDelete'] != true) ? null : () => _act(a),
+                      icon: Icon(_actions[a]!.$2),
+                      label: Text(_actions[a]!.$1),
+                    ),
+                  ),
+              if (d['canDelete'] != true && (d['actions'] as List? ?? const []).contains('delete')) const Text('الحذف يُفتح بعد تسليم عهدته.', style: TextStyle(color: muted)),
+              _title('سجله'),
+              if (maps(d['history']).isEmpty) const Text('لا قرارات سابقة', style: TextStyle(color: muted)),
+              for (final e in maps(d['history'])) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('${DateTime.fromMillisecondsSinceEpoch((e['t'] as num).toInt()).toString().substring(0, 16)} · ${e['text']}')),
+            ]),
+    );
+  }
+}

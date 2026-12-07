@@ -1,3 +1,4 @@
+import 'net/control_screen.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
@@ -68,6 +69,8 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
                 Text('${c['district']} · ${craftName(c['craft'])} · ${_st[c['lastStatus']] ?? c['lastStatus']} · ${c['requests']} طلب', style: const TextStyle(fontSize: 13, color: Colors.black54)),
                 if (c['lastRequestId'] != null && const ['owner', 'ops'].contains(session.user?['staff']?['role']))
                   Align(alignment: AlignmentDirectional.centerStart, child: OutlinedButton(key: Key('cust_req_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${c['lastRequestId']}'))), child: const Text('طلبها'))),
+                if (session.user?['staff']?['role'] == 'owner')
+                  Align(alignment: AlignmentDirectional.centerStart, child: OutlinedButton.icon(key: Key('cust_control_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ControlScreen(role: 'customer', id: '${c['userId']}', name: '${c['name'] ?? 'عميل'}'))), icon: const Icon(Icons.tune, size: 18), label: const Text('تحكّم'))),
                 if (c['phone'] != null) ...[
                   const SizedBox(height: 8),
                   FilledButton.icon(key: Key('cust_call_${c['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: () => openExternal('tel:+${c['phone']}'), icon: const Icon(Icons.call), label: const Text('اتصال')),
