@@ -105,8 +105,8 @@ void main() {
     expect(find.byKey(const Key('nav_menu')), findsOneWidget);
     expect(text('سباكة'), findsWidgets);
     expect(text('0.6 كم'), findsOneWidget);
-    expect(text('💧'), findsOneWidget);
-    expect(text('🚿'), findsOneWidget);
+    expect(find.byIcon(Icons.water_drop_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.shower_outlined), findsOneWidget);
     expect(text('190 ريال'), findsOneWidget);
     expect(find.text('الأقرب'), findsOneWidget);
     await closeApp(t);

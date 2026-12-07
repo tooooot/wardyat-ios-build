@@ -598,7 +598,7 @@ void main() {
     await t.tap(text('الطلبات'));
     await settle(t, 3);
     expect(find.byKey(const Key('recruit_q1')), findsOneWidget);
-    expect(text('دلّني على الحل'), findsOneWidget);
+    expect(text('جنّد فنياً لحيّه'), findsOneWidget);
     expect(find.byKey(const Key('need_q1')), findsOneWidget);
     expect(text('ينقص فني متصل: عندك 1 من 5'), findsOneWidget);
     expect(find.byKey(const Key('recruit_q2')), findsNothing);

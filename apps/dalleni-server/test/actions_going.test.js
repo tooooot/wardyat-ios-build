@@ -13,7 +13,7 @@ test('بطاقة واحدة للمشرفين الذين لم يرتبطوا: ا�
   d.invites = { g1: mk('g1', { sentAt: t - 60e3 }), g2: mk('g22', { sentAt: t - 5 * 864e5 }) };
   let c = cards().find((x) => x.key === 'sup_stalled');
   assert.equal(c.count, 2); assert.equal(c.go, 'follow'); assert.equal(c.sev, 'warn');
-  assert.match(c.tops[0], /مشرف g22/); assert.match(c.tops[1], /أُرسلت له الدعوة/);
+  assert.equal(c.tops.length, 1); assert.match(c.tops[0], /أُرسلت له الدعوة: مشرف g22، /);   // مجمّعون بحالتهم، المتأخر أولاً
   assert.ok(!cards().some((x) => x.key === 'sup_going'));
   d.invites.g1.openedAt = t;
   assert.match(cards().find((x) => x.key === 'sup_stalled').tops[1], /فتح الرابط/);

@@ -418,6 +418,7 @@ class _WorkTab extends StatelessWidget {
     final role = (session.user?['staff']?['role'] ?? '') as String;
     return ListView(key: const Key('work_tab'), padding: const EdgeInsets.all(14), children: [
       if (role == 'marketer') ...[
+        const _Stats(),
         _item('الفيديوهات والمنشورات', 'فيديوهات التسويق وأوصافها: حمّل وانسخ وانشر ثم علّم «تم النشر»', Icons.movie_outlined, () => go(const PostsAdminScreen())),
         _item('المسارات والتجنيد', 'كل المرشحين ومرحلة كل واحد، والرسائل الجاهزة لواتساب', Icons.route_outlined, () => go(const JourneysAdminScreen())),
         _item('الميدان', 'كل المناطق والمرشحون والمستثمرون وتجار الحي', Icons.map_outlined, () => go(const FieldAdminScreen())),
@@ -429,6 +430,27 @@ class _WorkTab extends StatelessWidget {
       ],
     ]);
   }
+}
+
+/// أرقام المسوّق في أعلى «عملي»
+class _Stats extends StatefulWidget {
+  const _Stats();
+  @override
+  State<_Stats> createState() => _StatsState();
+}
+
+class _StatsState extends State<_Stats> {
+  List<Map<String, dynamic>> s = const [];
+  @override
+  void initState() {
+    super.initState();
+    Api.get('/api/admin/actions?v=2&cap=2').then((j) { if (mounted) setState(() => s = ((j['stats'] ?? []) as List).cast<Map<String, dynamic>>()); }).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        for (final x in s) Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(title: Text('${x['label']}'), trailing: Text('${x['value']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF233D7B))))),
+      ]);
 }
 
 /// المزيد: أقسام الإدارة مجمّعة ببطاقات واضحة، وتبديل الدور والخروج

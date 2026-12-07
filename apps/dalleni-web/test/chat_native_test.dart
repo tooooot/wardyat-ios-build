@@ -236,7 +236,8 @@ void billTests() {
   testWidgets('العميل: فاتورة الإنهاء بنودها برموزها والمجموع عريضاً', (t) async {
     final req = {...request(status: 'done', w: wk()), 'bill': {'total': 370, 'items': [{'id': 'a', 'icon': '💧', 'name': 'تسريب', 'price': 140, 'qty': 2}, {'id': 'b', 'icon': '🚿', 'name': 'خلاط', 'price': 90, 'qty': 1}]}};
     await openWith(t, req);
-    expect(find.text('💧 ×2'), findsOneWidget);
+    expect(find.byIcon(Icons.water_drop_outlined), findsOneWidget);
+    expect(find.text(' ×2'), findsOneWidget);
     expect(find.text('280 ريال'), findsOneWidget);                       // 140 × 2
     expect(find.text('90 ريال'), findsOneWidget);
     expect(find.text('370 ريال'), findsOneWidget);
