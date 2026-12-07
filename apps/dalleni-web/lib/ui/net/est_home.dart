@@ -57,6 +57,8 @@ class _EstHomeState extends State<EstHome> {
     if (ok == true) await _act(w, 'reject');
   }
 
+  static List<List<Widget>> _pairs(List<Widget> w) => [for (var i = 0; i < w.length; i += 2) w.sublist(i, i + 2 > w.length ? w.length : i + 2)];
+
   List<Widget> _actions(Map<String, dynamic> w) => [
         if (w['phone'] != null) OutlinedButton.icon(onPressed: () => safeOpen(context, 'tel:+${w['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصل بالعامل')),
         if (w['shopPhone'] != null) OutlinedButton.icon(onPressed: () => safeOpen(context, 'tel:+${w['shopPhone']}'), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('اتصل بالمحل')),
@@ -122,7 +124,8 @@ class _EstHomeState extends State<EstHome> {
                 Text('${w['name']} · ${w['craft']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 Text('${w['shop'] ?? 'بلا محل'} · ${w['status']}', style: const TextStyle(color: muted)),
                 const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 6, children: [..._actions(w), OutlinedButton(key: Key('est_not_${w['id']}'), onPressed: () => _notMine(w), child: const Text('ليس من عمالي'))]),
+                for (final row in _pairs([..._actions(w), OutlinedButton(key: Key('est_not_${w['id']}'), onPressed: () => _notMine(w), child: const Text('ليس من عمالي'))]))
+                  Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(children: [for (var k = 0; k < row.length; k++) ...[if (k > 0) const SizedBox(width: 8), Expanded(child: row[k])]])),
               ]),
             ),
           ),

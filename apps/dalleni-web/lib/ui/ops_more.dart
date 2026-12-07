@@ -520,7 +520,7 @@ class _HealthState extends _AdminState<HealthAdminScreen> {
       Text(paused ? 'الرسائل الخارجية موقوفة.' : 'الرسائل الخارجية تعمل (وضع واتساب: ${h['whatsappLive'] == true ? 'حقيقي' : 'تجريبي'}).'),
       const SizedBox(height: 8),
       FilledButton(
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: paused ? null : Colors.red.shade700),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: paused ? null : Colors.red.shade700, foregroundColor: paused ? null : Colors.white),
         onPressed: () => act('/api/admin/settings', {'messagingPaused': !paused}, paused ? 'استئناف الرسائل؟' : 'إيقاف كل الرسائل الخارجية؟'),
         child: Text(paused ? 'استئناف الرسائل' : 'إيقاف كل الرسائل الخارجية'),
       ),
