@@ -267,7 +267,8 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
     return true;
   }
   if ((x = p.match(/^\/people\/(supervisor|shop|worker|est)\/([^/]+)\/decide$/)) && m === 'POST') {
-    const b = by(); if (!b.id || (!owner && x[1] === 'supervisor') || !require('./people').decide(x[1], x[2], b, body.kind, body.reason)) fail(res, 400, 'تعذّر: اذكر السبب'); else send(res, 200, require('./people').list(x[1], b));
+    const b = by(); const r = b.id && (owner || x[1] !== 'supervisor') && require('./people').decide(x[1], x[2], b, body.kind, body.reason);
+    if (!r) fail(res, 400, 'تعذّر: اذكر السبب'); else send(res, 200, { ...require('./people').list(x[1], b), send: r === true ? null : r });
     return true;
   }
   if ((x = p.match(/^\/people\/(supervisor|shop|worker|est)\/([^/]+)\/untasked$/)) && m === 'POST') {

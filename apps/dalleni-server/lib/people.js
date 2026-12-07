@@ -125,7 +125,12 @@ function decide(role, id, by, kind, reason) {
   dc.log.push({ t: Date.now(), kind, reason: String(reason || '').trim().slice(0, 120) || null, by: by.name || null });
   if (kind === 'hide') { dc.hidden = true; dc.reason = String(reason).trim().slice(0, 120); }
   if (kind === 'restore') { dc.hidden = false; dc.reason = null; }
-  store.save(); return true;
+  store.save();
+  if (kind !== 'resend') return true;
+  // محل لوحته جاهزة بلا دعوة: يُنشأ له رابط دعوة شخصي برقمه، فإذا دخل به ارتبط بلوحته نفسها
+  let inv = it.inviteId && network.invites()[it.inviteId];
+  if (!inv && it.phone) { const r = network.add(role, [{ name: it.name, phone: it.phone }], by, {}, (x) => x); const a0 = (r.added || [])[0]; if (a0) inv = network.invites()[a0.id]; }
+  return inv ? { id: inv.id, wa: network.view(inv).wa } : true;
 }
 
 function markTasked(role, id, by, opts = {}) {

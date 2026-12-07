@@ -459,7 +459,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
     final hidden = i['hidden'] == true;
     final data = _hideReasons;
     final resend = _resendReasons;
-    final canResend = i['wa'] != null && !hidden;
+    final canResend = i['phone'] != null && !hidden;   // الرابط يولّده الخادم إن لم يكن له دعوة
     final pick = await showModalBottomSheet<(String, String)>(
       context: context,
       isScrollControlled: true,
@@ -491,9 +491,10 @@ class _PersonActionCardState extends State<PersonActionCard> {
     if (pick == null || !mounted) return;
     final j = await call(context, () => Api.post('/api/admin/people/${widget.role}/${i['id']}/decide', {'kind': pick.$1, 'reason': pick.$2}));
     if (j == null || !mounted) return;
-    if (pick.$1 == 'resend') {
-      await sendInvite(context, '${i['wa']}');
-      if (mounted && await confirmDidSend(context, '${i['name']}') && mounted && i['inviteId'] != null) await call(context, () => Api.post(api.sent('${i['inviteId']}'), {}));
+    final send = j['send'];
+    if (pick.$1 == 'resend' && send is Map) {
+      await sendInvite(context, '${send['wa']}');
+      if (mounted && await confirmDidSend(context, '${i['name']}') && mounted) await call(context, () => Api.post(api.sent('${send['id']}'), {}));
     }
     if (mounted) await _after();
   }
