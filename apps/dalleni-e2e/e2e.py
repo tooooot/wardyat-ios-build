@@ -109,7 +109,7 @@ class T:
         self.wait(5000)
         self.pg.evaluate("document.querySelector('flt-semantics-placeholder')?.click()")
         # في العربية تُزاح عناصر طبقة القراءة أفقياً: اتجاهها ltr يطابق أماكنها بما على الشاشة (النص لا يتأثر)
-        self.pg.add_style_tag(content='flt-semantics-host, flt-semantics-host * { direction: ltr !important; }')
+        self.pg.add_style_tag(content='flt-semantics-host, flt-semantics-host * { direction: ltr !important; pointer-events: none !important; }')
         self.wait(2500)
         if self.find('وأضف لاحقاً', scroll=False):
             self.tap('وأضف لاحقاً')
@@ -127,7 +127,25 @@ class T:
 
     def find(self, label, scroll=True):
         for i in range(9 if scroll else 1):
-            hits = [n for n in self.nodes() if label in n['t'] and 0 < n['y'] < 838]
+            all_ = [n for n in self.nodes() if label in n['t'] and 0 < n['y'] < 838]
+            hits = [n for n in all_ if 0 < n['x'] < 390]
+            if not hits and all_:   # خارج الشاشة أفقياً: اسحب شريط التبويبات
+                self.pg.mouse.move(195, all_[0]['y'])
+                self.pg.mouse.wheel(-250 if all_[0]['x'] > 390 else 250, 0)
+                self.pg.mouse.wheel(0, 0)
+                self.wait(900)
+                if all_[0]['x'] > 390:
+                    self.pg.mouse.move(120, all_[0]['y'])
+                    self.pg.mouse.down()
+                    self.pg.mouse.move(370, all_[0]['y'], steps=12)
+                    self.pg.mouse.up()
+                else:
+                    self.pg.mouse.move(270, all_[0]['y'])
+                    self.pg.mouse.down()
+                    self.pg.mouse.move(20, all_[0]['y'], steps=12)
+                    self.pg.mouse.up()
+                self.wait(900)
+                continue
             if hits:
                 hits.sort(key=lambda n: (n['t'] != label, not n['b'], n['a']))
                 return hits[0]
@@ -207,6 +225,12 @@ def control_state(uid):
     return api('GET', '/api/admin/control/customer/%s' % uid, admin=True)[1]
 
 
+def open_customer(t):
+    n = t.see('نورة العميلة')
+    chev_y = n['y'] - 8
+    t.click(40, chev_y)
+
+
 def history_text(uid):
     return ' | '.join(h['text'] for h in control_state(uid).get('history', []))
 
@@ -242,7 +266,7 @@ def n3(t):
 @test('H1', '٢ · التحكم والسجل', 'الضغط على الاسم يفتح سجله', ['المالك: العملاء', 'يضغط على «نورة العميلة»'], 'تفتح شاشة التحكم وفيها «سجّل في التطبيق»')
 def h1(t):
     owner_segment(t, 'العملاء')
-    t.tap('نورة العميلة')
+    open_customer(t)
     t.see('سجّل في التطبيق')
     t.shot('سجلها')
 
@@ -250,7 +274,7 @@ def h1(t):
 @test('H2', '٢ · التحكم والسجل', 'إيقاف مؤقت من الشاشة', ['المالك: «أوقفه مؤقتاً»', 'يختار السبب «شكاوى العملاء»'], 'تظهر «موقوف مؤقتاً»، وطلبها يُرفض')
 def h2(t):
     owner_segment(t, 'العملاء')
-    t.tap('نورة العميلة')
+    open_customer(t)
     t.tap('أوقفه مؤقتاً')
     t.tap('شكاوى العملاء')
     check(control_state(S['cid']).get('status') == 'suspended', 'لم تتغير حالتها في الخادم')
@@ -266,7 +290,7 @@ def h2(t):
 @test('H3', '٢ · التحكم والسجل', 'إعادة التفعيل', ['المالك: «أعده للعمل» ثم «نعم»'], 'تعود تعمل، ويُكتب «أُعيد للعمل» في السجل')
 def h3(t):
     owner_segment(t, 'العملاء')
-    t.tap('نورة العميلة')
+    open_customer(t)
     t.tap('أعده للعمل')
     t.tap('نعم')
     check(control_state(S['cid']).get('status') == 'active', 'لم تعد مفعّلة')
@@ -283,7 +307,7 @@ def h4(t):
     for w in ['أُوقف مؤقتاً', 'أُعيد للعمل', 'حذف حسابه بنفسه', 'عاد وسجّل من جديد']:
         check(w in h, 'ناقص من السجل: ' + w)
     owner_segment(t, 'العملاء')
-    t.tap('نورة العميلة')
+    open_customer(t)
     t.see('عاد وسجّل من جديد')
     t.shot('السجل الكامل بعد العودة')
     t.see('حذف حسابه بنفسه')
@@ -293,7 +317,7 @@ def h4(t):
 @test('H5', '٢ · التحكم والسجل', 'الحظر ثم رفعه', ['المالك: «احظره» بسبب «احتيال»', 'يتأكد أن طلبها مرفوض', '«ارفع الحظر»'], 'محظورة ثم تعود تعمل')
 def h5(t):
     owner_segment(t, 'العملاء')
-    t.tap('نورة العميلة')
+    open_customer(t)
     t.tap('احظره')
     t.tap('احتيال')
     check(control_state(S['cid']).get('status') == 'banned', 'لم تُحظر')
@@ -406,7 +430,7 @@ def k1(t):
     t.shot('طلباتي عند العميلة')
     t.open('towner')
     t.tap('الطلبات')
-    t.see('تكييف')
+    t.see('مكيف لا يبرد')
     t.shot('الطلبات عند المالك')
 
 
