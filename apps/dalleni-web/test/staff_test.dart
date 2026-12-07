@@ -359,6 +359,7 @@ void main() {
     server.json('POST', '/api/admin/outbox/o1/mark', {'ok': true});
     await t.tap(find.widgetWithText(FilledButton, 'واتساب').first);
     await settle(t);
+    await yesSent(t);
     expect(launched.single, startsWith('https://wa.me/966500000011'));   // مباشرة إلى واتساب بالرسالة جاهزة
     expect(server.where('POST', '/api/admin/outbox/o1/mark').length, 1);
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
@@ -646,6 +647,7 @@ void opsRoomTests() {
     await settle(t, 6);
     await t.tap(find.byKey(const Key('ops_wa_f1')));
     await settle(t, 4);
+    await yesSent(t);
     expect(launched.single, startsWith('whatsapp://send?phone=966500000011'));   // مباشرة إلى واتساب بالرسالة جاهزة
     expect(server.where('POST', '/api/admin/outbox/o1/mark').length, 1);
     await closeApp(t);
@@ -845,9 +847,11 @@ void districtsTests() {
     expect(text('1.9 كم · معتمد'), findsOneWidget);
     await t.tap(find.byKey(const Key('cand_invite_s1')));
     await settle(t, 3);
+    await yesSent(t);
     expect(launched.single, 'whatsapp://send?phone=9665&text=invite');
     await t.tap(find.byKey(const Key('cand_appoint_s1')));
     await settle(t, 5);
+    await yesSent(t);
     expect(server.where('POST', '/api/admin/districts/d1/appoint').single.$3, {'shopId': 's1'});
     expect(launched.last, 'whatsapp://send?phone=9665&text=appoint');          // كتاب التعيين ولوحته مباشرة
     expect(text('1 من 4 خانة لها محل مسؤول'), findsOneWidget);
@@ -1030,6 +1034,7 @@ void expansionTests() {
     server.json('POST', '/api/admin/expansion/contact', {'ok': true});
     await t.tap(find.byKey(const Key('wa_s1')));
     await settle(t, 4);
+    await yesSent(t);
     expect(server.where('POST', '/api/admin/expansion/contact').single.$3['shopId'], 's1');
     server.json('POST', '/api/admin/expansion/appoint', {'ok': true, 'released': 2, 'app': 'whatsapp://send?phone=1&text=x'});
     await t.tap(find.byKey(const Key('appoint_s1')));
@@ -1037,6 +1042,7 @@ void expansionTests() {
     await t.enterText(find.byKey(const Key('area_name')), 'العزيزية');
     await t.tap(find.byKey(const Key('area_ok')));
     await settle(t, 5);
+    await yesSent(t);
     final b = server.where('POST', '/api/admin/expansion/appoint').single.$3;
     expect(b['shopId'], 's1'); expect(b['areaName'], 'العزيزية'); expect(b['key'], 'c21.4:39.8|plumbing');
     await closeApp(t);

@@ -284,6 +284,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('cu_wa_0555123456')));
     await t.pumpAndSettle();
+    await yesSent(t);
     expect(launched.single, startsWith('https://wa.me/966555123456?text='));
     expect(Uri.decodeComponent(launched.single), contains('محل الأمانة'));
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
@@ -330,6 +331,7 @@ void main() {
     await t.tap(find.byKey(const Key('vid_w9')));                             // وفيديو المهام وحده
     await t.pumpAndSettle();
     expect(shared, ['v/guide-tech.mp4|966555000333']);
+    await yesSent(t);
     await openMore(t, 'w9');
     await t.tap(find.byKey(const Key('del_w9')));
     await t.pumpAndSettle();
@@ -400,6 +402,7 @@ void main() {
     await t.tap(find.byKey(const Key('vid_x1')));
     await t.pumpAndSettle();
     expect(shared, ['v/guide-tech.mp4|966555000444']);
+    await yesSent(t);
     await openMore(t, 'x1');
     await t.tap(find.byKey(const Key('del_x1')));
     await t.pumpAndSettle();
@@ -678,6 +681,9 @@ void main() {
     (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
     await t.pump();
     expect(shared, ['v/guide-sup.mp4|966555000111']);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sent_yes')));   // سؤال «هل أرسلت؟» للفيديو أيضاً
+    await t.pumpAndSettle();
     // دعوة ثانية لنفس الرقم ثم الضغط: يسأل قبل التكرار، و«لا» لا يرسل
     await sendInvite(ctx, wa('966555000111'), native: true);
     await t.pumpAndSettle();
