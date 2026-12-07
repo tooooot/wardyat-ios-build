@@ -1,4 +1,5 @@
 // «أضف عملاءك»: رسالة باسم المحل فيها رابطه، يرسلها صاحبه بيده من واتساب. لا يُحفظ رقم العميل عندنا.
+import '../send_invite.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../../native.dart';
@@ -71,7 +72,7 @@ class _AddCustomersState extends State<AddCustomersScreen> {
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size(84, 48)),
                 onPressed: () async {
                   await safeOpen(context, 'https://wa.me/${waNumber(p['phone']!)}?text=${Uri.encodeComponent(message)}', error: 'تعذّر فتح واتساب على جوالك');
-                  if (mounted) setState(() => sent.add(p['phone']!));
+                  if (context.mounted && await confirmDidSend(context, p['name'] ?? '') && mounted) setState(() => sent.add(p['phone']!));
                 },
                 child: const Text('واتساب'),
               ),

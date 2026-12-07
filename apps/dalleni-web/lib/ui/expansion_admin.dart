@@ -1,3 +1,4 @@
+import 'send_invite.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
@@ -45,6 +46,7 @@ class _ExpansionAdminScreenState extends State<ExpansionAdminScreen> {
     } catch (_) {
       await safeOpen(context, inv['wa'].toString());
     }
+    if (!mounted || !await confirmDidSend(context, '${c['name'] ?? ''}')) return;   // لا «تم التواصل» بلا تأكيد
     try {
       await Api.post('/api/admin/expansion/contact', {'shopId': c['shopId']});
       await load();
@@ -113,7 +115,7 @@ class _ExpansionAdminScreenState extends State<ExpansionAdminScreen> {
       final j = await Api.post('/api/admin/expansion/appoint', {'key': g['key'], 'shopId': c['shopId'], 'areaName': area});
       if (mounted) _snack('عُيّن ${c['name']} مشرفاً، ووصله ${j['released']} طلب');
       if (j['app'] != null) {
-        try { await openExternal(j['app'].toString()); } catch (_) {}
+        if (mounted) await sendAndAsk(context, j['app'].toString(), name: '${c['name']}');
       }
       await load();
     } on ApiError catch (e) {
@@ -293,7 +295,7 @@ class _IndividualsBodyState extends State<IndividualsBody> {
                         if (i['mapUrl'] != null) TextButton.icon(onPressed: () => safeOpen(context, i['mapUrl'].toString()), icon: const Icon(Icons.place_outlined, size: 16), label: const Text('الموقع')),
                         TextButton.icon(
                           key: Key('ind_wa_${i['shopId']}'),
-                          onPressed: () => safeOpen(context, 'https://wa.me/${i['phone']}?text=${Uri.encodeComponent('السلام عليكم، نحن منصة «معلم» لصيانة المنازل في جدة. نرحب بانضمامك فنياً لاستقبال طلبات ${i['craftName']} قربك. هل يناسبك؟')}'),
+                          onPressed: () => sendAndAsk(context, 'https://wa.me/${i['phone']}?text=${Uri.encodeComponent('السلام عليكم، نحن منصة «معلم» لصيانة المنازل في جدة. نرحب بانضمامك فنياً لاستقبال طلبات ${i['craftName']} قربك. هل يناسبك؟')}', name: '${i['name'] ?? ''}'),
                           icon: const Icon(Icons.chat_outlined, size: 16),
                           label: const Text('راسله واتساب'),
                         ),

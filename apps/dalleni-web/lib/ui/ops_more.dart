@@ -1,3 +1,4 @@
+import 'send_invite.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
@@ -141,7 +142,7 @@ class _MediationState extends _AdminState<MediationAdminScreen> {
             Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
               Expanded(child: Text('${x['label']}: ${x['name'] ?? 'غير محدد'}${x['status'] == 'pending' ? ' (بانتظار الاعتماد)' : ''}${x['answer'] != null ? '\nالرد: ${x['answer']['outcome']}${(x['answer']['note'] ?? '') != '' ? ' — ${x['answer']['note']}' : ''}' : ''}', style: TextStyle(fontSize: 13, color: x['answer'] != null ? Colors.green.shade800 : null))),
               if (x['phone'] != null) IconButton(onPressed: () => openExternal('tel:+${x['phone']}'), icon: const Icon(Icons.call, size: 20)),
-              if (x['role'] != 'shop' && x['wa'] != null) IconButton(onPressed: () => openExternal('${x['wa']}'), icon: const Icon(Icons.send, size: 20)),
+              if (x['role'] != 'shop' && x['wa'] != null) IconButton(onPressed: () => sendAndAsk(context, '${x['wa']}', name: '${x['name'] ?? ''}'), icon: const Icon(Icons.send, size: 20)),
             ])),
         ]))),
       _h('الوسطاء المعتمدون (${active.length})'),
@@ -187,7 +188,7 @@ class _CoverageState extends _AdminState<CoverageAdminScreen> {
           Text('يغطي: ${((c['covers'] ?? []) as List).join('، ')}', style: const TextStyle(fontSize: 12)),
           Wrap(spacing: 6, children: [
             if (c['text'] != null) OutlinedButton.icon(onPressed: () => copy('${c['text']}', 'الرسالة'), icon: const Icon(Icons.copy, size: 16), label: const Text('نسخ الرسالة')),
-            if (c['wa'] != null) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => openExternal('${c['wa']}'), icon: const Icon(Icons.send, size: 16), label: const Text('واتساب')),
+            if (c['wa'] != null) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => sendAndAsk(context, '${c['wa']}', name: '${c['name'] ?? ''}'), icon: const Icon(Icons.send, size: 16), label: const Text('واتساب')),
             if (c['mapUrl'] != null) TextButton(onPressed: () => openExternal('${c['mapUrl']}'), child: const Text('الخريطة')),
             if (c['id'] != null) TextButton(onPressed: () => act('/api/admin/coverage/${c['id']}/contacted', {if (c['contactedAt'] != null) 'undo': true}), child: Text(c['contactedAt'] != null ? 'تراجع' : 'تم التواصل')),
           ]),
@@ -264,7 +265,7 @@ class _JourneysState extends _AdminState<JourneysAdminScreen> {
       if (!done && text.isNotEmpty) Container(margin: const EdgeInsets.only(top: 6), padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: const Color(0xFFEEF6EE), borderRadius: BorderRadius.circular(10)), child: Text(text, style: const TextStyle(fontSize: 13, height: 1.6))),
       Wrap(spacing: 6, children: [
         if (!done && text.isNotEmpty) OutlinedButton(onPressed: () => copy(text, 'الرسالة'), child: const Text('نسخ')),
-        if (!done && c['phone'] != null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => openExternal('https://wa.me/${c['phone']}?text=${Uri.encodeComponent(text)}'), child: const Text('واتساب')),
+        if (!done && c['phone'] != null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => sendAndAsk(context, 'https://wa.me/${c['phone']}?text=${Uri.encodeComponent(text)}', name: '${c['name'] ?? ''}'), child: const Text('واتساب')),
         if (!done && cur['kind'] == 'nominate' && c['nominated'] == null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/journeys/${c['id']}/nominate', {}, 'ترشيح «${c['name']}» ليستلم المنطقة؟'), child: const Text('رشّحه مشرفاً')),
         if (c['nominated'] != null && (c['nominated'] as Map)['approvedAt'] == null && _isOwner) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44), backgroundColor: Colors.green.shade700), onPressed: () => act('/api/admin/journeys/${c['id']}/approve', {}, 'اعتماد «${c['name']}» مشرفاً؟ يصبح شريكاً ويستقبل طلبات المنطقة.'), child: const Text('اعتمده مشرفاً')),
         if (c['nominated'] != null && (c['nominated'] as Map)['approvedAt'] == null && !_isOwner) const Chip(label: Text('رُشّح بانتظار اعتماد المدير', style: TextStyle(fontSize: 11)), visualDensity: VisualDensity.compact),
@@ -327,7 +328,7 @@ class _FieldState extends _AdminState<FieldAdminScreen> {
       Wrap(spacing: 6, children: [
         if (st == null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/journeys', {'name': x['name'], 'phone': x['phone'], 'role': 'area', 'craft': craft['name'], 'area': dname, 'shopId': x['id'], 'districtId': did, 'craftId': craft['id']}), child: const Text('ابدأ مساره')),
         if (st != null && st['done'] != true && text.isNotEmpty) OutlinedButton(onPressed: () => copy(text, 'الرسالة'), child: const Text('نسخ')),
-        if (st != null && st['done'] != true && text.isNotEmpty) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => openExternal('https://wa.me/${x['phone']}?text=${Uri.encodeComponent(text)}'), child: const Text('واتساب')),
+        if (st != null && st['done'] != true && text.isNotEmpty) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => sendAndAsk(context, 'https://wa.me/${x['phone']}?text=${Uri.encodeComponent(text)}', name: '${x['name'] ?? ''}'), child: const Text('واتساب')),
         if (st != null && st['done'] != true) FilledButton.tonal(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/journeys/${st['id']}/next'), child: const Text('وافق ← التالي')),
         if (x['mapUrl'] != null) TextButton(onPressed: () => openExternal('${x['mapUrl']}'), child: const Text('الخريطة')),
       ]),
@@ -615,7 +616,7 @@ class _StageState extends _AdminState<StageAdminScreen> {
         Text('${c['km']} كم${c['contactedAt'] != null ? ' · تم التواصل' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
         Wrap(spacing: 6, children: [
           if (inv != null) OutlinedButton.icon(onPressed: () => copy('${inv['text']}', 'الرسالة'), icon: const Icon(Icons.copy, size: 16), label: const Text('نسخ')),
-          if (inv != null) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => openExternal('${inv['wa']}'), icon: const Icon(Icons.send, size: 16), label: const Text('واتساب')),
+          if (inv != null) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => sendAndAsk(context, '${inv['wa']}', name: '${c['name'] ?? ''}'), icon: const Icon(Icons.send, size: 16), label: const Text('واتساب')),
           if (c['mapUrl'] != null) TextButton(onPressed: () => openExternal('${c['mapUrl']}'), child: const Text('الخريطة')),
           TextButton(onPressed: () => act(contactPath.replaceAll('{id}', id), contactPath.contains('coverage') ? {if (c['contactedAt'] != null) 'undo': true} : {'shopId': id, if (c['contactedAt'] != null) 'sent': false}), child: Text(c['contactedAt'] != null ? 'تراجع' : 'تم التواصل')),
         ]),
@@ -723,7 +724,7 @@ class _PartnersState extends _AdminState<PartnersAdminScreen> {
           Text('الحصة المتراكمة ${x['money']['accrued']} ريال · المصروف ${x['money']['paid']} ريال', style: const TextStyle(fontSize: 13)),
           Wrap(spacing: 6, children: [
             if (x['panel'] != null) OutlinedButton(onPressed: () => openShopPanel(context, x['panel'], '${x['name']}'), child: const Text('لوحته')),
-            if (x['wa'] != null) OutlinedButton(onPressed: () => openExternal('${x['wa']}'), child: const Text('واتساب')),
+            if (x['wa'] != null) OutlinedButton(onPressed: () => sendAndAsk(context, '${x['wa']}', name: '${x['name'] ?? ''}'), child: const Text('واتساب')),
             if (_isOwner && x['status'] == 'active') TextButton(onPressed: () => act('/api/admin/partners/${x['id']}/suspend', {}, 'إيقاف المحل؟ يُسحب توثيق عماله غير المقيَّمين.'), child: const Text('إيقاف', style: TextStyle(color: Colors.red))),
             if (_isOwner && x['status'] != 'active') TextButton(onPressed: () => act('/api/admin/partners/${x['id']}/resume'), child: const Text('استئناف')),
             if (_isOwner && (x['money']['accrued'] ?? 0) > 0) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/partners/${x['id']}/settle', {}, 'تعليم ${x['money']['accrued']} ريال كمصروفة؟ (يسجَّل في الدفتر فقط؛ حوّل المبلغ بنفسك)'), child: const Text('تسوية')),

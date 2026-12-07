@@ -1,3 +1,4 @@
+import 'send_invite.dart';
 import 'collections.dart';
 import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
@@ -681,6 +682,7 @@ class _DispatchTabState extends State<_DispatchTab> with _Live {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح واتساب. تأكد أنه مثبّت على جوالك.')));
       return;                                                  // لا نُعلّمها مُرسلة إن لم تُفتح
     }
+    if (!mounted || !await confirmDidSend(context, '${it['name'] ?? ''}')) return;
     await guard(() async => await Api.post('/api/admin/outbox/${it['id']}/mark', {}));
     if (mounted) setState(() => it['sent'] = true);
   }

@@ -1,3 +1,4 @@
+import 'send_invite.dart';
 import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
@@ -73,6 +74,7 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح واتساب. تأكد أنه مثبّت على جوالك.')));
       return;
     }
+    if (!mounted || !await confirmDidSend(context, '${s['name'] ?? ''}')) return;
     if (s['outboxId'] != null) await _act('/api/admin/outbox/${s['outboxId']}/mark');   // علّمناها مُرسلة بعد فتح واتساب فعلاً
   }
 

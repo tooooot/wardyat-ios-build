@@ -339,7 +339,7 @@ class ShopWorkerScreen extends StatelessWidget {
           final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EditWorkerScreen(token: token, worker: worker)));
           if (ok == true && context.mounted) Navigator.pop(context);
         }),
-        if (worker['claimed'] != true && worker['share'] != null) GuideButton('أرسل له الدعوة بالواتساب', color: const Color(0xFF25D366), onPressed: () => sendInvite(context, '${worker['share']}')),
+        if (worker['claimed'] != true && worker['share'] != null) GuideButton('أرسل له الدعوة بالواتساب', color: const Color(0xFF25D366), onPressed: () async { await sendInvite(context, '${worker['share']}'); if (context.mounted) await confirmDidSend(context, '${worker['name'] ?? ''}'); }),
         TextButton(onPressed: () => _act(context, paused ? 'resume' : 'pause', paused ? 'عاد للعمل' : 'أوقفته مؤقتاً'), child: Text(paused ? 'أعده للعمل' : 'أوقفه مؤقتاً')),
         TextButton(onPressed: () => _act(context, 'remove', 'أُزيل من فريقك'), child: const Text('أزله من فريقي', style: TextStyle(color: guideRed))),
       ]),

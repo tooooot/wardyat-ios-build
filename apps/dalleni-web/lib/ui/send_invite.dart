@@ -45,7 +45,10 @@ Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'ت�
   m.clearSnackBars();
   m.showSnackBar(SnackBar(
     key: const Key('invite_video_bar'),
-    duration: const Duration(seconds: 60),
+    duration: const Duration(seconds: 12),
+    persist: false,            // الشريط ذو الزر يبقى للأبد افتراضياً: يختفي وحده، وله ✕، ويُسحب
+    showCloseIcon: true,
+    dismissDirection: DismissDirection.horizontal,
     content: Text('أرسلت الرسالة؟ للمقطع: اختر صاحب الرقم ${v.phone.length > 4 ? '…${v.phone.substring(v.phone.length - 4)}' : v.phone} من قائمة واتساب واضغط إرسال مرة واحدة'),
     action: SnackBarAction(
       label: 'أرسل الفيديو',
@@ -62,7 +65,7 @@ Future<bool> confirmDidSend(BuildContext context, String name) async {
     barrierDismissible: false,
     builder: (ctx) => AlertDialog(
       key: const Key('sent_dialog'),
-      title: Text('هل أرسلتَ الرسالة إلى $name؟'),
+      title: Text(name.isEmpty ? 'هل أرسلتَ الرسالة؟' : 'هل أرسلتَ الرسالة إلى $name؟'),
       content: const Text('إن أغلقتَ واتساب دون إرسال فاختر «لا، لم أرسل»، فلا نسجّل أنها أُرسلت.'),
       actions: [
         TextButton(key: const Key('sent_no'), onPressed: () => Navigator.pop(ctx, false), child: const Text('لا، لم أرسل')),
@@ -71,6 +74,18 @@ Future<bool> confirmDidSend(BuildContext context, String name) async {
     ),
   );
   return r == true;
+}
+
+/// كل إرسال يخرج من التطبيق: يفتح واتساب ثم يسأل «هل أرسلتَ؟». لا يُسجَّل شيء إلا إن قال نعم
+Future<bool> sendAndAsk(BuildContext context, String url, {String name = ''}) async {
+  try {
+    await openExternal(url);
+  } catch (_) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح واتساب. تأكد أنه مثبّت على جوالك.')));
+    return false;
+  }
+  if (!context.mounted) return false;
+  return confirmDidSend(context, name);
 }
 
 /// wa.me/<رقم>?text=... ← whatsapp://send?phone=<رقم>&text=... (null إن لم يكن رابط wa.me برقم)
@@ -84,7 +99,7 @@ String? whatsappAppUrl(String waUrl) {
 }
 
 /// يرسل فيديو الشرح ملفاً وحده إلى هذا الرقم (لمن فقد الفيديو أو الرابط)، مع حارس يمنع تكراره بالخطأ لنفس الرقم
-Future<void> sendGuideVideo(BuildContext context, {required String phone, required String asset, String? fallbackUrl, String error = 'تعذّر فتح واتساب على جوالك'}) async {
+Future<void> sendGuideVideo(BuildContext context, {required String phone, required String asset, String name = '', String? fallbackUrl, String error = 'تعذّر فتح واتساب على جوالك'}) async {
   if (_videoBusy) return;
   final key = '$phone|$asset';
   final before = _videoSent[key];
@@ -105,8 +120,9 @@ Future<void> sendGuideVideo(BuildContext context, {required String phone, requir
   _videoBusy = true;
   try {
     final ok = await Native.shareFileFn(asset, '', phone);
-    if (ok) _videoSent[key] = DateTime.now();
     if (!ok && context.mounted && fallbackUrl != null) await safeOpen(context, fallbackUrl, error: error);
+    // سؤال الإرسال للفيديو أيضاً: من قال «لا» يُرسله ثانية بلا تحذير التكرار
+    if ((ok || fallbackUrl != null) && context.mounted && await confirmDidSend(context, name) && ok) _videoSent[key] = DateTime.now();
   } finally {
     _videoBusy = false;
   }

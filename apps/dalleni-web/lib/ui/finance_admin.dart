@@ -1,3 +1,4 @@
+import 'send_invite.dart';
 import 'net/common.dart' show InfoRow;
 import 'collections.dart';
 import 'dart:convert';
@@ -145,7 +146,7 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                     Text('${c['name']} · ${c['due']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
                     Text('${c['count']} طلب', style: const TextStyle(color: Colors.black54)),
                     Wrap(spacing: 8, children: [
-                      if (c['phone'] != null) OutlinedButton(onPressed: () => openExternal('https://wa.me/${c['phone']}?text=${Uri.encodeComponent('السلام عليكم، عليكم عمولة معلم ${c['due']} ريال عن ${c['count']} طلب. ادفعوها لنا، ثم من التطبيق: الأرباح ← سدّدت وارفعوا الإيصال. شكراً لكم')}'), child: const Text('تذكير يدوي')),
+                      if (c['phone'] != null) OutlinedButton(onPressed: () => sendAndAsk(context, 'https://wa.me/${c['phone']}?text=${Uri.encodeComponent('السلام عليكم، عليكم عمولة معلم ${c['due']} ريال عن ${c['count']} طلب. ادفعوها لنا، ثم من التطبيق: الأرباح ← سدّدت وارفعوا الإيصال. شكراً لكم')}'), child: const Text('تذكير يدوي')),
                       FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _post('/api/admin/commissions/${c['workerId']}/settle', 'تسوية ${c['due']} ريال على «${c['name']}» كمستلمة؟ لا تسوِّ إلا ما وصلك فعلاً.'), child: const Text('سوِّ ما وصل')),
                     ]),
                   ]))),

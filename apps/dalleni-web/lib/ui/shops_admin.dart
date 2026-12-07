@@ -1,3 +1,4 @@
+import 'send_invite.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
@@ -49,11 +50,7 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
   }
 
   Future<void> _wa(String url) async {
-    try {
-      await openExternal(url);
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح واتساب. تأكد أنه مثبّت على جوالك.')));
-    }
+    await sendAndAsk(context, url);
   }
 
   Future<void> _approve(Map<String, dynamic> s) async {
