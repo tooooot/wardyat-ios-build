@@ -97,13 +97,21 @@ void main() {
   testWidgets('بطاقة الدعوة: مرحلتها وشريط الرحلة، واختيار السبب والموعد من البطاقة', (t) async {
     await setupApp(t, user: me());
     final now = DateTime.now().millisecondsSinceEpoch;
-    final data = {'role': 'shop', 'reasons': ['لم يرد', 'يبغى شرح'], 'items': [{'id': 'v1', 'name': 'محل النور', 'phone': '966555000001', 'state': 'sent', 'inviteId': 'v1', 'wa': 'https://wa.me/966555000001', 'stage': 'sent', 'since': now - 3 * 86400000, 'reason': null, 'next': null, 'log': []}]};
+    final data = {'role': 'shop', 'reasons': ['لم يرد', 'يبغى شرح'], 'items': [{'id': 'v1', 'name': 'محل النور', 'phone': '966555000001', 'state': 'sent', 'inviteId': 'v1', 'wa': 'https://wa.me/966555000001', 'stage': 'sent', 'since': now - 3 * 86400000, 'reason': null, 'next': null, 'log': [], 'origin': 'invite', 'originText': 'جاء من دعوة أرسلها المدير', 'events': [{'t': now - 3 * 86400000, 'text': 'أُرسل الرابط'}], 'info': [['المدينة', 'جدة']]}]};
     server.json('GET', '/api/admin/people/shop', data);
     server.json('POST', '/api/admin/invites/v1/follow', {'ok': true});
     await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'shop'))));
     await settle(t, 4);
     expect(find.byType(JourneyBar), findsOneWidget);          // رحلة المدعو حتى «قبض»
-    expect(find.text('قبض'), findsOneWidget);
+    expect(find.text('يعمل'), findsOneWidget);
+    expect(find.byKey(const Key('origin_v1')), findsOneWidget);   // تمييز: من دعوة أم سجّل بنفسه
+    await t.tap(find.byKey(const Key('who_v1')));                 // الضغط على الاسم يفتح التفاصيل
+    await settle(t, 4);
+    expect(find.byKey(const Key('who_sheet')), findsOneWidget);
+    expect(find.textContaining('جاء من دعوة'), findsWidgets);
+    expect(find.textContaining('أُرسل الرابط'), findsOneWidget);
+    await t.tapAt(const Offset(5, 5));
+    await settle(t, 3);
     await t.tap(find.byKey(const Key('fw_why_v1')));
     await settle(t, 4);
     await t.tap(find.byKey(const Key('why_يبغى شرح')));   // اختيار السبب يحفظ مباشرة
