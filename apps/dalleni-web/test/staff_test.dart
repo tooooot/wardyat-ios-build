@@ -1312,6 +1312,7 @@ void moreByRoleTests() {
     ]});
     server.json('POST', '/api/admin/staff/a1b2c3d4e5/remove', {'ok': true, 'movable': 3, 'left': 0, 'deleted': true});
     await goPeople(t, 'supervisors');
+    await openMore(t, 'a1');
     await t.tap(find.byKey(const Key('rm_a1')));
     await t.pumpAndSettle();
     await t.ensureVisible(find.byKey(const Key('sup_delete')));
@@ -1333,6 +1334,7 @@ void moreByRoleTests() {
     server.json('POST', '/api/admin/invites/v2/delete', {'ok': true});
     await goPeople(t, 'supervisors');
     expect(find.byKey(const Key('bar_v2')), findsOneWidget);
+    await openMore(t, 'v2');
     await t.tap(find.byKey(const Key('del_v2')));
     await t.pumpAndSettle();
     (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();

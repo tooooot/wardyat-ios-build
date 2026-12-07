@@ -323,9 +323,11 @@ void main() {
     await t.pumpAndSettle();
     expect(launched.last, startsWith('https://wa.me/966555000333'));
     expect(server.where('POST', '/api/partner/p1/invites/w9/sent'), hasLength(1));
+    await openMore(t, 'w9');
     await t.tap(find.byKey(const Key('vid_w9')));                             // وفيديو المهام وحده
     await t.pumpAndSettle();
     expect(shared, ['v/guide-tech.mp4|966555000333']);
+    await openMore(t, 'w9');
     await t.tap(find.byKey(const Key('del_w9')));
     await t.pumpAndSettle();
     (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
@@ -348,6 +350,7 @@ void main() {
     await t.tap(find.byKey(const Key('np_add')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('person_inv_v7')), findsOneWidget);           // بطاقة متابعة
+    await openMore(t, 'v7');
     expect(find.byKey(const Key('vid_v7')), findsOneWidget);                  // فيها فيديو المهام
     expect(find.byKey(const Key('next_v7')), findsOneWidget);                 // والرسالة بالرابط
   });
@@ -363,6 +366,7 @@ void main() {
     await t.tap(find.text('فريقي'));
     await t.pumpAndSettle();
     expect(find.text('اردو'), findsWidgets);                                  // لغة رسالته المقترحة من رقمه
+    await openMore(t, 'w9');
     await t.tap(find.byKey(const Key('lang_w9')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('msglang_en')));
@@ -388,9 +392,11 @@ void main() {
     await t.tap(find.byKey(const Key('next_x1')));
     await t.pumpAndSettle();
     expect(launched.last, startsWith('https://wa.me/966555000444'));
+    await openMore(t, 'x1');
     await t.tap(find.byKey(const Key('vid_x1')));
     await t.pumpAndSettle();
     expect(shared, ['v/guide-tech.mp4|966555000444']);
+    await openMore(t, 'x1');
     await t.tap(find.byKey(const Key('del_x1')));
     await t.pumpAndSettle();
     (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
@@ -697,8 +703,10 @@ void main() {
     expect(find.byKey(const Key('sup_n_shops_a1b2c3d4e5')), findsOneWidget);
     expect(find.text('8 ريال'), findsOneWidget);
     expect(find.byKey(const Key('sup_settle_a1b2c3d4e5')), findsOneWidget);
+    await openMore(t, 'a1');
     expect(find.byKey(const Key('call_a1')), findsOneWidget);
     expect(find.textContaining('محل النور'), findsOneWidget);
+    await openMore(t, 'a1');
     await t.tap(find.byKey(const Key('rm_a1')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('sup_tf_b2c3d4e5f6')));
@@ -719,6 +727,7 @@ void main() {
     server.json('POST', '/api/admin/staff/a1b2c3d4e5/remove', {'ok': true, 'movable': 0, 'left': 0, 'shopsDeleted': 2, 'deleted': true});
     await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'supervisor'))));
     await t.pumpAndSettle();
+    await openMore(t, 'a1');
     await t.tap(find.byKey(const Key('rm_a1')));
     await t.pumpAndSettle();
     await t.ensureVisible(find.byKey(const Key('sup_tf_delete')));

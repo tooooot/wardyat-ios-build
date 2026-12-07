@@ -213,7 +213,9 @@ void main() {
     await settle(t, 6);
     expect(launched.last, startsWith('https://wa.me/966555040404'));
     expect(server.where('POST', '/api/worker/est/sent'), isNotEmpty);
+    await openMore(t, 'e1');
     await t.ensureVisible(find.byKey(const Key('vid_e1')));
+    await openMore(t, 'e1');
     await t.tap(find.byKey(const Key('vid_e1')));
     await settle(t, 6);
     expect(shared, ['v/guide-est.mp4|966555040404']);

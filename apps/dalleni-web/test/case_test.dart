@@ -112,6 +112,9 @@ void main() {
     expect(find.textContaining('أُرسل الرابط'), findsOneWidget);
     await t.tapAt(const Offset(5, 5));
     await settle(t, 3);
+    expect(find.byKey(const Key('fw_why_v1')), findsNothing);       // الثانوي مطوي تحت «المزيد»
+    expect(find.byKey(const Key('next_v1')), findsOneWidget);       // والزر الكبير ظاهر
+    await openMore(t, 'v1');
     await t.tap(find.byKey(const Key('fw_why_v1')));
     await settle(t, 4);
     await t.tap(find.byKey(const Key('why_يبغى شرح')));   // اختيار السبب يحفظ مباشرة

@@ -190,3 +190,13 @@ Map<String, dynamic> catalogJson() => {
           ]
       }
     };
+
+/// يفتح «المزيد» على بطاقة الشخص ليظهر ما تحته من أزرار (لا يفعل شيئاً إن كان مفتوحاً)
+Future<void> openMore(WidgetTester t, String id) async {
+  if (find.byKey(Key('more_panel_$id')).evaluate().isNotEmpty) return;
+  final b = find.byKey(Key('more_$id'));
+  if (b.evaluate().isEmpty) return;
+  await t.ensureVisible(b);
+  await t.tap(b);
+  await t.pump(const Duration(milliseconds: 300));
+}

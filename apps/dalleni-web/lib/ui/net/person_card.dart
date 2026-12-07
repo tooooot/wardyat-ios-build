@@ -95,12 +95,14 @@ class PersonActionCard extends StatefulWidget {
 }
 
 class _PersonActionCardState extends State<PersonActionCard> {
-  bool open = false, busy = false;
+  bool open = false, busy = false, more = false;
   /// مصير محلات المشرف عند إزالته: auto | none | delete | معرّف مشرف آخر
   String transfer = 'auto';
 
   Map<String, dynamic> get i => widget.i;
   bool get linked => i['state'] == 'linked' || i['state'] == 'tasked';
+  /// أزرار ثانوية تُطوى تحت «المزيد»: الزر الكبير الواحد هو الخطوة التالية
+  bool get _hasMore => i['phone'] != null || (widget.owner && (linked || (isSup && i['staffId'] != null))) || ((widget.owner || widget.api != null) && !linked && i['inviteId'] != null) || (!linked && i['inviteId'] != null && widget.api?.lang != null);
   bool get isSup => widget.role == 'supervisor';
   PersonApi get api => widget.api ?? PersonApi.admin(widget.role);
 
@@ -483,17 +485,20 @@ class _PersonActionCardState extends State<PersonActionCard> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             _nextButton(),
+            if (owner && maps(i['candidates']).isNotEmpty) FilledButton(key: Key('fw_link_${i['id']}'), onPressed: _linkUser, child: const Text('سجّل؟ اربطه')),
+            if (due > 0 && owner) FilledButton(key: Key('sup_settle_${i['staffId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC107), foregroundColor: Colors.black87), onPressed: busy ? null : _settle, child: const Text('حوّلتُ له المستحقات')),
+            if (_hasMore) TextButton.icon(key: Key('more_${i['id']}'), onPressed: () => setState(() => more = !more), icon: Icon(more ? Icons.expand_less : Icons.more_horiz, size: 20), label: const Text('المزيد')),
+          ]),
+          if (more) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(key: Key('more_panel_${i['id']}'), spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (pending && api.lang != null) OutlinedButton.icon(key: Key('lang_${i['id']}'), onPressed: _lang, icon: const Icon(Icons.translate, size: 18), label: Text('${kLangNames[i['lang'] ?? 'ar'] ?? ''}')),
             if (i['phone'] != null && _guideAsset[widget.role] != null) OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: '${i['guideVideo'] ?? _guideAsset[widget.role]}'), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام')),
             if (i['phone'] != null) OutlinedButton.icon(key: Key('call_${i['id']}'), onPressed: _call, icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
-            if (owner && maps(i['candidates']).isNotEmpty) FilledButton(key: Key('fw_link_${i['id']}'), onPressed: _linkUser, child: const Text('سجّل؟ اربطه')),
             if (pending && stage.isNotEmpty) OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟')),
-            if (due > 0 && owner) FilledButton(key: Key('sup_settle_${i['staffId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC107), foregroundColor: Colors.black87), onPressed: busy ? null : _settle, child: const Text('حوّلتُ له المستحقات')),
             if (owner && isSup && i['staffId'] != null) OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف')),
             if (owner && linked) OutlinedButton.icon(key: Key('tree_${i['id']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TreeScreen(role: widget.role, id: '${i['staffId'] ?? i['id']}', name: '${i['name']}'))), icon: const Icon(Icons.account_tree_outlined, size: 18), label: const Text('الشجرة')),
             if (owner && linked) OutlinedButton.icon(key: Key('cv_${i['id']}'), onPressed: busy ? null : _convert, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('بدّل دوره')),
             if ((owner || widget.api != null) && pending) OutlinedButton.icon(key: Key('del_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: _deleteInvite, icon: const Icon(Icons.delete_outline, size: 18), label: const Text('احذف الدعوة')),
-          ]),
+          ])),
           if (open) _panel(),
         ]),
       ),
