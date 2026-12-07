@@ -133,9 +133,9 @@ function compute(admin, { inScope, userInScope }, full = true) {
   }
   if (!full) for (let i = cards.length - 1; i >= 0; i--) if (['follow', 'areas'].includes(cards[i].go)) cards.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
-  // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة ثم محل جديد
+  // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة، و«محل جديد» بعد كل ما هو عاجل أو منتظر
   const FIRST = owner ? ['waiting', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['sup_wait', 'journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
-  const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
+  const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length + rank.warn + 1.5 : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   const stats = [];
   if (role === 'finance') { const due = (d.commissions || []).filter((c) => c.status === 'due').reduce((a, c) => a + c.amount, 0); const share = (d.ledger || []).filter((e) => e.status === 'accrued').reduce((a, e) => a + (e.share || 0), 0); stats.push({ label: 'عمولات لنا لم تُحصَّل', value: `${Math.round(due * 100) / 100} ريال` }, { label: 'حصص علينا لم تُحوَّل', value: `${Math.round(share * 100) / 100} ريال` }); }

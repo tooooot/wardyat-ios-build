@@ -388,6 +388,7 @@ const Map<String, String> kEn = {
   'متأخر': 'Late',
   'أضف أول فني': 'Add your first technician',
   'من جهات الاتصال، ثم دعوة بالواتساب': 'From contacts, then an invitation on WhatsApp',
+  'جهّز محلك للطلبات': 'Get your shop ready for orders',
   'محلك جاهز للطلبات': 'Your shop is ready for orders',
   'أول خطوة: فني واحد': 'First step: one technician',
   'اقبل فنييك': 'Accept your technicians',

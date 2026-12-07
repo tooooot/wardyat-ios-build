@@ -388,6 +388,7 @@ const Map<String, String> kFil = {
   'متأخر': 'Huli',
   'أضف أول فني': 'Idagdag ang unang technician',
   'من جهات الاتصال، ثم دعوة بالواتساب': 'Mula sa contacts, saka imbitasyon sa WhatsApp',
+  'جهّز محلك للطلبات': 'Ihanda ang tindahan mo para sa mga order',
   'محلك جاهز للطلبات': 'Handa na ang tindahan mo para sa mga order',
   'أول خطوة: فني واحد': 'Unang hakbang: isang technician',
   'اقبل فنييك': 'Tanggapin ang mga technician mo',

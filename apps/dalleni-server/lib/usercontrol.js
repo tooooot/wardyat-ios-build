@@ -75,7 +75,7 @@ const shopRows = (from, skipId) => nearShops(from, skipId).filter((s) => s.km !=
 const shopGroup = (kind, title, from, skipId) => {
   const items = shopRows(from, skipId); if (items.length) return { kind, title, items };
   const far = nearShops(from, skipId).filter((s) => s.km != null).sort((a, b) => a.km - b.km)[0];
-  return { kind, title, items, note: far ? `لا محل قريباً: أقرب مسجّل يبعد ${far.km} كم` : 'لا محل قريباً مسجّلاً' };
+  return { kind, title, items, note: far ? `لا محل آخر قريباً: أقرب مسجّل يبعد ${far.km} كم` : 'لا محل آخر قريباً مسجّلاً' };
 };
 
 function workersFor(r, skipId) {

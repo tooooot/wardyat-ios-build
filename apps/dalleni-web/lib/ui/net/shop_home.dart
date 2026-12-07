@@ -151,7 +151,7 @@ class _ShopHomeState extends State<ShopHome> {
       task = TaskCard(key: const Key('task_add'), icon: Icons.person_add_alt_1, title: workers.isEmpty ? 'أضف أول فني' : 'أضف فنيين', sub: 'من جهات الاتصال، ثم دعوة بالواتساب', onTap: _addWorkers);
     }
     final ready = [workers.isNotEmpty, verified > 0, online > 0].where((x) => x).length;
-    out.add(Progress(title: 'محلك جاهز للطلبات', done: ready, total: 3, hint: workers.isEmpty ? 'أول خطوة: فني واحد' : verified == 0 ? 'اقبل فنييك' : online == 0 ? 'اطلب من فنييك تفعيل «متصل»' : 'تستقبل الطلبات الآن'));
+    out.add(Progress(title: ready == 3 ? 'محلك جاهز للطلبات' : 'جهّز محلك للطلبات', done: ready, total: 3, hint: workers.isEmpty ? 'أول خطوة: فني واحد' : verified == 0 ? 'اقبل فنييك' : online == 0 ? 'اطلب من فنييك تفعيل «متصل»' : 'تستقبل الطلبات الآن'));
     final partner = Map<String, dynamic>.from((st?['partner'] ?? {}) as Map);
     if (partner['status'] == 'suspended') out.add(InfoRow(icon: Icons.block, title: 'حسابك موقوف', sub: '${partner['suspendReason'] ?? 'تواصل مع الإدارة'}'));
     out.add(task);
