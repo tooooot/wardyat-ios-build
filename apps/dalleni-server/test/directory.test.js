@@ -23,6 +23,7 @@ test('كل أنواع الحسابات تظهر في قائمتها، ولا أ�
   d.establishments.e1 = { id: 'e1', userId: 'estu', name: 'مؤسسة', phone: '966500000005', confirmedAt: now, createdAt: now };
   const c = await get('/api/admin/customers');
   for (const id of ['cust_new', 'cust_nophone']) assert.ok(c.items.some((x) => x.userId === id), 'عميل بلا طلب غير ظاهر: ' + id);
+  assert.ok(c.items.every((x) => typeof x.craft === 'string' && typeof x.lastStatus === 'string' && typeof x.name === 'string'), 'نسخة المتجر تنهار على null');
   const r = await get('/api/admin/reconcile');
   assert.deepStrictEqual(r.missing, [], JSON.stringify(r.missing));
   const rec = require('../lib/directory').recent();

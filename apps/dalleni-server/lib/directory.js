@@ -27,9 +27,10 @@ function customers(scope) {
     c.n++; if (!c.last || r.createdAt > c.last.createdAt) c.last = r;
   }
   if (!scope) for (const u of Object.values(d().users)) if (!u.test && !by[u.id] && roleOf(u) === 'customer') by[u.id] = { userId: u.id, n: 0, last: null };
+  // craft وlastStatus نص دائماً: واجهة نسخة المتجر المضمَّنة تنهار على null
   return Object.values(by).map((c) => {
     const u = d().users[c.userId] || {}; const z = c.last ? districts.nearest(c.last) : null;
-    return { userId: c.userId, name: u.name || u.email || '', phone: u.phone || null, requests: c.n, createdAt: u.createdAt || 0, lastRequestId: c.last ? c.last.id : null, lastAt: c.last ? c.last.createdAt : u.createdAt || 0, lastStatus: c.last ? c.last.status : null, craft: c.last ? c.last.craft : null, districtId: z ? z.id : null, district: c.last ? (z ? z.name : 'خارج الأحياء') : 'لم يطلب بعد' };
+    return { userId: c.userId, name: u.name || u.email || '', phone: u.phone || null, requests: c.n, createdAt: u.createdAt || 0, lastRequestId: c.last ? c.last.id : null, lastAt: c.last ? c.last.createdAt : u.createdAt || 0, lastStatus: c.last ? c.last.status : '', craft: c.last ? c.last.craft : '', districtId: z ? z.id : null, district: c.last ? (z ? z.name : 'خارج الأحياء') : 'لم يطلب بعد' };
   }).sort((a, b) => b.lastAt - a.lastAt);
 }
 
