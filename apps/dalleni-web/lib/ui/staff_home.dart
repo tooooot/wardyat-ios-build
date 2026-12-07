@@ -449,7 +449,8 @@ class _MoreTab extends StatelessWidget {
   Widget _h(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.black54)));
 
   List<Widget> _sections(BuildContext c, String role) {
-    final all = _moreSections(role);
+    // موظف المال: المال في «عملي» فلا يتكرر هنا
+    final all = _moreSections(role).where((e) => !(role == 'finance' && e.$1 == 'المال')).toList();
     if (all.isEmpty) return [];
     void open((String, String, IconData, List<(String, Widget)>) e) => Navigator.of(c).push(MaterialPageRoute(
         builder: (ctx) => e.$4.length == 1 ? e.$4.first.$2 : HubScreen(title: e.$1, tabs: e.$4, bar: staffNavBar(ctx))));
@@ -640,7 +641,7 @@ class _AlertsTabState extends State<_AlertsTab> with _Live {
                   _callBtn('اتصل بالعميل', a['customerPhone']),
                   _callBtn('اتصل بالعامل', a['workerPhone']),
                   if (_fullAccess && a['requestId'] != null) OutlinedButton(key: Key('alert_open_${a['key']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: a['requestId']))), child: const Text('افتح الطلب')),
-                  if (_fullAccess && (a['kind'] == 'recruit' || a['kind'] == 'stuck')) FilledButton(key: Key('alert_recruit_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), child: const Text('دلّني على الحل', style: TextStyle(fontWeight: FontWeight.w900))),
+                  if (_fullAccess && (a['kind'] == 'recruit' || a['kind'] == 'stuck')) FilledButton(key: Key('alert_recruit_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), child: const Text('جنّد فنياً لحيّه', style: TextStyle(fontWeight: FontWeight.w900))),
                   if (_fullAccess && a['kind'] == 'vehicle') FilledButton(key: Key('alert_vehicle_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VehiclesAdminScreen())), child: const Text('راجع السيارة')),
                   if ('${a['key']}'.startsWith('link:')) FilledButton(key: Key('alert_clear_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () async { await guard(() async => await Api.post('/api/admin/linklog/${'${a['key']}'.substring(5)}/resolve', {})); load(); }, child: const Text('أزل التنبيه')),
                   if (a['kind'] == 'support') FilledButton(key: Key('alert_support_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportAdminScreen())), child: const Text('افتح الرسائل')),
@@ -946,7 +947,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
                       style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)),
                       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())),
                       icon: const Icon(Icons.how_to_reg_outlined, size: 18),
-                      label: const Text('دلّني على الحل', style: TextStyle(fontWeight: FontWeight.w900)),
+                      label: const Text('جنّد فنياً لحيّه', style: TextStyle(fontWeight: FontWeight.w900)),
                     ),
                 ]),
               ]),

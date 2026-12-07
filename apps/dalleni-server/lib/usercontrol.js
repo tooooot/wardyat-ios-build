@@ -115,7 +115,7 @@ function view(role, id, by) {
   if (!owner) a.push('ask_suspend');
   else {
     if (exists) {
-      if (status === 'suspended') a.push('resume'); else if (status === 'unapproved') a.push('approve'); else if (status === 'active') a.push('suspend');
+      if (status === 'suspended') a.push('resume'); else if (status === 'unapproved') a.push('approve'); else if (status === 'active' || (status === 'pending' && role === 'worker')) a.push('suspend');
       if (['active', 'suspended'].includes(status) && ['worker', 'shop', 'est'].includes(role)) a.push('unapprove');
     }
     if (x.role === 'worker' && x.w && status === 'pending' && require('./shoprule').shopOk(x.w)) a.push('approve');
@@ -124,7 +124,8 @@ function view(role, id, by) {
   }
   const owed = owner && x.w ? (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((s, c) => s + c.amount, 0) : 0;
   const dues = owed > 0 ? { workerId: x.w.id, amount: owed } : null;
-  return { role, id, name: x.name, phone: x.phone, dues, status, banned: persons.banned(x.phone), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
+  const linkWorker = owner && x.w && !require('./shoprule').shopOk(x.w) && status === 'pending' ? x.w.id : null;
+  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, banned: persons.banned(x.phone), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
 }
 
 function suspend(x, reason) {

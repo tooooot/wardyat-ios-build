@@ -136,9 +136,10 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
                   Text(v == null ? 'سيارتي (اختياري)' : '${v['type']}${(v['color'] ?? '').toString().isEmpty ? '' : ' · ${v['color']}'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   Text(stText, key: const Key('car_status'), style: TextStyle(fontSize: 12, color: stColor, fontWeight: FontWeight.w700)),
                 ])),
-                ActionIcon(key: const Key('car_edit'), icon: v == null ? Icons.add : Icons.edit_outlined, label: v == null ? 'أضف' : 'عدّل', onTap: _busy ? null : _vehicle),
               ]),
               const Padding(padding: EdgeInsets.only(top: 6), child: Text('بعد الاعتماد تُمنح شارة «كشف مجاني بسيارتي» وتظهر لك في العروض.', style: TextStyle(fontSize: 12, color: Colors.black54))),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(key: const Key('car_edit'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: _busy ? null : _vehicle, icon: Icon(v == null ? Icons.add : Icons.edit_outlined, size: 18), label: Text(v == null ? 'أضف سيارتك' : 'عدّل سيارتك')),
             ]),
           ),
         ),
@@ -160,9 +161,9 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Text('معرض أعمالي (${gallery.length}/6)', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                const Spacer(),
-                ActionIcon(key: const Key('gallery_add'), icon: Icons.add_a_photo_outlined, label: 'أضف', onTap: _busy || gallery.length >= 6 ? null : _addGallery),
               ]),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(key: const Key('gallery_add'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: _busy || gallery.length >= 6 ? null : _addGallery, icon: const Icon(Icons.add_a_photo_outlined, size: 18), label: const Text('أضف صورة')),
               const SizedBox(height: 8),
               if (gallery.isEmpty) const Text('أضف صور أعمالك السابقة لتظهر في صفحتك العامة.', style: TextStyle(fontSize: 12, color: Colors.black54))
               else Wrap(spacing: 8, runSpacing: 8, children: [

@@ -102,6 +102,29 @@ class _ControlScreenState extends State<ControlScreen> {
     if (j != null && mounted) await load();
   }
 
+  /// كل المحلات الأقرب فالأبعد: الاختيار لك حين لا يوجد قريب
+  Future<void> _link(String workerId) async {
+    final j = await call(context, () => Api.get('/api/admin/workers/$workerId/shops'));
+    if (j == null || !mounted) return;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
+            const Text('اقترح له محلاً (يقبله المحل)', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            if (maps(j['items']).isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('لا محلات مسجّلة بعد')),
+            for (final s in maps(j['items'])) ListTile(key: Key('ctl_shop_${s['partnerId']}'), title: Text('${s['name']}'), subtitle: Text(s['km'] == null ? 'موقعه غير معروف' : '${s['km']} كم'), onTap: () => Navigator.pop(ctx, '${s['partnerId']}')),
+          ]),
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    await call(context, () => Api.post('/api/admin/workers/$workerId/sponsor', {'partnerId': pick, 'suggest': true}));
+    if (mounted) await load();
+  }
+
   Widget _title(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 6), child: Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)));
 
   @override
@@ -126,6 +149,7 @@ class _ControlScreenState extends State<ControlScreen> {
                 for (final to in maps(g['items'])) Card(child: ListTile(key: Key('give_${g['kind']}_${to['id']}'), title: Text('${to['name']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('${to['why']}'), trailing: const Icon(Icons.swap_horiz), onTap: busy ? null : () => _give(g, to))),
               ],
               _title('قرارك'),
+              if (d['linkWorker'] != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: FilledButton.icon(key: const Key('ctl_link'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: busy ? null : () => _link('${d['linkWorker']}'), icon: const Icon(Icons.storefront_outlined), label: const Text('اربطه بمحل'))),
               for (final a in (d['actions'] as List? ?? const []).cast<String>())
                 if (_actions[a] != null)
                   Padding(

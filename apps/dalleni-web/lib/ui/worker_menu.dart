@@ -90,7 +90,7 @@ class _MyMenuTabState extends State<MyMenuTab> {
               ListTile(
                 key: Key('own_${x['id']}'),
                 contentPadding: EdgeInsets.zero,
-                leading: Text(x['icon'].toString(), style: const TextStyle(fontSize: 28)),
+                leading: SvcIcon(x['icon'], size: 28),
                 title: Text(x['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${money(x['price'] as num)} ريال'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [

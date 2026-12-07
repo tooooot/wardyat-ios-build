@@ -21,6 +21,20 @@ class Catalog {
 
 const craftEmoji = {'ac': '❄️', 'plumbing': '🚿', 'electric': '⚡', 'paint': '🎨', 'carpentry': '🪚', 'other': '🛠️'};
 
+const _svcIcons = {'🔍': Icons.search, '🧼': Icons.cleaning_services_outlined, '❄️': Icons.ac_unit, '🔧': Icons.build_outlined, '📦': Icons.inventory_2_outlined, '⚙️': Icons.settings_outlined, '🔌': Icons.power_outlined, '💧': Icons.water_drop_outlined, '🚽': Icons.plumbing, '🚿': Icons.shower_outlined, '♨️': Icons.hot_tub_outlined, '⛽': Icons.water_outlined, '🚾': Icons.wc_outlined, '🔩': Icons.hardware_outlined, '💡': Icons.lightbulb_outline, '⚡': Icons.bolt, '🌀': Icons.mode_fan_off_outlined, '🧵': Icons.cable_outlined, '🗄️': Icons.dashboard_outlined, '🔥': Icons.local_fire_department_outlined, '🏠': Icons.house_outlined, '⬆️': Icons.roofing_outlined, '🚪': Icons.door_front_door_outlined, '🧱': Icons.view_quilt_outlined, '🪣': Icons.format_color_fill_outlined, '🖼️': Icons.wallpaper_outlined, '🏢': Icons.apartment_outlined, '🩹': Icons.healing_outlined, '🔐': Icons.lock_outline, '🍳': Icons.kitchen_outlined, '🧥': Icons.checkroom_outlined, '🛏️': Icons.bed_outlined, '🪚': Icons.carpenter_outlined, '🛠️': Icons.handyman_outlined, '🧹': Icons.cleaning_services_outlined, '🪟': Icons.window_outlined, '➕': Icons.add_circle_outline, '🎨': Icons.palette_outlined};
+
+/// أيقونة خدمة أو حرفة بخط التطبيق نفسه؛ ما لا نعرفه (خدمة خاصة) يبقى برمزه
+class SvcIcon extends StatelessWidget {
+  const SvcIcon(this.emoji, {super.key, this.size = 26});
+  final Object? emoji;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final i = _svcIcons['${emoji ?? '🛠️'}'];
+    return i == null ? Text('$emoji', style: TextStyle(fontSize: size)) : Icon(i, size: size * 1.1, color: const Color(0xFF233D7B));
+  }
+}
+
 String money(num v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 
 /// بلاطة خدمة: أيقونة كبيرة، اسم قصير، سعر عريض ملوّن.
@@ -46,7 +60,7 @@ class ServiceTile extends StatelessWidget {
           border: Border.all(color: on ? cs.primary : Colors.black12, width: on ? 2.5 : 1),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(s['icon'].toString(), style: const TextStyle(fontSize: 26)),
+          SvcIcon(s['icon']),
           Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
           Text(money(price ?? s['price'] as num), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _green)),
           const Text('ريال', style: TextStyle(fontSize: 9, color: Colors.black54)),
@@ -85,7 +99,7 @@ class ServiceChips extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(color: Colors.black.withValues(alpha: .05), borderRadius: BorderRadius.circular(99)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [Text('${s['icon']}', style: TextStyle(fontSize: size * .8)), const SizedBox(width: 4), Text('${s['name'] ?? ''}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))]),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [SvcIcon(s['icon'], size: size * .8), const SizedBox(width: 4), Text('${s['name'] ?? ''}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))]),
             ),
         ]);
 }
@@ -373,7 +387,7 @@ class BillView extends StatelessWidget {
           Wrap(spacing: 14, runSpacing: 6, alignment: WrapAlignment.center, children: [
             for (final i in (bill['items'] as List))
               Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('${i['icon']}${i['qty'] > 1 ? ' ×${i['qty']}' : ''}', style: const TextStyle(fontSize: 26)),
+                Row(mainAxisSize: MainAxisSize.min, children: [SvcIcon(i['icon']), if (i['qty'] > 1) Text(' ×${i['qty']}', style: const TextStyle(fontSize: 18))]),
                 Text('${i['name'] ?? ''}', style: const TextStyle(fontSize: 12)),
                 Text('${money((i['price'] as num) * (i['qty'] as num))} ريال', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _green)),
               ]),

@@ -66,7 +66,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const lateIds = new Set(late.map((x) => x.inv.id));
     const going = network.supervisorSteps().filter((x) => !x.linked && (x.inv.sentAt || x.inv.openedAt || x.inv.boundAt) && !lateIds.has(x.inv.id) && !(x.inv.follow && x.inv.follow.next > Date.now()));   // من له موعد متابعة لا يظهر قبله
     const stg = (v) => (v.boundAt ? 'سجّل ويكمل مهامه' : v.openedAt ? 'فتح الرابط' : 'أُرسلت له الدعوة');
-    card('sup_stalled', 'hourglass_bottom', 'مشرفون لم يرتبطوا', late.length + going.length, 'follow', late.length ? 'warn' : 'info', [...late, ...going].map((x) => `${x.inv.name} · ${stg(x.inv)}`));
+    card('sup_stalled', 'hourglass_bottom', 'مشرفون لم يرتبطوا', late.length + going.length, 'follow', late.length ? 'warn' : 'info', Object.entries([...late, ...going].reduce((o, x) => { (o[stg(x.inv)] = o[stg(x.inv)] || []).push(x.inv.name); return o; }, {})).map(([k, names]) => `${k}: ${names.join('، ')}`));
     // مشرفون ارتبطوا ولم يُرسلوا دعوات ثلاثة محلات بعد يوم: تذكّرهم بنفسك (لا إرسال آلي)
     const journey = require('./journey');
     const slow = Object.entries(store.data().staff || {}).filter(([, x]) => x.role === 'area' && !x.test && Date.now() - (x.at || 0) > 864e5)
@@ -133,7 +133,10 @@ function compute(admin, { inScope, userInScope }, full = true) {
   const FIRST = owner ? ['waiting', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
   const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
-  return { cards, total: cards.reduce((n, c) => n + c.count, 0) };
+  const stats = [];
+  if (role === 'finance') { const due = (d.commissions || []).filter((c) => c.status === 'due').reduce((a, c) => a + c.amount, 0); const share = (d.ledger || []).filter((e) => e.status === 'accrued').reduce((a, e) => a + (e.share || 0), 0); stats.push({ label: 'عمولات لنا لم تُحصَّل', value: `${Math.round(due * 100) / 100} ريال` }, { label: 'حصص علينا لم تُحوَّل', value: `${Math.round(share * 100) / 100} ريال` }); }
+  if (role === 'marketer') { const all = Object.values(journeys.contacts()).map((c) => journeys.view(c)); stats.push({ label: 'مرشحون في المسار', value: String(all.filter((c) => !c.done).length) }, { label: 'اكتملوا', value: String(all.filter((c) => c.done).length) }); }
+  return { cards, stats, total: cards.reduce((n, c) => n + c.count, 0) };
 }
 
 module.exports = { compute };

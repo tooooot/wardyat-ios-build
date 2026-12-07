@@ -1,3 +1,4 @@
+import 'services.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
@@ -57,7 +58,7 @@ class _ServicesAdminScreenState extends State<ServicesAdminScreen> {
                           Card(
                             key: Key('svc_${it['id']}'),
                             child: ListTile(
-                              leading: Text(it['icon'] ?? '🛠️', style: const TextStyle(fontSize: 28)),
+                              leading: SvcIcon(it['icon'], size: 28),
                               title: Text('${it['name']} — ${it['price']} ريال'),
                               subtitle: Text('${it['craftName'] ?? it['craft']} · اقترحه ${(it['by'] ?? {})['name'] ?? ''}'),
                               trailing: Row(mainAxisSize: MainAxisSize.min, children: [

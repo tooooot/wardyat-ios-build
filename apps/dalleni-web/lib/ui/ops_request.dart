@@ -148,7 +148,7 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
           ),
         ),
       if (open && r['recruit'] != null)
-        Padding(padding: const EdgeInsets.only(bottom: 4), child: FilledButton.icon(key: const Key('ops_assign_sup'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), icon: const Icon(Icons.how_to_reg_outlined), label: const Text('دلّني على الحل: عيّن مشرفاً للحي', style: TextStyle(fontWeight: FontWeight.w900)))),
+        Padding(padding: const EdgeInsets.only(bottom: 4), child: FilledButton.icon(key: const Key('ops_assign_sup'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), icon: const Icon(Icons.how_to_reg_outlined), label: const Text('عيّن مشرفاً للحي', style: TextStyle(fontWeight: FontWeight.w900)))),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(14),

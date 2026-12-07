@@ -136,7 +136,7 @@ Card(
               child: ListTile(
                 key: Key('order_${r['id']}'),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                leading: Text(craftEmoji[r['craft']] ?? '🛠️', style: const TextStyle(fontSize: 28)),
+                leading: SvcIcon(craftEmoji[r['craft']], size: 28),
                 title: Text(r['status'] == 'cancelled' ? 'طلب ${craftName(r['craft'])} ملغي' : craftName(r['craft']), style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text([if (r['workerName'] != null) '${r['workerName']}' else if ((r['offers'] ?? 0) is num && (r['offers'] ?? 0) > 0) (r['offers'] == 1 ? 'وصلك عرض' : r['offers'] == 2 ? 'وصلك عرضان' : 'وصلك ${r['offers']} عروض') else if (r['status'] != 'cancelled' && r['status'] != 'done') 'بانتظار فني', relWhen((r['createdAt'] as num).toInt()), if (r['price'] != null) '${money(r['price'])} ريال', if (r['warranty'] == true) 'عليه ضمان'].join(' · '), style: const TextStyle(fontSize: 12)),
                 trailing: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: _tone(r['status'].toString()), borderRadius: BorderRadius.circular(20)), child: Text(r['status'] == 'open' && ((r['offers'] ?? 0) as num) > 0 ? 'وصلت العروض' : _labels[r['status']] ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),

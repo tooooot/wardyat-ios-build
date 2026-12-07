@@ -168,7 +168,7 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
   List<Widget> _moreLinks() => [
         if (suggest.isNotEmpty && unsent.isEmpty) TextButton(key: const Key('jr_pick'), onPressed: busy ? null : _pick, child: const Text('اختر من جهاتي')),
         TextButton(key: const Key('jr_manual'), onPressed: busy ? null : _manual, child: const Text('اكتب الاسم والجوال بدل ذلك')),
-        TextButton(key: const Key('jr_later'), onPressed: widget.onLater, child: const Text('لاحقاً', style: TextStyle(color: muted))),
+        Padding(padding: const EdgeInsets.only(top: 4), child: OutlinedButton.icon(key: const Key('jr_later'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: widget.onLater, icon: const Icon(Icons.login, size: 18), label: const Text('ادخل التطبيق وأضف لاحقاً'))),
       ];
 
   /// المرشحون كلهم بطاقات متساوية: اضغط أي بطاقة فتتركّز (إطار أخضر وتفاصيلها ورابط خريطتها) ويصير الزر السفلي لها

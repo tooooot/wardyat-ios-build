@@ -1,3 +1,4 @@
+import 'customer_shell.dart' show customerTab;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -103,7 +104,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       _focus(_pos, 12);
       // لم نعرف موقعه: لا نتركه يظن أن جدة موقعه، نشرح السبب ونطلب منه التفعيل أو التحديد على الخريطة
       // من جاء من رابط دعوة لا تقاطعه نافذة الموقع فوق صفحة الدخول
-      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && !LinkBinder.invited && (ModalRoute.of(context)?.isCurrent ?? true)) showLocationHelp(context); });
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && customerTab.value == 0 && !LinkBinder.invited && (ModalRoute.of(context)?.isCurrent ?? true)) showLocationHelp(context); });
     }
     _coverage();
     await _loadActive();   // لا نفتح الطلب النشط تلقائياً: تبقى بطاقته أعلى الخريطة والعميل يفتحه بنفسه

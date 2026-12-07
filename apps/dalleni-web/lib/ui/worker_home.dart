@@ -512,7 +512,7 @@ class _ProfileState extends State<_Profile> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(color: _craft == cr['id'] ? Theme.of(context).colorScheme.primary.withValues(alpha: .1) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _craft == cr['id'] ? Theme.of(context).colorScheme.primary : Colors.black12, width: _craft == cr['id'] ? 2.5 : 1)),
-                      child: Column(children: [Text(craftEmoji[cr['id']] ?? '🛠️', style: const TextStyle(fontSize: 26)), Text(cr['name']!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))]),
+                      child: Column(children: [SvcIcon(craftEmoji[cr['id']]), Text(cr['name']!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))]),
                     ),
                   ),
                 ),

@@ -26,6 +26,7 @@ class TodayView extends StatefulWidget {
 
 class _TodayViewState extends State<TodayView> {
   List<Map<String, dynamic>>? _cards;
+  List<Map<String, dynamic>> _stats = const [];
   String? _err;
   Timer? _t;
 
@@ -45,25 +46,30 @@ class _TodayViewState extends State<TodayView> {
   Future<void> _load() async {
     try {
       final j = await Api.get('/api/admin/actions?v=2&cap=2');
-      if (mounted) setState(() { _cards = ((j['cards'] ?? []) as List).cast<Map<String, dynamic>>(); _err = null; });
+      if (mounted) setState(() { _cards = ((j['cards'] ?? []) as List).cast<Map<String, dynamic>>(); _stats = ((j['stats'] ?? []) as List).cast<Map<String, dynamic>>(); _err = null; });
     } on ApiError catch (e) {
       if (mounted && _cards == null) setState(() => _err = e.message);
     }
   }
+
+  List<Widget> _statRows() => [
+        for (final s in _stats) Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(title: Text('${s['label']}'), trailing: Text('${s['value']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF233D7B))))),
+      ];
 
   @override
   Widget build(BuildContext context) {
     final cards = _cards;
     if (cards == null) return Center(child: _err != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_err!, textAlign: TextAlign.center)) : const CircularProgressIndicator());
     if (cards.isEmpty) {
-      return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: const [
-        SupervisorIncome(),
-        AreasBanner(),
-        SizedBox(height: 60),
-        Icon(Icons.check_circle_outline, size: 72, color: Color(0xFF5CB85C)),
-        SizedBox(height: 12),
-        Center(child: Text('كل شيء تمام', key: Key('today_empty'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
-        Center(child: Padding(padding: EdgeInsets.all(8), child: Text('لا شيء ينتظر إجراءك الآن'))),
+      return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: [
+        ..._statRows(),
+        const SupervisorIncome(),
+        const AreasBanner(),
+        const SizedBox(height: 60),
+        const Icon(Icons.check_circle_outline, size: 72, color: Color(0xFF5CB85C)),
+        const SizedBox(height: 12),
+        const Center(child: Text('كل شيء تمام', key: Key('today_empty'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+        const Center(child: Padding(padding: EdgeInsets.all(8), child: Text('لا شيء ينتظر إجراءك الآن'))),
       ]));
     }
     final total = cards.fold<int>(0, (a, c) => a + (c['count'] as int));
@@ -72,6 +78,7 @@ class _TodayViewState extends State<TodayView> {
       child: ListView(key: const Key('today_list'), padding: const EdgeInsets.all(14), children: [
         Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text(total > 0 ? 'ينتظرك ${actionsAr(total)}' : 'لا شيء متأخر', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
         ...actionCards(cards, widget.onGo),
+        ..._statRows(),
         // المهمة أولاً، والتقدّم والدخل بعدها
         const SizedBox(height: 10),
         const SupervisorIncome(),
@@ -114,9 +121,9 @@ class _WaitingCard extends StatelessWidget {
           if (tops.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(tops.join(' · '), style: const TextStyle(fontSize: 14, color: Colors.black54))),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 6, children: [
-            FilledButton.icon(key: const Key('waiting_solve'), style: FilledButton.styleFrom(minimumSize: const Size(0, 46), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => onGo('expansion'), icon: const Icon(Icons.how_to_reg_outlined, size: 20), label: const Text('دلّني على الحل', style: TextStyle(fontWeight: FontWeight.w900))),
+            FilledButton.icon(key: const Key('waiting_solve'), style: FilledButton.styleFrom(minimumSize: const Size(0, 46), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => onGo('expansion'), icon: const Icon(Icons.person_add_alt_1_outlined, size: 20), label: const Text('جنّد فنياً لحيّه', style: TextStyle(fontWeight: FontWeight.w900))),
             if (req['phone'] != null) OutlinedButton.icon(key: const Key('waiting_call'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => openExternal('tel:+${req['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
-            if (req['id'] != null) OutlinedButton(key: const Key('waiting_open'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => onGo('request:${req['id']}'), child: const Text('الطلب')),
+            if (req['id'] != null) OutlinedButton(key: const Key('waiting_open'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => onGo('request:${req['id']}'), child: const Text('افتح الطلب أو أغلقه')),
           ]),
         ]),
       ),
