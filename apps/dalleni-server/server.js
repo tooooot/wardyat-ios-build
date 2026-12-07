@@ -618,7 +618,7 @@ async function api(req, res, url) {
     delete db().otps[phone];
     let u = Object.values(db().users).find((x) => x.phone === phone);
     const role = body.role === 'worker' ? 'worker' : 'customer';
-    if (!u) { u = { id: store.id('u'), phone, role, name: String(body.name || '').slice(0, 60), createdAt: now() }; db().users[u.id] = u; require('./lib/directory').announce('سجّل مستخدم جديد', u.name); }
+    if (!u) { u = { id: store.id('u'), phone, role, name: String(body.name || '').slice(0, 60), createdAt: now() }; db().users[u.id] = u; require('./lib/persons').joined(u, role); require('./lib/directory').announce('سجّل مستخدم جديد', u.name); }
     if (role === 'worker') u.role = 'worker';
     if (role === 'worker') {
       const w = Object.values(db().workers).find((x) => x.phone === phone);
@@ -876,7 +876,8 @@ async function api(req, res, url) {
       if (!ph) return send(res, 400, { error: 'أضف رقم جوالك ليتواصل معك الفني', needsPhone: true });
       user.phone = ph;
     }
-    if (user.suspended || require('./lib/persons').banned(user.phone)) return fail(res, 403, require('./lib/persons').BANNED_MSG);
+    if (require('./lib/persons').banned(user)) return fail(res, 403, require('./lib/persons').BANNED_MSG);
+    if (user.suspended) return fail(res, 403, 'حسابك موقوف مؤقتاً من إدارة معلم. للمراجعة تواصل مع الدعم');
     if (clientActiveOnly() && !user.test && !activeCrafts().includes(body.craft)) {
       db().waitlist = db().waitlist || {}; db().waitlist[`${user.id}:${body.craft}`] = { id: `${user.id}:${body.craft}`, userId: user.id, craft: body.craft, lat, lng, at: now() }; store.save();
       return send(res, 409, { error: 'هذه الخدمة لم تُفتح بعد في منطقتك، سجّلنا اهتمامك ونخبرك فور توفرها', waitlisted: true });
@@ -1646,7 +1647,7 @@ async function admin(req, res, url, body) {
       partner: pt ? pt.name : null, sponsor: w.sponsorName || null, paused: !!w.paused, partnerRemoved: !!w.partnerRemoved, jobsList: jobs, lat: w.lat, lng: w.lng });
   }
   mm = p.match(/^\/workers\/([^/]+)\/(verify|suspend)$/);
-  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); if (mm[2] === 'verify' && require('./lib/persons').banned(w.phone)) return fail(res, 403, 'محظور: ارفع الحظر أولاً'); if (mm[2] === 'verify' && !shoprule.shopOk(w)) return fail(res, 400, 'لا يوثَّق فني بلا محل يقبله'); w.verified = mm[2] === 'verify'; if (w.verified) delete w.suspendedAt; else { w.online = false; w.suspendedAt = now(); } audit(mm[2], { worker: w.name }); store.save(); return send(res, 200, { ok: true }); }
+  if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); if (mm[2] === 'verify' && require('./lib/persons').banned(w.phone)) return fail(res, 403, 'محظور: ارفع الحظر أولاً'); if (mm[2] === 'verify' && !shoprule.shopOk(w)) return fail(res, 400, 'لا يوثَّق فني بلا محل يقبله'); w.verified = mm[2] === 'verify'; require('./lib/persons').note(w.phone, 'worker', w.verified ? 'approve' : 'suspend', null, req.admin.name); if (w.verified) delete w.suspendedAt; else { w.online = false; w.suspendedAt = now(); } audit(mm[2], { worker: w.name }); store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/shops\/([^/]+)\/status$/);
   if (mm && m === 'POST') { const s = d.shops[mm[1]]; if (!s || !['unreached', 'contacted', 'registered', 'responsible', 'suspended'].includes(body.status)) return fail(res, 400, 'bad'); s.status = body.status; audit('shopStatus', { shop: s.name, to: body.status }); store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/requests\/([^/]+)\/resolve$/);
@@ -1692,7 +1693,7 @@ async function admin(req, res, url, body) {
     const em = u.emailVerified ? String(u.email || '').toLowerCase() : '';
     if (em && identityFor(em)) return fail(res, 409, 'هذا الحساب في الفريق. احذفه من «الفريق والأدوار» أولاً');
     const bl = account.blockers(u); if (bl.length) return fail(res, 409, bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه').replace(/أنهِ[^.]*|سدّدها أولاً/g, '').trim());
-    const uid0 = u.id; account.remove(u); network.release((x) => x.userId === uid0); audit('userDeleted', { by: req.admin.name }); store.save();
+    const uid0 = u.id; account.remove(u, { by: req.admin.name }); network.release((x) => x.userId === uid0); audit('userDeleted', { by: req.admin.name }); store.save();
     return send(res, 200, { ok: true });
   }
   mm = p.match(/^\/users\/([^/]+)\/alias$/);   // اسمه عند المالك: يقين لأن المالك هو من ربطه
@@ -1867,7 +1868,7 @@ async function admin(req, res, url, body) {
     let deleted = false; let blocked = null;
     if (body.deleteAccount === true && em0) {
       const u = Object.values(d.users).find((x) => x.emailVerified && String(x.email || '').toLowerCase() === em0);
-      if (u) { const bl = account.blockers(u); if (bl.length) blocked = bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه'); else { const uid0 = u.id; account.remove(u); network.release((x) => x.userId === uid0); deleted = true; for (const id of mineInv) delete d.invites[id]; } }
+      if (u) { const bl = account.blockers(u); if (bl.length) blocked = bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه'); else { const uid0 = u.id; account.remove(u, { by: req.admin.name }); network.release((x) => x.userId === uid0); deleted = true; for (const id of mineInv) delete d.invites[id]; } }
     }
     audit('removeSupervisor', { name: sup.name, moved: summary.movable, left: summary.shops - summary.movable, shopsDeleted, deleted, by: req.admin.name }); store.save();
     return send(res, 200, { ok: true, ...summary, left: summary.shops - summary.movable - shopsDeleted, shopsDeleted, invitesFreed: freed, deleted, blocked });
@@ -2589,6 +2590,7 @@ async function webPages(req, res, url) {
         try { const ap = form.user ? JSON.parse(form.user) : null; if (ap && ap.name) nm = [ap.name.firstName, ap.name.lastName].filter(Boolean).join(' '); } catch (_) {}
         u = { id: store.id('u'), phone: null, role: 'customer', name: String(nm).slice(0, 60), email: claims.email || null, emailVerified, identities: [ident], createdAt: now() };
         d.users[u.id] = u;
+        require('./lib/persons').joined(u, 'customer');
         require('./lib/directory').announce('سجّل مستخدم جديد', u.name || u.email);
       }
       if (e.invite) {   // ربط دعوة: يربط الحساب بمن أضافه

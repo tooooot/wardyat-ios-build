@@ -5,7 +5,7 @@ const d = () => store.data();
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const ACTIVE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
 const MOVABLE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted'];   // بعد بدء العمل لا يُنقل الطلب
-const ACTION_AR = { suspend: 'أُوقف مؤقتاً', resume: 'أُعيد للعمل', unapprove: 'أُلغي اعتماده', approve: 'أُعيد اعتماده', transfer: 'نُقلت عهدته', reassign: 'نُقل طلبه الجاري', ban: 'حُظر', unban: 'رُفع الحظر', delete: 'حُذف', ask_suspend: 'طلب المشرف إيقافه', dismiss_ask: 'رُفض طلب الإيقاف', self_delete: 'حذف حسابه بنفسه' };
+const ACTION_AR = { suspend: 'أُوقف مؤقتاً', resume: 'أُعيد للعمل', unapprove: 'أُلغي اعتماده', approve: 'أُعيد اعتماده', transfer: 'نُقلت عهدته', reassign: 'نُقل طلبه الجاري', ban: 'حُظر', unban: 'رُفع الحظر', delete: 'حُذف', ask_suspend: 'طلب المشرف إيقافه', dismiss_ask: 'رُفض طلب الإيقاف', self_delete: 'حذف حسابه بنفسه', register: 'سجّل في التطبيق', rejoin: 'عاد وسجّل من جديد' };
 const km = (a, b) => { if (!a || !b || a.lat == null || b.lat == null) return null; const R = Math.PI / 180; const x = Math.sin((b.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin((b.lng - a.lng) * R / 2) ** 2; return Math.round(12742 * Math.asin(Math.sqrt(x)) * 10) / 10; };
 
 /** من هو صاحب البطاقة فعلاً في سجلات دوره */
@@ -27,6 +27,10 @@ function resolve(role, id, by) {
   const rec = out.w || out.p || out.e || out.s || out.sh;
   if (!out.phone && rec) out.phone = rec.phone || null;
   if (!out.name && rec) out.name = rec.name;
+  // كل معرّفاته: رقمه، وبريد وحساب دخول المرتبط ببطاقته
+  const uid = (rec && rec.userId) || (item && item.userId);
+  const u = out.u || (uid && (d().users || {})[uid]) || null;
+  out.who = { phone: out.phone, email: (u && u.email) || (out.s && out.s.email) || null, identities: (u && u.identities) || [] };
   return out.name || rec || item ? out : null;
 }
 
@@ -34,7 +38,7 @@ const teamOf = (p) => Object.values(d().workers).filter((w) => w.partnerId === p
 const activeJobs = (w) => Object.values(d().requests).filter((r) => r.assignedWorkerId === w.id && ACTIVE.includes(r.status));
 
 function statusOf(x) {
-  if (persons.banned(x.phone)) return 'banned';
+  if (persons.banned(x.who)) return 'banned';
   if (x.role === 'worker' && x.w) return x.w.unapprovedAt ? 'unapproved' : x.w.suspendedAt ? 'suspended' : x.w.verified ? 'active' : 'pending';
   if (x.role === 'shop' && x.p) return x.p.status === 'active' ? 'active' : x.p.status;
   if (x.role === 'est' && x.e) return x.e.unapprovedAt ? 'unapproved' : x.e.status === 'suspended' ? 'suspended' : x.e.confirmedAt ? 'active' : 'pending';
@@ -99,17 +103,23 @@ function replacements(x) {
 }
 
 function history(x) {
-  const p = persons.get(x.phone);
+  const p = persons.get(x.who);
   const dec = ((p && p.log) || []).map((e) => ({ t: e.t, text: `${ACTION_AR[e.action] || e.action}${e.reason ? ' — ' + e.reason : ''}${e.by ? ' (' + e.by + ')' : ''}` }));
   // أحداث رحلته من قائمة «الأشخاص» (بلا قرارات الملف الدائم حتى لا تتكرر)
   const ev = ((x.item && x.item.events) || []).filter((e) => !dec.some((y) => y.t === e.t));
+  // ما حدث قبل بدء السجل ويثبته الحساب نفسه: تاريخ تسجيله، وإيقافه القائم
+  if (x.u) {
+    const has = (...a) => ((p && p.log) || []).some((e) => a.includes(e.action) && e.t >= (x.u.createdAt || 0) - 60000);
+    if (x.u.createdAt && !has('register', 'rejoin')) dec.push({ t: x.u.createdAt, text: ACTION_AR.register });
+    if (x.u.suspended && !has('suspend', 'ban')) dec.push({ t: x.u.suspended.at, text: `${ACTION_AR.suspend}${x.u.suspended.reason ? ' — ' + x.u.suspended.reason : ''}` });
+  }
   return [...dec, ...ev].sort((a, b) => b.t - a.t);
 }
 
 function view(role, id, by) {
   const x = resolve(role, id, by); if (!x) return null;
   const status = statusOf(x); const h = holds(x); const owner = by.type === 'owner';
-  const rec = persons.get(x.phone) || {};
+  const rec = persons.get(x.who) || {};
   const exists = !!(x.w || x.p || x.e || x.s || x.u);
   const a = [];
   if (!owner) a.push('ask_suspend');
@@ -119,13 +129,13 @@ function view(role, id, by) {
       if (['active', 'suspended'].includes(status) && ['worker', 'shop', 'est'].includes(role)) a.push('unapprove');
     }
     if (x.role === 'worker' && x.w && status === 'pending' && require('./shoprule').shopOk(x.w)) a.push('approve');
-    if (x.phone) a.push(status === 'banned' ? 'unban' : 'ban');
+    if (persons.keysOf(x.who).length) a.push(status === 'banned' ? 'unban' : 'ban');
     a.push('delete');
   }
   const owed = owner && x.w ? (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((s, c) => s + c.amount, 0) : 0;
   const dues = owed > 0 ? { workerId: x.w.id, amount: owed } : null;
   const linkWorker = owner && x.w && !require('./shoprule').shopOk(x.w) && status === 'pending' ? x.w.id : null;
-  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, banned: persons.banned(x.phone), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
+  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, banned: persons.banned(x.who), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
 }
 
 function suspend(x, reason) {
@@ -147,18 +157,18 @@ function act(role, id, by, body) {
   const x = resolve(role, id, by); if (!x) throw err('غير موجود', 404);
   const action = String(body.action || ''); const reason = String(body.reason || '').trim().slice(0, 160); const to = String(body.to || '');
   const owner = by.type === 'owner';
-  const log = (a, why) => persons.note(x.phone, role, a, why, by.name);
+  const log = (a, why) => persons.note(x.who, role, a, why, by.name);
   if (!owner && action !== 'ask_suspend') throw err('هذا الإجراء للمدير وحده. اطلب الإيقاف وهو يقرّر', 403);
   if (['suspend', 'unapprove', 'ban', 'delete', 'ask_suspend'].includes(action) && !reason) throw err('اذكر السبب');
   if (action === 'ask_suspend') {
-    const p = persons.ensure(x.phone); if (!p) throw err('لا رقم له');
+    const p = persons.ensure(x.who); if (!p) throw err('لا رقم له');
     p.ask = { by: by.name, reason, at: Date.now() }; log(action, reason);
   } else if (action === 'dismiss_ask') {
-    const p = persons.get(x.phone); if (p) delete p.ask; log(action, reason);
+    const p = persons.ensure(x.who); if (p) delete p.ask; log(action, reason);
   } else if (action === 'suspend') {
-    suspend(x, reason); const p = persons.get(x.phone); if (p) delete p.ask; log(action, reason);
+    suspend(x, reason); const p = persons.ensure(x.who); if (p) delete p.ask; log(action, reason);
   } else if (action === 'resume' || action === 'approve') {
-    if (persons.banned(x.phone)) throw err('محظور: ارفع الحظر أولاً');
+    if (persons.banned(x.who)) throw err('محظور: ارفع الحظر أولاً');
     resume(x); log(action, reason);
   } else if (action === 'unapprove') {
     if (x.p && teamOf(x.p).length) throw err('له فنيون: انقلهم إلى بديل أولاً', 409);
@@ -168,10 +178,10 @@ function act(role, id, by, body) {
     if (x.e) { x.e.unapprovedAt = Date.now(); delete x.e.confirmedAt; }
     log(action, reason);
   } else if (action === 'ban') {
-    if (!x.phone) throw err('لا رقم جوال له');
-    persons.ban(x.phone, reason, by.name); suspend(x, reason); log(action, reason);
+    if (!persons.keysOf(x.who).length) throw err('لا رقم ولا حساب له');
+    persons.ban(x.who, reason, by.name); suspend(x, reason); log(action, reason);
   } else if (action === 'unban') {
-    persons.unban(x.phone); log(action, reason);
+    persons.unban(x.who); log(action, reason);
   } else if (action === 'transfer') {
     const kind = String(body.kind || '');
     if (kind === 'shop' && x.w) {
@@ -210,7 +220,7 @@ function act(role, id, by, body) {
     if (blocking.length) throw err('سلّم عهدته أولاً: ' + blocking.map((y) => `${y.n} ${y.label}`).join('، '), 409);
     log(action, reason);
     const network = require('./network');
-    if (x.u) { const uid = x.u.id; require('./account').remove(x.u); network.release((y) => y.userId === uid); }
+    if (x.u) { const uid = x.u.id; require('./account').remove(x.u, { logged: true }); network.release((y) => y.userId === uid); }
     if (x.w) delete d().workers[x.w.id];
     if (x.p) delete d().partners[x.p.id];
     if (x.sh && role === 'shop') { for (const f of Object.values(d().referrals || {})) if (f.shopId === x.sh.id && ['pending', 'sent', 'new'].includes(f.status)) f.status = 'declined'; delete d().shops[x.sh.id]; }

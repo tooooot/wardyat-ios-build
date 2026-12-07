@@ -49,6 +49,11 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
     }
   }
 
+  Future<void> _control(Map<String, dynamic> c) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ControlScreen(role: 'customer', id: '${c['userId']}', name: '${c['name'] ?? 'عميل'}')));
+    if (mounted) await load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = data;
@@ -74,7 +79,16 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text((c['name'] as String).isEmpty ? 'عميل' : c['name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                // الضغط على الاسم يفتح سجله وقراراته (للمالك)
+                InkWell(
+                  key: Key('cust_name_${c['userId']}'),
+                  onTap: session.user?['staff']?['role'] == 'owner' ? () => _control(c) : null,
+                  child: Row(children: [
+                    Expanded(child: Text((c['name'] as String).isEmpty ? 'عميل' : c['name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                    if (session.user?['staff']?['role'] == 'owner') const Icon(Icons.chevron_left, color: Colors.black45),
+                  ]),
+                ),
+                if ('${c['state'] ?? ''}'.isNotEmpty) Text('${c['state']}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 Text(c['lastRequestId'] == null ? 'سجّل ${_day(c['createdAt'])} · لم يطلب بعد' : '${c['district']} · ${craftName(c['craft'])} · ${_st[c['lastStatus']] ?? c['lastStatus']} · ${c['requests']} طلب', style: const TextStyle(fontSize: 13, color: Colors.black54)),
                 const SizedBox(height: 8),
@@ -83,7 +97,7 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
                   if (c['lastRequestId'] != null && const ['owner', 'ops'].contains(session.user?['staff']?['role']))
                     OutlinedButton(key: Key('cust_req_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${c['lastRequestId']}'))), child: const Text('آخر طلب')),
                   if (session.user?['staff']?['role'] == 'owner')
-                    OutlinedButton.icon(key: Key('cust_control_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ControlScreen(role: 'customer', id: '${c['userId']}', name: '${c['name'] ?? 'عميل'}'))), icon: const Icon(Icons.tune, size: 18), label: const Text('تحكّم')),
+                    OutlinedButton.icon(key: Key('cust_control_${c['userId']}'), onPressed: () => _control(c), icon: const Icon(Icons.tune, size: 18), label: const Text('تحكّم')),
                 ]),
               ]),
             ),

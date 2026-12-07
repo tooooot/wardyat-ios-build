@@ -82,7 +82,7 @@ function list(role, by, opts = {}) {
     const dc = decisions()[keyOf(role, r.phone, r.id)];
     if (dc) { for (const e of dc.log || []) add(e.t, `${DKIND[e.kind] || e.kind}${e.reason ? ' — ' + e.reason : ''}${e.by ? ' (' + e.by + ')' : ''}`); r.hidden = !!dc.hidden; r.hiddenReason = dc.reason || null; r.lastResend = ((dc.log || []).filter((e) => e.kind === 'resend').pop() || {}).reason || null; }
     // الملف الدائم: حالته (موقوف/ملغى/محظور)، وطلب المشرف، وأنه عائد له سجل
-    const persons = require('./persons'); const rec = persons.get(r.phone);
+    const persons = require('./persons'); const u9 = r.userId && (d().users || {})[r.userId]; const rec = persons.get({ phone: r.phone, email: u9 && u9.email, identities: u9 && u9.identities });
     const w0 = r.workerId && d().workers[r.workerId]; const p0 = role === 'shop' && (d().partners || {})[r.id]; const e0 = role === 'est' && network.ests()[r.id];
     const s0 = role === 'supervisor' && Object.entries(d().staff || {}).find(([h]) => h.startsWith(r.staffId || r.id));
     r.control = rec && rec.banned ? 'banned' : (w0 && w0.unapprovedAt) || (p0 && p0.status === 'unapproved') || (e0 && e0.unapprovedAt) ? 'unapproved' : (w0 && w0.suspendedAt) || (p0 && p0.status === 'suspended') || (e0 && e0.status === 'suspended') || (s0 && s0[1].suspended) ? 'suspended' : null;

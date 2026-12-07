@@ -37,10 +37,11 @@ function wipe(r, all, workerId) {
   if (all) { (r.notes || []).forEach(dropFiles); delete r.notes; }
 }
 
-function remove(user) {
+// by: اسم من حذفه من الإدارة. بلا by فهو صاحب الحساب. logged: كُتب قراره في سجله قبل الحذف
+function remove(user, { by = null, logged = false } = {}) {
   const db = d(); const uid = user.id;
   const w = Object.values(db.workers).find((x) => x.userId === uid);
-  require('./persons').note((w && w.phone) || user.phone, w ? 'worker' : 'customer', 'self_delete', null, null);   // بصمة فقط بلا اسم ولا رقم
+  if (!logged) require('./persons').note({ phone: (w && w.phone) || user.phone, email: user.email, identities: user.identities }, w ? 'worker' : 'customer', by ? 'delete' : 'self_delete', null, by);   // بصمة فقط
   for (const r of Object.values(db.requests)) {
     if (r.customerId === uid) { wipe(r, true); r.customerId = 'deleted'; r.desc = null; r.lat = Math.round(r.lat * 100) / 100; r.lng = Math.round(r.lng * 100) / 100; if (r.review) r.review.comment = ''; (r.disputes || []).forEach((x) => { x.text = ''; }); }
     if (w && r.assignedWorkerId === w.id) wipe(r, false, w.id);
