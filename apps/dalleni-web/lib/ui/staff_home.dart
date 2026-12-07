@@ -101,14 +101,14 @@ class _PeopleTabState extends State<_PeopleTab> {
   Widget build(BuildContext context) {
     final owner = widget.segs.contains('supervisors');
     return Column(children: [
-      SingleChildScrollView(
+      Padding(
         key: const Key('people_seg'),
-        scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-        child: Row(children: [
+        // كل الأقسام ظاهرة دائماً: كان «العملاء» خارج الشاشة فلا يُرى
+        child: SizedBox(width: double.infinity, child: Wrap(runSpacing: 4, children: [
           for (final k in widget.segs)
             Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('seg_$k'), showCheckmark: false, label: Text(_segLabel[k]!), selected: _s == k, onSelected: (_) => _pick(k))),
-        ]),
+        ])),
       ),
       Expanded(
           child: switch (_s) {
