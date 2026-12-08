@@ -570,8 +570,8 @@ def q2(t):
     ok(api('POST', '/api/me/case/%s/msg' % Q['rq'], {'text': 'أبشري، أمر عليك العصر'}, token='tw'), 'رد الفني')
     again('جاء وما تغير شيء')
     check(tk()['status'] == 'open_supervisor' and tk()['noSame'], 'لم يعد للمحل بدرجة البديل')
-    solve({'action': 'compensate', 'amount': 30, 'note': 'تعويض عن السجاد'})
-    again('30 ريال لا تكفي')
+    solve({'action': 'compensate', 'amount': 20, 'note': 'تعويض عن السجاد'})
+    again('20 ريال لا تكفي')
     check(tk()['status'] == 'open_area', 'لم يصل مشرف الحي: %s' % tk()['status'])
 
 
@@ -589,9 +589,9 @@ def q3(t):
     t.shot('رُفع للإدارة')
 
 
-@test('Q4', STORY, 'الكفيل يطّلع فقط', ['المزيد ← محادثات طلبات عمالك'], 'يرى كل طلبات عماله ولا يكتب')
+@test('Q4', STORY, 'الكفيل يطّلع فقط', ['البلاغات ← محادثات طلبات عمالك'], 'يرى كل طلبات عماله ولا يكتب')
 def q4(t):
-    threads(t, 'test', ['المزيد', 'محادثات طلبات عمالك'], 'الكفيل: طلبات عماله')
+    threads(t, 'test', ['البلاغات', 'محادثات طلبات عمالك'], 'الكفيل: طلبات عماله')
     open_thread(t, 'الكفيل: قراءة بلا خانة كتابة')
     check(not t.find('اكتب رسالة', scroll=False), 'للكفيل خانة كتابة')
 
@@ -610,6 +610,15 @@ def q5(t):
     check(any(x['status'] == 'upheld' for x in items), 'لم يثبت القرار')
     threads(t, 'tshop', ['المزيد', 'محادثات الطلبات'], 'بعد القرار عند المحل')
     open_thread(t, 'المحادثة بقرارها')
+
+
+@test('Q6', STORY, 'العميلة ترى الحل لا الملاحظات الداخلية', ['تفتح التطبيق'], 'ترى حالة بلاغها والقرار')
+def q6(t):
+    t.open(Q['ct'])
+    t.wait(2000)
+    t.shot('شاشة العميلة')
+    v = ok(api('GET', '/api/me/case/%s' % Q['rq'], token=Q['ct']), 'ملف العميلة')
+    check(not v.get('proposal') and 'اقترح' not in json.dumps(v['items'], ensure_ascii=False), 'العميلة ترى اقتراح المشرف')
 
 
 manual('X1', '٨ · يحتاج جوالك (لا يُنفَّذ آلياً)', 'الدخول بحساب Google أو Apple', ['سجّل خروجاً ثم ادخل بحساب Google'], 'تدخل ولا ترجع لشاشة الدخول', 'قوقل وآبل لا يسمحان بدخول آلي')
