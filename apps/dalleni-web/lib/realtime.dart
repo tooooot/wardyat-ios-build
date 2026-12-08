@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'api.dart';
 import 'rt_stub.dart' if (dart.library.js_interop) 'rt_web.dart' as t;
 
@@ -30,9 +31,28 @@ class Realtime {
   static bool _want = false;
   static int _gen = 0;
 
+  static int _fails = 0;
+  static AppLifecycleListener? _life;
+
+  /// مهلة إعادة المحاولة: تتضاعف مع تكرار الفشل حتى ٦٠ ثانية، فلا تتكرر كل ٣ ثوانٍ والتطبيق في الخلفية
+  static Duration delayFor(int fails) {
+    final d = retry * (1 << (fails > 5 ? 5 : fails));
+    return d > const Duration(seconds: 60) ? const Duration(seconds: 60) : d;
+  }
+
   static void start() {
     if (_want) return;
     _want = true;
+    _fails = 0;
+    try {
+      // العودة للتطبيق: اتصل فوراً ولا تنتظر المهلة
+      _life ??= AppLifecycleListener(onResume: () {
+        if (!_want || connected) return;
+        _fails = 0;
+        _retry?.cancel();
+        _connect();
+      });
+    } catch (_) {}
     _connect();
   }
 
@@ -58,7 +78,7 @@ class Realtime {
     try {
       final j = await Api.post('/api/stream/ticket');
       if (!_want || gen != _gen) return;
-      _h = opener('${Api.base}/api/stream?t=${j['ticket']}', _onEvent, () => _setConn(true), () {
+      _h = opener('${Api.base}/api/stream?t=${j['ticket']}', _onEvent, () { _fails = 0; _setConn(true); }, () {
         if (gen != _gen) return;
         _setConn(false);
         _h?.close();
@@ -74,7 +94,7 @@ class Realtime {
   static void _later() {
     if (!_want) return;
     _retry?.cancel();
-    _retry = Timer(retry, _connect);
+    _retry = Timer(delayFor(_fails++), _connect);
   }
 
   static void _onEvent(String type, String data) {

@@ -1,7 +1,14 @@
 // تشخيص الأجهزة: سجل لكل جهاز (أحداث من التطبيق + أحداث الخادم المربوطة بمعرّف الجهاز x-dl-did).
 // الخصوصية: لا نصوص شاشات ولا إيميلات كاملة؛ نوع الحدث ونتيجته فقط.
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
-let FILE = null; let dev = {}; let dirty = false;
+let FILE = null; let dev = {}; let dirty = false; let listener = null;
+// نوع الجهاز ونظامه من متصفحه (التطبيق لا يرسلهما دائماً)
+function fromUa(ua) {
+  const a = /Android ([\d.]+); ([^;)]+?)(?: Build|\))/.exec(ua);
+  if (a) return { os: 'Android ' + a[1], model: a[2] === 'K' ? 'Android' : a[2] };
+  const i = /(iPhone|iPad)[^)]*? OS (\d+[_\d]*)/.exec(ua);
+  return i ? { model: i[1], os: 'iOS ' + i[2].replace(/_/g, '.') } : {};
+}
 const MAX_EV = 300; const MAX_DEV = 2000;
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 const maskMail = (s) => String(s || '').replace(/([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+)/g, '$1***@$2');
@@ -22,13 +29,15 @@ function touch(did, info, user, ua) {
     d = dev[did] = { did, first: Date.now(), ev: [] };
   }
   d.last = Date.now();
-  if (ua) d.ua = clip(ua, 180);
+  if (ua) { d.ua = clip(ua, 180); const g = fromUa(String(ua)); for (const k in g) if (!d[k]) d[k] = clip(g[k], 40); }
   if (info && typeof info === 'object') for (const k of ['platform', 'model', 'os', 'ver', 'build', 'lang', 'net', 'pkg']) if (info[k] != null) d[k] = clip(info[k], 40);
   if (user) d.user = { id: user.id, name: clip(user.name, 30), role: user.role, mail: maskMail(user.email) };
   return d;
 }
 function push(d, e) {
-  d.ev.push({ t: e.t || Date.now(), s: e.s || 'app', k: clip(e.k, 30), m: maskMail(clip(e.m, 240)) });
+  const row = { t: e.t || Date.now(), s: e.s || 'app', k: clip(e.k, 30), m: maskMail(clip(e.m, 240)) };
+  d.ev.push(row);
+  if (listener) listener(d, row);
   if (d.ev.length > MAX_EV) d.ev.splice(0, d.ev.length - MAX_EV);
   dirty = true;
 }
@@ -66,4 +75,5 @@ const ago=t=>{const s=(Date.now()-t)/1000;return s<90?'الآن':s<5400?Math.rou
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 async function load(){const r=await fetch(B+'/list?q='+encodeURIComponent(q.value));const j=await r.json();o.innerHTML=j.map(d=>'<div class=d onclick="this.classList.toggle(\\'open\\')"><div class=h><b>'+esc(d.model||d.ua||d.did)+' · '+esc(d.platform||'')+' '+esc(d.os||'')+'</b><span>'+ago(d.last)+(d.fails?' <span class=bad>⚠ '+d.fails+'</span>':'')+'</span></div><div class=b>'+esc(d.user?d.user.name+' ('+d.user.role+') '+d.user.mail:'بلا حساب')+' · نسخة '+esc(d.ver||'?')+' ('+esc(d.build||'?')+') · '+esc(d.net||'')+' · '+d.n+' حدث</div><div class=ev>'+d.ev.slice().reverse().map(e=>'<div class="e '+e.s+(/fail|err|reject|denied/i.test(e.k)?' f':'')+'">'+new Date(e.t).toISOString().slice(5,19).replace('T',' ')+' ['+e.s+'] '+esc(e.k)+' '+esc(e.m)+'</div>').join('')+'</div></div>').join('')||'<p style=padding:14px>لا أجهزة بعد</p>'}
 load();setInterval(load,15000)</script></html>`;
-module.exports = { init, ingest, rec, list, PAGE, save };
+const onEvent = (f) => { listener = f; };
+module.exports = { onEvent, fromUa, init, ingest, rec, list, PAGE, save };

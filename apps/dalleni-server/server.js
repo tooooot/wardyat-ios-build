@@ -221,7 +221,7 @@ const core = require('./lib/core');
 const errors = [];
 const team = require('./lib/team'); team.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
 const qa = require('./lib/qa'); const devdiag = require('./lib/devdiag'); devdiag.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json'))); qa.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
-const logErr = (e) => { errors.push({ at: Date.now(), msg: String((e && e.message) || e).slice(0, 200) }); if (errors.length > 50) errors.shift(); };
+const logErr = (e) => { errors.push({ at: Date.now(), msg: String((e && e.message) || e).slice(0, 200) }); if (errors.length > 50) errors.shift(); try { problems.crash('عطل في الخادم', String((e && e.message) || e).slice(0, 200)); } catch (_) {} };
 const audit = (what, extra) => { const a = (db().audit = db().audit || []); a.push({ at: now(), what, ...extra }); if (a.length > 1000) a.splice(0, 200); };
 const ACTIVE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
 const currentJob = (w) => Object.values(db().requests).find((r) => r.assignedWorkerId === w.id && ACTIVE.includes(r.status));
@@ -395,6 +395,7 @@ async function api(req, res, url) {
     if (hits.length >= 20) return send(res, 200, { ok: true });
     hits.push(now());
     { const cu = authUser(req); const cm = team.member(cu); if (cm) team.log(cm, cu, { k: 'crash', text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400) }); }
+    { const pu = authUser(req); problems.crash('عطل في التطبيق', maskText(String(body.text || '').slice(0, 200)), pu ? pu.name || 'مستخدم' : 'زائر'); }
     team.action(authUser(req), { k: 'crash', text: maskText(String(body.text || '').slice(0, 300)), stack: String(body.stack || '').slice(0, 400) });
     clientErrs.push({ at: now(), kind: String(body.kind || '').slice(0, 20), text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400), page: String(body.page || '').slice(0, 80), ua: String(req.headers['user-agent'] || '').slice(0, 160) });
     if (clientErrs.length > 80) clientErrs.shift();
@@ -1214,6 +1215,11 @@ function chargeCommission(r, w) {
   c.push(e); return e;
 }
 function ping(userId, msg) { const u = userId && db().users[userId]; if (u) push.send(u, msg).catch((e) => logErr(e)); }
+const problems = require('./lib/problems');
+problems.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), (msg) => {
+  for (const u of staffUsers()) { const w = identityFor(String(u.email).toLowerCase()); if (w && w.role === 'owner') ping(u.id, { ...msg, data: { type: 'alerts' }, tag: 'problem', urgent: true }); }
+});
+devdiag.onEvent(problems.event);
 const staffUsers = () => Object.values(db().users).filter((u) => u.emailVerified && u.email && identityFor(String(u.email).toLowerCase()));
 const CRAFT_AR = { ac: 'مكيفات', plumbing: 'سباكة', electric: 'كهرباء', paint: 'دهان', carpentry: 'نجارة', other: 'أخرى' };
 function notifyWorkers(r) {
