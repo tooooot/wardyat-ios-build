@@ -589,7 +589,6 @@ class _PersonActionCardState extends State<PersonActionCard> {
     final pending = !linked && i['inviteId'] != null;
     final stage = '${i['stage'] ?? ''}';
     return [
-      if (i['phone'] != null && _guideAsset[widget.role] != null) ('فيديو المهام', OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, name: '${i['name']}', phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: '${i['guideVideo'] ?? _guideAsset[widget.role]}'), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام'))),
       if (pending && api.lang != null) ('لغة الرسالة', OutlinedButton.icon(key: Key('lang_${i['id']}'), onPressed: _lang, icon: const Icon(Icons.translate, size: 18), label: Text('${kLangNames[i['lang'] ?? 'ar'] ?? ''}'))),
       if (pending && stage.isNotEmpty) ('ماذا حصل؟', OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟'))),
       if (owner && isSup && i['staffId'] != null) ('الصلاحيات', OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف'))),
@@ -684,6 +683,8 @@ class _PersonActionCardState extends State<PersonActionCard> {
               icon: const Icon(Icons.play_circle_outline),
               label: const Text('أرسل الفيديو التعريفي'),
             )),
+          // فيديو المهام ظاهر لا مخبّأ تحت «المزيد»
+          if (i['phone'] != null && _guideAsset[widget.role] != null) Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: double.infinity, child: OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, name: '${i['name']}', phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: '${i['guideVideo'] ?? _guideAsset[widget.role]}'), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام')))),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (i['phone'] != null) OutlinedButton.icon(key: Key('call_${i['id']}'), onPressed: _call, icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
