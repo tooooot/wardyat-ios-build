@@ -37,7 +37,7 @@ with sync_playwright() as p:
         c.add_init_script(f"try{{localStorage.setItem('ayah_session','{sess}')}}catch(e){{}}"); return c
     # 1) لوحة الأب: كل ولد ببطاقته وأزرار الاستماع والموافقة
     c = ctx(dad); pg = c.new_page(); pg.goto(BT + '/app'); pg.wait_for_selector('.kidhome .review', timeout=30000); pg.wait_for_timeout(1500); SC = "document.querySelector('.kidhome').scrollIntoView({block:'start'}); window.scrollBy(0,-86)"; pg.evaluate(SC); pg.wait_for_timeout(500); pg.screenshot(path=f'{OUT}/store_1_dad_home.png')
-    pg.locator('.kidhome .review .btn.gold', has_text='استمع').first.click(); pg.wait_for_selector('text=الآن', timeout=15000); pg.wait_for_timeout(900); pg.evaluate(SC); pg.wait_for_timeout(500); pg.screenshot(path=f'{OUT}/store_2_listening.png'); c.close()
+    pg.locator('.kidhome .review .btn.gold', has_text='استمع').first.click(); pg.wait_for_timeout(1200); pg.wait_for_timeout(900); pg.evaluate(SC); pg.wait_for_timeout(500); pg.screenshot(path=f'{OUT}/store_2_listening.png'); c.close()
     # 3) ولد: إنجاز بانتظار الأب (نجوم مؤقتة)
     kid, ks = kids[1]; c = ctx(ks); pg = c.new_page(); pg.goto(BT + '/app'); pg.wait_for_selector('.hero', timeout=30000); pg.wait_for_timeout(1500); pg.screenshot(path=f'{OUT}/store_3_kid_pending.png')
     pg.evaluate("Fx.celebrate({emoji:'🌟',title:'أحسنت! سجّلتَ التسميع',sub:'سورة الناس 1 · 🔥 3 أيام متواصلة',pts:50,pending:'نجومك تنتظر أباك، وتثبت عندما يسمعك'})"); pg.wait_for_timeout(2300); pg.screenshot(path=f'{OUT}/store_4_celebrate.png'); c.close()

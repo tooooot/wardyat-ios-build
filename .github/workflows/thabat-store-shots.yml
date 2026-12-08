@@ -18,7 +18,8 @@ jobs:
       - run: pip install playwright && python -m playwright install chromium
       - run: |
           SHOT_W=1032 SHOT_H=1376 SHOT_SCALE=2 SHOT_DIR=ipad python3 tests/store_shots.py
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: ipad-shots
           path: apps/thabat-server/out/ipad/
