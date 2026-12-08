@@ -5,6 +5,8 @@ import 'net/supervisor_money.dart';
 import 'net/common.dart' show actionsAr;
 import '../api.dart';
 import 'net/areas.dart';
+import 'net/people_list.dart';
+import '../main.dart' show session;
 import 'ext.dart' show openExternal;
 
 const _icons = <String, IconData>{
@@ -16,6 +18,11 @@ const _icons = <String, IconData>{
 };
 
 /// «اليوم»: ما ينتظر إجراءك الآن. العدّاد يُحسب في الخادم من حالة البيانات، فلا يزول إلا بتنفيذ الإجراء نفسه.
+/// القسم المفتوح من الأشخاص في «اليوم»: يضبطه الإشعار أو البطاقة
+final ValueNotifier<String?> todayPeople = ValueNotifier<String?>(null);
+const _roleOf = {'supervisors': 'supervisor', 'shops': 'shop', 'workers': 'worker', 'ests': 'est'};
+const _roleLabel = {'supervisors': 'مشرف', 'shops': 'محل', 'workers': 'فني', 'ests': 'مؤسسة'};
+
 class TodayView extends StatefulWidget {
   final void Function(String go) onGo;
   const TodayView({super.key, required this.onGo});
@@ -34,12 +41,14 @@ class _TodayViewState extends State<TodayView> {
   void initState() {
     super.initState();
     _load();
+    todayPeople.addListener(_picked);
     _t = Timer.periodic(const Duration(seconds: 20), (_) => _load());
   }
 
   @override
   void dispose() {
     _t?.cancel();
+    todayPeople.removeListener(_picked);
     super.dispose();
   }
 
@@ -52,6 +61,26 @@ class _TodayViewState extends State<TodayView> {
     }
   }
 
+  void _picked() {
+    if (mounted) setState(() {});
+  }
+
+  /// كل الأشخاص من «اليوم»: اختر الدور فتظهر بطاقاتهم بكل إجراءاتها
+  List<Widget> _people() {
+    if (!session.isStaff) return const [];
+    final owner = session.isOwner;
+    final keys = [if (owner) 'supervisors', 'shops', 'workers', 'ests'];
+    final sel = keys.contains(todayPeople.value) ? todayPeople.value : null;
+    return [
+      const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('الأشخاص', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        for (final k in keys) ChoiceChip(key: Key('today_$k'), showCheckmark: false, label: Text(_roleLabel[k]!), selected: sel == k, onSelected: (on) => todayPeople.value = on ? k : null),
+        ActionChip(key: const Key('today_customers'), label: const Text('العملاء'), onPressed: () => widget.onGo('customers')),
+      ]),
+      if (sel != null) Padding(padding: const EdgeInsets.only(top: 10), child: RolePeople(key: ValueKey('today_list_$sel'), role: _roleOf[sel]!, owner: owner, embedded: true)),
+    ];
+  }
+
   List<Widget> _statRows() => [if (_stats.isNotEmpty) StatTiles(_stats)];
 
   @override
@@ -61,6 +90,7 @@ class _TodayViewState extends State<TodayView> {
     if (cards.isEmpty) {
       return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: [
         ..._statRows(),
+        ..._people(),
         const SupervisorIncome(),
         const AreasBanner(),
         const SizedBox(height: 60),
@@ -75,7 +105,10 @@ class _TodayViewState extends State<TodayView> {
       onRefresh: _load,
       child: ListView(key: const Key('today_list'), padding: const EdgeInsets.all(14), children: [
         Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text(total > 0 ? 'ينتظرك ${actionsAr(total)}' : 'لا شيء متأخر', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
+        // إن فُتح قسم من إشعار ظهر أولاً
+        if (todayPeople.value != null) ..._people(),
         ...actionCards(cards, widget.onGo),
+        if (todayPeople.value == null) ..._people(),
         ..._statRows(),
         // المهمة أولاً، والتقدّم والدخل بعدها
         const SizedBox(height: 10),

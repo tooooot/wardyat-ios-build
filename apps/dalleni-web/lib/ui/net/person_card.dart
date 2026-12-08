@@ -514,10 +514,12 @@ class _PersonActionCardState extends State<PersonActionCard> {
     if (id != null) await _supervise({'staffId': id});
   }
 
-  Future<void> _control() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ControlScreen(role: widget.role, id: '${i['id']}', name: _name)));
-    if (mounted) await _after();
-  }
+  /// كل الإجراءات داخل البطاقة نفسها
+  bool ctl = false;
+  void _control() => setState(() {
+        ctl = !ctl;
+        more = ctl;
+      });
 
   Future<void> _suspend() async {
     if (!await confirmSheet(context, 'إيقاف ${i['name']}؟ لا يستقبل طلبات حتى توثّقه من جديد.', yes: 'أوقفه')) return;
@@ -692,6 +694,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
             if (extras.isNotEmpty) OutlinedButton.icon(key: Key('more_${i['id']}'), onPressed: () => setState(() => more = !more), icon: Icon(more ? Icons.expand_less : Icons.expand_more, size: 20), label: Text(more ? 'أخفِ' : 'المزيد')),
           ]),
           if (more && extras.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(key: Key('more_panel_${i['id']}'), spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [for (final e in extras) e.$2])),
+          if (ctl) ControlScreen(role: widget.role, id: '${i['id']}', name: _name, embedded: true, onChanged: () { if (mounted) _after(); }),
           if (open) _panel(),
         ]),
       ),

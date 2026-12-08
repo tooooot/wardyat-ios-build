@@ -12,7 +12,9 @@ import 'network_admin.dart';
 import 'person_card.dart';
 
 class RolePeople extends StatefulWidget {
-  const RolePeople({super.key, required this.role, this.owner = true});
+  const RolePeople({super.key, required this.role, this.owner = true, this.embedded = false});
+  /// داخل «اليوم»: بلا تمرير خاص
+  final bool embedded;
   final String role; // supervisor | shop | worker | est
   final bool owner;
   @override
@@ -98,9 +100,7 @@ class _RolePeopleState extends State<RolePeople> {
     if (d == null) return const Center(child: CircularProgressIndicator());
     final items = maps(d['items']);
     final tools = _tools();
-    return RefreshIndicator(
-      onRefresh: load,
-      child: ListView(key: Key('role_${widget.role}'), padding: const EdgeInsets.all(14), children: [
+    final rows = <Widget>[
         if (tools.isNotEmpty) Wrap(spacing: 8, runSpacing: 6, children: tools),
         if (items.isNotEmpty && !showHidden) _summary(items),
         if (showHidden) const Padding(padding: EdgeInsets.only(top: 8), child: Text('المخفيون: لكل واحد سببه، وتعيده من بطاقته.', style: TextStyle(fontWeight: FontWeight.w800))),
@@ -109,7 +109,8 @@ class _RolePeopleState extends State<RolePeople> {
         if (items.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(showHidden ? 'لا مخفيّ' : 'لا أحد بعد'))),
         for (final i in items)
           PersonActionCard(key: ValueKey('${i['id']}:${i['state']}:${i['stage']}'), role: widget.role, i: i, reasons: (d['reasons'] as List? ?? const []).cast<String>(), owner: widget.owner, onChanged: load),
-      ]),
-    );
+    ];
+    if (widget.embedded) return Column(key: Key('role_${widget.role}'), crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+    return RefreshIndicator(onRefresh: load, child: ListView(key: Key('role_${widget.role}'), padding: const EdgeInsets.all(14), children: rows));
   }
 }

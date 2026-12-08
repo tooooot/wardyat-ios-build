@@ -187,8 +187,22 @@ class StaffHome extends StatefulWidget {
 /// تبويب الإدارة المختار، تشاركه الشاشات المفتوحة فوق اللوحة
 final ValueNotifier<int> staffTab = ValueNotifier<int>(0);
 
+bool _openInToday(String go) {
+  final tabs = _tabsByRole[canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}')] ?? const [];
+  final k = go == 'follow' ? (session.isOwner ? 'supervisors' : 'shops') : go;
+  if (!tabs.contains('today') || !(const ['shops', 'workers', 'ests'].contains(k) || (k == 'supervisors' && session.isOwner))) return false;
+  todayPeople.value = k;
+  staffTab.value = tabs.indexOf('today');
+  return true;
+}
+
 /// موضع تنفيذ بطاقة «اليوم»، من البطاقة أو من الجرس
 void staffGo(BuildContext context, String go) {
+  // إشعارات الأشخاص تفتح بطاقاتهم في «اليوم» نفسه
+  if (_openInToday(go)) {
+    Navigator.of(context).popUntil((x) => x.isFirst);
+    return;
+  }
   Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
   final Widget? w = switch (go) {
     'alerts' => page('التنبيهات', const _AlertsTab()),
@@ -320,6 +334,7 @@ class _StaffHomeState extends State<StaffHome> {
     final tabs = _tabs;
     void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => _pollActions());
     Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
+    if (_openInToday(go)) { setState(() => _i = tabs.indexOf('today')); return; }
     final pi = tabs.indexOf('persons');
     final tgt = go == 'follow' ? (_segsFor(_role).contains('supervisors') ? 'supervisors' : 'shops') : go;   // المتابعة صارت بطاقات «الأشخاص»
     if (pi >= 0 && const ['workers', 'people', 'customers', 'supervisors', 'shops', 'ests'].contains(tgt) && _segsFor(_role).contains(tgt)) { setState(() { _seg = tgt; _segN++; _i = pi; }); return; }

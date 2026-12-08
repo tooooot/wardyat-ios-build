@@ -27,8 +27,11 @@ const _reasons = {
 };
 
 class ControlScreen extends StatefulWidget {
-  const ControlScreen({super.key, required this.role, required this.id, required this.name});
+  const ControlScreen({super.key, required this.role, required this.id, required this.name, this.embedded = false, this.onChanged});
   final String role, id, name;
+  /// داخل بطاقة الشخص: بلا صفحة مستقلة
+  final bool embedded;
+  final VoidCallback? onChanged;
   @override
   State<ControlScreen> createState() => _ControlScreenState();
 }
@@ -56,11 +59,12 @@ class _ControlScreenState extends State<ControlScreen> {
     setState(() => busy = false);
     if (j == null) return;
     if (j['gone'] == true) {
-      Navigator.pop(context);
+      widget.embedded ? widget.onChanged?.call() : Navigator.pop(context);
       return;
     }
     toast(context, 'تم، وسُجّل في سجله');
     await load();
+    widget.onChanged?.call();
   }
 
   Future<String?> _why(String action) {
@@ -113,11 +117,11 @@ class _ControlScreenState extends State<ControlScreen> {
   @override
   Widget build(BuildContext context) {
     final d = v;
-    return Scaffold(
-      appBar: AppBar(title: Text('تحكّم: ${widget.name}')),
-      body: d == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(key: const Key('control_list'), padding: const EdgeInsets.all(14), children: [
+    if (d == null) {
+      const wait = Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()));
+      return widget.embedded ? wait : Scaffold(appBar: AppBar(title: Text('تحكّم: ${widget.name}')), body: wait);
+    }
+    final rows = <Widget>[
               Text('حالته: ${kControlStatus['${d['status']}'] ?? d['status']}', key: const Key('ctl_status'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               if (d['banned'] is Map) Text('سبب الحظر: ${d['banned']['reason']}', style: const TextStyle(color: _red)),
               if (d['ask'] is Map) Card(child: ListTile(title: Text('المشرف ${d['ask']['by']} يطلب إيقافه'), subtitle: Text('${d['ask']['reason']}'), trailing: TextButton(key: const Key('ctl_dismiss'), onPressed: () => _post({'action': 'dismiss_ask'}), child: const Text('ارفض')))),
@@ -149,7 +153,11 @@ class _ControlScreenState extends State<ControlScreen> {
               _title('سجله'),
               if (maps(d['history']).isEmpty) const Text('لا قرارات سابقة', style: TextStyle(color: muted)),
               for (final e in maps(d['history'])) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('${DateTime.fromMillisecondsSinceEpoch((e['t'] as num).toInt()).toString().substring(0, 16)} · ${e['text']}')),
-            ]),
+    ];
+    if (widget.embedded) return Column(key: const Key('control_list'), crossAxisAlignment: CrossAxisAlignment.start, children: [const Divider(height: 24), ...rows]);
+    return Scaffold(
+      appBar: AppBar(title: Text('تحكّم: ${widget.name}')),
+      body: ListView(key: const Key('control_list'), padding: const EdgeInsets.all(14), children: rows),
     );
   }
 }
