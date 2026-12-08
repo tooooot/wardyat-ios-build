@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
 import 'case_screen.dart';
+import 'hub.dart';
 
 /// محادثات الطلبات: كل طلب محادثة بلونها، ومن يفتحها يقرأها من أولها
 const _tones = {
@@ -46,7 +47,7 @@ class _ThreadsState extends State<ThreadsScreen> {
     final all = items ?? [];
     final shown = all.where((t) => _in(filter, t)).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('محادثات الطلبات')),
+      appBar: hubBar(context, AppBar(title: const Text('محادثات الطلبات'))),
       body: items == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

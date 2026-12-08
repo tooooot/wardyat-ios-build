@@ -133,13 +133,13 @@ class _EstHomeState extends State<EstHome> {
       ];
     } else if (tab == 1) {
       body = [
+        InfoRow(key: const Key('est_threads'), icon: Icons.forum_outlined, title: 'محادثات طلبات عمالك', sub: 'للاطلاع: الناجحة والمشتكى عليها', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ThreadsScreen()))),
         if (tk.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا بلاغات'))),
         for (final t in tk) InfoRow(key: Key('est_t_${t['id']}'), icon: Icons.flag_outlined, title: '${t['category']} · ${t['worker']}', sub: '${t['status']}', onTap: () => _ticket(t)),
       ];
     } else {
       body = [
         InfoRow(icon: Icons.apartment, title: '${st?['name'] ?? ''}'),
-        InfoRow(key: const Key('est_threads'), icon: Icons.forum_outlined, title: 'محادثات طلبات عمالك', sub: 'للاطلاع: الناجحة والمشتكى عليها', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ThreadsScreen()))),
         InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
       ];
     }
