@@ -218,12 +218,6 @@
     direction: ltr;
   }
 
-  /* أسهم الواجهة مرسومة للعربية؛ تنقلب مع الإنجليزية */
-  html[dir='ltr'] .lucide-chevron-left,
-  html[dir='ltr'] .lucide-chevron-right {
-    transform: scaleX(-1);
-  }
-
   body {
     @apply bg-background text-foreground font-tajawal antialiased;
     overscroll-behavior: none;
@@ -429,3 +423,9 @@
 .hide-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 
+
+/* أسهم الواجهة مرسومة للعربية؛ تنقلب مع الإنجليزية. خارج @layer كي لا يحذفها Tailwind */
+html[dir='ltr'] .lucide-chevron-left,
+html[dir='ltr'] .lucide-chevron-right {
+  transform: scaleX(-1);
+}
