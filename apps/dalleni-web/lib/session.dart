@@ -2,6 +2,7 @@ import 'package:fanni/i18n/i18n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'screen_log.dart';
 import 'realtime.dart';
 import 'native.dart';
 
@@ -100,6 +101,7 @@ class Session extends ChangeNotifier {
   Future<void> refresh() async {
     final j = await Api.get('/api/me');
     user = Map<String, dynamic>.from(j['user']);
+      ScreenLog.team(user?['record'] == true);
     final srvLang = user?['lang'];
     if (srvLang is String) I18n.applyServer(srvLang);   // لغته المحفوظة في حسابه تُطبَّق على جهاز جديد
     worker = j['worker'] == null ? null : Map<String, dynamic>.from(j['worker']);
@@ -164,7 +166,7 @@ class Session extends ChangeNotifier {
     _ownerToken = null; tryLabel = null;
     try { final p = await SharedPreferences.getInstance(); await p.remove('owner_token'); await p.remove('try_label'); } catch (_) {}
     await Api.saveToken(t);
-    if (t == null) { user = null; worker = null; notifyListeners(); return; }
+    if (t == null) { ScreenLog.team(false); user = null; worker = null; notifyListeners(); return; }
     await refresh();
     staffMode = isStaff; workerMode = false;
     notifyListeners();
@@ -176,6 +178,7 @@ class Session extends ChangeNotifier {
     final cleanup = Native.forget().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {});
     Realtime.stop();
     await Api.saveToken(null);
+    ScreenLog.team(false);
     user = null;
     worker = null;
     net = null;

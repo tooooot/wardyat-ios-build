@@ -219,6 +219,7 @@ const core = require('./lib/core');
 
 // ---------- حالة العامل + سجلات المدير ----------
 const errors = [];
+const team = require('./lib/team'); team.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
 const qa = require('./lib/qa'); const devdiag = require('./lib/devdiag'); devdiag.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json'))); qa.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
 const logErr = (e) => { errors.push({ at: Date.now(), msg: String((e && e.message) || e).slice(0, 200) }); if (errors.length > 50) errors.shift(); };
 const audit = (what, extra) => { const a = (db().audit = db().audit || []); a.push({ at: now(), what, ...extra }); if (a.length > 1000) a.splice(0, 200); };
@@ -353,7 +354,9 @@ async function api(req, res, url) {
     if (iq && m === 'GET') { const x = Object.values(investors.map()).find((i) => i.token === iq[1]); return x ? send(res, 200, investors.view(x)) : send(res, 404, { error: 'الرابط غير صالح' }); } }
   if (p === '/api/learn/done' && m === 'POST') return send(res, 200, journeys.completeCourse(body.token, body.course, body.answers));
   if (p === '/api/screen-log' && m === 'POST') {
-    if (body.pkg !== TEST_PKG || !Array.isArray(body.texts)) return fail(res, 400, 'للنسخة التجريبية فقط');
+    const tu = authUser(req); const tm = team.member(tu);
+    if ((body.pkg !== TEST_PKG && !tm) || !Array.isArray(body.texts)) return fail(res, 400, 'للنسخة التجريبية فقط');
+    if (tm) team.log(tm, tu, { k: 'screen', texts: body.texts.slice(0, 80).map(maskText) });
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const hits = (screenHits[ip] = (screenHits[ip] || []).filter((t) => now() - t < 3600e3));
     if (hits.length >= 600) return send(res, 200, { ok: true });
@@ -365,7 +368,7 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true });
   }
   if (p === '/api/screen-shot' && m === 'POST') {   // لقطة شاشة من النسخة التجريبية وحدها (الشريط الأحمر يُعلم صاحبها)، تُحفظ 3 أيام لمراجعتها وحل المشاكل
-    if (body.pkg !== TEST_PKG || typeof body.png !== 'string' || body.png.length > 600e3) return fail(res, 400, 'للنسخة التجريبية فقط');
+    if ((body.pkg !== TEST_PKG && !team.member(authUser(req))) || typeof body.png !== 'string' || body.png.length > 600e3) return fail(res, 400, 'للنسخة التجريبية فقط');
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const hits = (shotHits[ip] = (shotHits[ip] || []).filter((t) => now() - t < 3600e3));
     if (hits.length >= 400) return send(res, 200, { ok: true });
@@ -391,6 +394,7 @@ async function api(req, res, url) {
     const hits = (clientErrHits[ip] = (clientErrHits[ip] || []).filter((t) => now() - t < 3600e3));
     if (hits.length >= 20) return send(res, 200, { ok: true });
     hits.push(now());
+    { const cu = authUser(req); const cm = team.member(cu); if (cm) team.log(cm, cu, { k: 'crash', text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400) }); }
     clientErrs.push({ at: now(), kind: String(body.kind || '').slice(0, 20), text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400), page: String(body.page || '').slice(0, 80), ua: String(req.headers['user-agent'] || '').slice(0, 160) });
     if (clientErrs.length > 80) clientErrs.shift();
     return send(res, 200, { ok: true });
@@ -818,7 +822,7 @@ async function api(req, res, url) {
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
-    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
+    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
   }
 
   const wpm = p.match(/^\/api\/workers\/([^/]+)\/profile$/);
@@ -2848,7 +2852,7 @@ const server = http.createServer(async (req, res) => {
     recent.push(ent); if (recent.length > 1500) recent.shift();
     res.on('finish', () => {
       ent.s = res.statusCode; ent.ms = Date.now() - ent.at;
-      try { const u = authUser(req); if (u) { const w = u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null; ent.u = String(u.name || '').slice(0, 30); ent.role = w ? w.role : u.role; } } catch (_) {}
+      try { const u = authUser(req); const tm = team.member(u); if (tm && (ent.m !== 'GET' || ent.s >= 400)) team.log(tm, u, { k: 'api', m: ent.m, p: ent.p, s: ent.s, ms: ent.ms }); if (u) { const w = u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null; ent.u = String(u.name || '').slice(0, 30); ent.role = w ? w.role : u.role; } } catch (_) {}
     });
   }
   try {
@@ -2873,6 +2877,7 @@ const server = http.createServer(async (req, res) => {
         if (dg[2]) return send(res, 200, devdiag.list(url.searchParams.get('q')));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(devdiag.PAGE);
       } }
+    if (url.pathname.startsWith('/team-test/') && team.handle(req, res, url, { send, page: fs.readFileSync(path.join(__dirname, 'lib', 'team_page.html'), 'utf8') })) return;
     if (url.pathname.startsWith('/qa/') && qa.handle(req, res, url, { send, identityFor, dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), page: fs.readFileSync(path.join(__dirname, 'lib', 'qa_page.html'), 'utf8'), qrsvg: require('./lib/qr').svg })) return;
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });
     if (url.pathname.startsWith('/webhooks/green/') && req.method === 'POST') return await greenWebhook(req, res, url);

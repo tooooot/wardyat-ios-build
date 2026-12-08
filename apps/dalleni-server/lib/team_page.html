@@ -1,0 +1,79 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>تجربة معلم</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:640px;padding:12px;background:#eef1f8;color:#1c2540;font:15px/1.8 system-ui,-apple-system,sans-serif}
+h1{font-size:21px;margin:6px 2px}h2{font-size:16px;color:#233d7b;margin:18px 4px 8px}
+.box{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px}
+.tabs{display:flex;gap:6px;position:sticky;top:0;background:#eef1f8;padding:6px 0;z-index:2}
+button{border:0;border-radius:10px;padding:10px;background:#fff;color:#233d7b;font:800 14px system-ui;cursor:pointer}
+.tabs button{flex:1}button.on,.pri{background:#233d7b;color:#fff}
+.t{border-inline-start:6px solid #c9d1e8}.t.mine{border-color:#ffb300}.t.ok{border-color:#2e9d5b;opacity:.65}.t.no{border-color:#c62828}
+.t.other{opacity:.5}.who{font-size:12px;font-weight:900;color:#667}
+.r{display:flex;gap:6px;margin-top:8px}.r button{flex:1;border:1px solid #d5dbea}
+.ok .r [data-r=ok]{background:#2e9d5b;color:#fff}.no .r [data-r=no]{background:#c62828;color:#fff}
+textarea{width:100%;border:1px solid #d5dbea;border-radius:10px;padding:8px;font:inherit}.s{font-size:13px;color:#667}.warn{background:#fff6dd}
+</style></head><body>
+<h1>تجربة معلم</h1>
+<div class="box">اختر اسمك. مهامك بالأصفر، ونفّذوها <b>بالترتيب</b>. بعد كل خطوة اضغط «تم» أو «عندي مشكلة» واكتب ملاحظتك.</div>
+<div class="tabs" id="tabs"></div><div id="app"></div>
+<script>
+const P={owner:'المالك',yasin:'ياسين',nasser:'ناصر',ali:'علي'};
+const ROLE={owner:'تدير التجربة وتقرّر في آخر درجة.',yasin:'<b>مؤسسة</b> (كفيل). حساب واحد.',nasser:'حسابان: <b>الأول عميل</b>، و<b>الثاني محل</b>.',ali:'حسابان: <b>الأول فني</b>، و<b>الثاني مشرف حي</b>.'};
+// [المعرف, من, الحساب, المهمة]
+const STEPS=[
+['١ · التجهيز',[
+['a1','nasser','العميل','ادخل التطبيق بالحساب الأول وأضف رقم جوالك من «حسابي».'],
+['a2','owner','المالك','أرسل لعلي دعوة «مشرف منطقة»، ولياسين دعوة «مؤسسة».'],
+['a3','ali','المشرف','سجّل خروجك ثم ادخل بحسابك الثاني، وافتح دعوة المشرف وأكمل بياناتك.'],
+['a4','yasin','المؤسسة','افتح دعوة المؤسسة من التطبيق وأكمل بياناتك.'],
+['a5','ali','المشرف','أرسل لناصر دعوة «محل».'],
+['a6','nasser','المحل','ادخل بحسابك الثاني، وافتح دعوة المحل واختر التخصص والموقع.'],
+['a7','yasin','المؤسسة','من «أضف عمالاً» اختر محل ناصر وأرسل الدعوة لعلي.'],
+['a8','ali','الفني','ادخل بحسابك الأول، وافتح دعوة الفني وأكمل بياناتك.'],
+['a9','owner','المالك','وثّق علياً حتى تصله الطلبات.']]],
+['٢ · طلب ناجح',[
+['b1','ali','الفني','اجعل نفسك «متصل» وأبقِ التطبيق مفتوحاً.'],
+['b2','nasser','العميل','اطلب فنياً بتخصص علي ومن موقع قريب منه.'],
+['b3','ali','الفني','اقبل الطلب، ثم: في الطريق، وصلت، السعر، العمل، انتهيت.'],
+['b4','nasser','العميل','وافق على السعر، وادفع نقداً، وقيّم ٥ نجوم.'],
+['b5','yasin','المؤسسة','افتح «محادثات طلبات عمالك» وتأكد أن الطلب ظاهر.']]],
+['٣ · شكوى وتصعيد',[
+['c1','nasser','العميل','اطلب مرة ثانية، وبعد انتهاء علي أرسل شكوى جودة.'],
+['c2','ali','الفني','من رئيسيتك افتح «محادثة الشكوى» ورد على العميل.'],
+['c3','nasser','المحل','بالحساب الثاني: افتح الشكوى واختر «إصلاح من الفني نفسه».'],
+['c4','nasser','العميل','ارجع للأول واضغط «ما انحلت».'],
+['c5','nasser','المحل','ارجع للثاني: أرسل بديلاً أو اترك الشكوى تُصعَّد.'],
+['c6','nasser','العميل','ارجع للأول واضغط «ما انحلت» مرة أخرى حتى تصل للمشرف.'],
+['c7','ali','المشرف','بالحساب الثاني: اقرأ المحادثة كلها وارفع اقتراحك للإدارة.'],
+['c8','owner','المالك','اقرأ المحادثة والاقتراح وقرّر.'],
+['c9','yasin','المؤسسة','تأكد أنك ترى الشكوى كاملة ولا تستطيع الكتابة.']]]];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let me=localStorage.getItem('tw')||'',S={ids:{},marks:{},notes:[],seen:{}},draft={};
+const post=(p,b)=>fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:me,...b})}).then(async r=>{const j=await r.json();if(!r.ok)alert(j.error||'تعذر');return r.ok}).catch(()=>alert('لا اتصال'));
+const when=t=>new Date(t).toLocaleString('ar-SA-u-ca-gregory',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'});
+function draw(){
+ $('#tabs').innerHTML=Object.entries(P).map(([k,v])=>`<button data-w="${k}" class="${me===k?'on':''}">${v}</button>`).join('');
+ if(!me){$('#app').innerHTML='';return}
+ let h=`<div class="box"><b>دورك:</b> ${ROLE[me]}</div>
+ <div class="box warn"><b>قبل أن تبدأ: شغّل التشخيص</b><br><span class="s">اكتب رقم الجوال أو البريد لكل حساب ستستعمله (سطر لكل واحد). تُسجَّل ضغطاتك وشاشاتك ولقطاتها لتتبع الأخطاء، وسيظهر شريط أحمر أعلى التطبيق. اللقطات تُحذف بعد ٣ أيام، والتسجيل يتوقف بعد ١٤ يوماً.</span>
+ <textarea id="ids" rows="2">${esc(draft.ids||'')}</textarea><button class="pri" data-ids>حفظ</button>
+ <div class="s">${S.ids[me]?'المحفوظ: <bdi>'+S.ids[me].map(esc).join('</bdi> ، <bdi>')+'</bdi><br>':''}${S.seen[me]?'✅ وصل تسجيلك، آخره '+when(S.seen[me]):'لم يصل تسجيل بعد. بعد الحفظ أغلق التطبيق وافتحه.'}</div></div>
+ <div class="box warn s">إن وصل طلب لشخص من خارجنا فألغه فوراً. ولا ترسلوا دعوات لغيرنا.</div>`;
+ for(const [title,list] of STEPS){h+=`<h2>${title}</h2>`;for(const [id,w,acc,txt] of list){const m=S.marks[id];h+=`<div class="box t ${w===me?'mine':'other'} ${m?m.r:''}" data-id="${id}"><div class="who">${P[w]} · ${acc}</div>${txt}${w===me?'<div class="r"><button data-r="ok">تم</button><button data-r="no">عندي مشكلة</button></div>':''}</div>`}}
+ h+=`<h2>الملاحظات</h2><div class="box"><textarea id="note" rows="3" placeholder="ماذا ضغطت؟ ماذا ظهر؟ ماذا كنت تتوقع؟">${esc(draft.note||'')}</textarea><button class="pri" data-note>أرسل الملاحظة</button></div>`
+ +S.notes.slice().reverse().map(n=>`<div class="box"><div class="who">${P[n.who]} · ${when(n.at)}</div>${esc(n.text)}</div>`).join('');
+ $('#app').innerHTML=h;
+}
+const load=()=>fetch('api/state',{cache:'no-store'}).then(r=>r.json()).then(j=>{S=j;if(!/TEXTAREA/.test(document.activeElement.tagName))draw()}).catch(()=>{});
+document.addEventListener('input',e=>{if(e.target.id)draft[e.target.id]=e.target.value});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.w){me=b.dataset.w;localStorage.setItem('tw',me);draft={};draw();return}
+ if('ids'in b.dataset){if(await post('api/ids',{text:$('#ids').value}))draft.ids=''}
+ else if('note'in b.dataset){if(await post('api/note',{text:$('#note').value}))draft.note=''}
+ else if(b.dataset.r){const id=b.closest('[data-id]').dataset.id,r=b.dataset.r;await post('api/mark',{id,r:(S.marks[id]||{}).r===r?'':r});if(r==='no')alert('اكتب ما حصل في «الملاحظات» أسفل الصفحة')}
+ document.activeElement.blur();await load();
+});
+draw();load();setInterval(load,15000);
+</script></body></html>

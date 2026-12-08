@@ -25,7 +25,23 @@ class ScreenLog {
   static Future<void> start() async {
     final info = await Native.appInfoFn();
     if (info == null || info['id'] != testPackage) return;
-    version.value = info['version'] ?? '';
+    _on(info['version'] ?? '');
+  }
+
+  /// تجربة الفريق: الخادم يطلب التسجيل لحسابات محددة وافق أصحابها
+  static bool _team = false;
+  static void team(bool on) {
+    if (on && !active) {
+      _team = true;
+      _on('');
+    } else if (!on && _team) {
+      _team = false;
+      stop();
+    }
+  }
+
+  static void _on(String v) {
+    version.value = v;
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 2), (_) => capture());
     GestureBinding.instance.pointerRouter.addGlobalRoute(onPointer);
