@@ -1963,14 +1963,16 @@ async function admin(req, res, url, body) {
   if (p === '/districts' && m === 'GET') return send(res, 200, districts.overview());
   if (p === '/districts' && m === 'POST') { const r = districts.upsert(body); audit('districtUpsert', { name: body.name, by: req.admin && req.admin.name }); return r.ok ? send(res, 200, r) : fail(res, 400, r.error); }
   mm = p.match(/^\/workers\/([^/]+)\/shops$/);
-  if (mm && m === 'GET') { const w = d.workers[mm[1]]; return w ? send(res, 200, { items: partners.suggestFor(w) }) : fail(res, 404, 'غير موجود'); }
+  if (mm && m === 'GET') { const w = d.workers[mm[1]]; const cur = w && w.autoPlaced && (d.partners || {})[w.partnerId]; return w ? send(res, 200, { items: partners.suggestFor(w), pending: cur ? { partnerId: cur.id, name: cur.name } : null }) : fail(res, 404, 'غير موجود'); }
   mm = p.match(/^\/workers\/([^/]+)\/sponsor$/);
   if (mm && m === 'POST') {
     const w = d.workers[mm[1]]; const pt = (d.partners || {})[body.partnerId]; if (!w || !pt) return fail(res, 404, 'غير موجود');
     const by = req.admin && req.admin.name;
-    if (body.suggest && !partners.hasAccount(pt)) return fail(res, 409, 'هذا المحل بلا حساب فلا يستطيع القبول. اربطه مباشرة');
+    if (body.suggest && !partners.hasAccount(pt)) return fail(res, 409, 'هذا المحل لم يسجّل في التطبيق بعد، فلا يستطيع القبول');
+    if (body.suggest) delete w.shopNotified;   // إعادة الإرسال لنفس المحل تذكير له بإشعار جديد
     partners.linkTo(w, pt, !body.suggest, by); audit(body.suggest ? 'suggestShop' : 'linkSponsor', { worker: w.id, partner: pt.name, by });
-    return send(res, 200, { ok: true, pending: !!body.suggest });
+    const own = d.users[pt.userId];
+    return send(res, 200, { ok: true, pending: !!body.suggest, shop: pt.name, notify: !!(own && (own.devices || []).length) });
   }
   if (p === '/districts/discover' && m === 'POST') {
     // يكمّل الحرف الناقصة في الأحياء: بحث Google Places واحد لكل (حي × حرفة)، ضمن السقف الشهري، ويُخزَّن 30 يوماً فقط

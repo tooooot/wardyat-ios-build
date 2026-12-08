@@ -588,6 +588,9 @@ void main() {
     await t.tap(find.byKey(const Key('link_to_p7')));
     await settle(t, 4);
     expect(server.where('POST', '/api/admin/workers/w9/sponsor').single.$3, {'partnerId': 'p7', 'suggest': true});
+    expect(find.byKey(const Key('sent_ok')), findsOneWidget);   // رسالة: أُرسل، ومن عليه الإجراء
+    await t.tap(find.byKey(const Key('sent_ok')));
+    await settle(t, 3);
     await closeApp(t);
   });
 

@@ -151,7 +151,7 @@ const placeKm = () => Number(process.env.PLACE_KM || 15);
 function placeFor({ craft, lat, lng, skip }) {
   if (process.env.AUTO_PLACE === '0' || lat == null || lng == null) return null;
   const districts = require('./districts'); const hit = districts.forRequest({ lat, lng, craft });
-  const usable = (x) => x && shoprule.consenting(x) && !(skip || []).includes(x.id);
+  const usable = (x) => x && shoprule.consenting(x) && (!shoprule.on() || hasAccount(x)) && !(skip || []).includes(x.id);
   let pt = hit && hit.shop ? byShop(hit.shop.id) : null; let how = 'district';
   if (!usable(pt)) pt = null;
   const shopOf = (x) => x.shopId && d().shops[x.shopId];

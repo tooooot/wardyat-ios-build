@@ -534,6 +534,8 @@ class _PersonActionCardState extends State<PersonActionCard> {
     if (widget.owner && i['ask'] is Map) return (say: 'المشرف ${i['ask']['by']} يطلب إيقافه: ${i['ask']['reason']}', label: 'قرّر', color: _red, run: _control, key: Key('ctl_step_${i['id']}'));
     switch ('${i['state']}') {
       case 'signup':
+        if (w && i['waitingShop'] != null && i['waitingShop']['unregistered'] != true) return (say: 'الطلب عند محل «${i['waitingShop']['name']}». الإجراء على صاحبه: يفتح معلم ويقبل.', label: 'أرسله لمحل آخر أو ذكّره', color: _amber, run: _linkShop, key: Key('link_shop_${i['id']}'));
+        if (w && i['waitingShop'] != null) return (say: 'معلّق على محل «${i['waitingShop']['name']}» الذي لم يسجّل، فلن يقبله أحد.', label: 'اربطه بمحل مسجّل', color: _amber, run: _linkShop, key: Key('link_shop_${i['id']}'));
         if (w && i['noShop'] == true) return (say: i['suggestedShop'] == true ? 'سجّل بنفسه ومحله لم يقبله بعد. انتظر قبوله أو اقترح غيره.' : 'سجّل بنفسه ولا محل له. اربطه بمحل.', label: 'اربطه بمحل', color: _amber, run: _linkShop, key: Key('link_shop_${i['id']}'));
         return (say: w ? 'سجّل بنفسه. توثيقك له يفتح له الطلبات.' : 'سجّل المحل بنفسه. اعتمادك ينشئ له لوحة.', label: w ? 'وثّق الفني' : 'اعتمد المحل', color: _amber, run: _approveSignup, key: Key('approve_${i['id']}'));
       case 'panel':

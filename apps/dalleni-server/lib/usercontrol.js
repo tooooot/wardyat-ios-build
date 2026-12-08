@@ -71,13 +71,13 @@ function holds(x) {
 }
 
 // البديل القريب فقط (40 كم): البعيد ومجهول الموقع لا يُعرضان بديلاً، ويُذكر السبب
-const nearShops = (from, skipId) => require('./partners').suggestFor(from).filter((s) => s.partnerId !== skipId && s.consent);
+const nearShops = (from, skipId) => require('./partners').suggestFor(from).filter((s) => s.partnerId !== skipId && s.consent && s.account);
 const shopRows = (from, skipId) => nearShops(from, skipId).filter((s) => s.km != null && s.km <= 40).slice(0, 3)
-  .map((s) => ({ id: s.partnerId, name: s.name, account: s.account, why: [s.km + ' كم', s.serves ? 'يخدم الحرفة' : null, s.account ? 'له حساب' : 'بلا حساب: ربط مباشر'].filter(Boolean).join(' · ') }));
+  .map((s) => ({ id: s.partnerId, name: s.name, why: [s.km + ' كم', s.serves ? 'يخدم الحرفة' : null, 'سجّل في التطبيق'].filter(Boolean).join(' · ') }));
 const shopGroup = (kind, title, from, skipId) => {
   const items = shopRows(from, skipId); if (items.length) return { kind, title, items };
   const far = nearShops(from, skipId).filter((s) => s.km != null).sort((a, b) => a.km - b.km)[0];
-  return { kind, title, items, note: far ? `لا محل آخر قريباً: أقرب مسجّل يبعد ${far.km} كم` : 'لا محل آخر قريباً مسجّلاً' };
+  return { kind, title, items, note: far ? `لا محل آخر قريباً سجّل في التطبيق: أقربها يبعد ${far.km} كم` : 'لا محل آخر سجّل في التطبيق' };
 };
 
 function workersFor(r, skipId) {
@@ -191,10 +191,9 @@ function act(role, id, by, body) {
     const kind = String(body.kind || '');
     if (kind === 'shop' && x.w) {
       const pt = (d().partners || {})[to]; if (!pt || pt.status !== 'active') throw err('المحل غير متاح');
-      const direct = !require('./partners').hasAccount(pt);
-      if (direct && by.type !== 'owner') throw err('هذا المحل بلا حساب فلا يستطيع القبول. يربطه المالك');
-      Object.assign(x.w, { verified: false, online: false });
-      require('./partners').linkTo(x.w, pt, direct, by.name);
+      if (!require('./partners').hasAccount(pt)) throw err('هذا المحل لم يسجّل في التطبيق بعد، فلا يستطيع القبول');
+      Object.assign(x.w, { verified: false, online: false }); delete x.w.shopNotified;
+      require('./partners').linkTo(x.w, pt, false, by.name);
     } else if (kind === 'team' && x.p) {
       const pt = (d().partners || {})[to]; if (!pt || pt.status !== 'active' || pt.id === x.p.id) throw err('المحل غير متاح');
       const team = teamOf(x.p);
