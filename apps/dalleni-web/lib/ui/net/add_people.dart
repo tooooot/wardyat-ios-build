@@ -105,8 +105,8 @@ class _AddPeopleState extends State<AddPeopleScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('الاسم والجوال'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(key: const Key('np_name'), controller: name, decoration: InputDecoration(labelText: tr('الاسم'))),
-          TextField(key: const Key('np_phone'), controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('الجوال'), hintText: '05xxxxxxxx')),
+          TextField(key: const Key('np_name'), controller: name, autofocus: true, textInputAction: TextInputAction.next, decoration: InputDecoration(labelText: tr('الاسم'))),
+          TextField(key: const Key('np_phone'), controller: phone, onSubmitted: (_) => Navigator.pop(ctx, true), keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('الجوال'), hintText: '05xxxxxxxx')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
@@ -114,7 +114,8 @@ class _AddPeopleState extends State<AddPeopleScreen> {
         ],
       ),
     );
-    if (ok == true && mounted && phone.text.trim().isNotEmpty) await _one({'name': name.text.trim(), 'phone': phone.text.trim()});
+    if (ok == true && mounted && phone.text.trim().isEmpty) return toast(context, 'اكتب رقم الجوال');
+    if (ok == true && mounted) await _one({'name': name.text.trim(), 'phone': phone.text.trim()});
   }
 
   Future<void> _paste() async {
