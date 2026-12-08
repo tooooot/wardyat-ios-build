@@ -11,6 +11,8 @@ test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127
 test.after(() => server.close());
 const call = async (m, p, body, { admin, token } = {}) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...(admin ? { 'x-admin-key': 'k' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { s: r.status, j: await r.json() }; };
 const AT = { lat: 21.54, lng: 39.17 };
+// المحل سجّل من التطبيق بحساب: لا يُربط فني إلا بمن يستطيع القبول (قرار المالك 2026-12-08)
+const owns = (sh) => { const id = 'u_' + sh.id; store.data().users[id] = { id, name: sh.name, role: 'customer' }; sh.userId = id; };
 
 test('بلا محل لا ظهور؛ ثم ربط بأقرب محل مسجّل؛ ثم قبول المحل', async () => {
   const o = await call('POST', '/api/auth/otp', { phone: '0555222000' });
@@ -28,7 +30,7 @@ test('بلا محل لا ظهور؛ ثم ربط بأقرب محل مسجّل؛ �
   assert.ok((await keys()).includes('noshop')); assert.ok(!(await keys()).includes('workers'));
   // محل يسجّل بنفسه ويُعتمد: يُعرض عليه المنتظر
   assert.equal((await call('POST', '/api/shop-signup', { name: 'محل النور', contact: 'أبو سعد', phone: '0555000901', crafts: ['ac'], ...AT, owner: true })).s, 200);
-  const sh = Object.values(store.data().shops).find((s) => s.name === 'محل النور');
+  const sh = Object.values(store.data().shops).find((s) => s.name === 'محل النور'); owns(sh);
   const a = await call('POST', '/api/admin/partners', { name: sh.name, phone: sh.phone, shopId: sh.id }, { admin: true }); assert.equal(a.s, 200);
   assert.ok(w().autoPlaced); assert.equal(store.data().partners[w().partnerId].name, 'محل النور'); assert.equal(shoprule.shopOk(w()), false);
   assert.equal((await call('POST', '/api/worker/online', { online: true, ...AT }, { token })).s, 403);
@@ -50,7 +52,7 @@ test('محل بعيد مؤقتاً، ثم محل أقرب: المنتظر يتح
   const d = store.data();
   const approveShop = async (name, phone, lat) => {
     assert.equal((await call('POST', '/api/shop-signup', { name, contact: 'م', phone, crafts: ['paint'], lat, lng: 39.17, owner: true })).s, 200);
-    const sh = Object.values(store.data().shops).find((s) => s.name === name);
+    const sh = Object.values(store.data().shops).find((s) => s.name === name); owns(sh);
     return (await call('POST', '/api/admin/partners', { name, phone: sh.phone, shopId: sh.id }, { admin: true })).j.panel.split('/p/')[1];
   };
   const mk = (id, phone) => { d.workers[id] = { id, name: id, phone, craft: 'paint', claimed: true, verified: false, lat: 22.30, lng: 39.17 }; return d.workers[id]; };

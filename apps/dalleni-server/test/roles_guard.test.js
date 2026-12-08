@@ -100,9 +100,12 @@ test('اقتراح محل لفني: الأقرب أولاً، والربط اق�
   d.partners = d.partners || {};
   d.partners.psn = { id: 'psn', name: 'قريب', type: 'shop', status: 'active', shopId: 'shn', token: 'tn', code: 'NNN111', createdAt: 1 };
   d.partners.psf = { id: 'psf', name: 'بعيد', type: 'shop', status: 'active', shopId: 'shf', token: 'tf', code: 'NNN112', createdAt: 1 };
+  d.users.usn = { id: 'usn', name: 'صاحب القريب' }; d.partners.psn.userId = 'usn';
+  assert.strictEqual((await call('POST', '/api/admin/workers/nobody/sponsor', { partnerId: 'psf' }, ADM)).s, 404);
   d.workers.wsg = { id: 'wsg', name: 'فني', phone: '966500000444', craft: 'ac', lat: 21.541, lng: 39.171, verified: false, createdAt: Date.now() };
   const r = await call('GET', '/api/admin/workers/wsg/shops', null, ADM);
   assert.strictEqual(r.j.items[0].partnerId, 'psn'); assert.ok(r.j.items[0].km < r.j.items[1].km);
   assert.strictEqual((await call('POST', '/api/admin/workers/wsg/sponsor', { partnerId: 'psn', suggest: true }, ADM)).j.pending, true);
   assert.strictEqual(d.workers.wsg.partnerId, 'psn'); assert.strictEqual(d.workers.wsg.autoPlaced, 'suggested');
+  assert.strictEqual((await call('POST', '/api/admin/workers/wsg/sponsor', { partnerId: 'psf', suggest: true }, ADM)).s, 409, 'محل لم يسجّل لا يُقترح');
 });

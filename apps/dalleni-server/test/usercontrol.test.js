@@ -20,6 +20,7 @@ test.before(() => {
   d.shops.s2 = { id: 's2', name: 'محل ب', lat: 21.55, lng: 39.18, crafts: ['ac'], source: 'signup', status: 'registered' };
   d.partners.p1 = { id: 'p1', name: 'محل أ', phone: '966500001001', type: 'shop', status: 'active', shopId: 's1', token: 'a1', code: 'AAA001', consent: true, createdAt: t };
   d.partners.p2 = { id: 'p2', name: 'محل ب', phone: '966500001002', type: 'shop', status: 'active', shopId: 's2', token: 'a2', code: 'AAA002', consent: true, createdAt: t };
+  d.users.u2 = { id: 'u2', name: 'صاحب ب', role: 'customer' }; d.partners.p2.userId = 'u2';   // البديل محل سجّل فيستطيع القبول
   const w = (id, phone) => ({ id, name: 'فني ' + id, phone, craft: 'ac', claimed: true, verified: true, online: true, partnerId: 'p1', lat: 21.541, lng: 39.171, createdAt: t, rating: 0, ratingCount: 0 });
   d.workers.w1 = w('w1', '966500002001'); d.workers.w2 = w('w2', '966500002002');
   d.requests.q1 = { id: 'q1', customerId: 'u1', craft: 'ac', lat: 21.54, lng: 39.17, status: 'enroute', assignedWorkerId: 'w1', price: 100, events: [], createdAt: t };

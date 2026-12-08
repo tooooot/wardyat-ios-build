@@ -9,7 +9,7 @@ const card = () => actions.compute({ role: 'owner', name: '' }, sc).cards.find((
 
 test('فني من التطبيق ينتظر التوثيق يظهر للمدير', () => {
   const d = store.data();
-  d.workers.a = { id: 'a', name: 'من التطبيق', craft: 'ac', claimed: true, verified: false, createdAt: Date.now() };
+  d.workers.a = { id: 'a', name: 'من التطبيق', craft: 'ac', claimed: true, verified: false, createdAt: Date.now() - 3 * 864e5 };   // الجديد (يومان) له بطاقته «فني جديد»
   assert.equal(card().count, 1);
   d.workers.b = { id: 'b', name: 'اختبار', claimed: true, verified: false, test: true };
   d.workers.c = { id: 'c', name: 'أزاله محله', claimed: true, verified: false, partnerRemoved: 1 };

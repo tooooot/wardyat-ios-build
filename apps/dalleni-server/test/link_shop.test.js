@@ -27,6 +27,6 @@ test('محل له حساب يقبل بنفسه، وبلا حساب يُربط م
 });
 
 test('الفني الجديد بطاقة في أعلى «اليوم»', () => {
-  const r = actions.compute({ role: 'owner', name: 'المالك' });
+  const r = actions.compute({ role: 'owner', name: 'المالك' }, { inScope: () => true, userInScope: () => true });
   assert.strictEqual(r.cards[0].key, 'newworker');
 });
