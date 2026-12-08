@@ -352,8 +352,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('np_contacts')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('np_add')));
-    await t.pumpAndSettle();
+    expect(find.byKey(const Key('np_add')), findsNothing);          // الفني يُضاف فور اختياره بلا زر ثانٍ
     expect(find.byKey(const Key('person_inv_v7')), findsOneWidget);           // بطاقة متابعة
     await openMore(t, 'v7');
     expect(find.byKey(const Key('vid_v7')), findsOneWidget);                  // فيها فيديو المهام

@@ -535,7 +535,7 @@ class _MoreTab extends StatelessWidget {
       if (owner && session.tryLabel == null) _item(context, 'بيئة التجربة', 'جرّب أي دور بضغطة بلا خروج ولا دخول', Icons.science_outlined, () => go(const TryRoomScreen())),
       if (role == 'owner' || role == 'ops') ..._flat(context, role) else ..._sections(context, role),
       _h('حسابي'),
-      _item(context, 'حسابي وتبديل الدور', 'صورتك ووضع العميل أو الفني', Icons.person_outline, () => go(const AccountScreen())),
+      _item(context, 'حسابي وتبديل الدور', 'صورتك وتبديل دورك', Icons.person_outline, () => go(const AccountScreen())),
       _item(context, 'تسجيل الخروج', 'الخروج من هذا الحساب', Icons.logout, () => session.logout(), color: Colors.redAccent),
     ]);
   }

@@ -587,7 +587,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
     final pending = !linked && i['inviteId'] != null;
     final stage = '${i['stage'] ?? ''}';
     return [
-      if (linked && i['phone'] != null && _guideAsset[widget.role] != null) ('فيديو المهام', OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, name: '${i['name']}', phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: '${i['guideVideo'] ?? _guideAsset[widget.role]}'), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام'))),
+      if (i['phone'] != null && _guideAsset[widget.role] != null) ('فيديو المهام', OutlinedButton.icon(key: Key('vid_${i['id']}'), onPressed: () => sendGuideVideo(context, name: '${i['name']}', phone: '${i['phone']}'.replaceAll(RegExp(r'\D'), ''), asset: '${i['guideVideo'] ?? _guideAsset[widget.role]}'), icon: const Icon(Icons.videocam_outlined, size: 18), label: const Text('أرسل فيديو المهام'))),
       if (pending && api.lang != null) ('لغة الرسالة', OutlinedButton.icon(key: Key('lang_${i['id']}'), onPressed: _lang, icon: const Icon(Icons.translate, size: 18), label: Text('${kLangNames[i['lang'] ?? 'ar'] ?? ''}'))),
       if (pending && stage.isNotEmpty) ('ماذا حصل؟', OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟'))),
       if (owner && isSup && i['staffId'] != null) ('الصلاحيات', OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف'))),

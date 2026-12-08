@@ -74,7 +74,7 @@ void main() {
     await t.tap(find.byKey(const Key('nav_profile')));
     await settle(t, 6);
     expect(text('اكتمال ملفك: 1 من 4'), findsOneWidget);                 // الكفيل غير مطلوب فقط
-    expect(find.textContaining('أضف صورتك الشخصية'), findsOneWidget);
+    expect(find.textContaining('أضف صورتك:'), findsOneWidget);
     expect(find.textContaining('وثّق هويتك'), findsOneWidget);
     expect(find.textContaining('معرض أعمالك'), findsOneWidget);
     expect(text('سيارتي (اختياري)'), findsOneWidget);
