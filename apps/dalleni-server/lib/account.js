@@ -53,7 +53,7 @@ function remove(user, { by = null, logged = false } = {}) {
   db.deletions = (db.deletions || []).concat([{ at: Date.now(), role: w ? 'worker' : 'customer' }]).slice(-500);   // سجل مجهول بلا هوية
   try { rt.emit(uid, 'logout', {}); } catch (e) {}
   // المحل والمؤسسة يبقيان بلا صاحب حساب فيُربطان من جديد بدعوة
-  for (const p of Object.values(db.partners || {})) if (p.userId === uid) delete p.userId;
+  for (const p of Object.values(db.partners || {})) if (p.userId === uid) { delete p.userId; p.ownerLeft = Date.now(); }
   for (const e of Object.values(db.establishments || {})) if (e.userId === uid) delete e.userId;
   delete db.users[uid]; store.save();
 }

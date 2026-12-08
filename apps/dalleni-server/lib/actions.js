@@ -94,6 +94,9 @@ function compute(admin, { inScope, userInScope }, full = true) {
     // كل فني ينتظر التوثيق: من صفحة التسجيل أو من داخل التطبيق (تحويل عميل إلى فني). لا يُعدّ الموقوف ولا من أزاله محله ولا حسابات الاختبار
     const pend = Object.values(d.workers).filter((w) => !w.verified && (w.source === 'join' || w.claimed) && !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt);
     const ready = pend.filter((w) => shoprule.shopOk(w)); const noShop = pend.filter((w) => !shoprule.shopOk(w));
+    const fresh = pend.filter((w) => Date.now() - (w.createdAt || 0) < 2 * 86400e3);   // الجديد (يومان) أعلى القائمة
+    card('newworker', 'engineering', 'فني جديد ينتظرك', fresh.length, 'workers', 'warn', fresh.map((w) => w.name));
+    for (const list of [ready, noShop]) for (let i = list.length - 1; i >= 0; i--) if (fresh.includes(list[i])) list.splice(i, 1);
     card('workers', 'engineering', 'فنيون ينتظرون التوثيق', ready.length, 'workers', 'warn', ready.map((w) => w.name));
     card('noshop', 'storefront', 'فنيون ينتظرون محلاً أو مؤسسة', noShop.length, 'workers', 'info', noShop.map((w) => w.name));
     const veh = al.filter((a) => a.kind === 'vehicle');
@@ -134,7 +137,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
   if (!full) for (let i = cards.length - 1; i >= 0; i--) if (['follow', 'areas'].includes(cards[i].go)) cards.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
   // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة، و«محل جديد» بعد كل ما هو عاجل أو منتظر
-  const FIRST = owner ? ['waiting', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['sup_wait', 'journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
+  const FIRST = owner ? ['waiting', 'newworker', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['sup_wait', 'journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
   const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length + rank.warn + 1.5 : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   const stats = [];

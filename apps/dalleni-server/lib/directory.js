@@ -66,7 +66,7 @@ function announce(title, name) {
   try {
     require('./realtime').emitStaff('people', {});
     const push = require('./push'); const owners = ownerEmails();
-    for (const u of Object.values(d().users)) if (!u.test && owners.has(emailOf(u))) Promise.resolve(push.send(u, { title, body: name || 'افتح معلم', data: { type: 'actions' }, tag: 'newuser' })).catch(() => {});
+    for (const u of Object.values(d().users)) if (!u.test && owners.has(emailOf(u))) Promise.resolve(push.send(u, { title, body: name || 'افتح معلم', data: { type: 'actions' }, tag: `newuser-${Date.now()}`, urgent: true })).catch(() => {});
   } catch (_) { /* الإعلان لا يُفشل التسجيل */ }
 }
 module.exports = { roleOf, customers, reconcile, recent, announce };

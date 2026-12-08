@@ -1681,7 +1681,7 @@ async function admin(req, res, url, body) {
     const aliasOf = (u) => { if (u.ownerAlias) return { alias: u.ownerAlias, src: 'owner' }; const iv = Object.values(network.invites()).find((x) => x.userId === u.id && x.boundAt && x.name); return iv ? { alias: iv.name, src: 'invite' } : null; };
     const items = Object.values(d.users).filter((u) => !u.test).map((u) => {
       const al = aliasOf(u); const ivp = Object.values(network.invites()).find((x) => x.userId === u.id && x.boundAt); const pf = ivp ? network.proof(ivp) : null; const em = u.emailVerified ? String(u.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null; const j = jc.find((c) => c.phone === u.phone);
-      return { id: u.id, name: al ? `${al.alias} ✔${pf && pf.code === 'diff' ? ' ⚠' : ''} · ${u.name || ''}`.trim() : (u.name || ''), alias: al ? al.alias : null, aliasSrc: al ? al.src : null, proof: pf ? pf.text : null, proofCode: pf ? pf.code : null, aliasOnly: u.ownerAlias || null, rawName: u.name || '', via: ivp ? `دعوة ${({ supervisor: 'مشرف', shop: 'محل', worker: 'فني', est: 'مؤسسة' })[ivp.type] || ivp.type} باسم «${ivp.name}»` : null, phone: u.phone || null, appRole: u.role || 'customer', kind: require('./lib/directory').roleOf(u), email: em || null, canPromote: !!em && !who, staffRole: who ? ROLE_AR[who.role] : null, createdAt: u.createdAt || 0, supervisor: supOf(u), journey: j ? { role: j.role, roleName: journeys.ROLE_NAMES[j.role], step: j.step } : null };
+      return { ownsShop: Object.values(d.partners || {}).filter((x) => x.userId === u.id).map((x) => x.name).join('، ') || null, id: u.id, name: al ? `${al.alias} ✔${pf && pf.code === 'diff' ? ' ⚠' : ''} · ${u.name || ''}`.trim() : (u.name || ''), alias: al ? al.alias : null, aliasSrc: al ? al.src : null, proof: pf ? pf.text : null, proofCode: pf ? pf.code : null, aliasOnly: u.ownerAlias || null, rawName: u.name || '', via: ivp ? `دعوة ${({ supervisor: 'مشرف', shop: 'محل', worker: 'فني', est: 'مؤسسة' })[ivp.type] || ivp.type} باسم «${ivp.name}»` : null, phone: u.phone || null, appRole: u.role || 'customer', kind: require('./lib/directory').roleOf(u), email: em || null, canPromote: !!em && !who, staffRole: who ? ROLE_AR[who.role] : null, createdAt: u.createdAt || 0, supervisor: supOf(u), journey: j ? { role: j.role, roleName: journeys.ROLE_NAMES[j.role], step: j.step } : null };
     }).sort((a, b) => b.createdAt - a.createdAt);
     return send(res, 200, { items, roles: STAFF_ROLES.filter((r) => r !== 'area').map((r) => ({ role: r, name: ROLE_AR[r] })) });
   }
@@ -1967,10 +1967,10 @@ async function admin(req, res, url, body) {
   mm = p.match(/^\/workers\/([^/]+)\/sponsor$/);
   if (mm && m === 'POST') {
     const w = d.workers[mm[1]]; const pt = (d.partners || {})[body.partnerId]; if (!w || !pt) return fail(res, 404, 'غير موجود');
-    if (body.suggest) {   // اقتراح: يظهر في لوحة المحل ويبقى معلّقاً حتى يقبله المحل بنفسه
-      w.partnerId = pt.id; w.partnerRemoved = false; w.autoPlaced = 'suggested'; w.partnerSince = now(); audit('suggestShop', { worker: w.id, partner: pt.name, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true, pending: true });
-    }
-    w.partnerId = pt.id; delete w.autoPlaced; w.partnerSince = now(); w.sponsorPending = false; w.sponsor = { name: pt.name, phone: pt.phone }; audit('linkSponsor', { worker: w.id, partner: pt.name, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true });
+    const by = req.admin && req.admin.name;
+    if (body.suggest && !partners.hasAccount(pt)) return fail(res, 409, 'هذا المحل بلا حساب فلا يستطيع القبول. اربطه مباشرة');
+    partners.linkTo(w, pt, !body.suggest, by); audit(body.suggest ? 'suggestShop' : 'linkSponsor', { worker: w.id, partner: pt.name, by });
+    return send(res, 200, { ok: true, pending: !!body.suggest });
   }
   if (p === '/districts/discover' && m === 'POST') {
     // يكمّل الحرف الناقصة في الأحياء: بحث Google Places واحد لكل (حي × حرفة)، ضمن السقف الشهري، ويُخزَّن 30 يوماً فقط

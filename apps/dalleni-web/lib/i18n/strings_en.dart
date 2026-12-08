@@ -778,4 +778,7 @@ const Map<String, String> kEn = {
   'يعمل ✓': 'Working ✓',
   'الأحياء والتوسع': 'Districts and expansion',
   'التغطية وفتح الأحياء والرسائل': 'Coverage, new districts and messages',
+  'اختر محلاً (الأقرب أولاً)': 'Choose a shop (nearest first)',
+  'له حساب: يقبله بنفسه': 'Has an account: accepts himself',
+  'بلا حساب: تربطه أنت': 'No account: you link directly',
 };

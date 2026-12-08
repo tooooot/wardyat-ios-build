@@ -778,4 +778,7 @@ const Map<String, String> kFil = {
   'يعمل ✓': 'Gumagana ✓',
   'الأحياء والتوسع': 'Mga distrito at paglawak',
   'التغطية وفتح الأحياء والرسائل': 'Saklaw, bagong distrito at mensahe',
+  'اختر محلاً (الأقرب أولاً)': 'Pumili ng tindahan (pinakamalapit muna)',
+  'له حساب: يقبله بنفسه': 'May account: siya ang tatanggap',
+  'بلا حساب: تربطه أنت': 'Walang account: ikaw ang magli-link',
 };

@@ -304,14 +304,27 @@ function journey(w) {
   return { steps, done, next, labels: ['أُضيف', 'دُعي', 'سجّل', 'متصل', 'أول عمل'] };
 }
 /** محلات تقترحها الشبكة لفني: الأقرب أولاً، ومن تخدم حرفته قبل غيرها عند التساوي في القرب، ومن وافقت على الانضمام فقط */
+/** له حساب في التطبيق فيستطيع أن يقبل */
+const hasAccount = (p) => !!(p && p.userId && (d().users || {})[p.userId]);
+
+/** ربط فني بمحل: لمحل له حساب اقتراح ينتظر قبوله، ولمحل بلا حساب لا أحد يقبل فيربطه المالك مباشرة (قرار 2026-12-08) */
+function linkTo(w, p, direct, by) {
+  if (direct) {
+    Object.assign(w, { partnerId: p.id, partnerRemoved: false, partnerSince: Date.now(), sponsorPending: false, sponsor: { name: p.name, phone: p.phone }, shopNotified: p.id });
+    delete w.autoPlaced;
+  } else Object.assign(w, { partnerId: p.id, partnerRemoved: false, autoPlaced: 'suggested', partnerSince: Date.now() });
+  require('./persons').note(w.phone, 'worker', 'transfer', direct ? `رُبط مباشرة بمحل ${p.name}` : `إلى محل ${p.name} بانتظار قبوله`, by);
+  store.save();
+}
+
 function suggestFor(w) {
   const rows = Object.values(d().partners || {}).filter((x) => x.status === 'active' && x.type === 'shop').map((x) => {
     const s = (x.shopId && d().shops[x.shopId]) || {};
     const k = w.lat != null && s.lat != null ? Math.round(km(w, s) * 10) / 10 : null;
-    return { partnerId: x.id, name: x.name || s.name || 'محل', area: x.area || s.city || '', km: k, serves: (s.crafts || [s.craft]).includes(w.craft), consent: shoprule.consenting(x) };
+    return { partnerId: x.id, name: x.name || s.name || 'محل', area: x.area || s.city || '', km: k, serves: (s.crafts || [s.craft]).includes(w.craft), consent: shoprule.consenting(x), account: hasAccount(x) };
   });
   rows.sort((a, b) => (a.km == null) - (b.km == null) || (a.km - b.km) || (b.serves - a.serves));
   return rows;
 }
 
-module.exports = { suggestFor, supervisorTotals, placeWaiting, autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };
+module.exports = { hasAccount, linkTo, suggestFor, supervisorTotals, placeWaiting, autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };

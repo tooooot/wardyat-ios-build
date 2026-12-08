@@ -17,7 +17,7 @@ function shopPart(w) {
   return !!(p && p.status === 'active' && !w.autoPlaced);
 }
 // محل يقبل أن يُربط به فنيون آلياً: لا نربط بسجلات أنشأناها دون موافقة أصحابها
-const consenting = (p) => !on() || !!(p.consent || ((d().shops || {})[p.shopId] || {}).source === 'signup');
+const consenting = (p) => !(p.ownerLeft && !p.userId) && (!on() || !!(p.consent || ((d().shops || {})[p.shopId] || {}).source === 'signup'));
 // من وُثّق بلا محل يُعلَّق (يرجع حين يقبله محل)
 function enforce() {
   if (!on() && process.env.REQUIRE_EST !== '1') return 0;

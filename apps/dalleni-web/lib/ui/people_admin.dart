@@ -45,7 +45,14 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('حذف حساب $name؟'),
-        content: const Text('يُمسح اسمه وجواله وملفه ولا يمكن استرجاعها. تبقى السجلات المالية بلا اسم.'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (u['ownsShop'] != null) ...[
+            const Text('تنبيه: محله يبقى بلا من يديره', style: TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
+            Text('${u['ownsShop']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+          ],
+          const Text('يُمسح اسمه وجواله وملفه ولا يمكن استرجاعها. تبقى السجلات المالية بلا اسم.'),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('تراجع')),
           FilledButton(key: const Key('delete_yes'), style: FilledButton.styleFrom(minimumSize: const Size(96, 44), backgroundColor: const Color(0xFFC62828), foregroundColor: Colors.white), onPressed: () => Navigator.pop(ctx, true), child: const Text('احذفه')),

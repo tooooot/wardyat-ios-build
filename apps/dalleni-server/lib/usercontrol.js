@@ -51,6 +51,8 @@ function statusOf(x) {
 function holds(x) {
   const out = [];
   const add = (key, label, n, blocking = true) => { if (n > 0) out.push({ key, label, n, blocking }); };
+  const owned = x.u && Object.values(d().partners || {}).filter((p) => p.userId === x.u.id);
+  for (const p of owned || []) add('ownshop', `محل «${p.name}» يبقى بلا من يديره إن حذفته`, 1, false);
   if (x.w) {
     add('jobs', 'طلبات جارية', activeJobs(x.w).length);
     add('due', 'ريال مستحقة عليه', (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0));
@@ -71,7 +73,7 @@ function holds(x) {
 // البديل القريب فقط (40 كم): البعيد ومجهول الموقع لا يُعرضان بديلاً، ويُذكر السبب
 const nearShops = (from, skipId) => require('./partners').suggestFor(from).filter((s) => s.partnerId !== skipId && s.consent);
 const shopRows = (from, skipId) => nearShops(from, skipId).filter((s) => s.km != null && s.km <= 40).slice(0, 3)
-  .map((s) => ({ id: s.partnerId, name: s.name, why: [s.km + ' كم', s.serves ? 'يخدم الحرفة' : null].filter(Boolean).join(' · ') }));
+  .map((s) => ({ id: s.partnerId, name: s.name, account: s.account, why: [s.km + ' كم', s.serves ? 'يخدم الحرفة' : null, s.account ? 'له حساب' : 'بلا حساب: ربط مباشر'].filter(Boolean).join(' · ') }));
 const shopGroup = (kind, title, from, skipId) => {
   const items = shopRows(from, skipId); if (items.length) return { kind, title, items };
   const far = nearShops(from, skipId).filter((s) => s.km != null).sort((a, b) => a.km - b.km)[0];
@@ -189,8 +191,10 @@ function act(role, id, by, body) {
     const kind = String(body.kind || '');
     if (kind === 'shop' && x.w) {
       const pt = (d().partners || {})[to]; if (!pt || pt.status !== 'active') throw err('المحل غير متاح');
-      Object.assign(x.w, { partnerId: pt.id, partnerRemoved: null, autoPlaced: 'suggested', partnerSince: Date.now(), verified: false, online: false });
-      log(action, `إلى محل ${pt.name} بانتظار قبوله`);
+      const direct = !require('./partners').hasAccount(pt);
+      if (direct && by.type !== 'owner') throw err('هذا المحل بلا حساب فلا يستطيع القبول. يربطه المالك');
+      Object.assign(x.w, { verified: false, online: false });
+      require('./partners').linkTo(x.w, pt, direct, by.name);
     } else if (kind === 'team' && x.p) {
       const pt = (d().partners || {})[to]; if (!pt || pt.status !== 'active' || pt.id === x.p.id) throw err('المحل غير متاح');
       const team = teamOf(x.p);

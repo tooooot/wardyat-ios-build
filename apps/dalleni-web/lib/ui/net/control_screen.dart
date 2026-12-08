@@ -4,6 +4,7 @@ import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
 import '../widgets.dart' show confirmSheet;
 import 'common.dart';
+import 'link_shop.dart';
 
 const _red = Color(0xFFC62828), _amber = Color(0xFFE67700), _green = Color(0xFF12805C);
 const kControlStatus = {'active': 'يعمل', 'pending': 'لم يُعتمد بعد', 'suspended': 'موقوف مؤقتاً', 'unapproved': 'أُلغي اعتماده', 'banned': 'محظور'};
@@ -104,25 +105,7 @@ class _ControlScreenState extends State<ControlScreen> {
 
   /// كل المحلات الأقرب فالأبعد: الاختيار لك حين لا يوجد قريب
   Future<void> _link(String workerId) async {
-    final j = await call(context, () => Api.get('/api/admin/workers/$workerId/shops'));
-    if (j == null || !mounted) return;
-    final pick = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
-          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(14), children: [
-            const Text('اقترح له محلاً (يقبله المحل)', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-            if (maps(j['items']).isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('لا محلات مسجّلة بعد')),
-            for (final s in maps(j['items'])) ListTile(key: Key('ctl_shop_${s['partnerId']}'), title: Text('${s['name']}'), subtitle: Text(s['km'] == null ? 'موقعه غير معروف' : '${s['km']} كم'), onTap: () => Navigator.pop(ctx, '${s['partnerId']}')),
-          ]),
-        ),
-      ),
-    );
-    if (pick == null || !mounted) return;
-    await call(context, () => Api.post('/api/admin/workers/$workerId/sponsor', {'partnerId': pick, 'suggest': true}));
-    if (mounted) await load();
+    if (await linkWorkerToShop(context, workerId, widget.name) && mounted) await load();
   }
 
   Widget _title(String t) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 6), child: Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)));

@@ -7,7 +7,6 @@ const http2 = require('http2');
 const store = require('./store');
 
 const SA_FILE = process.env.FCM_SA_FILE || path.join(path.dirname(process.env.DB_FILE || '/data/db.json'), 'fcm-service-account.json');
-const ring = [];                       // آخر المحاولات للمراجعة في لوحة الصحة
 const stats = { sent: 0, failed: 0, skipped: 0, pruned: 0 };
 let tok = null;                        // { value, exp }
 let http = (...a) => fetch(...a);      // قابل للاستبدال في الاختبارات
@@ -40,7 +39,8 @@ async function accessToken(a) {
   return tok.value;
 }
 
-function log(e) { ring.push({ at: Date.now(), ...e }); if (ring.length > 40) ring.shift(); }
+// يُحفظ مع البيانات: إعادة تشغيل الخادم لا تمسح ما أُرسل
+function log(e) { const db = store.data(); const a = db.pushLog || (db.pushLog = []); a.push({ at: Date.now(), ...e }); if (a.length > 200) a.splice(0, a.length - 200); store.save(); }
 
 // ───── iOS: APNs مباشرة (مفتاح .p8 من حساب المطوّر، بلا Firebase)
 const apnsCfg = () => {
@@ -127,5 +127,5 @@ async function send(user, message) {
 
 const diags = [];                      // آخر تقارير الجهاز عن تسجيل الإشعارات
 function diag(user, b) { diags.push({ at: Date.now(), user: user.id, name: user.name || '', ok: !!b.ok, log: String(b.log || '').slice(0, 900), devices: (user.devices || []).length }); if (diags.length > 15) diags.shift(); }
-const state = () => ({ diags: diags.slice(-6).reverse(), configured: configured(), apns: (() => { const c = apnsCfg(); return c ? { configured: true, keyId: c.kid, topic: c.topic } : { configured: false }; })(), project: (account() || {}).project_id || null, ...stats, recent: ring.slice(-10).reverse() });
+const state = () => ({ diags: diags.slice(-6).reverse(), configured: configured(), apns: (() => { const c = apnsCfg(); return c ? { configured: true, keyId: c.kid, topic: c.topic } : { configured: false }; })(), project: (account() || {}).project_id || null, ...stats, recent: (store.data().pushLog || []).slice(-30).reverse() });
 module.exports = { diag, register, unregister, send, configured, saveAccount, state, setHttp: (f) => { http = f; tok = null; }, setApns: (f) => { apnsSend = f; apnsJwtCache = null; } };
