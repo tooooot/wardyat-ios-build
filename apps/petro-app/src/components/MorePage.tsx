@@ -1,4 +1,4 @@
-import { L } from '@/i18n/L';
+import { L, isEN } from '@/i18n/L';
 import { useState } from 'react';
 import { Bell, ShieldCheck, CalendarDays, HelpCircle, ChevronLeft, MessageCircle, Settings, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -130,7 +130,7 @@ export function MorePage({ onNavigate, onOpenSettings, livesInHousing = false, o
             <div data-testid="account-role" className="text-xs text-muted-foreground">{roleLabel}</div>
           </div>
           <button data-testid="sign-out" onClick={() => signOut()} className="px-3 py-1.5 rounded-lg border border-border text-sm hover:bg-accent/50">
-            {L("خروج")}
+            {isEN ? 'Sign out' : 'خروج'}
           </button>
         </div>
         )}

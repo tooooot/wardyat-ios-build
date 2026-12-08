@@ -1,4 +1,4 @@
-import { L, LOCALE } from '@/i18n/L';
+import { L, LOCALE, isEN } from '@/i18n/L';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -352,7 +352,7 @@ export function HolidaysSection() {
           {HOLIDAY_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
         </select>
         <Input className="col-span-2" data-testid="holiday-title" placeholder={L("الاسم")} value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Input type="date" aria-label={L("من")} value={start} onChange={(e) => setStart(e.target.value)} />
+        <Input type="date" aria-label={isEN ? 'From' : 'من'} value={start} onChange={(e) => setStart(e.target.value)} />
         <Input type="date" aria-label={L("إلى")} value={end} onChange={(e) => setEnd(e.target.value)} />
         <Input className="col-span-2" data-testid="holiday-note" placeholder={L("المهام أو الملاحظة (اختياري)")} value={note} onChange={(e) => setNote(e.target.value)} />
         <Button className="col-span-2" data-testid="holiday-add" disabled={!title.trim() || !start} onClick={add}>{L("إضافة وإرسال للجميع")}</Button>

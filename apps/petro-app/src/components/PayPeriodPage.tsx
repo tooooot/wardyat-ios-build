@@ -1,4 +1,4 @@
-import { L, dfLocale } from '@/i18n/L';
+import { L, dfLocale, isEN } from '@/i18n/L';
 import { useEffect, useMemo, useState } from 'react';
 import { loanPayoff } from '@/utils/homeLoan';
 import { buildCompanyStub } from '@/utils/companyStub';
@@ -507,7 +507,7 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
               {LEAVE_TYPES.map((l) => <option key={l.code} value={l.code}>{l.code} Time — {l.label}</option>)}
             </select>
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs">{L("من")}</label><Input type="date" aria-label={L("من تاريخ")} value={leaveForm.from} onChange={(e) => setLeaveForm({ ...leaveForm, from: e.target.value, to: leaveForm.to || e.target.value })} /></div>
+              <div><label className="text-xs">{isEN ? 'From' : 'من'}</label><Input type="date" aria-label={L("من تاريخ")} value={leaveForm.from} onChange={(e) => setLeaveForm({ ...leaveForm, from: e.target.value, to: leaveForm.to || e.target.value })} /></div>
               <div><label className="text-xs">{L("إلى")}</label><Input type="date" aria-label={L("إلى تاريخ")} value={leaveForm.to} min={leaveForm.from} onChange={(e) => setLeaveForm({ ...leaveForm, to: e.target.value })} /></div>
             </div>
             <button data-testid="leave-add" disabled={!leaveForm.from || !leaveForm.to || leaveForm.to < leaveForm.from || !onSetLeaveRange}

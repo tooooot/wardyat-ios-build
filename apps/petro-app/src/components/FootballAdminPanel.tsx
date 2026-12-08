@@ -113,7 +113,7 @@ export function FootballAdminPanel({ fields, onChanged, openSignal = 0 }: { fiel
   return (
     <div data-testid="football-admin" dir={DIR} className="rounded-2xl border border-orange-400/40 bg-card">
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-start">
-        <span className="font-bold text-foreground">🛡️ {isAdmin ? 'لوحة المدير' : isLead ? 'لوحة الكابتن الرئيسي' : 'لوحة الكابتن'}{' '}{L("— إنشاء تجمّع")}</span>
+        <span className="font-bold text-foreground">🛡️ {isAdmin ? L("لوحة المدير") : isLead ? L("لوحة الكابتن الرئيسي") : L("لوحة الكابتن")}{' '}{L("— إنشاء تجمّع")}</span>
         <span className="text-xs text-muted-foreground">{open ? L("إخفاء") : L("فتح")}</span>
       </button>
       {open && (

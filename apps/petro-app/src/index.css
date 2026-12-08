@@ -214,6 +214,10 @@
     direction: rtl;
   }
 
+  html[dir='ltr'] {
+    direction: ltr;
+  }
+
   body {
     @apply bg-background text-foreground font-tajawal antialiased;
     overscroll-behavior: none;
