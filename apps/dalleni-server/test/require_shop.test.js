@@ -27,7 +27,7 @@ test('بلا محل لا ظهور؛ ثم ربط بأقرب محل مسجّل؛ �
   assert.equal((await call('POST', '/api/worker/online', { online: true, ...AT }, { token })).s, 403);
   assert.equal((await call('POST', `/api/admin/workers/${w().id}/verify`, {}, { admin: true })).s, 400);
   const keys = async () => (await call('GET', '/api/admin/actions', null, { admin: true })).j.cards.map((c) => c.key);
-  assert.ok((await keys()).includes('noshop')); assert.ok(!(await keys()).includes('workers'));
+  assert.ok((await keys()).includes('newworker')); assert.ok(!(await keys()).includes('workers'));   // الجديد له بطاقته
   // محل يسجّل بنفسه ويُعتمد: يُعرض عليه المنتظر
   assert.equal((await call('POST', '/api/shop-signup', { name: 'محل النور', contact: 'أبو سعد', phone: '0555000901', crafts: ['ac'], ...AT, owner: true })).s, 200);
   const sh = Object.values(store.data().shops).find((s) => s.name === 'محل النور'); owns(sh);
