@@ -58,10 +58,13 @@ class _TestStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String?>(
         valueListenable: ScreenLog.version,
+        // تجربة الفريق (v فارغ): وافقوا في صفحتهم فلا شريط، ويبقى حدّ اللقطة
         builder: (c, v, _) => v == null
             ? child
+            : v.isEmpty
+            ? RepaintBoundary(key: ScreenLog.boundary, child: child)
             : RepaintBoundary(key: ScreenLog.boundary, child: Column(children: [
-                Material(color: const Color(0xFFB3261E), child: SafeArea(bottom: false, child: SizedBox(width: double.infinity, child: Text(v.isEmpty ? 'اختبار · تُسجَّل الشاشات والضغطات ولقطاتها' : 'تجريبية $v · تُسجَّل الشاشات والضغطات ولقطاتها', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800))))),
+                Material(color: const Color(0xFFB3261E), child: SafeArea(bottom: false, child: SizedBox(width: double.infinity, child: Text('تجريبية $v · تُسجَّل الشاشات والضغطات ولقطاتها', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800))))),
                 Expanded(child: MediaQuery.removePadding(context: c, removeTop: true, child: child)),
               ])),
       );

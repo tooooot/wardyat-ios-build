@@ -56,8 +56,8 @@ function draw(){
  $('#tabs').innerHTML=Object.entries(P).map(([k,v])=>`<button data-w="${k}" class="${me===k?'on':''}">${v}</button>`).join('');
  if(!me){$('#app').innerHTML='';return}
  let h=`<div class="box"><b>دورك:</b> ${ROLE[me]}</div>
- <div class="box warn"><b>قبل أن تبدأ: شغّل التشخيص</b><br><span class="s">اكتب رقم الجوال أو البريد لكل حساب ستستعمله (سطر لكل واحد). تُسجَّل ضغطاتك وشاشاتك ولقطاتها لتتبع الأخطاء، وسيظهر شريط أحمر أعلى التطبيق. اللقطات تُحذف بعد ٣ أيام، والتسجيل يتوقف بعد ١٤ يوماً.</span>
- <textarea id="ids" rows="2">${esc(draft.ids||'')}</textarea><button class="pri" data-ids>حفظ</button>
+ <div class="box warn"><b>قبل أن تبدأ: شغّل التشخيص</b><br><span class="s">اكتب رقم الجوال أو البريد لكل حساب ستستعمله (سطر لكل واحد). تُسجَّل ضغطاتك وشاشاتك ولقطاتها لتتبع الأخطاء. اكتب بيانات حساباتك أنت فقط. اللقطات تُحذف بعد ٣ أيام، والتسجيل يتوقف بعد ١٤ يوماً.</span>
+ <textarea id="ids" rows="2">${esc(draft.ids||'')}</textarea><button class="pri" data-ids>أوافق وأحفظ</button>
  <div class="s">${S.ids[me]?'المحفوظ: <bdi>'+S.ids[me].map(esc).join('</bdi> ، <bdi>')+'</bdi><br>':''}${S.seen[me]?'✅ وصل تسجيلك، آخره '+when(S.seen[me]):'لم يصل تسجيل بعد. بعد الحفظ أغلق التطبيق وافتحه.'}</div></div>
  <div class="box warn s">إن وصل طلب لشخص من خارجنا فألغه فوراً. ولا ترسلوا دعوات لغيرنا.</div>`;
  for(const [title,list] of STEPS){h+=`<h2>${title}</h2>`;for(const [id,w,acc,txt] of list){const m=S.marks[id];h+=`<div class="box t ${w===me?'mine':'other'} ${m?m.r:''}" data-id="${id}"><div class="who">${P[w]} · ${acc}</div>${txt}${w===me?'<div class="r"><button data-r="ok">تم</button><button data-r="no">عندي مشكلة</button></div>':''}</div>`}}
