@@ -38,7 +38,7 @@ function forUser(user, now = Date.now(), who = {}) {
   const p = Object.values(d().partners || {}).find((x) => x.userId === user.id && x.status === 'active');
   if (p) {
     for (const t of tickets.filter((t) => t.partnerId === p.id && t.status === 'open_supervisor')) add('shop_ticket', 'بلاغ على فريقك', (d().workers[t.workerId] || {}).name, { urgent: true, dueAt: t.dueAt || null, ticketId: t.id });
-    for (const t of tickets.filter((t) => t.partnerId === p.id && t.reporter === 'customer' && t.status === 'open_admin' && t.escalatedAt && now - t.escalatedAt < 3 * DAY)) add('shop_escalated', 'انتقل البلاغ إلى الإدارة', (d().workers[t.workerId] || {}).name, { ticketId: t.id });
+    for (const t of tickets.filter((t) => t.partnerId === p.id && t.reporter === 'customer' && ['open_area', 'open_admin'].includes(t.status) && t.escalatedAt && now - t.escalatedAt < 3 * DAY)) add('shop_escalated', 'انتقل البلاغ إلى الإدارة', (d().workers[t.workerId] || {}).name, { ticketId: t.id });
     for (const m of Object.values(d().workers).filter((m) => m.partnerId === p.id && m.claimed && !m.verified && !m.partnerRemoved)) add('pending_worker', `${m.name} ينتظر قبولك`, craft(m.craft), { workerId: m.id });
   }
   // المؤسسة: بلاغ على أحد عمالها

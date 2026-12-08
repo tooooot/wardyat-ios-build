@@ -80,6 +80,8 @@ test('أربعة فنيين: ملف واحد، وكل دور يرى ما يخص�
   const s = await of('s'); assert.equal(s.header.complaint, 'شكوى مفتوحة'); assert.equal(s.header.with, 'المحل'); assert.equal(s.canSendTech, true); assert.ok(s.ticketId);
   assert.equal((await of('c')).header.with, null); assert.equal((await of('c')).ticketId, null);
   tickets.escalate(s.ticketId, 'customer');
+  assert.equal((await of('m')).header.with, 'مشرف الحي');
+  tickets.all()[s.ticketId].dueAt = Date.now() - 1; tickets.sweep();   // مضت مهلة المشرف
   const m = await of('m'); assert.equal(m.canDecide, true); assert.equal(m.header.complaint, 'شكوى مصعّدة'); assert.equal(m.header.with, 'الإدارة');
 });
 
