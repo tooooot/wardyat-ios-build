@@ -40,7 +40,7 @@ const CUSTOMER_LABEL = {
 };
 function view(t) {
   const r = d().requests[t.requestId];
-  return { id: t.id, status: t.status, label: CUSTOMER_LABEL[t.status] || '', category: t.category, resolution: t.resolution ? { type: t.resolution.type, note: t.resolution.note || null, amount: t.resolution.amount || 0 } : null,
+  return { id: t.id, status: t.status, label: t.status === 'upheld' && !(t.resolution && t.resolution.amount) && !t.compensation ? 'تم قبول بلاغك' : CUSTOMER_LABEL[t.status] || '', category: t.category, resolution: t.resolution ? { type: t.resolution.type, note: t.resolution.note || null, amount: t.resolution.amount || 0 } : null,
     canEscalate: t.status === 'resolved' && now() - (t.resolvedAt || 0) < REOPEN_HOURS() * HOUR && t.reporter === 'customer', replacementRequestId: t.replacementRequestId || null, requestCraft: r ? r.craft : null };
 }
 const forRequest = (rid, reporter = 'customer') => Object.values(all()).filter((t) => t.requestId === rid && t.reporter === reporter).sort((a, b) => b.createdAt - a.createdAt)[0] || null;
