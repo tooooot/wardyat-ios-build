@@ -537,7 +537,9 @@ void main() {
     server.json('GET', '/api/requests/active', {'request': null});
     await t.drag(find.byType(ListView).first, const Offset(0, -900));
     await settle(t, 2);
-    await t.tap(text('وضع العميل'));
+    await t.tap(text('حسابي وتبديل الدور'));
+    await settle(t);
+    await t.tap(find.byKey(const Key('role_tile_customer')));
     await settle(t);
     expect(find.byKey(const Key('snap')), findsOneWidget);
     await closeApp(t);
@@ -1260,7 +1262,7 @@ void moreByRoleTests() {
       await t.tap(find.byKey(const Key('nav_more')));
       await settle(t);
       expect(find.byKey(const Key('tools_entry')), findsNothing, reason: role);
-      expect(text('وضع العميل'), findsOneWidget, reason: role);
+      expect(text('وضع العميل'), findsNothing, reason: role);   // صار داخل «حسابي»
       if (owner) {
         // قائمة واحدة مسطّحة: كل أداة صف مباشر
         for (final k in ['livemap', 'numbers', 'control', 'money', 'approvals', 'tickets', 'journeys', 'hubs', 'team', 'system', 'other']) {

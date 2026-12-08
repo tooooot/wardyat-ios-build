@@ -29,6 +29,7 @@ import 'ext.dart';
 import 'location.dart';
 import 'widgets.dart';
 import 'package:image_picker/image_picker.dart';
+import 'upload.dart';
 import 'dart:convert';
 
 class WorkerHome extends StatelessWidget {
@@ -49,29 +50,13 @@ class _WorkerAccountExtras extends StatefulWidget {
 
 class _WorkerAccountExtrasState extends State<_WorkerAccountExtras> {
   Future<void> _photo() async {
-    try {
-      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 480, imageQuality: 70);
-      if (x == null) return;
-      final b = await x.readAsBytes();
-      await Api.post('/api/worker/photo', {'image': 'data:image/jpeg;base64,${base64Encode(b)}'});
-      await session.refresh();
-      if (mounted) setState(() {});
-    } on ApiError catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    } catch (_) {}
+    await pickAndUpload(context, '/api/worker/photo', after: session.refresh);
+    if (mounted) setState(() {});
   }
 
   Future<void> _uploadId() async {
-    try {
-      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1400, imageQuality: 80);
-      if (x == null) return;
-      final b = await x.readAsBytes();
-      await Api.post('/api/worker/identity', {'image': 'data:image/jpeg;base64,${base64Encode(b)}'});
-      await session.refresh();
-      if (mounted) { setState(() {}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصلت صورتك، بانتظار مراجعة الإدارة'))); }
-    } on ApiError catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    } catch (_) {}
+    await pickAndUpload(context, '/api/worker/identity', width: 1400, after: session.refresh);
+    if (mounted) setState(() {});
   }
 
   @override

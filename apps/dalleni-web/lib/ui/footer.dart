@@ -5,6 +5,7 @@ import 'package:fanni/i18n/i18n.dart';
 import '../main.dart' show navKey, session;
 import 'staff_home.dart' show buildStaffNav;
 import 'widgets.dart' show CustomerNavBar, WorkerNavBar, customerTab, workerTab;
+import 'net/shop_home.dart' show shopTab, shopDestinations;
 
 class GlobalFooter {
   /// يُضبط في التطبيق الحقيقي. حين يكون صحيحاً تكفّ الصفحات عن رسم شريطها الخاص (تفادياً للتكرار)
@@ -39,6 +40,7 @@ Widget? _nav() {
   if (nav == null || session.user == null) return null;
   void home() => nav.popUntil((x) => x.isFirst);
   if (session.staffMode && session.isStaff) return buildStaffNav(navKey.currentContext!, global: true);
+  if (session.partnerShop) return NavigationBar(selectedIndex: shopTab.value, onDestinationSelected: (v) { shopTab.value = v; home(); }, destinations: shopDestinations());
   if (session.workerMode) return WorkerNavBar(index: workerTab.value, onTap: (v) { workerTab.value = v; home(); });
   return CustomerNavBar(index: customerTab.value, onTap: (v) { customerTab.value = v; home(); });
 }

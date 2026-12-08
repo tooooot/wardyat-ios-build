@@ -84,7 +84,18 @@ class _AddPeopleState extends State<AddPeopleScreen> {
     final c = await Native.pickContactFn();
     if (!mounted) return;
     if (c == null) return toast(context, 'لم تُضف جهة اتصال${Native.pickNote.isEmpty ? '' : ' (${Native.pickNote})'}. اكتب الاسم والرقم');
-    setState(() => pending.add({'name': (c['name'] ?? '').isEmpty ? c['phone']! : c['name']!, 'phone': c['phone']!}));
+    await _one({'name': (c['name'] ?? '').isEmpty ? c['phone']! : c['name']!, 'phone': c['phone']!});
+  }
+
+  /// الفني: بلا قائمة انتظار ولا زر ثانٍ، يُضاف وتُفتح رسالته مباشرة (والإرسال بيدك في واتساب)
+  bool get _quick => widget.cards?.role == 'worker';
+
+  Future<void> _one(Map<String, String> p) async {
+    setState(() => pending.add(p));
+    if (!_quick) return;
+    final j = await _add();
+    final added = maps(j?['added']);
+    if (mounted && added.length == 1 && added.first['wa'] != null) await _send(added.first);
   }
 
   Future<void> _type() async {
@@ -99,11 +110,11 @@ class _AddPeopleState extends State<AddPeopleScreen> {
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          TextButton(key: const Key('np_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('تم')),
+          TextButton(key: const Key('np_ok'), onPressed: () => Navigator.pop(ctx, true), child: Text(_quick ? 'أضف وأرسل' : 'تم')),
         ],
       ),
     );
-    if (ok == true && mounted && phone.text.trim().isNotEmpty) setState(() => pending.add({'name': name.text.trim(), 'phone': phone.text.trim()}));
+    if (ok == true && mounted && phone.text.trim().isNotEmpty) await _one({'name': name.text.trim(), 'phone': phone.text.trim()});
   }
 
   Future<void> _paste() async {
@@ -122,16 +133,17 @@ class _AddPeopleState extends State<AddPeopleScreen> {
     if (ok == true && mounted) setState(() => pending.addAll(parsePeople(text.text)));
   }
 
-  Future<void> _add() async {
+  Future<Map<String, dynamic>?> _add() async {
     setState(() => busy = true);
     final j = await call(context, () => Api.post(widget.addPath, {...widget.extra, 'items': pending}));
-    if (!mounted) return;
+    if (!mounted) return null;
     setState(() => busy = false);
-    if (j == null) return;
+    if (j == null) return null;
     final failed = maps(j['failed']);
     setState(pending.clear);
     if (failed.isNotEmpty) toast(context, 'تعذّر: ${failed.map((f) => '${f['name']} (${f['error']})').join('، ')}');
     await _load();
+    return j;
   }
 
   Future<void> _send(Map<String, dynamic> i) async {

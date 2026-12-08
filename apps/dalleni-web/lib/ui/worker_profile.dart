@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:image_picker/image_picker.dart';
+import 'upload.dart';
 import '../api.dart';
 import '../main.dart';
 import 'widgets.dart';
@@ -10,7 +11,7 @@ import 'worker_home.dart' show workerProfileButton;
 
 /// نواقص ملف الفني (أربعة بنود؛ السيارة اختيارية فلا تُحسب)
 List<String> profileTodo(Map<String, dynamic> w, List<String> gallery) => [
-      if (w['photo'] == null) 'أضف صورتك الشخصية (من «حسابي»)',
+      if (w['photo'] == null) 'أضف صورتك: اضغط دائرتك في «حسابي»',
       if (w['idStatus'] != 'approved') 'وثّق هويتك (من «حسابي»)',
       if (w['needsSponsor'] == true) 'أكمل بيانات المحل (من «بياناتي»)',
       if (gallery.isEmpty) 'أضف صورة واحدة على الأقل لمعرض أعمالك',
@@ -34,11 +35,15 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
 
   Future<void> _call(String path, Map<String, dynamic> body) async {
     setState(() => _busy = true);
-    try {
-      await Api.post(path, body);
-      await session.refresh();
-    } on ApiError catch (e) {
-      if (mounted) _snack(e.message);
+    if (body['image'] != null) {
+      await uploadImage(context, () async { await Api.post(path, body); await session.refresh(); });
+    } else {
+      try {
+        await Api.post(path, body);
+        await session.refresh();
+      } on ApiError catch (e) {
+        if (mounted) _snack(e.message);
+      }
     }
     if (mounted) setState(() => _busy = false);
   }

@@ -138,7 +138,6 @@ class _EstHomeState extends State<EstHome> {
     } else {
       body = [
         InfoRow(icon: Icons.apartment, title: '${st?['name'] ?? ''}'),
-        InfoRow(icon: Icons.person_outline, title: 'وضع العميل', onTap: () => session.setMode(false)),
         InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
       ];
     }

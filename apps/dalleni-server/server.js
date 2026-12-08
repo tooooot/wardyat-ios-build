@@ -802,6 +802,14 @@ async function api(req, res, url) {
     const r = network.claimByPhone(user, ph); if (r.error) return fail(res, 429, r.error);
     return send(res, 200, r);
   }
+  if (p === '/api/me/photo' && m === 'POST') {   // صورة الشخص لأي دور (من ليس له ملف فني)
+    const mt = String(body.image || '').match(/^data:image\/(jpeg|png);base64,(.+)$/);
+    if (!mt) return fail(res, 400, 'صورة غير صالحة');
+    const buf = Buffer.from(mt[2], 'base64'); if (buf.length > 600 * 1024) return fail(res, 413, 'الصورة كبيرة');
+    const dir = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'photos'); fs.mkdirSync(dir, { recursive: true });
+    const name = `${user.id}-${Date.now().toString(36)}.${mt[1] === 'png' ? 'png' : 'jpg'}`; fs.writeFileSync(path.join(dir, name), buf);
+    user.photo = `/photos/${name}`; store.save(); return send(res, 200, { photo: user.photo });
+  }
   if (p === '/api/me/lang' && m === 'POST') {   // لغة المستخدم: يختارها بنفسه، فتصله رسائله وفيديوهاته بها
     const L = String(body.lang || ''); if (!LANGS_ALL[L]) return fail(res, 400, 'لغة غير معروفة');
     user.lang = L; const wk = Object.values(db().workers).find((x) => x.userId === user.id); if (wk && collection.LANGS[L]) wk.lang = L;
@@ -810,7 +818,7 @@ async function api(req, res, url) {
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
-    return send(res, 200, { user: { id: user.id, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
+    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
   }
 
   const wpm = p.match(/^\/api\/workers\/([^/]+)\/profile$/);

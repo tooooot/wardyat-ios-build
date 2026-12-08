@@ -16,6 +16,7 @@ import 'person_card.dart';
 import 'add_customers.dart';
 import 'areas.dart';
 import '../send_invite.dart';
+import '../account.dart';
 import 'common.dart';
 import 'shop_more.dart';
 import '../tickets_admin.dart';
@@ -60,14 +61,19 @@ class _ShopHomeState extends State<ShopHome> {
   void initState() {
     super.initState();
     load();
+    shopTab.value = tab;
+    shopTab.addListener(_fromFooter);
     timer = Timer.periodic(const Duration(seconds: 30), (_) => load());
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    shopTab.removeListener(_fromFooter);
     super.dispose();
   }
+
+  void _fromFooter() { if (mounted && tab != shopTab.value) setState(() => tab = shopTab.value); }
 
   Future<void> load() async {
     try {
@@ -126,6 +132,8 @@ class _ShopHomeState extends State<ShopHome> {
   // الخاص بمحلي: ما وصل مرحلتي ولم يُرفع إيصاله
   List<Map<String, dynamic>> get mineToCollect => collect.where((x) => x['as'] == 'shop' && x['yours'] == true).toList();
 
+  bool hidePhotoTip = false;
+
   void _push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => load());
 
   void _addWorkers() => _push(AddPeopleScreen(title: 'أضف فنيين', listPath: '/api/partner/$token/invites', addPath: '/api/partner/$token/invites', sentPath: (id) => '/api/partner/$token/invites/$id/sent', cards: PersonCards(path: '/api/partner/$token/people', role: 'worker', api: PersonApi.partner(token))));
@@ -150,8 +158,20 @@ class _ShopHomeState extends State<ShopHome> {
     } else {
       task = TaskCard(key: const Key('task_add'), icon: Icons.person_add_alt_1, title: workers.isEmpty ? 'أضف أول فني' : 'أضف فنيين', sub: 'من جهات الاتصال، ثم دعوة بالواتساب', onTap: _addWorkers);
     }
+    if (workers.isNotEmpty) out.add(_teamNow());
+    final near = maps(st?['openRequests']).length;
+    if (near > 0) out.add(Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('طلبات قربك الآن: $near، ومتصل من فريقك: $online', key: const Key('shop_demand'), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFA14F00)))));
+    if (!hidePhotoTip && !viewing && session.user?['photo'] == null && session.worker?['photo'] == null) {
+      out.add(Card(key: const Key('photo_tip'), child: ListTile(
+        leading: const Icon(Icons.add_a_photo_outlined),
+        title: const Text('أضف صورتك (اختياري)'),
+        subtitle: const Text('العملاء يثقون بمن يرونه'),
+        onTap: () => _push(const AccountScreen()),
+        trailing: IconButton(key: const Key('photo_tip_close'), icon: const Icon(Icons.close), onPressed: () => setState(() => hidePhotoTip = true)),
+      )));
+    }
     final ready = [workers.isNotEmpty, verified > 0, online > 0].where((x) => x).length;
-    out.add(Progress(title: ready == 3 ? 'محلك جاهز للطلبات' : 'جهّز محلك للطلبات', done: ready, total: 3, hint: workers.isEmpty ? 'أول خطوة: فني واحد' : verified == 0 ? 'اقبل فنييك' : online == 0 ? 'اطلب من فنييك تفعيل «متصل»' : 'تستقبل الطلبات الآن'));
+    if (ready < 3) out.add(Progress(title: ready == 3 ? 'محلك جاهز للطلبات' : 'جهّز محلك للطلبات', done: ready, total: 3, hint: workers.isEmpty ? 'أول خطوة: فني واحد' : verified == 0 ? 'اقبل فنييك' : online == 0 ? 'اطلب من فنييك تفعيل «متصل»' : 'تستقبل الطلبات الآن'));
     final partner = Map<String, dynamic>.from((st?['partner'] ?? {}) as Map);
     if (partner['status'] == 'suspended') out.add(InfoRow(icon: Icons.block, title: 'حسابك موقوف', sub: '${partner['suspendReason'] ?? 'تواصل مع الإدارة'}'));
     out.add(task);
@@ -168,8 +188,40 @@ class _ShopHomeState extends State<ShopHome> {
     if (open.isNotEmpty || pending.isNotEmpty) out.add(InfoRow(icon: Icons.person_add_alt, title: 'أضف فنيين', onTap: _addWorkers));
     final qr = '${st?['qr']?['link'] ?? ''}';
     if (workers.isNotEmpty && qr.isNotEmpty) out.add(InfoRow(key: const Key('add_customers'), icon: Icons.group_add_outlined, title: 'أضف عملاءك', sub: 'دعوة باسم محلك من واتساب', onTap: () => _push(AddCustomersScreen(shopName: shopName, link: qr))));
-    if (workers.isNotEmpty) out.add(Padding(padding: const EdgeInsets.all(6), child: Text('$online متصل من ${workers.length}', style: const TextStyle(color: muted))));
     return out;
+  }
+
+  /// فريقك الآن: المتصل أولاً، ثم من في عمل، ثم غير المتصل بزر تذكير ترسله بيدك
+  Widget _teamNow() {
+    int rank(Map<String, dynamic> w) => w['busy'] == true ? 1 : w['online'] == true ? 0 : 2;
+    final list = [...workers]..sort((a, b) => rank(a) - rank(b));
+    int n(int r) => list.where((w) => rank(w) == r).length;
+    const colors = [Color(0xFF12805C), Color(0xFFA14F00), Color(0xFF6B7280)];
+    const names = ['متصل', 'في عمل', 'غير متصل'];
+    return Card(
+      key: const Key('team_now'),
+      child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('فريقك الآن', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Row(children: [
+          for (var r = 0; r < 3; r++)
+            Expanded(child: Column(children: [
+              Text('${n(r)}', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: colors[r])),
+              Text(names[r], style: const TextStyle(fontWeight: FontWeight.w700)),
+            ])),
+        ]),
+        for (final w in list.take(6))
+          Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
+            Icon(Icons.circle, size: 12, color: colors[rank(w)]),
+            const SizedBox(width: 8),
+            Expanded(child: Text('${w['name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+            if (rank(w) == 2 && w['claimed'] == true && w['verified'] == true)
+              TextButton(key: Key('remind_${w['id']}'), onPressed: () => sendAndAsk(context, 'https://wa.me/${w['phone']}?text=${Uri.encodeComponent('${w['name']}، فعّل «متصل» في معلم لتصلك الطلبات القريبة.')}', name: '${w['name']}'), child: const Text('ذكّره'))
+            else
+              Text(w['claimed'] != true ? 'لم يدخل بعد' : w['verified'] != true ? 'ينتظر قبولك' : names[rank(w)], style: TextStyle(color: colors[rank(w)])),
+          ])),
+      ])),
+    );
   }
 
   // ───── حيّي (مشرف المنطقة)
@@ -232,7 +284,7 @@ class _ShopHomeState extends State<ShopHome> {
       InfoRow(key: const Key('more_add_workers'), icon: Icons.person_add_alt_1, title: 'أضف فنيين', sub: 'دعوة شخصية تضمّه لفريقك', onTap: _addWorkers),
       if (st?['quality'] != null) InfoRow(icon: Icons.verified_outlined, title: (q['strikes'] ?? 0) == 0 ? 'لا ملاحظات على فريقك' : 'ملاحظات على فريقك: ${q['strikes']}', sub: (q['strikes'] ?? 0) == 0 ? '' : 'يوقف المحل عند ${q['limit']}'),
       if (!viewing) ...[
-        InfoRow(icon: Icons.person_outline, title: 'وضع العميل', sub: 'اطلب خدمة لنفسك', onTap: () => session.setMode(false)),
+        InfoRow(key: const Key('more_account'), icon: Icons.person_outline, title: 'حسابي', sub: 'صورتك، وتبديل الدور', onTap: () => _push(const AccountScreen())),
         if (session.isOwner) InfoRow(icon: Icons.admin_panel_settings_outlined, title: 'لوحة الإشراف الكاملة', onTap: () => session.openStaff()),
         InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
       ],
@@ -273,17 +325,22 @@ class _ShopHomeState extends State<ShopHome> {
       body: RefreshIndicator(onRefresh: load, child: ListView(key: const Key('shop_home'), padding: const EdgeInsets.all(14), children: body)),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: tr('اليوم')),
-          NavigationDestination(icon: Icon(Icons.engineering_outlined), label: tr('فريقي')),
-          NavigationDestination(icon: Icon(Icons.payments_outlined), label: tr('عمولاتي')),
-          NavigationDestination(icon: Icon(Icons.menu), label: tr('المزيد')),
-        ],
+        onDestinationSelected: (i) => setState(() { tab = i; shopTab.value = i; }),
+        destinations: shopDestinations(),
       ),
     );
   }
 }
+
+/// تبويب المحل الحالي: يشاركه الشريط السفلي تحت الصفحات المفتوحة
+final ValueNotifier<int> shopTab = ValueNotifier<int>(0);
+
+List<NavigationDestination> shopDestinations() => [
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: tr('اليوم')),
+          NavigationDestination(icon: Icon(Icons.engineering_outlined), label: tr('فريقي')),
+          NavigationDestination(icon: Icon(Icons.payments_outlined), label: tr('عمولاتي')),
+          NavigationDestination(icon: Icon(Icons.menu), label: tr('المزيد')),
+    ];
 
 /// فني ينتظر: قبول بضغطة
 class PendingWorkerScreen extends StatelessWidget {
@@ -340,6 +397,8 @@ class ShopWorkerScreen extends StatelessWidget {
           if (ok == true && context.mounted) Navigator.pop(context);
         }),
         if (worker['claimed'] != true && worker['share'] != null) GuideButton('أرسل له الدعوة بالواتساب', color: const Color(0xFF25D366), onPressed: () async { await sendInvite(context, '${worker['share']}'); if (context.mounted) await confirmDidSend(context, '${worker['name'] ?? ''}'); }),
+        if (worker['claimed'] != true && worker['share'] != null && inviteVideo('${worker['share']}') != null)
+          OutlinedButton.icon(key: const Key('worker_intro_vid'), onPressed: () => sendGuideVideo(context, name: '${worker['name']}', phone: '${worker['phone']}', asset: inviteVideo('${worker['share']}')!.asset), icon: const Icon(Icons.play_circle_outline), label: const Text('أرسل الفيديو التعريفي')),
         TextButton(onPressed: () => _act(context, paused ? 'resume' : 'pause', paused ? 'عاد للعمل' : 'أوقفته مؤقتاً'), child: Text(paused ? 'أعده للعمل' : 'أوقفه مؤقتاً')),
         TextButton(onPressed: () => _act(context, 'remove', 'أُزيل من فريقك'), child: const Text('أزله من فريقي', style: TextStyle(color: guideRed))),
       ]),

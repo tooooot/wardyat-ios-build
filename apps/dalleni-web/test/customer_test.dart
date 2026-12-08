@@ -251,8 +251,10 @@ void main() {
     expect(find.byKey(const Key('today_empty')), findsOneWidget);
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
-    await t.scrollUntilVisible(text('وضع الفني'), 300, scrollable: find.byType(Scrollable).first);
-    await t.tap(text('وضع الفني'));                                      // قائمة لوحة الإدارة نصية
+    await t.scrollUntilVisible(text('حسابي وتبديل الدور'), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(text('حسابي وتبديل الدور'));                             // تبديل الدور داخل «حسابي» لا في القائمة
+    await settle(t);
+    await t.tap(find.byKey(const Key('role_tile_worker')));
     await settle(t);
     expect(text('ما حرفتك؟'), findsOneWidget);
     await closeApp(t);

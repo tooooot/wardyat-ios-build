@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:image_picker/image_picker.dart';
+import 'upload.dart';
 import '../api.dart';
 import 'widgets.dart';
 
@@ -59,8 +60,9 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     try {
       final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 75);
       if (x == null) return;
-      await Api.post('/api/worker/gallery', {'image': 'data:image/jpeg;base64,${base64Encode(await x.readAsBytes())}'});
-      await _load();
+      final bytes = await x.readAsBytes();
+      if (!mounted) return;
+      await uploadImage(context, () async { await Api.post('/api/worker/gallery', {'image': 'data:image/jpeg;base64,${base64Encode(bytes)}'}); await _load(); });
     } on ApiError catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {

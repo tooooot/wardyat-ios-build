@@ -37,6 +37,7 @@ import 'services.dart' show money;
 import 'customers_admin.dart';
 import 'people_admin.dart';
 import 'today.dart';
+import 'account.dart';
 import 'try_room.dart';
 import 'posts_admin.dart';
 import 'ops_more.dart';
@@ -534,8 +535,7 @@ class _MoreTab extends StatelessWidget {
       if (owner && session.tryLabel == null) _item(context, 'بيئة التجربة', 'جرّب أي دور بضغطة بلا خروج ولا دخول', Icons.science_outlined, () => go(const TryRoomScreen())),
       if (role == 'owner' || role == 'ops') ..._flat(context, role) else ..._sections(context, role),
       _h('حسابي'),
-      _item(context, 'وضع العميل', 'جرّب التطبيق كعميل', Icons.person_outline, () => session.setMode(false)),
-      _item(context, 'وضع الفني', 'جرّب التطبيق كفني', Icons.build_outlined, () => session.setMode(true)),
+      _item(context, 'حسابي وتبديل الدور', 'صورتك ووضع العميل أو الفني', Icons.person_outline, () => go(const AccountScreen())),
       _item(context, 'تسجيل الخروج', 'الخروج من هذا الحساب', Icons.logout, () => session.logout(), color: Colors.redAccent),
     ]);
   }

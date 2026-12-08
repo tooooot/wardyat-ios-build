@@ -278,7 +278,7 @@ function state(p) {
     stats: { workers: ws.length, verified: ws.filter((w) => w.verified).length, pending: ws.filter((w) => !w.verified).length, jobs: ws.reduce((a, w) => a + (w.jobs || 0), 0), avgRating: Math.round(avg * 10) / 10, unrated: unrated(p) },
     money: totals(p),
     qr: (() => { const q = qrStats(p); delete q._ids; return q; })(),
-    workers: ws.sort((a, b) => b.createdAt - a.createdAt).map((w) => ({ direct: !!w.autoPlaced, car: !!w.hasCar && (!w.vehicle || w.vehicle.status === 'verified'), own: (w.myServices || []).length, radiusKm: w.radiusKm || null, paused: !!w.paused, craftId: w.craft, id: w.id, name: w.name, craft: engine.craftName(w.craft), verified: !!w.verified, phone: w.phone, jobs: w.jobs || 0, rating: w.ratingCount ? Math.round(w.rating * 10) / 10 : null, online: !!w.online, claimed: !!w.claimed, inviteCode: w.claimed ? null : w.inviteCode || null, invite: w.claimed ? null : `${cfg.baseUrl}/i/${w.inviteToken}`,
+    workers: ws.sort((a, b) => b.createdAt - a.createdAt).map((w) => ({ direct: !!w.autoPlaced, car: !!w.hasCar && (!w.vehicle || w.vehicle.status === 'verified'), own: (w.myServices || []).length, radiusKm: w.radiusKm || null, paused: !!w.paused, craftId: w.craft, id: w.id, name: w.name, craft: engine.craftName(w.craft), verified: !!w.verified, phone: w.phone, jobs: w.jobs || 0, rating: w.ratingCount ? Math.round(w.rating * 10) / 10 : null, online: !!w.online, busy: Object.values(d().requests || {}).some((r) => r.assignedWorkerId === w.id && ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)), claimed: !!w.claimed, inviteCode: w.claimed ? null : w.inviteCode || null, invite: w.claimed ? null : `${cfg.baseUrl}/i/${w.inviteToken}`,
       share: `https://wa.me/${w.phone}?text=${encodeURIComponent(inviteText(p, w))}`, journey: journey(w), tel: `tel:+${w.phone}`})),
     openRequests: open,
     recruitLink: link,
@@ -289,7 +289,7 @@ function state(p) {
 
 // رسالة الدعوة (تُرسل يدوياً بضغطة واتساب): رابط واحد يحمل كل الخطوات، ورمز الدعوة احتياطاً
 function inviteText(p, w) {
-  return `أهلاً ${w.name} 👋\nدعاك ${p.name} للعمل مع «معلم»: تصلك طلبات صيانة قريبة منك وتستلم أجرك من العميل مباشرة.\n\nافتح هذا الرابط واتبع الخطوات (دقيقتان):\n${cfg.baseUrl}/i/${w.inviteToken}`;
+  return `أهلاً ${w.name} 👋\nدعاك ${p.name} للعمل مع «معلم»: تصلك طلبات صيانة قريبة منك وتستلم أجرك من العميل مباشرة.\n\nافتح هذا الرابط واتبع الخطوات (دقيقتان):\n${cfg.baseUrl}/i/${w.inviteToken}\n\nمقطع قصير:\n${cfg.baseUrl}/v/tech-v2.mp4\n`;
 }
 // رحلة العامل بعد إضافته: أُضيف ← دُعي ← سجّل ← متصل ← أول عمل (وبه أول مبلغ)
 function journey(w) {
