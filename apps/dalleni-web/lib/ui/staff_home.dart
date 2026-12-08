@@ -187,7 +187,11 @@ class StaffHome extends StatefulWidget {
 /// تبويب الإدارة المختار، تشاركه الشاشات المفتوحة فوق اللوحة
 final ValueNotifier<int> staffTab = ValueNotifier<int>(0);
 
+/// لوحة الإدارة معروضة فعلاً؟ المشرف صاحب المحل يرى «حيّي» داخل صفحة محله، فلا «اليوم» يُرجع إليه
+int _dashboards = 0;
+
 bool _openInToday(String go) {
+  if (_dashboards == 0) return false;
   final tabs = _tabsByRole[canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}')] ?? const [];
   final k = go == 'follow' ? (session.isOwner ? 'supervisors' : 'shops') : go;
   if (!tabs.contains('today') || !(const ['shops', 'workers', 'ests'].contains(k) || (k == 'supervisors' && session.isOwner))) return false;
@@ -274,6 +278,7 @@ class _StaffHomeState extends State<StaffHome> {
     super.initState();
     staffTab.value = 0;
     staffTab.addListener(_fromBar);
+    _dashboards++;
     if (_role == 'area') _loadJourney();
     _poll();
     _prefetch();
@@ -302,6 +307,7 @@ class _StaffHomeState extends State<StaffHome> {
   @override
   void dispose() {
     staffTab.removeListener(_fromBar);
+    _dashboards--;
     _t?.cancel();
     _rt?.cancel();
     super.dispose();
