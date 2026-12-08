@@ -395,6 +395,7 @@ async function api(req, res, url) {
     if (hits.length >= 20) return send(res, 200, { ok: true });
     hits.push(now());
     { const cu = authUser(req); const cm = team.member(cu); if (cm) team.log(cm, cu, { k: 'crash', text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400) }); }
+    team.action(authUser(req), { k: 'crash', text: maskText(String(body.text || '').slice(0, 300)), stack: String(body.stack || '').slice(0, 400) });
     clientErrs.push({ at: now(), kind: String(body.kind || '').slice(0, 20), text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400), page: String(body.page || '').slice(0, 80), ua: String(req.headers['user-agent'] || '').slice(0, 160) });
     if (clientErrs.length > 80) clientErrs.shift();
     return send(res, 200, { ok: true });
@@ -2852,7 +2853,7 @@ const server = http.createServer(async (req, res) => {
     recent.push(ent); if (recent.length > 1500) recent.shift();
     res.on('finish', () => {
       ent.s = res.statusCode; ent.ms = Date.now() - ent.at;
-      try { const u = authUser(req); const tm = team.member(u); if (tm && (ent.m !== 'GET' || ent.s >= 400)) team.log(tm, u, { k: 'api', m: ent.m, p: ent.p, s: ent.s, ms: ent.ms }); if (u) { const w = u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null; ent.u = String(u.name || '').slice(0, 30); ent.role = w ? w.role : u.role; } } catch (_) {}
+      try { const u = authUser(req); const tm = team.member(u); if (ent.m !== 'GET' || ent.s >= 400) team.action(u, { m: ent.m, p: ent.p, s: ent.s, ms: ent.ms, os: ent.ua }); if (tm && (ent.m !== 'GET' || ent.s >= 400)) team.log(tm, u, { k: 'api', m: ent.m, p: ent.p, s: ent.s, ms: ent.ms }); if (u) { const w = u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null; ent.u = String(u.name || '').slice(0, 30); ent.role = w ? w.role : u.role; } } catch (_) {}
     });
   }
   try {

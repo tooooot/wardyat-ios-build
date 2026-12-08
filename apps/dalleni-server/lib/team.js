@@ -21,6 +21,14 @@ function log(who, user, e) {
     fs.appendFileSync(f, JSON.stringify({ at: Date.now(), who, uid: user.id, ...e }) + '\n', { mode: 0o600 });
   } catch (_) {}
 }
+// تلقائي لكل المستخدمين: العملية ونتيجتها والأعطال فقط، بلا نصوص ولا لقطات
+function action(user, e) {
+  try {
+    const f = file('actions.jsonl');
+    try { if (fs.statSync(f).size > 1e7) fs.renameSync(f, f + '.old'); } catch (_) {}
+    fs.appendFileSync(f, JSON.stringify({ at: Date.now(), uid: user ? user.id : null, ...e }) + '\n', { mode: 0o600 });
+  } catch (_) {}
+}
 function secret() {
   try { return fs.readFileSync(file('team_secret'), 'utf8').trim(); } catch (_) { const s = crypto.randomBytes(12).toString('hex'); fs.writeFileSync(file('team_secret'), s, { mode: 0o600 }); return s; }
 }
@@ -36,6 +44,8 @@ function handle(req, res, url, { send, page }) {
   const sub = m[2] || '';
   if (!sub) { res.writeHead(302, { location: url.pathname + '/' }); res.end(); return true; }
   if (sub === '/' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(page); return true; }
+  const im = sub.match(/^\/img\/([a-c]\d)\.jpg$/);   // صور توضيحية من الاختبار الآلي (حسابات وهمية)
+  if (im && req.method === 'GET') { const f = path.join(__dirname, 'team_img', im[1] + '.jpg'); if (!fs.existsSync(f)) { res.writeHead(404); res.end(); return true; } res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' }); fs.createReadStream(f).pipe(res); return true; }
   if (sub === '/api/state' && req.method === 'GET') {
     // لا نعيد الأرقام والإيميلات كاملة: الرابط يتناقل
     const ids = {}; for (const [k, v] of Object.entries(st.ids)) ids[k] = v.list.map((i) => (i.includes('@') ? i.slice(0, 3) + '…' : '…' + i.slice(-4)));
@@ -57,4 +67,4 @@ function handle(req, res, url, { send, page }) {
   });
   return true;
 }
-module.exports = { init, handle, member, log, secret };
+module.exports = { init, handle, member, log, action, secret };

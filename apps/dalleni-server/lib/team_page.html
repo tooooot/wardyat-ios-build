@@ -1,79 +1,98 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>تجربة معلم</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:640px;padding:12px;background:#eef1f8;color:#1c2540;font:15px/1.8 system-ui,-apple-system,sans-serif}
-h1{font-size:21px;margin:6px 2px}h2{font-size:16px;color:#233d7b;margin:18px 4px 8px}
-.box{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px}
-.tabs{display:flex;gap:6px;position:sticky;top:0;background:#eef1f8;padding:6px 0;z-index:2}
-button{border:0;border-radius:10px;padding:10px;background:#fff;color:#233d7b;font:800 14px system-ui;cursor:pointer}
-.tabs button{flex:1}button.on,.pri{background:#233d7b;color:#fff}
-.t{border-inline-start:6px solid #c9d1e8}.t.mine{border-color:#ffb300}.t.ok{border-color:#2e9d5b;opacity:.65}.t.no{border-color:#c62828}
-.t.other{opacity:.5}.who{font-size:12px;font-weight:900;color:#667}
-.r{display:flex;gap:6px;margin-top:8px}.r button{flex:1;border:1px solid #d5dbea}
-.ok .r [data-r=ok]{background:#2e9d5b;color:#fff}.no .r [data-r=no]{background:#c62828;color:#fff}
-textarea{width:100%;border:1px solid #d5dbea;border-radius:10px;padding:8px;font:inherit}.s{font-size:13px;color:#667}.warn{background:#fff6dd}
-</style></head><body>
-<h1>تجربة معلم</h1>
-<div class="box">اختر اسمك. مهامك بالأصفر، ونفّذوها <b>بالترتيب</b>. بعد كل خطوة اضغط «تم» أو «عندي مشكلة» واكتب ملاحظتك.</div>
-<div class="tabs" id="tabs"></div><div id="app"></div>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;max-width:480px;min-height:100dvh;padding:14px;background:linear-gradient(#233d7b,#3b5bb0);color:#1c2540;font:16px/1.7 system-ui,-apple-system,sans-serif;text-align:center}
+h1{color:#fff;font-size:24px;margin:10px 0}.w{color:#fff}.s{font-size:12px;opacity:.75}
+button{border:0;border-radius:16px;font:900 17px system-ui;cursor:pointer;padding:14px;background:#fff;color:#233d7b;transition:transform .1s}button:active{transform:scale(.95)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.grid button{padding:20px 8px}.grid i{display:block;font-size:46px;font-style:normal}.grid small{display:block;font-size:12px;color:#667}
+.top{display:flex;align-items:center;gap:8px;color:#fff}.top button{padding:6px 12px;font-size:14px;background:#ffffff26;color:#fff}.top b{flex:1}
+.bar{height:12px;background:#ffffff33;border-radius:9px;margin:10px 0;overflow:hidden}.bar div{height:100%;background:#ffd13c;border-radius:9px;transition:width .6s}
+.card{background:#fff;border-radius:24px;padding:16px;margin-top:10px;box-shadow:0 10px 30px #0004;animation:in .35s}
+@keyframes in{from{opacity:0;transform:translateY(24px)}}
+.ico{font-size:58px;line-height:1.2}.tag{display:inline-block;background:#ffd13c;border-radius:20px;padding:2px 14px;font-weight:900;font-size:14px}
+.do{font-size:21px;font-weight:900;margin:8px 0}
+.card img{display:block;margin:8px auto;height:38dvh;max-width:100%;border-radius:14px;border:3px solid #eef1f8;object-fit:contain;cursor:zoom-in}
+.go{width:100%;background:#1f9d55;color:#fff;font-size:21px}.bad{width:100%;margin-top:8px;background:#fdecea;color:#b3261e;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}.chips button{font-size:14px;padding:8px 12px;background:#eef1f8}.chips .on{background:#233d7b;color:#fff}
+textarea{width:100%;border:2px solid #eef1f8;border-radius:12px;padding:8px;font:inherit}
+.wait .ico{animation:sw 1.6s ease-in-out infinite;display:inline-block}@keyframes sw{50%{transform:rotate(180deg)}}
+.dots{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:12px}.dots i{width:10px;height:10px;border-radius:9px;background:#ffffff40}.dots i.d{background:#7ee2a8}.dots i.n{background:#ff8a80}.dots i.c{background:#ffd13c;transform:scale(1.4)}
+#z{position:fixed;inset:0;background:#000e;display:none;align-items:center;justify-content:center;z-index:9}#z img{max-width:100%;max-height:100%}
+.f{position:fixed;top:-20px;font-size:22px;pointer-events:none;animation:fall 1.8s linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+</style></head><body><div id="app"></div><div id="z"><img alt=""></div>
 <script>
-const P={owner:'المالك',yasin:'ياسين',nasser:'ناصر',ali:'علي'};
-const ROLE={owner:'تدير التجربة وتقرّر في آخر درجة.',yasin:'<b>مؤسسة</b> (كفيل). حساب واحد.',nasser:'حسابان: <b>الأول عميل</b>، و<b>الثاني محل</b>.',ali:'حسابان: <b>الأول فني</b>، و<b>الثاني مشرف حي</b>.'};
-// [المعرف, من, الحساب, المهمة]
+const P={owner:['محمد','👑','مدير التجربة'],nasser:['ناصر','🧔','عميل + محل'],ali:['علي','🔧','فني + مشرف'],yasin:['ياسين','🏢','مؤسسة']};
+const STAGE={a:'🧰 التجهيز',b:'✅ طلب ناجح',c:'😠 شكوى'};
+// [المعرف, من, بأي دور, أيقونة, المطلوب, له صورة]
 const STEPS=[
-['١ · التجهيز',[
-['a1','nasser','العميل','ادخل التطبيق بالحساب الأول وأضف رقم جوالك من «حسابي».'],
-['a2','owner','المالك','أرسل لعلي دعوة «مشرف منطقة»، ولياسين دعوة «مؤسسة».'],
-['a3','ali','المشرف','سجّل خروجك ثم ادخل بحسابك الثاني، وافتح دعوة المشرف وأكمل بياناتك.'],
-['a4','yasin','المؤسسة','افتح دعوة المؤسسة من التطبيق وأكمل بياناتك.'],
-['a5','ali','المشرف','أرسل لناصر دعوة «محل».'],
-['a6','nasser','المحل','ادخل بحسابك الثاني، وافتح دعوة المحل واختر التخصص والموقع.'],
-['a7','yasin','المؤسسة','من «أضف عمالاً» اختر محل ناصر وأرسل الدعوة لعلي.'],
-['a8','ali','الفني','ادخل بحسابك الأول، وافتح دعوة الفني وأكمل بياناتك.'],
-['a9','owner','المالك','وثّق علياً حتى تصله الطلبات.']]],
-['٢ · طلب ناجح',[
-['b1','ali','الفني','اجعل نفسك «متصل» وأبقِ التطبيق مفتوحاً.'],
-['b2','nasser','العميل','اطلب فنياً بتخصص علي ومن موقع قريب منه.'],
-['b3','ali','الفني','اقبل الطلب، ثم: في الطريق، وصلت، السعر، العمل، انتهيت.'],
-['b4','nasser','العميل','وافق على السعر، وادفع نقداً، وقيّم ٥ نجوم.'],
-['b5','yasin','المؤسسة','افتح «محادثات طلبات عمالك» وتأكد أن الطلب ظاهر.']]],
-['٣ · شكوى وتصعيد',[
-['c1','nasser','العميل','اطلب مرة ثانية، وبعد انتهاء علي أرسل شكوى جودة.'],
-['c2','ali','الفني','من رئيسيتك افتح «محادثة الشكوى» ورد على العميل.'],
-['c3','nasser','المحل','بالحساب الثاني: افتح الشكوى واختر «إصلاح من الفني نفسه».'],
-['c4','nasser','العميل','ارجع للأول واضغط «ما انحلت».'],
-['c5','nasser','المحل','ارجع للثاني: أرسل بديلاً أو اترك الشكوى تُصعَّد.'],
-['c6','nasser','العميل','ارجع للأول واضغط «ما انحلت» مرة أخرى حتى تصل للمشرف.'],
-['c7','ali','المشرف','بالحساب الثاني: اقرأ المحادثة كلها وارفع اقتراحك للإدارة.'],
-['c8','owner','المالك','اقرأ المحادثة والاقتراح وقرّر.'],
-['c9','yasin','المؤسسة','تأكد أنك ترى الشكوى كاملة ولا تستطيع الكتابة.']]]];
+['a2','owner','المدير','📨','أرسل دعوة «مشرف» لعلي ودعوة «مؤسسة» لياسين',1],
+['a3','ali','مشرف · حسابك الثاني','🪪','افتح دعوة المشرف وأكمل بياناتك',0],
+['a4','yasin','مؤسسة','🏢','افتح دعوة المؤسسة وأكمل بياناتك',1],
+['a5','ali','مشرف · الثاني','📨','أرسل دعوة «محل» لناصر',1],
+['a6','nasser','محل · حسابك الثاني','🏪','افتح الدعوة واختر التخصص والموقع',0],
+['a7','yasin','مؤسسة','👷','«أضف عمالاً» ← محل ناصر ← أرسل لعلي',1],
+['a8','ali','فني · حسابك الأول','🔧','افتح دعوة الفني وأكمل بياناتك',1],
+['a9','owner','المدير','✔️','وثّق علياً',1],
+['b1','ali','فني · الأول','🟢','اضغط «متصل»',1],
+['b2','nasser','عميل · حسابك الأول','📍','اطلب فنياً بتخصص علي',1],
+['b3','ali','فني','🚗','اقبل ← في الطريق ← وصلت ← السعر ← انتهيت',1],
+['b4','nasser','عميل','⭐','وافق على السعر، ادفع كاش، قيّم ٥',1],
+['b5','yasin','مؤسسة','👀','افتح «محادثات طلبات عمالك»',1],
+['c1','nasser','عميل','😠','اطلب من جديد، وبعد انتهاء علي أرسل شكوى',0],
+['c2','ali','فني · الأول','💬','افتح «محادثة الشكوى» ورد',1],
+['c3','nasser','محل · الثاني','🛠️','اختر «إصلاح من الفني نفسه»',1],
+['c4','nasser','عميل · الأول','🙅','اضغط «ما انحلت»',0],
+['c5','nasser','محل · الثاني','🔁','أرسل فنياً بديلاً أو انتظر التصعيد',1],
+['c6','nasser','عميل · الأول','📢','اضغط «ما انحلت» مرة ثانية',0],
+['c7','ali','مشرف · الثاني','⚖️','اقرأ المحادثة وارفع اقتراحك',1],
+['c8','owner','المدير','🔨','اقرأ وقرّر',1],
+['c9','yasin','مؤسسة','👀','شاهد الشكوى كاملة (بلا كتابة)',1]];
+const CHIPS=['ما لقيت الزر','ضغطت وما صار شي','طلع خطأ','ما وصلني شي','ما فهمت'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let me=localStorage.getItem('tw')||'',S={ids:{},marks:{},notes:[],seen:{}},draft={};
-const post=(p,b)=>fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:me,...b})}).then(async r=>{const j=await r.json();if(!r.ok)alert(j.error||'تعذر');return r.ok}).catch(()=>alert('لا اتصال'));
-const when=t=>new Date(t).toLocaleString('ar-SA-u-ca-gregory',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'});
+let me=localStorage.getItem('tw')||'',S={marks:{},notes:[]},panel='',chip='',text='',shown='';
+if(!P[me])me='';
+const post=(p,b)=>fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:me,...b})}).then(r=>{if(!r.ok)throw 0;return true}).catch(()=>{alert('ما وصل. جرّب مرة ثانية');return false});
+const cur=()=>STEPS.findIndex(s=>!S.marks[s[0]]);
+function party(){for(let i=0;i<40;i++){const e=document.createElement('span');e.className='f';e.textContent=['🎉','⭐','✨','🎊'][i%4];e.style.left=Math.random()*100+'vw';e.style.animationDelay=Math.random()*.5+'s';document.body.append(e);setTimeout(()=>e.remove(),2600)}if(navigator.vibrate)navigator.vibrate(60)}
+const note=()=>`<div class="chips">${CHIPS.map(c=>`<button data-c="${c}" class="${chip===c?'on':''}">${c}</button>`).join('')}</div><textarea id="tx" rows="2" placeholder="اكتب إن أردت">${esc(text)}</textarea><button class="go" data-send>أرسل 📮</button><button class="bad" data-x>إلغاء</button>`;
 function draw(){
- $('#tabs').innerHTML=Object.entries(P).map(([k,v])=>`<button data-w="${k}" class="${me===k?'on':''}">${v}</button>`).join('');
- if(!me){$('#app').innerHTML='';return}
- let h=`<div class="box"><b>دورك:</b> ${ROLE[me]}</div>
- <div class="box warn"><b>قبل أن تبدأ: شغّل التشخيص</b><br><span class="s">اكتب رقم الجوال أو البريد لكل حساب ستستعمله (سطر لكل واحد). تُسجَّل ضغطاتك وشاشاتك ولقطاتها لتتبع الأخطاء. اكتب بيانات حساباتك أنت فقط. اللقطات تُحذف بعد ٣ أيام، والتسجيل يتوقف بعد ١٤ يوماً.</span>
- <textarea id="ids" rows="2">${esc(draft.ids||'')}</textarea><button class="pri" data-ids>أوافق وأحفظ</button>
- <div class="s">${S.ids[me]?'المحفوظ: <bdi>'+S.ids[me].map(esc).join('</bdi> ، <bdi>')+'</bdi><br>':''}${S.seen[me]?'✅ وصل تسجيلك، آخره '+when(S.seen[me]):'لم يصل تسجيل بعد. بعد الحفظ أغلق التطبيق وافتحه.'}</div></div>
- <div class="box warn s">إن وصل طلب لشخص من خارجنا فألغه فوراً. ولا ترسلوا دعوات لغيرنا.</div>`;
- for(const [title,list] of STEPS){h+=`<h2>${title}</h2>`;for(const [id,w,acc,txt] of list){const m=S.marks[id];h+=`<div class="box t ${w===me?'mine':'other'} ${m?m.r:''}" data-id="${id}"><div class="who">${P[w]} · ${acc}</div>${txt}${w===me?'<div class="r"><button data-r="ok">تم</button><button data-r="no">عندي مشكلة</button></div>':''}</div>`}}
- h+=`<h2>الملاحظات</h2><div class="box"><textarea id="note" rows="3" placeholder="ماذا ضغطت؟ ماذا ظهر؟ ماذا كنت تتوقع؟">${esc(draft.note||'')}</textarea><button class="pri" data-note>أرسل الملاحظة</button></div>`
- +S.notes.slice().reverse().map(n=>`<div class="box"><div class="who">${P[n.who]} · ${when(n.at)}</div>${esc(n.text)}</div>`).join('');
- $('#app').innerHTML=h;
+ let h;
+ if(!me){h=`<h1>👋 من أنت؟</h1><div class="grid">${Object.entries(P).map(([k,[n,e,r]])=>`<button data-w="${k}"><i>${e}</i>${n}<small>${r}</small></button>`).join('')}</div><div class="w s">للتجربة: تُسجَّل شاشاتكم وضغطاتكم في التطبيق لإصلاح الأخطاء.</div>`}
+ else{
+  const i=cur(),n=STEPS.length,done=STEPS.filter(s=>S.marks[s[0]]).length,mine=STEPS.filter(s=>s[1]===me&&S.marks[s[0]]).length;
+  h=`<div class="top"><button data-home>${P[me][1]} ${P[me][0]}</button><b>${i<0?'':STAGE[STEPS[i][0][0]]}</b><span>⭐ ${mine}</span></div><div class="bar"><div style="width:${done/n*100}%"></div></div>`;
+  if(i<0)h+=`<div class="card"><div class="ico">🏆</div><div class="do">خلصتم التجربة كلها!</div>يعطيكم العافية</div>`;
+  else{
+   const [id,w,as,ico,txt,img]=STEPS[i];
+   if(panel)h+=`<div class="card"><div class="do">${panel==='no'?'وش المشكلة؟':'ملاحظتك'}</div>${note()}</div>`;
+   else if(w===me)h+=`<div class="card"><span class="tag">دورك الآن · ${as}</span>${img?`<img src="img/${id}.jpg" alt="صورة توضيحية">`:`<div class="ico">${ico}</div>`}<div class="do">${ico} ${txt}</div><button class="go" data-ok>تمّت ✅</button><button class="bad" data-no>عندي مشكلة 😕</button></div>`;
+   else{const nx=STEPS.slice(i).find(s=>s[1]===me);h+=`<div class="card wait"><div class="ico">⏳</div><div class="do">الدور على ${P[w][0]} ${P[w][1]}</div>${ico} ${txt}${nx?`<p class="s">دورك القادم: ${nx[3]} ${nx[4]}</p>`:'<p class="s">خلص دورك 👏</p>'}</div>`}
+  }
+  h+=`<div class="dots">${STEPS.map((s,k)=>`<i class="${k===i?'c':S.marks[s[0]]?(S.marks[s[0]].r==='ok'?'d':'n'):''}"></i>`).join('')}</div>
+  <p><button data-note style="background:#ffffff26;color:#fff;font-size:14px">💬 ملاحظة</button> ${done?'<button data-back style="background:#ffffff26;color:#fff;font-size:14px">↩️ رجوع خطوة</button>':''}</p>`;
+  if(me==='owner'&&S.notes.length)h+=S.notes.slice(-8).reverse().map(x=>`<div class="card" style="text-align:right;font-size:14px;padding:10px"><b>${(P[x.who]||[''])[0]}:</b> ${esc(x.text)}</div>`).join('');
+ }
+ if(h!==shown){$('#app').innerHTML=shown=h}
 }
-const load=()=>fetch('api/state',{cache:'no-store'}).then(r=>r.json()).then(j=>{S=j;if(!/TEXTAREA/.test(document.activeElement.tagName))draw()}).catch(()=>{});
-document.addEventListener('input',e=>{if(e.target.id)draft[e.target.id]=e.target.value});
+const load=()=>fetch('api/state',{cache:'no-store'}).then(r=>r.json()).then(j=>{const before=cur();S=j;if(panel)return;draw();const i=cur();if(me&&i!==before&&i>=0&&STEPS[i][1]===me&&navigator.vibrate)navigator.vibrate([80,60,80])}).catch(()=>{});
+document.addEventListener('input',e=>{if(e.target.id==='tx')text=e.target.value});
 document.addEventListener('click',async e=>{
- const b=e.target.closest('button');if(!b)return;
- if(b.dataset.w){me=b.dataset.w;localStorage.setItem('tw',me);draft={};draw();return}
- if('ids'in b.dataset){if(await post('api/ids',{text:$('#ids').value}))draft.ids=''}
- else if('note'in b.dataset){if(await post('api/note',{text:$('#note').value}))draft.note=''}
- else if(b.dataset.r){const id=b.closest('[data-id]').dataset.id,r=b.dataset.r;await post('api/mark',{id,r:(S.marks[id]||{}).r===r?'':r});if(r==='no')alert('اكتب ما حصل في «الملاحظات» أسفل الصفحة')}
- document.activeElement.blur();await load();
+ if(e.target.tagName==='IMG'){const z=$('#z');if(e.target.closest('#z'))z.style.display='none';else{z.firstChild.src=e.target.src;z.style.display='flex'}return}
+ if(e.target.id==='z'){e.target.style.display='none';return}
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset,i=cur(),id=i<0?'':STEPS[i][0];
+ if(d.w){me=d.w;localStorage.setItem('tw',me)}
+ else if('home'in d)me='';
+ else if('ok'in d){b.disabled=true;if(await post('api/mark',{id,r:'ok'})){party();await load()}}
+ else if('no'in d)panel='no';
+ else if('note'in d)panel='note';
+ else if('x'in d){panel='';chip=text=''}
+ else if(d.c){chip=chip===d.c?'':d.c}
+ else if('send'in d){const t=[chip,text.trim()].filter(Boolean).join(' · ');if(!t)return alert('اختر أو اكتب');b.disabled=true;
+  if(await post('api/note',{text:(id?`[${STEPS[i][4]}] `:'')+t})){if(panel==='no'&&STEPS[i][1]===me)await post('api/mark',{id,r:'no'});panel='';chip=text='';party();await load()}}
+ else if('back'in d){const last=STEPS.filter(s=>S.marks[s[0]]).pop();if(last&&confirm('ترجع خطوة: '+last[4]+'؟')){await post('api/mark',{id:last[0],r:''});await load()}}
+ draw();
 });
-draw();load();setInterval(load,15000);
+draw();load();setInterval(load,6000);
 </script></body></html>
