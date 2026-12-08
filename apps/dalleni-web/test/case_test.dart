@@ -103,7 +103,8 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'shop'))));
     await settle(t, 4);
     expect(find.byType(JourneyBar), findsOneWidget);          // رحلة المدعو حتى «قبض»
-    expect(find.text('يعمل'), findsOneWidget);
+    expect(find.text('الخطوة التالية'), findsOneWidget);
+    expect(find.text('فتح'), findsOneWidget);                 // سطر واحد مقروء بدل ست كلمات صغيرة
     expect(find.byKey(const Key('origin_v1')), findsOneWidget);   // تمييز: من دعوة أم سجّل بنفسه
     await t.tap(find.byKey(const Key('who_v1')));                 // الضغط على الاسم يفتح التفاصيل
     await settle(t, 4);
