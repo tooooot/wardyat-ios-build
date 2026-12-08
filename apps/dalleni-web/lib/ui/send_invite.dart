@@ -27,8 +27,6 @@ void resetInviteVideoGuard() { _videoSent.clear(); _videoBusy = false; }
 /// المقطع يُرسل بزر ثانٍ ملفاً، مرة واحدة لكل رقم: واتساب يتجاهل الرقم مع الملف فلا يجوز تكراره بالخطأ (حادثة t18).
 Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'تعذّر فتح واتساب على جوالك', bool? native}) async {
   final inApp = native ?? inCapacitor;
-  final m = ScaffoldMessenger.of(context);
-  m.clearSnackBars();   // لا يبقى شريط فيديو دعوة سابقة
   final v = inApp ? inviteVideo(waUrl) : null;
   final url = v == null ? waUrl : 'https://wa.me/${v.phone}?text=${Uri.encodeComponent(v.text)}';
   final app = whatsappAppUrl(url);
@@ -41,20 +39,66 @@ Future<void> sendInvite(BuildContext context, String waUrl, {String error = 'ت�
   }
   if (!opened && context.mounted) await safeOpen(context, url, error: error);
   if (v == null || !context.mounted) return;
-  final key = '${v.phone}|${v.asset}';
-  m.clearSnackBars();
-  m.showSnackBar(SnackBar(
-    key: const Key('invite_video_bar'),
-    duration: const Duration(seconds: 12),
-    persist: false,            // الشريط ذو الزر يبقى للأبد افتراضياً: يختفي وحده، وله ✕، ويُسحب
-    showCloseIcon: true,
-    dismissDirection: DismissDirection.horizontal,
-    content: Text('أرسلت الرسالة؟ للمقطع: اختر صاحب الرقم ${v.phone.length > 4 ? '…${v.phone.substring(v.phone.length - 4)}' : v.phone} من قائمة واتساب واضغط إرسال مرة واحدة'),
-    action: SnackBarAction(
-      label: 'أرسل الفيديو',
-      onPressed: () => sendGuideVideo(context, phone: v.phone, asset: v.asset, fallbackUrl: waUrl, error: error),
-    ),
-  ));
+  // ثلاث خطوات متتالية: الرسالة (فُتحت)، ثم الفيديو التعريفي ملفاً، ثم فيديو المهام ملفاً
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    isDismissible: false,
+    enableDrag: false,
+    builder: (_) => _InviteSteps(phone: v.phone, intro: v.asset, waUrl: waUrl, error: error),
+  );
+}
+
+/// «v/est-en.mp4» ← «v/guide-est-en.mp4»
+String? guideOf(String intro) {
+  final m = RegExp(r'^v/(sup|shop-v2|tech-v2|est)((?:-[a-z]+)?)\.mp4$').firstMatch(intro);
+  if (m == null) return null;
+  const names = {'sup': 'guide-sup', 'shop-v2': 'guide-shop', 'tech-v2': 'guide-tech', 'est': 'guide-est'};
+  return 'v/${names[m.group(1)]}${m.group(2)}.mp4';
+}
+
+class _InviteSteps extends StatefulWidget {
+  const _InviteSteps({required this.phone, required this.intro, required this.waUrl, required this.error});
+  final String phone, intro, waUrl, error;
+  @override
+  State<_InviteSteps> createState() => _InviteStepsState();
+}
+
+class _InviteStepsState extends State<_InviteSteps> {
+  int done = 1;
+
+  Future<void> _send(String asset, int step) async {
+    await sendGuideVideo(context, phone: widget.phone, asset: asset, fallbackUrl: step == 2 ? widget.waUrl : null, error: widget.error);
+    if (mounted) setState(() => done = step);
+  }
+
+  Widget _row(int n, String label, VoidCallback? onTap) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: done >= n
+            ? OutlinedButton.icon(key: Key('invite_step_$n'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: onTap, icon: const Icon(Icons.check_circle, color: Color(0xFF12805C)), label: Text(label))
+            : FilledButton.icon(key: Key('invite_step_$n'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: done == n - 1 ? onTap : null, icon: CircleAvatar(radius: 11, child: Text('$n', style: const TextStyle(fontSize: 13))), label: Text(label)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final guide = guideOf(widget.intro);
+    final p = widget.phone;
+    return SafeArea(
+      child: Padding(
+        key: const Key('invite_steps'),
+        padding: const EdgeInsets.all(16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('أكمل الإرسال', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          Text('لكل فيديو: اختر صاحب الرقم …${p.length > 4 ? p.substring(p.length - 4) : p} من قائمة واتساب'),
+          _row(1, 'رسالة الدعوة', null),
+          _row(2, 'الفيديو التعريفي', () => _send(widget.intro, 2)),
+          if (guide != null) _row(3, 'فيديو المهام', () => _send(guide, 3)),
+          const SizedBox(height: 6),
+          TextButton(key: const Key('invite_steps_close'), onPressed: () => Navigator.pop(context), child: const Text('إغلاق')),
+        ]),
+      ),
+    );
+  }
 }
 
 /// بعد العودة من واتساب: التطبيق لا يعرف إن ضُغط «إرسال»، فيسأل صاحبه ولا يسجّل «أُرسلت» إلا بجوابه (ملاحظة المالك 2026-12-07)

@@ -662,48 +662,33 @@ void main() {
     expect(sent, contains('/l/abc'));
   });
 
-  testWidgets('الدعوة داخل التطبيق: المحادثة بلا رابط المقطع، وزر ثانٍ يرسله ملفاً مرة واحدة لكل رقم', (t) async {
+  testWidgets('الدعوة داخل التطبيق: المحادثة بلا رابط المقطع، ثم الفيديوهان ملفين بخطوتين', (t) async {
     await setupApp(t, user: me());
     resetInviteVideoGuard();
-    String wa(String ph) => 'https://wa.me/$ph?text=${Uri.encodeComponent('السلام عليكم\nمقطع قصير:\nhttps://moallem.wardyat.net/v/guide-sup.mp4\n\nرابطك:\nhttps://moallem.wardyat.net/l/abc')}';
+    String wa(String ph) => 'https://wa.me/$ph?text=${Uri.encodeComponent('السلام عليكم\nمقطع قصير:\nhttps://moallem.wardyat.net/v/sup.mp4\n\nرابطك:\nhttps://moallem.wardyat.net/l/abc')}';
     final shared = <String>[];
     Native.shareFileFn = (a, txt, p) async { shared.add('$a|$p'); return true; };
     late BuildContext ctx;
     await t.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) { ctx = c; return const SizedBox(); }))));
-    await sendInvite(ctx, wa('966555000111'), native: true);
-    await t.pump();
+    sendInvite(ctx, wa('966555000111'), native: true);
+    await t.pumpAndSettle();
     final sent = Uri.parse(launched.single).queryParameters['text']!;
-    expect(sent, isNot(contains('guide-sup.mp4')));
+    expect(sent, isNot(contains('.mp4')));
     expect(sent, contains('/l/abc'));
+    expect(find.byKey(const Key('invite_steps')), findsOneWidget);
     expect(shared, isEmpty);
+    await t.tap(find.byKey(const Key('invite_step_2')));
     await t.pumpAndSettle();
-    (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
-    await t.pump();
-    expect(shared, ['v/guide-sup.mp4|966555000111']);
+    await t.tap(find.byKey(const Key('sent_yes')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('sent_yes')));   // سؤال «هل أرسلت؟» للفيديو أيضاً
+    await t.tap(find.byKey(const Key('invite_step_3')));
     await t.pumpAndSettle();
-    // دعوة ثانية لنفس الرقم ثم الضغط: يسأل قبل التكرار، و«لا» لا يرسل
-    await sendInvite(ctx, wa('966555000111'), native: true);
+    await t.tap(find.byKey(const Key('sent_yes')));
     await t.pumpAndSettle();
-    (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
+    expect(shared, ['v/sup.mp4|966555000111', 'v/guide-sup.mp4|966555000111']);
+    await t.tap(find.byKey(const Key('invite_steps_close')));
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('video_again_no')), findsOneWidget);
-    await t.tap(find.byKey(const Key('video_again_no')));
-    await t.pumpAndSettle();
-    expect(shared.length, 1);
-    // رقم آخر: يرسل له هو لا للأول، وشريط الأول زال
-    await sendInvite(ctx, wa('966555000222'), native: true);
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('invite_video_bar')), findsOneWidget);
-    (t.widget(find.byType(SnackBarAction)) as SnackBarAction).onPressed();
-    await t.pump();
-    expect(shared, ['v/guide-sup.mp4|966555000111', 'v/guide-sup.mp4|966555000222']);
   });
-
-  Map<String, dynamic> supRow({int shops = 3, num due = 8}) => {'id': 'a1', 'staffId': 'a1b2c3d4e5', 'name': 'منى', 'phone': '966555000001', 'state': 'linked', 'inviteId': null, 'wa': 'https://wa.me/966555000001?text=t',
-        'districtNames': ['الحمراء'], 'shopsCount': shops, 'shopNames': ['محل النور', 'محل الأمانة', 'محل الصفا'].take(shops).toList(), 'due': due, 'paid': 4, 'orders': 12,
-        'others': [{'id': 'b2c3d4e5f6', 'name': 'سعد'}]};
 
   testWidgets('بطاقة المشرف: أرقامه وكل أزراره على البطاقة، ونقل محلاته لمشرف محدد وسحب صلاحيته بلا شاشة أخرى', (t) async {
     await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);

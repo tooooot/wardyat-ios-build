@@ -95,6 +95,13 @@ class _ControlScreenState extends State<ControlScreen> {
     if (why != null && mounted) await _post({'action': action, 'reason': why});
   }
 
+  Future<void> _force() async {
+    final why = await _why('delete');
+    if (why == null || !mounted) return;
+    if (!await confirmSheet(context, 'حذف ${widget.name} نهائياً؟ يبقى فنيوه بلا محل', yes: 'احذف')) return;
+    await _post({'action': 'delete', 'reason': why, 'force': true});
+  }
+
   Future<void> _give(Map<String, dynamic> group, Map<String, dynamic> to) async {
     if (!await confirmSheet(context, '${group['title']}: ${to['name']}؟', yes: 'انقل')) return;
     final kind = '${group['kind']}';
@@ -150,6 +157,7 @@ class _ControlScreenState extends State<ControlScreen> {
                     ),
                   ),
               if (d['canDelete'] != true && (d['actions'] as List? ?? const []).contains('delete')) const Text('الحذف يُفتح بعد تسليم عهدته.', style: TextStyle(color: muted)),
+              if (d['canForce'] == true) Padding(padding: const EdgeInsets.only(top: 8), child: FilledButton.icon(key: const Key('ctl_force'), style: FilledButton.styleFrom(backgroundColor: _red, minimumSize: const Size.fromHeight(50)), onPressed: busy ? null : _force, icon: const Icon(Icons.delete_forever), label: const Text('احذفه وفك ربط فنييه'))),
               _title('سجله'),
               if (maps(d['history']).isEmpty) const Text('لا قرارات سابقة', style: TextStyle(color: muted)),
               for (final e in maps(d['history'])) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('${DateTime.fromMillisecondsSinceEpoch((e['t'] as num).toInt()).toString().substring(0, 16)} · ${e['text']}')),

@@ -140,7 +140,7 @@ function view(role, id, by) {
   const owed = owner && x.w ? (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((s, c) => s + c.amount, 0) : 0;
   const dues = owed > 0 ? { workerId: x.w.id, amount: owed } : null;
   const linkWorker = owner && x.w && !require('./shoprule').shopOk(x.w) && status === 'pending' ? x.w.id : null;
-  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, banned: persons.banned(x.who), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
+  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, banned: persons.banned(x.who), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), canForce: owner && role === 'shop' && h.some((y) => y.blocking) && h.every((y) => !y.blocking || y.key === 'team'), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
 }
 
 function suspend(x, reason) {
@@ -222,12 +222,15 @@ function act(role, id, by, body) {
     for (const [uid, title] of [[r.customerId, 'تغيّر فني طلبك'], [w2.userId, 'طلب جديد نُقل إليك']]) { const u = uid && d().users[uid]; if (u) Promise.resolve(push.send(u, { title, body: 'افتح معلم للتفاصيل' })).catch(() => {}); }
   } else if (action === 'delete') {
     if (x.sid) throw err('احذف المشرف من «الصلاحيات والحذف» في بطاقته', 409);
-    const blocking = holds(x).filter((y) => y.blocking);
+    // المالك يحذف محلاً وفي فريقه فنيون: يُفك ربطهم ولا تُحذف حساباتهم. المال والطلبات الجارية لا تُتجاوز
+    const force = body.force === true && by.type === 'owner' && role === 'shop' && !!x.p;
+    const blocking = holds(x).filter((y) => y.blocking && !(force && y.key === 'team'));
     if (blocking.length) throw err('سلّم عهدته أولاً: ' + blocking.map((y) => `${y.n} ${y.label}`).join('، '), 409);
     log(action, reason);
     const network = require('./network');
     if (x.u) { const uid = x.u.id; require('./account').remove(x.u, { logged: true }); network.release((y) => y.userId === uid); }
     if (x.w) delete d().workers[x.w.id];
+    if (force) for (const w of teamOf(x.p)) { delete w.partnerId; delete w.shopNotified; Object.assign(w, { verified: false, online: false }); }
     if (x.p) delete d().partners[x.p.id];
     if (x.sh && role === 'shop') { for (const f of Object.values(d().referrals || {})) if (f.shopId === x.sh.id && ['pending', 'sent', 'new'].includes(f.status)) f.status = 'declined'; delete d().shops[x.sh.id]; }
     if (x.e) delete network.ests()[x.e.id];
