@@ -10,10 +10,11 @@ import 'person_card.dart';
 
 /// إعداد عرض البطاقات: من أين تُجلب بطاقات الأشخاص، ودورهم، ومسارات إجراءاتهم
 class PersonCards {
-  const PersonCards({required this.path, required this.role, required this.api, this.owner = false});
+  const PersonCards({required this.path, required this.role, this.api, this.owner = false});
   final String path;
   final String role;
-  final PersonApi api;
+  /// null = المدير ومشرفه: البطاقة كاملة بمسارات الإدارة
+  final PersonApi? api;
   final bool owner;
 }
 
