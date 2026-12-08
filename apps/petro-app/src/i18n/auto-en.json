@@ -1118,5 +1118,19 @@
 "الملف ليس نسخة احتياطية صالحة": "The file isn't a valid backup",
 "الملف ليس من تطبيق ورديات بترو": "The file isn't from the Petro Shifts app",
 "نسخة الملف أحدث من التطبيق، حدّث التطبيق أولاً": "The file is newer than the app; update the app first",
-"دعوة لإدارة «ورديات بترو» بدور: {0}\n\nافتح الرابط، يحمّل لك التطبيق إن لم يكن عندك، ثم ادخل بـ Google أو Apple:\n{1}\n\nالرابط لك وحدك ويصلح ٣ أيام.": "Invitation to manage “ورديات بترو” as: {0}\n\nOpen the link (it gets you the app if you don't have it), then sign in with Google or Apple:\n{1}\n\nThe link is yours alone and valid for 3 days."
+"دعوة لإدارة «ورديات بترو» بدور: {0}\n\nافتح الرابط، يحمّل لك التطبيق إن لم يكن عندك، ثم ادخل بـ Google أو Apple:\n{1}\n\nالرابط لك وحدك ويصلح ٣ أيام.": "Invitation to manage “ورديات بترو” as: {0}\n\nOpen the link (it gets you the app if you don't have it), then sign in with Google or Apple:\n{1}\n\nThe link is yours alone and valid for 3 days.",
+"المشرفون": "Supervisors",
+"أرسل الدعوة بالواتساب": "Send invite via WhatsApp",
+"أرسل لـ {0}": "Send to {0}",
+"نعم، أرسلتها": "Yes, I sent it",
+"لم أرسلها بعد": "Not sent yet",
+"فتح الرابط": "Opened the link",
+"أُرسلت": "Sent",
+"لم تُرسل": "Not sent",
+"تنتهي خلال {0} يوم": "expires in {0} d",
+"أعد الإرسال": "Resend",
+"إرسال الدعوة": "Send invite",
+"إضافة كابتن": "Add captain",
+"هذه دعوتك أنت. أرسلها لمن دعوته.": "This is your own invite. Send it to the person you invited.",
+"دعاك: {0}": "Invited by: {0}"
 }

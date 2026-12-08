@@ -56,6 +56,13 @@ public class ContactPickPlugin extends Plugin {
     @PluginMethod
     public void pick(PluginCall call) {
         Intent i = new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
+        // بعض الأجهزة تفتح «الملفات» لهذا الطلب: نختار تطبيق الجهات صراحة (علاج معلم)
+        for (android.content.pm.ResolveInfo r : getContext().getPackageManager().queryIntentActivities(i, 0)) {
+            String p = r.activityInfo.packageName.toLowerCase();
+            if (p.contains("documentsui") || p.contains("filemanager") || p.contains("fileexplorer") || p.endsWith(".files") || p.contains(".files.") || p.contains("myfiles")) continue;
+            i.setPackage(r.activityInfo.packageName);
+            break;
+        }
         startActivityForResult(call, i, "picked");
     }
 

@@ -1,4 +1,3 @@
-import { L } from '@/i18n/L';
 /** دعوة مشرف: منتقي جهات الاتصال الأصلي + استقبال رابط الدعوة petro://invite/<token> + نص الرسالة. */
 import { registerPlugin, Capacitor } from '@capacitor/core';
 
@@ -31,8 +30,10 @@ export function waNumber(raw: string): string {
   return d.replace(/\D/g, '');
 }
 
-export function inviteMessage(roleLabel: string, token: string): string {
-  return L("دعوة لإدارة «ورديات بترو» بدور: {0}\n\nافتح الرابط، يحمّل لك التطبيق إن لم يكن عندك، ثم ادخل بـ Google أو Apple:\n{1}\n\nالرابط لك وحدك ويصلح ٣ أيام.", roleLabel, inviteUrl(token));
+/** الرسالة تصل لغيرك: عربية دائماً مهما كانت لغة المرسل */
+const ROLE_AR: Record<string, string> = { admin: 'مدير', moderator: 'مُدخِل بيانات', captain: 'كابتن وردية', lead_captain: 'كابتن رئيسي', calendar_editor: 'محرر المواعيد', payroll_editor: 'محرر الرواتب' };
+export function inviteMessage(role: string, token: string): string {
+  return `دعوة لإدارة «ورديات بترو» بدور: ${ROLE_AR[role] ?? role}\n\nافتح الرابط، يحمّل لك التطبيق إن لم يكن عندك، ثم ادخل بـ Google أو Apple:\n${inviteUrl(token)}\n\nالرابط لك وحدك ويصلح ٣ أيام.`;
 }
 
 /** يستمع للرابط (تطبيق حيّ) ويأخذ ما حُفظ في البدء البارد؛ يحفظ الرمز ليُقبل بعد الدخول */

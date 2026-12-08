@@ -7,8 +7,8 @@ import { LoginPage } from '@/components/LoginPage';
 import { PENDING_KEY, TOKEN_RE, listenForInvites } from '@/utils/inviteLink';
 import { ROLE_NAME, type Role } from '@/components/PeoplePages';
 
-interface Preview { role: Role | null; field_name: string | null; shift_group: string | null; status: string }
-const REASON: Record<string, string> = { unknown: L("الرابط غير صحيح."), used: L("استُخدم هذا الرابط من قبل."), expired: L("انتهت صلاحية الرابط (٣ أيام). اطلب رابطاً جديداً."), revoked: L("أُلغي هذا الرابط.") };
+interface Preview { role: Role | null; field_name: string | null; shift_group: string | null; status: string; inviter_name?: string | null }
+const REASON: Record<string, string> = { unknown: L("الرابط غير صحيح."), used: L("استُخدم هذا الرابط من قبل."), expired: L("انتهت صلاحية الرابط (٣ أيام). اطلب رابطاً جديداً."), revoked: L("أُلغي هذا الرابط."), own: L("هذه دعوتك أنت. أرسلها لمن دعوته.") };
 
 /** يستقبل رابط الدعوة: يعرض الدور، يطلب الدخول بـ Google/Apple إن لزم، ثم يربط الدور بالحساب. */
 export function InviteGate() {
@@ -19,6 +19,9 @@ export function InviteGate() {
 
   useEffect(() => listenForInvites(setToken), []);
   const close = useCallback(() => { try { localStorage.removeItem(PENDING_KEY); } catch { /* */ } setToken(null); setPreview(null); }, []);
+
+  /** «لاحقاً» يخفيها الآن وتعود عند فتح التطبيق */
+  const later = () => { setToken(null); setPreview(null); };
 
   useEffect(() => {
     if (!token || !user) return;
@@ -55,12 +58,12 @@ export function InviteGate() {
         ) : bad ? (
           <p className="text-sm text-destructive">{bad}</p>
         ) : (
-          <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">{L("دورك:")}{' '}<span className="font-bold text-primary">{label}</span></div>
+          <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">{preview.inviter_name && <div className="mb-1 text-muted-foreground">{L("دعاك: {0}", preview.inviter_name)}</div>}{L("دورك:")}{' '}<span className="font-bold text-primary">{label}</span></div>
         )}
         {signedIn && preview?.status === 'ok' && (
           <button data-testid="invite-accept" disabled={busy} onClick={accept} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? L("جارٍ الربط…") : L("اقبل الدعوة")}</button>
         )}
-        <button onClick={close} className="w-full rounded-xl border border-border py-3 text-sm font-semibold">{signedIn && preview?.status === 'ok' ? L("لاحقاً") : L("إغلاق")}</button>
+        <button onClick={signedIn && preview?.status === 'ok' ? later : close} className="w-full rounded-xl border border-border py-3 text-sm font-semibold">{signedIn && preview?.status === 'ok' ? L("لاحقاً") : L("إغلاق")}</button>
       </div>
     </div>
   );

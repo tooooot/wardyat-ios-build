@@ -72,6 +72,7 @@ export function TeamManager({ leadMode = false }: { leadMode?: boolean }) {
     {!leadMode && <TeamDirectory />}
     <div data-testid="team-manager" className="space-y-3 rounded-xl border border-border bg-card p-4">
       <h3 className="font-semibold text-foreground">{leadMode ? L("كباتن الورديات") : L("دعوة شخص لم يسجّل بعد")}</h3>
+      {!leadMode && (<>
       <p className="text-xs text-muted-foreground leading-relaxed">
         {L("اكتب إيميل الشخص (نفس إيميل Google أو Apple الذي يدخل به). يحصل على الدور تلقائياً عند دخوله، ويمكن دعوته بأكثر من دور.")}
       </p>
@@ -99,6 +100,7 @@ export function TeamManager({ leadMode = false }: { leadMode?: boolean }) {
         className="w-full rounded-lg bg-primary py-2 text-sm text-primary-foreground disabled:opacity-50">
         {busy ? L("جارٍ التعيين…") : L("تعيين")}
       </button>
+      </>)}
       <div className="space-y-2">
         {holders.map((h) => (
           <div key={h.email + h.role + (h.fieldId ?? '') + (h.group ?? '')} className="flex items-center justify-between rounded-lg border border-border p-2">
