@@ -209,7 +209,7 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: on ? const Color(0xFF12805C) : const Color(0xFFD5DAE6), width: on ? 2.5 : 1)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                if (k == 0) Container(margin: const EdgeInsetsDirectional.only(end: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: const Color(0xFF12805C), borderRadius: BorderRadius.circular(10)), child: const Text('الأعلى ترشيحاً', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12))),
+                if (k == 0) Container(margin: const EdgeInsetsDirectional.only(end: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: const Color(0xFF12805C), borderRadius: BorderRadius.circular(10)), child: const Text('الأعلى ترشيحاً', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13))),
                 if (on) const Icon(Icons.check_circle, color: Color(0xFF12805C), size: 20),
                 const Spacer(),
                 Text('${c['score']}%', key: Key('jr_score_$k'), style: TextStyle(fontSize: on ? 24 : 18, fontWeight: FontWeight.w900, color: const Color(0xFF12805C))),
@@ -219,7 +219,7 @@ class _SupervisorJourneyState extends State<SupervisorJourney> {
               Text('${c['craft'] ?? ''}${facts.isEmpty ? '' : ' · $facts'}', style: const TextStyle(color: muted, fontSize: 13.5)),
               if (on) ...[
                 const SizedBox(height: 6),
-                const Text('نسبة الترشيح من تقييم الخريطة وعدد من قيّموه وقربه من مركز الحي.', style: TextStyle(fontSize: 12.5, color: muted)),
+                const Text('نسبة الترشيح من تقييم الخريطة وعدد من قيّموه وقربه من مركز الحي.', style: TextStyle(fontSize: 13, color: muted)),
                 if (map.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(key: const Key('jr_map'), onPressed: () => safeOpen(context, map), icon: const Icon(Icons.map_outlined), label: const Text('افتحه على الخريطة وتحقق منه'))),
               ],
             ]),

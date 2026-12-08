@@ -76,7 +76,7 @@ class _RolePeopleState extends State<RolePeople> {
           key: Key(key),
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
           decoration: BoxDecoration(color: col.withValues(alpha: .1), borderRadius: BorderRadius.circular(10)),
-          child: Text('$t $c', style: TextStyle(fontWeight: FontWeight.w800, color: col, fontSize: 12.5)),
+          child: Text('$t $c', style: TextStyle(fontWeight: FontWeight.w800, color: col, fontSize: 13)),
         );
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 10),

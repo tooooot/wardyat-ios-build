@@ -124,7 +124,7 @@ class MapLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget d(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 9, height: 9, decoration: BoxDecoration(color: c, shape: BoxShape.circle)), const SizedBox(width: 4), Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))]);
+    Widget d(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 9, height: 9, decoration: BoxDecoration(color: c, shape: BoxShape.circle)), const SizedBox(width: 4), Text(t, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))]);
     return Material(
       elevation: 2, borderRadius: BorderRadius.circular(99), color: Colors.white,
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -148,7 +148,7 @@ class ActionIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final Color c = switch (tone) { ActionTone.go => cs.primary, ActionTone.ok => const Color(0xFF1E8E3E), ActionTone.danger => const Color(0xFFC5392B), ActionTone.quiet => Colors.black54 };
+    final Color c = switch (tone) { ActionTone.go => cs.primary, ActionTone.ok => const Color(0xFF1E8E3E), ActionTone.danger => const Color(0xFFC5392B), ActionTone.quiet => Color(0xFF454E66) };
     final filled = tone == ActionTone.go || tone == ActionTone.ok;
     final d = big ? 56.0 : 46.0;
     final off = onTap == null;
@@ -427,7 +427,7 @@ class CustomerNavBar extends StatelessWidget {
       selectedIndex: index,
       onDestinationSelected: onTap,
       indicatorColor: neutral ? Colors.transparent : null,
-      labelTextStyle: neutral ? WidgetStatePropertyAll(TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)) : null,
+      labelTextStyle: neutral ? WidgetStatePropertyAll(TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)) : null,
       destinations: [
         NavigationDestination(icon: const Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: sel(Icons.home, Icons.home_outlined), label: tr('الرئيسية')),
         NavigationDestination(icon: const Icon(Icons.receipt_long_outlined, key: Key('nav_orders')), selectedIcon: sel(Icons.receipt_long, Icons.receipt_long_outlined), label: tr('طلباتي')),
@@ -477,7 +477,7 @@ class RequestPhotos extends StatelessWidget {
                     decoration: BoxDecoration(color: const Color(0xFF233D7B), borderRadius: BorderRadius.circular(10)),
                     child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       Icon(Icons.play_circle_fill, color: Colors.white, size: 34),
-                      Text('فيديو', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                      Text('فيديو', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                     ]),
                   ),
                 ),
@@ -531,7 +531,7 @@ class CraftTileRow extends StatelessWidget {
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   if (craftImage(c['id']) != null) Image.asset(craftImage(c['id'])!, width: 32, height: 32) else Icon(_craftIcons[c['id']] ?? Icons.handyman, size: 28, color: cs.primary),
                   const SizedBox(height: 3),
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(c['name']!, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.primary))),
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(c['name']!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.primary))),
                 ]),
               ),
             );

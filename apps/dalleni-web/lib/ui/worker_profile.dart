@@ -117,7 +117,7 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
     final gallery = ((w['gallery'] ?? []) as List).cast<String>();
     final radius = ((w['radiusKm'] ?? 12) as num).toDouble();
     final st = v?['status'];
-    final (String stText, Color stColor) = v == null ? ('اختيارية · لم تضف سيارة', Colors.black54) : st == 'verified' ? ('معتمدة · شارة الكشف المجاني فعّالة', const Color(0xFF1E8E3E)) : st == 'rejected' ? ('مرفوضة: ${v['note'] ?? ''}', const Color(0xFFC5392B)) : ('بانتظار اعتماد الإدارة', const Color(0xFFB26A00));
+    final (String stText, Color stColor) = v == null ? ('اختيارية · لم تضف سيارة', Color(0xFF454E66)) : st == 'verified' ? ('معتمدة · شارة الكشف المجاني فعّالة', const Color(0xFF1E8E3E)) : st == 'rejected' ? ('مرفوضة: ${v['note'] ?? ''}', const Color(0xFFC5392B)) : ('بانتظار اعتماد الإدارة', const Color(0xFFB26A00));
     return Scaffold(
       appBar: AppBar(title: const Text('ملفي'), leading: workerProfileButton(context), actions: const [AppMenuButton()]),
       body: ListView(padding: const EdgeInsets.all(14), children: [
@@ -134,10 +134,10 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
                 const SizedBox(width: 10),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(v == null ? 'سيارتي (اختياري)' : '${v['type']}${(v['color'] ?? '').toString().isEmpty ? '' : ' · ${v['color']}'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                  Text(stText, key: const Key('car_status'), style: TextStyle(fontSize: 12, color: stColor, fontWeight: FontWeight.w700)),
+                  Text(stText, key: const Key('car_status'), style: TextStyle(fontSize: 13, color: stColor, fontWeight: FontWeight.w700)),
                 ])),
               ]),
-              const Padding(padding: EdgeInsets.only(top: 6), child: Text('بعد الاعتماد تُمنح شارة «كشف مجاني بسيارتي» وتظهر لك في العروض.', style: TextStyle(fontSize: 12, color: Colors.black54))),
+              const Padding(padding: EdgeInsets.only(top: 6), child: Text('بعد الاعتماد تُمنح شارة «كشف مجاني بسيارتي» وتظهر لك في العروض.', style: TextStyle(fontSize: 13, color: Color(0xFF454E66)))),
               const SizedBox(height: 8),
               OutlinedButton.icon(key: const Key('car_edit'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: _busy ? null : _vehicle, icon: Icon(v == null ? Icons.add : Icons.edit_outlined, size: 18), label: Text(v == null ? 'أضف سيارتك' : 'عدّل سيارتك')),
             ]),
@@ -150,7 +150,7 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('نطاق عملي', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               Slider(key: const Key('radius'), min: 5, max: 25, divisions: 20, value: radius.clamp(5, 25), label: '${radius.round()} كم', onChanged: (x) => setState(() => w['radiusKm'] = x.round()), onChangeEnd: (x) => _call('/api/worker/settings', {'radiusKm': x.round()})),
-              Text('تصلك الطلبات ضمن ${radius.round()} كم من موقعك.', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              Text('تصلك الطلبات ضمن ${radius.round()} كم من موقعك.', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
             ]),
           ),
         ),
@@ -165,7 +165,7 @@ class _WorkerProfileTabState extends State<WorkerProfileTab> {
               const SizedBox(height: 8),
               OutlinedButton.icon(key: const Key('gallery_add'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: _busy || gallery.length >= 6 ? null : _addGallery, icon: const Icon(Icons.add_a_photo_outlined, size: 18), label: const Text('أضف صورة')),
               const SizedBox(height: 8),
-              if (gallery.isEmpty) const Text('أضف صور أعمالك السابقة لتظهر في صفحتك العامة.', style: TextStyle(fontSize: 12, color: Colors.black54))
+              if (gallery.isEmpty) const Text('أضف صور أعمالك السابقة لتظهر في صفحتك العامة.', style: TextStyle(fontSize: 13, color: Color(0xFF454E66)))
               else Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final g in gallery)
                   Stack(clipBehavior: Clip.none, children: [

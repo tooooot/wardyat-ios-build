@@ -208,7 +208,7 @@ class _CaseState extends State<CaseScreen> {
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .82),
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), border: note ? Border.all(color: const Color(0xFFD1A400)) : null, boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(note ? 'ملاحظة داخلية · ${m['name']}' : '${m['name']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: navy)),
+          Text(note ? 'ملاحظة داخلية · ${m['name']}' : '${m['name']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: navy)),
           if (report) ...[
             const Text('تقرير زيارة', style: TextStyle(fontWeight: FontWeight.w900)),
             if ('${m['fault'] ?? ''}'.isNotEmpty) Text('العطل: ${m['fault']}'),

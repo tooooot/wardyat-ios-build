@@ -406,7 +406,7 @@ class _WorkTab extends StatelessWidget {
         child: ListTile(
           leading: CircleAvatar(backgroundColor: const Color(0xFFE3E8F3), child: Icon(icon, color: const Color(0xFF233D7B))),
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(sub, style: const TextStyle(fontSize: 12)),
+          subtitle: Text(sub, style: const TextStyle(fontSize: 13)),
           trailing: const Icon(Icons.chevron_left),
           onTap: on,
         ),
@@ -448,9 +448,7 @@ class _StatsState extends State<_Stats> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        for (final x in s) Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(title: Text('${x['label']}'), trailing: Text('${x['value']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF233D7B))))),
-      ]);
+  Widget build(BuildContext context) => s.isEmpty ? const SizedBox.shrink() : StatTiles(s);
 }
 
 /// المزيد: أقسام الإدارة مجمّعة ببطاقات واضحة، وتبديل الدور والخروج
@@ -462,13 +460,13 @@ class _MoreTab extends StatelessWidget {
         child: ListTile(
           leading: CircleAvatar(backgroundColor: const Color(0xFFE3E8F3), child: Icon(icon, color: color ?? const Color(0xFF233D7B))),
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(sub, style: const TextStyle(fontSize: 12)),
+          subtitle: Text(sub, style: const TextStyle(fontSize: 13)),
           trailing: const Icon(Icons.chevron_left),
           onTap: on,
         ),
       );
 
-  Widget _h(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.black54)));
+  Widget _h(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF454E66))));
 
   List<Widget> _sections(BuildContext c, String role) {
     // موظف المال: المال في «عملي» فلا يتكرر هنا
@@ -489,7 +487,7 @@ class _MoreTab extends StatelessWidget {
                 visualDensity: VisualDensity.standard,
                 leading: Icon(e.$3, color: const Color(0xFF233D7B)),
                 title: Text(e.$1, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                subtitle: Text(e.$2, style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(e.$2, style: const TextStyle(fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: const Icon(Icons.chevron_left),
                 onTap: () => open(e),
               ),
@@ -497,14 +495,14 @@ class _MoreTab extends StatelessWidget {
     ];
   }
 
-  /// «المزيد» للمالك ومدير التشغيل: قائمة واحدة بعناوين، كل أداة بضغطة أو ضغطتين. الأدوات النادرة تحت «أدوات أخرى»
+  /// «المزيد» للمالك ومدير التشغيل: قائمة واحدة بعناوين، كل أداة بضغطة أو ضغطتين. الأدوات النادرة تحت «الأحياء والتوسع»
   List<Widget> _flat(BuildContext c, String role) {
     final owner = role == 'owner';
     final hasMarketer = session.user?['staff']?['hasMarketer'] == true;
     void push(WidgetBuilder b) => Navigator.of(c).push(MaterialPageRoute(builder: b));
     Widget row(String key, String title, String sub, IconData icon, WidgetBuilder b) => Card(
           margin: const EdgeInsets.only(bottom: 6),
-          child: ListTile(key: Key('tool_$key'), leading: CircleAvatar(backgroundColor: const Color(0xFFE3E8F3), child: Icon(icon, color: const Color(0xFF233D7B))), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(sub, style: const TextStyle(fontSize: 12)), trailing: const Icon(Icons.chevron_left), onTap: () => push(b)),
+          child: ListTile(key: Key('tool_$key'), leading: CircleAvatar(backgroundColor: const Color(0xFFE3E8F3), child: Icon(icon, color: const Color(0xFF233D7B))), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(sub, style: const TextStyle(fontSize: 13)), trailing: const Icon(Icons.chevron_left), onTap: () => push(b)),
         );
     WidgetBuilder hubOf(String title, List<(String, Widget)> tabs) => (ctx) => HubScreen(title: title, tabs: tabs, bar: staffNavBar(ctx));
     return [
@@ -523,7 +521,7 @@ class _MoreTab extends StatelessWidget {
       _h('الإدارة'),
       if (owner) row('team', 'الفريق وصلاحياته', 'الموظفون وأدوارهم', Icons.groups_outlined, (_) => const TeamAdminScreen()),
       if (owner) row('system', 'النظام', 'الصحة والسجل والرسائل والذكاء', Icons.settings_outlined, hubOf('النظام', [('صحة النظام', const HealthAdminScreen()), ('السجل', const AuditAdminScreen()), ('الصادر', const OutboxAdminScreen()), ('الذكاء الاصطناعي', const AiAdminScreen())])),
-      row('other', 'أدوات أخرى', 'الأحياء والتغطية والتوسع والرسائل', Icons.more_horiz, (_) => Scaffold(appBar: AppBar(title: const Text('أدوات أخرى')), body: ListView(padding: const EdgeInsets.all(14), children: _sections(c, role)))),
+      row('other', 'الأحياء والتوسع', 'التغطية وفتح الأحياء والرسائل', Icons.more_horiz, (_) => Scaffold(appBar: AppBar(title: const Text('الأحياء والتوسع')), body: ListView(padding: const EdgeInsets.all(14), children: _sections(c, role)))),
     ];
   }
 
@@ -657,7 +655,7 @@ class _AlertsTabState extends State<_AlertsTab> with _Live {
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(a['title'], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                if ((a['detail'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(a['detail'], style: const TextStyle(color: Colors.black54))),
+                if ((a['detail'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(a['detail'], style: const TextStyle(color: Color(0xFF454E66)))),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   _callBtn('اتصل بالعميل', a['customerPhone']),
@@ -746,12 +744,12 @@ class _DispatchTabState extends State<_DispatchTab> with _Live {
           Row(children: [
             Text('طلب ${craftName(g['craft'])}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             const SizedBox(width: 8),
-            Text('منذ $mins د', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            Text('منذ $mins د', style: const TextStyle(color: Color(0xFF454E66), fontSize: 13)),
             const Spacer(),
             Text(left > 0 ? 'بقي $left من ${items.length}' : 'أُرسلت كلها ✓', style: TextStyle(fontWeight: FontWeight.w700, color: left > 0 ? Colors.black87 : const Color(0xFF2E7D32))),
           ]),
           Align(alignment: AlignmentDirectional.centerStart, child: TextButton(key: Key('ops_open_${g['requestId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: g['requestId'].toString()))), child: const Text('تفاصيل الطلب ومحلاته'))),
-          if ((g['desc'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(g['desc'], style: const TextStyle(color: Colors.black54))),
+          if ((g['desc'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(g['desc'], style: const TextStyle(color: Color(0xFF454E66)))),
           const Divider(),
           for (final it in items)
             ListTile(
@@ -818,7 +816,7 @@ class _ConvosTabState extends State<_ConvosTab> with _Live {
             leading: CircleAvatar(child: Text(_label(c).characters.first)),
             title: Text(_label(c), style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${c['lastBy'] == 'user' ? '👤' : '🤖'} ${c['last']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-            trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(_role[c['role']] ?? '', style: const TextStyle(fontSize: 11)), if (c['needsHuman'] == true) const Icon(Icons.priority_high, color: Color(0xFFFF7043))]),
+            trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(_role[c['role']] ?? '', style: const TextStyle(fontSize: 12)), if (c['needsHuman'] == true) const Icon(Icons.priority_high, color: Color(0xFFFF7043))]),
             onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => _ConvoScreen(phone: c['phone']))); load(); },
           ),
       ]),
@@ -942,7 +940,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
         const SizedBox(height: 6),
         if (shown.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 40), child: _f == 'live'
             ? _empty('لا طلبات جارية الآن', icon: Icons.assignment_turned_in_outlined)
-            : const Center(child: Text('لا طلبات', style: TextStyle(color: Colors.black54)))),
+            : const Center(child: Text('لا طلبات', style: TextStyle(color: Color(0xFF454E66))))),
         for (final r in shown)
           Card(
             clipBehavior: Clip.antiAlias,
@@ -952,10 +950,10 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
               child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [Text(craftName(r['craft']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), const SizedBox(width: 8), Chip(label: Text(_status[r['status']] ?? r['status'], style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact), if (r['test'] == true) const Padding(padding: EdgeInsetsDirectional.only(start: 4), child: Chip(label: Text('اختبار', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)), backgroundColor: Color(0xFFFFE9B5), side: BorderSide.none, visualDensity: VisualDensity.compact)), const Spacer(), Text(_ago(r['createdAt']), style: TextStyle(color: _stale(r) ? const Color(0xFFC5392B) : Colors.black54, fontWeight: _stale(r) ? FontWeight.w800 : FontWeight.w400, fontSize: 12))]),
-                if (r['district'] != null || r['customerName'] != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text([if (r['district'] != null) 'حي ${r['district']}', if (r['customerName'] != null) 'العميل: ${r['customerName']}'].join(' · '), style: const TextStyle(color: Colors.black54, fontSize: 13))),
+                Row(children: [Text(craftName(r['craft']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), const SizedBox(width: 8), Chip(label: Text(_status[r['status']] ?? r['status'], style: const TextStyle(fontSize: 13)), visualDensity: VisualDensity.compact), if (r['test'] == true) const Padding(padding: EdgeInsetsDirectional.only(start: 4), child: Chip(label: Text('اختبار', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)), backgroundColor: Color(0xFFFFE9B5), side: BorderSide.none, visualDensity: VisualDensity.compact)), const Spacer(), Text(_ago(r['createdAt']), style: TextStyle(color: _stale(r) ? const Color(0xFFC5392B) : Color(0xFF454E66), fontWeight: _stale(r) ? FontWeight.w800 : FontWeight.w400, fontSize: 13))]),
+                if (r['district'] != null || r['customerName'] != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text([if (r['district'] != null) 'حي ${r['district']}', if (r['customerName'] != null) 'العميل: ${r['customerName']}'].join(' · '), style: const TextStyle(color: Color(0xFF454E66), fontSize: 13))),
                 if ((r['desc'] ?? '').toString().isNotEmpty) Text(r['desc']),
-                if (r['lastAt'] != null && !_closed.contains(r['status'])) Padding(padding: const EdgeInsets.only(top: 2), child: Text('آخر تغيّر ${_ago(r['lastAt'])}', style: TextStyle(fontSize: 12, color: _stale(r) ? const Color(0xFFC5392B) : Colors.black54))),
+                if (r['lastAt'] != null && !_closed.contains(r['status'])) Padding(padding: const EdgeInsets.only(top: 2), child: Text('آخر تغيّر ${_ago(r['lastAt'])}', style: TextStyle(fontSize: 13, color: _stale(r) ? const Color(0xFFC5392B) : Color(0xFF454E66)))),
                 if (r['worker'] != null || r['price'] != null || ((r['offers'] ?? []) as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text([if (r['worker'] != null) 'الفني: ${r['worker']['name']}', if (r['price'] != null) '${money(r['price'])} ريال', if (r['worker'] == null && ((r['offers'] ?? []) as List).isNotEmpty) '${(r['offers'] as List).length} عروض'].join(' · '), style: const TextStyle(fontWeight: FontWeight.w700))),
                 if (r['recruit'] != null && r['test'] != true && const ['searching', 'open', 'waiting'].contains(r['status']))
                   Padding(padding: const EdgeInsets.only(top: 4), child: Text('ينقص فني متصل: عندك ${r['recruit']['have']} من ${r['recruit']['min']}', key: Key('need_${r['id']}'), style: const TextStyle(color: Color(0xFFC5392B), fontWeight: FontWeight.w800))),

@@ -121,8 +121,8 @@ class _MediationState extends _AdminState<MediationAdminScreen> {
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${m['name']} · ${m['roleName']}', style: const TextStyle(fontWeight: FontWeight.w800)),
           Text('${m['phone']} ${m['nationality'] ?? ''}', textDirection: TextDirection.ltr),
-          Text('عماله: ${((m['workers'] ?? []) as List).join('، ')}', style: const TextStyle(fontSize: 12)),
-          const Text('اتصل به وتأكد من هويته قبل الاعتماد.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+          Text('عماله: ${((m['workers'] ?? []) as List).join('، ')}', style: const TextStyle(fontSize: 13)),
+          const Text('اتصل به وتأكد من هويته قبل الاعتماد.', style: TextStyle(fontSize: 13, color: Color(0xFF454E66))),
           Row(children: [
             FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/mediation/${m['id']}/approve', {'yes': true}), child: const Text('اعتماد')),
             const SizedBox(width: 8),
@@ -136,8 +136,8 @@ class _MediationState extends _AdminState<MediationAdminScreen> {
       for (final c in cases)
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${c['workerName']} · ${c['categoryName']} · ${c['price']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
-          Text(c['status'] == 'open_supervisor' ? 'عند مشرف المنطقة' : 'عند الإدارة', style: const TextStyle(fontSize: 12)),
-          if ((c['refusals'] ?? 0) > 0) Text('رفض الوساطة ${c['refusals']} مرة', style: const TextStyle(color: Colors.red, fontSize: 12)),
+          Text(c['status'] == 'open_supervisor' ? 'عند مشرف المنطقة' : 'عند الإدارة', style: const TextStyle(fontSize: 13)),
+          if ((c['refusals'] ?? 0) > 0) Text('رفض الوساطة ${c['refusals']} مرة', style: const TextStyle(color: Colors.red, fontSize: 13)),
           for (final x in _l(c['chain']))
             Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
               Expanded(child: Text('${x['label']}: ${x['name'] ?? 'غير محدد'}${x['status'] == 'pending' ? ' (بانتظار الاعتماد)' : ''}${x['answer'] != null ? '\nالرد: ${x['answer']['outcome']}${(x['answer']['note'] ?? '') != '' ? ' — ${x['answer']['note']}' : ''}' : ''}', style: TextStyle(fontSize: 13, color: x['answer'] != null ? Colors.green.shade800 : null))),
@@ -183,9 +183,9 @@ class _CoverageState extends _AdminState<CoverageAdminScreen> {
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('${c['name']} · ${c['craft']}', style: const TextStyle(fontWeight: FontWeight.w800))),
-            if (c['contactedAt'] != null) const Chip(label: Text('تم التواصل', style: TextStyle(fontSize: 11)), visualDensity: VisualDensity.compact),
+            if (c['contactedAt'] != null) const Chip(label: Text('تم التواصل', style: TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact),
           ]),
-          Text('يغطي: ${((c['covers'] ?? []) as List).join('، ')}', style: const TextStyle(fontSize: 12)),
+          Text('يغطي: ${((c['covers'] ?? []) as List).join('، ')}', style: const TextStyle(fontSize: 13)),
           Wrap(spacing: 6, children: [
             if (c['text'] != null) OutlinedButton.icon(onPressed: () => copy('${c['text']}', 'الرسالة'), icon: const Icon(Icons.copy, size: 16), label: const Text('نسخ الرسالة')),
             if (c['wa'] != null) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => sendAndAsk(context, '${c['wa']}', name: '${c['name'] ?? ''}'), icon: const Icon(Icons.send, size: 16), label: const Text('واتساب')),
@@ -259,16 +259,16 @@ class _JourneysState extends _AdminState<JourneysAdminScreen> {
     final text = '${cur['text'] ?? ''}';
     return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('${c['name']} · ${c['roleName']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-      Text('${c['phone'] ?? ''}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12)),
+      Text('${c['phone'] ?? ''}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 13)),
       Text(done ? '✓ اكتمل' : 'الخطوة ${(c['step'] ?? 0) + 1} من ${c['total']} — ${cur['title']}', style: const TextStyle(fontSize: 13)),
-      if (!done && cur['awaits'] != null) Text('بانتظار: ${cur['awaits']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      if (!done && cur['awaits'] != null) Text('بانتظار: ${cur['awaits']}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
       if (!done && text.isNotEmpty) Container(margin: const EdgeInsets.only(top: 6), padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: const Color(0xFFEEF6EE), borderRadius: BorderRadius.circular(10)), child: Text(text, style: const TextStyle(fontSize: 13, height: 1.6))),
       Wrap(spacing: 6, children: [
         if (!done && text.isNotEmpty) OutlinedButton(onPressed: () => copy(text, 'الرسالة'), child: const Text('نسخ')),
         if (!done && c['phone'] != null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => sendAndAsk(context, 'https://wa.me/${c['phone']}?text=${Uri.encodeComponent(text)}', name: '${c['name'] ?? ''}'), child: const Text('واتساب')),
         if (!done && cur['kind'] == 'nominate' && c['nominated'] == null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/journeys/${c['id']}/nominate', {}, 'ترشيح «${c['name']}» ليستلم المنطقة؟'), child: const Text('رشّحه مشرفاً')),
         if (c['nominated'] != null && (c['nominated'] as Map)['approvedAt'] == null && _isOwner) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44), backgroundColor: Colors.green.shade700), onPressed: () => act('/api/admin/journeys/${c['id']}/approve', {}, 'اعتماد «${c['name']}» مشرفاً؟ يصبح شريكاً ويستقبل طلبات المنطقة.'), child: const Text('اعتمده مشرفاً')),
-        if (c['nominated'] != null && (c['nominated'] as Map)['approvedAt'] == null && !_isOwner) const Chip(label: Text('رُشّح بانتظار اعتماد المدير', style: TextStyle(fontSize: 11)), visualDensity: VisualDensity.compact),
+        if (c['nominated'] != null && (c['nominated'] as Map)['approvedAt'] == null && !_isOwner) const Chip(label: Text('رُشّح بانتظار اعتماد المدير', style: TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact),
         if (!done && !(cur['kind'] == 'nominate' && c['nominated'] == null)) FilledButton.tonal(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/journeys/${c['id']}/next'), child: const Text('وافق ← التالي')),
         if (!done) TextButton(onPressed: () => act('/api/admin/journeys/${c['id']}/later'), child: const Text('لاحقاً')),
         if ((c['step'] ?? 0) > 0) TextButton(onPressed: () => act('/api/admin/journeys/${c['id']}/back'), child: const Text('رجوع')),
@@ -323,8 +323,8 @@ class _FieldState extends _AdminState<FieldAdminScreen> {
     final text = '${cur['text'] ?? ''}';
     return Padding(padding: const EdgeInsets.only(top: 8), child: Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: const Color(0xFFF4F6FB), borderRadius: BorderRadius.circular(10)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('${x['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-      Text('${x['km']} كم${st == null ? '' : st['done'] == true ? ' · اكتمل ✓' : ' · الخطوة ${(st['step'] ?? 0) + 1}/${st['total']} — ${cur['title']}'}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-      if (st != null && st['done'] != true && cur['awaits'] != null) Text('ينتظر: ${cur['awaits']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      Text('${x['km']} كم${st == null ? '' : st['done'] == true ? ' · اكتمل ✓' : ' · الخطوة ${(st['step'] ?? 0) + 1}/${st['total']} — ${cur['title']}'}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
+      if (st != null && st['done'] != true && cur['awaits'] != null) Text('ينتظر: ${cur['awaits']}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
       Wrap(spacing: 6, children: [
         if (st == null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => act('/api/admin/journeys', {'name': x['name'], 'phone': x['phone'], 'role': 'area', 'craft': craft['name'], 'area': dname, 'shopId': x['id'], 'districtId': did, 'craftId': craft['id']}), child: const Text('ابدأ مساره')),
         if (st != null && st['done'] != true && text.isNotEmpty) OutlinedButton(onPressed: () => copy(text, 'الرسالة'), child: const Text('نسخ')),
@@ -339,7 +339,7 @@ class _FieldState extends _AdminState<FieldAdminScreen> {
     final cac = (x['cac'] ?? {}) as Map, er = (x['earnings'] ?? {}) as Map;
     return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('${x['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-      Text('ميزانية ${x['budget']} ريال/شهر · تكلفة العميل ${cac['used']} · أقصى تكلفة مربحة ${x['breakEvenCac']}${x['losing'] == true ? ' — يخسّر بهذه التكلفة' : ''}', style: TextStyle(fontSize: 12, color: x['losing'] == true ? Colors.red : Colors.black54)),
+      Text('ميزانية ${x['budget']} ريال/شهر · تكلفة العميل ${cac['used']} · أقصى تكلفة مربحة ${x['breakEvenCac']}${x['losing'] == true ? ' — يخسّر بهذه التكلفة' : ''}', style: TextStyle(fontSize: 13, color: x['losing'] == true ? Colors.red : Color(0xFF454E66))),
       Text('عمولته: ${er['orders']} طلب · مستحق ${er['earned']} · سُوّي ${er['paidOut']} · الرصيد ${er['balance']}', style: const TextStyle(fontSize: 13)),
       Wrap(spacing: 6, children: [
         TextButton(onPressed: () => _ask('الميزانية الشهرية (ريال)', [('الميزانية', true)], (v) async { await act('/api/admin/investors/${x['id']}/update', {'budget': v[0]}); }, init: ['${x['budget']}']), child: const Text('تعديل الميزانية')),
@@ -376,7 +376,7 @@ class _FieldState extends _AdminState<FieldAdminScreen> {
               if (_isOwner) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(88, 44), backgroundColor: Colors.green.shade700), onPressed: () => act('/api/admin/journeys/${c['pending']['id']}/approve', {}, 'اعتماد «${c['pending']['name']}» مشرفاً لهذه الخانة؟'), child: const Text('اعتمده الآن')),
             ],
             if (c['supervisor'] == null) ...[
-              if (_l(c['candidates']).isEmpty) const Text('لا مرشحين قريبين', style: TextStyle(fontSize: 12)),
+              if (_l(c['candidates']).isEmpty) const Text('لا مرشحين قريبين', style: TextStyle(fontSize: 13)),
               if (_l(c['candidates']).isNotEmpty) _cand(_l(c['candidates']).first, c, '${dd['name']}'),
               if (_l(c['candidates']).length > 1) ExpansionTile(tilePadding: EdgeInsets.zero, title: Text('مرشحون آخرون (${_l(c['candidates']).length - 1})', style: const TextStyle(fontSize: 13)), children: [for (final x in _l(c['candidates']).skip(1)) _cand(x, c, '${dd['name']}')]),
             ],
@@ -386,11 +386,11 @@ class _FieldState extends _AdminState<FieldAdminScreen> {
         for (final m in mcs.take(10))
           Card(child: ListTile(
             title: Text('${m['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            subtitle: Text('${m['kind']} · الدرجة ${m['score']} · ${((m['reasons'] ?? []) as List).join(' · ')}', style: const TextStyle(fontSize: 12)),
-            trailing: m['queued'] == true ? const Text('في قائمتك', style: TextStyle(fontSize: 11)) : TextButton(onPressed: () => act('/api/admin/journeys', {'name': m['name'], 'phone': m['phone'], 'role': 'investor', 'craft': '', 'area': dd['name'], 'districtId': did}), child: const Text('رشّحه')),
+            subtitle: Text('${m['kind']} · الدرجة ${m['score']} · ${((m['reasons'] ?? []) as List).join(' · ')}', style: const TextStyle(fontSize: 13)),
+            trailing: m['queued'] == true ? const Text('في قائمتك', style: TextStyle(fontSize: 12)) : TextButton(onPressed: () => act('/api/admin/journeys', {'name': m['name'], 'phone': m['phone'], 'role': 'investor', 'craft': '', 'area': dd['name'], 'districtId': did}), child: const Text('رشّحه')),
           )),
         _h('عملاء المنطقة (${cust.length})'),
-        if (cust.isEmpty) const Text('لا عملاء بطلبات في هذه المنطقة بعد', style: TextStyle(fontSize: 12)),
+        if (cust.isEmpty) const Text('لا عملاء بطلبات في هذه المنطقة بعد', style: TextStyle(fontSize: 13)),
         for (final c in cust) ListTile(dense: true, title: Text('${c['name']}'), subtitle: Text('${c['requests']} طلب · ${c['craft'] ?? ''} — ${c['status']}')),
       ],
     ]);
@@ -411,7 +411,7 @@ class _LiveState extends _AdminState<LiveAdminScreen> {
   String get title => 'نظرة مباشرة';
 
   Widget _stat(String l, dynamic v, {Color? c}) => Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    Text('${v ?? 0}', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: c)), Text(l, style: const TextStyle(fontSize: 12), textAlign: TextAlign.center)])));
+    Text('${v ?? 0}', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: c)), Text(l, style: const TextStyle(fontSize: 13), textAlign: TextAlign.center)])));
 
   @override
   Widget body(_Json o) {
@@ -468,7 +468,7 @@ class _AiState extends State<AiAdminScreen> {
     if (mounted) setState(() => saving = false);
   }
 
-  Widget _flag(bool ok, String l) => Chip(avatar: Icon(ok ? Icons.check_circle : Icons.cancel, size: 18, color: ok ? Colors.green : Colors.red), label: Text(l, style: const TextStyle(fontSize: 12)));
+  Widget _flag(bool ok, String l) => Chip(avatar: Icon(ok ? Icons.check_circle : Icons.cancel, size: 18, color: ok ? Colors.green : Colors.red), label: Text(l, style: const TextStyle(fontSize: 13)));
 
   @override
   Widget build(BuildContext context) {
@@ -481,7 +481,7 @@ class _AiState extends State<AiAdminScreen> {
               Wrap(spacing: 6, children: [_flag(d['ai'] == true, 'نموذج DeepSeek'), _flag(d['configured'] == true, 'Green API'), _flag(d['webhook'] == true, 'الويب هوك'), _flag(d['enabled'] == true, 'الإرسال الفعلي')]),
               Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('الطابور ${d['queue']} · أُرسل اليوم ${d['sentToday']} / ${d['cap']}')),
               _h('تعليمات الوكيل'),
-              const Text('هذا الملف يحدد ما يقوله الوكيل وما لا يقوله. أي تعديل يسري على الرسالة التالية. تُحفظ نسخة سابقة تلقائياً.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+              const Text('هذا الملف يحدد ما يقوله الوكيل وما لا يقوله. أي تعديل يسري على الرسالة التالية. تُحفظ نسخة سابقة تلقائياً.', style: TextStyle(fontSize: 13, color: Color(0xFF454E66))),
               const SizedBox(height: 8),
               TextField(controller: text, maxLines: 18, decoration: const InputDecoration(border: OutlineInputBorder())),
               const SizedBox(height: 8),
@@ -526,7 +526,7 @@ class _HealthState extends _AdminState<HealthAdminScreen> {
       ),
       _h('آخر الأخطاء'),
       if (_l(h['errors']).isEmpty) _okBox('لا أخطاء مسجّلة'),
-      for (final x in _l(h['errors'])) ListTile(dense: true, title: Text('${x['msg']}', style: const TextStyle(fontSize: 12)), subtitle: Text(_when(x['at']))),
+      for (final x in _l(h['errors'])) ListTile(dense: true, title: Text('${x['msg']}', style: const TextStyle(fontSize: 13)), subtitle: Text(_when(x['at']))),
     ]);
   }
 }
@@ -550,7 +550,7 @@ class _AuditState extends _AdminState<AuditAdminScreen> {
     if (items.isEmpty) return ListView(children: const [Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا شيء بعد')))]);
     return ListView.separated(key: const Key('audit_list'), padding: const EdgeInsets.all(12), itemCount: items.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (_, i) {
       final x = Map<String, dynamic>.of(items[i])..remove('at')..remove('what');
-      return ListTile(dense: true, title: Text('${items[i]['what']}', style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${_when(items[i]['at'])}\n${x.isEmpty ? '' : x.toString()}', style: const TextStyle(fontSize: 11)));
+      return ListTile(dense: true, title: Text('${items[i]['what']}', style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text('${_when(items[i]['at'])}\n${x.isEmpty ? '' : x.toString()}', style: const TextStyle(fontSize: 12)));
     });
   }
 }
@@ -575,7 +575,7 @@ class _OutboxState extends _AdminState<OutboxAdminScreen> {
       _note('رسائل مسجّلة للمحلات. الوضع التجريبي لا يرسل شيئاً فعلياً.'),
       if (items.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا رسائل'))),
       for (final o in items)
-        ListTile(dense: true, title: Text('${o['to']} · ${o['template']}'), subtitle: Text(_when(o['at'])), trailing: Text(o['error'] != null ? '${o['error']}' : (o['live'] == true ? 'أُرسل' : 'تجريبي'), style: TextStyle(fontSize: 12, color: o['error'] != null ? Colors.red : null))),
+        ListTile(dense: true, title: Text('${o['to']} · ${o['template']}'), subtitle: Text(_when(o['at'])), trailing: Text(o['error'] != null ? '${o['error']}' : (o['live'] == true ? 'أُرسل' : 'تجريبي'), style: TextStyle(fontSize: 13, color: o['error'] != null ? Colors.red : null))),
     ]);
   }
 }
@@ -613,7 +613,7 @@ class _StageState extends _AdminState<StageAdminScreen> {
       decoration: BoxDecoration(color: const Color(0xFFF4F6FB), borderRadius: BorderRadius.circular(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-        Text('${c['km']} كم${c['contactedAt'] != null ? ' · تم التواصل' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        Text('${c['km']} كم${c['contactedAt'] != null ? ' · تم التواصل' : ''}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
         Wrap(spacing: 6, children: [
           if (inv != null) OutlinedButton.icon(onPressed: () => copy('${inv['text']}', 'الرسالة'), icon: const Icon(Icons.copy, size: 16), label: const Text('نسخ')),
           if (inv != null) FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => sendAndAsk(context, '${inv['wa']}', name: '${c['name'] ?? ''}'), icon: const Icon(Icons.send, size: 16), label: const Text('واتساب')),
@@ -637,7 +637,7 @@ class _StageState extends _AdminState<StageAdminScreen> {
           ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (d['total5'] as num) == 0 ? 0 : (d['placed'] as num) / (d['total5'] as num), minHeight: 10)),
           const SizedBox(height: 10),
           FilledButton(key: const Key('stage_close'), style: FilledButton.styleFrom(minimumSize: const Size(160, 48)), onPressed: d['canClose'] == true ? () => act('/api/admin/stage/close', {}, 'تأكيد إقفال حي ${cur['name']} والانتقال للحي التالي؟') : null, child: const Text('أقفل الحي وانتقل للتالي')),
-          if (d['canClose'] != true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('يُفتح الزر حين تكتمل الحرف الخمس', style: TextStyle(fontSize: 12, color: Colors.black54))),
+          if (d['canClose'] != true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('يُفتح الزر حين تكتمل الحرف الخمس', style: TextStyle(fontSize: 13, color: Color(0xFF454E66)))),
         ]))),
         for (final z in slots)
           Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -645,7 +645,7 @@ class _StageState extends _AdminState<StageAdminScreen> {
               Expanded(child: Text('${z['craftName']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
               Text(z['state'] == 'placed' ? '✅' : z['state'] == 'joined' ? '🟡' : '⚪'),
             ]),
-            Text(_stTxt['${z['state']}'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Text(_stTxt['${z['state']}'] ?? '', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
             if (z['state'] != 'none') ...[
               Text('${z['shop']}', style: const TextStyle(fontWeight: FontWeight.w600)),
               if (z['state'] == 'placed') Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network('${Api.base}/api/admin/stage/qr/${z['shopId']}/image?v=${(z['qr'] as Map)['at']}', headers: Api.authHeaders, height: 100, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('تعذّر عرض الصورة')))),
@@ -655,7 +655,7 @@ class _StageState extends _AdminState<StageAdminScreen> {
               ]),
             ],
             if (z['state'] == 'none') ...[
-              if (_l(z['candidates']).isEmpty) const Text('لا محلات مرشحة قريبة من هذا الحي', style: TextStyle(fontSize: 12)),
+              if (_l(z['candidates']).isEmpty) const Text('لا محلات مرشحة قريبة من هذا الحي', style: TextStyle(fontSize: 13)),
               if (_l(z['candidates']).isNotEmpty) _cand(_l(z['candidates']).first, '/api/admin/coverage/{id}/contacted'),
               if (_l(z['candidates']).length > 1) ExpansionTile(tilePadding: EdgeInsets.zero, title: Text('مرشحون آخرون (${_l(z['candidates']).length - 1})', style: const TextStyle(fontSize: 13)), children: [for (final c in _l(z['candidates']).skip(1)) _cand(c, '/api/admin/coverage/{id}/contacted')]),
             ],
@@ -667,8 +667,8 @@ class _StageState extends _AdminState<StageAdminScreen> {
       for (final g in chase)
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${g['area']} · ${g['craftName']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-          Text('${g['count']} طلب ينتظر', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-          if (_l(g['candidates']).isEmpty) const Text('لا مرشحون بعد', style: TextStyle(fontSize: 12)),
+          Text('${g['count']} طلب ينتظر', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
+          if (_l(g['candidates']).isEmpty) const Text('لا مرشحون بعد', style: TextStyle(fontSize: 13)),
           if (_l(g['candidates']).isNotEmpty) _cand(_l(g['candidates']).first, '/api/admin/expansion/contact'),
           if (_l(g['candidates']).length > 1) ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('مرشح آخر', style: TextStyle(fontSize: 13)), children: [for (final c in _l(g['candidates']).skip(1)) _cand(c, '/api/admin/expansion/contact')]),
         ]))),
@@ -718,9 +718,9 @@ class _PartnersState extends _AdminState<PartnersAdminScreen> {
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('${x['name']}${x['shop'] != null ? ' · ${x['shop']}' : ''}', style: const TextStyle(fontWeight: FontWeight.w800))),
-            if (x['status'] != 'active') const Chip(label: Text('موقوف', style: TextStyle(fontSize: 11)), visualDensity: VisualDensity.compact),
+            if (x['status'] != 'active') const Chip(label: Text('موقوف', style: TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact),
           ]),
-          Text('${x['area'] ?? ''} · الفريق ${x['verified']}/${x['workers']}${(x['pending'] ?? 0) > 0 ? ' · ${x['pending']} بانتظار' : ''} · ${x['jobs']} عمل', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          Text('${x['area'] ?? ''} · الفريق ${x['verified']}/${x['workers']}${(x['pending'] ?? 0) > 0 ? ' · ${x['pending']} بانتظار' : ''} · ${x['jobs']} عمل', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
           Text('الحصة المتراكمة ${x['money']['accrued']} ريال · المصروف ${x['money']['paid']} ريال', style: const TextStyle(fontSize: 13)),
           Wrap(spacing: 6, children: [
             if (x['panel'] != null) OutlinedButton(onPressed: () => openShopPanel(context, x['panel'], '${x['name']}'), child: const Text('لوحته')),
@@ -765,9 +765,9 @@ class _LiveMapState extends _AdminState<LiveMapScreen> {
         ]),
       ])),
       Padding(padding: const EdgeInsets.all(10), child: Wrap(spacing: 14, children: [
-        for (final e in _lbl.entries) Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.circle, size: 12, color: _col[e.key]), const SizedBox(width: 4), Text(e.value, style: const TextStyle(fontSize: 12))]),
-        const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.circle, size: 12, color: Color(0xFFD84315)), SizedBox(width: 4), Text('طلب', style: TextStyle(fontSize: 12))]),
-        Text('${ws.length} فني · ${rs.length} طلب', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        for (final e in _lbl.entries) Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.circle, size: 12, color: _col[e.key]), const SizedBox(width: 4), Text(e.value, style: const TextStyle(fontSize: 13))]),
+        const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.circle, size: 12, color: Color(0xFFD84315)), SizedBox(width: 4), Text('طلب', style: TextStyle(fontSize: 13))]),
+        Text('${ws.length} فني · ${rs.length} طلب', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
       ])),
       // قائمة الطلبات تحت الخريطة: كل سطر يفتح الطلب
       if (rs.isNotEmpty)

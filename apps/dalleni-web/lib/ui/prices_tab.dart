@@ -77,9 +77,9 @@ class _PricesTabState extends State<PricesTab> {
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.black12)),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         SvcIcon(s['icon']),
-                        Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                         FittedBox(fit: BoxFit.scaleDown, child: Text(_range(s), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E)))),
-                        FittedBox(fit: BoxFit.scaleDown, child: Text(s['from'] != null ? 'ريال · من ${s['n']} فنيين' : 'ريال', style: const TextStyle(fontSize: 10, color: Colors.black54))),
+                        FittedBox(fit: BoxFit.scaleDown, child: Text(s['from'] != null ? 'ريال · من ${s['n']} فنيين' : 'ريال', style: const TextStyle(fontSize: 12, color: Color(0xFF454E66)))),
                       ]),
                     ),
                   ),
@@ -87,7 +87,7 @@ class _PricesTabState extends State<PricesTab> {
             ]);
           }),
           const SizedBox(height: 12),
-          Text('اضغط على خدمة لتطلبها. الأسعار تقريبية وكاش للفني، ويتفق عليها قبل البدء. ${(_data!['nearby'] ?? 0) > 0 ? 'قرب موقعك ${verifiedTechs((_data!['nearby'] as num).toInt())}.' : ''}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, height: 1.5)),
+          Text('اضغط على خدمة لتطلبها. الأسعار تقريبية وكاش للفني، ويتفق عليها قبل البدء. ${(_data!['nearby'] ?? 0) > 0 ? 'قرب موقعك ${verifiedTechs((_data!['nearby'] as num).toInt())}.' : ''}', style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, height: 1.5)),
         ],
       ]),
     );

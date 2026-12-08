@@ -108,16 +108,16 @@ class _DistrictsAdminScreenState extends State<DistrictsAdminScreen> {
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .8),
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(12), children: [
             Text('${d['name']} · ${craft['name']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const Text('الأقرب إلى مركز الحي. أرسل دعوة باسم المحل، ثم عيّنه حين يوافق.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+            const Text('الأقرب إلى مركز الحي. أرسل دعوة باسم المحل، ثم عيّنه حين يوافق.', style: TextStyle(fontSize: 13, color: Color(0xFF454E66))),
             const SizedBox(height: 4),
-            if (cands.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا محلات لهذه الحرفة قرب الحي. شغّل «اكتشاف المحلات الناقصة».', style: TextStyle(color: Colors.black54))),
+            if (cands.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا محلات لهذه الحرفة قرب الحي. شغّل «اكتشاف المحلات الناقصة».', style: TextStyle(color: Color(0xFF454E66)))),
             for (final c in cands)
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('${c['km']} كم${c['partner'] == true ? ' · معتمد' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text('${c['km']} كم${c['partner'] == true ? ' · معتمد' : ''}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                     if (c['mapUrl'] != null) TextButton.icon(key: Key('cand_map_${c['id']}'), style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)), onPressed: () => launchUrl(Uri.parse(c['mapUrl'].toString()), mode: LaunchMode.externalApplication), icon: const Icon(Icons.place_outlined, size: 18), label: const Text('تحقق من الموقع على الخريطة')),
                     const SizedBox(height: 6),
                     Wrap(spacing: 8, children: [
@@ -158,7 +158,7 @@ class _DistrictsAdminScreenState extends State<DistrictsAdminScreen> {
                       const SizedBox(height: 6),
                       LinearProgressIndicator(value: (o['totalSlots'] as num) == 0 ? 0 : (o['filledSlots'] as num) / (o['totalSlots'] as num), minHeight: 8),
                       const SizedBox(height: 6),
-                      const Text('في كل حي محل مسؤول لكل حرفة، يُراسَل أولاً بطلبات حيّه. مراكز الأحياء تقريبية وتُعدَّل.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                      const Text('في كل حي محل مسؤول لكل حرفة، يُراسَل أولاً بطلبات حيّه. مراكز الأحياء تقريبية وتُعدَّل.', style: TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                     ]),
                   ),
                 ),
@@ -170,15 +170,15 @@ class _DistrictsAdminScreenState extends State<DistrictsAdminScreen> {
                         Row(children: [
                           Text(d['name'].toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                           const Spacer(),
-                          Text('${d['filled']}/${d['total']}', style: TextStyle(fontWeight: FontWeight.w800, color: d['filled'] == d['total'] ? const Color(0xFF1E8E3E) : Colors.black54)),
+                          Text('${d['filled']}/${d['total']}', style: TextStyle(fontWeight: FontWeight.w800, color: d['filled'] == d['total'] ? const Color(0xFF1E8E3E) : Color(0xFF454E66))),
                         ]),
                         const SizedBox(height: 6),
                         Wrap(spacing: 6, runSpacing: 4, children: [
                           for (final c in (o['crafts'] as List).cast<Map<String, dynamic>>())
                             ActionChip(
                               key: Key('slot_${d['id']}_${c['id']}'),
-                              avatar: Icon((d['slots'] as Map)[c['id']] != null ? Icons.check_circle : Icons.add_circle_outline, size: 18, color: (d['slots'] as Map)[c['id']] != null ? const Color(0xFF1E8E3E) : Colors.black45),
-                              label: Text((d['slots'] as Map)[c['id']] != null ? '${c['name']}: ${(d['slots'] as Map)[c['id']]['shop']}' : c['name'].toString(), style: const TextStyle(fontSize: 12)),
+                              avatar: Icon((d['slots'] as Map)[c['id']] != null ? Icons.check_circle : Icons.add_circle_outline, size: 18, color: (d['slots'] as Map)[c['id']] != null ? const Color(0xFF1E8E3E) : Color(0xFF454E66)),
+                              label: Text((d['slots'] as Map)[c['id']] != null ? '${c['name']}: ${(d['slots'] as Map)[c['id']]['shop']}' : c['name'].toString(), style: const TextStyle(fontSize: 13)),
                               onPressed: busy ? null : () => _pick(d, c, ((d['slots'] as Map)[c['id']] as Map?)?.cast<String, dynamic>()),
                             ),
                         ]),

@@ -84,7 +84,7 @@ class _WorkerAccountExtrasState extends State<_WorkerAccountExtras> {
           key: const Key('id_card'),
           leading: Icon(w['idStatus'] == 'approved' ? Icons.verified : Icons.badge_outlined, color: w['idStatus'] == 'approved' ? const Color(0xFF2E9B57) : null),
           title: Text(switch (w['idStatus']) { 'approved' => 'هويتك موثّقة', 'pending' => 'هويتك قيد المراجعة', 'rejected' => 'هويتك تحتاج إعادة رفع', _ => 'وثّق هويتك' }, style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(w['idStatus'] == 'rejected' ? (w['idNote'] ?? 'ارفع صورة أوضح') : w['idStatus'] == 'approved' ? 'يراها فريق الإدارة فقط ولا تُعرض للعملاء' : 'ارفع صورة هويتك أو إقامتك. يراها فريق الإدارة فقط ولا تُعرض للعملاء.', style: const TextStyle(fontSize: 12)),
+          subtitle: Text(w['idStatus'] == 'rejected' ? (w['idNote'] ?? 'ارفع صورة أوضح') : w['idStatus'] == 'approved' ? 'يراها فريق الإدارة فقط ولا تُعرض للعملاء' : 'ارفع صورة هويتك أو إقامتك. يراها فريق الإدارة فقط ولا تُعرض للعملاء.', style: const TextStyle(fontSize: 13)),
           trailing: w['idStatus'] == 'approved' || w['idStatus'] == 'pending' ? null : const Icon(Icons.chevron_left),
           onTap: w['idStatus'] == 'approved' || w['idStatus'] == 'pending' ? null : _uploadId,
         ),
@@ -298,7 +298,7 @@ class _EarningsTabState extends State<_EarningsTab> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.black54)),
+            Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF454E66))),
             FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: color))),
           ]),
         ),
@@ -387,7 +387,7 @@ class _EarningsTabState extends State<_EarningsTab> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), children: [
-              if (((stmt['items'] ?? []) as List).isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا طلبات مكتملة بعد. بعد كل طلب ستجد هنا المبلغ وعمولة المنصة والمحل وصافيك.', key: Key('stmt_empty'), style: TextStyle(color: Colors.black54))),
+              if (((stmt['items'] ?? []) as List).isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا طلبات مكتملة بعد. بعد كل طلب ستجد هنا المبلغ وعمولة المنصة والمحل وصافيك.', key: Key('stmt_empty'), style: TextStyle(color: Color(0xFF454E66)))),
               for (final x in ((stmt['items'] ?? []) as List).cast<Map<String, dynamic>>())
                 Card(margin: const EdgeInsets.symmetric(vertical: 2), child: ListTile(
                   dense: true,
@@ -399,7 +399,7 @@ class _EarningsTabState extends State<_EarningsTab> {
                 )),
               Padding(
                 padding: const EdgeInsets.all(6),
-                child: Text('العمولة (للمنصة والمحل) تُحوَّل لحساب الإدارة، ثم ترفع الإيصال من «سدّدت». عند بلوغ ${money(limit)} ريال يتوقف استقبال الطلبات حتى التسديد.', key: const Key('dues_note'), style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                child: Text('العمولة (للمنصة والمحل) تُحوَّل لحساب الإدارة، ثم ترفع الإيصال من «سدّدت». عند بلوغ ${money(limit)} ريال يتوقف استقبال الطلبات حتى التسديد.', key: const Key('dues_note'), style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
               ),
             ]),
           ),
@@ -512,7 +512,7 @@ class _ProfileState extends State<_Profile> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(color: _craft == cr['id'] ? Theme.of(context).colorScheme.primary.withValues(alpha: .1) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _craft == cr['id'] ? Theme.of(context).colorScheme.primary : Colors.black12, width: _craft == cr['id'] ? 2.5 : 1)),
-                      child: Column(children: [SvcIcon(craftEmoji[cr['id']]), Text(cr['name']!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))]),
+                      child: Column(children: [SvcIcon(craftEmoji[cr['id']]), Text(cr['name']!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800))]),
                     ),
                   ),
                 ),
@@ -526,7 +526,7 @@ class _ProfileState extends State<_Profile> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('المحل (اختياري)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                 const SizedBox(height: 2),
-                const Text('إن كنت تتبع محلاً معتمداً يتحمل مسؤولية عمله أضفه الآن، ويمكنك تخطي هذه الخطوة وإضافته لاحقاً من «ملفي». لا يمنعك غيابه من استقبال الطلبات.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                const Text('إن كنت تتبع محلاً معتمداً يتحمل مسؤولية عمله أضفه الآن، ويمكنك تخطي هذه الخطوة وإضافته لاحقاً من «ملفي». لا يمنعك غيابه من استقبال الطلبات.', style: TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                 const SizedBox(height: 6),
                 TextField(key: const Key('sponsor_name'), controller: _sponsorName, decoration: InputDecoration(isDense: true, labelText: tr('اسم المحل'), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
                 const SizedBox(height: 6),
@@ -562,7 +562,7 @@ class _JoinSteps extends StatelessWidget {
           Expanded(child: Column(children: [
             CircleAvatar(radius: 15, backgroundColor: i == 0 ? const Color(0xFFFFD13C) : const Color(0xFFE4E7EE), child: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF16213C)))),
             const SizedBox(height: 4),
-            Text(t, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: i == 0 ? const Color(0xFF16213C) : Colors.black45)),
+            Text(t, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: i == 0 ? const Color(0xFF16213C) : Color(0xFF454E66))),
           ])),
       ]);
 }
@@ -1017,7 +1017,7 @@ class _DashboardState extends State<_Dashboard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Text(craftName(r['craft']), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            if (top) Container(margin: const EdgeInsetsDirectional.only(start: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: cs.secondary, borderRadius: BorderRadius.circular(99)), child: Text('الأقرب', style: TextStyle(color: cs.onSecondary, fontSize: 11, fontWeight: FontWeight.w800))),
+            if (top) Container(margin: const EdgeInsetsDirectional.only(start: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: cs.secondary, borderRadius: BorderRadius.circular(99)), child: Text('الأقرب', style: TextStyle(color: cs.onSecondary, fontSize: 12, fontWeight: FontWeight.w800))),
             const Spacer(),
             Icon(Icons.near_me, size: 16, color: cs.primary),
             Text(' ${r['distanceKm']} كم', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -1029,8 +1029,8 @@ class _DashboardState extends State<_Dashboard> {
           ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: frac, minHeight: 5, color: frac < .2 ? Colors.red : cs.primary)),
           const SizedBox(height: 8),
           Row(children: [
-            Text(left > 0 ? 'ينتهي خلال $mm:${ss.toString().padLeft(2, '0')}' : 'انتهى الوقت', style: const TextStyle(fontSize: 12)),
-            if ((r['offers'] ?? 0) > 0) Text(' · ${r['offers']} عروض', style: const TextStyle(fontSize: 12)),
+            Text(left > 0 ? 'ينتهي خلال $mm:${ss.toString().padLeft(2, '0')}' : 'انتهى الوقت', style: const TextStyle(fontSize: 13)),
+            if ((r['offers'] ?? 0) > 0) Text(' · ${r['offers']} عروض', style: const TextStyle(fontSize: 13)),
             const Spacer(),
             ActionIcon(key: Key('offer_${r['id']}'), icon: r['myOffer'] != null ? Icons.edit_outlined : Icons.local_offer_outlined, label: r['myOffer'] != null ? 'عدّل عرضي' : 'عرضي', onTap: left > 0 ? () => _offer(r) : null),
           ]),
@@ -1055,7 +1055,7 @@ class _DashboardState extends State<_Dashboard> {
     return t == null ? null : Padding(padding: const EdgeInsets.only(bottom: 8), child: TaskCard(key: const Key('next_task'), icon: t.$3, title: t.$1, sub: t.$2, onTap: t.$4));
   }
 
-  Widget _mini(String label, Widget btn) => Column(mainAxisSize: MainAxisSize.min, children: [btn, Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))]);
+  Widget _mini(String label, Widget btn) => Column(mainAxisSize: MainAxisSize.min, children: [btn, Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))]);
 
   static const _stageText = {'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصلت', 'inspecting': 'تعاين', 'quoted': 'فاتورة بانتظار العميل', 'working': 'تعمل', 'awaiting_payment': 'بانتظار الدفع كاشاً', 'done': 'بانتظار تقييم العميل'};
   static const _label = {'assigned': 'أنا في الطريق', 'enroute': 'وصلت', 'arrived': 'بدأت الكشف', 'inspecting': 'أرسل الفاتورة للعميل', 'working': 'أنجزت العمل', 'awaiting_payment': 'استلمت المبلغ كاشاً'};
@@ -1094,7 +1094,7 @@ class _DashboardState extends State<_Dashboard> {
                     child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(w['verified'] == true ? (online ? 'أنت متصل: تصلك الطلبات القريبة' : 'غير متصل: لن تصلك طلبات') : 'قيد التوثيق', style: TextStyle(fontSize: 12, color: w['verified'] == true && online ? cs.primary : Colors.black54)),
+                    Text(w['verified'] == true ? (online ? 'أنت متصل: تصلك الطلبات القريبة' : '') : 'قيد التوثيق', style: TextStyle(fontSize: 13, color: w['verified'] == true && online ? cs.primary : Color(0xFF454E66))),
                   ]),
                 ),
                     ]),
@@ -1111,7 +1111,7 @@ class _DashboardState extends State<_Dashboard> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(color: online == on ? cs.secondary : Colors.transparent, borderRadius: BorderRadius.circular(99)),
-                          child: Text(on ? 'متصل' : 'غير متصل', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: online == on ? cs.onSecondary : Colors.white70)),
+                          child: Text(on ? 'متصل' : 'غير متصل', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: online == on ? cs.onSecondary : Colors.white70)),
                         ),
                       ),
                   ]),
@@ -1139,12 +1139,12 @@ class _DashboardState extends State<_Dashboard> {
                 decoration: BoxDecoration(color: cs.primary.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
                 child: Row(children: [
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('اليوم', style: TextStyle(fontSize: 11)),
+                    const Text('اليوم', style: TextStyle(fontSize: 12)),
                     Text('${_today['earned']} ريال', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: cs.primary)),
                   ])),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text('${_today['jobs']} ${(_today['jobs'] as num) == 1 ? 'عمل' : 'أعمال'}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text((w['ratingCount'] ?? 0) > 0 ? '${(w['rating'] as num).toStringAsFixed(1)} ★' : 'بلا تقييم بعد', style: const TextStyle(fontSize: 12)),
+                    Text((w['ratingCount'] ?? 0) > 0 ? '${(w['rating'] as num).toStringAsFixed(1)} ★' : 'بلا تقييم بعد', style: const TextStyle(fontSize: 13)),
                   ]),
                 ]),
               ),
@@ -1182,8 +1182,8 @@ class _DashboardState extends State<_Dashboard> {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _tab == t.$1 ? cs.primary : Colors.black12, width: _tab == t.$1 ? 3 : 1))),
                         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Text(t.$2, style: TextStyle(fontSize: 14, fontWeight: _tab == t.$1 ? FontWeight.w800 : FontWeight.w500, color: _tab == t.$1 ? cs.primary : Colors.black54)),
-                          if (t.$3 > 0) Container(margin: const EdgeInsetsDirectional.only(start: 6), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), decoration: BoxDecoration(color: t.$1 == 0 ? const Color(0xFFFF7043) : cs.secondary, borderRadius: BorderRadius.circular(99)), child: Text('${t.$3}', style: TextStyle(color: t.$1 == 0 ? Colors.white : cs.onSecondary, fontSize: 12, fontWeight: FontWeight.w800))),
+                          Text(t.$2, style: TextStyle(fontSize: 14, fontWeight: _tab == t.$1 ? FontWeight.w800 : FontWeight.w500, color: _tab == t.$1 ? cs.primary : Color(0xFF454E66))),
+                          if (t.$3 > 0) Container(margin: const EdgeInsetsDirectional.only(start: 6), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), decoration: BoxDecoration(color: t.$1 == 0 ? const Color(0xFFFF7043) : cs.secondary, borderRadius: BorderRadius.circular(99)), child: Text('${t.$3}', style: TextStyle(color: t.$1 == 0 ? Colors.white : cs.onSecondary, fontSize: 13, fontWeight: FontWeight.w800))),
                         ]),
                       ),
                     ),
@@ -1192,11 +1192,11 @@ class _DashboardState extends State<_Dashboard> {
 ];
           final cards = <Widget>[              const SizedBox(height: 8),
               if (_tab == 1) ...[
-                if (_assigned.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('لا مهام حالياً. تظهر هنا الطلبات التي يقبل العميل عرضك فيها.', style: TextStyle(color: Colors.black54))),
+                if (_assigned.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('لا مهام حالياً. تظهر هنا الطلبات التي يقبل العميل عرضك فيها.', style: TextStyle(color: Color(0xFF454E66)))),
                 for (final r in [..._assigned.where((x) => x['status'] != 'done'), ..._assigned.where((x) => x['status'] == 'done')])   // الجارية أولاً، والمنتهية بانتظار التقييم أسفلها
                   if (r['status'] == 'done')
                     // المنتهي لا يحتاج من الفني شيئاً: سطر خافت بلا أزرار ولا يُحسب في العدّاد
-                    Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: Row(children: [const Icon(Icons.hourglass_empty, size: 16, color: Colors.black45), const SizedBox(width: 6), Expanded(child: Text('${craftName(r['craft'])} · بانتظار تقييم العميل', style: const TextStyle(color: Colors.black54))), OutlinedButton(key: Key('case_${r['id']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(72, 40)), onPressed: () => openCase(context, '${r['id']}'), child: const Text('الملف'))]))
+                    Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: Row(children: [const Icon(Icons.hourglass_empty, size: 16, color: Color(0xFF454E66)), const SizedBox(width: 6), Expanded(child: Text('${craftName(r['craft'])} · بانتظار تقييم العميل', style: const TextStyle(color: Color(0xFF454E66)))), OutlinedButton(key: Key('case_${r['id']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(72, 40)), onPressed: () => openCase(context, '${r['id']}'), child: const Text('الملف'))]))
                   else Card(
                     margin: const EdgeInsets.symmetric(vertical: 3),
                     child: Padding(
@@ -1235,7 +1235,7 @@ class _DashboardState extends State<_Dashboard> {
                     const SizedBox(height: 8),
                     Text(online ? 'لا طلبات قريبة الآن' : 'أنت غير متصل', key: const Key('worker_empty'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text(online ? 'سنُنبّهك بصوت فور وصول طلب.' : 'فعّل الاتصال لترى الطلبات القريبة وتصلك التنبيهات.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+                    Text(online ? 'سنُنبّهك بصوت فور وصول طلب.' : 'فعّل الاتصال لترى الطلبات القريبة وتصلك التنبيهات.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF454E66))),
                     const SizedBox(height: 12),
                     if (!online && w['verified'] == true) FilledButton(key: const Key('empty_go_online'), onPressed: () => _toggle(true), child: const Text('اتصل الآن'))
                     else OutlinedButton(key: const Key('empty_profile'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))), child: const Text('وسّع نطاق عملك')),

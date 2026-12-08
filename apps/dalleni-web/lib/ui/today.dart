@@ -52,9 +52,7 @@ class _TodayViewState extends State<TodayView> {
     }
   }
 
-  List<Widget> _statRows() => [
-        for (final s in _stats) Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(title: Text('${s['label']}'), trailing: Text('${s['value']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF233D7B))))),
-      ];
+  List<Widget> _statRows() => [if (_stats.isNotEmpty) StatTiles(_stats)];
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +86,22 @@ class _TodayViewState extends State<TodayView> {
   }
 }
 
+class StatTiles extends StatelessWidget {
+  const StatTiles(this.stats, {super.key});
+  final List<Map<String, dynamic>> stats;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final s in stats)
+            Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+              Text('${s['value']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF233D7B))),
+              Text('${s['label']}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+            ])))),
+        ])),
+      );
+}
+
 Color _color(String sev) => switch (sev) { 'critical' => const Color(0xFFE53935), 'warn' => const Color(0xFFF57C00), _ => Colors.blueGrey };
 
 /// مهمة واحدة كبيرة «ابدأ بهذه»، والبقية قائمة قصيرة. الترتيب من الخادم. تستعملها «اليوم» و«حيّي».
@@ -118,7 +132,7 @@ class _WaitingCard extends StatelessWidget {
             if (n > 1) Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFE53935), borderRadius: BorderRadius.circular(99)), child: Text('$n ينتظرون', key: const Key('act_n_waiting'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13))),
           ]),
           Text('${card['title']}', key: const Key('waiting_title'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
-          if (tops.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(tops.join(' · '), style: const TextStyle(fontSize: 14, color: Colors.black54))),
+          if (tops.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(tops.join(' · '), style: const TextStyle(fontSize: 14, color: Color(0xFF454E66)))),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 6, children: [
             FilledButton.icon(key: const Key('waiting_solve'), style: FilledButton.styleFrom(minimumSize: const Size(0, 46), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => onGo('expansion'), icon: const Icon(Icons.person_add_alt_1_outlined, size: 20), label: const Text('جنّد فنياً لحيّه', style: TextStyle(fontWeight: FontWeight.w900))),
@@ -159,7 +173,7 @@ class _ActionCard extends StatelessWidget {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (first) Text('ابدأ بهذه', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: col)),
               Text('${c['title']}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: first ? 20 : 15)),
-              if (first && tops.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(tops.join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Colors.black54))),
+              if (first && tops.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(tops.join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xFF454E66)))),
             ])),
             if (n > 0) ...[
               const SizedBox(width: 8),

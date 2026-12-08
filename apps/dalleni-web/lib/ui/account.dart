@@ -123,7 +123,7 @@ class AccountScreen extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         if (!session.isStaff) TextButton(key: const Key('claim_invite'), onPressed: () => showInviteClaim(context), child: const Text('ما انربط حسابي بالدعوة؟')),
-        TextButton(key: const Key('delete_account'), style: TextButton.styleFrom(foregroundColor: Colors.black54, minimumSize: const Size(120, 48)), onPressed: () => _delete(context), child: const Text('حذف حسابي')),
+        TextButton(key: const Key('delete_account'), style: TextButton.styleFrom(foregroundColor: Color(0xFF454E66), minimumSize: const Size(120, 48)), onPressed: () => _delete(context), child: const Text('حذف حسابي')),
       ]),
     );
   }

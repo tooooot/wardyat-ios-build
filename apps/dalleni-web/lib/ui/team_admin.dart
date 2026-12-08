@@ -33,7 +33,7 @@ class _RolePicker extends StatelessWidget {
             child: ListTile(
               leading: Icon(role == r.$1 ? Icons.radio_button_checked : Icons.radio_button_off, color: const Color(0xFF233D7B)),
               title: Text(r.$2, style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text(r.$3, style: const TextStyle(fontSize: 12)),
+              subtitle: Text(r.$3, style: const TextStyle(fontSize: 13)),
               onTap: () => onRole(r.$1),
             ),
           ),
@@ -236,7 +236,7 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
                     subtitle: const Text('المدير العام · كل الصلاحيات، لا يُعدَّل من هنا'),
                   ),
                 ),
-              if (l.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا موظفين بعد. أضف أول موظف بالزر أدناه', style: TextStyle(color: Colors.black54)))),
+              if (l.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا موظفين بعد. أضف أول موظف بالزر أدناه', style: TextStyle(color: Color(0xFF454E66))))),
               for (final x in l)
                 Card(
                   key: Key('staff_${x['id']}'),
@@ -244,11 +244,11 @@ class _TeamAdminScreenState extends State<TeamAdminScreen> {
                     padding: const EdgeInsets.all(12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${x['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                      Text(x['email'] == null ? 'يدخل بمفتاح من المتصفح فقط، لا من التطبيق' : '${x['email']}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                      Text(x['email'] == null ? 'يدخل بمفتاح من المتصفح فقط، لا من التطبيق' : '${x['email']}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                       const SizedBox(height: 4),
                       Text(staffRoleName(x['role']?.toString()), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF233D7B))),
                       if (x['role'] == 'area') Text('الأحياء: ${((x['districtNames'] ?? []) as List).join('، ')}', key: Key('areas_${x['id']}'), style: const TextStyle(fontSize: 13)),
-                      if (x['role'] == 'area') Text('محلاته: ${x['shops'] ?? 0} · مستحقاته: ${x['due'] ?? 0} ريال', key: Key('sup_info_${x['id']}'), style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                      if (x['role'] == 'area') Text('محلاته: ${x['shops'] ?? 0} · مستحقاته: ${x['due'] ?? 0} ريال', key: Key('sup_info_${x['id']}'), style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                       const SizedBox(height: 8),
                       Row(children: [
                         Expanded(child: FilledButton.icon(key: Key('role_btn_${x['id']}'), onPressed: busy ? null : () => _change(x), icon: const Icon(Icons.swap_horiz), label: const Text('الدور'))),

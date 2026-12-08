@@ -63,7 +63,7 @@ class _PostsAdminScreenState extends State<PostsAdminScreen> {
                 Card(color: const Color(0xFFFFF6D6), child: Padding(padding: const EdgeInsets.all(12), child: Text(
                   d['started'] == true ? 'اليوم ${d['day']} من ${d['total']} · ${d['pending']} منشور ينتظر نشرك${(d['late'] ?? 0) > 0 ? ' (متأخر)' : ''}' : 'لم تبدأ الخطة بعد (يبدؤها المدير). هذه الفيديوهات جاهزة للاطلاع.',
                   style: const TextStyle(fontWeight: FontWeight.w800)))),
-                const Padding(padding: EdgeInsets.fromLTRB(4, 10, 4, 4), child: Text('حمّل الفيديو على جوالك، وانسخ وصف كل منصة، وانشر بيدك ثم اضغط «تم النشر».', style: TextStyle(fontSize: 12, color: Colors.black54))),
+                const Padding(padding: EdgeInsets.fromLTRB(4, 10, 4, 4), child: Text('حمّل الفيديو على جوالك، وانسخ وصف كل منصة، وانشر بيدك ثم اضغط «تم النشر».', style: TextStyle(fontSize: 13, color: Color(0xFF454E66)))),
                 for (final f in files) _video(items.where((i) => i['file'] == f).toList()),
               ]),
             ),
@@ -80,10 +80,10 @@ class _PostsAdminScreenState extends State<PostsAdminScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text('يوم ${first['day']} · ${first['kind']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-            if (due) const Chip(label: Text('اليوم', style: TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact),
+            if (due) const Chip(label: Text('اليوم', style: TextStyle(fontSize: 13)), visualDensity: VisualDensity.compact),
           ]),
           const SizedBox(height: 6),
-          if (!ready) const Text('لم يُرفع الفيديو بعد', style: TextStyle(color: Colors.black54))
+          if (!ready) const Text('لم يُرفع الفيديو بعد', style: TextStyle(color: Color(0xFF454E66)))
           else FilledButton.icon(key: Key('play_${first['file']}'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => openExternal('${first['media']}'), icon: const Icon(Icons.play_circle_outline), label: const Text('شاهد الفيديو وحمّله')),
           const SizedBox(height: 8),
           for (final it in its) ...[
@@ -93,9 +93,9 @@ class _PostsAdminScreenState extends State<PostsAdminScreen> {
               if (it['due'] == true || it['done'] == true)
                 FilledButton(key: Key('done_${it['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(96, 44), backgroundColor: it['done'] == true ? Colors.green.shade700 : null), onPressed: () => _done(it), child: Text(it['done'] == true ? '✓ نُشر' : 'تم النشر')),
             ])),
-            if (it['done'] == true && it['doneBy'] != null) Padding(padding: const EdgeInsets.only(top: 2, right: 4), child: Text('نشره ${it['doneBy']}', style: const TextStyle(fontSize: 11, color: Colors.black54))),
+            if (it['done'] == true && it['doneBy'] != null) Padding(padding: const EdgeInsets.only(top: 2, right: 4), child: Text('نشره ${it['doneBy']}', style: const TextStyle(fontSize: 12, color: Color(0xFF454E66)))),
           ],
-          if (its.any((i) => i['needsCity'] == true)) const Padding(padding: EdgeInsets.only(top: 6), child: Text('اطلب من المدير كتابة اسم المدينة قبل النسخ.', style: TextStyle(color: Colors.red, fontSize: 12))),
+          if (its.any((i) => i['needsCity'] == true)) const Padding(padding: EdgeInsets.only(top: 6), child: Text('اطلب من المدير كتابة اسم المدينة قبل النسخ.', style: TextStyle(color: Colors.red, fontSize: 13))),
         ]),
       ),
     );

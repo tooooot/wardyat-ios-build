@@ -66,11 +66,11 @@ class _IdentityAdminScreenState extends State<IdentityAdminScreen> {
               onRefresh: load,
               child: ListView(padding: const EdgeInsets.all(12), children: [
                 Card(color: required ? const Color(0xFFD7F0DD) : const Color(0xFFFFF6D6), child: Padding(padding: const EdgeInsets.all(12), child: Text(required ? 'التوثيق بالهوية إلزامي: لا يستقبل الفني الطلبات قبل اعتماده.' : 'التوثيق بالهوية غير إلزامي حالياً (يُفعَّل قبل الإطلاق العام).', key: const Key('id_required_note')))),
-                if (l.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا هويات بانتظار المراجعة', style: TextStyle(color: Colors.black54)))),
+                if (l.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا هويات بانتظار المراجعة', style: TextStyle(color: Color(0xFF454E66))))),
                 for (final x in l)
                   Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${x['name']} · ${craftLabel(x['craft'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    if (x['partner'] != null) Text('المحل: ${x['partner']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    if (x['partner'] != null) Text('المحل: ${x['partner']}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                     const SizedBox(height: 8),
                     ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network('${Api.base}/api/admin/identities/${x['id']}/image', headers: Api.authHeaders, height: 220, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Text('تعذّر عرض الصورة'))),
                     Wrap(spacing: 8, children: [

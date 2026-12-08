@@ -41,7 +41,7 @@ class _AdsAdminScreenState extends State<AdsAdminScreen> {
         padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-          Text(sub, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          Text(sub, style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
         ]),
       );
 
@@ -56,7 +56,7 @@ class _AdsAdminScreenState extends State<AdsAdminScreen> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [Expanded(child: Text('${w['title']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), Chip(label: Text('${w['audience']}', style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact)]),
+            Row(children: [Expanded(child: Text('${w['title']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), Chip(label: Text('${w['audience']}', style: const TextStyle(fontSize: 13)), visualDensity: VisualDensity.compact)]),
             const SizedBox(height: 6),
             Container(width: double.infinity, padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: const Color(0xFFE7F5EC), borderRadius: BorderRadius.circular(14)), child: SelectableText('${w['text']}', style: const TextStyle(height: 1.6))),
             const SizedBox(height: 10),
@@ -80,14 +80,14 @@ class _AdsAdminScreenState extends State<AdsAdminScreen> {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [Expanded(child: Text('${t['title']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), Text('${t['seconds']} ث', style: const TextStyle(color: Colors.black54))]),
+          Row(children: [Expanded(child: Text('${t['title']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), Text('${t['seconds']} ث', style: const TextStyle(color: Color(0xFF454E66)))]),
           const SizedBox(height: 4),
           Text('الخطاف: ${t['hook']}', style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF233D7B))),
           const SizedBox(height: 6),
           for (var i = 0; i < sc.length; i++)
             Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text.rich(TextSpan(children: [
               TextSpan(text: '${i + 1}) ', style: const TextStyle(fontWeight: FontWeight.w900)),
-              TextSpan(text: 'مرئي: ${sc[i]['visual']}\n', style: const TextStyle(color: Colors.black54)),
+              TextSpan(text: 'مرئي: ${sc[i]['visual']}\n', style: const TextStyle(color: Color(0xFF454E66))),
               TextSpan(text: '     صوت: ${sc[i]['voice']}', style: const TextStyle(fontWeight: FontWeight.w600)),
             ]), style: const TextStyle(height: 1.5))),
           const SizedBox(height: 4),
@@ -109,16 +109,16 @@ class _AdsAdminScreenState extends State<AdsAdminScreen> {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [Expanded(child: Text('${i['title']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), Chip(label: Text('${i['aspect']}', style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact)]),
-          Text('${i['use']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          Row(children: [Expanded(child: Text('${i['title']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), Chip(label: Text('${i['aspect']}', style: const TextStyle(fontSize: 13)), visualDensity: VisualDensity.compact)]),
+          Text('${i['use']}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
           const SizedBox(height: 8),
           if (ready)
             ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.network('${i['url']}', height: 240, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(height: 80, child: Center(child: Text('تعذّر عرض الصورة')))))
           else
-            Container(key: Key('pending_${i['file']}'), height: 90, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFFF1F3F8), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.black12)), child: const Text('لم تُرفع بعد: ولّدها من مصنع الصور وارفعها', style: TextStyle(color: Colors.black54))),
+            Container(key: Key('pending_${i['file']}'), height: 90, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFFF1F3F8), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.black12)), child: const Text('لم تُرفع بعد: ولّدها من مصنع الصور وارفعها', style: TextStyle(color: Color(0xFF454E66)))),
           const SizedBox(height: 8),
           Text('العنوان فوق الصورة: ${i['headline']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text('${i['sub']}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+          Text('${i['sub']}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
           const SizedBox(height: 10),
           _two(
             FilledButton.icon(key: Key('copyhead_${i['file']}'), style: _small, onPressed: () => _copy('${i['headline']}\n${i['sub']}', 'العنوان'), icon: const Icon(Icons.copy), label: const Text('انسخ العنوان')),

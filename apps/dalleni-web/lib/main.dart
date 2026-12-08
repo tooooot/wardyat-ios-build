@@ -121,7 +121,7 @@ class _DalleniAppState extends State<DalleniApp> {
           fontFamily: 'Tajawal',
           fontFamilyFallback: const ['NotoSansArabic', 'NotoSansDevanagari', 'NotoSansBengali', 'NotoEmoji'],            // إيموجي مضمَّن: لا مربعات فارغة بانتظار تحميل الخط من الشبكة
           colorScheme: ColorScheme.fromSeed(seedColor: navy).copyWith(
-            primary: navy, onPrimary: Colors.white,
+            primary: navy, onPrimary: Colors.white, onSurfaceVariant: const Color(0xFF454E66),
             secondary: sun, onSecondary: navy,
             primaryContainer: const Color(0xFFE3E8F3), onPrimaryContainer: navy,
             tertiary: const Color(0xFFFBAA3A), error: const Color(0xFFFF7043),

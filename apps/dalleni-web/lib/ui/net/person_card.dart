@@ -29,15 +29,19 @@ class JourneyBar extends StatelessWidget {
   Widget build(BuildContext context) {
     const labels = ['أُضيف', 'أُرسلت', 'فتح', 'سجّل', 'اعتُمد', 'يعمل'];
     final cur = at(stage, state);
-    return Row(children: [
-      for (var k = 0; k < labels.length; k++)
-        Expanded(
-          child: Column(children: [
-            Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: k < cur ? const Color(0xFF2E9E5B) : k == cur ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
-            const SizedBox(height: 3),
-            Text(k == 1 && cur == 1 ? 'لم تُرسل' : k == 4 && state == 'signup' ? 'ينتظرك' : labels[k], style: TextStyle(fontSize: 10.5, fontWeight: k == cur ? FontWeight.w900 : FontWeight.w400)),
-          ]),
-        ),
+    final done = cur >= labels.length;
+    final one = done ? 'يعمل ✓' : cur == 1 ? 'لم تُرسل' : cur == 4 && state == 'signup' ? 'ينتظرك' : labels[cur];
+    const bold = TextStyle(fontSize: 14, fontWeight: FontWeight.w800);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        for (var k = 0; k < labels.length; k++)
+          Expanded(child: Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: k < cur ? const Color(0xFF2E9E5B) : k == cur ? const Color(0xFFFB8C00) : const Color(0xFFD9DEE8)))),
+      ]),
+      const SizedBox(height: 4),
+      Row(children: [
+        if (!done && cur != 1 && !(cur == 4 && state == 'signup')) ...const [Text('الخطوة التالية', style: bold), Text(': ', style: bold)],
+        Flexible(child: Text(one, style: bold)),
+      ]),
     ]);
   }
 }
@@ -342,7 +346,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
   Widget _num(String label, String value, {Key? key}) => Expanded(
         child: Column(key: key, children: [
           Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: navy)),
-          Text(label, style: const TextStyle(fontSize: 12, color: muted)),
+          Text(label, style: const TextStyle(fontSize: 13, color: muted)),
         ]),
       );
 
@@ -357,7 +361,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
       key: Key('origin_${i['id']}'),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: color.withValues(alpha: .1), borderRadius: BorderRadius.circular(20)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 14, color: color), const SizedBox(width: 4), Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color))]),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 14, color: color), const SizedBox(width: 4), Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color))]),
     );
   }
 
@@ -424,7 +428,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
                 key: Key('link_to_${shops[n]['partnerId']}'),
                 title: Row(children: [
                   Flexible(child: Text('${shops[n]['name']}', style: const TextStyle(fontWeight: FontWeight.w800))),
-                  if (n == 0 && shops[n]['km'] != null) Container(margin: const EdgeInsetsDirectional.only(start: 8), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: _green.withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: const Text('الأقرب', style: TextStyle(color: _green, fontWeight: FontWeight.w800, fontSize: 12))),
+                  if (n == 0 && shops[n]['km'] != null) Container(margin: const EdgeInsetsDirectional.only(start: 8), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: _green.withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: const Text('الأقرب', style: TextStyle(color: _green, fontWeight: FontWeight.w800, fontSize: 13))),
                 ]),
                 subtitle: Text([if (shops[n]['km'] != null) '${shops[n]['km']} كم', if (shops[n]['serves'] == true) 'يخدم حرفته', '${shops[n]['area'] ?? ''}'].where((s) => s.isNotEmpty).join(' · ')),
                 onTap: () => Navigator.pop(ctx, '${shops[n]['partnerId']}'),
@@ -479,7 +483,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
               const SizedBox(height: 12),
               const Text('أخفِه من القائمة، والسبب؟', style: TextStyle(fontWeight: FontWeight.w800)),
               for (final r in data) ListTile(key: Key('hide_why_${data.indexOf(r)}'), dense: true, leading: const Icon(Icons.visibility_off_outlined, color: _red), title: Text(r), onTap: () => Navigator.pop(ctx, ('hide', r))),
-              const Padding(padding: EdgeInsets.only(top: 6), child: Text('المخفيّ يبقى سجلّه ويمكن إعادته من «المخفيون».', style: TextStyle(color: muted, fontSize: 12.5))),
+              const Padding(padding: EdgeInsets.only(top: 6), child: Text('المخفيّ يبقى سجلّه ويمكن إعادته من «المخفيون».', style: TextStyle(color: muted, fontSize: 13))),
             ],
           ]),
         ),
@@ -506,7 +510,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(text, key: Key('sup_state_${i['id']}'), style: TextStyle(fontWeight: FontWeight.w800, color: state == 'linked' ? navy : _amber)),
+        Text(text, key: Key('sup_state_${i['id']}'), style: TextStyle(fontWeight: FontWeight.w800, color: state == 'linked' ? navy : const Color(0xFFA14F00))),
         if (mine) Row(children: [
           Expanded(child: FilledButton(key: Key('sup_yes_${i['id']}'), onPressed: () => _supervise({'accept': true}), child: const Text('أقبل الإشراف'))),
           const SizedBox(width: 8),
@@ -559,13 +563,13 @@ class _PersonActionCardState extends State<PersonActionCard> {
     switch ('${i['state']}') {
       case 'signup':
         if (w && i['noShop'] == true) return (say: i['suggestedShop'] == true ? 'سجّل بنفسه ومحله لم يقبله بعد. انتظر قبوله أو اقترح غيره.' : 'سجّل بنفسه ولا محل له. اربطه بمحل.', label: 'اربطه بمحل', color: _amber, run: _linkShop, key: Key('link_shop_${i['id']}'));
-        return (say: w ? 'سجّل بنفسه. توثيقك له يفتح له الطلبات.' : 'سجّل المحل بنفسه. اعتمادك ينشئ له لوحة.', label: w ? 'وثّق الفني' : 'اعتمد المحل', color: _green, run: _approveSignup, key: Key('approve_${i['id']}'));
+        return (say: w ? 'سجّل بنفسه. توثيقك له يفتح له الطلبات.' : 'سجّل المحل بنفسه. اعتمادك ينشئ له لوحة.', label: w ? 'وثّق الفني' : 'اعتمد المحل', color: _amber, run: _approveSignup, key: Key('approve_${i['id']}'));
       case 'panel':
         return (say: 'لوحته جاهزة ولم يدخلها صاحبها. قرّر: أعد دعوته أو أخفِه بسبب.', label: 'ماذا تفعل معه؟', color: Colors.blueGrey, run: _decide, key: Key('decide_${i['id']}'));
       case 'tasked':
         return (say: 'اكتملت رحلته. وصلته مهام دوره.', label: no ? null : 'تم ✓', color: Colors.blueGrey, run: no ? null : _next, key: Key('next_${i['id']}'));
       case 'linked':
-        return (say: 'ارتبط حسابه. أرسل له مهام دوره.', label: no ? null : 'أرسل المهام', color: _blue, run: no ? null : _next, key: Key('next_${i['id']}'));
+        return (say: 'ارتبط حسابه. أرسل له مهام دوره.', label: no ? null : 'أرسل المهام', color: _amber, run: no ? null : _next, key: Key('next_${i['id']}'));
       case 'new':
         return (say: 'أُضيف ولم تُرسل له الدعوة بعد.', label: no ? null : 'أرسل الدعوة', color: _wa, run: no ? null : _next, key: Key('next_${i['id']}'));
       case 'opened':
@@ -687,10 +691,10 @@ class _PersonActionCardState extends State<PersonActionCard> {
               _num('مستحقاته', '$due ريال', key: Key('sup_n_due_${i['staffId']}')),
             ]),
             if (i['shopNames'] is List && (i['shopNames'] as List).isNotEmpty)
-              Text((i['shopNames'] as List).take(4).join('، ') + (((i['shopsCount'] as num?) ?? 0) > 4 ? ' …' : ''), style: const TextStyle(fontSize: 12.5, color: muted)),
+              Text((i['shopNames'] as List).take(4).join('، ') + (((i['shopsCount'] as num?) ?? 0) > 4 ? ' …' : ''), style: const TextStyle(fontSize: 13, color: muted)),
           ],
           if (i['sup'] is Map) _supRow(),
-          if (((i['waitingCount'] as num?) ?? 0) > 0) Text('محلات تنتظر قبوله: ${i['waitingCount']}', style: const TextStyle(color: _amber, fontWeight: FontWeight.w800)),
+          if (((i['waitingCount'] as num?) ?? 0) > 0) Text('محلات تنتظر قبوله: ${i['waitingCount']}', style: const TextStyle(color: Color(0xFFA14F00), fontWeight: FontWeight.w800)),
           if (i['workerId'] != null) Text([if (i['craftName'] != null) '${i['craftName']}', 'أعماله ${i['jobs'] ?? 0}', if (i['rating'] != null) '★ ${i['rating']}'].join(' · '), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: navy)),
           const SizedBox(height: 10),
           JourneyBar(stage, state: '${i['state']}', key: Key('bar_${i['id']}')),

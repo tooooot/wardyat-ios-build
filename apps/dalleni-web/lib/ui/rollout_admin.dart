@@ -56,7 +56,7 @@ class _RolloutAdminScreenState extends State<RolloutAdminScreen> {
                   const SizedBox(height: 8),
                   _bar(x['overall'] as num, h: 14),
                   const SizedBox(height: 8),
-                  Text('${(x['districts'] as List).length} حياً × ${(x['crafts'] as List).length} حرف = ${x['total']} خانة. الخانة تكتمل حين يكون فيها مشرف وفريق وطلبات منجزة.', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  Text('${(x['districts'] as List).length} حياً × ${(x['crafts'] as List).length} حرف = ${x['total']} خانة. الخانة تكتمل حين يكون فيها مشرف وفريق وطلبات منجزة.', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                 ]))),
                 _h('المراحل'),
                 for (final p in (x['phases'] as List).cast<Map<String, dynamic>>())
@@ -70,7 +70,7 @@ class _RolloutAdminScreenState extends State<RolloutAdminScreen> {
                     const SizedBox(height: 6),
                     _bar(p['pct'] as num, color: p['done'] == true ? const Color(0xFF2E9B57) : null),
                     const SizedBox(height: 4),
-                    Text(p['goal'].toString(), style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text(p['goal'].toString(), style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                   ]))),
                 _h('الحرف'),
                 for (final c in (x['crafts'] as List).cast<Map<String, dynamic>>())
@@ -82,7 +82,7 @@ class _RolloutAdminScreenState extends State<RolloutAdminScreen> {
                     const SizedBox(height: 6),
                     _bar(c['pct'] as num),
                     const SizedBox(height: 4),
-                    Text('تعمل ${c['live']} · فريق جاهز ${c['team']} · مشرف بلا فريق ${c['shop']} · بلا مشرف ${c['none']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text('تعمل ${c['live']} · فريق جاهز ${c['team']} · مشرف بلا فريق ${c['shop']} · بلا مشرف ${c['none']}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                   ]))),
                 _h('الأحياء'),
                 for (final d in (x['districts'] as List).cast<Map<String, dynamic>>())
@@ -91,7 +91,7 @@ class _RolloutAdminScreenState extends State<RolloutAdminScreen> {
                     const SizedBox(height: 6),
                     Wrap(spacing: 6, runSpacing: 4, children: [
                       for (final c in (x['crafts'] as List).cast<Map<String, dynamic>>())
-                        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: _stColor[(d['slots'] as Map)[c['id']]], borderRadius: BorderRadius.circular(12)), child: Text('${c['name']}: ${_stLabel[(d['slots'] as Map)[c['id']]]}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: _stColor[(d['slots'] as Map)[c['id']]], borderRadius: BorderRadius.circular(12)), child: Text('${c['name']}: ${_stLabel[(d['slots'] as Map)[c['id']]]}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
                     ]),
                   ]))),
               ]),

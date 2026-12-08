@@ -56,7 +56,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const sid = (Object.entries(store.data().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);
     const jr = sid ? require('./journey').supervisor(sid) : null;
     const wait9 = sid ? sv.waitingFor(sid) : [];
-    if (wait9.length) cards.push({ key: 'sup_wait', icon: 'storefront', title: 'محل ينتظر قبولك', count: wait9.length, go: 'shops', sev: 'critical', tops: wait9.slice(0, 3).map((p) => p.name) });
+    if (wait9.length) cards.push({ key: 'sup_wait', icon: 'storefront', title: 'محل ينتظر قبولك', count: wait9.length, go: 'shops', sev: 'warn', tops: wait9.slice(0, 3).map((p) => p.name) });
     if (jr && !jr.done && Number(admin.cap) >= 2) cards.push({ key: 'journey', icon: 'flag', title: 'أكمل رحلتك: أضف محلاتك', count: jr.goal - jr.sent, go: 'journey', sev: 'warn', tops: [`${jr.sent} من ${jr.goal} محلات أُرسلت دعوتها`] });
     const stalled = Object.values(network.invites()).filter((x) => x.type === 'shop' && x.by && x.by.type === 'supervisor' && x.by.name === admin.name && !x.doneAt && (x.openedAt || x.sentAt) && Date.now() - (x.openedAt || x.sentAt) > 2 * 86400e3 && !(x.follow && x.follow.next > Date.now()));
     card('inv_stalled', 'hourglass_bottom', 'دعوات لم ترتبط', stalled.length, 'follow', 'warn', stalled.map((x) => x.name));

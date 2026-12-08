@@ -288,12 +288,12 @@ class _RequestScreenState extends State<RequestScreen> {
           title: Text('إيصال ${j['number']}', key: const Key('receipt_title')),
           content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${j['craft']} · ${j['worker']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text(DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt()).toString().substring(0, 16), style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Text(DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt()).toString().substring(0, 16), style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
             const Divider(),
             for (final x in (j['items'] as List).cast<Map<String, dynamic>>()) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [Expanded(child: Text('${x['name']} × ${x['qty']}')), Text('${money((x['price'] as num) * (x['qty'] as num))} ريال')])),
             const Divider(),
             Row(children: [const Expanded(child: Text('الإجمالي', style: TextStyle(fontWeight: FontWeight.w900))), Text('${money(j['total'])} ريال', style: const TextStyle(fontWeight: FontWeight.w900))]),
-            Text('الدفع: ${j['method']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Text('الدفع: ${j['method']}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
           ])),
           actions: [
             TextButton.icon(
@@ -354,7 +354,7 @@ class _RequestScreenState extends State<RequestScreen> {
     final init = decision ? (w == null ? (.3 + .17 * offers.length).clamp(.45, .7).toDouble() : .66) : (tracking ? .38 : .42);
     return Scaffold(
       bottomNavigationBar: GlobalFooter.active ? null : CustomerNavBar(index: 1, onTap: (v) { customerTab.value = v; Navigator.of(context).popUntil((x) => x.isFirst); }),
-      appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [Text('طلب ${craftName(r['craft'])}'), if (Realtime.connected) ...[const SizedBox(width: 8), const Icon(Icons.circle, size: 9, color: Color(0xFF5CB85C)), const SizedBox(width: 3), const Text('مباشر', style: TextStyle(fontSize: 11))]]), centerTitle: true, actions: [if (w == null) IconButton(key: const Key('support_btn'), tooltip: tr('راسلنا'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.chat_bubble_outline)), if (w != null && r['warrantyJob'] != true) IconButton(key: const Key('report_btn'), tooltip: tr('أبلغ عن مشكلة'), onPressed: _report, icon: const Icon(Icons.flag_outlined)), IconButton(tooltip: tr('الرئيسية'), onPressed: _home, icon: const Icon(Icons.home_outlined))]),
+      appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [Text('طلب ${craftName(r['craft'])}'), if (Realtime.connected) ...[const SizedBox(width: 8), const Icon(Icons.circle, size: 9, color: Color(0xFF5CB85C)), const SizedBox(width: 3), const Text('مباشر', style: TextStyle(fontSize: 12))]]), centerTitle: true, actions: [if (w == null) IconButton(key: const Key('support_btn'), tooltip: tr('راسلنا'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.chat_bubble_outline)), if (w != null && r['warrantyJob'] != true) IconButton(key: const Key('report_btn'), tooltip: tr('أبلغ عن مشكلة'), onPressed: _report, icon: const Icon(Icons.flag_outlined)), IconButton(tooltip: tr('الرئيسية'), onPressed: _home, icon: const Icon(Icons.home_outlined))]),
       body: Stack(children: [
         // الخريطة بملء الشاشة دائماً، والكاميرا تُضبط فوق الورقة؛ سحب الورقة للأسفل يكشف مزيداً منها
         Positioned.fill(
@@ -431,7 +431,7 @@ class _RequestScreenState extends State<RequestScreen> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(w['name'], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               Reputation(w),
-              if (w['shopName'] != null) Text('مرشَّح من ${w['shopName']}', style: const TextStyle(fontSize: 12)),
+              if (w['shopName'] != null) Text('مرشَّح من ${w['shopName']}', style: const TextStyle(fontSize: 13)),
             ])),
             const Icon(Icons.chevron_left, color: Colors.black38),
           ]),
@@ -499,7 +499,7 @@ class _RequestScreenState extends State<RequestScreen> {
           shape: o['best'] == true ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: cs.primary, width: 2)) : null,
           child: ListTile(
             leading: Avatar(photo: ow?['photo'], name: ow?['name'] ?? '', size: 46, craft: ow?['craft']),
-            title: Row(children: [Flexible(child: Text(ow?['name'] ?? 'فني', style: const TextStyle(fontWeight: FontWeight.w800))), if (o['best'] == true) Container(margin: const EdgeInsetsDirectional.only(start: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: cs.secondary, borderRadius: BorderRadius.circular(99)), child: Text('الأفضل', style: TextStyle(color: cs.onSecondary, fontSize: 11, fontWeight: FontWeight.w800)))]),
+            title: Row(children: [Flexible(child: Text(ow?['name'] ?? 'فني', style: const TextStyle(fontWeight: FontWeight.w800))), if (o['best'] == true) Container(margin: const EdgeInsetsDirectional.only(start: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: cs.secondary, borderRadius: BorderRadius.circular(99)), child: Text('الأفضل', style: TextStyle(color: cs.onSecondary, fontSize: 12, fontWeight: FontWeight.w800)))]),
             subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [o['free'] == true ? const Text('كشف مجاني · بسيارته', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E))) : Text('${money(o['price'])} ريال', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E))), Text('يصل خلال ${o['etaMin']} دقيقة'), if (ow != null) Reputation(ow)]),
             onTap: ow == null ? null : () => showWorkerSheet(context, ow),
             trailing: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(80, 40)), onPressed: _busy ? null : () => _act('accept', {'offerId': o['id']}), child: const Text('اختيار')),
@@ -557,7 +557,7 @@ class _RequestScreenState extends State<RequestScreen> {
             child: Column(children: [
               Icon(i <= idx ? Icons.check_circle : Icons.radio_button_unchecked, color: i <= idx ? cs.primary : Colors.black26, size: 18),
               const SizedBox(height: 2),
-              Text(_steps[i][1], style: TextStyle(fontSize: 11, fontWeight: i == idx ? FontWeight.w800 : FontWeight.w400)),
+              Text(_steps[i][1], style: TextStyle(fontSize: 12, fontWeight: i == idx ? FontWeight.w800 : FontWeight.w400)),
             ]),
           ),
         ],
@@ -570,7 +570,7 @@ class _RequestScreenState extends State<RequestScreen> {
             key: const Key('arrival_code'),
             dense: true,
             title: Text('رمز الوصول: ${r['arrivalCode']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 2)),
-            subtitle: const Text('للفني الذي قبلته وحده، عند وصوله', style: TextStyle(fontSize: 12)),
+            subtitle: const Text('للفني الذي قبلته وحده، عند وصوله', style: TextStyle(fontSize: 13)),
           ),
         ),
       if (r['bill'] != null && !['quoted', 'working', 'awaiting_payment'].contains(status)) BillView(r['bill']) else if (r['freeInspection'] == true) const Text('كشف مجاني', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E))) else if (r['price'] != null) Text('السعر المتفق عليه: ${money(r['price'])} ريال'),
@@ -617,7 +617,7 @@ class _RequestScreenState extends State<RequestScreen> {
             const Text('أُنجز العمل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             Text('ادفع $total ريال كاشاً للفني', key: const Key('pay_cash'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1E8E3E))),
-            const Text('سيؤكد الفني استلامه ثم تقيّم الخدمة', style: TextStyle(fontSize: 12, color: Colors.black54)),
+            const Text('سيؤكد الفني استلامه ثم تقيّم الخدمة', style: TextStyle(fontSize: 13, color: Color(0xFF454E66))),
           ]),
         ),
         const SizedBox(height: 10),
@@ -676,7 +676,7 @@ class _RequestScreenState extends State<RequestScreen> {
       if (_paidBox(r) != null) _paidBox(r)!,
       const Text('انتهت الخدمة. كيف كانت؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      const Text('لمسة النجمة ترسل تقييمك', style: TextStyle(color: Colors.black54)),
+      const Text('لمسة النجمة ترسل تقييمك', style: TextStyle(color: Color(0xFF454E66))),
       stars('قيّم الفني', _wRate, (v) { _wRate = v; _review(w); }),
       if (!_note)
         Center(child: TextButton(key: const Key('add_note'), onPressed: () => setState(() => _note = true), child: Text(w?['shopName'] != null ? 'أضف ملاحظة أو قيّم المحل أولاً' : 'أضف ملاحظة أولاً')))

@@ -72,7 +72,7 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
             ChoiceChip(key: Key('cust_d_${x['id'] ?? '-'}'), label: Text('${x['name']} (${x['count']})'), selected: filter == (x['id'] ?? '-'), onSelected: (_) { setState(() => filter = (x['id'] ?? '-') as String); load(); }),
         ]),
         const SizedBox(height: 8),
-        if (items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا عملاء في هذه المنطقة بعد', style: TextStyle(color: Colors.black54)))),
+        if (items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا عملاء في هذه المنطقة بعد', style: TextStyle(color: Color(0xFF454E66))))),
         for (final c in items)
           Card(
             key: Key('cust_${c['userId']}'),
@@ -85,12 +85,12 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
                   onTap: session.user?['staff']?['role'] == 'owner' ? () => _control(c) : null,
                   child: Row(children: [
                     Expanded(child: Text((c['name'] as String).isEmpty ? 'عميل' : c['name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                    if (session.user?['staff']?['role'] == 'owner') const Icon(Icons.chevron_left, color: Colors.black45),
+                    if (session.user?['staff']?['role'] == 'owner') const Icon(Icons.chevron_left, color: Color(0xFF454E66)),
                   ]),
                 ),
                 if ('${c['state'] ?? ''}'.isNotEmpty) Text('${c['state']}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(c['lastRequestId'] == null ? 'سجّل ${_day(c['createdAt'])} · لم يطلب بعد' : '${c['district']} · ${craftName(c['craft'])} · ${_st[c['lastStatus']] ?? c['lastStatus']} · ${c['requests']} طلب', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                Text(c['lastRequestId'] == null ? 'سجّل ${_day(c['createdAt'])} · لم يطلب بعد' : '${c['district']} · ${craftName(c['craft'])} · ${_st[c['lastStatus']] ?? c['lastStatus']} · ${c['requests']} طلب', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 6, children: [
                   if (c['phone'] != null) FilledButton.icon(key: Key('cust_call_${c['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openExternal('tel:+${c['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),

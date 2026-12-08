@@ -77,21 +77,21 @@ class _ControlAdminScreenState extends State<ControlAdminScreen> {
                     padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('رصيد الضمان: ${x['fund']['balance']} ريال', key: const Key('fund_balance'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                      Text('تراكم ${x['fund']['in']} · صُرف ${x['fund']['out']}', style: const TextStyle(color: Colors.black54)),
+                      Text('تراكم ${x['fund']['in']} · صُرف ${x['fund']['out']}', style: const TextStyle(color: Color(0xFF454E66))),
                       const SizedBox(height: 4),
-                      Text('الضمان ${x['warrantyDays']} أيام · تُقبل «وصلت» ضمن ${x['arrivalM']} م من العميل', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                      Text('الضمان ${x['warrantyDays']} أيام · تُقبل «وصلت» ضمن ${x['arrivalM']} م من العميل', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                     ]),
                   ),
                 ),
                 const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('بلاغات الضمان', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                if ((x['claims'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا بلاغات', style: TextStyle(color: Colors.black54))),
+                if ((x['claims'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا بلاغات', style: TextStyle(color: Color(0xFF454E66)))),
                 for (final cl in (x['claims'] as List).cast<Map<String, dynamic>>())
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${cl['text']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text(cl['status'] == 'open' ? 'مفتوح' : cl['status'] == 'upheld' ? 'مقبول · تعويض ${cl['paid']} ريال' : 'مرفوض', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                        Text(cl['status'] == 'open' ? 'مفتوح' : cl['status'] == 'upheld' ? 'مقبول · تعويض ${cl['paid']} ريال' : 'مرفوض', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                         if (cl['status'] == 'open')
                           Wrap(spacing: 8, children: [
                             FilledButton(key: Key('claim_up_${cl['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _resolve(cl, true), child: const Text('اقبل')),
@@ -101,7 +101,7 @@ class _ControlAdminScreenState extends State<ControlAdminScreen> {
                     ),
                   ),
                 const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('فنيون عليهم مؤشرات شك', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                if ((x['suspects'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا أحد الآن', style: TextStyle(color: Colors.black54))),
+                if ((x['suspects'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا أحد الآن', style: TextStyle(color: Color(0xFF454E66)))),
                 for (final s in (x['suspects'] as List).cast<Map<String, dynamic>>())
                   Card(
                     child: ListTile(

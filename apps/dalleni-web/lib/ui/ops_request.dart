@@ -141,7 +141,7 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
                   child: Column(children: [
                     Container(height: 7, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: i < stage ? const Color(0xFF2E9E5B) : i == stage ? const Color(0xFFFB8C00) : const Color(0xFFDFE3EE))),
                     const SizedBox(height: 4),
-                    Text(const ['مشرف', 'محل', 'فني متصل', 'وصل'][i], style: TextStyle(fontSize: 11, fontWeight: i == stage ? FontWeight.w900 : FontWeight.w400)),
+                    Text(const ['مشرف', 'محل', 'فني متصل', 'وصل'][i], style: TextStyle(fontSize: 12, fontWeight: i == stage ? FontWeight.w900 : FontWeight.w400)),
                   ]),
                 ),
             ]),
@@ -158,7 +158,7 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
               const SizedBox(width: 10),
               Chip(label: Text(_status[status] ?? status), visualDensity: VisualDensity.compact),
               const Spacer(),
-              Text('منذ $mins د', style: const TextStyle(color: Colors.black54)),
+              Text('منذ $mins د', style: const TextStyle(color: Color(0xFF454E66))),
             ]),
             if (((r['services'] ?? []) as List).isNotEmpty) ...[const SizedBox(height: 8), ServiceChips(r['services'], size: 22)],
             if ((r['desc'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(r['desc'].toString())),
@@ -168,14 +168,14 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
               if (r['customerPhone'] != null) OutlinedButton.icon(onPressed: () => openExternal('tel:+${r['customerPhone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصل بالعميل')),
               OutlinedButton.icon(onPressed: () => openExternal('https://www.google.com/maps/search/?api=1&query=$lat,$lng'), icon: const Icon(Icons.place_outlined, size: 18), label: const Text('موقع العميل')),
             ]),
-            if ((r['events'] as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('آخر حدث: ${(r['events'] as List).last['text']}', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12))),
+            if ((r['events'] as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('آخر حدث: ${(r['events'] as List).last['text']}', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13))),
           ]),
         ),
       ),
       const SizedBox(height: 8),
       Text('المحلات (${shops.length}) — الجولة ${r['round']} من ${r['maxRounds']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
       const SizedBox(height: 6),
-      if (shops.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('لم يُراسَل أي محل بعد. اضغط «توسيع البحث».', style: TextStyle(color: Colors.black54))),
+      if (shops.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('لم يُراسَل أي محل بعد. اضغط «توسيع البحث».', style: TextStyle(color: Color(0xFF454E66)))),
       for (final s in shops) _shop(s, open),
       const SizedBox(height: 10),
       if (open) ...[
@@ -197,7 +197,7 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
           Row(children: [
             Expanded(child: Text('${s['shop']} · ${s['km']} كم', style: const TextStyle(fontWeight: FontWeight.w800))),
             Chip(
-              label: Text(st == 'sent' && s['sent'] != true ? 'لم تُرسل رسالتك' : _ref[st] ?? st, style: const TextStyle(fontSize: 12)),
+              label: Text(st == 'sent' && s['sent'] != true ? 'لم تُرسل رسالتك' : _ref[st] ?? st, style: const TextStyle(fontSize: 13)),
               backgroundColor: st == 'nominated' ? const Color(0xFFD7F0DD) : (st == 'sent' && s['sent'] != true ? const Color(0xFFFFE6C7) : null),
               visualDensity: VisualDensity.compact,
             ),

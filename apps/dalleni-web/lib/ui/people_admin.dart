@@ -99,7 +99,7 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(key: const Key('people_view'), padding: const EdgeInsets.all(12), children: [
-        const Padding(padding: EdgeInsets.fromLTRB(4, 4, 4, 10), child: Text('كل من سجّل في التطبيق. افتح الاسم لتحذف حسابه.', style: TextStyle(color: Colors.black54))),
+        const Padding(padding: EdgeInsets.fromLTRB(4, 4, 4, 10), child: Text('كل من سجّل في التطبيق. افتح الاسم لتحذف حسابه.', style: TextStyle(color: Color(0xFF454E66)))),
         for (final u in l) _card(u),
         if (l.isEmpty) const Padding(padding: EdgeInsets.all(32), child: Center(child: Text('لا مسجلين بعد'))),
       ]),
@@ -125,7 +125,7 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
             _since(u['createdAt']),
             if (u['proofCode'] == 'diff') '⚠ جهاز آخر' else if (u['proofCode'] == 'same') '✔ نفس الجهاز',
           ].where((x) => x.isNotEmpty).join(' · '),
-          style: TextStyle(color: sup != null ? const Color(0xFF1B5E20) : Colors.black54, fontWeight: sup != null ? FontWeight.w700 : null),
+          style: TextStyle(color: sup != null ? const Color(0xFF1B5E20) : Color(0xFF454E66), fontWeight: sup != null ? FontWeight.w700 : null),
         ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,11 +133,11 @@ class _PeopleAdminViewState extends State<PeopleAdminView> {
           if ((u['rawName'] ?? '').toString().isNotEmpty && u['alias'] != null) Text('اسمه المسجَّل في Google: ${u['rawName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
           if (u['via'] != null) Text('جاء بـ${u['via']}', style: const TextStyle(color: Colors.black87)),
           if (u['proof'] != null) Text('${u['proof']}', style: TextStyle(fontWeight: FontWeight.w700, color: u['proofCode'] == 'diff' ? const Color(0xFFC62828) : const Color(0xFF1B5E20))),
-          if (u['alias'] == null && u['via'] == null) const Text('لم يرتبط بدعوة منك. إن كنت تعرفه فسمِّه ليظهر باسمك.', style: TextStyle(color: Colors.black54)),
+          if (u['alias'] == null && u['via'] == null) const Text('لم يرتبط بدعوة منك. إن كنت تعرفه فسمِّه ليظهر باسمك.', style: TextStyle(color: Color(0xFF454E66))),
           const SizedBox(height: 6),
           OutlinedButton.icon(key: Key('alias_${u['id']}'), onPressed: () => _alias(u), icon: const Icon(Icons.edit_outlined), label: Text(u['aliasOnly'] != null ? 'غيّر اسمه عندي' : 'سمِّه عندي (مثل: ماهر ولدي)')),
-          if ((u['email'] ?? '').toString().isNotEmpty) Text('${u['email']}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.black54)),
-          if ((u['phone'] ?? '').toString().isNotEmpty) Text('${u['phone']}', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.black54)),
+          if ((u['email'] ?? '').toString().isNotEmpty) Text('${u['email']}', textDirection: TextDirection.ltr, style: const TextStyle(color: Color(0xFF454E66))),
+          if ((u['phone'] ?? '').toString().isNotEmpty) Text('${u['phone']}', textDirection: TextDirection.ltr, style: const TextStyle(color: Color(0xFF454E66))),
           const SizedBox(height: 10),
           if (sup != null && sup['panel'] != null) ...[
             SizedBox(height: 48, child: FilledButton.icon(onPressed: () => openShopPanel(context, sup['panel'], name), icon: const Icon(Icons.storefront_outlined), label: const Text('افتح لوحته'))),

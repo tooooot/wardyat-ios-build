@@ -40,7 +40,7 @@ class _TreeState extends State<TreeScreen> {
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${n['name']}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: root ? 18 : 15)),
-                Text([_roleAr['${n['role']}'], if (n['sub'] != null) '${n['sub']}', if (n['est'] != null) 'مؤسسة ${n['est']}'].join(' · '), style: const TextStyle(color: muted, fontSize: 12.5)),
+                Text([_roleAr['${n['role']}'], if (n['sub'] != null) '${n['sub']}', if (n['est'] != null) 'مؤسسة ${n['est']}'].join(' · '), style: const TextStyle(color: muted, fontSize: 13)),
               ])),
               if (!root) const Icon(Icons.chevron_left, color: muted),
             ])),

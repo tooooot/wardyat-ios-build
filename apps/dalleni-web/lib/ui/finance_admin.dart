@@ -116,13 +116,13 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
               child: ListView(padding: const EdgeInsets.all(12), children: [
                 // ما ينتظر إجراءك أولاً، والأرقام بعده
                 const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('حوالات بانتظار تأكيدك', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                if ((x['pendingPayments'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا حوالات معلّقة', style: TextStyle(color: Colors.black54))),
+                if ((x['pendingPayments'] as List).isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا حوالات معلّقة', style: TextStyle(color: Color(0xFF454E66)))),
                 for (final p in (x['pendingPayments'] as List).cast<Map<String, dynamic>>())
                   Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${p['worker']} · ${p['amount']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    if (p['uploadedBy'] != null) Text('رفعه: ${p['uploadedBy']}', style: const TextStyle(color: Colors.black54)),
+                    if (p['uploadedBy'] != null) Text('رفعه: ${p['uploadedBy']}', style: const TextStyle(color: Color(0xFF454E66))),
                     if (p['duplicate'] == true) const Text('تنبيه: هذه الصورة رُفعت من قبل', style: TextStyle(color: Color(0xFFB23C00), fontWeight: FontWeight.w800)),
-                    if (p['ref'] != null && '${p['ref']}'.isNotEmpty) Text('المرجع: ${p['ref']}', style: const TextStyle(color: Colors.black54)),
+                    if (p['ref'] != null && '${p['ref']}'.isNotEmpty) Text('المرجع: ${p['ref']}', style: const TextStyle(color: Color(0xFF454E66))),
                     if (p['receipt'] != null) TextButton.icon(key: Key('receipt_${p['id']}'), onPressed: () => _showReceipt('${p['id']}'), icon: const Icon(Icons.image_outlined), label: const Text('صورة الإيصال')),
                     Wrap(spacing: 8, children: [
                       FilledButton(key: Key('pay_ok_${p['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _act(p['id'].toString(), 'confirm'), child: const Text('أكّد الاستلام')),
@@ -140,22 +140,22 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                 if (session.isOwner) PayToAdmin(payTo: x['payTo'] as Map?, onSaved: load),
                 const SupervisorShares(),
                 Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('من عليه عمولة (${comm.length}) — الإجمالي $commTotal ريال', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                if (comm.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا عمولات مستحقة', style: TextStyle(color: Colors.black54))),
+                if (comm.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا عمولات مستحقة', style: TextStyle(color: Color(0xFF454E66)))),
                 for (final c in comm)
                   Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${c['name']} · ${c['due']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('${c['count']} طلب', style: const TextStyle(color: Colors.black54)),
+                    Text('${c['count']} طلب', style: const TextStyle(color: Color(0xFF454E66))),
                     Wrap(spacing: 8, children: [
                       if (c['phone'] != null) OutlinedButton(onPressed: () => sendAndAsk(context, 'https://wa.me/${c['phone']}?text=${Uri.encodeComponent('السلام عليكم، عليكم عمولة معلم ${c['due']} ريال عن ${c['count']} طلب. ادفعوها لنا، ثم من التطبيق: الأرباح ← سدّدت وارفعوا الإيصال. شكراً لكم')}'), child: const Text('تذكير يدوي')),
                       FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _post('/api/admin/commissions/${c['workerId']}/settle', 'تسوية ${c['due']} ريال على «${c['name']}» كمستلمة؟ لا تسوِّ إلا ما وصلك فعلاً.'), child: const Text('سوِّ ما وصل')),
                     ]),
                   ]))),
                 Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('تعويضات للعملاء يتحملها المشرفون (${comp.length})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                if (comp.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا تعويضات معلّقة', style: TextStyle(color: Colors.black54))),
+                if (comp.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا تعويضات معلّقة', style: TextStyle(color: Color(0xFF454E66)))),
                 for (final c in comp)
                   Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${c['customer'] ?? '—'} · ${c['amount']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('المشرف: ${c['partner']} — اصرف المبلغ للعميل بنفسك ثم اضغط «صُرف». خُصم من حصة المشرف تلقائياً.', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text('المشرف: ${c['partner']} — اصرف المبلغ للعميل بنفسك ثم اضغط «صُرف». خُصم من حصة المشرف تلقائياً.', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                     FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 40)), onPressed: busy ? null : () => _post('/api/admin/compensations/${c['ticketId']}/paid', 'هل صرفت المبلغ للعميل فعلاً؟'), child: const Text('صُرف للعميل')),
                   ]))),
               ]),

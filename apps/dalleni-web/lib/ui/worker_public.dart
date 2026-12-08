@@ -119,9 +119,9 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       if (rc > 0) ...[
         const SizedBox(height: 14),
         for (var i = 0; i < 5; i++) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [
-          SizedBox(width: 30, child: Text('${5 - i} ★', style: const TextStyle(fontSize: 12))),
+          SizedBox(width: 30, child: Text('${5 - i} ★', style: const TextStyle(fontSize: 13))),
           Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: dist[i] / maxD, minHeight: 8, backgroundColor: Colors.black12, color: const Color(0xFFF9A825)))),
-          SizedBox(width: 28, child: Text('${dist[i]}', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12))),
+          SizedBox(width: 28, child: Text('${dist[i]}', textAlign: TextAlign.end, style: const TextStyle(fontSize: 13))),
         ])),
       ],
       const SizedBox(height: 18),
@@ -145,13 +145,13 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
         key: Key('review_${r['id']}'),
         margin: const EdgeInsets.symmetric(vertical: 5),
         child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Text((r['customer'] ?? 'عميل').toString(), style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(width: 8), _stars(r['rating'] as num), const Spacer(), Text(_date(r['at'] as num), style: const TextStyle(fontSize: 12, color: Colors.black54))]),
-          if (((r['services'] ?? []) as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text('${r['craft']} · ${(r['services'] as List).join('، ')}', style: const TextStyle(fontSize: 12, color: Colors.black54))),
+          Row(children: [Text((r['customer'] ?? 'عميل').toString(), style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(width: 8), _stars(r['rating'] as num), const Spacer(), Text(_date(r['at'] as num), style: const TextStyle(fontSize: 13, color: Color(0xFF454E66)))]),
+          if (((r['services'] ?? []) as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text('${r['craft']} · ${(r['services'] as List).join('، ')}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66)))),
           if ((r['comment'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(r['comment'].toString(), style: const TextStyle(height: 1.5))),
           if (r['reply'] != null) Container(
             margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(color: cs.primaryContainer.withValues(alpha: .5), borderRadius: BorderRadius.circular(10)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('ردّ الفني', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)), Text(r['reply']['text'].toString(), style: const TextStyle(height: 1.5))]),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('ردّ الفني', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)), Text(r['reply']['text'].toString(), style: const TextStyle(height: 1.5))]),
           ),
           if (widget.own) Align(alignment: AlignmentDirectional.centerEnd, child: OutlinedButton(key: Key('reply_btn_${r['id']}'), onPressed: () => _reply(r), child: Text(r['reply'] == null ? 'رد على العميل' : 'تعديل ردّي'))),
         ])),
@@ -159,5 +159,5 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     ];
   }
 
-  Widget _stat(String big, String small) => Expanded(child: Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Column(children: [Text(big, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)), Text(small, style: const TextStyle(fontSize: 12, color: Colors.black54))]))));
+  Widget _stat(String big, String small) => Expanded(child: Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Column(children: [Text(big, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)), Text(small, style: const TextStyle(fontSize: 13, color: Color(0xFF454E66)))]))));
 }

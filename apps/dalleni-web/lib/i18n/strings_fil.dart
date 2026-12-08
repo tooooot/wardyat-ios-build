@@ -774,4 +774,8 @@ const Map<String, String> kFil = {
   'نحدد موقعك…': 'Hinahanap ang lokasyon mo…',
   'لم ننتهِ بعد، قد يتأخر أول مرة. لا تنتظر: المس الخريطة على موقع محلك مباشرة.': 'Hindi pa tapos, maaaring mabagal sa unang beses. Huwag maghintay: i-tap ang mapa sa lokasyon ng shop mo.',
   'محلي': 'Ang tindahan ko',
+  'الخطوة التالية': 'Susunod na hakbang',
+  'يعمل ✓': 'Gumagana ✓',
+  'الأحياء والتوسع': 'Mga distrito at paglawak',
+  'التغطية وفتح الأحياء والرسائل': 'Saklaw, bagong distrito at mensahe',
 };

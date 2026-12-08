@@ -649,7 +649,7 @@ class _SnapSheetState extends State<_SnapSheet> {
               child: _busy != null ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)) : Text(_sel == null ? 'اختر المهنة ثم أرسل' : 'أرسل لفنيي ${craftName(_sel!)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
             ),
           ],
-          if (_stage != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_stage!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54))),
+          if (_stage != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_stage!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF454E66)))),
           if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: TextStyle(color: cs.error, fontSize: 13))),
         ]),
       ),

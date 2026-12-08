@@ -63,7 +63,7 @@ class _VehiclesAdminScreenState extends State<VehiclesAdminScreen> {
       body: l == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(12), children: [
-              if (l.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا سيارات مسجّلة بعد', style: TextStyle(color: Colors.black54)))),
+              if (l.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا سيارات مسجّلة بعد', style: TextStyle(color: Color(0xFF454E66))))),
               for (final x in l)
                 Card(
                   key: Key('veh_${x['workerId']}'),
@@ -72,7 +72,7 @@ class _VehiclesAdminScreenState extends State<VehiclesAdminScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${x['name']} · ${craftLabel(x['craft'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
                       Text('${x['type']} · ${x['color'] ?? ''} · لوحة ${x['plate'] ?? '—'}', style: const TextStyle(fontSize: 13)),
-                      Text(x['status'] == 'pending' ? 'بانتظار الاعتماد' : x['status'] == 'verified' ? 'معتمدة' : 'مرفوضة ${x['note'] ?? ''}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: x['status'] == 'verified' ? const Color(0xFF1E8E3E) : x['status'] == 'pending' ? const Color(0xFFB26A00) : const Color(0xFFC5392B))),
+                      Text(x['status'] == 'pending' ? 'بانتظار الاعتماد' : x['status'] == 'verified' ? 'معتمدة' : 'مرفوضة ${x['note'] ?? ''}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: x['status'] == 'verified' ? const Color(0xFF1E8E3E) : x['status'] == 'pending' ? const Color(0xFFB26A00) : const Color(0xFFC5392B))),
                       const SizedBox(height: 8),
                       ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network('${Api.base}/api/admin/vehicles/${x['workerId']}/image', headers: Api.authHeaders, height: 200, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 60, child: Center(child: Text('تعذّر عرض الصورة'))))),
                       const SizedBox(height: 8),

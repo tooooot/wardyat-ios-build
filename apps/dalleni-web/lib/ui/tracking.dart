@@ -125,7 +125,7 @@ class EtaChip extends StatelessWidget {
           Icon(Icons.timer_outlined, size: 18, color: cs.primary),
           const SizedBox(width: 6),
           Text(min != null ? '$label $min دقيقة' : label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          if (km != null) Text('  ·  ${km!.toStringAsFixed(1)} كم', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+          if (km != null) Text('  ·  ${km!.toStringAsFixed(1)} كم', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
         ]),
       ),
     );

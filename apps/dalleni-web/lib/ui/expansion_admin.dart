@@ -87,7 +87,7 @@ class _ExpansionAdminScreenState extends State<ExpansionAdminScreen> {
         decoration: BoxDecoration(color: const Color(0xFFF6F6F6), borderRadius: BorderRadius.circular(10)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(x['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text('${x['km']} كم · ${x['why']}', style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.4)),
+          Text('${x['km']} كم · ${x['why']}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66), height: 1.4)),
           Row(children: [
             if (x['mapUrl'] != null) TextButton.icon(onPressed: () => safeOpen(context, x['mapUrl'].toString()), icon: const Icon(Icons.place_outlined, size: 16), label: const Text('الموقع')),
             if (x['hasMobile'] == true) TextButton.icon(key: Key('restore_${x['shopId']}'), onPressed: busy ? null : () => _restore(x), icon: const Icon(Icons.undo, size: 16), label: const Text('أعده للترشيح')),
@@ -159,13 +159,13 @@ class _ExpansionAdminScreenState extends State<ExpansionAdminScreen> {
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
-            Text(c['stub'] == true ? 'مرشح من قبل' : '${c['km']} كم${(c['rating'] as num) > 0 ? ' · ★ ${(c['rating'] as num).toStringAsFixed(1)} (${c['ratingCount']})' : ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Text(c['stub'] == true ? 'مرشح من قبل' : '${c['km']} كم${(c['rating'] as num) > 0 ? ' · ★ ${(c['rating'] as num).toStringAsFixed(1)} (${c['ratingCount']})' : ''}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
           ])),
           if (rank == 0) const Chip(label: Text('الأنسب'), visualDensity: VisualDensity.compact),
         ]),
         if (c['mapUrl'] != null) Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(key: Key('map_${c['shopId']}'), style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)), onPressed: () => launchUrl(Uri.parse(c['mapUrl'].toString()), mode: LaunchMode.externalApplication), icon: const Icon(Icons.place_outlined, size: 18), label: const Text('تحقق من الموقع على الخريطة'))),
-        if (reasons.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(reasons, style: const TextStyle(fontSize: 12, height: 1.5))),
-        if (contacted) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_ago(c['contactedAt'] as num?), key: Key('contacted_${c['shopId']}'), style: const TextStyle(fontSize: 12, color: Color(0xFFB23C00), fontWeight: FontWeight.w700))),
+        if (reasons.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(reasons, style: const TextStyle(fontSize: 13, height: 1.5))),
+        if (contacted) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_ago(c['contactedAt'] as num?), key: Key('contacted_${c['shopId']}'), style: const TextStyle(fontSize: 13, color: Color(0xFFB23C00), fontWeight: FontWeight.w700))),
         const SizedBox(height: 8),
         if (c['stub'] == true)
           SizedBox(width: double.infinity, child: FilledButton.icon(key: Key('refresh_${c['shopId']}'), onPressed: busy ? null : () => _refresh(c), icon: const Icon(Icons.cloud_download_outlined, size: 18), label: const Text('اجلب بياناته لمراسلته')))
@@ -197,9 +197,9 @@ class _ExpansionAdminScreenState extends State<ExpansionAdminScreen> {
           : RefreshIndicator(
               onRefresh: load,
               child: ListView(padding: const EdgeInsets.all(14), children: [
-                Text('${x['total']} طلب ينتظر مشرفاً. تنتهي مهلة كل طلب بعد ${x['hours']} ساعة ونعتذر للعميل.', key: const Key('exp_total'), style: const TextStyle(color: Colors.black54, height: 1.5)),
+                Text('${x['total']} طلب ينتظر مشرفاً. تنتهي مهلة كل طلب بعد ${x['hours']} ساعة ونعتذر للعميل.', key: const Key('exp_total'), style: const TextStyle(color: Color(0xFF454E66), height: 1.5)),
                 Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(key: const Key('exp_known'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen())), icon: const Icon(Icons.contacts_outlined), label: const Text('شخص أعرفه (من جهاتي)'))),
-                if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا طلبات توسع الآن', key: Key('exp_empty'), style: TextStyle(color: Colors.black54)))),
+                if (items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا طلبات توسع الآن', key: Key('exp_empty'), style: TextStyle(color: Color(0xFF454E66))))),
                 for (final g in items)
                   Card(
                     key: Key('group_${g['key']}'),
@@ -211,7 +211,7 @@ class _ExpansionAdminScreenState extends State<ExpansionAdminScreen> {
                           Expanded(child: Text('${g['craftName']} — ${g['area'] ?? 'منطقة جديدة'}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
                           Chip(label: Text('${g['count']} ${g['count'] == 1 ? 'طلب' : 'طلبات'}'), visualDensity: VisualDensity.compact, backgroundColor: const Color(0xFFFFD13C)),
                         ]),
-                        if ((g['candidates'] as List).isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('لا محلات مناسبة بجوال قرب هذا الموقع بعد. نكتشف المحلات عند وصول طلب جديد من المنطقة.', style: TextStyle(color: Colors.black54, height: 1.5))),
+                        if ((g['candidates'] as List).isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('لا محلات مناسبة بجوال قرب هذا الموقع بعد. نكتشف المحلات عند وصول طلب جديد من المنطقة.', style: TextStyle(color: Color(0xFF454E66), height: 1.5))),
                         for (var i = 0; i < (g['candidates'] as List).length; i++) _cand(g, (g['candidates'] as List)[i] as Map<String, dynamic>, i),
                         if (((g['excluded'] as List?) ?? const []).isNotEmpty)
                           Theme(
@@ -276,7 +276,7 @@ class _IndividualsBodyState extends State<IndividualsBody> {
     return Builder(builder: (context) => all == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(14), children: [
-              const Text('صنّفهم الذكاء الاصطناعي أفراداً لا مؤسسات. الأنسب للتجنيد فنياً أولاً.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+              const Text('صنّفهم الذكاء الاصطناعي أفراداً لا مؤسسات. الأنسب للتجنيد فنياً أولاً.', style: TextStyle(fontSize: 13, color: Color(0xFF454E66))),
               const SizedBox(height: 8),
               Wrap(spacing: 6, children: [
                 ChoiceChip(label: const Text('الكل'), selected: craft.isEmpty, onSelected: (_) => setState(() => craft = '')),
@@ -290,7 +290,7 @@ class _IndividualsBodyState extends State<IndividualsBody> {
                     padding: const EdgeInsets.all(10),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(i['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
-                      Text('${i['craftName']} · ${i['city'] ?? ''} · ${i['why'] ?? ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                      Text('${i['craftName']} · ${i['city'] ?? ''} · ${i['why'] ?? ''}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                       Row(children: [
                         if (i['mapUrl'] != null) TextButton.icon(onPressed: () => safeOpen(context, i['mapUrl'].toString()), icon: const Icon(Icons.place_outlined, size: 16), label: const Text('الموقع')),
                         TextButton.icon(

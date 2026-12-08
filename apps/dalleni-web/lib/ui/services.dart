@@ -61,9 +61,9 @@ class ServiceTile extends StatelessWidget {
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           SvcIcon(s['icon']),
-          Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           Text(money(price ?? s['price'] as num), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _green)),
-          const Text('ريال', style: TextStyle(fontSize: 9, color: Colors.black54)),
+          const Text('ريال', style: TextStyle(fontSize: 12, color: Color(0xFF454E66))),
           if (trailing != null) trailing!,
         ]),
       ),
@@ -164,7 +164,7 @@ class _CashierPanelState extends State<CashierPanel> {
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               const Text('🚗', style: TextStyle(fontSize: 26)),
               const SizedBox(width: 10),
-              Text(_car ? '✓  لدي سيارة: أقدّم الكشف المجاني' : 'لدي سيارة: أقدّم الكشف المجاني', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _car ? Colors.white : Colors.black54)),
+              Text(_car ? '✓  لدي سيارة: أقدّم الكشف المجاني' : 'لدي سيارة: أقدّم الكشف المجاني', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _car ? Colors.white : Color(0xFF454E66))),
             ]),
           ),
         ),
@@ -189,7 +189,7 @@ class _CashierPanelState extends State<CashierPanel> {
                           widget.save({'disabled': _off.toList()});
                         },
                         trailing: off
-                            ? const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text('موقوفة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)))
+                            ? const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text('موقوفة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)))
                             : Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                                 InkResponse(onTap: () => _step(s, -1), child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.remove_circle, size: 24, color: Colors.redAccent))),
                                 InkResponse(onTap: () => _step(s, 1), child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.add_circle, size: 24, color: _green))),
@@ -259,7 +259,7 @@ class _OfferSheetState extends State<_OfferSheet> {
             child: const Column(mainAxisSize: MainAxisSize.min, children: [
               Text('أعرض كشفاً مجانياً', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white)),
               SizedBox(height: 4),
-              Text('تظهر للعميل أولاً. تعاين بلا مقابل، وأجرة الإصلاح بعد موافقته.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.white)),
+              Text('تظهر للعميل أولاً. تعاين بلا مقابل، وأجرة الإصلاح بعد موافقته.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Colors.white)),
             ]),
           )
         else
@@ -335,14 +335,14 @@ class _BillSheetState extends State<_BillSheet> {
             final total = items.fold<num>(0, (a, s) => a + _price(s) * (_q[s['id']] ?? 0));
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Center(child: Text('فاتورة الإنهاء', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
-              const Center(child: Text('اضغط الخدمة لكل مرة أنجزتها', style: TextStyle(fontSize: 12, color: Colors.black54))),
+              const Center(child: Text('اضغط الخدمة لكل مرة أنجزتها', style: TextStyle(fontSize: 13, color: Color(0xFF454E66)))),
               const SizedBox(height: 10),
               ServiceGrid(
                 items: items,
                 tile: (s) {
                   final n = _q[s['id']] ?? 0;
                   return Stack(clipBehavior: Clip.none, children: [
-                    ServiceTile(s: s, price: _price(s), on: n > 0, trailing: s['own'] == true ? const Text('خاصة', style: TextStyle(fontSize: 9, color: Colors.black54)) : null, onTap: () => setState(() => _q[s['id'] as String] = n >= 9 ? 9 : n + 1)),
+                    ServiceTile(s: s, price: _price(s), on: n > 0, trailing: s['own'] == true ? const Text('خاصة', style: TextStyle(fontSize: 12, color: Color(0xFF454E66))) : null, onTap: () => setState(() => _q[s['id'] as String] = n >= 9 ? 9 : n + 1)),
                     if (n > 0)
                       Positioned(
                         top: -6,
@@ -388,7 +388,7 @@ class BillView extends StatelessWidget {
             for (final i in (bill['items'] as List))
               Column(mainAxisSize: MainAxisSize.min, children: [
                 Row(mainAxisSize: MainAxisSize.min, children: [SvcIcon(i['icon']), if (i['qty'] > 1) Text(' ×${i['qty']}', style: const TextStyle(fontSize: 18))]),
-                Text('${i['name'] ?? ''}', style: const TextStyle(fontSize: 12)),
+                Text('${i['name'] ?? ''}', style: const TextStyle(fontSize: 13)),
                 Text('${money((i['price'] as num) * (i['qty'] as num))} ريال', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _green)),
               ]),
           ]),

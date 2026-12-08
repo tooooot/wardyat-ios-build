@@ -774,4 +774,8 @@ const Map<String, String> kEn = {
   'نحدد موقعك…': 'Locating you…',
   'لم ننتهِ بعد، قد يتأخر أول مرة. لا تنتظر: المس الخريطة على موقع محلك مباشرة.': 'Still working, the first time can be slow. Don\'t wait: tap the map on your shop\'s location.',
   'محلي': 'My shop',
+  'الخطوة التالية': 'Next step',
+  'يعمل ✓': 'Working ✓',
+  'الأحياء والتوسع': 'Districts and expansion',
+  'التغطية وفتح الأحياء والرسائل': 'Coverage, new districts and messages',
 };

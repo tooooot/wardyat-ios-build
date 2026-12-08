@@ -205,10 +205,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 ],
                 const SizedBox(height: 12),
                 Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  const Text('بالمتابعة توافق على ', style: TextStyle(fontSize: 12, color: Colors.black54)),
-                  GestureDetector(key: const Key('login_terms'), onTap: () => launchUrl(Uri.parse('${Api.base}/terms'), mode: LaunchMode.externalApplication), child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('شروط الاستخدام', style: TextStyle(fontSize: 12, color: cs.primary, decoration: TextDecoration.underline)))),
-                  const Text(' و', style: TextStyle(fontSize: 12, color: Colors.black54)),
-                  GestureDetector(key: const Key('login_privacy'), onTap: () => launchUrl(Uri.parse('${Api.base}/privacy'), mode: LaunchMode.externalApplication), child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('سياسة الخصوصية', style: TextStyle(fontSize: 12, color: cs.primary, decoration: TextDecoration.underline)))),
+                  const Text('بالمتابعة توافق على ', style: TextStyle(fontSize: 13, color: Color(0xFF454E66))),
+                  GestureDetector(key: const Key('login_terms'), onTap: () => launchUrl(Uri.parse('${Api.base}/terms'), mode: LaunchMode.externalApplication), child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('شروط الاستخدام', style: TextStyle(fontSize: 13, color: cs.primary, decoration: TextDecoration.underline)))),
+                  const Text(' و', style: TextStyle(fontSize: 13, color: Color(0xFF454E66))),
+                  GestureDetector(key: const Key('login_privacy'), onTap: () => launchUrl(Uri.parse('${Api.base}/privacy'), mode: LaunchMode.externalApplication), child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('سياسة الخصوصية', style: TextStyle(fontSize: 13, color: cs.primary, decoration: TextDecoration.underline)))),
                 ]),
                 if (_providers.isEmpty && !_devMode) Padding(padding: const EdgeInsets.only(top: 12), child: Text('جارٍ تجهيز تسجيل الدخول…', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant))),
                 if (_err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_err!, style: TextStyle(color: cs.error))),
@@ -223,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   onSelectionChanged: (s) => setState(() => _role = s.first),
                 ),
                 const SizedBox(height: 12),
-                Text(_review ? 'دخول الحساب التجريبي (للمراجعة)' : 'دخول التجربة (للمطوّر)', style: TextStyle(color: Colors.black45, fontSize: 12)),
+                Text(_review ? 'دخول الحساب التجريبي (للمراجعة)' : 'دخول التجربة (للمطوّر)', style: TextStyle(color: Color(0xFF454E66), fontSize: 13)),
                 TextField(
                   controller: _phone,
                   enabled: !_sent,

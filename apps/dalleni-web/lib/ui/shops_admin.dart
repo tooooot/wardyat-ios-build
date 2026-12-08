@@ -116,7 +116,7 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
                 child: RefreshIndicator(
                   onRefresh: load,
                   child: ListView(padding: const EdgeInsets.all(12), children: [
-                    if (list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا محلات مطابقة', style: TextStyle(color: Colors.black54)))),
+                    if (list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا محلات مطابقة', style: TextStyle(color: Color(0xFF454E66))))),
                     for (final s in list) _tile(s),
                   ]),
                 ),
@@ -134,9 +134,9 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text(s['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-            if (p != null) Chip(label: Text('معتمد · ${p['workers'] ?? 0} عامل', style: const TextStyle(fontSize: 12)), backgroundColor: const Color(0xFFD7F0DD), visualDensity: VisualDensity.compact),
+            if (p != null) Chip(label: Text('معتمد · ${p['workers'] ?? 0} عامل', style: const TextStyle(fontSize: 13)), backgroundColor: const Color(0xFFD7F0DD), visualDensity: VisualDensity.compact),
           ]),
-          Text('${craftName(s['craft'])}${(s['invite'] as Map?)?['district'] != null ? ' · حي ${(s['invite'] as Map)['district']}' : ''} · راسلناه ${s['sent']} مرة · ردّ ${s['responses']}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          Text('${craftName(s['craft'])}${(s['invite'] as Map?)?['district'] != null ? ' · حي ${(s['invite'] as Map)['district']}' : ''} · راسلناه ${s['sent']} مرة · ردّ ${s['responses']}', style: const TextStyle(color: Color(0xFF454E66), fontSize: 13)),
           const SizedBox(height: 8),
           if (p != null && p['panel'] != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: OutlinedButton(key: Key('shop_panel_${s['id']}'), onPressed: () => openShopPanel(context, p['panel'], '${s['name']}'), child: const Text('لوحته'))),
           if (p != null)
@@ -148,7 +148,7 @@ class _ShopsAdminScreenState extends State<ShopsAdminScreen> {
               label: const Text('أرسل لوحته على واتساب'),
             )
           else if (noPhone)
-            const Text('لا جوال لهذا المحل: لا يمكن اعتماده', style: TextStyle(color: Colors.black45))
+            const Text('لا جوال لهذا المحل: لا يمكن اعتماده', style: TextStyle(color: Color(0xFF454E66)))
           else
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (s['invite'] != null)
