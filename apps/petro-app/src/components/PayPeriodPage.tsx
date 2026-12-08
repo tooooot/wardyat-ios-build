@@ -660,8 +660,9 @@ export function PayPeriodPage({ logs, config, group, settings: rawSettings, onUp
                 <div className="text-sm font-semibold">بدلاتي (فعّل ما تستلمه)</div>
                 <Toggle label="بدل الشيفت" checked={rawSettings.allowShift} onChange={(v) => onUpdateSettings({ allowShift: v })} testid="allow-shift" />
                 <Toggle label="بدل المواصلات (أطفئه إن عندك سيارة من الشركة)" checked={rawSettings.allowTransport} onChange={(v) => onUpdateSettings({ allowTransport: v })} testid="allow-transport" />
-                <Toggle label="بدل السكن" checked={rawSettings.allowHousing && !rawSettings.livesInHousing} disabled={rawSettings.livesInHousing}
-                  note={rawSettings.livesInHousing ? 'مقفل: أنت ساكن في سكن الشركة' : undefined} onChange={(v) => onUpdateSettings({ allowHousing: v })} testid="allow-housing" />
+                {!rawSettings.livesInHousing && (
+                  <Toggle label="بدل السكن" checked={rawSettings.allowHousing} onChange={(v) => onUpdateSettings({ allowHousing: v })} testid="allow-housing" />
+                )}
                 <Toggle label="بدل الخطر (للأمن)" checked={rawSettings.security} onChange={(v) => onUpdateSettings({ security: v })} testid="allow-hazard" />
               </div>
               <div data-testid="deduct-choices" className="rounded-lg border border-border/60 p-3 space-y-2">
