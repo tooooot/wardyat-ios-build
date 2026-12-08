@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../realtime.dart';
 import 'case_screen.dart';
+import 'worker_complaints.dart';
 import 'closing_report.dart';
 import 'chat.dart';
 import 'notices.dart';
@@ -1157,7 +1158,8 @@ class _DashboardState extends State<_Dashboard> {
                   ]),
                 )),
 ];
-          final tabs = <Widget>[              const SizedBox(height: 8),
+          final tabs = <Widget>[const WorkerComplaints(),
+              const SizedBox(height: 8),
               Row(children: [
                 for (final t in [(0, 'الجديد', _open.length), (1, 'مهامي', _assigned.where((x) => x['status'] != 'done').length)])
                   Expanded(

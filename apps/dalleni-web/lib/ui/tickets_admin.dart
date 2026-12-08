@@ -87,13 +87,17 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
     num amount = 0;
     if (outcome == 'upheld') {
       final cap = (data!['cap'] ?? 200) as num; final bal = ((data!['fund'] ?? {})['balance'] ?? 0) as num;
-      final ctl = TextEditingController(text: '0');
+      // اقتراح المشرف يملأ الخانة، ولا يتجاوز ما يمكن صرفه فعلاً (الرصيد والسقف)
+      final asked = ((t['proposal'] as Map?)?['amount'] ?? 0) as num;
+      final most = [asked, bal, cap].reduce((a, b) => a < b ? a : b);
+      final ctl = TextEditingController(text: '${most < 0 ? 0 : most}');
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('تثبيت البلاغ'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('رصيد الصندوق $bal ريال، والسقف $cap ريال للبلاغ. اكتب 0 إن كان التعويض إصلاحاً فقط.', style: const TextStyle(fontSize: 13, height: 1.5)),
+            if (asked > 0) Text('اقترح المشرف $asked ريال${asked > most ? '، ولا يمكن صرف أكثر من $most الآن' : ''}', key: const Key('ticket_asked'), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFA14F00), height: 1.6)),
             const SizedBox(height: 8),
             TextField(key: const Key('ticket_amount'), controller: ctl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('مبلغ التعويض (ريال)'))),
           ]),
