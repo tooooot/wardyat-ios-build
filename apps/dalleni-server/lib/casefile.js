@@ -78,7 +78,7 @@ function items(c) {
   c.chain.forEach((r, i) => {
     const w = workerOf(r); const p = partnerOf(w);
     if (w) push({ id: 'v' + r.id, type: 'sys', text: `الزيارة ${i + 1} · ${w.name}${p ? ' · ' + p.name : ''}`, at: r.assignedAt || r.createdAt });
-    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت') push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', text: e.text, at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
+    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', text: e.text, at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
     for (const m of r.chat || []) push({ id: m.id, type: 'msg', from: m.from, workerId: m.from === 'worker' ? (m.workerId || r.assignedWorkerId) : undefined, by: m.by, text: m.text, at: m.at, photo: m.photo, voice: m.voice, sec: m.sec });
     if (r.report) push({ id: 'rp' + r.id, type: 'report', from: 'worker', workerId: r.report.workerId, at: r.report.at, fault: r.report.fault, text: r.report.text, voice: r.report.voice, sec: r.report.sec, photo: r.report.photo, result: r.report.result, resultName: RESULT[r.report.result] });
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
@@ -154,6 +154,7 @@ function toneOf(chain, t) {
   if (t && tickets.OPEN.includes(t.status)) return t.status === 'open_supervisor' ? 'complaint' : 'escalated';
   const rated = [...chain].reverse().find((r) => r.review);
   if (rated) return rated.review.workerRating >= 4 ? 'good' : 'low';
+  if (t) return 'settled';
   if (chain.some((r) => r.confirm && !r.confirm.solved)) return 'low';
   return chain.every((r) => ['done', 'cancelled'].includes(r.status)) ? 'closed' : 'live';
 }

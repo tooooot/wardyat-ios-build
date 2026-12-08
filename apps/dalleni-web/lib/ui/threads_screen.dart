@@ -10,6 +10,7 @@ const _tones = {
   'complaint': ('شكوى', Color(0xFFC8321E), Color(0xFFFFF0EE)),
   'low': ('تقييم منخفض', Color(0xFFA14F00), Color(0xFFFFF1DC)),
   'good': ('ناجح بتقييم عالٍ', Color(0xFF12805C), Color(0xFFE6F6EE)),
+  'settled': ('شكوى محسومة', Color(0xFF6A3FA0), Color(0xFFF1EAFB)),
   'closed': ('مغلق', Color(0xFF454E66), Colors.white),
   'live': ('جارٍ', Color(0xFF233D7B), Color(0xFFE9EEFF)),
 };

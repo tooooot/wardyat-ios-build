@@ -6,6 +6,7 @@ import '../main.dart' show navKey, session;
 import 'staff_home.dart' show buildStaffNav;
 import 'widgets.dart' show CustomerNavBar, WorkerNavBar, customerTab, workerTab;
 import 'net/shop_home.dart' show shopTab, shopDestinations;
+import 'net/est_home.dart' show estTab, estDestinations;
 
 class GlobalFooter {
   /// يُضبط في التطبيق الحقيقي. حين يكون صحيحاً تكفّ الصفحات عن رسم شريطها الخاص (تفادياً للتكرار)
@@ -41,6 +42,7 @@ Widget? _nav() {
   void home() => nav.popUntil((x) => x.isFirst);
   if (session.staffMode && session.isStaff) return buildStaffNav(navKey.currentContext!, global: true);
   if (session.partnerShop) return NavigationBar(selectedIndex: shopTab.value, onDestinationSelected: (v) { shopTab.value = v; home(); }, destinations: shopDestinations());
+  if (session.partnerEst) return NavigationBar(selectedIndex: estTab.value, onDestinationSelected: (v) { estTab.value = v; home(); }, destinations: estDestinations());
   if (session.workerMode) return WorkerNavBar(index: workerTab.value, onTap: (v) { workerTab.value = v; home(); });
   return CustomerNavBar(index: customerTab.value, onTap: (v) { customerTab.value = v; home(); });
 }

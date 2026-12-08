@@ -96,7 +96,7 @@ function supervisorResolve(partner, id, { action, workerId, note, amount }) {
   if (t.claimId) control.resolveClaim(t.claimId, { outcome: 'rejected', note: 'حُلّ عبر المشرف' });   // يفكّ تجميد الحصة أولاً
   if (action === 'replacement') { for (const e of (d().ledger || []).filter((x) => x.requestId === r.id && x.kind !== 'compensation' && ['accrued', 'held'].includes(x.status))) e.status = 'void'; }   // يتحمل المشرف كلفة البديل
   t.status = 'resolved'; t.resolvedAt = now(); t.resolution = { type: action, note: String(note || '').slice(0, 300), by: 'supervisor', ...(out.amount ? { amount: out.amount } : {}) };
-  log(t, action === 'replacement' ? 'أرسل المشرف فنياً بديلاً' : action === 'compensate' ? `قرّر المشرف تعويض العميل ${out.amount} ريال من حصته` : 'قرّر المشرف إصلاحاً مجانياً من الفني نفسه', 'supervisor');
+  log(t, action === 'replacement' ? 'أرسل المحل فنياً بديلاً' : action === 'compensate' ? `قرّر المحل تعويض العميل ${out.amount} ريال من حصته` : 'قرّر المحل إصلاحاً مجانياً من الفني نفسه', 'supervisor');
   store.save(); return { ok: true, ticket: t, ...out };
 }
 

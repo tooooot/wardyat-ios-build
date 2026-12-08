@@ -10,6 +10,14 @@ import 'common.dart';
 import '../notices.dart';
 import '../threads_screen.dart';
 
+/// تبويب المؤسسة وشريطها: يبقى ظاهراً في الصفحات المفتوحة فوق رئيسيتها
+final estTab = ValueNotifier<int>(0);
+List<NavigationDestination> estDestinations() => [
+      NavigationDestination(icon: Icon(Icons.groups_outlined), label: tr('عمالي')),
+      NavigationDestination(icon: Icon(Icons.flag_outlined), label: tr('البلاغات')),
+      NavigationDestination(icon: Icon(Icons.person_outline), label: tr('حسابي')),
+    ];
+
 class EstHome extends StatefulWidget {
   const EstHome({super.key});
   @override
@@ -149,11 +157,7 @@ class _EstHomeState extends State<EstHome> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: [
-          NavigationDestination(icon: Icon(Icons.groups_outlined), label: tr('عمالي')),
-          NavigationDestination(icon: Icon(Icons.flag_outlined), label: tr('البلاغات')),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: tr('حسابي')),
-        ],
+        destinations: estDestinations(),
       ),
     );
   }
