@@ -155,7 +155,7 @@ class _MyPhotoState extends State<_MyPhoto> {
         if (mounted) setState(() {});
       },
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Avatar(photo: photo, name: (w?['name'] ?? u['name'] ?? '').toString(), size: 64, craft: photo == null ? w?['craft'] : null),
+        Avatar(photo: photo, name: (w?['name'] ?? u['name'] ?? '').toString(), size: 64, craft: photo != null ? null : w?['craft']),
         const SizedBox(height: 2),
         Text(photo == null ? 'أضف صورتك' : 'غيّرها', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
       ]),
