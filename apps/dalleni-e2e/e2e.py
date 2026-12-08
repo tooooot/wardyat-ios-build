@@ -97,12 +97,14 @@ class T:
     def __init__(self, browser, tid):
         self.b, self.id, self.shots, self.ctx, self.pg = browser, tid, [], None, None
 
-    def open(self, token):
+    def open(self, token, app=False):
         self.close()
         self.ctx = self.b.new_context(viewport={'width': 390, 'height': 844}, locale='ar-SA', geolocation={'latitude': 21.54, 'longitude': 39.17}, permissions=['geolocation'])
         self.ctx.route(re.compile(r'https?://[^/]*wardyat\.net/.*'), lambda r: r.abort())
         self.ctx.add_cookies([{'name': 'dl_preview', 'value': hashlib.sha256(('preview:' + PREV).encode()).hexdigest()[:24], 'url': H}])
         self.pg = self.ctx.new_page()
+        if app:   # غلاف التطبيق: تظهر خطوات الإرسال؛ واتساب لا يُفتح فعلاً
+            self.pg.add_init_script('window.Capacitor={};')
         self.pg.add_init_script("localStorage.setItem('flutter.token', JSON.stringify(%s));for(const k of ['intro_seen','tour_shop','tour_staff','tour_worker','tour_customer'])localStorage.setItem('flutter.'+k,'true');" % json.dumps(token))
         self.pg.goto(H + '/', wait_until='load', timeout=90000)
         self.pg.wait_for_selector('flt-semantics-placeholder', state='attached', timeout=90000)
@@ -499,6 +501,24 @@ def v11(t):
     t.see('فريقك الآن')
     check(not t.find('وضع العميل', scroll=False), 'زر العميل ظاهر')
     t.shot('فريقك الآن')
+
+
+@test('V13', '٣ · الفني ومحله', 'الدعوة داخل التطبيق ثلاث خطوات', ['فريقي ← أضف فنيين ← أضف وأرسل'], 'نافذة «أكمل الإرسال»: الرسالة ثم الفيديو التعريفي ثم فيديو المهام')
+def v13(t):
+    t.open('tshop', app=True)
+    t.tap('فريقي')
+    t.tap('أضف فنيين')
+    t.tap('أكتب الاسم والرقم')
+    t.pg.keyboard.type('Nabil', delay=60)
+    t.pg.keyboard.press('Tab')
+    t.wait(800)
+    t.pg.keyboard.type('0555123457', delay=60)
+    t.wait(500)
+    t.tap('أضف وأرسل')
+    t.wait(4000)
+    t.see('أكمل الإرسال')
+    t.see('فيديو المهام')
+    t.shot('خطوات الإرسال')
 
 
 screen('V4', 'صاحب المحل: المزيد', 'tshop', ['المزيد'], 'كشف الحساب', 'المزيد')
