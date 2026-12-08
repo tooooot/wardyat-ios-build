@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../realtime.dart';
 import 'case_screen.dart';
-import 'worker_complaints.dart';
 import 'closing_report.dart';
 import 'chat.dart';
 import 'notices.dart';
@@ -1118,7 +1117,6 @@ class _DashboardState extends State<_Dashboard> {
               if (w['verified'] != true)
                 Card(color: cs.tertiary.withValues(alpha: .1), child: const Padding(padding: EdgeInsets.all(12), child: Text('نراجع بياناتك قبل ظهورك للعملاء. وإن كنت مرشَّحاً من محل فسيصلك الطلب عبره مباشرة.', style: TextStyle(height: 1.6)))),
               // شكوى، ثم عمل جارٍ، ثم دفع، ثم طلب جديد
-              WorkerTickets(onCount: (n) { if (mounted && n != _tickets) setState(() => _tickets = n); }),
               if (_tickets == 0) ?_next(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1158,7 +1156,7 @@ class _DashboardState extends State<_Dashboard> {
                   ]),
                 )),
 ];
-          final tabs = <Widget>[const WorkerComplaints(),
+          final tabs = <Widget>[
               const SizedBox(height: 8),
               Row(children: [
                 for (final t in [(0, 'الجديد', _open.length), (1, 'مهامي', _assigned.where((x) => x['status'] != 'done').length)])
@@ -1242,6 +1240,7 @@ class _DashboardState extends State<_Dashboard> {
                 Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(2)))),
                 const SizedBox(height: 8),
                 if (_msg != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_msg!, style: TextStyle(color: cs.error))),
+                WorkerTickets(key: const Key('wtickets'), onCount: (n) { if (mounted && n != _tickets) setState(() => _tickets = n); }),
                 ...(onJobTab ? [...tabs, ...cards, ...head] : [...head, ...tabs, ...cards]),
               ]),
             ),

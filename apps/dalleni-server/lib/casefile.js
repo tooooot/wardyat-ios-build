@@ -10,6 +10,9 @@ const d = () => store.data();
 const now = () => Date.now();
 const DAY = 24 * 3600 * 1000;
 const ALL = 'ctsame'; const STAFF = 'same';   // e المؤسسة الكافلة
+// أحداث البلاغ مكتوبة للعميل؛ غيره يقرؤها بصيغة الغائب
+const OTHERS = [['تعويضك', 'تعويض العميل'], ['ستتواصل معك الإدارة', 'ستتواصل معه الإدارة'], ['في طريقه إليك', 'في طريقه إلى العميل'], ['وصل بلاغك', 'وصل بلاغ العميل'], ['قبول بلاغك', 'قبول بلاغ العميل'], ['درسنا بلاغك', 'درسنا بلاغ العميل']];
+const aboutCustomer = (s) => OTHERS.reduce((x, [a, b]) => x.replace(a, b), String(s || ''));
 const RESULT = { done: 'تم الإصلاح', half: 'نصف الحل', not: 'لم يُحل' };
 const FAULTS = ['تسريب', 'قطعة تالفة', 'تنظيف وصيانة', 'خلل كهربائي', 'غير ذلك'];
 const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket'];
@@ -78,7 +81,7 @@ function items(c) {
   c.chain.forEach((r, i) => {
     const w = workerOf(r); const p = partnerOf(w);
     if (w) push({ id: 'v' + r.id, type: 'sys', text: `الزيارة ${i + 1} · ${w.name}${p ? ' · ' + p.name : ''}`, at: r.assignedAt || r.createdAt });
-    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', text: e.text, at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
+    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', text: c.role === 'c' ? e.text : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
     for (const m of r.chat || []) push({ id: m.id, type: 'msg', from: m.from, workerId: m.from === 'worker' ? (m.workerId || r.assignedWorkerId) : undefined, by: m.by, text: m.text, at: m.at, photo: m.photo, voice: m.voice, sec: m.sec });
     if (r.report) push({ id: 'rp' + r.id, type: 'report', from: 'worker', workerId: r.report.workerId, at: r.report.at, fault: r.report.fault, text: r.report.text, voice: r.report.voice, sec: r.report.sec, photo: r.report.photo, result: r.report.result, resultName: RESULT[r.report.result] });
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });

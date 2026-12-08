@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
 import 'net/common.dart';
+import 'case_screen.dart';
 import 'open_notice.dart';
 
 const _icons = {
@@ -127,6 +128,22 @@ class _WorkerTicketsState extends State<WorkerTickets> {
 
   @override
   Widget build(BuildContext context) => Column(children: [
-        for (final i in items) TaskCard(key: Key('wticket_${i['requestId']}'), icon: Icons.report_outlined, title: '${i['title']}', sub: '${i['sub']}', onTap: () => openNotice(context, i)),
+        // بطاقة واحدة لكل شكوى: المحادثة، أو تفاصيلها والاتصال بالعميل
+        for (final i in items)
+          Card(
+            key: Key('wticket_${i['requestId']}'),
+            color: const Color(0xFFFDE0DC),
+            margin: const EdgeInsets.only(bottom: 8),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('شكوى على عملك · ${i['customerName'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFB3261E))),
+                const SizedBox(height: 8),
+                FilledButton.icon(key: Key('wc_${i['requestId']}'), onPressed: () => openCase(context, '${i['requestId']}').then((_) => _load()), icon: const Icon(Icons.forum_outlined), label: const Text('محادثة الشكوى')),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(key: Key('wd_${i['requestId']}'), onPressed: () => openNotice(context, i).then((_) => _load()), icon: const Icon(Icons.call, color: Color(0xFFB3261E)), label: const Text('اتصل بالعميل')),
+              ]),
+            ),
+          ),
       ]);
 }
