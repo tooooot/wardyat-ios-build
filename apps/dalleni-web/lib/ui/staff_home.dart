@@ -38,6 +38,7 @@ import 'customers_admin.dart';
 import 'people_admin.dart';
 import 'today.dart';
 import 'account.dart';
+import 'threads_screen.dart';
 import 'try_room.dart';
 import 'posts_admin.dart';
 import 'ops_more.dart';
@@ -514,6 +515,7 @@ class _MoreTab extends StatelessWidget {
       _h('المال والاعتمادات'),
       row('money', 'المالية والتحصيل', 'الحوالات والمستحقات وحسابات المحلات', Icons.account_balance_wallet_outlined, hubOf('المال', [('المالية', const FinanceAdminScreen()), ('التحصيل', const CollectionsScreen()), ('حسابات المحلات', const PartnersAdminScreen())])),
       row('approvals', 'الاعتمادات', 'الهويات والسيارات والخدمات', Icons.fact_check_outlined, hubOf('الاعتمادات', [('الهويات', const IdentityAdminScreen()), ('السيارات', const VehiclesAdminScreen()), ('الخدمات', const ServicesAdminScreen())])),
+      row('threads', 'محادثات الطلبات', 'الشكاوى والناجحة ملوّنة', Icons.forum_outlined, (_) => const ThreadsScreen()),
       row('tickets', 'البلاغات', 'الشكاوى والتعويض', Icons.flag_outlined, (_) => const TicketsAdminScreen()),
       _h('التجنيد'),
       row('journeys', 'المسارات والميدان', 'المرشحون ومسار كل دور', Icons.alt_route, hubOf('التجنيد', [('المسارات', const JourneysAdminScreen()), ('الميدان', const FieldAdminScreen())])),
@@ -561,6 +563,7 @@ List<(String, String, IconData, List<(String, Widget)>)> _moreSections(String ro
       if (full || role == 'finance') ('حسابات المحلات', const PartnersAdminScreen()),
     ]),
     ('الوارد', 'البلاغات والرسائل والمحادثات', Icons.inbox_outlined, [
+      if (full || area) ('محادثات الطلبات', const ThreadsScreen()),
       if (full || area) ('البلاغات', const TicketsAdminScreen()),
       if (full || area) ('رسائل العملاء', const SupportAdminScreen()),
       if (full) ('المحادثات', page('المحادثات', const _ConvosTab())),

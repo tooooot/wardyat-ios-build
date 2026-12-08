@@ -16,7 +16,7 @@ class TicketsAdminScreen extends StatefulWidget {
   State<TicketsAdminScreen> createState() => _TicketsAdminScreenState();
 }
 
-const _stLabel = {'open_supervisor': 'عند المحل', 'open_admin': 'عند الإدارة', 'resolved': 'حلّه المحل', 'upheld': 'ثبت وعُوّض', 'rejected': 'لم يثبت'};
+const _stLabel = {'open_supervisor': 'عند المحل', 'open_area': 'عند مشرف الحي', 'open_admin': 'عند الإدارة', 'resolved': 'حلّه المحل', 'upheld': 'ثبت وعُوّض', 'rejected': 'لم يثبت'};
 
 class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
   Map<String, dynamic>? data;
@@ -35,16 +35,17 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
   bool get _area => session.user?['staff']?['role'] == 'area';
   String get _path => _shop ? '/api/partner/${widget.shopToken}/tickets' : '/api/admin/tickets?status=all';
 
-  static bool _isOpen(Map<String, dynamic> t) => t['status'] == 'open_supervisor' || t['status'] == 'open_admin';
+  static bool _isOpen(Map<String, dynamic> t) => t['status'] == 'open_supervisor' || t['status'] == 'open_area' || t['status'] == 'open_admin';
   /// متأخرة: باقي أقل من ساعة عند المحل، أو أكثر من يوم عند الإدارة
   static bool _isLate(Map<String, dynamic> t) {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (t['status'] == 'open_supervisor') return t['dueAt'] != null && (t['dueAt'] as num) - now < 3600000;
+    if (t['status'] == 'open_area') return t['dueAt'] != null && (t['dueAt'] as num) - now < 3600000;
     return t['status'] == 'open_admin' && now - ((t['escalatedAt'] ?? t['createdAt'] ?? now) as num) > 86400000;
   }
 
   String _left(Map<String, dynamic> t) {
-    if (t['status'] == 'open_supervisor' && t['dueAt'] != null) {
+    if ((t['status'] == 'open_supervisor' || t['status'] == 'open_area') && t['dueAt'] != null) {
       final m = (((t['dueAt'] as num) - DateTime.now().millisecondsSinceEpoch) / 60000).round();
       return m <= 0 ? 'انتهت المهلة' : m < 60 ? 'باقي $m دقيقة' : 'باقي ${(m / 60).ceil()} ساعة';
     }
@@ -52,11 +53,11 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
   }
 
   Widget _steps(String status) {
-    final at = status == 'open_supervisor' ? 0 : status == 'open_admin' ? 1 : 3;
+    final at = status == 'open_supervisor' ? 0 : status == 'open_area' ? 1 : status == 'open_admin' ? 2 : 4;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
-        for (final (i, n) in const [(0, 'المحل'), (1, 'الإدارة'), (2, 'مغلقة')])
+        for (final (i, n) in const [(0, 'المحل'), (1, 'المشرف'), (2, 'الإدارة'), (3, 'مغلقة')])
           Expanded(
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 2),
@@ -117,7 +118,7 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
   }
 
   Widget _card(Map<String, dynamic> t) {
-    final open = t['status'] == 'open_admin';
+    final open = t['status'] == 'open_admin' || t['status'] == 'open_area';
     final byWorker = t['reporter'] == 'worker';
     final log = (t['log'] as List).cast<Map<String, dynamic>>();
     return Card(
@@ -135,6 +136,8 @@ class _TicketsAdminScreenState extends State<TicketsAdminScreen> {
           if ((t['text'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(t['text'].toString(), style: const TextStyle(height: 1.5))),
           if (t['reopenText'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('العميل بعد الإجراء: ${t['reopenText']}', style: const TextStyle(color: Color(0xFFB23C00), height: 1.5))),
           _steps('${t['status']}'),
+          if (t['proposal'] != null) Text('اقتراح ${(t['proposal'] as Map)['by']}: ${(t['proposal'] as Map)['label']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          if (!_shop && t['customerHeld'] == true && !_area) OutlinedButton(key: Key('unhold_${t['id']}'), onPressed: () async { try { await Api.post('/api/admin/tickets/${t['id']}/unhold', {}); await load(); } on ApiError catch (e) { _snack(e.message); } }, child: const Text('سدّد العميل: ارفع الإيقاف')),
           Row(children: [
             Expanded(child: Text('${(t['visits'] ?? 1)} زيارات${log.isNotEmpty ? ' · ${log.last['text']}' : ''}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66), height: 1.6))),
             if (_isOpen(t)) Text(_left(t), style: TextStyle(fontWeight: FontWeight.w900, color: _isLate(t) ? const Color(0xFFC8321E) : Colors.black87)),

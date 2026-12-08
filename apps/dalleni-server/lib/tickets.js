@@ -15,7 +15,16 @@ const CATS = {
   customer: { no_show: 'لم يحضر الفني', quality: 'العمل غير مكتمل أو عاد الخلل', behavior: 'سلوك غير لائق', price: 'خلاف على السعر', other: 'أخرى' },
   worker: { unpaid: 'العميل لم يدفع', unsafe: 'الموقع غير آمن', no_show: 'العميل غير موجود', abuse: 'إساءة أو تهديد', other: 'أخرى' },
 };
-const OPEN = ['open_supervisor', 'open_admin'];
+const OPEN = ['open_supervisor', 'open_area', 'open_admin'];
+const AREA_HOURS = () => Number(process.env.TICKET_AREA_HOURS || 24);
+const ADMIN_HOURS = () => Number(process.env.TICKET_ADMIN_HOURS || 48);
+const hasArea = (pid) => { const p = (d().partners || {})[pid]; return !!p && require('./shopnotify').supervisorsOf(p).some((u) => u.id !== p.userId); };
+// الدرجة التالية بعد المحل: مشرف الحي إن وُجد، وإلا الإدارة مباشرة
+function raise(t, skipArea) {
+  const area = !skipArea && t.status !== 'open_area' && hasArea(t.partnerId);
+  t.status = area ? 'open_area' : 'open_admin'; t.dueAt = now() + (area ? AREA_HOURS() : ADMIN_HOURS()) * HOUR;
+  if (!area && t.reporter === 'customer') require('./mediation').begin(t);
+}
 const all = () => { const x = d(); x.tickets = x.tickets || {}; return x.tickets; };
 const log = (t, text, by) => { t.log = t.log || []; t.log.push({ at: now(), by: by || 'system', text }); };
 const partnerOf = (w) => w && w.partnerId && (d().partners || {})[w.partnerId];
@@ -23,6 +32,7 @@ const partnerOf = (w) => w && w.partnerId && (d().partners || {})[w.partnerId];
 // ما يراه العميل: بلا ذكر للمشرفين أو التفاصيل الداخلية
 const CUSTOMER_LABEL = {
   open_supervisor: 'وصل بلاغك إلى فريق معلم ونعمل على حله',
+  open_area: 'مشرف الحي يتابع بلاغك وسيتواصل معك',
   open_admin: 'بلاغك عند فريق معلم وسنتواصل معك قريباً',
   resolved: 'اتُّخذ إجراء لحل بلاغك',
   upheld: 'تم قبول بلاغك وتعويضك',
@@ -35,7 +45,7 @@ function view(t) {
 }
 const forRequest = (rid, reporter = 'customer') => Object.values(all()).filter((t) => t.requestId === rid && t.reporter === reporter).sort((a, b) => b.createdAt - a.createdAt)[0] || null;
 
-function open({ requestId, reporter, category, text, force }) {
+function open({ requestId, reporter, category, text, force, otherWorker }) {
   const r = d().requests[requestId]; if (!r) return { ok: false, error: 'الطلب غير موجود' };
   const cats = CATS[reporter]; if (!cats) return { ok: false, error: 'نوع غير صحيح' };
   const cat = cats[category] ? category : 'other';
@@ -49,14 +59,16 @@ function open({ requestId, reporter, category, text, force }) {
       if (r.price > 0 && !r.warrantyJob) { const c = control.claim(r, `${CATS.customer[cat]}: ${t.text}`); if (!c.ok) return c; t.claimId = c.claim.id; t.kind = 'warranty'; }
     }
     t.kind = t.kind || 'complaint';
+    if (otherWorker) t.noSame = true;
     const pt = partnerOf(w);
     if (pt && pt.status === 'active') { t.status = 'open_supervisor'; t.partnerId = pt.id; t.dueAt = now() + SLA() * HOUR; }
-    else t.status = 'open_admin';
+    else { t.status = 'open_admin'; t.dueAt = now() + ADMIN_HOURS() * HOUR; }
   } else {
-    t.kind = 'worker_report'; t.status = 'open_admin'; const pt = partnerOf(w); if (pt) t.partnerId = pt.id;
+    t.kind = 'worker_report'; const pt = partnerOf(w); if (pt) t.partnerId = pt.id;
+    t.status = 'open_supervisor'; raise(t);   // مشكلة الفني: يبدأ بها مشرف الحي
   }
   log(t, reporter === 'customer' ? 'فتح العميل البلاغ' : 'فتح الفني البلاغ', reporter);
-  all()[t.id] = t; if (t.status === 'open_admin' && reporter === 'customer') require('./mediation').begin(t);
+  all()[t.id] = t; if (t.status === 'open_admin' && reporter === 'customer' && !t.partnerId) require('./mediation').begin(t);
   store.save(); return { ok: true, ticket: t };
 }
 
@@ -79,7 +91,8 @@ function supervisorResolve(partner, id, { action, workerId, note, amount }) {
     d().ledger = d().ledger || [];
     d().ledger.push({ id: store.id('l'), at: now(), partnerId: partner.id, workerId: t.workerId, requestId: r.id, ticketId: t.id, price: 0, commission: 0, share: -amt, status: 'accrued', kind: 'compensation' });
     t.compensation = { amount: amt, status: 'owed', at: now() }; out.amount = amt;
-  } else if (action !== 'redo_same') return { ok: false, error: 'إجراء غير معروف' };
+  } else if (action === 'redo_same' && t.noSame) return { ok: false, error: 'العميل لا يريد الفني نفسه: أرسل بديلاً أو عوّضه' };
+  else if (action !== 'redo_same') return { ok: false, error: 'إجراء غير معروف' };
   if (t.claimId) control.resolveClaim(t.claimId, { outcome: 'rejected', note: 'حُلّ عبر المشرف' });   // يفكّ تجميد الحصة أولاً
   if (action === 'replacement') { for (const e of (d().ledger || []).filter((x) => x.requestId === r.id && x.kind !== 'compensation' && ['accrued', 'held'].includes(x.status))) e.status = 'void'; }   // يتحمل المشرف كلفة البديل
   t.status = 'resolved'; t.resolvedAt = now(); t.resolution = { type: action, note: String(note || '').slice(0, 300), by: 'supervisor', ...(out.amount ? { amount: out.amount } : {}) };
@@ -97,9 +110,30 @@ function createWarrantyJob(orig, w, t) {
 
 function escalate(id, by, text) {
   const t = all()[id]; if (!t) return { ok: false, error: 'غير موجود' };
-  if (!(t.status === 'open_supervisor' || (t.status === 'resolved' && now() - (t.resolvedAt || 0) < REOPEN_HOURS() * HOUR))) return { ok: false, error: 'لا يمكن التصعيد الآن' };
-  t.status = 'open_admin'; t.escalatedAt = now(); t.escalatedBy = by; if (text) t.reopenText = String(text).slice(0, 300);
-  log(t, by === 'customer' ? 'صعّد العميل: لم تُحل المشكلة' : 'تصعيد تلقائي بعد انتهاء المهلة', by); if (t.reporter === 'customer') require('./mediation').begin(t); store.save(); return { ok: true, ticket: t };
+  const reopen = t.status === 'resolved' && now() - (t.resolvedAt || 0) < REOPEN_HOURS() * HOUR;
+  const overdue = by === 'system' && t.status === 'open_area';
+  if (!(t.status === 'open_supervisor' || reopen || overdue)) return { ok: false, error: 'لا يمكن التصعيد الآن' };
+  if (text) t.reopenText = String(text).slice(0, 300);
+  // فشل إصلاح الفني نفسه: يعود للمحل ليرسل بديلاً أو يعوّض
+  if (reopen && t.resolution && t.resolution.type === 'redo_same' && t.partnerId) {
+    t.status = 'open_supervisor'; t.noSame = true; t.dueAt = now() + SLA() * HOUR; delete t.shopNotified; delete t.dueWarned;
+    log(t, 'لم ينفع الإصلاح: على المحل إرسال بديل أو التعويض', by); store.save(); return { ok: true, ticket: t };
+  }
+  t.escalatedAt = now(); t.escalatedBy = by; raise(t);
+  const where = t.status === 'open_area' ? 'مشرف الحي' : 'الإدارة';
+  log(t, by === 'customer' ? `صعّد العميل: لم تُحل المشكلة · إلى ${where}` : `تصعيد تلقائي بعد انتهاء المهلة · إلى ${where}`, by); store.save(); return { ok: true, ticket: t };
+}
+
+// مشرف الحي يقترح ولا يقرر: اقتراحه يرفع الملف للمالك
+const PROPOSALS = { redo_same: 'إصلاح من الفني نفسه', replacement: 'فني بديل', refund: 'استرداد مبلغ', reject: 'الشكوى لا تثبت' };
+function propose(id, { action, amount, note }, by) {
+  const t = all()[id]; if (!t || t.status !== 'open_area') return { ok: false, error: 'الملف ليس عند مشرف الحي' };
+  if (!PROPOSALS[action]) return { ok: false, error: 'اختر الاقتراح' };
+  const amt = action === 'refund' ? Math.round(Number(amount)) : 0;
+  if (action === 'refund' && !(amt >= 1 && amt <= Number(process.env.CLAIM_CAP || 200))) return { ok: false, error: `المبلغ من 1 إلى ${Number(process.env.CLAIM_CAP || 200)}` };
+  t.proposal = { action, label: PROPOSALS[action] + (amt ? ` ${amt} ريال` : ''), amount: amt, note: String(note || '').slice(0, 300), by: by || 'مشرف الحي', at: now() };
+  t.escalatedAt = t.escalatedAt || now(); raise(t, true);
+  log(t, `اقترح ${t.proposal.by}: ${t.proposal.label}`, 'area'); store.save(); return { ok: true, ticket: t };
 }
 
 // الإدارة: ثبوت البلاغ (تعويض + مخالفة) أو رفضه
@@ -112,6 +146,11 @@ function adminResolve(id, { outcome, amount, note }, by) {
     if (open) { const rc = control.resolveClaim(t.claimId, { outcome: 'upheld', amount, note }); paid = rc.ok ? rc.claim.paid : 0; }
     else { paid = Math.max(0, Math.min(Number(amount) || 0, f.in - f.out, cap)); f.out += paid; }   // المطالبة حُسمت عبر المشرف ثم صُعّدت: يُصرف من الصندوق مباشرة
     t.status = 'upheld';
+    // «العميل لم يدفع» وثبت: توقف طلباته حتى يسدد، ولا عمولة على الفني
+    if (t.reporter === 'worker' && t.category === 'unpaid') {
+      const q = d().requests[t.requestId]; const u = q && d().users[q.customerId]; if (u) u.unpaidHold = { ticketId: t.id, at: now() };
+      for (const c of d().commissions || []) if (c.requestId === t.requestId && c.status === 'due') c.status = 'void';
+    }
   } else if (outcome === 'rejected') {
     const oc = t.claimId && control.fund().claims.find((c) => c.id === t.claimId && c.status === 'open');
     if (oc) control.resolveClaim(t.claimId, { outcome: 'rejected', note });
@@ -124,7 +163,7 @@ function adminResolve(id, { outcome, amount, note }, by) {
 // المهلة: بلاغ بيد المشرف تجاوز SLA يصعَّد للإدارة تلقائياً
 function sweep() {
   const out = [];
-  for (const t of Object.values(all())) if (t.status === 'open_supervisor' && t.dueAt && now() > t.dueAt) { escalate(t.id, 'system'); out.push(t); }
+  for (const t of Object.values(all())) if (['open_supervisor', 'open_area'].includes(t.status) && t.dueAt && now() > t.dueAt) { escalate(t.id, 'system'); out.push(t); }
   return out;
 }
 
@@ -134,7 +173,7 @@ function row(t) {
   const r = d().requests[t.requestId]; const w = d().workers[t.workerId]; const pt = t.partnerId && (d().partners || {})[t.partnerId]; const c = d().users[r && r.customerId];
   return { id: t.id, kind: t.kind, status: t.status, reporter: t.reporter, category: t.category, categoryName: (CATS[t.reporter] || {})[t.category] || t.category, text: t.text, createdAt: t.createdAt, dueAt: t.dueAt || null,
     requestId: t.requestId, craft: r ? r.craft : null, price: r ? r.price || 0 : 0, workerName: w ? w.name : '', workerId: t.workerId, partnerName: pt ? pt.name : null, customerName: c ? c.name : null, claimId: t.claimId || null,
-    resolution: t.resolution || null, log: (t.log || []).slice(-6), reopenText: t.reopenText || null, replacementRequestId: t.replacementRequestId || null };
+    proposal: t.proposal || null, noSame: !!t.noSame, customerHeld: !!(c && c.unpaidHold), resolution: t.resolution || null, log: (t.log || []).slice(-6), reopenText: t.reopenText || null, replacementRequestId: t.replacementRequestId || null };
 }
 
-module.exports = { CATS, open, supervisorResolve, escalate, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };
+module.exports = { CATS, OPEN, PROPOSALS, open, supervisorResolve, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };

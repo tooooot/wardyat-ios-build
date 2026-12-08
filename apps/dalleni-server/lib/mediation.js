@@ -54,7 +54,7 @@ const CAT = () => require('./tickets').CATS.customer;
 function casesFor(m) {
   return Object.values(require('./tickets').all()).filter((t) => (t.mediation || []).some((x) => x.mediatorId === m.id)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40).map((t) => {
     const w = d().workers[t.workerId] || {}; const r = d().requests[t.requestId] || {}; const mine = t.mediation.find((x) => x.mediatorId === m.id);
-    return { id: t.id, worker: w.name || '', craft: r.craft || null, category: CAT()[t.category] || t.category, price: r.price || 0, at: t.createdAt, open: ['open_admin', 'open_supervisor'].includes(t.status),
+    return { id: t.id, worker: w.name || '', craft: r.craft || null, category: CAT()[t.category] || t.category, price: r.price || 0, at: t.createdAt, open: ['open_admin', 'open_area', 'open_supervisor'].includes(t.status),
       mine: { status: mine.status, outcome: mine.outcome || null, note: mine.note || '', answeredAt: mine.answeredAt || null } };
   });
 }
@@ -73,7 +73,7 @@ const approve = (id, yes = true) => { const m = all()[id]; if (!m) return false;
 // ما تراه الإدارة: بلاغات مفتوحة بسلطاتها وردودها + الوسطاء بانتظار الاعتماد
 function adminView() {
   const tk = require('./tickets');
-  const cases = Object.values(tk.all()).filter((t) => ['open_admin', 'open_supervisor'].includes(t.status) && t.reporter === 'customer').sort((a, b) => b.createdAt - a.createdAt).slice(0, 60).map((t) => {
+  const cases = Object.values(tk.all()).filter((t) => ['open_admin', 'open_area', 'open_supervisor'].includes(t.status) && t.reporter === 'customer').sort((a, b) => b.createdAt - a.createdAt).slice(0, 60).map((t) => {
     const w = d().workers[t.workerId] || {};
     return { ...tk.row(t), refusals: w.mediationRefusals || 0, chain: chain(w).map((c) => {
       const e = (t.mediation || []).find((x) => x.role === c.role); const m = c.mediatorId && all()[c.mediatorId];

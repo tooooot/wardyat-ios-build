@@ -150,7 +150,7 @@ load();setInterval(load,30000);
 </script>`) + shopnotify.panelSnippet(e.token, { api: '/api/est/', scope: '/e/', path: '/e/' });
 }
 
-const TK_AR = { open_supervisor: 'عند المحل', open_admin: 'عند الإدارة', resolved: 'عولج', upheld: 'ثبت', rejected: 'لم يثبت' };
+const TK_AR = { open_supervisor: 'عند المحل', open_area: 'عند مشرف الحي', open_admin: 'عند الإدارة', resolved: 'عولج', upheld: 'ثبت', rejected: 'لم يثبت' };
 function estState(e) {
   const ws = network.workersOfEst(e); const P = d().partners || {}; const craftAr = (id) => (cfg.crafts.find((c) => c.id === id) || {}).name || id;
   const ids = new Set(ws.map((w) => w.id));

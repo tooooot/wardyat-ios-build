@@ -38,7 +38,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const sup = Object.values(d.support || {}).filter((t) => t.unread > 0 && (owner ? (!t.partnerId || Date.now() - t.at > 2 * 3600e3) : userInScope(admin, t.userId)));
     card('support', 'forum', 'رسائل عملاء تنتظر ردّك', sup.length, 'support', 'warn', sup.map((t) => t.name));
     // المدير يقرر فيما وصله، ومشرف الحي يتابع كل شكوى مفتوحة في حيّه
-    const tk = Object.values(tickets.all()).filter((t) => (owner ? t.status === 'open_admin' : t.reporter === 'customer' && ['open_admin', 'open_supervisor'].includes(t.status)) && (owner || inScope(admin, d.requests[t.requestId])));
+    const tk = Object.values(tickets.all()).filter((t) => (owner ? t.status === 'open_admin' : t.reporter === 'customer' && ['open_admin', 'open_area', 'open_supervisor'].includes(t.status)) && (owner || inScope(admin, d.requests[t.requestId])));
     card('tickets', 'flag', owner ? 'بلاغات تنتظر قرارك' : 'شكاوى في حيّك', tk.length, 'tickets', owner ? 'warn' : 'critical', tk.map((t) => t.text || 'بلاغ'));
   }
   if ((owner && hasMarketer) || role === 'marketer') {   // تقدّم المرشَّحين تلقائياً (دخل بالرابط، أتمّ الدورة): يزول حين يتصرف صاحب الترشيح

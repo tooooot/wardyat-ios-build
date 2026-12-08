@@ -20,6 +20,7 @@ import '../account.dart';
 import 'common.dart';
 import 'shop_more.dart';
 import '../tickets_admin.dart';
+import '../threads_screen.dart';
 import '../support_admin.dart';
 
 /// رمز لوحة المحل من رابطها
@@ -275,6 +276,7 @@ class _ShopHomeState extends State<ShopHome> {
     final q = Map<String, dynamic>.from((st?['quality'] ?? {}) as Map);
     final unread = (st?['supportUnread'] ?? 0) as num;
     return [
+      InfoRow(key: const Key('more_threads'), icon: Icons.forum_outlined, title: 'محادثات الطلبات', sub: 'شكاوى وناجحة ملوّنة', onTap: () => _push(const ThreadsScreen())),
       InfoRow(key: const Key('more_tickets'), icon: Icons.flag_outlined, title: 'الشكاوى', sub: 'مفتوحة ومتأخرة ومغلقة', onTap: () => _push(TicketsAdminScreen(shopToken: token, onShopTicket: (c, t, team) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => ShopTicketScreen(token: token, ticket: t, team: team)))))),
       InfoRow(key: const Key('more_live'), icon: Icons.my_location, title: 'فريقي الآن', sub: 'من متصل ومن في عمل، وبلاغات الضمان', onTap: () => _push(ShopLive(token: token))),
       InfoRow(key: const Key('more_messages'), icon: Icons.chat_outlined, title: 'رسائل العملاء', sub: unread > 0 ? '$unread محادثة جديدة' : '', onTap: () => _push(ShopMessages(token: token))),

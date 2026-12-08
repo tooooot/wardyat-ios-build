@@ -133,7 +133,7 @@ let sweptTickets = [];
 async function sweep() {
   places.purgeExpired();
   try { require('./shoprule').enforce(); } catch (e) { console.error('shoprule', e.message); }
-  try { sweptTickets = require('./tickets').sweep(); } catch (e) { console.error('tickets', e.message); }
+  try { sweptTickets.push(...require('./tickets').sweep()); } catch (e) { console.error('tickets', e.message); }
   try { for (const x of require('./partners').checkStrikes()) event({ events: [] }, 'partner-suspended', `أُوقف الشريك ${x.partner} (${x.strikes} مخالفات)`); } catch (e) { console.error('strikes', e.message); }
   const db = store.data();
   const t = now(); const expired = [];
@@ -199,4 +199,5 @@ async function release(districtId, craft) {
   store.save(); return out;
 }
 
-module.exports = { release, dispatch, expand, sweep, promote, nearbyWorkers, event, craftName };
+const takeSwept = () => sweptTickets.splice(0);
+module.exports = { takeSwept, release, dispatch, expand, sweep, promote, nearbyWorkers, event, craftName };

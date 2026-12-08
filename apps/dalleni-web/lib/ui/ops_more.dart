@@ -136,7 +136,7 @@ class _MediationState extends _AdminState<MediationAdminScreen> {
       for (final c in cases)
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${c['workerName']} · ${c['categoryName']} · ${c['price']} ريال', style: const TextStyle(fontWeight: FontWeight.w800)),
-          Text(c['status'] == 'open_supervisor' ? 'عند مشرف المنطقة' : 'عند الإدارة', style: const TextStyle(fontSize: 13)),
+          Text(c['status'] == 'open_supervisor' ? 'عند المحل' : c['status'] == 'open_area' ? 'عند مشرف الحي' : 'عند الإدارة', style: const TextStyle(fontSize: 13)),
           if ((c['refusals'] ?? 0) > 0) Text('رفض الوساطة ${c['refusals']} مرة', style: const TextStyle(color: Colors.red, fontSize: 13)),
           for (final x in _l(c['chain']))
             Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [

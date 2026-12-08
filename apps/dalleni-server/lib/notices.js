@@ -4,7 +4,7 @@ const cfg = require('./config');
 const d = () => store.data();
 const DAY = 24 * 3600 * 1000;
 const craft = (id) => (cfg.crafts.find((c) => c.id === id) || {}).name || '';
-const OPEN_T = ['open_supervisor', 'open_admin'];
+const OPEN_T = ['open_supervisor', 'open_area', 'open_admin'];
 
 function forUser(user, now = Date.now(), who = {}) {
   const out = [];

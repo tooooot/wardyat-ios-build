@@ -9,7 +9,7 @@ const tickets = require('./tickets');
 const d = () => store.data();
 const now = () => Date.now();
 const DAY = 24 * 3600 * 1000;
-const ALL = 'ctsam'; const STAFF = 'sam';
+const ALL = 'ctsame'; const STAFF = 'same';   // e المؤسسة الكافلة
 const RESULT = { done: 'تم الإصلاح', half: 'نصف الحل', not: 'لم يُحل' };
 const FAULTS = ['تسريب', 'قطعة تالفة', 'تنظيف وصيانة', 'خلل كهربائي', 'غير ذلك'];
 const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket'];
@@ -35,6 +35,7 @@ function shopOf(chain) {
   for (const r of chain) { const p = partnerOf(workerOf(r)); if (p) return p; }
   return null;
 }
+const estOf = (chain) => { for (const r of [...chain].reverse()) { const w = workerOf(r); const e = w && w.estId && (d().establishments || {})[w.estId]; if (e) return e; } return null; };
 const areaUsers = (shop) => (shop ? require('./shopnotify').supervisorsOf(shop).filter((u) => u.id !== shop.userId) : []);
 
 // من هذا المستخدم في هذا الملف؟ null = لا يراه
@@ -48,8 +49,10 @@ function open(user, requestId, ctx = {}) {
   else if (who && who.role === 'owner') role = 'm';
   else if (shop && shop.userId === user.id) role = 's';
   else if (areaUsers(shop).some((u) => u.id === user.id) || (who && who.role === 'area' && ctx.inScope && ctx.inScope(who, root))) role = 'a';
+  else if ((estOf(chain) || {}).userId === user.id) role = 'e';
   if (!role) return null;
-  return { user, role, workerId, root, chain, shop, current: latestVisit(chain), ticket: ticketOf(chain) };
+  const sponsor = estOf(chain);
+  return { sponsor, user, role, workerId, root, chain, shop, current: latestVisit(chain), ticket: ticketOf(chain) };
 }
 
 const sees = (c, item) => {
@@ -63,9 +66,10 @@ const nameOf = (c, from, x) => {
   if (from === 'admin') return 'إدارة معلم';
   if (from === 'shop') return c.shop ? c.shop.name : 'المحل';
   if (from === 'area') return `${x.by || 'مشرف الحي'} · مشرف`;
+  if (from === 'est') return `${x.by || 'المؤسسة'} · كفيل`;
   return '';
 };
-const SIDE = { c: 'customer', t: 'worker', s: 'shop', a: 'area', m: 'admin' };
+const SIDE = { c: 'customer', t: 'worker', s: 'shop', a: 'area', m: 'admin', e: 'est' };
 
 function items(c) {
   const out = []; const push = (x) => out.push({ see: ALL, ...x });
@@ -119,7 +123,7 @@ function visits(c) {
   });
 }
 
-const stageName = (t) => (t && t.status === 'open_supervisor' ? 'المحل' : t && t.status === 'open_admin' ? 'الإدارة' : null);
+const stageName = (t) => (t && t.status === 'open_supervisor' ? 'المحل' : t && t.status === 'open_area' ? 'مشرف الحي' : t && t.status === 'open_admin' ? 'الإدارة' : null);
 
 function view(c) {
   const vs = visits(c); const t = c.ticket; const root = c.root;
@@ -132,14 +136,41 @@ function view(c) {
   const currentTech = c.role === 't' && c.current.assignedWorkerId === c.workerId;
   return {
     id: root.id, role: c.role, craft: engine.craftName(root.craft), title: `ملف #${root.id.slice(-4)} · ${engine.craftName(root.craft)}`,
-    header: { visits: vs.length, techs: new Set(vs.map((v) => v.workerId)).size, days: Math.max(1, Math.ceil((now() - root.createdAt) / DAY)), complaint: t ? (t.status === 'open_supervisor' ? 'شكوى مفتوحة' : t.status === 'open_admin' ? 'شكوى مصعّدة' : 'شكوى مغلقة') : null, with: c.role === 'c' ? null : stageName(t) },
+    header: { visits: vs.length, techs: new Set(vs.map((v) => v.workerId)).size, days: Math.max(1, Math.ceil((now() - root.createdAt) / DAY)), complaint: t ? (t.status === 'open_supervisor' ? 'شكوى مفتوحة' : ['open_area', 'open_admin'].includes(t.status) ? 'شكوى مصعّدة' : 'شكوى مغلقة') : null, with: c.role === 'c' ? null : stageName(t) },
     items: items(c), visits: vs, money: moneyRows(c).filter((m) => sees(c, m)).map(({ see, onlyWorker, ...m }) => m), moneyKinds: moneyKinds(c),
     team: vs.map((v) => ({ id: v.workerId, name: v.name })),
-    canSend: ['c', 's', 'm'].includes(c.role) || currentTech, canNote: ['s', 'a', 'm'].includes(c.role), calls,
+    canSend: ['c', 's', 'm'].includes(c.role) || currentTech, canNote: ['s', 'a', 'm'].includes(c.role) || (c.role === 'e' && !!(c.sponsor || {}).canWrite), calls,
+    sponsor: c.role === 'm' && c.sponsor ? { name: c.sponsor.name, canWrite: !!c.sponsor.canWrite } : null,
+    canPropose: c.role === 'a' && !!t && t.status === 'open_area',
+    proposal: t && t.proposal && ['s', 'a', 'm', 'e'].includes(c.role) ? t.proposal : null,
     ticketId: t && ['s', 'a', 'm'].includes(c.role) ? t.id : null, ticketStatus: t ? t.status : null,
-    canSendTech: c.role === 's' && !!t && t.status === 'open_supervisor', canDecide: c.role === 'm' && !!t && t.status === 'open_admin',
+    canSendTech: c.role === 's' && !!t && t.status === 'open_supervisor', canDecide: c.role === 'm' && !!t && ['open_area', 'open_admin'].includes(t.status),
     shopToken: c.role === 's' && c.shop ? c.shop.token : null,
   };
+}
+
+// ---------- محادثات الطلبات: لكل من يتابع غيره (المحل، المؤسسة، المشرف، المالك) ----------
+function toneOf(chain, t) {
+  if (t && tickets.OPEN.includes(t.status)) return t.status === 'open_supervisor' ? 'complaint' : 'escalated';
+  const rated = [...chain].reverse().find((r) => r.review);
+  if (rated) return rated.review.workerRating >= 4 ? 'good' : 'low';
+  if (chain.some((r) => r.confirm && !r.confirm.solved)) return 'low';
+  return chain.every((r) => ['done', 'cancelled'].includes(r.status)) ? 'closed' : 'live';
+}
+function threads(user, ctx = {}) {
+  const roots = Object.values(d().requests).filter((r) => !r.warrantyOf && r.assignedWorkerId && !r.internal).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200);
+  const out = [];
+  for (const root of roots) {
+    const c = open(user, root.id, ctx); if (!c || !['s', 'a', 'm', 'e'].includes(c.role)) continue;
+    if (c.role === 'm' && root.test) continue;
+    const list = items(c); const last = list[list.length - 1] || {};
+    const w = workerOf(c.current); const rated = [...c.chain].reverse().find((r) => r.review);
+    out.push({ requestId: root.id, title: `${(d().users[root.customerId] || {}).name || 'عميل'} ← ${w ? w.name : 'فني'}`, craft: engine.craftName(root.craft),
+      last: String(last.text || (last.voice ? 'تسجيل صوتي' : last.photo ? 'صورة' : '')).slice(0, 80), at: last.at || root.createdAt,
+      tone: toneOf(c.chain, c.ticket), with: stageName(c.ticket), rating: rated ? rated.review.workerRating : null });
+  }
+  const rank = { escalated: 0, complaint: 1 };
+  return out.sort((a, b) => (rank[a.tone] ?? 2) - (rank[b.tone] ?? 2) || b.at - a.at).slice(0, 100);
 }
 
 // ---------- مرفقات ----------
@@ -174,8 +205,8 @@ function attachments(prefix, body) {
 
 // رسالة في الملف. الملاحظة الداخلية لا تدخل محادثة العميل والفني
 function post(c, body, who) {
-  const note = body.note === true || c.role === 'a';
-  if (note && !['s', 'a', 'm'].includes(c.role)) return { ok: false, error: 'غير مسموح' };
+  const note = body.note === true || c.role === 'a' || c.role === 'e';
+  if (note && !view(c).canNote) return { ok: false, error: 'غير مسموح' };
   if (!note && !view(c).canSend) return { ok: false, error: 'القراءة فقط: لست الفني الحالي' };
   const text = String(body.text || '').trim().slice(0, 500);
   const att = attachments(c.root.id, body); if (att.error) return { ok: false, error: att.error };
@@ -226,9 +257,9 @@ function solved(r, body) {
   let ticket = null; let escalated = false;
   if (!yes) {
     const chain = chainOf(rootOf(r)); const t = ticketOf(chain);
-    if (t && ['open_supervisor', 'open_admin'].includes(t.status)) { ticket = t; t.log = t.log || []; t.log.push({ at: now(), by: 'customer', text: 'قال العميل: ما انحلت' }); }
+    if (t && tickets.OPEN.includes(t.status)) { ticket = t; t.log = t.log || []; t.log.push({ at: now(), by: 'customer', text: 'قال العميل: ما انحلت' }); }
     else {
-      const o = tickets.open({ requestId: r.id, reporter: 'customer', category: 'quality', text: body.text, force: true });
+      const o = tickets.open({ requestId: r.id, reporter: 'customer', category: 'quality', text: body.text, force: true, otherWorker: body.otherWorker === true });
       if (!o.ok) return o;
       ticket = o.ticket;
       if (t && t.status === 'resolved') { const e = tickets.escalate(ticket.id, 'customer', body.text); escalated = e.ok; }   // حُلّت مرة ولم تنفع: إلى الإدارة
@@ -257,4 +288,4 @@ function due(t = now()) {
   return out;
 }
 
-module.exports = { open, view, post, file, addMoney, confirmMoney, closing, solved, forRequest, due, rootOf, chainOf, ticketOf, areaUsers, FAULTS, RESULT };
+module.exports = { threads, open, view, post, file, addMoney, confirmMoney, closing, solved, forRequest, due, rootOf, chainOf, ticketOf, areaUsers, FAULTS, RESULT };

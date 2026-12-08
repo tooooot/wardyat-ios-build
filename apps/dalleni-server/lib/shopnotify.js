@@ -84,7 +84,7 @@ function run(pingUser) {
   // المؤسسة تُشعَر ببلاغ على عاملها (الرد للمحل أولاً)
   for (const t of Object.values(d().tickets || {})) {
     const w = d().workers[t.workerId]; const e = w && w.estId && ests[w.estId];
-    if (!e || t.estNotified || !['open_supervisor', 'open_admin'].includes(t.status) || t.reporter === 'worker') continue;
+    if (!e || t.estNotified || !['open_supervisor', 'open_area', 'open_admin'].includes(t.status) || t.reporter === 'worker') continue;
     t.estNotified = Date.now(); out.push({ p: e, est: true, kind: 'ticket', title: 'بلاغ على أحد عمالك', body: `${w.name || 'عامل'}: ${CAT()[t.category] || 'بلاغ'}. تابعه من لوحة مؤسستك` });
   }
   for (const t of Object.values(d().tickets || {})) {
@@ -97,7 +97,7 @@ function run(pingUser) {
   for (const t of Object.values(d().tickets || {})) {
     const p = partners[t.partnerId]; if (!p || t.reporter === 'worker') continue; const w = d().workers[t.workerId] || {};
     if (t.status === 'open_supervisor' && t.dueAt && t.dueAt - at > 0 && t.dueAt - at <= 3600e3 && !t.dueWarned && at - t.createdAt > 600e3) { t.dueWarned = at; emit(p, 'due', 'بقيت أقل من ساعة على البلاغ', `${w.name || 'فني'}: رد الآن وإلا انتقل للإدارة`, t.id); }
-    if (t.status === 'open_admin' && t.escalatedAt && at - t.escalatedAt < 3 * 3600e3 && !t.shopEscalNotified) { t.shopEscalNotified = at; emit(p, 'escalated', 'انتقل البلاغ إلى الإدارة', `${w.name || 'فني'}: ${t.escalatedBy === 'customer' ? 'العميل لم يرض عن الحل' : 'انتهت مهلتك'}`, t.id); }
+    if (['open_area', 'open_admin'].includes(t.status) && t.escalatedAt && at - t.escalatedAt < 3 * 3600e3 && !t.shopEscalNotified) { t.shopEscalNotified = at; emit(p, 'escalated', 'صُعّد البلاغ', `${w.name || 'فني'}: ${t.escalatedBy === 'customer' ? 'العميل لم يرض عن الحل' : 'انتهت مهلتك'}`, t.id); }
   }
   for (const w of Object.values(d().workers)) {
     const p = w.partnerId && partners[w.partnerId];

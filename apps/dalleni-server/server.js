@@ -518,7 +518,7 @@ async function api(req, res, url) {
     }
     if (m === 'POST' && pk[2]) {
       const r0 = tickets.supervisorResolve(pt, pk[2], body); if (!r0.ok) return fail(res, 400, r0.error);
-      const t = r0.ticket; const q = db().requests[t.requestId]; engine.event(q, 'ticket', r0.amount ? `قرّر المشرف تعويضك ${r0.amount} ريال، وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني الضمان في طريقه إليك بلا كلفة' : 'سيصلحه الفني مجاناً'); store.save(); pushRequest(q);
+      const t = r0.ticket; const q = db().requests[t.requestId]; stagePush(t, pt.userId); engine.event(q, 'ticket', r0.amount ? `قرّر المشرف تعويضك ${r0.amount} ريال، وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني الضمان في طريقه إليك بلا كلفة' : 'سيصلحه الفني مجاناً'); store.save(); pushRequest(q);
       ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني آخر في طريقه إليك بلا أي كلفة' : 'سيصلح الفني المشكلة مجاناً', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
       if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); ping(w2.userId, { title: 'عمل ضمان جديد', body: 'افتح الطلب وتوجّه للعميل (بلا فاتورة)', data: { type: 'assigned', id: r0.job.id }, tag: 'req-' + r0.job.id, urgent: true }); } }
       else if (!r0.amount) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: 'إصلاح مجاني مطلوب', body: 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: q.id }, tag: 'wr-' + q.id }); }
@@ -879,6 +879,7 @@ async function api(req, res, url) {
     const lat = num(body.lat); const lng = num(body.lng);
     if (!craftOk(body.craft) || lat == null || lng == null) return fail(res, 400, 'بيانات الطلب ناقصة');
     if (lat < 15 || lat > 33 || lng < 34 || lng > 56) return fail(res, 400, 'الموقع خارج نطاق الخدمة');
+    if (user.unpaidHold) return fail(res, 403, 'طلباتك موقوفة حتى تسدد أجرة طلب سابق. تواصل مع الإدارة');
     if (!user.phone) {
       const ph = normPhone(body.phone);
       if (!ph) return send(res, 400, { error: 'أضف رقم جوالك ليتواصل معك الفني', needsPhone: true });
@@ -987,21 +988,21 @@ async function api(req, res, url) {
       store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
     }
     if (m === 'POST' && (mm[2] === 'warranty' || mm[2] === 'complain')) {
-      const o = tickets.open({ requestId: r.id, reporter: 'customer', category: body.category || (mm[2] === 'warranty' ? 'quality' : 'other'), text: body.text });
+      const o = tickets.open({ requestId: r.id, reporter: 'customer', category: body.category || (mm[2] === 'warranty' ? 'quality' : 'other'), text: body.text, otherWorker: body.otherWorker === true });
       if (!o.ok) return fail(res, 400, o.error);
       const t = o.ticket; const w = db().workers[r.assignedWorkerId]; const pt = w && w.partnerId && (db().partners || {})[w.partnerId];
-      engine.event(r, 'ticket', 'وصل بلاغك إلى فريق معلم'); store.save(); pushRequest(r);
+      engine.event(r, 'ticket', 'وصل بلاغك إلى فريق معلم'); store.save(); pushRequest(r); stagePush(t);
       if (w && w.userId) ping(w.userId, { title: 'بلاغ على عمل', body: 'تواصل مع العميل وأصلح المشكلة', data: { type: 'warranty', id: r.id }, tag: 'wr-' + r.id });
       return send(res, 200, { ...requestView(r, true), ok: true, ticketId: t.id, claimId: t.claimId || null, partner: pt ? pt.name : null });
     }
     if (m === 'POST' && mm[2] === 'solved') {
       const o = casefile.solved(r, body); if (!o.ok) return fail(res, 400, o.error);
-      if (o.ticket) { engine.event(r, 'ticket', 'قال العميل: ما انحلت'); caseNotSolved(r, o); } store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
+      if (o.ticket) { engine.event(r, 'ticket', 'قال العميل: ما انحلت'); caseNotSolved(r, o); stagePush(o.ticket); } store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
     }
     if (m === 'POST' && mm[2] === 'ticket') {
       const t = tickets.forRequest(r.id, 'customer'); if (!t) return fail(res, 404, 'لا بلاغ');
       const e = tickets.escalate(t.id, 'customer', body.text); if (!e.ok) return fail(res, 400, e.error);
-      engine.event(r, 'ticket', 'أعاد العميل فتح البلاغ'); store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
+      engine.event(r, 'ticket', 'أعاد العميل فتح البلاغ'); store.save(); pushRequest(r); stagePush(e.ticket); return send(res, 200, requestView(r, true));
     }
     if (m === 'POST' && mm[2] === 'dispute') {
       r.disputes = r.disputes || []; r.disputes.push({ id: store.id('d'), text: String(body.text || '').slice(0, 500), at: now(), resolved: false });
@@ -1043,7 +1044,7 @@ async function api(req, res, url) {
     if (!claimWorkerByToken(mt[2], user)) return fail(res, 409, 'تعذّر ربط حسابك بهذه الدعوة');
     store.save(); return send(res, 200, { ok: true, message: 'تم ربط حسابك بملفك، أكمل بياناتك وفعّل «متصل»' });
   }
-  const cs = p.match(/^\/api\/me\/case\/([^/]+)(?:\/(msg|money|file)(?:\/([\w.-]+))?)?$/);
+  const cs = p.match(/^\/api\/me\/case\/([^/]+)(?:\/(msg|money|file|propose|sponsor)(?:\/([\w.-]+))?)?$/);
   if (cs) {
     const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
     const load = () => casefile.open(user, cs[1], { who, inScope });
@@ -1057,6 +1058,17 @@ async function api(req, res, url) {
       const o = casefile.post(c, body, c.role === 'a' ? (who && who.name) || user.name : null); if (!o.ok) return fail(res, 400, o.error);
       caseNotify(c, o, user.id); return send(res, 200, casefile.view(load()));
     }
+    if (m === 'POST' && cs[2] === 'propose') {
+      if (c.role !== 'a' || !c.ticket) return fail(res, 403, 'الاقتراح لمشرف الحي');
+      const o = tickets.propose(c.ticket.id, body, (who && who.name) || user.name); if (!o.ok) return fail(res, 400, o.error);
+      engine.event(c.current, 'ticket', 'رُفع بلاغك إلى الإدارة مع اقتراح مشرف الحي'); store.save(); stagePush(o.ticket, user.id);
+      return send(res, 200, casefile.view(load()));
+    }
+    if (m === 'POST' && cs[2] === 'sponsor') {
+      if (c.role !== 'm' || !c.sponsor) return fail(res, 403, 'للمالك وحده');
+      c.sponsor.canWrite = body.allow === true; audit('sponsorWrite', { name: c.sponsor.name, allow: c.sponsor.canWrite }); store.save();
+      return send(res, 200, casefile.view(load()));
+    }
     if (m === 'POST' && cs[2] === 'money') {
       const o = cs[3] ? casefile.confirmMoney(c, cs[3]) : casefile.addMoney(c, body); if (!o.ok) return fail(res, 400, o.error);
       if (!cs[3]) {
@@ -1067,6 +1079,7 @@ async function api(req, res, url) {
     }
     return fail(res, 404, 'not found');
   }
+  if (p === '/api/me/threads' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, { items: casefile.threads(user, { who, inScope }) }); }
   if (p.startsWith('/api/worker/')) return worker(req, res, url, body, user);
   return fail(res, 404, 'not found');
 }
@@ -1145,6 +1158,15 @@ function chatPost(r, from, body, res, who) {
 const ownerUsers = () => staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner');
 const casePush = (uids, msg, rid) => { for (const id of new Set(uids.filter(Boolean))) ping(id, { ...msg, data: { type: 'case', id: rid }, tag: 'case-' + rid }); };
 const ticketRow = (t) => { const q = db().requests[t.requestId]; return { ...tickets.row(t), visits: q ? casefile.chainOf(casefile.rootOf(q)).filter((x) => x.assignedWorkerId).length : 0, escalatedAt: t.escalatedAt || null }; };
+// عند كل انتقال: من بيده الملف يُنبَّه ليتصرف، والبقية ليعلموا
+const STAGE_AR = { open_supervisor: 'عند المحل', open_area: 'عند مشرف الحي', open_admin: 'عند الإدارة', resolved: 'اتُّخذ إجراء', upheld: 'ثبت البلاغ', rejected: 'لم يثبت' };
+function stagePush(t, byId) {
+  const r = db().requests[t.requestId]; if (!r) return;
+  const w = db().workers[t.workerId] || {}; const pt = t.partnerId && (db().partners || {})[t.partnerId];
+  const est = w.estId && (db().establishments || {})[w.estId];
+  const to = [pt && pt.userId, est && est.userId, ...casefile.areaUsers(pt).map((u) => u.id), ...(['open_admin', 'upheld', 'rejected'].includes(t.status) ? ownerUsers().map((u) => u.id) : [])];
+  casePush(to.filter((id) => id !== byId), { title: `شكوى: ${STAGE_AR[t.status] || ''}`, body: `${w.name || 'فني'} · افتح الملف واقرأ المحادثة`, urgent: tickets.OPEN.includes(t.status) }, casefile.rootOf(r).id);
+}
 function caseNotify(c, o, authorId) {
   const t = c.ticket; const w = db().workers[c.current.assignedWorkerId];
   const to = [c.shop && c.shop.userId, ...(t && t.status === 'open_admin' ? ownerUsers().map((u) => u.id) : [])];
@@ -1515,7 +1537,7 @@ async function worker(req, res, url, body, user) {
     if (mm[2] === 'report' && m === 'POST') {
       if (r.assignedWorkerId !== w.id) return fail(res, 403, 'غير مسموح');
       const o = tickets.open({ requestId: r.id, reporter: 'worker', category: body.category, text: body.text }); if (!o.ok) return fail(res, 400, o.error);
-      engine.event(r, 'ticket', 'بلاغ من الفني'); store.save(); return send(res, 200, { ok: true, ticketId: o.ticket.id });
+      engine.event(r, 'ticket', 'بلاغ من الفني'); store.save(); stagePush(o.ticket, user.id); return send(res, 200, { ok: true, ticketId: o.ticket.id });
     }
     if (mm[2] === 'bill') {
       // الفني يسجّل الفاتورة بعد المعاينة ويرسلها للعميل. السعر يحسبه الخادم من أسعار الفني؛ فارغة = كشف مجاني بلا عمل فيُنهى الطلب
@@ -2108,16 +2130,18 @@ async function admin(req, res, url, body) {
   if (mm && m === 'POST') { const w = d.workers[mm[1]]; if (!w) return fail(res, 404, 'غير موجود'); mediation.setAuthorities(w, body, normPhone); audit('workerAuthorities', { id: w.id }); return send(res, 200, { ok: true, chain: mediation.chain(w) }); }
   if (p === '/tickets' && m === 'GET') {
     const st = url.searchParams.get('status') || 'open';
-    const items = Object.values(tickets.all()).filter((t) => inScope(req.admin, d.requests[t.requestId]) && (st === 'all' || (st === 'open' ? ['open_admin', 'open_supervisor'].includes(t.status) : t.status === st))).sort((a, b) => b.createdAt - a.createdAt).slice(0, 80).map(ticketRow);
+    const items = Object.values(tickets.all()).filter((t) => inScope(req.admin, d.requests[t.requestId]) && (st === 'all' || (st === 'open' ? ['open_admin', 'open_area', 'open_supervisor'].includes(t.status) : t.status === st))).sort((a, b) => b.createdAt - a.createdAt).slice(0, 80).map(ticketRow);
     const f = control.fund(); return send(res, 200, { items, fund: { balance: f.in - f.out }, cap: Number(process.env.CLAIM_CAP || 200), slaHours: tickets.SLA() });
   }
   mm = p.match(/^\/tickets\/([^/]+)\/resolve$/);
   if (mm && m === 'POST') {
     const r0 = tickets.adminResolve(mm[1], body, req.admin && req.admin.name); if (!r0.ok) return fail(res, 400, r0.error);
-    const t = r0.ticket; const q = d.requests[t.requestId]; audit('ticketResolve', { id: t.id, outcome: body.outcome, paid: r0.paid, by: req.admin && req.admin.name });
+    const t = r0.ticket; const q = d.requests[t.requestId]; stagePush(t); audit('ticketResolve', { id: t.id, outcome: body.outcome, paid: r0.paid, by: req.admin && req.admin.name });
     if (q && t.reporter === 'customer') { engine.event(q, 'ticket', t.status === 'upheld' ? 'تم قبول بلاغك' : 'درسنا بلاغك'); store.save(); pushRequest(q); ping(q.customerId, { title: t.status === 'upheld' ? 'تم قبول بلاغك' : 'ردّ على بلاغك', body: t.status === 'upheld' ? (r0.paid ? `عُوّضت بمبلغ ${r0.paid} ريال` : 'نتابع معك') : 'درسنا بلاغك ولم يثبت', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id }); }
     store.save(); return send(res, 200, { ok: true, ticket: tickets.row(t), paid: r0.paid });
   }
+  mm = p.match(/^\/tickets\/([^/]+)\/unhold$/);
+  if (mm && m === 'POST') { const t = tickets.all()[mm[1]]; const q = t && d.requests[t.requestId]; const u = q && d.users[q.customerId]; if (!u || !u.unpaidHold) return fail(res, 404, 'لا إيقاف على هذا العميل'); delete u.unpaidHold; audit('unpaidUnhold', { id: t.id }); store.save(); return send(res, 200, { ok: true }); }
   mm = p.match(/^\/claims\/([^/]+)\/resolve$/);
   if (mm && m === 'POST') { const r = control.resolveClaim(mm[1], body); return r.ok ? send(res, 200, r) : fail(res, 400, r.error); }
   mm = p.match(/^\/districts\/([^/]+)\/candidates$/);
@@ -2880,7 +2904,7 @@ if (require.main === module) {
   require('./lib/server_hooks').onForget((id) => lastView.delete(id));
   const arch = () => { try { const n = require('./lib/archive').run(); if (n) console.log('archived requests', n); } catch (e) { console.error('archive failed', e.message); } };
   setTimeout(arch, 60000); setInterval(arch, 6 * 3600 * 1000);
-  setInterval(() => engine.sweep().then((ex) => (ex || []).forEach((r) => { pushRequest(r); ping(r.customerId, { title: 'طلبك', body: 'لم نصل إلى فني مناسب في منطقتك هذه المرة، سجّلنا طلبك ونخبرك فور توفره', data: { type: 'request', id: r.id }, tag: 'exp-' + r.id }); })).catch((e) => console.error('sweep', e)), 30000);
+  setInterval(() => engine.sweep().then((ex) => (engine.takeSwept().forEach((t) => stagePush(t)), ex || []).forEach((r) => { pushRequest(r); ping(r.customerId, { title: 'طلبك', body: 'لم نصل إلى فني مناسب في منطقتك هذه المرة، سجّلنا طلبك ونخبرك فور توفره', data: { type: 'request', id: r.id }, tag: 'exp-' + r.id }); })).catch((e) => console.error('sweep', e)), 30000);
   setInterval(() => engine.promote().then((list) => list.forEach((r) => { pushRequest(r); notifyWorkers(r); })).catch((e) => logErr(e)), 15000);   // فنيّ ظهر بعد الطلب: يصله الطلب
   setInterval(() => messenger.tick().catch((e) => console.error('messenger', e)), 5000);
   setInterval(() => { try { rtSweep(); } catch (e) { logErr(e); } }, 3000);

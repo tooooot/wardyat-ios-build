@@ -118,6 +118,21 @@ class _RequestScreenState extends State<RequestScreen> {
     }
   }
 
+  Future<void> _notSolved() async {
+    final other = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('من تريد أن يصلحها؟'),
+        content: const Text('بلا أي كلفة عليك'),
+        actions: [
+          TextButton(key: const Key('ns_other'), onPressed: () => Navigator.pop(ctx, true), child: const Text('لا أريد الفني نفسه')),
+          FilledButton(key: const Key('ns_same'), onPressed: () => Navigator.pop(ctx, false), child: const Text('الفني نفسه')),
+        ],
+      ),
+    );
+    if (other != null && mounted) _act('solved', {'solved': false, 'otherWorker': other});
+  }
+
   Future<void> _act(String action, [Map<String, dynamic>? body]) async {
     setState(() => _busy = true);
     try {
@@ -244,7 +259,7 @@ class _RequestScreenState extends State<RequestScreen> {
             const SizedBox(height: 8),
             FilledButton.icon(key: const Key('solved_yes'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E8E3E), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : () => _act('solved', {'solved': true}), icon: const Icon(Icons.check), label: const Text('انحلت')),
             const SizedBox(height: 8),
-            FilledButton.icon(key: const Key('solved_no'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC8321E), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : () => _act('solved', {'solved': false}), icon: const Icon(Icons.close), label: const Text('ما انحلت')),
+            FilledButton.icon(key: const Key('solved_no'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC8321E), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : _notSolved, icon: const Icon(Icons.close), label: const Text('ما انحلت')),
           ],
           if (r['solved'] == true) const Text('أكدت أنها انحلت ✓', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E))),
           if (r['solved'] == false) const Text('سجّلنا أنها ما انحلت، ونتابعها معك', style: TextStyle(fontWeight: FontWeight.w800)),

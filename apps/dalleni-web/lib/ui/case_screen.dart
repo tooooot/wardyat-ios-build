@@ -150,6 +150,32 @@ class _CaseState extends State<CaseScreen> {
     await _post('money', {'kind': kind, 'amount': num.tryParse(amount.text.trim()) ?? 0, if (kind == 'paid_worker') 'workerId': who});
   }
 
+  Future<void> _propose() async {
+    var action = 'redo_same';
+    final amount = TextEditingController(), note = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('اقتراحك للإدارة'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final o in const [('redo_same', 'إصلاح من الفني نفسه'), ('replacement', 'فني بديل'), ('refund', 'استرداد مبلغ'), ('reject', 'الشكوى لا تثبت')])
+                  ChoiceChip(key: Key('pr_${o.$1}'), label: Text(o.$2), selected: action == o.$1, onSelected: (_) => set(() => action = o.$1)),
+              ]),
+              if (action == 'refund') TextField(key: const Key('pr_amount'), controller: amount, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('المبلغ (ريال)'))),
+              TextField(key: const Key('pr_note'), controller: note, decoration: InputDecoration(labelText: tr('ماذا وجدت؟'))),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(key: const Key('pr_ok'), onPressed: () => Navigator.pop(ctx, true), child: const Text('ارفعه للإدارة'))],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _post('propose', {'action': action, 'amount': num.tryParse(amount.text.trim()) ?? 0, 'note': note.text.trim()});
+  }
+
   Widget _chip(String t, {bool red = false}) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(color: red ? guideRed : const Color(0xFFEDF0F7), borderRadius: BorderRadius.circular(14)),
@@ -170,6 +196,8 @@ class _CaseState extends State<CaseScreen> {
           if (h['complaint'] != null) _chip('${h['complaint']}', red: h['complaint'] != 'شكوى مغلقة'),
         ]),
         if (h['with'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('الآن عند: ${h['with']}', key: const Key('case_with'), style: const TextStyle(fontWeight: FontWeight.w800))),
+        if (d['proposal'] != null) Container(key: const Key('case_proposal'), width: double.infinity, margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.all(8), color: taskFill, child: Text('اقتراح ${(d['proposal'] as Map)['by']}: ${(d['proposal'] as Map)['label']}${'${(d['proposal'] as Map)['note']}'.isEmpty ? '' : ' · ${(d['proposal'] as Map)['note']}'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+        if (d['sponsor'] != null) SwitchListTile(key: const Key('case_sponsor'), dense: true, contentPadding: EdgeInsets.zero, title: Text('اسمح للكفيل بالإضافة: ${(d['sponsor'] as Map)['name']}', style: const TextStyle(fontSize: 13)), value: (d['sponsor'] as Map)['canWrite'] == true, onChanged: (v) => _post('sponsor', {'allow': v})),
         Row(children: [
           for (final (i, t) in const [(0, 'المحادثة'), (1, 'الزيارات'), (2, 'المال')])
             Expanded(
@@ -198,7 +226,7 @@ class _CaseState extends State<CaseScreen> {
       );
     }
     final note = type == 'note', report = type == 'report', mine = m['mine'] == true;
-    final bg = note ? const Color(0xFFFFF7D6) : m['from'] == 'admin' ? const Color(0xFFEFE3FF) : m['from'] == 'shop' ? const Color(0xFFE6ECFF) : mine ? const Color(0xFFDCF3E8) : Colors.white;
+    final bg = note ? const Color(0xFFFFF7D6) : m['from'] == 'admin' ? const Color(0xFFEFE3FF) : m['from'] == 'shop' ? const Color(0xFFE6ECFF) : m['from'] == 'est' ? const Color(0xFFFFE9D6) : mine ? const Color(0xFFDCF3E8) : Colors.white;
     final base = '$_path/file';
     return Align(
       alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
@@ -261,6 +289,7 @@ class _CaseState extends State<CaseScreen> {
     final acts = <Widget>[
       if (d['canSendTech'] == true) FilledButton(key: const Key('case_send_tech'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openNotice(context, {'kind': 'shop_ticket', 'ticketId': d['ticketId']}).then((_) => load()), child: const Text('أرسل فنياً')),
       if (d['canDecide'] == true) FilledButton(key: const Key('case_decide'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketsAdminScreen())).then((_) => load()), child: const Text('قرار وإغلاق')),
+      if (d['canPropose'] == true) FilledButton(key: const Key('case_propose'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: _propose, child: const Text('اقترح حلاً')),
       for (final c in maps(d['calls'])) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => safeOpen(context, 'tel:+${c['phone']}'), icon: const Icon(Icons.call, size: 18), label: Text('${c['label']}')),
     ];
     return SafeArea(

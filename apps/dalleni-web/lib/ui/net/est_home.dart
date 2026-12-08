@@ -8,6 +8,7 @@ import 'person_card.dart';
 import '../ext.dart';
 import 'common.dart';
 import '../notices.dart';
+import '../threads_screen.dart';
 
 class EstHome extends StatefulWidget {
   const EstHome({super.key});
@@ -138,6 +139,7 @@ class _EstHomeState extends State<EstHome> {
     } else {
       body = [
         InfoRow(icon: Icons.apartment, title: '${st?['name'] ?? ''}'),
+        InfoRow(key: const Key('est_threads'), icon: Icons.forum_outlined, title: 'محادثات طلبات عمالك', sub: 'للاطلاع: الناجحة والمشتكى عليها', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ThreadsScreen()))),
         InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
       ];
     }
