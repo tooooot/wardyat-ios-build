@@ -504,6 +504,114 @@ def v7(t):
 screen('V8', 'المالية: اليوم', 'tfin', [], 'اليوم', 'المالية')
 screen('V9', 'المسوّق: عمله', 'tmkt', [], 'عملي', 'المسوّق')
 
+# ---------- قصة الشكوى كاملة ----------
+PHOTO = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=='
+Q = {}
+
+
+def ok(r, what):
+    check(r[0] == 200, '%s: %s %s' % (what, r[0], r[1].get('error')))
+    return r[1]
+
+
+def make_job(phone, name, desc):
+    ct, uid = register(phone, name)
+    ok(api('POST', '/api/worker/online', {'online': True, 'lat': 21.541, 'lng': 39.171}, token='tw'), 'متصل')
+    rq = ok(api('POST', '/api/requests', {'craft': 'ac', 'lat': 21.54, 'lng': 39.17, 'desc': desc}, token=ct), 'طلب')['id']
+    ok(api('POST', '/api/worker/requests/%s/offer' % rq, {'etaMin': 10, 'price': 120}, token='tw'), 'عرض')
+    offer = ok(api('GET', '/api/requests/%s' % rq, token=ct), 'قراءة')['offers'][0]['id']
+    ok(api('POST', '/api/requests/%s/accept' % rq, {'offerId': offer}, token=ct), 'قبول')
+    for st in ('enroute', 'arrived', 'inspecting'):
+        ok(api('POST', '/api/worker/requests/%s/status' % rq, {'status': st, 'lat': 21.54, 'lng': 39.17}, token='tw'), st)
+    svc = subprocess.check_output(['node', '-e', "console.log(require('./lib/catalog').ac[0].id)"], cwd=SERVER, text=True).strip()
+    ok(api('POST', '/api/worker/requests/%s/bill' % rq, {'bill': [{'id': svc, 'qty': 1}]}, token='tw'), 'فاتورة')
+    ok(api('POST', '/api/requests/%s/bill' % rq, {'approve': True}, token=ct), 'موافقة')
+    ok(api('POST', '/api/worker/requests/%s/closing' % rq, {'result': 'done', 'photo': PHOTO, 'text': 'نظفت الفلتر وعبأت الغاز'}, token='tw'), 'تقرير')
+    ok(api('POST', '/api/worker/requests/%s/status' % rq, {'status': 'awaiting_payment'}, token='tw'), 'إنهاء')
+    ok(api('POST', '/api/worker/requests/%s/status' % rq, {'status': 'done', 'cashReceived': True}, token='tw'), 'دفع')
+    return ct, rq
+
+
+def threads(t, token, path, caption):
+    t.open(token)
+    for label in path:
+        t.tap(label)
+    t.see('هند الشاكية')
+    t.shot(caption)
+
+
+def open_thread(t, caption):
+    t.tap('هند الشاكية')
+    t.wait(2000)
+    t.shot(caption)
+
+
+STORY = '٨ · قصة شكوى من أولها لآخرها'
+
+
+@test('Q1', STORY, 'طلبان ناجح وضعيف، ثم شكوى العميلة', ['يطلب العميل، يصل الفني ويصلح ويقبض', 'العميلة: «ما انحلت»'], 'تصل الشكوى للمحل أولاً')
+def q1(t):
+    for phone, name, stars in (('0555000301', 'ريم الراضية', 5), ('0555000302', 'خالد المنزعج', 2)):
+        ct, rq = make_job(phone, name, 'مكيف لا يبرد')
+        ok(api('POST', '/api/requests/%s/review' % rq, {'workerRating': stars, 'shopRating': stars}, token=ct), 'تقييم')
+    Q['ct'], Q['rq'] = make_job('0555000303', 'هند الشاكية', 'المكيف يسرّب ماء')
+    ok(api('POST', '/api/me/case/%s/msg' % Q['rq'], {'text': 'رجع التسريب بعد ساعة والسجاد تبلل'}, token=Q['ct']), 'رسالة')
+    ok(api('POST', '/api/requests/%s/solved' % Q['rq'], {'solved': False, 'text': 'رجع التسريب'}, token=Q['ct']), 'ما انحلت')
+    threads(t, 'tshop', ['المزيد', 'محادثات الطلبات'], 'المحل: المحادثات ملوّنة')
+    open_thread(t, 'المحل يقرأ المحادثة من أولها')
+
+
+@test('Q2', STORY, 'المحل يصلح، فيفشل، فيعوّض، فلا ترضى', ['إصلاح من الفني نفسه', 'لم ينفع: بديل أو تعويض', 'العميلة تصعّد'], 'يصل الملف لمشرف الحي')
+def q2(t):
+    tk = lambda: ok(api('GET', '/api/partner/%s/tickets' % ('a' * 32)), 'بلاغات المحل')['items'][0]
+    solve = lambda body: ok(api('POST', '/api/partner/%s/tickets/%s/resolve' % ('a' * 32, tk()['id']), body), 'حل المحل')
+    again = lambda text: ok(api('POST', '/api/requests/%s/ticket' % Q['rq'], {'text': text}, token=Q['ct']), 'تصعيد')
+    solve({'action': 'redo_same'})
+    ok(api('POST', '/api/me/case/%s/msg' % Q['rq'], {'text': 'أبشري، أمر عليك العصر'}, token='tw'), 'رد الفني')
+    again('جاء وما تغير شيء')
+    check(tk()['status'] == 'open_supervisor' and tk()['noSame'], 'لم يعد للمحل بدرجة البديل')
+    solve({'action': 'compensate', 'amount': 30, 'note': 'تعويض عن السجاد'})
+    again('30 ريال لا تكفي')
+    check(tk()['status'] == 'open_area', 'لم يصل مشرف الحي: %s' % tk()['status'])
+
+
+@test('Q3', STORY, 'مشرف الحي يقرأ ويقترح ولا يقرر', ['المزيد ← الوارد ← محادثات الطلبات', 'اقترح حلاً'], 'يُرفع للمالك مع الاقتراح')
+def q3(t):
+    threads(t, 'tsup', ['المزيد', 'الوارد', 'محادثات الطلبات'], 'المشرف: القائمة')
+    open_thread(t, 'المشرف يقرأ الملف')
+    t.tap('اقترح حلاً')
+    t.tap('استرداد مبلغ')
+    t.tap('المبلغ (ريال)')
+    t.pg.keyboard.type('100', delay=60)
+    t.shot('اقتراح المشرف')
+    t.tap('ارفعه للإدارة')
+    t.see('اقتراح سعد المشرف')
+    t.shot('رُفع للإدارة')
+
+
+@test('Q4', STORY, 'الكفيل يطّلع فقط', ['المزيد ← محادثات طلبات عمالك'], 'يرى كل طلبات عماله ولا يكتب')
+def q4(t):
+    threads(t, 'test', ['المزيد', 'محادثات طلبات عمالك'], 'الكفيل: طلبات عماله')
+    open_thread(t, 'الكفيل: قراءة بلا خانة كتابة')
+    check(not t.find('اكتب رسالة', scroll=False), 'للكفيل خانة كتابة')
+
+
+@test('Q5', STORY, 'المالك يقرر', ['محادثات الطلبات ← الملف', 'قرار وتعويض'], 'القرار يظهر للجميع في المحادثة')
+def q5(t):
+    threads(t, 'towner', ['المزيد', 'محادثات الطلبات'], 'المالك: الكل')
+    open_thread(t, 'المالك: الاقتراح وزر الإذن للكفيل')
+    t.tap('قرار')
+    t.shot('البلاغ عند الإدارة')
+    t.tap('ثبت وعوّض')
+    t.shot('مبلغ التعويض')
+    t.tap('ثبّت البلاغ')
+    t.wait(2500)
+    items = ok(api('GET', '/api/admin/tickets?status=all', admin=True), 'بلاغات')['items']
+    check(any(x['status'] == 'upheld' for x in items), 'لم يثبت القرار')
+    threads(t, 'tshop', ['المزيد', 'محادثات الطلبات'], 'بعد القرار عند المحل')
+    open_thread(t, 'المحادثة بقرارها')
+
+
 manual('X1', '٨ · يحتاج جوالك (لا يُنفَّذ آلياً)', 'الدخول بحساب Google أو Apple', ['سجّل خروجاً ثم ادخل بحساب Google'], 'تدخل ولا ترجع لشاشة الدخول', 'قوقل وآبل لا يسمحان بدخول آلي')
 manual('X2', '٨ · يحتاج جوالك (لا يُنفَّذ آلياً)', 'وصول الإشعار على الجوال', ['سجّل حساباً جديداً من جوال آخر'], 'يرن إشعار على جوال المالك', 'لا جوال حقيقي في الاختبار (أكدتَ وصوله في ٧ ديسمبر قبل هذا الإصدار)')
 manual('X3', '٨ · يحتاج جوالك (لا يُنفَّذ آلياً)', 'رابط الدعوة يفتح التطبيق', ['أرسل رابط دعوة لنفسك وافتحه'], 'يفتح التطبيق ويربطك', 'يعتمد على الجوال والمتجر')
