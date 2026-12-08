@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -17,7 +18,7 @@ const queryClient = new QueryClient();
 
 const PageFallback = () => (
   <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-    <div style={{ color: "#666", fontSize: 14 }}>جاري التحميل…</div>
+    <div style={{ color: "#666", fontSize: 14 }}>{L("جاري التحميل…")}</div>
   </div>
 );
 

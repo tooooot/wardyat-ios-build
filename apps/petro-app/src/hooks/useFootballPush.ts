@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -18,7 +19,7 @@ function platform(): 'android' | 'ios' | null {
 async function ensureChannel(PN: typeof import('@capacitor/push-notifications').PushNotifications) {
   if (platform() !== 'android') return;
   try {
-    await PN.createChannel({ id: FOOTBALL_CHANNEL, name: 'نداء الكورة', description: 'تجمّعات الكورة ونداء الكابتن', importance: 5, visibility: 1, vibration: true, lights: true });
+    await PN.createChannel({ id: FOOTBALL_CHANNEL, name: L("نداء الكورة"), description: L("تجمّعات الكورة ونداء الكابتن"), importance: 5, visibility: 1, vibration: true, lights: true });
   } catch { /* القناة موجودة أو غير مدعومة */ }
 }
 
@@ -43,7 +44,7 @@ export function useFootballPush() {
       { token, user_id: userId, platform: plat, client_cap: CLIENT_CAP, updated_at: new Date().toISOString() },
       { onConflict: 'token' },
     );
-    if (e) setError('تعذّر حفظ رمز التنبيه');
+    if (e) setError(L("تعذّر حفظ رمز التنبيه"));
   }, [userId, plat]);
 
   // تسجيل الرمز عند كل فتح (الرمز قد يتغيّر) ما دام مفعّلاً ومسجَّلاً
@@ -57,7 +58,7 @@ export function useFootballPush() {
         const perm = await PushNotifications.checkPermissions();
         if (perm.receive !== 'granted') return;
         handles.push(await PushNotifications.addListener('registration', (t) => { if (!cancelled) void saveToken(t.value); }));
-        handles.push(await PushNotifications.addListener('registrationError', () => { if (!cancelled) setError('تعذّر تسجيل الجهاز للتنبيهات'); }));
+        handles.push(await PushNotifications.addListener('registrationError', () => { if (!cancelled) setError(L("تعذّر تسجيل الجهاز للتنبيهات")); }));
         await ensureChannel(PushNotifications);
         await PushNotifications.register();
       } catch { /* الإضافة غير متوفرة: لا شيء */ }
@@ -79,13 +80,13 @@ export function useFootballPush() {
     try {
       const { PushNotifications } = await import('@capacitor/push-notifications');
       const perm = await PushNotifications.requestPermissions();
-      if (perm.receive !== 'granted') { setError('لم يُمنح إذن الإشعارات. فعّله من إعدادات الجوال.'); return false; }
+      if (perm.receive !== 'granted') { setError(L("لم يُمنح إذن الإشعارات. فعّله من إعدادات الجوال.")); return false; }
       await ensureChannel(PushNotifications);
       localStorage.setItem(KEY, '1');
       setEnabled(true);
       return true;
     } catch {
-      setError('التنبيهات غير متاحة في هذا الإصدار');
+      setError(L("التنبيهات غير متاحة في هذا الإصدار"));
       return false;
     } finally { setBusy(false); }
   }, [supported, userId]);
@@ -101,7 +102,7 @@ export function useFootballPush() {
   const setOptout = useCallback(async (v: boolean) => {
     if (!userId) return false;
     const { error: e } = await db.from('profiles').update({ football_optout: v }).eq('id', userId);
-    if (e) { setError('تعذّر الحفظ، حاول لاحقاً'); return false; }
+    if (e) { setError(L("تعذّر الحفظ، حاول لاحقاً")); return false; }
     setOptoutState(v);
     if (v) await disable();
     return true;

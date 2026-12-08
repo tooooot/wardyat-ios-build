@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 /** تصدير واستعادة سجل العمل الإضافي — منطق نقي (الملف يبقى عند المستخدم، لا رفع لأي سحابة) */
 import { WorkLog, WorkLogMap, DETAIL_KEYS } from '@/utils/workLogs';
 
@@ -11,17 +12,17 @@ export function buildBackup(logs: WorkLogMap, now: Date = new Date()): BackupFil
 }
 
 const CSV_COLS: { h: string; get: (l: WorkLog) => string | number }[] = [
-  { h: 'التاريخ', get: (l) => l.date },
-  { h: 'ساعات العمل الإضافي', get: (l) => l.overtimeHours },
-  { h: 'ساعات ناقصة', get: (l) => l.shortHours ?? '' },
-  { h: 'نوع اليوم', get: (l) => l.kindId ?? '' },
-  { h: 'الوردية', get: (l) => l.shift ?? '' },
-  { h: 'وقت الدخول', get: (l) => l.inTime ?? '' },
-  { h: 'وقت الخروج', get: (l) => l.outTime ?? '' },
-  { h: 'المعتمِد', get: (l) => l.approver ?? '' },
-  { h: 'السبب', get: (l) => l.reason ?? '' },
-  { h: 'سُجّل في', get: (l) => l.recordedAt ?? '' },
-  { h: 'آخر تعديل', get: (l) => l.updatedAt ?? '' },
+  { h: L("التاريخ"), get: (l) => l.date },
+  { h: L("ساعات العمل الإضافي"), get: (l) => l.overtimeHours },
+  { h: L("ساعات ناقصة"), get: (l) => l.shortHours ?? '' },
+  { h: L("نوع اليوم"), get: (l) => l.kindId ?? '' },
+  { h: L("الوردية"), get: (l) => l.shift ?? '' },
+  { h: L("وقت الدخول"), get: (l) => l.inTime ?? '' },
+  { h: L("وقت الخروج"), get: (l) => l.outTime ?? '' },
+  { h: L("المعتمِد"), get: (l) => l.approver ?? '' },
+  { h: L("السبب"), get: (l) => l.reason ?? '' },
+  { h: L("سُجّل في"), get: (l) => l.recordedAt ?? '' },
+  { h: L("آخر تعديل"), get: (l) => l.updatedAt ?? '' },
 ];
 
 function cell(v: string | number): string {
@@ -61,10 +62,10 @@ export type ParseResult = { ok: true; logs: WorkLogMap; skipped: number } | { ok
 /** يقرأ ملف نسخة احتياطية؛ يتجاهل السجلات التالفة ويعدّها */
 export function parseBackup(text: string): ParseResult {
   let data: unknown;
-  try { data = JSON.parse(text); } catch { return { ok: false, error: 'الملف ليس نسخة احتياطية صالحة' }; }
+  try { data = JSON.parse(text); } catch { return { ok: false, error: L("الملف ليس نسخة احتياطية صالحة") }; }
   const d = data as Partial<BackupFile> | null;
-  if (!d || d.format !== BACKUP_FORMAT || !d.logs || typeof d.logs !== 'object') return { ok: false, error: 'الملف ليس من تطبيق ورديات بترو' };
-  if (typeof d.version === 'number' && d.version > BACKUP_VERSION) return { ok: false, error: 'نسخة الملف أحدث من التطبيق، حدّث التطبيق أولاً' };
+  if (!d || d.format !== BACKUP_FORMAT || !d.logs || typeof d.logs !== 'object') return { ok: false, error: L("الملف ليس من تطبيق ورديات بترو") };
+  if (typeof d.version === 'number' && d.version > BACKUP_VERSION) return { ok: false, error: L("نسخة الملف أحدث من التطبيق، حدّث التطبيق أولاً") };
   const logs: WorkLogMap = {};
   let skipped = 0;
   for (const [k, v] of Object.entries(d.logs)) {

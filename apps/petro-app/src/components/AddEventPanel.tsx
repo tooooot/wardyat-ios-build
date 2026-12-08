@@ -1,3 +1,4 @@
+import { L, dfLocale } from '@/i18n/L';
 import { useState } from 'react';
 import { CalendarEvent } from '@/types/shift';
 import { Button } from '@/components/ui/button';
@@ -5,7 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { X, Gift, Plane, Wallet } from 'lucide-react';
 import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -16,9 +16,9 @@ interface AddEventPanelProps {
 }
 
 const eventTypes: { type: CalendarEvent['type']; label: string; icon: React.ReactNode; color: string }[] = [
-  { type: 'vacation', label: 'إجازة شخصية', icon: <Plane className="w-5 h-5" />, color: 'bg-event-holiday/10 text-event-holiday border-event-holiday' },
-  { type: 'occasion', label: 'مناسبة', icon: <Gift className="w-5 h-5" />, color: 'bg-event-occasion/10 text-event-occasion border-event-occasion' },
-  { type: 'salary', label: 'راتب', icon: <Wallet className="w-5 h-5" />, color: 'bg-event-salary/10 text-event-salary border-event-salary' },
+  { type: 'vacation', label: L("إجازة شخصية"), icon: <Plane className="w-5 h-5" />, color: 'bg-event-holiday/10 text-event-holiday border-event-holiday' },
+  { type: 'occasion', label: L("مناسبة"), icon: <Gift className="w-5 h-5" />, color: 'bg-event-occasion/10 text-event-occasion border-event-occasion' },
+  { type: 'salary', label: L("راتب"), icon: <Wallet className="w-5 h-5" />, color: 'bg-event-salary/10 text-event-salary border-event-salary' },
 ];
 
 export function AddEventPanel({ selectedDate, onAdd, onClose }: AddEventPanelProps) {
@@ -29,8 +29,8 @@ export function AddEventPanel({ selectedDate, onAdd, onClose }: AddEventPanelPro
   const handleSubmit = () => {
     if (!title.trim()) {
       toast({
-        title: 'خطأ',
-        description: 'يرجى إدخال عنوان للحدث',
+        title: L("خطأ"),
+        description: L("يرجى إدخال عنوان للحدث"),
         variant: 'destructive',
       });
       return;
@@ -44,8 +44,8 @@ export function AddEventPanel({ selectedDate, onAdd, onClose }: AddEventPanelPro
     });
 
     toast({
-      title: 'تمت الإضافة',
-      description: 'تم إضافة الحدث بنجاح',
+      title: L("تمت الإضافة"),
+      description: L("تم إضافة الحدث بنجاح"),
     });
 
     onClose();
@@ -57,9 +57,9 @@ export function AddEventPanel({ selectedDate, onAdd, onClose }: AddEventPanelPro
         {/* Header */}
         <div className="p-4 border-b border-border flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-foreground">إضافة حدث</h2>
+            <h2 className="text-lg font-bold text-foreground">{L("إضافة حدث")}</h2>
             <p className="text-sm text-muted-foreground">
-              {format(selectedDate, 'EEEE، d MMMM yyyy', { locale: ar })}
+              {format(selectedDate, 'EEEE، d MMMM yyyy', { locale: dfLocale })}
             </p>
           </div>
           <button
@@ -73,7 +73,7 @@ export function AddEventPanel({ selectedDate, onAdd, onClose }: AddEventPanelPro
         <div className="p-4 space-y-5">
           {/* Event Type */}
           <div className="space-y-2">
-            <Label className="text-sm text-muted-foreground">نوع الحدث</Label>
+            <Label className="text-sm text-muted-foreground">{L("نوع الحدث")}</Label>
             <div className="grid grid-cols-2 gap-2">
               {eventTypes.map((type) => (
                 <button
@@ -95,34 +95,34 @@ export function AddEventPanel({ selectedDate, onAdd, onClose }: AddEventPanelPro
 
           {/* Title */}
           <div className="space-y-2">
-            <Label className="text-sm text-muted-foreground">العنوان</Label>
+            <Label className="text-sm text-muted-foreground">{L("العنوان")}</Label>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="مثال: إجازة مدرسية"
-              className="text-right"
+              placeholder={L("مثال: إجازة مدرسية")}
+              className="text-start"
             />
           </div>
 
           {/* Description */}
           <div className="space-y-2">
-            <Label className="text-sm text-muted-foreground">ملاحظات (اختياري)</Label>
+            <Label className="text-sm text-muted-foreground">{L("ملاحظات (اختياري)")}</Label>
             <Input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="أي تفاصيل إضافية..."
-              className="text-right"
+              placeholder={L("أي تفاصيل إضافية...")}
+              className="text-start"
             />
           </div>
 
           {/* Note */}
           <p className="text-xs text-muted-foreground text-center">
-            هذه الأحداث خاصة بك فقط. الإجازات الرسمية تُدار من قبل الإدارة وتظهر تلقائياً.
+            {L("هذه الأحداث خاصة بك فقط. الإجازات الرسمية تُدار من قبل الإدارة وتظهر تلقائياً.")}
           </p>
 
           {/* Submit */}
           <Button onClick={handleSubmit} className="w-full">
-            إضافة الحدث
+            {L("إضافة الحدث")}
           </Button>
         </div>
       </div>

@@ -1,10 +1,11 @@
+import { L } from '@/i18n/L';
 import { useEffect, useRef, useState } from 'react';
 
 export type Reaction = 'goal' | 'miss';
 
 const COPY: Record<Reaction, { src: string; title: string; sub: string; emoji: string; bg: string }> = {
-  goal: { src: '/football/goal.mp4', title: 'هدف! 🎉', sub: 'تم تسجيلك، نراك في الملعب', emoji: '⚽🥅', bg: 'from-emerald-600 to-green-900' },
-  miss: { src: '/football/miss.mp4', title: 'فاتتنا الفرصة!', sub: 'لعلها في المرة القادمة', emoji: '😩', bg: 'from-slate-600 to-slate-900' },
+  goal: { src: '/football/goal.mp4', title: L("هدف! 🎉"), sub: L("تم تسجيلك، نراك في الملعب"), emoji: '⚽🥅', bg: 'from-emerald-600 to-green-900' },
+  miss: { src: '/football/miss.mp4', title: L("فاتتنا الفرصة!"), sub: L("لعلها في المرة القادمة"), emoji: '😩', bg: 'from-slate-600 to-slate-900' },
 };
 const WAIT_SRC = '/football/wait.mp4';
 /** إن لم يصل الرد خلال هذه المدة نُغلق دون نتيجة (الخطأ يظهر في toast من الصفحة) */
@@ -75,7 +76,7 @@ export function FootballReaction({ kind, onDone }: { kind: Reaction | null; onDo
     <div
       data-testid={waiting ? 'reaction-wait' : `reaction-${shown}`}
       role="dialog"
-      aria-label={waiting ? 'لحظة الترقّب' : c.title}
+      aria-label={waiting ? L("لحظة الترقّب") : c.title}
       onClick={waiting ? (kind ? () => { setShown(kind); setShowResult(true); } : undefined) : onDone}
       className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-b ${waiting ? 'from-slate-700 to-slate-950' : c.bg} text-white`}
     >
@@ -87,7 +88,7 @@ export function FootballReaction({ kind, onDone }: { kind: Reaction | null; onDo
             <div className="animate-pulse text-center text-7xl">⚽</div>
           )}
           <div className="relative z-10 mt-auto mb-24 w-full px-6 text-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]">
-            <div className="text-2xl font-extrabold">لحظة…</div>
+            <div className="text-2xl font-extrabold">{L("لحظة…")}</div>
           </div>
         </>
       ) : (
@@ -102,7 +103,7 @@ export function FootballReaction({ kind, onDone }: { kind: Reaction | null; onDo
           <div className="relative z-10 mt-auto mb-24 w-full px-6 text-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]">
             <div className="text-3xl font-extrabold">{c.title}</div>
             <div className="mt-1 text-base opacity-90">{c.sub}</div>
-            <div className="mt-4 text-xs opacity-70">المس الشاشة للإغلاق</div>
+            <div className="mt-4 text-xs opacity-70">{L("المس الشاشة للإغلاق")}</div>
           </div>
         </>
       )}

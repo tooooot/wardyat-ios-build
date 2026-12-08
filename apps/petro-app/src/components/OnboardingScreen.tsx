@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useState } from 'react';
 import { ShiftGroup } from '@/types/shift';
 import { Button } from '@/components/ui/button';
@@ -29,10 +30,10 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
       {/* Welcome Text */}
       <div className="text-center mb-10">
         <h1 className="text-3xl font-bold text-foreground mb-3">
-          أهلاً بك في تقويم التشغيل
+          {L("أهلاً بك في تقويم التشغيل")}
         </h1>
         <p className="text-muted-foreground text-lg">
-          اختر مجموعتك لعرض جدول ورديتك
+          {L("اختر مجموعتك لعرض جدول ورديتك")}
         </p>
       </div>
 
@@ -62,13 +63,13 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
         size="lg"
         className="w-full max-w-xs h-14 text-lg font-bold rounded-xl shadow-lg"
       >
-        ابدأ الآن
+        {L("ابدأ الآن")}
       </Button>
 
       {/* Footer */}
       <div className="mt-auto pt-8 text-center">
         <p className="text-xs text-muted-foreground">
-          يمكنك تغيير مجموعتك لاحقاً من الإعدادات
+          {L("يمكنك تغيير مجموعتك لاحقاً من الإعدادات")}
         </p>
       </div>
     </div>

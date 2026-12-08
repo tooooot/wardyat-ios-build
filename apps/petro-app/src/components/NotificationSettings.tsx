@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useState, useEffect } from 'react';
 import { Bell, BellOff, Clock, Calendar } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
@@ -32,13 +33,13 @@ export function NotificationSettings({ settings, onUpdate }: NotificationSetting
         onUpdate({ ...settings, enabled: true });
         setPermissionState('granted');
         toast({
-          title: 'تم تفعيل التنبيهات',
-          description: 'ستصلك تنبيهات قبل الدوام',
+          title: L("تم تفعيل التنبيهات"),
+          description: L("ستصلك تنبيهات قبل الدوام"),
         });
       } else {
         toast({
-          title: 'لم يتم التفعيل',
-          description: 'يرجى السماح بالإشعارات من إعدادات الجهاز',
+          title: L("لم يتم التفعيل"),
+          description: L("يرجى السماح بالإشعارات من إعدادات الجهاز"),
           variant: 'destructive',
         });
       }
@@ -60,7 +61,7 @@ export function NotificationSettings({ settings, onUpdate }: NotificationSetting
       <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/20">
         <div className="flex items-center gap-3">
           <BellOff className="w-5 h-5 text-destructive" />
-          <p className="text-sm text-destructive">متصفحك لا يدعم الإشعارات</p>
+          <p className="text-sm text-destructive">{L("متصفحك لا يدعم الإشعارات")}</p>
         </div>
       </div>
     );
@@ -77,9 +78,9 @@ export function NotificationSettings({ settings, onUpdate }: NotificationSetting
             <BellOff className="w-5 h-5 text-muted-foreground" />
           )}
           <div>
-            <p className="font-medium text-foreground">تفعيل التنبيهات</p>
+            <p className="font-medium text-foreground">{L("تفعيل التنبيهات")}</p>
             <p className="text-sm text-muted-foreground">
-              {settings.enabled ? 'التنبيهات مفعلة' : 'التنبيهات معطلة'}
+              {settings.enabled ? L("التنبيهات مفعلة") : L("التنبيهات معطلة")}
             </p>
           </div>
         </div>
@@ -95,14 +96,14 @@ export function NotificationSettings({ settings, onUpdate }: NotificationSetting
           <div className="p-4 rounded-xl bg-secondary/50 border border-border space-y-3">
             <div className="flex items-center gap-3">
               <Clock className="w-5 h-5 text-primary" />
-              <Label className="font-medium text-foreground">تنبيه قبل الدوام</Label>
+              <Label className="font-medium text-foreground">{L("تنبيه قبل الدوام")}</Label>
             </div>
             <Select
               value={settings.beforeShiftHours}
               onValueChange={handleReminderTimeChange}
             >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="اختر الوقت" />
+                <SelectValue placeholder={L("اختر الوقت")} />
               </SelectTrigger>
               <SelectContent>
                 {REMINDER_OPTIONS.map((option) => (
@@ -119,9 +120,9 @@ export function NotificationSettings({ settings, onUpdate }: NotificationSetting
             <div className="flex items-center gap-3">
               <Calendar className="w-5 h-5 text-primary" />
               <div>
-                <p className="font-medium text-foreground">تنبيه آخر يوم إجازة</p>
+                <p className="font-medium text-foreground">{L("تنبيه آخر يوم إجازة")}</p>
                 <p className="text-sm text-muted-foreground">
-                  تنبيهك مساءً أن غداً دوام
+                  {L("تنبيهك مساءً أن غداً دوام")}
                 </p>
               </div>
             </div>

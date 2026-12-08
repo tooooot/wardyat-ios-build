@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useState, useEffect } from 'react';
 import { Bell, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -43,9 +44,9 @@ export function NotificationPermissionBanner({ onPermissionGranted }: Notificati
           <Bell className="w-5 h-5 text-primary" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-foreground text-sm">تفعيل الإشعارات</h3>
+          <h3 className="font-semibold text-foreground text-sm">{L("تفعيل الإشعارات")}</h3>
           <p className="text-xs text-muted-foreground mt-1">
-            فعّل الإشعارات لتصلك تذكيرات بمواعيد الدوام والأحداث المهمة
+            {L("فعّل الإشعارات لتصلك تذكيرات بمواعيد الدوام والأحداث المهمة")}
           </p>
           <div className="flex gap-2 mt-3">
             <Button
@@ -53,7 +54,7 @@ export function NotificationPermissionBanner({ onPermissionGranted }: Notificati
               onClick={handleRequestPermission}
               className="h-8 text-xs"
             >
-              تفعيل
+              {L("تفعيل")}
             </Button>
             <Button
               size="sm"
@@ -61,7 +62,7 @@ export function NotificationPermissionBanner({ onPermissionGranted }: Notificati
               onClick={handleDismiss}
               className="h-8 text-xs"
             >
-              لاحقاً
+              {L("لاحقاً")}
             </Button>
           </div>
         </div>

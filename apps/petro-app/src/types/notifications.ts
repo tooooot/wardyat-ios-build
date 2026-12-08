@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 export type ReminderTime = '1' | '2' | '3.5';
 
 export interface NotificationSettings {
@@ -13,7 +14,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
 };
 
 export const REMINDER_OPTIONS: { value: ReminderTime; label: string }[] = [
-  { value: '1', label: 'ساعة واحدة' },
-  { value: '2', label: 'ساعتين' },
-  { value: '3.5', label: '٣ ساعات ونص' },
+  { value: '1', label: L("ساعة واحدة") },
+  { value: '2', label: L("ساعتين") },
+  { value: '3.5', label: L("٣ ساعات ونص") },
 ];

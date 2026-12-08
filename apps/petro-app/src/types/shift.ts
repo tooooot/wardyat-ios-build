@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 export type ShiftType = 'morning' | 'afternoon' | 'night' | 'off';
 export type ShiftGroup = 'A' | 'B' | 'C' | 'D';
 
@@ -59,10 +60,10 @@ export interface VacationSuggestion {
 }
 
 export const SHIFT_LABELS: Record<ShiftType, string> = {
-  morning: 'دوام صبح',
-  afternoon: 'دوام العصر',
-  night: 'دوام ليل',
-  off: 'راحة',
+  morning: L("دوام صبح"),
+  afternoon: L("دوام العصر"),
+  night: L("دوام ليل"),
+  off: L("راحة"),
 };
 
 export const DEFAULT_PATTERN: ShiftPattern = {

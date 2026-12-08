@@ -1,8 +1,8 @@
+import { L, dfLocale } from '@/i18n/L';
 import { Bell, BellOff, Check, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PushNotification } from '@/types/pushNotification';
 import { formatDistanceToNow, parseISO } from 'date-fns';
-import { ar } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 
 interface NotificationsPageProps {
@@ -37,7 +37,7 @@ export function NotificationsPage({
     <div className="flex flex-col h-full">
       {/* Header Actions */}
       <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-border">
-        <h2 className="font-semibold text-foreground">الإشعارات</h2>
+        <h2 className="font-semibold text-foreground">{L("الإشعارات")}</h2>
         <div className="flex gap-2">
           {hasUnread && (
             <Button
@@ -47,7 +47,7 @@ export function NotificationsPage({
               className="h-8 text-xs gap-1"
             >
               <Check className="w-3.5 h-3.5" />
-              قراءة الكل
+              {L("قراءة الكل")}
             </Button>
           )}
           {notifications.length > 0 && (
@@ -58,7 +58,7 @@ export function NotificationsPage({
               className="h-8 text-xs gap-1 text-destructive hover:text-destructive"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              مسح
+              {L("مسح")}
             </Button>
           )}
         </div>
@@ -71,9 +71,9 @@ export function NotificationsPage({
             <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mb-4">
               <BellOff className="w-8 h-8 text-muted-foreground" />
             </div>
-            <h3 className="font-medium text-foreground">لا توجد إشعارات</h3>
+            <h3 className="font-medium text-foreground">{L("لا توجد إشعارات")}</h3>
             <p className="text-sm text-muted-foreground mt-1">
-              ستظهر هنا الإشعارات عند وصولها
+              {L("ستظهر هنا الإشعارات عند وصولها")}
             </p>
           </div>
         ) : (
@@ -83,7 +83,7 @@ export function NotificationsPage({
                 key={notification.id}
                 onClick={() => onMarkAsRead(notification.id)}
                 className={cn(
-                  'w-full text-right p-4 hover:bg-muted/50 transition-colors',
+                  'w-full text-start p-4 hover:bg-muted/50 transition-colors',
                   !notification.read && 'bg-primary/5'
                 )}
               >
@@ -107,7 +107,7 @@ export function NotificationsPage({
                     <p className="text-[10px] text-muted-foreground/70 mt-1">
                       {formatDistanceToNow(parseISO(notification.date), {
                         addSuffix: true,
-                        locale: ar,
+                        locale: dfLocale,
                       })}
                     </p>
                   </div>

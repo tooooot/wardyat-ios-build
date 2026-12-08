@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useState } from 'react';
 import { isWidgetPlatform, WIDGET_THEMES, getWidgetTheme, setWidgetTheme, type WidgetThemeId } from '@/utils/shiftWidget';
 import { WidgetSheet } from '@/components/AddWidgetCard';
@@ -10,11 +11,11 @@ export function WidgetThemeSettings() {
   const pick = (id: WidgetThemeId) => { setTheme(id); void setWidgetTheme(id); };
   return (
     <div data-testid="widget-theme" className="space-y-3">
-      <h3 className="text-lg font-semibold text-foreground">ألوان الأداة</h3>
+      <h3 className="text-lg font-semibold text-foreground">{L("ألوان الأداة")}</h3>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        أضف الأداة من شاشة جوالك الرئيسية (ضغط مطوّل على الشاشة الرئيسية ← الأدوات ← ورديات بترو): ورديتي، وشريط الوردية (أندرويد)، وتقويم الورديات. اختر ألوانها هنا.
+        {L("أضف الأداة من شاشة جوالك الرئيسية (ضغط مطوّل على الشاشة الرئيسية ← الأدوات ← ورديات بترو): ورديتي، وشريط الوردية (أندرويد)، وتقويم الورديات. اختر ألوانها هنا.")}
       </p>
-      <button onClick={() => setOpen(true)} className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">أضف الويدجت</button>
+      <button onClick={() => setOpen(true)} className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">{L("أضف الويدجت")}</button>
       {open && <WidgetSheet onLater={() => setOpen(false)} onDone={() => setOpen(false)} />}
       <div className="grid grid-cols-5 gap-2">
         {WIDGET_THEMES.map((t) => (

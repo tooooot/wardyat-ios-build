@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { ReactNode, useState } from 'react';
 import { ChevronDown, LucideIcon } from 'lucide-react';
 
@@ -18,7 +19,7 @@ export function HeroCard({ label, value, projected, period, progress, progressLa
         <div className="text-4xl font-extrabold tracking-tight" data-testid="hero-value">{value}</div>
         {projected && (
           <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs">
-            <span className="text-white/80">المتوقع نهاية الفترة</span>
+            <span className="text-white/80">{L("المتوقع نهاية الفترة")}</span>
             <b>{projected}</b>
           </div>
         )}
@@ -77,7 +78,7 @@ export function ExplainRow({ icon: Icon, title, subtitle, value, soon, tone, exp
   return (
     <div>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-        className="flex w-full items-center gap-3 px-4 py-3 text-right active:bg-secondary/50">
+        className="flex w-full items-center gap-3 px-4 py-3 text-start active:bg-secondary/50">
         <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full ${tone === 'in' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'}`}>
           <Icon className="h-4 w-4" />
         </span>
@@ -85,15 +86,15 @@ export function ExplainRow({ icon: Icon, title, subtitle, value, soon, tone, exp
           <span className="block text-sm font-semibold">{title}</span>
           {subtitle && <span className="block truncate text-[11px] text-muted-foreground">{subtitle}</span>}
         </span>
-        <span className="text-left">
+        <span className="text-end">
           <span className={`block text-sm font-bold ${tone === 'in' ? '' : 'text-rose-600 dark:text-rose-400'}`}>{value}</span>
-          {soon && soon !== value && <span className="block text-[10px] text-muted-foreground" data-testid="line-soon">المتوقع {soon}</span>}
+          {soon && soon !== value && <span className="block text-[10px] text-muted-foreground" data-testid="line-soon">{L("المتوقع")}{' '}{soon}</span>}
         </span>
         <ChevronDown className={`h-4 w-4 flex-shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div className="mx-4 mb-3 rounded-xl bg-secondary/50 p-3 text-[12px] leading-relaxed text-foreground/85" data-testid="explain">
-          <div className="mb-1 text-[11px] font-bold text-primary">من أين جاء هذا الرقم؟</div>
+          <div className="mb-1 text-[11px] font-bold text-primary">{L("من أين جاء هذا الرقم؟")}</div>
           {explain}
         </div>
       )}
@@ -115,7 +116,7 @@ export function Collapsible({ title, children, testid }: { title: string; childr
   const [open, setOpen] = useState(false);
   return (
     <div className="rounded-2xl border border-border bg-card shadow-sm" data-testid={testid}>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-3 text-right">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-3 text-start">
         <span className="text-sm font-bold">{title}</span>
         <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>

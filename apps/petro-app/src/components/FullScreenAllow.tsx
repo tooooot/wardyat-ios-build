@@ -1,3 +1,4 @@
+import { DIR, L } from '@/i18n/L';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { isNativeApp } from '@/utils/capacitorPush';
@@ -30,12 +31,12 @@ export function FullScreenAllow() {
 
   if (!needs) return null;
   return (
-    <div data-testid="fullscreen-allow" className="rounded-2xl border border-amber-400/40 bg-amber-500/5 p-4 space-y-2" dir="rtl">
-      <div className="font-bold text-foreground">📱 اجعل النداء يملأ الشاشة</div>
+    <div data-testid="fullscreen-allow" className="rounded-2xl border border-amber-400/40 bg-amber-500/5 p-4 space-y-2" dir={DIR}>
+      <div className="font-bold text-foreground">{L("📱 اجعل النداء يملأ الشاشة")}</div>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        لتظهر شاشة النداء فوق القفل كالمكالمة اسمح بـ«الإشعارات بملء الشاشة» للتطبيق. بدونها يصلك إشعار منبثق بزرّي «جاي معكم / مشغول».
+        {L("لتظهر شاشة النداء فوق القفل كالمكالمة اسمح بـ«الإشعارات بملء الشاشة» للتطبيق. بدونها يصلك إشعار منبثق بزرّي «جاي معكم / مشغول».")}
       </p>
-      <Button size="sm" variant="outline" onClick={() => plug?.openFullScreenSettings()}>فتح الإعداد</Button>
+      <Button size="sm" variant="outline" onClick={() => plug?.openFullScreenSettings()}>{L("فتح الإعداد")}</Button>
     </div>
   );
 }

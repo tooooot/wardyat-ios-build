@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useState, useEffect } from 'react';
 import petroLogo from '@/assets/petro-rabigh-logo.png';
 import { supabase } from '@/integrations/supabase/client';
@@ -8,7 +9,7 @@ interface SplashScreenProps {
 
 export function SplashScreen({ onComplete }: SplashScreenProps) {
   const [isVisible, setIsVisible] = useState(true);
-  const [disclaimer, setDisclaimer] = useState('هذا التطبيق اجتهاد شخصي غير رسمي');
+  const [disclaimer, setDisclaimer] = useState(L("هذا التطبيق اجتهاد شخصي غير رسمي"));
   const [useOriginalLogo, setUseOriginalLogo] = useState(true);
 
   useEffect(() => {
@@ -68,8 +69,8 @@ export function SplashScreen({ onComplete }: SplashScreenProps) {
           )}
         </div>
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-white mb-1">تقويم التشغيل</h1>
-          <p className="text-white/70 text-sm">بترو رابغ</p>
+          <h1 className="text-2xl font-bold text-white mb-1">{L("تقويم التشغيل")}</h1>
+          <p className="text-white/70 text-sm">{L("بترو رابغ")}</p>
         </div>
         <div className="mt-4">
           <div className="w-8 h-8 border-3 border-white/30 border-t-white rounded-full animate-spin" />

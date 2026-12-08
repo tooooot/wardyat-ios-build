@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -12,49 +13,49 @@ interface HolidayFilter {
 export const HOLIDAY_FILTERS: HolidayFilter[] = [
   { 
     id: 'citizen_account',
-    label: 'حساب المواطن', 
+    label: L("حساب المواطن"), 
     type: 'citizen_account',
     bgColor: 'bg-cyan-500',
     textColor: 'text-white',
   },
   { 
     id: 'ramadan',
-    label: 'رمضان', 
+    label: L("رمضان"), 
     type: 'ramadan',
     bgColor: 'bg-purple-500',
     textColor: 'text-white',
   },
   { 
     id: 'eid_fitr',
-    label: 'عيد الفطر', 
+    label: L("عيد الفطر"), 
     type: 'eid_fitr',
     bgColor: 'bg-pink-500',
     textColor: 'text-white',
   },
   { 
     id: 'eid_adha',
-    label: 'عيد الأضحى', 
+    label: L("عيد الأضحى"), 
     type: 'eid_adha',
     bgColor: 'bg-rose-500',
     textColor: 'text-white',
   },
   { 
     id: 'national_day',
-    label: 'اليوم الوطني', 
+    label: L("اليوم الوطني"), 
     type: 'national_day',
     bgColor: 'bg-green-600',
     textColor: 'text-white',
   },
   { 
     id: 'founding_day',
-    label: 'يوم التأسيس', 
+    label: L("يوم التأسيس"), 
     type: 'founding_day',
     bgColor: 'bg-emerald-600',
     textColor: 'text-white',
   },
   { 
     id: 'school',
-    label: 'إجازات مدرسية', 
+    label: L("إجازات مدرسية"), 
     type: 'school',
     bgColor: 'bg-orange-500',
     textColor: 'text-white',

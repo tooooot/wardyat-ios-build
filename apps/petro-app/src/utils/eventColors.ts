@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 /**
  * Single source of truth for event-type colors. Used by:
  *   - CalendarDay (bottom strips)
@@ -46,18 +47,18 @@ export const COLOR_META: Record<EventKind, {
   arLabel: string;
   enLabel: string;
 }> = {
-  salary:          { strip: 'bg-emerald-500',   bg: 'bg-emerald-500/10',  border: 'border-emerald-500/30',  text: 'text-emerald-700 dark:text-emerald-300',   hex: '#10b981', Icon: Wallet,         arLabel: 'راتب',              enLabel: 'Salary' },
-  national_day:    { strip: 'bg-green-600',     bg: 'bg-green-500/10',    border: 'border-green-500/30',    text: 'text-green-700 dark:text-green-300',       hex: '#16a34a', Icon: Star,           arLabel: 'اليوم الوطني',     enLabel: 'National Day' },
-  founding_day:    { strip: 'bg-emerald-700',   bg: 'bg-emerald-600/10',  border: 'border-emerald-600/30',  text: 'text-emerald-800 dark:text-emerald-200',   hex: '#047857', Icon: Building2,      arLabel: 'يوم التأسيس',      enLabel: 'Founding Day' },
-  eid_fitr:        { strip: 'bg-pink-500',      bg: 'bg-pink-500/10',     border: 'border-pink-500/30',     text: 'text-pink-700 dark:text-pink-300',         hex: '#ec4899', Icon: Sparkles,       arLabel: 'عيد الفطر',         enLabel: 'Eid Al-Fitr' },
-  eid_adha:        { strip: 'bg-rose-500',      bg: 'bg-rose-500/10',     border: 'border-rose-500/30',     text: 'text-rose-700 dark:text-rose-300',         hex: '#f43f5e', Icon: Sparkles,       arLabel: 'عيد الأضحى',       enLabel: 'Eid Al-Adha' },
-  ramadan:         { strip: 'bg-purple-500',    bg: 'bg-purple-500/10',   border: 'border-purple-500/30',   text: 'text-purple-700 dark:text-purple-300',     hex: '#a855f7', Icon: Moon,           arLabel: 'رمضان',             enLabel: 'Ramadan' },
-  school:          { strip: 'bg-blue-500',      bg: 'bg-blue-500/10',     border: 'border-blue-500/30',     text: 'text-blue-700 dark:text-blue-300',         hex: '#3b82f6', Icon: GraduationCap,  arLabel: 'إجازة مدارس',      enLabel: 'School holiday' },
-  school_eid:      { strip: 'bg-orange-500',    bg: 'bg-orange-500/10',   border: 'border-orange-500/30',   text: 'text-orange-700 dark:text-orange-300',     hex: '#f97316', Icon: GraduationCap,  arLabel: 'إجازة مدارس (عيد)',enLabel: 'School Eid break' },
-  citizen_account: { strip: 'bg-cyan-500',      bg: 'bg-cyan-500/10',     border: 'border-cyan-500/30',     text: 'text-cyan-700 dark:text-cyan-300',         hex: '#06b6d4', Icon: Users,          arLabel: 'حساب المواطن',     enLabel: 'Citizen Account' },
-  vacation:        { strip: 'bg-red-500',       bg: 'bg-red-500/10',      border: 'border-red-500/30',      text: 'text-red-700 dark:text-red-300',           hex: '#ef4444', Icon: Plane,          arLabel: 'إجازة',             enLabel: 'Leave' },
-  personal:        { strip: 'bg-amber-500',     bg: 'bg-amber-500/10',    border: 'border-amber-500/30',    text: 'text-amber-700 dark:text-amber-300',       hex: '#f59e0b', Icon: Star,           arLabel: 'شخصية',             enLabel: 'Personal' },
-  other:           { strip: 'bg-slate-400',     bg: 'bg-slate-500/10',    border: 'border-slate-500/30',    text: 'text-slate-700 dark:text-slate-300',       hex: '#64748b', Icon: Star,           arLabel: 'حدث',                enLabel: 'Event' },
+  salary:          { strip: 'bg-emerald-500',   bg: 'bg-emerald-500/10',  border: 'border-emerald-500/30',  text: 'text-emerald-700 dark:text-emerald-300',   hex: '#10b981', Icon: Wallet,         arLabel: L("راتب"),              enLabel: 'Salary' },
+  national_day:    { strip: 'bg-green-600',     bg: 'bg-green-500/10',    border: 'border-green-500/30',    text: 'text-green-700 dark:text-green-300',       hex: '#16a34a', Icon: Star,           arLabel: L("اليوم الوطني"),     enLabel: 'National Day' },
+  founding_day:    { strip: 'bg-emerald-700',   bg: 'bg-emerald-600/10',  border: 'border-emerald-600/30',  text: 'text-emerald-800 dark:text-emerald-200',   hex: '#047857', Icon: Building2,      arLabel: L("يوم التأسيس"),      enLabel: 'Founding Day' },
+  eid_fitr:        { strip: 'bg-pink-500',      bg: 'bg-pink-500/10',     border: 'border-pink-500/30',     text: 'text-pink-700 dark:text-pink-300',         hex: '#ec4899', Icon: Sparkles,       arLabel: L("عيد الفطر"),         enLabel: 'Eid Al-Fitr' },
+  eid_adha:        { strip: 'bg-rose-500',      bg: 'bg-rose-500/10',     border: 'border-rose-500/30',     text: 'text-rose-700 dark:text-rose-300',         hex: '#f43f5e', Icon: Sparkles,       arLabel: L("عيد الأضحى"),       enLabel: 'Eid Al-Adha' },
+  ramadan:         { strip: 'bg-purple-500',    bg: 'bg-purple-500/10',   border: 'border-purple-500/30',   text: 'text-purple-700 dark:text-purple-300',     hex: '#a855f7', Icon: Moon,           arLabel: L("رمضان"),             enLabel: 'Ramadan' },
+  school:          { strip: 'bg-blue-500',      bg: 'bg-blue-500/10',     border: 'border-blue-500/30',     text: 'text-blue-700 dark:text-blue-300',         hex: '#3b82f6', Icon: GraduationCap,  arLabel: L("إجازة مدارس"),      enLabel: 'School holiday' },
+  school_eid:      { strip: 'bg-orange-500',    bg: 'bg-orange-500/10',   border: 'border-orange-500/30',   text: 'text-orange-700 dark:text-orange-300',     hex: '#f97316', Icon: GraduationCap,  arLabel: L("إجازة مدارس (عيد)"),enLabel: 'School Eid break' },
+  citizen_account: { strip: 'bg-cyan-500',      bg: 'bg-cyan-500/10',     border: 'border-cyan-500/30',     text: 'text-cyan-700 dark:text-cyan-300',         hex: '#06b6d4', Icon: Users,          arLabel: L("حساب المواطن"),     enLabel: 'Citizen Account' },
+  vacation:        { strip: 'bg-red-500',       bg: 'bg-red-500/10',      border: 'border-red-500/30',      text: 'text-red-700 dark:text-red-300',           hex: '#ef4444', Icon: Plane,          arLabel: L("إجازة"),             enLabel: 'Leave' },
+  personal:        { strip: 'bg-amber-500',     bg: 'bg-amber-500/10',    border: 'border-amber-500/30',    text: 'text-amber-700 dark:text-amber-300',       hex: '#f59e0b', Icon: Star,           arLabel: L("شخصية"),             enLabel: 'Personal' },
+  other:           { strip: 'bg-slate-400',     bg: 'bg-slate-500/10',    border: 'border-slate-500/30',    text: 'text-slate-700 dark:text-slate-300',       hex: '#64748b', Icon: Star,           arLabel: L("حدث"),                enLabel: 'Event' },
 };
 
 /** Map a raw CalendarEvent to a specific EventKind based on type + title. */

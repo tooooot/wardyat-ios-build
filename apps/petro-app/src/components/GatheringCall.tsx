@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -100,10 +101,10 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
       { onConflict: 'gathering_id,device_id' },
     );
     if (error) {
-      toast.error('تعذّر تسجيل ردّك، حاول مرة ثانية');
+      toast.error(L("تعذّر تسجيل ردّك، حاول مرة ثانية"));
       return;
     }
-    toast.success(status === 'arrived' ? '📍 وصلتَ! عرف الكابتن بوصولك' : status === 'coming' ? '🏃 عرف الكابتن أنك في الطريق' : 'تم، لعلها في المرة القادمة');
+    toast.success(status === 'arrived' ? L("📍 وصلتَ! عرف الكابتن بوصولك") : status === 'coming' ? L("🏃 عرف الكابتن أنك في الطريق") : L("تم، لعلها في المرة القادمة"));
     load();
   }
 
@@ -161,15 +162,15 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
         .select()
         .single();
       if (error || !call) {
-        toast.error('تعذّر إرسال النداء');
+        toast.error(L("تعذّر إرسال النداء"));
         return;
       }
       const title = kind === 'call' ? `⚽ ${name} ينادي: تجمّع الكورة!` : `⏰ تذكير من ${name}`;
       const res = await sendPush(call as CallRow, kind === 'reminder', title, message);
       toast.success(
         res.total === 0
-          ? 'تم النداء — لا متاحين الآن حسب جداول الورديات'
-          : `📣 وصل النداء لـ ${res.sent} من ${res.total} متاح الآن${res.noPush > 0 ? ` (${res.noPush} إشعاراتهم غير مفعّلة)` : ''}`,
+          ? L("تم النداء — لا متاحين الآن حسب جداول الورديات")
+          : L("📣 وصل النداء لـ {0} من {1} متاح الآن{2}", res.sent, res.total, res.noPush > 0 ? L(" ({0} إشعاراتهم غير مفعّلة)", res.noPush) : ''),
       );
       load();
     } finally {
@@ -182,18 +183,18 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
     const known = new Map<string, { device_id: string; name: string; arrival: ArrivalRow | null }>();
     targets.forEach(t => {
       if (t.device_id === firstCall?.captain_device_id) return;
-      known.set(t.device_id, { device_id: t.device_id, name: t.player_name || 'لاعب', arrival: byDevice.get(t.device_id) ?? null });
+      known.set(t.device_id, { device_id: t.device_id, name: t.player_name || L("لاعب"), arrival: byDevice.get(t.device_id) ?? null });
     });
     arrivals.forEach(a => {
       if (a.device_id === firstCall?.captain_device_id || known.has(a.device_id)) return;
-      known.set(a.device_id, { device_id: a.device_id, name: a.player_name || 'لاعب', arrival: a });
+      known.set(a.device_id, { device_id: a.device_id, name: a.player_name || L("لاعب"), arrival: a });
     });
     return Array.from(known.values());
   }, [arrivals, targets, firstCall]);
 
   // ===== لا يوجد نداء بعد =====
   if (!firstCall) {
-    if (!canCall) return <p className="text-sm text-muted-foreground text-center">بانتظار نداء الكابتن…</p>;
+    if (!canCall) return <p className="text-sm text-muted-foreground text-center">{L("بانتظار نداء الكابتن…")}</p>;
     return (
       <Button
         data-testid="start-call"
@@ -201,8 +202,8 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
         disabled={busy}
         onClick={() => requireName(() => startCall('call'))}
       >
-        <Megaphone className="w-5 h-5 ml-2" />
-        أنا الكابتن — ناد التجمّع{freeNow ? ` (متاح الآن ${freeNow.available})` : ''}
+        <Megaphone className="w-5 h-5 me-2" />
+        {L("أنا الكابتن — ناد التجمّع")}{freeNow ? L(" (متاح الآن {0})", freeNow.available) : ''}
       </Button>
     );
   }
@@ -219,16 +220,16 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
     return (
       <div data-testid="captain-board" className="rounded-xl border-2 border-orange-400/60 bg-orange-50 dark:bg-orange-950/20 p-3 space-y-3">
         <div className="flex items-center justify-between">
-          <div className="font-bold flex items-center gap-2"><Megaphone className="w-5 h-5 text-orange-500" /> لوحة الكابتن</div>
+          <div className="font-bold flex items-center gap-2"><Megaphone className="w-5 h-5 text-orange-500" />{' '}{L("لوحة الكابتن")}</div>
           <div className="flex gap-1 text-xs">
-            {freeNow && <Badge variant="outline">متاح الآن {freeNow.available}</Badge>}
-            <Badge className="bg-green-600">وصل {counts.arrived}</Badge>
-            <Badge className="bg-blue-600">في الطريق {counts.coming}</Badge>
-            <Badge variant="secondary">لم يردّ {counts.silent}</Badge>
+            {freeNow && <Badge variant="outline">{L("متاح الآن")}{' '}{freeNow.available}</Badge>}
+            <Badge className="bg-green-600">{L("وصل")}{' '}{counts.arrived}</Badge>
+            <Badge className="bg-blue-600">{L("في الطريق")}{' '}{counts.coming}</Badge>
+            <Badge variant="secondary">{L("لم يردّ")}{' '}{counts.silent}</Badge>
           </div>
         </div>
         <ul className="space-y-1">
-          {board.length === 0 && <li className="text-sm text-muted-foreground">لا يوجد لاعبون مسجّلون بعد</li>}
+          {board.length === 0 && <li className="text-sm text-muted-foreground">{L("لا يوجد لاعبون مسجّلون بعد")}</li>}
           {board.map(b => {
             const st = b.arrival?.status;
             const late = isLate && st !== 'arrived' && st !== 'cant';
@@ -236,11 +237,11 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
               <li key={b.device_id} data-testid="board-row" data-status={st ?? 'silent'} className="flex items-center justify-between text-sm bg-background/70 rounded-lg px-3 py-2">
                 <span className="font-medium">{b.name}</span>
                 <span className="flex items-center gap-2">
-                  {late && <Badge variant="destructive">متأخر</Badge>}
-                  {st === 'arrived' && <span className="text-green-600">📍 وصل</span>}
-                  {st === 'coming' && <span className="text-blue-600">🏃 في الطريق{b.arrival?.eta_minutes ? ` (${b.arrival.eta_minutes} د)` : ''}</span>}
-                  {st === 'cant' && <span className="text-muted-foreground">😅 لا يستطيع</span>}
-                  {!st && <span className="text-muted-foreground">⏳ لم يردّ</span>}
+                  {late && <Badge variant="destructive">{L("متأخر")}</Badge>}
+                  {st === 'arrived' && <span className="text-green-600">{L("📍 وصل")}</span>}
+                  {st === 'coming' && <span className="text-blue-600">{L("🏃 في الطريق")}{b.arrival?.eta_minutes ? L(" ({0} د)", b.arrival.eta_minutes) : ''}</span>}
+                  {st === 'cant' && <span className="text-muted-foreground">{L("😅 لا يستطيع")}</span>}
+                  {!st && <span className="text-muted-foreground">{L("⏳ لم يردّ")}</span>}
                 </span>
               </li>
             );
@@ -253,8 +254,8 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
           disabled={busy || counts.silent === 0}
           onClick={() => startCall('reminder')}
         >
-          <BellRing className="w-4 h-4 ml-2" />
-          ذكّر من لم يردّ ({counts.silent})
+          <BellRing className="w-4 h-4 me-2" />
+          {L("ذكّر من لم يردّ (")}{counts.silent})
         </Button>
       </div>
     );
@@ -265,25 +266,25 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
     <div data-testid="player-call" className="rounded-xl border-2 border-orange-400/60 bg-orange-50 dark:bg-orange-950/20 p-3 space-y-3">
       <div className="flex items-center gap-2 font-bold">
         <Megaphone className="w-5 h-5 text-orange-500 animate-pulse" />
-        {firstCall.captain_name || 'الكابتن'} ينادي!
+        {firstCall.captain_name || L("الكابتن")}{' '}{L("ينادي!")}
       </div>
       <p className="text-sm">{lastCall?.message}</p>
       {myArrival?.status === 'arrived' ? (
-        <div className="text-green-600 font-bold text-center py-2">📍 سجّلنا وصولك</div>
+        <div className="text-green-600 font-bold text-center py-2">{L("📍 سجّلنا وصولك")}</div>
       ) : myArrival?.status === 'cant' ? (
-        <div className="text-center text-muted-foreground py-2">😅 أبلغتَ الكابتن أنك لا تستطيع</div>
+        <div className="text-center text-muted-foreground py-2">{L("😅 أبلغتَ الكابتن أنك لا تستطيع")}</div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2">
             <Button data-testid="btn-arrived" className="h-12 bg-green-600 hover:bg-green-700" onClick={() => requireName(() => respond('arrived'))}>
-              <MapPinCheck className="w-5 h-5 ml-1" /> وصلت
+              <MapPinCheck className="w-5 h-5 me-1" />{' '}{L("وصلت")}
             </Button>
             <Button data-testid="btn-cant" variant="outline" className="h-12" onClick={() => requireName(() => respond('cant'))}>
-              <XCircle className="w-5 h-5 ml-1" /> لا أستطيع
+              <XCircle className="w-5 h-5 me-1" />{' '}{L("لا أستطيع")}
             </Button>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm flex items-center gap-1"><Footprints className="w-4 h-4" /> أنا في الطريق، سأصل خلال:</span>
+            <span className="text-sm flex items-center gap-1"><Footprints className="w-4 h-4" />{' '}{L("أنا في الطريق، سأصل خلال:")}</span>
             {ETA_CHOICES.map(m => (
               <Button
                 key={m}
@@ -292,7 +293,7 @@ export function GatheringCall({ gatheringId, gatheringTime, fieldName, deviceId,
                 variant={myArrival?.status === 'coming' && myArrival.eta_minutes === m ? 'default' : 'outline'}
                 onClick={() => requireName(() => respond('coming', m))}
               >
-                {m} د
+                {m}{' '}{L("د")}
               </Button>
             ))}
           </div>

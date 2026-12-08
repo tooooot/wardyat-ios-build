@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -132,7 +133,7 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
       // ورمز الهوية (idToken) يحوي البريد والاسم أصلاً.
       const res = await SocialLogin.login({ provider: 'google', options: {} });
       const idToken = (res.result as { idToken?: string | null }).idToken;
-      if (!idToken) throw new Error('لم يصل رمز الدخول من Google');
+      if (!idToken) throw new Error(L("لم يصل رمز الدخول من Google"));
       const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
       if (error) throw error;
       return;
@@ -145,7 +146,7 @@ export function AuthProviderRoot({ children }: { children: ReactNode }) {
       options: { scopes: ['email', 'name'], nonce: await sha256Hex(rawNonce) },
     });
     const r = res.result as { idToken?: string | null; profile?: { givenName?: string | null; familyName?: string | null } };
-    if (!r.idToken) throw new Error('لم يصل رمز الدخول من Apple');
+    if (!r.idToken) throw new Error(L("لم يصل رمز الدخول من Apple"));
     const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: r.idToken, nonce: rawNonce });
     if (error) throw error;
     // Apple تعطي الاسم مرة واحدة فقط عند أول دخول — نحفظه فوراً

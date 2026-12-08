@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 interface ShiftLegendItem {
@@ -12,35 +13,35 @@ interface ShiftLegendItem {
 const shiftItems: ShiftLegendItem[] = [
   { 
     type: 'morning', 
-    label: 'دوام صبح', 
-    short: 'ص', 
+    label: L("دوام صبح"), 
+    short: L("ص"), 
     bgColor: 'bg-amber-100 dark:bg-amber-900/50',
     textColor: 'text-amber-600 dark:text-amber-300',
-    description: 'وردية الصباح'
+    description: L("وردية الصباح")
   },
   { 
     type: 'afternoon', 
-    label: 'دوام العصر', 
-    short: 'م', 
+    label: L("دوام العصر"), 
+    short: L("م"), 
     bgColor: 'bg-orange-100 dark:bg-emerald-900/50',
     textColor: 'text-orange-600 dark:text-emerald-300',
-    description: 'وردية العصر'
+    description: L("وردية العصر")
   },
   { 
     type: 'night', 
-    label: 'دوام ليل', 
-    short: 'ل', 
+    label: L("دوام ليل"), 
+    short: L("ل"), 
     bgColor: 'bg-indigo-100 dark:bg-indigo-900/50',
     textColor: 'text-indigo-600 dark:text-indigo-300',
-    description: 'وردية الليل'
+    description: L("وردية الليل")
   },
   { 
     type: 'off', 
-    label: 'راحة', 
-    short: 'ر',
+    label: L("راحة"), 
+    short: L("ر"),
     bgColor: 'bg-gray-100 dark:bg-gray-800',
     textColor: 'text-gray-600 dark:text-gray-400',
-    description: 'يوم راحة'
+    description: L("يوم راحة")
   },
 ];
 

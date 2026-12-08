@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { ShiftType, SHIFT_LABELS } from '@/types/shift';
 
 export async function requestNotificationPermission(): Promise<boolean> {
@@ -29,8 +30,8 @@ export function sendShiftReminder(shiftType: ShiftType, hoursRemaining: number) 
   if (Notification.permission !== 'granted') return;
 
   const shiftLabel = SHIFT_LABELS[shiftType];
-  const title = `⏰ تذكير بالدوام`;
-  const body = `باقي ${hoursRemaining} ساعة على وردية ${shiftLabel}`;
+  const title = L("⏰ تذكير بالدوام");
+  const body = L("باقي {0} ساعة على وردية {1}", hoursRemaining, shiftLabel);
 
   new Notification(title, {
     body,
@@ -45,8 +46,8 @@ export function sendLastOffDayReminder(nextShiftType: ShiftType) {
   if (nextShiftType === 'off') return;
 
   const shiftLabel = SHIFT_LABELS[nextShiftType];
-  const title = `📅 غداً دوام!`;
-  const body = `غداً تبدأ وردية ${shiftLabel}`;
+  const title = L("📅 غداً دوام!");
+  const body = L("غداً تبدأ وردية {0}", shiftLabel);
 
   new Notification(title, {
     body,

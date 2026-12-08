@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 /** دعوة مشرف: منتقي جهات الاتصال الأصلي + استقبال رابط الدعوة petro://invite/<token> + نص الرسالة. */
 import { registerPlugin, Capacitor } from '@capacitor/core';
 
@@ -31,7 +32,7 @@ export function waNumber(raw: string): string {
 }
 
 export function inviteMessage(roleLabel: string, token: string): string {
-  return `دعوة لإدارة «ورديات بترو» بدور: ${roleLabel}\n\nافتح الرابط، يحمّل لك التطبيق إن لم يكن عندك، ثم ادخل بـ Google أو Apple:\n${inviteUrl(token)}\n\nالرابط لك وحدك ويصلح ٣ أيام.`;
+  return L("دعوة لإدارة «ورديات بترو» بدور: {0}\n\nافتح الرابط، يحمّل لك التطبيق إن لم يكن عندك، ثم ادخل بـ Google أو Apple:\n{1}\n\nالرابط لك وحدك ويصلح ٣ أيام.", roleLabel, inviteUrl(token));
 }
 
 /** يستمع للرابط (تطبيق حيّ) ويأخذ ما حُفظ في البدء البارد؛ يحفظ الرمز ليُقبل بعد الدخول */

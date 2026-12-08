@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useState } from 'react';
 import { format } from 'date-fns';
 import { Plus, Trash2 } from 'lucide-react';
@@ -15,7 +16,7 @@ interface Props {
   onHoursSystem?: (h: 8 | 12) => void;
 }
 
-const TYPE_LABEL: Record<ShiftType, string> = { morning: 'صباح', afternoon: 'عصر', night: 'ليل', off: 'راحة' };
+const TYPE_LABEL: Record<ShiftType, string> = { morning: L("صباح"), afternoon: L("عصر"), night: L("ليل"), off: L("راحة") };
 const TYPE_STYLE: Record<ShiftType, string> = {
   morning: 'bg-amber-100 text-amber-800',
   afternoon: 'bg-orange-200 text-orange-800',
@@ -27,7 +28,7 @@ const TYPE_STYLE: Record<ShiftType, string> = {
 const TEMPLATES: { id: string; name: string; hours: 8 | 12; blocks: ScheduleBlock[] }[] = [
   {
     id: 'seven-three',
-    name: '٧ صباح – ٣ راحة – ٧ ليل – ٤ راحة (١٢ ساعة)',
+    name: L("٧ صباح – ٣ راحة – ٧ ليل – ٤ راحة (١٢ ساعة)"),
     hours: 12,
     blocks: [
       { type: 'morning', days: 7 }, { type: 'off', days: 3 },
@@ -82,39 +83,39 @@ export function CustomScheduleEditor({ custom, onChange, onHoursSystem }: Props)
     <div className="space-y-3" data-testid="custom-schedule">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">جدول دوام مخصص</h3>
+          <h3 className="text-lg font-semibold text-foreground">{L("جدول دوام مخصص")}</h3>
           <p className="text-xs text-muted-foreground">
-            لمن دوامه مختلف عن الجدول المعتاد (مثل ٧ و٣). متوقف افتراضياً، وإيقافه يعيد جدولك المعتاد كما هو.
+            {L("لمن دوامه مختلف عن الجدول المعتاد (مثل ٧ و٣). متوقف افتراضياً، وإيقافه يعيد جدولك المعتاد كما هو.")}
           </p>
         </div>
-        <Switch aria-label="تفعيل الجدول المخصص" checked={on} onCheckedChange={toggle} />
+        <Switch aria-label={L("تفعيل الجدول المخصص")} checked={on} onCheckedChange={toggle} />
       </div>
 
       {on && (
         <div className="rounded-xl border border-border bg-card p-3 space-y-4">
           <div className="space-y-2">
-            <div className="text-sm font-semibold">قوالب جاهزة</div>
+            <div className="text-sm font-semibold">{L("قوالب جاهزة")}</div>
             {TEMPLATES.map((t) => (
               <button
                 key={t.id}
                 disabled={t.hours === 12 && !HOURS_12_AVAILABLE}
                 onClick={() => applyTemplate(t.id)}
-                className="w-full rounded-lg border border-primary/40 text-primary text-sm p-2 text-right disabled:opacity-50"
+                className="w-full rounded-lg border border-primary/40 text-primary text-sm p-2 text-start disabled:opacity-50"
               >
-                {t.name}{t.hours === 12 && !HOURS_12_AVAILABLE ? ' — غير متاح مؤقتاً' : ''}
+                {t.name}{t.hours === 12 && !HOURS_12_AVAILABLE ? L(" — غير متاح مؤقتاً") : ''}
               </button>
             ))}
-            <p className="text-[11px] text-muted-foreground">القالب يضبط نظام الساعات على ١٢. عدّل الكتل إن اختلف جدولك.</p>
+            <p className="text-[11px] text-muted-foreground">{L("القالب يضبط نظام الساعات على ١٢. عدّل الكتل إن اختلف جدولك.")}</p>
           </div>
 
           {custom && (
             <>
               <div className="space-y-2">
-                <div className="text-sm font-semibold">كتل الدورة ({toArabicNumerals(len)} يوماً)</div>
+                <div className="text-sm font-semibold">{L("كتل الدورة (")}{toArabicNumerals(len)}{' '}{L("يوماً)")}</div>
                 {custom.blocks.map((b, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <select
-                      aria-label={`نوع الكتلة ${i + 1}`}
+                      aria-label={L("نوع الكتلة {0}", i + 1)}
                       value={b.type}
                       onChange={(e) => setBlocks(custom.blocks.map((x, j) => (j === i ? { ...x, type: e.target.value as ShiftType } : x)))}
                       className="flex-1 rounded-lg border border-border bg-card px-2 py-2 text-sm"
@@ -124,14 +125,14 @@ export function CustomScheduleEditor({ custom, onChange, onHoursSystem }: Props)
                       ))}
                     </select>
                     <Input
-                      aria-label={`أيام الكتلة ${i + 1}`}
+                      aria-label={L("أيام الكتلة {0}", i + 1)}
                       className="w-20"
                       type="number" min="1" max="60"
                       value={b.days}
                       onChange={(e) => setBlocks(custom.blocks.map((x, j) => (j === i ? { ...x, days: clampDays(parseInt(e.target.value)) } : x)))}
                     />
-                    <span className="text-xs text-muted-foreground">يوم</span>
-                    <button aria-label={`حذف الكتلة ${i + 1}`} onClick={() => setBlocks(custom.blocks.filter((_, j) => j !== i))}>
+                    <span className="text-xs text-muted-foreground">{L("يوم")}</span>
+                    <button aria-label={L("حذف الكتلة {0}", i + 1)} onClick={() => setBlocks(custom.blocks.filter((_, j) => j !== i))}>
                       <Trash2 className="w-4 h-4 text-destructive" />
                     </button>
                   </div>
@@ -140,23 +141,23 @@ export function CustomScheduleEditor({ custom, onChange, onHoursSystem }: Props)
                   onClick={() => setBlocks([...custom.blocks, { type: 'off', days: 1 }])}
                   className="flex items-center gap-1 text-sm text-primary font-semibold"
                 >
-                  <Plus className="w-4 h-4" /> إضافة كتلة
+                  <Plus className="w-4 h-4" />{' '}{L("إضافة كتلة")}
                 </button>
               </div>
 
               <div className="space-y-1">
-                <label className="text-sm font-semibold">أنا اليوم في اليوم رقم (من {toArabicNumerals(len)}) من الدورة</label>
+                <label className="text-sm font-semibold">{L("أنا اليوم في اليوم رقم (من")}{' '}{toArabicNumerals(len)}{L(") من الدورة")}</label>
                 <Input
-                  aria-label="اليوم الحالي من الدورة"
+                  aria-label={L("اليوم الحالي من الدورة")}
                   type="number" min="1" max={len}
                   value={dayNow}
                   onChange={(e) => setToday(parseInt(e.target.value))}
                 />
-                <p className="text-[11px] text-muted-foreground">يُحسب جدولك كله منه، فلا تحتاج لتاريخ بداية.</p>
+                <p className="text-[11px] text-muted-foreground">{L("يُحسب جدولك كله منه، فلا تحتاج لتاريخ بداية.")}</p>
               </div>
 
               <div>
-                <div className="text-sm font-semibold mb-1">معاينة أسبوعين</div>
+                <div className="text-sm font-semibold mb-1">{L("معاينة أسبوعين")}</div>
                 <div className="grid grid-cols-7 gap-1" data-testid="custom-preview">
                   {preview.map((t, i) => (
                     <div key={i} className={`rounded text-center text-[11px] py-1 ${TYPE_STYLE[t]} ${i === 0 ? 'ring-2 ring-primary' : ''}`}>

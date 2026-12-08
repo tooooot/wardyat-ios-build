@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { NotificationSettings as NotificationSettingsType } from '@/types/notifications';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { Bell } from 'lucide-react';
@@ -15,8 +16,8 @@ export function RemindersPage({ notificationSettings, onNotificationSettingsChan
           <Bell className="w-5 h-5 text-primary" />
         </div>
         <div>
-          <h2 className="text-lg font-bold text-foreground">تنبيهات الدوام</h2>
-          <p className="text-sm text-muted-foreground">إدارة تذكيرات الورديات</p>
+          <h2 className="text-lg font-bold text-foreground">{L("تنبيهات الدوام")}</h2>
+          <p className="text-sm text-muted-foreground">{L("إدارة تذكيرات الورديات")}</p>
         </div>
       </div>
       

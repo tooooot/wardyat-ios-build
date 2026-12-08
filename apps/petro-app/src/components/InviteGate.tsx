@@ -1,3 +1,4 @@
+import { L, DIR } from '@/i18n/L';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -7,7 +8,7 @@ import { PENDING_KEY, TOKEN_RE, listenForInvites } from '@/utils/inviteLink';
 import { ROLE_NAME, type Role } from '@/components/PeoplePages';
 
 interface Preview { role: Role | null; field_name: string | null; shift_group: string | null; status: string }
-const REASON: Record<string, string> = { unknown: 'الرابط غير صحيح.', used: 'استُخدم هذا الرابط من قبل.', expired: 'انتهت صلاحية الرابط (٣ أيام). اطلب رابطاً جديداً.', revoked: 'أُلغي هذا الرابط.' };
+const REASON: Record<string, string> = { unknown: L("الرابط غير صحيح."), used: L("استُخدم هذا الرابط من قبل."), expired: L("انتهت صلاحية الرابط (٣ أيام). اطلب رابطاً جديداً."), revoked: L("أُلغي هذا الرابط.") };
 
 /** يستقبل رابط الدعوة: يعرض الدور، يطلب الدخول بـ Google/Apple إن لزم، ثم يربط الدور بالحساب. */
 export function InviteGate() {
@@ -31,35 +32,35 @@ export function InviteGate() {
     setBusy(true);
     const { error } = await (supabase as any).rpc('redeem_role_invite_link', { _token: token });
     setBusy(false);
-    if (error) { toast.error('تعذّر قبول الدعوة. اطلب رابطاً جديداً.'); close(); return; }
-    toast.success('صار الدور لك');
+    if (error) { toast.error(L("تعذّر قبول الدعوة. اطلب رابطاً جديداً.")); close(); return; }
+    toast.success(L("صار الدور لك"));
     refreshRoles();
     close();
   };
 
-  const label = preview?.role ? [ROLE_NAME[preview.role], preview.field_name, preview.shift_group ? `مجموعة ${preview.shift_group}` : null].filter(Boolean).join(' · ') : '';
+  const label = preview?.role ? [ROLE_NAME[preview.role], preview.field_name, preview.shift_group ? L("مجموعة {0}", preview.shift_group) : null].filter(Boolean).join(' · ') : '';
   const bad = preview && preview.status !== 'ok' ? (REASON[preview.status] ?? REASON.unknown) : null;
 
   return (
-    <div data-testid="invite-gate" dir="rtl" className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 sm:items-center">
+    <div data-testid="invite-gate" dir={DIR} className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 sm:items-center">
       <div className="w-full max-w-sm space-y-4 rounded-t-3xl bg-background p-5 sm:rounded-3xl">
-        <div className="text-lg font-bold text-foreground">دعوة لإدارة «ورديات بترو»</div>
+        <div className="text-lg font-bold text-foreground">{L("دعوة لإدارة «ورديات بترو»")}</div>
         {!signedIn ? (
           <>
-            <p className="text-sm text-muted-foreground">سجّل الدخول بحسابك ليصير الدور لك.</p>
+            <p className="text-sm text-muted-foreground">{L("سجّل الدخول بحسابك ليصير الدور لك.")}</p>
             <LoginPage embedded />
           </>
         ) : !preview ? (
-          <p className="text-sm text-muted-foreground">أتحقق من الدعوة…</p>
+          <p className="text-sm text-muted-foreground">{L("أتحقق من الدعوة…")}</p>
         ) : bad ? (
           <p className="text-sm text-destructive">{bad}</p>
         ) : (
-          <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">دورك: <span className="font-bold text-primary">{label}</span></div>
+          <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm">{L("دورك:")}{' '}<span className="font-bold text-primary">{label}</span></div>
         )}
         {signedIn && preview?.status === 'ok' && (
-          <button data-testid="invite-accept" disabled={busy} onClick={accept} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? 'جارٍ الربط…' : 'اقبل الدعوة'}</button>
+          <button data-testid="invite-accept" disabled={busy} onClick={accept} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? L("جارٍ الربط…") : L("اقبل الدعوة")}</button>
         )}
-        <button onClick={close} className="w-full rounded-xl border border-border py-3 text-sm font-semibold">{signedIn && preview?.status === 'ok' ? 'لاحقاً' : 'إغلاق'}</button>
+        <button onClick={close} className="w-full rounded-xl border border-border py-3 text-sm font-semibold">{signedIn && preview?.status === 'ok' ? L("لاحقاً") : L("إغلاق")}</button>
       </div>
     </div>
   );

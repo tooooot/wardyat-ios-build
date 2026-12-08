@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/hooks/use-toast';
@@ -10,9 +11,9 @@ interface Props {
 }
 
 const ROWS: { key: keyof ReminderSettings['times']; label: string; hint: string }[] = [
-  { key: 'morning', label: 'بعد الوردية الصباحية', hint: 'في نفس اليوم' },
-  { key: 'afternoon', label: 'بعد وردية العصر', hint: 'في نفس اليوم' },
-  { key: 'night', label: 'بعد الوردية الليلية', hint: 'صباح اليوم التالي' },
+  { key: 'morning', label: L("بعد الوردية الصباحية"), hint: L("في نفس اليوم") },
+  { key: 'afternoon', label: L("بعد وردية العصر"), hint: L("في نفس اليوم") },
+  { key: 'night', label: L("بعد الوردية الليلية"), hint: L("صباح اليوم التالي") },
 ];
 
 /** تذكير يومي بتسجيل العمل الإضافي — متوقف افتراضياً، ويظهر على الجوال فقط */
@@ -24,7 +25,7 @@ export function OvertimeReminderSettings({ settings, onChange }: Props) {
     if (await requestReminderPermission()) {
       onChange({ enabled: true });
     } else {
-      toast({ title: 'الإشعارات غير مفعّلة', description: 'فعّلها لهذا التطبيق من إعدادات الجهاز ثم أعد المحاولة.' });
+      toast({ title: L("الإشعارات غير مفعّلة"), description: L("فعّلها لهذا التطبيق من إعدادات الجهاز ثم أعد المحاولة.") });
     }
   };
 
@@ -32,12 +33,12 @@ export function OvertimeReminderSettings({ settings, onChange }: Props) {
     <div className="space-y-3" data-testid="reminder-settings">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">تذكير العمل الإضافي</h3>
+          <h3 className="text-lg font-semibold text-foreground">{L("تذكير العمل الإضافي")}</h3>
           <p className="text-xs text-muted-foreground">
-            إشعار هادئ بعد نهاية كل وردية يسألك: هل اشتغلت عملاً إضافياً؟ ولا يظهر في اليوم الذي سجّلته فيه.
+            {L("إشعار هادئ بعد نهاية كل وردية يسألك: هل اشتغلت عملاً إضافياً؟ ولا يظهر في اليوم الذي سجّلته فيه.")}
           </p>
         </div>
-        <Switch aria-label="تفعيل تذكير العمل الإضافي" checked={settings.enabled} onCheckedChange={toggle} />
+        <Switch aria-label={L("تفعيل تذكير العمل الإضافي")} checked={settings.enabled} onCheckedChange={toggle} />
       </div>
       {settings.enabled && (
         <div className="rounded-xl border border-border bg-card p-3 space-y-3">
@@ -48,7 +49,7 @@ export function OvertimeReminderSettings({ settings, onChange }: Props) {
                 <div className="text-[11px] text-muted-foreground">{r.hint}</div>
               </div>
               <Input
-                aria-label={`وقت التذكير ${r.label}`}
+                aria-label={L("وقت التذكير {0}", r.label)}
                 type="time"
                 className="w-28"
                 value={settings.times[r.key]}
@@ -56,7 +57,7 @@ export function OvertimeReminderSettings({ settings, onChange }: Props) {
               />
             </div>
           ))}
-          <p className="text-[11px] text-muted-foreground">اضبط الأوقات على ما يناسب نهاية ورديتك الفعلية.</p>
+          <p className="text-[11px] text-muted-foreground">{L("اضبط الأوقات على ما يناسب نهاية ورديتك الفعلية.")}</p>
         </div>
       )}
     </div>

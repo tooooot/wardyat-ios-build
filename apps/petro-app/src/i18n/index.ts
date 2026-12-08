@@ -25,7 +25,7 @@ i18n
     fallbackLng: 'ar',
     supportedLngs: SUPPORTED_LANGS,
     detection: {
-      order: ['localStorage', 'navigator'],
+      order: ['localStorage'], // الافتراضي عربي، والإنجليزية باختيار المستخدم
       caches: ['localStorage'],
       lookupLocalStorage: 'petro_lang',
     },
@@ -37,6 +37,8 @@ export function setLanguage(lang: Lang) {
   try { localStorage.setItem('petro_lang', lang); } catch {}
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  // النصوص الثابتة تُقرأ عند الإقلاع، فإعادة التحميل تطبّق اللغة على كل الشاشات
+  window.location.reload();
 }
 
 export default i18n;

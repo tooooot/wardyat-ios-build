@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 /** الجانب الأصلي للتذكير: جدولة إشعارات محلية هادئة وفتح يوم الوردية عند النقر. */
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -46,15 +47,15 @@ export async function syncOvertimeReminders(
     if (Capacitor.getPlatform() === 'android') {
       // أهمية منخفضة = بلا صوت ولا اهتزاز (القرار: إشعارات هادئة)
       await LocalNotifications.createChannel({
-        id: CHANNEL, name: 'تذكير العمل الإضافي', description: 'تذكير هادئ بتسجيل العمل الإضافي بعد الوردية',
+        id: CHANNEL, name: L("تذكير العمل الإضافي"), description: L("تذكير هادئ بتسجيل العمل الإضافي بعد الوردية"),
         importance: 2, visibility: 1, vibration: false,
       });
     }
     await LocalNotifications.schedule({
       notifications: planned.map((r) => ({
         id: r.id,
-        title: 'تسجيل العمل الإضافي',
-        body: 'هل اشتغلت عملاً إضافياً اليوم؟ اضغط لتسجيله.',
+        title: L("تسجيل العمل الإضافي"),
+        body: L("هل اشتغلت عملاً إضافياً اليوم؟ اضغط لتسجيله."),
         schedule: { at: r.at, allowWhileIdle: true },
         channelId: CHANNEL,
         extra: { kind: KIND, date: r.date },

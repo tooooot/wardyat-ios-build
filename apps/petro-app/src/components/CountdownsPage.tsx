@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 /**
  * CountdownsPage — flat list sorted by proximity (closest first).
  * Each row shows the event title, a small category icon, and "remaining X days"
@@ -195,7 +196,7 @@ export function CountdownsPage({ salaryDay, events, payroll = [], annual = [] }:
         </div>
 
         <div className="flex gap-2 overflow-x-auto pb-2 hide-scrollbar" data-testid="countdown-cats">
-          {([['all', 'الكل'], ['eid', 'أعياد ومناسبات وطنية'], ['school', 'مدرسية'], ['occasion', 'مناسبات'], ['citizen', 'حساب المواطن']] as const).map(([k, label]) => (
+          {([['all', L("الكل")], ['eid', L("أعياد ومناسبات وطنية")], ['school', L("مدرسية")], ['occasion', L("مناسبات")], ['citizen', L("حساب المواطن")]] as const).map(([k, label]) => (
             <button key={k} onClick={() => setCat(k)}
               className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-bold ${cat === k ? 'bg-foreground text-background' : 'bg-secondary text-foreground/70'}`}>{label}</button>
           ))}
@@ -208,13 +209,13 @@ export function CountdownsPage({ salaryDay, events, payroll = [], annual = [] }:
         {/* مواعيد الراتب المعلنة */}
         {payDates && (payDates.cutoff || payDates.stub || payDates.salary) && (
           <div className="rounded-2xl border border-border bg-card p-3 mb-4 space-y-1.5" data-testid="payroll-countdown">
-            <div className="text-xs text-muted-foreground">مواعيد الراتب</div>
-            {([['قفل الراتب', payDates.cutoff], ['كعب الراتب', payDates.stub], ['الراتب', payDates.salary]] as const)
+            <div className="text-xs text-muted-foreground">{L("مواعيد الراتب")}</div>
+            {([[L("قفل الراتب"), payDates.cutoff], [L("كعب الراتب"), payDates.stub], [L("الراتب"), payDates.salary]] as const)
               .filter(([, u]) => u).map(([label, u]) => (
                 <div key={label} className="flex items-center justify-between text-sm">
                   <span className="font-semibold">{label}</span>
                   <span>
-                    {format(parseISO(u!.date), 'd MMMM', { locale })} · <b className="text-primary">{u!.daysLeft === 0 ? 'اليوم' : `بعد ${num(u!.daysLeft)} يوم`}</b>
+                    {format(parseISO(u!.date), 'd MMMM', { locale })} · <b className="text-primary">{u!.daysLeft === 0 ? L("اليوم") : L("بعد {0} يوم", num(u!.daysLeft))}</b>
                   </span>
                 </div>
               ))}
@@ -224,14 +225,14 @@ export function CountdownsPage({ salaryDay, events, payroll = [], annual = [] }:
         {/* دفعاتي السنوية */}
         {annual.length > 0 && (
           <div className="rounded-2xl border border-border bg-card p-3 mb-4 space-y-1.5" data-testid="annual-countdown">
-            <div className="text-xs text-muted-foreground">دفعاتي السنوية</div>
+            <div className="text-xs text-muted-foreground">{L("دفعاتي السنوية")}</div>
             {annual.map((a) => (
               <div key={a.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="font-semibold">{a.name}{a.amount != null ? ` · ${num(Math.round(a.amount))} ريال` : ''}</span>
+                <span className="font-semibold">{a.name}{a.amount != null ? L(" · {0} ريال", num(Math.round(a.amount))) : ''}</span>
                 <span className="whitespace-nowrap">
                   {a.date && a.daysLeft != null
-                    ? <>{format(parseISO(a.date), 'd MMMM', { locale })} · <b className="text-primary">{a.daysLeft === 0 ? 'اليوم' : `بعد ${num(a.daysLeft)} يوم`}</b></>
-                    : <span className="text-muted-foreground">الموعد غير محدد</span>}
+                    ? <>{format(parseISO(a.date), 'd MMMM', { locale })} · <b className="text-primary">{a.daysLeft === 0 ? L("اليوم") : L("بعد {0} يوم", num(a.daysLeft))}</b></>
+                    : <span className="text-muted-foreground">{L("الموعد غير محدد")}</span>}
                 </span>
               </div>
             ))}
@@ -254,7 +255,7 @@ export function CountdownsPage({ salaryDay, events, payroll = [], annual = [] }:
             <div className="relative flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <div className="text-xs opacity-90 mb-1">
-                  {isAr ? 'متبقي على' : 'Until'}
+                  {isAr ? L("متبقي على") : 'Until'}
                 </div>
                 <div className="text-xl font-black leading-tight truncate">
                   {nextEid.title}
@@ -295,10 +296,10 @@ export function CountdownsPage({ salaryDay, events, payroll = [], annual = [] }:
                         "تبدأ + إجازة نهاية العام" = "تبدأ إجازة نهاية العام" ✓
                         unlike "بداية إجازة نهاية…" which sounds wrong. */}
                     {r.variant === 'start' && (
-                      <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400">▶ تبدأ</span>
+                      <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400">{L("▶ تبدأ")}</span>
                     )}
                     {r.variant === 'end' && (
-                      <span className="text-[11px] font-black text-amber-600 dark:text-amber-400">◀ تنتهي</span>
+                      <span className="text-[11px] font-black text-amber-600 dark:text-amber-400">{L("◀ تنتهي")}</span>
                     )}
                     <div className={`text-sm font-bold leading-tight ${meta.text}`}>{r.title}</div>
                   </div>

@@ -1,3 +1,4 @@
+import { L, LOCALE } from '@/i18n/L';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,10 +12,10 @@ interface AuditRow { at: string; action: 'grant' | 'revoke'; actor_email: string
 interface FieldRow { id: string; name: string }
 
 const GROUPS = ['A', 'B', 'C', 'D'];
-const ROLE_NAME: Record<Role, string> = { admin: 'مدير', moderator: 'مُدخِل بيانات', captain: 'كابتن وردية', lead_captain: 'كابتن رئيسي', calendar_editor: 'محرر المواعيد', payroll_editor: 'محرر الرواتب' };
+const ROLE_NAME: Record<Role, string> = { admin: L("مدير"), moderator: L("مُدخِل بيانات"), captain: L("كابتن وردية"), lead_captain: L("كابتن رئيسي"), calendar_editor: L("محرر المواعيد"), payroll_editor: L("محرر الرواتب") };
 
 const chipText = (r: { role: Role; field_name: string | null; shift_group: string | null }) =>
-  [ROLE_NAME[r.role], r.field_name, r.role === 'captain' ? (r.shift_group ? `مجموعة ${r.shift_group}` : 'كل المجموعات') : null].filter(Boolean).join(' · ');
+  [ROLE_NAME[r.role], r.field_name, r.role === 'captain' ? (r.shift_group ? L("مجموعة {0}", r.shift_group) : L("كل المجموعات")) : null].filter(Boolean).join(' · ');
 
 /** للمدير: كل المسجّلين بأدوارهم؛ منح دور إضافي بالاختيار دون كتابة بريد، وسجل آخر التغييرات */
 export function TeamDirectory() {
@@ -32,7 +33,7 @@ export function TeamDirectory() {
   const load = useCallback(async () => {
     const db = supabase as any;
     const [d, f, a] = await Promise.all([db.rpc('team_directory'), db.from('football_fields').select('id, name'), db.rpc('role_audit_recent', { _limit: 40 })]);
-    if (d.error) { toast.error('تعذّر تحميل المسجّلين'); return; }
+    if (d.error) { toast.error(L("تعذّر تحميل المسجّلين")); return; }
     setPeople((d.data ?? []) as Person[]);
     const fl = (f.data ?? []) as FieldRow[];
     setFields(fl);
@@ -54,44 +55,44 @@ export function TeamDirectory() {
       _uid: p.user_id, _role: role, _field_id: needsField ? fieldId : null, _group: role === 'captain' && group ? group : null,
     });
     setBusy(false);
-    if (error) { toast.error('تعذّر المنح'); return; }
-    toast.success('أُضيف الدور');
+    if (error) { toast.error(L("تعذّر المنح")); return; }
+    toast.success(L("أُضيف الدور"));
     setOpen(null);
     load();
   };
 
   const revoke = async (p: Person, r: RoleRow) => {
-    if (!window.confirm(`سحب دور «${chipText(r)}» من ${p.display_name || p.email}؟`)) return;
+    if (!window.confirm(L("سحب دور «{0}» من {1}؟", chipText(r), p.display_name || p.email))) return;
     const { error } = await (supabase as any).rpc('revoke_role_from_user', { _uid: p.user_id, _role: r.role, _field_id: r.field_id, _group: r.shift_group });
-    if (error) { toast.error(error.message.includes('own admin') ? 'لا يمكنك سحب صلاحيتك أنت' : 'تعذّر السحب'); return; }
+    if (error) { toast.error(error.message.includes('own admin') ? L("لا يمكنك سحب صلاحيتك أنت") : L("تعذّر السحب")); return; }
     load();
   };
 
   return (
     <div data-testid="team-directory" className="space-y-3 rounded-xl border border-border bg-card p-4">
-      <h3 className="font-semibold text-foreground">المسجّلون في التطبيق ({people.length})</h3>
+      <h3 className="font-semibold text-foreground">{L("المسجّلون في التطبيق (")}{people.length})</h3>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        يظهر هنا كل من دخل التطبيق بحسابه. اختر الشخص ثم «إضافة دور»؛ يمكن أن يحمل أكثر من دور (مثل كابتن مجموعة B ومُدخِل بيانات) ولا يُسحب الباقي عند إضافة دور.
+        {L("يظهر هنا كل من دخل التطبيق بحسابه. اختر الشخص ثم «إضافة دور»؛ يمكن أن يحمل أكثر من دور (مثل كابتن مجموعة B ومُدخِل بيانات) ولا يُسحب الباقي عند إضافة دور.")}
       </p>
-      <Input placeholder="ابحث بالاسم أو الإيميل" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Input placeholder={L("ابحث بالاسم أو الإيميل")} value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="space-y-2">
-        {shown.length === 0 && <p className="text-xs text-muted-foreground">لا يوجد مسجّلون مطابقون. من لم يدخل بعد: ادعُه بإيميله من الأسفل.</p>}
+        {shown.length === 0 && <p className="text-xs text-muted-foreground">{L("لا يوجد مسجّلون مطابقون. من لم يدخل بعد: ادعُه بإيميله من الأسفل.")}</p>}
         {shown.map((p) => (
           <div key={p.user_id} data-testid="person-card" className="rounded-lg border border-border p-2">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="truncate text-sm font-medium">{p.display_name || 'بدون اسم'}</div>
+                <div className="truncate text-sm font-medium">{p.display_name || L("بدون اسم")}</div>
                 <div dir="ltr" className="truncate text-right text-[11px] text-muted-foreground">{p.email}</div>
               </div>
-              <button aria-label="إضافة دور" onClick={() => setOpen(open === p.user_id ? null : p.user_id)}
-                className="flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs"><Plus className="h-3 w-3" />دور</button>
+              <button aria-label={L("إضافة دور")} onClick={() => setOpen(open === p.user_id ? null : p.user_id)}
+                className="flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs"><Plus className="h-3 w-3" />{L("دور")}</button>
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {p.roles.length === 0 && <span className="text-[11px] text-muted-foreground">لاعب عادي</span>}
+              {p.roles.length === 0 && <span className="text-[11px] text-muted-foreground">{L("لاعب عادي")}</span>}
               {p.roles.map((r) => (
                 <span key={`${r.role}${r.field_id}${r.shift_group}`} className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
                   {chipText(r)}
-                  <button aria-label="سحب الدور" onClick={() => revoke(p, r)}><X className="h-3 w-3" /></button>
+                  <button aria-label={L("سحب الدور")} onClick={() => revoke(p, r)}><X className="h-3 w-3" /></button>
                 </span>
               ))}
             </div>
@@ -104,32 +105,32 @@ export function TeamDirectory() {
                   ))}
                 </div>
                 {needsField && (
-                  <select aria-label="الملعب" value={fieldId} onChange={(e) => setFieldId(e.target.value)} className="w-full rounded-lg border border-border bg-background p-2 text-sm">
+                  <select aria-label={L("الملعب")} value={fieldId} onChange={(e) => setFieldId(e.target.value)} className="w-full rounded-lg border border-border bg-background p-2 text-sm">
                     {fields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                   </select>
                 )}
                 {role === 'captain' && (
-                  <select aria-label="المجموعة" value={group} onChange={(e) => setGroup(e.target.value)} className="w-full rounded-lg border border-border bg-background p-2 text-sm">
-                    <option value="">كل المجموعات</option>
-                    {GROUPS.map((g) => <option key={g} value={g}>مجموعة {g}</option>)}
+                  <select aria-label={L("المجموعة")} value={group} onChange={(e) => setGroup(e.target.value)} className="w-full rounded-lg border border-border bg-background p-2 text-sm">
+                    <option value="">{L("كل المجموعات")}</option>
+                    {GROUPS.map((g) => <option key={g} value={g}>{L("مجموعة")}{' '}{g}</option>)}
                   </select>
                 )}
                 <button data-testid="grant-role" disabled={busy || (needsField && !fieldId)} onClick={() => grant(p)}
-                  className="w-full rounded-lg bg-primary py-2 text-sm text-primary-foreground disabled:opacity-50">{busy ? 'جارٍ المنح…' : 'منح الدور'}</button>
+                  className="w-full rounded-lg bg-primary py-2 text-sm text-primary-foreground disabled:opacity-50">{busy ? L("جارٍ المنح…") : L("منح الدور")}</button>
               </div>
             )}
           </div>
         ))}
       </div>
-      <button onClick={() => setShowAudit((v) => !v)} className="text-xs text-muted-foreground underline">{showAudit ? 'إخفاء سجل التغييرات' : 'عرض سجل التغييرات'}</button>
+      <button onClick={() => setShowAudit((v) => !v)} className="text-xs text-muted-foreground underline">{showAudit ? L("إخفاء سجل التغييرات") : L("عرض سجل التغييرات")}</button>
       {showAudit && (
         <div data-testid="audit-log" className="space-y-1">
-          {audit.length === 0 && <p className="text-xs text-muted-foreground">لا تغييرات بعد.</p>}
+          {audit.length === 0 && <p className="text-xs text-muted-foreground">{L("لا تغييرات بعد.")}</p>}
           {audit.map((a, i) => (
             <div key={i} className="rounded border border-border p-1.5 text-[11px] leading-relaxed">
-              <span className={a.action === 'grant' ? 'text-emerald-600' : 'text-destructive'}>{a.action === 'grant' ? 'منح' : 'سحب'}</span>
+              <span className={a.action === 'grant' ? 'text-emerald-600' : 'text-destructive'}>{a.action === 'grant' ? L("منح") : L("سحب")}</span>
               {' '}{chipText(a)} — <span dir="ltr">{a.target_email ?? '—'}</span>
-              <div className="text-muted-foreground">بواسطة {a.actor_email ?? 'النظام (دعوة عند أول دخول)'} · {new Date(a.at).toLocaleString('ar-SA')}</div>
+              <div className="text-muted-foreground">{L("بواسطة")}{' '}{a.actor_email ?? L("النظام (دعوة عند أول دخول)")} · {new Date(a.at).toLocaleString(LOCALE)}</div>
             </div>
           ))}
         </div>

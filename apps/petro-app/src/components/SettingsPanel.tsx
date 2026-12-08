@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useState } from 'react';
 import { ShiftConfig, ShiftPattern, ShiftGroup, DEFAULT_PATTERN } from '@/types/shift';
 import { NotificationSettings as NotificationSettingsType } from '@/types/notifications';
@@ -71,8 +72,8 @@ export function SettingsPanel({
   const handleSave = () => {
     onUpdate({ pattern, salaryDay });
     toast({
-      title: 'تم الحفظ',
-      description: 'تم حفظ الإعدادات بنجاح',
+      title: L("تم الحفظ"),
+      description: L("تم حفظ الإعدادات بنجاح"),
     });
     onClose?.();
   };
@@ -91,7 +92,7 @@ export function SettingsPanel({
       {/* Group Selection */}
       {selectedGroup && onGroupChange && (
         <div className="space-y-3">
-          <h3 className="text-lg font-semibold text-foreground">المجموعة الحالية</h3>
+          <h3 className="text-lg font-semibold text-foreground">{L("المجموعة الحالية")}</h3>
           <div className="grid grid-cols-4 gap-2">
             {groups.map((group) => (
               <button
@@ -115,14 +116,14 @@ export function SettingsPanel({
       {/* Date Display Toggle */}
       {onHijriPrimaryChange && (
         <div className="space-y-3">
-          <h3 className="text-lg font-semibold text-foreground">نوع التقويم</h3>
+          <h3 className="text-lg font-semibold text-foreground">{L("نوع التقويم")}</h3>
           <div className="flex items-center justify-between p-4 rounded-xl bg-secondary/50 border border-border">
             <div className="flex items-center gap-3">
               <Calendar className="w-5 h-5 text-primary" />
               <div>
-                <p className="font-medium text-foreground">التاريخ الهجري كتاريخ رئيسي</p>
+                <p className="font-medium text-foreground">{L("التاريخ الهجري كتاريخ رئيسي")}</p>
                 <p className="text-sm text-muted-foreground">
-                  {hijriPrimary ? 'يظهر التاريخ الهجري بحجم أكبر' : 'يظهر التاريخ الميلادي بحجم أكبر'}
+                  {hijriPrimary ? L("يظهر التاريخ الهجري بحجم أكبر") : L("يظهر التاريخ الميلادي بحجم أكبر")}
                 </p>
               </div>
             </div>
@@ -137,14 +138,14 @@ export function SettingsPanel({
       {/* School Holidays Toggle */}
       {onShowSchoolHolidaysChange && (
         <div className="space-y-3">
-          <h3 className="text-lg font-semibold text-foreground">العطل المدرسية</h3>
+          <h3 className="text-lg font-semibold text-foreground">{L("العطل المدرسية")}</h3>
           <div className="flex items-center justify-between p-4 rounded-xl bg-secondary/50 border border-border">
             <div className="flex items-center gap-3">
               <GraduationCap className="w-5 h-5 text-primary" />
               <div>
-                <p className="font-medium text-foreground">إظهار العطل المدرسية</p>
+                <p className="font-medium text-foreground">{L("إظهار العطل المدرسية")}</p>
                 <p className="text-sm text-muted-foreground">
-                  {showSchoolHolidays ? 'تظهر العطل المدرسية في التقويم' : 'مخفية من التقويم'}
+                  {showSchoolHolidays ? L("تظهر العطل المدرسية في التقويم") : L("مخفية من التقويم")}
                 </p>
               </div>
             </div>
@@ -159,14 +160,14 @@ export function SettingsPanel({
       {/* Legend Bar Toggle */}
       {onShowLegendBarChange && (
         <div className="space-y-3">
-          <h3 className="text-lg font-semibold text-foreground">شريط الدليل</h3>
+          <h3 className="text-lg font-semibold text-foreground">{L("شريط الدليل")}</h3>
           <div className="flex items-center justify-between p-4 rounded-xl bg-secondary/50 border border-border">
             <div className="flex items-center gap-3">
               <Info className="w-5 h-5 text-primary" />
               <div>
-                <p className="font-medium text-foreground">عرض دليل الألوان</p>
+                <p className="font-medium text-foreground">{L("عرض دليل الألوان")}</p>
                 <p className="text-sm text-muted-foreground">
-                  {showLegendBar ? 'يظهر أعلى التقويم' : 'مخفي'}
+                  {showLegendBar ? L("يظهر أعلى التقويم") : L("مخفي")}
                 </p>
               </div>
             </div>
@@ -181,7 +182,7 @@ export function SettingsPanel({
       {/* Notification Settings */}
       {notificationSettings && onNotificationSettingsChange && (
         <div className="space-y-3">
-          <h3 className="text-lg font-semibold text-foreground">تنبيهات الدوام</h3>
+          <h3 className="text-lg font-semibold text-foreground">{L("تنبيهات الدوام")}</h3>
           <NotificationSettings
             settings={notificationSettings}
             onUpdate={onNotificationSettingsChange}
@@ -191,14 +192,14 @@ export function SettingsPanel({
 
       {/* Shift Pattern */}
       <div className="space-y-4">
-        <h3 className="text-lg font-semibold text-foreground">نمط الورديات</h3>
+        <h3 className="text-lg font-semibold text-foreground">{L("نمط الورديات")}</h3>
         
         {/* Morning */}
         <div className="p-4 rounded-xl bg-amber-100/50 dark:bg-amber-900/20 border border-amber-300/30 dark:border-amber-700/30">
-          <h4 className="font-medium text-amber-600 dark:text-amber-400 mb-3">دوام صبح</h4>
+          <h4 className="font-medium text-amber-600 dark:text-amber-400 mb-3">{L("دوام صبح")}</h4>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label className="text-sm text-muted-foreground">أيام العمل</Label>
+              <Label className="text-sm text-muted-foreground">{L("أيام العمل")}</Label>
               <Input
                 type="number"
                 min="1"
@@ -209,7 +210,7 @@ export function SettingsPanel({
               />
             </div>
             <div>
-              <Label className="text-sm text-muted-foreground">أيام الراحة</Label>
+              <Label className="text-sm text-muted-foreground">{L("أيام الراحة")}</Label>
               <Input
                 type="number"
                 min="0"
@@ -224,10 +225,10 @@ export function SettingsPanel({
 
         {/* Afternoon */}
         <div className="p-4 rounded-xl bg-orange-100/50 dark:bg-orange-900/20 border border-orange-300/30 dark:border-orange-700/30">
-          <h4 className="font-medium text-orange-600 dark:text-orange-400 mb-3">دوام العصر</h4>
+          <h4 className="font-medium text-orange-600 dark:text-orange-400 mb-3">{L("دوام العصر")}</h4>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label className="text-sm text-muted-foreground">أيام العمل</Label>
+              <Label className="text-sm text-muted-foreground">{L("أيام العمل")}</Label>
               <Input
                 type="number"
                 min="1"
@@ -238,7 +239,7 @@ export function SettingsPanel({
               />
             </div>
             <div>
-              <Label className="text-sm text-muted-foreground">أيام الراحة</Label>
+              <Label className="text-sm text-muted-foreground">{L("أيام الراحة")}</Label>
               <Input
                 type="number"
                 min="0"
@@ -253,10 +254,10 @@ export function SettingsPanel({
 
         {/* Night */}
         <div className="p-4 rounded-xl bg-indigo-100/50 dark:bg-indigo-900/20 border border-indigo-300/30 dark:border-indigo-700/30">
-          <h4 className="font-medium text-indigo-600 dark:text-indigo-400 mb-3">دوام ليل</h4>
+          <h4 className="font-medium text-indigo-600 dark:text-indigo-400 mb-3">{L("دوام ليل")}</h4>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label className="text-sm text-muted-foreground">أيام العمل</Label>
+              <Label className="text-sm text-muted-foreground">{L("أيام العمل")}</Label>
               <Input
                 type="number"
                 min="1"
@@ -267,7 +268,7 @@ export function SettingsPanel({
               />
             </div>
             <div>
-              <Label className="text-sm text-muted-foreground">أيام الراحة</Label>
+              <Label className="text-sm text-muted-foreground">{L("أيام الراحة")}</Label>
               <Input
                 type="number"
                 min="0"
@@ -298,7 +299,7 @@ export function SettingsPanel({
 
       {/* Salary Day */}
       <div className="space-y-2">
-        <h3 className="text-lg font-semibold text-foreground">يوم الراتب (للعدّاد عند عدم إعلان الشركة)</h3>
+        <h3 className="text-lg font-semibold text-foreground">{L("يوم الراتب (للعدّاد عند عدم إعلان الشركة)")}</h3>
         <Input
           type="number"
           min="1"
@@ -311,8 +312,8 @@ export function SettingsPanel({
       {/* Default overtime hours — يُحفظ فوراً */}
       {onDefaultOvertimeHoursChange && (
         <div className="space-y-2">
-          <h3 className="text-lg font-semibold text-foreground">ساعات العمل الإضافي الافتراضية</h3>
-          <p className="text-xs text-muted-foreground">تُسجَّل عند الضغط على «اشتغلت عملاً إضافياً» في أي يوم، ويمكن تعديلها لكل يوم.</p>
+          <h3 className="text-lg font-semibold text-foreground">{L("ساعات العمل الإضافي الافتراضية")}</h3>
+          <p className="text-xs text-muted-foreground">{L("تُسجَّل عند الضغط على «اشتغلت عملاً إضافياً» في أي يوم، ويمكن تعديلها لكل يوم.")}</p>
           <Input
             type="number"
             min="0.5"
@@ -327,7 +328,7 @@ export function SettingsPanel({
       {/* Actions */}
       <div className="flex gap-3 pt-4">
         <Button onClick={handleSave} className="flex-1">
-          حفظ التغييرات
+          {L("حفظ التغييرات")}
         </Button>
         <Button variant="outline" onClick={handleReset}>
           <RotateCcw className="w-4 h-4" />
@@ -345,7 +346,7 @@ export function SettingsPanel({
       <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-auto animate-scale-in">
         {/* Header */}
         <div className="sticky top-0 bg-card border-b border-border p-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-foreground">الإعدادات</h2>
+          <h2 className="text-xl font-bold text-foreground">{L("الإعدادات")}</h2>
           <button
             onClick={onClose}
             className="p-2 rounded-xl hover:bg-secondary transition-colors"

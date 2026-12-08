@@ -1,3 +1,4 @@
+import { L, DIR } from '@/i18n/L';
 import { Capacitor } from '@capacitor/core';
 import { useState, useMemo, useEffect } from 'react';
 import { useShiftConfig } from '@/hooks/useShiftConfig';
@@ -213,8 +214,8 @@ const Index = () => {
             {/* Logo and Title */}
             <AppLogo size="sm" showBackground className="flex-shrink-0" />
             <div className="flex flex-col min-w-0 flex-1">
-              <h1 className="text-sm font-bold truncate">تقويم التشغيل</h1>
-              <span className="text-[10px] opacity-80">بترو رابغ</span>
+              <h1 className="text-sm font-bold truncate">{L("تقويم التشغيل")}</h1>
+              <span className="text-[10px] opacity-80">{L("بترو رابغ")}</span>
             </div>
 
             {/* Theme Toggle */}
@@ -238,7 +239,7 @@ const Index = () => {
             {/* الحساب — يفتح «المزيد» حيث الحساب في أعلاه */}
             <button
               onClick={() => setActiveTab('more')}
-              aria-label="حسابي"
+              aria-label={L("حسابي")}
               className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 transition-colors text-sm font-bold flex items-center justify-center"
             >
               {accountInitial}
@@ -258,7 +259,7 @@ const Index = () => {
 
             <AddWidgetCard />
 
-            <button onClick={() => setActiveTab('legend')} data-testid="legend-open" className="self-start rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground/70">ⓘ شرح الألوان والعطل</button>
+            <button onClick={() => setActiveTab('legend')} data-testid="legend-open" className="self-start rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground/70">{L("ⓘ شرح الألوان والعطل")}</button>
 
             {/* Calendar */}
             <div>
@@ -280,7 +281,7 @@ const Index = () => {
               onClick={() => (window as unknown as { petroShowSheet?: () => void }).petroShowSheet?.()}
               className="mx-auto flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-bold text-primary-foreground"
             >
-              📲 حمّل التطبيق
+              {L("📲 حمّل التطبيق")}
             </button>
             )}
 
@@ -294,13 +295,13 @@ const Index = () => {
               className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-2"
             >
               <ChevronRight className="w-4 h-4" />
-              <span className="text-sm">رجوع</span>
+              <span className="text-sm">{L("رجوع")}</span>
             </button>
             <button
               onClick={() => { setSelectedDate(new Date()); setShowAddEvent(true); }}
               data-testid="add-event"
               className="w-full rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground"
-            >＋ إضافة حدث أو إجازة</button>
+            >{L("＋ إضافة حدث أو إجازة")}</button>
             <EventsList events={events} onRemove={removeEvent} />
           </div>
         )}
@@ -318,11 +319,11 @@ const Index = () => {
               className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-4"
             >
               <ChevronRight className="w-4 h-4" />
-              <span className="text-sm">رجوع</span>
+              <span className="text-sm">{L("رجوع")}</span>
             </button>
             <NotificationPermissionBanner
               onPermissionGranted={() => {
-                addNotification({ title: 'تم تفعيل الإشعارات', body: 'ستصلك الآن تذكيرات بمواعيد الدوام', type: 'general' });
+                addNotification({ title: L("تم تفعيل الإشعارات"), body: L("ستصلك الآن تذكيرات بمواعيد الدوام"), type: 'general' });
               }}
             />
             <RemindersPage
@@ -339,7 +340,7 @@ const Index = () => {
               className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-4"
             >
               <ChevronRight className="w-4 h-4" />
-              <span className="text-sm">رجوع</span>
+              <span className="text-sm">{L("رجوع")}</span>
             </button>
             <div className="space-y-3">
               <HolidaysLegendBar visibleHolidays={visibleHolidays} onToggleHoliday={toggleHoliday} />
@@ -358,7 +359,7 @@ const Index = () => {
               onOpenSettings={() => setShowSettings(true)}
               livesInHousing={paySettings.livesInHousing}
               onSetHousing={(v) => updatePaySettings({ livesInHousing: v })}
-              groupLabel={`مجموعة ${selectedGroup}`}
+              groupLabel={L("مجموعة {0}", selectedGroup)}
               adminTodo={adminTodo}
             />
           </div>
@@ -410,11 +411,11 @@ const Index = () => {
             {authUser ? (
               <FootballPage incomingCall={incomingCall} onCallHandled={() => setIncomingCall(null)} />
             ) : (
-              <div data-testid="football-login" className="rounded-2xl border border-border bg-card p-5 text-center space-y-3" dir="rtl">
+              <div data-testid="football-login" className="rounded-2xl border border-border bg-card p-5 text-center space-y-3" dir={DIR}>
                 <div className="text-4xl">⚽</div>
-                <h2 className="text-lg font-bold text-foreground">تجمعات كروية حسب ورديتك</h2>
+                <h2 className="text-lg font-bold text-foreground">{L("تجمعات كروية حسب ورديتك")}</h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  لن تصلك تنبيهات لا تناسب دوامك</p>
+                  {L("لن تصلك تنبيهات لا تناسب دوامك")}</p>
                 <LoginPage embedded />
               </div>
             )}
@@ -445,7 +446,7 @@ const Index = () => {
               >
                 <span className="text-lg">→</span>
               </button>
-              <h1 className="font-bold">الإشعارات</h1>
+              <h1 className="font-bold">{L("الإشعارات")}</h1>
             </div>
             
             <NotificationsPage
@@ -470,7 +471,7 @@ const Index = () => {
               >
                 <span className="text-lg">→</span>
               </button>
-              <h1 className="font-bold">الإعدادات</h1>
+              <h1 className="font-bold">{L("الإعدادات")}</h1>
             </div>
             
             <div className="flex-1 overflow-auto">

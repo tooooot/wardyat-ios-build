@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { ShiftType, CalendarEvent } from '@/types/shift';
 import { cn } from '@/lib/utils';
 import { isToday } from 'date-fns';
@@ -30,10 +31,10 @@ const shiftTextColors: Record<ShiftType, string> = {
 };
 
 const shiftLabelsShort: Record<ShiftType, string> = {
-  morning: 'ص',
-  afternoon: 'م',
-  night: 'ل',
-  off: 'ر',
+  morning: L("ص"),
+  afternoon: L("م"),
+  night: L("ل"),
+  off: L("ر"),
 };
 
 export function CalendarDay({ date, shiftType, events, hijriPrimary = false, overtimeHours = null, shortHours = null, onClick }: CalendarDayProps) {
@@ -98,7 +99,7 @@ export function CalendarDay({ date, shiftType, events, hijriPrimary = false, ove
       {overtimeHours != null && (
         <div
           className="absolute top-0.5 left-0.5 px-1 rounded bg-primary text-primary-foreground text-[8px] font-bold leading-tight"
-          aria-label={`عمل إضافي ${overtimeHours} ساعة`}
+          aria-label={L("عمل إضافي {0} ساعة", overtimeHours)}
         >
           +{overtimeHours}
         </div>
@@ -107,7 +108,7 @@ export function CalendarDay({ date, shiftType, events, hijriPrimary = false, ove
       {shortHours != null && shortHours > 0 && (
         <div
           className="absolute bottom-0.5 left-0.5 px-1 rounded bg-destructive text-destructive-foreground text-[8px] font-bold leading-tight"
-          aria-label={`ساعات ناقصة ${shortHours}`}
+          aria-label={L("ساعات ناقصة {0}", shortHours)}
         >
           −{shortHours}
         </div>

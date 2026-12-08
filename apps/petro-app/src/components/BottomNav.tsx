@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { Briefcase, Wallet, Timer, UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -31,10 +32,10 @@ interface TabDef {
 }
 
 const TABS: TabDef[] = [
-  { id: 'home', label: 'الدوام', Icon: Briefcase, testId: 'nav-home' },
-  { id: 'countdowns', label: 'العداد', Icon: Timer, testId: 'nav-countdowns' },
-  { id: 'payperiod', label: 'كعب الراتب', Icon: Wallet, testId: 'nav-pay' },
-  { id: 'more', label: 'حسابي', Icon: UserRound, testId: 'nav-account' },
+  { id: 'home', label: L("الدوام"), Icon: Briefcase, testId: 'nav-home' },
+  { id: 'countdowns', label: L("العداد"), Icon: Timer, testId: 'nav-countdowns' },
+  { id: 'payperiod', label: L("كعب الراتب"), Icon: Wallet, testId: 'nav-pay' },
+  { id: 'more', label: L("حسابي"), Icon: UserRound, testId: 'nav-account' },
 ];
 
 export function BottomNav({

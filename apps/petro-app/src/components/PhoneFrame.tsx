@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { ReactNode } from 'react';
 
 interface PhoneFrameProps {
@@ -35,7 +36,7 @@ export function PhoneFrame({ children }: PhoneFrameProps) {
       
       {/* App name label */}
       <div className="absolute bottom-6 text-center">
-        <p className="text-muted-foreground text-sm font-medium">تقويم التشغيل - بترو رابغ</p>
+        <p className="text-muted-foreground text-sm font-medium">{L("تقويم التشغيل - بترو رابغ")}</p>
       </div>
     </div>
   );

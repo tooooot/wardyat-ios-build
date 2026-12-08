@@ -1,3 +1,4 @@
+import { L, DIR, dfLocale } from '@/i18n/L';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,7 +8,6 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { MapPin, Users, Clock, Bell, BellOff, Trash2, Info, Settings, Zap, CheckCircle, XCircle, User, ChevronDown, ChevronUp, Smartphone } from 'lucide-react';
 import { format, differenceInSeconds } from 'date-fns';
-import { ar } from 'date-fns/locale';
 import { useShiftConfig } from '@/hooks/useShiftConfig';
 import { Link } from 'react-router-dom';
 import {
@@ -92,7 +92,7 @@ function formatTime(timeStr: string): string {
   try {
     const [hours, minutes] = timeStr.split(':');
     const hour = parseInt(hours);
-    const period = hour >= 12 ? 'م' : 'ص';
+    const period = hour >= 12 ? L("م") : L("ص");
     const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
     return `${displayHour}:${minutes} ${period}`;
   } catch {
@@ -279,7 +279,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       const playTime = new Date(gathering.gathering_time);
       const hour = playTime.getHours();
       const minutes = playTime.getMinutes().toString().padStart(2, '0');
-      const period = hour >= 12 ? 'م' : 'ص';
+      const period = hour >= 12 ? L("م") : L("ص");
       const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
       const timeFormatted = `${displayHour}:${minutes} ${period}`;
       
@@ -292,8 +292,8 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       const maxPlayers = gathering.max_players || 20;
       
       // Show enhanced toast with more info
-      toast.success('⚽ تجمع كورة جديد!', {
-        description: `📍 ${getFieldName(gathering.field_id)} - ⏰ ${timeFormatted} - 👥 ${playerCount}/${maxPlayers} لاعب`,
+      toast.success(L("⚽ تجمع كورة جديد!"), {
+        description: L("📍 {0} - ⏰ {1} - 👥 {2}/{3} لاعب", getFieldName(gathering.field_id), timeFormatted, playerCount, maxPlayers),
         duration: 5000,
       });
     }
@@ -335,7 +335,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
             newCountdown[g.id] = `${minutes}:${seconds.toString().padStart(2, '0')}`;
           }
         } else {
-          newCountdown[g.id] = 'بدأ!';
+          newCountdown[g.id] = L("بدأ!");
         }
       });
       setCountdown(newCountdown);
@@ -463,7 +463,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
   // Handle name submission from dialog
   async function handleNameSubmit() {
     if (!playerName.trim()) {
-      toast.error('الرجاء إدخال اسمك');
+      toast.error(L("الرجاء إدخال اسمك"));
       return;
     }
     
@@ -505,9 +505,9 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
 
     if (error) {
       console.error('Subscribe error:', error);
-      toast.error('حدث خطأ في التسجيل');
+      toast.error(L("حدث خطأ في التسجيل"));
     } else {
-      toast.success('تم تسجيلك! سيصلك تنبيه عند وجود تجمع مناسب لورديتك');
+      toast.success(L("تم تسجيلك! سيصلك تنبيه عند وجود تجمع مناسب لورديتك"));
     }
   }
 
@@ -520,7 +520,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       .eq('field_id', fieldId);
 
     if (!error) {
-      toast.success('تم إلغاء التسجيل');
+      toast.success(L("تم إلغاء التسجيل"));
     }
   }
 
@@ -544,13 +544,13 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
     if (error) {
       setReactionPending(false);
       if (error.code === '23505') {
-        toast.error('أنت مسجل مسبقاً!');
+        toast.error(L("أنت مسجل مسبقاً!"));
       } else {
         console.error('Join error:', error);
-        toast.error('حدث خطأ في التسجيل');
+        toast.error(L("حدث خطأ في التسجيل"));
       }
     } else {
-      toast.success('🔥 أحسنت! تم تسجيلك في التجمع');
+      toast.success(L("🔥 أحسنت! تم تسجيلك في التجمع"));
       saveUserResponse(gathering, 'joined');
     }
   }
@@ -564,13 +564,13 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       .eq('field_id', fieldId);
 
     if (!error) {
-      toast.success('تم إلغاء تسجيلك');
+      toast.success(L("تم إلغاء تسجيلك"));
     }
   }
 
   // Get field name by ID
   function getFieldName(fieldId: string): string {
-    return fields.find(f => f.id === fieldId)?.name || 'ملعب';
+    return fields.find(f => f.id === fieldId)?.name || L("ملعب");
   }
 
   // من يُرسل لهم نداء التجمّع: المسجّلون في هذا التجمّع + مشتركو الملعب
@@ -653,10 +653,10 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       }
       if (cancelled) return;
       onCallHandled?.();
-      if (!g || g.status !== 'active') { toast.info('انتهى هذا التجمّع'); return; }
+      if (!g || g.status !== 'active') { toast.info(L("انتهى هذا التجمّع")); return; }
       // نداء «تعال الآن» من الكابتن تعرضه بطاقة النداء الحيّة في أعلى الصفحة
       if (incomingCall.kind === 'call') return;
-      if (isGatheringExpired(g)) { toast.info('بدأ هذا التجمّع'); return; }
+      if (isGatheringExpired(g)) { toast.info(L("بدأ هذا التجمّع")); return; }
       if (incomingCall.action === 'join') { void handleJoinGathering(g); return; }
       if (incomingCall.action === 'busy') { saveUserResponse(g, 'busy'); return; }
       if (hasUserResponded(g)) return;
@@ -677,30 +677,30 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
   }
 
   return (
-    <div className="space-y-6 pb-20" dir="rtl">
+    <div className="space-y-6 pb-20" dir={DIR}>
       {/* Header */}
       <div className="text-center space-y-2">
-        <h1 className="text-2xl font-bold text-foreground">⚽ تجمعات كروية حسب ورديتك</h1>
-        <p className="text-muted-foreground text-sm leading-relaxed">لن تصلك تنبيهات لا تناسب دوامك</p>
+        <h1 className="text-2xl font-bold text-foreground">{L("⚽ تجمعات كروية حسب ورديتك")}</h1>
+        <p className="text-muted-foreground text-sm leading-relaxed">{L("لن تصلك تنبيهات لا تناسب دوامك")}</p>
       </div>
 
       {push.optout && (
         <div data-testid="football-optout-on" className="rounded-2xl border border-border bg-card p-4 space-y-2">
-          <div className="font-bold text-foreground">أوقفتَ تنبيهات الكورة</div>
-          <p className="text-xs text-muted-foreground">لن يصلك أي نداء. يمكنك إعادتها متى شئت.</p>
-          <Button size="sm" onClick={() => push.setOptout(false)}>أعد تشغيل التنبيهات</Button>
+          <div className="font-bold text-foreground">{L("أوقفتَ تنبيهات الكورة")}</div>
+          <p className="text-xs text-muted-foreground">{L("لن يصلك أي نداء. يمكنك إعادتها متى شئت.")}</p>
+          <Button size="sm" onClick={() => push.setOptout(false)}>{L("أعد تشغيل التنبيهات")}</Button>
         </div>
       )}
 
       {push.supported && !push.enabled && !push.optout && (
         <div data-testid="push-prompt" className="rounded-2xl border border-orange-400/40 bg-orange-500/5 p-4 space-y-2">
-          <div className="font-bold text-foreground">🔔 فعّل تنبيه الكورة</div>
+          <div className="font-bold text-foreground">{L("🔔 فعّل تنبيه الكورة")}</div>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            بدون التنبيه لن يصلك نداء التجمّع وأنت خارج التطبيق. يصلك فقط حين تكون متاحاً حسب جدولك.
+            {L("بدون التنبيه لن يصلك نداء التجمّع وأنت خارج التطبيق. يصلك فقط حين تكون متاحاً حسب جدولك.")}
           </p>
           <div className="flex items-center gap-3">
-            <Button size="sm" disabled={push.busy} onClick={() => push.enable()}>تفعيل التنبيهات</Button>
-            <button data-testid="football-optout" className="text-xs text-muted-foreground underline" onClick={() => { if (window.confirm('إيقاف تنبيهات الكورة نهائياً؟ لن يصلك أي نداء حتى تعيد تشغيلها.')) void push.setOptout(true); }}>لا أهتم — أوقفها نهائياً</button>
+            <Button size="sm" disabled={push.busy} onClick={() => push.enable()}>{L("تفعيل التنبيهات")}</Button>
+            <button data-testid="football-optout" className="text-xs text-muted-foreground underline" onClick={() => { if (window.confirm(L("إيقاف تنبيهات الكورة نهائياً؟ لن يصلك أي نداء حتى تعيد تشغيلها."))) void push.setOptout(true); }}>{L("لا أهتم — أوقفها نهائياً")}</button>
           </div>
           {push.error && <div className="text-xs text-destructive">{push.error}</div>}
         </div>
@@ -719,8 +719,8 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
         <Card key={`call-${g.id}`} data-testid="call-card" className="border-orange-400/40">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center justify-between">
-              <span>📣 نداء التجمّع — {getFieldName(g.field_id)}</span>
-              <Badge variant="secondary">{format(new Date(g.gathering_time), 'h:mm a', { locale: ar })}</Badge>
+              <span>{L("📣 نداء التجمّع —")}{' '}{getFieldName(g.field_id)}</span>
+              <Badge variant="secondary">{format(new Date(g.gathering_time), 'h:mm a', { locale: dfLocale })}</Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -751,20 +751,20 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                   <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse flex-shrink-0" />
                   <span className="font-medium text-sm">{getFieldName(activeGathering.field_id)}</span>
                   <Badge variant="secondary" className="text-xs">
-                    {getGatheringRegistrationsCount(activeGathering.field_id)} لاعب
+                    {getGatheringRegistrationsCount(activeGathering.field_id)}{' '}{L("لاعب")}
                   </Badge>
                   <Badge variant="outline" className="text-xs font-mono">
                     {countdown[activeGathering.id] || '--:--'}
                   </Badge>
                   {activeGatheringResponse === 'joined' && (
                     <Badge variant="default" className="text-xs bg-green-500">
-                      <CheckCircle className="w-3 h-3 ml-1" />
-                      مسجل
+                      <CheckCircle className="w-3 h-3 me-1" />
+                      {L("مسجل")}
                     </Badge>
                   )}
                   {activeGatheringResponse === 'busy' && (
                     <Badge variant="secondary" className="text-xs">
-                      مشغول
+                      {L("مشغول")}
                     </Badge>
                   )}
                 </div>
@@ -793,11 +793,11 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse" />
-                  <CardTitle className="text-lg text-primary">تجمع حي الآن! 🔥</CardTitle>
+                  <CardTitle className="text-lg text-primary">{L("تجمع حي الآن! 🔥")}</CardTitle>
                 </div>
                 <Badge variant="default" className="bg-green-500 text-white">
-                  <Zap className="w-3 h-3 ml-1" />
-                  مباشر
+                  <Zap className="w-3 h-3 me-1" />
+                  {L("مباشر")}
                 </Badge>
               </div>
             </CardHeader>
@@ -808,22 +808,22 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                 <div className="space-y-1">
                   <h3 className="font-bold text-xl">{getFieldName(activeGathering.field_id)}</h3>
                   <p className="text-sm text-muted-foreground">
-                    {format(new Date(activeGathering.gathering_time), 'EEEE d MMMM', { locale: ar })}
+                    {format(new Date(activeGathering.gathering_time), 'EEEE d MMMM', { locale: dfLocale })}
                   </p>
                   {/* Play Time Display */}
                   <p className="text-sm font-bold text-primary">
-                    ⏰ وقت اللعب: {format(new Date(activeGathering.gathering_time), 'h:mm a', { locale: ar })}
+                    {L("⏰ وقت اللعب:")}{' '}{format(new Date(activeGathering.gathering_time), 'h:mm a', { locale: dfLocale })}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    أنشأه: {activeGathering.created_by}
+                    {L("أنشأه:")}{' '}{activeGathering.created_by}
                   </p>
                 </div>
                 
                 {/* Countdown Timer */}
                 <div className="text-center bg-background/80 rounded-xl p-4 min-w-[140px]">
-                  <p className="text-xs text-muted-foreground mb-1">الوقت المتبقي</p>
+                  <p className="text-xs text-muted-foreground mb-1">{L("الوقت المتبقي")}</p>
                   <p className={`text-3xl font-bold font-mono ${
-                    countdown[activeGathering.id] === 'بدأ!' 
+                    countdown[activeGathering.id] === L("بدأ!") 
                       ? 'text-green-500 animate-pulse' 
                       : 'text-primary'
                   }`}>
@@ -838,13 +838,13 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                 <span className="font-bold text-2xl text-primary">
                   {getGatheringRegistrationsCount(activeGathering.field_id)}
                 </span>
-                <span className="text-muted-foreground">لاعب مسجل</span>
+                <span className="text-muted-foreground">{L("لاعب مسجل")}</span>
               </div>
 
               {/* Registered Players */}
               {getGatheringRegistrations(activeGathering.field_id).length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">اللاعبون المسجلون:</p>
+                  <p className="text-xs text-muted-foreground">{L("اللاعبون المسجلون:")}</p>
                   <div className="flex flex-wrap gap-2">
                     {getGatheringRegistrations(activeGathering.field_id).map(reg => (
                       <Badge 
@@ -853,7 +853,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                         className="text-sm py-1"
                       >
                         {reg.player_name}
-                        {reg.device_id === deviceId && ' (أنت)'}
+                        {reg.device_id === deviceId && L(" (أنت)")}
                       </Badge>
                     ))}
                   </div>
@@ -869,8 +869,8 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                       className="flex-1 border-green-500 text-green-600 bg-green-50 dark:bg-green-950/30"
                       disabled
                     >
-                      <CheckCircle className="w-5 h-5 ml-2" />
-                      أنت مسجل! ✓
+                      <CheckCircle className="w-5 h-5 me-2" />
+                      {L("أنت مسجل! ✓")}
                     </Button>
                     <Button 
                       variant="ghost" 
@@ -889,17 +889,17 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                         handleJoinGathering(activeGathering);
                       }}
                     >
-                      🏃 سأحضر!
+                      {L("🏃 سأحضر!")}
                     </Button>
                     <Button 
                       variant="outline"
                       className="flex-1 h-14 text-lg"
                       onClick={() => {
                         saveUserResponse(activeGathering, 'busy');
-                        toast.info('لعلها في المرة القادمة!');
+                        toast.info(L("لعلها في المرة القادمة!"));
                       }}
                     >
-                      😅 مشغول
+                      {L("😅 مشغول")}
                     </Button>
                   </>
                 )}
@@ -914,8 +914,8 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
         <Card className="border-dashed border-2">
           <CardContent className="py-8 text-center">
             <div className="text-4xl mb-3">😴</div>
-            <p className="font-medium text-foreground">لا يوجد تجمع حالياً</p>
-            <p className="text-sm text-muted-foreground mt-1">سجّل في ملعبك ليصلك إشعار عند وجود تجمع</p>
+            <p className="font-medium text-foreground">{L("لا يوجد تجمع حالياً")}</p>
+            <p className="text-sm text-muted-foreground mt-1">{L("سجّل في ملعبك ليصلك إشعار عند وجود تجمع")}</p>
           </CardContent>
         </Card>
       )}
@@ -927,11 +927,11 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
             <Info className="w-4 h-4 text-primary mt-0.5 shrink-0" />
             <div className="text-sm">
               <p className="text-foreground">
-                الإشعارات ستكون مناسبة لورديتك (<strong className="text-primary">{selectedGroup}</strong>) المحفوظة في الإعدادات.
+                {L("الإشعارات ستكون مناسبة لورديتك (")}<strong className="text-primary">{selectedGroup}</strong>{L(") المحفوظة في الإعدادات.")}
               </p>
               <Link to="/" className="text-primary hover:underline text-xs flex items-center gap-1 mt-1">
                 <Settings className="w-3 h-3" />
-                غيّر ورديتك من الإعدادات
+                {L("غيّر ورديتك من الإعدادات")}
               </Link>
             </div>
           </div>
@@ -945,7 +945,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <User className="w-4 h-4 text-primary" />
-                <span className="text-sm">اسمك:</span>
+                <span className="text-sm">{L("اسمك:")}</span>
                 <Badge variant="default" className="text-sm">{playerName}</Badge>
               </div>
               <Button
@@ -962,19 +962,19 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
 
       {/* Name Input Dialog */}
       <Dialog open={showNameDialog} onOpenChange={setShowNameDialog}>
-        <DialogContent className="max-w-sm" dir="rtl">
+        <DialogContent className="max-w-sm" dir={DIR}>
           <DialogHeader>
-            <DialogTitle className="text-center">👤 اكتب اسمك</DialogTitle>
+            <DialogTitle className="text-center">{L("👤 اكتب اسمك")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <p className="text-sm text-muted-foreground text-center">
-              سيظهر اسمك للاعبين الآخرين عند التسجيل في التجمعات
+              {L("سيظهر اسمك للاعبين الآخرين عند التسجيل في التجمعات")}
             </p>
             <Input
-              placeholder="اسمك (مثال: أبو محمد)"
+              placeholder={L("اسمك (مثال: أبو محمد)")}
               value={playerName}
               onChange={(e) => setPlayerName(e.target.value)}
-              className="text-right text-lg"
+              className="text-start text-lg"
               autoFocus
             />
           </div>
@@ -984,7 +984,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
               className="w-full"
               disabled={!playerName.trim()}
             >
-              حفظ الاسم
+              {L("حفظ الاسم")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -994,15 +994,15 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       {fields.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-muted-foreground">
-            <p>لا توجد ملاعب حالياً</p>
-            <p className="text-xs mt-1">سيتم إضافة الملاعب من قبل المدير</p>
+            <p>{L("لا توجد ملاعب حالياً")}</p>
+            <p className="text-xs mt-1">{L("سيتم إضافة الملاعب من قبل المدير")}</p>
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-3">
           <h2 className="font-bold text-lg flex items-center gap-2">
             <MapPin className="w-5 h-5 text-primary" />
-            الملاعب المتاحة
+            {L("الملاعب المتاحة")}
           </h2>
           {fields.map(field => {
             const subscribed = isSubscribed(field.id);
@@ -1017,7 +1017,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                       <div className="flex items-center gap-2">
                         <h3 className="font-bold text-lg">{field.name}</h3>
                         {subscribed && (
-                          <Badge variant="default" className="text-xs">مسجّل ✓</Badge>
+                          <Badge variant="default" className="text-xs">{L("مسجّل ✓")}</Badge>
                         )}
                       </div>
                       
@@ -1032,12 +1032,12 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                         {setting && (
                           <span className="flex items-center gap-1">
                             <Clock className="w-3 h-3" />
-                            وقت اللعب: {formatTime(setting.play_time)}
+                            {L("وقت اللعب:")}{' '}{formatTime(setting.play_time)}
                           </span>
                         )}
                         <span className="flex items-center gap-1">
                           <Users className="w-3 h-3" />
-                          {subscribersCount} مسجّل
+                          {subscribersCount}{' '}{L("مسجّل")}
                         </span>
                       </div>
                     </div>
@@ -1052,13 +1052,13 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                     >
                       {subscribed ? (
                         <>
-                          <BellOff className="w-4 h-4 ml-1" />
-                          إلغاء
+                          <BellOff className="w-4 h-4 me-1" />
+                          {L("إلغاء")}
                         </>
                       ) : (
                         <>
-                          <Bell className="w-4 h-4 ml-1" />
-                          سجّل معنا
+                          <Bell className="w-4 h-4 me-1" />
+                          {L("سجّل معنا")}
                         </>
                       )}
                     </Button>
@@ -1076,7 +1076,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Bell className="w-4 h-4" />
-              تسجيلاتي
+              {L("تسجيلاتي")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -1084,7 +1084,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
               <div key={sub.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg">
                 <div className="flex items-center gap-2">
                   <Badge variant="outline">{getFieldName(sub.field_id)}</Badge>
-                  <Badge variant="secondary">وردية {sub.shift_group}</Badge>
+                  <Badge variant="secondary">{L("وردية")}{' '}{sub.shift_group}</Badge>
                 </div>
                 <Button
                   size="icon"
@@ -1104,7 +1104,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
       {gatherings.filter(g => !isGatheringExpired(g)).length > 1 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">📅 تجمعات أخرى</CardTitle>
+            <CardTitle className="text-base">{L("📅 تجمعات أخرى")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {gatherings.filter(g => !isGatheringExpired(g)).slice(1).map(gathering => (
@@ -1117,7 +1117,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                         <Badge variant="secondary">{countdown[gathering.id]}</Badge>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        {format(new Date(gathering.gathering_time), 'EEEE d MMMM - h:mm a', { locale: ar })}
+                        {format(new Date(gathering.gathering_time), 'EEEE d MMMM - h:mm a', { locale: dfLocale })}
                       </p>
                     </div>
                     
@@ -1126,7 +1126,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
                         size="sm"
                         onClick={() => handleJoinGathering(gathering)}
                       >
-                        سأحضر!
+                        {L("سأحضر!")}
                       </Button>
                     )}
                   </div>
@@ -1146,7 +1146,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
           gathering={{
             ...alertGathering,
             field_name: getFieldName(alertGathering.field_id),
-            play_time: format(new Date(alertGathering.gathering_time), 'h:mm a', { locale: ar }),
+            play_time: format(new Date(alertGathering.gathering_time), 'h:mm a', { locale: dfLocale }),
           }}
           registrations={getGatheringRegistrations(alertGathering.field_id)}
           isRegistered={isRegisteredForGathering(alertGathering.id, alertGathering.field_id)}
@@ -1167,7 +1167,7 @@ export function FootballPage({ incomingCall = null, onCallHandled }: { incomingC
             closeAlertModal();
             // Then save response
             saveUserResponse(alertGathering, 'busy');
-            toast.info('لعلها في المرة القادمة!');
+            toast.info(L("لعلها في المرة القادمة!"));
           }}
         />
       )}

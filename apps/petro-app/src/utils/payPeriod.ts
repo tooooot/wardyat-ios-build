@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 /** فترة الراتب (قفل الراتب) وكشف الساعات — منطق نقي، بلا واجهة */
 import { addDays, format } from 'date-fns';
 import { WorkLogMap, dateKey } from './workLogs';
@@ -13,11 +14,11 @@ export const HOURS_12_AVAILABLE = false;
 /** رموز الغياب/الإجازة (كما تُسجَّل في الشركة). المخصومة لا يُدفع أجر دوامها، وكلها تقطع مكافأة اليوم السابع */
 export type LeaveCode = 'L' | 'P' | 'M' | 'X' | 'Z';
 export const LEAVE_TYPES: { code: LeaveCode; label: string; paid: boolean }[] = [
-  { code: 'L', label: 'إجازة مدفوعة', paid: true },
-  { code: 'P', label: 'زواج / مولود / عزاء وغيرها (مدفوعة)', paid: true },
-  { code: 'M', label: 'سيك ليف (مدفوع)', paid: true },
-  { code: 'X', label: 'غياب بعذر (مخصوم)', paid: false },
-  { code: 'Z', label: 'غياب بدون عذر (مخصوم)', paid: false },
+  { code: 'L', label: L("إجازة مدفوعة"), paid: true },
+  { code: 'P', label: L("زواج / مولود / عزاء وغيرها (مدفوعة)"), paid: true },
+  { code: 'M', label: L("سيك ليف (مدفوع)"), paid: true },
+  { code: 'X', label: L("غياب بعذر (مخصوم)"), paid: false },
+  { code: 'Z', label: L("غياب بدون عذر (مخصوم)"), paid: false },
 ];
 export const isPaidLeave = (c: LeaveCode) => LEAVE_TYPES.find((x) => x.code === c)?.paid !== false;
 export const leaveTitle = (c: LeaveCode) => `${c} Time — ${LEAVE_TYPES.find((x) => x.code === c)!.label}`;
@@ -111,7 +112,7 @@ export const DEFAULT_PAY_SETTINGS: PaySettings = {
   cutoffV: 2,
   hourlyRate: null,
   // العطل (عيد/يوم وطني/تأسيس/إجازة طويلة): الساعة بساعتين — أكّده المستخدم 2026-10-11
-  dayTypes: [{ id: 'holiday', name: 'عطلة رسمية', multiplier: 2 }],
+  dayTypes: [{ id: 'holiday', name: L("عطلة رسمية"), multiplier: 2 }],
   holidays: [],
   stubDay: null,
   salaryDay: null,
@@ -343,12 +344,12 @@ export function overtimeRateFor(
   const hol = settings.holidays.find((h) => h.date === key);
   if (hol) {
     const ty = settings.dayTypes.find((x) => x.id === 'holiday');
-    return { id: ty ? ty.id : 'holiday', name: ty ? ty.name : 'عطلة', mult: ty ? ty.multiplier : 2 };
+    return { id: ty ? ty.id : 'holiday', name: ty ? ty.name : L("عطلة"), mult: ty ? ty.multiplier : 2 };
   }
   const day = parse(key);
-  if (!isWorkDay(day) && OFF_DAY_MULTIPLIER > base) return { id: 'off', name: 'يوم راحة', mult: OFF_DAY_MULTIPLIER };
-  if (sys === 12 && isRamadan(day)) return { id: 'ramadan', name: 'رمضان', mult: RAMADAN_MULTIPLIER };
-  return { id: '', name: 'عادي', mult: base };
+  if (!isWorkDay(day) && OFF_DAY_MULTIPLIER > base) return { id: 'off', name: L("يوم راحة"), mult: OFF_DAY_MULTIPLIER };
+  if (sys === 12 && isRamadan(day)) return { id: 'ramadan', name: L("رمضان"), mult: RAMADAN_MULTIPLIER };
+  return { id: '', name: L("عادي"), mult: base };
 }
 
 export function summarize(
@@ -405,7 +406,7 @@ export function summarize(
 
   const base = baseMultiplier(settings.hoursSystem);
   const buckets = new Map<string, { id: string; name: string; hours: number; multiplier: number }>();
-  buckets.set('', { id: '', name: 'عادي', hours: 0, multiplier: base });
+  buckets.set('', { id: '', name: L("عادي"), hours: 0, multiplier: base });
   let overtimeHours = 0;
   let overtimeDays = 0;
   let weighted = 0;
@@ -725,24 +726,24 @@ export function buildStubLines(s: PeriodSummary, e: PayEstimate, settings: PaySe
   const r2 = (x: number) => Math.round(x * 100) / 100;
   const out: StubLine[] = [];
   const hasBasic = !!(settings.basicSalary && settings.basicSalary > 0);
-  out.push({ kind: 'in', title: hasBasic ? 'الراتب الأساسي (البيسك)' : 'ساعات الدوام', sub: hasBasic ? 'ثابت للفترة' : `${s.regularHoursTotal} ساعة`,
+  out.push({ kind: 'in', title: hasBasic ? L("الراتب الأساسي (البيسك)") : L("ساعات الدوام"), sub: hasBasic ? L("ثابت للفترة") : L("{0} ساعة", s.regularHoursTotal),
     amount: r2((e.straightPayTotal ?? 0) + e.absenceDeductionTotal) });
   for (const b of s.byType) {
-    out.push({ kind: 'in', title: `عمل إضافي ${b.name}`, sub: `${b.hours} ساعة × ${b.multiplier}`, amount: r2(b.hours * b.multiplier * (e.otRate ?? e.rate ?? 0)) });
+    out.push({ kind: 'in', title: L("عمل إضافي {0}", b.name), sub: L("{0} ساعة × {1}", b.hours, b.multiplier), amount: r2(b.hours * b.multiplier * (e.otRate ?? e.rate ?? 0)) });
   }
-  if (e.seventhPayTotal) out.push({ kind: 'in', title: 'اليوم السابع', sub: `${s.seventhDays} يوم`, amount: r2(e.seventhPayTotal) });
+  if (e.seventhPayTotal) out.push({ kind: 'in', title: L("اليوم السابع"), sub: L("{0} يوم", s.seventhDays), amount: r2(e.seventhPayTotal) });
   const ratio = e.allowFracTot;
-  const al: [string, number][] = [['بدل الشيفت', e.allowanceFull.shift], ['بدل المواصلات', e.allowanceFull.transport], ['بدل السكن', e.allowanceFull.housing], ['بدل الخطر', e.allowanceFull.hazard]];
-  for (const [t, v] of al) if (v > 0) out.push({ kind: 'in', title: t, sub: `بتناسب ${s.periodDays - s.leaveDaysTotal} من ${s.periodDays} يوماً`, amount: r2(v * ratio) });
-  if (e.allowanceFull.housingCompany > 0) out.push({ kind: 'in', title: 'بدل السكن', sub: 'يُخصم بالمثل لأنك ساكن', amount: r2(e.allowanceFull.housingCompany * ratio) });
-  if (e.allowances > 0) out.push({ kind: 'in', title: 'بدلات أخرى', sub: 'من إدخالك', amount: e.allowances });
-  if (e.absenceDeductionTotal > 0) out.push({ kind: 'out', title: 'خصم غياب', sub: `${s.deductedDaysTotal} يوم`, amount: e.absenceDeductionTotal });
-  if (e.allowanceFull.housingCompany > 0) out.push({ kind: 'out', title: 'سكن الشركة', sub: 'مقابل بدل السكن', amount: r2(e.allowanceFull.housingCompany * ratio) });
-  if (e.shortDeduction > 0) out.push({ kind: 'out', title: 'ساعات ناقصة', sub: `${s.shortHours} ساعة`, amount: e.shortDeduction });
-  if (e.sanedTotal > 0) out.push({ kind: 'out', title: 'ساند', amount: e.sanedTotal });
-  if (e.gosiTotal > 0) out.push({ kind: 'out', title: 'التأمينات', amount: e.gosiTotal });
-  if (e.homeLoan > 0) out.push({ kind: 'out', title: 'قرض الإسكان', amount: e.homeLoan });
-  if (e.savings > 0) out.push({ kind: 'out', title: 'ادخار', amount: e.savings });
-  if (e.deductions > 0) out.push({ kind: 'out', title: 'خصومات أخرى', sub: 'من إدخالك', amount: e.deductions });
+  const al: [string, number][] = [[L("بدل الشيفت"), e.allowanceFull.shift], [L("بدل المواصلات"), e.allowanceFull.transport], [L("بدل السكن"), e.allowanceFull.housing], [L("بدل الخطر"), e.allowanceFull.hazard]];
+  for (const [t, v] of al) if (v > 0) out.push({ kind: 'in', title: t, sub: L("بتناسب {0} من {1} يوماً", s.periodDays - s.leaveDaysTotal, s.periodDays), amount: r2(v * ratio) });
+  if (e.allowanceFull.housingCompany > 0) out.push({ kind: 'in', title: L("بدل السكن"), sub: L("يُخصم بالمثل لأنك ساكن"), amount: r2(e.allowanceFull.housingCompany * ratio) });
+  if (e.allowances > 0) out.push({ kind: 'in', title: L("بدلات أخرى"), sub: L("من إدخالك"), amount: e.allowances });
+  if (e.absenceDeductionTotal > 0) out.push({ kind: 'out', title: L("خصم غياب"), sub: L("{0} يوم", s.deductedDaysTotal), amount: e.absenceDeductionTotal });
+  if (e.allowanceFull.housingCompany > 0) out.push({ kind: 'out', title: L("سكن الشركة"), sub: L("مقابل بدل السكن"), amount: r2(e.allowanceFull.housingCompany * ratio) });
+  if (e.shortDeduction > 0) out.push({ kind: 'out', title: L("ساعات ناقصة"), sub: L("{0} ساعة", s.shortHours), amount: e.shortDeduction });
+  if (e.sanedTotal > 0) out.push({ kind: 'out', title: L("ساند"), amount: e.sanedTotal });
+  if (e.gosiTotal > 0) out.push({ kind: 'out', title: L("التأمينات"), amount: e.gosiTotal });
+  if (e.homeLoan > 0) out.push({ kind: 'out', title: L("قرض الإسكان"), amount: e.homeLoan });
+  if (e.savings > 0) out.push({ kind: 'out', title: L("ادخار"), amount: e.savings });
+  if (e.deductions > 0) out.push({ kind: 'out', title: L("خصومات أخرى"), sub: L("من إدخالك"), amount: e.deductions });
   return out;
 }

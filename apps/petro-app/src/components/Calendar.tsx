@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isSameDay, parseISO } from 'date-fns';
@@ -18,7 +19,7 @@ interface CalendarProps {
   onDayClick?: (date: Date) => void;
 }
 
-const WEEKDAYS_AR = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+const WEEKDAYS_AR = [L("أحد"), L("اثنين"), L("ثلاثاء"), L("أربعاء"), L("خميس"), L("جمعة"), L("سبت")];
 const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function Calendar({ selectedGroup, config, events, hijriPrimary = false, workLogs, onDayClick }: CalendarProps) {

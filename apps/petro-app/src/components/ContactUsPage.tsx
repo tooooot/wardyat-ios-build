@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useState, useEffect } from 'react';
 import { MessageCircle, ChevronLeft, Phone, User, Briefcase, Megaphone, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -22,7 +23,7 @@ interface ContactUsPageProps {
 }
 
 const DEFAULT_ANNOUNCEMENT: Announcement = {
-  text: 'نحتاج شخص يدير صفحة الكورة! 🏐 مرحباً بالجميع، نبحث عن متطوع نشيط يساعدنا في تنظيم مباريات كرة القدم وتنسيق الفرق. إذا كنت مهتم، تواصل معنا!',
+  text: L("نحتاج شخص يدير صفحة الكورة! 🏐 مرحباً بالجميع، نبحث عن متطوع نشيط يساعدنا في تنظيم مباريات كرة القدم وتنسيق الفرق. إذا كنت مهتم، تواصل معنا!"),
   isActive: true,
 };
 
@@ -82,7 +83,7 @@ export function ContactUsPage({ onBack }: ContactUsPageProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="text-muted-foreground">جاري التحميل...</div>
+        <div className="text-muted-foreground">{L("جاري التحميل...")}</div>
       </div>
     );
   }
@@ -97,7 +98,7 @@ export function ContactUsPage({ onBack }: ContactUsPageProps) {
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
-        <h2 className="text-xl font-bold text-foreground">اتصل بنا</h2>
+        <h2 className="text-xl font-bold text-foreground">{L("اتصل بنا")}</h2>
       </div>
 
       {/* Announcement Banner */}
@@ -114,7 +115,7 @@ export function ContactUsPage({ onBack }: ContactUsPageProps) {
               <Megaphone className="w-5 h-5 text-amber-600 dark:text-amber-400" />
             </div>
             <div>
-              <h4 className="font-bold text-amber-700 dark:text-amber-300 mb-1">إعلان هام! 📢</h4>
+              <h4 className="font-bold text-amber-700 dark:text-amber-300 mb-1">{L("إعلان هام! 📢")}</h4>
               <p className="text-sm text-amber-600/90 dark:text-amber-400/90 leading-relaxed">
                 {announcement.text}
               </p>
@@ -128,8 +129,8 @@ export function ContactUsPage({ onBack }: ContactUsPageProps) {
         {contacts.length === 0 ? (
           <div className="text-center py-12 bg-card rounded-xl border border-border">
             <Phone className="w-12 h-12 mx-auto text-muted-foreground/50 mb-3" />
-            <p className="text-muted-foreground">لا توجد جهات اتصال</p>
-            <p className="text-sm text-muted-foreground/70">يمكن إضافتها من لوحة التحكم</p>
+            <p className="text-muted-foreground">{L("لا توجد جهات اتصال")}</p>
+            <p className="text-sm text-muted-foreground/70">{L("يمكن إضافتها من لوحة التحكم")}</p>
           </div>
         ) : (
           contacts.map((contact) => (
@@ -157,7 +158,7 @@ export function ContactUsPage({ onBack }: ContactUsPageProps) {
                 className="w-full mt-4 bg-green-600 hover:bg-green-700 text-white gap-2"
               >
                 <MessageCircle className="w-5 h-5" />
-                تواصل عبر واتساب
+                {L("تواصل عبر واتساب")}
               </Button>
             </div>
           ))

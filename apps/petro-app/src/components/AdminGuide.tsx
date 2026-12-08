@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ChevronLeft, CircleAlert, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -44,38 +45,38 @@ export async function loadAdminTasks(): Promise<Task[]> {
   const calDays = next ? Math.round((new Date(next.period_end).getTime() - Date.now()) / 86400000) : null;
   const calOk = !!next && !!next.salary_date && !!next.stub_date;
   tasks.push({
-    id: 'payroll', title: 'مواعيد الرواتب القادمة', why: 'كل موظف يبني عدّاده وكعب راتبه عليها',
+    id: 'payroll', title: L("مواعيد الرواتب القادمة"), why: L("كل موظف يبني عدّاده وكعب راتبه عليها"),
     done: calOk,
-    detail: !next ? 'لا يوجد قفل الراتب قادم معلن — أضف مواعيد هذا الشهر' : !calOk ? 'قفل الراتب القادم ينقصه موعد الراتب أو كعب الراتب' : `أقرب قفل راتب بعد ${calDays} يوم، مكتمل`,
-    cta: 'افتح مواعيد الرواتب', target: { section: 'holidays' },
+    detail: !next ? L("لا يوجد قفل الراتب قادم معلن — أضف مواعيد هذا الشهر") : !calOk ? L("قفل الراتب القادم ينقصه موعد الراتب أو كعب الراتب") : L("أقرب قفل راتب بعد {0} يوم، مكتمل", calDays),
+    cta: L("افتح مواعيد الرواتب"), target: { section: 'holidays' },
   });
 
   tasks.push({
-    id: 'holidays', title: 'العطل الرسمية القادمة', why: 'تظهر في تقويم الجميع وتدخل في حساب العمل الإضافي',
+    id: 'holidays', title: L("العطل الرسمية القادمة"), why: L("تظهر في تقويم الجميع وتدخل في حساب العمل الإضافي"),
     done: (hol.data ?? []).length > 0,
-    detail: (hol.data ?? []).length ? 'عطل الأربعة أشهر القادمة مسجّلة' : 'لا عطلة مسجّلة خلال ١٢٠ يوماً — انسخ عطل السنة الماضية وراجعها',
-    cta: 'افتح العطل', target: { section: 'holidays' },
+    detail: (hol.data ?? []).length ? L("عطل الأربعة أشهر القادمة مسجّلة") : L("لا عطلة مسجّلة خلال ١٢٠ يوماً — انسخ عطل السنة الماضية وراجعها"),
+    cta: L("افتح العطل"), target: { section: 'holidays' },
   });
 
   tasks.push({
-    id: 'nextyear', title: `أعياد ومناسبات ${nextYear}`, why: 'يراها الجميع في «العداد» مبكراً ويخططون عليها',
+    id: 'nextyear', title: L("أعياد ومناسبات {0}", nextYear), why: L("يراها الجميع في «العداد» مبكراً ويخططون عليها"),
     done: (nyHol.data ?? []).length > 0,
-    detail: (nyHol.data ?? []).length ? `مسجّلة لسنة ${nextYear}` : `لا شيء مسجّل لسنة ${nextYear} — أضف الأعياد والمناسبات أو انسخها من هذه السنة وراجع التواريخ`,
-    cta: 'افتح الأعياد والمناسبات', target: { section: 'holidays' },
+    detail: (nyHol.data ?? []).length ? L("مسجّلة لسنة {0}", nextYear) : L("لا شيء مسجّل لسنة {0} — أضف الأعياد والمناسبات أو انسخها من هذه السنة وراجع التواريخ", nextYear),
+    cta: L("افتح الأعياد والمناسبات"), target: { section: 'holidays' },
   });
 
   tasks.push({
-    id: 'school', title: 'الإجازات المدرسية القادمة', why: 'تظهر في «العداد» وتقويم الجميع',
+    id: 'school', title: L("الإجازات المدرسية القادمة"), why: L("تظهر في «العداد» وتقويم الجميع"),
     done: (nySchool.data ?? []).length > 0,
-    detail: (nySchool.data ?? []).length ? 'مسجّلة' : 'لا إجازة مدرسية مسجّلة للفترة القادمة — أضفها بنوع «مدرسية»',
-    cta: 'أضف الإجازات المدرسية', target: { section: 'holidays' },
+    detail: (nySchool.data ?? []).length ? L("مسجّلة") : L("لا إجازة مدرسية مسجّلة للفترة القادمة — أضفها بنوع «مدرسية»"),
+    cta: L("أضف الإجازات المدرسية"), target: { section: 'holidays' },
   });
 
   tasks.push({
-    id: 'citizen', title: 'مواعيد حساب المواطن', why: 'موعد يترقبه الجميع في «العداد»',
+    id: 'citizen', title: L("مواعيد حساب المواطن"), why: L("موعد يترقبه الجميع في «العداد»"),
     done: (citizen.data ?? []).length > 0,
-    detail: (citizen.data ?? []).length ? 'مسجّلة' : 'لا موعد حساب مواطن قادم — أضفه بنوع «حساب المواطن»',
-    cta: 'أضف موعد حساب المواطن', target: { section: 'holidays' },
+    detail: (citizen.data ?? []).length ? L("مسجّلة") : L("لا موعد حساب مواطن قادم — أضفه بنوع «حساب المواطن»"),
+    cta: L("أضف موعد حساب المواطن"), target: { section: 'holidays' },
   });
 
   const capRows = ((caps.data ?? []) as { shift_group: string | null; kind: string; active: boolean }[]).filter((c) => c.active && c.kind === 'captain');
@@ -83,39 +84,39 @@ export async function loadAdminTasks(): Promise<Task[]> {
   capRows.forEach((c) => { if (c.shift_group) covered.add(c.shift_group); else GROUPS.forEach((g) => covered.add(g)); });
   const missing = GROUPS.filter((g) => !covered.has(g));
   tasks.push({
-    id: 'captains', title: 'كابتن لكل وردية', why: 'الكابتن هو من يُنشئ التجمّعات ويُحيي الكورة',
+    id: 'captains', title: L("كابتن لكل وردية"), why: L("الكابتن هو من يُنشئ التجمّعات ويُحيي الكورة"),
     done: missing.length === 0,
-    detail: missing.length ? `لا كابتن للمجموعات: ${missing.join('، ')} — ادعُ زميلاً من كل مجموعة بإيميله` : 'كل المجموعات الأربع لها كابتن',
-    cta: 'عيّن كباتن', target: { section: 'team' },
+    detail: missing.length ? L("لا كابتن للمجموعات: {0} — ادعُ زميلاً من كل مجموعة بإيميله", missing.join('، ')) : L("كل المجموعات الأربع لها كابتن"),
+    cta: L("عيّن كباتن"), target: { section: 'team' },
   });
 
   const hasField = (fields.data ?? []).length > 0;
   tasks.push({
-    id: 'fields', title: 'ملعب واحد على الأقل', why: 'بدون ملعب لا تجمّعات ولا تنبيهات',
-    done: hasField, detail: hasField ? 'الملاعب مضافة' : 'أضف ملعب بترو رابغ', cta: 'أضف ملعباً', target: { section: 'fields' },
+    id: 'fields', title: L("ملعب واحد على الأقل"), why: L("بدون ملعب لا تجمّعات ولا تنبيهات"),
+    done: hasField, detail: hasField ? L("الملاعب مضافة") : L("أضف ملعب بترو رابغ"), cta: L("أضف ملعباً"), target: { section: 'fields' },
   });
 
   const plist = (players.error ? [] : (players.data ?? [])) as { has_push: boolean; field_ids: string[] }[];
   const withPush = plist.filter((p) => p.has_push).length;
   const pushOk = plist.length > 0 && withPush / plist.length >= 0.5;
   tasks.push({
-    id: 'players', title: 'لاعبون بتنبيهات مفعّلة', why: 'من لا يفعّل التنبيه لا تصله دعوة التجمّع',
+    id: 'players', title: L("لاعبون بتنبيهات مفعّلة"), why: L("من لا يفعّل التنبيه لا تصله دعوة التجمّع"),
     done: pushOk,
-    detail: plist.length === 0 ? 'لا لاعبين مسجّلين بعد — شارك رابط التطبيق في قروب الدوام' : `${withPush} من ${plist.length} فعّلوا التنبيهات${pushOk ? '' : ' — ذكّرهم من القروب بتفعيلها'}`,
-    cta: 'اللاعبون', target: { section: 'players' },
+    detail: plist.length === 0 ? L("لا لاعبين مسجّلين بعد — شارك رابط التطبيق في قروب الدوام") : L("{0} من {1} فعّلوا التنبيهات{2}", withPush, plist.length, pushOk ? '' : L(" — ذكّرهم من القروب بتفعيلها")),
+    cta: L("اللاعبون"), target: { section: 'players' },
   });
 
   const hasGather = (gath.data ?? []).length > 0;
   tasks.push({
-    id: 'gathering', title: 'تجمّع قادم للكورة', why: 'التجمّع المنتظم هو ما يعيد الناس للكورة',
-    done: hasGather, detail: hasGather ? 'يوجد تجمّع نشط قادم' : 'لا تجمّع قادم — افتح الكورة واختر من «أفضل الأوقات»',
-    cta: 'افتح الكورة', target: { tab: 'football' },
+    id: 'gathering', title: L("تجمّع قادم للكورة"), why: L("التجمّع المنتظم هو ما يعيد الناس للكورة"),
+    done: hasGather, detail: hasGather ? L("يوجد تجمّع نشط قادم") : L("لا تجمّع قادم — افتح الكورة واختر من «أفضل الأوقات»"),
+    cta: L("افتح الكورة"), target: { tab: 'football' },
   });
 
   tasks.push({
-    id: 'rules', title: 'قواعد الراتب (بدلات وخصومات)', why: 'تُبنى عليها أرقام كعب الراتب عند الجميع',
-    done: !!rules.data, detail: rules.data ? 'محفوظة' : 'لم تُحفظ بعد — راجعها واحفظها مرة واحدة',
-    cta: 'افتح القواعد', target: { section: 'payroll' },
+    id: 'rules', title: L("قواعد الراتب (بدلات وخصومات)"), why: L("تُبنى عليها أرقام كعب الراتب عند الجميع"),
+    done: !!rules.data, detail: rules.data ? L("محفوظة") : L("لم تُحفظ بعد — راجعها واحفظها مرة واحدة"),
+    cta: L("افتح القواعد"), target: { section: 'payroll' },
   });
 
   // غير المنجز أولاً بترتيب الأهمية الموضوع أعلاه
@@ -143,8 +144,8 @@ export function AdminGuide({ onGo }: { onGo: (t: GuideTarget) => void }) {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  if (failed) return <div className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">تعذّر تحميل المهام. <button className="text-primary font-semibold" onClick={load}>أعد المحاولة</button></div>;
-  if (!tasks) return <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />أجهّز مهامك…</div>;
+  if (failed) return <div className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">{L("تعذّر تحميل المهام.")}{' '}<button className="text-primary font-semibold" onClick={load}>{L("أعد المحاولة")}</button></div>;
+  if (!tasks) return <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{L("أجهّز مهامك…")}</div>;
 
   const open = tasks.filter((t) => !t.done);
   const first = open[0];
@@ -154,12 +155,12 @@ export function AdminGuide({ onGo }: { onGo: (t: GuideTarget) => void }) {
     <div data-testid="admin-guide" className="space-y-3">
       <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 space-y-2">
         <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>مهامك كمدير</span><span data-testid="guide-progress">{doneCount} من {tasks.length} منجزة</span>
+          <span>{L("مهامك كمدير")}</span><span data-testid="guide-progress">{doneCount}{' '}{L("من")}{' '}{tasks.length}{' '}{L("منجزة")}</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(doneCount / tasks.length) * 100}%` }} /></div>
         {first ? (
           <div data-testid="guide-next" className="pt-1">
-            <div className="text-xs font-semibold text-primary">الخطوة التالية</div>
+            <div className="text-xs font-semibold text-primary">{L("الخطوة التالية")}</div>
             <div className="text-base font-bold text-foreground">{first.title}</div>
             <div className="text-sm text-muted-foreground leading-relaxed">{first.detail}</div>
             <button onClick={() => onGo(first.target)} className="mt-2 flex w-full items-center justify-center gap-1 rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground active:scale-[0.99]">
@@ -167,15 +168,15 @@ export function AdminGuide({ onGo }: { onGo: (t: GuideTarget) => void }) {
             </button>
           </div>
         ) : (
-          <div data-testid="guide-alldone" className="flex items-center gap-2 pt-1 text-sm font-semibold text-emerald-600"><CheckCircle2 className="h-5 w-5" />كل شيء جاهز — لا شيء ينتظرك اليوم.</div>
+          <div data-testid="guide-alldone" className="flex items-center gap-2 pt-1 text-sm font-semibold text-emerald-600"><CheckCircle2 className="h-5 w-5" />{L("كل شيء جاهز — لا شيء ينتظرك اليوم.")}</div>
         )}
       </div>
 
       {open.length > 1 && (
         <div className="space-y-1.5">
-          <div className="text-xs font-semibold text-muted-foreground">بعدها</div>
+          <div className="text-xs font-semibold text-muted-foreground">{L("بعدها")}</div>
           {open.slice(1).map((t) => (
-            <button key={t.id} onClick={() => onGo(t.target)} className="flex w-full items-center gap-2 rounded-xl border border-border bg-card p-3 text-right">
+            <button key={t.id} onClick={() => onGo(t.target)} className="flex w-full items-center gap-2 rounded-xl border border-border bg-card p-3 text-start">
               <CircleAlert className="h-4 w-4 shrink-0 text-red-500" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-foreground">{t.title}</span>
@@ -189,7 +190,7 @@ export function AdminGuide({ onGo }: { onGo: (t: GuideTarget) => void }) {
 
       {doneCount > 0 && (
         <details className="rounded-xl border border-border bg-card/50 p-3">
-          <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">المنجز ({doneCount})</summary>
+          <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">{L("المنجز (")}{doneCount})</summary>
           <ul className="mt-2 space-y-1">
             {tasks.filter((t) => t.done).map((t) => (
               <li key={t.id} className="flex items-center gap-2 text-xs"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" /><span className="font-semibold">{t.title}</span><span className="text-muted-foreground">— {t.detail}</span></li>

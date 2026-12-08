@@ -17,7 +17,7 @@ export function CompanyStubView({ cs, vacationDays }: { cs: CompanyStub; vacatio
         <div className="text-center" style={head}>Earnings and Deductions Statement</div>
         <div className="py-2 text-center">Period Ending :{cs.periodEnding} <span className="text-[10px] text-neutral-500">(estimate)</span></div>
         <div className="px-2 pb-2">
-          <div className="grid grid-cols-[1fr_auto] gap-x-6 pl-1">
+          <div className="grid grid-cols-[1fr_auto] gap-x-6 pe-1">
             <span>Paid Hours</span><span>{f(cs.paidHours)}</span>
             {cs.premiumHours > 0 && (<><span>Premium Hours</span><span>{f(cs.premiumHours)}</span></>)}
           </div>

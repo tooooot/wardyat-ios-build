@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 /** الدفعات السنوية (بدل إجازة، راتب 13، مكافآت) — منطق نقي، محلي على الجهاز */
 import { addDays, addYears, differenceInCalendarDays, format } from 'date-fns';
 import { toHijri } from './hijriConverter';
@@ -21,10 +22,10 @@ export interface AnnualPayment {
 
 /** قوالب جاهزة تُضاف بضغطة، والمستخدم يعدّل أي رقم فيها */
 export const ANNUAL_PRESETS: { key: string; make: () => Omit<AnnualPayment, 'id'> }[] = [
-  { key: 'راتب 13 (رمضان)', make: () => ({ name: 'راتب 13 (رمضان)', kind: 'basic_multiple', value: 1, date: null, rule: 'ramadan_plus', ruleDays: 13, yearly: true }) },
-  { key: 'بدل الإجازة السنوي', make: () => ({ name: 'بدل الإجازة السنوي', kind: 'basic_multiple', value: 0.6, date: null, yearly: true }) },
-  { key: 'مكافأة الخدمة', make: () => ({ name: 'مكافأة الخدمة', kind: 'fixed', value: 0, date: null, yearly: false }) },
-  { key: 'مكافأة الأداء', make: () => ({ name: 'مكافأة الأداء', kind: 'fixed', value: 0, date: null, yearly: true }) },
+  { key: L("راتب 13 (رمضان)"), make: () => ({ name: L("راتب 13 (رمضان)"), kind: 'basic_multiple', value: 1, date: null, rule: 'ramadan_plus', ruleDays: 13, yearly: true }) },
+  { key: L("بدل الإجازة السنوي"), make: () => ({ name: L("بدل الإجازة السنوي"), kind: 'basic_multiple', value: 0.6, date: null, yearly: true }) },
+  { key: L("مكافأة الخدمة"), make: () => ({ name: L("مكافأة الخدمة"), kind: 'fixed', value: 0, date: null, yearly: false }) },
+  { key: L("مكافأة الأداء"), make: () => ({ name: L("مكافأة الأداء"), kind: 'fixed', value: 0, date: null, yearly: true }) },
 ];
 
 const key = (d: Date) => format(d, 'yyyy-MM-dd');

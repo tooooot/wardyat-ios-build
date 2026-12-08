@@ -1,3 +1,4 @@
+import { L, DIR, dfLocale } from '@/i18n/L';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -5,7 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Users, Clock, MapPin, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { format, differenceInSeconds } from 'date-fns';
-import { ar } from 'date-fns/locale';
 
 interface Registration {
   id: string;
@@ -68,7 +68,7 @@ export function GatheringAlertModal({
           setCountdown(`${minutes}:${seconds.toString().padStart(2, '0')}`);
         }
       } else {
-        setCountdown('🎉 بدأ!');
+        setCountdown(L("🎉 بدأ!"));
       }
     };
 
@@ -119,7 +119,7 @@ export function GatheringAlertModal({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-md p-0 overflow-hidden" dir="rtl">
+      <DialogContent className="max-w-md p-0 overflow-hidden" dir={DIR}>
         {/* Header with gradient */}
         <div className="bg-gradient-to-br from-primary via-primary/90 to-green-500 text-primary-foreground p-6 text-center relative overflow-hidden">
           {/* Animated background circles */}
@@ -130,8 +130,8 @@ export function GatheringAlertModal({
           
           <div className="relative z-10">
             <div className="text-5xl mb-2">⚽</div>
-            <h2 className="text-2xl font-bold mb-1">تجمع الكورة!</h2>
-            <p className="text-primary-foreground/80 text-sm">وردية {gathering.shift_type} - أنت أوف اليوم!</p>
+            <h2 className="text-2xl font-bold mb-1">{L("تجمع الكورة!")}</h2>
+            <p className="text-primary-foreground/80 text-sm">{L("وردية")}{' '}{gathering.shift_type}{' '}{L("- أنت أوف اليوم!")}</p>
           </div>
         </div>
 
@@ -145,11 +145,11 @@ export function GatheringAlertModal({
                 <span className="font-bold text-lg">{gathering.field_name}</span>
               </div>
               <p className="text-sm text-muted-foreground">
-                {format(new Date(gathering.gathering_time), 'EEEE d MMMM', { locale: ar })}
+                {format(new Date(gathering.gathering_time), 'EEEE d MMMM', { locale: dfLocale })}
               </p>
               {gathering.play_time && (
                 <p className="text-sm font-bold text-primary">
-                  ⏰ وقت اللعب: {gathering.play_time}
+                  {L("⏰ وقت اللعب:")}{' '}{gathering.play_time}
                 </p>
               )}
             </div>
@@ -158,10 +158,10 @@ export function GatheringAlertModal({
             <div className="text-center bg-muted rounded-xl p-3 min-w-[100px]">
               <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground mb-1">
                 <Clock className="w-3 h-3" />
-                <span>الوقت المتبقي</span>
+                <span>{L("الوقت المتبقي")}</span>
               </div>
               <p className={`text-2xl font-bold font-mono ${
-                countdown === '🎉 بدأ!' ? 'text-green-500 animate-pulse' : 'text-primary'
+                countdown === L("🎉 بدأ!") ? 'text-green-500 animate-pulse' : 'text-primary'
               }`}>
                 {countdown}
               </p>
@@ -173,7 +173,7 @@ export function GatheringAlertModal({
             <div className="flex items-center justify-between text-sm">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-primary" />
-                <span>اللاعبون المسجلون</span>
+                <span>{L("اللاعبون المسجلون")}</span>
               </div>
               <span className={`font-bold ${isFull ? 'text-green-500' : 'text-primary'}`}>
                 {playerCount} / {maxPlayers}
@@ -182,7 +182,7 @@ export function GatheringAlertModal({
             <Progress value={progressPercent} className="h-3" />
             {isFull && (
               <p className="text-center text-green-500 font-bold text-sm animate-pulse">
-                🎉 اكتمل العدد!
+                {L("🎉 اكتمل العدد!")}
               </p>
             )}
           </div>
@@ -190,7 +190,7 @@ export function GatheringAlertModal({
           {/* Registered Players List */}
           {registrations.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">اللاعبون:</p>
+              <p className="text-xs text-muted-foreground">{L("اللاعبون:")}</p>
               <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto">
                 {registrations.map((reg) => (
                   <Badge
@@ -199,7 +199,7 @@ export function GatheringAlertModal({
                     className="text-sm py-1"
                   >
                     {reg.player_name}
-                    {reg.device_id === currentDeviceId && ' (أنت)'}
+                    {reg.device_id === currentDeviceId && L(" (أنت)")}
                   </Badge>
                 ))}
               </div>
@@ -215,8 +215,8 @@ export function GatheringAlertModal({
                   className="w-full h-14 border-green-500 text-green-600 bg-green-50 dark:bg-green-950/30 cursor-default"
                   disabled
                 >
-                  <CheckCircle className="w-5 h-5 ml-2" />
-                  أنت مسجل! نراك هناك ✓
+                  <CheckCircle className="w-5 h-5 me-2" />
+                  {L("أنت مسجل! نراك هناك ✓")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -224,8 +224,8 @@ export function GatheringAlertModal({
                   onClick={handleCancel}
                   disabled={isLoading}
                 >
-                  {isLoading ? <Loader2 className="w-4 h-4 animate-spin ml-2" /> : <XCircle className="w-4 h-4 ml-2" />}
-                  إلغاء التسجيل
+                  {isLoading ? <Loader2 className="w-4 h-4 animate-spin me-2" /> : <XCircle className="w-4 h-4 me-2" />}
+                  {L("إلغاء التسجيل")}
                 </Button>
               </div>
             ) : isFull ? (
@@ -234,7 +234,7 @@ export function GatheringAlertModal({
                 className="w-full h-14"
                 disabled
               >
-                😔 العدد مكتمل
+                {L("😔 العدد مكتمل")}
               </Button>
             ) : (
               <div className="grid grid-cols-2 gap-3">
@@ -243,7 +243,7 @@ export function GatheringAlertModal({
                   onClick={handleJoin}
                   disabled={isLoading}
                 >
-                  {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : '🙋 سأحضر!'}
+                  {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : L("🙋 سأحضر!")}
                 </Button>
                 <Button
                   variant="outline"
@@ -251,7 +251,7 @@ export function GatheringAlertModal({
                   onClick={handleBusy}
                   disabled={isLoading}
                 >
-                  😅 مشغول
+                  {L("😅 مشغول")}
                 </Button>
               </div>
             )}

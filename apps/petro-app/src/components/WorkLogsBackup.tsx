@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { useRef } from 'react';
 import { Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
@@ -26,7 +27,7 @@ export function WorkLogsBackup({ logs, onRestore }: Props) {
   const n = Object.keys(logs).length;
   const stamp = new Date().toISOString().slice(0, 10);
 
-  const run = (fn: () => Promise<void>) => fn().catch(() => toast({ title: 'تعذّر التصدير', variant: 'destructive' }));
+  const run = (fn: () => Promise<void>) => fn().catch(() => toast({ title: L("تعذّر التصدير"), variant: 'destructive' }));
 
   const onFile = async (f: File | undefined) => {
     if (!f) return;
@@ -36,27 +37,27 @@ export function WorkLogsBackup({ logs, onRestore }: Props) {
     const ok = r as { logs: WorkLogMap; skipped: number };
     const { merged, added, updated } = mergeRestore(logs, ok.logs);
     onRestore(merged);
-    toast({ title: `تمت الاستعادة: ${added} يوم جديد، ${updated} محدَّث${ok.skipped ? `، ${ok.skipped} تالف تُجوهل` : ''}` });
+    toast({ title: L("تمت الاستعادة: {0} يوم جديد، {1} محدَّث{2}", added, updated, ok.skipped ? L("، {0} تالف تُجوهل", ok.skipped) : '') });
   };
 
   const btn = 'w-full flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold active:scale-95 transition-transform disabled:opacity-40';
   return (
     <div className="space-y-2" data-testid="worklogs-backup">
-      <h3 className="text-lg font-semibold text-foreground">سجل العمل الإضافي: نسخة احتياطية</h3>
+      <h3 className="text-lg font-semibold text-foreground">{L("سجل العمل الإضافي: نسخة احتياطية")}</h3>
       <p className="text-xs text-muted-foreground">
-        السجل محفوظ على هذا الجهاز فقط ويضيع إن حُذف التطبيق أو تغيّر الجوال. صدّره دورياً وأرسله لبريدك (تاريخ البريد ختم زمني مستقل). {n} يوم مسجّل.
+        {L("السجل محفوظ على هذا الجهاز فقط ويضيع إن حُذف التطبيق أو تغيّر الجوال. صدّره دورياً وأرسله لبريدك (تاريخ البريد ختم زمني مستقل).")}{' '}{n}{' '}{L("يوم مسجّل.")}
       </p>
       <button className={btn} disabled={!n} onClick={() => run(() => deliver(`petro-overtime-${stamp}.json`, 'application/json', JSON.stringify(buildBackup(logs), null, 2)))}>
-        <Download className="w-4 h-4" /> نسخة احتياطية (JSON) للاستعادة
+        <Download className="w-4 h-4" />{' '}{L("نسخة احتياطية (JSON) للاستعادة")}
       </button>
       <button className={btn} disabled={!n} onClick={() => run(() => deliver(`petro-overtime-${stamp}.csv`, 'text/csv', toCsv(logs)))}>
-        <FileSpreadsheet className="w-4 h-4" /> تصدير جدول (CSV) للإكسل
+        <FileSpreadsheet className="w-4 h-4" />{' '}{L("تصدير جدول (CSV) للإكسل")}
       </button>
       <button className={btn} onClick={() => input.current?.click()}>
-        <Upload className="w-4 h-4" /> استعادة من ملف نسخة احتياطية
+        <Upload className="w-4 h-4" />{' '}{L("استعادة من ملف نسخة احتياطية")}
       </button>
       <input ref={input} type="file" accept=".json,application/json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-      <p className="text-[11px] text-muted-foreground">الاستعادة تدمج ولا تمسح: لا يُستبدل يوم إلا بنسخة أحدث تعديلاً.</p>
+      <p className="text-[11px] text-muted-foreground">{L("الاستعادة تدمج ولا تمسح: لا يُستبدل يوم إلا بنسخة أحدث تعديلاً.")}</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
+import { L, dfLocale } from '@/i18n/L';
 import { CalendarEvent } from '@/types/shift';
 import { format, parseISO, isBefore, startOfToday, differenceInDays } from 'date-fns';
-import { ar } from 'date-fns/locale';
 import { Trash2, Calendar, Gift, Plane, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMemo } from 'react';
@@ -92,8 +92,8 @@ export function EventsList({ events, onRemove }: EventsListProps) {
   if (!hasEvents) {
     return (
       <div className="glass-card rounded-2xl p-4 animate-fade-in">
-        <h3 className="text-sm font-semibold text-muted-foreground mb-3">الأحداث القادمة</h3>
-        <p className="text-center text-muted-foreground py-4">لا توجد أحداث قادمة</p>
+        <h3 className="text-sm font-semibold text-muted-foreground mb-3">{L("الأحداث القادمة")}</h3>
+        <p className="text-center text-muted-foreground py-4">{L("لا توجد أحداث قادمة")}</p>
       </div>
     );
   }
@@ -105,9 +105,9 @@ export function EventsList({ events, onRemove }: EventsListProps) {
         <div className="glass-card rounded-2xl p-4">
           <h3 className="text-sm font-semibold text-muted-foreground mb-3 flex items-center gap-2">
             <Calendar className="w-4 h-4" />
-            الإجازات الرسمية
+            {L("الإجازات الرسمية")}
             <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.5 rounded-full">
-              من الإدارة
+              {L("من الإدارة")}
             </span>
           </h3>
           <div className="space-y-2">
@@ -124,13 +124,13 @@ export function EventsList({ events, onRemove }: EventsListProps) {
                   <p className="font-medium truncate">{holiday.title}</p>
                   <p className="text-xs opacity-75">
                     {holiday.daysCount === 1 ? (
-                      format(parseISO(holiday.startDate), 'EEEE، d MMMM', { locale: ar })
+                      format(parseISO(holiday.startDate), 'EEEE، d MMMM', { locale: dfLocale })
                     ) : (
                       <>
-                        {format(parseISO(holiday.startDate), 'd MMMM', { locale: ar })}
+                        {format(parseISO(holiday.startDate), 'd MMMM', { locale: dfLocale })}
                         {' - '}
-                        {format(parseISO(holiday.endDate), 'd MMMM', { locale: ar })}
-                        <span className="mr-1 text-primary font-medium">({holiday.daysCount} يوم)</span>
+                        {format(parseISO(holiday.endDate), 'd MMMM', { locale: dfLocale })}
+                        <span className="ms-1 text-primary font-medium">({holiday.daysCount}{' '}{L("يوم)")}</span>
                       </>
                     )}
                   </p>
@@ -146,7 +146,7 @@ export function EventsList({ events, onRemove }: EventsListProps) {
         <div className="glass-card rounded-2xl p-4">
           <h3 className="text-sm font-semibold text-muted-foreground mb-3 flex items-center gap-2">
             <Gift className="w-4 h-4" />
-            أحداثي الشخصية
+            {L("أحداثي الشخصية")}
           </h3>
           <div className="space-y-2">
             {upcomingUserEvents.slice(0, 10).map((event) => (
@@ -161,7 +161,7 @@ export function EventsList({ events, onRemove }: EventsListProps) {
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{event.title}</p>
                   <p className="text-xs opacity-75">
-                    {format(parseISO(event.date), 'EEEE، d MMMM', { locale: ar })}
+                    {format(parseISO(event.date), 'EEEE، d MMMM', { locale: dfLocale })}
                   </p>
                 </div>
                 <button
@@ -178,7 +178,7 @@ export function EventsList({ events, onRemove }: EventsListProps) {
 
       {/* ملاحظة توضيحية */}
       <p className="text-xs text-muted-foreground text-center px-4">
-        الإجازات الرسمية تُدار من قبل الإدارة وتظهر تلقائياً للجميع
+        {L("الإجازات الرسمية تُدار من قبل الإدارة وتظهر تلقائياً للجميع")}
       </p>
     </div>
   );

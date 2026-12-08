@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 /** جسر ويدجت أندرويد وiOS: يحسب جدول الأيام القادمة ويرسله للجانب الأصلي (يعمل هناك بلا إنترنت). */
 import { registerPlugin, Capacitor } from '@capacitor/core';
 import { addDays, addMonths, startOfMonth, differenceInCalendarDays, format } from 'date-fns';
@@ -79,11 +80,11 @@ export function buildCalendarData(from: Date, group: ShiftGroup, config: ShiftCo
 
 export type WidgetThemeId = 'petro' | 'dark' | 'ocean' | 'sunset' | 'glass';
 export const WIDGET_THEMES: { id: WidgetThemeId; name: string; bg: string; fg: string; accent: string }[] = [
-  { id: 'petro', name: 'بترو', bg: '#FFFFFF', fg: '#111827', accent: '#1A8754' },
-  { id: 'dark', name: 'داكن', bg: '#111827', fg: '#F9FAFB', accent: '#3CC285' },
-  { id: 'ocean', name: 'محيط', bg: '#E0F2FE', fg: '#0C2A43', accent: '#0369A1' },
-  { id: 'sunset', name: 'غروب', bg: '#FFEDD5', fg: '#431407', accent: '#C2410C' },
-  { id: 'glass', name: 'زجاجي', bg: '#334155', fg: '#FFFFFF', accent: '#6EE7B7' },
+  { id: 'petro', name: L("بترو"), bg: '#FFFFFF', fg: '#111827', accent: '#1A8754' },
+  { id: 'dark', name: L("داكن"), bg: '#111827', fg: '#F9FAFB', accent: '#3CC285' },
+  { id: 'ocean', name: L("محيط"), bg: '#E0F2FE', fg: '#0C2A43', accent: '#0369A1' },
+  { id: 'sunset', name: L("غروب"), bg: '#FFEDD5', fg: '#431407', accent: '#C2410C' },
+  { id: 'glass', name: L("زجاجي"), bg: '#334155', fg: '#FFFFFF', accent: '#6EE7B7' },
 ];
 const THEME_KEY = 'widget-theme';
 export function getWidgetTheme(): WidgetThemeId {

@@ -1,3 +1,4 @@
+import { L } from '@/i18n/L';
 import { ShiftType, SHIFT_LABELS } from '@/types/shift';
 import { cn } from '@/lib/utils';
 
@@ -11,16 +12,16 @@ const shiftColors: Record<ShiftType, string> = {
 };
 
 const shiftLabelsShort: Record<ShiftType, string> = {
-  morning: 'ص',
-  afternoon: 'م',
-  night: 'ل',
-  off: 'ر',
+  morning: L("ص"),
+  afternoon: L("م"),
+  night: L("ل"),
+  off: L("ر"),
 };
 
 export function ShiftLegend() {
   return (
     <div className="bg-card rounded-lg border border-border p-4 shadow-sm">
-      <h3 className="text-sm font-semibold text-muted-foreground mb-3">دليل الورديات</h3>
+      <h3 className="text-sm font-semibold text-muted-foreground mb-3">{L("دليل الورديات")}</h3>
       <div className="grid grid-cols-2 gap-3">
         {shiftTypes.map((type) => (
           <div key={type} className="flex items-center gap-2">
@@ -39,19 +40,19 @@ export function ShiftLegend() {
       
       {/* Event Legend */}
       <div className="mt-4 pt-3 border-t border-border">
-        <h3 className="text-sm font-semibold text-muted-foreground mb-2">دليل الأحداث</h3>
+        <h3 className="text-sm font-semibold text-muted-foreground mb-2">{L("دليل الأحداث")}</h3>
         <div className="flex flex-wrap gap-3">
           <div className="flex items-center gap-1.5">
             <div className="w-3 h-3 rounded-full bg-event-holiday" />
-            <span className="text-xs text-muted-foreground">عطلة رسمية</span>
+            <span className="text-xs text-muted-foreground">{L("عطلة رسمية")}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <div className="w-3 h-3 rounded-full bg-event-salary" />
-            <span className="text-xs text-muted-foreground">يوم الراتب</span>
+            <span className="text-xs text-muted-foreground">{L("يوم الراتب")}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <div className="w-3 h-3 rounded-full bg-event-occasion" />
-            <span className="text-xs text-muted-foreground">مناسبة</span>
+            <span className="text-xs text-muted-foreground">{L("مناسبة")}</span>
           </div>
         </div>
       </div>

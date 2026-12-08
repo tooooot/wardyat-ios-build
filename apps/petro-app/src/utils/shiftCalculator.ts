@@ -1,3 +1,4 @@
+import { isEN } from '@/i18n/L';
 import { ShiftType, ShiftGroup, ShiftConfig, ScheduleBlock, CustomSchedule, DEFAULT_CONFIG } from '@/types/shift';
 import { differenceInDays, parseISO, format } from 'date-fns';
 
@@ -126,6 +127,7 @@ export function getDaysUntilSalary(salaryDay: number): number {
 
 // Convert number to Arabic numerals
 export function toArabicNumerals(num: number): string {
+  if (isEN) return num.toString();
   const arabicNumerals = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
   return num.toString().split('').map(digit => arabicNumerals[parseInt(digit)] || digit).join('');
 }
