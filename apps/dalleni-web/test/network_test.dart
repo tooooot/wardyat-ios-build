@@ -690,6 +690,10 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  Map<String, dynamic> supRow({int shops = 3, num due = 8}) => {'id': 'a1', 'staffId': 'a1b2c3d4e5', 'name': 'منى', 'phone': '966555000001', 'state': 'linked', 'inviteId': null, 'wa': 'https://wa.me/966555000001?text=t',
+        'districtNames': ['الحمراء'], 'shopsCount': shops, 'shopNames': ['محل النور', 'محل الأمانة', 'محل الصفا'].take(shops).toList(), 'due': due, 'paid': 4, 'orders': 12,
+        'others': [{'id': 'b2c3d4e5f6', 'name': 'سعد'}]};
+
   testWidgets('بطاقة المشرف: أرقامه وكل أزراره على البطاقة، ونقل محلاته لمشرف محدد وسحب صلاحيته بلا شاشة أخرى', (t) async {
     await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
     server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': [], 'items': [supRow()]});
