@@ -155,7 +155,7 @@ function hint(token, fp, ip) {
 function match(fp, ip) {
   if (!hitRate('m:' + ip, 20)) return { error: 'محاولات كثيرة' };
   const f = cleanFp(fp); const out = [];
-  for (const h of liveHints()) { if (!sameFp(h.fp, f)) continue; const inv = byToken(h.token); if (inv && !inv.boundAt && !inv.doneAt && !out.some((o) => o.name === inv.name && o.type === inv.type)) out.push({ mid: h.mid, name: inv.name, type: inv.type }); }
+  for (const h of liveHints()) { if (!sameFp(h.fp, f)) continue; const inv = byToken(h.token); if (inv && !inv.boundAt && !inv.doneAt) evid(inv, 'app_match', { ip, ua: f.plat }); if (inv && !inv.boundAt && !inv.doneAt && !out.some((o) => o.name === inv.name && o.type === inv.type)) out.push({ mid: h.mid, name: inv.name, type: inv.type }); }
   return { matches: out.slice(0, 5) };
 }
 // يستلم الرمز بعد تأكيد المستخدم لاسمه؛ مرة واحدة

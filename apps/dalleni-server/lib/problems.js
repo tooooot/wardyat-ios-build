@@ -51,4 +51,28 @@ function crash(title, detail, who) {
   if (/^(perm |ok perm|timeout perm)/.test(t)) return false;   // تشخيص إذن الموقع، ليس عطلاً
   return raise(who || 'server', { title, detail: t, who, key: t.slice(0, 60) }, Date.now());
 }
-module.exports = { init, event, crash, reset };
+// من فتح دعوته ولم يصل: ليس خطأً يُسجَّل بل غيابٌ، فيُفحص دورياً. يعيد true إن تغيّر شيء يلزم حفظه
+const WAIT = 10 * 60e3;
+const plat = (ua) => (/iphone|ipad|^ios/i.test(ua || '') ? 'ios' : /android/i.test(ua || '') ? 'android' : '');
+function stage(inv) {
+  if (inv.boundAt) return 'دخل وارتبط ولم يكمل بياناته';
+  const ev = inv.evidence || []; const web = ev.filter((e) => e.k === 'web_open').pop();
+  const p = plat(web && web.ua);
+  const mine = (k) => ev.some((e) => e.k === k && plat(e.ua) === p);   // فتح المالك للرابط من جواله لا يُحسب
+  if (mine('app_match')) return 'فتح التطبيق وسُئل «هل أنت؟» ولم يؤكد';
+  if (mine('app_open')) return 'فتح التطبيق ولم يكتمل الربط';
+  return 'فتح صفحة الدعوة ولم يصل للتطبيق' + (p === 'ios' ? ' (آيفون)' : p ? ' (أندرويد)' : '');
+}
+function stalled(list, now = Date.now()) {
+  let changed = false;
+  for (const inv of list) {
+    const from = inv.boundAt || inv.openedAt;
+    if (!from || inv.doneAt || inv.expiresAt < now || now - from < WAIT || now - from > 24 * 3600e3) continue;
+    const k = inv.boundAt ? 'stallSetup' : 'stall';
+    inv.pushed = inv.pushed || {}; if (inv.pushed[k]) continue;
+    inv.pushed[k] = now; changed = true;
+    raise(inv.id + k, { title: 'دعوة توقفت: ' + inv.name, who: inv.phone || '', detail: stage(inv), key: k }, now);
+  }
+  return changed;
+}
+module.exports = { init, event, crash, reset, stalled, stage };

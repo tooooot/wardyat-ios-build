@@ -26,3 +26,13 @@ test('نوع الجهاز من متصفحه', () => {
   assert.deepStrictEqual(devdiag.fromUa('Mozilla/5.0 (Linux; Android 16; SM-S928B Build/X; wv)'), { os: 'Android 16', model: 'SM-S928B' });
   assert.deepStrictEqual(devdiag.fromUa('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)'), { model: 'iPhone', os: 'iOS 18.1' });
 });
+
+test('دعوة فُتحت ولم تصل: تنبيه واحد يقول أين توقف', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-')); const sent = []; problems.init(dir, (m) => sent.push(m));
+  const now = Date.now(); const inv = { id: 'i1', name: 'منى', phone: '966500000000', openedAt: now - 11 * 60e3, expiresAt: now + 864e5,
+    evidence: [{ k: 'web_open', ua: 'Mozilla/5.0 (iPhone)' }, { k: 'app_open', ua: 'Mozilla/5.0 (Linux; Android 17)' }] };
+  assert.strictEqual(problems.stalled([{ ...inv, openedAt: now - 60e3 }], now), false);
+  assert.strictEqual(problems.stalled([inv], now), true);
+  assert.strictEqual(problems.stalled([inv], now + 60e3), false);
+  assert.strictEqual(sent.length, 1); assert.match(sent[0].title, /منى/); assert.match(sent[0].body, /لم يصل للتطبيق \(آيفون\)/);
+});

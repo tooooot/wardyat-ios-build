@@ -1220,6 +1220,7 @@ problems.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'da
   for (const u of staffUsers()) { const w = identityFor(String(u.email).toLowerCase()); if (w && w.role === 'owner') ping(u.id, { ...msg, data: { type: 'alerts' }, tag: 'problem', urgent: true }); }
 });
 devdiag.onEvent(problems.event);
+setInterval(() => { try { if (problems.stalled(Object.values(db().invites || {}))) store.save(); } catch (e) { logErr(e); } }, 60e3).unref();
 const staffUsers = () => Object.values(db().users).filter((u) => u.emailVerified && u.email && identityFor(String(u.email).toLowerCase()));
 const CRAFT_AR = { ac: 'مكيفات', plumbing: 'سباكة', electric: 'كهرباء', paint: 'دهان', carpentry: 'نجارة', other: 'أخرى' };
 function notifyWorkers(r) {
