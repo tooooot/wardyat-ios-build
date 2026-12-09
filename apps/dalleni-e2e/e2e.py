@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # اختبارات معلم من الطرف للطرف: نسخة معزولة ببيانات وهمية، حسابات لكل دور، ضغط حقيقي في الواجهة، تحقق، وصورة إثبات.
 # يعمل على GitHub (dalleni-e2e.yml). لا يلمس بيانات الإنتاج ولا يرسل شيئاً لأحد.
-import hashlib, json, os, re, subprocess, sys, time, traceback, urllib.request
+import time, hashlib, json, os, re, subprocess, sys, time, traceback, urllib.request
 from playwright.sync_api import sync_playwright
 
 SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2])
@@ -425,6 +425,29 @@ def p1(t):
     t.tap('نعم استلمت')
     check(not api('GET', '/api/admin/control/worker/w1', admin=True)[1].get('dues'), 'المستحق باقٍ')
     t.shot('بعد التسجيل')
+
+
+@test('E1', '٧ · العين', 'المالك يرى الخط الزمني لفني: شاشاته وضغطاته وضغطته الميتة', ['الفني يستعمل التطبيق (أحداث تصل للخادم)', 'المالك: الأشخاص ← فني ← «الخط الزمني»'], 'ملخص بالأرقام وسطور ملوّنة: فتح شاشة، ضغط، ضغطات متكررة بلا استجابة بالأحمر')
+def e1(t):
+    now = int(time.time() * 1000)
+    ev = [{'k': 'screen', 'n': 'الرئيسية', 't': now - 60000}, {'k': 'tap', 'n': 'tab_requests', 't': now - 55000}, {'k': 'screen', 'n': 'الطلبات', 't': now - 54000},
+          {'k': 'tap', 'n': 'accept', 't': now - 30000}, {'k': 'tap', 'n': 'accept', 't': now - 29000}, {'k': 'tap', 'n': 'accept', 't': now - 28000},
+          {'k': 'idle', 'n': 'الطلبات', 't': now - 5000}]
+    st, j = api('POST', '/api/eye', {'did': 'e2edevice0001', 'ver': '1.7', 'ev': ev}, token='tw')
+    check(st == 200, 'تعذّر إرسال الأحداث: %s %s' % (st, j))
+    owner_segment(t, 'فني')
+    n = t.see('سالم الفني')
+    btns = sorted((x for x in t.nodes() if x['t'] == 'الخط الزمني' and x['y'] > n['y']), key=lambda x: x['y'])
+    if not btns:
+        t.pg.mouse.move(195, 500); t.pg.mouse.wheel(0, 300); t.wait(1000)
+        n = t.see('سالم الفني')
+        btns = sorted((x for x in t.nodes() if x['t'] == 'الخط الزمني' and x['y'] > n['y']), key=lambda x: x['y'])
+    check(btns, 'لا زر الخط الزمني')
+    t.shot('بطاقة الفني وزر «الخط الزمني»')
+    t.click(btns[0]['x'], btns[0]['y'])
+    t.see('ضغطات متكررة بلا استجابة')
+    t.see('فتح شاشة')
+    t.shot('الخط الزمني: الضغطة الميتة بالأحمر')
 
 
 @test('K1', '٦ · الطلب', 'العميلة تطلب، والمالك يرى الطلب', ['العميلة ترسل طلب تكييف', 'المالك يفتح «الطلبات»'], 'الطلب ظاهر عند الاثنين')
