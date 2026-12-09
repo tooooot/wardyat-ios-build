@@ -76,12 +76,12 @@ test('ريالان للمشرف من حصة التطبيق عن طلب محل ي
   assert.equal(partners.accrue(req), null);   // لا يتكرر
 });
 
-test('مشرف هو نفسه صاحب محل: صفحة واحدة بالدورين', async () => {
+test('المشرف لا يملك محلاً (قرار 2026-12-09 يلغي صفحة الدورين): دعوة محل لمشرف تُرفض', async () => {
   const inv = await invite('shop', 'محل سعد', '0555200002', { key: 'k' });
   const r = await call('POST', '/api/link/bind', { path: pathOf(inv) }, { token: sup.token });
-  await call('POST', `/api/link/setup/${r.j.setup.token}`, { key: r.j.setup.key, crafts: ['paint'], ...AT });
+  assert.ok(r.j.error, JSON.stringify(r.j)); assert.match(String(r.j.error), /مشرف/);
   const net = (await call('GET', '/api/me/network', null, { token: sup.token })).j;
-  assert.ok(net.shop && net.supervisor); assert.equal(net.shop.name, 'محل سعد');
+  assert.ok(!net.shop);
 });
 
 test('صفحة الرابط لمن ليس عنده التطبيق: زر واحد، والربط من الصفحة (قرار المالك)', async () => {
