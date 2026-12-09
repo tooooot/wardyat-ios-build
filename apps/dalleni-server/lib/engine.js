@@ -36,6 +36,7 @@ function candidateShops(req, radius, statuses) {
   const cooldown = cfg.shopCooldownHours * 60 * MIN;
   const regular = (s) => s.status === 'registered' || s.status === 'responsible';
   return shops
+    .filter((s) => !require('./outbox').held(s))
     .filter((s) => s.craft === req.craft && !require('./relevance').unfit(s.name) && statuses.includes(s.status) && !s.optedOut && !used.has(s.id))
     // المسجّلة تُراسَل دائماً؛ غيرها مرة كل فترة تهدئة حتى لا نزعجها
     .filter((s) => s.phone && (regular(s) || !s.lastContacted || now() - s.lastContacted > cooldown))

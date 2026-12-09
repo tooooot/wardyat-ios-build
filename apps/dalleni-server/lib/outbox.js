@@ -28,6 +28,10 @@ async function sendLive(entry) {
   return (j.messages && j.messages[0] && j.messages[0].id) || null;
 }
 
+// قرار المالك 2026-12-09: أثناء التجارب لا يُراسَل أي محل من الخرائط. يُرفع بـ settings.holdUnregistered=false
+const regular = (s) => s && (s.status === 'registered' || s.status === 'responsible');
+const held = (shop) => (store.data().settings || {}).holdUnregistered !== false && !regular(shop);
+
 async function sendShopRequest({ shop, referral, request, craftName }) {
   const link = `${cfg.baseUrl}/r/${referral.token}`;
   const entry = {
@@ -35,7 +39,8 @@ async function sendShopRequest({ shop, referral, request, craftName }) {
     requestId: request.id, template: cfg.waTemplate,
     params: [craftName, link], token: referral.token, live: false, ok: true,
   };
-  if ((store.data().settings || {}).messagingPaused) { entry.ok = false; entry.error = 'paused by admin'; }
+  if (held(shop)) { entry.ok = false; entry.held = true; entry.error = 'محل من الخرائط: موقوف أثناء التجارب'; }
+  else if ((store.data().settings || {}).messagingPaused) { entry.ok = false; entry.error = 'paused by admin'; }
   else if (messenger.enabled()) {
     // Green API (بلا قوالب): افتتاحية من الوكيل، تُرسَل بالطابور مع السقف والفاصل
     const agent = require('./agent');
@@ -55,4 +60,7 @@ async function sendShopRequest({ shop, referral, request, craftName }) {
   return entry;
 }
 
-module.exports = { sendShopRequest, setFetchForTest };
+/** يرفع من طابور الإرسال اليدوي ما كان لمحلات الخرائط قبل الإيقاف */
+function clearHeld() { let n = 0; for (const o of store.data().outbox || []) { const s = (store.data().shops || {})[o.shopId]; if (o.manual && !o.manualSent && s && held(s)) { o.manual = false; o.held = true; n++; } } if (n) store.save(); return n; }
+
+module.exports = { held, clearHeld, sendShopRequest, setFetchForTest };

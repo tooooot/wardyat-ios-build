@@ -1220,6 +1220,7 @@ problems.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'da
   for (const u of staffUsers()) { const w = identityFor(String(u.email).toLowerCase()); if (w && w.role === 'owner') ping(u.id, { ...msg, data: { type: 'alerts' }, tag: 'problem', urgent: true }); }
 });
 devdiag.onEvent(problems.event);
+try { require('./lib/outbox').clearHeld(); } catch (e) { console.error('clearHeld', e.message); }
 try { network.settle(); } catch (e) { console.error('settle', e.message); }
 setInterval(() => { try { if (problems.stalled(Object.values(db().invites || {}))) store.save(); } catch (e) { logErr(e); } }, 60e3).unref();
 const staffUsers = () => Object.values(db().users).filter((u) => u.emailVerified && u.email && identityFor(String(u.email).toLowerCase()));
@@ -2533,7 +2534,8 @@ async function admin(req, res, url, body) {
       realtime: rt.counts(), push: push.state(), providers: oauth.enabled(), version: process.version,
       places: { configured: places.configured(), used: places.usage()[places.monthKey()] || 0, cap: places.cap() } });
   }
-  if (p === '/settings' && m === 'POST') { d.settings = d.settings || {}; if (typeof body.messagingPaused === 'boolean') { d.settings.messagingPaused = body.messagingPaused; audit('messagingPaused', { v: body.messagingPaused }); } store.save(); return send(res, 200, d.settings); }
+  if (p === '/settings' && m === 'POST') { d.settings = d.settings || {}; if (typeof body.holdUnregistered === 'boolean') { d.settings.holdUnregistered = body.holdUnregistered; audit('holdUnregistered', { v: body.holdUnregistered }); }
+    if (typeof body.messagingPaused === 'boolean') { d.settings.messagingPaused = body.messagingPaused; audit('messagingPaused', { v: body.messagingPaused }); } store.save(); return send(res, 200, d.settings); }
   if (p === '/audit' && m === 'GET') return send(res, 200, { items: (d.audit || []).slice(-200).reverse() });
   if (p === '/import-shops' && m === 'POST') {
     const { importShops } = require('./lib/import');
