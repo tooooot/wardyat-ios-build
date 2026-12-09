@@ -1,6 +1,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const os = require('os'); const path = require('path'); const fs = require('fs');
 process.env.DB_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hd-')), 'db.json'); process.env.ADMIN_KEY = 'k';
+delete process.env.HOLD_UNREGISTERED;   // هذا الاختبار يفحص الوقف نفسه
 const store = require('../lib/store'); const outbox = require('../lib/outbox');
 test('محلات الخرائط موقوفة افتراضياً، والمسجّلة تعمل، والرفع بالإعداد', async () => {
   const d = store.data(); d.settings = {}; d.outbox = [];

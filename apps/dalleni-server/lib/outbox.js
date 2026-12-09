@@ -30,7 +30,7 @@ async function sendLive(entry) {
 
 // قرار المالك 2026-12-09: أثناء التجارب لا يُراسَل أي محل من الخرائط. يُرفع بـ settings.holdUnregistered=false
 const regular = (s) => s && (s.status === 'registered' || s.status === 'responsible');
-const held = (shop) => (store.data().settings || {}).holdUnregistered !== false && !regular(shop);
+const held = (shop) => process.env.HOLD_UNREGISTERED !== '0' && (store.data().settings || {}).holdUnregistered !== false && !regular(shop);   // HOLD_UNREGISTERED=0 للاختبارات فقط
 
 async function sendShopRequest({ shop, referral, request, craftName }) {
   const link = `${cfg.baseUrl}/r/${referral.token}`;
