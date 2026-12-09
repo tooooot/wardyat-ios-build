@@ -824,7 +824,7 @@ async function api(req, res, url) {
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
-    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
+    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user), pendingLink: network.pendingFor(user.id), invited: Object.values(db().invites || {}).some((i) => i.userId === user.id && i.boundAt), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
   }
 
   const wpm = p.match(/^\/api\/workers\/([^/]+)\/profile$/);

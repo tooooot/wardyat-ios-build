@@ -36,6 +36,26 @@ function plan(role, id) {
   return out;
 }
 
+/** حساب صاحب الدور الحالي (إن كان قد دخل): ينتقل معه إلى الدور الجديد */
+function accountOf(role, x) {
+  const us = d().users || {};
+  const fromInv = (f) => (Object.values(network.invites()).find((i) => i.userId && us[i.userId] && f(i)) || {}).userId;
+  if (role === 'shop') return us[x.p.userId] || us[fromInv((i) => i.partnerId === x.p.id)] || null;
+  if (role === 'worker') return us[x.w.userId] || null;
+  if (role === 'est') return us[x.e.userId] || null;
+  return us[fromInv((i) => i.staffId === x.sid)] || Object.values(us).find((u) => x.email && u.emailVerified && String(u.email || '').toLowerCase() === x.email) || null;
+}
+
+/** يعطي الحساب دعوته الجديدة فوراً: بلا رابط ولا إرسال. ما ينقص (موقع المحل أو الحرفة) يسأله التطبيق */
+function assign(inviteId, userId, identityFor) {
+  const inv = network.invites()[inviteId]; const user = (d().users || {})[userId];
+  if (!inv || !user) return { error: 'الدعوة أو الحساب غير موجود' };
+  const r = network.bind(inv.token, user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua: 'owner-convert' });
+  if (r.error) return r;
+  inv.linkedBy = { at: now(), userId: user.id, how: 'owner' }; store.save();
+  return { ok: true, done: !!r.inv.doneAt };
+}
+
 /** يجمّد الدور القديم. المال والسجلات تبقى */
 function retire(role, x, opts) {
   const T = now();
@@ -113,10 +133,17 @@ function run(from, id, to, opts, normPhone, who) {
   if (from === to) throw Object.assign(new Error('هذا دوره الحالي'), { status: 400 });
   const x = find(from, id); if (!x) throw Object.assign(new Error('غير موجود'), { status: 404 });
   if (!normPhone(x.phone)) throw Object.assign(new Error('لا رقم جوال محفوظ له: لا أستطيع إنشاء دعوة جديدة'), { status: 400 });
+  const user = accountOf(from, x);
   const r = retire(from, x, opts);
-  const invite = freshInvite(to, x.name, x.phone, opts, normPhone);
+  let invite = freshInvite(to, x.name, x.phone, opts, normPhone);
+  let moved = null;
+  if (user) {
+    const a0 = assign(invite.id, user.id, opts.identityFor || (() => null));
+    moved = a0.ok ? { done: a0.done } : { error: a0.error };
+    invite = network.view(network.invites()[invite.id]);
+  }
   const a = (d().audit = d().audit || []); a.push({ at: now(), what: 'convertRole', name: x.name, from, to, by: who || 'owner' }); if (a.length > 1000) a.splice(0, a.length - 1000); store.save();
-  return { ok: true, name: x.name, from, to, ...r, invite };
+  return { ok: true, name: x.name, from, to, ...r, invite, moved };
 }
 
-module.exports = { plan, run, find, OWNER };
+module.exports = { plan, run, assign, find, OWNER };

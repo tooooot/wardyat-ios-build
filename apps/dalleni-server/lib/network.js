@@ -229,6 +229,11 @@ function linkUser(invId, userId, identityFor) {
   store.save(); return { ok: true, inv: r.inv };
 }
 // مسجّلون جدد لم يرتبطوا: يختار المدير منهم صاحب الدعوة
+// ربط تمّ وينقصه إكمال (موقع المحل أو حرفة الفني): التطبيق يفتح صفحته من نفسه
+function pendingFor(userId) {
+  const inv = Object.values(invites()).find((i) => i.userId === userId && i.boundAt && !i.doneAt && (i.type === 'shop' || i.type === 'worker') && i.expiresAt > now());
+  return inv ? `/l/${inv.token}` : null;
+}
 function candidates(inv) {
   if (inv.boundAt || inv.doneAt) return [];
   const taken = boundUserIds(); const since = Math.min(inv.sentAt || inv.createdAt, inv.createdAt);
@@ -476,4 +481,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

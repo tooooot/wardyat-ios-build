@@ -149,6 +149,7 @@ class LinkBinder {
       _life ??= AppLifecycleListener(onResume: () {
         _deferredAsked = false;
         guestCheck();
+        if (session.loggedIn) session.refresh().catchError((_) {});
         tick(nav, msg);
       });
     } catch (_) {}
@@ -166,9 +167,16 @@ class LinkBinder {
   /// يُستدعى عند كل تغيّر في الجلسة: غير مسجّل ← شاشة الدخول مرة واحدة؛ مسجّل ← الربط
   static AppLifecycleListener? _life;
   static int _retries = 0;
+  static String? _askedPending;
   static Future<void> tick(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) async {
     if (has) ScreenLog.note('ربط: tick pending=$_pending loggedIn=${session.loggedIn} loading=${session.loading} offline=${session.offline}');
     if (session.loading || session.offline) return;
+    // دوره الجديد ينقصه إكمال (بدّله المالك): تُفتح صفحته مرة واحدة
+    final pl = session.user?['pendingLink'] as String?;
+    if (!has && session.loggedIn && pl != null && valid(pl) && _askedPending != pl) {
+      _askedPending = pl;
+      _pending = pl;
+    }
     if (!has) {
       if (await deferred(nav)) await tick(nav, msg);
       return;

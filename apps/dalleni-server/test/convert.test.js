@@ -82,3 +82,16 @@ test('«جاءتني دعوة»: الرقم يضع صاحبه أول المرش�
   for (let i = 0; i < 6; i++) network.claimByPhone(d.users.u9, '96650000000' + i);
   assert.ok(network.claimByPhone(d.users.u9, '966500000077').error);     // سقف المحاولات
 });
+
+test('تبديل الدور ينقل الحساب فوراً: مشرف → محل ينقصه إكمال، ومحل → مشرف يبدأ حالاً', () => {
+  const d = reset();
+  d.users.u9 = { id: 'u9', name: 'ريم', role: 'customer', email: 'r@x.com', emailVerified: true };
+  d.staff.dddddddddd44 = { name: 'ريم', role: 'area', email: 'r@x.com', phone: '966500000009', districts: [], at: 1 };
+  const a = cv.run('supervisor', 'dddddddddd', 'shop', {}, norm);
+  assert.deepEqual(a.moved, { done: false });
+  assert.equal(network.pendingFor('u9'), `/l/${network.invites()[a.invite.id].token}`);
+  d.partners.p9 = { id: 'p9', name: 'ريم', phone: '966500000008', status: 'active', userId: 'u9' };
+  const b = cv.run('shop', 'p9', 'supervisor', {}, norm);
+  assert.deepEqual(b.moved, { done: true });
+  assert.ok(Object.values(d.staff).some((s) => s.email === 'r@x.com' && s.role === 'area'));
+});

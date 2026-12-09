@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
+import 'link_bind.dart';
 import '../main.dart';
 import 'upload.dart';
 import 'widgets.dart';
@@ -66,6 +67,10 @@ class AccountScreen extends StatelessWidget {
           const SizedBox(height: 14),
           OutlinedButton.icon(key: const Key('edit_worker'), onPressed: onEditWorker, icon: const Icon(Icons.edit_outlined), label: const Text('تعديل ملفي كفني')),
         ],
+        // من جاء بدعوة دوره معروف: لا يُسأل ولا يُخيَّر (قرار المالك 2026-12-09)
+        if (!session.isStaff && (u['invited'] == true || LinkBinder.invited)) ...[
+          if (extra != null) ...[const SizedBox(height: 20), extra!],
+        ] else ...[
         const SizedBox(height: 24),
         const Text('أنا في معلم…', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         const SizedBox(height: 8),
@@ -111,6 +116,7 @@ class AccountScreen extends StatelessWidget {
             )),
         ]),
         if (extra != null) ...[const SizedBox(height: 20), extra!],
+        ],
         const Divider(height: 40),
         OutlinedButton.icon(
           key: const Key('logout'),

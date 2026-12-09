@@ -360,8 +360,9 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
     if (!owner) { fail(res, 403, 'للمالك فقط'); return true; }
     const cv = require('./convert');
     try {
+      if (body.assign) { const a = cv.assign(String(body.assign), String(body.userId || ''), identityFor); if (a.error) fail(res, 400, a.error); else send(res, 200, a); return true; }
       if (body.dryRun) { const pl = cv.plan(String(body.from || ''), String(body.id || '')); if (!pl) fail(res, 404, 'غير موجود'); else send(res, 200, pl); return true; }
-      send(res, 200, cv.run(String(body.from || ''), String(body.id || ''), String(body.to || ''), { transferTo: body.transferTo ? String(body.transferTo) : null, district: body.district || null, shopPartnerId: body.shopPartnerId || null }, normPhone, me.name));
+      send(res, 200, cv.run(String(body.from || ''), String(body.id || ''), String(body.to || ''), { transferTo: body.transferTo ? String(body.transferTo) : null, district: body.district || null, shopPartnerId: body.shopPartnerId || null, identityFor }, normPhone, me.name));
     } catch (e) { fail(res, e.status || 500, e.message); }
     return true;
   }
