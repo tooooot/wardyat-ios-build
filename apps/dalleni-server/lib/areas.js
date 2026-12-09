@@ -45,7 +45,7 @@ function overview(by) {
   const rows = districts.list().filter((x) => !own || own.has(x.id)).map((x) => {
     const l = shops.get(x.id) || [];
     const sup = supervisorsOf(x.id);
-    return { id: x.id, name: x.name, shops: l.length, reachable: l.filter((s) => s.phone).length, supervisor: sup[0] || null, closed: !!sup[0] && live.has(x.id),
+    return { id: x.id, name: x.name, shops: l.length, reachable: l.filter((s) => s.phone).length, supervisor: own ? 'أنت' : sup[0] || null, closed: !!sup[0] && live.has(x.id),
       invited: invitesFor('supervisor').filter((v) => v.district === x.id && !v.doneAt).length };
   });
   rows.sort((a, b) => (a.supervisor ? 1 : 0) - (b.supervisor ? 1 : 0) || b.reachable - a.reachable);
@@ -66,7 +66,7 @@ function candidates(districtId, by) {
   });
   // من له جوال أولاً، ثم الأكبر نشاطاً
   items.sort((a, b) => (b.phone ? 1 : 0) - (a.phone ? 1 : 0) || b.reviews - a.reviews || (b.rating || 0) - (a.rating || 0) || a.km - b.km);
-  return { district: { id: dd.id, name: dd.name }, type, supervisor: supervisorsOf(districtId)[0] || null, items: items.slice(0, 60) };
+  return { district: { id: dd.id, name: dd.name }, type, supervisor: by.type === 'owner' ? supervisorsOf(districtId)[0] || null : null, items: items.slice(0, 60) };
 }
 
 // دعوة مرشح بضغطة: لا تُرسل شيئاً، بل تجهّز رسالة الواتساب

@@ -24,6 +24,7 @@ class RolePeople extends StatefulWidget {
 class _RolePeopleState extends State<RolePeople> {
   Map<String, dynamic>? data;
   bool showHidden = false;
+  String q = '';
   String get path => '/api/admin/people/${widget.role}${showHidden ? '?hidden=1' : ''}';
 
   StreamSubscription<RtEvent>? _rt;
@@ -98,15 +99,22 @@ class _RolePeopleState extends State<RolePeople> {
   Widget build(BuildContext context) {
     final d = data;
     if (d == null) return const Center(child: CircularProgressIndicator());
-    final items = maps(d['items']);
+    final all = maps(d['items']);
+    // الأنشط تفاعلاً أولاً (الترتيب الأصلي يبقى بين من لا تفاعل لهم)، والبحث بالاسم أو الجوال
+    final ix = {for (var k = 0; k < all.length; k++) all[k]: k};
+    final sorted = [...all]..sort((a, b) { final x = (a['activeAt'] as num?) ?? 0, y = (b['activeAt'] as num?) ?? 0; return x != y ? y.compareTo(x) : ix[a]!.compareTo(ix[b]!); });
+    final nq = q.trim().toLowerCase();
+    final items = nq.isEmpty ? sorted : sorted.where((i) => '${i['name'] ?? ''} ${i['phone'] ?? ''}'.toLowerCase().contains(nq)).toList();
     final tools = _tools();
     final rows = <Widget>[
         if (tools.isNotEmpty) Wrap(spacing: 8, runSpacing: 6, children: tools),
+        if (all.length > 4) TextField(key: const Key('people_search'), onChanged: (v) => setState(() => q = v), textInputAction: TextInputAction.search,
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'ابحث بالاسم أو الجوال', helperText: 'الأحدث تفاعلاً أولاً', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
         if (items.isNotEmpty && !showHidden) _summary(items),
         if (showHidden) const Padding(padding: EdgeInsets.only(top: 8), child: Text('المخفيون: لكل واحد سببه، وتعيده من بطاقته.', style: TextStyle(fontWeight: FontWeight.w800))),
         if (((d['hiddenCount'] as num?) ?? 0) > 0 || showHidden)
           Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(key: const Key('toggle_hidden'), onPressed: () { setState(() { showHidden = !showHidden; data = null; }); load(); }, icon: Icon(showHidden ? Icons.arrow_back : Icons.visibility_off_outlined, size: 18), label: Text(showHidden ? 'ارجع للقائمة' : 'المخفيون ${d['hiddenCount']}'))),
-        if (items.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(showHidden ? 'لا مخفيّ' : 'لا أحد بعد'))),
+        if (items.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(showHidden ? 'لا مخفيّ' : nq.isNotEmpty ? 'لا نتيجة لـ «$q»' : 'لا أحد بعد'))),
         for (final i in items)
           PersonActionCard(key: ValueKey('${i['id']}:${i['state']}:${i['stage']}'), role: widget.role, i: i, reasons: (d['reasons'] as List? ?? const []).cast<String>(), owner: widget.owner, onChanged: load),
     ];
