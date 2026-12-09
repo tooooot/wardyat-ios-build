@@ -98,8 +98,27 @@ class _ControlScreenState extends State<ControlScreen> {
   Future<void> _force() async {
     final why = await _why('delete');
     if (why == null || !mounted) return;
-    if (!await confirmSheet(context, 'حذف ${widget.name} نهائياً؟ يبقى فنيوه بلا محل', yes: 'احذف')) return;
-    await _post({'action': 'delete', 'reason': why, 'force': true});
+    final near = v?['nearest'];
+    String? pick = 'keep';
+    if (near is Map) {
+      // خيار نقل فنييه لأقرب محل بدل تركهم بلا محل
+      pick = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('حذف ${widget.name} نهائياً'),
+          content: Text('له فنيون في فريقه. أقرب محل: «${near['name']}»${near['km'] != null ? ' · ${near['km']} كم' : ''}.'),
+          actions: [
+            FilledButton(key: const Key('force_move'), onPressed: () => Navigator.pop(ctx, 'move'), child: Text('احذفه وانقل فنييه إلى ${near['name']}')),
+            OutlinedButton(key: const Key('force_keep'), onPressed: () => Navigator.pop(ctx, 'keep'), child: const Text('احذفه ويبقى فنيوه بلا محل')),
+            TextButton(key: const Key('force_cancel'), onPressed: () => Navigator.pop(ctx), child: const Text('تراجع')),
+          ],
+        ),
+      );
+      if (pick == null || !mounted) return;
+    } else if (!await confirmSheet(context, 'حذف ${widget.name} نهائياً؟ يبقى فنيوه بلا محل', yes: 'احذف')) {
+      return;
+    }
+    await _post({'action': 'delete', 'reason': why, 'force': true, if (pick == 'move') 'moveTeam': true});
   }
 
   Future<void> _give(Map<String, dynamic> group, Map<String, dynamic> to) async {

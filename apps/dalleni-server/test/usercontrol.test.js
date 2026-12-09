@@ -72,3 +72,16 @@ test('المحل لا يقبل فنياً محظوراً، والبصمة بمف
   assert.strictEqual(r.ok, false); assert.strictEqual(r.error, persons.BANNED_MSG);
   assert.notStrictEqual(persons.keyOf('966500009999'), require('crypto').createHash('sha256').update('person:966500009999').digest('hex'));
 });
+
+test('حذف محل بفريقه: خيار نقل الفنيين لأقرب محل يُعرض ويُنفَّذ', async () => {
+  const d = store.data(); const t = Date.now();
+  d.shops.s9 = { id: 's9', name: 'محل ج', lat: 21.80, lng: 39.40, crafts: ['ac'], source: 'signup', status: 'registered' };
+  d.partners.p9 = { id: 'p9', name: 'محل ج', phone: '966500001009', type: 'shop', status: 'active', shopId: 's9', token: 'a9', code: 'AAA009', consent: true, createdAt: t };
+  for (const id of ['w91', 'w92']) d.workers[id] = { id, name: 'فني ' + id, phone: '9665000030' + id.slice(1), craft: 'ac', claimed: true, verified: true, online: true, partnerId: 'p9', lat: 21.80, lng: 39.40, createdAt: t, rating: 0, ratingCount: 0 };
+  d.partners.p2.status = 'active'; d.partners.p2.userId = 'u2';
+  const v = await view('shop', 'p9');
+  assert.ok(v.nearest, JSON.stringify(Object.keys(v))); assert.equal(v.nearest.id, 'p2'); assert.ok(v.canForce);
+  const r = (await act('shop', 'p9', { action: 'delete', reason: 'اختبار', force: true, moveTeam: true })).j;
+  assert.ok(r.ok && r.moved, JSON.stringify(r)); assert.equal(r.moved.n, 2); assert.equal(r.moved.to, 'محل ب');
+  assert.equal(d.workers.w91.partnerId, 'p2'); assert.equal(d.workers.w92.partnerId, 'p2'); assert.ok(!d.partners.p9);
+});

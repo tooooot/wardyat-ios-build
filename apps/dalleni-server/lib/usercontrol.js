@@ -74,6 +74,12 @@ function holds(x) {
 const nearShops = (from, skipId) => require('./partners').suggestFor(from).filter((s) => s.partnerId !== skipId && s.consent && s.account);
 const shopRows = (from, skipId) => nearShops(from, skipId).filter((s) => s.km != null && s.km <= 40).slice(0, 3)
   .map((s) => ({ id: s.partnerId, name: s.name, why: [s.km + ' كم', s.serves ? 'يخدم الحرفة' : null, 'سجّل في التطبيق'].filter(Boolean).join(' · ') }));
+/** أقرب محل بديل لفنيي محل يُحذف: الأقرب مسافة (له حساب أولاً)، ولو بعُد، وتُذكر مسافته */
+const nearestShop = (x) => {
+  const rows = require('./partners').suggestFor(x.sh || {}).filter((s) => s.partnerId !== x.p.id);
+  const pick = rows.find((s) => s.km != null && s.account) || rows.find((s) => s.km != null) || rows[0];
+  return pick ? { id: pick.partnerId, name: pick.name, km: pick.km } : null;
+};
 const shopGroup = (kind, title, from, skipId) => {
   const items = shopRows(from, skipId); if (items.length) return { kind, title, items };
   const far = nearShops(from, skipId).filter((s) => s.km != null).sort((a, b) => a.km - b.km)[0];
@@ -140,7 +146,7 @@ function view(role, id, by) {
   const owed = owner && x.w ? (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((s, c) => s + c.amount, 0) : 0;
   const dues = owed > 0 ? { workerId: x.w.id, amount: owed } : null;
   const linkWorker = owner && x.w && !require('./shoprule').shopOk(x.w) && status === 'pending' ? x.w.id : null;
-  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, banned: persons.banned(x.who), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), canForce: owner && role === 'shop' && h.some((y) => y.blocking) && h.every((y) => !y.blocking || y.key === 'team'), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
+  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, banned: persons.banned(x.who), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), nearest: owner && role === 'shop' && x.p && teamOf(x.p).length ? nearestShop(x) : null, canForce: owner && role === 'shop' && h.some((y) => y.blocking) && h.every((y) => !y.blocking || y.key === 'team'), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
 }
 
 function suspend(x, reason) {
@@ -161,7 +167,7 @@ function resume(x) {
 function act(role, id, by, body) {
   const x = resolve(role, id, by); if (!x) throw err('غير موجود', 404);
   const action = String(body.action || ''); const reason = String(body.reason || '').trim().slice(0, 160); const to = String(body.to || '');
-  const owner = by.type === 'owner';
+  const owner = by.type === 'owner'; let moved = null;
   const log = (a, why) => persons.note(x.who, role, a, why, by.name);
   if (!owner && action !== 'ask_suspend') throw err('هذا الإجراء للمدير وحده. اطلب الإيقاف وهو يقرّر', 403);
   if (['suspend', 'unapprove', 'ban', 'delete', 'ask_suspend'].includes(action) && !reason) throw err('اذكر السبب');
@@ -224,6 +230,10 @@ function act(role, id, by, body) {
     if (x.sid) throw err('احذف المشرف من «الصلاحيات والحذف» في بطاقته', 409);
     // المالك يحذف محلاً وفي فريقه فنيون: يُفك ربطهم ولا تُحذف حساباتهم. المال والطلبات الجارية لا تُتجاوز
     const force = body.force === true && by.type === 'owner' && role === 'shop' && !!x.p;
+    if (force && body.moveTeam === true && teamOf(x.p).length) {   // فنيوه ينتقلون لأقرب محل بدل أن يبقوا بلا محل
+      const t = nearestShop(x); const pt = t && (d().partners || {})[t.id];
+      if (pt) { const team = teamOf(x.p); for (const w of team) { Object.assign(w, { partnerId: pt.id, autoPlaced: 'suggested', partnerSince: Date.now(), verified: false, online: false }); persons.note(w.phone, 'worker', 'transfer', `من ${x.p.name} (حُذف) إلى ${pt.name}`, by.name); } moved = { n: team.length, to: pt.name, km: t.km }; }
+    }
     const blocking = holds(x).filter((y) => y.blocking && !(force && y.key === 'team'));
     if (blocking.length) throw err('سلّم عهدته أولاً: ' + blocking.map((y) => `${y.n} ${y.label}`).join('، '), 409);
     log(action, reason);
@@ -237,7 +247,7 @@ function act(role, id, by, body) {
     for (const [k, inv] of Object.entries(network.invites())) if (inv.type === role && (k === id || (x.phone && inv.phone === x.phone))) delete network.invites()[k];
   } else throw err('إجراء غير معروف');
   store.save();
-  return { ok: true, gone: action === 'delete' };
+  return { ok: true, gone: action === 'delete', ...(moved ? { moved } : {}) };
 }
 
 module.exports = { view, act, ACTION_AR };

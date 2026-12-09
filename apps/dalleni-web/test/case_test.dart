@@ -162,6 +162,30 @@ void main() {
     await closeApp(t);
   });
 
+  testWidgets('حذف محل بفريقه: خيار نقل الفنيين لأقرب محل يظهر ويُرسل moveTeam', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'reasons': [], 'items': [{'id': 'p1', 'name': 'محل أ', 'phone': '966500001001', 'state': 'linked', 'origin': 'direct', 'events': []}]});
+    server.json('GET', '/api/admin/control/shop/p1', {'name': 'محل أ', 'status': 'active', 'canDelete': false, 'canForce': true, 'actions': ['suspend', 'delete'], 'holds': [{'key': 'team', 'label': 'فنيون في فريقه', 'n': 2, 'blocking': true}],
+      'replacements': [], 'history': [], 'nearest': {'id': 'p2', 'name': 'محل ب', 'km': 3.2}});
+    server.json('POST', '/api/admin/control/shop/p1', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: RolePeople(role: 'shop'))));
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('control_p1')));
+    await settle(t, 5);
+    await t.ensureVisible(find.byKey(const Key('ctl_force')));
+    await t.tap(find.byKey(const Key('ctl_force')));
+    await settle(t, 3);
+    await t.tap(find.byKey(const Key('why_0')));
+    await settle(t, 4);
+    expect(find.byKey(const Key('force_move')), findsOneWidget);
+    expect(find.textContaining('احذفه وانقل فنييه إلى محل ب'), findsOneWidget);
+    await t.tap(find.byKey(const Key('force_move')));
+    await settle(t, 4);
+    final b = server.where('POST', '/api/admin/control/shop/p1').single.$3;
+    expect(b['force'], true); expect(b['moveTeam'], true); expect(b['action'], 'delete');
+    await closeApp(t);
+  });
+
   testWidgets('شخص بلا إجراء: زر «ماذا تفعل معه؟» يخيّر بين إعادة الدعوة والإخفاء، وكلاهما بسبب', (t) async {
     await setupApp(t, user: me());
     server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'reasons': [], 'hiddenCount': 1, 'items': [{'id': 'pn1', 'name': 'محل اللوحة', 'phone': '966555000009', 'state': 'panel', 'origin': 'direct', 'wa': null, 'events': []}]});
