@@ -71,14 +71,19 @@ function retire(role, x, opts) {
     d().formerStaff = d().formerStaff || {};
     d().formerStaff[x.sid] = { name: x.name, email: x.email, phone: x.phone, role: 'area', at: T };
     delete d().staff[x.key];
-    network.release((i) => i.staffId === x.sid || (x.email && String(i.email || '').toLowerCase() === x.email));
+    const old = (i) => i.staffId === x.sid || (x.email && String(i.email || '').toLowerCase() === x.email);
+    const olds = Object.values(network.invites()).filter(old).map((i) => i.id);
+    network.release(old);
+    for (const id of olds) network.invites()[id].expiresAt = 0;   // الرابط القديم يموت: لا يعيد صاحبه إلى دوره السابق
     return { shopsMoved: to ? mine.length : 0 };
   }
   if (role === 'shop') {
     let n = 0;
     for (const w of Object.values(d().workers || {})) if (w.partnerId === x.p.id && !w.partnerRemoved) { partners.removeWorker(x.p, w); n++; }
     partners.suspend(x.p, 'تبديل الدور بقرار المالك');
+    const olds = Object.values(network.invites()).filter((i) => i.partnerId === x.p.id).map((i) => i.id);
     network.release((i) => i.partnerId === x.p.id);
+    for (const id of olds) network.invites()[id].expiresAt = 0;
     delete x.p.userId;
     return { workersFreed: n };
   }
@@ -146,4 +151,21 @@ function run(from, id, to, opts, normPhone, who) {
   return { ok: true, name: x.name, from, to, ...r, invite, moved };
 }
 
-module.exports = { plan, run, assign, find, OWNER };
+/** يصلح من بدّلهم المالك من مشرف إلى محل قبل أن يموت رابطهم القديم فعادوا مشرفين: يبقى دوره الجديد وحده */
+function repair() {
+  let n = 0;
+  for (const a of d().audit || []) {
+    if (a.what !== 'convertRole' || a.from !== 'supervisor' || a.to !== 'shop') continue;
+    const h = Object.keys(d().staff || {}).find((k) => d().staff[k].role === 'area' && d().staff[k].name === a.name); if (!h) continue;
+    const s = d().staff[h], sid = h.slice(0, 10);
+    const p = Object.values(d().partners || {}).find((x) => x.status === 'active' && x.userId && s.phone && String(x.phone || '').replace(/\D/g, '') === String(s.phone).replace(/\D/g, '')) || Object.values(d().partners || {}).find((x) => x.status === 'active' && x.name === a.name && x.userId);
+    if (!p || Object.values(d().shops || {}).some((x) => x.supervisorId === sid)) continue;
+    d().formerStaff = d().formerStaff || {}; d().formerStaff[sid] = { name: s.name, email: s.email, phone: s.phone, role: 'area', at: now() };
+    delete d().staff[h];
+    for (const i of Object.values(network.invites())) if (i.type === 'supervisor' && (i.staffId === sid || i.phone === s.phone)) { i.expiresAt = 0; }
+    n++;
+  }
+  if (n) store.save(); return n;
+}
+
+module.exports = { repair, plan, run, assign, find, OWNER };

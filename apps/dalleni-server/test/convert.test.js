@@ -113,3 +113,12 @@ test('مشرف يملك محلاً: لا يُرشَّح لمحله', () => {
   d.staff.ffffffffff66 = { name: 'آخر', role: 'area', phone: '966533333333', districts: [], at: 1 };
   const ids = sv.suggestFor({ phone: '966522222222' }).map((s) => s.id); assert.deepEqual(ids, ['ffffffffff']);
 });
+
+test('بعد التبديل الرابط القديم يموت، والإصلاح يزيل مشرفاً عاد بعد تبديله لمحل', () => {
+  const d = reset();
+  d.staff.gggggggggg77 = { name: 'ريموش', role: 'area', phone: '966544444444', email: 'a@x.com', districts: [], at: 1 };
+  d.partners.p7 = { id: 'p7', name: 'ريموش', phone: '966544444444', status: 'active', userId: 'u7' };
+  d.audit = [{ at: 1, what: 'convertRole', name: 'ريموش', from: 'supervisor', to: 'shop' }];
+  assert.equal(cv.repair(), 1); assert.equal(d.staff.gggggggggg77, undefined);
+  assert.equal(cv.repair(), 0);
+});
