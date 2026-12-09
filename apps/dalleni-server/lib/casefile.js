@@ -178,6 +178,7 @@ function view(c) {
     proposal: t && t.proposal && ['s', 'a', 'm', 'e'].includes(c.role) ? t.proposal : null,
     ticketId: t && ['s', 'a', 'm'].includes(c.role) ? t.id : null, ticketStatus: t ? t.status : null,
     canSendTech: c.role === 's' && !!t && t.status === 'open_supervisor', canDecide: c.role === 'm' && !!t && ['open_area', 'open_admin'].includes(t.status),
+    hasFile: !!t, canComplain: c.role === 'c' && !!(c.current || c.root).assignedWorkerId && !(t && tickets.OPEN.includes(t.status)), complainId: (c.current || c.root).id,
     shopToken: c.role === 's' && c.shop ? c.shop.token : null,
   };
 }

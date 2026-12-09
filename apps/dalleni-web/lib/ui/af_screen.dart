@@ -119,7 +119,7 @@ class _AfFileState extends State<AfFileScreen> {
       p == null ? Container(height: 130, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('لم تُرفق بعد', style: TextStyle(fontSize: 12)))) : casePhoto(context, '/api/me/case/${f['id']}/file/${p['name']}', size: 150),
       const SizedBox(height: 4), _chip(l, c, Colors.white),
     ]));
-    return Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(key: const Key('af_evidence'), children: [one('قبل', b, const Color(0xFFC5392B)), const SizedBox(width: 8), one('بعد', a, const Color(0xFF12805C))])));
+    return Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(key: const Key('af_evidence'), children: [if (b != null) one('قبل', b, const Color(0xFFC5392B)), if (b != null && a != null) const SizedBox(width: 8), if (a != null) one('بعد', a, const Color(0xFF12805C))])));
   }
 
   Widget _now(Map<String, dynamic> f) {

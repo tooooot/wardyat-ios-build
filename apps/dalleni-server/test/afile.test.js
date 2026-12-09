@@ -32,5 +32,6 @@ test('الشكوى عند المحل: عليه الدور بخيارات، وا�
   const mf = (await call('m', '/api/me/af/r1')).j; assert.ok(mf.now, 'المالك يملك التدخل دائماً'); assert.equal(mf.now.options.length, 2); assert.equal(mf.turn.mine, false);
   t.status = 'open_admin'; t.proposal = { action: 'refund', label: 'استرداد مبلغ 50 ريال', amount: 50, by: 'سعد', at: now };
   const mo = (await call('m', '/api/me/af/r1')).j; assert.equal(mo.now.options[0].body.amount, 50); assert.equal(mo.now.options[0].star, true); assert.match(mo.now.options[0].endpoint, /\/api\/admin\/tickets\/.+\/resolve/);
+  const cv = (await call('c', '/api/me/case/r1')).j; assert.equal(cv.hasFile, true); assert.equal(cv.canComplain, false, 'شكوى مفتوحة: لا زر جديد');
   assert.equal((await call('x', '/api/me/af/r1')).s === 401 || (await call('x', '/api/me/af/r1')).s === 404, true);
 });

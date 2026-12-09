@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/af_screen.dart';
+import 'package:fanni/ui/case_screen.dart';
 import 'helpers.dart';
 
 void main() {
@@ -35,6 +36,21 @@ void main() {
     await t.enterText(find.byKey(const Key('af_amount')), '40');
     await t.ensureVisible(find.byKey(const Key('af_go'))); await t.tap(find.byKey(const Key('af_go'))); await settle(t, 4);
     final c = server.where('POST', '/api/partner/x/tickets/t1/resolve').toList(); expect(c.length, 1); expect(c.first.$3['amount'], 40); expect(c.first.$3['action'], 'compensate');
+    await closeApp(t);
+  });
+
+  testWidgets('الطلب: زر «تحويل لشكوى» للعميل يفتح الشكوى بسببها ثم ملف الإجراء', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/me/case/r1', {'id': 'r1', 'role': 'c', 'title': 'ملف #r1', 'header': {'visits': 1, 'techs': 1, 'days': 1, 'complaint': null, 'with': null}, 'items': [], 'visits': [], 'money': [], 'moneyKinds': [], 'team': [], 'canSend': true, 'canNote': false, 'canComplain': true, 'complainId': 'r1', 'hasFile': false, 'calls': []});
+    server.json('POST', '/api/requests/r1/complain', {'ok': true});
+    server.json('GET', '/api/me/af/r1', {'id': 'r1', 'role': 'c', 'title': 'شكوى', 'status': 'open', 'step': 1, 'steps': ['فتح', 'المحل', 'المشرف', 'المالك', 'إغلاق'], 'complaint': null, 'turn': {'who': 'المحل', 'mine': false, 'left': '', 'pct': 50, 'late': false, 'text': 'الدور على المحل'}, 'evidence': {'before': null, 'after': null, 'photos': 0}, 'now': null, 'timeline': [], 'calls': []});
+    await t.pumpWidget(const MaterialApp(home: CaseScreen(requestId: 'r1')));
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('case_complain'))); await settle(t, 3);
+    await t.tap(find.byKey(const Key('complain_quality'))); await settle(t, 5);
+    final c = server.where('POST', '/api/requests/r1/complain').toList(); expect(c.length, 1); expect(c.first.$3['category'], 'quality');
+    expect(find.text('الدور على المحل'), findsOneWidget);
+    expect(find.byKey(const Key('af_evidence')), findsNothing);
     await closeApp(t);
   });
 }

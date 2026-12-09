@@ -8,6 +8,7 @@ import '../api.dart';
 import '../main.dart' show navy;
 import '../realtime.dart';
 import 'ext.dart';
+import 'af_screen.dart' show openAf;
 import 'ops_request.dart';
 import 'net/common.dart';
 import 'open_notice.dart';
@@ -54,6 +55,24 @@ class _CaseState extends State<CaseScreen> {
   Timer? _poll;
 
   String get _path => '/api/me/case/${widget.requestId}';
+
+  /// العميل يحوّل الطلب إلى شكوى: يختار السبب (إجراء لا كتابة حرة) ثم يُفتح ملف الإجراء
+  Future<void> _complain(Map<String, dynamic> d) async {
+    const cats = {'quality': 'العمل غير مكتمل أو عاد الخلل', 'no_show': 'لم يحضر الفني', 'price': 'خلاف على السعر', 'behavior': 'سلوك غير لائق', 'other': 'أخرى'};
+    final pick = await showModalBottomSheet<String>(context: context, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Padding(padding: EdgeInsets.all(14), child: Text('ما المشكلة؟', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+      for (final e in cats.entries) ListTile(key: Key('complain_${e.key}'), title: Text(e.value), onTap: () => Navigator.pop(c, e.key)),
+    ])));
+    if (pick == null || !mounted) return;
+    try {
+      await Api.post('/api/requests/${d['complainId']}/complain', {'category': pick, 'text': cats[pick]});
+      if (!mounted) return;
+      await load();
+      if (mounted) await openAf(context, widget.requestId);
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
 
   @override
   void initState() {
@@ -372,7 +391,7 @@ class _CaseState extends State<CaseScreen> {
     if (d == null) return Scaffold(appBar: AppBar(title: const Text('ملف المشكلة')), body: Center(child: err == null ? const CircularProgressIndicator() : Text(err!)));
     final items = maps(d['items']);
     return Scaffold(
-      appBar: AppBar(title: Text('${d['title']}'), actions: [if (d['canOps'] == true) IconButton(key: const Key('case_ops'), tooltip: 'المحلات وواتساب', icon: const Icon(Icons.storefront_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: widget.requestId))))]),
+      appBar: AppBar(title: Text('${d['title']}'), actions: [if (d['canComplain'] == true) TextButton(key: const Key('case_complain'), onPressed: () => _complain(d), child: const Text('تحويل لشكوى')), if (d['hasFile'] == true) IconButton(key: const Key('case_af'), tooltip: 'ملف الإجراء', icon: const Icon(Icons.flag_outlined), onPressed: () => openAf(context, widget.requestId)), if (d['canOps'] == true) IconButton(key: const Key('case_ops'), tooltip: 'المحلات وواتساب', icon: const Icon(Icons.storefront_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: widget.requestId))))]),
       body: Container(
         color: const Color(0xFFEFEAE2),
         child: Column(children: [
