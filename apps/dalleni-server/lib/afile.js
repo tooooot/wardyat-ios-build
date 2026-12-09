@@ -1,6 +1,6 @@
 // «ملف الإجراء»: نموذج القراءة الجديد للشكوى (قائمة «عليّ الدور» + ملف واحد بخط زمني وبطاقة «المطلوب الآن»).
 // لا يغيّر شيئاً: يقرأ ما في التذاكر وملف المشكلة ويصف الإجراءات المتاحة؛ والتنفيذ يمرّ عبر المسارات الموجودة بآثارها كاملة (إشعارات وفنيو الضمان والصندوق).
-const store = require('./store'); const tickets = require('./tickets'); const casefile = require('./casefile'); const engine = require('./engine');
+const store = require('./store'); const tickets = require('./tickets'); const casefile = require('./casefile'); const engine = require('./engine'); const solver = require('./solver');
 const d = () => store.data(); const now = () => Date.now();
 const MIN = 60000;
 const OPEN = tickets.OPEN;
@@ -32,40 +32,38 @@ function inbox(user, ctx) {
   return { mine, others, closed: closed.slice(0, 20), counts: { mine: mine.length, others: others.length } };
 }
 
-const suggestFor = (c, t, row) => {
-  const w = d().workers[t.workerId] || {};
-  if (t.noSame) return { key: 'replacement', why: 'العميل لا يريد الفني نفسه' };
-  if (w.ratingCount >= 3 && w.rating && w.rating < 4) return { key: 'replacement', why: `تقييم ${w.name} ${Math.round(w.rating * 10) / 10}` };
-  return { key: 'redo_same', why: 'أسرع حل وبلا كلفة على العميل' };
-};
-
 /** بطاقة «المطلوب الآن» حسب الدور والحالة: كل خيار يصف المسار الذي ينفّذه */
 function nowCard(c, t, row, v) {
   if (!t) return null;
   const cap = Number(process.env.CLAIM_CAP || 200); const price = Number(c.root.price) || 0;
+  const sv = solver.solve(solver.contextOf(d(), c, t));
+  const rank = (o) => { const i = sv.order.indexOf(o.key); return i < 0 ? 99 : i; };
+  const rate = (opts) => opts.map((o) => ({ ...o, rank: rank(o), star: !o.disabled && sv.order.filter((k) => opts.some((x) => x.key === k && !x.disabled))[0] === o.key, starWhy: sv.why[o.key] || null }))
+    .sort((a, b) => (a.disabled ? 1 : 0) - (b.disabled ? 1 : 0) || a.rank - b.rank);
   if (c.role === 's' && t.status === 'open_supervisor' && c.shop && c.shop.token) {
-    const team = require('./partners').workersOf(c.shop).filter((x) => x.verified && x.claimed && !x.paused && x.id !== t.workerId).map((x) => ({ id: x.id, name: x.name })); const sug = suggestFor(c, t, row);
-    const ep = `/api/partner/${c.shop.token}/tickets/${t.id}/resolve`;
-    return { who: 'المطلوب منك الآن', title: 'العميل يقول إن المشكلة لم تُحل. اختر حلاً', options: [
-      { key: 'redo_same', label: 'إصلاح مجاني من الفني نفسه', sub: 'بلا كلفة على العميل', disabled: !!t.noSame, why: t.noSame ? 'العميل لا يريد الفني نفسه' : null, endpoint: ep, body: { action: 'redo_same' } },
-      { key: 'replacement', label: 'أرسل فنياً بديلاً من فريقك', sub: team.length ? `${team.length} متاح` : 'لا فني متاح الآن', disabled: !team.length, endpoint: ep, body: { action: 'replacement' }, needs: 'worker', workers: team },
-      { key: 'compensate', label: 'تعويض العميل من حصتك', sub: price > 0 ? `حتى ${Math.min(cap, price)} ريال` : 'لا مبلغ مدفوع', disabled: !(price > 0), endpoint: ep, body: { action: 'compensate' }, needs: 'amount', max: Math.min(cap, price) },
-    ].map((o) => ({ ...o, star: o.key === sug.key && !o.disabled, starWhy: o.key === sug.key ? sug.why : null })) };
+    const team = require('./partners').workersOf(c.shop).filter((x) => x.verified && x.claimed && !x.paused && x.id !== t.workerId).map((x) => ({ id: x.id, name: x.name }));
+    const ep = `/api/partner/${c.shop.token}/tickets/${t.id}/resolve`; const max = Math.min(cap, price); const sa = Math.min(sv.amount, max);
+    return { who: 'المطلوب منك الآن', title: 'العميل يقول إن المشكلة لم تُحل. اخترنا لك الأنسب أولاً', options: rate([
+      { key: 'redo_same', label: 'إصلاح مجاني من الفني نفسه', sub: 'بلا كلفة على العميل', effect: 'كلفته وقت الفني فقط', disabled: !!t.noSame, why: t.noSame ? 'العميل لا يريد الفني نفسه' : null, endpoint: ep, body: { action: 'redo_same' } },
+      { key: 'replacement', label: 'أرسل فنياً بديلاً من فريقك', sub: team.length ? `${team.length} متاح` : 'لا فني متاح الآن', effect: 'زيارة بلا رسوم على العميل', disabled: !team.length, endpoint: ep, body: { action: 'replacement' }, needs: 'worker', workers: team },
+      { key: 'compensate', label: 'تعويض العميل من حصتك', sub: price > 0 ? `حتى ${max} ريال · المقترح ${sa}` : 'لا مبلغ مدفوع', effect: price > 0 ? `يُخصم من حصتك (${sa} ريال مقترحاً)` : null, disabled: !(price > 0), endpoint: ep, body: { action: 'compensate' }, needs: 'amount', max, suggestAmount: sa },
+    ]) };
   }
   if (c.role === 'a' && t.status === 'open_area') {
-    const sug = suggestFor(c, t, row); const ep = `/api/me/case/${c.root.id}/propose`;
-    return { who: 'المطلوب منك الآن', title: 'اقترح حلاً، وقراره للمالك', options: [
-      { key: 'redo_same', label: 'إصلاح من الفني نفسه', sub: 'أسرع حل', disabled: !!t.noSame, endpoint: ep, body: { action: 'redo_same' } },
-      { key: 'replacement', label: 'فني بديل', sub: 'يختاره المالك', endpoint: ep, body: { action: 'replacement' } },
-      { key: 'refund', label: 'استرداد مبلغ للعميل', sub: `حتى ${cap} ريال`, endpoint: ep, body: { action: 'refund' }, needs: 'amount', max: cap },
-      { key: 'reject', label: 'الشكوى لا تثبت', sub: 'مع ذكر السبب', endpoint: ep, body: { action: 'reject' } },
-    ].map((o) => ({ ...o, star: o.key === sug.key && !o.disabled, starWhy: o.key === sug.key ? sug.why : null })) };
+    const ep = `/api/me/case/${c.root.id}/propose`; const sa = Math.min(sv.amount, cap);
+    return { who: 'المطلوب منك الآن', title: 'اقترح حلاً، وقراره للمالك', options: rate([
+      { key: 'redo_same', label: 'إصلاح من الفني نفسه', sub: 'أسرع حل', effect: 'بلا كلفة مالية', disabled: !!t.noSame, endpoint: ep, body: { action: 'redo_same' } },
+      { key: 'replacement', label: 'فني بديل', sub: 'يختاره المالك', effect: 'بلا كلفة على العميل', endpoint: ep, body: { action: 'replacement' } },
+      { key: 'refund', label: 'استرداد مبلغ للعميل', sub: `حتى ${cap} ريال · المقترح ${sa}`, effect: price > 0 ? `من صندوق التعويض (${sa} ريال مقترحاً)` : null, disabled: !(price > 0), endpoint: ep, body: { action: 'refund' }, needs: 'amount', max: cap, suggestAmount: sa },
+      { key: 'reject', label: 'الشكوى لا تثبت', sub: 'مع ذكر السبب', effect: 'تُغلق بلا تعويض', endpoint: ep, body: { action: 'reject' } },
+    ]) };
   }
   if (c.role === 'm' && OPEN.includes(t.status)) {
-    const ep = `/api/admin/tickets/${t.id}/resolve`; const pr = t.proposal;
-    return { who: 'المطلوب منك الآن', title: pr ? `${pr.by} اقترح: ${pr.label}` : 'القرار لك', options: [
-      { key: 'upheld', label: pr && pr.amount ? `أعتمد وأصرف ${pr.amount} ريال` : 'تثبت الشكوى', sub: pr && pr.amount ? 'يُصرف من صندوق التعويض' : 'مع تعويض إن لزم', star: !!pr && pr.action !== 'reject', starWhy: pr ? 'اقتراح المشرف' : null, endpoint: ep, body: { outcome: 'upheld', ...(pr && pr.amount ? { amount: pr.amount } : {}) }, needs: pr && pr.amount ? null : 'amount', max: cap, optionalAmount: true },
-      { key: 'rejected', label: 'أرفض الشكوى', sub: 'لا تثبت', star: !!pr && pr.action === 'reject', starWhy: pr && pr.action === 'reject' ? 'اقتراح المشرف' : null, endpoint: ep, body: { outcome: 'rejected' } },
+    const ep = `/api/admin/tickets/${t.id}/resolve`; const pr = t.proposal; const sa = Math.min(sv.amount, cap);
+    const amt = pr && pr.amount ? pr.amount : sa;
+    return { who: 'المطلوب منك الآن', title: pr ? `${pr.by} اقترح: ${pr.label}` : 'القرار لك. هذا ما نقترحه', options: [
+      { key: 'upheld', label: pr && pr.amount ? `أعتمد وأصرف ${pr.amount} ريال` : 'تثبت الشكوى', sub: pr && pr.amount ? 'يُصرف من صندوق التعويض' : `مع تعويض (المقترح ${sa} ريال)`, effect: price > 0 ? `من صندوق التعويض (${amt} ريال)` : null, star: !!pr ? pr.action !== 'reject' : sv.order[0] !== 'reject', starWhy: pr ? 'اقتراح المشرف' : (sv.why[sv.order[0]] || null), endpoint: ep, body: { outcome: 'upheld', ...(pr && pr.amount ? { amount: pr.amount } : {}) }, needs: pr && pr.amount ? null : 'amount', max: cap, optionalAmount: true, suggestAmount: pr && pr.amount ? null : sa },
+      { key: 'rejected', label: 'أرفض الشكوى', sub: 'لا تثبت', effect: 'تُغلق بلا تعويض', star: !!pr && pr.action === 'reject', starWhy: pr && pr.action === 'reject' ? 'اقتراح المشرف' : null, endpoint: ep, body: { outcome: 'rejected' } },
     ] };
   }
   return null;

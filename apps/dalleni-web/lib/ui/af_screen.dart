@@ -145,11 +145,12 @@ class _AfFileState extends State<AfFileScreen> {
         const SizedBox(height: 6),
         for (final o in opts) Opacity(opacity: o['disabled'] == true ? .45 : 1, child: Card(
           color: _sel == o['key'] ? const Color(0xFFEFFAF4) : null, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: _sel == o['key'] ? const Color(0xFF12805C) : Colors.black12, width: 2)),
-          child: InkWell(key: Key('af_opt_${o['key']}'), borderRadius: BorderRadius.circular(14), onTap: o['disabled'] == true ? null : () => setState(() => _sel = '${o['key']}'),
+          child: InkWell(key: Key('af_opt_${o['key']}'), borderRadius: BorderRadius.circular(14), onTap: o['disabled'] == true ? null : () => setState(() { _sel = '${o['key']}'; if (o['suggestAmount'] != null) _amt.text = '${o['suggestAmount']}'; }),
             child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${o['label']}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text('${o['why'] ?? o['sub'] ?? ''}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF454E66))),
+                if (o['effect'] != null && o['disabled'] != true) Text('الأثر: ${o['effect']}', key: Key('af_effect_${o['key']}'), style: const TextStyle(fontSize: 12, color: Color(0xFF12805C), fontWeight: FontWeight.w700)),
                 if (o['star'] == true && o['starWhy'] != null) Text('الأفضل: ${o['starWhy']}', style: const TextStyle(fontSize: 12, color: Color(0xFF8A5200), fontWeight: FontWeight.w700)),
               ])),
               if (o['star'] == true) _chip('الأفضل', _gold, const Color(0xFF3A2D00)),

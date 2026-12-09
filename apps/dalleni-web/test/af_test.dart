@@ -19,7 +19,7 @@ void main() {
       'evidence': {'before': null, 'after': null, 'photos': 0},
       'now': {'who': 'المطلوب منك الآن', 'title': 'اختر حلاً', 'options': [
         {'key': 'redo_same', 'label': 'إصلاح مجاني من الفني نفسه', 'sub': 'بلا كلفة', 'disabled': false, 'star': false, 'endpoint': '/api/partner/x/tickets/t1/resolve', 'body': {'action': 'redo_same'}},
-        {'key': 'compensate', 'label': 'تعويض العميل من حصتك', 'sub': 'حتى 150 ريال', 'disabled': false, 'star': true, 'starWhy': 'تقييم منخفض', 'endpoint': '/api/partner/x/tickets/t1/resolve', 'body': {'action': 'compensate'}, 'needs': 'amount', 'max': 150},
+        {'key': 'compensate', 'label': 'تعويض العميل من حصتك', 'sub': 'حتى 150 ريال', 'effect': 'يُخصم من حصتك', 'suggestAmount': 45, 'disabled': false, 'star': true, 'starWhy': 'تقييم منخفض', 'endpoint': '/api/partner/x/tickets/t1/resolve', 'body': {'action': 'compensate'}, 'needs': 'amount', 'max': 150},
       ]},
       'timeline': [{'at': 1, 'text': 'فُتحت الشكوى', 'who': 'نورة', 'kind': 'bad'}], 'calls': [],
     });
@@ -33,6 +33,8 @@ void main() {
     expect(find.byType(TextField), findsNothing, reason: 'لا خانة كتابة قبل اختيار إجراء');
     await t.tap(find.byKey(const Key('af_opt_compensate'))); await t.pump();
     expect(find.byKey(const Key('af_amount')), findsOneWidget);
+    expect(find.byKey(const Key('af_effect_compensate')), findsOneWidget);
+    expect(find.widgetWithText(TextField, '45'), findsOneWidget, reason: 'المبلغ المقترح معبّأ مسبقاً');
     await t.enterText(find.byKey(const Key('af_amount')), '40');
     await t.ensureVisible(find.byKey(const Key('af_go'))); await t.tap(find.byKey(const Key('af_go'))); await settle(t, 4);
     final c = server.where('POST', '/api/partner/x/tickets/t1/resolve').toList(); expect(c.length, 1); expect(c.first.$3['amount'], 40); expect(c.first.$3['action'], 'compensate');

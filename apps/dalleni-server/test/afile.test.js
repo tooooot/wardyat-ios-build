@@ -27,6 +27,7 @@ test('الشكوى عند المحل: عليه الدور بخيارات، وا�
   const m = (await call('m', '/api/me/af')).j; assert.equal(m.mine.length, 0); assert.equal(m.others.length, 1); assert.equal(m.others[0].turn, 'المحل');
   const f = (await call('s', '/api/me/af/r1')).j;
   assert.equal(f.status, 'open'); assert.equal(f.step, 1); assert.equal(f.turn.mine, true); assert.equal(f.now.options.length, 3);
+  assert.equal(f.now.options[0].key, 'replacement', 'مرتّبة بالأفضل أولاً'); assert.ok(f.now.options.find((x) => x.key === 'compensate').suggestAmount > 0); assert.ok(f.now.options.every((x) => 'rank' in x));
   const rep = f.now.options.find((x) => x.key === 'replacement'); assert.equal(rep.star, true, 'تقييم الفني منخفض: البديل أولاً'); assert.deepEqual(rep.workers.map((x) => x.id), ['w2']);
   assert.match(rep.endpoint, /\/api\/partner\/a{32}\/tickets\/.+\/resolve/);
   const mf = (await call('m', '/api/me/af/r1')).j; assert.ok(mf.now, 'المالك يملك التدخل دائماً'); assert.equal(mf.now.options.length, 2); assert.equal(mf.turn.mine, false);
