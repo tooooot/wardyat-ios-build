@@ -23,6 +23,23 @@ Map<String, dynamic> caseData({String role = 's', List money = const [], bool se
     };
 
 void main() {
+  testWidgets('الطلب محادثة: شارة «الدور على من» وعروض بأسماء أصحابها وأسعارها وزر المحلات', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/me/case/r1', {...caseData(role: 'm'), 'canOps': true, 'turn': {'who': 'العميل', 'text': 'اختر أحد العروض (2)', 'hot': true}, 'items': [
+      {'id': 'open', 'type': 'msg', 'from': 'customer', 'name': 'نورة (العميل)', 'text': 'سخان خربان', 'at': 1},
+      {'id': 'o1', 'type': 'offer', 'from': 'worker', 'workerId': 'w1', 'name': 'سعيد · فني', 'price': 50, 'shopName': 'محل البرودة', 'rating': 4.7, 'ratingCount': 3, 'jobs': 9, 'chosen': false, 'text': 'عرض 50 ريال', 'at': 2},
+      {'id': 'o2', 'type': 'offer', 'from': 'worker', 'workerId': 'w2', 'name': 'فهد · فني', 'price': 80, 'shopName': null, 'chosen': false, 'text': 'عرض 80 ريال', 'at': 3},
+    ]});
+    await t.pumpWidget(const MaterialApp(home: CaseScreen(requestId: 'r1')));
+    await settle(t, 4);
+    expect(find.text('الدور على العميل: اختر أحد العروض (2)'), findsOneWidget);
+    expect(find.text('سعيد · فني'), findsOneWidget); expect(find.text('عرض 50 ريال'), findsOneWidget);
+    expect(find.textContaining('محله: محل البرودة · ★ 4.7 (3)'), findsOneWidget);
+    expect(find.text('عرض 80 ريال'), findsOneWidget); expect(find.textContaining('بلا محل'), findsOneWidget);
+    expect(find.byKey(const Key('case_ops')), findsOneWidget);
+    await closeApp(t);
+  });
+
   testWidgets('الملف: الترويسة والتقرير والملاحظة، وإرسال ملاحظة داخلية، وتبويبا الزيارات والمال', (t) async {
     await setupApp(t, user: me());
     server.json('GET', '/api/me/case/r1', caseData(sendTech: true));

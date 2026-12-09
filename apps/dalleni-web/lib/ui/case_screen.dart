@@ -8,6 +8,7 @@ import '../api.dart';
 import '../main.dart' show navy;
 import '../realtime.dart';
 import 'ext.dart';
+import 'ops_request.dart';
 import 'net/common.dart';
 import 'open_notice.dart';
 import 'tickets_admin.dart';
@@ -211,9 +212,46 @@ class _CaseState extends State<CaseScreen> {
     );
   }
 
+  /// «الدور على من الآن»: جملة واحدة أعلى المحادثة، حمراء إن تأخر الأمر
+  Widget _turn(Map<String, dynamic> d) {
+    final t = d['turn'];
+    if (t is! Map || '${t['text']}'.isEmpty) return const SizedBox.shrink();
+    final hot = t['hot'] == true;
+    final who = '${t['who']}';
+    return Container(
+      key: const Key('case_turn'), width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      color: hot ? const Color(0xFFFDE0DC) : const Color(0xFFE6ECFF),
+      child: Row(children: [
+        Icon(hot ? Icons.notifications_active : Icons.flag_outlined, size: 20, color: hot ? guideRed : navy),
+        const SizedBox(width: 8),
+        Expanded(child: Text(who.isEmpty ? '${t['text']}' : 'الدور على $who: ${t['text']}', style: TextStyle(fontWeight: FontWeight.w800, color: hot ? guideRed : navy))),
+      ]),
+    );
+  }
+
+  /// عرض فني: اسمه ومحله وتقييمه وسعره، ومن اختاره العميل مؤشَّر
+  Widget _offer(Map<String, dynamic> m) {
+    final rating = m['rating'] == null ? '' : ' · ★ ${m['rating']}${(m['ratingCount'] ?? 0) > 0 ? ' (${m['ratingCount']})' : ''}';
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: Container(
+        key: Key('offer_${m['workerId']}'), margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.all(10),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .82),
+        decoration: BoxDecoration(color: m['chosen'] == true ? const Color(0xFFD4F0E0) : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: m['chosen'] == true ? const Color(0xFF12805C) : const Color(0xFFD5DAEA))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${m['name']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: navy)),
+          Text('عرض ${m['price']} ريال', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          Text('${m['shopName'] != null ? 'محله: ${m['shopName']}' : 'بلا محل'}$rating${(m['jobs'] ?? 0) > 0 ? ' · ${m['jobs']} مهمة' : ''}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF454E66))),
+          if (m['chosen'] == true) const Text('✔ اختاره العميل', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF12805C))),
+        ]),
+      ),
+    );
+  }
+
   Widget _item(Map<String, dynamic> m) {
     final type = '${m['type']}';
     final text = '${m['text'] ?? ''}';
+    if (type == 'offer') return _offer(m);
     if (type == 'sys' || type == 'money') {
       final color = type == 'money' ? taskFill : m['ok'] == true ? const Color(0xFFD4F0E0) : m['flag'] == true ? const Color(0xFFFDE0DC) : const Color(0xFFE3E7F2);
       return Center(
@@ -334,11 +372,12 @@ class _CaseState extends State<CaseScreen> {
     if (d == null) return Scaffold(appBar: AppBar(title: const Text('ملف المشكلة')), body: Center(child: err == null ? const CircularProgressIndicator() : Text(err!)));
     final items = maps(d['items']);
     return Scaffold(
-      appBar: AppBar(title: Text('${d['title']}')),
+      appBar: AppBar(title: Text('${d['title']}'), actions: [if (d['canOps'] == true) IconButton(key: const Key('case_ops'), tooltip: 'المحلات وواتساب', icon: const Icon(Icons.storefront_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: widget.requestId))))]),
       body: Container(
         color: const Color(0xFFEFEAE2),
         child: Column(children: [
           _header(d),
+          _turn(d),
           Expanded(
             child: switch (tab) {
               1 => _visits(d),

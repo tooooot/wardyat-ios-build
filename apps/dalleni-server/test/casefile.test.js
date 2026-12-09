@@ -108,3 +108,17 @@ test('الترتيب: المدير مال ثم شكوى ثم مشرف متوقف
   assert.equal(list.items[0].reason, 'يبغى شرح'); assert.ok(list.items[0].next - t > 2.9 * 864e5); assert.equal(list.items[0].log.length, 1);
   assert.ok(!keys().includes('sup_stalled'));   // له موعد متابعة: لا يلحّ قبله
 });
+
+test('الطلب محادثة بأسماء الجميع: العروض باسم صاحبها وسعره، ومن عليه الدور، والإدارة ترى ما فعله النظام', async () => {
+  const d = store.data(); const t0 = Date.now();
+  d.requests.ro = { id: 'ro', customerId: 'cust', craft: 'plumbing', lat: 21.5, lng: 39.2, desc: 'سخان خربان', photos: [], services: [], status: 'open', createdAt: t0 - 40 * 60000, round: 1,
+    offers: [{ workerId: 'w1', price: '50', at: t0 - 20 * 60000 }], referrals: [],
+    events: [{ at: t0 - 40 * 60000, type: 'created', text: 'استُلم الطلب' }, { at: t0 - 40 * 60000 + 3000, type: 'discover', text: 'اكتُشف 42 محلاً قريباً' }, { at: t0 - 20 * 60000, type: 'offer', text: 'وصل عرض جديد' }] };
+  const owner = (await call('m', 'GET', '/api/me/case/ro')).j;
+  const of = owner.items.find((x) => x.type === 'offer');
+  assert.ok(of, JSON.stringify(owner.items.map((x) => x.type))); assert.equal(of.price, 50); assert.match(of.name, /سعيد/); assert.equal(of.shopName, 'محل البرودة');
+  assert.ok(owner.items.some((x) => /اكتُشف 42/.test(x.text)), 'الإدارة ترى الاكتشاف');
+  assert.equal(owner.turn.who, 'العميل'); assert.equal(owner.turn.hot, true); assert.equal(owner.canOps, true);
+  const cust = (await call('c', 'GET', '/api/me/case/ro')).j;
+  assert.ok(cust.items.some((x) => x.type === 'offer'), 'العميل يرى العروض'); assert.ok(!cust.items.some((x) => /اكتُشف 42/.test(x.text)), 'العميل لا يرى ما فعله النظام'); assert.equal(cust.canOps, false);
+});

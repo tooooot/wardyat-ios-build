@@ -970,7 +970,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: Key('req_open_${r['id']}'),
-              onTap: _fullAccess ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${r['id']}'))) : null,
+              onTap: () => openCase(context, '${r['id']}'),   // الطلب محادثة واحدة بأسماء الجميع وعروضهم؛ غرفة المحلات من زرّها داخله
               child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

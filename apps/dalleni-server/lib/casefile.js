@@ -78,6 +78,15 @@ function items(c) {
   const out = []; const push = (x) => out.push({ see: ALL, ...x });
   const root = c.root;
   push({ id: 'open', type: 'msg', from: 'customer', text: root.desc || '', at: root.createdAt, photos: (root.photos || []).length, video: !!root.video, requestId: root.id });
+  // قبل التعيين: كل عرض باسم صاحبه وسعره وتقييمه، وما فعله النظام والمحلات (للإدارة والمشرف والمحل)
+  for (const r of c.chain) {
+    const offers = Array.isArray(r.offers) ? r.offers : Object.values(r.offers || {});
+    for (const o of offers) {
+      const w = d().workers[o.workerId]; if (!w) continue; const p = partnerOf(w);
+      push({ id: `of${r.id}${w.id}`, type: 'offer', from: 'worker', workerId: w.id, price: Number(o.price) || 0, shopName: p ? p.name : null, rating: w.rating || null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, chosen: r.assignedWorkerId === w.id, text: `عرض ${Number(o.price) || 0} ريال`, at: o.at || r.createdAt });
+    }
+    for (const e of r.events || []) if (['discover', 'referral', 'direct'].includes(e.type)) push({ id: `pe${r.id}${e.t || e.at}${e.type}`, type: 'sys', text: e.text, at: e.t || e.at || r.createdAt, see: 'sam' });
+  }
   c.chain.forEach((r, i) => {
     const w = workerOf(r); const p = partnerOf(w);
     if (w) push({ id: 'v' + r.id, type: 'sys', text: `الزيارة ${i + 1} · ${w.name}${p ? ' · ' + p.name : ''}`, at: r.assignedAt || r.createdAt });
@@ -128,6 +137,25 @@ function visits(c) {
 
 const stageName = (t) => (t && t.status === 'open_supervisor' ? 'المحل' : t && t.status === 'open_area' ? 'مشرف الحي' : t && t.status === 'open_admin' ? 'الإدارة' : null);
 
+/** الدور على من الآن (شارة أعلى الطلب): جملة واحدة بلا غموض */
+function turnOf(c) {
+  const r = c.current || c.root; const t = c.ticket; const mins = Math.round((now() - c.root.createdAt) / 60000);
+  const offers = (Array.isArray(r.offers) ? r.offers : Object.values(r.offers || {})).length;
+  if (t && ['open_supervisor', 'open_area', 'open_admin'].includes(t.status)) return { who: t.status === 'open_admin' ? 'المالك' : t.status === 'open_area' ? 'المشرف' : 'المحل', text: 'شكوى مفتوحة تنتظر قرار صاحب الدور', hot: true };
+  switch (r.status) {
+    case 'searching': case 'waiting': return { who: mins > 15 ? 'المحل والمشرف' : 'النظام', text: mins > 15 ? `مرّ ${mins} دقيقة ولا فني: تدخّلوا` : 'نبحث عن فني قريب', hot: mins > 15 };
+    case 'open': return offers ? { who: 'العميل', text: `اختر أحد العروض (${offers})`, hot: mins > 15 } : { who: mins > 15 ? 'المحل والمشرف' : 'الفنيون', text: mins > 15 ? `مرّ ${mins} دقيقة بلا عرض: تدخّلوا` : 'بانتظار عرض من فني', hot: mins > 15 };
+    case 'assigned': case 'enroute': return { who: 'الفني', text: 'في طريقه إلى العميل' };
+    case 'arrived': case 'inspecting': return { who: 'الفني', text: 'يعاين العطل ويرسل الفاتورة' };
+    case 'quoted': return { who: 'العميل', text: 'يوافق على الفاتورة' };
+    case 'working': return { who: 'الفني', text: 'يعمل الآن' };
+    case 'awaiting_payment': return { who: 'العميل', text: 'يدفع للفني' };
+    case 'cancelled': return { who: '', text: 'أُلغي الطلب' };
+    case 'done': return { who: '', text: 'انتهى الطلب' };
+    default: return { who: '', text: '' };
+  }
+}
+
 function view(c) {
   const vs = visits(c); const t = c.ticket; const root = c.root;
   const cust = d().users[root.customerId] || {};
@@ -138,6 +166,8 @@ function view(c) {
   if (['a', 'm'].includes(c.role) && shopPhone) calls.push({ label: 'اتصل بالمحل', phone: shopPhone });
   const currentTech = c.role === 't' && c.current.assignedWorkerId === c.workerId;
   return {
+    turn: turnOf(c),
+    canOps: ['a', 'm'].includes(c.role) && ['searching', 'waiting', 'open'].includes((c.current || c.root).status),
     id: root.id, role: c.role, craft: engine.craftName(root.craft), title: `ملف #${root.id.slice(-4)} · ${engine.craftName(root.craft)}`,
     header: { visits: vs.length, techs: new Set(vs.map((v) => v.workerId)).size, days: Math.max(1, Math.ceil((now() - root.createdAt) / DAY)), complaint: t ? (t.status === 'open_supervisor' ? 'شكوى مفتوحة' : ['open_area', 'open_admin'].includes(t.status) ? 'شكوى مصعّدة' : 'شكوى مغلقة') : null, with: c.role === 'c' ? null : stageName(t) },
     items: items(c), visits: vs, money: moneyRows(c).filter((m) => sees(c, m)).map(({ see, onlyWorker, ...m }) => m), moneyKinds: moneyKinds(c),
