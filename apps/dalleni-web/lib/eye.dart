@@ -30,8 +30,10 @@ class Eye with WidgetsBindingObserver {
     _flush = Timer.periodic(const Duration(seconds: 10), (_) => send());
   }
 
+  bool get active => _on;
+
   void log(String k, [String n = '']) {
-    if (!enabled) return;
+    if (!enabled || !_on) return;
     _buf.add({'t': DateTime.now().millisecondsSinceEpoch, 'k': k, 'n': n, if (screen.isNotEmpty) 's': screen});
     if (_buf.length > 200) _buf.removeRange(0, _buf.length - 200);
     _armIdle();
@@ -99,7 +101,7 @@ class Eye with WidgetsBindingObserver {
 /// يسمّي الشاشة من عنوان شريطها بعد رسم أول إطار
 class EyeObserver extends NavigatorObserver {
   void _name(Route<dynamic>? r) {
-    if (r == null) return;
+    if (r == null || !Eye.I.active) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = r is ModalRoute ? (r as ModalRoute).subtreeContext : null;
       if (ctx == null) return;
