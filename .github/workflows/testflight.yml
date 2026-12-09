@@ -59,6 +59,12 @@ jobs:
           j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
           json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
           PY
+      - name: "Add App Clip target (dalleni)"
+        if: ${{ inputs.app == 'dalleni' }}
+        working-directory: apps/dalleni
+        run: |
+          sudo gem install xcodeproj --no-document
+          ruby ../../ci/dalleni_clip_prep.rb .
       - name: Install App Store Connect API key
         run: |
           mkdir -p ~/private_keys
