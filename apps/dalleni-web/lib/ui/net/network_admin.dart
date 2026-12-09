@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
-import '../../session.dart';
+import '../../main.dart' show session;
 import '../ext.dart';
 import 'add_people.dart';
 import 'areas.dart';
