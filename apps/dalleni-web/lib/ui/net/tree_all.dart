@@ -51,7 +51,7 @@ class _TreeAllState extends State<TreeAllScreen> {
       padding: EdgeInsetsDirectional.only(start: depth == 0 ? 0 : 14, top: 3),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Material(
-          color: isInvite ? const Color(0xFFFAFAFA) : Colors.white, borderRadius: BorderRadius.circular(12),
+          color: isInvite ? const Color(0xFFFAFAFA) : Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: color.withOpacity(.55), width: isInvite ? 1 : 1.6)),
           child: InkWell(
             key: Key('ta_$key'), borderRadius: BorderRadius.circular(12),
