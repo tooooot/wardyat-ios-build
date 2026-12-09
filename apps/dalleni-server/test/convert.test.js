@@ -138,3 +138,14 @@ test('الشجرة الكاملة: مشرف ← محل ← فني ودعوات �
   assert.ok(shop.children.some((c) => c.role === 'worker' && !c.invite)); assert.ok(shop.children.some((c) => c.invite && c.level === 'idle'));
   assert.equal(t.invites.total, 1); assert.equal(shop.inv.total, 1);
 });
+
+test('اليوم: حي له مشرف بلا فني موثّق قريب يظهر مهمة للمالك', () => {
+  const d = reset(); const actions = require('../lib/actions');
+  d.districts = { d1: { id: 'd1', name: 'المنتزهات', lat: 21.6, lng: 39.2 } }; d.requests = {}; d.workers = {}; d.tickets = {}; d.support = {};
+  d.staff.iiiiiiiiii99 = { name: 'سعد', role: 'area', phone: '966555000009', districts: ['d1'], at: 1 };
+  const sc = { inScope: () => true, userInScope: () => true };
+  const c = actions.compute({ role: 'owner', name: '' }, sc).cards.find((x) => x.key === 'need_tech');
+  assert.ok(c && c.tops.includes('المنتزهات'));
+  d.workers.w1 = { id: 'w1', name: 'ف', verified: true, lat: 21.61, lng: 39.2 };
+  assert.equal(actions.compute({ role: 'owner', name: '' }, sc).cards.find((x) => x.key === 'need_tech'), undefined);
+});

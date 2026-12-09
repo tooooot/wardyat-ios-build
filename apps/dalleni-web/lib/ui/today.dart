@@ -81,6 +81,32 @@ class _TodayViewState extends State<TodayView> {
     ];
   }
 
+  /// «مهامي الآن»: أهم ثلاث مهام في بطاقة واحدة بترتيب الأولوية، وضغطة تفتح كل واحدة. الباقي في القائمة تحتها
+  List<Widget> _mine(List<Map<String, dynamic>> cards) {
+    final top = cards.where((c) => c['key'] != 'waiting' && (c['sev'] == 'critical' || c['sev'] == 'warn')).take(3).toList();
+    if (top.isEmpty) return const [];
+    return [
+      Card(key: const Key('my_tasks'), color: const Color(0xFFFFF8E1), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('مهامي الآن', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        for (var i = 0; i < top.length; i++) InkWell(
+          key: Key('my_task_${top[i]['key']}'), onTap: () => widget.onGo('${top[i]['go']}'),
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [
+            CircleAvatar(radius: 13, backgroundColor: const Color(0xFFFFB300), child: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white))),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${top[i]['title']}${(top[i]['count'] ?? 0) > 0 ? ' · ${top[i]['count']}' : ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              if (((top[i]['tops'] ?? []) as List).isNotEmpty) Text(((top[i]['tops'] as List)).take(3).join(' · '), style: const TextStyle(fontSize: 13, color: Color(0xFF666666))),
+            ])),
+            const Icon(Icons.chevron_left),
+          ])),
+        ),
+        Text(cards.length > top.length ? 'وبعدها ${cards.length - top.length} بنود أقل أهمية في القائمة تحتها' : 'لا شيء غيرها', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A8A))),
+      ]))),
+      const SizedBox(height: 8),
+    ];
+  }
+
   List<Widget> _statRows() => [if (_stats.isNotEmpty) StatTiles(_stats)];
 
   @override
@@ -107,6 +133,7 @@ class _TodayViewState extends State<TodayView> {
         Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text(total > 0 ? 'ينتظرك ${actionsAr(total)}' : 'لا شيء متأخر', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
         // إن فُتح قسم من إشعار ظهر أولاً
         if (todayPeople.value != null) ..._people(),
+        ..._mine(cards),
         ...actionCards(cards, widget.onGo),
         if (todayPeople.value == null) ..._people(),
         ..._statRows(),

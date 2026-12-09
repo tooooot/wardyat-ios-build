@@ -134,10 +134,16 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const owed = Object.values(tickets.all()).filter((t) => t.compensation && t.compensation.status === 'owed');
     card('comp', 'volunteer_activism', 'تعويضات تنتظر الصرف', owed.length, 'finance', 'warn', owed.map((t) => `${t.compensation.amount} ريال`));
   }
+  if (owner) {   // حي له مشرف ولا فني موثّق قريب منه: الطلب هناك لن يجد أحداً
+    const geo = require('./geo'); const ds = require('./districts').list();
+    const ws = Object.values(d.workers || {}).filter((w) => !w.test && w.verified && w.lat != null);
+    const bare = new Set(); for (const st of Object.values(d.staff || {})) if (st.role === 'area' && !st.test && !st.suspended) for (const id of st.districts || []) { const dd = ds.find((z) => z.id === id); if (dd && !ws.some((w) => geo.km(dd, w) <= 10)) bare.add(dd.name); }
+    card('need_tech', 'engineering', 'أحياء بلا فني موثّق قريب', bare.size, 'expansion', 'warn', [...bare]);
+  }
   if (!full) for (let i = cards.length - 1; i >= 0; i--) if (['follow', 'areas'].includes(cards[i].go)) cards.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
   // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة، و«محل جديد» بعد كل ما هو عاجل أو منتظر
-  const FIRST = owner ? ['waiting', 'newworker', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['sup_wait', 'journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
+  const FIRST = owner ? ['waiting', 'need_tech', 'newworker', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['sup_wait', 'journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
   const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length + rank.warn + 1.5 : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   const stats = [];
