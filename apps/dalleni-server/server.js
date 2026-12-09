@@ -388,6 +388,11 @@ async function api(req, res, url) {
     const h0 = (diagHits[ip0] = (diagHits[ip0] || []).filter((t) => now() - t < 600e3)); if (h0.length >= 120) return send(res, 200, { ok: true }); h0.push(now());
     devdiag.ingest(body, authUser(req), req.headers['user-agent']); return send(res, 200, { ok: true });
   }
+  if (p === '/api/eye' && m === 'POST') {   // العين: أحداث الشاشات والضغطات
+    const ip1 = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const h1 = (eyeHits[ip1] = (eyeHits[ip1] || []).filter((t) => now() - t < 60e3)); if (h1.length >= 30) return send(res, 200, { ok: true }); h1.push(now());
+    return send(res, 200, { ok: true, n: eye.ingest(body, authUser(req)) });
+  }
   if (p === '/api/client-error' && m === 'POST') {
     // سجل أعطال التطبيق من أجهزة المستخدمين (لتشخيص ما لا نراه: اختفاء أزرار، فقدان سياق الرسم...). محدود لكل جهاز، ويُحفظ آخر 80 فقط
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -1217,10 +1222,12 @@ function chargeCommission(r, w) {
 }
 function ping(userId, msg) { const u = userId && db().users[userId]; if (u) push.send(u, msg).catch((e) => logErr(e)); }
 const problems = require('./lib/problems');
+const eye = require('./lib/eye'); const eyeHits = {};
 problems.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), (msg) => {
   for (const u of staffUsers()) { const w = identityFor(String(u.email).toLowerCase()); if (w && w.role === 'owner') ping(u.id, { ...msg, data: { type: 'alerts' }, tag: 'problem', urgent: true }); }
 });
 devdiag.onEvent(problems.event);
+eye.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), (u, r) => problems.crash('ضغطات متكررة بلا استجابة', `${(u && u.name) || 'زائر'}: زر «${r.n}» في شاشة «${r.s || '؟'}» ضُغط ٣ مرات في ١٠ ثوانٍ`, 'العين'));
 try { require('./lib/outbox').clearHeld(); } catch (e) { console.error('clearHeld', e.message); }
 try { network.settle(); } catch (e) { console.error('settle', e.message); }
 setInterval(() => { try { if (problems.stalled(Object.values(db().invites || {}))) store.save(); } catch (e) { logErr(e); } }, 60e3).unref();

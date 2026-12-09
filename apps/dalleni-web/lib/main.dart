@@ -2,6 +2,8 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'session.dart';
+import 'eye.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'api.dart';
 import 'screen_log.dart';
 import 'ui/open_notice.dart';
@@ -49,6 +51,7 @@ void main() {
   }
   listenPushTaps();
   runApp(const DalleniApp());
+  if (!kDebugMode) Eye.I.start();   // العين: لا تعمل في الاختبارات
   ScreenLog.start();
 }
 
@@ -104,7 +107,7 @@ class _DalleniAppState extends State<DalleniApp> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(valueListenable: I18n.lang, builder: (_, lang, _) => MaterialApp(
         navigatorKey: navKey,
-        navigatorObservers: [_obs],
+        navigatorObservers: [_obs, EyeObserver()],
         scaffoldMessengerKey: msgKey,
         title: 'معلم',
         debugShowCheckedModeBanner: false,

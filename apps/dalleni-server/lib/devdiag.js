@@ -76,4 +76,5 @@ const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[
 async function load(){const r=await fetch(B+'/list?q='+encodeURIComponent(q.value));const j=await r.json();o.innerHTML=j.map(d=>'<div class=d onclick="this.classList.toggle(\\'open\\')"><div class=h><b>'+esc(d.model||d.ua||d.did)+' · '+esc(d.platform||'')+' '+esc(d.os||'')+'</b><span>'+ago(d.last)+(d.fails?' <span class=bad>⚠ '+d.fails+'</span>':'')+'</span></div><div class=b>'+esc(d.user?d.user.name+' ('+d.user.role+') '+d.user.mail:'بلا حساب')+' · نسخة '+esc(d.ver||'?')+' ('+esc(d.build||'?')+') · '+esc(d.net||'')+' · '+d.n+' حدث</div><div class=ev>'+d.ev.slice().reverse().map(e=>'<div class="e '+e.s+(/fail|err|reject|denied/i.test(e.k)?' f':'')+'">'+new Date(e.t).toISOString().slice(5,19).replace('T',' ')+' ['+e.s+'] '+esc(e.k)+' '+esc(e.m)+'</div>').join('')+'</div></div>').join('')||'<p style=padding:14px>لا أجهزة بعد</p>'}
 load();setInterval(load,15000)</script></html>`;
 const onEvent = (f) => { listener = f; };
-module.exports = { onEvent, fromUa, init, ingest, rec, list, PAGE, save };
+const byUser = (id) => Object.values(dev).filter((d) => d.user && d.user.id === id).flatMap((d) => d.ev.map((e) => ({ ...e, did: d.did })));
+module.exports = { byUser, onEvent, fromUa, init, ingest, rec, list, PAGE, save };

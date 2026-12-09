@@ -341,6 +341,11 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
       errors: owner ? network.openErrors().slice(-50).reverse().map((e) => ({ id: e.id, at: e.at, kindName: network.KIND_AR[e.kind] || e.kind, name: e.name, message: e.message, count: e.count, inviteId: e.inviteId, canRenew: !!(e.inviteId && network.invites()[e.inviteId] && !network.invites()[e.inviteId].doneAt) })) : [] });
     return true;
   }
+  if ((x = p.match(/^\/eye\/([A-Za-z0-9_-]+)$/)) && m === 'GET') {   // خط المستخدم الزمني: للمالك وحده
+    if (!owner) { fail(res, 403, 'للمالك فقط'); return true; }
+    const u = (d().users || {})[x[1]]; if (!u) { fail(res, 404, 'غير موجود'); return true; }
+    send(res, 200, { user: { id: u.id, name: u.name || '', role: u.role }, ...require('./eye').timeline(u.id, require('./devdiag').byUser(u.id)) }); return true;
+  }
   if (p === '/people/tree/all' && m === 'GET') { if (!owner) { fail(res, 403, 'للمالك فقط'); return true; } send(res, 200, require('./tree').full()); return true; }
   if ((x = p.match(/^\/people\/tree\/(supervisor|shop|worker|est)\/([^/]+)$/)) && m === 'GET') {   // شجرة الشخص: للمالك وحده
     if (!owner) { fail(res, 403, 'للمالك فقط'); return true; }

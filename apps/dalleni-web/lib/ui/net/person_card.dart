@@ -10,6 +10,7 @@ import 'common.dart';
 import 'link_shop.dart';
 import 'control_screen.dart';
 import 'tree_screen.dart';
+import 'eye_timeline.dart';
 
 const _stateAr = {'signup': 'سجّل بنفسه · ينتظر اعتمادك', 'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'panel': 'لوحته جاهزة · لم يدخلها صاحبها ولم يُرسل له شيء', 'tasked': 'مرتبط · وصلته المهام'};
 const _stageColor = {'sent': Color(0xFFE67700), 'opened': Color(0xFFB8860B), 'setup': Color(0xFF1565C0)};
@@ -593,6 +594,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
       if (pending && stage.isNotEmpty) ('ماذا حصل؟', OutlinedButton(key: Key('fw_why_${i['id']}'), onPressed: _why, child: const Text('ماذا حصل؟'))),
       if (owner && isSup && i['staffId'] != null) ('الصلاحيات', OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف'))),
       if (owner && linked) ('الشجرة', OutlinedButton.icon(key: Key('tree_${i['id']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TreeScreen(role: widget.role, id: '${i['staffId'] ?? i['id']}', name: '${i['name']}'))), icon: const Icon(Icons.account_tree_outlined, size: 18), label: const Text('الشجرة'))),
+      if (owner && i['userId'] != null) ('الخط الزمني', OutlinedButton.icon(key: Key('eye_${i['id']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EyeTimelineScreen(userId: '${i['userId']}', name: '${i['name'] ?? ''}'))), icon: const Icon(Icons.timeline, size: 18), label: const Text('الخط الزمني'))),
       if (owner && linked) ('بدّل دوره', OutlinedButton.icon(key: Key('cv_${i['id']}'), onPressed: busy ? null : _convert, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('بدّل دوره'))),
       if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] == true) ('إيقاف', OutlinedButton(key: Key('suspend_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: _suspend, child: const Text('إيقاف'))),
       if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] != true && i['state'] == 'signup' && i['noShop'] != true) ('اربطه بمحل آخر', OutlinedButton(key: Key('relink_${i['id']}'), onPressed: _linkShop, child: const Text('اربطه بمحل آخر'))),
