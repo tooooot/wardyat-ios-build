@@ -416,9 +416,12 @@ def p1(t):
         btns = sorted((x for x in t.nodes() if x['t'] == 'تحكّم' and x['y'] > n['y']), key=lambda x: x['y'])
     check(btns, 'لا زر تحكّم')
     t.click(btns[0]['x'], btns[0]['y'])
-    t.see('استلمت')
+    n = t.see('استلمت')
+    for _ in range(3):   # البطاقة صارت أطول (زر «الخط الزمني»): الزر قد يقع خلف الشريط السفلي فنمرّر حتى يظهر
+        if n['y'] < 700: break
+        t.pg.mouse.move(195, 500); t.pg.mouse.wheel(0, 300); t.wait(900); n = t.see('استلمت')
     t.shot('قبل: عليه ٥ ريال')
-    t.tap('استلمت')
+    t.click(n['x'], n['y'])
     t.tap('نعم استلمت')
     check(not api('GET', '/api/admin/control/worker/w1', admin=True)[1].get('dues'), 'المستحق باقٍ')
     t.shot('بعد التسجيل')
