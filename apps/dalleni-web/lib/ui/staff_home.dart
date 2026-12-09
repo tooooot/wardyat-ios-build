@@ -16,6 +16,7 @@ import '../main.dart';
 import '../realtime.dart';
 import '../native.dart';
 import 'ext.dart';
+import 'case_screen.dart' show openCase;
 import 'ops_request.dart';
 import 'metrics.dart';
 import 'control_admin.dart';
