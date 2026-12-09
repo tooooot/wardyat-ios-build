@@ -71,11 +71,20 @@ function full() {
   const sups = Object.entries(staff).filter(([, st]) => st.role === 'area' && !st.test).map(supNode);
   const supervised = new Set(Object.values(shops).filter((x) => x.supervisorId).map((x) => x.id));
   const loose = Object.values(d().partners || {}).filter((p) => !p.test && !supervised.has(p.shopId)).map(shopNode);
-  const free = Object.values(d().workers || {}).filter((w) => !w.test && (w.claimed || w.userId) && (!w.partnerId || w.partnerRemoved)).map(workerNode);
+  const ests = Object.values(d().establishments || {}).filter((e) => !e.test);
+  const estIds = new Set(ests.map((e) => e.id));
+  const estNode = (e) => {
+    const ws = Object.values(d().workers || {}).filter((w) => w.estId === e.id && !w.test && (w.claimed || w.userId));
+    const n = { role: 'est', id: e.id, name: e.name, phone: e.phone, sub: `${e.confirmedAt ? 'معتمدة' : 'تنتظر اعتمادك'} · ${ws.length} فنيين`, children: ws.map(workerNode) };
+    return mk(n, actLevel(seenOf(e.userId), !!e.suspendedAt), seenOf(e.userId));
+  };
+  const estNodes = ests.map(estNode);
+  const free = Object.values(d().workers || {}).filter((w) => !w.test && (w.claimed || w.userId) && (!w.partnerId || w.partnerRemoved) && !(w.estId && estIds.has(w.estId))).map(workerNode);
   const ownerInv = myInv('owner', 'owner').filter((i) => !i.doneAt);
   const root = { role: 'owner', id: 'owner', name: 'معلم', sub: `${sups.length} مشرفين · ${loose.length + sups.reduce((a, x) => a + x.children.filter((c) => !c.invite).length, 0)} محلات`, children: [
     ...sups,
     ...(loose.length ? [{ role: 'group', id: 'loose', name: 'محلات بلا مشرف', sub: `${loose.length}`, children: loose, level: null }] : []),
+    ...(estNodes.length ? [{ role: 'group', id: 'ests', name: 'مؤسسات', sub: `${estNodes.length}`, children: estNodes, level: null }] : []),
     ...(free.length ? [{ role: 'group', id: 'free', name: 'فنيون بلا محل', sub: `${free.length}`, children: free, level: null }] : []),
     ...(ownerInv.length ? [{ role: 'group', id: 'ownerinv', name: 'دعوات المالك المعلّقة', sub: `${ownerInv.length}`, children: ownerInv.map((i) => mk({ role: i.type, id: i.id, name: i.name, phone: i.phone, invite: true, sub: `دعوة · ${LEVELS[invLevel(i)]}`, children: [] }, invLevel(i), null)), level: null }] : []),
   ] };

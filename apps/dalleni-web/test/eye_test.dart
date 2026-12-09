@@ -11,6 +11,10 @@ void main() {
     expect(Eye.normKey('ta_supervisor:e9121d433f'), 'ta_supervisor');
     expect(Eye.screenOf('شجرة سعد الحمدي'), 'شجرة');
     expect(Eye.screenOf(null), '');
+    expect(friendly('tab_requests'), 'تبويب الطلبات');
+    expect(friendly('accept'), 'قبول');
+    final m = mergeRuns([{'k': 'tap', 'n': 'a'}, {'k': 'tap', 'n': 'a'}, {'k': 'tap', 'n': 'a'}, {'k': 'screen', 'n': 'x'}]);
+    expect(m.length, 2); expect(m.first['count'], 3);
   });
 
   testWidgets('الخط الزمني: ملخص وأحداث بألوانها وضغطة ميتة', (t) async {

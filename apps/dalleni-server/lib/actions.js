@@ -102,6 +102,8 @@ function compute(admin, { inScope, userInScope }, full = true) {
     // كل مسجّل خارج الشجرة له مهمة عند دوره: الفني بلا محل (وثّقناه أو أزاله محله) يظهر هنا حتى لا يضيع (قرار المالك 2026-12-09)
     const counted = new Set(noShop);
     const orphans = Object.values(d.workers).filter((w) => !w.test && !w.internal && !w.suspendedAt && (w.claimed || w.userId) && (!w.partnerId || w.partnerRemoved) && !counted.has(w) && !w.estId);
+    const estWait = Object.values(d.establishments || {}).filter((e) => !e.test && !e.confirmedAt && !e.suspendedAt);
+    card('est_wait', 'apartment', 'مؤسسات تنتظر اعتمادك', estWait.length, 'workers', 'warn', estWait.map((e) => e.name));
     card('orphans', 'person_off', 'فنيون بلا محل: ألحقهم بمحل أو ابحث لهم عن محل', orphans.length, 'workers', 'warn', orphans.map((w) => w.name));
     const veh = al.filter((a) => a.kind === 'vehicle');
     card('vehicles', 'directions_car', 'سيارات تنتظر الاعتماد', veh.length, 'vehicles', 'info', veh.map((a) => a.title));
@@ -147,7 +149,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
   if (!full) for (let i = cards.length - 1; i >= 0; i--) if (['follow', 'areas'].includes(cards[i].go)) cards.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
   // الترتيب المعتمد: المدير: المال ثم الشكوى ثم المشرف المتوقف ثم الحي بلا مشرف. المشرف: شكوى ثم إيصال ثم دعوة، و«محل جديد» بعد كل ما هو عاجل أو منتظر
-  const FIRST = owner ? ['waiting', 'need_tech', 'newworker', 'orphans', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['sup_wait', 'journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
+  const FIRST = owner ? ['waiting', 'need_tech', 'newworker', 'orphans', 'est_wait', 'shops', 'payments', 'comp', 'collect', 'tickets', 'sup_stalled', 'nosup'] : role === 'area' ? ['sup_wait', 'journey', 'waiting', 'tickets', 'collect', 'support', 'inv_stalled'] : [];
   const pos = (c) => { const i = FIRST.indexOf(c.key); return i >= 0 ? i : c.key === 'newshop' ? (role === 'area' ? FIRST.length + rank.warn + 1.5 : 1000) : FIRST.length + rank[c.sev] + (role === 'area' ? 1 : 0); };
   cards.sort((a, b) => pos(a) - pos(b) || rank[a.sev] - rank[b.sev] || b.count - a.count);
   const stats = [];

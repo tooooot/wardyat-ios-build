@@ -17,3 +17,16 @@ test('فني موثّق بلا محل، وفني أزاله محله: بطاقة
   const c = actions.compute({ role: 'owner' }, scope).cards.find((x) => x.key === 'orphans');
   assert.ok(c, 'لا بطاقة'); assert.equal(c.count, 2); assert.ok(!c.tops.includes('نبيل'));
 });
+
+test('مؤسسة تنتظر اعتماد المالك: بطاقة عنده، وتظهر في الشجرة مع فنيّيها ولا يُحسب فنيّها «بلا محل»', () => {
+  const d = store.data();
+  d.establishments = { e1: { id: 'e1', name: 'مؤسسة النخبة', phone: '966500000002' } };
+  d.workers.w4 = { id: 'w4', name: 'هاني', claimed: true, verified: true, userId: 'u4', estId: 'e1' };
+  const cards = actions.compute({ role: 'owner' }, scope).cards;
+  assert.equal(cards.find((x) => x.key === 'est_wait').count, 1);
+  assert.ok(!cards.find((x) => x.key === 'orphans').tops.includes('هاني'));
+  const t = require('../lib/tree').full();
+  const g = t.children.find((x) => x.id === 'ests'); assert.ok(g, 'لا مجموعة مؤسسات');
+  assert.equal(g.children[0].children[0].name, 'هاني');
+  const free = t.children.find((x) => x.id === 'free'); assert.ok(!free || !free.children.some((x) => x.name === 'هاني'));
+});

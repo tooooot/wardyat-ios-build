@@ -13,8 +13,34 @@ const _kind = {
 
 String clock(num t) {
   final d = DateTime.fromMillisecondsSinceEpoch(t.toInt());
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${d.day}/${d.month} ${two(d.hour)}:${two(d.minute)}:${two(d.second)}';
+  final n = DateTime.now();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final hm = '${two(d.hour)}:${two(d.minute)}:${two(d.second)}';
+  return d.year == n.year && d.month == n.month && d.day == n.day ? hm : '$hm · ${d.day}/${d.month}';
+}
+
+const _words = {
+  'accept': 'قبول', 'tab': 'تبويب', 'requests': 'الطلبات', 'request': 'طلب', 'people': 'الأشخاص', 'today': 'اليوم', 'more': 'المزيد', 'save': 'حفظ',
+  'send': 'إرسال', 'open': 'فتح', 'account': 'حسابي', 'tree': 'الشجرة', 'shop': 'محل', 'worker': 'فني', 'invite': 'دعوة', 'call': 'اتصال',
+  'control': 'تحكّم', 'back': 'رجوع', 'cancel': 'إلغاء', 'confirm': 'تأكيد', 'next': 'التالي', 'login': 'دخول', 'chat': 'محادثة', 'pay': 'دفع',
+  'edit': 'تعديل', 'add': 'إضافة', 'share': 'مشاركة', 'help': 'مساعدة', 'task': 'مهمة', 'tasks': 'المهام', 'my': 'مهامي', 'eye': 'الخط الزمني',
+  'supervisor': 'مشرف', 'est': 'مؤسسة', 'tp': 'بطاقة', 'ta': 'عقدة الشجرة', 'lv': 'مستوى', 'done': 'تم', 'start': 'ابدأ', 'skip': 'تخطَّ', 'menu': 'القائمة',
+};
+
+/// يترجم مفتاح الزر إلى كلمات عربية يفهمها المالك؛ ما لا يعرفه يتركه كما هو
+String friendly(String key) => key.split('_').where((x) => x.isNotEmpty).map((x) => _words[x] ?? x).join(' ');
+
+/// يدمج الأحداث المتتالية المتطابقة: «ضغط قبول ×٣»
+List<Map<String, dynamic>> mergeRuns(List<Map<String, dynamic>> evs) {
+  final out = <Map<String, dynamic>>[];
+  for (final e in evs) {
+    if (out.isNotEmpty && out.last['k'] == e['k'] && out.last['n'] == e['n'] && (e['k'] == 'tap')) {
+      out.last['count'] = (out.last['count'] as int) + 1;
+    } else {
+      out.add({...e, 'count': 1});
+    }
+  }
+  return out;
 }
 
 class EyeTimelineScreen extends StatefulWidget {
@@ -36,7 +62,7 @@ class _EyeState extends State<EyeTimelineScreen> {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    final evs = d == null ? <Map<String, dynamic>>[] : maps(d['events']).reversed.toList();
+    final evs = d == null ? <Map<String, dynamic>>[] : mergeRuns(maps(d['events']).reversed.toList());
     final s = d == null ? const <String, dynamic>{} : Map<String, dynamic>.from(d['summary'] as Map);
     return Scaffold(
       appBar: AppBar(title: Text('خط ${widget.name} الزمني')),
@@ -58,11 +84,13 @@ class _EyeState extends State<EyeTimelineScreen> {
     final isErr = RegExp(r'fail|err|reject|denied').hasMatch(k);
     final color = isErr ? const Color(0xFFD32F2F) : info?.$3 ?? muted;
     final label = info?.$2 ?? (isErr ? 'عطل' : k);
-    final name = '${e['n'] ?? ''}';
+    final raw = '${e['n'] ?? ''}';
+    final name = k == 'tap' || k == 'rage' ? friendly(raw) : raw;
+    final cnt = (e['count'] as int?) ?? 1;
     return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [
       Icon(info?.$1 ?? (isErr ? Icons.error_outline : Icons.circle), size: 18, color: color),
       const SizedBox(width: 8),
-      Expanded(child: Text('$label${name.isNotEmpty ? ' · $name' : ''}', style: TextStyle(color: color, fontWeight: k == 'screen' || k == 'rage' || isErr ? FontWeight.w800 : FontWeight.w500, fontSize: 14))),
+      Expanded(child: Text('$label${name.isNotEmpty ? ' · $name' : ''}${cnt > 1 ? ' ×$cnt' : ''}', style: TextStyle(color: color, fontWeight: k == 'screen' || k == 'rage' || isErr ? FontWeight.w800 : FontWeight.w500, fontSize: 14))),
       Text(clock(e['t'] as num), textDirection: TextDirection.ltr, style: const TextStyle(color: muted, fontSize: 11)),
     ]));
   }
