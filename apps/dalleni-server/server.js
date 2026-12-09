@@ -421,6 +421,7 @@ async function api(req, res, url) {
     if (hits.length >= Number(process.env.SHOP_SIGNUP_LIMIT || 30)) return fail(res, 429, 'محاولات كثيرة، حاول بعد ساعة');
     hits.push(now());
     const owner = authUser(req);
+    if (require('./lib/convert').isSupervisor({ phone: body.phone, email: owner && owner.emailVerified ? owner.email : null })) return fail(res, 409, 'المشرف لا يسجّل محلاً لنفسه: دوره الإشراف فقط');
     if (require('./lib/persons').banned(normPhone(body.phone))) return fail(res, 403, require('./lib/persons').BANNED_MSG);
     const r0 = shopSignup.submit(body, normPhone, owner ? owner.id : null); if (r0.ok) require('./lib/directory').announce('سجّل محل وينتظر اعتمادك', String(body.name || '').slice(0, 60)); return r0.ok ? send(res, 200, { ok: true }) : fail(res, r0.code, r0.error);
   }

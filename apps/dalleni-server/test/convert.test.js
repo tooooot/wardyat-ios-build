@@ -149,3 +149,30 @@ test('اليوم: حي له مشرف بلا فني موثّق قريب يظهر 
   d.workers.w1 = { id: 'w1', name: 'ف', verified: true, lat: 21.61, lng: 39.2 };
   assert.equal(actions.compute({ role: 'owner', name: '' }, sc).cards.find((x) => x.key === 'need_tech'), undefined);
 });
+
+test('المشرف بلا محل: ربطه يُجمّد محله، ولا يُربط محلاً، والإقلاع يصلح القديم', () => {
+  const d = reset();
+  d.staff.jjjjjjjjjj10 = { name: 'غالية', role: 'area', phone: '966566000001', email: 'g@x.com', districts: [], at: 1 };
+  d.partners.p10 = { id: 'p10', name: 'كيك', phone: '966566000001', status: 'active', userId: 'u10' };
+  assert.equal(cv.isSupervisor({ phone: '0566000001'.replace(/^0/, '966') }), true);
+  assert.equal(cv.repairShops(), 1); assert.equal(d.partners.p10.status, 'suspended'); assert.equal(d.partners.p10.userId, undefined);
+  assert.equal(cv.repairShops(), 0);
+  // محل جديد برقم مشرف يُرفض في الربط
+  const inv = network.invites; d.users.u11 = { id: 'u11', role: 'customer', email: 'g@x.com', emailVerified: true };
+  const a = network.add('shop', [{ name: 'غالية', phone: '966566000001' }], { type: 'owner', id: 'owner', name: 'م' }, null, norm).added[0];
+  const b = network.bind(inv()[a.id].token, d.users.u11, { email: 'g@x.com', email_verified: true }, { identityFor: () => null, ua: 't' });
+  assert.match(b.error || '', /مشرف/);
+});
+
+test('المشرف بلا محل: ربطه يُجمّد محله، ولا يُربط محلاً، والإقلاع يصلح القديم', () => {
+  const d = reset();
+  d.staff.jjjjjjjjjj10 = { name: 'غالية', role: 'area', phone: '966566000001', email: 'g@x.com', districts: [], at: 1 };
+  d.partners.p10 = { id: 'p10', name: 'كيك', phone: '966566000001', status: 'active', userId: 'u10' };
+  assert.equal(cv.isSupervisor({ phone: '966566000001' }), true);
+  assert.equal(cv.repairShops(), 1); assert.equal(d.partners.p10.status, 'suspended'); assert.equal(d.partners.p10.userId, undefined);
+  assert.equal(cv.repairShops(), 0);
+  d.users.u11 = { id: 'u11', role: 'customer', email: 'g@x.com', emailVerified: true };
+  const a = network.add('shop', [{ name: 'غالية', phone: '966566000001' }], { type: 'owner', id: 'owner', name: 'م' }, null, norm).added[0];
+  const b = network.bind(network.invites()[a.id].token, d.users.u11, { email: 'g@x.com', email_verified: true }, { identityFor: () => null, ua: 't' });
+  assert.match(b.error || '', /مشرف/);
+});

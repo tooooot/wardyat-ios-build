@@ -88,7 +88,7 @@ function reconcile(inv) {
   return lost.length ? { kept: best.id } : null;
 }
 /** عند الإقلاع: يسوّي ما تراكم قبل القاعدة */
-function settle() { try { require('./convert').repair(); } catch (e) { console.error('repair', e.message); } const seen = new Set(); for (const i of Object.values(invites())) if (!seen.has(i.phone)) { seen.add(i.phone); reconcile(i); } }
+function settle() { try { require('./convert').repairShops(); } catch (e) { console.error('repairShops', e.message); } try { require('./convert').repair(); } catch (e) { console.error('repair', e.message); } const seen = new Set(); for (const i of Object.values(invites())) if (!seen.has(i.phone)) { seen.add(i.phone); reconcile(i); } }
 function view(inv) {
   const status = inv.boundAt ? (inv.doneAt ? 'linked' : 'setup') : inv.openedAt ? 'opened' : inv.sentAt ? 'sent' : 'new';
   const err = openErrors().find((x) => x.inviteId === inv.id);
@@ -324,8 +324,7 @@ function bind(token, user, claims, { identityFor, ua, did, ip, app }) {
     d().staff = d().staff || {};
     if (!d().staff[key]) d().staff[key] = { name: inv.name, role: 'area', email, at: now(), districts: inv.district ? [inv.district] : [], phone: inv.phone, invitedBy: inv.by.id };
     inv.staffId = key.slice(0, 10); inv.email = email; inv.doneAt = now();
-    const own = Object.values(d().partners || {}).find((x) => x.phone === inv.phone);
-    if (own && (!own.userId || own.userId === user.id)) { own.userId = user.id; inv.partnerId = own.id; }
+    try { require('./convert').noShopFor({ phone: inv.phone, email, userId: user.id }); } catch (e) { console.error('noShop', e.message); }
   }
   if (inv.type === 'est') {
     const e = ests()[inv.estId]; if (!e) return fail('conflict', 'المؤسسة غير موجودة');
@@ -333,6 +332,7 @@ function bind(token, user, claims, { identityFor, ua, did, ip, app }) {
     e.userId = user.id; e.confirmedAt = e.confirmedAt || now(); e.status = e.status === 'suspended' ? 'suspended' : 'active'; inv.doneAt = now();
   }
   if (inv.type === 'shop') {
+    if (require('./convert').isSupervisor({ phone: inv.phone, email: claims.email })) return fail('conflict', 'هذا الشخص مشرف منطقة، والمشرف لا يملك محلاً: اللوحتان لا تجتمعان');
     const p = Object.values(d().partners || {}).find((x) => x.phone === inv.phone);
     if (p) { if (p.userId && p.userId !== user.id) return fail('used', 'هذا المحل مربوط بحساب آخر'); p.userId = user.id; inv.partnerId = p.id; inv.doneAt = now(); }
   }

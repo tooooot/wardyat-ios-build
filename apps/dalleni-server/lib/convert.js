@@ -151,6 +151,37 @@ function run(from, id, to, opts, normPhone, who) {
   return { ok: true, name: x.name, from, to, ...r, invite, moved };
 }
 
+const dg = (v) => String(v || '').replace(/\D/g, '');
+/** هل صاحب هذا الجوال/البريد مشرف منطقة؟ */
+function isSupervisor({ phone, email }) {
+  const em = String(email || '').toLowerCase();
+  return Object.values(d().staff || {}).some((s) => s.role === 'area' && !s.test && ((phone && s.phone && dg(s.phone) === dg(phone)) || (em && String(s.email || '').toLowerCase() === em)));
+}
+/** المشرف بلا محل (قرار المالك 2026-12-09، يلغي «الخيار أ»): محله المسجّل يُجمَّد بلا حذف ويُفك عن حسابه ودعواته */
+function noShopFor({ phone, email, userId }) {
+  let n = 0;
+  for (const p of Object.values(d().partners || {})) {
+    if (p.test || p.status !== 'active') continue;
+    const mine = (phone && p.phone && dg(p.phone) === dg(phone)) || (userId && p.userId === userId);
+    if (!mine) continue;
+    partners.suspend(p, 'صار مشرفاً: المشرف لا يملك محلاً');
+    p.phoneWas = p.phone; delete p.userId;
+    for (const i of Object.values(network.invites())) if (i.type === 'shop' && i.partnerId === p.id) { i.expiresAt = 0; }
+    n++;
+  }
+  if (n) store.save(); return n;
+}
+/** عند الإقلاع: كل مشرف له محل نشط يُجمَّد محله */
+function repairShops() {
+  let n = 0;
+  for (const [h, s] of Object.entries(d().staff || {})) {
+    if (s.role !== 'area' || s.test) continue;
+    const accounts = Object.values(d().users || {}).filter((u) => u.emailVerified && s.email && String(u.email || '').toLowerCase() === String(s.email).toLowerCase()).map((u) => u.id);
+    n += noShopFor({ phone: s.phone, userId: null }) + accounts.reduce((a, id) => a + noShopFor({ phone: null, userId: id }), 0);
+  }
+  return n;
+}
+
 /** يصلح من بدّلهم المالك من مشرف إلى محل قبل أن يموت رابطهم القديم فعادوا مشرفين: يبقى دوره الجديد وحده */
 function repair() {
   let n = 0;
@@ -169,4 +200,4 @@ function repair() {
   if (n) store.save(); return n;
 }
 
-module.exports = { repair, plan, run, assign, find, OWNER };
+module.exports = { isSupervisor, noShopFor, repairShops, repair, plan, run, assign, find, OWNER };
