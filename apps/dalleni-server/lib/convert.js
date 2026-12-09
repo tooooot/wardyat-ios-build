@@ -159,7 +159,8 @@ function repair() {
     const h = Object.keys(d().staff || {}).find((k) => d().staff[k].role === 'area' && d().staff[k].name === a.name); if (!h) continue;
     const s = d().staff[h], sid = h.slice(0, 10);
     const p = Object.values(d().partners || {}).find((x) => x.status === 'active' && x.userId && s.phone && String(x.phone || '').replace(/\D/g, '') === String(s.phone).replace(/\D/g, '')) || Object.values(d().partners || {}).find((x) => x.status === 'active' && x.name === a.name && x.userId);
-    if (!p || Object.values(d().shops || {}).some((x) => x.supervisorId === sid)) continue;
+    if (!p || Object.values(d().shops || {}).some((x) => x.supervisorId === sid && String(x.phone || '').replace(/\D/g, '') !== String(s.phone || '').replace(/\D/g, ''))) continue;   // محلها هي لا يمنع
+    for (const x of Object.values(d().shops || {})) if (x.supervisorId === sid) delete x.supervisorId;
     d().formerStaff = d().formerStaff || {}; d().formerStaff[sid] = { name: s.name, email: s.email, phone: s.phone, role: 'area', at: now() };
     delete d().staff[h];
     for (const i of Object.values(network.invites())) if (i.type === 'supervisor' && (i.staffId === sid || i.phone === s.phone)) { i.expiresAt = 0; }
