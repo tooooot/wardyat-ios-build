@@ -100,6 +100,11 @@ function list(role, by, opts = {}) {
     if (r.noShop) info.push(['تنبيه', 'لا يوجد محل يقبله بعد، فلن يُوثَّق قبل ذلك']);
     r.info = info;
   }
+  // آخر تفاعل لكل شخص (دخول التطبيق، أو فتح الرابط/الربط): المالك يرى الأنشط أولاً ويبحث بالاسم
+  for (const r of items) {
+    const u = r.userId && (d().users || {})[r.userId]; const w = r.workerId && (d().workers || {})[r.workerId];
+    r.activeAt = Math.max((u && u.seenAt) || 0, (w && w.lastSeen) || 0, r.boundAt || 0, r.openedAt || 0) || null;
+  }
   const hiddenCount = items.filter((x) => x.hidden).length;
   items = items.filter((x) => !!x.hidden === !!opts.hidden);
   items.sort((a, b) => (ORDER[a.state] - ORDER[b.state]) || ((b.approvedAt || b.createdAt || 0) - (a.approvedAt || a.createdAt || 0)));
