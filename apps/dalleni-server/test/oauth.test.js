@@ -171,10 +171,10 @@ test('الدور يلحق بحساب التطبيق: ربط من الويب بح
   await cb('apple', { state: u.searchParams.get('state'), id_token: sign(claimsFor(u.searchParams.get('nonce'), { iss: 'https://appleid.apple.com', aud: 'Net.test.signin', sub: 'a-11', email: 'reem@relay.test', email_verified: true })) });
   const m = (await call('POST', '/api/link/match', { fp })).j;
   assert.ok(m.auto, JSON.stringify(m));
-  const token = (await call('POST', '/api/link/claim', { mid: m.auto })).j.token;
   const b = await begin('google');
   await cb('google', { state: b.state, id_token: sign(claimsFor(b.nonce, { sub: 'g-reem', email: 'reem@gmail.test', email_verified: true })) });
   const tk = (await call('GET', `/api/auth/poll?h=${b.h}`)).j.token;
+  const token = (await call('POST', '/api/link/claim', { mid: m.auto }, tk)).j.token;
   const r = await call('POST', '/api/link/bind', { path: `/l/${token}` }, tk);
   assert.equal(r.s, 200, JSON.stringify(r.j));
   const roles = Object.values(store.data().staff).filter((s) => s.name === 'ريم').map((s) => s.email);

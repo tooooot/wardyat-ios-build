@@ -147,7 +147,7 @@ function unused(userId) {
   const u = (d().users || {})[userId];
   return !u || (!(u.devices || []).length && !Object.values(d().sessions || {}).includes(userId));
 }
-const open4 = (inv) => !!inv && (!inv.boundAt || unused(inv.userId));
+const open4 = (inv) => !!inv && (!inv.boundAt || (!!inv.userId && unused(inv.userId)));
 function move(inv, user) {
   const old = inv.userId;
   if (inv.type === 'supervisor' && inv.email) { const k = sha('email:' + inv.email); if (((d().staff || {})[k] || {}).invitedBy === inv.by.id) delete d().staff[k]; }

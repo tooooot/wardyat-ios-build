@@ -1017,9 +1017,9 @@ async function api(req, res, url) {
   }
 
   // ----- الفني -----
-  if ((p === '/api/link/match' || p === '/api/link/claim') && m === 'POST') {   // الربط المؤجّل: مطابقة جهاز بدعوة زار صفحتها قبل دقائق، ثم تأكيد المستخدم لاسمه
+  if (p === '/api/link/claim' && m === 'POST') {   // الربط المؤجّل: مطابقة جهاز بدعوة زار صفحتها قبل دقائق، ثم تأكيد المستخدم لاسمه
     const ipm = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-    const r = p === '/api/link/match' ? network.match(body.fp, ipm) : network.claim(body.mid, ipm);
+    const r = network.claim(body.mid, ipm);
     if (r.error) return fail(res, r.error === 'محاولات كثيرة' ? 429 : 404, r.error);
     return send(res, 200, r);
   }

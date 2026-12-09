@@ -201,6 +201,10 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const r = network.hint(body.token, body.fp, ip); if (r.error) fail(res, r.error === 'محاولات كثيرة' ? 429 : 404, r.error); else send(res, 200, r); return true;
   }
+  if (p === '/api/link/match' && m === 'POST') {   // قبل الدخول أيضاً: التطبيق يعرف أن الزائر مدعو فلا يعرض له شاشة العميل
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const r = network.match(body.fp, ip); if (r.error) fail(res, 429, r.error); else send(res, 200, r); return true;
+  }
   if (p === '/api/linklog/client' && m === 'POST') {
     const inv = network.byToken(String(body.token || ''));
     if (inv && (hits[inv.id] = (hits[inv.id] || 0) + 1) <= 5) network.log('client', inv, { message: String(body.message || ''), ua: req.headers['user-agent'], step: 'page' });
