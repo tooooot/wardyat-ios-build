@@ -279,7 +279,8 @@ function closing(r, w, body) {
   const text = String(body.text || '').trim().slice(0, 500);
   if (!text && !att.voice && !(r.report && (r.report.voice || r.report.text))) return { ok: false, error: 'قل ماذا فعلت: سجّل أو اكتب' };
   const prev = r.report || {};
-  r.report = { workerId: w.id, fault: String(body.fault || '').slice(0, 40) || prev.fault || '', text: text || prev.text || '', result, at: now(), photo: att.photo || prev.photo, voice: att.voice || prev.voice, sec: att.sec || prev.sec };
+  const geo = Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)) && body.lat !== null && body.lng !== null ? { lat: Math.round(Number(body.lat) * 1e5) / 1e5, lng: Math.round(Number(body.lng) * 1e5) / 1e5 } : prev.geo;
+  r.report = { geo, workerId: w.id, fault: String(body.fault || '').slice(0, 40) || prev.fault || '', text: text || prev.text || '', result, at: now(), photo: att.photo || prev.photo, voice: att.voice || prev.voice, sec: att.sec || prev.sec };
   engine.event(r, 'report', `أرسل ${w.name} تقرير الزيارة: ${RESULT[result]}`); store.save(); return { ok: true, report: r.report };
 }
 

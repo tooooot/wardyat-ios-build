@@ -162,6 +162,8 @@ test('دورة العمل الكاملة: فاتورة الفني ← موافق
   assert.equal((await call('POST', `/api/requests/${rq.id}/bill`, { approve: true }, ct)).s, 400);       // لا موافقة ثانية
   assert.equal((await call('POST', `/api/requests/${rq.id}/cancel`, {}, ct)).s, 400);                    // بعد بدء العمل لا إلغاء
   assert.equal((await call('POST', `/api/requests/${rq.id}/review`, { workerRating: 5 }, ct)).s, 400);   // لا تقييم قبل الدفع
+  assert.equal((await st('awaiting_payment')).s, 400, 'لا إنهاء بلا صورة بعد العمل');
+  assert.equal((await call('POST', `/api/worker/requests/${rq.id}/closing`, { result: 'done', photo: 'data:image/jpeg;base64,' + Buffer.from('\xff\xd8\xff jpeg photo').toString('base64'), text: 'تم', lat: 21.5, lng: 39.2 }, wt)).s, 200);
   assert.equal((await st('awaiting_payment')).j.status, 'awaiting_payment');
   assert.equal((await st('done')).s, 400); assert.equal((await st('done', { cashReceived: false })).s, 400);   // تأكيد الاستلام صريح
   const dn = await st('done', { cashReceived: true }); assert.equal(dn.j.status, 'done'); assert.equal(dn.j.price, 185); assert.equal(dn.j.paymentMethod, 'cash'); assert.ok(dn.j.paidAt);

@@ -102,6 +102,8 @@ test('تلاعب بالتسلسل والمبالغ: لا قفز مراحل، و�
   assert.equal((await call('POST', `/api/requests/${rid}/bill`, { approve: true }, await login('0502400002'))).s, 404);   // غير صاحب الطلب
   assert.equal((await call('POST', `/api/requests/${rid}/bill`, { approve: true }, ct)).s, 200);
   assert.equal((await bill(2)).s, 400);                                                                                // لا فاتورة جديدة بعد الموافقة
+  assert.equal((await st('awaiting_payment')).s, 400);   // لا إنهاء بلا صورة بعد العمل
+  assert.equal((await call('POST', `/api/worker/requests/${rid}/closing`, { result: 'done', photo: 'data:image/jpeg;base64,' + Buffer.from('\xff\xd8\xff jpeg photo').toString('base64'), text: 'تم' }, w.t)).s, 200);
   await st('awaiting_payment'); assert.equal((await st('done')).s, 400); assert.equal((await st('done', { cashReceived: false })).s, 400);
   const [a, b] = await Promise.all([st('done', { cashReceived: true }), st('done', { cashReceived: true })]);
   assert.equal([a.s, b.s].filter((x) => x === 200).length, 1);                                                         // مرة واحدة فقط

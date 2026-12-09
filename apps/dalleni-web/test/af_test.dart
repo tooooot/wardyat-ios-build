@@ -53,4 +53,18 @@ void main() {
     expect(find.byKey(const Key('af_evidence')), findsNothing);
     await closeApp(t);
   });
+
+  testWidgets('الأدلة: منزلق قبل/بعد مع ختم الفني ووقته وموقعه', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/me/af/r1', {'id': 'r1', 'role': 'm', 'title': 'شكوى', 'status': 'open', 'step': 1, 'steps': ['فتح', 'المحل', 'المشرف', 'المالك', 'إغلاق'], 'complaint': null,
+      'turn': {'who': 'المحل', 'mine': false, 'left': '', 'pct': 50, 'late': false, 'text': 'الدور على المحل'},
+      'evidence': {'before': {'n': 1, 'video': false, 'path': '/api/requests/r1/photo/0', 'at': 1}, 'after': {'name': 'cp-x.jpg', 'at': 1700000000000, 'geo': {'lat': 21.5, 'lng': 39.2}, 'by': 'سعيد'}, 'photos': 2},
+      'now': null, 'timeline': [], 'calls': []});
+    await t.pumpWidget(const MaterialApp(home: AfFileScreen(requestId: 'r1')));
+    await settle(t, 4);
+    expect(find.byKey(const Key('af_slider')), findsOneWidget);
+    expect(find.textContaining('صوّرها سعيد'), findsOneWidget); expect(find.textContaining('الموقع محفوظ'), findsOneWidget);
+    await t.drag(find.byKey(const Key('af_slider')), const Offset(80, 0)); await t.pump();
+    await closeApp(t);
+  });
 }

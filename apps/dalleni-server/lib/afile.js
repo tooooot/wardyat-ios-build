@@ -75,8 +75,11 @@ function nowCard(c, t, row, v) {
 function fileView(c) {
   const v = casefile.view(c); const t = c.ticket; const row = t ? tickets.row(t) : null; const tr = t && TURN[t.status];
   const l = t && tr ? left(t) : null;
-  const photos = (v.items || []).filter((x) => x.photo).map((x) => ({ name: x.photo, from: x.from, at: x.at, by: x.name }));
-  const before = photos.find((p) => p.from === 'customer') || null; const after = [...photos].reverse().find((p) => p.from === 'worker') || null;
+  // قبل: صور العميل الأصلية للطلب؛ بعد: صورة الفني في تقرير الزيارة الأخيرة بختم وقتها وموقعها
+  const root = c.root; const rp = [...(c.chain || [])].reverse().map((r) => r.report).find((x) => x && x.photo) || null;
+  const before = (root.photos || []).length || root.video ? { n: (root.photos || []).length, video: !!root.video, path: `/api/requests/${root.id}/photo/0`, at: root.createdAt } : null;
+  const after = rp ? { name: rp.photo, at: rp.at, geo: rp.geo || null, by: (d().workers[rp.workerId] || {}).name || null } : null;
+  const photos = [before && before.n ? 1 : 0, after ? 1 : 0].reduce((a, b) => a + b, 0);
   const timeline = (v.items || []).filter((x) => !['open'].includes(x.id)).map((x) => ({ at: x.at, text: x.text || (x.photo ? 'أُرفقت صورة' : x.voice ? 'تسجيل صوتي' : x.type === 'report' ? `تقرير الزيارة: ${x.resultName || ''}` : ''), who: x.name || '', kind: x.flag ? 'bad' : x.ok ? 'ok' : x.type === 'money' ? 'money' : 'info', photo: x.photo || null }))
     .filter((x) => x.text).slice(-60).reverse();
   return {
@@ -85,7 +88,7 @@ function fileView(c) {
     status: t ? (tr ? 'open' : 'closed') : 'none', outcome: t && !tr ? (CLOSED[t.status] || t.status) : null,
     step: t ? (tr ? tr.step : 4) : 0, steps: STEPS,
     turn: tr ? { who: tr.who, mine: tr.role === c.role, left: human(l.mins), pct: l.pct, late: l.late, text: tr.role === c.role ? 'عليك الدور الآن' : `الدور على ${tr.who}` } : { who: '', mine: false, text: t ? 'أُغلقت' : '' },
-    evidence: { before, after, photos: photos.length },
+    evidence: { before, after, photos },
     now: nowCard(c, t, row, v), proposal: t && t.proposal || null, timeline, calls: v.calls || [],
   };
 }

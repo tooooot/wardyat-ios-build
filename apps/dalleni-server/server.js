@@ -1595,6 +1595,7 @@ async function worker(req, res, url, body, user) {
       const NEXT = { assigned: 'enroute', enroute: 'arrived', arrived: 'inspecting', working: 'awaiting_payment', awaiting_payment: 'done' };
       const to = body.status;
       if (NEXT[r.status] !== to) return fail(res, 400, r.status === 'inspecting' ? 'أرسل الفاتورة للعميل أولاً' : 'حالة غير صحيحة');
+      if (to === 'awaiting_payment' && !(r.report && r.report.photo)) return fail(res, 400, 'صوّر بعد العمل أولاً: لا تُقفل الزيارة بلا صورة');
       if (to === 'arrived') { const ar = control.checkArrival(r, w, body); if (!ar.ok) { store.save(); return fail(res, 400, ar.error); } r.arrivalProof = { distM: ar.distM, by: ar.by || 'gps', at: now() }; }
       if (to === 'done') {
         if (body.cashReceived !== true) return fail(res, 400, 'أكّد استلام المبلغ كاشاً');

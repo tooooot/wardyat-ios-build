@@ -33,5 +33,7 @@ test('الشكوى عند المحل: عليه الدور بخيارات، وا�
   t.status = 'open_admin'; t.proposal = { action: 'refund', label: 'استرداد مبلغ 50 ريال', amount: 50, by: 'سعد', at: now };
   const mo = (await call('m', '/api/me/af/r1')).j; assert.equal(mo.now.options[0].body.amount, 50); assert.equal(mo.now.options[0].star, true); assert.match(mo.now.options[0].endpoint, /\/api\/admin\/tickets\/.+\/resolve/);
   const cv = (await call('c', '/api/me/case/r1')).j; assert.equal(cv.hasFile, true); assert.equal(cv.canComplain, false, 'شكوى مفتوحة: لا زر جديد');
+  const rq = store.data().requests.r1; rq.photos = ['data:image/jpeg;base64,AAAA']; rq.report = { workerId: 'w1', photo: 'cp-r1-x.jpg', at: now, result: 'done', text: 'تم', geo: { lat: 21.5, lng: 39.2 } };
+  const ev = (await call('s', '/api/me/af/r1')).j.evidence; assert.equal(ev.before.n, 1); assert.equal(ev.before.path, '/api/requests/r1/photo/0'); assert.equal(ev.after.name, 'cp-r1-x.jpg'); assert.equal(ev.after.by, 'سعيد'); assert.equal(ev.after.geo.lat, 21.5); assert.equal(ev.photos, 2);
   assert.equal((await call('x', '/api/me/af/r1')).s === 401 || (await call('x', '/api/me/af/r1')).s === 404, true);
 });

@@ -4,6 +4,7 @@ import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
 import '../main.dart' show navy;
 import 'case_screen.dart' show casePhoto;
+import 'widgets.dart' show RequestPhotos;
 
 const _gold = Color(0xFFFFD13C);
 Color _tone(bool late, num pct) => late || pct < 25 ? const Color(0xFFC5392B) : pct < 60 ? const Color(0xFFE67700) : const Color(0xFF12805C);
@@ -112,14 +113,25 @@ class _AfFileState extends State<AfFileScreen> {
     ])));
   }
 
+  String _hm(num? at) { if (at == null) return ''; final d = DateTime.fromMillisecondsSinceEpoch(at.toInt()); return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'; }
+
   Widget _evidence(Map<String, dynamic> f) {
     final e = f['evidence'] as Map; final b = e['before'] as Map?; final a = e['after'] as Map?;
     if (b == null && a == null) return const SizedBox();
-    Widget one(String l, Map? p, Color c) => Expanded(child: Column(children: [
-      p == null ? Container(height: 130, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('لم تُرفق بعد', style: TextStyle(fontSize: 12)))) : casePhoto(context, '/api/me/case/${f['id']}/file/${p['name']}', size: 150),
-      const SizedBox(height: 4), _chip(l, c, Colors.white),
-    ]));
-    return Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(key: const Key('af_evidence'), children: [if (b != null) one('قبل', b, const Color(0xFFC5392B)), if (b != null && a != null) const SizedBox(width: 8), if (a != null) one('بعد', a, const Color(0xFF12805C))])));
+    final hasBefore = b != null && ((b['n'] ?? 0) as num) > 0;
+    final bUrl = hasBefore ? '${Api.base}${b['path']}' : null;
+    final aUrl = a != null ? '${Api.base}/api/me/case/${f['id']}/file/${a['name']}' : null;
+    final stamp = a == null ? null : ['صوّرها ${a['by'] ?? 'الفني'}', if (a['at'] != null) _hm(a['at'] as num), if (a['geo'] != null) 'الموقع محفوظ'].join(' · ');
+    return Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(key: const Key('af_evidence'), children: [
+      if (bUrl != null && aUrl != null) _BeforeAfter(before: bUrl, after: aUrl)
+      else if (bUrl != null || aUrl != null) ClipRRect(borderRadius: BorderRadius.circular(12), child: Stack(children: [
+        Image.network(bUrl ?? aUrl!, headers: Api.authHeaders, height: 170, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(height: 170, color: Colors.black12, child: const Icon(Icons.image_not_supported_outlined))),
+        Positioned(top: 6, right: 6, child: _chip(bUrl != null ? 'قبل' : 'بعد', bUrl != null ? const Color(0xFFC5392B) : const Color(0xFF12805C), Colors.white)),
+      ])),
+      if (b != null && b['video'] == true) Padding(padding: const EdgeInsets.only(top: 6), child: Align(alignment: AlignmentDirectional.centerStart, child: RequestPhotos(id: '${f['id']}', n: 0, video: true, size: 72, base: '/api/requests/${f['id']}'))),
+      if (hasBefore && a == null) const Padding(padding: EdgeInsets.only(top: 6), child: Text('صورة «بعد» من الفني مطلوبة لإقفال الزيارة', style: TextStyle(fontSize: 12.5, color: Color(0xFF8A5200), fontWeight: FontWeight.w700))),
+      if (stamp != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(stamp, key: const Key('af_stamp'), style: const TextStyle(fontSize: 12, color: Color(0xFF454E66)))),
+    ])));
   }
 
   Widget _now(Map<String, dynamic> f) {
@@ -174,4 +186,47 @@ class _AfFileState extends State<AfFileScreen> {
       ])),
     );
   }
+}
+
+/// منزلق قبل ⇄ بعد: اسحب الخط لترى الصورتين فوق بعضهما
+class _BeforeAfter extends StatefulWidget {
+  const _BeforeAfter({required this.before, required this.after});
+  final String before, after;
+  @override
+  State<_BeforeAfter> createState() => _BeforeAfterState();
+}
+
+class _BeforeAfterState extends State<_BeforeAfter> {
+  double _p = .5;
+  Widget _img(String u) => Image.network(u, headers: Api.authHeaders, fit: BoxFit.cover, width: double.infinity, height: 190, errorBuilder: (_, _, _) => Container(color: Colors.black12, child: const Icon(Icons.image_not_supported_outlined)));
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (c, box) {
+      final w = box.maxWidth;
+      return GestureDetector(
+        key: const Key('af_slider'),
+        onHorizontalDragUpdate: (d) => setState(() => _p = (_p + d.delta.dx / w).clamp(0.0, 1.0)),
+        onTapDown: (d) => setState(() => _p = (d.localPosition.dx / w).clamp(0.0, 1.0)),
+        child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 190, child: Stack(children: [
+          Positioned.fill(child: _img(widget.before)),
+          Positioned.fill(child: ClipRect(clipper: _Cut(_p), child: _img(widget.after))),
+          Positioned(left: w * _p - 1.5, top: 0, bottom: 0, child: Container(width: 3, color: Colors.white)),
+          Positioned(left: w * _p - 15, top: 80, child: const CircleAvatar(radius: 15, backgroundColor: Colors.white, child: Icon(Icons.compare_arrows, size: 18, color: navy))),
+          Positioned(top: 6, left: 6, child: _lab('بعد', const Color(0xFF12805C))),
+          Positioned(top: 6, right: 6, child: _lab('قبل', const Color(0xFFC5392B))),
+        ]))),
+      );
+    });
+  }
+
+  Widget _lab(String t, Color c) => Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(10)), child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)));
+}
+
+class _Cut extends CustomClipper<Rect> {
+  _Cut(this.p);
+  final double p;
+  @override
+  Rect getClip(Size s) => Rect.fromLTWH(0, 0, s.width * p, s.height);
+  @override
+  bool shouldReclip(_Cut o) => o.p != p;
 }
