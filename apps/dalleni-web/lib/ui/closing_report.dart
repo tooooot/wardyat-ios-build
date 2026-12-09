@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../api.dart';
 import '../main.dart' show navy;
 import 'case_screen.dart' show pickPhoto;
+import 'location.dart';
 import 'net/common.dart';
 import 'voice_widgets.dart';
 
@@ -54,7 +55,9 @@ class _ClosingState extends State<ClosingReportScreen> {
     final miss = _missing;
     if (miss != null) return toast(context, miss);
     setState(() => _busy = true);
-    final j = await call(context, () => Api.post('/api/worker/requests/${widget.requestId}/closing', {'fault': _fault, 'text': _text.text.trim(), 'voice': ?_voice, if (_voice != null) 'sec': _sec, 'photo': _photo, 'result': _result}));
+    // ختم الدليل: موقع الفني وقت التقرير (اختياري، لا ينتظر أكثر من 3 ثوانٍ)
+    final loc = await currentLocation().timeout(const Duration(seconds: 3), onTimeout: () => null).catchError((_) => null);
+    final j = await call(context, () => Api.post('/api/worker/requests/${widget.requestId}/closing', {if (loc != null) 'lat': loc.latitude, if (loc != null) 'lng': loc.longitude, 'fault': _fault, 'text': _text.text.trim(), 'voice': ?_voice, if (_voice != null) 'sec': _sec, 'photo': _photo, 'result': _result}));
     if (!mounted) return;
     if (j == null) return setState(() => _busy = false);
     Navigator.pop(context, true);
