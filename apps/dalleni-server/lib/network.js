@@ -73,6 +73,22 @@ function setLang(id, by, lang) {
   if (!require('./msgs').LANGS.includes(lang)) return { error: 'لغة غير معروفة' };
   inv.lang = lang; store.save(); return { ok: true, wa: view(inv).wa, lang };
 }
+// تعدد الدعوات لرقم واحد (قرار 2026-12-09): الأعلى صلاحية يغلب، والأدنى أو المساوي ينتظر موافقة المالك
+const RANK = { owner: 4, supervisor: 3, shop: 2, est: 1, worker: 1 };
+function reconcile(inv) {
+  // القرار يأخذه البرنامج: الأعلى صلاحية يغلب، وعند التساوي الأقدم. المغلوبة تُلغى وروابطها تُحوَّل للفائزة. المالك يُعلَم فقط
+  const group = Object.values(invites()).filter((x) => x.phone === inv.phone && x.expiresAt > now());
+  const types = new Set(group.map((x) => x.type)); if (types.size < 2) return null;
+  const pri = (x) => [x.boundAt || x.doneAt ? 1 : 0, RANK[x.by.type] || 0, -x.createdAt];
+  const best = group.slice().sort((p, q) => { const a = pri(p), b = pri(q); return (b[0] - a[0]) || (b[1] - a[1]) || (b[2] - a[2]); })[0];
+  const lost = group.filter((x) => x !== best && x.type !== best.type && !x.boundAt && !x.doneAt);
+  for (const o of lost) { o.expiresAt = 0; o.supersededBy = best.id; delete o.hold; }
+  if (lost.includes(inv)) { try { require('./problems').crash('دعوة أُلغيت تلقائياً', `${inv.name}: دعوة «${TYPE_AR[inv.type]}» من ${inv.by.name} أُلغيت لأن عنده «${TYPE_AR[best.type]}» أعلى`, 'الشبكة'); } catch (e) {} }
+  if (lost.length) store.save();
+  return lost.length ? { kept: best.id } : null;
+}
+/** عند الإقلاع: يسوّي ما تراكم قبل القاعدة */
+function settle() { const seen = new Set(); for (const i of Object.values(invites())) if (!seen.has(i.phone)) { seen.add(i.phone); reconcile(i); } }
 function view(inv) {
   const status = inv.boundAt ? (inv.doneAt ? 'linked' : 'setup') : inv.openedAt ? 'opened' : inv.sentAt ? 'sent' : 'new';
   const err = openErrors().find((x) => x.inviteId === inv.id);
@@ -94,7 +110,7 @@ function add(type, items, by, extra, normPhone) {
       if (Object.values(invites()).filter((x) => sameOwner(x, by) && now() - x.createdAt < DAY).length >= 200) { failed.push({ name, error: 'بلغت حد الإضافة اليومي' }); continue; }
       inv = { id: store.id('v'), token: store.token(), type, name, phone, by: { type: by.type, id: by.id, name: by.name }, createdAt: now(), ...(extra || {}) }; invites()[inv.id] = inv;
     } else Object.assign(inv, extra || {});
-    inv.name = name; inv.expiresAt = now() + TTL(); added.push(view(inv));
+    inv.name = name; inv.expiresAt = now() + TTL(); reconcile(inv); added.push(view(inv));
   }
   store.save();
   return { added, failed };
@@ -297,7 +313,7 @@ function bind(token, user, claims, { identityFor, ua, did, ip, app }) {
   // من التطبيق فقط: من يحمل الرابط على الويب لا ينقل دوراً مربوطاً
   if (app && inv.boundAt && inv.userId !== user.id && unused(inv.userId) && !(identityFor && identityFor(String(claims.email || '').toLowerCase()))) move(inv, user);
   if (inv.boundAt && inv.userId !== user.id) return fail('used', 'هذا الرابط مربوط بحساب آخر. ادخل بالحساب نفسه أو اطلب رابطاً جديداً.');
-  if (!inv.boundAt && inv.expiresAt < now()) return fail('expired', 'انتهت صلاحية الرابط');
+  if (!inv.boundAt && inv.expiresAt < now()) { const cur = inv.supersededBy && invites()[inv.supersededBy]; if (cur && cur.expiresAt > now()) return bind(cur.token, user, claims, { identityFor, ua, did, ip, app }); return fail('expired', 'انتهت صلاحية الرابط'); }
   if (require('./persons').banned(inv.phone) || require('./persons').banned(user.phone)) return fail('banned', require('./persons').BANNED_MSG);
   if (inv.type === 'supervisor') {
     const email = String(claims.email || '').toLowerCase(); const verified = claims.email_verified === true || claims.email_verified === 'true';
@@ -481,4 +497,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { reconcile, settle, pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

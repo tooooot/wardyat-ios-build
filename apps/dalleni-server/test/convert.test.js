@@ -95,3 +95,21 @@ test('تبديل الدور ينقل الحساب فوراً: مشرف → مح�
   assert.deepEqual(b.moved, { done: true });
   assert.ok(Object.values(d.staff).some((s) => s.email === 'r@x.com' && s.role === 'area'));
 });
+
+test('تعدد الدعوات: البرنامج يقرر وحده، الأعلى صلاحية تغلب والأدنى تُلغى', () => {
+  const d = reset();
+  const OWN = { type: 'owner', id: 'owner', name: 'إدارة معلم' }; const SH = { type: 'shop', id: 'p1', name: 'محل' };
+  const a = network.add('shop', [{ name: 'س', phone: '966511111111' }], SH, null, norm).added[0];
+  const b = network.add('supervisor', [{ name: 'س', phone: '966511111111' }], OWN, null, norm).added[0];
+  assert.equal(network.invites()[a.id].expiresAt, 0); assert.equal(network.invites()[a.id].supersededBy, b.id);
+  const c = network.add('worker', [{ name: 'س', phone: '966511111111' }], SH, null, norm).added[0];
+  assert.equal(network.invites()[c.id].expiresAt, 0);                // الأدنى تُلغى مباشرة
+  assert.ok(network.invites()[b.id].expiresAt > Date.now());
+});
+
+test('مشرف يملك محلاً: لا يُرشَّح لمحله', () => {
+  const d = reset(); const sv = require('../lib/supervise');
+  d.staff.eeeeeeeeee55 = { name: 'غالية', role: 'area', phone: '966522222222', districts: [], at: 1 };
+  d.staff.ffffffffff66 = { name: 'آخر', role: 'area', phone: '966533333333', districts: [], at: 1 };
+  const ids = sv.suggestFor({ phone: '966522222222' }).map((s) => s.id); assert.deepEqual(ids, ['ffffffffff']);
+});

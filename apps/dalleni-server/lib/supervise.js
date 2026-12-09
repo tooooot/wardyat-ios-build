@@ -9,8 +9,10 @@ const supName = (sid) => ((entry(sid) || [])[1] || {}).name || null;
 const shopOf = (p) => (p && p.shopId && (d().shops || {})[p.shopId]) || null;
 
 /** كل مشرفي المناطق مرتّبين بالأقرب إلى المحل: المسافة إلى أقرب حيّ من أحيائه */
+const digits = (v) => String(v || '').replace(/\D/g, '');
+const ownShop = (s, shop) => !!(shop && shop.phone && s.phone && digits(s.phone) === digits(shop.phone));   // قرار 2026-12-09 (أ)
 function suggestFor(shop) {
-  return Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test && !s.suspended).map(([h, s]) => {
+  return Object.entries(d().staff || {}).filter(([, s]) => s.role === 'area' && !s.test && !s.suspended && !ownShop(s, shop)).map(([h, s]) => {
     const ds = (s.districts || []).map((i) => (d().districts || {})[i]).filter(Boolean);
     const ks = shop && shop.lat != null ? ds.filter((x) => x.lat != null).map((x) => km(shop, x)) : [];
     const id = h.slice(0, 10);
