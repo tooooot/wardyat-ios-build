@@ -6,6 +6,7 @@ test('التنبيه: ما يهم فقط، بلا تكرار', () => {
   const d = { did: 'dev12345', model: 'SM-X', os: 'Android 16', user: { name: 'سعد' } };
   const ev = (k, m, s = 'app') => problems.event(d, { t: Date.now(), s, k, m });
   for (let i = 0; i < 9; i++) ev('api_err', 'POST /api/stream/ticket network 20ms');   // الخلفية: صمت
+  for (let i = 0; i < 5; i++) ev('api_err', 'GET /api/o network 28718488ms');   // جوال نائم: صمت
   ev('api_fail', 'GET /api/me 401 5ms سجّل الدخول أولاً');
   ev('api_fail', 'POST /api/x 409 5ms مرفوض');
   assert.strictEqual(sent.length, 0);

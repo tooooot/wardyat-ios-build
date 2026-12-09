@@ -23,7 +23,7 @@ function classify(d, e, now) {
     return null;
   }
   // الفشل الفوري = التطبيق في الخلفية، فلا يُنبَّه. المهم ما انتظره المستخدم
-  if (e.k === 'slow' || (e.k === 'api_err' && ms(m) >= 3000)) return burst(d.did + 'net', 3, now) ? { title: 'اتصال بطيء أو منقطع', detail: m, key: 'net' } : null;
+  if (e.k === 'slow' || (e.k === 'api_err' && ms(m) >= 3000 && ms(m) < 120000)) return burst(d.did + 'net', 3, now) ? { title: 'اتصال بطيء أو منقطع', detail: m, key: 'net' } : null;
   return null;
 }
 function raise(who, p, now) {
