@@ -31,6 +31,15 @@ class Eye with WidgetsBindingObserver {
   }
 
   bool get active => _on;
+  List<Map<String, dynamic>> get pending => List.unmodifiable(_buf);
+  void stop() {
+    if (!_on) return;
+    _on = false;
+    _flush?.cancel(); _idle?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
+    _buf.clear();
+  }
 
   void log(String k, [String n = '']) {
     if (!enabled || !_on) return;
@@ -67,7 +76,7 @@ class Eye with WidgetsBindingObserver {
       if (ro is RenderBox && ro.hasSize && ro.attached) {
         final local = ro.globalToLocal(p);
         if (!(local.dx >= 0 && local.dy >= 0 && local.dx <= ro.size.width && local.dy <= ro.size.height)) return;
-      } else if (ro != null) { return; }
+      }   // غير الصناديق (شرائح القوائم وغيرها) لا نقطعها: العناصر داخل القوائم تحتها، وكل صندوق يفحص حدوده بنفسه
       final k = el.widget.key;
       if (k is ValueKey<String>) best = k.value;
       el.visitChildren(visit);

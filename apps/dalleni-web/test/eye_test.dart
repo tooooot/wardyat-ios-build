@@ -5,6 +5,19 @@ import 'package:fanni/ui/net/eye_timeline.dart';
 import 'helpers.dart';
 
 void main() {
+  testWidgets('العين تلتقط ضغطة زر داخل قائمة (مفتاحه بلا معرّفات)', (t) async {
+    Eye.I.start();
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: ListView(children: [
+      for (var i = 0; i < 3; i++) Card(child: OutlinedButton(key: Key('sup_delete'), onPressed: () {}, child: Text('احذف $i'))),
+    ]))));
+    await t.tap(find.text('احذف 1'));
+    await t.pump();
+    final taps = Eye.I.pending.where((e) => e['k'] == 'tap').map((e) => e['n']).toList();
+    Eye.I.stop();
+    await t.pumpWidget(const SizedBox());
+    expect(taps, ['sup_delete']);
+  });
+
   test('العين: مفتاح الزر يُنظَّف من المعرّفات، واسم الشاشة أول كلمة من عنوانها', () {
     expect(Eye.normKey('tp_shop:p1abc23'), 'tp_shop');
     expect(Eye.normKey('open_account'), 'open_account');
