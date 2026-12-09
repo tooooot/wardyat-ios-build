@@ -467,6 +467,20 @@ def k1(t):
     t.shot('الطلبات عند المالك')
 
 
+@test('T1', '٦ · الطلب', 'الطلب محادثة: المالك يرى العروض بأسماء أصحابها ومن عليه الدور', ['الفني يقدّم عرضاً على طلب العميلة', 'المالك: الطلبات ← يفتح الطلب'], 'محادثة فيها «عرض ٦٠ ريال» باسم سالم، وشريط «الدور على العميل»')
+def t1(t):
+    st, j = api('POST', '/api/requests', {'craft': 'ac', 'lat': 21.54, 'lng': 39.17, 'desc': 'سخان خربان'}, token=S['c'])
+    check(st == 200, 'تعذّر الطلب: %s %s' % (st, j))
+    st2, j2 = api('POST', '/api/worker/requests/%s/offer' % j['id'], {'price': 60, 'etaMin': 25}, token='tw')
+    check(st2 == 200, 'تعذّر العرض: %s %s' % (st2, j2))
+    t.open('towner')
+    t.tap('الطلبات')
+    t.tap('سخان خربان')
+    t.see('الدور على')
+    t.see('عرض 60 ريال')
+    t.shot('الطلب كمحادثة: العرض باسم سالم والدور على العميل')
+
+
 def screen(tid, title, token, taps, expect, caption):
     @test(tid, '٧ · شاشات الأدوار', title, ['يدخل بحسابه'] + ['يضغط «%s»' % x for x in taps], 'تفتح الشاشة وفيها «%s»' % expect)
     def run(t, token=token, taps=taps, expect=expect, caption=caption):
