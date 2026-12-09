@@ -142,30 +142,52 @@ function cleanFp(f) {
 }
 const sameFp = (a, b) => !!a.plat && a.plat === b.plat && !!a.scr && a.scr === b.scr && a.lang === b.lang && a.tz === b.tz && (!a.model || !b.model || a.model === b.model) && (!a.os || !b.os || a.os === b.os);
 const liveHints = () => { const t = now(); for (let i = HINTS.length - 1; i >= 0; i--) if (t - HINTS[i].t > HINT_TTL) HINTS.splice(i, 1); return HINTS; };
+// الحساب الذي رُبط من صفحة الدعوة ولم يُستعمل داخل التطبيق قط: الدور ينتقل إلى الحساب الذي يستعمله صاحبه فعلاً
+function unused(userId) {
+  const u = (d().users || {})[userId];
+  return !u || (!(u.devices || []).length && !Object.values(d().sessions || {}).includes(userId));
+}
+const open4 = (inv) => !!inv && (!inv.boundAt || unused(inv.userId));
+function move(inv, user) {
+  const old = inv.userId;
+  if (inv.type === 'supervisor' && inv.email) { const k = sha('email:' + inv.email); if (((d().staff || {})[k] || {}).invitedBy === inv.by.id) delete d().staff[k]; }
+  for (const p of Object.values(d().partners || {})) if (p.userId === old) p.userId = user.id;
+  for (const w of Object.values(d().workers || {})) if (w.userId === old) w.userId = user.id;
+  for (const e of Object.values(ests())) if (e.userId === old) e.userId = user.id;
+  for (const k of ['boundAt', 'doneAt', 'staffId', 'email']) delete inv[k];
+  inv.userId = user.id; inv.movedFrom = old; inv.expiresAt = Math.max(inv.expiresAt, now() + 60e3);
+}
 function hint(token, fp, ip) {
   if (!hitRate('h:' + ip, 30)) return { error: 'محاولات كثيرة' };
-  const inv = byToken(String(token || '')); if (!inv || inv.doneAt || inv.boundAt || inv.expiresAt < now()) return { error: 'دعوة غير صالحة' };
+  const inv = byToken(String(token || '')); if (!inv || !open4(inv) || inv.expiresAt < now()) return { error: 'دعوة غير صالحة' };
   const f = cleanFp(fp); if (!f.plat) return { error: 'جهاز غير مدعوم' };
   const hs = liveHints(); const old = hs.findIndex((x) => x.token === inv.token && sameFp(x.fp, f)); if (old >= 0) hs.splice(old, 1);
   evid(inv, 'web_fp', { ip, ua: (f.plat || '') + ' ' + (f.model || '') });
-  hs.push({ mid: store.id('m'), token: inv.token, fp: f, t: now() }); if (hs.length > 500) hs.shift();
+  hs.push({ mid: store.id('m'), token: inv.token, fp: f, t: now(), ip: ipH(ip) }); if (hs.length > 500) hs.shift();
   return { ok: true };
 }
 // التطبيق: ما الدعوات التي زار صاحب هذا الجهاز صفحاتها قبل دقائق؟ (أسماء فقط، بلا رمز)
 function match(fp, ip) {
   if (!hitRate('m:' + ip, 20)) return { error: 'محاولات كثيرة' };
   const f = cleanFp(fp); const out = [];
-  for (const h of liveHints()) { if (!sameFp(h.fp, f)) continue; const inv = byToken(h.token); if (inv && !inv.boundAt && !inv.doneAt) evid(inv, 'app_match', { ip, ua: f.plat }); if (inv && !inv.boundAt && !inv.doneAt && !out.some((o) => o.name === inv.name && o.type === inv.type)) out.push({ mid: h.mid, name: inv.name, type: inv.type }); }
+  const sure = new Set();
+  for (const h of liveHints()) {
+    if (!sameFp(h.fp, f)) continue;
+    const inv = byToken(h.token); if (!open4(inv)) continue;
+    if (!inv.boundAt) evid(inv, 'app_match', { ip, ua: f.plat });
+    if (h.ip && h.ip === ipH(ip)) sure.add(h.mid);   // الجهاز نفسه والشبكة نفسها
+    if (!out.some((o) => o.name === inv.name && o.type === inv.type)) out.push({ mid: h.mid, name: inv.name, type: inv.type });
+  }
   // ربط من صفحة الدعوة ولم يدخل التطبيق بعد: التطبيق يعرض له الدخول بالحساب نفسه بدل شاشة العميل (بلا أسماء)
   const done = liveHints().filter((h) => sameFp(h.fp, f)).map((h) => byToken(h.token)).find((x) => x && x.boundAt && x.userId);
   const u = done && (d().users || {})[done.userId];
-  return { matches: out.slice(0, 5), ...(u ? { bound: String((u.identities || [])[0] || '').split(':')[0] } : {}) };
+  return { matches: out.slice(0, 5), ...(out.length === 1 && sure.has(out[0].mid) ? { auto: out[0].mid } : {}), ...(u ? { bound: String((u.identities || [])[0] || '').split(':')[0] } : {}) };
 }
 // يستلم الرمز بعد تأكيد المستخدم لاسمه؛ مرة واحدة
 function claim(mid, ip) {
   if (!hitRate('c:' + ip, 20)) return { error: 'محاولات كثيرة' };
   const hs = liveHints(); const i = hs.findIndex((x) => x.mid === String(mid || '')); if (i < 0) return { error: 'انتهت المطابقة' };
-  const h = hs[i]; hs.splice(i, 1); const inv = byToken(h.token); if (!inv || inv.boundAt || inv.doneAt) return { error: 'الدعوة لم تعد متاحة' };
+  const h = hs[i]; hs.splice(i, 1); const inv = byToken(h.token); if (!open4(inv)) return { error: 'الدعوة لم تعد متاحة' };
   return { token: inv.token };
 }
 const boundUserIds = () => new Set(Object.values(invites()).filter((x) => x.userId).map((x) => x.userId));
@@ -258,10 +280,12 @@ function open(token, ua, ev) {
 }
 
 // بعد دخول Google/Apple: يربط الحساب بالدعوة
-function bind(token, user, claims, { identityFor, ua, did, ip }) {
+function bind(token, user, claims, { identityFor, ua, did, ip, app }) {
   const inv = byToken(token);
   if (!inv) { log('bad_token', null, { message: 'رابط غير موجود بعد الدخول', ua, step: 'bind' }); return { error: 'الرابط غير صالح' }; }
   const fail = (kind, msg) => { log(kind, inv, { message: msg, ua, step: 'bind' }); return { error: msg }; };
+  // من التطبيق فقط: من يحمل الرابط على الويب لا ينقل دوراً مربوطاً
+  if (app && inv.boundAt && inv.userId !== user.id && unused(inv.userId) && !(identityFor && identityFor(String(claims.email || '').toLowerCase()))) move(inv, user);
   if (inv.boundAt && inv.userId !== user.id) return fail('used', 'هذا الرابط مربوط بحساب آخر. ادخل بالحساب نفسه أو اطلب رابطاً جديداً.');
   if (!inv.boundAt && inv.expiresAt < now()) return fail('expired', 'انتهت صلاحية الرابط');
   if (require('./persons').banned(inv.phone) || require('./persons').banned(user.phone)) return fail('banned', require('./persons').BANNED_MSG);

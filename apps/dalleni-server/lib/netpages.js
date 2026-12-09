@@ -66,7 +66,7 @@ ${inv.boundAt ? '<p class="ok"><b>حسابك مربوط ✓</b> حمّل الت�
 <a class="btn" href="${apple}" style="background:#fff;color:#000;border:1px solid #000">App Store (آيفون)</a>
 <a class="btn" href="${play}" style="background:#fff;color:#233d7b;border:1px solid #233d7b">Google Play (أندرويد)</a>
 <p class="muted">الرابط خاص بك، لا تشاركه.</p>
-<p class="muted" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) 30 دقيقة فقط، ثم تُمحى.</p>
+<p class="muted" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) وأثراً مُجزّأً لعنوان شبكتك 30 دقيقة فقط، ثم تُمحى.</p>
 <script>(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);if(!ios&&!and)return;
 function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
 fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',fp:fp})}).then(store,store);}

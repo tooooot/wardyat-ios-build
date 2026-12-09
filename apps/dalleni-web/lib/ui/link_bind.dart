@@ -82,7 +82,9 @@ class LinkBinder {
       final ms = (r['matches'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       final ctx = nav.currentContext;
       if (ms.isEmpty || ctx == null || !ctx.mounted) return false;
-      final pick = await showDialog<Map<String, dynamic>?>(
+      // الجهاز والشبكة هما اللذان فتحا الدعوة: يبدأ دوره بلا سؤال
+      final sure = r['auto'] as String?;
+      final pick = sure != null ? ms.firstWhere((m) => m['mid'] == sure) : await showDialog<Map<String, dynamic>?>(
         context: ctx,
         barrierDismissible: false,
         builder: (c) => AlertDialog(

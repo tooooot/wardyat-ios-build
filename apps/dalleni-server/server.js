@@ -1034,7 +1034,7 @@ async function api(req, res, url) {
     if (ml) {   // دعوة من واتساب فتحت التطبيق: يُربط الحساب الحالي بمن أضافه
       const ua = req.headers['user-agent'] || '';
       const did0 = String(req.headers['x-dl-did'] || ''); const ip0 = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(); const o = network.open(ml[1], ua, { k: 'app_open', did: did0, ip: ip0 }); devdiag.rec(req, o.error ? 'link_fail' : 'link_open', o.error || (ml[1].length > 8 ? '#' : ml[1]), user); if (o.error) return fail(res, 404, o.error);
-      const r = network.bind(ml[1], user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua, did: did0, ip: ip0 }); devdiag.rec(req, r.error ? 'link_bind_fail' : 'link_bind_ok', r.error || (r.inv && r.inv.type) || '', user);
+      const r = network.bind(ml[1], user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua, did: did0, ip: ip0, app: true }); devdiag.rec(req, r.error ? 'link_bind_fail' : 'link_bind_ok', r.error || (r.inv && r.inv.type) || '', user);
       if (r.error) return fail(res, 409, r.error);
       const inv = r.inv;
       if (!network.next(inv)) {

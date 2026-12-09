@@ -160,11 +160,12 @@ class _DalleniAppState extends State<DalleniApp> {
           ),
         ),
         home: _trackDemo ? (Uri.base.queryParameters['demo'] == 'trackw' ? TrackWorkerDemo(status: Uri.base.queryParameters['st'] ?? 'enroute') : TrackDemo(status: Uri.base.queryParameters['st'] ?? 'enroute')) : _demo ? const DemoHome() : ListenableBuilder(
-          listenable: session,
+          listenable: Listenable.merge([session, LinkBinder.gate]),
           builder: (_, _) {
             if (session.loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
             if (session.offline) return Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.wifi_off, size: 56, color: Colors.black38), const SizedBox(height: 12), const Text('تعذّر الاتصال بالخادم. تحقق من الإنترنت.'), const SizedBox(height: 16), FilledButton(key: const Key('retry'), style: FilledButton.styleFrom(minimumSize: const Size(160, 52)), onPressed: session.retry, child: const Text('إعادة المحاولة'))])));
-            if (!session.loggedIn) return ValueListenableBuilder<String?>(valueListenable: LinkBinder.gate, builder: (_, g, _) => g == null ? const CustomerShell() : const LoginScreen());   // المدعو يرى الدخول لا شاشة العميل   // زائر: تصفح مفتوح، ويُطلب الدخول عند الطلب فقط (App Store 5.1.1)
+            if (!session.loggedIn && LinkBinder.gate.value != null) return const LoginScreen();   // المدعو يرى الدخول لا شاشة العميل
+            if (!session.loggedIn) return const CustomerShell();   // زائر: تصفح مفتوح، ويُطلب الدخول عند الطلب فقط (App Store 5.1.1)
             if (session.partnerShop) return const ShopHome();
             if (session.partnerEst) return const EstHome();
             if (session.staffMode && session.isStaff) return const StaffHome();
