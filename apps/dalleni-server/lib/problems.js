@@ -61,6 +61,7 @@ function stage(inv) {
   const mine = (k) => ev.some((e) => e.k === k && plat(e.ua) === p);   // فتح المالك للرابط من جواله لا يُحسب
   if (mine('app_match')) return 'فتح التطبيق وسُئل «هل أنت؟» ولم يؤكد';
   if (mine('app_open')) return 'فتح التطبيق ولم يكتمل الربط';
+  if (mine('web_login')) return 'فتح صفحة الدخول ولم يُكمل';
   return 'فتح صفحة الدعوة ولم يصل للتطبيق' + (p === 'ios' ? ' (آيفون)' : p ? ' (أندرويد)' : '');
 }
 function stalled(list, now = Date.now()) {

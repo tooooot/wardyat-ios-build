@@ -134,3 +134,18 @@ test('النسخة التجريبية: العودة من المتصفح إلى �
   const line = require('fs').readFileSync(path.join(path.dirname(process.env.DB_FILE), 'screenlog.jsonl'), 'utf8');
   assert.match(line, /«رقم»/); assert.match(line, /«بريد»/); assert.doesNotMatch(line, /0555123456/);
 });
+
+test('رابط الدعوة: يذهب للدخول مباشرة ويُربط من الويب، والإلغاء يعيده لرابطه', async () => {
+  const network = require('../lib/network');
+  network.add('supervisor', [{ name: 'منى', phone: '0551112233' }], { type: 'owner', id: 'owner', name: 'الإدارة' }, {}, (p) => '966' + String(p).slice(1));
+  const inv = Object.values(store.data().invites).find((x) => x.name === 'منى');
+  const go = await fetch(`${base}/l/${inv.token}/go/apple`, { redirect: 'manual' }); assert.equal(go.status, 302);
+  const u = new URL(go.headers.get('location')); assert.equal(u.hostname, 'appleid.apple.com');
+  const state = u.searchParams.get('state');
+  const cancel = await cb('apple', { state, error: 'user_cancelled_authorize' });
+  assert.ok((await cancel.text()).includes(`/l/${inv.token}`));
+  const ok = await cb('apple', { state, id_token: sign(claimsFor(u.searchParams.get('nonce'), { iss: 'https://appleid.apple.com', aud: 'Net.test.signin', sub: 'a-9', email: 'mona@x.test', email_verified: true })) });
+  const html = await ok.text();
+  assert.equal(ok.status, 200); assert.ok(html.includes('تم ربط حسابك'), html.slice(0, 300));
+  assert.ok(store.data().invites[inv.id].boundAt);
+});

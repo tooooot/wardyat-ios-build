@@ -59,18 +59,20 @@ function linkPage(r, token) {
   const play = `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_l_' + token)}`;   // رمز الدعوة يسافر مع التثبيت (Install Referrer)
   const apple = 'https://apps.apple.com/sa/app/id6822828381';
   return plain('رابط معلم', `<h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
-<a class="btn" id="open" href="dalleni://l/${token}">فتح في تطبيق معلم</a>
-<p><b>ليس عندك التطبيق؟</b> حمّله وافتحه وسجّل دخولك، وسيسألك: <b>«هل أنت ${esc(inv.name)}؟»</b></p>
-<a class="btn" href="${apple}" style="background:#000;color:#fff">App Store (آيفون)</a>
-<a class="btn" href="${play}" style="background:#233d7b;color:#fff">Google Play (أندرويد)</a>
+${inv.boundAt ? '<p class="ok"><b>حسابك مربوط ✓</b> حمّل التطبيق وادخل بالحساب نفسه.</p>' : `<a class="btn" href="/l/${token}/go/apple" style="background:#000;color:#fff">المتابعة بحساب Apple</a>
+<a class="btn" href="/l/${token}/go/google">المتابعة بحساب Google</a>`}
+<a class="btn" id="open" href="dalleni://l/${token}" style="background:#fff;color:#233d7b;border:1px solid #233d7b">فتح في تطبيق معلم</a>
+<p><b>ليس عندك التطبيق؟</b></p>
+<a class="btn" href="${apple}" style="background:#fff;color:#000;border:1px solid #000">App Store (آيفون)</a>
+<a class="btn" href="${play}" style="background:#fff;color:#233d7b;border:1px solid #233d7b">Google Play (أندرويد)</a>
 <p class="muted">الرابط خاص بك، لا تشاركه.</p>
 <p class="muted" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) 30 دقيقة فقط، ثم تُمحى.</p>
 <script>(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);if(!ios&&!and)return;
 function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
 fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',fp:fp})}).then(store,store);}
-// آيفون: وصوله لهذه الصفحة يعني غالباً أن التطبيق غير مثبّت (وإلا لفتحه الرابط)، فنأخذه للمتجر مباشرة مرة واحدة
-var stay=false;document.getElementById('open').addEventListener('click',function(){stay=true});
-function store(){if(!ios||stay)return;try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}setTimeout(function(){if(!stay)location.href='${apple}'},900)}
+// يُنقل مباشرة لصفحة الدخول (آيفون: Apple، أندرويد: Google) مرة واحدة: الربط يتم هناك قبل تنزيل التطبيق
+var stay=${!!inv.boundAt},inapp=${!!r.inapp};var o=document.getElementById('open');if(o)o.addEventListener('click',function(){stay=true});
+function store(){if(stay||(and&&inapp))return;try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}setTimeout(function(){if(!stay)location.href='/l/${token}/go/'+(ios?'apple':'google')},300)}
 var m=(ua.match(/Android [\\d.]+; ([^;)]+)/)||[])[1]||'',o=((ua.match(/(?:OS|Android) (\\d+)/)||[])[1])||'';
 if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platformVersion']).then(function(v){send(v.model||m,String(v.platformVersion||o).split('.')[0])},function(){send(m,o)})}else send(m,o);})();</script>
 <script>if(/Android/i.test(navigator.userAgent))document.getElementById('open').href='intent://moallem.wardyat.net/l/${token}#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(play)};end';</script>`);
@@ -78,6 +80,13 @@ if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){n
 
 const locJs = `var pt=null,map=null,mk=null;function setPt(a,b){pt=[a,b];if(map){if(mk)mk.setLatLng(pt);else mk=L.marker(pt).addTo(map);map.setView(pt,15)}}
 document.getElementById('loc').onclick=function(){var m=document.getElementById('msg');if(!navigator.geolocation){m.textContent='حدّد الموقع على الخريطة';return}m.textContent='جارٍ تحديد الموقع…';navigator.geolocation.getCurrentPosition(function(p){setPt(p.coords.latitude,p.coords.longitude);m.textContent='تم تحديد الموقع'},function(){m.textContent='تعذّر تحديد الموقع'},{enableHighAccuracy:true,timeout:15000})};`;
+
+// بعد الربط: تنزيل التطبيق فقط
+function donePage(inv, ua) {
+  const ios = /iPhone|iPad|iPod/.test(ua || '');
+  const url = ios ? 'https://apps.apple.com/sa/app/id6822828381' : `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_l_' + inv.token)}`;
+  return plain('تم الربط', `<h1 class="ok">تم ربط حسابك ✓</h1><p>أهلاً ${esc(inv.name)}. حمّل التطبيق وادخل <b>بالحساب نفسه</b>.</p><a class="btn" href="${url}">تحميل معلم</a>`);
+}
 
 // صفحة إكمال البيانات بعد الدخول
 function setupPage(inv) {
@@ -98,7 +107,7 @@ function v(i){var e=document.getElementById(i);return e?e.value:''}
 document.getElementById('go').onclick=function(){var b=this,m=document.getElementById('msg');b.disabled=true;m.textContent='جارٍ الحفظ…';
 var body={key:KEY,craft:v('craft'),estName:v('en'),estPhone:v('ep'),lat:pt?pt[0]:null,lng:pt?pt[1]:null,crafts:[].slice.call(document.querySelectorAll('input[name=c]:checked')).map(function(x){return x.value})};
 fetch('/api/link/setup/'+T,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(j){
-if(j.error){m.textContent=j.error;b.disabled=false;return}if(j.go){location.href=j.go;return}
+if(j.error){m.textContent=j.error;b.disabled=false;return}
 var main=document.querySelector('main');main.innerHTML='<h1 class="ok">اكتمل تسجيلك</h1><p id="w"></p><p>حمّل التطبيق وادخل <b>بالحساب نفسه</b>.</p><a class="btn" href="${APP_LINK}">تحميل معلم</a>';document.getElementById('w').textContent=j.waiting||''}).catch(function(){m.textContent='تعذّر الإرسال';b.disabled=false;fetch('/api/linklog/client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:T,message:'تعذّر إرسال البيانات'})})})};
 window.addEventListener('error',function(e){fetch('/api/linklog/client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:T,message:String(e.message)})})});
 </script>`);
@@ -171,6 +180,12 @@ function web(req, res, p, { html }) {
   if ((m = p.match(/^\/l\/([a-f0-9]{32})$/))) {
     const r = network.open(m[1], req.headers['user-agent'] || '', { k: 'web_open', ip: String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim() });
     html(res, r.error ? 404 : 200, linkPage(r, m[1])); return true;
+  }
+  if ((m = p.match(/^\/l\/([a-f0-9]{32})\/go\/(google|apple)$/))) {
+    const r = network.open(m[1], req.headers['user-agent'] || '', { k: 'web_login' });
+    if (r.error || !oauth.enabled().includes(m[2])) { html(res, 400, plain('رابط معلم', `<h1>الدخول غير متاح</h1><p>${esc(r.error || '')}</p>`)); return true; }
+    const d = store.data(); const h = store.token(); d.handoff = d.handoff || {}; d.handoff[h] = { at: Date.now(), done: false, invite: m[1] }; store.save();
+    res.writeHead(302, { location: oauth.authUrl(m[2], h), 'cache-control': 'no-store' }); res.end(); return true;
   }
   if ((m = p.match(/^\/e\/([a-f0-9]{32})$/))) { const e = network.estByToken(m[1]); html(res, e ? 200 : 404, e ? estPage(e) : plain('معلم', '<h1>الرابط غير صالح</h1>')); return true; }
   if ((m = p.match(/^\/add\/p\/([a-f0-9]{32})$/))) { const pt = partners.byToken(m[1]); html(res, pt ? 200 : 404, pt ? shopAddPage(pt) : plain('معلم', '<h1>الرابط غير صالح</h1>')); return true; }
@@ -391,4 +406,4 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
   return false;
 }
 
-module.exports = { web, api, admin, linkPage, setupPage, estState, plain };
+module.exports = { web, api, admin, donePage, linkPage, setupPage, estState, plain };

@@ -2644,16 +2644,8 @@ async function webPages(req, res, url) {
         const r = network.bind(e.invite, u, claims, { identityFor, ua: req.headers['user-agent'] });
         store.save();
         if (r.error) return html(res, 409, netpages.plain('تعذّر الربط', `<h1>تعذّر الربط</h1><p>${pages.esc(r.error)}</p><a class="btn" href="/l/${pages.esc(e.invite)}">أعد المحاولة</a>`));
-        const to = network.next(r.inv);
-        if (!to) return html(res, 200, netpages.setupPage(r.inv));
-        const head = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
-        if (r.inv.type === 'supervisor') {
-          const tk = require('crypto').randomBytes(16).toString('hex'); d.adminSessions = d.adminSessions || {};
-          d.adminSessions[sha(tk)] = { email: r.inv.email, exp: now() + 12 * 3600 * 1000 }; store.save();
-          head['set-cookie'] = `dl_admin=${tk}; Path=/; Max-Age=${12 * 3600}; HttpOnly; Secure; SameSite=Lax`;
-        }
-        res.writeHead(200, head);
-        return res.end(netpages.plain('تم الربط', `<h1 class="ok">تم ربط حسابك</h1><p>احفظ هذه الصفحة أو أضفها إلى الشاشة الرئيسية.</p><a class="btn" href="${to}">افتح صفحتك</a><script>setTimeout(function(){location.replace(${JSON.stringify(to)})},900)</script>`));
+        if (!network.next(r.inv)) return html(res, 200, netpages.setupPage(r.inv));
+        return html(res, 200, netpages.donePage(r.inv, req.headers['user-agent']));
       }
       if (e.contact) { try { journeys.bind(e.contact, u); } catch (er) { logErr(er); } }
       if (e.worker) { try { claimWorkerByToken(e.worker, u); } catch (er) { logErr(er); } }   // رابط دعوة العامل: يربط الحساب بملفه بضغطة
@@ -2673,6 +2665,10 @@ async function webPages(req, res, url) {
       devdiag.rec(req, 'auth_fail', mm0[1] + (asJson ? ' native: ' : ' web: ') + String(err.message || err));
       try { console.log('AUTHFAIL ' + JSON.stringify({ t: new Date().toISOString(), prov: mm0[1], native: asJson, err: String(err.message || err).slice(0, 120), form_err: String(form.error || '').slice(0, 80), has_token: !!form.id_token, ua: String(req.headers['user-agent'] || '').slice(0, 140) })); } catch (_) {}
       if (asJson) return fail(res, 400, String(err.message || 'تعذّر الدخول'));
+      try {   // دخول من صفحة الدعوة تعذّر أو أُلغي: يعود لرابطه لا إلى «التطبيق»
+        const h1 = (d.handoff || {})[oauth.readState(form.state).handoff];
+        if (h1 && h1.invite) return html(res, 400, netpages.plain('لم يكتمل الدخول', `<h1>لم يكتمل الدخول</h1><a class="btn" href="/l/${pages.esc(h1.invite)}">أعد المحاولة</a>`));
+      } catch (_) {}
       return html(res, 400, msg(String(err.message || 'تعذّر الدخول'), false));
     }
   }
