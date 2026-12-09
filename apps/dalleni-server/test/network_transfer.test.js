@@ -48,7 +48,7 @@ test('إزالة مشرف بخطوة واحدة: معاينة، نقل تلقا�
   assert.ok(r.ok && r.left === 1 && !r.deleted);
   assert.equal(d.shops.s1.supervisorId, b); assert.equal(d.shops.s2.supervisorId, a);      // نُقل ما يُعرف حيّه فقط
   assert.ok(!d.staff[kA] && d.users.u1);                                                    // سُحبت الصلاحية وبقي الحساب
-  assert.ok(!d.invites.x1.doneAt && !d.invites.x1.userId);                                  // الدعوة عادت للتجربة
+  assert.ok(!d.invites.x1);                                                                  // وتختفي دعوته من القائمة فلا تبقى بطاقته
   assert.ok(d.formerStaff[a]);                                                              // ومستحقاته تبقى ظاهرة
   const r2 = (await call(`/api/admin/staff/${b}/remove`, { deleteAccount: true })).j;
   assert.ok(r2.ok && r2.deleted && !d.users.u2);

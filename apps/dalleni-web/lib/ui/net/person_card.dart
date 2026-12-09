@@ -337,7 +337,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
     if (j == null) return;
     final left = (j['left'] as num?) ?? 0;
     toast(context, [
-      deleteAccount ? (j['deleted'] == true ? 'حُذف ${i['name']} وحسابه' : 'سُحبت صلاحيته${j['blocked'] != null ? '، ولم يُحذف الحساب: ${j['blocked']}' : ''}') : 'سُحبت صلاحيته',
+      deleteAccount ? (j['deleted'] == true ? 'حُذف ${i['name']} وحسابه' : 'أُزيل من الإشراف ولم يُحذف حسابه: ${j['blocked'] ?? 'لا حساب مرتبط ببريده'}') : 'سُحبت صلاحيته',
       if ((j['movable'] as num? ?? 0) > 0) 'نُقل ${j['movable']} محلاً',
       if ((j['shopsDeleted'] as num? ?? 0) > 0) 'حُذف ${j['shopsDeleted']} محلاً',
       if (left > 0) '$left بلا مشرف',
@@ -626,8 +626,8 @@ class _PersonActionCardState extends State<PersonActionCard> {
             const SizedBox(height: 8),
           ],
           Wrap(spacing: 8, runSpacing: 6, children: [
-            OutlinedButton.icon(key: const Key('sup_revoke'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFE64A19), side: const BorderSide(color: Color(0xFFFF7043), width: 1.5)), onPressed: busy ? null : () => _remove(deleteAccount: false), icon: const Icon(Icons.person_off_outlined), label: const Text('اسحب الصلاحية (يبقى حسابه)')),
-            OutlinedButton.icon(key: const Key('sup_delete'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red, width: 1.5)), onPressed: busy ? null : () => _remove(deleteAccount: true), icon: const Icon(Icons.delete_outline), label: const Text('احذفه وحسابه')),
+            OutlinedButton.icon(key: const Key('sup_revoke'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFE64A19), side: const BorderSide(color: Color(0xFFFF7043), width: 1.5)), onPressed: busy ? null : () => _remove(deleteAccount: false), icon: const Icon(Icons.person_off_outlined), label: const Text('أزله من الإشراف (يبقى عميلاً)')),
+            OutlinedButton.icon(key: const Key('sup_delete'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red, width: 1.5)), onPressed: busy ? null : () => _remove(deleteAccount: true), icon: const Icon(Icons.delete_outline), label: const Text('احذفه نهائياً مع حسابه')),
           ]),
         ]),
       );

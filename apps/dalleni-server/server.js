@@ -1919,6 +1919,7 @@ async function admin(req, res, url, body) {
     const isMine = (x) => x.staffId === sid || (em0 && String(x.email || '').toLowerCase() === em0);
     const mineInv = Object.values(d.invites || {}).filter(isMine).map((x) => x.id);
     const freed = network.release(isMine);
+    for (const id of mineInv) delete d.invites[id];   // يختفي من القائمة فعلاً: لا دعوة معاد تفعيلها تُبقي بطاقته (شكوى المالك 2026-12-09)
     let deleted = false; let blocked = null;
     if (body.deleteAccount === true && em0) {
       const u = Object.values(d.users).find((x) => x.emailVerified && String(x.email || '').toLowerCase() === em0);
