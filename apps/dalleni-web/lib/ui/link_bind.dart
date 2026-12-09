@@ -144,6 +144,14 @@ class LinkBinder {
   static Timer? _timer;
   static void start(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) {
     _timer?.cancel();
+    try {
+      // عاد للتطبيق بعد أن ضغط رابط دعوته في المتصفح: افحص من جديد
+      _life ??= AppLifecycleListener(onResume: () {
+        _deferredAsked = false;
+        guestCheck();
+        tick(nav, msg);
+      });
+    } catch (_) {}
     var n = 0;
     _timer = Timer.periodic(const Duration(milliseconds: 400), (t) {
       if (++n > 150) {
@@ -156,6 +164,7 @@ class LinkBinder {
   }
 
   /// يُستدعى عند كل تغيّر في الجلسة: غير مسجّل ← شاشة الدخول مرة واحدة؛ مسجّل ← الربط
+  static AppLifecycleListener? _life;
   static int _retries = 0;
   static Future<void> tick(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) async {
     if (has) ScreenLog.note('ربط: tick pending=$_pending loggedIn=${session.loggedIn} loading=${session.loading} offline=${session.offline}');

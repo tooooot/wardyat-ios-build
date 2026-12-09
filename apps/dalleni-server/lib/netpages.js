@@ -59,20 +59,14 @@ function linkPage(r, token) {
   const play = `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_l_' + token)}`;   // رمز الدعوة يسافر مع التثبيت (Install Referrer)
   const apple = 'https://apps.apple.com/sa/app/id6822828381';
   return plain('رابط معلم', `<h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
-${inv.boundAt ? '<p class="ok"><b>حسابك مربوط ✓</b> حمّل التطبيق وادخل بالحساب نفسه.</p>' : `<a class="btn" href="/l/${token}/go/apple" style="background:#000;color:#fff">المتابعة بحساب Apple</a>
-<a class="btn" href="/l/${token}/go/google">المتابعة بحساب Google</a>`}
-<a class="btn" id="open" href="dalleni://l/${token}" style="background:#fff;color:#233d7b;border:1px solid #233d7b">فتح في تطبيق معلم</a>
-<p><b>ليس عندك التطبيق؟</b></p>
-<a class="btn" href="${apple}" style="background:#fff;color:#000;border:1px solid #000">App Store (آيفون)</a>
-<a class="btn" href="${play}" style="background:#fff;color:#233d7b;border:1px solid #233d7b">Google Play (أندرويد)</a>
-<p class="muted">الرابط خاص بك، لا تشاركه.</p>
+<a class="btn" id="open" href="${apple}">تحميل معلم</a>
+<p class="muted">بعد التثبيت اضغط «فتح» وسجّل دخولك.</p>
 <p class="muted" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) وأثراً مُجزّأً لعنوان شبكتك 30 دقيقة فقط، ثم تُمحى.</p>
 <script>(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);if(!ios&&!and)return;
 function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
 fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',fp:fp})}).then(store,store);}
-// يُنقل مباشرة لصفحة الدخول (آيفون: Apple، أندرويد: Google) مرة واحدة: الربط يتم هناك قبل تنزيل التطبيق
-var stay=${!!inv.boundAt},inapp=${!!r.inapp};var o=document.getElementById('open');if(o)o.addEventListener('click',function(){stay=true});
-function store(){if(stay||(and&&inapp))return;try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}setTimeout(function(){if(!stay)location.href='/l/${token}/go/'+(ios?'apple':'google')},300)}
+// يُنقل للمتجر مباشرة مرة واحدة؛ الربط يتم داخل التطبيق بعد الدخول
+function store(){try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}setTimeout(function(){location.href=ios?'${apple}':'${play}'},300)}
 var m=(ua.match(/Android [\\d.]+; ([^;)]+)/)||[])[1]||'',o=((ua.match(/(?:OS|Android) (\\d+)/)||[])[1])||'';
 if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platformVersion']).then(function(v){send(v.model||m,String(v.platformVersion||o).split('.')[0])},function(){send(m,o)})}else send(m,o);})();</script>
 <script>if(/Android/i.test(navigator.userAgent))document.getElementById('open').href='intent://moallem.wardyat.net/l/${token}#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(play)};end';</script>`);
