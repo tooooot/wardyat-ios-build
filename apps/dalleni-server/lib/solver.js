@@ -19,7 +19,7 @@ function solve({ category, visits = 1, rating = null, ratingCount = 0, recentCom
   if (!(price > 0)) { score.compensate = -1; score.refund = -1; }
   const order = Object.keys(score).filter((k) => score[k] >= 0).sort((a, b) => score[b] - score[a]);
   if (!why.redo_same && order.includes('redo_same')) why.redo_same = 'أسرع حل وبلا كلفة على العميل';
-  const amount = price > 0 ? Math.max(10, Math.min(cap, price, Math.round(price * (visits >= 3 ? 0.5 : 0.3) / 5) * 5 || 10)) : 0;
+  const amount = price > 0 ? Math.min(cap, price, Math.max(10, Math.round(price * (visits >= 3 ? 0.5 : 0.3) / 5) * 5)) : 0;
   return { order, why, amount };
 }
 
