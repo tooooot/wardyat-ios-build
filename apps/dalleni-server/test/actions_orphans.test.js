@@ -9,6 +9,7 @@ const scope = { inScope: () => true, userInScope: () => true };
 
 test('فني موثّق بلا محل، وفني أزاله محله: بطاقة «فنيون بلا محل» للمالك، ولا تُعدّ من له محل', () => {
   const d = store.data();
+  d.partners = d.partners || {}; d.workers = d.workers || {};
   d.partners.p1 = { id: 'p1', name: 'محل', status: 'active', phone: '966500000001' };
   d.workers.w1 = { id: 'w1', name: 'سالم', claimed: true, verified: true, userId: 'u1' };
   d.workers.w2 = { id: 'w2', name: 'ماجد', claimed: true, verified: true, userId: 'u2', partnerId: 'p1', partnerRemoved: true };
