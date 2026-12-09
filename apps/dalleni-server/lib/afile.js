@@ -1,6 +1,6 @@
 // «ملف الإجراء»: نموذج القراءة الجديد للشكوى (قائمة «عليّ الدور» + ملف واحد بخط زمني وبطاقة «المطلوب الآن»).
 // لا يغيّر شيئاً: يقرأ ما في التذاكر وملف المشكلة ويصف الإجراءات المتاحة؛ والتنفيذ يمرّ عبر المسارات الموجودة بآثارها كاملة (إشعارات وفنيو الضمان والصندوق).
-const store = require('./store'); const tickets = require('./tickets'); const casefile = require('./casefile'); const engine = require('./engine'); const solver = require('./solver');
+const store = require('./store'); const tickets = require('./tickets'); const casefile = require('./casefile'); const engine = require('./engine'); const solver = require('./solver'); const compsplit = require('./compsplit');
 const d = () => store.data(); const now = () => Date.now();
 const MIN = 60000;
 const OPEN = tickets.OPEN;
@@ -46,7 +46,7 @@ function nowCard(c, t, row, v) {
     return { who: 'المطلوب منك الآن', title: 'العميل يقول إن المشكلة لم تُحل. اخترنا لك الأنسب أولاً', options: rate([
       { key: 'redo_same', label: 'إصلاح مجاني من الفني نفسه', sub: 'بلا كلفة على العميل', effect: 'كلفته وقت الفني فقط', disabled: !!t.noSame, why: t.noSame ? 'العميل لا يريد الفني نفسه' : null, endpoint: ep, body: { action: 'redo_same' } },
       { key: 'replacement', label: 'أرسل فنياً بديلاً من فريقك', sub: team.length ? `${team.length} متاح` : 'لا فني متاح الآن', effect: 'زيارة بلا رسوم على العميل', disabled: !team.length, endpoint: ep, body: { action: 'replacement' }, needs: 'worker', workers: team },
-      { key: 'compensate', label: 'تعويض العميل من حصتك', sub: price > 0 ? `حتى ${max} ريال · المقترح ${sa}` : 'لا مبلغ مدفوع', effect: price > 0 ? `يُخصم من حصتك (${sa} ريال مقترحاً)` : null, disabled: !(price > 0), endpoint: ep, body: { action: 'compensate' }, needs: 'amount', max, suggestAmount: sa },
+      { key: 'compensate', label: 'تعويض العميل من حصتك', sub: price > 0 ? `حتى ${max} ريال · المقترح ${sa}` : 'لا مبلغ مدفوع', effect: price > 0 ? `يُقسَّم عند صرف المالك: ${compsplit.line(compsplit.plan(t, sa))}` : null, disabled: !(price > 0), endpoint: ep, body: { action: 'compensate' }, needs: 'amount', max, suggestAmount: sa },
     ]) };
   }
   if (c.role === 'a' && t.status === 'open_area') {
@@ -54,7 +54,7 @@ function nowCard(c, t, row, v) {
     return { who: 'المطلوب منك الآن', title: 'اقترح حلاً، وقراره للمالك', options: rate([
       { key: 'redo_same', label: 'إصلاح من الفني نفسه', sub: 'أسرع حل', effect: 'بلا كلفة مالية', disabled: !!t.noSame, endpoint: ep, body: { action: 'redo_same' } },
       { key: 'replacement', label: 'فني بديل', sub: 'يختاره المالك', effect: 'بلا كلفة على العميل', endpoint: ep, body: { action: 'replacement' } },
-      { key: 'refund', label: 'استرداد مبلغ للعميل', sub: `حتى ${cap} ريال · المقترح ${sa}`, effect: price > 0 ? `من صندوق التعويض (${sa} ريال مقترحاً)` : null, disabled: !(price > 0), endpoint: ep, body: { action: 'refund' }, needs: 'amount', max: cap, suggestAmount: sa },
+      { key: 'refund', label: 'استرداد مبلغ للعميل', sub: `حتى ${cap} ريال · المقترح ${sa}`, effect: price > 0 ? (t.kind === 'warranty' ? `من صندوق الضمان (${sa} ريال مقترحاً)` : `يُقسَّم: ${compsplit.line(compsplit.plan(t, sa))}`) : null, disabled: !(price > 0), endpoint: ep, body: { action: 'refund' }, needs: 'amount', max: cap, suggestAmount: sa },
       { key: 'reject', label: 'الشكوى لا تثبت', sub: 'مع ذكر السبب', effect: 'تُغلق بلا تعويض', endpoint: ep, body: { action: 'reject' } },
     ]) };
   }
@@ -62,7 +62,7 @@ function nowCard(c, t, row, v) {
     const ep = `/api/admin/tickets/${t.id}/resolve`; const pr = t.proposal; const sa = Math.min(sv.amount, cap);
     const amt = pr && pr.amount ? pr.amount : sa;
     return { who: 'المطلوب منك الآن', title: pr ? `${pr.by} اقترح: ${pr.label}` : 'القرار لك. هذا ما نقترحه', options: [
-      { key: 'upheld', label: pr && pr.amount ? `أعتمد وأصرف ${pr.amount} ريال` : 'تثبت الشكوى', sub: pr && pr.amount ? 'يُصرف من صندوق التعويض' : `مع تعويض (المقترح ${sa} ريال)`, effect: price > 0 ? `من صندوق التعويض (${amt} ريال)` : null, star: !!pr ? pr.action !== 'reject' : sv.order[0] !== 'reject', starWhy: pr ? 'اقتراح المشرف' : (sv.why[sv.order[0]] || null), endpoint: ep, body: { outcome: 'upheld', ...(pr && pr.amount ? { amount: pr.amount } : {}) }, needs: pr && pr.amount ? null : 'amount', max: cap, optionalAmount: true, suggestAmount: pr && pr.amount ? null : sa },
+      { key: 'upheld', label: pr && pr.amount ? `أعتمد وأصرف ${pr.amount} ريال` : 'تثبت الشكوى', sub: pr && pr.amount ? 'يُصرف من صندوق التعويض' : `مع تعويض (المقترح ${sa} ريال)`, effect: price > 0 ? (t.kind === 'warranty' ? `من صندوق الضمان (${amt} ريال)` : `يُقسَّم: ${compsplit.line(compsplit.plan(t, amt))}`) : null, star: !!pr ? pr.action !== 'reject' : sv.order[0] !== 'reject', starWhy: pr ? 'اقتراح المشرف' : (sv.why[sv.order[0]] || null), endpoint: ep, body: { outcome: 'upheld', ...(pr && pr.amount ? { amount: pr.amount } : {}) }, needs: pr && pr.amount ? null : 'amount', max: cap, optionalAmount: true, suggestAmount: pr && pr.amount ? null : sa },
       { key: 'rejected', label: 'أرفض الشكوى', sub: 'لا تثبت', effect: 'تُغلق بلا تعويض', star: !!pr && pr.action === 'reject', starWhy: pr && pr.action === 'reject' ? 'اقتراح المشرف' : null, endpoint: ep, body: { outcome: 'rejected' } },
     ] };
   }

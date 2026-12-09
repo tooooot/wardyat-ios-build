@@ -109,10 +109,14 @@ test('التعويض المالي من حصة المشرف: يُخصم من دف
   assert.equal((await r({ action: 'compensate', amount: 999 })).s, 400);                    // فوق سعر العمل
   const ok = await r({ action: 'compensate', amount: 20 }); assert.equal(ok.s, 200);
   assert.equal(d.tickets[id].status, 'resolved'); assert.equal(d.tickets[id].compensation.status, 'owed'); assert.equal(d.tickets[id].resolution.amount, 20);
-  assert.equal(partners.totals(sp).accrued, before - 20 + 5);                               // خُصم 20 من حصة المشرف، وتحرّرت حصة العمل المجمّدة (5)
+  assert.equal(partners.totals(sp).accrued, before + 5, 'لا خصم عند القرار: يُخصم عند تأكيد المالك');   // تحرّرت حصة العمل المجمّدة (5)
+  const sp0 = d.tickets[id].compensation.split; assert.equal(sp0.amount, 20); assert.equal(sp0.worker, 10); assert.equal(sp0.worker + sp0.shop + sp0.supervisor + sp0.platform, 20);
   const owed = (await call('GET', '/api/admin/compensations', null, null, 'k')).j.items.filter((x) => x.ticketId === id);
   assert.equal(owed.length, 1); assert.equal(owed[0].amount, 20); assert.equal(owed[0].partner, 'محل البلاغات');
-  assert.equal((await call('POST', `/api/admin/compensations/${id}/paid`, {}, null, 'k')).s, 200);
+  const dueBefore = (d.commissions || []).filter((x) => x.kind === 'compensation' && x.ticketId === id).length; assert.equal(dueBefore, 0);
+  const pd = await call('POST', `/api/admin/compensations/${id}/paid`, {}, null, 'k'); assert.equal(pd.s, 200); assert.equal(pd.j.split.worker, 10);
+  const wc = d.commissions.filter((x) => x.kind === 'compensation' && x.ticketId === id); assert.equal(wc.length, 1); assert.equal(wc[0].amount, 10); assert.equal(wc[0].status, 'due');
+  assert.equal(partners.totals(sp).accrued, before + 5 - sp0.shop, 'حصة المحل خُصمت عند الصرف');
   assert.equal((await call('GET', '/api/admin/compensations', null, null, 'k')).j.items.filter((x) => x.ticketId === id).length, 0);
   assert.equal((await call('POST', `/api/admin/compensations/${id}/paid`, {}, null, 'k')).s, 404);   // لا صرف مرتين
 });

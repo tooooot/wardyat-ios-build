@@ -167,7 +167,7 @@ const PERMS = {
   area: [['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
-  finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|compensations\/[^/]+\/paid|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
+  finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
 };
 const cleanDistricts = (a) => [...new Set((Array.isArray(a) ? a : []).map(String))].filter((i) => (db().districts || {})[i]);
 // نطاق مشرف المناطق: يرى ما كان داخل أحيائه فقط (غيره بلا قيد)
@@ -1187,6 +1187,17 @@ function stagePush(t, byId) {
   const to = [pt && pt.userId, est && est.userId, ...casefile.areaUsers(pt).map((u) => u.id), ...(['open_admin', 'upheld', 'rejected'].includes(t.status) ? ownerUsers().map((u) => u.id) : [])];
   casePush(to.filter((id) => id !== byId), { title: `شكوى: ${STAGE_AR[t.status] || ''}`, body: `${w.name || 'فني'} · افتح الملف واقرأ المحادثة`, urgent: tickets.OPEN.includes(t.status) }, casefile.rootOf(r).id);
 }
+// تأخر الدور 15 دقيقة: تذكير لصاحبه وتنبيه لمن فوقه (بلا نقل تلقائي)
+function turnNudges() {
+  for (const n of require('./lib/nudge').due()) {
+    const t = n.ticket; const r = db().requests[t.requestId]; if (!r) continue;
+    const pt = t.partnerId && (db().partners || {})[t.partnerId]; const w = db().workers[t.workerId] || {}; const est = w.estId && (db().establishments || {})[w.estId];
+    const users = (who) => who === 'shop' ? [pt && pt.userId, est && est.userId] : who === 'area' ? casefile.areaUsers(pt).map((u) => u.id) : ownerUsers().map((u) => u.id);
+    const rid = casefile.rootOf(r).id;
+    casePush(users(n.holder), { title: 'شكوى تنتظر إجراءك', body: `مرّت ${n.mins} دقيقة وعليك الدور. افتح الملف واختر الحل`, urgent: true }, rid);
+    if (n.above && n.above !== n.holder) casePush(users(n.above).filter((id) => !users(n.holder).includes(id)), { title: 'تأخر في شكوى', body: `${STAGE_AR[n.status]} منذ ${n.mins} دقيقة بلا إجراء`, urgent: false }, rid);
+  }
+}
 function caseNotify(c, o, authorId) {
   const t = c.ticket; const w = db().workers[c.current.assignedWorkerId];
   const to = [c.shop && c.shop.userId, ...(t && t.status === 'open_admin' ? ownerUsers().map((u) => u.id) : [])];
@@ -1221,7 +1232,7 @@ const duesMsg = (w) => `عليك مستحقات ${duesOf(w)} ريال عمولة
 function chargeCommission(r, w) {
   if (!(r.price > 0)) return null;
   const c = (db().commissions = db().commissions || []);
-  if (c.some((x) => x.requestId === r.id)) return null;
+  if (c.some((x) => x.requestId === r.id && x.kind !== 'compensation')) return null;
   const pay = partners.payee(r, w); const pt = pay && pay.p;   // عمولة المحل: صاحب الباركود أو محل العامل (واحد فقط)
   const platform = COMMISSION_FLAT(); const sponsor = pt ? partners.sponsorFlat() : 0;
   const dz = districts.nearest(r); const iv = dz ? investors.forDistrict(dz.id) : null; const investor = iv ? investors.flat() : 0;   // مستثمر الحي إن وُجد
@@ -1314,6 +1325,7 @@ function rtSweep() {
   for (const r of Object.values(db().requests)) if (['searching', 'waiting', 'open', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'].includes(r.status)) pushRequest(r);
   staffTick();
   shopnotify.run(ping).catch(logErr);
+  try { turnNudges(); } catch (e) { logErr(e); }
   try { collection.tick(ping, () => staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner')); } catch (e) { logErr(e); }
   network.sweep(); network.restore();
   for (const r of casefile.due()) ping(r.customerId, { title: 'هل انحلت المشكلة؟', body: 'جوابك يغلق الملف أو يفتح شكوى', data: { type: 'status', id: r.id }, tag: 'rep-' + r.id });
@@ -1820,9 +1832,9 @@ async function admin(req, res, url, body) {
     if (role === 'finance') { const f = finance.report(); out.decisions = [{ kind: 'payments', text: `${(f.pendingPayments || []).length} تحويل بانتظار تأكيدك`, tab: 'money' }, { kind: 'due', text: `${f.dueFromWorkers} ريال عمولات مستحقة على الفنيين`, tab: 'money' }]; }
     return send(res, 200, out);
   }
-  if (p === '/compensations' && m === 'GET') return send(res, 200, { items: Object.values(tickets.all()).filter((t) => t.compensation && t.compensation.status === 'owed').map((t) => { const q = db().requests[t.requestId] || {}; const u = db().users[q.customerId] || {}; const pt = (db().partners || {})[t.partnerId] || {}; return { ticketId: t.id, amount: t.compensation.amount, customer: u.name || '', phone: u.phone || null, partner: pt.name || '', at: t.compensation.at }; }) });
+  if (p === '/compensations' && m === 'GET') return send(res, 200, { items: Object.values(tickets.all()).filter((t) => t.compensation && t.compensation.status === 'owed').map((t) => { const q = db().requests[t.requestId] || {}; const u = db().users[q.customerId] || {}; const pt = (db().partners || {})[t.partnerId] || {}; return { ticketId: t.id, amount: t.compensation.amount, customer: u.name || '', phone: u.phone || null, partner: pt.name || '', at: t.compensation.at, split: t.compensation.split || null }; }) });
   mm = p.match(/^\/compensations\/([^/]+)\/paid$/);
-  if (mm && m === 'POST') { const t = tickets.all()[mm[1]]; if (!t || !t.compensation || t.compensation.status !== 'owed') return fail(res, 404, 'غير موجود أو مصروف'); t.compensation.status = 'paid'; t.compensation.paidAt = now(); t.compensation.paidBy = req.admin && req.admin.name; audit('compensationPaid', { ticket: t.id, amount: t.compensation.amount, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true }); }
+  if (mm && m === 'POST') { const t = tickets.all()[mm[1]]; if (!t || !t.compensation || t.compensation.status !== 'owed') return fail(res, 404, 'غير موجود أو مصروف'); t.compensation.status = 'paid'; t.compensation.paidAt = now(); t.compensation.paidBy = req.admin && req.admin.name; const sp0 = require('./lib/compsplit').apply(t, req.admin && req.admin.name); audit('compensationPaid', { ticket: t.id, amount: t.compensation.amount, split: sp0, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true, split: sp0 }); }
   const supInfo = (sid) => ({
     shops: Object.values(d.shops || {}).filter((x) => x.supervisorId === sid).length,
     due: (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === sid && e.status === 'accrued').reduce((a, e) => a + e.share, 0),

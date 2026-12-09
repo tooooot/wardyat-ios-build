@@ -84,13 +84,12 @@ function supervisorResolve(partner, id, { action, workerId, note, amount }) {
     if (!w.verified || !w.claimed || w.paused) return { ok: false, error: 'هذا الفني غير متاح الآن' };
     const j = createWarrantyJob(r, w, t); t.replacementRequestId = j.id; out.job = j;
   } else if (action === 'compensate') {
-    // تعويض مالي يتحمله المشرف من حصته: قيد سالب في دفتره، وتصرفه الإدارة للعميل. سقفه سعر العمل وسقف المطالبات
+    // تعويض مالي مقسّم على الفني والمحل والمشرف (50/30/20) ويصرفه المالك للعميل. سقفه سعر العمل وسقف المطالبات
     const cap = Math.min(Number(process.env.CLAIM_CAP || 200), Number(r && r.price) || 0); const amt = Math.round(Number(amount));
     if (!(cap > 0)) return { ok: false, error: 'لا مبلغ مدفوع على هذا العمل ليُعوَّض منه' };
     if (!(amt >= 1) || amt > cap) return { ok: false, error: `المبلغ من 1 إلى ${cap} ريال` };
-    d().ledger = d().ledger || [];
-    d().ledger.push({ id: store.id('l'), at: now(), partnerId: partner.id, workerId: t.workerId, requestId: r.id, ticketId: t.id, price: 0, commission: 0, share: -amt, status: 'accrued', kind: 'compensation' });
-    t.compensation = { amount: amt, status: 'owed', at: now() }; out.amount = amt;
+    // التقسيم يُسجَّل الآن ويُخصم عند تأكيد المالك الصرف (50% فني، 30% محل، 20% مشرف)
+    t.compensation = { amount: amt, status: 'owed', at: now(), charge: true, split: require('./compsplit').plan(t, amt) }; out.amount = amt;
   } else if (action === 'redo_same' && t.noSame) return { ok: false, error: 'العميل لا يريد الفني نفسه: أرسل بديلاً أو عوّضه' };
   else if (action !== 'redo_same') return { ok: false, error: 'إجراء غير معروف' };
   if (t.claimId) control.resolveClaim(t.claimId, { outcome: 'rejected', note: 'حُلّ عبر المشرف' });   // يفكّ تجميد الحصة أولاً
@@ -144,7 +143,10 @@ function adminResolve(id, { outcome, amount, note }, by) {
     const cap = Number(process.env.CLAIM_CAP || 200);
     const open = t.claimId && f.claims.find((c) => c.id === t.claimId && c.status === 'open');
     if (open) { const rc = control.resolveClaim(t.claimId, { outcome: 'upheld', amount, note }); paid = rc.ok ? rc.claim.paid : 0; }
-    else { paid = Math.max(0, Math.min(Number(amount) || 0, f.in - f.out, cap)); f.out += paid; }   // المطالبة حُسمت عبر المشرف ثم صُعّدت: يُصرف من الصندوق مباشرة
+    else if (t.kind !== 'warranty') {   // بلاغ خارج الضمان: يتحمله الأطراف بالتقسيم لا صندوق الضمان
+      paid = Math.max(0, Math.min(Number(amount) || 0, cap));
+      if (paid > 0) t.compensation = { amount: paid, status: 'owed', at: now(), charge: true, source: 'owner', split: require('./compsplit').plan(t, paid) };
+    } else { paid = Math.max(0, Math.min(Number(amount) || 0, f.in - f.out, cap)); f.out += paid; }   // المطالبة حُسمت عبر المشرف ثم صُعّدت: يُصرف من الصندوق مباشرة
     t.status = 'upheld';
     // «العميل لم يدفع» وثبت: توقف طلباته حتى يسدد، ولا عمولة على الفني
     if (t.reporter === 'worker' && t.category === 'unpaid') {

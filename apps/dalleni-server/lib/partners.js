@@ -90,7 +90,7 @@ function accrue(req) {
 const supervisorFlat = () => Number(process.env.SUPERVISOR_FLAT || 2);
 const supervisorTotals = (staffId) => {
   const l = (d().ledger || []).filter((x) => x.kind === 'supervisor' && x.staffId === staffId && x.status !== 'void');
-  return { orders: l.length, total: l.reduce((a, x) => a + x.share, 0), paid: l.filter((x) => x.status === 'paid').reduce((a, x) => a + x.share, 0), perOrder: supervisorFlat() };
+  return { orders: l.filter((x) => !x.comp).length, total: l.reduce((a, x) => a + x.share, 0), paid: l.filter((x) => x.status === 'paid').reduce((a, x) => a + x.share, 0), perOrder: supervisorFlat() };
 };
 
 
