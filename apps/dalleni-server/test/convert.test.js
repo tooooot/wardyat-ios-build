@@ -123,3 +123,18 @@ test('بعد التبديل الرابط القديم يموت، والإصلا�
   assert.equal(cv.repair(), 1); assert.equal(d.staff.gggggggggg77, undefined); assert.equal(d.shops.s7.supervisorId, undefined);
   assert.equal(cv.repair(), 0);
 });
+
+test('الشجرة الكاملة: مشرف ← محل ← فني ودعوات معلّقة وألوان التفاعل', () => {
+  const d = reset(); const tree = require('../lib/tree');
+  d.staff.hhhhhhhhhh88 = { name: 'مشرف', role: 'area', email: 'h@x.com', phone: '966555000001', districts: [], at: 1 };
+  d.shops.s8 = { id: 's8', name: 'م', supervisorId: 'hhhhhhhhhh', phone: '966555000002' };
+  d.partners.p8 = { id: 'p8', name: 'محل', phone: '966555000002', status: 'active', shopId: 's8', userId: 'u8' };
+  d.users.u8 = { id: 'u8', seenAt: Date.now() - 3600e3 };
+  d.workers.w8 = { id: 'w8', name: 'فني', partnerId: 'p8', claimed: true, verified: true, userId: 'u9', jobs: 2 };
+  network.add('worker', [{ name: 'جديد', phone: '966555000003' }], { type: 'shop', id: 'p8', name: 'محل' }, null, norm);
+  const t = tree.full();
+  const sup = t.root.children[0]; assert.equal(sup.role, 'supervisor');
+  const shop = sup.children[0]; assert.equal(shop.level, 'hot');
+  assert.ok(shop.children.some((c) => c.role === 'worker' && !c.invite)); assert.ok(shop.children.some((c) => c.invite && c.level === 'idle'));
+  assert.equal(t.invites.total, 1); assert.equal(shop.inv.total, 1);
+});

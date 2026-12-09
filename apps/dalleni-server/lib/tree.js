@@ -37,4 +37,50 @@ function build(role, id) {
   }
   return { up: [], root: nEst(x.e, true) };
 }
-module.exports = { build };
+
+// ---------- الشجرة الكاملة (2026-12-09): كل الأدوار والدعوات بألوان التفاعل ----------
+const DAY = 864e5;
+/** مستوى التفاعل: idle رمادي · sent أصفر · opened برتقالي · setup أزرق · linked ربط بلا بيانات نشاط · hot أخضر غامق · warm أخضر · cold أحمر · frozen داكن */
+const LEVELS = { idle: 'دعوة لم تُرسل', sent: 'أُرسلت ولم تُفتح', opened: 'فتح الرابط ولم يدخل', setup: 'دخل ولم يكمل', linked: 'مرتبط (لا بيانات نشاط بعد)', hot: 'نشط اليوم', warm: 'نشط هذا الأسبوع', cold: 'ارتبط ثم غاب أكثر من أسبوع', frozen: 'مجمَّد' };
+const invLevel = (i) => (i.boundAt ? 'setup' : i.openedAt ? 'opened' : i.sentAt ? 'sent' : 'idle');
+const actLevel = (at, frozen) => (frozen ? 'frozen' : !at ? 'linked' : Date.now() - at < DAY ? 'hot' : Date.now() - at < 7 * DAY ? 'warm' : 'cold');
+const seenOf = (userId) => { const u = userId && (d().users || {})[userId]; return u ? u.seenAt || null : null; };
+const myInv = (role, id) => Object.values(d().invites || {}).filter((i) => i.by && i.by.type === role && i.by.id === id && i.expiresAt !== 0);
+const invStat = (list) => ({ total: list.length, sent: list.filter((i) => i.sentAt).length, opened: list.filter((i) => i.openedAt).length, done: list.filter((i) => i.doneAt).length });
+
+function full() {
+  const shops = d().shops || {}; const staff = d().staff || {};
+  const lvlCount = {}; const bump = (l) => { lvlCount[l] = (lvlCount[l] || 0) + 1; };
+  const mk = (n, level, last) => { n.level = level; n.last = last || null; if (!n.invite) bump(level); return n; };
+  const pendingFor = (role, id) => myInv(role, id).filter((i) => !i.doneAt).map((i) => mk({ role: i.type, id: i.id, name: i.name, phone: i.phone, invite: true, sub: `دعوة ${LEVELS[invLevel(i)] ? '· ' + LEVELS[invLevel(i)] : ''}`, since: i.sentAt || i.createdAt, children: [] }, invLevel(i), null));
+  const workerNode = (w) => mk({ role: 'worker', id: w.id, name: w.name, phone: w.phone, sub: `${wState(w)}${w.jobs ? ` · ${w.jobs} مهمة` : ''}`, children: [] }, actLevel(Math.max(seenOf(w.userId) || 0, w.lastSeen || 0) || null, !!w.suspendedAt), Math.max(seenOf(w.userId) || 0, w.lastSeen || 0) || null);
+  const shopNode = (pt) => {
+    const ws = Object.values(d().workers || {}).filter((w) => w.partnerId === pt.id && !w.partnerRemoved && !w.test && (w.claimed || w.userId));
+    const inv = invStat(myInv('shop', pt.id));
+    const n = { role: 'shop', id: pt.id, name: pt.name, phone: pt.phone, sub: `${ws.length} فنيين`, inv, children: [...ws.map(workerNode), ...pendingFor('shop', pt.id)] };
+    return mk(n, actLevel(seenOf(pt.userId), pt.status !== 'active'), seenOf(pt.userId));
+  };
+  const supNode = ([h, st]) => {
+    const sid = h.slice(0, 10); const mine = Object.values(shops).filter((x) => x.supervisorId === sid);
+    const parts = Object.values(d().partners || {}).filter((p) => !p.test && mine.some((x) => x.id === p.shopId));
+    const us = Object.values(d().users || {}).find((u) => u.emailVerified && st.email && String(u.email || '').toLowerCase() === String(st.email).toLowerCase());
+    const dist = (st.districts || []).map((i) => ((d().districts || {})[i] || {}).name).filter(Boolean).join('، ');
+    const n = { role: 'supervisor', id: sid, name: st.name, phone: st.phone, sub: `${dist || 'بلا حي'} · ${parts.length} محلات`, inv: invStat(myInv('supervisor', sid)), children: [...parts.map(shopNode), ...pendingFor('supervisor', sid)] };
+    return mk(n, actLevel(us && seenOf(us.id), !!st.suspended), us && seenOf(us.id));
+  };
+  const sups = Object.entries(staff).filter(([, st]) => st.role === 'area' && !st.test).map(supNode);
+  const supervised = new Set(Object.values(shops).filter((x) => x.supervisorId).map((x) => x.id));
+  const loose = Object.values(d().partners || {}).filter((p) => !p.test && !supervised.has(p.shopId)).map(shopNode);
+  const free = Object.values(d().workers || {}).filter((w) => !w.test && (w.claimed || w.userId) && (!w.partnerId || w.partnerRemoved)).map(workerNode);
+  const ownerInv = myInv('owner', 'owner').filter((i) => !i.doneAt);
+  const root = { role: 'owner', id: 'owner', name: 'معلم', sub: `${sups.length} مشرفين · ${loose.length + sups.reduce((a, x) => a + x.children.filter((c) => !c.invite).length, 0)} محلات`, children: [
+    ...sups,
+    ...(loose.length ? [{ role: 'group', id: 'loose', name: 'محلات بلا مشرف', sub: `${loose.length}`, children: loose, level: null }] : []),
+    ...(free.length ? [{ role: 'group', id: 'free', name: 'فنيون بلا محل', sub: `${free.length}`, children: free, level: null }] : []),
+    ...(ownerInv.length ? [{ role: 'group', id: 'ownerinv', name: 'دعوات المالك المعلّقة', sub: `${ownerInv.length}`, children: ownerInv.map((i) => mk({ role: i.type, id: i.id, name: i.name, phone: i.phone, invite: true, sub: `دعوة · ${LEVELS[invLevel(i)]}`, children: [] }, invLevel(i), null)), level: null }] : []),
+  ] };
+  const all = Object.values(d().invites || {}).filter((i) => i.expiresAt !== 0);
+  const byType = {}; for (const i of all) { const b = (byType[i.type] = byType[i.type] || { total: 0, sent: 0, done: 0 }); b.total++; if (i.sentAt) b.sent++; if (i.doneAt) b.done++; }
+  return { root, levels: LEVELS, counts: lvlCount, invites: { ...invStat(all), byType, unsent: all.filter((i) => !i.sentAt && !i.doneAt).length }, trackingSince: Math.min(...Object.values(d().users || {}).map((u) => u.seenAt || Infinity)) };
+}
+module.exports = { build, full };

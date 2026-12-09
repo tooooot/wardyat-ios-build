@@ -2,12 +2,14 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
+import '../../session.dart';
 import '../ext.dart';
 import 'add_people.dart';
 import 'areas.dart';
 import 'add_supervisor.dart';
 import '../send_invite.dart';
 import 'common.dart';
+import 'tree_all.dart';
 import '../staff_home.dart' show staffNavBar;
 
 class NetworkAdminScreen extends StatefulWidget {
@@ -75,7 +77,7 @@ class _NetworkAdminState extends State<NetworkAdminScreen> {
     int count(String t) => items.where((i) => i['type'] == t).length;
     int linked(String t) => items.where((i) => i['type'] == t && i['status'] == 'linked').length;
     return Scaffold(
-      appBar: AppBar(title: const Text('المشرفون والمحلات')),
+      appBar: AppBar(title: const Text('المشرفون والمحلات'), actions: [if (session.isStaff) IconButton(key: const Key('open_tree_all'), tooltip: 'الشجرة الكاملة', icon: const Icon(Icons.account_tree), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TreeAllScreen())))]),
       bottomNavigationBar: staffNavBar(context),
       body: d == null
           ? const Center(child: CircularProgressIndicator())

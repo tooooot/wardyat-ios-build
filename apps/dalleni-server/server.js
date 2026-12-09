@@ -730,6 +730,7 @@ async function api(req, res, url) {
   // ----- بقية المسارات تتطلب تسجيل دخول -----
   const user = authUser(req);
   if (!user) return fail(res, 401, 'سجّل الدخول أولاً');
+  if (now() - (user.seenAt || 0) > 120e3) { user.seenAt = now(); store.save(); }   // آخر ظهور: يلوّن شجرة المالك
 
   if (p === '/api/support') {
     db().support = db().support || {}; const th = db().support[user.id] = db().support[user.id] || { userId: user.id, name: user.name || user.phone || 'عميل', messages: [], unread: 0, at: 0 };

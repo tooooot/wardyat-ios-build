@@ -7,6 +7,7 @@ import 'package:fanni/native.dart';
 import 'package:fanni/ui/link_bind.dart';
 import 'package:fanni/ui/net/add_people.dart';
 import 'package:fanni/ui/net/setup.dart';
+import 'package:fanni/ui/net/tree_all.dart';
 import 'package:fanni/ui/net/shop_home.dart';
 import 'package:fanni/ui/send_invite.dart';
 import 'package:fanni/ui/net/pay_to.dart';
@@ -740,5 +741,32 @@ void main() {
     (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
     await t.pumpAndSettle();
     expect(server.where('POST', '/api/admin/staff/a1b2c3d4e5/remove').single.$3, {'deleteAccount': true, 'transferTo': 'delete'});
+  });
+
+  testWidgets('الشجرة الكاملة: ملخص الدعوات وألوان التفاعل وتصفية بالمستوى', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/people/tree/all', {
+      'levels': {'idle': 'دعوة لم تُرسل', 'hot': 'نشط اليوم', 'cold': 'ارتبط ثم غاب أكثر من أسبوع'}, 'counts': {'hot': 1, 'cold': 1, 'idle': 1}, 'trackingSince': 1,
+      'invites': {'total': 3, 'sent': 2, 'opened': 1, 'done': 1, 'unsent': 1, 'byType': {'shop': {'total': 2, 'sent': 1, 'done': 1}}},
+      'root': {'role': 'owner', 'id': 'owner', 'name': 'معلم', 'sub': '1 مشرفين', 'children': [
+        {'role': 'supervisor', 'id': 's1', 'name': 'سعد', 'level': 'hot', 'last': DateTime.now().millisecondsSinceEpoch, 'inv': {'total': 2, 'sent': 1, 'opened': 1, 'done': 1}, 'children': [
+          {'role': 'shop', 'id': 'p1', 'name': 'محل أ', 'level': 'cold', 'children': []},
+          {'role': 'worker', 'id': 'i1', 'name': 'جديد', 'invite': true, 'level': 'idle', 'children': []},
+        ]},
+      ]},
+    });
+    await t.pumpWidget(const MaterialApp(home: TreeAllScreen()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('tree_inv_total')), findsOneWidget);
+    expect(find.textContaining('3 دعوة'), findsOneWidget);
+    expect(find.byKey(const Key('tinv_supervisor:s1')), findsOneWidget);
+    expect(find.text('محل أ'), findsNothing);                      // مطوية حتى تُفتح
+    await t.tap(find.byKey(const Key('ta_supervisor:s1')));
+    await t.pumpAndSettle();
+    expect(find.text('محل أ'), findsOneWidget);
+    expect(find.text('جديد'), findsOneWidget);
+    await t.tap(find.byKey(const Key('lv_cold')));
+    await t.pumpAndSettle();
+    expect(find.text('محل أ'), findsOneWidget); expect(find.text('جديد'), findsNothing);   // التصفية بالمستوى
   });
 }
