@@ -156,7 +156,10 @@ function match(fp, ip) {
   if (!hitRate('m:' + ip, 20)) return { error: 'محاولات كثيرة' };
   const f = cleanFp(fp); const out = [];
   for (const h of liveHints()) { if (!sameFp(h.fp, f)) continue; const inv = byToken(h.token); if (inv && !inv.boundAt && !inv.doneAt) evid(inv, 'app_match', { ip, ua: f.plat }); if (inv && !inv.boundAt && !inv.doneAt && !out.some((o) => o.name === inv.name && o.type === inv.type)) out.push({ mid: h.mid, name: inv.name, type: inv.type }); }
-  return { matches: out.slice(0, 5) };
+  // ربط من صفحة الدعوة ولم يدخل التطبيق بعد: التطبيق يعرض له الدخول بالحساب نفسه بدل شاشة العميل (بلا أسماء)
+  const done = liveHints().filter((h) => sameFp(h.fp, f)).map((h) => byToken(h.token)).find((x) => x && x.boundAt && x.userId);
+  const u = done && (d().users || {})[done.userId];
+  return { matches: out.slice(0, 5), ...(u ? { bound: String((u.identities || [])[0] || '').split(':')[0] } : {}) };
 }
 // يستلم الرمز بعد تأكيد المستخدم لاسمه؛ مرة واحدة
 function claim(mid, ip) {
@@ -292,6 +295,7 @@ function bind(token, user, claims, { identityFor, ua, did, ip }) {
   inv.boundAt = inv.boundAt || now(); inv.userId = user.id; inv.setupKey = store.token(); inv.setupAt = now();
   // ما سبق من أخطاء لهذه الدعوة انحلّ
   for (const x of linklog()) if (x.inviteId === inv.id && !x.resolved) { x.resolved = true; x.resolvedAt = now(); }
+  for (const h of HINTS) if (h.token === inv.token) h.t = now();
   evid(inv, 'bind', { did, ip, ua, uid: user.id });
   store.save(); if (inv.type === 'est') restore();
   return { ok: true, inv };

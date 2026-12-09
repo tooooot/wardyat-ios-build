@@ -175,7 +175,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   child: Center(child: ClipRRect(borderRadius: BorderRadius.circular(22), child: Image.asset('assets/brand/logo.png', key: const Key('brand_logo'), width: 84, height: 84, semanticLabel: 'معلم'))),
                 ),
                 const SizedBox(height: 14),
-                Text(LinkBinder.invited && LinkBinder.has ? 'ادخل لتفعيل دعوتك' : 'سجّل دخولك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text(LinkBinder.gate.value != null || (LinkBinder.invited && LinkBinder.has) ? 'ادخل لتفعيل دعوتك' : 'سجّل دخولك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 22),
                 if (_waiting) ...[
                   const Center(child: SizedBox(width: 44, height: 44, child: CircularProgressIndicator(strokeWidth: 4))),
@@ -186,14 +186,14 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 8),
                   TextButton(key: const Key('login_cancel'), onPressed: () => setState(() { _cancel = true; _waiting = false; }), child: const Text('إلغاء')),
                 ] else ...[
-                  if (_providers.contains('apple'))
+                  if (_providers.contains('apple') && LinkBinder.gate.value != 'google')
                     FilledButton.icon(
                       onPressed: () => _social('apple'),
                       icon: const Icon(Icons.apple),
                       label: const Text('المتابعة بحساب Apple'),
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: Colors.black, foregroundColor: Colors.white),
                     ),
-                  if (_providers.contains('google')) ...[
+                  if (_providers.contains('google') && LinkBinder.gate.value != 'apple') ...[
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       onPressed: () => _social('google'),

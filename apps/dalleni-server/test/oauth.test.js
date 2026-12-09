@@ -149,3 +149,14 @@ test('رابط الدعوة: يذهب للدخول مباشرة ويُربط م�
   assert.equal(ok.status, 200); assert.ok(html.includes('تم ربط حسابك'), html.slice(0, 300));
   assert.ok(store.data().invites[inv.id].boundAt);
 });
+
+test('بعد الربط من الويب: التطبيق يعرف أن هذا الجهاز مدعو وبأي حساب', async () => {
+  const network = require('../lib/network');
+  network.add('supervisor', [{ name: 'هدى', phone: '0551112244' }], { type: 'owner', id: 'owner', name: 'الإدارة' }, {}, (p) => '966' + String(p).slice(1));
+  const inv = Object.values(store.data().invites).find((x) => x.name === 'هدى');
+  const fp = { plat: 'ios', scr: '390x844@3', lang: 'ar', tz: 'Asia/Riyadh' };
+  await call('POST', '/api/link/hint', { token: inv.token, fp });
+  const go = await fetch(`${base}/l/${inv.token}/go/apple`, { redirect: 'manual' }); const u = new URL(go.headers.get('location'));
+  await cb('apple', { state: u.searchParams.get('state'), id_token: sign(claimsFor(u.searchParams.get('nonce'), { iss: 'https://appleid.apple.com', aud: 'Net.test.signin', sub: 'a-10', email: 'huda@x.test', email_verified: true })) });
+  assert.equal((await call('POST', '/api/link/match', { fp })).j.bound, 'apple');
+});

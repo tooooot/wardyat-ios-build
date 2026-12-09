@@ -48,6 +48,19 @@ class LinkBinder {
     invited = _pending != null && !_shopQr;
   }
 
+  /// زائر جهازه فتح دعوة قبل دقائق: null لا، '' مدعو، 'apple' أو 'google' ارتبط به فلا تظهر له شاشة العميل
+  static final gate = ValueNotifier<String?>(null);
+  static Future<void> guestCheck() async {
+    if (Api.token != null) return;
+    try {
+      final fp = await Native.deviceFpFn();
+      if (fp['plat'] == null) return;
+      final r = await Api.post('/api/link/match', {'fp': fp});
+      final b = r['bound'] as String?;
+      if (b != null || (r['matches'] as List? ?? []).isNotEmpty) gate.value = b ?? '';
+    } catch (_) {}
+  }
+
   static const _refDone = 'ref_done';
   static const _dlSkip = 'dl_skip';
   static bool _deferredAsked = false;
