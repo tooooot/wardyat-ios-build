@@ -84,10 +84,10 @@ test('مشرف هو نفسه صاحب محل: صفحة واحدة بالدوري
   assert.ok(net.shop && net.supervisor); assert.equal(net.shop.name, 'محل سعد');
 });
 
-test('صفحة الرابط لمن ليس عنده التطبيق: متجران وزر فتح، بلا دخول ويب', async () => {
+test('صفحة الرابط لمن ليس عنده التطبيق: متجران وزر فتح، ودخول Apple وGoogle للربط (طلب المالك)', async () => {
   const inv = await invite('shop', 'محل جديد', '0555200003', { key: 'k' });
   const t = await (await fetch(base + pathOf(inv))).text();
-  assert.match(t, /dalleni:\/\/l\//); assert.match(t, /apps\.apple\.com/); assert.match(t, /play\.google\.com/); assert.doesNotMatch(t, /\/go\/google/);
+  assert.match(t, /dalleni:\/\/l\//); assert.match(t, /apps\.apple\.com/); assert.match(t, /play\.google\.com/); assert.match(t, /\/go\/apple/);
   for (const m of t.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
   const aasa = (await call('GET', '/.well-known/apple-app-site-association')).j; assert.ok(aasa.applinks.details[0].components.some((c) => c['/'] === '/l/*'));
 });
