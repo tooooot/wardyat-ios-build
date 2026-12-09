@@ -17,6 +17,7 @@ import '../realtime.dart';
 import '../native.dart';
 import 'ext.dart';
 import 'case_screen.dart' show openCase;
+import 'af_screen.dart' show AfInboxScreen;
 import 'ops_request.dart';
 import 'metrics.dart';
 import 'control_admin.dart';
@@ -952,6 +953,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(padding: const EdgeInsets.all(12), children: [
+        Card(color: const Color(0xFFFFF3CD), child: ListTile(key: const Key('af_inbox'), leading: const Icon(Icons.flag_outlined), title: const Text('الشكاوى: عليّ الدور'), subtitle: const Text('ملف إجراء لكل شكوى'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AfInboxScreen())))),
         SizedBox(width: double.infinity, child: SegmentedButton<String>(
           showSelectedIcon: false,
           style: const ButtonStyle(visualDensity: VisualDensity.standard, minimumSize: WidgetStatePropertyAll(Size(48, 48)), padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4))),

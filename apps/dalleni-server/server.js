@@ -1057,6 +1057,13 @@ async function api(req, res, url) {
     if (!claimWorkerByToken(mt[2], user)) return fail(res, 409, 'تعذّر ربط حسابك بهذه الدعوة');
     store.save(); return send(res, 200, { ok: true, message: 'تم ربط حسابك بملفك، أكمل بياناتك وفعّل «متصل»' });
   }
+  if (p === '/api/me/af' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/afile').inbox(user, { who, inScope })); }
+  const af = p.match(/^\/api\/me\/af\/([^/]+)$/);
+  if (af && m === 'GET') {   // «ملف الإجراء»: نموذج قراءة جديد فوق ملف المشكلة والتذاكر
+    const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
+    const c0 = casefile.open(user, af[1], { who, inScope }); if (!c0) return fail(res, 404, 'غير موجود');
+    return send(res, 200, require('./lib/afile').fileView(c0));
+  }
   const cs = p.match(/^\/api\/me\/case\/([^/]+)(?:\/(msg|money|file|propose|sponsor)(?:\/([\w.-]+))?)?$/);
   if (cs) {
     const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
