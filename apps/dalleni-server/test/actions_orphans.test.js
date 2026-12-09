@@ -25,7 +25,7 @@ test('مؤسسة تنتظر اعتماد المالك: بطاقة عنده، و�
   const cards = actions.compute({ role: 'owner' }, scope).cards;
   assert.equal(cards.find((x) => x.key === 'est_wait').count, 1);
   assert.ok(!cards.find((x) => x.key === 'orphans').tops.includes('هاني'));
-  const t = require('../lib/tree').full();
+  const t = require('../lib/tree').full().root;
   const g = t.children.find((x) => x.id === 'ests'); assert.ok(g, 'لا مجموعة مؤسسات');
   assert.equal(g.children[0].children[0].name, 'هاني');
   const free = t.children.find((x) => x.id === 'free'); assert.ok(!free || !free.children.some((x) => x.name === 'هاني'));
