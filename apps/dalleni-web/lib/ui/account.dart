@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
-import 'link_bind.dart';
 import '../main.dart';
 import 'upload.dart';
 import 'widgets.dart';
@@ -39,16 +38,6 @@ class AccountScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final u = session.user ?? const {};
     final w = session.worker;
-    final role = session.staffMode && session.isStaff ? 'staff' : (session.workerMode ? 'worker' : 'customer');
-    void pick(String r) {
-      if (r == 'staff') {
-        session.setStaff();
-      } else {
-        session.setMode(r == 'worker');
-      }
-      Navigator.of(context).popUntil((x) => x.isFirst);
-    }
-
     return Scaffold(
       appBar: AppBar(title: const Text('حسابي'), automaticallyImplyLeading: !embedded),
       bottomNavigationBar: embedded ? null : roleNavBar(context, customerIndex: 0, workerIndex: 3, customerNeutral: true),   // العميل: لا تبويب لحسابي فلا يُضاء تبويب خاطئ
@@ -67,56 +56,8 @@ class AccountScreen extends StatelessWidget {
           const SizedBox(height: 14),
           OutlinedButton.icon(key: const Key('edit_worker'), onPressed: onEditWorker, icon: const Icon(Icons.edit_outlined), label: const Text('تعديل ملفي كفني')),
         ],
-        // من جاء بدعوة دوره معروف: لا يُسأل ولا يُخيَّر (قرار المالك 2026-12-09)
-        if (!session.isStaff && (u['invited'] == true || LinkBinder.invited)) ...[
-          if (extra != null) ...[const SizedBox(height: 20), extra!],
-        ] else ...[
-        const SizedBox(height: 24),
-        const Text('أنا في معلم…', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const SizedBox(height: 8),
-        // ثلاثة أدوار متساوية في صف واحد: عميل، فني، صاحب محل (والإدارة رابعاً لمن له صلاحيتها)
-        Row(key: const Key('role_switch'), children: [
-          for (final t in [
-            ('customer', 'عميل', Icons.home_outlined),
-            ('worker', 'فني', Icons.build_outlined),
-            ('shop', session.net?['shop'] != null || session.net?['est'] != null ? 'محلي' : 'صاحب محل', Icons.storefront_outlined),
-            if (session.isStaff) ('staff', 'الإدارة', Icons.admin_panel_settings_outlined),
-          ])
-            Expanded(child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: InkWell(
-                key: Key('role_tile_${t.$1}'),
-                borderRadius: BorderRadius.circular(14),
-                onTap: () {
-                  if (t.$1 == 'shop') {
-                    if (session.net?['shop'] != null || session.net?['est'] != null) {
-                      Navigator.of(context).popUntil((r) => r.isFirst);
-                      session.openPartner();
-                    } else {
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopSignupScreen()));
-                    }
-                  } else if (t.$1 != role) {
-                    pick(t.$1);
-                  }
-                },
-                child: Container(
-                  height: 78,
-                  decoration: BoxDecoration(
-                    color: t.$1 == role ? cs.primaryContainer : cs.surfaceContainerHighest,
-                    border: Border.all(color: t.$1 == role ? cs.primary : cs.outlineVariant, width: t.$1 == role ? 2 : 1),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(t.$3, size: 26, color: t.$1 == role ? cs.primary : cs.onSurfaceVariant),
-                    const SizedBox(height: 4),
-                    Text(t.$2, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: t.$1 == role ? cs.primary : cs.onSurface)),
-                  ]),
-                ),
-              ),
-            )),
-        ]),
+        // لا تبديل أدوار من هنا لأحد (قرار المالك 2026-12-09): الدور يحدده الحساب والدعوة، والبرنامج يفتح له شاشته
         if (extra != null) ...[const SizedBox(height: 20), extra!],
-        ],
         const Divider(height: 40),
         OutlinedButton.icon(
           key: const Key('logout'),

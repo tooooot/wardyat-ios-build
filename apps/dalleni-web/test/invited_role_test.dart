@@ -4,9 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers.dart';
 
 void main() {
-  testWidgets('المدعو لا يُخيَّر بين عميل وفني ومحل', (t) async {
+  testWidgets('لا تبديل أدوار في حسابي لأي دور', (t) async {
     final m = me(role: 'worker');
-    (m['user'] as Map)['invited'] = true;
     await setupApp(t, user: m);
     await t.pumpWidget(const MaterialApp(home: Scaffold(body: AccountScreen())));
     await t.pump(const Duration(seconds: 1));

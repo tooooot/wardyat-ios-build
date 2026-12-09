@@ -537,11 +537,9 @@ void main() {
     server.json('GET', '/api/requests/active', {'request': null});
     await t.drag(find.byType(ListView).first, const Offset(0, -900));
     await settle(t, 2);
-    await t.tap(text('حسابي وتبديل الدور'));
+    await t.tap(text('حسابي'));
     await settle(t);
-    await t.tap(find.byKey(const Key('role_tile_customer')));
-    await settle(t);
-    expect(find.byKey(const Key('snap')), findsOneWidget);
+    expect(find.byKey(const Key('role_tile_customer')), findsNothing);   // الموظف لا يبدّل دوره من حسابي
     await closeApp(t);
   });
 

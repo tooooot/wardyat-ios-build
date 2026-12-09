@@ -378,7 +378,7 @@ void accountTests() {
     await t.tap(find.byKey(const Key('open_account')));
     await settle(t);
     expect(find.text('حسابي'), findsWidgets);
-    expect(find.byKey(const Key('role_switch')), findsOneWidget);
+    expect(find.byKey(const Key('role_switch')), findsNothing);
     expect(find.byKey(const Key('nav_earnings')), findsOneWidget);   // شريط الفني ظاهر في «حسابي»
     await t.tap(find.byKey(const Key('edit_worker')));
     await settle(t);

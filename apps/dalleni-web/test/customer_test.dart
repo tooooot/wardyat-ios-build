@@ -215,8 +215,8 @@ void main() {
     expect(find.text('الإدارة'), findsNothing);
     await t.tap(find.byKey(const Key('open_account')));
     await settle(t);
-    expect(find.byKey(const Key('role_switch')), findsOneWidget);
-    expect(find.text('فني'), findsOneWidget);
+    expect(find.byKey(const Key('role_switch')), findsNothing);   // لا تبديل أدوار في حسابي (قرار 2026-12-09)
+    expect(find.text('فني'), findsNothing);
     expect(find.text('الإدارة'), findsNothing);
     await closeApp(t);
     await homeWith(t, who: me(staff: {'role': 'ops', 'roleName': 'مدير التشغيل'}));
@@ -251,12 +251,10 @@ void main() {
     expect(find.byKey(const Key('today_empty')), findsOneWidget);
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
-    await t.scrollUntilVisible(text('حسابي وتبديل الدور'), 300, scrollable: find.byType(Scrollable).first);
-    await t.tap(text('حسابي وتبديل الدور'));                             // تبديل الدور داخل «حسابي» لا في القائمة
+    await t.scrollUntilVisible(text('حسابي'), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(text('حسابي'));                             // تبديل الدور داخل «حسابي» لا في القائمة
     await settle(t);
-    await t.tap(find.byKey(const Key('role_tile_worker')));
-    await settle(t);
-    expect(text('ما حرفتك؟'), findsOneWidget);
+    expect(find.byKey(const Key('role_tile_worker')), findsNothing);
     await closeApp(t);
   });
 
