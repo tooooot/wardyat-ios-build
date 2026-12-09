@@ -364,9 +364,7 @@ void main() {
     expect(find.text('عميل'), findsNothing);                       // لا مبدّل أدوار على الخريطة
     await t.tap(find.byKey(const Key('open_account')));             // الاسم في الأعلى يفتح «حسابي»
     await settle(t);
-    await t.tap(find.text('عميل'));
-    await settle(t);
-    expect(find.byKey(const Key('snap')), findsOneWidget);
+    expect(find.text('عميل'), findsNothing);                        // لا تبديل أدوار في حسابي
     await closeApp(t);
   });
 }

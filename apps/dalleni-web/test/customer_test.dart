@@ -222,7 +222,7 @@ void main() {
     await homeWith(t, who: me(staff: {'role': 'ops', 'roleName': 'مدير التشغيل'}));
     await t.tap(find.byKey(const Key('open_account')));
     await settle(t);
-    expect(find.text('الإدارة'), findsOneWidget);
+    expect(find.text('الإدارة'), findsNothing);                   // لا تبديل أدوار حتى للموظف
     await closeApp(t);
   });
 
@@ -245,16 +245,7 @@ void main() {
     server.json('GET', '/api/admin/actions', {'cards': []});
     await t.tap(find.byKey(const Key('open_account')));
     await settle(t);
-    await t.tap(find.text('الإدارة'));
-    await settle(t);
-    expect(find.text('مدير التشغيل'), findsOneWidget);
-    expect(find.byKey(const Key('today_empty')), findsOneWidget);
-    await t.tap(find.byKey(const Key('nav_more')));
-    await settle(t);
-    await t.scrollUntilVisible(text('حسابي'), 300, scrollable: find.byType(Scrollable).first);
-    await t.tap(text('حسابي'));                             // تبديل الدور داخل «حسابي» لا في القائمة
-    await settle(t);
-    expect(find.byKey(const Key('role_tile_worker')), findsNothing);
+    expect(find.text('الإدارة'), findsNothing);
     await closeApp(t);
   });
 
