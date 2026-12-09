@@ -181,13 +181,11 @@ test('بعد اعتماد الدور تُسحب كل الدعوات المعلّ
   const d = reset();
   d.staff.kkkkkkkkkk11 = { name: 'سعد', role: 'area', phone: '966566000011', email: 's@x.com', districts: [], at: 1 };
   const by = { type: 'owner', id: 'owner', name: 'م' };
-  network.add('shop', [{ name: 'محل سعد', phone: '966566000011' }], by, null, norm);
-  network.add('worker', [{ name: 'سعد', phone: '966566000011' }], by, null, norm);
-  network.add('shop', [{ name: 'أ', phone: '966566000012' }], by, null, norm);
-  const second = network.add('shop', [{ name: 'ب', phone: '966566000012' }], by, null, norm);
-  assert.ok(cv.tidyInvites() >= 2);
-  const live = Object.values(network.invites()).filter((i) => i.expiresAt !== 0 && !i.doneAt);
-  assert.equal(live.filter((i) => i.phone === '966566000011').length, 0, 'المشرف بلا دعوات أخرى');
-  assert.equal(live.filter((i) => i.phone === '966566000012').length <= 1, true, 'دعوة واحدة لغير المرتبط');
+  const mk = (id, type, phone, at) => { d.invites[id] = { id, type, name: id, phone, by, createdAt: at, token: id.repeat(8) }; };
+  mk('a1', 'shop', '966566000011', 1); mk('a2', 'worker', '966566000011', 2);
+  mk('b1', 'shop', '966566000012', 1); mk('b2', 'shop', '966566000012', 5); mk('b3', 'worker', '966566000012', 3);
+  assert.equal(cv.tidyInvites(), 3);   // a1 وa2 (مشرف معتمد) وb1 (أقدم من b2)
+  const live = Object.values(d.invites).filter((i) => i.expiresAt !== 0).map((i) => i.id).sort();
+  assert.deepEqual(live, ['b2', 'b3']);
   assert.equal(cv.tidyInvites(), 0);
 });
