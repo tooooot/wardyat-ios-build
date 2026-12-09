@@ -147,7 +147,7 @@ function unused(userId) {
   const u = (d().users || {})[userId];
   return !u || (!(u.devices || []).length && !Object.values(d().sessions || {}).includes(userId));
 }
-const open4 = (inv) => !!inv && (!inv.boundAt || (!!inv.userId && unused(inv.userId)));
+const open4 = (inv) => !!inv && (!inv.boundAt || (!!inv.userId && (!inv.doneAt || unused(inv.userId))));
 function move(inv, user) {
   const old = inv.userId;
   if (inv.type === 'supervisor' && inv.email) { const k = sha('email:' + inv.email); if (((d().staff || {})[k] || {}).invitedBy === inv.by.id) delete d().staff[k]; }
@@ -157,6 +157,11 @@ function move(inv, user) {
   for (const k of ['boundAt', 'doneAt', 'staffId', 'email']) delete inv[k];
   inv.userId = user.id; inv.movedFrom = old; inv.expiresAt = Math.max(inv.expiresAt, now() + 60e3);
 }
+// أين رأينا التطبيق قبل قليل (أثر مُجزّأ للشبكة + النظام، في الذاكرة يوماً): من يضغط رابطه والتطبيق عنده يُفتح له لا المتجر
+const SEEN = new Map();
+const sysOf = (ua) => (/iPhone|iPad|iPod/.test(ua || '') ? 'ios' : /Android/.test(ua || '') ? 'android' : '');
+function sawApp(ip, ua) { if (!/DalleniApp/.test(ua || '') || !sysOf(ua)) return; SEEN.set(ipH(ip) + sysOf(ua), now()); if (SEEN.size > 5000) SEEN.clear(); }
+const appSeen = (ip, ua) => now() - (SEEN.get(ipH(ip) + sysOf(ua)) || 0) < 24 * 3600e3;
 function hint(token, fp, ip) {
   if (!hitRate('h:' + ip, 30)) return { error: 'محاولات كثيرة' };
   const inv = byToken(String(token || '')); if (!inv || !open4(inv) || inv.expiresAt < now()) return { error: 'دعوة غير صالحة' };
@@ -471,4 +476,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

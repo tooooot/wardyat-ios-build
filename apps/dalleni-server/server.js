@@ -2567,7 +2567,7 @@ async function webPages(req, res, url) {
   if (p === '/.well-known/assetlinks.json' && m === 'GET') return send(res, 200, [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.wardyat.dalleni',
     sha256_cert_fingerprints: ['5B:DF:4B:1F:A9:05:7D:29:B0:B0:1D:CA:D9:56:3F:79:06:69:F0:ED:99:FE:6C:8E:67:2F:9E:DF:9F:C7:8E:C0', '77:5F:2F:8C:52:88:7D:D2:9C:BE:7D:B0:24:24:28:2B:BC:3C:24:B6:9D:B1:41:86:9E:00:5C:7B:33:F7:3A:D1'] } }, { relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.wardyat.dalleni.test',
     sha256_cert_fingerprints: ['5B:DF:4B:1F:A9:05:7D:29:B0:B0:1D:CA:D9:56:3F:79:06:69:F0:ED:99:FE:6C:8E:67:2F:9E:DF:9F:C7:8E:C0', '77:5F:2F:8C:52:88:7D:D2:9C:BE:7D:B0:24:24:28:2B:BC:3C:24:B6:9D:B1:41:86:9E:00:5C:7B:33:F7:3A:D1'] } }]);
-  if (p === '/.well-known/apple-app-site-association' && m === 'GET') return send(res, 200, { applinks: { details: [{ appIDs: ['823299AJGN.net.wardyat.dalleni'], components: [{ '/': '/i/*' }, { '/': '/j/*' }, { '/': '/l/*' }, { '/': '/q/*.svg', exclude: true }, { '/': '/q/*/poster', exclude: true }, { '/': '/q/*' }] }] } });
+  if (p === '/.well-known/apple-app-site-association' && m === 'GET') return send(res, 200, { appclips: { apps: ['823299AJGN.net.wardyat.dalleni.Clip'] }, applinks: { details: [{ appIDs: ['823299AJGN.net.wardyat.dalleni'], components: [{ '/': '/i/*' }, { '/': '/j/*' }, { '/': '/l/*' }, { '/': '/q/*.svg', exclude: true }, { '/': '/q/*/poster', exclude: true }, { '/': '/q/*' }] }] } });
   // الرابط الشخصي للمرشَّح: صفحة ترحيب بزرّي الدخول؛ الدخول يربط حسابه بسجله مباشرة (بلا رموز)
   mm0 = p.match(/^\/j\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
   if (mm0 && m === 'GET') {
@@ -2643,9 +2643,10 @@ async function webPages(req, res, url) {
         delete d.handoff[st.handoff];
         const r = network.bind(e.invite, u, claims, { identityFor, ua: req.headers['user-agent'] });
         store.save();
+        if (r.error && asJson) return fail(res, 409, r.error);
         if (r.error) return html(res, 409, netpages.plain('تعذّر الربط', `<h1>تعذّر الربط</h1><p>${pages.esc(r.error)}</p><a class="btn" href="/l/${pages.esc(e.invite)}">أعد المحاولة</a>`));
-        if (!network.next(r.inv)) return html(res, 200, netpages.setupPage(r.inv));
-        return html(res, 200, netpages.donePage(r.inv, req.headers['user-agent']));
+        if (asJson) return send(res, 200, { ok: true });
+        res.writeHead(303, { location: netpages.storeUrl(r.inv, req.headers['user-agent']), 'cache-control': 'no-store' }); return res.end();
       }
       if (e.contact) { try { journeys.bind(e.contact, u); } catch (er) { logErr(er); } }
       if (e.worker) { try { claimWorkerByToken(e.worker, u); } catch (er) { logErr(er); } }   // رابط دعوة العامل: يربط الحساب بملفه بضغطة
@@ -2890,6 +2891,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/ads/vid/') || url.pathname.startsWith('/api/ads/m/')) return serveAdVideo(req, res, url);   // صور تسويقية عامة بأسماء مقيّدة
     if (url.pathname === '/api/voices') return await voiceEdits(req, res, url);
     if (url.pathname.startsWith('/api/')) {   // تشخيص: كل رفض (4xx/5xx) يُسجَّل على جهاز صاحبه (ما عدا ضجيج التشخيص والاستقصاء)
+      network.sawApp(String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), req.headers['user-agent']);
       if (req.headers['x-dl-did'] && !/^\/api\/(diag|client-error|auth\/poll)/.test(url.pathname)) res.on('finish', () => { if (res.statusCode >= 400) devdiag.rec(req, 'http_fail', `${req.method} ${url.pathname.replace(/[a-f0-9]{24,}/g, '#')} ${res.statusCode}`, authUser(req)); });
       return await api(req, res, url);
     }

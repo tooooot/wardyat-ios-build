@@ -24,7 +24,7 @@ test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127
 test.after(() => server.close());
 
 const call = async (m, p, body, tok) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...(tok ? { authorization: `Bearer ${tok}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json().catch(() => ({})) }; };
-const cb = (provider, form) => fetch(`${base}/auth/${provider}/callback`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString() });
+const cb = (provider, form) => fetch(`${base}/auth/${provider}/callback`, { redirect: 'manual', method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString() });
 const claimsFor = (nonce, over = {}) => ({ iss: 'https://accounts.google.com', aud: 'cid-test', sub: 'g-123', email: 'a@b.c', name: 'سالم', exp: Date.now() / 1000 + 600, iat: Date.now() / 1000, nonce, ...over });
 const begin = async (provider = 'google') => { const j = (await call('POST', '/api/auth/start', { provider })).j; const u = new URL(j.url); return { h: j.handoff, state: u.searchParams.get('state'), nonce: u.searchParams.get('nonce'), u }; };
 
@@ -145,8 +145,7 @@ test('رابط الدعوة: يذهب للدخول مباشرة ويُربط م�
   const cancel = await cb('apple', { state, error: 'user_cancelled_authorize' });
   assert.ok((await cancel.text()).includes(`/l/${inv.token}`));
   const ok = await cb('apple', { state, id_token: sign(claimsFor(u.searchParams.get('nonce'), { iss: 'https://appleid.apple.com', aud: 'Net.test.signin', sub: 'a-9', email: 'mona@x.test', email_verified: true })) });
-  const html = await ok.text();
-  assert.equal(ok.status, 200); assert.ok(html.includes('تم ربط حسابك'), html.slice(0, 300));
+  assert.equal(ok.status, 303); assert.match(ok.headers.get('location'), /apps\.apple\.com|play\.google\.com/);
   assert.ok(store.data().invites[inv.id].boundAt);
 });
 
@@ -179,4 +178,15 @@ test('الدور يلحق بحساب التطبيق: ربط من الويب بح
   assert.equal(r.s, 200, JSON.stringify(r.j));
   const roles = Object.values(store.data().staff).filter((s) => s.name === 'ريم').map((s) => s.email);
   assert.deepEqual(roles, ['reem@gmail.test']);
+});
+
+test('App Clip: يعرف المدعو، ويربطه بدخول Apple الأصلي بلا صفحة', async () => {
+  const network = require('../lib/network');
+  network.add('supervisor', [{ name: 'لمى', phone: '0551112266' }], { type: 'owner', id: 'owner', name: 'الإدارة' }, {}, (p) => '966' + String(p).slice(1));
+  const inv = Object.values(store.data().invites).find((x) => x.name === 'لمى');
+  const info = (await call('GET', `/api/link/clip?token=${inv.token}`)).j;
+  assert.equal(info.name, 'لمى'); assert.ok(info.state && info.nonce);
+  const r = await fetch(`${base}/auth/apple/callback`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state: info.state, id_token: sign(claimsFor(info.nonce, { iss: 'https://appleid.apple.com', aud: 'net.wardyat.dalleni.Clip', sub: 'a-12', email: 'lama@x.test', email_verified: true })) }) });
+  assert.deepEqual(await r.json(), { ok: true });
+  assert.ok(store.data().invites[inv.id].boundAt);
 });

@@ -71,7 +71,7 @@ async function verifyIdToken(provider, token, nonce) {
   const now = Date.now() / 1000;
   if (!PROVIDERS[provider].iss.includes(claims.iss)) throw new Error('مُصدِر غير متوقع');
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (!aud.includes(clientId(provider)) && !(provider === 'apple' && aud.includes(APPLE_NATIVE_AUD))) throw new Error('جمهور غير متوقع');
+  if (!aud.includes(clientId(provider)) && !(provider === 'apple' && (aud.includes(APPLE_NATIVE_AUD) || aud.includes(APPLE_NATIVE_AUD + '.Clip')))) throw new Error('جمهور غير متوقع');
   if (!(claims.exp > now - 60 && (claims.iat || now) < now + 300)) throw new Error('رمز منتهٍ');
   if (String(claims.nonce || '') !== nonce) throw new Error('nonce لا يطابق');
   if (!claims.sub) throw new Error('بلا معرّف');

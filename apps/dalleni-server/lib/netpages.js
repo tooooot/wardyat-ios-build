@@ -58,29 +58,38 @@ function linkPage(r, token) {
   const what = { supervisor: 'مشرف منطقة', shop: 'محل', worker: 'فني', est: 'مؤسسة' }[inv.type];
   const play = `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_l_' + token)}`;   // رمز الدعوة يسافر مع التثبيت (Install Referrer)
   const apple = 'https://apps.apple.com/sa/app/id6822828381';
-  return plain('رابط معلم', `<h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
-<a class="btn" id="open" href="${apple}">تحميل معلم</a>
-<p class="muted">بعد التثبيت اضغط «فتح» وسجّل دخولك.</p>
+  return plain('رابط معلم', `<style>@keyframes sp{to{transform:rotate(360deg)}}#w{width:36px;height:36px;margin:40vh auto;border:4px solid #dde3f0;border-top-color:#233d7b;border-radius:50%;animation:sp .8s linear infinite}#c{display:none}</style><div id="w"></div><div id="c"><h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
+${inv.boundAt ? `<p class="ok"><b>حسابك مربوط ✓</b> حمّل التطبيق وادخل بالحساب نفسه.</p><a class="btn" id="open" href="${apple}">تحميل معلم</a>`
+    : `<a class="btn" id="open" href="/l/${token}/go/apple">متابعة</a>`}
 <p class="muted" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) وأثراً مُجزّأً لعنوان شبكتك 30 دقيقة فقط، ثم تُمحى.</p>
+</div><script>(function(){function show(){var w=document.getElementById('w'),c=document.getElementById('c');if(w&&w.style)w.style.display='none';if(c&&c.style)c.style.display='block'}
+var again=false;try{again=!!sessionStorage.getItem('went')}catch(e){}
+if(again||!/iPhone|iPad|iPod|Android/.test(navigator.userAgent)){show()}else{setTimeout(show,3500)}
+if(typeof addEventListener==='function')addEventListener('pageshow',function(e){if(e.persisted)show()})})();</script>
 <script>(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);if(!ios&&!and)return;
 function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
 fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',fp:fp})}).then(store,store);}
-// يُنقل للمتجر مباشرة مرة واحدة؛ الربط يتم داخل التطبيق بعد الدخول
-function store(){try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}setTimeout(function(){location.href=ios?'${apple}':'${play}'},300)}
+// قرار المالك: الربط من الصفحة. يُنقل مباشرة لدخول Apple (آيفون) أو Google (أندرويد)، وبزر واحد إن رجع
+var bound=${!!inv.boundAt},to=ios?'/l/${token}/go/apple':'/l/${token}/go/google';
+if(and&&${!!r.inapp})to='${play}';   // متصفح داخل تطبيق: Google يمنع الدخول فيه، والتثبيت يحمل رمز الدعوة
+if(bound)to=ios?'${apple}':'${play}';
+document.getElementById('open').href=to;
+// التطبيق عنده؟ أندرويد يقرر بنفسه (intent)، وآيفون نعرفه إن رأينا التطبيق من شبكته قبل قليل. وإلا فالدخول ثم المتجر
+var first=to;
+if(and&&!bound)first='intent://moallem.wardyat.net/l/${token}#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url='+encodeURIComponent(to.charAt(0)==='/'?location.origin+to:to)+';end';
+if(ios&&${!!r.installed})first='dalleni://l/${token}';
+function go(u){location.replace?location.replace(u):location.href=u}
+function store(){if(bound&&first===to)return;try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}setTimeout(function(){go(first);if(first!==to)setTimeout(function(){if(!(typeof document.hidden==='boolean'&&document.hidden))go(to)},2000)},0)}
 var m=(ua.match(/Android [\\d.]+; ([^;)]+)/)||[])[1]||'',o=((ua.match(/(?:OS|Android) (\\d+)/)||[])[1])||'';
 if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platformVersion']).then(function(v){send(v.model||m,String(v.platformVersion||o).split('.')[0])},function(){send(m,o)})}else send(m,o);})();</script>
-<script>if(/Android/i.test(navigator.userAgent))document.getElementById('open').href='intent://moallem.wardyat.net/l/${token}#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url=${encodeURIComponent(play)};end';</script>`);
+`);
 }
 
 const locJs = `var pt=null,map=null,mk=null;function setPt(a,b){pt=[a,b];if(map){if(mk)mk.setLatLng(pt);else mk=L.marker(pt).addTo(map);map.setView(pt,15)}}
 document.getElementById('loc').onclick=function(){var m=document.getElementById('msg');if(!navigator.geolocation){m.textContent='حدّد الموقع على الخريطة';return}m.textContent='جارٍ تحديد الموقع…';navigator.geolocation.getCurrentPosition(function(p){setPt(p.coords.latitude,p.coords.longitude);m.textContent='تم تحديد الموقع'},function(){m.textContent='تعذّر تحديد الموقع'},{enableHighAccuracy:true,timeout:15000})};`;
 
-// بعد الربط: تنزيل التطبيق فقط
-function donePage(inv, ua) {
-  const ios = /iPhone|iPad|iPod/.test(ua || '');
-  const url = ios ? 'https://apps.apple.com/sa/app/id6822828381' : `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_l_' + inv.token)}`;
-  return plain('تم الربط', `<h1 class="ok">تم ربط حسابك ✓</h1><p>أهلاً ${esc(inv.name)}. حمّل التطبيق وادخل <b>بالحساب نفسه</b>.</p><a class="btn" href="${url}">تحميل معلم</a>`);
-}
+// بعد الربط: إلى المتجر مباشرة بلا صفحة؛ وما ينقص (تخصص المحل أو حرفة الفني) يُسأل عنه داخل التطبيق
+const storeUrl = (inv, ua) => (/iPhone|iPad|iPod|Macintosh/.test(ua || '') ? 'https://apps.apple.com/sa/app/id6822828381' : `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_l_' + inv.token)}`);
 
 // صفحة إكمال البيانات بعد الدخول
 function setupPage(inv) {
@@ -173,6 +182,7 @@ function web(req, res, p, { html }) {
   if (p === '/team') { html(res, 200, teamPage()); return true; }
   if ((m = p.match(/^\/l\/([a-f0-9]{32})$/))) {
     const r = network.open(m[1], req.headers['user-agent'] || '', { k: 'web_open', ip: String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim() });
+    if (!r.error) r.installed = network.appSeen(String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), req.headers['user-agent']);
     html(res, r.error ? 404 : 200, linkPage(r, m[1])); return true;
   }
   if ((m = p.match(/^\/l\/([a-f0-9]{32})\/go\/(google|apple)$/))) {
@@ -198,6 +208,14 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
   if (p === '/api/link/match' && m === 'POST') {   // قبل الدخول أيضاً: التطبيق يعرف أن الزائر مدعو فلا يعرض له شاشة العميل
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const r = network.match(body.fp, ip); if (r.error) fail(res, 429, r.error); else send(res, 200, r); return true;
+  }
+  if (p === '/api/link/clip' && m === 'GET') {   // App Clip: من المدعو، وحالة ونونس لدخول Apple الأصلي
+    const token = new URL(req.url, 'http://x').searchParams.get('token') || '';
+    const r = network.open(token, req.headers['user-agent'] || '', { k: 'clip_open' });
+    if (r.error) { fail(res, 404, r.error); return true; }
+    const d = store.data(); const h = store.token(); d.handoff = d.handoff || {}; d.handoff[h] = { at: Date.now(), done: false, invite: token }; store.save();
+    const u = new URL(oauth.authUrl('apple', h));
+    send(res, 200, { name: r.inv.name, type: r.inv.type, by: r.inv.by.name, bound: !!r.inv.boundAt, state: u.searchParams.get('state'), nonce: u.searchParams.get('nonce') }); return true;
   }
   if (p === '/api/linklog/client' && m === 'POST') {
     const inv = network.byToken(String(body.token || ''));
@@ -404,4 +422,4 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
   return false;
 }
 
-module.exports = { web, api, admin, donePage, linkPage, setupPage, estState, plain };
+module.exports = { web, api, admin, storeUrl, linkPage, setupPage, estState, plain };
