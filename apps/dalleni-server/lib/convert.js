@@ -171,6 +171,25 @@ function noShopFor({ phone, email, userId }) {
   }
   if (n) store.save(); return n;
 }
+/** بعد اعتماد دور شخص (مشرف أو محل أو مؤسسة أو فني مرتبط بحسابه) تُسحب كل دعواته المعلّقة من أي نوع (قرار المالك 2026-12-09: دور واحد، رحلة واحدة).
+ *  ومن لم يرتبط دوره بعد: تبقى أحدث دعوة من كل نوع لرقمه فقط، فلا تتراكم الدعوات. تعيد عدد ما سُحب */
+function tidyInvites() {
+  let n = 0; const all = Object.values(network.invites());
+  const roles = (phone, email) => {
+    const r = new Set(); const em = String(email || '').toLowerCase();
+    for (const s of Object.values(d().staff || {})) if (s.role === 'area' && !s.test && ((phone && s.phone && dg(s.phone) === dg(phone)) || (em && String(s.email || '').toLowerCase() === em))) r.add('supervisor');
+    for (const p of Object.values(d().partners || {})) if (!p.test && p.userId && p.status === 'active' && phone && p.phone && dg(p.phone) === dg(phone)) r.add('shop');
+    for (const e of Object.values(d().establishments || {})) if (!e.test && e.userId && e.confirmedAt && phone && e.phone && dg(e.phone) === dg(phone)) r.add('est');
+    for (const w of Object.values(d().workers || {})) if (!w.test && w.userId && w.claimed && w.partnerId && !w.partnerRemoved && phone && w.phone && dg(w.phone) === dg(phone)) r.add('worker');
+    return r;
+  };
+  const open = all.filter((i) => i.expiresAt !== 0 && !i.doneAt && i.phone);
+  for (const i of open) { if (roles(i.phone, i.email).size) { i.expiresAt = 0; n++; } }
+  const left = open.filter((i) => i.expiresAt !== 0); const byKey = new Map();
+  for (const i of left) { const k = `${dg(i.phone)}:${i.type}`; if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(i); }
+  for (const l of byKey.values()) { l.sort((a, b) => (b.openedAt || b.sentAt || b.createdAt || 0) - (a.openedAt || a.sentAt || a.createdAt || 0)); for (const i of l.slice(1)) { if (i.boundAt) continue; i.expiresAt = 0; n++; } }
+  if (n) store.save(); return n;
+}
 /** عند الإقلاع: كل مشرف له محل نشط يُجمَّد محله */
 function repairShops() {
   let n = 0;
@@ -200,4 +219,4 @@ function repair() {
   if (n) store.save(); return n;
 }
 
-module.exports = { isSupervisor, noShopFor, repairShops, repair, plan, run, assign, find, OWNER };
+module.exports = { tidyInvites, isSupervisor, noShopFor, repairShops, repair, plan, run, assign, find, OWNER };

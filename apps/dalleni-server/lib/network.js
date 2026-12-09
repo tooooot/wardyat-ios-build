@@ -88,7 +88,7 @@ function reconcile(inv) {
   return lost.length ? { kept: best.id } : null;
 }
 /** عند الإقلاع: يسوّي ما تراكم قبل القاعدة */
-function settle() { try { require('./convert').repairShops(); } catch (e) { console.error('repairShops', e.message); } try { require('./convert').repair(); } catch (e) { console.error('repair', e.message); } const seen = new Set(); for (const i of Object.values(invites())) if (!seen.has(i.phone)) { seen.add(i.phone); reconcile(i); } }
+function settle() { try { require('./convert').repairShops(); } catch (e) { console.error('repairShops', e.message); } try { require('./convert').tidyInvites(); } catch (e) { console.error('tidy', e.message); } try { void 0; } catch (e) { console.error('repairShops', e.message); } try { require('./convert').repair(); } catch (e) { console.error('repair', e.message); } const seen = new Set(); for (const i of Object.values(invites())) if (!seen.has(i.phone)) { seen.add(i.phone); reconcile(i); } }
 function view(inv) {
   const status = inv.boundAt ? (inv.doneAt ? 'linked' : 'setup') : inv.openedAt ? 'opened' : inv.sentAt ? 'sent' : 'new';
   const err = openErrors().find((x) => x.inviteId === inv.id);
