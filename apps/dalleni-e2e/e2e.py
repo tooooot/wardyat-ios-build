@@ -437,6 +437,10 @@ def e1(t):
     check(st == 200, 'تعذّر إرسال الأحداث: %s %s' % (st, j))
     owner_segment(t, 'فني')
     n = t.see('سالم الفني')
+    more = sorted((x for x in t.nodes() if x['t'] == 'المزيد' and n['y'] < x['y'] < 700), key=lambda x: x['y'])
+    if more:
+        t.click(more[0]['x'], more[0]['y'])   # الأزرار الثانوية خلف «المزيد»
+    n = t.see('سالم الفني')
     btns = sorted((x for x in t.nodes() if x['t'] == 'الخط الزمني' and x['y'] > n['y']), key=lambda x: x['y'])
     if not btns:
         t.pg.mouse.move(195, 500); t.pg.mouse.wheel(0, 300); t.wait(1000)
