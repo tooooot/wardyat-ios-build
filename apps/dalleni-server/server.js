@@ -180,7 +180,9 @@ const cleanDistricts = (a) => [...new Set((Array.isArray(a) ? a : []).map(String
 const inScope = (admin, pt) => {
   if (!admin || admin.role !== 'area') return true;
   if (!pt || pt.lat == null || pt.lng == null) return false;
-  const dd = districts.nearest(pt); return !!(dd && (admin.districts || []).includes(dd.id));
+  const dd = districts.nearest(pt); if (dd && (admin.districts || []).includes(dd.id)) return true;
+  if (pt.customerId && pt.craft) { const L = require('./lib/ladder'); return L.people(pt).supId === L.sidOf(admin); }   // يغطيه بالنيابة (cover.js)
+  return false;
 };
 // محادثة دعم (عميل أو فني) ضمن نطاق مشرف المنطقة: له طلب أو موقع داخل أحيائه
 const userInScope = (admin, uid) => {

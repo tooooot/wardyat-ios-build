@@ -22,11 +22,12 @@ function busyWorkers() {   // مسح واحد للطلبات بدل مسح لك�
 }
 function nearbyWorkers(craft, p, radius, test = false) {
   const busy = busyWorkers();
-  return Object.values(store.data().workers)
+  const all = Object.values(store.data().workers)
     .filter((w) => !!w.test === !!test && w.claimed && w.verified && w.online && !w.paused && w.craft === craft && w.lat != null && !busy.has(w.id))
-    .map((w) => ({ w, d: km(p, w) }))
-    .filter((x) => x.d <= (x.w.radiusKm || radius))   // نصف قطر الفني الخاص (5–25 كم) إن حدّده
-    .sort((a, b) => a.d - b.d);
+    .map((w) => ({ w, d: km(p, w) })).sort((a, b) => a.d - b.d);
+  const near = all.filter((x) => x.d <= (x.w.radiusKm || radius));   // نصف قطر الفني الخاص (5–25 كم) إن حدّده
+  // لا خانة فارغة (أمر المالك 2026-12-10): لا أحد في النطاق ← أقرب فني متاح أينما كان
+  return near.length ? near : all.slice(0, 1).map((x) => ({ ...x, far: true }));
 }
 
 function candidateShops(req, radius, statuses) {
@@ -109,7 +110,7 @@ async function dispatch(req) {
     req.path = 'direct';
     req.status = 'open';
     req.notified = near.map((x) => x.w.id);
-    event(req, 'direct', `وُجد ${near.length} فني قريب`);
+    event(req, 'direct', near[0].far ? `لا فني في النطاق؛ عُرض على أقرب فني (على ${Math.round(near[0].d)} كم)` : `وُجد ${near.length} فني قريب`);
     return req;
   }
   if (req.test && expansion.qualifies(req)) { expansion.mark(req); event(req, 'expansion', `نبحث لك عن أفضل فني قريب منك؛ قد يستغرق الأمر حتى ${expansion.waitText()}، وسنخبرك فور توفره`); return req; }
@@ -182,7 +183,7 @@ async function promote() {
     req.path = 'direct'; req.status = 'open'; req.expansion = false; req.expansionUntil = null;
     req.notified = [...new Set([...told, ...near.map((x) => x.w.id)])];
     req.deadline = Math.max(req.deadline, now() + cfg.requestMinutes * MIN);
-    event(req, 'direct', `وُجد ${near.length} فني قريب`);
+    event(req, 'direct', near[0].far ? `لا فني في النطاق؛ عُرض على أقرب فني (على ${Math.round(near[0].d)} كم)` : `وُجد ${near.length} فني قريب`);
     out.push(req);
   }
   if (out.length) store.save();

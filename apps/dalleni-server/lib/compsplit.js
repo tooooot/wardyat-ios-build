@@ -7,9 +7,10 @@ const SHARE = { worker: 0.5, shop: 0.3, supervisor: 0.2 };
 // مشرف المحل: بصمة موظف المشرف إن وُجد ولم يكن صاحب المحل نفسه (كما في حصة الإشراف)
 function supervisorOf(t) {
   const pt = t.partnerId && (d().partners || {})[t.partnerId]; const shop = pt && pt.shopId && (d().shops || {})[pt.shopId];
-  const sup = shop && shop.supervisorId && Object.entries(d().staff || {}).find(([h, s]) => h.startsWith(shop.supervisorId) && !s.test);
+  const cov = shop && require('./cover').supOfShop(shop);   // الأصيل، وإلا النائب
+  const sup = cov && Object.entries(d().staff || {}).find(([h, s]) => h.startsWith(cov.sid) && !s.test);
   if (!sup || (shop.phone && sup[1].phone && String(shop.phone).replace(/\D/g, '') === String(sup[1].phone).replace(/\D/g, ''))) return null;
-  return shop.supervisorId;
+  return cov.sid;
 }
 
 /** من يتحمل كم. بلا مشرف تعود حصته للمحل؛ بلا محل (فني مستقل) تتحمل المنصة حصة المحل. */

@@ -79,10 +79,11 @@ function accrue(req) {
   d().ledger.push(e);
   // المشرف يأخذ من حصة التطبيق لا من المحل ولا من العميل؛ حصة التطبيق تنقص بمقدارها
   const shop = pay.p.shopId && (d().shops || {})[pay.p.shopId];
-  const sup = shop && shop.supervisorId && Object.entries(d().staff || {}).find(([h, s]) => h.startsWith(shop.supervisorId) && !s.test);
+  const cov = shop && require('./cover').supOfShop(shop);   // الأصيل، وإلا أقرب مشرف بالنيابة يأخذ الحصة كاملة
+  const sup = cov && Object.entries(d().staff || {}).find(([h, s]) => h.startsWith(cov.sid) && !s.test);
   if (sup && !(shop.phone && sup[1].phone && String(shop.phone).replace(/\D/g, '') === String(sup[1].phone).replace(/\D/g, ''))) {   // محله هو: لا حصة إشراف من نفسه
     const share = Math.min(supervisorFlat(), e.commission);
-    d().ledger.push({ id: store.id('l'), at: e.at, kind: 'supervisor', staffId: shop.supervisorId, fromPartnerId: pay.p.id, workerId: w.id, requestId: req.id, price: 0, commission: 0, share, status: 'accrued' });
+    d().ledger.push({ id: store.id('l'), at: e.at, kind: 'supervisor', staffId: cov.sid, acting: cov.acting || undefined, fromPartnerId: pay.p.id, workerId: w.id, requestId: req.id, price: 0, commission: 0, share, status: 'accrued' });
     e.platformNet = e.commission - share;
   }
   store.save(); return e;
@@ -160,7 +161,7 @@ function placeFor({ craft, lat, lng, skip }) {
   const serves = (x) => { const s = shopOf(x) || {}; return (s.crafts || [s.craft]).includes(craft); };
   if (!pt) { const e = near(serves); if (e) { pt = e.x; how = 'craft'; } }
   if (!pt) { const e = near(() => true); if (e) { pt = e.x; how = 'nearest'; } }
-  if (!pt && shoprule.on()) { const far = Number(process.env.FAR_KM || 200); const e = near(serves, far) || near(() => true, far); if (e) { pt = e.x; how = 'far'; } }
+  if (!pt) { const far = Number(process.env.FAR_KM || Infinity); /* لا حد للمسافة (أمر المالك 2026-12-10) */ const e = near(serves, far) || near(() => true, far); if (e) { pt = e.x; how = 'far'; } }
   if (!pt) return null;
   const sh = shopOf(pt) || {}; const dd = sh.lat != null ? { km: Math.round(km({ lat, lng }, sh) * 10) / 10 } : {};
   return { partner: pt, how, name: pt.name, km: dd.km != null ? dd.km : null, phone: sh.phone || pt.phone || null, mapsUrl: sh.lat != null ? `https://www.google.com/maps/search/?api=1&query=${sh.lat},${sh.lng}` : null, district: hit && hit.district ? hit.district.name : null };

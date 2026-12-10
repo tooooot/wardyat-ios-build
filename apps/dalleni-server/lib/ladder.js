@@ -21,17 +21,20 @@ const supName = (sid) => { const e = sid && Object.entries(d().staff || {}).find
 function people(r) {
   const P = d().partners || {}; const S = d().shops || {};
   const dd = r.lat != null ? require('./districts').nearest(r) : null;
-  const w = r.assignedWorkerId && d().workers[r.assignedWorkerId];
-  let pt = w && w.partnerId && P[w.partnerId] && P[w.partnerId].status === 'active' ? P[w.partnerId] : null;
-  if (!pt && dd) { const sid = ((d().responsibles || {})[dd.id] || {})[r.craft]; pt = sid ? Object.values(P).find((p) => p.shopId === sid && p.status === 'active') || null : null; }
-  const sh = pt && S[pt.shopId];
-  const supId = (sh && sh.supervisorId) || supOfDistrict(dd && dd.id);
-  return { pt, supId, district: dd };
+  const drop = (r.dropped || [])[(r.dropped || []).length - 1];
+  const w = (r.assignedWorkerId && d().workers[r.assignedWorkerId]) || (!r.assignedWorkerId && drop && d().workers[drop.workerId]) || null;   // سُحب من فنيه: محله أول من يرسل بديلاً
+  const workerPt = w && w.partnerId && P[w.partnerId] && P[w.partnerId].status === 'active' ? P[w.partnerId] : null;
+  let districtPt = null;
+  if (dd) { const sid = ((d().responsibles || {})[dd.id] || {})[r.craft]; districtPt = sid ? Object.values(P).find((p) => p.shopId === sid && p.status === 'active') || null : null; }
+  // لا خانة فارغة: ما لا أصيل له يملؤه الأقرب بالنيابة (cover.js)
+  const c = require('./cover').ofRequest(r, { workerPt, districtPt, supId: supOfDistrict(dd && dd.id) });
+  void S;
+  return { ...c, district: dd };
 }
 
 /** عند من المهمة الآن؟ hasShop: للعميل المنتظر المحلات موجودة دائماً (العرض الآلي) */
 function stage(r, t0, kind, now = Date.now(), hasShop) {
-  const { pt, supId } = people(r);
+  const { pt, supId, ptActing, supActing } = people(r);
   const lv = []; if (hasShop || pt) lv.push('shop'); if (supId) lv.push('supervisor'); lv.push('owner');
   // المواعيد ثابتة: المالك لا يصل إليه شيء قبل مهلته الكاملة حتى لو غاب المحل أو المشرف (يبقى عند أدنى من وُجد)
   const W = WINDOWS[kind] || WINDOWS.closure; const starts = { shop: 0, supervisor: W[0], owner: W[1] };
@@ -39,7 +42,7 @@ function stage(r, t0, kind, now = Date.now(), hasShop) {
   let at = lv[0]; for (const l of lv) if (age >= starts[l]) at = l;
   if (at === 'owner' && age < starts.owner) at = 'none';   // لا أحد تحته: تنتظر مهلتها، ومهمة المالك حينها «الحي بلا مشرف»
   const next = at === 'none' ? 'owner' : lv[lv.indexOf(at) + 1] || null;
-  return { at, pt, supId, levels: lv, next, nextInH: next ? Math.max(0, starts[next] - age) : null };
+  return { at, pt, supId, ptActing, supActing, levels: lv, next, nextInH: next ? Math.max(0, starts[next] - age) : null };
 }
 
 const rank = { none: -1, shop: 0, worker: 0, supervisor: 1, owner: 2 };
@@ -52,7 +55,7 @@ function visible(st, admin, sidOf) {
 /** سطر يشرح لماذا وصلت إليك: من سبقك ولم يحلّها */
 function whyHere(st) {
   if (st.at === 'shop') return '';
-  const before = st.levels.slice(0, st.levels.indexOf(st.at)).map((l) => (l === 'shop' && st.pt ? `المحل (${st.pt.name})` : l === 'supervisor' ? `المشرف (${supName(st.supId) || ''})` : LVL_AR[l]));
+  const before = st.levels.slice(0, st.levels.indexOf(st.at)).map((l) => (l === 'shop' && st.pt ? `المحل (${st.pt.name}${st.ptActing ? ' بالنيابة' : ''})` : l === 'supervisor' ? `المشرف (${supName(st.supId) || ''}${st.supActing ? ' بالنيابة' : ''})` : LVL_AR[l]));
   return before.length ? `وصلتك لأن ${before.join(' ثم ')} لم ${before.length > 1 ? 'يحلّاها' : 'يحلّها'} في مهلته` : '';
 }
 const sidOf = (admin) => (Object.entries(d().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);

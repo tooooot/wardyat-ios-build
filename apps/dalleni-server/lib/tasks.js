@@ -123,7 +123,7 @@ function shopNoSupTasks() {
     out.push({
       id: `shopsfar:${far.map((x) => x.p.id).sort().join(',')}`, icon: 'supervisor_account', sev: 'info',
       what: far.length === 1 ? `محل «${far[0].p.name}» بلا مشرف قريب` : `${far.length} محلات بلا مشرف قريب${dn.length ? ` (${dn.slice(0, 3).join('، ')})` : ''}`,
-      why: `${far.map((x) => x.p.name).slice(0, 4).join('، ')} · ${sv.whyNone(far[0].sh) || 'لا مشرف قريب'}`,
+      why: `${far.map((x) => x.p.name).slice(0, 4).join('، ')} · ${sv.whyNone(far[0].sh) || 'لا مشرف قريب'}${(() => { const c = require('./cover').supOfShop(far[0].sh); return c && c.acting ? ` · يغطيها ${c.name} بالنيابة الآن` : ''; })()}`,
       todo: 'لا يوجد مشرف في منطقتها: ادعُ محلاً معروفاً هناك ليكون مشرفها، فتنتقل إليه كلها',
       ...(() => {   // أفضل محل في حيّها يُدعى مشرفاً بضغطة، ورسالة الدعوة تُفتح في واتساب
         const z = far[0].sh && require('./districts').nearest(far[0].sh);
@@ -227,7 +227,7 @@ function verifyTasks(ws, fresh) {
 // فني بلا محل: أقرب محل سجّل في التطبيق ويقبل الفنيين، يُطلب منه قبوله
 function noShopTasks(ws) {
   return ws.map((w) => {
-    const best = suggest(w).filter((s) => s.consent && s.account && s.partnerId !== w.partnerId && s.km != null && s.km <= 40)[0];
+    const best = suggest(w).filter((s) => s.consent && s.account && s.partnerId !== w.partnerId && s.km != null)[0];   // أقرب محل بلا حد للمسافة
     return {
       id: `noshop:${w.id}`, icon: 'storefront', sev: 'warn',
       what: `${w.name} بلا محل`, why: best ? `أقرب محل في التطبيق: ${best.name} على ${best.km} كم` : 'لا محل قريب سجّل في التطبيق',
@@ -480,6 +480,23 @@ function forShop(pt) {
     out.push({ id: `ssup:${th.userId}`, icon: 'forum', sev: 'warn', what: `${th.name || 'عميل'} كتب لك`, why: last && last.text ? `«${String(last.text).slice(0, 100)}»` : '',
       todo: 'ردّ عليه الآن', fix: { label: 'أرسل الرد', op: 'reply', path: `${base}/support/${th.userId}`, quick: ['وعليكم السلام، تفضل', 'نتابع طلبك الآن'], done: 'أُرسل ردّك' }, alts: [] });
   }
+  {
+    const L = require('./ladder');
+    const wait = Object.values(d().requests).filter((r) => !r.test && ['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId);
+    for (const r of wait) {
+      const p = L.people(r); if (!p.pt || p.pt.id !== pt.id) continue;
+      const mine = team.filter((w) => w.verified && !w.suspendedAt && w.craft === r.craft);
+      const top = mine.find((w) => w.online) || mine[0];
+      const dropped = (r.dropped || []).length && (r.dropped[r.dropped.length - 1] || {}).workerId;
+      const wasMine = dropped && team.some((w) => w.id === dropped);
+      out.push({ id: `swait:${r.id}`, icon: 'assignment_late', sev: 'critical',
+        what: `عميل ينتظر ${craftName(r.craft)}${p.district ? ` في حي ${p.district.name}` : ''}`,
+        why: [wasMine ? 'سُحب الطلب من فنيك: أرسل بديلاً' : null, p.ptActing ? `أنت المسؤول بالنيابة${p.ptKm != null ? ` (على ${p.ptKm} كم)` : ''} حتى يُعيَّن محل للحي` : 'أنت المحل المسؤول', ago(r.createdAt)].filter(Boolean).join(' · '),
+        todo: top ? `اتصل بـ${top.name} ليقدّم عرضه للعميل الآن` : 'لا فني في فريقك لهذه الحرفة: أضف فنياً',
+        fix: top ? call(top.phone, `اتصل بـ${top.name}`) || { label: 'أضف فنياً', op: 'open', go: 'addworker' } : { label: 'أضف فنياً', op: 'open', go: 'addworker' },
+        alts: mine.filter((w) => w !== top).slice(0, 2).map((w) => call(w.phone, `اتصل بـ${w.name}`)).filter(Boolean) });
+    }
+  }
   closureTasks(null, null, pt).forEach((t) => out.push(t));   // رضا عملاء فنييه: المحل أول من يتصل
   const live = team.filter((w) => w.verified && !w.suspendedAt);
   const sh = (d().shops || {})[pt.shopId];
@@ -542,6 +559,7 @@ function list(admin, scope, ctx = {}) {
   const al = (owner || admin.role === 'area') ? alerts.compute({ ignoreSnooze: true }).filter((a) => owner || (a.requestId && scope.inScope(admin, d().requests[a.requestId]))) : [];
   const items = []; const seenReq = new Set();
   const push = (t) => { if (t && !items.some((x) => x.id === t.id)) items.push(t); };
+  require('./cover').hireTasks(admin).forEach(push);   // لا خانة فارغة: من يملؤها بالنيابة ومهمة توظيف أصيلها
   const shopok = require('./shoprule');
   const pendW = () => Object.values(d().workers).filter((w) => !w.verified && (w.source === 'join' || w.claimed) && !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt);
   for (const c of cards) {
