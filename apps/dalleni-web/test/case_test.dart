@@ -271,7 +271,7 @@ void main() {
     server.json('GET', '/api/me/case/r1', {...caseData(role: 'c'), 'canNote': false, 'items': [
       {'id': 'open', 'type': 'msg', 'from': 'customer', 'name': 'أنا', 'text': 'المكيف ما يبرد', 'at': 1, 'mine': true},
       {'id': 'e1', 'type': 'sys', 'ev': 'inspecting', 'text': 'بدأ الكشف', 'at': 2},
-      {'id': 'e2', 'type': 'sys', 'ev': 'working', 'text': 'بدأ العمل', 'at': 3},
+      {'id': 'e2', 'type': 'sys', 'ev': 'inspecting', 'text': 'يعاين الوحدة الخارجية', 'at': 3},
       {'id': 'e3', 'type': 'sys', 'ev': 'quoted', 'amount': 120, 'text': 'أرسل الفني فاتورة', 'at': 4},
     ], 'acts': [
       {'key': 'bill_ok', 'label': 'أوافق على الفاتورة 120 ريال', 'kind': 'primary', 'endpoint': '/api/requests/r1/bill', 'body': {'approve': true}, 'card': 'quoted'},
