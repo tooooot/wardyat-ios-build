@@ -922,7 +922,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/me/file' && m === 'GET') {   // «حسابي»: من أنا، أين أتبع، حالتي وسببها وفعلها، وسجلي كما يراه النظام (نقد 2026-12-10)
     const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
-    const w = Object.values(db().workers).find((x) => x.userId === user.id && !x.test); const pt = Object.values(db().partners || {}).find((x) => x.userId === user.id);
+    const w = Object.values(db().workers).find((x) => x.userId === user.id); const pt = Object.values(db().partners || {}).find((x) => x.userId === user.id);
     const cover = require('./lib/cover'); const out = { lines: [], status: null, record: null, signIn: [...new Set((user.identities || []).map((i) => ({ google: 'Google', apple: 'Apple' })[i.provider] || i.provider))] };
     const supLine = (sh) => { const c = sh && cover.supOfShop(sh); if (!c) return 'لا مشرف لحيّك بعد'; const s = Object.entries(db().staff || {}).find(([h]) => h.startsWith(c.sid)); return `مشرفك: ${(s && s[1].name) || c.name || 'مشرف'}${c.acting ? ' (بالنيابة)' : ''}`; };
     if (w) {
