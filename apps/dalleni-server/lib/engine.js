@@ -23,7 +23,7 @@ function busyWorkers() {   // مسح واحد للطلبات بدل مسح لك�
 function nearbyWorkers(craft, p, radius, test = false) {
   const busy = busyWorkers();
   const all = Object.values(store.data().workers)
-    .filter((w) => !!w.test === !!test && w.claimed && w.verified && w.online && !w.paused && w.craft === craft && w.lat != null && !busy.has(w.id))
+    .filter((w) => !!w.test === !!test && w.claimed && w.verified && w.online && !w.paused && !w.hold && w.craft === craft && w.lat != null && !busy.has(w.id))
     .map((w) => ({ w, d: km(p, w) })).sort((a, b) => a.d - b.d);
   const near = all.filter((x) => x.d <= (x.w.radiusKm || radius));   // نصف قطر الفني الخاص (5–25 كم) إن حدّده
   // لا خانة فارغة (أمر المالك 2026-12-10): لا أحد في النطاق ← أقرب فني متاح أينما كان

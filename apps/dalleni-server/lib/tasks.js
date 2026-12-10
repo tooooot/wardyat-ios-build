@@ -20,18 +20,46 @@ const snoozed = (inv) => inv && inv.follow && inv.follow.next > Date.now();
 const markPath = (invId, how) => ({ path: '/api/admin/tasks/mark', body: { invite: invId, how } });
 
 // العميل المنتظر بلا فني: الحديث يُوسَّع بحثه، والقديم (يوم فأكثر) لن يجد أحداً فيُغلق ويُعتذر له
+const BUSY_ST = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working'];
+const busyW = (w) => Object.values(d().requests).some((x) => x.assignedWorkerId === w.id && BUSY_ST.includes(x.status));
+/** فنيو المحل المتاحون لطلب: نفس الحرفة، موثّقون، غير مجمّدين ولا مشغولين. المسحوب منه بلا مبرر لا يُرسل */
+function freeTeam(pt, r) {
+  const dropped = new Set((r.dropped || []).map((x) => x.workerId).filter((id) => !((r.justify || {})[id])));
+  return Object.values(d().workers).filter((w) => w.partnerId === pt.id && !w.test && !w.partnerRemoved && w.verified && !w.suspendedAt && !w.hold && w.craft === r.craft && w.userId && !dropped.has(w.id) && !busyW(w))
+    .sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0));
+}
+/** أزرار الإرسال: بسعر متفق عليه يُسند مباشرة، وبلا سعر يُنبَّه ليقدّم عرضه */
+function sendBtn(r, w, base, from) {
+  return Number(r.price) > 0
+    ? { label: `أرسل ${w.name}${from ? ` من ${from}` : ''} للطلب الآن`, op: 'post', path: `${base}/requests/${r.id}/send`, body: { workerId: w.id }, confirm: `يُسند الطلب إلى ${w.name} بالسعر المتفق عليه ${r.price} ريال، ويُبلَّغ العميل بالاعتذار. متأكد؟`, done: `أُرسل ${w.name} وأُبلغ العميل` }
+    : { label: `نبّه ${w.name}${from ? ` من ${from}` : ''} ليقدّم عرضه`, op: 'post', path: `${base}/requests/${r.id}/nudge`, body: { workerId: w.id }, done: `وصل ${w.name} تنبيه بالطلب` };
+}
+/** المسحوب منه بلا مبرر ولا تجميد: زر «جمّد حتى يبرر» */
+function holdBtn(r, base) {
+  const last = (r.dropped || [])[(r.dropped || []).length - 1]; const w = last && d().workers[last.workerId];
+  if (!w || w.hold || (r.justify || {})[w.id]) return null;
+  return { label: `جمّد ${w.name} حتى يبرر`, op: 'post', path: `${base}/requests/${r.id}/hold`, body: { workerId: w.id }, confirm: `يتوقف استقبال ${w.name} للطلبات حتى يكتب سبب تأخره وتقرّر. متأكد؟`, done: `جُمّد ${w.name} حتى يبرر` };
+}
+
 function waitingTask(r) {
   const u = d().users[r.customerId] || {}; const dd = require('./districts').nearest(r);
   const old = Date.now() - r.createdAt > DAY;
   const expand = { label: 'وسّع البحث لمحلات أكثر', op: 'post', path: `/api/admin/requests/${r.id}/expand`, body: { n: 10 }, done: 'أُرسل الطلب لعشرة محلات أخرى' };
   const close = { label: 'أغلق الطلب', op: 'post', path: `/api/admin/requests/${r.id}/close`, confirm: `إغلاق طلب ${u.name || 'العميل'}؟ يصله أن طلبه أُغلق`, done: 'أُغلق الطلب' };
+  // الفعل قبل القول (أمر المالك 2026-12-10): فني المحل المسؤول، ثم محل آخر عنده فني، ثم تجنيد محل؛ والإغلاق والاتصال آخراً
+  const B = '/api/admin'; const p = require('./ladder').people(r);
+  const mine = p.pt ? freeTeam(p.pt, r) : [];
+  const other = mine.length ? null : Object.values(d().partners || {}).filter((x) => !x.test && x.status === 'active' && x.userId && (!p.pt || x.id !== p.pt.id)).map((x) => ({ x, ws: freeTeam(x, r) })).filter((e) => e.ws.length)[0];
+  const fix = mine.length ? sendBtn(r, mine[0], B, p.pt.name)
+    : other ? { label: `حوّل الطلب إلى ${other.x.name} (عنده ${other.ws[0].name})`, op: 'post', path: `${B}/requests/${r.id}/transfer`, body: { partnerId: other.x.id }, done: `صار ${other.x.name} مسؤولاً عن الطلب ووصلته بطاقته` }
+      : { label: `جنّد محل ${craftName(r.craft)} للحي`, op: 'open', go: 'addshop' };
   return {
     id: `req:${r.id}`, icon: 'assignment_late', sev: 'critical',
     what: `${u.name || 'عميل'} ينتظر ${craftName(r.craft)}${dd ? ` في حي ${dd.name}` : ''}`,
-    why: `طلبه بلا فني ${ago(r.createdAt)}`,
-    todo: old ? 'مرّ عليه وقت طويل ولن يجد فنياً الآن: أغلق الطلب، ثم اتصل به واعتذر' : 'أرسل طلبه لمحلات أبعد حتى يقبله أحد',
-    fix: old ? close : expand,
-    alts: [old ? expand : close, call(u.phone, 'اتصل بالعميل'), { label: 'جنّد فنياً لحيّه', op: 'open', go: 'expansion' }, { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }].filter(Boolean),
+    why: `طلبه بلا فني ${ago(r.createdAt)}${p.pt ? ` · المسؤول: ${p.pt.name}${p.ptActing ? ' بالنيابة' : ''}` : ''}`,
+    todo: mine.length ? `أرسل فنياً من ${p.pt.name}؛ يُبلَّغ العميل بالاعتذار تلقائياً` : other ? `${p.pt ? `${p.pt.name} بلا فني متاح` : 'لا محل مسؤول'}: حوّله لمحل عنده فني` : `لا محل عنده ${craftName(r.craft)} متاح: جنّد محلاً للحي`,
+    fix,
+    alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, B, p.pt.name)), holdBtn(r, B), expand, old ? close : null, call(u.phone, 'اتصل بالعميل'), { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }].filter(Boolean),
   };
 }
 
@@ -457,11 +485,21 @@ function supRecruitTasks(admin, scope) {
   const need = Object.values(d().requests).filter((r) => !r.test && !r.internal && scope.inScope(admin, r) && now - r.createdAt < 7 * DAY && ((r.status === 'cancelled' && r.cancelReason === 'too_slow') || (['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId)));
   if (!need.length) return [];
   const crafts = [...new Set(need.map((r) => craftName(r.craft)))];
-  return [{ id: `suprec:${crafts.join(',')}`, icon: 'storefront', sev: 'warn', what: `${need.length} ${need.length === 1 ? 'طلب' : 'طلبات'} في أحيائك بلا فني هذا الأسبوع`, why: crafts.join('، '),
-    todo: `أضف محل ${crafts[0]} معروفاً من حيّك؛ يصله الطلب القادم`, fix: { label: 'أضف محلاً', op: 'open', go: 'addshop' }, alts: [] }];
+  return [{ id: `suprec:${crafts.join(',')}`, icon: 'storefront', sev: 'warn', what: `${need.length} ${need.length === 1 ? 'طلب' : 'طلبات'} في أحيائك لم تجد فنياً هذا الأسبوع`, why: `${crafts.join('، ')} · المشرف يجنّد المحلات، والمحل يجنّد الفنيين`,
+    todo: `جنّد محل ${crafts[0]} له فنيون من حيّك؛ يصله الطلب القادم`, fix: { label: 'أضف محلاً', op: 'open', go: 'addshop' }, alts: [] }];
 }
 
 // ───── سكرتير المحل: فنيه المنتظر، بلاغاته، رسائل عملائه، وتجنيد فنيين
+/** بعد المبرر: من جمّد يقرّر بضغطة */
+function holdDecision(w, base, kind) {
+  const r = d().requests[w.hold.request]; const waiting = r && ['open', 'searching', 'waiting'].includes(r.status) && !r.assignedWorkerId && Number(r.price) > 0;
+  const path = kind === 'shop' ? `${base}/workers/${w.id}` : `/api/admin/workers/${w.id}`;
+  return { id: `hold:${w.id}`, icon: 'gavel', sev: 'warn', what: `${w.name} برّر تأخره`, why: `«${w.hold.justified.text}» · جمّده ${(w.hold.by || {}).name || ''}`,
+    todo: 'قرّر: أعده للعمل، أو أبقه مجمّداً',
+    fix: waiting ? { label: `أعده وأرسله للطلب`, op: 'post', path: `${path}/resend`, done: `عاد ${w.name} وأُرسل للطلب` } : { label: 'أعده للعمل', op: 'post', path: `${path}/release`, done: `عاد ${w.name} للعمل` },
+    alts: [waiting ? { label: 'أعده للعمل فقط', op: 'post', path: `${path}/release`, done: `عاد ${w.name} للعمل` } : null, { label: 'أبقه مجمّداً', op: 'post', path: `${path}/keep`, confirm: `يبقى ${w.name} بلا طلبات. متأكد؟`, done: 'بقي مجمّداً' }].filter(Boolean) };
+}
+
 function forShop(pt) {
   const base = `/api/partner/${pt.token}`; const now = Date.now(); const out = [];
   const team = Object.values(d().workers).filter((w) => w.partnerId === pt.id && !w.test && !w.partnerRemoved);
@@ -485,18 +523,20 @@ function forShop(pt) {
     const wait = Object.values(d().requests).filter((r) => !r.test && ['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId);
     for (const r of wait) {
       const p = L.people(r); if (!p.pt || p.pt.id !== pt.id) continue;
-      const mine = team.filter((w) => w.verified && !w.suspendedAt && w.craft === r.craft);
-      const top = mine.find((w) => w.online) || mine[0];
+      const mine = freeTeam(pt, r);
+      const top = mine[0];
       const dropped = (r.dropped || []).length && (r.dropped[r.dropped.length - 1] || {}).workerId;
       const wasMine = dropped && team.some((w) => w.id === dropped);
+      const hb = wasMine ? holdBtn(r, base) : null;
       out.push({ id: `swait:${r.id}`, icon: 'assignment_late', sev: 'critical',
         what: `عميل ينتظر ${craftName(r.craft)}${p.district ? ` في حي ${p.district.name}` : ''}`,
         why: [wasMine ? 'سُحب الطلب من فنيك: أرسل بديلاً' : null, p.ptActing ? `أنت المسؤول بالنيابة${p.ptKm != null ? ` (على ${p.ptKm} كم)` : ''} حتى يُعيَّن محل للحي` : 'أنت المحل المسؤول', ago(r.createdAt)].filter(Boolean).join(' · '),
-        todo: top ? `اتصل بـ${top.name} ليقدّم عرضه للعميل الآن` : 'لا فني في فريقك لهذه الحرفة: أضف فنياً',
-        fix: top ? call(top.phone, `اتصل بـ${top.name}`) || { label: 'أضف فنياً', op: 'open', go: 'addworker' } : { label: 'أضف فنياً', op: 'open', go: 'addworker' },
-        alts: mine.filter((w) => w !== top).slice(0, 2).map((w) => call(w.phone, `اتصل بـ${w.name}`)).filter(Boolean) });
+        todo: top ? `أرسل ${top.name}؛ يُبلَّغ العميل بالاعتذار تلقائياً` : `لا فني متاح في فريقك لهذه الحرفة: جنّد فنياً${hb ? '، وجمّد المتأخر حتى يبرر' : ''}`,
+        fix: top ? sendBtn(r, top, base) : { label: 'جنّد فنياً لفريقك', op: 'open', go: 'addworker' },
+        alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, base)), hb, ...(top ? [call(top.phone, `اتصل بـ${top.name}`)] : [])].filter(Boolean) });
     }
   }
+  for (const w of team.filter((x) => x.hold && x.hold.justified && !x.hold.kept)) out.push(holdDecision(w, base, 'shop'));
   closureTasks(null, null, pt).forEach((t) => out.push(t));   // رضا عملاء فنييه: المحل أول من يتصل
   const live = team.filter((w) => w.verified && !w.suspendedAt);
   const sh = (d().shops || {})[pt.shopId];
@@ -511,6 +551,16 @@ function forShop(pt) {
 const NEXT_AR = { assigned: 'تحرّك للعميل واضغط «في الطريق»', enroute: 'عند الوصول أدخل رمز العميل', arrived: 'ابدأ الفحص', inspecting: 'أرسل السعر للعميل', quoted: 'انتظر موافقة العميل أو اتصل به', working: 'أنهِ العمل واطلب الدفع', awaiting_payment: 'استلم المبلغ وأكّد الدفع' };
 function forWorker(w) {
   const out = []; const now = Date.now();
+  { // سُحب منه طلب أو جُمّد: يكتب سببه بضغطة (اختيار جاهز) أو يكتبه
+    const owe = Object.values(d().requests).filter((r) => ((r.dropped || []).some((x) => x.workerId === w.id && now - x.at < 3 * DAY) || (w.hold && w.hold.request === r.id)) && !((r.justify || {})[w.id]));
+    for (const r of owe) {
+      const u = d().users[r.customerId] || {};
+      out.push({ id: `wjust:${r.id}`, icon: 'help_outline', sev: 'critical',
+        what: w.hold && w.hold.request === r.id ? 'استقبالك موقوف: اكتب سبب تأخرك' : `سُحب منك طلب ${u.name || 'العميل'} لتأخرك`,
+        why: `${craftName(r.craft)} · ما السبب؟ يصل محلك ومشرفك`, todo: 'اختر السبب، أو اكتبه في «أخرى»',
+        fix: { label: 'أرسل السبب', op: 'reply', path: `/api/worker/requests/${r.id}/justify`, quick: ['تعطلت سيارتي', 'ظرف عائلي طارئ', 'لم يصلني تنبيه', 'قبلت بالخطأ ولم أستطع', 'العميل طلب التأجيل'], hint: 'أخرى: اكتب السبب', done: 'وصل سببك' }, alts: [] });
+    }
+  }
   const act = Object.values(d().requests).filter((r) => r.assignedWorkerId === w.id && NEXT_AR[r.status]).sort((a, b) => a.createdAt - b.createdAt);
   for (const r of act) { const u = d().users[r.customerId] || {}; out.push({ id: `wr:${r.id}`, icon: 'assignment_late', sev: 'critical', what: `طلب ${u.name || 'العميل'}: ${craftName(r.craft)}`, why: ago(r.assignedAt || r.createdAt), todo: NEXT_AR[r.status], fix: { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }, alts: [call(u.phone, 'اتصل بالعميل')].filter(Boolean) }); }
   const pt = w.partnerId && (d().partners || {})[w.partnerId];
@@ -559,7 +609,11 @@ function list(admin, scope, ctx = {}) {
   const al = (owner || admin.role === 'area') ? alerts.compute({ ignoreSnooze: true }).filter((a) => owner || (a.requestId && scope.inScope(admin, d().requests[a.requestId]))) : [];
   const items = []; const seenReq = new Set();
   const push = (t) => { if (t && !items.some((x) => x.id === t.id)) items.push(t); };
-  require('./cover').hireTasks(admin).forEach(push);   // لا خانة فارغة: من يملؤها بالنيابة ومهمة توظيف أصيلها
+  require('./cover').hireTasks(admin).forEach(push);
+  for (const w of Object.values(d().workers).filter((x) => x.hold && x.hold.justified && !x.hold.kept && x.hold.by && ['m', 'a'].includes(x.hold.by.side))) {
+    const r0 = d().requests[w.hold.request]; if (!owner && !(r0 && scope.inScope(admin, r0))) continue;
+    push(holdDecision(w, '/api/admin', 'admin'));
+  }   // لا خانة فارغة: من يملؤها بالنيابة ومهمة توظيف أصيلها
   const shopok = require('./shoprule');
   const pendW = () => Object.values(d().workers).filter((w) => !w.verified && (w.source === 'join' || w.claimed) && !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt);
   for (const c of cards) {

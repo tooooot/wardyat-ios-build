@@ -47,7 +47,11 @@ test('السلّم كاملاً: الفني ثم المحل ثم المشرف ث
   chase.tick(chaseFx, t0 + 3 * MIN); assert.equal(to('uw1').length, 2, 'يتكرر كل 3 دقائق');
   // بعد 10 دقائق: المحل
   store.data().workers.w1.lastSeen = t0 + 10 * MIN;
-  chase.tick(chaseFx, t0 + 10 * MIN); assert.equal(r.chase.level, 'shop');
+  chase.tick(chaseFx, t0 + 10 * MIN); assert.equal(r.chase.level, 'open', 'بعد 10 دقائق: أقرب الفنيين بلا إذن المحل');
+  const o2 = to('uw2').pop(); const o3 = to('uw3').pop(); assert.equal(btns(o2)[0].id, 'take'); assert.ok(o3, 'فني محل آخر وصله العرض أيضاً');
+  assert.equal((await call('POST', '/api/chase/act', { t: o2.data.t, a: 'skip' })).s, 200);
+  assert.equal((await call('POST', '/api/chase/act', { t: o3.data.t, a: 'skip' })).s, 200);
+  assert.equal(r.chase.level, 'shop', 'اعتذر البدلاء كلهم: المحل يرسل من فريقه');
   const ms = to('ushop1').pop(); assert.equal(ms.silent, false, 'المحل بصوت');
   assert.equal(btns(ms)[0].id, 'pick'); assert.equal(btns(ms)[0].arg, 'w2', 'أول بديل من فريق المحل');
   assert.ok(sent.some((x) => x.uid === 'cust' && x.title === 'نتابع مع الفني'), 'العميل يُطمأن');
@@ -93,23 +97,20 @@ test('الفني يضغط «في الطريق» من الإشعار: تنتهي 
   chase.tick(chaseFx, t0 + MIN); assert.ok(d.requests.q2.chase.closedAt, 'لا ملاحقة جديدة في مهلة الهدوء');
 });
 
-test('المحل يرسل فنياً آخر من فريقه: يُسحب من الأول ويُسند للثاني ويُبلَّغ الجميع', async () => {
+test('«لا أستطيع»: يُعرض الطلب فوراً على أقرب الفنيين، وأول من يقبل يُسند إليه بلا إذن المحل', async () => {
   const t0 = Date.now(); sent.length = 0;
   const d = store.data(); d.partners.p1.status = 'active';
-  d.requests.q3 = { id: 'q3', customerId: 'cust', craft: 'plumbing', status: 'assigned', assignedWorkerId: 'w1', assignedAt: t0 - 16 * MIN, createdAt: t0 - 20 * MIN, etaMin: 30, lat: 22.8, lng: 39.03, events: [], referrals: [], offers: [], notified: [] };
+  d.requests.q3 = { id: 'q3', customerId: 'cust', craft: 'plumbing', status: 'assigned', assignedWorkerId: 'w1', assignedAt: t0 - 16 * MIN, createdAt: t0 - 20 * MIN, etaMin: 30, price: 120, lat: 22.8, lng: 39.03, events: [], referrals: [], offers: [], notified: [] };
   d.workers.w1.lastSeen = t0; store.save();
   chase.tick(chaseFx, t0);
   const mw = to('uw1').pop();
   assert.equal((await call('POST', '/api/chase/act', { t: mw.data.t, a: 'cant' })).s, 200);
-  assert.equal(d.requests.q3.chase.level, 'shop', '«لا أستطيع» ينقلها لمحله فوراً');
-  const ms = to('ushop1').pop();
-  // القائمة داخل التطبيق
-  const sess = require('crypto').randomBytes(8).toString('hex'); d.sessions[sess] = 'ushop1'; store.save();
-  const mine = await call('GET', '/api/chase/mine', null, sess); assert.equal(mine.s, 200);
-  const it = mine.j.items.find((x) => x.id === 'q3'); assert.equal(it.lvl, 'shop'); assert.deepEqual(it.choices.items.map((x) => x.id), ['w2']);
-  const pk = await call('POST', '/api/chase/act', { t: ms.data.t, a: 'pick', arg: 'w2' }); assert.equal(pk.s, 200, JSON.stringify(pk.j));
-  assert.equal(d.requests.q3.assignedWorkerId, 'w2'); assert.equal(d.requests.q3.status, 'assigned');
-  assert.ok(sent.some((x) => x.uid === 'uw2' && x.title === 'تم اختيارك!'));
+  assert.equal(d.requests.q3.chase.level, 'open', '«لا أستطيع» يفتحه للبدلاء فوراً');
+  assert.ok(!to('ushop1').length, 'المحل لا يُستأذن');
+  const o3 = to('uw3').pop(); assert.ok(o3, 'w2 مشغول بطلب آخر، فالعرض لـw3'); assert.match(btns(o3)[0].label, /120 ريال/);
+  const tk = await call('POST', '/api/chase/act', { t: o3.data.t, a: 'take' }); assert.equal(tk.s, 200, JSON.stringify(tk.j));
+  assert.equal(d.requests.q3.assignedWorkerId, 'w3'); assert.equal(d.requests.q3.status, 'assigned');
+  assert.ok(sent.some((x) => x.uid === 'uw3' && x.title === 'تم اختيارك!'));
   assert.ok(sent.some((x) => x.uid === 'uw1' && x.title === 'سُحب منك الطلب'));
   assert.ok(sent.some((x) => x.uid === 'cust' && x.title === 'أرسلنا لك فنياً آخر'));
   assert.ok(d.requests.q3.chase.closedAt);

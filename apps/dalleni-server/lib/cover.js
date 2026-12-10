@@ -43,7 +43,7 @@ function supOfShop(sh) {
 /** أقرب محل يخدم الحرفة: من له فنيون عاملون أولاً، ثم الأقرب. skip: محلات لا تُختار */
 function nearestShop(p, craft, skip = []) {
   if (!has(p)) return null;
-  const live = (pt) => Object.values(d().workers || {}).some((w) => w.partnerId === pt.id && w.verified && !w.suspendedAt && !w.partnerRemoved && !w.test);
+  const live = (pt) => Object.values(d().workers || {}).some((w) => w.partnerId === pt.id && w.verified && !w.suspendedAt && !w.hold && !w.partnerRemoved && !w.test);
   const c = Object.values(d().partners || {}).filter((pt) => !pt.test && pt.status === 'active' && pt.userId && !skip.includes(pt.id))   // محل له حساب فقط: محلات الخريطة لم تُوظَّف بعد (قرار المالك 2026-12-10)
     .map((pt) => ({ pt, s: shopOf(pt) })).filter((x) => x.s && has(x.s) && (x.s.crafts || [x.s.craft]).includes(craft))
     .map((x) => ({ pt: x.pt, k: km(p, x.s), live: live(x.pt) }))
@@ -58,7 +58,9 @@ const OPEN = (r) => !['done', 'cancelled', 'expired'].includes(r.status);
  *  المشرف: نائب سابق لطلب جارٍ ← مشرف المحل أو الحي ← أقرب مشرف بالنيابة */
 function ofRequest(r, real) {
   const P = d().partners || {}; const c = r.cover || {}; const open = OPEN(r);
-  let pt = real.workerPt || null; let ptActing = false; let ptKm = null;
+  let pt = null; let ptActing = false; let ptKm = null;
+  if (open && c.forced && c.pt && P[c.pt] && P[c.pt].status === 'active') { pt = P[c.pt]; ptActing = true; }   // حوّله المشرف أو المالك
+  if (!pt) pt = real.workerPt || null;
   if (!pt && open && c.pt && P[c.pt] && P[c.pt].status === 'active') { pt = P[c.pt]; ptActing = true; ptKm = c.ptKm || null; }
   if (!pt && real.districtPt) pt = real.districtPt;
   if (!pt) {

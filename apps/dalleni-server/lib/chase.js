@@ -8,12 +8,13 @@ const store = require('./store');
 const { km } = require('./geo');
 
 const MIN = 60e3;
-const ORDER = ['worker', 'shop', 'supervisor', 'owner'];
-const MINS = { worker: 10, shop: 10, supervisor: 15, owner: 0 };
-const LOUD = { worker: true, shop: true, supervisor: false, owner: false };
-const EVERY = { worker: 3, shop: 3 };
-const LVL_AR = { worker: 'الفني', shop: 'المحل', supervisor: 'مشرف الحي', owner: 'المالك' };
-const TITLE = { worker: 'العميل ينتظرك', shop: 'فنيك لم يصل: أرسل غيره', supervisor: 'طلب متعثر: أرسله لمحل آخر', owner: 'طلب متعثر: اختر مشرفاً آخر' };
+// «open» (أمر المالك 2026-12-10): الطلب مربوط بوجود فني لا بالمحل؛ النظام يفتح المجال للبديل بلا إذن المحل
+const ORDER = ['worker', 'open', 'shop', 'supervisor', 'owner'];
+const MINS = { worker: 10, open: 20, shop: 10, supervisor: 15, owner: 0 };
+const LOUD = { worker: true, open: true, shop: true, supervisor: false, owner: false };
+const EVERY = { worker: 3, open: 3, shop: 3 };
+const LVL_AR = { worker: 'الفني', open: 'الفنيون القريبون', shop: 'المحل', supervisor: 'مشرف الحي', owner: 'المالك' };
+const TITLE = { worker: 'العميل ينتظرك', open: 'عميل ينتظر فنياً بديلاً الآن', shop: 'لم يقبل بديل: أرسل من فريقك', supervisor: 'طلب متعثر: أرسله لمحل آخر', owner: 'طلب متعثر: اختر مشرفاً آخر' };
 const MAX_AGE_H = 6; const IDLE_MIN = 15; const LATE_GRACE = 10; const LOST_MIN = 5;
 const on = () => process.env.CHASE !== '0';
 const d = () => store.data();
@@ -38,7 +39,7 @@ function reason(r, now = Date.now()) {
 // ── البدائل
 // فنيو المحل الموثّقون (المتصل أولاً) عدا الفني الحالي
 function team(r, c) {
-  return Object.values(d().workers).filter((o) => o.partnerId === c.partnerId && o.id !== r.assignedWorkerId && o.verified && o.userId && !o.suspendedAt && !o.test && (!o.craft || o.craft === r.craft))
+  return Object.values(d().workers).filter((o) => o.partnerId === c.partnerId && o.id !== r.assignedWorkerId && o.verified && o.userId && !o.suspendedAt && !o.hold && !o.test && (!o.craft || o.craft === r.craft))
     .sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0)).map((o) => ({ id: o.id, name: o.name, online: !!o.online }));
 }
 // محلات أخرى نشطة لها فني موثّق في الحرفة، الأقرب للعميل أولاً
@@ -71,6 +72,7 @@ function supervisors(r, c, fx) {
 function to(r, c, lvl, fx) {
   const w = W(r.assignedWorkerId);
   if (lvl === 'worker') return w.userId ? [w.userId] : [];
+  if (lvl === 'open') return (c.subs || []).filter((id) => !(c.skipped || []).includes(id)).map((id) => W(id).userId).filter(Boolean);
   const p = P(c.partnerId);
   if (lvl === 'shop') return p && p.userId && p.userId !== w.userId && d().users[p.userId] ? [p.userId] : [];
   if (lvl === 'supervisor') return (c.supUsers && c.supUsers.length ? c.supUsers : (p ? require('./shopnotify').supervisorsOf(p).map((u) => u.id) : [])).filter((id) => id !== w.userId);
@@ -80,6 +82,7 @@ function to(r, c, lvl, fx) {
 const custName = (r) => (d().users[r.customerId] || {}).name || 'العميل';
 function why(r, rs, lvl) {
   const w = W(r.assignedWorkerId); const c = custName(r);
+  if (lvl === 'open') return `${c} ينتظر، وتأخر فنيه. ${r.price ? `السعر المتفق عليه ${r.price} ريال · ` : ''}أول من يقبل يُرسل إليه`;
   if (lvl === 'worker') return rs.kind === 'lost' ? `انقطع اتصالك منذ ${rs.mins} دقيقة و${c} ينتظرك` : rs.kind === 'late' ? `تأخرت عن موعدك مع ${c} ${rs.mins} دقيقة` : `${c} ينتظرك منذ ${rs.mins} دقيقة ولم تتحرك`;
   const who = w.name || 'الفني';
   return rs.kind === 'lost' ? `${who} انقطع اتصاله منذ ${rs.mins} دقيقة و${c} ينتظر` : rs.kind === 'late' ? `${who} تأخر ${rs.mins} دقيقة عن موعده مع ${c}` : `${who} قُبل منذ ${rs.mins} دقيقة ولم يتحرك، و${c} ينتظر`;
@@ -93,7 +96,11 @@ function buttons(r, c, lvl, fx) {
   if (lvl === 'worker') return [
     r.status === 'assigned' ? B('enroute', 'في الطريق', 'post', { color: 'green' }) : B('arrived', 'وصلت', 'open', { color: 'green' }),
     B('late15', 'سأتأخر 15 دقيقة', 'post'),
-    B('cant', 'لا أستطيع', 'post', { color: 'red', confirm: 'يُبلَّغ محلك ليرسل فنياً غيرك. متأكد؟' }),
+    B('cant', 'لا أستطيع', 'post', { color: 'red', confirm: 'يُعرض الطلب على فني بديل فوراً. متأكد؟' }),
+  ];
+  if (lvl === 'open') return [
+    B('take', r.price ? `اقبل بـ${r.price} ريال وتوجّه الآن` : 'اقبل وتوجّه الآن', 'post', { color: 'green', confirm: 'يُسند إليك الطلب فوراً وتبدأ ملاحقتك. متأكد؟' }),
+    B('skip', 'لا أستطيع', 'post'),
   ];
   if (lvl === 'shop') {
     const t = team(r, c); const top = t[0];
@@ -138,6 +145,7 @@ function send(r, c, lvl, fx) {
 // ينقل الملاحقة لدرجة (أو أول درجة بعدها لها من يستقبل) ويبدأ مهلتها
 function goTo(r, c, lvl, fx, now, note) {
   let i = ORDER.indexOf(lvl);
+  if (lvl === 'open' && !c.subs) c.subs = fx.subs ? fx.subs(r) : [];   // أقرب الفنيين المتاحين من أي محل (بلا حد للمسافة)
   while (i < ORDER.length - 1 && !to(r, c, ORDER[i], fx).length) i++;
   const L = ORDER[i];
   // من كان في درجة أدنى من المحل/المشرف المستبدَل لم يعد مسؤولاً: تُبطل رموزه
@@ -202,7 +210,7 @@ async function act0(t, a, arg, fx) {
   if (!allowed.has(a)) return { error: 'هذا الزر ليس لك' };
   const w = W(r.assignedWorkerId); const wn = w.name || 'الفني';
   const step = (extra) => c.steps.push({ at: now, lvl, a, ...extra });
-  { const u = d().users[who.uid] || {}; curBy = { side: { worker: 't', shop: 's', supervisor: 'a', owner: 'm' }[lvl] || 'm', name: u.name || LVL_AR[lvl], role: LVL_AR[lvl] }; }
+  { const u = d().users[who.uid] || {}; curBy = { side: { worker: 't', open: 't', shop: 's', supervisor: 'a', owner: 'm' }[lvl] || 'm', name: u.name || LVL_AR[lvl], role: LVL_AR[lvl] }; }
   switch (a) {
     case 'enroute': {
       const e = fx.setStatus(r, 'enroute'); if (e) return { error: e };
@@ -214,8 +222,21 @@ async function act0(t, a, arg, fx) {
       fx.customer(r, 'الفني سيتأخر قليلاً', `${wn} يصلك خلال 15 دقيقة`);
       close(r, 'worker', fx, now, `${wn} طلب 15 دقيقة إضافية`); store.save(); return { ok: true, msg: 'أبلغنا العميل: تصل خلال 15 دقيقة' };
     case 'cant':
-      step(); goTo(r, c, 'shop', fx, now, `${wn} اعتذر، فانتقلت الملاحقة لمحله`); store.save();
-      return { ok: true, msg: 'أبلغنا محلك ليرسل فنياً غيرك' };
+      step(); goTo(r, c, 'open', fx, now, `${wn} اعتذر، فعُرض الطلب على أقرب الفنيين`); store.save();
+      return { ok: true, msg: 'عرضنا الطلب على فني بديل' };
+    case 'take': {   // أول فني يقبل يُسند إليه الطلب بلا إذن المحل
+      const nw = Object.values(d().workers).find((x) => x.userId === who.uid && (c.subs || []).includes(x.id));
+      if (!nw) return { error: 'لم يعد هذا العرض لك', gone: true };
+      step({ arg: nw.id }); close(r, 'open', fx, now, `قبل ${nw.name} الطلب بديلاً عن ${wn}`);
+      const e = fx.assignTo(r, nw, 'النظام (أول فني قبل)'); if (e) return { error: e };
+      return { ok: true, msg: 'أُسند إليك الطلب: توجّه للعميل الآن' };
+    }
+    case 'skip': {
+      const nw = Object.values(d().workers).find((x) => x.userId === who.uid);
+      c.skipped = [...(c.skipped || []), nw && nw.id].filter(Boolean); c.tokens[t].dead = true; step();
+      if (!to(r, c, 'open', fx).length) goTo(r, c, 'shop', fx, now, 'اعتذر الفنيون القريبون، فانتقلت الملاحقة للمحل');
+      store.save(); return { ok: true, msg: 'شكراً، أُبلغنا' };
+    }
     case 'pick': {
       const nw = team(r, c).find((x) => x.id === String(arg || '')); if (!nw) return { error: 'اختر فنياً موثّقاً من محلك' };
       step({ arg: nw.id }); close(r, 'shop', fx, now, `أرسل المحل ${nw.name} بدل ${wn}`);

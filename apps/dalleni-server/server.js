@@ -170,7 +170,7 @@ const STAFF_ROLES = ['area', 'marketer', 'finance'];
 const CONTROL_RE = /^\/control\/(shop|worker|est)\/[^/]+$/;   // المشرف: يرى ويطلب الإيقاف فقط (التحقق في usercontrol.js)
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
-  area: [['GET', /^\/decision-map$/], ['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
+  area: [['GET', /^\/decision-map$/], ['POST', /^\/requests\/[^/]+\/(send|nudge|hold|transfer)$/], ['POST', /^\/workers\/[^/]+\/(release|keep|resend)$/], ['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
@@ -546,6 +546,22 @@ async function api(req, res, url) {
   }
   { const pfw = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/followed$/);   // المحل سجّل متابعة رضا عميل فنيه (أول درجة في السلّم)
     if (pfw) { const pt = partners.byToken(pfw[1]); const r = pt && db().requests[String(body.request || '')]; const L = require('./lib/ladder'); if (!pt || !r || !(L.people(r).pt && L.people(r).pt.id === pt.id)) return fail(res, 404, 'غير موجود'); const o = require('./lib/tasks').followed(body, { name: pt.name }); audit('taskFollowed', { request: r.id, kind: body.kind, by: pt.name }); return send(res, 200, o); } }
+  { const pa = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/(?:requests\/([^/]+)\/(send|nudge|hold)|workers\/([^/]+)\/(release|keep|resend))$/);   // قرارات المحل بضغطة
+    if (pa) {
+      const pt = partners.byToken(pa[1]); if (!pt) return fail(res, 404, 'غير موجود');
+      if (pa[2]) {
+        const r = db().requests[pa[2]]; const w = db().workers[String(body.workerId || '')];
+        if (!r || !w || w.partnerId !== pt.id) return fail(res, 404, 'غير موجود');
+        const L = require('./lib/ladder'); const resp = L.people(r).pt;
+        if (pa[3] !== 'hold' && !(resp && resp.id === pt.id)) return fail(res, 403, 'الطلب ليس عند محلك');
+        if (pa[3] === 'hold' && !(r.dropped || []).some((x) => x.workerId === w.id)) return fail(res, 403, 'لم يُسحب منه هذا الطلب');
+        const e = pa[3] === 'send' ? sendWorker(r, w, shopWho(pt)) : pa[3] === 'nudge' ? nudgeWorker(r, w, shopWho(pt)) : holdWorker(r, w, shopWho(pt));
+        return e ? fail(res, 400, e) : send(res, 200, { ok: true });
+      }
+      const w = db().workers[pa[4]]; if (!w || w.partnerId !== pt.id) return fail(res, 404, 'غير موجود');
+      const e = releaseWorker(w, pa[5] === 'resend' ? 'send' : pa[5] === 'keep' ? 'keep' : 'resume', shopWho(pt));
+      return e ? fail(res, 400, e) : send(res, 200, { ok: true });
+    } }
   { const ptk = m === 'GET' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/tasks$/);   // سكرتير المحل
     if (ptk) { const pt = partners.byToken(ptk[1]); if (!pt) return fail(res, 404, 'غير موجود'); const items = require('./lib/tasks').forShop(pt); return send(res, 200, { items, total: items.length }); } }
   let pk = p.match(/^\/api\/partner\/([a-f0-9]{32})\/tickets(?:\/([^/]+)\/resolve)?$/);
@@ -1345,6 +1361,8 @@ const chaseFx = {
     if (w.userId) rt.emit(w.userId, 'assigned', { id: r.id });
     return null;
   },
+  subs: (r) => engine.nearbyWorkers(r.craft, r, cfg.directRadiusKm, r.test).map((x) => x.w)
+    .filter((x) => x.id !== r.assignedWorkerId && x.userId && !(r.dropped || []).some((y) => y.workerId === x.id) && !isBusy(x)).slice(0, 5).map((x) => x.id),
   assignTo: (r, nw, by) => {
     if (!['assigned', 'enroute'].includes(r.status)) return 'الطلب لم يعد بانتظار فني';
     const old = db().workers[r.assignedWorkerId];
@@ -1352,7 +1370,7 @@ const chaseFx = {
     r.assignedWorkerId = nw.id; r.status = 'assigned'; r.assignedAt = now(); r.promiseAt = now() + (r.etaMin || 30) * 60000; delete r.chaseQuietUntil;
     engine.event(r, 'assigned', `أرسل ${by} ${nw.name} بدل ${old ? old.name : 'الفني'}`); store.save(); pushRequest(r);
     if (old && old.userId) { rt.emit(old.userId, 'requestClosed', { id: r.id }); ping(old.userId, { title: 'سُحب منك الطلب', body: 'تأخرت عن العميل فأُرسل فني آخر', data: { type: 'request', id: r.id }, tag: 'req-' + r.id }); }
-    if (nw.userId) { rt.emit(nw.userId, 'assigned', { id: r.id }); ping(nw.userId, { title: 'تم اختيارك!', body: 'محلك أرسلك لعميل ينتظر. افتح الطلب وتوجّه إليه', data: { type: 'assigned', id: r.id }, tag: 'req-' + r.id, urgent: true }); }
+    if (nw.userId) { rt.emit(nw.userId, 'assigned', { id: r.id }); ping(nw.userId, { title: 'تم اختيارك!', body: /^النظام/.test(by) ? 'قبلت الطلب البديل. افتحه وتوجّه للعميل الآن' : 'محلك أرسلك لعميل ينتظر. افتح الطلب وتوجّه إليه', data: { type: 'assigned', id: r.id }, tag: 'req-' + r.id, urgent: true }); }
     ping(r.customerId, { title: 'أرسلنا لك فنياً آخر', body: `${nw.name} في طريقه إليك`, data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
     return null;
   },
@@ -1387,6 +1405,59 @@ function notifyWorkers(r) {
     ping(w.userId, { title: `طلب جديد: ${CRAFT_AR[r.craft] || r.craft}`, body: `على بعد ${c.distanceKm} كم${r.desc ? ' — ' + String(r.desc).slice(0, 60) : ''}`, data: { type: 'newRequest', id: r.id }, tag: 'req-' + r.id, urgent: true });
   }
 }
+// ── القرار بضغطة من السكرتير (أمر المالك 2026-12-10: الأفعال قبل الأقوال، والاتصال بعد الحل)
+const ACTIVE_ST = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working'];
+const isBusy = (w) => Object.values(db().requests).some((x) => x.assignedWorkerId === w.id && ACTIVE_ST.includes(x.status));
+/** يُسند طلباً ينتظر إلى فني متاح بالسعر المتفق عليه، ويُبلَّغ العميل بالاعتذار والاسم (الفعل أولاً ثم الإبلاغ آلياً) */
+function sendWorker(r, w, who) {
+  if (!['open', 'searching', 'waiting'].includes(r.status) || r.assignedWorkerId) return 'الطلب لم يعد ينتظر فنياً';
+  if (!(Number(r.price) > 0)) return 'لا سعر متفق عليه بعد: نبّه الفني ليقدّم عرضه';
+  if (!w || !w.verified || w.suspendedAt || w.hold || w.craft !== r.craft) return 'الفني غير متاح';
+  if (isBusy(w)) return `${w.name} في طلب آخر الآن`;
+  r.assignedWorkerId = w.id; r.status = 'assigned'; r.assignedAt = now(); r.promiseAt = now() + (r.etaMin || 30) * 60000; delete r.chaseQuietUntil; delete r.chase;
+  r.arrivalCode = r.arrivalCode || String(1000 + require('crypto').randomInt(9000));
+  (r.referrals || []).forEach((id) => { const x = db().referrals[id]; if (x && x.status === 'sent') x.status = 'expired'; });
+  engine.event(r, 'assigned', `أرسل ${who.name} (${who.role}) ${w.name} للعميل بالسعر المتفق عليه ${r.price} ريال`, who); store.save(); pushRequest(r);
+  if (w.userId) { rt.emit(w.userId, 'assigned', { id: r.id }); ping(w.userId, { title: 'أُرسلت لعميل ينتظر', body: `${who.role} أرسلك. افتح الطلب وتوجّه إليه الآن`, data: { type: 'assigned', id: r.id }, tag: 'req-' + r.id, urgent: true }); }
+  closeForWorkers(r, w.id);
+  ping(r.customerId, { title: 'نعتذر عن التأخير، أرسلنا لك فنياً', body: `${w.name} في طريقه إليك`, data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
+  return null;
+}
+/** ينبّه فنياً ليقدّم عرضه لطلب ينتظر بلا سعر متفق عليه */
+function nudgeWorker(r, w, who) {
+  if (!['open', 'searching', 'waiting'].includes(r.status) || r.assignedWorkerId) return 'الطلب لم يعد ينتظر فنياً';
+  if (!w || !w.verified || w.suspendedAt || w.hold || w.craft !== r.craft || !w.userId) return 'الفني غير متاح';
+  r.notified = [...new Set([...(r.notified || []), w.id])];
+  if (r.status !== 'open') { r.status = 'open'; r.path = 'direct'; r.deadline = Math.max(r.deadline || 0, now() + cfg.requestMinutes * 60000); }
+  engine.event(r, 'direct', `نبّه ${who.name} (${who.role}) ${w.name} ليقدّم عرضه`, who); store.save(); pushRequest(r);
+  const c = openCard(r, w); rt.emit(w.userId, 'newRequest', c);
+  ping(w.userId, { title: `عميل ينتظر ${CRAFT_AR[r.craft] || r.craft}`, body: `${who.role} يطلب عرضك الآن · على ${c.distanceKm} كم`, data: { type: 'newRequest', id: r.id }, tag: 'req-' + r.id, urgent: true });
+  return null;
+}
+/** «جمّد حتى يبرر»: يتوقف استقباله للطلبات (لا إيقاف حساب) حتى يكتب سببه ويقرّر من جمّده */
+function holdWorker(r, w, who) {
+  if (!w) return 'الفني غير موجود';
+  if (w.hold && !w.hold.released) return `${w.name} مجمّد من قبل`;
+  w.hold = { request: r.id, by: who, at: now() }; w.online = false;
+  engine.event(r, 'frozen', `جمّد ${who.name} (${who.role}) ${w.name} حتى يبرر تأخره`, who); store.save(); pushRequest(r);
+  if (w.userId) ping(w.userId, { title: 'توقف استقبالك للطلبات', body: 'اكتب سبب تأخرك من سكرتيرك ليُعاد تشغيلك', data: { type: 'secretary' }, tag: 'hold-' + w.id, urgent: true });
+  return null;
+}
+/** قرار من جمّد بعد المبرر: resume يعيده، keep يبقيه، send يعيده ويرسله للطلب */
+function releaseWorker(w, how, who) {
+  if (!w || !w.hold) return 'الفني غير مجمّد';
+  const r = db().requests[w.hold.request];
+  if (how === 'keep') { w.hold.kept = { at: now(), by: who }; if (r) engine.event(r, 'frozen', `أبقى ${who.name} (${who.role}) ${w.name} مجمّداً بعد مبرره`, who); store.save(); return null; }
+  delete w.hold;
+  if (r) engine.event(r, 'frozen', `أعاد ${who.name} (${who.role}) ${w.name} للعمل بعد مبرره`, who);
+  if (w.userId) ping(w.userId, { title: 'عاد استقبالك للطلبات', body: 'قُبل مبررك؛ شغّل الاستقبال', data: { type: 'secretary' }, tag: 'hold-' + w.id });
+  store.save();
+  if (how === 'send' && r) return sendWorker(r, w, who);
+  return null;
+}
+const adminWho = (req) => adminBy(req);
+const shopWho = (pt) => ({ side: 's', name: pt.name || 'المحل', role: 'المحل' });
+
 function closeForWorkers(r, exceptWorkerId) {
   for (const id of r.notified || []) { const w = db().workers[id]; if (w && w.userId && id !== exceptWorkerId) rt.emit(w.userId, 'requestClosed', { id: r.id }); }
 }
@@ -1699,7 +1770,17 @@ async function worker(req, res, url, body, user) {
   mm = p.match(/^\/api\/worker\/requests\/([^/]+)\/(\w+)$/);
   if (mm && m === 'POST') {
     const r = db().requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود');
+    if (mm[2] === 'justify') {   // سُحب منه الطلب أو جُمّد: يكتب سببه (اختيار جاهز أو «أخرى»)
+      const mine = (r.dropped || []).some((x) => x.workerId === w.id) || (w.hold && w.hold.request === r.id);
+      if (!mine) return fail(res, 403, 'غير مسموح');
+      const t = String(body.text || '').trim().slice(0, 300); if (!t) return fail(res, 400, 'اختر السبب أو اكتبه');
+      r.justify = { ...(r.justify || {}), [w.id]: { text: t, at: now() } };
+      if (w.hold && w.hold.request === r.id) w.hold.justified = { text: t, at: now() };
+      engine.event(r, 'justified', `مبرر ${w.name || 'الفني'}: «${t}»`, { side: 't', name: w.name || 'الفني', role: 'الفني' }); store.save(); pushRequest(r);
+      return send(res, 200, { ok: true });
+    }
     if (mm[2] === 'offer') {
+      if (w.hold && !w.hold.released) return fail(res, 403, 'استقبالك موقوف حتى تكتب سبب تأخرك من سكرتيرك');
       if (!w.verified || r.status !== 'open') return fail(res, 400, 'لا يمكن تقديم عرض');
       if (duesOf(w) >= DUES_LIMIT() || collection.overdue(w)) return fail(res, 402, duesMsg(w));
       const eta = num(body.etaMin); const free = body.free === true;
@@ -2137,6 +2218,29 @@ async function admin(req, res, url, body) {
   }
   mm = p.match(/^\/linklog\/([^/]+)\/resolve$/);
   if (mm && m === 'POST') { if (!network.resolve(mm[1])) return fail(res, 404, 'غير موجود'); audit('linkResolve', { id: mm[1], by: req.admin && req.admin.name }); return send(res, 200, { ok: true }); }
+  mm = p.match(/^\/requests\/([^/]+)\/(send|nudge|hold|transfer)$/);   // القرار بضغطة من السكرتير
+  if (mm && m === 'POST') {
+    const r = d.requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود');
+    if (!inScope(req.admin, r)) return fail(res, 403, 'خارج نطاقك');
+    if (mm[2] === 'transfer') {   // المحل المسؤول بلا فني: يُحوَّل الطلب لمحل له فني (يصير مسؤوله)
+      const np = (d.partners || {})[String(body.partnerId || '')]; if (!np || np.status !== 'active' || !np.userId) return fail(res, 400, 'اختر محلاً له حساب');
+      r.cover = { ...(r.cover || {}), pt: np.id, forced: true, ptKm: null };
+      engine.event(r, 'reassigned', `حوّل ${adminBy(req).name} الطلب إلى محل ${np.name} ليرسل فنياً`, adminWho(req)); store.save(); pushRequest(r);
+      if (np.userId) ping(np.userId, { title: 'وصلك طلب ينتظر', body: `حوّله ${adminWho(req).role} إلى محلك: أرسل فنياً`, data: { type: 'secretary' }, tag: 'tr-' + r.id, urgent: true });
+      return send(res, 200, { ok: true });
+    }
+    const w = d.workers[String(body.workerId || '')]; if (!w) return fail(res, 404, 'الفني غير موجود');
+    const e = mm[2] === 'send' ? sendWorker(r, w, adminWho(req)) : mm[2] === 'nudge' ? nudgeWorker(r, w, adminWho(req)) : holdWorker(r, w, adminWho(req));
+    if (!e) audit('request' + mm[2], { id: r.id, worker: w.name, by: adminBy(req).name });
+    return e ? fail(res, 400, e) : send(res, 200, { ok: true });
+  }
+  mm = p.match(/^\/workers\/([^/]+)\/(release|keep|resend)$/);
+  if (mm && m === 'POST') {
+    const w = d.workers[mm[1]]; if (!w || !w.hold) return fail(res, 404, 'غير موجود');
+    const r0 = d.requests[w.hold.request]; if (r0 && !inScope(req.admin, r0)) return fail(res, 403, 'خارج نطاقك');
+    const e = releaseWorker(w, mm[2] === 'resend' ? 'send' : mm[2] === 'keep' ? 'keep' : 'resume', adminWho(req));
+    return e ? fail(res, 400, e) : send(res, 200, { ok: true });
+  }
   mm = p.match(/^\/requests\/([^/]+)\/(expand|close|reassign)$/);
   if (mm && m === 'POST') {
     const r = d.requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود');

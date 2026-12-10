@@ -15,7 +15,7 @@ const OTHERS = [['تعويضك', 'تعويض العميل'], ['ستتواصل م
 const aboutCustomer = (s) => OTHERS.reduce((x, [a, b]) => x.replace(a, b), String(s || ''));
 const RESULT = { done: 'تم الإصلاح', half: 'نصف الحل', not: 'لم يُحل' };
 const FAULTS = ['تسريب', 'قطعة تالفة', 'تنظيف وصيانة', 'خلل كهربائي', 'غير ذلك'];
-const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket', 'cancelled', 'reassigned', 'expired', 'expansion-expired', 'sat', 'chase'];
+const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket', 'cancelled', 'reassigned', 'expired', 'expansion-expired', 'sat', 'chase', 'justified', 'frozen'];
 const filesDir = () => { const x = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'chat'); fs.mkdirSync(x, { recursive: true }); return x; };
 const money2 = (n) => Math.round(n * 100) / 100;
 
