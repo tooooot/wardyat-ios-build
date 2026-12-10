@@ -33,10 +33,12 @@ function people(r) {
 function stage(r, t0, kind, now = Date.now(), hasShop) {
   const { pt, supId } = people(r);
   const lv = []; if (hasShop || pt) lv.push('shop'); if (supId) lv.push('supervisor'); lv.push('owner');
-  const W = WINDOWS[kind] || WINDOWS.closure; const starts = [0, W[0], W[1]];
+  // المواعيد ثابتة: المالك لا يصل إليه شيء قبل مهلته الكاملة حتى لو غاب المحل أو المشرف (يبقى عند أدنى من وُجد)
+  const W = WINDOWS[kind] || WINDOWS.closure; const starts = { shop: 0, supervisor: W[0], owner: W[1] };
   const age = (now - (t0 || now)) / H;
-  let at = lv[0]; lv.forEach((l, i) => { if (age >= starts[i]) at = l; });
-  return { at, pt, supId, levels: lv, next: lv[lv.indexOf(at) + 1] || null, nextInH: lv.indexOf(at) + 1 < lv.length ? Math.max(0, starts[lv.indexOf(at) + 1] - age) : null };
+  let at = lv[0]; for (const l of lv) if (age >= starts[l]) at = l;
+  const next = lv[lv.indexOf(at) + 1] || null;
+  return { at, pt, supId, levels: lv, next, nextInH: next ? Math.max(0, starts[next] - age) : null };
 }
 
 const rank = { shop: 0, worker: 0, supervisor: 1, owner: 2 };

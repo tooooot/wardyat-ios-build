@@ -86,8 +86,8 @@ test('تسجيل التذكير: المشرف لا يسجّل على دعوة غ
 test('رضا العميل: من ألغى لتأخرنا ومن قيّم بنجمتين يُتابَع، وبعد التسجيل تختفي', () => {
   const d = store.data(); const now = Date.now();
   d.users.c3 = { id: 'c3', name: 'أبو سعد', phone: '966555000003' };
-  d.requests.q3 = { id: 'q3', customerId: 'c3', craft: 'ac', status: 'cancelled', cancelReason: 'too_slow', cancelledAt: now - 3600e3, createdAt: now - 2 * 3600e3, events: [] };
-  d.requests.q4 = { id: 'q4', customerId: 'c3', craft: 'ac', status: 'done', doneAt: now - 864e5, review: { workerRating: 2, shopRating: null, at: now - 3600e3 }, createdAt: now - 2 * 864e5, events: [] };
+  d.requests.q3 = { id: 'q3', customerId: 'c3', craft: 'ac', status: 'cancelled', cancelReason: 'too_slow', cancelledAt: now - 30 * 3600e3, createdAt: now - 31 * 3600e3, events: [] };
+  d.requests.q4 = { id: 'q4', customerId: 'c3', craft: 'ac', status: 'done', doneAt: now - 864e5, review: { workerRating: 2, shopRating: null, at: now - 30 * 3600e3 }, createdAt: now - 2 * 864e5, events: [] };
   const it = list();
   const lost = it.find((x) => x.id === 'lost:q3'); const sad = it.find((x) => x.id === 'sad:q4');
   assert.ok(lost && sad); assert.equal(sad.sev, 'critical');
@@ -158,6 +158,8 @@ test('السلّم: عميل منتظر حديث لا يصل المالك؛ ال
   d.users.cW = { id: 'cW', name: 'أم علي', phone: '966555000088', role: 'customer' };
   d.requests.rW = { id: 'rW', customerId: 'cW', craft: 'plumbing', status: 'searching', createdAt: now - 20 * 60000, lat: 30.5, lng: 47.5, events: [] };
   assert.ok(!list().some((x) => x.id === 'req:rW'), 'المحلات تُعرض عليها أولاً');
-  d.requests.rW.createdAt = now - 90 * 60000;   // بلا مشرف للحي: من المحل إلى المالك مباشرة
+  d.requests.rW.createdAt = now - 90 * 60000;   // بلا مشرف للحي: يبقى عند المحلات حتى مهلة المالك كاملة
+  assert.ok(!list().some((x) => x.id === 'req:rW'), 'غياب المشرف لا يقدّم المالك');
+  d.requests.rW.createdAt = now - 4 * 3600e3;
   assert.ok(list().some((x) => x.id === 'req:rW'));
 });
