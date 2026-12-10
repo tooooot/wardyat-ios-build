@@ -411,7 +411,7 @@ class _StaffHomeState extends State<StaffHome> {
         actions: const [NoticesButton(), AppMenuButton()],
       ),
       body: _i == tabs.length ? const _MoreTab() : switch (tabs[_i]) {
-        'today' => TodayView(onGo: _goAction, owner: _role == 'owner'),
+        'today' => TodayView(onGo: _goAction, secretary: true),
         'alerts' => const _AlertsTab(),
         'dispatch' => const _DispatchTab(),
         'convos' => const _ConvosTab(),

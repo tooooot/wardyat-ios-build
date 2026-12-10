@@ -21,8 +21,8 @@ const _icons = <String, IconData>{
 
 class TodayView extends StatefulWidget {
   final void Function(String go) onGo;
-  final bool owner;   // المدير: «مهمة مهمة» بدل القائمة
-  const TodayView({super.key, required this.onGo, this.owner = false});
+  final bool secretary;   // «السكرتير»: مهمة واحدة بحلها بدل القائمة (كل أدوار الإدارة)
+  const TodayView({super.key, required this.onGo, this.secretary = false});
 
   @override
   State<TodayView> createState() => _TodayViewState();
@@ -105,13 +105,13 @@ class _TodayViewState extends State<TodayView> {
       ]));
     }
     final total = cards.fold<int>(0, (a, c) => a + (c['count'] as int));
-    final flow = widget.owner && (_taskN ?? 0) > 0;
+    final flow = widget.secretary && (_taskN ?? 0) > 0;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(key: const Key('today_list'), padding: const EdgeInsets.all(14), children: [
         if (!flow) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text(total > 0 ? 'ينتظرك ${actionsAr(total)}' : 'لا شيء متأخر', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
         // «مهمة مهمة»: المهمة الحالية وحلها بضغطة، والقائمة كلها مطوية تحتها (طلب المالك 2026-12-10)
-        if (widget.owner) TaskFlow(key: _flow, onGo: widget.onGo, onChanged: _load, onCount: (n) { if (mounted && n != _taskN) setState(() => _taskN = n); }),
+        if (widget.secretary) TaskFlow(key: _flow, onGo: widget.onGo, onChanged: _load, onCount: (n) { if (mounted && n != _taskN) setState(() => _taskN = n); }),
         if (!flow) ..._mine(cards),
         if (flow) OutlinedButton.icon(key: const Key('today_all'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: () => setState(() => _all = !_all), icon: Icon(_all ? Icons.expand_less : Icons.expand_more), label: Text(_all ? 'أخفِ القائمة كاملة' : 'كل البنود (${cards.length})')),
         if (!flow || _all) ...actionCards(cards, widget.onGo),

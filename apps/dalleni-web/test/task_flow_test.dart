@@ -23,7 +23,7 @@ void main() {
     server.json('POST', '/api/admin/requests/q1/close', {'ok': true});
     server.json('POST', '/api/admin/tasks/mark', {'ok': true});
     server.json('POST', '/api/admin/support/c2', {'ok': true});
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: (_) {}, owner: true))));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: (_) {}, secretary: true))));
     await settle(t, 4);
     expect(find.byKey(const Key('task_flow')), findsOneWidget);
     expect(find.byKey(const Key('secretary_title')), findsOneWidget);
@@ -75,7 +75,7 @@ void main() {
     ]});
     server.json('GET', '/api/admin/payments/y1/receipt', {'image': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='});
     final went = <String>[];
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: went.add, owner: true))));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: went.add, secretary: true))));
     await settle(t, 4);
     expect(find.byKey(const Key('task_image')), findsOneWidget);
     await t.tap(find.byKey(const Key('task_later')));
