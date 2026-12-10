@@ -57,7 +57,7 @@ function confirmPayment(id, by) {
   let left = p.amount; let n = 0;
   for (const c of (d().commissions || []).filter((x) => x.workerId === p.workerId && x.status === 'due' && !(x.dispute && x.dispute.status === 'open')).sort((a, b) => a.at - b.at)) { if (left + 1e-9 < c.amount) break; c.status = 'paid'; c.paidAt = Date.now(); left = r2(left - c.amount); n++; }
   p.status = 'confirmed'; p.number = nextNumber(); p.settled = n; p.leftover = left;
-  if (left > 0) n += require('./invoices').addCredit(p.workerId, left);   // الزائد رصيد له يُسدّد به ما بعده p.by = by || null; p.confirmedAt = Date.now(); store.save(); return { ok: true, payment: p };
+  if (left > 0) n += require('./invoices').addCredit(p.workerId, left);   /* الزائد رصيد له يُسدّد به ما بعده */ p.by = by || null; p.confirmedAt = Date.now(); store.save(); return { ok: true, payment: p };
 }
 function rejectPayment(id, note) {
   const p = payments().find((x) => x.id === id); if (!p || p.status !== 'pending') return { ok: false, error: 'غير موجود أو محسوم' };

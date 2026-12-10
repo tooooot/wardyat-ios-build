@@ -9,7 +9,7 @@ const store = require('../lib/store'); const cfg = require('../lib/config'); con
 
 test('الخريطة: خطوات كاملة، أرقام من الإعدادات، مراجع الكود، وقرار صائب لكل دور معني', () => {
   const s = map.steps();
-  assert.equal(s.length, 13);
+  assert.equal(s.length, 14);
   const ids = new Set(s.map((x) => x.id));
   for (const st of s) {
     assert.ok(st.ways.length >= 2, `احتمالات ${st.id}`);

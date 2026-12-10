@@ -16,7 +16,7 @@ const dueFor = (at) => { const { y, m } = ym(at); return Date.UTC(y, m + 1, DUE_
 const issuedFor = (at) => { const { y, m } = ym(at); return Date.UTC(y, m + 1, 1) - TZ; };
 const monthStart = (now = Date.now()) => { const { y, m } = ym(now); return Date.UTC(y, m, 1) - TZ; };
 /** تاريخ استحقاق العمولة: المحدد عليها، وإلا يوم 5 من الشهر التالي */
-const dueAt = (c) => c.dueAt || dueFor(c.at || 0);
+const dueAt = (c) => c.dueAt || dueFor(c.at || Date.now());
 const disputed = (c) => !!(c.dispute && c.dispute.status === 'open');
 const credit = (wid) => r2(((d().credits || {})[wid]) || 0);
 
