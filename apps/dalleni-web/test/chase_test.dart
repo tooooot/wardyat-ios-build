@@ -10,7 +10,7 @@ Map<String, dynamic> item(String lvl, List<Map<String, dynamic>> btns, {Map<Stri
 
 void main() {
   testWidgets('الفني: تظهر الشاشة الكاملة، و«في الطريق» يرسل الرمز، ثم تُغلق حين تُحل', (t) async {
-    await setupApp(t, user: me(role: 'worker', worker: worker(online: true)), workerMode: true);
+    await setupApp(t, user: me(role: 'customer'));
     var n = 0;
     server.on('GET', '/api/chase/mine', (_) => {'items': n == 0 ? [item('worker', [
       {'id': 'enroute', 'label': 'في الطريق', 'kind': 'post', 'color': 'green'},
