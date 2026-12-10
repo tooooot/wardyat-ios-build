@@ -8,47 +8,45 @@ import 'helpers.dart';
 import 'request_test.dart' show wk, openWith;
 import 'worker_test.dart' show job, workerApp;
 
+Map<String, dynamic> caseOf(String role, List items) => {
+      'id': 'q1', 'role': role, 'title': 'ملف #q1 · سباكة', 'header': {'visits': 1, 'techs': 1, 'days': 1},
+      'items': items, 'visits': [], 'money': [], 'moneyKinds': [], 'team': [], 'canSend': true, 'canNote': false, 'calls': [], 'acts': [],
+    };
+
 void main() {
   editTests();
   billTests();
   lifecycleTests();
-  testWidgets('العميل: ردود سريعة في المحادثة ترسل نصها بنقرة، وبلا ردود سريعة في الدعم', (t) async {
+  // محادثة الطلب صارت واحدة (CaseScreen، قرار المالك 2026-12-10): زر «محادثة» يفتحها بمسار /api/me/case
+  testWidgets('العميل: ردود سريعة في المحادثة ترسل نصها بنقرة', (t) async {
     await openWith(t, request(status: 'assigned', w: wk()));
-    server.on('GET', '/api/requests/q1/chat', (_) => {'messages': []});
-    server.on('POST', '/api/requests/q1/chat', (r) => {'ok': true, 'msg': {'id': 'm2', 'from': 'customer', 'text': 'أنا أمام الباب', 'at': 2}});
-    await t.tap(find.widgetWithText(OutlinedButton, 'محادثة'));
+    server.json('GET', '/api/me/case/q1', caseOf('c', []));
+    server.json('POST', '/api/me/case/q1/msg', caseOf('c', [{'id': 'm2', 'type': 'msg', 'from': 'customer', 'mine': true, 'name': 'أنا', 'text': 'أنا أمام الباب', 'at': 2}]));
+    await t.tap(find.byKey(const Key('req_chat')));
     await settle(t, 6);
     await t.tap(find.widgetWithText(ActionChip, 'أنا أمام الباب'));
     await settle(t, 4);
-    expect(server.where('POST', '/api/requests/q1/chat').single.$3['text'], 'أنا أمام الباب');
+    expect(server.where('POST', '/api/me/case/q1/msg').single.$3['text'], 'أنا أمام الباب');
     await closeApp(t);
   });
 
-  testWidgets('العميل: زر المحادثة يفتح الدردشة، الرسائل تُحمَّل وتُرسَل وتصل رسالة الفني لحظياً', (t) async {
-    final msgs = <Map<String, dynamic>>[{'id': 'm1', 'from': 'worker', 'text': 'أنا في الطريق', 'at': 1}];
+  testWidgets('العميل: زر المحادثة يفتح محادثة الطلب، الرسائل تُحمَّل وتُرسَل، ورسالة الفني اللحظية تعيد التحميل', (t) async {
     await openWith(t, request(status: 'assigned', w: wk()));
-    server.on('GET', '/api/requests/q1/chat', (_) => {'messages': msgs});
-    server.on('POST', '/api/requests/q1/chat', (r) => {'ok': true, 'msg': {'id': 'm2', 'from': 'customer', 'text': 'تمام شكراً', 'at': 2}});
-    await t.tap(find.widgetWithText(OutlinedButton, 'محادثة'));
+    server.json('GET', '/api/me/case/q1', caseOf('c', [{'id': 'm1', 'type': 'msg', 'from': 'worker', 'name': 'سالم · فني', 'text': 'أنا في الطريق', 'at': 1}]));
+    server.json('POST', '/api/me/case/q1/msg', caseOf('c', [{'id': 'm1', 'type': 'msg', 'from': 'worker', 'name': 'سالم · فني', 'text': 'أنا في الطريق', 'at': 1}, {'id': 'm2', 'type': 'msg', 'from': 'customer', 'mine': true, 'name': 'أنا', 'text': 'تمام شكراً', 'at': 2}]));
+    await t.tap(find.byKey(const Key('req_chat')));
     await settle(t, 6);
-    expect(find.byType(NavigationBar), findsOneWidget);              // الشريط ظاهر في المحادثة (الذي تحتها خارج الشاشة)
     expect(text('أنا في الطريق'), findsOneWidget);
-    await t.enterText(find.byType(TextField), 'تمام شكراً');
-    await t.tap(find.byIcon(Icons.send));
+    await t.enterText(find.byKey(const Key('case_text')), 'تمام شكراً');
+    await t.tap(find.byKey(const Key('case_send')));
     await settle(t, 4);
-    expect(server.where('POST', '/api/requests/q1/chat').single.$3['text'], 'تمام شكراً');
+    expect(server.where('POST', '/api/me/case/q1/msg').single.$3['text'], 'تمام شكراً');
     expect(text('تمام شكراً'), findsOneWidget);
-    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '');
+    expect(t.widget<TextField>(find.byKey(const Key('case_text'))).controller!.text, '');
+    final before = server.where('GET', '/api/me/case/q1').length;
     Realtime.inject(RtEvent('chat', {'requestId': 'q1', 'msg': {'id': 'm3', 'from': 'worker', 'text': 'وصلت عند الباب', 'at': 3}}));
-    await t.pump();
-    await t.pump();
-    expect(text('وصلت عند الباب'), findsOneWidget);
-    Realtime.inject(RtEvent('chat', {'requestId': 'q1', 'msg': {'id': 'm3', 'from': 'worker', 'text': 'وصلت عند الباب', 'at': 3}}));   // تكرار لا يُضاعف
-    Realtime.inject(RtEvent('chat', {'requestId': 'غيره', 'msg': {'id': 'm9', 'from': 'worker', 'text': 'طلب آخر', 'at': 4}}));
-    await t.pump();
-    await t.pump();
-    expect(text('وصلت عند الباب'), findsOneWidget);
-    expect(text('طلب آخر'), findsNothing);
+    await settle(t, 3);
+    expect(server.where('GET', '/api/me/case/q1').length, greaterThan(before));
     await closeApp(t);
   });
 
@@ -78,37 +76,36 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('الدردشة: رسالة فارغة لا تُرسَل، وخطأ الخادم يُعرض', (t) async {
+  testWidgets('محادثة الطلب: رسالة فارغة لا تُرسَل، وخطأ الخادم يُعرض', (t) async {
     await openWith(t, request(status: 'assigned', w: wk()));
-    server.json('GET', '/api/requests/q1/chat', {'messages': []});
-    server.json('POST', '/api/requests/q1/chat', {'error': 'مهلاً قليلاً'}, status: 429);
-    await t.tap(find.widgetWithText(OutlinedButton, 'محادثة'));
+    server.json('GET', '/api/me/case/q1', caseOf('c', []));
+    server.json('POST', '/api/me/case/q1/msg', {'error': 'مهلاً قليلاً'}, status: 429);
+    await t.tap(find.byKey(const Key('req_chat')));
     await settle(t, 6);
-    expect(find.textContaining('ابدأ المحادثة'), findsOneWidget);
-    await t.tap(find.byIcon(Icons.send));
+    await t.tap(find.byKey(const Key('case_send')));
     await settle(t, 2);
-    expect(server.where('POST', '/api/requests/q1/chat'), isEmpty);
-    await t.enterText(find.byType(TextField), 'مرحبا');
-    await t.tap(find.byIcon(Icons.send));
+    expect(server.where('POST', '/api/me/case/q1/msg'), isEmpty);
+    await t.enterText(find.byKey(const Key('case_text')), 'مرحبا');
+    await t.tap(find.byKey(const Key('case_send')));
     await settle(t, 4);
     expect(text('مهلاً قليلاً'), findsOneWidget);
     await closeApp(t);
   });
 
-  testWidgets('الفني: زر الدردشة في المهمة يستعمل مسار الفني ويرسل بجانب «worker»', (t) async {
+  testWidgets('الفني: زر المحادثة في المهمة يفتح محادثة الطلب ويرسل منها', (t) async {
     await workerApp(t, w: worker(online: true), assigned: [job(status: 'enroute')]);
-    server.on('GET', '/api/worker/requests/q7/chat', (_) => {'messages': [{'id': 'm1', 'from': 'customer', 'text': 'العمارة الزرقاء', 'at': 1}]});
-    server.on('POST', '/api/worker/requests/q7/chat', (_) => {'ok': true, 'msg': {'id': 'm2', 'from': 'worker', 'text': 'حاضر', 'at': 2}});
+    server.json('GET', '/api/me/case/q7', caseOf('t', [{'id': 'm1', 'type': 'msg', 'from': 'customer', 'name': 'نورة (العميل)', 'text': 'العمارة الزرقاء', 'at': 1}]));
+    server.json('POST', '/api/me/case/q7/msg', caseOf('t', []));
     await settle(t, 6);
     await t.tap(find.text('مهامي'));
     await settle(t, 2);
     await t.tap(find.byTooltip('محادثة'));
     await settle(t, 6);
     expect(text('العمارة الزرقاء'), findsOneWidget);
-    await t.enterText(find.byType(TextField), 'حاضر');
-    await t.tap(find.byIcon(Icons.send));
+    await t.enterText(find.byKey(const Key('case_text')), 'حاضر');
+    await t.tap(find.byKey(const Key('case_send')));
     await settle(t, 4);
-    expect(server.where('POST', '/api/worker/requests/q7/chat').single.$3['text'], 'حاضر');
+    expect(server.where('POST', '/api/me/case/q7/msg').single.$3['text'], 'حاضر');
     await closeApp(t);
   });
 

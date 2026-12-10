@@ -397,6 +397,12 @@ class _CaseState extends State<CaseScreen> {
                 if (canSend && canNote) FilterChip(key: const Key('case_note'), label: const Text('ملاحظة داخلية'), selected: _note, onSelected: (v) => setState(() => _note = v)),
               ]),
             ),
+          // ردود سريعة بنقرة (من المحادثة القديمة): للعميل والفني فقط
+          if (canSend && !_note && (d['role'] == 'c' || d['role'] == 't'))
+            SizedBox(height: 40, child: ListView(key: const Key('case_quick'), scrollDirection: Axis.horizontal, children: [
+              for (final q in (d['role'] == 't' ? const ['في الطريق إليك', 'وصلت', 'أحتاج موقعك بدقة'] : const ['أين أنت الآن؟', 'أنا أمام الباب', 'تمام، بانتظارك']))
+                Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: ActionChip(label: Text(q), onPressed: _sending ? null : () { _text.text = q; _send(); })),
+            ])),
           if (canSend || canNote)
             Row(children: [
               MicButton(onDone: (data, sec) => _send(voice: data, sec: sec)),
