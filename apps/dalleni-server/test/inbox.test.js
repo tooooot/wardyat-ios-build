@@ -46,7 +46,7 @@ test('القائمة الموحّدة لكل دور: مثبّتة، غير مق�
 test('إجراءات الدور بضغطة في محادثة الطلب: الخطوة التالية فقط لمن عليه الدور', async () => {
   const d = store.data();
   d.requests.r3 = { id: 'r3', customerId: 'cust', craft: 'ac', lat: 21.5, lng: 39.2, desc: 'x', photos: [], services: [], status: 'working', createdAt: now - 1000, assignedWorkerId: 'w1', price: 0, events: [], offers: [], referrals: [] };
-  let w = (await call('t1', '/api/me/case/r3')).j.acts; assert.deepEqual(w.map((x) => x.key), ['closing'], 'بلا صورة بعد: التقرير أولاً');
+  let w = (await call('t1', '/api/me/case/r3')).j.acts; assert.deepEqual(w.map((x) => x.key), ['closing', 'wreport'], 'بلا صورة بعد: التقرير أولاً، والبلاغ آخراً');
   assert.equal(w[0].then.body.status, 'awaiting_payment');
   d.requests.r3.status = 'awaiting_payment'; d.requests.r3.bill = { total: 120 };
   w = (await call('t1', '/api/me/case/r3')).j.acts; assert.equal(w[0].key, 'cash'); assert.equal(w[0].body.cashReceived, true); assert.match(w[0].confirm, /120/);

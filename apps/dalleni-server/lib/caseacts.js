@@ -17,11 +17,11 @@ function forWorker(c) {
   if (r.status === 'working') out.push(r.report && r.report.photo
     ? { key: 'finish', label: 'أنجزت العمل', icon: 'done', kind: 'primary', endpoint: st, body: { status: 'awaiting_payment' } }
     : { key: 'closing', label: 'أنجزت + صورة بعد', icon: 'camera', kind: 'primary', open: 'closing', rid: r.id, then: { endpoint: st, body: { status: 'awaiting_payment' } } });
+  if (r.status === 'awaiting_payment') { const amt = r.bill ? r.bill.total : r.price; out.push({ key: 'cash', label: `استلمت ${amt || ''} ريال كاش`.replace('  ', ' '), icon: 'cash', kind: 'primary', endpoint: st, body: { status: 'done', cashReceived: true }, confirm: `استلمت ${amt || ''} ريال كاشاً من العميل؟` }); }
   // البلاغ من داخل الطلب: من القبول حتى 7 أيام بعد الإنهاء، ما لم يكن له بلاغ مفتوح على هذا الطلب
   const wt = c.wticket; const fresh = r.status !== 'done' || now() - (r.doneAt || 0) <= 7 * DAY;
   if (['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done'].includes(r.status) && fresh && !(wt && tickets.OPEN.includes(wt.status)))
     out.push({ key: 'wreport', label: 'بلّغ عن مشكلة', icon: 'flag', kind: 'secondary', open: 'wreport', rid: r.id, endpoint: `/api/worker/requests/${r.id}/report` });
-  if (r.status === 'awaiting_payment') { const amt = r.bill ? r.bill.total : r.price; out.push({ key: 'cash', label: `استلمت ${amt || ''} ريال كاش`.replace('  ', ' '), icon: 'cash', kind: 'primary', endpoint: st, body: { status: 'done', cashReceived: true }, confirm: `استلمت ${amt || ''} ريال كاشاً من العميل؟` }); }
   return out;
 }
 
