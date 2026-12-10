@@ -93,7 +93,7 @@ void main() {
 
   testWidgets('«اطّلع قبل القرار»: الطلب كاملاً وملف الفني، ثم الرجوع لنفس البطاقة', (t) async {
     await setupApp(t, user: me());
-    server.json('GET', '/api/admin/actions', {'cards': []});
+    server.json('GET', '/api/admin/actions', {'cards': [{'key': 'waiting', 'icon': 'assignment_late', 'title': 'أم سارة ينتظر سباكة', 'count': 1, 'go': 'expansion', 'sev': 'critical', 'tops': [], 'req': {'id': 'q1'}}]});
     server.json('GET', '/api/admin/tasks', {'items': [{..._close, 'look': [
       {'label': 'الطلب كاملاً', 'icon': 'receipt', 'go': 'case:q1'},
       {'label': 'ملف الفني: سالم', 'icon': 'engineering', 'go': 'person:worker:w1:سالم'},
