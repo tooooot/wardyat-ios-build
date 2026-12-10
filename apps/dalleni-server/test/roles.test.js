@@ -31,11 +31,11 @@ test('المشرف يرتبط مشرفاً بلا محل: لا نموذج محل
 
 test('محل سُجّل برقم المشرف أو حسابه يُجمَّد عند الإعداد ويُفك عن الحساب', async () => {
   const d = store.data(); const partners = require('../lib/partners');
-  d.shops.sx1 = { id: 'sx1', name: 'محل قديم', phone: '966555123222', craft: 'ac', status: 'responsible', userId: 'sup2' };
-  const pt = partners.create({ name: 'محل قديم', phone: '966555123222', type: 'shop', shopId: 'sx1' }); pt.userId = 'sup2'; pt.status = 'active';
-  const r = await admin('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'ناصر', phone: '0555123222' }], district: dd.id });
+  d.shops.sx1 = { id: 'sx1', name: 'محل قديم', phone: '966555123444', craft: 'ac', status: 'responsible', userId: 'sup2' };
+  const pt = partners.create({ name: 'محل قديم', phone: '966555123444', type: 'shop', shopId: 'sx1' }); pt.userId = 'sup2'; pt.status = 'active';
+  const r = await admin('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'ناصر', phone: '0555123444' }], district: dd.id });
   assert.equal(r.s, 200);
-  const iv = Object.values(network.invites()).find((x) => x.phone === '966555123222' && x.type === 'supervisor');
+  const iv = Object.values(network.invites()).find((x) => x.phone === '966555123444' && x.type === 'supervisor');
   user('sup2', 'sup2@example.com', 'tok-sup2');
   const b = await app('tok-sup2', 'POST', '/api/link/bind', { path: `/l/${iv.token}` });
   assert.equal(b.s, 200);
@@ -55,7 +55,7 @@ test('حصة المشرف تظهر للمدير، و«حوّلتُ له» يسج
 test('الحي لا يُقفل بمشرف وحده: يلزم محل بفني موثّق اتصل', async () => {
   const row = () => areas.overview({ type: 'owner', id: 'owner' }).items.find((x) => x.id === dd.id);
   assert.ok(row().supervisor); assert.equal(row().closed, false);
-  const d = store.data(); const shopP = require('../lib/partners').create({ name: 'محل الحي', phone: '966555999111', type: 'shop' }); shopP.status = 'active'; d.workers.w9 = { id: 'w9', phone: '966555999000', name: 'فني', craft: 'ac', verified: true, claimed: true, partnerId: shopP.id, lat: dd.lat, lng: dd.lng };
+  const d = store.data(); d.shops.sx9 = { id: 'sx9', name: 'محل الحي', phone: '966555999111', craft: 'ac', status: 'responsible', lat: dd.lat, lng: dd.lng }; const shopP = require('../lib/partners').create({ name: 'محل الحي', phone: '966555999111', type: 'shop', shopId: 'sx9' }); shopP.status = 'active'; d.workers.w9 = { id: 'w9', phone: '966555999000', name: 'فني', craft: 'ac', verified: true, claimed: true, partnerId: shopP.id, lat: dd.lat, lng: dd.lng };
   assert.equal(row().closed, false);
   d.workers.w9.lastSeen = Date.now();
   assert.equal(row().closed, true); assert.equal(areas.overview({ type: 'owner', id: 'owner' }).closed, 1);
