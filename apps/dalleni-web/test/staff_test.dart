@@ -334,8 +334,11 @@ void main() {
     final s = server.where('POST', '/api/admin/alerts/snooze').single.$3;
     expect(s['key'], 'stuck:q1');
     expect(s['minutes'], 30);
+    await closeApp(t);
+    await staffApp(t, alerts: [{'key': 'dispute:d1', 'sev': 'critical', 'title': 'نزاع جديد', 'detail': 'كسر', 'kind': 'dispute', 'requestId': 'q2', 'fix': {'label': 'احسم النزاع', 'op': 'resolve'}}]);
+    await openAlerts(t);
     server.json('POST', '/api/admin/requests/q2/resolve', {'ok': true});
-    await t.tap(find.widgetWithText(FilledButton, 'حلّ'));
+    await t.tap(find.byKey(const Key('alert_fix_dispute:d1')));
     await settle(t);
     await t.enterText(find.byType(TextField).last, 'عُوّض العميل');
     await t.tap(find.widgetWithText(FilledButton, 'حُلّ'));
