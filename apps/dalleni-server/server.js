@@ -364,6 +364,9 @@ async function api(req, res, url) {
 
   { const iq = p.match(/^\/api\/inv\/([a-f0-9]{32})$/);
     if (iq && m === 'GET') { const x = Object.values(investors.map()).find((i) => i.token === iq[1]); return x ? send(res, 200, investors.view(x)) : send(res, 404, { error: 'الرابط غير صالح' }); } }
+  // ملاحقة الفني بالتصعيد: الرمز وحده يكفي (أزرار الإشعار الأصلية تضغط بلا جلسة)، والقائمة للمستخدم المسجّل
+  if (p === '/api/chase/act' && m === 'POST') { const r0 = await chase.act(body.t, String(body.a || ''), body.arg, chaseFx); return r0.error ? send(res, r0.gone ? 410 : 400, r0) : send(res, 200, r0); }
+  if (p === '/api/chase/mine' && m === 'GET') { const cu = authUser(req); if (!cu) return fail(res, 401, 'سجّل الدخول'); return send(res, 200, { items: chase.mine(cu.id, chaseFx) }); }
   if (p === '/api/learn/done' && m === 'POST') return send(res, 200, journeys.completeCourse(body.token, body.course, body.answers));
   if (p === '/api/screen-log' && m === 'POST') {
     const tu = authUser(req); const tm = team.member(tu);
@@ -1263,6 +1266,60 @@ try { require('./lib/outbox').clearHeld(); } catch (e) { console.error('clearHel
 try { network.settle(); } catch (e) { console.error('settle', e.message); }
 setInterval(() => { try { require('./lib/convert').tidyInvites(); } catch (e) { console.error('tidy', e.message); } }, 10 * 60e3).unref();   // بعد كل اعتماد: لا دعوات متبقية ولا رحلة ثانية
 setInterval(() => { try { if (problems.stalled(Object.values(db().invites || {}))) store.save(); } catch (e) { logErr(e); } }, 60e3).unref();
+const chase = require('./lib/chase');
+const userByEmail = (em) => { em = String(em || '').toLowerCase(); return em ? Object.values(db().users).find((u) => u.emailVerified && String(u.email || '').toLowerCase() === em) || null : null; };
+// نقل مسؤولية مشرف (أو أكثر) إلى آخر في كل الطلبات: محلاته التي أضافها، ودعواته المعلّقة، وأحياؤه
+function replaceSupervisors(oldUids, toId, by) {
+  const d = db(); const toEntry = Object.entries(d.staff || {}).find(([h, x]) => h.startsWith(toId) && x.role === 'area' && !x.test); if (!toEntry) return null;
+  const olds = Object.entries(d.staff || {}).filter(([h, x]) => ['area', 'support'].includes(x.role) && !h.startsWith(toId) && oldUids.some((uid) => { const u = d.users[uid]; return u && String(u.email || '').toLowerCase() === String(x.email || '').toLowerCase(); }));
+  let shops = 0; let invs = 0; let dists = 0;
+  for (const [h, x] of olds) {
+    const id = h.slice(0, 10);
+    for (const sh of Object.values(d.shops || {})) if (sh.supervisorId === id) { sh.supervisorId = toId; shops++; }
+    for (const i of Object.values(d.invites || {})) if (i.by && i.by.type === 'supervisor' && i.by.id === id) { i.by = { ...i.by, id: toId, name: toEntry[1].name }; invs++; }
+    for (const z of x.districts || []) if (!(toEntry[1].districts || []).includes(z)) { toEntry[1].districts = [...(toEntry[1].districts || []), z]; dists++; }
+    x.districts = [];
+  }
+  audit('replaceSupervisor', { from: olds.map(([, x]) => x.name), to: toEntry[1].name, shops, invites: invs, districts: dists, by: 'المالك (ملاحقة)' }); store.save();
+  return { shops, invites: invs, districts: dists };
+}
+const chaseFx = {
+  send: (uid, msg) => { rt.emit(uid, 'chase', { id: msg.data.id }); ping(uid, msg); },
+  dismiss: (uid, id) => rt.emit(uid, 'chaseEnd', { id }),
+  owners: () => staffUsers().filter((u) => { const w = identityFor(String(u.email).toLowerCase()); return w && w.role === 'owner'; }),
+  userByEmail,
+  shopWeb: (pt, title, body) => { shopnotify.toShop(pt, title, body).catch(() => {}); },
+  event: (r, type, text) => { engine.event(r, type, text); pushRequest(r); },
+  customer: (r, title, body) => ping(r.customerId, { title, body, data: { type: 'status', id: r.id }, tag: 'st-' + r.id }),
+  setStatus: (r, to) => {
+    if (to !== 'enroute' || r.status !== 'assigned') return r.status === 'enroute' ? null : 'حالة الطلب تغيّرت';
+    const w = db().workers[r.assignedWorkerId] || {};
+    r.status = 'enroute'; r.enrouteAt = now(); engine.event(r, 'enroute', 'الفني في الطريق'); store.save(); pushRequest(r);
+    ping(r.customerId, { title: 'الفني في الطريق إليك', body: w.name || '', data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
+    if (w.userId) rt.emit(w.userId, 'assigned', { id: r.id });
+    return null;
+  },
+  assignTo: (r, nw, by) => {
+    if (!['assigned', 'enroute'].includes(r.status)) return 'الطلب لم يعد بانتظار فني';
+    const old = db().workers[r.assignedWorkerId];
+    r.dropped = [...(r.dropped || []), { workerId: r.assignedWorkerId, at: now(), by }];
+    r.assignedWorkerId = nw.id; r.status = 'assigned'; r.assignedAt = now(); r.promiseAt = now() + (r.etaMin || 30) * 60000; delete r.chaseQuietUntil;
+    engine.event(r, 'assigned', `أرسل ${by} ${nw.name} بدل ${old ? old.name : 'الفني'}`); store.save(); pushRequest(r);
+    if (old && old.userId) { rt.emit(old.userId, 'requestClosed', { id: r.id }); ping(old.userId, { title: 'سُحب منك الطلب', body: 'تأخرت عن العميل فأُرسل فني آخر', data: { type: 'request', id: r.id }, tag: 'req-' + r.id }); }
+    if (nw.userId) { rt.emit(nw.userId, 'assigned', { id: r.id }); ping(nw.userId, { title: 'تم اختيارك!', body: 'محلك أرسلك لعميل ينتظر. افتح الطلب وتوجّه إليه', data: { type: 'assigned', id: r.id }, tag: 'req-' + r.id, urgent: true }); }
+    ping(r.customerId, { title: 'أرسلنا لك فنياً آخر', body: `${nw.name} في طريقه إليك`, data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
+    return null;
+  },
+  closeReq: (r, by) => {
+    if (['done', 'cancelled'].includes(r.status)) return;
+    const w = db().workers[r.assignedWorkerId];
+    r.status = 'cancelled'; r.cancelReason = 'chase'; r.cancelledAt = now(); engine.event(r, 'cancelled', `أغلق ${by} الطلب لتعذّر وصول فني`); audit('requestClose', { request: r.id, by }); store.save(); pushRequest(r);
+    if (w && w.userId) rt.emit(w.userId, 'requestClosed', { id: r.id });
+    ping(r.customerId, { title: 'نعتذر منك', body: 'تعذّر وصول فني هذه المرة. يمكنك إعادة الطلب في أي وقت', data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
+  },
+  replaceSupervisors,
+};
+setInterval(() => { try { chase.tick(chaseFx); } catch (e) { logErr(e); } }, 30e3).unref();
 const staffUsers = () => Object.values(db().users).filter((u) => u.emailVerified && u.email && identityFor(String(u.email).toLowerCase()));
 const CRAFT_AR = { ac: 'مكيفات', plumbing: 'سباكة', electric: 'كهرباء', paint: 'دهان', carpentry: 'نجارة', other: 'أخرى' };
 function notifyWorkers(r) {
@@ -2994,4 +3051,4 @@ if (require.main === module) {
   const bye = () => { store.flushNow(); process.exit(0); };
   process.on('SIGTERM', bye); process.on('SIGINT', bye);
 }
-module.exports = { server, rtSweep };
+module.exports = { server, rtSweep, chaseFx };

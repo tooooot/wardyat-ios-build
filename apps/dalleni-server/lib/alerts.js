@@ -93,7 +93,11 @@ function compute(opt = {}) {
     byReq.set(a.requestId, keep); drop._gone = true;
   }
   const list = out.filter((a) => !a._gone);
-  for (const a of list) { const f = fixFor(a, d); if (f) a.fix = f; }
+  for (const a of list) {
+    const f = fixFor(a, d); if (f) a.fix = f;
+    const cs = a.requestId && d.requests[a.requestId] ? require('./chase').status(d.requests[a.requestId]) : null;
+    if (cs && ['late', 'lost', 'idle'].includes(a.kind)) { a.chase = cs; a.detail = `${a.detail} · الملاحقة الآن عند ${cs.levelName}`; }
+  }
   return list.sort((a, b) => rank[a.sev] - rank[b.sev]);
 }
 

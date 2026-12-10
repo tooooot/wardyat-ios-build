@@ -70,7 +70,7 @@ function apnsPayload(message) {
   // badgeOnly: تحديث رقم الأيقونة بصمت (لا نص ولا صوت)؛ badge: الرقم يرافق الإشعار العادي
   if (message.badgeOnly) return JSON.stringify({ aps: { badge: Number(message.badge) || 0 }, ...data });
   // silent: بلا صوت (لا يوجد مكافئ آيفوني لملء الشاشة بلا تدخل المستخدم؛ هذا أقرب بديل مسموح من آبل)
-  return JSON.stringify({ aps: { alert: { title: message.title, body: message.body }, ...(message.silent ? {} : { sound: 'default' }), ...(message.badge != null ? { badge: Number(message.badge) || 0 } : {}), ...(message.tag ? { 'thread-id': String(message.tag) } : {}) }, ...data });
+  return JSON.stringify({ aps: { alert: { title: message.title, body: message.body }, ...(message.silent ? {} : { sound: 'default' }), ...(message.category ? { category: String(message.category) } : {}), ...(message.timeSensitive ? { 'interruption-level': 'time-sensitive' } : {}), ...(message.badge != null ? { badge: Number(message.badge) || 0 } : {}), ...(message.tag ? { 'thread-id': String(message.tag) } : {}) }, ...data });
 }
 async function sendApns(user, dev, message) {
   const c = apnsCfg();
