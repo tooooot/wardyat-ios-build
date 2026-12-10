@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/today.dart';
+import 'package:fanni/ui/net/control_screen.dart' show ControlScreen;
 import 'helpers.dart';
 
 Map<String, dynamic> _close = {'id': 'req:q1', 'sev': 'critical', 'what': 'أم سارة تنتظر سباكة في حي النزهة', 'why': 'طلبها بلا فني منذ 3 أيام', 'todo': 'أغلق الطلب ثم اتصل بها واعتذر',
@@ -104,9 +105,9 @@ void main() {
     expect(find.byKey(const Key('task_look_h')), findsOneWidget);
     expect(find.text('ملف الفني: سالم'), findsOneWidget);
     await t.tap(find.byKey(const Key('task_look_1')));
-    await t.pump(); await t.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const Key('task_flow')), findsNothing, reason: 'ملف الفني فوق البطاقة');
-    Navigator.of(t.element(find.byType(Scaffold).last)).pop();
+    await settle(t, 2);
+    expect(find.byType(ControlScreen), findsOneWidget, reason: 'ملف الفني فوق البطاقة');
+    Navigator.of(t.element(find.byType(ControlScreen))).pop();
     await settle(t, 2);
     expect(find.byKey(const Key('task_flow')), findsOneWidget, reason: 'رجع لنفس البطاقة');
     expect(find.text('المهمة 1 من 1'), findsOneWidget);
