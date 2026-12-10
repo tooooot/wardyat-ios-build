@@ -48,14 +48,14 @@ test('عمولة المحل ثلاث فقط: تذهب لمحل واحد لكل �
   assert.equal(partners.payee(job('r6', 'u1', 50), d.workers.w1).via, 'team');   // الحساب نفسه عند احتساب العمولة على العامل لاحقاً
 });
 
-test('توزيع العامل الجديد: مسؤول الحي في حرفته أولاً، ثم أقرب محل من حرفته، ثم أقرب محل، وإلا لا شيء', () => {
+test('توزيع العامل الجديد: مسؤول الحي في حرفته أولاً، ثم أقرب محل من حرفته، ثم أقرب محل، وإلا الأبعد بلا حد (لا خانة فارغة 2026-12-10)', () => {
   const d = store.data();
   const mkShop = (id, craft, lat, lng) => { d.shops[id] = { id, name: 'محل ' + id, craft, lat, lng, phone: '96650000' + id.slice(-4) }; return partners.create({ name: 'محل ' + id, phone: '9665' + id.slice(-7), type: 'shop', shopId: id }); };
   const pAc = mkShop('s_ac01', 'ac', 21.58, 39.14); const pPl = mkShop('s_pl02', 'plumbing', 21.60, 39.15);
   let r = partners.placeFor({ craft: 'ac', lat: 21.581, lng: 39.141 }); assert.equal(r.partner.id, pAc.id); assert.equal(r.how, 'craft');   // أقرب محل مكيفات (لا مسؤول حي معيّن)
   r = partners.placeFor({ craft: 'electric', lat: 21.601, lng: 39.151 }); assert.equal(r.partner.id, pPl.id); assert.equal(r.how, 'nearest');   // لا محل كهرباء: الأقرب
   assert.ok(r.mapsUrl.includes('google.com/maps') && r.km >= 0);
-  assert.equal(partners.placeFor({ craft: 'ac', lat: 24.7, lng: 46.7 }), null);   // الرياض: بعيد عن كل المحلات
+  assert.equal(partners.placeFor({ craft: 'ac', lat: 24.7, lng: 46.7 }).how, 'far');   // الرياض: بعيد عن كل المحلات، يُربط بالأقرب بلا حد
   require('../lib/districts').assign('d4', 'plumbing', 's_pl02');
   r = partners.placeFor({ craft: 'plumbing', lat: 21.595, lng: 39.145 }); assert.equal(r.how, 'district'); assert.equal(r.partner.id, pPl.id);
 });
