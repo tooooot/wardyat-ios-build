@@ -166,10 +166,10 @@ const STAFF_ROLES = ['area', 'marketer', 'finance'];
 const CONTROL_RE = /^\/control\/(shop|worker|est)\/[^/]+$/;   // المشرف: يرى ويطلب الإيقاف فقط (التحقق في usercontrol.js)
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
-  area: [['GET', /^\/tasks$/], ['POST', /^\/tasks\/mark$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
+  area: [['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
-  marketer: [['GET', /^\/tasks$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
-  finance: [['GET', /^\/tasks$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
+  marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
+  finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
 };
 const cleanDistricts = (a) => [...new Set((Array.isArray(a) ? a : []).map(String))].filter((i) => (db().districts || {})[i]);
 // نطاق مشرف المناطق: يرى ما كان داخل أحيائه فقط (غيره بلا قيد)
@@ -538,6 +538,8 @@ async function api(req, res, url) {
     if (md[2] === 'cases' && m === 'GET') return send(res, 200, { name: me.name, role: me.role, roleName: mediation.ROLE[me.role], status: me.status, outcomes: mediation.OUTCOMES, cases: me.status === 'active' ? mediation.casesFor(me) : [] });
     if (md[2] === 'answer' && m === 'POST') { const r0 = mediation.answer(me, String(body.id || ''), body); return r0.ok ? send(res, 200, { ok: true }) : fail(res, 400, r0.error); }
   }
+  { const ptk = m === 'GET' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/tasks$/);   // سكرتير المحل
+    if (ptk) { const pt = partners.byToken(ptk[1]); if (!pt) return fail(res, 404, 'غير موجود'); const items = require('./lib/tasks').forShop(pt); return send(res, 200, { items, total: items.length }); } }
   let pk = p.match(/^\/api\/partner\/([a-f0-9]{32})\/tickets(?:\/([^/]+)\/resolve)?$/);
   if (pk) {
     const pt = partners.byToken(pk[1]); if (!pt) return fail(res, 404, 'غير موجود');
@@ -1333,6 +1335,18 @@ const chaseFx = {
   replaceSupervisors,
 };
 setInterval(() => { try { chase.tick(chaseFx); } catch (e) { logErr(e); } }, 30e3).unref();
+// «السكرتير» يلاحق كل صاحب دور بأهم مهمة عنده حتى يؤديها: الإدارة (التذكير فقط، فأول إشعار من actionsTick) والمحل والفني
+function secretaryRecipients() {
+  const T = require('./lib/tasks'); const out = [];
+  for (const u of staffUsers()) {
+    const who = identityFor(String(u.email).toLowerCase()); if (!who || !['owner', 'area'].includes(who.role)) continue;
+    out.push({ key: `u:${u.id}`, userId: u.id, type: 'actions', silentFirst: true, items: () => T.list({ ...who, cap: 2 }, { inScope, userInScope }, { can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }).items });
+  }
+  for (const pt of Object.values(db().partners || {})) if (!pt.test && pt.status === 'active' && pt.userId) out.push({ key: `p:${pt.id}`, userId: pt.userId, type: 'secretary', items: () => T.forShop(pt) });
+  for (const w of Object.values(db().workers)) if (!w.test && w.userId && !w.suspendedAt) out.push({ key: `w:${w.id}`, userId: w.userId, type: 'secretary', items: () => T.forWorker(w) });
+  return out;
+}
+if (process.env.SECRETARY !== '0') setInterval(() => { try { require('./lib/secretary').tick(secretaryRecipients(), ping); } catch (e) { logErr(e); } }, 5 * 60e3).unref();
 const staffUsers = () => Object.values(db().users).filter((u) => u.emailVerified && u.email && identityFor(String(u.email).toLowerCase()));
 const CRAFT_AR = { ac: 'مكيفات', plumbing: 'سباكة', electric: 'كهرباء', paint: 'دهان', carpentry: 'نجارة', other: 'أخرى' };
 function notifyWorkers(r) {
@@ -1406,7 +1420,9 @@ function actionsTick(sUsers, alertPinged) {
     if (notified) rec.pend.clear();
     if (fresh.length && !notified && (critical || now() - prev.pushedAt > 10 * 60e3)) {
       rec.pushedAt = now(); notified = true; rec.pend.clear();
-      ping(u.id, { title: `ينتظرك ${cur.total} إجراء`, body: fresh.slice(0, 2).map((c) => `${c.title} (${c.count})`).join(' · '), data: { type: 'actions' }, tag: 'actions', urgent: critical, badge: cur.total });
+      // «السكرتير»: الإشعار يسمّي المهمة الأولى والمطلوب فيها بدل عدد البنود
+      let top = null; try { top = require('./lib/tasks').list({ ...who, cap: 2 }, { inScope, userInScope }, { can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }).items[0]; } catch (e) { logErr(e); }
+      ping(u.id, { title: top ? `السكرتير: ${top.what}`.slice(0, 110) : `ينتظرك ${cur.total} إجراء`, body: top ? String(top.todo || '').slice(0, 180) : fresh.slice(0, 2).map((c) => `${c.title} (${c.count})`).join(' · '), data: { type: 'actions' }, tag: 'actions', urgent: critical, badge: cur.total });
     }
     if (!notified && cur.total !== prev.total) ping(u.id, { badgeOnly: true, badge: cur.total, title: '', body: '', data: { type: 'badge' }, tag: 'badge' });
   }
@@ -1582,6 +1598,7 @@ async function worker(req, res, url, body, user) {
     return send(res, 200, x);
   }
   if (p === '/api/worker/me' && m === 'GET') return send(res, 200, { worker: workerSelf(w) });
+  if (p === '/api/worker/tasks' && m === 'GET') { const items = require('./lib/tasks').forWorker(w); return send(res, 200, { items, total: items.length }); }   // سكرتير الفني
   if (p === '/api/worker/est' && m === 'POST') {   // مؤسسة صاحب الإقامة: أُجّلت من التسجيل
     if (w.estId && network.ests()[w.estId]) return fail(res, 409, 'مؤسستك مسجّلة');
     const name = String(body.name || '').trim().slice(0, 60); const phone = normPhone(body.phone);
@@ -1894,6 +1911,7 @@ async function admin(req, res, url, body) {
   }
   // «مهمة مهمة»: بنود «اليوم» مفكوكة، لكل واحدة الحل الأفضل بضغطة (طلب المالك 2026-12-10)
   if (p === '/tasks' && m === 'GET') return send(res, 200, require('./lib/tasks').list({ ...req.admin, cap: 2 }, { inScope, userInScope }, { can: (mt, pt) => roleAllows(req.admin.role, mt, pt), expansionInvite }));
+  if (p === '/tasks/followed' && m === 'POST') { const r = require('./lib/tasks').followed(body, req.admin); if (!r.error) audit('taskFollowed', { request: body.request, kind: body.kind, by: req.admin && req.admin.name }); return r.error ? fail(res, 404, r.error) : send(res, 200, r); }
   if (p === '/tasks/mark' && m === 'POST') { const r = require('./lib/tasks').mark(body, req.admin); audit('taskMark', { invite: body.invite, how: body.how, by: req.admin && req.admin.name }); return r.error ? fail(res, 404, r.error) : send(res, 200, r); }
   if (p === '/actions' && m === 'GET') return send(res, 200, actions.compute({ ...req.admin, cap: Number(url.searchParams.get('cap')) || 0 }, { inScope, userInScope }, url.searchParams.get('v') === '2'));   // cap=2: الواجهة تفهم رحلة المشرف وإضافة المحل (النسخ الأقدم لا تعرفهما فلا نرسلهما لها)
   // صفحة «اليوم»: هدف واحد وما يحتاجك الآن فقط، بحسب الدور

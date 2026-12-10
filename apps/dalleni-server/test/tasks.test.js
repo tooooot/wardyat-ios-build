@@ -82,3 +82,42 @@ test('تسجيل التذكير: المشرف لا يسجّل على دعوة غ
   assert.ok(tasks.mark({ invite: 'v2', how: 'wa' }, { role: 'area', name: 'غيره' }).error);
   assert.ok(tasks.mark({ invite: 'v2', how: 'wa' }, { role: 'owner' }).ok);
 });
+
+test('رضا العميل: من ألغى لتأخرنا ومن قيّم بنجمتين يُتابَع، وبعد التسجيل تختفي', () => {
+  const d = store.data(); const now = Date.now();
+  d.users.c3 = { id: 'c3', name: 'أبو سعد', phone: '966555000003' };
+  d.requests.q3 = { id: 'q3', customerId: 'c3', craft: 'ac', status: 'cancelled', cancelReason: 'too_slow', cancelledAt: now - 3600e3, createdAt: now - 2 * 3600e3, events: [] };
+  d.requests.q4 = { id: 'q4', customerId: 'c3', craft: 'ac', status: 'done', doneAt: now - 864e5, review: { workerRating: 2, shopRating: null, at: now - 3600e3 }, createdAt: now - 2 * 864e5, events: [] };
+  const it = list();
+  const lost = it.find((x) => x.id === 'lost:q3'); const sad = it.find((x) => x.id === 'sad:q4');
+  assert.ok(lost && sad); assert.equal(sad.sev, 'critical');
+  assert.equal(lost.fix.op, 'call'); assert.deepEqual(lost.fix.mark.body, { request: 'q3', kind: 'lost' });
+  assert.ok(sad.alts.some((a) => a.go === 'request:q4'), 'ملف الإجراء للتعويض');
+  assert.ok(tasks.followed({ request: 'q3', kind: 'lost' }, admin).ok);
+  assert.ok(!list().some((x) => x.id === 'lost:q3'));
+});
+
+test('البديل: محل لم يقبل فنيه يوماً يظهر للمالك', () => {
+  const d = store.data(); d.partners = d.partners || {};
+  d.partners.p1 = { id: 'p1', name: 'محل النور', phone: '966555000020', status: 'active', token: 'a'.repeat(32), shopId: 's1' };
+  d.workers.w5 = { id: 'w5', name: 'سامي', craft: 'ac', phone: '966555000021', claimed: true, verified: false, partnerId: 'p1', partnerSince: Date.now() - 2 * 864e5 };
+  const t = list().find((x) => x.id === 'shopig:w5');
+  assert.ok(t); assert.match(t.what, /محل النور.*سامي/);
+});
+
+test('سكرتير المحل: الفني المنتظر قبوله بزر القبول، وتجنيد فني إن كان بلا فريق', () => {
+  const d = store.data(); const it = tasks.forShop(d.partners.p1);
+  const w = it.find((x) => x.id === 'sw:w5');
+  assert.equal(w.fix.path, `/api/partner/${'a'.repeat(32)}/workers/w5/approve`);
+  assert.ok(it.some((x) => x.id === 'srec:p1' && x.fix.go === 'addworker'));
+});
+
+test('سكرتير الفني: محله لم يقبله بعد', () => {
+  const it = tasks.forWorker(store.data().workers.w5);
+  assert.ok(it.some((x) => x.id === 'wshop:w5' && x.fix.op === 'call'));
+});
+
+test('المالية والمسوّق أُلغيا: لا مهام لهما', () => {
+  assert.equal(tasks.list({ role: 'finance', name: 'x' }, scope).items.length, 0);
+  assert.equal(tasks.list({ role: 'marketer', name: 'x' }, scope).items.length, 0);
+});

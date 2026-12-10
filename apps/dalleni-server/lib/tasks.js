@@ -8,6 +8,7 @@ const alerts = require('./alerts');
 const cfg = require('./config');
 const d = () => store.data();
 const DAY = 864e5;
+const suggest = (w) => { try { return require('./partners').suggestFor(w) || []; } catch (e) { return []; } };
 
 // العدد بصيغته العربية: يوم/يومين/3 أيام/11 يوماً
 const plural = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`);
@@ -225,7 +226,7 @@ function verifyTasks(ws, fresh) {
 // فني بلا محل: أقرب محل سجّل في التطبيق ويقبل الفنيين، يُطلب منه قبوله
 function noShopTasks(ws) {
   return ws.map((w) => {
-    const best = require('./partners').suggestFor(w).filter((s) => s.consent && s.account && s.partnerId !== w.partnerId && s.km != null && s.km <= 40)[0];
+    const best = suggest(w).filter((s) => s.consent && s.account && s.partnerId !== w.partnerId && s.km != null && s.km <= 40)[0];
     return {
       id: `noshop:${w.id}`, icon: 'storefront', sev: 'warn',
       what: `${w.name} بلا محل`, why: best ? `أقرب محل في التطبيق: ${best.name} على ${best.km} كم` : 'لا محل قريب سجّل في التطبيق',
@@ -356,6 +357,136 @@ function nomineeTasks() {
   }));
 }
 
+
+// ───── كل طلب يُغلق والعميل راضٍ (طلب المالك 2026-12-10): متابعة بعد الإلغاء بسببنا، وعدم الرضا، والطلب الذي لم يُغلق
+const followPath = (r, kind) => ({ path: '/api/admin/tasks/followed', body: { request: r.id, kind } });
+const STUCK_AR = { arrived: 'وصل الفني ولم يبدأ', inspecting: 'في الفحص', quoted: 'ينتظر موافقة العميل على السعر', working: 'العمل جارٍ', awaiting_payment: 'ينتظر الدفع' };
+function closureTasks(admin, scope) {
+  const owner = admin.role === 'owner'; const now = Date.now(); const out = [];
+  for (const r of Object.values(d().requests)) {
+    if (r.test || r.followed || !(owner || scope.inScope(admin, r))) continue;
+    const u = d().users[r.customerId] || {}; const w = d().workers[r.assignedWorkerId] || {};
+    const who = u.name || 'عميل'; const tag = r.internal ? ' (طلب داخلي)' : '';
+    const mark = followPath(r, 'x');
+    const done = (kind, label = 'تابعته، أغلقها') => ({ label, op: 'post', ...followPath(r, kind), done: 'سُجّلت المتابعة' });
+    const callC = (kind) => u.phone ? { label: 'اتصل بالعميل', op: 'call', phone: String(u.phone), mark: followPath(r, kind), done: 'سُجّلت المتابعة' } : done(kind);
+    if (r.status === 'cancelled' && (r.cancelReason === 'too_slow' || (r.cancelReason === 'admin' && !r.assignedWorkerId)) && now - (r.cancelledAt || r.createdAt) < 14 * DAY) {
+      out.push({ id: `lost:${r.id}`, icon: 'sentiment_dissatisfied', sev: 'warn', what: `${who} خسرناه: أُلغي طلب ${craftName(r.craft)} لأننا تأخرنا${tag}`, why: ago(r.cancelledAt || r.createdAt),
+        todo: 'اتصل واعتذر، واعرض أن نعيد طلبه بأولوية لأول فني يتوفر', fix: callC('lost'), alts: [done('lost')] });
+    } else if (r.status === 'done' && r.review && (Number(r.review.workerRating) <= 2 || (r.review.shopRating != null && Number(r.review.shopRating) <= 2)) && now - r.review.at < 30 * DAY) {
+      const st = Math.min(Number(r.review.workerRating) || 5, r.review.shopRating != null ? Number(r.review.shopRating) : 5);
+      out.push({ id: `sad:${r.id}`, icon: 'sentiment_dissatisfied', sev: 'critical', what: `${who} غير راضٍ: ★${st} على ${craftName(r.craft)}${tag}`, why: [w.name ? `الفني ${w.name}` : null, r.review.comment ? `«${String(r.review.comment).slice(0, 100)}»` : null, ago(r.review.at)].filter(Boolean).join(' · '),
+        todo: 'اتصل واسمع المشكلة. إن ثبت الضرر: إصلاح مجاني من الفني، أو فني بديل، أو تعويض من حصة الفريق من ملف الإجراء', fix: callC('unhappy'),
+        alts: [{ label: 'افتح ملف الإجراء للتعويض', op: 'open', go: `request:${r.id}` }, done('unhappy', 'حُلّت مشكلته، أغلقها')] });
+    } else if (r.status === 'done' && !r.review && r.doneAt && now - r.doneAt > DAY && now - r.doneAt < 7 * DAY) {
+      out.push({ id: `ask:${r.id}`, icon: 'sentiment_satisfied', sev: 'info', what: `اسأل ${who} عن رضاه${tag}`, why: `انتهى طلب ${craftName(r.craft)} ${ago(r.doneAt)} ولم يقيّم`,
+        todo: 'اتصال قصير: هل انحلت المشكلة؟ إن لم تنحل افتح ملف الإجراء', fix: callC('asked'), alts: [done('asked', 'راضٍ، أغلقها'), { label: 'غير راضٍ: افتح ملف الإجراء', op: 'open', go: `request:${r.id}` }] });
+    } else if (STUCK_AR[r.status]) {
+      const since = r[`${r.status}At`] || r.assignedAt || r.createdAt;
+      if (now - since < DAY) continue;
+      out.push({ id: `open:${r.id}`, icon: 'assignment_late', sev: 'warn', what: `طلب ${who} لم يُغلق: ${STUCK_AR[r.status]}${tag}`, why: `${w.name ? `الفني ${w.name} · ` : ''}${ago(since)}`,
+        todo: 'اسأل الفني: هل انتهى العمل؟ إن انتهى يغلقه من تطبيقه، وإن تعثّر فافتح ملف الإجراء',
+        fix: w.phone ? { label: 'اتصل بالفني', op: 'call', phone: String(w.phone) } : { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` },
+        alts: [u.phone ? { label: 'اتصل بالعميل', op: 'call', phone: String(u.phone) } : null, { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }].filter(Boolean) });
+    }
+    void mark;
+  }
+  return out;
+}
+function followed(body, admin) {
+  const r = d().requests[String(body.request || '')]; if (!r) return { error: 'الطلب غير موجود' };
+  r.followed = { kind: String(body.kind || '').slice(0, 20), at: Date.now(), by: (admin && admin.name) || null };
+  require('./engine').event(r, 'followed', 'تابعت الإدارة رضاك عن الطلب');
+  store.save(); return { ok: true };
+}
+
+// ───── البدائل حين يعجز صاحب الدور: المحل لا يقبل فنيه، المشرف لا يقبل محلاً
+function shopIgnoredTasks(admin) {
+  const owner = admin.role === 'owner'; const now = Date.now();
+  const sid = owner ? null : (Object.entries(d().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);
+  return Object.values(d().workers).filter((w) => !w.test && w.claimed && !w.verified && !w.suspendedAt && !w.partnerRemoved && w.partnerId && now - (w.partnerSince || w.createdAt || now) > DAY).map((w) => {
+    const pt = (d().partners || {})[w.partnerId]; if (!pt || pt.status !== 'active') return null;
+    const sh = (d().shops || {})[pt.shopId];
+    if (!owner && !(sh && sh.supervisorId === sid)) return null;
+    const best = owner ? suggest(w).filter((s) => s.consent && s.account && s.partnerId !== pt.id && s.km != null && s.km <= 40)[0] : null;
+    return {
+      id: `shopig:${w.id}`, icon: 'engineering', sev: 'warn',
+      what: `محل «${pt.name}» لم يقبل فنيه ${w.name}`, why: `ينتظر ${ago(w.partnerSince || w.createdAt)}`,
+      todo: owner ? (best ? `المحل لا يرد: انقل الفني إلى ${best.name} ليبدأ العمل` : 'المحل لا يرد: اتصل به، وإلا ابحث للفني عن محل') : 'ذكّر صاحب المحل أن يقبله من لوحته',
+      fix: best ? { label: `انقله إلى ${best.name}`, op: 'post', path: `/api/admin/control/worker/${w.id}`, body: { action: 'transfer', kind: 'shop', to: best.partnerId }, confirm: `نقل ${w.name} من ${pt.name} إلى ${best.name}؟`, done: `أُرسل طلب القبول إلى ${best.name}` } : call(pt.phone, 'اتصل بالمحل') || call(w.phone, 'اتصل بالفني'),
+      alts: [call(pt.phone, 'اتصل بالمحل'), call(w.phone, 'اتصل بالفني')].filter((a) => a && (!best || true)),
+    };
+  }).filter((t) => t && t.fix);
+}
+function supIgnoredTasks() {
+  const sv = require('./supervise'); const now = Date.now();
+  return Object.values(d().partners || {}).filter((p) => !p.test && p.status === 'active').map((p) => {
+    const sh = (d().shops || {})[p.shopId]; if (!sh || !sh.supPending || now - sh.supPending.at < 2 * DAY) return null;
+    const cur = sv.supName ? sv.supName(sh.supPending.id) : null;
+    const next = sv.near(sh).filter((x) => x.id !== sh.supPending.id)[0];
+    return {
+      id: `supig:${p.id}`, icon: 'supervisor_account', sev: 'warn',
+      what: `المشرف ${cur || ''} لم يقبل محل «${p.name}»`.replace('  ', ' '), why: `ينتظر ${ago(sh.supPending.at)}`,
+      todo: next ? `أسنده لمشرف آخر: ${next.name} على ${next.km} كم` : 'لا مشرف آخر قريب: ادعُ محلاً معروفاً في حيّه ليكون مشرفه',
+      fix: next ? { label: `أسنده إلى ${next.name}`, op: 'post', path: `/api/admin/supervise/${p.id}`, body: { staffId: next.id }, done: `أُرسل إلى ${next.name}` } : { label: 'اختر مشرفاً للمنطقة', op: 'open', go: 'areas' },
+      alts: [call(p.phone, 'اتصل بالمحل')].filter(Boolean),
+    };
+  }).filter(Boolean);
+}
+
+// ───── التجنيد كلٌّ بمستواه: المالك يجنّد المشرفين، والمشرف المحلات، والمحل الفنيين
+function supRecruitTasks(admin, scope) {
+  const now = Date.now();
+  const need = Object.values(d().requests).filter((r) => !r.test && !r.internal && scope.inScope(admin, r) && now - r.createdAt < 7 * DAY && ((r.status === 'cancelled' && r.cancelReason === 'too_slow') || (['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId)));
+  if (!need.length) return [];
+  const crafts = [...new Set(need.map((r) => craftName(r.craft)))];
+  return [{ id: `suprec:${crafts.join(',')}`, icon: 'storefront', sev: 'warn', what: `${need.length} ${need.length === 1 ? 'طلب' : 'طلبات'} في أحيائك بلا فني هذا الأسبوع`, why: crafts.join('، '),
+    todo: `أضف محل ${crafts[0]} معروفاً من حيّك؛ يصله الطلب القادم`, fix: { label: 'أضف محلاً', op: 'open', go: 'addshop' }, alts: [] }];
+}
+
+// ───── سكرتير المحل: فنيه المنتظر، بلاغاته، رسائل عملائه، وتجنيد فنيين
+function forShop(pt) {
+  const base = `/api/partner/${pt.token}`; const now = Date.now(); const out = [];
+  const team = Object.values(d().workers).filter((w) => w.partnerId === pt.id && !w.test && !w.partnerRemoved);
+  for (const w of team.filter((w) => w.claimed && !w.verified && !w.suspendedAt)) out.push({
+    id: `sw:${w.id}`, icon: 'engineering', sev: 'critical', what: `${w.name} يريد الانضمام لفريقك`, why: `${craftName(w.craft)} · ${ago(w.partnerSince || w.createdAt)}`,
+    todo: 'إن كان يعمل معك فاقبله ليبدأ استقبال الطلبات باسم محلك',
+    fix: { label: 'اقبله', op: 'post', path: `${base}/workers/${w.id}/approve`, done: `صار ${w.name} من فريقك` },
+    alts: [{ label: 'لا أعرفه، ارفضه', op: 'post', path: `${base}/workers/${w.id}/reject`, confirm: `رفض ${w.name}؟`, done: 'رُفض' }, call(w.phone, 'اتصل به')].filter(Boolean) });
+  for (const t of Object.values(require('./tickets').all()).filter((t) => t.partnerId === pt.id && t.status === 'open_supervisor')) {
+    const w = d().workers[t.workerId] || {};
+    out.push({ id: `stk:${t.id}`, icon: 'flag', sev: 'critical', what: `بلاغ على فنيك ${w.name || ''}`, why: [t.text ? `«${String(t.text).slice(0, 100)}»` : null, t.dueAt ? `المهلة تنتهي ${t.dueAt > now ? 'بعد ' + ago(2 * now - t.dueAt).replace('منذ ', '') : 'الآن'}` : null].filter(Boolean).join(' · '),
+      todo: 'قرّر قبل المهلة: إصلاح مجاني من الفني نفسه، أو فني بديل من فريقك، أو تعويض', fix: { label: 'افتح البلاغ وقرّر', op: 'open', go: 'tickets' }, alts: [call(w.phone, 'اتصل بالفني')].filter(Boolean) });
+  }
+  for (const th of Object.values(d().support || {}).filter((t) => t.partnerId === pt.id && t.unread > 0)) {
+    const last = (th.messages || []).filter((m) => m.from !== 'admin').slice(-1)[0];
+    out.push({ id: `ssup:${th.userId}`, icon: 'forum', sev: 'warn', what: `${th.name || 'عميل'} كتب لك`, why: last && last.text ? `«${String(last.text).slice(0, 100)}»` : '',
+      todo: 'ردّ عليه الآن', fix: { label: 'أرسل الرد', op: 'reply', path: `${base}/support/${th.userId}`, quick: ['وعليكم السلام، تفضل', 'نتابع طلبك الآن'], done: 'أُرسل ردّك' }, alts: [] });
+  }
+  const live = team.filter((w) => w.verified && !w.suspendedAt);
+  const sh = (d().shops || {})[pt.shopId];
+  const missed = sh && sh.lat != null ? Object.values(d().requests).filter((r) => !r.test && now - r.createdAt < 7 * DAY && r.craft === sh.craft && require('./geo').km(r, sh) <= 15 && ((r.status === 'cancelled' && r.cancelReason === 'too_slow') || (['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId))).length : 0;
+  if (!live.length || (missed && live.length < 3)) out.push({ id: `srec:${pt.id}`, icon: 'person_add_alt_1', sev: live.length ? 'info' : 'warn',
+    what: live.length ? (missed === 1 ? 'عميل قرب محلك لم يجد فنياً هذا الأسبوع' : `${missed} عملاء قرب محلك لم يجدوا فنياً هذا الأسبوع`) : 'محلك بلا فني يستقبل الطلبات',
+    why: `فريقك الآن: ${live.length} ${live.length === 1 ? 'فني' : 'فنيين'}`, todo: 'أضف فنياً يعمل معك: نرسل له رابطاً، ويصير من فريقك حين يقبل', fix: { label: 'أضف فنياً', op: 'open', go: 'addworker' }, alts: [] });
+  return out;
+}
+
+// ───── سكرتير الفني: طلبه الجاري، الاستقبال، محله، هويته، عمولته
+const NEXT_AR = { assigned: 'تحرّك للعميل واضغط «في الطريق»', enroute: 'عند الوصول أدخل رمز العميل', arrived: 'ابدأ الفحص', inspecting: 'أرسل السعر للعميل', quoted: 'انتظر موافقة العميل أو اتصل به', working: 'أنهِ العمل واطلب الدفع', awaiting_payment: 'استلم المبلغ وأكّد الدفع' };
+function forWorker(w) {
+  const out = []; const now = Date.now();
+  const act = Object.values(d().requests).filter((r) => r.assignedWorkerId === w.id && NEXT_AR[r.status]).sort((a, b) => a.createdAt - b.createdAt);
+  for (const r of act) { const u = d().users[r.customerId] || {}; out.push({ id: `wr:${r.id}`, icon: 'assignment_late', sev: 'critical', what: `طلب ${u.name || 'العميل'}: ${craftName(r.craft)}`, why: ago(r.assignedAt || r.createdAt), todo: NEXT_AR[r.status], fix: { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }, alts: [call(u.phone, 'اتصل بالعميل')].filter(Boolean) }); }
+  const pt = w.partnerId && (d().partners || {})[w.partnerId];
+  if (!w.verified && w.claimed && pt && !w.partnerRemoved) out.push({ id: `wshop:${w.id}`, icon: 'storefront', sev: 'warn', what: `محل «${pt.name}» لم يقبلك بعد`, why: ago(w.partnerSince || w.createdAt), todo: 'اطلب من صاحب المحل قبولك من لوحته', fix: call(pt.phone, 'اتصل بالمحل') || { label: 'انتظر', op: 'skip' }, alts: [] });
+  if (w.verified && !w.online && !act.length && !w.paused && !w.suspendedAt) out.push({ id: `won:${w.id}`, icon: 'power_settings_new', sev: 'info', what: 'استقبال الطلبات متوقف', why: '', todo: 'شغّله لتصلك طلبات حيّك', fix: { label: 'شغّل الاستقبال', op: 'open', go: 'online' }, alts: [] });
+  if (w.verified && (!w.idStatus || w.idStatus === 'rejected')) out.push({ id: `wid:${w.id}`, icon: 'badge', sev: 'info', what: w.idStatus === 'rejected' ? 'صورة هويتك تحتاج إعادة رفع' : 'وثّق هويتك', why: w.idNote || '', todo: 'صوّر هويتك بوضوح؛ العملاء يثقون بالفني الموثّق', fix: { label: 'ارفع الهوية', op: 'open', go: 'identity' }, alts: [] });
+  const s = require('./collection').stageOf(w, now);
+  if (s && !s.covered && s.days >= 1) out.push({ id: `wcol:${w.id}`, icon: 'payments', sev: s.days >= 3 ? 'critical' : 'warn', what: `عليك ${s.amount} ريال عمولة`, why: `${s.orders} ${s.orders === 1 ? 'طلب' : 'طلبات'} · ${plural(s.days, 'يوم', 'يومان', 'أيام', 'يوماً')}`, todo: 'حوّل المبلغ وارفع الإيصال قبل أن تتوقف طلباتك', fix: { label: 'ادفع العمولة', op: 'open', go: 'collect' }, alts: [] });
+  return out;
+}
+
 // بند بلا تفكيك خاص: مهمة واحدة تفتح شاشته
 const TODO = { field: 'المرشح التالي ينتظر خطوتك: افتحه وأكمل خطوته', post: 'انشر منشور اليوم من خطة المحتوى', postlate: 'المسوّق لم ينشر: ذكّره أو انشر بنفسك', weekvideos: 'ولّد فيديوهات الأسبوع القادم', stale: 'تابع المرشح بدل المسوّق', progress: 'المرشح تقدّم: أكمل خطوته التالية', journey: 'أكمل رحلتك: أرسل دعوة المحل التالي', sup_shops: 'ذكّر المشرف بإضافة محلاته', payments: 'راجع الحوالة وأكّدها أو ارفضها', comp: 'اصرف التعويض للعميل', identities: 'راجع صورة الهوية ووثّق أو ارفض', services: 'اعتمد الخدمة أو ارفضها', newworker: 'راجع الفني الجديد ووثّقه', workers: 'وثّق الفنيين أو ارفضهم', noshop: 'اربط الفني بمحل', orphans: 'ألحق الفني بمحل', collect: 'تابع العمولة المتأخرة', tickets: 'اقرأ البلاغ واحسمه', manual: 'أرسل رسائل الواتساب بضغطة لكل محل', convos: 'افتح المحادثة وتدخّل', need_tech: 'جنّد فنياً قريباً من الحي', sup_shops: 'ذكّر المشرف بإضافة محلاته', vehicles: 'راجع صورة السيارة', linkerr: 'راجع خطأ الربط', system: 'تنبيه نظام: أخبر الدعم الفني' };
 const LABEL = { field: 'افتح المرشحين', post: 'افتح المنشورات', postlate: 'افتح المنشورات', weekvideos: 'افتح المنشورات', stale: 'افتح المرشحين', progress: 'افتح المرشحين', journey: 'أكمل رحلتك', sup_shops: 'افتح المشرفين', payments: 'راجع الحوالات', comp: 'افتح التعويضات', identities: 'راجع الهويات', services: 'راجع الخدمات', newworker: 'راجع الفني', workers: 'راجع الفنيين', noshop: 'افتح الفنيين', orphans: 'افتح الفنيين', collect: 'افتح العمولات', tickets: 'افتح البلاغات', manual: 'افتح الواتساب', convos: 'افتح المحادثات', need_tech: 'افتح التوسع', sup_shops: 'افتح المشرفين', vehicles: 'افتح السيارات', linkerr: 'افتح التنبيهات', system: 'افتح التنبيهات' };
@@ -365,6 +496,7 @@ const generic = (c) => ({ id: `card:${c.key}`, icon: c.icon, sev: c.sev, what: c
 // ctx.expansionInvite: رسالة دعوة غرفة التوسع (من server.js)
 function list(admin, scope, ctx = {}) {
   const owner = admin.role === 'owner';
+  if (!['owner', 'area'].includes(admin.role)) return { items: [], total: 0 };   // المالية والمسوّق أُلغيا (قرار المالك)
   const can = ctx.can || (() => true);
   const { cards } = actions.compute(admin, scope, true);
   const al = (owner || admin.role === 'area') ? alerts.compute({ ignoreSnooze: true }).filter((a) => owner || (a.requestId && scope.inScope(admin, d().requests[a.requestId]))) : [];
@@ -404,6 +536,13 @@ function list(admin, scope, ctx = {}) {
     else if (k === 'inv_stalled') myInviteTasks(admin).forEach(push);
     else push(generic(c));
   }
+  // بعد بنود «اليوم»: البدائل حين يعجز صاحب الدور، ثم رضا العميل وإغلاق كل طلب، ثم التجنيد بمستوى الدور
+  shopIgnoredTasks(admin).forEach(push);
+  if (owner) supIgnoredTasks().forEach(push);
+  const cl = closureTasks(admin, scope);
+  const rank = { critical: 0, warn: 1, info: 2 };
+  cl.sort((a, b) => rank[a.sev] - rank[b.sev]).forEach((t) => (t.sev === 'critical' ? items.splice(items.findIndex((x) => x.sev !== 'critical') < 0 ? items.length : items.findIndex((x) => x.sev !== 'critical'), 0, t) : push(t)));
+  if (!owner) supRecruitTasks(admin, scope).forEach(push);
   // حلّ «جنّد فنياً» المؤجل في التنبيهات: رسالة التجنيد الجاهزة نفسها إن وُجدت
   if (owner && items.some((t) => /^al:/.test(t.id) && t.fix.go === 'expansion')) recruitTasks(ctx).forEach(push);
   // الصلاحية: زر يرفضه الخادم لهذا الدور لا يُعرض؛ إن سقط الحل الأفضل صعد أول بديل مسموح
@@ -434,4 +573,4 @@ function mark(body, admin = { role: 'owner' }) {
   store.save(); return { ok: true };
 }
 
-module.exports = { list, mark };
+module.exports = { list, mark, followed, forShop, forWorker };

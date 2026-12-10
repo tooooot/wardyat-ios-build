@@ -32,6 +32,7 @@ import 'package:image_picker/image_picker.dart';
 import 'upload.dart';
 import 'dart:convert';
 import 'messages.dart' show MessagesTab;
+import 'task_flow.dart';
 
 class WorkerHome extends StatelessWidget {
   const WorkerHome({super.key});
@@ -1107,6 +1108,10 @@ class _DashboardState extends State<_Dashboard> {
               ]),
             ),
           ),
+              // «السكرتير» للفني: سطر واحد بأهم خطوة (طلب جارٍ، قبول المحل، الاستقبال، الهوية، العمولة) وزر حلّها
+              Padding(padding: const EdgeInsets.only(top: 8), child: TaskFlow(key: const Key('worker_secretary'), compact: true, hide: const ['wr:'], path: '/api/worker/tasks', onGo: (go) {
+                if (go == 'online') { _toggle(true); } else if (go == 'identity') { workerTab.value = 3; } else if (go == 'collect') { Navigator.of(context).push(workerEarningsRoute()); }
+              })),
             ]),
           ),
         ),

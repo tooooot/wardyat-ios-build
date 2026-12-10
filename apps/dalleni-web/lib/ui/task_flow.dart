@@ -8,7 +8,10 @@ import 'widgets.dart' show confirmSheet;
 /// «مهمة مهمة» (طلب المالك 2026-12-10): مهمة واحدة على الشاشة، فيها ماذا حدث والمطلوب منك وزر الحل الأفضل،
 /// والبدائل مخفية تحت «خيارات أخرى». بعد الحل تظهر التالية حتى تنتهي. المهام وحلولها من /api/admin/tasks.
 class TaskFlow extends StatefulWidget {
-  const TaskFlow({super.key, required this.onGo, this.onChanged, this.onCount});
+  const TaskFlow({super.key, required this.onGo, this.onChanged, this.onCount, this.path = '/api/admin/tasks', this.compact = false, this.hide = const []});
+  final List<String> hide;   // بادئات مهام تعرضها الشاشة نفسها (الطلب الجاري على خريطة الفني) فلا تتكرر
+  final bool compact;   // سطر واحد (فوق خريطة الفني): ما حدث وزر الحل
+  final String path;   // الإدارة: /api/admin/tasks · المحل: /api/partner/<رمز>/tasks · الفني: /api/worker/tasks
   final void Function(String go) onGo;
   final VoidCallback? onChanged;
   final void Function(int? n)? onCount;   // عدد المهام، أو null إن تعذّر جلبها (نسخة خادم أقدم): «اليوم» تعرض قائمتها كما كانت
@@ -38,8 +41,8 @@ class TaskFlowState extends State<TaskFlow> {
 
   Future<void> load() async {
     try {
-      final j = await Api.get('/api/admin/tasks');
-      final it = ((j['items'] ?? []) as List).cast<Map<String, dynamic>>();
+      final j = await Api.get(widget.path);
+      final it = ((j['items'] ?? []) as List).cast<Map<String, dynamic>>().where((x) => !widget.hide.any((h) => '${x['id']}'.startsWith(h))).toList();
       _later.removeWhere((id) => !it.any((x) => x['id'] == id));
       it.sort((a, b) => _later.indexOf('${a['id']}').compareTo(_later.indexOf('${b['id']}')));
       if (mounted) setState(() => _items = it);
@@ -146,6 +149,20 @@ class TaskFlowState extends State<TaskFlow> {
     }
     final t = items.first;
     final f = (t['fix'] as Map).cast<String, dynamic>();
+    if (widget.compact) {
+      return Material(
+        key: const Key('task_flow_compact'), elevation: 4, borderRadius: BorderRadius.circular(14), color: const Color(0xFFFFFBEB),
+        child: Padding(padding: const EdgeInsets.fromLTRB(10, 8, 8, 8), child: Row(children: [
+          const Icon(Icons.support_agent, color: Color(0xFF1A2033)), const SizedBox(width: 8),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('${t['what']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+            Text('${t['todo']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF555E75))),
+          ])),
+          const SizedBox(width: 6),
+          FilledButton(key: const Key('task_fix'), style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: _busy ? null : () => _run(f), child: Text('${f['label']}', style: const TextStyle(fontWeight: FontWeight.w900))),
+        ])),
+      );
+    }
     final alts = ((t['alts'] ?? []) as List).cast<Map>().map((e) => e.cast<String, dynamic>()).toList();
     final col = _sev('${t['sev']}');
     final total = items.length + _doneNow;

@@ -23,6 +23,7 @@ import '../tickets_admin.dart';
 import '../threads_screen.dart';
 import '../support_admin.dart';
 import '../messages.dart' show MessagesView, inboxIcon;
+import '../task_flow.dart';
 
 /// رمز لوحة المحل من رابطها
 String? shopToken(Object? panel) => RegExp(r'/p/([a-f0-9]{32}|[A-Za-z0-9_-]+)$').firstMatch('${panel ?? ''}')?.group(1);
@@ -51,6 +52,7 @@ class _ShopHomeState extends State<ShopHome> {
   Map<String, dynamic>? st;
   List<Map<String, dynamic>> tickets = [], team = [], mine = [], collect = [], hoodCards = [], teamInvites = [];
   int hoodTickets = 0, hoodUnread = 0;
+  int? secN, hoodSecN;   // مهام «السكرتير» للمحل وللحي؛ null = لم تُجلب (خادم أقدم) فتبقى البطاقات القديمة
   String? err;
   Timer? timer;
 
@@ -146,6 +148,10 @@ class _ShopHomeState extends State<ShopHome> {
   // ───── اليوم
   List<Widget> _today() {
     final out = <Widget>[];
+    // «السكرتير» للمحل: مهمة واحدة بما حدث والمطلوب وزر الحل (قبول فني، بلاغ، رد على عميل، تجنيد فني)
+    if (!viewing) out.add(TaskFlow(key: const Key('shop_secretary'), path: '/api/partner/$token/tasks', onChanged: load, onCount: (n) { if (mounted && n != secN) setState(() => secN = n); }, onGo: (go) {
+      if (go == 'addworker') { _addWorkers(); } else if (go == 'tickets' && open.isNotEmpty) { _ticket(open.first); } else if (go == 'tickets') { setState(() { tab = 4; }); }
+    }));
     final online = workers.where((w) => w['online'] == true).length;
     final verified = workers.where((w) => w['verified'] == true).length;
     // مهمة واحدة بارزة بالأولوية: بلاغ ← فني ينتظر ← أضف فنيين
@@ -176,7 +182,7 @@ class _ShopHomeState extends State<ShopHome> {
     if (ready < 3) out.add(Progress(title: ready == 3 ? 'محلك جاهز للطلبات' : 'جهّز محلك للطلبات', done: ready, total: 3, hint: workers.isEmpty ? 'أول خطوة: فني واحد' : verified == 0 ? 'اقبل فنييك' : online == 0 ? 'اطلب من فنييك تفعيل «متصل»' : 'تستقبل الطلبات الآن'));
     final partner = Map<String, dynamic>.from((st?['partner'] ?? {}) as Map);
     if (partner['status'] == 'suspended') out.add(InfoRow(icon: Icons.block, title: 'حسابك موقوف', sub: '${partner['suspendReason'] ?? 'تواصل مع الإدارة'}'));
-    out.add(task);
+    if ((secN ?? 0) == 0) out.add(task);   // السكرتير في الأعلى يغني عن البطاقة الواحدة القديمة
     if (collect.isNotEmpty && (open.isNotEmpty || mineToCollect.isEmpty)) out.add(InfoRow(key: const Key('shop_collect'), icon: Icons.receipt_long_outlined, title: 'التحصيل (${collect.length})', sub: 'عمولات فنييك المستحقة', onTap: () => _push(const CollectionsScreen())));
     for (final r in maps(st?['openRequests'])) {
       out.add(InfoRow(key: Key('open_${r['ref']}'), icon: Icons.home_repair_service_outlined, title: 'طلب ${r['craft']} ينتظر ترشيحك', sub: '${r['km'] ?? '—'} كم · يتبقى ${r['minutesLeft']} دقيقة', onTap: () => _push(NominateScreen(token: token, request: r, team: workers.where((w) => w['verified'] == true && w['paused'] != true).toList()))));
@@ -230,7 +236,8 @@ class _ShopHomeState extends State<ShopHome> {
   List<Widget> _hood() {
     final income = Map<String, dynamic>.from((session.net?['supervisor']?['income'] ?? {}) as Map);
     return [
-      ...actionCards(hoodCards, (go) {
+      TaskFlow(key: const Key('hood_secretary'), onChanged: load, onCount: (n) { if (mounted && n != hoodSecN) setState(() => hoodSecN = n); }, onGo: (go) => staffGo(context, go)),
+      if ((hoodSecN ?? 0) == 0) ...actionCards(hoodCards, (go) {
         staffGo(context, go);
       }),
       // محلاتك التي أضفتها: بطاقة لكل محل بمرحلته وأزراره (تذكير، اتصال، ماذا حصل، حذف الدعوة)
