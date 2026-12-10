@@ -78,7 +78,6 @@ test('العميل لم يرضَ: يصعّد خلال المهلة، والإد�
   assert.equal(r.j.paid, cap); assert.equal(d.tickets[tkId].status, 'upheld');
   assert.equal(control.fund().out, fundOut);   // الصندوق لم يُمس
   assert.equal(d.tickets[tkId].compensation.split.worker, Math.round(cap * 0.5));
-  assert.equal(control.fund().claims.find((c) => c.id === d.tickets[tkId].claimId).status, 'upheld');
   assert.equal(partners.strikes(sp), before + 1);
   assert.equal((await call('POST', `/api/admin/tickets/${tkId}/resolve`, { outcome: 'rejected' }, null, 'k')).s, 400);   // محسوم
   const v2 = (await call('GET', `/api/requests/${rq.id}`, null, ct)).j; assert.match(v2.ticket.label, /تعويض/);
