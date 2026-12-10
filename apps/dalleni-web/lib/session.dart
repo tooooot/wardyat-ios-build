@@ -1,3 +1,4 @@
+import 'ui/chase_screen.dart' show ChaseWatcher;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -107,6 +108,7 @@ class Session extends ChangeNotifier {
     worker = j['worker'] == null ? null : Map<String, dynamic>.from(j['worker']);
     await loadNet();
     Realtime.start();
+    ChaseWatcher.start();
     Native.initPush();
     notifyListeners();
   }
@@ -177,6 +179,7 @@ class Session extends ChangeNotifier {
     // الخروج لا ينتظر الشبكة ولا الإضافات الأصلية: نمسح الجلسة فوراً ونُنظّف الجهاز في الخلفية
     final cleanup = Native.forget().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {});
     Realtime.stop();
+    ChaseWatcher.stop();
     await Api.saveToken(null);
     ScreenLog.team(false);
     user = null;

@@ -13,7 +13,7 @@ class _EsHandle implements RtHandle {
   void close() => es.close();
 }
 
-const _types = ['hello', 'request', 'newRequest', 'assigned', 'requestClosed', 'workerLocation', 'alerts', 'convo', 'chat'];
+const _types = ['hello', 'request', 'newRequest', 'assigned', 'requestClosed', 'workerLocation', 'alerts', 'convo', 'chat', 'chase', 'chaseEnd'];
 
 /// EventSource: يعيد الاتصال تلقائياً عند الانقطاع؛ نحن نعيد التذكرة عند الخطأ ليُفتح اتصال جديد.
 RtHandle rtOpen(String url, void Function(String type, String data) onEvent, void Function() onOpen, void Function() onError) {

@@ -128,7 +128,7 @@ function send(r, c, lvl, fx) {
   for (const uid of ids) {
     const t = tokenFor(c, uid, lvl);
     const btns = buttons(r, c, lvl, fx);
-    fx.send(uid, { title: '⚠️ ' + TITLE[lvl], body: why(r, c.reason, lvl), data: { type: 'chase', id: r.id, t, lvl, btns: JSON.stringify(btns.map((b) => ({ id: b.id, label: b.label, kind: b.kind, arg: b.arg || '', phone: b.phone || '', color: b.color || '' }))) }, fullScreen: true, silent: !LOUD[lvl], urgent: true, category: 'CHASE', timeSensitive: true, tag: 'chase-' + r.id });
+    fx.send(uid, { title: '⚠️ ' + TITLE[lvl], body: why(r, c.reason, lvl), data: { type: 'chase', id: r.id, t, lvl, btns: JSON.stringify(btns.map((b) => ({ id: b.id, label: b.label, kind: b.kind, arg: b.arg || '', phone: b.phone || '', color: b.color || '' }))) }, fullScreen: true, silent: !LOUD[lvl], urgent: true, category: 'CHASE_' + lvl.toUpperCase(), timeSensitive: true, tag: 'chase-' + r.id });
   }
   if (lvl === 'shop' && fx.shopWeb) { const p = P(c.partnerId); if (p) fx.shopWeb(p, TITLE.shop, why(r, c.reason, 'shop')); }
   return ids.length;
