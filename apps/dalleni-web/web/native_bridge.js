@@ -155,6 +155,11 @@
       if (!native || !C.getPlatform || C.getPlatform() !== 'android') return false;
       try { var P = plugin('WaShare'); if (!P) return false; var r = await P.share({ asset: asset, text: text, phone: phone }); return !!(r && r.sent); } catch (e) { note('share err=' + e); return false; }
     },
+    // إذن الشاشة الكاملة لتنبيه الملاحقة (أندرويد 14+): open=false يعيد 'granted' أو 'denied'، وopen=true يفتح صفحة الإذن. '' = غير متاح (ويب، آيفون، نسخة قديمة)
+    fullScreen: async function (open) {
+      if (!native || !C.getPlatform || C.getPlatform() !== 'android') return '';
+      try { var P = plugin('FullScreen'); if (!P) return ''; if (open) { await P.open(); return 'opened'; } var r = await P.status(); return r && r.granted ? 'granted' : 'denied'; } catch (e) { note('fullscreen err=' + e); return ''; }
+    },
     // مرجع التثبيت من Google Play (أندرويد): رابط الدعوة يحمل رمزها مع التثبيت. يعيد النص الخام أو ''
     installReferrer: async function () {
       if (!native || !C.getPlatform || C.getPlatform() !== 'android') return '';

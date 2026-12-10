@@ -17,3 +17,4 @@ Future<bool?> nativeWebAuth(String url) async => null;
 void nativeSetBadge(int n) {}
 Future<String> nativeInstallReferrer() async => '';
 Future<Map<String, String>> nativeDeviceFp() async => {};
+Future<String> nativeFullScreen(bool open) async => '';

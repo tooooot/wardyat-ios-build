@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/chase_screen.dart';
+import 'package:fanni/native.dart';
 import 'helpers.dart';
 
 Map<String, dynamic> item(String lvl, List<Map<String, dynamic>> btns, {Map<String, dynamic>? choices, bool loud = true}) => {
@@ -56,6 +57,33 @@ void main() {
     final a = server.where('POST', '/api/chase/act').single.$3;
     expect(a['a'], 'pick'); expect(a['arg'], 'w5');
     ChaseWatcher.stop();
+    await closeApp(t);
+  });
+
+  testWidgets('إذن الشاشة الكاملة: البطاقة تظهر حين يكون مرفوضاً، والزر يفتح صفحة الإذن، وتختفي بعد المنح', (t) async {
+    await setupApp(t, user: me(role: 'customer'));
+    var granted = false; final opened = <bool>[];
+    final old = Native.fullScreenFn;
+    Native.fullScreenFn = (open) async { opened.add(open); return open ? 'opened' : (granted ? 'granted' : 'denied'); };
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: FullScreenCard())));
+    await settle(t);
+    expect(find.byKey(const Key('fullscreen_card')), findsOneWidget);
+    await t.tap(find.byKey(const Key('fullscreen_enable')));
+    await settle(t);
+    expect(opened.contains(true), isTrue);
+    granted = true;
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: FullScreenCard(key: ValueKey(2)))));
+    await settle(t);
+    expect(find.byKey(const Key('fullscreen_card')), findsNothing);
+    Native.fullScreenFn = old;
+    await closeApp(t);
+  });
+
+  testWidgets('على الويب وآيفون والنسخ القديمة لا تظهر البطاقة', (t) async {
+    await setupApp(t, user: me(role: 'customer'));
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: FullScreenCard())));
+    await settle(t);
+    expect(find.byKey(const Key('fullscreen_card')), findsNothing);
     await closeApp(t);
   });
 }

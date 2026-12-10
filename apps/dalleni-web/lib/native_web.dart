@@ -206,3 +206,15 @@ Future<Map<String, String>> nativeDeviceFp() async {
     return {};
   }
 }
+
+Future<String> nativeFullScreen(bool open) async {
+  try {
+    await _ensureBridge();
+    final r = _n?.callMethodVarArgs<JSAny?>('fullScreen'.toJS, [open.toJS]);
+    if (r == null) return '';
+    final o = await (r as JSPromise<JSAny?>).toDart;
+    return o.isA<JSString>() ? (o as JSString).toDart : '';
+  } catch (_) {
+    return '';
+  }
+}

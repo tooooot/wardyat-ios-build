@@ -28,6 +28,8 @@ class Native {
   static Future<bool> Function(String asset, String text, String phone) shareFileFn = n.nativeShareFile;
   /// مرجع تثبيت Play (أندرويد): النص الخام، فيه moallem_l_<رمز الدعوة> إن جاء من رابط دعوة
   static Future<String> Function() installReferrerFn = n.nativeInstallReferrer;
+  /// إذن الشاشة الكاملة لتنبيه الملاحقة: 'granted' أو 'denied'، و'' حين لا يلزم (ويب، آيفون، نسخة قديمة)؛ open=true يفتح صفحة الإذن
+  static Future<String> Function(bool open) fullScreenFn = n.nativeFullScreen;
   /// مواصفات الجهاز العامة للربط المؤجّل (بلا عنوان شبكة)
   static Future<Map<String, String>> Function() deviceFpFn = n.nativeDeviceFp;
   /// دخول Google الأصلي (أندرويد): null = غير متاح، {'cancelled':'1'} = ألغى، وإلا {id_token}
