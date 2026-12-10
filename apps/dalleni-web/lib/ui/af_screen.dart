@@ -131,7 +131,7 @@ class _AfFileState extends State<AfFileScreen> {
     return Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(key: const Key('af_evidence'), children: [
       if (bUrl != null && aUrl != null) _BeforeAfter(before: bUrl, after: aUrl)
       else if (bUrl != null || aUrl != null) ClipRRect(borderRadius: BorderRadius.circular(12), child: Stack(children: [
-        Image.network(bUrl ?? aUrl!, headers: Api.authHeaders, height: 170, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(height: 170, color: Colors.black12, child: const Icon(Icons.image_not_supported_outlined))),
+        Image.network(bUrl ?? aUrl!, headers: Api.authHeaders, height: 170, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(height: 170, width: double.infinity, color: Colors.black12, child: const Icon(Icons.image_not_supported_outlined))),
         Positioned(top: 6, right: 6, child: _chip(bUrl != null ? 'قبل' : 'بعد', bUrl != null ? const Color(0xFFC5392B) : const Color(0xFF12805C), Colors.white)),
       ])),
       if (b != null && b['video'] == true) Padding(padding: const EdgeInsets.only(top: 6), child: Align(alignment: AlignmentDirectional.centerStart, child: RequestPhotos(id: '${f['id']}', n: 0, video: true, size: 72, base: '/api/requests/${f['id']}'))),
@@ -206,7 +206,7 @@ class _BeforeAfter extends StatefulWidget {
 
 class _BeforeAfterState extends State<_BeforeAfter> {
   double _p = .5;
-  Widget _img(String u) => Image.network(u, headers: Api.authHeaders, fit: BoxFit.cover, width: double.infinity, height: 190, errorBuilder: (_, _, _) => Container(color: Colors.black12, child: const Icon(Icons.image_not_supported_outlined)));
+  Widget _img(String u) => Image.network(u, headers: Api.authHeaders, fit: BoxFit.cover, width: double.infinity, height: 190, errorBuilder: (_, _, _) => Container(width: double.infinity, height: 190, color: Colors.black12, child: const Icon(Icons.image_not_supported_outlined)));
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (c, box) {
