@@ -21,19 +21,19 @@ test('المحل ثم المشرف ثم المدير، والإيصال يُرف
   d.partners = { p1: { id: 'p1', userId: 'own', status: 'active', shopId: 's1', name: 'محل' } };
   d.workers = { w1: { id: 'w1', userId: 'tec', partnerId: 'p1', name: 'سعيد', phone: '966500000001', verified: true, claimed: true } };
   d.settings = { collectionSince: now - 30 * DAY };
-  const age = (n) => { d.commissions = [{ id: 'c1', requestId: 'r1', workerId: 'w1', amount: 10, status: 'due', at: now - n * DAY - 1000 }]; };
-  for (const [n, stage] of [[0, 'worker'], [3, 'shop'], [6, 'supervisor'], [8, 'manager']]) { age(n); assert.equal(col.stageOf(d.workers.w1).stage, stage); }
+  // منذ 2026-12-10: العمر من استحقاق الفاتورة (يوم 5)؛ قبله الفني، ثم المحل، فالمشرف بعد 3 أيام، فالمالك بعد 5
+  const age = (n) => { d.commissions = [{ id: 'c1', requestId: 'r1', workerId: 'w1', amount: 10, status: 'due', at: now, dueAt: now - n * DAY - 1000 }]; };
+  for (const [n, stage] of [[-1, 'worker'], [0, 'shop'], [3, 'supervisor'], [5, 'manager']]) { age(n); assert.equal(col.stageOf(d.workers.w1).stage, stage); }
 
   // تنبيه واحد لكل انتقال
   const pings = []; const ping = (id, m) => pings.push([id, m.data.type]); const owners = () => [d.users.boss];
-  age(0); col.tick(ping, owners); assert.equal(pings.length, 0);
-  age(3); col.tick(ping, owners); col.tick(ping, owners);
+  age(-1); col.tick(ping, owners); assert.equal(pings.length, 0);
+  age(0); col.tick(ping, owners); col.tick(ping, owners);
   assert.deepEqual(pings, [['own', 'collect'], ['tec', 'dues']]);
 
   assert.equal((await call('x', 'GET', '/api/me/collections')).j.items.length, 0);
   const mine = (await call('o', 'GET', '/api/me/collections')).j;
-  assert.equal(mine.items[0].blocked, false);
-  d.commissions[0].amount = 60; assert.equal((await call('o', 'GET', '/api/me/collections')).j.items[0].blocked, true); d.commissions[0].amount = 10;
+  assert.equal(mine.items[0].blocked, true, 'مضى موعد الفاتورة: يتوقف استقباله بلا حد مبلغ');
   assert.equal(mine.items[0].yours, true); assert.equal(mine.items[0].as, 'shop'); assert.equal(mine.canToggle, false);
   assert.match(decodeURIComponent(mine.items[0].wa), /عمولة معلم 10 ريال/);
   assert.equal((await call('s', 'GET', '/api/me/collections')).j.items[0].yours, false);   // لم تصل المشرف بعد
@@ -43,8 +43,8 @@ test('المحل ثم المشرف ثم المدير، والإيصال يُرف
   assert.equal((await call('o', 'POST', '/api/me/collections/w1/contact', { how: 'call' })).s, 200);
 
   // الإيقاف والحجز مطفآن حتى يفعّلهما المالك
-  age(8); d.ledger = [{ id: 'l1', requestId: 'r1', partnerId: 'p1', workerId: 'w1', share: 5, status: 'accrued' }];
-  assert.equal(col.overdue(d.workers.w1), false); assert.equal(col.isHeld(d.ledger[0]), false);
+  age(5); d.ledger = [{ id: 'l1', requestId: 'r1', partnerId: 'p1', workerId: 'w1', share: 5, status: 'accrued' }];
+  assert.equal(col.overdue(d.workers.w1), true); assert.equal(col.isHeld(d.ledger[0]), false, 'حجز الحصص مطفأ حتى يفعّله المالك');
   assert.equal((await call('o', 'POST', '/api/me/collections-enforce', { on: true })).s, 403);
   assert.equal((await call('b', 'POST', '/api/me/collections-enforce', { on: true })).j.enforce, true);
   assert.equal(col.overdue(d.workers.w1), true); assert.equal(col.isHeld(d.ledger[0]), true);

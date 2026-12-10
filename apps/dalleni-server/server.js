@@ -578,6 +578,29 @@ async function api(req, res, url) {
       else if (t.reporter === 'customer' && !r0.amount && !r0.up) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: 'إصلاح مجاني مطلوب', body: 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: t.requestId }, tag: 'wr-' + t.requestId }); }
       return send(res, 200, { ok: true, ticket: tickets.row(t), jobId: r0.job ? r0.job.id : null });
     } }
+  { const pf = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/(commissions\/([^/]+)\/(void|keep)|workers\/([^/]+)\/cash|payout\/(got|missing))$/);
+    if (pf) {
+      const pt = partners.byToken(pf[1]); if (!pt) return fail(res, 404, 'غير موجود'); const inv = require('./lib/invoices'); const by = { side: 's', name: pt.name, role: 'المحل' };
+      if (pf[3]) {
+        const c = (db().commissions || []).find((x) => x.id === pf[3]); const w0 = c && db().workers[c.workerId];
+        if (!c || !w0 || w0.partnerId !== pt.id || !inv.disputed(c) || inv.disputeStage(c) !== 'shop') return fail(res, 404, 'لم يعد الاعتراض بيدك');
+        const o = inv.decide(c.id, pf[4] === 'void', pt.name); if (!o.ok) return fail(res, 400, o.error);
+        const q = db().requests[c.requestId]; if (q) engine.event(q, 'money', pf[4] === 'void' ? 'حُذفت عمولة الطلب بعد اعتراض الفني' : 'العمولة ثابتة: رُدّ اعتراض الفني', by);
+        if (w0.userId) ping(w0.userId, { title: pf[4] === 'void' ? 'قُبل اعتراضك وحُذفت العمولة' : 'رُدّ اعتراضك: العمولة ثابتة', body: c.dispute.label, data: { type: 'dues' }, tag: 'dsp-' + c.id });
+        store.save(); return send(res, 200, { ok: true });
+      }
+      if (pf[5]) {   // «استلمت المبلغ منه نقداً وسأحوّله»: حوالة معلّقة يؤكدها المالك عند وصولها
+        const w0 = db().workers[pf[5]]; if (!w0 || w0.partnerId !== pt.id) return fail(res, 404, 'ليس من فريقك');
+        const s = collection.stageOf(w0); if (!s || s.covered) return fail(res, 400, 'لا مبلغ عليه');
+        const o = finance.recordPayment(w0, { amount: Math.round((s.amount - s.pending) * 100) / 100, ref: `استلمه ${pt.name} نقداً` }, null, { uploadedBy: `المحل ${pt.name}` }); if (!o.ok) return fail(res, 400, o.error);
+        audit('shopCash', { worker: w0.id, amount: o.payment.amount, by: pt.name }); return send(res, 200, { ok: true });
+      }
+      const mine = (db().ledger || []).filter((e) => e.partnerId === pt.id && e.status === 'paid' && !e.ack);
+      if (!mine.length) return fail(res, 404, 'لا صرف ينتظر تأكيدك');
+      for (const e of mine) e.ack = pf[6] === 'got' ? 'got' : 'missing';
+      if (pf[6] === 'missing') for (const u of staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner')) ping(u.id, { title: `${pt.name}: لم تصله حصته`, body: 'افتح السكرتير', data: { type: 'tasks' }, tag: 'ack-' + pt.id });
+      audit('payoutAck', { partner: pt.name, ack: pf[6] }); store.save(); return send(res, 200, { ok: true });
+    } }
   let pk = p.match(/^\/api\/partner\/([a-f0-9]{32})\/tickets(?:\/([^/]+)\/resolve)?$/);
   if (pk) {
     const pt = partners.byToken(pk[1]); if (!pt) return fail(res, 404, 'غير موجود');
@@ -1327,9 +1350,9 @@ function serveChatPhoto(res, r, name) {
 }
 // عمولة المنصة: ثابتة لكل طلب مكتمل بمبلغ (COMMISSION_FLAT، الافتراضي 5 ريال). الدفع كاش فتُسجَّل مستحقة على الفني وتُسوّى يدوياً
 const COMMISSION_FLAT = () => Number(process.env.COMMISSION_FLAT || 5);
-const DUES_LIMIT = () => Number(process.env.DUES_LIMIT || 50);
+const DUES_LIMIT = () => Number(process.env.DUES_LIMIT || Infinity);   // ملغى منذ 2026-12-10: الإيقاف بعد استحقاق الفاتورة فقط
 const duesOf = (w) => (db().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0);
-const duesMsg = (w) => `عليك مستحقات ${duesOf(w)} ريال عمولة${duesOf(w) >= DUES_LIMIT() ? ` (الحد ${DUES_LIMIT()})` : ' متأخرة'}. حوّلها للإدارة وارفع الإيصال لتعود لاستقبال الطلبات`;
+const duesMsg = (w) => `عليك مستحقات ${duesOf(w)} ريال عمولة${duesOf(w) >= DUES_LIMIT() ? ` (الحد ${DUES_LIMIT()})` : ' مضى موعد فاتورتها'}. حوّلها للإدارة وارفع الإيصال لتعود لاستقبال الطلبات`;
 function chargeCommission(r, w) {
   if (!(r.price > 0)) return null;
   const c = (db().commissions = db().commissions || []);
@@ -1583,7 +1606,7 @@ function publicProfile(w) {
 }
 function workerSelf(w) {
   const _sp = w.partnerId && (db().partners || {})[w.partnerId];
-  return { idStatus: w.idStatus || 'none', idNote: w.idNote || null, disabledServices: w.disabledServices || [], paused: !!w.paused, duesLimit: DUES_LIMIT(), lang: w.lang || 'ar', collection: collection.stageOf(w), commissionDue: ((db().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0)), needsSponsor: sponsorRequired() && !partners.hasSponsor(w), estName: w.estId && network.ests()[w.estId] ? network.ests()[w.estId].name : null, paymentPending: require('./lib/finance').pendingOf(w.id), sponsorName: _sp ? _sp.name : (w.sponsor ? w.sponsor.name : null), sponsorLinked: !!_sp, hasCar: !!w.hasCar, prices: w.prices || {}, lat: w.lat ?? null, lng: w.lng ?? null, id: w.id, name: w.name, craft: w.craft, online: !!w.online, verified: !!w.verified, claimed: !!w.claimed, slug: w.slug,
+  return { idStatus: w.idStatus || 'none', idNote: w.idNote || null, disabledServices: w.disabledServices || [], paused: !!w.paused, duesLimit: Number.isFinite(DUES_LIMIT()) ? DUES_LIMIT() : null, lang: w.lang || 'ar', collection: collection.stageOf(w), commissionDue: ((db().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0)), needsSponsor: sponsorRequired() && !partners.hasSponsor(w), estName: w.estId && network.ests()[w.estId] ? network.ests()[w.estId].name : null, paymentPending: require('./lib/finance').pendingOf(w.id), sponsorName: _sp ? _sp.name : (w.sponsor ? w.sponsor.name : null), sponsorLinked: !!_sp, hasCar: !!w.hasCar, prices: w.prices || {}, lat: w.lat ?? null, lng: w.lng ?? null, id: w.id, name: w.name, craft: w.craft, online: !!w.online, verified: !!w.verified, claimed: !!w.claimed, slug: w.slug,
     rating: w.rating || 0, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, photo: w.photo || null, shopName: w.nominatedBy ? (db().shops[w.nominatedBy] || {}).name : null,
     pageUrl: `${cfg.baseUrl}/w/${w.slug}`, lat: w.lat, lng: w.lng, shop: partners.shopCard(w), shopRejected: !!((w.rejectedBy || []).length && !w.partnerId && !w.verified),
     myServices: w.myServices || [], serviceOrder: w.serviceOrder || [], radiusKm: w.radiusKm || null, gallery: w.gallery || [],
@@ -1715,6 +1738,14 @@ async function worker(req, res, url, body, user) {
     w.gallery.push(`/photos/${name}`); store.save(); return send(res, 200, { worker: workerSelf(w) });
   }
   if (p === '/api/worker/statement' && m === 'GET') return send(res, 200, { ...finance.workerStatement(w), payTo: finance.payTo() });
+  { const dz = m === 'POST' && p.match(/^\/api\/worker\/commissions\/([^/]+)\/dispute$/);
+    if (dz) {
+      const o = require('./lib/invoices').dispute(w, dz[1], body); if (!o.ok) return fail(res, 400, o.error);
+      const c = o.commission; const q = db().requests[c.requestId];
+      if (q) { engine.event(q, 'money', `اعترض الفني على عمولة الطلب: ${c.dispute.label}${c.dispute.text ? ` «${c.dispute.text}»` : ''}`, { side: 't', name: w.name || 'الفني', role: 'الفني' }); store.save(); }
+      const pt = w.partnerId && (db().partners || {})[w.partnerId]; if (pt && pt.userId) ping(pt.userId, { title: `${w.name || 'فنيك'} يعترض على عمولة`, body: c.dispute.label, data: { type: 'tasks' }, tag: 'dsp-' + c.id });
+      audit('commissionDispute', { id: c.id, reason: c.dispute.reason }); return send(res, 200, { ...finance.workerStatement(w), payTo: finance.payTo() });
+    } }
   if (p === '/api/worker/payments' && m === 'POST') {
     let file = null; let im = null;
     if (body.image) { im = imgData(body.image, 1500 * 1024); if (!im) return fail(res, 400, 'صورة غير صالحة'); if (im.big) return fail(res, 413, 'الصورة كبيرة، صغّرها'); file = `${w.id}-pay-${Date.now().toString(36)}.${im.ext}`; }
@@ -2428,10 +2459,25 @@ async function admin(req, res, url, body) {
     items.sort((a, b) => b.due - a.due || b.total - a.total);
     return send(res, 200, { items });
   }
+  mm = p.match(/^\/commissions\/([^/]+)\/(void|keep)$/);
+  if (mm && m === 'POST') {
+    const inv = require('./lib/invoices'); const c = (d.commissions || []).find((x) => x.id === mm[1]); const q = c && d.requests[c.requestId];
+    if (!c || !inv.disputed(c)) return fail(res, 404, 'لا اعتراض مفتوح');
+    if (req.admin.role !== 'owner' && !(q && inScope(req.admin, q) && inv.disputeStage(c) === 'supervisor')) return fail(res, 403, 'ليس بيدك');
+    const o = inv.decide(c.id, mm[2] === 'void', req.admin.name); if (!o.ok) return fail(res, 400, o.error);
+    if (q) engine.event(q, 'money', mm[2] === 'void' ? 'حُذفت عمولة الطلب بعد اعتراض الفني' : 'العمولة ثابتة: رُدّ اعتراض الفني', adminBy(req));
+    const w0 = d.workers[c.workerId]; if (w0 && w0.userId) ping(w0.userId, { title: mm[2] === 'void' ? 'قُبل اعتراضك وحُذفت العمولة' : 'رُدّ اعتراضك: العمولة ثابتة', body: c.dispute.label, data: { type: 'dues' }, tag: 'dsp-' + c.id });
+    audit('commissionDecide', { id: c.id, ok: mm[2] }); store.save(); return send(res, 200, { ok: true });
+  }
+  mm = p.match(/^\/partners\/([^/]+)\/payout-(resolved|reopen)$/);
+  if (mm && m === 'POST') {
+    let n = 0; for (const e of d.ledger || []) if (e.partnerId === mm[1] && e.ack === 'missing') { if (mm[2] === 'reopen') { e.status = 'accrued'; delete e.paidAt; } delete e.ack; n++; }
+    if (!n) return fail(res, 404, 'لا بلاغ صرف'); audit('payoutIssue', { partner: mm[1], how: mm[2] }); store.save(); return send(res, 200, { ok: true });
+  }
   mm = p.match(/^\/supervisors\/([a-f0-9]{10})\/settle$/);
   if (mm && m === 'POST') {   // «حوّلتُ له»: تسجيل أن المبلغ حُوّل خارج التطبيق
     let n = 0; let sum = 0;
-    for (const e of d.ledger || []) if (e.kind === 'supervisor' && e.staffId === mm[1] && e.status === 'accrued' && !collection.isHeld(e)) { e.status = 'paid'; e.paidAt = now(); e.paidBy = req.admin && req.admin.name; n++; sum += e.share; }
+    for (const e of d.ledger || []) if (e.kind === 'supervisor' && e.staffId === mm[1] && e.status === 'accrued' && !collection.isHeld(e) && !(body.before && e.at >= body.before)) { e.status = 'paid'; e.paidAt = now(); e.paidBy = req.admin && req.admin.name; n++; sum += e.share; }
     if (!n) return fail(res, 404, 'لا مبلغ مستحق له');
     audit('supervisorPaid', { staff: mm[1], sum, by: req.admin && req.admin.name }); store.save();
     const se = Object.entries(d.staff || {}).find(([h]) => h.startsWith(mm[1]));
@@ -2864,7 +2910,7 @@ async function admin(req, res, url, body) {
   mm = p.match(/^\/partners\/([^/]+)\/(suspend|resume|settle)$/);
   if (mm && m === 'POST') {
     const x = (d.partners || {})[mm[1]]; if (!x) return fail(res, 404, 'غير موجود');
-    if (mm[2] === 'settle') { let n = 0; for (const e of d.ledger || []) if (e.partnerId === x.id && e.status === 'accrued' && !collection.isHeld(e)) { e.status = 'paid'; e.paidAt = now(); e.paidBy = req.admin.name; n++; } audit('settle', { partner: x.name, n }); store.save(); return send(res, 200, { settled: n }); }
+    if (mm[2] === 'settle') { let n = 0; for (const e of d.ledger || []) if (e.partnerId === x.id && e.status === 'accrued' && !collection.isHeld(e) && !(body.before && e.at >= body.before)) { e.status = 'paid'; delete e.ack; e.paidAt = now(); e.paidBy = req.admin.name; n++; } audit('settle', { partner: x.name, n }); store.save(); return send(res, 200, { settled: n }); }
     x.status = mm[2] === 'suspend' ? 'suspended' : 'active';
     if (x.status === 'suspended') for (const w of partners.workersOf(x)) if (w.vouchedBy === x.id && !(w.ratingCount > 0)) { w.verified = false; w.online = false; }
     audit(mm[2], { partner: x.name }); store.save(); return send(res, 200, { ok: true });

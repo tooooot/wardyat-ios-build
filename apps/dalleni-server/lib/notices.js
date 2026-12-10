@@ -32,7 +32,7 @@ function forUser(user, now = Date.now(), who = {}) {
     if (last && last.status === 'rejected') add('pay_rejected', 'إيصالك لم يتأكد', last.note || 'ارفع إيصالاً صحيحاً', { urgent: true });
     if (last && last.status === 'confirmed' && now - last.confirmedAt < DAY) add('pay_ok', 'وصل مبلغك ✓', `${last.amount} ريال`);
     const due = (d().commissions || []).filter((c) => c.workerId === w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0);
-    if (due > 0) add('dues', `عليك ${Math.round(due * 100) / 100} ريال`, 'يتوقف استقبال الطلبات عند الحد');
+    if (due > 0) add('dues', `عليك ${Math.round(due * 100) / 100} ريال`, 'تُدفع بفاتورة الشهر حتى يوم 5');
   }
   // المحل
   const p = Object.values(d().partners || {}).find((x) => x.userId === user.id && x.status === 'active');

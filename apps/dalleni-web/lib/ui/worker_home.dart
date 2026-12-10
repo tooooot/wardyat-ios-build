@@ -169,7 +169,7 @@ class _CollectionNoteState extends State<_CollectionNote> {
   Widget build(BuildContext context) {
     final c = widget.worker['collection'] == null ? null : Map<String, dynamic>.from(widget.worker['collection'] as Map);
     final left = c?['daysLeft'];
-    final text = c == null ? '' : switch ('${c['stage']}') { 'worker' => 'سدّد خلال $left يوم قبل أن يتابعك المحل', 'shop' => 'محلك يتابع سدادك الآن', 'supervisor' => 'مشرف الحي يتابع سدادك', _ => 'وصلت المتابعة إلى الإدارة' };
+    final text = c == null ? '' : switch ('${c['stage']}') { 'worker' => 'تُدفع بفاتورة الشهر حتى نهاية يوم 5', 'shop' => 'محلك يتابع سدادك الآن', 'supervisor' => 'مشرف الحي يتابع سدادك', _ => 'وصلت المتابعة إلى الإدارة' };
     return Row(children: [
       Expanded(child: Text(text, key: const Key('col_note'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
       DropdownButton<String>(
@@ -337,12 +337,38 @@ class _EarningsTabState extends State<_EarningsTab> {
     }
   }
 
+  /// اعتراض على عمولة طلب: سبب جاهز بضغطة أو «أخرى» يكتبه
+  Future<void> _dispute(Map<String, dynamic> x) async {
+    final reasons = Map<String, dynamic>.from((stmt['reasons'] ?? const {'not_paid': 'لم أستلم المبلغ من العميل', 'cancelled': 'الطلب ملغى أو لم يتم', 'wrong': 'المبلغ خطأ', 'other': 'أخرى'}) as Map);
+    final note = TextEditingController();
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('اعتراض على عمولة ${money(x['due'])} ريال', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          const SizedBox(height: 6),
+          TextField(key: const Key('dispute_note'), controller: note, decoration: InputDecoration(hintText: tr('تفاصيل (اختياري، ولـ«أخرى»)'))),
+          const SizedBox(height: 8),
+          for (final e in reasons.entries) Padding(padding: const EdgeInsets.only(top: 6), child: FilledButton.tonal(key: Key('dsp_${e.key}'), onPressed: () => Navigator.pop(ctx, e.key), child: Text('${e.value}'))),
+        ]),
+      ),
+    );
+    if (pick == null) return;
+    try {
+      final j = await Api.post('/api/worker/commissions/${x['id']}/dispute', {'reason': pick, 'text': note.text.trim()});
+      if (mounted) { setState(() => stmt = j); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصل اعتراضك لمحلك، ولا تُلاحق هذه العمولة حتى يُحسم'))); }
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = session.worker ?? const {};
     final tt = (stmt['totals'] ?? {}) as Map;
     final due = (w['commissionDue'] ?? 0) as num;
-    final limit = (w['duesLimit'] ?? 50) as num;
     return Scaffold(
       appBar: AppBar(title: const Text('الأرباح'), leading: workerProfileButton(context), actions: const [NoticesButton(), AppMenuButton()]),
       body: Column(children: [
@@ -376,18 +402,37 @@ class _EarningsTabState extends State<_EarningsTab> {
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), children: [
               if (((stmt['items'] ?? []) as List).isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا طلبات مكتملة بعد. بعد كل طلب ستجد هنا المبلغ وعمولة المنصة والمحل وصافيك.', key: Key('stmt_empty'), style: TextStyle(color: Color(0xFF454E66)))),
+              if ((stmt['credit'] ?? 0) > 0) Padding(padding: const EdgeInsets.all(4), child: Text('لك رصيد ${money(stmt['credit'])} ريال يُخصم من فاتورتك القادمة', key: const Key('stmt_credit'), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E)))),
+              for (final f in ((stmt['invoices'] ?? []) as List).cast<Map<String, dynamic>>())
+                Card(
+                  key: Key('inv_${f['period']}'),
+                  color: f['status'] == 'overdue' ? const Color(0xFFFFE3DC) : f['status'] == 'due' ? const Color(0xFFFFF0C2) : null,
+                  margin: const EdgeInsets.symmetric(vertical: 3),
+                  child: ListTile(
+                    dense: true,
+                    title: Text('فاتورة ${f['label']} · ${f['no']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    subtitle: Text('${f['orders']} طلبات · العمولات ${money(f['total'])} · المسدَّد ${money(f['paid'])}${(f['disputed'] ?? 0) > 0 ? ' · قيد الاعتراض ${money(f['disputed'])}' : ''}', style: const TextStyle(fontSize: 13)),
+                    trailing: Text(switch ('${f['status']}') { 'paid' => 'مسدَّدة', 'overdue' => 'متأخرة ${money(f['due'])}', 'due' => 'عليك ${money(f['due'])}', _ => 'الشهر الجاري' }, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                  ),
+                ),
               for (final x in ((stmt['items'] ?? []) as List).cast<Map<String, dynamic>>())
                 Card(margin: const EdgeInsets.symmetric(vertical: 2), child: ListTile(
+                  onTap: x['canDispute'] == true ? () => _dispute(x) : null,
                   dense: true,
                   visualDensity: VisualDensity.compact,
                   key: Key('stmt_${x['requestId']}'),
                   title: Text('${craftName(x['craft'])} · ${money(x['collected'])} ريال', style: const TextStyle(fontSize: 14)),
                   subtitle: Text('عليك ${money(x['due'])} ريال (منصة ${money(x['platform'])} + المحل ${money(x['sponsor'])}) · ${(){ final d = DateTime.fromMillisecondsSinceEpoch((x['at'] as num).toInt()); return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}'; }()}', style: const TextStyle(fontSize: 13)),
-                  trailing: Text(x['status'] == 'paid' ? 'مسدَّد' : 'مستحق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: x['status'] == 'paid' ? const Color(0xFF1E8E3E) : const Color(0xFFB23C00))),
+                  trailing: x['canDispute'] == true
+                      ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          const Text('مستحق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFFB23C00))),
+                          Text('اعترض', key: Key('dispute_${x['requestId']}'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1A56DB))),
+                        ])
+                      : Text(x['dispute'] != null ? (x['dispute']['status'] == 'open' ? 'قيد الاعتراض' : x['dispute']['status'] == 'accepted' ? 'حُذفت' : 'ثابتة') : x['status'] == 'paid' ? 'مسدَّد' : x['status'] == 'void' ? 'ملغاة' : 'مستحق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: x['status'] == 'paid' ? const Color(0xFF1E8E3E) : const Color(0xFFB23C00))),
                 )),
               Padding(
                 padding: const EdgeInsets.all(6),
-                child: Text('العمولة (للمنصة والمحل) تُحوَّل لحساب الإدارة، ثم ترفع الإيصال من «سدّدت». عند بلوغ ${money(limit)} ريال يتوقف استقبال الطلبات حتى التسديد.', key: const Key('dues_note'), style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
+                child: Text('عمولات كل شهر في فاتورة تصدر يوم 1، وتُحوَّل لحساب الإدارة حتى نهاية يوم ${stmt['dueDay'] ?? 5} ثم ترفع الإيصال من «سدّدت». بعد الموعد يتوقف استقبال الطلبات حتى التسديد. اضغط أي طلب مستحق لتعترض عليه.', key: const Key('dues_note'), style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
               ),
             ]),
           ),

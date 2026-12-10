@@ -8,12 +8,13 @@ const payments = () => (d().payments = d().payments || []);
 // قيود الفني: تفصيل كل طلب مع ما عليه
 function workerStatement(w) {
   const cs = (d().commissions || []).filter((c) => c.workerId === w.id);
-  const items = cs.map((c) => { const r = d().requests[c.requestId] || {}; return { requestId: c.requestId, at: c.at, craft: r.craft || null, collected: c.price != null ? c.price : (r.price || 0), platform: c.platform != null ? c.platform : c.amount, sponsor: c.sponsor || 0, due: c.amount, status: c.status }; }).sort((a, b) => b.at - a.at);
-  const due = r2(items.filter((x) => x.status === 'due').reduce((a, x) => a + x.due, 0));
+  const inv = require('./invoices');
+  const items = cs.map((c) => { const r = d().requests[c.requestId] || {}; return { id: c.id, period: inv.periodOf(c.at || 0), dispute: c.dispute ? { label: c.dispute.label, status: c.dispute.status } : null, canDispute: c.status === 'due' && !c.dispute, requestId: c.requestId, at: c.at, craft: r.craft || null, collected: c.price != null ? c.price : (r.price || 0), platform: c.platform != null ? c.platform : c.amount, sponsor: c.sponsor || 0, due: c.amount, status: c.status }; }).sort((a, b) => b.at - a.at);
+  const due = r2(items.filter((x) => x.status === 'due' && !(x.dispute && x.dispute.status === 'open')).reduce((a, x) => a + x.due, 0));
   const paid = r2(items.filter((x) => x.status === 'paid').reduce((a, x) => a + x.due, 0));
   const pays = payments().filter((p) => p.workerId === w.id).sort((a, b) => b.at - a.at);
   const pending = r2(pays.filter((p) => p.status === 'pending').reduce((a, p) => a + p.amount, 0));
-  return { totals: { orders: items.length, collected: r2(items.reduce((a, x) => a + x.collected, 0)), earned: r2(items.reduce((a, x) => a + x.collected - x.due, 0)), due, paid, pending }, items: items.slice(0, 100), payments: pays.slice(0, 30) };
+  return { totals: { orders: items.length, collected: r2(items.reduce((a, x) => a + x.collected, 0)), earned: r2(items.reduce((a, x) => a + x.collected - x.due, 0)), due, paid, pending }, items: items.slice(0, 100), payments: pays.slice(0, 30), invoices: inv.forWorker(w).slice(0, 12), credit: inv.credit(w.id), reasons: inv.REASONS, dueDay: inv.DUE_DAY };
 }
 
 // الفني يسجّل تحويله: يبقى معلّقاً حتى تؤكده الإدارة
@@ -54,8 +55,9 @@ function received(workerId, amount, by) {
 function confirmPayment(id, by) {
   const p = payments().find((x) => x.id === id); if (!p || p.status !== 'pending') return { ok: false, error: 'غير موجود أو محسوم' };
   let left = p.amount; let n = 0;
-  for (const c of (d().commissions || []).filter((x) => x.workerId === p.workerId && x.status === 'due').sort((a, b) => a.at - b.at)) { if (left + 1e-9 < c.amount) break; c.status = 'paid'; c.paidAt = Date.now(); left = r2(left - c.amount); n++; }
-  p.status = 'confirmed'; p.number = nextNumber(); p.settled = n; p.leftover = left; p.by = by || null; p.confirmedAt = Date.now(); store.save(); return { ok: true, payment: p };
+  for (const c of (d().commissions || []).filter((x) => x.workerId === p.workerId && x.status === 'due' && !(x.dispute && x.dispute.status === 'open')).sort((a, b) => a.at - b.at)) { if (left + 1e-9 < c.amount) break; c.status = 'paid'; c.paidAt = Date.now(); left = r2(left - c.amount); n++; }
+  p.status = 'confirmed'; p.number = nextNumber(); p.settled = n; p.leftover = left;
+  if (left > 0) n += require('./invoices').addCredit(p.workerId, left);   // الزائد رصيد له يُسدّد به ما بعده p.by = by || null; p.confirmedAt = Date.now(); store.save(); return { ok: true, payment: p };
 }
 function rejectPayment(id, note) {
   const p = payments().find((x) => x.id === id); if (!p || p.status !== 'pending') return { ok: false, error: 'غير موجود أو محسوم' };

@@ -467,6 +467,27 @@ void financeTests() {
         'payments': [],
       };
 
+  testWidgets('الفاتورة الشهرية والاعتراض على عمولة طلب بسبب جاهز (2026-12-10)', (t) async {
+    await workerApp(t, w: {...worker(), 'commissionDue': 20}, today: {'jobs': 1, 'earned': 130});
+    server.json('GET', '/api/me', me(role: 'worker', worker: {...worker(), 'commissionDue': 20}));
+    final s0 = stmt();
+    (s0['items'] as List)[0] = {...(s0['items'] as List)[0] as Map, 'id': 'c2', 'canDispute': true};
+    server.json('GET', '/api/worker/statement', {...s0, 'credit': 3, 'invoices': [{'period': '2026-11', 'label': 'نوفمبر 2026', 'no': 'F-AB12-202611', 'orders': 2, 'total': 20, 'paid': 10, 'due': 10, 'disputed': 0, 'status': 'due'}]});
+    server.json('POST', '/api/worker/commissions/c2/dispute', {...s0, 'invoices': []});
+    await t.tap(find.byKey(const Key('nav_earnings')));
+    await settle(t, 6);
+    expect(find.byKey(const Key('inv_2026-11')), findsOneWidget);
+    expect(find.text('فاتورة نوفمبر 2026 · F-AB12-202611'), findsOneWidget);
+    expect(find.byKey(const Key('stmt_credit')), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('dispute_r2')));
+    await t.tap(find.byKey(const Key('dispute_r2')));
+    await settle(t, 3);
+    await t.tap(find.byKey(const Key('dsp_not_paid')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/worker/commissions/c2/dispute').single.$3['reason'], 'not_paid');
+    await closeApp(t);
+  });
+
   testWidgets('كشف الحساب: كل طلب بمبلغه وما عليه (منصة + المحل) وحالته، و«سدّدت» يسجّل الحوالة بمرجعها', (t) async {
     await workerApp(t, w: {...worker(), 'commissionDue': 20, 'duesLimit': 50}, today: {'jobs': 1, 'earned': 130});
     server.json('GET', '/api/me', me(role: 'worker', worker: {...worker(), 'commissionDue': 20, 'duesLimit': 50}));

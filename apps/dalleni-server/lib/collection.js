@@ -7,7 +7,9 @@ const finance = require('./finance');
 const DAY = 24 * 3600 * 1000;
 const d = () => store.data();
 const r2 = (n) => Math.round(n * 100) / 100;
-const SHOP_DAY = 3, SUP_DAY = 6, MGR_DAY = 8;
+// منذ 2026-12-10 العمر يُحسب من استحقاق الفاتورة الشهرية (يوم 5): قبله الفني وحده، ثم المحل يومين، فالمشرف يومين، فالمالك
+const SHOP_DAY = 0, SUP_DAY = 3, MGR_DAY = 5;
+const inv = () => require('./invoices');
 const STAGES = ['worker', 'shop', 'supervisor', 'manager'];
 const settings = () => (d().settings = d().settings || {});
 const enforced = () => !!settings().collectionEnforce;
@@ -16,30 +18,31 @@ const since = () => { const s = settings(); if (!s.collectionSince) { s.collecti
 
 const partnerOf = (w) => w && w.partnerId && (d().partners || {})[w.partnerId];
 const supervisors = (p) => (p ? require('./shopnotify').supervisorsOf(p).filter((u) => u.id !== p.userId) : []);
-const dueOf = (workerId) => (d().commissions || []).filter((c) => c.workerId === workerId && c.status === 'due');
+const dueOf = (workerId) => (d().commissions || []).filter((c) => c.workerId === workerId && c.status === 'due' && !inv().disputed(c));
 const pendingList = (workerId) => (d().payments || []).filter((p) => p.workerId === workerId && p.status === 'pending');
 
 function stageOf(w, now = Date.now()) {
   const list = dueOf(w.id); if (!list.length) return null;
-  const oldest = Math.min(...list.map((c) => c.at));
-  const days = Math.max(0, Math.floor((now - Math.max(oldest, since())) / DAY));
+  const base = Math.min(...list.map((c) => inv().dueAt(c)));
+  const pre = now <= base; const days = pre ? 0 : Math.floor((now - base) / DAY);
   const p = partnerOf(w); const hasShop = !!(p && p.status === 'active'); const hasSup = hasShop && supervisors(p).length > 0;
-  let stage = days >= MGR_DAY ? 'manager' : days >= SUP_DAY ? 'supervisor' : days >= SHOP_DAY ? 'shop' : 'worker';
+  let stage = pre ? 'worker' : days >= MGR_DAY ? 'manager' : days >= SUP_DAY ? 'supervisor' : 'shop';
   if (stage === 'shop' && !hasShop) stage = 'manager';
   if (stage === 'supervisor' && !hasSup) stage = 'manager';
-  const next = { worker: SHOP_DAY, shop: SUP_DAY, supervisor: MGR_DAY }[stage];
+  const next = { worker: null, shop: SUP_DAY, supervisor: MGR_DAY }[stage];
   const amount = r2(list.reduce((a, c) => a + c.amount, 0)); const pending = r2(pendingList(w.id).reduce((a, p0) => a + p0.amount, 0));
-  return { amount, orders: list.length, days, stage, daysLeft: next == null ? null : Math.max(0, next - days), pending, covered: pending >= amount };
+  return { amount, orders: list.length, days, stage, dueAt: base, daysLeft: next == null ? null : Math.max(0, next - days), pending, covered: pending >= amount };
 }
 
 // الإيقاف بالعمر (فوق حد المبلغ الموجود): لا يوقَف من رفع إيصالاً يغطي المبلغ
-const overdue = (w) => { if (!enforced()) return false; const s = stageOf(w); return !!s && s.days >= MGR_DAY && !s.covered; };
+// قرار المالك 2026-12-10: لا حد مبلغ؛ يتوقف استقبال الفني فقط إن مضى يوم 5 ولم يسدد فاتورته (أو يرفع إيصالاً يغطيها)
+const overdue = (w) => { const s = stageOf(w); return !!s && s.stage !== 'worker' && !s.covered; };
 
 // حجز لا مصادرة: حصة المحل عن طلب تأخرت عمولته 6 أيام، وحصة المشرف بعد 8، تعود حين يصل المال
 function isHeld(e, now = Date.now()) {
   if (!enforced() || e.status !== 'accrued' || !e.requestId || e.kind === 'compensation') return false;
-  const c = (d().commissions || []).find((x) => x.requestId === e.requestId && x.status === 'due'); if (!c) return false;
-  return now - Math.max(c.at, since()) >= (e.kind === 'supervisor' ? MGR_DAY : SUP_DAY) * DAY;
+  const c = (d().commissions || []).find((x) => x.requestId === e.requestId && x.status === 'due' && !inv().disputed(x)); if (!c) return false;
+  return now - inv().dueAt(c) >= (e.kind === 'supervisor' ? MGR_DAY : SUP_DAY) * DAY;
 }
 
 const LANGS = { ar: 'العربية', ur: 'اردو', en: 'English', hi: 'हिन्दी', bn: 'বাংলা' };
@@ -74,7 +77,7 @@ function listFor(user, who, now = Date.now()) {
     const s = stageOf(w, now); const p = partnerOf(w); const last = ((d().collectionLog || {})[id] || []).slice(-1)[0] || null;
     const rejected = (d().payments || []).filter((x) => x.workerId === id).sort((a, b) => b.at - a.at)[0];
     items.push({ workerId: id, name: w.name || '', phone: w.phone || null, shop: p ? p.name : null, lang: w.lang || 'ar', ...s, as: mine,
-      yours: !s.covered && STAGES.indexOf(s.stage) >= STAGES.indexOf(mine), blocked: overdue(w) || s.amount >= Number(process.env.DUES_LIMIT || 50), rejected: !!rejected && rejected.status === 'rejected',
+      yours: !s.covered && STAGES.indexOf(s.stage) >= STAGES.indexOf(mine), blocked: overdue(w) || s.amount >= Number(process.env.DUES_LIMIT || Infinity), rejected: !!rejected && rejected.status === 'rejected',
       lastContact: last ? { at: last.at, by: last.by, how: last.how } : null,
       wa: w.phone ? `https://wa.me/${w.phone}?text=${encodeURIComponent(message(w, s.amount))}` : null });
   }
@@ -106,6 +109,15 @@ function tick(ping, ownerUsers, now = Date.now()) {
     for (const uid of to) ping(uid, { title: s.stage === 'manager' ? 'عمولة متأخرة وصلت إليك' : 'حصّل إيصال فنيّك', body, data: { type: 'collect' }, tag: `col-${id}` });
     if (w.userId && s.stage !== 'worker') ping(w.userId, { title: 'عمولتك متأخرة', body: `${s.amount} ريال. حوّلها ثم ارفع الإيصال`, data: { type: 'dues' }, tag: 'col' });
     out.push({ workerId: id, stage: s.stage, to });
+  }
+  // صدور الفاتورة يوم 1: إشعار واحد للفني بكل فاتورة عليها مبلغ
+  const seen = (d().invoiceSeen = d().invoiceSeen || {});
+  for (const w of Object.values(d().workers)) {
+    if (w.test || !w.userId) continue;
+    for (const f of inv().forWorker(w, now).filter((x) => x.closed && x.due > 0)) {
+      const k = `${w.id}:${f.period}`; if (seen[k]) continue; seen[k] = now; changed = true;
+      ping(w.userId, { title: `فاتورة ${f.label}: ${f.due} ريال`, body: `حوّلها وارفع الإيصال قبل نهاية يوم ${inv().DUE_DAY}، أو اعترض على أي طلب فيها`, data: { type: 'dues' }, tag: 'inv-' + f.period });
+    }
   }
   if (changed) store.save();
   return out;

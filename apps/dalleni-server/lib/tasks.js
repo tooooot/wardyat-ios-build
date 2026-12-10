@@ -266,6 +266,31 @@ function noShopTasks(ws) {
   });
 }
 
+function moneyTasks(admin, scope) {
+  const inv = require('./invoices'); const owner = admin.role === 'owner'; const out = [];
+  for (const c of (d().commissions || []).filter((x) => inv.disputed(x))) {
+    const st = inv.disputeStage(c); const r = d().requests[c.requestId] || {};
+    if (owner ? st !== 'owner' : !(st === 'supervisor' && scope.inScope(admin, r))) continue;
+    const w = d().workers[c.workerId] || {}; const u = d().users[r.customerId] || {};
+    out.push({ id: `mdsp:${c.id}`, icon: 'gavel', sev: 'warn', what: `${w.name || 'فني'} يعترض على عمولة ${c.amount} ريال`, why: `طلب ${u.name || 'عميل'} · ${craftName(r.craft)} ${r.price || 0} ريال · «${c.dispute.label}${c.dispute.text ? ': ' + c.dispute.text : ''}»`,
+      todo: owner ? 'احسمه' : 'احسمه؛ بعد يومين يصعد للمالك',
+      fix: { label: 'صحيح، احذف العمولة', op: 'post', path: `/api/admin/commissions/${c.id}/void`, confirm: 'تُحذف عمولة الطلب وحصص المحل والمشرف عنه. متأكد؟', done: 'حُذفت العمولة' },
+      alts: [{ label: 'العمولة ثابتة', op: 'post', path: `/api/admin/commissions/${c.id}/keep`, done: 'رُدّ الاعتراض' }, { label: 'اطّلع على الطلب', op: 'open', go: `case:${c.requestId}` }] });
+  }
+  if (!owner) return out;
+  for (const x of inv.payouts()) out.push({ id: `pout:${x.kind}:${x.id}`, icon: 'savings', sev: 'warn', what: `اصرف ${x.kind === 'shop' ? 'لمحل' : 'للمشرف'} ${x.name}: ${x.amount} ريال`, why: `حصته عن ${x.orders} ${x.orders === 1 ? 'طلب' : 'طلبات'} حتى نهاية الشهر الماضي`,
+    todo: 'حوّل المبلغ من بنكك ثم سجّله بضغطة؛ يصله سؤال «هل وصلتك؟»',
+    fix: { label: `حوّلت ${x.amount} ريال، سجّله`, op: 'post', path: x.kind === 'shop' ? `/api/admin/partners/${x.id}/settle` : `/api/admin/supervisors/${x.id}/settle`, body: { before: x.before }, confirm: `تسجيل صرف ${x.amount} ريال لـ${x.name}؟`, done: 'سُجّل الصرف' }, alts: [] });
+  const miss = {}; for (const e of (d().ledger || []).filter((e) => e.ack === 'missing')) (miss[e.partnerId] = miss[e.partnerId] || []).push(e);
+  for (const [pid, es] of Object.entries(miss)) {
+    const p = (d().partners || {})[pid] || {}; const sum = Math.round(es.reduce((a, e) => a + e.share, 0) * 100) / 100;
+    out.push({ id: `pmis:${pid}`, icon: 'report', sev: 'critical', what: `${p.name || 'محل'} يقول: لم تصله حصته ${sum} ريال`, why: `سجّلتها مصروفة ${es[0].paidBy ? 'باسم ' + es[0].paidBy : ''}`, todo: 'تحقق من بنكك',
+      fix: { label: 'لم أحوّلها فعلاً، أعدها مستحقة', op: 'post', path: `/api/admin/partners/${pid}/payout-reopen`, done: 'عادت مستحقة' },
+      alts: [{ label: 'حوّلتها، أغلق البلاغ', op: 'post', path: `/api/admin/partners/${pid}/payout-resolved`, done: 'أُغلق' }, call(p.phone, 'اتصل بالمحل')].filter(Boolean) });
+  }
+  return out;
+}
+
 function collectTasks(admin) {
   const col = require('./collection'); const owner = admin.role === 'owner';
   const mineSup = (w) => { const p0 = (d().partners || {})[w.partnerId]; return !!p0 && require('./shopnotify').supervisorsOf(p0).some((u) => Object.values(d().staff || {}).some((x) => x.email === String(u.email || '').toLowerCase() && x.name === admin.name)); };
@@ -274,9 +299,9 @@ function collectTasks(admin) {
     return {
       id: `col:${w.id}`, icon: 'payments', sev: 'critical',
       what: `${w.name} عليه ${s.amount} ريال عمولة`, why: `${s.orders} ${s.orders === 1 ? 'طلب' : 'طلبات'} · متأخرة ${plural(s.days, 'يوماً واحداً', 'يومين', 'أيام', 'يوماً')}`,
-      todo: 'اتصل به واطلب التحويل؛ وإن سلّمك المبلغ فسجّله',
-      fix: call(w.phone, 'اتصل به') || { label: 'افتح العمولات', op: 'open', go: 'collect' },
-      alts: [{ label: `استلمت ${s.amount} ريال منه`, op: 'post', path: `/api/admin/commissions/${w.id}/settle`, confirm: `تسجيل استلام ${s.amount} ريال من ${w.name}؟`, done: 'سُجّل الاستلام' }],
+      todo: 'إن سلّمك المبلغ فسجّله بضغطة؛ وإلا ذكّره. استقباله متوقف حتى يسدد',
+      fix: { label: `استلمت ${s.amount} ريال منه`, op: 'post', path: `/api/admin/commissions/${w.id}/settle`, confirm: `تسجيل استلام ${s.amount} ريال من ${w.name}؟`, done: 'سُجّل الاستلام' },
+      alts: [w.phone ? { label: 'ذكّره برسالة', op: 'wa', url: `https://wa.me/${w.phone}?text=${encodeURIComponent(col.message(w, s.amount))}` } : null, call(w.phone, 'اتصل به')].filter(Boolean),
     };
   });
 }
@@ -544,6 +569,33 @@ function shopTicket(t, w, pt, base, team) {
     fix, alts: [...rest, call(u.phone, 'اتصل بالعميل')].filter(Boolean) };
 }
 
+/** المال عند المحل بضغطة (2026-12-10) */
+function shopMoney(pt, base, team) {
+  const col = require('./collection'); const inv = require('./invoices'); const out = [];
+  for (const w of team) {
+    const s = col.stageOf(w); if (!s || s.covered || s.stage === 'worker') continue;
+    const left = Math.round((s.amount - s.pending) * 100) / 100;
+    out.push({ id: `scol:${w.id}`, icon: 'payments', sev: 'critical', what: `فنيّك ${w.name} لم يسدد فاتورته: ${left} ريال`, why: `مضى موعدها ${plural(s.days + 1, 'يوماً واحداً', 'يومين', 'أيام', 'يوماً')} · استقباله للطلبات متوقف حتى يسدد`,
+      todo: 'إن سلّمك المبلغ فسجّله بضغطة وحوّله للإدارة؛ وإلا ذكّره',
+      fix: { label: `استلمت ${left} ريال منه نقداً`, op: 'post', path: `${base}/workers/${w.id}/cash`, confirm: `تسجيل أنك استلمت ${left} ريال من ${w.name}؟ حوّلها لحساب الإدارة، ويعود استقباله فوراً`, done: 'سُجّل، ويعود استقباله' },
+      alts: [w.phone ? { label: 'ذكّره برسالة', op: 'wa', url: `https://wa.me/${w.phone}?text=${encodeURIComponent(col.message(w, left))}` } : null, call(w.phone, `اتصل بـ${w.name}`)].filter(Boolean) });
+  }
+  for (const c of (d().commissions || []).filter((x) => inv.disputed(x) && team.some((w) => w.id === x.workerId) && inv.disputeStage(x) === 'shop')) {
+    const w = team.find((x) => x.id === c.workerId); const r = d().requests[c.requestId] || {}; const u = d().users[r.customerId] || {};
+    out.push({ id: `sdsp:${c.id}`, icon: 'gavel', sev: 'warn', what: `${w.name} يعترض على عمولة ${c.amount} ريال`, why: `طلب ${u.name || 'عميل'} · ${craftName(r.craft)} ${r.price || 0} ريال · «${c.dispute.label}${c.dispute.text ? ': ' + c.dispute.text : ''}»`,
+      todo: 'إن كان محقاً احذفها، وإلا فهي ثابتة. بعد يومين تصعد للمشرف',
+      fix: { label: 'صحيح، احذف العمولة', op: 'post', path: `${base}/commissions/${c.id}/void`, confirm: 'تُحذف عمولة هذا الطلب وحصتك وحصة المشرف عنه. متأكد؟', done: 'حُذفت العمولة' },
+      alts: [{ label: 'العمولة ثابتة', op: 'post', path: `${base}/commissions/${c.id}/keep`, done: 'رُدّ الاعتراض' }, { label: 'اطّلع على الطلب', op: 'open', go: `case:${c.requestId}` }] });
+  }
+  const paid = (d().ledger || []).filter((e) => e.partnerId === pt.id && e.status === 'paid' && !e.ack);
+  if (paid.length) {
+    const sum = Math.round(paid.reduce((a, e) => a + e.share, 0) * 100) / 100;
+    out.push({ id: `sack:${pt.id}`, icon: 'savings', sev: 'warn', what: `صُرفت لك حصة ${sum} ريال`, why: `عن ${paid.length} ${paid.length === 1 ? 'طلب' : 'طلبات'}`, todo: 'هل وصلت لحسابك؟',
+      fix: { label: 'وصلتني', op: 'post', path: `${base}/payout/got`, done: 'شكراً' }, alts: [{ label: 'لم تصلني', op: 'post', path: `${base}/payout/missing`, confirm: 'يصل المالك أنها لم تصلك. متأكد؟', done: 'أُبلغ المالك' }] });
+  }
+  return out;
+}
+
 function forShop(pt) {
   const base = `/api/partner/${pt.token}`; const now = Date.now(); const out = [];
   const team = Object.values(d().workers).filter((w) => w.partnerId === pt.id && !w.test && !w.partnerRemoved);
@@ -582,6 +634,7 @@ function forShop(pt) {
     }
   }
   for (const w of team.filter((x) => x.hold && x.hold.justified && !x.hold.kept)) out.push(holdDecision(w, base, 'shop'));
+  shopMoney(pt, base, team).forEach((t) => out.push(t));
   closureTasks(null, null, pt).forEach((t) => out.push(t));   // رضا عملاء فنييه: المحل أول من يتصل
   const live = team.filter((w) => w.verified && !w.suspendedAt);
   const sh = (d().shops || {})[pt.shopId];
@@ -619,7 +672,14 @@ function forWorker(w) {
   if (w.verified && !w.online && !act.length && !w.paused && !w.suspendedAt) out.push({ id: `won:${w.id}`, icon: 'power_settings_new', sev: 'info', what: 'استقبال الطلبات متوقف', why: '', todo: 'شغّله لتصلك طلبات حيّك', fix: { label: 'شغّل الاستقبال', op: 'open', go: 'online' }, alts: [] });
   if (w.verified && (!w.idStatus || w.idStatus === 'rejected')) out.push({ id: `wid:${w.id}`, icon: 'badge', sev: 'info', what: w.idStatus === 'rejected' ? 'صورة هويتك تحتاج إعادة رفع' : 'وثّق هويتك', why: w.idNote || '', todo: 'صوّر هويتك بوضوح؛ العملاء يثقون بالفني الموثّق', fix: { label: 'ارفع الهوية', op: 'open', go: 'identity' }, alts: [] });
   const s = require('./collection').stageOf(w, now);
-  if (s && !s.covered && s.days >= 1) out.push({ id: `wcol:${w.id}`, icon: 'payments', sev: s.days >= 3 ? 'critical' : 'warn', what: `عليك ${s.amount} ريال عمولة`, why: `${s.orders} ${s.orders === 1 ? 'طلب' : 'طلبات'} · ${plural(s.days, 'يوم', 'يومان', 'أيام', 'يوماً')}`, todo: 'حوّل المبلغ وارفع الإيصال قبل أن تتوقف طلباتك', fix: { label: 'ادفع العمولة', op: 'open', go: 'collect' }, alts: [] });
+  for (const f of require('./invoices').forWorker(w, now).filter((x) => x.closed && x.due > 0)) {
+    const late = f.status === 'overdue';
+    out.push({ id: `winv:${f.period}`, icon: 'receipt_long', sev: late ? 'critical' : 'warn', what: `فاتورة ${f.label}: ${f.due} ريال`,
+      why: `${f.no} · ${f.orders} ${f.orders === 1 ? 'طلب' : 'طلبات'}${f.disputed ? ` · ${f.disputed} ريال قيد الاعتراض` : ''}${late ? ' · مضى موعدها فتوقف استقبالك' : ` · آخر موعد نهاية يوم ${require('./invoices').DUE_DAY}`}`,
+      todo: s && s.covered ? 'رفعت إيصالاً يغطيها، ننتظر تأكيد الإدارة' : 'حوّل المبلغ وارفع الإيصال، أو اعترض على طلب فيها',
+      fix: { label: 'حوّلت، أرفق الإيصال', op: 'open', go: 'collect' }, alts: [{ label: 'اطّلع على الفاتورة واعترض على طلب', op: 'open', go: 'collect' }] });
+  }
+  if (false && s && !s.covered && s.days >= 1) out.push({ id: `wcol:${w.id}`, icon: 'payments', sev: s.days >= 3 ? 'critical' : 'warn', what: `عليك ${s.amount} ريال عمولة`, why: `${s.orders} ${s.orders === 1 ? 'طلب' : 'طلبات'} · ${plural(s.days, 'يوم', 'يومان', 'أيام', 'يوماً')}`, todo: 'حوّل المبلغ وارفع الإيصال قبل أن تتوقف طلباتك', fix: { label: 'ادفع العمولة', op: 'open', go: 'collect' }, alts: [] });
   return out;
 }
 
@@ -661,6 +721,7 @@ function list(admin, scope, ctx = {}) {
   const items = []; const seenReq = new Set();
   const push = (t) => { if (t && !items.some((x) => x.id === t.id)) items.push(t); };
   require('./cover').hireTasks(admin).forEach(push);
+  moneyTasks(admin, scope).forEach(push);   // الاعتراضات والصرف الشهري (2026-12-10)
   for (const w of Object.values(d().workers).filter((x) => x.hold && x.hold.justified && !x.hold.kept && x.hold.by && ['m', 'a'].includes(x.hold.by.side))) {
     const r0 = d().requests[w.hold.request]; if (!owner && !(r0 && scope.inScope(admin, r0))) continue;
     push(holdDecision(w, '/api/admin', 'admin'));
