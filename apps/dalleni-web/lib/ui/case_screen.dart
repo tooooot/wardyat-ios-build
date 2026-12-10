@@ -438,7 +438,7 @@ class _CaseState extends State<CaseScreen> {
     return Container(
       key: const Key('case_people'),
       color: Colors.white,
-      height: 74,
+      height: 84,
       child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), children: [
         for (final p in ps)
           InkWell(
