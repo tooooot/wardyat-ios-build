@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- ملء الشاشة: لملاحقة الفني المتأخر عن عميل ينتظره (قرار المالك 2026-12-10، يُصرَّح به في Play). إن لم تُمنح يظهر الإشعار منبثقاً بأزراره. المنبه الدقيق لا نحتاجه -->
+    <!-- ملء الشاشة محذوف (قرار المالك 2026-12-10: إقرار Play غير متاح له، فيُرفع بدونه): إشعار الملاحقة يظهر منبثقاً بأزراره. المنبه الدقيق لا نحتاجه -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 
         <queries>
