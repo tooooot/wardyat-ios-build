@@ -1,0 +1,59 @@
+// إجراءات كل دور بضغطة داخل محادثة الطلب (قرار المالك 2026-12-10، البروتوتايب inbox-proto-t5m2q8):
+// يعرض الخطوة التالية فقط لمن عليه الدور. التنفيذ عبر المسارات القائمة نفسها (لا منطق جديد هنا).
+// الحقول: key, label, kind (primary|secondary|danger), endpoint+body (ضغطة واحدة) أو open (شاشة: closing|bill|complain|af|loc)، confirm (سؤال قبل التنفيذ)
+const store = require('./store');
+const tickets = require('./tickets');
+const d = () => store.data(); const now = () => Date.now();
+const DAY = 86400e3;
+
+function forWorker(c) {
+  const r = c.current; if (!r || r.assignedWorkerId !== c.workerId) return [];
+  const st = `/api/worker/requests/${r.id}/status`; const out = [];
+  if (r.status === 'assigned') out.push({ key: 'enroute', label: 'في الطريق', icon: 'car', kind: 'primary', endpoint: st, body: { status: 'enroute' } });
+  if (r.status === 'enroute') out.push({ key: 'arrived', label: 'وصلت', icon: 'pin', kind: 'primary', endpoint: st, body: { status: 'arrived' }, open: 'loc' });
+  if (r.status === 'arrived') out.push({ key: 'inspecting', label: 'بدأت الكشف', icon: 'search', kind: 'primary', endpoint: st, body: { status: 'inspecting' } });
+  if (r.status === 'inspecting') out.push({ key: 'bill', label: 'أرسل الفاتورة', icon: 'bill', kind: 'primary', open: 'bill', rid: r.id, craft: r.craft, services: r.services || [], endpoint: `/api/worker/requests/${r.id}/bill` });
+  if (r.status === 'quoted') out.push({ key: 'wait_bill', label: 'بانتظار موافقة العميل', icon: 'wait', kind: 'secondary', disabled: true });
+  if (r.status === 'working') out.push(r.report && r.report.photo
+    ? { key: 'finish', label: 'أنجزت العمل', icon: 'done', kind: 'primary', endpoint: st, body: { status: 'awaiting_payment' } }
+    : { key: 'closing', label: 'أنجزت + صورة بعد', icon: 'camera', kind: 'primary', open: 'closing', rid: r.id, then: { endpoint: st, body: { status: 'awaiting_payment' } } });
+  if (r.status === 'awaiting_payment') { const amt = r.bill ? r.bill.total : r.price; out.push({ key: 'cash', label: `استلمت ${amt || ''} ريال كاش`.replace('  ', ' '), icon: 'cash', kind: 'primary', endpoint: st, body: { status: 'done', cashReceived: true }, confirm: `استلمت ${amt || ''} ريال كاشاً من العميل؟` }); }
+  return out;
+}
+
+function forCustomer(c, v) {
+  const r = c.current || c.root; const out = []; const t = c.ticket;
+  if (r.status === 'quoted' && r.bill) {
+    out.push({ key: 'bill_ok', label: `أوافق على الفاتورة ${r.bill.total} ريال`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/bill`, body: { approve: true }, card: 'quoted' });
+    out.push({ key: 'bill_no', label: 'أرفض', icon: 'no', kind: 'danger', endpoint: `/api/requests/${r.id}/bill`, body: { approve: false }, confirm: 'ترفض الفاتورة؟ يُبلَّغ الفني', card: 'quoted' });
+  }
+  if (r.status === 'done' && !r.confirm && r.report && now() - (r.doneAt || 0) <= 7 * DAY) {
+    out.push({ key: 'solved_yes', label: 'انحلت', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/solved`, body: { solved: true }, card: 'report' });
+    out.push({ key: 'solved_no', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain', card: 'report' });
+  } else if (v.canComplain && ['working', 'awaiting_payment', 'done'].includes(r.status)) out.push({ key: 'complain', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain' });
+  if (t && tickets.OPEN.includes(t.status)) out.push({ key: 'af', label: 'متابعة شكواي', icon: 'flag', kind: 'secondary', open: 'af' });
+  return out;
+}
+
+const TURN_ROLE = { open_supervisor: 's', open_area: 'a', open_admin: 'm' };
+function forStaff(c) {
+  const t = c.ticket; if (!t || !tickets.OPEN.includes(t.status)) return [];
+  const mine = TURN_ROLE[t.status] === c.role || (c.role === 'm');
+  if (!mine) return [{ key: 'af', label: 'ملف الشكوى', icon: 'flag', kind: 'secondary', open: 'af' }];
+  // الخيار الأفضل بضغطة إن لم يحتج مدخلاً، وإلا يفتح ملف الإجراء على الخيارات
+  let best = null;
+  try { const f = require('./afile').fileView(c); const opts = (f.now && f.now.options) || []; best = opts.find((o) => o.star && !o.disabled) || null; } catch (_) { best = null; }
+  const out = [];
+  if (best && !best.needs) out.push({ key: 'best', label: best.label, icon: 'star', kind: 'primary', endpoint: best.endpoint, body: best.body, confirm: `${best.label}؟${best.effect ? ' ' + best.effect : ''}` });
+  out.push({ key: 'af', label: best && !best.needs ? 'خيارات أخرى' : 'اختر الحل', icon: 'flag', kind: best && !best.needs ? 'secondary' : 'primary', open: 'af' });
+  return out;
+}
+
+function acts(c, v) {
+  if (c.role === 't') return forWorker(c);
+  if (c.role === 'c') return forCustomer(c, v);
+  if (['s', 'a', 'm'].includes(c.role)) return forStaff(c);
+  return [];
+}
+
+module.exports = { acts };

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:image_picker/image_picker.dart';
 import '../api.dart';
-import '../main.dart' show navy;
+import '../main.dart' show navy, session;
 import '../realtime.dart';
 import 'ext.dart';
 import 'af_screen.dart' show openAf;
@@ -15,6 +15,9 @@ import 'open_notice.dart';
 import 'tickets_admin.dart';
 import 'voice_widgets.dart';
 import 'widgets.dart' show RequestPhotos;
+import 'closing_report.dart' show askClosingReport;
+import 'location.dart';
+import 'services.dart' show showBillSheet;
 
 Future<void> openCase(BuildContext c, String requestId) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => CaseScreen(requestId: requestId)));
 
@@ -49,6 +52,7 @@ class _CaseState extends State<CaseScreen> {
   String? err;
   int tab = 0;
   bool _note = false, _sending = false;
+  final _openGroups = <int>{};
   final _text = TextEditingController();
   final _scroll = ScrollController();
   StreamSubscription<RtEvent>? _sub;
@@ -219,7 +223,7 @@ class _CaseState extends State<CaseScreen> {
         if (d['proposal'] != null) Container(key: const Key('case_proposal'), width: double.infinity, margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.all(8), color: taskFill, child: Text('اقتراح ${(d['proposal'] as Map)['by']}: ${(d['proposal'] as Map)['label']}${'${(d['proposal'] as Map)['note']}'.isEmpty ? '' : ' · ${(d['proposal'] as Map)['note']}'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
         if (d['sponsor'] != null) SwitchListTile(key: const Key('case_sponsor'), dense: true, contentPadding: EdgeInsets.zero, title: Text('اسمح للكفيل بالإضافة: ${(d['sponsor'] as Map)['name']}', style: const TextStyle(fontSize: 13)), value: (d['sponsor'] as Map)['canWrite'] == true, onChanged: (v) => _post('sponsor', {'allow': v})),
         Row(children: [
-          for (final (i, t) in const [(0, 'المحادثة'), (1, 'الزيارات'), (2, 'المال')])
+          for (final (i, t) in const [(0, 'المحادثة'), (1, 'التسلسل'), (2, 'الزيارات'), (3, 'المال')])
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
@@ -385,6 +389,182 @@ class _CaseState extends State<CaseScreen> {
     );
   }
 
+  // ===== بطاقات الإجراءات، والتسلسل الزمني، وإجراءات الدور بضغطة (قرار المالك 2026-12-10) =====
+  static const _cardEv = {'enroute', 'arrived', 'quoted', 'awaiting_payment', 'done'};
+  static const _evIcon = {'enroute': Icons.directions_car, 'arrived': Icons.place, 'inspecting': Icons.search, 'quoted': Icons.receipt_long, 'working': Icons.build, 'awaiting_payment': Icons.task_alt, 'done': Icons.payments, 'bill-rejected': Icons.block, 'dispute': Icons.warning_amber, 'resolved': Icons.verified, 'ticket': Icons.flag};
+  static const _evColor = {'enroute': Color(0xFF128C7E), 'arrived': Color(0xFF128C7E), 'quoted': Color(0xFFB7791F), 'awaiting_payment': Color(0xFF12805C), 'done': Color(0xFF1F3A7A), 'ticket': Color(0xFFC5392B), 'dispute': Color(0xFFC5392B)};
+  static const _evTitle = {'enroute': 'في الطريق', 'arrived': 'وصل الفني', 'quoted': 'فاتورة', 'awaiting_payment': 'أُنجز العمل', 'done': 'تم الدفع'};
+
+  String _hm(num? at) {
+    if (at == null) return '';
+    final d = DateTime.fromMillisecondsSinceEpoch(at.toInt());
+    return '${d.hour % 12 == 0 ? 12 : d.hour % 12}:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'ص' : 'م'}';
+  }
+
+  List<Map<String, dynamic>> _actsFor(Map<String, dynamic> d, String card) => maps(d['acts']).where((a) => a['card'] == card).toList();
+
+  Widget _actButton(Map<String, dynamic> a, {bool dense = false}) {
+    final kind = '${a['kind']}';
+    final style = kind == 'danger'
+        ? FilledButton.styleFrom(backgroundColor: const Color(0xFFFDE3E0), foregroundColor: guideRed, minimumSize: Size(0, dense ? 40 : 44))
+        : kind == 'secondary'
+            ? FilledButton.styleFrom(backgroundColor: const Color(0xFFEEF1F7), foregroundColor: navy, minimumSize: Size(0, dense ? 40 : 44))
+            : FilledButton.styleFrom(minimumSize: Size(0, dense ? 40 : 44));
+    return FilledButton(key: Key('act_${a['key']}'), style: style, onPressed: a['disabled'] == true || _sending ? null : () => _act(a), child: Text('${a['label']}', style: const TextStyle(fontWeight: FontWeight.w800)));
+  }
+
+  Future<void> _act(Map<String, dynamic> a) async {
+    final d = data; if (d == null) return;
+    if (a['confirm'] != null) {
+      final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(content: Text('${a['confirm']}'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')), FilledButton(key: const Key('act_confirm'), onPressed: () => Navigator.pop(c, true), child: const Text('نعم'))]));
+      if (ok != true || !mounted) return;
+    }
+    Map<String, dynamic>? body = a['body'] == null ? null : Map<String, dynamic>.from(a['body'] as Map);
+    String? endpoint = a['endpoint'] as String?;
+    switch ('${a['open'] ?? ''}') {
+      case 'af':
+        await openAf(context, widget.requestId); await load(); return;
+      case 'complain':
+        await _complain(d); return;
+      case 'closing':
+        final sent = await askClosingReport(context, '${a['rid']}');
+        if (!sent || !mounted) return;
+        final th = a['then'] as Map?;
+        if (th == null) { await load(); return; }
+        endpoint = '${th['endpoint']}'; body = Map<String, dynamic>.from(th['body'] as Map);
+      case 'bill':
+        final bill = await showBillSheet(context, craft: '${a['craft']}', prices: (session.worker?['prices'] ?? {}) as Map, preselected: (a['services'] ?? []) as List, mine: (session.worker?['myServices'] ?? []) as List, order: (session.worker?['serviceOrder'] ?? []) as List);
+        if (bill == null || !mounted) return;
+        body = {'bill': bill};
+      case 'loc':
+        final loc = await currentLocation().timeout(const Duration(seconds: 6), onTimeout: () => null).catchError((_) => null);
+        body = {...?body, if (loc != null) 'lat': loc.latitude, if (loc != null) 'lng': loc.longitude};
+    }
+    if (endpoint == null || !mounted) return;
+    setState(() => _sending = true);
+    final j = await call(context, () => Api.post(endpoint!, body ?? {}));
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (j != null) await load();
+  }
+
+  /// شريط إجراءات الدور: الخطوة التالية فقط بضغطة، فوق خانة الكتابة
+  Widget _actBar(Map<String, dynamic> d) {
+    final acts = maps(d['acts']).where((a) => a['card'] == null).toList();
+    if (acts.isEmpty) return const SizedBox.shrink();
+    return Container(
+      key: const Key('case_actbar'),
+      width: double.infinity,
+      color: const Color(0xFFEFEAE2),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 2),
+      child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [for (final a in acts) Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: _actButton(a))])),
+    );
+  }
+
+  /// بطاقة إجراء داخل المحادثة: ترويسة ملوّنة ووقت، والتفاصيل، وأزرار من عليه الدور فيها
+  Widget _card({required Color color, required IconData icon, required String title, num? at, required List<Widget> body, List<Map<String, dynamic>> acts = const [], String? done, Key? key}) => Center(
+        child: Container(
+          key: key,
+          width: MediaQuery.of(context).size.width * .86,
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)]),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(color: color, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), child: Row(children: [
+              Icon(icon, color: Colors.white, size: 18), const SizedBox(width: 6),
+              Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+              Text(_hm(at), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+            ])),
+            Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 6), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: body)),
+            if (acts.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), child: Row(children: [for (final a in acts) Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: _actButton(a, dense: true)))])),
+            if (done != null) Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 8), child: Text(done, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF12805C)))),
+          ]),
+        ),
+      );
+
+  Widget? _evCard(Map<String, dynamic> m, Map<String, dynamic> d) {
+    final ev = '${m['ev'] ?? ''}';
+    if (!_cardEv.contains(ev)) return null;
+    final acts = ev == 'quoted' ? _actsFor(d, 'quoted') : const <Map<String, dynamic>>[];
+    return _card(key: Key('card_${m['id']}'), color: _evColor[ev] ?? navy, icon: _evIcon[ev] ?? Icons.info_outline, title: ev == 'quoted' && m['amount'] != null ? 'فاتورة: ${m['amount']} ريال' : _evTitle[ev] ?? '', at: m['at'] as num?,
+        body: [Text('${m['text'] ?? ''}', style: const TextStyle(fontSize: 13.5))], acts: acts);
+  }
+
+  Widget _reportCard(Map<String, dynamic> m, Map<String, dynamic> d) {
+    final base = '$_path/file'; final good = m['result'] == 'done';
+    return _card(key: Key('card_${m['id']}'), color: good ? const Color(0xFF12805C) : guideRed, icon: Icons.handyman, title: '${m['name']}: ${m['resultName'] ?? 'تقرير الزيارة'}', at: m['at'] as num?, body: [
+      if (m['photo'] != null) ClipRRect(borderRadius: BorderRadius.circular(8), child: casePhoto(context, '$base/${m['photo']}')),
+      if ('${m['fault'] ?? ''}'.isNotEmpty) Text('العطل: ${m['fault']}', style: const TextStyle(fontSize: 13)),
+      if (m['voice'] != null) VoiceBubble(path: '$base/${m['voice']}', sec: (m['sec'] as num?)?.toInt()),
+      if ('${m['text'] ?? ''}'.isNotEmpty) Text('${m['text']}', style: const TextStyle(height: 1.4)),
+    ], acts: _actsFor(d, 'report'));
+  }
+
+  /// المحادثة: الرسائل والبطاقات، وأحداث النظام المتتالية مطويّة في سطر واحد يُفتح بلمسة
+  List<Widget> _chatChildren(List<Map<String, dynamic>> items, Map<String, dynamic> d) {
+    final out = <Widget>[]; var run = <Map<String, dynamic>>[]; var g = 0;
+    void flush() {
+      if (run.isEmpty) return;
+      final id = g++; final list = run; run = [];
+      if (list.length == 1 || _openGroups.contains(id)) {
+        for (final m in list) out.add(_item(m));
+        if (list.length > 1) out.add(Center(child: TextButton(onPressed: () => setState(() => _openGroups.remove(id)), child: const Text('إخفاء الأحداث ▲', style: TextStyle(fontSize: 12.5)))));
+      } else {
+        out.add(Center(child: InkWell(
+          key: Key('case_sysg_$id'),
+          onTap: () => setState(() => _openGroups.add(id)),
+          child: Container(margin: const EdgeInsets.symmetric(vertical: 5), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+              child: Text('▼ ${list.length} أحداث: ${list.map((x) => '${x['text']}'.split('،').first).take(3).join(' ← ')}${list.length > 3 ? ' …' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: navy, fontWeight: FontWeight.w700))),
+        )));
+      }
+    }
+    for (final m in items) {
+      final type = '${m['type']}';
+      final plain = type == 'sys' && m['flag'] != true && !_cardEv.contains('${m['ev'] ?? ''}');
+      if (plain) { run.add(m); continue; }
+      flush();
+      if (type == 'sys') { out.add(_evCard(m, d) ?? _item(m)); continue; }
+      if (type == 'report') { out.add(_reportCard(m, d)); continue; }
+      out.add(_item(m));
+    }
+    flush();
+    return out;
+  }
+
+  static const _stageOf = {'enroute': 'الوصول', 'arrived': 'الوصول', 'inspecting': 'الكشف والفاتورة', 'quoted': 'الكشف والفاتورة', 'working': 'العمل', 'bill-rejected': 'الكشف والفاتورة', 'awaiting_payment': 'العمل', 'done': 'الدفع', 'ticket': 'الشكوى', 'dispute': 'الشكوى', 'resolved': 'الشكوى'};
+
+  /// التسلسل الزمني: تصميم مستقل (خط عمودي مجمّع بالمرحلة) يُكتب تلقائياً من الأحداث
+  Widget _timeline(List<Map<String, dynamic>> items) {
+    final evs = items.where((m) => ['sys', 'report', 'money', 'offer'].contains('${m['type']}') || m['id'] == 'open').where((m) => m['type'] != 'offer' || m['chosen'] == true).toList();
+    String stage(Map<String, dynamic> m) => m['id'] == 'open' ? 'الطلب' : m['type'] == 'offer' ? 'الطلب' : m['type'] == 'report' ? 'العمل' : m['type'] == 'money' ? 'المال' : m['flag'] == true ? 'الشكوى' : _stageOf['${m['ev'] ?? ''}'] ?? 'الطلب';
+    final rows = <Widget>[]; String? last;
+    for (final m in evs) {
+      final st = stage(m);
+      if (st != last) { rows.add(Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text(st, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF5B6478))))); last = st; }
+      final ev = '${m['ev'] ?? ''}';
+      final color = m['flag'] == true ? guideRed : m['type'] == 'money' ? const Color(0xFFB7791F) : m['type'] == 'report' ? const Color(0xFF12805C) : _evColor[ev] ?? navy;
+      final icon = m['id'] == 'open' ? Icons.edit_note : m['type'] == 'report' ? Icons.handyman : m['type'] == 'money' ? Icons.payments : m['type'] == 'offer' ? Icons.handshake : _evIcon[ev] ?? Icons.circle;
+      final text = m['id'] == 'open' ? 'فُتح الطلب${'${m['text'] ?? ''}'.isNotEmpty ? ': ${m['text']}' : ''}' : m['type'] == 'report' ? 'تقرير الزيارة: ${m['resultName'] ?? ''}' : m['type'] == 'offer' ? 'قُبل عرض ${m['name']} · ${m['price']} ريال' : '${m['text'] ?? ''}';
+      rows.add(IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Column(children: [CircleAvatar(radius: 14, backgroundColor: color, child: Icon(icon, size: 15, color: Colors.white)), Expanded(child: Container(width: 2, color: const Color(0xFFDCE1EC)))]),
+        const SizedBox(width: 10),
+        Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 12, top: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(text, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+          if ('${m['name'] ?? ''}'.isNotEmpty && m['type'] != 'offer') Text('${m['name']}', style: const TextStyle(fontSize: 12, color: Color(0xFF5B6478))),
+        ]))),
+        Padding(padding: const EdgeInsets.only(top: 6), child: Text(_hm(m['at'] as num?), style: const TextStyle(fontSize: 11.5, color: Color(0xFF5B6478)))),
+      ])));
+    }
+    final d = data!; final t = d['turn'];
+    return Container(color: const Color(0xFFF7F8FB), child: ListView(key: const Key('case_timeline'), padding: const EdgeInsets.fromLTRB(14, 10, 14, 30), children: [
+      if (t is Map && '${t['text'] ?? ''}'.isNotEmpty)
+        Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: const BorderDirectional(start: BorderSide(color: Color(0xFFF5C518), width: 4))),
+            child: Text('الآن: ${'${t['who'] ?? ''}'.isEmpty ? '' : 'الدور على ${t['who']} · '}${t['text']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+      ...rows,
+      const Padding(padding: EdgeInsets.only(top: 6), child: Center(child: Text('يُكتب تلقائياً من الأحداث، لا يُكتب يدوياً', style: TextStyle(fontSize: 12, color: Color(0xFF5B6478))))),
+    ]));
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = data;
@@ -399,11 +579,13 @@ class _CaseState extends State<CaseScreen> {
           _turn(d),
           Expanded(
             child: switch (tab) {
-              1 => _visits(d),
-              2 => _moneyTab(d),
-              _ => ListView(key: const Key('case_chat'), controller: _scroll, padding: const EdgeInsets.all(12), children: [for (final m in items) _item(m)]),
+              1 => _timeline(items),
+              2 => _visits(d),
+              3 => _moneyTab(d),
+              _ => ListView(key: const Key('case_chat'), controller: _scroll, padding: const EdgeInsets.all(12), children: _chatChildren(items, d)),
             },
           ),
+          if (tab == 0) _actBar(d),
           if (tab == 0) _bottom(d),
         ]),
       ),

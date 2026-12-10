@@ -42,3 +42,20 @@ test('القائمة الموحّدة لكل دور: مثبّتة، غير مق�
   const m = (await call('m', '/api/me/inbox')).j; assert.equal(m.items[0].key, 'support-admin'); assert.match(m.items[0].title, /رسائل العملاء/);
   assert.ok(m.items.some((x) => x.requestId === 'r1'));
 });
+
+test('إجراءات الدور بضغطة في محادثة الطلب: الخطوة التالية فقط لمن عليه الدور', async () => {
+  const d = store.data();
+  d.requests.r3 = { id: 'r3', customerId: 'cust', craft: 'ac', lat: 21.5, lng: 39.2, desc: 'x', photos: [], services: [], status: 'working', createdAt: now - 1000, assignedWorkerId: 'w1', price: 0, events: [], offers: [], referrals: [] };
+  let w = (await call('t1', '/api/me/case/r3')).j.acts; assert.deepEqual(w.map((x) => x.key), ['closing'], 'بلا صورة بعد: التقرير أولاً');
+  assert.equal(w[0].then.body.status, 'awaiting_payment');
+  d.requests.r3.status = 'awaiting_payment'; d.requests.r3.bill = { total: 120 };
+  w = (await call('t1', '/api/me/case/r3')).j.acts; assert.equal(w[0].key, 'cash'); assert.equal(w[0].body.cashReceived, true); assert.match(w[0].confirm, /120/);
+  d.requests.r3.status = 'quoted'; d.requests.r3.bill = { total: 120, status: 'pending' };
+  const c = (await call('c', '/api/me/case/r3')).j;
+  assert.deepEqual(c.acts.map((x) => x.key), ['bill_ok', 'bill_no']); assert.equal(c.acts[0].endpoint, '/api/requests/r3/bill');
+  assert.equal((await call('t1', '/api/me/case/r3')).j.acts[0].disabled, true, 'الفني ينتظر');
+  const s = (await call('s', '/api/me/case/r2')).j.acts; assert.ok(s.some((x) => x.open === 'af'), 'المحل: ملف الشكوى');
+  assert.ok(s[0].kind === 'primary');
+  const m = (await call('m', '/api/me/case/r2')).j.acts; assert.ok(m.length >= 1);
+  const cust2 = (await call('c', '/api/me/case/r2')).j.acts; assert.ok(cust2.some((x) => x.key === 'af'), 'العميل يتابع شكواه');
+});

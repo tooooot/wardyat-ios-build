@@ -14,7 +14,7 @@ function markSeen(user, key) { if (!/^[\w:-]{1,60}$/.test(String(key || ''))) re
 
 /** آخر ما قيل في الطلب ومن قاله */
 function lastOf(c) {
-  const list = casefile.view(c).items || [];
+  const list = casefile.view(c, { noActs: true }).items || [];
   for (let i = list.length - 1; i >= 0; i--) { const x = list[i]; const text = x.text || (x.voice ? '🎤 تسجيل صوتي' : x.photo ? '📷 صورة' : x.type === 'report' ? '🛠 تقرير الزيارة' : ''); if (text) return { text: String(text).slice(0, 90), at: x.at || c.root.createdAt, from: x.from || null, name: x.name || '' }; }
   return { text: '', at: c.root.createdAt, from: null, name: '' };
 }

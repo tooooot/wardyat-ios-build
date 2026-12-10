@@ -90,7 +90,7 @@ function items(c) {
   c.chain.forEach((r, i) => {
     const w = workerOf(r); const p = partnerOf(w);
     if (w) push({ id: 'v' + r.id, type: 'sys', text: `الزيارة ${i + 1} · ${w.name}${p ? ' · ' + p.name : ''}`, at: r.assignedAt || r.createdAt });
-    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', text: c.role === 'c' ? e.text : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
+    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', ev: e.type, rid: r.id, ...(e.type === 'quoted' && r.bill ? { amount: r.bill.total } : {}), text: c.role === 'c' ? e.text : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
     for (const m of r.chat || []) push({ id: m.id, type: 'msg', from: m.from, workerId: m.from === 'worker' ? (m.workerId || r.assignedWorkerId) : undefined, by: m.by, text: m.text, at: m.at, photo: m.photo, voice: m.voice, sec: m.sec });
     if (r.report) push({ id: 'rp' + r.id, type: 'report', from: 'worker', workerId: r.report.workerId, at: r.report.at, fault: r.report.fault, text: r.report.text, voice: r.report.voice, sec: r.report.sec, photo: r.report.photo, result: r.report.result, resultName: RESULT[r.report.result] });
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
@@ -156,7 +156,7 @@ function turnOf(c) {
   }
 }
 
-function view(c) {
+function view(c, opts = {}) {
   const vs = visits(c); const t = c.ticket; const root = c.root;
   const cust = d().users[root.customerId] || {};
   const customerPhone = cust.phone || null;
@@ -165,7 +165,7 @@ function view(c) {
   if (['s', 'a', 'm'].includes(c.role) && customerPhone) calls.push({ label: 'اتصل بالعميل', phone: customerPhone });
   if (['a', 'm'].includes(c.role) && shopPhone) calls.push({ label: 'اتصل بالمحل', phone: shopPhone });
   const currentTech = c.role === 't' && c.current.assignedWorkerId === c.workerId;
-  return {
+  const out = {
     turn: turnOf(c),
     canOps: ['a', 'm'].includes(c.role) && ['searching', 'waiting', 'open'].includes((c.current || c.root).status),
     id: root.id, role: c.role, craft: engine.craftName(root.craft), title: `ملف #${root.id.slice(-4)} · ${engine.craftName(root.craft)}`,
@@ -181,6 +181,8 @@ function view(c) {
     hasFile: !!t, canComplain: c.role === 'c' && !!(c.current || c.root).assignedWorkerId && !(t && tickets.OPEN.includes(t.status)), complainId: (c.current || c.root).id,
     shopToken: c.role === 's' && c.shop ? c.shop.token : null,
   };
+  out.acts = opts.noActs ? [] : require('./caseacts').acts(c, out);   // إجراءات الدور بضغطة
+  return out;
 }
 
 // ---------- محادثات الطلبات: لكل من يتابع غيره (المحل، المؤسسة، المشرف، المالك) ----------

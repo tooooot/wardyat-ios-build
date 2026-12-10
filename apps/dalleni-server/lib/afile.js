@@ -71,7 +71,7 @@ function nowCard(c, t, row, v) {
 
 /** الملف: ترويسة + أدلة + بطاقة المطلوب + خط زمني */
 function fileView(c) {
-  const v = casefile.view(c); const t = c.ticket; const row = t ? tickets.row(t) : null; const tr = t && TURN[t.status];
+  const v = casefile.view(c, { noActs: true }); const t = c.ticket; const row = t ? tickets.row(t) : null; const tr = t && TURN[t.status];
   const l = t && tr ? left(t) : null;
   // قبل: صور العميل الأصلية للطلب؛ بعد: صورة الفني في تقرير الزيارة الأخيرة بختم وقتها وموقعها
   const root = c.root; const rq = [...(c.chain || [])].reverse().find((r) => r.report && r.report.photo) || null; const rp = rq ? rq.report : null;
