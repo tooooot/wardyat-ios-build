@@ -22,7 +22,7 @@ function seed() {
   d.workers = { w1: W('w1', 'uw1', 'صبا'), w2: W('w2', 'uw2', 'نورة') };
   const Q = (id, price) => ({ id, customerId: 'cust', craft: 'plumbing', status: 'done', price, assignedWorkerId: 'w1', doneAt: now, warrantyUntil: now + 7 * 864e5, createdAt: now - 3600e3, events: [], referrals: [], offers: [] });
   d.requests = { r1: Q('r1', 120), r2: Q('r2', 300), r3: Q('r3', 80) };
-  d.tickets = {};
+  d.tickets = {}; d.fund = { in: 0, out: 0, claims: [] };
 }
 
 test('استرجاع المال: الفني يرد بضغطة، والمحل يسترجع كاملاً بضغطة؛ وفوق السقف يقرّه المالك', async () => {
