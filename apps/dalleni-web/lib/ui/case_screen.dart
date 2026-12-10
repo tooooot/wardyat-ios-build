@@ -242,6 +242,14 @@ class _CaseState extends State<CaseScreen> {
   /// «الدور على من الآن»: جملة واحدة أعلى المحادثة، حمراء إن تأخر الأمر
   Widget _turn(Map<String, dynamic> d) {
     final t = d['turn'];
+    final wr = d['workerReport'];
+    if (wr is Map && wr['open'] == true) {   // بلاغ الفني المفتوح أعلى الطلب لأصحاب القرار والفني
+      return Container(key: const Key('case_wreport'), width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), color: const Color(0xFFFDE0DC),
+          child: Row(children: [
+            const Icon(Icons.report_problem_outlined, size: 22, color: guideRed), const SizedBox(width: 8),
+            Expanded(child: Text('بلاغ من الفني: ${wr['category']}${'${wr['text'] ?? ''}'.isNotEmpty ? ' · «${wr['text']}»' : ''}', style: const TextStyle(fontWeight: FontWeight.w800, color: guideRed))),
+          ]));
+    }
     final s = d['sat'];
     if (s is Map && s['level'] != 'grey') {   // الإدارة: رضا العميل أعلى الطلب بلونه وسببه (قرار المالك 2026-12-10)
       final c = _satColor[s['level']] ?? navy;
@@ -504,6 +512,22 @@ class _CaseState extends State<CaseScreen> {
     return FilledButton(key: Key('act_${a['key']}'), style: style, onPressed: a['disabled'] == true || _sending ? null : () => _act(a), child: Text('${a['label']}', style: const TextStyle(fontWeight: FontWeight.w800)));
   }
 
+  Future<Map<String, dynamic>?> _reportDialog(Map<String, dynamic> cats) async {
+    var cat = cats.keys.isEmpty ? 'other' : cats.keys.first; final c = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
+      title: const Text('بلّغ عن مشكلة في هذا الطلب'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final e in cats.entries) RadioListTile<String>(key: Key('wr_${e.key}'), dense: true, contentPadding: EdgeInsets.zero, value: e.key, groupValue: cat, onChanged: (v) => set(() => cat = v ?? cat), title: Text('${e.value}')),
+        TextField(key: const Key('wr_text'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'ماذا حدث؟ (اختياري)')),
+        const SizedBox(height: 6),
+        const Text('يصل المشرف ثم المالك، ويُكتب في الطلب باسمك. لا يراه العميل.', style: TextStyle(fontSize: 12.5, color: muted)),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')), FilledButton(key: const Key('wr_send'), onPressed: () => Navigator.pop(ctx, true), child: const Text('أرسل البلاغ'))],
+    )));
+    final text = c.text.trim();
+    return ok == true ? {'category': cat, 'text': text} : null;
+  }
+
   Future<void> _act(Map<String, dynamic> a) async {
     final d = data; if (d == null) return;
     if (a['confirm'] != null) {
@@ -515,6 +539,10 @@ class _CaseState extends State<CaseScreen> {
     switch ('${a['open'] ?? ''}') {
       case 'af':
         await openAf(context, widget.requestId); await load(); return;
+      case 'wreport':   // الفني يبلّغ من داخل الطلب: لم يدفع، غير آمن، غير موجود، إساءة، أخرى
+        final r = await _reportDialog(((d['reportCats'] ?? const {}) as Map).cast<String, dynamic>());
+        if (r == null || !mounted) return;
+        body = r;
       case 'complain':
         await _complain(d); return;
       case 'closing':

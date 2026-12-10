@@ -1715,7 +1715,8 @@ async function worker(req, res, url, body, user) {
     if (mm[2] === 'report' && m === 'POST') {
       if (r.assignedWorkerId !== w.id) return fail(res, 403, 'غير مسموح');
       const o = tickets.open({ requestId: r.id, reporter: 'worker', category: body.category, text: body.text }); if (!o.ok) return fail(res, 400, o.error);
-      engine.event(r, 'ticket', 'بلاغ من الفني'); store.save(); stagePush(o.ticket, user.id); return send(res, 200, { ok: true, ticketId: o.ticket.id });
+      const cat = tickets.CATS.worker[o.ticket.category] || 'أخرى'; const txt = String(body.text || '').trim().slice(0, 200);
+      engine.event(r, 'ticket', `بلاغ من الفني: ${cat}${txt ? ` · «${txt}»` : ''}`, { side: 't', name: w.name || 'الفني', role: 'الفني' }); store.save(); stagePush(o.ticket, user.id); pushRequest(r); return send(res, 200, { ok: true, ticketId: o.ticket.id });
     }
     if (mm[2] === 'bill') {
       // الفني يسجّل الفاتورة بعد المعاينة ويرسلها للعميل. السعر يحسبه الخادم من أسعار الفني؛ فارغة = كشف مجاني بلا عمل فيُنهى الطلب
@@ -2340,6 +2341,12 @@ async function admin(req, res, url, body) {
   if (mm && m === 'POST') {
     const r0 = tickets.adminResolve(mm[1], body, req.admin && req.admin.name); if (!r0.ok) return fail(res, 400, r0.error);
     const t = r0.ticket; const q = d.requests[t.requestId]; stagePush(t); audit('ticketResolve', { id: t.id, outcome: body.outcome, paid: r0.paid, by: req.admin && req.admin.name });
+    if (q && t.reporter === 'worker') {
+      const wk = d.workers[t.workerId]; const cat = tickets.CATS.worker[t.category] || 'بلاغ';
+      engine.event(q, 'ticket', t.status === 'upheld' ? `ثبت بلاغ الفني (${cat})${t.category === 'unpaid' ? ': أُوقفت طلبات العميل حتى يسدد، وسقطت عمولة الطلب عن الفني' : ''}` : `رُفض بلاغ الفني (${cat})${body.note ? `: ${String(body.note).slice(0, 120)}` : ''}`, adminBy(req));
+      store.save(); pushRequest(q);
+      if (wk && wk.userId) ping(wk.userId, { title: t.status === 'upheld' ? 'ثبت بلاغك' : 'رُدّ بلاغك', body: cat, data: { type: 'request', id: q.id }, tag: 'wt-' + t.id });
+    }
     if (q && t.reporter === 'customer') { engine.event(q, 'ticket', t.status === 'upheld' ? 'تم قبول بلاغك' : 'درسنا بلاغك'); store.save(); pushRequest(q); ping(q.customerId, { title: t.status === 'upheld' ? 'تم قبول بلاغك' : 'ردّ على بلاغك', body: t.status === 'upheld' ? (r0.paid ? `عُوّضت بمبلغ ${r0.paid} ريال` : 'نتابع معك') : 'درسنا بلاغك ولم يثبت', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id }); }
     store.save(); return send(res, 200, { ok: true, ticket: tickets.row(t), paid: r0.paid });
   }

@@ -17,6 +17,10 @@ function forWorker(c) {
   if (r.status === 'working') out.push(r.report && r.report.photo
     ? { key: 'finish', label: 'أنجزت العمل', icon: 'done', kind: 'primary', endpoint: st, body: { status: 'awaiting_payment' } }
     : { key: 'closing', label: 'أنجزت + صورة بعد', icon: 'camera', kind: 'primary', open: 'closing', rid: r.id, then: { endpoint: st, body: { status: 'awaiting_payment' } } });
+  // البلاغ من داخل الطلب: من القبول حتى 7 أيام بعد الإنهاء، ما لم يكن له بلاغ مفتوح على هذا الطلب
+  const wt = c.wticket; const fresh = r.status !== 'done' || now() - (r.doneAt || 0) <= 7 * DAY;
+  if (['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done'].includes(r.status) && fresh && !(wt && tickets.OPEN.includes(wt.status)))
+    out.push({ key: 'wreport', label: 'بلّغ عن مشكلة', icon: 'flag', kind: 'secondary', open: 'wreport', rid: r.id, endpoint: `/api/worker/requests/${r.id}/report` });
   if (r.status === 'awaiting_payment') { const amt = r.bill ? r.bill.total : r.price; out.push({ key: 'cash', label: `استلمت ${amt || ''} ريال كاش`.replace('  ', ' '), icon: 'cash', kind: 'primary', endpoint: st, body: { status: 'done', cashReceived: true }, confirm: `استلمت ${amt || ''} ريال كاشاً من العميل؟` }); }
   return out;
 }
@@ -42,6 +46,14 @@ function forCustomer(c, v) {
 
 const TURN_ROLE = { open_supervisor: 's', open_area: 'a', open_admin: 'm' };
 function forStaff(c) {
+  const wt = c.wticket;
+  if (c.role === 'm' && wt && tickets.OPEN.includes(wt.status)) {   // بلاغ الفني: المالك يحسمه من الطلب نفسه
+    const unpaid = wt.category === 'unpaid'; const path = `/api/admin/tickets/${wt.id}/resolve`;
+    return [
+      { key: 'wt_up', label: unpaid ? 'ثبت: العميل لم يدفع' : 'ثبت بلاغ الفني', icon: 'ok', kind: 'primary', endpoint: path, body: { outcome: 'upheld', amount: 0 }, confirm: unpaid ? 'تثبيت أن العميل لم يدفع؟ تتوقف طلباته حتى يسدد، وتسقط عمولة الطلب عن الفني' : 'تثبيت بلاغ الفني؟' },
+      { key: 'wt_no', label: 'ارفض البلاغ', icon: 'no', kind: 'danger', endpoint: path, body: { outcome: 'rejected' }, confirm: 'رفض بلاغ الفني؟ يُبلَّغ بالرد' },
+    ];
+  }
   const t = c.ticket; if (!t || !tickets.OPEN.includes(t.status)) return [];
   const mine = TURN_ROLE[t.status] === c.role || (c.role === 'm');
   if (!mine) return [{ key: 'af', label: 'ملف الشكوى', icon: 'flag', kind: 'secondary', open: 'af' }];

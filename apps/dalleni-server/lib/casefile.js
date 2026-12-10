@@ -28,6 +28,11 @@ function chainOf(root) {
 const workerOf = (r) => r && d().workers[r.assignedWorkerId];
 const partnerOf = (w) => w && w.partnerId && (d().partners || {})[w.partnerId];
 const latestVisit = (chain) => [...chain].reverse().find((r) => r.assignedWorkerId && r.status !== 'cancelled') || chain[0];
+/** آخر بلاغ من الفني على هذا الطلب (لم يدفع، غير آمن، غير موجود، إساءة) */
+function wticketOf(chain) {
+  const ids = new Set(chain.map((r) => r.id));
+  return Object.values(tickets.all()).filter((t) => ids.has(t.requestId) && t.reporter === 'worker').sort((a, b) => b.createdAt - a.createdAt)[0] || null;
+}
 function ticketOf(chain) {
   const ids = new Set(chain.map((r) => r.id));
   return Object.values(tickets.all()).filter((t) => ids.has(t.requestId) && t.reporter === 'customer').sort((a, b) => b.createdAt - a.createdAt)[0] || null;
@@ -55,7 +60,7 @@ function open(user, requestId, ctx = {}) {
   else if ((estOf(chain) || {}).userId === user.id) role = 'e';
   if (!role) return null;
   const sponsor = estOf(chain);
-  return { sponsor, user, role, workerId, root, chain, shop, current: latestVisit(chain), ticket: ticketOf(chain) };
+  return { sponsor, user, role, workerId, root, chain, shop, current: latestVisit(chain), ticket: ticketOf(chain), wticket: wticketOf(chain) };
 }
 
 const sees = (c, item) => {
@@ -124,6 +129,8 @@ function items(c) {
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
   });
   for (const n of root.notes || []) push({ id: n.id, type: 'note', from: n.from, by: n.by, text: n.text, at: n.at, photo: n.photo, voice: n.voice, sec: n.sec, see: STAFF });
+  // سجل بلاغ الفني: يراه الفني وأصحاب القرار لا العميل (قد يكون عن إساءة أو موقع غير آمن)
+  if (c.wticket) for (const [i, l] of (c.wticket.log || []).entries()) if (i > 0) push({ id: `wl${c.wticket.id}${i}`, type: 'sys', text: l.text, at: l.at + 1, see: 'tsame', flag: true, ...(l.by && l.by !== 'system' ? { actor: logActor(l.by, c) } : {}) });
   // قرارات البلاغ: كل قرار له صاحب بطاقةٌ باسمه (system = آلي بلا اسم)
   if (c.ticket) for (const [i, l] of (c.ticket.log || []).entries()) push({ id: `tl${c.ticket.id}${i}`, type: 'sys', text: l.text, at: l.at + 1, see: STAFF, flag: true, ...(l.by && l.by !== 'system' ? { actor: logActor(l.by, c) } : {}) });
   for (const m of moneyRows(c)) push({ id: 'mo' + m.id, type: 'money', text: m.text, at: m.at, see: m.see, onlyWorker: m.onlyWorker });
@@ -209,6 +216,8 @@ function view(c, opts = {}) {
     canSendTech: c.role === 's' && !!t && t.status === 'open_supervisor', canDecide: c.role === 'm' && !!t && ['open_area', 'open_admin'].includes(t.status),
     hasFile: !!t, canComplain: c.role === 'c' && !!(c.current || c.root).assignedWorkerId && !(t && tickets.OPEN.includes(t.status)), complainId: (c.current || c.root).id,
     shopToken: c.role === 's' && c.shop ? c.shop.token : null,
+    workerReport: c.wticket && ['t', 's', 'a', 'm'].includes(c.role) ? { id: c.wticket.id, status: c.wticket.status, category: tickets.CATS.worker[c.wticket.category] || c.wticket.category, text: c.wticket.text, open: tickets.OPEN.includes(c.wticket.status) } : null,
+    reportCats: c.role === 't' ? tickets.CATS.worker : null,
   };
   out.sat = ['s', 'a', 'm', 'e'].includes(c.role) ? require('./sat').of(c.root) : null;   // رضا العميل (لون الطلب عند الإدارة)
   out.acts = opts.noActs ? [] : require('./caseacts').acts(c, out);   // إجراءات الدور بضغطة

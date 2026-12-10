@@ -24,6 +24,7 @@ void main() {
     expect(find.byKey(const Key('dm_step_direct')), findsOneWidget);
     expect(find.byKey(const Key('dm_now_waiting')), findsOneWidget);
     expect(find.text('7'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('dm_role_m')));
     await t.tap(find.byKey(const Key('dm_role_m')));
     await settle(t, 2);
     expect(find.byKey(const Key('dm_step_direct')), findsNothing, reason: 'خطوة لا شأن للمالك بها');

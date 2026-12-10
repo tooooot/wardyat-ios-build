@@ -25,7 +25,7 @@ function of(r) {
   const chain = chainOf(r); const ids = new Set(chain.map((x) => x.id));
   const last = chain[chain.length - 1];
   const red = []; const amber = []; const green = [];
-  const tks = Object.values(d().tickets || {}).filter((t) => ids.has(t.requestId));
+  const tks = Object.values(d().tickets || {}).filter((t) => ids.has(t.requestId) && t.reporter === 'customer');   // بلاغ الفني ليس رأي العميل
   for (const t of tks) {
     if (OPEN.includes(t.status)) red.push('شكوى مفتوحة لم تُحسم');
     else if (t.status === 'rejected') red.push('شكوى رُفضت');
