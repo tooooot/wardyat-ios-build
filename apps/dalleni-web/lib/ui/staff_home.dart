@@ -45,6 +45,7 @@ import 'threads_screen.dart';
 import 'try_room.dart';
 import 'posts_admin.dart';
 import 'ops_more.dart';
+import 'decision_map.dart';
 import 'messages.dart' show MessagesView, ComplaintsScreen;
 
 /// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
@@ -546,6 +547,7 @@ class _MoreTab extends StatelessWidget {
     WidgetBuilder hubOf(String title, List<(String, Widget)> tabs) => (ctx) => HubScreen(title: title, tabs: tabs, bar: staffNavBar(ctx));
     return [
       _h('المتابعة'),
+      row('decisions', 'خريطة القرارات', 'كل خطوة واحتمالاتها والقرار الصائب لكل دور', Icons.account_tree_outlined, (_) => const DecisionMapScreen()),
       row('livemap', 'الخريطة الحية', 'الطلبات والفنيون الآن', Icons.map_outlined, (_) => const LiveMapScreen()),
       row('numbers', 'الأرقام والتغطية', 'الآن، المقاييس، الانتشار', Icons.speed_outlined, hubOf('الأرقام', [('الآن', const LiveAdminScreen()), ('المقاييس', const MetricsScreen()), ('الانتشار', const RolloutAdminScreen()), ('التغطية', const CoverageAdminScreen())])),
       row('control', 'الضمان والمشتبه بهم', 'رصيد الضمان ومؤشرات الشك', Icons.shield_outlined, (_) => const ControlAdminScreen()),
@@ -573,6 +575,7 @@ class _MoreTab extends StatelessWidget {
     return ListView(padding: const EdgeInsets.all(14), children: [
       if (owner && session.tryLabel == null) _item(context, 'بيئة التجربة', 'جرّب أي دور بضغطة بلا خروج ولا دخول', Icons.science_outlined, () => go(const TryRoomScreen())),
       if (role == 'owner' || role == 'ops') ..._flat(context, role) else ..._sections(context, role),
+      if (role == 'area') _item(context, 'خريطة القرارات', 'القرار الصائب لك في كل حالة صعبة', Icons.account_tree_outlined, () => go(const DecisionMapScreen())),
       _h('حسابي'),
       _item(context, 'حسابي', 'صورتك وبياناتك', Icons.person_outline, () => go(const AccountScreen())),
       _item(context, 'تسجيل الخروج', 'الخروج من هذا الحساب', Icons.logout, () => session.logout(), color: Colors.redAccent),

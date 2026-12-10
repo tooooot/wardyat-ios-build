@@ -169,7 +169,7 @@ const STAFF_ROLES = ['area', 'marketer', 'finance'];
 const CONTROL_RE = /^\/control\/(shop|worker|est)\/[^/]+$/;   // المشرف: يرى ويطلب الإيقاف فقط (التحقق في usercontrol.js)
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
-  area: [['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
+  area: [['GET', /^\/decision-map$/], ['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
@@ -1332,7 +1332,7 @@ const chaseFx = {
   owners: () => staffUsers().filter((u) => { const w = identityFor(String(u.email).toLowerCase()); return w && w.role === 'owner'; }),
   userByEmail,
   shopWeb: (pt, title, body) => { shopnotify.toShop(pt, title, body).catch(() => {}); },
-  event: (r, type, text) => { engine.event(r, type, text); pushRequest(r); },
+  event: (r, type, text, by) => { engine.event(r, type, text, by); pushRequest(r); },
   customer: (r, title, body) => ping(r.customerId, { title, body, data: { type: 'status', id: r.id }, tag: 'st-' + r.id }),
   setStatus: (r, to) => {
     if (to !== 'enroute' || r.status !== 'assigned') return r.status === 'enroute' ? null : 'حالة الطلب تغيّرت';
@@ -1353,10 +1353,10 @@ const chaseFx = {
     ping(r.customerId, { title: 'أرسلنا لك فنياً آخر', body: `${nw.name} في طريقه إليك`, data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
     return null;
   },
-  closeReq: (r, by) => {
+  closeReq: (r, by, who) => {
     if (['done', 'cancelled'].includes(r.status)) return;
     const w = db().workers[r.assignedWorkerId];
-    r.status = 'cancelled'; r.cancelReason = 'chase'; r.cancelledAt = now(); r.closedBy = { side: /مشرف/.test(by) ? 'a' : /محل/.test(by) ? 's' : 'm', name: by, role: by }; engine.event(r, 'cancelled', `أغلق ${by} الطلب لتعذّر وصول فني`, r.closedBy); audit('requestClose', { request: r.id, by }); store.save(); pushRequest(r);
+    r.status = 'cancelled'; r.cancelReason = 'chase'; r.cancelledAt = now(); r.closedBy = who || { side: /مشرف/.test(by) ? 'a' : /محل/.test(by) ? 's' : 'm', name: by, role: by }; engine.event(r, 'cancelled', `أغلق ${by} الطلب لتعذّر وصول فني`, r.closedBy); audit('requestClose', { request: r.id, by }); store.save(); pushRequest(r);
     if (w && w.userId) rt.emit(w.userId, 'requestClosed', { id: r.id });
     ping(r.customerId, { title: 'نعتذر منك', body: 'تعذّر وصول فني هذه المرة. يمكنك إعادة الطلب في أي وقت', data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
   },
@@ -1819,6 +1819,7 @@ async function admin(req, res, url, body) {
     return send(res, 200, { total: items.length, districts: Object.values(sum).sort((a, b) => b.count - a.count), items: (f ? items.filter((i) => (i.districtId || '-') === f) : items).slice(0, 300) });
   }
   if (p === '/reconcile' && m === 'GET') { if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط'); return send(res, 200, require('./lib/directory').reconcile()); }
+  if (p === '/decision-map' && m === 'GET') return send(res, 200, require('./lib/decisionmap').view());   // خريطة القرارات: دليل كل دور
   if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), sat: satx.of(r), closedBy: r.closedBy || null, internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
   if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => { const own = Object.values(d.partners || {}).find((x) => x.status === 'active' && ((w.userId && x.userId === w.userId) || (w.phone && x.phone === w.phone))); const base = workerSelf(w); return { ...base, ...(own ? { name: `🏪 صاحب محل «${own.name}» وفني · ${base.name}` } : {}), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null, noShop: !shoprule.shopOk(w) }; }) });
   if (p === '/shop-signup' && m === 'GET') return send(res, 200, { open: shopSignup.isOpen(), link: `${cfg.baseUrl}/shop`,

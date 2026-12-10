@@ -15,7 +15,7 @@ const OTHERS = [['تعويضك', 'تعويض العميل'], ['ستتواصل م
 const aboutCustomer = (s) => OTHERS.reduce((x, [a, b]) => x.replace(a, b), String(s || ''));
 const RESULT = { done: 'تم الإصلاح', half: 'نصف الحل', not: 'لم يُحل' };
 const FAULTS = ['تسريب', 'قطعة تالفة', 'تنظيف وصيانة', 'خلل كهربائي', 'غير ذلك'];
-const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket', 'cancelled', 'reassigned', 'expired', 'sat'];
+const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket', 'cancelled', 'reassigned', 'expired', 'sat', 'chase'];
 const filesDir = () => { const x = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'chat'); fs.mkdirSync(x, { recursive: true }); return x; };
 const money2 = (n) => Math.round(n * 100) / 100;
 
@@ -89,6 +89,15 @@ function actorOf(e, r) {
   if (/(ثبت|رُفض|تم قبول|الإدارة|اعتمد)/.test(t)) return tk('m');
   return null;
 }
+/** صاحب سطر في سجل البلاغ: العميل/الفني/مشرف الحي/المحل/المالك باسمه */
+function logActor(by, c) {
+  if (by === 'customer') return { side: 'c', name: (d().users[c.root.customerId] || {}).name || 'العميل', role: 'العميل' };
+  if (by === 'worker') { const w = workerOf(c.current || c.root); return { side: 't', name: w ? w.name : 'الفني', role: 'الفني' }; }
+  if (by === 'area') return { side: 'a', name: 'مشرف الحي', role: 'المشرف' };
+  if (by === 'supervisor') return { side: 's', name: c.shop ? c.shop.name : 'المحل', role: 'المحل' };
+  if (c.shop && by === c.shop.name) return { side: 's', name: by, role: 'المحل' };
+  return { side: 'm', name: String(by), role: 'الإدارة' };
+}
 function items(c) {
   const out = []; const push = (x) => out.push({ see: ALL, ...x });
   const root = c.root;
@@ -115,7 +124,8 @@ function items(c) {
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
   });
   for (const n of root.notes || []) push({ id: n.id, type: 'note', from: n.from, by: n.by, text: n.text, at: n.at, photo: n.photo, voice: n.voice, sec: n.sec, see: STAFF });
-  if (c.ticket) for (const [i, l] of (c.ticket.log || []).entries()) push({ id: `tl${c.ticket.id}${i}`, type: 'sys', text: l.text, at: l.at + 1, see: STAFF, flag: true });
+  // قرارات البلاغ: كل قرار له صاحب بطاقةٌ باسمه (system = آلي بلا اسم)
+  if (c.ticket) for (const [i, l] of (c.ticket.log || []).entries()) push({ id: `tl${c.ticket.id}${i}`, type: 'sys', text: l.text, at: l.at + 1, see: STAFF, flag: true, ...(l.by && l.by !== 'system' ? { actor: logActor(l.by, c) } : {}) });
   for (const m of moneyRows(c)) push({ id: 'mo' + m.id, type: 'money', text: m.text, at: m.at, see: m.see, onlyWorker: m.onlyWorker });
   return out.filter((x) => sees(c, x)).sort((a, b) => a.at - b.at).map((x) => {
     const { see, onlyWorker, ...rest } = x;

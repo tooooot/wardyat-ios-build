@@ -9,7 +9,7 @@ const d = () => store.data();
 
 const OPEN = ['open_supervisor', 'open_area', 'open_admin'];
 const FINAL = ['done', 'cancelled', 'expired'];
-const OUR_FAULT = ['too_slow', 'admin', 'chase', 'expired', 'nobody'];
+const OUR_FAULT = ['too_slow', 'admin', 'chase', 'timeout', 'expired', 'nobody'];   // timeout: انتهت مهلة طلب التوسع بلا محل
 const LABEL = { green: 'راضٍ', amber: 'متوسط', red: 'غير راضٍ', grey: 'لم يُعرف' };
 
 function chainOf(r) {

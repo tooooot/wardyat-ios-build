@@ -143,7 +143,7 @@ function goTo(r, c, lvl, fx, now, note) {
   // من كان في درجة أدنى من المحل/المشرف المستبدَل لم يعد مسؤولاً: تُبطل رموزه
   c.level = L; c.levelAt = now; c.pings = { at: now, n: 1 };
   send(r, c, L, fx);
-  fx.event(r, 'chase', note || `انتقلت الملاحقة إلى ${LVL_AR[L]}`);
+  fx.event(r, 'chase', note || `انتقلت الملاحقة إلى ${LVL_AR[L]}`, curBy || undefined);   // ضغطة صاحب الدرجة: بطاقة باسمه
   if (L !== 'worker' && !c.custTold) { c.custTold = now; fx.customer(r, 'نتابع مع الفني', 'تأخر الفني قليلاً، ونحن نتابعه الآن لنوصله إليك أو نرسل غيره'); }
   return L;
 }
@@ -190,7 +190,11 @@ function byToken(t) {
 }
 
 // تنفيذ زر. من في درجة أدنى من الحالية يبقى قادراً على الحل (الفني يتحرك، المحل يرسل فنياً) ما دام مسؤولاً
+let curBy = null;   // من ضغط زر الملاحقة الآن (يُكتب في حدث الطلب)
 async function act(t, a, arg, fx) {
+  try { return await act0(t, a, arg, fx); } finally { curBy = null; }
+}
+async function act0(t, a, arg, fx) {
   const f = byToken(String(t || '')); if (!f) return { error: 'انتهت هذه الملاحقة: المشكلة حُلّت أو انتقلت لغيرك', gone: true };
   const { r, c, who } = f; const now = Date.now(); const lvl = who.lvl;
   if (!to(r, c, lvl, fx).includes(who.uid)) return { error: 'لم يعد هذا الطلب بيدك', gone: true };
@@ -198,6 +202,7 @@ async function act(t, a, arg, fx) {
   if (!allowed.has(a)) return { error: 'هذا الزر ليس لك' };
   const w = W(r.assignedWorkerId); const wn = w.name || 'الفني';
   const step = (extra) => c.steps.push({ at: now, lvl, a, ...extra });
+  { const u = d().users[who.uid] || {}; curBy = { side: { worker: 't', shop: 's', supervisor: 'a', owner: 'm' }[lvl] || 'm', name: u.name || LVL_AR[lvl], role: LVL_AR[lvl] }; }
   switch (a) {
     case 'enroute': {
       const e = fx.setStatus(r, 'enroute'); if (e) return { error: e };
@@ -240,7 +245,7 @@ async function act(t, a, arg, fx) {
       return { ok: true, msg: `صار ${ns.name} المشرف المسؤول، ووصله الطلب الآن` };
     }
     case 'close':
-      step(); close(r, lvl, fx, now, `${LVL_AR[lvl]} أغلق الطلب`); fx.closeReq(r, LVL_AR[lvl]); return { ok: true, msg: 'أُغلق الطلب وأُبلغ العميل بالاعتذار' };
+      step(); close(r, lvl, fx, now, `${LVL_AR[lvl]} أغلق الطلب`); fx.closeReq(r, LVL_AR[lvl], curBy); return { ok: true, msg: 'أُغلق الطلب وأُبلغ العميل بالاعتذار' };
   }
   return { error: 'زر غير معروف' };
 }
