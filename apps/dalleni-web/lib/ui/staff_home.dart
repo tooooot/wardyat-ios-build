@@ -657,6 +657,36 @@ class _AlertsTabState extends State<_AlertsTab> with _Live {
     }
   }
 
+  final Set<String> _busy = {};
+  Future<void> _fix(Map<String, dynamic> a) async {
+    final f = (a['fix'] as Map).cast<String, dynamic>();
+    final key = '${a['key']}';
+    switch (f['op']) {
+      case 'call': await openExternal('tel:+${f['phone']}'); return;
+      case 'resolve': if (a['requestId'] != null) await _resolve(a['requestId']); return;
+      case 'open':
+        Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
+        final Widget? w = switch (f['screen']) {
+          'expansion' => const ExpansionAdminScreen(), 'support' => const SupportAdminScreen(), 'vehicles' => const VehiclesAdminScreen(), 'shops' => const ShopsAdminScreen(),
+          'dispatch' => page('واتساب', const _DispatchTab()), 'convos' => page('المحادثات', const _ConvosTab()),
+          'workers' => page('الفنيون', const _PeopleTab(segs: ['workers'], initial: 'workers')), _ => null };
+        if (w != null) { await Navigator.push(context, MaterialPageRoute(builder: (_) => w)); load(); }
+        return;
+      case 'post':
+        if (f['confirm'] != null && !await confirmSheet(context, '${f['confirm']}')) return;
+        setState(() => _busy.add(key));
+        try {
+          await Api.post('${f['path']}', (f['body'] as Map?)?.cast<String, dynamic>() ?? const {});
+          if (mounted && f['done'] != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${f['done']}')));
+        } on ApiError catch (e) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        } finally {
+          if (mounted) setState(() => _busy.remove(key));
+        }
+        load();
+    }
+  }
+
   Future<void> _resolve(String reqId) async {
     final c = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: const Text('حلّ النزاع'), content: TextField(controller: c, maxLines: 2, decoration: InputDecoration(hintText: tr('ملاحظة القرار'))), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 44)), onPressed: () => Navigator.pop(context, true), child: const Text('حُلّ'))]));
@@ -682,19 +712,20 @@ class _AlertsTabState extends State<_AlertsTab> with _Live {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(a['title'], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 if ((a['detail'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(a['detail'], style: const TextStyle(color: Color(0xFF454E66)))),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: [
+                if (a['fix'] is Map && (_fullAccess || !const ['expansion', 'vehicles', 'shops'].contains(a['fix']['screen']))) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(width: double.infinity, child: FilledButton.icon(key: Key('alert_fix_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 52), backgroundColor: a['sev'] == 'critical' ? cs.error : cs.primary), onPressed: _busy.contains(a['key']) ? null : () => _fix(a), icon: _busy.contains(a['key']) ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.bolt), label: Text('${a['fix']['label']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)))),
+                  if ('${a['fix']['why'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${a['fix']['why']}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)))),
+                ],
+                // البدائل مخفية: الحل المقترح هو الزر الوحيد الظاهر
+                Theme(data: Theme.of(context).copyWith(dividerColor: Colors.transparent), child: ExpansionTile(key: Key('alert_more_${a['key']}'), initiallyExpanded: a['fix'] is! Map, tilePadding: EdgeInsets.zero, childrenPadding: const EdgeInsets.only(bottom: 4), title: const Text('خيارات أخرى', style: TextStyle(fontSize: 13.5, color: Color(0xFF6B7280))), children: [
+                Align(alignment: AlignmentDirectional.centerStart, child: Wrap(spacing: 8, runSpacing: 8, children: [
                   _callBtn('اتصل بالعميل', a['customerPhone']),
                   _callBtn('اتصل بالعامل', a['workerPhone']),
                   if (_fullAccess && a['requestId'] != null) OutlinedButton(key: Key('alert_open_${a['key']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: a['requestId']))), child: const Text('افتح الطلب')),
-                  if (_fullAccess && (a['kind'] == 'recruit' || a['kind'] == 'stuck')) FilledButton(key: Key('alert_recruit_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), child: const Text('جنّد فنياً لحيّه', style: TextStyle(fontWeight: FontWeight.w900))),
-                  if (_fullAccess && a['kind'] == 'vehicle') FilledButton(key: Key('alert_vehicle_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VehiclesAdminScreen())), child: const Text('راجع السيارة')),
-                  if ('${a['key']}'.startsWith('link:')) FilledButton(key: Key('alert_clear_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () async { await guard(() async => await Api.post('/api/admin/linklog/${'${a['key']}'.substring(5)}/resolve', {})); load(); }, child: const Text('أزل التنبيه')),
-                  if (a['kind'] == 'support') FilledButton(key: Key('alert_support_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportAdminScreen())), child: const Text('افتح الرسائل')),
-                  if (a['kind'] == 'manual') FilledButton(key: Key('alert_manual_${a['key']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('واتساب')), body: const _DispatchTab()))), child: const Text('افتح واتساب')),
-                  if (a['kind'] == 'dispute' && a['requestId'] != null) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => _resolve(a['requestId']), child: const Text('حلّ')),
                   OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () async { await guard(() async => await Api.post('/api/admin/alerts/snooze', {'key': a['key'], 'minutes': 30})); load(); }, child: const Text('تأجيل 30د')),
-                ]),
+                ])),
+                ])),
               ]),
             ),
           ),

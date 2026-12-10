@@ -1371,21 +1371,28 @@ void moreByRoleTests() {
 }
 
 void restrictedButtonsTests() {
-  testWidgets('الأزرار المحجوبة: مشرف النزاعات يرى «حلّ» والاتصال فقط، بلا «افتح الطلب» و«جنّد»؛ ومدير التشغيل يراها', (t) async {
+  testWidgets('كل تنبيه بزر حل واحد بارز، والبدائل تحت «خيارات أخرى»', (t) async {
     final data = [
-      {'key': 'recruit:q1', 'sev': 'warn', 'title': 'طلب دهان بلا ترشيح', 'detail': 'جنّد', 'customerPhone': '966507000001', 'kind': 'recruit', 'requestId': 'q1'},
-      {'key': 'dispute:d1', 'sev': 'critical', 'title': 'نزاع جديد', 'detail': 'كسر القطعة', 'customerPhone': '966507000002', 'kind': 'dispute', 'requestId': 'q2'},
+      {'key': 'recruit:q1', 'sev': 'warn', 'title': 'طلب دهان بلا ترشيح', 'detail': 'جنّد', 'customerPhone': '966507000001', 'kind': 'recruit', 'requestId': 'q1', 'fix': {'label': 'جنّد فنياً لهذا الحي', 'op': 'open', 'screen': 'expansion'}},
+      {'key': 'dispute:d1', 'sev': 'critical', 'title': 'نزاع جديد', 'detail': 'كسر القطعة', 'customerPhone': '966507000002', 'kind': 'dispute', 'requestId': 'q2', 'fix': {'label': 'احسم النزاع', 'op': 'resolve'}},
+      {'key': 'late:q3', 'keys': ['late:q3', 'lost:q3'], 'sev': 'critical', 'title': 'تأخر سامي عن موعده', 'detail': 'الوعد 10', 'workerPhone': '966507000003', 'kind': 'late', 'requestId': 'q3', 'fix': {'label': 'حوّل الطلب لفني آخر', 'op': 'post', 'path': '/api/admin/requests/q3/reassign', 'confirm': 'سحب الطلب؟', 'done': 'حُوِّل'}},
     ];
-    for (final (role, full) in [('owner', true)]) {
-      await staffApp(t, role: role, alerts: data);
-      await openAlerts(t);
-      expect(text('طلب دهان بلا ترشيح'), findsOneWidget, reason: '$role: بيانات الاختبار وصلت');
-      expect(find.byKey(const Key('alert_open_recruit:q1')).evaluate().isNotEmpty, full, reason: role);
-      expect(find.byKey(const Key('alert_recruit_recruit:q1')).evaluate().isNotEmpty, full, reason: role);
-      expect(find.widgetWithText(FilledButton, 'حلّ'), findsOneWidget, reason: role);
-      expect(text('اتصل بالعميل'), findsWidgets, reason: role);
-      await closeApp(t);
-    }
+    await staffApp(t, role: 'owner', alerts: data);
+    await openAlerts(t);
+    expect(find.byKey(const Key('alert_fix_recruit:q1')), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'احسم النزاع'), findsOneWidget);
+    expect(find.byKey(const Key('alert_open_recruit:q1')), findsNothing, reason: 'البدائل مخفية');
+    await t.tap(find.descendant(of: find.byKey(const Key('alert_more_recruit:q1')), matching: find.text('خيارات أخرى')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('alert_open_recruit:q1')), findsOneWidget);
+    expect(text('اتصل بالعميل'), findsWidgets);
+    await t.ensureVisible(find.byKey(const Key('alert_fix_late:q3')));
+    await t.tap(find.byKey(const Key('alert_fix_late:q3')));
+    await t.pumpAndSettle();
+    (t.widget(find.byKey(const Key('confirm_yes'))) as FilledButton).onPressed!();
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/requests/q3/reassign'), hasLength(1));
+    await closeApp(t);
   });
 }
 

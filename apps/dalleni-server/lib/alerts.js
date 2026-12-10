@@ -82,7 +82,45 @@ function compute(opt = {}) {
   const stuckReq = new Set(out.filter((x) => x.kind === 'stuck' && x.requestId).map((x) => x.requestId));
   for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'recruit' && stuckReq.has(out[i].requestId)) out.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
-  return out.sort((a, b) => rank[a.sev] - rank[b.sev]);
+  // مشاكل الطلب الواحد (تأخر + انقطع + لم يتحرك) بطاقة واحدة بأشدها، وتُجمع تفاصيلها
+  const byReq = new Map();
+  for (let i = 0; i < out.length; i++) {
+    const a = out[i]; if (!a.requestId || !['late', 'lost', 'idle'].includes(a.kind)) continue;
+    const k = byReq.get(a.requestId);
+    if (!k) { byReq.set(a.requestId, a); continue; }
+    const keep = rank[a.sev] < rank[k.sev] ? a : k; const drop = keep === a ? k : a;
+    keep.detail = [keep.detail, drop.title + ': ' + drop.detail].filter(Boolean).join(' · '); keep.keys = [...(keep.keys || [keep.key]), drop.key];
+    byReq.set(a.requestId, keep); drop._gone = true;
+  }
+  const list = out.filter((a) => !a._gone);
+  for (const a of list) { const f = fixFor(a, d); if (f) a.fix = f; }
+  return list.sort((a, b) => rank[a.sev] - rank[b.sev]);
+}
+
+// الحل المقترح بضغطة واحدة لكل تنبيه: الخادم يختار الأنسب، والتطبيق يعرض زراً واحداً بارزاً
+// op: post (ينفّذ مباشرة) · call (اتصال) · open (يفتح الشاشة التي فيها الحل) · resolve (قرار النزاع)
+function fixFor(a, d) {
+  const r = a.requestId && d.requests[a.requestId];
+  switch (a.kind) {
+    case 'late': case 'lost': case 'idle':
+      if (r && ['assigned', 'enroute'].includes(r.status)) return { label: 'حوّل الطلب لفني آخر', op: 'post', path: `/api/admin/requests/${r.id}/reassign`, why: 'الفني لم يتحرك أو انقطع؛ يُسحب منه الطلب ويبحث النظام عن غيره ويُبلَّغ العميل', confirm: `سحب الطلب من ${a.workerName || 'الفني'} وتحويله لفني آخر؟`, done: 'حُوِّل الطلب وبدأ البحث عن فني آخر' };
+      return a.workerPhone ? { label: 'اتصل بالفني', op: 'call', phone: a.workerPhone, why: 'العمل بدأ؛ تأكد منه مباشرة' } : null;
+    case 'stuck':
+      return r && ['searching', 'waiting', 'open'].includes(r.status) ? { label: 'وسّع البحث لمحلات أكثر', op: 'post', path: `/api/admin/requests/${r.id}/expand`, body: { n: 10 }, why: 'يُرسل الطلب لعشرة محلات قريبة أخرى', done: 'أُرسل الطلب لمحلات أخرى' } : null;
+    case 'noaccept':
+      return a.customerPhone ? { label: 'اتصل بالعميل', op: 'call', phone: a.customerPhone, why: 'وصله ترشيح ولم يقبله؛ اسأله ما الذي يمنعه' } : null;
+    case 'recruit': case 'demand':
+      return { label: 'جنّد فنياً لهذا الحي', op: 'open', screen: 'expansion', why: 'يفتح المرشحين الأقرب؛ أرسل دعوة لأولهم' };
+    case 'dispute': return r ? { label: 'احسم النزاع', op: 'resolve', path: `/api/admin/requests/${r.id}/resolve`, why: a.detail } : null;
+    case 'support': return { label: 'ردّ عليه الآن', op: 'open', screen: 'support', why: 'رسالته تنتظر ردّك' };
+    case 'convo': return { label: 'افتح المحادثة', op: 'open', screen: 'convos', why: 'الوكيل طلب تدخلك' };
+    case 'manual': return { label: 'أرسل رسائل الواتساب', op: 'open', screen: 'dispatch', why: 'كل رسالة بضغطة' };
+    case 'pending': return { label: 'راجع الفنيين', op: 'open', screen: 'workers', why: 'وثّق أو ارفض' };
+    case 'vehicle': return { label: 'راجع السيارة', op: 'open', screen: 'vehicles', why: 'صورة السيارة بانتظارك' };
+    case 'shopreg': return { label: 'افتح المحل', op: 'open', screen: 'shops', why: a.detail };
+    case 'link': return { label: 'تم، أزل التنبيه', op: 'post', path: `/api/admin/linklog/${String(a.key).slice(5)}/resolve`, why: 'يزول وحده حين يرتبط صاحبه من رابطه', done: 'أُزيل التنبيه' };
+    default: return null;
+  }
 }
 
 module.exports = { compute, diskFreeMB };

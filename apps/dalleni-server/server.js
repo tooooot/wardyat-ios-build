@@ -2004,9 +2004,25 @@ async function admin(req, res, url, body) {
     notifyNomination(r, shop, w, f);
     return send(res, 200, { ok: true });
   }
-  mm = p.match(/^\/requests\/([^/]+)\/(expand|close)$/);
+  mm = p.match(/^\/linklog\/([^/]+)\/resolve$/);
+  if (mm && m === 'POST') { if (!network.resolve(mm[1])) return fail(res, 404, 'غير موجود'); audit('linkResolve', { id: mm[1], by: req.admin && req.admin.name }); return send(res, 200, { ok: true }); }
+  mm = p.match(/^\/requests\/([^/]+)\/(expand|close|reassign)$/);
   if (mm && m === 'POST') {
     const r = d.requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود');
+    if (mm[2] === 'reassign') {   // الفني المقبول اختفى أو تأخر: يُسحب منه الطلب ويعود للبحث عن غيره، ويُبلَّغ الطرفان
+      if (!['assigned', 'enroute'].includes(r.status) || !r.assignedWorkerId) return fail(res, 400, 'الطلب ليس عند فني لم يصل بعد');
+      const old = d.workers[r.assignedWorkerId];
+      r.dropped = [...(r.dropped || []), { workerId: r.assignedWorkerId, at: now(), by: req.admin && req.admin.name }];
+      r.assignedWorkerId = null; delete r.assignedShopId; delete r.arrivalCode; r.offers = (r.offers || []).filter((o) => !old || o.workerId !== old.id);
+      r.deadline = now() + 60 * 60000;
+      engine.event(r, 'reassigned', `سُحب الطلب من ${old ? old.name : 'الفني'} لتأخره، ونبحث عن فني آخر`);
+      await engine.dispatch(r);
+      if (old) r.notified = (r.notified || []).filter((id) => id !== old.id);
+      audit('requestReassign', { request: r.id, from: old && old.name, by: req.admin && req.admin.name }); store.save(); pushRequest(r);
+      if (old && old.userId) { rt.emit(old.userId, 'requestClosed', { id: r.id }); ping(old.userId, { title: 'سُحب منك الطلب', body: 'تأخرت عن موعد العميل فحُوِّل لفني آخر', data: { type: 'request', id: r.id }, tag: 'req-' + r.id }); }
+      ping(r.customerId, { title: 'نبحث لك عن فني آخر', body: 'تأخر الفني السابق، فأعدنا طلبك للبحث', data: { type: 'request', id: r.id }, tag: 'req-' + r.id });
+      return send(res, 200, { ok: true, status: r.status });
+    }
     if (mm[2] === 'close') {
       if (['done', 'cancelled'].includes(r.status)) return fail(res, 400, 'الطلب منتهٍ');
       r.status = 'cancelled'; r.cancelReason = 'admin'; r.cancelledAt = now(); engine.event(r, 'cancelled', 'أُغلق الطلب من الإدارة'); audit('requestClose', { request: r.id , by: req.admin && req.admin.name}); store.save(); pushRequest(r); return send(res, 200, { ok: true });
@@ -2568,7 +2584,7 @@ async function admin(req, res, url, body) {
     audit(mm[2], { partner: x.name }); store.save(); return send(res, 200, { ok: true });
   }
   if (p === '/alerts' && m === 'GET') return send(res, 200, { items: alerts.compute(), now: now() });
-  if (p === '/alerts/snooze' && m === 'POST') { d.alertSnooze = d.alertSnooze || {}; d.alertSnooze[String(body.key)] = now() + (Number(body.minutes) || 30) * 60000; audit('snooze', { key: body.key }); store.save(); return send(res, 200, { ok: true }); }
+  if (p === '/alerts/snooze' && m === 'POST') { d.alertSnooze = d.alertSnooze || {}; { const until = now() + (Number(body.minutes) || 30) * 60000; const al = alerts.compute({ ignoreSnooze: true }).find((x) => x.key === String(body.key) || (x.keys || []).includes(String(body.key))); for (const k of (al && al.keys) || [String(body.key)]) d.alertSnooze[k] = until; } audit('snooze', { key: body.key }); store.save(); return send(res, 200, { ok: true }); }
   if (p === '/health' && m === 'GET') {
     let backup = null; try { const dir = '/backups'; const f = fs.readdirSync(dir).filter((x) => x.startsWith('db-')).sort().pop(); backup = f ? fs.statSync(path.join(dir, f)).mtimeMs : null; } catch (_) {}
     let dbSize = 0; try { dbSize = fs.statSync(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')).size; } catch (_) {}
