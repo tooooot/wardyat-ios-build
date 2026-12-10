@@ -44,6 +44,15 @@ function supportItem(user, who) {
 /** القائمة كاملة: مثبّتة أولاً، ثم «عليك الدور»، ثم الأحدث */
 function list(user, ctx = {}) {
   const who = ctx.who || null; const out = [supportItem(user, who)];
+  // المالك: كل عميل راسلنا في سطر مستقل يفتح محادثته كاملة (بدل صفحة تجمع العملاء كلهم)
+  if (who && who.role === 'owner') {
+    out.length = 0;
+    for (const t of Object.values(d().support || {})) {
+      if (!t.messages || !t.messages.length) continue; const m = t.messages[t.messages.length - 1];
+      out.push({ key: `s:${t.userId}`, kind: 'support-user', userId: t.userId, title: t.name || 'عميل', tag: 'راسلنا', sub: `${m.from === 'user' ? '' : 'أنت: '}${String(m.text || '').slice(0, 80)}`, at: t.at || m.at, unread: t.unread || 0 });
+    }
+  }
+  const dmx = require('./dm');
   const roots = Object.values(d().requests).filter((r) => !r.warrantyOf && r.assignedWorkerId && !r.internal).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300);
   const sk = seen(user.id);
   for (const root of roots) {
@@ -57,12 +66,14 @@ function list(user, ctx = {}) {
     out.push({ key, kind: 'request', requestId: root.id, role: c.role, title: titleFor(c), sub: `${last.name && last.from !== mineFrom ? last.name + ': ' : last.from === mineFrom ? 'أنت: ' : ''}${last.text}`, at: last.at,
       unread, readOnly: !['c', 't'].includes(c.role),
       complaint: t ? { open, ticketId: t.id, turn: tr ? tr.who : null, mine: !!(tr && tr.role === c.role), text: open ? (tr && tr.role === c.role ? 'عليك الدور' : `الدور على ${tr ? tr.who : ''}`) : 'شكوى مغلقة' } : null,
-      status: root.status });
+      status: root.status,
+      dms: dmx.mine(c).map((x) => ({ key: `d:${root.id}:${x.party}`, kind: 'dm', requestId: root.id, party: x.party, title: x.name, tag: `خاص · ${x.role}`, sub: x.sub, at: x.at, unread: x.unread })) });
+    const it = out[out.length - 1]; for (const x of it.dms) it.at = Math.max(it.at, x.at);
   }
   const pinned = out.filter((x) => x.pinned); const rest = out.filter((x) => !x.pinned);
   rest.sort((a, b) => ((b.complaint && b.complaint.mine) ? 1 : 0) - ((a.complaint && a.complaint.mine) ? 1 : 0) || b.at - a.at);
   const items = [...pinned, ...rest.slice(0, 150)];
-  return { items, counts: { unread: items.reduce((a, x) => a + (x.unread ? 1 : 0), 0), turn: items.filter((x) => x.complaint && x.complaint.mine).length } };
+  return { items, counts: { unread: items.reduce((a, x) => a + (x.unread ? 1 : 0) + (x.dms || []).filter((y) => y.unread).length, 0), turn: items.filter((x) => x.complaint && x.complaint.mine).length } };
 }
 
 module.exports = { list, markSeen };

@@ -22,7 +22,7 @@ test('إجراء جديد يدفع إشعاراً واحداً برقم الأي
   d.workers.wid = { id: 'wid', name: 'فهد', phone: '966500000555', craft: 'ac', idStatus: 'pending', idAt: Date.now() };   // إجراء ليس تنبيهاً: هوية تنتظر المراجعة
   rtSweep(); await wait();
   const a = calls.filter((c) => c.aps.alert); assert.equal(a.length, 1);
-  assert.equal(a[0].aps.badge, 1); assert.match(a[0].aps.alert.title, /ينتظرك 1 إجراء/); assert.match(a[0].aps.alert.body, /هويات/);
+  assert.equal(a[0].aps.badge, 1); assert.match(a[0].aps.alert.title, /السكرتير: هوية فهد تنتظر مراجعتك/); assert.match(a[0].aps.alert.body, /وثّقها/);   // السكرتير يسمّي المهمة والمطلوب (2026-12-10)
   rtSweep(); await wait(); assert.equal(calls.filter((c) => c.aps.alert).length, 1);       // لا تكرار بلا تغيّر
   // تنبيه عاجل (رسالة عميل) يحمل رقم الأيقونة المحدَّث بدل إشعارين
   d.support = d.support || {}; d.support.uZ = { userId: 'uZ', name: 'منى', unread: 1, at: Date.now() - 3 * 3600e3, messages: [{ from: 'user', text: 'مرحبا', at: 1 }] };

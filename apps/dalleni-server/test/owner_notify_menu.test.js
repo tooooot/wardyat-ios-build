@@ -53,5 +53,5 @@ test('«اليوم»: الخدمة المقترحة بطاقة، والبند ا
   const _now = Date.now; Date.now = () => _now() + 11 * 60e3;
   try { rtSweep(); await wait(); } finally { Date.now = _now; }
   const last = calls.filter((c) => c.aps.alert);
-  assert.equal(last.length, n0 + 2); assert.match(last[last.length - 1].aps.alert.body, /هويات/);   // بعد المهلة يصل ولا يضيع
+  assert.equal(last.length, n0 + 2); assert.match(last[last.length - 1].aps.alert.title, /السكرتير: هوية سالم/);   // بعد المهلة يصل ولا يضيع
 });

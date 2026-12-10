@@ -74,6 +74,20 @@ const nameOf = (c, from, x) => {
 };
 const SIDE = { c: 'customer', t: 'worker', s: 'shop', a: 'area', m: 'admin', e: 'est' };
 
+// من فعل الإجراء: يُكتب في محادثة الطلب باسمه ودوره (قرار المالك 2026-12-10)
+const BY_WORKER = ['enroute', 'arrived', 'inspecting', 'quoted', 'awaiting_payment', 'done'];
+function actorOf(e, r) {
+  const w = d().workers[r.assignedWorkerId];
+  const tk = (k) => ({ c: { side: 'c', name: (d().users[r.customerId] || {}).name || 'العميل', role: 'العميل' }, t: { side: 't', name: w ? w.name : 'الفني', role: 'الفني' }, s: { side: 's', name: 'المحل', role: 'المحل' }, a: { side: 'a', name: 'مشرف الحي', role: 'مشرف الحي' }, m: { side: 'm', name: 'إدارة معلم', role: 'المالك' } })[k];
+  if (BY_WORKER.includes(e.type)) return tk('t');
+  if (e.type === 'working' || e.type === 'bill-rejected') return tk('c');
+  const t = String(e.text || '');
+  if (/العميل/.test(t) && /(قال|أعاد|فتح|صعّد|صعد)/.test(t)) return tk('c');
+  if (/المحل/.test(t)) return tk('s');
+  if (/مشرف/.test(t)) return tk('a');
+  if (/(ثبت|رُفض|تم قبول|الإدارة|اعتمد)/.test(t)) return tk('m');
+  return null;
+}
 function items(c) {
   const out = []; const push = (x) => out.push({ see: ALL, ...x });
   const root = c.root;
@@ -90,7 +104,7 @@ function items(c) {
   c.chain.forEach((r, i) => {
     const w = workerOf(r); const p = partnerOf(w);
     if (w) push({ id: 'v' + r.id, type: 'sys', text: `الزيارة ${i + 1} · ${w.name}${p ? ' · ' + p.name : ''}`, at: r.assignedAt || r.createdAt });
-    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', ev: e.type, rid: r.id, ...(e.type === 'quoted' && r.bill ? { amount: r.bill.total } : {}), text: c.role === 'c' ? e.text : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
+    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', ev: e.type, rid: r.id, actor: actorOf(e, r), ...(e.type === 'quoted' && r.bill ? { amount: r.bill.total } : {}), text: c.role === 'c' ? e.text : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
     for (const m of r.chat || []) push({ id: m.id, type: 'msg', from: m.from, workerId: m.from === 'worker' ? (m.workerId || r.assignedWorkerId) : undefined, by: m.by, text: m.text, at: m.at, photo: m.photo, voice: m.voice, sec: m.sec });
     if (r.report) push({ id: 'rp' + r.id, type: 'report', from: 'worker', workerId: r.report.workerId, at: r.report.at, fault: r.report.fault, text: r.report.text, voice: r.report.voice, sec: r.report.sec, photo: r.report.photo, result: r.report.result, resultName: RESULT[r.report.result] });
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
@@ -233,6 +247,11 @@ function file(c, name) {
   const ext = path.extname(f).slice(1);
   return { path: f, type: { png: 'image/png', jpg: 'image/jpeg', m4a: 'audio/mp4', webm: 'audio/webm', ogg: 'audio/ogg' }[ext] || 'application/octet-stream' };
 }
+function fileAny(name) {   // بعد التحقق من الصلاحية عند المستدعي
+  const f = path.join(filesDir(), path.basename(name)); if (!fs.existsSync(f)) return null;
+  const ext = path.extname(f).slice(1);
+  return { path: f, type: { png: 'image/png', jpg: 'image/jpeg', m4a: 'audio/mp4', webm: 'audio/webm', ogg: 'audio/ogg' }[ext] || 'application/octet-stream' };
+}
 function attachments(prefix, body) {
   const out = {};
   if (body.photo) { const p = savePhoto(prefix, body.photo); if (p.error) return p; out.photo = p.name; }
@@ -326,4 +345,4 @@ function due(t = now()) {
   return out;
 }
 
-module.exports = { threads, open, view, post, file, addMoney, confirmMoney, closing, solved, forRequest, due, rootOf, chainOf, ticketOf, areaUsers, FAULTS, RESULT };
+module.exports = { threads, open, view, post, file, fileAny, attachments, addMoney, confirmMoney, closing, solved, forRequest, due, rootOf, chainOf, ticketOf, areaUsers, FAULTS, RESULT };

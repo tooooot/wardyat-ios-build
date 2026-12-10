@@ -1094,15 +1094,28 @@ async function api(req, res, url) {
     const c0 = casefile.open(user, af[1], { who, inScope }); if (!c0) return fail(res, 404, 'غير موجود');
     return send(res, 200, require('./lib/afile').fileView(c0));
   }
-  const cs = p.match(/^\/api\/me\/case\/([^/]+)(?:\/(msg|money|file|propose|sponsor)(?:\/([\w.-]+))?)?$/);
+  const cs = p.match(/^\/api\/me\/case\/([^/]+)(?:\/(msg|money|file|propose|sponsor|dm)(?:\/([\w.~-]+))?)?$/);
   if (cs) {
     const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
     const load = () => casefile.open(user, cs[1], { who, inScope });
     const c = load(); if (!c) return fail(res, 404, 'غير موجود');
     if (m === 'GET' && !cs[2]) return send(res, 200, casefile.view(c));
     if (m === 'GET' && cs[2] === 'file' && cs[3]) {
-      const f = casefile.file(c, cs[3]); if (!f) return fail(res, 404, 'غير موجود');
+      const f = casefile.file(c, cs[3]) || (dmx.canFile(c, cs[3]) ? casefile.fileAny(cs[3]) : null); if (!f) return fail(res, 404, 'غير موجود');
       res.writeHead(200, { 'content-type': f.type, 'content-length': fs.statSync(f.path).size, 'cache-control': 'private, max-age=3600' }); return fs.createReadStream(f.path).pipe(res);
+    }
+    // المراسلة الخاصة داخل الطلب: قائمة المشاركين، وفتح محادثة، وإرسال
+    if (cs[2] === 'dm') {
+      if (m === 'GET' && !cs[3]) return send(res, 200, dmx.list(c));
+      if (m === 'GET') { const v = dmx.view(c, cs[3]); return v.error ? fail(res, v.code || 400, v.error) : send(res, 200, v); }
+      if (m === 'POST' && cs[3]) {
+        const o = dmx.send(c, cs[3], body, (b) => casefile.attachments(c.root.id, b)); if (!o.ok) return fail(res, 400, o.error);
+        const to = dmx.usersOf(c, o.to, () => ownerUsers().map((u) => u.id)).filter((id) => id && id !== user.id);
+        const fromName = c.role === 'm' ? 'إدارة معلم' : user.name || 'رسالة';
+        casePush(to, { title: `${fromName} · رسالة خاصة`, body: o.msg.text ? o.msg.text.slice(0, 100) : o.msg.voice ? 'تسجيل صوتي' : 'صورة' }, c.root.id);
+        for (const id of new Set(to)) rt.emit(id, 'chat', { id: c.root.id, dm: true });
+        return send(res, 200, dmx.view(c, cs[3]));
+      }
     }
     if (m === 'POST' && cs[2] === 'msg') {
       const o = casefile.post(c, body, c.role === 'a' ? (who && who.name) || user.name : null); if (!o.ok) return fail(res, 400, o.error);
@@ -1205,6 +1218,7 @@ function chatPost(r, from, body, res, who) {
   return send(res, 200, { ok: true, msg });
 }
 // ---------- ملف المشكلة ----------
+const dmx = require('./lib/dm');
 const ownerUsers = () => staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner');
 const casePush = (uids, msg, rid) => { for (const id of new Set(uids.filter(Boolean))) ping(id, { ...msg, data: { type: 'case', id: rid }, tag: 'case-' + rid }); };
 const ticketRow = (t) => { const q = db().requests[t.requestId]; return { ...tickets.row(t), visits: q ? casefile.chainOf(casefile.rootOf(q)).filter((x) => x.assignedWorkerId).length : 0, escalatedAt: t.escalatedAt || null }; };
@@ -2353,6 +2367,12 @@ async function admin(req, res, url, body) {
     return send(res, 200, { threads: l });
   }
   let sp = p.match(/^\/support\/([^/]+)$/);
+  if (sp && m === 'GET') {   // محادثة عميل واحد كاملة (مثل واتساب)، وفتحها يجعلها مقروءة
+    const t = (db().support || {})[sp[1]]; if (!t || !userInScope(req.admin, t.userId)) return fail(res, 404, 'غير موجود');
+    t.unread = 0; store.save();
+    const rq = Object.values(db().requests).filter((r) => r.customerId === t.userId && !r.test).sort((x, y) => y.createdAt - x.createdAt)[0];
+    return send(res, 200, { userId: t.userId, name: t.name, phone: (db().users[t.userId] || {}).phone || null, requestId: rq ? rq.id : null, to: t.partnerId ? 'مشرف المنطقة' : 'الإدارة', messages: t.messages.slice(-200) });
+  }
   if (sp && m === 'POST') {
     const t = (db().support || {})[sp[1]]; if (!t || !userInScope(req.admin, t.userId)) return fail(res, 404, 'غير موجود');
     const text = String(body.text || '').trim().slice(0, 500); if (!text) return fail(res, 400, 'الرسالة فارغة');

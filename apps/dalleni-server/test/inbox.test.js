@@ -39,7 +39,7 @@ test('القائمة الموحّدة لكل دور: مثبّتة، غير مق�
   assert.equal(s.counts.turn, 1);
   const cc = (await call('c', '/api/me/inbox')).j.items.find((x) => x.requestId === 'r2'); assert.equal(cc.complaint.text, 'الدور على المحل');
 
-  const m = (await call('m', '/api/me/inbox')).j; assert.equal(m.items[0].key, 'support-admin'); assert.match(m.items[0].title, /رسائل العملاء/);
+  const m = (await call('m', '/api/me/inbox')).j; const sc = m.items.find((x) => x.key === 's:cust'); assert.ok(sc, 'كل عميل راسلنا سطر مستقل'); assert.equal(sc.title, 'هند'); assert.equal(sc.tag, 'راسلنا'); assert.ok(!m.items.some((x) => x.key === 'support-admin'));
   assert.ok(m.items.some((x) => x.requestId === 'r1'));
 });
 
@@ -58,4 +58,34 @@ test('إجراءات الدور بضغطة في محادثة الطلب: الخ�
   assert.ok(s[0].kind === 'primary');
   const m = (await call('m', '/api/me/case/r2')).j.acts; assert.ok(m.length >= 1);
   const cust2 = (await call('c', '/api/me/case/r2')).j.acts; assert.ok(cust2.some((x) => x.key === 'af'), 'العميل يتابع شكواه');
+});
+
+test('المراسلة الخاصة داخل الطلب: بين طرفين، دليل للمقرر في الشكوى، المالك يظهر للعميل عند وصول شكواه، وتُقفل بعد 7 أيام', async () => {
+  const d = store.data();
+  d.requests.r1.status = 'done'; d.requests.r1.doneAt = Date.now() - 3600e3;
+  const ppl = (await call('c', '/api/me/case/r1/dm')).j.people.map((x) => x.party);
+  assert.ok(ppl.includes('t.w1') && ppl.includes('s')); assert.ok(!ppl.includes('m'), 'المالك لا يظهر للعميل بلا شكوى عنده');
+  assert.equal((await call('c', '/api/me/case/r1/dm/m', { text: 'مرحبا' })).s, 400);
+  const sent = await call('c', '/api/me/case/r1/dm/t.w1', { text: 'الباب الخلفي لو سمحت' }); assert.equal(sent.s, 200); assert.equal(sent.j.msgs[0].mine, true); assert.equal(sent.j.msgs[0].read, false);
+  const wi = (await call('t1', '/api/me/inbox')).j.items.find((x) => x.requestId === 'r1'); const dmr = wi.dms.find((x) => x.party === 'c');
+  assert.equal(dmr.unread, 1); assert.equal(dmr.tag, 'خاص · العميل');
+  const wv = (await call('t1', '/api/me/case/r1/dm/c')).j; assert.equal(wv.msgs[0].mine, false); assert.equal(wv.msgs[0].text, 'الباب الخلفي لو سمحت');
+  assert.equal((await call('c', '/api/me/case/r1/dm/t.w1')).j.msgs[0].read, true, 'علامتا القراءة بعد فتح الفني');
+  assert.equal((await call('s', '/api/me/case/r1/dm/c~t.w1')).s, 403, 'المحل لا يقرأ الخاصة بلا شكوى');
+  assert.deepEqual((await call('s', '/api/me/case/r1/dm')).j.evidence, []);
+  // r2 عليها شكوى عند المحل: يقرأ الخاصة دليلاً، قراءة فقط
+  assert.equal((await call('c', '/api/me/case/r2/dm/t.w1', { text: 'رجع التسريب' })).s, 200);
+  const ev = (await call('s', '/api/me/case/r2/dm')).j.evidence; assert.equal(ev.length, 1); assert.equal(ev[0].key, 'c~t.w1');
+  const evv = await call('s', '/api/me/case/r2/dm/c~t.w1'); assert.equal(evv.s, 200); assert.equal(evv.j.readOnly, true);
+  assert.equal((await call('s', '/api/me/case/r2/dm/c~t.w1', { text: 'x' })).s, 400);
+  // وصلت الشكوى للمالك: يظهر للعميل
+  d.tickets[Object.keys(d.tickets).find((k) => d.tickets[k].requestId === 'r2')].status = 'open_admin';
+  assert.ok((await call('c', '/api/me/case/r2/dm')).j.people.some((x) => x.party === 'm'));
+  // بعد 7 أيام من الإغلاق: قراءة فقط
+  d.requests.r1.doneAt = Date.now() - 8 * 86400e3;
+  assert.equal((await call('c', '/api/me/case/r1/dm')).j.readOnly, true);
+  assert.equal((await call('c', '/api/me/case/r1/dm/t.w1', { text: 'متأخر' })).s, 400);
+  // من فعل الإجراء يظهر في محادثة الطلب
+  d.requests.r1.events = [{ type: 'enroute', text: 'الفني في الطريق', at: Date.now() - 5000 }];
+  const it = (await call('c', '/api/me/case/r1')).j.items.find((x) => x.ev === 'enroute'); assert.equal(it.actor.side, 't'); assert.equal(it.actor.name, 'سالم');
 });
