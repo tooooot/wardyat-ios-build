@@ -89,9 +89,9 @@ function hireTasks(admin) {
   const recent = Object.values(d().requests || {}).filter((r) => !r.test && !r.internal && (OPEN(r) || Date.now() - (r.cancelledAt || r.doneAt || r.createdAt) < 7 * 864e5));
   const shopSlots = new Map(); const supSlots = new Map();
   for (const r of recent) {
-    const p = L.people(r); const dd = p.district; const place = dd ? `حي ${dd.name}` : 'منطقة بلا حي مسجّل';
+    const p = L.people(r); const dd = p.district; const place = dd ? `حي ${dd.name}` : 'طلبات خارج الأحياء المسجّلة';
     if (p.ptActing && p.pt) { const k = `${dd ? dd.id : 'x'}:${r.craft}`; if (!shopSlots.has(k)) shopSlots.set(k, { k, place, craft: r.craft, pt: p.pt, km: p.ptKm, supId: p.supId, n: 0 }); shopSlots.get(k).n++; }
-    if (p.supActing && p.supId) { const k = dd ? dd.id : `x${r.id}`; if (!supSlots.has(k)) supSlots.set(k, { k, place, dd, supId: p.supId, km: p.supKm, n: 0 }); supSlots.get(k).n++; }
+    if (p.supActing && p.supId) { const k = dd ? dd.id : `out:${p.supId}`; if (!supSlots.has(k)) supSlots.set(k, { k, place, dd, supId: p.supId, km: p.supKm, n: 0 }); supSlots.get(k).n++; }
   }
   const out = [];
   for (const s of shopSlots.values()) {
@@ -105,7 +105,7 @@ function hireTasks(admin) {
   if (owner) for (const s of supSlots.values()) {
     const nm = require('./ladder').supName(s.supId) || 'مشرف';
     out.push({ id: `hire_sup:${s.k}`, icon: 'how_to_reg', sev: 'warn',
-      what: `${s.place} بلا مشرف`,
+      what: s.dd ? `${s.place} بلا مشرف` : `${s.place} بلا مشرف (أضف أحياءها)`,
       why: `يغطيه ${nm} بالنيابة${s.km != null ? ` على ${s.km} كم` : ''} · ${s.n} ${s.n === 1 ? 'طلب' : 'طلبات'}`,
       todo: 'عيّن مشرفاً للحي؛ حين يُعيَّن يأخذ الجديد كله، ويكمل النائب ما بدأه',
       fix: { label: 'عيّن مشرفاً', op: 'open', go: 'areas' }, alts: [] });
