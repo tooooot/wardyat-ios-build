@@ -44,7 +44,7 @@ function supOfShop(sh) {
 function nearestShop(p, craft, skip = []) {
   if (!has(p)) return null;
   const live = (pt) => Object.values(d().workers || {}).some((w) => w.partnerId === pt.id && w.verified && !w.suspendedAt && !w.partnerRemoved && !w.test);
-  const c = Object.values(d().partners || {}).filter((pt) => !pt.test && pt.status === 'active' && !skip.includes(pt.id))
+  const c = Object.values(d().partners || {}).filter((pt) => !pt.test && pt.status === 'active' && pt.userId && !skip.includes(pt.id))   // محل له حساب فقط: محلات الخريطة لم تُوظَّف بعد (قرار المالك 2026-12-10)
     .map((pt) => ({ pt, s: shopOf(pt) })).filter((x) => x.s && has(x.s) && (x.s.crafts || [x.s.craft]).includes(craft))
     .map((x) => ({ pt: x.pt, k: km(p, x.s), live: live(x.pt) }))
     .sort((a, b) => (Number(b.live) - Number(a.live)) || (a.k - b.k));

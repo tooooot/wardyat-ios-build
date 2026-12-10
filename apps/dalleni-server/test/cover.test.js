@@ -11,7 +11,8 @@ test('طلب في منطقة بلا محل ولا مشرف: أقرب محل وأ
   d.districts = { d1: { id: 'd1', name: 'المنتزهات', lat: 21.45, lng: 39.28 }, d9: { id: 'd9', name: 'الروضة', lat: 21.58, lng: 39.14 } };
   d.staff = { maxhash0000abc: { role: 'area', name: 'max', districts: ['d9'] } };
   d.shops = { s1: { id: 's1', craft: 'plumbing', lat: 22.8, lng: 39.0, phone: '1' } };   // بعيد جداً (رابغ)، لا حد للمسافة
-  d.partners = { p1: { id: 'p1', name: 'محل رابغ', status: 'active', shopId: 's1' } };
+  d.partners = { p1: { id: 'p1', name: 'محل رابغ', status: 'active', shopId: 's1', userId: 'u1' }, p0: { id: 'p0', name: 'محل خريطة بلا حساب', status: 'active', shopId: 's0' } };
+  d.shops.s0 = { id: 's0', craft: 'plumbing', lat: 21.451, lng: 39.281 };   // أقرب لكنه من الخريطة: لا يُختار
   d.workers = {}; d.responsibles = {};
   d.requests = { r1: { id: 'r1', customerId: 'c', craft: 'plumbing', lat: 21.45, lng: 39.28, status: 'waiting', createdAt: now, events: [] } };
   const p = L.people(d.requests.r1);
