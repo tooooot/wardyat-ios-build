@@ -35,6 +35,7 @@ public class PushNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
     override public func load() {
         self.bridge?.notificationRouter.pushNotificationHandler = self.notificationDelegateHandler
         self.notificationDelegateHandler.plugin = self
+        PushNotificationsHandler.registerChaseCategories()   // معلم: أزرار إشعار الملاحقة
 
         NotificationCenter.default.addObserver(self,
                                                selector: #selector(self.didRegisterForRemoteNotificationsWithDeviceToken(notification:)),

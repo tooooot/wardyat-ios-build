@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- صلاحيتان مقيّدتان في Google Play (ملء الشاشة للمكالمات والمنبهات فقط، والمنبه الدقيق): لا يحتاجهما معلم -->
+    <!-- ملء الشاشة: لملاحقة الفني المتأخر عن عميل ينتظره (قرار المالك 2026-12-10، يُصرَّح به في Play). إن لم تُمنح يظهر الإشعار منبثقاً بأزراره. المنبه الدقيق لا نحتاجه -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 
         <queries>
@@ -67,6 +67,8 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <receiver android:name=".ChaseActionReceiver" android:exported="false" />
 
         <!-- خدمتنا تحلّ محل خدمة مكوّن الإشعارات (تمتد منها وتمرّر الرسائل العادية إليها) -->
         <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />
