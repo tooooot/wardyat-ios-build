@@ -50,6 +50,7 @@ class _DecisionMapScreenState extends State<DecisionMapScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
+        key: Key('dm_exp_${s['id']}_$_role'),   // يُفتح من جديد عند اختيار دور
         initiallyExpanded: _role != 'all',
         tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         leading: CircleAvatar(backgroundColor: navy, child: Text('${s['n']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))),
