@@ -8,9 +8,7 @@ import '../main.dart' show navy, session;
 import 'af_screen.dart' show openAf;
 import 'case_screen.dart' show openCase;
 import 'chat.dart';
-import 'dm_screen.dart';
 import 'support_admin.dart';
-import 'net/common.dart' show maps;
 
 /// عدد غير المقروء وما عليّ دوره: يقرؤه الشريط السفلي للشارة
 final ValueNotifier<int> inboxBadge = ValueNotifier<int>(0);
@@ -65,11 +63,7 @@ class _MessagesViewState extends State<MessagesView> {
   Future<void> _open(Map<String, dynamic> it) async {
     Api.post('/api/me/inbox/seen', {'key': it['key']}).catchError((_) => <String, dynamic>{});
     final nav = Navigator.of(context);
-    if (it['kind'] == 'support-user') {
-      await nav.push(MaterialPageRoute(builder: (_) => SupportThreadScreen(userId: '${it['userId']}', name: '${it['title']}')));
-    } else if (it['kind'] == 'dm') {
-      await openDm(context, '${it['requestId']}', '${it['party']}');
-    } else if (it['open'] == 'support-admin') {
+    if (it['open'] == 'support-admin') {
       await nav.push(MaterialPageRoute(builder: (_) => const SupportAdminScreen()));
     } else if (it['open'] == 'support') {
       await nav.push(MaterialPageRoute(builder: (_) => const ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true)));
@@ -90,7 +84,7 @@ class _MessagesViewState extends State<MessagesView> {
   List<Map<String, dynamic>> get _shown => (items ?? []).where((x) {
         final c = x['complaint'] as Map?;
         return switch (filter) {
-          'unread' => ((x['unread'] ?? 0) as num) > 0 || maps(x['dms']).any((y) => ((y['unread'] ?? 0) as num) > 0),
+          'unread' => ((x['unread'] ?? 0) as num) > 0,
           'turn' => c != null && c['mine'] == true,
           'complaint' => c != null,
           _ => true,
@@ -108,36 +102,6 @@ class _MessagesViewState extends State<MessagesView> {
   }
 
   static const _colors = [Color(0xFF128C7E), Color(0xFF6B46C1), Color(0xFFB7791F), Color(0xFF2B6CB0), Color(0xFFC05621)];
-
-  /// محادثة خاصة تحت طلبها: صورة الطرف بلون دوره وشارة «خاص · الدور»
-  Widget _dmRow(Map<String, dynamic> it) {
-    final unread = ((it['unread'] ?? 0) as num).toInt();
-    final title = '${it['title'] ?? ''}';
-    return InkWell(
-      key: Key('inbox_${it['key']}'),
-      onTap: () => _open(it),
-      child: Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(34, 8, 12, 8),
-        decoration: const BoxDecoration(color: Color(0xFFFBFCFE), border: Border(bottom: BorderSide(color: Color(0xFFF0F2F6)))),
-        child: Row(children: [
-          CircleAvatar(radius: 17, backgroundColor: sideColor('${it['party']}'), child: Text(title.isEmpty ? '؟' : title.characters.first, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13))),
-          const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: unread > 0 ? FontWeight.w900 : FontWeight.w800, fontSize: 14))),
-              const SizedBox(width: 6),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 6), decoration: BoxDecoration(color: const Color(0xFFEFE3FF), borderRadius: BorderRadius.circular(8)), child: Text('${it['tag']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF6B2FA3)))),
-            ]),
-            Text('${it['sub'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xFF5B6478))),
-          ])),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(_when(it['at'] as num?), style: TextStyle(fontSize: 11.5, color: unread > 0 ? const Color(0xFF25A35A) : const Color(0xFF5B6478))),
-            if (unread > 0) Container(margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1), decoration: BoxDecoration(color: const Color(0xFF25A35A), borderRadius: BorderRadius.circular(10)), child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
-          ]),
-        ]),
-      ),
-    );
-  }
 
   Widget _row(Map<String, dynamic> it) {
     final c = it['complaint'] as Map?;
@@ -161,10 +125,6 @@ class _MessagesViewState extends State<MessagesView> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: unread > 0 ? FontWeight.w900 : FontWeight.w800, fontSize: 15))),
-              if (it['tag'] != null) ...[
-                const SizedBox(width: 6),
-                Container(padding: const EdgeInsets.symmetric(horizontal: 6), decoration: BoxDecoration(color: const Color(0xFFE2E9FB), borderRadius: BorderRadius.circular(8)), child: Text('${it['tag']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: navy))),
-              ],
               if (c != null) ...[
                 const SizedBox(width: 6),
                 Container(
@@ -205,7 +165,7 @@ class _MessagesViewState extends State<MessagesView> {
         ),
         if (items == null && err == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
         if (err != null && items == null) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(err!))),
-        for (final it in _shown) ...[_row(it), for (final x in maps(it['dms'])) _dmRow(x)],
+        for (final it in _shown) _row(it),
         if (items != null && _shown.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا شيء هنا', style: TextStyle(color: Color(0xFF5B6478))))),
       ];
 
