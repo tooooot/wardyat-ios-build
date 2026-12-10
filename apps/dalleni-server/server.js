@@ -121,6 +121,7 @@ const activeCrafts = () => String(process.env.ACTIVE_CRAFTS || '').split(',').ma
 // CLIENT_ACTIVE_ONLY=1: الحرف غير المفتوحة لا تنشئ طلباً بل تُسجَّل في قائمة الاهتمام (بدل مسار التوسع لـ72 ساعة)
 const clientActiveOnly = () => process.env.CLIENT_ACTIVE_ONLY === '1' && activeCrafts().length > 0;
 const CANCEL_REASONS = ['customer', 'price', 'too_slow', 'found_other', 'mistake', 'other'];
+const CANCEL_AR = { customer: '', price: 'السعر', too_slow: 'تأخرتم', found_other: 'وجد غيركم', mistake: 'طلب بالخطأ', other: 'سبب آخر' };
 const PUBLIC = path.join(__dirname, 'public');
 
 const MIME = { '.mp4': 'video/mp4', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -1008,7 +1009,7 @@ async function api(req, res, url) {
       if (f && f.requestId === r.id) { f.rejected = true; engine.event(r, 'rejected', 'رُفض الترشيح؛ نواصل البحث'); r.status = 'searching'; r.deadline = Math.max(r.deadline, now() + 20 * 60000); store.save(); pushRequest(r); }
       return send(res, 200, requestView(r, true));
     }
-    if (m === 'POST' && mm[2] === 'cancel') { if (['working', 'awaiting_payment'].includes(r.status)) return fail(res, 400, 'بدأ العمل؛ افتح بلاغاً إن كان لديك مشكلة'); if (r.status !== 'done') { r.status = 'cancelled'; r.cancelReason = isInternalRequest(r) ? 'test' : (CANCEL_REASONS.includes(body.reason) ? body.reason : 'customer'); r.cancelledAt = now(); engine.event(r, 'cancelled', 'أُلغي الطلب'); store.save(); pushRequest(r); closeForWorkers(r); } return send(res, 200, requestView(r, true)); }
+    if (m === 'POST' && mm[2] === 'cancel') { if (['working', 'awaiting_payment'].includes(r.status)) return fail(res, 400, 'بدأ العمل؛ افتح بلاغاً إن كان لديك مشكلة'); if (r.status !== 'done') { r.status = 'cancelled'; r.cancelReason = isInternalRequest(r) ? 'test' : (CANCEL_REASONS.includes(body.reason) ? body.reason : 'customer'); r.cancelledAt = now(); const cu = db().users[r.customerId] || {}; const why = CANCEL_AR[r.cancelReason]; engine.event(r, 'cancelled', `ألغى العميل الطلب${why ? `: ${why}` : ''}`, { side: 'c', name: cu.name || 'العميل', role: 'العميل' }); store.save(); pushRequest(r); closeForWorkers(r); } return send(res, 200, requestView(r, true)); }
     if (m === 'POST' && mm[2] === 'review') {
       if (r.status !== 'done' || r.review) return fail(res, 400, 'لا يمكن التقييم');
       const wr = Math.min(5, Math.max(1, Number(body.workerRating) || 5));

@@ -75,3 +75,20 @@ test('«راضٍ» بعد الإغلاق: أخضر ولا مهمة «خسرنا�
   const tasks = (await call('m', '/api/admin/tasks')).j.items;
   assert.ok(!tasks.some((x) => x.id === 'lost:r4' || x.id === 'sad:r4'));
 });
+
+test('إلغاء العميل والإلغاء الآلي والإلغاءات القديمة: بطاقة باسم من ألغى', async () => {
+  const d = store.data();
+  d.users.cust = { id: 'cust', name: 'هند', phone: '966500000001' };
+  const job = (id, extra = {}) => ({ id, customerId: 'cust', craft: 'ac', lat: 21.5, lng: 39.2, desc: 'x', photos: [], services: [], status: 'waiting', createdAt: now - 3600e3, deadline: now + 1e6, round: 1, referrals: [], offers: [], notified: [], events: [], ...extra });
+  d.requests.k1 = job('k1');
+  assert.equal((await call('c', '/api/requests/k1/cancel', { reason: 'too_slow' })).s, 200);
+  let it = (await call('m', '/api/me/case/k1')).j.items.find((x) => x.ev === 'cancelled');
+  assert.equal(it.actor.name, 'هند'); assert.equal(it.actor.role, 'العميل'); assert.match(it.text, /تأخرتم/);
+  // طلب قديم أُلغي قبل كتابة الفاعل: يُستنتج من السبب
+  d.requests.k2 = job('k2', { status: 'cancelled', cancelReason: 'timeout', events: [{ type: 'expansion-expired', text: 'لم نصل', at: now }] });
+  it = (await call('m', '/api/me/case/k2')).j.items.find((x) => x.ev === 'expansion-expired');
+  assert.equal(it.actor.name, 'النظام');
+  d.requests.k3 = job('k3', { status: 'cancelled', cancelReason: 'found_other', events: [{ type: 'cancelled', text: 'أُلغي الطلب', at: now }] });
+  it = (await call('m', '/api/me/case/k3')).j.items.find((x) => x.ev === 'cancelled');
+  assert.equal(it.actor.name, 'هند');
+});

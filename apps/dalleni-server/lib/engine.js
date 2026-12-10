@@ -140,7 +140,7 @@ async function sweep() {
   const t = now(); const expired = [];
   for (const req of expansion.expired()) {
     // انتهت مهلة التوسع بلا مشرف: اعتذار صادق وتسجيل الاهتمام، بلا أثر على العميل
-    req.status = 'cancelled'; req.cancelReason = 'timeout'; req.cancelledAt = t; req.expansion = false; event(req, 'expansion-expired', 'لم نصل إلى فني مناسب في منطقتك هذه المرة، سجّلنا طلبك ونخبرك فور توفره');
+    req.status = 'cancelled'; req.cancelReason = 'timeout'; req.cancelledAt = t; req.expansion = false; event(req, 'expansion-expired', 'لم نصل إلى فني مناسب في منطقتك هذه المرة، سجّلنا طلبك ونخبرك فور توفره', { side: 'sys', name: 'النظام', role: 'إغلاق آلي بعد 72 ساعة' });
     db.waitlist = db.waitlist || {}; db.waitlist[`${req.customerId}:${req.craft}`] = { id: `${req.customerId}:${req.craft}`, userId: req.customerId, craft: req.craft, lat: req.lat, lng: req.lng, at: t, fromExpansion: true };
     expired.push(req);
   }
@@ -175,10 +175,12 @@ async function promote() {
     const refs = (req.referrals || []).map((id) => db.referrals[id]).filter(Boolean);
     if (refs.some((r) => r.status === 'nominated')) continue;
     const near = nearbyWorkers(req.craft, req, cfg.directRadiusKm, req.test);
-    if (!near.length) continue;
+    // فقط فني جديد لم يصله الطلب: من وصله ولم يقدّم عرضاً لا يُعاد إشعاره، فيبقى الطلب «ينتظر» ويصعد في سلّم المسؤولية
+    const told = new Set(req.notified || []);
+    if (!near.some((x) => !told.has(x.w.id))) continue;
     refs.forEach((r) => { if (r.status === 'sent') r.status = 'expired'; });
     req.path = 'direct'; req.status = 'open'; req.expansion = false; req.expansionUntil = null;
-    req.notified = near.map((x) => x.w.id);
+    req.notified = [...new Set([...told, ...near.map((x) => x.w.id)])];
     req.deadline = Math.max(req.deadline, now() + cfg.requestMinutes * MIN);
     event(req, 'direct', `وُجد ${near.length} فني قريب`);
     out.push(req);

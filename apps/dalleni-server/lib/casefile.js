@@ -15,7 +15,7 @@ const OTHERS = [['تعويضك', 'تعويض العميل'], ['ستتواصل م
 const aboutCustomer = (s) => OTHERS.reduce((x, [a, b]) => x.replace(a, b), String(s || ''));
 const RESULT = { done: 'تم الإصلاح', half: 'نصف الحل', not: 'لم يُحل' };
 const FAULTS = ['تسريب', 'قطعة تالفة', 'تنظيف وصيانة', 'خلل كهربائي', 'غير ذلك'];
-const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket', 'cancelled', 'reassigned', 'expired', 'sat', 'chase'];
+const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket', 'cancelled', 'reassigned', 'expired', 'expansion-expired', 'sat', 'chase'];
 const filesDir = () => { const x = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'chat'); fs.mkdirSync(x, { recursive: true }); return x; };
 const money2 = (n) => Math.round(n * 100) / 100;
 
@@ -83,6 +83,14 @@ const SIDE = { c: 'customer', t: 'worker', s: 'shop', a: 'area', m: 'admin', e: 
 const BY_WORKER = ['enroute', 'arrived', 'inspecting', 'quoted', 'awaiting_payment', 'done'];
 function actorOf(e, r) {
   if (e.by && e.by.name) return { side: e.by.side || 'm', name: e.by.name, role: e.by.role || '' };   // من نفّذ مكتوب في الحدث نفسه
+  if (e.type === 'cancelled' || e.type === 'expansion-expired') {   // إلغاءات قديمة بلا فاعل مكتوب: يُستنتج من سبب الإلغاء
+    const cu = (d().users[r.customerId] || {}).name || 'العميل';
+    if (e.type === 'expansion-expired' || r.cancelReason === 'timeout') return { side: 'sys', name: 'النظام', role: 'إغلاق آلي' };
+    if (r.closedBy && r.closedBy.name) return { side: r.closedBy.side || 'm', name: r.closedBy.name, role: r.closedBy.role || 'الإدارة' };
+    if (r.cancelReason === 'admin') return { side: 'm', name: 'الإدارة', role: 'الإدارة' };
+    if (r.cancelReason === 'test') return { side: 'c', name: cu, role: 'العميل (تجربة)' };
+    return { side: 'c', name: cu, role: 'العميل' };
+  }
   const w = d().workers[r.assignedWorkerId];
   const tk = (k) => ({ c: { side: 'c', name: (d().users[r.customerId] || {}).name || 'العميل', role: 'العميل' }, t: { side: 't', name: w ? w.name : 'الفني', role: 'الفني' }, s: { side: 's', name: 'المحل', role: 'المحل' }, a: { side: 'a', name: 'مشرف الحي', role: 'مشرف الحي' }, m: { side: 'm', name: 'إدارة معلم', role: 'المالك' } })[k];
   if (BY_WORKER.includes(e.type)) return tk('t');

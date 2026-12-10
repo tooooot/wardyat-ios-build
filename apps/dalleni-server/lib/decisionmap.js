@@ -152,7 +152,8 @@ function view() {
   for (const r of all) colors[sat.of(r).level]++;
   const openT = Object.values(d().tickets || {}).filter((t) => ['open_supervisor', 'open_area', 'open_admin'].includes(t.status)).length;
   const out = steps().map((s) => ({ ...s, now: s.id === 'expansion' ? all.filter((r) => r.expansion).length : s.id === 'complaint' ? openT : s.id === 'satisfaction' ? colors.red : count(s.statuses) }));
-  return { who: WHO, total: all.length, colors, steps: out };
+  const { CASES: cases, REVIEW: review } = require('./peoplecases');
+  return { who: WHO, total: all.length, colors, cases, review, gaps: cases.filter((c) => c.gap && !c.fixed).length, steps: out };
 }
 
 module.exports = { steps, view, WHO };
