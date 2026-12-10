@@ -48,7 +48,7 @@ void main() {
     await settle(t, 4);
     expect(find.text('الزيارات 4'), findsOneWidget);
     expect(find.byKey(const Key('case_with')), findsOneWidget);
-    expect(find.text('النتيجة: نصف الحل'), findsOneWidget);
+    expect(find.textContaining('نصف الحل'), findsWidgets);
     expect(find.text('ملاحظة داخلية · محل'), findsOneWidget);
     expect(find.byKey(const Key('case_send_tech')), findsOneWidget);
     await t.tap(find.byKey(const Key('case_note')));
@@ -58,8 +58,11 @@ void main() {
     expect(server.where('POST', '/api/me/case/r1/msg').single.$3, {'text': 'تأكدت', 'note': true});
     await t.tap(find.byKey(const Key('case_tab_1')));
     await settle(t, 2);
-    expect(find.text('سعيد'), findsOneWidget);
+    expect(find.byKey(const Key('case_timeline')), findsOneWidget);
     await t.tap(find.byKey(const Key('case_tab_2')));
+    await settle(t, 2);
+    expect(find.text('سعيد'), findsOneWidget);
+    await t.tap(find.byKey(const Key('case_tab_3')));
     await settle(t, 2);
     expect(find.byKey(const Key('case_money_paid_worker')), findsOneWidget);
     await closeApp(t);
@@ -71,7 +74,7 @@ void main() {
     server.json('POST', '/api/me/case/r1/money/y1', caseData(role: 'c'));
     await t.pumpWidget(const MaterialApp(home: CaseScreen(requestId: 'r1')));
     await settle(t, 4);
-    await t.tap(find.byKey(const Key('case_tab_2')));
+    await t.tap(find.byKey(const Key('case_tab_3')));
     await settle(t, 2);
     await t.tap(find.byKey(const Key('case_got_y1')));
     await settle(t, 4);
@@ -260,6 +263,36 @@ void main() {
     await t.tap(find.byKey(const Key('fw_cand_u9')));
     await settle(t, 4);
     expect(server.where('POST', '/api/admin/invites/v1/link-user').single.$3, {'userId': 'u9'});
+    await closeApp(t);
+  });
+
+  testWidgets('بطاقات الإجراءات: الفاتورة بزري العميل، وأحداث النظام مطويّة، وشريط الدور ينفّذ بضغطة', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/me/case/r1', {...caseData(role: 'c'), 'canNote': false, 'items': [
+      {'id': 'open', 'type': 'msg', 'from': 'customer', 'name': 'أنا', 'text': 'المكيف ما يبرد', 'at': 1, 'mine': true},
+      {'id': 'e1', 'type': 'sys', 'ev': 'inspecting', 'text': 'بدأ الكشف', 'at': 2},
+      {'id': 'e2', 'type': 'sys', 'ev': 'inspecting', 'text': 'يعاين الوحدة الخارجية', 'at': 3},
+      {'id': 'e3', 'type': 'sys', 'ev': 'quoted', 'amount': 120, 'text': 'أرسل الفني فاتورة', 'at': 4},
+    ], 'acts': [
+      {'key': 'bill_ok', 'label': 'أوافق على الفاتورة 120 ريال', 'kind': 'primary', 'endpoint': '/api/requests/r1/bill', 'body': {'approve': true}, 'card': 'quoted'},
+      {'key': 'bill_no', 'label': 'أرفض', 'kind': 'danger', 'endpoint': '/api/requests/r1/bill', 'body': {'approve': false}, 'card': 'quoted', 'confirm': 'ترفض؟'},
+      {'key': 'af', 'label': 'متابعة شكواي', 'kind': 'secondary', 'open': 'af'},
+    ]});
+    server.json('POST', '/api/requests/r1/bill', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: CaseScreen(requestId: 'r1')));
+    await settle(t, 4);
+    expect(find.text('فاتورة: 120 ريال'), findsOneWidget);
+    expect(find.byKey(const Key('case_sysg_0')), findsOneWidget, reason: 'حدثان متتاليان مطويّان');
+    expect(find.text('بدأ الكشف'), findsNothing);
+    await t.tap(find.byKey(const Key('case_sysg_0'))); await t.pump();
+    expect(find.text('بدأ الكشف'), findsOneWidget);
+    expect(find.byKey(const Key('case_actbar')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('case_actbar')), matching: find.byKey(const Key('act_bill_ok'))), findsNothing, reason: 'أزرار البطاقة داخلها لا في الشريط');
+    await t.tap(find.byKey(const Key('act_bill_ok'))); await settle(t, 4);
+    expect(server.where('POST', '/api/requests/r1/bill').single.$3, {'approve': true});
+    await t.tap(find.byKey(const Key('case_tab_1'))); await settle(t, 2);
+    expect(find.byKey(const Key('case_timeline')), findsOneWidget);
+    expect(find.text('الكشف والفاتورة'), findsOneWidget);
     await closeApp(t);
   });
 }

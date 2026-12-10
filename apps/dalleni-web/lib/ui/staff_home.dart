@@ -129,7 +129,6 @@ class _PeopleTabState extends State<_PeopleTab> {
       Expanded(
           child: switch (_s) {
         'people' => const PeopleAdminView(),
-        'inbox' => const MessagesView(),
         'customers' => const CustomersAdminView(),
         'supervisors' => const RolePeople(key: ValueKey('supervisor'), role: 'supervisor'),
         'shops' => RolePeople(key: const ValueKey('shop'), role: 'shop', owner: owner),
@@ -417,6 +416,7 @@ class _StaffHomeState extends State<StaffHome> {
         'dispatch' => const _DispatchTab(),
         'convos' => const _ConvosTab(),
         'requests' => const _RequestsTab(),
+        'inbox' => const MessagesView(),
         'persons' => _PeopleTab(key: ValueKey('persons$_segN'), segs: _segsFor(_role), initial: _seg),
         'customers' => const CustomersAdminView(),
         'work' => const _WorkTab(),
