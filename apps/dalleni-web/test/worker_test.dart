@@ -471,7 +471,8 @@ void financeTests() {
     await workerApp(t, w: {...worker(), 'commissionDue': 20}, today: {'jobs': 1, 'earned': 130});
     server.json('GET', '/api/me', me(role: 'worker', worker: {...worker(), 'commissionDue': 20}));
     final s0 = stmt();
-    (s0['items'] as List)[0] = {...(s0['items'] as List)[0] as Map, 'id': 'c2', 'canDispute': true};
+    final its = (s0['items'] as List).cast<Map<String, dynamic>>();
+    s0['items'] = <Map<String, dynamic>>[{...its[0], 'id': 'c2', 'canDispute': true}, its[1]];
     server.json('GET', '/api/worker/statement', {...s0, 'credit': 3, 'invoices': [{'period': '2026-11', 'label': 'نوفمبر 2026', 'no': 'F-AB12-202611', 'orders': 2, 'total': 20, 'paid': 10, 'due': 10, 'disputed': 0, 'status': 'due'}]});
     server.json('POST', '/api/worker/commissions/c2/dispute', {...s0, 'invoices': []});
     await t.tap(find.byKey(const Key('nav_earnings')));
