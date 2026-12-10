@@ -90,4 +90,26 @@ void main() {
     expect(find.byKey(const Key('secretary_banner')), findsNothing);
     await closeApp(t);
   });
+
+  testWidgets('«اطّلع قبل القرار»: الطلب كاملاً وملف الفني، ثم الرجوع لنفس البطاقة', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/actions', {'cards': []});
+    server.json('GET', '/api/admin/tasks', {'items': [{..._close, 'look': [
+      {'label': 'الطلب كاملاً', 'icon': 'receipt', 'go': 'case:q1'},
+      {'label': 'ملف الفني: سالم', 'icon': 'engineering', 'go': 'person:worker:w1:سالم'},
+    ]}]});
+    server.json('GET', '/api/admin/control/worker/w1', {'name': 'سالم', 'status': 'active', 'actions': [], 'holds': [], 'replacements': [], 'log': [], 'decisions': []});
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: (_) {}, secretary: true))));
+    await settle(t, 4);
+    expect(find.byKey(const Key('task_look_h')), findsOneWidget);
+    expect(find.text('ملف الفني: سالم'), findsOneWidget);
+    await t.tap(find.byKey(const Key('task_look_1')));
+    await t.pump(); await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('task_flow')), findsNothing, reason: 'ملف الفني فوق البطاقة');
+    Navigator.of(t.element(find.byType(Scaffold).last)).pop();
+    await settle(t, 2);
+    expect(find.byKey(const Key('task_flow')), findsOneWidget, reason: 'رجع لنفس البطاقة');
+    expect(find.text('المهمة 1 من 1'), findsOneWidget);
+    await closeApp(t);
+  });
 }

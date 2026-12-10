@@ -6,6 +6,8 @@ import '../api.dart';
 import '../native.dart';
 import 'ext.dart' show openExternal;
 import 'widgets.dart' show confirmSheet;
+import 'case_screen.dart' show openCase;
+import 'net/control_screen.dart' show ControlScreen;
 
 /// «مهمة مهمة» (طلب المالك 2026-12-10): مهمة واحدة على الشاشة، فيها ماذا حدث والمطلوب منك وزر الحل الأفضل،
 /// والبدائل مخفية تحت «خيارات أخرى». بعد الحل تظهر التالية حتى تنتهي. المهام وحلولها من /api/admin/tasks.
@@ -21,7 +23,7 @@ class TaskFlow extends StatefulWidget {
   State<TaskFlow> createState() => TaskFlowState();
 }
 
-class TaskFlowState extends State<TaskFlow> {
+class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
   List<Map<String, dynamic>>? _items;
   final _later = <String>[];          // «لاحقاً» تؤخرها لآخر القائمة في هذه الجلسة فقط؛ لا تختفي إلا بحلّها
   int _doneNow = 0;
@@ -38,11 +40,17 @@ class TaskFlowState extends State<TaskFlow> {
   void initState() {
     super.initState();
     _diag('init');
+    WidgetsBinding.instance.addObserver(this);
     load();
   }
 
+  /// رجع التطبيق من الخلفية: تُجلب المهام من جديد فلا يبقى الكرت فارغاً بسبب فشل قديم
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) { if (s == AppLifecycleState.resumed && mounted) { _retry = 0; load(); } }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _rt?.cancel();
     _reply.dispose();
     super.dispose();
@@ -147,6 +155,15 @@ class TaskFlowState extends State<TaskFlow> {
     ));
   }
 
+  /// «اطّلع»: يفتح الطلب أو ملف الشخص فوق البطاقة؛ عند الرجوع تبقى البطاقة نفسها لتتخذ القرار
+  Future<void> _look(String go) async {
+    if (go.startsWith('case:')) { await openCase(context, go.substring(5)); return; }
+    final p = go.split(':');
+    if (p.length >= 3 && p[0] == 'person') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ControlScreen(role: p[1], id: p[2], name: p.length > 3 ? p.sublist(3).join(':') : '')));
+    }
+  }
+
   void _skip(String id) => setState(() { _later..remove(id)..add(id); _alts = false; _reply.clear(); final it = _items!; it.add(it.removeAt(0)); });
 
   static Color _sev(String s) => switch (s) { 'critical' => const Color(0xFFE53935), 'warn' => const Color(0xFFF57C00), _ => const Color(0xFF5C6BC0) };
@@ -179,6 +196,7 @@ class TaskFlowState extends State<TaskFlow> {
       );
     }
     final alts = ((t['alts'] ?? []) as List).cast<Map>().map((e) => e.cast<String, dynamic>()).toList();
+    final look = ((t['look'] ?? []) as List).cast<Map>().map((e) => e.cast<String, dynamic>()).toList();
     final col = _sev('${t['sev']}');
     final total = items.length + _doneNow;
     return Card(
@@ -210,6 +228,20 @@ class TaskFlowState extends State<TaskFlow> {
               Expanded(child: Text('${t['todo']}', key: const Key('task_todo'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.4))),
             ]),
           ),
+          if (look.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('اطّلع قبل القرار', key: Key('task_look_h'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF555E75))),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final (i, l) in look.indexed) OutlinedButton.icon(
+                key: Key('task_look_$i'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                onPressed: () => _look('${l['go']}'),
+                icon: Icon(switch ('${l['icon']}') { 'receipt' => Icons.receipt_long, 'engineering' => Icons.engineering, 'storefront' => Icons.storefront, 'badge' => Icons.badge_outlined, _ => Icons.person_outline }, size: 18),
+                label: Text('${l['label']}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ],
           const SizedBox(height: 14),
           if (f['op'] == 'reply') ...[
             Wrap(spacing: 6, runSpacing: 6, children: [

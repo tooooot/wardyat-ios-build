@@ -512,6 +512,28 @@ const generic = (c) => ({ id: `card:${c.key}`, icon: c.icon, sev: c.sev, what: c
 
 // ctx.can(method, path): صلاحية الدور على المسار (بلا /api/admin)؛ لا يُعرض لأحد زر يرفضه الخادم
 // ctx.expansionInvite: رسالة دعوة غرفة التوسع (من server.js)
+// «اطّلع» (طلب المالك 2026-12-10): قبل القرار يفتح الطلب كاملاً وملف كل من فيه، ثم يعود للبطاقة
+function lookOf(t, owner) {
+  const all = [t.fix, ...(t.alts || [])].filter(Boolean);
+  const ids = [String(t.id || '').split(':').slice(1).join(':'), t.requestId, ...all.map((a) => { const m = /^(?:request|case):(.+)$/.exec(String(a.go || '')); return m && m[1]; })].filter(Boolean);
+  const reqs = d().requests || {};
+  const r = ids.map((x) => reqs[x]).find(Boolean);
+  if (!r) return [];
+  const out = [{ label: 'الطلب كاملاً', icon: 'receipt', go: `case:${r.id}` }];
+  const drop = (r.dropped || [])[(r.dropped || []).length - 1];
+  const wid = r.assignedWorkerId || (drop && drop.workerId);
+  const w = wid && (d().workers || {})[wid];
+  if (w) out.push({ label: `ملف الفني: ${w.name || 'الفني'}`, icon: 'engineering', go: `person:worker:${w.id}:${w.name || 'الفني'}` });
+  const u = (d().users || {})[r.customerId];
+  if (u && owner) out.push({ label: `ملف العميل: ${u.name || 'العميل'}`, icon: 'person', go: `person:customer:${u.id}:${u.name || 'العميل'}` });
+  const pt = w && w.partnerId && (d().partners || {})[w.partnerId];
+  if (pt) out.push({ label: `ملف المحل: ${pt.name || 'المحل'}`, icon: 'storefront', go: `person:shop:${pt.id || w.partnerId}:${pt.name || 'المحل'}` });
+  const sid = pt && require('./compsplit').supervisorOf({ partnerId: w.partnerId });
+  const sup = sid && Object.entries(d().staff || {}).find(([h]) => h.startsWith(sid));
+  if (sup && owner) out.push({ label: `ملف المشرف: ${sup[1].name || 'المشرف'}`, icon: 'badge', go: `person:supervisor:${sid}:${sup[1].name || 'المشرف'}` });
+  return out;
+}
+
 function list(admin, scope, ctx = {}) {
   const owner = admin.role === 'owner';
   if (!['owner', 'area'].includes(admin.role)) return { items: [], total: 0 };   // المالية والمسوّق أُلغيا (قرار المالك)
@@ -588,6 +610,7 @@ function list(admin, scope, ctx = {}) {
   };
   const out = [];
   for (const t of items) {
+    t.look = lookOf(t, owner);
     const alts = (t.alts || []).filter(ok);
     if (!ok(t.fix)) { if (!alts.length) continue; t.fix = alts.shift(); }
     t.alts = alts; out.push(t);
@@ -607,4 +630,4 @@ function mark(body, admin = { role: 'owner' }) {
   store.save(); return { ok: true };
 }
 
-module.exports = { list, mark, followed, forShop, forWorker };
+module.exports = { lookOf, list, mark, followed, forShop, forWorker };
