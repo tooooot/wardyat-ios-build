@@ -110,7 +110,7 @@ class TaskFlowState extends State<TaskFlow> {
   void _guide() {
     final t = _items!.first;
     final m = ScaffoldMessenger.of(context);
-    m.hideCurrentMaterialBanner();
+    m.removeCurrentMaterialBanner();
     m.showMaterialBanner(MaterialBanner(
       key: const Key('secretary_banner'),
       backgroundColor: const Color(0xFFFFF4CC),
@@ -121,7 +121,7 @@ class TaskFlowState extends State<TaskFlow> {
       ]),
       actions: [
         FilledButton(key: const Key('secretary_back'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () {
-          m.hideCurrentMaterialBanner();
+          m.removeCurrentMaterialBanner();
           Navigator.of(context).popUntil((r) => r.isFirst);
           load();
         }, child: const Text('انتهيت، التالية')),
@@ -160,10 +160,8 @@ class TaskFlowState extends State<TaskFlow> {
           Row(children: [
             const Icon(Icons.support_agent, size: 20, color: Color(0xFF1A2033)), const SizedBox(width: 6),
             const Text('السكرتير', key: Key('secretary_title'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-            const SizedBox(width: 8),
-            Text('المهمة ${_doneNow + 1} من $total', key: const Key('task_pos'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: col)),
             const Spacer(),
-            if (items.length > 1) Text('بقي ${items.length - 1} بعدها', style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A))),
+            Text('المهمة ${_doneNow + 1} من $total', key: const Key('task_pos'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: col)),
           ]),
           const SizedBox(height: 6),
           ClipRRect(borderRadius: BorderRadius.circular(99), child: LinearProgressIndicator(value: total == 0 ? 0 : _doneNow / total, minHeight: 6, color: const Color(0xFF43A047), backgroundColor: const Color(0xFFE6E1CF))),
