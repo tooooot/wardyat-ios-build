@@ -15,6 +15,7 @@ import 'open_notice.dart';
 import 'tickets_admin.dart';
 import 'voice_widgets.dart';
 import 'widgets.dart' show RequestPhotos;
+import 'dm_screen.dart' show openDm, sideColor;
 import 'closing_report.dart' show askClosingReport;
 import 'location.dart';
 import 'services.dart' show showBillSheet;
@@ -49,6 +50,7 @@ class CaseScreen extends StatefulWidget {
 
 class _CaseState extends State<CaseScreen> {
   Map<String, dynamic>? data;
+  Map<String, dynamic>? _dm;
   String? err;
   int tab = 0;
   bool _note = false, _sending = false;
@@ -111,6 +113,8 @@ class _CaseState extends State<CaseScreen> {
     try {
       final j = await Api.get(_path);
       if (mounted) _apply(j);
+      final dm = await Api.get('$_path/dm').catchError((_) => <String, dynamic>{});
+      if (mounted) setState(() => _dm = dm);
     } on ApiError catch (e) {
       if (mounted && !quiet) setState(() => err = e.message);
     }
@@ -275,6 +279,28 @@ class _CaseState extends State<CaseScreen> {
     final type = '${m['type']}';
     final text = '${m['text'] ?? ''}';
     if (type == 'offer') return _offer(m);
+    if (type == 'sys' && m['actor'] is Map) {
+      final a = m['actor'] as Map; final party = _partyOf('${a['side']}');
+      return Center(
+        child: InkWell(
+          key: Key('act_line_${m['id']}'),
+          onTap: party == null ? null : () => _dmTo(party),
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsetsDirectional.fromSTEB(4, 3, 10, 3),
+            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .9),
+            decoration: BoxDecoration(color: m['flag'] == true ? const Color(0xFFFDEDEA) : const Color(0xFFFFFDF4), borderRadius: BorderRadius.circular(16), border: Border.all(color: m['flag'] == true ? const Color(0xFFF3C1BA) : const Color(0xFFF1E3B3))),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(radius: 11, backgroundColor: sideColor('${a['side']}'), child: Text('${a['name']}'.characters.first, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800))),
+              const SizedBox(width: 6),
+              Flexible(child: Text.rich(TextSpan(children: [TextSpan(text: '${a['name']} (${a['role']}): ', style: const TextStyle(fontWeight: FontWeight.w800)), TextSpan(text: text)]), style: const TextStyle(fontSize: 12.5))),
+              const SizedBox(width: 6),
+              Text(_hm(m['at'] as num?), style: const TextStyle(fontSize: 10.5, color: muted)),
+            ]),
+          ),
+        ),
+      );
+    }
     if (type == 'sys' || type == 'money') {
       final color = type == 'money' ? taskFill : m['ok'] == true ? const Color(0xFFD4F0E0) : m['flag'] == true ? const Color(0xFFFDE0DC) : const Color(0xFFE3E7F2);
       return Center(
@@ -297,7 +323,10 @@ class _CaseState extends State<CaseScreen> {
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .82),
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), border: note ? Border.all(color: const Color(0xFFD1A400)) : null, boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(note ? 'ملاحظة داخلية · ${m['name']}' : '${m['name']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: navy)),
+          GestureDetector(
+            onTap: mine || note ? null : () => _dmTo(_partyOf(_fromSide['${m['from']}'] ?? '', workerId: m['workerId'] as String?)),
+            child: Text(note ? 'ملاحظة داخلية · ${m['name']}' : '${m['name']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: navy)),
+          ),
           if (report) ...[
             const Text('تقرير زيارة', style: TextStyle(fontWeight: FontWeight.w900)),
             if ('${m['fault'] ?? ''}'.isNotEmpty) Text('العطل: ${m['fault']}'),
@@ -386,6 +415,52 @@ class _CaseState extends State<CaseScreen> {
             ]),
         ]),
       ),
+    );
+  }
+
+  // ===== المراسلة الخاصة: صور المشاركين، وضغطة تفتح محادثة خاصة (قرار المالك 2026-12-10) =====
+  static const _fromSide = {'customer': 'c', 'worker': 't', 'shop': 's', 'admin': 'm', 'area': 'a', 'est': 'e'};
+
+  String? _partyOf(String side, {String? workerId}) {
+    final ps = maps(_dm?['people']).map((x) => '${x['party']}').toList();
+    if (side == 't') return workerId != null && ps.contains('t.$workerId') ? 't.$workerId' : ps.where((p) => p.startsWith('t.')).firstOrNull;
+    return ps.contains(side) ? side : null;
+  }
+
+  void _dmTo(String? party) {
+    if (party == null) return;
+    openDm(context, widget.requestId, party).then((_) => load(quiet: true));
+  }
+
+  Widget _people() {
+    final ps = maps(_dm?['people']); final ev = maps(_dm?['evidence']);
+    if (ps.isEmpty && ev.isEmpty) return const SizedBox.shrink();
+    return Container(
+      key: const Key('case_people'),
+      color: Colors.white,
+      height: 74,
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), children: [
+        for (final p in ps)
+          InkWell(
+            key: Key('dm_${p['party']}'),
+            onTap: () => _dmTo('${p['party']}'),
+            child: SizedBox(width: 66, child: Column(children: [
+              Badge(isLabelVisible: ((p['unread'] ?? 0) as num) > 0, label: Text('${p['unread']}'), backgroundColor: const Color(0xFF25A35A),
+                  child: CircleAvatar(radius: 17, backgroundColor: sideColor('${p['party']}'), child: Text('${p['name']}'.characters.first, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)))),
+              Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              Text('${p['role']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: muted)),
+            ])),
+          ),
+        if (ev.isNotEmpty)
+          InkWell(
+            key: const Key('dm_evidence'),
+            onTap: () => showModalBottomSheet(context: context, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Padding(padding: EdgeInsets.all(12), child: Text('محادثات خاصة في هذا الطلب (دليل للشكوى، قراءة فقط)', style: TextStyle(fontWeight: FontWeight.w800))),
+                  for (final e in ev) ListTile(key: Key('dm_ev_${e['key']}'), leading: const Icon(Icons.lock_outline), title: Text('${e['names']}'), subtitle: Text('${e['count']} رسالة'), onTap: () { Navigator.pop(c); _dmTo('${e['key']}'); }),
+                ]))),
+            child: const SizedBox(width: 74, child: Column(children: [CircleAvatar(radius: 17, backgroundColor: Color(0xFFFDE3E0), child: Icon(Icons.lock_outline, color: guideRed, size: 18)), Text('الخاصة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)), Text('دليل', style: TextStyle(fontSize: 10, color: muted))])),
+          ),
+      ]),
     );
   }
 
@@ -487,7 +562,7 @@ class _CaseState extends State<CaseScreen> {
     if (!_cardEv.contains(ev)) return null;
     final acts = ev == 'quoted' ? _actsFor(d, 'quoted') : const <Map<String, dynamic>>[];
     return _card(key: Key('card_${m['id']}'), color: _evColor[ev] ?? navy, icon: _evIcon[ev] ?? Icons.info_outline, title: ev == 'quoted' && m['amount'] != null ? 'فاتورة: ${m['amount']} ريال' : _evTitle[ev] ?? '', at: m['at'] as num?,
-        body: [Text('${m['text'] ?? ''}', style: const TextStyle(fontSize: 13.5))], acts: acts);
+        body: [Text('${m['text'] ?? ''}', style: const TextStyle(fontSize: 13.5)), if (m['actor'] is Map) Text('${(m['actor'] as Map)['name']} (${(m['actor'] as Map)['role']})', style: const TextStyle(fontSize: 12, color: muted))], acts: acts);
   }
 
   Widget _reportCard(Map<String, dynamic> m, Map<String, dynamic> d) {
@@ -577,6 +652,7 @@ class _CaseState extends State<CaseScreen> {
         child: Column(children: [
           _header(d),
           _turn(d),
+          if (tab == 0) _people(),
           Expanded(
             child: switch (tab) {
               1 => _timeline(items),
