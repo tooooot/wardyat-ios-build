@@ -66,6 +66,7 @@ public class PushNotificationsHandler: NSObject, NotificationHandlerProtocol {
         func open(_ id: String, _ title: String) -> UNNotificationAction { UNNotificationAction(identifier: id, title: title, options: [.foreground]) }
         let cats: Set<UNNotificationCategory> = [
             UNNotificationCategory(identifier: "CHASE_WORKER", actions: [a("chase_enroute", "في الطريق"), a("chase_late15", "سأتأخر 15 دقيقة"), a("chase_cant", "لا أستطيع", true)], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: "CHASE_OPEN", actions: [a("chase_take", "اقبل وتوجّه الآن"), a("chase_skip", "لا أستطيع", true)], intentIdentifiers: [], options: []),   // البدلاء: أقرب الفنيين بلا إذن المحل (2026-12-10)
             UNNotificationCategory(identifier: "CHASE_SHOP", actions: [a("chase_pick", "أرسل الفني المقترح"), open("chase_open", "اختر فنياً آخر"), a("chase_none", "ليس عندي فني", true)], intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: "CHASE_SUPERVISOR", actions: [a("chase_shop", "أرسله للمحل المقترح"), open("chase_open", "اختر محلاً آخر"), a("chase_none", "لا يوجد محل", true)], intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: "CHASE_OWNER", actions: [a("chase_sup", "سلّم المشرف المقترح"), open("chase_open", "اختر مشرفاً آخر"), a("chase_close", "أغلق واعتذر للعميل", true)], intentIdentifiers: [], options: []),
