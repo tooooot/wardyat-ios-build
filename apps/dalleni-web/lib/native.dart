@@ -7,6 +7,8 @@ import 'native_stub.dart' if (dart.library.js_interop) 'native_web.dart' as n;
 class Native {
   /// رقم الأيقونة = ما ينتظر الموظف (الخادم يدفع الرقم نفسه للجوال الأصلي مع الإشعارات)
   static void setBadge(int c) { try { n.nativeSetBadge(c); } catch (_) {} }
+  /// سطر في سجل تشخيص الجهاز (صفحة التشخيص عند الإدارة)
+  static void note(String k, String m) { try { n.nativeDiagNote(k, m); } catch (_) {} }
   static String? _token;
   static String? _lastDiag;
   static bool tracking = false;

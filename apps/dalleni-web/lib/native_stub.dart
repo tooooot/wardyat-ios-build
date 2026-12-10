@@ -3,6 +3,7 @@ Future<bool> nativeInitPush(void Function(String token) onToken, void Function(S
 Future<bool> nativeStartTracking(String url, String token) async => false;
 Future<void> nativeStopTracking() async {}
 Future<String> nativeDiag() async => 'no-native';
+void nativeDiagNote(String k, String m) {}
 Future<bool> nativeNotify(String title, String body) async => false;
 String lastPickNote = '';
 Future<Map<String, String>?> nativePickContact() async => null;

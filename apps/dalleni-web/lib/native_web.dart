@@ -20,6 +20,14 @@ Future<void> _ensureBridge() async {
   await done.future.timeout(const Duration(seconds: 5), onTimeout: () {});
 }
 
+/// حدث في سجل تشخيص الجهاز (يُرسل للخادم مع بقية أحداث الجهاز)
+void nativeDiagNote(String k, String m) {
+  try {
+    final f = globalContext['dlDiag'];
+    if (f != null) (f as JSFunction).callAsFunction(null, k.toJS, m.toJS);
+  } catch (_) {}
+}
+
 Future<String> nativeDiag() async {
   try {
     await _ensureBridge();

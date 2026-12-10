@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
+import '../native.dart';
 import 'ext.dart' show openExternal;
 import 'widgets.dart' show confirmSheet;
 
@@ -23,6 +24,10 @@ class TaskFlowState extends State<TaskFlow> {
   List<Map<String, dynamic>>? _items;
   final _later = <String>[];          // «لاحقاً» تؤخرها لآخر القائمة في هذه الجلسة فقط؛ لا تختفي إلا بحلّها
   int _doneNow = 0;
+  int _retry = 0;
+  String? _lastDiag;
+  /// تشخيص «البطاقة لا تظهر» (2026-12-10): نتيجة كل تحميل في سجل الجهاز، عند التغير فقط
+  void _diag(String m) { final s = '${widget.path} $m'; if (s == _lastDiag) return; _lastDiag = s; Native.note('taskflow', s); }
   bool _busy = false;
   bool _alts = false;
   final _reply = TextEditingController();
@@ -30,6 +35,7 @@ class TaskFlowState extends State<TaskFlow> {
   @override
   void initState() {
     super.initState();
+    _diag('init');
     load();
   }
 
@@ -47,8 +53,14 @@ class TaskFlowState extends State<TaskFlow> {
       it.sort((a, b) => _later.indexOf('${a['id']}').compareTo(_later.indexOf('${b['id']}')));
       if (mounted) setState(() => _items = it);
       widget.onCount?.call(it.length);
-    } catch (_) {
-      if (_items == null) widget.onCount?.call(null);
+      _retry = 0;
+      _diag('ok n=${it.length} mounted=$mounted');
+    } catch (e) {
+      _diag('fail ${'$e'.length > 160 ? '$e'.substring(0, 160) : e}');
+      if (_items == null) {
+        widget.onCount?.call(null);
+        if (mounted && _retry < 3) { _retry++; Future.delayed(Duration(seconds: 3 * _retry), () { if (mounted) load(); }); }   // شبكة متقطعة: لا ننتظر دورة العشرين ثانية
+      }
     }
   }
 
