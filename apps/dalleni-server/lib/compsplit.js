@@ -32,4 +32,4 @@ function apply(t, by) {
   c.applied = { at: now(), by: by || null }; store.save(); return s;
 }
 
-module.exports = { plan, apply, line, SHARE };
+module.exports = { supervisorOf, plan, apply, line, SHARE };
