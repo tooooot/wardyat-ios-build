@@ -52,7 +52,9 @@ function suggestService(craft, body, by) {
   if ([...all, ...ex.filter((x) => x.status === 'pending')].some((x) => normName(x.name) === normName(name))) return { code: 409, error: 'الخدمة موجودة أو مقترحة بالفعل' };
   db().catalogExtra = db().catalogExtra || {}; (db().catalogExtra[craft] = db().catalogExtra[craft] || []);
   const it = { id: `x_${craft}_${store.id('s').slice(-6)}`, icon: String(body.icon || '🛠️').slice(0, 4), name, price: Math.round(price), status: 'pending', by, at: now() };
-  db().catalogExtra[craft].push(it); store.save(); return { ok: true, item: it };
+  db().catalogExtra[craft].push(it); store.save();
+  require('./lib/directory').announce('خدمة مقترحة تنتظر اعتمادك', `${by && by.name ? by.name + ': ' : ''}${name} ${it.price} ريال`);
+  return { ok: true, item: it };
 }
 // سعر الخدمة عند فني معيّن: سعره الخاص إن حدّده وإلا الافتراضي
 // ترتيب السعر: سعر الفني الخاص ← قائمة محله ← وسيط السوق (3 عيّنات فأكثر) ← الافتراضي
@@ -581,8 +583,17 @@ async function api(req, res, url) {
     if (pm[2] === 'menu' && m === 'POST') {
       // قائمة المحل: تُعمَّم على عماله ما لم يضع العامل سعره الخاص
       pt.menu = pt.menu || {};
-      for (const [id, v] of Object.entries(body.prices || {})) { const n = num(v); if (Object.values(catalog).some((l) => l.some((x) => x.id === id))) { if (n === 0 || n === null) delete pt.menu[id]; else if (n >= 5 && n <= 5000) pt.menu[id] = Math.round(n); } }
-      for (const w of partners.workersOf(pt)) if (w.userId) ping(w.userId, { title: 'قائمة أسعار المحل', body: 'حدّث محلك قائمة الأسعار، راجعها في أسعاري' });
+      const before = { ...pt.menu }; const allSvc = Object.values(catalogAll()).flat();
+      for (const [id, v] of Object.entries(body.prices || {})) { const n = num(v); if (allSvc.some((x) => x.id === id)) { if (n === 0 || n === null) delete pt.menu[id]; else if (n >= 5 && n <= 5000) pt.menu[id] = Math.round(n); } }
+      // ما تغيّر فعلاً فقط: بند جديد أو سعر معدّل أو محذوف. يصل عمال المحل والمالك (2026-12-10: ريموش أضافت بنداً ولم يصل المالك شيء)
+      const svcName = (id) => (allSvc.find((x) => x.id === id) || {}).name || id;
+      const diff = [...new Set([...Object.keys(before), ...Object.keys(pt.menu)])].filter((id) => before[id] !== pt.menu[id])
+        .map((id) => before[id] == null ? `أضاف ${svcName(id)} ${pt.menu[id]} ريال` : pt.menu[id] == null ? `حذف ${svcName(id)}` : `${svcName(id)} ${before[id]}←${pt.menu[id]} ريال`);
+      if (diff.length) {
+        for (const w of partners.workersOf(pt)) if (w.userId) ping(w.userId, { title: 'قائمة أسعار المحل', body: 'حدّث محلك قائمة الأسعار، راجعها في أسعاري' });
+        require('./lib/directory').announce(`${pt.name || 'محل'} عدّل قائمة أسعاره`, diff.slice(0, 3).join(' · ') + (diff.length > 3 ? ` و${diff.length - 3} غيرها` : ''));
+        audit('menuChange', { name: pt.name, partnerId: pt.id, diff });
+      }
       store.save(); return send(res, 200, { ok: true, menu: pt.menu });
     }
     if (pm[2] === 'live' && m === 'GET') return send(res, 200, { workers: control.live(pt, partners.workersOf), claims: control.claimsOf(pt, partners.workersOf), arrivalM: control.arrivalM() });
@@ -1372,21 +1383,29 @@ function supervisorTick(sUsers) {
 // «اليوم» تدفع للموظف بهدوء: إجراء جديد ← إشعار واحد (لا أكثر من مرة كل 10 دقائق إلا للحرج)، ورقم الأيقونة = مجموع ما ينتظره.
 // ما نُفّذ ينقص الرقم بصمت. لا واتساب ولا رسائل لأحد غير الموظف نفسه.
 const actSeen = new Map();
+// بطاقات سطورها أسماء أشخاص/بنود ثابتة، فظهور اسم جديد = بند جديد (لا تُدخل بطاقات سطورها دقائق أو أعداد)
+const NAMED_CARDS = new Set(['services', 'identities', 'newworker', 'workers', 'noshop', 'est_wait', 'vehicles', 'shops', 'sup_wait', 'nominees', 'support', 'tickets', 'orphans']);
 const actTotal = (u) => { const who = identityFor(String(u.email).toLowerCase()); return who ? actions.compute(who, { inScope, userInScope }).total : 0; };
 function actionsTick(sUsers, alertPinged) {
   for (const u of sUsers) {
     const who = identityFor(String(u.email).toLowerCase()); if (!who) continue;
     const cur = actions.compute(who, { inScope, userInScope });
     const counts = Object.fromEntries(cur.cards.map((c) => [c.key, c.count]));
+    const names = Object.fromEntries(cur.cards.map((c) => [c.key, c.tops || []]));
     const prev = actSeen.get(u.id);
-    const rec = { total: cur.total, counts, pushedAt: prev ? prev.pushedAt : 0 };
+    // الجديد الذي لم يُبلَّغ بعد يبقى معلّقاً حتى يُرسل (كان يضيع إن جاء خلال مهلة العشر دقائق)
+    const rec = { total: cur.total, counts, names, pushedAt: prev ? prev.pushedAt : 0, pend: new Set(prev ? prev.pend : []) };
     actSeen.set(u.id, rec);
     if (!prev) continue;                                                                  // أول قراءة بعد الإقلاع: لا إزعاج
-    const fresh = cur.cards.filter((c) => c.count > (prev.counts[c.key] || 0));
+    // جديد = العدد زاد، أو ظهر اسم لم يكن (واحد نُفّذ وآخر وصل فبقي العدد كما هو)
+    for (const c of cur.cards) if (c.count > (prev.counts[c.key] || 0) || (NAMED_CARDS.has(c.key) && (c.tops || []).some((t) => !(prev.names && prev.names[c.key] || []).includes(t)))) rec.pend.add(c.key);
+    const fresh = cur.cards.filter((c) => rec.pend.has(c.key));
+    for (const k of [...rec.pend]) if (!counts[k]) rec.pend.delete(k);                  // ما نُفّذ قبل الإبلاغ لا يُبلَّغ
     const critical = fresh.some((c) => c.sev === 'critical');
     let notified = alertPinged.has(u.id);                                                  // إشعار التنبيه العاجل حمل الرقم نفسه
+    if (notified) rec.pend.clear();
     if (fresh.length && !notified && (critical || now() - prev.pushedAt > 10 * 60e3)) {
-      rec.pushedAt = now(); notified = true;
+      rec.pushedAt = now(); notified = true; rec.pend.clear();
       ping(u.id, { title: `ينتظرك ${cur.total} إجراء`, body: fresh.slice(0, 2).map((c) => `${c.title} (${c.count})`).join(' · '), data: { type: 'actions' }, tag: 'actions', urgent: critical, badge: cur.total });
     }
     if (!notified && cur.total !== prev.total) ping(u.id, { badgeOnly: true, badge: cur.total, title: '', body: '', data: { type: 'badge' }, tag: 'badge' });

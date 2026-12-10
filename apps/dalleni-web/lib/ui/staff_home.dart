@@ -196,20 +196,26 @@ final ValueNotifier<int> staffTab = ValueNotifier<int>(0);
 /// لوحة الإدارة معروضة فعلاً؟ المشرف صاحب المحل يرى «حيّي» داخل صفحة محله، فلا «اليوم» يُرجع إليه
 int _dashboards = 0;
 
-bool _openInToday(String go) {
+/// إشعار أو بطاقة عن شخص (محل/فني/مشرف/مؤسسة/عميل) يفتح تبويب «الأشخاص» في الشريط السفلي على دوره
+/// قرار المالك 2026-12-10: لا قسم أشخاص داخل «اليوم»
+String? _pendingSeg;
+final ValueNotifier<int> _segReq = ValueNotifier<int>(0);
+bool _openInPersons(String go) {
   if (_dashboards == 0) return false;
-  final tabs = _tabsByRole[canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}')] ?? const [];
+  final role = canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}');
+  final tabs = _tabsByRole[role] ?? const [];
   final k = go == 'follow' ? (session.isOwner ? 'supervisors' : 'shops') : go;
-  if (!tabs.contains('today') || !(const ['shops', 'workers', 'ests'].contains(k) || (k == 'supervisors' && session.isOwner))) return false;
-  todayPeople.value = k;
-  staffTab.value = tabs.indexOf('today');
+  if (!tabs.contains('persons') || !_segsFor(role).contains(k)) return false;
+  _pendingSeg = k;
+  staffTab.value = tabs.indexOf('persons');
+  _segReq.value++;
   return true;
 }
 
 /// موضع تنفيذ بطاقة «اليوم»، من البطاقة أو من الجرس
 void staffGo(BuildContext context, String go) {
-  // إشعارات الأشخاص تفتح بطاقاتهم في «اليوم» نفسه
-  if (_openInToday(go)) {
+  // إشعارات الأشخاص تفتح تبويب «الأشخاص»
+  if (_openInPersons(go)) {
     Navigator.of(context).popUntil((x) => x.isFirst);
     return;
   }
@@ -232,6 +238,7 @@ void staffGo(BuildContext context, String go) {
     'journeys' => const JourneysAdminScreen(),
     'stage' => const StageAdminScreen(),
     'expansion' => const ExpansionAdminScreen(),
+    'services' => const ServicesAdminScreen(),
     'journey' => const JourneyPage(),
     'addshop' => AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath, cards: PersonCards(path: '/api/admin/people/shop', role: 'shop', api: PersonApi.admin('shop'))),
     'follow' => page(session.isOwner ? 'المشرفون' : 'محلاتي المدعوة', RolePeople(role: session.isOwner ? 'supervisor' : 'shop', owner: session.isOwner)),
@@ -266,7 +273,7 @@ Widget? buildStaffNav(BuildContext context, {bool global = false}) {
 
 class _StaffHomeState extends State<StaffHome> {
   int _i = 0;
-  void _fromBar() { if (mounted) setState(() => _i = staffTab.value); }
+  void _fromBar() { if (mounted) setState(() { _i = staffTab.value; final p = _pendingSeg; if (p != null) { _pendingSeg = null; _seg = p; _segN++; } }); }
   Map<String, dynamic> _o = {};
   int _act = 0;
   String _seg = 'workers';
@@ -284,6 +291,7 @@ class _StaffHomeState extends State<StaffHome> {
     super.initState();
     staffTab.value = 0;
     staffTab.addListener(_fromBar);
+    _segReq.addListener(_fromBar);
     _dashboards++;
     if (_role == 'area') _loadJourney();
     _poll();
@@ -313,6 +321,7 @@ class _StaffHomeState extends State<StaffHome> {
   @override
   void dispose() {
     staffTab.removeListener(_fromBar);
+    _segReq.removeListener(_fromBar);
     _dashboards--;
     _t?.cancel();
     _rt?.cancel();
@@ -346,7 +355,6 @@ class _StaffHomeState extends State<StaffHome> {
     final tabs = _tabs;
     void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => _pollActions());
     Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
-    if (_openInToday(go)) { setState(() => _i = tabs.indexOf('today')); return; }
     final pi = tabs.indexOf('persons');
     final tgt = go == 'follow' ? (_segsFor(_role).contains('supervisors') ? 'supervisors' : 'shops') : go;   // المتابعة صارت بطاقات «الأشخاص»
     if (pi >= 0 && const ['workers', 'people', 'customers', 'supervisors', 'shops', 'ests'].contains(tgt) && _segsFor(_role).contains(tgt)) { setState(() { _seg = tgt; _segN++; _i = pi; }); return; }
@@ -369,6 +377,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'areas': push(const AreasScreen());
       case 'addshop': push(AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath, cards: PersonCards(path: '/api/admin/people/shop', role: 'shop', api: PersonApi.admin('shop'))));
       case 'expansion': push(const ExpansionAdminScreen());
+      case 'services': push(const ServicesAdminScreen());
       default:
         if (go.startsWith('request:')) push(OpsRequestScreen(requestId: go.substring(8)));
     }

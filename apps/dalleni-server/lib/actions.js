@@ -91,6 +91,8 @@ function compute(admin, { inScope, userInScope }, full = true) {
     card('comp', 'volunteer_activism', 'تعويضات تنتظر الصرف', owed.length, 'finance', 'warn', owed.map((t) => `${t.compensation.amount} ريال`));
     const ids = Object.values(d.workers).filter((x) => x.idStatus === 'pending');
     card('identities', 'badge', 'هويات تنتظر مراجعتك', ids.length, 'identities', 'warn', ids.map((x) => x.name));
+    const svc = Object.values(d.catalogExtra || {}).flat().filter((x) => x.status === 'pending');   // خدمات اقترحها محل أو فني
+    card('services', 'storefront', 'خدمات مقترحة تنتظر اعتمادك', svc.length, 'services', 'warn', svc.map((x) => `${x.name}${x.by && x.by.name ? ' · ' + x.by.name : ''}`));
     // كل فني ينتظر التوثيق: من صفحة التسجيل أو من داخل التطبيق (تحويل عميل إلى فني). لا يُعدّ الموقوف ولا من أزاله محله ولا حسابات الاختبار
     const pend = Object.values(d.workers).filter((w) => !w.verified && (w.source === 'join' || w.claimed) && !w.test && !w.internal && !w.partnerRemoved && !w.suspendedAt);
     const ready = pend.filter((w) => shoprule.shopOk(w)); const noShop = pend.filter((w) => !shoprule.shopOk(w));
