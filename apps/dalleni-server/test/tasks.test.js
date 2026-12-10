@@ -135,8 +135,8 @@ test('السلّم: لا مهمة للمالك قبل المشرف، ولا لل
   const supScope = { inScope: () => true, userInScope: () => true };
   const has = (items) => items.some((x) => x.id === 'sad:rL');
   // ساعتان: عند المحل وحده
-  assert.ok(tasks.forShop(d.partners.ptL).items.some((x) => x.id === 'sad:rL'), 'المحل أول من يتابع');
-  assert.match(tasks.forShop(d.partners.ptL).items.find((x) => x.id === 'sad:rL').why, /تنتقل إلى المشرف/);
+  assert.ok(tasks.forShop(d.partners.ptL).some((x) => x.id === 'sad:rL'), 'المحل أول من يتابع');
+  assert.match(tasks.forShop(d.partners.ptL).find((x) => x.id === 'sad:rL').why, /تنتقل إلى المشرف/);
   assert.ok(!has(tasks.list(sup, supScope).items), 'المشرف لا يراها قبل مهلة المحل');
   assert.ok(!has(list()), 'المالك لا يراها');
   // 10 ساعات: صعدت للمشرف
@@ -150,7 +150,7 @@ test('السلّم: لا مهمة للمالك قبل المشرف، ولا لل
   assert.ok(o); assert.match(o.why, /المحل .* ثم المشرف \(سالم\)/);
   // المحل يسجّل المتابعة فتختفي من الجميع
   d.requests.rL.followed = { kind: 'unhappy', at: now };
-  assert.ok(!has(list()) && !has(tasks.forShop(d.partners.ptL).items));
+  assert.ok(!has(list()) && !has(tasks.forShop(d.partners.ptL)));
 });
 
 test('السلّم: عميل منتظر حديث لا يصل المالك؛ المستوى الغائب يُتخطّى', () => {
