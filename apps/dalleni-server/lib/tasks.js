@@ -371,7 +371,7 @@ function closureTasks(admin, scope, shop = null) {
     // بداية المهمة: لحظة الإلغاء أو التقييم، وبعد يوم من الانتهاء بلا تقييم، وبعد يوم من التعثر
     const t0 = r.status === 'cancelled' ? (r.cancelledAt || r.createdAt) : r.status === 'done' ? (r.review ? r.review.at : (r.doneAt || r.createdAt) + DAY) : (r[`${r.status}At`] || r.assignedAt || r.createdAt) + DAY;
     const st = L.stage(r, t0, STUCK_AR[r.status] ? 'stuck' : 'closure', now);
-    if (shop ? !(st.pt && st.pt.id === shop.id) : !(L.visible(st, admin, L.sidOf) || (admin.role === 'area' && st.at !== 'shop' && scope.inScope(admin, r) && !st.supId))) continue;
+    if (shop ? !(st.pt && st.pt.id === shop.id) : !(L.visible(st, admin, L.sidOf) || (admin.role === 'area' && !['shop', 'none'].includes(st.at) && scope.inScope(admin, r) && !st.supId))) continue;
     const here = shop ? '' : L.whyHere(st);
     const u = d().users[r.customerId] || {}; const w = d().workers[r.assignedWorkerId] || {};
     const who = u.name || 'عميل'; const tag = r.internal ? ' (طلب داخلي)' : '';
@@ -527,7 +527,7 @@ function list(admin, scope, ctx = {}) {
       for (const r of wait) {
         seenReq.add(r.id);   // السلّم: المحلات تُعرض عليها آلياً، ثم المشرف يجنّد، ثم المالك
         const st = L.stage(r, r.createdAt, 'waiting', Date.now(), true);
-        if (!(L.visible(st, admin, L.sidOf) || (!owner && !st.supId))) continue;
+        if (!(L.visible(st, admin, L.sidOf) || (!owner && !st.supId && st.at !== 'none'))) continue;
         const t = waitingTask(r); const h = L.whyHere(st); if (h) t.why = `${t.why} · ${h}`; push(t);
       }
     } else if (k === 'vehicles' && owner) vehicleTasks().forEach(push);

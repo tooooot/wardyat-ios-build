@@ -37,11 +37,12 @@ function stage(r, t0, kind, now = Date.now(), hasShop) {
   const W = WINDOWS[kind] || WINDOWS.closure; const starts = { shop: 0, supervisor: W[0], owner: W[1] };
   const age = (now - (t0 || now)) / H;
   let at = lv[0]; for (const l of lv) if (age >= starts[l]) at = l;
-  const next = lv[lv.indexOf(at) + 1] || null;
+  if (at === 'owner' && age < starts.owner) at = 'none';   // لا أحد تحته: تنتظر مهلتها، ومهمة المالك حينها «الحي بلا مشرف»
+  const next = at === 'none' ? 'owner' : lv[lv.indexOf(at) + 1] || null;
   return { at, pt, supId, levels: lv, next, nextInH: next ? Math.max(0, starts[next] - age) : null };
 }
 
-const rank = { shop: 0, worker: 0, supervisor: 1, owner: 2 };
+const rank = { none: -1, shop: 0, worker: 0, supervisor: 1, owner: 2 };
 /** هل يراها هذا الدور الآن؟ المالك حين تصل إليه، والمشرف حين تصل إليه أو تتجاوزه (وهو مشرفها) */
 function visible(st, admin, sidOf) {
   if (admin.role === 'owner') return st.at === 'owner';

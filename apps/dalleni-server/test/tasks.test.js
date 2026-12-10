@@ -163,3 +163,12 @@ test('السلّم: عميل منتظر حديث لا يصل المالك؛ ال
   d.requests.rW.createdAt = now - 4 * 3600e3;
   assert.ok(list().some((x) => x.id === 'req:rW'));
 });
+
+test('السلّم: حي بلا محل ولا مشرف لا يقدّم المالك؛ تنتظر مهلته', () => {
+  const d = store.data(); const now = Date.now();
+  d.users.cN = { id: 'cN', name: 'أبو خالد', phone: '966555000099', role: 'customer' };
+  d.requests.rN = { id: 'rN', customerId: 'cN', craft: 'paint', status: 'cancelled', cancelReason: 'too_slow', cancelledAt: now - 2 * 3600e3, createdAt: now - 3 * 3600e3, lat: 30.5, lng: 47.5, events: [] };
+  assert.ok(!list().some((x) => x.id === 'lost:rN'));
+  d.requests.rN.cancelledAt = now - 25 * 3600e3;
+  assert.ok(list().some((x) => x.id === 'lost:rN'));
+});
