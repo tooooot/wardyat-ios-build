@@ -496,9 +496,11 @@ def screen(tid, title, token, taps, expect, caption):
 def v12(t):
     t.open('towner')
     t.wait(1500)
+    t.tap('الأشخاص')   # أقسام الأشخاص (مشرف/محل/فني) هنا، لا في «اليوم» الذي يتغير بحسب المهام
+    t.wait(1500)
     t.tap('محل')
     t.wait(2500)
-    t.shot('المحلات في اليوم')
+    t.shot('المحلات')
     t.tap('تحكّم')
     t.wait(2500)
     t.shot('كل الإجراءات في البطاقة')
