@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
@@ -25,6 +26,7 @@ class TaskFlowState extends State<TaskFlow> {
   final _later = <String>[];          // «لاحقاً» تؤخرها لآخر القائمة في هذه الجلسة فقط؛ لا تختفي إلا بحلّها
   int _doneNow = 0;
   int _retry = 0;
+  Timer? _rt;
   String? _lastDiag;
   /// تشخيص «البطاقة لا تظهر» (2026-12-10): نتيجة كل تحميل في سجل الجهاز، عند التغير فقط
   void _diag(String m) { final s = '${widget.path} $m'; if (s == _lastDiag) return; _lastDiag = s; Native.note('taskflow', s); }
@@ -41,6 +43,7 @@ class TaskFlowState extends State<TaskFlow> {
 
   @override
   void dispose() {
+    _rt?.cancel();
     _reply.dispose();
     super.dispose();
   }
@@ -59,7 +62,7 @@ class TaskFlowState extends State<TaskFlow> {
       _diag('fail ${'$e'.length > 160 ? '$e'.substring(0, 160) : e}');
       if (_items == null) {
         widget.onCount?.call(null);
-        if (mounted && _retry < 3) { _retry++; Future.delayed(Duration(seconds: 3 * _retry), () { if (mounted) load(); }); }   // شبكة متقطعة: لا ننتظر دورة العشرين ثانية
+        if (mounted && _retry < 3) { _retry++; _rt?.cancel(); _rt = Timer(Duration(seconds: 3 * _retry), () { if (mounted) load(); }); }   // شبكة متقطعة: لا ننتظر دورة العشرين ثانية
       }
     }
   }
