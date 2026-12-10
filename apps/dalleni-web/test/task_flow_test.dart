@@ -26,6 +26,7 @@ void main() {
     await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: (_) {}, owner: true))));
     await settle(t, 4);
     expect(find.byKey(const Key('task_flow')), findsOneWidget);
+    expect(find.byKey(const Key('secretary_title')), findsOneWidget);
     expect(find.text('المهمة 1 من 3'), findsOneWidget);
     expect(find.text('أم سارة تنتظر سباكة في حي النزهة'), findsOneWidget);
     expect(find.text('أغلق الطلب ثم اتصل بها واعتذر'), findsOneWidget);
@@ -61,6 +62,32 @@ void main() {
     await t.tap(find.byKey(const Key('task_fix')));
     await settle(t, 4);
     expect(server.where('POST', '/api/admin/requests/q1/close'), hasLength(1));
+    await closeApp(t);
+  });
+
+  testWidgets('السكرتير: صورة الإيصال في البطاقة، وصفحة لا بد منها يرافقك فيها شريط المطلوب حتى «انتهيت»', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/actions', {'cards': [{'key': 'payments', 'icon': 'payments', 'title': 'حوالات', 'count': 1, 'go': 'finance', 'sev': 'critical', 'tops': []}]});
+    server.json('GET', '/api/admin/tasks', {'items': [
+      {'id': 'pay:y1', 'sev': 'critical', 'what': 'حوالة 50 ريال من وليد', 'why': '', 'todo': 'قارن الإيصال بحسابك', 'imageJson': '/api/admin/payments/y1/receipt',
+        'fix': {'label': 'وصل المبلغ، أكّده', 'op': 'post', 'path': '/api/admin/payments/y1/confirm'}, 'alts': []},
+      {'id': 'card:post', 'sev': 'warn', 'what': 'منشورات تنتظر نشرك', 'why': '', 'todo': 'انشر منشور اليوم', 'fix': {'label': 'افتح المنشورات', 'op': 'open', 'go': 'posts'}, 'alts': []},
+    ]});
+    server.json('GET', '/api/admin/payments/y1/receipt', {'image': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='});
+    final went = <String>[];
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: went.add, owner: true))));
+    await settle(t, 4);
+    expect(find.byKey(const Key('task_image')), findsOneWidget);
+    await t.tap(find.byKey(const Key('task_later')));
+    await settle(t, 2);
+    await t.tap(find.byKey(const Key('task_fix')));
+    await settle(t, 2);
+    expect(went, ['posts']);
+    expect(find.byKey(const Key('secretary_banner')), findsOneWidget);
+    expect(find.text('انشر منشور اليوم'), findsWidgets);
+    await t.tap(find.byKey(const Key('secretary_back')));
+    await settle(t, 2);
+    expect(find.byKey(const Key('secretary_banner')), findsNothing);
     await closeApp(t);
   });
 }

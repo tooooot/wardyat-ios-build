@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
@@ -68,7 +69,11 @@ class TaskFlowState extends State<TaskFlow> {
     if (_busy) return;
     final mark = (f['mark'] as Map?)?.cast<String, dynamic>();
     switch ('${f['op']}') {
+      case 'skip':
+        _skip('${_items!.first['id']}');
+        return;
       case 'open':
+        _guide();
         widget.onGo('${f['go']}');
         return;
       case 'call':
@@ -101,6 +106,29 @@ class TaskFlowState extends State<TaskFlow> {
     }
   }
 
+  /// صفحة لا بد منها: «السكرتير» يرافقك فيها بشريط ثابت يذكّرك بالمطلوب، وزر يعيدك للمهمة التالية
+  void _guide() {
+    final t = _items!.first;
+    final m = ScaffoldMessenger.of(context);
+    m.hideCurrentMaterialBanner();
+    m.showMaterialBanner(MaterialBanner(
+      key: const Key('secretary_banner'),
+      backgroundColor: const Color(0xFFFFF4CC),
+      leading: const Icon(Icons.support_agent, color: Color(0xFF1A2033)),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('السكرتير: المطلوب هنا', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+        Text('${t['todo']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+      ]),
+      actions: [
+        FilledButton(key: const Key('secretary_back'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () {
+          m.hideCurrentMaterialBanner();
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          load();
+        }, child: const Text('انتهيت، التالية')),
+      ],
+    ));
+  }
+
   void _skip(String id) => setState(() { _later..remove(id)..add(id); _alts = false; _reply.clear(); final it = _items!; it.add(it.removeAt(0)); });
 
   static Color _sev(String s) => switch (s) { 'critical' => const Color(0xFFE53935), 'warn' => const Color(0xFFF57C00), _ => const Color(0xFF5C6BC0) };
@@ -130,6 +158,9 @@ class TaskFlowState extends State<TaskFlow> {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
+            const Icon(Icons.support_agent, size: 20, color: Color(0xFF1A2033)), const SizedBox(width: 6),
+            const Text('السكرتير', key: Key('secretary_title'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            const SizedBox(width: 8),
             Text('المهمة ${_doneNow + 1} من $total', key: const Key('task_pos'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: col)),
             const Spacer(),
             if (items.length > 1) Text('بقي ${items.length - 1} بعدها', style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A))),
@@ -139,6 +170,7 @@ class TaskFlowState extends State<TaskFlow> {
           const SizedBox(height: 14),
           Text('${t['what']}', key: const Key('task_what'), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, height: 1.3)),
           if ('${t['why'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${t['why']}', style: const TextStyle(fontSize: 15, color: Color(0xFF555E75)))),
+          if (t['image'] != null || t['imageJson'] != null) Padding(padding: const EdgeInsets.only(top: 10), child: _TaskImage(key: ValueKey('img_${t['id']}'), url: t['image']?.toString(), jsonUrl: t['imageJson']?.toString())),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
@@ -176,6 +208,44 @@ class TaskFlowState extends State<TaskFlow> {
           ],
         ]),
       ),
+    );
+  }
+}
+
+/// صورة المهمة (هوية، سيارة، إيصال) داخل البطاقة؛ ضغطة تكبّرها. jsonUrl: مسار يردّ {image: data:...}
+class _TaskImage extends StatefulWidget {
+  const _TaskImage({super.key, this.url, this.jsonUrl});
+  final String? url;
+  final String? jsonUrl;
+  @override
+  State<_TaskImage> createState() => _TaskImageState();
+}
+
+class _TaskImageState extends State<_TaskImage> {
+  ImageProvider? _img;
+  bool _none = false;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.url != null) {
+      _img = NetworkImage('${Api.base}${widget.url}', headers: Api.authHeaders);
+    } else {
+      Api.get(widget.jsonUrl!).then((j) {
+        final u = '${j['image'] ?? ''}';
+        final i = u.indexOf('base64,');
+        if (mounted) setState(() { if (i > 0) { _img = MemoryImage(base64Decode(u.substring(i + 7))); } else { _none = true; } });
+      }).catchError((_) { if (mounted) setState(() => _none = true); });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_none) return const Text('لا صورة مرفقة', style: TextStyle(color: Color(0xFF8A8A8A)));
+    if (_img == null) return const SizedBox(height: 60, child: Center(child: CircularProgressIndicator()));
+    return GestureDetector(
+      key: const Key('task_image'),
+      onTap: () => showDialog<void>(context: context, builder: (_) => Dialog(insetPadding: const EdgeInsets.all(12), child: InteractiveViewer(child: Image(image: _img!)))),
+      child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image(image: _img!, height: 200, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 40, child: Center(child: Text('تعذّر عرض الصورة'))))),
     );
   }
 }

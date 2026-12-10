@@ -59,3 +59,26 @@ test('كل مهمة فيها ماذا حدث والمطلوب وزر حل واح
     assert.ok(Array.isArray(t.alts));
   }
 });
+
+test('لكل دور ما يملكه: المشرف لا يُعرض له إغلاق الطلب، فيصعد الاتصال', () => {
+  const area = { role: 'area', name: 'مشرف' };
+  const can = (m, p) => !/\/requests\//.test(p);   // كصلاحيات مشرف المنطقة: لا إغلاق ولا توسيع
+  const t = tasks.list(area, scope, { can }).items.find((x) => x.id === 'req:q1');
+  if (t) { assert.equal(t.fix.op, 'call'); assert.ok(!t.alts.some((a) => a.op === 'post' && /requests/.test(a.path))); }
+});
+
+test('حوالة وهوية: الصورة في البطاقة والقرار بزر', () => {
+  const d = store.data();
+  d.workers.w9 = { id: 'w9', name: 'وليد', craft: 'plumbing', phone: '966555000011', idStatus: 'pending', verified: false };
+  d.payments = [{ id: 'y1', workerId: 'w9', amount: 50, status: 'pending', at: Date.now(), receipt: 'r.jpg' }];
+  const it = list();
+  const p = it.find((x) => x.id === 'pay:y1'); const i = it.find((x) => x.id === 'id:w9');
+  assert.ok(p && i);
+  assert.equal(p.imageJson, '/api/admin/payments/y1/receipt'); assert.match(p.fix.path, /y1\/confirm$/); assert.match(p.alts[0].path, /y1\/reject$/);
+  assert.equal(i.image, '/api/admin/identities/w9/image'); assert.match(i.fix.path, /w9\/approve$/);
+});
+
+test('تسجيل التذكير: المشرف لا يسجّل على دعوة غيره', () => {
+  assert.ok(tasks.mark({ invite: 'v2', how: 'wa' }, { role: 'area', name: 'غيره' }).error);
+  assert.ok(tasks.mark({ invite: 'v2', how: 'wa' }, { role: 'owner' }).ok);
+});
