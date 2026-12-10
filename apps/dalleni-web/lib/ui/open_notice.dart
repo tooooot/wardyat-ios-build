@@ -6,6 +6,8 @@ import '../api.dart';
 import '../main.dart' show session, navKey, navy;
 import '../realtime.dart';
 import 'case_screen.dart';
+import 'af_screen.dart' show openAf;
+import 'messages.dart' show ComplaintsScreen;
 import 'chat.dart';
 import 'collections.dart';
 import 'ext.dart';
@@ -26,7 +28,7 @@ String? get _shopToken => session.net?['shop']?['token']?.toString();
 /// بلاغ المحل: يُجلب ثم تُفتح صفحة حلّه
 Future<void> _shopTicket(BuildContext c, String? id) async {
   final token = _shopToken;
-  if (token == null) return _push(c, const TicketsAdminScreen());
+  if (token == null) return _push(c, const ComplaintsScreen());
   final j = await call(c, () => Api.get('/api/partner/$token/tickets'));
   if (j == null || !c.mounted) return;
   final t = maps(j['items']).where((x) => id == null || id.isEmpty || x['id'] == id).firstOrNull;
@@ -58,7 +60,7 @@ Future<void> openNotice(BuildContext c, Map<String, dynamic> i) async {
     case 'pending_worker':
       await _pendingWorker(c, i['workerId']?.toString());
     case 'area_ticket' || 'area_worker':
-      await _push(c, const TicketsAdminScreen());
+      await (i['requestId'] != null ? openAf(c, '${i['requestId']}') : _push(c, const ComplaintsScreen()));
     case 'collect':
       await _push(c, const CollectionsScreen());
     case 'work_ticket':
@@ -122,9 +124,7 @@ class WorkerTicketScreen extends StatelessWidget {
         const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('اتصل بالعميل وأصلح المشكلة.', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
         if (phone.isNotEmpty) FilledButton.icon(key: const Key('wt_call'), onPressed: () => safeOpen(context, 'tel:+$phone'), icon: const Icon(Icons.call), label: const Text('اتصل بالعميل')),
         const SizedBox(height: 10),
-        OutlinedButton.icon(key: const Key('wt_case'), onPressed: () => openCase(context, '${notice['requestId']}'), icon: const Icon(Icons.folder_open_outlined, color: navy), label: const Text('ملف المشكلة')),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(key: const Key('wt_chat'), onPressed: () => _push(context, ChatScreen(requestId: '${notice['requestId']}', worker: true, peer: 'العميل')), icon: const Icon(Icons.chat_outlined, color: navy), label: const Text('محادثة')),
+        OutlinedButton.icon(key: const Key('wt_case'), onPressed: () => openCase(context, '${notice['requestId']}'), icon: const Icon(Icons.folder_open_outlined, color: navy), label: const Text('المحادثة والملف')),
       ]),
     );
   }

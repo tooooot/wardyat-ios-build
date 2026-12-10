@@ -793,7 +793,7 @@ class _DashboardState extends State<_Dashboard> {
     } else if (e.type == 'chat' && e.data['msg']['from'] == 'customer' && ModalRoute.of(context)?.isCurrent == true) {
       Realtime.alert();
       Native.notify('رسالة من العميل', '${e.data['msg']['text']}');
-      showMsgToast(context, 'العميل: ${e.data['msg']['text']}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: e.data['requestId'], worker: true, peer: 'العميل'))));
+      showMsgToast(context, 'العميل: ${e.data['msg']['text']}', () => openCase(context, '${e.data['requestId']}'));
     } else if (e.type == 'open') {
       setState(() => _tab = e.data['type'] == 'newRequest' ? 0 : 1);
     } else if (e.type == 'assigned') {
@@ -1208,7 +1208,7 @@ class _DashboardState extends State<_Dashboard> {
                         const SizedBox(height: 6),
                         Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                           _mini('اتصال', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), onPressed: () => safeOpen(context, 'tel:+${r['customerPhone']}', error: 'تعذّر فتح الاتصال'), icon: const Icon(Icons.call))),
-                          _mini('محادثة', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), tooltip: tr('محادثة'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: r['id'], worker: true, peer: 'العميل'))), icon: const Icon(Icons.chat_bubble_outline))),
+                          _mini('محادثة', IconButton.filledTonal(iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), tooltip: tr('محادثة'), onPressed: () => openCase(context, '${r['id']}'), icon: const Icon(Icons.chat_bubble_outline))),
                           _mini('الطريق', IconButton.filledTonal(
                             iconSize: 24, constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                             onPressed: () => safeOpen(context, 'https://www.google.com/maps/search/?api=1&query=${r['lat']},${r['lng']}', error: 'تعذّر فتح الخرائط'),

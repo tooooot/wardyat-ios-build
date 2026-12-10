@@ -1067,7 +1067,11 @@ void ticketsAdminTests() {
     await t.tap(find.byKey(const Key('nav_more')));
     await settle(t);
     await openTools(t);
+    server.json('GET', '/api/me/inbox', {'items': [], 'counts': {'unread': 0, 'turn': 0}});
     await tapTool(t, 'البلاغات');
+    await settle(t, 4);
+    expect(text('الشكاوى'), findsWidgets);   // «البلاغات» صارت قائمة الشكاوى، والجدول القديم من زر «كل البلاغات»
+    await t.tap(find.byKey(const Key('complaints_all')));
     await settle(t, 6);
     expect(find.byKey(const Key('ticket_t1')), findsOneWidget);
     expect(text('من الفني'), findsOneWidget);

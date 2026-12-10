@@ -10,13 +10,15 @@ import 'case_screen.dart' show openCase;
 import 'chat.dart';
 import 'dm_screen.dart';
 import 'support_admin.dart';
+import 'tickets_admin.dart' show TicketsAdminScreen;
 import 'net/common.dart' show maps;
 
 /// عدد غير المقروء وما عليّ دوره: يقرؤه الشريط السفلي للشارة
 final ValueNotifier<int> inboxBadge = ValueNotifier<int>(0);
 
 class MessagesView extends StatefulWidget {
-  const MessagesView({super.key, this.embedded = false});
+  const MessagesView({super.key, this.embedded = false, this.initialFilter = 'all'});
+  final String initialFilter;
   /// داخل قائمة أخرى (لوحة المحل): أعمدة بلا تمرير خاص
   final bool embedded;
   @override
@@ -26,7 +28,7 @@ class MessagesView extends StatefulWidget {
 class _MessagesViewState extends State<MessagesView> {
   List<Map<String, dynamic>>? items;
   String? err;
-  String filter = 'all';
+  late String filter = widget.initialFilter;
   Timer? _t;
 
   @override
@@ -214,6 +216,19 @@ class _MessagesViewState extends State<MessagesView> {
     if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _children());
     return RefreshIndicator(onRefresh: load, child: ListView(key: const Key('inbox'), padding: EdgeInsets.zero, children: _children()));
   }
+}
+
+/// «الشكاوى» (بدل «البلاغات» القديمة): الطلبات التي عليها شكوى، والضغطة تفتح ملف الإجراء أو المحادثة
+class ComplaintsScreen extends StatelessWidget {
+  const ComplaintsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('الشكاوى'), actions: [
+          // بلاغات الفنيين («العميل لم يدفع») ما زالت في الجدول القديم: لا يغطيها ملف الإجراء بعد
+          TextButton.icon(key: const Key('complaints_all'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketsAdminScreen())), icon: const Icon(Icons.table_rows_outlined, size: 18), label: const Text('كل البلاغات')),
+        ]),
+        body: const MessagesView(initialFilter: 'complaint'),
+      );
 }
 
 /// تبويب «الرسائل» بعنوانه (للعميل والفني)

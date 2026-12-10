@@ -94,7 +94,7 @@ class _RequestScreenState extends State<RequestScreen> {
     } else if (e.type == 'chat' && e.data['requestId'] == widget.requestId && e.data['msg']['from'] == 'worker' && ModalRoute.of(context)?.isCurrent == true) {
       Realtime.alert();
       Native.notify('رسالة من الفني', '${e.data['msg']['text']}');
-      showMsgToast(context, 'رسالة: ${e.data['msg']['text']}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: widget.requestId, worker: false, peer: '${_r?['worker']?['name'] ?? 'الفني'}'))));
+      showMsgToast(context, 'رسالة: ${e.data['msg']['text']}', () => openCase(context, widget.requestId));
     } else if (e.type == 'workerLocation' && e.data['requestId'] == widget.requestId && _r != null && _r!['worker'] != null) {
       setState(() {
         final w = Map<String, dynamic>.from(_r!['worker']);
@@ -455,7 +455,7 @@ class _RequestScreenState extends State<RequestScreen> {
         Row(children: [
           Expanded(child: FilledButton.icon(onPressed: () => safeOpen(context, 'tel:+${w['phone']}', error: 'تعذّر فتح الاتصال'), icon: const Icon(Icons.call), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('اتصال بالفني')))),
           const SizedBox(width: 8),
-          Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: widget.requestId, worker: false, peer: '${w['name']}'))), icon: const Icon(Icons.chat_bubble_outline), label: const Text('محادثة'))),
+          Expanded(child: OutlinedButton.icon(key: const Key('req_chat'), onPressed: () => openCase(context, widget.requestId), icon: const Icon(Icons.chat_bubble_outline), label: const Text('محادثة'))),
         ]),
       ]);
 

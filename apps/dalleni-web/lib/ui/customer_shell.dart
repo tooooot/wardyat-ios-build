@@ -46,7 +46,7 @@ class _CustomerShellState extends State<CustomerShell> {
         final id = ((await Api.get('/api/requests/active'))['request'] ?? const {})['id'];
         if (id == null || !mounted) return;
         nav.push(MaterialPageRoute(builder: (_) => RequestScreen(requestId: id.toString())));
-        if (go == 'chat') nav.push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: id.toString(), worker: false, peer: 'الفني')));
+        if (go == 'chat') nav.push(MaterialPageRoute(builder: (_) => CaseScreen(requestId: id.toString())));
       } catch (_) {}
     });
   }

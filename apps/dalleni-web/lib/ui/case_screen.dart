@@ -258,7 +258,7 @@ class _CaseState extends State<CaseScreen> {
 
   /// عرض فني: اسمه ومحله وتقييمه وسعره، ومن اختاره العميل مؤشَّر
   Widget _offer(Map<String, dynamic> m) {
-    final rating = m['rating'] == null ? '' : ' · ★ ${m['rating']}${(m['ratingCount'] ?? 0) > 0 ? ' (${m['ratingCount']})' : ''}';
+    final rating = m['rating'] == null ? '' : ' · ★ ${(m['rating'] as num).toStringAsFixed(1)}${(m['ratingCount'] ?? 0) > 0 ? ' (${m['ratingCount']})' : ''}';
     return Align(
       alignment: AlignmentDirectional.centerEnd,
       child: Container(
@@ -378,7 +378,7 @@ class _CaseState extends State<CaseScreen> {
     if (!canSend) _note = canNote;
     final acts = <Widget>[
       if (d['canSendTech'] == true) FilledButton(key: const Key('case_send_tech'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openNotice(context, {'kind': 'shop_ticket', 'ticketId': d['ticketId']}).then((_) => load()), child: const Text('أرسل فنياً')),
-      if (d['canDecide'] == true) FilledButton(key: const Key('case_decide'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TicketsAdminScreen())).then((_) => load()), child: const Text('قرار وإغلاق')),
+      if (d['canDecide'] == true) FilledButton(key: const Key('case_decide'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openAf(context, widget.requestId).then((_) => load()), child: const Text('قرار وإغلاق')),
       if (d['canPropose'] == true) FilledButton(key: const Key('case_propose'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: _propose, child: const Text('اقترح حلاً')),
       for (final c in maps(d['calls'])) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => safeOpen(context, 'tel:+${c['phone']}'), icon: const Icon(Icons.call, size: 18), label: Text('${c['label']}')),
     ];

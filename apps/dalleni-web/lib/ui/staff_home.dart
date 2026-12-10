@@ -45,7 +45,7 @@ import 'threads_screen.dart';
 import 'try_room.dart';
 import 'posts_admin.dart';
 import 'ops_more.dart';
-import 'messages.dart' show MessagesView;
+import 'messages.dart' show MessagesView, ComplaintsScreen;
 
 /// لوحة الموظف داخل التطبيق (بالجوال): التنبيهات، واتساب بضغطة، المحادثات، الطلبات، الفنيون — بحسب دور الحساب.
 /// الأدوار القديمة (التطبيق قد يستقبلها من خادم قديم) تُحوَّل لثلاثة: مالك، مشرف منطقة، مالية
@@ -226,7 +226,7 @@ void staffGo(BuildContext context, String go) {
     'requests' => page('الطلبات', const _RequestsTab()),
     'workers' || 'persons' => page('الفنيون', RolePeople(key: const ValueKey('worker'), role: 'worker', owner: session.isOwner)),
     'support' => const SupportAdminScreen(),
-    'tickets' => const TicketsAdminScreen(),
+    'tickets' => const ComplaintsScreen(),
     'finance' => const FinanceAdminScreen(),
     'collect' => const CollectionsScreen(),
     'areas' => const AreasScreen(),
@@ -364,7 +364,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'dispatch': push(page('واتساب', const _DispatchTab()));
       case 'convos': push(page('المحادثات', const _ConvosTab()));
       case 'support': push(const SupportAdminScreen());
-      case 'tickets': push(const TicketsAdminScreen());
+      case 'tickets': push(const ComplaintsScreen());
       case 'finance': push(const FinanceAdminScreen());
       case 'identities': push(const IdentityAdminScreen());
       case 'vehicles': push(const VehiclesAdminScreen());
@@ -552,7 +552,7 @@ class _MoreTab extends StatelessWidget {
       row('money', 'المالية والتحصيل', 'الحوالات والمستحقات وحسابات المحلات', Icons.account_balance_wallet_outlined, hubOf('المال', [('المالية', const FinanceAdminScreen()), ('التحصيل', const CollectionsScreen()), ('حسابات المحلات', const PartnersAdminScreen())])),
       row('approvals', 'الاعتمادات', 'الهويات والسيارات والخدمات', Icons.fact_check_outlined, hubOf('الاعتمادات', [('الهويات', const IdentityAdminScreen()), ('السيارات', const VehiclesAdminScreen()), ('الخدمات', const ServicesAdminScreen())])),
       row('threads', 'محادثات الطلبات', 'الشكاوى والناجحة ملوّنة', Icons.forum_outlined, (_) => const ThreadsScreen()),
-      row('tickets', 'البلاغات', 'الشكاوى والتعويض', Icons.flag_outlined, (_) => const TicketsAdminScreen()),
+      row('tickets', 'البلاغات', 'الشكاوى والتعويض', Icons.flag_outlined, (_) => const ComplaintsScreen()),
       _h('التجنيد'),
       row('journeys', 'المسارات والميدان', 'المرشحون ومسار كل دور', Icons.alt_route, hubOf('التجنيد', [('المسارات', const JourneysAdminScreen()), ('الميدان', const FieldAdminScreen())])),
       if (hasMarketer) row('posts', 'الفيديوهات والمنشورات', 'خطة النشر اليومية', Icons.campaign_outlined, (_) => const PostsAdminScreen()),
@@ -600,7 +600,7 @@ List<(String, String, IconData, List<(String, Widget)>)> _moreSections(String ro
     ]),
     ('الوارد', 'البلاغات والرسائل والمحادثات', Icons.inbox_outlined, [
       if (full || area) ('محادثات الطلبات', const ThreadsScreen()),
-      if (full || area) ('البلاغات', const TicketsAdminScreen()),
+      if (full || area) ('البلاغات', const ComplaintsScreen()),
       if (full || area) ('رسائل العملاء', const SupportAdminScreen()),
       if (full) ('المحادثات', page('المحادثات', const _ConvosTab())),
       if (full) ('واتساب', page('واتساب', const _DispatchTab())),
