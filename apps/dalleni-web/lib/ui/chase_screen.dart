@@ -66,8 +66,8 @@ class ChaseWatcher {
   }
 }
 
-const _ladder = ['worker', 'shop', 'supervisor', 'owner'];
-const _ladderAr = {'worker': 'الفني', 'shop': 'المحل', 'supervisor': 'المشرف', 'owner': 'المالك'};
+const _ladder = ['worker', 'open', 'shop', 'supervisor', 'owner'];   // «البدلاء»: أقرب الفنيين بلا إذن المحل (2026-12-10)
+const _ladderAr = {'worker': 'الفني', 'open': 'البدلاء', 'shop': 'المحل', 'supervisor': 'المشرف', 'owner': 'المالك'};
 
 class ChaseScreen extends StatefulWidget {
   final Map<String, dynamic> first;

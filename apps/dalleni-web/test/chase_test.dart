@@ -86,4 +86,23 @@ void main() {
     expect(find.byKey(const Key('fullscreen_card')), findsNothing);
     await closeApp(t);
   });
+
+  testWidgets('البديل: الفني القريب يرى «اقبل» ومرحلة «البدلاء» في السلّم (2026-12-10)', (t) async {
+    await setupApp(t, user: me(role: 'customer'));
+    var n = 0;
+    server.on('GET', '/api/chase/mine', (_) => {'items': n == 0 ? [item('open', [
+      {'id': 'take', 'label': 'اقبل بـ120 ريال وتوجّه الآن', 'kind': 'post', 'color': 'green'},
+      {'id': 'skip', 'label': 'لا أستطيع', 'kind': 'post', 'color': 'red'},
+    ])] : []});
+    server.on('POST', '/api/chase/act', (_) { n++; return {'ok': true, 'msg': 'أُسند إليك'}; });
+    await openApp(t);
+    ChaseWatcher.start();
+    await settle(t);
+    expect(find.text('البدلاء'), findsOneWidget);
+    await t.tap(find.byKey(const Key('chase_btn_take')));
+    await settle(t);
+    expect(server.where('POST', '/api/chase/act').single.$3['a'], 'take');
+    ChaseWatcher.stop();
+    await closeApp(t);
+  });
 }
