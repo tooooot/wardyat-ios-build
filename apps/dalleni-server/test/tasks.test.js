@@ -13,7 +13,7 @@ test('العميل المنتظر: الحديث يوسَّع بحثه، والق
   d.users.c1 = { id: 'c1', name: 'أم سارة', phone: '966555000001', role: 'customer' };
   d.users.c2 = { id: 'c2', name: 'أبو فهد', phone: '966555000002', role: 'customer' };
   d.requests.q1 = { id: 'q1', customerId: 'c1', craft: 'plumbing', status: 'searching', createdAt: now - 3 * 864e5, lat: 21.6, lng: 39.1, events: [] };
-  d.requests.q2 = { id: 'q2', customerId: 'c2', craft: 'ac', status: 'searching', createdAt: now - 30 * 60000, lat: 21.6, lng: 39.1, events: [] };
+  d.requests.q2 = { id: 'q2', customerId: 'c2', craft: 'ac', status: 'searching', createdAt: now - 4 * 3600e3, lat: 21.6, lng: 39.1, events: [] };
   const it = list();
   const a = it.find((x) => x.id === 'req:q1'); const b = it.find((x) => x.id === 'req:q2');
   assert.ok(a && b);
@@ -120,4 +120,44 @@ test('سكرتير الفني: محله لم يقبله بعد', () => {
 test('المالية والمسوّق أُلغيا: لا مهام لهما', () => {
   assert.equal(tasks.list({ role: 'finance', name: 'x' }, scope).items.length, 0);
   assert.equal(tasks.list({ role: 'marketer', name: 'x' }, scope).items.length, 0);
+});
+
+test('السلّم: لا مهمة للمالك قبل المشرف، ولا للمشرف قبل المحل', () => {
+  const d = store.data(); const now = Date.now(); const H = 3600e3;
+  const dd = require('../lib/districts').nearest({ lat: 21.61, lng: 39.11 });
+  d.staff = d.staff || {}; d.staff['supLad0000xyz'] = { name: 'سالم', role: 'area', districts: [dd.id] };
+  d.shops = d.shops || {}; d.shops.shL = { id: 'shL', name: 'محل الوفاء', supervisorId: 'supLad0000' };
+  d.partners = d.partners || {}; d.partners.ptL = { id: 'ptL', token: 'f'.repeat(32), name: 'محل الوفاء', shopId: 'shL', status: 'active' };
+  d.workers.wL = { id: 'wL', name: 'ماجد', phone: '966500000777', craft: 'ac', partnerId: 'ptL', verified: true };
+  d.users.cL = { id: 'cL', name: 'أبو نايف', phone: '966555000077', role: 'customer' };
+  d.requests.rL = { id: 'rL', customerId: 'cL', craft: 'ac', status: 'done', assignedWorkerId: 'wL', lat: 21.61, lng: 39.11, doneAt: now - 2 * H, review: { workerRating: 1, at: now - 2 * H }, events: [] };
+  const sup = { role: 'area', id: 's1', name: 'سالم' };
+  const supScope = { inScope: () => true, userInScope: () => true };
+  const has = (items) => items.some((x) => x.id === 'sad:rL');
+  // ساعتان: عند المحل وحده
+  assert.ok(tasks.forShop(d.partners.ptL).items.some((x) => x.id === 'sad:rL'), 'المحل أول من يتابع');
+  assert.match(tasks.forShop(d.partners.ptL).items.find((x) => x.id === 'sad:rL').why, /تنتقل إلى المشرف/);
+  assert.ok(!has(tasks.list(sup, supScope).items), 'المشرف لا يراها قبل مهلة المحل');
+  assert.ok(!has(list()), 'المالك لا يراها');
+  // 10 ساعات: صعدت للمشرف
+  d.requests.rL.review.at = now - 10 * H;
+  const s = tasks.list(sup, supScope).items.find((x) => x.id === 'sad:rL');
+  assert.ok(s, 'المشرف بعد مهلة المحل'); assert.match(s.why, /المحل \(محل الوفاء\) لم يحلّها/);
+  assert.ok(!has(list()), 'المالك ما زال لا يراها');
+  // 30 ساعة: صعدت للمالك، ويرى من سبقه
+  d.requests.rL.review.at = now - 30 * H;
+  const o = list().find((x) => x.id === 'sad:rL');
+  assert.ok(o); assert.match(o.why, /المحل .* ثم المشرف \(سالم\)/);
+  // المحل يسجّل المتابعة فتختفي من الجميع
+  d.requests.rL.followed = { kind: 'unhappy', at: now };
+  assert.ok(!has(list()) && !has(tasks.forShop(d.partners.ptL).items));
+});
+
+test('السلّم: عميل منتظر حديث لا يصل المالك؛ المستوى الغائب يُتخطّى', () => {
+  const d = store.data(); const now = Date.now();
+  d.users.cW = { id: 'cW', name: 'أم علي', phone: '966555000088', role: 'customer' };
+  d.requests.rW = { id: 'rW', customerId: 'cW', craft: 'plumbing', status: 'searching', createdAt: now - 20 * 60000, lat: 30.5, lng: 47.5, events: [] };
+  assert.ok(!list().some((x) => x.id === 'req:rW'), 'المحلات تُعرض عليها أولاً');
+  d.requests.rW.createdAt = now - 90 * 60000;   // بلا مشرف للحي: من المحل إلى المالك مباشرة
+  assert.ok(list().some((x) => x.id === 'req:rW'));
 });

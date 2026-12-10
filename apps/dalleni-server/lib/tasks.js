@@ -55,6 +55,7 @@ function estTasks(owner) {
   return Object.values(d().establishments || {}).filter((e) => !e.test && !e.confirmedAt && !e.suspendedAt).map((e) => {
     const inv = network.estInvite(e, { type: 'owner', id: owner.id || 'owner', name: owner.name || 'المدير' });
     if (snoozed(inv)) return null;
+    if (Date.now() - (inv.sentAt || inv.createdAt || Date.now()) < require('./ladder').WINDOWS.est[0] * 3600e3) return null;   // السلّم: فنيها يتابعها أولاً
     const v = network.view(inv); const n = network.workersOfEst(e).length;
     return {
       id: `est:${e.id}`, icon: 'apartment', sev: 'warn',
@@ -307,7 +308,7 @@ function convoTasks() {
 function recruitTasks(ctx) {
   if (!ctx.expansionInvite) return [];
   const ex = require('./expansion'); const out = [];
-  for (const g of ex.groups().slice(0, 5)) {
+  for (const g of ex.groups().filter((g) => !require('./ladder').supOfDistrict(g.districtId) || Date.now() - g.oldest > DAY).slice(0, 5)) {   // السلّم: مشرف الحي يجنّد أولاً
     const pick = ex.ranked(g, 8).find((x) => !x.stub && x.s.phone && !(x.s.expansionContactedAt && Date.now() - x.s.expansionContactedAt < 2 * DAY));
     if (!pick) continue;
     const inv = ctx.expansionInvite(pick.s, g, pick.rating);
@@ -361,13 +362,21 @@ function nomineeTasks() {
 // ───── كل طلب يُغلق والعميل راضٍ (طلب المالك 2026-12-10): متابعة بعد الإلغاء بسببنا، وعدم الرضا، والطلب الذي لم يُغلق
 const followPath = (r, kind) => ({ path: '/api/admin/tasks/followed', body: { request: r.id, kind } });
 const STUCK_AR = { arrived: 'وصل الفني ولم يبدأ', inspecting: 'في الفحص', quoted: 'ينتظر موافقة العميل على السعر', working: 'العمل جارٍ', awaiting_payment: 'ينتظر الدفع' };
-function closureTasks(admin, scope) {
-  const owner = admin.role === 'owner'; const now = Date.now(); const out = [];
+// السلّم: المحل أولاً، ثم المشرف بعد مهلته، ثم المالك أخيراً (ladder.js). shop: سكرتير المحل يرى ما هو مسؤول عنه من أول لحظة
+function closureTasks(admin, scope, shop = null) {
+  const L = require('./ladder'); const now = Date.now(); const out = [];
+  const followPath = (r, kind) => ({ path: shop ? `/api/partner/${shop.token}/followed` : '/api/admin/tasks/followed', body: { request: r.id, kind } });
   for (const r of Object.values(d().requests)) {
-    if (r.test || r.followed || !(owner || scope.inScope(admin, r))) continue;
+    if (r.test || r.followed) continue;
+    // بداية المهمة: لحظة الإلغاء أو التقييم، وبعد يوم من الانتهاء بلا تقييم، وبعد يوم من التعثر
+    const t0 = r.status === 'cancelled' ? (r.cancelledAt || r.createdAt) : r.status === 'done' ? (r.review ? r.review.at : (r.doneAt || r.createdAt) + DAY) : (r[`${r.status}At`] || r.assignedAt || r.createdAt) + DAY;
+    const st = L.stage(r, t0, STUCK_AR[r.status] ? 'stuck' : 'closure', now);
+    if (shop ? !(st.pt && st.pt.id === shop.id) : !(L.visible(st, admin, L.sidOf) || (admin.role === 'area' && st.at !== 'shop' && scope.inScope(admin, r) && !st.supId))) continue;
+    const here = shop ? '' : L.whyHere(st);
     const u = d().users[r.customerId] || {}; const w = d().workers[r.assignedWorkerId] || {};
     const who = u.name || 'عميل'; const tag = r.internal ? ' (طلب داخلي)' : '';
     const mark = followPath(r, 'x');
+    const n0 = out.length;
     const done = (kind, label = 'تابعته، أغلقها') => ({ label, op: 'post', ...followPath(r, kind), done: 'سُجّلت المتابعة' });
     const callC = (kind) => u.phone ? { label: 'اتصل بالعميل', op: 'call', phone: String(u.phone), mark: followPath(r, kind), done: 'سُجّلت المتابعة' } : done(kind);
     if (r.status === 'cancelled' && (r.cancelReason === 'too_slow' || (r.cancelReason === 'admin' && !r.assignedWorkerId)) && now - (r.cancelledAt || r.createdAt) < 14 * DAY) {
@@ -390,6 +399,8 @@ function closureTasks(admin, scope) {
         alts: [u.phone ? { label: 'اتصل بالعميل', op: 'call', phone: String(u.phone) } : null, { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }].filter(Boolean) });
     }
     void mark;
+    if (out.length > n0 && here) out[out.length - 1].why = [out[out.length - 1].why, here].filter(Boolean).join(' · ');
+    if (out.length > n0 && shop && st.next) out[out.length - 1].why = [out[out.length - 1].why, `إن لم تُحل تنتقل إلى ${L.LVL_AR[st.next]} بعد ${Math.ceil(st.nextInH)} ساعة`].filter(Boolean).join(' · ');
   }
   return out;
 }
@@ -405,6 +416,8 @@ function shopIgnoredTasks(admin) {
   const owner = admin.role === 'owner'; const now = Date.now();
   const sid = owner ? null : (Object.entries(d().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);
   return Object.values(d().workers).filter((w) => !w.test && w.claimed && !w.verified && !w.suspendedAt && !w.partnerRemoved && w.partnerId && now - (w.partnerSince || w.createdAt || now) > DAY).map((w) => {
+    const pt0 = (d().partners || {})[w.partnerId]; const sh0 = pt0 && (d().shops || {})[pt0.shopId];
+    if (owner && sh0 && sh0.supervisorId && now - (w.partnerSince || w.createdAt || now) < 2 * DAY) return null;   // السلّم: المشرف يوماً قبل المالك
     const pt = (d().partners || {})[w.partnerId]; if (!pt || pt.status !== 'active') return null;
     const sh = (d().shops || {})[pt.shopId];
     if (!owner && !(sh && sh.supervisorId === sid)) return null;
@@ -463,6 +476,7 @@ function forShop(pt) {
     out.push({ id: `ssup:${th.userId}`, icon: 'forum', sev: 'warn', what: `${th.name || 'عميل'} كتب لك`, why: last && last.text ? `«${String(last.text).slice(0, 100)}»` : '',
       todo: 'ردّ عليه الآن', fix: { label: 'أرسل الرد', op: 'reply', path: `${base}/support/${th.userId}`, quick: ['وعليكم السلام، تفضل', 'نتابع طلبك الآن'], done: 'أُرسل ردّك' }, alts: [] });
   }
+  closureTasks(null, null, pt).forEach((t) => out.push(t));   // رضا عملاء فنييه: المحل أول من يتصل
   const live = team.filter((w) => w.verified && !w.suspendedAt);
   const sh = (d().shops || {})[pt.shopId];
   const missed = sh && sh.lat != null ? Object.values(d().requests).filter((r) => !r.test && now - r.createdAt < 7 * DAY && r.craft === sh.craft && require('./geo').km(r, sh) <= 15 && ((r.status === 'cancelled' && r.cancelReason === 'too_slow') || (['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId))).length : 0;
@@ -508,12 +522,28 @@ function list(admin, scope, ctx = {}) {
     if (c.count <= 0) continue;   // «أضف محلاً» دعوة لا مهمة
     const k = c.key;
     if (k === 'waiting') {
+      const L = require('./ladder');
       const wait = Object.values(d().requests).filter((r) => !r.test && ['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId && (owner || scope.inScope(admin, r))).sort((a, b) => a.createdAt - b.createdAt);
-      for (const r of wait) { seenReq.add(r.id); push(waitingTask(r)); }
+      for (const r of wait) {
+        seenReq.add(r.id);   // السلّم: المحلات تُعرض عليها آلياً، ثم المشرف يجنّد، ثم المالك
+        const st = L.stage(r, r.createdAt, 'waiting', Date.now(), true);
+        if (!(L.visible(st, admin, L.sidOf) || (!owner && !st.supId))) continue;
+        const t = waitingTask(r); const h = L.whyHere(st); if (h) t.why = `${t.why} · ${h}`; push(t);
+      }
     } else if (k === 'vehicles' && owner) vehicleTasks().forEach(push);
     else if (['stuck', 'dispute', 'linkerr', 'system'].includes(k)) {
       const kinds = { stuck: ['stuck', 'recruit', 'noaccept', 'idle', 'late', 'lost'], dispute: ['dispute'], linkerr: ['link'], system: ['system'] }[k];
-      for (const a of al.filter((x) => kinds.includes(x.kind))) { if (a.requestId && seenReq.has(a.requestId) && a.kind !== 'dispute') continue; push(alertTask(a)); }
+      const L = require('./ladder');
+      for (const a of al.filter((x) => kinds.includes(x.kind))) {
+        if (a.requestId && seenReq.has(a.requestId) && a.kind !== 'dispute') continue;
+        const r = a.requestId && d().requests[a.requestId];
+        if (r && a.kind !== 'dispute') {   // السلّم: تأخر الفني تلاحقه chase.js بدرجاتها؛ والطلب بلا ترشيح بمهلة العميل المنتظر
+          const cs = require('./chase').status(r);
+          const lvl = ['late', 'lost', 'idle'].includes(a.kind) ? (cs ? cs.level : L.stage(r, r.assignedAt || r.createdAt, 'stuck').at) : L.stage(r, r.createdAt, 'waiting', Date.now(), true).at;
+          if (owner ? lvl !== 'owner' : !['supervisor', 'owner'].includes(lvl)) continue;
+        }
+        push(alertTask(a));
+      }
     } else if (owner && k === 'est_wait') estTasks(admin).forEach(push);
     else if (owner && k === 'sup_stalled') supInviteTasks().forEach(push);
     else if (owner && k === 'nosup') bareAreaTasks(admin).forEach(push);

@@ -538,6 +538,8 @@ async function api(req, res, url) {
     if (md[2] === 'cases' && m === 'GET') return send(res, 200, { name: me.name, role: me.role, roleName: mediation.ROLE[me.role], status: me.status, outcomes: mediation.OUTCOMES, cases: me.status === 'active' ? mediation.casesFor(me) : [] });
     if (md[2] === 'answer' && m === 'POST') { const r0 = mediation.answer(me, String(body.id || ''), body); return r0.ok ? send(res, 200, { ok: true }) : fail(res, 400, r0.error); }
   }
+  { const pfw = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/followed$/);   // المحل سجّل متابعة رضا عميل فنيه (أول درجة في السلّم)
+    if (pfw) { const pt = partners.byToken(pfw[1]); const r = pt && db().requests[String(body.request || '')]; const L = require('./lib/ladder'); if (!pt || !r || !(L.people(r).pt && L.people(r).pt.id === pt.id)) return fail(res, 404, 'غير موجود'); const o = require('./lib/tasks').followed(body, { name: pt.name }); audit('taskFollowed', { request: r.id, kind: body.kind, by: pt.name }); return send(res, 200, o); } }
   { const ptk = m === 'GET' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/tasks$/);   // سكرتير المحل
     if (ptk) { const pt = partners.byToken(ptk[1]); if (!pt) return fail(res, 404, 'غير موجود'); const items = require('./lib/tasks').forShop(pt); return send(res, 200, { items, total: items.length }); } }
   let pk = p.match(/^\/api\/partner\/([a-f0-9]{32})\/tickets(?:\/([^/]+)\/resolve)?$/);
@@ -1415,30 +1417,29 @@ const actSeen = new Map();
 const NAMED_CARDS = new Set(['services', 'identities', 'newworker', 'workers', 'noshop', 'est_wait', 'vehicles', 'shops', 'sup_wait', 'nominees', 'support', 'tickets', 'orphans']);
 const actTotal = (u) => { const who = identityFor(String(u.email).toLowerCase()); return who ? actions.compute(who, { inScope, userInScope }).total : 0; };
 function actionsTick(sUsers, alertPinged) {
+  // «السكرتير» (2026-12-10): الإشعار يتبع مهام السكرتير لا بطاقات «اليوم»، فلا يصل المالكَ ما لم يصعد إليه في السلّم بعد.
+  // الجديد = مهمة لم تكن؛ أول قراءة بعد الإقلاع بلا إزعاج؛ غير العاجل لا يتكرر قبل 10 دقائق، والمعلّق لا يضيع.
   for (const u of sUsers) {
     const who = identityFor(String(u.email).toLowerCase()); if (!who) continue;
-    const cur = actions.compute(who, { inScope, userInScope });
-    const counts = Object.fromEntries(cur.cards.map((c) => [c.key, c.count]));
-    const names = Object.fromEntries(cur.cards.map((c) => [c.key, c.tops || []]));
+    let items = [];
+    try { items = ['owner', 'area'].includes(who.role) ? require('./lib/tasks').list({ ...who, cap: 2 }, { inScope, userInScope }, { can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }).items : []; } catch (e) { logErr(e); continue; }
+    const ids = items.map((t) => t.id);
     const prev = actSeen.get(u.id);
-    // الجديد الذي لم يُبلَّغ بعد يبقى معلّقاً حتى يُرسل (كان يضيع إن جاء خلال مهلة العشر دقائق)
-    const rec = { total: cur.total, counts, names, pushedAt: prev ? prev.pushedAt : 0, pend: new Set(prev ? prev.pend : []) };
+    const rec = { total: items.length, ids, pushedAt: prev ? prev.pushedAt : 0, pend: new Set(prev ? prev.pend : []) };
     actSeen.set(u.id, rec);
-    if (!prev) continue;                                                                  // أول قراءة بعد الإقلاع: لا إزعاج
-    // جديد = العدد زاد، أو ظهر اسم لم يكن (واحد نُفّذ وآخر وصل فبقي العدد كما هو)
-    for (const c of cur.cards) if (c.count > (prev.counts[c.key] || 0) || (NAMED_CARDS.has(c.key) && (c.tops || []).some((t) => !(prev.names && prev.names[c.key] || []).includes(t)))) rec.pend.add(c.key);
-    const fresh = cur.cards.filter((c) => rec.pend.has(c.key));
-    for (const k of [...rec.pend]) if (!counts[k]) rec.pend.delete(k);                  // ما نُفّذ قبل الإبلاغ لا يُبلَّغ
-    const critical = fresh.some((c) => c.sev === 'critical');
-    let notified = alertPinged.has(u.id);                                                  // إشعار التنبيه العاجل حمل الرقم نفسه
+    if (!prev) continue;
+    for (const id of ids) if (!prev.ids.includes(id)) rec.pend.add(id);
+    for (const id of [...rec.pend]) if (!ids.includes(id)) rec.pend.delete(id);
+    const fresh = items.filter((t) => rec.pend.has(t.id));
+    const critical = fresh.some((t) => t.sev === 'critical');
+    let notified = alertPinged.has(u.id);
     if (notified) rec.pend.clear();
     if (fresh.length && !notified && (critical || now() - prev.pushedAt > 10 * 60e3)) {
       rec.pushedAt = now(); notified = true; rec.pend.clear();
-      // «السكرتير»: الإشعار يسمّي المهمة الأولى والمطلوب فيها بدل عدد البنود
-      let top = null; try { top = require('./lib/tasks').list({ ...who, cap: 2 }, { inScope, userInScope }, { can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }).items[0]; } catch (e) { logErr(e); }
-      ping(u.id, { title: top ? `السكرتير: ${top.what}`.slice(0, 110) : `ينتظرك ${cur.total} إجراء`, body: top ? String(top.todo || '').slice(0, 180) : fresh.slice(0, 2).map((c) => `${c.title} (${c.count})`).join(' · '), data: { type: 'actions' }, tag: 'actions', urgent: critical, badge: cur.total });
+      const top = fresh[0];
+      ping(u.id, { title: `السكرتير: ${top.what}`.slice(0, 110), body: String(top.todo || '').slice(0, 180), data: { type: 'actions' }, tag: 'actions', urgent: critical, badge: items.length });
     }
-    if (!notified && cur.total !== prev.total) ping(u.id, { badgeOnly: true, badge: cur.total, title: '', body: '', data: { type: 'badge' }, tag: 'badge' });
+    if (!notified && items.length !== prev.total) ping(u.id, { badgeOnly: true, badge: items.length, title: '', body: '', data: { type: 'badge' }, tag: 'badge' });
   }
 }
 function rtSweep() {
