@@ -21,15 +21,16 @@ test('تعديل قائمة المحل واقتراح خدمة يصلان الم
   push.setApns(async (host, headers, payload) => { calls.push(JSON.parse(payload)); return { status: 200, body: '' }; });
   d.users.boss = { id: 'boss', name: 'المالك', email: 'boss@example.com', emailVerified: true, role: 'customer', createdAt: 1 };
   push.register(d.users.boss, IOS, 'ios');
-  d.partners = d.partners || {};
-  d.partners.p1 = { id: 'p1', name: 'ريموش', type: 'shop', token: 'tok1', status: 'active', menu: { pl_check: 10 } };
-  let r = await post('/api/partner/tok1/menu', { prices: { pl_check: 10, pl_leak: 90 } });
+  const sp = require('../lib/partners').create({ name: 'ريموش', phone: '966500777101', type: 'shop', area: 'جدة' });
+  d.workers.wp = { id: 'wp', phone: '966500777102', name: 'ع', craft: 'plumbing', partnerId: sp.id, verified: true, claimed: true, prices: {} };
+  sp.menu = { pl_check: 10 }; store.save();
+  let r = await post(`/api/partner/${sp.token}/menu`, { prices: { pl_check: 10, pl_leak: 90 } });
   assert.equal(r.status, 200); await wait();
   const a = calls.filter((c) => c.aps.alert);
   assert.equal(a.length, 1); assert.match(a[0].aps.alert.title, /ريموش عدّل قائمة أسعاره/); assert.match(a[0].aps.alert.body, /أضاف .*90 ريال/);
-  r = await post('/api/partner/tok1/menu', { prices: { pl_check: 10, pl_leak: 90 } });   // بلا تغيير
+  r = await post(`/api/partner/${sp.token}/menu`, { prices: { pl_check: 10, pl_leak: 90 } });   // بلا تغيير
   await wait(); assert.equal(calls.filter((c) => c.aps.alert).length, 1);
-  r = await post('/api/partner/tok1/menu', { craft: 'plumbing', suggest: { name: 'تركيب سخان شمسي', price: 300 } });
+  r = await post(`/api/partner/${sp.token}/menu`, { craft: 'plumbing', suggest: { name: 'تركيب سخان شمسي', price: 300 } });
   assert.equal(r.status, 200); await wait();
   const b = calls.filter((c) => c.aps.alert);
   assert.equal(b.length, 2); assert.match(b[1].aps.alert.title, /خدمة مقترحة تنتظر اعتمادك/); assert.match(b[1].aps.alert.body, /ريموش: تركيب سخان شمسي 300/);
