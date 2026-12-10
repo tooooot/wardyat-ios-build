@@ -294,7 +294,7 @@ class _ShopHomeState extends State<ShopHome> {
       InfoRow(key: const Key('more_add_workers'), icon: Icons.person_add_alt_1, title: 'أضف فنيين', sub: 'دعوة شخصية تضمّه لفريقك', onTap: _addWorkers),
       if (st?['quality'] != null) InfoRow(icon: Icons.verified_outlined, title: (q['strikes'] ?? 0) == 0 ? 'لا ملاحظات على فريقك' : 'ملاحظات على فريقك: ${q['strikes']}', sub: (q['strikes'] ?? 0) == 0 ? '' : 'يوقف المحل عند ${q['limit']}'),
       if (!viewing) ...[
-        InfoRow(key: const Key('more_account'), icon: Icons.person_outline, title: 'حسابي', sub: 'صورتك، وتبديل الدور', onTap: () => _push(const AccountScreen())),
+        InfoRow(key: const Key('more_account'), icon: Icons.person_outline, title: 'حسابي', sub: 'صورتك، حالتك، وسجلك', onTap: () => _push(const AccountScreen())),
         if (session.isOwner) InfoRow(icon: Icons.admin_panel_settings_outlined, title: 'لوحة الإشراف الكاملة', onTap: () => session.openStaff()),
         InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
       ],

@@ -170,7 +170,7 @@ const STAFF_ROLES = ['area', 'marketer', 'finance'];
 const CONTROL_RE = /^\/control\/(shop|worker|est)\/[^/]+$/;   // المشرف: يرى ويطلب الإيقاف فقط (التحقق في usercontrol.js)
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
-  area: [['GET', /^\/decision-map$/], ['POST', /^\/requests\/[^/]+\/(send|nudge|hold|transfer)$/], ['POST', /^\/workers\/[^/]+\/(release|keep|resend)$/], ['POST', /^\/tickets\/[^/]+\/propose$/], ['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
+  area: [['GET', /^\/decision-map$/], ['POST', /^\/requests\/[^/]+\/(send|nudge|hold|transfer)$/], ['POST', /^\/workers\/[^/]+\/(release|keep|resend)$/], ['POST', /^\/tickets\/[^/]+\/propose$/], ['POST', /^\/requests\/[^/]+\/revive$/], ['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
@@ -578,6 +578,8 @@ async function api(req, res, url) {
       else if (t.reporter === 'customer' && !r0.amount && !r0.up) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: 'إصلاح مجاني مطلوب', body: 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: t.requestId }, tag: 'wr-' + t.requestId }); }
       return send(res, 200, { ok: true, ticket: tickets.row(t), jobId: r0.job ? r0.job.id : null });
     } }
+  { const pv = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/requests\/([^/]+)\/revive$/);
+    if (pv) { const pt = partners.byToken(pv[1]); const r = pt && db().requests[pv[2]]; if (!r || require('./lib/ladder').people(r).pt?.id !== pt.id) return fail(res, 404, 'غير موجود'); const o = await reviveReq(r, { side: 's', name: pt.name, role: 'المحل' }); return o.ok ? send(res, 200, o) : fail(res, 400, o.error); } }
   { const pf = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/(commissions\/([^/]+)\/(void|keep)|workers\/([^/]+)\/cash|payout\/(got|missing))$/);
     if (pf) {
       const pt = partners.byToken(pf[1]); if (!pt) return fail(res, 404, 'غير موجود'); const inv = require('./lib/invoices'); const by = { side: 's', name: pt.name, role: 'المحل' };
@@ -609,7 +611,7 @@ async function api(req, res, url) {
       return send(res, 200, { items, team: partners.workersOf(pt).filter((x) => x.verified && x.claimed && !x.paused).map((x) => ({ id: x.id, name: x.name })), slaHours: tickets.SLA() });
     }
     if (m === 'POST' && pk[2]) {
-      const r0 = tickets.supervisorResolve(pt, pk[2], body); if (!r0.ok) return fail(res, 400, r0.error);
+      const r0 = tickets.supervisorResolve(pt, pk[2], body); if (!r0.ok) return fail(res, 400, r0.error);   // للنسخ القديمة من التطبيق؛ السكرتير يستعمل /act
       const t = r0.ticket; const q = db().requests[t.requestId]; stagePush(t, pt.userId); engine.event(q, 'ticket', r0.amount ? `قرّر المحل تعويضك ${r0.amount} ريال، وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني الضمان في طريقه إليك بلا كلفة' : 'سيصلحه الفني مجاناً'); store.save(); pushRequest(q);
       ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني آخر في طريقه إليك بلا أي كلفة' : 'سيصلح الفني المشكلة مجاناً', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
       if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); ping(w2.userId, { title: 'عمل ضمان جديد', body: 'افتح الطلب وتوجّه للعميل (بلا فاتورة)', data: { type: 'assigned', id: r0.job.id }, tag: 'req-' + r0.job.id, urgent: true }); } }
@@ -917,6 +919,35 @@ async function api(req, res, url) {
     const L = String(body.lang || ''); if (!LANGS_ALL[L]) return fail(res, 400, 'لغة غير معروفة');
     user.lang = L; const wk = Object.values(db().workers).find((x) => x.userId === user.id); if (wk && collection.LANGS[L]) wk.lang = L;
     store.save(); return send(res, 200, { ok: true, lang: L });
+  }
+  if (p === '/api/me/file' && m === 'GET') {   // «حسابي»: من أنا، أين أتبع، حالتي وسببها وفعلها، وسجلي كما يراه النظام (نقد 2026-12-10)
+    const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
+    const w = Object.values(db().workers).find((x) => x.userId === user.id && !x.test); const pt = Object.values(db().partners || {}).find((x) => x.userId === user.id);
+    const cover = require('./lib/cover'); const out = { lines: [], status: null, record: null, signIn: [...new Set((user.identities || []).map((i) => ({ google: 'Google', apple: 'Apple' })[i.provider] || i.provider))] };
+    const supLine = (sh) => { const c = sh && cover.supOfShop(sh); if (!c) return 'لا مشرف لحيّك بعد'; const s = Object.entries(db().staff || {}).find(([h]) => h.startsWith(c.sid)); return `مشرفك: ${(s && s[1].name) || c.name || 'مشرف'}${c.acting ? ' (بالنيابة)' : ''}`; };
+    if (w) {
+      const wp = w.partnerId && (db().partners || {})[w.partnerId]; const sh = wp && wp.shopId && (db().shops || {})[wp.shopId];
+      out.lines.push(`فني ${engine.craftName(w.craft)}${wp ? ` في محل ${wp.name}` : ' بلا محل بعد'}`); if (wp) out.lines.push(supLine(sh));
+      const od = collection.overdue(w);
+      out.status = w.suspendedAt ? { tone: 'bad', text: 'حسابك موقوف من الإدارة' }
+        : w.hold ? { tone: 'bad', text: w.hold.justified ? 'كتبت سببك، وننتظر قرار من جمّدك' : 'استقبالك مجمّد حتى تكتب سبب تأخرك', go: 'tasks', label: 'اكتب السبب' }
+          : od ? { tone: 'bad', text: 'استقبالك متوقف: مضى موعد فاتورتك', go: 'collect', label: 'سدّد الفاتورة' }
+            : !w.verified ? { tone: 'warn', text: 'لم يُعتمد حسابك بعد' }
+              : !w.online ? { tone: 'warn', text: 'الاستقبال مطفأ', go: 'online', label: 'شغّل الاستقبال' } : { tone: 'ok', text: 'تستقبل الطلبات الآن' };
+      const reqs = Object.values(db().requests).filter((r) => !r.test);
+      out.record = { jobs: w.jobs || 0, rating: w.ratingCount ? Math.round(w.rating * 10) / 10 : null, late: reqs.filter((r) => (r.dropped || []).some((y) => y.workerId === w.id)).length, red: reqs.filter((r) => r.assignedWorkerId === w.id && r.status === 'done' && satx.of(r).level === 'red').length };
+    } else if (pt) {
+      const sh = pt.shopId && (db().shops || {})[pt.shopId]; const team = Object.values(db().workers).filter((x) => x.partnerId === pt.id && !x.partnerRemoved && !x.test);
+      out.lines.push(`صاحب محل ${pt.name}`, `فريقك: ${team.length} فني`, supLine(sh));
+      out.status = pt.status === 'active' ? { tone: 'ok', text: 'محلك يستقبل الطلبات' } : { tone: 'bad', text: 'محلك موقوف من الإدارة' };
+    } else if (who) {
+      out.lines.push(who.role === 'owner' ? 'مالك التطبيق' : `مشرف${(who.districts || []).length ? ` على ${(who.districts || []).length} حي` : ''}`); out.status = { tone: 'ok', text: 'حسابك فعّال' };
+    } else {
+      const mine = Object.values(db().requests).filter((r) => r.customerId === user.id && !r.test);
+      out.lines.push(`عميل · ${mine.length} طلب`);
+      out.status = user.unpaidHold ? { tone: 'bad', text: 'طلباتك موقوفة حتى تسدد أجرة طلب سابق' } : user.suspended ? { tone: 'bad', text: 'حسابك موقوف' } : { tone: 'ok', text: 'حسابك فعّال' };
+    }
+    return send(res, 200, out);
   }
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
@@ -1408,7 +1439,7 @@ const chaseFx = {
     if (w.userId) rt.emit(w.userId, 'assigned', { id: r.id });
     return null;
   },
-  subs: (r) => engine.nearbyWorkers(r.craft, r, cfg.directRadiusKm, r.test).map((x) => x.w)
+  subs: (r) => engine.nearbyWorkers(r.craft, r, cfg.directRadiusKm, r.test).filter((x) => !(x.d > Number(process.env.SUB_KM || 30))).map((x) => x.w)   // البديل يصل فعلاً (قرار 2026-12-10)
     .filter((x) => x.id !== r.assignedWorkerId && x.userId && !(r.dropped || []).some((y) => y.workerId === x.id) && !isBusy(x)).slice(0, 5).map((x) => x.id),
   assignTo: (r, nw, by) => {
     if (!['assigned', 'enroute'].includes(r.status)) return 'الطلب لم يعد بانتظار فني';
@@ -1505,6 +1536,18 @@ function releaseWorker(w, how, who) {
 const adminWho = (req) => adminBy(req);
 const shopWho = (pt) => ({ side: 's', name: pt.name || 'المحل', role: 'المحل' });
 
+/** «أعد طلبه بأولوية»: الطلب الملغى بسببنا يعود للبحث، وأول ما يُعرض عليه أقرب الفنيين، ويُبلَّغ العميل */
+async function reviveReq(r, who) {
+  if (!['cancelled', 'expired'].includes(r.status)) return { ok: false, error: 'الطلب ليس ملغى' };
+  if (r.cancelReason === 'customer') return { ok: false, error: 'ألغاه العميل بنفسه' };
+  Object.assign(r, { status: 'searching', priority: true, revivedAt: now(), deadline: now() + 60 * 60000, assignedWorkerId: null, offers: [] });
+  delete r.cancelReason; delete r.cancelledAt; delete r.closedBy; delete r.closeNote; delete r.followed;
+  engine.event(r, 'revived', `أعاد ${who.name} الطلب للبحث بأولوية`, who);
+  await engine.dispatch(r); store.save(); pushRequest(r);
+  ping(r.customerId, { title: 'أعدنا طلبك بأولوية', body: 'نعتذر عن التأخير. نبحث لك الآن عن أقرب فني', data: { type: 'request', id: r.id }, tag: 'req-' + r.id });
+  return { ok: true, status: r.status };
+}
+
 function closeForWorkers(r, exceptWorkerId) {
   for (const id of r.notified || []) { const w = db().workers[id]; if (w && w.userId && id !== exceptWorkerId) rt.emit(w.userId, 'requestClosed', { id: r.id }); }
 }
@@ -1580,6 +1623,15 @@ function rtSweep() {
   staffTick();
   shopnotify.run(ping).catch(logErr);
   try { turnNudges(); } catch (e) { logErr(e); }
+  try {   // سؤال الرضا آلياً مرة واحدة بدل بطاقة «اتصل واسأل» (نقد 2026-12-10)
+    for (const r of Object.values(db().requests)) {
+      if (r.test || r.satPinged || r.satisfaction || r.review) continue;
+      const unrated = r.status === 'done' && r.doneAt && now() - r.doneAt > 24 * 3600e3 && now() - r.doneAt < 7 * 24 * 3600e3;
+      if (!unrated && !satx.askable(r)) continue;
+      r.satPinged = now(); ping(r.customerId, { title: unrated ? 'كيف كان الفني؟' : 'هل أنت راضٍ عن إنهاء طلبك؟', body: 'ضغطة واحدة تساعدنا نخدمك أفضل', data: { type: 'request', id: r.id }, tag: 'sat-' + r.id });
+    }
+  } catch (e) { logErr(e); }
+  try { for (const r of Object.values(db().requests)) if (r.test && ['searching', 'open', 'waiting'].includes(r.status) && now() - (r.createdAt || 0) > 24 * 3600e3) { r.status = 'cancelled'; r.cancelReason = 'test_expired'; r.cancelledAt = now(); } } catch (e) { logErr(e); }
   try { collection.tick(ping, () => staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner')); } catch (e) { logErr(e); }
   network.sweep(); network.restore();
   for (const r of casefile.due()) ping(r.customerId, { title: 'هل انحلت المشكلة؟', body: 'جوابك يغلق الملف أو يفتح شكوى', data: { type: 'status', id: r.id }, tag: 'rep-' + r.id });
@@ -2302,6 +2354,8 @@ async function admin(req, res, url, body) {
     const e = releaseWorker(w, mm[2] === 'resend' ? 'send' : mm[2] === 'keep' ? 'keep' : 'resume', adminWho(req));
     return e ? fail(res, 400, e) : send(res, 200, { ok: true });
   }
+  mm = p.match(/^\/requests\/([^/]+)\/revive$/);
+  if (mm && m === 'POST') { const r = d.requests[mm[1]]; if (!r || !inScope(req.admin, r)) return fail(res, 404, 'غير موجود'); const o = await reviveReq(r, adminBy(req)); return o.ok ? send(res, 200, o) : fail(res, 400, o.error); }
   mm = p.match(/^\/requests\/([^/]+)\/(expand|close|reassign)$/);
   if (mm && m === 'POST') {
     const r = d.requests[mm[1]]; if (!r) return fail(res, 404, 'غير موجود');

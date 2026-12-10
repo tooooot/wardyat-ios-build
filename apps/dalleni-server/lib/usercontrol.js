@@ -5,7 +5,7 @@ const d = () => store.data();
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const ACTIVE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
 const MOVABLE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted'];   // بعد بدء العمل لا يُنقل الطلب
-const ACTION_AR = { suspend: 'أُوقف مؤقتاً', resume: 'أُعيد للعمل', unapprove: 'أُلغي اعتماده', approve: 'أُعيد اعتماده', transfer: 'نُقلت عهدته', reassign: 'نُقل طلبه الجاري', ban: 'حُظر', unban: 'رُفع الحظر', delete: 'حُذف', ask_suspend: 'طلب المشرف إيقافه', dismiss_ask: 'رُفض طلب الإيقاف', self_delete: 'حذف حسابه بنفسه', register: 'سجّل في التطبيق', rejoin: 'عاد وسجّل من جديد', sup_request: 'طُلب إشرافه', sup_accept: 'قُبل الإشراف', sup_decline: 'اعتذر المشرف عن الإشراف' };
+const ACTION_AR = { hold: 'جُمّد حتى يبرر', release: 'أُعيد من التجميد', suspend: 'أُوقف مؤقتاً', resume: 'أُعيد للعمل', unapprove: 'أُلغي اعتماده', approve: 'أُعيد اعتماده', transfer: 'نُقلت عهدته', reassign: 'نُقل طلبه الجاري', ban: 'حُظر', unban: 'رُفع الحظر', delete: 'حُذف', ask_suspend: 'طلب المشرف إيقافه', dismiss_ask: 'رُفض طلب الإيقاف', self_delete: 'حذف حسابه بنفسه', register: 'سجّل في التطبيق', rejoin: 'عاد وسجّل من جديد', sup_request: 'طُلب إشرافه', sup_accept: 'قُبل الإشراف', sup_decline: 'اعتذر المشرف عن الإشراف' };
 const km = (a, b) => { if (!a || !b || a.lat == null || b.lat == null) return null; const R = Math.PI / 180; const x = Math.sin((b.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin((b.lng - a.lng) * R / 2) ** 2; return Math.round(12742 * Math.asin(Math.sqrt(x)) * 10) / 10; };
 
 /** من هو صاحب البطاقة فعلاً في سجلات دوره */
@@ -39,7 +39,7 @@ const activeJobs = (w) => Object.values(d().requests).filter((r) => r.assignedWo
 
 function statusOf(x) {
   if (persons.banned(x.who)) return 'banned';
-  if (x.role === 'worker' && x.w) return x.w.unapprovedAt ? 'unapproved' : x.w.suspendedAt ? 'suspended' : x.w.verified ? 'active' : 'pending';
+  if (x.role === 'worker' && x.w) return x.w.unapprovedAt ? 'unapproved' : x.w.suspendedAt ? 'suspended' : x.w.hold ? 'frozen' : x.w.verified ? 'active' : 'pending';
   if (x.role === 'shop' && x.p) return x.p.status === 'active' ? 'active' : x.p.status;
   if (x.role === 'est' && x.e) return x.e.unapprovedAt ? 'unapproved' : x.e.status === 'suspended' ? 'suspended' : x.e.confirmedAt ? 'active' : 'pending';
   if (x.role === 'supervisor' && x.s) return x.s.suspended ? 'suspended' : 'active';
@@ -55,7 +55,7 @@ function holds(x) {
   for (const p of owned || []) add('ownshop', `محل «${p.name}» يبقى بلا من يديره إن حذفته`, 1, false);
   if (x.w) {
     add('jobs', 'طلبات جارية', activeJobs(x.w).length);
-    add('due', 'ريال مستحقة عليه', (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((a, c) => a + c.amount, 0));
+    add('due', 'ريال مستحقة عليه', (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due' && !require('./invoices').disputed(c)).reduce((a, c) => a + c.amount, 0));
   }
   if (x.role === 'shop' && x.p) {
     add('team', 'فنيون في فريقه', teamOf(x.p).length);
@@ -127,12 +127,43 @@ function history(x) {
   return [...dec, ...ev].sort((a, b) => b.t - a.t);
 }
 
+const ST_AR = { searching: 'يبحث', open: 'يبحث', waiting: 'ينتظر فنياً', assigned: 'فني في الطريق', enroute: 'فني في الطريق', arrived: 'الفني وصل', inspecting: 'معاينة', quoted: 'فاتورة', working: 'قيد العمل', done: 'انتهى', cancelled: 'أُلغي', expired: 'انتهت مهلته' };
+const OPEN_ST = ['searching', 'open', 'waiting', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working'];
+/** طلباته: الجارية أولاً ثم الأحدث، كل طلب يُفتح بضغطة (نقد 2026-12-10) */
+function requestsOf(x) {
+  const team = x.p ? new Set(teamOf(x.p).map((w) => w.id)) : null;
+  const mine = (r) => (x.w && (r.assignedWorkerId === x.w.id || (r.dropped || []).some((y) => y.workerId === x.w.id))) || (x.u && x.role === 'customer' && r.customerId === x.u.id) || (team && (team.has(r.assignedWorkerId) || (r.cover && r.cover.pt === x.p.id)));
+  return Object.values(d().requests).filter((r) => !r.test && mine(r)).sort((a, b) => (OPEN_ST.includes(b.status) ? 1 : 0) - (OPEN_ST.includes(a.status) ? 1 : 0) || b.createdAt - a.createdAt).slice(0, 12).map((r) => {
+    const u = d().users[r.customerId] || {}; const w = d().workers[r.assignedWorkerId] || {}; const late = x.w && (r.dropped || []).some((y) => y.workerId === x.w.id);
+    return { id: r.id, craft: require('./engine').craftName(r.craft), status: ST_AR[r.status] || r.status, open: OPEN_ST.includes(r.status), at: r.createdAt, who: x.role === 'customer' ? w.name || null : u.name || 'عميل', price: r.price || 0, late: !!late, sat: require('./sat').of(r).level };
+  });
+}
+/** سجل أدائه قبل أي قرار: التأخر ومبرراته، البلاغات الثابتة، التقييم، رضا عملائه */
+function recordOf(x) {
+  if (!x.w) return null; const w = x.w; const all = Object.values(d().requests).filter((r) => !r.test);
+  const drops = all.filter((r) => (r.dropped || []).some((y) => y.workerId === w.id));
+  const tk = Object.values(d().tickets || {}).filter((t) => t.workerId === w.id && t.reporter === 'customer');
+  const mine = all.filter((r) => r.assignedWorkerId === w.id && r.status === 'done');
+  return { jobs: w.jobs || mine.length, rating: w.ratingCount ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, late: drops.length,
+    justified: drops.filter((r) => (r.justify || {})[w.id]).map((r) => ({ id: r.id, text: r.justify[w.id].text || r.justify[w.id] })).slice(0, 5),
+    tickets: tk.length, upheld: tk.filter((t) => ['upheld', 'resolved'].includes(t.status)).length, red: mine.filter((r) => require('./sat').of(r).level === 'red').length,
+    hold: w.hold ? { by: (w.hold.by || {}).name || null, at: w.hold.at, justified: w.hold.justified ? w.hold.justified.text : null } : null };
+}
+/** ما يغطيه بالنيابة: محلات المشرف، وطلبات المحل */
+function actingOf(x) {
+  if (x.sid) { const n = Object.values(d().shops || {}).filter((sh) => { const c = require('./cover').supOfShop(sh); return c && c.acting && c.sid === x.sid; }).length; return n ? `يشرف بالنيابة على ${n} محل بلا مشرف` : null; }
+  if (x.p) { const n = Object.values(d().requests).filter((r) => OPEN_ST.includes(r.status) && r.cover && r.cover.pt === x.p.id && (r.cover.ptKm || r.cover.forced)).length; return n ? `يغطي بالنيابة ${n} طلب خارج حيّه` : null; }
+  return null;
+}
+
 function view(role, id, by) {
   const x = resolve(role, id, by); if (!x) return null;
   const status = statusOf(x); const h = holds(x); const owner = by.type === 'owner';
   const rec = persons.get(x.who) || {};
   const exists = !!(x.w || x.p || x.e || x.s || x.u);
   const a = [];
+  const lastDrop = x.w && Object.values(d().requests).filter((r) => (r.dropped || []).some((y) => y.workerId === x.w.id && Date.now() - y.at < 3 * 864e5) && !((r.justify || {})[x.w.id])).sort((p, q) => q.createdAt - p.createdAt)[0];
+  if (x.w && x.w.hold) a.push('release'); else if (lastDrop) a.push('hold');
   if (!owner) a.push('ask_suspend');
   else {
     if (exists) {
@@ -146,7 +177,7 @@ function view(role, id, by) {
   const owed = owner && x.w ? (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((s, c) => s + c.amount, 0) : 0;
   const dues = owed > 0 ? { workerId: x.w.id, amount: owed } : null;
   const linkWorker = owner && x.w && !require('./shoprule').shopOk(x.w) && status === 'pending' ? x.w.id : null;
-  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, banned: persons.banned(x.who), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), nearest: owner && role === 'shop' && x.p && teamOf(x.p).length ? nearestShop(x) : null, canForce: owner && role === 'shop' && h.some((y) => y.blocking) && h.every((y) => !y.blocking || y.key === 'team'), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
+  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, requests: requestsOf(x), record: recordOf(x), acting: actingOf(x), invoices: x.w ? require('./invoices').forWorker(x.w).filter((f) => f.closed).slice(0, 3) : [], banned: persons.banned(x.who), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), nearest: owner && role === 'shop' && x.p && teamOf(x.p).length ? nearestShop(x) : null, canForce: owner && role === 'shop' && h.some((y) => y.blocking) && h.every((y) => !y.blocking || y.key === 'team'), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
 }
 
 function suspend(x, reason) {
@@ -169,7 +200,16 @@ function act(role, id, by, body) {
   const action = String(body.action || ''); const reason = String(body.reason || '').trim().slice(0, 160); const to = String(body.to || '');
   const owner = by.type === 'owner'; let moved = null;
   const log = (a, why) => persons.note(x.who, role, a, why, by.name);
-  if (!owner && action !== 'ask_suspend') throw err('هذا الإجراء للمدير وحده. اطلب الإيقاف وهو يقرّر', 403);
+  if (!owner && !['ask_suspend', 'hold', 'release'].includes(action)) throw err('هذا الإجراء للمدير وحده. اطلب الإيقاف وهو يقرّر', 403);
+  if (action === 'hold' || action === 'release') {   // «جمّد حتى يبرر» من الملف، ويعيده من جمّده أو من فوقه
+    if (!x.w) throw err('للفني فقط');
+    const by0 = { side: owner ? 'm' : 'a', name: by.name, role: owner ? 'المالك' : 'المشرف' };
+    if (action === 'release') { if (!x.w.hold) throw err('ليس مجمّداً'); delete x.w.hold; log('release', reason); store.save(); return { ok: true }; }
+    const r = Object.values(d().requests).filter((q) => (q.dropped || []).some((y) => y.workerId === x.w.id && Date.now() - y.at < 3 * 864e5)).sort((p, q) => q.createdAt - p.createdAt)[0];
+    if (!r) throw err('لا طلب سُحب منه مؤخراً'); if (x.w.hold) throw err('مجمّد من قبل');
+    x.w.hold = { request: r.id, by: by0, at: Date.now() }; x.w.online = false;
+    require('./engine').event(r, 'frozen', `جمّد ${by0.name} استقبال ${x.w.name} حتى يبرر تأخره`, by0); log('hold', reason); store.save(); return { ok: true };
+  }
   if (['suspend', 'unapprove', 'ban', 'delete', 'ask_suspend'].includes(action) && !reason) throw err('اذكر السبب');
   if (action === 'ask_suspend') {
     const p = persons.ensure(x.who); if (!p) throw err('لا رقم له');

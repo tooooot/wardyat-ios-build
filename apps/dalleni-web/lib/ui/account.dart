@@ -6,6 +6,7 @@ import 'widgets.dart';
 import 'net/setup.dart';
 import 'net/invite_claim.dart';
 import '../api.dart';
+import 'worker_home.dart' show workerEarningsRoute;
 
 /// حسابي: الاسم والجوال، وتغيير الدور (عميل / فني / الإدارة) والخروج. الدور يُغيَّر من هنا فقط، لا من الخريطة.
 class AccountScreen extends StatelessWidget {
@@ -52,6 +53,8 @@ class AccountScreen extends StatelessWidget {
             ]),
           ),
         ]),
+        const SizedBox(height: 14),
+        const _MyFile(),
         if (w != null && onEditWorker != null) ...[
           const SizedBox(height: 14),
           OutlinedButton.icon(key: const Key('edit_worker'), onPressed: onEditWorker, icon: const Icon(Icons.edit_outlined), label: const Text('تعديل ملفي كفني')),
@@ -107,5 +110,55 @@ class _MyPhotoState extends State<_MyPhoto> {
         Text(photo == null ? 'أضف صورتك' : 'غيّرها', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
       ]),
     );
+  }
+}
+
+
+/// «حسابي»: من أنا وأين أتبع، حالتي وسببها وزر حلّها، وسجلي كما يراه النظام، وطريقة دخولي (نقد 2026-12-10)
+class _MyFile extends StatefulWidget {
+  const _MyFile();
+  @override
+  State<_MyFile> createState() => _MyFileState();
+}
+
+class _MyFileState extends State<_MyFile> {
+  Map<String, dynamic>? f;
+  @override
+  void initState() {
+    super.initState();
+    Api.get('/api/me/file').then((j) { if (mounted) setState(() => f = j); }).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = f;
+    if (d == null) return const SizedBox.shrink();
+    final st = d['status'] as Map?;
+    final tone = '${st?['tone']}';
+    final color = tone == 'bad' ? const Color(0xFFC62828) : tone == 'warn' ? const Color(0xFFE67700) : const Color(0xFF12805C);
+    final rec = d['record'] as Map?;
+    return Column(key: const Key('my_file'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final l in (d['lines'] as List? ?? const [])) Text('$l', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+      if (st != null) Card(
+        key: const Key('my_status'),
+        color: color.withValues(alpha: 0.08),
+        margin: const EdgeInsets.only(top: 10),
+        child: ListTile(
+          leading: Icon(tone == 'ok' ? Icons.check_circle : Icons.error_outline, color: color),
+          title: Text('${st['text']}', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+          trailing: st['go'] == null ? null : FilledButton(key: const Key('my_status_go'), onPressed: () => st['go'] == 'collect' ? Navigator.of(context).push(workerEarningsRoute()) : Navigator.of(context).popUntil((r) => r.isFirst), child: Text('${st['label']}')),
+        ),
+      ),
+      if (rec != null) Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Wrap(key: const Key('my_record'), spacing: 8, runSpacing: 6, children: [
+          Chip(label: Text('أعمالي: ${rec['jobs']}')),
+          Chip(label: Text('تقييمي: ${rec['rating'] ?? '—'}')),
+          Chip(label: Text('سُحب مني طلب: ${rec['late']}')),
+          if ((rec['red'] ?? 0) > 0) Chip(label: Text('عملاء غير راضين: ${rec['red']}')),
+        ]),
+      ),
+      if ((d['signIn'] as List? ?? const []).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('تدخل بـ ${(d['signIn'] as List).join(' و')}', style: const TextStyle(color: Color(0xFF454E66)))),
+    ]);
   }
 }

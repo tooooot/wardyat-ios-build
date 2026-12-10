@@ -112,6 +112,7 @@ function tick(ping, ownerUsers, now = Date.now()) {
   }
   // صدور الفاتورة يوم 1: إشعار واحد للفني بكل فاتورة عليها مبلغ
   const seen = (d().invoiceSeen = d().invoiceSeen || {});
+  for (const k of Object.keys(seen)) if (now - seen[k] > 100 * DAY) { delete seen[k]; changed = true; }
   for (const w of Object.values(d().workers)) {
     if (w.test || !w.userId) continue;
     for (const f of inv().forWorker(w, now).filter((x) => x.closed && x.due > 0)) {

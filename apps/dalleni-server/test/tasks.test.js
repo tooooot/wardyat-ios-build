@@ -84,18 +84,19 @@ test('تسجيل التذكير: المشرف لا يسجّل على دعوة غ
   assert.ok(tasks.mark({ invite: 'v2', how: 'wa' }, { role: 'owner' }).ok);
 });
 
-test('رضا العميل: من ألغى لتأخرنا ومن قيّم بنجمتين يُتابَع، وبعد التسجيل تختفي', () => {
+test('رضا العميل: الإلغاء لتأخرنا يُسأل آلياً ولا بطاقة؛ إن قال «غير راضٍ» فالفعل «أعد طلبه بأولوية»، ونجمتان تُتابَع', () => {
   const d = store.data(); const now = Date.now();
   d.users.c3 = { id: 'c3', name: 'أبو سعد', phone: '966555000003' };
   d.requests.q3 = { id: 'q3', customerId: 'c3', craft: 'ac', status: 'cancelled', cancelReason: 'too_slow', cancelledAt: now - 30 * 3600e3, createdAt: now - 31 * 3600e3, events: [] };
   d.requests.q4 = { id: 'q4', customerId: 'c3', craft: 'ac', status: 'done', doneAt: now - 864e5, review: { workerRating: 2, shopRating: null, at: now - 30 * 3600e3 }, createdAt: now - 2 * 864e5, events: [] };
   const it = list();
-  const lost = it.find((x) => x.id === 'lost:q3'); const sad = it.find((x) => x.id === 'sad:q4');
-  assert.ok(lost && sad); assert.equal(sad.sev, 'critical');
-  assert.equal(lost.fix.op, 'call'); assert.deepEqual(lost.fix.mark.body, { request: 'q3', kind: 'lost' });
+  const sad = it.find((x) => x.id === 'sad:q4');
+  assert.ok(!it.some((x) => /^(lost|sad):q3$/.test(x.id)), 'لم يجب بعد: لا بطاقة'); assert.ok(sad); assert.equal(sad.sev, 'critical');
   assert.ok(sad.alts.some((a) => a.go === 'request:q4'), 'ملف الإجراء للتعويض');
-  assert.ok(tasks.followed({ request: 'q3', kind: 'lost' }, admin).ok);
-  assert.ok(!list().some((x) => x.id === 'lost:q3'));
+  d.requests.q3.satisfaction = { ok: false, at: now };
+  const s3 = list().find((x) => x.id === 'sad:q3'); assert.ok(s3); assert.match(s3.fix.path, /q3\/revive$/); assert.ok(s3.alts.some((a) => a.op === 'call'), 'الاتصال بديل');
+  assert.ok(tasks.followed({ request: 'q3', kind: 'unhappy' }, admin).ok);
+  assert.ok(!list().some((x) => x.id === 'sad:q3'));
 });
 
 test('البديل: محل لم يقبل فنيه يوماً يظهر للمالك', () => {
@@ -169,7 +170,8 @@ test('السلّم: حي بلا محل ولا مشرف لا يقدّم الما�
   const d = store.data(); const now = Date.now();
   d.users.cN = { id: 'cN', name: 'أبو خالد', phone: '966555000099', role: 'customer' };
   d.requests.rN = { id: 'rN', customerId: 'cN', craft: 'paint', status: 'cancelled', cancelReason: 'too_slow', cancelledAt: now - 2 * 3600e3, createdAt: now - 3 * 3600e3, lat: 30.5, lng: 47.5, events: [] };
-  assert.ok(!list().some((x) => x.id === 'lost:rN'));
+  d.requests.rN.satisfaction = { ok: false, at: now };
+  assert.ok(!list().some((x) => x.id === 'sad:rN'));
   d.requests.rN.cancelledAt = now - 25 * 3600e3;
-  assert.ok(list().some((x) => x.id === 'lost:rN'));
+  assert.ok(list().some((x) => x.id === 'sad:rN'));
 });

@@ -5,10 +5,13 @@ import '../../api.dart';
 import '../widgets.dart' show confirmSheet;
 import 'common.dart';
 import 'link_shop.dart';
+import '../case_screen.dart' show openCase;
 
 const _red = Color(0xFFC62828), _amber = Color(0xFFE67700), _green = Color(0xFF12805C);
-const kControlStatus = {'active': 'يعمل', 'pending': 'لم يُعتمد بعد', 'suspended': 'موقوف مؤقتاً', 'unapproved': 'أُلغي اعتماده', 'banned': 'محظور'};
+const kControlStatus = {'frozen': 'مجمّد حتى يبرر', 'active': 'يعمل', 'pending': 'لم يُعتمد بعد', 'suspended': 'موقوف مؤقتاً', 'unapproved': 'أُلغي اعتماده', 'banned': 'محظور'};
 const _actions = {
+  'hold': ('جمّده حتى يبرر تأخره', Icons.ac_unit, _amber),
+  'release': ('أعده من التجميد', Icons.play_circle_outline, _green),
   'ask_suspend': ('اطلب إيقافه من المدير', Icons.report_outlined, _amber),
   'suspend': ('أوقفه مؤقتاً', Icons.pause_circle_outline, _amber),
   'resume': ('أعده للعمل', Icons.play_circle_outline, _green),
@@ -20,6 +23,7 @@ const _actions = {
 };
 const _reasons = {
   'ask_suspend': ['شكاوى العملاء', 'تأخر متكرر', 'لا يرد', 'سلوك غير لائق'],
+  'hold': ['تأخر ولم يحضر', 'لم يرد على الملاحقة', 'سحب طلبات متكرر'],
   'suspend': ['شكاوى العملاء', 'تأخر متكرر', 'لا يرد', 'عليه مستحقات'],
   'unapprove': ['بيانات غير صحيحة', 'لم يعد يعمل معنا', 'لا يلتزم'],
   'ban': ['احتيال', 'أخذ المال خارج التطبيق', 'إساءة للعميل', 'مخالفات متكررة'],
@@ -151,6 +155,37 @@ class _ControlScreenState extends State<ControlScreen> {
               Text('حالته: ${kControlStatus['${d['status']}'] ?? d['status']}', key: const Key('ctl_status'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               if (d['banned'] is Map) Text('سبب الحظر: ${d['banned']['reason']}', style: const TextStyle(color: _red)),
               if (d['ask'] is Map) Card(child: ListTile(title: Text('المشرف ${d['ask']['by']} يطلب إيقافه'), subtitle: Text('${d['ask']['reason']}'), trailing: TextButton(key: const Key('ctl_dismiss'), onPressed: () => _post({'action': 'dismiss_ask'}), child: const Text('ارفض')))),
+              if (d['acting'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${d['acting']}', key: const Key('ctl_acting'), style: const TextStyle(color: _amber, fontWeight: FontWeight.w800))),
+              if (d['record'] is Map) ...[
+                _title('أداؤه'),
+                Wrap(key: const Key('ctl_record'), spacing: 8, runSpacing: 6, children: [
+                  for (final (k, v) in [
+                    ('أعماله', '${d['record']['jobs']}'),
+                    ('تقييمه', d['record']['rating'] == null ? '—' : '${d['record']['rating']} ★ (${d['record']['ratingCount']})'),
+                    ('مرات سُحب منه طلب', '${d['record']['late']}'),
+                    ('بلاغات عليه', '${d['record']['tickets']} (ثبت ${d['record']['upheld']})'),
+                    ('عملاء غير راضين', '${d['record']['red']}'),
+                  ]) Chip(label: Text('$k: $v')),
+                ]),
+                if (d['record']['hold'] is Map) Text('مجمّد${d['record']['hold']['by'] != null ? ' بقرار ${d['record']['hold']['by']}' : ''}${d['record']['hold']['justified'] != null ? ' · مبرره: «${d['record']['hold']['justified']}»' : ' · لم يبرر بعد'}', style: const TextStyle(color: _amber, fontWeight: FontWeight.w700)),
+                for (final j in maps(d['record']['justified'])) Text('• مبرر سابق: «${j['text']}»', style: const TextStyle(color: muted)),
+              ],
+              if (maps(d['invoices']).isNotEmpty) ...[
+                _title('فواتيره'),
+                for (final f in maps(d['invoices'])) Text('• ${f['label']}: ${switch ('${f['status']}') { 'paid' => 'مسدَّدة', 'overdue' => 'متأخرة ${f['due']} ريال', _ => 'عليه ${f['due']} ريال' }}${(f['disputed'] ?? 0) > 0 ? ' · قيد الاعتراض ${f['disputed']}' : ''}'),
+              ],
+              if (maps(d['requests']).isNotEmpty) ...[
+                _title('طلباته'),
+                for (final r in maps(d['requests'])) Card(child: ListTile(
+                  key: Key('ctl_req_${r['id']}'),
+                  dense: true,
+                  leading: Icon(r['open'] == true ? Icons.pending_actions : r['sat'] == 'red' ? Icons.sentiment_dissatisfied : Icons.check_circle_outline, color: r['open'] == true ? _amber : r['sat'] == 'red' ? _red : _green),
+                  title: Text('${r['craft']} · ${r['status']}${r['late'] == true ? ' · سُحب منه' : ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text('${r['who'] ?? ''}${(r['price'] ?? 0) > 0 ? ' · ${r['price']} ريال' : ''} · ${DateTime.fromMillisecondsSinceEpoch((r['at'] as num).toInt()).toString().substring(0, 10)}'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => openCase(context, '${r['id']}'),
+                )),
+              ],
               _title('في عهدته'),
               if (maps(d['holds']).isEmpty) const Text('لا شيء في عهدته', style: TextStyle(color: muted)),
               for (final h in maps(d['holds'])) Text('• ${h['n']} ${h['label']}', style: const TextStyle(fontSize: 16)),

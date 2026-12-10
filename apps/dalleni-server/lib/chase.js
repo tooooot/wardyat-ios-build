@@ -39,8 +39,8 @@ function reason(r, now = Date.now()) {
 // ── البدائل
 // فنيو المحل الموثّقون (المتصل أولاً) عدا الفني الحالي
 function team(r, c) {
-  return Object.values(d().workers).filter((o) => o.partnerId === c.partnerId && o.id !== r.assignedWorkerId && o.verified && o.userId && !o.suspendedAt && !o.hold && !o.test && (!o.craft || o.craft === r.craft))
-    .sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0)).map((o) => ({ id: o.id, name: o.name, online: !!o.online }));
+  const pt = (d().partners || {})[c.partnerId]; if (!pt) return [];
+  return require('./avail').team(pt, r, { except: r.assignedWorkerId }).map((o) => ({ id: o.id, name: o.name, online: !!o.online }));
 }
 // محلات أخرى نشطة لها فني موثّق في الحرفة، الأقرب للعميل أولاً
 function shops(r, c) {
