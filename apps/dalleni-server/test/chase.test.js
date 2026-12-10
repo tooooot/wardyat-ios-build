@@ -99,7 +99,7 @@ test('الفني يضغط «في الطريق» من الإشعار: تنتهي 
 
 test('«لا أستطيع»: يُعرض الطلب فوراً على أقرب الفنيين، وأول من يقبل يُسند إليه بلا إذن المحل', async () => {
   const t0 = Date.now(); sent.length = 0;
-  const d = store.data(); d.partners.p1.status = 'active';
+  const d = store.data(); d.partners.p1.status = 'active'; d.requests.q1.status = 'done';   // w3 أنهى طلبه فصار متاحاً
   d.requests.q3 = { id: 'q3', customerId: 'cust', craft: 'plumbing', status: 'assigned', assignedWorkerId: 'w1', assignedAt: t0 - 16 * MIN, createdAt: t0 - 20 * MIN, etaMin: 30, price: 120, lat: 22.8, lng: 39.03, events: [], referrals: [], offers: [], notified: [] };
   d.workers.w1.lastSeen = t0; store.save();
   chase.tick(chaseFx, t0);

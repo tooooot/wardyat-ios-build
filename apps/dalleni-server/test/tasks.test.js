@@ -8,7 +8,7 @@ const store = require('../lib/store'); const tasks = require('../lib/tasks');
 const admin = { role: 'owner', id: 'o1', name: 'المدير' }; const scope = { inScope: () => true, userInScope: () => true };
 const list = () => tasks.list(admin, scope).items;
 
-test('العميل المنتظر: الحديث يوسَّع بحثه، والقديم يُغلق، وكل طلب مهمة مستقلة', () => {
+test('العميل المنتظر: بلا محل عنده فني يكون الفعل «جنّد محلاً للحي»، والإغلاق والتوسيع بدائل (2026-12-10)، وكل طلب مهمة مستقلة', () => {
   const d = store.data(); const now = Date.now();
   d.users.c1 = { id: 'c1', name: 'أم سارة', phone: '966555000001', role: 'customer' };
   d.users.c2 = { id: 'c2', name: 'أبو فهد', phone: '966555000002', role: 'customer' };
@@ -18,8 +18,9 @@ test('العميل المنتظر: الحديث يوسَّع بحثه، والق
   const a = it.find((x) => x.id === 'req:q1'); const b = it.find((x) => x.id === 'req:q2');
   assert.ok(a && b);
   assert.match(a.what, /أم سارة ينتظر سباكة/); assert.match(a.why, /منذ 3 أيام/);
-  assert.equal(a.fix.op, 'post'); assert.match(a.fix.path, /q1\/close$/); assert.ok(a.fix.confirm);
-  assert.match(b.fix.path, /q2\/expand$/);
+  assert.equal(a.fix.op, 'open'); assert.equal(a.fix.go, 'addshop', 'الفعل قبل الإغلاق: جنّد محلاً');
+  assert.ok(a.alts.some((x) => /q1\/close$/.test(x.path || '') && x.confirm), 'الإغلاق بديل للقديم');
+  assert.ok(b.alts.some((x) => /q2\/expand$/.test(x.path || '')));
   assert.ok(b.alts.some((x) => x.op === 'call' && x.phone === '966555000002'));
   assert.ok(it.indexOf(a) < 2 && it.indexOf(b) < 2, 'المنتظرون أولاً');
   assert.ok(!it.some((x) => x.id.startsWith('al:') && /q1|q2/.test(JSON.stringify(x.fix))), 'لا يتكرر الطلب نفسه كتنبيه');
@@ -60,11 +61,11 @@ test('كل مهمة فيها ماذا حدث والمطلوب وزر حل واح
   }
 });
 
-test('لكل دور ما يملكه: المشرف لا يُعرض له إغلاق الطلب، فيصعد الاتصال', () => {
+test('لكل دور ما يملكه: المشرف لا يُعرض له إغلاق الطلب', () => {
   const area = { role: 'area', name: 'مشرف' };
   const can = (m, p) => !/\/requests\//.test(p);   // كصلاحيات مشرف المنطقة: لا إغلاق ولا توسيع
   const t = tasks.list(area, scope, { can }).items.find((x) => x.id === 'req:q1');
-  if (t) { assert.equal(t.fix.op, 'call'); assert.ok(!t.alts.some((a) => a.op === 'post' && /requests/.test(a.path))); }
+  if (t) { assert.notEqual(t.fix.op, 'post'); assert.ok(!t.alts.some((a) => a.op === 'post' && /requests/.test(a.path))); }
 });
 
 test('حوالة وهوية: الصورة في البطاقة والقرار بزر', () => {
