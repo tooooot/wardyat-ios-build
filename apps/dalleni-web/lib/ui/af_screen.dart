@@ -129,6 +129,7 @@ class _AfFileState extends State<AfFileScreen> {
         Positioned(top: 6, right: 6, child: _chip(bUrl != null ? 'قبل' : 'بعد', bUrl != null ? const Color(0xFFC5392B) : const Color(0xFF12805C), Colors.white)),
       ])),
       if (b != null && b['video'] == true) Padding(padding: const EdgeInsets.only(top: 6), child: Align(alignment: AlignmentDirectional.centerStart, child: RequestPhotos(id: '${f['id']}', n: 0, video: true, size: 72, base: '/api/requests/${f['id']}'))),
+      if (a != null && a['video'] == true) Padding(padding: const EdgeInsets.only(top: 6), child: Align(alignment: AlignmentDirectional.centerStart, child: Row(children: [RequestPhotos(id: '${a['rid']}', n: 0, video: true, worker: true, size: 72, base: '/api/requests/${a['rid']}'), const SizedBox(width: 8), const Text('فيديو الفني بعد العمل', style: TextStyle(fontSize: 12.5))]))),
       if (hasBefore && a == null) const Padding(padding: EdgeInsets.only(top: 6), child: Text('صورة «بعد» من الفني مطلوبة لإقفال الزيارة', style: TextStyle(fontSize: 12.5, color: Color(0xFF8A5200), fontWeight: FontWeight.w700))),
       if (stamp != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(stamp, key: const Key('af_stamp'), style: const TextStyle(fontSize: 12, color: Color(0xFF454E66)))),
     ])));

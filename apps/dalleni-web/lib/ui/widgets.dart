@@ -445,14 +445,16 @@ class RequestPhotos extends StatelessWidget {
   final double size;
   /// مسار الطلب: العادي للعميل والفني، ومسار الإدارة للمدير
   final String? base;
-  const RequestPhotos({super.key, required this.id, required this.n, this.video = false, this.size = 72, this.base});
+  /// فيديو الفني بعد العمل بدل فيديو المشكلة
+  final bool worker;
+  const RequestPhotos({super.key, required this.id, required this.n, this.video = false, this.size = 72, this.base, this.worker = false});
 
   String get _root => '${Api.base}${base ?? '/api/requests/$id'}';
   String _url(int i) => '$_root/photo/$i';
 
   Future<void> _play(BuildContext context) async {
     try {
-      final j = await Api.get('${base ?? '/api/requests/$id'}/video-url');
+      final j = await Api.get('${base ?? '/api/requests/$id'}/video-url${worker ? '?k=w' : ''}');
       await openExternal(j['url'].toString());
     } on ApiError catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -469,7 +471,7 @@ class RequestPhotos extends StatelessWidget {
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 6),
                 child: GestureDetector(
-                  key: const Key('play_video'),
+                  key: Key(worker ? 'play_worker_video' : 'play_video'),
                   onTap: () => _play(context),
                   child: Container(
                     width: size,

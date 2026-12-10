@@ -314,14 +314,26 @@ function attachVideo(r, user, token) {
     r.video = { file, kind, size: fs.statSync(path.join(dir, file)).size, at: now() }; return;
   }
 }
+// فيديو الفني بعد العمل (حتى 30 ثانية): يُحفظ مع تقرير الزيارة ويُقدَّم برابط موقّع منفصل
+function attachReportVideo(r, user, token) {
+  if (!r.report || !/^[A-Za-z0-9_]+-[a-f0-9]{16}$/.test(String(token || '')) || !String(token).startsWith(user.id + '-')) return;
+  const dir = dataDir('videos');
+  for (const kind of ['mp4', 'webm']) {
+    const src = path.join(dir, `up-${token}.${kind}`);
+    if (!fs.existsSync(src)) continue;
+    const file = `rw-${r.id}-${r.report.at}.${kind}`; fs.renameSync(src, path.join(dir, file));
+    r.report.video = { file, kind, size: fs.statSync(path.join(dir, file)).size, at: now() }; return;
+  }
+}
 function streamVideo(req, res, url, id) {
   const exp = Number(url.searchParams.get('e')); const sig = String(url.searchParams.get('s') || '');
-  const good = videoSig(id, exp);
+  const wk = url.searchParams.get('k') === 'w';
+  const good = videoSig(wk ? id + 'w' : id, exp);
   const same = sig.length === good.length && require('crypto').timingSafeEqual(Buffer.from(sig), Buffer.from(good));
   if (!same || !(exp > Date.now())) { res.writeHead(403); return res.end(); }
-  const r = db().requests[id]; if (!r || !r.video) { res.writeHead(404); return res.end(); }
-  const file = path.join(dataDir('videos'), path.basename(r.video.file)); if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-  const total = fs.statSync(file).size; const type = r.video.kind === 'webm' ? 'video/webm' : 'video/mp4';
+  const r = db().requests[id]; const vd = r && (wk ? r.report && r.report.video : r.video); if (!vd) { res.writeHead(404); return res.end(); }
+  const file = path.join(dataDir('videos'), path.basename(vd.file)); if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  const total = fs.statSync(file).size; const type = vd.kind === 'webm' ? 'video/webm' : 'video/mp4';
   const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (rg && (rg[1] || rg[2])) {
     let a = rg[1] === '' ? total - Number(rg[2]) : Number(rg[1]); let b = rg[1] === '' || rg[2] === '' ? total - 1 : Number(rg[2]);
@@ -764,8 +776,9 @@ async function api(req, res, url) {
   const vu = m === 'GET' && p.match(/^\/api\/requests\/([^/]+)\/video-url$/);
   if (vu) {
     const r = db().requests[vu[1]];
-    if (!r || !r.video || !canSeeRequestMedia(user, r)) return fail(res, 404, 'غير موجود');
-    const exp = now() + 15 * 60e3; return send(res, 200, { url: `${cfg.baseUrl}/api/v/${r.id}?e=${exp}&s=${videoSig(r.id, exp)}` });
+    const wk = url.searchParams.get('k') === 'w';
+    if (!r || !(wk ? r.report && r.report.video : r.video) || !canSeeRequestMedia(user, r)) return fail(res, 404, 'غير موجود');
+    const exp = now() + 15 * 60e3; return send(res, 200, { url: `${cfg.baseUrl}/api/v/${r.id}?e=${exp}&s=${videoSig(wk ? r.id + 'w' : r.id, exp)}${wk ? '&k=w' : ''}` });
   }
   const cp = m === 'GET' && p.match(/^\/api\/requests\/([^/]+)\/chat-photo\/([\w.-]+)$/);
   if (cp) {
@@ -1575,6 +1588,7 @@ async function worker(req, res, url, body, user) {
     }
     if (mm[2] === 'closing') {
       const o = casefile.closing(r, w, body); if (!o.ok) return fail(res, 400, o.error);
+      if (body.videoToken) { attachReportVideo(r, user, body.videoToken); store.save(); }
       pushRequest(r); caseReported(r, w, o.report); return send(res, 200, requestView(r));
     }
     if (mm[2] === 'report' && m === 'POST') {

@@ -77,3 +77,21 @@ test('ملف الطلب كمحادثة: شرح العميل بوسائطه ثم 
   const img = (tok) => fetch(`${base}/api/requests/${r.j.id}/chat-photo/${m1.j.msg.photo}`, { headers: { authorization: `Bearer ${tok}` } });
   assert.equal((await img(wt)).status, 200); assert.equal((await img(ct)).status, 200); assert.equal((await img(other)).status, 404);
 });
+
+test('فيديو الفني بعد العمل: يُرفق بالتقرير ويبثّه رابط موقّع منفصل للعميل والفني فقط', async () => {
+  const ct = await login('0500000331'); const other = await login('0500000332'); const wt = await login('0555000331', 'worker');
+  const d = store.data(); const wid = 'k' + wt.slice(0, 6); d.workers[wid] = { id: wid, userId: d.sessions[wt], name: 'ماجد', phone: wid, craft: 'plumbing', verified: true, claimed: true, online: true, lat: 21.54, lng: 39.17 };
+  const r = await call('POST', '/api/requests', { craft: 'plumbing', lat: 21.54, lng: 39.17, desc: 'تسريب', services: [], photos: [PNG] }, ct);
+  const rq = d.requests[r.j.id]; rq.assignedWorkerId = wid; rq.status = 'working'; rq.path = 'direct'; store.save();
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(2000, 5)]);
+  const up = await fetch(`${base}/api/upload/video`, { method: 'POST', headers: { authorization: `Bearer ${wt}`, 'content-type': 'video/mp4' }, body: mp4 });
+  const tk = (await up.json()).token; assert.ok(tk);
+  assert.equal((await call('GET', `/api/requests/${r.j.id}/video-url?k=w`, null, ct)).s, 404);        // لا فيديو بعد
+  const c = await call('POST', `/api/worker/requests/${r.j.id}/closing`, { photo: PNG, text: 'بدّلت الوصلة', result: 'done', videoToken: tk }, wt);
+  assert.equal(c.s, 200); assert.ok(rq.report.video && rq.report.video.size > 1000);
+  assert.equal((await call('GET', `/api/requests/${r.j.id}/video-url?k=w`, null, other)).s, 404);
+  const link = (await call('GET', `/api/requests/${r.j.id}/video-url?k=w`, null, ct)).j.url; assert.ok(/k=w/.test(link));
+  const full = await fetch(link.replace('http://t', base)); assert.equal(full.status, 200); assert.equal(Buffer.from(await full.arrayBuffer()).length, mp4.length);
+  assert.equal((await fetch(link.replace('http://t', base).replace('&k=w', ''))).status, 403);        // الرابط لا يفتح فيديو العميل
+  const wl = (await call('GET', `/api/requests/${r.j.id}/video-url?k=w`, null, wt)).s; assert.equal(wl, 200);
+});

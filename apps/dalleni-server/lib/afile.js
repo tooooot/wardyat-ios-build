@@ -74,9 +74,9 @@ function fileView(c) {
   const v = casefile.view(c); const t = c.ticket; const row = t ? tickets.row(t) : null; const tr = t && TURN[t.status];
   const l = t && tr ? left(t) : null;
   // قبل: صور العميل الأصلية للطلب؛ بعد: صورة الفني في تقرير الزيارة الأخيرة بختم وقتها وموقعها
-  const root = c.root; const rp = [...(c.chain || [])].reverse().map((r) => r.report).find((x) => x && x.photo) || null;
+  const root = c.root; const rq = [...(c.chain || [])].reverse().find((r) => r.report && r.report.photo) || null; const rp = rq ? rq.report : null;
   const before = (root.photos || []).length || root.video ? { n: (root.photos || []).length, video: !!root.video, path: `/api/requests/${root.id}/photo/0`, at: root.createdAt } : null;
-  const after = rp ? { name: rp.photo, at: rp.at, geo: rp.geo || null, by: (d().workers[rp.workerId] || {}).name || null } : null;
+  const after = rp ? { name: rp.photo, at: rp.at, geo: rp.geo || null, by: (d().workers[rp.workerId] || {}).name || null, video: !!rp.video, rid: rq.id } : null;
   const photos = [before && before.n ? 1 : 0, after ? 1 : 0].reduce((a, b) => a + b, 0);
   const timeline = (v.items || []).filter((x) => !['open'].includes(x.id)).map((x) => ({ at: x.at, text: x.text || (x.photo ? 'أُرفقت صورة' : x.voice ? 'تسجيل صوتي' : x.type === 'report' ? `تقرير الزيارة: ${x.resultName || ''}` : ''), who: x.name || '', kind: x.flag ? 'bad' : x.ok ? 'ok' : x.type === 'money' ? 'money' : 'info', photo: x.photo || null }))
     .filter((x) => x.text).slice(-60).reverse();

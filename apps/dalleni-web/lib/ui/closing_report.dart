@@ -1,4 +1,5 @@
 // تقرير الفني قبل إنهاء العمل: يتكلم بدل أن يكتب، وصورة بعد العمل مطلوبة.
+import 'dart:typed_data';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:image_picker/image_picker.dart';
@@ -24,6 +25,8 @@ class ClosingReportScreen extends StatefulWidget {
 class _ClosingState extends State<ClosingReportScreen> {
   String _fault = '', _result = '';
   String? _photo, _voice;
+  Uint8List? _video;
+  String _videoMime = 'video/mp4';
   int _sec = 0;
   bool _busy = false;
   final _text = TextEditingController();
@@ -43,6 +46,18 @@ class _ClosingState extends State<ClosingReportScreen> {
     }
   }
 
+  Future<void> _film() async {
+    try {
+      final v = await ImagePicker().pickVideo(source: ImageSource.camera, maxDuration: const Duration(seconds: 30));
+      if (v == null) return;
+      final b = await v.readAsBytes();
+      if (b.length > 38e6) return toast(context, 'المقطع كبير، صوّر مقطعاً أقصر');
+      if (mounted) setState(() { _video = b; _videoMime = v.path.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4'; });
+    } catch (_) {
+      if (mounted) toast(context, 'تعذّر فتح الكاميرا');
+    }
+  }
+
   String? get _missing => _photo == null
       ? 'صوّر بعد العمل'
       : _voice == null && _text.text.trim().isEmpty
@@ -57,7 +72,11 @@ class _ClosingState extends State<ClosingReportScreen> {
     setState(() => _busy = true);
     // ختم الدليل: موقع الفني وقت التقرير (اختياري، لا ينتظر أكثر من 3 ثوانٍ)
     final loc = await currentLocation().timeout(const Duration(seconds: 3), onTimeout: () => null).catchError((_) => null);
-    final j = await call(context, () => Api.post('/api/worker/requests/${widget.requestId}/closing', {if (loc != null) 'lat': loc.latitude, if (loc != null) 'lng': loc.longitude, 'fault': _fault, 'text': _text.text.trim(), 'voice': ?_voice, if (_voice != null) 'sec': _sec, 'photo': _photo, 'result': _result}));
+    final j = await call(context, () async {
+      String? vt;
+      if (_video != null) vt = (await Api.postBytes('/api/upload/video', _video!, _videoMime))['token'].toString();
+      return Api.post('/api/worker/requests/${widget.requestId}/closing', {'videoToken': ?vt, if (loc != null) 'lat': loc.latitude, if (loc != null) 'lng': loc.longitude, 'fault': _fault, 'text': _text.text.trim(), 'voice': ?_voice, if (_voice != null) 'sec': _sec, 'photo': _photo, 'result': _result});
+    });
     if (!mounted) return;
     if (j == null) return setState(() => _busy = false);
     Navigator.pop(context, true);
@@ -77,6 +96,8 @@ class _ClosingState extends State<ClosingReportScreen> {
           TextField(key: const Key('closing_text'), controller: _text, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: tr('أو اكتب'), border: OutlineInputBorder())),
           _title('صورة بعد العمل (مطلوبة)'),
           OutlinedButton.icon(key: const Key('closing_photo'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(64)), onPressed: _snap, icon: Icon(_photo == null ? Icons.photo_camera_outlined : Icons.check_circle, color: navy), label: Text(_photo == null ? 'صوّر' : 'صُوّرت ✓ أعد التصوير')),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(key: const Key('closing_video'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _film, icon: Icon(_video == null ? Icons.videocam_outlined : Icons.check_circle, color: navy), label: Text(_video == null ? 'فيديو قصير 30 ثانية (اختياري)' : 'صُوّر الفيديو ✓ أعد التصوير')),
           _title('النتيجة'),
           Wrap(spacing: 8, children: [for (final r in _results) ChoiceChip(key: Key('res_${r.$1}'), label: Text(r.$2), selected: _result == r.$1, onSelected: (_) => setState(() => _result = r.$1))]),
           const SizedBox(height: 18),
