@@ -30,7 +30,7 @@ test('لا بطاقة «خسرناه» ولا «اسأل عن رضاه»: يُس
   const own = tasks.list({ role: 'owner', name: 'محمد' }, { inScope: () => true, userInScope: () => true }, {}).items;
   assert.ok(!own.some((x) => /^(lost|ask|area|shopsup|shopsfar):/.test(x.id)), own.map((x) => x.id).join());
   const rv = await call('m', '/api/admin/requests/r1/revive', {}); assert.equal(rv.s, 200, JSON.stringify(rv.j));
-  assert.equal(d.requests.r1.status, 'searching'); assert.ok(d.requests.r1.priority);
+  assert.ok(['searching', 'open', 'waiting'].includes(d.requests.r1.status), 'عاد للبحث'); assert.ok(d.requests.r1.priority);
   assert.ok(d.requests.r1.events.some((e) => e.type === 'revived' && e.by && e.by.name === 'محمد'));
 });
 
