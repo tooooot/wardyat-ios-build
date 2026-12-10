@@ -1062,7 +1062,6 @@ async function api(req, res, url) {
         const est = inv.estId ? network.ests()[inv.estId] : null;
         return send(res, 200, { ok: true, type: inv.type, setup: { token: inv.token, key: inv.setupKey, type: inv.type, name: inv.name, by: inv.by.name, estName: est ? est.name : null } });
       }
-      if (inv.type === 'supervisor' && !inv.partnerId) return send(res, 200, { ok: true, type: inv.type, message: 'صرت مشرف منطقة', setup: { token: inv.token, key: inv.setupKey, type: inv.type, name: inv.name, by: inv.by.name, ...network.ownShopHint(inv) } });
       return send(res, 200, { ok: true, type: inv.type, message: { supervisor: 'صرت مشرف منطقة', shop: 'ارتبط محلك', est: 'ارتبطت مؤسستك' }[inv.type] || 'تم الربط' });
     }
     const mt = String(body.path || '').match(/^\/([ij])\/([a-f0-9]{32})$/); if (!mt) return fail(res, 400, 'رابط غير صالح');

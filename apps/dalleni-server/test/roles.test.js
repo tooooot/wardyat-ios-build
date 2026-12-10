@@ -14,20 +14,32 @@ const user = (id, email, token) => { const d = store.data(); d.users[id] = { id,
 const app = async (token, m, p, body) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json() }; };
 
 let inv; let staffId;
-test('المشرف يرتبط ثم يسجّل محله: صفحة محل وإشراف معاً', async () => {
+test('المشرف يرتبط مشرفاً بلا محل: لا نموذج محل، ومحله المسجّل يُجمَّد', async () => {
   const r = await admin('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'خالد', phone: '0555123000' }], district: dd.id });
   assert.equal(r.s, 200);
   inv = Object.values(network.invites()).find((x) => x.phone === '966555123000');
   user('sup1', 'sup@example.com', 'tok-sup');
   const b = await app('tok-sup', 'POST', '/api/link/bind', { path: `/l/${inv.token}` });
-  assert.equal(b.s, 200); assert.equal(b.j.setup.type, 'supervisor');
+  assert.equal(b.s, 200); assert.ok(!b.j.setup, 'لا نموذج محل للمشرف');
   staffId = inv.staffId;
-  const s = await app('tok-sup', 'POST', `/api/link/setup/${inv.token}`, { key: b.j.setup.key, crafts: ['ac'], lat: dd.lat, lng: dd.lng });
-  assert.equal(s.s, 200);
+  const s = await app('tok-sup', 'POST', `/api/link/setup/${inv.token}`, { key: inv.setupKey, crafts: ['ac'], lat: dd.lat, lng: dd.lng });
+  assert.ok(!inv.partnerId, 'لم يُنشأ محل للمشرف');
   const me = (await app('tok-sup', 'GET', '/api/me/network')).j;
-  assert.ok(me.shop); assert.ok(me.supervisor);
-  const p = store.data().partners[inv.partnerId];
-  assert.equal(store.data().shops[p.shopId].supervisorId, staffId);   // محله يتبعه (قاعدة قائمة)
+  assert.ok(!me.shop); assert.ok(me.supervisor);
+  assert.equal(Object.values(store.data().partners || {}).filter((x) => x.userId === 'sup1' && x.status === 'active').length, 0);
+});
+
+test('محل سُجّل برقم المشرف أو حسابه يُجمَّد عند الإعداد ويُفك عن الحساب', async () => {
+  const d = store.data(); const partners = require('../lib/partners');
+  d.shops.sx1 = { id: 'sx1', name: 'محل قديم', phone: '966555123222', craft: 'ac', status: 'responsible', userId: 'sup2' };
+  const pt = partners.create({ name: 'محل قديم', phone: '966555123222', type: 'shop', shopId: 'sx1' }); pt.userId = 'sup2'; pt.status = 'active';
+  const r = await admin('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'ناصر', phone: '0555123222' }], district: dd.id });
+  assert.equal(r.s, 200);
+  const iv = Object.values(network.invites()).find((x) => x.phone === '966555123222' && x.type === 'supervisor');
+  user('sup2', 'sup2@example.com', 'tok-sup2');
+  const b = await app('tok-sup2', 'POST', '/api/link/bind', { path: `/l/${iv.token}` });
+  assert.equal(b.s, 200);
+  assert.notEqual(pt.status, 'active'); assert.ok(!pt.userId);
 });
 
 test('حصة المشرف تظهر للمدير، و«حوّلتُ له» يسجّلها مدفوعة مرة واحدة', async () => {
@@ -43,7 +55,7 @@ test('حصة المشرف تظهر للمدير، و«حوّلتُ له» يسج
 test('الحي لا يُقفل بمشرف وحده: يلزم محل بفني موثّق اتصل', async () => {
   const row = () => areas.overview({ type: 'owner', id: 'owner' }).items.find((x) => x.id === dd.id);
   assert.ok(row().supervisor); assert.equal(row().closed, false);
-  const d = store.data(); d.workers.w9 = { id: 'w9', phone: '966555999000', name: 'فني', craft: 'ac', verified: true, claimed: true, partnerId: inv.partnerId, lat: dd.lat, lng: dd.lng };
+  const d = store.data(); const shopP = require('../lib/partners').create({ name: 'محل الحي', phone: '966555999111', type: 'shop' }); shopP.status = 'active'; d.workers.w9 = { id: 'w9', phone: '966555999000', name: 'فني', craft: 'ac', verified: true, claimed: true, partnerId: shopP.id, lat: dd.lat, lng: dd.lng };
   assert.equal(row().closed, false);
   d.workers.w9.lastSeen = Date.now();
   assert.equal(row().closed, true); assert.equal(areas.overview({ type: 'owner', id: 'owner' }).closed, 1);

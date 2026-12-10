@@ -65,6 +65,7 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: AfFileScreen(requestId: 'r1')));
     await settle(t, 4);
     expect(find.byKey(const Key('af_slider')), findsOneWidget);
+    expect(t.getSize(find.byKey(const Key('af_slider'))).width, greaterThan(250), reason: 'المنزلق ملأ العرض');
     expect(find.textContaining('صوّرها سعيد'), findsOneWidget); expect(find.textContaining('الموقع محفوظ'), findsOneWidget);
     await t.drag(find.byKey(const Key('af_slider')), const Offset(80, 0)); await t.pump();
     await closeApp(t);

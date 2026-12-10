@@ -366,18 +366,8 @@ function setup(token, body, normPhone) {
   const user = d().users[inv.userId]; if (!user) return fail('الحساب غير موجود');
   const lat = Number(body.lat); const lng = Number(body.lng);
   const hasPt = body.lat != null && body.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && lat >= 15 && lat <= 33 && lng >= 34 && lng <= 56;
-  if (inv.type === 'supervisor') {   // محل المشرف نفسه (يتبعه عند أول قراءة لصفحته: whoAmI)
-    if (inv.partnerId) return { go: next(inv) };
-    const picked = [...new Set((Array.isArray(body.crafts) ? body.crafts : []).map(String))].filter((c) => crafts().some((x) => x.id === c));
-    if (!picked.length) return fail('اختر تخصصاً واحداً على الأقل');
-    if (!hasPt) return fail('حدّد موقع المحل على الخريطة');
-    const sh = (inv.shopId && d().shops[inv.shopId]) || Object.values(d().shops).find((s) => s.phone === inv.phone) || { id: store.id('s'), createdAt: now(), name: inv.name };
-    Object.assign(sh, { phone: inv.phone, craft: picked[0], crafts: picked, lat, lng, status: 'responsible', userId: user.id, source: sh.source || 'signup', city: sh.city || 'manual' });
-    d().shops[sh.id] = sh;
-    let p = Object.values(d().partners || {}).find((x) => x.shopId === sh.id && (!x.userId || x.userId === user.id));
-    if (!p) p = partners.create({ name: sh.name || inv.name, phone: inv.phone, type: 'shop', shopId: sh.id, area: 'محل المشرف' });
-    p.consent = true; p.userId = user.id; if (!user.phone) user.phone = inv.phone;
-    inv.partnerId = p.id; store.save(); partners.placeWaiting();
+  if (inv.type === 'supervisor') {   // المشرف لا يملك محلاً (قرار المالك 2026-12-09): لا نموذج محل، وأي محل مسجّل برقمه أو حسابه يُجمَّد
+    try { require('./convert').noShopFor({ phone: inv.phone, email: user.email, userId: user.id }); } catch (e) { console.error('noShop', e.message); }
     return { go: next(inv) };
   }
   if (inv.type === 'shop') {

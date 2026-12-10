@@ -113,6 +113,12 @@ class _AfFileState extends State<AfFileScreen> {
     ])));
   }
 
+  String _when(num? at) {
+    if (at == null) return '';
+    final d = DateTime.fromMillisecondsSinceEpoch(at.toInt()); final n = DateTime.now();
+    return d.year == n.year && d.month == n.month && d.day == n.day ? _hm(at) : '${d.day}/${d.month} ${_hm(at)}';
+  }
+
   String _hm(num? at) { if (at == null) return ''; final d = DateTime.fromMillisecondsSinceEpoch(at.toInt()); return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'; }
 
   Widget _evidence(Map<String, dynamic> f) {
@@ -152,7 +158,7 @@ class _AfFileState extends State<AfFileScreen> {
                 Text('${o['label']}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text('${o['why'] ?? o['sub'] ?? ''}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF454E66))),
                 if (o['effect'] != null && o['disabled'] != true) Text('الأثر: ${o['effect']}', key: Key('af_effect_${o['key']}'), style: const TextStyle(fontSize: 12, color: Color(0xFF12805C), fontWeight: FontWeight.w700)),
-                if (o['star'] == true && o['starWhy'] != null) Text('الأفضل: ${o['starWhy']}', style: const TextStyle(fontSize: 12, color: Color(0xFF8A5200), fontWeight: FontWeight.w700)),
+                if (o['star'] == true && o['starWhy'] != null) Text('لماذا: ${o['starWhy']}', style: const TextStyle(fontSize: 12, color: Color(0xFF8A5200), fontWeight: FontWeight.w700)),
               ])),
               if (o['star'] == true) _chip('الأفضل', _gold, const Color(0xFF3A2D00)),
             ]))))),
@@ -172,7 +178,7 @@ class _AfFileState extends State<AfFileScreen> {
       const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('الخط الزمني', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF454E66)))),
       for (final e in tl) Card(key: const Key('af_ev'), child: ListTile(dense: true,
         leading: Icon(e['kind'] == 'ok' ? Icons.check_circle : e['kind'] == 'bad' ? Icons.error : e['kind'] == 'money' ? Icons.payments_outlined : Icons.circle, size: 18, color: e['kind'] == 'ok' ? const Color(0xFF12805C) : e['kind'] == 'bad' ? const Color(0xFFC5392B) : navy),
-        title: Text('${e['text']}', style: const TextStyle(fontSize: 13.5)), subtitle: Text('${e['who'] ?? ''}', style: const TextStyle(fontSize: 11.5)))),
+        title: Text('${e['text']}', style: const TextStyle(fontSize: 13.5)), subtitle: Text([if ('${e['who'] ?? ''}'.isNotEmpty) '${e['who']}', _when(e['at'] as num?)].where((x) => x.isNotEmpty).join(' · '), style: const TextStyle(fontSize: 11.5)))),
     ]);
   }
 
@@ -209,7 +215,7 @@ class _BeforeAfterState extends State<_BeforeAfter> {
         key: const Key('af_slider'),
         onHorizontalDragUpdate: (d) => setState(() => _p = (_p + d.delta.dx / w).clamp(0.0, 1.0)),
         onTapDown: (d) => setState(() => _p = (d.localPosition.dx / w).clamp(0.0, 1.0)),
-        child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 190, child: Stack(children: [
+        child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: double.infinity, height: 190, child: Stack(children: [
           Positioned.fill(child: _img(widget.before)),
           Positioned.fill(child: ClipRect(clipper: _Cut(_p), child: _img(widget.after))),
           Positioned(left: w * _p - 1.5, top: 0, bottom: 0, child: Container(width: 3, color: Colors.white)),
