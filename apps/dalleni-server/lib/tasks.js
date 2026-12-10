@@ -379,7 +379,11 @@ function closureTasks(admin, scope, shop = null) {
     const n0 = out.length;
     const done = (kind, label = 'تابعته، أغلقها') => ({ label, op: 'post', ...followPath(r, kind), done: 'سُجّلت المتابعة' });
     const callC = (kind) => u.phone ? { label: 'اتصل بالعميل', op: 'call', phone: String(u.phone), mark: followPath(r, kind), done: 'سُجّلت المتابعة' } : done(kind);
-    if (r.status === 'cancelled' && (r.cancelReason === 'too_slow' || (r.cancelReason === 'admin' && !r.assignedWorkerId)) && now - (r.cancelledAt || r.createdAt) < 14 * DAY) {
+    if (r.satisfaction && !r.satisfaction.ok && now - r.satisfaction.at < 30 * DAY) {   // قال «غير راضٍ» بعد إغلاق طلبه (sat.js): أحمر عند المالك
+      out.push({ id: `sad:${r.id}`, icon: 'sentiment_dissatisfied', sev: 'critical', what: `${who} غير راضٍ عن إنهاء طلب ${craftName(r.craft)}${tag}`, why: [r.closedBy ? `أغلقه ${r.closedBy.name} (${r.closedBy.role})` : null, r.satisfaction.note ? `«${String(r.satisfaction.note).slice(0, 80)}»` : null, ago(r.satisfaction.at)].filter(Boolean).join(' · '),
+        todo: 'اتصل واعتذر واسمع ما حدث، ثم افتح الطلب لترى كل إجراء ومن نفّذه، وأعد طلبه بأولوية إن أراد', fix: callC('unhappy'),
+        alts: [{ label: 'افتح الطلب وإجراءاته', op: 'open', go: `case:${r.id}` }, done('unhappy', 'حُلّت مشكلته، أغلقها')] });
+    } else if (r.status === 'cancelled' && !(r.satisfaction && r.satisfaction.ok) && (r.cancelReason === 'too_slow' || r.cancelReason === 'chase' || (r.cancelReason === 'admin' && !r.assignedWorkerId)) && now - (r.cancelledAt || r.createdAt) < 14 * DAY) {
       out.push({ id: `lost:${r.id}`, icon: 'sentiment_dissatisfied', sev: 'warn', what: `${who} خسرناه: أُلغي طلب ${craftName(r.craft)} لأننا تأخرنا${tag}`, why: ago(r.cancelledAt || r.createdAt),
         todo: 'اتصل واعتذر، واعرض أن نعيد طلبه بأولوية لأول فني يتوفر', fix: callC('lost'), alts: [done('lost')] });
     } else if (r.status === 'done' && r.review && (Number(r.review.workerRating) <= 2 || (r.review.shopRating != null && Number(r.review.shopRating) <= 2)) && now - r.review.at < 30 * DAY) {

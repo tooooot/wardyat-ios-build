@@ -31,6 +31,11 @@ function forCustomer(c, v) {
     out.push({ key: 'solved_yes', label: 'انحلت', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/solved`, body: { solved: true }, card: 'report' });
     out.push({ key: 'solved_no', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain', card: 'report' });
   } else if (v.canComplain && ['working', 'awaiting_payment', 'done'].includes(r.status)) out.push({ key: 'complain', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain' });
+  const sat = require('./sat');
+  if (sat.askable(r)) {   // أُغلق طلبه دون تقييم: نسأله مباشرة تحت بطاقة الإغلاق
+    out.push({ key: 'sat_yes', label: 'راضٍ', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/satisfaction`, body: { ok: true }, card: 'cancelled' });
+    out.push({ key: 'sat_no', label: 'غير راضٍ', icon: 'no', kind: 'danger', endpoint: `/api/requests/${r.id}/satisfaction`, body: { ok: false }, confirm: 'غير راضٍ عن إنهاء طلبك؟ يصل للمالك ويتواصل معك', card: 'cancelled' });
+  }
   if (t && tickets.OPEN.includes(t.status)) out.push({ key: 'af', label: 'متابعة شكواي', icon: 'flag', kind: 'secondary', open: 'af' });
   return out;
 }

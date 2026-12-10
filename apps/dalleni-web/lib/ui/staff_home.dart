@@ -378,6 +378,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'expansion': push(const ExpansionAdminScreen());
       case 'services': push(const ServicesAdminScreen());
       default:
+        if (go.startsWith('case:')) { openCase(context, go.substring(5)); return; }   // الطلب محادثةً بكل إجراءاته ومن نفّذها
         if (go.startsWith('request:')) push(OpsRequestScreen(requestId: go.substring(8)));
     }
   }
@@ -966,10 +967,12 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
   @override
   Set<String> get rtTypes => const {'alerts'};
   List<Map<String, dynamic>>? items;
-  String _f = 'live';          // live | all | done | cancelled
+  String _f = 'live';          // live | closed | red | all  (الرضا: قرار المالك 2026-12-10)
   bool _tests = false;         // المالك فقط: إظهار طلبات الاختبار
   bool get _owner => session.user?['staff']?['role'] == 'owner';
-  static const _closed = ['done', 'cancelled'];
+  static const _closed = ['done', 'cancelled', 'expired'];
+  static const _satColor = {'green': Color(0xFF12805C), 'amber': Color(0xFFB7791F), 'red': Color(0xFFC5392B), 'grey': Color(0xFF8A93A6)};
+  static String _lvl(Map r) => '${(r['sat'] as Map?)?['level'] ?? 'grey'}';
   @override
   void initState() {
     super.initState();
@@ -993,7 +996,8 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
     if (items == null) return Center(child: err != null ? Text(err!) : const CircularProgressIndicator());
     if (items!.isEmpty && !_owner) return _empty('لا طلبات بعد', icon: Icons.assignment_outlined);
     final live = items!.where((r) => !_closed.contains(r['status'])).length;
-    final shown = items!.where((r) => switch (_f) { 'live' => !_closed.contains(r['status']), 'done' => r['status'] == 'done', 'cancelled' => r['status'] == 'cancelled', _ => true }).toList();
+    final red = items!.where((r) => _lvl(r) == 'red').length;
+    final shown = items!.where((r) => switch (_f) { 'live' => !_closed.contains(r['status']), 'closed' => _closed.contains(r['status']), 'red' => _lvl(r) == 'red', _ => true }).toList();
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(padding: const EdgeInsets.all(12), children: [
@@ -1002,8 +1006,8 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
           showSelectedIcon: false,
           style: const ButtonStyle(visualDensity: VisualDensity.standard, minimumSize: WidgetStatePropertyAll(Size(48, 48)), padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4))),
           segments: [
-            for (final f in const [('live', 'جارية'), ('all', 'الكل'), ('done', 'منتهية'), ('cancelled', 'ملغاة')])
-              ButtonSegment(value: f.$1, label: Text(f.$1 == 'live' ? '${f.$2} ($live)' : f.$2, key: Key('rf_${f.$1}'), style: const TextStyle(fontSize: 13))),
+            for (final f in const [('live', 'جارية'), ('closed', 'مغلقة'), ('red', 'غير راضٍ'), ('all', 'الكل')])
+              ButtonSegment(value: f.$1, label: FittedBox(child: Text(f.$1 == 'live' ? '${f.$2} ($live)' : f.$1 == 'red' ? '${f.$2} ($red)' : f.$2, key: Key('rf_${f.$1}'), style: TextStyle(fontSize: 13, color: f.$1 == 'red' && red > 0 ? const Color(0xFFC5392B) : null, fontWeight: f.$1 == 'red' && red > 0 ? FontWeight.w800 : null)))),
           ],
           selected: {_f},
           onSelectionChanged: (v) => setState(() => _f = v.first),
@@ -1015,6 +1019,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
         for (final r in shown)
           Card(
             clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: _satColor[_lvl(r)]!.withValues(alpha: _lvl(r) == 'grey' ? .25 : .9), width: _lvl(r) == 'grey' ? 1 : 2)),
             child: InkWell(
               key: Key('req_open_${r['id']}'),
               onTap: () => openCase(context, '${r['id']}'),   // الطلب محادثة واحدة بأسماء الجميع وعروضهم؛ غرفة المحلات من زرّها داخله
@@ -1023,6 +1028,11 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [Text(craftName(r['craft']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), const SizedBox(width: 8), Chip(label: Text(_status[r['status']] ?? r['status'], style: const TextStyle(fontSize: 13)), visualDensity: VisualDensity.compact), if (r['test'] == true) const Padding(padding: EdgeInsetsDirectional.only(start: 4), child: Chip(label: Text('اختبار', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)), backgroundColor: Color(0xFFFFE9B5), side: BorderSide.none, visualDensity: VisualDensity.compact)), const Spacer(), Text(_ago(r['createdAt']), style: TextStyle(color: _stale(r) ? const Color(0xFFC5392B) : Color(0xFF454E66), fontWeight: _stale(r) ? FontWeight.w800 : FontWeight.w400, fontSize: 13))]),
                 if (r['district'] != null || r['customerName'] != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text([if (r['district'] != null) 'حي ${r['district']}', if (r['customerName'] != null) 'العميل: ${r['customerName']}'].join(' · '), style: const TextStyle(color: Color(0xFF454E66), fontSize: 13))),
+                if (r['sat'] is Map && (_closed.contains(r['status']) || _lvl(r) != 'grey')) Padding(padding: const EdgeInsets.only(top: 4), child: Row(key: Key('sat_${r['id']}'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(width: 12, height: 12, margin: const EdgeInsets.only(top: 3, left: 6), decoration: BoxDecoration(color: _satColor[_lvl(r)], shape: BoxShape.circle)),
+                  Expanded(child: Text('${r['sat']['label']}: ${((r['sat']['why'] ?? []) as List).join(' · ')}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _satColor[_lvl(r)]))),
+                ])),
+                if (r['closedBy'] is Map) Text('أغلقه ${r['closedBy']['name']} (${r['closedBy']['role']})', style: const TextStyle(fontSize: 12.5, color: Color(0xFF454E66))),
                 if ((r['desc'] ?? '').toString().isNotEmpty) Text(r['desc']),
                 if (r['lastAt'] != null && !_closed.contains(r['status'])) Padding(padding: const EdgeInsets.only(top: 2), child: Text('آخر تغيّر ${_ago(r['lastAt'])}', style: TextStyle(fontSize: 13, color: _stale(r) ? const Color(0xFFC5392B) : Color(0xFF454E66)))),
                 if (r['worker'] != null || r['price'] != null || ((r['offers'] ?? []) as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text([if (r['worker'] != null) 'الفني: ${r['worker']['name']}', if (r['price'] != null) '${money(r['price'])} ريال', if (r['worker'] == null && ((r['offers'] ?? []) as List).isNotEmpty) '${(r['offers'] as List).length} عروض'].join(' · '), style: const TextStyle(fontWeight: FontWeight.w700))),

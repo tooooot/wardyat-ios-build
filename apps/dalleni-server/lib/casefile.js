@@ -15,7 +15,7 @@ const OTHERS = [['تعويضك', 'تعويض العميل'], ['ستتواصل م
 const aboutCustomer = (s) => OTHERS.reduce((x, [a, b]) => x.replace(a, b), String(s || ''));
 const RESULT = { done: 'تم الإصلاح', half: 'نصف الحل', not: 'لم يُحل' };
 const FAULTS = ['تسريب', 'قطعة تالفة', 'تنظيف وصيانة', 'خلل كهربائي', 'غير ذلك'];
-const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket'];
+const CHAT_EV = ['enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket', 'cancelled', 'reassigned', 'expired', 'sat'];
 const filesDir = () => { const x = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'chat'); fs.mkdirSync(x, { recursive: true }); return x; };
 const money2 = (n) => Math.round(n * 100) / 100;
 
@@ -77,6 +77,7 @@ const SIDE = { c: 'customer', t: 'worker', s: 'shop', a: 'area', m: 'admin', e: 
 // من فعل الإجراء: يُكتب في محادثة الطلب باسمه ودوره (قرار المالك 2026-12-10)
 const BY_WORKER = ['enroute', 'arrived', 'inspecting', 'quoted', 'awaiting_payment', 'done'];
 function actorOf(e, r) {
+  if (e.by && e.by.name) return { side: e.by.side || 'm', name: e.by.name, role: e.by.role || '' };   // من نفّذ مكتوب في الحدث نفسه
   const w = d().workers[r.assignedWorkerId];
   const tk = (k) => ({ c: { side: 'c', name: (d().users[r.customerId] || {}).name || 'العميل', role: 'العميل' }, t: { side: 't', name: w ? w.name : 'الفني', role: 'الفني' }, s: { side: 's', name: 'المحل', role: 'المحل' }, a: { side: 'a', name: 'مشرف الحي', role: 'مشرف الحي' }, m: { side: 'm', name: 'إدارة معلم', role: 'المالك' } })[k];
   if (BY_WORKER.includes(e.type)) return tk('t');
@@ -104,9 +105,13 @@ function items(c) {
   c.chain.forEach((r, i) => {
     const w = workerOf(r); const p = partnerOf(w);
     if (w) push({ id: 'v' + r.id, type: 'sys', text: `الزيارة ${i + 1} · ${w.name}${p ? ' · ' + p.name : ''}`, at: r.assignedAt || r.createdAt });
-    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', ev: e.type, rid: r.id, actor: actorOf(e, r), ...(e.type === 'quoted' && r.bill ? { amount: r.bill.total } : {}), text: c.role === 'c' ? e.text : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
+    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', ev: e.type, rid: r.id, actor: actorOf(e, r), ...(e.type === 'quoted' && r.bill ? { amount: r.bill.total } : {}), text: c.role === 'c' ? (e.type === 'cancelled' && e.by && e.by.side !== 'c' ? `أُغلق طلبك${r.closeNote ? `: ${r.closeNote}` : '. نعتذر منك، لم نجد فنياً متاحاً في وقته'}` : e.text) : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
     for (const m of r.chat || []) push({ id: m.id, type: 'msg', from: m.from, workerId: m.from === 'worker' ? (m.workerId || r.assignedWorkerId) : undefined, by: m.by, text: m.text, at: m.at, photo: m.photo, voice: m.voice, sec: m.sec });
     if (r.report) push({ id: 'rp' + r.id, type: 'report', from: 'worker', workerId: r.report.workerId, at: r.report.at, fault: r.report.fault, text: r.report.text, voice: r.report.voice, sec: r.report.sec, photo: r.report.photo, result: r.report.result, resultName: RESULT[r.report.result] });
+    if (r.review) {   // التقييم بطاقة باسم العميل بعد الإنهاء
+      const m = Math.min(Number(r.review.workerRating) || 5, r.review.shopRating != null ? Number(r.review.shopRating) : 5);
+      push({ id: 'rv' + r.id, type: 'sys', ev: 'review', rid: r.id, stars: m, actor: { side: 'c', name: (d().users[r.customerId] || {}).name || 'العميل', role: 'العميل' }, text: `قيّم الفني ★${Number(r.review.workerRating) || 5}${r.review.shopRating != null ? ` والمحل ★${r.review.shopRating}` : ''}${r.review.comment ? `: «${r.review.comment}»` : ''}`, at: r.review.at });
+    }
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
   });
   for (const n of root.notes || []) push({ id: n.id, type: 'note', from: n.from, by: n.by, text: n.text, at: n.at, photo: n.photo, voice: n.voice, sec: n.sec, see: STAFF });
@@ -195,6 +200,7 @@ function view(c, opts = {}) {
     hasFile: !!t, canComplain: c.role === 'c' && !!(c.current || c.root).assignedWorkerId && !(t && tickets.OPEN.includes(t.status)), complainId: (c.current || c.root).id,
     shopToken: c.role === 's' && c.shop ? c.shop.token : null,
   };
+  out.sat = ['s', 'a', 'm', 'e'].includes(c.role) ? require('./sat').of(c.root) : null;   // رضا العميل (لون الطلب عند الإدارة)
   out.acts = opts.noActs ? [] : require('./caseacts').acts(c, out);   // إجراءات الدور بضغطة
   return out;
 }

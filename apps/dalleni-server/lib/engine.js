@@ -10,8 +10,8 @@ const craftName = (id) => (cfg.crafts.find((c) => c.id === id) || {}).name || id
 const now = () => Date.now();
 const MIN = 60 * 1000;
 
-function event(req, type, text) {
-  req.events.push({ at: now(), type, text });
+function event(req, type, text, by) {   // by: { side, name, role } من نفّذ الإجراء (يظهر بطاقةً باسمه في محادثة الطلب)
+  req.events.push(by ? { at: now(), type, text, by } : { at: now(), type, text });
 }
 
 const BUSY = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];

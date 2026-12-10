@@ -133,6 +133,18 @@ class _RequestScreenState extends State<RequestScreen> {
     if (other != null && mounted) _act('solved', {'solved': false, 'otherWorker': other});
   }
 
+  /// «غير راضٍ»: سطر اختياري عمّا حدث ثم يُرسل
+  Future<void> _satNo() async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('ما الذي لم يعجبك؟'),
+      content: TextField(key: const Key('sat_note'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'اختياري')),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')), FilledButton(key: const Key('sat_send'), onPressed: () => Navigator.pop(ctx, true), child: const Text('أرسل'))],
+    ));
+    if (ok == true && mounted) await _act('satisfaction', {'ok': false, 'note': c.text.trim()});
+    c.dispose();
+  }
+
   Future<void> _act(String action, [Map<String, dynamic>? body]) async {
     setState(() => _busy = true);
     try {
@@ -463,7 +475,26 @@ class _RequestScreenState extends State<RequestScreen> {
     final nominated = (r['nominated'] as List).cast<Map<String, dynamic>>();
     final offers = (r['offers'] as List).cast<Map<String, dynamic>>();
 
-    if (status == 'cancelled') return [const Text('أُلغي الطلب', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), const SizedBox(height: 12), Center(child: ActionIcon(key: const Key('back_home'), icon: Icons.home_outlined, label: 'الرئيسية', big: true, onTap: _home))];
+    if (status == 'cancelled' || status == 'expired') {
+      final sat = r['satisfaction'];
+      return [
+        Text(r['closeNote'] != null ? 'أُغلق طلبك' : 'أُلغي الطلب', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        if (r['closeNote'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${r['closeNote']}', key: const Key('close_note'), style: const TextStyle(fontSize: 15))),
+        // «هل أنت راضٍ؟» بعد إغلاق لم يُقيَّم: الجواب يلوّن الطلب عند المالك، و«غير راضٍ» يصله مهمة (قرار المالك 2026-12-10)
+        if (r['satAsk'] == true) Card(key: const Key('sat_card'), margin: const EdgeInsets.only(top: 14), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('هل أنت راضٍ عن طريقة إنهاء طلبك؟', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: FilledButton.icon(key: const Key('sat_yes'), style: FilledButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: _busy ? null : () => _act('satisfaction', {'ok': true}), icon: const Icon(Icons.sentiment_satisfied_alt), label: const Text('راضٍ'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(key: const Key('sat_no'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), foregroundColor: const Color(0xFFC5392B)), onPressed: _busy ? null : _satNo, icon: const Icon(Icons.sentiment_dissatisfied), label: const Text('غير راضٍ'))),
+          ]),
+        ]))),
+        if (sat is Map) Padding(padding: const EdgeInsets.only(top: 12), child: Text(sat['ok'] == true ? 'شكراً لك، سجّلنا رضاك' : 'وصل رأيك للمالك وسيتواصل معك', key: const Key('sat_done'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+        const SizedBox(height: 12),
+        Center(child: ActionIcon(key: const Key('back_home'), icon: Icons.home_outlined, label: 'الرئيسية', big: true, onTap: _home)),
+      ];
+    }
 
     if (status == 'done') return _done(r, w, cs);
 

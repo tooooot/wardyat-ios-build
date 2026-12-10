@@ -157,6 +157,9 @@ const authUser = (req) => {
   return uid ? db().users[uid] : null;
 };
 const sha = (k) => require('crypto').createHash('sha256').update(String(k)).digest('hex');
+const satx = require('./lib/sat');
+/** من نفّذ إجراء الإدارة: يُكتب في حدث الطلب فيظهر بطاقةً باسمه ودوره */
+const adminBy = (req) => ({ side: req.admin && req.admin.role === 'area' ? 'a' : 'm', name: (req.admin && req.admin.name) || 'الإدارة', role: ROLE_AR[req.admin && req.admin.role] || 'الإدارة' });
 const ROLE_AR = { owner: 'المالك', area: 'مشرف منطقة', finance: 'المالية', ops: 'المالك', disputes: 'المالك', quality: 'المالك', support: 'مشرف منطقة', marketer: 'مسوّق' };
 // الأدوار: مالك، مشرف منطقة، مالية. الأسماء القديمة تُحوَّل تلقائياً (التطبيق المنشور على المتاجر قد يرسلها)
 const ROLE_MAP = { ops: 'owner', disputes: 'owner', quality: 'owner', support: 'area' };
@@ -271,7 +274,7 @@ function requestView(r, cust = false) {
   const tk = cust ? tickets.forRequest(r.id, 'customer') : null;
   const out = { ...(tk ? { ticket: tickets.view(tk) } : {}), ...casefile.forRequest(r, cust), warrantyJob: !!r.warrantyJob, longWait: !!r.expansion, ...(cust ? {} : { expansion: !!r.expansion, expansionUntil: r.expansion ? r.expansionUntil : null }), progress, photos: (r.photos || []).length, video: !!r.video, id: r.id, craft: r.craft, desc: r.desc, lat: r.lat, lng: r.lng, path: cust && r.path === 'expansion' ? 'waiting' : r.path, status: r.status,
     createdAt: r.createdAt, deadline: r.deadline, offers, nominated, events: r.events.slice(-12), price: r.price || null,
-    reviewed: !!r.review, searchingShops: r.referrals.length,
+    reviewed: !!r.review, searchingShops: r.referrals.length, satAsk: cust ? satx.askable(r) : false, satisfaction: r.satisfaction || null, closeNote: cust && r.closedBy && r.closedBy.side !== 'c' ? (r.closeNote || 'نعتذر منك، لم نجد فنياً متاحاً في وقته') : null,
     services: svcCards(r, null), bill: r.bill || null, billNote: r.billNote || null, paidAt: r.paidAt || null, paymentMethod: r.paymentMethod || null, paidAsk: !!(r.status === 'done' && r.paymentMethod === 'cash' && !r.paidAnswer), arrivalCode: cust && ['assigned', 'enroute', 'arrived'].includes(r.status) ? (r.arrivalCode || null) : null, warrantyUntil: r.warrantyUntil || null, warrantyOpen: !!(control.fund().claims.find((c) => c.requestId === r.id && c.status === 'open')), freeInspection: !!(r.assignedWorkerId && r.offers.some((o) => o.workerId === r.assignedWorkerId && o.free)) };
   if (r.assignedWorkerId) {
     const w = d.workers[r.assignedWorkerId];
@@ -1039,6 +1042,15 @@ async function api(req, res, url) {
       if (w && w.userId) ping(w.userId, { title: 'بلاغ على عمل', body: 'تواصل مع العميل وأصلح المشكلة', data: { type: 'warranty', id: r.id }, tag: 'wr-' + r.id });
       return send(res, 200, { ...requestView(r, true), ok: true, ticketId: t.id, claimId: t.claimId || null, partner: pt ? pt.name : null });
     }
+    if (m === 'POST' && mm[2] === 'satisfaction') {   // «هل أنت راضٍ عن إنهاء طلبك؟» بعد إغلاق لم يُقيَّم (sat.js)
+      if (!['cancelled', 'expired', 'done'].includes(r.status)) return fail(res, 400, 'الطلب لم ينتهِ بعد');
+      if (r.satisfaction) return fail(res, 400, 'سجّلنا جوابك من قبل');
+      const ok = body.ok === true; const note = String(body.note || '').trim().slice(0, 300);
+      const u = db().users[r.customerId] || {};
+      r.satisfaction = { ok, note: note || null, at: now() };
+      engine.event(r, 'sat', ok ? 'قال العميل: راضٍ عن طريقة إنهاء طلبه' : `قال العميل: غير راضٍ${note ? `: «${note}»` : ''}`, { side: 'c', name: u.name || 'العميل', role: 'العميل' });
+      audit('satisfaction', { request: r.id, ok }); store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
+    }
     if (m === 'POST' && mm[2] === 'solved') {
       const o = casefile.solved(r, body); if (!o.ok) return fail(res, 400, o.error);
       if (o.ticket) { engine.event(r, 'ticket', 'قال العميل: ما انحلت'); caseNotSolved(r, o); stagePush(o.ticket); } store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
@@ -1344,7 +1356,7 @@ const chaseFx = {
   closeReq: (r, by) => {
     if (['done', 'cancelled'].includes(r.status)) return;
     const w = db().workers[r.assignedWorkerId];
-    r.status = 'cancelled'; r.cancelReason = 'chase'; r.cancelledAt = now(); engine.event(r, 'cancelled', `أغلق ${by} الطلب لتعذّر وصول فني`); audit('requestClose', { request: r.id, by }); store.save(); pushRequest(r);
+    r.status = 'cancelled'; r.cancelReason = 'chase'; r.cancelledAt = now(); r.closedBy = { side: /مشرف/.test(by) ? 'a' : /محل/.test(by) ? 's' : 'm', name: by, role: by }; engine.event(r, 'cancelled', `أغلق ${by} الطلب لتعذّر وصول فني`, r.closedBy); audit('requestClose', { request: r.id, by }); store.save(); pushRequest(r);
     if (w && w.userId) rt.emit(w.userId, 'requestClosed', { id: r.id });
     ping(r.customerId, { title: 'نعتذر منك', body: 'تعذّر وصول فني هذه المرة. يمكنك إعادة الطلب في أي وقت', data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
   },
@@ -1807,7 +1819,7 @@ async function admin(req, res, url, body) {
     return send(res, 200, { total: items.length, districts: Object.values(sum).sort((a, b) => b.count - a.count), items: (f ? items.filter((i) => (i.districtId || '-') === f) : items).slice(0, 300) });
   }
   if (p === '/reconcile' && m === 'GET') { if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط'); return send(res, 200, require('./lib/directory').reconcile()); }
-  if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
+  if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), sat: satx.of(r), closedBy: r.closedBy || null, internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
   if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => { const own = Object.values(d.partners || {}).find((x) => x.status === 'active' && ((w.userId && x.userId === w.userId) || (w.phone && x.phone === w.phone))); const base = workerSelf(w); return { ...base, ...(own ? { name: `🏪 صاحب محل «${own.name}» وفني · ${base.name}` } : {}), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null, noShop: !shoprule.shopOk(w) }; }) });
   if (p === '/shop-signup' && m === 'GET') return send(res, 200, { open: shopSignup.isOpen(), link: `${cfg.baseUrl}/shop`,
     supervisors: Object.entries(d.staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ name: s.name, link: `${cfg.baseUrl}/shop?s=${h.slice(0, 10)}` })) });
@@ -2129,7 +2141,7 @@ async function admin(req, res, url, body) {
       r.dropped = [...(r.dropped || []), { workerId: r.assignedWorkerId, at: now(), by: req.admin && req.admin.name }];
       r.assignedWorkerId = null; delete r.assignedShopId; delete r.arrivalCode; r.offers = (r.offers || []).filter((o) => !old || o.workerId !== old.id);
       r.deadline = now() + 60 * 60000;
-      engine.event(r, 'reassigned', `سُحب الطلب من ${old ? old.name : 'الفني'} لتأخره، ونبحث عن فني آخر`);
+      engine.event(r, 'reassigned', `سحب ${adminBy(req).name} الطلب من ${old ? old.name : 'الفني'} لتأخره، ونبحث عن فني آخر`, adminBy(req));
       await engine.dispatch(r);
       if (old) r.notified = (r.notified || []).filter((id) => id !== old.id);
       audit('requestReassign', { request: r.id, from: old && old.name, by: req.admin && req.admin.name }); store.save(); pushRequest(r);
@@ -2139,7 +2151,9 @@ async function admin(req, res, url, body) {
     }
     if (mm[2] === 'close') {
       if (['done', 'cancelled'].includes(r.status)) return fail(res, 400, 'الطلب منتهٍ');
-      r.status = 'cancelled'; r.cancelReason = 'admin'; r.cancelledAt = now(); engine.event(r, 'cancelled', 'أُغلق الطلب من الإدارة'); audit('requestClose', { request: r.id , by: req.admin && req.admin.name}); store.save(); pushRequest(r); return send(res, 200, { ok: true });
+      const why = String(body.reason || '').trim().slice(0, 200);
+      r.status = 'cancelled'; r.cancelReason = 'admin'; r.cancelledAt = now(); r.closedBy = adminBy(req); if (why) r.closeNote = why;
+      engine.event(r, 'cancelled', `أغلق الطلب ${r.closedBy.name} (${r.closedBy.role})${why ? `: ${why}` : (r.assignedWorkerId ? '' : ' لأنه لم يجد فنياً')}`, r.closedBy); audit('requestClose', { request: r.id , by: req.admin && req.admin.name}); store.save(); pushRequest(r); return send(res, 200, { ok: true });
     }
     if (!['searching', 'waiting', 'open'].includes(r.status)) return fail(res, 400, 'الطلب لم يعد في البحث');
     const n = await engine.expand(r, Math.min(20, Number(body.n) || 10)); audit('requestExpand', { request: r.id, added: n , by: req.admin && req.admin.name}); store.save(); pushRequest(r);

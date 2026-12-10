@@ -30,7 +30,8 @@ void main() {
     expect(find.byKey(const Key('case_people')), findsOneWidget);
     expect(find.text('محل البرد'), findsOneWidget);
     expect(find.text('سالم (الفني): '), findsNothing);
-    expect(find.byKey(const Key('act_line_e1')), findsOneWidget);
+    expect(find.byKey(const Key('card_e1')), findsOneWidget, reason: 'كل إجراء له منفّذ بطاقةٌ باسمه');
+    expect(find.text('نفّذه: سالم (الفني)'), findsOneWidget);
     await t.tap(find.byKey(const Key('dm_t.w1')));
     await settle(t, 4);
     expect(find.byType(DmScreen), findsOneWidget);

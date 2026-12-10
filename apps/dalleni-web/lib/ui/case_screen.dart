@@ -242,6 +242,15 @@ class _CaseState extends State<CaseScreen> {
   /// «الدور على من الآن»: جملة واحدة أعلى المحادثة، حمراء إن تأخر الأمر
   Widget _turn(Map<String, dynamic> d) {
     final t = d['turn'];
+    final s = d['sat'];
+    if (s is Map && s['level'] != 'grey') {   // الإدارة: رضا العميل أعلى الطلب بلونه وسببه (قرار المالك 2026-12-10)
+      final c = _satColor[s['level']] ?? navy;
+      return Container(key: const Key('case_sat'), width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), color: c.withValues(alpha: .12),
+          child: Row(children: [
+            Icon(s['level'] == 'green' ? Icons.sentiment_satisfied_alt : s['level'] == 'red' ? Icons.sentiment_very_dissatisfied : Icons.sentiment_neutral, size: 22, color: c), const SizedBox(width: 8),
+            Expanded(child: Text('رضا العميل: ${s['label']} · ${((s['why'] ?? []) as List).join(' · ')}', style: TextStyle(fontWeight: FontWeight.w800, color: c))),
+          ]));
+    }
     if (t is! Map || '${t['text']}'.isEmpty) return const SizedBox.shrink();
     final hot = t['hot'] == true;
     final who = '${t['who']}';
@@ -471,10 +480,11 @@ class _CaseState extends State<CaseScreen> {
   }
 
   // ===== بطاقات الإجراءات، والتسلسل الزمني، وإجراءات الدور بضغطة (قرار المالك 2026-12-10) =====
-  static const _cardEv = {'enroute', 'arrived', 'quoted', 'awaiting_payment', 'done'};
-  static const _evIcon = {'enroute': Icons.directions_car, 'arrived': Icons.place, 'inspecting': Icons.search, 'quoted': Icons.receipt_long, 'working': Icons.build, 'awaiting_payment': Icons.task_alt, 'done': Icons.payments, 'bill-rejected': Icons.block, 'dispute': Icons.warning_amber, 'resolved': Icons.verified, 'ticket': Icons.flag};
-  static const _evColor = {'enroute': Color(0xFF128C7E), 'arrived': Color(0xFF128C7E), 'quoted': Color(0xFFB7791F), 'awaiting_payment': Color(0xFF12805C), 'done': Color(0xFF1F3A7A), 'ticket': Color(0xFFC5392B), 'dispute': Color(0xFFC5392B)};
-  static const _evTitle = {'enroute': 'في الطريق', 'arrived': 'وصل الفني', 'quoted': 'فاتورة', 'awaiting_payment': 'أُنجز العمل', 'done': 'تم الدفع'};
+  static const _cardEv = {'enroute', 'arrived', 'quoted', 'awaiting_payment', 'done', 'cancelled', 'reassigned', 'expired', 'sat', 'review'};
+  static const _satColor = {'green': Color(0xFF12805C), 'amber': Color(0xFFB7791F), 'red': Color(0xFFC5392B), 'grey': Color(0xFF8A93A6)};
+  static const _evIcon = {'enroute': Icons.directions_car, 'arrived': Icons.place, 'inspecting': Icons.search, 'quoted': Icons.receipt_long, 'working': Icons.build, 'awaiting_payment': Icons.task_alt, 'done': Icons.payments, 'bill-rejected': Icons.block, 'dispute': Icons.warning_amber, 'resolved': Icons.verified, 'ticket': Icons.flag, 'cancelled': Icons.lock_outline, 'reassigned': Icons.swap_horiz, 'expired': Icons.timer_off_outlined, 'sat': Icons.sentiment_satisfied_alt, 'review': Icons.star_rate};
+  static const _evColor = {'enroute': Color(0xFF128C7E), 'arrived': Color(0xFF128C7E), 'quoted': Color(0xFFB7791F), 'awaiting_payment': Color(0xFF12805C), 'done': Color(0xFF1F3A7A), 'ticket': Color(0xFFC5392B), 'dispute': Color(0xFFC5392B), 'cancelled': Color(0xFF454E66), 'reassigned': Color(0xFFB7791F), 'expired': Color(0xFF454E66), 'sat': Color(0xFF12805C), 'review': Color(0xFF12805C)};
+  static const _evTitle = {'enroute': 'في الطريق', 'arrived': 'وصل الفني', 'quoted': 'فاتورة', 'awaiting_payment': 'أُنجز العمل', 'done': 'تم الدفع', 'cancelled': 'أُغلق الطلب', 'reassigned': 'سُحب من الفني', 'expired': 'انتهت المهلة', 'sat': 'رأي العميل', 'review': 'تقييم العميل'};
 
   String _hm(num? at) {
     if (at == null) return '';
@@ -565,10 +575,12 @@ class _CaseState extends State<CaseScreen> {
 
   Widget? _evCard(Map<String, dynamic> m, Map<String, dynamic> d) {
     final ev = '${m['ev'] ?? ''}';
-    if (!_cardEv.contains(ev)) return null;
-    final acts = ev == 'quoted' ? _actsFor(d, 'quoted') : const <Map<String, dynamic>>[];
-    return _card(key: Key('card_${m['id']}'), color: _evColor[ev] ?? navy, icon: _evIcon[ev] ?? Icons.info_outline, title: ev == 'quoted' && m['amount'] != null ? 'فاتورة: ${m['amount']} ريال' : _evTitle[ev] ?? '', at: m['at'] as num?,
-        body: [Text('${m['text'] ?? ''}', style: const TextStyle(fontSize: 13.5)), if (m['actor'] is Map) Text('${(m['actor'] as Map)['name']} (${(m['actor'] as Map)['role']})', style: const TextStyle(fontSize: 12, color: muted))], acts: acts);
+    if (!_cardEv.contains(ev) && m['actor'] is! Map) return null;   // كل إجراء له منفّذ معروف بطاقةٌ باسمه
+    final acts = ev == 'quoted' ? _actsFor(d, 'quoted') : ev == 'cancelled' || ev == 'expired' ? _actsFor(d, 'cancelled') : const <Map<String, dynamic>>[];
+    final bad = (ev == 'sat' && '${m['text']}'.contains('غير راض')) || (ev == 'review' && ((m['stars'] as num?) ?? 5) <= 2);
+    final ask = (ev == 'cancelled' || ev == 'expired') && acts.isNotEmpty;
+    return _card(key: Key('card_${m['id']}'), color: bad ? guideRed : _evColor[ev] ?? navy, icon: _evIcon[ev] ?? Icons.info_outline, title: ev == 'quoted' && m['amount'] != null ? 'فاتورة: ${m['amount']} ريال' : _evTitle[ev] ?? (m['actor'] is Map ? '${(m['actor'] as Map)['role']}' : ''), at: m['at'] as num?,
+        body: [Text('${m['text'] ?? ''}', style: const TextStyle(fontSize: 13.5)), if (m['actor'] is Map) Text('نفّذه: ${(m['actor'] as Map)['name']} (${(m['actor'] as Map)['role']})', key: Key('actor_${m['id']}'), style: const TextStyle(fontSize: 12, color: muted)), if (ask) const Padding(padding: EdgeInsets.only(top: 6), child: Text('هل أنت راضٍ عن طريقة إنهاء طلبك؟', key: Key('sat_ask'), style: TextStyle(fontWeight: FontWeight.w800)))], acts: acts);
   }
 
   Widget _reportCard(Map<String, dynamic> m, Map<String, dynamic> d) {
@@ -601,7 +613,7 @@ class _CaseState extends State<CaseScreen> {
     }
     for (final m in items) {
       final type = '${m['type']}';
-      final plain = type == 'sys' && m['flag'] != true && !_cardEv.contains('${m['ev'] ?? ''}');
+      final plain = type == 'sys' && m['flag'] != true && !_cardEv.contains('${m['ev'] ?? ''}') && m['actor'] is! Map;
       if (plain) { run.add(m); continue; }
       flush();
       if (type == 'sys') { out.add(_evCard(m, d) ?? _item(m)); continue; }

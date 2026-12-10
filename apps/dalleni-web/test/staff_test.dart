@@ -427,11 +427,11 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('الطلبات: فلتر المنتهية، ومفتاح طلبات الاختبار للمالك فقط ويعيد التحميل بـtests=1', (t) async {
+  testWidgets('الطلبات: فلتر المغلقة، ومفتاح طلبات الاختبار للمالك فقط ويعيد التحميل بـtests=1', (t) async {
     await staffApp(t, role: 'owner');
     await t.tap(nav('الطلبات'));
     await settle(t);
-    await t.tap(find.byKey(const Key('rf_done')));
+    await t.tap(find.byKey(const Key('rf_closed')));
     await settle(t);
     expect(text('منتهٍ'), findsOneWidget);
     expect(text('يبحث'), findsNothing);
