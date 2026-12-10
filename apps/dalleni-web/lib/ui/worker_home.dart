@@ -145,8 +145,8 @@ class _WorkerShellState extends State<_WorkerShell> {
         const _Dashboard(),
         if (i == 1) const MyMenuTab() else const SizedBox.shrink(),
         if (i == 2) const _EarningsTab() else const SizedBox.shrink(),
-        if (i == 3) WorkerProfileTab(onEdit: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true)))) else const SizedBox.shrink(),
         if (i == 4) const MessagesTab() else const SizedBox.shrink(),
+        if (i == 3) WorkerProfileTab(onEdit: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true)))) else const SizedBox.shrink(),
       ]),
       bottomNavigationBar: WorkerNavBar(index: i, onTap: (v) => workerTab.value = v),
     );
