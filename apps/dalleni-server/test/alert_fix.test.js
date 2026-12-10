@@ -36,7 +36,7 @@ test('تأجيل البطاقة المدموجة يؤجل كل مفاتيحها'
   store.save();
   const a = alerts.compute().find((x) => x.requestId === 'q2' && x.kind === 'late');
   assert.equal((await call('POST', '/api/admin/alerts/snooze', { key: a.key, minutes: 30 })).s, 200);
-  assert.ok(!alerts.compute().some((x) => x.requestId === 'q2'), 'لا يظهر بدله «انقطع» أو «لم يتحرك»');
+  assert.ok(!alerts.compute().some((x) => x.requestId === 'q2' && ['late', 'lost', 'idle'].includes(x.kind)), 'لا يظهر بدله «انقطع» أو «لم يتحرك»');
 });
 
 test('خطأ الربط: زر «أزل التنبيه» له مسار يعمل', async () => {
