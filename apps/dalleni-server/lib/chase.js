@@ -14,7 +14,7 @@ const LOUD = { worker: true, shop: true, supervisor: false, owner: false };
 const EVERY = { worker: 3, shop: 3 };
 const LVL_AR = { worker: 'الفني', shop: 'المحل', supervisor: 'مشرف الحي', owner: 'المالك' };
 const TITLE = { worker: 'العميل ينتظرك', shop: 'فنيك لم يصل: أرسل غيره', supervisor: 'طلب متعثر: أرسله لمحل آخر', owner: 'طلب متعثر: اختر مشرفاً آخر' };
-const IDLE_MIN = 15; const LATE_GRACE = 10; const LOST_MIN = 5;
+const MAX_AGE_H = 6; const IDLE_MIN = 15; const LATE_GRACE = 10; const LOST_MIN = 5;
 const on = () => process.env.CHASE !== '0';
 const d = () => store.data();
 const tok = () => crypto.randomBytes(12).toString('hex');
@@ -27,6 +27,7 @@ function reason(r, now = Date.now()) {
   if (!['assigned', 'enroute'].includes(r.status) || !r.assignedWorkerId) return null;
   const w = d().workers[r.assignedWorkerId]; if (!w) return null;
   const since = r.assignedAt || r.createdAt;
+  if (now - since > MAX_AGE_H * 3600e3) return null;   // طلب قديم جداً: العميل غالباً لم يعد ينتظر، يبقى تنبيهاً للمالك
   const promise = r.promiseAt || since + (r.etaMin || 30) * MIN;
   if (w.lastSeen && now - w.lastSeen > LOST_MIN * MIN && now - since > LOST_MIN * MIN) return { kind: 'lost', mins: Math.round((now - w.lastSeen) / MIN) };
   if (now > promise + LATE_GRACE * MIN) return { kind: 'late', mins: Math.round((now - promise) / MIN) };
