@@ -54,15 +54,15 @@ function nowCard(c, t, row, v) {
     return { who: 'المطلوب منك الآن', title: 'اقترح حلاً، وقراره للمالك', options: rate([
       { key: 'redo_same', label: 'إصلاح من الفني نفسه', sub: 'أسرع حل', effect: 'بلا كلفة مالية', disabled: !!t.noSame, endpoint: ep, body: { action: 'redo_same' } },
       { key: 'replacement', label: 'فني بديل', sub: 'يختاره المالك', effect: 'بلا كلفة على العميل', endpoint: ep, body: { action: 'replacement' } },
-      { key: 'refund', label: 'استرداد مبلغ للعميل', sub: `حتى ${cap} ريال · المقترح ${sa}`, effect: price > 0 ? (t.kind === 'warranty' ? `من صندوق الضمان (${sa} ريال مقترحاً)` : `يُقسَّم: ${compsplit.line(compsplit.plan(t, sa))}`) : null, disabled: !(price > 0), endpoint: ep, body: { action: 'refund' }, needs: 'amount', max: cap, suggestAmount: sa },
+      { key: 'refund', label: 'استرداد مبلغ للعميل', sub: `حتى ${cap} ريال · المقترح ${sa}`, effect: price > 0 ? `يُقسَّم: ${compsplit.line(compsplit.plan(t, sa))}` : null, disabled: !(price > 0), endpoint: ep, body: { action: 'refund' }, needs: 'amount', max: cap, suggestAmount: sa },
       { key: 'reject', label: 'الشكوى لا تثبت', sub: 'مع ذكر السبب', effect: 'تُغلق بلا تعويض', endpoint: ep, body: { action: 'reject' } },
     ]) };
   }
   if (c.role === 'm' && OPEN.includes(t.status)) {
     const ep = `/api/admin/tickets/${t.id}/resolve`; const pr = t.proposal; const sa = Math.min(sv.amount, cap);
-    const amt = pr && pr.amount ? pr.amount : sa;
+    const amt = Math.min(pr && pr.amount ? pr.amount : sa, Math.min(cap, price));
     return { who: 'المطلوب منك الآن', title: pr ? `${pr.by} اقترح: ${pr.label}` : 'القرار لك. هذا ما نقترحه', options: [
-      { key: 'upheld', label: pr && pr.amount ? `أعتمد وأصرف ${pr.amount} ريال` : 'تثبت الشكوى', sub: pr && pr.amount ? (t.kind === 'warranty' ? 'يُصرف من صندوق الضمان' : 'يُقسَّم على الفني والمحل والمشرف') : `مع تعويض (المقترح ${sa} ريال)`, effect: price > 0 ? (t.kind === 'warranty' ? `من صندوق الضمان (${amt} ريال)` : `يُقسَّم: ${compsplit.line(compsplit.plan(t, amt))}`) : null, star: !!pr ? pr.action !== 'reject' : sv.order[0] !== 'reject', starWhy: pr ? 'اقتراح المشرف' : (sv.why[sv.order[0]] || null), endpoint: ep, body: { outcome: 'upheld', ...(pr && pr.amount ? { amount: pr.amount } : {}) }, needs: pr && pr.amount ? null : 'amount', max: cap, optionalAmount: true, suggestAmount: pr && pr.amount ? null : sa },
+      { key: 'upheld', label: amt > 0 ? `أعتمد وأصرف ${amt} ريال` : 'تثبت الشكوى', sub: pr && pr.amount > amt ? `اقترح ${pr.amount} وسقف هذا الطلب ${amt}` : amt > 0 ? 'يُقسَّم على الفني والمحل والمشرف عند تأكيدك الصرف' : 'بلا مبلغ مدفوع', effect: amt > 0 ? `يُقسَّم: ${compsplit.line(compsplit.plan(t, amt))}` : null, star: !!pr ? pr.action !== 'reject' : sv.order[0] !== 'reject', starWhy: pr ? 'اقتراح المشرف' : (sv.why[sv.order[0]] || null), endpoint: ep, body: { outcome: 'upheld', ...(pr && pr.amount ? { amount: amt } : {}) }, needs: pr && pr.amount ? null : 'amount', max: Math.min(cap, price), optionalAmount: true, suggestAmount: pr && pr.amount ? null : Math.min(sa, Math.min(cap, price)) },
       { key: 'rejected', label: 'أرفض الشكوى', sub: 'لا تثبت', effect: 'تُغلق بلا تعويض', star: !!pr && pr.action === 'reject', starWhy: pr && pr.action === 'reject' ? 'اقتراح المشرف' : null, endpoint: ep, body: { outcome: 'rejected' } },
     ] };
   }

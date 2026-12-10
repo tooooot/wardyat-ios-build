@@ -81,6 +81,10 @@ function claim(r, text) {
 function resolveClaim(id, { outcome, amount, note }) {
   const f = fund(); const c = f.claims.find((x) => x.id === id); if (!c || c.status !== 'open') return { ok: false, error: 'غير موجود أو محسوم' };
   const es = (d().ledger || []).filter((x) => x.heldFor === id);
+  if (outcome === 'split') {   // حُسمت بتعويض مقسّم على الأطراف: تُفك الحصص ولا يُصرف من الصندوق
+    for (const e of es) { e.status = 'accrued'; delete e.heldFor; }
+    c.status = 'upheld'; c.paid = 0; c.note = String(note || '').slice(0, 300); c.resolvedAt = Date.now(); c.split = true; store.save(); return { ok: true, claim: c };
+  }
   if (outcome === 'upheld') {   // الضمان مستحق: يُصلح الكفيل مجاناً، ويُعوَّض العميل من الرصيد عند الحاجة، وتسقط حصة الكفيل
     const amt = Math.max(0, Math.min(Number(amount) || 0, f.in - f.out, Number(process.env.CLAIM_CAP || 200)));
     f.out += amt; c.paid = amt; for (const e of es) e.status = 'void';

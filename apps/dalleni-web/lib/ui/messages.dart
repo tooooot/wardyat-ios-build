@@ -1,0 +1,190 @@
+// «الرسائل»: صندوق واحد بشكل واتساب لكل دور (قرار المالك 2026-12-10، البروتوتايب inbox-proto-t5m2q8):
+// «راسلنا» مثبّتة، ثم محادثة لكل طلب مرتبة بالأحدث، والشكوى شارة حمراء على طلبها و«عليك الدور» أولاً.
+import 'dart:async';
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
+import '../api.dart';
+import '../main.dart' show navy, session;
+import 'af_screen.dart' show openAf;
+import 'case_screen.dart' show openCase;
+import 'chat.dart';
+import 'support_admin.dart';
+
+/// عدد غير المقروء وما عليّ دوره: يقرؤه الشريط السفلي للشارة
+final ValueNotifier<int> inboxBadge = ValueNotifier<int>(0);
+
+class MessagesView extends StatefulWidget {
+  const MessagesView({super.key, this.embedded = false});
+  /// داخل قائمة أخرى (لوحة المحل): أعمدة بلا تمرير خاص
+  final bool embedded;
+  @override
+  State<MessagesView> createState() => _MessagesViewState();
+}
+
+class _MessagesViewState extends State<MessagesView> {
+  List<Map<String, dynamic>>? items;
+  String? err;
+  String filter = 'all';
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = Api.peek('/api/me/inbox');
+    if (c != null) _apply(c);
+    load();
+    _t = Timer.periodic(const Duration(seconds: 30), (_) => load());
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  void _apply(Map<String, dynamic> j) {
+    items = ((j['items'] ?? []) as List).cast<Map<String, dynamic>>();
+    final c = (j['counts'] ?? {}) as Map;
+    inboxBadge.value = ((c['unread'] ?? 0) as num).toInt() + ((c['turn'] ?? 0) as num).toInt();
+    err = null;
+  }
+
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/me/inbox');
+      if (mounted) setState(() => _apply(j));
+    } on ApiError catch (e) {
+      if (mounted) setState(() => err = e.message);
+    } catch (_) {
+      if (mounted && items == null) setState(() => err = 'تعذّر التحميل');
+    }
+  }
+
+  Future<void> _open(Map<String, dynamic> it) async {
+    Api.post('/api/me/inbox/seen', {'key': it['key']}).catchError((_) => <String, dynamic>{});
+    final nav = Navigator.of(context);
+    if (it['open'] == 'support-admin') {
+      await nav.push(MaterialPageRoute(builder: (_) => const SupportAdminScreen()));
+    } else if (it['open'] == 'support') {
+      await nav.push(MaterialPageRoute(builder: (_) => const ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true)));
+    } else if (it['requestId'] != null) {
+      final c = it['complaint'] as Map?;
+      // الشكوى التي عليّ دورها تفتح ملف الإجراء مباشرة، وغيرها المحادثة
+      if (c != null && c['mine'] == true) {
+        await openAf(context, '${it['requestId']}');
+      } else {
+        await openCase(context, '${it['requestId']}');
+      }
+    }
+    load();
+  }
+
+  static const _filters = [('all', 'الكل'), ('unread', 'غير مقروءة'), ('turn', 'عليّ الدور'), ('complaint', 'شكاوى')];
+
+  List<Map<String, dynamic>> get _shown => (items ?? []).where((x) {
+        final c = x['complaint'] as Map?;
+        return switch (filter) {
+          'unread' => ((x['unread'] ?? 0) as num) > 0,
+          'turn' => c != null && c['mine'] == true,
+          'complaint' => c != null,
+          _ => true,
+        };
+      }).toList();
+
+  String _when(num? at) {
+    if (at == null || at == 0) return '';
+    final d = DateTime.fromMillisecondsSinceEpoch(at.toInt()), n = DateTime.now();
+    final today = d.year == n.year && d.month == n.month && d.day == n.day;
+    if (today) return '${d.hour % 12 == 0 ? 12 : d.hour % 12}:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'ص' : 'م'}';
+    final y = n.subtract(const Duration(days: 1));
+    if (d.year == y.year && d.month == y.month && d.day == y.day) return 'أمس';
+    return '${d.day}/${d.month}';
+  }
+
+  static const _colors = [Color(0xFF128C7E), Color(0xFF6B46C1), Color(0xFFB7791F), Color(0xFF2B6CB0), Color(0xFFC05621)];
+
+  Widget _row(Map<String, dynamic> it) {
+    final c = it['complaint'] as Map?;
+    final pinned = it['pinned'] == true;
+    final unread = ((it['unread'] ?? 0) as num).toInt();
+    final title = '${it['title'] ?? ''}';
+    final bg = pinned ? navy : c != null && c['open'] == true ? const Color(0xFFC5392B) : _colors[title.hashCode.abs() % _colors.length];
+    return InkWell(
+      key: Key('inbox_${it['key']}'),
+      onTap: () => _open(it),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F2F6)))),
+        child: Row(children: [
+          CircleAvatar(radius: 22, backgroundColor: bg, child: pinned
+              ? const Icon(Icons.support_agent, color: Colors.white)
+              : c != null && c['open'] == true
+                  ? const Icon(Icons.priority_high, color: Colors.white)
+                  : Text(title.isEmpty ? '؟' : title.characters.first, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: unread > 0 ? FontWeight.w900 : FontWeight.w800, fontSize: 15))),
+              if (c != null) ...[
+                const SizedBox(width: 6),
+                Container(
+                  key: Key('inbox_tag_${it['key']}'),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(color: c['mine'] == true ? const Color(0xFFC5392B) : c['open'] == true ? const Color(0xFFFDE3E0) : const Color(0xFFE3F6EC), borderRadius: BorderRadius.circular(8)),
+                  child: Text(c['mine'] == true ? 'عليك الدور' : c['open'] == true ? 'شكوى' : 'شكوى مغلقة', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: c['mine'] == true ? Colors.white : c['open'] == true ? const Color(0xFFC5392B) : const Color(0xFF12805C))),
+                ),
+              ],
+            ]),
+            const SizedBox(height: 2),
+            Text('${it['sub'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: Color(0xFF5B6478))),
+          ])),
+          const SizedBox(width: 6),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(_when(it['at'] as num?), style: TextStyle(fontSize: 11.5, color: unread > 0 ? const Color(0xFF25A35A) : const Color(0xFF5B6478))),
+            const SizedBox(height: 4),
+            if (unread > 0)
+              Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1), decoration: BoxDecoration(color: const Color(0xFF25A35A), borderRadius: BorderRadius.circular(10)), child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)))
+            else if (pinned)
+              const Icon(Icons.push_pin, size: 14, color: Color(0xFF5B6478)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  List<Widget> _children() => [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final (k, l) in _filters)
+                Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('inbox_f_$k'), label: Text(l), selected: filter == k, showCheckmark: false, onSelected: (_) => setState(() => filter = k))),
+            ]),
+          ),
+        ),
+        if (items == null && err == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+        if (err != null && items == null) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(err!))),
+        for (final it in _shown) _row(it),
+        if (items != null && _shown.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا شيء هنا', style: TextStyle(color: Color(0xFF5B6478))))),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _children());
+    return RefreshIndicator(onRefresh: load, child: ListView(key: const Key('inbox'), padding: EdgeInsets.zero, children: _children()));
+  }
+}
+
+/// تبويب «الرسائل» بعنوانه (للعميل والفني)
+class MessagesTab extends StatelessWidget {
+  const MessagesTab({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('الرسائل'), automaticallyImplyLeading: false), body: MessagesView(key: ValueKey(session.user?['id'])));
+}
+
+/// أيقونة الرسائل مع شارة غير المقروء للشريط السفلي
+Widget inboxIcon({bool selected = false}) => ValueListenableBuilder<int>(
+      valueListenable: inboxBadge,
+      builder: (_, n, _) => Badge(isLabelVisible: n > 0, label: Text('$n'), child: Icon(selected ? Icons.chat_bubble : Icons.chat_bubble_outline, key: const Key('nav_inbox'))),
+    );

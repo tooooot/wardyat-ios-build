@@ -1072,6 +1072,8 @@ async function api(req, res, url) {
     if (!claimWorkerByToken(mt[2], user)) return fail(res, 409, 'تعذّر ربط حسابك بهذه الدعوة');
     store.save(); return send(res, 200, { ok: true, message: 'تم ربط حسابك بملفك، أكمل بياناتك وفعّل «متصل»' });
   }
+  if (p === '/api/me/inbox' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/inbox').list(user, { who, inScope })); }
+  if (p === '/api/me/inbox/seen' && m === 'POST') return require('./lib/inbox').markSeen(user, body.key) ? send(res, 200, { ok: true }) : fail(res, 400, 'مفتاح غير صالح');
   if (p === '/api/me/af' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/afile').inbox(user, { who, inScope })); }
   const af = p.match(/^\/api\/me\/af\/([^/]+)$/);
   if (af && m === 'GET') {   // «ملف الإجراء»: نموذج قراءة جديد فوق ملف المشكلة والتذاكر

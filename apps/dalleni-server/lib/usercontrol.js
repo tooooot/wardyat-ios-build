@@ -237,6 +237,7 @@ function act(role, id, by, body) {
     const blocking = holds(x).filter((y) => y.blocking && !(force && y.key === 'team'));
     if (blocking.length) throw err('سلّم عهدته أولاً: ' + blocking.map((y) => `${y.n} ${y.label}`).join('، '), 409);
     log(action, reason);
+    { const a = (d().audit = d().audit || []); a.push({ at: Date.now(), what: 'deleteAccount', role, name: x.name || null, phone: x.phone || null, partnerId: x.p ? x.p.id : null, shopId: x.sh ? x.sh.id : null, reason: reason || null, by: by.name || by.type }); if (a.length > 1000) a.splice(0, a.length - 1000); }   // كل حذف يُسجَّل في سجل المراجعة
     const network = require('./network');
     if (x.u) { const uid = x.u.id; require('./account').remove(x.u, { logged: true }); network.release((y) => y.userId === uid); }
     if (x.w) delete d().workers[x.w.id];

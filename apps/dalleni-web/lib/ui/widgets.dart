@@ -7,6 +7,7 @@ import '../api.dart';
 import '../main.dart';
 import 'ext.dart';
 import 'worker_public.dart';
+import 'messages.dart' show inboxIcon;
 
 /// رسوم الحرفيين (من تصميم «معلم»، المالك يملك الترخيص). لا رسم للمكيفات والدهان بعد: تبقى الأيقونة.
 const _craftArt = {'plumbing': 'plumbing', 'electric': 'electric', 'carpentry': 'carpentry', 'other': 'blacksmith'};
@@ -396,6 +397,7 @@ class WorkerNavBar extends StatelessWidget {
           NavigationDestination(icon: Icon(Icons.sell_outlined, key: Key('nav_menu')), selectedIcon: Icon(Icons.sell), label: tr('خدماتي')),
           NavigationDestination(icon: Icon(Icons.payments_outlined, key: Key('nav_earnings')), selectedIcon: Icon(Icons.payments), label: tr('الأرباح')),
           NavigationDestination(icon: Icon(Icons.person_outline, key: Key('nav_profile')), selectedIcon: Icon(Icons.person), label: tr('ملفي')),
+          NavigationDestination(icon: inboxIcon(), selectedIcon: inboxIcon(selected: true), label: tr('الرسائل')),
         ],
       );
 }
@@ -432,6 +434,7 @@ class CustomerNavBar extends StatelessWidget {
         NavigationDestination(icon: const Icon(Icons.home_outlined, key: Key('nav_home')), selectedIcon: sel(Icons.home, Icons.home_outlined), label: tr('الرئيسية')),
         NavigationDestination(icon: const Icon(Icons.receipt_long_outlined, key: Key('nav_orders')), selectedIcon: sel(Icons.receipt_long, Icons.receipt_long_outlined), label: tr('طلباتي')),
         NavigationDestination(icon: const Icon(Icons.sell_outlined, key: Key('nav_prices')), selectedIcon: sel(Icons.sell, Icons.sell_outlined), label: tr('الأسعار')),
+        NavigationDestination(icon: inboxIcon(), selectedIcon: neutral ? inboxIcon() : inboxIcon(selected: true), label: tr('الرسائل')),
       ],
     );
   }

@@ -64,15 +64,21 @@ test('المشرف: يرى البلاغ وفريقه، لا يُرسل غير ف
   assert.equal(bill.s, 200); assert.equal(d.requests[job.id].status, 'done'); assert.equal(d.requests[job.id].price, 0); assert.equal((d.commissions || []).length, before);
 });
 
-test('العميل لم يرضَ: يصعّد خلال المهلة، والإدارة تثبت البلاغ وتعوّض من الصندوق وتُحسب مخالفة', async () => {
+test('العميل لم يرضَ: يصعّد خلال المهلة، والإدارة تثبت البلاغ وتعوّض بالتقسيم لا من الصندوق، ولا تعد بأكثر من السقف', async () => {
   const v = (await call('GET', `/api/requests/${rq.id}`, null, ct)).j; assert.equal(v.ticket.canEscalate, true);
   const e = await call('POST', `/api/requests/${rq.id}/ticket`, { text: 'ما انحلت' }, ct); assert.equal(e.s, 200); assert.equal(d.tickets[tkId].status, 'open_admin');
   control.fund().in = 100;
   const lst = (await call('GET', '/api/admin/tickets', null, null, 'k')).j; assert.equal(lst.items.length, 1); assert.equal(lst.items[0].reopenText, 'ما انحلت'); assert.equal(lst.cap, 200);
   const bad = await call('POST', `/api/admin/tickets/${tkId}/resolve`, { outcome: 'nope' }, null, 'k'); assert.equal(bad.s, 400);
   const before = partners.strikes(sp);
-  const r = await call('POST', `/api/admin/tickets/${tkId}/resolve`, { outcome: 'upheld', amount: 999, note: 'تعويض' }, null, 'k'); assert.equal(r.s, 200);
-  assert.ok(r.j.paid > 0 && r.j.paid <= 100); assert.equal(d.tickets[tkId].status, 'upheld');
+  const over = await call('POST', `/api/admin/tickets/${tkId}/resolve`, { outcome: 'upheld', amount: 999, note: 'تعويض' }, null, 'k');
+  assert.equal(over.s, 400); assert.match(over.j.error, /سقف/);   // لا قصّ صامت
+  const cap = Math.min(200, d.requests[rq.id].price); const fundOut = control.fund().out;
+  const r = await call('POST', `/api/admin/tickets/${tkId}/resolve`, { outcome: 'upheld', amount: cap, note: 'تعويض' }, null, 'k'); assert.equal(r.s, 200);
+  assert.equal(r.j.paid, cap); assert.equal(d.tickets[tkId].status, 'upheld');
+  assert.equal(control.fund().out, fundOut);   // الصندوق لم يُمس
+  assert.equal(d.tickets[tkId].compensation.split.worker, Math.round(cap * 0.5));
+  assert.equal(control.fund().claims.find((c) => c.id === d.tickets[tkId].claimId).status, 'upheld');
   assert.equal(partners.strikes(sp), before + 1);
   assert.equal((await call('POST', `/api/admin/tickets/${tkId}/resolve`, { outcome: 'rejected' }, null, 'k')).s, 400);   // محسوم
   const v2 = (await call('GET', `/api/requests/${rq.id}`, null, ct)).j; assert.match(v2.ticket.label, /تعويض/);

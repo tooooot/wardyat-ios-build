@@ -22,6 +22,7 @@ import 'shop_more.dart';
 import '../tickets_admin.dart';
 import '../threads_screen.dart';
 import '../support_admin.dart';
+import '../messages.dart' show MessagesView, inboxIcon;
 
 /// رمز لوحة المحل من رابطها
 String? shopToken(Object? panel) => RegExp(r'/p/([a-f0-9]{32}|[A-Za-z0-9_-]+)$').firstMatch('${panel ?? ''}')?.group(1);
@@ -315,6 +316,7 @@ class _ShopHomeState extends State<ShopHome> {
           ],
         1 => _teamTab(),
         2 => _money(),
+        3 => [const MessagesView(embedded: true)],
         _ => _more(),
       };
     }
@@ -341,6 +343,7 @@ List<NavigationDestination> shopDestinations() => [
           NavigationDestination(icon: Icon(Icons.home_outlined), label: tr('اليوم')),
           NavigationDestination(icon: Icon(Icons.engineering_outlined), label: tr('فريقي')),
           NavigationDestination(icon: Icon(Icons.payments_outlined), label: tr('عمولاتي')),
+          NavigationDestination(icon: inboxIcon(), label: tr('الرسائل')),
           NavigationDestination(icon: Icon(Icons.menu), label: tr('المزيد')),
     ];
 

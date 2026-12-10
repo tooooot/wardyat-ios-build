@@ -140,13 +140,16 @@ function adminResolve(id, { outcome, amount, note }, by) {
   const t = all()[id]; if (!t || !OPEN.includes(t.status)) return { ok: false, error: 'غير موجود أو محسوم' };
   const f = control.fund(); let paid = 0;
   if (outcome === 'upheld') {
-    const cap = Number(process.env.CLAIM_CAP || 200);
+    // قرار المالك 2026-12-10: كل تعويض مالي يُقسَّم 50/30/20 ولا يُصرف من صندوق الضمان (الصندوق لزيارة فني الضمان المجانية).
+    // السقف سعر العمل وسقف المطالبات، ومبلغ فوقه يُرفض صراحة بدل قصّه بصمت.
+    const r = d().requests[t.requestId];
+    const cap = Math.min(Number(process.env.CLAIM_CAP || 200), Number(r && r.price) || 0);
+    const want = Math.round(Number(amount) || 0);
+    if (want < 0 || want > cap) return { ok: false, error: cap > 0 ? `المبلغ من 0 إلى ${cap} ريال (سقف هذا الطلب)` : 'لا مبلغ مدفوع على هذا الطلب ليُعوَّض منه' };
     const open = t.claimId && f.claims.find((c) => c.id === t.claimId && c.status === 'open');
-    if (open) { const rc = control.resolveClaim(t.claimId, { outcome: 'upheld', amount, note }); paid = rc.ok ? rc.claim.paid : 0; }
-    else if (t.kind !== 'warranty') {   // بلاغ خارج الضمان: يتحمله الأطراف بالتقسيم لا صندوق الضمان
-      paid = Math.max(0, Math.min(Number(amount) || 0, cap));
-      if (paid > 0) t.compensation = { amount: paid, status: 'owed', at: now(), charge: true, source: 'owner', split: require('./compsplit').plan(t, paid) };
-    } else { paid = Math.max(0, Math.min(Number(amount) || 0, f.in - f.out, cap)); f.out += paid; }   // المطالبة حُسمت عبر المشرف ثم صُعّدت: يُصرف من الصندوق مباشرة
+    if (open) control.resolveClaim(t.claimId, { outcome: 'split', note });   // يُغلق المطالبة ويفكّ تجميد الحصص بلا صرف من الصندوق
+    paid = want;
+    if (paid > 0) t.compensation = { amount: paid, status: 'owed', at: now(), charge: true, source: 'owner', split: require('./compsplit').plan(t, paid) };
     t.status = 'upheld';
     // «العميل لم يدفع» وثبت: توقف طلباته حتى يسدد، ولا عمولة على الفني
     if (t.reporter === 'worker' && t.category === 'unpaid') {
