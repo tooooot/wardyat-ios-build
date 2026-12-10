@@ -29,10 +29,14 @@ void main() {
     expect(find.byKey(const Key('dm_case_haggle')), findsOneWidget, reason: 'أحوال الناس أولاً');
     expect(find.byKey(const Key('dm_gap_haggle')), findsOneWidget);
     expect(find.byKey(const Key('dm_fixed_ignore')), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('dm_view_review')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('dm_view_review')));
     await settle(t, 2);
     expect(find.byKey(const Key('dm_rev_q1')), findsOneWidget);
     expect(find.text('الحل: عرض مضاد؟'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('dm_view_steps')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('dm_view_steps')));
     await settle(t, 2);
     expect(find.byKey(const Key('dm_step_direct')), findsOneWidget);
