@@ -1,0 +1,61 @@
+// «مهمة مهمة»: كل بند من «اليوم» يُفكّ إلى مهام مفردة، لكل واحدة ماذا حدث والمطلوب وزر الحل الأفضل
+const test = require('node:test');
+const assert = require('node:assert');
+const os = require('os'); const path = require('path'); const fs = require('fs');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-tasks-'));
+Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_EMAILS: 'boss@example.com' });
+const store = require('../lib/store'); const tasks = require('../lib/tasks');
+const admin = { role: 'owner', id: 'o1', name: 'المدير' }; const scope = { inScope: () => true, userInScope: () => true };
+const list = () => tasks.list(admin, scope).items;
+
+test('العميل المنتظر: الحديث يوسَّع بحثه، والقديم يُغلق، وكل طلب مهمة مستقلة', () => {
+  const d = store.data(); const now = Date.now();
+  d.users.c1 = { id: 'c1', name: 'أم سارة', phone: '966555000001', role: 'customer' };
+  d.users.c2 = { id: 'c2', name: 'أبو فهد', phone: '966555000002', role: 'customer' };
+  d.requests.q1 = { id: 'q1', customerId: 'c1', craft: 'plumbing', status: 'searching', createdAt: now - 3 * 864e5, lat: 21.6, lng: 39.1, events: [] };
+  d.requests.q2 = { id: 'q2', customerId: 'c2', craft: 'ac', status: 'searching', createdAt: now - 30 * 60000, lat: 21.6, lng: 39.1, events: [] };
+  const it = list();
+  const a = it.find((x) => x.id === 'req:q1'); const b = it.find((x) => x.id === 'req:q2');
+  assert.ok(a && b);
+  assert.match(a.what, /أم سارة ينتظر سباكة/); assert.match(a.why, /منذ 3 أيام/);
+  assert.equal(a.fix.op, 'post'); assert.match(a.fix.path, /q1\/close$/); assert.ok(a.fix.confirm);
+  assert.match(b.fix.path, /q2\/expand$/);
+  assert.ok(b.alts.some((x) => x.op === 'call' && x.phone === '966555000002'));
+  assert.ok(it.indexOf(a) < 2 && it.indexOf(b) < 2, 'المنتظرون أولاً');
+  assert.ok(!it.some((x) => x.id.startsWith('al:') && /q1|q2/.test(JSON.stringify(x.fix))), 'لا يتكرر الطلب نفسه كتنبيه');
+});
+
+test('رسالة للإدارة: ردّ في المكان بنص الرسالة الأخيرة', () => {
+  const d = store.data();
+  d.support = { c2: { userId: 'c2', name: 'أبو فهد', unread: 1, at: Date.now() - 3 * 3600e3, messages: [{ from: 'user', text: 'متى يجي الفني؟', at: Date.now() - 3 * 3600e3 }] } };
+  const t = list().find((x) => x.id === 'support:c2');
+  assert.equal(t.fix.op, 'reply'); assert.equal(t.fix.path, '/api/admin/support/c2');
+  assert.match(t.why, /متى يجي الفني/); assert.match(t.why, /منذ 3 ساعات/);
+});
+
+test('دعوة مشرف متأخرة: تذكير بالواتساب، وبعد التسجيل تغيب يومين', () => {
+  const d = store.data(); const old = Date.now() - 3 * 864e5;
+  d.invites = { v1: { id: 'v1', token: 't'.repeat(32), type: 'supervisor', name: 'أبو خالد', phone: '966555000009', districtName: 'الربوة', by: { type: 'owner', id: 'o1', name: 'المدير' }, createdAt: old, sentAt: old } };
+  const t = list().find((x) => x.id === 'sup:v1');
+  assert.ok(t); assert.equal(t.fix.op, 'wa'); assert.match(t.fix.url, /^https:\/\/wa\.me\/966555000009/);
+  assert.deepEqual(t.fix.mark.body, { invite: 'v1', how: 'wa' });
+  assert.ok(tasks.mark({ invite: 'v1', how: 'wa' }).ok);
+  assert.ok(!list().some((x) => x.id === 'sup:v1'));
+  assert.equal(d.invites.v1.follow.log.slice(-1)[0].text, 'تذكير بالواتساب');
+  d.invites.v1.follow.next = Date.now() - 1;   // حلّ موعده ولم يرتبط
+  assert.ok(list().some((x) => x.id === 'sup:v1'));
+});
+
+test('دعوة أُرسلت اليوم ليست مهمة بعد', () => {
+  const d = store.data();
+  d.invites.v2 = { id: 'v2', token: 'u'.repeat(32), type: 'supervisor', name: 'جديد', phone: '966555000010', by: { type: 'owner', id: 'o1', name: 'المدير' }, createdAt: Date.now(), sentAt: Date.now() };
+  assert.ok(!list().some((x) => x.id === 'sup:v2'));
+});
+
+test('كل مهمة فيها ماذا حدث والمطلوب وزر حل واحد', () => {
+  for (const t of list()) {
+    assert.ok(t.id && t.what && t.todo, t.id);
+    assert.ok(t.fix && t.fix.label && ['post', 'call', 'wa', 'open', 'reply'].includes(t.fix.op), t.id);
+    assert.ok(Array.isArray(t.alts));
+  }
+});

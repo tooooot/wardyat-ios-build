@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart' hide Text;
+import 'package:fanni/i18n/i18n.dart';
+import '../api.dart';
+import 'ext.dart' show openExternal;
+import 'widgets.dart' show confirmSheet;
+
+/// «مهمة مهمة» (طلب المالك 2026-12-10): مهمة واحدة على الشاشة، فيها ماذا حدث والمطلوب منك وزر الحل الأفضل،
+/// والبدائل مخفية تحت «خيارات أخرى». بعد الحل تظهر التالية حتى تنتهي. المهام وحلولها من /api/admin/tasks.
+class TaskFlow extends StatefulWidget {
+  const TaskFlow({super.key, required this.onGo, this.onChanged, this.onCount});
+  final void Function(String go) onGo;
+  final VoidCallback? onChanged;
+  final void Function(int? n)? onCount;   // عدد المهام، أو null إن تعذّر جلبها (نسخة خادم أقدم): «اليوم» تعرض قائمتها كما كانت
+  @override
+  State<TaskFlow> createState() => TaskFlowState();
+}
+
+class TaskFlowState extends State<TaskFlow> {
+  List<Map<String, dynamic>>? _items;
+  final _later = <String>[];          // «لاحقاً» تؤخرها لآخر القائمة في هذه الجلسة فقط؛ لا تختفي إلا بحلّها
+  int _doneNow = 0;
+  bool _busy = false;
+  bool _alts = false;
+  final _reply = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    _reply.dispose();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/admin/tasks');
+      final it = ((j['items'] ?? []) as List).cast<Map<String, dynamic>>();
+      _later.removeWhere((id) => !it.any((x) => x['id'] == id));
+      it.sort((a, b) => _later.indexOf('${a['id']}').compareTo(_later.indexOf('${b['id']}')));
+      if (mounted) setState(() => _items = it);
+      widget.onCount?.call(it.length);
+    } catch (_) {
+      if (_items == null) widget.onCount?.call(null);
+    }
+  }
+
+  void _msg(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+
+  Future<void> _after(Map<String, dynamic> f) async {
+    if (f['done'] != null) _msg('${f['done']}');
+    _doneNow++;
+    _alts = false;
+    _reply.clear();
+    await load();
+    widget.onChanged?.call();
+  }
+
+  Future<void> _mark(Map<String, dynamic>? m) async {
+    if (m == null) return;
+    try { await Api.post('${m['path']}', (m['body'] as Map?)?.cast<String, dynamic>() ?? const {}); } catch (_) {}
+  }
+
+  Future<void> _run(Map<String, dynamic> f) async {
+    if (_busy) return;
+    final mark = (f['mark'] as Map?)?.cast<String, dynamic>();
+    switch ('${f['op']}') {
+      case 'open':
+        widget.onGo('${f['go']}');
+        return;
+      case 'call':
+        await openExternal('tel:+${f['phone']}');
+        if (mark != null) { await _mark(mark); await _after(f); }
+        return;
+      case 'wa':
+        await openExternal('${f['url']}');
+        if (mark != null) { await _mark(mark); await _after(f); }
+        return;
+      case 'reply':
+        final t = _reply.text.trim();
+        if (t.isEmpty) { _msg('اكتب الرد أو اختر جملة جاهزة'); return; }
+        setState(() => _busy = true);
+        try { await Api.post('${f['path']}', {'text': t}); await _after(f); } on ApiError catch (e) { _msg(e.message); } finally { if (mounted) setState(() => _busy = false); }
+        return;
+      case 'post':
+        if (f['confirm'] != null && !await confirmSheet(context, '${f['confirm']}', yes: '${f['label']}', no: 'تراجع')) return;
+        setState(() => _busy = true);
+        try {
+          final r = await Api.post('${f['path']}', (f['body'] as Map?)?.cast<String, dynamic>() ?? const {});
+          final wa = (r['invite'] as Map?)?['wa'];
+          if (f['thenWa'] == true && wa != null) await openExternal('$wa');
+          await _after(f);
+        } on ApiError catch (e) {
+          _msg(e.message);
+        } finally {
+          if (mounted) setState(() => _busy = false);
+        }
+    }
+  }
+
+  void _skip(String id) => setState(() { _later..remove(id)..add(id); _alts = false; _reply.clear(); final it = _items!; it.add(it.removeAt(0)); });
+
+  static Color _sev(String s) => switch (s) { 'critical' => const Color(0xFFE53935), 'warn' => const Color(0xFFF57C00), _ => const Color(0xFF5C6BC0) };
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items;
+    if (items == null) return const SizedBox.shrink();
+    if (items.isEmpty) {
+      if (_doneNow == 0) return const SizedBox.shrink();   // «كل شيء تمام» تعرضها «اليوم»
+      return Card(key: const Key('tasks_empty'), color: const Color(0xFFE8F5E9), child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
+        const Icon(Icons.check_circle, color: Color(0xFF43A047), size: 36), const SizedBox(width: 12),
+        Expanded(child: Text(_doneNow > 0 ? 'أنهيت $_doneNow ${_doneNow == 1 ? 'مهمة' : 'مهام'}، ولا شيء ينتظرك الآن' : 'لا مهمة تنتظرك الآن', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+      ])));
+    }
+    final t = items.first;
+    final f = (t['fix'] as Map).cast<String, dynamic>();
+    final alts = ((t['alts'] ?? []) as List).cast<Map>().map((e) => e.cast<String, dynamic>()).toList();
+    final col = _sev('${t['sev']}');
+    final total = items.length + _doneNow;
+    return Card(
+      key: const Key('task_flow'),
+      margin: const EdgeInsets.only(bottom: 12),
+      color: const Color(0xFFFFFBEB),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: col, width: 2.5)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Text('المهمة ${_doneNow + 1} من $total', key: const Key('task_pos'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: col)),
+            const Spacer(),
+            if (items.length > 1) Text('بقي ${items.length - 1} بعدها', style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A))),
+          ]),
+          const SizedBox(height: 6),
+          ClipRRect(borderRadius: BorderRadius.circular(99), child: LinearProgressIndicator(value: total == 0 ? 0 : _doneNow / total, minHeight: 6, color: const Color(0xFF43A047), backgroundColor: const Color(0xFFE6E1CF))),
+          const SizedBox(height: 14),
+          Text('${t['what']}', key: const Key('task_what'), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, height: 1.3)),
+          if ('${t['why'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${t['why']}', style: const TextStyle(fontSize: 15, color: Color(0xFF555E75)))),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE6E1CF))),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.lightbulb_outline, color: Color(0xFFF9A825)), const SizedBox(width: 8),
+              Expanded(child: Text('${t['todo']}', key: const Key('task_todo'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.4))),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          if (f['op'] == 'reply') ...[
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final q in ((f['quick'] ?? []) as List)) ActionChip(label: Text('$q'), onPressed: () => setState(() => _reply.text = '$q')),
+            ]),
+            const SizedBox(height: 8),
+            TextField(key: const Key('task_reply'), controller: _reply, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: '${f['hint'] ?? 'اكتب ردّك'}', filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+            const SizedBox(height: 8),
+          ],
+          FilledButton.icon(
+            key: const Key('task_fix'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+            onPressed: _busy ? null : () => _run(f),
+            icon: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)) : Icon(switch ('${f['op']}') { 'call' => Icons.call, 'wa' => Icons.chat, 'reply' => Icons.send, 'open' => Icons.arrow_back, _ => Icons.check_circle_outline }),
+            label: Text('${f['label']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            if (alts.isNotEmpty) Expanded(child: OutlinedButton.icon(key: const Key('task_alts'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => setState(() => _alts = !_alts), icon: Icon(_alts ? Icons.expand_less : Icons.expand_more), label: const Text('خيارات أخرى'))),
+            if (alts.isNotEmpty && items.length > 1) const SizedBox(width: 8),
+            if (items.length > 1) Expanded(child: OutlinedButton.icon(key: const Key('task_later'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => _skip('${t['id']}'), icon: const Icon(Icons.skip_previous), label: const Text('لاحقاً، التالية'))),
+          ]),
+          if (_alts) ...[
+            const SizedBox(height: 8),
+            for (final a in alts) Padding(padding: const EdgeInsets.only(top: 6), child: OutlinedButton(key: Key('task_alt_${alts.indexOf(a)}'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), backgroundColor: Colors.white), onPressed: _busy ? null : () => _run(a), child: Text('${a['label']}', style: const TextStyle(fontWeight: FontWeight.w700)))),
+          ],
+        ]),
+      ),
+    );
+  }
+}

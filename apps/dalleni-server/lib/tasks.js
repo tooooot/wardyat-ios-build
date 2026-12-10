@@ -1,7 +1,7 @@
 // «مهمة مهمة» (طلب المالك 2026-12-10): كل بند من بنود «اليوم» يُفكّ إلى مهام مفردة، لكل واحدة:
 // ماذا حدث (what) · لماذا يهم (why) · المطلوب منك (todo) · الحل الأفضل بزر واحد (fix) · بدائل مخفية (alts).
 // الترتيب ترتيب بطاقات «اليوم» نفسه. لا تختفي مهمة إلا بتنفيذ حلها، أو بموعد متابعة سجّله المالك.
-// fix.op: post (ينفّذ؛ thenWa يفتح واتساب الدعوة من الرد) · call (اتصال) · wa (رسالة جاهزة يرسلها المالك بيده، لا إرسال آلي) · open (شاشة الحل)
+// fix.op: post (ينفّذ؛ thenWa يفتح واتساب الدعوة من الرد) · call (اتصال) · wa (رسالة جاهزة يرسلها المالك بيده، لا إرسال آلي) · reply (ردّ نصي في المكان) · open (شاشة الحل)
 const store = require('./store');
 const actions = require('./actions');
 const alerts = require('./alerts');
@@ -9,7 +9,9 @@ const cfg = require('./config');
 const d = () => store.data();
 const DAY = 864e5;
 
-const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m >= 2880 ? `منذ ${Math.floor(m / 1440)} يوماً` : m >= 1440 ? 'منذ يوم' : m >= 120 ? `منذ ${Math.floor(m / 60)} ساعة` : `منذ ${m} دقيقة`; };
+// العدد بصيغته العربية: يوم/يومين/3 أيام/11 يوماً
+const plural = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`);
+const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return 'منذ ' + (m >= 1440 ? plural(Math.floor(m / 1440), 'يوم', 'يومين', 'أيام', 'يوماً') : m >= 60 ? plural(Math.floor(m / 60), 'ساعة', 'ساعتين', 'ساعات', 'ساعة') : m < 1 ? 'لحظات' : plural(m, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة')); };
 const craftName = (id) => ((cfg.crafts || []).find((c) => c.id === id) || {}).name || 'فني';
 const call = (phone, label = 'اتصل به') => (phone ? { label, op: 'call', phone: String(phone) } : null);
 const snoozed = (inv) => inv && inv.follow && inv.follow.next > Date.now();
@@ -66,7 +68,8 @@ function estTasks(owner) {
 function supInviteTasks() {
   const network = require('./network');
   const STG = (x) => (x.boundAt ? 'سجّل ولم يكمل خطواته' : x.openedAt ? 'فتح الرابط ولم يسجّل' : 'لم يفتح الرابط');
-  return network.supervisorSteps().filter((x) => !x.linked && (x.inv.sentAt || x.inv.openedAt || x.inv.boundAt) && !snoozed(x.inv)).map((x) => {
+  // قبل يومين من الإرسال ليست مهمة بعد
+  return network.supervisorSteps().filter((x) => x.late && !snoozed(x.inv)).map((x) => {
     const inv = x.inv; const v = network.view(inv);
     return {
       id: `sup:${inv.id}`, icon: 'hourglass_bottom', sev: x.late ? 'warn' : 'info',
@@ -99,8 +102,10 @@ function bareAreaTasks(owner) {
 
 function shopNoSupTasks() {
   const sv = require('./supervise');
-  return sv.unsupervised().map((p) => {
-    const sh = (d().shops || {})[p.shopId]; const best = sh ? sv.near(sh)[0] : null;
+  const all = sv.unsupervised().map((p) => { const sh = (d().shops || {})[p.shopId]; return { p, sh, best: sh ? sv.near(sh)[0] : null }; });
+  // ما لا مشرف قريباً منه حلّه واحد (جنّد مشرفاً هناك): مهمة واحدة لها كلها لا مهمة لكل محل
+  const far = all.filter((x) => !x.best);
+  const out = all.filter((x) => x.best).map(({ p, best }) => {
     return {
       id: `shopsup:${p.id}`, icon: 'supervisor_account', sev: 'warn',
       what: `محل «${p.name}» بلا مشرف`,
@@ -110,6 +115,18 @@ function shopNoSupTasks() {
       alts: [call(p.phone, 'اتصل بالمحل'), { label: 'افتح المحلات', op: 'open', go: 'shops' }].filter(Boolean),
     };
   });
+  if (far.length) {
+    const dn = [...new Set(far.map((x) => { const z = x.sh && require('./districts').nearest(x.sh); return z ? z.name : null; }).filter(Boolean))];
+    out.push({
+      id: `shopsfar:${far.map((x) => x.p.id).sort().join(',')}`, icon: 'supervisor_account', sev: 'info',
+      what: far.length === 1 ? `محل «${far[0].p.name}» بلا مشرف قريب` : `${far.length} محلات بلا مشرف قريب${dn.length ? ` (${dn.slice(0, 3).join('، ')})` : ''}`,
+      why: `${far.map((x) => x.p.name).slice(0, 4).join('، ')} · ${sv.whyNone(far[0].sh) || 'لا مشرف قريب'}`,
+      todo: 'لا يوجد مشرف في منطقتها: ادعُ محلاً معروفاً هناك ليكون مشرفها، فتنتقل إليه كلها',
+      fix: { label: 'اختر مشرفاً للمنطقة', op: 'open', go: 'areas' },
+      alts: [{ label: 'افتح المحلات', op: 'open', go: 'shops' }],
+    });
+  }
+  return out;
 }
 
 function supportTasks(owner) {
@@ -121,8 +138,8 @@ function supportTasks(owner) {
       what: `${t.name || 'عميل'} كتب للإدارة`,
       why: last && last.text ? `«${String(last.text).slice(0, 120)}» · ${ago(last.at || t.at)}` : `${t.unread} رسالة ${ago(t.at)}`,
       todo: 'اقرأ رسالته وردّ عليه',
-      fix: { label: 'ردّ عليه', op: 'open', go: 'support' },
-      alts: [call(u.phone, 'اتصل به')].filter(Boolean),
+      fix: { label: 'أرسل الرد', op: 'reply', path: `/api/admin/support/${t.userId}`, hint: 'اكتب ردّك هنا', quick: ['وعليكم السلام، كيف نخدمك؟', 'تم، شكراً لك', 'نتابع طلبك الآن'], done: 'أُرسل ردّك' },
+      alts: [call(u.phone, 'اتصل به'), { label: 'افتح المحادثة كاملة', op: 'open', go: 'support' }].filter(Boolean),
     };
   });
 }
