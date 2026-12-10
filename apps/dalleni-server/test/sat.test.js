@@ -55,7 +55,8 @@ test('إغلاق المالك: بطاقة باسمه، سؤال الرضا، ل�
   assert.equal(l1.sat.level, 'red'); assert.equal(l1.closedBy.name, 'محمد');
   assert.equal(list.find((x) => x.id === 'r2').sat.level, 'green');
 
-  // سكرتير المالك: مهمة «غير راضٍ» تفتح الطلب بإجراءاته
+  // سكرتير المالك: مهمة «غير راضٍ» تفتح الطلب بإجراءاته. سلّم المسؤولية: تصل المالك بعد 24 ساعة (لا محل ولا مشرف هنا)
+  r1.cancelledAt = now - 25 * 3600e3; r1.satisfaction.at = now - 25 * 3600e3;
   const tasks = (await call('m', '/api/admin/tasks')).j.items;
   const t = tasks.find((x) => x.id === 'sad:r1');
   assert.ok(t, 'مهمة غير راضٍ'); assert.match(t.what, /غير راضٍ/); assert.match(t.why, /أغلقه محمد/);
@@ -69,6 +70,7 @@ test('«راضٍ» بعد الإغلاق: أخضر ولا مهمة «خسرنا�
   delete d.requests.r4.satisfaction;
   assert.equal((await call('m', '/api/admin/requests/r4/close', {})).s, 200);
   assert.equal((await call('c', '/api/requests/r4/satisfaction', { ok: true })).s, 200);
+  d.requests.r4.cancelledAt = Date.now() - 25 * 3600e3;
   assert.equal(sat.of(d.requests.r4).level, 'green');
   const tasks = (await call('m', '/api/admin/tasks')).j.items;
   assert.ok(!tasks.some((x) => x.id === 'lost:r4' || x.id === 'sad:r4'));

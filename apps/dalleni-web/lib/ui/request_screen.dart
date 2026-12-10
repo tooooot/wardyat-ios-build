@@ -141,8 +141,8 @@ class _RequestScreenState extends State<RequestScreen> {
       content: TextField(key: const Key('sat_note'), controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'اختياري')),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')), FilledButton(key: const Key('sat_send'), onPressed: () => Navigator.pop(ctx, true), child: const Text('أرسل'))],
     ));
-    if (ok == true && mounted) await _act('satisfaction', {'ok': false, 'note': c.text.trim()});
-    c.dispose();
+    final note = c.text.trim();   // لا dispose هنا: الحوار ما زال يُغلق بحركته
+    if (ok == true && mounted) await _act('satisfaction', {'ok': false, 'note': note});
   }
 
   Future<void> _act(String action, [Map<String, dynamic>? body]) async {

@@ -159,7 +159,7 @@ const authUser = (req) => {
 const sha = (k) => require('crypto').createHash('sha256').update(String(k)).digest('hex');
 const satx = require('./lib/sat');
 /** من نفّذ إجراء الإدارة: يُكتب في حدث الطلب فيظهر بطاقةً باسمه ودوره */
-const adminBy = (req) => ({ side: req.admin && req.admin.role === 'area' ? 'a' : 'm', name: (req.admin && req.admin.name) || 'الإدارة', role: ROLE_AR[req.admin && req.admin.role] || 'الإدارة' });
+const adminBy = (req) => ({ side: req.admin && req.admin.role === 'area' ? 'a' : 'm', name: (req.admin && ((req.admin.name && req.admin.name !== ROLE_AR[req.admin.role] ? req.admin.name : req.admin.userName) || req.admin.name)) || 'الإدارة', role: ROLE_AR[req.admin && req.admin.role] || 'الإدارة' });
 const ROLE_AR = { owner: 'المالك', area: 'مشرف منطقة', finance: 'المالية', ops: 'المالك', disputes: 'المالك', quality: 'المالك', support: 'مشرف منطقة', marketer: 'مسوّق' };
 // الأدوار: مالك، مشرف منطقة، مالية. الأسماء القديمة تُحوَّل تلقائياً (التطبيق المنشور على المتاجر قد يرسلها)
 const ROLE_MAP = { ops: 'owner', disputes: 'owner', quality: 'owner', support: 'area' };
@@ -205,7 +205,7 @@ function adminRole(req) {
     const uid = db().sessions[bh.slice(7)]; const u = uid && db().users[uid];
     const em = u && u.emailVerified ? String(u.email || '').toLowerCase() : '';
     const who = em ? identityFor(em) : null;
-    return who ? { ...who, via: 'app', email: em } : null;
+    return who ? { ...who, via: 'app', email: em, userName: u.name || null } : null;
   }
   const m = (req.headers.cookie || '').match(/(?:^|;\s*)dl_admin=([a-f0-9]{32})/);
   if (!m || req.headers['x-requested-with'] !== 'dalleni') return null;           // ترويسة مخصصة تمنع CSRF من مواقع أخرى
