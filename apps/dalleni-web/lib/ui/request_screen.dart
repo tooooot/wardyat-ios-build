@@ -15,6 +15,7 @@ import 'dmap.dart';
 import 'tracking.dart';
 import 'ext.dart';
 import 'widgets.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 
 const _steps = [
   ['assigned', 'تم القبول'],
@@ -222,12 +223,13 @@ class _RequestScreenState extends State<RequestScreen> {
     }
   }
 
-  static const _cats = {'no_show': 'لم يحضر الفني', 'quality': 'العمل غير مكتمل أو عاد الخلل', 'behavior': 'سلوك غير لائق', 'price': 'خلاف على السعر', 'other': 'أخرى'};
+  static const _cats = {'no_show': 'لم يحضر الفني', 'quality': 'العمل غير مكتمل أو عاد الخلل', 'damage': 'ضرر في الممتلكات', 'behavior': 'سلوك غير لائق', 'price': 'خلاف على السعر', 'other': 'أخرى'};
 
   /// بلاغ عام على الفني: يصل فريق معلم وتتولاه الجهة المسؤولة عن الفني. العميل لا يدفع شيئاً.
   Future<void> _report() async {
     final c = TextEditingController();
     String cat = 'quality';
+    final photos = <String>[];
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => StatefulBuilder(
@@ -240,6 +242,17 @@ class _RequestScreenState extends State<RequestScreen> {
               Wrap(spacing: 6, children: [for (final e in _cats.entries) ChoiceChip(key: Key('cat_${e.key}'), label: Text(e.value), selected: cat == e.key, onSelected: (_) => set(() => cat = e.key))]),
               const SizedBox(height: 8),
               TextField(key: const Key('report_text'), controller: c, maxLines: 3, decoration: InputDecoration(hintText: tr('اشرح لنا باختصار'))),
+              if (cat == 'damage') ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const Key('report_photo'),
+                  onPressed: () async {
+                    try { final p = await pickPhoto(ImageSource.camera); if (p != null) set(() => photos.add(p)); } catch (_) {}
+                  },
+                  icon: Icon(photos.isEmpty ? Icons.add_a_photo_outlined : Icons.check_circle),
+                  label: Text(photos.isEmpty ? 'صوّر الضرر (إلزامي)' : 'أُرفقت ${photos.length} صورة، أضف أخرى'),
+                ),
+              ],
             ]),
           ),
           actions: dlgActions(ctx, yesKey: const Key('report_send'), yes: 'أرسل', yesIcon: Icons.send),
@@ -247,7 +260,8 @@ class _RequestScreenState extends State<RequestScreen> {
       ),
     );
     if (ok == true) {
-      await _act('complain', {'category': cat, 'text': c.text.trim()});
+      if (cat == 'damage' && photos.isEmpty) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('صوّر الضرر أولاً'))); return; }
+      await _act('complain', {'category': cat, 'text': c.text.trim(), if (photos.isNotEmpty) 'photos': photos});
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وصل بلاغك، ونتابعه معك')));
     }
   }
@@ -279,6 +293,32 @@ class _RequestScreenState extends State<RequestScreen> {
       ),
     );
   }
+
+  /// الفني يقول لم يصله حقه: العميل يجيب بضغطة
+  Widget _unpaidCard() => Card(
+        key: const Key('unpaid_card'),
+        color: const Color(0xFFFFF0C2),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('الفني يفيد أن أجرته لم تصله. هل دفعت؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            const SizedBox(height: 10),
+            FilledButton(key: const Key('unpaid_cash'), onPressed: _busy ? null : () => _act('unpaid', {'answer': 'cash'}), child: const Text('دفعت كاش')),
+            const SizedBox(height: 6),
+            FilledButton.tonal(
+              key: const Key('unpaid_transfer'),
+              onPressed: _busy ? null : () async {
+                String? p;
+                try { p = await pickPhoto(ImageSource.gallery); } catch (_) {}
+                await _act('unpaid', {'answer': 'transfer', if (p != null) 'photo': p});
+              },
+              child: const Text('دفعت تحويل (أرفق الإيصال)'),
+            ),
+            const SizedBox(height: 6),
+            OutlinedButton(key: const Key('unpaid_not'), onPressed: _busy ? null : () => _act('unpaid', {'answer': 'not'}), child: const Text('لم أدفع بعد')),
+          ]),
+        ),
+      );
 
   Widget? _ticketCard(Map<String, dynamic> r) {
     final t = r['ticket'] as Map<String, dynamic>?;
@@ -426,6 +466,7 @@ class _RequestScreenState extends State<RequestScreen> {
         _workerRow(r, w, cs),
         const SizedBox(height: 8),
       ],
+      if (r['unpaidAsk'] == true) _unpaidCard(),
       if (_ticketCard(r) != null) _ticketCard(r)!,
       if (r['report'] != null) _reportCard(r),
       ..._body(r, status, w, cs),

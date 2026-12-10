@@ -283,18 +283,33 @@ function collectTasks(admin) {
 
 function ticketTasks(admin, scope) {
   const owner = admin.role === 'owner';
-  return Object.values(require('./tickets').all()).filter((t) => (owner ? t.status === 'open_admin' : t.reporter === 'customer' && ['open_admin', 'open_area', 'open_supervisor'].includes(t.status)) && (owner || scope.inScope(admin, d().requests[t.requestId]))).map((t) => {
-    const r = d().requests[t.requestId]; const w = d().workers[t.workerId] || {}; const u = (r && d().users[r.customerId]) || {};
-    const pr = t.proposal; const res = (body, done) => ({ op: 'post', path: `/api/admin/tickets/${t.id}/resolve`, body, done });
-    const fix = owner && pr && pr.action === 'reject' ? { label: 'وافق: الشكوى لا تثبت', ...res({ outcome: 'rejected', note: pr.note || '' }, 'أُغلق البلاغ') }
-      : owner && pr && pr.action === 'refund' ? { label: `وافق: عوّضه ${pr.amount || 0} ريال`, ...res({ outcome: 'upheld', amount: pr.amount || 0, note: pr.note || '' }, 'ثبت البلاغ وسُجّل التعويض'), confirm: `تعويض ${pr.amount || 0} ريال للعميل؟` }
-      : { label: 'افتح ملف البلاغ', op: 'open', go: r ? `request:${r.id}` : 'tickets' };
+  // كل قرار زر (2026-12-10): المشرف يقترح فيصعد للمالك، والمالك يحسم. الاتصال آخراً
+  return Object.values(require('./tickets').all()).filter((t) => (owner ? t.status === 'open_admin' : t.status === 'open_area') && (owner || scope.inScope(admin, d().requests[t.requestId]))).map((t) => {
+    const r = d().requests[t.requestId] || {}; const w = d().workers[t.workerId] || {}; const u = d().users[r.customerId] || {};
+    const price = Number(r.price) || 0; const cust = t.reporter === 'customer'; const pr = t.proposal;
+    const res = (label, body, done, confirm) => ({ label, op: 'post', path: `/api/admin/tickets/${t.id}/resolve`, body, done, ...(confirm ? { confirm } : {}) });
+    const pro = (label, body, done) => ({ label, op: 'post', path: `/api/admin/tickets/${t.id}/propose`, body, done: done || 'رُفع اقتراحك للمالك' });
+    let btns;
+    if (owner) {
+      const okPaid = res(cust ? (price > 0 ? `ثبت: استرجع ${price} ريال` : 'ثبت البلاغ') : t.category === 'unpaid' ? 'ثبت: أوقف طلبات العميل حتى يسدد' : 'ثبت البلاغ', { outcome: 'upheld', amount: cust ? price : 0 }, 'ثبت البلاغ', cust && price > 0 ? `يُسترجع ${price} ريال ويُقسَّم 50/30/20. متأكد؟` : null);
+      const okFree = cust && price > 0 ? res('ثبت بلا مبلغ (إصلاح فقط)', { outcome: 'upheld', amount: 0 }, 'ثبت البلاغ') : null;
+      const no = res('لا يثبت، أغلقه', { outcome: 'rejected' }, 'أُغلق البلاغ');
+      const follow = pr && pr.action === 'reject' ? res('وافق: لا يثبت', { outcome: 'rejected', note: pr.note || '' }, 'أُغلق البلاغ')
+        : pr && pr.action === 'refund' ? res(`وافق: عوّضه ${pr.amount || 0} ريال`, { outcome: 'upheld', amount: pr.amount || 0 }, 'ثبت البلاغ وسُجّل التعويض', `تعويض ${pr.amount || 0} ريال للعميل؟`)
+          : pr && ['confirm', 'redo_same', 'replacement'].includes(pr.action) ? res(`وافق: ${pr.label}`, { outcome: 'upheld', amount: 0 }, 'ثبت البلاغ') : null;
+      btns = [follow, okPaid, okFree, no].filter(Boolean);
+      if (t.category === 'damage' && t.workerReply && /^حدث/.test(t.workerReply.text) && w.id) btns.push({ label: `افتح ملف ${w.name}`, op: 'open', go: `person:worker:${w.id}:${w.name}` });
+    } else btns = cust
+      ? [t.noSame ? null : pro('اقترح: الفني نفسه يصلح مجاناً', { action: 'redo_same' }), pro('اقترح: فني بديل', { action: 'replacement' }), price > 0 ? pro(`اقترح: استرجاع كامل ${price} ريال`, { action: 'refund', amount: price }) : null, pro('اقترح: لا يثبت', { action: 'reject' })].filter(Boolean)
+      : [pro(t.category === 'unpaid' ? 'تأكدت: لم يدفع' : 'تأكدت: البلاغ صحيح', { action: 'confirm' }), pro('اقترح: لا يثبت', { action: 'reject' })];
+    const [fix, ...rest] = btns;
+    const said = [t.workerReply ? `ردّ الفني: «${t.workerReply.text}»` : null, t.customerAnswer ? `العميل: «${t.customerAnswer.text}»` : null, t.photos ? `${t.photos} صورة` : null];
     return {
       id: `tk:${t.id}`, icon: 'flag', sev: owner ? 'warn' : 'critical',
-      what: `بلاغ من ${t.reporter === 'customer' ? (u.name || 'العميل') : (w.name || 'الفني')}${r ? ` على ${craftName(r.craft)}` : ''}`,
-      why: [t.text ? `«${String(t.text).slice(0, 120)}»` : null, ago(t.createdAt)].filter(Boolean).join(' · '),
-      todo: pr ? `اقترح ${pr.by}: ${pr.label}` : 'اسمع الطرفين ثم قرّر من ملف البلاغ',
-      fix, alts: [call(u.phone, 'اتصل بالعميل'), call(w.phone, 'اتصل بالفني'), ...(owner && fix.op === 'post' ? [{ label: 'افتح ملف البلاغ', op: 'open', go: r ? `request:${r.id}` : 'tickets' }] : [])].filter(Boolean),
+      what: `بلاغ من ${cust ? (u.name || 'العميل') : (w.name || 'الفني')}: ${(TCAT()[t.reporter] || {})[t.category] || 'بلاغ'}`,
+      why: [t.text ? `«${String(t.text).slice(0, 120)}»` : null, ...said, ago(t.createdAt)].filter(Boolean).join(' · '),
+      todo: pr ? `اقترح ${pr.by}: ${pr.label}` : owner ? 'احسمه بضغطة' : 'اقترح الحل بضغطة؛ يحسمه المالك',
+      fix, alts: [...rest, call(u.phone, 'اتصل بالعميل'), call(w.phone, 'اتصل بالفني')].filter(Boolean),
     };
   });
 }
@@ -500,6 +515,35 @@ function holdDecision(w, base, kind) {
     alts: [waiting ? { label: 'أعده للعمل فقط', op: 'post', path: `${path}/release`, done: `عاد ${w.name} للعمل` } : null, { label: 'أبقه مجمّداً', op: 'post', path: `${path}/keep`, confirm: `يبقى ${w.name} بلا طلبات. متأكد؟`, done: 'بقي مجمّداً' }].filter(Boolean) };
 }
 
+const TCAT = () => require('./tickets').CATS;
+/** بلاغ عند المحل: القرار زر، والاتصال آخراً (قرار المالك 2026-12-10) */
+function shopTicket(t, w, pt, base, team) {
+  const r = d().requests[t.requestId] || {}; const u = d().users[r.customerId] || {}; const price = Number(r.price) || 0;
+  const act = (a, label, extra = {}) => ({ label, op: 'post', path: `${base}/tickets/${t.id}/act`, body: { a, ...(extra.body || {}) }, ...(extra.confirm ? { confirm: extra.confirm } : {}), done: extra.done || 'تم' });
+  const due = t.dueAt ? `المهلة ${t.dueAt > Date.now() ? 'بعد ' + ago(2 * Date.now() - t.dueAt).replace('منذ ', '') : 'انتهت'}` : null;
+  if (t.reporter !== 'customer') {
+    const said = t.customerAnswer ? t.customerAnswer.text : null; const paidSaid = said && /^دفعت/.test(said);
+    const yes = act('confirm', t.category === 'unpaid' ? 'تأكدت: لم يدفع' : 'تأكدت: البلاغ صحيح', { done: 'رُفع بإثباتك' });
+    const no = act('dismiss', t.category === 'unpaid' ? 'دفع فعلاً، أغلقه' : 'لا يثبت، أغلقه', { confirm: 'يُغلق بلاغ فنيك. متأكد؟', done: 'أُغلق البلاغ' });
+    return { id: `stk:${t.id}`, icon: 'flag', sev: 'critical', what: `بلاغ من فنيك ${w.name || ''}: ${TCAT().worker[t.category] || 'بلاغ'}`,
+      why: [t.text ? `«${String(t.text).slice(0, 100)}»` : null, said ? `العميل: «${said}»` : 'العميل لم يجب بعد', due].filter(Boolean).join(' · '),
+      todo: paidSaid ? 'العميل يقول إنه دفع: تحقق من فنيك ثم قرّر' : 'تحقق من فنيك ثم قرّر بضغطة', fix: paidSaid ? no : yes, alts: [paidSaid ? yes : no, call(w.phone, `اتصل بـ${w.name || 'الفني'}`)].filter(Boolean) };
+  }
+  const alt = team.find((x) => x.id !== t.workerId && x.verified && x.claimed && !x.paused && !x.suspendedAt && !x.hold && x.craft === r.craft);
+  const rep = t.workerReply ? t.workerReply.text : null; const admits = rep && /^حدث وأتحمله/.test(rep); const denies = rep && /^لم يحدث/.test(rep);
+  const redo = !t.noSame ? act('redo_same', t.category === 'damage' ? `${w.name || 'الفني'} يصلح الضرر مجاناً` : `${w.name || 'الفني'} يصلح مجاناً`, { done: 'وصل الفني طلب الإصلاح' }) : null;
+  const sub = alt ? act('replacement', `أرسل ${alt.name} بدلاً منه مجاناً`, { body: { workerId: alt.id }, done: `أُرسل ${alt.name}` }) : null;
+  const full = price > 0 ? act('refund_full', `استرجع للعميل كامل المبلغ ${price} ريال`, { confirm: `يُسترجع ${price} ريال للعميل، ويُقسَّم: 50% الفني، 30% المحل، 20% المشرف${price > Math.min(Number(process.env.CLAIM_CAP || 200), price) ? '. فوق السقف: يقرّه المالك' : ''}. متأكد؟`, done: 'سُجّل الاسترجاع' }) : null;
+  const half = price > 1 ? act('refund_half', `عوّضه نصف المبلغ ${Math.round(price / 2)} ريال`, { confirm: 'يُقسَّم التعويض: 50% الفني، 30% المحل، 20% المشرف. متأكد؟', done: 'سُجّل التعويض' }) : null;
+  const deny = act('deny', 'لا يثبت، ارفعه للمشرف', { confirm: 'يصعد البلاغ للتحقق ولا يُغلق. متأكد؟', done: 'رُفع للتحقق' });
+  const order = t.category === 'no_show' ? [sub, full, redo, half, deny] : denies ? [redo, sub, deny, half, full] : [redo, sub, full, half, deny];
+  const [fix, ...rest] = order.filter(Boolean);
+  return { id: `stk:${t.id}`, icon: 'flag', sev: 'critical', what: `${u.name || 'عميل'} يشكو فنيك ${w.name || ''}: ${TCAT().customer[t.category] || 'بلاغ'}`,
+    why: [t.text ? `«${String(t.text).slice(0, 100)}»` : null, t.photos ? `${t.photos} صورة في ملف الطلب` : null, rep ? `ردّ الفني: «${rep}»` : 'الفني لم يرد بعد', due].filter(Boolean).join(' · '),
+    todo: admits ? 'الفني أقرّ بالخطأ: أصلحه مجاناً أو عوّض' : t.noSame ? 'العميل لا يريد الفني نفسه: أرسل بديلاً أو عوّض' : 'قرّر قبل المهلة بضغطة',
+    fix, alts: [...rest, call(u.phone, 'اتصل بالعميل')].filter(Boolean) };
+}
+
 function forShop(pt) {
   const base = `/api/partner/${pt.token}`; const now = Date.now(); const out = [];
   const team = Object.values(d().workers).filter((w) => w.partnerId === pt.id && !w.test && !w.partnerRemoved);
@@ -510,6 +554,7 @@ function forShop(pt) {
     alts: [{ label: 'لا أعرفه، ارفضه', op: 'post', path: `${base}/workers/${w.id}/reject`, confirm: `رفض ${w.name}؟`, done: 'رُفض' }, call(w.phone, 'اتصل به')].filter(Boolean) });
   for (const t of Object.values(require('./tickets').all()).filter((t) => t.partnerId === pt.id && t.status === 'open_supervisor')) {
     const w = d().workers[t.workerId] || {};
+    if (true) { out.push(shopTicket(t, w, pt, base, team)); continue; }
     out.push({ id: `stk:${t.id}`, icon: 'flag', sev: 'critical', what: `بلاغ على فنيك ${w.name || ''}`, why: [t.text ? `«${String(t.text).slice(0, 100)}»` : null, t.dueAt ? `المهلة تنتهي ${t.dueAt > now ? 'بعد ' + ago(2 * now - t.dueAt).replace('منذ ', '') : 'الآن'}` : null].filter(Boolean).join(' · '),
       todo: 'قرّر قبل المهلة: إصلاح مجاني من الفني نفسه، أو فني بديل من فريقك، أو تعويض', fix: { label: 'افتح البلاغ وقرّر', op: 'open', go: 'tickets' }, alts: [call(w.phone, 'اتصل بالفني')].filter(Boolean) });
   }
@@ -551,6 +596,12 @@ function forShop(pt) {
 const NEXT_AR = { assigned: 'تحرّك للعميل واضغط «في الطريق»', enroute: 'عند الوصول أدخل رمز العميل', arrived: 'ابدأ الفحص', inspecting: 'أرسل السعر للعميل', quoted: 'انتظر موافقة العميل أو اتصل به', working: 'أنهِ العمل واطلب الدفع', awaiting_payment: 'استلم المبلغ وأكّد الدفع' };
 function forWorker(w) {
   const out = []; const now = Date.now();
+  for (const t of Object.values(require('./tickets').all()).filter((x) => x.workerId === w.id && x.reporter === 'customer' && !x.workerReply && require('./tickets').OPEN.includes(x.status))) {
+    const r = d().requests[t.requestId] || {}; const u = d().users[r.customerId] || {};
+    out.push({ id: `wtk:${t.id}`, icon: 'flag', sev: 'critical', what: `${u.name || 'العميل'} أبلغ عن عملك: ${TCAT().customer[t.category] || 'بلاغ'}`,
+      why: [t.text ? `«${String(t.text).slice(0, 100)}»` : null, 'ردّك يصل محلك قبل قراره'].filter(Boolean).join(' · '), todo: 'اختر ردّك، أو اكتبه في «أخرى»',
+      fix: { label: 'أرسل ردّي', op: 'reply', path: `/api/worker/requests/${t.requestId}/treply`, quick: ['لم يحدث', 'حدث وأتحمله، أصلحه مجاناً', 'حدث بغير تقصير مني'], hint: 'أخرى: اكتب ردّك', done: 'وصل ردّك لمحلك' }, alts: [] });
+  }
   { // سُحب منه طلب أو جُمّد: يكتب سببه بضغطة (اختيار جاهز) أو يكتبه
     const owe = Object.values(d().requests).filter((r) => ((r.dropped || []).some((x) => x.workerId === w.id && now - x.at < 3 * DAY) || (w.hold && w.hold.request === r.id)) && !((r.justify || {})[w.id]));
     for (const r of owe) {

@@ -93,7 +93,7 @@ test('مهلة المشرف: البلاغ المتأخر يصعَّد تلقائ
   assert.equal(control.fund().claims.find((x) => x.requestId === rq2.id).status, 'rejected');
   // بلاغ من الفني
   const wr = await call('POST', `/api/worker/requests/${rq2.id}/report`, { category: 'unpaid', text: 'لم يدفع' }, w1.wt); assert.equal(wr.s, 200);
-  assert.equal(d.tickets[wr.j.ticketId].status, 'open_admin');
+  assert.ok(['open_supervisor', 'open_admin'].includes(d.tickets[wr.j.ticketId].status), 'المحل يتحقق أولاً إن كان له حساب');
   const lst = (await call('GET', `/api/partner/${sp.token}/tickets`)).j; const mine = lst.items.find((x) => x.id === wr.j.ticketId); assert.ok(mine); assert.equal(mine.canResolve, false);
   assert.equal((await call('POST', `/api/worker/requests/${rq2.id}/report`, { category: 'x' }, w2.wt)).s, 403);       // غير فني الطلب
   assert.equal((await call('POST', `/api/partner/${sp.token}/tickets/${wr.j.ticketId}/resolve`, { action: 'redo_same' })).s, 400);

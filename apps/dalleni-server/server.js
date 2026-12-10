@@ -170,7 +170,7 @@ const STAFF_ROLES = ['area', 'marketer', 'finance'];
 const CONTROL_RE = /^\/control\/(shop|worker|est)\/[^/]+$/;   // المشرف: يرى ويطلب الإيقاف فقط (التحقق في usercontrol.js)
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
-  area: [['GET', /^\/decision-map$/], ['POST', /^\/requests\/[^/]+\/(send|nudge|hold|transfer)$/], ['POST', /^\/workers\/[^/]+\/(release|keep|resend)$/], ['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
+  area: [['GET', /^\/decision-map$/], ['POST', /^\/requests\/[^/]+\/(send|nudge|hold|transfer)$/], ['POST', /^\/workers\/[^/]+\/(release|keep|resend)$/], ['POST', /^\/tickets\/[^/]+\/propose$/], ['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
@@ -275,7 +275,8 @@ function requestView(r, cust = false) {
   const delivered = d.outbox.filter((o) => o.requestId === r.id && (o.live || o.manualSent || o.queued)).length;
   const progress = { contacted: refsAll.length, delivered: Math.min(refsAll.length, delivered), windowEndsAt: refsAll.filter((f) => f.status === 'sent').reduce((m, f) => Math.max(m, f.deadlineAt), 0) || null, declined: refsAll.filter((f) => f.status === 'declined').length };
   const tk = cust ? tickets.forRequest(r.id, 'customer') : null;
-  const out = { ...(tk ? { ticket: tickets.view(tk) } : {}), ...casefile.forRequest(r, cust), warrantyJob: !!r.warrantyJob, longWait: !!r.expansion, ...(cust ? {} : { expansion: !!r.expansion, expansionUntil: r.expansion ? r.expansionUntil : null }), progress, photos: (r.photos || []).length, video: !!r.video, id: r.id, craft: r.craft, desc: r.desc, lat: r.lat, lng: r.lng, path: cust && r.path === 'expansion' ? 'waiting' : r.path, status: r.status,
+  const ask = cust && Object.values(tickets.all()).find((x) => x.requestId === r.id && x.reporter === 'worker' && x.category === 'unpaid' && tickets.OPEN.includes(x.status) && !x.customerAnswer);
+  const out = { ...(tk ? { ticket: tickets.view(tk) } : {}), ...(ask ? { unpaidAsk: true } : {}), ...casefile.forRequest(r, cust), warrantyJob: !!r.warrantyJob, longWait: !!r.expansion, ...(cust ? {} : { expansion: !!r.expansion, expansionUntil: r.expansion ? r.expansionUntil : null }), progress, photos: (r.photos || []).length, video: !!r.video, id: r.id, craft: r.craft, desc: r.desc, lat: r.lat, lng: r.lng, path: cust && r.path === 'expansion' ? 'waiting' : r.path, status: r.status,
     createdAt: r.createdAt, deadline: r.deadline, offers, nominated, events: r.events.slice(-12), price: r.price || null,
     reviewed: !!r.review, searchingShops: r.referrals.length, satAsk: cust ? satx.askable(r) : false, satisfaction: r.satisfaction || null, closeNote: cust && r.closedBy && r.closedBy.side !== 'c' ? (r.closeNote || 'نعتذر منك، لم نجد فنياً متاحاً في وقته') : null,
     services: svcCards(r, null), bill: r.bill || null, billNote: r.billNote || null, paidAt: r.paidAt || null, paymentMethod: r.paymentMethod || null, paidAsk: !!(r.status === 'done' && r.paymentMethod === 'cash' && !r.paidAnswer), arrivalCode: cust && ['assigned', 'enroute', 'arrived'].includes(r.status) ? (r.arrivalCode || null) : null, warrantyUntil: r.warrantyUntil || null, warrantyOpen: !!(control.fund().claims.find((c) => c.requestId === r.id && c.status === 'open')), freeInspection: !!(r.assignedWorkerId && r.offers.some((o) => o.workerId === r.assignedWorkerId && o.free)) };
@@ -564,11 +565,24 @@ async function api(req, res, url) {
     } }
   { const ptk = m === 'GET' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/tasks$/);   // سكرتير المحل
     if (ptk) { const pt = partners.byToken(ptk[1]); if (!pt) return fail(res, 404, 'غير موجود'); const items = require('./lib/tasks').forShop(pt); return send(res, 200, { items, total: items.length }); } }
+  { const pa = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/tickets\/([^/]+)\/act$/);
+    if (pa) {
+      const pt = partners.byToken(pa[1]); if (!pt) return fail(res, 404, 'غير موجود');
+      const r0 = tickets.shopAct(pt, pa[2], body); if (!r0.ok) return fail(res, 400, r0.error);
+      const t = r0.ticket; const q = db().requests[t.requestId]; stagePush(t, pt.userId);
+      const by = { side: 's', name: pt.name, role: 'المحل' };
+      const txt = r0.up ? `${t.proposal.label}: رفعه ${pt.name} للتحقق` : r0.amount ? `قرّر ${pt.name} تعويض العميل ${r0.amount} ريال` : r0.job ? `أرسل ${pt.name} فنياً بديلاً بلا كلفة` : t.status === 'rejected' ? `أغلق ${pt.name} بلاغ الفني` : `قرّر ${pt.name} إصلاحاً مجانياً من الفني نفسه`;
+      if (q) { engine.event(q, 'ticket', txt, by); store.save(); pushRequest(q); }
+      if (q && t.reporter === 'customer') ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني آخر في طريقه إليك بلا أي كلفة' : r0.up ? 'رُفع بلاغك للتحقق، ونرد عليك قريباً' : 'سيصلح الفني المشكلة مجاناً ويتواصل معك', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
+      if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); ping(w2.userId, { title: 'عمل ضمان جديد', body: 'افتح الطلب وتوجّه للعميل', data: { type: 'request', id: r0.job.id }, tag: 'wj-' + r0.job.id }); } }
+      else if (t.reporter === 'customer' && !r0.amount && !r0.up) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: 'إصلاح مجاني مطلوب', body: 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: t.requestId }, tag: 'wr-' + t.requestId }); }
+      return send(res, 200, { ok: true, ticket: tickets.row(t), jobId: r0.job ? r0.job.id : null });
+    } }
   let pk = p.match(/^\/api\/partner\/([a-f0-9]{32})\/tickets(?:\/([^/]+)\/resolve)?$/);
   if (pk) {
     const pt = partners.byToken(pk[1]); if (!pt) return fail(res, 404, 'غير موجود');
     if (m === 'GET' && !pk[2]) {
-      const items = Object.values(tickets.all()).filter((t) => t.partnerId === pt.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 60).map((t) => ({ ...ticketRow(t), canResolve: t.status === 'open_supervisor' }));
+      const items = Object.values(tickets.all()).filter((t) => t.partnerId === pt.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 60).map((t) => ({ ...ticketRow(t), canResolve: t.status === 'open_supervisor' && t.reporter === 'customer' }));
       return send(res, 200, { items, team: partners.workersOf(pt).filter((x) => x.verified && x.claimed && !x.paused).map((x) => ({ id: x.id, name: x.name })), slaHours: tickets.SLA() });
     }
     if (m === 'POST' && pk[2]) {
@@ -1053,12 +1067,22 @@ async function api(req, res, url) {
       if (!yes) { r.payMismatch = true; r.disputes = r.disputes || []; r.disputes.push({ id: store.id('d'), text: 'العميل يفيد أنه لم يدفع المبلغ الذي أكّده الفني', at: now(), resolved: false, auto: true }); engine.event(r, 'dispute', 'العميل ينفي دفع المبلغ'); }
       store.save(); pushRequest(r); return send(res, 200, requestView(r, true));
     }
+    if (m === 'POST' && mm[2] === 'unpaid') {   // «الفني يقول لم يصله حقه»: العميل يجيب بضغطة
+      const t = Object.values(tickets.all()).find((x) => x.requestId === r.id && x.reporter === 'worker' && x.category === 'unpaid' && tickets.OPEN.includes(x.status));
+      if (!t) return fail(res, 404, 'لا سؤال مفتوح'); const A = { cash: 'دفعت كاش', transfer: 'دفعت تحويل', not: 'لم أدفع بعد' }; if (!A[body.answer]) return fail(res, 400, 'اختر جواباً');
+      if (body.answer === 'transfer' && body.photo) { const c0 = casefile.open(user, r.id, {}); if (c0) casefile.post(c0, { text: 'إيصال التحويل', photo: body.photo }); }
+      const o = tickets.answer(t, 'c', A[body.answer]); if (!o.ok) return fail(res, 400, o.error);
+      engine.event(r, 'ticket', `أجاب العميل: ${A[body.answer]}`, { side: 'c', name: user.name || 'العميل', role: 'العميل' }); store.save(); stagePush(t, user.id); pushRequest(r);
+      return send(res, 200, requestView(r, true));
+    }
+    if (m === 'POST' && (mm[2] === 'warranty' || mm[2] === 'complain') && body.category === 'damage' && !(Array.isArray(body.photos) && body.photos.length)) return fail(res, 400, 'أرفق صورة للضرر');
     if (m === 'POST' && (mm[2] === 'warranty' || mm[2] === 'complain')) {
       const o = tickets.open({ requestId: r.id, reporter: 'customer', category: body.category || (mm[2] === 'warranty' ? 'quality' : 'other'), text: body.text, otherWorker: body.otherWorker === true });
       if (!o.ok) return fail(res, 400, o.error);
       const t = o.ticket; const w = db().workers[r.assignedWorkerId]; const pt = w && w.partnerId && (db().partners || {})[w.partnerId];
+      if (Array.isArray(body.photos) && body.photos.length) { const c0 = casefile.open(user, r.id, {}); let n = 0; for (const ph of body.photos.slice(0, 4)) if (c0 && casefile.post(c0, { text: n ? '' : `صورة البلاغ: ${tickets.CATS.customer[t.category] || ''}`, photo: ph }).ok) n++; t.photos = n; }
       engine.event(r, 'ticket', 'وصل بلاغك إلى فريق معلم'); store.save(); pushRequest(r); stagePush(t);
-      if (w && w.userId) ping(w.userId, { title: 'بلاغ على عمل', body: 'تواصل مع العميل وأصلح المشكلة', data: { type: 'warranty', id: r.id }, tag: 'wr-' + r.id });
+      if (w && w.userId) ping(w.userId, { title: 'بلاغ على عمل', body: 'افتح السكرتير واختر ردّك', data: { type: 'warranty', id: r.id }, tag: 'wr-' + r.id });
       return send(res, 200, { ...requestView(r, true), ok: true, ticketId: t.id, claimId: t.claimId || null, partner: pt ? pt.name : null });
     }
     if (m === 'POST' && mm[2] === 'satisfaction') {   // «هل أنت راضٍ عن إنهاء طلبك؟» بعد إغلاق لم يُقيَّم (sat.js)
@@ -1796,6 +1820,12 @@ async function worker(req, res, url, body, user) {
       if (body.videoToken) { attachReportVideo(r, user, body.videoToken); store.save(); }
       pushRequest(r); caseReported(r, w, o.report); return send(res, 200, requestView(r));
     }
+    if (mm[2] === 'treply' && m === 'POST') {   // ردّ الفني على بلاغ العميل بضغطة من سكرتيره
+      const t = tickets.forRequest(r.id, 'customer'); if (!t || t.workerId !== w.id || !tickets.OPEN.includes(t.status)) return fail(res, 404, 'لا بلاغ مفتوح عليك');
+      const o = tickets.answer(t, 't', body.text); if (!o.ok) return fail(res, 400, o.error);
+      engine.event(r, 'ticket', `ردّ الفني على البلاغ: ${t.workerReply.text}`, { side: 't', name: w.name || 'الفني', role: 'الفني' }); store.save(); stagePush(t, user.id); pushRequest(r);
+      return send(res, 200, { ok: true });
+    }
     if (mm[2] === 'report' && m === 'POST') {
       if (r.assignedWorkerId !== w.id) return fail(res, 403, 'غير مسموح');
       const o = tickets.open({ requestId: r.id, reporter: 'worker', category: body.category, text: body.text }); if (!o.ok) return fail(res, 400, o.error);
@@ -2456,6 +2486,13 @@ async function admin(req, res, url, body) {
     }
     if (q && t.reporter === 'customer') { engine.event(q, 'ticket', t.status === 'upheld' ? 'تم قبول بلاغك' : 'درسنا بلاغك'); store.save(); pushRequest(q); ping(q.customerId, { title: t.status === 'upheld' ? 'تم قبول بلاغك' : 'ردّ على بلاغك', body: t.status === 'upheld' ? (r0.paid ? `عُوّضت بمبلغ ${r0.paid} ريال` : 'نتابع معك') : 'درسنا بلاغك ولم يثبت', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id }); }
     store.save(); return send(res, 200, { ok: true, ticket: tickets.row(t), paid: r0.paid });
+  }
+  mm = p.match(/^\/tickets\/([^/]+)\/propose$/);
+  if (mm && m === 'POST') {
+    const t0 = tickets.all()[mm[1]]; if (!t0 || !inScope(req.admin, d.requests[t0.requestId])) return fail(res, 404, 'غير موجود');
+    const o = tickets.propose(mm[1], body, req.admin && req.admin.name); if (!o.ok) return fail(res, 400, o.error);
+    const q = d.requests[o.ticket.requestId]; if (q) { engine.event(q, 'ticket', `اقترح المشرف: ${o.ticket.proposal.label}، ورُفع للمالك`, adminBy(req)); pushRequest(q); }
+    stagePush(o.ticket); store.save(); return send(res, 200, { ok: true, ticket: tickets.row(o.ticket) });
   }
   mm = p.match(/^\/tickets\/([^/]+)\/unhold$/);
   if (mm && m === 'POST') { const t = tickets.all()[mm[1]]; const q = t && d.requests[t.requestId]; const u = q && d.users[q.customerId]; if (!u || !u.unpaidHold) return fail(res, 404, 'لا إيقاف على هذا العميل'); delete u.unpaidHold; audit('unpaidUnhold', { id: t.id }); store.save(); return send(res, 200, { ok: true }); }

@@ -12,7 +12,7 @@ const d = () => store.data();
 const now = () => Date.now();
 
 const CATS = {
-  customer: { no_show: 'لم يحضر الفني', quality: 'العمل غير مكتمل أو عاد الخلل', behavior: 'سلوك غير لائق', price: 'خلاف على السعر', other: 'أخرى' },
+  customer: { no_show: 'لم يحضر الفني', quality: 'العمل غير مكتمل أو عاد الخلل', damage: 'ضرر في الممتلكات', behavior: 'سلوك غير لائق', price: 'خلاف على السعر', other: 'أخرى' },
   worker: { unpaid: 'العميل لم يدفع', unsafe: 'الموقع غير آمن', no_show: 'العميل غير موجود', abuse: 'إساءة أو تهديد', other: 'أخرى' },
 };
 const OPEN = ['open_supervisor', 'open_area', 'open_admin'];
@@ -65,7 +65,9 @@ function open({ requestId, reporter, category, text, force, otherWorker }) {
     else { t.status = 'open_admin'; t.dueAt = now() + ADMIN_HOURS() * HOUR; }
   } else {
     t.kind = 'worker_report'; const pt = partnerOf(w); if (pt) t.partnerId = pt.id;
-    t.status = 'open_supervisor'; raise(t);   // مشكلة الفني: يبدأ بها مشرف الحي
+    t.status = 'open_supervisor';
+    if (pt && pt.status === 'active' && pt.userId) t.dueAt = now() + SLA() * HOUR;   // المحل يتحقق من فنيه أولاً (قرار المالك 2026-12-10)
+    else raise(t);
   }
   log(t, reporter === 'customer' ? 'فتح العميل البلاغ' : 'فتح الفني البلاغ', reporter);
   all()[t.id] = t; if (t.status === 'open_admin' && reporter === 'customer' && !t.partnerId) require('./mediation').begin(t);
@@ -76,6 +78,7 @@ function open({ requestId, reporter, category, text, force, otherWorker }) {
 function supervisorResolve(partner, id, { action, workerId, note, amount }) {
   const t = all()[id]; if (!t || t.partnerId !== partner.id) return { ok: false, error: 'البلاغ غير موجود' };
   if (t.status !== 'open_supervisor') return { ok: false, error: 'لم يعد البلاغ بيدك' };
+  if (t.reporter !== 'customer') return { ok: false, error: 'هذا بلاغ من فنيك: تأكد منه أو أغلقه' };
   const r = d().requests[t.requestId]; const out = {};
   if (action === 'replacement') {
     const w = d().workers[workerId];
@@ -124,12 +127,13 @@ function escalate(id, by, text) {
 }
 
 // مشرف الحي يقترح ولا يقرر: اقتراحه يرفع الملف للمالك
-const PROPOSALS = { redo_same: 'إصلاح من الفني نفسه', replacement: 'فني بديل', refund: 'استرداد مبلغ', reject: 'الشكوى لا تثبت' };
+const PROPOSALS = { redo_same: 'إصلاح من الفني نفسه', replacement: 'فني بديل', refund: 'استرداد مبلغ', reject: 'الشكوى لا تثبت', confirm: 'البلاغ ثابت' };
 function propose(id, { action, amount, note }, by) {
   const t = all()[id]; if (!t || t.status !== 'open_area') return { ok: false, error: 'الملف ليس عند مشرف الحي' };
   if (!PROPOSALS[action]) return { ok: false, error: 'اختر الاقتراح' };
   const amt = action === 'refund' ? Math.round(Number(amount)) : 0;
-  if (action === 'refund' && !(amt >= 1 && amt <= Number(process.env.CLAIM_CAP || 200))) return { ok: false, error: `المبلغ من 1 إلى ${Number(process.env.CLAIM_CAP || 200)}` };
+  const pcap = Math.max(Number(process.env.CLAIM_CAP || 200), Number((d().requests[t.requestId] || {}).price) || 0);   // الاسترداد الكامل فوق السقف يقرّه المالك
+  if (action === 'refund' && !(amt >= 1 && amt <= pcap)) return { ok: false, error: `المبلغ من 1 إلى ${pcap}` };
   t.proposal = { action, label: PROPOSALS[action] + (amt ? ` ${amt} ريال` : ''), amount: amt, note: String(note || '').slice(0, 300), by: by || 'مشرف الحي', at: now() };
   t.escalatedAt = t.escalatedAt || now(); raise(t, true);
   log(t, `اقترح ${t.proposal.by}: ${t.proposal.label}`, 'area'); store.save(); return { ok: true, ticket: t };
@@ -143,7 +147,7 @@ function adminResolve(id, { outcome, amount, note }, by) {
     // قرار المالك 2026-12-10: كل تعويض مالي يُقسَّم 50/30/20 ولا يُصرف من صندوق الضمان (الصندوق لزيارة فني الضمان المجانية).
     // السقف سعر العمل وسقف المطالبات، ومبلغ فوقه يُرفض صراحة بدل قصّه بصمت.
     const r = d().requests[t.requestId];
-    const cap = Math.min(Number(process.env.CLAIM_CAP || 200), Number(r && r.price) || 0);
+    const cap = Number(r && r.price) || 0;   // المالك يقرّ حتى كامل المبلغ (2026-12-10)
     const want = Math.round(Number(amount) || 0);
     if (want < 0 || want > cap) return { ok: false, error: cap > 0 ? `المبلغ من 0 إلى ${cap} ريال (سقف هذا الطلب)` : 'لا مبلغ مدفوع على هذا الطلب ليُعوَّض منه' };
     const open = t.claimId && f.claims.find((c) => c.id === t.claimId && c.status === 'open');
@@ -165,6 +169,36 @@ function adminResolve(id, { outcome, amount, note }, by) {
   log(t, outcome === 'upheld' ? `ثبت البلاغ${paid ? ` وعُوّض ${paid} ريال` : ''}` : 'رُفض البلاغ', by || 'admin'); store.save(); return { ok: true, ticket: t, paid };
 }
 
+/** المحل بضغطة من سكرتيره (2026-12-10). بلاغ العميل: استرجاع كامل أو نصف، أو «لا يثبت» فيصعد.
+ *  بلاغ فنيه: «تأكدت» فيصعد بإثبات، أو «أغلقه». الإصلاح والبديل عبر supervisorResolve */
+function shopAct(partner, id, { a, workerId }) {
+  const t = all()[id]; if (!t || t.partnerId !== partner.id) return { ok: false, error: 'البلاغ غير موجود' };
+  if (t.status !== 'open_supervisor') return { ok: false, error: 'لم يعد البلاغ بيدك' };
+  const r = d().requests[t.requestId] || {}; const price = Number(r.price) || 0; const cap = Math.min(Number(process.env.CLAIM_CAP || 200), price);
+  if (t.reporter === 'customer') {
+    if (['redo_same', 'replacement'].includes(a)) return supervisorResolve(partner, id, { action: a, workerId });
+    if (a === 'refund_half') return supervisorResolve(partner, id, { action: 'compensate', amount: Math.max(1, Math.min(cap, Math.round(price / 2))) });
+    if (a === 'refund_full') {
+      if (!(price > 0)) return { ok: false, error: 'لا مبلغ مدفوع على هذا الطلب' };
+      if (price <= cap) return supervisorResolve(partner, id, { action: 'compensate', amount: price });
+      t.proposal = { action: 'refund', label: `استرداد كامل ${price} ريال`, amount: price, by: partner.name, at: now() }; raise(t, true);
+      log(t, `طلب ${partner.name} استرداداً كاملاً ${price} ريال فوق السقف: ينتظر موافقة المالك`, 'supervisor'); store.save(); return { ok: true, ticket: t, up: true };
+    }
+    if (a === 'deny') { t.proposal = { action: 'reject', label: PROPOSALS.reject, by: partner.name, at: now() }; raise(t); log(t, `قال ${partner.name}: الشكوى لا تثبت، فصعدت للتحقق`, 'supervisor'); store.save(); return { ok: true, ticket: t, up: true }; }
+  } else {
+    if (a === 'confirm') { t.proposal = { action: 'confirm', label: PROPOSALS.confirm, by: partner.name, at: now() }; raise(t); log(t, `تأكد ${partner.name} من بلاغ فنيه`, 'supervisor'); store.save(); return { ok: true, ticket: t, up: true }; }
+    if (a === 'dismiss') { t.status = 'rejected'; t.resolvedAt = now(); t.resolution = { type: 'rejected', by: partner.name, note: 'أغلقه المحل' }; log(t, `أغلق ${partner.name} بلاغ فنيه`, 'supervisor'); store.save(); return { ok: true, ticket: t }; }
+  }
+  return { ok: false, error: 'إجراء غير معروف' };
+}
+/** ردّ الفني على بلاغ العميل، وجواب العميل على «لم يدفع»: بضغطة */
+function answer(t, side, text) {
+  const v = String(text || '').trim().slice(0, 300); if (!v) return { ok: false, error: 'اختر جواباً' };
+  if (side === 't') { if (t.workerReply) return { ok: false, error: 'سجّلنا ردّك من قبل' }; t.workerReply = { text: v, at: now() }; log(t, `ردّ الفني: ${v}`, 'worker'); }
+  else { if (t.customerAnswer) return { ok: false, error: 'سجّلنا جوابك من قبل' }; t.customerAnswer = { text: v, at: now() }; log(t, `جواب العميل: ${v}`, 'customer'); }
+  store.save(); return { ok: true, ticket: t };
+}
+
 // المهلة: بلاغ بيد المشرف تجاوز SLA يصعَّد للإدارة تلقائياً
 function sweep() {
   const out = [];
@@ -178,7 +212,7 @@ function row(t) {
   const r = d().requests[t.requestId]; const w = d().workers[t.workerId]; const pt = t.partnerId && (d().partners || {})[t.partnerId]; const c = d().users[r && r.customerId];
   return { id: t.id, kind: t.kind, status: t.status, reporter: t.reporter, category: t.category, categoryName: (CATS[t.reporter] || {})[t.category] || t.category, text: t.text, createdAt: t.createdAt, dueAt: t.dueAt || null,
     requestId: t.requestId, craft: r ? r.craft : null, price: r ? r.price || 0 : 0, workerName: w ? w.name : '', workerId: t.workerId, partnerName: pt ? pt.name : null, customerName: c ? c.name : null, claimId: t.claimId || null,
-    proposal: t.proposal || null, noSame: !!t.noSame, customerHeld: !!(c && c.unpaidHold), resolution: t.resolution || null, log: (t.log || []).slice(-6), reopenText: t.reopenText || null, replacementRequestId: t.replacementRequestId || null };
+    proposal: t.proposal || null, workerReply: t.workerReply || null, customerAnswer: t.customerAnswer || null, photos: t.photos || 0, noSame: !!t.noSame, customerHeld: !!(c && c.unpaidHold), resolution: t.resolution || null, log: (t.log || []).slice(-6), reopenText: t.reopenText || null, replacementRequestId: t.replacementRequestId || null };
 }
 
-module.exports = { CATS, OPEN, PROPOSALS, open, supervisorResolve, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };
+module.exports = { CATS, OPEN, PROPOSALS, shopAct, answer, open, supervisorResolve, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };
