@@ -77,7 +77,9 @@ void main() {
     ]});
     server.json('GET', '/api/admin/payments/y1/receipt', {'image': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='});
     final went = <String>[];
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: went.add, secretary: true))));
+    // بإعداد الأزرار نفسه في التطبيق (عرض لا نهائي): بدونه نجح الاختبار وظهرت الشاشات الصفراء عند المستخدمين
+    await t.pumpWidget(MaterialApp(theme: ThemeData(filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52))), snackBarTheme: const SnackBarThemeData(showCloseIcon: true)),
+        home: Scaffold(body: TodayView(onGo: went.add, secretary: true))));
     await settle(t, 4);
     expect(find.byKey(const Key('task_image')), findsOneWidget);
     await t.tap(find.byKey(const Key('task_later')));
@@ -89,6 +91,7 @@ void main() {
     expect(find.text('انشر منشور اليوم'), findsWidgets);
     // لا يغطي الصفحة: كان يتمدد فوق الشاشة كلها بلون كريمي (الشاشات الصفراء)
     expect(t.getSize(find.byKey(const Key('secretary_banner'))).height, lessThan(160));
+    expect(t.takeException(), isNull, reason: 'الشريط يُرسم بلا خطأ تخطيط');
     t.widget<FilledButton>(find.byKey(const Key('secretary_back'))).onPressed!();
     await settle(t, 2);
     expect(find.byKey(const Key('secretary_banner')), findsNothing);

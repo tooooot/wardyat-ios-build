@@ -161,13 +161,14 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
   void _guide() {
     final t = _items!.first;
     final m = ScaffoldMessenger.of(context);
-    // كان MaterialBanner فتمدّد فوق الصفحة كلها بلون كريمي بلا نص (الشاشات الصفراء 2026-12-10/11): صار شريطاً سفلياً عائماً بارتفاع محتواه
+    // زر بلا minimumSize يرث عرضاً لا نهائياً من filledButtonTheme (Size.fromHeight) فلا يُرسم الشريط ويظهر صندوقاً كريمياً فارغاً. كان MaterialBanner فتمدّد فوق الصفحة كلها بلون كريمي بلا نص (الشاشات الصفراء 2026-12-10/11): صار شريطاً سفلياً عائماً بارتفاع محتواه
     m.hideCurrentSnackBar();
     m.showSnackBar(SnackBar(
       key: const Key('secretary_banner'),
       behavior: SnackBarBehavior.floating,
       duration: const Duration(hours: 1),
       backgroundColor: const Color(0xFFFFF4CC),
+      closeIconColor: const Color(0xFF1A2033),
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       content: Row(children: [
         const Icon(Icons.support_agent, color: Color(0xFF1A2033)),
@@ -177,7 +178,7 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
           Text('${t['todo']}', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1A2033))),
         ])),
         const SizedBox(width: 6),
-        FilledButton(key: const Key('secretary_back'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033), padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: () {
+        FilledButton(key: const Key('secretary_back'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033), padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size(0, 44)), onPressed: () {
           m.removeCurrentSnackBar();
           Navigator.of(context).popUntil((r) => r.isFirst);
           load();
