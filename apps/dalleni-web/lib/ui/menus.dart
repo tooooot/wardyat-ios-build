@@ -6,6 +6,7 @@ import 'chat.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import '../api.dart';
+import '../screen_log.dart';
 import '../main.dart';
 import 'account.dart';
 import 'ext.dart';
@@ -63,21 +64,26 @@ class AppMenuButton extends StatelessWidget {
           case 'share':
             await Clipboard.setData(ClipboardData(text: Api.base));
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نُسخ رابط معلم، أرسله لمن تحب')));
+          case 'eye':
+            final on = !ScreenLog.consent.value;
+            try { await Api.post('/api/me/eye', {'on': on}); ScreenLog.consent.value = on; session.user?['eyeOk'] = on; } catch (_) {}
+            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(on ? 'فُعّلت لقطات الأعطال، شكراً لك' : 'أُوقفت لقطات الأعطال')));
           case 'lang':
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LanguageScreen()));
           case 'about':
             showAboutDialog(context: context, applicationName: 'معلم', applicationVersion: '1.5.1', applicationLegalese: 'دليل ثقة لصيانة المنزل في جدة');
         }
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(key: Key('menu_help'), value: 'help', child: ListTile(leading: Icon(Icons.support_agent_outlined), title: Text('راسلنا'), dense: true)),
-        PopupMenuItem(key: Key('menu_wish'), value: 'wish', child: ListTile(leading: Icon(Icons.lightbulb_outline), title: Text('اقتراح'), dense: true)),
-        PopupMenuItem(key: Key('menu_share'), value: 'share', child: ListTile(leading: Icon(Icons.ios_share), title: Text('شارك التطبيق'), dense: true)),
-        PopupMenuDivider(),
-        PopupMenuItem(key: Key('open_privacy'), value: 'privacy', child: ListTile(leading: Icon(Icons.privacy_tip_outlined), title: Text('سياسة الخصوصية'), dense: true)),
-        PopupMenuItem(key: Key('open_terms'), value: 'terms', child: ListTile(leading: Icon(Icons.gavel_outlined), title: Text('شروط الاستخدام'), dense: true)),
-        PopupMenuItem(key: Key('menu_lang'), value: 'lang', child: ListTile(leading: Icon(Icons.language), title: Text('اللغة · Language'), dense: true)),
-        PopupMenuItem(key: Key('menu_about'), value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('عن معلم'), dense: true)),
+      itemBuilder: (_) => [
+        const PopupMenuItem(key: Key('menu_help'), value: 'help', child: ListTile(leading: Icon(Icons.support_agent_outlined), title: Text('راسلنا'), dense: true)),
+        const PopupMenuItem(key: Key('menu_wish'), value: 'wish', child: ListTile(leading: Icon(Icons.lightbulb_outline), title: Text('اقتراح'), dense: true)),
+        const PopupMenuItem(key: Key('menu_share'), value: 'share', child: ListTile(leading: Icon(Icons.ios_share), title: Text('شارك التطبيق'), dense: true)),
+        const PopupMenuDivider(),
+        const PopupMenuItem(key: Key('open_privacy'), value: 'privacy', child: ListTile(leading: Icon(Icons.privacy_tip_outlined), title: Text('سياسة الخصوصية'), dense: true)),
+        const PopupMenuItem(key: Key('open_terms'), value: 'terms', child: ListTile(leading: Icon(Icons.gavel_outlined), title: Text('شروط الاستخدام'), dense: true)),
+        const PopupMenuItem(key: Key('menu_lang'), value: 'lang', child: ListTile(leading: Icon(Icons.language), title: Text('اللغة · Language'), dense: true)),
+        const PopupMenuItem(key: Key('menu_about'), value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('عن معلم'), dense: true)),
+        if (session.user != null) PopupMenuItem(key: const Key('menu_eye'), value: 'eye', child: ListTile(leading: const Icon(Icons.bug_report_outlined), title: Text(ScreenLog.consent.value ? 'لقطات الأعطال: مفعّلة' : 'لقطات الأعطال: موقوفة'), dense: true)),
       ],
     );
   }

@@ -40,4 +40,44 @@ void main() {
     expect(server.where('POST', '/api/screen-shot'), isEmpty);
     await closeApp(t);
   });
+
+  testWidgets('عين معلم: لقطة المشكلة بموافقته فقط، ولا شيء قبلها (2026-12-11)', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/screen-shot', {'ok': true});
+    await t.pumpWidget(MaterialApp(home: RepaintBoundary(key: ScreenLog.boundary, child: const Scaffold(body: Text('س')))));
+    ScreenLog.consent.value = false;
+    await t.runAsync(() async { ScreenLog.problem('شاشة فارغة: أ'); await Future<void>.delayed(const Duration(seconds: 1)); });
+    expect(server.where('POST', '/api/screen-shot'), isEmpty, reason: 'بلا موافقة لا لقطة');
+    ScreenLog.consent.value = true;
+    await t.runAsync(() async { ScreenLog.problem('شاشة فارغة: ب'); await Future<void>.delayed(const Duration(seconds: 2)); });
+    final s = server.where('POST', '/api/screen-shot').single.$3;
+    expect(s['problem'], true);
+    expect(s['why'], 'شاشة فارغة: ب');
+    ScreenLog.consent.value = false;
+    await closeApp(t);
+  });
+
+  testWidgets('عين معلم: تُسأل الموافقة مرة على الرئيسية وتُحفظ في حسابه', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/me/eye', {'ok': true, 'eyeOk': true});
+    final nav = GlobalKey<NavigatorState>();
+    final u = <String, dynamic>{'id': 'u1', 'eyeOk': null};
+    ScreenLog.session0 = () => u;
+    await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold(body: Text('الرئيسية'))));
+    ScreenLog.syncConsent(nav);
+    await t.pump(const Duration(seconds: 26));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('eye_consent')), findsOneWidget);
+    await t.tap(find.byKey(const Key('eye_yes')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/me/eye').single.$3['on'], true);
+    expect(ScreenLog.consent.value, true);
+    expect(u['eyeOk'], true);
+    ScreenLog.syncConsent(nav);
+    await t.pump(const Duration(seconds: 26));
+    expect(find.byKey(const Key('eye_consent')), findsNothing, reason: 'لا يُسأل ثانية');
+    ScreenLog.consent.value = false;
+    ScreenLog.session0 = null;
+    await closeApp(t);
+  });
 }

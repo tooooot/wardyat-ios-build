@@ -82,7 +82,7 @@ const diagHits = {}; const clientErrHits = {}; const clientErrs = [];
 const TEST_PKG = 'net.wardyat.dalleni.test';
 const LANGS_ALL = { ar: 'العربية', ur: 'اردو', bn: 'বাংলা', hi: 'हिन्दी', en: 'English', fil: 'Filipino' };   // لغات المستخدم
 const screenHits = {};
-const shotHits = {};
+const shotHits = {}; const eyeDaily = {};
 const maskText = (x) => String(x).slice(0, 120).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '«بريد»').replace(/[0-9٠-٩][0-9٠-٩ ]{6,}/g, '«رقم»');
 
 store.load();
@@ -391,8 +391,18 @@ async function api(req, res, url) {
     fs.appendFileSync(file, JSON.stringify({ at: now(), v: String(body.v || '').slice(0, 20), who: who ? who.role : u ? 'user' : 'guest', texts: body.texts.slice(0, 80).map(maskText) }) + '\n', { mode: 0o600 });
     return send(res, 200, { ok: true });
   }
+  if (p === '/api/me/eye' && m === 'POST') {   // عين معلم: موافقته أو رفضه، تبقى في حسابه
+    const u = authUser(req); if (!u) return fail(res, 401, 'سجّل الدخول أولاً');
+    u.eyeOk = body.on === true; u.eyeAt = now(); store.save(); return send(res, 200, { ok: true, eyeOk: u.eyeOk });
+  }
   if (p === '/api/screen-shot' && m === 'POST') {   // لقطة شاشة من النسخة التجريبية وحدها (الشريط الأحمر يُعلم صاحبها)، تُحفظ 3 أيام لمراجعتها وحل المشاكل
-    if ((body.pkg !== TEST_PKG && !team.member(authUser(req))) || typeof body.png !== 'string' || body.png.length > 600e3) return fail(res, 400, 'للنسخة التجريبية فقط');
+    const pu = body.problem === true ? authUser(req) : null;   // عين معلم: لقطة مشكلة ممن وافق (قرار المالك 2026-12-11)
+    if (body.problem === true && (!pu || pu.eyeOk !== true)) return fail(res, 403, 'لم يوافق صاحب الحساب على لقطات الأعطال');
+    if ((body.pkg !== TEST_PKG && !team.member(authUser(req)) && !pu) || typeof body.png !== 'string' || body.png.length > 600e3) return fail(res, 400, 'للنسخة التجريبية فقط');
+    if (pu) {   // حد يومي 40 لقطة لكل مستخدم (في الذاكرة)
+      const day = new Date().toISOString().slice(0, 10); const c = (eyeDaily[pu.id] = eyeDaily[pu.id] && eyeDaily[pu.id].day === day ? eyeDaily[pu.id] : { day, n: 0 });
+      if (++c.n > 40) return send(res, 200, { ok: true });
+    }
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const hits = (shotHits[ip] = (shotHits[ip] || []).filter((t) => now() - t < 3600e3));
     if (hits.length >= 400) return send(res, 200, { ok: true });
@@ -403,7 +413,7 @@ async function api(req, res, url) {
     const who8 = String((u && u.id) || 'guest').replace(/[^\w]/g, '').slice(0, 8);
     const name = `${new Date().toISOString().replace(/[:.]/g, '-')}_${who ? who.role : u ? 'user' : 'guest'}_${who8}.png`;
     fs.writeFileSync(path.join(dir, name), Buffer.from(body.png, 'base64'), { mode: 0o600 });
-    fs.appendFileSync(path.join(dir, 'index.jsonl'), JSON.stringify({ at: now(), file: name, u: u ? String(u.name || '').slice(0, 30) : null, role: who ? who.role : null, v: String(body.v || '').slice(0, 20), why: String(body.why || '').slice(0, 60) }) + '\n', { mode: 0o600 });
+    fs.appendFileSync(path.join(dir, 'index.jsonl'), JSON.stringify({ at: now(), file: name, uid: u ? u.id : null, problem: !!pu, u: u ? String(u.name || '').slice(0, 30) : null, role: who ? who.role : null, v: String(body.v || '').slice(0, 20), why: String(body.why || '').slice(0, 60) }) + '\n', { mode: 0o600 });
     try { for (const f of fs.readdirSync(dir)) if (f.endsWith('.png') && now() - fs.statSync(path.join(dir, f)).mtimeMs > 3 * 864e5) fs.unlinkSync(path.join(dir, f)); } catch (_) {}
     return send(res, 200, { ok: true });
   }
@@ -953,7 +963,7 @@ async function api(req, res, url) {
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
-    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user), pendingLink: network.pendingFor(user.id), invited: Object.values(db().invites || {}).some((i) => i.userId === user.id && i.boundAt), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
+    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user), eyeOk: user.eyeOk === undefined ? null : !!user.eyeOk, pendingLink: network.pendingFor(user.id), invited: Object.values(db().invites || {}).some((i) => i.userId === user.id && i.boundAt), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
   }
 
   const wpm = p.match(/^\/api\/workers\/([^/]+)\/profile$/);
@@ -3346,12 +3356,14 @@ const server = http.createServer(async (req, res) => {
         if (dg[2]) return send(res, 200, devdiag.list(url.searchParams.get('q')));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(devdiag.PAGE);
       } }
-  { const sw = url.pathname.match(/^\/sec\/([a-f0-9]{24})(\/list)?\/?$/);   // مراقبة السكرتير لكل عضو (سرية، بنفس سر التشخيص)
+  { const sw = url.pathname.match(/^\/sec\/([a-f0-9]{24})(\/list|\/shot\/([\w.-]+\.png))?\/?$/);   // مراقبة السكرتير لكل عضو (سرية، بنفس سر التشخيص)
       if (sw && req.method === 'GET') {
         let sec = ''; try { sec = fs.readFileSync(path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'diag_secret'), 'utf8').trim(); } catch (_) {}
         if (!sec || sw[1] !== sec) { res.writeHead(404); return res.end(); }
         const SW = require('./lib/secwatch');
-        if (sw[2]) return send(res, 200, SW.list({ staff: staffUsers, identity: (u) => identityFor(String(u.email).toLowerCase()), scope: { inScope, userInScope }, ctx: (who) => ({ can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }) }));
+        const sdir = path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json'));
+        if (sw[3]) { try { const b = fs.readFileSync(path.join(sdir, 'screens', path.basename(sw[3]))); res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600', 'x-robots-tag': 'noindex' }); return res.end(b); } catch (_) { res.writeHead(404); return res.end(); } }
+        if (sw[2]) return send(res, 200, SW.list({ dir: sdir, staff: staffUsers, identity: (u) => identityFor(String(u.email).toLowerCase()), scope: { inScope, userInScope }, ctx: (who) => ({ can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }) }));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }); return res.end(SW.PAGE);
       } }
     if (url.pathname.startsWith('/team-test/') && team.handle(req, res, url, { send, page: fs.readFileSync(path.join(__dirname, 'lib', 'team_page.html'), 'utf8') })) return;

@@ -23,3 +23,21 @@ test('السر الخاطئ 404، والصحيح يعرض المالك والم�
   const shop = j.people.find((p) => p.kind === 'محل');
   assert.ok(shop.items.some((t) => /صبا/.test(t.what)), 'فني المحل غير الموثق مهمة عند المحل: ' + JSON.stringify(shop.items));
 });
+
+test('عين معلم: لقطة المشكلة لا تُقبل إلا بموافقة صاحبها، وتظهر عنده في صفحة المراقبة (2026-12-11)', async () => {
+  const d = store.data(); d.sessions = d.sessions || {}; d.sessions.tw = 'uw';
+  const H = { 'content-type': 'application/json', authorization: 'Bearer tw' };
+  const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
+  const shot = () => fetch(base + '/api/screen-shot', { method: 'POST', headers: H, body: JSON.stringify({ problem: true, why: 'شاشة فارغة: الأرباح', png }) });
+  assert.equal((await shot()).status, 403, 'بلا موافقة: مرفوضة');
+  const me0 = await (await fetch(base + '/api/me', { headers: H })).json(); assert.equal(me0.user.eyeOk, null, 'لم يُسأل بعد');
+  assert.equal((await fetch(base + '/api/me/eye', { method: 'POST', headers: H, body: JSON.stringify({ on: true }) })).status, 200);
+  assert.equal((await shot()).status, 200);
+  const j = await (await fetch(base + '/sec/' + SEC + '/list')).json();
+  const w = j.people.find((p) => p.kind === 'فني');
+  assert.equal(w.eye, true); assert.equal(w.shots.length, 1); assert.match(w.shots[0].why, /شاشة فارغة/);
+  const img = await fetch(base + '/sec/' + SEC + '/shot/' + w.shots[0].file); assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/png');
+  assert.equal((await fetch(base + '/sec/' + 'b'.repeat(24) + '/shot/' + w.shots[0].file)).status, 404, 'الصورة بالسر فقط');
+  await fetch(base + '/api/me/eye', { method: 'POST', headers: H, body: JSON.stringify({ on: false }) });
+  assert.equal((await shot()).status, 403, 'أوقفها: لا لقطات');
+});

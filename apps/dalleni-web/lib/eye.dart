@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:fanni/i18n/i18n.dart' as w show Text;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'screen_log.dart';
 
 class Eye with WidgetsBindingObserver {
   static final Eye I = Eye._();
@@ -57,6 +58,7 @@ class Eye with WidgetsBindingObserver {
     if (name.isEmpty || name == screen) return;
     screen = name;
     log('screen', name);
+    ScreenLog.checkEmpty(name);
   }
 
   void _pointer(PointerEvent e) {
@@ -65,7 +67,7 @@ class Eye with WidgetsBindingObserver {
     final moved = (e.position - _down!).distance; _down = null;
     if (moved > 18) return;
     final key = _keyAt(e.position);
-    if (key != null) log('tap', key);
+    if (key != null) { log('tap', key); if (key.startsWith('nav_')) ScreenLog.checkEmpty('$screen ← $key'); }
   }
 
   /// أعمق عنصر بمفتاح نصي تحت نقطة اللمس

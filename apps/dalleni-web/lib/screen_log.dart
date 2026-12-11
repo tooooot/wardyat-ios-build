@@ -22,6 +22,72 @@ class ScreenLog {
 
   static bool get active => version.value != null;
 
+  /// عين معلم (قرار المالك 2026-12-11): بموافقة المستخدم مرة واحدة تُلتقط صورة عند المشكلة فقط
+  /// (شاشة فارغة، عطل، فشل اتصال)، بدقة منخفضة، وتُحذف بعد 3 أيام. لا تسجيل دائم
+  static final ValueNotifier<bool> consent = ValueNotifier<bool>(false);
+  static DateTime _lastProblem = DateTime.fromMillisecondsSinceEpoch(0);
+  static int _problems = 0;
+  static String _lastWhy = '';
+
+  static void problem(String why) {
+    if (!consent.value || active) return;
+    final now = DateTime.now();
+    if (_problems >= 15 || (why == _lastWhy && now.difference(_lastProblem).inMinutes < 10) || now.difference(_lastProblem).inSeconds < 30) return;
+    _lastProblem = now; _lastWhy = why; _problems++;
+    Timer(const Duration(milliseconds: 600), () => _problemShot(why));
+  }
+
+  static Future<void> _problemShot(String why) async {
+    final b = boundary.currentContext?.findRenderObject();
+    if (b is! RenderRepaintBoundary) return;
+    try {
+      final img = await b.toImage(pixelRatio: 0.5);
+      final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      if (data != null) await Api.post('/api/screen-shot', {'problem': true, 'why': why, 'png': base64Encode(data.buffer.asUint8List())});
+    } catch (_) {}
+  }
+
+  /// الموافقة من حسابه (تبقى بعد إعادة التثبيت)؛ ولم يُجب بعد: نسأله مرة واحدة على الرئيسية، لا فوق التسجيل
+  static bool _asking = false;
+  static void syncConsent(GlobalKey<NavigatorState> nav) {
+    final u = session0?.call();
+    if (u == null) { consent.value = false; return; }
+    consent.value = u['eyeOk'] == true;
+    if (u['eyeOk'] != null || _asking) return;
+    _asking = true;
+    Timer(const Duration(seconds: 25), () async {
+      final n = nav.currentState;
+      if (n == null || n.canPop() || session0?.call() == null) { _asking = false; return; }
+      final ok = await showDialog<bool>(
+        context: n.context,
+        barrierDismissible: false,
+        builder: (c) => AlertDialog(
+          key: const Key('eye_consent'),
+          title: const Text('ساعدنا نصلح الأعطال'),
+          content: const Text('إذا ظهرت لك مشكلة (شاشة فارغة أو عطل)، يلتقط معلم صورة لتلك الشاشة فقط ليراها فريق الدعم ويصلحها.\n\nلا تسجيل لما تفعله، والصورة تُحذف بعد 3 أيام. تغيّر رأيك متى شئت من القائمة ⋮ ← «لقطات الأعطال».'),
+          actions: [
+            TextButton(key: const Key('eye_no'), onPressed: () => Navigator.pop(c, false), child: const Text('لا، شكراً')),
+            FilledButton(key: const Key('eye_yes'), onPressed: () => Navigator.pop(c, true), child: const Text('موافق')),
+          ],
+        ),
+      );
+      try { await Api.post('/api/me/eye', {'on': ok == true}); } catch (_) {}
+      consent.value = ok == true;
+      final cur = session0?.call(); if (cur != null) cur['eyeOk'] = ok == true;
+      _asking = false;
+    });
+  }
+  /// يُضبط من main: المستخدم الحالي (تفادياً لاستيراد دائري)
+  static Map<String, dynamic>? Function()? session0;
+
+  /// شاشة فارغة: بعد ثوانٍ من فتح الشاشة أو التبويب لا نص يُذكر عليها
+  static void checkEmpty(String screen) {
+    if (!consent.value) return;
+    Timer(const Duration(seconds: 4), () {
+      if (visibleTexts().length < 4) problem('شاشة فارغة: $screen');
+    });
+  }
+
   static Future<void> start() async {
     final info = await Native.appInfoFn();
     if (info == null || info['id'] != testPackage) return;

@@ -27,6 +27,8 @@ final _trackDemo = (Uri.base.queryParameters['demo'] ?? '').startsWith('track');
 int _reported = 0;
 /// يرسل أعطال التطبيق للخادم (حتى 6 لكل جلسة) لنعرف ما يحدث على أجهزة المستخدمين
 void _reportError(String kind, Object e, StackTrace? st) {
+  final first = e.toString().split('\n').first;
+  ScreenLog.problem('عطل في التطبيق: ${first.length > 80 ? first.substring(0, 80) : first}');
   if (_reported >= 6) return;
   _reported++;
   final t = e.toString();
@@ -45,10 +47,13 @@ void main() {
     session.boot();
     LinkBinder.init(Uri.base.queryParameters['link']).then((_) {
       session.addListener(() => LinkBinder.tick(navKey, msgKey));
+      session.addListener(() => ScreenLog.syncConsent(navKey));
       LinkBinder.start(navKey, msgKey);
       LinkBinder.guestCheck();
     });
   }
+  Api.onFail = ScreenLog.problem;
+  ScreenLog.session0 = () => session.user;
   listenPushTaps();
   runApp(const DalleniApp());
   if (!kDebugMode) Eye.I.start();   // العين: لا تعمل في الاختبارات
@@ -64,7 +69,7 @@ class _TestStrip extends StatelessWidget {
         valueListenable: ScreenLog.version,
         // تجربة الفريق (v فارغ): وافقوا في صفحتهم فلا شريط، ويبقى حدّ اللقطة
         builder: (c, v, _) => v == null
-            ? child
+            ? RepaintBoundary(key: ScreenLog.boundary, child: child)   // حدّ لقطة المشكلة (عين معلم) دائماً، فلا يُعاد بناء التطبيق عند الموافقة
             : v.isEmpty
             ? RepaintBoundary(key: ScreenLog.boundary, child: child)
             : RepaintBoundary(key: ScreenLog.boundary, child: Column(children: [

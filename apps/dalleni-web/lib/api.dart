@@ -36,6 +36,9 @@ class Api {
     } catch (_) {}
   }
 
+  /// عين معلم: يُبلَّغ بفشل الاتصال أو عطل الخادم (لا أخطاء 4xx العادية) لالتقاط لقطة المشكلة
+  static void Function(String why)? onFail;
+
   static Future<Map<String, dynamic>> _go(String m, String path, [Object? body]) async {
     final uri = Uri.parse('$base$path');
     final h = {'content-type': 'application/json', if (token != null) 'authorization': 'Bearer $token'};
@@ -44,11 +47,13 @@ class Api {
           ? await client.get(uri, headers: h).timeout(const Duration(seconds: 20))
           : await client.post(uri, headers: h, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 30));
       final j = r.body.isEmpty ? <String, dynamic>{} : jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      if (r.statusCode >= 500) onFail?.call('عطل الخادم $m $path ${r.statusCode}');
       if (r.statusCode >= 400) throw ApiError((j['error'] ?? 'خطأ غير متوقع').toString(), r.statusCode);
       return j;
     } on ApiError {
       rethrow;
     } catch (_) {
+      if (!path.startsWith('/api/screen-')) onFail?.call('فشل الاتصال $m $path');
       throw ApiError('تعذّر الاتصال بالخادم. تحقق من الإنترنت.', 0);
     }
   }
