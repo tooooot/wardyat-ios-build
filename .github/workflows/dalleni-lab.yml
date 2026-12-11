@@ -24,11 +24,14 @@ jobs:
           xcrun simctl list devices | grep Booted
       - name: Shoot every tab
         env: { LAB: '${{ secrets.LAB_SECRET }}' }
+        shell: bash {0}
         run: |
           mkdir -p shots
+          xcrun simctl launch "$UDID" com.apple.mobilesafari || true; sleep 25
+          op() { for k in 1 2 3; do xcrun simctl openurl "$UDID" "$1" && return 0; sleep 15; done; echo "تعذّر فتح $1"; }
           for role in ${{ inputs.roles }}; do
             for tab in 0 1 2 3 4; do
-              xcrun simctl openurl "$UDID" "https://moallem.wardyat.net/lab/$LAB/$role?tab=$tab"
+              op "https://moallem.wardyat.net/lab/$LAB/$role?tab=$tab"
               sleep 28
               xcrun simctl io "$UDID" screenshot "shots/${role}_$tab.png"
             done
