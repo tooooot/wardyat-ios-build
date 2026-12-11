@@ -119,13 +119,20 @@ class _PersonActionCardState extends State<PersonActionCard> {
   Future<void> _next() async {
     await sendInvite(context, '${i['wa']}');
     if (!mounted || !await confirmDidSend(context, '${i['name']}')) return;
-    if (linked) {
-      await call(context, () => Api.post(api.tasked('${i['id']}'), {}));
-    } else if (i['inviteId'] != null) {
-      await call(context, () => Api.post(api.sent('${i['inviteId']}'), {}));
-      await call(context, () => Api.post(api.follow('${i['inviteId']}'), {'how': 'whatsapp'}));
+    // لا نعتمد على بقاء البطاقة: تسجيل «أُرسلت» يغيّر حالتها فتُستبدل ببطاقة جديدة، والطلب الثاني من بطاقة زالت كان عطلاً تقفز معه الشاشات (ياسين 2026-12-11)
+    final msg = ScaffoldMessenger.maybeOf(context);
+    final id = '${i['id']}', inv = i['inviteId']?.toString(), wasLinked = linked, onChanged = widget.onChanged;
+    try {
+      if (wasLinked) {
+        await Api.post(api.tasked(id), {});
+      } else if (inv != null) {
+        await Api.post(api.sent(inv), {});
+        await Api.post(api.follow(inv), {'how': 'whatsapp'});
+      }
+    } on ApiError catch (e) {
+      msg?.showSnackBar(SnackBar(content: Text(e.message)));
     }
-    if (mounted) await _after();
+    await onChanged();
   }
 
   Future<void> _approveSignup() async {
