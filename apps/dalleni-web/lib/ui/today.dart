@@ -91,17 +91,26 @@ class _TodayViewState extends State<TodayView> {
   @override
   Widget build(BuildContext context) {
     final cards = _cards;
-    if (cards == null) return Center(child: _err != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_err!, textAlign: TextAlign.center)) : const CircularProgressIndicator());
+    // السكرتير لا يتعلق بقائمة البنود: يظهر ولو تعذّر جلبها أو فرغت (اختفى عند المالك 2026-12-11 لأن «اليوم» لم تكن تبنيه في هاتين الحالتين)
+    final flowW = widget.secretary ? TaskFlow(key: _flow, onGo: widget.onGo, onChanged: _load, onCount: (n) { if (mounted && n != _taskN) setState(() => _taskN = n); }) : null;
+    if (cards == null) {
+      final wait = Center(child: _err != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_err!, textAlign: TextAlign.center)) : const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
+      if (flowW == null) return wait;
+      return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: [flowW, wait]));
+    }
     if (cards.isEmpty) {
       return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: [
+        if (flowW != null) flowW,
         ..._statRows(),
         const SupervisorIncome(),
         const AreasBanner(),
-        const SizedBox(height: 60),
-        const Icon(Icons.check_circle_outline, size: 72, color: Color(0xFF5CB85C)),
-        const SizedBox(height: 12),
-        const Center(child: Text('كل شيء تمام', key: Key('today_empty'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
-        const Center(child: Padding(padding: EdgeInsets.all(8), child: Text('لا شيء ينتظر إجراءك الآن'))),
+        if ((_taskN ?? 0) == 0) ...[
+          const SizedBox(height: 60),
+          const Icon(Icons.check_circle_outline, size: 72, color: Color(0xFF5CB85C)),
+          const SizedBox(height: 12),
+          const Center(child: Text('كل شيء تمام', key: Key('today_empty'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          const Center(child: Padding(padding: EdgeInsets.all(8), child: Text('لا شيء ينتظر إجراءك الآن'))),
+        ],
       ]));
     }
     final total = cards.fold<int>(0, (a, c) => a + (c['count'] as int));
@@ -111,7 +120,7 @@ class _TodayViewState extends State<TodayView> {
       child: ListView(key: const Key('today_list'), padding: const EdgeInsets.all(14), children: [
         if (!flow) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text(total > 0 ? 'ينتظرك ${actionsAr(total)}' : 'لا شيء متأخر', key: const Key('today_total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
         // «مهمة مهمة»: المهمة الحالية وحلها بضغطة، والقائمة كلها مطوية تحتها (طلب المالك 2026-12-10)
-        if (widget.secretary) TaskFlow(key: _flow, onGo: widget.onGo, onChanged: _load, onCount: (n) { if (mounted && n != _taskN) setState(() => _taskN = n); }),
+        if (flowW != null) flowW,
         if (!flow) ..._mine(cards),
         if (flow) OutlinedButton.icon(key: const Key('today_all'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: () => setState(() => _all = !_all), icon: Icon(_all ? Icons.expand_less : Icons.expand_more), label: Text(_all ? 'أخفِ القائمة كاملة' : 'كل البنود (${cards.length})')),
         if (!flow || _all) ...actionCards(cards, widget.onGo),

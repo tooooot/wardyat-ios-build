@@ -28,6 +28,7 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
   final _later = <String>[];          // «لاحقاً» تؤخرها لآخر القائمة في هذه الجلسة فقط؛ لا تختفي إلا بحلّها
   int _doneNow = 0;
   int _retry = 0;
+  bool _failed = false;   // تعذّر الجلب ولا مهام سابقة: بطاقة «أعد المحاولة» بدل الاختفاء
   Timer? _rt;
   String? _lastDiag;
   /// تشخيص «البطاقة لا تظهر» (2026-12-10): نتيجة كل تحميل في سجل الجهاز، عند التغير فقط
@@ -62,7 +63,7 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
       final it = ((j['items'] ?? []) as List).cast<Map<String, dynamic>>().where((x) => !widget.hide.any((h) => '${x['id']}'.startsWith(h))).toList();
       _later.removeWhere((id) => !it.any((x) => x['id'] == id));
       it.sort((a, b) => _later.indexOf('${a['id']}').compareTo(_later.indexOf('${b['id']}')));
-      if (mounted) setState(() => _items = it);
+      if (mounted) setState(() { _items = it; _failed = false; });
       widget.onCount?.call(it.length);
       _retry = 0;
       _diag('ok n=${it.length} mounted=$mounted');
@@ -70,7 +71,8 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
       _diag('fail ${'$e'.length > 160 ? '$e'.substring(0, 160) : e}');
       if (_items == null) {
         widget.onCount?.call(null);
-        if (mounted && _retry < 3) { _retry++; _rt?.cancel(); _rt = Timer(Duration(seconds: 3 * _retry), () { if (mounted) load(); }); }   // شبكة متقطعة: لا ننتظر دورة العشرين ثانية
+        if (mounted) { _retry++; _rt?.cancel(); _rt = Timer(Duration(seconds: _retry < 4 ? 3 * _retry : 15), () { if (mounted) load(); }); }   // لا نتوقف: كل 15 ثانية حتى يصل
+        if (mounted) setState(() => _failed = true);   // شبكة متقطعة: لا ننتظر دورة العشرين ثانية
       }
     }
   }
@@ -171,7 +173,14 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    if (items == null) return const SizedBox.shrink();
+    if (items == null) {
+      if (!_failed || widget.compact) return const SizedBox.shrink();
+      return Card(key: const Key('tasks_offline'), color: const Color(0xFFFFF8E1), child: ListTile(
+        leading: const Icon(Icons.support_agent), title: const Text('السكرتير', style: TextStyle(fontWeight: FontWeight.w900)),
+        subtitle: const Text('تعذّر الاتصال، نعيد المحاولة تلقائياً'),
+        trailing: TextButton(key: const Key('tasks_retry'), onPressed: () { _retry = 0; load(); }, child: const Text('أعد الآن')),
+      ));
+    }
     if (items.isEmpty) {
       if (_doneNow == 0) return const SizedBox.shrink();   // «كل شيء تمام» تعرضها «اليوم»
       return Card(key: const Key('tasks_empty'), color: const Color(0xFFE8F5E9), child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [

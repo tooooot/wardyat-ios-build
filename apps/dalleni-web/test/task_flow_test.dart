@@ -113,4 +113,33 @@ void main() {
     expect(find.text('المهمة 1 من 1'), findsOneWidget);
     await closeApp(t);
   });
+
+  testWidgets('السكرتير لا يختفي: يظهر ولو تعذّر جلب البنود أو فرغت، وعند تعذّر المهام بطاقة «أعد الآن» (2026-12-11)', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/actions', {'error': 'تعذّر'}, status: 500);
+    server.json('GET', '/api/admin/tasks', {'items': [_close]});
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: (_) {}, secretary: true))));
+    await settle(t, 4);
+    expect(find.byKey(const Key('task_flow')), findsOneWidget, reason: 'البنود تعذّرت والسكرتير باقٍ');
+    server.json('GET', '/api/admin/actions', {'cards': []});
+    await t.pump(const Duration(seconds: 21));
+    await settle(t, 4);
+    expect(find.byKey(const Key('task_flow')), findsOneWidget, reason: 'البنود فارغة والسكرتير باقٍ');
+    expect(find.byKey(const Key('today_empty')), findsNothing, reason: 'لا «كل شيء تمام» ومهمة تنتظر');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('تعذّر جلب المهام: بطاقة «أعد الآن» بدل الاختفاء، والضغط يجلبها', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/actions', {'cards': []});
+    server.json('GET', '/api/admin/tasks', {'error': 'x'}, status: 500);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: TodayView(onGo: (_) {}, secretary: true))));
+    await settle(t, 4);
+    expect(find.byKey(const Key('tasks_offline')), findsOneWidget);
+    server.json('GET', '/api/admin/tasks', {'items': [_close]});
+    await t.tap(find.byKey(const Key('tasks_retry')));
+    await settle(t, 4);
+    expect(find.byKey(const Key('task_flow')), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
 }
