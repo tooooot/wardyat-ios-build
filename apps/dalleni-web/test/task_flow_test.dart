@@ -90,7 +90,7 @@ void main() {
     expect(find.byKey(const Key('secretary_banner')), findsOneWidget);
     expect(find.text('انشر منشور اليوم'), findsWidgets);
     // لا يغطي الصفحة: كان يتمدد فوق الشاشة كلها بلون كريمي (الشاشات الصفراء)
-    expect(t.getSize(find.byKey(const Key('secretary_banner'))).height, lessThan(160));
+    expect(t.getSize(find.byKey(const Key('secretary_banner'))).height, lessThan(320));   // الشاشة كلها ~600؛ خط الاختبار أعرض من الحقيقي
     expect(t.takeException(), isNull, reason: 'الشريط يُرسم بلا خطأ تخطيط');
     t.widget<FilledButton>(find.byKey(const Key('secretary_back'))).onPressed!();
     await settle(t, 2);
