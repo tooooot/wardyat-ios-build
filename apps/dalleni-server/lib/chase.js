@@ -25,7 +25,7 @@ const shopOf = (p) => (p && p.shopId && (d().shops || {})[p.shopId]) || null;
 // عالم الجوالات الخمسة (lab5.js، أمر المالك 2026-12-11): طلب العميل التجريبي يُلاحَق عبر المحل والمشرف والمالك التجريبيين وحدهم،
 // بمهلات دقيقتين ليُرى التصعيد كاملاً، ولا يمس أي حساب حقيقي
 const LAB_MIN = 2;
-const isLab = (r) => !!((d().users[r.customerId] || {}).lab);
+const isLab = (r) => require('./lab5').isLabReq(r);
 const labUser = (k) => { const id = ((d().lab5 || {}).users || {})[k]; return id && d().users[id] ? id : null; };
 const minsOf = (r, lvl) => (isLab(r) ? LAB_MIN : MINS[lvl]);
 

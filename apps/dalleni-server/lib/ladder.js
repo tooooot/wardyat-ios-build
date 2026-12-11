@@ -19,6 +19,8 @@ const supName = (sid) => { const e = sid && Object.entries(d().staff || {}).find
 
 /** المحل والمشرف المسؤولان عن الطلب: محل فنيه، وإلا المحل المسؤول عن حيّه وحرفته؛ ومشرف ذلك المحل، وإلا مشرف الحي */
 function people(r) {
+  const LB = require('./lab5');
+  if (LB.isLabReq(r)) return { pt: LB.labShop(), supId: LB.labSupId(), ptActing: false, supActing: false, district: r.lat != null ? require('./districts').nearest(r) : null };   // العالم التجريبي: محله ومشرفه فقط
   const P = d().partners || {}; const S = d().shops || {};
   const dd = r.lat != null ? require('./districts').nearest(r) : null;
   const drop = (r.dropped || [])[(r.dropped || []).length - 1];
@@ -37,7 +39,7 @@ function stage(r, t0, kind, now = Date.now(), hasShop) {
   const { pt, supId, ptActing, supActing } = people(r);
   const lv = []; if (hasShop || pt) lv.push('shop'); if (supId) lv.push('supervisor'); lv.push('owner');
   // المواعيد ثابتة: المالك لا يصل إليه شيء قبل مهلته الكاملة حتى لو غاب المحل أو المشرف (يبقى عند أدنى من وُجد)
-  const W = WINDOWS[kind] || WINDOWS.closure; const starts = { shop: 0, supervisor: W[0], owner: W[1] };
+  const W = require('./lab5').isLabReq(r) ? require('./lab5').LAB_H : WINDOWS[kind] || WINDOWS.closure; const starts = { shop: 0, supervisor: W[0], owner: W[1] };
   const age = (now - (t0 || now)) / H;
   let at = lv[0]; for (const l of lv) if (age >= starts[l]) at = l;
   if (at === 'owner' && age < starts.owner) at = 'none';   // لا أحد تحته: تنتظر مهلتها، ومهمة المالك حينها «الحي بلا مشرف»

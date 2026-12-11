@@ -26,7 +26,7 @@ function ensure(role, { sha, districts }) {
   };
   const staff = (u, email, r, name, extra) => {
     Object.assign(u, { email, emailVerified: true });
-    db.staff = db.staff || {}; db.staff[sha('email:' + email)] = { name, role: r, email, at: Date.now(), test: true, ...extra };
+    db.staff = db.staff || {}; db.staff[sha('email:' + email)] = { name, role: r, email, at: Date.now(), test: true, lab: true, ...extra };
   };
   // المحل وصاحبه
   const su = user('shop', '966500009961', 'customer', 'محل تجربة');
@@ -96,4 +96,11 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   return true;
 }
 
-module.exports = { handle, ensure, ROLES, host, secret };
+// ── عالم الجوالات الخمسة: طلب عميلها التجريبي لا يمر إلا بمحلها ومشرفها ومالكها (أمر المالك 2026-12-11)
+const isLabReq = (r) => !!(r && (d().users[r.customerId] || {}).lab);
+const labShop = () => { const L = d().lab5; const p = L && (d().partners || {})[L.partnerId]; return p && p.status === 'active' ? p : null; };
+const isLabShop = (pt) => !!(pt && d().lab5 && pt.id === d().lab5.partnerId);
+const labSupId = () => crypto.createHash('sha256').update('email:lab-area@dalleni.invalid').digest('hex').slice(0, 10);
+const LAB_H = [2 / 60, 4 / 60];   // دقيقتان حتى المشرف، وأربع حتى المالك
+
+module.exports = { handle, ensure, ROLES, host, secret, isLabReq, labShop, isLabShop, labSupId, LAB_H };

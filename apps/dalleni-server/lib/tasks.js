@@ -73,9 +73,10 @@ function waitingTask(r) {
   const recentExp = r.expandedAt && Date.now() - r.expandedAt < 3 * 3600e3;
   const callC = call(u.phone, 'اتصل بالعميل وطمئنه');
   const recruit = { label: `جنّد محل ${craftName(r.craft)} للحي`, op: 'open', go: 'addshop' };
+  if (require('./lab5').isLabReq(r)) expand.label = null;   // التجريبي لا يُرسل لمحلات حقيقية
   const fix = mine.length ? sendBtn(r, mine[0], B, p.pt.name)
     : other ? { label: `حوّل الطلب إلى ${other.x.name} (عنده ${other.ws[0].name})`, op: 'post', path: `${B}/requests/${r.id}/transfer`, body: { partnerId: other.x.id }, done: `صار ${other.x.name} مسؤولاً عن الطلب ووصلته بطاقته` }
-      : !recentExp ? expand : old ? close : callC || close;
+      : !recentExp && expand.label ? expand : old ? close : callC || close;
   return {
     id: `req:${r.id}`, icon: 'assignment_late', sev: 'critical',
     what: `${u.name || 'عميل'} ينتظر ${craftName(r.craft)}${dd ? ` في حي ${dd.name}` : ''}`,
@@ -83,7 +84,7 @@ function waitingTask(r) {
     todo: mine.length ? `أرسل فنياً من ${p.pt.name}؛ يُبلَّغ العميل بالاعتذار تلقائياً` : other ? `${p.pt ? `${p.pt.name} بلا فني متاح` : 'لا محل مسؤول'}: حوّله لمحل عنده فني`
       : !recentExp ? `لا محل عنده ${craftName(r.craft)} متاح الآن: وسّع البحث لعشرة محلات أخرى، والتجنيد بعدها` : old ? 'وُسّع البحث ولم يقبل أحد، وطال انتظاره: أغلقه باعتذار' : 'وُسّع البحث وننتظر قبول محل: اتصل بالعميل وطمئنه',
     fix,
-    alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, B, p.pt.name)), holdBtn(r, B), fix !== expand && !recentExp ? expand : null, old && fix !== close ? close : null, fix !== callC ? callC : null, recruit, { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }].filter(Boolean),
+    alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, B, p.pt.name)), holdBtn(r, B), fix !== expand && !recentExp && expand.label ? expand : null, old && fix !== close ? close : null, fix !== callC ? callC : null, recruit, { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }].filter(Boolean),
   };
 }
 
@@ -463,9 +464,10 @@ const STUCK_AR = { arrived: 'وصل الفني ولم يبدأ', inspecting: 'ف
 // السلّم: المحل أولاً، ثم المشرف بعد مهلته، ثم المالك أخيراً (ladder.js). shop: سكرتير المحل يرى ما هو مسؤول عنه من أول لحظة
 function closureTasks(admin, scope, shop = null) {
   const L = require('./ladder'); const now = Date.now(); const out = [];
+  const LB = require('./lab5'); const labV = shop ? LB.isLabShop(shop) : !!(admin && admin.lab);   // كل عالم يرى طلباته فقط
   const followPath = (r, kind) => ({ path: shop ? `/api/partner/${shop.token}/followed` : '/api/admin/tasks/followed', body: { request: r.id, kind } });
   for (const r of Object.values(d().requests)) {
-    if (r.test || r.followed) continue;
+    if (r.followed || (labV ? !LB.isLabReq(r) : r.test)) continue;
     if (r.internal && !(admin && admin.role === 'owner')) continue;   // طلبات الفريق الداخلية: للمالك وحده
     // بداية المهمة: لحظة الإلغاء أو التقييم، وبعد يوم من الانتهاء بلا تقييم، وبعد يوم من التعثر
     const t0 = r.status === 'cancelled' ? (r.cancelledAt || r.createdAt) : r.status === 'done' ? (r.review ? r.review.at : (r.doneAt || r.createdAt) + DAY) : (r[`${r.status}At`] || r.assignedAt || r.createdAt) + DAY;
@@ -626,7 +628,8 @@ function shopMoney(pt, base, team) {
 
 function forShop(pt) {
   const base = `/api/partner/${pt.token}`; const now = Date.now(); const out = [];
-  const team = Object.values(d().workers).filter((w) => w.partnerId === pt.id && !w.test && !w.partnerRemoved);
+  const LB = require('./lab5'); const labP = LB.isLabShop(pt); const inW = (r) => (labP ? LB.isLabReq(r) : !r.test);
+  const team = Object.values(d().workers).filter((w) => w.partnerId === pt.id && (!w.test || labP) && !w.partnerRemoved);
   for (const w of team.filter((w) => w.claimed && !w.verified && !w.suspendedAt)) out.push({
     id: `sw:${w.id}`, icon: 'engineering', sev: 'critical', what: `${w.name} يريد الانضمام لفريقك`, why: `${craftName(w.craft)} · ${ago(w.partnerSince || w.createdAt)}`,
     todo: 'إن كان يعمل معك فاقبله ليبدأ استقبال الطلبات باسم محلك',
@@ -645,7 +648,7 @@ function forShop(pt) {
   }
   {
     const L = require('./ladder');
-    const wait = Object.values(d().requests).filter((r) => !r.test && ['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId);
+    const wait = Object.values(d().requests).filter((r) => inW(r) && ['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId);
     for (const r of wait) {
       const p = L.people(r); if (!p.pt || p.pt.id !== pt.id) continue;
       const mine = freeTeam(pt, r);
@@ -667,7 +670,7 @@ function forShop(pt) {
   closureTasks(null, null, pt).forEach((t) => out.push(t));   // رضا عملاء فنييه: المحل أول من يتصل
   const live = team.filter((w) => w.verified && !w.suspendedAt);
   const sh = (d().shops || {})[pt.shopId];
-  const missed = sh && sh.lat != null ? Object.values(d().requests).filter((r) => !r.test && now - r.createdAt < 7 * DAY && r.craft === sh.craft && require('./geo').km(r, sh) <= 15 && ((r.status === 'cancelled' && r.cancelReason === 'too_slow') || (['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId))).length : 0;
+  const missed = sh && sh.lat != null ? Object.values(d().requests).filter((r) => inW(r) && now - r.createdAt < 7 * DAY && r.craft === sh.craft && require('./geo').km(r, sh) <= 15 && ((r.status === 'cancelled' && r.cancelReason === 'too_slow') || (['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId))).length : 0;
   if (!out.some((x) => x.id.startsWith('swait:')) && (!live.length || (missed && live.length < 3))) out.push({ id: `srec:${pt.id}`, icon: 'person_add_alt_1', sev: live.length ? 'info' : 'warn',
     what: live.length ? (missed === 1 ? 'عميل قرب محلك لم يجد فنياً هذا الأسبوع' : `${missed} عملاء قرب محلك لم يجدوا فنياً هذا الأسبوع`) : 'محلك بلا فني يستقبل الطلبات',
     why: `فريقك الآن: ${live.length} ${live.length === 1 ? 'فني' : 'فنيين'}`, todo: 'أضف فنياً يعمل معك: نرسل له رابطاً، ويصير من فريقك حين يقبل', fix: { label: 'أضف فنياً', op: 'open', go: 'addworker' }, alts: [] });
@@ -749,13 +752,15 @@ function list(admin, scope, ctx = {}) {
   const owner = admin.role === 'owner';
   if (!['owner', 'area'].includes(admin.role)) return { items: [], total: 0 };   // المالية والمسوّق أُلغيا (قرار المالك)
   const can = ctx.can || (() => true);
-  const { cards } = actions.compute(admin, scope, true);
-  const al = (owner || admin.role === 'area') ? alerts.compute({ ignoreSnooze: true }).filter((a) => owner || (a.requestId && scope.inScope(admin, d().requests[a.requestId]))) : [];
+  // مالك ومشرف الجوالات الخمسة (lab5.js): سلّم طلبات عالمهم التجريبي وحده، بلا أي مهمة حقيقية
+  const lab = !!admin.lab; const LB = require('./lab5'); const inW = (r) => (lab ? LB.isLabReq(r) : !r.test);
+  const { cards } = lab ? { cards: [{ key: 'waiting', count: 1 }] } : actions.compute(admin, scope, true);
+  const al = lab ? [] : (owner || admin.role === 'area') ? alerts.compute({ ignoreSnooze: true }).filter((a) => owner || (a.requestId && scope.inScope(admin, d().requests[a.requestId]))) : [];
   const items = []; const seenReq = new Set();
   const push = (t) => { if (t && !items.some((x) => x.id === t.id)) items.push(t); };
-  require('./cover').hireTasks(admin).forEach(push);
-  moneyTasks(admin, scope).forEach(push);   // الاعتراضات والصرف الشهري (2026-12-10)
-  for (const w of Object.values(d().workers).filter((x) => x.hold && x.hold.justified && !x.hold.kept && x.hold.by && ['m', 'a'].includes(x.hold.by.side))) {
+  if (!lab) require('./cover').hireTasks(admin).forEach(push);
+  if (!lab) moneyTasks(admin, scope).forEach(push);   // الاعتراضات والصرف الشهري (2026-12-10)
+  for (const w of Object.values(d().workers).filter((x) => x.hold && x.hold.justified && !x.hold.kept && x.hold.by && ['m', 'a'].includes(x.hold.by.side) && (!!x.test === lab))) {
     const r0 = d().requests[w.hold.request]; if (!owner && !(r0 && scope.inScope(admin, r0))) continue;
     push(holdDecision(w, '/api/admin', 'admin'));
   }   // لا خانة فارغة: من يملؤها بالنيابة ومهمة توظيف أصيلها
@@ -766,7 +771,7 @@ function list(admin, scope, ctx = {}) {
     const k = c.key;
     if (k === 'waiting') {
       const L = require('./ladder');
-      const wait = Object.values(d().requests).filter((r) => !r.test && ['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId && (owner || scope.inScope(admin, r))).sort((a, b) => a.createdAt - b.createdAt);
+      const wait = Object.values(d().requests).filter((r) => inW(r) && ['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId && (owner || scope.inScope(admin, r))).sort((a, b) => a.createdAt - b.createdAt);
       for (const r of wait) {
         seenReq.add(r.id);   // السلّم: المحلات تُعرض عليها آلياً، ثم المشرف يجنّد، ثم المالك
         const st = L.stage(r, r.createdAt, 'waiting', Date.now(), true);
@@ -811,15 +816,15 @@ function list(admin, scope, ctx = {}) {
     else push(generic(c));
   }
   // بعد بنود «اليوم»: البدائل حين يعجز صاحب الدور، ثم رضا العميل وإغلاق كل طلب، ثم التجنيد بمستوى الدور
-  shopIgnoredTasks(admin).forEach(push);
-  if (owner) supIgnoredTasks().forEach(push);
+  if (!lab) shopIgnoredTasks(admin).forEach(push);
+  if (owner && !lab) supIgnoredTasks().forEach(push);
   const cl = closureTasks(admin, scope);
   const rank = { critical: 0, warn: 1, info: 2 };
   cl.sort((a, b) => rank[a.sev] - rank[b.sev]).forEach((t) => (t.sev === 'critical' ? items.splice(items.findIndex((x) => x.sev !== 'critical') < 0 ? items.length : items.findIndex((x) => x.sev !== 'critical'), 0, t) : push(t)));
-  if (!owner) supRecruitTasks(admin, scope).forEach(push);
-  for (const r of Object.values(d().requests).filter((x) => !x.test && (owner || scope.inScope(admin, x)))) {   // فني سُحب منه طلب ولم يبرر 6 ساعات ولم يُجمَّد: المشرف (نقد 2026-12-11)
+  if (!owner && !lab) supRecruitTasks(admin, scope).forEach(push);
+  for (const r of Object.values(d().requests).filter((x) => inW(x) && (owner || scope.inScope(admin, x)))) {   // فني سُحب منه طلب ولم يبرر 6 ساعات ولم يُجمَّد: المشرف (نقد 2026-12-11)
     const last = (r.dropped || [])[(r.dropped || []).length - 1]; if (!last || Date.now() - last.at < 6 * 3600e3 || Date.now() - last.at > 3 * DAY) continue;
-    const w = d().workers[last.workerId]; const hb = w && holdBtn(r, '/api/admin'); if (!hb || w.test) continue;
+    const w = d().workers[last.workerId]; const hb = w && holdBtn(r, '/api/admin'); if (!hb || (w.test && !lab)) continue;
     if (owner) { const pp = require('./ladder').people(r); if (pp.supId && !pp.supActing) continue; }   // السلّم: المشرف يجمّد، لا المالك
     const pt = w.partnerId && (d().partners || {})[w.partnerId];
     push({ id: `nojust:${r.id}`, icon: 'help_outline', sev: 'warn', what: `${w.name} لم يبرر تأخره ${ago(last.at)}`, why: `سُحب منه طلب ${craftName(r.craft)}${pt ? ` · محله ${pt.name} لم يجمّده` : ''}`,

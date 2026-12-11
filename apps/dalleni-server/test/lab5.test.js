@@ -54,3 +54,23 @@ test('التصعيد في عالم الجوالات الخمسة: الفني ←
   assert.ok(!sent.some((x) => x.uid === 'realboss'), 'لا شيء للمالك أو المشرف الحقيقي');
   assert.ok(!sent.some((x) => ![L.worker, L.shop, L.area, L.owner, L.customer].includes(x.uid)), 'لا أحد خارج الجوالات الخمسة');
 });
+
+test('سلّم السكرتير في العالم التجريبي: المحل ثم المشرف ثم المالك التجريبيون، ولا يراه الحقيقيون', async () => {
+  const T = require('../lib/tasks'); const D = store.data(); const L = D.lab5; const MIN = 60e3;
+  const pt = D.partners[L.partnerId]; const w = D.workers[L.workerId]; w.online = false;
+  const mk = (ago) => { const id = 'qw' + ago; D.requests[id] = { id, customerId: L.users.customer, craft: 'plumbing', status: 'waiting', createdAt: Date.now() - ago * MIN, lat: 21.54, lng: 39.17, events: [], referrals: [], offers: [], notified: [], test: true, internal: true }; return id; };
+  const a = mk(1), b = mk(3), c = mk(5); store.save();
+  const ids = (xs) => xs.map((t) => t.id);
+  const shopT = ids(T.forShop(pt)); assert.ok([a, b, c].every((id) => shopT.includes('swait:' + id)), 'المحل يرى الثلاثة');
+  const scope = { inScope: () => true, userInScope: () => true };
+  const area = { role: 'area', name: 'مشرف حي (تجربة)', districts: [], lab: true };
+  const own = { role: 'owner', name: 'مالك (تجربة)', lab: true };
+  const areaT = ids(T.list(area, scope).items); const ownT = ids(T.list(own, scope).items);
+  assert.ok(!areaT.includes('req:' + a) && areaT.includes('req:' + b), 'المشرف بعد دقيقتين');
+  assert.ok(!ownT.includes('req:' + b) && ownT.includes('req:' + c), 'المالك بعد أربع');
+  assert.ok(ownT.every((id) => [a, b, c].some((q) => id.includes(q))), 'لا مهمة حقيقية عند المالك التجريبي');
+  const realT = ids(T.list({ role: 'owner', name: 'المالك' }, scope).items);
+  assert.ok(!realT.some((id) => [a, b, c].some((q) => id.includes(q))), 'المالك الحقيقي لا يرى التجريبي');
+  const realShop = { id: 'pr', token: 'x', name: 'حقيقي', status: 'active' };
+  assert.ok(!ids(T.forShop(realShop)).some((id) => [a, b, c].some((q) => id.includes(q))));
+});

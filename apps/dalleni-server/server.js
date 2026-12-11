@@ -194,7 +194,7 @@ const OWNER_EMAILS = () => [...new Set([...(process.env.ADMIN_EMAILS || '').spli
 const staffByEmail = (em) => Object.values(db().staff || {}).find((x) => x.email && x.email === em && !x.suspended);
 function identityFor(em) {
   if (OWNER_EMAILS().includes(em)) return { role: 'owner', name: 'المالك' };
-  const st = staffByEmail(em); return st ? { role: canonRole(st.role), name: st.name, districts: st.districts || [] } : null;
+  const st = staffByEmail(em); return st ? { role: canonRole(st.role), name: st.name, districts: st.districts || [], ...(st.lab ? { lab: true } : {}) } : null;   // lab: الجوالات الخمسة
 }
 function adminRole(req) {
   const k = req.headers['x-admin-key'];
