@@ -1188,7 +1188,10 @@ async function api(req, res, url) {
       if (!network.next(inv)) {
         if (inv.doneAt) return send(res, 200, { ok: true, type: inv.type, message: 'حسابك مربوط' });
         const est = inv.estId ? network.ests()[inv.estId] : null;
-        return send(res, 200, { ok: true, type: inv.type, setup: { token: inv.token, key: inv.setupKey, type: inv.type, name: inv.name, by: inv.by.name, estName: est ? est.name : null } });
+        // حرفة الفني معروفة من محل الدعوة إن كان بحرفة واحدة: تُتخطّى خطوتها (نقد التسجيل 2026-12-11)
+        const ipt = inv.type === 'worker' && inv.shopPartnerId && (db().partners || {})[inv.shopPartnerId]; const ish = ipt && (db().shops || {})[ipt.shopId];
+        const icr = ish ? [...new Set((ish.crafts || [ish.craft]).filter(Boolean))] : [];
+        return send(res, 200, { ok: true, type: inv.type, setup: { token: inv.token, key: inv.setupKey, type: inv.type, name: inv.name, by: inv.by.name, estName: est ? est.name : null, ...(icr.length === 1 ? { crafts: icr } : {}) } });
       }
       return send(res, 200, { ok: true, type: inv.type, message: { supervisor: 'صرت مشرف منطقة', shop: 'ارتبط محلك', est: 'ارتبطت مؤسستك' }[inv.type] || 'تم الربط' });
     }

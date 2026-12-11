@@ -131,6 +131,24 @@ void main() {
     session.preferCustomer = false;
   });
 
+  testWidgets('إعداد الفني بحرفة معروفة من المحل: خطوة الموقع فقط، ولا صفحة «اكتمل» (2026-12-11)', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/setup/$tok', {'done': true, 'waiting': null});
+    server.json('GET', '/api/me', me(role: 'worker', worker: worker()));
+    server.json('GET', '/api/me/network', net(shop: false));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) => TextButton(key: const Key('go'), onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => InviteSetupScreen(setup: {'token': tok, 'key': 'k3', 'type': 'worker', 'name': 'فرح', 'by': 'ريموش', 'crafts': ['ac']}))), child: const Text('x'))))));
+    await t.tap(find.byKey(const Key('go')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('craft_ac')), findsNothing, reason: 'الحرفة معروفة');
+    await t.ensureVisible(find.byKey(const Key('setup_send')));
+    await t.tap(find.byKey(const Key('setup_send')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/link/setup/$tok').single.$3['craft'], 'ac');
+    expect(find.byKey(const Key('setup_done')), findsNothing, reason: 'يعود للرئيسية مباشرة');
+    expect(find.byKey(const Key('go')), findsOneWidget);
+    session.preferCustomer = false;
+  });
+
   testWidgets('صاحب المحل يفتح على صفحته بتبويباتها، والمهمة البارزة قبول الفني', (t) async {
     await setupApp(t, user: me());
     session.net = net();

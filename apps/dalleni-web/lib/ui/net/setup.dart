@@ -162,6 +162,7 @@ class _InviteSetupState extends State<InviteSetupScreen> {
     }
     final lat = widget.setup['lat'], lng = widget.setup['lng'];
     if (lat is num && lng is num) at = LatLng(lat.toDouble(), lng.toDouble());
+    if (!shop && crafts.isNotEmpty) step = 2;   // حرفته معروفة من محل الدعوة: خطوة أقل (نقد التسجيل 2026-12-11)
   }
 
   Future<void> _submit() async {
@@ -181,6 +182,12 @@ class _InviteSetupState extends State<InviteSetupScreen> {
       if (!shop) session.openWorker();
     } catch (_) {}
     if (!mounted) return;
+    if (!shop) {   // الفني: لا صفحة «اكتمل» إضافية؛ يدخل الرئيسية مباشرة ورسالة قصيرة (نقد التسجيل 2026-12-11)
+      final m = ScaffoldMessenger.maybeOf(context);
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      m?.showSnackBar(SnackBar(content: Text(j['waiting']?.toString() ?? 'اكتمل تسجيلك. فعّل «متصل» لتصلك الطلبات'), duration: const Duration(seconds: 6)));
+      return;
+    }
     setState(() {
       done = true;
       waiting = j['waiting']?.toString();

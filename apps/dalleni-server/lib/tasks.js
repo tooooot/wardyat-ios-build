@@ -28,6 +28,31 @@ function sendBtn(r, w, base, from) {
     : { label: `نبّه ${w.name}${from ? ` من ${from}` : ''} ليقدّم عرضه`, op: 'post', path: `${base}/requests/${r.id}/nudge`, body: { workerId: w.id }, done: `وصل ${w.name} تنبيه بالطلب` };
 }
 /** المسحوب منه بلا مبرر ولا تجميد: زر «جمّد حتى يبرر» */
+/** كلٌّ يوظّف من تحته (أمر المالك 2026-12-11): طلب صعد للمالك = وظّف مشرفاً للحي ليوظّف محلاً؛ وعند المشرف = جنّد محلاً.
+ *  الحل السريع (إرسال/تحويل/توسيع/اتصال) يبقى بديلاً بضغطة */
+function roleWait(t, r, st, admin, owner) {
+  const quick = [t.fix, ...(t.alts || [])].filter(Boolean);
+  let fix = null; let todo = null;
+  if (owner) {
+    const real = st.supId && !st.supActing;
+    if (real) {
+      const sup = Object.entries(d().staff || {}).find(([h]) => h.startsWith(st.supId)); const nm = (sup && sup[1].name) || 'المشرف'; const ph = sup && sup[1].phone;
+      fix = ph ? { label: `اتصل بـ${nm} ليجنّد محلاً`, op: 'call', phone: String(ph) } : { label: 'افتح المشرفين', op: 'open', go: 'areas' };
+      todo = `الحي له مشرف (${nm}) ولم يجد محلاً: حرّكه ليجنّد محل ${craftName(r.craft)}، أو بدّله`;
+    } else {
+      const dd = require('./districts').nearest(r); let top = null;
+      try { top = dd ? require('./areas').candidates(dd.id, { type: 'owner', id: admin.id, name: admin.name }).items.filter((x) => x.phone)[0] : null; } catch (e) { top = null; }
+      fix = top ? { label: `ادعُ ${top.name} مشرفاً لحي ${dd.name}`, op: 'post', path: `/api/admin/areas/${dd.id}/invite`, body: { shopId: top.shopId }, thenWa: true, done: 'أُنشئت دعوة المشرف؛ أرسلها من الواتساب' } : { label: 'عيّن مشرفاً للحي', op: 'open', go: 'areas' };
+      todo = `الخانة فارغة: وظّف مشرفاً ${dd ? `لحي ${dd.name}` : 'للمنطقة'} ليجنّد محل ${craftName(r.craft)}؛ والحل السريع للعميل الآن في «حلول أخرى»`;
+    }
+  } else if (!['transfer', 'send', 'nudge'].some((k) => String((t.fix || {}).path || '').endsWith('/' + k))) {
+    fix = { label: `جنّد محل ${craftName(r.craft)} للحي`, op: 'open', go: 'addshop' };
+    todo = `لا محل عنده ${craftName(r.craft)} متاح: جنّد محلاً من الحي؛ والحل السريع للعميل الآن في «حلول أخرى»`;
+  }
+  if (!fix) return t;
+  return { ...t, fix, todo, alts: quick.filter((a, i, all) => a.label !== fix.label && all.findIndex((b) => b.label === a.label) === i) };
+}
+
 function holdBtn(r, base) {
   const last = (r.dropped || [])[(r.dropped || []).length - 1]; const w = last && d().workers[last.workerId];
   if (!w || w.hold || (r.justify || {})[w.id]) return null;
@@ -745,7 +770,7 @@ function list(admin, scope, ctx = {}) {
         seenReq.add(r.id);   // السلّم: المحلات تُعرض عليها آلياً، ثم المشرف يجنّد، ثم المالك
         const st = L.stage(r, r.createdAt, 'waiting', Date.now(), true);
         if (!(L.visible(st, admin, L.sidOf) || (!owner && !st.supId && st.at !== 'none'))) continue;
-        const t = waitingTask(r); const h = L.whyHere(st); if (h) t.why = `${t.why} · ${h}`;
+        const t = roleWait(waitingTask(r), r, st, admin, owner); const h = L.whyHere(st); if (h) t.why = `${t.why} · ${h}`;
         if (!owner && st.at === 'owner') t.why = `${t.why} · صعدت إلى المالك أيضاً: من يحلّها أولاً تختفي عند الجميع`;
         push(t);
       }
@@ -794,6 +819,7 @@ function list(admin, scope, ctx = {}) {
   for (const r of Object.values(d().requests).filter((x) => !x.test && (owner || scope.inScope(admin, x)))) {   // فني سُحب منه طلب ولم يبرر 6 ساعات ولم يُجمَّد: المشرف (نقد 2026-12-11)
     const last = (r.dropped || [])[(r.dropped || []).length - 1]; if (!last || Date.now() - last.at < 6 * 3600e3 || Date.now() - last.at > 3 * DAY) continue;
     const w = d().workers[last.workerId]; const hb = w && holdBtn(r, '/api/admin'); if (!hb || w.test) continue;
+    if (owner) { const pp = require('./ladder').people(r); if (pp.supId && !pp.supActing) continue; }   // السلّم: المشرف يجمّد، لا المالك
     const pt = w.partnerId && (d().partners || {})[w.partnerId];
     push({ id: `nojust:${r.id}`, icon: 'help_outline', sev: 'warn', what: `${w.name} لم يبرر تأخره ${ago(last.at)}`, why: `سُحب منه طلب ${craftName(r.craft)}${pt ? ` · محله ${pt.name} لم يجمّده` : ''}`,
       todo: 'جمّده حتى يكتب سببه وتقرّر؛ يعود استقباله بقرارك', fix: hb, alts: [call(w.phone, 'اتصل بالفني'), pt && call(pt.phone, `اتصل بـ${pt.name}`)].filter(Boolean) });
