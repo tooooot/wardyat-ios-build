@@ -3335,6 +3335,14 @@ const server = http.createServer(async (req, res) => {
         if (dg[2]) return send(res, 200, devdiag.list(url.searchParams.get('q')));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(devdiag.PAGE);
       } }
+  { const sw = url.pathname.match(/^\/sec\/([a-f0-9]{24})(\/list)?\/?$/);   // مراقبة السكرتير لكل عضو (سرية، بنفس سر التشخيص)
+      if (sw && req.method === 'GET') {
+        let sec = ''; try { sec = fs.readFileSync(path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'diag_secret'), 'utf8').trim(); } catch (_) {}
+        if (!sec || sw[1] !== sec) { res.writeHead(404); return res.end(); }
+        const SW = require('./lib/secwatch');
+        if (sw[2]) return send(res, 200, SW.list({ staff: staffUsers, identity: (u) => identityFor(String(u.email).toLowerCase()), scope: { inScope, userInScope }, ctx: (who) => ({ can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }) }));
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }); return res.end(SW.PAGE);
+      } }
     if (url.pathname.startsWith('/team-test/') && team.handle(req, res, url, { send, page: fs.readFileSync(path.join(__dirname, 'lib', 'team_page.html'), 'utf8') })) return;
     if (url.pathname.startsWith('/qa/') && qa.handle(req, res, url, { send, identityFor, dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), page: fs.readFileSync(path.join(__dirname, 'lib', 'qa_page.html'), 'utf8'), qrsvg: require('./lib/qr').svg })) return;
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });

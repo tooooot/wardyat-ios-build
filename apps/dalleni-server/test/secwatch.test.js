@@ -1,0 +1,25 @@
+// مراقبة السكرتير (2026-12-11): صفحة سرية تعرض مهام كل عضو؛ السر الخاطئ 404
+process.env.EXPANSION = '0';
+const test = require('node:test'); const assert = require('node:assert');
+const os = require('os'); const path = require('path'); const fs = require('fs');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-sec-'));
+Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t', ADMIN_EMAILS: 'boss@x.com', CHASE: '0' });
+const { server } = require('../server'); const store = require('../lib/store');
+let base; const SEC = 'a'.repeat(24);
+test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
+test.after(() => { server.closeAllConnections && server.closeAllConnections(); server.close(); });
+
+test('السر الخاطئ 404، والصحيح يعرض المالك والمحل والفني بمهامهم', async () => {
+  fs.writeFileSync(path.join(dir, 'diag_secret'), SEC);
+  const d = store.data();
+  d.users = { boss: { id: 'boss', name: 'محمد', email: 'boss@x.com', emailVerified: true }, so: { id: 'so', name: 'صاحب' }, uw: { id: 'uw', name: 'صبا' } };
+  d.partners = { p1: { id: 'p1', name: 'ريموش', status: 'active', userId: 'so', token: 'e'.repeat(32) } };
+  d.workers = { w1: { id: 'w1', name: 'صبا', craft: 'plumbing', userId: 'uw', partnerId: 'p1', claimed: true, verified: false } };
+  assert.equal((await fetch(base + '/sec/' + 'b'.repeat(24))).status, 404);
+  const page = await fetch(base + '/sec/' + SEC); assert.equal(page.status, 200); assert.match(await page.text(), /مراقبة السكرتير/);
+  const j = await (await fetch(base + '/sec/' + SEC + '/list')).json();
+  const kinds = j.people.map((p) => p.kind);
+  assert.ok(kinds.includes('المالك')); assert.ok(kinds.includes('محل')); assert.ok(kinds.includes('فني'));
+  const shop = j.people.find((p) => p.kind === 'محل');
+  assert.ok(shop.items.some((t) => /صبا/.test(t.what)), 'فني المحل غير الموثق مهمة عند المحل: ' + JSON.stringify(shop.items));
+});
