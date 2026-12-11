@@ -3289,6 +3289,7 @@ function serveStatic(req, res, url) {
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, 'index.html');
   if (!fs.existsSync(file)) return html(res, 200, pages.shell('معلم', '<h1>معلم</h1><p>الخدمة تعمل. التطبيق قيد الإنشاء.</p>'));
+  if (file.endsWith('index.html') && require('./lib/lab5').injectIndex(req, res, file)) return;   // سائق الجوالات الخمسة
   const ext = path.extname(file);
   if (ext === '.apk') { res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive', 'cache-control': 'no-store, private', 'content-disposition': 'attachment' }); return fs.createReadStream(file).pipe(res); }
   // المقاطع بالمدى (Range): آيفون لا يشغّل فيديو من رابط بدونه

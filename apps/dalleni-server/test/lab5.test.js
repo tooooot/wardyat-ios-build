@@ -74,3 +74,21 @@ test('سلّم السكرتير في العالم التجريبي: المحل �
   const realShop = { id: 'pr', token: 'x', name: 'حقيقي', status: 'active' };
   assert.ok(!ids(T.forShop(realShop)).some((id) => [a, b, c].some((q) => id.includes(q))));
 });
+
+test('بداية السيناريو: reset يلغي طلبات التجربة وحدها، والسائق يُحقن في نطاقات الأدوار فقط', async () => {
+  const D = store.data(); const L = D.lab5;
+  D.requests.qreal = { id: 'qreal', customerId: 'someone', status: 'waiting', createdAt: Date.now() };
+  D.requests.qlab2 = { id: 'qlab2', customerId: L.users.customer, status: 'assigned', createdAt: Date.now(), chase: { level: 'shop' } };
+  store.save();
+  assert.equal((await fetch(`${base}/lab5/${'f'.repeat(24)}/reset`, { method: 'POST' })).status, 404);
+  const j = await (await fetch(`${base}/lab5/${SEC}/reset`, { method: 'POST' })).json();
+  assert.ok(j.ok && j.n >= 1);
+  assert.equal(D.requests.qlab2.status, 'cancelled'); assert.ok(D.requests.qlab2.chase.closedAt);
+  assert.equal(D.requests.qreal.status, 'waiting', 'الحقيقي لا يُلمس');
+  const L5 = require('../lib/lab5'); const f = path.join(dir, 'i.html'); fs.writeFileSync(f, '<html><body>x</body></html>');
+  let out = ''; const res = { writeHead() {}, end(b) { out = String(b); } };
+  assert.equal(L5.injectIndex({ headers: { host: 'moallem.wardyat.net' } }, res, f), false);
+  assert.equal(L5.injectIndex({ headers: { host: 'moallem-lab-shop.wardyat.net' } }, res, f), true);
+  assert.match(out, /lab5\/drv\.js/);
+  assert.equal((await fetch(`${base}/lab5/drv.js`)).status, 200);
+});
