@@ -2136,7 +2136,11 @@ async function admin(req, res, url, body) {
     return send(res, 200, { ok: true, roleName: ROLE_AR[body.role], note: `يدخل ${u.name || em} بحساب Google نفسه من ${cfg.baseUrl}/admin، أو من التطبيق بعد التحديث` });
   }
   // «مهمة مهمة»: بنود «اليوم» مفكوكة، لكل واحدة الحل الأفضل بضغطة (طلب المالك 2026-12-10)
-  if (p === '/tasks' && m === 'GET') return send(res, 200, require('./lib/tasks').list({ ...req.admin, cap: 2 }, { inScope, userInScope }, { can: (mt, pt) => roleAllows(req.admin.role, mt, pt), expansionInvite }));
+  if (p === '/tasks' && m === 'GET') {   // سجل تشخيص: متى طُلب السكرتير وكم استغرق وكم مهمة (اختفى عند المالك 2026-12-11)
+    const t0 = Date.now(); const out = require('./lib/tasks').list({ ...req.admin, cap: 2 }, { inScope, userInScope }, { can: (mt, pt) => roleAllows(req.admin.role, mt, pt), expansionInvite });
+    try { fs.appendFileSync(path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, 'data', 'db.json')), 'tasklog.jsonl'), JSON.stringify({ at: t0, role: req.admin.role, did: String(req.headers['x-dl-did'] || '').slice(0, 40), ms: Date.now() - t0, n: out.items.length }) + '\n'); } catch (e) {}
+    return send(res, 200, out);
+  }
   if (p === '/tasks/followed' && m === 'POST') { const r = require('./lib/tasks').followed(body, req.admin); if (!r.error) audit('taskFollowed', { request: body.request, kind: body.kind, by: req.admin && req.admin.name }); return r.error ? fail(res, 404, r.error) : send(res, 200, r); }
   if (p === '/tasks/mark' && m === 'POST') { const r = require('./lib/tasks').mark(body, req.admin); audit('taskMark', { invite: body.invite, how: body.how, by: req.admin && req.admin.name }); return r.error ? fail(res, 404, r.error) : send(res, 200, r); }
   if (p === '/actions' && m === 'GET') return send(res, 200, actions.compute({ ...req.admin, cap: Number(url.searchParams.get('cap')) || 0 }, { inScope, userInScope }, url.searchParams.get('v') === '2'));   // cap=2: الواجهة تفهم رحلة المشرف وإضافة المحل (النسخ الأقدم لا تعرفهما فلا نرسلهما لها)
