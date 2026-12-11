@@ -178,7 +178,7 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
         ])),
         const SizedBox(width: 6),
         FilledButton(key: const Key('secretary_back'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033), padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: () {
-          m.hideCurrentSnackBar();
+          m.removeCurrentSnackBar();
           Navigator.of(context).popUntil((r) => r.isFirst);
           load();
         }, child: const Text('انتهيت، التالية')),
