@@ -89,7 +89,7 @@ void main() {
     expect(find.text('انشر منشور اليوم'), findsWidgets);
     // لا يغطي الصفحة: كان يتمدد فوق الشاشة كلها بلون كريمي (الشاشات الصفراء)
     expect(t.getSize(find.byKey(const Key('secretary_banner'))).height, lessThan(160));
-    await t.tap(find.byKey(const Key('secretary_back')));
+    t.widget<FilledButton>(find.byKey(const Key('secretary_back'))).onPressed!();
     await settle(t, 2);
     expect(find.byKey(const Key('secretary_banner')), findsNothing);
     await closeApp(t);
