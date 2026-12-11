@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/today.dart';
+import 'package:fanni/ui/task_flow.dart';
 import 'package:fanni/ui/net/control_screen.dart' show ControlScreen;
 import 'helpers.dart';
 
@@ -141,5 +142,23 @@ void main() {
     await settle(t, 4);
     expect(find.byKey(const Key('task_flow')), findsOneWidget);
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('الفني: «أرسل السبب» في البطاقة المختصرة يفتح الأسباب الجاهزة بضغطة، و«أخرى» تُكتب (شكوى صبا 2026-12-11)', (t) async {
+    await setupApp(t, user: me());
+    final j = {'id': 'wjust:q9', 'sev': 'critical', 'what': 'سُحب منك طلب العميل لتأخرك', 'why': 'سباكة', 'todo': 'اختر السبب',
+      'fix': {'label': 'أرسل السبب', 'op': 'reply', 'path': '/api/worker/requests/q9/justify', 'quick': ['تعطلت سيارتي', 'ظرف عائلي طارئ'], 'hint': 'أخرى: اكتب السبب', 'done': 'وصل سببك'}, 'alts': []};
+    server.json('GET', '/api/worker/tasks', {'items': [j]});
+    server.json('POST', '/api/worker/requests/q9/justify', {'ok': true});
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: TaskFlow(onGo: (_) {}, compact: true, path: '/api/worker/tasks'))));
+    await settle(t, 4);
+    await t.tap(find.byKey(const Key('task_fix')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('task_reply_sheet')), findsOneWidget, reason: 'لا رسالة بلا إجراء');
+    server.json('GET', '/api/worker/tasks', {'items': []});
+    await t.tap(find.byKey(const Key('task_quick_0')));
+    await settle(t, 4);
+    expect(server.where('POST', '/api/worker/requests/q9/justify').single.$3['text'], 'تعطلت سيارتي');
+    await closeApp(t);
   });
 }

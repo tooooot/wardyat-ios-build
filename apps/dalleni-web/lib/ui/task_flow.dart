@@ -115,8 +115,9 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
         if (mark != null) { await _mark(mark); await _after(f); }
         return;
       case 'reply':
-        final t = _reply.text.trim();
-        if (t.isEmpty) { _msg('اكتب الرد أو اختر جملة جاهزة'); return; }
+        // لا رسالة بلا إجراء (شكوى صبا 2026-12-11): بلا نص مكتوب تفتح ورقة الاختيارات الجاهزة وخانة «أخرى»
+        var t = _reply.text.trim();
+        if (t.isEmpty) { t = (await _askReply(f))?.trim() ?? ''; if (t.isEmpty || !mounted) return; }
         setState(() => _busy = true);
         try { await Api.post('${f['path']}', {'text': t}); await _after(f); } on ApiError catch (e) { _msg(e.message); } finally { if (mounted) setState(() => _busy = false); }
         return;
@@ -134,6 +135,26 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
           if (mounted) setState(() => _busy = false);
         }
     }
+  }
+
+  Future<String?> _askReply(Map f) {
+    final c = TextEditingController();
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        child: Column(key: const Key('task_reply_sheet'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('${f['label']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          for (final q in ((f['quick'] ?? []) as List)) Padding(padding: const EdgeInsets.only(bottom: 8), child: OutlinedButton(key: Key('task_quick_${((f['quick'] as List).indexOf(q))}'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => Navigator.pop(ctx, '$q'), child: Text('$q'))),
+          TextField(key: const Key('task_reply_other'), controller: c, minLines: 1, maxLines: 3, decoration: InputDecoration(hintText: '${f['hint'] ?? 'اكتب ردّك'}', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+          const SizedBox(height: 8),
+          FilledButton.icon(key: const Key('task_reply_send'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: () { if (c.text.trim().isNotEmpty) Navigator.pop(ctx, c.text.trim()); }, icon: const Icon(Icons.send), label: const Text('أرسل')),
+        ]),
+      ),
+    );
   }
 
   /// صفحة لا بد منها: «السكرتير» يرافقك فيها بشريط ثابت يذكّرك بالمطلوب، وزر يعيدك للمهمة التالية

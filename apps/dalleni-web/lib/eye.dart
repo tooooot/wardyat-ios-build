@@ -61,13 +61,22 @@ class Eye with WidgetsBindingObserver {
     ScreenLog.checkEmpty(name);
   }
 
+  final List<(String, DateTime)> _taps = [];
   void _pointer(PointerEvent e) {
     if (e is PointerDownEvent) { _down = e.position; return; }
     if (e is! PointerUpEvent || _down == null) return;
     final moved = (e.position - _down!).distance; _down = null;
     if (moved > 18) return;
     final key = _keyAt(e.position);
-    if (key != null) { log('tap', key); if (key.startsWith('nav_')) ScreenLog.checkEmpty('$screen ← $key'); }
+    if (key != null) {
+      log('tap', key);
+      if (key.startsWith('nav_')) ScreenLog.checkEmpty('$screen ← $key');
+      // ضغطات متكررة على الزر نفسه (3 في 10 ثوانٍ): غالباً لا يستجيب، فلقطة للمشكلة (عين معلم)
+      final now = DateTime.now();
+      _taps.removeWhere((x) => now.difference(x.$2).inSeconds > 10);
+      _taps.add((key, now));
+      if (_taps.where((x) => x.$1 == key).length == 3) ScreenLog.problem('ضغطات متكررة: $key في $screen');
+    }
   }
 
   /// أعمق عنصر بمفتاح نصي تحت نقطة اللمس
