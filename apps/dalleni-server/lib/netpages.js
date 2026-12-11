@@ -11,6 +11,7 @@ const oauth = require('./oauth');
 
 const d = () => store.data();
 const now = () => Date.now();
+const autoHits = {};
 const esc = pages.esc;
 const J = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 const APP_LINK = 'https://get.wardyat.net/#dalleni';
@@ -204,6 +205,16 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
   if (p === '/api/link/hint' && m === 'POST') {   // من صفحة الدعوة: مواصفات الجهاز العامة 30 دقيقة في الذاكرة
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const r = network.hint(body.token, body.fp, ip); if (r.error) fail(res, r.error === 'محاولات كثيرة' ? 429 : 404, r.error); else send(res, 200, r); return true;
+  }
+  if (p === '/api/link/auto' && m === 'POST') {   // أندرويد بعد التثبيت من رابط الدعوة: دخل بحسابه في صفحة الدعوة قبل قليل، فيدخل التطبيق بلا دخول ثانٍ (مرة واحدة، خلال 30 دقيقة) — قرار المالك 2026-12-11
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const h = (autoHits[ip] = (autoHits[ip] || []).filter((t) => now() - t < 3600e3)); if (h.length >= 10) { fail(res, 429, 'محاولات كثيرة'); return true; } h.push(now());
+    const ua = String(req.headers['user-agent'] || '');
+    const inv = /^[a-f0-9]{32}$/.test(String(body.token || '')) ? network.byToken(String(body.token)) : null;
+    const u = inv && inv.userId && d().users[inv.userId];
+    if (!/Android/.test(ua) || !/DalleniApp/.test(ua) || !u || !inv.boundAt || now() - inv.boundAt > 30 * 60e3 || inv.autoAt) { fail(res, 404, 'سجّل الدخول'); return true; }
+    const t = store.token(); d().sessions[t] = u.id; inv.autoAt = now(); store.save();
+    send(res, 200, { token: t, type: inv.type }); return true;
   }
   if (p === '/api/link/match' && m === 'POST') {   // قبل الدخول أيضاً: التطبيق يعرف أن الزائر مدعو فلا يعرض له شاشة العميل
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();

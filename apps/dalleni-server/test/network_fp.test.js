@@ -78,3 +78,22 @@ test('سحب صلاحية مشرف: محلاته تبقى بلا مشرف دون
   assert.equal(Object.keys(d.staff)[0], key);
   assert.equal(notify.supervisorName(d.shops.sh1), 'مشرف s1');                  // المحل عاد إلى مشرفه
 });
+
+test('أندرويد بعد التثبيت من رابط الدعوة: يدخل التطبيق بلا دخول ثانٍ، مرة واحدة خلال 30 دقيقة، ولا لغير أندرويد (2026-12-11)', async () => {
+  const d = store.data(); d.users = { yu: { id: 'yu', name: 'ياسين' } }; d.sessions = {}; d.staff = {};
+  d.invites = { y1: { ...mkInv('b9'), boundAt: Date.now() - 5 * 60e3, userId: 'yu' } };
+  const call = (ua, token) => new Promise((resolve) => {
+    const res = { s: 0, j: null };
+    netpages.api({ headers: { 'user-agent': ua }, socket: { remoteAddress: '9.9.9.' + Math.random() } }, res, '/api/link/auto', 'POST', { token },
+      { send: (_r, s, j) => resolve({ s, j }), fail: (_r, s, e) => resolve({ s, e }), normPhone: (x) => x, ping: () => {} });
+  });
+  const AND = 'Mozilla/5.0 (Linux; Android 14; RMX3710) DalleniApp/1';
+  assert.equal((await call('Mozilla/5.0 (iPhone) DalleniApp/1', d.invites.y1.token)).s, 404, 'آيفون: لا دخول تلقائي');
+  const ok = await call(AND, d.invites.y1.token);
+  assert.equal(ok.s, 200); assert.equal(d.sessions[ok.j.token], 'yu'); assert.equal(ok.j.type, 'supervisor');
+  assert.equal((await call(AND, d.invites.y1.token)).s, 404, 'مرة واحدة فقط');
+  d.invites.y2 = { ...mkInv('c9'), boundAt: Date.now() - 31 * 60e3, userId: 'yu' };
+  assert.equal((await call(AND, d.invites.y2.token)).s, 404, 'بعد 30 دقيقة لا');
+  d.invites.y3 = { ...mkInv('d9') };
+  assert.equal((await call(AND, d.invites.y3.token)).s, 404, 'غير مربوطة: لا');
+});

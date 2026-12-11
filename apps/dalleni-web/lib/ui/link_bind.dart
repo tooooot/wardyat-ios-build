@@ -42,6 +42,14 @@ class LinkBinder {
         if (m != null) {
           _pending = '/l/${m.group(1)}';
           try { await p.setString(_key, _pending!); } catch (_) {}
+          // دخل بحسابه في صفحة الدعوة قبل التثبيت: يدخل التطبيق مباشرة بلا دخول ثانٍ (مرة واحدة خلال 30 دقيقة) — قرار المالك 2026-12-11
+          if (Api.token == null) {
+            try {
+              final a = await Api.post('/api/link/auto', {'token': m.group(1)});
+              final t = a['token'] as String?;
+              if (t != null) { ScreenLog.note('ربط: دخول تلقائي بعد التثبيت'); await session.loginWithToken(t, a['type'] == 'worker' ? 'worker' : 'customer'); }
+            } catch (_) {}
+          }
         }
       } catch (_) {}
     }

@@ -124,7 +124,7 @@ function renew(id) {
   const inv = invites()[id]; if (!inv) return { error: 'الدعوة غير موجودة' };
   if (inv.doneAt) return { error: 'ارتبط صاحبها بالفعل' };
   inv.token = store.token(); inv.expiresAt = now() + TTL();
-  delete inv.boundAt; delete inv.userId; delete inv.openedAt; delete inv.setupKey; delete inv.setupAt; delete inv.stuckLogged;
+  delete inv.boundAt; delete inv.userId; delete inv.openedAt; delete inv.setupKey; delete inv.setupAt; delete inv.stuckLogged; delete inv.autoAt;
   for (const x of linklog()) if (x.inviteId === inv.id && !x.resolved) { x.resolved = true; x.resolvedAt = now(); }
   store.save(); return { invite: view(inv) };
 }
@@ -226,7 +226,7 @@ function release(match) {
     if (!match(inv)) continue;
     const p = inv.partnerId && (d().partners || {})[inv.partnerId];
     if (p && p.userId && p.userId === inv.userId) delete p.userId;
-    for (const k of ['boundAt', 'doneAt', 'userId', 'staffId', 'email', 'setupKey', 'setupAt', 'stuckLogged', 'linkedBy', 'partnerId', 'openedAt']) delete inv[k];
+    for (const k of ['boundAt', 'doneAt', 'userId', 'staffId', 'email', 'setupKey', 'setupAt', 'stuckLogged', 'linkedBy', 'partnerId', 'openedAt', 'autoAt']) delete inv[k];
     inv.expiresAt = now() + TTL();
     inv.sentAt = inv.sentAt || now();
     n++;

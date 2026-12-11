@@ -8,6 +8,7 @@ import 'package:fanni/i18n/i18n.dart' as w show Text;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'screen_log.dart';
+import 'paint_report.dart';
 
 class Eye with WidgetsBindingObserver {
   static final Eye I = Eye._();
@@ -59,6 +60,7 @@ class Eye with WidgetsBindingObserver {
     screen = name;
     log('screen', name);
     ScreenLog.checkEmpty(name);
+    Timer(const Duration(seconds: 3), () => PaintReport.send(name));
   }
 
   final List<(String, DateTime)> _taps = [];
@@ -70,7 +72,7 @@ class Eye with WidgetsBindingObserver {
     final key = _keyAt(e.position);
     if (key != null) {
       log('tap', key);
-      if (key.startsWith('nav_')) ScreenLog.checkEmpty('$screen ← $key');
+      if (key.startsWith('nav_')) { ScreenLog.checkEmpty('$screen ← $key'); Timer(const Duration(seconds: 3), () => PaintReport.send('$screen ← $key')); }
       // ضغطات متكررة على الزر نفسه (3 في 10 ثوانٍ): غالباً لا يستجيب، فلقطة للمشكلة (عين معلم)
       final now = DateTime.now();
       _taps.removeWhere((x) => now.difference(x.$2).inSeconds > 10);
