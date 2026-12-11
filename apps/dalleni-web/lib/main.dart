@@ -16,6 +16,7 @@ import 'ui/demo.dart';
 import 'ui/track_demo.dart';
 import 'ui/staff_home.dart';
 import 'ui/footer.dart';
+import 'ui/widgets.dart' show workerTab, customerTab;
 import 'ui/link_bind.dart';
 
 final session = Session();
@@ -58,6 +59,9 @@ void main() {
   runApp(const DalleniApp());
   if (!kDebugMode) Eye.I.start();   // العين: لا تعمل في الاختبارات
   ScreenLog.start();
+  // مختبر الأجهزة: ?tab=N يفتح تبويب الشريط السفلي N بعد التحميل (لتصوير كل التبويبات على آيفون وأندرويد حقيقيين)
+  final tabQ = int.tryParse(Uri.base.queryParameters['tab'] ?? '');
+  if (tabQ != null) Future<void>.delayed(const Duration(seconds: 6), () { workerTab.value = tabQ; customerTab.value = tabQ; });
 }
 
 /// شريط رفيع أعلى النسخة التجريبية وحدها: رقم الإصدار، فلا تُخلط بنسخة المتجر
