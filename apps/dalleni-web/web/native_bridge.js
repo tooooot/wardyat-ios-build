@@ -219,7 +219,7 @@
           return true;
         }
         // أندرويد: إشعار دائم لا يُزال بالسحب. iOS: آبل لا تسمح بإشعار دائم فيظهر تنبيهاً عادياً مرة واحدة
-        var L = plugin('LocalNotifications'); if (!L) { report('online-notif-fail', 'no LocalNotifications plugin'); return false; }
+        var L = plugin('LocalNotifications'); if (!L) { if (!(C.getPlatform && C.getPlatform() === 'ios')) report('online-notif-fail', 'no LocalNotifications plugin'); return false; }   // آيفون بلا الإضافة عمداً: لا إشعار دائم ولا بلاغ عطل
         var cp = await L.checkPermissions(), first = cp && cp.display;
         if (cp && cp.display !== 'granted') cp = await L.requestPermissions();
         var en = null; try { if (L.areEnabled) en = (await L.areEnabled()).value; } catch (e) {}

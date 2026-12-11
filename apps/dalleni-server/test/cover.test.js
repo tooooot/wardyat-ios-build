@@ -10,8 +10,8 @@ test('طلب في منطقة بلا محل ولا مشرف: أقرب محل وأ
   const d = store.data(); const now = Date.now();
   d.districts = { d1: { id: 'd1', name: 'المنتزهات', lat: 21.45, lng: 39.28 }, d9: { id: 'd9', name: 'الروضة', lat: 21.58, lng: 39.14 } };
   d.staff = { maxhash0000abc: { role: 'area', name: 'max', districts: ['d9'] } };
-  d.shops = { s1: { id: 's1', craft: 'plumbing', lat: 22.8, lng: 39.0, phone: '1' } };   // بعيد جداً (رابغ)، لا حد للمسافة
-  d.partners = { p1: { id: 'p1', name: 'محل رابغ', status: 'active', shopId: 's1', userId: 'u1' }, p0: { id: 'p0', name: 'محل خريطة بلا حساب', status: 'active', shopId: 's0' } };
+  d.shops = { s1: { id: 's1', craft: 'plumbing', lat: 21.8, lng: 39.1, phone: '1' } };   // بعيد (~43 كم) لكنه داخل حد الـ50 كم (2026-12-11)
+  d.partners = { p1: { id: 'p1', name: 'محل الشمال', status: 'active', shopId: 's1', userId: 'u1' }, p0: { id: 'p0', name: 'محل خريطة بلا حساب', status: 'active', shopId: 's0' } };
   d.shops.s0 = { id: 's0', craft: 'plumbing', lat: 21.451, lng: 39.281 };   // أقرب لكنه من الخريطة: لا يُختار
   d.workers = {}; d.responsibles = {};
   d.requests = { r1: { id: 'r1', customerId: 'c', craft: 'plumbing', lat: 21.45, lng: 39.28, status: 'waiting', createdAt: now, events: [] } };
@@ -34,6 +34,19 @@ test('طلب في منطقة بلا محل ولا مشرف: أقرب محل وأ
   // حصة الإشراف للنائب: محل بلا مشرف أصيل
   assert.equal(cover.supOfShop(d.shops.s1).acting, true);
   assert.equal(require('../lib/compsplit').supervisorOf({ partnerId: 'p1' }), cover.supOfShop(d.shops.s1).sid);
+});
+
+test('حد الـ50 كم (قرار المالك 2026-12-11): محل أو مشرف أبعد لا يغطي بالنيابة، والنائب المحفوظ البعيد لا يُعتمد', () => {
+  const d = store.data(); const now = Date.now();
+  d.districts = { d1: { id: 'd1', name: 'المنتزهات', lat: 21.45, lng: 39.28 } };
+  d.staff = { farsup0000abc: { role: 'area', name: 'بعيد', districts: [] } };
+  d.shops = { s5: { id: 's5', craft: 'plumbing', lat: 22.8, lng: 39.0, phone: '5' } };   // رابغ ~150 كم
+  d.partners = { p5: { id: 'p5', name: 'محل رابغ', status: 'active', shopId: 's5', userId: 'u5' } };
+  d.workers = {}; d.responsibles = {};
+  d.requests = { r5: { id: 'r5', customerId: 'c', craft: 'plumbing', lat: 21.45, lng: 39.28, status: 'waiting', createdAt: now, events: [], cover: { pt: 'p5', ptKm: 150 } } };
+  const p = L.people(d.requests.r5);
+  assert.equal(p.pt, null, 'لا محل بالنيابة أبعد من 50 كم');
+  assert.equal(cover.MAX_KM, 50);
 });
 
 test('أقرب فني بلا حد: لا أحد في النطاق ← يُعرض على أقرب فني متاح', () => {

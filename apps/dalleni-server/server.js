@@ -424,7 +424,7 @@ async function api(req, res, url) {
     if (hits.length >= 20) return send(res, 200, { ok: true });
     hits.push(now());
     { const cu = authUser(req); const cm = team.member(cu); if (cm) team.log(cm, cu, { k: 'crash', text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400) }); }
-    { const pu = authUser(req); problems.crash('عطل في التطبيق', maskText(String(body.text || '').slice(0, 200)), pu ? pu.name || 'مستخدم' : 'زائر'); }
+    if (!/^(online-notif|notif-)/.test(String(body.kind || '')) && !/getLastKnownPosition is not supported/.test(String(body.text || ''))) { const pu = authUser(req); problems.crash('عطل في التطبيق', maskText(String(body.text || '').slice(0, 200)), pu ? pu.name || 'مستخدم' : 'زائر'); }
     team.action(authUser(req), { k: 'crash', text: maskText(String(body.text || '').slice(0, 300)), stack: String(body.stack || '').slice(0, 400) });
     clientErrs.push({ at: now(), kind: String(body.kind || '').slice(0, 20), text: String(body.text || '').slice(0, 300), stack: String(body.stack || '').slice(0, 400), page: String(body.page || '').slice(0, 80), ua: String(req.headers['user-agent'] || '').slice(0, 160) });
     if (clientErrs.length > 80) clientErrs.shift();
@@ -920,6 +920,7 @@ async function api(req, res, url) {
     user.lang = L; const wk = Object.values(db().workers).find((x) => x.userId === user.id); if (wk && collection.LANGS[L]) wk.lang = L;
     store.save(); return send(res, 200, { ok: true, lang: L });
   }
+  if (p === '/api/me/tasks' && m === 'GET') { const items = require('./lib/tasks').forCustomer(user); return send(res, 200, { items, total: items.length }); }   // سكرتير العميل
   if (p === '/api/me/file' && m === 'GET') {   // «حسابي»: من أنا، أين أتبع، حالتي وسببها وفعلها، وسجلي كما يراه النظام (نقد 2026-12-10)
     const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
     const w = Object.values(db().workers).find((x) => x.userId === user.id); const pt = Object.values(db().partners || {}).find((x) => x.userId === user.id);
@@ -1629,6 +1630,12 @@ function rtSweep() {
       const unrated = r.status === 'done' && r.doneAt && now() - r.doneAt > 24 * 3600e3 && now() - r.doneAt < 7 * 24 * 3600e3;
       if (!unrated && !satx.askable(r)) continue;
       r.satPinged = now(); ping(r.customerId, { title: unrated ? 'كيف كان الفني؟' : 'هل أنت راضٍ عن إنهاء طلبك؟', body: 'ضغطة واحدة تساعدنا نخدمك أفضل', data: { type: 'request', id: r.id }, tag: 'sat-' + r.id });
+    }
+  } catch (e) { logErr(e); }
+  try {   // طمأنة العميل المنتظر بلا فني بعد ساعتين، مرة واحدة (نقد السكرتير 2026-12-11)
+    for (const r of Object.values(db().requests)) {
+      if (r.test || r.internal || r.reassuredAt || r.assignedWorkerId || !['searching', 'open', 'waiting'].includes(r.status) || now() - (r.createdAt || now()) < 2 * 3600e3) continue;
+      r.reassuredAt = now(); ping(r.customerId, { title: 'ما زلنا نبحث لك عن فني', body: 'وسّعنا البحث لمحلات أكثر، ونخبرك فور قبول فني لطلبك', data: { type: 'request', id: r.id }, tag: 'wait-' + r.id });
     }
   } catch (e) { logErr(e); }
   try { for (const r of Object.values(db().requests)) if (r.test && ['searching', 'open', 'waiting'].includes(r.status) && now() - (r.createdAt || 0) > 24 * 3600e3) { r.status = 'cancelled'; r.cancelReason = 'test_expired'; r.cancelledAt = now(); } } catch (e) { logErr(e); }
@@ -2384,6 +2391,7 @@ async function admin(req, res, url, body) {
       engine.event(r, 'cancelled', `أغلق الطلب ${r.closedBy.name} (${r.closedBy.role})${why ? `: ${why}` : (r.assignedWorkerId ? '' : ' لأنه لم يجد فنياً')}`, r.closedBy); audit('requestClose', { request: r.id , by: req.admin && req.admin.name}); store.save(); pushRequest(r); return send(res, 200, { ok: true });
     }
     if (!['searching', 'waiting', 'open'].includes(r.status)) return fail(res, 400, 'الطلب لم يعد في البحث');
+    r.expandedAt = now();
     const n = await engine.expand(r, Math.min(20, Number(body.n) || 10)); audit('requestExpand', { request: r.id, added: n , by: req.admin && req.admin.name}); store.save(); pushRequest(r);
     return send(res, 200, { added: n });
   }

@@ -20,6 +20,7 @@ import 'link_bind.dart';
 import 'widgets.dart';
 import 'menus.dart';
 import 'request_screen.dart';
+import 'task_flow.dart';
 import 'services.dart';
 import 'prices_tab.dart';
 import 'browse_workers.dart';
@@ -255,6 +256,8 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const InviteClaimCard(),
+              // سكرتير العميل: ما ينتظر ضغطته هو (سعر، «هل دفعت؟»، تقييم) — نقد 2026-12-11
+              if (session.user != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: TaskFlow(key: const Key('customer_secretary'), compact: true, path: '/api/me/tasks', onGo: (go) { if (go.startsWith('request:')) _openRequest(go.substring(8)); })),
               Material(
                 elevation: 4, borderRadius: BorderRadius.circular(16), color: Colors.white,
                 child: Padding(

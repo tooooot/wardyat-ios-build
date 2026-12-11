@@ -43,16 +43,21 @@ function waitingTask(r) {
   const B = '/api/admin'; const p = require('./ladder').people(r);
   const mine = p.pt ? freeTeam(p.pt, r) : [];
   const other = mine.length ? null : Object.values(d().partners || {}).filter((x) => !x.test && x.status === 'active' && x.userId && (!p.pt || x.id !== p.pt.id)).map((x) => ({ x, ws: freeTeam(x, r) })).filter((e) => e.ws.length)[0];
+  // ما يحل مشكلة العميل الآن أولاً (نقد 2026-12-11): وسّع البحث، فإن وُسّع حديثاً اتصل به، والقديم يُغلق باعتذار؛ والتجنيد بعدها
+  const recentExp = r.expandedAt && Date.now() - r.expandedAt < 3 * 3600e3;
+  const callC = call(u.phone, 'اتصل بالعميل وطمئنه');
+  const recruit = { label: `جنّد محل ${craftName(r.craft)} للحي`, op: 'open', go: 'addshop' };
   const fix = mine.length ? sendBtn(r, mine[0], B, p.pt.name)
     : other ? { label: `حوّل الطلب إلى ${other.x.name} (عنده ${other.ws[0].name})`, op: 'post', path: `${B}/requests/${r.id}/transfer`, body: { partnerId: other.x.id }, done: `صار ${other.x.name} مسؤولاً عن الطلب ووصلته بطاقته` }
-      : { label: `جنّد محل ${craftName(r.craft)} للحي`, op: 'open', go: 'addshop' };
+      : !recentExp ? expand : old ? close : callC || close;
   return {
     id: `req:${r.id}`, icon: 'assignment_late', sev: 'critical',
     what: `${u.name || 'عميل'} ينتظر ${craftName(r.craft)}${dd ? ` في حي ${dd.name}` : ''}`,
     why: `طلبه بلا فني ${ago(r.createdAt)}${p.pt ? ` · المسؤول: ${p.pt.name}${p.ptActing ? ' بالنيابة' : ''}` : ''}`,
-    todo: mine.length ? `أرسل فنياً من ${p.pt.name}؛ يُبلَّغ العميل بالاعتذار تلقائياً` : other ? `${p.pt ? `${p.pt.name} بلا فني متاح` : 'لا محل مسؤول'}: حوّله لمحل عنده فني` : `لا محل عنده ${craftName(r.craft)} متاح: جنّد محلاً للحي`,
+    todo: mine.length ? `أرسل فنياً من ${p.pt.name}؛ يُبلَّغ العميل بالاعتذار تلقائياً` : other ? `${p.pt ? `${p.pt.name} بلا فني متاح` : 'لا محل مسؤول'}: حوّله لمحل عنده فني`
+      : !recentExp ? `لا محل عنده ${craftName(r.craft)} متاح الآن: وسّع البحث لعشرة محلات أخرى، والتجنيد بعدها` : old ? 'وُسّع البحث ولم يقبل أحد، وطال انتظاره: أغلقه باعتذار' : 'وُسّع البحث وننتظر قبول محل: اتصل بالعميل وطمئنه',
     fix,
-    alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, B, p.pt.name)), holdBtn(r, B), expand, old ? close : null, call(u.phone, 'اتصل بالعميل'), { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }].filter(Boolean),
+    alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, B, p.pt.name)), holdBtn(r, B), fix !== expand && !recentExp ? expand : null, old && fix !== close ? close : null, fix !== callC ? callC : null, recruit, { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }].filter(Boolean),
   };
 }
 
@@ -82,9 +87,15 @@ function estTasks(owner) {
       id: `est:${e.id}`, icon: 'apartment', sev: 'warn',
       what: `مؤسسة «${e.name}» لم تفتح لوحتها بعد`,
       why: `${n ? `فيها ${n} ${n === 1 ? 'فني' : 'فنيين'} ينتظرونها. ` : ''}${inv.openedAt ? 'فتحت الرابط ولم تكمل' : inv.sentAt ? `أُرسل رابطها ${ago(inv.sentAt)}` : 'لم يُرسل لها رابطها'}`,
-      todo: 'أرسل لصاحبها رابط لوحته بالواتساب، فتصير المؤسسة معتمدة حين يدخل',
-      fix: { label: 'أرسل الرابط بالواتساب', op: 'wa', url: v.wa, mark: markPath(inv.id, 'wa'), done: 'سُجّل الإرسال، ونذكّرك بعد يومين إن لم يدخل' },
-      alts: [call(e.phone, 'اتصل بصاحبها') && { ...call(e.phone, 'اتصل بصاحبها'), mark: markPath(inv.id, 'call') }].filter(Boolean),
+      ...(((inv.follow || {}).log || []).filter((x) => /واتساب/.test(x.text || '')).length >= 2 ? {   // ذُكّر مرتين ولم يدخل: الاتصال أو الحذف (نقد 2026-12-11)
+        todo: e.phone ? 'ذُكّر مرتين بالواتساب ولم يدخل: اتصل بصاحبها الآن' : 'ذُكّر مرتين ولم يدخل، ولا رقم له: أرسل الرابط لفنيها ليوصله',
+        fix: e.phone ? { ...call(e.phone, 'اتصل بصاحبها'), mark: markPath(inv.id, 'call') } : { label: 'أرسل الرابط بالواتساب', op: 'wa', url: v.wa, mark: markPath(inv.id, 'wa'), done: 'سُجّل الإرسال' },
+        alts: e.phone ? [{ label: 'أرسل الرابط مرة أخرى', op: 'wa', url: v.wa, mark: markPath(inv.id, 'wa'), done: 'سُجّل الإرسال' }] : [],
+      } : {
+        todo: 'أرسل لصاحبها رابط لوحته بالواتساب، فتصير المؤسسة معتمدة حين يدخل',
+        fix: { label: 'أرسل الرابط بالواتساب', op: 'wa', url: v.wa, mark: markPath(inv.id, 'wa'), done: 'سُجّل الإرسال، ونذكّرك بعد يومين إن لم يدخل' },
+        alts: [call(e.phone, 'اتصل بصاحبها') && { ...call(e.phone, 'اتصل بصاحبها'), mark: markPath(inv.id, 'call') }].filter(Boolean),
+      }),
     };
   }).filter(Boolean);
 }
@@ -512,10 +523,11 @@ function supIgnoredTasks() {
 // ───── التجنيد كلٌّ بمستواه: المالك يجنّد المشرفين، والمشرف المحلات، والمحل الفنيين
 function supRecruitTasks(admin, scope) {
   const now = Date.now();
-  const need = Object.values(d().requests).filter((r) => !r.test && !r.internal && scope.inScope(admin, r) && now - r.createdAt < 7 * DAY && ((r.status === 'cancelled' && r.cancelReason === 'too_slow') || (['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId)));
+  // المنتظر الآن له مهمته المستقلة، فلا يُعدّ هنا مرتين (نقد 2026-12-11): هنا من فاتهم الفني فقط
+  const need = Object.values(d().requests).filter((r) => !r.test && !r.internal && scope.inScope(admin, r) && now - r.createdAt < 7 * DAY && r.status === 'cancelled' && r.cancelReason === 'too_slow');
   if (!need.length) return [];
   const crafts = [...new Set(need.map((r) => craftName(r.craft)))];
-  return [{ id: `suprec:${crafts.join(',')}`, icon: 'storefront', sev: 'warn', what: `${need.length} ${need.length === 1 ? 'طلب' : 'طلبات'} في أحيائك لم تجد فنياً هذا الأسبوع`, why: `${crafts.join('، ')} · المشرف يجنّد المحلات، والمحل يجنّد الفنيين`,
+  return [{ id: `suprec:${crafts.join(',')}`, icon: 'storefront', sev: 'warn', what: `${need.length} ${need.length === 1 ? 'عميل ألغى' : 'عملاء ألغوا'} هذا الأسبوع لأنه لم يجد فنياً`, why: `${crafts.join('، ')} · المشرف يجنّد المحلات، والمحل يجنّد الفنيين`,
     todo: `جنّد محل ${crafts[0]} له فنيون من حيّك؛ يصله الطلب القادم`, fix: { label: 'أضف محلاً', op: 'open', go: 'addshop' }, alts: [] }];
 }
 
@@ -619,8 +631,9 @@ function forShop(pt) {
         what: `عميل ينتظر ${craftName(r.craft)}${p.district ? ` في حي ${p.district.name}` : ''}`,
         why: [wasMine ? 'سُحب الطلب من فنيك: أرسل بديلاً' : null, p.ptActing ? `أنت المسؤول بالنيابة${p.ptKm != null ? ` (على ${p.ptKm} كم)` : ''} حتى يُعيَّن محل للحي` : 'أنت المحل المسؤول', ago(r.createdAt)].filter(Boolean).join(' · '),
         todo: top ? `أرسل ${top.name}؛ يُبلَّغ العميل بالاعتذار تلقائياً` : `لا فني متاح في فريقك لهذه الحرفة: جنّد فنياً${hb ? '، وجمّد المتأخر حتى يبرر' : ''}`,
-        fix: top ? sendBtn(r, top, base) : { label: 'جنّد فنياً لفريقك', op: 'open', go: 'addworker' },
-        alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, base)), hb, ...(top ? [call(top.phone, `اتصل بـ${top.name}`)] : [])].filter(Boolean) });
+        fix: top ? sendBtn(r, top, base) : hb && Date.now() - ((r.dropped || []).slice(-1)[0] || {}).at > 6 * 3600e3 ? hb : { label: 'جنّد فنياً لفريقك', op: 'open', go: 'addworker' },
+        alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, base)), hb, !top && hb ? { label: 'جنّد فنياً لفريقك', op: 'open', go: 'addworker' } : null, ...(top ? [call(top.phone, `اتصل بـ${top.name}`)] : [])].filter((x, i, a) => x && a.findIndex((y) => y && y.label === x.label) === i) });
+      { const t = out[out.length - 1]; t.alts = t.alts.filter((a) => a.label !== t.fix.label); }
     }
   }
   for (const w of team.filter((x) => x.hold && x.hold.justified && !x.hold.kept)) out.push(holdDecision(w, base, 'shop'));
@@ -651,7 +664,7 @@ function forWorker(w) {
       const u = d().users[r.customerId] || {};
       out.push({ id: `wjust:${r.id}`, icon: 'help_outline', sev: 'critical',
         what: w.hold && w.hold.request === r.id ? 'استقبالك موقوف: اكتب سبب تأخرك' : `سُحب منك طلب ${u.name || 'العميل'} لتأخرك`,
-        why: `${craftName(r.craft)} · ما السبب؟ يصل محلك ومشرفك`, todo: 'اختر السبب، أو اكتبه في «أخرى»',
+        why: `${craftName(r.craft)} · ما السبب؟ يصل محلك ومشرفك`, todo: w.hold && w.hold.request === r.id ? 'اختر السبب، أو اكتبه في «أخرى»؛ يعود استقبالك بقرار من جمّدك' : 'اختر السبب، أو اكتبه في «أخرى»؛ إن لم تكتبه خلال 6 ساعات قد يتوقف استقبالك',
         fix: { label: 'أرسل السبب', op: 'reply', path: `/api/worker/requests/${r.id}/justify`, quick: ['تعطلت سيارتي', 'ظرف عائلي طارئ', 'لم يصلني تنبيه', 'قبلت بالخطأ ولم أستطع', 'العميل طلب التأجيل'], hint: 'أخرى: اكتب السبب', done: 'وصل سببك' }, alts: [] });
     }
   }
@@ -659,8 +672,9 @@ function forWorker(w) {
   for (const r of act) { const u = d().users[r.customerId] || {}; out.push({ id: `wr:${r.id}`, icon: 'assignment_late', sev: 'critical', what: `طلب ${u.name || 'العميل'}: ${craftName(r.craft)}`, why: ago(r.assignedAt || r.createdAt), todo: NEXT_AR[r.status], fix: { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }, alts: [call(u.phone, 'اتصل بالعميل')].filter(Boolean) }); }
   const pt = w.partnerId && (d().partners || {})[w.partnerId];
   if (!w.verified && w.claimed && pt && !w.partnerRemoved) out.push({ id: `wshop:${w.id}`, icon: 'storefront', sev: 'warn', what: `محل «${pt.name}» لم يقبلك بعد`, why: ago(w.partnerSince || w.createdAt), todo: 'اطلب من صاحب المحل قبولك من لوحته', fix: call(pt.phone, 'اتصل بالمحل') || { label: 'انتظر', op: 'skip' }, alts: [] });
-  if (w.verified && !w.online && !act.length && !w.paused && !w.suspendedAt) out.push({ id: `won:${w.id}`, icon: 'power_settings_new', sev: 'info', what: 'استقبال الطلبات متوقف', why: '', todo: 'شغّله لتصلك طلبات حيّك', fix: { label: 'شغّل الاستقبال', op: 'open', go: 'online' }, alts: [] });
-  if (w.verified && (!w.idStatus || w.idStatus === 'rejected')) out.push({ id: `wid:${w.id}`, icon: 'badge', sev: 'info', what: w.idStatus === 'rejected' ? 'صورة هويتك تحتاج إعادة رفع' : 'وثّق هويتك', why: w.idNote || '', todo: 'صوّر هويتك بوضوح؛ العملاء يثقون بالفني الموثّق', fix: { label: 'ارفع الهوية', op: 'open', go: 'identity' }, alts: [] });
+  if (w.verified && !w.online && !act.length && !w.paused && !w.suspendedAt) out.push({ id: `won:${w.id}`, icon: 'power_settings_new', sev: 'info', what: 'استقبال الطلبات متوقف', why: w.hold ? 'أُوقف لتأخرك حتى تبرر' : 'أنت أطفأته؛ لا تصلك طلبات حتى تشغّله', todo: 'شغّله لتصلك طلبات حيّك', fix: { label: 'شغّل الاستقبال', op: 'open', go: 'online' }, alts: [] });
+  const staffW = (() => { const u = d().users[w.userId] || {}; return !!u.email && [...String(process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((x) => x.trim()), ...(d().ownerEmails || [])].includes(String(u.email).toLowerCase()); })();   // حساب المالك كفني: لا يُطلب منه توثيق (نقد 2026-12-11)
+  if (!staffW && w.verified && (!w.idStatus || w.idStatus === 'rejected')) out.push({ id: `wid:${w.id}`, icon: 'badge', sev: 'info', what: w.idStatus === 'rejected' ? 'صورة هويتك تحتاج إعادة رفع' : 'وثّق هويتك', why: w.idNote || '', todo: 'صوّر هويتك بوضوح؛ العملاء يثقون بالفني الموثّق', fix: { label: 'ارفع الهوية', op: 'open', go: 'identity' }, alts: [] });
   const s = require('./collection').stageOf(w, now);
   for (const f of require('./invoices').forWorker(w, now).filter((x) => x.closed && x.due > 0)) {
     const late = f.status === 'overdue';
@@ -731,7 +745,9 @@ function list(admin, scope, ctx = {}) {
         seenReq.add(r.id);   // السلّم: المحلات تُعرض عليها آلياً، ثم المشرف يجنّد، ثم المالك
         const st = L.stage(r, r.createdAt, 'waiting', Date.now(), true);
         if (!(L.visible(st, admin, L.sidOf) || (!owner && !st.supId && st.at !== 'none'))) continue;
-        const t = waitingTask(r); const h = L.whyHere(st); if (h) t.why = `${t.why} · ${h}`; push(t);
+        const t = waitingTask(r); const h = L.whyHere(st); if (h) t.why = `${t.why} · ${h}`;
+        if (!owner && st.at === 'owner') t.why = `${t.why} · صعدت إلى المالك أيضاً: من يحلّها أولاً تختفي عند الجميع`;
+        push(t);
       }
     } else if (k === 'vehicles' && owner) vehicleTasks().forEach(push);
     else if (['stuck', 'dispute', 'linkerr', 'system'].includes(k)) {
@@ -775,6 +791,13 @@ function list(admin, scope, ctx = {}) {
   const rank = { critical: 0, warn: 1, info: 2 };
   cl.sort((a, b) => rank[a.sev] - rank[b.sev]).forEach((t) => (t.sev === 'critical' ? items.splice(items.findIndex((x) => x.sev !== 'critical') < 0 ? items.length : items.findIndex((x) => x.sev !== 'critical'), 0, t) : push(t)));
   if (!owner) supRecruitTasks(admin, scope).forEach(push);
+  for (const r of Object.values(d().requests).filter((x) => !x.test && (owner || scope.inScope(admin, x)))) {   // فني سُحب منه طلب ولم يبرر 6 ساعات ولم يُجمَّد: المشرف (نقد 2026-12-11)
+    const last = (r.dropped || [])[(r.dropped || []).length - 1]; if (!last || Date.now() - last.at < 6 * 3600e3 || Date.now() - last.at > 3 * DAY) continue;
+    const w = d().workers[last.workerId]; const hb = w && holdBtn(r, '/api/admin'); if (!hb || w.test) continue;
+    const pt = w.partnerId && (d().partners || {})[w.partnerId];
+    push({ id: `nojust:${r.id}`, icon: 'help_outline', sev: 'warn', what: `${w.name} لم يبرر تأخره ${ago(last.at)}`, why: `سُحب منه طلب ${craftName(r.craft)}${pt ? ` · محله ${pt.name} لم يجمّده` : ''}`,
+      todo: 'جمّده حتى يكتب سببه وتقرّر؛ يعود استقباله بقرارك', fix: hb, alts: [call(w.phone, 'اتصل بالفني'), pt && call(pt.phone, `اتصل بـ${pt.name}`)].filter(Boolean) });
+  }
   // حلّ «جنّد فنياً» المؤجل في التنبيهات: رسالة التجنيد الجاهزة نفسها إن وُجدت
   if (owner && items.some((t) => /^al:/.test(t.id) && t.fix.go === 'expansion')) recruitTasks(ctx).forEach(push);
   // الصلاحية: زر يرفضه الخادم لهذا الدور لا يُعرض؛ إن سقط الحل الأفضل صعد أول بديل مسموح
@@ -806,4 +829,17 @@ function mark(body, admin = { role: 'owner' }) {
   store.save(); return { ok: true };
 }
 
-module.exports = { lookOf, list, mark, followed, forShop, forWorker };
+// ───── سكرتير العميل (نقد 2026-12-11): ما ينتظر ضغطته هو فقط — موافقة السعر، «هل دفعت؟»، التقييم
+function forCustomer(u) {
+  const out = []; const now = Date.now(); const T = require('./tickets');
+  const mine = Object.values(d().requests).filter((r) => r.customerId === u.id && !r.test);
+  for (const r of mine.filter((x) => x.status === 'quoted')) out.push({ id: `cq:${r.id}`, icon: 'receipt_long', sev: 'critical', what: `الفني أرسل سعر ${craftName(r.craft)}`, why: r.price ? `${r.price} ريال` : '', todo: 'وافق ليبدأ العمل، أو ارفض', fix: { label: 'راجع السعر', op: 'open', go: `request:${r.id}` }, alts: [] });
+  for (const r of mine) {
+    const ask = Object.values(T.all()).some((t) => t.requestId === r.id && t.reporter === 'worker' && t.category === 'unpaid' && T.OPEN.includes(t.status) && !t.customerAnswer);
+    if (ask) out.push({ id: `cu:${r.id}`, icon: 'payments', sev: 'warn', what: 'الفني يقول إنه لم يستلم المبلغ', why: craftName(r.craft), todo: 'أخبرنا: هل دفعت نقداً أو تحويلاً؟', fix: { label: 'أجب بضغطة', op: 'open', go: `request:${r.id}` }, alts: [] });
+  }
+  for (const r of mine.filter((x) => x.status === 'done' && x.doneAt && now - x.doneAt < 7 * DAY && !x.review && !x.rating)) out.push({ id: `cr:${r.id}`, icon: 'star', sev: 'info', what: `كيف كان فني ${craftName(r.craft)}؟`, why: ago(r.doneAt), todo: 'قيّمه بضغطة؛ يساعد غيرك يختار', fix: { label: 'قيّم الفني', op: 'open', go: `request:${r.id}` }, alts: [] });
+  return out;
+}
+
+module.exports = { lookOf, list, mark, followed, forShop, forWorker, forCustomer };

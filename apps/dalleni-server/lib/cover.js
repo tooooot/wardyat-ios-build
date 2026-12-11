@@ -21,7 +21,9 @@ function sups() {
   });
 }
 
-/** أقرب مشرف لنقطة، بلا حد للمسافة. ownPhone: لا يُشرف محلٌّ على نفسه */
+// النيابة حتى 50 كم فقط (قرار المالك 2026-12-11 يعدّل «بلا حد» 2026-12-10): أبعد من ذلك لا تغطية اسمية، فيصل الطلب المالكَ «خارج التغطية»
+const MAX_KM = Number(process.env.COVER_MAX_KM) || 50;
+/** أقرب مشرف لنقطة ضمن MAX_KM. ownPhone: لا يُشرف محلٌّ على نفسه */
 function nearestSup(p, ownPhone) {
   if (!has(p)) return null;
   let best = null;
@@ -29,7 +31,7 @@ function nearestSup(p, ownPhone) {
     if (ownPhone && s.phone && digits(s.phone) === digits(ownPhone)) continue;
     for (const q of s.points) { const k = km(p, q); if (!best || k < best.km) best = { sid: s.sid, name: s.name, km: r1(k) }; }
   }
-  return best;
+  return best && best.km <= MAX_KM ? best : null;
 }
 
 /** مشرف المحل: أصيله، وإلا أقرب مشرف بالنيابة */
@@ -48,7 +50,8 @@ function nearestShop(p, craft, skip = []) {
     .map((pt) => ({ pt, s: shopOf(pt) })).filter((x) => x.s && has(x.s) && (x.s.crafts || [x.s.craft]).includes(craft))
     .map((x) => ({ pt: x.pt, k: km(p, x.s), live: live(x.pt) }))
     .sort((a, b) => (Number(b.live) - Number(a.live)) || (a.k - b.k));
-  return c[0] ? { pt: c[0].pt, km: r1(c[0].k), live: c[0].live } : null;
+  const ok = c.filter((x) => x.k <= MAX_KM);
+  return ok[0] ? { pt: ok[0].pt, km: r1(ok[0].k), live: ok[0].live } : null;
 }
 
 const OPEN = (r) => !['done', 'cancelled', 'expired'].includes(r.status);
@@ -61,7 +64,7 @@ function ofRequest(r, real) {
   let pt = null; let ptActing = false; let ptKm = null;
   if (open && c.forced && c.pt && P[c.pt] && P[c.pt].status === 'active') { pt = P[c.pt]; ptActing = true; }   // حوّله المشرف أو المالك
   if (!pt) pt = real.workerPt || null;
-  if (!pt && open && c.pt && P[c.pt] && P[c.pt].status === 'active') { pt = P[c.pt]; ptActing = true; ptKm = c.ptKm || null; }
+  if (!pt && open && c.pt && P[c.pt] && P[c.pt].status === 'active' && !(c.ptKm > MAX_KM)) { pt = P[c.pt]; ptActing = true; ptKm = c.ptKm || null; }
   if (!pt && real.districtPt) pt = real.districtPt;
   if (!pt) {
     const n = nearestShop(r, r.craft);
@@ -69,7 +72,7 @@ function ofRequest(r, real) {
   }
   let supId = null; let supActing = false; let supKm = null;
   const alive = (sid) => sups().some((s) => s.sid === sid);
-  if (open && c.sup && alive(c.sup)) { supId = c.sup; supActing = true; supKm = c.supKm || null; }
+  if (open && c.sup && alive(c.sup) && !(c.supKm > MAX_KM)) { supId = c.sup; supActing = true; supKm = c.supKm || null; }
   if (!supId) {
     const ss = pt ? supOfShop(shopOf(pt)) : null;
     if (ss && !ss.acting) supId = ss.sid;
@@ -110,10 +113,16 @@ function hireTasks(admin) {
       what: s.dd ? `${s.place} بلا مشرف` : `${s.place} بلا مشرف (أضف أحياءها)`,
       why: `يغطيه ${nm} بالنيابة${s.km != null ? ` على ${s.km} كم` : ''} · ${s.n} ${s.n === 1 ? 'طلب' : 'طلبات'}`,
       todo: 'عيّن مشرفاً للحي؛ حين يُعيَّن يأخذ الجديد كله، ويكمل النائب ما بدأه',
-      fix: { label: 'عيّن مشرفاً', op: 'open', go: 'areas' }, alts: [] });
+      ...(() => {   // بضغطة (نقد 2026-12-11): ادعُ أفضل مرشح في الحي، والاختيار اليدوي بديل
+        let top = null;
+        try { top = s.dd ? require('./areas').candidates(s.dd.id, { type: 'owner', id: admin.id, name: admin.name }).items.filter((x) => x.phone)[0] : null; } catch (e) { top = null; }
+        return top
+          ? { todo: `ادعُ ${top.name}${top.rating ? ' ★' + top.rating : ''} ليكون مشرف ${s.place}؛ حين يقبل يأخذ الجديد كله`, fix: { label: `ادعُ ${top.name} مشرفاً`, op: 'post', path: `/api/admin/areas/${s.dd.id}/invite`, body: { shopId: top.shopId }, thenWa: true, done: 'أُنشئت الدعوة؛ أرسلها من الواتساب' }, alts: [{ label: 'اختر مرشحاً آخر', op: 'open', go: 'areas' }] }
+          : { fix: { label: 'عيّن مشرفاً', op: 'open', go: 'areas' }, alts: [] };
+      })() });
   }
   void dist;
   return out;
 }
 
-module.exports = { sups, nearestSup, supOfShop, nearestShop, ofRequest, hireTasks, OPEN };
+module.exports = { MAX_KM, sups, nearestSup, supOfShop, nearestShop, ofRequest, hireTasks, OPEN };

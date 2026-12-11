@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:geolocator/geolocator.dart';
@@ -41,7 +42,7 @@ Future<LatLng?> _realLocation() async {
     } catch (e) {
       // أول فتح أو إشارة ضعيفة (iPad بلا GPS مثلاً): نستعمل آخر موقع يعرفه الجهاز بدل الرجوع لجدة
       final err = e.toString().replaceAll(RegExp(r'\s+'), ' ');
-      final last = await Geolocator.getLastKnownPosition();
+      final last = kIsWeb ? null : await Geolocator.getLastKnownPosition();   // غير مدعوم على الويب (كان يُبلَّغ عطلاً)
       _diag('fix-failed perm=${p.name} err=${err.length > 90 ? err.substring(0, 90) : err} last=${last == null ? 'none' : _coarse(last.latitude, last.longitude)}');
       return last == null ? null : LatLng(last.latitude, last.longitude);
     }

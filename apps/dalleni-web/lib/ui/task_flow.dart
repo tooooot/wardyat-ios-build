@@ -28,7 +28,8 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
   final _later = <String>[];          // «لاحقاً» تؤخرها لآخر القائمة في هذه الجلسة فقط؛ لا تختفي إلا بحلّها
   int _doneNow = 0;
   int _retry = 0;
-  bool _failed = false;   // تعذّر الجلب ولا مهام سابقة: بطاقة «أعد المحاولة» بدل الاختفاء
+  bool _failed = false;
+  String? _lastDone;   // تعذّر الجلب ولا مهام سابقة: بطاقة «أعد المحاولة» بدل الاختفاء
   Timer? _rt;
   String? _lastDiag;
   /// تشخيص «البطاقة لا تظهر» (2026-12-10): نتيجة كل تحميل في سجل الجهاز، عند التغير فقط
@@ -81,6 +82,7 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
 
   Future<void> _after(Map<String, dynamic> f) async {
     if (f['done'] != null) _msg('${f['done']}');
+    _lastDone = '${f['done'] ?? f['label'] ?? ''}';   // أثر الحل يبقى ظاهراً فوق التالية (نقد 2026-12-11)
     _doneNow++;
     _alts = false;
     _reply.clear();
@@ -224,6 +226,7 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
           ]),
           const SizedBox(height: 6),
           ClipRRect(borderRadius: BorderRadius.circular(99), child: LinearProgressIndicator(value: total == 0 ? 0 : _doneNow / total, minHeight: 6, color: const Color(0xFF43A047), backgroundColor: const Color(0xFFE6E1CF))),
+          if ((_lastDone ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Row(key: const Key('task_last_done'), children: [const Icon(Icons.check_circle, size: 18, color: Color(0xFF43A047)), const SizedBox(width: 6), Expanded(child: Text('حُلّت السابقة: $_lastDone', style: const TextStyle(fontSize: 13.5, color: Color(0xFF2E7D32), fontWeight: FontWeight.w700)))])),
           const SizedBox(height: 14),
           Text('${t['what']}', key: const Key('task_what'), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, height: 1.3)),
           if ('${t['why'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${t['why']}', style: const TextStyle(fontSize: 15, color: Color(0xFF555E75)))),

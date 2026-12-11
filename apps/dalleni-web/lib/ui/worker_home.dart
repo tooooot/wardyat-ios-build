@@ -1155,7 +1155,7 @@ class _DashboardState extends State<_Dashboard> {
           ),
               // «السكرتير» للفني: سطر واحد بأهم خطوة (طلب جارٍ، قبول المحل، الاستقبال، الهوية، العمولة) وزر حلّها
               Padding(padding: const EdgeInsets.only(top: 8), child: TaskFlow(key: const Key('worker_secretary'), compact: true, hide: const ['wr:'], path: '/api/worker/tasks', onGo: (go) {
-                if (go == 'online') { _toggle(true); } else if (go == 'identity') { workerTab.value = 3; } else if (go == 'collect') { Navigator.of(context).push(workerEarningsRoute()); }
+                if (go == 'online') { _toggle(true); } else if (go == 'identity') { pickAndUpload(context, '/api/worker/identity', width: 1400, after: session.refresh); } else if (go == 'collect') { Navigator.of(context).push(workerEarningsRoute()); }
               })),
             ]),
           ),

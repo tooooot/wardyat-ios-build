@@ -18,9 +18,13 @@ test('العميل المنتظر: بلا محل عنده فني يكون الف
   const a = it.find((x) => x.id === 'req:q1'); const b = it.find((x) => x.id === 'req:q2');
   assert.ok(a && b);
   assert.match(a.what, /أم سارة ينتظر سباكة/); assert.match(a.why, /منذ 3 أيام/);
-  assert.equal(a.fix.op, 'open'); assert.equal(a.fix.go, 'addshop', 'الفعل قبل الإغلاق: جنّد محلاً');
+  assert.equal(a.fix.op, 'post'); assert.match(a.fix.path, /q1\/expand$/, 'ما يحل مشكلة العميل الآن أولاً: وسّع البحث (2026-12-11)');
+  assert.ok(a.alts.some((x) => x.go === 'addshop'), 'التجنيد بديل');
   assert.ok(a.alts.some((x) => /q1\/close$/.test(x.path || '') && x.confirm), 'الإغلاق بديل للقديم');
-  assert.ok(b.alts.some((x) => /q2\/expand$/.test(x.path || '')));
+  assert.ok(/q2\/expand$/.test(b.fix.path || ''));
+  d.requests.q1.expandedAt = Date.now();
+  assert.match(list().find((x) => x.id === 'req:q1').fix.path || '', /q1\/close$/, 'وُسّع حديثاً والقديم: أغلقه باعتذار');
+  delete d.requests.q1.expandedAt;
   assert.ok(b.alts.some((x) => x.op === 'call' && x.phone === '966555000002'));
   assert.ok(it.indexOf(a) < 2 && it.indexOf(b) < 2, 'المنتظرون أولاً');
   assert.ok(!it.some((x) => x.id.startsWith('al:') && /q1|q2/.test(JSON.stringify(x.fix))), 'لا يتكرر الطلب نفسه كتنبيه');
