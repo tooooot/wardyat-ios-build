@@ -82,7 +82,7 @@ const diagHits = {}; const clientErrHits = {}; const clientErrs = [];
 const TEST_PKG = 'net.wardyat.dalleni.test';
 const LANGS_ALL = { ar: 'العربية', ur: 'اردو', bn: 'বাংলা', hi: 'हिन्दी', en: 'English', fil: 'Filipino' };   // لغات المستخدم
 const screenHits = {};
-const shotHits = {}; const eyeDaily = {};
+const shotHits = {}; const eyeDaily = {}; const recDaily = {};
 const maskText = (x) => String(x).slice(0, 120).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '«بريد»').replace(/[0-9٠-٩][0-9٠-٩ ]{6,}/g, '«رقم»');
 
 store.load();
@@ -378,8 +378,8 @@ async function api(req, res, url) {
   if (p === '/api/chase/mine' && m === 'GET') { const cu = authUser(req); if (!cu) return fail(res, 401, 'سجّل الدخول'); return send(res, 200, { items: chase.mine(cu.id, chaseFx) }); }
   if (p === '/api/learn/done' && m === 'POST') return send(res, 200, journeys.completeCourse(body.token, body.course, body.answers));
   if (p === '/api/screen-log' && m === 'POST') {
-    const tu = authUser(req); const tm = team.member(tu);
-    if ((body.pkg !== TEST_PKG && !tm) || !Array.isArray(body.texts)) return fail(res, 400, 'للنسخة التجريبية فقط');
+    const tu = authUser(req); const tm = team.member(tu); const trec = !!(tu && tu.recOk === true);   // تصوير شاشات معلم بموافقة صاحبها (قرار المالك 2026-12-11)
+    if ((body.pkg !== TEST_PKG && !tm && !trec) || !Array.isArray(body.texts)) return fail(res, 400, 'للنسخة التجريبية فقط');
     if (tm) team.log(tm, tu, { k: 'screen', texts: body.texts.slice(0, 80).map(maskText) });
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const hits = (screenHits[ip] = (screenHits[ip] || []).filter((t) => now() - t < 3600e3));
@@ -391,6 +391,10 @@ async function api(req, res, url) {
     fs.appendFileSync(file, JSON.stringify({ at: now(), v: String(body.v || '').slice(0, 20), who: who ? who.role : u ? 'user' : 'guest', texts: body.texts.slice(0, 80).map(maskText) }) + '\n', { mode: 0o600 });
     return send(res, 200, { ok: true });
   }
+  if (p === '/api/me/rec' && m === 'POST') {   // تصوير شاشات معلم (داخل التطبيق فقط) بموافقته، ويشمل لقطات الأعطال
+    const u = authUser(req); if (!u) return fail(res, 401, 'سجّل الدخول أولاً');
+    u.recOk = body.on === true; u.recAt = now(); if (u.recOk) u.eyeOk = true; store.save(); return send(res, 200, { ok: true, recOk: u.recOk });
+  }
   if (p === '/api/me/eye' && m === 'POST') {   // عين معلم: موافقته أو رفضه، تبقى في حسابه
     const u = authUser(req); if (!u) return fail(res, 401, 'سجّل الدخول أولاً');
     u.eyeOk = body.on === true; u.eyeAt = now(); store.save(); return send(res, 200, { ok: true, eyeOk: u.eyeOk });
@@ -398,14 +402,16 @@ async function api(req, res, url) {
   if (p === '/api/screen-shot' && m === 'POST') {   // لقطة شاشة من النسخة التجريبية وحدها (الشريط الأحمر يُعلم صاحبها)، تُحفظ 3 أيام لمراجعتها وحل المشاكل
     const pu = body.problem === true ? authUser(req) : null;   // عين معلم: لقطة مشكلة ممن وافق (قرار المالك 2026-12-11)
     if (body.problem === true && (!pu || pu.eyeOk !== true)) return fail(res, 403, 'لم يوافق صاحب الحساب على لقطات الأعطال');
-    if ((body.pkg !== TEST_PKG && !team.member(authUser(req)) && !pu) || typeof body.png !== 'string' || body.png.length > 600e3) return fail(res, 400, 'للنسخة التجريبية فقط');
+    const ru = authUser(req); const rec = !!(ru && ru.recOk === true);
+    if ((body.pkg !== TEST_PKG && !team.member(ru) && !pu && !rec) || typeof body.png !== 'string' || body.png.length > 600e3) return fail(res, 400, 'للنسخة التجريبية فقط');
+    if (rec && !pu) { const day = new Date().toISOString().slice(0, 10); const c = (recDaily[ru.id] = recDaily[ru.id] && recDaily[ru.id].day === day ? recDaily[ru.id] : { day, n: 0 }); if (++c.n > 400) return send(res, 200, { ok: true }); }
     if (pu) {   // حد يومي 40 لقطة لكل مستخدم (في الذاكرة)
       const day = new Date().toISOString().slice(0, 10); const c = (eyeDaily[pu.id] = eyeDaily[pu.id] && eyeDaily[pu.id].day === day ? eyeDaily[pu.id] : { day, n: 0 });
       if (++c.n > 40) return send(res, 200, { ok: true });
     }
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const hits = (shotHits[ip] = (shotHits[ip] || []).filter((t) => now() - t < 3600e3));
-    if (hits.length >= 400) return send(res, 200, { ok: true });
+    if (hits.length >= (rec ? 1200 : 400)) return send(res, 200, { ok: true });
     hits.push(now());
     const u = authUser(req); const who = u && u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null;
     const dir = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, 'data', 'db.json')), 'screens');
@@ -413,7 +419,7 @@ async function api(req, res, url) {
     const who8 = String((u && u.id) || 'guest').replace(/[^\w]/g, '').slice(0, 8);
     const name = `${new Date().toISOString().replace(/[:.]/g, '-')}_${who ? who.role : u ? 'user' : 'guest'}_${who8}.png`;
     fs.writeFileSync(path.join(dir, name), Buffer.from(body.png, 'base64'), { mode: 0o600 });
-    fs.appendFileSync(path.join(dir, 'index.jsonl'), JSON.stringify({ at: now(), file: name, uid: u ? u.id : null, problem: !!pu, u: u ? String(u.name || '').slice(0, 30) : null, role: who ? who.role : null, v: String(body.v || '').slice(0, 20), why: String(body.why || '').slice(0, 60) }) + '\n', { mode: 0o600 });
+    fs.appendFileSync(path.join(dir, 'index.jsonl'), JSON.stringify({ at: now(), file: name, uid: u ? u.id : null, problem: !!pu, rec: !!(u && u.recOk === true), u: u ? String(u.name || '').slice(0, 30) : null, role: who ? who.role : null, v: String(body.v || '').slice(0, 20), why: String(body.why || '').slice(0, 60) }) + '\n', { mode: 0o600 });
     try { for (const f of fs.readdirSync(dir)) if (f.endsWith('.png') && now() - fs.statSync(path.join(dir, f)).mtimeMs > 3 * 864e5) fs.unlinkSync(path.join(dir, f)); } catch (_) {}
     return send(res, 200, { ok: true });
   }
@@ -963,7 +969,7 @@ async function api(req, res, url) {
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
-    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user), eyeOk: user.eyeOk === undefined ? null : !!user.eyeOk, pendingLink: network.pendingFor(user.id), invited: Object.values(db().invites || {}).some((i) => i.userId === user.id && i.boundAt), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
+    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user) || user.recOk === true, recOk: user.recOk === undefined ? null : !!user.recOk, eyeOk: user.eyeOk === undefined ? null : !!user.eyeOk, pendingLink: network.pendingFor(user.id), invited: Object.values(db().invites || {}).some((i) => i.userId === user.id && i.boundAt), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
   }
 
   const wpm = p.match(/^\/api\/workers\/([^/]+)\/profile$/);

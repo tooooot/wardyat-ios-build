@@ -59,9 +59,11 @@ void main() {
 
   testWidgets('عين معلم: تُسأل الموافقة مرة على الرئيسية وتُحفظ في حسابه', (t) async {
     await setupApp(t, user: me());
-    server.json('POST', '/api/me/eye', {'ok': true, 'eyeOk': true});
+    server.json('POST', '/api/me/rec', {'ok': true, 'recOk': true});
+    server.json('POST', '/api/screen-log', {'ok': true});
+    server.json('POST', '/api/screen-shot', {'ok': true});
     final nav = GlobalKey<NavigatorState>();
-    final u = <String, dynamic>{'id': 'u1', 'eyeOk': null};
+    final u = <String, dynamic>{'id': 'u1', 'recOk': null};
     ScreenLog.session0 = () => u;
     await t.pumpWidget(MaterialApp(navigatorKey: nav, home: const Scaffold(body: Text('الرئيسية'))));
     ScreenLog.syncConsent(nav);
@@ -70,13 +72,15 @@ void main() {
     expect(find.byKey(const Key('eye_consent')), findsOneWidget);
     await t.tap(find.byKey(const Key('eye_yes')));
     await t.pumpAndSettle();
-    expect(server.where('POST', '/api/me/eye').single.$3['on'], true);
+    expect(server.where('POST', '/api/me/rec').single.$3['on'], true);
     expect(ScreenLog.consent.value, true);
-    expect(u['eyeOk'], true);
+    expect(u['recOk'], true);
+    expect(ScreenLog.version.value, '', reason: 'بدأ التصوير');
     ScreenLog.syncConsent(nav);
     await t.pump(const Duration(seconds: 26));
     expect(find.byKey(const Key('eye_consent')), findsNothing, reason: 'لا يُسأل ثانية');
     ScreenLog.consent.value = false;
+    ScreenLog.stop();
     ScreenLog.session0 = null;
     await closeApp(t);
   });

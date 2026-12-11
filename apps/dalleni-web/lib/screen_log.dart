@@ -52,8 +52,8 @@ class ScreenLog {
   static void syncConsent(GlobalKey<NavigatorState> nav) {
     final u = session0?.call();
     if (u == null) { consent.value = false; return; }
-    consent.value = u['eyeOk'] == true;
-    if (u['eyeOk'] != null || _asking) return;
+    consent.value = u['eyeOk'] == true || u['recOk'] == true;
+    if (u['recOk'] != null || _asking) return;   // تصوير شاشات معلم لكل المستخدمين بموافقتهم (قرار المالك 2026-12-11)
     _asking = true;
     Timer(const Duration(seconds: 25), () async {
       final n = nav.currentState;
@@ -63,20 +63,27 @@ class ScreenLog {
         barrierDismissible: false,
         builder: (c) => AlertDialog(
           key: const Key('eye_consent'),
-          title: const Text('ساعدنا نصلح الأعطال'),
-          content: const Text('إذا ظهرت لك مشكلة (شاشة فارغة أو عطل)، يلتقط معلم صورة لتلك الشاشة فقط ليراها فريق الدعم ويصلحها.\n\nلا تسجيل لما تفعله، والصورة تُحذف بعد 3 أيام. تغيّر رأيك متى شئت من القائمة ⋮ ← «لقطات الأعطال».'),
+          title: const Text('ساعدنا نحسّن معلم'),
+          content: const Text('نصوّر شاشات تطبيق معلم وضغطاتك داخله فقط (لا شيء من جوالك أو برامجه الأخرى) ليراها فريق الدعم ويصلح ما يواجهك.\n\nتظهر نقطة حمراء صغيرة أثناء التصوير، ويتوقف عند الخروج من التطبيق، وتُحذف الصور بعد 3 أيام. توقفه متى شئت من القائمة ⋮ ← «تصوير الشاشات».'),
           actions: [
             TextButton(key: const Key('eye_no'), onPressed: () => Navigator.pop(c, false), child: const Text('لا، شكراً')),
             FilledButton(key: const Key('eye_yes'), onPressed: () => Navigator.pop(c, true), child: const Text('موافق')),
           ],
         ),
       );
-      try { await Api.post('/api/me/eye', {'on': ok == true}); } catch (_) {}
-      consent.value = ok == true;
-      final cur = session0?.call(); if (cur != null) cur['eyeOk'] = ok == true;
+      await setRec(ok == true);
       _asking = false;
     });
   }
+  /// تشغيل/إيقاف تصوير الشاشات بموافقته: يحفظ في حسابه ويبدأ فوراً
+  static Future<void> setRec(bool on) async {
+    try { await Api.post('/api/me/rec', {'on': on}); } catch (_) { return; }
+    final cur = session0?.call();
+    if (cur != null) { cur['recOk'] = on; cur['record'] = on; if (on) cur['eyeOk'] = true; }
+    consent.value = on || (cur?['eyeOk'] == true);
+    team(on);
+  }
+
   /// يُضبط من main: المستخدم الحالي (تفادياً لاستيراد دائري)
   static Map<String, dynamic>? Function()? session0;
 
@@ -180,7 +187,7 @@ class ScreenLog {
     _shooting = true;
     _lastShot = now;
     try {
-      final img = await b.toImage(pixelRatio: 0.9);
+      final img = await b.toImage(pixelRatio: version.value == '' ? 0.6 : 0.9);
       final data = await img.toByteData(format: ui.ImageByteFormat.png);
       if (data != null) await Api.post('/api/screen-shot', {'pkg': testPackage, 'v': version.value, 'why': why, 'png': base64Encode(data.buffer.asUint8List())});
     } catch (_) {

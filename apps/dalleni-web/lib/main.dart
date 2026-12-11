@@ -68,10 +68,12 @@ class _TestStrip extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<String?>(
         valueListenable: ScreenLog.version,
         // تجربة الفريق (v فارغ): وافقوا في صفحتهم فلا شريط، ويبقى حدّ اللقطة
-        builder: (c, v, _) => v == null
-            ? RepaintBoundary(key: ScreenLog.boundary, child: child)   // حدّ لقطة المشكلة (عين معلم) دائماً، فلا يُعاد بناء التطبيق عند الموافقة
-            : v.isEmpty
-            ? RepaintBoundary(key: ScreenLog.boundary, child: child)
+        builder: (c, v, _) => v == null || v.isEmpty
+            // تصوير بموافقته (الفريق أو كل مستخدم وافق): نقطة حمراء صغيرة ظاهرة أثناء التصوير (شرط Apple 2.5.14)
+            ? RepaintBoundary(key: ScreenLog.boundary, child: Stack(textDirection: TextDirection.ltr, fit: StackFit.expand, children: [
+                child,   // البنية نفسها بلا تصوير ومعه، فلا يُعاد بناء التطبيق عند الموافقة
+                if (v != null) Positioned(top: 0, left: 0, child: IgnorePointer(child: SafeArea(child: Container(key: const Key('rec_dot'), margin: const EdgeInsets.all(4), width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFFE53935), shape: BoxShape.circle))))),
+              ]))
             : RepaintBoundary(key: ScreenLog.boundary, child: Column(children: [
                 Material(color: const Color(0xFFB3261E), child: SafeArea(bottom: false, child: SizedBox(width: double.infinity, child: Text('تجريبية $v · تُسجَّل الشاشات والضغطات ولقطاتها', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800))))),
                 Expanded(child: MediaQuery.removePadding(context: c, removeTop: true, child: child)),

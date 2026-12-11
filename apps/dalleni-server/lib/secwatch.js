@@ -12,23 +12,23 @@ function list(fx) {
     const fs = require('fs'); const path = require('path');
     for (const l of fs.readFileSync(path.join(fx.dir, 'screens', 'index.jsonl'), 'utf8').split('\n')) {
       if (!l) continue; let j; try { j = JSON.parse(l); } catch (e) { continue; }
-      if (!j.problem || !j.uid || now - j.at > 3 * 864e5 || !fs.existsSync(path.join(fx.dir, 'screens', j.file))) continue;
-      (shots[j.uid] = shots[j.uid] || []).unshift({ at: j.at, why: j.why || '', file: j.file });
+      if (!j.uid || now - j.at > 3 * 864e5 || !fs.existsSync(path.join(fx.dir, 'screens', j.file))) continue;
+      (shots[j.uid] = shots[j.uid] || []).unshift({ at: j.at, why: j.why || '', file: j.file, problem: !!j.problem });
     }
   } catch (e) { /* لا لقطات بعد */ }
-  const sh = (uid) => (shots[uid] || []).slice(0, 12);
+  const sh = (uid) => (shots[uid] || []).slice(0, 40);
   for (const u of fx.staff()) {
     const who = fx.identity(u); if (!who || !['owner', 'area'].includes(who.role)) continue;
     let items = []; try { items = T.list({ ...who, cap: 2 }, fx.scope, fx.ctx(who)).items; } catch (e) { items = [{ sev: 'critical', what: 'تعذّر حساب مهامه: ' + e.message }]; }
-    out.push({ kind: who.role === 'owner' ? 'المالك' : 'مشرف', name: u.name || who.name || String(u.email || '').replace(/^(.).*@/, '$1***@'), seen: seen(u.id), shots: sh(u.id), eye: d().users[u.id] ? d().users[u.id].eyeOk : null, items: slim(items) });
+    out.push({ kind: who.role === 'owner' ? 'المالك' : 'مشرف', name: u.name || who.name || String(u.email || '').replace(/^(.).*@/, '$1***@'), seen: seen(u.id), shots: sh(u.id), eye: d().users[u.id] ? d().users[u.id].eyeOk : null, rec: d().users[u.id] ? d().users[u.id].recOk : null, items: slim(items) });
   }
   for (const pt of Object.values(d().partners || {}).filter((p) => p.userId && !p.test && !p.removedAt)) {
     let items = []; try { items = T.forShop(pt); } catch (e) { items = [{ sev: 'critical', what: 'تعذّر حساب مهامه: ' + e.message }]; }
-    out.push({ kind: 'محل', name: pt.name || '', seen: seen(pt.userId), shots: sh(pt.userId), eye: d().users[pt.userId] ? d().users[pt.userId].eyeOk : null, items: slim(items) });
+    out.push({ kind: 'محل', name: pt.name || '', seen: seen(pt.userId), shots: sh(pt.userId), eye: d().users[pt.userId] ? d().users[pt.userId].eyeOk : null, rec: d().users[pt.userId] ? d().users[pt.userId].recOk : null, items: slim(items) });
   }
   for (const w of Object.values(d().workers).filter((w) => w.userId && !w.test && !w.removedAt)) {
     let items = []; try { items = T.forWorker(w); } catch (e) { items = [{ sev: 'critical', what: 'تعذّر حساب مهامه: ' + e.message }]; }
-    out.push({ kind: 'فني', name: w.name || '', seen: seen(w.userId), online: !!w.online, frozen: !!w.hold, shots: sh(w.userId), eye: d().users[w.userId] ? d().users[w.userId].eyeOk : null, items: slim(items) });
+    out.push({ kind: 'فني', name: w.name || '', seen: seen(w.userId), online: !!w.online, frozen: !!w.hold, shots: sh(w.userId), eye: d().users[w.userId] ? d().users[w.userId].eyeOk : null, rec: d().users[w.userId] ? d().users[w.userId].recOk : null, items: slim(items) });
   }
   const order = { 'المالك': 0, 'مشرف': 1, 'محل': 2, 'فني': 3 };
   out.sort((a, b) => order[a.kind] - order[b.kind] || b.items.length - a.items.length || (b.shots.length - a.shots.length) || a.name.localeCompare(b.name, 'ar'));
@@ -73,9 +73,9 @@ function ago(t){if(!t)return'لم يدخل بعد';var m=Math.round((Date.now()-
 function e(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function key(p){return p.kind+'|'+p.name}
 function go(k,d){var p=D.people.find(function(x){return key(x)==k});var n=p.items.length;P[k]=((P[k]||0)+d+n)%n;A[k]=0;draw()}
-function shotsH(p){var eye=p.eye===true?'لقطات الأعطال: وافق':p.eye===false?'لقطات الأعطال: رفض':'لقطات الأعطال: لم يُسأل بعد';
- if(!p.shots||!p.shots.length)return'<div class="mt" style="margin:6px 2px">'+eye+' · لا لقطة مشكلة</div>';
- return'<div class="mt" style="margin:6px 2px">'+eye+' · '+p.shots.length+' لقطة مشكلة (تُحذف بعد 3 أيام)</div><div style="display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px">'+p.shots.map(function(x){return'<a href="'+B+'/shot/'+e(x.file)+'" target="_blank" style="flex:0 0 auto;width:120px;text-decoration:none;color:inherit"><img loading="lazy" src="'+B+'/shot/'+e(x.file)+'" style="width:120px;border-radius:10px;border:1px solid #dde3f0;display:block"><div style="font-size:11px;margin-top:3px;color:#c62828">'+e(x.why)+'</div><div style="font-size:10.5px;color:#8a90a2">'+new Date(x.at).toLocaleString('ar-SA',{weekday:'short',hour:'numeric',minute:'2-digit'})+'</div></a>'}).join('')+'</div>'}
+function shotsH(p){var eye=p.rec===true?'تصوير الشاشات: وافق':p.rec===false?'تصوير الشاشات: رفض'+(p.eye===true?' (لقطات الأعطال فقط)':''):'تصوير الشاشات: لم يُسأل بعد'+(p.eye===true?' (لقطات الأعطال فقط)':'');
+ if(!p.shots||!p.shots.length)return'<div class="mt" style="margin:6px 2px">'+eye+' · لا لقطات</div>';
+ return'<div class="mt" style="margin:6px 2px">'+eye+' · '+p.shots.length+' لقطة (الأحدث أولاً، تُحذف بعد 3 أيام)</div><div style="display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px">'+p.shots.map(function(x){return'<a href="'+B+'/shot/'+e(x.file)+'" target="_blank" style="flex:0 0 auto;width:120px;text-decoration:none;color:inherit"><img loading="lazy" src="'+B+'/shot/'+e(x.file)+'" style="width:120px;border-radius:10px;border:1px solid #dde3f0;display:block"><div style="font-size:11px;margin-top:3px;color:'+(x.problem?'#c62828':'#555e75')+'">'+e(x.why)+'</div><div style="font-size:10.5px;color:#8a90a2">'+new Date(x.at).toLocaleString('ar-SA',{weekday:'short',hour:'numeric',minute:'2-digit'})+'</div></a>'}).join('')+'</div>'}
 function card(p){var k=key(p),n=p.items.length;
  var head='<div class="who"><div class="av" style="color:'+KC[p.kind]+'">'+e((p.name||'؟').trim().charAt(0))+'</div><div><div class="nm">'+e(p.name||'بلا اسم')+'<span class="chip" style="color:'+KC[p.kind]+'">'+p.kind+'</span></div><div class="mt">'+ago(p.seen)+(p.kind=='فني'?'<span class="dot" style="background:'+(p.online?'#43a047':'#b0b6c3')+'"></span> '+(p.online?'متصل':'غير متصل')+(p.frozen?' · <b style="color:#c5392b">مجمّد</b>':''):'')+'</div></div></div>';
  head+=shotsH(p);if(!n)return'<section>'+head+'<div class="empty"><span class="ms">check_circle</span>لا مهمة تنتظره الآن</div></section>';
@@ -93,7 +93,7 @@ function draw(){if(!D)return;var kinds=['بمهام','بلقطات','الكل','
  [].forEach.call(f.querySelectorAll('button'),function(b){b.className=b.dataset.k==K?'on':''});
  var ps=D.people.filter(function(p){return(K=='الكل'||(K=='بمهام'?p.items.length:K=='بلقطات'?p.shots.length:p.kind==K))&&(!Q||p.name.indexOf(Q)>-1)});
  document.getElementById('m').innerHTML=ps.length?ps.map(card).join(''):'<div class="empty"><span class="ms">check_circle</span>لا أحد هنا</div>'}
-function load(){fetch(B+'/list',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){D=j;var w=j.people.filter(function(p){return p.items.length}).length;document.getElementById('st').textContent=j.people.length+' عضواً · '+w+' عندهم مهام · '+j.total+' مهمة · '+(j.shotsN||0)+' لقطة مشكلة · تحدّث '+new Date(j.at).toLocaleTimeString('ar-SA',{hour:'numeric',minute:'2-digit'});draw()}).catch(function(){document.getElementById('st').textContent='تعذّر التحديث، نعيد المحاولة'})}
+function load(){fetch(B+'/list',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){D=j;var w=j.people.filter(function(p){return p.items.length}).length;document.getElementById('st').textContent=j.people.length+' عضواً · '+w+' عندهم مهام · '+j.total+' مهمة · '+(j.shotsN||0)+' لقطة · تحدّث '+new Date(j.at).toLocaleTimeString('ar-SA',{hour:'numeric',minute:'2-digit'});draw()}).catch(function(){document.getElementById('st').textContent='تعذّر التحديث، نعيد المحاولة'})}
 load();setInterval(load,15000);
 </script></body></html>`;
 

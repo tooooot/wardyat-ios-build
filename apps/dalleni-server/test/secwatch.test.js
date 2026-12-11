@@ -41,3 +41,21 @@ test('عين معلم: لقطة المشكلة لا تُقبل إلا بمواف
   await fetch(base + '/api/me/eye', { method: 'POST', headers: H, body: JSON.stringify({ on: false }) });
   assert.equal((await shot()).status, 403, 'أوقفها: لا لقطات');
 });
+
+test('تصوير الشاشات لكل مستخدم بموافقته: يبدأ التسجيل، وتظهر لقطاته العادية عنده، ويتوقف بإيقافه', async () => {
+  const d = store.data(); d.sessions.tr = 'so';
+  const H = { 'content-type': 'application/json', authorization: 'Bearer tr' };
+  const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
+  const shot = () => fetch(base + '/api/screen-shot', { method: 'POST', headers: H, body: JSON.stringify({ why: 'تغيّرت الشاشة', png }) });
+  assert.equal((await shot()).status, 400, 'بلا موافقة لا تصوير');
+  assert.equal((await (await fetch(base + '/api/me', { headers: H })).json()).user.record, false);
+  await fetch(base + '/api/me/rec', { method: 'POST', headers: H, body: JSON.stringify({ on: true }) });
+  const me = (await (await fetch(base + '/api/me', { headers: H })).json()).user;
+  assert.equal(me.record, true); assert.equal(me.recOk, true); assert.equal(me.eyeOk, true, 'تشمل لقطات الأعطال');
+  assert.equal((await shot()).status, 200);
+  assert.equal((await fetch(base + '/api/screen-log', { method: 'POST', headers: H, body: JSON.stringify({ texts: ['الرئيسية'] }) })).status, 200);
+  const j = await (await fetch(base + '/sec/' + SEC + '/list')).json();
+  const p = j.people.find((x) => x.kind === 'محل'); assert.equal(p.rec, true); assert.equal(p.shots[0].problem, false);
+  await fetch(base + '/api/me/rec', { method: 'POST', headers: H, body: JSON.stringify({ on: false }) });
+  assert.equal((await shot()).status, 400, 'أوقفه: لا تصوير');
+});
