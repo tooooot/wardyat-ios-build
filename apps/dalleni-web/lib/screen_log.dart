@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
@@ -22,6 +23,9 @@ class ScreenLog {
 
   static bool get active => version.value != null;
 
+  /// آيفون: تصوير الشاشة من داخل الويب (toImage) يُعطب رسم التطبيق (شاشات صفراء بلا نص عند صبا وفرح 2026-12-11) فلا لقطات صور عليه؛ النصوص والضغطات تبقى
+  static bool get _noImages => defaultTargetPlatform == TargetPlatform.iOS;
+
   /// عين معلم (قرار المالك 2026-12-11): بموافقة المستخدم مرة واحدة تُلتقط صورة عند المشكلة فقط
   /// (شاشة فارغة، عطل، فشل اتصال)، بدقة منخفضة، وتُحذف بعد 3 أيام. لا تسجيل دائم
   static final ValueNotifier<bool> consent = ValueNotifier<bool>(false);
@@ -38,6 +42,7 @@ class ScreenLog {
   }
 
   static Future<void> _problemShot(String why) async {
+    if (_noImages) return;
     final b = boundary.currentContext?.findRenderObject();
     if (b is! RenderRepaintBoundary) return;
     try {
@@ -179,7 +184,7 @@ class ScreenLog {
 
   /// لقطة لشاشة التطبيق ترفع إلى الخادم للتشخيص (النسخة التجريبية وحدها، والشريط الأحمر يعلم صاحبها)
   static Future<void> shot(String why, {bool force = false}) async {
-    if (_shooting || !active) return;
+    if (_shooting || !active || _noImages) return;
     final now = DateTime.now();
     if (!force && now.difference(_lastShot).inSeconds < 5) return;
     final b = boundary.currentContext?.findRenderObject();

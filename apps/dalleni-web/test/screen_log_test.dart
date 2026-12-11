@@ -1,5 +1,6 @@
 // مراقبة النسخة التجريبية: كل ضغطة تُسجَّل بنص ما لُمس، ولقطة الشاشة تُرفع للخادم (للتشخيص عن بُعد)
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +83,21 @@ void main() {
     ScreenLog.consent.value = false;
     ScreenLog.stop();
     ScreenLog.session0 = null;
+    await closeApp(t);
+  });
+
+  testWidgets('آيفون: لا لقطات صور إطلاقاً (كانت تُعطب الرسم: شاشات صفراء)', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await setupApp(t, user: me());
+    server.json('POST', '/api/screen-shot', {'ok': true});
+    await t.pumpWidget(MaterialApp(home: RepaintBoundary(key: ScreenLog.boundary, child: const Scaffold(body: Text('س')))));
+    ScreenLog.version.value = '';
+    ScreenLog.consent.value = true;
+    await t.runAsync(() async { await ScreenLog.shot('x', force: true); ScreenLog.problem('شاشة فارغة: ج'); await Future<void>.delayed(const Duration(seconds: 2)); });
+    expect(server.where('POST', '/api/screen-shot'), isEmpty);
+    ScreenLog.version.value = null;
+    ScreenLog.consent.value = false;
+    debugDefaultTargetPlatformOverride = null;
     await closeApp(t);
   });
 }
