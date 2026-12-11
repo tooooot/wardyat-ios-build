@@ -1,0 +1,58 @@
+name: معلم → مختبر الأجهزة (آيفون حقيقي)
+
+# يفتح معلم الحي على محاكي آيفون من Apple (محرك الآيفون نفسه) بحسابي المراجعة، ويصوّر كل تبويب،
+# ويرفض إن وجد شاشة بلون واحد (صفراء أو فارغة). اللقطات تُطبع مصغّرة في السجل. السر في LAB_SECRET.
+on:
+  workflow_dispatch:
+    inputs:
+      roles: { description: 'الأدوار', required: false, default: 'worker customer' }
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Boot iPhone
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          devs=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'] in ('iPhone 16','iPhone 16 Pro','iPhone 15')]
+          print(devs[-1]['udid'])")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices | grep Booted
+      - name: Shoot every tab
+        env: { LAB: '${{ secrets.LAB_SECRET }}' }
+        run: |
+          mkdir -p shots
+          for role in ${{ inputs.roles }}; do
+            for tab in 0 1 2 3 4; do
+              xcrun simctl openurl "$UDID" "https://moallem.wardyat.net/lab/$LAB/$role?tab=$tab"
+              sleep 28
+              xcrun simctl io "$UDID" screenshot "shots/${role}_$tab.png"
+            done
+          done
+          ls -la shots
+      - name: Judge and print
+        run: |
+          pip3 install --quiet --break-system-packages pillow || pip3 install --quiet pillow
+          python3 - <<'PY'
+          import glob, base64, io, sys
+          from PIL import Image
+          bad = []
+          for f in sorted(glob.glob('shots/*.png')):
+              im = Image.open(f).convert('RGB'); w, h = im.size
+              body = im.crop((0, int(h * .12), w, int(h * .80))).resize((80, 120))   # بلا شريط سفاري العلوي والسفلي والشريط السفلي للتطبيق
+              px = list(body.getdata()); q = {}
+              for r, g, b in px: k = (r // 24, g // 24, b // 24); q[k] = q.get(k, 0) + 1
+              (top, n), = sorted(q.items(), key=lambda x: -x[1])[:1]
+              share = n / len(px); col = '#%02X%02X%02X' % tuple(c * 24 + 12 for c in top)
+              flag = share > .88
+              print(f"JUDGE {f} لون_غالب={col} نسبته={share:.0%} {'❌ شاشة بلون واحد' if flag else '✓'}")
+              if flag: bad.append(f)
+              t = im.copy(); t.thumbnail((360, 780)); b = io.BytesIO(); t.save(b, 'JPEG', quality=55)
+              print(f"SHOT_{f.split('/')[-1][:-4]}=" + base64.b64encode(b.getvalue()).decode())
+          print('LAB_BAD', len(bad), ' '.join(bad))
+          sys.exit(1 if bad else 0)
+          PY
