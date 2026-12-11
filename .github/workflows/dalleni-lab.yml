@@ -10,8 +10,16 @@ on:
 jobs:
   ios:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: Build the real app for the simulator
+        run: |
+          xcodebuild -project apps/dalleni/ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath DD \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { tail -60 build.log; exit 1; }
       - name: Boot iPhone
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "
@@ -22,17 +30,25 @@ jobs:
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl list devices | grep Booted
-      - name: Shoot every tab
-        env: { LAB: '${{ secrets.LAB_SECRET }}' }
+      - name: Shoot every tab inside the app
         shell: bash {0}
+        env: { LAB: '${{ secrets.LAB_SECRET }}' }
         run: |
+          APP=DD/Build/Products/Debug-iphonesimulator/App.app
+          BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          xcrun simctl install "$UDID" "$APP"
+          C=$(xcrun simctl get_app_container "$UDID" "$BID" app)
           mkdir -p shots
-          xcrun simctl launch "$UDID" com.apple.mobilesafari || true; sleep 25
-          op() { for k in 1 2 3; do xcrun simctl openurl "$UDID" "$1" && return 0; sleep 15; done; echo "تعذّر فتح $1"; }
           for role in ${{ inputs.roles }}; do
             for tab in 0 1 2 3 4; do
-              op "https://moallem.wardyat.net/lab/$LAB/$role?tab=$tab"
-              sleep 28
+              # التطبيق نفسه (بمحرك الآيفون ووسم DalleniApp) يفتح رابط المختبر ثم التبويب
+              python3 -c "
+          import json,sys; p=sys.argv[1]; j=json.load(open(p))
+          j['server']={'url':'https://moallem.wardyat.net/lab/'+sys.argv[2]+'/'+sys.argv[3]+'?tab='+sys.argv[4],'allowNavigation':['moallem.wardyat.net']}
+          json.dump(j,open(p,'w'))" "$C/capacitor.config.json" "$LAB" "$role" "$tab"
+              xcrun simctl terminate "$UDID" "$BID" 2>/dev/null
+              xcrun simctl launch "$UDID" "$BID"
+              sleep 35
               xcrun simctl io "$UDID" screenshot "shots/${role}_$tab.png"
             done
           done
