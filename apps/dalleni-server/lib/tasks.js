@@ -33,6 +33,7 @@ function sendBtn(r, w, base, from) {
 function roleWait(t, r, st, admin, owner) {
   const quick = [t.fix, ...(t.alts || [])].filter(Boolean);
   let fix = null; let todo = null;
+  if (['transfer', 'send', 'nudge'].some((k) => String((t.fix || {}).path || '').endsWith('/' + k))) return t;   // فني متاح فعلاً: الخانة ليست فارغة، فالإرسال هو الحل
   if (owner) {
     const real = st.supId && !st.supActing;
     if (real) {
