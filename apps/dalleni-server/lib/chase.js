@@ -22,6 +22,12 @@ const tok = () => crypto.randomBytes(12).toString('hex');
 const W = (id) => d().workers[id] || {};
 const P = (id) => (id && (d().partners || {})[id]) || null;
 const shopOf = (p) => (p && p.shopId && (d().shops || {})[p.shopId]) || null;
+// عالم الجوالات الخمسة (lab5.js، أمر المالك 2026-12-11): طلب العميل التجريبي يُلاحَق عبر المحل والمشرف والمالك التجريبيين وحدهم،
+// بمهلات دقيقتين ليُرى التصعيد كاملاً، ولا يمس أي حساب حقيقي
+const LAB_MIN = 2;
+const isLab = (r) => !!((d().users[r.customerId] || {}).lab);
+const labUser = (k) => { const id = ((d().lab5 || {}).users || {})[k]; return id && d().users[id] ? id : null; };
+const minsOf = (r, lvl) => (isLab(r) ? LAB_MIN : MINS[lvl]);
 
 // لماذا نلاحق؟ (انقطع ← تأخر ← لم يتحرك)
 function reason(r, now = Date.now()) {
@@ -32,7 +38,7 @@ function reason(r, now = Date.now()) {
   const promise = r.promiseAt || since + (r.etaMin || 30) * MIN;
   if (w.lastSeen && now - w.lastSeen > LOST_MIN * MIN && now - since > LOST_MIN * MIN) return { kind: 'lost', mins: Math.round((now - w.lastSeen) / MIN) };
   if (now > promise + LATE_GRACE * MIN) return { kind: 'late', mins: Math.round((now - promise) / MIN) };
-  if (r.status === 'assigned' && now - since > IDLE_MIN * MIN) return { kind: 'idle', mins: Math.round((now - since) / MIN) };
+  if (r.status === 'assigned' && now - since > (isLab(r) ? LAB_MIN : IDLE_MIN) * MIN) return { kind: 'idle', mins: Math.round((now - since) / MIN) };
   return null;
 }
 
@@ -44,7 +50,7 @@ function team(r, c) {
 }
 // محلات أخرى نشطة لها فني موثّق في الحرفة، الأقرب للعميل أولاً
 function shops(r, c) {
-  const out = [];
+  const out = []; if (isLab(r)) return out;   // التجريبي لا يُحوَّل لمحل حقيقي
   for (const p of Object.values(d().partners || {})) {
     if (p.status !== 'active' || p.test || p.id === c.partnerId || (c.triedShops || []).includes(p.id)) continue;
     const ws = Object.values(d().workers).filter((o) => o.partnerId === p.id && o.verified && o.userId && !o.suspendedAt && !o.test && (!o.craft || o.craft === r.craft));
@@ -57,7 +63,7 @@ function shops(r, c) {
 // مشرفو المناطق الآخرون الذين لهم حساب، الأقرب لحي الطلب أولاً
 function supervisors(r, c, fx) {
   const ds = require('./districts').list(); const cur = new Set(to(r, c, 'supervisor', fx));
-  const out = [];
+  const out = []; if (isLab(r)) return out;   // ولا لمشرف حقيقي
   for (const [h, s] of Object.entries(d().staff || {})) {
     if (s.role !== 'area' || s.test || s.suspended) continue;
     const u = fx.userByEmail(s.email); if (!u || cur.has(u.id)) continue;
@@ -75,6 +81,8 @@ function to(r, c, lvl, fx) {
   if (lvl === 'open') return (c.subs || []).filter((id) => !(c.skipped || []).includes(id)).map((id) => W(id).userId).filter(Boolean);
   const p = P(c.partnerId);
   if (lvl === 'shop') return p && p.userId && p.userId !== w.userId && d().users[p.userId] ? [p.userId] : [];
+  if (isLab(r) && lvl === 'supervisor') return [labUser('area')].filter(Boolean);
+  if (isLab(r) && lvl === 'owner') return [labUser('owner')].filter(Boolean);
   if (lvl === 'supervisor') return (c.supUsers && c.supUsers.length ? c.supUsers : (p ? require('./shopnotify').supervisorsOf(p).map((u) => u.id) : [])).filter((id) => id !== w.userId);
   return fx.owners().map((u) => u.id);
 }
@@ -138,14 +146,14 @@ function send(r, c, lvl, fx) {
     const btns = buttons(r, c, lvl, fx);
     fx.send(uid, { title: '⚠️ ' + TITLE[lvl], body: why(r, c.reason, lvl), data: { type: 'chase', id: r.id, t, lvl, btns: JSON.stringify(btns.map((b) => ({ id: b.id, label: b.label, kind: b.kind, arg: b.arg || '', phone: b.phone || '', color: b.color || '' }))) }, fullScreen: true, silent: !LOUD[lvl], urgent: true, category: 'CHASE_' + lvl.toUpperCase(), timeSensitive: true, tag: 'chase-' + r.id });
   }
-  if (lvl === 'shop' && fx.shopWeb) { const p = P(c.partnerId); if (p) fx.shopWeb(p, TITLE.shop, why(r, c.reason, 'shop')); }
+  if (lvl === 'shop' && fx.shopWeb && !isLab(r)) { const p = P(c.partnerId); if (p) fx.shopWeb(p, TITLE.shop, why(r, c.reason, 'shop')); }
   return ids.length;
 }
 
 // ينقل الملاحقة لدرجة (أو أول درجة بعدها لها من يستقبل) ويبدأ مهلتها
 function goTo(r, c, lvl, fx, now, note) {
   let i = ORDER.indexOf(lvl);
-  if (lvl === 'open' && !c.subs) c.subs = fx.subs ? fx.subs(r) : [];   // أقرب الفنيين المتاحين من أي محل (بلا حد للمسافة)
+  if (lvl === 'open' && !c.subs) c.subs = isLab(r) ? [] : fx.subs ? fx.subs(r) : [];   // التجريبي: فني واحد، فتنتقل للمحل مباشرة   // أقرب الفنيين المتاحين من أي محل (بلا حد للمسافة)
   while (i < ORDER.length - 1 && !to(r, c, ORDER[i], fx).length) i++;
   const L = ORDER[i];
   // من كان في درجة أدنى من المحل/المشرف المستبدَل لم يعد مسؤولاً: تُبطل رموزه
@@ -161,7 +169,7 @@ function tick(fx, now = Date.now()) {
   if (!on()) return 0;
   let changed = 0;
   for (const r of Object.values(d().requests)) {
-    if (r.test || r.internal) continue;
+    if ((r.test || r.internal) && !isLab(r)) continue;
     let c = r.chase && !r.chase.closedAt ? r.chase : null;
     const rs = reason(r, now);
     if (c && !rs) { close(r, 'resolved', fx, now, ['assigned', 'enroute'].includes(r.status) ? 'تحرّك الفني' : 'تقدّم الطلب'); changed++; continue; }
@@ -176,7 +184,7 @@ function tick(fx, now = Date.now()) {
     }
     c.reason = rs;
     const el = now - c.levelAt;
-    if (c.level !== 'owner' && el >= MINS[c.level] * MIN) { goTo(r, c, ORDER[ORDER.indexOf(c.level) + 1], fx, now, `لم يتصرف ${LVL_AR[c.level]} خلال ${MINS[c.level]} دقائق، فانتقلت الملاحقة`); changed++; continue; }
+    if (c.level !== 'owner' && el >= minsOf(r, c.level) * MIN) { goTo(r, c, ORDER[ORDER.indexOf(c.level) + 1], fx, now, `لم يتصرف ${LVL_AR[c.level]} خلال ${minsOf(r, c.level)} دقائق، فانتقلت الملاحقة`); changed++; continue; }
     if (EVERY[c.level] && now - c.pings.at >= EVERY[c.level] * MIN && c.pings.n < 5) { c.pings = { at: now, n: c.pings.n + 1 }; send(r, c, c.level, fx); changed++; }
   }
   if (changed) store.save();
@@ -279,7 +287,7 @@ function mine(uid, fx) {
     const mineT = Object.entries(c.tokens).filter(([, x]) => x.uid === uid && !x.dead && to(r, c, x.lvl, fx).includes(uid));
     if (!mineT.length) continue;
     const [t, x] = mineT.sort((a, b) => ORDER.indexOf(b[1].lvl) - ORDER.indexOf(a[1].lvl))[0];
-    out.push({ id: r.id, t, lvl: x.lvl, level: c.level, levelName: LVL_AR[c.level], title: TITLE[x.lvl], body: why(r, c.reason, x.lvl), loud: !!LOUD[x.lvl], since: c.startedAt, levelAt: c.levelAt, levelMins: MINS[c.level], btns: buttons(r, c, x.lvl, fx), choices: choices(r, c, x.lvl, fx) });
+    out.push({ id: r.id, t, lvl: x.lvl, level: c.level, levelName: LVL_AR[c.level], title: TITLE[x.lvl], body: why(r, c.reason, x.lvl), loud: !!LOUD[x.lvl], since: c.startedAt, levelAt: c.levelAt, levelMins: minsOf(r, c.level), btns: buttons(r, c, x.lvl, fx), choices: choices(r, c, x.lvl, fx) });
   }
   return out;
 }
@@ -287,4 +295,4 @@ function mine(uid, fx) {
 // حالة الملاحقة لبطاقة التنبيه
 const status = (r) => (r.chase && !r.chase.closedAt ? { level: r.chase.level, levelName: LVL_AR[r.chase.level], since: r.chase.startedAt } : null);
 
-module.exports = { tick, act, mine, reason, close, status, ORDER, MINS, LVL_AR };
+module.exports = { tick, act, mine, reason, close, status, ORDER, MINS, LVL_AR, isLab };
