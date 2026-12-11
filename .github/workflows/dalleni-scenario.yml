@@ -3,6 +3,8 @@ name: معلم → فيديو سيناريو الجوالات الخمسة
 # نسخة معزولة ببيانات وهمية + الواجهة المنشورة نفسها. خمسة جوالات حقيقية، ضغط وكتابة حقيقيان، ثم فيديو بالإصبع والشرح.
 on:
   workflow_dispatch:
+    inputs:
+      scenario: { description: 'السيناريو (chase | full)', required: false, default: 'chase' }
 
 permissions:
   contents: write
@@ -27,15 +29,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: السيناريو
-        run: python3 apps/dalleni-scenario/scenario.py apps/dalleni-server /tmp/scn/out
+        run: python3 apps/dalleni-scenario/scenario.py apps/dalleni-server /tmp/scn/out ${{ inputs.scenario }}
       - name: الفيديو
-        run: python3 apps/dalleni-scenario/render.py /tmp/scn/out /tmp/fonts /tmp/scn/scenario.mp4
+        run: python3 apps/dalleni-scenario/render.py /tmp/scn/out /tmp/fonts /tmp/scn/scenario-${{ inputs.scenario }}.mp4
       - name: تسليم النتائج
         if: always()
         run: |
-          tar czf /tmp/scn-debug.tgz -C /tmp/scn/out . || true
+          tar czf /tmp/scn-debug-${{ inputs.scenario }}.tgz -C /tmp/scn/out . || true
           gh release view dalleni-scenario >/dev/null 2>&1 || gh release create dalleni-scenario --draft --title dalleni-scenario --notes "فيديو سيناريو الجوالات الخمسة"
-          gh release upload dalleni-scenario /tmp/scn-debug.tgz --clobber || true
-          [ -f /tmp/scn/scenario.mp4 ] && gh release upload dalleni-scenario /tmp/scn/scenario.mp4 --clobber || true
+          gh release upload dalleni-scenario /tmp/scn-debug-${{ inputs.scenario }}.tgz --clobber || true
+          [ -f /tmp/scn/scenario-${{ inputs.scenario }}.mp4 ] && gh release upload dalleni-scenario /tmp/scn/scenario-${{ inputs.scenario }}.mp4 --clobber || true
         env:
           GH_TOKEN: ${{ github.token }}

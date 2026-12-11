@@ -5,7 +5,7 @@
 import hashlib, json, os, subprocess, sys, time, traceback, urllib.request
 from playwright.sync_api import sync_playwright
 
-SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2])
+SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3] if len(sys.argv) > 3 else 'chase'
 PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'
 PC = hashlib.sha256(('preview:' + PREV).encode()).hexdigest()[:24]
 ROLES = ['customer', 'worker', 'shop', 'area', 'owner']
@@ -52,14 +52,17 @@ def els(r):
     try: return pages[r].evaluate(SEM)
     except Exception as e: log('sem fail', r, e); return []
 
-def find(r, texts, timeout=40):
+def find(r, texts, timeout=40, scroll=True):
     texts = [texts] if isinstance(texts, str) else texts
-    end = time.time() + timeout
+    end = time.time() + timeout; k = 0
     while time.time() < end:
         es = els(r)
         for t in texts:
             m = sorted([e for e in es if t in e['l']], key=lambda e: (e['role'] not in ('button', 'tab', 'INPUT', 'TEXTAREA'), len(e['l'])))
             if m: return m[0]
+        k += 1
+        if scroll and k % 3 == 0:   # قد يكون تحت الشاشة: مرّر قليلاً
+            pg = pages[r]; pg.mouse.move(195, 500); pg.mouse.wheel(0, 320 if (k // 3) % 4 else -1300); time.sleep(0.6)
         time.sleep(1)
     log('NOT FOUND', r, texts, '| seen:', [e['l'][:40] for e in els(r)][:30])
     raise LookupError(f'{r}: {texts}')
@@ -100,6 +103,26 @@ def skip(cap, big, r, texts, timeout):
     time.sleep(1); refresh()
     ev.append({'t': 'skip', 'r': r, 'cap': cap, 'big': big.replace('{m}', 'دقيقة' if mins == 1 else 'دقيقتين' if mins == 2 else f'{mins} دقائق'), 'after': state()})
 
+def tap_file(r, texts, cap, path, timeout=30):
+    e = find(r, texts, timeout); snap(r); before = state()
+    with pages[r].expect_file_chooser(timeout=15000) as fc:
+        press(r, e['x'], e['y'])
+    fc.value.set_files(path); log('file', r, e['l'][:40])
+    time.sleep(3); refresh()
+    ev.append({'t': 'tap', 'r': r, 'x': e['x'], 'y': e['y'], 'cap': cap, 'before': before, 'after': state()})
+
+ROW = """(a)=>{const W=innerWidth;const all=[...document.querySelectorAll('flt-semantics')].map(e=>{const r=e.getBoundingClientRect();return {l:(e.getAttribute('aria-label')||'').trim(),role:e.getAttribute('role'),x:Math.round(r.x+r.width/2-W),y:Math.round(r.y+r.height/2),w:r.width,h:r.height}});
+const an=all.find(o=>o.l.includes(a)&&o.w<W); if(!an) return null; return all.filter(o=>o.role==='button'&&!o.l&&Math.abs(o.y-an.y)<20&&o.w<80).sort((p,q)=>p.x-q.x)}"""
+def tap_star(r, anchor, cap, timeout=40):
+    end = time.time() + timeout; row = None
+    while time.time() < end and not row:
+        els(r); row = pages[r].evaluate(ROW, anchor); time.sleep(1) if not row else None
+    if not row: raise LookupError(f'{r}: stars {anchor}')
+    e = row[0]   # أبعد نجمة عن العنوان = الخامسة
+    snap(r); before = state(); press(r, e['x'], e['y']); log('star', r, e)
+    time.sleep(2.5); refresh()
+    ev.append({'t': 'tap', 'r': r, 'x': e['x'], 'y': e['y'], 'cap': cap, 'before': before, 'after': state()})
+
 def maybe(r, texts, cap, timeout=6):
     try: tap(r, texts, cap, timeout)
     except LookupError: pass
@@ -108,6 +131,15 @@ def step(fn, *a, **k):
     try: fn(*a, **k); return True
     except Exception as e: log('STEP FAILED', fn.__name__, a[:2], e); return False
 
+
+PHOTO = os.path.join(OUT, '..', 'after.jpg')
+try:
+    from PIL import Image, ImageDraw
+    im = Image.new('RGB', (900, 1200), '#cfd8dc'); dr = ImageDraw.Draw(im)
+    dr.rectangle((120, 520, 780, 640), fill='#90a4ae'); dr.rectangle((420, 640, 480, 1100), fill='#b0bec5'); dr.ellipse((380, 470, 520, 610), fill='#78909c')
+    im.save(PHOTO, quality=85)
+except Exception as e:
+    log('photo', e)
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
@@ -125,7 +157,7 @@ with sync_playwright() as p:
     time.sleep(3); refresh()
     ev.append({'t': 'intro', 'cap': 'خمسة جوالات حقيقية للتطبيق، كل جوال بدور', 'after': state()})
 
-    try:
+    def common():
         # ١. الفني يفتح الاستقبال
         if not step(tap, 'worker', ['اتصل الآن'], 'الفني يفتح استقبال الطلبات'):
             step(tap, 'worker', ['متصل'], 'الفني يفتح استقبال الطلبات')
@@ -149,6 +181,9 @@ with sync_playwright() as p:
         step(tap, 'customer', ['اختيار'], 'العميل يضغط «اختيار»', 30)
         maybe('customer', ['نعم', 'تأكيد'], 'يؤكد اختياره')
         step(see, 'worker', ['في الطريق', 'وصلت', 'تم اختيارك'], 'الفني يُبلَّغ: اختارك العميل، توجّه إليه', 40)
+
+    def chase():
+        common()
         # ٥. الفني لا يتحرك: تبدأ الملاحقة
         step(skip, 'الفني قبل الطلب ولم يضغط «في الطريق»', 'مرّت {m} والفني لم يتحرك', 'worker', ['لا أستطيع', 'سأتأخر'], 240)
         step(see, 'worker', ['لا أستطيع'], 'تبدأ الملاحقة عند الفني: «العميل ينتظرك» بثلاثة أزرار', 10)
@@ -164,10 +199,47 @@ with sync_playwright() as p:
         maybe('owner', ['نعم'], 'يؤكد الإغلاق')
         time.sleep(6)
         step(see, 'customer', ['أُغلق', 'نعتذر', 'اطلب'], 'العميل يُبلَّغ بالإغلاق والاعتذار', 30)
+
+    def wk(texts, cap, timeout=30):
+        # أزرار مراحل العمل في بطاقة الطلب بتبويب «مهامي»
+        if not step(tap, 'worker', texts, cap, timeout):
+            step(tap, 'worker', ['مهامي'], 'يفتح «مهامي»', 10); step(tap, 'worker', texts, cap, timeout)
+
+    def full():
+        common()
+        wk(['أنا في الطريق'], 'الفني يضغط «أنا في الطريق»')
+        step(see, 'customer', ['في الطريق'], 'العميل يرى: الفني في الطريق إليك', 30)
+        wk(['وصلت'], 'عند الباب يضغط «وصلت» (يتحقق الخادم من موقعه)')
+        maybe('worker', ['وصلت'], 'يؤكد الوصول')
+        wk(['بدأت الكشف'], 'يضغط «بدأت الكشف»')
+        wk(['أرسل الفاتورة للعميل'], 'بعد المعاينة: «أرسل الفاتورة للعميل»')
+        if not step(tap, 'worker', ['ريال'], 'يضغط الخدمة التي سينجزها فيُحسب سعرها', 20): log('no service tile')
+        step(tap, 'worker', ['أرسل الفاتورة للعميل'], 'يرسل الفاتورة للعميل', 20)
+        step(see, 'customer', ['أوافق على الفاتورة'], 'تصل الفاتورة للعميل بالخدمات والسعر', 40)
+        step(tap, 'customer', ['أوافق على الفاتورة'], 'العميل: «أوافق على الفاتورة»', 20)
+        maybe('customer', ['نعم'], 'يؤكد موافقته')
+        step(see, 'worker', ['أنجزت العمل'], 'وصلت موافقة العميل: الفني يبدأ العمل', 40)
+        wk(['أنجزت العمل'], 'بعد الإصلاح يضغط «أنجزت العمل»')
+        step(tap, 'worker', ['تسريب'], 'تقرير قبل الإنهاء: العطل «تسريب»', 20)
+        step(tap, 'worker', ['أو اكتب'], 'يضغط خانة «ماذا فعلت؟»', 15)
+        step(typ, 'worker', 'غيّرت الوصلة وأحكمت الربط', 'يكتب ما فعله')
+        step(tap_file, 'worker', ['صوّر بعد العمل'], 'يصوّر بعد العمل (الصورة مطلوبة)', PHOTO)
+        step(tap, 'worker', ['تم الإصلاح'], 'النتيجة: «تم الإصلاح»', 20)
+        step(tap, 'worker', ['أرسل التقرير وأنجزت'], 'يرسل التقرير ويُنهي العمل', 20)
+        step(see, 'customer', ['ادفع'], 'العميل يرى: ادفع المبلغ كاشاً للفني', 40)
+        wk(['استلمت المبلغ كاشاً'], 'الفني يضغط «استلمت المبلغ كاشاً»')
+        step(tap, 'worker', ['استلمت'], 'يؤكد: استلمت المبلغ كاملاً', 15)
+        step(see, 'customer', ['قيّم الفني', 'كيف كانت'], 'انتهت الخدمة: العميل يُسأل عن التقييم', 40)
+        step(tap_star, 'customer', 'قيّم الفني', 'العميل يضغط النجمة الخامسة ★★★★★')
+        step(see, 'customer', ['شكراً لتقييمك', 'التقييم'], 'وصل التقييم', 20)
+        step(see, 'worker', ['الأرباح', 'ريال'], 'الفني: الطلب مكتمل ومحسوب في أرباحه', 10)
+
+    try:
+        {'chase': chase, 'full': full}[SCN]()
     except Exception:
         log(traceback.format_exc())
     refresh()
-    ev.append({'t': 'end', 'cap': 'انتهى السيناريو: من الطلب حتى الإغلاق، كل درجة تبحث عن بديل لمن تحتها', 'after': state()})
+    ev.append({'t': 'end', 'cap': {'chase': 'انتهى السيناريو: من الطلب حتى الإغلاق، كل درجة تبحث عن بديل لمن تحتها', 'full': 'انتهى السيناريو: من الطلب حتى الدفع والتقييم'}[SCN], 'after': state()})
     json.dump(ev, open(os.path.join(OUT, 'events.json'), 'w'), ensure_ascii=False, indent=1)
     b.close()
 srv.terminate()
