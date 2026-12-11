@@ -3372,6 +3372,19 @@ const server = http.createServer(async (req, res) => {
         if (sw[2]) return send(res, 200, SW.list({ dir: sdir, staff: staffUsers, identity: (u) => identityFor(String(u.email).toLowerCase()), scope: { inScope, userInScope }, ctx: (who) => ({ can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }) }));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }); return res.end(SW.PAGE);
       } }
+  { const lb = url.pathname.match(/^\/lab\/([a-f0-9]{24})\/(customer|worker)$/);   // مختبر الأجهزة الحقيقية (GitHub): يُدخل المحاكي بحسابي المراجعة التجريبيين وحدهما، ثم يفتح التبويب المطلوب
+      if (lb && req.method === 'GET') {
+        const dir = path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json'));
+        let sec = ''; try { sec = fs.readFileSync(path.join(dir, 'lab_secret'), 'utf8').trim(); } catch (_) { sec = require('crypto').randomBytes(12).toString('hex'); fs.writeFileSync(path.join(dir, 'lab_secret'), sec, { mode: 0o600 }); }
+        if (lb[1] !== sec) { res.writeHead(404); return res.end(); }
+        const phone = cfg.reviewPhones[lb[2] === 'worker' ? 1 : 0]; const u = phone && Object.values(db().users).find((x) => x.phone === phone && x.reviewer);
+        if (!u) { res.writeHead(404); return res.end(); }
+        const d0 = db(); d0.labTokens = d0.labTokens || {}; let t = d0.labTokens[lb[2]];
+        if (!t || d0.sessions[t] !== u.id) { t = store.token(); d0.sessions[t] = u.id; d0.labTokens[lb[2]] = t; store.save(); }
+        const tab = String(url.searchParams.get('tab') || '').replace(/\D/g, '').slice(0, 1);
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
+        return res.end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('flutter.token',${JSON.stringify(JSON.stringify(t))});['intro_seen','tour_customer','tour_worker','tour_staff','lang_asked'].forEach(function(k){localStorage.setItem('flutter.'+k,'true')});location.replace('/'+${JSON.stringify(tab ? '?tab=' + tab : '')});</script>`);
+      } }
     if (url.pathname.startsWith('/team-test/') && team.handle(req, res, url, { send, page: fs.readFileSync(path.join(__dirname, 'lib', 'team_page.html'), 'utf8') })) return;
     if (url.pathname.startsWith('/qa/') && qa.handle(req, res, url, { send, identityFor, dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), page: fs.readFileSync(path.join(__dirname, 'lib', 'qa_page.html'), 'utf8'), qrsvg: require('./lib/qr').svg })) return;
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });
