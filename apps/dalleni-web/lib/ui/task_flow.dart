@@ -161,22 +161,28 @@ class TaskFlowState extends State<TaskFlow> with WidgetsBindingObserver {
   void _guide() {
     final t = _items!.first;
     final m = ScaffoldMessenger.of(context);
-    m.removeCurrentMaterialBanner();
-    m.showMaterialBanner(MaterialBanner(
+    // كان MaterialBanner فتمدّد فوق الصفحة كلها بلون كريمي بلا نص (الشاشات الصفراء 2026-12-10/11): صار شريطاً سفلياً عائماً بارتفاع محتواه
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(
       key: const Key('secretary_banner'),
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(hours: 1),
       backgroundColor: const Color(0xFFFFF4CC),
-      leading: const Icon(Icons.support_agent, color: Color(0xFF1A2033)),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('السكرتير: المطلوب هنا', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-        Text('${t['todo']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-      ]),
-      actions: [
-        FilledButton(key: const Key('secretary_back'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () {
-          m.removeCurrentMaterialBanner();
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      content: Row(children: [
+        const Icon(Icons.support_agent, color: Color(0xFF1A2033)),
+        const SizedBox(width: 8),
+        Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('السكرتير: المطلوب هنا', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF1A2033))),
+          Text('${t['todo']}', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1A2033))),
+        ])),
+        const SizedBox(width: 6),
+        FilledButton(key: const Key('secretary_back'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033), padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: () {
+          m.hideCurrentSnackBar();
           Navigator.of(context).popUntil((r) => r.isFirst);
           load();
         }, child: const Text('انتهيت، التالية')),
-      ],
+      ]),
     ));
   }
 
