@@ -59,7 +59,7 @@ def cdp_eval(expr, timeout=6):
     pages = cdp_pages()
     if not pages:
         return None
-    ws = websocket.create_connection(pages[0]['webSocketDebuggerUrl'], timeout=timeout)
+    ws = websocket.create_connection(pages[0]['webSocketDebuggerUrl'], timeout=timeout, suppress_origin=True)
     try:
         ws.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': expr, 'returnByValue': True}}))
         while True:
