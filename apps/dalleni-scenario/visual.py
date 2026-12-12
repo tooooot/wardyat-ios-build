@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3]
 PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = 'lab.test'
-MAXS = {'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
+MAXS = {'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
 os.makedirs(OUT, exist_ok=True)
 DB = os.path.join(OUT, '..', 'vis-db'); os.makedirs(DB, exist_ok=True)
 json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': {}, 'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0,
@@ -109,6 +109,14 @@ if SCN.startswith('r'):
     want = {'rteam': 'worker', 'rworker': 'worker', 'rshop': 'shop', 'rshopw': 'worker'}[SCN]
     exp[SCN] = any(v.get('type') == want and (SCN != 'rteam' or v.get('openedAt')) for v in iv)
     if ok and not exp[SCN]: ok = False; why = 'لم تُنشأ الدعوة المطلوبة في قاعدة البيانات'
+if SCN == 'money':
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    cs = [c for c in d.get('commissions', []) if c.get('requestId') == r.get('id')]
+    ps = [p for p in d.get('payments', []) if p.get('ref') == 'TRX240001']
+    lg = [e for e in d.get('ledger', []) if e.get('requestId') == r.get('id')]
+    log('مال: عمولات', [(c.get('amount'), c.get('status')) for c in cs], 'حوالات', [(p.get('amount'), p.get('status')) for p in ps], 'قيود', [(e.get('kind') or 'sponsor', e.get('share'), e.get('status')) for e in lg])
+    exp['money'] = st == 'done' and bool(cs) and all(c.get('status') == 'paid' for c in cs) and any(p.get('status') == 'confirmed' for p in ps) and any((e.get('kind') or 'sponsor') == 'sponsor' and e.get('share', 0) > 0 for e in lg) and any(e.get('kind') == 'supervisor' and e.get('share', 0) > 0 for e in lg)
+    if ok and not exp['money']: ok = False; why = 'لم تكتمل التسوية في قاعدة البيانات: عمولة مسدّدة وحوالة مؤكدة وحصتا المحل والمشرف'
 if ok and not exp.get(SCN, True): ok = False; why = f'اكتملت الخطوات لكن حالة الطلب خاطئة: {st}، التقييم {rating}'
 log('النتيجة:', 'نجح' if ok else 'فشل: ' + why)
 open(os.path.join(OUT, 'RESULT'), 'w').write(('PASS' if ok else 'FAIL ' + why) + '\n')
