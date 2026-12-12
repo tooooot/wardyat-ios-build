@@ -316,6 +316,12 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
               selected: _pick,
               onPick: (id) { final on = id == _pick; setState(() { _pick = on ? null : id; if (!on) _craft = id; }); if (!on) _coverage(); },
             ),
+            // مهنة مختارة: زر واضح واحد يفتح الطلب (الوصف اختياري يُكتب في الورقة أو في الخانة أدناه)
+            if (_pick != null) Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: FilledButton(key: const Key('request_now'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _typed,
+                child: Text('اطلب ${_crafts.where((c) => c['id'] == _pick).map((c) => c['name']).firstOrNull ?? ''} الآن')),
+            ),
             const SizedBox(height: 12),
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(
