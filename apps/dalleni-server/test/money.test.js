@@ -61,3 +61,10 @@ test('الرصيد الزائد يسدد ما بعده، والصرف الشهر
   const pm = ownerList().find((x) => x.id === 'pmis:p1'); assert.ok(pm);
   assert.equal((await call('m', pm.fix.path, {})).s, 200); assert.ok(d.ledger.every((e) => e.status === 'accrued'), 'عادت مستحقة');
 });
+
+test('حصة مصروفة لمحل: تُعتبر وصلت تلقائياً بعد 3 أيام ما لم يعترض', () => {
+  const store = require('../lib/store'); const inv = require('../lib/invoices'); const D = store.data(); const t = Date.now();
+  D.ledger = [{ id: 'a', partnerId: 'p', status: 'paid', paidAt: t - 4 * 86400e3, share: 5 }, { id: 'b', partnerId: 'p', status: 'paid', paidAt: t - 86400e3, share: 5 }, { id: 'c', partnerId: 'p', status: 'paid', paidAt: t - 9 * 86400e3, share: 5, ack: 'missing' }];
+  assert.equal(inv.autoAck(t), 1);
+  assert.equal(D.ledger[0].ack, 'auto'); assert.ok(!D.ledger[1].ack); assert.equal(D.ledger[2].ack, 'missing');
+});

@@ -74,4 +74,11 @@ function payouts(now = Date.now(), lab = false) {
   return out.filter((x) => x.amount > 0);
 }
 
-module.exports = { forWorker, dispute, decide, disputeStage, disputed, addCredit, credit, payouts, dueAt, periodOf, labelOf, monthStart, REASONS, DUE_DAY };
+/** حصة مصروفة لمحل ولم يعترض عليها 3 أيام تُعتبر وصلت (ack:'auto') */
+function autoAck(now = Date.now()) {
+  let n = 0; const lim = now - 3 * 86400e3;
+  for (const e of d().ledger || []) if (e.status === 'paid' && e.partnerId && e.kind !== 'supervisor' && !e.ack && e.paidAt && e.paidAt < lim) { e.ack = 'auto'; n++; }
+  return n;
+}
+
+module.exports = { autoAck, forWorker, dispute, decide, disputeStage, disputed, addCredit, credit, payouts, dueAt, periodOf, labelOf, monthStart, REASONS, DUE_DAY };

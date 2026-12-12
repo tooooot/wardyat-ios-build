@@ -1424,6 +1424,8 @@ devdiag.onEvent(problems.event);
 eye.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), (u, r) => problems.crash('ضغطات متكررة بلا استجابة', `${(u && u.name) || 'زائر'}: زر «${r.n}» في شاشة «${r.s || '؟'}» ضُغط ٣ مرات في ١٠ ثوانٍ`, 'العين'));
 try { require('./lib/outbox').clearHeld(); } catch (e) { console.error('clearHeld', e.message); }
 try { network.settle(); } catch (e) { console.error('settle', e.message); }
+// المحل لم يعترض 3 أيام بعد تسجيل الصرف: تُعتبر وصلت (قرار المالك 2026-12-12)؛ «لم تصلني» تبقى متاحة قبلها
+setInterval(() => { try { if (require('./lib/invoices').autoAck()) store.save(); } catch (e) { logErr(e); } }, 10 * 60e3).unref();
 setInterval(() => { try { require('./lib/convert').tidyInvites(); } catch (e) { console.error('tidy', e.message); } }, 10 * 60e3).unref();   // بعد كل اعتماد: لا دعوات متبقية ولا رحلة ثانية
 setInterval(() => { try { if (problems.stalled(Object.values(db().invites || {}))) store.save(); } catch (e) { logErr(e); } }, 60e3).unref();
 const chase = require('./lib/chase');
