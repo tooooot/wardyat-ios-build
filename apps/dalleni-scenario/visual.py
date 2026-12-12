@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3]
 PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = 'lab.test'
-MAXS = {'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
+MAXS = {'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
 os.makedirs(OUT, exist_ok=True)
 DB = os.path.join(OUT, '..', 'vis-db'); os.makedirs(DB, exist_ok=True)
 json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': {}, 'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0,
@@ -117,6 +117,13 @@ if SCN == 'money':
     log('مال: عمولات', [(c.get('amount'), c.get('status')) for c in cs], 'حوالات', [(p.get('amount'), p.get('status')) for p in ps], 'قيود', [(e.get('kind') or 'sponsor', e.get('share'), e.get('status')) for e in lg])
     exp['money'] = st == 'done' and bool(cs) and all(c.get('status') == 'paid' for c in cs) and any(p.get('status') == 'confirmed' for p in ps) and any((e.get('kind') or 'sponsor') == 'sponsor' and e.get('share', 0) > 0 for e in lg) and any(e.get('kind') == 'supervisor' and e.get('share', 0) > 0 for e in lg)
     if ok and not exp['money']: ok = False; why = 'لم تكتمل التسوية في قاعدة البيانات: عمولة مسدّدة وحوالة مؤكدة وحصتا المحل والمشرف'
+if SCN == 'settle':
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    lg = [e for e in d.get('ledger', []) if e.get('requestId') == r.get('id')]
+    log('تسوية: قيود', [(e.get('kind') or 'sponsor', e.get('share'), e.get('status'), e.get('ack')) for e in lg])
+    sp = [e for e in lg if (e.get('kind') or 'sponsor') == 'sponsor']; su = [e for e in lg if e.get('kind') == 'supervisor']
+    exp['settle'] = st == 'done' and bool(sp) and all(e.get('status') == 'paid' and e.get('ack') == 'got' for e in sp) and bool(su) and all(e.get('status') == 'paid' for e in su)
+    if ok and not exp['settle']: ok = False; why = 'لم تُسوَّ حصتا المحل والمشرف في قاعدة البيانات (مصروفة، والمحل أكّد وصولها)'
 if ok and not exp.get(SCN, True): ok = False; why = f'اكتملت الخطوات لكن حالة الطلب خاطئة: {st}، التقييم {rating}'
 log('النتيجة:', 'نجح' if ok else 'فشل: ' + why)
 open(os.path.join(OUT, 'RESULT'), 'w').write(('PASS' if ok else 'FAIL ' + why) + '\n')
