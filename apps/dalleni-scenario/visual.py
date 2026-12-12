@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3]
 PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = 'lab.test'
-MAXS = {'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
+MAXS = {'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
 os.makedirs(OUT, exist_ok=True)
 DB = os.path.join(OUT, '..', 'vis-db'); os.makedirs(DB, exist_ok=True)
 json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': {}, 'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0,
@@ -42,6 +42,11 @@ def lab_request():
     c = (d.get('lab5') or {}).get('users', {}).get('customer')
     rs = sorted([r for r in d.get('requests', {}).values() if r.get('customerId') == c], key=lambda r: r.get('createdAt', 0))
     return rs[-1] if rs else None
+
+def lab_invites():
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    inv = (d.get('network') or {}).get('invites') or d.get('invites') or {}
+    return [v for v in inv.values() if '(تجربة)' in str(v.get('name', ''))]
 
 ok = False; why = ''; c = ''
 t0 = time.time(); n = 0
@@ -99,6 +104,11 @@ st = r.get('status'); rating = (r.get('review') or {}).get('workerRating')
 log('الطلب:', st, 'تقييم:', rating, 'ملاحقة:', json.dumps(r.get('chase') or {}, ensure_ascii=False)[:160])
 exp = {'full': st == 'done' and rating == 5, 'low': st == 'done' and rating == 1, 'cancel': st == 'cancelled',
        'chase': st in ('cancelled', 'closed') or bool((r.get('chase') or {}).get('closedAt')), 'nofind': st in ('waiting', 'searching', 'open')}
+if SCN.startswith('r'):
+    iv = lab_invites(); log('دعوات التوظيف:', [(v.get('type'), v.get('name'), bool(v.get('openedAt'))) for v in iv])
+    want = {'rworker': 'worker', 'rshop': 'shop', 'rshopw': 'worker'}[SCN]
+    exp[SCN] = any(v.get('type') == want for v in iv)
+    if ok and not exp[SCN]: ok = False; why = 'لم تُنشأ الدعوة المطلوبة في قاعدة البيانات'
 if ok and not exp.get(SCN, True): ok = False; why = f'اكتملت الخطوات لكن حالة الطلب خاطئة: {st}، التقييم {rating}'
 log('النتيجة:', 'نجح' if ok else 'فشل: ' + why)
 open(os.path.join(OUT, 'RESULT'), 'w').write(('PASS' if ok else 'FAIL ' + why) + '\n')
