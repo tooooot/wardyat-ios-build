@@ -717,6 +717,12 @@ class _RequestScreenState extends State<RequestScreen> {
     if (note != null) await _act('bill', {'approve': false, 'note': note});
   }
 
+  /// نجمة 4 أو 5 تعني أنها انحلت: ضغطة واحدة بدل «انحلت» ثم التقييم (النفي والتقييم المنخفض يبقيان صريحين)
+  Future<void> _rateAndSolve(Map<String, dynamic> r, Map<String, dynamic>? w, double v) async {
+    if (r['askSolved'] == true && r['solved'] == null && v >= 4 && !_busy) await _act('solved', {'solved': true});
+    await _review(w);
+  }
+
   Future<void> _review(Map<String, dynamic>? w) async {
     if (_busy) return;
     await _act('review', {'workerRating': _wRate, if (w?['shopName'] != null && _sRate > 0) 'shopRating': _sRate, 'comment': _comment.text});
@@ -757,12 +763,7 @@ class _RequestScreenState extends State<RequestScreen> {
       const Text('انتهت الخدمة. كيف كانت؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
       const Text('لمسة النجمة ترسل تقييمك', style: TextStyle(color: Color(0xFF454E66))),
-      stars('قيّم الفني', _wRate, (v) async {
-        _wRate = v;
-        // نجمة 4 أو 5 تعني أنها انحلت: ضغطة واحدة بدل «انحلت» ثم التقييم (النفي والتقييم المنخفض يبقيان صريحين)
-        if (r['askSolved'] == true && r['solved'] == null && v >= 4 && !_busy) await _act('solved', {'solved': true});
-        await _review(w);
-      }),
+      stars('قيّم الفني', _wRate, (v) { _wRate = v; _rateAndSolve(r, w, v); }),
       if (!_note)
         Center(child: TextButton(key: const Key('add_note'), onPressed: () => setState(() => _note = true), child: Text(w?['shopName'] != null ? 'أضف ملاحظة أو قيّم المحل أولاً' : 'أضف ملاحظة أولاً')))
       else ...[
