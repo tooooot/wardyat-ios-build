@@ -33,7 +33,7 @@ def push(pg, cap, done=''):   # بثّ لقطة إلى صفحة المشاهدة
         import urllib.parse
         jpg = pg.screenshot(type='jpeg', quality=55, timeout=8000)
         q = urllib.parse.urlencode({'scn': SCN, 'cap': cap[:180], 'done': done})
-        urllib.request.urlopen(urllib.request.Request(f'{LIVE}/lab5live/{LTOK}/frame?{q}', data=jpg, method='POST', headers={'content-type': 'image/jpeg'}), timeout=8)
+        urllib.request.urlopen(urllib.request.Request(f'{LIVE}/lab5live/{LTOK}/frame?{q}', data=jpg, method='POST', headers={'content-type': 'image/jpeg', 'user-agent': 'Mozilla/5.0 lab5-live'}), timeout=8)
     except Exception as e:
         log('live fail', str(e)[:100])
 
