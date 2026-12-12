@@ -34,6 +34,9 @@ def http(path, method='POST'):
 
 
 def focus():
+    o = sh('shell', 'dumpsys', 'activity', 'activities')
+    m = re.search(r'(?:topResumedActivity|mResumedActivity)=ActivityRecord\{[^ ]+ [^ ]+ ([^ }]+)', o)
+    if m: return m.group(1)
     o = sh('shell', 'dumpsys', 'window')
     m = re.search(r'mCurrentFocus=.*?\{[^ ]+ [^ ]+ ([^ }]+)', o)
     return m.group(1) if m else '?'
@@ -106,6 +109,7 @@ def run_kind(kind, idx):
         if not new.get('ok'):
             res['notes'].append('الخادم رفض إنشاء الدعوة: ' + str(new)); return res
         res['inviteId'] = new['inviteId']
+        wv = sh('shell', 'dumpsys', 'webviewupdate'); m = re.search(r'Current WebView package \(name, version\): \(([^,]+), ([^)]+)\)', wv); res['webview'] = m.group(2) if m else '?'
         # بداية نظيفة: التطبيق مثبّت حديثاً بلا بيانات (مدعو لم يفتح التطبيق قبلاً)
         sh('shell', 'pm', 'clear', PKG); sh('shell', 'am', 'force-stop', PKG)
         sh('shell', 'rm', '-f', '/sdcard/e2e.mp4')
@@ -185,7 +189,7 @@ def run_kind(kind, idx):
         res['notes'].append('استثناء: %s' % e)
     finally:
         try:
-            http('clean')
+            http('clean' + (f"?id={res['inviteId']}" if res.get('inviteId') else ''))
         except Exception as e:
             res['notes'].append('تعذّر التنظيف: %s' % e)
     return res
