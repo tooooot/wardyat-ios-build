@@ -32,6 +32,7 @@ import 'team_admin.dart';
 import 'net/add_people.dart';
 import 'net/supervisor_journey.dart';
 import 'net/people_list.dart';
+import 'net/team_tree.dart';
 import 'net/person_card.dart';
 import 'hub.dart';
 import 'footer.dart' show GlobalFooter;
@@ -66,11 +67,11 @@ String _shopSentPath(String id) => '/api/admin/invites/$id/sent';
 
 /// «الأشخاص»: الأدوار الأربعة (مشرف، محل، فني، مؤسسة) ثم العملاء؛ لكل اسم زر خطوته التالية
 List<String> _segsFor(String role) => switch (role) {
-      'owner' || 'ops' => const ['people', 'customers', 'supervisors', 'shops', 'workers', 'ests'],
-      _ => const ['shops', 'workers', 'ests', 'customers'],
+      'owner' || 'ops' => const ['team', 'people', 'customers', 'supervisors', 'shops', 'workers', 'ests'],
+      _ => const ['team', 'shops', 'workers', 'ests', 'customers'],
     };
 
-const _segLabel = {'supervisors': 'مشرف', 'shops': 'محل', 'workers': 'فني', 'ests': 'مؤسسة', 'customers': 'العملاء', 'people': 'كل المسجلين'};
+const _segLabel = {'team': 'فريقي', 'supervisors': 'مشرف', 'shops': 'محل', 'workers': 'فني', 'ests': 'مؤسسة', 'customers': 'العملاء', 'people': 'كل المسجلين'};
 
 class _PeopleTab extends StatefulWidget {
   final List<String> segs;
@@ -82,7 +83,7 @@ class _PeopleTab extends StatefulWidget {
 
 class _PeopleTabState extends State<_PeopleTab> {
   /// غير المدير يبدأ من «محل» (عمله إضافة المحلات)، لا من «فني» الفارغ
-  late String _s = widget.segs.contains(widget.initial) && !(widget.initial == 'workers' && !widget.segs.contains('supervisors')) ? widget.initial : (widget.segs.contains('supervisors') ? 'supervisors' : widget.segs.first);
+  late String _s = widget.segs.contains('team') && widget.initial == 'workers' ? 'team' : widget.segs.contains(widget.initial) && !(widget.initial == 'workers' && !widget.segs.contains('supervisors')) ? widget.initial : (widget.segs.contains('supervisors') ? 'supervisors' : widget.segs.first);
 
   @override
   void initState() {
@@ -93,7 +94,7 @@ class _PeopleTabState extends State<_PeopleTab> {
 
   /// يتذكر آخر قسم فتحه المدير فلا يضغط عليه كل مرة (إلا إن جاء من رابط يحدد قسماً)
   Future<void> _restore() async {
-    if (widget.initial != 'workers') return;
+    if (widget.initial != 'workers' || widget.segs.contains('team')) return;   // «فريقي» أولاً دائماً
     try {
       final v = (await SharedPreferences.getInstance()).getString('people_seg');
       if (v != null && v != _s && widget.segs.contains(v) && mounted) { setState(() => _s = v); _showPicked(); }
@@ -129,6 +130,7 @@ class _PeopleTabState extends State<_PeopleTab> {
       ),
       Expanded(
           child: switch (_s) {
+        'team' => const TeamTree(key: ValueKey('team'), path: '/api/admin/team', embedded: true),
         'people' => const PeopleAdminView(),
         'customers' => const CustomersAdminView(),
         'supervisors' => const RolePeople(key: ValueKey('supervisor'), role: 'supervisor'),

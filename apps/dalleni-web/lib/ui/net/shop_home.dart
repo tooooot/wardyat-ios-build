@@ -18,6 +18,7 @@ import 'areas.dart';
 import '../send_invite.dart';
 import '../account.dart';
 import 'common.dart';
+import 'team_tree.dart';
 import 'shop_more.dart';
 import '../tickets_admin.dart';
 import '../threads_screen.dart';
@@ -256,6 +257,8 @@ class _ShopHomeState extends State<ShopHome> {
 
   List<Widget> _teamTab() => [
         GuideButton('أضف فنيين', key: const Key('team_add_btn'), onPressed: _addWorkers),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(key: const Key('team_tree_btn'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TeamTree(path: '/api/partner/$token/team'))), icon: const Icon(Icons.account_tree_outlined), label: const Text('فريقي: شجرة وقائمة وخريطة')),
         const SizedBox(height: 8),
         if (teamInvites.isNotEmpty) ...[
           const Padding(padding: EdgeInsets.only(top: 6, bottom: 8), child: Text('فنيون دعوتهم', key: Key('team_invites_title'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18))),

@@ -1,13 +1,50 @@
-const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
-const team = require('../lib/team');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'team-'));
+// شجرة فريقي: مالك ← مشرف ← محل ← فني، والدعوات المعلّقة تظهر بلونها وتتوقّف بعد مهلتها
+const test = require('node:test'); const assert = require('node:assert');
+const os = require('os'); const path = require('path'); const fs = require('fs');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-team-'));
+Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t', CHASE: '0', EXPANSION: '0' });
+const store = require('../lib/store'); const T = require('../lib/team'); const net = require('../lib/network');
 
-test('التسجيل لحسابات الفريق وحدها، ويتوقف بعد المدة', () => {
-  fs.writeFileSync(path.join(dir, 'team.json'), JSON.stringify({ ids: { ali: { list: ['500000001', 'a@x.com'], at: Date.now() }, nasser: { list: ['500000002'], at: Date.now() - 15 * 864e5 } }, marks: {}, notes: [] }));
-  team.init(dir);
-  assert.equal(team.member({ phone: '966500000001' }), 'ali');
-  assert.equal(team.member({ email: 'A@x.com' }), 'ali');
-  assert.equal(team.member({ phone: '966500000002' }), null);
-  assert.equal(team.member({ phone: '966500000003' }), null);
-  assert.equal(team.member(null), null);
+test('الشجرة تضم المشرف ومحله وفنيه والدعوات المعلّقة وتحسب الجيش', () => {
+  const D = store.data(); const H = 3600e3; const now = Date.now();
+  D.staff = { ['a'.repeat(40)]: { name: 'مشرف 1', role: 'area', districts: [] } };
+  const sid = 'a'.repeat(10);
+  D.shops = { s1: { id: 's1', name: 'محل النور', supervisorId: sid, status: 'responsible', lat: 21.5, lng: 39.1 } };
+  D.partners = { p1: { id: 'p1', shopId: 's1', name: 'محل النور', status: 'active' } };
+  D.workers = { w1: { id: 'w1', name: 'فني 1', partnerId: 'p1', verified: true, online: true, lat: 21.5, lng: 39.1 } };
+  const add = (type, name, by, ago, extra = {}) => { const id = 'v' + name; net.invites()[id] = { id, token: 't' + name, type, name, phone: '0555' + name, by, createdAt: now - ago * H, sentAt: now - ago * H, expiresAt: now + 9e9, ...extra }; };
+  add('shop', 'جديد', { type: 'supervisor', id: sid, name: 'مشرف 1' }, 1);
+  add('worker', 'عالق', { type: 'shop', id: 'p1', name: 'محل النور' }, 60, { shopPartnerId: 'p1' });
+  const root = T.build({ role: 'owner', name: 'المالك' });
+  const sup = root.kids.find((k) => k.kind === 'supervisor');
+  assert.ok(sup, 'المشرف تحت الجذر');
+  const shop = sup.kids.find((k) => k.kind === 'shop' && !k.pending); const inv = sup.kids.find((k) => k.pending);
+  assert.ok(shop && inv, 'المحل ودعوته تحت المشرف');
+  assert.equal(inv.status, 'sent', 'دعوة حديثة: رمادي');
+  assert.ok(shop.kids.some((k) => k.kind === 'worker' && !k.pending && k.status === 'linked'), 'فني المحل أخضر');
+  const stuck = shop.kids.find((k) => k.pending);
+  assert.equal(stuck.status, 'stalled', 'دعوة فني مرّت عليها 60 ساعة: توقّفت');
+  const sm = T.summary(root);
+  assert.equal(sm.total, 5); assert.equal(sm.linked, 3); assert.equal(sm.pending, 2);
+  assert.ok(sm.tip && /ذكّر/.test(sm.tip.text), 'اقتراح واحد: ذكّر العالق');
+  const mine = T.build({ role: 'area', name: 'مشرف 1' }); assert.equal(mine.kind, 'supervisor');
+  assert.equal(T.buildShop(D.partners.p1).kids.length, 2);
+});
+test('التجريبي لا يختلط بالحقيقي', () => {
+  const root = T.build({ role: 'owner', name: 'مالك', lab: true });
+  assert.equal(root.kids.length, 0);
+});
+
+test('ملاحق التوظيف: محل بلا فنيين يُلاحَق من أول يوم، ويصعد للمشرف ثم المالك', () => {
+  const D = store.data(); const H = 3600e3; const now = Date.now(); const tasks = require('../lib/tasks');
+  D.workers = {}; net.invites() && Object.keys(net.invites()).forEach((k) => delete net.invites()[k]);
+  D.partners.p1.token = 'a'.repeat(32); D.partners.p1.createdAt = now - 30 * H; D.shops.s1.phone = '0555000111';
+  const ids = (xs) => xs.map((t) => t.id);
+  assert.ok(ids(tasks.forShop(D.partners.p1)).includes('srec:p1'), 'المحل يرى مهمته فوراً');
+  const scope = { inScope: () => true, userInScope: () => true };
+  const sup = { role: 'area', name: 'مشرف 1' }; const own = { role: 'owner', name: 'المالك' };
+  assert.ok(ids(tasks.list(sup, scope).items).includes('gap:shop:p1'), 'المشرف بعد 24 ساعة');
+  assert.ok(!ids(tasks.list(own, scope).items).includes('gap:shop:p1'), 'المالك لا يراها قبل 72 لأن للمحل مشرفاً');
+  D.partners.p1.createdAt = now - 80 * H;
+  assert.ok(ids(tasks.list(own, scope).items).includes('gap:shop:p1'), 'المالك بعد 72 ساعة');
 });

@@ -233,10 +233,11 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
     if (inv && (hits[inv.id] = (hits[inv.id] || 0) + 1) <= 5) network.log('client', inv, { message: String(body.message || ''), ua: req.headers['user-agent'], step: 'page' });
     send(res, 200, { ok: true }); return true;
   }
-  if ((x = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(invites(?:\/([^/]+)\/(sent|follow|delete|lang))?|est|people(?:\/([^/]+)\/tasked)?)$/))) {
+  if ((x = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(invites(?:\/([^/]+)\/(sent|follow|delete|lang))?|est|team|people(?:\/([^/]+)\/tasked)?)$/))) {
     const pt = partners.byToken(x[1]); if (!pt || pt.status !== 'active') { fail(res, 404, 'غير موجود'); return true; }
     const by = { type: 'shop', id: pt.id, name: pt.name };
-    if (x[2] === 'invites' && m === 'GET') send(res, 200, { items: network.listBy(by), noEst: partners.workersOf(pt).filter((w) => !w.estId && !w.test).map((w) => ({ id: w.id, name: w.name })) });
+    if (x[2] === 'team' && m === 'GET') { const T = require('./team'); const root = T.buildShop(pt); send(res, 200, { root, summary: T.summary(root) }); }
+    else if (x[2] === 'invites' && m === 'GET') send(res, 200, { items: network.listBy(by), noEst: partners.workersOf(pt).filter((w) => !w.estId && !w.test).map((w) => ({ id: w.id, name: w.name })) });
     else if (x[2] === 'invites' && m === 'POST') { const r = network.add('worker', body.items, by, { shopPartnerId: pt.id }, normPhone); send(res, 200, r); }
     else if (x[2] === 'people' && m === 'GET') send(res, 200, require('./people').list('worker', by, { partnerId: pt.id }));   // بطاقات فنييه: مراحل دعواتهم وأزرارهم
     else if (x[5] && m === 'POST') { if (require('./people').markTasked('worker', x[5], by, { partnerId: pt.id })) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
@@ -302,6 +303,10 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
   const staffId = () => { const h = Object.entries(d().staff || {}).find(([, s]) => s.email && s.email === me.email) || Object.entries(d().staff || {}).find(([, s]) => s.name === me.name && s.role === me.role); return h ? h[0].slice(0, 10) : null; };
   const by = () => (owner ? { type: 'owner', id: 'owner', name: 'إدارة معلم' } : { type: 'supervisor', id: staffId(), name: me.name });
   const allowed = owner ? ['supervisor', 'shop', 'worker', 'est'] : ['shop'];
+  if (p === '/team' && m === 'GET') {   // «فريقي»: شجرة الجيش للمالك أو المشرف (للمحل رابطه في /api/partner/<token>/team)
+    const T = require('./team'); const root = T.build({ role: owner ? 'owner' : 'area', name: me.name, lab: !!me.lab });
+    return send(res, 200, { root, summary: root ? T.summary(root) : null });
+  }
   if (p === '/journey' && m === 'GET') {   // رحلة المشرف: حالتها على الخادم، فإن انقطعت عاد إلى الخطوة نفسها
     const sid = owner ? null : staffId();
     send(res, 200, sid ? require('./journey').supervisor(sid) : { goal: 0, added: 0, sent: 0, linked: 0, done: true });

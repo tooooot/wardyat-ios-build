@@ -1,0 +1,53 @@
+// «فريقي»: عدّاد الجيش، آخر دعوة، اقتراح واحد، وثلاثة عروض بمكوّن واحد
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fanni/ui/net/team_tree.dart';
+import 'helpers.dart';
+
+Map<String, dynamic> data() => {
+      'root': {
+        'id': 'root', 'kind': 'owner', 'name': 'المالك', 'status': 'linked', 'count': 3, 'linked': 2,
+        'kids': [
+          {'id': 'a:s1', 'kind': 'supervisor', 'name': 'مشرف سعد', 'status': 'linked', 'count': 2, 'kids': [
+            {'id': 's:1', 'kind': 'shop', 'name': 'محل النور', 'status': 'linked', 'lat': 21.5, 'lng': 39.1, 'kids': [], 'phone': '0555000111'},
+            {'id': 'i:v1', 'kind': 'shop', 'name': 'محل جديد', 'status': 'stalled', 'pending': true, 'wa': 'https://wa.me/966555?text=x', 'phone': '0555', 'kids': []},
+          ]},
+        ],
+      },
+      'summary': {'total': 3, 'linked': 2, 'pending': 1, 'week': 2, 'last': {'id': 'i:v1', 'name': 'محل جديد', 'status': 'stalled', 'kind': 'shop'}, 'tip': {'text': 'ذكّر محل جديد: مضى 3 يوم على دعوته', 'id': 'i:v1'}},
+    };
+
+void main() {
+  testWidgets('فريقي: العدّاد وآخر دعوة والاقتراح، ثم الشجرة والقائمة', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/team', data());
+    await t.binding.setSurfaceSize(const Size(500, 1200));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(const MaterialApp(home: TeamTree(path: '/api/admin/team')));
+    await settle(t, 3);
+    expect(find.text('لديك 2 جاهزاً'), findsOneWidget);
+    expect(find.byKey(const Key('team_last')), findsOneWidget);
+    expect(find.byKey(const Key('team_tip')), findsOneWidget);
+    expect(find.byKey(const Key('tn_a:s1')), findsOneWidget);
+    await t.tap(find.byKey(const Key('tn_root')).first);   // الجذر مفتوح أصلاً: الضغط يفتح إجراءاته لا يطويه
+    await settle(t, 1);
+    await t.tapAt(const Offset(10, 10));
+    await settle(t, 1);
+    await t.tap(find.text('قائمة'));
+    await settle(t, 2);
+    expect(find.byKey(const Key('tl_i:v1')), findsOneWidget);
+    await t.tap(find.byKey(const Key('tl_i:v1')));
+    await settle(t, 2);
+    expect(find.byKey(const Key('team_remind')), findsOneWidget);   // دعوة معلّقة: «ذكّره»
+    expect(find.byKey(const Key('team_call')), findsOneWidget);
+    await closeApp(t);
+  });
+  testWidgets('فريقي: بلا أحد: دعوة لأول شخص', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/team', {'root': {'id': 'root', 'kind': 'owner', 'name': 'م', 'status': 'linked', 'kids': []}, 'summary': {'total': 0, 'linked': 0, 'pending': 0, 'week': 0}});
+    await t.pumpWidget(const MaterialApp(home: TeamTree(path: '/api/admin/team')));
+    await settle(t, 3);
+    expect(find.textContaining('ادعُ أول شخص'), findsOneWidget);
+    await closeApp(t);
+  });
+}

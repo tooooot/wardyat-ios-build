@@ -552,6 +552,53 @@ function supIgnoredTasks() {
 }
 
 // ───── التجنيد كلٌّ بمستواه: المالك يجنّد المشرفين، والمشرف المحلات، والمحل الفنيين
+
+// ───── ملاحق التوظيف (أمر المالك 2026-12-12): التطبيق هو من يلاحق، لا المالك يدوياً.
+// فجوات التغطية تصعد بسلّم الصلاحيات حتى تُسدّ: محل بلا فنيين ← يتابعه مشرفه ← ثم المالك؛ دعوة عالقة ← داعيها ← ثم من فوقه.
+const GAP_H = [24, 72];   // ساعات حتى يراها المشرف، ثم المالك
+function recruitChaseTasks(admin) {
+  const owner = admin.role === 'owner'; const now = Date.now(); const H = 3600e3; const out = [];
+  const sid = owner ? null : (Object.entries(d().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);
+  const network = require('./network');
+  const see = (hoursOld, hasSup, mine) => (owner ? hoursOld >= GAP_H[1] || (!hasSup && hoursOld >= GAP_H[0]) : mine && hoursOld >= GAP_H[0]);
+  // 1) محل بلا فنيين
+  for (const pt of Object.values(d().partners || {}).filter((x) => !x.test && x.status === 'active')) {
+    const sh = (d().shops || {})[pt.shopId]; if (!sh) continue;
+    if (Object.values(d().workers).some((w) => w.partnerId === pt.id && !w.partnerRemoved && !w.suspendedAt)) continue;
+    if (Object.values(network.invites()).some((i) => i.type === 'worker' && !i.doneAt && ((i.by || {}).id === pt.id || i.shopPartnerId === pt.id) && now - (i.sentAt || i.createdAt) < 48 * H)) continue;   // دعا فعلاً وينتظر
+    const t0 = pt.createdAt || pt.at || sh.createdAt || sh.at; if (!t0) continue;
+    const age = (now - t0) / H; if (!see(age, !!sh.supervisorId, sh.supervisorId === sid)) continue;
+    const txt = `السلام عليكم، محل ${pt.name} على معلم بلا فنيين بعد، والعملاء حولك ينتظرون. أضف فنياً من تطبيقك (أضف فنيين) ليصله الطلب.`;
+    out.push({ id: `gap:shop:${pt.id}`, icon: 'storefront', sev: age >= GAP_H[1] ? 'critical' : 'warn', what: `محل «${pt.name}» بلا فنيين`, why: `${ago(t0)} على انضمامه ولم يضف فنياً${sh.supervisorId && owner ? ' · لم يتابعه مشرفه' : ''}`,
+      todo: 'ذكّره أن يضيف فنياً من محله: العميل يطلب فلا يجد من يخدمه', fix: sh.phone ? { ...call(sh.phone, 'اتصل بالمحل'), why: txt } : { label: 'افتح المحلات', op: 'open', go: 'shops' },
+      alts: sh.phone ? [{ label: 'انسخ رسالة التذكير', op: 'wa', url: `https://wa.me/${String(sh.phone).replace(/\D/g, '')}?text=${encodeURIComponent(txt)}`, done: 'افتح الواتساب وأرسلها بيدك' }] : [] });
+  }
+  // 2) دعوة فني عالقة من محل: يتابعها مشرف المحل بعد 48 ساعة، والمالك بعد 96
+  for (const inv of Object.values(network.invites()).filter((i) => i.type === 'worker' && i.by && i.by.type === 'shop' && !i.doneAt && !/\(تجربة\)/.test(i.name) && !snoozed(i))) {
+    const t0 = inv.boundAt || inv.openedAt || inv.sentAt; if (!t0) continue; const age = (now - t0) / H;
+    const pt = (d().partners || {})[inv.by.id]; const sh = pt && (d().shops || {})[pt.shopId];
+    if (!(owner ? age >= 96 || (sh && !sh.supervisorId && age >= 48) : sh && sh.supervisorId === sid && age >= 48)) continue;
+    const v = network.view(inv);
+    out.push({ id: `gapw:${inv.id}`, icon: 'hourglass_bottom', sev: 'warn', what: `فني «${inv.name}» دعاه محل «${(inv.by || {}).name}» ولم ينضم`, why: `${inv.boundAt ? 'سجّل ولم يكمل' : inv.openedAt ? 'فتح الرابط ولم يسجّل' : 'لم يفتح الرابط'} · ${ago(t0)}`,
+      todo: 'ذكّر الفني برابطه نفسه، أو اتصل بالمحل ليتابعه', fix: { label: 'ذكّره بالواتساب', op: 'wa', url: v.wa, mark: markPath(inv.id, 'wa'), done: 'سُجّل التذكير' },
+      alts: [call(inv.phone, 'اتصل بالفني') && { ...call(inv.phone, 'اتصل بالفني'), mark: markPath(inv.id, 'call') }, sh && sh.phone && call(sh.phone, 'اتصل بالمحل')].filter(Boolean) });
+  }
+  // 3) المالك فقط: مشرف بلا محلات، ودعوة محل عالقة عند مشرفه
+  if (owner) {
+    for (const [h, st] of Object.entries(d().staff || {}).filter(([, x]) => x.role === 'area' && !x.test && !x.suspended && x.at && now - x.at >= GAP_H[1] * H)) {
+      const id = h.slice(0, 10);
+      if (Object.values(d().shops || {}).some((x) => x.supervisorId === id) || Object.values(network.invites()).some((i) => i.type === 'shop' && i.by && i.by.id === id && !i.doneAt)) continue;
+      out.push({ id: `gap:sup:${id}`, icon: 'supervisor_account', sev: 'warn', what: `المشرف ${st.name} لم يجنّد أي محل`, why: `${ago(st.at)} على انضمامه ولا محل تحته ولا دعوة`, todo: 'اتصل به وذكّره: عمله الأول أن يضيف محلات حيّه', fix: st.phone ? call(st.phone, 'اتصل بالمشرف') : { label: 'افتح المشرفين', op: 'open', go: 'areas' }, alts: [] });
+    }
+    for (const inv of Object.values(network.invites()).filter((i) => i.type === 'shop' && i.by && i.by.type === 'supervisor' && !i.doneAt && !/\(تجربة\)/.test(i.name) && !snoozed(i))) {
+      const t0 = inv.boundAt || inv.openedAt || inv.sentAt; if (!t0 || (now - t0) / H < 96) continue;
+      out.push({ id: `gaps:${inv.id}`, icon: 'hourglass_bottom', sev: 'warn', what: `محل «${inv.name}» دعاه المشرف ${inv.by.name} ولم يرتبط`, why: `${inv.openedAt ? 'فتح الرابط ولم يسجّل' : 'لم يفتح الرابط'} · ${ago(t0)} · لم يتابعه المشرف`, todo: 'ذكّر المشرف أن يتابع محله، أو ذكّر المحل مباشرة',
+        fix: { label: 'ذكّر المحل بالواتساب', op: 'wa', url: network.view(inv).wa, mark: markPath(inv.id, 'wa'), done: 'سُجّل التذكير' }, alts: [call(inv.phone, 'اتصل بالمحل')].filter(Boolean) });
+    }
+  }
+  return out;
+}
+
 function supRecruitTasks(admin, scope) {
   const now = Date.now();
   // المنتظر الآن له مهمته المستقلة، فلا يُعدّ هنا مرتين (نقد 2026-12-11): هنا من فاتهم الفني فقط
@@ -677,6 +724,12 @@ function forShop(pt) {
   if (!out.some((x) => x.id.startsWith('swait:')) && (!live.length || (missed && live.length < 3))) out.push({ id: `srec:${pt.id}`, icon: 'person_add_alt_1', sev: live.length ? 'info' : 'warn',
     what: live.length ? (missed === 1 ? 'عميل قرب محلك لم يجد فنياً هذا الأسبوع' : `${missed} عملاء قرب محلك لم يجدوا فنياً هذا الأسبوع`) : 'محلك بلا فني يستقبل الطلبات',
     why: `فريقك الآن: ${live.length} ${live.length === 1 ? 'فني' : 'فنيين'}`, todo: 'أضف فنياً يعمل معك: نرسل له رابطاً، ويصير من فريقك حين يقبل', fix: { label: 'أضف فنياً', op: 'open', go: 'addworker' }, alts: [] });
+  // ملاحقة التوظيف (2026-12-12): محل بلا فنيين يُلاحَق من أول يوم، وفنيّ دعاه ولم ينضم يُذكَّر بعد يوم
+  if (!labP && !team.length && !out.some((x) => x.id === `srec:${pt.id}`)) out.push({ id: `sgap:${pt.id}`, icon: 'person_add_alt_1', sev: 'critical', what: 'لا فنيين في محلك بعد', why: 'العميل يطلب قربك فلا يجد من يخدمه', todo: 'أضف أول فني: اسمه وجواله، ويصله رابطه', fix: { label: 'أضف فنياً', op: 'open', go: 'addworker' }, alts: [] });
+  if (!labP) for (const inv of Object.values(require('./network').invites()).filter((i) => i.type === 'worker' && !i.doneAt && ((i.by || {}).id === pt.id || i.shopPartnerId === pt.id) && !snoozed(i) && now - (i.boundAt || i.openedAt || i.sentAt || now) > DAY)) {
+    out.push({ id: `sinv:${inv.id}`, icon: 'hourglass_bottom', sev: 'warn', what: `فني «${inv.name}» لم ينضم بعد`, why: `${inv.boundAt ? 'سجّل ولم يكمل' : inv.openedAt ? 'فتح الرابط ولم يسجّل' : 'لم يفتح الرابط'} · ${ago(inv.boundAt || inv.openedAt || inv.sentAt)}`, todo: 'ذكّره برسالة فيها رابطه نفسه',
+      fix: { label: 'ذكّره بالواتساب', op: 'wa', url: require('./network').view(inv).wa, mark: { path: `${base}/invites/${inv.id}/sent`, body: {} }, done: 'سُجّل التذكير' }, alts: [call(inv.phone, 'اتصل به')].filter(Boolean) });
+  }
   return out;
 }
 
@@ -825,6 +878,7 @@ function list(admin, scope, ctx = {}) {
   const rank = { critical: 0, warn: 1, info: 2 };
   cl.sort((a, b) => rank[a.sev] - rank[b.sev]).forEach((t) => (t.sev === 'critical' ? items.splice(items.findIndex((x) => x.sev !== 'critical') < 0 ? items.length : items.findIndex((x) => x.sev !== 'critical'), 0, t) : push(t)));
   if (!owner && !lab) supRecruitTasks(admin, scope).forEach(push);
+  if (!lab) { try { recruitChaseTasks(admin).forEach(push); } catch (e) { require('./store').logErr && require('./store').logErr(e); } }   // ملاحق التوظيف
   for (const r of Object.values(d().requests).filter((x) => inW(x) && (owner || scope.inScope(admin, x)))) {   // فني سُحب منه طلب ولم يبرر 6 ساعات ولم يُجمَّد: المشرف (نقد 2026-12-11)
     const last = (r.dropped || [])[(r.dropped || []).length - 1]; if (!last || Date.now() - last.at < 6 * 3600e3 || Date.now() - last.at > 3 * DAY) continue;
     const w = d().workers[last.workerId]; const hb = w && holdBtn(r, '/api/admin'); if (!hb || (w.test && !lab)) continue;
