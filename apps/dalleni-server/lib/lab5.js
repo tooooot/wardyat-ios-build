@@ -15,7 +15,7 @@ const SCHEME = LOCAL ? 'http' : 'https';
 const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
 const SCENARIOS = [
-  ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
+  ['rteam', '▶ توظيف: المالك يرى جيشه ويتحوّل لون المدعو'], ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
   ['full', '▶ العمل كاملاً حتى الدفع والتقييم'], ['chase', '▶ فني لا يتحرك: ملاحقة حتى المالك'], ['cancel', '▶ العميل يلغي طلبه'], ['nofind', '▶ طلب بلا فني: المحل ثم المشرف ثم المالك'], ['low', '▶ تقييم منخفض']];
 
 // ── البث المباشر: متصفح الاختبار على GitHub يرفع لقطة كل ثانيتين، وصفحة المشاهدة تعرضها
@@ -271,6 +271,13 @@ async function newcomer(){
 }
 const SC={
  rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
+ rteam:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
+  N++;KIND='see';cap('owner','المالك يعود إلى «الأشخاص»');await call('owner','back',{});await sleep(1500);
+  await tap('owner',['فريقي'],'يفتح «فريقي»: جيشه كله في مكان واحد',{after:1800});
+  await see('owner',['(تجربة)'],'الشجرة: المدعو الجديد عقدة رمادية «لم يفتح الرابط»',30);
+  await newcomer();
+  await tap('owner',['مشرف'],'يتنقل بين الأقسام',{after:900});await tap('owner',['فريقي'],'يعود إلى «فريقي»: العقدة صارت صفراء «فتح الرابط»',{after:1800});
+  await see('owner',['فتح الرابط','(تجربة)'],'العقدة تغيّر لونها: فتح الرابط ولم يسجّل',30)},
  rshop:async()=>{await tap('area',['الأشخاص'],'المشرف يفتح «الأشخاص»');await tap('area',['محل'],'يختار قسم «محل»');await tap('area',['أضف محلاً'],'«أضف محلاً»');await invite('area','محل');await newcomer()},
  rshopw:async()=>{await tap('shop',['فريقي'],'المحل يفتح «فريقي»');await tap('shop',['أضف فنيين','أضف فني'],'«أضف فنيين»');await invite('shop','فني');await newcomer()},
  chase:async()=>{await fetch(location.pathname.replace(/\\/$/,'')+'/auto?on=0',{method:'POST'});await common();
