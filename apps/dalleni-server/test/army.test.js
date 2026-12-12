@@ -1,9 +1,9 @@
 // شجرة فريقي: مالك ← مشرف ← محل ← فني، والدعوات المعلّقة تظهر بلونها وتتوقّف بعد مهلتها
 const test = require('node:test'); const assert = require('node:assert');
 const os = require('os'); const path = require('path'); const fs = require('fs');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-team-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-army-'));
 Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t', CHASE: '0', EXPANSION: '0' });
-const store = require('../lib/store'); const T = require('../lib/team'); const net = require('../lib/network');
+const store = require('../lib/store'); const T = require('../lib/army'); const net = require('../lib/network');
 
 test('الشجرة تضم المشرف ومحله وفنيه والدعوات المعلّقة وتحسب الجيش', () => {
   const D = store.data(); const H = 3600e3; const now = Date.now();

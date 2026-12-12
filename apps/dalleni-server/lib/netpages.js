@@ -236,7 +236,7 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
   if ((x = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(invites(?:\/([^/]+)\/(sent|follow|delete|lang))?|est|team|people(?:\/([^/]+)\/tasked)?)$/))) {
     const pt = partners.byToken(x[1]); if (!pt || pt.status !== 'active') { fail(res, 404, 'غير موجود'); return true; }
     const by = { type: 'shop', id: pt.id, name: pt.name };
-    if (x[2] === 'team' && m === 'GET') { const T = require('./team'); const root = T.buildShop(pt); send(res, 200, { root, summary: T.summary(root) }); }
+    if (x[2] === 'team' && m === 'GET') { const T = require('./army'); const root = T.buildShop(pt); send(res, 200, { root, summary: T.summary(root) }); }
     else if (x[2] === 'invites' && m === 'GET') send(res, 200, { items: network.listBy(by), noEst: partners.workersOf(pt).filter((w) => !w.estId && !w.test).map((w) => ({ id: w.id, name: w.name })) });
     else if (x[2] === 'invites' && m === 'POST') { const r = network.add('worker', body.items, by, { shopPartnerId: pt.id }, normPhone); send(res, 200, r); }
     else if (x[2] === 'people' && m === 'GET') send(res, 200, require('./people').list('worker', by, { partnerId: pt.id }));   // بطاقات فنييه: مراحل دعواتهم وأزرارهم
@@ -304,7 +304,7 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
   const by = () => (owner ? { type: 'owner', id: 'owner', name: 'إدارة معلم' } : { type: 'supervisor', id: staffId(), name: me.name });
   const allowed = owner ? ['supervisor', 'shop', 'worker', 'est'] : ['shop'];
   if (p === '/team' && m === 'GET') {   // «فريقي»: شجرة الجيش للمالك أو المشرف (للمحل رابطه في /api/partner/<token>/team)
-    const T = require('./team'); const root = T.build({ role: owner ? 'owner' : 'area', name: me.name, lab: !!me.lab });
+    const T = require('./army'); const root = T.build({ role: owner ? 'owner' : 'area', name: me.name, lab: !!me.lab });
     return send(res, 200, { root, summary: root ? T.summary(root) : null });
   }
   if (p === '/journey' && m === 'GET') {   // رحلة المشرف: حالتها على الخادم، فإن انقطعت عاد إلى الخطوة نفسها
