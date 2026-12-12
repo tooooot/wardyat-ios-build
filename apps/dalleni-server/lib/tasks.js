@@ -939,4 +939,14 @@ function forCustomer(u) {
   return out;
 }
 
-module.exports = { lookOf, list, mark, followed, forShop, forWorker, forCustomer };
+/** مهام التوظيف وحدها لكل داعٍ: يلاحقه السكرتير بإشعار عنها مهما كانت مهامه الأخرى (أمر المالك 2026-12-12: يُلاحَق الجميع حتى يوظّفوا) */
+const recruitRank = { critical: 0, warn: 1, info: 2 };
+function recruitFor(admin) {
+  const owner = admin.role === 'owner'; const out = [];
+  try { out.push(...recruitChaseTasks(admin)); } catch (e) { /* لا شيء */ }
+  try { if (owner) out.push(...supInviteTasks()); else out.push(...myInviteTasks(admin)); } catch (e) { /* لا شيء */ }
+  return out.sort((x, y) => (recruitRank[x.sev] ?? 3) - (recruitRank[y.sev] ?? 3));
+}
+function recruitShop(pt) { return forShop(pt).filter((t) => /^(sgap|sinv|srec):/.test(t.id)); }
+
+module.exports = { lookOf, list, mark, followed, forShop, forWorker, forCustomer, recruitFor, recruitShop };

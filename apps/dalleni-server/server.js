@@ -1487,8 +1487,10 @@ function secretaryRecipients() {
   const T = require('./lib/tasks'); const out = [];
   for (const u of staffUsers()) {
     const who = identityFor(String(u.email).toLowerCase()); if (!who || !['owner', 'area'].includes(who.role)) continue;
+    out.push({ key: `ru:${u.id}`, userId: u.id, type: 'actions', items: () => T.recruitFor({ ...who }) });   // ملاحقة التوظيف: إشعار عن أهم فجوة توظيف مهما كانت مهامه الأخرى
     out.push({ key: `u:${u.id}`, userId: u.id, type: 'actions', silentFirst: true, items: () => T.list({ ...who, cap: 2 }, { inScope, userInScope }, { can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }).items });
   }
+  for (const pt of Object.values(db().partners || {})) if (!pt.test && pt.status === 'active' && pt.userId) out.push({ key: `rp:${pt.id}`, userId: pt.userId, type: 'secretary', items: () => T.recruitShop(pt) });
   for (const pt of Object.values(db().partners || {})) if (!pt.test && pt.status === 'active' && pt.userId) out.push({ key: `p:${pt.id}`, userId: pt.userId, type: 'secretary', items: () => T.forShop(pt) });
   for (const w of Object.values(db().workers)) if (!w.test && w.userId && !w.suspendedAt) out.push({ key: `w:${w.id}`, userId: w.userId, type: 'secretary', items: () => T.forWorker(w) });
   return out;

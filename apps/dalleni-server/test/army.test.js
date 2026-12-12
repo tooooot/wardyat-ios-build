@@ -81,3 +81,13 @@ test('تفاصيل شخص: إثباتات تسجيله ومراحل دعوته',
   assert.ok(dt.facts.some((f) => f.k === 'الجهاز' && /Pixel/.test(f.v)));
   assert.ok(dt.timeline.length >= 4 && dt.link);
 });
+
+test('ملاحقة التوظيف: السكرتير يرسل إشعاراً عن فجوة التوظيف حتى لو للداعي مهام أخرى', () => {
+  const D = store.data(); const tasks = require('../lib/tasks'); const sec = require('../lib/secretary'); const H = 3600e3; const now = Date.now();
+  D.workers = {}; Object.keys(net.invites()).forEach((k) => delete net.invites()[k]);
+  D.partners.p1.createdAt = now - 90 * H; D.shops.s1.phone = '0555000111'; D.secretary = {};
+  const pings = []; const rc = [{ key: 'ru:own', userId: 'o1', type: 'actions', items: () => tasks.recruitFor({ role: 'owner', name: 'المالك' }) }, { key: 'rp:p1', userId: 'u9', type: 'secretary', items: () => tasks.recruitShop(D.partners.p1) }];
+  sec.tick(rc, (uid, m) => pings.push({ uid, m }), 12 * 3600e3 + now - (now % (24 * 3600e3)));   // نهاراً
+  assert.ok(pings.some((p) => p.uid === 'o1' && /بلا فنيين/.test(p.m.title)), 'المالك يُنبَّه بالمحل بلا فنيين');
+  assert.ok(pings.some((p) => p.uid === 'u9'), 'المحل نفسه يُنبَّه');
+});

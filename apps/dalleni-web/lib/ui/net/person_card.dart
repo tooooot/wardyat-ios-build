@@ -397,7 +397,8 @@ class _PersonActionCardState extends State<PersonActionCard> {
             Text('${i['originText'] ?? ''}', key: const Key('who_origin'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             Text('${_stateAr[i['state']] ?? ''}${i['phone'] != null ? ' · ${ltr(i['phone'])}' : ''}', style: const TextStyle(color: muted)),
             const SizedBox(height: 10),
-            JourneyBar('${i['stage'] ?? ''}', state: '${i['state']}'),
+            // رحلة الدعوة تنتهي حين ينضم: بعدها مكانه الشجرة في «فريقي» (أمر المالك 2026-12-12)
+            if (!const {'linked', 'tasked'}.contains('${i['state']}')) JourneyBar('${i['stage'] ?? ''}', state: '${i['state']}'),
             if (info.isNotEmpty) ...[
               const SizedBox(height: 12),
               for (final r in info) Padding(padding: const EdgeInsets.only(bottom: 3), child: Text('${r[0]}: ${r[1]}')),
@@ -681,7 +682,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
           if (((i['waitingCount'] as num?) ?? 0) > 0) Text('محلات تنتظر قبوله: ${i['waitingCount']}', style: const TextStyle(color: Color(0xFFA14F00), fontWeight: FontWeight.w800)),
           if (i['workerId'] != null) Text([if (i['craftName'] != null) '${i['craftName']}', 'أعماله ${i['jobs'] ?? 0}', if (i['rating'] != null) '★ ${i['rating']}'].join(' · '), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: navy)),
           const SizedBox(height: 10),
-          JourneyBar(stage, state: '${i['state']}', key: Key('bar_${i['id']}')),
+          if (!const {'linked', 'tasked'}.contains('${i['state']}')) JourneyBar(stage, state: '${i['state']}', key: Key('bar_${i['id']}')),
           if (i['reason'] != null && !linked) Padding(padding: const EdgeInsets.only(top: 6), child: Text('السبب: ${i['reason']}')),
           _primary(),
           if (!linked && i['phone'] != null && inviteVideo('${i['wa']}') != null)
