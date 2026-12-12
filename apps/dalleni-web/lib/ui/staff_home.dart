@@ -67,7 +67,7 @@ String _shopSentPath(String id) => '/api/admin/invites/$id/sent';
 
 /// «الأشخاص»: الأدوار الأربعة (مشرف، محل، فني، مؤسسة) ثم العملاء؛ لكل اسم زر خطوته التالية
 List<String> _segsFor(String role) => switch (role) {
-      'owner' || 'ops' => const ['team', 'people', 'customers', 'supervisors', 'shops', 'workers', 'ests'],
+      'owner' || 'ops' => const ['team', 'supervisors', 'shops', 'workers', 'ests', 'customers', 'people'],   // أدوار التوظيف أولاً
       _ => const ['team', 'shops', 'workers', 'ests', 'customers'],
     };
 

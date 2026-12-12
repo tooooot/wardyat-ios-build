@@ -259,6 +259,7 @@ async function invite(r,kindTxt){
  await enter(r,'يضغط «التالي»');
  await type(r,'0500000001','يكتب الجوال');
  await enter(r,'يضغط «تم»: تُنشأ الدعوة');
+ await tap(r,['أضف 1'],'«أضف 1»: تُنشأ الدعوة (للمحل «أضف وأرسل» تُنشئها مباشرة)',{opt:1,timeout:6,after:1200});
  await see(r,['(تجربة)'],'تظهر الدعوة في متابعة من أضفتَهم',30);
 }
 async function newcomer(){
