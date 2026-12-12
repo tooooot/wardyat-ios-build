@@ -50,8 +50,11 @@ def cdp_pages():
         return [p for p in json.load(r) if p.get('type') == 'page']
 
 
-PROBE = r"""(function(){var ph=document.querySelector('flt-semantics-placeholder');if(ph&&!window.__sem){window.__sem=1;try{ph.click()}catch(e){}}
-var out=[];document.querySelectorAll('flt-semantics').forEach(function(e){var l=e.getAttribute('aria-label')||'';if(l)out.push(l.trim().slice(0,80))});
+PROBE = r"""(function(){var ph=document.querySelector('flt-semantics-placeholder');
+if(ph&&!document.querySelector('flt-semantics-host flt-semantics')){try{ph.click();ph.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));ph.dispatchEvent(new Event('focus'))}catch(e){}}
+var seen={},out=[];function add(l){l=(l||'').replace(/\s+/g,' ').trim().slice(0,80);if(l&&!seen[l]){seen[l]=1;out.push(l)}}
+document.querySelectorAll('[aria-label]').forEach(function(e){add(e.getAttribute('aria-label'))});
+document.querySelectorAll('flt-semantics').forEach(function(e){add(e.textContent)});
 return JSON.stringify({u:location.href.slice(0,140),t:out.slice(0,60),b:(document.body&&document.body.innerText||'').slice(0,240)})})()"""
 
 
@@ -130,6 +133,8 @@ def run_kind(kind, idx):
         rec.stop = True; time.sleep(1)
         rec_p.terminate(); time.sleep(3)
         sh('pull', '/sdcard/e2e.mp4', f'{d}/video.mp4')
+        # لوحات صور من الفيديو (إطاران في الثانية): تُراجَع عيناً لالتقاط ما يظهر ويختفي
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f'{d}/video.mp4', '-vf', 'fps=2,scale=216:-1,tile=10x4', f'{d}/sheet_%02d.png'], capture_output=True)
         res['state'] = st
         res['bound_after_inject_s'] = None if bound_at is None else round(bound_at - t_inj, 1)
         # الحكم
