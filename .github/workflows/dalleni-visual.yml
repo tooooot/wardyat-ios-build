@@ -31,6 +31,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: السيناريو
         run: python3 apps/dalleni-scenario/visual.py apps/dalleni-server /tmp/vis/out ${{ matrix.scenario }}
+        env:
+          LIVE_URL: https://moallem.wardyat.net
+          LIVE_TOKEN: ${{ secrets.LAB5_LIVE_TOKEN }}
       - name: تسليم النتائج
         if: always()
         run: |

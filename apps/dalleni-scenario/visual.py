@@ -26,13 +26,24 @@ LOG = open(os.path.join(OUT, 'run.log'), 'w')
 def log(*a):
     s = ' '.join(str(x) for x in a); print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
 
+LIVE = os.environ.get('LIVE_URL'); LTOK = os.environ.get('LIVE_TOKEN')
+def push(pg, cap, done=''):   # بثّ لقطة إلى صفحة المشاهدة (لا يوقف الاختبار إن فشل)
+    if not (LIVE and LTOK): return
+    try:
+        import urllib.parse
+        jpg = pg.screenshot(type='jpeg', quality=55, timeout=8000)
+        q = urllib.parse.urlencode({'scn': SCN, 'cap': cap[:180], 'done': done})
+        urllib.request.urlopen(urllib.request.Request(f'{LIVE}/lab5live/{LTOK}/frame?{q}', data=jpg, method='POST', headers={'content-type': 'image/jpeg'}), timeout=8)
+    except Exception as e:
+        log('live fail', str(e)[:100])
+
 def lab_request():
     d = json.load(open(os.path.join(DB, 'db.json')))
     c = (d.get('lab5') or {}).get('users', {}).get('customer')
     rs = sorted([r for r in d.get('requests', {}).values() if r.get('customerId') == c], key=lambda r: r.get('createdAt', 0))
     return rs[-1] if rs else None
 
-ok = False; why = ''
+ok = False; why = ''; c = ''
 t0 = time.time(); n = 0
 try:
     with sync_playwright() as p:
@@ -51,11 +62,13 @@ try:
             if c != last:
                 pg.wait_for_timeout(1200); n += 1
                 pg.screenshot(path=os.path.join(OUT, f's{n:03d}.png')); log(int(time.time() - t0), c); last = c
+            push(pg, c)
             if 'توقف' in c: why = c; break
             if 'انتهى السيناريو' in c: ok = True; break
             pg.wait_for_timeout(1500)
         if not ok and not why: why = 'انتهت المهلة'
         pg.screenshot(path=os.path.join(OUT, 'final.png'))
+        push(pg, c, 'ok' if ok else 'fail ' + why[:60])
         b.close()
 except Exception as e:
     why = f'استثناء: {e}'
