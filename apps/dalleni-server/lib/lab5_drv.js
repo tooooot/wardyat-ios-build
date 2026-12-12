@@ -93,6 +93,7 @@
       else if (d.cmd === 'type') out = await type(a.text);
       else if (d.cmd === 'enter') out = enter();
       else if (d.cmd === 'star') { var end = Date.now() + (a.timeout || 30) * 1000, s = null; var k = 0; while (!s && Date.now() < end) { s = stars(a.anchor, a.which); if (!s) { k++; if (k > 2) wheel(k % 6 < 4 ? 300 : -1200); await sleep(700); } } if (s) { last = s; out = { x: s.x, y: s.y }; } else out = { error: 'لا نجوم' }; }
+      else if (d.cmd === 'go') { out = { ok: true }; try { localStorage.clear(); document.cookie.split(';').forEach(function (c) { document.cookie = c.split('=')[0] + '=;expires=Thu,01 Jan 1970 00:00:00 GMT;path=/'; }); } catch (_) {} setTimeout(function () { location.href = a.url; }, 50); }
       else if (d.cmd === 'ping') out = { ok: true, ready: !!document.querySelector('flt-semantics-placeholder, flt-semantics-host') };
       else out = { error: 'أمر غير معروف' };
     } catch (e) { out = { error: String(e) }; }

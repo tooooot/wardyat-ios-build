@@ -14,7 +14,9 @@ const LOCAL = process.env.LAB5_LOCAL || '';
 const SCHEME = LOCAL ? 'http' : 'https';
 const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
-const SCENARIOS = [['full', '▶ العمل كاملاً حتى الدفع والتقييم'], ['chase', '▶ فني لا يتحرك: ملاحقة حتى المالك'], ['cancel', '▶ العميل يلغي طلبه'], ['nofind', '▶ طلب بلا فني: المحل ثم المشرف ثم المالك'], ['low', '▶ تقييم منخفض']];
+const SCENARIOS = [
+  ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
+  ['full', '▶ العمل كاملاً حتى الدفع والتقييم'], ['chase', '▶ فني لا يتحرك: ملاحقة حتى المالك'], ['cancel', '▶ العميل يلغي طلبه'], ['nofind', '▶ طلب بلا فني: المحل ثم المشرف ثم المالك'], ['low', '▶ تقييم منخفض']];
 
 // ── البث المباشر: متصفح الاختبار على GitHub يرفع لقطة كل ثانيتين، وصفحة المشاهدة تعرضها
 // رمز الرفع (سرّ GitHub) غير رمز المشاهدة (الرابط الذي يُشارَك). كلاهما ملف في مجلد البيانات
@@ -221,7 +223,6 @@ async function common(){
  await see('worker',['عرضي','التالي لك'],'يصل الطلب للفني فوراً: «طلب جديد»',60);
  await tap('worker',['عرضي','التالي لك'],'الفني يضغط «عرضي» ليقدّم عرضه');
  await tap('worker',['عرضي'],'يفتح العرض',{opt:1,timeout:4});
- await tap('worker',['30'],'يختار: أصل خلال 30 دقيقة');
  await tap('worker',['بسعري','100 ريال'],'يختار السعر',{opt:1,timeout:8});
  await tap('worker',['أرسل:'],'يرسل العرض',{opt:1,timeout:6});
  await see('customer',['اختيار'],'يصل العرض للعميل: السعر وموعد الوصول وتقييم الفني',60);
@@ -251,7 +252,26 @@ async function FULL(which){await common();
   await see('customer',['قيّم الفني','كيف كانت'],'انتهت الخدمة: العميل يُسأل عن التقييم',40);
   await star('customer','قيّم الفني',which?'العميل يعطي نجمة واحدة ★':'العميل يضغط النجمة الخامسة ★★★★★',which);
   await see('customer',['شكراً لتقييمك','التقييم'],'وصل التقييم',20,{opt:1})}
+// ── سيناريوهات التوظيف: الداعي يضيف شخصاً بالاسم والجوال، فيصل «المدعو» (الجوال الجديد) رابطه ويرى صفحته
+async function invite(r,kindTxt){
+ await tap(r,['أكتب الاسم والرقم'],'يضغط «أكتب الاسم والرقم»',{after:900});
+ await type(r,'فلان '+kindTxt+' (تجربة)','يكتب الاسم');
+ await enter(r,'يضغط «التالي»');
+ await type(r,'0500000001','يكتب الجوال');
+ await enter(r,'يضغط «تم»: تُنشأ الدعوة');
+ await see(r,['(تجربة)'],'تظهر الدعوة في متابعة من أضفتَهم',30);
+}
+async function newcomer(){
+ const j=await (await fetch(location.pathname.replace(/\/$/,'')+'/invite')).json();
+ if(!j.link) fail('customer','لا رابط دعوة',{error:'لم تُنشأ الدعوة'});
+ cap('customer','المدعو يفتح رابطه من الواتساب (جلسة جديدة بلا حساب)');
+ {const u=new URL(j.link,location.href);await call('customer','go',{url:ORIG('customer')+u.pathname+u.search})}
+ N++;KIND='see';cap('customer','المدعو يرى صفحة دعوته: اسمه وزرّا الدخول بجوجل وآبل');await sleep(9000);
+}
 const SC={
+ rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فنيون','الفنيين'],'يختار الفنيين');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
+ rshop:async()=>{await tap('area',['الأشخاص'],'المشرف يفتح «الأشخاص»');await tap('area',['محلات','المحلات'],'يختار المحلات');await tap('area',['أضف محلاً'],'«أضف محلاً»');await invite('area','محل');await newcomer()},
+ rshopw:async()=>{await tap('shop',['فريقي'],'المحل يفتح «فريقي»');await tap('shop',['أضف فنيين','أضف فني'],'«أضف فنيين»');await invite('shop','فني');await newcomer()},
  chase:async()=>{await fetch(location.pathname.replace(/\\/$/,'')+'/auto?on=0',{method:'POST'});await common();
   await waitFor('worker',['لا أستطيع','سأتأخر'],'الفني لم يضغط «في الطريق». بعد دقيقتين تبدأ ملاحقته',300);
   await see('worker',['لا أستطيع'],'تبدأ الملاحقة عند الفني: «العميل ينتظرك» بثلاثة أزرار',5);
@@ -321,6 +341,13 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
       res.writeHead(204); res.end(); });
     return true;
   }
+  const iv = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/invite$/);   // رابط آخر دعوة أنشأها سيناريو التوظيف (يفتحه «المدعو» في الجوال الجديد)
+  if (iv && req.method === 'GET') {
+    if (iv[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const net = require('./network'); const all = Object.values(net.invites()).filter((i) => /\(تجربة\)/.test(i.name)).sort((a, b) => b.createdAt - a.createdAt);
+    const i = all[0]; res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(i ? { link: net.view(i).link, type: i.type, name: i.name, n: all.length } : { link: null })); return true;
+  }
   const au = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/auto$/);   // تشغيل/إيقاف الخطوات التلقائية للفني (الملاحقة تحتاج فنياً لا يتحرك)
   if (au && req.method === 'POST') {
     if (au[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
@@ -350,6 +377,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
 function reset() {
   const db = d(); const L = db.lab5; if (!L) return { ok: true, n: 0 };
   L.auto = true;
+  try { const inv = require('./network').invites(); for (const [k, v] of Object.entries(inv)) if (/\(تجربة\)/.test(v.name)) delete inv[k]; } catch (e) { /* لا شيء */ }   // دعوات التوظيف التجريبية تُمحى
   const lab = new Set(Object.values(L.users || {})); let n = 0; const now = Date.now();
   for (const r of Object.values(db.requests || {})) {
     if (!lab.has(r.customerId) || ['done', 'cancelled', 'expired'].includes(r.status)) continue;
