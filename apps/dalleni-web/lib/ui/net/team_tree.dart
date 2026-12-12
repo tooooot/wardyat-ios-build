@@ -122,7 +122,10 @@ class _TeamTreeState extends State<TeamTree> {
           child: Row(children: [
             Icon(_kindIcon[n['kind']] ?? Icons.person, color: c, size: 22),
             const SizedBox(width: 8),
-            Expanded(child: Text('${n['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: n['pending'] == true ? const Color(0xFF5B6478) : Colors.black))),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${n['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: n['pending'] == true ? const Color(0xFF5B6478) : Colors.black)),
+              if (n['pending'] == true) Text(_stAr['${n['status']}'] ?? '', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c)),
+            ])),
             if ((n['count'] ?? 0) > 0) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: c.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)), child: Text('${n['count']}', style: TextStyle(fontWeight: FontWeight.w900, color: c))),
             if (kids.isNotEmpty) IconButton(visualDensity: VisualDensity.compact, icon: Icon(open ? Icons.expand_less : Icons.expand_more), onPressed: () => setState(() => open ? _open.remove(id) : _open.add(id))),
           ]),
