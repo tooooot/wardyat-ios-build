@@ -1073,6 +1073,9 @@ class _DashboardState extends State<_Dashboard> {
   }
 
 
+  /// عمل جارٍ أو طلب جديد: الشاشة للمهمة وحدها (الإعداد والإحصاء والعمولة تنتظر في «ملفي» و«الأرباح»)
+  bool get _busy => _open.isNotEmpty || _assigned.any((x) => x['status'] != 'done');
+
   /// بطاقة واحدة: ما يفعله الفني الآن
   Widget? _next() {
     final job = _assigned.where((x) => x['status'] != 'done' && x['status'] != 'quoted').firstOrNull;
@@ -1080,10 +1083,10 @@ class _DashboardState extends State<_Dashboard> {
     final unpaid = due > 0 && ((w['paymentPending'] ?? 0) as num) < due;
     final (String, String, IconData, VoidCallback)? t = job != null
         ? ('التالي لك: عملك الجاري', 'افتح «مهامي» وأكمله', Icons.build, () => setState(() => _tab = 1))
-        : unpaid
-            ? ('التالي لك: سدّد العمولة', 'حوّلها ثم ارفع الإيصال', Icons.account_balance_wallet, () => Navigator.of(context).push(workerEarningsRoute()))
-            : _open.isNotEmpty
-                ? ('التالي لك: طلب قريب', 'قدّم عرضك قبل أن ينتهي', Icons.local_offer, () => setState(() => _tab = 0))
+        : _open.isNotEmpty
+            ? ('التالي لك: طلب قريب', 'قدّم عرضك قبل أن ينتهي', Icons.local_offer, () => setState(() => _tab = 0))
+            : unpaid
+                ? ('التالي لك: سدّد العمولة', 'حوّلها ثم ارفع الإيصال', Icons.account_balance_wallet, () => Navigator.of(context).push(workerEarningsRoute()))
                 : null;
     return t == null ? null : Padding(padding: const EdgeInsets.only(bottom: 8), child: TaskCard(key: const Key('next_task'), icon: t.$3, title: t.$1, sub: t.$2, onTap: t.$4));
   }
@@ -1154,7 +1157,7 @@ class _DashboardState extends State<_Dashboard> {
             ),
           ),
               // «السكرتير» للفني: سطر واحد بأهم خطوة (طلب جارٍ، قبول المحل، الاستقبال، الهوية، العمولة) وزر حلّها
-              Padding(padding: const EdgeInsets.only(top: 8), child: TaskFlow(key: const Key('worker_secretary'), compact: true, hide: const ['wr:'], path: '/api/worker/tasks', onGo: (go) {
+              Padding(padding: const EdgeInsets.only(top: 8), child: TaskFlow(key: const Key('worker_secretary'), compact: true, hide: ['wr:', if (_busy) ...['wid:', 'winv:', 'card:', 'wshop:']], path: '/api/worker/tasks', onGo: (go) {
                 if (go == 'online') { _toggle(true); } else if (go == 'identity') { pickAndUpload(context, '/api/worker/identity', width: 1400, after: session.refresh); } else if (go == 'collect') { Navigator.of(context).push(workerEarningsRoute()); }
               })),
             ]),
@@ -1170,7 +1173,7 @@ class _DashboardState extends State<_Dashboard> {
                 Card(color: cs.tertiary.withValues(alpha: .1), child: const Padding(padding: EdgeInsets.all(12), child: Text('نراجع بياناتك قبل ظهورك للعملاء. وإن كنت مرشَّحاً من محل فسيصلك الطلب عبره مباشرة.', style: TextStyle(height: 1.6)))),
               // شكوى، ثم عمل جارٍ، ثم دفع، ثم طلب جديد
               if (_tickets == 0) ?_next(),
-              Container(
+              if (!_busy) Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(color: cs.primary.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
                 child: Row(children: [
@@ -1184,11 +1187,11 @@ class _DashboardState extends State<_Dashboard> {
                   ]),
                 ]),
               ),
-              const _ShopNotice(),
-              const _EstTask(),
+              if (!_busy) const _ShopNotice(),
+              if (!_busy) const _EstTask(),
               if (w['needsSponsor'] == true)
                 Card(color: const Color(0xFFFFE6C7), child: ListTile(key: const Key('sponsor_banner'), leading: const Icon(Icons.warning_amber_rounded), title: const Text('أكمل بيانات المحل لتصلك الطلبات'), trailing: const Icon(Icons.chevron_left), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))))),
-              if ((w['commissionDue'] ?? 0) > 0)
+              if (!_busy && (w['commissionDue'] ?? 0) > 0)
                 GestureDetector(
                   onTap: () => Navigator.of(context).push(workerEarningsRoute()),
                   child: Container(

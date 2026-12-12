@@ -41,10 +41,8 @@ class _AreasBannerState extends State<AreasBanner> {
     final best = d['best'] == null ? null : Map<String, dynamic>.from(d['best'] as Map);
     void open(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => load());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Progress(title: 'أحياء مقفلة', done: (d['closed'] ?? 0) as int, total: d['total'] as int, hint: best == null ? '' : '${best['name']} فيه ${shopsAr(best['reachable'] as num)} بلا مشرف'),
       if (best != null) TaskCard(key: const Key('areas_best'), icon: Icons.map_outlined, title: 'عيّن مشرف ${best['name']}', sub: 'اختر من أكبر محلاته وأرسل الدعوة', onTap: () => open(AreaScreen(id: '${best['id']}'))),
-      if (session.isOwner) InfoRow(key: const Key('areas_add_self'), icon: Icons.person_add_alt_1, title: 'أضيف مشرفاً بنفسي', sub: 'باسمه وجواله، وتختار حيّه', onTap: () => open(const AddSupervisorScreen())),
-      InfoRow(key: const Key('areas_all'), icon: Icons.grid_view_outlined, title: 'كل المناطق', onTap: () => open(const AreasScreen())),
+      InfoRow(key: const Key('areas_all'), icon: Icons.dashboard_outlined, title: 'لوحة الإدارة', sub: 'أحياء مقفلة ${d['closed'] ?? 0} من ${d['total']} · المشرفون وكل المناطق', onTap: () => open(const AreasScreen())),
       const SizedBox(height: 10),
     ]);
   }
@@ -87,6 +85,7 @@ class _AreasState extends State<AreasScreen> {
               onRefresh: load,
               child: ListView(key: const Key('areas_list'), padding: const EdgeInsets.all(14), children: [
                 Progress(title: 'أحياء مقفلة', done: (d['closed'] ?? 0) as int, total: d['total'] as int, hint: 'المقفل: له مشرف، وفيه محل بفني اتصل. لها مشرف: ${d['covered']}'),
+                if (session.isOwner) InfoRow(key: const Key('areas_add_self'), icon: Icons.person_add_alt_1, title: 'أضيف مشرفاً بنفسي', sub: 'باسمه وجواله، وتختار حيّه', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddSupervisorScreen()))),
                 for (final r in [...maps(d['items'])]..sort((a, b) => ((a['supervisor'] == null ? 0 : 1) - (b['supervisor'] == null ? 0 : 1)) != 0 ? ((a['supervisor'] == null ? 0 : 1) - (b['supervisor'] == null ? 0 : 1)) : ((b['reachable'] ?? 0) as num).compareTo((a['reachable'] ?? 0) as num)))
                   InfoRow(
                     key: Key('area_${r['id']}'),

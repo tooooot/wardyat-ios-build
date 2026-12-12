@@ -41,7 +41,7 @@ void main() {
     expect(find.textContaining('ترشيح'), findsNothing);
     expect(find.textContaining('فريقنا'), findsNothing);
     expect(find.descendant(of: find.byType(AppBar), matching: find.byTooltip('الرئيسية')), findsOneWidget);
-    expect(find.byKey(const Key('back_map')), findsOneWidget);
+    expect(find.byKey(const Key('back_map')), findsNothing, reason: 'زر الخريطة حُذف: الرئيسية في الشريط العلوي');
     await closeApp(t);
   });
 
@@ -83,6 +83,8 @@ void main() {
     await openWith(t, request());
     server.json('POST', '/api/requests/q1/cancel', request(status: 'cancelled'));
     server.json('GET', '/api/requests/active', {'request': null});
+    await t.tap(find.byKey(const Key('req_menu')));
+    await settle(t);
     await t.tap(find.byKey(const Key('cancel_request')));
     await settle(t);
     await t.tap(find.byKey(const Key('confirm_yes')));
@@ -98,6 +100,8 @@ void main() {
     await openWith(t, request());
     server.json('POST', '/api/requests/q1/cancel', request(status: 'cancelled'));
     server.json('GET', '/api/requests/active', {'request': null});
+    await t.tap(find.byKey(const Key('req_menu')));
+    await settle(t);
     await t.tap(find.byKey(const Key('cancel_request')));
     await settle(t);
     // ورقة التأكيد تجلس فوق الشريط السفلي مباشرة: الشريط ظاهر وغير مغطى، وزرّاها عريضان جنباً إلى جنب

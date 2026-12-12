@@ -421,7 +421,7 @@ class _RequestScreenState extends State<RequestScreen> {
     final init = decision ? (w == null ? (.3 + .17 * offers.length).clamp(.45, .7).toDouble() : .66) : (tracking ? .38 : .42);
     return Scaffold(
       bottomNavigationBar: GlobalFooter.active ? null : CustomerNavBar(index: 1, onTap: (v) { customerTab.value = v; Navigator.of(context).popUntil((x) => x.isFirst); }),
-      appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [Text('طلب ${craftName(r['craft'])}'), if (Realtime.connected) ...[const SizedBox(width: 8), const Icon(Icons.circle, size: 9, color: Color(0xFF5CB85C)), const SizedBox(width: 3), const Text('مباشر', style: TextStyle(fontSize: 12))]]), centerTitle: true, actions: [if (w == null) IconButton(key: const Key('support_btn'), tooltip: tr('راسلنا'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.chat_bubble_outline)), if (w != null && r['warrantyJob'] != true) IconButton(key: const Key('report_btn'), tooltip: tr('أبلغ عن مشكلة'), onPressed: _report, icon: const Icon(Icons.flag_outlined)), IconButton(tooltip: tr('الرئيسية'), onPressed: _home, icon: const Icon(Icons.home_outlined))]),
+      appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [Text('طلب ${craftName(r['craft'])}'), if (Realtime.connected) ...[const SizedBox(width: 8), const Icon(Icons.circle, size: 9, color: Color(0xFF5CB85C)), const SizedBox(width: 3), const Text('مباشر', style: TextStyle(fontSize: 12))]]), centerTitle: true, actions: [if (w == null && const ['searching', 'open', 'waiting'].contains(status)) PopupMenuButton<String>(key: const Key('req_menu'), tooltip: tr('المزيد'), onSelected: (_) async { if (await confirmSheet(context, 'تتراجع عن الطلب؟', yes: 'ألغِ الطلب', no: 'أبقِه')) _cancelWithReason(); }, itemBuilder: (_) => [PopupMenuItem<String>(key: const Key('cancel_request'), value: 'cancel', enabled: !_busy, child: const Text('إلغاء الطلب', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFC5392B))))]), if (w == null) IconButton(key: const Key('support_btn'), tooltip: tr('راسلنا'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(requestId: '', worker: false, peer: 'راسلنا', support: true, extra: {'lat': r['lat'], 'lng': r['lng'], 'craft': r['craft']}))), icon: const Icon(Icons.chat_bubble_outline)), if (w != null && r['warrantyJob'] != true) IconButton(key: const Key('report_btn'), tooltip: tr('أبلغ عن مشكلة'), onPressed: _report, icon: const Icon(Icons.flag_outlined)), IconButton(tooltip: tr('الرئيسية'), onPressed: _home, icon: const Icon(Icons.home_outlined))]),
       body: Stack(children: [
         // الخريطة بملء الشاشة دائماً، والكاميرا تُضبط فوق الورقة؛ سحب الورقة للأسفل يكشف مزيداً منها
         Positioned.fill(
@@ -597,14 +597,7 @@ class _RequestScreenState extends State<RequestScreen> {
       out.add(_searchCard(r, status, cs));
     }
     out.add(const SizedBox(height: 12));
-    // الخريطة هي الزر الرئيسي بعرض الشاشة، والإلغاء نص صغير تحته حتى لا يُضغط بالخطأ
-    out.add(FilledButton.icon(key: const Key('back_map'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _home, icon: const Icon(Icons.map_outlined), label: const Text('الخريطة')));
-    out.add(Builder(builder: (bc) => Center(child: TextButton(
-      key: const Key('cancel_request'),
-      style: TextButton.styleFrom(foregroundColor: const Color(0xFFC5392B)),
-      onPressed: _busy ? null : () async { if (await confirmSheet(bc, 'تتراجع عن الطلب؟', yes: 'ألغِ الطلب', no: 'أبقِه')) _cancelWithReason(); },
-      child: const Text('إلغاء الطلب', style: TextStyle(fontWeight: FontWeight.w700)),
-    ))));
+    // «الخريطة» محذوفة (الرئيسية في الشريط العلوي)، و«إلغاء الطلب» في قائمة ⋯ أعلى الشاشة: لا يُضغط بالخطأ
     return out;
   }
 

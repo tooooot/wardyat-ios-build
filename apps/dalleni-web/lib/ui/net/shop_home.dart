@@ -169,7 +169,9 @@ class _ShopHomeState extends State<ShopHome> {
     if (workers.isNotEmpty) out.add(_teamNow());
     final near = maps(st?['openRequests']).length;
     if (near > 0) out.add(Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('طلبات قربك الآن: $near، ومتصل من فريقك: $online', key: const Key('shop_demand'), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFA14F00)))));
-    if (!hidePhotoTip && !viewing && session.user?['photo'] == null && session.worker?['photo'] == null) {
+    final ready = [workers.isNotEmpty, verified > 0, online > 0].where((x) => x).length;
+    // بطاقة واحدة للإعداد: الصورة الاختيارية لا تزاحم حتى يجهز المحل
+    if (ready == 3 && !hidePhotoTip && !viewing && session.user?['photo'] == null && session.worker?['photo'] == null) {
       out.add(Card(key: const Key('photo_tip'), child: ListTile(
         leading: const Icon(Icons.add_a_photo_outlined),
         title: const Text('أضف صورتك (اختياري)'),
@@ -178,7 +180,6 @@ class _ShopHomeState extends State<ShopHome> {
         trailing: IconButton(key: const Key('photo_tip_close'), icon: const Icon(Icons.close), onPressed: () => setState(() => hidePhotoTip = true)),
       )));
     }
-    final ready = [workers.isNotEmpty, verified > 0, online > 0].where((x) => x).length;
     if (ready < 3) out.add(Progress(title: ready == 3 ? 'محلك جاهز للطلبات' : 'جهّز محلك للطلبات', done: ready, total: 3, hint: workers.isEmpty ? 'أول خطوة: فني واحد' : verified == 0 ? 'اقبل فنييك' : online == 0 ? 'اطلب من فنييك تفعيل «متصل»' : 'تستقبل الطلبات الآن'));
     final partner = Map<String, dynamic>.from((st?['partner'] ?? {}) as Map);
     if (partner['status'] == 'suspended') out.add(InfoRow(icon: Icons.block, title: 'حسابك موقوف', sub: '${partner['suspendReason'] ?? 'تواصل مع الإدارة'}'));
@@ -195,7 +196,7 @@ class _ShopHomeState extends State<ShopHome> {
     }
     if (open.isNotEmpty || pending.isNotEmpty) out.add(InfoRow(icon: Icons.person_add_alt, title: 'أضف فنيين', onTap: _addWorkers));
     final qr = '${st?['qr']?['link'] ?? ''}';
-    if (workers.isNotEmpty && qr.isNotEmpty) out.add(InfoRow(key: const Key('add_customers'), icon: Icons.group_add_outlined, title: 'أضف عملاءك', sub: 'دعوة باسم محلك من واتساب', onTap: () => _push(AddCustomersScreen(shopName: shopName, link: qr))));
+    if (ready == 3 && workers.isNotEmpty && qr.isNotEmpty) out.add(InfoRow(key: const Key('add_customers'), icon: Icons.group_add_outlined, title: 'أضف عملاءك', sub: 'دعوة باسم محلك من واتساب', onTap: () => _push(AddCustomersScreen(shopName: shopName, link: qr))));
     return out;
   }
 
