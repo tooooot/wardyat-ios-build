@@ -12,6 +12,7 @@ Future<void> staffApp(WidgetTester t, {String role = 'ops', bool launcherWorks =
   await setupApp(t, user: u, staffMode: true, launcherWorks: launcherWorks);
   server.json('GET', '/api/me', u);
   server.json('GET', '/api/admin/overview', {'alerts': 2, 'manualPending': 3});
+  server.json('GET', '/api/admin/team', {'root': {'id': 'root', 'kind': 'owner', 'name': 'م', 'status': 'linked', 'kids': []}, 'summary': {'total': 0, 'linked': 0, 'pending': 0, 'week': 0}});
   server.json('GET', '/api/admin/actions', {'cards': [
     {'key': 'stuck', 'icon': 'assignment_late', 'title': 'طلبات تحتاج تدخلك', 'count': 2, 'go': 'alerts', 'sev': 'critical', 'tops': ['طلب مكيفات بلا ترشيح']},
   ]});
@@ -73,7 +74,7 @@ Future<void> openAlerts(WidgetTester t) async {
 Future<void> goPeople(WidgetTester t, String seg) async {
   await t.tap(nav('الأشخاص'));
   await settle(t, 5);
-  if (seg != 'workers') { await t.ensureVisible(find.byKey(Key('seg_$seg'))); await t.tap(find.byKey(Key('seg_$seg'))); await settle(t, 8); }
+  { await t.ensureVisible(find.byKey(Key('seg_$seg'))); await t.tap(find.byKey(Key('seg_$seg'))); await settle(t, 8); }
 }
 
 /// «المزيد» ← القسم ← اللسان: ثلاث ضغطات على الأكثر
@@ -1310,13 +1311,13 @@ void moreByRoleTests() {
     await closeApp(t);
   });
 
-  testWidgets('الأشخاص: يتذكر آخر قسم فتحه المدير فيفتح عليه مباشرة', (t) async {
+  testWidgets('الأشخاص: يفتح دائماً على «فريقي» (جيش الداعي) مهما كان آخر قسم', (t) async {
     await staffApp(t);
-    server.json('GET', '/api/admin/people/supervisor', {'role': 'supervisor', 'reasons': [], 'items': []});
     await (await SharedPreferences.getInstance()).setString('people_seg', 'supervisors');
     await t.tap(nav('الأشخاص'));
     await settle(t, 8);
-    expect(find.byKey(const Key('role_supervisor')), findsOneWidget);
+    expect(find.byKey(const Key('team_views')), findsOneWidget);
+    expect(find.byKey(const Key('role_supervisor')), findsNothing);
     await closeApp(t);
   });
 
@@ -1328,11 +1329,10 @@ void moreByRoleTests() {
     await closeApp(t);
   });
 
-  testWidgets('مشرف المنطقة: «الأشخاص» يفتح على «محل» وفيه زر «أضف محلاً» الظاهر، لا على «فني» الفارغ', (t) async {
+  testWidgets('مشرف المنطقة: «الأشخاص» فيها قسم «محل» وفيه زر «أضف محلاً» الظاهر', (t) async {
     await staffApp(t, role: 'area');
     server.json('GET', '/api/admin/people/shop', {'role': 'shop', 'reasons': [], 'items': []});
-    await t.tap(nav('الأشخاص'));
-    await settle(t, 8);
+    await goPeople(t, 'shops');
     expect(find.byKey(const Key('role_shop')), findsOneWidget);
     expect(find.byKey(const Key('add_shop')), findsOneWidget);
     await closeApp(t);
