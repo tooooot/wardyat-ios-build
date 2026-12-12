@@ -134,7 +134,10 @@ def run_kind(kind, idx):
         rec_p.terminate(); time.sleep(3)
         sh('pull', '/sdcard/e2e.mp4', f'{d}/video.mp4')
         # لوحات صور من الفيديو (إطاران في الثانية): تُراجَع عيناً لالتقاط ما يظهر ويختفي
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f'{d}/video.mp4', '-vf', 'fps=2,scale=216:-1,tile=10x4', f'{d}/sheet_%02d.png'], capture_output=True)
+        try:
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f'{d}/video.mp4', '-vf', 'fps=2,scale=216:-1,tile=10x4', f'{d}/sheet_%02d.png'], capture_output=True)
+        except Exception as e:
+            res['notes'].append('تعذّر استخراج الإطارات: %s' % e)
         res['state'] = st
         res['bound_after_inject_s'] = None if bound_at is None else round(bound_at - t_inj, 1)
         # الحكم
