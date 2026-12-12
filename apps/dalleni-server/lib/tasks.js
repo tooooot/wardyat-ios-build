@@ -224,8 +224,9 @@ function supportTasks(owner) {
 // ───── حلول تكتمل داخل البطاقة (طلب المالك 2026-12-10: «بعض الإجراءات تفتح صفحة أتوه فيها؛ أوصلني لنهاية كل إجراء»)
 // الصورة (هوية/سيارة/إيصال) تُعرض في البطاقة، والقرار بزر. لا فتح صفحة إلا لما هو مسار موجّه بذاته (رحلة المشرف، المنشورات)
 
-function payTasks() {
-  return (require('./finance').report().pendingPayments || []).map((p) => ({
+function payTasks(lab) {
+  // كل عالم يرى حوالاته: حوالة فنيّ التجربة لا تظهر للمالك الحقيقي، وبالعكس
+  return (require('./finance').report().pendingPayments || []).filter((p) => !!(d().workers[p.workerId] || {}).test === !!lab).map((p) => ({
     id: `pay:${p.id}`, icon: 'payments', sev: 'critical',
     what: `حوالة ${p.amount || ''} ريال من ${p.worker || 'فني'}`,
     why: [p.ref, p.at ? ago(p.at) : null].filter(Boolean).join(' · '),
@@ -861,7 +862,7 @@ function list(admin, scope, ctx = {}) {
     else if (owner && k === 'sup_stalled') supInviteTasks().forEach(push);
     else if (k === 'nosup' || k === 'shops_nosup') continue;   // أقرب مشرف يغطي بالنيابة تلقائياً، والشاغر بطاقة توظيف واحدة (cover.hireTasks)
     else if (k === 'support') supportTasks(owner).forEach(push);
-    else if (k === 'payments') payTasks().forEach(push);
+    else if (k === 'payments') payTasks(lab).forEach(push);
     else if (k === 'comp') compTasks().forEach(push);
     else if (owner && k === 'identities') identityTasks().forEach(push);
     else if (owner && k === 'services') serviceTasks().forEach(push);
@@ -885,6 +886,7 @@ function list(admin, scope, ctx = {}) {
   const rank = { critical: 0, warn: 1, info: 2 };
   cl.sort((a, b) => rank[a.sev] - rank[b.sev]).forEach((t) => (t.sev === 'critical' ? items.splice(items.findIndex((x) => x.sev !== 'critical') < 0 ? items.length : items.findIndex((x) => x.sev !== 'critical'), 0, t) : push(t)));
   if (!owner && !lab) supRecruitTasks(admin, scope).forEach(push);
+  if (lab && owner) payTasks(true).forEach(push);   // عالم التجربة بلا بطاقات من الواقع، لكن حوالات فنيّه تُؤكَّد من مالكه
   if (!lab) { try { recruitChaseTasks(admin).forEach(push); } catch (e) { require('./store').logErr && require('./store').logErr(e); } }   // ملاحق التوظيف
   for (const r of Object.values(d().requests).filter((x) => inW(x) && (owner || scope.inScope(admin, x)))) {   // فني سُحب منه طلب ولم يبرر 6 ساعات ولم يُجمَّد: المشرف (نقد 2026-12-11)
     const last = (r.dropped || [])[(r.dropped || []).length - 1]; if (!last || Date.now() - last.at < 6 * 3600e3 || Date.now() - last.at > 3 * DAY) continue;

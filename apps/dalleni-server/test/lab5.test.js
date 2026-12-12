@@ -120,3 +120,12 @@ test('سكربت صفحة الجوالات يُحلَّل بلا أخطاء (خ�
   assert.ok(scripts.length >= 1);
   for (const js of scripts) assert.doesNotThrow(() => new Function(js));
 });
+
+test('حوالة فنيّ التجربة تظهر لمالك التجربة وحده لا للمالك الحقيقي', () => {
+  const store = require('../lib/store'); const tasks = require('../lib/tasks'); const D = store.data();
+  D.workers = D.workers || {}; D.workers.wl = { id: 'wl', name: 'فني تجربة', test: true }; D.workers.wr = { id: 'wr', name: 'فني حقيقي' };
+  D.payments = [{ id: 'pl', workerId: 'wl', amount: 10, ref: 'TRX1', at: Date.now(), status: 'pending' }, { id: 'pr', workerId: 'wr', amount: 20, ref: 'TRX2', at: Date.now(), status: 'pending' }];
+  const ids = (admin) => tasks.list(admin, { inScope: () => true, userInScope: () => true }, { can: () => true, expansionInvite: () => null }).items.map((t) => t.id);
+  assert.ok(ids({ role: 'owner', name: 'م', lab: true }).includes('pay:pl') && !ids({ role: 'owner', name: 'م', lab: true }).includes('pay:pr'), 'مالك التجربة: حوالته وحدها');
+  const real = ids({ role: 'owner', name: 'م' }); assert.ok(real.includes('pay:pr') && !real.includes('pay:pl'), 'المالك الحقيقي: حوالته وحدها');
+});
