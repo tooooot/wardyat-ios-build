@@ -1,4 +1,6 @@
 const test = require('node:test'); const assert = require('assert'); const vm = require('vm');
+const os = require('os'); const path = require('path'); const fs = require('fs');
+Object.assign(process.env, { DB_FILE: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dl-link-')), 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t' });   // لا يلمس بيانات الإنتاج
 const pages = require('../lib/netpages');
 
 test('التطبيق مثبّت: يُفتح هو أولاً، وإن بقيت الصفحة يكمل الدخول', () => {
@@ -46,4 +48,13 @@ test('إحصاء المسارات: تتوقف البوابة تلقائياً إ
   assert.strictEqual(net.gatewayOk('android'), false, 'البوابة 20% والويب 80%: تتوقف');
   for (let i = 0; i < 10; i++) inv['rgateway' + i].boundAt = Date.now();
   assert.strictEqual(net.gatewayOk('android'), true, 'تعافت: تعود');
+});
+
+test('رابط دعوة غُلبت بدعوة أعلى يفتح الفائزة بدل «انتهت الصلاحية»', () => {
+  const network = require('../lib/network'); const store = require('../lib/store'); const D = store.data(); const t = Date.now();
+  D.invites = D.invites || {};
+  D.invites.w1 = { id: 'w1', token: 'a'.repeat(32), type: 'supervisor', name: 'ز', phone: '9665', by: { type: 'owner' }, createdAt: t - 5, expiresAt: t + 1e6 };
+  D.invites.l1 = { id: 'l1', token: 'b'.repeat(32), type: 'shop', name: 'ز', phone: '9665', by: { type: 'supervisor' }, createdAt: t, expiresAt: 0, supersededBy: 'w1' };
+  const r = network.open('b'.repeat(32), 'Mozilla/5.0 Android', { k: 'web_open' });
+  assert.ok(!r.error, 'لا خطأ'); assert.equal(r.inv.id, 'w1');
 });

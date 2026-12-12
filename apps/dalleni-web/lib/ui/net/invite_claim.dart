@@ -1,12 +1,12 @@
 // «جاءتني دعوة من معلم»: من دخل التطبيق قبل أن يربط رابط دعوته يكتب رقمه الذي دُعي به، فيصل طلبه للمالك ويربطه بضغطة.
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../api.dart';
 import '../../main.dart' show session;
 import 'common.dart';
+import '../link_bind.dart' show LinkBinder;
 
-const _offKey = 'invite_card_off';
+bool _hiddenThisRun = false;
 
 Future<void> showInviteClaim(BuildContext context) async {
   final c = TextEditingController();
@@ -42,12 +42,13 @@ class _InviteClaimCardState extends State<InviteClaimCard> {
   @override
   void initState() {
     super.initState();
-    SharedPreferences.getInstance().then((p) { if (mounted) setState(() => off = p.getBool(_offKey) ?? false); }).catchError((_) {});
+    off = _hiddenThisRun;   // الإغلاق لهذه الجلسة فقط: يعود إن أعاد فتح التطبيق، فلا يضيع الطريق نهائياً
   }
 
   @override
   Widget build(BuildContext context) {
-    if (off || !session.loggedIn || session.isStaff || session.net != null || session.worker != null) return const SizedBox.shrink();
+    // رابط دعوة قيد الربط أو يُفحص الآن: لا نسأل «هل أرسل لك أحد دعوة؟» فهو يُربط وحده
+    if (off || LinkBinder.has || !session.loggedIn || session.isStaff || session.net != null || session.worker != null) return const SizedBox.shrink();
     return Card(
       key: const Key('invite_claim_card'), margin: const EdgeInsets.only(top: 8),
       child: ListTile(
@@ -55,7 +56,7 @@ class _InviteClaimCardState extends State<InviteClaimCard> {
         title: const Text('هل أرسل لك أحد دعوة من معلم؟', style: TextStyle(fontWeight: FontWeight.w800)),
         subtitle: const Text('اربط دعوتك برقم جوالك'),
         onTap: () => showInviteClaim(context),
-        trailing: IconButton(icon: const Icon(Icons.close), onPressed: () async { setState(() => off = true); try { (await SharedPreferences.getInstance()).setBool(_offKey, true); } catch (_) {} }),
+        trailing: IconButton(icon: const Icon(Icons.close), onPressed: () { _hiddenThisRun = true; setState(() => off = true); }),
       ),
     );
   }

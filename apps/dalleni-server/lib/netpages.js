@@ -192,7 +192,7 @@ function web(req, res, p, { html }) {
   if ((m = p.match(/^\/l\/([a-f0-9]{32})$/))) {
     const r = network.open(m[1], req.headers['user-agent'] || '', { k: 'web_open', ip: String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim() });
     if (!r.error) r.installed = network.appSeen(String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), req.headers['user-agent']);
-    html(res, r.error ? 404 : 200, linkPage(r, m[1])); return true;
+    html(res, r.error ? 404 : 200, linkPage(r, r.inv ? r.inv.token : m[1])); return true;
   }
   if ((m = p.match(/^\/l\/([a-f0-9]{32})\/go\/(google|apple)$/))) {
     const r = network.open(m[1], req.headers['user-agent'] || '', { k: 'web_login' });

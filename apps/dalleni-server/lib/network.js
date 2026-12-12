@@ -342,7 +342,9 @@ function proof(inv) {
 }
 const INAPP = /FBAN|FBAV|Instagram|Snapchat|TikTok|Line\/|; wv\)|WhatsApp/i;
 function open(token, ua, ev) {
-  const inv = byToken(token);
+  let inv = byToken(token);
+  // رابط دعوة غُلبت بدعوة أعلى لنفس الرقم: يفتح صاحب الرقم دعوة الفائزة بدل صفحة «انتهت الصلاحية» (2026-12-12)
+  for (let k = 0; inv && !inv.boundAt && inv.expiresAt < now() && inv.supersededBy && k < 3; k++) { const w = invites()[inv.supersededBy]; if (!w || w === inv) break; inv = w; token = w.token; }
   if (!inv) { log('bad_token', null, { message: 'رابط ربط غير موجود', ua, step: 'open' }); return { error: 'الرابط غير صالح. اطلب رابطاً جديداً ممن أرسله لك.' }; }
   if (!inv.boundAt && inv.expiresAt < now()) { log('expired', inv, { ua, step: 'open', message: 'انتهت صلاحية الرابط' }); return { error: 'انتهت صلاحية الرابط. اطلب رابطاً جديداً ممن أرسله لك.' }; }
   // معاينة الرابط التي ينشئها واتساب المرسِل (UA يبدأ بـWhatsApp/) ليست فتحاً من المرشح
