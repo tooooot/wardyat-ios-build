@@ -12,9 +12,10 @@ permissions:
 jobs:
   visual:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: 1   # على التوالي: المالك يتابع جوالاً واحداً في كل مرة
       matrix:
         scenario: ${{ fromJSON(inputs.scenarios || '["full","low","chase","cancel","nofind"]') }}
     steps:
