@@ -277,7 +277,9 @@ const SC={
   await see('owner',['(تجربة)'],'الشجرة: المدعو الجديد عقدة رمادية «لم يفتح الرابط»',30);
   await newcomer();
   await tap('owner',['اليوم'],'المالك يتنقل في الشريط السفلي',{after:900});await tap('owner',['الأشخاص'],'يعود إلى «الأشخاص»: تُفتح «فريقي» من جديد فتتحدّث العقدة',{after:1800});
-  await see('owner',['فتح الرابط ولم يسجّل'],'العقدة تغيّر لونها: فتح الرابط ولم يسجّل',30)},
+  await see('owner',['فتح الرابط ولم يسجّل'],'العقدة تغيّر لونها: فتح الرابط ولم يسجّل',30);
+  await tap('owner',['مشرف حي (تجربة)'],'يضغط اسم مسجَّل: تُفتح صفحته',{after:2200});
+  await see('owner',['مسجَّل فعلاً'],'صفحته: إثباتات تسجيله (حسابه، جهازه، رابطه) وتحكّمك فيه: أوقفه، احذفه، غيّر دوره',30);await sleep(6000)},
  rshop:async()=>{await tap('area',['الأشخاص'],'المشرف يفتح «الأشخاص»');await tap('area',['محل'],'يختار قسم «محل»');await tap('area',['أضف محلاً'],'«أضف محلاً»');await invite('area','محل');await newcomer()},
  rshopw:async()=>{await tap('shop',['فريقي'],'المحل يفتح «فريقي»');await tap('shop',['أضف فنيين','أضف فني'],'«أضف فنيين»');await invite('shop','فني');await newcomer()},
  chase:async()=>{await fetch(location.pathname.replace(/\\/$/,'')+'/auto?on=0',{method:'POST'});await common();
