@@ -6,6 +6,7 @@ import '../../api.dart';
 import '../ext.dart';
 import '../widgets.dart' show confirmSheet;
 import 'common.dart';
+import '../send_invite.dart' show sendInvite, confirmDidSend;
 import 'control_screen.dart';
 
 const _roleAr = {'supervisor': 'مشرف منطقة', 'shop': 'محل', 'worker': 'فني', 'est': 'مؤسسة'};
@@ -49,6 +50,24 @@ class _TeamPersonState extends State<TeamPerson> {
     Navigator.pop(context);
   }
 
+  /// بلا جهاز: يُكمَل بدعوته نفسها (لا دعوة جديدة تربكه) أو يُصرف النظر عنه بالإيقاف/الحذف أدناه
+  Widget _chase(Map<String, dynamic> x) {
+    final c = x['chase'] is Map ? Map<String, dynamic>.from(x['chase'] as Map) : null;
+    return Container(key: const Key('tp_chase'), margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFFFF4D6), borderRadius: BorderRadius.circular(12)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('كيف نكمل معه؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+      const SizedBox(height: 4),
+      Text(c == null ? 'ليست له دعوة محفوظة. أنشئ له دعوة من «الأشخاص» (لن تتكرر إن كانت موجودة).' : 'له دعوة قائمة: ${c['sentAt'] == null ? 'لم تُرسل' : 'أُرسلت'}${c['openedAt'] != null ? ' وفتح الرابط' : ''}. أعد إرسال الدعوة نفسها ولا تنشئ ثانية.'),
+      if (c != null) Padding(padding: const EdgeInsets.only(top: 8), child: FilledButton.icon(key: const Key('tp_resend'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), icon: const Icon(Icons.send), label: const Text('أعد إرسال دعوته نفسها'), onPressed: () async {
+        await sendInvite(context, '${c['wa']}');
+        if (!mounted || !await confirmDidSend(context, '${x['name'] ?? widget.name}')) return;
+        await call(context, () => Api.post('/api/admin/invites/${c['inviteId']}/sent', {}));
+        if (mounted) _load();
+      })),
+      const SizedBox(height: 6),
+      const Text('أو اصرف النظر عنه: أوقفه أو احذفه من التحكم أدناه.', style: TextStyle(color: Color(0xFF5B6478))),
+    ]));
+  }
+
   @override
   Widget build(BuildContext context) {
     final x = d;
@@ -71,8 +90,9 @@ class _TeamPersonState extends State<TeamPerson> {
         Container(
           key: const Key('tp_registered'), padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(color: (reg ? const Color(0xFF1E8E3E) : const Color(0xFFC8321E)).withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
-          child: Row(children: [Icon(reg ? Icons.verified_user_outlined : Icons.warning_amber_outlined, color: reg ? const Color(0xFF1E8E3E) : const Color(0xFFC8321E)), const SizedBox(width: 8), Expanded(child: Text(reg ? 'مسجَّل فعلاً: له حساب ودخل بدعوته' : 'لم يسجَّل بعد: دعوة فقط', style: const TextStyle(fontWeight: FontWeight.w800)))]),
+          child: Row(children: [Icon(reg ? Icons.verified_user_outlined : Icons.warning_amber_outlined, color: reg ? const Color(0xFF1E8E3E) : const Color(0xFFC8321E)), const SizedBox(width: 8), Expanded(child: Text(!reg ? (x['life'] == 'nodevice' ? 'بلا جهاز: لم يدخل التطبيق قط' : 'لم يسجَّل بعد: دعوة فقط') : x['life'] == 'online' ? 'مسجَّل ومتصل الآن' : x['life'] == 'idle' ? 'مسجَّل لكنه غير نشيط (غاب أكثر من 7 أيام)' : 'مسجَّل ونشيط', style: const TextStyle(fontWeight: FontWeight.w800)))]),
         ),
+        if (!reg) _chase(x),
         const SizedBox(height: 12),
         const Text('إثباتات التسجيل ومعلوماته', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         for (final f in facts) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

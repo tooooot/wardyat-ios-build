@@ -14,9 +14,13 @@ import '../../main.dart' show session;
 
 const _kindAr = {'owner': 'المالك', 'supervisor': 'مشرف', 'shop': 'محل', 'worker': 'فني'};
 const _kindIcon = {'owner': Icons.shield_outlined, 'supervisor': Icons.supervisor_account, 'shop': Icons.storefront, 'worker': Icons.engineering};
-const _stAr = {'new': 'لم تُرسل', 'sent': 'لم يفتح الرابط', 'opened': 'فتح الرابط ولم يسجّل', 'setup': 'سجّل ولم يكمل', 'linked': 'جاهز', 'stalled': 'توقّف طويلاً'};
+const _stAr = {'new': 'لم تُرسل', 'sent': 'لم يفتح الرابط', 'opened': 'فتح الرابط ولم يسجّل', 'setup': 'سجّل ولم يكمل', 'linked': 'جاهز', 'stalled': 'توقّف طويلاً', 'online': 'متصل الآن', 'active': 'نشيط', 'idle': 'غير نشيط', 'nodevice': 'بلا جهاز: لم يدخل التطبيق'};
+const _reg = {'online', 'active', 'idle', 'linked'};
 Color _stColor(String s) => switch (s) {
-      'linked' => const Color(0xFF1E8E3E),
+      'online' => const Color(0xFF00B050),
+      'linked' || 'active' => const Color(0xFF1E8E3E),
+      'idle' => const Color(0xFFE67700),
+      'nodevice' => const Color(0xFF7B3FA0),
       'opened' || 'setup' => const Color(0xFFF2A900),
       'stalled' => const Color(0xFFC8321E),
       _ => const Color(0xFF9AA3B5),
@@ -47,7 +51,7 @@ class _TeamTreeState extends State<TeamTree> {
     final now = j['summary']?['last'];
     setState(() {
       _d = j;
-      if (prev != null && now != null && prev['id'] == now['id'] && prev['status'] != 'linked' && now['status'] == 'linked') _flash = '${now['id']}';
+      if (prev != null && now != null && prev['id'] == now['id'] && !_reg.contains(prev['status']) && _reg.contains(now['status'])) _flash = '${now['id']}';
     });
   }
 
@@ -169,8 +173,14 @@ class _TeamTreeState extends State<TeamTree> {
     final d = _d;
     final sm = d == null ? null : Map<String, dynamic>.from((d['summary'] ?? {}) as Map);
     final body = d == null ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: [
-        Text('لديك ${sm?['linked'] ?? 0} جاهزاً', key: const Key('team_count'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+        Text('لديك ${sm?['linked'] ?? 0} مسجَّلاً', key: const Key('team_count'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
         Text('${sm?['week'] ?? 0} جديد هذا الأسبوع · ${sm?['pending'] ?? 0} ينتظرون', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF5B6478))),
+        const SizedBox(height: 8),
+        Wrap(key: const Key('team_legend'), alignment: WrapAlignment.center, spacing: 6, runSpacing: 4, children: [
+          for (final e in const [('online', 'متصل'), ('active', 'نشيط'), ('idle', 'غير نشيط'), ('nodevice', 'بلا جهاز')])
+            if ((((sm?[e.$1 == 'online' ? 'online' : e.$1]) as num?) ?? 0) > 0) Chip(visualDensity: VisualDensity.compact, avatar: CircleAvatar(radius: 6, backgroundColor: _stColor(e.$1)), label: Text('${e.$2} ${sm?[e.$1]}')),
+          if ((((sm?['pending']) as num?) ?? 0) > 0) Chip(visualDensity: VisualDensity.compact, avatar: const CircleAvatar(radius: 6, backgroundColor: Color(0xFF9AA3B5)), label: Text('مدعو ${sm?['pending']}')),
+        ]),
         const SizedBox(height: 10),
         if (sm?['last'] != null) Container(
           key: const Key('team_last'), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: _stColor('${sm!['last']['status']}').withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),

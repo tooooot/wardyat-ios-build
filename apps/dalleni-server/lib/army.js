@@ -16,22 +16,48 @@ function inviteNode(inv) {
   let status = v.status; if (status !== 'linked' && hrs(t0) >= (STALL[status] || 48)) status = 'stalled';
   return { ref: { role: inv.type, id: inv.id }, id: 'i:' + inv.id, inviteId: inv.id, kind: inv.type, name: inv.name, phone: inv.phone, status, since: t0, pending: true, link: v.link, wa: v.wa, videoWa: v.videoWa, tasksWa: v.tasksWa, stg: v.stg, mark: `${MARK}/${inv.id}/sent`, kids: [] };
 }
-const stamp = (n) => { n.count = n.kids.reduce((a, k) => a + 1 + (k.count || 0), 0); n.linked = n.kids.reduce((a, k) => a + (k.status === 'linked' ? 1 : 0) + (k.linked || 0), 0); return n; };
+// المسجَّل فعلاً = له حساب دخول: متصل الآن (أخضر ساطع) / نشيط ظهر خلال 7 أيام (أخضر) / غير نشيط (برتقالي) / بلا جهاز لم يدخل التطبيق قط (أحمر منقّط: يحتاج ملاحقة أو صرف نظر)
+const ACTIVE_D = 7;
+const REG = new Set(['online', 'active', 'idle']);
+function life(rec, user) {
+  const seen = Math.max((user && user.seenAt) || 0, (rec && rec.lastSeen) || 0);
+  if (!user && !seen) return { status: 'nodevice', seen: null };
+  if (rec && rec.online && Date.now() - seen < 10 * 60e3) return { status: 'online', seen };
+  if (seen && Date.now() - seen < ACTIVE_D * 86400e3) return { status: 'active', seen };
+  return { status: 'idle', seen: seen || null };
+}
+const nodeLife = (u, rec, ok) => { if (!ok) return { status: 'setup' }; const l = life(rec, u); return { status: l.status, seen: l.seen }; };
+const userOf = (uid) => (uid && (d().users || {})[uid]) || null;
+/** آخر دعوة له بنفس الرقم والنوع (لإعادة إرسال نفسها لا إنشاء جديدة) */
+function inviteFor(role, phone) {
+  if (!phone) return null; const net = require('./network');
+  return Object.values(net.invites()).filter((i) => i.type === role && i.phone === phone).sort((a, b) => b.createdAt - a.createdAt)[0] || null;
+}
+function chaseOf(role, phone) {
+  const inv = inviteFor(role, phone); if (!inv) return null; const v = require('./network').view(inv);
+  return { inviteId: inv.id, link: v.link, wa: v.wa, videoWa: v.videoWa, tasksWa: v.tasksWa, stg: v.stg, sentAt: inv.sentAt || null, openedAt: inv.openedAt || null, count: Object.keys(inv.msgs || {}).length + (inv.sentAt ? 1 : 0) };
+}
+const stamp = (n) => {
+  n.count = n.kids.reduce((a, k) => a + 1 + (k.count || 0), 0);
+  n.linked = n.kids.reduce((a, k) => a + (REG.has(k.status) ? 1 : 0) + (k.linked || 0), 0);
+  n.online = n.kids.reduce((a, k) => a + (k.status === 'online' ? 1 : 0) + (k.onlineN || 0), 0); n.onlineN = n.online;
+  return n;
+};
 
 function build(viewer) {
   MARK = '/api/admin/invites';
   const D = d(); const lab = !!viewer.lab; const net = require('./network');
   const invs = Object.values(net.invites()).filter((i) => !i.doneAt && lab === /\(تجربة\)/.test(i.name));
   const workersOf = (partnerId) => Object.values(D.workers || {}).filter((w) => w.partnerId === partnerId && !!w.test === lab && !w.partnerRemoved && (w.userId || w.claimed || w.verified));
-  const workerNode = (w) => ({ ref: { role: 'worker', id: w.id }, id: 'w:' + w.id, kind: 'worker', name: w.name, phone: w.phone, status: w.verified ? (w.online ? 'linked' : 'linked') : 'setup', online: !!w.online, lat: w.lat, lng: w.lng, since: w.partnerSince, kids: [] });
+  const workerNode = (w) => ({ ref: { role: 'worker', id: w.id }, id: 'w:' + w.id, kind: 'worker', name: w.name, phone: w.phone, ...nodeLife(w.userId ? userOf(w.userId) : null, w, w.verified), online: !!w.online, lat: w.lat, lng: w.lng, since: w.partnerSince, kids: [] });
   const shopNode = (s) => {
     const pt = Object.values(D.partners || {}).find((p) => p.shopId === s.id && p.status === 'active');
-    const n = { ref: pt && { role: 'shop', id: pt.id }, id: 's:' + s.id, kind: 'shop', name: s.name, phone: s.phone, status: pt ? 'linked' : 'setup', lat: s.lat, lng: s.lng, partnerId: pt && pt.id, kids: [] };
+    const n = { ref: pt && { role: 'shop', id: pt.id }, id: 's:' + s.id, kind: 'shop', name: s.name, phone: s.phone, ...(pt ? nodeLife(userOf(pt.userId || s.userId), pt, true) : { status: 'setup' }), lat: s.lat, lng: s.lng, partnerId: pt && pt.id, kids: [] };
     if (pt) { n.kids.push(...workersOf(pt.id).map(workerNode)); n.kids.push(...invs.filter((i) => i.type === 'worker' && (i.shopPartnerId === pt.id || (i.by && i.by.type === 'shop' && i.by.id === pt.id))).map(inviteNode)); }
     return stamp(n);
   };
   const supNode = ([h, s]) => {
-    const id = sid(h); const n = { ref: { role: 'supervisor', id }, id: 'a:' + id, kind: 'supervisor', name: s.name, phone: s.phone, status: 'linked', kids: [] };
+    const id = sid(h); const n = { ref: { role: 'supervisor', id }, id: 'a:' + id, kind: 'supervisor', name: s.name, phone: s.phone, ...nodeLife(userOf(s.userId) || (s.email && Object.values(D.users || {}).find((u) => u.email === s.email)), s, true), kids: [] };
     n.kids.push(...Object.values(D.shops || {}).filter((x) => x.supervisorId === id && !!x.test === lab && isMember(x)).map(shopNode));
     n.kids.push(...invs.filter((i) => i.type === 'shop' && i.by && i.by.type === 'supervisor' && i.by.id === id).map(inviteNode));
     return stamp(n);
@@ -46,36 +72,44 @@ function build(viewer) {
     const noSup = Object.values(D.shops || {}).filter((x) => !x.supervisorId && !!x.test === lab && isMember(x));
     root.kids.push(...noSup.map(shopNode));
     root.kids.push(...invs.filter((i) => i.by && i.by.type === 'owner' && ['supervisor', 'shop', 'worker'].includes(i.type)).map(inviteNode));
-    return stamp(root);
+    return decorate(stamp(root));
   }
   if (viewer.role === 'area') {
     const mine = staff.find(([, s]) => s.name === viewer.name);
     if (!mine) return stamp({ id: 'root', kind: 'supervisor', name: viewer.name, status: 'linked', kids: [] });
-    return supNode(mine);
+    return decorate(supNode(mine));
   }
   return null;
 }
 
 /** المحل: فنيوه ودعواته فقط */
+/** من سُجّل بلا جهاز: تُرفق دعوته القائمة (لإعادة إرسالها نفسها) فلا تُنشأ ثانية */
+function decorate(n) {
+  if (n.status === 'nodevice' && n.ref) n.chase = chaseOf(n.kind === 'shop' ? 'shop' : n.kind, n.phone);
+  (n.kids || []).forEach(decorate); return n;
+}
 function buildShop(pt) {
   MARK = `/api/partner/${pt.token}/invites`;
   const D = d(); const net = require('./network'); const lab = !!pt.test;
   const root = { id: 'root', kind: 'shop', name: pt.name, status: 'linked', kids: [] };
-  root.kids.push(...Object.values(D.workers || {}).filter((w) => w.partnerId === pt.id && !w.partnerRemoved && (w.userId || w.claimed || w.verified)).map((w) => ({ ref: { role: 'worker', id: w.id }, id: 'w:' + w.id, kind: 'worker', name: w.name, phone: w.phone, status: 'linked', online: !!w.online, lat: w.lat, lng: w.lng, since: w.partnerSince, kids: [] })));
+  root.kids.push(...Object.values(D.workers || {}).filter((w) => w.partnerId === pt.id && !w.partnerRemoved && (w.userId || w.claimed || w.verified)).map((w) => ({ ref: { role: 'worker', id: w.id }, id: 'w:' + w.id, kind: 'worker', name: w.name, phone: w.phone, ...nodeLife(userOf(w.userId), w, w.verified), online: !!w.online, lat: w.lat, lng: w.lng, since: w.partnerSince, kids: [] })));
   root.kids.push(...Object.values(net.invites()).filter((i) => !i.doneAt && i.type === 'worker' && (i.shopPartnerId === pt.id || (i.by && i.by.type === 'shop' && i.by.id === pt.id)) && (/\(تجربة\)/.test(i.name) === lab)).map(inviteNode));
-  return stamp(root);
+  return decorate(stamp(root));
 }
 
 /** أعلى الشجرة: عدّاد الجيش، وآخر من دُعي، واقتراح واحد */
 function summary(root) {
   const flat = []; (function walk(n) { for (const k of n.kids || []) { flat.push(k); walk(k); } })(root);
-  const pend = flat.filter((n) => n.pending); const linked = flat.filter((n) => !n.pending && n.status === 'linked').length;
+  const pend = flat.filter((n) => n.pending); const by = (st) => flat.filter((n) => !n.pending && n.status === st).length;
+  const onlineN = by('online'), active = by('active'), idle = by('idle'), nodevice = by('nodevice'); const linked = onlineN + active + idle;
   const week = pend.concat(flat).filter((n) => (n.since || 0) > Date.now() - 7 * 24 * H).length;
   const last = pend.sort((a, b) => (b.since || 0) - (a.since || 0))[0] || null;
   const stalled = pend.filter((n) => n.status === 'stalled').sort((a, b) => (a.since || 0) - (b.since || 0))[0] || null;
   const nx = stalled && stalled.stg && stalled.stg.next; const days = stalled ? Math.floor(hrs(stalled.since) / 24) : 0;
   const tip = stalled ? { text: nx ? `${stalled.name}: أرسل ${nx.label} (${days >= 1 ? 'مضى ' + days + ' يوم' : 'تأخّر'})` : `${stalled.name}: ${(stalled.stg && stalled.stg.wait) || 'تأخّر'}، ذكّره (${days >= 1 ? 'مضى ' + days + ' يوم' : 'تأخّر'})`, id: stalled.id } : null;
-  return { total: flat.length, linked, pending: pend.length, week, last: last && { id: last.id, name: last.name, status: last.status, kind: last.kind }, tip };
+  const ghost = flat.find((n) => !n.pending && n.status === 'nodevice');
+  const tip2 = tip || (ghost ? { text: `${ghost.name}: في الفريق بلا جهاز. ${ghost.chase ? 'أعد إرسال دعوته نفسها' : 'أرسل له دعوة'} أو اصرف النظر`, id: ghost.id } : null);
+  return { total: flat.length, linked, online: onlineN, active, idle, nodevice, pending: pend.length, week, last: last && { id: last.id, name: last.name, status: last.status, kind: last.kind }, tip: tip2 };
 }
 
 /** تفاصيل شخص بإثباتات تسجيله: حسابه وجهازه ورابطه ومراحل دعوته وصورته (للمالك والمشرف) */
@@ -102,7 +136,10 @@ function detail(role, id) {
     out.name = inv.name; phone = phone || inv.phone;
   }
   out.name = out.name || (rec && rec.name) || null; out.phone = phone || null;
-  out.registered = !!(uid || (inv && (inv.boundAt || inv.doneAt)) || (rec && role === 'supervisor'));
+  out.registered = !!(u || (inv && inv.boundAt));
+  const lf = life(rec, u); out.life = lf.status; out.seen = lf.seen ? ago(lf.seen) : null;
+  if (!u) { out.chase = chaseOf(role, phone); }
+  add('آخر ظهور', out.seen);
   return out;
 }
 

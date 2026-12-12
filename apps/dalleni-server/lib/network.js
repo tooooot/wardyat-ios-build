@@ -127,6 +127,13 @@ function add(type, items, by, extra, normPhone) {
     const name = String((it && it.name) || '').trim().slice(0, 60); const phone = normPhone(it && it.phone);
     if (!name || !phone) { failed.push({ name: name || String((it && it.phone) || ''), error: 'اسم أو رقم غير صحيح' }); continue; }
     if (require('./persons').banned(phone)) { failed.push({ name, error: 'محظور: لا تُرسل له دعوة' }); continue; }
+    // لا دعوة ثانية لمسجَّل فعلاً ولا لمن دعاه غيرك وما زالت دعوته قائمة: تُذكَّر باسم من دعاه
+    const D0 = d();
+    const reg = (type === 'worker' && Object.values(D0.workers || {}).find((w) => !w.test && w.phone === phone && w.userId && D0.users[w.userId]))
+      || (type === 'shop' && Object.values(D0.partners || {}).find((p) => !p.test && p.phone === phone && p.status === 'active' && p.userId && D0.users[p.userId]));
+    if (reg) { failed.push({ name, error: `مسجَّل فعلاً باسم «${reg.name}» ولا حاجة لدعوته` }); continue; }
+    const other = Object.values(invites()).find((x) => x.type === type && x.phone === phone && !x.doneAt && !sameOwner(x, by) && x.expiresAt > now());
+    if (other) { failed.push({ name, error: `دعاه ${(other.by && other.by.name) || 'غيرك'} قبل ${Math.max(1, Math.round((now() - other.createdAt) / DAY))} يوم وما زالت دعوته قائمة: لاحقه بها` }); continue; }
     let inv = Object.values(invites()).find((x) => x.type === type && x.phone === phone && sameOwner(x, by));
     if (!inv) {
       if (Object.values(invites()).filter((x) => sameOwner(x, by) && now() - x.createdAt < DAY).length >= 200) { failed.push({ name, error: 'بلغت حد الإضافة اليومي' }); continue; }

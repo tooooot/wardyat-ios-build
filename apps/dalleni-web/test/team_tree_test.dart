@@ -15,11 +15,12 @@ Map<String, dynamic> data() => {
           ]},
         ],
       },
-      'summary': {'total': 3, 'linked': 2, 'pending': 1, 'week': 2, 'last': {'id': 'i:v1', 'name': 'محل جديد', 'status': 'stalled', 'kind': 'shop'}, 'tip': {'text': 'ذكّر محل جديد: مضى 3 يوم على دعوته', 'id': 'i:v1'}},
+      'summary': {'total': 3, 'linked': 2, 'online': 1, 'active': 1, 'idle': 0, 'nodevice': 1, 'pending': 1, 'week': 2, 'last': {'id': 'i:v1', 'name': 'محل جديد', 'status': 'stalled', 'kind': 'shop'}, 'tip': {'text': 'ذكّر محل جديد: مضى 3 يوم على دعوته', 'id': 'i:v1'}},
     };
 
 void main() {
   teamPersonTests();
+  teamChaseTests();
   testWidgets('فريقي: العدّاد وآخر دعوة والاقتراح، ثم الشجرة والقائمة', (t) async {
     await setupApp(t, user: me());
     server.json('GET', '/api/admin/team', data());
@@ -27,7 +28,9 @@ void main() {
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(const MaterialApp(home: TeamTree(path: '/api/admin/team')));
     await settle(t, 3);
-    expect(find.text('لديك 2 جاهزاً'), findsOneWidget);
+    expect(find.text('لديك 2 مسجَّلاً'), findsOneWidget);
+    expect(find.byKey(const Key('team_legend')), findsOneWidget);
+    expect(find.text('بلا جهاز 1'), findsOneWidget);
     expect(find.byKey(const Key('team_last')), findsOneWidget);
     expect(find.byKey(const Key('team_tip')), findsOneWidget);
     expect(find.byKey(const Key('tn_a:s1')), findsOneWidget);
@@ -69,6 +72,23 @@ void teamPersonTests() {
     expect(find.text('z@example.com'), findsOneWidget);
     expect(find.text('Pixel 7'), findsOneWidget);
     expect(find.byKey(const Key('tp_convert')), findsOneWidget);
+    expect(find.byKey(const Key('tp_chase')), findsNothing);
+    await closeApp(t);
+  });
+}
+
+void teamChaseTests() {
+  testWidgets('بلا جهاز: يُكمَل بدعوته نفسها لا بدعوة جديدة', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/team/person/worker/w2', {'role': 'worker', 'name': 'فني بلا جهاز', 'phone': '0555777', 'registered': false, 'life': 'nodevice', 'facts': [], 'timeline': [], 'chase': {'inviteId': 'v9', 'wa': 'https://wa.me/1', 'sentAt': 1, 'openedAt': null}});
+    server.json('GET', '/api/admin/control/worker/w2', {'status': 'active', 'actions': [], 'items': [], 'log': []});
+    await t.binding.setSurfaceSize(const Size(500, 1400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(const MaterialApp(home: TeamPerson(role: 'worker', id: 'w2', name: 'فني بلا جهاز')));
+    await settle(t, 3);
+    expect(find.byKey(const Key('tp_chase')), findsOneWidget);
+    expect(find.byKey(const Key('tp_resend')), findsOneWidget);
+    expect(find.textContaining('بلا جهاز: لم يدخل التطبيق'), findsOneWidget);
     await closeApp(t);
   });
 }
