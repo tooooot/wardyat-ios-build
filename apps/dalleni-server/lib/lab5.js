@@ -272,7 +272,7 @@ async function newcomer(){
 const SC={
  rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
  rteam:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
-  N++;KIND='see';cap('owner','المالك يعود إلى «الأشخاص»');await call('owner','back',{});await sleep(1500);
+  await tap('owner',['لا، لم أرسل'],'يترك الرسالة: يرسلها بيده لاحقاً (لا إرسال آلي)',{opt:1,timeout:5,after:900});await tap('owner',['Back','رجوع'],'يعود إلى «الأشخاص»',{after:1200});
   await tap('owner',['فريقي'],'يفتح «فريقي»: جيشه كله في مكان واحد',{after:1800});
   await see('owner',['(تجربة)'],'الشجرة: المدعو الجديد عقدة رمادية «لم يفتح الرابط»',30);
   await newcomer();
