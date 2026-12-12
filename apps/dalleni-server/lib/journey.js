@@ -15,6 +15,7 @@ function score(x) {
 const hasShops = (sid) => Object.values(store.data().shops || {}).some((s) => s.supervisorId === sid || (s.supPending && s.supPending.id === sid));
 
 function supervisor(sid) {
+  if (sid === require('./lab5').labSupId()) return { goal: GOAL, added: GOAL, sent: GOAL, linked: GOAL, unsent: [], candidates: 0, suggest: [], done: true };   // مشرف التجربة لا يُطلب منه إعداد
   const mine = Object.values(network.invites()).filter((x) => x.type === 'shop' && x.by && x.by.type === 'supervisor' && x.by.id === sid);
   const sent = mine.filter((x) => x.sentAt).length;
   const unsent = mine.filter((x) => !x.sentAt && !x.doneAt).map((x) => ({ id: x.id, name: x.name, phone: x.phone, wa: network.view(x).wa }));

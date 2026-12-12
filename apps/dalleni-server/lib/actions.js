@@ -15,6 +15,7 @@ const REQ_KINDS = ['stuck', 'recruit', 'noaccept', 'idle', 'late', 'lost'];
 function compute(admin, { inScope, userInScope }, full = true) {
   const d = store.data(); const role = admin.role; const owner = role === 'owner';
   const cards = [];
+  if (admin.lab) return { cards, stats: [], total: 0 };   // عالم التجربة: لا بطاقات من بيانات حقيقية (مهام السلّم من tasks.js)
   const sv = require('./supervise'); sv.clean();
   const card = (key, icon, title, n, go, sev, tops = []) => { if (n > 0) cards.push({ key, icon, title, count: n, go, sev, tops: tops.slice(0, 3) }); };
   const reqOk = (a) => owner || (a.requestId && inScope(admin, d.requests[a.requestId]));

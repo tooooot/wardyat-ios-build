@@ -59,44 +59,65 @@ function page(sec) {
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>معلم: الجوالات الخمسة</title><style>
 :root{--s:.78}
-body{margin:0;background:#0f1720;color:#e8eef5;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
-header{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:10px 18px;border-bottom:1px solid #223;flex-wrap:wrap}
+html,body{height:100%;overflow:hidden}body{margin:0;background:#0f1720;color:#e8eef5;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:6px 14px;border-bottom:1px solid #223;flex-wrap:wrap;flex:none}
 h1{font-size:17px;margin:0}header p{margin:0;color:#9fb0c3;font-size:13px}
 .tools{display:flex;gap:8px;align-items:center;font-size:13px;color:#9fb0c3;flex-wrap:wrap}.tools button{background:#1c2733;color:#e8eef5;border:1px solid #2c3a49;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:14px}
 .tools .play{background:#FFD13C;color:#13233A;border:0;font-weight:800}.tools .play:disabled{opacity:.5}
-#cap{display:none;align-items:center;justify-content:center;gap:12px;padding:10px 16px;font-size:22px;font-weight:800;background:#13233A;border-bottom:2px solid #FFD13C;min-height:44px}
+#cap{display:flex;flex:none;align-items:center;justify-content:center;gap:12px;padding:6px 16px;font-size:clamp(15px,1.6vw,22px);font-weight:800;background:#13233A;border-bottom:2px solid #FFD13C;height:46px;box-sizing:border-box;overflow:hidden;white-space:nowrap}#cap.idle{color:#9fb0c3;font-weight:500;border-color:#223}
 #cap .n{background:#2D6CDF;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;font-size:18px}#cap .who{background:#FFD13C;color:#13233A;border-radius:10px;padding:2px 12px}
 #cap.err{border-color:#e5533d}
-main{display:flex;gap:14px;padding:14px;overflow-x:auto;align-items:flex-start}
-figure{margin:0;flex:none;transition:filter .3s}
+main{position:relative;flex:1;overflow:hidden}
+figure{margin:0;position:absolute;transition:left .45s ease,top .45s ease,filter .3s}
 body.run figure{filter:brightness(.6)}body.run figure.on{filter:none}
-figcaption{display:flex;justify-content:space-between;align-items:center;padding:0 6px 6px;font-size:14px}
+figcaption{display:flex;justify-content:space-between;align-items:center;padding:0 4px;height:26px;font-size:14px;cursor:pointer}
 figure.on figcaption b{color:#FFD13C}
 figcaption span{display:flex;gap:4px}figcaption button,figcaption a{background:#1c2733;color:#e8eef5;border:1px solid #2c3a49;border-radius:7px;width:30px;height:28px;display:grid;place-items:center;text-decoration:none;cursor:pointer;font-size:15px}
-.ph{position:relative;width:calc(390px*var(--s));height:calc(844px*var(--s));border-radius:calc(44px*var(--s));border:calc(10px*var(--s)) solid #000;box-shadow:0 0 0 2px #333,0 12px 30px #0008;overflow:hidden;background:#fff;box-sizing:content-box}
+.ph{position:relative;width:calc(390px*var(--s));height:calc(844px*var(--s));border-radius:calc(44px*var(--s));border:calc(10px*var(--s)) solid #000;transition:width .45s,height .45s;box-shadow:0 0 0 2px #333,0 12px 30px #0008;overflow:hidden;background:#fff;box-sizing:content-box}
 figure.on .ph{box-shadow:0 0 0 3px #FFD13C,0 0 28px #FFD13Caa}
-iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-origin:top right}
+iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-origin:top right;transition:transform .45s}
 .kb{display:none;position:absolute;left:0;right:0;bottom:0;height:30%;background:#d1d4db;padding:6px 4px;box-sizing:border-box;direction:rtl}
 .kb div{display:flex;justify-content:center;gap:3px;margin:4px 0}.kb i{font-style:normal;background:#fff;color:#111;border-radius:5px;flex:1;max-width:28px;height:calc(36px*var(--s));display:grid;place-items:center;font-size:calc(17px*var(--s));box-shadow:0 1px 0 #8a8f99}
 .kb i.hit{background:#FFD13C}
-#fing{position:fixed;left:-200px;top:-200px;width:64px;height:64px;pointer-events:none;z-index:9;transition:left .65s ease,top .65s ease,transform .15s;transform-origin:28% 8%}
+#fing{position:fixed;left:-200px;top:-200px;width:54px;height:54px;opacity:.92;pointer-events:none;z-index:99;filter:drop-shadow(0 4px 6px #000a);transition:left .65s ease,top .65s ease,transform .15s;transform-origin:28% 8%}
 #fing.press{transform:scale(.86)}
 .rip{position:fixed;width:20px;height:20px;margin:-10px 0 0 -10px;border:4px solid #FFD13C;border-radius:50%;pointer-events:none;z-index:8;animation:rip .5s ease-out forwards}
 @keyframes rip{to{transform:scale(3.4);opacity:0}}
 </style></head><body>
-<header><div><h1>معلم: الجوالات الخمسة</h1><p>حسابات تجريبية معزولة. طلب العميل التجريبي لا يصل إلا للفني التجريبي، ولا يُراسَل أي شخص حقيقي.</p></div>
+<header><div><h1>معلم: الجوالات الخمسة</h1><p>حسابات تجريبية معزولة، لا يُراسَل أي شخص حقيقي</p></div>
 <div class="tools"><button class="play" onclick="run('chase')">▶ سيناريو: فني لا يتحرك</button><button class="play" onclick="run('full')">▶ سيناريو: العمل كاملاً حتى الدفع والتقييم</button><button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
 <span>السرعة</span><select id="spd"><option value="1.6">بطيء</option><option value="1" selected>عادي</option><option value=".6">سريع</option></select>
-<span>الحجم</span><button onclick="z(-.06)">−</button><button onclick="z(.06)">+</button></div></header>
-<div id="cap"></div>
+<span>العرض</span><select id="mode" onchange="FOC=null;layout()"><option value="auto" selected>تركيز على النشط</option><option value="eq">متساوية</option></select></div></header>
+<div id="cap" class="idle">اضغط ▶ لتشغيل سيناريو، أو اضغط اسم أي جوال لتكبيره</div>
 <main>${phones}</main>
 <svg id="fing" viewBox="0 0 150 150"><g fill="#F6D1A8" stroke="#3a2a1c" stroke-width="4" stroke-linejoin="round"><rect x="52" y="10" width="26" height="84" rx="13"/><rect x="78" y="58" width="22" height="50" rx="11"/><rect x="98" y="64" width="20" height="46" rx="10"/><rect x="114" y="72" width="18" height="40" rx="9"/><path d="M52 70 Q30 66 28 86 L44 118 Q54 140 84 140 L112 140 Q132 138 132 110 L132 92 L52 92 Z"/></g></svg>
 <script>
 const SEC=${JSON.stringify(sec)};const ORIG=r=>'https://moallem-lab-'+r+'.wardyat.net';
 const NAME=${JSON.stringify(LABEL)};
 function rl(r){var f=document.getElementById('f-'+r);f.src=f.src}
-function z(k){var s=Math.min(1.2,Math.max(.45,(+localStorage.lab5s||.78)+k));localStorage.lab5s=s;document.documentElement.style.setProperty('--s',s)}
-z(0);
+// ── التخطيط: كل شيء داخل الشاشة بلا تمرير. «تركيز»: الجوال النشط كبير في الوسط والبقية صغيرة حيّة على الجانب
+const RS=${JSON.stringify(ROLES)};let FOC=null;const PW=410,PH=844+20+26;
+function place(r,x,y,s){const f=document.getElementById('g-'+r);f.style.left=x+'px';f.style.top=y+'px';f.style.setProperty('--s',s);f.style.width=(390*s+20*s)+'px'}
+function layout(){
+ const m=document.querySelector('main');const W=m.clientWidth,H=m.clientHeight,G=10;
+ const focus=document.getElementById('mode').value==='auto'&&FOC;
+ if(!focus){ // متساوية: صف واحد أو صفّان، أيهما أكبر
+  let best=null;for(const cols of [5,3]){const rows=Math.ceil(5/cols);const s=Math.min((W-G*(cols+1))/cols/PW,(H-G*(rows+1))/rows/PH*1.0);if(!best||s>best.s)best={cols,rows,s}}
+  const s=best.s*0.98,w=PW*s,h=(844+20)*s+26;const totW=best.cols*w+(best.cols-1)*G;
+  RS.forEach((r,i)=>{const row=Math.floor(i/best.cols),col=i%best.cols;const inRow=row<best.rows-1?best.cols:5-best.cols*(best.rows-1);const off=(W-(inRow*w+(inRow-1)*G))/2;place(r,W-off-(col+1)*w-col*G,G+row*(h+G),s)});
+  return}
+ const sb=Math.min((H-2*G-26)/(844+20),(W*0.55)/PW);const wb=PW*sb;
+ const others=RS.filter(r=>r!==FOC);const Wr=W-wb-3*G;
+ let best=null;for(const [cols,rows] of [[2,2],[4,1],[1,4]]){const s=Math.min((Wr-G*(cols-1))/cols/PW,(H-G*(rows+1)-rows*26)/rows/(844+20));if(!best||s>best.s)best={cols,rows,s}}
+ const s=best.s*0.97,w=PW*s,h=(844+20)*s+26;
+ const bx=W-G-wb-Math.max(0,(Wr-(best.cols*w+(best.cols-1)*G))/2);   // النشط يميناً (يُقرأ أولاً)، والبقية يساره
+ place(FOC,bx,G,sb);
+ const gx0=bx-G-best.cols*w-(best.cols-1)*G, gy0=Math.max(G,(H-(best.rows*h+(best.rows-1)*G))/2);
+ others.forEach((r,i)=>{const row=Math.floor(i/best.cols),col=i%best.cols;place(r,gx0+(best.cols-1-col)*(w+G),gy0+row*(h+G),s)});
+}
+addEventListener('resize',layout);
+document.querySelectorAll('figcaption b').forEach((b,i)=>b.parentElement.addEventListener('click',e=>{if(e.target.closest('button,a'))return;FOC=FOC===RS[i]?null:RS[i];document.getElementById('mode').value='auto';layout()}));
+layout();
 // ── لوحة مفاتيح مرسومة فوق الجوال أثناء الكتابة
 const ROWS=['ض ص ث ق ف غ ع ه خ ح ج','ش س ي ب ل ا ت ن م ك ط','ئ ء ؤ ر لا ى ة و ز ظ د'];
 document.querySelectorAll('.kb').forEach(k=>k.innerHTML=ROWS.map(r=>'<div>'+r.split(' ').map(c=>'<i>'+c+'</i>').join('')+'</div>').join('')+'<div><i style="max-width:60%">مسافة</i></div>');
@@ -106,13 +127,15 @@ addEventListener('message',e=>{if(e.data&&e.data.lab5r&&wait[e.data.id]){wait[e.
 function call(r,cmd,args={},ms){return new Promise(res=>{const id=++seq;wait[id]=res;document.getElementById('f-'+r).contentWindow.postMessage({lab5:1,id,cmd,args},ORIG(r));setTimeout(()=>{if(wait[id]){delete wait[id];res({error:'لا رد من جوال '+NAME[r]})}},ms||((args.timeout||30)+15)*1000)})}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms*(+document.getElementById('spd').value)));
 let STOP=false,N=0;
-function cap(r,t,err){const c=document.getElementById('cap');c.style.display='flex';c.className=err?'err':'';c.innerHTML=(N?'<span class="n">'+N+'</span>':'')+(r?'<span class="who">'+NAME[r]+'</span>':'')+'<span>'+t+'</span>';
+function log(o){try{fetch(location.pathname.replace(/\\/$/,'')+'/log',{method:'POST',body:JSON.stringify(o),keepalive:true})}catch(_){}}
+function cap(r,t,err){const c=document.getElementById('cap');c.className=err?'err':'';if(r||err)log({n:N,r,t});c.innerHTML=(N?'<span class="n">'+N+'</span>':'')+(r?'<span class="who">'+NAME[r]+'</span>':'')+'<span>'+t+'</span>';
  document.querySelectorAll('figure').forEach(f=>f.classList.toggle('on',!!r&&f.id==='g-'+r));
- if(r) document.getElementById('g-'+r).scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}
+ if(r&&r!==FOC){FOC=r;layout()}}
 function pt(r,x,y){const b=document.getElementById('f-'+r).getBoundingClientRect();const s=b.width/390;return [b.left+x*s,b.top+y*s]}
 const F=document.getElementById('fing');
-async function fingerTo(r,x,y){const [X,Y]=pt(r,x,y);F.style.left=(X-18)+'px';F.style.top=(Y-6)+'px';await sleep(700)}
+async function fingerTo(r,x,y){await new Promise(s=>setTimeout(s,480));const [X,Y]=pt(r,x,y);F.style.left=(X-18)+'px';F.style.top=(Y-6)+'px';await sleep(700)}
 async function pressAt(r,x,y){const [X,Y]=pt(r,x,y);F.classList.add('press');const d=document.createElement('div');d.className='rip';d.style.left=X+'px';d.style.top=Y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),600);await sleep(180);F.classList.remove('press')}
+function park(r){const b=document.getElementById('f-'+r).getBoundingClientRect();F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height*0.55)+'px'}
 function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,10).join('، '):''))}
 // ── خطوات السيناريو
 async function tap(r,texts,c,o={}){
@@ -121,10 +144,10 @@ async function tap(r,texts,c,o={}){
  if(f.error&&o.alt){const a=await call(r,'find',{texts:o.alt,timeout:8});if(!a.error){await fingerTo(r,a.x,a.y);await pressAt(r,a.x,a.y);await call(r,'click',{});await sleep(1500);f=await call(r,'find',{texts,timeout:o.timeout||40})}}
  if(f.error){if(o.opt){N--;return false}fail(r,c,f)}
  await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{file:!!o.file});await sleep(o.after||1600);return true}
-async function see(r,texts,c,t=60,o={}){if(STOP) throw new Error('أُوقف');N++;cap(r,c);const f=await call(r,'find',{texts,timeout:t});if(f.error&&!o.opt) fail(r,c,f);await sleep(2200)}
+async function see(r,texts,c,t=60,o={}){if(STOP) throw new Error('أُوقف');N++;cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:t});if(f.error&&!o.opt) fail(r,c,f);await sleep(2200)}
 async function waitFor(r,texts,c,t){if(STOP) throw new Error('أُوقف');N++;const t0=Date.now();const iv=setInterval(()=>cap(r,'⏳ '+c+' — '+Math.round((Date.now()-t0)/1000)+' ث'),1000);
- F.style.left='-200px';const f=await call(r,'find',{texts,timeout:t});clearInterval(iv);if(f.error) fail(r,c,f);await sleep(800)}
-async function type(r,text,c){if(STOP) throw new Error('أُوقف');N++;cap(r,c);const kb=document.getElementById('kb-'+r);kb.style.display='block';
+ park(r);const f=await call(r,'find',{texts,timeout:t});clearInterval(iv);if(f.error) fail(r,c,f);await sleep(800)}
+async function type(r,text,c){if(STOP) throw new Error('أُوقف');N++;cap(r,c);await new Promise(s=>setTimeout(s,480));const kb=document.getElementById('kb-'+r);kb.style.display='block';
  const keys=[...kb.querySelectorAll('i')];const p=call(r,'type',{text});
  for(let i=0;i<text.length;i++){const k=keys.find(x=>x.textContent===text[i])||keys[(i*7)%keys.length];const b=k.getBoundingClientRect();k.classList.add('hit');F.style.transition='left .08s,top .08s';F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height/2-6)+'px';await new Promise(s=>setTimeout(s,90));k.classList.remove('hit')}
  F.style.transition='';const o=await p;if(o.error) fail(r,c,o);await sleep(600)}
@@ -142,7 +165,7 @@ async function common(){
  await tap('worker',['عرضي','التالي لك'],'الفني يضغط «عرضي» ليقدّم عرضه');
  await tap('worker',['عرضي'],'يفتح العرض',{opt:1,timeout:4});
  await tap('worker',['30'],'يختار: أصل خلال 30 دقيقة');
- await tap('worker',['بسعري','100 ريال'],'يختار السعر');
+ await tap('worker',['بسعري','100 ريال'],'يختار السعر',{opt:1,timeout:8});
  await tap('worker',['أرسل:'],'يرسل العرض',{opt:1,timeout:6});
  await see('customer',['اختيار'],'يصل العرض للعميل: السعر وموعد الوصول وتقييم الفني',60);
  await tap('customer',['اختيار'],'العميل يضغط «اختيار»');
@@ -168,7 +191,7 @@ const SC={
   await W(['أنا في الطريق'],'الفني يضغط «أنا في الطريق»');
   await see('customer',['في الطريق'],'العميل يرى: الفني في الطريق إليك',30,{opt:1});
   await W(['وصلت'],'عند الباب يضغط «وصلت» (يتحقق الخادم من موقعه)');
-  await W(['بدأت الكشف'],'يضغط «بدأت الكشف»');
+  await W(['بدأت الكشف'],'يضغط «بدأت الكشف»',{opt:1,timeout:6});
   await W(['أرسل الفاتورة للعميل'],'بعد المعاينة: «أرسل الفاتورة للعميل»');
   await tap('worker',['ريال'],'يضغط الخدمة التي سينجزها فيُحسب سعرها',{timeout:20});
   await tap('worker',['أرسل الفاتورة للعميل'],'يرسل الفاتورة للعميل');
@@ -180,7 +203,7 @@ const SC={
   await tap('worker',['أو اكتب'],'يضغط خانة «ماذا فعلت؟»',{after:900});
   await type('worker','غيّرت الوصلة وأحكمت الربط','يكتب ما فعله');
   document.getElementById('kb-worker').style.display='none';
-  await tap('worker',['صوّر بعد العمل'],'يصوّر بعد العمل (الصورة مطلوبة)',{file:1,after:2500});
+  await tap('worker',['صوّر'],'يصوّر بعد العمل (الصورة مطلوبة)',{file:1,after:2500});
   await tap('worker',['تم الإصلاح'],'النتيجة: «تم الإصلاح»');
   await tap('worker',['أرسل التقرير وأنجزت'],'يرسل التقرير ويُنهي العمل');
   await see('customer',['ادفع'],'العميل يرى: ادفع المبلغ كاشاً للفني',40,{opt:1});
@@ -198,13 +221,14 @@ async function run(k){
   await fetch(location.pathname.replace(/\\/$/,'')+'/reset',{method:'POST'});
   for(const r of ${JSON.stringify(ROLES)}) rl(r);
   await new Promise(s=>setTimeout(s,4000));
-  for(const r of ${JSON.stringify(ROLES)}){let ok=false;for(let i=0;i<40&&!ok;i++){const o=await call(r,'ping',{},2500);ok=o&&o.ready;if(!ok) await new Promise(s=>setTimeout(s,1000))}cap(null,'جاهز: '+NAME[r])}
+  let ready=0;for(const r of ${JSON.stringify(ROLES)}){let ok=false;for(let i=0;i<60&&!ok;i++){cap(null,'⏳ تحميل الجوالات '+ready+' من 5 — '+NAME[r]+'…');const o=await call(r,'ping',{},2500);ok=o&&o.ready;if(!ok) await new Promise(s=>setTimeout(s,1000))}if(!ok) throw new Error('جوال '+NAME[r]+' لم يكتمل تحميله');ready++}
+  cap(null,'✓ الجوالات الخمسة جاهزة، نبدأ…');log({start:k});
   await new Promise(s=>setTimeout(s,5000));
   await SC[k]();
   N=0;cap(null,'✓ انتهى السيناريو');
- }catch(e){cap(null,'توقف: '+e.message,true)}
- F.style.left='-200px';document.querySelectorAll('.kb').forEach(x=>x.style.display='none');
- document.querySelectorAll('.play').forEach(b=>b.disabled=false);document.getElementById('stop').style.display='none';document.body.classList.remove('run');document.querySelectorAll('figure').forEach(f=>f.classList.remove('on'));
+ log({end:'ok'}) }catch(e){cap(null,'توقف عند الخطوة '+N+': '+e.message,true)}
+ document.querySelectorAll('.kb').forEach(x=>x.style.display='none');
+ document.querySelectorAll('.play').forEach(b=>b.disabled=false);document.getElementById('stop').style.display='none';document.body.classList.remove('run');
 }
 function stop(){STOP=true}
 </script></body></html>`;
@@ -214,6 +238,15 @@ function stop(){STOP=true}
 function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   if (url.pathname === '/lab5/drv.js') {   // سائق الجوال (يُحقن في التطبيق على نطاقات الأدوار فقط)
     res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' }); res.end(fs.readFileSync(path.join(__dirname, 'lab5_drv.js'))); return true;
+  }
+  const lg = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/log$/);
+  if (lg && req.method === 'POST') {   // سجل تشغيل السيناريو من متصفح المالك: أين توقف ولماذا
+    if (lg[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    let b = ''; req.on('data', (c) => { if (b.length < 8000) b += c; });
+    req.on('end', () => { try { const f = path.join(dir, 'lab5_runs.log'); if (fs.existsSync(f) && fs.statSync(f).size > 300000) fs.renameSync(f, f + '.1');
+      fs.appendFileSync(f, new Date().toISOString() + ' ' + String(req.headers['user-agent'] || '').slice(0, 90) + ' ' + b.replace(/\n/g, ' ') + '\n'); } catch (_) {}
+      res.writeHead(204); res.end(); });
+    return true;
   }
   const rs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/reset$/);
   if (rs && req.method === 'POST') {
@@ -228,7 +261,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   if (!m[2]) { res.writeHead(200, H); res.end(page(m[1])); return true; }
   const role = m[2]; if (!ROLES.includes(role)) return no();
   const t = ensure(role, { sha, districts });
-  const flags = ['intro_seen', 'tour_customer', 'tour_worker', 'tour_staff', 'lang_asked'];
+  const flags = ['intro_seen', 'tour_customer', 'tour_worker', 'tour_staff', 'lang_asked', 'est_later'];
   res.writeHead(200, { ...H, 'set-cookie': `${previewCookie()}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax` });
   res.end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('flutter.token',${JSON.stringify(JSON.stringify(t))});${JSON.stringify(flags)}.forEach(function(k){localStorage.setItem('flutter.'+k,'true')});location.replace('/');</script>`);
   return true;
@@ -245,13 +278,14 @@ function reset() {
     n++;
   }
   const w = db.workers[L.workerId]; if (w) w.online = false;
+  for (const c of db.commissions || []) if (c.workerId === L.workerId && c.status === 'due') c.status = 'void';   // لا «مستحق عليك» يزاحم الطلب الجديد
   for (const id of lab) if (db.users[id]) db.users[id].recOk = false;
   store.save(); return { ok: true, n };
 }
 // يحقن سائق الجوال في صفحة التطبيق على نطاقات الأدوار وحدها
 function injectIndex(req, res, file) {
   if (!/^moallem-lab-(customer|worker|shop|area|owner)\.wardyat\.net$/.test(String(req.headers.host || ''))) return false;
-  const h = fs.readFileSync(file, 'utf8').replace('</body>', '<script src="/lab5/drv.js"></script></body>');
+  const h = fs.readFileSync(file, 'utf8').replace('<head>', '<head><script src="/lab5/drv.js"></script>');   // في الرأس: قبل أن يطلب التطبيق الموقع
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }); res.end(h); return true;
 }
 

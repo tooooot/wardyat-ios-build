@@ -3,6 +3,15 @@
 // الضغط عبر شجرة الإتاحة (semantics) كما يفعل قارئ الشاشة؛ والموقع يُعاد للصفحة لترسم الإصبع فوقه.
 (function () {
   if (window.__lab5) return; window.__lab5 = 1;
+  // موقع ثابت للجوالات التجريبية (حي الفيصلية بجدة) بلا طلب إذن من المتصفح: الفني والعميل في المكان نفسه
+  try {
+    var POS = { coords: { latitude: 21.5433, longitude: 39.1728, accuracy: 8, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() };
+    var geo = { getCurrentPosition: function (ok) { setTimeout(function () { POS.timestamp = Date.now(); ok(POS); }, 50); },
+      watchPosition: function (ok) { setTimeout(function () { POS.timestamp = Date.now(); ok(POS); }, 50); return 1; }, clearWatch: function () {} };
+    Object.defineProperty(navigator, 'geolocation', { get: function () { return geo; }, configurable: true });
+    if (navigator.permissions && navigator.permissions.query) { var q = navigator.permissions.query.bind(navigator.permissions);
+      navigator.permissions.query = function (d) { return d && d.name === 'geolocation' ? Promise.resolve({ state: 'granted', status: 'granted', onchange: null, addEventListener: function () {} }) : q(d); }; }
+  } catch (_) {}
   var PARENT = 'https://moallem.wardyat.net';
   var last = null;
   function semOn() {

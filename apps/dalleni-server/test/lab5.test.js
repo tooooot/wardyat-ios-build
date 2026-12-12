@@ -85,7 +85,7 @@ test('بداية السيناريو: reset يلغي طلبات التجربة و
   assert.ok(j.ok && j.n >= 1);
   assert.equal(D.requests.qlab2.status, 'cancelled'); assert.ok(D.requests.qlab2.chase.closedAt);
   assert.equal(D.requests.qreal.status, 'waiting', 'الحقيقي لا يُلمس');
-  const L5 = require('../lib/lab5'); const f = path.join(dir, 'i.html'); fs.writeFileSync(f, '<html><body>x</body></html>');
+  const L5 = require('../lib/lab5'); const f = path.join(dir, 'i.html'); fs.writeFileSync(f, '<html><head></head><body>x</body></html>');
   let out = ''; const res = { writeHead() {}, end(b) { out = String(b); } };
   assert.equal(L5.injectIndex({ headers: { host: 'moallem.wardyat.net' } }, res, f), false);
   assert.equal(L5.injectIndex({ headers: { host: 'moallem-lab-shop.wardyat.net' } }, res, f), true);
