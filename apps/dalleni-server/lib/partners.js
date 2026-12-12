@@ -80,7 +80,7 @@ function accrue(req) {
   // المشرف يأخذ من حصة التطبيق لا من المحل ولا من العميل؛ حصة التطبيق تنقص بمقدارها
   const shop = pay.p.shopId && (d().shops || {})[pay.p.shopId];
   const cov = shop && require('./cover').supOfShop(shop);   // الأصيل، وإلا أقرب مشرف بالنيابة يأخذ الحصة كاملة
-  const sup = cov && Object.entries(d().staff || {}).find(([h, s]) => h.startsWith(cov.sid) && !s.test);
+  const sup = cov && Object.entries(d().staff || {}).find(([h, s]) => h.startsWith(cov.sid) && (!s.test || pay.p.test));   // مشرف التجربة يكسب من محل التجربة وحده فيُختبر المال بصرياً
   if (sup && !(shop.phone && sup[1].phone && String(shop.phone).replace(/\D/g, '') === String(sup[1].phone).replace(/\D/g, ''))) {   // محله هو: لا حصة إشراف من نفسه
     const share = Math.min(supervisorFlat(), e.commission);
     d().ledger.push({ id: store.id('l'), at: e.at, kind: 'supervisor', staffId: cov.sid, acting: cov.acting || undefined, fromPartnerId: pay.p.id, workerId: w.id, requestId: req.id, price: 0, commission: 0, share, status: 'accrued' });
