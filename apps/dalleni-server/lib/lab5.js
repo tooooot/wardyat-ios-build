@@ -399,6 +399,7 @@ function stop(){STOP=true}
 // يعيد true إن عالج الطلب
 function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   if (url.pathname.startsWith('/lab5live/')) return live(req, res, url, dir);
+  if (url.pathname.includes('/e2e/') && require('./labe2e').handle(req, res, url, { dir, secret })) return true;   // مسارات محاكيات الأجهزة (سرّ المختبر)
   if (url.pathname === '/lab5/drv.js') {   // سائق الجوال (يُحقن في التطبيق على نطاقات الأدوار فقط)
     res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' }); res.end(fs.readFileSync(path.join(__dirname, 'lab5_drv.js'), 'utf8').replace("var PARENT = 'https://moallem.wardyat.net';", 'var PARENT = ' + JSON.stringify(PARENT) + ';')); return true;
   }

@@ -373,7 +373,7 @@ function bind(token, user, claims, { identityFor, ua, did, ip, app }) {
     // عضو في الفريق فتح رابط غيره: نُعلمه ولا نسجّلها مشكلة في الدعوة
     if (who && !(inv.boundAt && inv.userId === user.id)) return { error: 'هذا الرابط لشخص آخر، وأنت داخل بحساب في فريق معلم. أرسله لصاحبه ولا تفتحه من جوالك.' };
     d().staff = d().staff || {};
-    if (!d().staff[key]) d().staff[key] = { name: inv.name, role: 'area', email, at: now(), districts: inv.district ? [inv.district] : [], phone: inv.phone, invitedBy: inv.by.id };
+    if (!d().staff[key]) d().staff[key] = { name: inv.name, role: 'area', email, at: now(), districts: inv.district ? [inv.district] : [], phone: inv.phone, invitedBy: inv.by.id, ...(inv.test ? { test: true } : {}) };
     inv.staffId = key.slice(0, 10); inv.email = email; inv.doneAt = now();
     try { require('./convert').noShopFor({ phone: inv.phone, email, userId: user.id }); } catch (e) { console.error('noShop', e.message); }
   }
