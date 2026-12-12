@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/net/team_tree.dart';
 import 'package:fanni/ui/net/team_person.dart';
+import 'package:fanni/ui/send_invite.dart';
 import 'helpers.dart';
 
 Map<String, dynamic> data() => {
@@ -21,6 +22,7 @@ Map<String, dynamic> data() => {
 void main() {
   teamPersonTests();
   teamChaseTests();
+  teamNextStageTests();
   testWidgets('فريقي: العدّاد وآخر دعوة والاقتراح، ثم الشجرة والقائمة', (t) async {
     await setupApp(t, user: me());
     server.json('GET', '/api/admin/team', data());
@@ -90,5 +92,20 @@ void teamChaseTests() {
     expect(find.byKey(const Key('tp_resend')), findsOneWidget);
     expect(find.textContaining('بلا جهاز: لم يدخل التطبيق'), findsOneWidget);
     await closeApp(t);
+  });
+}
+
+void teamNextStageTests() {
+  testWidgets('بعد إرسال رسالة الدعوة يُعرض الفيديو التعريفي فوراً', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/admin/invites/v1/sent', {'ok': true, 'next': {'kind': 'video', 'label': 'الفيديو التعريفي', 'wa': 'https://wa.me/1?text=x'}});
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(home: Builder(builder: (c) { ctx = c; return const SizedBox(); })));
+    final f = offerNextStage(ctx, {'ok': true, 'next': {'kind': 'video', 'label': 'الفيديو التعريفي', 'wa': 'https://wa.me/1?text=x'}}, 'فلان', '/api/admin/invites/v1/sent');
+    await t.pump(); await t.pump();
+    expect(find.byKey(const Key('next_stage_dialog')), findsOneWidget);
+    expect(find.textContaining('أرسل الفيديو التعريفي'), findsWidgets);
+    await t.tap(find.byKey(const Key('next_stage_later')));
+    await f; await closeApp(t);
   });
 }

@@ -126,8 +126,9 @@ class _PersonActionCardState extends State<PersonActionCard> {
       if (wasLinked) {
         await Api.post(api.tasked(id), {});
       } else if (inv != null) {
-        await Api.post(api.sent(inv), {});
+        final sres = await Api.post(api.sent(inv), {});
         await Api.post(api.follow(inv), {'how': 'whatsapp'});
+        if (mounted) await offerNextStage(context, sres is Map ? Map<String, dynamic>.from(sres) : null, '${i['name']}', api.sent(inv));
       }
     } on ApiError catch (e) {
       msg?.showSnackBar(SnackBar(content: Text(e.message)));

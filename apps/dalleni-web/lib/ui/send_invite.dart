@@ -1,5 +1,6 @@
 // إرسال الدعوة: محادثة صاحب الرقم مباشرة والرسالة جاهزة، وزر ثانٍ يرسل المقطع ملفاً مرة واحدة لكل رقم.
 import 'package:flutter/material.dart' hide Text;
+import '../api.dart';
 import 'package:fanni/i18n/i18n.dart';
 import '../native.dart';
 import 'ext.dart';
@@ -170,4 +171,27 @@ Future<void> sendGuideVideo(BuildContext context, {required String phone, requir
   } finally {
     _videoBusy = false;
   }
+}
+
+/// بعد تسجيل «أُرسلت»: إن كانت للدعوة رسالة تالية (فيديو التعريف بعد رسالة الدعوة) تُعرض فوراً، فلا يبحث عنها المرسل.
+/// الإرسال يدوي دائماً: يفتح واتساب ثم يسأل «هل أرسلتَ؟» ولا يُسجَّل شيء بلا تأكيد.
+Future<void> offerNextStage(BuildContext context, Map<String, dynamic>? res, String name, String sentUrl) async {
+  final nx = res == null || res['next'] is! Map ? null : Map<String, dynamic>.from(res['next'] as Map);
+  if (nx == null || !context.mounted) return;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      key: const Key('next_stage_dialog'),
+      title: Text('أُرسلت الدعوة. أرسل ${nx['label']} الآن؟'),
+      content: Text('الرسالة التالية لـ${name.isEmpty ? 'المدعو' : name} جاهزة، وإرسالها بيدك.'),
+      actions: [
+        TextButton(key: const Key('next_stage_later'), onPressed: () => Navigator.pop(ctx, false), child: const Text('لاحقاً')),
+        FilledButton(key: const Key('next_stage_go'), onPressed: () => Navigator.pop(ctx, true), child: Text('أرسل ${nx['label']}')),
+      ],
+    ),
+  );
+  if (go != true || !context.mounted) return;
+  await sendInvite(context, '${nx['wa']}');
+  if (!context.mounted || !await confirmDidSend(context, name)) return;
+  try { await Api.post(sentUrl, {'kind': nx['kind']}); } catch (_) {}
 }

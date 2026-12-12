@@ -107,3 +107,11 @@ test('لا دعوة ثانية لمسجَّل فعلاً ولا لمن دعاه 
   assert.match(r.failed[0].error, /دعاه المالك/);
   assert.equal(net.add('worker', [{ name: 'جديد', phone: '0555000999' }], by1, {}, norm).added.length, 1, 'صاحب الدعوة نفسه يعيدها لا تتكرر');
 });
+
+test('بعد تسجيل رسالة الدعوة تُعرض الرسالة التالية (فيديو التعريف) فوراً', () => {
+  const D = store.data(); const now = Date.now();
+  Object.assign(process.env, { BASE_URL: 'http://t' });
+  net.invites().vn = { id: 'vn', token: 'tn', type: 'worker', name: 'جديد تماماً', phone: '0555888777', by: { type: 'owner', id: 'o', name: 'المالك' }, createdAt: now, expiresAt: now + 9e9 };
+  assert.ok(net.sent('vn', null, undefined));
+  const v = net.view(net.invites().vn); assert.equal(v.stg.next.kind, 'video'); assert.ok(v.videoWa);
+});

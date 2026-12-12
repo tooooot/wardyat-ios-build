@@ -119,7 +119,8 @@ class _TeamTreeState extends State<TeamTree> {
           Navigator.pop(ctx);
           await sendInvite(context, '$wa');
           if (!context.mounted || !await confirmDidSend(context, '${n['name']}')) return;
-          await call(context, () => Api.post('${n['mark']}', {'kind': nx['kind']}));
+          final sres = await call(context, () => Api.post('${n['mark']}', {'kind': nx['kind']}));
+          if (context.mounted && nx['kind'] == 'intro') await offerNextStage(context, sres, '${n['name']}', '${n['mark']}');
           if (mounted) _load();
         }, icon: const Icon(Icons.chat_outlined), label: Text('أرسل ${nx['label']}')),
     ];

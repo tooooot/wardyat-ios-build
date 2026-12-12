@@ -151,7 +151,8 @@ class _AddPeopleState extends State<AddPeopleScreen> {
   Future<void> _send(Map<String, dynamic> i) async {
     await sendInvite(context, i['wa'].toString());
     if (!mounted || !await confirmDidSend(context, '${i['name']}')) return;
-    await call(context, () => Api.post(widget.sentPath(i['id'].toString()), {}));
+    final sres = await call(context, () => Api.post(widget.sentPath(i['id'].toString()), {}));
+    if (mounted) await offerNextStage(context, sres, '${i['name']}', widget.sentPath(i['id'].toString()));
     if (mounted) await _load();
   }
 
