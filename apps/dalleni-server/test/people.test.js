@@ -14,7 +14,8 @@ const call = async (m, p, body, key = 'k') => { const r = await fetch(base + p, 
 test('مشرف: لم تُرسل ← أُرسلت ← مرتبط ← أُرسلت المهام، وفيديو كل خطوة', async () => {
   const add = (await call('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'سعد', phone: '0555100001' }] })).j.added[0];
   let it = (await call('GET', '/api/admin/people/supervisor')).j.items[0];
-  assert.equal(it.state, 'new'); assert.match(decodeURIComponent(it.wa), /\/v\/sup\.mp4/);
+  assert.equal(it.state, 'new'); assert.doesNotMatch(decodeURIComponent(it.wa), /\/v\//);   // مراحل الدعوة (2026-12-12): الأولى تعريف ورابط فقط
+  assert.match(decodeURIComponent(network.view(network.invites()[add.id]).videoWa), /\/v\/sup\.mp4/);   // والفيديو رسالة ثانية
   assert.equal((await call('POST', `/api/admin/people/supervisor/${it.id}/tasked`, {})).s, 404);   // لا مهام قبل الارتباط
   await call('POST', `/api/admin/invites/${add.id}/sent`, {});
   assert.equal((await call('GET', '/api/admin/people/supervisor')).j.items[0].state, 'sent');
