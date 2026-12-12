@@ -46,7 +46,7 @@
       k++; if (k % 6 === 0) wheel((k / 6) % 4 ? 320 : -1300);
       await sleep(500);
     }
-    return { error: 'لم يظهر: ' + texts.join(' / '), seen: all().map(function (o) { return o.l.slice(0, 30); }).slice(0, 25) };
+    return { error: 'لم يظهر: ' + texts.join(' / '), seen: all().map(function (o) { return o.l.slice(0, 30); }).slice(0, 70) };
   }
   function click(o) { var e = o.e; if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') { e.focus(); } e.click(); }
   function setVal(el, v) {

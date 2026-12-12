@@ -212,7 +212,10 @@ async function star(r,anchor,c,which){N++;KIND='tap';cap(r,c);const f=await call
 
 async function sendReq(){
  await tap('customer',['سباكة'],'العميل يختار المهنة: سباكة');
- await tap('customer',['أرسل'],'السهم يكفي: الوصف اختياري',{after:600});
+ if(!await tap('customer',['أرسل'],'السهم يكفي: الوصف اختياري',{after:600,opt:1,timeout:5})){
+  await tap('customer',['اكتب المشكلة'],'يضغط خانة المشكلة',{after:900});
+  await enter('customer','«إرسال» بلا كتابة: الوصف اختياري');
+ }
  await tap('customer',['إرسال','أرسل لفنيي'],'يؤكد إرسال الطلب لفنيي السباكة القريبين');
 }
 async function common(){
