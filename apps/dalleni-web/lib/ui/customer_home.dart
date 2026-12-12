@@ -207,7 +207,9 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
 
   // نص مكتوب بلا مهنة: يُختار المهنة ثم يُرسَل
   Future<void> _typed([String? text, String? craft]) async {
-    final t = (text ?? _txt.text).trim();
+    var t = (text ?? _txt.text).trim();
+    // المهنة مختارة والخانة فارغة: الوصف اختياري، فالسهم يكفي (اسم المهنة وصفٌ مبدئي يعدّله في الورقة)
+    if (t.isEmpty && _pick != null) { final c = _crafts.where((c) => c['id'] == _pick).toList(); t = c.isEmpty ? '' : '${c.first['name']}'; }
     if (t.isEmpty) return;
     final r = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
@@ -325,7 +327,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
                   onSubmitted: (_) => _typed(),
                   decoration: InputDecoration(
                     isDense: true, counterText: '', hintText: tr('اكتب المشكلة…'),
-                    suffixIcon: IconButton(key: const Key('home_text_send'), icon: const Icon(Icons.send), onPressed: _typed),
+                    suffixIcon: IconButton(key: const Key('home_text_send'), tooltip: tr('أرسل'), icon: const Icon(Icons.send), onPressed: _typed),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                   ),
                 ),

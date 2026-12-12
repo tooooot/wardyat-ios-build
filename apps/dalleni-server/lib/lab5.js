@@ -212,6 +212,7 @@ async function star(r,anchor,c,which){N++;KIND='tap';cap(r,c);const f=await call
 
 async function sendReq(){
  await tap('customer',['سباكة'],'العميل يختار المهنة: سباكة');
+ await tap('customer',['أرسل'],'السهم يكفي: الوصف اختياري',{after:600});
  await tap('customer',['إرسال','أرسل لفنيي'],'يؤكد إرسال الطلب لفنيي السباكة القريبين');
 }
 async function common(){
