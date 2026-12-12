@@ -269,8 +269,8 @@ async function newcomer(){
  N++;KIND='see';cap('customer','المدعو يرى صفحة دعوته: اسمه وزرّا الدخول بجوجل وآبل');await sleep(9000);
 }
 const SC={
- rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فنيون','الفنيين'],'يختار الفنيين');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
- rshop:async()=>{await tap('area',['الأشخاص'],'المشرف يفتح «الأشخاص»');await tap('area',['محلات','المحلات'],'يختار المحلات');await tap('area',['أضف محلاً'],'«أضف محلاً»');await invite('area','محل');await newcomer()},
+ rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
+ rshop:async()=>{await tap('area',['الأشخاص'],'المشرف يفتح «الأشخاص»');await tap('area',['محل'],'يختار قسم «محل»');await tap('area',['أضف محلاً'],'«أضف محلاً»');await invite('area','محل');await newcomer()},
  rshopw:async()=>{await tap('shop',['فريقي'],'المحل يفتح «فريقي»');await tap('shop',['أضف فنيين','أضف فني'],'«أضف فنيين»');await invite('shop','فني');await newcomer()},
  chase:async()=>{await fetch(location.pathname.replace(/\\/$/,'')+'/auto?on=0',{method:'POST'});await common();
   await waitFor('worker',['لا أستطيع','سأتأخر'],'الفني لم يضغط «في الطريق». بعد دقيقتين تبدأ ملاحقته',300);
