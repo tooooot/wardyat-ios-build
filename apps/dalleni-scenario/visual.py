@@ -73,6 +73,26 @@ try:
 except Exception as e:
     why = f'استثناء: {e}'
 srv.terminate()
+# عدد خطوات المستخدم لكل دور (من سجل الصفحة): ضغطة/كتابة/مفتاح. «see» و«wait» ليستا خطوات مستخدم
+def steps():
+    f = os.path.join(DB, 'lab5_runs.log'); per = {}
+    try:
+        rows = [json.loads(l.split(' {', 1)[1].join(['{', ''])) for l in open(f, encoding='utf-8') if ' {' in l]
+    except Exception as e:
+        log('steps log fail', e); return {}
+    seq = []
+    for o in rows:
+        if o.get('skip'):
+            for i in range(len(seq) - 1, -1, -1):
+                if seq[i].get('r') == o.get('r') and seq[i].get('k') == 'tap': seq.pop(i); break
+        elif o.get('k'): seq.append(o)
+    for o in seq:
+        d = per.setdefault(o['r'], {'tap': 0, 'type': 0, 'key': 0, 'see': 0, 'wait': 0}); d[o['k']] = d.get(o['k'], 0) + 1
+    return per
+ST = steps()
+for r, d in ST.items(): log('خطوات', r, 'ضغطات', d['tap'], 'كتابة', d['type'], 'مفاتيح', d['key'], '| مشاهدة', d['see'], 'انتظار', d['wait'])
+log('مجموع خطوات المستخدم:', sum(d['tap'] + d['type'] + d['key'] for d in ST.values()))
+json.dump(ST, open(os.path.join(OUT, 'steps.json'), 'w'), ensure_ascii=False)
 # التحقق من حالة الطلب
 r = lab_request() or {}
 st = r.get('status'); rating = (r.get('review') or {}).get('workerRating')

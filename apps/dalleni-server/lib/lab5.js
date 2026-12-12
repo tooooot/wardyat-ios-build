@@ -182,8 +182,9 @@ addEventListener('message',e=>{if(e.data&&e.data.lab5r&&wait[e.data.id]){wait[e.
 function call(r,cmd,args={},ms){return new Promise(res=>{const id=++seq;wait[id]=res;document.getElementById('f-'+r).contentWindow.postMessage({lab5:1,id,cmd,args},ORIG(r));setTimeout(()=>{if(wait[id]){delete wait[id];res({error:'لا رد من جوال '+NAME[r]})}},ms||((args.timeout||30)+15)*1000)})}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms*(+document.getElementById('spd').value)));
 let STOP=false,N=0;
+let KIND='';
 function log(o){try{fetch(location.pathname.replace(/\\/$/,'')+'/log',{method:'POST',body:JSON.stringify(o),keepalive:true})}catch(_){}}
-function cap(r,t,err){const c=document.getElementById('cap');c.className=err?'err':'';if(r||err)log({n:N,r,t});c.innerHTML=(N?'<span class="n">'+N+'</span>':'')+(r?'<span class="who">'+NAME[r]+'</span>':'')+'<span>'+t+'</span>';
+function cap(r,t,err){const c=document.getElementById('cap');c.className=err?'err':'';if(r||err)log({n:N,r,t,k:KIND});c.innerHTML=(N?'<span class="n">'+N+'</span>':'')+(r?'<span class="who">'+NAME[r]+'</span>':'')+'<span>'+t+'</span>';
  document.querySelectorAll('figure').forEach(f=>f.classList.toggle('on',!!r&&f.id==='g-'+r));
  if(r&&r!==FOC){FOC=r;layout()}}
 function pt(r,x,y){const b=document.getElementById('f-'+r).getBoundingClientRect();const s=b.width/390;return [b.left+x*s,b.top+y*s]}
@@ -194,20 +195,20 @@ function park(r){const b=document.getElementById('f-'+r).getBoundingClientRect()
 function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,10).join('، '):''))}
 // ── خطوات السيناريو
 async function tap(r,texts,c,o={}){
- if(STOP) throw new Error('أُوقف');N++;cap(r,c);
+ if(STOP) throw new Error('أُوقف');N++;KIND='tap';cap(r,c);
  let f=await call(r,'find',{texts,timeout:o.timeout||40});
  if(f.error&&o.alt){const a=await call(r,'find',{texts:o.alt,timeout:8});if(!a.error){await fingerTo(r,a.x,a.y);await pressAt(r,a.x,a.y);await call(r,'click',{});await sleep(1500);f=await call(r,'find',{texts,timeout:o.timeout||40})}}
- if(f.error){if(o.opt){N--;return false}fail(r,c,f)}
+ if(f.error){if(o.opt){N--;log({skip:1,r});return false}fail(r,c,f)}
  await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{file:!!o.file});await sleep(o.after||1600);return true}
-async function see(r,texts,c,t=60,o={}){if(STOP) throw new Error('أُوقف');N++;cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:t});if(f.error&&!o.opt) fail(r,c,f);await sleep(2200)}
-async function waitFor(r,texts,c,t){if(STOP) throw new Error('أُوقف');N++;const t0=Date.now();const iv=setInterval(()=>cap(r,'⏳ '+c+' — '+Math.round((Date.now()-t0)/1000)+' ث'),1000);
+async function see(r,texts,c,t=60,o={}){if(STOP) throw new Error('أُوقف');N++;KIND='see';cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:t});if(f.error&&!o.opt) fail(r,c,f);await sleep(2200)}
+async function waitFor(r,texts,c,t){if(STOP) throw new Error('أُوقف');N++;KIND='wait';const t0=Date.now();const iv=setInterval(()=>cap(r,'⏳ '+c+' — '+Math.round((Date.now()-t0)/1000)+' ث'),1000);
  park(r);const f=await call(r,'find',{texts,timeout:t});clearInterval(iv);if(f.error) fail(r,c,f);await sleep(800)}
-async function type(r,text,c){if(STOP) throw new Error('أُوقف');N++;cap(r,c);await new Promise(s=>setTimeout(s,480));const kb=document.getElementById('kb-'+r);kb.style.display='block';
+async function type(r,text,c){if(STOP) throw new Error('أُوقف');N++;KIND='type';cap(r,c);await new Promise(s=>setTimeout(s,480));const kb=document.getElementById('kb-'+r);kb.style.display='block';
  const keys=[...kb.querySelectorAll('i')];const p=call(r,'type',{text});
  for(let i=0;i<text.length;i++){const k=keys.find(x=>x.textContent===text[i])||keys[(i*7)%keys.length];const b=k.getBoundingClientRect();k.classList.add('hit');F.style.transition='left .08s,top .08s';F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height/2-6)+'px';await new Promise(s=>setTimeout(s,90));k.classList.remove('hit')}
  F.style.transition='';const o=await p;if(o.error) fail(r,c,o);await sleep(600)}
-async function enter(r,c){N++;cap(r,c);const kb=document.getElementById('kb-'+r);const k=kb.querySelector('div:last-child i');const b=k.getBoundingClientRect();F.style.left=(b.left+b.width-30)+'px';F.style.top=(b.top+4)+'px';await sleep(500);await call(r,'enter',{});kb.style.display='none';await sleep(1500)}
-async function star(r,anchor,c,which){N++;cap(r,c);const f=await call(r,'star',{anchor,timeout:40,which});if(f.error) fail(r,c,f);await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{});await sleep(1800)}
+async function enter(r,c){N++;KIND='key';cap(r,c);const kb=document.getElementById('kb-'+r);const k=kb.querySelector('div:last-child i');const b=k.getBoundingClientRect();F.style.left=(b.left+b.width-30)+'px';F.style.top=(b.top+4)+'px';await sleep(500);await call(r,'enter',{});kb.style.display='none';await sleep(1500)}
+async function star(r,anchor,c,which){N++;KIND='tap';cap(r,c);const f=await call(r,'star',{anchor,timeout:40,which});if(f.error) fail(r,c,f);await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{});await sleep(1800)}
 
 async function sendReq(){
  await tap('customer',['سباكة'],'العميل يختار المهنة: سباكة');
