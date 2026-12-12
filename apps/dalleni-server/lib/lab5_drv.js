@@ -29,7 +29,10 @@
   function pick(texts) {
     var es = all();
     for (var i = 0; i < texts.length; i++) {
-      var m = es.filter(function (o) { return o.l.indexOf(texts[i]) >= 0; }).sort(function (a, b) { return ((a.role in PRI) ? 0 : 1) - ((b.role in PRI) ? 0 : 1) || a.l.length - b.l.length; });
+      var top = texts[i].charAt(0) === '^', tx = top ? texts[i].slice(1) : texts[i];   // «^نص»: الأخير في الشجرة = ورقة التأكيد فوق البطاقة
+      var m = es.filter(function (o) { return o.l.indexOf(tx) >= 0; });
+      if (top && m.length) { var bt = m.filter(function (o) { return o.role in PRI; }); return (bt.length ? bt : m)[(bt.length ? bt : m).length - 1]; }
+      m = m.sort(function (a, b) { return ((a.role in PRI) ? 0 : 1) - ((b.role in PRI) ? 0 : 1) || a.l.length - b.l.length; });
       if (m.length) return m[0];
     }
     return null;
