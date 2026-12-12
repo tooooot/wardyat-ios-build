@@ -15,7 +15,7 @@ const SCHEME = LOCAL ? 'http' : 'https';
 const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
 const SCENARIOS = [
-  ['settle','▶ المال ٢: تسوية حصتي المحل والمشرف حتى «وصلتني»'], ['money','▶ المال: من طلب العميل حتى التسوية (إيصاله، أرباح الفني، دخل المحل والمشرف، سداد العمولة وتأكيد المالك)'], ['rteam', '▶ توظيف: المالك يرى جيشه ويتحوّل لون المدعو'], ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
+  ['autoack','▶ المال ٣: المحل لا يرد، وبعد ٣ أيام تُعتبر الحصة واصلة تلقائياً'], ['settle','▶ المال ٢: تسوية حصتي المحل والمشرف حتى «وصلتني»'], ['money','▶ المال: من طلب العميل حتى التسوية (إيصاله، أرباح الفني، دخل المحل والمشرف، سداد العمولة وتأكيد المالك)'], ['rteam', '▶ توظيف: المالك يرى جيشه ويتحوّل لون المدعو'], ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
   ['full', '▶ العمل كاملاً حتى الدفع والتقييم'], ['chase', '▶ فني لا يتحرك: ملاحقة حتى المالك'], ['cancel', '▶ العميل يلغي طلبه'], ['nofind', '▶ طلب بلا فني: المحل ثم المشرف ثم المالك'], ['low', '▶ تقييم منخفض']];
 
 // ── البث المباشر: متصفح الاختبار على GitHub يرفع لقطة كل ثانيتين، وصفحة المشاهدة تعرضها
@@ -295,6 +295,20 @@ async function SETTLE(){
   await tap('area',['الأشخاص'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
   await tap('area',['اليوم'],'ويعود',{opt:1,timeout:6,after:2200});
   await see('area',['استلمت 2'],'المشرف يرى أنه استلم 2 ريال',30)}
+// ── المال ٣: المحل لا يضغط شيئاً، وبعد 3 أيام تُعتبر الحصة واصلة وحدها
+async function AUTOACK(){
+  await FULL();
+  await fetch(location.pathname.replace(/\\/$/,'')+'/age',{method:'POST'});
+  await tap('owner',['اليوم'],'المالك يفتح «اليوم»',{opt:1,timeout:6,after:1800});
+  await see('owner',['اصرف حصص الشهر'],'تظهر للمالك مهمة صرف حصص الشهر',60);
+  await tap('owner',['حوّلت 7 ريال'],'المالك يحوّل ثم يسجّل');
+  await tap('owner',['^حوّلت 7 ريال'],'ورقة التأكيد',{after:1800});
+  await tap('shop',['الرئيسية'],'صاحب المحل يفتح «الرئيسية»',{opt:1,timeout:6,after:1800});
+  await see('shop',['صُرفت لك حصة'],'المحل يُسأل «هل وصلت؟» — ولن يضغط شيئاً',40);
+  await fetch(location.pathname.replace(/\\/$/,'')+'/age?paid=1',{method:'POST'});
+  await tap('shop',['الأشخاص','عمولاتي'],'مرّت 3 أيام بلا اعتراض: المحل يغادر الشاشة ويعود',{opt:1,timeout:6,after:1500});
+  await tap('shop',['الرئيسية'],'ويعود إلى «الرئيسية»',{opt:1,timeout:6,after:2500});
+  await see('shop',['ولا شيء ينتظرك'],'اختفى سؤال «هل وصلت؟»: اعتُبرت الحصة واصلة تلقائياً',40)}
 // ── سيناريوهات التوظيف: الداعي يضيف شخصاً بالاسم والجوال، فيصل «المدعو» (الجوال الجديد) رابطه ويرى صفحته
 async function invite(r,kindTxt){
  await tap(r,['أكتب الاسم والرقم'],'يضغط «أكتب الاسم والرقم»',{after:900});
@@ -340,6 +354,7 @@ const SC={
   await see('customer',['أُغلق','نعتذر','اطلب'],'العميل يُبلَّغ بالإغلاق والاعتذار',30,{opt:1})},
  money:()=>MONEY(),
  settle:()=>SETTLE(),
+ autoack:()=>AUTOACK(),
  full:()=>FULL(),
  low:()=>FULL('first'),
  cancel:async()=>{
@@ -412,7 +427,8 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   const ag = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/age$/);   // يقدّم قيود الحصص لما قبل الشهر فتظهر مهمة الصرف
   if (ag && req.method === 'POST') {
     if (ag[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
-    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, n: ageShares() })); return true;
+    const paid = url.searchParams.get('paid') === '1';   // يقدّم تسجيل الصرف 4 أيام ويشغّل فحص «وصلت تلقائياً»
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, n: paid ? agePaid() : ageShares() })); return true;
   }
   const rs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/reset$/);
   if (rs && req.method === 'POST') {
@@ -470,5 +486,10 @@ function ageShares() {
   const db = d(); const L = db.lab5; if (!L) return 0; const before = require('./invoices').monthStart() - 86400e3; let n = 0;
   for (const e of db.ledger || []) if (e.workerId === L.workerId && e.status === 'accrued' && e.at > before) { e.at = before; n++; }
   store.save(); return n;
+}
+function agePaid() {
+  const db = d(); const L = db.lab5; if (!L) return 0; let n = 0;
+  for (const e of db.ledger || []) if (e.workerId === L.workerId && e.status === 'paid' && !e.ack) { e.paidAt = Date.now() - 4 * 86400e3; n++; }
+  const k = require('./invoices').autoAck(); store.save(); return n + ':' + k;
 }
 module.exports = { ageShares, autoOk, handle, ensure, reset, injectIndex, ROLES, host, secret, isLabReq, labShop, isLabShop, labSupId, LAB_H };
