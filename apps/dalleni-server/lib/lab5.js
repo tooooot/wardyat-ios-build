@@ -233,9 +233,9 @@ async function common(){
 }
 const W=(t,c,o={})=>tap('worker',t,c,{alt:['مهامي'],...o});
 async function FULL(which){await common();
-  await W(['أنا في الطريق'],'الفني يضغط «أنا في الطريق»');
-  await see('customer',['في الطريق'],'العميل يرى: الفني في الطريق إليك',30,{opt:1});
-  await W(['وصلت'],'عند الباب يضغط «وصلت» (يتحقق الخادم من موقعه)');
+  await see('worker',['بدأت الكشف','وصلت','أنا في الطريق'],'الخادم يقرأ موقع الفني: «في الطريق» ثم «وصل» تلقائياً بلا ضغط',90);
+  await W(['أنا في الطريق'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
+  await W(['وصلت'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
   await W(['بدأت الكشف'],'يضغط «بدأت الكشف»',{opt:1,timeout:6});
   await W(['أرسل الفاتورة للعميل'],'بعد المعاينة: «أرسل الفاتورة للعميل»');
   await tap('worker',['ريال'],'يضغط الخدمة التي سينجزها فيُحسب سعرها',{timeout:20});
@@ -259,7 +259,7 @@ async function FULL(which){await common();
   await star('customer','قيّم الفني',which?'العميل يعطي نجمة واحدة ★':'العميل يضغط النجمة الخامسة ★★★★★',which);
   await see('customer',['شكراً لتقييمك','التقييم'],'وصل التقييم',20,{opt:1})}
 const SC={
- chase:async()=>{await common();
+ chase:async()=>{await fetch(location.pathname.replace(/\\/$/,'')+'/auto?on=0',{method:'POST'});await common();
   await waitFor('worker',['لا أستطيع','سأتأخر'],'الفني لم يضغط «في الطريق». بعد دقيقتين تبدأ ملاحقته',300);
   await see('worker',['لا أستطيع'],'تبدأ الملاحقة عند الفني: «العميل ينتظرك» بثلاثة أزرار',5);
   await waitFor('shop',['ليس عندي فني'],'الفني تجاهل التنبيه. بعد دقيقتين ينتقل الطلب لمحله',300);
@@ -328,6 +328,12 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
       res.writeHead(204); res.end(); });
     return true;
   }
+  const au = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/auto$/);   // تشغيل/إيقاف الخطوات التلقائية للفني (الملاحقة تحتاج فنياً لا يتحرك)
+  if (au && req.method === 'POST') {
+    if (au[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const L = d().lab5; if (L) { L.auto = url.searchParams.get('on') !== '0'; store.save(); }
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return true;
+  }
   const rs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/reset$/);
   if (rs && req.method === 'POST') {
     if (rs[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
@@ -350,6 +356,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
 // بداية السيناريو من الصفر: تُلغى طلبات العالم التجريبي الجارية وتُغلق ملاحقاتها، والفني غير متصل
 function reset() {
   const db = d(); const L = db.lab5; if (!L) return { ok: true, n: 0 };
+  L.auto = true;
   const lab = new Set(Object.values(L.users || {})); let n = 0; const now = Date.now();
   for (const r of Object.values(db.requests || {})) {
     if (!lab.has(r.customerId) || ['done', 'cancelled', 'expired'].includes(r.status)) continue;
@@ -376,4 +383,5 @@ const isLabShop = (pt) => !!(pt && d().lab5 && pt.id === d().lab5.partnerId);
 const labSupId = () => crypto.createHash('sha256').update('email:lab-area@dalleni.invalid').digest('hex').slice(0, 10);
 const LAB_H = [2 / 60, 4 / 60];   // دقيقتان حتى المشرف، وأربع حتى المالك
 
-module.exports = { handle, ensure, reset, injectIndex, ROLES, host, secret, isLabReq, labShop, isLabShop, labSupId, LAB_H };
+const autoOk = (r) => !isLabReq(r) || (d().lab5 || {}).auto !== false;
+module.exports = { autoOk, handle, ensure, reset, injectIndex, ROLES, host, secret, isLabReq, labShop, isLabShop, labSupId, LAB_H };

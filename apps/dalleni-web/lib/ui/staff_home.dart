@@ -237,6 +237,7 @@ void staffGo(BuildContext context, String go) {
     'posts' || 'post' => const PostsAdminScreen(),
     'journeys' => const JourneysAdminScreen(),
     'stage' => const StageAdminScreen(),
+    'addworker' => AddPeopleScreen(title: 'أضف فنيين', only: 'worker', extra: const {'type': 'worker'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent', cards: PersonCards(path: '/api/admin/people/worker', role: 'worker', owner: session.isOwner)),
     'expansion' => const ExpansionAdminScreen(),
     'services' => const ServicesAdminScreen(),
     'journey' => const JourneyPage(),
@@ -376,6 +377,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'collect': push(const CollectionsScreen());
       case 'areas': push(const AreasScreen());
       case 'addshop': push(AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath, cards: PersonCards(path: '/api/admin/people/shop', role: 'shop', api: PersonApi.admin('shop'))));
+      case 'addworker': push(AddPeopleScreen(title: 'أضف فنيين', only: 'worker', extra: const {'type': 'worker'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent', cards: PersonCards(path: '/api/admin/people/worker', role: 'worker', owner: session.isOwner)));
       case 'expansion': push(const ExpansionAdminScreen());
       case 'services': push(const ServicesAdminScreen());
       default:

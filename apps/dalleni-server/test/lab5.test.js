@@ -69,6 +69,10 @@ test('سلّم السكرتير في العالم التجريبي: المحل �
   assert.ok(!areaT.includes('req:' + a) && areaT.includes('req:' + b), 'المشرف بعد دقيقتين');
   assert.ok(!ownT.includes('req:' + b) && ownT.includes('req:' + c), 'المالك بعد أربع');
   assert.ok(ownT.every((id) => [a, b, c].some((q) => id.includes(q))), 'لا مهمة حقيقية عند المالك التجريبي');
+  // لا فني: للمالك خيار توظيف فني مباشرة، وللمشرف لا (التجنيد عنده للمحلات)
+  const ot = T.list(own, scope).items.find((t) => t.id === 'req:' + c); const at = T.list(area, scope).items.find((t) => t.id === 'req:' + b);
+  assert.ok([ot.fix, ...ot.alts].some((x) => x && x.go === 'addworker'), 'المالك: جنّد فنياً');
+  assert.ok(![at.fix, ...(at.alts || [])].some((x) => x && x.go === 'addworker'), 'المشرف لا يوظف فنياً');
   const realT = ids(T.list({ role: 'owner', name: 'المالك' }, scope).items);
   assert.ok(!realT.some((id) => [a, b, c].some((q) => id.includes(q))), 'المالك الحقيقي لا يرى التجريبي');
   const realShop = { id: 'pr', token: 'x', name: 'حقيقي', status: 'active' };

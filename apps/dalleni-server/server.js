@@ -1873,6 +1873,9 @@ async function worker(req, res, url, body, user) {
     if (lat != null) {   // أثناء المهمة: يصل العميل موقع الفني ووقت الوصول لحظة بلحظة
       const job = Object.values(db().requests).find((r) => r.assignedWorkerId === w.id && ['assigned', 'enroute'].includes(r.status));
       if (job) { const dist = km(job, w); rt.emit(job.customerId, 'workerLocation', { requestId: job.id, lat: w.lat, lng: w.lng, distanceKm: Math.round(dist * 10) / 10, etaMin: Math.max(1, Math.round((dist / 30) * 60)) }); }
+      if (job) {   // «في الطريق» و«وصل» تلقائياً من الموقع (الأزرار اليدوية احتياط)
+        try { if (require('./lib/lab5').autoOk(job)) for (const st of require('./lib/autostep').decide(job, w)) autoStep(job, w, st); } catch (e) { logErr(e); }
+      }
     }
     return send(res, 200, { worker: workerSelf(w) });
   }
@@ -1986,6 +1989,17 @@ async function worker(req, res, url, body, user) {
 }
 
 // ---------- الإدارة ----------
+// انتقال تلقائي من موقع الفني: نفس أثر الزر اليدوي (حدث + إشعار العميل) ويُوسَم r.autoStep لمعرفة أنه لم يضغط
+function autoStep(r, w, st) {
+  if (NEXT_OK[r.status] !== st.to) return;
+  if (st.to === 'arrived') r.arrivalProof = { distM: st.distM, by: 'auto', at: now() };
+  r.status = st.to; r[`${st.to}At`] = now(); r.autoStep = { ...(r.autoStep || {}), [st.to]: now() };
+  engine.event(r, st.to, st.to === 'enroute' ? 'الفني في الطريق' : 'وصل الفني'); store.save(); pushRequest(r);
+  const PT = { enroute: ['الفني في الطريق إليك', w.name], arrived: ['وصل الفني', w.name] }[st.to];
+  ping(r.customerId, { title: PT[0], body: PT[1], data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
+}
+const NEXT_OK = { assigned: 'enroute', enroute: 'arrived' };
+
 async function admin(req, res, url, body) {
   const p = url.pathname.replace('/api/admin', ''); const m = req.method; const d = db();
   let mm;

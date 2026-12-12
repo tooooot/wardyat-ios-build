@@ -757,7 +757,12 @@ class _RequestScreenState extends State<RequestScreen> {
       const Text('انتهت الخدمة. كيف كانت؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
       const Text('لمسة النجمة ترسل تقييمك', style: TextStyle(color: Color(0xFF454E66))),
-      stars('قيّم الفني', _wRate, (v) { _wRate = v; _review(w); }),
+      stars('قيّم الفني', _wRate, (v) async {
+        _wRate = v;
+        // نجمة 4 أو 5 تعني أنها انحلت: ضغطة واحدة بدل «انحلت» ثم التقييم (النفي والتقييم المنخفض يبقيان صريحين)
+        if (r['askSolved'] == true && r['solved'] == null && v >= 4 && !_busy) await _act('solved', {'solved': true});
+        await _review(w);
+      }),
       if (!_note)
         Center(child: TextButton(key: const Key('add_note'), onPressed: () => setState(() => _note = true), child: Text(w?['shopName'] != null ? 'أضف ملاحظة أو قيّم المحل أولاً' : 'أضف ملاحظة أولاً')))
       else ...[

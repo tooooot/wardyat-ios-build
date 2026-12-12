@@ -23,7 +23,7 @@ class ClosingReportScreen extends StatefulWidget {
 }
 
 class _ClosingState extends State<ClosingReportScreen> {
-  String _fault = '', _result = '';
+  String _fault = '', _result = 'done';   // «تم الإصلاح» مختارة مسبقاً: الأغلب، ويغيّرها الفني عند الحاجة
   String? _photo, _voice;
   Uint8List? _video;
   String _videoMime = 'video/mp4';
@@ -60,22 +60,22 @@ class _ClosingState extends State<ClosingReportScreen> {
 
   String? get _missing => _photo == null
       ? 'صوّر بعد العمل'
-      : _voice == null && _text.text.trim().isEmpty
-          ? 'قل ماذا فعلت: سجّل أو اكتب'
-          : _result.isEmpty
-              ? 'اختر النتيجة'
-              : null;
+      : _result.isEmpty
+          ? 'اختر النتيجة'
+          : null;
 
   Future<void> _send() async {
     final miss = _missing;
     if (miss != null) return toast(context, miss);
+    // بلا صوت ولا كتابة: نص تلقائي من العطل والنتيجة، فالملف لا يخلو من وصف والكتابة اختيارية
+    final said = _voice == null && _text.text.trim().isEmpty ? '${_fault.isEmpty ? '' : '$_fault. '}${_results.firstWhere((x) => x.$1 == _result).$2}' : _text.text.trim();
     setState(() => _busy = true);
     // ختم الدليل: موقع الفني وقت التقرير (اختياري، لا ينتظر أكثر من 3 ثوانٍ)
     final loc = await currentLocation().timeout(const Duration(seconds: 3), onTimeout: () => null).catchError((_) => null);
     final j = await call(context, () async {
       String? vt;
       if (_video != null) vt = (await Api.postBytes('/api/upload/video', _video!, _videoMime))['token'].toString();
-      return Api.post('/api/worker/requests/${widget.requestId}/closing', {'videoToken': ?vt, if (loc != null) 'lat': loc.latitude, if (loc != null) 'lng': loc.longitude, 'fault': _fault, 'text': _text.text.trim(), 'voice': ?_voice, if (_voice != null) 'sec': _sec, 'photo': _photo, 'result': _result});
+      return Api.post('/api/worker/requests/${widget.requestId}/closing', {'videoToken': ?vt, if (loc != null) 'lat': loc.latitude, if (loc != null) 'lng': loc.longitude, 'fault': _fault, 'text': said, 'voice': ?_voice, if (_voice != null) 'sec': _sec, 'photo': _photo, 'result': _result});
     });
     if (!mounted) return;
     if (j == null) return setState(() => _busy = false);

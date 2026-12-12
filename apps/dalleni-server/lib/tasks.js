@@ -51,7 +51,10 @@ function roleWait(t, r, st, admin, owner) {
     todo = `لا محل عنده ${craftName(r.craft)} متاح: جنّد محلاً من الحي؛ والحل السريع للعميل الآن في «حلول أخرى»`;
   }
   if (!fix) return t;
-  return { ...t, fix, todo, alts: quick.filter((a, i, all) => a.label !== fix.label && all.findIndex((b) => b.label === a.label) === i) };
+  const alts = quick.filter((a, i, all) => a.label !== fix.label && all.findIndex((b) => b.label === a.label) === i);
+  // لا فني للطلب: المالك يملك أيضاً توظيف فني مباشرة (رابط باسمه وجواله) إلى جانب المشرف والمحل (أمر المالك 2026-12-12)
+  if (owner) alts.unshift({ label: `جنّد فنياً ${craftName(r.craft)} للحي`, op: 'open', go: 'addworker' });
+  return { ...t, fix, todo, alts };
 }
 
 function holdBtn(r, base) {
