@@ -112,3 +112,11 @@ test('البث المباشر: رفع اللقطات برمز الرفع وحد�
   const im = await fetch(`${base}/lab5live/${view}/img/full`); assert.equal(im.headers.get('content-type'), 'image/jpeg'); assert.equal((await im.arrayBuffer()).byteLength, 500);
   assert.match(await (await fetch(`${base}/lab5live/${view}`)).text(), /بث الاختبار المباشر/);
 });
+
+test('سكربت صفحة الجوالات يُحلَّل بلا أخطاء (خطأ هروب واحد يعطّل كل السيناريوهات)', async () => {
+  fs.writeFileSync(path.join(dir, 'lab5_secret'), SEC);
+  const h = await (await fetch(`${base}/lab5/${SEC}`)).text();
+  const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.ok(scripts.length >= 1);
+  for (const js of scripts) assert.doesNotThrow(() => new Function(js));
+});

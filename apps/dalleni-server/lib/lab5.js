@@ -262,7 +262,7 @@ async function invite(r,kindTxt){
  await see(r,['(تجربة)'],'تظهر الدعوة في متابعة من أضفتَهم',30);
 }
 async function newcomer(){
- const j=await (await fetch(location.pathname.replace(/\/$/,'')+'/invite')).json();
+ const j=await (await fetch(location.pathname.replace(/\\/$/,'')+'/invite')).json();
  if(!j.link) fail('customer','لا رابط دعوة',{error:'لم تُنشأ الدعوة'});
  cap('customer','المدعو يفتح رابطه من الواتساب (جلسة جديدة بلا حساب)');
  {const u=new URL(j.link,location.href);await call('customer','go',{url:ORIG('customer')+u.pathname+u.search})}
