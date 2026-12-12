@@ -94,6 +94,10 @@ function ensure(role, { sha, districts }) {
     (db.partners = db.partners || {})[pt.id] = pt; L.partnerId = pt.id;
   }
   Object.assign(pt, { userId: su.id, status: 'active', test: true, maxUnrated: 50 });
+  // سجل محل تجربة تحت مشرف التجربة: بلا سجل محل لا تُحسب حصة الإشراف فلا يُختبر مال المشرف
+  { let sh = pt.shopId && (db.shops || {})[pt.shopId];
+    if (!sh) { db.shops = db.shops || {}; sh = { id: store.id('s'), name: 'محل تجربة', phone: su.phone, status: 'responsible', source: 'manual', craft: 'plumbing', lat: 21.5433, lng: 39.1728, test: true, lab: true, createdAt: Date.now() }; db.shops[sh.id] = sh; pt.shopId = sh.id; }
+    sh.supervisorId = labSupId(); }
   // الفني ضمن فريق المحل
   const wu = user('worker', '966500009962', 'worker', 'فني تجربة');
   let w = db.workers[L.workerId] || Object.values(db.workers).find((x) => x.userId === wu.id);
@@ -257,8 +261,9 @@ async function MONEY(){
   await FULL();
   await tap('customer',['الإيصال'],'العميل يفتح «الإيصال» من طلبه المنتهي',{opt:1,timeout:15,after:1500});
   await see('customer',['إيصال'],'العميل يرى إيصاله: الرقم والمبلغ ومن استلمه',15);
+  await tap('customer',['إغلاق'],'يغلق الإيصال',{opt:1,timeout:5});
   await tap('worker',['الأرباح'],'الفني يفتح «الأرباح»',{after:1800});
-  await see('worker',['مستحق عليك'],'الفني يرى ما عليه من عمولة (المنصة والمحل) بعد أن استلم كامل المبلغ نقداً',20);
+  await see('worker',['سدّدت'],'الفني يرى ما عليه من عمولة (المنصة والمحل) بعد أن استلم كامل المبلغ نقداً',20);
   await see('worker',['كشف الحساب'],'وكشف حسابه: كل طلب بمبلغه وعمولته',10);
   await tap('shop',['عمولاتي'],'صاحب المحل يفتح «عمولاتي»',{after:1800});
   await see('shop',['المستحق لمحلك','المستحق'],'المحل يرى ما استحقه من عمل فنيّه',20);
