@@ -2575,6 +2575,19 @@ async function admin(req, res, url, body) {
     let n = 0; for (const e of d.ledger || []) if (e.partnerId === mm[1] && e.ack === 'missing') { if (mm[2] === 'reopen') { e.status = 'accrued'; delete e.paidAt; } delete e.ack; n++; }
     if (!n) return fail(res, 404, 'لا بلاغ صرف'); audit('payoutIssue', { partner: mm[1], how: mm[2] }); store.save(); return send(res, 200, { ok: true });
   }
+  if (p === '/payouts/settle' && m === 'POST') {   // «صرف الشهر»: حصص كل المحلات والمشرفين في تسجيل واحد (المالك يحوّل من بنكه أولاً)
+    const lab = !!(req.admin && req.admin.lab); let n = 0; let sum = 0; const who = [];
+    for (const x of require('./lib/invoices').payouts(now(), lab)) {
+      const mine = (d.ledger || []).filter((e) => e.status === 'accrued' && !collection.isHeld(e) && e.kind !== 'compensation' && e.at < x.before && (x.kind === 'shop' ? e.kind !== 'supervisor' && e.partnerId === x.id : e.kind === 'supervisor' && e.staffId === x.id));
+      for (const e of mine) { e.status = 'paid'; e.paidAt = now(); e.paidBy = req.admin && req.admin.name; if (x.kind === 'shop') delete e.ack; n++; sum += e.share; }
+      if (!mine.length) continue; who.push(x.name);
+      const uid = x.kind === 'shop' ? ((d.partners || {})[x.id] || {}).userId : null;
+      if (uid) { rt.emit(uid, 'money', {}); ping(uid, { title: 'صُرفت لك حصتك', body: `${x.amount} ريال · هل وصلت؟`, data: { type: 'payout' }, tag: 'payout' }); }
+      if (x.kind === 'sup') { const se = Object.entries(d.staff || {}).find(([h]) => h.startsWith(x.id)); if (se) for (const u of Object.values(d.users).filter((u) => u.emailVerified && String(u.email || '').toLowerCase() === se[1].email)) { rt.emit(u.id, 'money', {}); ping(u.id, { title: 'حُوّلت لك عمولتك', body: `${x.amount} ريال`, data: { type: 'supmoney' }, tag: 'supmoney' }); } }
+    }
+    if (!n) return fail(res, 404, 'لا حصص تنتظر الصرف');
+    audit('payoutsAll', { n, sum, who, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true, entries: n, sum, who });
+  }
   mm = p.match(/^\/supervisors\/([a-f0-9]{10})\/settle$/);
   if (mm && m === 'POST') {   // «حوّلتُ له»: تسجيل أن المبلغ حُوّل خارج التطبيق
     let n = 0; let sum = 0;
@@ -2594,7 +2607,7 @@ async function admin(req, res, url, body) {
   mm = p.match(/^\/payments\/([^/]+)\/(confirm|reject)$/);
   if (mm && m === 'POST') { const x = mm[2] === 'confirm' ? finance.confirmPayment(mm[1], req.admin && req.admin.name) : finance.rejectPayment(mm[1], body.note); if (!x.ok) return fail(res, 400, x.error); audit('payment-' + mm[2], { id: mm[1] });
     if (x.payment.by0) ping(x.payment.by0, mm[2] === 'confirm' ? { title: 'تأكد الإيصال الذي رفعته ✓', body: `${(d.workers[x.payment.workerId] || {}).name || ''} · ${x.payment.amount} ريال`, data: { type: 'collect' }, tag: 'col-up' } : { title: 'إيصال رفعته لم يصل مبلغه', body: (d.workers[x.payment.workerId] || {}).name || '', data: { type: 'collect' }, tag: 'col-up', urgent: true });
-    const pw0 = d.workers[x.payment.workerId]; if (pw0) ping(pw0.userId, mm[2] === 'confirm' ? { title: 'وصل مبلغك ✓', body: `${x.payment.amount} ريال`, data: { type: 'payment' }, tag: 'pay' } : { title: 'إيصالك لم يتأكد', body: x.payment.note || 'ارفع إيصالاً صحيحاً', data: { type: 'payment' }, tag: 'pay', urgent: true });
+    const pw0 = d.workers[x.payment.workerId]; if (pw0 && pw0.userId) rt.emit(pw0.userId, 'money', {}); if (pw0) ping(pw0.userId, mm[2] === 'confirm' ? { title: 'وصل مبلغك ✓', body: `${x.payment.amount} ريال`, data: { type: 'payment' }, tag: 'pay' } : { title: 'إيصالك لم يتأكد', body: x.payment.note || 'ارفع إيصالاً صحيحاً', data: { type: 'payment' }, tag: 'pay', urgent: true });
     return send(res, 200, x); }
   mm = p.match(/^\/coverage\/([^/]+)\/contacted$/);
   if (mm && m === 'POST') { if (!require('./lib/coverage').mark(mm[1], !!body.undo)) return fail(res, 404, 'غير موجود'); return send(res, 200, { ok: true }); }

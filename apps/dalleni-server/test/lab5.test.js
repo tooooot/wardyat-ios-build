@@ -138,6 +138,7 @@ test('الصرف الشهري لكل عالم: صرف التجربة لمالك 
   const ids = (admin) => tasks.list(admin, { inScope: () => true, userInScope: () => true }, { can: () => true, expansionInvite: () => null }).items.map((t) => t.id);
   assert.ok(!ids({ role: 'owner', name: 'م', lab: true }).some((i) => i.startsWith('pout:')), 'لم يحن الشهر: لا صرف');
   assert.equal(lab5.ageShares(), 1);
-  assert.ok(ids({ role: 'owner', name: 'م', lab: true }).includes('pout:shop:pl2'), 'بعد التقديم: مهمة صرف لمالك التجربة');
-  assert.ok(!ids({ role: 'owner', name: 'م' }).includes('pout:shop:pl2') && ids({ role: 'owner', name: 'م' }).includes('pout:shop:pr2'), 'والحقيقي بحصته وحدها');
+  const whyOf = (admin) => { const t = tasks.list(admin, { inScope: () => true, userInScope: () => true }, { can: () => true, expansionInvite: () => null }).items.find((x) => x.id === 'pout:all'); return t ? t.why : ''; };
+  assert.ok(/محل تجربة/.test(whyOf({ role: 'owner', name: 'م', lab: true })) && !/محل حقيقي/.test(whyOf({ role: 'owner', name: 'م', lab: true })), 'مهمة صرف التجربة بحصتها وحدها');
+  assert.ok(/محل حقيقي/.test(whyOf({ role: 'owner', name: 'م' })) && !/محل تجربة/.test(whyOf({ role: 'owner', name: 'م' })), 'والحقيقي بحصته وحدها');
 });

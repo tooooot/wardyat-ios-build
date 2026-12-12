@@ -20,7 +20,7 @@ function workerStatement(w) {
 // الفني يسجّل تحويله: يبقى معلّقاً حتى تؤكده الإدارة
 function recordPayment(w, { amount, ref }, receipt, extra = {}) {
   const a = Number(amount); if (!(a > 0) || a > 5000) return { ok: false, error: 'مبلغ غير صحيح' };
-  const rf = String(ref || '').trim().slice(0, 60); if (rf.length < 3 && !receipt) return { ok: false, error: 'ارفع صورة الإيصال أو اكتب رقم الحوالة' };
+  const rf = String(ref || '').trim().slice(0, 60) || 'بلا رقم حوالة';   // الرقم اختياري: المالك يطابق المبلغ مع حسابه البنكي
   const p = { id: store.id('y'), workerId: w.id, amount: r2(a), ref: rf, at: Date.now(), status: 'pending', ...(receipt ? { receipt } : {}), ...extra };
   if (p.hash && payments().some((x) => x.hash === p.hash && x.status !== 'rejected')) p.duplicate = true;   // الصورة نفسها رُفعت من قبل
   payments().push(p); store.save(); return { ok: true, payment: p };

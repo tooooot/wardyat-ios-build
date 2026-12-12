@@ -320,9 +320,14 @@ function moneyTasks(admin, scope) {
       alts: [{ label: 'العمولة ثابتة', op: 'post', path: `/api/admin/commissions/${c.id}/keep`, done: 'رُدّ الاعتراض' }, { label: 'اطّلع على الطلب', op: 'open', go: `case:${c.requestId}` }] });
   }
   if (!owner) return out;
-  for (const x of inv.payouts(Date.now(), !!admin.lab)) out.push({ id: `pout:${x.kind}:${x.id}`, icon: 'savings', sev: 'warn', what: `اصرف ${x.kind === 'shop' ? 'لمحل' : 'للمشرف'} ${x.name}: ${x.amount} ريال`, why: `حصته عن ${x.orders} ${x.orders === 1 ? 'طلب' : 'طلبات'} حتى نهاية الشهر الماضي`,
-    todo: 'حوّل المبلغ من بنكك ثم سجّله بضغطة؛ يصله سؤال «هل وصلتك؟»',
-    fix: { label: `حوّلت ${x.amount} ريال، سجّله`, op: 'post', path: x.kind === 'shop' ? `/api/admin/partners/${x.id}/settle` : `/api/admin/supervisors/${x.id}/settle`, body: { before: x.before }, confirm: `تسجيل صرف ${x.amount} ريال لـ${x.name}؟`, done: 'سُجّل الصرف' }, alts: [] });
+  // «صرف الشهر»: حصص كل المحلات والمشرفين مهمة واحدة وتسجيل واحد (قرار 2026-12-12 لتقليل الخطوات: من أربع ضغطات إلى ضغطتين)
+  const po = inv.payouts(Date.now(), !!admin.lab);
+  if (po.length) {
+    const total = Math.round(po.reduce((a, x) => a + x.amount, 0) * 100) / 100; const before = po[0].before;
+    out.push({ id: 'pout:all', icon: 'savings', sev: 'warn', what: `اصرف حصص الشهر: ${total} ريال`, why: po.map((x) => `${x.kind === 'shop' ? 'محل' : 'مشرف'} ${x.name} ${x.amount}`).join(' · '),
+      todo: 'حوّل المبالغ من بنكك ثم سجّلها بضغطة؛ يصل كلاً منهم إشعار، ويُسأل المحل «هل وصلتك؟»',
+      fix: { label: `حوّلت ${total} ريال، سجّلها`, op: 'post', path: '/api/admin/payouts/settle', body: { before }, confirm: `تسجيل صرف ${total} ريال لـ${po.length} ${po.length === 1 ? 'جهة' : 'جهات'}؟`, done: 'سُجّل الصرف' }, alts: [] });
+  }
   const miss = {}; for (const e of (d().ledger || []).filter((e) => e.ack === 'missing')) (miss[e.partnerId] = miss[e.partnerId] || []).push(e);
   for (const [pid, es] of Object.entries(miss)) {
     const p = (d().partners || {})[pid] || {}; const sum = Math.round(es.reduce((a, e) => a + e.share, 0) * 100) / 100;

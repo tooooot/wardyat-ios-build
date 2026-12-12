@@ -25,6 +25,18 @@ class Session extends ChangeNotifier {
   bool get partnerShop => tryLabel == null && !preferCustomer && net?['shop'] != null && (net?['owner'] != true || shopFirst);
   bool get partnerEst => tryLabel == null && !preferCustomer && net?['est'] != null && net?['shop'] == null && net?['owner'] != true && !isStaff;
 
+  bool _moneyWatch = false;
+  /// حوالة أُكِّدت أو حصة صُرفت: تتحدّث أرقام صاحبها (دخل المشرف، مستحق الفني) بلا خروج من الشاشة
+  void _watchMoney() {
+    if (_moneyWatch) return;
+    _moneyWatch = true;
+    Realtime.events.listen((e) async {
+      if (e.type != 'money' || user == null) return;
+      await loadNet();
+      notifyListeners();
+    });
+  }
+
   Future<void> loadNet() async {
     try {
       final j = await Api.get('/api/me/network');
@@ -108,6 +120,7 @@ class Session extends ChangeNotifier {
     worker = j['worker'] == null ? null : Map<String, dynamic>.from(j['worker']);
     await loadNet();
     Realtime.start();
+    _watchMoney();
     ChaseWatcher.start();
     Native.initPush();
     notifyListeners();

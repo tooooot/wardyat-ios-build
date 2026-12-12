@@ -271,10 +271,7 @@ void lifecycleTests() {
     expect(text('استلمت المبلغ كاشاً'), findsOneWidget);                  // الزر التالي صار تأكيد الاستلام
     await t.tap(find.byKey(const Key('advance_q7')));
     await settle(t, 3);
-    expect(text('استلام 230 ريال كاشاً'), findsOneWidget);
-    expect(server.where('POST', '/api/worker/requests/q7/status').length, 1);   // لا إرسال قبل التأكيد
-    await t.tap(find.byKey(const Key('confirm_cash')));
-    await settle(t, 4);
+    await settle(t, 4);   // ضغطة واحدة بلا تأكيد ثانٍ (2026-12-12)
     expect(server.where('POST', '/api/worker/requests/q7/status').last.$3, {'status': 'done', 'cashReceived': true});
     await closeApp(t);
   });

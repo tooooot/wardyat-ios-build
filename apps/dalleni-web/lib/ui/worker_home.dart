@@ -267,7 +267,14 @@ class _EarningsTabState extends State<_EarningsTab> {
   void initState() {
     super.initState();
     _load();
+    // المالك أكّد حوالتك: يتحدّث كشفك وحدك بلا مغادرة الشاشة
+    _rtMoney = Realtime.events.listen((e) { if (mounted && e.type == 'money') _load(); });
   }
+
+  @override
+  void dispose() { _rtMoney?.cancel(); super.dispose(); }
+
+  StreamSubscription? _rtMoney;
 
   Future<void> _load() async {
     try {
@@ -318,7 +325,7 @@ class _EarningsTabState extends State<_EarningsTab> {
             icon: const Icon(Icons.receipt_long_outlined),
             label: const Text('ارفع الإيصال ويُرسل'),
           ),
-          TextField(key: const Key('pay_ref'), controller: ref, decoration: InputDecoration(labelText: tr('رقم الحوالة أو مرجعها'))),
+          TextField(key: const Key('pay_ref'), controller: ref, decoration: InputDecoration(labelText: tr('رقم الحوالة (اختياري)'))),
         ]),
         actions: dlgActions(ctx, yesKey: const Key('pay_send'), yes: 'سجّل'),
       ),
@@ -946,16 +953,7 @@ class _DashboardState extends State<_Dashboard> {
         // كشف بلا عمل ينتهي فوراً: تقريره بعده
         if (j['status'] == 'done' && j['report'] == null && mounted) await askClosingReport(context, '${r['id']}', finishing: false);
       } else if (st == 'awaiting_payment') {
-        final total = r['bill'] != null ? money(r['bill']['total']) : '';
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text('استلام $total ريال كاشاً'),
-            content: const Text('أكّد أنك استلمت المبلغ كاملاً من العميل. بعدها يُقيّم العميل الخدمة.'),
-            actions: dlgActions(ctx, yesKey: const Key('confirm_cash'), yes: 'استلمت', no: 'لم أستلم'),
-          ),
-        );
-        if (ok != true) return;
+        // الزر نفسه صريح («استلمت المبلغ كاشاً»): لا تأكيد ثانٍ يكرره (قرار 2026-12-12 لتقليل الخطوات)
         j = await Api.post('/api/worker/requests/${r['id']}/status', {'status': 'done', 'cashReceived': true});
       } else {
         const next = {'assigned': 'enroute', 'enroute': 'arrived', 'arrived': 'inspecting', 'working': 'awaiting_payment'};
