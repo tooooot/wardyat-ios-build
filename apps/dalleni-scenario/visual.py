@@ -62,7 +62,7 @@ except Exception as e:
 srv.terminate()
 # التحقق من حالة الطلب
 r = lab_request() or {}
-st = r.get('status'); rating = (r.get('rating') or {}).get('workerRating')
+st = r.get('status'); rating = (r.get('review') or {}).get('workerRating')
 log('الطلب:', st, 'تقييم:', rating, 'ملاحقة:', json.dumps(r.get('chase') or {}, ensure_ascii=False)[:160])
 exp = {'full': st == 'done' and rating == 5, 'low': st == 'done' and rating == 1, 'cancel': st == 'cancelled',
        'chase': st in ('cancelled', 'closed') or bool((r.get('chase') or {}).get('closedAt')), 'nofind': st in ('waiting', 'searching', 'open')}
