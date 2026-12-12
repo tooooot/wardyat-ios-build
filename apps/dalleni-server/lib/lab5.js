@@ -42,22 +42,26 @@ function live(req, res, url, dir) {
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
   res.end(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>معلم: بث الاختبار المباشر</title><style>
 html,body{height:100%;margin:0;background:#0f1720;color:#e8eef5;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;overflow:hidden}
-body{display:flex;flex-direction:column}header{padding:8px 16px;border-bottom:1px solid #223;flex:none;display:flex;justify-content:space-between;align-items:center}h1{margin:0;font-size:17px}header span{color:#9fb0c3;font-size:13px}
-#g{flex:1;display:grid;gap:8px;padding:8px;min-height:0}.t{display:flex;flex-direction:column;min-height:0;background:#131f2c;border-radius:10px;overflow:hidden;border:2px solid #223}
-.t.live{border-color:#FFD13C}.t.ok{border-color:#3bb273}.t.bad{border-color:#e5533d}
-.t b{padding:6px 10px;font-size:14px;display:flex;justify-content:space-between}.t i{font-style:normal;color:#9fb0c3;font-size:12px}
-.t img{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}.t p{margin:0;padding:6px 10px;font-size:14px;font-weight:700;min-height:20px}
-#e{margin:auto;color:#9fb0c3;font-size:18px}</style></head><body><header><h1>بث الاختبار البصري المباشر</h1><span>لقطة كل ثانيتين من جوالات الاختبار على GitHub (بيانات وهمية معزولة)</span></header><div id="g"><div id="e">لا اختبار يعمل الآن. يظهر هنا فور بدئه.</div></div>
+body{display:flex;flex-direction:column}
+#bar{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #223;flex:none;align-items:center;overflow:hidden}
+#bar h1{margin:0 0 0 12px;font-size:15px;white-space:nowrap}
+.c{padding:6px 12px;border-radius:20px;background:#1c2733;border:2px solid #2c3a49;font-size:14px;white-space:nowrap;color:#9fb0c3}
+.c.live{border-color:#FFD13C;color:#FFD13C;font-weight:800}.c.ok{border-color:#3bb273;color:#3bb273}.c.bad{border-color:#e5533d;color:#e5533d}
+#cap{flex:none;padding:8px 16px;font-size:clamp(16px,2vw,26px);font-weight:800;text-align:center;background:#13233A;border-bottom:2px solid #FFD13C;min-height:34px}
+#cap.ok{border-color:#3bb273}#cap.bad{border-color:#e5533d}
+#m{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}#m img{max-width:100%;max-height:100%;object-fit:contain}
+</style></head><body><div id="bar"><h1>بث الاختبار المباشر</h1></div><div id="cap">لا اختبار يعمل الآن. تظهر الشاشة هنا فور بدئه.</div><div id="m"><img id="im" style="display:none"></div>
 <script>
-const V=${JSON.stringify(view)};const NM={full:'العمل كاملاً',low:'تقييم منخفض',chase:'فني لا يتحرك',cancel:'العميل يلغي',nofind:'طلب بلا فني'};
-async function tick(){try{const s=await (await fetch('/lab5live/'+V+'/state',{cache:'no-store'})).json();const g=document.getElementById('g');
- if(!s.length){g.innerHTML='<div id="e">لا اختبار يعمل الآن. يظهر هنا فور بدئه.</div>';g.style.gridTemplateColumns='';return}
- const n=s.length,cols=n===1?1:n<=4?2:3;g.style.gridTemplateColumns='repeat('+cols+',1fr)';g.style.gridTemplateRows='repeat('+Math.ceil(n/cols)+',1fr)';
- for(const x of s){let t=document.getElementById('t-'+x.k);if(!t){t=document.createElement('div');t.id='t-'+x.k;t.className='t';t.innerHTML='<b><span>'+(NM[x.k]||x.k)+'</span><i></i></b><img><p></p>';g.appendChild(t);const e=document.getElementById('e');if(e)e.remove()}
-  t.className='t '+(x.done==='ok'?'ok':x.done?'bad':x.age>20?'':'live');t.querySelector('i').textContent=x.done==='ok'?'✓ نجح':x.done?'✗ فشل':(x.age>20?'متوقف منذ '+x.age+' ث':'يعمل الآن');
-  t.querySelector('p').textContent=x.cap;const im=t.querySelector('img');if(im.dataset.at!=String(x.at)){im.dataset.at=x.at;im.src='/lab5live/'+V+'/img/'+x.k+'?t='+x.at}}
- [...g.querySelectorAll('.t')].forEach(t=>{if(!s.find(x=>'t-'+x.k===t.id))t.remove()})}catch(e){}}
-setInterval(tick,1500);tick();
+const V=${JSON.stringify(view)};const ORDER=[['full','العمل كاملاً'],['low','تقييم منخفض'],['chase','فني لا يتحرك'],['cancel','العميل يلغي'],['nofind','طلب بلا فني']];
+async function tick(){try{const s=await (await fetch('/lab5live/'+V+'/state',{cache:'no-store'})).json();
+ const by=Object.fromEntries(s.map(x=>[x.k,x]));
+ const cur=s.slice().sort((a,b)=>b.at-a.at)[0];
+ document.getElementById('bar').innerHTML='<h1>بث الاختبار المباشر</h1>'+ORDER.map(([k,n],i)=>{const x=by[k];const cl=!x?'':x.done==='ok'?'ok':x.done?'bad':x.age>25?'':'live';return '<span class="c '+cl+'">'+(i+1)+'. '+n+(x?(x.done==='ok'?' ✓':x.done?' ✗':x.age>25?' …':' ●'):'')+'</span>'}).join('');
+ const cap=document.getElementById('cap'),im=document.getElementById('im');
+ if(!cur){return}
+ cap.className=cur.done==='ok'?'ok':cur.done?'bad':'';cap.textContent=(ORDER.find(o=>o[0]===cur.k)||[0,cur.k])[1]+': '+cur.cap;
+ if(im.dataset.at!=String(cur.at)){im.dataset.at=cur.at;im.src='/lab5live/'+V+'/img/'+cur.k+'?t='+cur.at;im.style.display=''}}catch(e){}}
+setInterval(tick,1200);tick();
 </script></body></html>`);
   return true;
 }

@@ -106,5 +106,5 @@ test('البث المباشر: رفع اللقطات برمز الرفع وحد�
   const st = await (await fetch(`${base}/lab5live/${view}/state`)).json();
   assert.equal(st.length, 1); assert.equal(st[0].k, 'full'); assert.equal(st[0].cap, 'خطوة');
   const im = await fetch(`${base}/lab5live/${view}/img/full`); assert.equal(im.headers.get('content-type'), 'image/jpeg'); assert.equal((await im.arrayBuffer()).byteLength, 500);
-  assert.match(await (await fetch(`${base}/lab5live/${view}`)).text(), /بث الاختبار البصري المباشر/);
+  assert.match(await (await fetch(`${base}/lab5live/${view}`)).text(), /بث الاختبار المباشر/);
 });
