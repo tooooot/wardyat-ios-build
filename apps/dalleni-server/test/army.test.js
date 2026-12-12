@@ -61,3 +61,23 @@ test('مراحل الدعوة: تعريف ورابط ← فيديو ← ينتظ
   net.sent('vm', null, 'tasks'); assert.equal(st().n, 5); assert.match(st().wait, /انضمام/);
   inv.doneAt = now; assert.equal(st().n, 6);
 });
+
+test('الشجرة تضم المسجَّلين فعلاً فقط: لا محل مسحوب من الخرائط ولم يُدعَ', () => {
+  const D = store.data();
+  D.shops.scraped = { id: 'scraped', name: 'محل مسحوب', supervisorId: 'a'.repeat(10), status: 'responsible', source: 'places' };
+  D.shops.noSup = { id: 'noSup', name: 'محل آخر مسحوب', status: 'responsible', source: 'places' };
+  const flat = []; (function w(n) { for (const k of n.kids || []) { flat.push(k); w(k); } })(T.build({ role: 'owner', name: 'م' }));
+  assert.ok(!flat.some((n) => /مسحوب/.test(n.name)), 'لا مسحوبين');
+  assert.ok(flat.some((n) => n.name === 'محل النور'), 'المسجَّل يبقى');
+});
+test('تفاصيل شخص: إثباتات تسجيله ومراحل دعوته', () => {
+  const D = store.data();
+  D.workers.wz = { id: 'wz', name: 'فني مسجّل', phone: '966555999000', partnerId: 'p1', verified: true, userId: 'uz', jobs: 3, rating: 4.5, ratingCount: 2, craft: 'plumbing', lastSeen: Date.now() };
+  D.users.uz = { id: 'uz', email: 'z@example.com', emailVerified: true, identities: [{ provider: 'google' }] };
+  net.invites().vz = { id: 'vz', token: 'tz', type: 'worker', name: 'فني مسجّل', phone: '966555999000', by: { type: 'shop', id: 'p1', name: 'محل النور' }, createdAt: Date.now() - 5e6, sentAt: Date.now() - 4e6, openedAt: Date.now() - 3e6, boundAt: Date.now() - 2e6, doneAt: Date.now() - 1e6, expiresAt: Date.now() + 9e9, evidence: [{ k: 'bind', t: 1, ua: 'Pixel 7' }] };
+  const dt = T.detail('worker', 'wz');
+  assert.equal(dt.registered, true);
+  assert.ok(dt.facts.some((f) => f.k === 'حساب الدخول' && f.v === 'z@example.com'));
+  assert.ok(dt.facts.some((f) => f.k === 'الجهاز' && /Pixel/.test(f.v)));
+  assert.ok(dt.timeline.length >= 4 && dt.link);
+});

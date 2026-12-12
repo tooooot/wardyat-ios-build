@@ -303,6 +303,9 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
   const staffId = () => { const h = Object.entries(d().staff || {}).find(([, s]) => s.email && s.email === me.email) || Object.entries(d().staff || {}).find(([, s]) => s.name === me.name && s.role === me.role); return h ? h[0].slice(0, 10) : null; };
   const by = () => (owner ? { type: 'owner', id: 'owner', name: 'إدارة معلم' } : { type: 'supervisor', id: staffId(), name: me.name });
   const allowed = owner ? ['supervisor', 'shop', 'worker', 'est'] : ['shop'];
+  if ((x = p.match(/^\/team\/person\/(supervisor|shop|worker|est)\/([^/]+)$/)) && m === 'GET') {   // تفاصيل شخص من الشجرة وإثباتات تسجيله
+    return send(res, 200, require('./army').detail(x[1], decodeURIComponent(x[2])));
+  }
   if (p === '/team' && m === 'GET') {   // «فريقي»: شجرة الجيش للمالك أو المشرف (للمحل رابطه في /api/partner/<token>/team)
     const T = require('./army'); const root = T.build({ role: owner ? 'owner' : 'area', name: me.name, lab: !!me.lab });
     return send(res, 200, { root, summary: root ? T.summary(root) : null });

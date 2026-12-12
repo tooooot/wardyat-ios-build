@@ -9,6 +9,8 @@ import '../dmap.dart';
 import '../ext.dart';
 import '../send_invite.dart';
 import 'common.dart';
+import 'team_person.dart';
+import '../../main.dart' show session;
 
 const _kindAr = {'owner': 'المالك', 'supervisor': 'مشرف', 'shop': 'محل', 'worker': 'فني'};
 const _kindIcon = {'owner': Icons.shield_outlined, 'supervisor': Icons.supervisor_account, 'shop': Icons.storefront, 'worker': Icons.engineering};
@@ -56,6 +58,16 @@ class _TeamTreeState extends State<TeamTree> {
     void walk(Map<String, dynamic> n, int depth) { for (final k in _kids(n)) { out.add({...k, '_depth': depth}); walk(k, depth + 1); } }
     walk(_root, 0);
     return out;
+  }
+
+  /// المالك: صفحة الشخص كاملة (إثباتات تسجيله وتحكّمك فيه). غيره: ورقة الإجراءات السريعة
+  void _openNode(Map<String, dynamic> n) {
+    final ref = n['ref'] is Map ? Map<String, dynamic>.from(n['ref'] as Map) : null;
+    if (ref != null && session.isOwner && n['kind'] != 'owner' && n['pending'] != true) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => TeamPerson(role: '${ref['role']}', id: '${ref['id']}', name: '${n['name']}', onChanged: _load)));
+      return;
+    }
+    _actions(n);
   }
 
   void _actions(Map<String, dynamic> n) {
@@ -114,7 +126,7 @@ class _TeamTreeState extends State<TeamTree> {
     final flash = _flash == id;
     return Column(children: [
       InkWell(
-        key: Key('tn_$id'), onTap: () => _actions(n), onLongPress: kids.isEmpty ? null : () => setState(() => open ? _open.remove(id) : _open.add(id)),
+        key: Key('tn_$id'), onTap: () => _openNode(n), onLongPress: kids.isEmpty ? null : () => setState(() => open ? _open.remove(id) : _open.add(id)),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 600), curve: Curves.easeOut,
           margin: EdgeInsetsDirectional.only(start: 18.0 * depth, top: 3, bottom: 3), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -136,7 +148,7 @@ class _TeamTreeState extends State<TeamTree> {
   }
 
   Widget _list() => Column(children: [
-        for (final n in _flat) ListTile(key: Key('tl_${n['id']}'), dense: true, onTap: () => _actions(n),
+        for (final n in _flat) ListTile(key: Key('tl_${n['id']}'), dense: true, onTap: () => _openNode(n),
             leading: Icon(_kindIcon[n['kind']] ?? Icons.person, color: _stColor('${n['status']}')),
             title: Text('${n['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_kindAr[n['kind']] ?? ''} · ${_stAr['${n['status']}'] ?? ''}'),
@@ -148,7 +160,7 @@ class _TeamTreeState extends State<TeamTree> {
     if (pts.isEmpty) return const Padding(padding: EdgeInsets.all(40), child: Text('لا مواقع بعد: تظهر النقاط حين ينضم أصحابها', textAlign: TextAlign.center));
     final c = LatLng((pts.first['lat'] as num).toDouble(), (pts.first['lng'] as num).toDouble());
     return SizedBox(height: 420, child: ClipRRect(borderRadius: BorderRadius.circular(16), child: DMap(controller: MapController(), center: c, zoom: 11, layers: [
-      MarkerLayer(markers: [for (final n in pts) pin(LatLng((n['lat'] as num).toDouble(), (n['lng'] as num).toDouble()), _kindIcon[n['kind']] ?? Icons.person, _stColor('${n['status']}'), size: 34, label: '${n['name']}', onTap: () => _actions(n))]),
+      MarkerLayer(markers: [for (final n in pts) pin(LatLng((n['lat'] as num).toDouble(), (n['lng'] as num).toDouble()), _kindIcon[n['kind']] ?? Icons.person, _stColor('${n['status']}'), size: 34, label: '${n['name']}', onTap: () => _openNode(n))]),
     ])));
   }
 

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/net/team_tree.dart';
+import 'package:fanni/ui/net/team_person.dart';
 import 'helpers.dart';
 
 Map<String, dynamic> data() => {
@@ -18,6 +19,7 @@ Map<String, dynamic> data() => {
     };
 
 void main() {
+  teamPersonTests();
   testWidgets('فريقي: العدّاد وآخر دعوة والاقتراح، ثم الشجرة والقائمة', (t) async {
     await setupApp(t, user: me());
     server.json('GET', '/api/admin/team', data());
@@ -50,6 +52,23 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: TeamTree(path: '/api/admin/team')));
     await settle(t, 3);
     expect(find.textContaining('ادعُ أول شخص'), findsOneWidget);
+    await closeApp(t);
+  });
+}
+
+void teamPersonTests() {
+  testWidgets('تفاصيل الشخص: إثبات التسجيل والتحكم وتغيير الدور', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/admin/team/person/worker/w1', {'role': 'worker', 'name': 'فني مسجّل', 'phone': '966555999000', 'registered': true, 'facts': [{'k': 'حساب الدخول', 'v': 'z@example.com'}, {'k': 'الجهاز', 'v': 'Pixel 7'}], 'timeline': [{'t': 'سجّل بالرابط', 'at': '2026-12-12 10:00'}]});
+    server.json('GET', '/api/admin/control/worker/w1', {'status': 'active', 'actions': [], 'items': [], 'log': []});
+    await t.binding.setSurfaceSize(const Size(500, 1400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(const MaterialApp(home: TeamPerson(role: 'worker', id: 'w1', name: 'فني مسجّل')));
+    await settle(t, 3);
+    expect(find.byKey(const Key('tp_registered')), findsOneWidget);
+    expect(find.text('z@example.com'), findsOneWidget);
+    expect(find.text('Pixel 7'), findsOneWidget);
+    expect(find.byKey(const Key('tp_convert')), findsOneWidget);
     await closeApp(t);
   });
 }
