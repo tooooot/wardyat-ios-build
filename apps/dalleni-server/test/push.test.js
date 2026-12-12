@@ -481,7 +481,7 @@ test('السجل المالي: كشف الفني والمشرف، سداد ال�
   }
   const ws = (await call('GET', '/api/worker/statement', null, wt)).j; assert.equal(ws.totals.orders, 2); assert.equal(ws.totals.due, 20); assert.equal(ws.items[0].platform, 5); assert.equal(ws.items[0].sponsor, 5); assert.ok(ws.items[0].collected > 0);
   const ps = (await call('GET', `/api/partner/${sp.token}/statement`)).j; assert.equal(ps.totals.orders, 2); assert.equal(ps.totals.accrued, 10); assert.equal(ps.items[0].worker, 'فني الكشف');
-  assert.equal((await call('POST', '/api/worker/payments', { amount: 10 }, wt)).s, 400);                                 // بلا مرجع
+  assert.equal((await call('POST', '/api/worker/payments', { amount: 0 }, wt)).s, 400);                                  // بلا مبلغ
   assert.equal((await call('POST', '/api/worker/payments', { amount: -5, ref: 'abc123' }, wt)).s, 400);
   const pay = (await call('POST', '/api/worker/payments', { amount: 10, ref: 'SARIE-889' }, wt)).j.payment;
   assert.equal((await call('GET', '/api/worker/statement', null, wt)).j.totals.pending, 10); assert.equal((await call('GET', '/api/worker/statement', null, wt)).j.totals.due, 20);

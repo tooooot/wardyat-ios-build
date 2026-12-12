@@ -54,7 +54,7 @@ test('الرصيد الزائد يسدد ما بعده، والصرف الشهر
   assert.equal(inv.credit('w1'), 5); assert.ok(d.commissions.every((c) => c.status === 'paid'));
   d.commissions.push({ id: 'c3', requestId: 'r3', workerId: 'w1', amount: 5, status: 'due', at: Date.now() }); inv.addCredit('w1', 0.0001);
   assert.equal(d.commissions[2].status, 'paid', 'الرصيد سدّد العمولة الجديدة');
-  const po = ownerList().find((x) => x.id === 'pout:shop:p1'); assert.ok(po, 'صرف حصة المحل عن الشهر الماضي'); assert.match(po.what, /10 ريال/);
+  const po = ownerList().find((x) => x.id === 'pout:all'); assert.ok(po, 'صرف حصص الشهر الماضي'); assert.match(po.what, /10 ريال/);
   assert.equal((await call('m', po.fix.path, po.fix.body)).s, 200); assert.ok(d.ledger.every((e) => e.status === 'paid'));
   const ack = tasks.forShop(d.partners.p1).find((x) => x.id === 'sack:p1'); assert.ok(ack);
   const miss = ack.alts[0]; assert.equal((await call(null, miss.path, {})).s, 200);

@@ -23,7 +23,7 @@ test('لكل دور سطوره، والعاجل أولاً، ويزول السط
 });
 
 test('السداد بصورة بلا مرجع، والصورة للإدارة فقط', async () => {
-  assert.equal(finance.recordPayment({ id: 'w1' }, { amount: 10 }).ok, false);
+  assert.equal(finance.recordPayment({ id: 'w1' }, { amount: 10 }).ok, true);   // الرقم صار اختيارياً (2026-12-12)
   const x = finance.recordPayment({ id: 'w1' }, { amount: 10 }, 'w1-pay-x.png'); assert.equal(x.ok, true);
   fs.mkdirSync(path.join(dir, 'private'), { recursive: true }); fs.writeFileSync(path.join(dir, 'private', 'w1-pay-x.png'), Buffer.from('img'));
   await new Promise((r) => server.listen(0, r));
