@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
@@ -67,6 +68,24 @@ class LinkBinder {
       final b = r['bound'] as String?;
       if (b != null || (r['matches'] as List? ?? []).isNotEmpty) gate.value = b ?? '';
     } catch (_) {}
+  }
+
+  /// آيفون: صفحة الدعوة نسخت هويتها (moallem_l_<رمز>) للحافظة. لا نقرؤها تلقائياً (تنبيه إذن مزعج)، بل بلمسة صاحبها على «تابع دعوتي».
+  /// يعيد true إن وُجدت هوية دعوة وحُفظت للربط بعد الدخول
+  static Future<bool> adoptClipboard() async {
+    try {
+      final c = await Clipboard.getData(Clipboard.kTextPlain);
+      final m = RegExp(r'moallem_l_([a-f0-9]{32})').firstMatch(c?.text ?? '');
+      if (m == null) return false;
+      _pending = '/l/${m.group(1)}';
+      invited = true;
+      try { await (await SharedPreferences.getInstance()).setString(_key, _pending!); } catch (_) {}
+      try { await Clipboard.setData(const ClipboardData(text: '')); } catch (_) {}   // لا تبقى الهوية في الحافظة
+      ScreenLog.note('ربط: هوية الدعوة من الحافظة');
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static const _refDone = 'ref_done';

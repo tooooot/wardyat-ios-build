@@ -61,7 +61,7 @@ function linkPage(r, token) {
   const apple = 'https://apps.apple.com/sa/app/id6822828381';
   return plain('رابط معلم', `<style>@keyframes sp{to{transform:rotate(360deg)}}#w{width:36px;height:36px;margin:40vh auto;border:4px solid #dde3f0;border-top-color:#233d7b;border-radius:50%;animation:sp .8s linear infinite}#c{display:none}</style><div id="w"></div><div id="c"><h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
 ${inv.boundAt ? `<p class="ok"><b>حسابك مربوط ✓</b> حمّل التطبيق وادخل بالحساب نفسه.</p><a class="btn" id="open" href="${apple}">تحميل معلم</a>`
-    : `<a class="btn" id="open" href="/l/${token}/go/apple">متابعة</a>`}
+    : `<a class="btn" id="open" href="${apple}">فتح معلم</a><p style="margin-top:14px"><a id="web" class="muted" style="font-size:.85rem" href="/l/${token}/go/apple">جوالي لا يفتح التطبيق؟ أكمل من المتصفح</a></p>`}
 <p class="muted" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) وأثراً مُجزّأً لعنوان شبكتك 30 دقيقة فقط، ثم تُمحى.</p>
 </div><script>(function(){function show(){var w=document.getElementById('w'),c=document.getElementById('c');if(w&&w.style)w.style.display='none';if(c&&c.style)c.style.display='block'}
 var again=false;try{again=!!sessionStorage.getItem('went')}catch(e){}
@@ -71,16 +71,18 @@ if(typeof addEventListener==='function')addEventListener('pageshow',function(e){
 function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
 fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',fp:fp})}).then(store,store);}
 // قرار المالك: الربط من الصفحة. يُنقل مباشرة لدخول Apple (آيفون) أو Google (أندرويد)، وبزر واحد إن رجع
-var bound=${!!inv.boundAt},to=ios?'/l/${token}/go/apple':'/l/${token}/go/google';
-if(and&&${!!r.inapp})to='${play}';   // متصفح داخل تطبيق: Google يمنع الدخول فيه، والتثبيت يحمل رمز الدعوة
-if(bound)to=ios?'${apple}':'${play}';
-document.getElementById('open').href=to;
+// قرار المالك 2026-12-12: لا دخول من الويب أولاً (يتعثر في المتصفحات الداخلية والأجهزة القديمة): بوابة تفتح التطبيق أو المتجر، والدخول والربط داخل التطبيق.
+// الهوية تسافر: أندرويد مع رابط المتجر (Install Referrer)، وآيفون في الحافظة (زر اللصق الرسمي داخل التطبيق). الدخول من المتصفح خيار ثانوي
+var bound=${!!inv.boundAt},to=ios?'${apple}':'${play}';
+var web=document.getElementById('web');if(web)web.href=ios?'/l/${token}/go/apple':'/l/${token}/go/google';
+var op=document.getElementById('open');op.href=to;
+if(ios&&!bound)op.onclick=function(){try{navigator.clipboard.writeText('moallem_l_${token}')}catch(e){}};
 // التطبيق عنده؟ أندرويد يقرر بنفسه (intent)، وآيفون نعرفه إن رأينا التطبيق من شبكته قبل قليل. وإلا فالدخول ثم المتجر
 var first=to;
 if(and&&!bound)first='intent://moallem.wardyat.net/l/${token}#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url='+encodeURIComponent(to.charAt(0)==='/'?location.origin+to:to)+';end';
 if(ios&&${!!r.installed})first='dalleni://l/${token}';
 function go(u){location.replace?location.replace(u):location.href=u}
-function store(){if(bound&&first===to)return;try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}setTimeout(function(){go(first);if(first!==to)setTimeout(function(){if(!(typeof document.hidden==='boolean'&&document.hidden))go(to)},2000)},0)}
+function store(){if(bound&&first===to)return;if(ios&&first===to)return;try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}setTimeout(function(){go(first);if(first!==to)setTimeout(function(){if(!(typeof document.hidden==='boolean'&&document.hidden))go(to)},2000)},0)}
 var m=(ua.match(/Android [\\d.]+; ([^;)]+)/)||[])[1]||'',o=((ua.match(/(?:OS|Android) (\\d+)/)||[])[1])||'';
 if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platformVersion']).then(function(v){send(v.model||m,String(v.platformVersion||o).split('.')[0])},function(){send(m,o)})}else send(m,o);})();</script>
 `);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -177,6 +178,20 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 14),
                 Text(LinkBinder.gate.value != null || (LinkBinder.invited && LinkBinder.has) ? 'ادخل لتفعيل دعوتك' : 'سجّل دخولك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 22),
+                // آيفون: الدعوة تسافر في الحافظة (صفحة الدعوة نسختها). لمسة واحدة وإذن النظام الرسمي، لا أكواد تُكتب
+                if (!_waiting && !LinkBinder.has && inCapacitor && defaultTargetPlatform == TargetPlatform.iOS) ...[
+                  TextButton.icon(
+                    key: const Key('paste_invite'),
+                    icon: const Icon(Icons.content_paste_go, size: 20),
+                    label: const Text('جاءتني دعوة؟ تابعها'),
+                    onPressed: () async {
+                      final ok = await LinkBinder.adoptClipboard();
+                      if (!mounted) return;
+                      if (ok) { setState(() {}); } else { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لم نجد دعوة. افتح رابط الدعوة من واتساب ثم اضغط «فتح معلم» وارجع هنا'))); }
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (_waiting) ...[
                   const Center(child: SizedBox(width: 44, height: 44, child: CircularProgressIndicator(strokeWidth: 4))),
                   const SizedBox(height: 14),

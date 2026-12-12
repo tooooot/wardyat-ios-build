@@ -16,6 +16,9 @@ test('صفحة الدعوة: زر واحد، والربط من الصفحة (ق�
     vm.runInNewContext(js, { navigator: { userAgent: ua, language: 'ar' }, screen: { width: 390, height: 844 }, window: {}, Intl, location: loc, fetch: done, setTimeout: (f) => f(), sessionStorage: { getItem: () => null, setItem: () => {} }, document: { getElementById: () => ({}) } });
     return loc.href;
   };
-  assert.match(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), /\/go\/apple$/);
-  assert.match(run('Mozilla/5.0 (Linux; Android 16; X)'), /\/go\/google$/);
+  // قرار 2026-12-12: بوابة بلا دخول من الويب. آيفون غير مثبّت: لا انتقال تلقائي (الحافظة تحتاج لمسة)، وأندرويد: intent بمرجع التثبيت
+  assert.strictEqual(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), '');
+  assert.match(run('Mozilla/5.0 (Linux; Android 16; X)'), /(^intent:\/\/moallem\.wardyat\.net\/l\/|play\.google\.com.*referrer=moallem_l_)/);
+  assert.ok(html.includes('moallem_l_') && html.includes('referrer='), 'الهوية تسافر مع التثبيت');
+  assert.ok(html.includes('id="web"'), 'الدخول من المتصفح خيار ثانوي');
 });

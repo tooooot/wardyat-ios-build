@@ -4,6 +4,7 @@ import 'package:fanni/api.dart';
 import 'package:fanni/main.dart';
 import 'package:fanni/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'helpers.dart';
 
 void main() {
@@ -20,6 +21,23 @@ void main() {
     expect(LinkBinder.has, false);
     await LinkBinder.init(null);   // لا يعود من المحفوظ
     expect(LinkBinder.has, false);
+  });
+
+  testWidgets('آيفون: هوية الدعوة من الحافظة بلمسة تُحفظ للربط ثم تُمسح من الحافظة', (t) async {
+    await setupApp(t);
+    String? clip = 'moallem_l_$tok';
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') return <String, dynamic>{'text': clip};
+      if (call.method == 'Clipboard.setData') { clip = (call.arguments as Map)['text'] as String?; return null; }
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await LinkBinder.init(null);
+    expect(LinkBinder.has, false);
+    expect(await LinkBinder.adoptClipboard(), true);
+    expect(LinkBinder.has, true);
+    expect(clip, '', reason: 'لا تبقى الهوية في الحافظة');
+    expect(await LinkBinder.adoptClipboard(), false, reason: 'حافظة فارغة: لا شيء');
   });
 
   testWidgets('رابط غير صالح لا يُحفظ، والزائر غير المسجّل لا يُرسل شيئاً', (t) async {
