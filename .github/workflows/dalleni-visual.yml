@@ -1,0 +1,41 @@
+name: معلم → اختبار بصري بالإصبع (الجوالات الخمسة)
+
+# صفحة «الجوالات الخمسة» نفسها بإصبعها على خادم معزول ببيانات وهمية. لقطة عند كل خطوة، ثم تحقق من حالة الطلب.
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios: { description: 'قائمة JSON بالسيناريوهات', required: false, default: '["full","low","chase","cancel","nofind"]' }
+
+permissions:
+  contents: write
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ fromJSON(inputs.scenarios || '["full","low","chase","cancel","nofind"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: pip install -q playwright && playwright install --with-deps chromium >/dev/null
+      - name: الواجهة المبنية
+        run: |
+          gh release download dalleni-web-build -p dalleni-web.tgz -D /tmp
+          mkdir -p apps/dalleni-server/public && tar xzf /tmp/dalleni-web.tgz -C apps/dalleni-server/public
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: السيناريو
+        run: python3 apps/dalleni-scenario/visual.py apps/dalleni-server /tmp/vis/out ${{ matrix.scenario }}
+      - name: تسليم النتائج
+        if: always()
+        run: |
+          tar czf /tmp/vis-${{ matrix.scenario }}.tgz -C /tmp/vis/out . || true
+          gh release view dalleni-visual >/dev/null 2>&1 || gh release create dalleni-visual --draft --title dalleni-visual --notes "لقطات الاختبار البصري"
+          gh release upload dalleni-visual /tmp/vis-${{ matrix.scenario }}.tgz --clobber || true
+        env:
+          GH_TOKEN: ${{ github.token }}

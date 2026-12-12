@@ -9,7 +9,12 @@ const d = () => store.data();
 
 const ROLES = ['customer', 'worker', 'shop', 'area', 'owner'];
 const LABEL = { customer: 'العميل', worker: 'الفني', shop: 'المحل', area: 'مشرف الحي', owner: 'المالك' };
-const host = (role) => `moallem-lab-${role}.wardyat.net`;
+// اختبار بصري على GitHub: LAB5_LOCAL=lab.test:8080 فتصير النطاقات http://moallem-lab-<دور>.lab.test:8080 (يحلّها المتصفح إلى 127.0.0.1)
+const LOCAL = process.env.LAB5_LOCAL || '';
+const SCHEME = LOCAL ? 'http' : 'https';
+const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
+const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
+const SCENARIOS = [['full', '▶ العمل كاملاً حتى الدفع والتقييم'], ['chase', '▶ فني لا يتحرك: ملاحقة حتى المالك'], ['cancel', '▶ العميل يلغي طلبه'], ['nofind', '▶ طلب بلا فني: المحل ثم المشرف ثم المالك'], ['low', '▶ تقييم منخفض']];
 
 function secret(dir) {
   const f = path.join(dir, 'lab5_secret');
@@ -54,8 +59,8 @@ function ensure(role, { sha, districts }) {
 }
 
 function page(sec) {
-  const phones = ROLES.map((r) => `<figure id="g-${r}"><figcaption><b>${LABEL[r]}</b><span><button onclick="rl('${r}')" title="أعد التحميل">↻</button><a href="https://${host(r)}/lab5/${sec}/${r}" target="_blank" title="افتح وحده">↗</a></span></figcaption>
-<div class="ph"><iframe id="f-${r}" src="https://${host(r)}/lab5/${sec}/${r}" allow="geolocation; microphone; camera; clipboard-write"></iframe><div class="kb" id="kb-${r}"></div></div></figure>`).join('');
+  const phones = ROLES.map((r) => `<figure id="g-${r}"><figcaption><b>${LABEL[r]}</b><span><button onclick="rl('${r}')" title="أعد التحميل">↻</button><a href="${SCHEME}://${host(r)}/lab5/${sec}/${r}" target="_blank" title="افتح وحده">↗</a></span></figcaption>
+<div class="ph"><iframe id="f-${r}" src="${SCHEME}://${host(r)}/lab5/${sec}/${r}" allow="geolocation; microphone; camera; clipboard-write"></iframe><div class="kb" id="kb-${r}"></div></div></figure>`).join('');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>معلم: الجوالات الخمسة</title><style>
 :root{--s:.78}
@@ -85,14 +90,14 @@ iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-ori
 @keyframes rip{to{transform:scale(3.4);opacity:0}}
 </style></head><body>
 <header><div><h1>معلم: الجوالات الخمسة</h1><p>حسابات تجريبية معزولة، لا يُراسَل أي شخص حقيقي</p></div>
-<div class="tools"><button class="play" onclick="run('chase')">▶ سيناريو: فني لا يتحرك</button><button class="play" onclick="run('full')">▶ سيناريو: العمل كاملاً حتى الدفع والتقييم</button><button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
+<div class="tools">${SCENARIOS.map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('')}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
 <span>السرعة</span><select id="spd"><option value="1.6">بطيء</option><option value="1" selected>عادي</option><option value=".6">سريع</option></select>
 <span>العرض</span><select id="mode" onchange="FOC=null;layout()"><option value="auto" selected>تركيز على النشط</option><option value="eq">متساوية</option></select></div></header>
 <div id="cap" class="idle">اضغط ▶ لتشغيل سيناريو، أو اضغط اسم أي جوال لتكبيره</div>
 <main>${phones}</main>
 <svg id="fing" viewBox="0 0 150 150"><g fill="#F6D1A8" stroke="#3a2a1c" stroke-width="4" stroke-linejoin="round"><rect x="52" y="10" width="26" height="84" rx="13"/><rect x="78" y="58" width="22" height="50" rx="11"/><rect x="98" y="64" width="20" height="46" rx="10"/><rect x="114" y="72" width="18" height="40" rx="9"/><path d="M52 70 Q30 66 28 86 L44 118 Q54 140 84 140 L112 140 Q132 138 132 110 L132 92 L52 92 Z"/></g></svg>
 <script>
-const SEC=${JSON.stringify(sec)};const ORIG=r=>'https://moallem-lab-'+r+'.wardyat.net';
+const SEC=${JSON.stringify(sec)};const ORIGS=${JSON.stringify(Object.fromEntries(ROLES.map((r) => [r, SCHEME + '://' + host(r)])))};const ORIG=r=>ORIGS[r];
 const NAME=${JSON.stringify(LABEL)};
 function rl(r){var f=document.getElementById('f-'+r);f.src=f.src}
 // ── التخطيط: كل شيء داخل الشاشة بلا تمرير. «تركيز»: الجوال النشط كبير في الوسط والبقية صغيرة حيّة على الجانب
@@ -152,15 +157,18 @@ async function type(r,text,c){if(STOP) throw new Error('أُوقف');N++;cap(r,c
  for(let i=0;i<text.length;i++){const k=keys.find(x=>x.textContent===text[i])||keys[(i*7)%keys.length];const b=k.getBoundingClientRect();k.classList.add('hit');F.style.transition='left .08s,top .08s';F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height/2-6)+'px';await new Promise(s=>setTimeout(s,90));k.classList.remove('hit')}
  F.style.transition='';const o=await p;if(o.error) fail(r,c,o);await sleep(600)}
 async function enter(r,c){N++;cap(r,c);const kb=document.getElementById('kb-'+r);const k=kb.querySelector('div:last-child i');const b=k.getBoundingClientRect();F.style.left=(b.left+b.width-30)+'px';F.style.top=(b.top+4)+'px';await sleep(500);await call(r,'enter',{});kb.style.display='none';await sleep(1500)}
-async function star(r,anchor,c){N++;cap(r,c);const f=await call(r,'star',{anchor,timeout:40});if(f.error) fail(r,c,f);await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{});await sleep(1800)}
+async function star(r,anchor,c,which){N++;cap(r,c);const f=await call(r,'star',{anchor,timeout:40,which});if(f.error) fail(r,c,f);await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{});await sleep(1800)}
 
-async function common(){
- await tap('worker',['اتصل الآن'],'الفني يفتح استقبال الطلبات',{opt:1,timeout:12});
+async function sendReq(){
  await tap('customer',['سباكة'],'العميل يختار المهنة: سباكة');
  await tap('customer',['اكتب المشكلة'],'يضغط خانة المشكلة ليكتب',{after:900});
  await type('customer','تسريب ماء تحت المغسلة','يكتب المشكلة بلوحة المفاتيح');
  await enter('customer','يضغط «إرسال» في لوحة المفاتيح');
  await tap('customer',['إرسال','أرسل لفنيي'],'يؤكد إرسال الطلب لفنيي السباكة القريبين');
+}
+async function common(){
+ await tap('worker',['اتصل الآن'],'الفني يفتح استقبال الطلبات',{opt:1,timeout:12});
+ await sendReq();
  await see('worker',['عرضي','التالي لك'],'يصل الطلب للفني فوراً: «طلب جديد»',60);
  await tap('worker',['عرضي','التالي لك'],'الفني يضغط «عرضي» ليقدّم عرضه');
  await tap('worker',['عرضي'],'يفتح العرض',{opt:1,timeout:4});
@@ -173,21 +181,7 @@ async function common(){
  await see('worker',['أنا في الطريق','في الطريق','مهامي'],'الفني يُبلَّغ: اختارك العميل، توجّه إليه',40);
 }
 const W=(t,c,o={})=>tap('worker',t,c,{alt:['مهامي'],...o});
-const SC={
- chase:async()=>{await common();
-  await waitFor('worker',['لا أستطيع','سأتأخر'],'الفني لم يضغط «في الطريق». بعد دقيقتين تبدأ ملاحقته',300);
-  await see('worker',['لا أستطيع'],'تبدأ الملاحقة عند الفني: «العميل ينتظرك» بثلاثة أزرار',5);
-  await waitFor('shop',['ليس عندي فني'],'الفني تجاهل التنبيه. بعد دقيقتين ينتقل الطلب لمحله',300);
-  await tap('shop',['ليس عندي فني'],'صاحب المحل: «ليس عندي فني»');
-  await tap('shop',['نعم'],'يؤكد، فيُرفع الطلب لمشرف الحي',{opt:1,timeout:8});
-  await see('area',['لا يوجد محل','طلب متعثر'],'يصل لمشرف الحي فوراً: «أرسله لمحل آخر»',90);
-  await tap('area',['لا يوجد محل'],'المشرف: «لا يوجد محل»');
-  await tap('area',['نعم'],'يؤكد، فيُرفع الطلب للمالك',{opt:1,timeout:8});
-  await see('owner',['أغلق الطلب','طلب متعثر'],'يصل للمالك: اختر مشرفاً آخر، أو أغلق واعتذر',90);
-  await tap('owner',['أغلق الطلب'],'المالك يغلق الطلب ويعتذر للعميل');
-  await tap('owner',['نعم'],'يؤكد الإغلاق',{opt:1,timeout:8});
-  await see('customer',['أُغلق','نعتذر','اطلب'],'العميل يُبلَّغ بالإغلاق والاعتذار',30,{opt:1})},
- full:async()=>{await common();
+async function FULL(which){await common();
   await W(['أنا في الطريق'],'الفني يضغط «أنا في الطريق»');
   await see('customer',['في الطريق'],'العميل يرى: الفني في الطريق إليك',30,{opt:1});
   await W(['وصلت'],'عند الباب يضغط «وصلت» (يتحقق الخادم من موقعه)');
@@ -210,8 +204,39 @@ const SC={
   await W(['استلمت المبلغ كاشاً'],'الفني يضغط «استلمت المبلغ كاشاً»');
   await tap('worker',['استلمت'],'يؤكد: استلمت المبلغ كاملاً');
   await see('customer',['قيّم الفني','كيف كانت'],'انتهت الخدمة: العميل يُسأل عن التقييم',40);
-  await star('customer','قيّم الفني','العميل يضغط النجمة الخامسة ★★★★★');
-  await see('customer',['شكراً لتقييمك','التقييم'],'وصل التقييم',20,{opt:1})},
+  await star('customer','قيّم الفني',which?'العميل يعطي نجمة واحدة ★':'العميل يضغط النجمة الخامسة ★★★★★',which);
+  await see('customer',['شكراً لتقييمك','التقييم'],'وصل التقييم',20,{opt:1})}
+const SC={
+ chase:async()=>{await common();
+  await waitFor('worker',['لا أستطيع','سأتأخر'],'الفني لم يضغط «في الطريق». بعد دقيقتين تبدأ ملاحقته',300);
+  await see('worker',['لا أستطيع'],'تبدأ الملاحقة عند الفني: «العميل ينتظرك» بثلاثة أزرار',5);
+  await waitFor('shop',['ليس عندي فني'],'الفني تجاهل التنبيه. بعد دقيقتين ينتقل الطلب لمحله',300);
+  await tap('shop',['ليس عندي فني'],'صاحب المحل: «ليس عندي فني»');
+  await tap('shop',['نعم'],'يؤكد، فيُرفع الطلب لمشرف الحي',{opt:1,timeout:8});
+  await see('area',['لا يوجد محل','طلب متعثر'],'يصل لمشرف الحي فوراً: «أرسله لمحل آخر»',90);
+  await tap('area',['لا يوجد محل'],'المشرف: «لا يوجد محل»');
+  await tap('area',['نعم'],'يؤكد، فيُرفع الطلب للمالك',{opt:1,timeout:8});
+  await see('owner',['أغلق الطلب','طلب متعثر'],'يصل للمالك: اختر مشرفاً آخر، أو أغلق واعتذر',90);
+  await tap('owner',['أغلق الطلب'],'المالك يغلق الطلب ويعتذر للعميل');
+  await tap('owner',['نعم'],'يؤكد الإغلاق',{opt:1,timeout:8});
+  await see('customer',['أُغلق','نعتذر','اطلب'],'العميل يُبلَّغ بالإغلاق والاعتذار',30,{opt:1})},
+ full:()=>FULL(),
+ low:()=>FULL('first'),
+ cancel:async()=>{
+  await sendReq();
+  await see('customer',['إلغاء الطلب'],'الطلب بانتظار العروض، والعميل يغيّر رأيه',60);
+  await tap('customer',['إلغاء الطلب'],'العميل يضغط «إلغاء الطلب»');
+  await tap('customer',['نعم','تأكيد','أؤكد','إلغاء الطلب'],'يؤكد الإلغاء',{opt:1,timeout:6});
+  await see('customer',['أبلغ عن مشكلة','سباكة'],'عاد العميل للرئيسية والطلب أُلغي',30)},
+ nofind:async()=>{
+  await sendReq();
+  await see('customer',['إلغاء الطلب','بانتظار'],'الطلب بانتظار فني، ولا فني متصل الآن',60);
+  await waitFor('shop',['ينتظر سباكة'],'يظهر لصاحب المحل فوراً: عميل ينتظر سباكة ولا فني',180);
+  await see('shop',['ينتظر سباكة'],'المحل يرى الطلب في مهامه',10);
+  await waitFor('area',['ينتظر سباكة'],'بعد دقيقتين بلا حل يصل لمشرف الحي',300);
+  await see('area',['ينتظر سباكة'],'المشرف يرى الطلب في مهامه',10);
+  await waitFor('owner',['ينتظر سباكة'],'بعد أربع دقائق يصل للمالك',420);
+  await see('owner',['ينتظر سباكة'],'المالك يرى الطلب في مهامه',10)},
 };
 async function run(k){
  if(!confirm('يبدأ السيناريو من الصفر: يُلغى أي طلب تجريبي قائم وتُعاد الجوالات الخمسة. نبدأ؟')) return;
@@ -237,7 +262,7 @@ function stop(){STOP=true}
 // يعيد true إن عالج الطلب
 function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   if (url.pathname === '/lab5/drv.js') {   // سائق الجوال (يُحقن في التطبيق على نطاقات الأدوار فقط)
-    res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' }); res.end(fs.readFileSync(path.join(__dirname, 'lab5_drv.js'))); return true;
+    res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' }); res.end(fs.readFileSync(path.join(__dirname, 'lab5_drv.js'), 'utf8').replace("var PARENT = 'https://moallem.wardyat.net';", 'var PARENT = ' + JSON.stringify(PARENT) + ';')); return true;
   }
   const lg = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/log$/);
   if (lg && req.method === 'POST') {   // سجل تشغيل السيناريو من متصفح المالك: أين توقف ولماذا
@@ -262,7 +287,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   const role = m[2]; if (!ROLES.includes(role)) return no();
   const t = ensure(role, { sha, districts });
   const flags = ['intro_seen', 'tour_customer', 'tour_worker', 'tour_staff', 'lang_asked', 'est_later'];
-  res.writeHead(200, { ...H, 'set-cookie': `${previewCookie()}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax` });
+  res.writeHead(200, { ...H, 'set-cookie': `${previewCookie()}; Path=/; Max-Age=2592000; HttpOnly;${LOCAL ? '' : ' Secure;'} SameSite=Lax` });
   res.end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('flutter.token',${JSON.stringify(JSON.stringify(t))});${JSON.stringify(flags)}.forEach(function(k){localStorage.setItem('flutter.'+k,'true')});location.replace('/');</script>`);
   return true;
 }
@@ -284,7 +309,7 @@ function reset() {
 }
 // يحقن سائق الجوال في صفحة التطبيق على نطاقات الأدوار وحدها
 function injectIndex(req, res, file) {
-  if (!/^moallem-lab-(customer|worker|shop|area|owner)\.wardyat\.net$/.test(String(req.headers.host || ''))) return false;
+  if (!ROLES.some((r) => host(r) === String(req.headers.host || ''))) return false;
   const h = fs.readFileSync(file, 'utf8').replace('<head>', '<head><script src="/lab5/drv.js"></script>');   // في الرأس: قبل أن يطلب التطبيق الموقع
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }); res.end(h); return true;
 }

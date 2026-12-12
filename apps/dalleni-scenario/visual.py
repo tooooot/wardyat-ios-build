@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+# اختبار بصري بالإصبع: يشغّل صفحة «الجوالات الخمسة» نفسها (زرّ السيناريو بإصبعه ولوحة مفاتيحه) على خادم معزول ببيانات وهمية.
+# يلتقط لقطة عند كل خطوة، ثم يتحقق من حالة الطلب في قاعدة البيانات. يفشل إن لم يكتمل السيناريو أو خالفت الحالة المتوقعة.
+# الاستعمال: python3 visual.py <مجلد الخادم> <مجلد الإخراج> <السيناريو>
+import json, os, subprocess, sys, time, urllib.request
+from playwright.sync_api import sync_playwright
+
+SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3]
+PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = 'lab.test'
+MAXS = {'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
+os.makedirs(OUT, exist_ok=True)
+DB = os.path.join(OUT, '..', 'vis-db'); os.makedirs(DB, exist_ok=True)
+json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': {}, 'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0,
+           'ledger': [], 'invites': {}, 'audit': [], 'staff': {}, 'districts': {'d1': {'id': 'd1', 'name': 'الفيصلية', 'lat': 21.545, 'lng': 39.172}}},
+          open(os.path.join(DB, 'db.json'), 'w'), ensure_ascii=False)
+open(os.path.join(DB, 'lab5_secret'), 'w').write(SEC)
+env = dict(os.environ, DB_FILE=os.path.join(DB, 'db.json'), ADMIN_KEY='scn-key', APP_PREVIEW_KEY=PREV, AUTH_SECRET='scn', BASE_URL=f'http://127.0.0.1:{PORT}',
+           PORT=str(PORT), DEV_OTP='1', EXPANSION='0', SECRETARY='0', LAB5_LOCAL=f'{DOM}:{PORT}')
+srv = subprocess.Popen(['node', 'server.js'], cwd=SERVER, env=env, stdout=open(os.path.join(OUT, 'server.log'), 'w'), stderr=subprocess.STDOUT)
+for _ in range(60):
+    try:
+        urllib.request.urlopen(f'http://127.0.0.1:{PORT}/healthz', timeout=3); break
+    except Exception:
+        time.sleep(1)
+LOG = open(os.path.join(OUT, 'run.log'), 'w')
+def log(*a):
+    s = ' '.join(str(x) for x in a); print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
+
+def lab_request():
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    c = (d.get('lab5') or {}).get('users', {}).get('customer')
+    rs = sorted([r for r in d.get('requests', {}).values() if r.get('customerId') == c], key=lambda r: r.get('createdAt', 0))
+    return rs[-1] if rs else None
+
+ok = False; why = ''
+t0 = time.time(); n = 0
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=[f'--host-resolver-rules=MAP *.{DOM} 127.0.0.1', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
+        ctx = b.new_context(viewport={'width': 1366, 'height': 768})
+        pg = ctx.new_page()
+        pg.on('dialog', lambda d: d.accept())
+        pg.on('console', lambda m: LOG.write('console: ' + m.text[:200] + '\n') if m.type == 'error' else None)
+        pg.goto(f'http://moallem.{DOM}:{PORT}/lab5/{SEC}', wait_until='commit', timeout=90000)
+        pg.wait_for_selector(f'[data-sc={SCN}]', timeout=90000)
+        pg.wait_for_timeout(20000)
+        pg.click(f'[data-sc={SCN}]')
+        last = ''; t0 = time.time()
+        while time.time() - t0 < MAXS.get(SCN, 700):
+            c = pg.inner_text('#cap').replace('\n', ' ')
+            if c != last:
+                pg.wait_for_timeout(1200); n += 1
+                pg.screenshot(path=os.path.join(OUT, f's{n:03d}.png')); log(int(time.time() - t0), c); last = c
+            if 'توقف' in c: why = c; break
+            if 'انتهى السيناريو' in c: ok = True; break
+            pg.wait_for_timeout(1500)
+        if not ok and not why: why = 'انتهت المهلة'
+        pg.screenshot(path=os.path.join(OUT, 'final.png'))
+        b.close()
+except Exception as e:
+    why = f'استثناء: {e}'
+srv.terminate()
+# التحقق من حالة الطلب
+r = lab_request() or {}
+st = r.get('status'); rating = (r.get('rating') or {}).get('workerRating')
+log('الطلب:', st, 'تقييم:', rating, 'ملاحقة:', json.dumps(r.get('chase') or {}, ensure_ascii=False)[:160])
+exp = {'full': st == 'done' and rating == 5, 'low': st == 'done' and rating == 1, 'cancel': st == 'cancelled',
+       'chase': st in ('cancelled', 'closed') or bool((r.get('chase') or {}).get('closedAt')), 'nofind': st in ('waiting', 'searching', 'open')}
+if ok and not exp.get(SCN, True): ok = False; why = f'اكتملت الخطوات لكن حالة الطلب خاطئة: {st}، التقييم {rating}'
+log('النتيجة:', 'نجح' if ok else 'فشل: ' + why)
+open(os.path.join(OUT, 'RESULT'), 'w').write(('PASS' if ok else 'FAIL ' + why) + '\n')
+sys.exit(0 if ok else 1)

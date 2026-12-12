@@ -76,12 +76,12 @@
     return origClick.apply(this, arguments);
   };
   // نجوم التقييم بلا أسماء: أزرار صفّ العنوان، والأبعد عنه = الخامسة
-  function stars(anchor) {
+  function stars(anchor, which) {
     semOn(); var W = innerWidth;
     var el = Array.prototype.slice.call(document.querySelectorAll('flt-semantics')).map(function (e) { var r = e.getBoundingClientRect(); return { e: e, l: (e.getAttribute('aria-label') || e.textContent || '').trim(), role: e.getAttribute('role'), x: r.x + r.width / 2 - W, y: r.y + r.height / 2, w: r.width }; });
     var an = el.filter(function (o) { return o.l.indexOf(anchor) >= 0 && o.w < W; })[0]; if (!an) return null;
     var row = el.filter(function (o) { return o.role === 'button' && !o.l && Math.abs(o.y - an.y) < 20 && o.w < 80; }).sort(function (a, b) { return a.x - b.x; });
-    return row.length ? row[0] : null;
+    return row.length ? (which === 'first' ? row[row.length - 1] : row[0]) : null;
   }
   addEventListener('message', async function (ev) {
     if (ev.origin !== PARENT || !ev.data || !ev.data.lab5) return;
@@ -91,7 +91,7 @@
       else if (d.cmd === 'click') { if (!last) out = { error: 'لا عنصر' }; else { if (a.file) window.__lab5file = true; click(last); out = { ok: true }; } }
       else if (d.cmd === 'type') out = await type(a.text);
       else if (d.cmd === 'enter') out = enter();
-      else if (d.cmd === 'star') { var end = Date.now() + (a.timeout || 30) * 1000, s = null; while (!s && Date.now() < end) { s = stars(a.anchor); if (!s) await sleep(600); } if (s) { last = s; out = { x: s.x, y: s.y }; } else out = { error: 'لا نجوم' }; }
+      else if (d.cmd === 'star') { var end = Date.now() + (a.timeout || 30) * 1000, s = null; while (!s && Date.now() < end) { s = stars(a.anchor, a.which); if (!s) await sleep(600); } if (s) { last = s; out = { x: s.x, y: s.y }; } else out = { error: 'لا نجوم' }; }
       else if (d.cmd === 'ping') out = { ok: true, ready: !!document.querySelector('flt-semantics-placeholder, flt-semantics-host') };
       else out = { error: 'أمر غير معروف' };
     } catch (e) { out = { error: String(e) }; }
