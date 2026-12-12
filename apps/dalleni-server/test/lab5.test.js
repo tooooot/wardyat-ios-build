@@ -129,3 +129,15 @@ test('حوالة فنيّ التجربة تظهر لمالك التجربة وح
   assert.ok(ids({ role: 'owner', name: 'م', lab: true }).includes('pay:pl') && !ids({ role: 'owner', name: 'م', lab: true }).includes('pay:pr'), 'مالك التجربة: حوالته وحدها');
   const real = ids({ role: 'owner', name: 'م' }); assert.ok(real.includes('pay:pr') && !real.includes('pay:pl'), 'المالك الحقيقي: حوالته وحدها');
 });
+
+test('الصرف الشهري لكل عالم: صرف التجربة لمالك التجربة وحده، والمختبر يقدّم القيود', () => {
+  const store = require('../lib/store'); const tasks = require('../lib/tasks'); const lab5 = require('../lib/lab5'); const D = store.data(); const now = Date.now();
+  D.lab5 = { workerId: 'wl2' }; D.workers.wl2 = { id: 'wl2', name: 'فني تجربة', test: true };
+  D.partners = { pl2: { id: 'pl2', name: 'محل تجربة', test: true, status: 'active' }, pr2: { id: 'pr2', name: 'محل حقيقي', status: 'active' } };
+  D.ledger = [{ id: 'l1', at: now, partnerId: 'pl2', workerId: 'wl2', requestId: 'q1', share: 5, status: 'accrued' }, { id: 'l2', at: now - 70 * 86400e3, partnerId: 'pr2', workerId: 'wr', requestId: 'q2', share: 5, status: 'accrued' }];
+  const ids = (admin) => tasks.list(admin, { inScope: () => true, userInScope: () => true }, { can: () => true, expansionInvite: () => null }).items.map((t) => t.id);
+  assert.ok(!ids({ role: 'owner', name: 'م', lab: true }).some((i) => i.startsWith('pout:')), 'لم يحن الشهر: لا صرف');
+  assert.equal(lab5.ageShares(), 1);
+  assert.ok(ids({ role: 'owner', name: 'م', lab: true }).includes('pout:shop:pl2'), 'بعد التقديم: مهمة صرف لمالك التجربة');
+  assert.ok(!ids({ role: 'owner', name: 'م' }).includes('pout:shop:pl2') && ids({ role: 'owner', name: 'م' }).includes('pout:shop:pr2'), 'والحقيقي بحصته وحدها');
+});

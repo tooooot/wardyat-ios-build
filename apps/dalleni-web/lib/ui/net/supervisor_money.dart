@@ -6,8 +6,20 @@ import '../../main.dart' show session;
 import 'common.dart';
 
 /// سطر دخل المشرف في «اليوم» لمن لا صفحة محل له (صاحب المحل يراه في «حيّي»)
-class SupervisorIncome extends StatelessWidget {
+class SupervisorIncome extends StatefulWidget {
   const SupervisorIncome({super.key});
+  @override
+  State<SupervisorIncome> createState() => _SupervisorIncomeState();
+}
+
+class _SupervisorIncomeState extends State<SupervisorIncome> {
+  @override
+  void initState() {
+    super.initState();
+    // دخله يتراكم مع كل طلب: يُجلب جديداً عند كل فتح لا من أول تسجيل دخول
+    if (session.user?['staff']?['role'] == 'area') session.loadNet().then((_) { if (mounted) setState(() {}); });
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = session.net?['supervisor'];
@@ -17,7 +29,7 @@ class SupervisorIncome extends StatelessWidget {
       key: const Key('sup_income'),
       icon: Icons.payments_outlined,
       title: 'دخلك: ${i['total'] ?? 0} ريال',
-      sub: 'استلمت ${i['paid'] ?? 0} ريال · ${i['perOrder'] ?? 2} ريال عن كل طلب من محلاتك',
+      sub: 'استلمت ${i['paid'] ?? 0} ريال · ${i['perOrder'] ?? 2} ريال عن كل طلب · يُصرف بعد نهاية الشهر',
     );
   }
 }

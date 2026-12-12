@@ -388,6 +388,8 @@ class _EarningsTabState extends State<_EarningsTab> {
               Expanded(child: _big('تقييمي', (w['ratingCount'] ?? 0) > 0 ? '${(w['rating'] as num).toStringAsFixed(1)} ★' : '—')),
             ]),
             const SizedBox(height: 8),
+            // الأرباح تعني ما يبقى معه: ما حصّله من العملاء ناقص عمولاته (يحسبه الخادم)
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: _big('صافي ما بقي لك بعد العمولة', '${money(tt['earned'] ?? 0)} ريال', color: const Color(0xFF1E8E3E))),
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(child: _big('مستحق عليك', '${money(due)} ريال', color: due > 0 ? const Color(0xFFB23C00) : null)),
               if (due > 0) ...[const SizedBox(width: 8), ActionIcon(key: const Key('pay_btn'), icon: Icons.account_balance_wallet_outlined, label: 'سدّدت', onTap: _pay)],

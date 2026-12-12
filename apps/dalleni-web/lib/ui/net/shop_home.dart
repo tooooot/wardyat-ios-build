@@ -277,7 +277,7 @@ class _ShopHomeState extends State<ShopHome> {
   List<Widget> _money() {
     final m = Map<String, dynamic>.from((st?['money'] ?? {}) as Map);
     return [
-      Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [const Text('المستحق لمحلك', style: TextStyle(color: muted)), Text('${m['accrued'] ?? 0} ريال', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: navy))]))),
+      Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [const Text('المستحق لمحلك (يُصرف بعد نهاية الشهر)', style: TextStyle(color: muted)), Text('${m['accrued'] ?? 0} ريال', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: navy))]))),
       InfoRow(icon: Icons.check_circle_outline, title: 'مصروف', trailing: Text('${m['paid'] ?? 0} ريال')),
       InfoRow(icon: Icons.lock_clock_outlined, title: 'محجوز لبلاغات', trailing: Text('${m['held'] ?? 0} ريال')),
       InfoRow(icon: Icons.receipt_long_outlined, title: 'طلبات محتسبة', trailing: Text('${m['jobs'] ?? 0}')),

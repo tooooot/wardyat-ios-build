@@ -310,7 +310,7 @@ function noShopTasks(ws) {
 
 function moneyTasks(admin, scope) {
   const inv = require('./invoices'); const owner = admin.role === 'owner'; const out = [];
-  for (const c of (d().commissions || []).filter((x) => inv.disputed(x))) {
+  for (const c of (d().commissions || []).filter((x) => inv.disputed(x) && !!(d().workers[x.workerId] || {}).test === !!admin.lab)) {
     const st = inv.disputeStage(c); const r = d().requests[c.requestId] || {};
     if (owner ? st !== 'owner' : !(st === 'supervisor' && scope.inScope(admin, r))) continue;
     const w = d().workers[c.workerId] || {}; const u = d().users[r.customerId] || {};
@@ -320,7 +320,7 @@ function moneyTasks(admin, scope) {
       alts: [{ label: 'العمولة ثابتة', op: 'post', path: `/api/admin/commissions/${c.id}/keep`, done: 'رُدّ الاعتراض' }, { label: 'اطّلع على الطلب', op: 'open', go: `case:${c.requestId}` }] });
   }
   if (!owner) return out;
-  for (const x of inv.payouts()) out.push({ id: `pout:${x.kind}:${x.id}`, icon: 'savings', sev: 'warn', what: `اصرف ${x.kind === 'shop' ? 'لمحل' : 'للمشرف'} ${x.name}: ${x.amount} ريال`, why: `حصته عن ${x.orders} ${x.orders === 1 ? 'طلب' : 'طلبات'} حتى نهاية الشهر الماضي`,
+  for (const x of inv.payouts(Date.now(), !!admin.lab)) out.push({ id: `pout:${x.kind}:${x.id}`, icon: 'savings', sev: 'warn', what: `اصرف ${x.kind === 'shop' ? 'لمحل' : 'للمشرف'} ${x.name}: ${x.amount} ريال`, why: `حصته عن ${x.orders} ${x.orders === 1 ? 'طلب' : 'طلبات'} حتى نهاية الشهر الماضي`,
     todo: 'حوّل المبلغ من بنكك ثم سجّله بضغطة؛ يصله سؤال «هل وصلتك؟»',
     fix: { label: `حوّلت ${x.amount} ريال، سجّله`, op: 'post', path: x.kind === 'shop' ? `/api/admin/partners/${x.id}/settle` : `/api/admin/supervisors/${x.id}/settle`, body: { before: x.before }, confirm: `تسجيل صرف ${x.amount} ريال لـ${x.name}؟`, done: 'سُجّل الصرف' }, alts: [] });
   const miss = {}; for (const e of (d().ledger || []).filter((e) => e.ack === 'missing')) (miss[e.partnerId] = miss[e.partnerId] || []).push(e);
@@ -823,7 +823,7 @@ function list(admin, scope, ctx = {}) {
   const items = []; const seenReq = new Set();
   const push = (t) => { if (t && !items.some((x) => x.id === t.id)) items.push(t); };
   if (!lab) require('./cover').hireTasks(admin).forEach(push);
-  if (!lab) moneyTasks(admin, scope).forEach(push);   // الاعتراضات والصرف الشهري (2026-12-10)
+  moneyTasks(admin, scope).forEach(push);   // الاعتراضات والصرف الشهري (2026-12-10)
   for (const w of Object.values(d().workers).filter((x) => x.hold && x.hold.justified && !x.hold.kept && x.hold.by && ['m', 'a'].includes(x.hold.by.side) && (!!x.test === lab))) {
     const r0 = d().requests[w.hold.request]; if (!owner && !(r0 && scope.inScope(admin, r0))) continue;
     push(holdDecision(w, '/api/admin', 'admin'));

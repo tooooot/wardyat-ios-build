@@ -15,7 +15,7 @@ const SCHEME = LOCAL ? 'http' : 'https';
 const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
 const SCENARIOS = [
-  ['money','▶ المال: من طلب العميل حتى التسوية (إيصاله، أرباح الفني، دخل المحل والمشرف، سداد العمولة وتأكيد المالك)'], ['rteam', '▶ توظيف: المالك يرى جيشه ويتحوّل لون المدعو'], ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
+  ['settle','▶ المال ٢: تسوية حصتي المحل والمشرف حتى «وصلتني»'], ['money','▶ المال: من طلب العميل حتى التسوية (إيصاله، أرباح الفني، دخل المحل والمشرف، سداد العمولة وتأكيد المالك)'], ['rteam', '▶ توظيف: المالك يرى جيشه ويتحوّل لون المدعو'], ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
   ['full', '▶ العمل كاملاً حتى الدفع والتقييم'], ['chase', '▶ فني لا يتحرك: ملاحقة حتى المالك'], ['cancel', '▶ العميل يلغي طلبه'], ['nofind', '▶ طلب بلا فني: المحل ثم المشرف ثم المالك'], ['low', '▶ تقييم منخفض']];
 
 // ── البث المباشر: متصفح الاختبار على GitHub يرفع لقطة كل ثانيتين، وصفحة المشاهدة تعرضها
@@ -282,6 +282,23 @@ async function MONEY(){
   await tap('area',['الأشخاص'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
   await tap('area',['اليوم'],'ويعود إليه',{opt:1,timeout:6,after:2200});
   await see('area',['دخلك'],'المشرف: دخله من عمولة طلب محله بعد التسوية',30)}
+// ── المال 2: تسوية حصتي المحل والمشرف حتى «وصلتني»
+async function SETTLE(){
+  await FULL();
+  await fetch(location.pathname.replace(/\\/$/,'')+'/age',{method:'POST'});
+  await tap('owner',['اليوم'],'المالك يفتح «اليوم»',{opt:1,timeout:6,after:1800});
+  await see('owner',['اصرف لمحل'],'تظهر للمالك مهمة صرف حصة المحل (نهاية الشهر)',60);
+  await tap('owner',['حوّلت 5 ريال'],'المالك يحوّل من بنكه ثم يضغط «حوّلت 5 ريال، سجّله»');
+  await tap('owner',['نعم','سجّل'],'يؤكد',{opt:1,timeout:4,after:1500});
+  await see('owner',['اصرف للمشرف'],'ثم مهمة صرف حصة المشرف',40);
+  await tap('owner',['حوّلت 2 ريال'],'«حوّلت 2 ريال، سجّله»');
+  await tap('owner',['نعم','سجّل'],'يؤكد',{opt:1,timeout:4,after:1500});
+  await tap('shop',['الرئيسية'],'صاحب المحل يفتح «الرئيسية»',{opt:1,timeout:6,after:1800});
+  await see('shop',['صُرفت لك حصة'],'المحل يُسأل: هل وصلت حصتك؟',40);
+  await tap('shop',['وصلتني'],'المحل: «وصلتني»');
+  await tap('area',['الأشخاص'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
+  await tap('area',['اليوم'],'ويعود',{opt:1,timeout:6,after:2200});
+  await see('area',['استلمت 2'],'المشرف يرى أنه استلم 2 ريال',30)}
 // ── سيناريوهات التوظيف: الداعي يضيف شخصاً بالاسم والجوال، فيصل «المدعو» (الجوال الجديد) رابطه ويرى صفحته
 async function invite(r,kindTxt){
  await tap(r,['أكتب الاسم والرقم'],'يضغط «أكتب الاسم والرقم»',{after:900});
@@ -326,6 +343,7 @@ const SC={
   await tap('owner',['نعم'],'يؤكد الإغلاق',{opt:1,timeout:8});
   await see('customer',['أُغلق','نعتذر','اطلب'],'العميل يُبلَّغ بالإغلاق والاعتذار',30,{opt:1})},
  money:()=>MONEY(),
+ settle:()=>SETTLE(),
  full:()=>FULL(),
  low:()=>FULL('first'),
  cancel:async()=>{
@@ -395,6 +413,11 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const L = d().lab5; if (L) { L.auto = url.searchParams.get('on') !== '0'; store.save(); }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return true;
   }
+  const ag = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/age$/);   // يقدّم قيود الحصص لما قبل الشهر فتظهر مهمة الصرف
+  if (ag && req.method === 'POST') {
+    if (ag[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, n: ageShares() })); return true;
+  }
   const rs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/reset$/);
   if (rs && req.method === 'POST') {
     if (rs[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
@@ -446,4 +469,10 @@ const labSupId = () => crypto.createHash('sha256').update('email:lab-area@dallen
 const LAB_H = [2 / 60, 4 / 60];   // دقيقتان حتى المشرف، وأربع حتى المالك
 
 const autoOk = (r) => !isLabReq(r) || (d().lab5 || {}).auto !== false;
-module.exports = { autoOk, handle, ensure, reset, injectIndex, ROLES, host, secret, isLabReq, labShop, isLabShop, labSupId, LAB_H };
+/** المختبر: يجعل قيود حصص المحل والمشرف لفنيّ التجربة «من الشهر الماضي» فتظهر مهمة الصرف الشهري (الاختبار لا ينتظر نهاية الشهر) */
+function ageShares() {
+  const db = d(); const L = db.lab5; if (!L) return 0; const before = require('./invoices').monthStart() - 86400e3; let n = 0;
+  for (const e of db.ledger || []) if (e.workerId === L.workerId && e.status === 'accrued' && e.at > before) { e.at = before; n++; }
+  store.save(); return n;
+}
+module.exports = { ageShares, autoOk, handle, ensure, reset, injectIndex, ROLES, host, secret, isLabReq, labShop, isLabShop, labSupId, LAB_H };

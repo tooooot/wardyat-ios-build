@@ -64,13 +64,13 @@ function addCredit(wid, amount) {
   store.save(); return n;
 }
 /** ما يُصرف للمحلات والمشرفين عن الشهور المقفلة */
-function payouts(now = Date.now()) {
+function payouts(now = Date.now(), lab = false) {
   const before = monthStart(now); const col = require('./collection'); const out = [];
   const L = (d().ledger || []).filter((e) => e.status === 'accrued' && e.at < before && !col.isHeld(e) && e.kind !== 'compensation');
   const byP = {}; const byS = {};
   for (const e of L) { if (e.kind === 'supervisor') (byS[e.staffId] = byS[e.staffId] || []).push(e); else if (e.partnerId) (byP[e.partnerId] = byP[e.partnerId] || []).push(e); }
-  for (const [pid, es] of Object.entries(byP)) { const p = (d().partners || {})[pid]; if (p && !p.test) out.push({ kind: 'shop', id: pid, name: p.name, amount: r2(es.reduce((a, e) => a + e.share, 0)), orders: es.length, before }); }
-  for (const [sid, es] of Object.entries(byS)) { const s = Object.entries(d().staff || {}).find(([h]) => h.startsWith(sid)); if (s && !s[1].test) out.push({ kind: 'sup', id: sid, name: s[1].name, amount: r2(es.reduce((a, e) => a + e.share, 0)), orders: es.length, before }); }
+  for (const [pid, es] of Object.entries(byP)) { const p = (d().partners || {})[pid]; if (p && !!p.test === !!lab) out.push({ kind: 'shop', id: pid, name: p.name, amount: r2(es.reduce((a, e) => a + e.share, 0)), orders: es.length, before }); }
+  for (const [sid, es] of Object.entries(byS)) { const s = Object.entries(d().staff || {}).find(([h]) => h.startsWith(sid)); if (s && !!s[1].test === !!lab) out.push({ kind: 'sup', id: sid, name: s[1].name, amount: r2(es.reduce((a, e) => a + e.share, 0)), orders: es.length, before }); }
   return out.filter((x) => x.amount > 0);
 }
 

@@ -487,6 +487,7 @@ void financeTests() {
     expect(find.byKey(const Key('inv_2026-11')), findsOneWidget);
     expect(find.text('فاتورة نوفمبر 2026 · F-AB12-202611'), findsOneWidget);
     expect(find.byKey(const Key('stmt_credit')), findsOneWidget);
+    expect(find.text('صافي ما بقي لك بعد العمولة'), findsOneWidget, reason: 'الأرباح تعني ما يبقى معه');
     await t.ensureVisible(find.byKey(const Key('dispute_r2')));
     await t.tap(find.byKey(const Key('dispute_r2')));
     await settle(t, 3);
