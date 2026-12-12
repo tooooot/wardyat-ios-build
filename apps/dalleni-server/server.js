@@ -3386,7 +3386,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
         return res.end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('flutter.token',${JSON.stringify(JSON.stringify(t))});['intro_seen','tour_customer','tour_worker','tour_staff','lang_asked'].forEach(function(k){localStorage.setItem('flutter.'+k,'true')});location.replace('/'+${JSON.stringify(tab ? '?tab=' + tab : '')});</script>`);
       } }
-    if (url.pathname.startsWith('/lab5/') && require('./lib/lab5').handle(req, res, url, { dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), sha, previewCookie, districts: () => Object.keys(db().districts || {}).slice(0, 3) })) return;   // الجوالات الخمسة للمالك
+    if ((url.pathname.startsWith('/lab5/') || url.pathname.startsWith('/lab5live/')) && require('./lib/lab5').handle(req, res, url, { dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), sha, previewCookie, districts: () => Object.keys(db().districts || {}).slice(0, 3) })) return;   // الجوالات الخمسة للمالك
     if (url.pathname.startsWith('/team-test/') && team.handle(req, res, url, { send, page: fs.readFileSync(path.join(__dirname, 'lib', 'team_page.html'), 'utf8') })) return;
     if (url.pathname.startsWith('/qa/') && qa.handle(req, res, url, { send, identityFor, dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), page: fs.readFileSync(path.join(__dirname, 'lib', 'qa_page.html'), 'utf8'), qrsvg: require('./lib/qr').svg })) return;
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });

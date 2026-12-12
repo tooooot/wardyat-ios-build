@@ -92,3 +92,19 @@ test('بداية السيناريو: reset يلغي طلبات التجربة و
   assert.match(out, /lab5\/drv\.js/);
   assert.equal((await fetch(`${base}/lab5/drv.js`)).status, 200);
 });
+
+test('البث المباشر: رفع اللقطات برمز الرفع وحده، والمشاهدة برمز المشاهدة وحده', async () => {
+  const D = dir;   // مجلد بيانات الاختبار
+  await fetch(`${base}/lab5live/${'0'.repeat(24)}`);   // يولّد الرمزين
+  const up = fs.readFileSync(path.join(D, 'lab5_live_token'), 'utf8').trim(), view = fs.readFileSync(path.join(D, 'lab5_live_view'), 'utf8').trim();
+  assert.notEqual(up, view);
+  const jpg = Buffer.alloc(500, 7);
+  assert.equal((await fetch(`${base}/lab5live/${'f'.repeat(24)}/frame?scn=full`, { method: 'POST', body: jpg })).status, 404);
+  assert.equal((await fetch(`${base}/lab5live/${view}/frame?scn=full`, { method: 'POST', body: jpg })).status, 404, 'رمز المشاهدة لا يرفع');
+  assert.equal((await fetch(`${base}/lab5live/${up}/frame?scn=full&cap=${encodeURIComponent('خطوة')}`, { method: 'POST', body: jpg })).status, 204);
+  assert.equal((await fetch(`${base}/lab5live/${up}/state`)).status, 404, 'رمز الرفع لا يشاهد');
+  const st = await (await fetch(`${base}/lab5live/${view}/state`)).json();
+  assert.equal(st.length, 1); assert.equal(st[0].k, 'full'); assert.equal(st[0].cap, 'خطوة');
+  const im = await fetch(`${base}/lab5live/${view}/img/full`); assert.equal(im.headers.get('content-type'), 'image/jpeg'); assert.equal((await im.arrayBuffer()).byteLength, 500);
+  assert.match(await (await fetch(`${base}/lab5live/${view}`)).text(), /بث الاختبار البصري المباشر/);
+});

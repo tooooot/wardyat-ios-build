@@ -16,6 +16,52 @@ const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${r
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
 const SCENARIOS = [['full', '▶ العمل كاملاً حتى الدفع والتقييم'], ['chase', '▶ فني لا يتحرك: ملاحقة حتى المالك'], ['cancel', '▶ العميل يلغي طلبه'], ['nofind', '▶ طلب بلا فني: المحل ثم المشرف ثم المالك'], ['low', '▶ تقييم منخفض']];
 
+// ── البث المباشر: متصفح الاختبار على GitHub يرفع لقطة كل ثانيتين، وصفحة المشاهدة تعرضها
+// رمز الرفع (سرّ GitHub) غير رمز المشاهدة (الرابط الذي يُشارَك). كلاهما ملف في مجلد البيانات
+const LIVE = new Map();   // سيناريو -> { jpg, cap, at, done }
+function token(dir, name) {
+  const f = path.join(dir, name);
+  try { return fs.readFileSync(f, 'utf8').trim(); } catch (_) { const s = crypto.randomBytes(12).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; }
+}
+function live(req, res, url, dir) {
+  const m = url.pathname.match(/^\/lab5live\/([a-f0-9]{24})(?:\/(frame|img|state)(?:\/([a-z]+))?)?\/?$/);
+  const no = () => { res.writeHead(404, { 'cache-control': 'no-store' }); res.end(); return true; };
+  if (!m) return no();
+  const up = token(dir, 'lab5_live_token'), view = token(dir, 'lab5_live_view');
+  if (m[2] === 'frame' && req.method === 'POST') {   // رفع لقطة: /lab5live/<رمز الرفع>/frame?scn=full&cap=...
+    if (m[1] !== up) return no();
+    const scn = String(url.searchParams.get('scn') || '').replace(/[^a-z]/g, '').slice(0, 12); if (!scn) return no();
+    const chunks = []; let n = 0;
+    req.on('data', (c) => { n += c.length; if (n < 900000) chunks.push(c); });
+    req.on('end', () => { if (n < 900000 && n > 100) LIVE.set(scn, { jpg: Buffer.concat(chunks), cap: String(url.searchParams.get('cap') || '').slice(0, 200), at: Date.now(), done: url.searchParams.get('done') || '' }); if (LIVE.size > 12) LIVE.delete(LIVE.keys().next().value); res.writeHead(204); res.end(); });
+    return true;
+  }
+  if (m[1] !== view) return no();
+  if (m[2] === 'img' && m[3]) { const f = LIVE.get(m[3]); if (!f) return no(); res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }); res.end(f.jpg); return true; }
+  if (m[2] === 'state') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify([...LIVE].map(([k, f]) => ({ k, cap: f.cap, age: Math.round((Date.now() - f.at) / 1000), done: f.done, at: f.at })))); return true; }
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
+  res.end(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>معلم: بث الاختبار المباشر</title><style>
+html,body{height:100%;margin:0;background:#0f1720;color:#e8eef5;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}header{padding:8px 16px;border-bottom:1px solid #223;flex:none;display:flex;justify-content:space-between;align-items:center}h1{margin:0;font-size:17px}header span{color:#9fb0c3;font-size:13px}
+#g{flex:1;display:grid;gap:8px;padding:8px;min-height:0}.t{display:flex;flex-direction:column;min-height:0;background:#131f2c;border-radius:10px;overflow:hidden;border:2px solid #223}
+.t.live{border-color:#FFD13C}.t.ok{border-color:#3bb273}.t.bad{border-color:#e5533d}
+.t b{padding:6px 10px;font-size:14px;display:flex;justify-content:space-between}.t i{font-style:normal;color:#9fb0c3;font-size:12px}
+.t img{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}.t p{margin:0;padding:6px 10px;font-size:14px;font-weight:700;min-height:20px}
+#e{margin:auto;color:#9fb0c3;font-size:18px}</style></head><body><header><h1>بث الاختبار البصري المباشر</h1><span>لقطة كل ثانيتين من جوالات الاختبار على GitHub (بيانات وهمية معزولة)</span></header><div id="g"><div id="e">لا اختبار يعمل الآن. يظهر هنا فور بدئه.</div></div>
+<script>
+const V=${JSON.stringify(view)};const NM={full:'العمل كاملاً',low:'تقييم منخفض',chase:'فني لا يتحرك',cancel:'العميل يلغي',nofind:'طلب بلا فني'};
+async function tick(){try{const s=await (await fetch('/lab5live/'+V+'/state',{cache:'no-store'})).json();const g=document.getElementById('g');
+ if(!s.length){g.innerHTML='<div id="e">لا اختبار يعمل الآن. يظهر هنا فور بدئه.</div>';g.style.gridTemplateColumns='';return}
+ const n=s.length,cols=n===1?1:n<=4?2:3;g.style.gridTemplateColumns='repeat('+cols+',1fr)';g.style.gridTemplateRows='repeat('+Math.ceil(n/cols)+',1fr)';
+ for(const x of s){let t=document.getElementById('t-'+x.k);if(!t){t=document.createElement('div');t.id='t-'+x.k;t.className='t';t.innerHTML='<b><span>'+(NM[x.k]||x.k)+'</span><i></i></b><img><p></p>';g.appendChild(t);const e=document.getElementById('e');if(e)e.remove()}
+  t.className='t '+(x.done==='ok'?'ok':x.done?'bad':x.age>20?'':'live');t.querySelector('i').textContent=x.done==='ok'?'✓ نجح':x.done?'✗ فشل':(x.age>20?'متوقف منذ '+x.age+' ث':'يعمل الآن');
+  t.querySelector('p').textContent=x.cap;const im=t.querySelector('img');if(im.dataset.at!=String(x.at)){im.dataset.at=x.at;im.src='/lab5live/'+V+'/img/'+x.k+'?t='+x.at}}
+ [...g.querySelectorAll('.t')].forEach(t=>{if(!s.find(x=>'t-'+x.k===t.id))t.remove()})}catch(e){}}
+setInterval(tick,1500);tick();
+</script></body></html>`);
+  return true;
+}
+
 function secret(dir) {
   const f = path.join(dir, 'lab5_secret');
   try { return fs.readFileSync(f, 'utf8').trim(); } catch (_) { const s = crypto.randomBytes(12).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; }
@@ -263,6 +309,7 @@ function stop(){STOP=true}
 
 // يعيد true إن عالج الطلب
 function handle(req, res, url, { dir, sha, previewCookie, districts }) {
+  if (url.pathname.startsWith('/lab5live/')) return live(req, res, url, dir);
   if (url.pathname === '/lab5/drv.js') {   // سائق الجوال (يُحقن في التطبيق على نطاقات الأدوار فقط)
     res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' }); res.end(fs.readFileSync(path.join(__dirname, 'lab5_drv.js'), 'utf8').replace("var PARENT = 'https://moallem.wardyat.net';", 'var PARENT = ' + JSON.stringify(PARENT) + ';')); return true;
   }
