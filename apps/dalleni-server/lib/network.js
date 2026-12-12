@@ -65,7 +65,28 @@ function message(inv, fromName) {
   // أسماء لا يطابقها send_invite في التطبيقات القديمة، فترسل رابط المقطع الجديد بدل الملف القديم المضمّن
   const base = { supervisor: 'sup', shop: 'shop-v2', worker: 'tech-v2', est: 'est' }[inv.type];
   const video = base ? M.videoFor(base, lang, path.join(__dirname, '..', 'public')) : null;
-  return `${M.W.hello[lang](inv.name)}\n${first}\n${fromName ? `${M.W.from[lang]}: ${fromName}\n` : ''}${video ? `\n${M.W.video[lang]}:\n${cfg.baseUrl}/v/${video}.mp4\n` : ''}\n${M.W.link[lang]}:\n${linkOf(inv)}`;
+  void video;   // مراحل الدعوة (2026-12-12): الرسالة الأولى تعريف ورابط، والفيديو رسالة ثانية (videoMessage)، وفيديو المهام ثالثة بعد التسجيل (tasksMessage)
+  return `${M.W.hello[lang](inv.name)}\n${first}\n${fromName ? `${M.W.from[lang]}: ${fromName}\n` : ''}\n${M.W.link[lang]}:\n${linkOf(inv)}`;
+}
+const GUIDE = { supervisor: 'guide-sup', shop: 'guide-shop', worker: 'guide-tech', est: 'guide-est' };
+const INTRO = { supervisor: 'sup', shop: 'shop-v2', worker: 'tech-v2', est: 'est' };
+function videoLine(inv, base, head) {
+  const M = require('./msgs'); const lang = inv.lang && M.LANGS.includes(inv.lang) ? inv.lang : M.inferLang(inv.phone);
+  const v = base ? M.videoFor(base, lang, path.join(__dirname, '..', 'public')) : null;
+  return v ? `${head(lang)}\n${cfg.baseUrl}/v/${v}.mp4` : null;
+}
+/** الرسالة الثانية: الفيديو التعريفي */
+const videoMessage = (inv) => videoLine(inv, INTRO[inv.type], (l) => `${require('./msgs').W.video[l]}:`);
+/** الرسالة الثالثة بعد التسجيل: فيديو المهام */
+const tasksMessage = (inv) => videoLine(inv, GUIDE[inv.type], () => 'شرح المهام بعد التسجيل:');
+const waLink = (inv, text) => (text ? `https://wa.me/${inv.phone}?text=${encodeURIComponent(text)}` : null);
+/** مراحل الملاحقة لكل مدعو: 1 رسالة التعريف والرابط، 2 الفيديو التعريفي، 3 ينتظر التسجيل، 4 فيديو المهام، 5 ينتظر الانضمام وبدء العمل، 6 اكتمل */
+function stageInfo(inv) {
+  const m = inv.msgs || {}; const bound = !!(inv.boundAt || inv.doneAt);
+  const n = inv.doneAt ? 6 : !inv.sentAt ? 1 : !m.video && !bound ? 2 : !bound ? 3 : !m.tasks ? 4 : 5;
+  const next = { 1: { kind: 'intro', label: 'رسالة التعريف والرابط' }, 2: { kind: 'video', label: 'الفيديو التعريفي' }, 4: { kind: 'tasks', label: 'فيديو المهام' } }[n] || null;
+  const wait = { 3: 'ينتظر تسجيله بالرابط', 5: 'ينتظر انضمامه وبدء العمل' }[n] || null;
+  return { n, next, wait };
 }
 /** المُرسِل يختار لغة رسالة دعوته (فتُبنى رسالتها ورابط فيديوها بها) */
 function setLang(id, by, lang) {
@@ -94,7 +115,8 @@ function view(inv) {
   const err = openErrors().find((x) => x.inviteId === inv.id);
   const text = message(inv, inv.by.name);
   return { id: inv.id, type: inv.type, typeName: TYPE_AR[inv.type], name: inv.name, phone: inv.phone, status, error: err ? `${KIND_AR[err.kind] || err.kind}: ${err.message}` : null,
-    link: linkOf(inv), wa: `https://wa.me/${inv.phone}?text=${encodeURIComponent(text)}`, lang: inv.lang || require('./msgs').inferLang(inv.phone), createdAt: inv.createdAt };
+    link: linkOf(inv), wa: `https://wa.me/${inv.phone}?text=${encodeURIComponent(text)}`, lang: inv.lang || require('./msgs').inferLang(inv.phone), createdAt: inv.createdAt,
+    stg: stageInfo(inv), videoWa: waLink(inv, videoMessage(inv)), tasksWa: waLink(inv, tasksMessage(inv)) };
 }
 const sameOwner = (inv, by) => inv.by.type === by.type && inv.by.id === by.id;
 // يضيف قائمة (اسم + جوال). الرقم المضاف سابقاً من المُضيف نفسه يُجدَّد رابطه ولا يتكرر
@@ -118,7 +140,11 @@ function add(type, items, by, extra, normPhone) {
 const listBy = (by) => Object.values(invites()).filter((x) => sameOwner(x, by)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300).map(view);
 /** تراجع عن علامة «أُرسلت» التي سُجّلت بلا إرسال فعلي. لا يُسمح بعد أن فتح صاحبها الرابط */
 function unsent(id, by) { const inv = invites()[id]; if (!inv || (by && !sameOwner(inv, by)) || inv.openedAt || inv.boundAt) return false; delete inv.sentAt; store.save(); return true; }
-function sent(id, by) { const inv = invites()[id]; if (!inv || (by && !sameOwner(inv, by))) return false; inv.sentAt = now(); store.save(); return true; }
+function sent(id, by, kind) {
+  const inv = invites()[id]; if (!inv || (by && !sameOwner(inv, by))) return false;
+  if (kind === 'video' || kind === 'tasks') { inv.msgs = { ...(inv.msgs || {}), [kind]: now() }; if (!inv.sentAt) inv.sentAt = now(); } else inv.sentAt = now();
+  store.save(); return true;
+}
 // رابط جديد لدعوة لم تكتمل: يبطل القديم ويفك ما عُلّق عليه
 function renew(id) {
   const inv = invites()[id]; if (!inv) return { error: 'الدعوة غير موجودة' };

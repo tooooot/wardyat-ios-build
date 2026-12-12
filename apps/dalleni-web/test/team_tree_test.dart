@@ -10,7 +10,7 @@ Map<String, dynamic> data() => {
         'kids': [
           {'id': 'a:s1', 'kind': 'supervisor', 'name': 'مشرف سعد', 'status': 'linked', 'count': 2, 'kids': [
             {'id': 's:1', 'kind': 'shop', 'name': 'محل النور', 'status': 'linked', 'lat': 21.5, 'lng': 39.1, 'kids': [], 'phone': '0555000111'},
-            {'id': 'i:v1', 'kind': 'shop', 'name': 'محل جديد', 'status': 'stalled', 'pending': true, 'wa': 'https://wa.me/966555?text=x', 'phone': '0555', 'kids': []},
+            {'id': 'i:v1', 'kind': 'shop', 'name': 'محل جديد', 'status': 'stalled', 'pending': true, 'wa': 'https://wa.me/966555?text=x', 'videoWa': 'https://wa.me/966555?text=v', 'mark': '/api/admin/invites/v1/sent', 'stg': {'n': 2, 'next': {'kind': 'video', 'label': 'الفيديو التعريفي'}, 'wait': null}, 'phone': '0555', 'kids': []},
           ]},
         ],
       },
@@ -38,7 +38,9 @@ void main() {
     expect(find.byKey(const Key('tl_i:v1')), findsOneWidget);
     await t.tap(find.byKey(const Key('tl_i:v1')));
     await settle(t, 2);
-    expect(find.byKey(const Key('team_remind')), findsOneWidget);   // دعوة معلّقة: «ذكّره»
+    expect(find.byKey(const Key('team_stages')), findsOneWidget);   // نقاط المراحل الخمس
+    expect(find.byKey(const Key('team_remind')), findsOneWidget);   // الرسالة التالية بحسب المرحلة
+    expect(find.text('أرسل الفيديو التعريفي'), findsOneWidget);
     expect(find.byKey(const Key('team_call')), findsOneWidget);
     await closeApp(t);
   });

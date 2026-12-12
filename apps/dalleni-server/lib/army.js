@@ -9,15 +9,17 @@ const sid = (h) => String(h).slice(0, 10);
 
 // حالة العقدة: linked أخضر، setup/opened أصفر، sent/new رمادي، stalled أحمر (توقّف طويل)
 const STALL = { new: 24, sent: 24, opened: 48, setup: 72 };
+let MARK = '/api/admin/invites';   // مسار تسجيل «أُرسلت» (للمحل: مساره الخاص)
 function inviteNode(inv) {
   const net = require('./network'); const v = net.view(inv);
   const t0 = inv.boundAt || inv.openedAt || inv.sentAt || inv.createdAt;
   let status = v.status; if (status !== 'linked' && hrs(t0) >= (STALL[status] || 48)) status = 'stalled';
-  return { id: 'i:' + inv.id, inviteId: inv.id, kind: inv.type, name: inv.name, phone: inv.phone, status, since: t0, pending: true, link: v.link, wa: v.wa, kids: [] };
+  return { id: 'i:' + inv.id, inviteId: inv.id, kind: inv.type, name: inv.name, phone: inv.phone, status, since: t0, pending: true, link: v.link, wa: v.wa, videoWa: v.videoWa, tasksWa: v.tasksWa, stg: v.stg, mark: `${MARK}/${inv.id}/sent`, kids: [] };
 }
 const stamp = (n) => { n.count = n.kids.reduce((a, k) => a + 1 + (k.count || 0), 0); n.linked = n.kids.reduce((a, k) => a + (k.status === 'linked' ? 1 : 0) + (k.linked || 0), 0); return n; };
 
 function build(viewer) {
+  MARK = '/api/admin/invites';
   const D = d(); const lab = !!viewer.lab; const net = require('./network');
   const invs = Object.values(net.invites()).filter((i) => !i.doneAt && lab === /\(تجربة\)/.test(i.name));
   const workersOf = (partnerId) => Object.values(D.workers || {}).filter((w) => w.partnerId === partnerId && !!w.test === lab && !w.partnerRemoved);
@@ -53,6 +55,7 @@ function build(viewer) {
 
 /** المحل: فنيوه ودعواته فقط */
 function buildShop(pt) {
+  MARK = `/api/partner/${pt.token}/invites`;
   const D = d(); const net = require('./network'); const lab = !!pt.test;
   const root = { id: 'root', kind: 'shop', name: pt.name, status: 'linked', kids: [] };
   root.kids.push(...Object.values(D.workers || {}).filter((w) => w.partnerId === pt.id && !w.partnerRemoved).map((w) => ({ id: 'w:' + w.id, kind: 'worker', name: w.name, phone: w.phone, status: 'linked', online: !!w.online, lat: w.lat, lng: w.lng, since: w.partnerSince, kids: [] })));
@@ -67,7 +70,8 @@ function summary(root) {
   const week = pend.concat(flat).filter((n) => (n.since || 0) > Date.now() - 7 * 24 * H).length;
   const last = pend.sort((a, b) => (b.since || 0) - (a.since || 0))[0] || null;
   const stalled = pend.filter((n) => n.status === 'stalled').sort((a, b) => (a.since || 0) - (b.since || 0))[0] || null;
-  const tip = stalled ? { text: `ذكّر ${stalled.name}: ${Math.floor(hrs(stalled.since) / 24) >= 1 ? 'مضى ' + Math.floor(hrs(stalled.since) / 24) + ' يوم' : 'تأخّر'} على دعوته`, id: stalled.id } : null;
+  const nx = stalled && stalled.stg && stalled.stg.next; const days = stalled ? Math.floor(hrs(stalled.since) / 24) : 0;
+  const tip = stalled ? { text: nx ? `${stalled.name}: أرسل ${nx.label} (${days >= 1 ? 'مضى ' + days + ' يوم' : 'تأخّر'})` : `${stalled.name}: ${(stalled.stg && stalled.stg.wait) || 'تأخّر'}، ذكّره (${days >= 1 ? 'مضى ' + days + ' يوم' : 'تأخّر'})`, id: stalled.id } : null;
   return { total: flat.length, linked, pending: pend.length, week, last: last && { id: last.id, name: last.name, status: last.status, kind: last.kind }, tip };
 }
 

@@ -17,7 +17,14 @@ const craftName = (id) => ((cfg.crafts || []).find((c) => c.id === id) || {}).na
 const call = (phone, label = 'اتصل به') => (phone ? { label, op: 'call', phone: String(phone) } : null);
 const snoozed = (inv) => inv && inv.follow && inv.follow.next > Date.now();
 // بعد رسالة الواتساب أو الاتصال: يُسجَّل في متابعة الدعوة ويعود بعد يومين إن لم يرتبط
-const markPath = (invId, how) => ({ path: '/api/admin/tasks/mark', body: { invite: invId, how } });
+const markPath = (invId, how, kind) => ({ path: '/api/admin/tasks/mark', body: { invite: invId, how, ...(kind ? { kind } : {}) } });
+// الرسالة التالية لهذا المدعو بحسب مرحلته (2026-12-12): تعريف ورابط ← فيديو تعريفي ← (ينتظر تسجيله) ← فيديو المهام ← (ينتظر انضمامه). يعيد زر الواتساب المناسب
+function stageFix(inv, v) {
+  const nx = (v.stg || {}).next;
+  if (!nx) return { label: 'ذكّره بالواتساب', op: 'wa', url: v.wa, mark: markPath(inv.id, 'wa'), done: 'سُجّل التذكير' };
+  const url = nx.kind === 'video' ? v.videoWa : nx.kind === 'tasks' ? v.tasksWa : v.wa;
+  return { label: `أرسل ${nx.label}`, op: 'wa', url: url || v.wa, mark: markPath(inv.id, 'wa', nx.kind), done: `سُجّل إرسال ${nx.label}` };
+}
 
 // العميل المنتظر بلا فني: الحديث يُوسَّع بحثه، والقديم (يوم فأكثر) لن يجد أحداً فيُغلق ويُعتذر له
 const freeTeam = (pt, r) => require('./avail').team(pt, r);
@@ -580,7 +587,7 @@ function recruitChaseTasks(admin) {
     if (!(owner ? age >= 96 || (sh && !sh.supervisorId && age >= 48) : sh && sh.supervisorId === sid && age >= 48)) continue;
     const v = network.view(inv);
     out.push({ id: `gapw:${inv.id}`, icon: 'hourglass_bottom', sev: 'warn', what: `فني «${inv.name}» دعاه محل «${(inv.by || {}).name}» ولم ينضم`, why: `${inv.boundAt ? 'سجّل ولم يكمل' : inv.openedAt ? 'فتح الرابط ولم يسجّل' : 'لم يفتح الرابط'} · ${ago(t0)}`,
-      todo: 'ذكّر الفني برابطه نفسه، أو اتصل بالمحل ليتابعه', fix: { label: 'ذكّره بالواتساب', op: 'wa', url: v.wa, mark: markPath(inv.id, 'wa'), done: 'سُجّل التذكير' },
+      todo: v.stg && v.stg.next ? `المرحلة التالية: أرسل ${v.stg.next.label}` : `${(v.stg || {}).wait || 'ذكّره'}: ذكّره أو اتصل بالمحل ليتابعه`, fix: stageFix(inv, v),
       alts: [call(inv.phone, 'اتصل بالفني') && { ...call(inv.phone, 'اتصل بالفني'), mark: markPath(inv.id, 'call') }, sh && sh.phone && call(sh.phone, 'اتصل بالمحل')].filter(Boolean) });
   }
   // 3) المالك فقط: مشرف بلا محلات، ودعوة محل عالقة عند مشرفه
@@ -593,7 +600,7 @@ function recruitChaseTasks(admin) {
     for (const inv of Object.values(network.invites()).filter((i) => i.type === 'shop' && i.by && i.by.type === 'supervisor' && !i.doneAt && !/\(تجربة\)/.test(i.name) && !snoozed(i))) {
       const t0 = inv.boundAt || inv.openedAt || inv.sentAt; if (!t0 || (now - t0) / H < 96) continue;
       out.push({ id: `gaps:${inv.id}`, icon: 'hourglass_bottom', sev: 'warn', what: `محل «${inv.name}» دعاه المشرف ${inv.by.name} ولم يرتبط`, why: `${inv.openedAt ? 'فتح الرابط ولم يسجّل' : 'لم يفتح الرابط'} · ${ago(t0)} · لم يتابعه المشرف`, todo: 'ذكّر المشرف أن يتابع محله، أو ذكّر المحل مباشرة',
-        fix: { label: 'ذكّر المحل بالواتساب', op: 'wa', url: network.view(inv).wa, mark: markPath(inv.id, 'wa'), done: 'سُجّل التذكير' }, alts: [call(inv.phone, 'اتصل بالمحل')].filter(Boolean) });
+        fix: stageFix(inv, network.view(inv)), alts: [call(inv.phone, 'اتصل بالمحل')].filter(Boolean) });
     }
   }
   return out;
@@ -727,8 +734,8 @@ function forShop(pt) {
   // ملاحقة التوظيف (2026-12-12): محل بلا فنيين يُلاحَق من أول يوم، وفنيّ دعاه ولم ينضم يُذكَّر بعد يوم
   if (!labP && !team.length && !out.some((x) => x.id === `srec:${pt.id}`)) out.push({ id: `sgap:${pt.id}`, icon: 'person_add_alt_1', sev: 'critical', what: 'لا فنيين في محلك بعد', why: 'العميل يطلب قربك فلا يجد من يخدمه', todo: 'أضف أول فني: اسمه وجواله، ويصله رابطه', fix: { label: 'أضف فنياً', op: 'open', go: 'addworker' }, alts: [] });
   if (!labP) for (const inv of Object.values(require('./network').invites()).filter((i) => i.type === 'worker' && !i.doneAt && ((i.by || {}).id === pt.id || i.shopPartnerId === pt.id) && !snoozed(i) && now - (i.boundAt || i.openedAt || i.sentAt || now) > DAY)) {
-    out.push({ id: `sinv:${inv.id}`, icon: 'hourglass_bottom', sev: 'warn', what: `فني «${inv.name}» لم ينضم بعد`, why: `${inv.boundAt ? 'سجّل ولم يكمل' : inv.openedAt ? 'فتح الرابط ولم يسجّل' : 'لم يفتح الرابط'} · ${ago(inv.boundAt || inv.openedAt || inv.sentAt)}`, todo: 'ذكّره برسالة فيها رابطه نفسه',
-      fix: { label: 'ذكّره بالواتساب', op: 'wa', url: require('./network').view(inv).wa, mark: { path: `${base}/invites/${inv.id}/sent`, body: {} }, done: 'سُجّل التذكير' }, alts: [call(inv.phone, 'اتصل به')].filter(Boolean) });
+    out.push({ id: `sinv:${inv.id}`, icon: 'hourglass_bottom', sev: 'warn', what: `فني «${inv.name}» لم ينضم بعد`, why: `${inv.boundAt ? 'سجّل ولم يكمل' : inv.openedAt ? 'فتح الرابط ولم يسجّل' : 'لم يفتح الرابط'} · ${ago(inv.boundAt || inv.openedAt || inv.sentAt)}`, todo: 'أرسل له الرسالة التالية بحسب مرحلته',
+      fix: (() => { const v = require('./network').view(inv); const nx = (v.stg || {}).next; const f = stageFix(inv, v); return { ...f, mark: { path: `${base}/invites/${inv.id}/sent`, body: nx ? { kind: nx.kind } : {} } }; })(), alts: [call(inv.phone, 'اتصل به')].filter(Boolean) });
   }
   return out;
 }
@@ -912,7 +919,8 @@ function mark(body, admin = { role: 'owner' }) {
   if (admin.role !== 'owner' && !(inv.by && inv.by.name === admin.name)) return { error: 'الدعوة غير موجودة' };
   if (inv.doneAt) return { ok: true };
   const f = (inv.follow = inv.follow || { log: [] });
-  f.log = [...(f.log || []), { at: Date.now(), text: body.how === 'call' ? 'اتصال' : 'تذكير بالواتساب' }].slice(-30);
+  f.log = [...(f.log || []), { at: Date.now(), text: body.how === 'call' ? 'اتصال' : body.kind === 'video' ? 'أُرسل الفيديو التعريفي' : body.kind === 'tasks' ? 'أُرسل فيديو المهام' : 'تذكير بالواتساب' }].slice(-30);
+  if (body.kind === 'video' || body.kind === 'tasks') inv.msgs = { ...(inv.msgs || {}), [body.kind]: Date.now() };
   f.next = Date.now() + 2 * DAY;
   if (!inv.sentAt && !inv.openedAt) inv.sentAt = Date.now();
   store.save(); return { ok: true };

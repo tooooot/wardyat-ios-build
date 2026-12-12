@@ -26,7 +26,7 @@ test('الشجرة تضم المشرف ومحله وفنيه والدعوات ا
   assert.equal(stuck.status, 'stalled', 'دعوة فني مرّت عليها 60 ساعة: توقّفت');
   const sm = T.summary(root);
   assert.equal(sm.total, 5); assert.equal(sm.linked, 3); assert.equal(sm.pending, 2);
-  assert.ok(sm.tip && /ذكّر/.test(sm.tip.text), 'اقتراح واحد: ذكّر العالق');
+  assert.ok(sm.tip && /عالق/.test(sm.tip.text), 'اقتراح واحد عن العالق وبرسالته التالية');
   const mine = T.build({ role: 'area', name: 'مشرف 1' }); assert.equal(mine.kind, 'supervisor');
   assert.equal(T.buildShop(D.partners.p1).kids.length, 2);
 });
@@ -47,4 +47,17 @@ test('ملاحق التوظيف: محل بلا فنيين يُلاحَق من أ
   assert.ok(!ids(tasks.list(own, scope).items).includes('gap:shop:p1'), 'المالك لا يراها قبل 72 لأن للمحل مشرفاً');
   D.partners.p1.createdAt = now - 80 * H;
   assert.ok(ids(tasks.list(own, scope).items).includes('gap:shop:p1'), 'المالك بعد 72 ساعة');
+});
+
+test('مراحل الدعوة: تعريف ورابط ← فيديو ← ينتظر التسجيل ← فيديو المهام ← ينتظر الانضمام', () => {
+  const now = Date.now(); const inv = { id: 'vm', token: 'tm', type: 'worker', name: 'فني', phone: '966555000222', by: { type: 'owner', id: 'owner', name: 'م' }, createdAt: now, expiresAt: now + 9e9 };
+  net.invites().vm = inv;
+  const st = () => net.view(inv).stg;
+  assert.equal(st().n, 1); assert.equal(st().next.kind, 'intro');
+  net.sent('vm', null); assert.equal(st().n, 2); assert.equal(st().next.kind, 'video');
+  assert.ok(!/\/v\//.test(net.view(inv).wa), 'الرسالة الأولى بلا رابط فيديو');
+  net.sent('vm', null, 'video'); assert.equal(st().n, 3); assert.equal(st().next, null); assert.match(st().wait, /تسجيل/);
+  inv.boundAt = now; assert.equal(st().n, 4); assert.equal(st().next.kind, 'tasks');
+  net.sent('vm', null, 'tasks'); assert.equal(st().n, 5); assert.match(st().wait, /انضمام/);
+  inv.doneAt = now; assert.equal(st().n, 6);
 });

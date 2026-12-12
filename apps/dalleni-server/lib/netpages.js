@@ -241,7 +241,7 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
     else if (x[2] === 'invites' && m === 'POST') { const r = network.add('worker', body.items, by, { shopPartnerId: pt.id }, normPhone); send(res, 200, r); }
     else if (x[2] === 'people' && m === 'GET') send(res, 200, require('./people').list('worker', by, { partnerId: pt.id }));   // بطاقات فنييه: مراحل دعواتهم وأزرارهم
     else if (x[5] && m === 'POST') { if (require('./people').markTasked('worker', x[5], by, { partnerId: pt.id })) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
-    else if (x[3] && x[4] === 'sent' && m === 'POST') { if (network.sent(x[3], by)) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
+    else if (x[3] && x[4] === 'sent' && m === 'POST') { if (network.sent(x[3], by, body && body.kind)) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
     else if (x[3] && x[4] === 'lang' && m === 'POST') { const r = network.setLang(x[3], by, String(body.lang || '')); if (r.error) fail(res, r.error === 'غير موجود' ? 404 : 400, r.error); else send(res, 200, r); }
     else if (x[3] && x[4] === 'follow' && m === 'POST') { const r = network.followUp(x[3], by, body); if (r.error) fail(res, 400, r.error); else send(res, 200, { ok: true }); }
     else if (x[3] && x[4] === 'delete' && m === 'POST') {   // يحذف دعوته غير المرتبطة وحدها
@@ -276,7 +276,7 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
       if (!e.confirmedAt) fail(res, 403, 'افتح رابط الدعوة وسجّل الدخول أولاً');
       else if (!pt || pt.status !== 'active' || !shoprule.consenting(pt)) fail(res, 400, 'اختر المحل');
       else send(res, 200, network.add('worker', body.items, by, { shopPartnerId: pt.id, estId: e.id }, normPhone));
-    } else if ((y = rest.match(/^invites\/([^/]+)\/sent$/)) && m === 'POST') { if (network.sent(y[1], by)) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
+    } else if ((y = rest.match(/^invites\/([^/]+)\/sent$/)) && m === 'POST') { if (network.sent(y[1], by, body && body.kind)) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
     else if ((y = rest.match(/^workers\/([^/]+)\/(pause|resume|reject)$/)) && m === 'POST') {
       const w = d().workers[y[1]];
       if (!w || w.estId !== e.id) fail(res, 404, 'غير موجود');
@@ -423,7 +423,7 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
   }
   if ((x = p.match(/^\/invites\/([^/]+)\/sent$/)) && m === 'POST') {
     const inv = network.invites()[x[1]];
-    if (!inv || !(owner || inv.type === 'est' || (inv.by.type === 'supervisor' && inv.by.id === staffId()))) fail(res, 404, 'غير موجود'); else { network.sent(inv.id); send(res, 200, { ok: true }); }
+    if (!inv || !(owner || inv.type === 'est' || (inv.by.type === 'supervisor' && inv.by.id === staffId()))) fail(res, 404, 'غير موجود'); else { network.sent(inv.id, null, body && body.kind); send(res, 200, { ok: true }); }
     return true;
   }
   if (p === '/areas' && m === 'GET') { const b = by(); if (!b.id) fail(res, 403, 'حسابك غير معروف في الفريق'); else send(res, 200, areas.overview(b)); return true; }

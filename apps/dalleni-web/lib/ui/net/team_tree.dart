@@ -71,14 +71,42 @@ class _TeamTreeState extends State<TeamTree> {
           ])),
         ]),
         const SizedBox(height: 14),
-        if (n['wa'] != null && n['status'] != 'linked')
-          FilledButton.icon(key: const Key('team_remind'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () { Navigator.pop(ctx); sendInvite(context, '${n['wa']}'); }, icon: const Icon(Icons.chat_outlined), label: const Text('ذكّره (الرسالة جاهزة)')),
+        // مراحل الدعوة: تعريف ورابط ← فيديو تعريفي ← (ينتظر تسجيله) ← فيديو المهام ← (ينتظر انضمامه وبدء عمله)
+        if (n['pending'] == true) ..._stageButtons(ctx, n),
         if (n['phone'] != null && '${n['phone']}'.isNotEmpty) ...[
           const SizedBox(height: 8),
           OutlinedButton.icon(key: const Key('team_call'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () { Navigator.pop(ctx); safeOpen(context, 'tel:${n['phone']}'); }, icon: const Icon(Icons.call_outlined), label: const Text('اتصل به')),
         ],
       ]),
     )));
+  }
+
+  static const _stLabels = ['رسالة التعريف', 'الفيديو التعريفي', 'التسجيل', 'فيديو المهام', 'الانضمام وبدء العمل'];
+
+  /// نقاط المراحل الخمس تحت اسم المدعو، وزر الرسالة التالية إن كان دورها
+  List<Widget> _stageButtons(BuildContext ctx, Map<String, dynamic> n) {
+    final stg = n['stg'] is Map ? Map<String, dynamic>.from(n['stg'] as Map) : null;
+    final cur = (stg?['n'] as num?)?.toInt() ?? 1;
+    final nx = stg?['next'] is Map ? Map<String, dynamic>.from(stg!['next'] as Map) : null;
+    final wa = nx == null ? null : (nx['kind'] == 'video' ? n['videoWa'] : nx['kind'] == 'tasks' ? n['tasksWa'] : n['wa']) ?? n['wa'];
+    return [
+      Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Row(key: const Key('team_stages'), children: [
+        for (var i = 0; i < 5; i++) Expanded(child: Column(children: [
+          Container(height: 6, margin: const EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(color: i + 1 < cur ? const Color(0xFF1E8E3E) : i + 1 == cur ? const Color(0xFFF2A900) : const Color(0xFFD5DAE5), borderRadius: BorderRadius.circular(3))),
+          const SizedBox(height: 3),
+          Text(_stLabels[i], textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: i + 1 == cur ? FontWeight.w900 : FontWeight.w500)),
+        ])),
+      ])),
+      if (stg?['wait'] != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('${stg!['wait']}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700))),
+      if (nx != null && wa != null)
+        FilledButton.icon(key: const Key('team_remind'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () async {
+          Navigator.pop(ctx);
+          await sendInvite(context, '$wa');
+          if (!context.mounted || !await confirmDidSend(context, '${n['name']}')) return;
+          await call(context, () => Api.post('${n['mark']}', {'kind': nx['kind']}));
+          if (mounted) _load();
+        }, icon: const Icon(Icons.chat_outlined), label: Text('أرسل ${nx['label']}')),
+    ];
   }
 
   Widget _node(Map<String, dynamic> n, int depth) {
