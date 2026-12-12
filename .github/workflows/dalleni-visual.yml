@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      max-parallel: 1   # على التوالي: المالك يتابع جوالاً واحداً في كل مرة
+      max-parallel: 5   # فحص: على التوازي. المشاهدة المتتابعة بعد اكتمال التعديلات (أمر المالك 2026-12-12)
       matrix:
         scenario: ${{ fromJSON(inputs.scenarios || '["full","low","chase","cancel","nofind"]') }}
     steps:
