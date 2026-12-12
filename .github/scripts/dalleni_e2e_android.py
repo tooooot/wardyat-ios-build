@@ -113,7 +113,6 @@ def run_kind(kind, idx):
         sh('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-c', 'android.intent.category.BROWSABLE', '-d', url)
         time.sleep(25)
         res['focus_after_open'] = focus()
-        sh('exec-out', 'screencap', '-p') and None
         open(f'{d}/1_after_open.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
         # الدخول: حقن جلسة المدعو بدل نافذة Google/Apple، ثم إعادة تحميل الواجهة كأنه عاد من نافذة الدخول
         inj = cdp_eval("localStorage.setItem('flutter.token', JSON.stringify(%s)); location.reload(); 'ok'" % json.dumps(new['token']), 8)
