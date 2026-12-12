@@ -114,15 +114,32 @@ def run_kind(kind, idx):
         url = BASE + new['link']
         # الفتح كما يفعل واتساب: نية VIEW ضمنية (يقرر النظام أي تطبيق)، مع اعتبار الدومين موثَّقاً
         sh('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-c', 'android.intent.category.BROWSABLE', '-d', url)
-        time.sleep(25)
-        res['focus_after_open'] = focus()
+        # التركيز: قد يكون لحظياً «؟» أثناء الانتقال، فنعيد القراءة
+        fo = '?'
+        for _ in range(8):
+            time.sleep(3); fo = focus()
+            if fo != '?' and 'Launcher' not in fo: break
+        res['focus_after_open'] = fo
+        # انتظار جاهزية الواجهة (أول تشغيل بعد التثبيت: تنزيل الحزمة ثم الرسم) حتى 150 ثانية؛ زمنها نفسه قياس لتجربة المستخدم الجديد
+        ready_at = None
+        for _ in range(75):
+            try:
+                ok = cdp_eval("!!document.querySelector('flt-glass-pane, flt-semantics-placeholder')", 4)
+            except Exception:
+                ok = None
+            if ok:
+                ready_at = round(time.time() - t0, 1); break
+            time.sleep(2)
+        res['ui_ready_s'] = ready_at
+        if ready_at is None: res['notes'].append('الواجهة لم تجهز خلال 150 ثانية من فتح الرابط')
+        time.sleep(4)
         open(f'{d}/1_after_open.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
         # الدخول: حقن جلسة المدعو بدل نافذة Google/Apple، ثم إعادة تحميل الواجهة كأنه عاد من نافذة الدخول
         inj = cdp_eval("localStorage.setItem('flutter.token', JSON.stringify(%s)); location.reload(); 'ok'" % json.dumps(new['token']), 8)
         res['inject'] = inj
         t_inj = time.time() - t0
         bound_at = None
-        for _ in range(60):
+        for _ in range(45):
             time.sleep(2)
             st = http(f"state?id={new['inviteId']}", 'GET')
             if st.get('bound'):
@@ -156,7 +173,7 @@ def run_kind(kind, idx):
         json.dump(tl, open(f'{d}/timeline.json', 'w'), ensure_ascii=False, indent=1)
         res['screens'] = len(tl)
         if not st.get('bound'):
-            res['notes'].append('لم يرتبط الحساب بالدعوة بعد الدخول (60 ثانية)')
+            res['notes'].append('لم يرتبط الحساب بالدعوة بعد الدخول (90 ثانية)')
         if not res['app_seen']:
             res['notes'].append('التطبيق لم يظهر في المقدمة أبداً')
         if res['focus_after_open'] and PKG not in res['focus_after_open']:
