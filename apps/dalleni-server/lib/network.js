@@ -211,14 +211,30 @@ const SEEN = new Map();
 const sysOf = (ua) => (/iPhone|iPad|iPod/.test(ua || '') ? 'ios' : /Android/.test(ua || '') ? 'android' : '');
 function sawApp(ip, ua) { if (!/DalleniApp/.test(ua || '') || !sysOf(ua)) return; SEEN.set(ipH(ip) + sysOf(ua), now()); if (SEEN.size > 5000) SEEN.clear(); }
 const appSeen = (ip, ua) => now() - (SEEN.get(ipH(ip) + sysOf(ua)) || 0) < 24 * 3600e3;
-function hint(token, fp, ip) {
+function hint(token, fp, ip, route) {
   if (!hitRate('h:' + ip, 30)) return { error: 'محاولات كثيرة' };
   const inv = byToken(String(token || '')); if (!inv || !open4(inv) || inv.expiresAt < now()) return { error: 'دعوة غير صالحة' };
   const f = cleanFp(fp); if (!f.plat) return { error: 'جهاز غير مدعوم' };
   const hs = liveHints(); const old = hs.findIndex((x) => x.token === inv.token && sameFp(x.fp, f)); if (old >= 0) hs.splice(old, 1);
   evid(inv, 'web_fp', { ip, ua: (f.plat || '') + ' ' + (f.model || '') });
+  if (route === 'gateway' || route === 'web') { inv.route = route; inv.routeSys = f.plat; inv.routeAt = now(); }   // أي مسار سلكه هذا المدعو: لنعرف أيهما يربط أكثر
   hs.push({ mid: store.id('m'), token: inv.token, fp: f, t: now(), ip: ipH(ip) }); if (hs.length > 500) hs.shift();
   return { ok: true };
+}
+/** نتيجة كل مسار (بوابة/ويب) لكل نظام خلال 30 يوماً: كم دعوة سلكته وكم ارتبطت. المسار التلقائي يعتمد عليه */
+function routeStats(sys) {
+  const out = { gateway: { n: 0, bound: 0 }, web: { n: 0, bound: 0 } };
+  for (const i of Object.values(invites())) {
+    if (!i.route || !out[i.route] || (sys && i.routeSys !== sys) || now() - (i.routeAt || 0) > 30 * DAY) continue;
+    out[i.route].n++; if (i.boundAt || i.doneAt) out[i.route].bound++;
+  }
+  return out;
+}
+/** هل تعمل البوابة لهذا النظام؟ تتوقف تلقائياً إن ربط الويب أكثر منها بوضوح (بعد 8 تجارب على الأقل لكل منهما) */
+function gatewayOk(sys) {
+  const st = routeStats(sys); const g = st.gateway, w = st.web;
+  if (g.n < 8 || w.n < 8) return true;
+  return g.bound / g.n >= 0.6 * (w.bound / w.n);
 }
 // التطبيق: ما الدعوات التي زار صاحب هذا الجهاز صفحاتها قبل دقائق؟ (أسماء فقط، بلا رمز)
 function match(fp, ip) {
@@ -520,4 +536,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { reconcile, settle, pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { routeStats, gatewayOk, reconcile, settle, pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

@@ -7,10 +7,11 @@ test('التطبيق مثبّت: يُفتح هو أولاً، وإن بقيت ا
   for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
 });
 
-process.env.GATEWAY = '1';
+delete process.env.GATEWAY; delete process.env.GATEWAY_IOS;
 test('صفحة الدعوة: زر واحد، والربط من الصفحة (قرار المالك)', () => {
   const html = pages.linkPage({ inv: { type: 'supervisor', name: 'منى', by: { name: 'الإدارة' } } }, 'a'.repeat(32));
-  const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('/api/link/hint'));
+  const jsOf = () => [...pages.linkPage({ inv: { type: 'supervisor', name: 'منى', by: { name: 'الإدارة' } } }, 'a'.repeat(32)).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('/api/link/hint'));
+  let js = jsOf();
   assert.strictEqual((html.match(/class="btn"/g) || []).length, 1);
   const run = (ua, installed) => {
     const loc = { href: '', origin: 'https://x' }; const went = []; const done = () => ({ then: (a) => a() });
@@ -18,15 +19,31 @@ test('صفحة الدعوة: زر واحد، والربط من الصفحة (ق�
     return loc.href;
   };
   // قرار 2026-12-12: بوابة بلا دخول من الويب. آيفون غير مثبّت: لا انتقال تلقائي (الحافظة تحتاج لمسة)، وأندرويد: intent بمرجع التثبيت
+  // تلقائي: آيفون يبقى على الدخول من الصفحة حتى يُفعَّل GATEWAY_IOS=1 بعد تجربة جهاز حقيقي
+  assert.match(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), /\/go\/apple$/);
+  process.env.GATEWAY_IOS = '1'; js = jsOf();
   assert.strictEqual(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), '');
-  assert.match(run('Mozilla/5.0 (Linux; Android 16; X)'), /(^intent:\/\/moallem\.wardyat\.net\/l\/|play\.google\.com.*referrer=moallem_l_)/);
+  js = jsOf(); assert.match(run('Mozilla/5.0 (Linux; Android 16; X)'), /(^intent:\/\/moallem\.wardyat\.net\/l\/|play\.google\.com.*referrer=moallem_l_)/);
   assert.ok(html.includes('moallem_l_') && html.includes('referrer='), 'الهوية تسافر مع التثبيت');
   assert.ok(html.includes('id="web"'), 'الدخول من المتصفح خيار ثانوي');
+  delete process.env.GATEWAY_IOS;
 });
 
-test('بدون GATEWAY تبقى الصفحة كما كانت: دخول من الصفحة', () => {
-  delete process.env.GATEWAY;
+test('GATEWAY=0 يغلق البوابة كلها: دخول من الصفحة', () => {
+  process.env.GATEWAY = '0';
   const html = pages.linkPage({ inv: { type: 'supervisor', name: 'منى', by: { name: 'الإدارة' } } }, 'b'.repeat(32));
-  assert.ok(html.includes('/go/apple') && !html.includes('id="web"'));
-  process.env.GATEWAY = '1';
+  const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('/api/link/hint'));
+  assert.ok(js.includes('"and":false') && js.includes('"ios":false'));
+  delete process.env.GATEWAY;
+});
+
+test('إحصاء المسارات: تتوقف البوابة تلقائياً إن ربط الويب أكثر منها بوضوح', () => {
+  const store = require('../lib/store'); const net = require('../lib/network');
+  const inv = net.invites(); Object.keys(inv).forEach((k) => delete inv[k]);
+  const mk = (route, bound, i) => { inv['r' + route + i] = { id: 'r' + route + i, token: 't' + route + i, type: 'worker', route, routeSys: 'android', routeAt: Date.now(), ...(bound ? { boundAt: Date.now() } : {}) }; };
+  assert.strictEqual(net.gatewayOk('android'), true, 'لا بيانات: تعمل');
+  for (let i = 0; i < 10; i++) { mk('gateway', i < 2, i); mk('web', i < 8, i); }
+  assert.strictEqual(net.gatewayOk('android'), false, 'البوابة 20% والويب 80%: تتوقف');
+  for (let i = 0; i < 10; i++) inv['rgateway' + i].boundAt = Date.now();
+  assert.strictEqual(net.gatewayOk('android'), true, 'تعافت: تعود');
 });

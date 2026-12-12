@@ -54,7 +54,8 @@ $('avcf').onchange=function(){var f=this.files[0];if(!f)return;f.text().then(fun
 const plain = (title, body) => pages.shell(title, CSS + body);
 
 // بوابة الدعوة (لا دخول من الويب أولاً): تُفعَّل بـGATEWAY=1 بعد صدور نسخ التطبيقين التي تقرأ الهوية (مرجع التثبيت/الحافظة). قبلها يبقى الدخول من الصفحة
-const GATEWAY = () => process.env.GATEWAY === '1';
+// تلقائي (الافتراضي): أندرويد دائماً بوابة (مرجع التثبيت مضمّن بالغلاف)، آيفون بوابة إن فُعّل GATEWAY_IOS=1 بعد تجربة جهاز؛ وتتوقف تلقائياً إن ربط الويب أكثر. GATEWAY=0 يُغلقها كلها، GATEWAY=1 يفرضها
+const policy = () => { const g = process.env.GATEWAY; const sys = (x) => g === '1' || (g !== '0' && (x === 'android' || process.env.GATEWAY_IOS === '1') && network.gatewayOk(x)); return { and: sys('android'), ios: sys('ios') }; };
 function linkPage(r, token) {
   if (r.error) return plain('رابط معلم', `<h1>تعذّر فتح الرابط</h1><p>${esc(r.error)}</p>`);
   const { inv } = r;
@@ -63,8 +64,7 @@ function linkPage(r, token) {
   const apple = 'https://apps.apple.com/sa/app/id6822828381';
   return plain('رابط معلم', `<style>@keyframes sp{to{transform:rotate(360deg)}}#w{width:36px;height:36px;margin:40vh auto;border:4px solid #dde3f0;border-top-color:#233d7b;border-radius:50%;animation:sp .8s linear infinite}#c{display:none}</style><div id="w"></div><div id="c"><h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
 ${inv.boundAt ? `<p class="ok"><b>حسابك مربوط ✓</b> حمّل التطبيق وادخل بالحساب نفسه.</p><a class="btn" id="open" href="${apple}">تحميل معلم</a>`
-    : GATEWAY() ? `<a class="btn" id="open" href="${apple}">فتح معلم</a><p style="margin-top:14px"><a id="web" class="muted" style="font-size:.85rem" href="/l/${token}/go/apple">جوالي لا يفتح التطبيق؟ أكمل من المتصفح</a></p>`
-    : `<a class="btn" id="open" href="/l/${token}/go/apple">متابعة</a>`}
+    : `<a class="btn" id="open" href="/l/${token}/go/apple">متابعة</a><p id="webp" style="margin-top:14px;display:none"><a id="web" class="muted" style="font-size:.85rem" href="/l/${token}/go/apple">جوالي لا يفتح التطبيق؟ أكمل من المتصفح</a></p>`}
 <p class="muted" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) وأثراً مُجزّأً لعنوان شبكتك 30 دقيقة فقط، ثم تُمحى.</p>
 </div><script>(function(){function show(){var w=document.getElementById('w'),c=document.getElementById('c');if(w&&w.style)w.style.display='none';if(c&&c.style)c.style.display='block'}
 var again=false;try{again=!!sessionStorage.getItem('went')}catch(e){}
@@ -72,14 +72,15 @@ if(again||!/iPhone|iPad|iPod|Android/.test(navigator.userAgent)){show()}else{set
 if(typeof addEventListener==='function')addEventListener('pageshow',function(e){if(e.persisted)show()})})();</script>
 <script>(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);if(!ios&&!and)return;
 function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
-fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',fp:fp})}).then(store,store);}
+fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',fp:fp,route:gw?'gateway':'web'})}).then(store,store);}
 // قرار المالك: الربط من الصفحة. يُنقل مباشرة لدخول Apple (آيفون) أو Google (أندرويد)، وبزر واحد إن رجع
 // قرار المالك 2026-12-12: لا دخول من الويب أولاً (يتعثر في المتصفحات الداخلية والأجهزة القديمة): بوابة تفتح التطبيق أو المتجر، والدخول والربط داخل التطبيق.
 // الهوية تسافر: أندرويد مع رابط المتجر (Install Referrer)، وآيفون في الحافظة (زر اللصق الرسمي داخل التطبيق). الدخول من المتصفح خيار ثانوي
-var gw=${GATEWAY()},bound=${!!inv.boundAt},to=gw?(ios?'${apple}':'${play}'):(ios?'/l/${token}/go/apple':'/l/${token}/go/google');
+var pol=${JSON.stringify(policy())},gw=!!(ios?pol.ios:pol.and),bound=${!!inv.boundAt},to=gw?(ios?'${apple}':'${play}'):(ios?'/l/${token}/go/apple':'/l/${token}/go/google');
 if(!gw&&and&&${!!r.inapp})to='${play}';
 if(bound)to=ios?'${apple}':'${play}';
 var web=document.getElementById('web');if(web)web.href=ios?'/l/${token}/go/apple':'/l/${token}/go/google';
+if(gw&&!bound){var wp=document.getElementById('webp');if(wp&&wp.style)wp.style.display='';var op0=document.getElementById('open');if(op0)op0.textContent='فتح معلم'}
 var op=document.getElementById('open');op.href=to;
 if(gw&&ios&&!bound)op.onclick=function(){try{navigator.clipboard.writeText('moallem_l_${token}')}catch(e){}};
 // التطبيق عنده؟ أندرويد يقرر بنفسه (intent)، وآيفون نعرفه إن رأينا التطبيق من شبكته قبل قليل. وإلا فالدخول ثم المتجر
@@ -211,7 +212,7 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
   if ((x = p.match(/^\/api\/link\/setup\/([a-f0-9]{32})$/)) && m === 'POST') { const r = network.setup(x[1], body, normPhone); if (r.error) fail(res, 400, r.error); else send(res, 200, r); return true; }
   if (p === '/api/link/hint' && m === 'POST') {   // من صفحة الدعوة: مواصفات الجهاز العامة 30 دقيقة في الذاكرة
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-    const r = network.hint(body.token, body.fp, ip); if (r.error) fail(res, r.error === 'محاولات كثيرة' ? 429 : 404, r.error); else send(res, 200, r); return true;
+    const r = network.hint(body.token, body.fp, ip, body.route); if (r.error) fail(res, r.error === 'محاولات كثيرة' ? 429 : 404, r.error); else send(res, 200, r); return true;
   }
   if (p === '/api/link/auto' && m === 'POST') {   // أندرويد بعد التثبيت من رابط الدعوة: دخل بحسابه في صفحة الدعوة قبل قليل، فيدخل التطبيق بلا دخول ثانٍ (مرة واحدة، خلال 30 دقيقة) — قرار المالك 2026-12-11
     const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -310,6 +311,9 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
   const staffId = () => { const h = Object.entries(d().staff || {}).find(([, s]) => s.email && s.email === me.email) || Object.entries(d().staff || {}).find(([, s]) => s.name === me.name && s.role === me.role); return h ? h[0].slice(0, 10) : null; };
   const by = () => (owner ? { type: 'owner', id: 'owner', name: 'إدارة معلم' } : { type: 'supervisor', id: staffId(), name: me.name });
   const allowed = owner ? ['supervisor', 'shop', 'worker', 'est'] : ['shop'];
+  if (p === '/link/stats' && m === 'GET') {   // أي مسار ربط يعمل أفضل: بوابة أم دخول من الويب، لكل نظام
+    return send(res, 200, { android: { ...network.routeStats('android'), gateway_on: network.gatewayOk('android') }, ios: { ...network.routeStats('ios'), gateway_on: network.gatewayOk('ios') }, policy: { GATEWAY: process.env.GATEWAY || 'auto', GATEWAY_IOS: process.env.GATEWAY_IOS || '0' } });
+  }
   if ((x = p.match(/^\/team\/person\/(supervisor|shop|worker|est)\/([^/]+)$/)) && m === 'GET') {   // تفاصيل شخص من الشجرة وإثباتات تسجيله
     return send(res, 200, require('./army').detail(x[1], decodeURIComponent(x[2])));
   }
