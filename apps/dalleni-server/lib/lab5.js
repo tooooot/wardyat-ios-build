@@ -212,9 +212,6 @@ async function star(r,anchor,c,which){N++;KIND='tap';cap(r,c);const f=await call
 
 async function sendReq(){
  await tap('customer',['سباكة'],'العميل يختار المهنة: سباكة');
- await tap('customer',['اكتب المشكلة'],'يضغط خانة المشكلة ليكتب',{after:900});
- await type('customer','تسريب ماء تحت المغسلة','يكتب المشكلة بلوحة المفاتيح');
- await enter('customer','يضغط «إرسال» في لوحة المفاتيح');
  await tap('customer',['إرسال','أرسل لفنيي'],'يؤكد إرسال الطلب لفنيي السباكة القريبين');
 }
 async function common(){
@@ -244,17 +241,12 @@ async function FULL(which){await common();
   await tap('customer',['أوافق على الفاتورة'],'العميل: «أوافق على الفاتورة»');
   await tap('customer',['نعم'],'يؤكد موافقته',{opt:1,timeout:4});
   await W(['أنجزت العمل'],'بعد الإصلاح يضغط «أنجزت العمل»',{timeout:40});
-  await tap('worker',['تسريب'],'تقرير قبل الإنهاء: العطل «تسريب»');
-  await tap('worker',['أو اكتب'],'يضغط خانة «ماذا فعلت؟»',{after:900});
-  await type('worker','غيّرت الوصلة وأحكمت الربط','يكتب ما فعله');
-  document.getElementById('kb-worker').style.display='none';
-  await tap('worker',['صوّر'],'يصوّر بعد العمل (الصورة مطلوبة)',{file:1,after:2500});
-  await tap('worker',['تم الإصلاح'],'النتيجة: «تم الإصلاح»');
+   await tap('worker',['صوّر'],'يصوّر بعد العمل (الصورة مطلوبة)',{file:1,after:2500});
   await tap('worker',['أرسل التقرير وأنجزت'],'يرسل التقرير ويُنهي العمل');
   await see('customer',['ادفع'],'العميل يرى: ادفع المبلغ كاشاً للفني',40,{opt:1});
   await W(['استلمت المبلغ كاشاً'],'الفني يضغط «استلمت المبلغ كاشاً»');
   await tap('worker',['استلمت'],'يؤكد: استلمت المبلغ كاملاً');
-  await tap('customer',['انحلت'],'العميل يؤكد: «انحلت المشكلة»',{opt:1,timeout:25});
+  if(which) await tap('customer',['انحلت'],'العميل يؤكد: «انحلت المشكلة»',{opt:1,timeout:25});   // 4 أو 5 نجوم تعني «انحلت» بلا ضغطة
   await see('customer',['قيّم الفني','كيف كانت'],'انتهت الخدمة: العميل يُسأل عن التقييم',40);
   await star('customer','قيّم الفني',which?'العميل يعطي نجمة واحدة ★':'العميل يضغط النجمة الخامسة ★★★★★',which);
   await see('customer',['شكراً لتقييمك','التقييم'],'وصل التقييم',20,{opt:1})}
