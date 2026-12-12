@@ -28,6 +28,7 @@ def sh(*a, check=False, t=60):
 
 def http(path, method='POST'):
     req = urllib.request.Request(f'{BASE}/lab5/{SECRET}/e2e/{path}', method=method, data=b'' if method == 'POST' else None)
+    req.add_header('User-Agent', 'curl/8')   # Cloudflare يرفض UA بايثون الافتراضي (403)
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
 
