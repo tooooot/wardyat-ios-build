@@ -632,7 +632,11 @@ void main() {
     server.json('GET', '/api/admin/areas/d1', {'district': {'id': 'd1', 'name': 'المنتزهات'}, 'type': 'supervisor', 'supervisor': null, 'items': []});
     await t.pumpWidget(const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: AreasBanner()))));
     await t.pumpAndSettle();
-    expect(find.textContaining('10 محلات'), findsOneWidget);
+    expect(find.byKey(const Key('areas_all')), findsOneWidget);          // «لوحة الإدارة» سطر واحد
+    expect(find.textContaining('أحياء مقفلة 0 من 22'), findsOneWidget);
+    expect(find.byKey(const Key('areas_add_self')), findsNothing);
+    await t.tap(find.byKey(const Key('areas_all')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('areas_add_self')));
     await t.pumpAndSettle();
     expect(find.byType(AddSupervisorScreen), findsOneWidget);

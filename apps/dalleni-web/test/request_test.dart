@@ -74,7 +74,9 @@ void main() {
 
   testWidgets('الإلغاء: الزر يسمّى «إلغاء الطلب» لا «تراجع»', (t) async {
     await openWith(t, request());
-    expect(find.widgetWithText(TextButton, 'إلغاء الطلب'), findsOneWidget);
+    await t.tap(find.byKey(const Key('req_menu')));
+    await settle(t);
+    expect(find.widgetWithText(PopupMenuItem<String>, 'إلغاء الطلب'), findsOneWidget);   // في قائمة ⋯ لا بجانب الزر الرئيسي
     expect(find.text('تراجع'), findsNothing);
     await closeApp(t);
   });

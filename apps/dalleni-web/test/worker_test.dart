@@ -98,8 +98,8 @@ void main() {
 
   testWidgets('اللوحة: أجر اليوم، تبويبات الرموز بعدّاديها، وبطاقة الطلب بمسافتها وأيقونات خدماتها وسعر قائمتي', (t) async {
     await workerApp(t, w: worker(), open: [{...openReq(), 'services': svc, 'quote': 190}], assigned: [job()], today: {'jobs': 3, 'earned': 340});
-    expect(text('340 ريال'), findsOneWidget);
-    expect(text('3 أعمال'), findsOneWidget);
+    expect(text('340 ريال'), findsNothing, reason: 'أثناء وجود طلب: الشاشة للمهمة وحدها، والإحصاء ينتظر');
+    expect(text('3 أعمال'), findsNothing);
     expect(find.text('الجديد'), findsOneWidget);
     expect(find.text('مهامي'), findsOneWidget);
     expect(find.byKey(const Key('nav_menu')), findsOneWidget);
@@ -109,6 +109,13 @@ void main() {
     expect(find.byIcon(Icons.shower_outlined), findsOneWidget);
     expect(text('190 ريال'), findsOneWidget);
     expect(find.text('الأقرب'), findsOneWidget);
+    await closeApp(t);
+  });
+
+  testWidgets('اللوحة: بلا طلب جارٍ ولا جديد يظهر أجر اليوم', (t) async {
+    await workerApp(t, w: worker(), open: [], assigned: [], today: {'jobs': 3, 'earned': 340});
+    expect(text('340 ريال'), findsOneWidget);
+    expect(text('3 أعمال'), findsOneWidget);
     await closeApp(t);
   });
 
