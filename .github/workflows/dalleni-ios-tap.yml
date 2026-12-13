@@ -15,14 +15,12 @@ jobs:
           open -a Simulator --args -CurrentDeviceUDID $U; sleep 8
           xcrun simctl openurl $U "https://apps.apple.com/sa/app/id6822828381"; sleep 3
           mkdir -p shots; xcrun simctl io $U screenshot shots/0.png
-      - name: idb
+      - name: axe
         continue-on-error: true
         run: |
-          brew tap facebook/fb 2>&1 | tail -2; brew trust facebook/fb 2>&1 | tail -2; brew install facebook/fb/idb-companion 2>&1 | tail -5; which idb_companion
-          pip3 install --break-system-packages fb-idb 2>&1 | tail -2
-          U=$(cat udid); idb_companion --udid $U > comp.log 2>&1 &
-          sleep 8; idb connect $U 2>&1 | tail -2; idb list-targets | head -5
-          idb ui tap --udid $U 200 800; echo tap_exit=$?; tail -5 comp.log
+          brew tap cameroncooke/axe 2>&1 | tail -1; brew trust cameroncooke/axe 2>&1 | tail -1; brew install cameroncooke/axe/axe 2>&1 | tail -3
+          U=$(cat udid); axe --version; axe list-simulators | head -3
+          axe describe-ui --udid $U | head -c 1500; echo; axe tap -x 200 -y 800 --udid $U; echo tap_exit=$?
       - name: osascript
         continue-on-error: true
         run: |
