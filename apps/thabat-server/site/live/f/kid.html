@@ -277,8 +277,11 @@ function chainOf(list) {
   const a = list[0], z = list[list.length - 1];
   return { key: a.key, keys: list.map(x => x.key), subs, name: a.name, i: list.length > 1 ? `${a.i}–${z.i}` : `${a.i}`, t: list.map(x => x.t).join(' '), c: list.map(x => x.c).join(' ') };
 }
+// وضع التجربة (?test=1): مسار الآية الجديدة كاملاً ولا يُسجَّل شيء، فيُعاد بلا حدود
+const TEST = new URLSearchParams(location.search).get('test') === '1';
 function startV2() {
   const q = new URLSearchParams(location.search), kind0 = q.get('kind') || 'new', key = q.get('key');
+  if (TEST && q.get('quick') === '1') S.quick = true;
   if (kind0 === 'tilawa') return tilawa();
   // ربط المقطع: يسمّع آيات مقطع اليوم بالترتيب متتالية (تدريب بلا تسجيل نتيجة)
   if (kind0 === 'link') {
@@ -336,7 +339,7 @@ function lesson(u, kind, extra, after) {
   const head = prev && (u.subs ? (S.passage || []).find(x => x.key === u.key) : u);
   function afterSave(method) {
     if (!head) return doneScreen(method);
-    try { const ca = window.Capacitor && window.Capacitor.Plugins.CoachAlarm; if (ca && S.self && method !== 'pending' && S.newToday) ca.done({ task: 'ayah' }).catch(() => {}); } catch (_) {}
+    if (!TEST) try { const ca = window.Capacitor && window.Capacitor.Plugins.CoachAlarm; if (ca && S.self && method !== 'pending' && S.newToday) ca.done({ task: 'ayah' }).catch(() => {}); } catch (_) {}
     lesson(chainOf([prev, head]), 'link', false, () => doneScreen(method));
   }
   const full = kind !== 'review';   // new وpractice: استماع وترديد ثم تسميع؛ review: تسميع فقط
@@ -368,6 +371,7 @@ function lesson(u, kind, extra, after) {
     const pend = parts.some(p => p.method === 'pending'), selfd = parts.some(p => p.method === 'self');
     const method = pend ? 'pending' : selfd ? 'self' : 'voice', score = parts.length ? Math.min(...parts.map(p => p.score)) : 0;
     if (kind === 'practice') return doneScreen('practice');
+    if (TEST) return afterSave('self');
     const sess = (() => { try { return localStorage.getItem('ayah_session') || ''; } catch (_) { return ''; } })(), recs = [];
     for (const p of parts) {
       if (!p.blob) continue;
@@ -383,6 +387,8 @@ function lesson(u, kind, extra, after) {
   }
 
   function doneScreen(method) {
+      if (TEST) return show(el('div', { class: 'hero' }, el('div', { class: 'big-num' }, '🧪'), el('h1', {}, 'انتهت التجربة'), el('div', { class: 'mute' }, 'لم يُسجَّل شيء')),
+        el('button', { class: 'btn gold', onclick: () => location.reload() }, 'أعد التجربة'), el('button', { class: 'btn ghost', onclick: home }, 'رجوع'));
       if (kind === 'review' && (S.reviews || []).length) {   // المراجعات سلسلة متتابعة بلا رجوع بينها
         const nx = [...S.reviews].sort((a, b) => a.key < b.key ? -1 : 1), n = nx.find(x => x.key > u.key) || nx[0];
         return void setTimeout(() => lesson(n, 'review', false), window.__fast ? 20 : 1500);
@@ -540,8 +546,8 @@ function lesson(u, kind, extra, after) {
     const pause = el('button', { class: 'ibtn', 'aria-label': 'إيقاف مؤقت', onclick: toggle }, '⏸');
     // استئناف الدرس: إن خرج الولد في منتصف الحلقة يعود من حيث وقف (لليوم نفسه وللآية نفسها فقط)
     const PK = `ayah_prog:${TOKEN}:${u.key}:${kind}:${opt.chunkIdx === undefined ? 'x' : opt.chunkIdx}`, TODAY = new Date().toISOString().slice(0, 10);
-    const savedR = (() => { try { const v = JSON.parse(localStorage.getItem(PK) || 'null'); return v && v.d === TODAY && v.n === plan.length && v.r > 0 && v.r <= plan.length ? v.r : 0; } catch (_) { return 0; } })();
-    const saveR = n => { try { localStorage.setItem(PK, JSON.stringify({ d: TODAY, n: plan.length, r: n })); } catch (_) {} };
+    const savedR = TEST ? 0 : (() => { try { const v = JSON.parse(localStorage.getItem(PK) || 'null'); return v && v.d === TODAY && v.n === plan.length && v.r > 0 && v.r <= plan.length ? v.r : 0; } catch (_) { return 0; } })();
+    const saveR = n => { if (!TEST) try { localStorage.setItem(PK, JSON.stringify({ d: TODAY, n: plan.length, r: n })); } catch (_) {} };
     let r = savedR, playing = false, skip = null, live = null;
     const sleep = ms => new Promise(res => setTimeout(res, ms));
     const subInfo = i => PLAN[u.subs[i].key] || {};
@@ -770,6 +776,7 @@ function lesson(u, kind, extra, after) {
       mic.disabled = true;
       if (sc) { sc.onPart({ i: sc.i, method, score, blob: lastBlob, fails: L.fails }); return; }   // مقطع من آية طويلة: تُجمع النتائج ثم تُرسل مرة واحدة
       if (kind === 'practice') { done('practice'); return; }   // تدريب: لا يُسجَّل شيء
+      if (TEST) return afterSave('self');
       let recId = null;
       if (lastBlob) {   // نسخة محلية 14 يوماً، ونسخة للأب على الخادم 14 يوماً
         try { await Rec.save({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kidId: TOKEN, label: `${u.name} ${u.i}`, date: new Date().toISOString().slice(0, 10), kind, t: Date.now(), mime: lastBlob.type }, lastBlob); } catch (_) {}
