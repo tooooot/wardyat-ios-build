@@ -3,9 +3,9 @@ const os = require('os'); const path = require('path'); const fs = require('fs')
 Object.assign(process.env, { DB_FILE: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dl-link-')), 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t' });   // لا يلمس بيانات الإنتاج
 const pages = require('../lib/netpages');
 
-test('التطبيق مثبّت: يُفتح هو أولاً، وإن بقيت الصفحة يكمل الدخول', () => {
+test('صفحة الفتح: مخطط التطبيق لمتصفح Samsung، وintent لغيره', () => {
   const html = pages.linkPage({ installed: true, inv: { type: 'supervisor', name: 'منى', by: { name: 'الإدارة' } } }, 'a'.repeat(32));
-  assert.match(html, /fr\.src='dalleni:\/\/'\+K\+'\/'\+T/);
+  assert.match(html, /sf\.src='dalleni:\/\/'\+K\+'\/'\+T/);
   for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
 });
 
