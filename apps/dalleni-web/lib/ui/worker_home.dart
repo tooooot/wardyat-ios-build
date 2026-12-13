@@ -895,8 +895,8 @@ class _DashboardState extends State<_Dashboard> {
 
   /// الاتصال متوقف على توثيق الإدارة: نقولها بنافذة صريحة بدل زر لا يستجيب
   void _needApproval() => showGuideDialog(Navigator.of(context, rootNavigator: true).context,
-      title: 'حسابك بانتظار موافقة الإدارة', icon: Icons.hourglass_top_outlined,
-      message: 'لا تظهر للعملاء ولا يصلك طلب قبل أن تعتمد الإدارة بياناتك. نراجعها عادةً خلال يوم. وإن رشّحك محل فسيصلك الطلب عبره مباشرة.');
+      title: w['suspended'] == true ? 'حسابك موقوف مؤقتاً' : 'حسابك بانتظار موافقة الإدارة', icon: w['suspended'] == true ? Icons.pause_circle_outline : Icons.hourglass_top_outlined,
+      message: w['suspended'] == true ? 'أوقفت الإدارة حسابك مؤقتاً فلا يصلك طلب. للمراجعة تواصل مع مشرفك أو مع الدعم، وسيعود حسابك بمجرد رفع الإيقاف.' : 'لا تظهر للعملاء ولا يصلك طلب قبل أن تعتمد الإدارة بياناتك. نراجعها عادةً خلال يوم. وإن رشّحك محل فسيصلك الطلب عبره مباشرة.');
 
   Future<void> _toggle(bool v) async {
     // سياق الملاح الجذري صالح حتى لو أُعيد بناء الشاشة أثناء الانتظار، فلا تضيع رسالة الخطأ
@@ -1130,7 +1130,7 @@ class _DashboardState extends State<_Dashboard> {
                     child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(w['verified'] == true ? (online ? 'أنت متصل: تصلك الطلبات القريبة' : '') : 'قيد التوثيق', style: TextStyle(fontSize: 13, color: w['verified'] == true && online ? cs.primary : Color(0xFF454E66))),
+                    Text(w['suspended'] == true ? 'حسابك موقوف مؤقتاً من الإدارة' : w['verified'] == true ? (online ? 'أنت متصل: تصلك الطلبات القريبة' : '') : 'قيد التوثيق', key: const Key('worker_status_line'), style: TextStyle(fontSize: 13, fontWeight: w['suspended'] == true ? FontWeight.w800 : null, color: w['suspended'] == true ? const Color(0xFFD64545) : w['verified'] == true && online ? cs.primary : Color(0xFF454E66))),
                   ]),
                 ),
                     ]),
@@ -1273,11 +1273,12 @@ class _DashboardState extends State<_Dashboard> {
                   child: Column(children: [
                     Icon(online ? Icons.notifications_active_outlined : Icons.power_settings_new, size: 40, color: Colors.black38),
                     const SizedBox(height: 8),
-                    Text(online ? 'لا طلبات قريبة الآن' : 'أنت غير متصل', key: const Key('worker_empty'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    Text(w['suspended'] == true ? 'حسابك موقوف مؤقتاً' : online ? 'لا طلبات قريبة الآن' : 'أنت غير متصل', key: const Key('worker_empty'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text(online ? 'سنُنبّهك بصوت فور وصول طلب.' : 'فعّل الاتصال لترى الطلبات القريبة وتصلك التنبيهات.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF454E66))),
+                    Text(w['suspended'] == true ? 'أوقفت الإدارة حسابك مؤقتاً فلا يصلك طلب. تواصل مع مشرفك أو الدعم لإعادته.' : online ? 'سنُنبّهك بصوت فور وصول طلب.' : 'فعّل الاتصال لترى الطلبات القريبة وتصلك التنبيهات.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF454E66))),
                     const SizedBox(height: 12),
-                    if (!online && w['verified'] == true) FilledButton(key: const Key('empty_go_online'), onPressed: () => _toggle(true), child: const Text('اتصل الآن'))
+                    if (w['suspended'] == true) const SizedBox.shrink()
+                    else if (!online && w['verified'] == true) FilledButton(key: const Key('empty_go_online'), onPressed: () => _toggle(true), child: const Text('اتصل الآن'))
                     else OutlinedButton(key: const Key('empty_profile'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _Profile(edit: true))), child: const Text('وسّع نطاق عملك')),
                   ]),
                 ),
