@@ -15,6 +15,7 @@ const SCHEME = LOCAL ? 'http' : 'https';
 const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
 const SCENARIOS = [
+  ['team','▶ التحكم بالفريق: حذف دعوة، إيقاف مستخدم وإعادته'],
   ['autoack','▶ المال ٣: المحل لا يرد، وبعد ٣ أيام تُعتبر الحصة واصلة تلقائياً'], ['settle','▶ المال ٢: تسوية حصتي المحل والمشرف حتى «وصلتني»'], ['money','▶ المال: من طلب العميل حتى التسوية (إيصاله، أرباح الفني، دخل المحل والمشرف، سداد العمولة وتأكيد المالك)'], ['rteam', '▶ توظيف: المالك يرى جيشه ويتحوّل لون المدعو'], ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
   ['full', '▶ العمل كاملاً حتى الدفع والتقييم'], ['chase', '▶ فني لا يتحرك: ملاحقة حتى المالك'], ['cancel', '▶ العميل يلغي طلبه'], ['nofind', '▶ طلب بلا فني: المحل ثم المشرف ثم المالك'], ['low', '▶ تقييم منخفض']];
 
@@ -54,7 +55,7 @@ body{display:flex;flex-direction:column}
 #m{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}#m img{max-width:100%;max-height:100%;object-fit:contain}
 </style></head><body><div id="bar"><h1>بث الاختبار المباشر</h1></div><div id="cap">لا اختبار يعمل الآن. تظهر الشاشة هنا فور بدئه.</div><div id="m"><img id="im" style="display:none"></div>
 <script>
-const V=${JSON.stringify(view)};const ORDER=[['full','العمل كاملاً'],['low','تقييم منخفض'],['chase','فني لا يتحرك'],['cancel','العميل يلغي'],['nofind','طلب بلا فني']];
+const V=${JSON.stringify(view)};const ORDER=[['team','التحكم بالفريق'],['full','العمل كاملاً'],['low','تقييم منخفض'],['chase','فني لا يتحرك'],['cancel','العميل يلغي'],['nofind','طلب بلا فني']];
 async function tick(){try{const s=await (await fetch('/lab5live/'+V+'/state',{cache:'no-store'})).json();
  const by=Object.fromEntries(s.map(x=>[x.k,x]));
  const cur=s.slice().sort((a,b)=>b.at-a.at)[0];
@@ -327,6 +328,23 @@ async function newcomer(){
  N++;KIND='see';cap('customer','المدعو يرى صفحة دعوته: اسمه وزرّا الدخول بجوجل وآبل');await sleep(9000);
 }
 const SC={
+ team:async()=>{
+  await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
+  await tap('owner',['لا، لم أرسل'],'يترك الرسالة: يرسلها بيده لاحقاً',{opt:1,timeout:5,after:900});
+  await tap('owner',['فلان فني (تجربة)'],'يضغط اسم المدعو: تُفتح بطاقته',{after:1500});
+  await tap('owner',['حذف الدعوة'],'«حذف الدعوة»: يتوقف رابطها عن العمل',{after:1200});
+  await tap('owner',['احذف'],'يؤكد الحذف',{after:1800});
+  await newcomer();
+  await see('customer',['تعذّر فتح الرابط','غير صالح'],'المدعو يفتح الرابط المحذوف: لا دعوة ولا دخول',30);await sleep(4000);
+  await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{after:1800});
+  await tap('owner',['فني تجربة'],'يضغط اسم فني مسجَّل: تُفتح صفحته وتحكّمه فيه',{after:2200});
+  await tap('owner',['أوقفه مؤقتاً'],'«أوقفه مؤقتاً»',{after:1200});
+  await tap('owner',['شكاوى العملاء'],'يختار السبب: يُسجَّل في سجله',{after:1800});
+  await see('owner',['موقوف مؤقتاً'],'حالته صارت «موقوف مؤقتاً»',30);
+  await see('worker',['موقوف'],'جوال الفني: «حسابك موقوف من الإدارة»',40);
+  await tap('owner',['أعده للعمل'],'المالك يعيده للعمل',{after:1200});
+  await tap('owner',['شكاوى العملاء','أعده'],'يؤكد',{opt:1,timeout:4,after:1800});
+  await see('owner',['يعمل'],'حالته عادت «يعمل»',30);await sleep(5000)},
  rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
  rteam:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
   await tap('owner',['لا، لم أرسل'],'يترك الرسالة: يرسلها بيده لاحقاً (لا إرسال آلي)',{opt:1,timeout:5,after:900});await tap('owner',['Back','رجوع'],'يعود إلى «الأشخاص»',{after:1200});

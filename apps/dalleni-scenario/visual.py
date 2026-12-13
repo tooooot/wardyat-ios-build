@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3]
 PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = 'lab.test'
-MAXS = {'autoack': 1100, 'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
+MAXS = {'team': 600, 'autoack': 1100, 'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
 os.makedirs(OUT, exist_ok=True)
 DB = os.path.join(OUT, '..', 'vis-db'); os.makedirs(DB, exist_ok=True)
 json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': {}, 'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0,
