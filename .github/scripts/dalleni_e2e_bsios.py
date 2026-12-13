@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""معلم: رحلة الدعوة على آيفون حقيقي في BrowserStack. الرابط يُفتح في Safari كما يفعل المستخدم، ثم يُشغَّل التطبيق ويُقرأ الدليل من الخادم."""
+import json, os, subprocess, time, urllib.request, base64
+from appium import webdriver
+from appium.options.common import AppiumOptions
+BASE = 'https://moallem.wardyat.net'; S = os.environ['LAB_SECRET']; U = os.environ['BS_USER']; K = os.environ['BS_KEY']
+IPA = os.environ['IPA']; BID = 'net.wardyat.dalleni'
+DEVICES = json.loads(os.environ.get('DEVICES', '[{"device":"iPhone 15","os":"17"}]'))
+KINDS = [k for k in os.environ.get('KINDS', 'owner-sup').split(',') if k]
+OUT = 'out'; os.makedirs(OUT, exist_ok=True)
+AUTH = base64.b64encode(f'{U}:{K}'.encode()).decode()
+def http(p, m='POST'):
+    q = urllib.request.Request(f'{BASE}/lab5/{S}/e2e/{p}', method=m, data=b'' if m == 'POST' else None); q.add_header('User-Agent', 'curl/8')
+    return json.load(urllib.request.urlopen(q, timeout=30))
+def bs(path):
+    q = urllib.request.Request('https://api-cloud.browserstack.com/app-automate/' + path); q.add_header('Authorization', 'Basic ' + AUTH); q.add_header('User-Agent', 'curl/8')
+    return json.load(urllib.request.urlopen(q, timeout=30))
+up = subprocess.run(['curl', '-s', '-u', f'{U}:{K}', '-X', 'POST', 'https://api-cloud.browserstack.com/app-automate/upload', '-F', f'file=@{IPA}'], capture_output=True, text=True).stdout
+print('upload:', up[:300]); app_url = json.loads(up)['app_url']
+res = []
+for dev in DEVICES:
+    for kind in KINDS:
+        r = {'device': dev['device'], 'os': dev['os'], 'kind': kind}; d = None; iid = None; t0 = time.time(); tag = f"{dev['device'].replace(' ', '_')}_{kind}"
+        try:
+            new = http(f'new?kind={kind}'); iid = new['inviteId']
+            caps = {'platformName': 'ios', 'appium:deviceName': dev['device'], 'appium:platformVersion': dev['os'], 'appium:app': app_url,
+                    'appium:automationName': 'XCUITest', 'appium:autoAcceptAlerts': False, 'appium:newCommandTimeout': 300,
+                    'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'invite-e2e-ios', 'sessionName': tag, 'video': True, 'debug': True, 'resignApp': dev.get('resign', True)}}
+            o = AppiumOptions(); o.load_capabilities(caps)
+            d = webdriver.Remote('https://hub-cloud.browserstack.com/wd/hub', options=o); r['session'] = d.session_id
+            time.sleep(5)
+            try: d.terminate_app(BID)
+            except Exception: pass
+            d.execute_script('mobile: deepLink', {'url': BASE + new['link'], 'bundleId': 'com.apple.mobilesafari'})
+            for i in range(6):
+                time.sleep(3); d.get_screenshot_as_file(f'{OUT}/{tag}_0_safari_{i}.png')
+            try: d.activate_app(BID)
+            except Exception as e: r['activate_err'] = repr(e)[:200]
+            time.sleep(12); d.get_screenshot_as_file(f'{OUT}/{tag}_1_app.png')
+            try: r['contexts'] = [str(c) for c in d.contexts]
+            except Exception as e: r['ctx_err'] = repr(e)[:120]
+            for _ in range(15):
+                time.sleep(4); st = http(f'state?id={iid}', 'GET')
+                if st.get('bound'): break
+            d.get_screenshot_as_file(f'{OUT}/{tag}_2_final.png')
+            r['bound'] = bool(st.get('bound')); r['evidence'] = [e.get('k') for e in (st.get('evidence') or []) if isinstance(e, dict)]; r['t'] = round(time.time() - t0)
+        except Exception as e:
+            r['error'] = repr(e)[:500]
+        try:
+            if d:
+                sid = d.session_id; d.quit(); time.sleep(4)
+                v = bs(f'sessions/{sid}.json')['automation_session']; r['video'] = v.get('video_url')
+                if r['video']: subprocess.run(['curl', '-sL', '-o', f'{OUT}/{tag}.mp4', r['video']])
+        except Exception as e: r['video_err'] = repr(e)[:120]
+        try:
+            if iid: http(f'clean?id={iid}')
+        except Exception: pass
+        res.append(r); print(json.dumps(r, ensure_ascii=False)[:900])
+json.dump(res, open(f'{OUT}/result.json', 'w'), ensure_ascii=False, indent=1)
