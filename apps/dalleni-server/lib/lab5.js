@@ -331,7 +331,7 @@ const SC={
  team:async()=>{
   await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
   await tap('owner',['لا، لم أرسل'],'يترك الرسالة: يرسلها بيده لاحقاً',{opt:1,timeout:5,after:900});
-  const DEAD=(await (await fetch(location.pathname.replace(/\\\/$/,'')+'/invite')).json()).link;
+  const DEAD=(await (await fetch(location.pathname.replace(/\\/$/,'')+'/invite')).json()).link;
   await tap('owner',['المزيد'],'يضغط «المزيد» في بطاقة المدعو',{after:1500});
   await tap('owner',['حذف الدعوة'],'«حذف الدعوة»: يتوقف رابطها عن العمل',{after:1200});
   await tap('owner',['احذف'],'يؤكد الحذف',{after:1800});
