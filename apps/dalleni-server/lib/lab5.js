@@ -402,7 +402,7 @@ const SC={
   cap('worker','الفني الآن في مهمة. ثلاثة عملاء آخرون يطلبون سباكة في نفس الدقيقة');
   const j=await (await fetch(location.pathname.replace(/\\/$/,'')+'/crowd',{method:'POST'})).json();
   if(!j.ok) fail('worker','تعذّر إنشاء العملاء الثلاثة',{error:JSON.stringify(j)});
-  await sleep(2500);await tap('worker',['الجديد'],'الفني يفتح تبويب «الجديد» ليرى الطلبات الثلاثة التي وصلت وهو مشغول',{opt:1,timeout:8,after:2500});await sleep(5000);
+  await sleep(2500);await tap('worker',['الجديد'],'الفني يفتح تبويب «الجديد»: لا تصله الطلبات الثلاثة وهو في مهمة، فهي تنتظر فنياً آخر',{opt:1,timeout:8,after:2500});await sleep(5000);await tap('worker',['مهامي'],'يعود إلى مهمته الحالية',{opt:1,timeout:8,after:1500});
   N++;KIND='see';cap('owner','ملاحظة: شاشة المالك الرئيسية لا تُظهر الزحام (لا عدّاد للطلبات المنتظرة)');await sleep(5000);
  }),
  low:()=>FULL('first'),
