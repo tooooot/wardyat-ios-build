@@ -64,6 +64,8 @@ for dev in DEVICES:
                 time.sleep(4); clear_alerts(d, 2); st = http(f'state?id={iid}', 'GET')
                 if st.get('bound'): break
             d.get_screenshot_as_file(f'{OUT}/{tag}_2_final.png')
+            try: r['fpdiag'] = http('fp', 'GET')
+            except Exception as e: r['fpdiag_err'] = repr(e)[:100]
             r['bound'] = bool(st.get('bound')); r['evidence'] = [e.get('k') for e in (st.get('evidence') or []) if isinstance(e, dict)]; r['t'] = round(time.time() - t0)
         except Exception as e:
             r['error'] = repr(e)[:500]
