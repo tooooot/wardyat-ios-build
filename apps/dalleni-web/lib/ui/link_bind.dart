@@ -39,14 +39,14 @@ class LinkBinder {
       try {
         final ref = await Native.installReferrerFn();
         await p.setString(_refDone, '1');
-        final m = RegExp(r'moallem_l_([a-f0-9]{32})').firstMatch(Uri.decodeComponent(ref));
+        final m = RegExp(r'moallem_([ijl])_([a-f0-9]{32})').firstMatch(Uri.decodeComponent(ref));
         if (m != null) {
-          _pending = '/l/${m.group(1)}';
+          _pending = '/${m.group(1)}/${m.group(2)}';
           try { await p.setString(_key, _pending!); } catch (_) {}
           // دخل بحسابه في صفحة الدعوة قبل التثبيت: يدخل التطبيق مباشرة بلا دخول ثانٍ (مرة واحدة خلال 30 دقيقة) — قرار المالك 2026-12-11
-          if (Api.token == null) {
+          if (Api.token == null && m.group(1) == 'l') {
             try {
-              final a = await Api.post('/api/link/auto', {'token': m.group(1)});
+              final a = await Api.post('/api/link/auto', {'token': m.group(2)});
               final t = a['token'] as String?;
               if (t != null) { ScreenLog.note('ربط: دخول تلقائي بعد التثبيت'); await session.loginWithToken(t, a['type'] == 'worker' ? 'worker' : 'customer'); }
             } catch (_) {}
@@ -75,9 +75,9 @@ class LinkBinder {
   static Future<bool> adoptClipboard() async {
     try {
       final c = await Clipboard.getData(Clipboard.kTextPlain);
-      final m = RegExp(r'moallem_l_([a-f0-9]{32})').firstMatch(c?.text ?? '');
+      final m = RegExp(r'moallem_([ijl])_([a-f0-9]{32})').firstMatch(c?.text ?? '');
       if (m == null) return false;
-      _pending = '/l/${m.group(1)}';
+      _pending = '/${m.group(1)}/${m.group(2)}';
       invited = true;
       try { await (await SharedPreferences.getInstance()).setString(_key, _pending!); } catch (_) {}
       try { await Clipboard.setData(const ClipboardData(text: '')); } catch (_) {}   // لا تبقى الهوية في الحافظة

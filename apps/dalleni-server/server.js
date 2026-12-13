@@ -3081,16 +3081,11 @@ async function webPages(req, res, url) {
   if (p === '/.well-known/apple-app-site-association' && m === 'GET') return send(res, 200, { appclips: { apps: ['823299AJGN.net.wardyat.dalleni.Clip'] }, applinks: { details: [{ appIDs: ['823299AJGN.net.wardyat.dalleni'], components: [{ '/': '/i/*' }, { '/': '/j/*' }, { '/': '/l/*' }, { '/': '/q/*.svg', exclude: true }, { '/': '/q/*/poster', exclude: true }, { '/': '/q/*' }] }] } });
   // الرابط الشخصي للمرشَّح: صفحة ترحيب بزرّي الدخول؛ الدخول يربط حسابه بسجله مباشرة (بلا رموز)
   mm0 = p.match(/^\/j\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
-  if (mm0 && m === 'GET') {
+  if (mm0 && m === 'GET') {   // 2026-12-13: لا دخول من الويب؛ الصفحة تفتح التطبيق أو المتجر تلقائياً
     const c = Object.values(journeys.contacts()).find((x) => x.token === mm0[1]);
     if (!c) return html(res, 404, pages.shell('معلم', '<h1>الرابط غير صالح</h1><p>اطلب رابطاً جديداً ممن أرسله لك.</p>'));
-    if (mm0[2]) {
-      if (!oauth.enabled().includes(mm0[2])) return html(res, 400, pages.shell('معلم', '<h1>الدخول غير متاح الآن</h1>'));
-      const h = store.token(); d.handoff = d.handoff || {}; d.handoff[h] = { at: now(), done: false, contact: mm0[1] }; store.save();
-      res.writeHead(302, { location: oauth.authUrl(mm0[2], h), 'cache-control': 'no-store' }); return res.end();
-    }
-    const ap = oauth.enabled().includes('apple'); const gg = oauth.enabled().includes('google');
-    return html(res, 200, pages.shell('معلم', `<h1>أهلاً ${pages.esc(c.name || '')} 👋</h1><p>سجّل الدخول بحسابك ونكمل معك بقية الخطوات، دون أي رمز.</p>${gg ? `<a class="btn" href="/j/${mm0[1]}/go/google">الدخول بـ Google</a>` : ''}${ap ? `<a class="btn" style="background:#fff;color:var(--g);border:1px solid var(--g)" href="/j/${mm0[1]}/go/apple">الدخول بـ Apple</a>` : ''}`));
+    if (mm0[2]) { res.writeHead(302, { location: '/j/' + mm0[1], 'cache-control': 'no-store' }); return res.end(); }
+    return html(res, 200, netpages.openPage('j', mm0[1]));
   }
   if (m === 'GET' && netpages.web(req, res, p, { html })) return;
   if ((p === '/shop' || p === '/join') && m === 'GET') { res.writeHead(302, { location: '/', 'cache-control': 'no-store' }); return res.end(); }   // تطبيقات فقط: التسجيل من داخل التطبيق
@@ -3215,16 +3210,11 @@ async function webPages(req, res, url) {
     return html(res, 200, pages.workerPage({ w, shopName: w.nominatedBy ? (d.shops[w.nominatedBy] || {}).name : null, craftName: engine.craftName(w.craft), appUrl: cfg.baseUrl }));
   }
   mm = p.match(/^\/i\/([a-f0-9]{32})(?:\/go\/(google|apple))?$/);
-  if (mm) {
+  if (mm) {   // 2026-12-13: لا دخول من الويب؛ الصفحة تفتح التطبيق أو المتجر تلقائياً
     const w = Object.values(d.workers).find((x) => x.inviteToken === mm[1]);
     if (!w) return html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>'));
-    if (mm[2]) {   // الدخول من رابط الدعوة يربط حساب العامل بملفه مباشرة (بلا رمز)
-      if (!oauth.enabled().includes(mm[2])) return html(res, 400, pages.shell('معلم', '<h1>الدخول غير متاح الآن</h1>'));
-      const h = store.token(); d.handoff = d.handoff || {}; d.handoff[h] = { at: now(), done: false, worker: mm[1] }; store.save();
-      res.writeHead(302, { location: oauth.authUrl(mm[2], h), 'cache-control': 'no-store' }); return res.end();
-    }
-    const pt = w.partnerId ? (d.partners || {})[w.partnerId] : null;
-    return html(res, 200, pages.inviteInfoPage({ code: w.inviteCode, token: w.inviteToken, providers: oauth.enabled(), workerName: w.name, shopName: pt ? pt.name : (w.nominatedBy ? (d.shops[w.nominatedBy] || {}).name : null), appUrl: cfg.baseUrl, journey: partners.journey(w), play: process.env.PLAY_URL || '', appstore: process.env.APPSTORE_URL || '' }));
+    if (mm[2]) { res.writeHead(302, { location: '/i/' + mm[1], 'cache-control': 'no-store' }); return res.end(); }
+    return html(res, 200, netpages.openPage('i', mm[1]));
   }
   return null;
 }

@@ -56,41 +56,30 @@ const plain = (title, body) => pages.shell(title, CSS + body);
 // بوابة الدعوة (لا دخول من الويب أولاً): تُفعَّل بـGATEWAY=1 بعد صدور نسخ التطبيقين التي تقرأ الهوية (مرجع التثبيت/الحافظة). قبلها يبقى الدخول من الصفحة
 // تلقائي (الافتراضي): أندرويد دائماً بوابة (مرجع التثبيت مضمّن بالغلاف)، آيفون بوابة إن فُعّل GATEWAY_IOS=1 بعد تجربة جهاز؛ وتتوقف تلقائياً إن ربط الويب أكثر. GATEWAY=0 يُغلقها كلها، GATEWAY=1 يفرضها
 const policy = () => ({ and: true, ios: true });   // قرار المالك 2026-12-13: لا دخول من الويب أبداً؛ الرابط يفتح التطبيق أو المتجر فقط
+// صفحة الفتح (قرار المالك 2026-12-13): لا دخول من الويب ولا أزرار. تفتح التطبيق تلقائياً، وإن لم يكن مثبّتاً فالمتجر. تبقى فارغة إلا دوّارة؛ وبعد 9 ثوانٍ فقط (إن تعذّر كل شيء) يظهر رابط صغير.
+function openPage(k, token, hint) {
+  const play = `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_' + k + '_' + token)}`;   // الهوية تسافر مع التثبيت (Install Referrer)
+  const apple = 'https://apps.apple.com/sa/app/id6822828381';
+  return plain('معلم', `<style>@keyframes sp{to{transform:rotate(360deg)}}#w{width:36px;height:36px;margin:40vh auto 0;border:4px solid #dde3f0;border-top-color:#233d7b;border-radius:50%;animation:sp .8s linear infinite}#h{display:none;text-align:center;margin-top:28px}</style><div id="w"></div><p id="h"><a id="open" class="muted" href="${apple}">فتح معلم</a></p>
+<script>(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua),K='${k}',T='${token}',PLAY='${play}',APPLE='${apple}';
+var op=document.getElementById('open');if(op)op.href=ios?APPLE:PLAY;
+setTimeout(function(){var h=document.getElementById('h');if(h&&h.style)h.style.display='block'},(ios||and)?9000:300);
+function go(u){location.replace?location.replace(u):location.href=u}
+function visible(){return !(typeof document.hidden==='boolean'&&document.hidden)}
+function run(){try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}
+if(and){go('intent://moallem.wardyat.net/'+K+'/'+T+'#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url='+encodeURIComponent(PLAY)+';end');return}
+if(ios){var fr=document.createElement('iframe');fr.style.display='none';fr.src='dalleni://'+K+'/'+T;document.body.appendChild(fr);setTimeout(function(){if(visible()){try{navigator.clipboard.writeText('moallem_'+K+'_'+T)}catch(e){}go(APPLE)}},2500)}}
+function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
+fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:T,fp:fp,route:'gateway'})}).then(run,run)}
+if(!(ios||and))return;
+if(K!=='l'){run();return}
+var m=(ua.match(/Android [\\d.]+; ([^;)]+)/)||[])[1]||'',o=((ua.match(/(?:OS|Android) (\\d+)/)||[])[1])||'';
+if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platformVersion']).then(function(v){send(v.model||m,String(v.platformVersion||o).split('.')[0])},function(){send(m,o)})}else send(m,o)})();</script>
+`);
+}
 function linkPage(r, token) {
   if (r.error) return plain('رابط معلم', `<h1>تعذّر فتح الرابط</h1><p>${esc(r.error)}</p>`);
-  const { inv } = r;
-  const what = { supervisor: 'مشرف منطقة', shop: 'محل', worker: 'فني', est: 'مؤسسة' }[inv.type];
-  const play = `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_l_' + token)}`;   // رمز الدعوة يسافر مع التثبيت (Install Referrer)
-  const apple = 'https://apps.apple.com/sa/app/id6822828381';
-  return plain('رابط معلم', `<style>@keyframes sp{to{transform:rotate(360deg)}}#w{width:36px;height:36px;margin:40vh auto;border:4px solid #dde3f0;border-top-color:#233d7b;border-radius:50%;animation:sp .8s linear infinite}#c{display:none}</style><div id="w"></div><div id="c"><h1>أهلاً ${esc(inv.name)} 👋</h1><p>دعاك ${esc(inv.by.name)} إلى «معلم» بصفة <b>${what}</b>.</p>
-${inv.boundAt ? `<p class="ok"><b>حسابك مربوط ✓</b> حمّل التطبيق وادخل بالحساب نفسه.</p><a class="btn" id="open" href="${apple}">تحميل معلم</a>`
-    : `<a class="btn" id="open" href="${apple}">فتح معلم</a>`}
-<p class="muted" style="font-size:.8rem">لربط الدعوة بعد التثبيت نحفظ مواصفات جهازك العامة (النظام والشاشة واللغة) وأثراً مُجزّأً لعنوان شبكتك 30 دقيقة فقط، ثم تُمحى.</p>
-</div><script>(function(){function show(){var w=document.getElementById('w'),c=document.getElementById('c');if(w&&w.style)w.style.display='none';if(c&&c.style)c.style.display='block'}
-var again=false;try{again=!!sessionStorage.getItem('went')}catch(e){}
-if(again||!/iPhone|iPad|iPod|Android/.test(navigator.userAgent)){show()}else{setTimeout(show,3500)}
-if(typeof addEventListener==='function')addEventListener('pageshow',function(e){if(e.persisted)show()})})();</script>
-<script>(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);if(!ios&&!and)return;
-function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
-fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',fp:fp,route:gw?'gateway':'web'})}).then(store,store);}
-// قرار المالك: الربط من الصفحة. يُنقل مباشرة لدخول Apple (آيفون) أو Google (أندرويد)، وبزر واحد إن رجع
-// قرار المالك 2026-12-12: لا دخول من الويب أولاً (يتعثر في المتصفحات الداخلية والأجهزة القديمة): بوابة تفتح التطبيق أو المتجر، والدخول والربط داخل التطبيق.
-// الهوية تسافر: أندرويد مع رابط المتجر (Install Referrer)، وآيفون في الحافظة (زر اللصق الرسمي داخل التطبيق). الدخول من المتصفح خيار ثانوي
-var pol=${JSON.stringify(policy())},gw=!!(ios?pol.ios:pol.and),bound=${!!inv.boundAt},to=ios?'${apple}':'${play}';
-if(!gw&&and&&${!!r.inapp})to='${play}';
-if(bound)to=ios?'${apple}':'${play}';
-if(gw&&!bound){var wp=document.getElementById('webp');if(wp&&wp.style)wp.style.display='';var op0=document.getElementById('open');if(op0)op0.textContent='فتح معلم'}
-var op=document.getElementById('open');op.href=to;
-if(gw&&ios&&!bound)op.onclick=function(){try{navigator.clipboard.writeText('moallem_l_${token}')}catch(e){}};
-// التطبيق عنده؟ أندرويد يقرر بنفسه (intent)، وآيفون نعرفه إن رأينا التطبيق من شبكته قبل قليل. وإلا فالدخول ثم المتجر
-var first=to;
-if(and&&!bound)first='intent://moallem.wardyat.net/l/${token}#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url='+encodeURIComponent(to.charAt(0)==='/'?location.origin+to:to)+';end';
-if(ios&&${!!r.installed})first='dalleni://l/${token}';
-function go(u){location.replace?location.replace(u):location.href=u}
-function store(){if(bound&&first===to)return;try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}if(ios&&!bound){var fr=document.createElement('iframe');fr.style.display='none';fr.src='dalleni://l/${token}';document.body.appendChild(fr);setTimeout(function(){if(!(typeof document.hidden==='boolean'&&document.hidden)){try{navigator.clipboard.writeText('moallem_l_${token}')}catch(e){}go('${apple}')}},2500);return}setTimeout(function(){go(first);if(first!==to)setTimeout(function(){if(!(typeof document.hidden==='boolean'&&document.hidden))go(to)},2000)},0)}
-var m=(ua.match(/Android [\\d.]+; ([^;)]+)/)||[])[1]||'',o=((ua.match(/(?:OS|Android) (\\d+)/)||[])[1])||'';
-if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platformVersion']).then(function(v){send(v.model||m,String(v.platformVersion||o).split('.')[0])},function(){send(m,o)})}else send(m,o);})();</script>
-`);
+  return openPage('l', token);
 }
 
 const locJs = `var pt=null,map=null,mk=null;function setPt(a,b){pt=[a,b];if(map){if(mk)mk.setLatLng(pt);else mk=L.marker(pt).addTo(map);map.setView(pt,15)}}
@@ -461,4 +450,4 @@ function nextOf(id) {
   return wa ? { kind: nx.kind, label: nx.label, wa } : null;
 }
 
-module.exports = { web, api, admin, storeUrl, linkPage, setupPage, estState, plain };
+module.exports = { openPage, web, api, admin, storeUrl, linkPage, setupPage, estState, plain };

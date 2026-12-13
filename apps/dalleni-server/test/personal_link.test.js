@@ -41,21 +41,20 @@ test('الرابط الشخصي: صفحة ترحيب، ثم الدخول بـ Go
   assert.ok(j.view(c).current.text.includes(`/j/${c.token}`), 'الرابط الشخصي داخل نص خطوة التسجيل');
   const bad = await noRedirect(`/j/${'0'.repeat(32)}`); assert.equal(bad.status, 404);
   const page = await noRedirect(`/j/${c.token}`); assert.equal(page.status, 200);
-  const txt = await page.text(); assert.ok(txt.includes('Google') && txt.includes(`/j/${c.token}/go/google`));
-  const go = await noRedirect(`/j/${c.token}/go/google`); assert.equal(go.status, 302);
-  const u = new URL(go.headers.get('location'));
-  assert.equal(u.searchParams.get('redirect_uri'), 'http://t/auth/google/callback');
-  const r = await cb('google', { state: u.searchParams.get('state'), id_token: sign(claimsFor(u.searchParams.get('nonce'), { sub: 'g-plink', email: 'n@n.n', name: 'صاحب المحل' })) });
-  assert.equal(r.status, 200);
+  const txt = await page.text(); assert.ok(!txt.includes('/go/') && txt.includes("K='j'"), 'صفحة فتح بلا دخول من الويب');
+  assert.equal((await noRedirect(`/j/${c.token}/go/google`)).headers.get('location'), `/j/${c.token}`, 'الدخول من الويب محذوف');
+  // الربط يتم من التطبيق: مستخدم مسجّل يفتح الرابط الشخصي فيُربط حسابه بسجله
+  const b = await begin(); await cb('google', { state: b.state, id_token: sign(claimsFor(b.nonce, { sub: 'g-plink', email: 'n@n.n', name: 'صاحب المحل' })) });
+  const tk = (await call('GET', `/api/auth/poll?h=${b.h}`)).j.token;
+  assert.equal((await call('POST', '/api/link/bind', { path: `/j/${c.token}` }, tk)).s, 200);
   assert.ok(c.userId, 'رُبط الحساب بلا رمز'); assert.equal(c.step, step0 + 1);
   assert.match(c.news.text, /بالرابط الشخصي/);
   const owner = actions.compute({ role: 'owner', name: '' }, { inScope: () => true, userInScope: () => true });
   const card = owner.cards.find((x) => x.key === 'progress'); assert.ok(card && card.count >= 1);
   const other = actions.compute({ role: 'area', name: 'غيره' }, { inScope: () => true, userInScope: () => true });
   assert.equal(other.cards.some((x) => x.key === 'progress'), false, 'لا يرى تقدّم مرشحي غيره');
-  // دخول ثانٍ لا يكرر الانتقال
-  const go2 = await noRedirect(`/j/${c.token}/go/google`); const u2 = new URL(go2.headers.get('location'));
-  await cb('google', { state: u2.searchParams.get('state'), id_token: sign(claimsFor(u2.searchParams.get('nonce'), { sub: 'g-plink', email: 'n@n.n' })) });
+  // ربط ثانٍ لا يكرر الانتقال
+  await call('POST', '/api/link/bind', { path: `/j/${c.token}` }, tk);
   assert.equal(c.step, step0 + 1);
 });
 

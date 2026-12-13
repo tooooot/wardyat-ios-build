@@ -43,13 +43,10 @@ test('دعوة الفني بلا رمز: الدخول من رابطها يربط
   const mkW = (id, phone, tok) => (st.workers[id] = { id, phone, name: id, craft: 'ac', slug: id, claimed: false, verified: true, online: false, jobs: 0, rating: 0, ratingCount: 0, inviteToken: tok, inviteCode: id.toUpperCase().slice(0, 6), createdAt: Date.now() });
   const t1 = 'b'.repeat(32), t2 = 'c'.repeat(32);
   mkW('w_web', '966500000801', t1); mkW('w_app', '966500000802', t2);
-  // 1) من الويب: صفحة الدعوة فيها زرّا الدخول ولا يظهر رمز
+  // 1) الصفحة: فتح تلقائي بلا دخول من الويب ولا رمز، و/go/ القديم يعيد للصفحة
   const page = await (await fetch(`${base}/i/${t1}`)).text();
-  assert.ok(page.includes(`/i/${t1}/go/google`)); assert.ok(!page.includes('class="cp"') && !page.includes('رمز دعوتك'), 'لا رمز معروض للمستخدم');
-  const go = await fetch(`${base}/i/${t1}/go/google`, { redirect: 'manual' }); assert.equal(go.status, 302);
-  const u = new URL(go.headers.get('location'));
-  assert.equal((await cb('google', { state: u.searchParams.get('state'), id_token: sign(claimsFor(u.searchParams.get('nonce'), { sub: 'g-w1', email: 'w1@x.y', name: 'فني ويب' })) })).status, 200);
-  assert.equal(st.workers.w_web.claimed, true); const uid = st.workers.w_web.userId; assert.ok(uid); assert.equal(st.users[uid].role, 'worker');
+  assert.ok(!page.includes('/go/') && page.includes("K='i'")); assert.ok(!page.includes('class="cp"') && !page.includes('رمز دعوتك'), 'لا رمز معروض للمستخدم');
+  assert.equal((await fetch(`${base}/i/${t1}/go/google`, { redirect: 'manual' })).headers.get('location'), `/i/${t1}`);
   // 2) من التطبيق: مستخدم مسجّل يربط نفسه بالرابط
   const b = await begin(); await cb('google', { state: b.state, id_token: sign(claimsFor(b.nonce, { sub: 'g-w2', email: 'w2@x.y', name: 'فني تطبيق' })) });
   const tok = (await call('GET', `/api/auth/poll?h=${b.h}`)).j.token;
