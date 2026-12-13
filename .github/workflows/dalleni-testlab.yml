@@ -1,0 +1,53 @@
+name: معلم → Firebase Test Lab (جهاز حقيقي واحد، قصير)
+
+# حارس التكلفة: الحد الأقصى 120 ثانية للتجربة، وجهاز واحد، والمفتاح محصور بمشروع اختبار. لا شيء من هذا يدخل نسخة المتجر.
+on:
+  workflow_dispatch:
+    inputs:
+      model: { description: 'معرّف الجهاز', default: 'a36xq' }
+      version: { description: 'إصدار أندرويد', default: '35' }
+      seconds: { description: 'مدة Robo بالثواني (حتى 120)', default: '60' }
+
+jobs:
+  testlab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build debug APK (live UI)
+        working-directory: apps/dalleni-app
+        run: |
+          npm install --no-audit --no-fund
+          python3 - <<'PY'
+          import json
+          p = 'capacitor.config.json'
+          j = json.load(open(p))
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
+          json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
+          PY
+          echo "${{ secrets.DALLENI_GOOGLE_SERVICES_B64 }}" | base64 -d > android/app/google-services.json
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon
+      - name: Test Lab
+        env:
+          KEY: ${{ secrets.FIREBASE_TESTLAB_KEY }}
+        run: |
+          S=${{ inputs.seconds }}; [ "$S" -gt 120 ] && S=120
+          printf '%s' "$KEY" > /tmp/k.json
+          gcloud auth activate-service-account --key-file=/tmp/k.json 2>&1 | tail -1
+          gcloud config set project mobiletester-eda95 >/dev/null
+          gcloud firebase test android run --type robo \
+            --app apps/dalleni-app/android/app/build/outputs/apk/debug/app-debug.apk \
+            --device model=${{ inputs.model }},version=${{ inputs.version }},locale=ar,orientation=portrait \
+            --timeout ${S}s --num-flaky-test-attempts 0 --format=json 2>&1 | tee tl.log || true
+          rm -f /tmp/k.json
+          mkdir -p out; cp tl.log out/ 2>/dev/null || true
+          B=$(grep -o 'gs://[^ ]*' tl.log | head -1); echo "results: $B"
+          [ -n "$B" ] && { gcloud auth activate-service-account --key-file=<(printf '%s' "$KEY") >/dev/null 2>&1; gsutil -m cp -r "$B*" out/ 2>&1 | tail -3 || true; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: testlab, path: out/, retention-days: 1, if-no-files-found: ignore }
