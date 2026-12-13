@@ -55,7 +55,11 @@ for dev in DEVICES:
             try: d.terminate_app(PKG)
             except Exception: pass
             # الرابط كما يفتحه النظام (https) مع التطبيق المحدد، ثم بدونه ليرى كيف يقرر النظام
-            d.execute_script('mobile: deepLink', {'url': BASE + new['link'], 'package': PKG}); time.sleep(8)
+            mode = dev.get('mode', 'pkg'); r['mode'] = mode
+            if mode == 'pkg': d.execute_script('mobile: deepLink', {'url': BASE + new['link'], 'package': PKG})
+            elif mode == 'nopkg': d.execute_script('mobile: deepLink', {'url': BASE + new['link']})
+            else: d.get(BASE + new['link'])
+            time.sleep(8)
             d.get_screenshot_as_file(f'{OUT}/{tag}_1_link.png')
             r['context_after_link'] = [str(c) for c in d.contexts]
             ctx, ready = to_webview(d); r['webview'] = ctx; r['ready_s'] = ready
@@ -73,7 +77,7 @@ for dev in DEVICES:
                 time.sleep(5); d.get_screenshot_as_file(f'{OUT}/{tag}_3_final.png')
                 try: probe = json.loads(d.execute_script('return ' + PROBE))
                 except Exception: pass
-                r['bound_s'] = bound; r['probe'] = probe; r['state'] = {k: st.get(k) for k in ('bound', 'staff', 'partner', 'setupKey')}
+                r['bound_s'] = bound; r['probe'] = probe; r['evidence'] = [e.get('k') for e in (st.get('evidence') or []) if isinstance(e, dict)]; r['state'] = {k: st.get(k) for k in ('bound', 'staff', 'partner', 'setupKey')}
                 blob = json.dumps(probe, ensure_ascii=False); r['forbidden'] = [f for f in FORBID if f in blob]
         except Exception as e:
             r['error'] = repr(e)[:400]
