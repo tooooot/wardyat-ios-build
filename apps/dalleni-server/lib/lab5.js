@@ -199,7 +199,7 @@ const F=document.getElementById('fing');
 async function fingerTo(r,x,y){await new Promise(s=>setTimeout(s,480));const [X,Y]=pt(r,x,y);F.style.left=(X-18)+'px';F.style.top=(Y-6)+'px';await sleep(700)}
 async function pressAt(r,x,y){const [X,Y]=pt(r,x,y);F.classList.add('press');const d=document.createElement('div');d.className='rip';d.style.left=X+'px';d.style.top=Y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),600);await sleep(180);F.classList.remove('press')}
 function park(r){const b=document.getElementById('f-'+r).getBoundingClientRect();F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height*0.55)+'px'}
-function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,10).join('، '):''))}
+function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,45).join('، '):''))}
 // ── خطوات السيناريو
 async function tap(r,texts,c,o={}){
  if(STOP) throw new Error('أُوقف');N++;KIND='tap';cap(r,c);
@@ -340,16 +340,16 @@ const SC={
   N++;KIND='see';cap('customer','الرابط المحذوف لا يفتح شيئاً: «تعذّر فتح الرابط»، لا دعوة ولا دخول');await sleep(7000);
   await tap('owner',['Back','رجوع'],'المالك يعود إلى «الأشخاص»',{after:1200});
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{after:1800});
-  await tap('owner',['فني تجربة'],'يضغط اسم فني مسجَّل: تُفتح صفحته وتحكّمه فيه',{after:2200,alt:['قائمة']});await sleep(3000);
-  await tap('owner',['Back','رجوع'],'يعود إلى «الأشخاص»',{after:1500});
-  await tap('owner',['فني'],'يختار قسم «فني»',{after:1500});
-  await tap('owner',['إيقاف'],'«إيقاف» في بطاقة الفني',{after:1500});
-  await tap('owner',['شكاوى العملاء','^أوقف'],'يختار السبب: يُسجَّل في سجله',{after:1800});
-  await see('owner',['موقوف','أعده','استئناف'],'حالته صارت «موقوف»',30);
+  await tap('owner',['قائمة'],'يبدّل العرض إلى «قائمة»: كل الأشخاص في صف واحد',{after:1500});
+  await tap('owner',['فني تجربة'],'يضغط اسم فني مسجَّل: تُفتح صفحته وتحكّمه فيه',{after:2200});
+  await see('owner',['أوقفه مؤقتاً'],'يمرّر إلى «قرارات» في صفحته',30);await sleep(2500);
+  await tap('owner',['^أوقفه مؤقتاً'],'«أوقفه مؤقتاً»',{after:1200});
+  await tap('owner',['شكاوى العملاء'],'يختار السبب: يُسجَّل في سجله',{after:1800});
+  await see('owner',['موقوف مؤقتاً'],'حالته صارت «موقوف مؤقتاً»',30);
   await see('worker',['موقوف'],'جوال الفني: «حسابك موقوف من الإدارة»',40);
-  await tap('owner',['أعده للعمل','استئناف','أعده'],'المالك يعيده للعمل',{after:1200});
+  await tap('owner',['أعده للعمل'],'المالك يعيده للعمل',{after:1200});
   await tap('owner',['^أعده','^نعم','^شكاوى العملاء'],'يؤكد',{opt:1,timeout:4,after:1800});
-  await see('owner',['إيقاف'],'عاد زر «إيقاف»: الفني يعمل من جديد',30);await sleep(5000)},
+  await see('owner',['يعمل'],'حالته عادت «يعمل»',30);await sleep(5000)},
  rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
  rteam:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
   await tap('owner',['لا، لم أرسل'],'يترك الرسالة: يرسلها بيده لاحقاً (لا إرسال آلي)',{opt:1,timeout:5,after:900});await tap('owner',['Back','رجوع'],'يعود إلى «الأشخاص»',{after:1200});
