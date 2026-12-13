@@ -31,7 +31,15 @@ for dev in DEVICES:
             time.sleep(5)
             try: d.terminate_app(BID)
             except Exception: pass
-            d.execute_script('mobile: deepLink', {'url': BASE + new['link'], 'bundleId': 'com.apple.mobilesafari'})
+            url = BASE + new['link']
+            try: d.activate_app('com.apple.mobilesafari'); time.sleep(3); d.get(url); r['open'] = 'get'
+            except Exception as e:
+                r['get_err'] = repr(e)[:150]
+                d.activate_app('com.apple.mobilesafari'); time.sleep(3)
+                from appium.webdriver.common.appiumby import AppiumBy
+                try:
+                    bar = d.find_element(AppiumBy.ACCESSIBILITY_ID, 'URL'); bar.click(); time.sleep(1); bar.send_keys(url + '\n'); r['open'] = 'typed'
+                except Exception as e2: r['type_err'] = repr(e2)[:150]
             for i in range(6):
                 time.sleep(3); d.get_screenshot_as_file(f'{OUT}/{tag}_0_safari_{i}.png')
             try: d.activate_app(BID)
