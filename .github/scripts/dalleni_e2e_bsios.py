@@ -24,7 +24,7 @@ for dev in DEVICES:
         try:
             new = http(f'new?kind={kind}'); iid = new['inviteId']
             caps = {'platformName': 'ios', 'appium:deviceName': dev['device'], 'appium:platformVersion': dev['os'], 'appium:app': app_url,
-                    'appium:automationName': 'XCUITest', 'appium:autoAcceptAlerts': False, 'appium:newCommandTimeout': 300,
+                    'appium:automationName': 'XCUITest', 'appium:autoAcceptAlerts': True, 'appium:newCommandTimeout': 300,
                     'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'invite-e2e-ios', 'sessionName': tag, 'video': True, 'debug': True, 'resignApp': dev.get('resign', True)}}
             o = AppiumOptions(); o.load_capabilities(caps)
             d = webdriver.Remote('https://hub-cloud.browserstack.com/wd/hub', options=o); r['session'] = d.session_id
@@ -44,10 +44,10 @@ for dev in DEVICES:
                 time.sleep(3); d.get_screenshot_as_file(f'{OUT}/{tag}_0_safari_{i}.png')
             try: d.activate_app(BID)
             except Exception as e: r['activate_err'] = repr(e)[:200]
-            time.sleep(12); d.get_screenshot_as_file(f'{OUT}/{tag}_1_app.png')
+            time.sleep(25); d.get_screenshot_as_file(f'{OUT}/{tag}_1_app.png')
             try: r['contexts'] = [str(c) for c in d.contexts]
             except Exception as e: r['ctx_err'] = repr(e)[:120]
-            for _ in range(15):
+            for _ in range(25):
                 time.sleep(4); st = http(f'state?id={iid}', 'GET')
                 if st.get('bound'): break
             d.get_screenshot_as_file(f'{OUT}/{tag}_2_final.png')
