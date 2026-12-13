@@ -5,7 +5,7 @@ const pages = require('../lib/netpages');
 
 test('التطبيق مثبّت: يُفتح هو أولاً، وإن بقيت الصفحة يكمل الدخول', () => {
   const html = pages.linkPage({ installed: true, inv: { type: 'supervisor', name: 'منى', by: { name: 'الإدارة' } } }, 'a'.repeat(32));
-  assert.match(html, /if\(ios&&true\)first='dalleni:\/\/l\//);
+  assert.match(html, /fr\.src='dalleni:\/\/'\+K\+'\/'\+T/);
   for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
 });
 
@@ -14,7 +14,7 @@ test('صفحة الدعوة: زر واحد، والربط من الصفحة (ق�
   const html = pages.linkPage({ inv: { type: 'supervisor', name: 'منى', by: { name: 'الإدارة' } } }, 'a'.repeat(32));
   const jsOf = () => [...pages.linkPage({ inv: { type: 'supervisor', name: 'منى', by: { name: 'الإدارة' } } }, 'a'.repeat(32)).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('/api/link/hint'));
   let js = jsOf();
-  assert.strictEqual((html.match(/class="btn"/g) || []).length, 1);
+  assert.strictEqual((html.match(/class="btn"/g) || []).length, 0, 'لا أزرار (قرار 2026-12-13)');
   const run = (ua, installed) => {
     const loc = { href: '', origin: 'https://x' }; const went = []; const done = () => ({ then: (a) => a() });
     vm.runInNewContext(js, { navigator: { userAgent: ua, language: 'ar' }, screen: { width: 390, height: 844 }, window: {}, Intl, location: loc, fetch: done, setTimeout: (f) => f(), sessionStorage: { getItem: () => null, setItem: () => {} }, document: { getElementById: () => ({}), createElement: () => ({ style: {} }), body: { appendChild: (f) => { loc.frame = f.src; } } } });

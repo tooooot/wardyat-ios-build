@@ -24,7 +24,7 @@ test('المدير يضيف مشرفاً: رابط شخصي، وربط يصنع 
   const r = await call('POST', '/api/admin/invites', { type: 'supervisor', items: [{ name: 'سعد', phone: '0555100001' }, { name: 'خطأ', phone: '12' }] }, 'k');
   assert.equal(r.s, 200); assert.equal(r.j.added.length, 1); assert.equal(r.j.failed.length, 1);
   const inv = r.j.added[0]; assert.match(inv.wa, /^https:\/\/wa\.me\/966555100001\?text=/); assert.equal(inv.status, 'new');
-  const p = await page(inv.link.replace('http://t', '')); assert.equal(p.s, 200); assert.match(p.t, /أهلاً سعد/); scriptsOk(p.t);
+  const p = await page(inv.link.replace('http://t', '')); assert.equal(p.s, 200); assert.match(p.t, /K='l'/); scriptsOk(p.t);
   assert.equal((await call('POST', `/api/admin/invites/${inv.id}/sent`, {}, 'k')).s, 200);
   const u = mkUser('u_sup', 'saad@example.com');
   const b = bind(inv, u, 'saad@example.com'); assert.equal(b.ok, true); assert.equal(network.next(b.inv), '/team');

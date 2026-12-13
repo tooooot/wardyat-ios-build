@@ -114,7 +114,7 @@ test('رحلة العامل: رسالة دعوة برابط واحد، وصفح�
   assert.equal((await call('POST', `/api/partner/${pn}/workers/${w.id}/invited`, {})).s, 200);
   w = (await call('GET', `/api/partner/${pn}/state`)).j.workers.find((x) => x.name === 'ماجد'); assert.deepEqual(w.journey.steps, [true, true, false, false, false]); assert.match(w.journey.next, /لم يسجّل/);
   const wk = Object.values(store.data().workers).find((x) => x.phone === '966555444001');
-  const pg = await (await fetch(`${base}/i/${wk.inviteToken}`)).text(); assert.match(pg, /خطواتك حتى أول مبلغ/); assert.match(pg, new RegExp(`invite=${wk.inviteCode}`)); assert.match(pg, /مشرف الرحلة/);
+  const pg = await (await fetch(`${base}/i/${wk.inviteToken}`)).text(); assert.match(pg, /K='i'/); assert.ok(!pg.includes('/go/'));
   wk.claimed = true; wk.online = true; w = (await call('GET', `/api/partner/${pn}/state`)).j.workers.find((x) => x.name === 'ماجد'); assert.deepEqual(w.journey.steps, [true, true, true, true, false]);
   wk.jobs = 1; w = (await call('GET', `/api/partner/${pn}/state`)).j.workers.find((x) => x.name === 'ماجد'); assert.equal(w.journey.done, 5);
 });
