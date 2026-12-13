@@ -18,3 +18,13 @@ test('مدعو الاختبار: دعوة وجلسة لكل نوع، والتن�
   assert.equal(Object.keys(net.invites()).length, before.inv); assert.equal(Object.keys(D.users).length, before.users);
   assert.equal(Object.values(D.sessions).filter((u) => !D.users[u]).length, 0);
 });
+
+test('التنظيف بمعرّف دعوة لا يمس تشغيلاً آخر جارياً', () => {
+  const D = store.data(); D.lab5 = { partnerId: 'pl' }; D.partners = { pl: { id: 'pl', name: 'محل تجربة', test: true, status: 'active' } };
+  const a = e2e.make('owner-worker'); const b = e2e.make('owner-worker');
+  e2e.clean(a.inviteId);
+  assert.ok(!net.invites()[a.inviteId] && !D.users[a.userId], 'تشغيل أ حُذف');
+  assert.ok(net.invites()[b.inviteId] && D.users[b.userId] && D.sessions[b.token], 'تشغيل ب سليم');
+  e2e.clean();
+  assert.ok(!net.invites()[b.inviteId]);
+});

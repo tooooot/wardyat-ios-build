@@ -31,12 +31,16 @@ function make(kind, normPhone) {
 }
 
 /** يحذف كل ما أنشأه الاختبار: المستخدمون والجلسات والدعوات والسجلات المربوطة (علامة e2e أو بريد @dalleni.invalid الخاص به) */
-function clean() {
+function clean(onlyInvite) {   // بلا معرّف: كل ما أنشأه الاختبار؛ بمعرّف: دعوة تشغيل واحد وصاحبها (الأجهزة تعمل معاً)
   const db = d(); let n = 0;
-  const uids = new Set(Object.values(db.users).filter((u) => u.e2e).map((u) => u.id));
-  const emails = new Set(Object.values(db.users).filter((u) => u.e2e).map((u) => String(u.email).toLowerCase()));
-  const phones = new Set(Object.values(db.invites || {}).filter((i) => i.e2e).map((i) => i.phone));
-  for (const [k, i] of Object.entries(db.invites || {})) if (i.e2e) { delete db.invites[k]; n++; }
+  const mineInv = (i) => i.e2e && (!onlyInvite || i.id === onlyInvite);
+  const invUser = onlyInvite && (db.invites || {})[onlyInvite] && (db.invites[onlyInvite].userId || null);
+  const lastUid = onlyInvite ? new Set(Object.values(db.users).filter((u) => u.e2e && (u.id === invUser || (db.invites[onlyInvite] && u.name === db.invites[onlyInvite].name))).map((u) => u.id)) : null;
+  const isMine = (u) => u.e2e && (!lastUid || lastUid.has(u.id));
+  const uids = new Set(Object.values(db.users).filter(isMine).map((u) => u.id));
+  const emails = new Set(Object.values(db.users).filter(isMine).map((u) => String(u.email).toLowerCase()));
+  const phones = new Set(Object.values(db.invites || {}).filter(mineInv).map((i) => i.phone));
+  for (const [k, i] of Object.entries(db.invites || {})) if (mineInv(i)) { delete db.invites[k]; n++; }
   for (const [t, uid] of Object.entries(db.sessions || {})) if (uids.has(uid)) delete db.sessions[t];
   for (const [k, s] of Object.entries(db.staff || {})) if (emails.has(String(s.email || '').toLowerCase())) { delete db.staff[k]; n++; }
   for (const [k, w] of Object.entries(db.workers || {})) if (uids.has(w.userId) || phones.has(w.phone)) { delete db.workers[k]; n++; }
@@ -59,7 +63,7 @@ function handle(req, res, url, { dir, secret }) {
   if (!m) return false;
   if (m[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
   if (m[2] === 'new' && req.method === 'POST') return json(res, 200, make(url.searchParams.get('kind') || 'owner-sup'));
-  if (m[2] === 'clean' && req.method === 'POST') return json(res, 200, { ok: true, removed: clean() });
+  if (m[2] === 'clean' && req.method === 'POST') return json(res, 200, { ok: true, removed: clean(url.searchParams.get('id') || '') });
   if (m[2] === 'state' && req.method === 'GET') return json(res, 200, state(url.searchParams.get('id') || ''));
   res.writeHead(405); res.end(); return true;
 }

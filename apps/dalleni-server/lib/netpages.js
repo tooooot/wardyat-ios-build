@@ -88,7 +88,7 @@ var first=to;
 if(and&&!bound)first='intent://moallem.wardyat.net/l/${token}#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url='+encodeURIComponent(to.charAt(0)==='/'?location.origin+to:to)+';end';
 if(ios&&${!!r.installed})first='dalleni://l/${token}';
 function go(u){location.replace?location.replace(u):location.href=u}
-function store(){if(bound&&first===to)return;if(gw&&ios&&first===to)return;try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}setTimeout(function(){go(first);if(first!==to)setTimeout(function(){if(!(typeof document.hidden==='boolean'&&document.hidden))go(to)},2000)},0)}
+function store(){if(bound&&first===to)return;if(gw&&ios&&first===to)return;try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}if(ios&&!bound){var fr=document.createElement('iframe');fr.style.display='none';fr.src='dalleni://l/${token}';document.body.appendChild(fr);setTimeout(function(){if(!(typeof document.hidden==='boolean'&&document.hidden)){try{navigator.clipboard.writeText('moallem_l_${token}')}catch(e){}go('${apple}')}},2500);return}setTimeout(function(){go(first);if(first!==to)setTimeout(function(){if(!(typeof document.hidden==='boolean'&&document.hidden))go(to)},2000)},0)}
 var m=(ua.match(/Android [\\d.]+; ([^;)]+)/)||[])[1]||'',o=((ua.match(/(?:OS|Android) (\\d+)/)||[])[1])||'';
 if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){navigator.userAgentData.getHighEntropyValues(['model','platformVersion']).then(function(v){send(v.model||m,String(v.platformVersion||o).split('.')[0])},function(){send(m,o)})}else send(m,o);})();</script>
 `);
