@@ -57,6 +57,7 @@ for dev in DEVICES:
             # الرابط كما يفتحه النظام (https) مع التطبيق المحدد، ثم بدونه ليرى كيف يقرر النظام
             mode = dev.get('mode', 'pkg'); r['mode'] = mode
             if mode == 'pkg': d.execute_script('mobile: deepLink', {'url': BASE + new['link'], 'package': PKG})
+            elif mode == 'storage': pass
             elif mode == 'nopkg': d.execute_script('mobile: deepLink', {'url': BASE + new['link']})
             else: d.get(BASE + new['link'])
             time.sleep(8)
@@ -65,6 +66,7 @@ for dev in DEVICES:
             ctx, ready = to_webview(d); r['webview'] = ctx; r['ready_s'] = ready
             if ctx:
                 d.get_screenshot_as_file(f'{OUT}/{tag}_2_ui.png')
+                if mode == 'storage': d.execute_script('localStorage.setItem("flutter.pending_link", arguments[0])', json.dumps('/l/' + new['link'].split('/')[-1]))
                 d.execute_script('localStorage.setItem("flutter.token", arguments[0])', json.dumps(new['token']))
                 d.execute_script('location.reload()'); time.sleep(5)
                 bound = None; probe = {}
