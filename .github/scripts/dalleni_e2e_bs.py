@@ -42,7 +42,7 @@ def to_webview(d, wait=90):
 res = []
 for dev in DEVICES:
     for kind in KINDS:
-        r = {'device': dev['device'], 'os': dev['os'], 'kind': kind}; d = None; iid = None; t0 = time.time(); tag = f"{dev['device'].replace(' ', '_')}_{kind}"
+        r = {'device': dev['device'], 'os': dev['os'], 'kind': kind}; d = None; iid = None; t0 = time.time(); tag = f"{dev['device'].replace(' ', '_')}_{dev.get('mode', 'pkg')}_{kind}"
         try:
             new = http(f'new?kind={kind}'); iid = new['inviteId']
             caps = {'platformName': 'android', 'appium:deviceName': dev['device'], 'appium:platformVersion': dev['os'], 'appium:app': app_url,
@@ -57,6 +57,14 @@ for dev in DEVICES:
             # الرابط كما يفتحه النظام (https) مع التطبيق المحدد، ثم بدونه ليرى كيف يقرر النظام
             mode = dev.get('mode', 'pkg'); r['mode'] = mode
             if mode == 'pkg': d.execute_script('mobile: deepLink', {'url': BASE + new['link'], 'package': PKG})
+            elif mode in ('chrome', 'sbrowser'):   # المسار الحقيقي: الرابط يُفتح في متصفح الجوال، فتنقل الصفحة (intent) إلى التطبيق
+                pk = 'com.android.chrome' if mode == 'chrome' else 'com.sec.android.app.sbrowser'
+                d.execute_script('mobile: deepLink', {'url': BASE + new['link'], 'package': pk}); time.sleep(3)
+                for _ in range(8):
+                    time.sleep(2)
+                    try: r['pkg_trail'] = (r.get('pkg_trail') or []) + [d.current_package]
+                    except Exception: pass
+                d.get_screenshot_as_file(f'{OUT}/{tag}_0_browser.png')
             elif mode == 'storage': pass
             elif mode == 'nopkg': d.execute_script('mobile: deepLink', {'url': BASE + new['link']})
             else: d.get(BASE + new['link'])
@@ -66,7 +74,7 @@ for dev in DEVICES:
             ctx, ready = to_webview(d); r['webview'] = ctx; r['ready_s'] = ready
             if ctx:
                 d.get_screenshot_as_file(f'{OUT}/{tag}_2_ui.png')
-                if mode == 'storage': d.execute_script('localStorage.setItem("flutter.pending_link", arguments[0])', json.dumps('/l/' + new['link'].split('/')[-1]))
+                if mode in ('storage',): d.execute_script('localStorage.setItem("flutter.pending_link", arguments[0])', json.dumps('/l/' + new['link'].split('/')[-1]))
                 d.execute_script('localStorage.setItem("flutter.token", arguments[0])', json.dumps(new['token']))
                 d.execute_script('location.reload()'); time.sleep(5)
                 bound = None; probe = {}
