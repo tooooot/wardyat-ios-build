@@ -71,7 +71,7 @@ try:
         # ربط طويل: تسع آيات محفوظة ثم العاشرة؛ الربط من مرساة نصف الصفحة، استماع وترديد مرة ثم تسميع
         far = call('/api/v2/kids', {'name': 'رابع', 'age': 10, 'start': 36}, SESS)['id']
         call('/api/v2/kids/' + far, {'start': 36, 'memoType': 'ayat', 'memoAmount': 1, 'repeats': 2}, SESS, 'PUT')
-        for i in range(1, 10): call(f'/api/v2/kids/{far}/result', {'key': f'036{i:03d}', 'kind': 'new', 'method': 'voice', 'score': 1}, SESS)
+        for i in range(1, 10): call(f'/api/v2/kids/{far}/result', {'key': f'036{i:03d}', 'kind': 'new', 'method': 'voice', 'score': 1, 'extra': True}, SESS)
         st = state(far); nk = st['next']['key']; chain = [x['key'] for x in st['linkFrom'].get(nk, [])] + [nk]; print('chain', chain)
         check('الربط الطويل له سلسلة متصلة قبل الآية', len(chain) > 2 and chain == [f'036{i:03d}' for i in range(int(chain[0][3:]), 11)], chain)
         ctx = b.new_context(viewport={'width': 390, 'height': 844}, locale='ar-SA', permissions=['microphone'])
