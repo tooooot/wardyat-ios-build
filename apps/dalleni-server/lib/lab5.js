@@ -340,13 +340,8 @@ const SC={
   await type('customer','السباك لم يُكمل إصلاح التسريب','يكتب ما حدث');
   await tap('customer',['أرسل'],'يضغط «أرسل»: يصير بلاغاً مسجَّلاً',{after:2500});
   await sleep(3000);
-  await tap('area',['اليوم'],'المشرف يفتح «اليوم»',{opt:1,timeout:6,after:1500});
-  await tap('area',['شكوى'],'المشرف يرى الشكوى ويفتح ملفها',{after:2200});
-  await tap('area',['اقتراح','اقترح'],'«اقتراحك للإدارة»',{after:1500});
-  await tap('area',['إصلاح من الفني نفسه'],'يختار: إصلاح من الفني نفسه',{after:1200});
-  await tap('area',['ارفعه للإدارة'],'يرفعه للإدارة',{after:2000});
-  await tap('owner',['اليوم'],'المالك يفتح «اليوم»',{opt:1,timeout:6,after:1500});
-  await tap('owner',['شكوى'],'المالك يرى الشكوى مرفوعة إليه',{after:2200});
+  await tap('shop',['بلاغ:'],'يصل البلاغ إلى المحل أولاً: صاحب المحل يفتحه',{after:2500});
+  await sleep(3000);
   await sleep(6000)},
  team:async()=>{
   await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
