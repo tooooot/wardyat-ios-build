@@ -17,6 +17,18 @@ def bs(path):
     return json.load(urllib.request.urlopen(q, timeout=30))
 up = subprocess.run(['curl', '-s', '-u', f'{U}:{K}', '-X', 'POST', 'https://api-cloud.browserstack.com/app-automate/upload', '-F', f'file=@{IPA}'], capture_output=True, text=True).stdout
 print('upload:', up[:300]); app_url = json.loads(up)['app_url']
+
+from appium.webdriver.common.appiumby import AppiumBy
+def clear_alerts(d, n=6):
+    k = 0
+    for _ in range(n):
+        done = True
+        for lab in ('Allow While Using App', 'Allow Once', 'Allow Paste', 'Allow', 'OK'):
+            try:
+                d.find_element(AppiumBy.IOS_PREDICATE, f"label == '{lab}' AND type == 'XCUIElementTypeButton'").click(); k += 1; done = False; time.sleep(2); break
+            except Exception: pass
+        if done: break
+    return k
 res = []
 for dev in DEVICES:
     for kind in KINDS:
@@ -28,7 +40,7 @@ for dev in DEVICES:
                     'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'invite-e2e-ios', 'sessionName': tag, 'video': True, 'debug': True, 'resignApp': dev.get('resign', True)}}
             o = AppiumOptions(); o.load_capabilities(caps)
             d = webdriver.Remote('https://hub-cloud.browserstack.com/wd/hub', options=o); r['session'] = d.session_id
-            time.sleep(5)
+            time.sleep(5); r['alerts0'] = clear_alerts(d)
             try: d.terminate_app(BID)
             except Exception: pass
             url = BASE + new['link']
@@ -42,13 +54,14 @@ for dev in DEVICES:
                 except Exception as e2: r['type_err'] = repr(e2)[:150]
             for i in range(6):
                 time.sleep(3); d.get_screenshot_as_file(f'{OUT}/{tag}_0_safari_{i}.png')
+            r['alerts_safari'] = clear_alerts(d)
             try: d.activate_app(BID)
             except Exception as e: r['activate_err'] = repr(e)[:200]
-            time.sleep(25); d.get_screenshot_as_file(f'{OUT}/{tag}_1_app.png')
+            time.sleep(15); r['alerts1'] = clear_alerts(d); time.sleep(10); d.get_screenshot_as_file(f'{OUT}/{tag}_1_app.png')
             try: r['contexts'] = [str(c) for c in d.contexts]
             except Exception as e: r['ctx_err'] = repr(e)[:120]
             for _ in range(25):
-                time.sleep(4); st = http(f'state?id={iid}', 'GET')
+                time.sleep(4); clear_alerts(d, 2); st = http(f'state?id={iid}', 'GET')
                 if st.get('bound'): break
             d.get_screenshot_as_file(f'{OUT}/{tag}_2_final.png')
             r['bound'] = bool(st.get('bound')); r['evidence'] = [e.get('k') for e in (st.get('evidence') or []) if isinstance(e, dict)]; r['t'] = round(time.time() - t0)
