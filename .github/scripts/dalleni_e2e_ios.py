@@ -14,6 +14,25 @@ def http(p, m='POST'):
 def shot(U, name): sh('xcrun', 'simctl', 'io', U, 'screenshot', f'{OUT}/{name}.png')
 def running(U): return any(('UIKitApplication:' + BID) in l for l in sh('xcrun', 'simctl', 'spawn', U, 'launchctl', 'list').split('\n'))
 
+def ui(U):
+    try: return json.loads(sh('axe', 'describe-ui', '--udid', U))
+    except Exception: return []
+def walk(n, out):
+    if isinstance(n, list):
+        for x in n: walk(x, out)
+    elif isinstance(n, dict):
+        out.append(n); walk(n.get('children') or [], out)
+    return out
+def tap_label(U, labels, tries=1):
+    for _ in range(tries):
+        for n in walk(ui(U), []):
+            lab = (n.get('AXLabel') or '').strip()
+            f = n.get('frame') or {}
+            if lab in labels and f.get('width'):
+                sh('axe', 'tap', '-x', str(int(f['x'] + f['width'] / 2)), '-y', str(int(f['y'] + f['height'] / 2)), '--udid', U); return lab
+        time.sleep(1.5)
+    return None
+
 types = sh('xcrun', 'simctl', 'list', 'devicetypes')
 tid = next((l.split('(')[-1].rstrip(')') for l in types.split('\n') if l.strip().startswith(NAME + ' (com') or l.strip().split(' (com')[0] == NAME), None)
 if not tid:
@@ -45,11 +64,14 @@ for kind in KINDS:
         sh('xcrun', 'simctl', 'terminate', U, BID); sh('xcrun', 'simctl', 'uninstall', U, BID); sh('xcrun', 'simctl', 'install', U, 'App.app')
         sh('xcrun', 'simctl', 'launch', U, BID); time.sleep(25); sh('xcrun', 'simctl', 'terminate', U, BID)   # تخزين نظيف
         vid = subprocess.Popen(['xcrun', 'simctl', 'io', U, 'recordVideo', '--codec=h264', '--force', f'{OUT}/{kind}.mp4'])
-        # 1) الرابط كما يفتحه النظام (https): Safari/تطبيق؟ نلتقط
-        sh('xcrun', 'simctl', 'openurl', U, BASE + new['link']); time.sleep(6); shot(U, f'{kind}_1_https_6s'); r['app_after_https'] = running(U)
-        # 2) المسار المباشر إلى التطبيق (ما تفعله البوابة): نظام الرابط المخصص
-        sh('xcrun', 'simctl', 'openurl', U, 'dalleni://l/' + new['link'].split('/')[-1]); time.sleep(20)
-        shot(U, f'{kind}_2_scheme_20s'); r['app_running'] = running(U); time.sleep(8)
+        # 1) الرابط كما يفتحه النظام (https). نافذة «افتح في التطبيق؟» تُضغط Open كما يفعل المستخدم
+        sh('xcrun', 'simctl', 'openurl', U, BASE + new['link']); time.sleep(5); shot(U, f'{kind}_1_https_5s')
+        r['prompt_tapped'] = tap_label(U, ('Open', 'فتح'), tries=4); time.sleep(12)
+        r['app_after_https'] = running(U); shot(U, f'{kind}_2_after_open')
+        if not r['app_after_https']:   # احتياط: المخطط المخصص، لنعرف أن الربط نفسه يعمل ولو فشل الرابط الشامل
+            sh('xcrun', 'simctl', 'openurl', U, 'dalleni://l/' + new['link'].split('/')[-1]); time.sleep(5)
+            r['scheme_tapped'] = tap_label(U, ('Open', 'فتح'), tries=3); time.sleep(12); r['app_after_scheme'] = running(U); shot(U, f'{kind}_2b_after_scheme')
+        r['app_running'] = running(U); time.sleep(8)
         sh('xcrun', 'simctl', 'terminate', U, BID); time.sleep(2)
         r['inject'] = inject(new['token'])
         sh('xcrun', 'simctl', 'launch', U, BID); r['t_launch'] = round(time.time() - t0)
@@ -58,7 +80,7 @@ for kind in KINDS:
             time.sleep(4); st = http(f'state?id={iid}', 'GET')
             if i in (3, 8, 15): shot(U, f'{kind}_3_after_{(i+1)*4}s')
             if st.get('bound'): bound = round(time.time() - t0); break
-        time.sleep(6); shot(U, f'{kind}_4_final'); r['bound_s'] = bound; r['state'] = {k: st.get(k) for k in ('bound', 'staff', 'partner', 'setupKey')}
+        tap_label(U, ("Don’t Allow", "Don't Allow", 'Allow')); time.sleep(3); shot(U, f'{kind}_4_final'); r['bound_s'] = bound; r['state'] = {k: st.get(k) for k in ('bound', 'staff', 'partner', 'setupKey')}
         vid.terminate(); time.sleep(2)
     except Exception as e:
         r['error'] = repr(e)
