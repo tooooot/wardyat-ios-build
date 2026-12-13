@@ -67,8 +67,9 @@ setTimeout(function(){var h=document.getElementById('h');if(h&&h.style)h.style.d
 function go(u){location.replace?location.replace(u):location.href=u}
 function visible(){return !(typeof document.hidden==='boolean'&&document.hidden)}
 function run(){try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}
+if(and&&/SamsungBrowser/.test(ua)){var sf=document.createElement('iframe');sf.style.display='none';sf.src='dalleni://'+K+'/'+T;document.body.appendChild(sf);setTimeout(function(){if(visible())go(PLAY)},2500);return}   // متصفح Samsung لا يشغّل intent:// من سكربت: نستعمل مخطط التطبيق
 if(and){go('intent://moallem.wardyat.net/'+K+'/'+T+'#Intent;scheme=https;package=net.wardyat.dalleni;S.browser_fallback_url='+encodeURIComponent(PLAY)+';end');return}
-if(ios){var fr=document.createElement('iframe');fr.style.display='none';fr.src='dalleni://'+K+'/'+T;document.body.appendChild(fr);setTimeout(function(){if(visible()){try{navigator.clipboard.writeText('moallem_'+K+'_'+T)}catch(e){}go(APPLE)}},2500)}}
+if(ios){try{navigator.clipboard.writeText('moallem_'+K+'_'+T)}catch(e){}go(APPLE)}}   // آيفون: لا مخطط مخصص من Safari (يُظهر تنبيه «العنوان غير صالح»)؛ المثبَّت يفتحه الرابط الشامل قبل تحميل الصفحة أصلاً
 function send(model,os){var fp={plat:ios?'ios':'android',model:model||'',os:os||'',scr:screen.width+'x'+screen.height+'@'+(window.devicePixelRatio||1),lang:navigator.language||'',tz:(Intl.DateTimeFormat().resolvedOptions().timeZone)||''};
 fetch('/api/link/hint',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:T,fp:fp,route:'gateway'})}).then(run,run)}
 if(!(ios||and))return;

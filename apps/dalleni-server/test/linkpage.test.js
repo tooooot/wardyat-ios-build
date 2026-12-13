@@ -23,10 +23,11 @@ test('صفحة الدعوة: زر واحد، والربط من الصفحة (ق�
   // قرار 2026-12-12: بوابة بلا دخول من الويب. آيفون غير مثبّت: لا انتقال تلقائي (الحافظة تحتاج لمسة)، وأندرويد: intent بمرجع التثبيت
   // تلقائي: آيفون يبقى على الدخول من الصفحة حتى يُفعَّل GATEWAY_IOS=1 بعد تجربة جهاز حقيقي
   // 2026-12-13: آيفون يجرّب فتح التطبيق بإطار خفي، وإن بقيت الصفحة ظاهرة بعد ثانيتين ونصف يفتح المتجر
-  assert.match(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), /apps\.apple\.com.*\[dalleni:\/\/l\//);
+  assert.match(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), /^https:\/\/apps\.apple\.com[^\[]*$/);
   js = jsOf();
-  assert.match(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), /apps\.apple\.com.*\[dalleni:\/\/l\//);
+  assert.match(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), /^https:\/\/apps\.apple\.com[^\[]*$/);
   js = jsOf(); assert.match(run('Mozilla/5.0 (Linux; Android 16; X)'), /(^intent:\/\/moallem\.wardyat\.net\/l\/|play\.google\.com.*referrer=moallem_l_)/);
+  assert.match(run('Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/21.0 Chrome/110.0 Mobile Safari/537.36'), /play\.google\.com.*\[dalleni:\/\/l\//, 'متصفح Samsung: مخطط التطبيق ثم المتجر');
   assert.ok(html.includes('moallem_l_') && html.includes('referrer='), 'الهوية تسافر مع التثبيت');
   assert.ok(!html.includes('/go/') && !html.includes('id="web"'), 'لا دخول من الويب أبداً (قرار 2026-12-13)');
   delete process.env.GATEWAY_IOS;
