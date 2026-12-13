@@ -3,9 +3,9 @@ const os = require('os'); const path = require('path'); const fs = require('fs')
 Object.assign(process.env, { DB_FILE: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dl-link-')), 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t' });   // لا يلمس بيانات الإنتاج
 const pages = require('../lib/netpages');
 
-test('صفحة الفتح: مخطط التطبيق لمتصفح Samsung، وintent لغيره', () => {
+test('صفحة الفتح: أندرويد intent مع احتياطي المتجر', () => {
   const html = pages.linkPage({ installed: true, inv: { type: 'supervisor', name: 'منى', by: { name: 'الإدارة' } } }, 'a'.repeat(32));
-  assert.match(html, /sf\.src='dalleni:\/\/'\+K\+'\/'\+T/);
+  assert.match(html, /intent:\/\/moallem\.wardyat\.net/);
   for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
 });
 
@@ -27,7 +27,6 @@ test('صفحة الدعوة: زر واحد، والربط من الصفحة (ق�
   js = jsOf();
   assert.match(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), /^https:\/\/apps\.apple\.com[^\[]*$/);
   js = jsOf(); assert.match(run('Mozilla/5.0 (Linux; Android 16; X)'), /(^intent:\/\/moallem\.wardyat\.net\/l\/|play\.google\.com.*referrer=moallem_l_)/);
-  assert.match(run('Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/21.0 Chrome/110.0 Mobile Safari/537.36'), /play\.google\.com.*\[dalleni:\/\/l\//, 'متصفح Samsung: مخطط التطبيق ثم المتجر');
   assert.ok(html.includes('moallem_l_') && html.includes('referrer='), 'الهوية تسافر مع التثبيت');
   assert.ok(!html.includes('/go/') && !html.includes('id="web"'), 'لا دخول من الويب أبداً (قرار 2026-12-13)');
   delete process.env.GATEWAY_IOS;
