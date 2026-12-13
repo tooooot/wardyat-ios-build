@@ -402,8 +402,8 @@ const SC={
   cap('worker','الفني الآن في مهمة. ثلاثة عملاء آخرون يطلبون سباكة في نفس الدقيقة');
   const j=await (await fetch(location.pathname.replace(/\\/$/,'')+'/crowd',{method:'POST'})).json();
   if(!j.ok) fail('worker','تعذّر إنشاء العملاء الثلاثة',{error:JSON.stringify(j)});
-  N++;KIND='see';cap('worker','وصلت '+j.n+' طلبات جديدة وهو مشغول: لا تُقطع مهمته الحالية');await sleep(7000);
-  N++;KIND='see';cap('owner','المالك يرى الزحام: أربعة عملاء، فني واحد');await sleep(5000);
+  await sleep(2500);await tap('worker',['الجديد'],'الفني يفتح تبويب «الجديد» ليرى الطلبات الثلاثة التي وصلت وهو مشغول',{opt:1,timeout:8,after:2500});await sleep(5000);
+  N++;KIND='see';cap('owner','ملاحظة: شاشة المالك الرئيسية لا تُظهر الزحام (لا عدّاد للطلبات المنتظرة)');await sleep(5000);
  }),
  low:()=>FULL('first'),
  cancel:async()=>{
