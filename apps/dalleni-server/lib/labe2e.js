@@ -59,7 +59,7 @@ function state(inviteId) {
 }
 
 function handle(req, res, url, { dir, secret }) {
-  const m = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/e2e\/(new|clean|state)$/);
+  const m = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/e2e\/(new|clean|state|fp)$/);
   if (!m) return false;
   if (m[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
   if (m[2] === 'new' && req.method === 'POST') return json(res, 200, make(url.searchParams.get('kind') || 'owner-sup'));
