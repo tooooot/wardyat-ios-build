@@ -14,6 +14,14 @@ jobs:
         with: { xcode-version: latest-stable }
       - name: Build device app (unsigned; BrowserStack re-signs)
         run: |
+          python3 - <<'PY'
+          import json
+          p = 'apps/dalleni/ios/App/App/capacitor.config.json'
+          j = json.load(open(p))
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
+          j.setdefault('ios', {})['webContentsDebuggingEnabled'] = True
+          json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
+          PY
           xcodebuild -project apps/dalleni/ios/App/App.xcodeproj -scheme App -configuration Debug \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath DD \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || { tail -60 build.log; exit 1; }
