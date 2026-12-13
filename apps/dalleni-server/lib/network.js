@@ -237,9 +237,11 @@ function gatewayOk(sys) {
   return g.bound / g.n >= 0.6 * (w.bound / w.n);
 }
 // التطبيق: ما الدعوات التي زار صاحب هذا الجهاز صفحاتها قبل دقائق؟ (أسماء فقط، بلا رمز)
+const LASTM = [];   // تشخيص المختبر فقط: آخر مطابقات (مواصفات الجهاز العامة بلا رمز ولا شبكة)
+function diag() { return { match: LASTM.slice(-10), hints: liveHints().slice(-10).map((h) => ({ fp: h.fp, age: Math.round((now() - h.t) / 1000) })) }; }
 function match(fp, ip) {
   if (!hitRate('m:' + ip, 20)) return { error: 'محاولات كثيرة' };
-  const f = cleanFp(fp); const out = [];
+  const f = cleanFp(fp); const out = []; LASTM.push({ at: now(), fp: f }); if (LASTM.length > 30) LASTM.shift();
   const sure = new Set();
   for (const h of liveHints()) {
     if (!sameFp(h.fp, f)) continue;
@@ -538,4 +540,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { routeStats, gatewayOk, reconcile, settle, pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { diag, routeStats, gatewayOk, reconcile, settle, pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

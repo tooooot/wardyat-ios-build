@@ -64,6 +64,7 @@ function handle(req, res, url, { dir, secret }) {
   if (m[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
   if (m[2] === 'new' && req.method === 'POST') return json(res, 200, make(url.searchParams.get('kind') || 'owner-sup'));
   if (m[2] === 'clean' && req.method === 'POST') return json(res, 200, { ok: true, removed: clean(url.searchParams.get('id') || '') });
+  if (m[2] === 'fp' && req.method === 'GET') return json(res, 200, require('./network').diag());
   if (m[2] === 'state' && req.method === 'GET') return json(res, 200, state(url.searchParams.get('id') || ''));
   res.writeHead(405); res.end(); return true;
 }
