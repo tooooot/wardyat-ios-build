@@ -1,0 +1,32 @@
+name: معلم → اختبار نقر المحاكي
+on: { workflow_dispatch: }
+jobs:
+  tap:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Boot
+        run: |
+          U=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          print([x for k,v in d.items() if 'iOS-26' in k for x in v if x['name']=='iPhone 16 Pro'][0]['udid'])")
+          echo $U > udid; xcrun simctl boot $U; xcrun simctl bootstatus $U -b >/dev/null
+          open -a Simulator --args -CurrentDeviceUDID $U; sleep 8
+          xcrun simctl openurl $U "https://apps.apple.com/sa/app/id6822828381"; sleep 3
+          mkdir -p shots; xcrun simctl io $U screenshot shots/0.png
+      - name: idb
+        continue-on-error: true
+        run: |
+          brew tap facebook/fb >/dev/null 2>&1; brew install idb-companion 2>&1 | tail -3
+          pip3 install --break-system-packages fb-idb 2>&1 | tail -2
+          U=$(cat udid); idb --version; idb list-targets | head -5
+          idb tap --udid $U 200 800; echo tap_exit=$?
+      - name: osascript
+        continue-on-error: true
+        run: |
+          osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every window' ; echo exit=$?
+          osascript -e 'tell application "System Events" to click at {400,400}'; echo click_exit=$?
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: tap, path: shots/, retention-days: 1, if-no-files-found: ignore }
