@@ -18,6 +18,7 @@ const SCENARIOS = [
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
   ['team','▶ التحكم بالفريق: حذف دعوة، إيقاف مستخدم وإعادته'],
   ['autoack','▶ المال ٣: المحل لا يرد، وبعد ٣ أيام تُعتبر الحصة واصلة تلقائياً'], ['settle','▶ المال ٢: تسوية حصتي المحل والمشرف حتى «وصلتني»'], ['money','▶ المال: من طلب العميل حتى التسوية (إيصاله، أرباح الفني، دخل المحل والمشرف، سداد العمولة وتأكيد المالك)'], ['rteam', '▶ توظيف: المالك يرى جيشه ويتحوّل لون المدعو'], ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
+  ['crowd','▶ الازدحام: أربعة عملاء معاً وفني واحد مشغول'],
   ['full', '▶ العمل كاملاً حتى الدفع والتقييم'], ['chase', '▶ فني لا يتحرك: ملاحقة حتى المالك'], ['cancel', '▶ العميل يلغي طلبه'], ['nofind', '▶ طلب بلا فني: المحل ثم المشرف ثم المالك'], ['low', '▶ تقييم منخفض']];
 
 // ── البث المباشر: متصفح الاختبار على GitHub يرفع لقطة كل ثانيتين، وصفحة المشاهدة تعرضها
@@ -238,7 +239,7 @@ async function common(){
  await see('worker',['أنا في الطريق','في الطريق','مهامي'],'الفني يُبلَّغ: اختارك العميل، توجّه إليه',40);
 }
 const W=(t,c,o={})=>tap('worker',t,c,{alt:['مهامي'],...o});
-async function FULL(which){await common();
+async function FULL(which,mid){await common();if(mid) await mid();
   await see('worker',['بدأت الكشف','وصلت','أنا في الطريق'],'الخادم يقرأ موقع الفني: «في الطريق» ثم «وصل» تلقائياً بلا ضغط',90);
   await W(['أنا في الطريق'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
   await W(['وصلت'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
@@ -397,6 +398,13 @@ const SC={
  settle:()=>SETTLE(),
  autoack:()=>AUTOACK(),
  full:()=>FULL(),
+ crowd:()=>FULL(0,async()=>{
+  cap('worker','الفني الآن في مهمة. ثلاثة عملاء آخرون يطلبون سباكة في نفس الدقيقة');
+  const j=await (await fetch(location.pathname.replace(/\\/$/,'')+'/crowd',{method:'POST'})).json();
+  if(!j.ok) fail('worker','تعذّر إنشاء العملاء الثلاثة',{error:JSON.stringify(j)});
+  N++;KIND='see';cap('worker','وصلت '+j.n+' طلبات جديدة وهو مشغول: لا تُقطع مهمته الحالية');await sleep(7000);
+  N++;KIND='see';cap('owner','المالك يرى الزحام: أربعة عملاء، فني واحد');await sleep(5000);
+ }),
  low:()=>FULL('first'),
  cancel:async()=>{
   await sendReq();
@@ -460,6 +468,12 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const i = all[0]; res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(i ? { link: net.view(i).link, type: i.type, name: i.name, n: all.length } : { link: null })); return true;
   }
+  const cw = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/crowd$/);   // ثلاثة عملاء تجريبيين يطلبون سباكة معاً (يُلغيهم reset)
+  if (cw && req.method === 'POST') {
+    if (cw[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    crowd(dir).then((o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); }, (e) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: String(e && e.message || e) })); });
+    return true;
+  }
   const au = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/auto$/);   // تشغيل/إيقاف الخطوات التلقائية للفني (الملاحقة تحتاج فنياً لا يتحرك)
   if (au && req.method === 'POST') {
     if (au[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
@@ -492,6 +506,20 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
 }
 
 // بداية السيناريو من الصفر: تُلغى طلبات العالم التجريبي الجارية وتُغلق ملاحقاتها، والفني غير متصل
+async function crowd() {
+  const db = d(); const L = db.lab5; if (!L) return { ok: false, error: 'المختبر غير مهيّأ' };
+  const http = require('http'); const out = [];
+  for (let i = 1; i <= 3; i++) {
+    const key = 'crowd' + i; let u = db.users[L.users[key]];
+    if (!u) { u = { id: store.id('u'), phone: '9665000099' + (70 + i), createdAt: Date.now() }; db.users[u.id] = u; L.users[key] = u.id; }
+    Object.assign(u, { role: 'customer', name: `عميل ${i + 1} (تجربة)`, test: true, lab: true, recOk: false });
+    const t = store.token(); db.sessions[t] = u.id; store.save();
+    const body = JSON.stringify({ craft: 'plumbing', lat: 21.5433 + i * 0.001, lng: 39.1728, desc: `تسريب مياه، عميل ${i + 1}` });
+    out.push(await new Promise((ok) => { const rq = http.request({ host: '127.0.0.1', port: Number(process.env.PORT || 8080), path: '/api/requests', method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t, 'content-length': Buffer.byteLength(body) } }, (r) => { r.resume(); r.on('end', () => ok(r.statusCode === 200)); }); rq.on('error', () => ok(false)); rq.end(body); }));
+  }
+  return { ok: out.every(Boolean), n: out.filter(Boolean).length };
+}
+
 function reset() {
   const db = d(); const L = db.lab5; if (!L) return { ok: true, n: 0 };
   L.auto = true;
