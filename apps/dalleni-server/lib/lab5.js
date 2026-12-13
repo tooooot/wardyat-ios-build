@@ -333,7 +333,7 @@ const SC={
   await tap('owner',['لا، لم أرسل'],'يترك الرسالة: يرسلها بيده لاحقاً',{opt:1,timeout:5,after:900});
   const DEAD=(await (await fetch(location.pathname.replace(/\\/$/,'')+'/invite')).json()).link;
   await tap('owner',['المزيد'],'يضغط «المزيد» في بطاقة المدعو',{after:1500});
-  await tap('owner',['حذف الدعوة'],'«حذف الدعوة»: يتوقف رابطها عن العمل',{after:1200});
+  await tap('owner',['حذف الدعوة'],'«حذف الدعوة»: يُلغى رابطها',{after:1200});
   await tap('owner',['^احذف'],'يؤكد الحذف',{after:1800});
   cap('customer','المدعو يفتح الرابط الذي حُذف');{const u=new URL(DEAD,location.href);await call('customer','go',{url:ORIG('customer')+u.pathname+u.search})}
   await see('customer',['تعذّر فتح الرابط','غير صالح'],'المدعو يفتح الرابط المحذوف: لا دعوة ولا دخول',30);await sleep(4000);
