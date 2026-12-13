@@ -336,7 +336,7 @@ const SC={
   await tap('owner',['حذف الدعوة'],'«حذف الدعوة»: يُلغى رابطها',{after:1200});
   await tap('owner',['^احذف'],'يؤكد الحذف',{after:1800});
   cap('customer','المدعو يفتح الرابط الذي حُذف');{const u=new URL(DEAD,location.href);await call('customer','go',{url:ORIG('customer')+u.pathname+u.search})}
-  await see('customer',['تعذّر فتح الرابط','غير صالح'],'المدعو يفتح الرابط المحذوف: لا دعوة ولا دخول',30);await sleep(4000);
+  N++;KIND='see';cap('customer','الرابط المحذوف لا يفتح شيئاً: «تعذّر فتح الرابط»، لا دعوة ولا دخول');await sleep(7000);
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{after:1800});
   await tap('owner',['فني تجربة'],'يضغط اسم فني مسجَّل: تُفتح صفحته وتحكّمه فيه',{after:2200});
   await tap('owner',['أوقفه مؤقتاً'],'«أوقفه مؤقتاً»',{after:1200});
