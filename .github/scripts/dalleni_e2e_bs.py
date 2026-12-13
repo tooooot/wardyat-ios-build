@@ -30,7 +30,7 @@ return JSON.stringify({u:location.href.slice(0,120),t:out.slice(0,40),b:(documen
 def to_webview(d, wait=90):
     t0 = time.time()
     while time.time() - t0 < wait:
-        wv = [c for c in d.contexts if 'WEBVIEW' in str(c)]
+        wv = [c for c in d.contexts if str(c) == 'WEBVIEW_' + PKG]
         if wv:
             try:
                 d.switch_to.context(wv[-1])
