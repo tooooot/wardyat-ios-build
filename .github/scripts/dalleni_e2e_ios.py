@@ -66,7 +66,9 @@ for kind in KINDS:
         vid = subprocess.Popen(['xcrun', 'simctl', 'io', U, 'recordVideo', '--codec=h264', '--force', f'{OUT}/{kind}.mp4'])
         # 1) الرابط كما يفتحه النظام (https). نافذة «افتح في التطبيق؟» تُضغط Open كما يفعل المستخدم
         sh('xcrun', 'simctl', 'openurl', U, BASE + new['link']); time.sleep(5); shot(U, f'{kind}_1_https_5s')
-        r['prompt_tapped'] = tap_label(U, ('Open', 'فتح'), tries=4); time.sleep(12)
+        dis = tap_label(U, ("Don’t Allow", "Don't Allow", 'Allow Once'), tries=2)   # نافذة الموقع من أول تشغيل قد تغطي نافذة «افتح؟»
+        r['dismissed'] = dis; time.sleep(2)
+        r['prompt_tapped'] = tap_label(U, ('Open', 'فتح'), tries=5); time.sleep(12)
         r['app_after_https'] = running(U); shot(U, f'{kind}_2_after_open')
         if not r['app_after_https']:   # احتياط: المخطط المخصص، لنعرف أن الربط نفسه يعمل ولو فشل الرابط الشامل
             sh('xcrun', 'simctl', 'openurl', U, 'dalleni://l/' + new['link'].split('/')[-1]); time.sleep(5)
