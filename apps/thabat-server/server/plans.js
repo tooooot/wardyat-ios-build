@@ -60,6 +60,22 @@ function groupUnits(keys, loc, type, amount) {
   push(); return out;
 }
 
+// مرساة الربط: بداية نصف الصفحة (سطر 1 أو 9) أو بداية السورة أيهما أقرب. ترجع مفاتيح الآيات المحفوظة التي تسبق `key` موصولة.
+// إن كانت `key` أول آية في نصفها رجعنا نصفاً كاملاً قبلها، فيبقى الربط عبر الحد بين النصفين.
+function linkBack(queueKeys, known, loc, key) {
+  const halfOf = k => { const l = loc && loc[k]; return Array.isArray(l) && l.length && l[0][0] > 0 ? l[0][0] * 2 + (l[0][1] > 8 ? 1 : 0) : null; };
+  const out = []; let min = halfOf(key), cur = key;
+  for (let i = queueKeys.indexOf(key) - 1; i >= 0; i--) {
+    const k = queueKeys[i];
+    if (k.slice(0, 3) !== key.slice(0, 3) || +k.slice(3) !== +cur.slice(3) - 1 || !known.has(k)) break;
+    const h = halfOf(k);
+    if (!out.length) { if (h === null || min === null) { out.push(k); break; } if (h < min) min = h; }
+    if (h === null || h < min) break;
+    out.unshift(k); cur = k;
+  }
+  return out;
+}
+
 // تقدّم التلاوة اليوم: سجل القراءة [{date, kind:'read', pages}] → {done, target, left, complete}
 function readingToday(log, readPages, date) {
   const done = (log || []).filter(s => s.kind === 'read' && s.date === date && s.status !== 'rejected').reduce((a, s) => a + Math.max(0, +s.pages || 0), 0);
@@ -78,4 +94,4 @@ const READ_PAGES = Array.from({ length: 604 }, (_, i) => i + 1);
 const nextReadPage = p => { const i = READ_PAGES.indexOf(+p); return READ_PAGES[(i + 1) % READ_PAGES.length]; };
 const cleanReadPage = p => READ_PAGES.includes(+p) ? +p : READ_PAGES[0];
 
-module.exports = { READ_PAGES, nextReadPage, cleanReadPage, dayPassage, KINDS, TYPES, RANGE, MAX_READ_PAGES, cleanMember, cleanAmount, cleanAge, spanOf, groupUnits, readingToday };
+module.exports = { READ_PAGES, nextReadPage, cleanReadPage, dayPassage, KINDS, TYPES, RANGE, MAX_READ_PAGES, cleanMember, cleanAmount, cleanAge, spanOf, groupUnits, linkBack, readingToday };

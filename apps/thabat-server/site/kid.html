@@ -286,8 +286,9 @@ function startV2() {
   // ربط المقطع: يسمّع آيات مقطع اليوم بالترتيب متتالية (تدريب بلا تسجيل نتيجة)
   if (kind0 === 'link') {
     const done = (S.passage || []).filter(x => x.done), L = done.filter(x => x.key.slice(0, 3) === (done[0] || {}).key.slice(0, 3));
-    if (L.length < 2) return void (location.href = '/app');
-    const c = chainOf(L), go = () => lesson(c, 'link', false, home);
+    const B = L.length ? (S.linkFrom || {})[L[0].key] || [] : [];
+    if (B.length + L.length < 2) return void (location.href = '/app');
+    const c = chainOf([...B, ...L]), go = () => lesson(c, 'link', false, home);
     if (window.NATIVE) return go();
     return show(el('div', { class: 'card', style: 'text-align:center;margin-top:12vh' },
       el('div', { class: 'mute' }, 'ربط المقطع'), el('h1', {}, `سورة ${c.name} — ${AR_DIGITS(c.i)}`),
@@ -336,11 +337,13 @@ function lesson(u, kind, extra, after) {
     const P = S.passage || [], j = P.findIndex(x => x.key === u.key), p = j > 0 ? (P[j - 1].done ? P[j - 1] : null) : j === 0 ? S.before : S.beforeNext;
     return p && p.key < u.key && p.key.slice(0, 3) === u.key.slice(0, 3) ? p : null;
   })();
-  const head = prev && (u.subs ? (S.passage || []).find(x => x.key === u.key) : u);
+  // بعد الحفظ: الربط من بداية نصف الصفحة أو السورة حتى آخر آية حُفظت الآن (تُلتقط قبل الحفظ لأن S تتغيّر بعده)
+  const back = kind === 'new' ? (S.linkFrom || {})[u.key] || (prev ? [prev] : []) : [];
+  const own = u.subs ? u.keys.map(k => (S.passage || []).find(x => x.key === k)) : [u];
   function afterSave(method) {
-    if (!head) return doneScreen(method);
+    if (!back.length) return doneScreen(method);
     if (!TEST) try { const ca = window.Capacitor && window.Capacitor.Plugins.CoachAlarm; if (ca && S.self && method !== 'pending' && S.newToday) ca.done({ task: 'ayah' }).catch(() => {}); } catch (_) {}
-    lesson(chainOf([prev, head]), 'link', false, () => doneScreen(method));
+    lesson(chainOf([...back, ...own]), 'link', false, () => doneScreen(method));
   }
   const full = kind !== 'review';   // new وpractice: استماع وترديد ثم تسميع؛ review: تسميع فقط
   const L = { fails: 0 }, T0 = Date.now();
@@ -412,20 +415,24 @@ function lesson(u, kind, extra, after) {
     }
   const canRecG = () => V2 && kind !== 'practice' && S.recordVoice !== false && Rec.supported();
   const main_ = () => (CH ? chunkStep(0) : full ? stepLoop() : stepRecite());
-  const linkRounds = (extra, g) => { const J = S.quick ? 1 : Math.max(1, Math.min(3, +S.repeats || 3)); return [
+  const linkRounds = (extra, g, max) => { const J = max || (S.quick ? 1 : Math.max(1, Math.min(3, +S.repeats || 3))); return [
     ...Array.from({ length: J }, (_, i) => ({ slow: false, listen: true, ...extra, g, lv: 0, tag: 'الربط', n: i + 1, of: J })),
     ...Array.from({ length: J }, (_, i) => ({ slow: false, ...extra, g, lv: 3, tag: 'الربط', n: i + 1, of: J }))]; };
   const run = () => {
-    if (kind === 'link') return stepLoop({ plan: linkRounds({ subs: u.subs.map((_, i) => i) }, 0), next: after, label: 'تم الربط ✓' });
+    if (kind === 'link') {   // القصير: تكرار ثلاثاً؛ الطويل: استماع وترديد مرة. ثم يسمّعه كله من حفظه
+      const all = { subs: u.subs.map((_, i) => i) };
+      return stepLoop({ plan: linkRounds(all, 0, words.length > 30 ? 1 : 0), next: () => stepWarm('الآن سمّع من أول الربط إلى آخره من حفظك', 'سمّعتها ✓', after), label: 'سمّعها من حفظك' });
+    }
     if (kind === 'warm') return stepWarm();
     return prev ? lesson(chainOf([prev]), 'warm', false, main_) : main_();
   };
   // تسميع السابقة من الذاكرة قبل الجديدة: الكلمات مخفية (اللمس يكشف)، بلا تسجيل ولا حكم
-  function stepWarm() {
+  function stepWarm(text = 'أولاً: سمّع الآية السابقة من حفظك', btn = 'سمّعتها ← الآية الجديدة', next = after) {
+    LOOP++; stopAudio();
     const pg = page(); pg.box.onReady = c => c.setHidden(() => true);
-    setDock(topCard(''), el('div', { class: 'say' }, 'أولاً: سمّع الآية السابقة من حفظك'),
+    setDock(topCard(''), el('div', { class: 'say' }, text),
       el('button', { class: 'btn ghost', onclick: () => { pg.box.c && pg.box.c.setHidden(() => false); playAll(); } }, '🔊 اكشف واستمع'),
-      el('button', { class: 'btn gold', onclick: () => { stopAudio(); after(); } }, 'سمّعتها ← الآية الجديدة'));
+      el('button', { class: 'btn gold', onclick: () => { stopAudio(); next(); } }, btn));
     PEND.zoom.classList.add('slim'); show(pg.host);
   }
 
@@ -545,7 +552,7 @@ function lesson(u, kind, extra, after) {
     const main = el('button', { class: 'btn', disabled: true, onclick: () => main.onact && main.onact() }, '…');
     const pause = el('button', { class: 'ibtn', 'aria-label': 'إيقاف مؤقت', onclick: toggle }, '⏸');
     // استئناف الدرس: إن خرج الولد في منتصف الحلقة يعود من حيث وقف (لليوم نفسه وللآية نفسها فقط)
-    const PK = `ayah_prog:${TOKEN}:${u.key}:${kind}:${opt.chunkIdx === undefined ? 'x' : opt.chunkIdx}`, TODAY = new Date().toISOString().slice(0, 10);
+    const PK = `ayah_prog:${TOKEN}:${u.key}${kind === 'link' ? '+' + u.keys.length : ''}:${kind}:${opt.chunkIdx === undefined ? 'x' : opt.chunkIdx}`, TODAY = new Date().toISOString().slice(0, 10);
     const savedR = TEST ? 0 : (() => { try { const v = JSON.parse(localStorage.getItem(PK) || 'null'); return v && v.d === TODAY && v.n === plan.length && v.r > 0 && v.r <= plan.length ? v.r : 0; } catch (_) { return 0; } })();
     const saveR = n => { if (!TEST) try { localStorage.setItem(PK, JSON.stringify({ d: TODAY, n: plan.length, r: n })); } catch (_) {} };
     let r = savedR, playing = false, skip = null, live = null;

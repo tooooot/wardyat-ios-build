@@ -124,3 +124,18 @@ test('اللمس: كل كلمة في صفحات التلاوة لها توقيت
   }
   assert.ok(tot > 70000, 'تغطية المصحف كله'); assert.ok(gaps / tot < 0.05, 'فجوات التوقيت أقل من 5%: ' + gaps + '/' + tot);   // الفجوات (≈2%) تُقدَّر بالاستيفاء في touch.js
 });
+
+test('الربط: من بداية نصف الصفحة أو السورة، ويعبر الحد عند أول النصف', () => {
+  const { linkBack } = require('../server/plans');
+  const k = i => '002' + String(i).padStart(3, '0');
+  const q = [1, 2, 3, 4, 5, 6].map(k), all = new Set(q);
+  const loc = { [k(1)]: [[2, 1, 3]], [k(2)]: [[2, 4, 8]], [k(3)]: [[2, 9, 10]], [k(4)]: [[2, 11, 15]], [k(5)]: [[3, 1, 4]], [k(6)]: [[3, 5, 7]] };
+  assert.deepEqual(linkBack(q, all, loc, k(1)), []);                  // أول السورة
+  assert.deepEqual(linkBack(q, all, loc, k(2)), [k(1)]);
+  assert.deepEqual(linkBack(q, all, loc, k(3)), [k(1), k(2)]);        // أول النصف الثاني: النصف الأول كله
+  assert.deepEqual(linkBack(q, all, loc, k(4)), [k(3)]);              // من بداية النصف
+  assert.deepEqual(linkBack(q, all, loc, k(5)), [k(3), k(4)]);        // أول صفحة جديدة
+  assert.deepEqual(linkBack(q, all, loc, k(6)), [k(5)]);
+  assert.deepEqual(linkBack(q, new Set([k(3)]), loc, k(5)), []);      // ما قبلها غير محفوظ
+  assert.deepEqual(linkBack(q, new Set([k(2), k(3), k(4)]), loc, k(5)), [k(3), k(4)]);
+});
