@@ -334,7 +334,7 @@ const SC={
   const DEAD=(await (await fetch(location.pathname.replace(/\\/$/,'')+'/invite')).json()).link;
   await tap('owner',['المزيد'],'يضغط «المزيد» في بطاقة المدعو',{after:1500});
   await tap('owner',['حذف الدعوة'],'«حذف الدعوة»: يتوقف رابطها عن العمل',{after:1200});
-  await tap('owner',['احذف'],'يؤكد الحذف',{after:1800});
+  await tap('owner',['^احذف'],'يؤكد الحذف',{after:1800});
   cap('customer','المدعو يفتح الرابط الذي حُذف');{const u=new URL(DEAD,location.href);await call('customer','go',{url:ORIG('customer')+u.pathname+u.search})}
   await see('customer',['تعذّر فتح الرابط','غير صالح'],'المدعو يفتح الرابط المحذوف: لا دعوة ولا دخول',30);await sleep(4000);
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{after:1800});
@@ -344,7 +344,7 @@ const SC={
   await see('owner',['موقوف مؤقتاً'],'حالته صارت «موقوف مؤقتاً»',30);
   await see('worker',['موقوف'],'جوال الفني: «حسابك موقوف من الإدارة»',40);
   await tap('owner',['أعده للعمل'],'المالك يعيده للعمل',{after:1200});
-  await tap('owner',['شكاوى العملاء','أعده'],'يؤكد',{opt:1,timeout:4,after:1800});
+  await tap('owner',['^أعده','^نعم','^شكاوى العملاء'],'يؤكد',{opt:1,timeout:4,after:1800});
   await see('owner',['يعمل'],'حالته عادت «يعمل»',30);await sleep(5000)},
  rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
  rteam:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
