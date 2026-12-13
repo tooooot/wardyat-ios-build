@@ -24,20 +24,12 @@ test('صفحة الدعوة: زر واحد، والربط من الصفحة (ق�
   // تلقائي: آيفون يبقى على الدخول من الصفحة حتى يُفعَّل GATEWAY_IOS=1 بعد تجربة جهاز حقيقي
   // 2026-12-13: آيفون يجرّب فتح التطبيق بإطار خفي، وإن بقيت الصفحة ظاهرة بعد ثانيتين ونصف يفتح المتجر
   assert.match(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), /apps\.apple\.com.*\[dalleni:\/\/l\//);
-  process.env.GATEWAY_IOS = '1'; js = jsOf();
+  js = jsOf();
   assert.match(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'), /apps\.apple\.com.*\[dalleni:\/\/l\//);
   js = jsOf(); assert.match(run('Mozilla/5.0 (Linux; Android 16; X)'), /(^intent:\/\/moallem\.wardyat\.net\/l\/|play\.google\.com.*referrer=moallem_l_)/);
   assert.ok(html.includes('moallem_l_') && html.includes('referrer='), 'الهوية تسافر مع التثبيت');
-  assert.ok(html.includes('id="web"'), 'الدخول من المتصفح خيار ثانوي');
+  assert.ok(!html.includes('/go/') && !html.includes('id="web"'), 'لا دخول من الويب أبداً (قرار 2026-12-13)');
   delete process.env.GATEWAY_IOS;
-});
-
-test('GATEWAY=0 يغلق البوابة كلها: دخول من الصفحة', () => {
-  process.env.GATEWAY = '0';
-  const html = pages.linkPage({ inv: { type: 'supervisor', name: 'منى', by: { name: 'الإدارة' } } }, 'b'.repeat(32));
-  const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('/api/link/hint'));
-  assert.ok(js.includes('"and":false') && js.includes('"ios":false'));
-  delete process.env.GATEWAY;
 });
 
 test('إحصاء المسارات: تتوقف البوابة تلقائياً إن ربط الويب أكثر منها بوضوح', () => {
