@@ -60,6 +60,28 @@ for dev in DEVICES:
             time.sleep(15); r['alerts1'] = clear_alerts(d); time.sleep(10); d.get_screenshot_as_file(f'{OUT}/{tag}_1_app.png')
             try: r['contexts'] = [str(c) for c in d.contexts]
             except Exception as e: r['ctx_err'] = repr(e)[:120]
+            # مرحلة الدخول: لا يمكن آلياً الضغط على نافذة Apple/Google الأصلية؛ نحقن جلسة المدعو داخل التطبيق كما يفعل الدخول بعد نجاحه
+            wv = None; t1 = time.time()
+            while time.time() - t1 < 120 and not wv:
+                try:
+                    cs = [str(c) for c in d.contexts]; r['contexts'] = cs
+                    wv = next((c for c in cs if c.startswith('WEBVIEW') and 'Safari' not in c and 'about' not in c), None)
+                except Exception as e: r['ctx_err'] = repr(e)[:100]
+                if not wv: clear_alerts(d, 2); time.sleep(5)
+            r['webview'] = wv
+            if wv:
+                d.switch_to.context(wv)
+                for _ in range(30):
+                    try:
+                        if d.execute_script("return !!document.querySelector('flt-glass-pane')"): break
+                    except Exception: pass
+                    time.sleep(2)
+                d.execute_script('localStorage.setItem("flutter.pending_link", arguments[0])', json.dumps('/l/' + new['link'].split('/')[-1]))
+                d.execute_script('localStorage.setItem("flutter.token", arguments[0])', json.dumps(new['token']))
+                d.execute_script('location.reload()'); time.sleep(6)
+                try: d.switch_to.context('NATIVE_APP')
+                except Exception: pass
+                r['injected'] = True
             for _ in range(25):
                 time.sleep(4); clear_alerts(d, 2); st = http(f'state?id={iid}', 'GET')
                 if st.get('bound'): break
