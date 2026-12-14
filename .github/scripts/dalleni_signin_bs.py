@@ -49,7 +49,20 @@ L('flutter texts', d.execute_script(JS))
 CLICK = """var want=arguments[0];var els=[].slice.call(document.querySelectorAll('flt-semantics'));
 var e=els.find(function(x){return ((x.getAttribute('aria-label')||x.textContent||'').indexOf(want)>=0)});
 if(!e) return 'none';var r=e.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2,w:window.innerWidth,h:window.innerHeight})"""
-pos = d.execute_script(CLICK, 'Google'); L('google button', pos)
+def tap_rel(fx, fy):
+    d.switch_to.context('NATIVE_APP'); sz = d.get_window_size()
+    d.execute_script('mobile: clickGesture', {'x': int(sz['width'] * fx), 'y': int(sz['height'] * fy)}); time.sleep(4)
+    d.switch_to.context(wv())
+def sem():
+    d.execute_script("""var ph=document.querySelector('flt-semantics-placeholder');if(ph){var r=ph.getBoundingClientRect();['pointerdown','pointerup','click','focus'].forEach(function(t){try{ph.dispatchEvent(new (t.indexOf('pointer')==0?PointerEvent:Event)(t,{bubbles:true,clientX:r.left+2,clientY:r.top+2}))}catch(e){}})}""")
+    time.sleep(2); return d.execute_script(JS)
+# الصفحة الرئيسية للضيف: أيقونة الحساب أعلى اليمين تفتح شاشة الدخول
+tap_rel(0.90, 0.086); shot('after_profile_tap'); L('after profile', sem())
+for _ in range(3):
+    pos = d.execute_script(CLICK, 'Google')
+    if pos != 'none': break
+    L('retry sem', sem()); time.sleep(2)
+L('google button', pos)
 if pos == 'none':
     shot('no_google_button'); L('texts', d.execute_script(JS))
 else:
