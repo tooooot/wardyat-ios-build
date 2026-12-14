@@ -63,6 +63,7 @@ if True:
     d.switch_to.context('NATIVE_APP')
     sz = d.get_window_size(); x, y = int(sz['width'] * 0.5), 1430
     L('tap', x, y, 'size', sz); d.tap([(x, y)], 120); time.sleep(5)
+    done = set()
     for step in range(30):
         shot(f's{step}')
         try: pk = d.current_package
@@ -83,7 +84,13 @@ if True:
             edits = d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')
             if edits:
                 pwd = 'forgot password' in low or 'enter your password' in low or 'show password' in low
-                edits[0].click(); edits[0].send_keys(PW if pwd else EM); L('typed password' if pwd else 'typed email'); time.sleep(1); d.press_keycode(66)
+                key = 'pw' if pwd else 'em'
+                if key not in done:
+                    edits[0].click(); edits[0].clear(); edits[0].send_keys(PW if pwd else EM); done.add(key); L('typed password' if pwd else 'typed email'); time.sleep(1)
+                try: d.hide_keyboard()
+                except Exception: pass
+                time.sleep(1)
+                if not click_text('next', 'التالي'): d.press_keycode(66)
             elif click_text('add account', 'إضافة حساب', 'continue', 'متابعة'): pass
             elif click_text('i agree', 'أوافق', 'accept', 'agree', 'got it', 'skip', 'not now', 'لاحقاً', 'تخطي'): pass
         except Exception as e:
