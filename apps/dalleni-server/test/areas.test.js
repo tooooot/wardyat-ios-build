@@ -120,3 +120,17 @@ test('محل راسله المالك بيده: لا يظهر للمشرف ضمن
   assert.equal(g.items.find((x) => x.shopId === 'ow0').byOwner, true);
   assert.equal((await call('POST', `/api/admin/areas/${d3.id}/invite`, { shopId: 'ow0' }, key)).s, 400);
 });
+
+test('محل دعاه مشرف آخر لا يظهر لغيره ولا يُراسَل مرتين', async () => {
+  const d4 = districts.list()[18]; const D = store.data();
+  for (let i = 0; i < 3; i++) D.shops['ot' + i] = { id: 'ot' + i, name: 'محل مشترك ' + i, craft: 'plumbing', lat: d4.lat, lng: d4.lng, status: 'unreached', phone: '96655800' + (1000 + i), ratingCount: 30 - i };
+  const a = (await call('POST', '/api/admin/staff', { name: 'مشرف أ', role: 'area', districts: [d4.id] })).j.key;
+  const b = (await call('POST', '/api/admin/staff', { name: 'مشرف ب', role: 'area', districts: [d4.id] })).j.key;
+  assert.equal((await call('POST', `/api/admin/areas/${d4.id}/invite`, { shopId: 'ot0' }, a)).s, 200);
+  const gb = (await call('GET', `/api/admin/areas/${d4.id}`, null, b)).j.groups.find((x) => x.craft === 'plumbing');
+  const it = gb.items.find((x) => x.shopId === 'ot0'); assert.ok(it.byOther, 'يظهر مغلقاً'); assert.equal(it.invite, null);
+  assert.ok(!gb.items.filter((x) => !x.byOther && !x.byOwner).some((x) => x.shopId === 'ot0'));
+  assert.equal((await call('POST', `/api/admin/areas/${d4.id}/invite`, { shopId: 'ot0' }, b)).s, 400);
+  const ga = (await call('GET', `/api/admin/areas/${d4.id}`, null, a)).j.groups.find((x) => x.craft === 'plumbing');
+  assert.ok(ga.items.find((x) => x.shopId === 'ot0').invite, 'صاحبه يراه');
+});

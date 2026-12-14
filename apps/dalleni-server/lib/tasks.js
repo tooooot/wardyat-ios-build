@@ -164,7 +164,8 @@ function launchTasks(admin, owner) {
   for (const id of areas.launchIds()) {
     if (own && !own.has(id)) continue;
     const dd = require('./districts').list().find((x) => x.id === id); if (!dd) continue;
-    const pl = areas.plan(id); if (!pl) continue;
+    const sidBy = owner ? null : (Object.entries(d().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);
+    const pl = areas.plan(id, owner ? { type: 'owner', id: 'owner' } : { type: 'supervisor', id: sidBy }); if (!pl) continue;
     const have = areas.supervisorsOf(id).length > 0; const total = pl.groups.reduce((n, g) => n + g.target, 0);
     const invited = pl.groups.reduce((n, g) => n + g.invited, 0); const joined = pl.groups.reduce((n, g) => n + g.joined, 0);
     if (owner && !have) {

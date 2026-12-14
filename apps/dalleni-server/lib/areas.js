@@ -64,8 +64,8 @@ function groupsOf(items) {
     const all = items.filter((i) => i.craftId === c.id);
     const joined = all.filter((i) => i.partner || (i.invite && ['linked', 'setup'].includes(i.invite.status)));
     const lost = all.filter((i) => !joined.includes(i) && i.invite && i.invite.status === 'sent' && i.sentAt && Date.now() - i.sentAt > WAIT);
-    const byOwner = all.filter((i) => i.byOwner && !joined.includes(i));
-    const pool = all.filter((i) => !joined.includes(i) && !lost.includes(i) && !i.byOwner && i.phone);
+    const byOwner = all.filter((i) => (i.byOwner || i.byOther) && !joined.includes(i));
+    const pool = all.filter((i) => !joined.includes(i) && !lost.includes(i) && !i.byOwner && !i.byOther && i.phone);
     const pids = new Set(parts.filter((p) => p.status === 'active' && joined.some((j) => j.shopId === p.shopId)).map((p) => p.id));
     const techs = workers.filter((w) => !w.test && w.partnerId && pids.has(w.partnerId)).length;
     const target = SLOTS + (joined.length && techs < joined.length * 2 ? EXTRA : 0);
@@ -80,11 +80,13 @@ function candidates(districtId, by) {
   const own = by.type === 'owner' ? null : mine(by.id); if (own && !own.has(districtId)) return null;
   const type = by.forType || (by.type === 'owner' ? 'supervisor' : 'shop');
   const sent = invitesFor(type); const partners = Object.values(d().partners || {});
+  const ownerPhones = new Set(Object.values(d().shops || {}).filter((x) => x.ownerContactedAt && x.phone).map((x) => x.phone));
   const items = (byDistrict().get(districtId) || []).map((s) => {
     const inv = s.phone && sent.find((v) => v.phone === s.phone);
-    return { shopId: s.id, name: s.name.replace(/\s+/g, ' ').slice(0, 60), craft: craftName(s.craft), craftId: s.craft, byOwner: !!s.ownerContactedAt, sentAt: inv ? (inv.sentAt || null) : null, rating: s.rating || null, reviews: s.ratingCount || 0,
+    const mineInv = !inv || (inv.by && inv.by.type === (by.type === 'owner' ? 'owner' : 'supervisor') && String(inv.by.id) === String(by.id || 'owner'));
+    return { shopId: s.id, name: s.name.replace(/\s+/g, ' ').slice(0, 60), craft: craftName(s.craft), craftId: s.craft, byOwner: !!s.ownerContactedAt || ownerPhones.has(s.phone), byOther: mineInv ? null : ((inv.by && inv.by.name) || 'غيرك'), sentAt: inv ? (inv.sentAt || null) : null, rating: s.rating || null, reviews: s.ratingCount || 0,
       phone: s.phone || null, km: Math.round(km(dd, s) * 10) / 10, mapUrl: relevance.mapUrl(s),
-      partner: partners.some((p) => p.shopId === s.id && p.userId), invite: inv ? network.view(inv) : null };
+      partner: partners.some((p) => p.shopId === s.id && p.userId), invite: mineInv && inv ? network.view(inv) : null };
   });
   // من له جوال أولاً، ثم الأكبر نشاطاً
   items.sort((a, b) => (b.phone ? 1 : 0) - (a.phone ? 1 : 0) || b.reviews - a.reviews || (b.rating || 0) - (a.rating || 0) || a.km - b.km);
@@ -96,6 +98,7 @@ function invite(districtId, shopId, by, normPhone) {
   const c = candidates(districtId, by); if (!c) return { error: 'الحي غير متاح لك' };
   const s = c.items.find((x) => x.shopId === shopId); if (!s) return { error: 'المحل غير موجود في هذا الحي' };
   if (s.byOwner && by.type !== 'owner') return { error: 'راسل المالك هذا المحل من قبل: لا تراسله أنت' };
+  if (s.byOther) return { error: `دعاه ${s.byOther} من قبل: لا تراسله أنت` };
   if (!s.phone) return { error: 'لا جوال محفوظ لهذا المحل' };
   const extra = c.type === 'supervisor' ? { district: districtId, districtName: c.district.name, shopId } : { shopId };
   const r = network.add(c.type, [{ name: s.name, phone: s.phone }], by, extra, normPhone);
@@ -117,11 +120,11 @@ function bareDistricts() {
 const launchIds = () => String(process.env.LAUNCH_DISTRICTS || 'dy1o47h').split(',').map((x) => x.trim()).filter(Boolean);
 const mineIds = (staffId) => mine(String(staffId || '').slice(0, 10));
 // خطة التوسع: لكل مهنة كم دُعي وكم انضم ومن التالي بالمراسلة (دعوات المحلات لا المشرفين)
-function plan(districtId) {
-  const c = candidates(districtId, { type: 'owner', forType: 'shop' }); if (!c) return null;
+function plan(districtId, by) {
+  const c = candidates(districtId, { ...(by || { type: 'owner', id: 'owner' }), forType: 'shop' }); if (!c) return null;
   const groups = (c.groups || []).map((g) => {
-    const live = g.items.filter((i) => !i.lost && !i.byOwner);
-    const invited = live.filter((i) => i.invite && !['linked', 'setup'].includes(i.invite.status) && !i.partner).length;
+    const live = g.items.filter((i) => !i.lost && !i.byOwner && !i.byOther);
+    const invited = live.filter((i) => i.invite && !['linked', 'setup'].includes(i.invite.status) && !i.partner).length + (!by || by.type === 'owner' ? g.items.filter((i) => i.byOther).length : 0);
     return { craft: g.craft, name: g.name, target: g.target, joined: g.joined, lost: g.lost, invited, short: g.short, next: live.find((i) => i.phone && !i.invite && !i.partner) || null };
   });
   return { district: c.district, groups };

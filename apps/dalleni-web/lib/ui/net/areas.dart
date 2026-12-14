@@ -57,6 +57,7 @@ class AreasScreen extends StatefulWidget {
 class _AreasState extends State<AreasScreen> {
   Map<String, dynamic>? data;
   String? err;
+  int _t = 0;
 
   @override
   void initState() {
@@ -155,7 +156,7 @@ class _AreaState extends State<AreaScreen> {
       if (s['rating'] != null) '★ ${s['rating']}',
       if ((s['reviews'] as num) > 0) '${s['reviews']} تقييماً',
     ].join(' · ');
-    final stage = s['byOwner'] == true ? 'راسله المالك من قبل: لا تراسله' : s['lost'] == true ? 'لم يرد خلال 48 ساعة، حلّ محلّه بديل' : linked ? 'مرتبط ✓' : inv == null ? (s['phone'] == null ? 'لا جوال محفوظ' : 'لم يُراسل') : (_status[inv['status']] ?? '');
+    final stage = s['byOther'] != null ? 'دعاه ${s['byOther']} من قبل: لا تراسله' : s['byOwner'] == true ? 'راسله المالك من قبل: لا تراسله' : s['lost'] == true ? 'لم يرد خلال 48 ساعة، حلّ محلّه بديل' : linked ? 'مرتبط ✓' : inv == null ? (s['phone'] == null ? 'لا جوال محفوظ' : 'لم يُراسل') : (_status[inv['status']] ?? '');
     return Card(
       key: Key('cand_${s['shopId']}'),
       color: next ? taskFill : null,
@@ -171,7 +172,7 @@ class _AreaState extends State<AreaScreen> {
           Text(stage, style: const TextStyle(color: Color(0xFF8A4B00), fontWeight: FontWeight.w700)),
           Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
             if (s['mapUrl'] != null) TextButton(onPressed: () => safeOpen(context, '${s['mapUrl']}'), child: const Text('الخريطة')),
-            if (s['phone'] != null && !linked && s['byOwner'] != true)
+            if (s['phone'] != null && !linked && s['byOwner'] != true && s['byOther'] == null)
               FilledButton(
                 key: Key('invite_${s['shopId']}'),
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size(96, 48)),
@@ -182,6 +183,71 @@ class _AreaState extends State<AreaScreen> {
         ]),
       ),
     );
+  }
+
+  bool _sentOf(Map<String, dynamic> s) { final i = s['invite']; return i is Map && i['status'] != 'new'; }
+
+  /// حملة المشرف: قائمة لكل مهنة، وبطاقة واحدة للمحل التالي (رسالة ثم فيديو) وزر واحد
+  Widget _campaign(List<Map<String, dynamic>> groups) {
+    if (_t >= groups.length) _t = 0;
+    final g = groups[_t];
+    List<Map<String, dynamic>> live(Map<String, dynamic> x) => maps(x['items']).where((s) => s['lost'] != true && s['byOwner'] != true && s['byOther'] == null).toList();
+    bool isDone(Map<String, dynamic> s) => s['partner'] == true || _sentOf(s);
+    List<Map<String, dynamic>> todo(Map<String, dynamic> x) => live(x).where((s) => s['phone'] != null && !isDone(s)).toList();
+    final mine = live(g);
+    final doneN = mine.where(isDone).length;
+    final td = todo(g);
+    final nextIdx = [for (var k = 1; k <= groups.length; k++) (_t + k) % groups.length].where((k) => todo(groups[k]).isNotEmpty).firstOrNull;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+        for (var k = 0; k < groups.length; k++)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: ChoiceChip(
+              key: Key('camp_tab_${groups[k]['craft']}'),
+              showCheckmark: false,
+              selected: k == _t,
+              label: Text('${groups[k]['name']} ${live(groups[k]).where(isDone).length}/${live(groups[k]).length}'),
+              onSelected: (_) => setState(() => _t = k),
+            ),
+          ),
+      ])),
+      const SizedBox(height: 8),
+      LinearProgressIndicator(value: mine.isEmpty ? 0 : doneN / mine.length, minHeight: 8),
+      const SizedBox(height: 10),
+      Card(
+        key: const Key('camp_card'),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('قائمة ${g['name']} · $doneN من ${mine.length}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            if (td.isEmpty) ...[
+              Text(mine.isEmpty ? 'لا محلات جاهزة لهذه المهنة الآن.' : 'انتهت قائمة ${g['name']} ✓', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              if (nextIdx != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: FilledButton(key: const Key('camp_next_trade'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)), onPressed: () => setState(() => _t = nextIdx), child: Text('ابدأ قائمة ${groups[nextIdx]['name']}')),
+                ),
+            ] else ...[
+              Text('${td.first['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+              Text([if (td.first['rating'] != null) '★ ${td.first['rating']}', '${td.first['km']} كم'].join(' · '), style: const TextStyle(color: muted)),
+              const SizedBox(height: 10),
+              const Text('١) الرسالة تُفتح في محادثته مباشرة. ٢) ثم الفيديو: يصير أول محادثة في واتساب.', style: TextStyle(color: muted)),
+              const SizedBox(height: 10),
+              FilledButton(
+                key: const Key('camp_go'),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(60)),
+                onPressed: () => _send(td.first),
+                child: const Text('أرسل الرسالة والفيديو', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ]),
+        ),
+      ),
+      for (final s in maps(g['items']).where((s) => s['byOther'] != null || s['byOwner'] == true))
+        Padding(padding: const EdgeInsets.only(top: 4), child: Text('${s['name']}: ${s['byOther'] != null ? 'دعاه ${s['byOther']}' : 'راسله المالك'}', style: const TextStyle(color: muted, fontSize: 13))),
+    ]);
   }
 
   @override
@@ -205,15 +271,17 @@ class _AreaState extends State<AreaScreen> {
                 if (session.isOwner) OutlinedButton.icon(key: const Key('area_add_self'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddSupervisorScreen(district: {'id': widget.id, 'name': d['district']['name'], 'reachable': list.where((s) => s['phone'] != null).length}))).then((_) => load()), icon: const Icon(Icons.person_add_alt_1), label: const Text('أضيف مشرفاً باسمه وجواله')),
                 const SizedBox(height: 6),
                 if (list.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا محلات محفوظة في هذا الحي. أضف محلاً من جهات اتصالك.', textAlign: TextAlign.center))),
+                if (!sup && groups.isNotEmpty) _campaign(groups) else ...[
                 if (groups.isEmpty) for (final s in list) _row(s, identical(s, next)),
-                for (final g in groups) ...[
-                  Padding(
-                    key: Key('group_${g['craft']}'),
-                    padding: const EdgeInsets.only(top: 14, bottom: 4),
-                    child: Text('${g['name']} · ${maps(g['items']).where((s) => s['lost'] != true && s['partner'] != true).length} للمراسلة${(g['joined'] as num) > 0 ? ' · انضم ${g['joined']}' : ''}${(g['reserve'] as num) > 0 ? ' · بدلاء ${g['reserve']}' : ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                  ),
-                  if ((g['short'] as num) > 0) Text('ينقص ${g['short']} محلات: لا يوجد في الحي أكثر من هذا العدد.', style: const TextStyle(color: muted)),
-                  for (final s in maps(g['items'])) _row(s, identical(s, next)),
+                  for (final g in groups) ...[
+                    Padding(
+                      key: Key('group_${g['craft']}'),
+                      padding: const EdgeInsets.only(top: 14, bottom: 4),
+                      child: Text('${g['name']} · ${maps(g['items']).where((s) => s['lost'] != true && s['partner'] != true).length} للمراسلة${(g['joined'] as num) > 0 ? ' · انضم ${g['joined']}' : ''}${(g['reserve'] as num) > 0 ? ' · بدلاء ${g['reserve']}' : ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    ),
+                    if ((g['short'] as num) > 0) Text('ينقص ${g['short']} محلات: لا يوجد في الحي أكثر من هذا العدد.', style: const TextStyle(color: muted)),
+                    for (final s in maps(g['items'])) _row(s, identical(s, next)),
+                  ],
                 ],
               ]),
             ),
