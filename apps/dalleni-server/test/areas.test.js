@@ -91,3 +91,14 @@ test('السكرتير يقود افتتاح الحي: المالك يعيّن �
   assert.ok(nx, 'المحل التالي للسباكة'); assert.equal(nx.fix.op, 'post'); assert.equal(nx.fix.thenWa, true);
   for (const it of [...o2, ...st]) for (const f of [it.fix, ...(it.alts || [])]) assert.notEqual(f && f.op, 'call');
 });
+
+test('بعد إرسال دعوة المشرف يظهر في سكرتيره فوراً زر الفيديو التعريفي', async () => {
+  const d9 = districts.list()[12];
+  store.data().shops.vid1 = { id: 'vid1', name: 'محل الفيديو', craft: 'paint', lat: d9.lat, lng: d9.lng, status: 'unreached', phone: '966555009001', ratingCount: 9 };
+  const mk = await call('POST', '/api/admin/staff', { name: 'مشرف الفيديو', role: 'area', districts: [d9.id] }); const key = mk.j.key;
+  const r = await call('POST', `/api/admin/areas/${d9.id}/invite`, { shopId: 'vid1' }, key); assert.equal(r.s, 200);
+  assert.ok(!(await call('GET', '/api/admin/tasks', null, key)).j.items.some((x) => x.id.startsWith('nm:')), 'قبل الإرسال لا فيديو');
+  assert.equal((await call('POST', `/api/admin/invites/${r.j.invite.id}/sent`, {}, key)).s, 200);
+  const t = (await call('GET', '/api/admin/tasks', null, key)).j.items.find((x) => x.id.startsWith('nm:'));
+  assert.ok(t, 'مهمة الفيديو'); assert.equal(t.fix.op, 'wa'); assert.match(t.what, /الفيديو التعريفي/);
+});

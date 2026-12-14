@@ -184,6 +184,20 @@ function launchTasks(admin, owner) {
   return out;
 }
 
+// الرسالة التالية بعد الدعوة فوراً: بعد إرسال الرابط يظهر في «السكرتير» زر إرسال الفيديو التعريفي، ثم فيديو المهام بعد تسجيله (أمر المالك 2026-12-14)
+function nextMsgTasks(admin, owner) {
+  const network = require('./network'); const out = [];
+  const sid = owner ? null : (Object.entries(d().staff || {}).find(([, x]) => x.name === admin.name && x.role === 'area') || [''])[0].slice(0, 10);
+  for (const inv of Object.values(network.invites())) {
+    if (inv.doneAt || !inv.sentAt || !inv.by || /\(تجربة\)/.test(inv.name || '')) continue;
+    if (owner ? inv.by.type !== 'owner' : !(inv.by.type === 'supervisor' && sid && inv.by.id === sid)) continue;
+    const v = network.view(inv); const nx = (v.stg || {}).next; if (!nx || nx.kind === 'intro') continue;
+    out.push({ id: `nm:${inv.id}:${nx.kind}`, icon: 'ondemand_video', sev: 'warn', what: `أرسل ${nx.label} إلى «${inv.name}»`, why: nx.kind === 'video' ? 'وصله الرابط؛ الخطوة التالية فيديو يشرح له المعلم' : 'سجّل بالرابط؛ الخطوة التالية فيديو شرح المهام',
+      todo: 'تفتح رسالة واتساب جاهزة فيها الفيديو، تُرسلها بنفسك', fix: stageFix(inv, v) });
+  }
+  return out;
+}
+
 function bareAreaTasks(owner) {
   const areas = require('./areas');
   return areas.bareDistricts().slice(0, 3).map((b) => {
@@ -856,6 +870,7 @@ function list(admin, scope, ctx = {}) {
   const push = (t) => { if (t && !items.some((x) => x.id === t.id)) items.push(t); };
   if (!lab) require('./cover').hireTasks(admin).forEach(push);
   try { launchTasks(admin, owner).forEach(push); } catch (e) { /* لا شيء */ }
+  try { nextMsgTasks(admin, owner).forEach(push); } catch (e) { /* لا شيء */ }
   moneyTasks(admin, scope).forEach(push);   // الاعتراضات والصرف الشهري (2026-12-10)
   for (const w of Object.values(d().workers).filter((x) => x.hold && x.hold.justified && !x.hold.kept && x.hold.by && ['m', 'a'].includes(x.hold.by.side) && (!!x.test === lab))) {
     const r0 = d().requests[w.hold.request]; if (!owner && !(r0 && scope.inScope(admin, r0))) continue;
