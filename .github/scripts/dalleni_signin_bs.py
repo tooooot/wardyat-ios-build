@@ -51,7 +51,7 @@ var e=els.find(function(x){return ((x.getAttribute('aria-label')||x.textContent|
 if(!e) return 'none';var r=e.getBoundingClientRect();return JSON.stringify({x:r.left+r.width/2,y:r.top+r.height/2,w:window.innerWidth,h:window.innerHeight})"""
 def tap_rel(fx, fy):
     d.switch_to.context('NATIVE_APP'); sz = d.get_window_size()
-    d.execute_script('mobile: clickGesture', {'x': int(sz['width'] * fx), 'y': int(sz['height'] * fy)}); time.sleep(4)
+    d.tap([(int(sz['width'] * fx), int(sz['height'] * fy))], 120); time.sleep(4)
     d.switch_to.context(wv())
 def sem():
     d.execute_script("""var ph=document.querySelector('flt-semantics-placeholder');if(ph){var r=ph.getBoundingClientRect();['pointerdown','pointerup','click','focus'].forEach(function(t){try{ph.dispatchEvent(new (t.indexOf('pointer')==0?PointerEvent:Event)(t,{bubbles:true,clientX:r.left+2,clientY:r.top+2}))}catch(e){}})}""")
@@ -74,7 +74,7 @@ else:
     # الـWebView يملأ الشاشة غالباً: نحاول y بعد إزاحة شريط الحالة
     off = sz['height'] - p['h'] * sy
     x, y = int(p['x'] * sx), int(p['y'] * sy + max(off, 0))
-    L('tap', x, y, 'size', sz); d.execute_script('mobile: clickGesture', {'x': x, 'y': y}); time.sleep(5)
+    L('tap', x, y, 'size', sz); d.tap([(x, y)], 120); time.sleep(5)
     for step in range(30):
         shot(f's{step}')
         pk = d.current_package; txt = native_texts(); L('step', step, pk, txt)
