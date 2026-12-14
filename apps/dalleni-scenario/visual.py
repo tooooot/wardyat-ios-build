@@ -26,6 +26,18 @@ if SCN == 'build':   # فريق الفني: ثلاث دعوات بمراحل م�
         if _st == 'linked': _v.update({'boundAt': _n - 1800000, 'doneAt': _n - 1700000, 'msgs': {'video': _n - 3000000}})
         _d['invites']['vb%d' % _i] = _v
     json.dump(_d, open(os.path.join(DB, 'db.json'), 'w'), ensure_ascii=False)
+if SCN == 'grow':   # فريق المحل: دعوات فنيين بمراحل مختلفة (جوالات وهمية)
+    import time
+    _d = json.load(open(os.path.join(DB, 'db.json')))
+    _d['partners']['plab1'] = {'id': 'plab1', 'name': 'محل تجربة', 'phone': '966500009961', 'type': 'shop', 'area': 'حي التجربة', 'code': 'LABX', 'token': 'ab' * 16, 'createdAt': int(time.time() * 1000), 'status': 'active', 'test': True}
+    _d['lab5'] = {'users': {}, 'tokens': {}, 'partnerId': 'plab1'}
+    _n = int(time.time() * 1000); _by = {'type': 'shop', 'id': 'plab1', 'name': 'محل تجربة'}
+    for _i, (_nm, _st) in enumerate([('خالد الدوسري', 'linked'), ('بلال أحمد', 'msg'), ('رامي عبدالله', 'new'), ('سلطان الشمري', 'new')]):
+        _v = {'id': 'vg%d' % _i, 'token': 'tg%d' % _i, 'type': 'worker', 'name': _nm, 'phone': '96650030%04d' % _i, 'by': _by, 'createdAt': _n - 86400000, 'expiresAt': _n + 86400000 * 7, 'shopPartnerId': 'plab1'}
+        if _st != 'new': _v['sentAt'] = _n - 3600000
+        if _st == 'linked': _v.update({'boundAt': _n - 1800000, 'doneAt': _n - 1700000, 'msgs': {'video': _n - 3000000}})
+        _d['invites']['vg%d' % _i] = _v
+    json.dump(_d, open(os.path.join(DB, 'db.json'), 'w'), ensure_ascii=False)
 if SCN == 'camp':   # بيانات تجربة للحملة: حي المنتزهات بمشرف وثلاثون محلاً وهمياً (جوالات وهمية، لا إرسال)
     import hashlib, time
     _d = json.load(open(os.path.join(DB, 'db.json')))
