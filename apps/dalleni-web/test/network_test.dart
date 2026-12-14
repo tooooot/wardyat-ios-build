@@ -685,7 +685,7 @@ void main() {
     expect(sent, contains('/l/abc'));
   });
 
-  testWidgets('الدعوة داخل التطبيق: المحادثة بلا رابط المقطع، ثم الفيديوهان ملفين بخطوتين', (t) async {
+  testWidgets('الدعوة داخل التطبيق: المحادثة بلا رابط المقطع، ثم الفيديوهان رابطاً في محادثة الرقم نفسه', (t) async {
     await setupApp(t, user: me());
     resetInviteVideoGuard();
     String wa(String ph) => 'https://wa.me/$ph?text=${Uri.encodeComponent('السلام عليكم\nمقطع قصير:\nhttps://moallem.wardyat.net/v/sup.mp4\n\nرابطك:\nhttps://moallem.wardyat.net/l/abc')}';
@@ -708,7 +708,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('sent_yes')));
     await t.pumpAndSettle();
-    expect(shared, ['v/sup.mp4|966555000111', 'v/guide-sup.mp4|966555000111']);
+    expect(shared, isEmpty);   // الفيديو رابطاً داخل رسالة تفتح محادثة الرقم مباشرة
+    expect(launched.length, 3);
+    expect(launched[1], contains('966555000111'));
+    expect(Uri.parse(launched[1]).queryParameters['text'], contains('v/sup.mp4'));
+    expect(launched[2], contains('966555000111'));
+    expect(Uri.parse(launched[2]).queryParameters['text'], contains('v/guide-sup.mp4'));
     await t.tap(find.byKey(const Key('invite_steps_close')));
     await t.pumpAndSettle();
   });
