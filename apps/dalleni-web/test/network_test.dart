@@ -702,11 +702,7 @@ void main() {
     expect(shared, isEmpty);
     await t.tap(find.byKey(const Key('invite_step_2')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('sent_yes')));
-    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('invite_step_3')));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('sent_yes')));
     await t.pumpAndSettle();
     expect(shared, isEmpty);   // الفيديو رابطاً داخل رسالة تفتح محادثة الرقم مباشرة
     expect(launched.length, 3);
