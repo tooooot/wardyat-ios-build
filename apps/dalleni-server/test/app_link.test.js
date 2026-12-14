@@ -150,3 +150,9 @@ test('معاينة حساب حقيقي: قراءة فقط ومسجَّلة، و�
   const inv = (await call('GET', `/api/partner/${net.shop.token}/invites`)).j;
   assert.equal(inv.items.filter((i) => i.type === 'worker').length, 4);
 });
+
+test('صفحة التحكم تعيد userId للمالك فقط (لزر المعاينة)', async () => {
+  const sal = Object.values(store.data().workers).find((x) => x.name === 'سالم');
+  const v = await call('GET', `/api/admin/control/worker/${sal.id}`, null, { key: 'k' });
+  assert.equal(v.s, 200); assert.equal(v.j.userId, sal.userId);
+});

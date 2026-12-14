@@ -2943,7 +2943,7 @@ async function admin(req, res, url, body) {
     // بيئة التجربة: المالك يبدّل لحساب تجريبي معزول بضغطة (عميل/فني/موظف بأي دور/مشرف حي) ويعود لحسابه من الشريط
     if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
     const as = String(body.as || ''); const t = (d.tryDemo = d.tryDemo || {});
-    const mkUser = (key, phone, role, name) => { let u = d.users[t[key]]; if (!u) { u = { id: store.id('u'), phone, role, name, test: true, createdAt: now() }; d.users[u.id] = u; t[key] = u.id; } return u; };
+    const mkUser = (key, phone, role, name) => { let u = d.users[t[key]]; if (!u) { u = { id: store.id('u'), phone, role, name, test: true, createdAt: now() }; d.users[u.id] = u; t[key] = u.id; } if (u.recOk == null) u.recOk = false; return u; };
     const session = (u) => { for (const [tk, uid] of Object.entries(d.sessions)) if (uid === u.id) delete d.sessions[tk]; const tk = store.token(); d.sessions[tk] = u.id; store.save(); return tk; };
     if (as === 'customer') { const u = mkUser('customer', '966500009911', 'customer', 'عميل تجربة'); return send(res, 200, { token: session(u), as, label: 'عميل' }); }
     // محل تجربة بلا مشرف حقيقي (لا create: لا ترشيح لمشرف)، وفريق دعوات وهمي بمراحل مختلفة لرحلة «ابنِ فريقك»
