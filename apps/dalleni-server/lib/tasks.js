@@ -176,11 +176,9 @@ function launchTasks(admin, owner) {
       out.push({ id: `launchplan:${id}`, icon: 'flag', sev: 'info', what: `خطة توسع حي ${dd.name}`, why: `دُعي ${invited} من ${total} · انضم ${joined}`, todo: invited ? 'تابع المشرف: من لم يردّ يحلّ محلّه بديل تلقائياً' : 'المشرف لم يبدأ المراسلة بعد: ذكّره', fix: { label: 'افتح الخطة', op: 'open', go: `area:${id}` } });
       continue;
     }
-    for (const g of pl.groups) {
-      if (!g.next) continue;
-      out.push({ id: `launchnext:${id}:${g.craft}`, icon: 'send', sev: 'warn', what: `راسل محل ${g.name} في ${dd.name}: ${g.next.name}`, why: `دُعي ${g.invited} من ${g.target} · انضم ${g.joined}${g.lost ? ` · لم يرد ${g.lost}` : ''}`, todo: 'تفتح رسالة واتساب جاهزة، تُرسلها بنفسك',
-        fix: { label: `راسل ${g.next.name}`, op: 'post', path: `/api/admin/areas/${id}/invite`, body: { shopId: g.next.shopId }, thenWa: true, done: 'جهزت الدعوة؛ أرسلها من الواتساب' } });
-    }
+    const todo = pl.groups.filter((g) => g.next); if (!todo.length) continue;
+    out.push({ id: `launchhub:${id}`, icon: 'campaign', sev: 'warn', what: `حملة ${dd.name}: ${todo.length} مهن فيها محلات بانتظارك`, why: `دُعي ${invited} من ${total} · انضم ${joined}`, todo: 'افتح الحملة: قائمة لكل مهنة، وبطاقة واحدة للمحل التالي (رسالة ثم فيديو)',
+      fix: { label: 'افتح الحملة', op: 'open', go: `area:${id}` } });
   }
   return out;
 }

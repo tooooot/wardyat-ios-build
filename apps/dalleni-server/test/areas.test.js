@@ -87,8 +87,8 @@ test('السكرتير يقود افتتاح الحي: المالك يعيّن �
   assert.ok(l, 'مهمة ابدأ الحي'); assert.equal(l.fix.go, `area:${lv.id}`);
   const mk = await call('POST', '/api/admin/staff', { name: 'مشرف المنتزهات', role: 'area', districts: [lv.id] }); assert.equal(mk.s, 200);
   const o2 = (await call('GET', '/api/admin/tasks')).j.items; assert.ok(o2.find((x) => x.id === `launchplan:${lv.id}`)); assert.ok(!o2.find((x) => x.id === `launch:${lv.id}`));
-  const st = (await call('GET', '/api/admin/tasks', null, mk.j.key)).j.items; const nx = st.find((x) => x.id === `launchnext:${lv.id}:plumbing`);
-  assert.ok(nx, 'المحل التالي للسباكة'); assert.equal(nx.fix.op, 'post'); assert.equal(nx.fix.thenWa, true);
+  const st = (await call('GET', '/api/admin/tasks', null, mk.j.key)).j.items; const nx = st.find((x) => x.id === `launchhub:${lv.id}`);
+  assert.ok(nx, 'مهمة افتح الحملة'); assert.equal(nx.fix.op, 'open'); assert.equal(nx.fix.go, `area:${lv.id}`);
   for (const it of [...o2, ...st]) for (const f of [it.fix, ...(it.alts || [])]) assert.notEqual(f && f.op, 'call');
 });
 
