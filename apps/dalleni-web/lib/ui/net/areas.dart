@@ -271,7 +271,7 @@ class _AreaState extends State<AreaScreen> {
                 if (session.isOwner) OutlinedButton.icon(key: const Key('area_add_self'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddSupervisorScreen(district: {'id': widget.id, 'name': d['district']['name'], 'reachable': list.where((s) => s['phone'] != null).length}))).then((_) => load()), icon: const Icon(Icons.person_add_alt_1), label: const Text('أضيف مشرفاً باسمه وجواله')),
                 const SizedBox(height: 6),
                 if (list.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا محلات محفوظة في هذا الحي. أضف محلاً من جهات اتصالك.', textAlign: TextAlign.center))),
-                if (!sup && groups.isNotEmpty) _campaign(groups) else ...[
+                if (groups.isNotEmpty) _campaign(groups) else ...[
                 if (groups.isEmpty) for (final s in list) _row(s, identical(s, next)),
                   for (final g in groups) ...[
                     Padding(
