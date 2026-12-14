@@ -27,7 +27,7 @@ test('العميل المنتظر: بلا محل عنده فني يكون الف
   delete d.requests.q1.expandedAt;
   const sup = tasks.list({ role: 'area', name: 'س', districts: [] }, scope).items.find((x) => x.id === 'req:q1');
   if (sup) assert.equal(sup.fix.go, 'addshop', 'المشرف يجنّد المحل');
-  assert.ok(b.alts.some((x) => x.op === 'call' && x.phone === '966555000002'));
+  assert.ok(b.alts.some((x) => x.op === 'wa' && /wa\.me\/966555000002/.test(x.url)));
   assert.ok(it.indexOf(a) < 2 && it.indexOf(b) < 2, 'المنتظرون أولاً');
   assert.ok(!it.some((x) => x.id.startsWith('al:') && /q1|q2/.test(JSON.stringify(x.fix))), 'لا يتكرر الطلب نفسه كتنبيه');
 });
@@ -100,7 +100,7 @@ test('رضا العميل: الإلغاء لتأخرنا يُسأل آلياً �
   assert.ok(!it.some((x) => /^(lost|sad):q3$/.test(x.id)), 'لم يجب بعد: لا بطاقة'); assert.ok(sad); assert.equal(sad.sev, 'critical');
   assert.ok(sad.alts.some((a) => a.go === 'request:q4'), 'ملف الإجراء للتعويض');
   d.requests.q3.satisfaction = { ok: false, at: now };
-  const s3 = list().find((x) => x.id === 'sad:q3'); assert.ok(s3); assert.match(s3.fix.path, /q3\/revive$/); assert.ok(s3.alts.some((a) => a.op === 'call'), 'الاتصال بديل');
+  const s3 = list().find((x) => x.id === 'sad:q3'); assert.ok(s3); assert.match(s3.fix.path, /q3\/revive$/); assert.ok(s3.alts.some((a) => a.op === 'wa'), 'الواتساب بديل');
   assert.ok(tasks.followed({ request: 'q3', kind: 'unhappy' }, admin).ok);
   assert.ok(!list().some((x) => x.id === 'sad:q3'));
 });
