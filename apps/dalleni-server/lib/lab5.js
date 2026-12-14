@@ -468,6 +468,16 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const i = all[0]; res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(i ? { link: net.view(i).link, type: i.type, name: i.name, n: all.length } : { link: null })); return true;
   }
+  const dc = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/discover$/);   // سحب محلات حي واحد من Google ضمن السقفين (بأمر المالك)
+  if (dc && req.method === 'POST') {
+    if (dc[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const q = url.searchParams; const done = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    const dd = require('./districts').list().find((x) => x.id === q.get('d'));
+    if (!dd) { done({ ok: false, error: 'no district' }); return true; }
+    const places = require('./places'); const out = { district: dd.name, crafts: {} };
+    (async () => { for (const c of String(q.get('c') || '').split(',').filter(Boolean)) { try { out.crafts[c] = await places.discover({ craft: c, lat: dd.lat, lng: dd.lng }); } catch (e) { out.crafts[c] = { error: String(e && e.message || e) }; } } out.usage = places.usage()[places.monthKey()] || 0; out.cap = places.cap(); done(out); })();
+    return true;
+  }
   const cw = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/crowd$/);   // ثلاثة عملاء تجريبيين يطلبون سباكة معاً (يُلغيهم reset)
   if (cw && req.method === 'POST') {
     if (cw[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
