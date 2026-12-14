@@ -119,6 +119,7 @@ class AreaScreen extends StatefulWidget {
 class _AreaState extends State<AreaScreen> {
   Map<String, dynamic>? data;
   String? err;
+  int _t = 0;
 
   @override
   void initState() {
