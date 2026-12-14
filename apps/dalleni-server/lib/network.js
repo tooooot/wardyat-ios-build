@@ -60,7 +60,7 @@ function message(inv, fromName) {
   const M = require('./msgs'); const lang = inv.lang && M.LANGS.includes(inv.lang) ? inv.lang : M.inferLang(inv.phone);
   const flat = Number(process.env.SUPERVISOR_FLAT || 2);
   const first = lang === 'ar'
-    ? { supervisor: inv.districtName ? `محلكم من محلات ${inv.districtName} المعروفة، ونرشّحكم مشرفاً للحي في «معلم»: تضيفون محلات الحي وتتابعونها، ولكم ${flat} ريال عن كل طلب مكتمل منها.` : M.SUP().ar, shop: M.FIRST.shop.ar, worker: M.FIRST.worker.ar, est: M.FIRST.est.ar }[inv.type]
+    ? { supervisor: inv.districtName ? `محلكم من محلات ${inv.districtName} المعروفة، ونرشّحكم مشرفاً للحي في «معلم»: تضيفون محلات الحي وتتابعونها، ولكم ${flat} ريال عن كل طلب مكتمل منها.` : M.SUP().ar, shop: `${M.FIRST.shop.ar}\nولكم ${require('./partners').sponsorFlat()} ريال عن كل طلب مدفوع ينجزه أي فني من فريقكم.`, worker: M.FIRST.worker.ar, est: M.FIRST.est.ar }[inv.type]
     : { supervisor: M.SUP()[lang], shop: M.FIRST.shop[lang], worker: M.FIRST.worker[lang], est: M.FIRST.est[lang] }[inv.type];
   // أسماء لا يطابقها send_invite في التطبيقات القديمة، فترسل رابط المقطع الجديد بدل الملف القديم المضمّن
   const base = { supervisor: 'sup', shop: 'shop-v2', worker: 'tech-v2', est: 'est' }[inv.type];
