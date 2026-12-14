@@ -58,7 +58,7 @@ const _tabsByRole = <String, List<String>>{
   'disputes': ['alerts', 'requests', 'inbox'],
   'quality': ['workers', 'requests'],
   'support': ['alerts', 'convos', 'customers', 'requests'],
-  'area': ['today', 'requests', 'inbox', 'persons'],
+  'area': ['camp', 'today', 'requests', 'inbox', 'persons'],
   'marketer': ['work'],
   'finance': ['today', 'work'],
 };
@@ -153,6 +153,7 @@ const _meta = <String, (String, IconData)>{
   'people': ('المسجلون', Icons.how_to_reg_outlined),
   'persons': ('الأشخاص', Icons.groups_outlined),
   'inbox': ('الرسائل', Icons.chat_bubble_outline),
+  'camp': ('الحملة', Icons.campaign_outlined),
 };
 const _status = {'searching': 'يبحث', 'open': 'مفتوح', 'waiting': 'انتظار', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'كشف', 'quoted': 'فاتورة بانتظار العميل', 'working': 'يعمل', 'awaiting_payment': 'بانتظار الدفع كاشاً', 'done': 'منتهٍ', 'cancelled': 'ملغي'};
 
@@ -423,6 +424,7 @@ class _StaffHomeState extends State<StaffHome> {
         'convos' => const _ConvosTab(),
         'requests' => const _RequestsTab(),
         'inbox' => const MessagesView(),
+        'camp' => const CampTab(),
         'persons' => _PeopleTab(key: ValueKey('persons$_segN'), segs: _segsFor(_role), initial: _seg),
         'customers' => const CustomersAdminView(),
         'work' => const _WorkTab(),

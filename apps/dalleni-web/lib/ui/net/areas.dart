@@ -110,8 +110,10 @@ class _AreasState extends State<AreasScreen> {
 
 /// مرشحو الحي: الأكبر أولاً، والمطلوب الآن أول من لم يُراسل
 class AreaScreen extends StatefulWidget {
-  const AreaScreen({super.key, required this.id});
+  const AreaScreen({super.key, required this.id, this.embedded = false});
   final String id;
+  /// داخل تبويب «الحملة»: بلا شريط علوي ولا سفلي
+  final bool embedded;
   @override
   State<AreaScreen> createState() => _AreaState();
 }
@@ -258,10 +260,7 @@ class _AreaState extends State<AreaScreen> {
     final list = groups.isNotEmpty ? [for (final g in groups) ...maps(g['items'])] : maps(d?['items']);
     final next = list.where((s) => s['lost'] != true && s['byOwner'] != true).where((s) => s['phone'] != null && s['invite'] == null && s['partner'] != true).firstOrNull;
     final sup = d?['type'] == 'supervisor';
-    return Scaffold(
-      appBar: AppBar(title: Text(d == null ? 'الحي' : '${d['district']['name']}')),
-      bottomNavigationBar: staffNavBar(context),
-      body: d == null
+    final content = d == null
           ? Center(child: err == null ? const CircularProgressIndicator() : Text(err!))
           : RefreshIndicator(
               onRefresh: load,
@@ -285,7 +284,45 @@ class _AreaState extends State<AreaScreen> {
                   ],
                 ],
               ]),
-            ),
+            );
+    if (widget.embedded) return content;
+    return Scaffold(
+      appBar: AppBar(title: Text(d == null ? 'الحي' : '${d['district']['name']}')),
+      bottomNavigationBar: staffNavBar(context),
+      body: content,
     );
+  }
+}
+
+/// تبويب «الحملة» للمشرف: قوائم حيّه بمهنها، تُفتح مباشرة بلا بطاقة سكرتير
+class CampTab extends StatefulWidget {
+  const CampTab({super.key});
+  @override
+  State<CampTab> createState() => _CampTabState();
+}
+
+class _CampTabState extends State<CampTab> {
+  List<Map<String, dynamic>>? rows;
+  String? err;
+
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      try {
+        final j = await Api.get('/api/admin/areas');
+        if (mounted) setState(() => rows = maps(j['items']));
+      } on ApiError catch (e) {
+        if (mounted) setState(() => err = e.message);
+      }
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = rows;
+    if (r == null) return Center(child: err == null ? const CircularProgressIndicator() : Text(err!));
+    if (r.isEmpty) return const Center(child: Padding(padding: EdgeInsets.all(30), child: Text('لم يُسند إليك حي بعد.', textAlign: TextAlign.center)));
+    return AreaScreen(key: ValueKey('camp${r.first['id']}'), id: '${r.first['id']}', embedded: true);
   }
 }
