@@ -86,7 +86,13 @@ if True:
                 pwd = 'forgot password' in low or 'enter your password' in low or 'show password' in low
                 key = 'pw' if pwd else 'em'
                 if key not in done:
-                    edits[0].click(); edits[0].clear(); edits[0].send_keys(PW if pwd else EM); done.add(key); L('typed password' if pwd else 'typed email'); time.sleep(1)
+                    if pwd:
+                        d.tap([(540, 1010)], 120); time.sleep(1)
+                        from selenium.webdriver.common.action_chains import ActionChains
+                        ActionChains(d).send_keys(PW).perform()
+                    else:
+                        edits[0].click(); edits[0].clear(); edits[0].send_keys(EM)
+                    done.add(key); L('typed password' if pwd else 'typed email'); time.sleep(1)
                 time.sleep(1)
                 d.tap([(995, 2150)], 120); L('tapped keyboard go')
             elif click_text('add account', 'إضافة حساب', 'continue', 'متابعة'): pass
