@@ -31,11 +31,13 @@ const _reasons = {
 };
 
 class ControlScreen extends StatefulWidget {
-  const ControlScreen({super.key, required this.role, required this.id, required this.name, this.embedded = false, this.onChanged});
+  const ControlScreen({super.key, required this.role, required this.id, required this.name, this.embedded = false, this.onChanged, this.onDelete});
   final String role, id, name;
   /// داخل بطاقة الشخص: بلا صفحة مستقلة
   final bool embedded;
   final VoidCallback? onChanged;
+  /// المشرف المضاف للفريق: الحذف يمر بقسم «الصلاحيات والحذف» في بطاقته لا من هنا
+  final VoidCallback? onDelete;
   @override
   State<ControlScreen> createState() => _ControlScreenState();
 }
@@ -91,6 +93,7 @@ class _ControlScreenState extends State<ControlScreen> {
   }
 
   Future<void> _act(String action) async {
+    if (action == 'delete' && widget.onDelete != null) { widget.onDelete!(); return; }
     if (!_reasons.containsKey(action)) {
       if (!await confirmSheet(context, '${_actions[action]!.$1}: ${widget.name}؟', yes: 'نعم')) return;
       return _post({'action': action});
