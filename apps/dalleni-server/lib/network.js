@@ -458,6 +458,10 @@ function setup(token, body, normPhone) {
     Object.assign(w, { craft, claimed: true, userId: user.id, estId: e ? e.id : w.estId || null, ...(p ? { partnerId: p.id, partnerSince: now(), partnerRemoved: null } : {}) });
     delete w.autoPlaced; delete w.estPaused; delete w.suspendedAt; delete w.paused; delete w.convertedAt;
     if (inv.recruitedBy && inv.recruitedBy !== w.id && !w.recruitedBy && !w.jobs) w.recruitedBy = inv.recruitedBy;   // جلبه فني زميل: له حصة من طلباته
+    if (inv.recruitedBy && w.recruitedBy === inv.recruitedBy) {   // شكر للجالب: زميله سجّل
+      const rc = d().workers[inv.recruitedBy]; const ru = rc && rc.userId && d().users[rc.userId];
+      if (ru) { try { require('./push').send(ru, { title: 'سجّل زميلك 🎉', body: `${w.name} انضم إلى فريقك. لك ${require('./partners').recruitFlat()} ريال من كل طلب ينجزه`, data: { type: 'earnings' }, tag: 'recruit' }).catch(() => {}); } catch (e) { console.error('recruit push', e.message); } }
+    }
     const sh = p && p.shopId && d().shops[p.shopId];
     if (hasPt) { w.lat = lat; w.lng = lng; } else if (w.lat == null && sh) { w.lat = sh.lat; w.lng = sh.lng; w.approxLocation = true; }
     // أضافه محله: موثّق بكفالته. أضافته مؤسسته: ينتظر قبول المحل

@@ -44,7 +44,9 @@ class TeamOfferCard extends StatelessWidget {
 }
 
 class TeamBuildScreen extends StatefulWidget {
-  const TeamBuildScreen({super.key});
+  const TeamBuildScreen({super.key, this.shopToken});
+  /// للمحل: رمز لوحته (يدعو فنييه بنفس الرحلة)
+  final String? shopToken;
   @override
   State<TeamBuildScreen> createState() => _TeamBuildState();
 }
@@ -62,7 +64,12 @@ class _TeamBuildState extends State<TeamBuildScreen> {
 
   Future<void> load() async {
     try {
-      final j = await Api.get('/api/worker/team');
+      final t = widget.shopToken;
+      var j = t == null ? await Api.get('/api/worker/team') : await Api.get('/api/partner/$t/invites');
+      if (t != null) {
+        final its = maps(j['items']).where((i) => i['type'] == 'worker').toList();
+        j = {'ready': true, 'items': its, 'perOrder': 3, 'shopKeeps': 2, 'stats': {'invited': its.where((i) => i['status'] != 'new').length, 'registered': its.where((i) => i['status'] == 'linked').length}};
+      }
       if (mounted) setState(() { data = j; err = null; });
     } on ApiError catch (e) {
       if (mounted) setState(() => err = e.message);
@@ -72,16 +79,16 @@ class _TeamBuildState extends State<TeamBuildScreen> {
   Future<void> _send(Map<String, dynamic> inv) async {
     await sendInvite(context, '${inv['wa']}');
     if (!mounted || !await confirmDidSend(context, '${inv['name'] ?? ''}')) return;
-    await call(context, () => Api.post('/api/worker/team/invites/${inv['id']}/sent', {}));
+    await call(context, () => Api.post(widget.shopToken == null ? '/api/worker/team/invites/${inv['id']}/sent' : '/api/partner/${widget.shopToken}/invites/${inv['id']}/sent', {}));
     if (mounted) await load();
   }
 
   Future<void> _add() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddPeopleScreen(
           title: 'أضف زميلاً',
-          listPath: '/api/worker/team/invites',
-          addPath: '/api/worker/team/invites',
-          sentPath: (id) => '/api/worker/team/invites/$id/sent',
+          listPath: widget.shopToken == null ? '/api/worker/team/invites' : '/api/partner/${widget.shopToken}/invites',
+          addPath: widget.shopToken == null ? '/api/worker/team/invites' : '/api/partner/${widget.shopToken}/invites',
+          sentPath: (id) => widget.shopToken == null ? '/api/worker/team/invites/$id/sent' : '/api/partner/${widget.shopToken}/invites/$id/sent',
           only: 'worker',
         )));
     if (mounted) { _cur = -1; await load(); }
@@ -112,19 +119,28 @@ class _TeamBuildState extends State<TeamBuildScreen> {
       const steps = ['الرسالة', 'الفيديو', 'ينتظر تسجيله'];
       body = ListView(key: const Key('team_build'), padding: EdgeInsets.zero, children: [
         Container(color: _ink, padding: const EdgeInsets.symmetric(vertical: 14), child: Row(children: [
-          _num('${s['invited']}', 'دعوت'), _num('${s['registered']}', 'سجّل'), _num('${s['orders']}', 'طلباً أنجزوها'), _num('${s['earned']}', 'ريال ربحك', green: true),
+          _num('${s['invited']}', 'دعوت'), _num('${s['registered']}', 'سجّل'), if (widget.shopToken == null) ...[_num('${s['orders']}', 'طلباً أنجزوها'), _num('${s['earned']}', 'ريال ربحك', green: true)],
         ])),
         Container(
           margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 2))]),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('طلب بـ 10 ريال: كيف يتوزع؟', style: TextStyle(fontWeight: FontWeight.w800)),
-            const Text('زميل جلبته أنت وأضفناه لمحلك:', style: TextStyle(color: muted, fontSize: 12)),
+            Text(widget.shopToken == null ? 'زميل جلبته أنت وأضفناه لمحلك:' : 'فني جلبته أنت:', style: const TextStyle(color: muted, fontSize: 12)),
             const SizedBox(height: 6),
             ClipRRect(borderRadius: BorderRadius.circular(8), child: Row(children: [
-              for (final e in [('المنصة', 5, _ink), ('المحل', keep, const Color(0xFF667085)), ('أنت', per, const Color(0xFF1F7A4D))])
+              for (final e in (widget.shopToken == null ? [('المنصة', 5, _ink), ('المحل', keep, const Color(0xFF667085)), ('أنت', per, const Color(0xFF1F7A4D))] : [('المنصة', 5, _ink), ('محلك', 5, const Color(0xFF1F7A4D))]))
                 Expanded(flex: e.$2.toInt(), child: Container(height: 26, alignment: Alignment.center, color: e.$3, child: Text('${e.$1} ${e.$2}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)))),
             ])),
+            if (widget.shopToken != null) ...[
+              const SizedBox(height: 8),
+              const Text('فني جلبه فني آخر وأضفناه لمحلك:', style: TextStyle(color: muted, fontSize: 12)),
+              const SizedBox(height: 6),
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: Row(children: [
+                for (final e in [('المنصة', 5, _ink), ('محلك', keep, const Color(0xFF1F7A4D)), ('من جلبه', per, const Color(0xFF8A5CF6))])
+                  Expanded(flex: e.$2.toInt(), child: Container(height: 26, alignment: Alignment.center, color: e.$3, child: Text('${e.$1} ${e.$2}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)))),
+              ])),
+            ],
           ]),
         ),
         Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: Wrap(spacing: 10, runSpacing: 4, children: [
@@ -151,7 +167,7 @@ class _TeamBuildState extends State<TeamBuildScreen> {
                   FilledButton(key: const Key('team_add'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), minimumSize: const Size.fromHeight(60)), onPressed: _add, child: const Text('اختر زميلك', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
                 ])
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), decoration: BoxDecoration(color: _ink, borderRadius: BorderRadius.circular(10)), child: const Text('زميل من جهات اتصالك', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), decoration: BoxDecoration(color: _ink, borderRadius: BorderRadius.circular(10)), child: Text(widget.shopToken == null ? 'زميل من جهات اتصالك' : 'فني من جهات اتصالك', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
                   Padding(padding: const EdgeInsets.only(top: 8, bottom: 8), child: Text('${cur['name']}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
                   Row(children: [
                     for (var k = 0; k < 3; k++)
@@ -180,8 +196,8 @@ class _TeamBuildState extends State<TeamBuildScreen> {
     }
     return Scaffold(
       backgroundColor: _cream,
-      appBar: AppBar(title: const Text('فريقي')),
-      bottomNavigationBar: roleNavBar(context, workerIndex: 2),
+      appBar: AppBar(title: Text(widget.shopToken == null ? 'فريقي' : 'كبّر فريقك')),
+      bottomNavigationBar: widget.shopToken == null ? roleNavBar(context, workerIndex: 2) : null,
       body: body,
     );
   }

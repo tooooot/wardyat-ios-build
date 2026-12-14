@@ -139,6 +139,7 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
                 InfoRow(key: const Key('fin_collect'), icon: Icons.receipt_long_outlined, title: 'التحصيل: من تأخر ومن يتابعه', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectionsScreen())).then((_) => load())),
                 if (session.isOwner) PayToAdmin(payTo: x['payTo'] as Map?, onSaved: load),
                 const SupervisorShares(),
+                const RecruiterShares(),
                 Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('من عليه عمولة (${comm.length}) — الإجمالي $commTotal ريال', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
                 if (comm.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('لا عمولات مستحقة', style: TextStyle(color: Color(0xFF454E66)))),
                 for (final c in comm)

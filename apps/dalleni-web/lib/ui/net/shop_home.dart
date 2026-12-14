@@ -1,4 +1,5 @@
 // صفحة المحل، ومعها «حيّي» إن كان صاحبه مشرف منطقة: اليوم · فريقي · عمولاتي · المزيد
+import 'team_build.dart';
 import '../case_screen.dart';
 import '../collections.dart';
 import 'dart:async';
@@ -257,6 +258,8 @@ class _ShopHomeState extends State<ShopHome> {
 
   List<Widget> _teamTab() => [
         GuideButton('أضف فنيين', key: const Key('team_add_btn'), onPressed: _addWorkers),
+        const SizedBox(height: 8),
+        FilledButton.icon(key: const Key('shop_grow'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: const Color(0xFF25D366)), onPressed: () => _push(TeamBuildScreen(shopToken: token)), icon: const Icon(Icons.group_add_outlined), label: const Text('كبّر فريقك', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
         const SizedBox(height: 8),
         OutlinedButton.icon(key: const Key('team_tree_btn'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TeamTree(path: '/api/partner/$token/team'))), icon: const Icon(Icons.account_tree_outlined), label: const Text('فريقي: شجرة وقائمة وخريطة')),
         const SizedBox(height: 8),

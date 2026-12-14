@@ -90,3 +90,60 @@ class _SupervisorSharesState extends State<SupervisorShares> {
     ]);
   }
 }
+
+/// للمدير: حصص الفنيين الذين جلبوا فنيين (3 ريال من حصة المحل لكل طلب)، و«حوّلتُ له» بعد التحويل
+class RecruiterShares extends StatefulWidget {
+  const RecruiterShares({super.key});
+  @override
+  State<RecruiterShares> createState() => _RecruiterSharesState();
+}
+
+class _RecruiterSharesState extends State<RecruiterShares> {
+  List<Map<String, dynamic>> items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/api/admin/recruiters/money');
+      if (mounted) setState(() => items = maps(j['items']));
+    } catch (_) {}
+  }
+
+  Future<void> _paid(Map<String, dynamic> s) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('حوّلتَ ${s['due']} ريال إلى ${s['name']}؟'),
+        content: const Text('التطبيق لا يحوّل مالاً. حوّل من بنكك أولاً ثم سجّل هنا، فيصله إشعار.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(key: const Key('rec_paid_yes'), style: FilledButton.styleFrom(minimumSize: const Size(88, 44)), onPressed: () => Navigator.pop(ctx, true), child: const Text('نعم حوّلت')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final j = await call(context, () => Api.post('/api/admin/recruiters/${s['id']}/settle', {}));
+    if (j != null) await load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('حصص من جلبوا فنيين', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+      for (final s in items)
+        InfoRow(
+          key: Key('rec_money_${s['id']}'),
+          icon: Icons.group_add_outlined,
+          title: '${s['name']} · له ${s['due']} ريال',
+          sub: 'حُوّل له ${s['paid']} · ${s['orders']} طلباً',
+          trailing: (s['due'] as num) > 0 ? FilledButton(key: Key('rec_pay_${s['id']}'), style: FilledButton.styleFrom(minimumSize: const Size(96, 44)), onPressed: () => _paid(s), child: const Text('حوّلت')) : null,
+        ),
+    ]);
+  }
+}

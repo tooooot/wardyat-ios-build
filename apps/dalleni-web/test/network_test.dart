@@ -8,6 +8,7 @@ import 'package:fanni/ui/link_bind.dart';
 import 'package:fanni/ui/net/add_people.dart';
 import 'package:fanni/ui/net/setup.dart';
 import 'package:fanni/ui/net/team_build.dart';
+import 'package:fanni/ui/net/supervisor_money.dart';
 import 'package:fanni/ui/net/tree_all.dart';
 import 'package:fanni/ui/net/shop_home.dart';
 import 'package:fanni/ui/send_invite.dart';
@@ -815,6 +816,34 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('سعيد'), findsOneWidget);
     expect(find.textContaining('أكمل: الفيديو'), findsOneWidget);
+  });
+
+  testWidgets('المحل: «كبّر فريقك» بنفس الرحلة وتوزيع الحالتين', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/partner/tok1/invites', {'items': [
+      {'id': 'v1', 'type': 'worker', 'name': 'بلال', 'status': 'sent', 'stg': {'n': 3}, 'wa': 'https://wa.me/1'},
+      {'id': 'v2', 'type': 'worker', 'name': 'رامي', 'status': 'new', 'stg': {'n': 1}, 'wa': 'https://wa.me/2'},
+    ]});
+    await t.pumpWidget(const MaterialApp(home: TeamBuildScreen(shopToken: 'tok1')));
+    await t.pumpAndSettle();
+    expect(find.text('كبّر فريقك'), findsOneWidget);
+    expect(find.textContaining('فني جلبه فني آخر'), findsOneWidget);
+    expect(find.text('رامي'), findsOneWidget);
+    expect(find.byKey(const Key('team_go')), findsOneWidget);
+  });
+
+  testWidgets('المدير: حصص من جلبوا فنيين وزر «حوّلت»', (t) async {
+    await setupApp(t, user: me(staff: {'role': 'owner', 'roleName': 'المالك'}), staffMode: true);
+    server.json('GET', '/api/admin/recruiters/money', {'perOrder': 3, 'items': [{'id': 'w9', 'name': 'سالم', 'due': 9, 'paid': 0, 'orders': 3, 'total': 9}]});
+    server.json('POST', '/api/admin/recruiters/w9/settle', {'ok': true});
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: RecruiterShares()))));
+    await t.pumpAndSettle();
+    expect(find.textContaining('له 9 ريال'), findsOneWidget);
+    await t.tap(find.byKey(const Key('rec_pay_w9')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('rec_paid_yes')));
+    await t.pumpAndSettle();
+    expect(server.where('POST', '/api/admin/recruiters/w9/settle'), hasLength(1));
   });
 
 }

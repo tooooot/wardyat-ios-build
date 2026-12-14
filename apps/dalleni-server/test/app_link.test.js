@@ -119,3 +119,12 @@ test('فني يدعو زميلاً: يُضاف لمحله، وطلبات الز�
   store.data().requests[own.id] = own;
   assert.equal(partners.accrue(own).share, 5);   // فني المحل نفسه: 5 كاملة بلا جالب
 });
+
+test('تسديد حصة الجالب: قائمة الإدارة ثم «حوّلت»', async () => {
+  const sal = Object.values(store.data().workers).find((x) => x.name === 'سالم');
+  const m = (await call('GET', '/api/admin/recruiters/money', null, { key: 'k' })).j;
+  assert.equal(m.items.find((x) => x.id === sal.id).due, 3);
+  const r = await call('POST', `/api/admin/recruiters/${sal.id}/settle`, {}, { key: 'k' });
+  assert.equal(r.s, 200); assert.equal(r.j.sum, 3);
+  assert.equal((await call('GET', '/api/worker/team', null, { token: Object.entries(store.data().sessions).find(([, u]) => u === sal.userId)[0] })).j.stats.paid, 3);
+});
