@@ -58,7 +58,7 @@ const _tabsByRole = <String, List<String>>{
   'disputes': ['alerts', 'requests', 'inbox'],
   'quality': ['workers', 'requests'],
   'support': ['alerts', 'convos', 'customers', 'requests'],
-  'area': ['camp', 'today', 'requests', 'inbox', 'persons'],
+  'area': ['today', 'camp', 'requests', 'inbox', 'persons'],
   'marketer': ['work'],
   'finance': ['today', 'work'],
 };
