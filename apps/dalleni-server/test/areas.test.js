@@ -110,3 +110,13 @@ test('زر «احذفه» العام على مشرف يحذفه فعلاً (لا
   assert.equal(r.s, 200); assert.equal(r.j.gone, true);
   assert.ok(!Object.values(store.data().staff).some((x) => x.name === 'زياد للحذف'));
 });
+
+test('محل راسله المالك بيده: لا يظهر للمشرف ضمن الدعوة ولا يستطيع مراسلته', async () => {
+  const d3 = districts.list()[16]; const D = store.data();
+  for (let i = 0; i < 3; i++) D.shops['ow' + i] = { id: 'ow' + i, name: 'محل مالك ' + i, craft: 'electric', lat: d3.lat, lng: d3.lng, status: 'unreached', phone: '96655700' + (1000 + i), ratingCount: 50 - i, ...(i === 0 ? { ownerContactedAt: 1 } : {}) };
+  const mk = await call('POST', '/api/admin/staff', { name: 'ناصر الاختبار', role: 'area', districts: [d3.id] }); const key = mk.j.key;
+  const g = (await call('GET', `/api/admin/areas/${d3.id}`, null, key)).j.groups.find((x) => x.craft === 'electric');
+  const live = g.items.filter((x) => !x.byOwner).map((x) => x.shopId); assert.ok(!live.includes('ow0')); assert.ok(live.includes('ow1'));
+  assert.equal(g.items.find((x) => x.shopId === 'ow0').byOwner, true);
+  assert.equal((await call('POST', `/api/admin/areas/${d3.id}/invite`, { shopId: 'ow0' }, key)).s, 400);
+});

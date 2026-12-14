@@ -480,6 +480,16 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const i = all[0]; res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(i ? { link: net.view(i).link, type: i.type, name: i.name, n: all.length } : { link: null })); return true;
   }
+  const oc = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/ownercontacted$/);   // محلات راسلها المالك بيده: لا يراسلها المشرف
+  if (oc && req.method === 'POST') {
+    if (oc[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+      let phones = []; try { phones = (JSON.parse(b || '{}').phones || []).map(String); } catch (_) { /* لا شيء */ }
+      const st = require('./store'); let n = 0; for (const sh of Object.values(st.data().shops || {})) if (sh.phone && phones.includes(String(sh.phone)) && !sh.ownerContactedAt) { sh.ownerContactedAt = Date.now(); n++; }
+      st.save(); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, marked: n }));
+    });
+    return true;
+  }
   const dc = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/discover$/);   // سحب محلات حي واحد من Google ضمن السقفين (بأمر المالك)
   if (dc && req.method === 'POST') {
     if (dc[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }

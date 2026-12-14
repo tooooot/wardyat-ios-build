@@ -155,7 +155,7 @@ class _AreaState extends State<AreaScreen> {
       if (s['rating'] != null) '★ ${s['rating']}',
       if ((s['reviews'] as num) > 0) '${s['reviews']} تقييماً',
     ].join(' · ');
-    final stage = s['lost'] == true ? 'لم يرد خلال 48 ساعة، حلّ محلّه بديل' : linked ? 'مرتبط ✓' : inv == null ? (s['phone'] == null ? 'لا جوال محفوظ' : 'لم يُراسل') : (_status[inv['status']] ?? '');
+    final stage = s['byOwner'] == true ? 'راسله المالك من قبل: لا تراسله' : s['lost'] == true ? 'لم يرد خلال 48 ساعة، حلّ محلّه بديل' : linked ? 'مرتبط ✓' : inv == null ? (s['phone'] == null ? 'لا جوال محفوظ' : 'لم يُراسل') : (_status[inv['status']] ?? '');
     return Card(
       key: Key('cand_${s['shopId']}'),
       color: next ? taskFill : null,
@@ -171,7 +171,7 @@ class _AreaState extends State<AreaScreen> {
           Text(stage, style: const TextStyle(color: Color(0xFF8A4B00), fontWeight: FontWeight.w700)),
           Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
             if (s['mapUrl'] != null) TextButton(onPressed: () => safeOpen(context, '${s['mapUrl']}'), child: const Text('الخريطة')),
-            if (s['phone'] != null && !linked)
+            if (s['phone'] != null && !linked && s['byOwner'] != true)
               FilledButton(
                 key: Key('invite_${s['shopId']}'),
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size(96, 48)),
@@ -189,7 +189,7 @@ class _AreaState extends State<AreaScreen> {
     final d = data;
     final groups = maps(d?['groups']).where((g) => maps(g['items']).isNotEmpty || (g['short'] as num? ?? 0) > 0).toList();
     final list = groups.isNotEmpty ? [for (final g in groups) ...maps(g['items'])] : maps(d?['items']);
-    final next = list.where((s) => s['lost'] != true).where((s) => s['phone'] != null && s['invite'] == null && s['partner'] != true).firstOrNull;
+    final next = list.where((s) => s['lost'] != true && s['byOwner'] != true).where((s) => s['phone'] != null && s['invite'] == null && s['partner'] != true).firstOrNull;
     final sup = d?['type'] == 'supervisor';
     return Scaffold(
       appBar: AppBar(title: Text(d == null ? 'الحي' : '${d['district']['name']}')),
