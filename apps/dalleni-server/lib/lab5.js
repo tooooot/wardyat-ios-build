@@ -376,7 +376,7 @@ const SC={
   await tap('owner',['قائمة'],'يبدّل العرض إلى «قائمة»',{after:1500,opt:1,timeout:8});
   await tap('owner',['مشرف حي'],'يضغط اسم المشرف: تُفتح بطاقته',{after:2200});
   await see('owner',['احظره'],'يمرّر إلى «قرارك»: فيه زر «احذفه»',30);await sleep(4500);
-  await tap('owner',['^احذفه'],'يضغط «احذفه»',{after:700});N++;KIND='see';cap('owner','ماذا ظهر بعد الضغط؟');await sleep(1200);
+  await tap('owner',['^احذفه'],'يضغط «احذفه»',{after:150});N++;KIND='see';cap('owner','ماذا ظهر بعد الضغط؟');await sleep(300);N++;KIND='see';cap('owner','بعد لحظة');await sleep(400);
   await see('owner',['لا رجعة'],'تنبيه: الحذف لا رجعة فيه، وهنا يؤكد أو يتراجع',30);await sleep(2500);
   await tap('owner',['^احذف'],'يؤكد الحذف',{after:2500});
   await sleep(3000);
