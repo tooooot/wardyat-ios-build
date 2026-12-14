@@ -60,7 +60,7 @@ function message(inv, fromName) {
   const M = require('./msgs'); const lang = inv.lang && M.LANGS.includes(inv.lang) ? inv.lang : M.inferLang(inv.phone);
   const flat = Number(process.env.SUPERVISOR_FLAT || 2);
   const first = lang === 'ar'
-    ? { supervisor: inv.districtName ? `محلكم من محلات ${inv.districtName} المعروفة، ونرشّحكم مشرفاً للحي في «معلم»: تضيفون محلات الحي وتتابعونها، ولكم ${flat} ريال عن كل طلب مكتمل منها.` : M.SUP().ar, shop: `${M.FIRST.shop.ar}\nولكم ${require('./partners').sponsorFlat()} ريال عن كل طلب مدفوع ينجزه أي فني من فريقكم.`, worker: M.FIRST.worker.ar, est: M.FIRST.est.ar }[inv.type]
+    ? { supervisor: inv.districtName ? `محلكم من محلات ${inv.districtName} المعروفة، ونرشّحكم مشرفاً للحي في «معلم»: تضيفون محلات الحي وتتابعونها، ولكم ${flat} ريال عن كل طلب مكتمل منها.` : M.SUP().ar, shop: `${M.FIRST.shop.ar}\nولكم ${require('./partners').sponsorFlat()} ريال عن كل طلب مدفوع ينجزه فني جلبتموه، و${require('./partners').sponsorFlat() - require('./partners').recruitFlat()} ريال إن جلبه فني آخر وأضفناه لمحلكم.`, worker: M.FIRST.worker.ar, est: M.FIRST.est.ar }[inv.type]
     : { supervisor: M.SUP()[lang], shop: M.FIRST.shop[lang], worker: M.FIRST.worker[lang], est: M.FIRST.est[lang] }[inv.type];
   // أسماء لا يطابقها send_invite في التطبيقات القديمة، فترسل رابط المقطع الجديد بدل الملف القديم المضمّن
   const base = { supervisor: 'sup', shop: 'shop-v2', worker: 'tech-v2', est: 'est' }[inv.type];
@@ -457,6 +457,7 @@ function setup(token, body, normPhone) {
     if (!w) { const { slugify } = require('./core'); w = { id: store.id('w'), phone: inv.phone, name: inv.name, craft, slug: slugify(inv.name), claimed: false, verified: false, online: false, jobs: 0, rating: 0, ratingCount: 0, createdAt: now() }; d().workers[w.id] = w; }
     Object.assign(w, { craft, claimed: true, userId: user.id, estId: e ? e.id : w.estId || null, ...(p ? { partnerId: p.id, partnerSince: now(), partnerRemoved: null } : {}) });
     delete w.autoPlaced; delete w.estPaused; delete w.suspendedAt; delete w.paused; delete w.convertedAt;
+    if (inv.recruitedBy && inv.recruitedBy !== w.id && !w.recruitedBy && !w.jobs) w.recruitedBy = inv.recruitedBy;   // جلبه فني زميل: له حصة من طلباته
     const sh = p && p.shopId && d().shops[p.shopId];
     if (hasPt) { w.lat = lat; w.lng = lng; } else if (w.lat == null && sh) { w.lat = sh.lat; w.lng = sh.lng; w.approxLocation = true; }
     // أضافه محله: موثّق بكفالته. أضافته مؤسسته: ينتظر قبول المحل

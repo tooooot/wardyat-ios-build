@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'net/person_card.dart';
+import 'net/team_build.dart';
 import 'language_screen.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/services.dart';
@@ -410,6 +411,7 @@ class _EarningsTabState extends State<_EarningsTab> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), children: [
+              if (((stmt['items'] ?? []) as List).isNotEmpty) const TeamOfferCard(),
               if (((stmt['items'] ?? []) as List).isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا طلبات مكتملة بعد. بعد كل طلب ستجد هنا المبلغ وعمولة المنصة والمحل وصافيك.', key: Key('stmt_empty'), style: TextStyle(color: Color(0xFF454E66)))),
               if ((stmt['credit'] ?? 0) > 0) Padding(padding: const EdgeInsets.all(4), child: Text('لك رصيد ${money(stmt['credit'])} ريال يُخصم من فاتورتك القادمة', key: const Key('stmt_credit'), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E8E3E)))),
               for (final f in ((stmt['invoices'] ?? []) as List).cast<Map<String, dynamic>>())

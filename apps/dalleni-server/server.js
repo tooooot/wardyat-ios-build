@@ -1769,6 +1769,25 @@ async function worker(req, res, url, body, user) {
   }
   if (!w) return fail(res, 404, 'أكمل ملفك أولاً');
 
+  // «ابنِ فريقك»: الفني يدعو زملاءه إلى محله (قرار المالك 2026-12-14). كل دعوة بيده، ولا إرسال آلي
+  if (p.startsWith('/api/worker/team')) {
+    if (!w) return fail(res, 404, 'لا ملف فني');
+    const by = { type: 'worker', id: w.id, name: w.name };
+    const pt = w.partnerId && (db().partners || {})[w.partnerId];
+    const ready = !!(pt && pt.status === 'active' && w.verified && !w.partnerRemoved);
+    if (p === '/api/worker/team' && m === 'GET') {
+      const items = network.listBy(by).filter((i) => i.type === 'worker');
+      const t = partners.recruiterTotals(w.id);
+      return send(res, 200, { ready, shop: pt ? pt.name : null, items, stats: { invited: items.filter((i) => i.status !== 'new').length, registered: items.filter((i) => i.status === 'linked').length, orders: t.orders, earned: t.total, due: t.due, paid: t.paid }, perOrder: t.perOrder, shopKeeps: partners.sponsorFlat() - t.perOrder });
+    }
+    if (p === '/api/worker/team/invites' && m === 'GET') return send(res, 200, { items: network.listBy(by).filter((i) => i.type === 'worker') });
+    if (p === '/api/worker/team/invites' && m === 'POST') {
+      if (!ready) return fail(res, 409, 'تدعو زملاءك بعد أن يقبلك محلك');
+      return send(res, 200, network.add('worker', body.items, by, { shopPartnerId: pt.id, recruitedBy: w.id }, normPhone));
+    }
+    const sm = p.match(/^\/api\/worker\/team\/invites\/([^/]+)\/sent$/);
+    if (sm && m === 'POST') return network.sent(sm[1], by, body && body.kind) ? send(res, 200, { ok: true }) : fail(res, 404, 'غير موجود');
+  }
   if (p === '/api/worker/service' && m === 'POST') { const r0 = suggestService(w.craft, body, { type: 'worker', id: w.id, name: w.name }); return r0.ok ? send(res, 200, r0) : fail(res, r0.code, r0.error); }
   if (p === '/api/worker/prices' && m === 'POST') {
     // { hasCar?: bool, prices?: {serviceId: number} } — الخدمات من قائمة حرفته فقط، وسعر 5..5000
@@ -2551,6 +2570,20 @@ async function admin(req, res, url, body) {
     const r = finance.setPayTo(body); if (!r.ok) return fail(res, 400, r.error);
     audit('payTo', { by: req.admin.name, set: !!r.payTo }); store.save();
     return send(res, 200, r);
+  }
+  if (p === '/recruiters/money' && m === 'GET') {   // فنيون جلبوا فنيين: مستحقاتهم (من حصة المحل)
+    const ids = [...new Set((d.ledger || []).filter((e) => e.kind === 'recruiter' && e.status !== 'void').map((e) => e.recruiterId))];
+    const items = ids.map((id) => { const w = d.workers[id]; const t = partners.recruiterTotals(id); return { id, name: w ? w.name : 'فني', phone: w ? w.phone : null, orders: t.orders, total: t.total, paid: t.paid, due: t.due }; }).sort((a, b) => b.due - a.due);
+    return send(res, 200, { items, perOrder: partners.recruitFlat() });
+  }
+  mm = p.match(/^\/recruiters\/([^/]+)\/settle$/);
+  if (mm && m === 'POST') {
+    let n = 0; let sum = 0;
+    for (const e of d.ledger || []) if (e.kind === 'recruiter' && e.recruiterId === mm[1] && e.status === 'accrued' && !(body.before && e.at >= body.before)) { e.status = 'paid'; e.paidAt = now(); e.paidBy = req.admin && req.admin.name; n++; sum += e.share; }
+    if (!n) return fail(res, 404, 'لا مبلغ مستحق له');
+    audit('recruiterPaid', { worker: mm[1], sum, by: req.admin && req.admin.name }); store.save();
+    const w = d.workers[mm[1]]; if (w && w.userId) ping(w.userId, { title: 'حُوّلت لك حصتك من فريقك', body: `${sum} ريال`, data: { type: 'earnings' }, tag: 'recruitmoney' });
+    return send(res, 200, { ok: true, entries: n, sum });
   }
   if (p === '/supervisors/money' && m === 'GET') {
     const items = Object.entries(d.staff || {}).filter(([, x]) => x.role === 'area' && !x.test).map(([h, x]) => {

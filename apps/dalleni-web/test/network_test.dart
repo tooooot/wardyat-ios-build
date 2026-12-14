@@ -7,6 +7,7 @@ import 'package:fanni/native.dart';
 import 'package:fanni/ui/link_bind.dart';
 import 'package:fanni/ui/net/add_people.dart';
 import 'package:fanni/ui/net/setup.dart';
+import 'package:fanni/ui/net/team_build.dart';
 import 'package:fanni/ui/net/tree_all.dart';
 import 'package:fanni/ui/net/shop_home.dart';
 import 'package:fanni/ui/send_invite.dart';
@@ -791,4 +792,29 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('محل أ'), findsOneWidget); expect(find.text('جديد'), findsNothing);   // التصفية بالمستوى
   });
+  testWidgets('الفني: «فريقي» رحلة بدوائر وبطاقة وزر واحد، وتوزيع الـ10', (t) async {
+    await setupApp(t, user: me(role: 'worker'));
+    server.json('GET', '/api/worker/team', {
+      'ready': true, 'shop': 'محل النور', 'perOrder': 3, 'shopKeeps': 2,
+      'stats': {'invited': 2, 'registered': 1, 'orders': 4, 'earned': 12, 'due': 12, 'paid': 0},
+      'items': [
+        {'id': 'v1', 'name': 'محمد', 'status': 'linked', 'stg': {'n': 5}, 'wa': 'https://wa.me/1'},
+        {'id': 'v2', 'name': 'سعيد', 'status': 'sent', 'stg': {'n': 2}, 'wa': 'https://wa.me/2'},
+        {'id': 'v3', 'name': 'فهد', 'status': 'new', 'stg': {'n': 1}, 'wa': 'https://wa.me/3'},
+      ],
+    });
+    await t.pumpWidget(const MaterialApp(home: TeamBuildScreen()));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('team_dot_0')), findsOneWidget);
+    expect(find.byKey(const Key('team_dot_2')), findsOneWidget);
+    expect(find.textContaining('طلب بـ 10 ريال'), findsOneWidget);
+    expect(find.text('12'), findsWidgets);
+    expect(find.text('فهد'), findsOneWidget);                 // أول من لم يُراسَل
+    expect(find.byKey(const Key('team_go')), findsOneWidget);
+    await t.tap(find.byKey(const Key('team_dot_1')));
+    await t.pumpAndSettle();
+    expect(find.text('سعيد'), findsOneWidget);
+    expect(find.textContaining('أكمل: الفيديو'), findsOneWidget);
+  });
+
 }

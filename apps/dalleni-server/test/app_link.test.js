@@ -91,3 +91,31 @@ test('صفحة الرابط لمن ليس عنده التطبيق: زر واحد
   for (const m of t.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
   const aasa = (await call('GET', '/.well-known/apple-app-site-association')).j; assert.ok(aasa.applinks.details[0].components.some((c) => c['/'] === '/l/*'));
 });
+
+test('فني يدعو زميلاً: يُضاف لمحله، وطلبات الزميل تعطي الجالب 3 والمحل 2', async () => {
+  const sal = Object.values(store.data().workers).find((x) => x.name === 'سالم');
+  const salTok = Object.entries(store.data().sessions).find(([, uid]) => uid === sal.userId)[0];
+  const t0 = (await call('GET', '/api/worker/team', null, { token: salTok })).j;
+  assert.equal(t0.ready, true); assert.equal(t0.perOrder, 3); assert.equal(t0.shopKeeps, 2);
+  const added = (await call('POST', '/api/worker/team/invites', { items: [{ name: 'زميل سالم', phone: '0555300077' }] }, { token: salTok })).j.added[0];
+  assert.equal(added.type, 'worker');
+  assert.equal((await call('POST', `/api/worker/team/invites/${added.id}/sent`, {}, { token: salTok })).s, 200);
+  const w2u = await appUser('colleague@example.com');
+  const r = await call('POST', '/api/link/bind', { path: pathOf(added) }, { token: w2u.token });
+  assert.equal(r.j.setup.type, 'worker');
+  const s = await call('POST', `/api/link/setup/${r.j.setup.token}`, { key: r.j.setup.key, craft: 'ac', ...AT });
+  assert.equal(s.s, 200);
+  const w2 = Object.values(store.data().workers).find((x) => x.name === 'زميل سالم');
+  assert.equal(w2.recruitedBy, sal.id); assert.equal(w2.partnerId, sal.partnerId);
+  const req = { id: 'q_rec', assignedWorkerId: w2.id, customerId: 'c1', price: 100, craft: 'ac', ...AT };
+  store.data().requests[req.id] = req;
+  const e = partners.accrue(req);
+  assert.equal(e.share, 2); assert.equal(e.recruitCut, 3);
+  const rc = store.data().ledger.find((x) => x.kind === 'recruiter' && x.requestId === 'q_rec');
+  assert.equal(rc.share, 3); assert.equal(rc.recruiterId, sal.id);
+  const t1 = (await call('GET', '/api/worker/team', null, { token: salTok })).j;
+  assert.equal(t1.stats.earned, 3); assert.equal(t1.stats.due, 3); assert.equal(t1.stats.registered, 1);
+  const own = { id: 'q_own', assignedWorkerId: sal.id, customerId: 'c1', price: 100, craft: 'ac', ...AT };
+  store.data().requests[own.id] = own;
+  assert.equal(partners.accrue(own).share, 5);   // فني المحل نفسه: 5 كاملة بلا جالب
+});

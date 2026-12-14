@@ -68,6 +68,7 @@ function approve(p, w) {
 
 // عند إتمام عمل بمبلغ: تتراكم للكفيل (المحل) عمولة ثابتة (SPONSOR_FLAT، الافتراضي 5 ريال) على كل طلب لأي عامل من فريقه، بلا سقف زمني
 const sponsorFlat = () => Number(process.env.SPONSOR_FLAT || 5);
+const recruitFlat = () => Number(process.env.RECRUIT_FLAT || 3);   // قرار المالك 2026-12-14: من حصة المحل لفني جلب فنياً
 function accrue(req) {
   const w = d().workers[req.assignedWorkerId]; if (!w) return null;
   const pay = payee(req, w); if (!pay) return null;
@@ -76,6 +77,12 @@ function accrue(req) {
   const price = Number(req.price) || 0;
   if (!(price > 0)) return null;
   const e = { id: store.id('l'), at: Date.now(), partnerId: pay.p.id, workerId: w.id, requestId: req.id, customerId: req.customerId, price, commission: Number(process.env.COMMISSION_FLAT || 5), share: sponsorFlat(), status: 'accrued', ...(pay.via === 'qr' ? { kind: 'qr' } : {}) };
+  // فني جلب هذا العامل وأضفناه لمحله: يأخذ الجالب RECRUIT_FLAT (3) من حصة المحل (5)، فيبقى للمحل 2. لا يمس المنصة ولا ما يدفعه العامل
+  const rc = w.recruitedBy && d().workers[w.recruitedBy];
+  if (rc && rc.id !== w.id && rc.partnerId === pay.p.id && !rc.partnerRemoved && pay.via !== 'qr') {
+    const cut = Math.min(recruitFlat(), e.share);
+    if (cut > 0) { e.share -= cut; e.recruitCut = cut; d().ledger.push({ id: store.id('l'), at: e.at, kind: 'recruiter', recruiterId: rc.id, fromWorkerId: w.id, fromPartnerId: pay.p.id, workerId: w.id, requestId: req.id, price: 0, commission: 0, share: cut, status: 'accrued' }); }
+  }
   d().ledger.push(e);
   // المشرف يأخذ من حصة التطبيق لا من المحل ولا من العميل؛ حصة التطبيق تنقص بمقدارها
   const shop = pay.p.shopId && (d().shops || {})[pay.p.shopId];
@@ -88,6 +95,11 @@ function accrue(req) {
   }
   store.save(); return e;
 }
+const recruiterTotals = (workerId) => {
+  const l = (d().ledger || []).filter((x) => x.kind === 'recruiter' && x.recruiterId === workerId && x.status !== 'void');
+  const sum = (f) => l.filter(f).reduce((a, x) => a + x.share, 0);
+  return { orders: l.length, total: sum(() => true), paid: sum((x) => x.status === 'paid'), due: sum((x) => x.status === 'accrued'), perOrder: recruitFlat() };
+};
 const supervisorFlat = () => Number(process.env.SUPERVISOR_FLAT || 2);
 const supervisorTotals = (staffId) => {
   const l = (d().ledger || []).filter((x) => x.kind === 'supervisor' && x.staffId === staffId && x.status !== 'void');
@@ -328,4 +340,4 @@ function suggestFor(w) {
   return rows;
 }
 
-module.exports = { hasAccount, linkTo, suggestFor, supervisorTotals, placeWaiting, autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };
+module.exports = { recruitFlat, recruiterTotals, hasAccount, linkTo, suggestFor, supervisorTotals, placeWaiting, autoPlace, shopCard, placeFor, scan, attribute, payee, qrStats, qrLink, inviteText, journey, sponsorFlat, strikes, suspend, checkStrikes, linkSponsor, hasSponsor, addWorker, removeWorker, create, byToken, byCode, byShop, approve, accrue, state, totals, workersOf };
