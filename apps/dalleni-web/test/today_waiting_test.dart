@@ -25,7 +25,7 @@ void main() {
     expect(went, ['expansion', 'request:q1']);
     await t.tap(find.byKey(const Key('waiting_call')));
     await settle(t, 2);
-    expect(launched, contains('tel:+966555000001'));
+    expect(launched.single, startsWith('https://wa.me/966555000001'));
     await closeApp(t);
   });
 }

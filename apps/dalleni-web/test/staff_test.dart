@@ -322,7 +322,7 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'اتصل بالعامل'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'اتصل بالعامل'));
     await settle(t);
-    expect(launched.single, 'tel:+966555000111');
+    expect(launched.single, startsWith('https://wa.me/966555000111'));
     await closeApp(t);
   });
 
@@ -487,7 +487,7 @@ void main() {
     expect(text('نزاع: كسر القطعة'), findsOneWidget);
     await t.tap(find.widgetWithText(OutlinedButton, 'العميل').first);
     await settle(t);
-    expect(launched.single, 'tel:+966507000001');
+    expect(launched.single, startsWith('https://wa.me/966507000001'));
     await closeApp(t);
   });
 

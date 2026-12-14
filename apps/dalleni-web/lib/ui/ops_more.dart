@@ -1,6 +1,5 @@
 import 'send_invite.dart';
 import 'dart:convert';
-import 'case_screen.dart' show openCase;
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:image_picker/image_picker.dart';
@@ -783,7 +782,7 @@ class _LiveMapState extends _AdminState<LiveMapScreen> {
                   leading: const Icon(Icons.circle, size: 14, color: Color(0xFFD84315)),
                   title: Text('${craftName('${r['craft']}')} · ${const {'searching': 'يبحث', 'waiting': 'بانتظار مرشّح', 'open': 'عروض الفنيين', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'يعاين'}['${r['status']}'] ?? r['status']}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   trailing: const Icon(Icons.chevron_left),
-                  onTap: r['id'] == null ? null : () => openCase(context, '${r['id']}'),
+                  onTap: r['id'] == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${r['id']}'))),
                 ),
               ),
           ]),
