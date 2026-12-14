@@ -16,7 +16,8 @@ class _TryRoomState extends State<TryRoomScreen> {
 
   static const _roles = <List<String>>[
     ['customer', 'عميل', 'اطلب خدمة وتابع الفني', 'person_outline'],
-    ['worker', 'فني', 'استقبل طلباً وأنجزه واستلم', 'build_outlined'],
+    ['worker', 'فني', 'استقبل طلباً وأنجزه واستلم، و«فريقي» بدوائر الرحلة', 'build_outlined'],
+    ['shop', 'محل', 'فريقه بدوائر الرحلة وزر «كبّر فريقك»', 'storefront_outlined'],
     ['supervisor', 'مشرف مهنة (المحل)', 'فريق جاهز بخمس مراحل من الدعوة إلى أول عمل', 'storefront_outlined'],
     ['area', 'مسوّق (مشرف منطقة)', 'يرى منشورات اليوم ليعلّم «تم النشر»، ويجنّد محلات حيّه ويتابع مساراتهم', 'map_outlined'],
     ['finance', 'المالية', 'الحوالات والمستحقات والتسويات', 'account_balance_wallet_outlined'],

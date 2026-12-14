@@ -366,6 +366,14 @@ function canSeeRequestMedia(user, r) {
 // ---------- مسارات API ----------
 async function api(req, res, url) {
   const p = url.pathname; const m = req.method;
+  {   // معاينة حساب حقيقي للمالك: قراءة فقط، ومدتها محدودة، وتُسجَّل في التدقيق عند الفتح
+    const bh = req.headers.authorization || ''; const vk = bh.startsWith('Bearer ') ? bh.slice(7) : '';
+    const vt = vk && (db().viewTokens || {})[vk];
+    if (vt) {
+      if (vt.exp < now()) { delete db().sessions[vk]; delete db().viewTokens[vk]; store.save(); return fail(res, 401, 'انتهت مدة المعاينة'); }
+      if (m !== 'GET' && m !== 'HEAD') return fail(res, 403, 'وضع المعاينة: للقراءة فقط، ولا يُنفَّذ شيء باسم صاحب الحساب');
+    }
+  }
   if (p === '/api/upload/video' && m === 'POST') return uploadVideo(req, res);
   { const vm = p.match(/^\/api\/v\/([^/]+)$/); if (vm && m === 'GET') return streamVideo(req, res, url, vm[1]); }
   let body = {};
@@ -2922,6 +2930,15 @@ async function admin(req, res, url, body) {
     d.requests[r.id] = r; t.offersReqId = r.id; store.save();
     return send(res, 200, { ok: true, requestId: r.id, offers: r.offers.length });
   }
+  if (p === '/viewas' && m === 'POST') {   // معاينة حساب حقيقي بصلاحية قراءة فقط (قرار المالك 2026-12-14): 30 دقيقة، مسجَّلة
+    if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
+    const u = d.users[String(body.userId || '')]; if (!u) return fail(res, 404, 'لا حساب لهذا الشخص بعد');
+    d.viewTokens = d.viewTokens || {};
+    for (const [k, v] of Object.entries(d.viewTokens)) if (v.exp < now()) { delete d.viewTokens[k]; delete d.sessions[k]; }
+    const tk = store.token(); d.sessions[tk] = u.id; d.viewTokens[tk] = { userId: u.id, by: req.admin.name, at: now(), exp: now() + 30 * 60e3 };
+    audit('viewAs', { by: req.admin.name, userId: u.id, name: u.name || null, role: u.role }); store.save();
+    return send(res, 200, { token: tk, label: u.name || 'مستخدم', role: u.role, minutes: 30 });
+  }
   if (p === '/try' && m === 'POST') {
     // بيئة التجربة: المالك يبدّل لحساب تجريبي معزول بضغطة (عميل/فني/موظف بأي دور/مشرف حي) ويعود لحسابه من الشريط
     if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
@@ -2929,11 +2946,33 @@ async function admin(req, res, url, body) {
     const mkUser = (key, phone, role, name) => { let u = d.users[t[key]]; if (!u) { u = { id: store.id('u'), phone, role, name, test: true, createdAt: now() }; d.users[u.id] = u; t[key] = u.id; } return u; };
     const session = (u) => { for (const [tk, uid] of Object.entries(d.sessions)) if (uid === u.id) delete d.sessions[tk]; const tk = store.token(); d.sessions[tk] = u.id; store.save(); return tk; };
     if (as === 'customer') { const u = mkUser('customer', '966500009911', 'customer', 'عميل تجربة'); return send(res, 200, { token: session(u), as, label: 'عميل' }); }
+    // محل تجربة بلا مشرف حقيقي (لا create: لا ترشيح لمشرف)، وفريق دعوات وهمي بمراحل مختلفة لرحلة «ابنِ فريقك»
+    const tryShop = () => {
+      const u = mkUser('shop', '966500009914', 'customer', 'محل تجربة'); let pt = (d.partners || {})[t.shopPartnerId];
+      if (!pt) { pt = { id: store.id('p'), name: 'محل تجربة', phone: u.phone, type: 'shop', shopId: null, area: 'حي التجربة', code: 'TRY' + store.token().slice(0, 3).toUpperCase(), token: store.token(), createdAt: now() }; (d.partners = d.partners || {})[pt.id] = pt; t.shopPartnerId = pt.id; }
+      Object.assign(pt, { userId: u.id, status: 'active', maxUnrated: 50, test: true });
+      return { u, pt };
+    };
+    const seedTeam = (key, by, extra) => {
+      if (t[key]) return; t[key] = true; const inv = network.invites();
+      [['محمد الغامدي', 'linked'], ['سعيد العتيبي', 'msg'], ['فهد الشهري', 'new'], ['ياسر الزهراني', 'new']].forEach(([nm, st], i) => {
+        const v = { id: store.id('v'), token: store.token(), type: 'worker', name: nm + ' (تجربة)', phone: '9665000099' + (50 + i), by, createdAt: now() - 864e5, expiresAt: now() + 7 * 864e5, test: true, ...extra };
+        if (st !== 'new') v.sentAt = now() - 36e5;
+        if (st === 'linked') { v.boundAt = now() - 18e5; v.doneAt = now() - 17e5; v.msgs = { video: now() - 3e6 }; }
+        inv[v.id] = v;
+      });
+    };
+    if (as === 'shop') {
+      const { u, pt } = tryShop(); seedTeam('shopTeam', { type: 'shop', id: pt.id, name: pt.name }, { shopPartnerId: pt.id });
+      store.save(); return send(res, 200, { token: session(u), as, label: 'محل' });
+    }
     if (as === 'worker') {
       const u = mkUser('worker', '966500009912', 'worker', 'فني تجربة'); let w = d.workers[t.workerId];
       if (!w) { w = { id: store.id('w'), userId: u.id, phone: u.phone, name: 'فني تجربة', craft: 'plumbing', slug: slugify('trydemo-' + Date.now()), claimed: true, verified: true, online: true, jobs: 0, rating: 0, ratingCount: 0, test: true, createdAt: now() }; d.workers[w.id] = w; t.workerId = w.id; }
       Object.assign(w, { online: true, verified: true, lat: 21.0, lng: 39.0, lastSeen: now(), sponsor: { name: 'كفيل تجربة', phone: '966500009999' } });
-      return send(res, 200, { token: session(u), as, label: 'فني' });
+      const tsw = tryShop(); Object.assign(w, { partnerId: tsw.pt.id, partnerSince: w.partnerSince || now(), partnerRemoved: null, vouchedBy: tsw.pt.id, approvedAt: w.approvedAt || now() });
+      seedTeam('workerTeam', { type: 'worker', id: w.id, name: w.name }, { shopPartnerId: tsw.pt.id, recruitedBy: w.id });
+      store.save(); return send(res, 200, { token: session(u), as, label: 'فني' });
     }
     if (as === 'supervisor') {
       let p0 = Object.values(d.partners || {}).find((x) => x.id === t.partnerId);

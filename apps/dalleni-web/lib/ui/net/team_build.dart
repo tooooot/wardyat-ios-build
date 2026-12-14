@@ -85,7 +85,7 @@ class _TeamBuildState extends State<TeamBuildScreen> {
 
   Future<void> _add() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddPeopleScreen(
-          title: 'أضف زميلاً',
+          title: widget.shopToken == null ? 'أضف زميلاً' : 'أضف فنياً',
           listPath: widget.shopToken == null ? '/api/worker/team/invites' : '/api/partner/${widget.shopToken}/invites',
           addPath: widget.shopToken == null ? '/api/worker/team/invites' : '/api/partner/${widget.shopToken}/invites',
           sentPath: (id) => widget.shopToken == null ? '/api/worker/team/invites/$id/sent' : '/api/partner/${widget.shopToken}/invites/$id/sent',
@@ -191,7 +191,7 @@ class _TeamBuildState extends State<TeamBuildScreen> {
                   ],
                 ]),
         ),
-        if (items.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), child: OutlinedButton(key: const Key('team_more'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _add, child: const Text('أضف زميلاً آخر'))),
+        if (items.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), child: OutlinedButton(key: const Key('team_more'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _add, child: Text(widget.shopToken == null ? 'أضف زميلاً آخر' : 'أضف فنياً آخر'))),
       ]);
     }
     return Scaffold(

@@ -126,8 +126,8 @@ class _DalleniAppState extends State<DalleniApp> {
         builder: (c, child0) { final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _TestStrip(child: FooterHost(depth: _depth, child: child0!)))); return Directionality(textDirection: I18n.direction, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
           listenable: session,
           builder: (_, _) => session.tryLabel == null ? child! : Column(children: [
-            Material(color: const Color(0xFF6A1B9A), child: SafeArea(bottom: false, child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 8, 6), child: Row(children: [
-              Expanded(child: Text('🧪 تجربة: ${session.tryLabel}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+            Material(color: session.viewOnly ? const Color(0xFFB26A00) : const Color(0xFF6A1B9A), child: SafeArea(bottom: false, child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 8, 6), child: Row(children: [
+              Expanded(child: Text(session.viewOnly ? '👁 ${session.tryLabel}' : '🧪 تجربة: ${session.tryLabel}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
               TextButton(key: const Key('try_back'), style: TextButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF6A1B9A), minimumSize: const Size(0, 38)), onPressed: session.backToMe, child: const Text('عودة لحسابي', style: TextStyle(fontWeight: FontWeight.w900))),
             ])))),
             Expanded(child: MediaQuery.removePadding(context: c, removeTop: true, child: child!)),

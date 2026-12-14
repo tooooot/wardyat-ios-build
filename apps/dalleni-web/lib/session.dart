@@ -22,8 +22,9 @@ class Session extends ChangeNotifier {
   /// صاحب محل (ولو كان مشرفاً) أو مؤسسة يفتح على صفحته، والمدير يبقى على لوحة الإدارة
   /// ربط للتوّ بدعوة محل: يفتح على صفحة محله ولو كان حسابه حساب المدير (يعود للوحة من القائمة)
   bool shopFirst = false;
-  bool get partnerShop => tryLabel == null && !preferCustomer && net?['shop'] != null && (net?['owner'] != true || shopFirst);
-  bool get partnerEst => tryLabel == null && !preferCustomer && net?['est'] != null && net?['shop'] == null && net?['owner'] != true && !isStaff;
+  bool get _tryOk => tryLabel == null || tryLabel == 'محل' || viewOnly;
+  bool get partnerShop => _tryOk && !preferCustomer && net?['shop'] != null && (net?['owner'] != true || shopFirst);
+  bool get partnerEst => _tryOk && !preferCustomer && net?['est'] != null && net?['shop'] == null && net?['owner'] != true && !isStaff;
 
   bool _moneyWatch = false;
   /// حوالة أُكِّدت أو حصة صُرفت: تتحدّث أرقام صاحبها (دخل المشرف، مستحق الفني) بلا خروج من الشاشة
@@ -69,6 +70,8 @@ class Session extends ChangeNotifier {
   }
   /// بيئة التجربة: اسم الدور الذي يجرّبه المالك الآن (null = حسابه الحقيقي)، وجلسته الأصلية محفوظة للعودة
   String? tryLabel;
+  /// معاينة حساب حقيقي بصلاحية قراءة فقط (الخادم يمنع أي تعديل)
+  bool get viewOnly => tryLabel != null && tryLabel!.startsWith('معاينة');
   String? _ownerToken;
 
   bool get loggedIn => user != null;
@@ -98,6 +101,7 @@ class Session extends ChangeNotifier {
           if (isStaff && !workerMode) staffMode = true;              // الموظف يفتح لوحته مباشرة لا شاشة العميل
           if (tryLabel != null) { staffMode = isStaff; workerMode = !isStaff && user?['role'] == 'worker' && worker != null; }
         } on ApiError catch (e) {
+          if (e.status == 401 && _ownerToken != null) { await backToMe(); break; }   // انتهت مدة المعاينة: يعود المالك لحسابه
           if (e.status == 401) { await Api.saveToken(null); break; }
           if (e.status == 0) {                               // انقطاع/بطء شبكة: لا نرمي المستخدم لشاشة الدخول
             if (i == 2) offline = true; else await Future.delayed(retryDelay);
@@ -169,10 +173,26 @@ class Session extends ChangeNotifier {
     await p.setString('try_label', tryLabel!);
     await Api.saveToken(j['token'].toString());
     await refresh();
+    preferCustomer = as != 'shop';
     staffMode = isStaff;
     workerMode = !isStaff && as == 'worker';
     notifyListeners();
     return j;
+  }
+
+  /// معاينة شخص حقيقي بصلاحية قراءة فقط لمدة 30 دقيقة (تُسجَّل في التدقيق)
+  Future<void> viewAs(String userId) async {
+    final j = await Api.post('/api/admin/viewas', {'userId': userId});
+    final p = await SharedPreferences.getInstance();
+    if (_ownerToken == null) { _ownerToken = Api.token; await p.setString('owner_token', _ownerToken!); }
+    tryLabel = 'معاينة: ${j['label']} · قراءة فقط';
+    await p.setString('try_label', tryLabel!);
+    await Api.saveToken(j['token'].toString());
+    await refresh();
+    preferCustomer = false;
+    staffMode = isStaff;
+    workerMode = !isStaff && user?['role'] == 'worker' && worker != null;
+    notifyListeners();
   }
 
   /// عودة المالك لحسابه الحقيقي

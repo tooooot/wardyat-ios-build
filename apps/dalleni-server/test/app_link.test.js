@@ -128,3 +128,25 @@ test('تسديد حصة الجالب: قائمة الإدارة ثم «حوّل�
   assert.equal(r.s, 200); assert.equal(r.j.sum, 3);
   assert.equal((await call('GET', '/api/worker/team', null, { token: Object.entries(store.data().sessions).find(([, u]) => u === sal.userId)[0] })).j.stats.paid, 3);
 });
+
+test('معاينة حساب حقيقي: قراءة فقط ومسجَّلة، والتجربة تشمل محلاً وفريقاً', async () => {
+  const sal = Object.values(store.data().workers).find((x) => x.name === 'سالم');
+  const v = await call('POST', '/api/admin/viewas', { userId: sal.userId }, { key: 'k' });
+  assert.equal(v.s, 200); assert.equal(v.j.minutes, 30);
+  assert.equal((await call('GET', '/api/me', null, { token: v.j.token })).s, 200);
+  const w = await call('POST', '/api/worker/online', { online: false }, { token: v.j.token });
+  assert.equal(w.s, 403); assert.match(w.j.error, /للقراءة فقط/);
+  assert.ok((store.data().audit || []).some((a) => a.what === 'viewAs' && a.userId === sal.userId));
+  assert.equal((await call('POST', '/api/admin/viewas', { userId: 'nope' }, { key: 'k' })).s, 404);
+  store.data().viewTokens[v.j.token].exp = Date.now() - 1;
+  assert.equal((await call('GET', '/api/me', null, { token: v.j.token })).s, 401);
+  const tw = (await call('POST', '/api/admin/try', { as: 'worker' }, { key: 'k' })).j;
+  const team = (await call('GET', '/api/worker/team', null, { token: tw.token })).j;
+  assert.equal(team.ready, true); assert.equal(team.items.length, 4); assert.equal(team.stats.registered, 1);
+  const ts = (await call('POST', '/api/admin/try', { as: 'shop' }, { key: 'k' })).j;
+  assert.equal(ts.label, 'محل');
+  const net = (await call('GET', '/api/me/network', null, { token: ts.token })).j;
+  assert.ok(net.shop && net.shop.token);
+  const inv = (await call('GET', `/api/partner/${net.shop.token}/invites`)).j;
+  assert.equal(inv.items.filter((i) => i.type === 'worker').length, 4);
+});

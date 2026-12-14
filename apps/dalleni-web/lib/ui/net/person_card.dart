@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
-import '../../main.dart' show navy;
+import '../../main.dart' show navy, session;
 import '../ext.dart';
 import '../send_invite.dart';
 import '../widgets.dart';
@@ -531,6 +531,27 @@ class _PersonActionCardState extends State<PersonActionCard> {
         more = ctl;
       });
 
+  Future<void> _viewAs() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('معاينة ${i['name']}'),
+        content: const Text('ترى تطبيقه كما يراه، للقراءة فقط: لا يمكنك تنفيذ أي إجراء باسمه. تُسجَّل المعاينة في سجل التدقيق وتنتهي بعد 30 دقيقة.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(key: const Key('viewas_yes'), onPressed: () => Navigator.pop(ctx, true), child: const Text('عاين')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await session.viewAs('${i['userId']}');
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _suspend() async {
     if (!await confirmSheet(context, 'إيقاف ${i['name']}؟ لا يستقبل طلبات حتى توثّقه من جديد.', yes: 'أوقفه')) return;
     await call(context, () => Api.post('/api/admin/workers/${i['workerId']}/suspend', {}));
@@ -604,6 +625,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
       if (owner && isSup && i['staffId'] != null) ('الصلاحيات', OutlinedButton.icon(key: Key('rm_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: _red, side: const BorderSide(color: _red)), onPressed: () => setState(() => open = !open), icon: Icon(open ? Icons.expand_less : Icons.settings_outlined, size: 18), label: const Text('الصلاحيات والحذف'))),
       if (owner && linked) ('الشجرة', OutlinedButton.icon(key: Key('tree_${i['id']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TreeScreen(role: widget.role, id: '${i['staffId'] ?? i['id']}', name: '${i['name']}'))), icon: const Icon(Icons.account_tree_outlined, size: 18), label: const Text('الشجرة'))),
       if (owner && i['userId'] != null) ('الخط الزمني', OutlinedButton.icon(key: Key('eye_${i['id']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EyeTimelineScreen(userId: '${i['userId']}', name: '${i['name'] ?? ''}'))), icon: const Icon(Icons.timeline, size: 18), label: const Text('الخط الزمني'))),
+      if (owner && i['userId'] != null) ('عاين', OutlinedButton.icon(key: Key('viewas_${i['id']}'), onPressed: busy ? null : _viewAs, icon: const Icon(Icons.visibility_outlined, size: 18), label: const Text('عاين كما يراها'))),
       if (owner && linked) ('بدّل دوره', OutlinedButton.icon(key: Key('cv_${i['id']}'), onPressed: busy ? null : _convert, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('بدّل دوره'))),
       if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] == true) ('إيقاف', OutlinedButton(key: Key('suspend_${i['id']}'), style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF7043), side: const BorderSide(color: Color(0xFFFF7043))), onPressed: _suspend, child: const Text('إيقاف'))),
       if (widget.role == 'worker' && widget.api == null && i['workerId'] != null && i['verified'] != true && i['state'] == 'signup' && i['noShop'] != true) ('اربطه بمحل آخر', OutlinedButton(key: Key('relink_${i['id']}'), onPressed: _linkShop, child: const Text('اربطه بمحل آخر'))),
