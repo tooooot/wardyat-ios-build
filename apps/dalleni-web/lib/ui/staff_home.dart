@@ -424,7 +424,7 @@ class _StaffHomeState extends State<StaffHome> {
         'convos' => const _ConvosTab(),
         'requests' => const _RequestsTab(),
         'inbox' => const MessagesView(),
-        'camp' => canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}') == 'owner' ? const AreasScreen() : const CampTab(),
+        'camp' => canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}') == 'owner' ? const CampTab(owner: true) : const CampTab(),
         'persons' => _PeopleTab(key: ValueKey('persons$_segN'), segs: _segsFor(_role), initial: _seg),
         'customers' => const CustomersAdminView(),
         'work' => const _WorkTab(),

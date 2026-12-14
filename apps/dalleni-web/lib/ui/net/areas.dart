@@ -296,7 +296,8 @@ class _AreaState extends State<AreaScreen> {
 
 /// تبويب «الحملة» للمشرف: قوائم حيّه بمهنها، تُفتح مباشرة بلا بطاقة سكرتير
 class CampTab extends StatefulWidget {
-  const CampTab({super.key});
+  const CampTab({super.key, this.owner = false});
+  final bool owner;
   @override
   State<CampTab> createState() => _CampTabState();
 }
@@ -323,6 +324,15 @@ class _CampTabState extends State<CampTab> {
     final r = rows;
     if (r == null) return Center(child: err == null ? const CircularProgressIndicator() : Text(err!));
     if (r.isEmpty) return const Center(child: Padding(padding: EdgeInsets.all(30), child: Text('لم يُسند إليك حي بعد.', textAlign: TextAlign.center)));
-    return AreaScreen(key: ValueKey('camp${r.first['id']}'), id: '${r.first['id']}', embedded: true);
+    final pick = r.firstWhere((x) => x['launch'] == true, orElse: () => r.first);
+    final area = AreaScreen(key: ValueKey('camp${pick['id']}'), id: '${pick['id']}', embedded: true);
+    if (!widget.owner) return area;
+    return Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 0), child: Row(children: [
+        Expanded(child: Text('حملة حي ${pick['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+        OutlinedButton(key: const Key('camp_all_areas'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AreasScreen())), child: const Text('كل الأحياء')),
+      ])),
+      Expanded(child: area),
+    ]);
   }
 }

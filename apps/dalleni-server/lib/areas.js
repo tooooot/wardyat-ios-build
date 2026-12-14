@@ -47,7 +47,7 @@ function overview(by) {
   const rows = districts.list().filter((x) => !own || own.has(x.id)).map((x) => {
     const l = shops.get(x.id) || [];
     const sup = supervisorsOf(x.id);
-    return { id: x.id, name: x.name, shops: l.length, reachable: l.filter((s) => s.phone).length, supervisor: own ? 'أنت' : sup[0] || null, closed: !!sup[0] && live.has(x.id),
+    return { id: x.id, name: x.name, shops: l.length, reachable: l.filter((s) => s.phone).length, supervisor: own ? 'أنت' : sup[0] || null, closed: !!sup[0] && live.has(x.id), launch: launchIds().includes(x.id),
       invited: invitesFor('supervisor').filter((v) => v.district === x.id && !v.doneAt).length };
   });
   rows.sort((a, b) => (a.supervisor ? 1 : 0) - (b.supervisor ? 1 : 0) || b.reachable - a.reachable);
