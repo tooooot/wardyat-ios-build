@@ -14,6 +14,18 @@ json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': 
            'ledger': [], 'invites': {}, 'audit': [], 'staff': {}, 'districts': {'d1': {'id': 'd1', 'name': 'الفيصلية', 'lat': 21.545, 'lng': 39.172}}},
           open(os.path.join(DB, 'db.json'), 'w'), ensure_ascii=False)
 open(os.path.join(DB, 'lab5_secret'), 'w').write(SEC)
+if SCN == 'build':   # فريق الفني: ثلاث دعوات بمراحل مختلفة (جوالات وهمية)
+    import time
+    _d = json.load(open(os.path.join(DB, 'db.json')))
+    _d['workers']['wlab1'] = {'id': 'wlab1', 'name': 'فني تجربة', 'phone': '966500009962', 'craft': 'plumbing', 'jobs': 3, 'rating': 4.7, 'ratingCount': 5}
+    _d['lab5'] = {'users': {}, 'tokens': {}, 'workerId': 'wlab1'}
+    _n = int(time.time() * 1000); _by = {'type': 'worker', 'id': 'wlab1', 'name': 'فني تجربة'}
+    for _i, (_nm, _st) in enumerate([('محمد الغامدي', 'linked'), ('سعيد العتيبي', 'msg'), ('فهد الشهري', 'new'), ('ياسر الزهراني', 'new')]):
+        _v = {'id': 'vb%d' % _i, 'token': 'tok%d' % _i, 'type': 'worker', 'name': _nm, 'phone': '96650020%04d' % _i, 'by': _by, 'createdAt': _n - 86400000, 'expiresAt': _n + 86400000 * 7, 'shopPartnerId': 'x', 'recruitedBy': 'wlab1'}
+        if _st != 'new': _v['sentAt'] = _n - 3600000
+        if _st == 'linked': _v.update({'boundAt': _n - 1800000, 'doneAt': _n - 1700000, 'msgs': {'video': _n - 3000000}})
+        _d['invites']['vb%d' % _i] = _v
+    json.dump(_d, open(os.path.join(DB, 'db.json'), 'w'), ensure_ascii=False)
 if SCN == 'camp':   # بيانات تجربة للحملة: حي المنتزهات بمشرف وثلاثون محلاً وهمياً (جوالات وهمية، لا إرسال)
     import hashlib, time
     _d = json.load(open(os.path.join(DB, 'db.json')))
