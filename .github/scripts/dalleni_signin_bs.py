@@ -82,14 +82,13 @@ if True:
         try:
             edits = d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')
             if edits:
-                hint = ' '.join((e.get_attribute('hint') or '') + (e.get_attribute('text') or '') for e in edits).lower()
-                pwd = any(e.get_attribute('password') == 'true' for e in edits)
+                pwd = 'password' in low and 'forgot password' not in low.replace('forgot your password','forgot password') or 'enter your password' in low
                 if pwd:
-                    edits[0].send_keys(PW); L('typed password'); click_text('next', 'التالي', 'sign in')
+                    edits[0].click(); edits[0].send_keys(PW); L('typed password'); click_text('next', 'التالي', 'sign in')
                 else:
-                    edits[0].send_keys(EM); L('typed email'); click_text('next', 'التالي')
+                    edits[0].click(); edits[0].send_keys(EM); L('typed email'); click_text('next', 'التالي')
             elif click_text('add account', 'إضافة حساب', 'continue', 'متابعة'): pass
-            elif click_text('i agree', 'أوافق', 'accept', 'agree', 'got it', 'skip', 'not now', 'لاحقاً', 'تخطي', 'more', 'المزيد'): pass
+            elif click_text('i agree', 'أوافق', 'accept', 'agree', 'got it', 'skip', 'not now', 'لاحقاً', 'تخطي'): pass
         except Exception as e:
             L('step error', repr(e)[:150])
         time.sleep(6)
