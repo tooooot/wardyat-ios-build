@@ -61,11 +61,15 @@ tap_rel(0.90, 0.086); shot('after_profile_tap'); L('after profile', sem())
 pos = 'rel'
 if True:
     d.switch_to.context('NATIVE_APP')
-    sz = d.get_window_size(); x, y = int(sz['width'] * 0.5), int(sz['height'] * 0.596)
+    sz = d.get_window_size(); x, y = int(sz['width'] * 0.5), 1430
     L('tap', x, y, 'size', sz); d.tap([(x, y)], 120); time.sleep(5)
     for step in range(30):
         shot(f's{step}')
-        pk = d.current_package; txt = native_texts(); L('step', step, pk, txt)
+        try: pk = d.current_package
+        except Exception: pk = '?'
+        try: txt = native_texts()
+        except Exception as e: txt = ['err ' + repr(e)[:80]]
+        L('step', step, pk, txt)
         low = ' | '.join(txt).lower()
         def click_text(*ws):
             for w in ws:
@@ -89,7 +93,7 @@ if True:
         except Exception as e:
             L('step error', repr(e)[:150])
         time.sleep(6)
-        if d.current_package == PKG and step > 2:
+        if pk == PKG and step > 2:
             L('عاد إلى التطبيق'); break
     shot('after')
     try:
