@@ -87,10 +87,8 @@ if True:
                 key = 'pw' if pwd else 'em'
                 if key not in done:
                     edits[0].click(); edits[0].clear(); edits[0].send_keys(PW if pwd else EM); done.add(key); L('typed password' if pwd else 'typed email'); time.sleep(1)
-                try: d.hide_keyboard()
-                except Exception: pass
                 time.sleep(1)
-                if not click_text('next', 'التالي'): d.press_keycode(66)
+                d.tap([(995, 2150)], 120); L('tapped keyboard go')
             elif click_text('add account', 'إضافة حساب', 'continue', 'متابعة'): pass
             elif click_text('i agree', 'أوافق', 'accept', 'agree', 'got it', 'skip', 'not now', 'لاحقاً', 'تخطي'): pass
         except Exception as e:
