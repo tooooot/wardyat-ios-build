@@ -109,7 +109,7 @@ function ensure(role, { sha, districts }) {
   let w = db.workers[L.workerId] || Object.values(db.workers).find((x) => x.userId === wu.id);
   if (!w) { w = { id: store.id('w'), userId: wu.id, phone: wu.phone, name: 'فني تجربة', craft: 'plumbing', slug: 'lab5-' + Date.now().toString(36), claimed: true, jobs: 0, rating: 0, ratingCount: 0, createdAt: Date.now() }; db.workers[w.id] = w; }
   L.workerId = w.id;
-  Object.assign(w, { test: true, verified: true, partnerId: pt.id, partnerSince: w.partnerSince || Date.now(), partnerRemoved: null, lat: w.lat != null ? w.lat : 21.5433, lng: w.lng != null ? w.lng : 39.1728, sponsor: w.sponsor || { name: 'كفيل تجربة', phone: '966500009999' } });
+  Object.assign(w, { userId: wu.id, test: true, verified: true, partnerId: pt.id, partnerSince: w.partnerSince || Date.now(), partnerRemoved: null, lat: w.lat != null ? w.lat : 21.5433, lng: w.lng != null ? w.lng : 39.1728, sponsor: w.sponsor || { name: 'كفيل تجربة', phone: '966500009999' } });
   const cu = user('customer', '966500009963', 'customer', 'عميل تجربة');
   const au = user('area', '966500009964', 'customer', 'مشرف تجربة'); staff(au, 'lab-area@dalleni.invalid', 'area', 'مشرف حي (تجربة)', { districts: districts() });
   const ou = user('owner', '966500009965', 'customer', 'مالك تجربة'); staff(ou, 'lab-owner@dalleni.invalid', 'owner', 'مالك (تجربة)');
