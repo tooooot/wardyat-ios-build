@@ -53,8 +53,8 @@ import 'messages.dart' show MessagesView, ComplaintsScreen;
 String canonStaffRole(String r) => const {'ops': 'owner', 'disputes': 'owner', 'quality': 'owner', 'support': 'area'}[r] ?? r;
 
 const _tabsByRole = <String, List<String>>{
-  'owner': ['today', 'requests', 'inbox', 'persons'],
-  'ops': ['today', 'requests', 'inbox', 'persons'],
+  'owner': ['today', 'camp', 'requests', 'inbox', 'persons'],
+  'ops': ['today', 'camp', 'requests', 'inbox', 'persons'],
   'disputes': ['alerts', 'requests', 'inbox'],
   'quality': ['workers', 'requests'],
   'support': ['alerts', 'convos', 'customers', 'requests'],
@@ -424,7 +424,7 @@ class _StaffHomeState extends State<StaffHome> {
         'convos' => const _ConvosTab(),
         'requests' => const _RequestsTab(),
         'inbox' => const MessagesView(),
-        'camp' => const CampTab(),
+        'camp' => canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}') == 'owner' ? const AreasScreen() : const CampTab(),
         'persons' => _PeopleTab(key: ValueKey('persons$_segN'), segs: _segsFor(_role), initial: _seg),
         'customers' => const CustomersAdminView(),
         'work' => const _WorkTab(),
