@@ -122,6 +122,7 @@ class _AreaState extends State<AreaScreen> {
   Map<String, dynamic>? data;
   String? err;
   int _t = 0;
+  int _cur = -1;
 
   @override
   void initState() {
@@ -190,67 +191,139 @@ class _AreaState extends State<AreaScreen> {
 
   bool _sentOf(Map<String, dynamic> s) { final i = s['invite']; return i is Map && i['status'] != 'new'; }
 
-  /// حملة المشرف: قائمة لكل مهنة، وبطاقة واحدة للمحل التالي (رسالة ثم فيديو) وزر واحد
+  /// حالة المحل في الرحلة: 0 لم يُراسَل، 1 وصلته الرسالة، 2 وصله الفيديو، 3 سجّل
+  int _st(Map<String, dynamic> s) {
+    if (s['partner'] == true) return 3;
+    final i = s['invite'];
+    if (i is! Map) return 0;
+    if (i['status'] == 'linked') return 3;
+    final n = ((i['stg'] is Map ? i['stg']['n'] : null) as num?)?.toInt() ?? 1;
+    return n >= 5 ? 3 : n >= 3 ? 2 : n == 2 ? 1 : 0;
+  }
+
+  static const _ink = Color(0xFF1A2033), _ink2 = Color(0xFF262E47), _cream = Color(0xFFF4F1EA);
+  static const _dot = [Color(0xFFCFCABD), Color(0xFFE8A600), Color(0xFF8A5CF6), Color(0xFF1F7A4D)];
+
+  /// حملة الحي بتصميم النموذج المعتمد: رأس داكن بشريط تقدّم، تبويبات المهن، دوائر الرحلة، بطاقة واحدة وزر واحد
   Widget _campaign(List<Map<String, dynamic>> groups) {
     if (_t >= groups.length) _t = 0;
     final g = groups[_t];
     List<Map<String, dynamic>> live(Map<String, dynamic> x) => maps(x['items']).where((s) => s['lost'] != true && s['byOwner'] != true && s['byOther'] == null).toList();
-    bool isDone(Map<String, dynamic> s) => s['partner'] == true || _sentOf(s);
-    List<Map<String, dynamic>> todo(Map<String, dynamic> x) => live(x).where((s) => s['phone'] != null && !isDone(s)).toList();
     final mine = live(g);
-    final doneN = mine.where(isDone).length;
-    final td = todo(g);
-    final nextIdx = [for (var k = 1; k <= groups.length; k++) (_t + k) % groups.length].where((k) => todo(groups[k]).isNotEmpty).firstOrNull;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-        for (var k = 0; k < groups.length; k++)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 6),
-            child: ChoiceChip(
-              key: Key('camp_tab_${groups[k]['craft']}'),
-              showCheckmark: false,
-              selected: k == _t,
-              label: Text('${groups[k]['name']} ${live(groups[k]).where(isDone).length}/${live(groups[k]).length}'),
-              onSelected: (_) => setState(() => _t = k),
-            ),
-          ),
-      ])),
-      const SizedBox(height: 8),
-      LinearProgressIndicator(value: mine.isEmpty ? 0 : doneN / mine.length, minHeight: 8),
-      const SizedBox(height: 10),
-      Card(
-        key: const Key('camp_card'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+    final doneN = mine.where((s) => _st(s) >= 2).length;
+    bool fin(Map<String, dynamic> x) { final l = live(x); return l.isNotEmpty && l.every((s) => _st(s) >= 2); }
+    final first0 = mine.indexWhere((s) => s['phone'] != null && _st(s) == 0);
+    if (_cur >= mine.length || _cur < 0) _cur = first0 >= 0 ? first0 : 0;
+    final cur = mine.isEmpty ? null : mine[_cur];
+    final nextIdx = [for (var k = 1; k <= groups.length; k++) (_t + k) % groups.length].where((k) => live(groups[k]).isNotEmpty && !fin(groups[k])).firstOrNull;
+    final allN = groups.fold<int>(0, (a, x) => a + live(x).length), allDone = groups.fold<int>(0, (a, x) => a + live(x).where((s) => _st(s) >= 2).length);
+    Widget nextBtn() => nextIdx == null
+        ? Container(margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFEFE9FF), borderRadius: BorderRadius.circular(12)), child: const Text('كل القوائم الجاهزة انتهت. ننتظر سحب محلات جديدة.'))
+        : Padding(padding: const EdgeInsets.only(top: 10), child: FilledButton(key: const Key('camp_next_trade'), style: FilledButton.styleFrom(backgroundColor: _ink, minimumSize: const Size.fromHeight(56)), onPressed: () => setState(() { _t = nextIdx; _cur = -1; }), child: Text('ابدأ قائمة ${groups[nextIdx]['name']} ←', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))));
+    final steps = ['الرسالة', 'الفيديو', 'ينتظر تسجيله'];
+    final st = cur == null ? 0 : _st(cur);
+    return Container(
+      decoration: BoxDecoration(color: _cream, borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          color: _ink,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('قائمة ${g['name']} · $doneN من ${mine.length}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('قائمة ${g['name']} · $doneN من ${mine.length} أُرسل له', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+            Text('كل المهن: $allDone من $allN', style: const TextStyle(color: Color(0xFFB9C0D4), fontSize: 12)),
             const SizedBox(height: 8),
-            if (td.isEmpty) ...[
-              Text(mine.isEmpty ? 'لا محلات جاهزة لهذه المهنة الآن.' : 'انتهت قائمة ${g['name']} ✓', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              if (nextIdx != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: FilledButton(key: const Key('camp_next_trade'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)), onPressed: () => setState(() => _t = nextIdx), child: Text('ابدأ قائمة ${groups[nextIdx]['name']}')),
+            ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: allN == 0 ? 0 : allDone / allN, minHeight: 10, backgroundColor: const Color(0xFF5B6478), color: const Color(0xFF25D366))),
+          ]),
+        ),
+        Container(
+          color: _ink2,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+            for (var k = 0; k < groups.length; k++)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: InkWell(
+                  key: Key('camp_tab_${groups[k]['craft']}'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() { _t = k; _cur = -1; }),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(color: k == _t ? Colors.white : fin(groups[k]) ? const Color(0xFF1F7A4D) : const Color(0xFF3A4466), borderRadius: BorderRadius.circular(12)),
+                    child: Text('${groups[k]['name']} ${live(groups[k]).where((s) => _st(s) >= 2).length}/${live(groups[k]).length}', style: TextStyle(color: k == _t ? _ink : Colors.white, fontSize: 13, fontWeight: k == _t ? FontWeight.w800 : FontWeight.w500)),
+                  ),
                 ),
-            ] else ...[
-              Text('${td.first['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-              Text([if (td.first['rating'] != null) '★ ${td.first['rating']}', '${td.first['km']} كم'].join(' · '), style: const TextStyle(color: muted)),
-              const SizedBox(height: 10),
-              const Text('١) الرسالة تُفتح في محادثته مباشرة. ٢) ثم الفيديو: يصير أول محادثة في واتساب.', style: TextStyle(color: muted)),
-              const SizedBox(height: 10),
-              FilledButton(
-                key: const Key('camp_go'),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(60)),
-                onPressed: () => _send(td.first),
-                child: const Text('أرسل الرسالة والفيديو', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               ),
+          ])),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Wrap(spacing: 10, runSpacing: 4, children: [
+            for (final e in const [(0, 'لم يُراسل'), (1, 'وصلته الرسالة'), (2, 'وصله الفيديو'), (3, 'سجّل')])
+              Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 12, height: 12, decoration: BoxDecoration(color: _dot[e.$1], shape: BoxShape.circle)), const SizedBox(width: 4), Text(e.$2, style: const TextStyle(fontSize: 12))]),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: Wrap(spacing: 6, runSpacing: 6, children: [
+            for (var i = 0; i < mine.length; i++)
+              GestureDetector(
+                key: Key('camp_dot_$i'),
+                onTap: () => setState(() => _cur = i),
+                child: Container(
+                  width: 30, height: 30, alignment: Alignment.center,
+                  decoration: BoxDecoration(color: _dot[_st(mine[i])], shape: BoxShape.circle, border: Border.all(color: i == _cur ? _ink : Colors.transparent, width: 3)),
+                  child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                ),
+              ),
+          ]),
+        ),
+        Container(
+          key: const Key('camp_card'),
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 2))]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), decoration: BoxDecoration(color: _ink, borderRadius: BorderRadius.circular(10)), child: Text('${g['name']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+            if (cur == null) ...[
+              const SizedBox(height: 12),
+              const Text('لا محلات جاهزة لهذه المهنة الآن: ننتظر سحب محلات جديدة من الخرائط.'),
+              nextBtn(),
+            ] else if (fin(g) && st >= 2) ...[
+              const SizedBox(height: 12),
+              Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFDFF3E6), borderRadius: BorderRadius.circular(12)), child: Text('انتهت قائمة ${g['name']} ✓ أُرسل لـ ${mine.length} محلات.', style: const TextStyle(fontWeight: FontWeight.w800))),
+              nextBtn(),
+            ] else ...[
+              Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text('${cur['name']}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+              Text([if (cur['rating'] != null) '★ ${cur['rating']}', '${cur['km']} كم'].join(' · '), style: const TextStyle(color: muted)),
+              const SizedBox(height: 10),
+              Row(children: [
+                for (var k = 0; k < 3; k++)
+                  Expanded(child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 8), alignment: Alignment.center,
+                    decoration: BoxDecoration(color: k < st ? const Color(0xFFCFE9D9) : k == st ? _ink : const Color(0xFFEEEEEE), borderRadius: BorderRadius.circular(10)),
+                    child: Text('${k + 1}. ${steps[k]}', style: TextStyle(fontSize: 12, color: k == st ? Colors.white : null, fontWeight: k == st ? FontWeight.w700 : null)),
+                  )),
+              ]),
+              if (st == 1) Container(margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFE3EDFF), borderRadius: BorderRadius.circular(12)), child: const Text('المحل صار أول محادثة في واتساب: اختره من أعلى القائمة وأرسل الفيديو بلا بحث.')),
+              if (st >= 2) Container(margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFEFE9FF), borderRadius: BorderRadius.circular(12)), child: Text(st == 3 ? 'سجّل المحل وانضم ✓' : 'انتهيت من هذا المحل. ينتظر أن يسجّل بالرابط.'))
+              else if (cur['phone'] == null) const Padding(padding: EdgeInsets.only(top: 10), child: Text('لا جوال لهذا المحل.', style: TextStyle(color: muted)))
+              else ...[
+                const SizedBox(height: 10),
+                FilledButton(
+                  key: const Key('camp_go'),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(62), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                  onPressed: () => _send(cur),
+                  child: Text(st == 1 ? 'أكمل: الفيديو' : 'أرسل الرسالة والفيديو', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                ),
+              ],
             ],
           ]),
         ),
-      ),
-      for (final s in maps(g['items']).where((s) => s['byOther'] != null || s['byOwner'] == true))
-        Padding(padding: const EdgeInsets.only(top: 4), child: Text('${s['name']}: ${s['byOther'] != null ? 'دعاه ${s['byOther']}' : 'راسله المالك'}', style: const TextStyle(color: muted, fontSize: 13))),
-    ]);
+        for (final s in maps(g['items']).where((s) => s['byOther'] != null || s['byOwner'] == true))
+          Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text('${s['name']}: ${s['byOther'] != null ? 'دعاه ${s['byOther']}' : 'راسله المالك'}', style: const TextStyle(color: muted, fontSize: 12))),
+      ]),
+    );
   }
 
   @override
