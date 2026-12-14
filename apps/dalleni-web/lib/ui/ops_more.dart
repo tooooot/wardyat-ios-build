@@ -1,5 +1,6 @@
 import 'send_invite.dart';
 import 'dart:convert';
+import 'case_screen.dart' show openCase;
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:image_picker/image_picker.dart';
@@ -128,7 +129,7 @@ class _MediationState extends _AdminState<MediationAdminScreen> {
             const SizedBox(width: 8),
             OutlinedButton(onPressed: () => act('/api/admin/mediation/${m['id']}/approve', {'yes': false}, 'رفض هذا الوسيط؟'), child: const Text('رفض')),
             const Spacer(),
-            IconButton(onPressed: () => openExternal('tel:+${m['phone']}'), icon: const Icon(Icons.call)),
+            IconButton(onPressed: () => openExternal(waUrl('${m['phone']}')), icon: const Icon(Icons.chat)),
           ]),
         ]))),
       _h('بلاغات مفتوحة (${cases.length})'),
@@ -141,7 +142,7 @@ class _MediationState extends _AdminState<MediationAdminScreen> {
           for (final x in _l(c['chain']))
             Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
               Expanded(child: Text('${x['label']}: ${x['name'] ?? 'غير محدد'}${x['status'] == 'pending' ? ' (بانتظار الاعتماد)' : ''}${x['answer'] != null ? '\nالرد: ${x['answer']['outcome']}${(x['answer']['note'] ?? '') != '' ? ' — ${x['answer']['note']}' : ''}' : ''}', style: TextStyle(fontSize: 13, color: x['answer'] != null ? Colors.green.shade800 : null))),
-              if (x['phone'] != null) IconButton(onPressed: () => openExternal('tel:+${x['phone']}'), icon: const Icon(Icons.call, size: 20)),
+              if (x['phone'] != null) IconButton(onPressed: () => openExternal(waUrl('${x['phone']}')), icon: const Icon(Icons.chat, size: 20)),
               if (x['role'] != 'shop' && x['wa'] != null) IconButton(onPressed: () => sendAndAsk(context, '${x['wa']}', name: '${x['name'] ?? ''}'), icon: const Icon(Icons.send, size: 20)),
             ])),
         ]))),
@@ -782,7 +783,7 @@ class _LiveMapState extends _AdminState<LiveMapScreen> {
                   leading: const Icon(Icons.circle, size: 14, color: Color(0xFFD84315)),
                   title: Text('${craftName('${r['craft']}')} · ${const {'searching': 'يبحث', 'waiting': 'بانتظار مرشّح', 'open': 'عروض الفنيين', 'assigned': 'مقبول', 'enroute': 'في الطريق', 'arrived': 'وصل', 'inspecting': 'يعاين'}['${r['status']}'] ?? r['status']}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   trailing: const Icon(Icons.chevron_left),
-                  onTap: r['id'] == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${r['id']}'))),
+                  onTap: r['id'] == null ? null : () => openCase(context, '${r['id']}'),
                 ),
               ),
           ]),

@@ -313,7 +313,7 @@ class _SupportThreadState extends State<SupportThreadScreen> {
           ])),
         ]),
         actions: [
-          if (d?['phone'] != null) IconButton(key: const Key('sup_call'), tooltip: tr('اتصال'), onPressed: () => safeOpen(context, 'tel:+${d!['phone']}'), icon: const Icon(Icons.call)),
+          if (d?['phone'] != null) IconButton(key: const Key('sup_call'), tooltip: tr('واتساب'), onPressed: () => safeOpen(context, waUrl('${d!['phone']}')), icon: const Icon(Icons.chat)),
           if (d?['requestId'] != null) TextButton(key: const Key('sup_req'), onPressed: () => openCase(context, '${d!['requestId']}'), child: const Text('افتح طلبه')),
         ],
       ),

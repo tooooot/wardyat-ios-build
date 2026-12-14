@@ -91,7 +91,7 @@ class _TeamTreeState extends State<TeamTree> {
         if (n['pending'] == true) ..._stageButtons(ctx, n),
         if (n['phone'] != null && '${n['phone']}'.isNotEmpty) ...[
           const SizedBox(height: 8),
-          OutlinedButton.icon(key: const Key('team_call'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () { Navigator.pop(ctx); safeOpen(context, 'tel:${n['phone']}'); }, icon: const Icon(Icons.call_outlined), label: const Text('اتصل به')),
+          OutlinedButton.icon(key: const Key('team_call'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: () { Navigator.pop(ctx); safeOpen(context, waUrl('${n['phone']}')); }, icon: const Icon(Icons.chat_outlined), label: const Text('راسله')),
         ],
       ]),
     )));

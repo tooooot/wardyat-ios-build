@@ -45,7 +45,7 @@ class _CollectionsState extends State<CollectionsScreen> {
   }
 
   Future<void> _contact(Map<String, dynamic> i, String how) async {
-    await safeOpen(context, how == 'call' ? 'tel:+${i['phone']}' : '${i['wa']}');
+    await safeOpen(context, '${i['wa']}');
     if (mounted) await _post('/api/me/collections/${i['workerId']}/contact', {'how': how});
   }
 
@@ -96,7 +96,6 @@ class _CollectionsState extends State<CollectionsScreen> {
             ]),
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (i['wa'] != null) FilledButton(key: Key('col_wa_${i['workerId']}'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size(96, 46)), onPressed: () => _contact(i, 'whatsapp'), child: const Text('أرسل له بلغته')),
-              if (i['phone'] != null) OutlinedButton(onPressed: () => _contact(i, 'call'), child: const Text('اتصال')),
               OutlinedButton.icon(key: Key('col_up_${i['workerId']}'), onPressed: () => _receipt(i), icon: const Icon(Icons.receipt_long_outlined, color: navy), label: const Text('ارفع الإيصال')),
             ]),
           ],

@@ -77,7 +77,7 @@ function groupsOf(items) {
 function candidates(districtId, by) {
   const dd = districts.list().find((x) => x.id === districtId); if (!dd) return null;
   const own = by.type === 'owner' ? null : mine(by.id); if (own && !own.has(districtId)) return null;
-  const type = by.type === 'owner' ? 'supervisor' : 'shop';
+  const type = by.forType || (by.type === 'owner' ? 'supervisor' : 'shop');
   const sent = invitesFor(type); const partners = Object.values(d().partners || {});
   const items = (byDistrict().get(districtId) || []).map((s) => {
     const inv = s.phone && sent.find((v) => v.phone === s.phone);
@@ -111,4 +111,17 @@ function bareDistricts() {
   return districts.list().filter((x) => ids.has(x.id)).map((x) => ({ id: x.id, name: x.name }));
 }
 
-module.exports = { overview, candidates, invite, bareDistricts };
+// الأحياء التي يبدؤها المالك الآن: السكرتير يقود افتتاحها (مشرف ثم خطة التوسع)
+const launchIds = () => String(process.env.LAUNCH_DISTRICTS || 'dy1o47h').split(',').map((x) => x.trim()).filter(Boolean);
+const mineIds = (staffId) => mine(String(staffId || '').slice(0, 10));
+// خطة التوسع: لكل مهنة كم دُعي وكم انضم ومن التالي بالمراسلة (دعوات المحلات لا المشرفين)
+function plan(districtId) {
+  const c = candidates(districtId, { type: 'owner', forType: 'shop' }); if (!c) return null;
+  const groups = (c.groups || []).map((g) => {
+    const live = g.items.filter((i) => !i.lost);
+    const invited = live.filter((i) => i.invite && !['linked', 'setup'].includes(i.invite.status) && !i.partner).length;
+    return { craft: g.craft, name: g.name, target: g.target, joined: g.joined, lost: g.lost, invited, short: g.short, next: live.find((i) => i.phone && !i.invite && !i.partner) || null };
+  });
+  return { district: c.district, groups };
+}
+module.exports = { overview, candidates, invite, bareDistricts, launchIds, mineIds, plan, supervisorsOf };

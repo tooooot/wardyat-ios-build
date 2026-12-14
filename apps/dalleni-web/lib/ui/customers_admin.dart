@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'net/control_screen.dart';
 import '../realtime.dart';
+import 'case_screen.dart' show openCase;
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
@@ -93,9 +94,9 @@ class _CustomersAdminViewState extends State<CustomersAdminView> {
                 Text(c['lastRequestId'] == null ? 'سجّل ${_day(c['createdAt'])} · لم يطلب بعد' : '${c['district']} · ${craftName(c['craft'])} · ${_st[c['lastStatus']] ?? c['lastStatus']} · ${c['requests']} طلب', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 6, children: [
-                  if (c['phone'] != null) FilledButton.icon(key: Key('cust_call_${c['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openExternal('tel:+${c['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
+                  if (c['phone'] != null) FilledButton.icon(key: Key('cust_call_${c['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openExternal(waUrl('${c['phone']}')), icon: const Icon(Icons.chat, size: 18), label: const Text('واتساب')),
                   if (c['lastRequestId'] != null && const ['owner', 'ops'].contains(session.user?['staff']?['role']))
-                    OutlinedButton(key: Key('cust_req_${c['userId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${c['lastRequestId']}'))), child: const Text('آخر طلب')),
+                    OutlinedButton(key: Key('cust_req_${c['userId']}'), onPressed: () => openCase(context, '${c['lastRequestId']}'), child: const Text('آخر طلب')),
                   if (session.user?['staff']?['role'] == 'owner')
                     OutlinedButton.icon(key: Key('cust_control_${c['userId']}'), onPressed: () => _control(c), icon: const Icon(Icons.tune, size: 18), label: const Text('تحكّم')),
                 ]),

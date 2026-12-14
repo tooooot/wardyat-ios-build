@@ -127,4 +127,5 @@ function fixFor(a, d) {
   }
 }
 
-module.exports = { compute, diskFreeMB };
+const computeRaw = compute;
+module.exports = { compute: (...a) => require('./nocall').list(computeRaw(...a)), diskFreeMB };

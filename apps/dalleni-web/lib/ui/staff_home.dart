@@ -42,7 +42,6 @@ import 'customers_admin.dart';
 import 'people_admin.dart';
 import 'today.dart';
 import 'account.dart';
-import 'threads_screen.dart';
 import 'try_room.dart';
 import 'posts_admin.dart';
 import 'ops_more.dart';
@@ -384,7 +383,8 @@ class _StaffHomeState extends State<StaffHome> {
       case 'services': push(const ServicesAdminScreen());
       default:
         if (go.startsWith('case:')) { openCase(context, go.substring(5)); return; }   // الطلب محادثةً بكل إجراءاته ومن نفّذها
-        if (go.startsWith('request:')) push(OpsRequestScreen(requestId: go.substring(8)));
+        if (go.startsWith('request:')) { openCase(context, go.substring(8)); return; }   // محادثة الطلب الجديدة لا الصفحة القديمة
+        if (go.startsWith('area:')) { push(AreaScreen(id: go.substring(5))); return; }
     }
   }
 
@@ -558,7 +558,6 @@ class _MoreTab extends StatelessWidget {
       _h('المال والاعتمادات'),
       row('money', 'المالية والتحصيل', 'الحوالات والمستحقات وحسابات المحلات', Icons.account_balance_wallet_outlined, hubOf('المال', [('المالية', const FinanceAdminScreen()), ('التحصيل', const CollectionsScreen()), ('حسابات المحلات', const PartnersAdminScreen())])),
       row('approvals', 'الاعتمادات', 'الهويات والسيارات والخدمات', Icons.fact_check_outlined, hubOf('الاعتمادات', [('الهويات', const IdentityAdminScreen()), ('السيارات', const VehiclesAdminScreen()), ('الخدمات', const ServicesAdminScreen())])),
-      row('threads', 'محادثات الطلبات', 'الشكاوى والناجحة ملوّنة', Icons.forum_outlined, (_) => const ThreadsScreen()),
       row('tickets', 'البلاغات', 'الشكاوى والتعويض', Icons.flag_outlined, (_) => const ComplaintsScreen()),
       _h('التجنيد'),
       row('journeys', 'المسارات والميدان', 'المرشحون ومسار كل دور', Icons.alt_route, hubOf('التجنيد', [('المسارات', const JourneysAdminScreen()), ('الميدان', const FieldAdminScreen())])),
@@ -607,7 +606,6 @@ List<(String, String, IconData, List<(String, Widget)>)> _moreSections(String ro
       if (full || role == 'finance') ('حسابات المحلات', const PartnersAdminScreen()),
     ]),
     ('الوارد', 'البلاغات والرسائل والمحادثات', Icons.inbox_outlined, [
-      if (full || area) ('محادثات الطلبات', const ThreadsScreen()),
       if (full || area) ('البلاغات', const ComplaintsScreen()),
       if (full || area) ('رسائل العملاء', const SupportAdminScreen()),
       if (full) ('المحادثات', page('المحادثات', const _ConvosTab())),
@@ -644,7 +642,7 @@ List<(String, String, IconData, List<(String, Widget)>)> _moreSections(String ro
 // ───────────────────────── مساعدات
 Widget _empty(String t, {IconData icon = Icons.check_circle_outline}) => Center(child: Padding(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 56, color: const Color(0xFF5CB85C)), const SizedBox(height: 10), Text(t, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))])));
 
-Widget _callBtn(String label, String? phone) => phone == null ? const SizedBox.shrink() : FilledButton.tonalIcon(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => openExternal('tel:+$phone'), icon: const Icon(Icons.call, size: 18), label: Text(label));
+Widget _callBtn(String label, String? phone) => phone == null ? const SizedBox.shrink() : FilledButton.tonalIcon(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => openExternal(waUrl('$phone')), icon: const Icon(Icons.chat, size: 18), label: Text(label));
 
 
 class _AlertsTab extends StatefulWidget {
@@ -683,7 +681,7 @@ class _AlertsTabState extends State<_AlertsTab> with _Live {
     final f = (a['fix'] as Map).cast<String, dynamic>();
     final key = '${a['key']}';
     switch (f['op']) {
-      case 'call': await openExternal('tel:+${f['phone']}'); return;
+      case 'call': await openExternal(waUrl('${f['phone']}')); return;
       case 'resolve': if (a['requestId'] != null) await _resolve(a['requestId']); return;
       case 'open':
         Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
@@ -743,7 +741,7 @@ class _AlertsTabState extends State<_AlertsTab> with _Live {
                 Align(alignment: AlignmentDirectional.centerStart, child: Wrap(spacing: 8, runSpacing: 8, children: [
                   _callBtn('اتصل بالعميل', a['customerPhone']),
                   _callBtn('اتصل بالعامل', a['workerPhone']),
-                  if (_fullAccess && a['requestId'] != null) OutlinedButton(key: Key('alert_open_${a['key']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: a['requestId']))), child: const Text('افتح الطلب')),
+                  if (_fullAccess && a['requestId'] != null) OutlinedButton(key: Key('alert_open_${a['key']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => openCase(context, a['requestId']), child: const Text('افتح الطلب')),
                   OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () async { await guard(() async => await Api.post('/api/admin/alerts/snooze', {'key': a['key'], 'minutes': 30})); load(); }, child: const Text('تأجيل 30د')),
                 ])),
                 ])),
@@ -826,7 +824,7 @@ class _DispatchTabState extends State<_DispatchTab> with _Live {
             const Spacer(),
             Text(left > 0 ? 'بقي $left من ${items.length}' : 'أُرسلت كلها ✓', style: TextStyle(fontWeight: FontWeight.w700, color: left > 0 ? Colors.black87 : const Color(0xFF2E7D32))),
           ]),
-          Align(alignment: AlignmentDirectional.centerStart, child: TextButton(key: Key('ops_open_${g['requestId']}'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: g['requestId'].toString()))), child: const Text('تفاصيل الطلب ومحلاته'))),
+          Align(alignment: AlignmentDirectional.centerStart, child: TextButton(key: Key('ops_open_${g['requestId']}'), onPressed: () => openCase(context, g['requestId'].toString()), child: const Text('تفاصيل الطلب ومحلاته'))),
           if ((g['desc'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(g['desc'], style: const TextStyle(color: Color(0xFF454E66)))),
           const Divider(),
           for (final it in items)
@@ -933,7 +931,7 @@ class _ConvoScreenState extends State<_ConvoScreen> with _Live {
     final cs = Theme.of(context).colorScheme;
     final msgs = ((c?['msgs'] ?? []) as List).cast<Map<String, dynamic>>();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.phone, textDirection: TextDirection.ltr), actions: [IconButton(onPressed: () => openExternal('tel:+${widget.phone}'), icon: const Icon(Icons.call))]),
+      appBar: AppBar(title: Text(widget.phone, textDirection: TextDirection.ltr), actions: [IconButton(onPressed: () => openExternal(waUrl('${widget.phone}')), icon: const Icon(Icons.chat))]),
       body: Column(children: [
         if (c?['needsHuman'] == true) Container(width: double.infinity, color: cs.tertiary.withValues(alpha: .2), padding: const EdgeInsets.all(10), child: Row(children: [Expanded(child: Text('يحتاج تدخلاً: ${c?['handoffReason'] ?? ''}')), TextButton(onPressed: () async { await guard(() async => await Api.post('/api/admin/convos/${widget.phone}/resolve', {})); load(); }, child: const Text('أعِده للوكيل'))])),
         Expanded(
@@ -1048,7 +1046,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
                 if ((r['disputes'] as List).any((d) => d['resolved'] != true)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('نزاع: ${(r['disputes'] as List).firstWhere((d) => d['resolved'] != true)['text']}', style: const TextStyle(color: Color(0xFFFF7043), fontWeight: FontWeight.w700))),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  if (r['customerPhone'] != null) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)), onPressed: () => openExternal('tel:+${r['customerPhone']}'), icon: const Icon(Icons.call, size: 16), label: const Text('العميل')),
+                  if (r['customerPhone'] != null) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36)), onPressed: () => openExternal(waUrl('${r['customerPhone']}')), icon: const Icon(Icons.chat, size: 16), label: const Text('العميل')),
                   if (_fullAccess && r['recruit'] != null && r['test'] != true && const ['searching', 'open', 'waiting'].contains(r['status']))
                     FilledButton.icon(
                       key: Key('recruit_${r['id']}'),

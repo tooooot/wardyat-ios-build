@@ -157,6 +157,33 @@ function supInviteTasks() {
   });
 }
 
+// افتتاح حي: المالك يعيّن مشرفاً ثم يتابع الخطة؛ المشرف يرى لكل مهنة المحل التالي بالمراسلة (أمر المالك 2026-12-14)
+function launchTasks(admin, owner) {
+  const areas = require('./areas'); const out = [];
+  const own = owner ? null : areas.mineIds(admin.id);
+  for (const id of areas.launchIds()) {
+    if (own && !own.has(id)) continue;
+    const dd = require('./districts').list().find((x) => x.id === id); if (!dd) continue;
+    const pl = areas.plan(id); if (!pl) continue;
+    const have = areas.supervisorsOf(id).length > 0; const total = pl.groups.reduce((n, g) => n + g.target, 0);
+    const invited = pl.groups.reduce((n, g) => n + g.invited, 0); const joined = pl.groups.reduce((n, g) => n + g.joined, 0);
+    if (owner && !have) {
+      out.push({ id: `launch:${id}`, icon: 'flag', sev: 'critical', what: `ابدأ حي ${dd.name}`, why: `المحلات جاهزة: ${total} محلاً في ${pl.groups.filter((g) => g.target).length} مهن`, todo: 'عيّن مشرف الحي أولاً: افتح الحي واختر محلاً أو أضف مشرفاً، فتبدأ خطة التوسع', fix: { label: 'افتح الحي', op: 'open', go: `area:${id}` } });
+      continue;
+    }
+    if (owner) {
+      out.push({ id: `launchplan:${id}`, icon: 'flag', sev: 'info', what: `خطة توسع حي ${dd.name}`, why: `دُعي ${invited} من ${total} · انضم ${joined}`, todo: invited ? 'تابع المشرف: من لم يردّ يحلّ محلّه بديل تلقائياً' : 'المشرف لم يبدأ المراسلة بعد: ذكّره', fix: { label: 'افتح الخطة', op: 'open', go: `area:${id}` } });
+      continue;
+    }
+    for (const g of pl.groups) {
+      if (!g.next) continue;
+      out.push({ id: `launchnext:${id}:${g.craft}`, icon: 'send', sev: 'warn', what: `راسل محل ${g.name} في ${dd.name}: ${g.next.name}`, why: `دُعي ${g.invited} من ${g.target} · انضم ${g.joined}${g.lost ? ` · لم يرد ${g.lost}` : ''}`, todo: 'تفتح رسالة واتساب جاهزة، تُرسلها بنفسك',
+        fix: { label: `راسل ${g.next.name}`, op: 'post', path: `/api/admin/areas/${id}/invite`, body: { shopId: g.next.shopId }, thenWa: true, done: 'جهزت الدعوة؛ أرسلها من الواتساب' } });
+    }
+  }
+  return out;
+}
+
 function bareAreaTasks(owner) {
   const areas = require('./areas');
   return areas.bareDistricts().slice(0, 3).map((b) => {
@@ -828,6 +855,7 @@ function list(admin, scope, ctx = {}) {
   const items = []; const seenReq = new Set();
   const push = (t) => { if (t && !items.some((x) => x.id === t.id)) items.push(t); };
   if (!lab) require('./cover').hireTasks(admin).forEach(push);
+  try { launchTasks(admin, owner).forEach(push); } catch (e) { /* لا شيء */ }
   moneyTasks(admin, scope).forEach(push);   // الاعتراضات والصرف الشهري (2026-12-10)
   for (const w of Object.values(d().workers).filter((x) => x.hold && x.hold.justified && !x.hold.kept && x.hold.by && ['m', 'a'].includes(x.hold.by.side) && (!!x.test === lab))) {
     const r0 = d().requests[w.hold.request]; if (!owner && !(r0 && scope.inScope(admin, r0))) continue;
@@ -956,4 +984,6 @@ function recruitFor(admin) {
 }
 function recruitShop(pt) { return forShop(pt).filter((t) => /^(sgap|sinv|srec):/.test(t.id)); }
 
-module.exports = { lookOf, list, mark, followed, forShop, forWorker, forCustomer, recruitFor, recruitShop };
+const noCall = require('./nocall');
+const listRaw = list; const recruitRaw = recruitFor;
+module.exports = { lookOf, list: (...a) => { const r = listRaw(...a); return r && Array.isArray(r.items) ? { ...r, items: noCall.list(r.items) } : r; }, mark, followed, forShop, forWorker, forCustomer, recruitFor: (...a) => noCall.list(recruitRaw(...a)), recruitShop };

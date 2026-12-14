@@ -15,3 +15,6 @@ Future<void> safeOpen(BuildContext context, String url, {String error = 'تعذ�
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
   }
 }
+
+/// لا اتصال هاتفي في لوحات الإدارة (أمر المالك 2026-12-14): رابط واتساب برسالة جاهزة تُرسَل باليد
+String waUrl(String phone, [String? text]) => 'https://wa.me/${phone.replaceAll(RegExp(r'\D'), '')}?text=${Uri.encodeComponent(text ?? 'السلام عليكم ورحمة الله، معك فريق «معلم» 🌟')}';

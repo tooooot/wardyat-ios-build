@@ -161,7 +161,7 @@ class _ChaseScreenState extends State<ChaseScreen> {
               style: FilledButton.styleFrom(backgroundColor: _col(b['color']), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30))),
               onPressed: busy ? null : () {
                 switch (b['kind']) {
-                  case 'tel': openExternal('tel:+${b['phone']}');
+                  case 'tel': openExternal(waUrl('${b['phone']}'));
                   case 'open': if (b['id'] == 'list') { setState(() => list = true); } else { Navigator.of(context).maybePop(); }
                   default: _act('${b['id']}', arg: b['arg']?.toString(), confirm: b['confirm']?.toString());
                 }

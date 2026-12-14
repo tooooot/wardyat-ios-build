@@ -165,7 +165,7 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (r['recruit'] != null) FilledButton.icon(key: const Key('ops_recruit'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), icon: const Icon(Icons.person_add_alt_1_outlined, size: 18), label: Text('جنّد في المنطقة (متاح ${r['recruit']['have']} من ${r['recruit']['min']})')),
-              if (r['customerPhone'] != null) OutlinedButton.icon(onPressed: () => openExternal('tel:+${r['customerPhone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصل بالعميل')),
+              if (r['customerPhone'] != null) OutlinedButton.icon(onPressed: () => openExternal(waUrl('${r['customerPhone']}')), icon: const Icon(Icons.chat, size: 18), label: const Text('راسل العميل')),
               OutlinedButton.icon(onPressed: () => openExternal('https://www.google.com/maps/search/?api=1&query=$lat,$lng'), icon: const Icon(Icons.place_outlined, size: 18), label: const Text('موقع العميل')),
             ]),
             if ((r['events'] as List).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('آخر حدث: ${(r['events'] as List).last['text']}', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13))),
@@ -208,7 +208,7 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
             FilledButton.icon(key: Key('ops_wa_${s['refId']}'), style: FilledButton.styleFrom(minimumSize: const Size(190, 44), backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white), onPressed: busy ? null : () => _wa(s), icon: const Icon(Icons.send, size: 18), label: Text(s['sent'] == true ? 'أعد الإرسال على واتساب' : 'أرسل على واتساب')),
             if (live) OutlinedButton(key: Key('ops_reply_${s['refId']}'), onPressed: busy ? null : () => _reply(s), child: const Text('سجّل ردّ المحل')),
             if (live && st == 'sent') TextButton(onPressed: busy ? null : () => _act('/api/admin/referrals/${s['refId']}/decline', {}, 'سُجّل اعتذار المحل'), child: const Text('اعتذر')),
-            OutlinedButton(onPressed: () => openExternal('tel:+${s['phone']}'), child: const Icon(Icons.call, size: 18)),
+            OutlinedButton(onPressed: () => openExternal(waUrl('${s['phone']}')), child: const Icon(Icons.chat, size: 18)),
           ]),
         ]),
       ),

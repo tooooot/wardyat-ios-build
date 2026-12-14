@@ -1,3 +1,4 @@
+import 'case_screen.dart' show openCase;
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
@@ -70,8 +71,8 @@ class _SupportAdminScreenState extends State<SupportAdminScreen> {
                                 for (final m in ((t['messages'] ?? []) as List).cast<Map<String, dynamic>>().reversed.take(5).toList().reversed)
                                   Padding(padding: const EdgeInsets.only(top: 4), child: Text('${m['from'] == 'user' ? '' : '↩ '}${m['text']}', style: TextStyle(color: m['from'] == 'user' ? null : Colors.blue))),
                                 Wrap(spacing: 8, children: [
-                                  if (t['requestId'] != null && const ['owner', 'ops'].contains(session.user?['staff']?['role'])) FilledButton(key: Key('sup_req_${t['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OpsRequestScreen(requestId: '${t['requestId']}'))), child: const Text('طلبها', style: TextStyle(fontWeight: FontWeight.w900))),
-                                  if (t['phone'] != null) OutlinedButton(key: Key('sup_call_${t['userId']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => openExternal('tel:+${t['phone']}'), child: const Text('اتصال')),
+                                  if (t['requestId'] != null && const ['owner', 'ops'].contains(session.user?['staff']?['role'])) FilledButton(key: Key('sup_req_${t['userId']}'), style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => openCase(context, '${t['requestId']}'), child: const Text('طلبها', style: TextStyle(fontWeight: FontWeight.w900))),
+                                  if (t['phone'] != null) OutlinedButton(key: Key('sup_call_${t['userId']}'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => openExternal(waUrl('${t['phone']}')), child: const Text('واتساب')),
                                 ]),
                                 Row(children: [
                                   Expanded(child: TextField(key: Key('sup_text_${t['userId']}'), controller: _ctl.putIfAbsent('${t['userId']}', () => TextEditingController()), decoration: InputDecoration(hintText: tr('اكتب الرد')))),

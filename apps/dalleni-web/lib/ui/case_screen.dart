@@ -397,7 +397,7 @@ class _CaseState extends State<CaseScreen> {
       if (d['canSendTech'] == true) FilledButton(key: const Key('case_send_tech'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openNotice(context, {'kind': 'shop_ticket', 'ticketId': d['ticketId']}).then((_) => load()), child: const Text('أرسل فنياً')),
       if (d['canDecide'] == true) FilledButton(key: const Key('case_decide'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => openAf(context, widget.requestId).then((_) => load()), child: const Text('قرار وإغلاق')),
       if (d['canPropose'] == true) FilledButton(key: const Key('case_propose'), style: FilledButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: _propose, child: const Text('اقترح حلاً')),
-      for (final c in maps(d['calls'])) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => safeOpen(context, 'tel:+${c['phone']}'), icon: const Icon(Icons.call, size: 18), label: Text('${c['label']}')),
+      for (final c in maps(d['calls'])) OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)), onPressed: () => safeOpen(context, waUrl('${c['phone']}')), icon: const Icon(Icons.chat, size: 18), label: Text('${c['label']}')),
     ];
     return SafeArea(
       top: false,

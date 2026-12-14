@@ -184,7 +184,7 @@ class _WaitingCard extends StatelessWidget {
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 6, children: [
             FilledButton.icon(key: const Key('waiting_solve'), style: FilledButton.styleFrom(minimumSize: const Size(0, 46), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => onGo('expansion'), icon: const Icon(Icons.person_add_alt_1_outlined, size: 20), label: const Text('جنّد فنياً لحيّه', style: TextStyle(fontWeight: FontWeight.w900))),
-            if (req['phone'] != null) OutlinedButton.icon(key: const Key('waiting_call'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => openExternal('tel:+${req['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
+            if (req['phone'] != null) OutlinedButton.icon(key: const Key('waiting_call'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => openExternal(waUrl('${req['phone']}')), icon: const Icon(Icons.chat, size: 18), label: const Text('واتساب')),
             if (req['id'] != null) OutlinedButton(key: const Key('waiting_open'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)), onPressed: () => onGo('request:${req['id']}'), child: const Text('افتح الطلب أو أغلقه')),
           ]),
         ]),

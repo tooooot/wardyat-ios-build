@@ -171,7 +171,6 @@ class _AreaState extends State<AreaScreen> {
           Text(stage, style: const TextStyle(color: Color(0xFF8A4B00), fontWeight: FontWeight.w700)),
           Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
             if (s['mapUrl'] != null) TextButton(onPressed: () => safeOpen(context, '${s['mapUrl']}'), child: const Text('الخريطة')),
-            if (s['phone'] != null) TextButton.icon(key: Key('call_${s['shopId']}'), onPressed: () => safeOpen(context, 'tel:+${s['phone']}'), icon: const Icon(Icons.call, size: 18), label: const Text('اتصال')),
             if (s['phone'] != null && !linked)
               FilledButton(
                 key: Key('invite_${s['shopId']}'),

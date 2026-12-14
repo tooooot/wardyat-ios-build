@@ -80,3 +80,14 @@ test('قائمة المشرف: عشرة لكل مهنة، ومن لم يردّ �
   assert.ok(!g2.items.slice(0, 10).some((x) => x.shopId === 'pl0' && !x.lost)); assert.ok(g2.items.some((x) => x.shopId === 'pl10'));
   assert.equal(g2.items.filter((x) => !x.lost).length, 10);
 });
+
+test('السكرتير يقود افتتاح الحي: المالك يعيّن مشرفاً ثم يتابع، والمشرف يرى المحل التالي لكل مهنة، ولا اتصال في أي مهمة', async () => {
+  const lv = districts.list()[9]; process.env.LAUNCH_DISTRICTS = lv.id;
+  const ot = (await call('GET', '/api/admin/tasks')).j; const l = (ot.items || []).find((x) => x.id === `launch:${lv.id}`);
+  assert.ok(l, 'مهمة ابدأ الحي'); assert.equal(l.fix.go, `area:${lv.id}`);
+  const mk = await call('POST', '/api/admin/staff', { name: 'مشرف المنتزهات', role: 'area', districts: [lv.id] }); assert.equal(mk.s, 200);
+  const o2 = (await call('GET', '/api/admin/tasks')).j.items; assert.ok(o2.find((x) => x.id === `launchplan:${lv.id}`)); assert.ok(!o2.find((x) => x.id === `launch:${lv.id}`));
+  const st = (await call('GET', '/api/admin/tasks', null, mk.j.key)).j.items; const nx = st.find((x) => x.id === `launchnext:${lv.id}:plumbing`);
+  assert.ok(nx, 'المحل التالي للسباكة'); assert.equal(nx.fix.op, 'post'); assert.equal(nx.fix.thenWa, true);
+  for (const it of [...o2, ...st]) for (const f of [it.fix, ...(it.alts || [])]) assert.notEqual(f && f.op, 'call');
+});

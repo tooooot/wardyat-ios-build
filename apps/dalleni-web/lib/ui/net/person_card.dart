@@ -156,7 +156,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
   }
 
   Future<void> _call() async {
-    await safeOpen(context, 'tel:+${i['phone']}');
+    await safeOpen(context, waUrl('${i['phone']}'));
     if (i['inviteId'] != null && mounted) {
       await call(context, () => Api.post(api.follow('${i['inviteId']}'), {'how': 'call'}));
       if (mounted) await _after();
