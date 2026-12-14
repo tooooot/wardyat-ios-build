@@ -4,7 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
 import '../native.dart';
-import 'ext.dart' show openExternal;
+import 'ext.dart' show openExternal, waUrl;
 import 'widgets.dart' show confirmSheet;
 import 'case_screen.dart' show openCase;
 import 'net/control_screen.dart' show ControlScreen;

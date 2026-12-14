@@ -5,7 +5,7 @@ import 'net/supervisor_money.dart';
 import 'net/common.dart' show actionsAr;
 import '../api.dart';
 import 'net/areas.dart';
-import 'ext.dart' show openExternal;
+import 'ext.dart' show openExternal, waUrl;
 import 'task_flow.dart';
 
 const _icons = <String, IconData>{
