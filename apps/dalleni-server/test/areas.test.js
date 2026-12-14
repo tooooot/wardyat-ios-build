@@ -102,3 +102,11 @@ test('بعد إرسال دعوة المشرف يظهر في سكرتيره فو�
   const t = (await call('GET', '/api/admin/tasks', null, key)).j.items.find((x) => x.id.startsWith('nm:'));
   assert.ok(t, 'مهمة الفيديو'); assert.equal(t.fix.op, 'wa'); assert.match(t.what, /الفيديو التعريفي/);
 });
+
+test('زر «احذفه» العام على مشرف يحذفه فعلاً (لا رسالة «احذف الصلاحيات»)', async () => {
+  const mk = await call('POST', '/api/admin/staff', { name: 'زياد للحذف', role: 'area', districts: [districts.list()[14].id] }); assert.equal(mk.s, 200);
+  const sid = Object.keys(store.data().staff).find((h) => store.data().staff[h].name === 'زياد للحذف').slice(0, 10);
+  const r = await call('POST', `/api/admin/control/supervisor/${sid}`, { action: 'delete', reason: 'سجل تجريبي' });
+  assert.equal(r.s, 200); assert.equal(r.j.gone, true);
+  assert.ok(!Object.values(store.data().staff).some((x) => x.name === 'زياد للحذف'));
+});

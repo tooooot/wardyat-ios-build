@@ -836,6 +836,11 @@ async function api(req, res, url) {
     if (!who) return fail(res, 401, 'unauthorized');
     if (!roleAllows(who.role, m, p.replace('/api/admin', ''))) return fail(res, 403, 'صلاحيتك لا تسمح بهذا الإجراء');
     req.admin = who;
+    {   // حذف مشرف من زر «احذفه» العام يمر بمسار الإزالة نفسه: محلاته تنتقل تلقائياً ويُحذف حسابه (شكوى المالك 2026-12-14)
+      const cdm = m === 'POST' && body && body.action === 'delete' && p.match(/^\/api\/admin\/control\/supervisor\/([^/]+)$/);
+      const hit = cdm && Object.keys(db().staff || {}).find((h) => h.startsWith(cdm[1]));
+      if (hit) { const u2 = new URL(url.href); u2.pathname = `/api/admin/staff/${hit.slice(0, 10)}/remove`; return admin(req, res, u2, { deleteAccount: true, transferTo: 'auto', viaControl: true }); }
+    }
     if (netpages.admin(req, res, p.replace('/api/admin', ''), m, body, { send, fail, normPhone, identityFor })) return;
     return admin(req, res, url, body);
   }
@@ -2332,7 +2337,7 @@ async function admin(req, res, url, body) {
       if (u) { const bl = account.blockers(u); if (bl.length) blocked = bl.join('. ').replace(/لديك/g, 'لديه').replace(/عليك/g, 'عليه'); else { const uid0 = u.id; account.remove(u, { by: req.admin.name }); network.release((x) => x.userId === uid0); deleted = true; for (const id of mineInv) delete d.invites[id]; } }
     }
     audit('removeSupervisor', { name: sup.name, moved: summary.movable, left: summary.shops - summary.movable, shopsDeleted, deleted, by: req.admin.name }); store.save();
-    return send(res, 200, { ok: true, ...summary, left: summary.shops - summary.movable - shopsDeleted, shopsDeleted, invitesFreed: freed, deleted, blocked });
+    return send(res, 200, { ok: true, ...summary, left: summary.shops - summary.movable - shopsDeleted, shopsDeleted, invitesFreed: freed, deleted, blocked, ...(body.viaControl ? { gone: true } : {}) });
   }
   mm = p.match(/^\/staff\/([a-f0-9]{10})\/transfer$/);
   if (mm && m === 'POST') {   // نقل محلات مشرف (ودعواته المعلّقة) إلى مشرف آخر. العمولات المكتسبة تبقى لمن اكتسبها
