@@ -58,22 +58,10 @@ def sem():
     time.sleep(2); return d.execute_script(JS)
 # الصفحة الرئيسية للضيف: أيقونة الحساب أعلى اليمين تفتح شاشة الدخول
 tap_rel(0.90, 0.086); shot('after_profile_tap'); L('after profile', sem())
-for _ in range(3):
-    pos = d.execute_script(CLICK, 'Google')
-    if pos != 'none': break
-    L('retry sem', sem()); time.sleep(2)
-L('google button', pos)
-if pos == 'none':
-    shot('no_google_button'); L('texts', d.execute_script(JS))
-else:
-    p = json.loads(pos)
+pos = 'rel'
+if True:
     d.switch_to.context('NATIVE_APP')
-    sz = d.get_window_size()
-    # إحداثيات الشاشة: يُقدَّر ارتفاع شريط العنوان/النظام بالفرق بين ارتفاع النافذة والـWebView
-    sx = sz['width'] / p['w']; sy = sx
-    # الـWebView يملأ الشاشة غالباً: نحاول y بعد إزاحة شريط الحالة
-    off = sz['height'] - p['h'] * sy
-    x, y = int(p['x'] * sx), int(p['y'] * sy + max(off, 0))
+    sz = d.get_window_size(); x, y = int(sz['width'] * 0.5), int(sz['height'] * 0.596)
     L('tap', x, y, 'size', sz); d.tap([(x, y)], 120); time.sleep(5)
     for step in range(30):
         shot(f's{step}')
