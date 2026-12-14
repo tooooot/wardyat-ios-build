@@ -69,13 +69,7 @@ class _InviteStepsState extends State<_InviteSteps> {
   int done = 1;
 
   Future<void> _send(String asset, int step) async {
-    // الفيديو رابطاً داخل الرسالة نفسها: يُفتح محادثة صاحب الرقم مباشرة بلا بحث في قائمة واتساب (شكوى المالك 2026-12-14)
-    final text = step == 2 ? 'شاهد هذا الفيديو القصير: يشرح لك كيف يعمل «معلم» 🌟\n${Api.base}/$asset' : 'وهذا فيديو يشرح لك مهامك بعد التسجيل 🙏\n${Api.base}/$asset';
-    final url = 'https://wa.me/${widget.phone}?text=${Uri.encodeComponent(text)}';
-    final app = whatsappAppUrl(url);
-    var opened = false;
-    if (app != null && inCapacitor) { try { await openExternal(app); opened = true; } catch (_) {} }
-    if (!opened && mounted) await safeOpen(context, url, error: widget.error);
+    await sendGuideVideo(context, phone: widget.phone, asset: asset, fallbackUrl: step == 2 ? widget.waUrl : null, error: widget.error);
     if (mounted) setState(() => done = step);
   }
 
@@ -96,7 +90,7 @@ class _InviteStepsState extends State<_InviteSteps> {
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('أكمل الإرسال', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-          Text('كل خطوة تفتح محادثة صاحب الرقم …${p.length > 4 ? p.substring(p.length - 4) : p} مباشرة والرسالة جاهزة: اضغط «إرسال» فقط'),
+          Text('لكل فيديو: اختر صاحب الرقم …${p.length > 4 ? p.substring(p.length - 4) : p} من قائمة واتساب'),
           _row(1, 'رسالة الدعوة', null),
           _row(2, 'الفيديو التعريفي', () => _send(widget.intro, 2)),
           if (guide != null) _row(3, 'فيديو المهام', () => _send(guide, 3)),
