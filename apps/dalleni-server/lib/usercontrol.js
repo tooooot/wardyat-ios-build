@@ -177,7 +177,7 @@ function view(role, id, by) {
   const owed = owner && x.w ? (d().commissions || []).filter((c) => c.workerId === x.w.id && c.status === 'due').reduce((s, c) => s + c.amount, 0) : 0;
   const dues = owed > 0 ? { workerId: x.w.id, amount: owed } : null;
   const linkWorker = owner && x.w && !require('./shoprule').shopOk(x.w) && status === 'pending' ? x.w.id : null;
-  return { role, id, name: x.name, phone: x.phone, linkWorker, dues, status, requests: requestsOf(x), record: recordOf(x), acting: actingOf(x), invoices: x.w ? require('./invoices').forWorker(x.w).filter((f) => f.closed).slice(0, 3) : [], banned: persons.banned(x.who), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), nearest: owner && role === 'shop' && x.p && teamOf(x.p).length ? nearestShop(x) : null, canForce: owner && role === 'shop' && h.some((y) => y.blocking) && h.every((y) => !y.blocking || y.key === 'team'), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
+  return { role, id, name: x.name, phone: x.phone, userId: owner && x.u ? x.u.id : null, linkWorker, dues, status, requests: requestsOf(x), record: recordOf(x), acting: actingOf(x), invoices: x.w ? require('./invoices').forWorker(x.w).filter((f) => f.closed).slice(0, 3) : [], banned: persons.banned(x.who), ask: rec.ask || null, holds: h, canDelete: !h.some((y) => y.blocking), nearest: owner && role === 'shop' && x.p && teamOf(x.p).length ? nearestShop(x) : null, canForce: owner && role === 'shop' && h.some((y) => y.blocking) && h.every((y) => !y.blocking || y.key === 'team'), actions: a, replacements: owner ? replacements(x) : [], history: history(x) };
 }
 
 function suspend(x, reason) {

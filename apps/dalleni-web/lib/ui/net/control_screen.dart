@@ -4,6 +4,7 @@ import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
 import '../widgets.dart' show confirmSheet;
 import 'common.dart';
+import 'view_as.dart';
 import 'link_shop.dart';
 import '../case_screen.dart' show openCase;
 
@@ -156,6 +157,7 @@ class _ControlScreenState extends State<ControlScreen> {
     }
     final rows = <Widget>[
               Text('حالته: ${kControlStatus['${d['status']}'] ?? d['status']}', key: const Key('ctl_status'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              viewAsButton(context, d['userId']?.toString(), widget.name),
               if (d['banned'] is Map) Text('سبب الحظر: ${d['banned']['reason']}', style: const TextStyle(color: _red)),
               if (d['ask'] is Map) Card(child: ListTile(title: Text('المشرف ${d['ask']['by']} يطلب إيقافه'), subtitle: Text('${d['ask']['reason']}'), trailing: TextButton(key: const Key('ctl_dismiss'), onPressed: () => _post({'action': 'dismiss_ask'}), child: const Text('ارفض')))),
               if (d['acting'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${d['acting']}', key: const Key('ctl_acting'), style: const TextStyle(color: _amber, fontWeight: FontWeight.w800))),

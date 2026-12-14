@@ -11,6 +11,7 @@ import 'link_shop.dart';
 import 'control_screen.dart';
 import 'tree_screen.dart';
 import 'eye_timeline.dart';
+import 'view_as.dart';
 
 const _stateAr = {'signup': 'سجّل بنفسه · ينتظر اعتمادك', 'new': 'لم تُرسل الدعوة', 'sent': 'أُرسلت · لم يفتح', 'opened': 'فتح الرابط · لم يدخل', 'setup': 'دخل · لم يكمل', 'linked': 'مرتبط · لم تُرسل المهام', 'panel': 'لوحته جاهزة · لم يدخلها صاحبها ولم يُرسل له شيء', 'tasked': 'مرتبط · وصلته المهام'};
 const _stageColor = {'sent': Color(0xFFE67700), 'opened': Color(0xFFB8860B), 'setup': Color(0xFF1565C0)};
@@ -531,26 +532,7 @@ class _PersonActionCardState extends State<PersonActionCard> {
         more = ctl;
       });
 
-  Future<void> _viewAs() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('معاينة ${i['name']}'),
-        content: const Text('ترى تطبيقه كما يراه، للقراءة فقط: لا يمكنك تنفيذ أي إجراء باسمه. تُسجَّل المعاينة في سجل التدقيق وتنتهي بعد 30 دقيقة.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(key: const Key('viewas_yes'), onPressed: () => Navigator.pop(ctx, true), child: const Text('عاين')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    try {
-      await session.viewAs('${i['userId']}');
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-    } on ApiError catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    }
-  }
+  Future<void> _viewAs() => viewAsDialog(context, '${i['userId']}', '${i['name']}');
 
   Future<void> _suspend() async {
     if (!await confirmSheet(context, 'إيقاف ${i['name']}؟ لا يستقبل طلبات حتى توثّقه من جديد.', yes: 'أوقفه')) return;
