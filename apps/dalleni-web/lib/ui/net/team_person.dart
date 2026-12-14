@@ -68,6 +68,25 @@ class _TeamPersonState extends State<TeamPerson> {
     ]));
   }
 
+  /// حذف مشرف من الفريق: يعرض ما يحدث لمحلاته ثم يحذفه مع حسابه (محلاته تنتقل تلقائياً لمشرف حيّها)
+  Future<void> _removeSup() async {
+    final sid = widget.id.length >= 10 ? widget.id.substring(0, 10) : widget.id;
+    final pre = await call(context, () => Api.post('/api/admin/staff/$sid/remove', {'dryRun': true}));
+    if (pre == null || !mounted) return;
+    final n = (pre['shops'] as num?) ?? 0;
+    final msg = [
+      'حذف ${widget.name} وحسابه نهائياً؟ لا رجعة.',
+      if (n > 0) (pre['movable'] as num? ?? 0) > 0 ? 'محلاته ($n) تنتقل تلقائياً إلى مشرف حيّ كل محل.' : 'محلاته ($n) تبقى بلا مشرف.',
+      if ((pre['due'] as num? ?? 0) > 0) 'مستحقاته (${pre['due']} ريال) تبقى ظاهرة في «حصص المشرفين».',
+    ].join('\n');
+    if (!await confirmSheet(context, msg, yes: 'احذف')) return;
+    final j = await call(context, () => Api.post('/api/admin/staff/$sid/remove', {'deleteAccount': true, 'transferTo': 'auto'}));
+    if (j == null || !mounted) return;
+    toast(context, j['deleted'] == true ? 'حُذف ${widget.name} وحسابه' : 'أُزيل من الإشراف ولم يُحذف حسابه');
+    widget.onChanged?.call();
+    Navigator.of(context).maybePop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final x = d;
@@ -107,7 +126,7 @@ class _TeamPersonState extends State<TeamPerson> {
         const SizedBox(height: 12),
         OutlinedButton.icon(key: const Key('tp_convert'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _convert, icon: const Icon(Icons.swap_horiz), label: const Text('غيّر دوره')),
         const SizedBox(height: 12),
-        ControlScreen(role: widget.role, id: widget.id, name: widget.name, embedded: true, onChanged: () { widget.onChanged?.call(); _load(); }),
+        ControlScreen(role: widget.role, id: widget.id, name: widget.name, embedded: true, onChanged: () { widget.onChanged?.call(); _load(); }, onDelete: widget.role == 'supervisor' ? _removeSup : null),
       ]),
     );
   }
