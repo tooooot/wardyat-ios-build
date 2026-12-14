@@ -486,6 +486,8 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const i = all[0]; res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(i ? { link: net.view(i).link, type: i.type, name: i.name, n: all.length } : { link: null })); return true;
   }
+  const ov = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/overview$/);   // قراءة فقط: ملخص الأحياء كما يراه المالك
+  if (ov && req.method === 'GET') { if (ov[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; } const o = require('./areas').overview({ type: 'owner', id: 'lab' }); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ n: o.items.length, launch: o.items.filter((r) => r.launch || r.id === 'dy1o47h'), first: o.items[0] })); return true; }
   const oc = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/ownercontacted$/);   // محلات راسلها المالك بيده: لا يراسلها المشرف
   if (oc && req.method === 'POST') {
     if (oc[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }

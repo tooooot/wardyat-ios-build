@@ -14,6 +14,20 @@ json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': 
            'ledger': [], 'invites': {}, 'audit': [], 'staff': {}, 'districts': {'d1': {'id': 'd1', 'name': 'الفيصلية', 'lat': 21.545, 'lng': 39.172}}},
           open(os.path.join(DB, 'db.json'), 'w'), ensure_ascii=False)
 open(os.path.join(DB, 'lab5_secret'), 'w').write(SEC)
+if SCN == 'camp':   # بيانات تجربة للحملة: حي المنتزهات بمشرف وثلاثون محلاً وهمياً (جوالات وهمية، لا إرسال)
+    import hashlib, time
+    _d = json.load(open(os.path.join(DB, 'db.json')))
+    _d['districts']['dy1o47h'] = {'id': 'dy1o47h', 'name': 'المنتزهات', 'lat': 21.7, 'lng': 39.12}
+    _names = {'ac': 'تكييف', 'plumbing': 'سباكة', 'electric': 'كهرباء', 'paint': 'دهان', 'carpentry': 'نجارة'}
+    _i = 0
+    for _c, _n in _names.items():
+        for _k in range(1, 8):
+            _i += 1; _id = 'sh%03d' % _i
+            _d['shops'][_id] = {'id': _id, 'name': 'مؤسسة %s %d (تجربة)' % (_n, _k), 'phone': '96650010%04d' % _i, 'craft': _c, 'status': 'cold', 'source': 'places', 'lat': 21.7 + _k * 0.002, 'lng': 39.12, 'rating': 4.5, 'ratingCount': 20 + _k}
+    _e = 'lab-sup@dalleni.invalid'
+    _d['staff'][hashlib.sha256(('email:' + _e).encode()).hexdigest()] = {'name': 'مشرف المنتزهات (تجربة)', 'role': 'area', 'email': _e, 'at': int(time.time() * 1000), 'districts': ['dy1o47h']}
+    json.dump(_d, open(os.path.join(DB, 'db.json'), 'w'), ensure_ascii=False)
+
 env = dict(os.environ, DB_FILE=os.path.join(DB, 'db.json'), ADMIN_KEY='scn-key', APP_PREVIEW_KEY=PREV, AUTH_SECRET='scn', BASE_URL=f'http://127.0.0.1:{PORT}',
            PORT=str(PORT), DEV_OTP='1', EXPANSION='0', SECRETARY='0', LAB5_LOCAL=f'{DOM}:{PORT}')
 srv = subprocess.Popen(['node', 'server.js'], cwd=SERVER, env=env, stdout=open(os.path.join(OUT, 'server.log'), 'w'), stderr=subprocess.STDOUT)
