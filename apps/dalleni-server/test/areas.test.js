@@ -67,3 +67,16 @@ test('أضف مشرف منطقة: الحي يرافق الدعوة، والمج�
   const inv = Object.values(network.invites()).find((x) => x.phone === '966555333111');
   assert.equal(inv.district, dd.id); assert.equal(inv.districtName, dd.name);
 });
+
+test('قائمة المشرف: عشرة لكل مهنة، ومن لم يردّ خلال 48 ساعة يحلّ محلّه البديل', async () => {
+  const D = store.data(); const other = districts.list()[9];
+  for (let i = 0; i < 14; i++) D.shops['pl' + i] = { id: 'pl' + i, name: 'سباكة ' + i, craft: 'plumbing', lat: other.lat, lng: other.lng, status: 'unreached', phone: '96655600' + String(1000 + i), ratingCount: 100 - i };
+  const g1 = (await call('GET', `/api/admin/areas/${other.id}`)).j.groups.find((x) => x.craft === 'plumbing');
+  assert.equal(g1.items.length, 10); assert.equal(g1.reserve, 4); assert.equal(g1.items[0].shopId, 'pl0');
+  const r = await call('POST', `/api/admin/areas/${other.id}/invite`, { shopId: 'pl0' }); assert.equal(r.s, 200);
+  Object.values(network.invites()).find((x) => x.id === r.j.invite.id).sentAt = Date.now() - 49 * 3600 * 1000;
+  const g2 = (await call('GET', `/api/admin/areas/${other.id}`)).j.groups.find((x) => x.craft === 'plumbing');
+  assert.equal(g2.lost, 1); assert.equal(g2.reserve, 3);
+  assert.ok(!g2.items.slice(0, 10).some((x) => x.shopId === 'pl0' && !x.lost)); assert.ok(g2.items.some((x) => x.shopId === 'pl10'));
+  assert.equal(g2.items.filter((x) => !x.lost).length, 10);
+});

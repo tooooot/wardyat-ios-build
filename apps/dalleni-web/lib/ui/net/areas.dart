@@ -155,7 +155,7 @@ class _AreaState extends State<AreaScreen> {
       if (s['rating'] != null) '★ ${s['rating']}',
       if ((s['reviews'] as num) > 0) '${s['reviews']} تقييماً',
     ].join(' · ');
-    final stage = linked ? 'مرتبط ✓' : inv == null ? (s['phone'] == null ? 'لا جوال محفوظ' : 'لم يُراسل') : (_status[inv['status']] ?? '');
+    final stage = s['lost'] == true ? 'لم يرد خلال 48 ساعة، حلّ محلّه بديل' : linked ? 'مرتبط ✓' : inv == null ? (s['phone'] == null ? 'لا جوال محفوظ' : 'لم يُراسل') : (_status[inv['status']] ?? '');
     return Card(
       key: Key('cand_${s['shopId']}'),
       color: next ? taskFill : null,
@@ -188,8 +188,9 @@ class _AreaState extends State<AreaScreen> {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    final list = maps(d?['items']);
-    final next = list.where((s) => s['phone'] != null && s['invite'] == null && s['partner'] != true).firstOrNull;
+    final groups = maps(d?['groups']).where((g) => maps(g['items']).isNotEmpty || (g['short'] as num? ?? 0) > 0).toList();
+    final list = groups.isNotEmpty ? [for (final g in groups) ...maps(g['items'])] : maps(d?['items']);
+    final next = list.where((s) => s['lost'] != true).where((s) => s['phone'] != null && s['invite'] == null && s['partner'] != true).firstOrNull;
     final sup = d?['type'] == 'supervisor';
     return Scaffold(
       appBar: AppBar(title: Text(d == null ? 'الحي' : '${d['district']['name']}')),
@@ -205,7 +206,16 @@ class _AreaState extends State<AreaScreen> {
                 if (session.isOwner) OutlinedButton.icon(key: const Key('area_add_self'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddSupervisorScreen(district: {'id': widget.id, 'name': d['district']['name'], 'reachable': list.where((s) => s['phone'] != null).length}))).then((_) => load()), icon: const Icon(Icons.person_add_alt_1), label: const Text('أضيف مشرفاً باسمه وجواله')),
                 const SizedBox(height: 6),
                 if (list.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('لا محلات محفوظة في هذا الحي. أضف محلاً من جهات اتصالك.', textAlign: TextAlign.center))),
-                for (final s in list) _row(s, identical(s, next)),
+                if (groups.isEmpty) for (final s in list) _row(s, identical(s, next)),
+                for (final g in groups) ...[
+                  Padding(
+                    key: Key('group_${g['craft']}'),
+                    padding: const EdgeInsets.only(top: 14, bottom: 4),
+                    child: Text('${g['name']} · ${maps(g['items']).where((s) => s['lost'] != true && s['partner'] != true).length} للمراسلة${(g['joined'] as num) > 0 ? ' · انضم ${g['joined']}' : ''}${(g['reserve'] as num) > 0 ? ' · بدلاء ${g['reserve']}' : ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  ),
+                  if ((g['short'] as num) > 0) Text('ينقص ${g['short']} محلات: لا يوجد في الحي أكثر من هذا العدد.', style: const TextStyle(color: muted)),
+                  for (final s in maps(g['items'])) _row(s, identical(s, next)),
+                ],
               ]),
             ),
     );

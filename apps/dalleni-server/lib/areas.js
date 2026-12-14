@@ -53,6 +53,25 @@ function overview(by) {
   return { total: rows.length, covered: rows.filter((r) => r.supervisor).length, closed: rows.filter((r) => r.closed).length, best, items: rows };
 }
 
+// قائمة المشرف: لكل مهنة عشرة محلات للمراسلة؛ من لم يردّ خلال 48 ساعة يُستبدل بالتالي في الترتيب، ومن انضم يُعرض أولاً.
+// إن انضمّ محل وفنيّوه قليلون (أقل من اثنين لكل محل) يتّسع العدد خمسة بدلاء.
+const SLOTS = 10, EXTRA = 5, WAIT = 48 * 3600 * 1000;
+function groupsOf(items) {
+  const parts = Object.values(d().partners || {}); const workers = Object.values(d().workers || {});
+  return cfg.crafts.filter((c) => c.id !== 'other').map((c) => {
+    const all = items.filter((i) => i.craftId === c.id);
+    const joined = all.filter((i) => i.partner || (i.invite && ['linked', 'setup'].includes(i.invite.status)));
+    const lost = all.filter((i) => !joined.includes(i) && i.invite && i.invite.status === 'sent' && i.sentAt && Date.now() - i.sentAt > WAIT);
+    const pool = all.filter((i) => !joined.includes(i) && !lost.includes(i) && i.phone);
+    const pids = new Set(parts.filter((p) => p.status === 'active' && joined.some((j) => j.shopId === p.shopId)).map((p) => p.id));
+    const techs = workers.filter((w) => !w.test && w.partnerId && pids.has(w.partnerId)).length;
+    const target = SLOTS + (joined.length && techs < joined.length * 2 ? EXTRA : 0);
+    const slots = pool.slice(0, target);
+    return { craft: c.id, name: c.name, target, joined: joined.length, techs, lost: lost.length, reserve: pool.length - slots.length, short: Math.max(0, target - slots.length),
+      items: [...joined, ...slots.map((i) => i), ...lost.map((i) => ({ ...i, lost: true }))] };
+  });
+}
+
 function candidates(districtId, by) {
   const dd = districts.list().find((x) => x.id === districtId); if (!dd) return null;
   const own = by.type === 'owner' ? null : mine(by.id); if (own && !own.has(districtId)) return null;
@@ -60,13 +79,13 @@ function candidates(districtId, by) {
   const sent = invitesFor(type); const partners = Object.values(d().partners || {});
   const items = (byDistrict().get(districtId) || []).map((s) => {
     const inv = s.phone && sent.find((v) => v.phone === s.phone);
-    return { shopId: s.id, name: s.name.replace(/\s+/g, ' ').slice(0, 60), craft: craftName(s.craft), rating: s.rating || null, reviews: s.ratingCount || 0,
+    return { shopId: s.id, name: s.name.replace(/\s+/g, ' ').slice(0, 60), craft: craftName(s.craft), craftId: s.craft, sentAt: inv ? (inv.sentAt || null) : null, rating: s.rating || null, reviews: s.ratingCount || 0,
       phone: s.phone || null, km: Math.round(km(dd, s) * 10) / 10, mapUrl: relevance.mapUrl(s),
       partner: partners.some((p) => p.shopId === s.id && p.userId), invite: inv ? network.view(inv) : null };
   });
   // من له جوال أولاً، ثم الأكبر نشاطاً
   items.sort((a, b) => (b.phone ? 1 : 0) - (a.phone ? 1 : 0) || b.reviews - a.reviews || (b.rating || 0) - (a.rating || 0) || a.km - b.km);
-  return { district: { id: dd.id, name: dd.name }, type, supervisor: by.type === 'owner' ? supervisorsOf(districtId)[0] || null : null, items: items.slice(0, 60) };
+  return { district: { id: dd.id, name: dd.name }, type, supervisor: by.type === 'owner' ? supervisorsOf(districtId)[0] || null : null, groups: groupsOf(items), items: items.slice(0, 60) };
 }
 
 // دعوة مرشح بضغطة: لا تُرسل شيئاً، بل تجهّز رسالة الواتساب
