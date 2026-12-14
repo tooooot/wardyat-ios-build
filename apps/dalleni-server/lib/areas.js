@@ -9,6 +9,8 @@ const { km } = require('./geo');
 
 const d = () => store.data();
 const RADIUS = 5; // كم من مركز الحي
+const RADIUS_BY = { paint: 8, carpentry: 10 }; // مهنتان قليلتا المحلات: نصف قطر أوسع
+const radiusOf = (craft) => RADIUS_BY[craft] || RADIUS;
 const usable = (s) => s && !s.stub && s.name && s.lat != null && !s.optedOut && s.status !== 'suspended' && !relevance.unfit(s.name);
 const craftName = (id) => (cfg.crafts.find((c) => c.id === id) || {}).name || '';
 
@@ -16,7 +18,7 @@ function byDistrict() {
   const list = districts.list(); const out = new Map(list.map((x) => [x.id, []]));
   for (const s of Object.values(d().shops)) {
     if (!usable(s)) continue;
-    const dd = districts.nearest(s, RADIUS); if (dd) out.get(dd.id).push(s);
+    const dd = districts.nearest(s, radiusOf(s.craft)); if (dd) out.get(dd.id).push(s);
   }
   return out;
 }
