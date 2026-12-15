@@ -37,6 +37,8 @@ import 'net/person_card.dart';
 import 'hub.dart';
 import 'footer.dart' show GlobalFooter;
 import 'net/areas.dart';
+import 'net/team_person.dart';
+import 'net/control_screen.dart' show ControlScreen;
 import 'services.dart' show money;
 import 'customers_admin.dart';
 import 'people_admin.dart';
@@ -214,8 +216,32 @@ bool _openInPersons(String go) {
   return true;
 }
 
+/// إجراءات السكرتير التي تفتح الصفحات الجديدة: الطلب محادثةً، الحي بحملته، ملف الشخص ببطاقته
+/// (لا الصفحات القديمة). يُستعمل من «اليوم» ومن الجرس ومن سكرتير المحل المشرف.
+bool _openNew(BuildContext context, String go) {
+  void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+  if (go.startsWith('case:') || go.startsWith('request:')) { openCase(context, go.substring(go.indexOf(':') + 1)); return true; }
+  if (go.startsWith('area:')) { push(AreaScreen(id: go.substring(5))); return true; }
+  if (go.startsWith('person:')) {
+    final a = go.split(':');
+    if (a.length < 3) return false;
+    final role = a[1], id = a[2], name = a.length > 3 ? a.sublist(3).join(':') : '';
+    push(role == 'customer'
+        ? Scaffold(appBar: AppBar(title: Text(name)), body: ControlScreen(role: role, id: id, name: name, embedded: true))
+        : TeamPerson(role: role, id: id, name: name));
+    return true;
+  }
+  if (go == 'areas') {   // «المشرفون والأحياء»: تبويب الحملة لا صفحة الأحياء القديمة
+    final role = canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}');
+    final tabs = _tabsByRole[role] ?? const [];
+    if (tabs.contains('camp') && _dashboards > 0) { Navigator.of(context).popUntil((x) => x.isFirst); staffTab.value = tabs.indexOf('camp'); return true; }
+  }
+  return false;
+}
+
 /// موضع تنفيذ بطاقة «اليوم»، من البطاقة أو من الجرس
 void staffGo(BuildContext context, String go) {
+  if (_openNew(context, go)) return;
   // إشعارات الأشخاص تفتح تبويب «الأشخاص»
   if (_openInPersons(go)) {
     Navigator.of(context).popUntil((x) => x.isFirst);
@@ -355,6 +381,8 @@ class _StaffHomeState extends State<StaffHome> {
   /// بطاقة «اليوم» تفتح الشاشة التي يُنفَّذ فيها الإجراء (تبويب أو شاشة كاملة)، وبعد العودة يُعاد الحساب
   Future<void> _goAction(String go) async {
     if (go == 'journey') { await _loadJourney(); return; }
+    if (go == 'areas' && _tabs.contains('camp')) { setState(() => _i = _tabs.indexOf('camp')); return; }
+    if (_openNew(context, go)) { _pollActions(); return; }
     final tabs = _tabs;
     void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => _pollActions());
     Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
