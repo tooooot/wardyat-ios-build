@@ -1,1 +1,1 @@
-intro_tech intro_shop
+guide_tech guide_shop
