@@ -231,10 +231,12 @@ bool _openNew(BuildContext context, String go) {
         : TeamPerson(role: role, id: id, name: name));
     return true;
   }
-  if (go == 'areas') {   // «المشرفون والأحياء»: تبويب الحملة لا صفحة الأحياء القديمة
+  const toTab = {'areas': 'camp', 'support': 'inbox'};   // الحملة والرسائل الجديدتان بدل صفحتيهما القديمتين
+  if (toTab.containsKey(go)) {
     final role = canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}');
     final tabs = _tabsByRole[role] ?? const [];
-    if (tabs.contains('camp') && _dashboards > 0) { Navigator.of(context).popUntil((x) => x.isFirst); staffTab.value = tabs.indexOf('camp'); return true; }
+    final k = toTab[go]!;
+    if (tabs.contains(k) && _dashboards > 0) { Navigator.of(context).popUntil((x) => x.isFirst); staffTab.value = tabs.indexOf(k); return true; }
   }
   return false;
 }
@@ -381,7 +383,8 @@ class _StaffHomeState extends State<StaffHome> {
   /// بطاقة «اليوم» تفتح الشاشة التي يُنفَّذ فيها الإجراء (تبويب أو شاشة كاملة)، وبعد العودة يُعاد الحساب
   Future<void> _goAction(String go) async {
     if (go == 'journey') { await _loadJourney(); return; }
-    if (go == 'areas' && _tabs.contains('camp')) { setState(() => _i = _tabs.indexOf('camp')); return; }
+    const toTab = {'areas': 'camp', 'support': 'inbox'};
+    if (toTab.containsKey(go) && _tabs.contains(toTab[go])) { setState(() => _i = _tabs.indexOf(toTab[go]!)); return; }
     if (_openNew(context, go)) { _pollActions(); return; }
     final tabs = _tabs;
     void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w)).then((_) => _pollActions());
@@ -542,9 +545,9 @@ class _MoreTab extends StatelessWidget {
 
   Widget _h(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF454E66))));
 
-  List<Widget> _sections(BuildContext c, String role) {
+  List<Widget> _sections(BuildContext c, String role, {Set<String>? only}) {
     // موظف المال: المال في «عملي» فلا يتكرر هنا
-    final all = _moreSections(role).where((e) => !(role == 'finance' && e.$1 == 'المال')).toList();
+    final all = _moreSections(role).where((e) => !(role == 'finance' && e.$1 == 'المال') && (only == null || only.contains(e.$1))).toList();
     if (all.isEmpty) return [];
     void open((String, String, IconData, List<(String, Widget)>) e) => Navigator.of(c).push(MaterialPageRoute(
         builder: (ctx) => e.$4.length == 1 ? e.$4.first.$2 : HubScreen(title: e.$1, tabs: e.$4, bar: staffNavBar(ctx))));
@@ -596,7 +599,7 @@ class _MoreTab extends StatelessWidget {
       _h('الإدارة'),
       if (owner) row('team', 'الفريق وصلاحياته', 'الموظفون وأدوارهم', Icons.groups_outlined, (_) => const TeamAdminScreen()),
       if (owner) row('system', 'النظام', 'الصحة والسجل والرسائل والذكاء', Icons.settings_outlined, hubOf('النظام', [('صحة النظام', const HealthAdminScreen()), ('السجل', const AuditAdminScreen()), ('الصادر', const OutboxAdminScreen()), ('الذكاء الاصطناعي', const AiAdminScreen())])),
-      row('other', 'الأحياء والتوسع', 'التغطية وفتح الأحياء والرسائل', Icons.more_horiz, (_) => Scaffold(appBar: AppBar(title: const Text('الأحياء والتوسع')), body: ListView(padding: const EdgeInsets.all(14), children: _sections(c, role)))),
+      row('other', 'الأحياء والتوسع', 'التغطية وفتح الأحياء، ومحادثات واتساب', Icons.more_horiz, (_) => Scaffold(appBar: AppBar(title: const Text('الأحياء والتوسع')), body: ListView(padding: const EdgeInsets.all(14), children: _sections(c, role, only: const {'المكان', 'الوارد'})))),
     ];
   }
 
@@ -637,7 +640,7 @@ List<(String, String, IconData, List<(String, Widget)>)> _moreSections(String ro
     ]),
     ('الوارد', 'البلاغات والرسائل والمحادثات', Icons.inbox_outlined, [
       if (full || area) ('البلاغات', const ComplaintsScreen()),
-      if (full || area) ('رسائل العملاء', const SupportAdminScreen()),
+      if (area) ('رسائل العملاء', const SupportAdminScreen()),   // المالك ومدير التشغيل: كل عميل سطر في تبويب «الرسائل»
       if (full) ('المحادثات', page('المحادثات', const _ConvosTab())),
       if (full) ('واتساب', page('واتساب', const _DispatchTab())),
     ]),
