@@ -272,7 +272,8 @@ void main() {
     // فتح البطاقة لا يطفئ العدّاد
     await t.tap(find.byKey(const Key('act_support')));
     await settle(t, 5);
-    await t.pageBack();
+    expect(find.byKey(const Key('act_support')), findsNothing, reason: 'فتحت تبويب «الرسائل» الجديد لا صفحة قديمة');
+    await t.tap(nav('اليوم'));
     await settle(t, 5);
     expect(find.byKey(const Key('act_support')), findsOneWidget);
     // حين يُنفَّذ الإجراء ويُحسب الخادم صفراً تختفي البطاقة وتظهر رسالة «كل شيء تمام»
