@@ -27,6 +27,8 @@ def tour(role):
         else:
             tok = TOKEN[role]
         t.open(tok)
+        t.pg.on('console', lambda m: print('CONSOLE', role, m.type, m.text[:600].replace(chr(10), ' | '), flush=True) if m.type in ('error', 'warning') else None)
+        t.pg.on('pageerror', lambda e: print('PAGEERR', role, str(e)[:600], flush=True))
         t.wait(3000)
         _d = t.find('شكراً', scroll=False)
         if _d:
