@@ -119,6 +119,7 @@ void shellBarTests() {
     expect(shellNeedsBar('own', 'hub'), false);
     expect(shellNeedsBar('cust', 'home'), false);
     expect(shellNeedsBar('tech', 'fin'), false);
-    expect(shellNeedsBar('cust', 'prof'), false);
+    expect(shellNeedsBar('cust', 'prof'), true);
+    expect(shellNeedsBar('tech', 'prof'), false);
   });
 }
