@@ -75,6 +75,7 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
 
   Widget _input() => Material(
         color: Colors.white,
+        shape: const Border(top: BorderSide(color: Color(0xFFE0E3EC))),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
           child: Row(children: [
@@ -87,7 +88,7 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
   @override
   Widget build(BuildContext context) {
     final r = _req;
-    return Scaffold(
+    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       appBar: AppBar(title: Text(r == null ? 'الطلب' : '${r['craftName'] ?? r['craft'] ?? 'الطلب'}')),
       body: r == null
           ? Center(child: _err == null ? const CircularProgressIndicator() : Text(_err!, key: const Key('order_err')))
@@ -96,6 +97,6 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
               actionBar: Column(mainAxisSize: MainAxisSize.min, children: [if (widget.actionBar != null) widget.actionBar!(r), if (widget.chatPath != null) _input()]),
               onPerson: widget.onPerson,
             ),
-    );
+    ));
   }
 }
