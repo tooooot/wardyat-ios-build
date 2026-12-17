@@ -42,7 +42,8 @@ final navKey = GlobalKey<NavigatorState>();
 final msgKey = GlobalKey<ScaffoldMessengerState>();
 final _demo = Uri.base.queryParameters['demo'] == '1';
 /// الغلاف الجديد قيد البناء: لا يظهر إلا بالرابط ?shell=2 (للتجربة الداخلية فقط)
-final _shell2 = Uri.base.queryParameters['shell'] == '2';
+final _shell2 = Uri.base.queryParameters['shell'] == '2' || Uri.base.queryParameters['shell'] == '3';
+final _shell3 = Uri.base.queryParameters['shell'] == '3';   // تطبيق البروتوتايب نفسه داخل معلم (الويب)
 final _trackDemo = (Uri.base.queryParameters['demo'] ?? '').startsWith('track');
 
 int _reported = 0;
@@ -119,7 +120,7 @@ Map<String, WidgetBuilder> _shellPages(String role) {
     'prof': (_) => role == 'cust' ? const ShellCustProfile() : role == 'tech' ? const ShellTechProfile() : ShellCustProfile(roleLabel: const {'shop': 'محل', 'sup': 'مشرف', 'own': 'مالك', 'est': 'مؤسسة'}[role] ?? role, nameHint: 'يراه فريقك وعملاؤك', phoneStep: role == 'shop' || role == 'est', phoneHint: 'نرسل عليه إشعارات عملك'),
     ...switch (role) {
       'cust' => {'home': (_) => const CustomerHome(shell: true), 'req': (_) => ShellOrdersTab(role: 'cust')},
-      'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ProtoTab(page: 'tech-fin', fallback: ShellTechFinance()), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(embedded: true), (_) => const ShellTechTree()])},
+      'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ShellTechFinance(), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(embedded: true), (_) => const ShellTechTree()])},
       'shop' => {'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: token), 'fin': (_) => ShopStatement(token: token, embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => TeamBuildScreen(shopToken: token, embedded: true), (_) => TeamTree(path: '/api/partner/$token/team', embedded: true)])},
       'sup' => {'trip': (_) => ShellOrdersTab(role: 'sup'), 'hub': (_) => const TeamTree(path: '/api/admin/team', embedded: true)},
       'own' => {'trip': (_) => ShellOrdersTab(role: 'own'), 'fin': (_) => const FinanceAdminScreen(embedded: true), 'hub': (_) => const TreeAllScreen(embedded: true)},
@@ -220,7 +221,7 @@ class _DalleniAppState extends State<DalleniApp> {
             if (!session.loggedIn && LinkBinder.gate.value != null) return const LoginScreen();   // المدعو يرى الدخول لا شاشة العميل
             if (!session.loggedIn) return const CustomerShell();   // زائر: تصفح مفتوح، ويُطلب الدخول عند الطلب فقط (App Store 5.1.1)
             if (_shell2) {
-              return AppShell(
+              final shell = AppShell(
                 flagsLoader: () async {
                   final path = session.partnerShop ? '/api/partner/${session.net?['shop']?['token']}/invites' : (session.staffMode && session.isStaff) ? '/api/admin/invites' : '/api/worker/team/invites';
                   final j = await Api.get(path);
@@ -229,6 +230,8 @@ class _DalleniAppState extends State<DalleniApp> {
                 role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode),
                 pages: _shellPages(shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode)),
               );
+              if (_shell3) return ProtoTab(role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode), fallback: shell);
+              return shell;
             }
             if (session.partnerShop) return const ShopHome();
             if (session.partnerEst) return const EstHome();

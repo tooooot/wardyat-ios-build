@@ -1,9 +1,0 @@
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:#f4f1ea;font-family:Tajawal,system-ui,sans-serif;color:#1a2033}
-.page{padding:12px 14px 28px}.pgh{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;margin-bottom:8px}
-.sub{color:#667;font-size:15px;margin-top:3px}.big{font-size:34px;font-weight:800;text-align:center;margin:6px 0}
-.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:800;font-size:18px;margin-top:12px;background:#25d366;color:#fff;cursor:pointer}.btn.g{background:#eceef4;color:#1a2033}.btn.r{background:#fdecec;color:#c62828}
-.mi .l{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e6e2d8;font-size:15px}.mi .l:last-child{border:0}
-.mi .card{background:#fff;border-radius:16px;padding:12px 14px;margin:10px 0;box-shadow:0 1px 4px #0002}
-.chp2{display:inline-block;background:#fdecec;border:1px solid #c62828;color:#8d1c1c;border-radius:99px;padding:1px 10px;font-size:13px}
-.ok{color:#1f7a4d}.bad{color:#c62828}.mut{color:#778}

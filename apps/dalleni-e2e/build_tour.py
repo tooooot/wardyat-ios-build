@@ -68,5 +68,35 @@ def tour(role):
 for _r, _t in [('cust', 'عميل'), ('tech', 'فني'), ('shop', 'محل'), ('sup', 'مشرف'), ('own', 'مالك'), ('est', 'مؤسسة'), ('cust0', 'عميل جديد')]:
     test('SH_' + _r, 'جولة الغلاف الجديد', _t, ['يفتح التطبيق بـ ?shell=2', 'يمر على كل التبويبات'], 'كل تبويب يظهر بصفحته الحقيقية')(tour(_r))
 
+def ptour(role):
+    def fn(t):
+        if role == 'cust':
+            tok, S['cid'] = register('0500000777', 'سعد العميل')
+            try_request(tok)
+        elif role == 'cust0':
+            tok, S['cid0'] = register('0500000888', 'منى الجديدة')
+        else:
+            tok = TOKEN[role]
+        t.open(tok)
+        t.pg.on('pageerror', lambda e: print('PAGEERR', role, str(e)[:400], flush=True))
+        t.pg.goto(H + '/?shell=3', wait_until='load', timeout=90000)
+        t.wait(9000)
+        _d = t.find('شكراً', scroll=False)
+        if _d:
+            t.click(_d['x'], _d['y'])
+        fr = t.pg.frame_locator('iframe').first
+        t.shot('الشاشة الأولى')
+        for label in TABS[role][1:]:
+            try:
+                fr.locator('.nav div', has_text=label).first.click(timeout=6000)
+                t.wait(1800)
+                t.shot(label)
+            except Exception as e:
+                print('ملاحظة', role, label, str(e)[:120], flush=True)
+    return fn
+
+
+for _r, _t in [('cust', 'عميل'), ('tech', 'فني'), ('shop', 'محل'), ('sup', 'مشرف'), ('own', 'مالك'), ('est', 'مؤسسة'), ('cust0', 'عميل جديد')]:
+    test('PR_' + _r, 'جولة تطبيق البروتوتايب', _t, ['يفتح ?shell=3', 'يمر على التبويبات'], 'كل تبويب من البروتوتايب نفسه')(ptour(_r))
 '''
 open(sys.argv[2], 'w').write(head + tour + tail)

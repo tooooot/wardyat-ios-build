@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'proto_tab_stub.dart' if (dart.library.js_interop) 'proto_tab_web.dart' as impl;
 
-/// صفحة من «واجهة البروتوتايب» (أصول assets/ui): HTML بأصناف البروتوتايب وبيانات الخادم الحقيقية.
-/// على الويب تُعرض في إطار؛ حيث لا يتوفر (الجوال حالياً والاختبارات) تظهر [fallback] وهي الصفحة المقابلة بفلاتر.
+/// تطبيق البروتوتايب نفسه (assets/ui/proto) داخل معلم بعد الدخول القديم.
+/// على الويب يُعرض في إطار كامل؛ حيث لا يتوفر (الجوال حالياً والاختبارات) تظهر [fallback].
 class ProtoTab extends StatelessWidget {
-  const ProtoTab({super.key, required this.page, required this.fallback});
-  final String page;
+  const ProtoTab({super.key, required this.role, required this.fallback});
+  final String role;
   final Widget fallback;
   @override
-  Widget build(BuildContext context) => impl.protoView(context, page, fallback);
+  Widget build(BuildContext context) => impl.protoView(context, role, fallback);
 }

@@ -6,14 +6,14 @@ import '../api.dart';
 final _made = <String>{};
 
 /// إطار يحمل صفحة البروتوتايب؛ الرمز والعنوان يمرّان في الرابط (الدخول يبقى من الكود القديم).
-Widget protoView(BuildContext context, String page, Widget fallback) {
+Widget protoView(BuildContext context, String role, Widget fallback) {
   final token = Api.token ?? '';
   final api = Uri.base.origin;
-  final id = 'proto-$page-${token.hashCode}';
+  final id = 'proto-$role-${token.hashCode}';
   if (_made.add(id)) {
     ui_web.platformViewRegistry.registerViewFactory(id, (int _) {
       final f = web.document.createElement('iframe') as web.HTMLIFrameElement;
-      f.src = 'assets/assets/ui/index.html?page=${Uri.encodeComponent(page)}&token=${Uri.encodeComponent(token)}&api=${Uri.encodeComponent(api)}&v=${DateTime.now().millisecondsSinceEpoch ~/ 60000}';
+      f.src = 'assets/assets/ui/proto/index.html?free&app=1&role=${Uri.encodeComponent(role)}&token=${Uri.encodeComponent(token)}&api=${Uri.encodeComponent(api)}&v=${DateTime.now().millisecondsSinceEpoch ~/ 60000}';
       f.style.border = '0';
       f.style.width = '100%';
       f.style.height = '100%';
