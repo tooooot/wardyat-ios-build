@@ -130,7 +130,7 @@ class _AppShellState extends State<AppShell> {
               Positioned(
                 left: 6,
                 top: 4,
-                child: IconButton(key: const Key('guide_start'), tooltip: 'الدليل', onPressed: _g.start, icon: const Text('🧭', style: TextStyle(fontSize: 22))),
+                child: IconButton(key: const Key('guide_start'), tooltip: 'الدليل', onPressed: _g.start, icon: const Icon(Icons.explore_outlined, size: 26, color: _navy)),
               ),
           ]),
         ),
@@ -159,7 +159,7 @@ class _AppShellState extends State<AppShell> {
             ],
           ),
           if (f != null && _g.active && !_g.finished)
-            Positioned(key: const Key('guide_finger'), left: f.dx, top: 0, child: const IgnorePointer(child: Text('👆', style: TextStyle(fontSize: 30)))),
+            Positioned(key: const Key('guide_finger'), left: f.dx, top: 0, child: const IgnorePointer(child: Icon(Icons.touch_app, size: 36, color: Color(0xFFFFB300), shadows: [Shadow(color: Colors.black54, blurRadius: 4)]))),
         ]),
       ),
     );
