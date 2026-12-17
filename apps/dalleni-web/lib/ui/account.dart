@@ -147,7 +147,7 @@ class _MyFileState extends State<_MyFile> {
           Icon(tone == 'ok' ? Icons.check_circle : Icons.error_outline, color: color),
           const SizedBox(width: 10),
           Expanded(child: Text('${st['text']}', style: TextStyle(fontWeight: FontWeight.w800, color: color))),
-          if (st['go'] != null) ...[const SizedBox(width: 8), FilledButton(key: const Key('my_status_go'), onPressed: () => st['go'] == 'collect' ? Navigator.of(context).push(workerEarningsRoute()) : Navigator.of(context).popUntil((r) => r.isFirst), child: Text('${st['label']}'))],
+          if (st['go'] != null) ...[const SizedBox(width: 8), FilledButton(key: const Key('my_status_go'), style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => st['go'] == 'collect' ? Navigator.of(context).push(workerEarningsRoute()) : Navigator.of(context).popUntil((r) => r.isFirst), child: Text('${st['label']}'))],
         ])),
       ),
       if (rec != null) Padding(
