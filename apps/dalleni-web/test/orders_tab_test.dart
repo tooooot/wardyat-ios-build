@@ -14,7 +14,7 @@ void main() {
   testWidgets('العميل: يرى طلبه النشط ويفتحه كمحادثة', (tester) async {
     final old = Api.client;
     Api.client = MockClient((r) async => r.url.path == '/api/requests/active' ? _j({'request': req}) : _j(req));
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: OrdersTab(role: 'cust'))));
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'cust'))));
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const Key('order_r1')), findsOneWidget);
@@ -28,7 +28,7 @@ void main() {
   testWidgets('الفني: قائمة طلباته المسندة، وفارغة تعرض رسالة', (tester) async {
     final old = Api.client;
     Api.client = MockClient((r) async => _j({'mine': <Object>[]}));
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: OrdersTab(role: 'tech'))));
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'tech'))));
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const Key('orders_empty')), findsOneWidget);
@@ -37,7 +37,7 @@ void main() {
   });
 
   testWidgets('دور غير منقول بعد: صفحة مؤقتة', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: OrdersTab(role: 'shop'))));
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'shop'))));
     expect(find.byKey(const Key('orders_soon')), findsOneWidget);
   });
 }

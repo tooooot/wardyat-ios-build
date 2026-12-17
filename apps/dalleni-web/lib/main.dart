@@ -189,7 +189,7 @@ class _DalleniAppState extends State<DalleniApp> {
             if (_shell2) {
               return AppShell(
                 role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode),
-                pages: {'msg': (_) => const MessagesView(), 'req': (_) => OrdersTab(role: 'cust'), 'ord': (_) => OrdersTab(role: 'tech')},
+                pages: {'msg': (_) => const MessagesView(), 'req': (_) => ShellOrdersTab(role: 'cust'), 'ord': (_) => ShellOrdersTab(role: 'tech')},
               );
             }
             if (session.partnerShop) return const ShopHome();

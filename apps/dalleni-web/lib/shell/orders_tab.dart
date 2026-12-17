@@ -4,15 +4,15 @@ import 'order_chat_screen.dart';
 
 /// تبويب «الطلبات» في الغلاف الجديد: قائمة طلبات المستخدم، ولمس الطلب يفتحه كمحادثة.
 /// العميل: طلبه النشط. الفني: طلباته المسندة. بقية الأدوار صفحة مؤقتة حتى تُنقل شاشاتها.
-class OrdersTab extends StatefulWidget {
+class ShellOrdersTab extends StatefulWidget {
   final String role;
-  const OrdersTab({super.key, required this.role});
+  const ShellOrdersTab({super.key, required this.role});
 
   @override
-  State<OrdersTab> createState() => _OrdersTabState();
+  State<ShellOrdersTab> createState() => _ShellOrdersTabState();
 }
 
-class _OrdersTabState extends State<OrdersTab> {
+class _ShellOrdersTabState extends State<ShellOrdersTab> {
   List<Map<String, dynamic>>? _items;
   String? _err;
 
