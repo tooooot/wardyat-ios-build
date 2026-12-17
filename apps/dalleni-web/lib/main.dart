@@ -199,7 +199,7 @@ class _DalleniAppState extends State<DalleniApp> {
                   'prof': (_) => const AccountScreen(embedded: true),
                   if (session.partnerShop) 'fin': (_) => ShopStatement(token: '${session.net?['shop']?['token']}'),
                   if (!session.partnerShop && !session.partnerEst && session.staffMode && session.isStaff && session.isOwner) 'fin': (_) => const FinanceAdminScreen(),
-                  'req': (_) => ShellOrdersTab(role: 'cust'),
+                  if (!session.partnerEst) 'req': (_) => ShellOrdersTab(role: 'cust'),
                   'ord': (_) => ShellOrdersTab(role: 'tech'),
                   if (session.partnerShop) 'team': (_) => TeamTree(path: '/api/partner/${session.net?['shop']?['token']}/team', embedded: true),
                   if (!session.partnerShop && !session.partnerEst && session.staffMode && session.isStaff)

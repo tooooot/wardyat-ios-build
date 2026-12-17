@@ -69,6 +69,21 @@ void main() {
     }
   });
 
+  testWidgets('لقطة: الدليل للمحل', (t) async {
+    t.view.physicalSize = const Size(820, 1720);
+    t.view.devicePixelRatio = 2;
+    await t.pumpWidget(_frame(const AppShell(role: 'shop', badges: {'msg': 2})));
+    await t.pump();
+    await t.tap(find.byKey(const Key('guide_start')));
+    await t.pump();
+    await t.pump();
+    await _shot(t, 'guide_shop_step1');
+    await t.tap(find.byKey(const Key('shell_tab_prof')));
+    await t.pump();
+    await t.pump();
+    await _shot(t, 'guide_shop_step2');
+  });
+
   testWidgets('لقطة: الطلب كمحادثة للعميل وللمحل', (t) async {
     t.view.physicalSize = const Size(820, 1720);
     t.view.devicePixelRatio = 2;

@@ -5,6 +5,7 @@ import 'package:fanni/shell/shell_spec.dart';
 
 void main() {
   roleTests();
+  guideShellTests();
   test('تبويبات كل دور كما في البروتوتايب', () {
     List<String> l(String r) => shellTabs(r).map((t) => t.label).toList();
     expect(l('cust'), ['الرئيسية', 'طلباتي', 'الرسائل', 'ملفي']);
@@ -51,5 +52,30 @@ void roleTests() {
     expect(shellRoleOf(shop: false, est: false, staff: true, staffRole: 'area', worker: false), 'sup');
     expect(shellRoleOf(shop: false, est: false, staff: false, worker: true), 'tech');
     expect(shellRoleOf(shop: false, est: false, staff: false, worker: false), 'cust');
+  });
+}
+
+void guideShellTests() {
+  testWidgets('الدليل: يظهر للمحل فقط، والإصبع على «ملفي»، ويتقدم بفتح التبويب', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: AppShell(role: 'shop')));
+    expect(find.byKey(const Key('guide_start')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('guide_start')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('guide_text')), findsOneWidget);
+    expect(find.text('اضغط «ملفي»'), findsOneWidget);
+    expect(find.byKey(const Key('guide_finger')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shell_tab_prof')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('اعتمد بياناتك'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('guide_end')));
+    await tester.pump();
+    expect(find.byKey(const Key('guide_text')), findsNothing);
+  });
+
+  testWidgets('العميل لا يرى زر الدليل', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: AppShell(role: 'cust')));
+    expect(find.byKey(const Key('guide_start')), findsNothing);
   });
 }
