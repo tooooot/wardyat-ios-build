@@ -143,11 +143,12 @@ class _MyFileState extends State<_MyFile> {
         key: const Key('my_status'),
         color: color.withValues(alpha: 0.08),
         margin: const EdgeInsets.only(top: 10),
-        child: ListTile(
-          leading: Icon(tone == 'ok' ? Icons.check_circle : Icons.error_outline, color: color),
-          title: Text('${st['text']}', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
-          trailing: st['go'] == null ? null : FilledButton(key: const Key('my_status_go'), onPressed: () => st['go'] == 'collect' ? Navigator.of(context).push(workerEarningsRoute()) : Navigator.of(context).popUntil((r) => r.isFirst), child: Text('${st['label']}')),
-        ),
+        child: Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 10), child: Row(children: [
+          Icon(tone == 'ok' ? Icons.check_circle : Icons.error_outline, color: color),
+          const SizedBox(width: 10),
+          Expanded(child: Text('${st['text']}', style: TextStyle(fontWeight: FontWeight.w800, color: color))),
+          if (st['go'] != null) ...[const SizedBox(width: 8), FilledButton(key: const Key('my_status_go'), onPressed: () => st['go'] == 'collect' ? Navigator.of(context).push(workerEarningsRoute()) : Navigator.of(context).popUntil((r) => r.isFirst), child: Text('${st['label']}'))],
+        ])),
       ),
       if (rec != null) Padding(
         padding: const EdgeInsets.only(top: 8),
