@@ -23,7 +23,6 @@ import 'ui/net/tree_all.dart' show TreeAllScreen;
 import 'ui/account.dart' show AccountScreen;
 import 'ui/net/shop_more.dart' show ShopStatement;
 import 'ui/finance_admin.dart' show FinanceAdminScreen;
-import 'ui/worker_home.dart' show WorkerEarningsView;
 import 'ui/net/team_build.dart' show TeamBuildScreen;
 import 'ui/messages.dart' show MessagesView;
 import 'ui/staff_home.dart';
