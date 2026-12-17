@@ -70,6 +70,7 @@ flutter:
     - assets/craft/
     - assets/brand/
     - assets/hub/
+    - assets/ui/
   fonts:
     - family: Tajawal
       fonts:
