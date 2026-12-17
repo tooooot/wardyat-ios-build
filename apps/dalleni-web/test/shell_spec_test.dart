@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fanni/shell/app_shell.dart';
+import 'package:fanni/shell/shell_spec.dart';
+
+void main() {
+  test('تبويبات كل دور كما في البروتوتايب', () {
+    List<String> l(String r) => shellTabs(r).map((t) => t.label).toList();
+    expect(l('cust'), ['الرئيسية', 'طلباتي', 'الرسائل', 'ملفي']);
+    expect(l('tech'), ['الرئيسية', 'الطلبات', 'المالية', 'الرسائل', 'فريقي', 'ملفي']);
+    expect(l('shop'), ['الطلبات', 'المالية', 'الرسائل', 'فريقي', 'ملفي']);
+    expect(l('sup'), ['الطلبات', 'الرسائل', 'فريقي', 'ملفي']);
+    expect(l('own'), ['الطلبات', 'المالية', 'الرسائل', 'الشبكة', 'ملفي']);
+    expect(l('est'), ['الطلبات', 'عمالي', 'الرسائل', 'ملفي']);
+  });
+
+  test('ملفي والرسائل في كل دور، ولا تكرار لمعرّف داخل الدور', () {
+    for (final r in shellRoles) {
+      final ids = shellTabs(r).map((t) => t.id).toList();
+      expect(ids.toSet().length, ids.length, reason: r);
+      expect(ids.contains('prof'), isTrue, reason: r);
+      expect(ids.contains('msg'), isTrue, reason: r);
+    }
+  });
+
+  testWidgets('الشريط السفلي يبدّل التبويب ويعرض الشارة', (tester) async {
+    String? got;
+    await tester.pumpWidget(MaterialApp(
+      home: AppShell(
+        role: 'shop',
+        badges: const {'msg': 3},
+        onTab: (id) => got = id,
+        pages: {'msg': (_) => const Text('صفحة الرسائل')},
+      ),
+    ));
+    expect(find.byKey(const Key('shell_empty_trip')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shell_tab_msg')));
+    await tester.pump();
+    expect(got, 'msg');
+    expect(find.text('صفحة الرسائل'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+  });
+}
