@@ -37,7 +37,8 @@ String shellRoleOf({required bool shop, required bool est, required bool staff, 
 /// الخرائط (الرئيسية) تبقى بلا شريط، والصفحات ذات الشريط الخاص لا يتكرر عليها.
 bool shellNeedsBar(String role, String tabId) => switch (tabId) {
       'msg' || 'ord' || 'req' || 'trip' => true,
-      'prof' => role == 'cust',
+      'prof' => role == 'cust' || role == 'tech',
+      'fin' => role == 'tech',
       'team' => role == 'shop',
       'hub' => role == 'sup',
       _ => false,

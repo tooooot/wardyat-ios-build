@@ -17,6 +17,8 @@ import 'ui/demo.dart';
 import 'ui/track_demo.dart';
 import 'shell/app_shell.dart';
 import 'shell/cust_profile.dart';
+import 'shell/tech_profile.dart';
+import 'shell/tech_finance.dart';
 import 'shell/shell_spec.dart';
 import 'shell/guide.dart' show guideFlagsFrom;
 import 'shell/orders_tab.dart';
@@ -111,10 +113,10 @@ Map<String, WidgetBuilder> _shellPages(String role) {
   final token = '${session.net?['shop']?['token']}';
   return <String, WidgetBuilder>{
     'msg': (_) => MessagesView(shell: true, dirRow: role == 'cust', chips: !const {'cust', 'tech', 'est'}.contains(role)),
-    'prof': (_) => role == 'cust' ? const ShellCustProfile() : const AccountScreen(embedded: true),
+    'prof': (_) => role == 'cust' ? const ShellCustProfile() : role == 'tech' ? const ShellTechProfile() : const AccountScreen(embedded: true),
     ...switch (role) {
       'cust' => {'home': (_) => const CustomerHome(), 'req': (_) => ShellOrdersTab(role: 'cust')},
-      'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const WorkerEarningsView(), 'team': (_) => const TeamBuildScreen()},
+      'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ShellTechFinance(), 'team': (_) => const TeamBuildScreen()},
       'shop' => {'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: token), 'fin': (_) => ShopStatement(token: token), 'team': (_) => TeamTree(path: '/api/partner/$token/team', embedded: true)},
       'sup' => {'trip': (_) => ShellOrdersTab(role: 'sup'), 'hub': (_) => const TeamTree(path: '/api/admin/team', embedded: true)},
       'own' => {'trip': (_) => ShellOrdersTab(role: 'own'), 'fin': (_) => const FinanceAdminScreen(), 'hub': (_) => const TreeAllScreen()},

@@ -203,6 +203,9 @@ class WorkerEarningsView extends StatelessWidget {
   Widget build(BuildContext context) => const _EarningsTab();
 }
 
+/// شاشة «تعديل ملفي كفني» للغلاف الجديد (نفس الشاشة القديمة)
+Route<void> workerEditRoute() => MaterialPageRoute(builder: (_) => const _Profile(edit: true));
+
 Route<void> workerEarningsRoute() => MaterialPageRoute(builder: (_) => const _EarningsTab());
 
 /// الأرباح: اليوم والإجمالي والمستحق للمنصة والكفيل، بأرقام كبيرة
