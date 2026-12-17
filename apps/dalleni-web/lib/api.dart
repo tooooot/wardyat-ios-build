@@ -106,4 +106,4 @@ const crafts = <Map<String, String>>[
   {'id': 'other', 'name': 'أخرى'},
 ];
 
-String craftName(String id) => crafts.firstWhere((c) => c['id'] == id, orElse: () => {'name': id})['name']!;
+String craftName(Object? id) => id == null ? 'طلب' : crafts.firstWhere((c) => c['id'] == id, orElse: () => {'name': '$id'})['name']!;   // عمولة بلا حرفة (craft: null) لا تُسقط الشاشة

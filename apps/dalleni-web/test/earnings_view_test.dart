@@ -11,7 +11,7 @@ void main() {
     server.json('GET', '/api/worker/requests', {'assigned': [], 'open': [], 'today': {'jobs': 1, 'earned': 40}, 'hot': []});
     server.json('GET', '/api/worker/statement', {
       'totals': {'earned': 30, 'pending': 0},
-      'items': [{'requestId': 'r1', 'craft': 'ac', 'collected': 40, 'due': 5, 'platform': 3, 'sponsor': 2, 'at': 1790000000000, 'status': 'due'}],
+      'items': [{'requestId': 'r1', 'craft': null, 'collected': 40, 'due': 5, 'platform': 3, 'sponsor': 2, 'at': 1790000000000, 'status': 'due'}],
       'invoices': [{'period': '2026-12', 'label': 'ديسمبر', 'no': 'A1', 'orders': 1, 'total': 5, 'paid': 0, 'status': 'due', 'due': 5}],
       'payments': [],
     });
