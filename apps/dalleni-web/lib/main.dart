@@ -18,6 +18,7 @@ import 'ui/track_demo.dart';
 import 'shell/app_shell.dart';
 import 'shell/cust_profile.dart';
 import 'shell/segmented.dart';
+import 'shell/tech_tree.dart';
 import 'shell/tech_profile.dart';
 import 'shell/tech_finance.dart';
 import 'shell/shell_spec.dart';
@@ -113,11 +114,11 @@ const brand = navy;
 Map<String, WidgetBuilder> _shellPages(String role) {
   final token = '${session.net?['shop']?['token']}';
   return <String, WidgetBuilder>{
-    'msg': (_) => MessagesView(shell: true, dirRow: role == 'cust', chips: !const {'cust', 'tech', 'est'}.contains(role)),
+    'msg': (_) => MessagesView(shell: true, dirRow: role == 'cust', chips: const {'sup', 'own'}.contains(role)),
     'prof': (_) => role == 'cust' ? const ShellCustProfile() : role == 'tech' ? const ShellTechProfile() : ShellCustProfile(roleLabel: const {'shop': 'محل', 'sup': 'مشرف', 'own': 'مالك', 'est': 'مؤسسة'}[role] ?? role, nameHint: 'يراه فريقك وعملاؤك', phoneStep: role == 'shop' || role == 'est', phoneHint: 'نرسل عليه إشعارات عملك'),
     ...switch (role) {
       'cust' => {'home': (_) => const CustomerHome(), 'req': (_) => ShellOrdersTab(role: 'cust')},
-      'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ShellTechFinance(), 'team': (_) => const TeamBuildScreen(embedded: true)},
+      'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ShellTechFinance(), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(embedded: true), (_) => const ShellTechTree()])},
       'shop' => {'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: token), 'fin': (_) => ShopStatement(token: token, embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => TeamBuildScreen(shopToken: token, embedded: true), (_) => TeamTree(path: '/api/partner/$token/team', embedded: true)])},
       'sup' => {'trip': (_) => ShellOrdersTab(role: 'sup'), 'hub': (_) => const TeamTree(path: '/api/admin/team', embedded: true)},
       'own' => {'trip': (_) => ShellOrdersTab(role: 'own'), 'fin': (_) => const FinanceAdminScreen(embedded: true), 'hub': (_) => const TreeAllScreen(embedded: true)},

@@ -45,7 +45,7 @@ class _LoadState extends State<_Load> {
         appBar: widget.embedded ? null : AppBar(title: Text(widget.title)),
         body: data == null
             ? Center(child: err == null ? const CircularProgressIndicator() : Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: load, child: const Text('أعد المحاولة'))]))
-            : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(14), children: widget.builder(context, data!, load))),
+            : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(14), children: [if (widget.embedded) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(widget.title == 'كشف الحساب' ? 'المالية' : widget.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))), ...widget.builder(context, data!, load)])),
       );
 }
 

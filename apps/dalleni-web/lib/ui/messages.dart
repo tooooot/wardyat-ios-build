@@ -163,6 +163,7 @@ class _MessagesViewState extends State<MessagesView> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F2F6)))),
         child: Row(children: [
+          if (widget.shell) CircleAvatar(radius: 22, backgroundColor: const Color(0xFFE0E7F8), child: Text(pinned ? '🎧' : const {'c': '👤', 't': '👷', 's': '🏪', 'a': '👨‍💼', 'm': '👨‍💼', 'e': '🏢'}['${it['party']}'.split('.').first] ?? (title.isEmpty ? '؟' : title.characters.first), style: const TextStyle(fontSize: 22))) else
           CircleAvatar(radius: 22, backgroundColor: bg, child: pinned
               ? const Icon(Icons.support_agent, color: Colors.white)
               : c != null && c['open'] == true

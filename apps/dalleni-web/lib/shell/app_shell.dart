@@ -155,19 +155,13 @@ class _AppShellState extends State<AppShell> {
               if (page != null && shellNeedsBar(widget.role, t.id))
                 ShHeader(
                   title: shellTitle(widget.role, t.label),
+                  start: [
+                    if (guideRoles.contains(widget.role) && !_g.active) IconButton(key: const Key('guide_start'), tooltip: 'الدليل', onPressed: _g.start, icon: const Icon(Icons.explore_outlined, color: Ds.gold)),
+                  ],
                   end: [IconButton(key: const Key('shell_bell'), tooltip: 'الإشعارات', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoticesScreen())), icon: const Icon(Icons.notifications_none, color: Ds.gold))],
                 ),
               Expanded(child: body),
             ]),
-            if (guideRoles.contains(widget.role) && !_g.active)
-              Positioned(
-                left: 8,
-                bottom: 8,
-                child: Material(
-                  color: Colors.white, elevation: 3, shape: const CircleBorder(),
-                  child: IconButton(key: const Key('guide_start'), tooltip: 'الدليل', onPressed: _g.start, icon: const Icon(Icons.explore_outlined, size: 26, color: _navy)),
-                ),
-              ),
           ]),
         ),
         bottomNavigationBar: Stack(clipBehavior: Clip.none, children: [
