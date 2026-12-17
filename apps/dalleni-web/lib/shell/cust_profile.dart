@@ -13,7 +13,7 @@ class ShellCustProfile extends StatefulWidget {
   /// الدور المعروض في بطاقة التقدم («عميل» افتراضياً) ونص خطوة الاسم؛ نفس الشاشة تخدم بقية الأدوار
   final String roleLabel;
   final String nameHint;
-  const ShellCustProfile({super.key, this.roleLabel = 'عميل', this.nameHint = widget.nameHint});
+  const ShellCustProfile({super.key, this.roleLabel = 'عميل', this.nameHint = 'يراه الفني عند قبول الطلب'});
   @override
   State<ShellCustProfile> createState() => _ShellCustProfileState();
 }
@@ -55,7 +55,7 @@ class _ShellCustProfileState extends State<ShellCustProfile> {
         ]),
       ),
       const SizedBox(height: 6),
-      step('👤', 'اسمك', named ? '${u['name']}' : 'يراه الفني عند قبول الطلب', named, key: const Key('step_name')),
+      step('👤', 'اسمك', named ? '${u['name']}' : widget.nameHint, named, key: const Key('step_name')),
       step('📱', 'جوالك', phoned ? 'مؤكد' : 'نرسل عليه تحديثات طلبك', phoned, key: const Key('step_phone')),
       step('🖼️', 'صورتك', photoed ? 'ظاهرة للفني' : 'تساعد الفني على التعرف عليك', photoed,
           key: const Key('step_photo'), onTap: () async { await pickAndUpload(context, '/api/me/photo', after: session.refresh); if (mounted) setState(() {}); }),
