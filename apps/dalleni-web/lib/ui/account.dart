@@ -15,7 +15,7 @@ class AccountScreen extends StatelessWidget {
   final Widget? extra;
   const AccountScreen({super.key, this.onEditWorker, this.embedded = false, this.extra});
 
-  Future<void> _delete(BuildContext context) async {
+  static Future<void> deleteFlow(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -74,7 +74,7 @@ class AccountScreen extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         if (!session.isStaff) TextButton(key: const Key('claim_invite'), onPressed: () => showInviteClaim(context), child: const Text('ما انربط حسابي بالدعوة؟')),
-        TextButton(key: const Key('delete_account'), style: TextButton.styleFrom(foregroundColor: Color(0xFF454E66), minimumSize: const Size(120, 48)), onPressed: () => _delete(context), child: const Text('حذف حسابي')),
+        TextButton(key: const Key('delete_account'), style: TextButton.styleFrom(foregroundColor: Color(0xFF454E66), minimumSize: const Size(120, 48)), onPressed: () => deleteFlow(context), child: const Text('حذف حسابي')),
       ]),
     );
   }

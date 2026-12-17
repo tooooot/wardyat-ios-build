@@ -37,7 +37,15 @@ String shellRoleOf({required bool shop, required bool est, required bool staff, 
 /// الخرائط (الرئيسية) تبقى بلا شريط، والصفحات ذات الشريط الخاص لا يتكرر عليها.
 bool shellNeedsBar(String role, String tabId) => switch (tabId) {
       'msg' || 'ord' || 'req' || 'trip' => true,
+      'prof' => role == 'cust',
       'team' => role == 'shop',
       'hub' => role == 'sup',
       _ => false,
     };
+
+/// عنوان الشريط: «اسم التبويب · الدور» كما في البروتوتايب (الفني بلا لاحقة)
+String shellTitle(String role, String label) {
+  const names = {'cust': 'عميل', 'shop': 'محل', 'sup': 'مشرف', 'own': 'مالك', 'est': 'مؤسسة'};
+  final n = names[role];
+  return n == null ? label : '$label · $n';
+}

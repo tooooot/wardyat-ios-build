@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'guide.dart';
+import 'ds.dart';
+import '../ui/notices.dart' show NoticesScreen;
 import 'shell_spec.dart';
 
 /// الغلاف الجديد: شريط سفلي ثابت وتبويبات حسب الدور، وكل تبويب يُبنى من خريطة [pages].
@@ -143,13 +145,16 @@ class _AppShellState extends State<AppShell> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        backgroundColor: Ds.bg,
         body: SafeArea(
           child: Stack(children: [
             Column(children: [
               if (_g.active) _banner(),
               if (page != null && shellNeedsBar(widget.role, t.id))
-                Container(key: const Key('shell_bar'), height: 56, alignment: Alignment.center, color: _navy,
-                    child: Text(t.label, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w500))),
+                ShHeader(
+                  title: shellTitle(widget.role, t.label),
+                  end: [IconButton(key: const Key('shell_bell'), tooltip: 'الإشعارات', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoticesScreen())), icon: const Icon(Icons.notifications_none, color: Ds.gold))],
+                ),
               Expanded(child: body),
             ]),
             if (guideRoles.contains(widget.role) && !_g.active)

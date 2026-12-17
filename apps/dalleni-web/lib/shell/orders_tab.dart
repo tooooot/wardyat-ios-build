@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'next_action.dart';
 import 'order_chat_screen.dart';
+import 'ds.dart';
 import '../ui/request_screen.dart' show RequestScreen;
 
 /// تبويب «الطلبات» في الغلاف الجديد: قائمة طلبات المستخدم، ولمس الطلب يفتحه كمحادثة.
@@ -103,6 +104,14 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
     ));
   }
 
+  Color _sideColor(Map<String, dynamic> r) {
+    final st = '${r['status']}';
+    if (const {'disputed', 'cancelled', 'rejected', 'frozen'}.contains(st)) return Ds.bad;
+    if (st == 'done') return Ds.ok;
+    if (const {'quoted', 'awaiting_payment', 'inspecting'}.contains(st)) return Ds.amber;
+    return Ds.brand;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_supported) return Center(key: const Key('orders_soon'), child: Text('الطلبات لهذا الدور قريباً'));
@@ -111,17 +120,20 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
     if (l == null) return const Center(child: CircularProgressIndicator());
     if (l.isEmpty) return const Center(key: Key('orders_empty'), child: Text('لا طلبات نشطة الآن'));
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
+        const ShSection('الطلبات'),
         for (final r in l)
-          Card(
-            child: ListTile(
-              key: Key('order_${r['id']}'),
-              title: Text('${r['craftName'] ?? r['craft'] ?? 'طلب'}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text('${r['statusText'] ?? _statusAr['${r['status']}'] ?? 'قيد المتابعة'}'),
-              trailing: const Icon(Icons.chevron_left),
-              onTap: () => _open(r),
-            ),
+          ShCard(
+            key: Key('order_${r['id']}'),
+            side: _sideColor(r),
+            onTap: () => _open(r),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${r['craftName'] ?? craftName(r['craft'])}${'${r['desc'] ?? ''}'.isEmpty ? '' : ' · ${r['desc']}'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text('${r['statusText'] ?? _statusAr['${r['status']}'] ?? 'قيد المتابعة'}', style: const TextStyle(fontSize: 13, color: Ds.mut)),
+              if (r['price'] != null) Text('السعر ${r['price']} ريال', style: const TextStyle(fontSize: 13, color: Ds.mut)),
+            ]),
           ),
       ],
     );
