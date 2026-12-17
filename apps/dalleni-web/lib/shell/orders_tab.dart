@@ -11,7 +11,9 @@ const _statusAr = {
 
 class ShellOrdersTab extends StatefulWidget {
   final String role;
-  const ShellOrdersTab({super.key, required this.role});
+  /// للمحل: رمز لوحته (يجلب طلباته من /api/partner/<token>/orders)
+  final String? shopToken;
+  const ShellOrdersTab({super.key, required this.role, this.shopToken});
 
   @override
   State<ShellOrdersTab> createState() => _ShellOrdersTabState();
@@ -21,7 +23,7 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
   List<Map<String, dynamic>>? _items;
   String? _err;
 
-  bool get _supported => widget.role == 'cust' || widget.role == 'tech';
+  bool get _supported => const {'cust', 'tech', 'shop', 'sup', 'own'}.contains(widget.role);
 
   @override
   void initState() {
@@ -34,6 +36,14 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
       final j = await Api.get('/api/requests/active');
       final r = j['request'];
       return r is Map ? [Map<String, dynamic>.from(r)] : [];
+    }
+    if (widget.role == 'shop') {
+      final j = await Api.get('/api/partner/${widget.shopToken}/orders');
+      return [for (final x in (j['items'] as List? ?? const [])) if (x is Map) Map<String, dynamic>.from(x)];
+    }
+    if (widget.role == 'sup' || widget.role == 'own') {
+      final j = await Api.get('/api/admin/requests');
+      return [for (final x in (j['items'] as List? ?? const [])) if (x is Map) Map<String, dynamic>.from(x)];
     }
     final j = await Api.get('/api/worker/requests');
     return [for (final x in (j['mine'] as List? ?? const [])) if (x is Map) Map<String, dynamic>.from(x)];
@@ -53,7 +63,7 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => OrderChatScreen(
         requestId: id,
-        side: widget.role == 'cust' ? 'c' : 't',
+        side: const {'cust': 'c', 'tech': 't', 'shop': 'shop', 'sup': 'sup', 'own': 'own'}[widget.role] ?? 't',
         loader: widget.role == 'cust' ? null : () async => (await _fetch()).where((x) => '${x['id']}' == id).firstOrNull,
       ),
     ));

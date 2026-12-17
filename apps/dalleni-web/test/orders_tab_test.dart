@@ -9,6 +9,7 @@ import 'package:fanni/shell/orders_tab.dart';
 http.Response _j(Object o) => http.Response(jsonEncode(o), 200, headers: {'content-type': 'application/json; charset=utf-8'});
 
 void main() {
+  shopOrders();
   final req = {'id': 'r1', 'craftName': 'سباكة', 'status': 'open', 'events': [{'at': 1, 'type': 'open', 'text': 'وصل طلبك'}]};
 
   testWidgets('العميل: يرى طلبه النشط ويفتحه كمحادثة', (tester) async {
@@ -37,7 +38,39 @@ void main() {
   });
 
   testWidgets('دور غير منقول بعد: صفحة مؤقتة', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'shop'))));
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'est'))));
     expect(find.byKey(const Key('orders_soon')), findsOneWidget);
+  });
+}
+
+void shopOrders() {
+  testWidgets('المحل: طلباته من نقطة المحل ويفتحها كمحادثة', (tester) async {
+    final old = Api.client;
+    final req = {'id': 'r9', 'craftName': 'سباكة', 'status': 'open', 'events': [{'at': 1, 'type': 'open', 'text': 'وصل إليكم الطلب'}]};
+    Api.client = MockClient((r) async {
+      if (r.url.path == '/api/partner/tk/orders') return _j({'items': [req]});
+      return _j({});
+    });
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'shop', shopToken: 'tk'))));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('order_r9')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('order_r9')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(find.text('وصل إليكم الطلب'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    Api.client = old;
+  });
+
+  testWidgets('المشرف والمالك: من نقطة الإدارة', (tester) async {
+    final old = Api.client;
+    Api.client = MockClient((r) async => r.url.path == '/api/admin/requests' ? _j({'items': [{'id': 'r5', 'craftName': 'كهرباء', 'status': 'working', 'events': []}]}) : _j({}));
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'own'))));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('order_r5')), findsOneWidget);
+    expect(find.text('قيد العمل'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    Api.client = old;
   });
 }

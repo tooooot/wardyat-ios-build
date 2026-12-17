@@ -643,7 +643,7 @@ async function api(req, res, url) {
       return send(res, 200, { ok: true, ticket: tickets.row(t), jobId: r0.job ? r0.job.id : null });
     }
   }
-  let pm = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(state|live|statement|photo|menu|support|support\/[^/]+|workers\/([^/]+)\/(approve|reject))$/);
+  let pm = p.match(/^\/api\/partner\/([a-f0-9]{32})\/(state|live|orders|statement|photo|menu|support|support\/[^/]+|workers\/([^/]+)\/(approve|reject))$/);
   if (pm) {
     const pt = partners.byToken(pm[1]); if (!pt) return fail(res, 404, 'غير موجود');
     if (pm[2] === 'support' && m === 'GET') {
@@ -657,6 +657,17 @@ async function api(req, res, url) {
       t.messages.push({ id: store.id('s'), from: 'admin', text, at: now() }); t.unread = 0; t.at = now(); store.save();
       ping(t.userId, { title: 'رد من مشرف منطقتك', body: text.slice(0, 100), data: { type: 'support' }, tag: 'support', urgent: true });
       return send(res, 200, { ok: true });
+    }
+    // طلبات المحل كمحادثة: الطلبات التي وصلته فقط (أُحيلت إليه)، وسجل أحداث كل طلب (آخر 40)
+    if (pm[2] === 'orders' && m === 'GET') {
+      const seen = new Set(); const items = [];
+      for (const f of Object.values(db().referrals)) {
+        if (f.shopId !== pt.shopId || seen.has(f.requestId)) continue; seen.add(f.requestId);
+        const r = db().requests[f.requestId]; if (!r) continue;
+        items.push({ id: r.id, craft: r.craft, craftName: engine.craftName(r.craft), status: r.status, createdAt: r.createdAt, events: (r.events || []).slice(-40) });
+      }
+      items.sort((a, b) => b.createdAt - a.createdAt);
+      return send(res, 200, { items: items.slice(0, 30) });
     }
     if (pm[2] === 'statement' && m === 'GET') return send(res, 200, finance.partnerStatement(pt));
     if (pm[2] === 'photo' && m === 'GET') {
