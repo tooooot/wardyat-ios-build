@@ -44,6 +44,8 @@ def tour(role):
                 if _d:
                     t.click(_d['x'], _d['y'])
                 t.shot(label)
+                if label == 'ملفي':
+                    open(os.path.join(OUT, role + '-prof-nodes.txt'), 'w').write('\n'.join('%d,%d %s' % (n['x'], n['y'], n['t']) for n in t.nodes()))
                 if label in ('طلباتي', 'الطلبات') and role in ('cust', 'tech'):
                     n = t.find('مكيف', scroll=False)
                     if n:
