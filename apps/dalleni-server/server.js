@@ -1240,6 +1240,13 @@ async function api(req, res, url) {
     if (!claimWorkerByToken(mt[2], user)) return fail(res, 409, 'تعذّر ربط حسابك بهذه الدعوة');
     store.save(); return send(res, 200, { ok: true, message: 'تم ربط حسابك بملفك، أكمل بياناتك وفعّل «متصل»' });
   }
+  if (p === '/api/me/directory' && m === 'GET') {   // «مشرف حيّك»: مشرف الحي الذي فيه آخر طلب للعميل (لا موقع محفوظ للعميل، فلا طلب = لا صف)
+    const last = Object.values(db().requests || {}).filter((r) => r.customerId === user.id && typeof r.lat === 'number' && typeof r.lng === 'number').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+    const dd = last ? districts.nearest({ lat: last.lat, lng: last.lng }) : null;
+    const sup = dd ? Object.values(db().staff || {}).find((st) => st.role === 'area' && !st.test && !st.suspended && (st.districts || []).includes(dd.id)) : null;
+    const leads = dd ? cfg.crafts.map((c) => { const sh = districts.responsibleShop(dd.id, c.id); return sh ? { craft: c.id, craftName: c.name, shop: sh.name } : null; }).filter(Boolean) : [];   // «مسؤول الحرفة» = المحل المسؤول في الحي
+    return send(res, 200, { sup: sup ? { name: sup.name, district: dd.name } : null, leads });
+  }
   if (p === '/api/me/inbox' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/inbox').list(user, { who, inScope })); }
   if (p === '/api/me/inbox/seen' && m === 'POST') return require('./lib/inbox').markSeen(user, body.key) ? send(res, 200, { ok: true }) : fail(res, 400, 'مفتاح غير صالح');
   if (p === '/api/me/af' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/afile').inbox(user, { who, inScope })); }
