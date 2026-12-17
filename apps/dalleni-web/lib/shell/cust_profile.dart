@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import '../api.dart';
+import '../main.dart' show session;
 import '../ui/account.dart' show AccountScreen;
 import '../ui/net/invite_claim.dart' show showInviteClaim;
 import '../ui/notices.dart' show NoticesScreen;
