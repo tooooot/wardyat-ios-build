@@ -1,4 +1,5 @@
 import 'customer_shell.dart' show customerTab;
+import '../shell/ds.dart' show ShDashed;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -31,7 +32,8 @@ const _icons = {
 };
 
 class CustomerHome extends StatefulWidget {
-  const CustomerHome({super.key});
+  const CustomerHome({super.key, this.shell = false});
+  final bool shell;   // الغلاف الجديد: ورقة الطلب بتصميم البروتوتايب
 
   @override
   State<CustomerHome> createState() => _CustomerHomeState();
@@ -307,6 +309,31 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
             const Text('طلبك الحالي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 14),
             FilledButton(key: const Key('order'), onPressed: () => _openRequest(_active!['id']), child: const Text('عرض طلبي الحالي')),
+          ] else if (widget.shell) ...[
+            const Text('وش اللي خربان؟', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            InkWell(
+              key: const Key('home_photo_box'),
+              onTap: () => _snap(),
+              onLongPress: () => _snap(video: true),
+              borderRadius: BorderRadius.circular(16),
+              child: ShDashed(child: const Padding(padding: EdgeInsets.symmetric(vertical: 22), child: Center(child: Text('📷 اضغط للصورة · أطِل الضغط لفيديو قصير', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))))),
+            ),
+            const SizedBox(height: 12),
+            Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+              for (final c in _crafts)
+                ChoiceChip(
+                  key: Key('pick_${c['id']}'),
+                  label: Text('${c['name']}'),
+                  selected: _pick == c['id'],
+                  onSelected: (_) { final on = c['id'] == _pick; setState(() { _pick = on ? null : c['id']; if (!on) _craft = c['id']!; }); if (!on) _coverage(); },
+                ),
+            ]),
+            const SizedBox(height: 10),
+            const Text('🏅 سعر الكشف يحدده الفني قبل مجيئه، وقد يكون مجانياً', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Color(0xFF667085))),
+            const SizedBox(height: 8),
+            FilledButton(key: const Key('request_now'), onPressed: _pick == null ? null : _typed, child: const Text('اطلب الآن')),
+            Center(child: TextButton(key: const Key('browse_workers'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrowseWorkersScreen(pos: _pos, crafts: _crafts))), child: const Text('تصفّح الفنيين'))),
           ] else ...[
             const Text('وش اللي خربان؟', textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),

@@ -118,7 +118,7 @@ Map<String, WidgetBuilder> _shellPages(String role) {
     'msg': (_) => MessagesView(shell: true, dirRow: role == 'cust', chips: const {'sup', 'own'}.contains(role)),
     'prof': (_) => role == 'cust' ? const ShellCustProfile() : role == 'tech' ? const ShellTechProfile() : ShellCustProfile(roleLabel: const {'shop': 'محل', 'sup': 'مشرف', 'own': 'مالك', 'est': 'مؤسسة'}[role] ?? role, nameHint: 'يراه فريقك وعملاؤك', phoneStep: role == 'shop' || role == 'est', phoneHint: 'نرسل عليه إشعارات عملك'),
     ...switch (role) {
-      'cust' => {'home': (_) => const CustomerHome(), 'req': (_) => ShellOrdersTab(role: 'cust')},
+      'cust' => {'home': (_) => const CustomerHome(shell: true), 'req': (_) => ShellOrdersTab(role: 'cust')},
       'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ProtoTab(page: 'tech-fin', fallback: ShellTechFinance()), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(embedded: true), (_) => const ShellTechTree()])},
       'shop' => {'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: token), 'fin': (_) => ShopStatement(token: token, embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => TeamBuildScreen(shopToken: token, embedded: true), (_) => TeamTree(path: '/api/partner/$token/team', embedded: true)])},
       'sup' => {'trip': (_) => ShellOrdersTab(role: 'sup'), 'hub': (_) => const TeamTree(path: '/api/admin/team', embedded: true)},
