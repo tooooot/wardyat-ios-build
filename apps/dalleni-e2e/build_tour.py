@@ -28,12 +28,18 @@ def tour(role):
             tok = TOKEN[role]
         t.open(tok)
         t.wait(3000)
+        _d = t.find('شكراً', scroll=False)
+        if _d:
+            t.click(_d['x'], _d['y'])
         t.shot('الشاشة الأولى')
         notes = []
         for label in TABS[role][1:] if role not in ('cust', 'tech') else TABS[role][1:]:
             try:
                 t.tap(label)
                 t.wait(2500)
+                _d = t.find('شكراً', scroll=False)
+                if _d:
+                    t.click(_d['x'], _d['y'])
                 t.shot(label)
                 if label in ('طلباتي', 'الطلبات') and role in ('cust', 'tech'):
                     n = t.find('مكيف', scroll=False)
