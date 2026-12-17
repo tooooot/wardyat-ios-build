@@ -13,7 +13,8 @@ import 'hub.dart';
 
 /// المالية: ما على الفنيين، وما حُوِّل بانتظار تأكيدك، وحصص المنصة والمشرفين
 class FinanceAdminScreen extends StatefulWidget {
-  const FinanceAdminScreen({super.key});
+  const FinanceAdminScreen({super.key, this.embedded = false});
+  final bool embedded;   // داخل الغلاف الجديد: بلا شريط
 
   @override
   State<FinanceAdminScreen> createState() => _FinanceAdminScreenState();
@@ -108,7 +109,8 @@ class _FinanceAdminScreenState extends State<FinanceAdminScreen> {
   Widget build(BuildContext context) {
     final x = r;
     return Scaffold(
-      appBar: hubBar(context, AppBar(title: const Text('المالية'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
+      backgroundColor: widget.embedded ? const Color(0xFFF4F1EA) : null,
+      appBar: widget.embedded ? null : hubBar(context, AppBar(title: const Text('المالية'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))])),
       body: x == null
           ? Center(child: err != null ? Text(err!) : const CircularProgressIndicator())
           : RefreshIndicator(

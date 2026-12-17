@@ -38,10 +38,10 @@ String shellRoleOf({required bool shop, required bool est, required bool staff, 
 bool shellNeedsBar(String role, String tabId) => switch (tabId) {
       'msg' || 'ord' || 'req' || 'trip' => true,
       'prof' => true,
-      'fin' => role == 'tech',
-      'team' => role == 'shop' || role == 'tech',
+      'fin' => true,
+      'team' => true,
       'home' => true,
-      'hub' => role == 'sup',
+      'hub' => true,
       _ => false,
     };
 

@@ -11,7 +11,8 @@ import 'common.dart';
 
 /// شاشة تجلب مساراً واحداً وتعرضه، مع إعادة المحاولة والسحب للتحديث
 class _Load extends StatefulWidget {
-  const _Load({required this.title, required this.path, required this.builder});
+  const _Load({required this.title, required this.path, required this.builder, this.embedded = false});
+  final bool embedded;   // داخل الغلاف الجديد: بلا شريط (الغلاف يضيفه)
   final String title;
   final String path;
   final List<Widget> Function(BuildContext, Map<String, dynamic>, Future<void> Function()) builder;
@@ -40,7 +41,8 @@ class _LoadState extends State<_Load> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
+        backgroundColor: widget.embedded ? const Color(0xFFF4F1EA) : null,
+        appBar: widget.embedded ? null : AppBar(title: Text(widget.title)),
         body: data == null
             ? Center(child: err == null ? const CircularProgressIndicator() : Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: load, child: const Text('أعد المحاولة'))]))
             : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(14), children: widget.builder(context, data!, load))),
@@ -147,12 +149,14 @@ class ShopMessages extends StatelessWidget {
 
 // ───── كشف الحساب
 class ShopStatement extends StatelessWidget {
-  const ShopStatement({super.key, required this.token});
+  const ShopStatement({super.key, required this.token, this.embedded = false});
   final String token;
+  final bool embedded;
   static const _st = {'accrued': 'مستحقة لك', 'held': 'مجمّدة لبلاغ', 'paid': 'مصروفة', 'void': 'ملغاة'};
 
   @override
   Widget build(BuildContext context) => _Load(
+        embedded: embedded,
         title: 'كشف الحساب',
         path: '/api/partner/$token/statement',
         builder: (context, d, _) {

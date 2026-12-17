@@ -19,13 +19,15 @@ List<NavigationDestination> estDestinations() => [
     ];
 
 class EstHome extends StatefulWidget {
-  const EstHome({super.key});
+  const EstHome({super.key, this.initialTab = 0, this.embedded = false});
+  final int initialTab;   // 0 عمالي، 1 البلاغات
+  final bool embedded;    // داخل الغلاف الجديد: بلا شريط ولا تبويب سفلي
   @override
   State<EstHome> createState() => _EstHomeState();
 }
 
 class _EstHomeState extends State<EstHome> {
-  int tab = 0;
+  late int tab = widget.initialTab;
   Map<String, dynamic>? st;
   String? err;
   List<Map<String, dynamic>> workerInvites = [];
@@ -151,6 +153,7 @@ class _EstHomeState extends State<EstHome> {
         InfoRow(icon: Icons.logout, title: 'تسجيل الخروج', onTap: () => session.logout()),
       ];
     }
+    if (widget.embedded) return ColoredBox(color: const Color(0xFFF4F1EA), child: RefreshIndicator(onRefresh: load, child: ListView(key: const Key('est_home'), padding: const EdgeInsets.all(14), children: body)));
     return Scaffold(
       appBar: AppBar(title: Text('${session.net?['est']?['name'] ?? 'مؤسستي'}'), leading: const Icon(Icons.apartment, color: Colors.white), backgroundColor: navy, actions: const [NoticesButton()]),
       body: RefreshIndicator(onRefresh: load, child: ListView(key: const Key('est_home'), padding: const EdgeInsets.all(14), children: body)),

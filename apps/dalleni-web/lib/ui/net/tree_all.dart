@@ -20,7 +20,8 @@ String ago(num? at) {
 }
 
 class TreeAllScreen extends StatefulWidget {
-  const TreeAllScreen({super.key});
+  const TreeAllScreen({super.key, this.embedded = false});
+  final bool embedded;   // داخل الغلاف الجديد: بلا شريط
   @override
   State<TreeAllScreen> createState() => _TreeAllState();
 }
@@ -109,7 +110,8 @@ class _TreeAllState extends State<TreeAllScreen> {
   Widget build(BuildContext context) {
     final d = data;
     return Scaffold(
-      appBar: AppBar(title: const Text('الشجرة الكاملة')),
+      backgroundColor: widget.embedded ? const Color(0xFFF4F1EA) : null,
+      appBar: widget.embedded ? null : AppBar(title: const Text('الشجرة الكاملة')),
       body: d == null
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(onRefresh: _load, child: ListView(key: const Key('tree_all'), padding: const EdgeInsets.all(12), children: [
