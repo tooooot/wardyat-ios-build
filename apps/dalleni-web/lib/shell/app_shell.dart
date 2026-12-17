@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'guide.dart';
 import 'shell_spec.dart';
@@ -11,7 +12,9 @@ class AppShell extends StatefulWidget {
   final ValueChanged<String>? onTab;
   /// علامات منجزة من الخادم يقرأها الدليل (approved, priced, invited, video...)
   final Set<String> guideFlags;
-  const AppShell({super.key, required this.role, this.pages = const {}, this.badges = const {}, this.onTab, this.guideFlags = const {}});
+  /// يجلب علامات الدليل من الخادم؛ يُستدعى كل ٥ ثوانٍ والدليل مفعّل
+  final Future<Set<String>> Function()? flagsLoader;
+  const AppShell({super.key, required this.role, this.pages = const {}, this.badges = const {}, this.onTab, this.guideFlags = const {}, this.flagsLoader});
 
   static const _icons = <String, IconData>{
     'work': Icons.work_outline,
@@ -35,7 +38,26 @@ class _AppShellState extends State<AppShell> {
   final _navKeys = <String, GlobalKey>{};
   GlobalKey _k(String id) => _navKeys.putIfAbsent(id, () => GlobalKey());
 
-  void _onGuide() { if (mounted) setState(() {}); }
+  Set<String> _flags = {};
+  Timer? _poll;
+
+  void _onGuide() {
+    if (!mounted) return;
+    _poll?.cancel();
+    _poll = null;
+    if (_g.active && !_g.finished && widget.flagsLoader != null) {
+      _load();
+      _poll = Timer.periodic(const Duration(seconds: 5), (_) => _load());
+    }
+    setState(() {});
+  }
+
+  Future<void> _load() async {
+    try {
+      final f = await widget.flagsLoader!();
+      if (mounted && f.length != _flags.length) setState(() => _flags = f);
+    } catch (_) {}
+  }
 
   @override
   void initState() {
@@ -45,6 +67,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    _poll?.cancel();
     _g.dispose();
     super.dispose();
   }
@@ -62,7 +85,7 @@ class _AppShellState extends State<AppShell> {
   void _sync(List<ShellTab> tabs) {
     if (!_g.active) return;
     final cur = tabs[_i.clamp(0, tabs.length - 1)].id;
-    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _g.update(GuideState(tab: cur, flags: widget.guideFlags)); });
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _g.update(GuideState(tab: cur, flags: {...widget.guideFlags, ..._flags})); });
   }
 
   Offset? _fingerAt(String tab) {

@@ -9,10 +9,10 @@ void main() {
     g.update(const GuideState(tab: 'orders'));
     expect(g.i, 0);
     g.update(const GuideState(tab: 'prof'));
-    expect(g.current!.text, 'اعتمد بياناتك');
-    g.update(const GuideState(tab: 'prof', flags: {'approved', 'priced'}));
     expect(g.current!.text, 'افتح «فريقي»');
-    g.update(const GuideState(tab: 'team', flags: {'approved', 'priced', 'invited', 'video'}));
+    g.update(const GuideState(tab: 'team'));
+    expect(g.current!.text, 'أرسل دعوة');
+    g.update(const GuideState(tab: 'team', flags: {'invited', 'video'}));
     expect(g.finished, isTrue);
     expect(g.current, isNull);
   });
@@ -35,5 +35,13 @@ void main() {
         expect(s.meaning.length < 60, isTrue, reason: s.text);
       }
     }
+  });
+
+  test('علامات الدليل من دعوات حقيقية', () {
+    expect(guideFlagsFrom(null), isEmpty);
+    expect(guideFlagsFrom([{'status': 'new', 'stg': {'n': 1}}]), isEmpty);
+    expect(guideFlagsFrom([{'status': 'sent', 'stg': {'n': 2}}]), {'invited'});
+    expect(guideFlagsFrom([{'status': 'sent', 'stg': {'n': 3}}]), {'invited', 'video'});
+    expect(guideFlagsFrom([{'status': 'linked', 'stg': {'n': 6}}]), {'invited', 'video', 'joined'});
   });
 }

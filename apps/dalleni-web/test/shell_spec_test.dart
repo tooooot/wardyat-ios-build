@@ -6,6 +6,7 @@ import 'package:fanni/shell/shell_spec.dart';
 void main() {
   roleTests();
   guideShellTests();
+  guideFlagsTests();
   test('تبويبات كل دور كما في البروتوتايب', () {
     List<String> l(String r) => shellTabs(r).map((t) => t.label).toList();
     expect(l('cust'), ['الرئيسية', 'طلباتي', 'الرسائل', 'ملفي']);
@@ -68,7 +69,7 @@ void guideShellTests() {
     await tester.tap(find.byKey(const Key('shell_tab_prof')));
     await tester.pump();
     await tester.pump();
-    expect(find.text('اعتمد بياناتك'), findsOneWidget);
+    expect(find.text('افتح «فريقي»'), findsOneWidget);
     await tester.tap(find.byKey(const Key('guide_end')));
     await tester.pump();
     expect(find.byKey(const Key('guide_text')), findsNothing);
@@ -77,5 +78,32 @@ void guideShellTests() {
   testWidgets('العميل لا يرى زر الدليل', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: AppShell(role: 'cust')));
     expect(find.byKey(const Key('guide_start')), findsNothing);
+  });
+}
+
+void guideFlagsTests() {
+  testWidgets('الدليل يتقدم بعلامات الخادم (دعوة مرسلة ثم فيديو)', (tester) async {
+    var flags = <String>{};
+    await tester.pumpWidget(MaterialApp(home: AppShell(role: 'shop', flagsLoader: () async => flags)));
+    await tester.tap(find.byKey(const Key('guide_start')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('shell_tab_prof')));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('shell_tab_team')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('أرسل دعوة'), findsOneWidget);
+    flags = {'invited'};
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('أرسل الفيديو'), findsOneWidget);
+    flags = {'invited', 'video'};
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('🌱 شجرتك تنمو'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 }

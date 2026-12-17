@@ -16,6 +16,7 @@ import 'ui/demo.dart';
 import 'ui/track_demo.dart';
 import 'shell/app_shell.dart';
 import 'shell/shell_spec.dart';
+import 'shell/guide.dart' show guideFlagsFrom;
 import 'shell/orders_tab.dart';
 import 'ui/net/team_tree.dart' show TeamTree;
 import 'ui/net/tree_all.dart' show TreeAllScreen;
@@ -193,6 +194,11 @@ class _DalleniAppState extends State<DalleniApp> {
             if (!session.loggedIn) return const CustomerShell();   // زائر: تصفح مفتوح، ويُطلب الدخول عند الطلب فقط (App Store 5.1.1)
             if (_shell2) {
               return AppShell(
+                flagsLoader: () async {
+                  final path = session.partnerShop ? '/api/partner/${session.net?['shop']?['token']}/invites' : (session.staffMode && session.isStaff) ? '/api/admin/invites' : '/api/worker/team/invites';
+                  final j = await Api.get(path);
+                  return guideFlagsFrom(j['items']);
+                },
                 role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode),
                 pages: {
                   'msg': (_) => const MessagesView(),
