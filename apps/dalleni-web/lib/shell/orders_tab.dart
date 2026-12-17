@@ -46,7 +46,7 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
       return [for (final x in (j['items'] as List? ?? const [])) if (x is Map) Map<String, dynamic>.from(x)];
     }
     final j = await Api.get('/api/worker/requests');
-    return [for (final x in (j['mine'] as List? ?? const [])) if (x is Map) Map<String, dynamic>.from(x)];
+    return [for (final x in (j['assigned'] as List? ?? const [])) if (x is Map) Map<String, dynamic>.from(x)];
   }
 
   Future<void> _load() async {
@@ -64,6 +64,7 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
       builder: (_) => OrderChatScreen(
         requestId: id,
         side: const {'cust': 'c', 'tech': 't', 'shop': 'shop', 'sup': 'sup', 'own': 'own'}[widget.role] ?? 't',
+        chatPath: widget.role == 'cust' ? '/api/requests/$id/chat' : widget.role == 'tech' ? '/api/worker/requests/$id/chat' : null,
         loader: widget.role == 'cust' ? null : () async => (await _fetch()).where((x) => '${x['id']}' == id).firstOrNull,
       ),
     ));

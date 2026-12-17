@@ -28,7 +28,7 @@ void main() {
 
   testWidgets('الفني: قائمة طلباته المسندة، وفارغة تعرض رسالة', (tester) async {
     final old = Api.client;
-    Api.client = MockClient((r) async => _j({'mine': <Object>[]}));
+    Api.client = MockClient((r) async => _j({'assigned': <Object>[]}));
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'tech'))));
     await tester.pump();
     await tester.pump();

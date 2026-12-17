@@ -4,6 +4,7 @@ import 'package:fanni/shell/order_chat.dart';
 import 'package:fanni/shell/order_log.dart';
 
 void main() {
+  mergeTests();
   final ev = [
     {'at': 1, 'type': 'open', 'text': 'وصل طلبك'},
     {'at': 2, 'type': 'msg', 'text': 'متى تصل؟', 'by': {'side': 'c', 'name': 'سعد', 'role': 'عميل'}},
@@ -40,5 +41,27 @@ void main() {
     expect(find.text('إجراؤك التالي'), findsOneWidget);
     await tester.tap(find.text('أبو سالم · فني'));
     expect(tapped?.side, 't');
+  });
+}
+
+void mergeTests() {
+  test('دمج رسائل المحادثة الحقيقية مع الأحداث بالترتيب، وإهمال رسائل النظام المكررة', () {
+    final events = [
+      {'at': 1, 'type': 'open', 'text': 'وصل طلبك'},
+      {'at': 5, 'type': 'assigned', 'text': 'قبل الطلب فني'},
+    ];
+    final chat = [
+      {'from': 'system', 'text': 'قبل الطلب فني', 'at': 5},
+      {'from': 'customer', 'text': 'السلام عليكم', 'at': 6},
+      {'from': 'worker', 'text': 'وعليكم السلام', 'at': 7},
+      {'from': 'worker', 'text': 'أنا في الطريق', 'at': 8},
+      {'id': 'open', 'kind': 'open', 'from': 'customer', 'text': 'وصف الطلب', 'at': 0},
+    ];
+    final l = orderLines(events, viewerSide: 'c', chat: chat, workerName: 'أبو سالم');
+    expect(l.map((x) => x.text).toList(), ['وصل طلبك', 'قبل الطلب فني', 'السلام عليكم', 'وعليكم السلام', 'أنا في الطريق']);
+    expect(l[2].me, isTrue);
+    expect(l[3].name, 'أبو سالم');
+    expect(l[3].groupStart, isTrue);
+    expect(l[4].groupStart, isFalse);
   });
 }
