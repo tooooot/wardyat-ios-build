@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/shell/app_shell.dart';
 import 'package:fanni/shell/shell_spec.dart';
+import 'package:fanni/shell/segmented.dart';
 
 void main() {
   shellBarTests();
+  shellSegTests();
   roleTests();
   guideShellTests();
   guideFlagsTests();
@@ -123,6 +125,16 @@ void shellBarTests() {
     expect(shellNeedsBar('shop', 'fin'), false);
     expect(shellNeedsBar('cust', 'prof'), true);
     expect(shellNeedsBar('tech', 'prof'), true);
-    expect(shellNeedsBar('own', 'prof'), false);
+    expect(shellNeedsBar('own', 'prof'), true);
+  });
+}
+
+void shellSegTests() {
+  testWidgets('مبدّل الأقسام يبدّل المحتوى', (t) async {
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: ShSegmented(labels: const ['أ', 'ب'], pages: [(_) => const Text('صفحة أ'), (_) => const Text('صفحة ب')]))));
+    expect(find.text('صفحة أ'), findsOneWidget);
+    await t.tap(find.byKey(const Key('seg_1')));
+    await t.pump();
+    expect(find.text('صفحة ب'), findsOneWidget);
   });
 }

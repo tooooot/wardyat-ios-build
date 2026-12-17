@@ -10,7 +10,10 @@ import 'ds.dart';
 
 /// «ملفي» للعميل بشكل البروتوتايب: بطاقة تقدم داكنة، وبطاقات للخطوات (✓ أو «أكمل») بأيقونات، ثم خيارات الحساب.
 class ShellCustProfile extends StatefulWidget {
-  const ShellCustProfile({super.key});
+  /// الدور المعروض في بطاقة التقدم («عميل» افتراضياً) ونص خطوة الاسم؛ نفس الشاشة تخدم بقية الأدوار
+  final String roleLabel;
+  final String nameHint;
+  const ShellCustProfile({super.key, this.roleLabel = 'عميل', this.nameHint = widget.nameHint});
   @override
   State<ShellCustProfile> createState() => _ShellCustProfileState();
 }
@@ -46,7 +49,7 @@ class _ShellCustProfileState extends State<ShellCustProfile> {
         padding: const EdgeInsets.symmetric(vertical: 18),
         decoration: BoxDecoration(color: Ds.dark, borderRadius: BorderRadius.circular(18)),
         child: Column(children: [
-          const Text('عميل · ملفي', style: TextStyle(color: Color(0xFFB9C0D4), fontSize: 13)),
+          Text('${widget.roleLabel} · ملفي', style: TextStyle(color: Color(0xFFB9C0D4), fontSize: 13)),
           const SizedBox(height: 4),
           Text('$done من 3', style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
         ]),

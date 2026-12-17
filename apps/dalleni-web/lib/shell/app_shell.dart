@@ -144,7 +144,9 @@ class _AppShellState extends State<AppShell> {
           );
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Scaffold(
+      child: Theme(
+        data: Theme.of(context).copyWith(filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: Ds.wa, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52), textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, fontFamily: 'Tajawal'), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))),
+        child: Scaffold(
         backgroundColor: Ds.bg,
         body: SafeArea(
           child: Stack(children: [
@@ -195,6 +197,7 @@ class _AppShellState extends State<AppShell> {
           if (f != null && _g.active && !_g.finished)
             Positioned(key: const Key('guide_finger'), left: f.dx, top: 0, child: const IgnorePointer(child: Icon(Icons.touch_app, size: 36, color: Color(0xFFFFB300), shadows: [Shadow(color: Colors.black54, blurRadius: 4)]))),
         ]),
+      ),
       ),
     );
   }

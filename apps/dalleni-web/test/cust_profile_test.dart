@@ -22,6 +22,6 @@ void main() {
     expect(shellTitle('cust', 'ملفي'), 'ملفي · عميل');
     expect(shellTitle('tech', 'الطلبات'), 'الطلبات');
     expect(shellNeedsBar('cust', 'prof'), true);
-    expect(shellNeedsBar('own', 'prof'), false);
+    expect(shellNeedsBar('own', 'prof'), true);
   });
 }
