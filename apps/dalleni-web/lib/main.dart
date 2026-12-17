@@ -114,7 +114,7 @@ Map<String, WidgetBuilder> _shellPages(String role) {
   final token = '${session.net?['shop']?['token']}';
   return <String, WidgetBuilder>{
     'msg': (_) => MessagesView(shell: true, dirRow: role == 'cust', chips: !const {'cust', 'tech', 'est'}.contains(role)),
-    'prof': (_) => role == 'cust' ? const ShellCustProfile() : role == 'tech' ? const ShellTechProfile() : ShellCustProfile(roleLabel: const {'shop': 'محل', 'sup': 'مشرف', 'own': 'مالك', 'est': 'مؤسسة'}[role] ?? role, nameHint: 'يراه فريقك وعملاؤك'),
+    'prof': (_) => role == 'cust' ? const ShellCustProfile() : role == 'tech' ? const ShellTechProfile() : ShellCustProfile(roleLabel: const {'shop': 'محل', 'sup': 'مشرف', 'own': 'مالك', 'est': 'مؤسسة'}[role] ?? role, nameHint: 'يراه فريقك وعملاؤك', phoneStep: role == 'shop' || role == 'est', phoneHint: 'نرسل عليه إشعارات عملك'),
     ...switch (role) {
       'cust' => {'home': (_) => const CustomerHome(), 'req': (_) => ShellOrdersTab(role: 'cust')},
       'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ShellTechFinance(), 'team': (_) => const TeamBuildScreen(embedded: true)},

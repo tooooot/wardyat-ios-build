@@ -13,7 +13,10 @@ class ShellCustProfile extends StatefulWidget {
   /// الدور المعروض في بطاقة التقدم («عميل» افتراضياً) ونص خطوة الاسم؛ نفس الشاشة تخدم بقية الأدوار
   final String roleLabel;
   final String nameHint;
-  const ShellCustProfile({super.key, this.roleLabel = 'عميل', this.nameHint = 'يراه الفني عند قبول الطلب'});
+  /// المشرف والمالك يدخلان بحساب Google/Apple بلا جوال: لا خطوة جوال لهما
+  final bool phoneStep;
+  final String phoneHint;
+  const ShellCustProfile({super.key, this.roleLabel = 'عميل', this.nameHint = 'يراه الفني عند قبول الطلب', this.phoneStep = true, this.phoneHint = 'نرسل عليه تحديثات طلبك'});
   @override
   State<ShellCustProfile> createState() => _ShellCustProfileState();
 }
@@ -23,9 +26,10 @@ class _ShellCustProfileState extends State<ShellCustProfile> {
   Widget build(BuildContext context) {
     final u = session.user ?? const <String, dynamic>{};
     final named = '${u['name'] ?? ''}'.trim().isNotEmpty;
-    final phoned = u['hasPhone'] == true;
+    final phoned = !widget.phoneStep || u['hasPhone'] == true;
     final photoed = u['photo'] != null;
-    final done = [named, phoned, photoed].where((x) => x).length;
+    final flags = [named, if (widget.phoneStep) phoned, photoed];
+    final done = flags.where((x) => x).length;
     Widget step(String icon, String title, String sub, bool ok, {VoidCallback? onTap, Key? key}) => ShCard(
           key: key,
           side: ok ? null : Ds.amber,
@@ -51,12 +55,12 @@ class _ShellCustProfileState extends State<ShellCustProfile> {
         child: Column(children: [
           Text('${widget.roleLabel} · ملفي', style: TextStyle(color: Color(0xFFB9C0D4), fontSize: 13)),
           const SizedBox(height: 4),
-          Text('$done من 3', style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
+          Text('$done من ${flags.length}', style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
         ]),
       ),
       const SizedBox(height: 6),
       step('👤', 'اسمك', named ? '${u['name']}' : widget.nameHint, named, key: const Key('step_name')),
-      step('📱', 'جوالك', phoned ? 'مؤكد' : 'نرسل عليه تحديثات طلبك', phoned, key: const Key('step_phone')),
+      if (widget.phoneStep) step('📱', 'جوالك', phoned ? 'مؤكد' : widget.phoneHint, phoned, key: const Key('step_phone')),
       step('🖼️', 'صورتك', photoed ? 'ظاهرة للفني' : 'تساعد الفني على التعرف عليك', photoed,
           key: const Key('step_photo'), onTap: () async { await pickAndUpload(context, '/api/me/photo', after: session.refresh); if (mounted) setState(() {}); }),
       ShCard(
