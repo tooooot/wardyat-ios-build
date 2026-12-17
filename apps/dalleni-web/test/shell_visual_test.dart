@@ -13,6 +13,7 @@ import 'package:fanni/shell/app_shell.dart';
 import 'package:fanni/shell/order_chat.dart';
 import 'package:fanni/shell/order_log.dart';
 import 'package:fanni/shell/orders_tab.dart';
+import 'package:fanni/shell/order_chat_screen.dart';
 
 Future<void> _fonts() async {
   Future<void> load(String fam, List<String> files) async {
@@ -106,6 +107,70 @@ void main() {
     await _shot(t, 'orders_customer');
     await t.pumpWidget(const SizedBox());
     Api.client = old;
+  });
+
+  for (final role in ['cust', 'tech', 'shop', 'sup', 'own']) {
+    testWidgets('لقطات شاملة: $role', (t) async {
+      t.view.physicalSize = const Size(820, 1720);
+      t.view.devicePixelRatio = 2;
+      final st = role == 'cust' ? 'quoted' : role == 'tech' ? 'assigned' : 'working';
+      final req = {'id': 'r1', 'craft': 'plumbing', 'craftName': 'سباكة', 'status': st, 'events': events, 'worker': {'name': 'أبو سالم'}};
+      final chat = [
+        {'from': 'customer', 'text': 'السلام عليكم، متى تقدر تصل؟', 'at': 1797500060000},
+        {'from': 'worker', 'text': 'وعليكم السلام، خلال ساعة بإذن الله', 'at': 1797500120000},
+      ];
+      final old = Api.client;
+      Api.client = MockClient((r) async {
+        final p = r.url.path;
+        if (p.endsWith('/chat')) return _j({'messages': chat});
+        if (p == '/api/requests/active') return _j({'request': req});
+        if (p == '/api/worker/requests') return _j({'assigned': [req]});
+        if (p == '/api/partner/tk/orders' || p == '/api/admin/requests') return _j({'items': [req, {...req, 'id': 'r2', 'craftName': 'كهرباء', 'status': 'searching'}]});
+        return _j(req);
+      });
+      final pages = <String, WidgetBuilder>{
+        'req': (_) => const ShellOrdersTab(role: 'cust'),
+        'ord': (_) => const ShellOrdersTab(role: 'tech'),
+        'trip': (_) => ShellOrdersTab(role: role, shopToken: 'tk'),
+      };
+      await t.pumpWidget(_frame(AppShell(role: role, pages: pages, badges: const {'msg': 2})));
+      await t.pump();
+      await _shot(t, 'r_${role}_0_first');
+      final tab = role == 'cust' ? 'req' : role == 'tech' ? 'ord' : null;
+      if (tab != null) {
+        await t.tap(find.byKey(Key('shell_tab_$tab')));
+        await t.pump();
+      }
+      await t.pump();
+      await t.pump();
+      await _shot(t, 'r_${role}_1_orders');
+      await t.tap(find.byKey(const Key('order_r1')));
+      await t.pumpAndSettle(const Duration(milliseconds: 300));
+      await _shot(t, 'r_${role}_2_chat');
+      await t.pumpWidget(const SizedBox());
+      Api.client = old;
+    });
+  }
+
+  for (final role in ['tech', 'sup']) {
+    testWidgets('لقطات الدليل: $role', (t) async {
+      t.view.physicalSize = const Size(820, 1720);
+      t.view.devicePixelRatio = 2;
+      await t.pumpWidget(_frame(AppShell(role: role)));
+      await t.pump();
+      await t.tap(find.byKey(const Key('guide_start')));
+      await t.pump();
+      await t.pump();
+      await _shot(t, 'guide_${role}_1');
+    });
+  }
+
+  testWidgets('لقطة: المؤسسة', (t) async {
+    t.view.physicalSize = const Size(820, 1720);
+    t.view.devicePixelRatio = 2;
+    await t.pumpWidget(_frame(const AppShell(role: 'est', badges: {'msg': 1})));
+    await t.pump();
+    await _shot(t, 'r_est_0_first');
   });
 }
 
