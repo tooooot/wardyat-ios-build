@@ -66,5 +66,12 @@
   -->
   <script src="native_bridge.js?v=3"></script>
   <script src="flutter_bootstrap.js" async></script>
+  <script>
+  // نسخة جديدة منشورة والتطبيق رجع من الخلفية بعد 30 ثانية أو أكثر: يُعاد التحميل وحده (طلب المالك 2026-12-10)
+  (function(){var s=document.querySelector('script[src*="flutter_bootstrap.js"]');var cur=s?s.getAttribute('src'):'';var hid=0;
+  document.addEventListener('visibilitychange',function(){if(document.hidden){hid=Date.now();return}
+  if(!hid||Date.now()-hid<30000)return;hid=0;
+  fetch('index.html?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=t.match(/flutter_bootstrap\.js(\?v=[a-z0-9]+)?/);if(m&&m[0]!==cur)location.reload()}).catch(function(){})})})();
+  </script>
 </body>
 </html>

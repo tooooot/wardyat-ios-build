@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+# يركّب جولة الغلاف الجديد من e2e.py: ترويسته (البيانات الوهمية والخادم وأدوات المتصفح) + جولة الأدوار + ذيله (التشغيل والنتائج).
+# الاستعمال: python3 build_tour.py <e2e.py> <خروج.py>
+import sys
+src = open(sys.argv[1]).read()
+head = src[:src.index("@test('N1'")]
+tail = src[src.index('results = []'):]
+head = head.replace("self.pg.goto(H + '/', wait_until='load', timeout=90000)", "self.pg.goto(H + '/?shell=2', wait_until='load', timeout=90000)")
+assert '?shell=2' in head
+tour = r'''
+TABS = {
+    'cust': ['الرئيسية', 'طلباتي', 'الرسائل', 'ملفي'],
+    'tech': ['الرئيسية', 'الطلبات', 'المالية', 'الرسائل', 'فريقي', 'ملفي'],
+    'shop': ['الطلبات', 'المالية', 'الرسائل', 'فريقي', 'ملفي'],
+    'sup': ['الطلبات', 'الرسائل', 'فريقي', 'ملفي'],
+    'own': ['الطلبات', 'المالية', 'الرسائل', 'الشبكة', 'ملفي'],
+    'est': ['الطلبات', 'عمالي', 'الرسائل', 'ملفي'],
+}
+TOKEN = {'tech': 'tw', 'shop': 'tshop', 'sup': 'tsup', 'own': 'towner', 'est': 'test'}
+
+
+def tour(role):
+    def fn(t):
+        if role == 'cust':
+            tok, S['cid'] = register('0500000777', 'سعد العميل')
+            try_request(tok)
+        else:
+            tok = TOKEN[role]
+        t.open(tok)
+        t.wait(3000)
+        t.shot('الشاشة الأولى')
+        notes = []
+        for label in TABS[role][1:] if role not in ('cust', 'tech') else TABS[role][1:]:
+            try:
+                t.tap(label)
+                t.wait(2500)
+                t.shot(label)
+                if label in ('طلباتي', 'الطلبات') and role in ('cust', 'tech'):
+                    n = t.find('مكيف', scroll=False)
+                    if n:
+                        t.click(n['x'], n['y'])
+                        t.wait(2500)
+                        t.shot(label + ' ← الطلب كمحادثة')
+                        t.pg.go_back()
+                        t.wait(1500)
+            except Exception as e:
+                notes.append('%s: %s' % (label, str(e)[:80]))
+        if notes:
+            print('ملاحظات', role, notes, flush=True)
+    return fn
+
+
+for _r, _t in [('cust', 'عميل'), ('tech', 'فني'), ('shop', 'محل'), ('sup', 'مشرف'), ('own', 'مالك'), ('est', 'مؤسسة')]:
+    test('SH_' + _r, 'جولة الغلاف الجديد', _t, ['يفتح التطبيق بـ ?shell=2', 'يمر على كل التبويبات'], 'كل تبويب يظهر بصفحته الحقيقية')(tour(_r))
+
+'''
+open(sys.argv[2], 'w').write(head + tour + tail)

@@ -1,0 +1,44 @@
+name: معلم → جولة الغلاف الجديد بحسابات كل الأدوار
+
+# يبني واجهة الويب من المصدر الحالي (بلا نشر) ويشغّلها على خادم معزول ببيانات وهمية، ويصوّر كل تبويب لكل دور.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.6
+          channel: stable
+          cache: true
+      - run: pip install -q playwright && playwright install --with-deps chromium
+      - name: بناء الواجهة (بلا نشر)
+        working-directory: apps/dalleni-web
+        run: |
+          flutter pub get
+          flutter build web --release --no-wasm-dry-run
+          mkdir -p ../dalleni-server/public && cp -r build/web/. ../dalleni-server/public/
+      - name: الجولة
+        run: |
+          mkdir -p /tmp/e2e/out
+          python3 apps/dalleni-e2e/build_tour.py apps/dalleni-e2e/e2e.py apps/dalleni-e2e/shell_tour.py
+          python3 apps/dalleni-e2e/shell_tour.py apps/dalleni-server /tmp/e2e/out 2>&1 | tee /tmp/e2e/out/run.log
+          cp /tmp/e2e/server.log /tmp/e2e/out/ || true
+      - name: تسليم النتائج
+        if: always()
+        run: |
+          tar czf /tmp/shell-tour.tgz -C /tmp/e2e/out .
+          gh release view dalleni-shell-tour >/dev/null 2>&1 || gh release create dalleni-shell-tour --draft --title dalleni-shell-tour --notes "جولة الغلاف الجديد"
+          gh release upload dalleni-shell-tour /tmp/shell-tour.tgz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
