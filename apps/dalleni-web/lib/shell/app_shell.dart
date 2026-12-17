@@ -152,7 +152,7 @@ class _AppShellState extends State<AppShell> {
           child: Stack(children: [
             Column(children: [
               if (_g.active) _banner(),
-              if (page != null && shellNeedsBar(widget.role, t.id))
+              if (page == null || shellNeedsBar(widget.role, t.id))
                 ShHeader(
                   title: shellTitle(widget.role, t.label),
                   start: [
