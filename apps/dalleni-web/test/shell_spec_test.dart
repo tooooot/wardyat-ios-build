@@ -4,6 +4,7 @@ import 'package:fanni/shell/app_shell.dart';
 import 'package:fanni/shell/shell_spec.dart';
 
 void main() {
+  shellBarTests();
   roleTests();
   guideShellTests();
   guideFlagsTests();
@@ -105,5 +106,19 @@ void guideFlagsTests() {
     await tester.pump();
     expect(find.text('🌱 شجرتك تنمو'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+}
+
+void shellBarTests() {
+  test('الشريط الموحّد: للرسائل والطلبات لا للخريطة ولا لما له شريط', () {
+    expect(shellNeedsBar('cust', 'msg'), true);
+    expect(shellNeedsBar('tech', 'ord'), true);
+    expect(shellNeedsBar('shop', 'team'), true);
+    expect(shellNeedsBar('sup', 'hub'), true);
+    expect(shellNeedsBar('tech', 'team'), false);
+    expect(shellNeedsBar('own', 'hub'), false);
+    expect(shellNeedsBar('cust', 'home'), false);
+    expect(shellNeedsBar('tech', 'fin'), false);
+    expect(shellNeedsBar('cust', 'prof'), false);
   });
 }

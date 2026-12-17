@@ -32,3 +32,12 @@ String shellRoleOf({required bool shop, required bool est, required bool staff, 
   if (staff) return staffRole == 'owner' ? 'own' : 'sup';
   return worker ? 'tech' : 'cust';
 }
+
+/// هل يضيف الغلاف شريط عنوان موحّداً (كحرّ «حسابي» و«المالية»)؟ للتبويبات التي لا تحمل صفحتها شريطها.
+/// الخرائط (الرئيسية) تبقى بلا شريط، والصفحات ذات الشريط الخاص لا يتكرر عليها.
+bool shellNeedsBar(String role, String tabId) => switch (tabId) {
+      'msg' || 'ord' || 'req' || 'trip' => true,
+      'team' => role == 'shop',
+      'hub' => role == 'sup',
+      _ => false,
+    };

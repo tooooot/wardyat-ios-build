@@ -147,13 +147,19 @@ class _AppShellState extends State<AppShell> {
           child: Stack(children: [
             Column(children: [
               if (_g.active) _banner(),
+              if (page != null && shellNeedsBar(widget.role, t.id))
+                Container(key: const Key('shell_bar'), height: 56, alignment: Alignment.center, color: _navy,
+                    child: Text(t.label, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w500))),
               Expanded(child: body),
             ]),
             if (guideRoles.contains(widget.role) && !_g.active)
               Positioned(
-                left: 6,
-                top: 4,
-                child: IconButton(key: const Key('guide_start'), tooltip: 'الدليل', onPressed: _g.start, icon: const Icon(Icons.explore_outlined, size: 26, color: _navy)),
+                left: 8,
+                bottom: 8,
+                child: Material(
+                  color: Colors.white, elevation: 3, shape: const CircleBorder(),
+                  child: IconButton(key: const Key('guide_start'), tooltip: 'الدليل', onPressed: _g.start, icon: const Icon(Icons.explore_outlined, size: 26, color: _navy)),
+                ),
               ),
           ]),
         ),
