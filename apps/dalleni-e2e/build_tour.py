@@ -37,6 +37,7 @@ def tour(role):
         notes = []
         for label in TABS[role][1:] if role not in ('cust', 'tech') else TABS[role][1:]:
             try:
+                print('TAB', role, label, flush=True)
                 t.tap(label)
                 t.wait(2500)
                 _d = t.find('شكراً', scroll=False)
