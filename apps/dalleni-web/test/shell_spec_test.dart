@@ -7,6 +7,7 @@ import 'package:fanni/shell/segmented.dart';
 void main() {
   shellBarTests();
   shellSegTests();
+  shellKeyTests();
   roleTests();
   guideShellTests();
   guideFlagsTests();
@@ -137,4 +138,32 @@ void shellSegTests() {
     await t.pump();
     expect(find.text('صفحة ب'), findsOneWidget);
   });
+}
+
+void shellKeyTests() {
+  testWidgets('تبويبان من نوع صفحة واحد لا يتشاركان الحالة', (t) async {
+    await t.pumpWidget(MaterialApp(home: AppShell(role: 'est', pages: {
+      'req': (_) => const _Counter(label: 'أ'),
+      'team': (_) => const _Counter(label: 'ب'),
+    })));
+    await t.tap(find.text('+'));
+    await t.pump();
+    expect(find.text('أ:1'), findsOneWidget);
+    await t.tap(find.text('عمالي'));
+    await t.pump();
+    expect(find.text('ب:0'), findsOneWidget, reason: 'حالة التبويب الأول لا تتسرب للثاني');
+  });
+}
+
+class _Counter extends StatefulWidget {
+  final String label;
+  const _Counter({required this.label});
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  int n = 0;
+  @override
+  Widget build(BuildContext context) => Column(children: [Text('${widget.label}:$n'), TextButton(onPressed: () => setState(() => n++), child: const Text('+'))]);
 }

@@ -132,7 +132,7 @@ class _AppShellState extends State<AppShell> {
     final target = _g.current?.tab;
     final f = target == null ? null : _fingerAt(target);
     final body = page != null
-        ? page(context)
+        ? KeyedSubtree(key: ValueKey('shell_page_${widget.role}_${t.id}'), child: page(context))   // مفتاح لكل تبويب: لا يتشارك تبويبان من نوع واحد الحالة
         : Center(
             key: Key('shell_empty_${t.id}'),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
