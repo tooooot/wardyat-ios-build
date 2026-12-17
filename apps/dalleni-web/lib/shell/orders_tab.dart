@@ -4,6 +4,11 @@ import 'order_chat_screen.dart';
 
 /// تبويب «الطلبات» في الغلاف الجديد: قائمة طلبات المستخدم، ولمس الطلب يفتحه كمحادثة.
 /// العميل: طلبه النشط. الفني: طلباته المسندة. بقية الأدوار صفحة مؤقتة حتى تُنقل شاشاتها.
+const _statusAr = {
+  'open': 'بانتظار فني', 'searching': 'جارٍ البحث عن فني', 'waiting': 'بانتظار الرد', 'assigned': 'تم إسناد فني', 'enroute': 'الفني في الطريق',
+  'arrived': 'وصل الفني', 'working': 'قيد العمل', 'quoted': 'بانتظار موافقتك على السعر', 'done': 'منتهٍ', 'cancelled': 'ملغي', 'expired': 'انتهت المهلة',
+};
+
 class ShellOrdersTab extends StatefulWidget {
   final String role;
   const ShellOrdersTab({super.key, required this.role});
@@ -56,7 +61,7 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_supported) return Center(key: const Key('orders_soon'), child: Text('الطلبات: قريباً لهذا الدور'));
+    if (!_supported) return Center(key: const Key('orders_soon'), child: Text('الطلبات لهذا الدور قريباً'));
     if (_err != null) return Center(key: const Key('orders_err'), child: Text(_err!));
     final l = _items;
     if (l == null) return const Center(child: CircularProgressIndicator());
@@ -69,7 +74,7 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
             child: ListTile(
               key: Key('order_${r['id']}'),
               title: Text('${r['craftName'] ?? r['craft'] ?? 'طلب'}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text('${r['statusText'] ?? r['status'] ?? ''}'),
+              subtitle: Text('${r['statusText'] ?? _statusAr['${r['status']}'] ?? 'قيد المتابعة'}'),
               trailing: const Icon(Icons.chevron_left),
               onTap: () => _open(r),
             ),

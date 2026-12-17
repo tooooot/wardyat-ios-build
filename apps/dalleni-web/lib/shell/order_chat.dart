@@ -50,8 +50,11 @@ class OrderChatView extends StatelessWidget {
     final problem = l.kind == LineKind.problem;
     final bg = problem ? const Color(0xFFFDECEC) : l.me ? const Color(0xFFDCF8C6) : Colors.white;
     final nameColor = _nameColors[l.side] ?? const Color(0xFF454E66);
+    final maxW = MediaQuery.of(context).size.width * 0.78;
     final bubble = Flexible(
-      child: Container(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxW),
+        child: IntrinsicWidth(child: Container(
         margin: EdgeInsets.only(top: l.groupStart ? 8 : 2),
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10), border: problem ? Border.all(color: const Color(0xFFE57373)) : null),
@@ -64,7 +67,7 @@ class OrderChatView extends StatelessWidget {
           Text(l.text, style: const TextStyle(fontSize: 14, height: 1.35)),
           Align(alignment: AlignmentDirectional.centerEnd, child: Text(_hhmm(l.at), style: const TextStyle(fontSize: 10, color: Color(0xFF8A90A2)))),
         ]),
-      ),
+      ))),
     );
     final avatar = SizedBox(
       width: 26,

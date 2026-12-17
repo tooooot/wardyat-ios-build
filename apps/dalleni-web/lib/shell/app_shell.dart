@@ -41,7 +41,7 @@ class _AppShellState extends State<AppShell> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: SafeArea(child: page != null ? page(context) : Center(key: Key('shell_empty_${t.id}'), child: Text(t.label))),
+        body: SafeArea(child: page != null ? page(context) : Center(key: Key('shell_empty_${t.id}'), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(AppShell._icons[t.icon] ?? Icons.circle_outlined, size: 40, color: Colors.black38), const SizedBox(height: 8), Text(t.label, style: const TextStyle(fontWeight: FontWeight.w800)), const Text('قيد النقل إلى الشكل الجديد', style: TextStyle(fontSize: 12, color: Colors.black54))]))),
         bottomNavigationBar: NavigationBar(
           key: const Key('shell_nav'),
           selectedIndex: _i.clamp(0, tabs.length - 1),
