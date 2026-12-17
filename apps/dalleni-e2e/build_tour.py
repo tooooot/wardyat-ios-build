@@ -85,6 +85,10 @@ def ptour(role):
         if _d:
             t.click(_d['x'], _d['y'])
         fr = t.pg.frame_locator('iframe').first
+        try:
+            print('PRDBG', role, fr.locator('body').evaluate("() => JSON.stringify([location.href.slice(0,160), typeof APP, window.APP && APP.token.length, typeof GCD, JSON.stringify(GCD), document.scripts.length, document.body.innerHTML.includes('bind.js'), TH.length, TH[0] && TH[0].n])"), flush=True)
+        except Exception as e:
+            print('PRDBG ERR', role, str(e)[:200], flush=True)
         t.shot('الشاشة الأولى')
         for label in TABS[role][1:]:
             try:
