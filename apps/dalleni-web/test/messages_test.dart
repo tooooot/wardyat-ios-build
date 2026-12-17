@@ -53,4 +53,21 @@ void main() {
     expect(find.text('راسلنا'), findsNothing);
     expect(find.byKey(const Key('inbox_r:r1')), findsOneWidget);
   });
+
+  testWidgets('الرسائل: صف مشرف الحي ومسؤولي الحرف للعميل', (t) async {
+    await setupApp(t, user: me());
+    server.json('GET', '/api/me/inbox', {'items': [], 'counts': {'unread': 0, 'turn': 0}});
+    server.json('GET', '/api/me/directory', {
+      'sup': {'name': 'مشرف التجربة', 'district': 'حي التجربة'},
+      'leads': [{'craft': 'plumbing', 'craftName': 'سباكة', 'shop': 'محل النور'}],
+    });
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: MessagesView(shell: true, chips: false, dirRow: true))));
+    await settle(t, 3);
+    expect(find.text('مشرف حيّك ومسؤولو الحرف'), findsOneWidget);
+    expect(find.byKey(const Key('dir_sup')), findsOneWidget);
+    expect(find.text('مسؤول سباكة'), findsOneWidget);
+    await t.tap(find.text('مسؤول سباكة'));
+    await t.pumpAndSettle();
+    expect(find.text('محل النور'), findsOneWidget);
+  });
 }

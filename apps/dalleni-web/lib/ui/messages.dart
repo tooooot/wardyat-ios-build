@@ -17,7 +17,9 @@ import 'net/common.dart' show maps;
 final ValueNotifier<int> inboxBadge = ValueNotifier<int>(0);
 
 class MessagesView extends StatefulWidget {
-  const MessagesView({super.key, this.embedded = false, this.initialFilter = 'all', this.shell = false, this.chips = true});
+  const MessagesView({super.key, this.embedded = false, this.initialFilter = 'all', this.shell = false, this.chips = true, this.dirRow = false});
+  /// للعميل: صف «مشرف حيّك ومسؤولو الحرف» أعلى القائمة
+  final bool dirRow;
   /// شكل الغلاف الجديد: بحث وقائمة داخل بطاقة بيضاء (البروتوتايب v6)
   final bool shell;
   final bool chips;
@@ -33,6 +35,7 @@ class _MessagesViewState extends State<MessagesView> {
   String? err;
   late String filter = widget.initialFilter;
   String _q = '';
+  Map<String, dynamic>? _dir;   // دليل العميل: مشرف الحي ومسؤولو الحرف
   Timer? _t;
 
   @override
@@ -41,6 +44,7 @@ class _MessagesViewState extends State<MessagesView> {
     final c = Api.peek('/api/me/inbox');
     if (c != null) _apply(c);
     load();
+    if (widget.shell && widget.dirRow) Api.get('/api/me/directory').then((j) { if (mounted) setState(() => _dir = j); }).catchError((_) => <String, dynamic>{});
     _t = Timer.periodic(const Duration(seconds: 30), (_) => load());
   }
 
@@ -199,6 +203,49 @@ class _MessagesViewState extends State<MessagesView> {
     );
   }
 
+  static const _craftIcon = {'plumbing': '🚰', 'electric': '⚡', 'ac': '❄️', 'paint': '🎨', 'carpentry': '🪚'};
+
+  List<({String icon, String title, String sub, bool sup})> get _dirItems {
+    final d = _dir;
+    if (d == null) return const [];
+    return [
+      if (d['sup'] is Map) (icon: '👨‍💼', title: 'مشرف حيّك', sub: '${d['sup']['district'] ?? ''}', sup: true),
+      for (final l in maps(d['leads'])) (icon: _craftIcon['${l['craft']}'] ?? '🛠️', title: 'مسؤول ${l['craftName']}', sub: '${l['shop']}', sup: false),
+    ];
+  }
+
+  Widget _dirStrip() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text('مشرف حيّك ومسؤولو الحرف', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF233D7B)))),
+        SizedBox(
+          height: 108,
+          child: ListView(key: const Key('dir_strip'), scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), children: [
+            for (final it in _dirItems)
+              GestureDetector(
+                key: Key('dir_${it.sup ? 'sup' : it.title}'),
+                onTap: () => it.sup
+                    ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatScreen(requestId: '', worker: false, peer: 'مشرف حيّك', support: true)))
+                    : showModalBottomSheet<void>(context: context, builder: (_) => Padding(padding: const EdgeInsets.all(22), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(it.icon, style: const TextStyle(fontSize: 40)),
+                        const SizedBox(height: 6),
+                        Text(it.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        Text(it.sub, style: const TextStyle(fontSize: 15, color: Color(0xFF5B6478))),
+                        const SizedBox(height: 8),
+                        Text('هو المحل المسؤول عن هذه الحرفة في حيّك. يصلك منه ما يخصّ طلباتك داخل المحادثات.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Color(0xFF5B6478))),
+                      ]))),
+                child: Container(
+                  width: 78,
+                  margin: const EdgeInsetsDirectional.only(end: 12),
+                  child: Column(children: [
+                    Container(width: 56, height: 56, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFFFF7DD), border: Border.all(color: const Color(0xFFE8A600), width: 2)), child: Text(it.icon, style: const TextStyle(fontSize: 26))),
+                    const SizedBox(height: 4),
+                    Text(it.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      ]);
+
   Widget _searchBox() => Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         child: Material(
@@ -230,6 +277,7 @@ class _MessagesViewState extends State<MessagesView> {
     );
     if (widget.shell) {
       return [
+        if (_dirItems.isNotEmpty) _dirStrip(),
         _searchBox(),
         if (widget.chips) chipsRow,
         ...status,

@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const os = require('os'); const path = require('path'); const fs = require('fs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-dir-'));
 Object.assign(process.env, { DB_FILE: path.join(dir, 'db.json'), ADMIN_KEY: 'k', BASE_URL: 'http://t' });
-const { server } = require('../server'); const store = require('../lib/store'); const districts = require('../lib/districts');
+const { server } = require('../server'); const store = require('../lib/store'); const districts = require('../lib/districts'); const partners = require('../lib/partners');
 let base;
 test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
 test.after(() => { server.closeAllConnections && server.closeAllConnections(); server.close(); });
@@ -18,6 +18,7 @@ test('الدليل: مشرف الحي والمحل المسؤول لكل حرف�
   districts.ensure();
   d.districts.dx = { id: 'dx', name: 'حي التجربة', lat: 21.5, lng: 39.2 };
   d.shops.sx = { id: 'sx', name: 'محل النور', phone: '966555000333', craft: 'plumbing', status: 'responsible', source: 'places', lat: 21.5, lng: 39.2 };
+  partners.create({ name: 'محل النور', phone: '966555000333', type: 'shop', shopId: 'sx' });
   assert.equal(districts.assign('dx', 'plumbing', 'sx').ok, true);
   d.staff = { h1: { name: 'مشرف التجربة', role: 'area', email: 'a@x.com', districts: ['dx'] }, h2: { name: 'مجرب', role: 'area', test: true, districts: ['dx'] } };
   d.requests = { r1: { id: 'r1', customerId: 'c1', craft: 'plumbing', lat: 21.5, lng: 39.2, status: 'open', createdAt: 5 } };
