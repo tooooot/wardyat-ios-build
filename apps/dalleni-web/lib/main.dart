@@ -17,6 +17,11 @@ import 'ui/track_demo.dart';
 import 'shell/app_shell.dart';
 import 'shell/shell_spec.dart';
 import 'shell/orders_tab.dart';
+import 'ui/net/team_tree.dart' show TeamTree;
+import 'ui/net/tree_all.dart' show TreeAllScreen;
+import 'ui/account.dart' show AccountScreen;
+import 'ui/net/shop_more.dart' show ShopStatement;
+import 'ui/finance_admin.dart' show FinanceAdminScreen;
 import 'ui/messages.dart' show MessagesView;
 import 'ui/staff_home.dart';
 import 'ui/footer.dart';
@@ -189,7 +194,17 @@ class _DalleniAppState extends State<DalleniApp> {
             if (_shell2) {
               return AppShell(
                 role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode),
-                pages: {'msg': (_) => const MessagesView(), 'req': (_) => ShellOrdersTab(role: 'cust'), 'ord': (_) => ShellOrdersTab(role: 'tech')},
+                pages: {
+                  'msg': (_) => const MessagesView(),
+                  'prof': (_) => const AccountScreen(embedded: true),
+                  if (session.partnerShop) 'fin': (_) => ShopStatement(token: '${session.net?['shop']?['token']}'),
+                  if (!session.partnerShop && !session.partnerEst && session.staffMode && session.isStaff && session.isOwner) 'fin': (_) => const FinanceAdminScreen(),
+                  'req': (_) => ShellOrdersTab(role: 'cust'),
+                  'ord': (_) => ShellOrdersTab(role: 'tech'),
+                  if (session.partnerShop) 'team': (_) => TeamTree(path: '/api/partner/${session.net?['shop']?['token']}/team', embedded: true),
+                  if (!session.partnerShop && !session.partnerEst && session.staffMode && session.isStaff)
+                    'hub': (_) => session.isOwner ? const TreeAllScreen() : const TeamTree(path: '/api/admin/team', embedded: true),
+                },
               );
             }
             if (session.partnerShop) return const ShopHome();
