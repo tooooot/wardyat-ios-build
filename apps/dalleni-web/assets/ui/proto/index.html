@@ -696,7 +696,8 @@ var FREE=/free/.test(location.search);function gcAuto(){if(FREE&&!DM.on&&!GC&&!G
 </script><script>/* وضع التطبيق: يُقلع داخل معلم بعد الدخول القديم. الدور والرمز والعنوان من التطبيق؛ الباقي كود البروتوتايب كما هو */
 (function(){var Q=new URLSearchParams(location.search);if(!Q.get('app'))return;
  var st=document.createElement('style');st.textContent='body{background:#f7f8fc!important;display:block!important}#app{max-width:none!important;height:100dvh!important;max-height:none!important;border-radius:0!important;box-shadow:none!important}.top>span:first-child{display:none}';document.head.appendChild(st);
- window.APP={api:Q.get('api')||'',token:Q.get('token')||'',role:Q.get('role')||'cust'};
- R=APP.role;TAB=(R=='cust')?'home':(R=='shop'||R=='sup'||R=='own')?'trip':'req';draw();
+ window.APP={api:Q.get('api')||'',token:Q.get('token')||'',role:Q.get('role')||'cust',shopToken:Q.get('shop')||''};
+ try{GCD[APP.role]=1}catch(e){}R=APP.role;TAB=(R=='cust')?'home':(R=='shop'||R=='sup'||R=='own')?'trip':'req';draw();
+ var b=document.createElement('script');b.src='bind.js';document.body.appendChild(b);
 })();</script>
 </body></html>
