@@ -189,6 +189,13 @@ class _CollectionNoteState extends State<_CollectionNote> {
 }
 
 /// صفحة الأرباح لمن جاءها من إشعار أو من مربع المستحق
+/// الرئيسية للفني في الغلاف الجديد (لوحة المهام نفسها)
+class WorkerDashboardView extends StatelessWidget {
+  const WorkerDashboardView({super.key});
+  @override
+  Widget build(BuildContext context) => const _Dashboard();
+}
+
 /// تبويب أرباح الفني للغلاف الجديد (نفس الشاشة القديمة)
 class WorkerEarningsView extends StatelessWidget {
   const WorkerEarningsView({super.key});

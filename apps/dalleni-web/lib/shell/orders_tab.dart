@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import 'next_action.dart';
 import 'order_chat_screen.dart';
+import '../ui/request_screen.dart' show RequestScreen;
 
 /// تبويب «الطلبات» في الغلاف الجديد: قائمة طلبات المستخدم، ولمس الطلب يفتحه كمحادثة.
 /// العميل: طلبه النشط. الفني: طلباته المسندة. بقية الأدوار صفحة مؤقتة حتى تُنقل شاشاتها.
@@ -58,12 +60,43 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
     }
   }
 
+  Widget _bar(Map<String, dynamic> req) {
+    final a = nextAction(widget.role, req);
+    if (a == null) return const SizedBox.shrink();
+    return Material(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Row(children: [
+          const Text('إجراؤك التالي', style: TextStyle(fontSize: 12, color: Color(0xFF8A90A2))),
+          const SizedBox(width: 10),
+          Expanded(child: FilledButton(key: const Key('next_action'), onPressed: () => _do(a, req), child: Text(a.label))),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _do(NextAction a, Map<String, dynamic> req) async {
+    final id = '${req['id']}';
+    if (a.kind == 'open') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestScreen(requestId: id)));
+      return;
+    }
+    try {
+      await Api.post('/api/worker/requests/$id/status', {'status': a.status});
+      if (mounted) await _load();
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   void _open(Map<String, dynamic> r) {
     final id = '${r['id']}';
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => OrderChatScreen(
         requestId: id,
         side: const {'cust': 'c', 'tech': 't', 'shop': 'shop', 'sup': 'sup', 'own': 'own'}[widget.role] ?? 't',
+        actionBar: (req) => _bar(req),
         chatPath: widget.role == 'cust' ? '/api/requests/$id/chat' : widget.role == 'tech' ? '/api/worker/requests/$id/chat' : null,
         loader: widget.role == 'cust' ? null : () async => (await _fetch()).where((x) => '${x['id']}' == id).firstOrNull,
       ),

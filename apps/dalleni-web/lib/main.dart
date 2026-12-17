@@ -12,6 +12,7 @@ import 'ui/net/est_home.dart';
 import 'ui/login.dart';
 import 'ui/customer_shell.dart';
 import 'ui/worker_home.dart';
+import 'ui/customer_home.dart' show CustomerHome;
 import 'ui/demo.dart';
 import 'ui/track_demo.dart';
 import 'shell/app_shell.dart';
@@ -111,8 +112,8 @@ Map<String, WidgetBuilder> _shellPages(String role) {
     'msg': (_) => const MessagesView(),
     'prof': (_) => const AccountScreen(embedded: true),
     ...switch (role) {
-      'cust' => {'req': (_) => ShellOrdersTab(role: 'cust')},
-      'tech' => {'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const WorkerEarningsView(), 'team': (_) => const TeamBuildScreen()},
+      'cust' => {'home': (_) => const CustomerHome(), 'req': (_) => ShellOrdersTab(role: 'cust')},
+      'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const WorkerEarningsView(), 'team': (_) => const TeamBuildScreen()},
       'shop' => {'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: token), 'fin': (_) => ShopStatement(token: token), 'team': (_) => TeamTree(path: '/api/partner/$token/team', embedded: true)},
       'sup' => {'trip': (_) => ShellOrdersTab(role: 'sup'), 'hub': (_) => const TeamTree(path: '/api/admin/team', embedded: true)},
       'own' => {'trip': (_) => ShellOrdersTab(role: 'own'), 'fin': (_) => const FinanceAdminScreen(), 'hub': (_) => const TreeAllScreen()},
