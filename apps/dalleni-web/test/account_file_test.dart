@@ -22,4 +22,21 @@ void main() {
     expect(find.text('سُحب مني طلب: 1'), findsOneWidget);
     expect(find.text('تدخل بـ Google'), findsOneWidget);
   });
+
+  testWidgets('حسابي: بطاقة الحالة تُرسم بلا خطأ مع ثيم التطبيق وزر بعبارة طويلة', (t) async {
+    await setupApp(t, user: me(role: 'worker'));
+    server.json('GET', '/api/me/file', {
+      'lines': ['فني مكيفات في محل البرد'],
+      'status': {'tone': 'warn', 'text': 'الاستقبال مطفأ', 'go': 'online', 'label': 'شغّل الاستقبال'},
+      'record': {'jobs': 3, 'rating': 4.7, 'late': 0, 'red': 0},
+    });
+    final theme = ThemeData(filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52))));
+    await t.pumpWidget(MaterialApp(theme: theme, home: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: AccountScreen(embedded: true)))));
+    await t.pump(const Duration(seconds: 1));
+    expect(t.takeException(), isNull);
+    expect(find.text('الاستقبال مطفأ'), findsOneWidget);
+    final box = t.getSize(find.byKey(const Key('my_status')));
+    expect(box.height, lessThan(120));
+    expect(box.width, greaterThan(200));
+  });
 }
