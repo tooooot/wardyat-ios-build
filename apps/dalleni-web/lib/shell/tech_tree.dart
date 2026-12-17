@@ -48,7 +48,7 @@ class _ShellTechTreeState extends State<ShellTechTree> {
         Builder(builder: (_) {
           final (t, bg, fg) = _stage(x);
           return ShCard(
-            margin: const EdgeInsetsDirectional.fromSTEB(28, 4, 12, 4),
+            margin: const EdgeInsets.fromLTRB(12, 4, 28, 4),
             side: fg,
             child: Row(children: [
               const Text('👷', style: TextStyle(fontSize: 22)),
