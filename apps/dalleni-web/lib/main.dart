@@ -110,7 +110,7 @@ const brand = navy;
 Map<String, WidgetBuilder> _shellPages(String role) {
   final token = '${session.net?['shop']?['token']}';
   return <String, WidgetBuilder>{
-    'msg': (_) => const MessagesView(),
+    'msg': (_) => MessagesView(shell: true, chips: !const {'cust', 'tech', 'est'}.contains(role)),
     'prof': (_) => role == 'cust' ? const ShellCustProfile() : const AccountScreen(embedded: true),
     ...switch (role) {
       'cust' => {'home': (_) => const CustomerHome(), 'req': (_) => ShellOrdersTab(role: 'cust')},

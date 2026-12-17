@@ -66,16 +66,18 @@ class _ShellCustProfileState extends State<ShellCustProfile> {
           const Icon(Icons.chevron_left, color: Ds.mut),
         ]),
       ),
-      Container(
-        margin: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-        decoration: BoxDecoration(color: const Color(0xFFF1F4FF), borderRadius: BorderRadius.circular(16), border: Border.all(color: Ds.brand, width: 1.5)),
-        child: Column(children: [
-          _row('ما انربط حسابي بالدعوة؟', const Key('claim_invite'), () => showInviteClaim(context)),
-          const Divider(height: 1),
-          _row('تسجيل الخروج', const Key('logout'), () async { await session.logout(); }),
-          const Divider(height: 1),
-          _row('حذف حسابي', const Key('delete_account'), () => AccountScreen.deleteFlow(context), color: Ds.bad),
-        ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+        child: ShDashed(
+          fill: const Color(0xFFF1F4FF),
+          child: Column(children: [
+            _row('ما انربط حسابي بالدعوة؟', const Key('claim_invite'), () => showInviteClaim(context)),
+            const Divider(height: 1),
+            _row('تسجيل الخروج', const Key('logout'), () async { await session.logout(); }),
+            const Divider(height: 1),
+            _row('حذف حسابي', const Key('delete_account'), () => AccountScreen.deleteFlow(context), color: Ds.bad),
+          ]),
+        ),
       ),
     ]);
   }

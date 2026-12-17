@@ -17,7 +17,10 @@ import 'net/common.dart' show maps;
 final ValueNotifier<int> inboxBadge = ValueNotifier<int>(0);
 
 class MessagesView extends StatefulWidget {
-  const MessagesView({super.key, this.embedded = false, this.initialFilter = 'all'});
+  const MessagesView({super.key, this.embedded = false, this.initialFilter = 'all', this.shell = false, this.chips = true});
+  /// شكل الغلاف الجديد: بحث وقائمة داخل بطاقة بيضاء (البروتوتايب v6)
+  final bool shell;
+  final bool chips;
   final String initialFilter;
   /// داخل قائمة أخرى (لوحة المحل): أعمدة بلا تمرير خاص
   final bool embedded;
@@ -29,6 +32,7 @@ class _MessagesViewState extends State<MessagesView> {
   List<Map<String, dynamic>>? items;
   String? err;
   late String filter = widget.initialFilter;
+  String _q = '';
   Timer? _t;
 
   @override
@@ -90,6 +94,7 @@ class _MessagesViewState extends State<MessagesView> {
   static const _filters = [('all', 'الكل'), ('unread', 'غير مقروءة'), ('turn', 'عليّ الدور'), ('complaint', 'شكاوى')];
 
   List<Map<String, dynamic>> get _shown => (items ?? []).where((x) {
+        if (_q.isNotEmpty && !'${x['title']} ${x['sub']}'.contains(_q)) return false;
         final c = x['complaint'] as Map?;
         return switch (filter) {
           'unread' => ((x['unread'] ?? 0) as num) > 0 || maps(x['dms']).any((y) => ((y['unread'] ?? 0) as num) > 0),
@@ -194,22 +199,51 @@ class _MessagesViewState extends State<MessagesView> {
     );
   }
 
-  List<Widget> _children() => [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final (k, l) in _filters)
-                Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('inbox_f_$k'), label: Text(l), selected: filter == k, showCheckmark: false, onSelected: (_) => setState(() => filter = k))),
-            ]),
+  Widget _searchBox() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: Material(
+          color: Colors.white, elevation: 1.5, shadowColor: const Color(0x44000000), borderRadius: BorderRadius.circular(16),
+          child: TextField(
+            key: const Key('inbox_search'),
+            onChanged: (v) => setState(() => _q = v.trim()),
+            decoration: const InputDecoration(hintText: '🔍 ابحث في المحادثات', border: InputBorder.none, contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
           ),
         ),
-        if (items == null && err == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-        if (err != null && items == null) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(err!))),
-        for (final it in _shown) ...[_row(it), for (final x in maps(it['dms'])) _dmRow(x)],
-        if (items != null && _shown.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا شيء هنا', style: TextStyle(color: Color(0xFF5B6478))))),
+      );
+
+  List<Widget> _children() {
+    final rows = [for (final it in _shown) ...[_row(it), for (final x in maps(it['dms'])) _dmRow(x)]];
+    final status = <Widget>[
+      if (items == null && err == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+      if (err != null && items == null) Padding(padding: const EdgeInsets.all(30), child: Center(child: Text(err!))),
+      if (items != null && _shown.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('لا شيء هنا', style: TextStyle(color: Color(0xFF5B6478))))),
+    ];
+    final chipsRow = Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final (k, l) in _filters)
+            Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: ChoiceChip(key: Key('inbox_f_$k'), label: Text(l), selected: filter == k, showCheckmark: false, onSelected: (_) => setState(() => filter = k))),
+        ]),
+      ),
+    );
+    if (widget.shell) {
+      return [
+        _searchBox(),
+        if (widget.chips) chipsRow,
+        ...status,
+        if (rows.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 5, offset: Offset(0, 1))]),
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: rows),
+          ),
       ];
+    }
+    return [chipsRow, ...status.take(2), ...rows, ...status.skip(2)];
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -32,4 +32,25 @@ void main() {
     expect(server.where('POST', '/api/me/inbox/seen').any((x) => x.$3['key'] == 'r:r1'), isTrue);
     await closeApp(t);
   });
+
+  testWidgets('الرسائل بشكل الغلاف: بحث وقائمة في بطاقة بلا فلاتر للعميل', (t) async {
+    await setupApp(t, user: me());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    server.json('GET', '/api/me/inbox', {
+      'items': [
+        {'key': 'support', 'kind': 'support', 'pinned': true, 'title': 'راسلنا', 'sub': 'تفضلي', 'at': now, 'unread': 0, 'open': 'support'},
+        {'key': 'r:r1', 'kind': 'request', 'requestId': 'r1', 'title': 'مكيفات · سالم', 'sub': 'أبشر', 'at': now, 'unread': 2},
+      ],
+      'counts': {'unread': 2, 'turn': 0},
+    });
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: MessagesView(shell: true, chips: false))));
+    await settle(t, 3);
+    expect(find.byKey(const Key('inbox_search')), findsOneWidget);
+    expect(find.byKey(const Key('inbox_f_turn')), findsNothing);
+    expect(find.text('راسلنا'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('inbox_search')), 'سالم');
+    await t.pump();
+    expect(find.text('راسلنا'), findsNothing);
+    expect(find.byKey(const Key('inbox_r:r1')), findsOneWidget);
+  });
 }

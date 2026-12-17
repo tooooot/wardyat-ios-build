@@ -55,7 +55,7 @@ class ShCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Container(
-              decoration: side == null ? null : BoxDecoration(border: BorderDirectional(end: BorderSide(color: side!, width: 5))),
+              decoration: side == null ? null : BoxDecoration(border: BorderDirectional(start: BorderSide(color: side!, width: 5))),
               padding: const EdgeInsets.all(12),
               child: child,
             ),
@@ -84,4 +84,37 @@ class ShSection extends StatelessWidget {
   const ShSection(this.text, {super.key});
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text(text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Ds.ink)));
+}
+
+/// إطار متقطع (.dashed في البروتوتايب) لخيارات الحساب
+class ShDashed extends StatelessWidget {
+  final Widget child;
+  final Color color;
+  final Color? fill;
+  const ShDashed({super.key, required this.child, this.color = Ds.brand, this.fill});
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _DashPainter(color, fill),
+        child: ClipRRect(borderRadius: BorderRadius.circular(16), child: child),
+      );
+}
+
+class _DashPainter extends CustomPainter {
+  final Color color;
+  final Color? fill;
+  _DashPainter(this.color, this.fill);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16));
+    if (fill != null) canvas.drawRRect(r, Paint()..color = fill!);
+    final path = Path()..addRRect(r.deflate(1));
+    final p = Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2;
+    for (final m in path.computeMetrics()) {
+      for (double d = 0; d < m.length; d += 12) {
+        canvas.drawPath(m.extractPath(d, (d + 7).clamp(0, m.length)), p);
+      }
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _DashPainter o) => o.color != color || o.fill != fill;
 }
