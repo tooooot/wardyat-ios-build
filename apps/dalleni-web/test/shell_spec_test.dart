@@ -4,6 +4,7 @@ import 'package:fanni/shell/app_shell.dart';
 import 'package:fanni/shell/shell_spec.dart';
 
 void main() {
+  roleTests();
   test('تبويبات كل دور كما في البروتوتايب', () {
     List<String> l(String r) => shellTabs(r).map((t) => t.label).toList();
     expect(l('cust'), ['الرئيسية', 'طلباتي', 'الرسائل', 'ملفي']);
@@ -39,5 +40,16 @@ void main() {
     expect(got, 'msg');
     expect(find.text('صفحة الرسائل'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+  });
+}
+
+void roleTests() {
+  test('تحديد دور الغلاف من الجلسة', () {
+    expect(shellRoleOf(shop: true, est: false, staff: false, worker: false), 'shop');
+    expect(shellRoleOf(shop: false, est: true, staff: false, worker: false), 'est');
+    expect(shellRoleOf(shop: false, est: false, staff: true, staffRole: 'owner', worker: false), 'own');
+    expect(shellRoleOf(shop: false, est: false, staff: true, staffRole: 'area', worker: false), 'sup');
+    expect(shellRoleOf(shop: false, est: false, staff: false, worker: true), 'tech');
+    expect(shellRoleOf(shop: false, est: false, staff: false, worker: false), 'cust');
   });
 }

@@ -24,3 +24,11 @@ List<ShellTab> shellTabs(String role) => switch (role) {
       'shop' => [_orders, _fin, _msg, _team, _prof],
       _ => [const ShellTab('home', 'الرئيسية', 'map'), const ShellTab('ord', 'الطلبات', 'work'), _fin, _msg, _team, _prof],
     };
+
+/// يحدّد دور الغلاف الجديد من حالة الجلسة (نفس ترتيب الأولوية في main.dart القديم).
+String shellRoleOf({required bool shop, required bool est, required bool staff, String staffRole = '', required bool worker}) {
+  if (shop) return 'shop';
+  if (est) return 'est';
+  if (staff) return staffRole == 'owner' ? 'own' : 'sup';
+  return worker ? 'tech' : 'cust';
+}

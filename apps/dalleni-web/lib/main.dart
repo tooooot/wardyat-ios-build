@@ -14,6 +14,9 @@ import 'ui/customer_shell.dart';
 import 'ui/worker_home.dart';
 import 'ui/demo.dart';
 import 'ui/track_demo.dart';
+import 'shell/app_shell.dart';
+import 'shell/shell_spec.dart';
+import 'ui/messages.dart' show MessagesView;
 import 'ui/staff_home.dart';
 import 'ui/footer.dart';
 import 'ui/widgets.dart' show workerTab, customerTab;
@@ -23,6 +26,8 @@ final session = Session();
 final navKey = GlobalKey<NavigatorState>();
 final msgKey = GlobalKey<ScaffoldMessengerState>();
 final _demo = Uri.base.queryParameters['demo'] == '1';
+/// الغلاف الجديد قيد البناء: لا يظهر إلا بالرابط ?shell=2 (للتجربة الداخلية فقط)
+final _shell2 = Uri.base.queryParameters['shell'] == '2';
 final _trackDemo = (Uri.base.queryParameters['demo'] ?? '').startsWith('track');
 
 int _reported = 0;
@@ -180,6 +185,12 @@ class _DalleniAppState extends State<DalleniApp> {
             if (session.offline) return Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.wifi_off, size: 56, color: Colors.black38), const SizedBox(height: 12), const Text('تعذّر الاتصال بالخادم. تحقق من الإنترنت.'), const SizedBox(height: 16), FilledButton(key: const Key('retry'), style: FilledButton.styleFrom(minimumSize: const Size(160, 52)), onPressed: session.retry, child: const Text('إعادة المحاولة'))])));
             if (!session.loggedIn && LinkBinder.gate.value != null) return const LoginScreen();   // المدعو يرى الدخول لا شاشة العميل
             if (!session.loggedIn) return const CustomerShell();   // زائر: تصفح مفتوح، ويُطلب الدخول عند الطلب فقط (App Store 5.1.1)
+            if (_shell2) {
+              return AppShell(
+                role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode),
+                pages: {'msg': (_) => const MessagesView()},
+              );
+            }
             if (session.partnerShop) return const ShopHome();
             if (session.partnerEst) return const EstHome();
             if (session.staffMode && session.isStaff) return const StaffHome();
