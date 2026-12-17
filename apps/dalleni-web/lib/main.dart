@@ -16,6 +16,7 @@ import 'ui/demo.dart';
 import 'ui/track_demo.dart';
 import 'shell/app_shell.dart';
 import 'shell/shell_spec.dart';
+import 'shell/orders_tab.dart';
 import 'ui/messages.dart' show MessagesView;
 import 'ui/staff_home.dart';
 import 'ui/footer.dart';
@@ -188,7 +189,7 @@ class _DalleniAppState extends State<DalleniApp> {
             if (_shell2) {
               return AppShell(
                 role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode),
-                pages: {'msg': (_) => const MessagesView()},
+                pages: {'msg': (_) => const MessagesView(), 'req': (_) => OrdersTab(role: 'cust'), 'ord': (_) => OrdersTab(role: 'tech')},
               );
             }
             if (session.partnerShop) return const ShopHome();

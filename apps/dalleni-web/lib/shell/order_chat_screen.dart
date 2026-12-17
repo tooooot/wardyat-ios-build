@@ -13,7 +13,9 @@ class OrderChatScreen extends StatefulWidget {
   final Widget Function(Map<String, dynamic> request)? actionBar;
   final void Function(OrderLine line)? onPerson;
   final Duration refresh;
-  const OrderChatScreen({super.key, required this.requestId, this.side = 'c', this.path = '/api/requests', this.actionBar, this.onPerson, this.refresh = const Duration(seconds: 10)});
+  /// بديل عن الجلب بالمسار (للفني: الطلب يأتي ضمن قائمته)
+  final Future<Map<String, dynamic>?> Function()? loader;
+  const OrderChatScreen({super.key, required this.requestId, this.side = 'c', this.path = '/api/requests', this.actionBar, this.onPerson, this.loader, this.refresh = const Duration(seconds: 10)});
 
   @override
   State<OrderChatScreen> createState() => _OrderChatScreenState();
@@ -39,8 +41,8 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
 
   Future<void> _load() async {
     try {
-      final j = await Api.get('${widget.path}/${widget.requestId}');
-      if (mounted) setState(() { _req = j; _err = null; });
+      final j = widget.loader != null ? await widget.loader!() : await Api.get('${widget.path}/${widget.requestId}');
+      if (mounted && j != null) setState(() { _req = j; _err = null; });
     } on ApiError catch (e) {
       if (mounted && _req == null) setState(() => _err = e.message);
     }

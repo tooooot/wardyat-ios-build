@@ -1,0 +1,80 @@
+import 'package:flutter/material.dart';
+import '../api.dart';
+import 'order_chat_screen.dart';
+
+/// تبويب «الطلبات» في الغلاف الجديد: قائمة طلبات المستخدم، ولمس الطلب يفتحه كمحادثة.
+/// العميل: طلبه النشط. الفني: طلباته المسندة. بقية الأدوار صفحة مؤقتة حتى تُنقل شاشاتها.
+class OrdersTab extends StatefulWidget {
+  final String role;
+  const OrdersTab({super.key, required this.role});
+
+  @override
+  State<OrdersTab> createState() => _OrdersTabState();
+}
+
+class _OrdersTabState extends State<OrdersTab> {
+  List<Map<String, dynamic>>? _items;
+  String? _err;
+
+  bool get _supported => widget.role == 'cust' || widget.role == 'tech';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_supported) _load();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetch() async {
+    if (widget.role == 'cust') {
+      final j = await Api.get('/api/requests/active');
+      final r = j['request'];
+      return r is Map ? [Map<String, dynamic>.from(r)] : [];
+    }
+    final j = await Api.get('/api/worker/requests');
+    return [for (final x in (j['mine'] as List? ?? const [])) if (x is Map) Map<String, dynamic>.from(x)];
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await _fetch();
+      if (mounted) setState(() { _items = l; _err = null; });
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _err = e.message);
+    }
+  }
+
+  void _open(Map<String, dynamic> r) {
+    final id = '${r['id']}';
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => OrderChatScreen(
+        requestId: id,
+        side: widget.role == 'cust' ? 'c' : 't',
+        loader: widget.role == 'cust' ? null : () async => (await _fetch()).where((x) => '${x['id']}' == id).firstOrNull,
+      ),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_supported) return Center(key: const Key('orders_soon'), child: Text('الطلبات: قريباً لهذا الدور'));
+    if (_err != null) return Center(key: const Key('orders_err'), child: Text(_err!));
+    final l = _items;
+    if (l == null) return const Center(child: CircularProgressIndicator());
+    if (l.isEmpty) return const Center(key: Key('orders_empty'), child: Text('لا طلبات نشطة الآن'));
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        for (final r in l)
+          Card(
+            child: ListTile(
+              key: Key('order_${r['id']}'),
+              title: Text('${r['craftName'] ?? r['craft'] ?? 'طلب'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('${r['statusText'] ?? r['status'] ?? ''}'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => _open(r),
+            ),
+          ),
+      ],
+    );
+  }
+}
