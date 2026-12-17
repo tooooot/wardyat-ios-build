@@ -115,9 +115,10 @@ void shellBarTests() {
     expect(shellNeedsBar('tech', 'ord'), true);
     expect(shellNeedsBar('shop', 'team'), true);
     expect(shellNeedsBar('sup', 'hub'), true);
-    expect(shellNeedsBar('tech', 'team'), false);
+    expect(shellNeedsBar('tech', 'team'), true);
+    expect(shellNeedsBar('est', 'team'), false);
     expect(shellNeedsBar('own', 'hub'), false);
-    expect(shellNeedsBar('cust', 'home'), false);
+    expect(shellNeedsBar('cust', 'home'), true);
     expect(shellNeedsBar('tech', 'fin'), true);
     expect(shellNeedsBar('shop', 'fin'), false);
     expect(shellNeedsBar('cust', 'prof'), true);

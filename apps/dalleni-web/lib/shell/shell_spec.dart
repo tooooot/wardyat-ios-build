@@ -39,7 +39,8 @@ bool shellNeedsBar(String role, String tabId) => switch (tabId) {
       'msg' || 'ord' || 'req' || 'trip' => true,
       'prof' => role == 'cust' || role == 'tech',
       'fin' => role == 'tech',
-      'team' => role == 'shop',
+      'team' => role == 'shop' || role == 'tech',
+      'home' => true,
       'hub' => role == 'sup',
       _ => false,
     };

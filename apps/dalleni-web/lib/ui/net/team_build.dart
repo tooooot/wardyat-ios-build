@@ -44,7 +44,9 @@ class TeamOfferCard extends StatelessWidget {
 }
 
 class TeamBuildScreen extends StatefulWidget {
-  const TeamBuildScreen({super.key, this.shopToken});
+  const TeamBuildScreen({super.key, this.shopToken, this.embedded = false});
+  /// داخل الغلاف الجديد: بلا شريط ولا تبويب سفلي (الغلاف يضيفهما)
+  final bool embedded;
   /// للمحل: رمز لوحته (يدعو فنييه بنفس الرحلة)
   final String? shopToken;
   @override
@@ -194,6 +196,7 @@ class _TeamBuildState extends State<TeamBuildScreen> {
         if (items.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), child: OutlinedButton(key: const Key('team_more'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _add, child: Text(widget.shopToken == null ? 'أضف زميلاً آخر' : 'أضف فنياً آخر'))),
       ]);
     }
+    if (widget.embedded) return ColoredBox(color: _cream, child: body);
     return Scaffold(
       backgroundColor: _cream,
       appBar: AppBar(title: Text(widget.shopToken == null ? 'فريقي' : 'كبّر فريقك')),
