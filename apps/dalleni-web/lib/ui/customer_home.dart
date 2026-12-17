@@ -324,15 +324,20 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
               for (final c in _crafts)
                 ChoiceChip(
                   key: Key('pick_${c['id']}'),
-                  label: Text('${c['name']}'),
+                  label: Text('${c['name']}', style: TextStyle(fontWeight: FontWeight.w700, color: _pick == c['id'] ? Colors.white : const Color(0xFF1A2033))),
                   selected: _pick == c['id'],
+                  showCheckmark: false,
+                  backgroundColor: const Color(0xFFECEEF4),
+                  selectedColor: const Color(0xFF233D7B),
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
                   onSelected: (_) { final on = c['id'] == _pick; setState(() { _pick = on ? null : c['id']; if (!on) _craft = c['id']!; }); if (!on) _coverage(); },
                 ),
             ]),
             const SizedBox(height: 10),
             const Text('🏅 سعر الكشف يحدده الفني قبل مجيئه، وقد يكون مجانياً', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Color(0xFF667085))),
             const SizedBox(height: 8),
-            FilledButton(key: const Key('request_now'), onPressed: _pick == null ? null : _typed, child: const Text('اطلب الآن')),
+            FilledButton(key: const Key('request_now'), style: FilledButton.styleFrom(disabledBackgroundColor: const Color(0xFFB6EFCB), disabledForegroundColor: Colors.white), onPressed: _pick == null ? null : _typed, child: const Text('اطلب الآن')),
             Center(child: TextButton(key: const Key('browse_workers'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrowseWorkersScreen(pos: _pos, crafts: _crafts))), child: const Text('تصفّح الفنيين'))),
           ] else ...[
             const Text('وش اللي خربان؟', textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
