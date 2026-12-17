@@ -189,6 +189,13 @@ class _CollectionNoteState extends State<_CollectionNote> {
 }
 
 /// صفحة الأرباح لمن جاءها من إشعار أو من مربع المستحق
+/// تبويب أرباح الفني للغلاف الجديد (نفس الشاشة القديمة)
+class WorkerEarningsView extends StatelessWidget {
+  const WorkerEarningsView({super.key});
+  @override
+  Widget build(BuildContext context) => const _EarningsTab();
+}
+
 Route<void> workerEarningsRoute() => MaterialPageRoute(builder: (_) => const _EarningsTab());
 
 /// الأرباح: اليوم والإجمالي والمستحق للمنصة والكفيل، بأرقام كبيرة

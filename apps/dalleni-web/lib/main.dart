@@ -23,6 +23,8 @@ import 'ui/net/tree_all.dart' show TreeAllScreen;
 import 'ui/account.dart' show AccountScreen;
 import 'ui/net/shop_more.dart' show ShopStatement;
 import 'ui/finance_admin.dart' show FinanceAdminScreen;
+import 'ui/worker_home.dart' show WorkerEarningsView;
+import 'ui/net/team_build.dart' show TeamBuildScreen;
 import 'ui/messages.dart' show MessagesView;
 import 'ui/staff_home.dart';
 import 'ui/footer.dart';
@@ -101,6 +103,25 @@ class _TestStrip extends StatelessWidget {
 const navy = Color(0xFF233D7B);
 const sun = Color(0xFFFFD13C);
 const brand = navy;
+
+
+/// صفحات الغلاف الجديد لكل دور: الشاشات الحقيقية الموجودة، وما لا يوجد يبقى مكاناً مؤقتاً
+Map<String, WidgetBuilder> _shellPages(String role) {
+  final token = '${session.net?['shop']?['token']}';
+  return <String, WidgetBuilder>{
+    'msg': (_) => const MessagesView(),
+    'prof': (_) => const AccountScreen(embedded: true),
+    ...switch (role) {
+      'cust' => {'req': (_) => ShellOrdersTab(role: 'cust')},
+      'tech' => {'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const WorkerEarningsView(), 'team': (_) => const TeamBuildScreen()},
+      'shop' => {'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: token), 'fin': (_) => ShopStatement(token: token), 'team': (_) => TeamTree(path: '/api/partner/$token/team', embedded: true)},
+      'sup' => {'trip': (_) => ShellOrdersTab(role: 'sup'), 'hub': (_) => const TeamTree(path: '/api/admin/team', embedded: true)},
+      'own' => {'trip': (_) => ShellOrdersTab(role: 'own'), 'fin': (_) => const FinanceAdminScreen(), 'hub': (_) => const TreeAllScreen()},
+      'est' => {'team': (_) => const EstHome()},
+      _ => <String, WidgetBuilder>{},
+    },
+  };
+}
 
 class DalleniApp extends StatefulWidget {
   const DalleniApp({super.key});
@@ -200,19 +221,7 @@ class _DalleniAppState extends State<DalleniApp> {
                   return guideFlagsFrom(j['items']);
                 },
                 role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode),
-                pages: {
-                  'msg': (_) => const MessagesView(),
-                  'prof': (_) => const AccountScreen(embedded: true),
-                  if (session.partnerShop) 'fin': (_) => ShopStatement(token: '${session.net?['shop']?['token']}'),
-                  if (!session.partnerShop && !session.partnerEst && session.staffMode && session.isStaff && session.isOwner) 'fin': (_) => const FinanceAdminScreen(),
-                  if (!session.partnerEst) 'req': (_) => ShellOrdersTab(role: 'cust'),
-                  'ord': (_) => ShellOrdersTab(role: 'tech'),
-                  if (session.partnerShop) 'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: '${session.net?['shop']?['token']}'),
-                  if (!session.partnerShop && !session.partnerEst && session.staffMode && session.isStaff) 'trip': (_) => ShellOrdersTab(role: session.isOwner ? 'own' : 'sup'),
-                  if (session.partnerShop) 'team': (_) => TeamTree(path: '/api/partner/${session.net?['shop']?['token']}/team', embedded: true),
-                  if (!session.partnerShop && !session.partnerEst && session.staffMode && session.isStaff)
-                    'hub': (_) => session.isOwner ? const TreeAllScreen() : const TeamTree(path: '/api/admin/team', embedded: true),
-                },
+                pages: _shellPages(shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode)),
               );
             }
             if (session.partnerShop) return const ShopHome();
