@@ -28,6 +28,7 @@ def tour(role):
             tok = TOKEN[role]
         t.open(tok)
         t.pg.on('console', lambda m: print('CONSOLE', role, m.type, m.text[:600].replace(chr(10), ' | '), flush=True) if m.type in ('error', 'warning') else None)
+        t.pg.on('response', lambda r: print('RESP', role, r.status, r.url[-50:], (r.text()[:700] if ('worker/statement' in r.url or r.url.endswith('/api/me')) else ''), flush=True) if ('worker/statement' in r.url or r.url.endswith('/api/me')) else None)
         t.pg.on('pageerror', lambda e: print('PAGEERR', role, str(e)[:600], flush=True))
         t.wait(3000)
         _d = t.find('شكراً', scroll=False)
