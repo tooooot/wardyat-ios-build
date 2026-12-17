@@ -16,7 +16,10 @@ class ShellOrdersTab extends StatefulWidget {
   final String role;
   /// للمحل: رمز لوحته (يجلب طلباته من /api/partner/<token>/orders)
   final String? shopToken;
-  const ShellOrdersTab({super.key, required this.role, this.shopToken});
+  /// يفتح طلباً بعينه فور التحميل (من صفحة البروتوتايب المدمجة)، ثم يعود [popAfter] لما قبلها
+  final String? autoOpen;
+  final bool popAfter;
+  const ShellOrdersTab({super.key, required this.role, this.shopToken, this.autoOpen, this.popAfter = false});
 
   @override
   State<ShellOrdersTab> createState() => _ShellOrdersTabState();
@@ -25,6 +28,7 @@ class ShellOrdersTab extends StatefulWidget {
 class _ShellOrdersTabState extends State<ShellOrdersTab> {
   List<Map<String, dynamic>>? _items;
   String? _err;
+  bool _autoDone = false;
 
   bool get _supported => const {'cust', 'tech', 'shop', 'sup', 'own'}.contains(widget.role);
 
@@ -56,6 +60,11 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
     try {
       final l = await _fetch();
       if (mounted) setState(() { _items = l; _err = null; });
+      if (widget.autoOpen != null && !_autoDone) {
+        _autoDone = true;
+        final r = l.where((x) => '${x['id']}' == widget.autoOpen).firstOrNull;
+        if (r != null && mounted) await _open(r);
+      }
     } on ApiError catch (e) {
       if (mounted) setState(() => _err = e.message);
     }
@@ -91,9 +100,9 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
     }
   }
 
-  void _open(Map<String, dynamic> r) {
+  Future<void> _open(Map<String, dynamic> r) async {
     final id = '${r['id']}';
-    Navigator.of(context).push(MaterialPageRoute(
+    await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => OrderChatScreen(
         requestId: id,
         side: const {'cust': 'c', 'tech': 't', 'shop': 'shop', 'sup': 'sup', 'own': 'own'}[widget.role] ?? 't',
@@ -102,6 +111,7 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
         loader: widget.role == 'cust' ? null : () async => (await _fetch()).where((x) => '${x['id']}' == id).firstOrNull,
       ),
     ));
+    if (widget.popAfter && mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
   Color _sideColor(Map<String, dynamic> r) {

@@ -1,13 +1,35 @@
+import 'dart:convert';
+import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 import '../api.dart';
 import '../main.dart' show session;
+import 'orders_tab.dart';
+import 'package:flutter/material.dart' show MaterialPageRoute, Navigator;
 
 final _made = <String>{};
+bool _listening = false;
+
+/// رسائل صفحة البروتوتايب إلى التطبيق: {type:'order', id} يفتح محادثة الطلب الحقيقية.
+void _listen(BuildContext context, String role) {
+  if (_listening) return;
+  _listening = true;
+  web.window.addEventListener('message', ((web.MessageEvent e) {
+    try {
+      final raw = e.data;
+      if (raw == null || !raw.isA<JSString>()) return;
+      final m = jsonDecode((raw as JSString).toDart) as Map;
+      if (m['type'] == 'order' && context.mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShellOrdersTab(role: role, shopToken: '${session.net?['shop']?['token'] ?? ''}', autoOpen: '${m['id']}', popAfter: true)));
+      }
+    } catch (_) {}
+  }).toJS);
+}
 
 /// إطار يحمل صفحة البروتوتايب؛ الرمز والعنوان يمرّان في الرابط (الدخول يبقى من الكود القديم).
 Widget protoView(BuildContext context, String role, Widget fallback) {
+  _listen(context, role);
   final token = Api.token ?? '';
   final api = Uri.base.origin;
   final id = 'proto-$role-${token.hashCode}';
