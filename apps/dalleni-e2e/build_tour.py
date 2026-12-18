@@ -153,16 +153,9 @@ def oldtour(role):
         _d = t.find('شكراً', scroll=False)
         if _d:
             t.click(_d['x'], _d['y'])
-        t.shot('الرئيسية القديمة')
-        for label in ('اختر زميلك', 'فريقي'):
-            f = t.find(label, scroll=True)
-            if f:
-                t.click(f['x'], f['y'])
-                t.wait(3500)
-                t.shot('الحملة القديمة بعد ' + label)
-                break
-        else:
-            print('OLDDBG لم أجد زر الحملة', flush=True)
+        t.pg.goto(H + '/?go=team', wait_until='load', timeout=90000)
+        t.wait(9000)
+        t.shot('الحملة القديمة')
     return fn
 
 

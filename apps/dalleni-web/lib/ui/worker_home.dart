@@ -123,6 +123,11 @@ class _WorkerShellState extends State<_WorkerShell> {
         if (mounted && session.worker != null) openWorkerProfile(context, {'id': session.worker!['id']}, own: true);
       });
     }
+    if (go == 'team') {   // للمعاينة واللقطات فقط: الحملة القديمة نفسها
+      Future<void>.delayed(const Duration(milliseconds: 2500), () {
+        if (mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeamBuildScreen()));
+      });
+    }
     if (go == 'account' || go == 'edit') {
       Future<void>.delayed(const Duration(milliseconds: 2500), () {
         if (!mounted) return;
