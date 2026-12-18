@@ -153,6 +153,14 @@ def oldtour(role):
         _d = t.find('شكراً', scroll=False)
         if _d:
             t.click(_d['x'], _d['y'])
+        t.wait(2000)
+        t.shot('الرئيسية القديمة')
+        for nm, lab in (('services', 'خدماتي'), ('earn', 'الأرباح')):
+            f = t.find(lab, scroll=False)
+            if f:
+                t.click(f['x'], f['y']); t.wait(3500); t.shot('القديم: ' + lab)
+            else:
+                print('OLDDBG لا تبويب', lab, flush=True)
         t.pg.goto(H + '/?go=team', wait_until='load', timeout=90000)
         t.wait(9000)
         t.shot('الحملة القديمة')
