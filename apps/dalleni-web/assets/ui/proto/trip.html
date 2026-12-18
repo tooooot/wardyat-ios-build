@@ -435,5 +435,18 @@ pgChase=function(){if(!(AP&&RD.tk&&(AP.role=='shop'||AP.role=='sup'||AP.role=='o
  if(!cl.length)h+='<div class=sub>لا شكاوى مغلقة بعد</div>';
  cl.slice(0,30).forEach(function(t){var bad=t.status=='upheld';h+='<div class=card style="border-right:5px solid '+(bad?'#e8a600':'#2e9e5b')+'"><b>'+(t.categoryName||'شكوى')+(t.workerName?' · '+t.workerName:'')+'</b><div class=sub>'+({resolved:'اتُّخذ إجراء',upheld:'ثبت البلاغ',rejected:'لم يثبت'}[t.status]||t.status)+'</div></div>'});
  return h+'</div>'};
+
+/* ===== العميل: العروض والتتبع والإيصال والبلاغ من شاشة الطلب الأصلية ===== */
+function openOrd(){if(RQ)try{top.postMessage(JSON.stringify({type:'order',id:RQ.id}),'*')}catch(e){}}
+var _drawC=drawC;
+drawC=function(){_drawC();if(!(AP&&AP.role=='cust'&&RQ))return;var el=document.getElementById('Cs');if(!el||document.getElementById('cDet'))return;
+ var n=(RQ.offers||[]).length+(RQ.nominated||[]).length,open=/^(open|searching|waiting)$/.test(RQ.status);
+ var b=document.createElement('div');b.id='cDet';b.className='btn'+(n&&open?'':' g');b.style.margin='8px 14px';
+ b.textContent=n&&open?('وصلك '+ar(n)+(n==1?' عرض':' عروض')+' · اختر فنياً'):'تفاصيل الطلب · التتبع · الإيصال · بلاغ';
+ b.onclick=openOrd;el.appendChild(b)};
+
+var _drawT2=drawT;
+drawT=function(){_drawT2();if(!(AP&&AP.role=='tech'&&RQ))return;var el=document.getElementById('Ts');if(!el||document.getElementById('tDet'))return;
+ var b=document.createElement('div');b.id='tDet';b.className='btn g';b.style.margin='8px 14px';b.textContent='تفاصيل الطلب · تقرير الإغلاق · بلاغ';b.onclick=openOrd;el.appendChild(b)};
 rbind();
 </script></body></html>

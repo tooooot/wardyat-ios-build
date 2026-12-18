@@ -89,6 +89,13 @@ def ptour(role):
             print('PRDBG', role, fr.locator('body').evaluate("() => JSON.stringify([location.href.slice(0,160), typeof APP, window.APP && APP.token.length, typeof GCD, JSON.stringify(GCD), document.scripts.length, document.body.innerHTML.includes('bind.js'), TH.length, TH[0] && TH[0].n])"), flush=True)
         except Exception as e:
             print('PRDBG ERR', role, str(e)[:200], flush=True)
+        if role == 'tech':
+            try:
+                print('INVITE', fr.locator('body').evaluate("async () => { const r = await fetch(APP.api + '/api/worker/team/invites', {method:'POST', headers:{authorization:'Bearer '+APP.token,'content-type':'application/json'}, body: JSON.stringify({items:[{name:'أبو خالد (سباك)'},{name:'سعيد (كهربائي)'}]})}); return r.status + ' ' + (await r.text()).slice(0,120); }"), flush=True)
+                t.pg.goto(H + '/?shell=3', wait_until='load', timeout=90000); t.wait(9000)
+                fr = t.pg.frame_locator('iframe').first
+            except Exception as e:
+                print('INVITE ERR', str(e)[:160], flush=True)
         t.shot('الشاشة الأولى')
         print('FRAMES', role, [f.url[-40:] for f in t.pg.frames], flush=True)
         for f in t.pg.frames:
