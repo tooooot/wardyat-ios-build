@@ -56,8 +56,8 @@ class TeamBuildScreen extends StatefulWidget {
 }
 
 class _TeamBuildState extends State<TeamBuildScreen> {
-  bool get _shopSide => _shopSide || widget.invitesPath != null;
-  String get _base => widget.invitesPath ?? _base;
+  bool get _shopSide => widget.shopToken != null || widget.invitesPath != null;
+  String get _base => widget.invitesPath ?? '/api/partner/${widget.shopToken}/invites';
   Map<String, dynamic>? data;
   String? err;
   int _cur = -1;
