@@ -116,14 +116,14 @@ const brand = navy;
 Map<String, WidgetBuilder> _shellPages(String role) {
   final token = '${session.net?['shop']?['token']}';
   return <String, WidgetBuilder>{
-    'msg': (_) => MessagesView(shell: true, dirRow: role == 'cust', chips: const {'sup', 'own'}.contains(role)),
+    'msg': (_) => MessagesView(shell: true, dirRow: role == 'cust', chips: false),
     'prof': (_) => role == 'cust' ? const ShellCustProfile() : role == 'tech' ? const ShellTechProfile() : ShellCustProfile(roleLabel: const {'shop': 'محل', 'sup': 'مشرف', 'own': 'مالك', 'est': 'مؤسسة'}[role] ?? role, nameHint: 'يراه فريقك وعملاؤك', phoneStep: role == 'shop' || role == 'est', phoneHint: 'نرسل عليه إشعارات عملك'),
     ...switch (role) {
       'cust' => {'home': (_) => const CustomerHome(shell: true), 'req': (_) => ShellOrdersTab(role: 'cust')},
       'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ShellTechFinance(), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(embedded: true), (_) => const ShellTechTree()])},
       'shop' => {'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: token), 'fin': (_) => ShopStatement(token: token, embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => TeamBuildScreen(shopToken: token, embedded: true), (_) => TeamTree(path: '/api/partner/$token/team', embedded: true)])},
-      'sup' => {'trip': (_) => ShellOrdersTab(role: 'sup'), 'hub': (_) => const TeamTree(path: '/api/admin/team', embedded: true)},
-      'own' => {'trip': (_) => ShellOrdersTab(role: 'own'), 'fin': (_) => const FinanceAdminScreen(embedded: true), 'hub': (_) => const TreeAllScreen(embedded: true)},
+      'sup' => {'trip': (_) => ShellOrdersTab(role: 'sup'), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(invitesPath: '/api/admin/invites', embedded: true), (_) => const TeamTree(path: '/api/admin/team', embedded: true)])},
+      'own' => {'trip': (_) => ShellOrdersTab(role: 'own'), 'fin': (_) => const FinanceAdminScreen(embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(invitesPath: '/api/admin/invites', embedded: true), (_) => const TreeAllScreen(embedded: true)])},
       'est' => {'req': (_) => const EstHome(initialTab: 1, embedded: true), 'team': (_) => const EstHome(embedded: true)},
       _ => <String, WidgetBuilder>{},
     },

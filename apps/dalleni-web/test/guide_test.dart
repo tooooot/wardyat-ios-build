@@ -24,7 +24,7 @@ void main() {
     expect(g.i, 1);
     g.end();
     expect(g.active, isFalse);
-    g.update(const GuideState(tab: 'hub'));
+    g.update(const GuideState(tab: 'team'));
     expect(g.i, 1);
   });
 

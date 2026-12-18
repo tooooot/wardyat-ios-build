@@ -33,7 +33,7 @@ List<GuideStep> guideSteps(String role) {
       ];
     default: // sup
       return [
-        tabStep('افتح «فريقي»', 'هنا فريق حيّك', 'hub'),
+        tabStep('افتح «فريقي»', 'هنا فريق حيّك', 'team'),
         flag('أرسل دعوة', 'دعوة جاهزة ترسلها من واتساب جهازك', 'invited'),
         flag('أرسل الفيديو', 'فيديو يشرح التطبيق بعد الرسالة', 'video'),
         flag('تابع من انضم', 'من يسجّل يظهر في فريقك', 'joined'),

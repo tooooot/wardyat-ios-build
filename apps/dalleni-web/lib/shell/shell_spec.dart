@@ -17,8 +17,8 @@ const _prof = ShellTab('prof', 'ملفي', 'person');
 const shellRoles = ['cust', 'tech', 'shop', 'sup', 'own', 'est'];
 
 List<ShellTab> shellTabs(String role) => switch (role) {
-      'sup' => [_orders, _msg, const ShellTab('hub', 'فريقي', 'groups'), _prof],
-      'own' => [_orders, _fin, _msg, const ShellTab('hub', 'الشبكة', 'hub'), _prof],
+      'sup' => [_orders, _msg, const ShellTab('team', 'فريقي', 'groups'), _prof],
+      'own' => [_orders, _fin, _msg, const ShellTab('team', 'فريقي', 'groups'), _prof],
       'cust' => [const ShellTab('home', 'الرئيسية', 'map'), const ShellTab('req', 'طلباتي', 'work'), _msg, _prof],
       'est' => [const ShellTab('req', 'الطلبات', 'work'), const ShellTab('team', 'عمالي', 'groups'), _msg, _prof],
       'shop' => [_orders, _fin, _msg, _team, _prof],
