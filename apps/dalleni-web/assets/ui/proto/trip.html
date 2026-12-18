@@ -334,7 +334,7 @@ window.EMB={show:function(r,tab,mr){document.body.className='emb v'+r;if(mr)S.mr
 
 /* ===== ربط البيانات الحقيقية (وضع التطبيق): يعلو ما سبق دون تعديل منطق البروتوتايب ===== */
 var RSTT={open:'بانتظار عروض',searching:'نبحث لك عن حرفي',waiting:'مسجّل ونتابعه',assigned:'تم قبول الفني',enroute:'الفني في الطريق',arrived:'وصل الفني',inspecting:'يعاين العطل',quoted:'فاتورة بانتظارك',awaiting_payment:'بانتظار الدفع',done:'اكتمل',disputed:'شكوى',cancelled:'ملغى',rejected:'مرفوض',frozen:'مجمّد'};
-function rget(p){return fetch(AP.api+p,{headers:{authorization:'Bearer '+AP.token}}).then(function(r){if(!r.ok)throw 0;return r.json()})}
+function rget(p){return fetch(AP.api+p,{headers:{authorization:'Bearer '+AP.token}}).then(function(r){if(!r.ok)throw 'HTTP '+r.status;return r.json()})}
 function rmoney(n){n=+n||0;return ar(Math.round(n*100)%100?n.toFixed(2):Math.round(n))}
 function resc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function pgInvReal(){var s=RD.st,items=s.items||[],inv=s.invoices||[],cur=inv.length?inv[inv.length-1]:null,t=s.totals||{},pl=0,sp=0;items.forEach(function(x){pl+=+x.platform||0;sp+=+x.sponsor||0});
@@ -351,5 +351,5 @@ function ordReal(){var l=RD.ord||[],h='';l.forEach(function(x){var cn=x.craftNam
 if(AP){var _op=AP.role=='cust'?['/api/requests/active',function(j){return j.request?[j.request]:[]}]:AP.role=='tech'?['/api/worker/requests',function(j){return j.assigned||[]}]:(AP.role=='shop'&&AP.shopToken)?['/api/partner/'+AP.shopToken+'/orders',function(j){return j.items||[]}]:(AP.role=='sup'||AP.role=='own')?['/api/admin/requests',function(j){return j.items||[]}]:null;
  rget('/api/config').then(function(c){(c.crafts||[]).forEach(function(x){RCR[x.id]=x.name})}).catch(function(){}).then(function(){
   if(_op)rget(_op[0]).then(function(j){RD.ord=_op[1](j);try{draw()}catch(e){}}).catch(function(){});
-  if(AP.role=='tech')rget('/api/worker/statement').then(function(j){RD.st=j;try{draw()}catch(e){}}).catch(function(){})})}
+  if(AP.role=='tech')rget('/api/worker/statement').then(function(j){RD.st=j;try{draw()}catch(e){RD.derr=String(e&&e.message||e)}}).catch(function(e){RD.err=String(e&&e.message||e)})})}
 </script></body></html>

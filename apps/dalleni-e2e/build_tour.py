@@ -98,7 +98,7 @@ def ptour(role):
                 if label == 'المالية':
                     for f in t.pg.frames:
                         if 'trip.html' in f.url:
-                            print('TRIPDBG', role, f.evaluate("() => { var r; try { r = typeof RD.st + ' ' + JSON.stringify(RD.st).slice(0, 300); pgInvReal(); } catch (e) { r += ' ERR ' + e.message; } return r; }"), flush=True)
+                            print('TRIPDBG', role, f.evaluate("() => { var r; try { r = typeof RD.st + ' keys=' + Object.keys(RD) + ' err=' + RD.err + ' derr=' + RD.derr + ' ' + String(JSON.stringify(RD.st)).slice(0, 200); pgInvReal(); } catch (e) { r += ' ERR ' + e.message; } return r; }"), flush=True)
             except Exception as e:
                 print('ملاحظة', role, label, str(e)[:120], flush=True)
     return fn
