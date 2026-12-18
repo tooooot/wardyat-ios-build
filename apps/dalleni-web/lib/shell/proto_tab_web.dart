@@ -16,6 +16,9 @@ import '../ui/net/invite_claim.dart' show showInviteClaim;
 import 'package:flutter/material.dart';
 
 final _made = <String>{};
+final ValueNotifier<String> _tab = ValueNotifier<String>('');
+/// ارتفاع شريط البروتوتايب العلوي والسفلي: الصفحة الأصلية تُوضع بينهما
+const double _topH = 56, _navH = 62;
 bool _listening = false;
 
 /// رسائل صفحة البروتوتايب إلى التطبيق: {type:'order', id} يفتح محادثة الطلب الحقيقية.
@@ -38,6 +41,7 @@ void _listen(BuildContext context, String role) {
         case 'finance':
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('المالية')), body: const FinanceAdminScreen(embedded: true))));
           return;
+        case 'tab': _tab.value = '${m['tab']}'; return;
         case 'eye':
           if (m['screen'] != null) Eye.I.setScreen('${m['screen']}');
           if (m['tap'] != null) Eye.I.log('tap', '${m['tap']}');
@@ -55,7 +59,7 @@ void _listen(BuildContext context, String role) {
 }
 
 /// إطار يحمل صفحة البروتوتايب؛ الرمز والعنوان يمرّان في الرابط (الدخول يبقى من الكود القديم).
-Widget protoView(BuildContext context, String role, Widget fallback) {
+Widget protoView(BuildContext context, String role, Widget fallback, Map<String, WidgetBuilder> pages) {
   _listen(context, role);
   final token = Api.token ?? '';
   final api = Uri.base.origin;
@@ -70,5 +74,17 @@ Widget protoView(BuildContext context, String role, Widget fallback) {
       return f;
     });
   }
-  return HtmlElementView(key: ValueKey(id), viewType: id);
+  final frame = HtmlElementView(key: ValueKey(id), viewType: id);
+  final team = pages['team'];
+  if (team == null || role == 'est' || role == 'cust') return frame;
+  return Stack(children: [
+    Positioned.fill(child: frame),
+    // «الحملة وشجرة فريقي»: الشاشة الأصلية بترتيبها المتسلسل نفسه، بين شريطَي البروتوتايب
+    ValueListenableBuilder<String>(
+      valueListenable: _tab,
+      builder: (c, t, _) => t == 'team'
+          ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: const Key('proto_team_native'), color: const Color(0xFFF4F1EA), child: team(c)))
+          : const SizedBox.shrink(),
+    ),
+  ]);
 }
