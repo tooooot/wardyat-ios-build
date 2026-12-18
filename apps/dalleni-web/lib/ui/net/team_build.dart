@@ -70,8 +70,8 @@ class _TeamBuildState extends State<TeamBuildScreen> {
 
   Future<void> load() async {
     try {
-      var j = t == null ? await Api.get('/api/worker/team') : await Api.get('/api/partner/$t/invites');
-      if (t != null) {
+      var j = !_shopSide ? await Api.get('/api/worker/team') : await Api.get(_base);
+      if (_shopSide) {
         final its = maps(j['items']).where((i) => widget.invitesPath != null || i['type'] == 'worker').toList();
         j = {'ready': true, 'items': its, 'perOrder': 3, 'shopKeeps': 2, 'stats': {'invited': its.where((i) => i['status'] != 'new').length, 'registered': its.where((i) => i['status'] == 'linked').length}};
       }
