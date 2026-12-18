@@ -404,5 +404,20 @@ function tarrive(){if(!RQ)return;var go=function(la,ln){tstat(RQ.status=='assign
  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){go(p.coords.latitude,p.coords.longitude)},function(){go()},{timeout:6000});else go()}
 var _drawT=drawT;
 drawT=function(){_drawT();if(AP&&AP.role=='tech'&&RQ&&(S.P=='enroute')&&!S.ask){var el=document.getElementById('Ts');if(el&&!document.getElementById('tArr')){var b=document.createElement('div');b.className='btn';b.id='tArr';b.style.margin='10px 14px';b.textContent=RQ.status=='assigned'?'🚗 أنا في الطريق':'📍 وصلت';b.onclick=tarrive;el.appendChild(b)}}};
+
+/* ===== المحل: الأسعار والمالية الحقيقية ===== */
+function shopLoad(){if(!AP||AP.role!='shop'||!AP.shopToken)return;var b='/api/partner/'+AP.shopToken;
+ rget(b+'/menu').then(function(j){RD.menu=j;try{draw()}catch(e){}}).catch(function(){});
+ rget(b+'/statement').then(function(j){RD.pst=j;try{draw()}catch(e){}}).catch(function(){})}
+setTimeout(function w(){if(AP)shopLoad();else setTimeout(w,200)},500);
+var _pgShopPr=pgShopPr,_pgShopFin=pgShopFin;
+function shopSetPrice(id,d,cur){var n=Math.max(5,Math.min(5000,cur+d));rpost('/api/partner/'+AP.shopToken+'/menu',{prices:(function(o){o[id]=n;return o})({})}).then(function(){shopLoad()}).catch(function(){})}
+pgShopPr=function(){if(!(AP&&AP.role=='shop'&&RD.menu))return _pgShopPr();var h='<div class="page mi"><div class=pgh>أسعار فريقي</div><div class=sub style="margin-bottom:6px">تُطبَّق على فنييك الذين لم يضعوا سعراً خاصاً</div>';
+ (RD.menu.crafts||[]).forEach(function(c){h+='<div class=sub style="font-weight:800;margin-top:8px">'+(c.name||c.id)+'</div>';(c.services||[]).forEach(function(x){var o=x.price>0,v=o?x.price:x.base;h+='<div class=pr><span class=ic>'+(x.icon||'🔧')+'</span><div style="flex:1"><b>'+x.name+'</b><small>'+(o?'سعر المحل':'السعر المبدئي')+'</small></div><i onclick="shopSetPrice(\''+x.id+'\',-5,'+v+')">−</i><b class=pv2>'+ar(v)+'</b><i onclick="shopSetPrice(\''+x.id+'\',5,'+v+')">+</i></div>'})});
+ return h+'</div>'};
+pgShopFin=function(){if(!(AP&&AP.role=='shop'&&RD.pst))return _pgShopFin();var t=RD.pst.totals||{},h='<div class="page mi"><div class=pgh>المالية</div><div class=stats><div><b>'+ar(t.accrued||0)+'</b><small>مستحق لمحلك</small></div><div><b>'+ar(t.paid||0)+'</b><small>مدفوع</small></div><div><b>'+ar(t.orders||0)+'</b><small>طلبات</small></div></div>';
+ var it=RD.pst.items||[];if(!it.length)h+='<div class=sub style="text-align:center;margin-top:30px">لا حركات بعد</div>';
+ it.slice(0,30).forEach(function(x){h+='<div class=card><b>'+(x.worker||'فني')+'</b><div class=sub>حصة محلك '+R(x.share||0)+' من '+R(x.collected||0)+' · '+({accrued:'مستحقة',paid:'مدفوعة',held:'معلّقة',void:'ملغاة'}[x.status]||x.status)+'</div></div>'});
+ return h+'</div>'};
 rbind();
 </script></body></html>
