@@ -81,7 +81,7 @@
       var w = (r[0] && r[0].worker) || {}, today = (r[1] && r[1].today) || {}, items = (r[2] && r[2].items) || [];
       PST.jobs = today.jobs || 0; PST.earned = today.earned || 0;
       PST.rating = (w.ratingCount > 0 && typeof w.rating === 'number') ? w.rating.toFixed(1) : '—';
-      var idOk = w.idStatus === 'approved', priced = w.prices && Object.keys(w.prices).length > 0; window.REAL = window.REAL || {}; window.REAL.priced = !!priced;
+      var idOk = w.idStatus === 'approved', priced = w.prices && Object.keys(w.prices).length > 0; window.REAL = window.REAL || {}; window.REAL.priced = !!priced; window.REAL.shopName = w.shopName || (w.shop && w.shop.name) || ''; if (w.radiusKm) { window.PRG = w.radiusKm; }
       var invited = items.some(function (i) { return i.status !== 'new'; }), joined = items.some(function (i) { return i.status === 'linked'; });
       PS.length = 0;
       [['🪪', 'اعتمد هويتك', idOk ? 'موثّقة' : 'ارفع صورة هويتك', 'ارفع', idOk],
