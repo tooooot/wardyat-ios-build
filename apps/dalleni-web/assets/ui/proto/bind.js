@@ -81,7 +81,7 @@
       var w = (r[0] && r[0].worker) || {}, today = (r[1] && r[1].today) || {}, items = (r[2] && r[2].items) || [];
       PST.jobs = today.jobs || 0; PST.earned = today.earned || 0;
       PST.rating = (w.ratingCount > 0 && typeof w.rating === 'number') ? w.rating.toFixed(1) : '—';
-      var idOk = w.idStatus === 'approved', priced = w.prices && Object.keys(w.prices).length > 0;
+      var idOk = w.idStatus === 'approved', priced = w.prices && Object.keys(w.prices).length > 0; window.REAL = window.REAL || {}; window.REAL.priced = !!priced;
       var invited = items.some(function (i) { return i.status !== 'new'; }), joined = items.some(function (i) { return i.status === 'linked'; });
       PS.length = 0;
       [['🪪', 'اعتمد هويتك', idOk ? 'موثّقة' : 'ارفع صورة هويتك', 'ارفع', idOk],
@@ -142,5 +142,27 @@
       return h;
     };
     fetch(A.api + '/api/admin/finance', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { FINR = j; redraw(); }).catch(function () {});
+  }
+
+  if (A.role === 'shop' && A.shopToken) {
+    fetch(A.api + '/api/partner/' + A.shopToken + '/menu', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { window.REAL = window.REAL || {}; window.REAL.shopPriced = Object.keys(j.menu || {}).length > 0; redraw(); }).catch(function () {});
+  }
+
+  /* المؤسسة: عمالها وبلاغاتها الحقيقية (shopToken هنا = رمز المؤسسة) */
+  if (A.role === 'est' && A.shopToken) {
+    fetch(A.api + '/api/est/' + A.shopToken + '/state', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) {
+      var ws = j.workers || [], tk = j.tickets || [];
+      ORE.length = 0;
+      tk.forEach(function (t, k) { ORE.push({ id: k + 1, t: (t.category || 'بلاغ') + (t.craft ? ' · ' + t.craft : ''), a: (t.worker || '') + ' · على إقامتكم', s: t.open ? 'c' : 'p' }); });
+      pEstTeam = function () {
+        return '<div style="padding:0 14px"><div class=hero style="margin:12px 0"><small>عمال على إقامتكم</small><b>' + ar(ws.length) + '</b></div>' +
+          (ws.length ? ws.map(function (w) {
+            var off = w.paused, col = off ? '#d33' : '#2e9e5b';
+            return '<div class=opt2 style="border-right:6px solid ' + col + '"><span class=ms>engineering</span><div><b>' + w.name + ' (' + (w.craft || '') + ')</b><small>' + (off ? 'موقوف' : w.busy ? 'في طلب الآن' : w.online ? 'متصل' : 'غير متصل') + ' · ' + ar(w.jobs || 0) + ' طلب</small></div><span class=pt style="background:' + col + '22;color:' + col + '">' + (off ? 'متوقف' : 'نشط') + '</span></div>';
+          }).join('') : '<div class=sub style="text-align:center;margin-top:30px">لا عمال على إقامتكم بعد</div>') +
+          '<div class=sub style="text-align:center;margin-top:8px">الإيقاف والتوظيف من محل العامل.</div></div>';
+      };
+      redraw();
+    }).catch(function () {});
   }
 })();
