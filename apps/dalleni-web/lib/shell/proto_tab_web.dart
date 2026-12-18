@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 import '../api.dart';
 import '../eye.dart' show Eye;
+import '../ui/footer.dart' show protoActive;
 import '../main.dart' show session;
 import 'orders_tab.dart';
 import 'tech_profile.dart';
@@ -69,6 +70,7 @@ void _full(BuildContext context, String title, Widget body) =>
 
 /// إطار يحمل صفحة البروتوتايب؛ الرمز والعنوان يمرّان في الرابط (الدخول يبقى من الكود القديم).
 Widget protoView(BuildContext context, String role, Widget fallback, Map<String, WidgetBuilder> pages) {
+  protoActive = true;
   _listen(context, role);
   final token = Api.token ?? '';
   final api = Uri.base.origin;

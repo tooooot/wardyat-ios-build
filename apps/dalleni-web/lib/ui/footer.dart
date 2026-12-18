@@ -36,7 +36,11 @@ class DepthObserver extends NavigatorObserver {
   }
 }
 
+/// في وضع البروتوتايب شريطه هو الأساس: لا شريط قديم تحت الصفحات المفتوحة
+bool protoActive = false;
+
 Widget? _nav() {
+  if (protoActive) return null;
   final nav = navKey.currentState;
   if (nav == null || session.user == null) return null;
   void home() => nav.popUntil((x) => x.isFirst);
