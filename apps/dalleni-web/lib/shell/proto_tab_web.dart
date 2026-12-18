@@ -11,6 +11,9 @@ import 'tech_profile.dart';
 import 'cust_profile.dart';
 import '../ui/account.dart' show AccountScreen;
 import '../ui/tickets_admin.dart' show TicketsAdminScreen;
+import '../ui/worker_menu.dart' show MyMenuTab;
+import '../ui/worker_home.dart' show WorkerDashboardView;
+import 'tech_finance.dart' show ShellTechFinance;
 import '../ui/finance_admin.dart' show FinanceAdminScreen;
 import '../ui/net/invite_claim.dart' show showInviteClaim;
 import 'package:flutter/material.dart';
@@ -46,6 +49,9 @@ void _listen(BuildContext context, String role) {
           if (m['screen'] != null) Eye.I.setScreen('${m['screen']}');
           if (m['tap'] != null) Eye.I.log('tap', '${m['tap']}');
           return;
+        case 'prices': _full(context, 'أسعاري', const MyMenuTab()); return;
+        case 'techfin': _full(context, 'المالية', const ShellTechFinance()); return;
+        case 'oldhome': _full(context, 'إعداداتي', const WorkerDashboardView()); return;
         case 'claim': showInviteClaim(context); return;
         case 'profile':
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('ملفي')), body: role == 'tech' ? const ShellTechProfile() : ShellCustProfile())));
@@ -57,6 +63,9 @@ void _listen(BuildContext context, String role) {
     } catch (_) {}
   }).toJS);
 }
+
+void _full(BuildContext context, String title, Widget body) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body)));
 
 /// إطار يحمل صفحة البروتوتايب؛ الرمز والعنوان يمرّان في الرابط (الدخول يبقى من الكود القديم).
 Widget protoView(BuildContext context, String role, Widget fallback, Map<String, WidgetBuilder> pages) {
