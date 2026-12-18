@@ -63,4 +63,69 @@
       redraw();
     }).catch(function () {});
   });
+
+  /* ===== ملفي: الخطوات الحقيقية والأرقام وصفوف الحساب (بدل صفوف التجربة) ===== */
+  function host(t) { try { top.postMessage(JSON.stringify({ type: t }), '*'); } catch (e) {} }
+  window.stepDo = function () { host('profile'); };
+  window.acctCard = function () {
+    function row(t, ty, red) { return '<div class=tr onclick="host(\'' + ty + '\')" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
+    return '<div class=c style="border:2px dashed #233d7b;background:#f4f6ff">' + row('ما انربط حسابي بالدعوة؟', 'claim') + row('تسجيل الخروج', 'logout') + row('حذف حسابي', 'delete', 1) + '</div>';
+  };
+  window.host = host;
+  var PST = { jobs: 0, earned: 0, rating: '—' };
+  window.pstTiles = function () {
+    return '<div><b>' + ar(PST.jobs) + '</b><small>اليوم</small></div><div><b>' + ar(PST.earned) + '</b><small>ريال</small></div><div><b>' + ar(PST.rating) + '</b><small>تقييمك</small></div>';
+  };
+  if (A.role === 'tech') {
+    Promise.all([get('/api/me'), get('/api/worker/requests').catch(function () { return {}; }), get('/api/worker/team/invites').catch(function () { return {}; })]).then(function (r) {
+      var w = (r[0] && r[0].worker) || {}, today = (r[1] && r[1].today) || {}, items = (r[2] && r[2].items) || [];
+      PST.jobs = today.jobs || 0; PST.earned = today.earned || 0;
+      PST.rating = (w.ratingCount > 0 && typeof w.rating === 'number') ? w.rating.toFixed(1) : '—';
+      var idOk = w.idStatus === 'approved', priced = w.prices && Object.keys(w.prices).length > 0;
+      var invited = items.some(function (i) { return i.status !== 'new'; }), joined = items.some(function (i) { return i.status === 'linked'; });
+      PS.length = 0;
+      [['🪪', 'اعتمد هويتك', idOk ? 'موثّقة' : 'ارفع صورة هويتك', 'ارفع', idOk],
+       ['💰', 'حدّد أسعارك', priced ? 'محدّدة' : 'كشف مجاني وسعر كل بند', 'حدّد', priced],
+       ['📷', 'صورتك الشخصية', w.photo ? 'ظاهرة للعملاء' : 'يراها العميل قبل أن تصل', 'أضف', !!w.photo],
+       ['📨', 'أرسل أول دعوة لزميل', invited ? 'أُرسلت' : 'من فريقي', 'ادعُ', invited],
+       ['👥', 'صار زميلك في شجرتك', joined ? 'انضم' : 'ينتظر تسجيله', 'تابع', joined]].forEach(function (x, i) {
+        PS.push({ i: x[0], t: x[1], s: x[2], b: x[3] }); if (x[4]) PD[i] = 1; else delete PD[i];
+      });
+      var f = PS.findIndex(function (x, i) { return !PD[i]; }); PC = f >= 0 ? f : 0;
+      if (TAB === 'prof') redraw();
+    }).catch(function () {});
+  }
+
+  /* ===== فريقي: الحملة من دعواتك الحقيقية ===== */
+  var TMD = null;
+  function teamState(i) { if (i.status === 'linked') return 3; var n = (i.stg && i.stg.n != null) ? +i.stg.n : 1; return n >= 5 ? 3 : n >= 3 ? 2 : n === 2 ? 1 : 0; }
+  window.tmOrders = function (r) { return TMD && TMD.orders != null ? ar(TMD.orders) : ar(r * 3); };
+  window.tmEarn = function (r, p) { return TMD && TMD.earned != null ? ar(TMD.earned) : ar(r * 3 * p); };
+  window.tmLbl = function (e) { return TMD ? (e ? '' : 'طلباً أنجزوها') : (e ? ' (مثال)' : 'طلباً (مثال)'); };
+  window.teamSend = function () { host('team'); };
+  var _pTeam = window.pTeam;
+  window.pTeam = function () {
+    if (TMD && !NM.length) {
+      var seg = '<div class=seg><span class="' + (TV == 'camp' ? 'on' : '') + '" onclick="TV=\'camp\';draw()">الحملة</span><span class="' + (TV == 'tree' ? 'on' : '') + '" onclick="TV=\'tree\';draw()">شجرة فريقي</span></div>';
+      if (TV == 'tree') return seg + '<div class=c style="text-align:center;color:#778">لا أحد بعد: ادعُ أول شخص وسيظهر هنا</div>';
+      return seg + '<div class=imp><div><b>٠</b><span>دعوت</span></div><div><b>٠</b><span>سجّل</span></div></div><div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 8px">ابدأ بشخص واحد من جهات اتصالك</div><div class="btn wa" onclick="host(\'team\')">اختر زميلك</div></div>';
+    }
+    return _pTeam();
+  };
+  (function () {
+    var path = null, filt = function (x) { return x; };
+    if (A.role === 'tech') path = '/api/worker/team';
+    else if (A.role === 'shop' && A.shopToken) { path = '/api/partner/' + A.shopToken + '/invites'; filt = function (x) { return x.filter(function (i) { return i.type === 'worker'; }); }; }
+    else if (A.role === 'sup' || A.role === 'own') path = '/api/admin/invites';
+    if (!path) return;
+    get(path).then(function (j) {
+      var items = filt(j.items || []);
+      NM.length = 0; tst.length = 0;
+      items.forEach(function (i) { NM.push((i.name || 'بلا اسم') + (i.craft && CRAFT[i.craft] ? ' (' + CRAFT[i.craft] + ')' : '')); tst.push(teamState(i)); });
+      TMD = { orders: j.stats ? j.stats.orders : null, earned: j.stats ? j.stats.earned : null };
+      if (items.length) cur = tst.findIndex(function (v) { return v < 2; });
+      if (cur < 0) cur = 0;
+      if (TAB === 'team') redraw();
+    }).catch(function () {});
+  })();
 })();
