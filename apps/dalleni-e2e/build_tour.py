@@ -202,5 +202,70 @@ def oldrole(role):
 
 for _r, _t in [('cust', 'عميل'), ('shop', 'محل'), ('sup', 'مشرف'), ('est', 'مؤسسة')]:
     test('OLDR_' + _r, 'الكود القديم: ' + _t, _t, ['يفتح بلا ?shell', 'يمر على الشريط'], 'الشكل القديم')(oldrole(_r))
+
+
+LOGB = []
+
+
+def act(t, label, cap, scroll=False):
+    """يضغط زراً بنصه ويسجّل: وُجد؟ ماذا تغيّر على الشاشة؟ ثم يلتقط صورة"""
+    try:
+        before = set(n['t'] for n in t.nodes())
+        n = t.find(label, scroll=scroll)
+        if not n:
+            LOGB.append('✗ %s — الزر غير موجود' % cap); print('ACT ✗', cap, flush=True); return False
+        t.click(n['x'], n['y'], 3500)
+        after = set(x['t'] for x in t.nodes())
+        new = [x for x in after - before][:6]
+        t.shot(cap)
+        LOGB.append('✓ %s — ظهر: %s' % (cap, ' | '.join(new)[:160] or 'لا تغيّر ظاهر'))
+        print('ACT ✓', cap, flush=True)
+        return True
+    except Exception as e:
+        LOGB.append('✗ %s — خطأ %s' % (cap, str(e)[:80])); print('ACT ✗', cap, e, flush=True); return False
+
+
+def ownbtn(t):
+    # ١ الطلبات
+    t.open('towner'); t.wait(2500)
+    t.shot('المالك ١ الطلبات: البداية')
+    act(t, 'جنّد فنياً', 'الطلبات: جنّد فنياً')
+    t.open('towner'); act(t, 'العميل', 'الطلبات: العميل')
+    t.open('towner'); act(t, 'مغلقة', 'الطلبات: شريحة مغلقة'); act(t, 'غير راضٍ', 'الطلبات: شريحة غير راضٍ'); act(t, 'الكل', 'الطلبات: شريحة الكل')
+    t.open('towner'); act(t, 'الشكاوى', 'الطلبات: قسم الشكاوى')
+    # ٢ المالية
+    t.open('towner'); t.tap('المالية'); t.wait(2500)
+    t.shot('المالك ٢ المالية: البداية')
+    act(t, 'افتح الشاشة الكاملة', 'المالية: افتح الشاشة الكاملة')
+    # ٣ الرسائل
+    t.open('towner'); t.tap('الرسائل'); t.wait(2500)
+    t.shot('المالك ٣ الرسائل: البداية')
+    ns = [n for n in t.nodes() if 'راسلنا' in n['t'] or 'طلب' in n['t'] or 'دعم' in n['t']]
+    if ns:
+        t.click(ns[0]['x'], ns[0]['y'], 3500); t.shot('الرسائل: فتح محادثة')
+        LOGB.append('✓ الرسائل: فتح أول محادثة (%s)' % ns[0]['t'][:40])
+    else:
+        LOGB.append('✗ الرسائل: لا محادثات ظاهرة في بيانات الاختبار')
+    # ٤ فريقي
+    t.open('towner'); t.tap('فريقي'); t.wait(3000)
+    t.shot('المالك ٤ فريقي: الحملة')
+    act(t, 'كل الأحياء', 'فريقي: كل الأحياء')
+    t.open('towner'); t.tap('فريقي'); t.wait(2500); act(t, 'أضيف مشرفاً', 'فريقي: أضيف مشرفاً')
+    t.open('towner'); t.tap('فريقي'); t.wait(2500); act(t, 'الأشخاص', 'فريقي: قسم الأشخاص')
+    for seg in ('فنيون', 'محلات', 'عملاء', 'مشرفون'):
+        act(t, seg, 'الأشخاص: ' + seg)
+    # ٥ ملفي
+    t.open('towner'); t.tap('ملفي'); t.wait(2500)
+    t.shot('المالك ٥ ملفي: البداية')
+    act(t, 'اجعله محل', 'ملفي: اجعله محل')
+    t.open('towner'); t.tap('ملفي'); t.wait(2500); act(t, 'حساب الصرف', 'ملفي: حساب الصرف')
+    t.open('towner'); t.tap('ملفي'); t.wait(2500); act(t, 'الإشعارات', 'ملفي: الإشعارات')
+    t.open('towner'); t.tap('ملفي'); t.wait(2500); act(t, 'ما انربط', 'ملفي: ما انربط حسابي')
+    t.open('towner'); t.tap('ملفي'); t.wait(2500); act(t, 'تسجيل الخروج', 'ملفي: تسجيل الخروج')
+    open(os.path.join(OUT, 'own-actions.txt'), 'w').write('\n'.join(LOGB))
+    print('\n'.join(LOGB), flush=True)
+
+
+test('OWN_btn', 'أزرار المالك', 'مالك', ['يضغط أزرار كل تبويب'], 'كل زر يستجيب')(ownbtn)
 '''
 open(sys.argv[2], 'w').write(head + tour + tail)
