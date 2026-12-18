@@ -4,6 +4,7 @@ import 'dart:ui_web' as ui_web;
 import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 import '../api.dart';
+import '../eye.dart' show Eye;
 import '../main.dart' show session;
 import 'orders_tab.dart';
 import 'tech_profile.dart';
@@ -36,6 +37,10 @@ void _listen(BuildContext context, String role) {
           return;
         case 'finance':
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('المالية')), body: const FinanceAdminScreen(embedded: true))));
+          return;
+        case 'eye':
+          if (m['screen'] != null) Eye.I.setScreen('${m['screen']}');
+          if (m['tap'] != null) Eye.I.log('tap', '${m['tap']}');
           return;
         case 'claim': showInviteClaim(context); return;
         case 'profile':
