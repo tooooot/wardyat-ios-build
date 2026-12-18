@@ -91,7 +91,7 @@ def ptour(role):
             print('PRDBG ERR', role, str(e)[:200], flush=True)
         if role == 'tech':
             try:
-                print('INVITE', fr.locator('body').evaluate("async () => { const r = await fetch(APP.api + '/api/worker/team/invites', {method:'POST', headers:{authorization:'Bearer '+APP.token,'content-type':'application/json'}, body: JSON.stringify({items:[{name:'أبو خالد (سباك)'},{name:'سعيد (كهربائي)'}]})}); return r.status + ' ' + (await r.text()).slice(0,120); }"), flush=True)
+                print('INVITE', fr.locator('body').evaluate("async () => { const r = await fetch(APP.api + '/api/worker/team/invites', {method:'POST', headers:{authorization:'Bearer '+APP.token,'content-type':'application/json'}, body: JSON.stringify({items:[{name:'أبو خالد',phone:'966500009921'},{name:'سعيد',phone:'966500009922'}]})}); return r.status + ' ' + (await r.text()).slice(0,120); }"), flush=True)
                 t.pg.goto(H + '/?shell=3', wait_until='load', timeout=90000); t.wait(9000)
                 fr = t.pg.frame_locator('iframe').first
             except Exception as e:
