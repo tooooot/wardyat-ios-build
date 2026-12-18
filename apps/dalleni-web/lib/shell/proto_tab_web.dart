@@ -6,7 +6,11 @@ import 'package:web/web.dart' as web;
 import '../api.dart';
 import '../main.dart' show session;
 import 'orders_tab.dart';
-import 'package:flutter/material.dart' show MaterialPageRoute, Navigator;
+import 'tech_profile.dart';
+import 'cust_profile.dart';
+import '../ui/account.dart' show AccountScreen;
+import '../ui/net/invite_claim.dart' show showInviteClaim;
+import 'package:flutter/material.dart' show AppBar, MaterialPageRoute, Navigator, Scaffold, Text;
 
 final _made = <String>{};
 bool _listening = false;
@@ -20,6 +24,15 @@ void _listen(BuildContext context, String role) {
       final raw = e.data;
       if (raw == null || !raw.isA<JSString>()) return;
       final m = jsonDecode((raw as JSString).toDart) as Map;
+      if (!context.mounted) return;
+      switch (m['type']) {
+        case 'logout': session.logout(); return;
+        case 'delete': AccountScreen.deleteFlow(context); return;
+        case 'claim': showInviteClaim(context); return;
+        case 'profile':
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('ملفي')), body: role == 'tech' ? const ShellTechProfile() : ShellCustProfile())));
+          return;
+      }
       if (m['type'] == 'order' && context.mounted) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShellOrdersTab(role: role, shopToken: '${session.net?['shop']?['token'] ?? ''}', autoOpen: '${m['id']}', popAfter: true)));
       }
