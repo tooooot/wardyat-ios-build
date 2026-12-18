@@ -415,9 +415,24 @@ function shopSetPrice(id,d,cur){var n=Math.max(5,Math.min(5000,cur+d));rpost('/a
 pgShopPr=function(){if(!(AP&&AP.role=='shop'&&RD.menu))return _pgShopPr();var h='<div class="page mi"><div class=pgh>أسعار فريقي</div><div class=sub style="margin-bottom:6px">تُطبَّق على فنييك الذين لم يضعوا سعراً خاصاً</div>';
  (RD.menu.crafts||[]).forEach(function(c){h+='<div class=sub style="font-weight:800;margin-top:8px">'+(c.name||c.id)+'</div>';(c.services||[]).forEach(function(x){var o=x.price>0,v=o?x.price:x.base;h+='<div class=pr><span class=ic>'+(x.icon||'🔧')+'</span><div style="flex:1"><b>'+x.name+'</b><small>'+(o?'سعر المحل':'السعر المبدئي')+'</small></div><i onclick="shopSetPrice(\''+x.id+'\',-5,'+v+')">−</i><b class=pv2>'+ar(v)+'</b><i onclick="shopSetPrice(\''+x.id+'\',5,'+v+')">+</i></div>'})});
  return h+'</div>'};
-pgShopFin=function(){if(!(AP&&AP.role=='shop'&&RD.pst))return _pgShopFin();var t=RD.pst.totals||{},h='<div class="page mi"><div class=pgh>المالية</div><div class=stats><div><b>'+ar(t.accrued||0)+'</b><small>مستحق لمحلك</small></div><div><b>'+ar(t.paid||0)+'</b><small>مدفوع</small></div><div><b>'+ar(t.orders||0)+'</b><small>طلبات</small></div></div>';
+pgShopFin=function(){if(!(AP&&AP.role=='shop'&&RD.pst))return _pgShopFin();var t=RD.pst.totals||{},h='<div class="page mi"><div class=pgh>المالية</div><div class=stats style="display:flex;gap:8px;margin:8px 0;text-align:center">'+[[t.accrued,'مستحق لمحلك'],[t.paid,'مدفوع'],[t.orders,'طلبات']].map(function(a){return '<div style="flex:1;background:#fff;border-radius:14px;padding:10px 4px"><b style="font-size:20px;display:block">'+ar(a[0]||0)+'</b><small style="color:#778">'+a[1]+'</small></div>'}).join('')+'</div>';
  var it=RD.pst.items||[];if(!it.length)h+='<div class=sub style="text-align:center;margin-top:30px">لا حركات بعد</div>';
  it.slice(0,30).forEach(function(x){h+='<div class=card><b>'+(x.worker||'فني')+'</b><div class=sub>حصة محلك '+R(x.share||0)+' من '+R(x.collected||0)+' · '+({accrued:'مستحقة',paid:'مدفوعة',held:'معلّقة',void:'ملغاة'}[x.status]||x.status)+'</div></div>'});
+ return h+'</div>'};
+
+/* ===== الشكاوى الحقيقية: المحل والمشرف والمالك ===== */
+function tkLoad(){if(!AP||(AP.role!='shop'&&AP.role!='sup'&&AP.role!='own'))return;var u=AP.role=='shop'?(AP.shopToken?'/api/partner/'+AP.shopToken+'/tickets':null):'/api/admin/tickets?status=all';if(!u)return;
+ rget(u).then(function(j){RD.tk=j.items||[];try{draw()}catch(e){}}).catch(function(){})}
+setTimeout(function w(){if(AP){tkLoad();setInterval(tkLoad,15000)}else setTimeout(w,200)},600);
+function tkOpen(){try{top.postMessage(JSON.stringify({type:'tickets'}),'*')}catch(e){}}
+var _pgChase=pgChase;
+pgChase=function(){if(!(AP&&RD.tk&&(AP.role=='shop'||AP.role=='sup'||AP.role=='own')))return _pgChase();
+ var op=RD.tk.filter(function(t){return /^open/.test(t.status)}),cl=RD.tk.filter(function(t){return !/^open/.test(t.status)}),h='<div class="page mi"><div class=pgh>'+(op.length?'يحتاج قرارك':'باقي الطلبات')+'</div>';
+ if(!op.length)h+='<div class=sub style="text-align:center;margin:30px 0">✓ لا شكوى مفتوحة الآن</div>';
+ op.forEach(function(t){h+='<div class=card style="border-right:5px solid #c62828"><b>⚠️ '+(t.categoryName||'شكوى')+(t.craft&&RCR[t.craft]?' · '+RCR[t.craft]:'')+'</b><div class=sub>'+(t.text||'')+'</div><div class=sub>'+(t.workerName?'الفني: '+t.workerName+' · ':'')+(t.customerName?'العميل: '+t.customerName:'')+'</div><div class=btn onclick="tkOpen()">افتح الشكوى وقرّر</div></div>'});
+ h+='<div class=sub style="margin:14px 0 6px;font-weight:800">الأرشيف</div>';
+ if(!cl.length)h+='<div class=sub>لا شكاوى مغلقة بعد</div>';
+ cl.slice(0,30).forEach(function(t){var bad=t.status=='upheld';h+='<div class=card style="border-right:5px solid '+(bad?'#e8a600':'#2e9e5b')+'"><b>'+(t.categoryName||'شكوى')+(t.workerName?' · '+t.workerName:'')+'</b><div class=sub>'+({resolved:'اتُّخذ إجراء',upheld:'ثبت البلاغ',rejected:'لم يثبت'}[t.status]||t.status)+'</div></div>'});
  return h+'</div>'};
 rbind();
 </script></body></html>

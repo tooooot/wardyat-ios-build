@@ -128,4 +128,19 @@
       if (TAB === 'team') redraw();
     }).catch(function () {});
   })();
+
+  /* مالية المالك الحقيقية (قراءة) */
+  if (A.role === 'own' && typeof pFinOwn === 'function') {
+    var FINR = null;
+    pFinOwn = function () {
+      if (!FINR) return '<div class=sub style="text-align:center;margin-top:40px">جارٍ التحميل…</div>';
+      function n(v) { return ar(Math.round((v || 0) * 100) / 100); }
+      var rows = [['طلبات بعمولة', FINR.orders], ['محصّل من الفنيين (ريال)', FINR.collectedFromWorkers], ['مستحق على الفنيين (ريال)', FINR.dueFromWorkers], ['حصة المنصة (ريال)', FINR.platformShare], ['حصص الكفلاء المستحقة (ريال)', FINR.sponsorAccrued], ['حصص الكفلاء المعلّقة (ريال)', FINR.sponsorHeld], ['حصص الكفلاء المدفوعة (ريال)', FINR.sponsorPaid]];
+      var h = '<div class=hero style="margin:12px"><small>مستحق على الفنيين (ريال)</small><b>' + n(FINR.dueFromWorkers) + ' ريال</b></div><div class=c>';
+      rows.forEach(function (r) { h += '<div class=tr><div class=tx>' + r[0] + '</div><b>' + n(r[1]) + '</b></div>'; });
+      h += '</div><div class=btn onclick="host(\'finance\')">افتح الشاشة المالية الكاملة</div>';
+      return h;
+    };
+    fetch(A.api + '/api/admin/finance', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { FINR = j; redraw(); }).catch(function () {});
+  }
 })();
