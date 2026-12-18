@@ -448,5 +448,23 @@ drawC=function(){_drawC();if(!(AP&&AP.role=='cust'&&RQ))return;var el=document.g
 var _drawT2=drawT;
 drawT=function(){_drawT2();if(!(AP&&AP.role=='tech'&&RQ))return;var el=document.getElementById('Ts');if(!el||document.getElementById('tDet'))return;
  var b=document.createElement('div');b.id='tDet';b.className='btn g';b.style.margin='8px 14px';b.textContent='تفاصيل الطلب · تقرير الإغلاق · بلاغ';b.onclick=openOrd;el.appendChild(b)};
+
+/* ===== أسعاري الحقيقية بشكل البروتوتايب (الفني) ===== */
+function pLoad(){if(!AP||AP.role!='tech')return;
+ rget('/api/me').then(function(j){RD.me=j.worker||(j.user&&j.user.worker)||null;try{draw()}catch(e){}}).catch(function(){});
+ rget('/api/catalog').then(function(j){RD.cat=j.catalog||{};try{draw()}catch(e){}}).catch(function(){})}
+setTimeout(function w(){if(AP)pLoad();else setTimeout(w,200)},700);
+function pSave(b){rpost('/api/worker/prices',b).then(function(){pLoad()}).catch(function(){})}
+function pCur(x){var w=RD.me||{};return (w.prices&&w.prices[x.id]>0)?w.prices[x.id]:(x.price||x.base||0)}
+function pStep(id,d){var w=RD.me||{},sv=((RD.cat||{})[w.craft]||[]).filter(function(x){return x.id==id})[0];if(!sv)return;var n=Math.max(5,Math.min(5000,pCur(sv)+d));w.prices=w.prices||{};w.prices[id]=n;draw();pSave({prices:(function(o){o[id]=n;return o})({})})}
+function pOff(id){var w=RD.me||{},a=(w.disabledServices||[]).slice(),i=a.indexOf(id);if(i<0)a.push(id);else a.splice(i,1);w.disabledServices=a;draw();pSave({disabled:a})}
+function pCar(){var w=RD.me||{};w.hasCar=!w.hasCar;draw();pSave({hasCar:w.hasCar})}
+var _pgPrice=pgPrice;
+pgPrice=function(){var w=RD.me;if(!(AP&&AP.role=='tech'&&w&&RD.cat))return _pgPrice();var list=(RD.cat[w.craft]||[]),off=w.disabledServices||[],own=w.prices||{},my=w.myServices||[];
+ var h='<div class="page mi"><div class=pgh>قائمة أسعاري · '+resc(RCR[w.craft]||'')+'</div><div class="card fr'+(w.hasCar?' on':'')+'"><div style="flex:1"><b>🏅 كشف مجاني</b><small style="display:block;color:#778">يصلك الطلب أولاً قبل الأقرب</small></div><u id=tFree onclick="pCar()">'+(w.hasCar?'مفعّل':'متوقف')+'</u></div><div class=sub style="margin:4px 0 6px">سعرك الخاص أولاً، ثم قائمة المحل، ثم سعر السوق، ثم السعر المبدئي</div>';
+ list.forEach(function(x){var o=off.indexOf(x.id)>=0,v=pCur(x),mine=own[x.id]>0;
+  h+='<div class="pr'+(o?' off':'')+'"><span class=ic>'+(x.icon||'🔧')+'</span><div style="flex:1"><b>'+resc(x.name)+'</b><small>'+(mine?'سعري الخاص':'السعر المبدئي')+'</small></div><i onclick="pStep(\''+x.id+'\',-5)">−</i><b class=pv2>'+ar(v)+'</b><i onclick="pStep(\''+x.id+'\',5)">+</i><u onclick="pOff(\''+x.id+'\')">'+(o?'متوقفة':'مفعّلة')+'</u></div>'});
+ my.forEach(function(x){h+='<div class=pr><span class=ic>'+(x.icon||'🔧')+'</span><div style="flex:1"><b>'+resc(x.name)+'</b><small>خدمتي</small></div><b class=pv2>'+ar(x.price||0)+'</b></div>'});
+ return h+'<div class=btn id=tNew onclick="top.postMessage(JSON.stringify({type:\'prices\'}),\'*\')">➕ أضف خدمة غير موجودة</div></div>'};
 rbind();
 </script></body></html>
