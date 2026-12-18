@@ -141,13 +141,13 @@ def ptour(role):
 
 for _r, _t in [('cust', 'عميل'), ('tech', 'فني'), ('shop', 'محل'), ('sup', 'مشرف'), ('own', 'مالك'), ('est', 'مؤسسة'), ('cust0', 'عميل جديد')]:
     test('PR_' + _r, 'جولة تطبيق البروتوتايب', _t, ['يفتح ?shell=3', 'يمر على التبويبات'], 'كل تبويب من البروتوتايب نفسه')(ptour(_r))
-'''
-open(sys.argv[2], 'w').write(head + tour + tail)
+
 
 def oldtour(role):
     def fn(t):
         tok = TOKEN[role]
         t.open(tok)
+        t.pg.goto(H + '/', wait_until='load', timeout=90000)
         t.pg.on('pageerror', lambda e: print('PAGEERR old', role, str(e)[:300], flush=True))
         t.wait(7000)
         _d = t.find('شكراً', scroll=False)
@@ -167,3 +167,5 @@ def oldtour(role):
 
 
 test('OLD_tech', 'الكود القديم: الحملة', 'فني', ['يفتح بلا ?shell', 'يفتح الحملة القديمة'], 'الحملة كما كانت في الكود القديم')(oldtour('tech'))
+'''
+open(sys.argv[2], 'w').write(head + tour + tail)
