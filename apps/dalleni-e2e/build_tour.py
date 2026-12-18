@@ -143,3 +143,27 @@ for _r, _t in [('cust', 'عميل'), ('tech', 'فني'), ('shop', 'محل'), ('s
     test('PR_' + _r, 'جولة تطبيق البروتوتايب', _t, ['يفتح ?shell=3', 'يمر على التبويبات'], 'كل تبويب من البروتوتايب نفسه')(ptour(_r))
 '''
 open(sys.argv[2], 'w').write(head + tour + tail)
+
+def oldtour(role):
+    def fn(t):
+        tok = TOKEN[role]
+        t.open(tok)
+        t.pg.on('pageerror', lambda e: print('PAGEERR old', role, str(e)[:300], flush=True))
+        t.wait(7000)
+        _d = t.find('شكراً', scroll=False)
+        if _d:
+            t.click(_d['x'], _d['y'])
+        t.shot('الرئيسية القديمة')
+        for label in ('اختر زميلك', 'فريقي'):
+            f = t.find(label, scroll=True)
+            if f:
+                t.click(f['x'], f['y'])
+                t.wait(3500)
+                t.shot('الحملة القديمة بعد ' + label)
+                break
+        else:
+            print('OLDDBG لم أجد زر الحملة', flush=True)
+    return fn
+
+
+test('OLD_tech', 'الكود القديم: الحملة', 'فني', ['يفتح بلا ?shell', 'يفتح الحملة القديمة'], 'الحملة كما كانت في الكود القديم')(oldtour('tech'))
