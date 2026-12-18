@@ -209,9 +209,9 @@ var PS=[{i:'🔔',t:'فعّل الإشعارات',s:'حتى لا يفوتك طل
 function acctCard(){return '<div class=c style="background:#1a2033;color:#fff"><div class=tr onclick="dmStart()" style="cursor:pointer;border:0"><div class=tx>🎬 عرض الشاشات بإصبع تلقائي<small style="display:block;color:#b9c0d4">شاهد التطبيق يعمل كاملاً بكل الأدوار</small></div><span>‹</span></div></div><div class=c style="border:2px dashed #233d7b;background:#f4f6ff"><div class=tr><div class=tx>تبديل الدور</div><span>‹</span></div><div class=tr><div class=tx style="color:#c62828">حذف حسابي</div><span>‹</span></div></div>'}
 function stepDo(i){PD[i]=1;var f=PS.findIndex(function(x,i){return !PD[i]});if(f>=0)PC=f;draw()}
 function pstTiles(){return '<div><b>٢</b><small>اليوم</small></div><div><b>'+(R=='tech'?'٢٦٠':'٣٠')+'</b><small>ريال</small></div><div><b>٤٫٨</b><small>تقييمك</small></div>'}
-function profTop(){var h='<div class=sub style="margin:10px 14px 0;font-weight:800;color:#233d7b">ملخصي (أمثلة)</div>';
+function profTop(){var h='<div class=sub style="margin:10px 14px 0;font-weight:800;color:#233d7b">ملخصي'+(window.APP?'':' (أمثلة)')+'</div>';
  if(R=='sup'||R=='own')h+='<div class=stats style="margin:6px 14px"><div><b>٢</b><small>شكاوى حيّك</small></div><div><b>١</b><small>تنتظرك</small></div><div><b>٤</b><small>محلات</small></div></div>';
- else h+='<div class=stats style="margin:6px 14px"><div><b>٢</b><small>اليوم</small></div><div><b>'+(R=='tech'?'٢٦٠':'٣٠')+'</b><small>ريال</small></div><div><b>٤٫٨</b><small>تقييمك</small></div></div>';
+ else h+='<div class=stats style="margin:6px 14px">'+pstTiles()+'</div>';
  if(R=='tech')h+='<div class=c style="text-align:center"><small>🏅 أوسمتك من محلك</small><div style="font-size:17px;font-weight:800;margin-top:4px">'+(BG['أبو سالم'].length?bgh('أبو سالم'):'لا أوسمة بعد')+'</div><small>تظهر للعميل، وتقدّمك في قائمته</small></div>';
  if(R=='tech'||R=='shop')h+='<div class=c onclick="TAB=\'pr\';draw()" style="cursor:pointer;border:2px solid #25d366"><div class=tr><div class=tx><b>🏷️ '+(R=='shop'?'أسعار فريقي':'أسعاري')+'</b><small style="display:block">'+(R=='shop'?'سعر كل خدمة لفنييك':'كشف مجاني وسعر كل بند')+'</small></div><span>‹</span></div></div>';
  if(R=='tech')h+=techExtra();
