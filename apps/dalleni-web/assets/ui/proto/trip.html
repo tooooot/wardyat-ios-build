@@ -343,6 +343,7 @@ function pgInvReal(){var s=RD.st,items=s.items||[],inv=s.invoices||[],cur=inv.le
  items.forEach(function(x){h+='<div class=l><span>'+resc(RCR[x.craft]||'طلب')+' · '+rmoney(x.collected)+' ريال</span><b style="color:#1f7a4d">+'+rmoney(x.collected)+'</b></div><div class=l><span>'+(x.dispute?'عمولة الطلب (اعتراض)':'عمولة الطلب')+'</span><b style="color:#c62828">−'+rmoney(x.due)+'</b></div>'});
  h+='<div class=l><span><b>رصيدك المتبقي</b></span><b>'+rmoney(t.earned)+' ريال</b></div></div>';
  if(items.length)h+='<div class=card><b>توزيعها</b><div class=l><span>المنصة</span><b>'+rmoney(pl)+'</b></div><div class=l><span>المحل</span><b>'+rmoney(sp)+'</b></div></div>';
+ h+='<div class=btn onclick="top.postMessage(JSON.stringify({type:\'techfin\'}),\'*\')">سدّدتُ العمولة / اعتراض / كشف كامل</div>';
  return h+'</div>'}
 function ordReal(){var l=RD.ord||[],h='';l.forEach(function(x){var cn=x.craftName||RCR[x.craft]||'طلب',bad={disputed:1,cancelled:1,rejected:1,frozen:1}[x.status],ok=x.status=='done';
   h+='<div class="ocard'+(bad?' r':ok?' g':'')+'" onclick="top.postMessage(JSON.stringify({type:\'order\',id:\''+resc(x.id)+'\'}),\'*\')"><b>'+resc(cn+(x.desc?' · '+String(x.desc).slice(0,40):''))+'</b><div class=pv>'+resc(x.statusText||RSTT[x.status]||'قيد المتابعة')+'</div>'+(x.price?'<div class=pv>السعر '+rmoney(x.price)+' ريال</div>':'')+'</div>'});

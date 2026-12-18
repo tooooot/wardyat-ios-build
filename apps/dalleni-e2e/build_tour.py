@@ -62,6 +62,30 @@ def tour(role):
                 notes.append('%s: %s' % (label, str(e)[:80]))
         if notes:
             print('ملاحظات', role, notes, flush=True)
+        if role == 'tech':
+            def tripf():
+                for f in t.pg.frames:
+                    if 'trip.html' in f.url:
+                        return f
+            for nm, act in [('أسعاري', lambda: fr.locator('text=أسعاري').first.click(timeout=6000)),
+                            ('محل-أقرب', lambda: fr.locator('text=محل أقرب لك').first.click(timeout=6000)),
+                            ('سداد-العمولة', None)]:
+                try:
+                    t.pg.goto(H + '/?shell=3', wait_until='load', timeout=90000)
+                    t.wait(9000)
+                    fr = t.pg.frame_locator('iframe').first
+                    if act is None:
+                        fr.locator('.nav div', has_text='المالية').first.click(timeout=6000)
+                        t.wait(2500)
+                        tripf().locator('.btn', has_text='سدّدتُ العمولة').first.click(timeout=6000)
+                    else:
+                        fr.locator('.nav div', has_text='ملفي').first.click(timeout=6000)
+                        t.wait(2500)
+                        act()
+                    t.wait(3500)
+                    t.shot(nm)
+                except Exception as e:
+                    print('ملاحظة-وظيفة', nm, str(e)[:160], flush=True)
     return fn
 
 

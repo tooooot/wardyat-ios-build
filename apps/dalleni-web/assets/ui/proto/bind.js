@@ -193,6 +193,7 @@
     var last = '';
     var d0 = window.draw;
     window.draw = function () {
+      if (A.role === 'tech' && window.TAB === 'pr') { TAB = 'prof'; host('prices'); }
       var r = d0.apply(this, arguments);
       try { var s = 'p_' + A.role + '_' + TAB + (window.FL ? '_flow' + FL : ''); if (s !== last) { last = s; eye({ screen: s }); eye({ type: 'tab', tab: TAB }); } } catch (e) {}
       return r;
