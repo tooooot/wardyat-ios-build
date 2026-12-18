@@ -28,6 +28,7 @@ void _listen(BuildContext context, String role) {
       switch (m['type']) {
         case 'logout': session.logout(); return;
         case 'delete': AccountScreen.deleteFlow(context); return;
+        case 'toast': ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${m['text']}'))); return;
         case 'claim': showInviteClaim(context); return;
         case 'profile':
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('ملفي')), body: role == 'tech' ? const ShellTechProfile() : ShellCustProfile())));
