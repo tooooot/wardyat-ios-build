@@ -181,5 +181,26 @@ def ownold(t):
 
 
 test('OLD_own', 'الكود القديم: المالك', 'مالك', ['يفتح بلا ?shell', 'يمر على الشريط'], 'شريط المالك كما في المتجر')(ownold)
+
+
+def oldrole(role):
+    def fn(t):
+        tok = TOKEN[role] if role != 'cust' else register('0500000777', 'سعد العميل')[0]
+        if role == 'cust':
+            try_request(tok)
+        t.open(tok)
+        t.pg.goto(H + '/', wait_until='load', timeout=90000)
+        t.wait(9000)
+        _d = t.find('شكراً', scroll=False)
+        if _d:
+            t.click(_d['x'], _d['y'])
+        t.shot('القديم: ' + role + ' الرئيسية')
+        for i, x in enumerate((300, 215, 130, 45)):
+            t.click(x, 795); t.wait(3500); t.shot('القديم: %s تبويب %d' % (role, i + 1))
+    return fn
+
+
+for _r, _t in [('cust', 'عميل'), ('shop', 'محل'), ('sup', 'مشرف'), ('est', 'مؤسسة')]:
+    test('OLDR_' + _r, 'الكود القديم: ' + _t, _t, ['يفتح بلا ?shell', 'يمر على الشريط'], 'الشكل القديم')(oldrole(_r))
 '''
 open(sys.argv[2], 'w').write(head + tour + tail)
