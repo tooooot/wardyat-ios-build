@@ -168,5 +168,18 @@ def oldtour(role):
 
 
 test('OLD_tech', 'الكود القديم: الحملة', 'فني', ['يفتح بلا ?shell', 'يفتح الحملة القديمة'], 'الحملة كما كانت في الكود القديم')(oldtour('tech'))
+
+
+def ownold(t):
+    tok = TOKEN['own']
+    t.open(tok)
+    t.pg.goto(H + '/', wait_until='load', timeout=90000)
+    t.wait(9000)
+    t.shot('المالك القديم: اليوم')
+    for nm, x in (('الحملة', 290), ('الطلبات', 195), ('الرسائل', 117), ('الأشخاص', 40)):
+        t.click(x, 795); t.wait(3500); t.shot('المالك القديم: ' + nm)
+
+
+test('OLD_own', 'الكود القديم: المالك', 'مالك', ['يفتح بلا ?shell', 'يمر على الشريط'], 'شريط المالك كما في المتجر')(ownold)
 '''
 open(sys.argv[2], 'w').write(head + tour + tail)
