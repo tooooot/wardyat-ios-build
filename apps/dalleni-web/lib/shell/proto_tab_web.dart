@@ -10,7 +10,7 @@ import 'tech_profile.dart';
 import 'cust_profile.dart';
 import '../ui/account.dart' show AccountScreen;
 import '../ui/net/invite_claim.dart' show showInviteClaim;
-import 'package:flutter/material.dart' show AppBar, MaterialPageRoute, Navigator, Scaffold, Text;
+import 'package:flutter/material.dart';
 
 final _made = <String>{};
 bool _listening = false;
