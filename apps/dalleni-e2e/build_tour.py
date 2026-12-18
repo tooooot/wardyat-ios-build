@@ -267,5 +267,32 @@ def ownbtn(t):
 
 
 test('OWN_btn', 'أزرار المالك', 'مالك', ['يضغط أزرار كل تبويب'], 'كل زر يستجيب')(ownbtn)
+
+
+def ownbtn2(t):
+    LOGB.clear()
+    fin0 = api('GET', '/api/admin/finance', token='towner')[1]
+    LOGB.append('المالية قبل: مستحق %s · محصّل %s · حصة المنصة %s' % (fin0.get('dueFromWorkers'), fin0.get('collectedFromWorkers'), fin0.get('platformShare')))
+    t.open('towner'); t.tap('المالية'); t.wait(2500)
+    act(t, 'تذكير يدوي', 'المالية: تذكير يدوي')
+    t.open('towner'); t.tap('المالية'); t.wait(2500)
+    act(t, 'سوِّ ما وصل', 'المالية: سوِّ ما وصل')
+    for lbl in ('تأكيد', 'نعم', 'سوِّ', 'حفظ'):
+        n = t.find(lbl, scroll=False)
+        if n and n['y'] > 300:
+            t.click(n['x'], n['y'], 3000); t.shot('المالية: بعد ' + lbl); break
+    fin1 = api('GET', '/api/admin/finance', token='towner')[1]
+    LOGB.append('المالية بعد: مستحق %s · محصّل %s · حصة المنصة %s' % (fin1.get('dueFromWorkers'), fin1.get('collectedFromWorkers'), fin1.get('platformShare')))
+    t.open('towner'); t.tap('المالية'); t.wait(2500); act(t, 'أضف', 'المالية: أضف حساب الفني')
+    t.open('towner'); t.tap('فريقي'); t.wait(2500); t.tap('الأشخاص'); t.wait(2500)
+    LOGB.append('عناصر الأشخاص: ' + ' | '.join(n['t'][:30] for n in t.nodes() if 90 < n['y'] < 330)[:700])
+    t.shot('الأشخاص: البداية')
+    t.open('towner'); t.tap('الرسائل'); t.wait(2500)
+    LOGB.append('عناصر الرسائل: ' + ' | '.join(n['t'][:40] for n in t.nodes() if 90 < n['y'] < 700)[:400])
+    open(os.path.join(OUT, 'own-actions2.txt'), 'w').write('\n'.join(LOGB))
+    print('\n'.join(LOGB), flush=True)
+
+
+test('OWN_btn2', 'أزرار المالك ٢', 'مالك', ['المالية والأشخاص'], 'الأزرار تعمل')(ownbtn2)
 '''
 open(sys.argv[2], 'w').write(head + tour + tail)
