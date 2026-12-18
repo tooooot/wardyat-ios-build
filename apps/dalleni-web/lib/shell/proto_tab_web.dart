@@ -99,7 +99,8 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
   }
   final frame = HtmlElementView(key: ValueKey(id), viewType: id);
   final team = pages['team'];
-  final trip = (role == 'own' || role == 'sup') ? pages['trip'] : null;
+  // «الطلبات» للمالك والمشرف: صفحة البروتوتايب نفسها (الشكاوى والأرشيف)، والطلبات الجارية القديمة في «فريقي ← الجارية»
+  final Widget Function(BuildContext)? trip = null;
   if (team == null || role == 'est' || role == 'cust') {
     return ValueListenableBuilder<int>(valueListenable: routesOver, builder: (_, over, _) { _applyHit(over > 0, false); return frame; });
   }
