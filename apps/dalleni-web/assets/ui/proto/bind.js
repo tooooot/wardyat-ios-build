@@ -26,7 +26,7 @@
   function setOrders(items) {
     var rows = items.map(reqRow);
     if (A.role === 'cust') { ORC.length = 0; rows.forEach(function (r) { ORC.push(r); }); }
-    else { ORD.length = 0; rows.forEach(function (r) { ORD.push(r); }); }
+    else { window.NCUST = rows.length; ORD.length = 0; rows.forEach(function (r) { ORD.push(r); }); }
   }
   function ordersPath() {
     var tok = A.shopToken;
@@ -165,4 +165,43 @@
       redraw();
     }).catch(function () {});
   }
+
+  /* «فريق»: بلاغات فنيّيك (المُبلِّغ فني) من الخادم؛ «عميل»: عدد الطلبات الحقيقية */
+  if (A.role === 'shop' || A.role === 'sup' || A.role === 'own') {
+    var tu = A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/tickets' : null) : '/api/admin/tickets?status=all';
+    if (tu) fetch(A.api + tu, { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) {
+      var w = (j.items || []).filter(function (t) { return t.reporter === 'worker'; });
+      var isOpen = function (t) { return /^open/.test(t.status); };
+      window.TKW = w;
+      tcn = function () { return w.filter(isOpen).length; };
+      pTC = function () {
+        var h = '<div class=sub style="text-align:center;margin:10px 0">بلاغات فنيّيك وكل ما يخصّهم هنا. شكاوى العملاء في «الطلبات».</div>';
+        if (!w.length) h += '<div class=sub style="text-align:center;margin-top:30px">لا بلاغات من فنيّيك بعد</div>';
+        w.slice().sort(function (a, b) { return isOpen(b) - isOpen(a); }).forEach(function (t) {
+          var c = isOpen(t) ? '#c62828' : '#2e9e5b';
+          h += '<div class=opt2 style="border-right:6px solid ' + c + '" onclick="host(\'tickets\')"><span class=ms>flag</span><div><b>' + (t.workerName || 'فني') + '</b><small>' + (t.categoryName || '') + (t.text ? ' · ' + String(t.text).slice(0, 50) : '') + '</small></div><span class=pt style="background:' + c + '22;color:' + c + '">' + (isOpen(t) ? 'ينتظر قرارك' : 'مغلق') + '</span></div>';
+        });
+        return '<div style="padding:0 14px">' + h + '</div>';
+      };
+      redraw();
+    }).catch(function () {});
+  }
+
+  /* العين: ما يجري داخل صفحات البروتوتايب يصل التطبيق ليُسجَّل كبقية الشاشات */
+  (function () {
+    function eye(o) { try { top.postMessage(JSON.stringify(Object.assign({ type: 'eye' }, o)), '*'); } catch (e) {} }
+    var last = '';
+    var d0 = window.draw;
+    window.draw = function () {
+      var r = d0.apply(this, arguments);
+      try { var s = 'p_' + A.role + '_' + TAB + (window.FL ? '_flow' + FL : ''); if (s !== last) { last = s; eye({ screen: s }); eye({ type: 'tab', tab: TAB }); } } catch (e) {}
+      return r;
+    };
+    document.addEventListener('click', function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest('[id],.btn,.nav div,.opt2,.tr') : null;
+      if (!el) return;
+      var k = el.id || (el.className && String(el.className).split(' ')[0]) || el.tagName;
+      eye({ tap: 'p_' + k.replace(/[0-9]+/g, '') });
+    }, true);
+  })();
 })();
