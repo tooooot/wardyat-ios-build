@@ -38,6 +38,9 @@ def tour(role):
         if _d:
             t.click(_d['x'], _d['y'])
         t.shot('الشاشة الأولى')
+        for f in t.pg.frames:
+            if 'trip.html' in f.url:
+                print('FIRSTDBG', role, f.evaluate("() => JSON.stringify([S.P, !!RQ, RQ && RQ.status, typeof AP, AP && AP.role, S.al])"), flush=True)
         notes = []
         for label in TABS[role][1:] if role not in ('cust', 'tech') else TABS[role][1:]:
             try:
