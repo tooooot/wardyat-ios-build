@@ -7,6 +7,9 @@ on:
       live:
         description: "الواجهة تُحمَّل من الخادم مباشرة (true) أو مضمّنة (false)"
         default: "false"
+      suffix:
+        description: "ذيل الرابط في الوضع الحي، مثل ?shell=3"
+        default: ""
 
 jobs:
   build:
@@ -30,7 +33,7 @@ jobs:
           import json
           p = 'capacitor.config.json'
           j = json.load(open(p))
-          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
+          j['server'] = {'url': 'https://moallem.wardyat.net' + ${{ toJSON(inputs.suffix) }}, 'allowNavigation': ['moallem.wardyat.net']}
           json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
           print(json.dumps(j['server']))
           PY
