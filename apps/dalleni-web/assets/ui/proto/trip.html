@@ -93,7 +93,7 @@ body.emb{background:#f4f1ea;overflow:hidden}.emb .row{padding:0;gap:0;display:bl
 <div class=foot>العدّاد والحركة مسرّعان في العرض. المبالغ والعمولة أمثلة.</div>
 <div id=fg>👆</div>
 <script>
-var AP=(window.parent&&window.parent.APP)||null,RD={},RCR={};
+var AP=null,RD={},RCR={};
 
 var CAT=[{id:'pl_check',i:'🔍',n:'كشف',p:25},{id:'pl_leak',i:'💧',n:'تسريب',p:50},{id:'pl_clog',i:'🚽',n:'انسداد',p:60},{id:'pl_mixer',i:'🚿',n:'خلاط',p:45},{id:'pl_heater',i:'♨️',n:'سخان',p:75},{id:'pl_pump',i:'⛽',n:'مضخة',p:90},{id:'pl_toilet',i:'🚾',n:'مرحاض',p:65},{id:'pl_pipe',i:'🔩',n:'تمديد',p:100}];
 function cat(id){return CAT.filter(function(x){return x.id==id})[0]||S.cu.filter(function(x){return x.id==id})[0]}
@@ -348,8 +348,10 @@ function ordReal(){var l=RD.ord||[],h='';l.forEach(function(x){var cn=x.craftNam
   h+='<div class="ocard'+(bad?' r':ok?' g':'')+'" onclick="top.postMessage(JSON.stringify({type:\'order\',id:\''+resc(x.id)+'\'}),\'*\')"><b>'+resc(cn+(x.desc?' · '+String(x.desc).slice(0,40):''))+'</b><div class=pv>'+resc(x.statusText||RSTT[x.status]||'قيد المتابعة')+'</div>'+(x.price?'<div class=pv>السعر '+rmoney(x.price)+' ريال</div>':'')+'</div>'});
  if(!h)h='<div class=sub style="text-align:center;margin-top:40px">لا طلبات بعد</div>';
  return '<div class=page><div class=pgh>الطلبات</div>'+h+'</div>'}
-if(AP){var _op=AP.role=='cust'?['/api/requests/active',function(j){return j.request?[j.request]:[]}]:AP.role=='tech'?['/api/worker/requests',function(j){return j.assigned||[]}]:(AP.role=='shop'&&AP.shopToken)?['/api/partner/'+AP.shopToken+'/orders',function(j){return j.items||[]}]:(AP.role=='sup'||AP.role=='own')?['/api/admin/requests',function(j){return j.items||[]}]:null;
+function rbind(){AP=(window.parent&&window.parent.APP)||null;if(!AP){if((rbind.n=(rbind.n||0)+1)<60)setTimeout(rbind,150);return}
+var _op=AP.role=='cust'?['/api/requests/active',function(j){return j.request?[j.request]:[]}]:AP.role=='tech'?['/api/worker/requests',function(j){return j.assigned||[]}]:(AP.role=='shop'&&AP.shopToken)?['/api/partner/'+AP.shopToken+'/orders',function(j){return j.items||[]}]:(AP.role=='sup'||AP.role=='own')?['/api/admin/requests',function(j){return j.items||[]}]:null;
  rget('/api/config').then(function(c){(c.crafts||[]).forEach(function(x){RCR[x.id]=x.name})}).catch(function(){}).then(function(){
   if(_op)rget(_op[0]).then(function(j){RD.ord=_op[1](j);try{draw()}catch(e){}}).catch(function(){});
   if(AP.role=='tech')rget('/api/worker/statement').then(function(j){RD.st=j;try{draw()}catch(e){RD.derr=String(e&&e.message||e)}}).catch(function(e){RD.err=String(e&&e.message||e)})})}
+rbind();
 </script></body></html>
