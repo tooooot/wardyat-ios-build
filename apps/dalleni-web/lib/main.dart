@@ -19,6 +19,7 @@ import 'shell/app_shell.dart';
 import 'shell/cust_profile.dart';
 import 'shell/segmented.dart';
 import 'shell/proto_tab.dart';
+import 'shell/route_cover.dart';
 import 'shell/tech_tree.dart';
 import 'shell/tech_profile.dart';
 import 'shell/tech_finance.dart';
@@ -159,7 +160,7 @@ class _DalleniAppState extends State<DalleniApp> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(valueListenable: I18n.lang, builder: (_, lang, _) => MaterialApp(
         navigatorKey: navKey,
-        navigatorObservers: [_obs, EyeObserver()],
+        navigatorObservers: [_obs, EyeObserver(), RouteCoverObserver()],
         scaffoldMessengerKey: msgKey,
         title: 'معلم',
         debugShowCheckedModeBanner: false,

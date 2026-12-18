@@ -8,6 +8,7 @@ import '../eye.dart' show Eye;
 import '../ui/footer.dart' show protoActive;
 import '../main.dart' show session;
 import 'orders_tab.dart';
+import 'route_cover.dart';
 import 'tech_profile.dart';
 import 'cust_profile.dart';
 import '../ui/account.dart' show AccountScreen;
@@ -24,6 +25,16 @@ final ValueNotifier<String> _tab = ValueNotifier<String>('');
 /// ارتفاع شريط البروتوتايب العلوي والسفلي: الصفحة الأصلية تُوضع بينهما
 const double _topH = 56, _navH = 62;
 bool _listening = false;
+web.HTMLIFrameElement? _frameEl;
+
+/// الإطار يغطي الشاشة ويأخذ كل لمسة: نقصّ منه ما تحته ويُدار فوقه أزرار أصلية.
+/// فوقه شاشة مفتوحة: لا لمس. تحته الصفحة الأصلية: لا يبقى إلا شريطاه العلوي والسفلي.
+void _applyHit(bool covered, bool overlay) {
+  final f = _frameEl;
+  if (f == null) return;
+  f.style.pointerEvents = covered ? 'none' : 'auto';
+  f.style.setProperty('clip-path', overlay ? 'polygon(0 0,100% 0,100% ${_topH}px,0 ${_topH}px,0 calc(100% - ${_navH}px),100% calc(100% - ${_navH}px),100% 100%,0 100%)' : 'none');
+}
 
 /// رسائل صفحة البروتوتايب إلى التطبيق: {type:'order', id} يفتح محادثة الطلب الحقيقية.
 void _listen(BuildContext context, String role) {
@@ -82,23 +93,33 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
       f.style.border = '0';
       f.style.width = '100%';
       f.style.height = '100%';
+      _frameEl = f;
       return f;
     });
   }
   final frame = HtmlElementView(key: ValueKey(id), viewType: id);
   final team = pages['team'];
   final trip = (role == 'own' || role == 'sup') ? pages['trip'] : null;
-  if (team == null || role == 'est' || role == 'cust') return frame;
+  if (team == null || role == 'est' || role == 'cust') {
+    return ValueListenableBuilder<int>(valueListenable: routesOver, builder: (_, over, _) { _applyHit(over > 0, false); return frame; });
+  }
   return Stack(children: [
     Positioned.fill(child: frame),
     // «الحملة وشجرة فريقي»: الشاشة الأصلية بترتيبها المتسلسل نفسه، بين شريطَي البروتوتايب
-    ValueListenableBuilder<String>(
-      valueListenable: _tab,
-      builder: (c, t, _) => t == 'team'
-          ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: const Key('proto_team_native'), color: const Color(0xFFF4F1EA), child: team(c)))
-          : (t == 'trip' && trip != null)
-              ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: const Key('proto_trip_native'), color: const Color(0xFFF4F1EA), child: trip(c)))
-              : const SizedBox.shrink(),
+    ValueListenableBuilder<int>(
+      valueListenable: routesOver,
+      builder: (c0, over, _) => ValueListenableBuilder<String>(
+        valueListenable: _tab,
+        builder: (c, t, _) {
+          final isTeam = t == 'team', isTrip = t == 'trip' && trip != null;
+          _applyHit(over > 0, isTeam || isTrip);
+          return isTeam
+              ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: const Key('proto_team_native'), color: const Color(0xFFF4F1EA), child: team(c)))
+              : isTrip
+                  ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: const Key('proto_trip_native'), color: const Color(0xFFF4F1EA), child: trip(c)))
+                  : const SizedBox.shrink();
+        },
+      ),
     ),
   ]);
 }
