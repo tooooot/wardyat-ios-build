@@ -87,6 +87,7 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
   }
   final frame = HtmlElementView(key: ValueKey(id), viewType: id);
   final team = pages['team'];
+  final trip = (role == 'own' || role == 'sup') ? pages['trip'] : null;
   if (team == null || role == 'est' || role == 'cust') return frame;
   return Stack(children: [
     Positioned.fill(child: frame),
@@ -95,7 +96,9 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
       valueListenable: _tab,
       builder: (c, t, _) => t == 'team'
           ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: const Key('proto_team_native'), color: const Color(0xFFF4F1EA), child: team(c)))
-          : const SizedBox.shrink(),
+          : (t == 'trip' && trip != null)
+              ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: const Key('proto_trip_native'), color: const Color(0xFFF4F1EA), child: trip(c)))
+              : const SizedBox.shrink(),
     ),
   ]);
 }

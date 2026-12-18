@@ -74,6 +74,22 @@ List<String> _segsFor(String role) => switch (role) {
 
 const _segLabel = {'team': 'فريقي', 'supervisors': 'مشرف', 'shops': 'محل', 'workers': 'فني', 'ests': 'مؤسسة', 'customers': 'العملاء', 'people': 'كل المسجلين'};
 
+/// للغلاف الجديد: الشاشات الأصلية للإدارة نفسها (الطلبات الجارية، الأشخاص) بلا تغيير
+class StaffRequestsView extends StatelessWidget {
+  const StaffRequestsView({super.key});
+  @override
+  Widget build(BuildContext context) => const _RequestsTab();
+}
+
+class StaffPeopleView extends StatelessWidget {
+  const StaffPeopleView({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final role = canonStaffRole('${session.user?['staff']?['role'] ?? 'owner'}');
+    return _PeopleTab(segs: _segsFor(role), initial: 'workers');
+  }
+}
+
 class _PeopleTab extends StatefulWidget {
   final List<String> segs;
   final String initial;

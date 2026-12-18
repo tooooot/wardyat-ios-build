@@ -3016,6 +3016,16 @@ async function admin(req, res, url, body) {
       d.staff[sha('email:' + u.email)] = { name: ROLE_AR[as] + ' (تجربة)', role: as, email: u.email, at: now(), test: true, ...(as === 'area' ? { districts: Object.keys(d.districts || {}).slice(0, 3) } : {}) };
       return send(res, 200, { token: session(u), as, label: ROLE_AR[as] });
     }
+    if (as === 'owner_view') {   // معاينة بصلاحية المالك: قراءة فقط 30 دقيقة، تُسجَّل (قرار المالك 2026-12-18)
+      const u = mkUser('staff_owner_view', '966500009930', 'customer', 'المالك (معاينة)');
+      u.email = 'try-ownerview@dalleni.invalid'; u.emailVerified = true; d.staff = d.staff || {};
+      d.staff[sha('email:' + u.email)] = { name: 'المالك (معاينة)', role: 'owner', email: u.email, at: now(), test: true };
+      const tk = session(u); d.viewTokens = d.viewTokens || {};
+      for (const [k, v] of Object.entries(d.viewTokens)) if (v.exp < now()) { delete d.viewTokens[k]; delete d.sessions[k]; }
+      d.viewTokens[tk] = { userId: u.id, by: req.admin.name, at: now(), exp: now() + 30 * 60e3 };
+      audit('viewAsOwner', { by: req.admin.name }); store.save();
+      return send(res, 200, { token: tk, as, label: 'المالك (معاينة)', minutes: 30 });
+    }
     return fail(res, 400, 'دور غير معروف');
   }
   if (p === '/livetest/cleanup' && m === 'POST') {

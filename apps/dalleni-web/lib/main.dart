@@ -33,6 +33,7 @@ import 'ui/finance_admin.dart' show FinanceAdminScreen;
 import 'ui/net/team_build.dart' show TeamBuildScreen;
 import 'ui/messages.dart' show MessagesView;
 import 'ui/staff_home.dart';
+import 'ui/net/areas.dart' show CampTab;
 import 'ui/footer.dart';
 import 'ui/widgets.dart' show workerTab, customerTab;
 import 'ui/link_bind.dart';
@@ -122,8 +123,8 @@ Map<String, WidgetBuilder> _shellPages(String role) {
       'cust' => {'home': (_) => const CustomerHome(shell: true), 'req': (_) => ShellOrdersTab(role: 'cust')},
       'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ShellTechFinance(), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(embedded: true), (_) => const ShellTechTree()])},
       'shop' => {'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: token), 'fin': (_) => ShopStatement(token: token, embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => TeamBuildScreen(shopToken: token, embedded: true), (_) => TeamTree(path: '/api/partner/$token/team', embedded: true)])},
-      'sup' => {'trip': (_) => ShellOrdersTab(role: 'sup'), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(invitesPath: '/api/admin/invites', embedded: true), (_) => const TeamTree(path: '/api/admin/team', embedded: true)])},
-      'own' => {'trip': (_) => ShellOrdersTab(role: 'own'), 'fin': (_) => const FinanceAdminScreen(embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(invitesPath: '/api/admin/invites', embedded: true), (_) => const TreeAllScreen(embedded: true)])},
+      'sup' => {'trip': (_) => ShSegmented(labels: const ['الطلبات', 'الشكاوى'], pages: [(_) => const StaffRequestsView(), (_) => ShellOrdersTab(role: 'sup')]), 'team': (_) => ShSegmented(labels: const ['الحملة', 'الأشخاص'], pages: [(_) => const CampTab(), (_) => const StaffPeopleView()])},
+      'own' => {'trip': (_) => ShSegmented(labels: const ['الطلبات', 'الشكاوى'], pages: [(_) => const StaffRequestsView(), (_) => ShellOrdersTab(role: 'own')]), 'fin': (_) => const FinanceAdminScreen(embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'الأشخاص'], pages: [(_) => const CampTab(owner: true), (_) => const StaffPeopleView()])},
       'est' => {'req': (_) => const EstHome(initialTab: 1, embedded: true), 'team': (_) => const EstHome(embedded: true)},
       _ => <String, WidgetBuilder>{},
     },
