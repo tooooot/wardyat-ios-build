@@ -90,6 +90,7 @@ def ptour(role):
         except Exception as e:
             print('PRDBG ERR', role, str(e)[:200], flush=True)
         t.shot('الشاشة الأولى')
+        print('FRAMES', role, [f.url[-40:] for f in t.pg.frames], flush=True)
         for f in t.pg.frames:
             if 'trip.html' in f.url:
                 print('FIRSTDBG', role, f.evaluate("() => JSON.stringify([S.P, !!RQ, RQ && RQ.status, typeof AP, AP && AP.role, S.al])"), flush=True)
