@@ -95,6 +95,10 @@ def ptour(role):
                 fr.locator('.nav div', has_text=label).first.click(timeout=6000)
                 t.wait(1800)
                 t.shot(label)
+                if label == 'المالية':
+                    for f in t.pg.frames:
+                        if 'trip.html' in f.url:
+                            print('TRIPDBG', role, f.evaluate("() => { var r; try { r = typeof RD.st + ' ' + JSON.stringify(RD.st).slice(0, 300); pgInvReal(); } catch (e) { r += ' ERR ' + e.message; } return r; }"), flush=True)
             except Exception as e:
                 print('ملاحظة', role, label, str(e)[:120], flush=True)
     return fn
