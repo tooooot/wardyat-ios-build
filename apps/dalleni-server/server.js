@@ -208,7 +208,7 @@ function adminRole(req) {
     const uid = db().sessions[bh.slice(7)]; const u = uid && db().users[uid];
     const em = u && u.emailVerified ? String(u.email || '').toLowerCase() : '';
     const who = em ? identityFor(em) : null;
-    return who ? { ...who, via: 'app', email: em, userName: u.name || null } : null;
+    return who ? { ...who, via: 'app', email: em, userName: u.name || null, test: !!u.test } : null;
   }
   const m = (req.headers.cookie || '').match(/(?:^|;\s*)dl_admin=([a-f0-9]{32})/);
   if (!m || req.headers['x-requested-with'] !== 'dalleni') return null;           // ترويسة مخصصة تمنع CSRF من مواقع أخرى
@@ -2113,7 +2113,7 @@ async function admin(req, res, url, body) {
   }
   if (p === '/reconcile' && m === 'GET') { if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط'); return send(res, 200, require('./lib/directory').reconcile()); }
   if (p === '/decision-map' && m === 'GET') return send(res, 200, require('./lib/decisionmap').view());   // خريطة القرارات: دليل كل دور
-  if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner')) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), sat: satx.of(r), closedBy: r.closedBy || null, internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, districtId: (districts.nearest(r) || {}).id || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
+  if (p === '/requests') return send(res, 200, { items: Object.values(d.requests).filter((r) => (req.admin.test ? !!r.test : (!r.test || (url.searchParams.get('tests') === '1' && req.admin.role === 'owner'))) && inScope(req.admin, r)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 200).map((r) => ({ ...requestView(r), sat: satx.of(r), closedBy: r.closedBy || null, internal: !!r.internal, disputes: r.disputes || [], customerPhone: (d.users[r.customerId] || {}).phone, customerName: (d.users[r.customerId] || {}).name || null, district: (districts.nearest(r) || {}).name || null, districtId: (districts.nearest(r) || {}).id || null, lastAt: ((r.events || []).slice(-1)[0] || {}).at || r.createdAt, recruit: expansion.supply(r), test: !!r.test })) });
   if (p === '/workers' && m === 'GET') return send(res, 200, { items: Object.values(d.workers).filter((w) => !w.test && inScope(req.admin, w)).sort((a, b) => b.createdAt - a.createdAt).map((w) => { const own = Object.values(d.partners || {}).find((x) => x.status === 'active' && ((w.userId && x.userId === w.userId) || (w.phone && x.phone === w.phone))); const base = workerSelf(w); return { ...base, ...(own ? { name: `🏪 صاحب محل «${own.name}» وفني · ${base.name}` } : {}), phone: w.phone, autoVerified: !!w.autoVerified, source: w.source || null, worksFor: w.worksFor || null, noShop: !shoprule.shopOk(w) }; }) });
   if (p === '/shop-signup' && m === 'GET') return send(res, 200, { open: shopSignup.isOpen(), link: `${cfg.baseUrl}/shop`,
     supervisors: Object.entries(d.staff || {}).filter(([, s]) => s.role === 'area' && !s.test).map(([h, s]) => ({ name: s.name, link: `${cfg.baseUrl}/shop?s=${h.slice(0, 10)}` })) });

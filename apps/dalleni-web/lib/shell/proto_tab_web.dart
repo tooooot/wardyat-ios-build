@@ -69,6 +69,7 @@ void _listen(BuildContext context, String role) {
             }
           }();
           return;
+        case 'tryback': session.backToMe(); return;
         case 'tryroom': Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TryRoomScreen())); return;
         case 'area': Navigator.of(context).push(MaterialPageRoute(builder: (_) => '${m['id'] ?? ''}'.isEmpty ? const AreasScreen() : AreaScreen(id: '${m['id']}'))); return;
         case 'tab': _tab.value = '${m['tab']}'; return;
@@ -105,7 +106,7 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
   if (_made.add(id)) {
     ui_web.platformViewRegistry.registerViewFactory(id, (int _) {
       final f = web.document.createElement('iframe') as web.HTMLIFrameElement;
-      f.src = 'assets/assets/ui/proto/index.html?free&app=1&role=${Uri.encodeComponent(role)}&shop=${Uri.encodeComponent('${(role == 'est' ? session.net?['est']?['token'] : session.net?['shop']?['token']) ?? ''}')}&token=${Uri.encodeComponent(token)}&api=${Uri.encodeComponent(api)}&v=${DateTime.now().millisecondsSinceEpoch ~/ 60000}';
+      f.src = 'assets/assets/ui/proto/index.html?free&app=1&role=${Uri.encodeComponent(role)}&shop=${Uri.encodeComponent('${(role == 'est' ? session.net?['est']?['token'] : session.net?['shop']?['token']) ?? ''}')}&token=${Uri.encodeComponent(token)}&api=${Uri.encodeComponent(api)}${session.tryLabel != null && !session.viewOnly ? '&try=1' : ''}&v=${DateTime.now().millisecondsSinceEpoch ~/ 60000}';
       f.style.border = '0';
       f.style.width = '100%';
       f.style.height = '100%';
