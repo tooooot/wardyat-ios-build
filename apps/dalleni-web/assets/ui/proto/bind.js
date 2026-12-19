@@ -70,7 +70,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.stepDo = function () { host('profile'); };
   window.acctCard = function () {
     function row(t, ty, red) { return '<div class=tr onclick="host(\'' + ty + '\')" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
-    return '<div class=c style="border:2px dashed #233d7b;background:#f4f6ff">' + (A.role === 'own' ? row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', 'tryroom') : '') + row('ما انربط حسابي بالدعوة؟', 'claim') + row('تسجيل الخروج', 'logout') + row('حذف حسابي', 'delete', 1) + '</div>';
+    return '<div class=c style="border:2px dashed #233d7b;background:#f4f6ff">' + (A.role === 'own' ? row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', 'tryroom') : '') + (/[?&]try=1/.test(location.search) ? row('↩ عودة لحساب المالك', 'tryback') : '') + row('ما انربط حسابي بالدعوة؟', 'claim') + row('تسجيل الخروج', 'logout') + row('حذف حسابي', 'delete', 1) + '</div>';
   };
   window.host = host;
   var PST = { jobs: 0, earned: 0, rating: '—' };
