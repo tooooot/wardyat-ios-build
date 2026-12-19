@@ -105,7 +105,7 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
   final team = pages['team'];
   // «الطلبات» للمالك والمشرف: صفحة البروتوتايب نفسها (الشكاوى والأرشيف)، والطلبات الجارية القديمة في «فريقي ← الجارية»
   final Widget Function(BuildContext)? trip = null;
-  if (team == null || role == 'est' || role == 'cust') {
+  if ((team == null && role != 'cust') || role == 'est') {
     return ValueListenableBuilder<int>(valueListenable: routesOver, builder: (_, over, _) { _applyHit(over > 0, false); return frame; });
   }
   return Stack(children: [
@@ -116,10 +116,12 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
       builder: (c0, over, _) => ValueListenableBuilder<String>(
         valueListenable: _tab,
         builder: (c, t, _) {
-          final isTeam = t == 'team', isTrip = t == 'trip' && trip != null;
+          // العميل: كل تبويباته شاشات حقيقية (الخريطة والطلب والطلبات والرسائل وملفي) لا صفحات البروتوتايب الشكلية
+          final custPage = role == 'cust' ? pages[t] : null;
+          final isTeam = (t == 'team' && team != null) || custPage != null, isTrip = t == 'trip' && trip != null;
           _applyHit(over > 0, isTeam || isTrip);
           return isTeam
-              ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: const Key('proto_team_native'), color: const Color(0xFFF4F1EA), child: team(c)))
+              ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: Key('proto_${role == 'cust' ? 'cust_$t' : 'team'}_native'), color: const Color(0xFFF4F1EA), child: (custPage ?? team!)(c)))
               : isTrip
                   ? Positioned(top: _topH, left: 0, right: 0, bottom: _navH, child: Material(key: const Key('proto_trip_native'), color: const Color(0xFFF4F1EA), child: trip(c)))
                   : const SizedBox.shrink();
