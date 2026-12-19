@@ -14,14 +14,15 @@ void main() {
 
   testWidgets('العميل: يرى طلبه النشط ويفتحه كمحادثة', (tester) async {
     final old = Api.client;
-    Api.client = MockClient((r) async => r.url.path == '/api/requests/active' ? _j({'request': req}) : _j(req));
+    Map<String, dynamic> caseJ(String id) => {'id': id, 'role': 'c', 'title': 'ملف #$id', 'header': {'visits': 1, 'techs': 1, 'days': 1, 'complaint': null, 'with': null}, 'items': [{'id': 'x1', 'type': 'sys', 'text': 'TXT', 'at': 1}], 'visits': [], 'money': [], 'moneyKinds': [], 'team': [], 'acts': [], 'turn': null};
+    Api.client = MockClient((r) async => r.url.path == '/api/requests/active' ? _j({'request': req}) : r.url.path.startsWith('/api/me/case/') ? _j(caseJ('r1')) : _j(req));
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'cust'))));
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const Key('order_r1')), findsOneWidget);
     await tester.tap(find.byKey(const Key('order_r1')));
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
-    expect(find.text('وصل طلبك'), findsOneWidget);
+    expect(find.text('ملف #r1'), findsOneWidget);   // صفحة الطلب الكاملة
     await tester.pumpWidget(const SizedBox());
     Api.client = old;
   });
@@ -49,6 +50,7 @@ void shopOrders() {
     final req = {'id': 'r9', 'craftName': 'سباكة', 'status': 'open', 'events': [{'at': 1, 'type': 'open', 'text': 'وصل إليكم الطلب'}]};
     Api.client = MockClient((r) async {
       if (r.url.path == '/api/partner/tk/orders') return _j({'items': [req]});
+      if (r.url.path.startsWith('/api/me/case/')) return _j({'id': 'r9', 'role': 's', 'title': 'ملف #r9', 'header': {'visits': 1, 'techs': 1, 'days': 1, 'complaint': null, 'with': null}, 'items': [{'id': 'x1', 'type': 'sys', 'text': 'وصل إليكم الطلب', 'at': 1}], 'visits': [], 'money': [], 'moneyKinds': [], 'team': [], 'acts': [], 'turn': null});
       return _j({});
     });
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ShellOrdersTab(role: 'shop', shopToken: 'tk'))));

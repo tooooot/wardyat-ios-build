@@ -126,6 +126,7 @@ void main() {
         if (p == '/api/requests/active') return _j({'request': req});
         if (p == '/api/worker/requests') return _j({'assigned': [req]});
         if (p == '/api/partner/tk/orders' || p == '/api/admin/requests') return _j({'items': [req, {...req, 'id': 'r2', 'craftName': 'كهرباء', 'status': 'searching'}]});
+        if (p.startsWith('/api/me/case/')) return _j({'id': 'r1', 'role': 'c', 'title': 'ملف #r1', 'header': {'visits': 1, 'techs': 1, 'days': 1, 'complaint': null, 'with': null}, 'items': [{'id': 'x1', 'type': 'sys', 'text': 'وصل طلبك', 'at': 1}], 'visits': [], 'money': [], 'moneyKinds': [], 'team': [], 'acts': [], 'turn': null});
         return _j(req);
       });
       final pages = <String, WidgetBuilder>{
