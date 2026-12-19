@@ -18,6 +18,7 @@ import '../ui/worker_home.dart' show WorkerDashboardView;
 import 'tech_finance.dart' show ShellTechFinance;
 import '../ui/finance_admin.dart' show FinanceAdminScreen;
 import '../ui/net/areas.dart' show AreaScreen, AreasScreen;
+import '../ui/try_room.dart' show TryRoomScreen;
 import '../ui/net/invite_claim.dart' show showInviteClaim;
 import 'package:flutter/material.dart';
 
@@ -57,6 +58,7 @@ void _listen(BuildContext context, String role) {
         case 'finance':
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('المالية')), body: const FinanceAdminScreen(embedded: true))));
           return;
+        case 'tryroom': Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TryRoomScreen())); return;
         case 'area': Navigator.of(context).push(MaterialPageRoute(builder: (_) => '${m['id'] ?? ''}'.isEmpty ? const AreasScreen() : AreaScreen(id: '${m['id']}'))); return;
         case 'tab': _tab.value = '${m['tab']}'; return;
         case 'eye':
