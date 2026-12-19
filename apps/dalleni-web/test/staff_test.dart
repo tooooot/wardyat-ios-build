@@ -234,7 +234,7 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('بيئة التجربة: المالك يضغط «جرّب كعميل» فيظهر الشريط البنفسجي ثم يعود لحسابه', (t) async {
+  testWidgets('بيئة التجربة: المالك يضغط «جرّب كعميل» ولا يظهر الشريط البنفسجي (قرار المالك 2026-12-19: يرى الصفحة كما يراها المستخدم)', (t) async {
     await staffApp(t, role: 'owner');
     server.json('POST', '/api/admin/try', {'token': 'demo-tok', 'as': 'customer', 'label': 'عميل'});
     await t.tap(find.byKey(const Key('nav_more')));
@@ -245,10 +245,8 @@ void main() {
     await t.tap(find.byKey(const Key('try_customer')));
     await settle(t, 10);
     expect(server.where('POST', '/api/admin/try').single.$3['as'], 'customer');
-    expect(text('🧪 تجربة: عميل'), findsOneWidget);
-    await t.tap(find.byKey(const Key('try_back')));
-    await settle(t, 10);
     expect(text('🧪 تجربة: عميل'), findsNothing);
+    expect(find.byKey(const Key('try_back')), findsNothing);
     await closeApp(t);
   });
 
