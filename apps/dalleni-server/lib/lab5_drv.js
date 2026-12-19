@@ -23,7 +23,46 @@
     return Array.prototype.slice.call(document.querySelectorAll('flt-semantics [aria-label], flt-semantics[role], flt-semantics input, flt-semantics textarea')).map(function (e) {
       var r = e.getBoundingClientRect();
       return { e: e, l: String(e.getAttribute('aria-label') || e.textContent || '').replace(/\n/g, ' / ').trim(), role: e.getAttribute('role') || e.tagName, x: r.x + r.width / 2 - W, y: r.y + r.height / 2, w: r.width, h: r.height };
-    }).filter(function (o) { return o.w > 0 && o.l && o.x >= 0 && o.x <= W && o.y >= 0 && o.y <= innerHeight; });
+    }).filter(function (o) { return o.w > 0 && o.l && o.x >= 0 && o.x <= W && o.y >= 0 && o.y <= innerHeight; }).concat(protoAll(true));
+  }
+
+  // الواجهة الجديدة (?shell=3): صفحات النموذج داخل إطارات HTML متداخلة لا تظهر في شجرة الإتاحة، فنقرؤها من DOM مباشرة
+  var PSEL = '.btn,.opt2,.tr,.chip,.seg span,[onclick],button,.row,.tab,.c[onclick],.tx';
+  function protoDocs(doc, ox, oy, out) {
+    var fs = doc.querySelectorAll('iframe');
+    for (var i = 0; i < fs.length; i++) {
+      try { var d = fs[i].contentDocument; if (!d || !d.body) continue; var r = fs[i].getBoundingClientRect();
+        out.push({ d: d, ox: ox + r.x, oy: oy + r.y, f: fs[i] }); protoDocs(d, ox + r.x, oy + r.y, out); } catch (_) {}
+    }
+    return out;
+  }
+  function geom(o) {
+    var docs = protoDocs(document, 0, 0, []), D = null;
+    for (var i = 0; i < docs.length; i++) if (docs[i].d === o.e.ownerDocument) D = docs[i];
+    if (!D) return null;
+    var r = o.e.getBoundingClientRect();
+    return { x: D.ox + r.x + r.width / 2, y: D.oy + r.y + r.height / 2, w: r.width, h: r.height, lx: r.x + r.width / 2, ly: r.y + r.height / 2, doc: D };
+  }
+  function visibleProto(o) {   // ظاهر فعلاً: غير محجوب بعنصر آخر في صفحته، ولا بشاشة أصلية فوق الإطار
+    var g = geom(o); if (!g || g.w < 8 || g.h < 8) return null;
+    if (g.x < 0 || g.x > innerWidth || g.y < 56 || g.y > innerHeight) return null;
+    var t = g.doc.d.elementFromPoint(g.lx, g.ly); if (!t || !(o.e === t || o.e.contains(t) || t.contains(o.e))) return null;
+    var top = document.elementFromPoint(g.x, g.y); if (!top || top.tagName !== 'IFRAME') return null;
+    return g;
+  }
+  function protoAll(onlyVisible) {
+    var docs = protoDocs(document, 0, 0, []), out = [], seen = [];
+    docs.forEach(function (D) {
+      Array.prototype.forEach.call(D.d.querySelectorAll(PSEL), function (e) {
+        var l = String(e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim(); if (!l || l.length > 120) return;
+        if (seen.indexOf(e) >= 0) return; seen.push(e);
+        var cs = D.d.defaultView.getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return;
+        var o = { e: e, l: l, role: 'button', proto: true, x: 0, y: 0, w: 1, h: 1 };
+        if (onlyVisible) { var g = visibleProto(o); if (!g) return; o.x = g.x; o.y = g.y; o.w = g.w; o.h = g.h; }
+        out.push(o);
+      });
+    });
+    return out;
   }
   var PRI = { button: 0, tab: 0, INPUT: 0, TEXTAREA: 0 };
   function pick(texts) {
@@ -38,6 +77,7 @@
     return null;
   }
   function wheel(dy) {
+    try { protoDocs(document, 0, 0, []).forEach(function (D) { var m = D.d.getElementById('main') || D.d.scrollingElement || D.d.body; m.scrollTop += dy; (D.d.scrollingElement || D.d.body).scrollTop += dy; }); } catch (_) {}
     var v = document.querySelector('flutter-view') || document.querySelector('flt-glass-pane') || document.body;
     v.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, clientX: innerWidth / 2, clientY: innerHeight * 0.6, bubbles: true, cancelable: true }));
   }
@@ -51,7 +91,7 @@
     }
     return { error: 'لم يظهر: ' + texts.join(' / '), seen: all().map(function (o) { return o.l.slice(0, 30); }).slice(0, 70) };
   }
-  function click(o) { var e = o.e; if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') { e.focus(); } e.click(); }
+  function click(o) { var e = o.e; if (o.proto) { try { e.scrollIntoView({ block: 'nearest' }); } catch (_) {} e.click(); return; } if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') { e.focus(); } e.click(); }
   function setVal(el, v) {
     var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);

@@ -86,6 +86,7 @@ void _full(BuildContext context, String title, Widget body) =>
 /// إطار يحمل صفحة البروتوتايب؛ الرمز والعنوان يمرّان في الرابط (الدخول يبقى من الكود القديم).
 Widget protoView(BuildContext context, String role, Widget fallback, Map<String, WidgetBuilder> pages) {
   protoActive = true;
+  if (_tab.value.isEmpty && role == 'cust') _tab.value = 'home';   // التبويب الأول للعميل: شاشته الحقيقية من البداية
   _listen(context, role);
   final token = Api.token ?? '';
   final api = Uri.base.origin;

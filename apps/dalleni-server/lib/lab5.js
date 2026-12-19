@@ -123,9 +123,9 @@ function ensure(role, { sha, districts }) {
   store.save(); return t;
 }
 
-function page(sec) {
+function page(sec, sh) {
   const phones = ROLES.map((r) => `<figure id="g-${r}"><figcaption><b>${LABEL[r]}</b><span><button onclick="rl('${r}')" title="أعد التحميل">↻</button><a href="${SCHEME}://${host(r)}/lab5/${sec}/${r}" target="_blank" title="افتح وحده">↗</a></span></figcaption>
-<div class="ph"><iframe id="f-${r}" src="${SCHEME}://${host(r)}/lab5/${sec}/${r}" allow="geolocation; microphone; camera; clipboard-write"></iframe><div class="kb" id="kb-${r}"></div></div></figure>`).join('');
+<div class="ph"><iframe id="f-${r}" src="${SCHEME}://${host(r)}/lab5/${sec}/${r}${sh ? '?shell=3' : ''}" allow="geolocation; microphone; camera; clipboard-write"></iframe><div class="kb" id="kb-${r}"></div></div></figure>`).join('');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>معلم: الجوالات الخمسة</title><style>
 :root{--s:.78}
@@ -568,12 +568,12 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   const no = () => { res.writeHead(404); res.end(); return true; };
   if (m[1] !== secret(dir)) return no();
   const H = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
-  if (!m[2]) { res.writeHead(200, H); res.end(page(m[1])); return true; }
+  if (!m[2]) { res.writeHead(200, H); res.end(page(m[1], url.searchParams.get('shell') === '3')); return true; }
   const role = m[2]; if (!ROLES.includes(role)) return no();
   const t = ensure(role, { sha, districts });
   const flags = ['intro_seen', 'tour_customer', 'tour_worker', 'tour_staff', 'lang_asked', 'est_later'];
   res.writeHead(200, { ...H, 'set-cookie': `${previewCookie()}; Path=/; Max-Age=2592000; HttpOnly;${LOCAL ? '' : ' Secure;'} SameSite=Lax` });
-  res.end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('flutter.token',${JSON.stringify(JSON.stringify(t))});${JSON.stringify(flags)}.forEach(function(k){localStorage.setItem('flutter.'+k,'true')});location.replace('/');</script>`);
+  res.end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('flutter.token',${JSON.stringify(JSON.stringify(t))});${JSON.stringify(flags)}.forEach(function(k){localStorage.setItem('flutter.'+k,'true')});location.replace('/${url.searchParams.get("shell") === "3" ? "?shell=3" : ""}');</script>`);
   return true;
 }
 
