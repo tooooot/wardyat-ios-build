@@ -509,7 +509,8 @@ function chDraw(){var b=chBox(),c=CH.cur;if(!c||CH.hide==c.id+c.level){b.style.d
  var h='<div class=card style="border:2px solid #e8a600;box-shadow:0 6px 22px rgba(0,0,0,.25);background:#fffdf5"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">⚠️ '+(c.title||'طلب يحتاج تصرّفك')+'</b><span onclick="chHide()" style="font-size:20px;padding:4px 10px;cursor:pointer">✕</span></div><div class=sub style="margin-top:4px;color:#333">'+(c.body||'')+'</div>'+lad;
  if(CH.list&&ch){h+='<div class=sub style="font-weight:800;margin-bottom:6px">'+(ch.title||'اختر')+'</div>'+(ch.items||[]).map(function(it){return '<div class=btn style="background:#233d7b;margin-bottom:6px" onclick="chAct(\''+ch.kind+'\',\''+it.id+'\',\'إرسال الطلب إلى '+String(it.name).replace(/'/g,'')+'؟\')">'+it.name+(it.sub?' · '+it.sub:'')+'</div>'}).join('')+'<div class=sub style="text-align:center;cursor:pointer;padding:6px" onclick="CH.list=0;chDraw()">رجوع</div>'}
  else btns.forEach(function(x){var col=x.color=='green'?'#1e8e3e':x.color=='red'?'#c5392b':'#233d7b';h+='<div class=btn style="background:'+col+';margin-bottom:8px;'+(CH.busy?'opacity:.5':'')+'" onclick="chBtn(\''+x.id+'\')">'+(x.kind=='tel'?'📞 ':'')+x.label+'</div>'});
- b.innerHTML=h+'</div>'}
+ h+='<div class=btn style="background:#fff;color:#233d7b;border:2px solid #233d7b" onclick="chOpen()">📋 افتح الطلب بكل تاريخه</div>';b.innerHTML=h+'</div>'}
+function chOpen(){if(CH.cur)try{__H().postMessage(JSON.stringify({type:'order',id:CH.cur.id}),'*')}catch(e){}}
 function chHide(){if(CH.cur)CH.hide=CH.cur.id+CH.cur.level;chDraw()}
 function chBtn(id){var c=CH.cur;if(!c||CH.busy)return;var x=(c.btns||[]).filter(function(y){return y.id==id})[0];if(!x)return;
  if(x.kind=='tel'){window.open('https://wa.me/'+String(x.phone).replace(/\D/g,''),'_blank');return}
