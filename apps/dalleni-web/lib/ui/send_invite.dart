@@ -144,8 +144,9 @@ String? whatsappAppUrl(String waUrl) {
 }
 
 /// يرسل فيديو الشرح ملفاً وحده إلى هذا الرقم (لمن فقد الفيديو أو الرابط)، مع حارس يمنع تكراره بالخطأ لنفس الرقم
-Future<void> sendGuideVideo(BuildContext context, {required String phone, required String asset, String name = '', String? fallbackUrl, String error = 'تعذّر فتح واتساب على جوالك'}) async {
-  if (_videoBusy) return;
+/// يعيد true إن أكّد المرسل «أُرسل»
+Future<bool> sendGuideVideo(BuildContext context, {required String phone, required String asset, String name = '', String? fallbackUrl, String error = 'تعذّر فتح واتساب على جوالك'}) async {
+  if (_videoBusy) return false;
   final key = '$phone|$asset';
   final before = _videoSent[key];
   if (before != null && context.mounted) {
@@ -160,17 +161,22 @@ Future<void> sendGuideVideo(BuildContext context, {required String phone, requir
         ],
       ),
     );
-    if (again != true) return;
+    if (again != true) return false;
   }
   _videoBusy = true;
+  var confirmed = false;
   try {
     final ok = await Native.shareFileFn(asset, '', phone);
     if (!ok && context.mounted && fallbackUrl != null) await safeOpen(context, fallbackUrl, error: error);
     // سؤال الإرسال للفيديو أيضاً: من قال «لا» يُرسله ثانية بلا تحذير التكرار
-    if ((ok || fallbackUrl != null) && context.mounted && await confirmDidSend(context, name) && ok) _videoSent[key] = DateTime.now();
+    if ((ok || fallbackUrl != null) && context.mounted && await confirmDidSend(context, name)) {
+      confirmed = true;
+      if (ok) _videoSent[key] = DateTime.now();
+    }
   } finally {
     _videoBusy = false;
   }
+  return confirmed;
 }
 
 /// بعد تسجيل «أُرسلت»: إن كانت للدعوة رسالة تالية (فيديو التعريف بعد رسالة الدعوة) تُعرض فوراً، فلا يبحث عنها المرسل.

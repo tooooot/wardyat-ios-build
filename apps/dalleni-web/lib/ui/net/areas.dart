@@ -4,6 +4,7 @@ import 'package:fanni/i18n/i18n.dart';
 import '../../api.dart';
 import '../ext.dart';
 import '../send_invite.dart';
+import '../env_stub.dart' if (dart.library.js_interop) '../env_web.dart' show inCapacitor;
 import 'common.dart';
 import 'add_supervisor.dart';
 import '../staff_home.dart' show staffNavBar;
@@ -139,17 +140,30 @@ class _AreaState extends State<AreaScreen> {
     }
   }
 
-  Future<void> _send(Map<String, dynamic> s) async {
+  /// video=false: رسالة الدعوة ثم عرض التالي (الفيديو). video=true: يرسل الفيديو نفسه ملفاً (أندرويد) أو رابطه، ويسجّله «فيديو» لا «رسالة»
+  Future<void> _send(Map<String, dynamic> s, {bool video = false}) async {
     var inv = s['invite'] == null ? null : Map<String, dynamic>.from(s['invite'] as Map);
     if (inv == null) {
       final j = await call(context, () => Api.post('/api/admin/areas/${widget.id}/invite', {'shopId': s['shopId']}));
       if (j == null || !mounted) return;
       inv = Map<String, dynamic>.from(j['invite'] as Map);
     }
+    final name = '${inv['name'] ?? ''}';
+    if (video) {
+      final v = inviteVideo('${inv['wa']}');
+      if (v == null) { await sendInvite(context, '${inv['wa']}'); return; }
+      final ok = await sendGuideVideo(context, name: name, phone: v.phone, asset: v.asset, fallbackUrl: '${inv['wa']}');
+      if (!ok || !mounted) return;
+      await call(context, () => Api.post('/api/admin/invites/${inv!['id']}/sent', {'kind': 'video'}));
+      if (mounted) await load();
+      return;
+    }
     await sendInvite(context, '${inv['wa']}');
-    if (!mounted || !await confirmDidSend(context, '${inv['name'] ?? ''}')) return;
-    await call(context, () => Api.post('/api/admin/invites/${inv!['id']}/sent', {}));
+    if (!mounted || !await confirmDidSend(context, name)) return;
+    final res = await call(context, () => Api.post('/api/admin/invites/${inv!['id']}/sent', {}));
     if (mounted) await load();
+    // داخل التطبيق تظهر ورقة الخطوات بعد الرسالة، فلا يُسأل مرتين
+    if (mounted && !inCapacitor) await offerNextStage(context, res, name, '/api/admin/invites/${inv['id']}/sent');
   }
 
   Widget _row(Map<String, dynamic> s, bool next) {
@@ -313,7 +327,7 @@ class _AreaState extends State<AreaScreen> {
                 FilledButton(
                   key: const Key('camp_go'),
                   style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(62), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                  onPressed: () => _send(cur),
+                  onPressed: () => _send(cur, video: st == 1),
                   child: Text(st == 1 ? 'أكمل: الفيديو' : 'أرسل الرسالة والفيديو', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 ),
               ],
