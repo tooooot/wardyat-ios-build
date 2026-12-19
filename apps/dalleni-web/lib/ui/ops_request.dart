@@ -6,7 +6,7 @@ import '../api.dart';
 import '../realtime.dart';
 import 'ext.dart';
 import 'services.dart';
-import 'expansion_admin.dart';
+import 'net/areas.dart' show AreasScreen, AreaScreen;
 
 /// غرفة العمليات: طلب واحد بكل تفاصيله ومحلاته. الموظف يراسل المحلات من واتساب ويسجّل ردودها هنا (بدل الوكيل الآلي).
 class OpsRequestScreen extends StatefulWidget {
@@ -148,7 +148,7 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
           ),
         ),
       if (open && r['recruit'] != null)
-        Padding(padding: const EdgeInsets.only(bottom: 4), child: FilledButton.icon(key: const Key('ops_assign_sup'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), icon: const Icon(Icons.how_to_reg_outlined), label: const Text('عيّن مشرفاً للحي', style: TextStyle(fontWeight: FontWeight.w900)))),
+        Padding(padding: const EdgeInsets.only(bottom: 4), child: FilledButton.icon(key: const Key('ops_assign_sup'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => r['districtId'] != null ? AreaScreen(id: '${r['districtId']}') : const AreasScreen())), icon: const Icon(Icons.how_to_reg_outlined), label: const Text('عيّن مشرفاً للحي', style: TextStyle(fontWeight: FontWeight.w900)))),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -164,7 +164,7 @@ class _OpsRequestScreenState extends State<OpsRequestScreen> {
             if ((r['desc'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(r['desc'].toString())),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 6, children: [
-              if (r['recruit'] != null) FilledButton.icon(key: const Key('ops_recruit'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())), icon: const Icon(Icons.person_add_alt_1_outlined, size: 18), label: Text('جنّد في المنطقة (متاح ${r['recruit']['have']} من ${r['recruit']['min']})')),
+              if (r['recruit'] != null) FilledButton.icon(key: const Key('ops_recruit'), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => r['districtId'] != null ? AreaScreen(id: '${r['districtId']}') : const AreasScreen())), icon: const Icon(Icons.person_add_alt_1_outlined, size: 18), label: Text('جنّد في المنطقة (متاح ${r['recruit']['have']} من ${r['recruit']['min']})')),
               if (r['customerPhone'] != null) OutlinedButton.icon(onPressed: () => openExternal(waUrl('${r['customerPhone']}')), icon: const Icon(Icons.chat, size: 18), label: const Text('راسل العميل')),
               OutlinedButton.icon(onPressed: () => openExternal('https://www.google.com/maps/search/?api=1&query=$lat,$lng'), icon: const Icon(Icons.place_outlined, size: 18), label: const Text('موقع العميل')),
             ]),

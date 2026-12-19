@@ -340,6 +340,32 @@ class _AreaState extends State<AreaScreen> {
     );
   }
 
+  /// طلبات تنتظر فنياً في هذا الحي (كانت في «غرفة التوسع»): العميل ينتظر، فاختر المحل أو وسّع البحث
+  Widget _waiting(List<Map<String, dynamic>> w) {
+    String ago(num t) { final h = (DateTime.now().millisecondsSinceEpoch - t) / 3.6e6; return h < 1 ? 'منذ دقائق' : h < 48 ? 'منذ ${h.round()} ساعة' : 'منذ ${(h / 24).round()} يوماً'; }
+    final keys = {for (final r in w) if (r['widenKey'] != null) '${r['widenKey']}'};
+    return Container(
+      key: const Key('area_waiting'),
+      margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: const Color(0xFFFFF3CD), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE8A600))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('⏳ ${w.length} طلب ينتظر فنياً في هذا الحي', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        for (final r in w) Text('${r['craftName']}${'${r['desc']}'.isEmpty ? '' : ' · ${r['desc']}'} · ${ago(r['createdAt'] as num)}', style: const TextStyle(color: muted)),
+        const SizedBox(height: 4),
+        const Text('كلما انضم محل بفني اتصل، يصله الطلب. ابدأ بالمحل الأول في القائمة أدناه.', style: TextStyle(fontSize: 13)),
+        if (session.isOwner && keys.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(
+          key: const Key('area_widen'),
+          onPressed: () async {
+            final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('توسيع البحث؟'), content: const Text('يسحب محلات جديدة من الخرائط حول موقع الطلب (يُحتسب من سقف الخرائط).'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم، وسّع'))]));
+            if (ok != true || !mounted) return;
+            for (final k in keys) { await call(context, () => Api.post('/api/admin/expansion/widen', {'key': k})); }
+            if (mounted) await load();
+          },
+          icon: const Icon(Icons.travel_explore, size: 18), label: const Text('وسّع البحث'))),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = data;
@@ -352,6 +378,7 @@ class _AreaState extends State<AreaScreen> {
           : RefreshIndicator(
               onRefresh: load,
               child: ListView(key: const Key('area_screen'), padding: const EdgeInsets.all(14), children: [
+                if (maps(d['waiting']).isNotEmpty) _waiting(maps(d['waiting'])),
                 Text(sup ? 'أكبر المحلات أولاً. اختر واحداً مشرفاً.' : 'محلات حيّك، الأكبر أولاً.', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 if (d['supervisor'] != null) Text('للحي مشرف: ${d['supervisor']}', style: const TextStyle(color: muted)),
                 const SizedBox(height: 6),

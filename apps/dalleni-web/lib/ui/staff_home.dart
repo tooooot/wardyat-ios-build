@@ -284,7 +284,7 @@ void staffGo(BuildContext context, String go) {
     'journeys' => const JourneysAdminScreen(),
     'stage' => const StageAdminScreen(),
     'addworker' => AddPeopleScreen(title: 'أضف فنيين', only: 'worker', extra: const {'type': 'worker'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent', cards: PersonCards(path: '/api/admin/people/worker', role: 'worker', owner: session.isOwner)),
-    'expansion' => const ExpansionAdminScreen(),
+    'expansion' => const AreasScreen(),
     'services' => const ServicesAdminScreen(),
     'journey' => const JourneyPage(),
     'addshop' => AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath, cards: PersonCards(path: '/api/admin/people/shop', role: 'shop', api: PersonApi.admin('shop'))),
@@ -427,7 +427,7 @@ class _StaffHomeState extends State<StaffHome> {
       case 'areas': push(const AreasScreen());
       case 'addshop': push(AddPeopleScreen(title: 'أضف محلات', only: 'shop', extra: const {'type': 'shop'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: _shopSentPath, cards: PersonCards(path: '/api/admin/people/shop', role: 'shop', api: PersonApi.admin('shop'))));
       case 'addworker': push(AddPeopleScreen(title: 'أضف فنيين', only: 'worker', extra: const {'type': 'worker'}, listPath: '/api/admin/invites', addPath: '/api/admin/invites', sentPath: (id) => '/api/admin/invites/$id/sent', cards: PersonCards(path: '/api/admin/people/worker', role: 'worker', owner: session.isOwner)));
-      case 'expansion': push(const ExpansionAdminScreen());
+      case 'expansion': push(const AreasScreen());
       case 'services': push(const ServicesAdminScreen());
       default:
         if (go.startsWith('case:')) { openCase(context, go.substring(5)); return; }   // الطلب محادثةً بكل إجراءاته ومن نفّذها
@@ -663,7 +663,6 @@ List<(String, String, IconData, List<(String, Widget)>)> _moreSections(String ro
     ('المكان', 'الأحياء والتغطية والتوسع', Icons.map_outlined, [
       if (full) ('الأحياء', const DistrictsAdminScreen()),
       if (full) ('التغطية', const CoverageAdminScreen()),
-      if (full) ('التوسع', const ExpansionAdminScreen()),
       if (full) ('الميدان', const FieldAdminScreen()),
       if (full) ('الانتشار', const RolloutAdminScreen()),
       if (full) ('مراكز الخريطة', const HubsAdminScreen()),
@@ -735,7 +734,7 @@ class _AlertsTabState extends State<_AlertsTab> with _Live {
       case 'open':
         Widget page(String t, Widget b) => Scaffold(appBar: AppBar(title: Text(t)), body: b);
         final Widget? w = switch (f['screen']) {
-          'expansion' => const ExpansionAdminScreen(), 'support' => const SupportAdminScreen(), 'vehicles' => const VehiclesAdminScreen(), 'shops' => const ShopsAdminScreen(),
+          'expansion' => const AreasScreen(), 'support' => const SupportAdminScreen(), 'vehicles' => const VehiclesAdminScreen(), 'shops' => const ShopsAdminScreen(),
           'dispatch' => page('واتساب', const _DispatchTab()), 'convos' => page('المحادثات', const _ConvosTab()),
           'workers' => page('الفنيون', const _PeopleTab(segs: ['workers'], initial: 'workers')), _ => null };
         if (w != null) { await Navigator.push(context, MaterialPageRoute(builder: (_) => w)); load(); }
@@ -1100,7 +1099,7 @@ class _RequestsTabState extends State<_RequestsTab> with _Live {
                     FilledButton.icon(
                       key: Key('recruit_${r['id']}'),
                       style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: const Color(0xFFFFD13C), foregroundColor: const Color(0xFF1A2033)),
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpansionAdminScreen())),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => r['districtId'] != null ? AreaScreen(id: '${r['districtId']}') : const AreasScreen())),
                       icon: const Icon(Icons.how_to_reg_outlined, size: 18),
                       label: const Text('جنّد فنياً لحيّه', style: TextStyle(fontWeight: FontWeight.w900)),
                     ),
