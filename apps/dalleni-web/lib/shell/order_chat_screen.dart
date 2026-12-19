@@ -89,7 +89,7 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
   Widget build(BuildContext context) {
     final r = _req;
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      appBar: AppBar(title: Text(r == null ? 'الطلب' : '${r['craftName'] ?? (r['craft'] == null ? 'الطلب' : craftName(r['craft']))}')),
+      appBar: AppBar(centerTitle: true, backgroundColor: const Color(0xFF233D7B), foregroundColor: Colors.white, title: Text(r == null ? 'الطلب' : '${r['craftName'] ?? (r['craft'] == null ? 'الطلب' : craftName(r['craft']))}')),
       body: r == null
           ? Center(child: _err == null ? const CircularProgressIndicator() : Text(_err!, key: const Key('order_err')))
           : OrderChatView(
