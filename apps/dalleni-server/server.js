@@ -1975,7 +1975,8 @@ async function worker(req, res, url, body, user) {
       if (duesOf(w) >= DUES_LIMIT() || collection.overdue(w)) return fail(res, 402, duesMsg(w));
       const eta = num(body.etaMin); const free = body.free === true;
       if (free && !vehicleOk(w)) return fail(res, 400, w.hasCar ? 'سيارتك بانتظار اعتماد الإدارة' : 'الكشف المجاني لمن لديه سيارة');
-      const price = free ? 0 : (body.price != null ? num(body.price) : quoteFor(r, w));        // بلا سعر = سعر قائمتي للخدمات المختارة
+      const checkSvc = (catalogAll()[r.craft] || []).find((x) => x.name === 'كشف');   // طلب بلا خدمات (الواجهة الجديدة): العرض = سعر «كشف» عند الفني
+      const price = free ? 0 : (body.price != null ? num(body.price) : ((r.services || []).length || !checkSvc ? quoteFor(r, w) : priceFor(w, r.craft, checkSvc.id)));        // بلا سعر = سعر قائمتي للخدمات المختارة
       if (price == null || (!free && price <= 0) || eta == null || eta <= 0) return fail(res, 400, 'السعر والوقت مطلوبان');
       const ex = r.offers.find((o) => o.workerId === w.id);
       if (ex) { ex.price = price; ex.etaMin = eta; ex.free = free; } else r.offers.push({ id: store.id('b'), workerId: w.id, price, etaMin: eta, free, at: now() });

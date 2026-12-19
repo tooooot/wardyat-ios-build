@@ -19,6 +19,7 @@ import 'tech_finance.dart' show ShellTechFinance;
 import '../ui/finance_admin.dart' show FinanceAdminScreen;
 import '../ui/net/areas.dart' show AreaScreen, AreasScreen;
 import '../ui/try_room.dart' show TryRoomScreen;
+import '../ui/closing_report.dart' show askClosingReport;
 import '../ui/net/invite_claim.dart' show showInviteClaim;
 import 'package:flutter/material.dart';
 
@@ -57,6 +58,16 @@ void _listen(BuildContext context, String role) {
           return;
         case 'finance':
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('المالية')), body: const FinanceAdminScreen(embedded: true))));
+          return;
+        case 'finishwork':
+          () async {
+            final id = '${m['id']}';
+            if (!context.mounted) return;
+            if (!await askClosingReport(context, id)) return;   // التقرير والصورة أولاً، ثم «أنجزت»
+            try { await Api.post('/api/worker/requests/$id/status', {'status': 'awaiting_payment'}); } on ApiError catch (e) {
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+            }
+          }();
           return;
         case 'tryroom': Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TryRoomScreen())); return;
         case 'area': Navigator.of(context).push(MaterialPageRoute(builder: (_) => '${m['id'] ?? ''}'.isEmpty ? const AreasScreen() : AreaScreen(id: '${m['id']}'))); return;
