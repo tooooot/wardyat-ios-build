@@ -66,7 +66,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   });
 
   /* ===== ملفي: الخطوات الحقيقية والأرقام وصفوف الحساب (بدل صفوف التجربة) ===== */
-  function host(t) { try { __H().postMessage(JSON.stringify({ type: t }), '*'); } catch (e) {} }
+  function host(t) { try { var o = { type: t }; if (String(t).indexOf('order:') === 0) o = { type: 'order', id: String(t).slice(6) }; __H().postMessage(JSON.stringify(o), '*'); } catch (e) {} }
   window.stepDo = function () { host('profile'); };
   window.acctCard = function () {
     function row(t, ty, red) { return '<div class=tr onclick="host(\'' + ty + '\')" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
