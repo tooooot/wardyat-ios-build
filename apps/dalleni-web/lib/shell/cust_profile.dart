@@ -79,7 +79,7 @@ class _ShellCustProfileState extends State<ShellCustProfile> {
         child: ShDashed(
           fill: const Color(0xFFF1F4FF),
           child: Column(children: [
-            if ((session.user?['staff']?['role'] ?? '') == 'owner' && (session.tryLabel == null || session.viewOnly)) ...[
+            if (session.isOwner && (session.tryLabel == null || session.tryLabel!.contains('معاينة'))) ...[
               _row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', const Key('try_room_entry'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TryRoomScreen()))),
               const Divider(height: 1),
             ],
