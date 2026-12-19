@@ -499,4 +499,24 @@ pgPrice=function(){var w=RD.me;if(!(AP&&AP.role=='tech'&&w&&RD.cat))return _pgPr
  my.forEach(function(x){h+='<div class=pr><span class=ic>'+(x.icon||'🔧')+'</span><div style="flex:1"><b>'+resc(x.name)+'</b><small>خدمتي</small></div><b class=pv2>'+ar(x.price||0)+'</b></div>'});
  return h+'<div class=btn id=tNew onclick="__H().postMessage(JSON.stringify({type:\'prices\'}),\'*\')">➕ أضف خدمة غير موجودة</div></div>'};
 rbind();
+
+/* ===== الملاحقة داخل صفحات الطلب بشكل النموذج (بدل الشاشة الكاملة القديمة) ===== */
+var CH={items:[],cur:null,list:0,busy:0,hide:''},CHL=[['worker','الفني'],['open','البدلاء'],['shop','المحل'],['supervisor','المشرف'],['owner','المالك']];
+function chBox(){var b=document.getElementById('chaseBox');if(!b){b=document.createElement('div');b.id='chaseBox';b.style.cssText='position:fixed;top:6px;left:8px;right:8px;z-index:99;max-height:92%;overflow:auto;direction:rtl;font-family:inherit';document.body.appendChild(b)}return b}
+function chDraw(){var b=chBox(),c=CH.cur;if(!c||CH.hide==c.id+c.level){b.style.display='none';b.innerHTML='';return}
+ b.style.display='block';var ci=CHL.map(function(x){return x[0]}).indexOf(c.level),btns=c.btns||[],ch=c.choices&&typeof c.choices=='object'?c.choices:null;
+ var lad='<div style="display:flex;gap:4px;margin:8px 0 10px">'+CHL.map(function(x,i){return '<div style="flex:1;text-align:center"><div style="height:6px;border-radius:3px;background:'+(i<=ci?(i==ci?'#e8a600':'#233d7b'):'#d7dbe6')+'"></div><div style="font-size:11px;margin-top:3px;font-weight:'+(i==ci?800:500)+';color:'+(i==ci?'#233d7b':'#889')+'">'+x[1]+'</div></div>'}).join('')+'</div>';
+ var h='<div class=card style="border:2px solid #e8a600;box-shadow:0 6px 22px rgba(0,0,0,.25);background:#fffdf5"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">⚠️ '+(c.title||'طلب يحتاج تصرّفك')+'</b><span onclick="chHide()" style="font-size:20px;padding:4px 10px;cursor:pointer">✕</span></div><div class=sub style="margin-top:4px;color:#333">'+(c.body||'')+'</div>'+lad;
+ if(CH.list&&ch){h+='<div class=sub style="font-weight:800;margin-bottom:6px">'+(ch.title||'اختر')+'</div>'+(ch.items||[]).map(function(it){return '<div class=btn style="background:#233d7b;margin-bottom:6px" onclick="chAct(\''+ch.kind+'\',\''+it.id+'\',\'إرسال الطلب إلى '+String(it.name).replace(/'/g,'')+'؟\')">'+it.name+(it.sub?' · '+it.sub:'')+'</div>'}).join('')+'<div class=sub style="text-align:center;cursor:pointer;padding:6px" onclick="CH.list=0;chDraw()">رجوع</div>'}
+ else btns.forEach(function(x){var col=x.color=='green'?'#1e8e3e':x.color=='red'?'#c5392b':'#233d7b';h+='<div class=btn style="background:'+col+';margin-bottom:8px;'+(CH.busy?'opacity:.5':'')+'" onclick="chBtn(\''+x.id+'\')">'+(x.kind=='tel'?'📞 ':'')+x.label+'</div>'});
+ b.innerHTML=h+'</div>'}
+function chHide(){if(CH.cur)CH.hide=CH.cur.id+CH.cur.level;chDraw()}
+function chBtn(id){var c=CH.cur;if(!c||CH.busy)return;var x=(c.btns||[]).filter(function(y){return y.id==id})[0];if(!x)return;
+ if(x.kind=='tel'){window.open('https://wa.me/'+String(x.phone).replace(/\D/g,''),'_blank');return}
+ if(x.kind=='open'){if(id=='list'){CH.list=1;chDraw()}else chHide();return}
+ chAct(id,x.arg,x.confirm)}
+function chAct(a,arg,cf){var c=CH.cur;if(!c||CH.busy)return;if(cf&&!confirm(cf))return;CH.busy=1;chDraw();
+ var body={t:c.t,a:a};if(arg)body.arg=arg;rpost('/api/chase/act',body).then(function(j){if(j&&j.msg)try{__H().postMessage(JSON.stringify({type:'toast',text:j.msg}),'*')}catch(e){}}).catch(function(){}).then(function(){CH.busy=0;CH.list=0;chPoll()})}
+function chPoll(){if(!window.AP||!AP.token)return;rget('/api/chase/mine').then(function(j){var it=(j&&j.items)||[],old=CH.cur&&CH.cur.id+CH.cur.level;CH.items=it;CH.cur=it[0]||null;var nw=CH.cur&&CH.cur.id+CH.cur.level;if(nw!=old){CH.list=0;if(nw)try{__H().postMessage(JSON.stringify({type:'chase',loud:!!CH.cur.loud}),'*')}catch(e){}}chDraw()}).catch(function(){})}
+setInterval(chPoll,4000);setTimeout(chPoll,2500);
 </script></body></html>
