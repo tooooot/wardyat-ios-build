@@ -6,6 +6,7 @@ import '../ui/account.dart' show AccountScreen;
 import '../ui/net/invite_claim.dart' show showInviteClaim;
 import '../ui/notices.dart' show NoticesScreen;
 import '../ui/upload.dart' show pickAndUpload;
+import '../ui/try_room.dart' show TryRoomScreen;
 import 'ds.dart';
 
 /// «ملفي» للعميل بشكل البروتوتايب: بطاقة تقدم داكنة، وبطاقات للخطوات (✓ أو «أكمل») بأيقونات، ثم خيارات الحساب.
@@ -78,6 +79,10 @@ class _ShellCustProfileState extends State<ShellCustProfile> {
         child: ShDashed(
           fill: const Color(0xFFF1F4FF),
           child: Column(children: [
+            if ((session.user?['staff']?['role'] ?? '') == 'owner' && session.tryLabel == null) ...[
+              _row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', const Key('try_room_entry'), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TryRoomScreen()))),
+              const Divider(height: 1),
+            ],
             _row('ما انربط حسابي بالدعوة؟', const Key('claim_invite'), () => showInviteClaim(context)),
             const Divider(height: 1),
             _row('تسجيل الخروج', const Key('logout'), () async { await session.logout(); }),
