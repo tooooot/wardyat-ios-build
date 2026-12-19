@@ -1,3 +1,4 @@
+function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w.location.origin)w=w.parent}catch(e){}return w}
 /* ربط بيانات البروتوتايب بالخادم الحقيقي (وضع التطبيق فقط).
    كود البروتوتايب لا يُعدَّل: نستبدل مصفوفاته (TH, ORD, ORC, FE, CDIR) ثم نعيد الرسم. ما لم يُربط بعد يبقى كما في البروتوتايب. */
 (function () {
@@ -65,7 +66,7 @@
   });
 
   /* ===== ملفي: الخطوات الحقيقية والأرقام وصفوف الحساب (بدل صفوف التجربة) ===== */
-  function host(t) { try { top.postMessage(JSON.stringify({ type: t }), '*'); } catch (e) {} }
+  function host(t) { try { __H().postMessage(JSON.stringify({ type: t }), '*'); } catch (e) {} }
   window.stepDo = function () { host('profile'); };
   window.acctCard = function () {
     function row(t, ty, red) { return '<div class=tr onclick="host(\'' + ty + '\')" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
@@ -189,7 +190,7 @@
 
   /* العين: ما يجري داخل صفحات البروتوتايب يصل التطبيق ليُسجَّل كبقية الشاشات */
   (function () {
-    function eye(o) { try { top.postMessage(JSON.stringify(Object.assign({ type: 'eye' }, o)), '*'); } catch (e) {} }
+    function eye(o) { try { __H().postMessage(JSON.stringify(Object.assign({ type: 'eye' }, o)), '*'); } catch (e) {} }
     var last = '';
     var d0 = window.draw;
     window.draw = function () {
