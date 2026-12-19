@@ -355,8 +355,9 @@ var _op=AP.role=='cust'?['/api/requests/active',function(j){return j.request?[j.
   if(_op)rget(_op[0]).then(function(j){RD.ord=_op[1](j);try{draw()}catch(e){}}).catch(function(){});
   if(AP.role=='tech')rget('/api/worker/statement').then(function(j){RD.st=j;try{draw()}catch(e){RD.derr=String(e&&e.message||e)}}).catch(function(e){RD.err=String(e&&e.message||e)})})}
 function setOn(v){if(!AP||AP.role!='tech')return;fetch(AP.api+'/api/worker/online',{method:'POST',headers:{authorization:'Bearer '+AP.token,'content-type':'application/json'},body:JSON.stringify({online:!!v})}).then(function(r){if(!r.ok)return r.json().then(function(j){S.on=v?0:1;try{top.postMessage(JSON.stringify({type:'toast',text:j.error||'تعذر'}),'*')}catch(e){}draw()})}).catch(function(){})}
+function GEO(){try{if(top.navigator&&top.navigator.geolocation)return top.navigator.geolocation}catch(e){}return navigator.geolocation}
 /* موقع الفني: يُرسل وهو متصل أو في مهمة (يحدد القرب وحساب «في الطريق/وصل» تلقائياً ويراه العميل لحظة بلحظة) */
-function beat(){if(!AP||AP.role!='tech'||!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(function(p){fetch(AP.api+'/api/worker/online',{method:'POST',headers:{authorization:'Bearer '+AP.token,'content-type':'application/json'},body:JSON.stringify({lat:p.coords.latitude,lng:p.coords.longitude})}).catch(function(){})},function(){},{timeout:8000,maximumAge:8000})}
+function beat(){if(!AP||AP.role!='tech'||!GEO())return;GEO().getCurrentPosition(function(p){fetch(AP.api+'/api/worker/online',{method:'POST',headers:{authorization:'Bearer '+AP.token,'content-type':'application/json'},body:JSON.stringify({lat:p.coords.latitude,lng:p.coords.longitude})}).catch(function(){})},function(){},{timeout:8000,maximumAge:8000})}
 setInterval(function(){try{if(S.on||(typeof RQ!='undefined'&&RQ))beat()}catch(e){}},12000);setTimeout(function(){try{beat()}catch(e){}},4000);
 function rwon(){if(AP&&AP.role=='tech')rget('/api/me').then(function(j){var w=j.worker||(j.user&&j.user.worker);if(w&&typeof w.online=='boolean'){S.on=w.online?1:0;draw()}}).catch(function(){})}
 setTimeout(function rw(){if(AP)rwon();else setTimeout(rw,200)},300);
@@ -383,7 +384,7 @@ var _order=order;
 order=function(){if(!AP||AP.role!='cust')return _order();if(!S.photo||!S.craft||RQ)return;
  var cid=null;Object.keys(RCR).forEach(function(k){if(RCR[k]==S.craft||S.craft.indexOf(RCR[k])>=0||RCR[k].indexOf(S.craft)>=0)cid=cid||k});cid=cid||'plumbing';
  function go(la,ln){rpost('/api/requests',{craft:cid,lat:la,lng:ln,description:S.craft}).then(function(){S.P='search';draw();cpoll()}).catch(function(){})}
- if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){go(p.coords.latitude,p.coords.longitude)},function(){try{top.postMessage(JSON.stringify({type:'toast',text:'فعّل الموقع ثم أعد المحاولة'}),'*')}catch(e){}},{timeout:8000});
+ if(GEO())GEO().getCurrentPosition(function(p){go(p.coords.latitude,p.coords.longitude)},function(){try{top.postMessage(JSON.stringify({type:'toast',text:'فعّل الموقع ثم أعد المحاولة'}),'*')}catch(e){}},{timeout:8000});
  else try{top.postMessage(JSON.stringify({type:'toast',text:'الموقع غير متاح'}),'*')}catch(e){}};
 cancelFee=function(){if(!RQ)return;rpost('/api/requests/'+RQ.id+'/cancel',{reason:S.why||''}).then(function(){S.ask='';S.P='cancel';draw();cpoll()}).catch(function(){})};
 
@@ -405,7 +406,7 @@ sendInv=function(){if(!AP||AP.role!='tech'||!RQ)return _sendInv();var items=Obje
 cashed=function(){if(!AP||AP.role!='tech'||!RQ)return _cashed();tstat('done',{cashReceived:true}).then(function(){S.P='rate';draw();tpoll()}).catch(function(){})};
 finish=function(){if(!AP||AP.role!='tech'||!RQ)return _finish();try{top.postMessage(JSON.stringify({type:'order',id:RQ.id}),'*')}catch(e){}};
 function tarrive(){if(!RQ)return;var go=function(la,ln){tstat(RQ.status=='assigned'?'enroute':'arrived',la!=null?{lat:la,lng:ln}:{}).then(function(){tpoll()}).catch(function(){})};
- if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){go(p.coords.latitude,p.coords.longitude)},function(){go()},{timeout:6000});else go()}
+ if(GEO())GEO().getCurrentPosition(function(p){go(p.coords.latitude,p.coords.longitude)},function(){go()},{timeout:6000});else go()}
 var _drawT=drawT;
 drawT=function(){_drawT();if(AP&&AP.role=='tech'&&RQ&&(S.P=='enroute')&&!S.ask){var el=document.getElementById('Ts');if(el&&!document.getElementById('tArr')){var b=document.createElement('div');b.className='btn';b.id='tArr';b.style.margin='10px 14px';b.textContent=RQ.status=='assigned'?'🚗 أنا في الطريق':'📍 وصلت';b.onclick=tarrive;el.appendChild(b)}}};
 
