@@ -9,6 +9,7 @@ import '../realtime.dart' show Realtime;
 import '../ui/footer.dart' show protoActive;
 import '../main.dart' show session;
 import 'orders_tab.dart';
+import '../ui/case_screen.dart' show CaseScreen;
 import 'route_cover.dart';
 import 'tech_profile.dart';
 import 'cust_profile.dart';
@@ -88,7 +89,7 @@ void _listen(BuildContext context, String role) {
           return;
       }
       if (m['type'] == 'order' && context.mounted) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShellOrdersTab(role: role, shopToken: '${session.net?['shop']?['token'] ?? ''}', autoOpen: '${m['id']}', popAfter: true)));
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => CaseScreen(requestId: '${m['id']}')));   // ملف الطلب الكامل مباشرة؛ الخادم يحدد ما يراه كل دور
       }
     } catch (_) {}
   }).toJS);
