@@ -53,7 +53,7 @@ class _TryRoomState extends State<TryRoomScreen> {
         body: ListView(key: const Key('try_room'), padding: const EdgeInsets.all(14), children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
-            child: Text('اضغط الدور فتدخل به فوراً بلا خروج ولا Google. ترجع لحسابك من الشريط البنفسجي في الأعلى. الحسابات هنا للتجربة فقط ولا تراسل أحداً.', style: TextStyle(height: 1.6)),
+            child: Text('اضغط الدور فتدخل به فوراً بلا خروج ولا Google. ترجع لحسابك من تبويب «ملفي» ← «عودة لحساب المالك». الحسابات هنا للتجربة فقط ولا تراسل أحداً.', style: TextStyle(height: 1.6)),
           ),
           for (final r in _roles)
             Card(

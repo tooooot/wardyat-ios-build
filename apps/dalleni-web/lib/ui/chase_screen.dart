@@ -11,6 +11,7 @@ import '../realtime.dart';
 import '../native.dart';
 import 'ext.dart';
 import 'widgets.dart' show confirmSheet;
+import 'footer.dart' show protoActive;
 
 class ChaseWatcher {
   static StreamSubscription<RtEvent>? _sub;
@@ -54,7 +55,8 @@ class ChaseWatcher {
       final j = await Api.get('/api/chase/mine');
       final items = ((j['items'] ?? []) as List).cast<Map<String, dynamic>>();
       final nav = navKey.currentState;
-      if (items.isNotEmpty && nav != null) {
+      // في الواجهة الجديدة تظهر الملاحقة بطاقةً داخل صفحات الطلب (trip.html) لا شاشة كاملة
+      if (items.isNotEmpty && nav != null && !protoActive) {
         _showing = true;
         await nav.push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => ChaseScreen(first: items.first)));
         _showing = false;

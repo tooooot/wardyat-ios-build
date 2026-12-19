@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 import '../api.dart';
 import '../eye.dart' show Eye;
+import '../realtime.dart' show Realtime;
 import '../ui/footer.dart' show protoActive;
 import '../main.dart' show session;
 import 'orders_tab.dart';
@@ -69,6 +70,7 @@ void _listen(BuildContext context, String role) {
             }
           }();
           return;
+        case 'chase': if (m['loud'] == true) Realtime.alert(); return;
         case 'tryback': session.backToMe(); return;
         case 'tryroom': Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TryRoomScreen())); return;
         case 'area': Navigator.of(context).push(MaterialPageRoute(builder: (_) => '${m['id'] ?? ''}'.isEmpty ? const AreasScreen() : AreaScreen(id: '${m['id']}'))); return;
