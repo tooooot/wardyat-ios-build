@@ -550,20 +550,6 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('غرفة التوسع بتبويبين، وتبويب «فنيون للتجنيد» يعرض الأفراد', (t) async {
-    await staffApp(t, role: 'owner');
-    server.json('GET', '/api/admin/expansion', {'items': [], 'total': 0, 'hours': 72});
-    server.json('GET', '/api/admin/expansion/individuals', {'items': [{'shopId': 's1', 'name': 'سباك رابغ', 'phone': '966500000001', 'craft': 'plumbing', 'craftName': 'سباكة', 'fit': 8, 'why': 'سباك فرد', 'mapUrl': null}], 'total': 1});
-    await t.tap(find.byKey(const Key('nav_more')));
-    await settle(t);
-    await openTools(t);
-    await tapTool(t, 'غرفة التوسع');
-    await settle(t, 4);
-    await t.tap(find.byKey(const Key('exp_individuals')));
-    await settle(t, 4);
-    expect(text('سباك رابغ'), findsOneWidget);
-    await closeApp(t);
-  });
 
   testWidgets('العملاء والرسائل: زر «طلبها» يفتح طلب العميل من بطاقته', (t) async {
     await staffApp(t, role: 'owner');
@@ -601,10 +587,9 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('تبويب الطلبات: زر «جنّد» يظهر لطلب متاحوه أقل من الحد فقط ويفتح غرفة التوسع', (t) async {
+  testWidgets('تبويب الطلبات: زر «جنّد» يظهر لطلب متاحوه أقل من الحد فقط ويفتح الحملة (المناطق)', (t) async {
     await staffApp(t, role: 'ops');
-    server.json('GET', '/api/admin/expansion', {'items': [], 'total': 0, 'hours': 72});
-    server.json('GET', '/api/admin/expansion/individuals', {'items': [], 'total': 0});
+    server.json('GET', '/api/admin/areas', {'total': 0, 'closed': 0, 'items': []});
     await t.tap(text('الطلبات'));
     await settle(t, 3);
     expect(find.byKey(const Key('recruit_q1')), findsOneWidget);
@@ -614,7 +599,7 @@ void main() {
     expect(find.byKey(const Key('recruit_q2')), findsNothing);
     await t.tap(find.byKey(const Key('recruit_q1')));
     await settle(t, 3);
-    expect(text('غرفة التوسع'), findsWidgets);
+    expect(text('المناطق'), findsWidgets);
     await closeApp(t);
   });
 }
@@ -1024,39 +1009,6 @@ void identityTests() {
 
 
 void expansionTests() {
-  testWidgets('غرفة التوسع: مجموعات حي × حرفة، المرشحون بدرجاتهم وأسبابهم، الإرسال يسجّل المراسلة، والتعيين يطلب اسم المنطقة', (t) async {
-    await staffApp(t);
-    final cand = (String id, String name, int score, {Object? contacted}) => {'shopId': id, 'name': name, 'phone': '96650000000$score', 'score': score, 'km': 3.2, 'rating': 4.7, 'ratingCount': 210, 'reasons': ['تقييم 4.7 من 210 مراجعاً', 'تعليقات إيجابية'], 'contactedAt': contacted,
-      'invite': {'text': 'السلام عليكم', 'app': 'whatsapp://send?phone=1', 'wa': 'https://wa.me/1'}};
-    server.json('GET', '/api/admin/expansion', {'total': 2, 'hours': 72, 'items': [
-      {'key': 'c21.4:39.8|plumbing', 'craft': 'plumbing', 'craftName': 'سباكة', 'area': null, 'count': 2, 'candidates': [cand('s1', 'مؤسسة النخبة', 88), cand('s2', 'سباكة الحرم', 61, contacted: DateTime.now().millisecondsSinceEpoch - 5 * 3600000)]},
-    ]});
-    await t.tap(find.byKey(const Key('nav_more')));
-    await settle(t);
-    await openTools(t);
-    await tapTool(t, 'غرفة التوسع');
-    await settle(t, 6);
-    expect(text('سباكة — منطقة جديدة'), findsOneWidget);
-    expect(text('2 طلبات'), findsOneWidget);
-    expect(text('الأنسب'), findsOneWidget);
-    expect(text('88'), findsOneWidget);
-    expect(text('راسلناه قبل 5 ساعة'), findsOneWidget);
-    server.json('POST', '/api/admin/expansion/contact', {'ok': true});
-    await t.tap(find.byKey(const Key('wa_s1')));
-    await settle(t, 4);
-    await yesSent(t);
-    expect(server.where('POST', '/api/admin/expansion/contact').single.$3['shopId'], 's1');
-    server.json('POST', '/api/admin/expansion/appoint', {'ok': true, 'released': 2, 'app': 'whatsapp://send?phone=1&text=x'});
-    await t.tap(find.byKey(const Key('appoint_s1')));
-    await settle(t);
-    await t.enterText(find.byKey(const Key('area_name')), 'العزيزية');
-    await t.tap(find.byKey(const Key('area_ok')));
-    await settle(t, 5);
-    await yesSent(t);
-    final b = server.where('POST', '/api/admin/expansion/appoint').single.$3;
-    expect(b['shopId'], 's1'); expect(b['areaName'], 'العزيزية'); expect(b['key'], 'c21.4:39.8|plumbing');
-    await closeApp(t);
-  });
 }
 
 
@@ -1116,23 +1068,6 @@ void hubsAdminTests() {
 }
 
 void stubCandidateTests() {
-  testWidgets('غرفة التوسع: المحل المؤرشف يظهر بدرجته، وزر «اجلب بياناته» يرسل الطلب بلا زر إرسال', (t) async {
-    await staffApp(t);
-    server.json('GET', '/api/admin/expansion', {'total': 1, 'hours': 72, 'items': [
-      {'key': 'd1|electric', 'craft': 'electric', 'craftName': 'كهرباء', 'area': 'الروضة', 'count': 1, 'candidates': [
-        {'shopId': 'sx', 'name': 'محل مرشح (مؤرشف)', 'phone': null, 'score': 77, 'km': 0, 'rating': 0, 'ratingCount': 0, 'reasons': ['محل مرشح بياناته مؤرشفة'], 'contactedAt': null, 'stub': true, 'invite': null}]}]});
-    await t.tap(find.byKey(const Key('nav_more')));
-    await settle(t);
-    await openTools(t);
-    await tapTool(t, 'غرفة التوسع');
-    await settle(t, 6);
-    expect(find.byKey(const Key('wa_sx')), findsNothing);
-    server.json('POST', '/api/admin/shops/sx/refresh', {'ok': true, 'name': 'محل'});
-    await t.tap(find.byKey(const Key('refresh_sx')));
-    await settle(t, 4);
-    expect(server.where('POST', '/api/admin/shops/sx/refresh').length, 1);
-    await closeApp(t);
-  });
 }
 
 void teamTests() {
