@@ -18,6 +18,7 @@ import 'widgets.dart' show RequestPhotos;
 import 'dm_screen.dart' show openDm, sideColor;
 import 'closing_report.dart' show askClosingReport;
 import 'location.dart';
+import 'chase_screen.dart' show ChaseOrderBar;
 import 'services.dart' show showBillSheet;
 
 Future<void> openCase(BuildContext c, String requestId) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => CaseScreen(requestId: requestId)));
@@ -707,6 +708,7 @@ class _CaseState extends State<CaseScreen> {
               _ => ListView(key: const Key('case_chat'), controller: _scroll, padding: const EdgeInsets.all(12), children: _chatChildren(items, d)),
             },
           ),
+          if (d['role'] != 'c') ChaseOrderBar(requestId: widget.requestId),   // ملاحقة الطلب وأزرارها داخله
           if (tab == 0) _actBar(d),
           if (tab == 0) _bottom(d),
         ]),

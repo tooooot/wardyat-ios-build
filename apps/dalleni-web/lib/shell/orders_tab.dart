@@ -3,6 +3,7 @@ import '../api.dart';
 import 'next_action.dart';
 import 'order_chat_screen.dart';
 import 'ds.dart';
+import '../ui/case_screen.dart' show CaseScreen;
 import '../ui/chase_screen.dart' show ChaseOrderBar;
 import '../ui/request_screen.dart' show RequestScreen;
 
@@ -104,15 +105,8 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
 
   Future<void> _open(Map<String, dynamic> r) async {
     final id = '${r['id']}';
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => OrderChatScreen(
-        requestId: id,
-        side: const {'cust': 'c', 'tech': 't', 'shop': 'shop', 'sup': 'sup', 'own': 'own'}[widget.role] ?? 't',
-        actionBar: (req) => _bar(req),
-        chatPath: widget.role == 'cust' ? '/api/requests/$id/chat' : widget.role == 'tech' ? '/api/worker/requests/$id/chat' : null,
-        loader: widget.role == 'cust' ? null : () async => (await _fetch()).where((x) => '${x['id']}' == id).firstOrNull,
-      ),
-    ));
+    // صفحة الطلب الكاملة لكل الأدوار: السجل كله وإجراءات الدور والملاحقة (قرار المالك 2026-12-19)
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => CaseScreen(requestId: id)));
     if (widget.popAfter && mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
