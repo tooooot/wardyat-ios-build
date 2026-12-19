@@ -406,7 +406,7 @@ sendInv=function(){if(!AP||AP.role!='tech'||!RQ)return _sendInv();var items=Obje
  var go=function(){rpost('/api/worker/requests/'+RQ.id+'/bill',{bill:items}).then(function(){S.P='invoice';draw();tpoll()}).catch(function(){})};
  if(RQ.status=='arrived')tstat('inspecting').then(go).catch(function(){});else go()};
 cashed=function(){if(!AP||AP.role!='tech'||!RQ)return _cashed();tstat('done',{cashReceived:true}).then(function(){S.P='rate';draw();tpoll()}).catch(function(){})};
-finish=function(){if(!AP||AP.role!='tech'||!RQ)return _finish();try{__H().postMessage(JSON.stringify({type:'order',id:RQ.id}),'*')}catch(e){}};
+finish=function(){if(!AP||AP.role!='tech'||!RQ)return _finish();try{__H().postMessage(JSON.stringify({type:(RQ.status=='working'?'finishwork':'order'),id:RQ.id}),'*')}catch(e){}};
 function tarrive(){if(!RQ)return;var go=function(la,ln){tstat(RQ.status=='assigned'?'enroute':'arrived',la!=null?{lat:la,lng:ln}:{}).then(function(){tpoll()}).catch(function(){})};
  if(GEO())GEO().getCurrentPosition(function(p){go(p.coords.latitude,p.coords.longitude)},function(){go()},{timeout:6000});else go()}
 var _drawT=drawT;
