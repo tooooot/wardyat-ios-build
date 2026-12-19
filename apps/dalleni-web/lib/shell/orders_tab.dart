@@ -3,6 +3,7 @@ import '../api.dart';
 import 'next_action.dart';
 import 'order_chat_screen.dart';
 import 'ds.dart';
+import '../ui/chase_screen.dart' show ChaseOrderBar;
 import '../ui/request_screen.dart' show RequestScreen;
 
 /// تبويب «الطلبات» في الغلاف الجديد: قائمة طلبات المستخدم، ولمس الطلب يفتحه كمحادثة.
@@ -72,8 +73,9 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
 
   Widget _bar(Map<String, dynamic> req) {
     final a = nextAction(widget.role, req);
-    if (a == null) return const SizedBox.shrink();
-    return Material(
+    final chase = widget.role == 'cust' ? const SizedBox.shrink() : ChaseOrderBar(requestId: '${req['id']}');
+    if (a == null) return chase;
+    return Column(mainAxisSize: MainAxisSize.min, children: [chase, Material(
       color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
@@ -83,7 +85,7 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
           Expanded(child: FilledButton(key: const Key('next_action'), onPressed: () => _do(a, req), child: Text(a.label))),
         ]),
       ),
-    );
+    )]);
   }
 
   Future<void> _do(NextAction a, Map<String, dynamic> req) async {
