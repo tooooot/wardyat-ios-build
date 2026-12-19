@@ -206,3 +206,6 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     }, true);
   })();
 })();
+
+/* نطاق عمل الفني: يُحفظ في الخادم (٥–٢٥ كم) من صفحة النموذج نفسها بدل شاشة الإعدادات القديمة */
+(function () { var T; window.rgSave = function () { clearTimeout(T); T = setTimeout(function () { var P = window.APP; if (!P || P.role !== 'tech') return; fetch(P.api + '/api/worker/settings', { method: 'POST', headers: { authorization: 'Bearer ' + P.token, 'content-type': 'application/json' }, body: JSON.stringify({ radiusKm: window.PRG }) }).catch(function () {}); }, 600); }; })();
