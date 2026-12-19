@@ -194,7 +194,7 @@
     var d0 = window.draw;
     window.draw = function () {
             var r = d0.apply(this, arguments);
-      try { var s = 'p_' + A.role + '_' + TAB + (window.FL ? '_flow' + FL : ''); if (s !== last) { last = s; eye({ screen: s }); eye({ type: 'tab', tab: TAB }); } } catch (e) {}
+      try { var tt = (window.NB || window.PP) ? 'panel' : TAB; var s = 'p_' + A.role + '_' + tt + (window.FL ? '_flow' + FL : ''); if (s !== last) { last = s; eye({ screen: s }); eye({ type: 'tab', tab: tt }); } } catch (e) {}
       return r;
     };
     document.addEventListener('click', function (ev) {
