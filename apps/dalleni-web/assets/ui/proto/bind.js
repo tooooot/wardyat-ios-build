@@ -324,3 +324,6 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 
 /* أثناء صفحة الطلب: لا تُرسم صفحات الرحلة (trip) فوقها */
 (function () { var _tv = window.tripView; window.tripView = function () { if (window.RCON && window.FL == 7) return null; return _tv.apply(this, arguments); }; })();
+
+/* العميل: صفحة الطلب (القروب) بدل قائمة طلباته الشكلية عند فتح طلب حقيقي */
+(function () { var _pc = window.pCust; if (!_pc) return; window.pCust = function () { if (window.RCON && window.FL == 7) return window.flowView(); return _pc.apply(this, arguments); }; })();
