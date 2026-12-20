@@ -103,6 +103,11 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.tmOrders = function (r) { return TMD && TMD.orders != null ? ar(TMD.orders) : ar(r * 3); };
   window.tmEarn = function (r, p) { return TMD && TMD.earned != null ? ar(TMD.earned) : ar(r * 3 * p); };
   window.tmLbl = function (e) { return TMD ? (e ? '' : 'طلباً أنجزوها') : (e ? ' (مثال)' : 'طلباً (مثال)'); };
+  function tapi(p, o) {
+    o = o || {}; o.headers = { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' };
+    return fetch(A.api + p, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
+  }
+  function tsay(t) { try { __H().postMessage(JSON.stringify({ type: 'toast', text: t }), '*'); } catch (e) {} }
   function tmPaths() {
     if (A.role === 'tech') return { add: '/api/worker/team/invites', sent: function (id) { return '/api/worker/team/invites/' + id + '/sent'; }, extra: {} };
     if (A.role === 'shop') return { add: '/api/partner/' + A.shopToken + '/invites', sent: function (id) { return '/api/partner/' + A.shopToken + '/invites/' + id + '/sent'; }, extra: {} };
@@ -114,17 +119,17 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var P = tmPaths();
     try { window.open(it.wa, '_blank'); } catch (e) {}
     if (window.confirm('هل أرسلت الرسالة لـ ' + (it.name || 'الشخص') + ' من واتساب؟')) {
-      api(P.sent(it.id), { method: 'POST', body: '{}' }).then(tmReload).catch(function (e) { say(e.message); });
+      tapi(P.sent(it.id), { method: 'POST', body: '{}' }).then(tmReload).catch(function (e) { tsay(e.message); });
     }
   };
   window.teamAdd = function () {
     var n = (document.getElementById('tmN') || {}).value || '', p = (document.getElementById('tmP') || {}).value || '';
-    if (!p.trim()) { say('اكتب رقم الجوال'); return; }
+    if (!p.trim()) { tsay('اكتب رقم الجوال'); return; }
     var P = tmPaths(), b = Object.assign({ items: [{ name: n.trim(), phone: p.trim() }] }, P.extra);
-    api(P.add, { method: 'POST', body: JSON.stringify(b) }).then(function (j) {
-      if (j && j.failed && j.failed.length) { say('تعذّر: ' + (j.failed[0].error || '')); return; }
+    tapi(P.add, { method: 'POST', body: JSON.stringify(b) }).then(function (j) {
+      if (j && j.failed && j.failed.length) { tsay('تعذّر: ' + (j.failed[0].error || '')); return; }
       TMADD = false; tmReload();
-    }).catch(function (e) { say(e.message); });
+    }).catch(function (e) { tsay(e.message); });
   };
   window.teamOpenAdd = function () { TMADD = true; draw(); };
   function tmForm() {
