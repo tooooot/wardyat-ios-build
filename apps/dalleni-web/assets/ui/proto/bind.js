@@ -68,9 +68,26 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   /* ===== ملفي: الخطوات الحقيقية والأرقام وصفوف الحساب (بدل صفوف التجربة) ===== */
   function host(t) { try { var o = { type: t }; if (String(t).indexOf('order:') === 0) o = { type: 'order', id: String(t).slice(6) }; __H().postMessage(JSON.stringify(o), '*'); } catch (e) {} }
   window.stepDo = function () { host('profile'); };
+  var CLM = false, TRB = false;
+  window.clmToggle = function () { CLM = !CLM; draw(); };
+  window.trbToggle = function () { TRB = !TRB; draw(); };
+  window.clmSend = function () {
+    var v = ((document.getElementById('clmP') || {}).value || '').trim();
+    if (!v) { tsay('اكتب رقم الجوال'); return; }
+    tapi('/api/me/invite-claim', { method: 'POST', body: JSON.stringify({ phone: v }) }).then(function (j) { CLM = false; tsay(j.message || 'وصل طلبك'); draw(); }).catch(function (e) { tsay(e.message); });
+  };
+  window.tryAs = function (r) { try { __H().postMessage(JSON.stringify({ type: 'tryas', as: r }), '*'); } catch (e) {} };
   window.acctCard = function () {
-    function row(t, ty, red) { return '<div class=tr onclick="host(\'' + ty + '\')" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
-    return '<div class=c style="border:2px dashed #233d7b;background:#f4f6ff">' + (A.role === 'own' ? row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', 'tryroom') : '') + (/[?&]try=1/.test(location.search) ? row('↩ عودة لحساب المالك', 'tryback') : '') + row('ما انربط حسابي بالدعوة؟', 'claim') + row('تسجيل الخروج', 'logout') + row('حذف حسابي', 'delete', 1) + '</div>';
+    function row(t, fn, red) { return '<div class=tr onclick="' + fn + '" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
+    var h = '<div class=c style="border:2px dashed #233d7b;background:#f4f6ff">';
+    if (A.role === 'own') {
+      h += row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', 'trbToggle()');
+      if (TRB) h += '<div style="padding:4px 0 8px">' + [['customer', 'عميل'], ['worker', 'فني'], ['shop', 'محل'], ['supervisor', 'مشرف مهنة'], ['area', 'مشرف منطقة'], ['finance', 'المالية']].map(function (r) { return '<div class="btn blue" style="margin-bottom:6px" onclick="tryAs(\'' + r[0] + '\')">جرّب كـ ' + r[1] + '</div>'; }).join('') + '<div class=sub>حساب تجريبي معزول. ترجع من «ملفي» ← «عودة لحساب المالك»</div></div>';
+    }
+    if (/[?&]try=1/.test(location.search)) h += row('↩ عودة لحساب المالك', "host('tryback')");
+    h += row('ما انربط حسابي بالدعوة؟', 'clmToggle()');
+    if (CLM) h += '<div style="padding:4px 0 8px"><div class=sub style="margin-bottom:6px">اكتب رقم الجوال الذي وصلتك عليه الدعوة، فيصل طلبك لمن دعاك</div><input id=clmP type=tel placeholder="05xxxxxxxx" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit;direction:ltr"><div class="btn wa" onclick="clmSend()">أرسل طلب الربط</div></div>';
+    return h + row('تسجيل الخروج', "host('logout')") + row('حذف حسابي', "host('delete')", 1) + '</div>';
   };
   window.host = host;
   var PST = { jobs: 0, earned: 0, rating: '—' };
