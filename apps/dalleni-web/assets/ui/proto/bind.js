@@ -180,7 +180,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
         if (!w.length) h += '<div class=sub style="text-align:center;margin-top:30px">لا بلاغات من فنيّيك بعد</div>';
         w.slice().sort(function (a, b) { return isOpen(b) - isOpen(a); }).forEach(function (t) {
           var c = isOpen(t) ? '#c62828' : '#2e9e5b';
-          h += '<div class=opt2 style="border-right:6px solid ' + c + '" onclick="host(\'tickets\')"><span class=ms>flag</span><div><b>' + (t.workerName || 'فني') + '</b><small>' + (t.categoryName || '') + (t.text ? ' · ' + String(t.text).slice(0, 50) : '') + '</small></div><span class=pt style="background:' + c + '22;color:' + c + '">' + (isOpen(t) ? 'ينتظر قرارك' : 'مغلق') + '</span></div>';
+          h += '<div class=opt2 style="border-right:6px solid ' + c + '" onclick="try{openReal(\'' + (t.requestId || '') + '\')}catch(e){}"><span class=ms>flag</span><div><b>' + (t.workerName || 'فني') + '</b><small>' + (t.categoryName || '') + (t.text ? ' · ' + String(t.text).slice(0, 50) : '') + '</small></div><span class=pt style="background:' + c + '22;color:' + c + '">' + (isOpen(t) ? 'ينتظر قرارك' : 'مغلق') + '</span></div>';
         });
         return '<div style="padding:0 14px">' + h + '</div>';
       };

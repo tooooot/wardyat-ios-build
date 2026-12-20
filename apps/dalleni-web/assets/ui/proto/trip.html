@@ -444,23 +444,23 @@ pgShopFin=function(){if(!(AP&&AP.role=='shop'&&RD.pst))return _pgShopFin();var t
 function tkLoad(){if(!AP||(AP.role!='shop'&&AP.role!='sup'&&AP.role!='own'))return;var u=AP.role=='shop'?(AP.shopToken?'/api/partner/'+AP.shopToken+'/tickets':null):'/api/admin/tickets?status=all';if(!u)return;
  rget(u).then(function(j){RD.tk=j.items||[];try{draw()}catch(e){}}).catch(function(){})}
 setTimeout(function w(){if(AP){tkLoad();setInterval(tkLoad,15000)}else setTimeout(w,200)},600);
-function tkOpen(){try{__H().postMessage(JSON.stringify({type:'tickets'}),'*')}catch(e){}}
+function tkOpen(id){try{if(id)window.parent.openReal(id);else window.parent.toastHost&&0}catch(e){}}
 
 /* ===== طلب بلا فني: يُلاحَق بالتصعيد، ولكل دور إجراؤه (المحل يجنّد فنياً · المشرف يعيّن محلاً · المالك يعيّن مشرفاً) ===== */
 /* تصعيد مباشر بلا مهل (قرار المالك 2026-12-19): الطلب يصل المحل والمشرف والمالك معاً، ولكل دور إجراؤه */
 var LVN={shop:'المحل',sup:'المشرف',own:'المالك'};
 function stuckList(){var out=[];((window.parent&&window.parent.ORD)||window.ORD||[]).forEach(function(o){var q=o.real||{};if(!/^(waiting|searching|open)$/.test(q.status)||q.test)return;if(AP.role!='shop'&&!q.recruit)return;var h=(Date.now()-(q.createdAt||Date.now()))/36e5,lv=AP.role;out.push({q:q,lv:lv,h:h})});out.sort(function(a,b){return (b.lv==AP.role)-(a.lv==AP.role)||b.h-a.h});return out}
-function stuckAct(d){var r=AP.role;if(r=='shop'){TAB='team';draw()}else{try{__H().postMessage(JSON.stringify({type:'area',id:d||''}),'*')}catch(e){}}}
+function stuckAct(id){try{window.parent.openReal(id)}catch(e){}}
 function stuckHtml(L){if(!L.length)return '';var r=AP.role,ACT={shop:'🧑‍🔧 جنّد فنياً لمحلك',sup:'🏪 عيّن محلاً لحيّه',own:'👤 عيّن مشرفاً لحيّه'},nx={};
  return '<div class=sub style="margin:2px 0 6px;font-weight:800">⏳ طلبات تنتظر فنياً</div>'+L.map(function(x){var q=x.q,mine=x.lv==r,cn=q.craftName||RCR[q.craft]||'طلب',age=x.h<1?'منذ دقائق':x.h<48?'منذ '+ar(Math.round(x.h))+' ساعة':'منذ '+ar(Math.round(x.h/24))+' يوماً';
-  return '<div class=card style="border-right:5px solid '+(mine?'#c62828':'#b9bfce')+'"><b style="cursor:pointer" onclick="try{window.parent.openReal(\''+q.id+'\')}catch(e){}">'+(mine?'⚠️ ':'')+cn+' ‹'+(q.desc?' · '+String(q.desc).slice(0,34):'')+'</b><div class=sub>'+(q.district?q.district+' · ':'')+age+'</div>'+(q.recruit?'<div class=sub style="color:#c62828;font-weight:800">ينقص فني متصل: عندك '+ar(q.recruit.have)+' من '+ar(q.recruit.min)+'</div>':'')+(mine?'<div class=btn onclick="stuckAct(\''+(q.districtId||'')+'\')">'+ACT[r]+'</div>':(nx[x.lv]?'<div class=sub>'+nx[x.lv]+'</div>':''))+'</div>'}).join('')+''}
+  return '<div class=card style="border-right:5px solid '+(mine?'#c62828':'#b9bfce')+'"><b style="cursor:pointer" onclick="try{window.parent.openReal(\''+q.id+'\')}catch(e){}">'+(mine?'⚠️ ':'')+cn+' ‹'+(q.desc?' · '+String(q.desc).slice(0,34):'')+'</b><div class=sub>'+(q.district?q.district+' · ':'')+age+'</div>'+(q.recruit?'<div class=sub style="color:#c62828;font-weight:800">ينقص فني متصل: عندك '+ar(q.recruit.have)+' من '+ar(q.recruit.min)+'</div>':'')+(mine?'<div class=btn onclick="stuckAct(\''+q.id+'\')">'+ACT[r]+'</div>':(nx[x.lv]?'<div class=sub>'+nx[x.lv]+'</div>':''))+'</div>'}).join('')+''}
 function ordAllHtml(){return (window.parent&&window.parent.groupsHtml?window.parent.groupsHtml():'')}
 var _stSig='';setInterval(function(){try{if(!AP||!(AP.role=='shop'||AP.role=='sup'||AP.role=='own'))return;var g=stuckList().map(function(x){return x.q.id+x.lv}).join()+'|'+(((window.parent&&window.parent.ORD)||[]).length);if(g!=_stSig){_stSig=g;draw()}}catch(e){}},1500);
 var _pgChase=pgChase;
 pgChase=function(){if(!(AP&&(AP.role=='shop'||AP.role=='sup'||AP.role=='own')))return _pgChase();if(!RD.tk)RD.tk=[];
  var op=RD.tk.filter(function(t){return /^open/.test(t.status)}),cl=RD.tk.filter(function(t){return !/^open/.test(t.status)}),sk=stuckList(),mineN=sk.filter(function(x){return x.lv==AP.role}).length,h='<div class="page mi"><div class=pgh>'+(op.length||mineN?'يحتاج قرارك':'باقي الطلبات')+'</div>'+stuckHtml(sk)+ordAllHtml();
  if(!op.length)h+='<div class=sub style="text-align:center;margin:30px 0">✓ لا شكوى مفتوحة الآن</div>';
- op.forEach(function(t){h+='<div class=card style="border-right:5px solid #c62828"><b>⚠️ '+(t.categoryName||'شكوى')+(t.craft&&RCR[t.craft]?' · '+RCR[t.craft]:'')+'</b><div class=sub>'+(t.text||'')+'</div><div class=sub>'+(t.workerName?'الفني: '+t.workerName+' · ':'')+(t.customerName?'العميل: '+t.customerName:'')+'</div><div class=btn onclick="tkOpen()">افتح الشكوى وقرّر</div></div>'});
+ op.forEach(function(t){h+='<div class=card style="border-right:5px solid #c62828"><b>⚠️ '+(t.categoryName||'شكوى')+(t.craft&&RCR[t.craft]?' · '+RCR[t.craft]:'')+'</b><div class=sub>'+(t.text||'')+'</div><div class=sub>'+(t.workerName?'الفني: '+t.workerName+' · ':'')+(t.customerName?'العميل: '+t.customerName:'')+'</div><div class=btn onclick="tkOpen(\''+resc(t.requestId||'')+'\')">افتح قروب الطلب وقرّر</div></div>'});
  h+='<div class=sub style="margin:14px 0 6px;font-weight:800">الأرشيف</div>';
  if(!cl.length)h+='<div class=sub>لا شكاوى مغلقة بعد</div>';
  cl.slice(0,30).forEach(function(t){var bad=t.status=='upheld';h+='<div class=card style="border-right:5px solid '+(bad?'#e8a600':'#2e9e5b')+'"><b>'+(t.categoryName||'شكوى')+(t.workerName?' · '+t.workerName:'')+'</b><div class=sub>'+({resolved:'اتُّخذ إجراء',upheld:'ثبت البلاغ',rejected:'لم يثبت'}[t.status]||t.status)+'</div></div>'});
