@@ -348,7 +348,11 @@ function solved(r, body) {
   if (!yes) {
     const chain = chainOf(rootOf(r)); const t = ticketOf(chain);
     if (t && tickets.OPEN.includes(t.status)) { ticket = t; t.log = t.log || []; t.log.push({ at: now(), by: 'customer', text: 'قال العميل: ما انحلت' }); }
-    else {
+    else if (t && t.status === 'resolved' && now() - (t.resolvedAt || 0) < 72 * 3600e3 && t.reporter === 'customer') {
+      // قرّر المحل ولم تنفع: يُعاد فتح البلاغ نفسه ويُصعَّد (طلب واحد = مطالبة ضمان واحدة، فلا يُفتح ثانٍ)
+      const e = tickets.escalate(t.id, 'customer', body.text); if (!e.ok) return e;
+      ticket = e.ticket; escalated = true;
+    } else {
       const o = tickets.open({ requestId: r.id, reporter: 'customer', category: 'quality', text: body.text, force: true, otherWorker: body.otherWorker === true });
       if (!o.ok) return o;
       ticket = o.ticket;

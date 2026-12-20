@@ -83,6 +83,11 @@ test('أربعة فنيين: ملف واحد، وكل دور يرى ما يخص�
   assert.equal((await of('m')).header.with, 'مشرف الحي');
   tickets.all()[s.ticketId].dueAt = Date.now() - 1; tickets.sweep();   // مضت مهلة المشرف
   const m = await of('m'); assert.equal(m.canDecide, true); assert.equal(m.header.complaint, 'شكوى مصعّدة'); assert.equal(m.header.with, 'الإدارة');
+  // حُلّ البلاغ ولم تنفع: «ما انحلت» تعيد فتح البلاغ نفسه لا تُرفض
+  Object.assign(tickets.all()[s.ticketId], { status: 'resolved', resolvedAt: Date.now() });
+  delete d.requests.r4.confirm;
+  assert.equal((await call('c', 'POST', '/api/requests/r4/solved', { solved: false })).s, 200);
+  assert.ok(tickets.OPEN.includes(tickets.all()[s.ticketId].status));
 });
 
 test('تذكير واحد بعد يوم لمن لم يؤكد', () => {
