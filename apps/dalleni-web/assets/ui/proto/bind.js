@@ -247,6 +247,17 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (fb) h += box(fb);
     return h;
   }
+  /* أعضاء القروب: كل طلب قروب فيه العميل والفني والمحل والمشرف والمالك، وتظهر فيه كل الإجراءات لهم */
+  function members(d) {
+    var items = d.items || [], cust = '', shop = '';
+    items.forEach(function (it) { if (!cust && it.type == 'msg' && it.from == 'customer' && it.name) cust = it.name; if (!shop && it.type == 'sys' && /^الزيارة/.test(it.text || '')) { var m = String(it.text).split(' · '); if (m.length > 2) shop = m[2]; } });
+    var tech = (d.team && d.team[0] && d.team[0].name) || '';
+    var M = [['c', 'ع', '#7b3fb4', 'العميل', cust], ['t', 'ف', '#1b9e8a', 'الفني', tech], ['s', 'م', '#e07b12', 'المحل', shop], ['a', 'ش', '#2e7d32', 'مشرف الحي', ''], ['m', '!', '#233d7b', 'المالك', 'إدارة معلم']];
+    return '<div style="display:flex;justify-content:space-around;margin:4px 0 10px;padding:8px 4px;background:#fff;border-radius:14px;box-shadow:0 1px 4px #0002">' + M.map(function (x) {
+      var me = d.role == x[0];
+      return '<div style="text-align:center;width:19%"><div style="width:38px;height:38px;border-radius:50%;background:' + x[2] + ';color:#fff;font-weight:800;font-size:17px;line-height:38px;margin:0 auto;' + (me ? 'outline:3px solid #e8a600;outline-offset:2px' : '') + '">' + x[1] + '</div><div style="font-size:11px;font-weight:800;margin-top:3px">' + x[3] + (me ? ' (أنت)' : '') + '</div><div style="font-size:10px;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(x[4] || '') + '</div></div>';
+    }).join('') + '</div>';
+  }
   var LAD = [['worker', 'الفني'], ['open', 'البدلاء'], ['shop', 'المحل'], ['supervisor', 'المشرف'], ['owner', 'المالك']];
   function chaseCard(c) {
     var ci = LAD.map(function (x) { return x[0]; }).indexOf(c.level);
@@ -293,6 +304,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var d = RC[RCID];
     if (!d) return fsh('الطلب', '<div class=sub style="text-align:center;margin:30px 0">جارٍ التحميل…</div>');
     var body = '', hd = d.header || {};
+    body += members(d);
     body += '<div class=sub style="margin:0 0 6px">' + ar(hd.visits || 0) + ' زيارة · ' + ar(hd.techs || 0) + ' فني · اليوم ' + ar(hd.days || 1) + (hd.complaint ? ' · <b style="color:#c62828">' + esc(hd.complaint) + '</b>' : '') + '</div>';
     if (d.turn && d.turn.text) body += '<div class=c style="border-right:5px solid ' + (d.turn.hot ? '#e8a600' : '#2e9e5b') + '"><b>' + esc(d.turn.who || '') + '</b> ' + esc(d.turn.text) + '</div>';
     if (RCH[RCID]) body += chaseCard(RCH[RCID]);
