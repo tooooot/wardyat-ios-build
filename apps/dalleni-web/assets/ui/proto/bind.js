@@ -82,7 +82,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       var w = (r[0] && r[0].worker) || {}, today = (r[1] && r[1].today) || {}, items = (r[2] && r[2].items) || [];
       PST.jobs = today.jobs || 0; PST.earned = today.earned || 0;
       PST.rating = (w.ratingCount > 0 && typeof w.rating === 'number') ? w.rating.toFixed(1) : '—';
-      var idOk = w.idStatus === 'approved', priced = w.prices && Object.keys(w.prices).length > 0; window.REAL = window.REAL || {}; window.REAL.priced = !!priced; window.REAL.shopName = w.shopName || (w.shop && w.shop.name) || ''; if (w.radiusKm) { window.PRG = w.radiusKm; }
+      var idOk = w.idStatus === 'approved', priced = w.prices && Object.keys(w.prices).length > 0; window.REAL = window.REAL || {}; window.REAL.priced = !!priced; window.REAL.shopName = w.shopName || (w.shop && w.shop.name) || ''; window.REAL.nearer = (w.shop && w.shop.nearer) || null; if (w.radiusKm) { window.PRG = w.radiusKm; }
       var invited = items.some(function (i) { return i.status !== 'new'; }), joined = items.some(function (i) { return i.status === 'linked'; });
       PS.length = 0;
       [['🪪', 'اعتمد هويتك', idOk ? 'موثّقة' : 'ارفع صورة هويتك', 'ارفع', idOk],
@@ -96,6 +96,27 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       if (TAB === 'prof') redraw();
     }).catch(function () {});
   }
+
+  /* ===== محل أقرب لك: العرض الحقيقي بدل شاشة الإعدادات القديمة ===== */
+  window.nrAns = function (mv) {
+    tapi('/api/worker/nearer', { method: 'POST', body: JSON.stringify({ move: !!mv }) }).then(function () { tsay(mv ? 'انتقلت للمحل الجديد' : 'تبقى مع محلك'); PAC = ''; location.reload(); }).catch(function (e) { tsay(e.message); });
+  };
+  (function () {
+    var d1 = window.draw;
+    window.draw = function () {
+      var r = d1.apply(this, arguments);
+      try {
+        var m = document.getElementById('tpMove'), R0 = window.REAL;
+        if (m && R0) {
+          var n = R0.nearer;
+          m.innerHTML = n
+            ? '<b>🏪 محل أقرب لك: ' + n.name.replace(/[<>&]/g, '') + ' · ' + ar(n.km) + ' كم</b><small style="display:block;margin:3px 0">بعد الانتقال تتوقف طلباتك حتى يقبلك المحل الجديد</small><div style="display:flex;gap:8px"><button class="go sm" id=tpMoveGo onclick="nrAns(true)">اطلب الانتقال</button><button class="go sm" style="background:#9aa0ae" onclick="nrAns(false)">أبقى مع محلي</button></div>'
+            : '<b>🏪 ' + (R0.shopName ? 'محلك: ' + R0.shopName.replace(/[<>&]/g, '') : 'لم تُربط بمحل بعد') + '</b><small style="display:block;margin:3px 0">لا يوجد محل أقرب لك الآن. إن ظهر محل أقرب فسيصلك إشعار هنا</small>';
+        }
+      } catch (e) {}
+      return r;
+    };
+  })();
 
   /* ===== فريقي: الحملة من دعواتك الحقيقية ===== */
   var TMD = null, TMI = [], TMADD = false, TMNEWEST = false;
