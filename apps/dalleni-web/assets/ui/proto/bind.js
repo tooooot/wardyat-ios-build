@@ -22,7 +22,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function reqRow(x, i) {
     var cn = x.craftName || CRAFT[x.craft] || 'طلب';
     var st = STAT[x.status] || 'p';
-    return { id: x.id || i + 1, t: cn + (x.desc ? ' · ' + String(x.desc).slice(0, 40) : ''), a: (x.statusText || STT[x.status] || '') + (x.price ? ' · ' + ar(x.price) + ' ريال' : ''), s: st, real: x };
+    return { id: x.id || i + 1, t: cn + (x.desc ? ' · ' + String(x.desc).slice(0, 40) : ''), a: (x.complaint ? '⚠ شكوى مفتوحة · ' : '') + (x.statusText || STT[x.status] || '') + (x.price ? ' · ' + ar(x.price) + ' ريال' : ''), s: st, real: x };
   }
   function setOrders(items) {
     var rows = items.map(reqRow);
