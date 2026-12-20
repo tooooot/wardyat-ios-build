@@ -67,7 +67,31 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 
   /* ===== ملفي: الخطوات الحقيقية والأرقام وصفوف الحساب (بدل صفوف التجربة) ===== */
   function host(t) { try { var o = { type: t }; if (String(t).indexOf('order:') === 0) o = { type: 'order', id: String(t).slice(6) }; __H().postMessage(JSON.stringify(o), '*'); } catch (e) {} }
-  window.stepDo = function () { host('profile'); };
+  function pickImg(path, max) {
+    var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.id = 'stepFile'; f.style.display = 'none';
+    var o = document.getElementById('stepFile'); if (o) o.remove(); document.body.appendChild(f);
+    f.onchange = function () {
+      var file = f.files && f.files[0]; if (!file) return;
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        tsay('جارٍ الرفع…');
+        tapi(path, { method: 'POST', body: JSON.stringify({ image: c.toDataURL('image/jpeg', 0.8) }) }).then(function () { tsay('وصلت الصورة'); setTimeout(function () { location.reload(); }, 800); }).catch(function (e) { tsay(e.message); });
+      };
+      img.onerror = function () { tsay('تعذّر قراءة الصورة'); };
+      img.src = url;
+    };
+    f.click();
+  }
+  window.stepDo = function (i) {
+    var t = (PS[i] || {}).t || '';
+    if (/هويتك/.test(t)) return pickImg('/api/worker/identity', 1400);
+    if (/صورتك/.test(t)) return pickImg(A.role === 'tech' ? '/api/worker/photo' : '/api/me/photo', 700);
+    if (/أسعارك/.test(t)) { TAB = 'pr'; return draw(); }
+    if (/زميل|شجرتك/.test(t)) { TAB = 'team'; return draw(); }
+    host('profile');
+  };
   var CLM = false, TRB = false;
   window.clmToggle = function () { CLM = !CLM; draw(); };
   window.trbToggle = function () { TRB = !TRB; draw(); };
