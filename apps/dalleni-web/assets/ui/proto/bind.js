@@ -316,7 +316,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     body += lines(d);
     var f = '';
     if (d.canSend) f += '<div style="display:flex;gap:6px;margin-bottom:8px"><input id=rcTx placeholder="اكتب رسالة…" style="flex:1;border:1px solid #ccd;border-radius:10px;padding:10px;font:inherit"><div class="btn sm" onclick="rcSend()" style="margin:0">إرسال</div></div>';
-    (d.acts || []).forEach(function (a) { if (a.card) return; f += '<div class="btn" ' + (a.kind == 'danger' ? 'style="background:#c62828" ' : '') + 'onclick="rcAct(\'' + a.key + '\')">' + esc(a.label) + '</div>'; });
+    (d.acts || []).forEach(function (a) { f += '<div class="btn" ' + (a.kind == 'danger' ? 'style="background:#c62828" ' : '') + 'onclick="rcAct(\'' + a.key + '\')">' + esc(a.label) + '</div>'; });
     f += '<div class="btn line" onclick="FL=0;draw()">رجوع</div>';
     return fsh(esc(d.title || 'الطلب'), body, f);
   };
