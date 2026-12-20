@@ -9,7 +9,6 @@ import '../realtime.dart' show Realtime;
 import '../ui/footer.dart' show protoActive;
 import '../main.dart' show session;
 import 'orders_tab.dart';
-import '../ui/case_screen.dart' show CaseScreen;
 import 'route_cover.dart';
 import 'tech_profile.dart';
 import 'cust_profile.dart';
@@ -88,9 +87,6 @@ void _listen(BuildContext context, String role) {
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('ملفي')), body: role == 'tech' ? const ShellTechProfile() : ShellCustProfile())));
           return;
       }
-      if (m['type'] == 'order' && context.mounted) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => CaseScreen(requestId: '${m['id']}')));   // ملف الطلب الكامل مباشرة؛ الخادم يحدد ما يراه كل دور
-      }
     } catch (_) {}
   }).toJS);
 }
@@ -133,7 +129,7 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
         valueListenable: _tab,
         builder: (c, t, _) {
           // العميل: كل تبويباته شاشات حقيقية (الخريطة والطلب والطلبات والرسائل وملفي) لا صفحات البروتوتايب الشكلية
-          final custPage = role == 'cust' ? pages[t] : null;
+          final Widget Function(BuildContext)? custPage = null;   // العميل: صفحات البروتوتايب نفسها بلا شاشات قديمة
           final isTeam = (t == 'team' && team != null) || custPage != null, isTrip = t == 'trip' && trip != null;
           _applyHit(over > 0, isTeam || isTrip);
           return isTeam

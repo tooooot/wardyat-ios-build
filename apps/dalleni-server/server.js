@@ -664,10 +664,18 @@ async function api(req, res, url) {
       for (const f of Object.values(db().referrals)) {
         if (f.shopId !== pt.shopId || seen.has(f.requestId)) continue; seen.add(f.requestId);
         const r = db().requests[f.requestId]; if (!r) continue;
-        items.push({ id: r.id, craft: r.craft, craftName: engine.craftName(r.craft), status: r.status, createdAt: r.createdAt, events: (r.events || []).slice(-40) });
+        items.push({ id: r.id, craft: r.craft, craftName: engine.craftName(r.craft), status: r.status, createdAt: r.createdAt, events: (r.events || []).slice(-40), desc: r.desc || '', price: r.price || null, district: r.district || '' });
       }
+      // + طلبات فنييه وعملاء حيّه في مهنته: من تقع عليه المسؤولية في سلّم الملاحقة (ladder.people) هو هذا المحل
+      { const L = require('./lib/ladder');
+        for (const r of Object.values(db().requests)) {
+          if (seen.has(r.id) || (r.internal && !pt.test) || !!r.test !== !!pt.test) continue;
+          let who = null; try { who = L.people(r).pt; } catch (_) {}
+          if (!who || who.id !== pt.id) continue; seen.add(r.id);
+          items.push({ id: r.id, craft: r.craft, craftName: engine.craftName(r.craft), status: r.status, createdAt: r.createdAt, events: (r.events || []).slice(-40), mine: true, desc: r.desc || '', price: r.price || null, district: r.district || '' });
+        } }
       items.sort((a, b) => b.createdAt - a.createdAt);
-      return send(res, 200, { items: items.slice(0, 30) });
+      return send(res, 200, { items: items.slice(0, 200) });
     }
     if (pm[2] === 'statement' && m === 'GET') return send(res, 200, finance.partnerStatement(pt));
     if (pm[2] === 'photo' && m === 'GET') {
