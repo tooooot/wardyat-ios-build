@@ -348,10 +348,7 @@ function pgInvReal(){var s=RD.st,items=s.items||[],inv=s.invoices||[],cur=inv.le
  if(items.length)h+='<div class=card><b>توزيعها</b><div class=l><span>المنصة</span><b>'+rmoney(pl)+'</b></div><div class=l><span>المحل</span><b>'+rmoney(sp)+'</b></div></div>';
  h+='<div class=btn onclick="__H().postMessage(JSON.stringify({type:\'techfin\'}),\'*\')">سدّدتُ العمولة / اعتراض / كشف كامل</div>';
  return h+'</div>'}
-function ordReal(){var l=RD.ord||[],h='';l.forEach(function(x){var cn=x.craftName||RCR[x.craft]||'طلب',bad={disputed:1,cancelled:1,rejected:1,frozen:1}[x.status],ok=x.status=='done';
-  h+='<div class="ocard'+(bad?' r':ok?' g':'')+'" onclick="try{window.parent.openReal(\''+resc(x.id)+'\')}catch(e){}"><b>'+resc(cn+(x.desc?' · '+String(x.desc).slice(0,40):''))+'</b><div class=pv>'+(x.complaint?'⚠ شكوى مفتوحة · ':'')+resc(x.statusText||RSTT[x.status]||'قيد المتابعة')+'</div>'+(x.price?'<div class=pv>السعر '+rmoney(x.price)+' ريال</div>':'')+'</div>'});
- if(!h)h='<div class=sub style="text-align:center;margin-top:40px">لا طلبات بعد</div>';
- return '<div class=page><div class=pgh>الطلبات</div>'+h+'</div>'}
+function ordReal(){var g=window.parent&&window.parent.groupsHtml?window.parent.groupsHtml():'';return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+g+'</div>'}
 function rbind(){AP=(window.parent&&window.parent.APP)||null;if(!AP){if((rbind.n=(rbind.n||0)+1)<60)setTimeout(rbind,150);return}
 var _op=AP.role=='cust'?['/api/requests/active',function(j){return j.request?[j.request]:[]}]:AP.role=='tech'?['/api/worker/requests',function(j){return j.assigned||[]}]:(AP.role=='shop'&&AP.shopToken)?['/api/partner/'+AP.shopToken+'/orders',function(j){return j.items||[]}]:(AP.role=='sup'||AP.role=='own')?['/api/admin/requests',function(j){return j.items||[]}]:null;
  rget('/api/config').then(function(c){(c.crafts||[]).forEach(function(x){RCR[x.id]=x.name})}).catch(function(){}).then(function(){
@@ -457,8 +454,7 @@ function stuckAct(d){var r=AP.role;if(r=='shop'){TAB='team';draw()}else{try{__H(
 function stuckHtml(L){if(!L.length)return '';var r=AP.role,ACT={shop:'🧑‍🔧 جنّد فنياً لمحلك',sup:'🏪 عيّن محلاً لحيّه',own:'👤 عيّن مشرفاً لحيّه'},nx={};
  return '<div class=sub style="margin:2px 0 6px;font-weight:800">⏳ طلبات تنتظر فنياً</div>'+L.map(function(x){var q=x.q,mine=x.lv==r,cn=q.craftName||RCR[q.craft]||'طلب',age=x.h<1?'منذ دقائق':x.h<48?'منذ '+ar(Math.round(x.h))+' ساعة':'منذ '+ar(Math.round(x.h/24))+' يوماً';
   return '<div class=card style="border-right:5px solid '+(mine?'#c62828':'#b9bfce')+'"><b style="cursor:pointer" onclick="try{window.parent.openReal(\''+q.id+'\')}catch(e){}">'+(mine?'⚠️ ':'')+cn+' ‹'+(q.desc?' · '+String(q.desc).slice(0,34):'')+'</b><div class=sub>'+(q.district?q.district+' · ':'')+age+'</div>'+(q.recruit?'<div class=sub style="color:#c62828;font-weight:800">ينقص فني متصل: عندك '+ar(q.recruit.have)+' من '+ar(q.recruit.min)+'</div>':'')+(mine?'<div class=btn onclick="stuckAct(\''+(q.districtId||'')+'\')">'+ACT[r]+'</div>':(nx[x.lv]?'<div class=sub>'+nx[x.lv]+'</div>':''))+'</div>'}).join('')+''}
-function ordAllHtml(){var L=((window.parent&&window.parent.ORD)||[]).filter(function(o){return o.real});if(!L.length)return '<div class=sub style="margin:10px 0">لا طلبات في نطاقك بعد</div>';
- return '<div class=sub style="margin:10px 0 6px;font-weight:800">📋 كل الطلبات ('+ar(L.length)+')</div>'+L.slice(0,150).map(function(o){var q=o.real,bad={disputed:1,cancelled:1,rejected:1,frozen:1}[q.status],ok=q.status=='done';return '<div class="ocard'+(bad?' r':ok?' g':'')+'" onclick="try{window.parent.openReal(\''+resc(q.id)+'\')}catch(e){}"><b>'+resc(o.t)+'</b><div class=pv>'+resc(o.a||'')+(q.district?' · '+resc(q.district):'')+'</div></div>'}).join('')}
+function ordAllHtml(){return (window.parent&&window.parent.groupsHtml?window.parent.groupsHtml():'')}
 var _stSig='';setInterval(function(){try{if(!AP||!(AP.role=='shop'||AP.role=='sup'||AP.role=='own'))return;var g=stuckList().map(function(x){return x.q.id+x.lv}).join()+'|'+(((window.parent&&window.parent.ORD)||[]).length);if(g!=_stSig){_stSig=g;draw()}}catch(e){}},1500);
 var _pgChase=pgChase;
 pgChase=function(){if(!(AP&&(AP.role=='shop'||AP.role=='sup'||AP.role=='own')))return _pgChase();if(!RD.tk)RD.tk=[];

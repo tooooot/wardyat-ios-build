@@ -227,7 +227,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       return api('/api/chase/mine').then(function (j) { RCH[id] = ((j && j.items) || []).filter(function (x) { return String(x.id) === id; })[0] || null; }).catch(function () { RCH[id] = null; });
     }).then(function () { if (window.FL == 7 && RCID === id && !typing()) draw(); });
   }
-  window.openReal = function (id) { window.RCAF = null; window.RCCAT = null;
+  window.RC_READY = function () { return !!RC[RCID]; };
+  window.openReal = function (id) { window.RCAF = null; window.RCCAT = null; window.RCMORE = 0; window.RCSCR = 1;
     RCID = String(id); window.RCCAT = null; window.OVI = RCID; window.RCON = 1; window.TAB = (window.R == 'shop' || window.R == 'sup' || window.R == 'own') ? 'trip' : 'req'; window.FL = 7; clearInterval(TM);
     TM = setInterval(function () { if (window.FL == 7 && RCID) load(); else clearInterval(TM); }, 6000); load(); draw();
   };
@@ -283,8 +284,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var d = RC[RCID]; if (!d) return; var a = (d.acts || []).filter(function (x) { return x.key == k; })[0]; if (!a) return;
     if (a.confirm && !confirm(a.confirm)) return;
     var post = function (body) { api(a.endpoint, { method: 'POST', body: JSON.stringify(body || a.body || {}) }).then(function () { load(); }).catch(function (e) { say(e.message); }); };
-    if (a.open == 'af') { api('/api/me/af/' + RCID).then(function (f) { window.RCAF = f; draw(); }).catch(function (e) { say(e.message); }); return; }
-    if (a.open == 'complain') { window.RCCAT = { kind: 'c', cats: CATS }; draw(); return; }
+    if (a.open == 'af') { api('/api/me/af/' + RCID).then(function (f) { window.RCAF = f; window.RCSCR = 1; draw(); }).catch(function (e) { say(e.message); }); return; }
+    if (a.open == 'complain') { window.RCCAT = { kind: 'c', cats: CATS }; window.RCSCR = 1; draw(); return; }
     if (a.open == 'wreport') { window.RCCAT = { kind: 'w', cats: d.reportCats || {}, ep: a.endpoint }; draw(); return; }
     if (a.open == 'loc' && a.endpoint) { var g = (typeof GEO == 'function') ? GEO() : navigator.geolocation; var b0 = a.body || {}; if (g) g.getCurrentPosition(function (p) { post(Object.assign({}, b0, { lat: p.coords.latitude, lng: p.coords.longitude })); }, function () { post(b0); }, { timeout: 4000 }); else post(b0); return; }
     if (a.endpoint && !a.open) { post(); return; }
@@ -323,7 +324,9 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (AF && AF.now) body += '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ ' + esc(AF.title || 'الشكوى') + '</b><div class=sub style="margin:4px 0">' + esc((AF.turn && AF.turn.text) || '') + '</div><div class=sub><b>' + esc(AF.now.who || '') + '</b> يقرّر الآن:</div>' + AF.now.options.map(function (o, j) { return '<div class=opt2 onclick="rcAfRun(' + j + ')"><span class=ms>flag</span><div><b>' + esc(o.label) + '</b><div class=sub>' + esc(o.sub || o.effect || '') + '</div></div></div>'; }).join('') + '<div class="btn line sm" onclick="RCAF=null;draw()">إخفاء</div></div>';
     var f = '';
     if (d.canSend) f += '<div style="display:flex;gap:6px;margin-bottom:8px"><input id=rcTx placeholder="اكتب رسالة…" style="flex:1;border:1px solid #ccd;border-radius:10px;padding:10px;font:inherit"><div class="btn sm" onclick="rcSend()" style="margin:0">إرسال</div></div>';
-    (d.acts || []).forEach(function (a) { f += '<div class="btn" ' + (a.kind == 'danger' ? 'style="background:#c62828" ' : '') + 'onclick="rcAct(\'' + a.key + '\')">' + esc(a.label) + '</div>'; });
+    var AC = (d.acts || []), main = AC.filter(function (a) { return a.kind == 'primary'; })[0] || null, rest = AC.filter(function (a) { return a !== main; });
+    if (main) f += '<div style="font-size:11px;color:#8a7a50;margin:0 4px 3px">الإجراء المناسب الآن' + (d.turn && d.turn.hot ? ' · الوقت مناسب للتدخل' : '') + '</div><div class="btn" onclick="rcAct(\'' + main.key + '\')">' + esc(main.label) + '</div>';
+    if (rest.length) { if (window.RCMORE) rest.forEach(function (a) { f += '<div class="btn ' + (a.kind == 'danger' ? '' : 'line') + '" ' + (a.kind == 'danger' ? 'style="background:#c62828" ' : '') + 'onclick="RCMORE=0;rcAct(\'' + a.key + '\')">' + esc(a.label) + '</div>'; }); else f += '<div class="btn line" onclick="RCMORE=1;draw()">خيارات أخرى (' + ar(rest.length) + ')</div>'; }
     f += '<div class="btn line" onclick="FL=0;draw()">رجوع</div>';
     return fsh(esc(d.title || 'الطلب'), body, f);
   };
@@ -334,3 +337,30 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 
 /* العميل: صفحة الطلب (القروب) بدل قائمة طلباته الشكلية عند فتح طلب حقيقي */
 (function () { var _pc = window.pCust; if (!_pc) return; window.pCust = function () { if (window.RCON && window.FL == 7) return window.flowView(); return _pc.apply(this, arguments); }; })();
+
+/* ===== «الطلبات» = قروبات واتساب: صف لكل طلب باسمه وآخر حدث ووقته وما عليك ===== */
+(function () {
+  var GL = null, GT = null;
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var ICON = { سباكة: '🚰', كهرباء: '💡', تكييف: '❄️', دهان: '🎨', نجارة: '🪚', مكيفات: '❄️' };
+  var STEP = { open: 'بانتظار العروض', searching: 'نبحث عن فني', waiting: 'مسجّل ونتابعه', assigned: 'تم اختيار الفني', enroute: 'الفني في الطريق', arrived: 'وصل الفني', inspecting: 'الكشف', quoted: 'الفاتورة', working: 'العمل', awaiting_payment: 'الدفع', done: 'منتهٍ', cancelled: 'ملغي' };
+  function whenTxt(t) { if (!t) return ''; var d = new Date(t), n = new Date(); var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); return d.toDateString() == n.toDateString() ? hm : d.getDate() + '/' + (d.getMonth() + 1); }
+  function pull() { if (!window.APP || !window.APP.token) return; fetch(APP.api + '/api/me/groups', { headers: { authorization: 'Bearer ' + APP.token } }).then(function (r) { return r.json(); }).then(function (j) { var sig = JSON.stringify(j.items || []); if (sig === GT) return; GT = sig; GL = j.items || []; window.GRPN = GL.filter(function (g) { return g.needs; }).length; try { window.draw(); } catch (e) {} try { var f = document.getElementById('tf'); if (f && f.contentWindow && f.contentWindow.draw) f.contentWindow.draw(); } catch (e) {} }).catch(function () {}); }
+  setTimeout(function () { pull(); setInterval(pull, 7000); }, 1200);
+  window.groupsHtml = function () {
+    if (GL === null) return '<div class=sub style="text-align:center;margin-top:40px">جارٍ التحميل…</div>';
+    if (!GL.length) return '<div class=sub style="text-align:center;margin-top:40px">لا طلبات بعد</div>';
+    return '<div style="margin:0 -4px">' + GL.map(function (g) {
+      var ic = ICON[String(g.title).split(' · ')[0]] || '🛠️', hot = g.needs;
+      return '<div class=grow onclick="try{window.parent.openReal(\'' + esc(g.id) + '\')}catch(e){}" style="display:flex;gap:10px;align-items:center;padding:11px 8px;border-bottom:1px solid #e6e1d8;background:#fff;cursor:pointer">' +
+        '<div style="width:46px;height:46px;border-radius:50%;background:' + (g.complaint ? '#fde3e1' : '#e8edf8') + ';display:flex;align-items:center;justify-content:center;font-size:23px;flex:none">' + ic + '</div>' +
+        '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(g.title) + '</b><span style="font-size:11px;color:' + (hot ? '#1a9d55' : '#889') + ';flex:none">' + whenTxt(g.at) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between;gap:6px;margin-top:3px"><span style="font-size:13px;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (g.complaint ? '⚠ ' : '') + esc(g.last || STEP[g.status] || '') + '</span>' +
+        (hot ? '<span style="background:#25d366;color:#fff;border-radius:99px;min-width:20px;height:20px;padding:0 6px;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">!</span>' : '') + '</div>' +
+        '<div style="font-size:11px;color:#8a7a50;margin-top:2px">' + esc(STEP[g.status] || '') + (g.turn && g.turn.text ? ' · ' + esc(g.turn.who || '') + ': ' + esc(g.turn.text) : '') + '</div></div></div>';
+    }).join('') + '</div>';
+  };
+})();
+
+/* واتساب: يفتح القروب على آخر حدث */
+(function () { var _d = window.draw; if (!_d) return; window.draw = function () { var r = _d.apply(this, arguments); try { if (window.RCON && window.FL == 7 && window.RCSCR && window.RC_READY()) { var fb = document.querySelector('.fb'); if (fb) { fb.scrollTop = fb.scrollHeight; window.RCSCR = 0; } } } catch (e) {} return r; }; })();
