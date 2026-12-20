@@ -1264,6 +1264,7 @@ async function api(req, res, url) {
       if (c.role === 'm' && root.test && !user.lab) { /* اختبارات المختبر تظهر لحساب المالك التجريبي فقط */ }
       let v; try { v = casefile.view(c); } catch (_) { continue; }
       const last = (v.items || []).filter((i) => i.type !== 'note' || ['s', 'a', 'm'].includes(c.role)).slice(-1)[0] || {};
+      if (!last.text && ['searching', 'open', 'waiting'].includes((c.current || root).status) && !root.assignedWorkerId) last.text = `ينتظر ${v.craft || 'فنياً'} · نبحث له عن فني`;
       const cust = (db().users[root.customerId] || {}).name || 'عميل';
       out.push({ id: root.id, title: `${v.craft} · ${c.role === 'c' ? ((v.team && v.team.slice(-1)[0] && v.team.slice(-1)[0].name) || 'طلبك') : cust}`, last: String(last.text || (last.type === 'offer' ? `عرض ${last.price} ريال` : '') || '').slice(0, 70), at: last.at || root.createdAt,
         status: (c.current || root).status, turn: v.turn || null, needs: (v.acts || []).some((a) => a.kind === 'primary'), complaint: !!(v.header && v.header.complaint), role: c.role });

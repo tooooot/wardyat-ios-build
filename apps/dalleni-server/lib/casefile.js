@@ -49,7 +49,10 @@ const areaUsers = (shop) => (shop ? require('./shopnotify').supervisorsOf(shop).
 // من هذا المستخدم في هذا الملف؟ null = لا يراه
 function open(user, requestId, ctx = {}) {
   const r = d().requests[requestId]; if (!r) return null;
-  const root = rootOf(r); const chain = chainOf(root); const shop = shopOf(chain);
+  const root = rootOf(r); const chain = chainOf(root);
+  // طلب بلا فني بعد: المحل المسؤول عن الحي عضو في قروبه من اللحظة الأولى (يراه وينتظر فنياً)
+  let shop = shopOf(chain);
+  if (!shop && ['searching', 'open', 'waiting'].includes(root.status) && !root.assignedWorkerId) { try { shop = require('./ladder').people(root).pt || null; } catch (_) { shop = null; } }
   const mine = Object.values(d().workers).filter((w) => w.userId === user.id).map((w) => w.id);
   const who = ctx.who || null; let role = null; let workerId = null;
   if (root.customerId === user.id) role = 'c';
