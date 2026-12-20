@@ -98,22 +98,49 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   }
 
   /* ===== فريقي: الحملة من دعواتك الحقيقية ===== */
-  var TMD = null;
+  var TMD = null, TMI = [], TMADD = false, TMNEWEST = false;
   function teamState(i) { if (i.status === 'linked') return 3; var n = (i.stg && i.stg.n != null) ? +i.stg.n : 1; return n >= 5 ? 3 : n >= 3 ? 2 : n === 2 ? 1 : 0; }
   window.tmOrders = function (r) { return TMD && TMD.orders != null ? ar(TMD.orders) : ar(r * 3); };
   window.tmEarn = function (r, p) { return TMD && TMD.earned != null ? ar(TMD.earned) : ar(r * 3 * p); };
   window.tmLbl = function (e) { return TMD ? (e ? '' : 'طلباً أنجزوها') : (e ? ' (مثال)' : 'طلباً (مثال)'); };
-  window.teamSend = function () { host('team'); };
+  function tmPaths() {
+    if (A.role === 'tech') return { add: '/api/worker/team/invites', sent: function (id) { return '/api/worker/team/invites/' + id + '/sent'; }, extra: {} };
+    if (A.role === 'shop') return { add: '/api/partner/' + A.shopToken + '/invites', sent: function (id) { return '/api/partner/' + A.shopToken + '/invites/' + id + '/sent'; }, extra: {} };
+    return { add: '/api/admin/invites', sent: function (id) { return '/api/admin/invites/' + id + '/sent'; }, extra: { type: 'shop' } };
+  }
+  function tmReload() { if (window.__tmLoad) window.__tmLoad(); }
+  window.teamSend = function () {
+    var it = TMI[cur]; if (!it) { TMADD = true; draw(); return; }
+    var P = tmPaths();
+    try { window.open(it.wa, '_blank'); } catch (e) {}
+    if (window.confirm('هل أرسلت الرسالة لـ ' + (it.name || 'الشخص') + ' من واتساب؟')) {
+      api(P.sent(it.id), { method: 'POST', body: '{}' }).then(tmReload).catch(function (e) { say(e.message); });
+    }
+  };
+  window.teamAdd = function () {
+    var n = (document.getElementById('tmN') || {}).value || '', p = (document.getElementById('tmP') || {}).value || '';
+    if (!p.trim()) { say('اكتب رقم الجوال'); return; }
+    var P = tmPaths(), b = Object.assign({ items: [{ name: n.trim(), phone: p.trim() }] }, P.extra);
+    api(P.add, { method: 'POST', body: JSON.stringify(b) }).then(function (j) {
+      if (j && j.failed && j.failed.length) { say('تعذّر: ' + (j.failed[0].error || '')); return; }
+      TMADD = false; tmReload();
+    }).catch(function (e) { say(e.message); });
+  };
+  window.teamOpenAdd = function () { TMADD = true; draw(); };
+  function tmForm() {
+    return '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="الجوال 05xxxxxxxx" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit;direction:ltr"><div class="btn wa" onclick="teamAdd()">أضِف</div></div>';
+  }
   var _pTeam = window.pTeam;
   window.pTeam = function () {
     if (TMD && !NM.length) {
       var seg = '<div class=seg><span class="' + (TV == 'camp' ? 'on' : '') + '" onclick="TV=\'camp\';draw()">الحملة</span><span class="' + (TV == 'tree' ? 'on' : '') + '" onclick="TV=\'tree\';draw()">شجرة فريقي</span></div>';
       if (TV == 'tree') return seg + '<div class=c style="text-align:center;color:#778">لا أحد بعد: ادعُ أول شخص وسيظهر هنا</div>';
-      return seg + '<div class=imp><div><b>٠</b><span>دعوت</span></div><div><b>٠</b><span>سجّل</span></div></div><div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 8px">ابدأ بشخص واحد من جهات اتصالك</div><div class="btn wa" onclick="host(\'team\')">اختر زميلك</div></div>';
+      return seg + '<div class=imp><div><b>٠</b><span>دعوت</span></div><div><b>٠</b><span>سجّل</span></div></div>' + tmForm();
     }
-    return _pTeam();
+    if (TMD && TMADD) return '<div class=seg><span class=on>الحملة</span></div>' + tmForm();
+    return TMD ? _pTeam() + (TV == 'tree' ? '' : '<div class="btn blue" onclick="teamOpenAdd()">+ ادعُ شخصاً آخر</div>') : _pTeam();
   };
-  (function () {
+  (window.__tmLoad = function () {
     var path = null, filt = function (x) { return x; };
     if (A.role === 'tech') path = '/api/worker/team';
     else if (A.role === 'shop' && A.shopToken) { path = '/api/partner/' + A.shopToken + '/invites'; filt = function (x) { return x.filter(function (i) { return i.type === 'worker'; }); }; }
@@ -121,7 +148,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (!path) return;
     get(path).then(function (j) {
       var items = filt(j.items || []);
-      NM.length = 0; tst.length = 0;
+      NM.length = 0; tst.length = 0; TMI = items.slice();
       items.forEach(function (i) { NM.push((i.name || 'بلا اسم') + (i.craft && CRAFT[i.craft] ? ' (' + CRAFT[i.craft] + ')' : '')); tst.push(teamState(i)); });
       TMD = { orders: j.stats ? j.stats.orders : null, earned: j.stats ? j.stats.earned : null };
       if (items.length) cur = tst.findIndex(function (v) { return v < 2; });
