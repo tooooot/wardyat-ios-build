@@ -477,7 +477,7 @@ drawC=function(){_drawC();if(!(AP&&AP.role=='cust'&&RQ))return;var el=document.g
  var n=(RQ.offers||[]).length+(RQ.nominated||[]).length,open=/^(open|searching|waiting)$/.test(RQ.status);
  var b=document.createElement('div');b.id='cDet';b.className='btn'+(n&&open?'':' g');b.style.margin='8px 14px';
  b.textContent=n&&open?('وصلك '+ar(n)+(n==1?' عرض':' عروض')+' · اختر فنياً'):'تفاصيل الطلب · التتبع · الإيصال · بلاغ';
- b.onclick=openOrd;el.appendChild(b)};
+ b.onclick=openOrd;(el.querySelector('.sheet')||el).appendChild(b)};
 
 var _drawT2=drawT;
 drawT=function(){_drawT2();if(!(AP&&AP.role=='tech'&&RQ))return;var el=document.getElementById('Ts');if(!el||document.getElementById('tDet'))return;
