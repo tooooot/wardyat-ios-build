@@ -227,7 +227,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       return api('/api/chase/mine').then(function (j) { RCH[id] = ((j && j.items) || []).filter(function (x) { return String(x.id) === id; })[0] || null; }).catch(function () { RCH[id] = null; });
     }).then(function () { if (window.FL == 7 && RCID === id && !typing()) draw(); });
   }
-  window.openReal = function (id) {
+  window.openReal = function (id) { window.RCAF = null; window.RCCAT = null;
     RCID = String(id); window.RCCAT = null; window.OVI = RCID; window.RCON = 1; window.TAB = (window.R == 'shop' || window.R == 'sup' || window.R == 'own') ? 'trip' : 'req'; window.FL = 7; clearInterval(TM);
     TM = setInterval(function () { if (window.FL == 7 && RCID) load(); else clearInterval(TM); }, 6000); load(); draw();
   };
@@ -283,11 +283,19 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var d = RC[RCID]; if (!d) return; var a = (d.acts || []).filter(function (x) { return x.key == k; })[0]; if (!a) return;
     if (a.confirm && !confirm(a.confirm)) return;
     var post = function (body) { api(a.endpoint, { method: 'POST', body: JSON.stringify(body || a.body || {}) }).then(function () { load(); }).catch(function (e) { say(e.message); }); };
+    if (a.open == 'af') { api('/api/me/af/' + RCID).then(function (f) { window.RCAF = f; draw(); }).catch(function (e) { say(e.message); }); return; }
     if (a.open == 'complain') { window.RCCAT = { kind: 'c', cats: CATS }; draw(); return; }
     if (a.open == 'wreport') { window.RCCAT = { kind: 'w', cats: d.reportCats || {}, ep: a.endpoint }; draw(); return; }
     if (a.open == 'loc' && a.endpoint) { var g = (typeof GEO == 'function') ? GEO() : navigator.geolocation; var b0 = a.body || {}; if (g) g.getCurrentPosition(function (p) { post(Object.assign({}, b0, { lat: p.coords.latitude, lng: p.coords.longitude })); }, function () { post(b0); }, { timeout: 4000 }); else post(b0); return; }
     if (a.endpoint && !a.open) { post(); return; }
     say('هذا الإجراء يُنفَّذ من صفحة العمل في «الرئيسية»');
+  };
+  window.rcAfRun = function (i) {
+    var f = window.RCAF, o = f && f.now && f.now.options[i]; if (!o) return;
+    var body = Object.assign({}, o.body || {});
+    if (o.needs == 'worker') { var ws = o.workers || []; if (!ws.length) return say('لا فني متاح'); var k = ws.length == 1 ? 0 : (parseInt(prompt('اختر الفني:\n' + ws.map(function (w, j) { return (j + 1) + ' ' + w.name; }).join('\n'), '1'), 10) || 1) - 1; body.workerId = ws[Math.max(0, Math.min(ws.length - 1, k))].id; }
+    if (o.needs == 'amount' || (o.optionalAmount && !body.amount)) { var n = parseInt(prompt('المبلغ' + (o.max ? ' (حتى ' + o.max + ')' : '') + ':', ''), 10); if (n) body.amount = n; else if (o.needs == 'amount') return; }
+    api(o.endpoint, { method: 'POST', body: JSON.stringify(body) }).then(function () { window.RCAF = null; load(); say('تم، وأُبلغ من عليه الدور'); }).catch(function (e) { say(e.message); });
   };
   window.rcPick = function (key) {
     var d = RC[RCID], c = window.RCCAT; window.RCCAT = null; if (!d || !c) return;
@@ -308,12 +316,11 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     body += '<div class=sub style="margin:0 0 6px">' + ar(hd.visits || 0) + ' زيارة · ' + ar(hd.techs || 0) + ' فني · اليوم ' + ar(hd.days || 1) + (hd.complaint ? ' · <b style="color:#c62828">' + esc(hd.complaint) + '</b>' : '') + '</div>';
     if (d.turn && d.turn.text) body += '<div class=c style="border-right:5px solid ' + (d.turn.hot ? '#e8a600' : '#2e9e5b') + '"><b>' + esc(d.turn.who || '') + '</b> ' + esc(d.turn.text) + '</div>';
     if (RCH[RCID]) body += chaseCard(RCH[RCID]);
-    var CAT = window.RCCAT;
-    if (CAT) {
-      body += '<div class=q style="margin-top:12px">ما المشكلة؟</div>' + Object.keys(CAT.cats).map(function (k) { return '<div class=opt2 onclick="rcPick(\'' + k + '\')"><span class=ms>flag</span><div><b>' + esc(CAT.cats[k]) + '</b></div></div>'; }).join('');
-      return fsh(esc(d.title || 'الطلب'), body, '<div class="btn line" onclick="RCCAT=null;draw()">إلغاء</div>');
-    }
     body += lines(d);
+    var CAT = window.RCCAT;
+    if (CAT) body += '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ ما المشكلة؟</b>' + Object.keys(CAT.cats).map(function (k) { return '<div class=opt2 onclick="rcPick(\'' + k + '\')"><span class=ms>flag</span><div><b>' + esc(CAT.cats[k]) + '</b></div></div>'; }).join('') + '<div class="btn line sm" onclick="RCCAT=null;draw()">إلغاء</div></div>';
+    var AF = window.RCAF;
+    if (AF && AF.now) body += '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ ' + esc(AF.title || 'الشكوى') + '</b><div class=sub style="margin:4px 0">' + esc((AF.turn && AF.turn.text) || '') + '</div><div class=sub><b>' + esc(AF.now.who || '') + '</b> يقرّر الآن:</div>' + AF.now.options.map(function (o, j) { return '<div class=opt2 onclick="rcAfRun(' + j + ')"><span class=ms>flag</span><div><b>' + esc(o.label) + '</b><div class=sub>' + esc(o.sub || o.effect || '') + '</div></div></div>'; }).join('') + '<div class="btn line sm" onclick="RCAF=null;draw()">إخفاء</div></div>';
     var f = '';
     if (d.canSend) f += '<div style="display:flex;gap:6px;margin-bottom:8px"><input id=rcTx placeholder="اكتب رسالة…" style="flex:1;border:1px solid #ccd;border-radius:10px;padding:10px;font:inherit"><div class="btn sm" onclick="rcSend()" style="margin:0">إرسال</div></div>';
     (d.acts || []).forEach(function (a) { f += '<div class="btn" ' + (a.kind == 'danger' ? 'style="background:#c62828" ' : '') + 'onclick="rcAct(\'' + a.key + '\')">' + esc(a.label) + '</div>'; });
