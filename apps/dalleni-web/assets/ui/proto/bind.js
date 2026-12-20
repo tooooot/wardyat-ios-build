@@ -88,8 +88,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var t = (PS[i] || {}).t || '';
     if (/هويتك/.test(t)) return pickImg('/api/worker/identity', 1400);
     if (/صورتك/.test(t)) return pickImg(A.role === 'tech' ? '/api/worker/photo' : '/api/me/photo', 700);
-    if (/أسعارك/.test(t)) { TAB = 'pr'; return draw(); }
-    if (/زميل|شجرتك/.test(t)) { TAB = 'team'; return draw(); }
+    if (/أسعار/.test(t)) { TAB = 'pr'; return draw(); }
+    if (/زميل|دعوة|شجرتك/.test(t)) { TAB = 'team'; return draw(); }
     host('profile');
   };
   var CLM = false, TRB = false;
@@ -245,6 +245,24 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 
   if (A.role === 'shop' && A.shopToken) {
     fetch(A.api + '/api/partner/' + A.shopToken + '/menu', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { window.REAL = window.REAL || {}; window.REAL.shopPriced = Object.keys(j.menu || {}).length > 0; redraw(); }).catch(function () {});
+  }
+
+  /* خطوات المحل الحقيقية بدل خطوات التجربة */
+  if (A.role === 'shop' && A.shopToken) {
+    PS.length = 0; Object.keys(PD).forEach(function (k) { delete PD[k]; }); PS.push({ i: '⏳', t: 'نحمّل خطواتك', s: 'لحظات', b: '…' });
+    Promise.all([get('/api/me'), get('/api/partner/' + A.shopToken + '/invites'), get('/api/partner/' + A.shopToken + '/menu')]).then(function (r) {
+      var u = r[0].user || {}, items = (r[1].items || []).filter(function (i) { return i.type === 'worker'; }), priced = Object.keys(r[2].menu || {}).length > 0;
+      var invited = items.some(function (i) { return i.status !== 'new'; }), joined = items.some(function (i) { return i.status === 'linked'; });
+      PS.length = 0;
+      [['📷', 'صورتك الشخصية', u.photo ? 'ظاهرة' : 'تظهر لفنييك وعملائك', 'أضف', !!u.photo],
+       ['💰', 'أسعار فريقك', priced ? 'محدّدة' : 'سعر كل خدمة لفنييك', 'حدّد', priced],
+       ['📨', 'أرسل أول دعوة لفني', invited ? 'أُرسلت' : 'من فريقي', 'ادعُ', invited],
+       ['👥', 'صار فني في شجرتك', joined ? 'انضم' : 'ينتظر تسجيله', 'تابع', joined]].forEach(function (x, i) {
+        PS.push({ i: x[0], t: x[1], s: x[2], b: x[3] }); if (x[4]) PD[i] = 1; else delete PD[i];
+      });
+      var f = PS.findIndex(function (x, i) { return !PD[i]; }); PC = f >= 0 ? f : 0;
+      if (TAB === 'prof') draw();
+    }).catch(function () {});
   }
 
   /* المؤسسة: عمالها وبلاغاتها الحقيقية (shopToken هنا = رمز المؤسسة) */
