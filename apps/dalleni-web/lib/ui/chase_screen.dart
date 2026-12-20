@@ -298,7 +298,7 @@ class _ChaseOrderBarState extends State<ChaseOrderBar> {
       decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFE8A600), width: 2))),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('إجراء التصعيد على هذا الطلب', style: TextStyle(fontSize: 11, color: Color(0xFF8A90A2))),
+        Semantics(button: true, label: 'إجراء التصعيد على هذا الطلب', excludeSemantics: true, child: const Text('إجراء التصعيد على هذا الطلب', style: TextStyle(fontSize: 11, color: Color(0xFF8A90A2)))),
         Text('⚠️ ${x['title']}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
         Text('${x['body']}', style: const TextStyle(fontSize: 13, color: Color(0xFF454E66))),
         const SizedBox(height: 6),
