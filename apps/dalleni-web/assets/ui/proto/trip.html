@@ -349,7 +349,7 @@ function pgInvReal(){var s=RD.st,items=s.items||[],inv=s.invoices||[],cur=inv.le
  h+='<div class=btn onclick="__H().postMessage(JSON.stringify({type:\'techfin\'}),\'*\')">سدّدتُ العمولة / اعتراض / كشف كامل</div>';
  return h+'</div>'}
 function ordReal(){var l=RD.ord||[],h='';l.forEach(function(x){var cn=x.craftName||RCR[x.craft]||'طلب',bad={disputed:1,cancelled:1,rejected:1,frozen:1}[x.status],ok=x.status=='done';
-  h+='<div class="ocard'+(bad?' r':ok?' g':'')+'" onclick="__H().postMessage(JSON.stringify({type:\'order\',id:\''+resc(x.id)+'\'}),\'*\')"><b>'+resc(cn+(x.desc?' · '+String(x.desc).slice(0,40):''))+'</b><div class=pv>'+resc(x.statusText||RSTT[x.status]||'قيد المتابعة')+'</div>'+(x.price?'<div class=pv>السعر '+rmoney(x.price)+' ريال</div>':'')+'</div>'});
+  h+='<div class="ocard'+(bad?' r':ok?' g':'')+'" onclick="try{window.parent.openReal(\''+resc(x.id)+'\')}catch(e){}"><b>'+resc(cn+(x.desc?' · '+String(x.desc).slice(0,40):''))+'</b><div class=pv>'+resc(x.statusText||RSTT[x.status]||'قيد المتابعة')+'</div>'+(x.price?'<div class=pv>السعر '+rmoney(x.price)+' ريال</div>':'')+'</div>'});
  if(!h)h='<div class=sub style="text-align:center;margin-top:40px">لا طلبات بعد</div>';
  return '<div class=page><div class=pgh>الطلبات</div>'+h+'</div>'}
 function rbind(){AP=(window.parent&&window.parent.APP)||null;if(!AP){if((rbind.n=(rbind.n||0)+1)<60)setTimeout(rbind,150);return}

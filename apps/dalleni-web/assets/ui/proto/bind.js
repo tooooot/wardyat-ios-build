@@ -228,7 +228,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     }).then(function () { if (window.FL == 7 && RCID === id && !typing()) draw(); });
   }
   window.openReal = function (id) {
-    RCID = String(id); window.RCCAT = null; window.OVI = RCID; window.TAB = 'req'; window.FL = 7; clearInterval(TM);
+    RCID = String(id); window.RCCAT = null; window.OVI = RCID; window.RCON = 1; window.TAB = (window.R == 'shop' || window.R == 'sup' || window.R == 'own') ? 'trip' : 'req'; window.FL = 7; clearInterval(TM);
     TM = setInterval(function () { if (window.FL == 7 && RCID) load(); else clearInterval(TM); }, 6000); load(); draw();
   };
   function box(h) { return '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ شكوى على هذا الطلب</b>' + h + '</div>'; }
@@ -309,3 +309,6 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     return fsh(esc(d.title || 'الطلب'), body, f);
   };
 })();
+
+/* أثناء صفحة الطلب: لا تُرسم صفحات الرحلة (trip) فوقها */
+(function () { var _tv = window.tripView; window.tripView = function () { if (window.RCON && window.FL == 7) return null; return _tv.apply(this, arguments); }; })();
