@@ -114,7 +114,7 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
     });
   }
   final frame = HtmlElementView(key: ValueKey(id), viewType: id);
-  final team = pages['team'];
+  final Widget Function(BuildContext)? team = null;   // «فريقي»: صفحة البروتوتايب نفسها بلا شاشات قديمة
   // «الطلبات» للمالك والمشرف: صفحة البروتوتايب نفسها (الشكاوى والأرشيف)، والطلبات الجارية القديمة في «فريقي ← الجارية»
   final Widget Function(BuildContext)? trip = null;
   if ((team == null && role != 'cust') || role == 'est') {

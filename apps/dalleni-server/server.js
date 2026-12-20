@@ -674,7 +674,8 @@ async function api(req, res, url) {
           if (!who || who.id !== pt.id) continue; seen.add(r.id);
           items.push({ id: r.id, craft: r.craft, craftName: engine.craftName(r.craft), status: r.status, createdAt: r.createdAt, events: (r.events || []).slice(-40), mine: true, desc: r.desc || '', price: r.price || null, district: r.district || '' });
         } }
-      items.sort((a, b) => b.createdAt - a.createdAt);
+      { const tk = require('./lib/tickets'); for (const it of items) { const t = tk.forRequest(it.id); if (t && tk.OPEN.includes(t.status)) it.complaint = true; } }
+      items.sort((a, b) => (b.complaint ? 1 : 0) - (a.complaint ? 1 : 0) || b.createdAt - a.createdAt);
       return send(res, 200, { items: items.slice(0, 200) });
     }
     if (pm[2] === 'statement' && m === 'GET') return send(res, 200, finance.partnerStatement(pt));
@@ -1254,6 +1255,21 @@ async function api(req, res, url) {
     const sup = dd ? Object.values(db().staff || {}).find((st) => st.role === 'area' && !st.test && !st.suspended && (st.districts || []).includes(dd.id)) : null;
     const leads = dd ? cfg.crafts.map((c) => { const sh = districts.responsibleShop(dd.id, c.id); return sh ? { craft: c.id, craftName: c.name, shop: sh.name } : null; }).filter(Boolean) : [];   // «مسؤول الحرفة» = المحل المسؤول في الحي
     return send(res, 200, { sup: sup ? { name: sup.name, district: dd.name } : null, leads });
+  }
+  if (p === '/api/me/groups' && m === 'GET') {   // قائمة «الطلبات» كقروبات واتساب: صف لكل طلب بآخر حدث وما عليك الآن
+    const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; const out = [];
+    const roots = Object.values(db().requests).filter((r) => !r.warrantyOf).sort((x, y) => y.createdAt - x.createdAt).slice(0, 160);
+    for (const root of roots) {
+      let c = null; try { c = casefile.open(user, root.id, { who, inScope }); } catch (_) {} if (!c) continue;
+      if (c.role === 'm' && root.test && !user.lab) { /* اختبارات المختبر تظهر لحساب المالك التجريبي فقط */ }
+      let v; try { v = casefile.view(c); } catch (_) { continue; }
+      const last = (v.items || []).filter((i) => i.type !== 'note' || ['s', 'a', 'm'].includes(c.role)).slice(-1)[0] || {};
+      const cust = (db().users[root.customerId] || {}).name || 'عميل';
+      out.push({ id: root.id, title: `${v.craft} · ${c.role === 'c' ? ((v.team && v.team.slice(-1)[0] && v.team.slice(-1)[0].name) || 'طلبك') : cust}`, last: String(last.text || (last.type === 'offer' ? `عرض ${last.price} ريال` : '') || '').slice(0, 70), at: last.at || root.createdAt,
+        status: (c.current || root).status, turn: v.turn || null, needs: (v.acts || []).some((a) => a.kind === 'primary'), complaint: !!(v.header && v.header.complaint), role: c.role });
+    }
+    out.sort((x, y) => (y.needs ? 1 : 0) - (x.needs ? 1 : 0) || y.at - x.at);
+    return send(res, 200, { items: out.slice(0, 100) });
   }
   if (p === '/api/me/inbox' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/inbox').list(user, { who, inScope })); }
   if (p === '/api/me/inbox/seen' && m === 'POST') return require('./lib/inbox').markSeen(user, body.key) ? send(res, 200, { ok: true }) : fail(res, 400, 'مفتاح غير صالح');

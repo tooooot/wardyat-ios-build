@@ -27,6 +27,10 @@ function forWorker(c) {
 
 function forCustomer(c, v) {
   const r = c.current || c.root; const out = []; const t = c.ticket;
+  if (['open', 'searching', 'waiting'].includes(r.status)) {   // اختيار الفني من العروض داخل الطلب نفسه
+    const offs = Array.isArray(r.offers) ? r.offers : Object.values(r.offers || {});
+    for (const o of offs) { const w = d().workers[o.workerId]; if (!w || !o.id) continue; out.push({ key: 'pick_' + o.id, label: `اختيار ${w.name || 'الفني'} · ${Number(o.price) || 0} ريال`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/accept`, body: { offerId: o.id }, confirm: 'تختار هذا الفني؟' }); }
+  }
   if (r.status === 'quoted' && r.bill) {
     out.push({ key: 'bill_ok', label: `أوافق على الفاتورة ${r.bill.total} ريال`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/bill`, body: { approve: true }, card: 'quoted' });
     out.push({ key: 'bill_no', label: 'أرفض', icon: 'no', kind: 'danger', endpoint: `/api/requests/${r.id}/bill`, body: { approve: false }, confirm: 'ترفض الفاتورة؟ يُبلَّغ الفني', card: 'quoted' });
@@ -35,6 +39,9 @@ function forCustomer(c, v) {
     out.push({ key: 'solved_yes', label: 'انحلت', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/solved`, body: { solved: true }, card: 'report' });
     out.push({ key: 'solved_no', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain', card: 'report' });
   } else if (v.canComplain && ['working', 'awaiting_payment', 'done'].includes(r.status)) out.push({ key: 'complain', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain' });
+  if (r.status === 'done' && !r.review && (r.workerId || r.assignedWorkerId)) {   // التقييم داخل الطلب نفسه
+    [[5, 'ممتاز'], [4, 'جيد'], [3, 'مقبول'], [2, 'ضعيف'], [1, 'سيئ']].forEach(([n, w]) => out.push({ key: 'rate_' + n, label: `قيّم الفني ${'★'.repeat(n)} ${w}`, icon: 'ok', kind: n >= 4 ? 'primary' : 'secondary', endpoint: `/api/requests/${r.id}/review`, body: { workerRating: n } }));
+  }
   const sat = require('./sat');
   if (sat.askable(r)) {   // أُغلق طلبه دون تقييم: نسأله مباشرة تحت بطاقة الإغلاق
     out.push({ key: 'sat_yes', label: 'راضٍ', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/satisfaction`, body: { ok: true }, card: 'cancelled' });
