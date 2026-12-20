@@ -132,6 +132,10 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     }).catch(function (e) { tsay(e.message); });
   };
   window.teamOpenAdd = function () { TMADD = true; draw(); };
+  function tmReal(h) {
+    try { var it = TMI[cur], t = it && decodeURIComponent((it.wa.split('text=')[1] || '')); if (t) h = h.replace(/<div class=msg>[\s\S]*?<\/div>/, '<div class=msg>' + String(t).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }).replace(/\n/g, '<br>') + '</div>'); } catch (e) {}
+    return h;
+  }
   function tmForm() {
     return '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="الجوال 05xxxxxxxx" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit;direction:ltr"><div class="btn wa" onclick="teamAdd()">أضِف</div></div>';
   }
@@ -143,7 +147,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       return seg + '<div class=imp><div><b>٠</b><span>دعوت</span></div><div><b>٠</b><span>سجّل</span></div></div>' + tmForm();
     }
     if (TMD && TMADD) return '<div class=seg><span class=on>الحملة</span></div>' + tmForm();
-    return TMD ? _pTeam() + (TV == 'tree' ? '' : '<div class="btn blue" onclick="teamOpenAdd()">+ ادعُ شخصاً آخر</div>') : _pTeam();
+    return TMD ? tmReal(_pTeam()) + (TV == 'tree' ? '' : '<div class="btn blue" onclick="teamOpenAdd()">+ ادعُ شخصاً آخر</div>') : _pTeam();
   };
   (window.__tmLoad = function () {
     var path = null, filt = function (x) { return x; };
