@@ -37,8 +37,8 @@ function forCustomer(c, v) {
   }
   if (r.status === 'done' && !r.confirm && r.report && now() - (r.doneAt || 0) <= 7 * DAY) {
     out.push({ key: 'solved_yes', label: 'انحلت', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/solved`, body: { solved: true }, card: 'report' });
-    out.push({ key: 'solved_no', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain', card: 'report' });
-  } else if (v.canComplain && ['working', 'awaiting_payment', 'done'].includes(r.status)) out.push({ key: 'complain', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain' });
+    if (!(t && ['rejected', 'upheld'].includes(t.status))) out.push({ key: 'solved_no', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain', card: 'report' });
+  } else if (v.canComplain && !(t && ['rejected', 'upheld'].includes(t.status)) && ['working', 'awaiting_payment', 'done'].includes(r.status)) out.push({ key: 'complain', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain' });
   if (r.status === 'done' && !r.review && (r.workerId || r.assignedWorkerId)) {   // التقييم داخل الطلب نفسه
     [[5, 'ممتاز'], [4, 'جيد'], [3, 'مقبول'], [2, 'ضعيف'], [1, 'سيئ']].forEach(([n, w]) => out.push({ key: 'rate_' + n, label: `قيّم الفني ${'★'.repeat(n)} ${w}`, icon: 'ok', kind: n >= 4 ? 'primary' : 'secondary', endpoint: `/api/requests/${r.id}/review`, body: { workerRating: n } }));
   }
