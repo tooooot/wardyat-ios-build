@@ -20,6 +20,7 @@ import 'tech_finance.dart' show ShellTechFinance;
 import '../ui/finance_admin.dart' show FinanceAdminScreen;
 import '../ui/net/areas.dart' show AreaScreen, AreasScreen;
 import '../ui/try_room.dart' show TryRoomScreen;
+import '../ui/net/shop_home.dart' show openShopPanel;
 import '../ui/closing_report.dart' show askClosingReport;
 import '../ui/net/invite_claim.dart' show showInviteClaim;
 import 'package:flutter/material.dart';
@@ -72,6 +73,7 @@ void _listen(BuildContext context, String role) {
           return;
         case 'chase': if (m['loud'] == true) Realtime.alert(); return;
         case 'tryback': session.backToMe(); return;
+        case 'tryas': session.tryAs('${m['as']}').then((j) { if (j['panel'] != null && context.mounted) openShopPanel(context, j['panel'], '${j['label'] ?? 'محل'}'); }).catchError((Object e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }); return;
         case 'tryroom': Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TryRoomScreen())); return;
         case 'area': Navigator.of(context).push(MaterialPageRoute(builder: (_) => '${m['id'] ?? ''}'.isEmpty ? const AreasScreen() : AreaScreen(id: '${m['id']}'))); return;
         case 'tab': _tab.value = '${m['tab']}'; return;
