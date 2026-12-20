@@ -304,7 +304,7 @@ class _ChaseOrderBarState extends State<ChaseOrderBar> {
         const SizedBox(height: 6),
         if (!list) for (final b in btns) Padding(padding: const EdgeInsets.only(bottom: 6), child: SizedBox(width: double.infinity, height: 42, child: FilledButton(
           key: Key('chase_o_${b['id']}'),
-          style: FilledButton.styleFrom(backgroundColor: _col(b['color']), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(21))),
+          style: FilledButton.styleFrom(backgroundColor: _col(b['color']), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(21))),
           onPressed: busy ? null : () {
             switch (b['kind']) {
               case 'tel': openExternal(waUrl('${b['phone']}'));
