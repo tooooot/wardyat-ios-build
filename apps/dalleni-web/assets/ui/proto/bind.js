@@ -209,3 +209,103 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 
 /* نطاق عمل الفني: يُحفظ في الخادم (٥–٢٥ كم) من صفحة النموذج نفسها بدل شاشة الإعدادات القديمة */
 (function () { var T; window.rgSave = function () { clearTimeout(T); T = setTimeout(function () { var P = window.APP; if (!P || P.role !== 'tech') return; fetch(P.api + '/api/worker/settings', { method: 'POST', headers: { authorization: 'Bearer ' + P.token, 'content-type': 'application/json' }, body: JSON.stringify({ radiusKm: window.PRG }) }).catch(function () {}); }, 600); }; })();
+
+/* ===== صفحة الطلب بأسلوب البروتوتايب (ev + fsh) من بيانات الطلب الحقيقية؛ لا شاشة Flutter قديمة =====
+   مصدر البيانات: ملف الطلب في الخادم (تاريخ كامل + إجراءات الدور + الشكوى صندوقاً داخله) + الملاحقة داخل الطلب نفسه */
+(function () {
+  var RC = {}, RCH = {}, RCID = null, TM = null; window.RCCAT = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function api(p, o) {
+    var P = window.APP; o = o || {}; o.headers = { authorization: 'Bearer ' + P.token, 'content-type': 'application/json' };
+    return fetch(P.api + p, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
+  }
+  function say(t) { try { __H().postMessage(JSON.stringify({ type: 'toast', text: t }), '*'); } catch (e) {} }
+  function typing() { var a = document.activeElement; return a && a.id === 'rcTx' && a.value; }
+  function load() {
+    if (!RCID) return; var id = RCID;
+    api('/api/me/case/' + id).then(function (j) { RC[id] = j; }).catch(function () {}).then(function () {
+      return api('/api/chase/mine').then(function (j) { RCH[id] = ((j && j.items) || []).filter(function (x) { return String(x.id) === id; })[0] || null; }).catch(function () { RCH[id] = null; });
+    }).then(function () { if (window.FL == 7 && RCID === id && !typing()) draw(); });
+  }
+  window.openReal = function (id) {
+    RCID = String(id); window.RCCAT = null; window.OVI = RCID; window.TAB = 'req'; window.FL = 7; clearInterval(TM);
+    TM = setInterval(function () { if (window.FL == 7 && RCID) load(); else clearInterval(TM); }, 6000); load(); draw();
+  };
+  function box(h) { return '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ شكوى على هذا الطلب</b>' + h + '</div>'; }
+  function lines(d) {
+    var h = '', fb = '';
+    (d.items || []).forEach(function (it) {
+      var txt = esc(it.text || ''), who = esc(it.name || '');
+      if (it.flag) { fb += '<div class=sub style="margin:4px 0;color:#222">• ' + txt + (it.actor ? ' — ' + esc(it.actor.name) : '') + '</div>'; return; }
+      if (fb) { h += box(fb); fb = ''; }
+      if (it.type == 'msg' || it.type == 'note') h += ev(it.mine ? 'me' : 'ot', who + (it.type == 'note' ? ' · 🔒 ملاحظة داخلية' : ''), txt || (it.photo ? '📷 صورة' : it.voice ? '🎤 رسالة صوتية' : ''));
+      else if (it.type == 'offer') h += ev('ot', who || 'الفني', '✓ عرضه: ' + ar(it.price || 0) + ' ريال' + (it.chosen ? ' · ✔ اختاره العميل' : ''));
+      else if (it.type == 'report') h += ev('ot', who || 'الفني', '📋 تقرير الزيارة: ' + txt + (it.photo ? ' · 📷 بصورة' : ''));
+      else if (it.type == 'money') h += ev('sy', '💰 المال', txt);
+      else h += ev('sy', it.ev == 'review' ? '⭐ التقييم' : '🤖 النظام', txt + (it.actor ? ' · ' + esc(it.actor.name) : ''));
+    });
+    if (fb) h += box(fb);
+    return h;
+  }
+  var LAD = [['worker', 'الفني'], ['open', 'البدلاء'], ['shop', 'المحل'], ['supervisor', 'المشرف'], ['owner', 'المالك']];
+  function chaseCard(c) {
+    var ci = LAD.map(function (x) { return x[0]; }).indexOf(c.level);
+    var lad = '<div style="display:flex;gap:4px;margin:8px 0">' + LAD.map(function (x, i) { return '<div style="flex:1;text-align:center"><div style="height:6px;border-radius:3px;background:' + (i <= ci ? (i == ci ? '#e8a600' : '#233d7b') : '#d7dbe6') + '"></div><div style="font-size:11px;margin-top:3px;font-weight:' + (i == ci ? 800 : 500) + '">' + x[1] + '</div></div>'; }).join('') + '</div>';
+    var b = '<div class=c style="border:2px solid #e8a600;background:#fffdf5"><small style="color:#889">إجراء التصعيد على هذا الطلب</small><div><b>⚠️ ' + esc(c.title) + '</b></div><div class=sub>' + esc(c.body) + '</div>' + lad;
+    var ch = c.choices && typeof c.choices == 'object' ? c.choices : null;
+    if (window.RCL && ch) {
+      b += '<div class=sub style="font-weight:800;margin-bottom:6px">' + esc(ch.title || 'اختر') + '</div>' + (ch.items || []).map(function (it) { return '<div class=btn style="background:#233d7b;margin-bottom:6px" onclick="rcChase(\'' + ch.kind + '\',\'' + it.id + '\',\'إرسال الطلب إلى ' + esc(it.name).replace(/'/g, '') + '؟\')">' + esc(it.name) + (it.sub ? ' · ' + esc(it.sub) : '') + '</div>'; }).join('') + '<div class=sub style="text-align:center;cursor:pointer" onclick="RCL=0;draw()">رجوع</div>';
+    } else (c.btns || []).forEach(function (x) {
+      var col = x.color == 'green' ? '#1e8e3e' : x.color == 'red' ? '#c5392b' : '#233d7b';
+      var oc = x.kind == 'tel' ? 'window.open(\'https://wa.me/' + String(x.phone).replace(/\D/g, '') + '\',\'_blank\')' : x.kind == 'open' ? (x.id == 'list' ? 'RCL=1;draw()' : '') : 'rcChase(\'' + x.id + '\',\'' + (x.arg || '') + '\',\'' + String(x.confirm || '').replace(/'/g, '') + '\')';
+      b += '<div class=btn style="background:' + col + ';margin-bottom:8px" onclick="' + oc + '">' + (x.kind == 'tel' ? '📞 ' : '') + esc(x.label) + '</div>';
+    });
+    return b + '</div>';
+  }
+  window.rcChase = function (a, arg, cf) {
+    var c = RCH[RCID]; if (!c) return; if (cf && !confirm(cf)) return;
+    var body = { t: c.t, a: a }; if (arg) body.arg = arg;
+    api('/api/chase/act', { method: 'POST', body: JSON.stringify(body) }).then(function (j) { if (j && j.msg) say(j.msg); }).catch(function (e) { say(e.message); }).then(function () { window.RCL = 0; load(); });
+  };
+  var CATS = { quality: 'العمل غير مكتمل أو عاد الخلل', no_show: 'لم يحضر الفني', price: 'خلاف على السعر', behavior: 'سلوك غير لائق', other: 'أخرى' };
+  window.rcAct = function (k) {
+    var d = RC[RCID]; if (!d) return; var a = (d.acts || []).filter(function (x) { return x.key == k; })[0]; if (!a) return;
+    if (a.confirm && !confirm(a.confirm)) return;
+    var post = function (body) { api(a.endpoint, { method: 'POST', body: JSON.stringify(body || a.body || {}) }).then(function () { load(); }).catch(function (e) { say(e.message); }); };
+    if (a.open == 'complain') { window.RCCAT = { kind: 'c', cats: CATS }; draw(); return; }
+    if (a.open == 'wreport') { window.RCCAT = { kind: 'w', cats: d.reportCats || {}, ep: a.endpoint }; draw(); return; }
+    if (a.open == 'loc' && a.endpoint) { var g = (typeof GEO == 'function') ? GEO() : navigator.geolocation; var b0 = a.body || {}; if (g) g.getCurrentPosition(function (p) { post(Object.assign({}, b0, { lat: p.coords.latitude, lng: p.coords.longitude })); }, function () { post(b0); }, { timeout: 4000 }); else post(b0); return; }
+    if (a.endpoint && !a.open) { post(); return; }
+    say('هذا الإجراء يُنفَّذ من صفحة العمل في «الرئيسية»');
+  };
+  window.rcPick = function (key) {
+    var d = RC[RCID], c = window.RCCAT; window.RCCAT = null; if (!d || !c) return;
+    var req = c.kind == 'c' ? api('/api/requests/' + d.complainId + '/complain', { method: 'POST', body: JSON.stringify({ category: key, text: c.cats[key] }) }) : api(c.ep, { method: 'POST', body: JSON.stringify({ category: key, text: c.cats[key] }) });
+    req.then(function () { load(); }).catch(function (e) { say(e.message); }); draw();
+  };
+  window.rcSend = function () {
+    var i = document.getElementById('rcTx'), t = i && i.value.trim(); if (!t) return;
+    api('/api/me/case/' + RCID + '/msg', { method: 'POST', body: JSON.stringify({ text: t }) }).then(function () { i.value = ''; load(); }).catch(function (e) { say(e.message); });
+  };
+  var _fv = window.flowView;
+  window.flowView = function () {
+    if (!window.APP || !RCID) return _fv();
+    var d = RC[RCID];
+    if (!d) return fsh('الطلب', '<div class=sub style="text-align:center;margin:30px 0">جارٍ التحميل…</div>');
+    var body = '', hd = d.header || {};
+    body += '<div class=sub style="margin:0 0 6px">' + ar(hd.visits || 0) + ' زيارة · ' + ar(hd.techs || 0) + ' فني · اليوم ' + ar(hd.days || 1) + (hd.complaint ? ' · <b style="color:#c62828">' + esc(hd.complaint) + '</b>' : '') + '</div>';
+    if (d.turn && d.turn.text) body += '<div class=c style="border-right:5px solid ' + (d.turn.hot ? '#e8a600' : '#2e9e5b') + '"><b>' + esc(d.turn.who || '') + '</b> ' + esc(d.turn.text) + '</div>';
+    if (RCH[RCID]) body += chaseCard(RCH[RCID]);
+    var CAT = window.RCCAT;
+    if (CAT) {
+      body += '<div class=q style="margin-top:12px">ما المشكلة؟</div>' + Object.keys(CAT.cats).map(function (k) { return '<div class=opt2 onclick="rcPick(\'' + k + '\')"><span class=ms>flag</span><div><b>' + esc(CAT.cats[k]) + '</b></div></div>'; }).join('');
+      return fsh(esc(d.title || 'الطلب'), body, '<div class="btn line" onclick="RCCAT=null;draw()">إلغاء</div>');
+    }
+    body += lines(d);
+    var f = '';
+    if (d.canSend) f += '<div style="display:flex;gap:6px;margin-bottom:8px"><input id=rcTx placeholder="اكتب رسالة…" style="flex:1;border:1px solid #ccd;border-radius:10px;padding:10px;font:inherit"><div class="btn sm" onclick="rcSend()" style="margin:0">إرسال</div></div>';
+    (d.acts || []).forEach(function (a) { if (a.card) return; f += '<div class="btn" ' + (a.kind == 'danger' ? 'style="background:#c62828" ' : '') + 'onclick="rcAct(\'' + a.key + '\')">' + esc(a.label) + '</div>'; });
+    f += '<div class="btn line" onclick="FL=0;draw()">رجوع</div>';
+    return fsh(esc(d.title || 'الطلب'), body, f);
+  };
+})();
