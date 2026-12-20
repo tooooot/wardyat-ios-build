@@ -31,7 +31,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   }
   function ordersPath() {
     var tok = A.shopToken;
-    if (A.role === 'cust') return ['/api/requests/active', function (j) { return j.request ? [j.request] : []; }];
+    if (A.role === 'cust') return ['/api/requests', function (j) { return (j.items || []).map(function (x) { x.desc = x.workerName ? 'الفني ' + x.workerName : ''; return x; }); }];
     if (A.role === 'tech') return ['/api/worker/requests', function (j) { return j.assigned || []; }];
     if (A.role === 'shop' && tok) return ['/api/partner/' + tok + '/orders', function (j) { return j.items || []; }];
     if (A.role === 'sup' || A.role === 'own') return ['/api/admin/requests', function (j) { return j.items || []; }];
