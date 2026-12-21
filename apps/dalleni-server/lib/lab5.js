@@ -234,12 +234,13 @@ async function sendReq(){
 }
 async function common(){
  await see('worker',['اتصل الآن','أنت متصل','لا طلبات قريبة'],'الواجهة الجديدة تحتاج ثوانٍ حتى تكتمل صفحة الفني',60,{opt:1});
- await tap('worker',['اتصل الآن'],'الفني يفتح استقبال الطلبات',{opt:1,timeout:12});
+ await tap('worker',['اتصل الآن'],'الفني يفتح استقبال الطلبات',{opt:1,timeout:30});await sleep(4000);
+ await tap('worker',['اتصل الآن'],'يتأكد أنه متصل',{opt:1,timeout:4});await sleep(3000);
  await sendReq();
  await see('worker',['عرضي','التالي لك','اقبل'],'يصل الطلب للفني فوراً: «طلب جديد»',60);
  await tap('worker',['عرضي','التالي لك','اقبل'],'الفني يضغط «اقبل» (أو «عرضي» في الواجهة القديمة)');
  await tap('worker',['عرضي'],'يفتح العرض',{opt:1,timeout:4});
- await tap('worker',['بسعري','100 ريال'],'يختار السعر',{opt:1,timeout:8});
+ await tap('worker',['بسعري','100 ريال','١٠٠ ريال'],'يختار السعر',{opt:1,timeout:8});
  await tap('worker',['أرسل:'],'يرسل العرض',{opt:1,timeout:6});
  await tap('customer',['اختر فنياً'],'يصل العرض للعميل: يضغط «وصلك عرض · اختر فنياً» فتفتح صفحة الطلب',{timeout:70,opt:1});
  await see('customer',['اختيار'],'يصل العرض للعميل: السعر وموعد الوصول وتقييم الفني',60);
@@ -266,9 +267,8 @@ async function FULL(which,mid){await common();if(mid) await mid();
   await see('customer',['ادفع'],'العميل يرى: ادفع المبلغ كاشاً للفني',40,{opt:1});
   await W(['استلمت المبلغ كاشاً','نعم استلمت'],'الفني يضغط «استلمت المبلغ كاشاً» (أو «نعم استلمت»)');
   if(which) await tap('customer',['انحلت'],'العميل يؤكد: «انحلت المشكلة»',{opt:1,timeout:25});   // 4 أو 5 نجوم تعني «انحلت» بلا ضغطة
-  await see('customer',['خيارات أخرى','قيّم الفني','كيف كانت'],'انتهت الخدمة: يظهر في قروب الطلب «خيارات أخرى» وفيها التقييم',40);
-  await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» داخل قروب الطلب',{opt:1,timeout:5,after:600});
-  await tap('customer',[which?'★ سيئ':'★★★★★ ممتاز'],which?'العميل يعطي نجمة واحدة ★':'العميل يضغط النجمة الخامسة ★★★★★');
+  await see('customer',['أضف ملاحظة','كيف كانت'],'انتهت الخدمة: التقييم على الخريطة نفسها',40);
+  await tap('customer',[which?'نجمة ١':'نجمة ٥'],which?'العميل يعطي نجمة واحدة من الخريطة':'العميل يضغط النجمة الخامسة من الخريطة');
   await see('customer',['شكراً لتقييمك','التقييم'],'وصل التقييم',20,{opt:1})}
 // ── المال: بعد الخدمة الكاملة (دفع كاش + تقييم) يرى كلٌّ ماله، ثم تُسوّى العمولة حتى تأكيد المالك
 async function MONEY(){
@@ -452,20 +452,25 @@ const SC={
   await tap('worker',['الطلبات'],'الفني يفتح «الطلبات»',{opt:1,timeout:6,after:1500});await tap('worker',['سباكة'],'يفتح قروب الطلب',{opt:1,timeout:10,after:2500});
   await see('worker',['قُد إلى بيت العميل'],'الفني المعيّن يرى زر «قُد إلى بيت العميل» داخل قروب الطلب',60);await sleep(3000)},
  n_chat:async()=>{await common();
-  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي»',{opt:1,timeout:6,after:1500});await tap('customer',['سباكة'],'يفتح قروب الطلب',{opt:1,timeout:10,after:2500});
-  await tap('customer',['الفني'],'يضغط صورة «الفني» في القروب',{after:2500});
+  await tap('customer',['ف الفني'],'يضغط صورة «الفني» في القروب',{after:2500});
   await see('customer',['آراء العملاء','تقييمه'],'ملف الفني: التقييم وآراء العملاء وأوسمته مع الاتصال',30);
   await tap('customer',['مراسلة خاصة'],'يضغط «مراسلة خاصة»',{after:2000});
+  await tap('customer',['اكتب رسالة خاصة'],'يضغط خانة الرسالة',{after:600});
   await type('customer','الباب الخلفي لو سمحت','يكتب رسالة خاصة للفني');
-  await tap('customer',['إرسال'],'يرسلها',{after:2500});
+  await tap('customer',['إرسال خاص'],'يرسلها',{after:2500});
   await see('customer',['الباب الخلفي'],'الرسالة تظهر في المحادثة الخاصة بعلامة الإرسال',30);
   await tap('worker',['الطلبات'],'الفني يفتح «الطلبات»',{opt:1,timeout:6,after:1500});await tap('worker',['سباكة'],'يفتح قروب الطلب',{opt:1,timeout:10,after:2500});
-  await tap('worker',['العميل'],'يضغط صورة «العميل»',{after:2500});
+  await tap('worker',['ع العميل'],'يضغط صورة «العميل»',{after:2500});
   await tap('worker',['مراسلة خاصة'],'يضغط «مراسلة خاصة»',{after:2500});
   await see('worker',['الباب الخلفي'],'الفني يرى رسالة العميل الخاصة',40);
+  await tap('worker',['اكتب رسالة خاصة'],'يضغط خانة الرد',{after:600});
   await type('worker','تمام، أنا في الطريق','يرد عليه');
-  await tap('worker',['إرسال'],'يرسل الرد',{after:2500});
+  await tap('worker',['إرسال خاص'],'يرسل الرد',{after:2500});
   await see('customer',['تمام، أنا في الطريق'],'العميل يرى رد الفني في المحادثة الخاصة',40);await sleep(3000)},
+ cmpopen:async()=>{await FULL();
+  await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى»',{opt:1,timeout:5,after:600});
+  await tap('customer',['عندي مشكلة'],'العميل: «عندي مشكلة»',{after:1800,timeout:30});
+  await tap('customer',['العمل غير مكتمل'],'يختار السبب',{after:2500});await sleep(3000)},
  rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
  rteam:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
   await tap('owner',['لا، لم أرسل'],'يترك الرسالة: يرسلها بيده لاحقاً (لا إرسال آلي)',{opt:1,timeout:5,after:900});await tap('owner',['Back','رجوع'],'يعود إلى «الأشخاص»',{after:1200});
@@ -668,6 +673,7 @@ function reset() {
   try { const inv = require('./network').invites(); for (const [k, v] of Object.entries(inv)) if (/\(تجربة\)/.test(v.name)) delete inv[k]; } catch (e) { /* لا شيء */ }   // دعوات التوظيف التجريبية تُمحى
   const lab = new Set(Object.values(L.users || {})); let n = 0; const now = Date.now();
   for (const r of Object.values(db.requests || {})) {
+    if (lab.has(r.customerId) && r.status === 'done' && !r.review) r.review = { workerRating: 5, shopRating: null, comment: '', at: now, lab: true };   // طلب تجريبي لم يُقيَّم لا يبقى على خريطة العميل
     if (!lab.has(r.customerId) || ['done', 'cancelled', 'expired'].includes(r.status)) continue;
     r.status = 'cancelled'; r.cancelledAt = now; r.cancelReason = 'mistake'; r.followed = { kind: 'lab', at: now };
     if (r.chase && !r.chase.closedAt) { r.chase.closedAt = now; r.chase.outcome = 'lab-reset'; }

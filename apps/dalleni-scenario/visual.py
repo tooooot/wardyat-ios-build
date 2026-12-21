@@ -91,7 +91,7 @@ t0 = time.time(); n = 0
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=[f'--host-resolver-rules=MAP *.{DOM} 127.0.0.1', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
-        ctx = b.new_context(viewport={'width': 1366, 'height': 768})
+        ctx = b.new_context(viewport={'width': 1366, 'height': 768}, **({'record_video_dir': os.path.join(OUT, 'rec'), 'record_video_size': {'width': 1366, 'height': 768}} if os.environ.get('REC') else {}))
         pg = ctx.new_page()
         pg.on('dialog', lambda d: d.accept())
         pg.on('console', lambda m: LOG.write('console: ' + m.text[:200] + '\n') if m.type == 'error' else None)
@@ -112,6 +112,11 @@ try:
         if not ok and not why: why = 'انتهت المهلة'
         pg.screenshot(path=os.path.join(OUT, 'final.png'))
         push(pg, c, 'ok' if ok else 'fail ' + why[:60])
+        video = pg.video
+        if video: pg.wait_for_timeout(4000)
+        ctx.close()
+        if video:   # تسجيل متصل بلا قص ← mp4 يفتح على الجوال
+            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', video.path(), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', os.path.join(OUT, 'full.mp4')], timeout=900)
         b.close()
 except Exception as e:
     why = f'استثناء: {e}'
