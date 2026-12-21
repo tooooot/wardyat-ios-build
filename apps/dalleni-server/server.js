@@ -1261,7 +1261,7 @@ async function api(req, res, url) {
     if (pm) {
       const inv = network.invites()[pm[1]]; if (!inv) return fail(res, 404, 'غير موجود');
       const adm = adminRole(req); const myW = Object.values(db().workers).find((x) => x.userId === user.id); const myP = Object.values(db().partners || {}).find((x) => x.userId === user.id);
-      const mine = (myW && inv.by.type === 'worker' && inv.by.id === myW.id) || (myP && inv.by.type === 'partner' && inv.by.id === myP.id);
+      const mine = (myW && inv.by.type === 'worker' && inv.by.id === myW.id) || (myP && ['partner', 'shop'].includes(inv.by.type) && inv.by.id === myP.id);
       const w = inv.userId ? Object.values(db().workers).find((x) => x.userId === inv.userId) : Object.values(db().workers).find((x) => x.phone === inv.phone && x.claimed);
       const shopOwns = !!(w && myP && w.partnerId === myP.id);
       if (!adm && !mine && !shopOwns) return fail(res, 403, 'ليس من فريقك');

@@ -21,9 +21,9 @@ test('طلب في منطقة بلا محل ولا مشرف: أقرب محل وأ
   assert.equal(d.requests.r1.cover.pt, 'p1', 'النائب محفوظ في الطلب الجاري');
   const own = tasks.list({ role: 'owner', name: 'm' }, { inScope: () => true, userInScope: () => true }, {}).items.map((t) => t.id);
   assert.ok(own.includes('hire_sup:d1'), 'المالك: عيّن مشرفاً للحي');
-  assert.ok(!own.includes('hire_shop:d1:plumbing'), 'تجنيد المحل عند المشرف لا المالك');
+  assert.ok(!own.includes('hire_shop:d1:plumbing'), 'توظيف المحل عند المشرف لا المالك');
   const ar = tasks.list({ role: 'area', name: 'max', districts: ['d9'] }, { inScope: () => false, userInScope: () => true }, {}).items.map((t) => t.id);
-  assert.ok(ar.includes('hire_shop:d1:plumbing'), 'المشرف النائب: جنّد محلاً');
+  assert.ok(ar.includes('hire_shop:d1:plumbing'), 'المشرف النائب: وظّف محلاً');
   // سكرتير المحل النائب فيه الطلب
   assert.ok(tasks.forShop(d.partners.p1).some((t) => t.id === 'swait:r1'));
   // يُعيَّن مشرف أصيل للحي: الطلب الجاري يبقى مع النائب، والجديد للأصيل
