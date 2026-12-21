@@ -35,7 +35,7 @@ function sendBtn(r, w, base, from) {
     : { label: `نبّه ${w.name}${from ? ` من ${from}` : ''} ليقدّم عرضه`, op: 'post', path: `${base}/requests/${r.id}/nudge`, body: { workerId: w.id }, done: `وصل ${w.name} تنبيه بالطلب` };
 }
 /** المسحوب منه بلا مبرر ولا تجميد: زر «جمّد حتى يبرر» */
-/** كلٌّ يوظّف من تحته (أمر المالك 2026-12-11): طلب صعد للمالك = وظّف مشرفاً للحي ليوظّف محلاً؛ وعند المشرف = جنّد محلاً.
+/** كلٌّ يوظّف من تحته (أمر المالك 2026-12-11): طلب صعد للمالك = وظّف مشرفاً للحي ليوظّف محلاً؛ وعند المشرف = رشّح محلاً.
  *  الحل السريع (إرسال/تحويل/توسيع/اتصال) يبقى بديلاً بضغطة */
 function roleWait(t, r, st, admin, owner) {
   const quick = [t.fix, ...(t.alts || [])].filter(Boolean);
@@ -45,22 +45,22 @@ function roleWait(t, r, st, admin, owner) {
     const real = st.supId && !st.supActing;
     if (real) {
       const sup = Object.entries(d().staff || {}).find(([h]) => h.startsWith(st.supId)); const nm = (sup && sup[1].name) || 'المشرف'; const ph = sup && sup[1].phone;
-      fix = ph ? { label: `اتصل بـ${nm} ليجنّد محلاً`, op: 'call', phone: String(ph) } : { label: 'افتح المشرفين', op: 'open', go: 'areas' };
-      todo = `الحي له مشرف (${nm}) ولم يجد محلاً: حرّكه ليجنّد محل ${craftName(r.craft)}، أو بدّله`;
+      fix = ph ? { label: `اتصل بـ${nm} ليرشّح محلاً`, op: 'call', phone: String(ph) } : { label: 'افتح المشرفين', op: 'open', go: 'areas' };
+      todo = `الحي له مشرف (${nm}) ولم يجد محلاً: حرّكه ليرشّح محل ${craftName(r.craft)}، أو بدّله`;
     } else {
       const dd = require('./districts').nearest(r); let top = null;
       try { top = dd ? require('./areas').candidates(dd.id, { type: 'owner', id: admin.id, name: admin.name }).items.filter((x) => x.phone)[0] : null; } catch (e) { top = null; }
       fix = top ? { label: `ادعُ ${top.name} مشرفاً لحي ${dd.name}`, op: 'post', path: `/api/admin/areas/${dd.id}/invite`, body: { shopId: top.shopId }, thenWa: true, done: 'أُنشئت دعوة المشرف؛ أرسلها من الواتساب' } : { label: 'عيّن مشرفاً للحي', op: 'open', go: 'areas' };
-      todo = `الخانة فارغة: وظّف مشرفاً ${dd ? `لحي ${dd.name}` : 'للمنطقة'} ليجنّد محل ${craftName(r.craft)}؛ والحل السريع للعميل الآن في «حلول أخرى»`;
+      todo = `الخانة فارغة: وظّف مشرفاً ${dd ? `لحي ${dd.name}` : 'للمنطقة'} ليرشّح محل ${craftName(r.craft)}؛ والحل السريع للعميل الآن في «حلول أخرى»`;
     }
   } else if (!['transfer', 'send', 'nudge'].some((k) => String((t.fix || {}).path || '').endsWith('/' + k))) {
-    fix = { label: `جنّد محل ${craftName(r.craft)} للحي`, op: 'open', go: 'addshop' };
-    todo = `لا محل عنده ${craftName(r.craft)} متاح: جنّد محلاً من الحي؛ والحل السريع للعميل الآن في «حلول أخرى»`;
+    fix = { label: `رشّح محل ${craftName(r.craft)} للحي`, op: 'open', go: 'addshop' };
+    todo = `لا محل عنده ${craftName(r.craft)} متاح: رشّح محلاً من الحي؛ والحل السريع للعميل الآن في «حلول أخرى»`;
   }
   if (!fix) return t;
   const alts = quick.filter((a, i, all) => a.label !== fix.label && all.findIndex((b) => b.label === a.label) === i);
   // لا فني للطلب: المالك يملك أيضاً توظيف فني مباشرة (رابط باسمه وجواله) إلى جانب المشرف والمحل (أمر المالك 2026-12-12)
-  if (owner) alts.unshift({ label: `جنّد فنياً ${craftName(r.craft)} للحي`, op: 'open', go: 'addworker' });
+  if (owner) alts.unshift({ label: `رشّح فنياً ${craftName(r.craft)} للحي`, op: 'open', go: 'addworker' });
   return { ...t, fix, todo, alts };
 }
 
@@ -75,14 +75,14 @@ function waitingTask(r) {
   const old = Date.now() - r.createdAt > DAY;
   const expand = { label: 'وسّع البحث لمحلات أكثر', op: 'post', path: `/api/admin/requests/${r.id}/expand`, body: { n: 10 }, done: 'أُرسل الطلب لعشرة محلات أخرى' };
   const close = { label: 'أغلق الطلب', op: 'post', path: `/api/admin/requests/${r.id}/close`, confirm: `إغلاق طلب ${u.name || 'العميل'}؟ يصله أن طلبه أُغلق`, done: 'أُغلق الطلب' };
-  // الفعل قبل القول (أمر المالك 2026-12-10): فني المحل المسؤول، ثم محل آخر عنده فني، ثم تجنيد محل؛ والإغلاق والاتصال آخراً
+  // الفعل قبل القول (أمر المالك 2026-12-10): فني المحل المسؤول، ثم محل آخر عنده فني، ثم ترشيح محل؛ والإغلاق والاتصال آخراً
   const B = '/api/admin'; const p = require('./ladder').people(r);
   const mine = p.pt ? freeTeam(p.pt, r) : [];
   const other = mine.length ? null : Object.values(d().partners || {}).filter((x) => !x.test && x.status === 'active' && x.userId && (!p.pt || x.id !== p.pt.id)).map((x) => ({ x, ws: freeTeam(x, r) })).filter((e) => e.ws.length)[0];
-  // ما يحل مشكلة العميل الآن أولاً (نقد 2026-12-11): وسّع البحث، فإن وُسّع حديثاً اتصل به، والقديم يُغلق باعتذار؛ والتجنيد بعدها
+  // ما يحل مشكلة العميل الآن أولاً (نقد 2026-12-11): وسّع البحث، فإن وُسّع حديثاً اتصل به، والقديم يُغلق باعتذار؛ والترشيح بعدها
   const recentExp = r.expandedAt && Date.now() - r.expandedAt < 3 * 3600e3;
   const callC = call(u.phone, 'اتصل بالعميل وطمئنه');
-  const recruit = { label: `جنّد محل ${craftName(r.craft)} للحي`, op: 'open', go: 'addshop' };
+  const recruit = { label: `رشّح محل ${craftName(r.craft)} للحي`, op: 'open', go: 'addshop' };
   if (require('./lab5').isLabReq(r)) expand.label = null;   // التجريبي لا يُرسل لمحلات حقيقية
   const fix = mine.length ? sendBtn(r, mine[0], B, p.pt.name)
     : other ? { label: `حوّل الطلب إلى ${other.x.name} (عنده ${other.ws[0].name})`, op: 'post', path: `${B}/requests/${r.id}/transfer`, body: { partnerId: other.x.id }, done: `صار ${other.x.name} مسؤولاً عن الطلب ووصلته بطاقته` }
@@ -92,7 +92,7 @@ function waitingTask(r) {
     what: `${u.name || 'عميل'} ينتظر ${craftName(r.craft)}${dd ? ` في حي ${dd.name}` : ''}`,
     why: `طلبه بلا فني ${ago(r.createdAt)}${p.pt ? ` · المسؤول: ${p.pt.name}${p.ptActing ? ' بالنيابة' : ''}` : ''}`,
     todo: mine.length ? `أرسل فنياً من ${p.pt.name}؛ يُبلَّغ العميل بالاعتذار تلقائياً` : other ? `${p.pt ? `${p.pt.name} بلا فني متاح` : 'لا محل مسؤول'}: حوّله لمحل عنده فني`
-      : !recentExp ? `لا محل عنده ${craftName(r.craft)} متاح الآن: وسّع البحث لعشرة محلات أخرى، والتجنيد بعدها` : old ? 'وُسّع البحث ولم يقبل أحد، وطال انتظاره: أغلقه باعتذار' : 'وُسّع البحث وننتظر قبول محل: اتصل بالعميل وطمئنه',
+      : !recentExp ? `لا محل عنده ${craftName(r.craft)} متاح الآن: وسّع البحث لعشرة محلات أخرى، والترشيح بعدها` : old ? 'وُسّع البحث ولم يقبل أحد، وطال انتظاره: أغلقه باعتذار' : 'وُسّع البحث وننتظر قبول محل: اتصل بالعميل وطمئنه',
     fix,
     alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, B, p.pt.name)), holdBtn(r, B), fix !== expand && !recentExp && expand.label ? expand : null, old && fix !== close ? close : null, fix !== callC ? callC : null, recruit, { label: 'افتح الطلب', op: 'open', go: `request:${r.id}` }].filter(Boolean),
   };
@@ -215,15 +215,15 @@ function bareAreaTasks(owner) {
 function shopNoSupTasks() {
   const sv = require('./supervise');
   const all = sv.unsupervised().map((p) => { const sh = (d().shops || {})[p.shopId]; return { p, sh, best: sh ? sv.near(sh)[0] : null }; });
-  // ما لا مشرف قريباً منه حلّه واحد (جنّد مشرفاً هناك): مهمة واحدة لها كلها لا مهمة لكل محل
+  // ما لا مشرف قريباً منه حلّه واحد (رشّح مشرفاً هناك): مهمة واحدة لها كلها لا مهمة لكل محل
   const far = all.filter((x) => !x.best);
   const out = all.filter((x) => x.best).map(({ p, best }) => {
     return {
       id: `shopsup:${p.id}`, icon: 'supervisor_account', sev: 'warn',
       what: `محل «${p.name}» بلا مشرف`,
       why: best ? `أقرب مشرف: ${best.name} على ${best.km} كم` : (sv.whyNone(sh) || 'لا مشرف قريب'),
-      todo: best ? `اطلب من ${best.name} أن يشرف عليه؛ يصله الطلب ويقبله` : 'لا مشرف قريباً: جنّد مشرفاً لحيّه',
-      fix: best ? { label: `أسنده إلى ${best.name}`, op: 'post', path: `/api/admin/supervise/${p.id}`, body: { staffId: best.id }, done: `أُرسل الطلب إلى ${best.name}` } : { label: 'جنّد مشرفاً للحي', op: 'open', go: 'areas' },
+      todo: best ? `اطلب من ${best.name} أن يشرف عليه؛ يصله الطلب ويقبله` : 'لا مشرف قريباً: رشّح مشرفاً لحيّه',
+      fix: best ? { label: `أسنده إلى ${best.name}`, op: 'post', path: `/api/admin/supervise/${p.id}`, body: { staffId: best.id }, done: `أُرسل الطلب إلى ${best.name}` } : { label: 'رشّح مشرفاً للحي', op: 'open', go: 'areas' },
       alts: [call(p.phone, 'اتصل بالمحل'), { label: 'افتح المحلات', op: 'open', go: 'shops' }].filter(Boolean),
     };
   });
@@ -459,11 +459,11 @@ function convoTasks() {
   });
 }
 
-// تجنيد فني: من مجموعات غرفة التوسع، أفضل محل لم يُراسَل خلال يومين برسالة جاهزة
+// ترشيح فني: من مجموعات غرفة التوسع، أفضل محل لم يُراسَل خلال يومين برسالة جاهزة
 function recruitTasks(ctx) {
   if (!ctx.expansionInvite) return [];
   const ex = require('./expansion'); const out = [];
-  for (const g of ex.groups().filter((g) => !require('./ladder').supOfDistrict(g.districtId) || Date.now() - g.oldest > DAY).slice(0, 5)) {   // السلّم: مشرف الحي يجنّد أولاً
+  for (const g of ex.groups().filter((g) => !require('./ladder').supOfDistrict(g.districtId) || Date.now() - g.oldest > DAY).slice(0, 5)) {   // السلّم: مشرف الحي يرشّح أولاً
     const pick = ex.ranked(g, 8).find((x) => !x.stub && x.s.phone && !(x.s.expansionContactedAt && Date.now() - x.s.expansionContactedAt < 2 * DAY));
     if (!pick) continue;
     const inv = ctx.expansionInvite(pick.s, g, pick.rating);
@@ -604,7 +604,7 @@ function supIgnoredTasks() {
   }).filter(Boolean);
 }
 
-// ───── التجنيد كلٌّ بمستواه: المالك يجنّد المشرفين، والمشرف المحلات، والمحل الفنيين
+// ───── الترشيح كلٌّ بمستواه: المالك يرشّح المشرفين، والمشرف المحلات، والمحل الفنيين
 
 // ───── ملاحق التوظيف (أمر المالك 2026-12-12): التطبيق هو من يلاحق، لا المالك يدوياً.
 // فجوات التغطية تصعد بسلّم الصلاحيات حتى تُسدّ: محل بلا فنيين ← يتابعه مشرفه ← ثم المالك؛ دعوة عالقة ← داعيها ← ثم من فوقه.
@@ -641,7 +641,7 @@ function recruitChaseTasks(admin) {
     for (const [h, st] of Object.entries(d().staff || {}).filter(([, x]) => x.role === 'area' && !x.test && !x.suspended && x.at && now - x.at >= GAP_H[1] * H)) {
       const id = h.slice(0, 10);
       if (Object.values(d().shops || {}).some((x) => x.supervisorId === id) || Object.values(network.invites()).some((i) => i.type === 'shop' && i.by && i.by.id === id && !i.doneAt)) continue;
-      out.push({ id: `gap:sup:${id}`, icon: 'supervisor_account', sev: 'warn', what: `المشرف ${st.name} لم يجنّد أي محل`, why: `${ago(st.at)} على انضمامه ولا محل تحته ولا دعوة`, todo: 'اتصل به وذكّره: عمله الأول أن يضيف محلات حيّه', fix: st.phone ? call(st.phone, 'اتصل بالمشرف') : { label: 'افتح المشرفين', op: 'open', go: 'areas' }, alts: [] });
+      out.push({ id: `gap:sup:${id}`, icon: 'supervisor_account', sev: 'warn', what: `المشرف ${st.name} لم يرشّح أي محل`, why: `${ago(st.at)} على انضمامه ولا محل تحته ولا دعوة`, todo: 'اتصل به وذكّره: عمله الأول أن يضيف محلات حيّه', fix: st.phone ? call(st.phone, 'اتصل بالمشرف') : { label: 'افتح المشرفين', op: 'open', go: 'areas' }, alts: [] });
     }
     for (const inv of Object.values(network.invites()).filter((i) => i.type === 'shop' && i.by && i.by.type === 'supervisor' && !i.doneAt && !/\(تجربة\)/.test(i.name) && !snoozed(i))) {
       const t0 = inv.boundAt || inv.openedAt || inv.sentAt; if (!t0 || (now - t0) / H < 96) continue;
@@ -658,11 +658,11 @@ function supRecruitTasks(admin, scope) {
   const need = Object.values(d().requests).filter((r) => !r.test && !r.internal && scope.inScope(admin, r) && now - r.createdAt < 7 * DAY && r.status === 'cancelled' && r.cancelReason === 'too_slow');
   if (!need.length) return [];
   const crafts = [...new Set(need.map((r) => craftName(r.craft)))];
-  return [{ id: `suprec:${crafts.join(',')}`, icon: 'storefront', sev: 'warn', what: `${need.length} ${need.length === 1 ? 'عميل ألغى' : 'عملاء ألغوا'} هذا الأسبوع لأنه لم يجد فنياً`, why: `${crafts.join('، ')} · المشرف يجنّد المحلات، والمحل يجنّد الفنيين`,
-    todo: `جنّد محل ${crafts[0]} له فنيون من حيّك؛ يصله الطلب القادم`, fix: { label: 'أضف محلاً', op: 'open', go: 'addshop' }, alts: [] }];
+  return [{ id: `suprec:${crafts.join(',')}`, icon: 'storefront', sev: 'warn', what: `${need.length} ${need.length === 1 ? 'عميل ألغى' : 'عملاء ألغوا'} هذا الأسبوع لأنه لم يجد فنياً`, why: `${crafts.join('، ')} · المشرف يرشّح المحلات، والمحل يرشّح الفنيين`,
+    todo: `رشّح محل ${crafts[0]} له فنيون من حيّك؛ يصله الطلب القادم`, fix: { label: 'أضف محلاً', op: 'open', go: 'addshop' }, alts: [] }];
 }
 
-// ───── سكرتير المحل: فنيه المنتظر، بلاغاته، رسائل عملائه، وتجنيد فنيين
+// ───── سكرتير المحل: فنيه المنتظر، بلاغاته، رسائل عملائه، وترشيح فنيين
 /** بعد المبرر: من جمّد يقرّر بضغطة */
 function holdDecision(w, base, kind) {
   const r = d().requests[w.hold.request]; const waiting = r && ['open', 'searching', 'waiting'].includes(r.status) && !r.assignedWorkerId && Number(r.price) > 0;
@@ -762,9 +762,9 @@ function forShop(pt) {
       out.push({ id: `swait:${r.id}`, icon: 'assignment_late', sev: 'critical',
         what: `عميل ينتظر ${craftName(r.craft)}${p.district ? ` في حي ${p.district.name}` : ''}`,
         why: [wasMine ? 'سُحب الطلب من فنيك: أرسل بديلاً' : null, p.ptActing ? `أنت المسؤول بالنيابة${p.ptKm != null ? ` (على ${p.ptKm} كم)` : ''} حتى يُعيَّن محل للحي` : 'أنت المحل المسؤول', ago(r.createdAt)].filter(Boolean).join(' · '),
-        todo: top ? `أرسل ${top.name}؛ يُبلَّغ العميل بالاعتذار تلقائياً` : `لا فني متاح في فريقك لهذه الحرفة: جنّد فنياً${hb ? '، وجمّد المتأخر حتى يبرر' : ''}`,
-        fix: top ? sendBtn(r, top, base) : hb && Date.now() - ((r.dropped || []).slice(-1)[0] || {}).at > 6 * 3600e3 ? hb : { label: 'جنّد فنياً لفريقك', op: 'open', go: 'addworker' },
-        alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, base)), hb, !top && hb ? { label: 'جنّد فنياً لفريقك', op: 'open', go: 'addworker' } : null, ...(top ? [call(top.phone, `اتصل بـ${top.name}`)] : [])].filter((x, i, a) => x && a.findIndex((y) => y && y.label === x.label) === i) });
+        todo: top ? `أرسل ${top.name}؛ يُبلَّغ العميل بالاعتذار تلقائياً` : `لا فني متاح في فريقك لهذه الحرفة: رشّح فنياً${hb ? '، وجمّد المتأخر حتى يبرر' : ''}`,
+        fix: top ? sendBtn(r, top, base) : hb && Date.now() - ((r.dropped || []).slice(-1)[0] || {}).at > 6 * 3600e3 ? hb : { label: 'رشّح فنياً لفريقك', op: 'open', go: 'addworker' },
+        alts: [...mine.slice(1, 3).map((w) => sendBtn(r, w, base)), hb, !top && hb ? { label: 'رشّح فنياً لفريقك', op: 'open', go: 'addworker' } : null, ...(top ? [call(top.phone, `اتصل بـ${top.name}`)] : [])].filter((x, i, a) => x && a.findIndex((y) => y && y.label === x.label) === i) });
       { const t = out[out.length - 1]; t.alts = t.alts.filter((a) => a.label !== t.fix.label); }
     }
   }
@@ -829,7 +829,7 @@ function forWorker(w) {
 }
 
 // بند بلا تفكيك خاص: مهمة واحدة تفتح شاشته
-const TODO = { field: 'المرشح التالي ينتظر خطوتك: افتحه وأكمل خطوته', post: 'انشر منشور اليوم من خطة المحتوى', postlate: 'المسوّق لم ينشر: ذكّره أو انشر بنفسك', weekvideos: 'ولّد فيديوهات الأسبوع القادم', stale: 'تابع المرشح بدل المسوّق', progress: 'المرشح تقدّم: أكمل خطوته التالية', journey: 'أكمل رحلتك: أرسل دعوة المحل التالي', sup_shops: 'ذكّر المشرف بإضافة محلاته', payments: 'راجع الحوالة وأكّدها أو ارفضها', comp: 'اصرف التعويض للعميل', identities: 'راجع صورة الهوية ووثّق أو ارفض', services: 'اعتمد الخدمة أو ارفضها', newworker: 'راجع الفني الجديد ووثّقه', workers: 'وثّق الفنيين أو ارفضهم', noshop: 'اربط الفني بمحل', orphans: 'ألحق الفني بمحل', collect: 'تابع العمولة المتأخرة', tickets: 'اقرأ البلاغ واحسمه', manual: 'أرسل رسائل الواتساب بضغطة لكل محل', convos: 'افتح المحادثة وتدخّل', need_tech: 'جنّد فنياً قريباً من الحي', sup_shops: 'ذكّر المشرف بإضافة محلاته', vehicles: 'راجع صورة السيارة', linkerr: 'راجع خطأ الربط', system: 'تنبيه نظام: أخبر الدعم الفني' };
+const TODO = { field: 'المرشح التالي ينتظر خطوتك: افتحه وأكمل خطوته', post: 'انشر منشور اليوم من خطة المحتوى', postlate: 'المسوّق لم ينشر: ذكّره أو انشر بنفسك', weekvideos: 'ولّد فيديوهات الأسبوع القادم', stale: 'تابع المرشح بدل المسوّق', progress: 'المرشح تقدّم: أكمل خطوته التالية', journey: 'أكمل رحلتك: أرسل دعوة المحل التالي', sup_shops: 'ذكّر المشرف بإضافة محلاته', payments: 'راجع الحوالة وأكّدها أو ارفضها', comp: 'اصرف التعويض للعميل', identities: 'راجع صورة الهوية ووثّق أو ارفض', services: 'اعتمد الخدمة أو ارفضها', newworker: 'راجع الفني الجديد ووثّقه', workers: 'وثّق الفنيين أو ارفضهم', noshop: 'اربط الفني بمحل', orphans: 'ألحق الفني بمحل', collect: 'تابع العمولة المتأخرة', tickets: 'اقرأ البلاغ واحسمه', manual: 'أرسل رسائل الواتساب بضغطة لكل محل', convos: 'افتح المحادثة وتدخّل', need_tech: 'رشّح فنياً قريباً من الحي', sup_shops: 'ذكّر المشرف بإضافة محلاته', vehicles: 'راجع صورة السيارة', linkerr: 'راجع خطأ الربط', system: 'تنبيه نظام: أخبر الدعم الفني' };
 const LABEL = { field: 'افتح المرشحين', post: 'افتح المنشورات', postlate: 'افتح المنشورات', weekvideos: 'افتح المنشورات', stale: 'افتح المرشحين', progress: 'افتح المرشحين', journey: 'أكمل رحلتك', sup_shops: 'افتح المشرفين', payments: 'راجع الحوالات', comp: 'افتح التعويضات', identities: 'راجع الهويات', services: 'راجع الخدمات', newworker: 'راجع الفني', workers: 'راجع الفنيين', noshop: 'افتح الفنيين', orphans: 'افتح الفنيين', collect: 'افتح العمولات', tickets: 'افتح البلاغات', manual: 'افتح الواتساب', convos: 'افتح المحادثات', need_tech: 'افتح التوسع', sup_shops: 'افتح المشرفين', vehicles: 'افتح السيارات', linkerr: 'افتح التنبيهات', system: 'افتح التنبيهات' };
 const generic = (c) => ({ id: `card:${c.key}`, icon: c.icon, sev: c.sev, what: c.count > 1 ? `${c.title} (${c.count})` : c.title, why: (c.tops || []).join(' · '), todo: TODO[c.key] || 'افتح الشاشة ونفّذ ما فيها', fix: { label: LABEL[c.key] || 'افتح', op: 'open', go: c.go }, alts: [] });
 
@@ -884,7 +884,7 @@ function list(admin, scope, ctx = {}) {
       const L = require('./ladder');
       const wait = Object.values(d().requests).filter((r) => inW(r) && ['searching', 'open', 'waiting'].includes(r.status) && !r.assignedWorkerId && (owner || scope.inScope(admin, r))).sort((a, b) => a.createdAt - b.createdAt);
       for (const r of wait) {
-        seenReq.add(r.id);   // السلّم: المحلات تُعرض عليها آلياً، ثم المشرف يجنّد، ثم المالك
+        seenReq.add(r.id);   // السلّم: المحلات تُعرض عليها آلياً، ثم المشرف يرشّح، ثم المالك
         const st = L.stage(r, r.createdAt, 'waiting', Date.now(), true);
         if (!(L.visible(st, admin, L.sidOf) || (!owner && !st.supId && st.at !== 'none'))) continue;
         const t = roleWait(waitingTask(r), r, st, admin, owner); const h = L.whyHere(st); if (h) t.why = `${t.why} · ${h}`;
@@ -926,7 +926,7 @@ function list(admin, scope, ctx = {}) {
     else if (k === 'inv_stalled') myInviteTasks(admin).forEach(push);
     else push(generic(c));
   }
-  // بعد بنود «اليوم»: البدائل حين يعجز صاحب الدور، ثم رضا العميل وإغلاق كل طلب، ثم التجنيد بمستوى الدور
+  // بعد بنود «اليوم»: البدائل حين يعجز صاحب الدور، ثم رضا العميل وإغلاق كل طلب، ثم الترشيح بمستوى الدور
   if (!lab) shopIgnoredTasks(admin).forEach(push);
   if (owner && !lab) supIgnoredTasks().forEach(push);
   const cl = closureTasks(admin, scope);
@@ -943,7 +943,7 @@ function list(admin, scope, ctx = {}) {
     push({ id: `nojust:${r.id}`, icon: 'help_outline', sev: 'warn', what: `${w.name} لم يبرر تأخره ${ago(last.at)}`, why: `سُحب منه طلب ${craftName(r.craft)}${pt ? ` · محله ${pt.name} لم يجمّده` : ''}`,
       todo: 'جمّده حتى يكتب سببه وتقرّر؛ يعود استقباله بقرارك', fix: hb, alts: [call(w.phone, 'اتصل بالفني'), pt && call(pt.phone, `اتصل بـ${pt.name}`)].filter(Boolean) });
   }
-  // حلّ «جنّد فنياً» المؤجل في التنبيهات: رسالة التجنيد الجاهزة نفسها إن وُجدت
+  // حلّ «رشّح فنياً» المؤجل في التنبيهات: رسالة الترشيح الجاهزة نفسها إن وُجدت
   if (owner && items.some((t) => /^al:/.test(t.id) && t.fix.go === 'expansion')) recruitTasks(ctx).forEach(push);
   // الصلاحية: زر يرفضه الخادم لهذا الدور لا يُعرض؛ إن سقط الحل الأفضل صعد أول بديل مسموح
   const ok = (a) => {

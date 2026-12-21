@@ -123,7 +123,7 @@ function compute(admin, { inScope, userInScope }, full = true) {
     const nom = Object.values(journeys.contacts()).filter((c) => c.nominated && !c.nominated.approvedAt);
     if (hasMarketer) card('nominees', 'how_to_reg', 'مرشحون ينتظرون اعتمادك', nom.length, 'journeys', 'warn', nom.map((c) => c.name));
     const mk = marketing.view({ adsDir: process.env.ADS_DIR || '/ads-in', baseUrl: cfg.baseUrl });
-    if (!hasMarketer) { /* لا مسوّق: لا بطاقات نشر */ } else if (!mk.started) { if (mk.items.some((i) => i.ready)) card('post', 'campaign', 'خطة المحتوى جاهزة: ابدأها', 1, 'posts', 'info', ['اليوم الأول: تجنيد الفنيين']); }
+    if (!hasMarketer) { /* لا مسوّق: لا بطاقات نشر */ } else if (!mk.started) { if (mk.items.some((i) => i.ready)) card('post', 'campaign', 'خطة المحتوى جاهزة: ابدأها', 1, 'posts', 'info', ['اليوم الأول: ترشيح الفنيين']); }
     else card('post', 'campaign', 'منشورات تنتظر نشرك', mk.pending, 'posts', 'warn', mk.tops);
     if (hasMarketer && mk.started && mk.ahead <= 2) card('weekvideos', 'movie', 'ولّد فيديوهات الأسبوع القادم', 1, 'posts', 'warn', [mk.ahead ? `مواد الخطة تنتهي بعد ${mk.ahead} يوم` : 'مواد الخطة انتهت']);
     if (hasMarketer && mk.started) card('postlate', 'alarm', 'المسوّق لم ينشر', mk.late, 'posts', 'critical', mk.lateTops);

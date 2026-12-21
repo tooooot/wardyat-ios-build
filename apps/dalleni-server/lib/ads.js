@@ -24,7 +24,7 @@ const whatsapp = () => [
 `شكراً لثقتك بمعلم 🌟
 تقييمك للفني يساعد جيرانك على الاختيار، ويكافئ من أحسن العمل.
 افتح التطبيق وقيّم طلبك: ${link()}` },
-  { id: 'wa_tech_recruit', audience: 'فنيون', title: 'تجنيد فنيين', text:
+  { id: 'wa_tech_recruit', audience: 'فنيون', title: 'ترشيح فنيين', text:
 `السلام عليكم يا معلّم 🔧
 تبغى طلبات صيانة قريبة من حيّك؟
 سجّل في تطبيق معلم بجوالك، وثّق هويتك، واستقبل طلبات حرفتك، وتحدد أنت متى تكون متصلاً.
@@ -133,13 +133,13 @@ const tiktok = () => [
 const images = () => [
   { file: 'dalleni_ad_story_ac.png', title: 'قصة: صيف بلا مكيف', aspect: '9:16', use: 'تيك توك / قصص واتساب وسناب', headline: 'المكيف وقف؟', sub: 'فنّي قريب منك على الخريطة' },
   { file: 'dalleni_ad_story_trust.png', title: 'قصة: فنيون موثّقون', aspect: '9:16', use: 'تيك توك / قصص', headline: 'اعرف من يدخل بيتك', sub: 'هوية موثّقة وتقييمات حقيقية' },
-  { file: 'dalleni_ad_story_tech.png', title: 'قصة: تجنيد الفنيين', aspect: '9:16', use: 'واتساب مجموعات الفنيين / تيك توك', headline: 'يا معلّم، طلبات حيّك تنتظرك', sub: 'سجّل وثّق هويتك واستقبل الطلبات' },
+  { file: 'dalleni_ad_story_tech.png', title: 'قصة: ترشيح الفنيين', aspect: '9:16', use: 'واتساب مجموعات الفنيين / تيك توك', headline: 'يا معلّم، طلبات حيّك تنتظرك', sub: 'سجّل وثّق هويتك واستقبل الطلبات' },
   { file: 'dalleni_ad_post_map.png', title: 'منشور: الخريطة', aspect: '1:1', use: 'واتساب / إنستغرام', headline: 'حرفيّك الأقرب على الخريطة', sub: 'سباكة كهرباء تكييف دهان نجارة' },
   { file: 'dalleni_ad_post_crafts.png', title: 'منشور: الحرف الخمس', aspect: '1:1', use: 'واتساب / إنستغرام', headline: 'كل صيانة بيتك في مكان واحد', sub: 'خمس حرف في جدة' },
   { file: 'dalleni_ad_post_price.png', title: 'منشور: السعر واضح', aspect: '1:1', use: 'واتساب / إنستغرام', headline: 'السعر واضح قبل التنفيذ', sub: 'بلا مفاجآت' },
-  { file: 'dalleni_ad_story_shop.png', title: 'قصة: المحل مشرف منطقته', aspect: '9:16', use: 'تجنيد المحلات: تيك توك / قصص واتساب', headline: 'محلك أولاً في حيّك', sub: 'طلبات الحي تصلك أولاً' },
-  { file: 'dalleni_ad_post_shop.png', title: 'منشور: كن مشرف حيّك', aspect: '1:1', use: 'تجنيد المحلات', headline: 'كن مشرف حيّك', sub: 'فريقك ولوحتك في معلم' },
-  { file: 'dalleni_ad_post_partner.png', title: 'منشور: اكفل فنييك', aspect: '1:1', use: 'تجنيد الشركاء', headline: 'اكفل فنييك وتابعهم', sub: 'رابط واحد ولوحة خاصة' },
+  { file: 'dalleni_ad_story_shop.png', title: 'قصة: المحل مشرف منطقته', aspect: '9:16', use: 'ترشيح المحلات: تيك توك / قصص واتساب', headline: 'محلك أولاً في حيّك', sub: 'طلبات الحي تصلك أولاً' },
+  { file: 'dalleni_ad_post_shop.png', title: 'منشور: كن مشرف حيّك', aspect: '1:1', use: 'ترشيح المحلات', headline: 'كن مشرف حيّك', sub: 'فريقك ولوحتك في معلم' },
+  { file: 'dalleni_ad_post_partner.png', title: 'منشور: اكفل فنييك', aspect: '1:1', use: 'ترشيح الشركاء', headline: 'اكفل فنييك وتابعهم', sub: 'رابط واحد ولوحة خاصة' },
   { file: 'dalleni_ad_post_plumbing.png', title: 'منشور: السباكة', aspect: '1:1', use: 'عملاء بعد فتح الحرفة', headline: 'تسريب؟ اطلب سبّاك قريب', sub: 'السعر واضح قبل التنفيذ' },
   { file: 'dalleni_ad_post_electric.png', title: 'منشور: الكهرباء', aspect: '1:1', use: 'عملاء بعد فتح الحرفة', headline: 'كهرباء بيتك بيد موثوقة', sub: 'فنيون موثّقو الهوية' },
   { file: 'dalleni_ad_post_paint.png', title: 'منشور: الدهان', aspect: '1:1', use: 'عملاء بعد فتح الحرفة', headline: 'جدّد بيتك', sub: 'دهان بسعر واضح' },

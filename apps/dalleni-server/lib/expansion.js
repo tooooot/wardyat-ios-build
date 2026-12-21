@@ -95,7 +95,7 @@ function mark(req) {
   req.deadline = req.expansionUntil;
 }
 
-// المتاح لطلب: فنيون موثّقون من حرفته ضمن نطاقهم + مشرف الحي. أقل من الحد (5 افتراضياً) = يلزم تجنيد
+// المتاح لطلب: فنيون موثّقون من حرفته ضمن نطاقهم + مشرف الحي. أقل من الحد (5 افتراضياً) = يلزم ترشيح
 const LIVE = ['waiting', 'searching', 'open', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
 const MIN_SUPPLY = () => Number(process.env.RECRUIT_MIN || 5);
 function supply(r) {
@@ -106,7 +106,7 @@ function supply(r) {
   return have < min ? { have, min, district: fr && fr.district ? fr.district.name : null } : null;
 }
 
-// مجموعات الطلب: حي × حرفة. تضم طلبات التوسع وكل طلب حيّ متاحوه أقل من الحد (لتجنيد المنطقة)
+// مجموعات الطلب: حي × حرفة. تضم طلبات التوسع وكل طلب حيّ متاحوه أقل من الحد (لترشيح المنطقة)
 function groups() {
   const d = store.data(); const out = {};
   for (const r of Object.values(d.requests)) {

@@ -25,11 +25,11 @@ function compute(opt = {}) {
     const base = { requestId: r.id, customerPhone: phone(r.customerId), craft: craftName(r.craft) };
     const refs = (r.referrals || []).map((id) => d.referrals[id]).filter(Boolean);
     const nominated = refs.filter((f) => f.status === 'nominated' && !f.rejected);
-    // طلب في منطقة متاحوها أقل من الحد (5 افتراضياً: فنيون موثّقون قريبون + مشرف الحي): يبقى تنبيه التجنيد قائماً ما دام الطلب حياً
+    // طلب في منطقة متاحوها أقل من الحد (5 افتراضياً: فنيون موثّقون قريبون + مشرف الحي): يبقى تنبيه الترشيح قائماً ما دام الطلب حياً
     const sp = require('./expansion').supply(r);
     if (sp) {
       const fr = districts.forRequest(r); const { have, min } = sp;
-      add({ ...base, key: `recruit:${r.id}`, sev: have === 0 ? 'warn' : 'info', title: `طلب ${craftName(r.craft)} في ${fr && fr.district ? 'حي ' + fr.district.name : 'منطقة غير معرّفة'}: متاح ${have} فقط من ${min}`, detail: have === 0 ? 'لا مشرف ولا فني: وثّق مركزاً أو جنّد/وظّف أحداً لهذه الحرفة في هذه المنطقة من غرفة التوسع' : `يلزم تجنيد ${min - have} آخرين لهذه الحرفة في المنطقة (غرفة التوسع ← فنيون للتجنيد)`, kind: 'recruit', have, min });
+      add({ ...base, key: `recruit:${r.id}`, sev: have === 0 ? 'warn' : 'info', title: `طلب ${craftName(r.craft)} في ${fr && fr.district ? 'حي ' + fr.district.name : 'منطقة غير معرّفة'}: متاح ${have} فقط من ${min}`, detail: have === 0 ? 'لا مشرف ولا فني: وثّق مركزاً أو رشّح/وظّف أحداً لهذه الحرفة في هذه المنطقة من غرفة التوسع' : `يلزم ترشيح ${min - have} آخرين لهذه الحرفة في المنطقة (غرفة التوسع ← فنيون للترشيح)`, kind: 'recruit', have, min });
     }
     if (['searching', 'waiting', 'open'].includes(r.status) && !nominated.length && age > 10) {
       add({ ...base, key: `stuck:${r.id}`, sev: age > 30 ? 'critical' : 'warn', title: `طلب ${craftName(r.craft)} بلا ترشيح منذ ${Math.round(age)} دقيقة`, detail: r.path === 'waiting' ? 'لا يوجد مرشحون في المنطقة' : 'نجرّب المحلات تلقائياً', kind: 'stuck' });
@@ -51,7 +51,7 @@ function compute(opt = {}) {
   // طلب بلا تغطية متكرر لحرفة
   const waiting = {};
   Object.values(d.requests).filter((r) => r.status === 'waiting').forEach((r) => { waiting[r.craft] = (waiting[r.craft] || 0) + 1; });
-  for (const [c, n] of Object.entries(waiting)) if (n >= 2) add({ key: `demand:${c}`, sev: 'info', title: `${n} طلبات ${craftName(c)} بلا تغطية`, detail: 'جنّد محلات أو عمالاً لهذه الحرفة', kind: 'demand' });
+  for (const [c, n] of Object.entries(waiting)) if (n >= 2) add({ key: `demand:${c}`, sev: 'info', title: `${n} طلبات ${craftName(c)} بلا تغطية`, detail: 'رشّح محلات أو عمالاً لهذه الحرفة', kind: 'demand' });
 
   for (const c of Object.values(d.convos || {})) {
     if (c.needsHuman) add({ key: `convo:${c.phone}`, sev: 'warn', title: `محادثة واتساب تحتاج تدخلاً (${c.role})`, detail: `${c.handoffReason || 'طلب الوكيل تدخلاً بشرياً'} — ${c.phone}`, kind: 'convo' });
@@ -78,7 +78,7 @@ function compute(opt = {}) {
   }
   const free = diskFreeMB();
   if (free != null && free < 2048) add({ key: 'disk', sev: free < 1024 ? 'critical' : 'warn', title: `مساحة السيرفر قليلة: ${free} ميجا`, detail: 'قد تتوقف الخدمات المشتركة', kind: 'system' });
-  // طلب واحد = بطاقة واحدة: إن كان للطلب تنبيه «بلا ترشيح» فلا يتكرر معه تنبيه التجنيد
+  // طلب واحد = بطاقة واحدة: إن كان للطلب تنبيه «بلا ترشيح» فلا يتكرر معه تنبيه الترشيح
   const stuckReq = new Set(out.filter((x) => x.kind === 'stuck' && x.requestId).map((x) => x.requestId));
   for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'recruit' && stuckReq.has(out[i].requestId)) out.splice(i, 1);
   const rank = { critical: 0, warn: 1, info: 2 };
@@ -114,7 +114,7 @@ function fixFor(a, d) {
     case 'noaccept':
       return a.customerPhone ? { label: 'اتصل بالعميل', op: 'call', phone: a.customerPhone, why: 'وصله ترشيح ولم يقبله؛ اسأله ما الذي يمنعه' } : null;
     case 'recruit': case 'demand':
-      return { label: 'جنّد فنياً لهذا الحي', op: 'open', screen: 'expansion', why: 'يفتح المرشحين الأقرب؛ أرسل دعوة لأولهم' };
+      return { label: 'رشّح فنياً لهذا الحي', op: 'open', screen: 'expansion', why: 'يفتح المرشحين الأقرب؛ أرسل دعوة لأولهم' };
     case 'dispute': return r ? { label: 'احسم النزاع', op: 'resolve', path: `/api/admin/requests/${r.id}/resolve`, why: a.detail } : null;
     case 'support': return { label: 'ردّ عليه الآن', op: 'open', screen: 'support', why: 'رسالته تنتظر ردّك' };
     case 'convo': return { label: 'افتح المحادثة', op: 'open', screen: 'convos', why: 'الوكيل طلب تدخلك' };
