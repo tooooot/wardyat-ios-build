@@ -421,17 +421,19 @@ const SC={
   await sleep(3000);
   N++;KIND='see';cap('area','جوال المشرف بعد الحذف: يفتح التطبيق من جديد');rl('area');await sleep(7000)},
  n_shopteam:async()=>{await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{after:2000});
+  await see('shop',['ادعُ شخصاً آخر','الاسم'],'تحميل صفحة «فريقي»',40);
   await tap('shop',['ادعُ شخصاً آخر'],'يضغط «+ ادعُ شخصاً آخر» إن وُجد أحد بالفريق',{opt:1,timeout:6,after:900});
   await tap('shop',['الاسم'],'يضغط خانة الاسم',{after:600});await type('shop','فني جديد (تجربة)','يكتب الاسم');
   await tap('shop',['الجوال'],'يضغط خانة الجوال',{after:600});await type('shop','0500'+String(Date.now()).slice(-6),'يكتب الجوال');
   await tap('shop',['أضِف'],'يضغط «أضِف»: تُنشأ الدعوة',{after:2500});
-  await see('shop',['فني جديد (تجربة)'],'الدعوة ظهرت في «فريقي» باسمها',30);await sleep(3000)},
+  await see('shop',['أرسل الرسالة','أرسل الفيديو'],'الدعوة ظهرت في «فريقي» ومعها زر إرسالها',30);await sleep(3000)},
  n_techteam:async()=>{await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{after:2000});
+  await see('worker',['ادعُ شخصاً آخر','الاسم'],'تحميل صفحة «فريقي»',40);
   await tap('worker',['ادعُ شخصاً آخر'],'يضغط «+ ادعُ شخصاً آخر» إن وُجد أحد',{opt:1,timeout:6,after:900});
   await tap('worker',['الاسم'],'يضغط خانة الاسم',{after:600});await type('worker','زميل جديد (تجربة)','يكتب الاسم');
   await tap('worker',['الجوال'],'يضغط خانة الجوال',{after:600});await type('worker','0500'+String(Date.now()).slice(-6),'يكتب الجوال');
   await tap('worker',['أضِف'],'يضغط «أضِف»',{after:2500});
-  await see('worker',['زميل جديد (تجربة)'],'الدعوة ظهرت في «فريقي»',30);await sleep(3000)},
+  await see('worker',['أرسل الرسالة','أرسل الفيديو'],'الدعوة ظهرت في «فريقي» ومعها زر إرسالها',30);await sleep(3000)},
  n_users:async()=>{await tap('owner',['ملفي'],'المالك يفتح «ملفي»',{after:2000});
   await tap('owner',['كل المسجّلين'],'يضغط «كل المسجّلين»',{after:3000});
   await see('owner',['الكل'],'القائمة: أزرار الأدوار وعدد كل دور',30);

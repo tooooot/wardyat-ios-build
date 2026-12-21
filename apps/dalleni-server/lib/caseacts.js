@@ -17,7 +17,7 @@ function forWorker(c) {
   if (r.status === 'working') out.push(r.report && r.report.photo
     ? { key: 'finish', label: 'أنجزت العمل', icon: 'done', kind: 'primary', endpoint: st, body: { status: 'awaiting_payment' } }
     : { key: 'closing', label: 'أنجزت + صورة بعد', icon: 'camera', kind: 'primary', open: 'closing', rid: r.id, then: { endpoint: st, body: { status: 'awaiting_payment' } } });
-  if (r.status === 'awaiting_payment') { const amt = r.bill ? r.bill.total : r.price; out.push({ key: 'cash', label: `استلمت ${amt || ''} ريال كاش`.replace('  ', ' '), icon: 'cash', kind: 'primary', endpoint: st, body: { status: 'done', cashReceived: true }, confirm: `استلمت ${amt || ''} ريال كاشاً من العميل؟` }); }
+  if (r.status === 'awaiting_payment') { const amt = r.bill ? r.bill.total : r.price; out.push({ key: 'cash', label: `استلمت ${amt || ''} ريال كاش`.replace('  ', ' '), icon: 'cash', kind: 'primary', endpoint: st, body: { status: 'done', cashReceived: true } }); }
   // البلاغ من داخل الطلب: من القبول حتى 7 أيام بعد الإنهاء، ما لم يكن له بلاغ مفتوح على هذا الطلب
   const wt = c.wticket; const fresh = r.status !== 'done' || now() - (r.doneAt || 0) <= 7 * DAY;
   if (['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done'].includes(r.status) && fresh && !(wt && tickets.OPEN.includes(wt.status)))
@@ -29,7 +29,7 @@ function forCustomer(c, v) {
   const r = c.current || c.root; const out = []; const t = c.ticket;
   if (['open', 'searching', 'waiting'].includes(r.status)) {   // اختيار الفني من العروض داخل الطلب نفسه
     const offs = Array.isArray(r.offers) ? r.offers : Object.values(r.offers || {});
-    for (const o of offs) { const w = d().workers[o.workerId]; if (!w || !o.id) continue; out.push({ key: 'pick_' + o.id, label: `اختيار ${w.name || 'الفني'} · ${Number(o.price) || 0} ريال`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/accept`, body: { offerId: o.id }, confirm: 'تختار هذا الفني؟' }); }
+    for (const o of offs) { const w = d().workers[o.workerId]; if (!w || !o.id) continue; out.push({ key: 'pick_' + o.id, label: `اختيار ${w.name || 'الفني'} · ${Number(o.price) || 0} ريال`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/accept`, body: { offerId: o.id } }); }
   }
   if (r.status === 'quoted' && r.bill) {
     out.push({ key: 'bill_ok', label: `أوافق على الفاتورة ${r.bill.total} ريال`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/bill`, body: { approve: true }, card: 'quoted' });

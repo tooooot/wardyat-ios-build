@@ -2071,6 +2071,7 @@ async function worker(req, res, url, body, user) {
       // مراحل العمل: قُبل ← في الطريق ← وصل ← يعاين ← (فاتورة بموافقة العميل) ← يعمل ← أُنجز بانتظار الدفع ← تم الدفع كاش ← تقييم
       const NEXT = { assigned: 'enroute', enroute: 'arrived', arrived: 'inspecting', working: 'awaiting_payment', awaiting_payment: 'done' };
       const to = body.status;
+      if (to === 'inspecting' && r.status === 'inspecting') return send(res, 200, requestView(r));   // صار يبدأ الكشف تلقائياً عند الوصول
       if (NEXT[r.status] !== to) return fail(res, 400, r.status === 'inspecting' ? 'أرسل الفاتورة للعميل أولاً' : 'حالة غير صحيحة');
       if (to === 'awaiting_payment' && !(r.report && r.report.photo)) return fail(res, 400, 'صوّر بعد العمل أولاً: لا تُقفل الزيارة بلا صورة');
       if (to === 'arrived') { const ar = control.checkArrival(r, w, body); if (!ar.ok) { store.save(); return fail(res, 400, ar.error); } r.arrivalProof = { distM: ar.distM, by: ar.by || 'gps', at: now() }; }
@@ -2082,7 +2083,8 @@ async function worker(req, res, url, body, user) {
       }
       r.status = to; r[`${to}At`] = now();
       const TXT = { enroute: 'الفني في الطريق', arrived: 'وصل الفني', inspecting: 'بدأ الكشف', awaiting_payment: 'أُنجز العمل، بانتظار الدفع كاشاً', done: 'تم الدفع كاشاً وانتهت الخدمة' };
-      engine.event(r, to, TXT[to]); store.save(); pushRequest(r);
+      engine.event(r, to, TXT[to]); if (to === 'arrived') { r.status = 'inspecting'; r.inspectingAt = now(); engine.event(r, 'inspecting', TXT.inspecting); }   // وصل = بدأ الكشف: خطوة أقل (طلب المالك 2026-12-21)
+      store.save(); pushRequest(r);
       const PT = { enroute: ['الفني في الطريق إليك', w.name], arrived: ['وصل الفني', w.name], awaiting_payment: ['أُنجز العمل', `ادفع ${r.bill ? r.bill.total : ''} ريال كاشاً للفني`], done: ['تمّت الخدمة', 'قيّمها لمساعدة غيرك'] }[to];
       if (PT) ping(r.customerId, { title: PT[0], body: PT[1], data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
       return send(res, 200, requestView(r));
@@ -2097,7 +2099,9 @@ function autoStep(r, w, st) {
   if (NEXT_OK[r.status] !== st.to) return;
   if (st.to === 'arrived') r.arrivalProof = { distM: st.distM, by: 'auto', at: now() };
   r.status = st.to; r[`${st.to}At`] = now(); r.autoStep = { ...(r.autoStep || {}), [st.to]: now() };
-  engine.event(r, st.to, st.to === 'enroute' ? 'الفني في الطريق' : 'وصل الفني'); store.save(); pushRequest(r);
+  engine.event(r, st.to, st.to === 'enroute' ? 'الفني في الطريق' : 'وصل الفني');
+  if (st.to === 'arrived') { r.status = 'inspecting'; r.inspectingAt = now(); engine.event(r, 'inspecting', 'بدأ الكشف'); }
+  store.save(); pushRequest(r);
   const PT = { enroute: ['الفني في الطريق إليك', w.name], arrived: ['وصل الفني', w.name] }[st.to];
   ping(r.customerId, { title: PT[0], body: PT[1], data: { type: 'status', id: r.id }, tag: 'st-' + r.id, urgent: true });
 }

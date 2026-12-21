@@ -27,7 +27,7 @@
   }
 
   // الواجهة الجديدة (?shell=3): صفحات النموذج داخل إطارات HTML متداخلة لا تظهر في شجرة الإتاحة، فنقرؤها من DOM مباشرة
-  var PSEL = '.btn,.opt2,.tr,.chip,.seg span,[onclick],button,.row,.tab,.c[onclick],.tx,input,.ebd,.sl';
+  var PSEL = '.btn,.opt2,.tr,.chip,.seg span,[onclick],button,.row,.tab,.c[onclick],.tx,input,.ebd,.sl,[data-l],b,.msg';
   function protoDocs(doc, ox, oy, out) {
     var fs = doc.querySelectorAll('iframe');
     for (var i = 0; i < fs.length; i++) {
@@ -91,7 +91,7 @@
     }
     return { error: 'لم يظهر: ' + texts.join(' / '), seen: all().map(function (o) { return o.l.slice(0, 30); }).slice(0, 70) };
   }
-  function click(o) { var e = o.e; if (o.proto) { try { e.scrollIntoView({ block: 'nearest' }); } catch (_) {} e.click(); return; } if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') { e.focus(); } e.click(); }
+  function click(o) { var e = o.e; if (o.proto) { try { e.scrollIntoView({ block: 'nearest' }); } catch (_) {} if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') e.focus(); e.click(); return; } if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') { e.focus(); } e.click(); }
   function setVal(el, v) {
     var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
