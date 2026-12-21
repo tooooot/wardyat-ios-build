@@ -216,6 +216,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     }
   };
   window.teamAdd = function () {
+    if (TMST.length) return window.teamAddAll();
     var n = (document.getElementById('tmN') || {}).value || '', p = (document.getElementById('tmP') || {}).value || '';
     if (!p.trim()) { tsay('اكتب رقم الجوال'); return; }
     var P = tmPaths(), b = Object.assign({ items: [{ name: n.trim(), phone: p.trim() }] }, P.extra);
@@ -229,18 +230,104 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     try { var it = TMI[cur], t = it && decodeURIComponent((it.wa.split('text=')[1] || '')); if (t) h = h.replace(/<div class=msg>[\s\S]*?<\/div>/, '<div class=msg>' + String(t).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }).replace(/\n/g, '<br>') + '</div>'); } catch (e) {}
     return h;
   }
+  var TMST = [];
+  function tmStaged() {
+    if (!TMST.length) return '';
+    return '<div style="margin:10px 0 4px;font-weight:800">القائمة (' + ar(TMST.length) + ')</div>' + TMST.map(function (x, i) { return '<div class=l style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee"><span>' + uesc(x.name || 'بلا اسم') + ' · <small style="direction:ltr;display:inline-block">' + uesc(x.phone) + '</small></span><b onclick="teamUnstage(' + i + ')" style="color:#c62828;cursor:pointer">✕</b></div>'; }).join('') + '<div class="btn wa" onclick="teamAddAll()" style="margin-top:8px">أضِف الكل (' + ar(TMST.length) + ')</div>';
+  }
+  window.teamUnstage = function (i) { TMST.splice(i, 1); draw(); };
+  window.teamPick = function () {
+    function add(c) { if (!c || !c.phone) return false; if (!TMST.some(function (x) { return x.phone === c.phone; })) TMST.push({ name: c.name || '', phone: c.phone }); return true; }
+    try {
+      if (navigator.contacts && navigator.contacts.select) {
+        navigator.contacts.select(['name', 'tel'], { multiple: true }).then(function (r) { (r || []).forEach(function (c) { add({ name: (c.name || [])[0], phone: (c.tel || [])[0] }); }); draw(); }).catch(function () { tsay('تعذّر فتح جهات الاتصال'); });
+        return;
+      }
+      var N = window.parent && window.parent.dalleniNative;
+      if (N && N.pickContact) { N.pickContact().then(function (c) { if (!add(c)) tsay('لم تُختر جهة'); else { tsay('أُضيف · اختر غيره أو اضغط «أضِف الكل»'); } draw(); }); return; }
+    } catch (e) {}
+    tsay('اختيار جهات الاتصال غير متاح هنا: اكتب الاسم والرقم');
+  };
+  window.teamAddAll = function () {
+    var n = (document.getElementById('tmN') || {}).value || '', p = (document.getElementById('tmP') || {}).value || '';
+    var list = TMST.slice(); if (p.trim()) list.push({ name: n.trim(), phone: p.trim() });
+    if (!list.length) { tsay('اختر أو اكتب رقماً'); return; }
+    var P = tmPaths(), b = Object.assign({ items: list }, P.extra);
+    tapi(P.add, { method: 'POST', body: JSON.stringify(b) }).then(function (j) {
+      var f = (j && j.failed) || [], a = (j && j.added) || [];
+      TMST = f.length ? list.filter(function (x) { return f.some(function (y) { return (y.name || '') === (x.name || x.phone); }); }) : [];
+      tsay('أُضيف ' + ar(a.length) + (f.length ? ' · تعذّر ' + ar(f.length) + ': ' + (f[0].error || '') : ''));
+      if (!f.length) TMADD = false; tmReload(); draw();
+    }).catch(function (e) { tsay(e.message); });
+  };
   function tmForm() {
-    return '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="الجوال 05xxxxxxxx" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit;direction:ltr"><div class="btn wa" onclick="teamAdd()">أضِف</div></div>';
+    return '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="الجوال 05xxxxxxxx" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit;direction:ltr"><div class="btn wa" onclick="teamAdd()">أضِف</div>' + tmStaged() + '<div class="btn blue" onclick="teamPick()" style="margin-top:8px">📇 اختر من جهات الاتصال (واحداً بعد آخر)</div></div>';
+  }
+  /* حملة الخرائط (مشرف/مالك): محلات سُحبت من خرائط جوجل تغطي الأحياء الناقصة، بنص دعوة جاهز يُرسل يدوياً */
+  var COV = null, COVOPEN = false;
+  function covLoad() { if (COV || !(A.role === 'sup' || A.role === 'own')) return; COV = { loading: 1 }; tapi('/api/admin/coverage').then(function (j) { COV = j; if (TAB === 'team') draw(); }).catch(function (e) { COV = { err: e.message }; if (TAB === 'team') draw(); }); }
+  window.covContact = function (id, undo) { tapi('/api/admin/coverage/' + id + '/contacted', { method: 'POST', body: JSON.stringify({ undo: !!undo }) }).then(function () { COV = null; covLoad(); }).catch(function (e) { tsay(e.message); }); };
+  window.covToggle = function () { COVOPEN = !COVOPEN; draw(); };
+  function mapsCamp() {
+    covLoad();
+    if (!COV || COV.loading) return '<div class=sub style="text-align:center;margin:10px">جارٍ تحميل بيانات الخرائط…</div>';
+    if (COV.err) return '<div class=c style="color:#c62828">تعذّر تحميل حملة الخرائط: ' + uesc(COV.err) + '</div>';
+    var plan = COV.plan || [], todo = plan.filter(function (x) { return !x.contactedAt; });
+    var h = '<div class=c style="margin-top:10px"><b>🗺️ حملة الخرائط</b><div class=sub style="margin:4px 0 8px">' + ar(COV.covered || 0) + ' من ' + ar(COV.districts || 0) + ' حياً فيه محل شريك قريب · المطلوب ' + ar(plan.length) + ' محلاً يغطي الباقي · تواصلت مع ' + ar(plan.length - todo.length) + '</div>';
+    if (!plan.length) return h + '<div class=sub>كل الأحياء مغطاة</div></div>';
+    (COVOPEN ? plan : plan.slice(0, 8)).forEach(function (x) {
+      var ph = String(x.phone || '').replace(/\D/g, '');
+      h += '<div style="border-top:1px solid #eee;padding:9px 0;' + (x.contactedAt ? 'opacity:.55' : '') + '"><div style="display:flex;justify-content:space-between"><b>' + uesc(x.name) + '</b><small style="color:#778">' + uesc(x.craft || '') + '</small></div><div class=sub>يغطي: ' + uesc((x.covers || []).join('، ')) + '</div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' +
+        (ph ? '<a href="tel:+' + ph + '" style="text-decoration:none;padding:7px 12px;border-radius:10px;background:#1f7a4d;color:#fff;font-weight:700">📞 اتصال</a>' : '') +
+        (x.wa ? '<a href="' + uesc(x.wa) + '" target="_blank" style="text-decoration:none;padding:7px 12px;border-radius:10px;background:#25a244;color:#fff;font-weight:700">💬 أرسل الدعوة</a>' : '') +
+        (x.mapUrl ? '<a href="' + uesc(x.mapUrl) + '" target="_blank" style="text-decoration:none;padding:7px 12px;border-radius:10px;background:#eef0f6;color:#233d7b;font-weight:700">📍 الخريطة</a>' : '') +
+        '<span onclick="covContact(\'' + x.id + '\',' + (x.contactedAt ? 'true' : 'false') + ')" style="padding:7px 12px;border-radius:10px;background:#fff3cf;color:#8a6100;font-weight:700;cursor:pointer">' + (x.contactedAt ? '↩ تراجع' : '✔ تم التواصل') + '</span></div></div>';
+    });
+    if (plan.length > 8) h += '<div class="btn" style="background:#eef0f6;color:#233d7b;margin-top:8px" onclick="covToggle()">' + (COVOPEN ? 'أقل' : 'عرض الكل (' + ar(plan.length) + ')') + '</div>';
+    return h + '</div>';
   }
   var _pTeam = window.pTeam;
   window.pTeam = function () {
     if (TMD && !NM.length) {
       var seg = '<div class=seg><span class="' + (TV == 'camp' ? 'on' : '') + '" onclick="TV=\'camp\';draw()">الحملة</span><span class="' + (TV == 'tree' ? 'on' : '') + '" onclick="TV=\'tree\';draw()">شجرة فريقي</span></div>';
       if (TV == 'tree') return seg + '<div class=c style="text-align:center;color:#778">لا أحد بعد: ادعُ أول شخص وسيظهر هنا</div>';
-      return seg + '<div class=imp><div><b>٠</b><span>دعوت</span></div><div><b>٠</b><span>سجّل</span></div></div>' + tmForm();
+      return seg + '<div class=imp><div><b>٠</b><span>دعوت</span></div><div><b>٠</b><span>سجّل</span></div></div>' + tmForm() + ((A.role === 'sup' || A.role === 'own') ? mapsCamp() : '');
     }
     if (TMD && TMADD) return '<div class=seg><span class=on>الحملة</span></div>' + tmForm();
-    return TMD ? tmReal(_pTeam()) + (TV == 'tree' ? '' : '<div class="btn blue" onclick="teamOpenAdd()">+ ادعُ شخصاً آخر</div>') : _pTeam();
+    return TMD ? tmReal(_pTeam()) + (TV == 'tree' ? '' : '<div class="btn blue" onclick="teamOpenAdd()">+ ادعُ شخصاً آخر</div>' + ((A.role === 'sup' || A.role === 'own') ? mapsCamp() : '')) : _pTeam();
+  };
+  /* شجرة فريقي الحقيقية: اللون = حالة الاتصال، والضغط على العقدة يفتح ملفه (تقييماته وآراء العملاء والأوسمة والاتصال) */
+  var PPR = {};
+  var _lvOf = window.lvOf;
+  window.lvOf = function (i) {
+    var it = TMI[i]; if (!TMD || !it || !window.APP) return _lvOf(i);
+    if (window.FRZ && window.FRZ[i]) return 'frozen';
+    if (tst[i] >= 3) return it.live && it.live.online ? 'hot' : 'cold';
+    return _lvOf(i);
+  };
+  try { window.LV.hot[1] = 'متصل'; window.LV.warm[1] = 'متصل'; window.LV.cold[1] = 'غير متصل'; } catch (e) {}
+  function prLoad(id) { tapi('/api/me/person/' + id).then(function (j) { PPR[id] = j; draw(); }).catch(function (e) { PPR[id] = { err: e.message }; draw(); }); }
+  window.prBadge = function (id, label) { tapi('/api/me/person/' + id + '/badge', { method: 'POST', body: JSON.stringify({ label: label }) }).then(function () { prLoad(id); }).catch(function (e) { tsay(e.message); }); };
+  var _treeProf = window.treeProf;
+  window.treeProf = function (i) {
+    var it = TMI[i]; if (!TMD || !it || !window.APP) return _treeProf(i);
+    var back = '<div class=btn style="background:#eef0f6;color:#233d7b;margin:0 0 10px" onclick="TPF=-1;draw()">‹ رجوع للشجرة</div>';
+    var P = PPR[it.id];
+    if (!P) { prLoad(it.id); return '<div style="padding:12px">' + back + '<div class=sub style="text-align:center;margin-top:30px">جارٍ التحميل…</div></div>'; }
+    if (P.err) return '<div style="padding:12px">' + back + '<div class=c style="text-align:center;color:#c62828">' + uesc(P.err) + '</div></div>';
+    var w = P.worker, ph = String((w && w.phone) || it.phone || '').replace(/\D/g, '');
+    var h = '<div style="padding:12px">' + back + '<div class=c style="text-align:center"><div style="width:68px;height:68px;border-radius:50%;background:' + (w && w.online ? '#2e9e5b' : '#9aa3b5') + ';color:#fff;font-size:30px;line-height:68px;margin:0 auto 8px">' + uesc(String(it.name || '؟').charAt(0)) + '</div><b style="font-size:19px">' + uesc(it.name || '') + '</b><div class=sub>' + (w ? uesc(w.craft || '') + (w.shop ? ' · ' + uesc(w.shop) : '') + ' · ' + (w.online ? '🟢 متصل' : '⚪ غير متصل') : 'لم يسجّل بعد') + '</div></div>';
+    if (w) {
+      h += '<div class=imp style="margin:10px 0"><div><b>' + (w.rating != null ? ar(w.rating) : '—') + '</b><span>تقييمه (' + ar(w.ratingCount || 0) + ')</span></div><div><b>' + ar(w.jobs || 0) + '</b><span>طلباً</span></div></div>';
+      var bd = w.badges || [];
+      h += '<div class=c><b>🏅 الأوسمة</b><div style="margin-top:8px">' + (P.allBadges || []).map(function (b) {
+        var has = bd.some(function (x) { return x.label === b; });
+        return '<span ' + (P.canBadge ? 'onclick="prBadge(\'' + it.id + '\',\'' + b + '\')" ' : '') + 'style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;font-size:13px;cursor:' + (P.canBadge ? 'pointer' : 'default') + ';background:' + (has ? '#fff3cf' : '#eef0f6') + ';color:' + (has ? '#8a6100' : '#99a') + ';font-weight:' + (has ? 800 : 500) + '">' + (has ? '🏅 ' : '') + uesc(b) + '</span>';
+      }).join('') + '</div>' + (P.canBadge ? '<div class=sub style="margin-top:6px">اضغط وساماً لمنحه أو سحبه</div>' : '') + '</div>';
+      h += '<div class=c><b>💬 آراء العملاء</b>' + ((w.reviews || []).length ? w.reviews.map(function (r) { return '<div style="border-top:1px solid #eee;padding:8px 0"><div>' + '★'.repeat(Math.max(0, Math.min(5, Math.round(r.rating || 0)))) + ' <small style="color:#778">' + uesc(r.customer || 'عميل') + ' · ' + uesc(r.craft || '') + '</small></div>' + (r.comment ? '<div>' + uesc(r.comment) + '</div>' : '') + (r.reply ? '<div class=sub>ردّه: ' + uesc(r.reply) + '</div>' : '') + '</div>'; }).join('') : '<div class=sub style="margin-top:6px">لا آراء بعد</div>') + '</div>';
+    }
+    if (ph) h += '<a href="tel:' + ph + '" style="display:block;text-align:center;text-decoration:none;color:#fff;font-weight:800;padding:14px;border-radius:14px;margin:8px 0;background:#1f7a4d">📞 اتصال</a><a href="https://wa.me/' + ph + '" target="_blank" style="display:block;text-align:center;text-decoration:none;color:#fff;font-weight:800;padding:14px;border-radius:14px;margin:8px 0;background:#25a244">💬 واتساب</a>';
+    return h + '</div>';
   };
   (window.__tmLoad = function () {
     var path = null, filt = function (x) { return x; };
@@ -253,6 +340,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       NM.length = 0; tst.length = 0; TMI = items.slice();
       items.forEach(function (i) { NM.push((i.name || 'بلا اسم') + (i.craft && CRAFT[i.craft] ? ' (' + CRAFT[i.craft] + ')' : '')); tst.push(teamState(i)); });
       TMD = { orders: j.stats ? j.stats.orders : null, earned: j.stats ? j.stats.earned : null };
+      window.TMREAL = true;
       if (items.length) cur = tst.findIndex(function (v) { return v < 2; });
       if (cur < 0) cur = 0;
       if (TAB === 'team') redraw();
@@ -398,6 +486,19 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     return h;
   }
   /* أعضاء القروب: كل طلب قروب فيه العميل والفني والمحل والمشرف والمالك، وتظهر فيه كل الإجراءات لهم */
+  window.rcPerson = function (k) {
+    var d = RC[RCID], p = d && d.people && d.people[k]; if (!p) return;
+    var o = document.getElementById('prsPg'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'prsPg'; o.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#f4f5f9;overflow:auto;direction:rtl';
+    var ph = String(p.phone || '').replace(/\D/g, ''), wa = ph ? ('https://wa.me/' + (ph.indexOf('0') === 0 ? '966' + ph.slice(1) : ph)) : '';
+    var btn = 'display:block;text-align:center;text-decoration:none;color:#fff;font-weight:800;padding:14px;border-radius:14px;margin:8px 0;';
+    var stats = '';
+    if (k == 't') stats = '<div class=imp style="margin:10px 0"><div><b>' + (p.rating != null ? ar(p.rating) : '—') + '</b><span>تقييمه (' + ar(p.ratingCount || 0) + ')</span></div><div><b>' + ar(p.jobs || 0) + '</b><span>طلباً</span></div><div><b>' + (p.online ? '🟢' : '⚪') + '</b><span>' + (p.online ? 'متصل' : 'غير متصل') + '</span></div></div>';
+    o.innerHTML = '<div style="padding:14px"><div onclick="document.getElementById(\'prsPg\').remove()" style="font-size:15px;color:#233d7b;font-weight:800;cursor:pointer;margin-bottom:10px">‹ رجوع للطلب</div>' +
+      '<div class=c style="text-align:center"><div style="width:68px;height:68px;border-radius:50%;background:#233d7b;color:#fff;font-size:30px;line-height:68px;margin:0 auto 8px">' + esc(String(p.name || '؟').charAt(0)) + '</div><b style="font-size:19px">' + esc(p.name || '') + '</b><div class=sub>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + '</div></div>' + stats +
+      (ph ? '<a href="tel:' + ph + '" style="' + btn + 'background:#1f7a4d">📞 اتصال</a><a href="' + wa + '" target="_blank" style="' + btn + 'background:#25a244">💬 واتساب</a>' : '<div class=c style="text-align:center;color:#778">لا يتوفر رقم للاتصال بهذا العضو</div>') + '</div>';
+    document.body.appendChild(o);
+  };
   function members(d) {
     var items = d.items || [], cust = '', shop = '';
     items.forEach(function (it) { if (!cust && it.type == 'msg' && it.from == 'customer' && it.name) cust = it.name; if (!shop && it.type == 'sys' && /^الزيارة/.test(it.text || '')) { var m = String(it.text).split(' · '); if (m.length > 2) shop = m[2]; } });
@@ -405,7 +506,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var M = [['c', 'ع', '#7b3fb4', 'العميل', cust], ['t', 'ف', '#1b9e8a', 'الفني', tech], ['s', 'م', '#e07b12', 'المحل', shop], ['a', 'ش', '#2e7d32', 'مشرف الحي', ''], ['m', '!', '#233d7b', 'المالك', 'إدارة معلم']];
     return '<div style="display:flex;justify-content:space-around;margin:4px 0 10px;padding:8px 4px;background:#fff;border-radius:14px;box-shadow:0 1px 4px #0002">' + M.map(function (x) {
       var me = d.role == x[0];
-      return '<div style="text-align:center;width:19%"><div style="width:38px;height:38px;border-radius:50%;background:' + x[2] + ';color:#fff;font-weight:800;font-size:17px;line-height:38px;margin:0 auto;' + (me ? 'outline:3px solid #e8a600;outline-offset:2px' : '') + '">' + x[1] + '</div><div style="font-size:11px;font-weight:800;margin-top:3px">' + x[3] + (me ? ' (أنت)' : '') + '</div><div style="font-size:10px;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(x[4] || '') + '</div></div>';
+      return '<div onclick="rcPerson(\''+x[0]+'\')" style="text-align:center;width:19%;cursor:pointer"><div style="width:38px;height:38px;border-radius:50%;background:' + x[2] + ';color:#fff;font-weight:800;font-size:17px;line-height:38px;margin:0 auto;' + (me ? 'outline:3px solid #e8a600;outline-offset:2px' : '') + '">' + x[1] + '</div><div style="font-size:11px;font-weight:800;margin-top:3px">' + x[3] + (me ? ' (أنت)' : '') + '</div><div style="font-size:10px;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(x[4] || '') + '</div></div>';
     }).join('') + '</div>';
   }
   var LAD = [['worker', 'الفني'], ['open', 'البدلاء'], ['shop', 'المحل'], ['supervisor', 'المشرف'], ['owner', 'المالك']];
