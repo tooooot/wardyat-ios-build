@@ -95,7 +95,7 @@ try:
         pg = ctx.new_page()
         pg.on('dialog', lambda d: d.accept())
         pg.on('console', lambda m: LOG.write('console: ' + m.text[:200] + '\n') if m.type == 'error' else None)
-        pg.goto(f'http://moallem.{DOM}:{PORT}/lab5/{SEC}', wait_until='commit', timeout=90000)
+        pg.goto(f'http://moallem.{DOM}:{PORT}/lab5/{SEC}' + ('?shell=3' if os.environ.get('SHELL3') else ''), wait_until='commit', timeout=90000)
         pg.wait_for_selector(f'[data-sc={SCN}]', timeout=90000)
         pg.wait_for_timeout(20000)
         pg.click(f'[data-sc={SCN}]')

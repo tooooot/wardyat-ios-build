@@ -33,6 +33,7 @@ jobs:
       - name: السيناريو
         run: python3 apps/dalleni-scenario/visual.py apps/dalleni-server /tmp/vis/out ${{ matrix.scenario }}
         env:
+          SHELL3: '1'
           LIVE_URL: https://moallem.wardyat.net
           LIVE_TOKEN: ${{ secrets.LAB5_LIVE_TOKEN }}
       - name: تسليم النتائج
