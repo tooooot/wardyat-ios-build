@@ -488,6 +488,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     return h;
   }
   /* أعضاء القروب: كل طلب قروب فيه العميل والفني والمحل والمشرف والمالك، وتظهر فيه كل الإجراءات لهم */
+  window.__rcCur = function () { return { d: RC[RCID], id: RCID }; };
+  window.__bh = { api: api, say: say, esc: esc, ar: ar };
   window.rcPerson = function (k) {
     var d = RC[RCID], p = d && d.people && d.people[k]; if (!p) return;
     var o = document.getElementById('prsPg'); if (o) o.remove();
@@ -687,10 +689,11 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 /* ملف العضو في قروب الطلب: آراء العملاء والأوسمة + «مراسلة خاصة» (قرار المالك 2026-12-21) */
 (function () {
   var _p = window.rcPerson; if (!_p) return;
+  var api = function () { return window.__bh.api.apply(null, arguments); }, say = function () { return window.__bh.say.apply(null, arguments); }, esc = function (x) { return window.__bh.esc(x); };
   var KP = { c: 'c', t: 't.', s: 's', a: 'a', m: 'm' };
   window.rcPerson = function (k) {
     _p(k);
-    var d = window.RC && RC[window.RCID], p = d && d.people && d.people[k], o = document.getElementById('prsPg'); if (!p || !o) return;
+    var cu = window.__rcCur ? window.__rcCur() : {}, d = cu.d, p = d && d.people && d.people[k], o = document.getElementById('prsPg'); if (!p || !o) return;
     var box = o.firstChild, h = '';
     if (k == 't') {
       if ((p.badges || []).length) h += '<div class=c><b>🏅 أوسمته</b><div style="margin-top:8px">' + p.badges.map(function (b) { return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;background:#fff3c4;font-size:13px">' + esc(b) + '</span>'; }).join('') + '</div></div>';
@@ -700,7 +703,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var x = document.createElement('div'); x.innerHTML = h; var tl = box.querySelector('a[href^="tel"]'); if (tl) box.insertBefore(x, tl); else box.appendChild(x);
   };
   window.rcDmOpen = function (k) {
-    var id = window.RCID; if (!id) return;
+    var id = window.__rcCur && window.__rcCur().id; if (!id) return;
     api('/api/me/case/' + id + '/dm').then(function (j) {
       var pre = KP[k], pe = (j.people || []).filter(function (q) { return String(q.party).indexOf(pre) === 0; })[0];
       if (!pe) { say('لا مراسلة خاصة مع هذا الشخص'); return; }
@@ -709,7 +712,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   };
   var DMT = null;
   window.rcDmShow = function (party) {
-    var id = window.RCID, o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(DMT);
+    var id = window.__rcCur().id, o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(DMT);
     o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
     o.innerHTML = '<div style="padding:14px;background:#233d7b;color:#fff"><span onclick="clearInterval(window.__dmT);document.getElementById(\'dmPg\').remove()" style="cursor:pointer;font-weight:800">‹ رجوع</span> &nbsp; <b id=dmTt></b><div class=sub id=dmSb style="color:#d6e4ff"></div></div><div id=dmBn style="font-size:12px;background:#fff8e1;padding:8px 12px;color:#665"></div><div id=dmMs style="flex:1;overflow:auto;padding:12px"></div><div style="display:flex;gap:8px;padding:10px;background:#fff"><input id=dmTx placeholder="اكتب رسالة خاصة…" style="flex:1;padding:12px;border:1px solid #cfd5e3;border-radius:12px;font:inherit"><div class=btn id=dmSend style="margin:0;padding:12px 18px">إرسال</div></div>';
     document.body.appendChild(o);
