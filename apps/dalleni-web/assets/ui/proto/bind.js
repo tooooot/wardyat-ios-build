@@ -626,7 +626,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.gcSteps = function () {
     var st = _g.apply(this, arguments);
     if (!window.APP || (window.R != 'shop' && window.R != 'tech')) return st;
-    st.forEach(function (x) { if (/^غيّر سعراً/.test(x[0])) { var d0 = x[2]; x[1] = ['i', 'gcPlus']; x[2] = function () { try { var d = document.getElementById('tf').contentDocument; if (!d.getElementById('gcPlus')) { var bs = Array.from(d.querySelectorAll('button,[onclick]')).filter(function (e) { return /shopSetPrice\(.*,5,/.test(e.getAttribute('onclick') || ''); }); if (bs[0]) bs[0].id = 'gcPlus'; } } catch (e) {} return d0(); }; } });
+    st.forEach(function (x) { if (/^غيّر سعراً/.test(x[0])) { var d0 = x[2]; x[1] = ['i', 'gcPlus']; x[2] = function () { try { var d = document.getElementById('tf').contentDocument; if (!d.getElementById('gcPlus')) { var bs = Array.from(d.querySelectorAll('button,[onclick]')).filter(function (e) { return /shopSetPrice\(.*,5,/.test(e.getAttribute('onclick') || ''); }); if (bs[0]) { bs[0].id = 'gcPlus'; window.__gcPx = 0; bs[0].addEventListener('click', function () { window.__gcPx = 1; }); } } } catch (e) {} return !!window.__gcPx || d0(); }; } });
     var at = -1; st.forEach(function (x, i) { if (at < 0 && /أرسل الرسالة/.test(x[0])) at = i; });
     if (at < 0) return st;
     var f = false;
