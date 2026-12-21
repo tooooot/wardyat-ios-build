@@ -651,7 +651,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
           ['اضغط «فريقي»', ['n', 'فريقي'], function () { return window.TAB == 'team'; }, function () { window.__gc_badge = 0; window.__gc_badge2 = 0; }],
           ['اضغط «شجرة فريقي»', ['o', 'شجرة فريقي'], function () { return window.TV == 'tree'; }],
           ['اضغط اسم أحد فنييك', ['o', nm || 'فني'], function () { return window.TPF >= 0; }],
-          ['اضغط وساماً لتمنحه', ['o', 'ملتزم بمواعيده'], function () { hook('prBadge', 'badge'); if (window.__gc_badge) return true; var m = document.getElementById('main'), t = m ? m.innerText : ''; return window.TPF >= 0 && t.indexOf('جارٍ التحميل') < 0 && t.indexOf('الأوسمة') < 0; }],
+          ['اضغط وساماً لتمنحه', ['o', 'ملتزم بمواعيده'], function () { hook('prBadge', 'badge'); if (window.__gc_badge) return true; var m = document.getElementById('main'), t = m ? m.innerText : ''; return window.TPF >= 0 && t.indexOf('جارٍ التحميل') < 0 && t.indexOf('🏅') < 0; }],
           ['اضغط «رجوع للشجرة»', ['o', 'رجوع للشجرة'], function () { return window.TPF < 0; }]]; },
       mn: ['فريقك كله في مكان واحد', 'اللون يخبرك: أخضر متصل، رمادي غير متصل', 'ملفه فيه تقييمه وآراء عملائه واتصال وواتساب لتدعمه', 'الوسام يرفع ثقة العملاء به', 'غير المتصل: راسله من الملف ليعود'] }
   };
