@@ -221,7 +221,9 @@ function view(c, opts = {}) {
     const o = {}; const rt = c.current || c.root;
     o.c = { name: cust.name || 'العميل', phone: customerPhone, role: 'العميل' };
     const w = workerOf(rt) || workerOf(c.root);
-    if (w) { const pp = partnerOf(w); o.t = { name: w.name, phone: w.phone || null, role: `فني ${engine.craftName(w.craft || root.craft)}`, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, online: !!w.online, shop: pp ? pp.name : null, workerId: w.id }; }
+    if (w) { const pp = partnerOf(w); o.t = { name: w.name, phone: w.phone || null, role: `فني ${engine.craftName(w.craft || root.craft)}`, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, online: !!w.online, shop: pp ? pp.name : null, workerId: w.id,
+      badges: (w.badges || []).map((x) => x.label),
+      reviews: Object.values(d().requests || {}).filter((x) => x.assignedWorkerId === w.id && x.review && !!x.test === !!w.test).sort((x, y) => y.review.at - x.review.at).slice(0, 5).map((x) => { const cu = (d().users || {})[x.customerId]; return { rating: x.review.workerRating, comment: x.review.comment || '', reply: x.review.reply || null, customer: String((cu && cu.name) || '').trim().split(/\s+/)[0] || 'عميل', at: x.review.at }; }) }; }
     if (c.shop) o.s = { name: c.shop.name, phone: shopPhone, role: 'المحل' };
     try {
       const pe = require('./ladder').people(root); const st = pe.supId && (d().staff || {})[pe.supId];
