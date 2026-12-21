@@ -137,6 +137,10 @@ function items(c) {
       const m = Math.min(Number(r.review.workerRating) || 5, r.review.shopRating != null ? Number(r.review.shopRating) : 5);
       push({ id: 'rv' + r.id, type: 'sys', ev: 'review', rid: r.id, stars: m, actor: { side: 'c', name: (d().users[r.customerId] || {}).name || 'العميل', role: 'العميل' }, text: `قيّم الفني ★${Number(r.review.workerRating) || 5}${r.review.shopRating != null ? ` والمحل ★${r.review.shopRating}` : ''}${r.review.comment ? `: «${r.review.comment}»` : ''}`, at: r.review.at });
     }
+    if (r.status === 'done' && r.price > 0) {   // إيصال الدفع فقاعة في قروب الطلب: الرقم والمبلغ ومن استلمه
+      const rw = workerOf(r);
+      push({ id: 'rc' + r.id, type: 'money', rid: r.id, text: `🧾 إيصال ${String(r.id).toUpperCase()} · ${r.price} ريال · ${r.paymentMethod === 'cash' ? 'كاش' : (r.paymentMethod || 'مدفوع')} · استلمه ${rw ? rw.name : 'الفني'}`, at: r.paidAt || r.doneAt || r.createdAt });
+    }
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
   });
   for (const n of root.notes || []) push({ id: n.id, type: 'note', from: n.from, by: n.by, text: n.text, at: n.at, photo: n.photo, voice: n.voice, sec: n.sec, see: STAFF });
