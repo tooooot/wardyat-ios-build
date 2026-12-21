@@ -120,7 +120,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     }).join('');
     o.innerHTML = '<div style="padding:12px;direction:rtl"><div style="display:flex;align-items:center;gap:10px"><span onclick="usrClose()" style="font-size:22px;cursor:pointer">›</span><b style="font-size:17px">كل المسجّلين</b></div>' +
       '<input id=usrQ placeholder="ابحث بالاسم أو الجوال أو البريد" value="' + uesc(UQ) + '" oninput="usrQ(this.value)" style="width:100%;box-sizing:border-box;margin:10px 0;padding:10px;border:1px solid #ccc;border-radius:10px;font-size:14px">' +
-      '<div>' + chips + '</div><div style="font-size:12px;color:#666;margin:6px 0">يظهر ' + ar(list.length) + ' من ' + ar(all.length) + '</div>' + (rows || '<div class=sub>لا أحد</div>') + '</div>';
+      '<div>' + chips + '</div><div data-l=1 style="font-size:12px;color:#666;margin:6px 0">يظهر ' + ar(list.length) + ' من ' + ar(all.length) + '</div>' + (rows || '<div class=sub>لا أحد</div>') + '</div>';
   }
   window.usrK = function (k) { UK = k; uDraw(); };
   window.usrQ = function (v) { UQ = v; var pos = v.length; uDraw(); var i = document.getElementById('usrQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } };
