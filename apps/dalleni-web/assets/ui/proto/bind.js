@@ -626,6 +626,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.gcSteps = function () {
     var st = _g.apply(this, arguments);
     if (!window.APP || (window.R != 'shop' && window.R != 'tech')) return st;
+    st.forEach(function (x) { if (/^غيّر سعراً/.test(x[0])) x[1] = ['o', '+']; });
     var at = -1; st.forEach(function (x, i) { if (at < 0 && /أرسل الرسالة/.test(x[0])) at = i; });
     if (at < 0) return st;
     var f = false;
