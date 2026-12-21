@@ -663,7 +663,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   G.problem = { t: '🛠️ تعامل مع مشكلة في طلب', roles: ['shop'],
     st: function () { return [
       ['اضغط «الطلبات»', ['n', 'الطلبات'], function () { window.__gc_act = 0; return window.TAB == 'trip' || window.RCON == 1; }],
-      ['اضغط الطلب الذي عليه «شكوى مفتوحة»', ['o', 'شكوى مفتوحة'], function () { return window.RCON == 1; }],
+      ['اضغط الطلب الذي عليه ⚠ «شكوى»', ['o', 'فتح العميل البلاغ'], function () { return window.RCON == 1; }],
       ['اختر الحل: «إصلاح مجاني»', ['o', 'إصلاح مجاني'], function () { hook('rcAct', 'act'); return !!window.__gc_act; }]]; },
     mn: ['طلباتك وشكاواها في مكان واحد', 'الشكوى تظهر عليها علامة، افتحها', 'اختر: فنيك يصلح مجاناً، أو تعويض، أو صعّد للمشرف. المهلة ٤ ساعات'] };
   window.gcGuides = G;
