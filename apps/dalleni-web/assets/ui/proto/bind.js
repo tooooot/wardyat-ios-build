@@ -655,6 +655,17 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
           ['اضغط «رجوع للشجرة»', ['o', 'رجوع للشجرة'], function () { return window.TPF < 0; }]]; },
       mn: ['فريقك كله في مكان واحد', 'اللون يخبرك: أخضر متصل، رمادي غير متصل', 'ملفه فيه تقييمه وآراء عملائه واتصال وواتساب لتدعمه', 'الوسام يرفع ثقة العملاء به', 'غير المتصل: راسله من الملف ليعود'] }
   };
+  G.money = { t: '💰 حصّل مبالغك', roles: ['shop'],
+    st: function () { return [
+      ['اضغط «المالية»', ['n', 'المالية'], function () { return window.TAB == 'fin' || window.TAB == 'payments'; }],
+      ['اضغط «وصلتني» إن وصلك مبلغ', ['o', 'وصلتني'], function () { var e = null; try { e = dmFind('وصلتني'); } catch (x) {} return !e; }]]; },
+    mn: ['كل طلب مدفوع فيه حصة لمحلك، والمجموع هنا', 'المالك يصرف حصتك شهرياً، وعند وصولها اضغط «وصلتني». إن لم يصلك شيء فلا تضغط'] };
+  G.problem = { t: '🛠️ تعامل مع مشكلة في طلب', roles: ['shop'],
+    st: function () { return [
+      ['اضغط «الطلبات»', ['n', 'الطلبات'], function () { window.__gc_act = 0; return window.TAB == 'trip' || window.RCON == 1; }],
+      ['اضغط الطلب الذي عليه «شكوى مفتوحة»', ['o', 'شكوى مفتوحة'], function () { return window.RCON == 1; }],
+      ['اختر الحل: «إصلاح مجاني»', ['o', 'إصلاح مجاني'], function () { hook('rcAct', 'act'); return !!window.__gc_act; }]]; },
+    mn: ['طلباتك وشكاواها في مكان واحد', 'الشكوى تظهر عليها علامة، افتحها', 'اختر: فنيك يصلح مجاناً، أو تعويض، أو صعّد للمشرف. المهلة ٤ ساعات'] };
   window.gcGuides = G;
   window.gcStartKey = function (k) {
     var g = G[k]; if (!g) return _start();
