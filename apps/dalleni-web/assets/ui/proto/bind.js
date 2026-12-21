@@ -631,7 +631,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (at < 0) return st;
     var f = false;
     st.splice(at, 0,
-      ['اضغط «اختر من جهات الاتصال»', ['o', '📇 اختر من جهات الاتصال'], function () { return window.TMSTN() > 0 || !!val(); }, function () { if (!document.getElementById('tmN') && window.teamOpenAdd) window.teamOpenAdd(); }],
+      ['اضغط «اختر من جهات الاتصال»', ['o', '📇 اختر من جهات الاتصال'], function () { var ok = window.TMSTN() > 0 || !!val(); if (ok && val() && !window.__tmv) { var n0 = val(), pe = document.getElementById('tmP'); window.__tmv = [n0, pe ? pe.value : '']; setTimeout(function () { var n = document.getElementById('tmN'), p = document.getElementById('tmP'); if (n && !n.value && window.__tmv) { n.value = window.__tmv[0]; if (p) p.value = window.__tmv[1]; } window.__tmv = null; }, 400); } return ok; }, function () { if (!document.getElementById('tmN') && window.teamOpenAdd) window.teamOpenAdd(); }],
       ['اضغط «أضِف»', ['o', 'أضِف'], function () { if (window.TMSTN() > 0 || val()) { f = true; return false; } return f; }]
     );
     return st;
