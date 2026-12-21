@@ -571,7 +571,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (RCH[RCID]) body += chaseCard(RCH[RCID]);
     body += lines(d);
     var CAT = window.RCCAT;
-    if (CAT) body += '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ ما المشكلة؟</b>' + Object.keys(CAT.cats).map(function (k) { return '<div class=opt2 onclick="rcPick(\'' + k + '\')"><span class=ms>flag</span><div><b>' + esc(CAT.cats[k]) + '</b></div></div>'; }).join('') + '<div class="btn line sm" onclick="RCCAT=null;draw()">إلغاء</div></div>';
+    if (CAT) body += '<div class=c id=rcCatBox style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ ما المشكلة؟</b>' + Object.keys(CAT.cats).map(function (k) { return '<div class=opt2 onclick="rcPick(\'' + k + '\')"><span class=ms>flag</span><div><b>' + esc(CAT.cats[k]) + '</b></div></div>'; }).join('') + '<div class="btn line sm" onclick="RCCAT=null;draw()">إلغاء</div></div>';
     var AF = window.RCAF;
     if (AF && AF.now) body += '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ ' + esc(AF.title || 'الشكوى') + '</b><div class=sub style="margin:4px 0">' + esc((AF.turn && AF.turn.text) || '') + '</div><div class=sub><b>' + esc(AF.now.who || '') + '</b> يقرّر الآن:</div>' + AF.now.options.map(function (o, j) { return '<div class=opt2 onclick="rcAfRun(' + j + ')"><span class=ms>flag</span><div><b>' + esc(o.label) + '</b><div class=sub>' + esc(o.sub || o.effect || '') + '</div></div></div>'; }).join('') + '<div class="btn line sm" onclick="RCAF=null;draw()">إخفاء</div></div>';
     var f = '';
@@ -615,4 +615,4 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 })();
 
 /* واتساب: يفتح القروب على آخر حدث */
-(function () { var _d = window.draw; if (!_d) return; window.draw = function () { var r = _d.apply(this, arguments); try { if (window.RCON && window.FL == 7 && window.RCSCR && window.RC_READY()) { var fb = document.querySelector('.fb'); if (fb) { fb.scrollTop = fb.scrollHeight; window.RCSCR = 0; } } } catch (e) {} return r; }; })();
+(function () { var _d = window.draw; if (!_d) return; window.draw = function () { var r = _d.apply(this, arguments); try { if (window.RCON && window.FL == 7 && window.RCSCR && window.RC_READY()) { var fb = document.querySelector('.fb'); if (fb) { fb.scrollTop = fb.scrollHeight; window.RCSCR = 0; } } if (window.RCON && window.RCCAT) { var cb = document.getElementById('rcCatBox'); if (cb && cb.scrollIntoView) cb.scrollIntoView({ block: 'center' }); } } catch (e) {} return r; }; })();
