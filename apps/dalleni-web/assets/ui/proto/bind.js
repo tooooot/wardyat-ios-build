@@ -18,7 +18,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   var CRAFT = {};
   var STAT = { open: 'n', searching: 'n', waiting: 'n', assigned: 'p', enroute: 'p', arrived: 'p', inspecting: 'p', quoted: 'w', awaiting_payment: 'w', done: 'd', disputed: 'c', cancelled: 'c', rejected: 'c', frozen: 'c' };
   var STT = { open: 'بانتظار عروض', searching: 'نبحث لك عن حرفي', waiting: 'مسجّل ونتابعه', assigned: 'تم قبول الفني', enroute: 'الفني في الطريق', arrived: 'وصل الفني', inspecting: 'يعاين العطل', quoted: 'فاتورة بانتظارك', awaiting_payment: 'بانتظار الدفع', done: 'اكتمل', disputed: 'شكوى', cancelled: 'ملغى', rejected: 'مرفوض', frozen: 'مجمّد' };
-  function redraw() { try { draw(); } catch (e) {} }
+  function typingNow() { return Array.prototype.some.call(document.querySelectorAll('input,textarea'), function (x) { return x.value && x.type !== 'file'; }); }
+  function redraw(n) { if (typingNow() && (n || 0) < 20) { setTimeout(function () { redraw((n || 0) + 1); }, 2500); return; } try { draw(); } catch (e) {} }
   function reqRow(x, i) {
     var cn = x.craftName || CRAFT[x.craft] || 'طلب';
     var st = STAT[x.status] || 'p';
