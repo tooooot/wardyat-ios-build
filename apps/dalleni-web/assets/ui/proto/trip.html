@@ -645,8 +645,8 @@ window.mfOtherP=function(){M.other=1;redraw()};
 window.mfSend=function(o){var r=M.off;if(!r||M.busy)return;var b={etaMin:M.eta};for(var k in o)b[k]=o[k];api('/api/worker/requests/'+r.id+'/offer',b).then(function(){M.off=null;toast('أُرسل عرضك للعميل');redraw();tpoll()}).catch(function(){redraw()})};
 function offerHtml(r){return h1('طلب '+cn(r.craft)+' · '+ar(r.distanceKm)+' كم')+(r.desc?sub(resc(r.desc)):'')+sub('<b>أصل خلال (دقيقة)</b>')+chips(ETAS.map(function(e){return [e,ar(e)]}),M.eta,'mfEta')+
  (r.canFree?btn('mfFree','أعرض كشفاً مجانياً','mfSend({free:true})','',"background:#1e8e3e;color:#fff"):'')+
- '<div class=two>'+(r.quote>0?btn('mfQ','بسعري '+rmoney(r.quote)+' ريال','mfSend({})','g'):btn('mfQ','بسعر قائمتي','mfSend({})','g'))+btn('mfOt','سعر آخر','mfOtherP()','g')+'</div>'+
- (M.other?chips(PR.map(function(p){return [p,ar(p)+' ريال']}),M.pick,'mfPick')+btn('mfGo','أرسل: '+(M.pick?rmoney(M.pick)+' ريال':'اختر السعر'),'mfPickSend()',M.pick?'':'off'):'')+btn('mfBk','رجوع','mfBackOffer()','g')}
+ (r.quote>0?'<div class=two>'+btn('mfQ','بسعري '+rmoney(r.quote)+' ريال','mfSend({})','g')+btn('mfOt','سعر آخر','mfOtherP()','g')+'</div>':sub('<b>سعرك</b>'))+
+ (M.other||!(r.quote>0)?chips(PR.map(function(p){return [p,ar(p)+' ريال']}),M.pick,'mfPick')+btn('mfGo','أرسل: '+(M.pick?rmoney(M.pick)+' ريال':'اختر السعر'),'mfPickSend()',M.pick?'':'off'):'')+btn('mfBk','رجوع','mfBackOffer()','g')}
 window.mfPickSend=function(){if(M.pick)mfSend({price:M.pick})};
 window.mfBackOffer=function(){M.off=null;redraw()};
 window.mfNoCash=function(){M.ask='nocash';redraw()};
