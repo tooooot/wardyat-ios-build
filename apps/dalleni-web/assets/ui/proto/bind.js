@@ -223,7 +223,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var P = tmPaths(), b = Object.assign({ items: [{ name: n.trim(), phone: p.trim() }] }, P.extra);
     tapi(P.add, { method: 'POST', body: JSON.stringify(b) }).then(function (j) {
       if (j && j.failed && j.failed.length) { tsay('تعذّر: ' + (j.failed[0].error || '')); return; }
-      TMADD = false; tmReload();
+      TMADD = false; ['tmN', 'tmP'].forEach(function (k) { var e = document.getElementById(k); if (e) e.value = ''; }); tmReload();
     }).catch(function (e) { tsay(e.message); });
   };
   window.teamOpenAdd = function () { TMADD = true; draw(); };
@@ -258,7 +258,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       var f = (j && j.failed) || [], a = (j && j.added) || [];
       TMST = f.length ? list.filter(function (x) { return f.some(function (y) { return (y.name || '') === (x.name || x.phone); }); }) : [];
       tsay('أُضيف ' + ar(a.length) + (f.length ? ' · تعذّر ' + ar(f.length) + ': ' + (f[0].error || '') : ''));
-      if (!f.length) TMADD = false; tmReload(); draw();
+      if (!f.length) TMADD = false; ['tmN', 'tmP'].forEach(function (k) { var e = document.getElementById(k); if (e) e.value = ''; }); tmReload(); draw();
     }).catch(function (e) { tsay(e.message); });
   };
   function tmForm() {
