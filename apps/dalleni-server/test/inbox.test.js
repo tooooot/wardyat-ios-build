@@ -49,7 +49,7 @@ test('إجراءات الدور بضغطة في محادثة الطلب: الخ�
   let w = (await call('t1', '/api/me/case/r3')).j.acts; assert.deepEqual(w.map((x) => x.key), ['closing', 'wreport'], 'بلا صورة بعد: التقرير أولاً، والبلاغ آخراً');
   assert.equal(w[0].then.body.status, 'awaiting_payment');
   d.requests.r3.status = 'awaiting_payment'; d.requests.r3.bill = { total: 120 };
-  w = (await call('t1', '/api/me/case/r3')).j.acts; assert.equal(w[0].key, 'cash'); assert.equal(w[0].body.cashReceived, true); assert.match(w[0].confirm, /120/);
+  w = (await call('t1', '/api/me/case/r3')).j.acts; assert.equal(w[0].key, 'cash'); assert.equal(w[0].body.cashReceived, true); assert.match(w[0].label, /120/); assert.equal(w[0].confirm, undefined, 'بلا نافذة تأكيد: الزر يذكر المبلغ');
   d.requests.r3.status = 'quoted'; d.requests.r3.bill = { total: 120, status: 'pending' };
   const c = (await call('c', '/api/me/case/r3')).j;
   assert.deepEqual(c.acts.map((x) => x.key), ['bill_ok', 'bill_no']); assert.equal(c.acts[0].endpoint, '/api/requests/r3/bill');
