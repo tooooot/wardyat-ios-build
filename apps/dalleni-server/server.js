@@ -1256,6 +1256,29 @@ async function api(req, res, url) {
     const leads = dd ? cfg.crafts.map((c) => { const sh = districts.responsibleShop(dd.id, c.id); return sh ? { craft: c.id, craftName: c.name, shop: sh.name } : null; }).filter(Boolean) : [];   // «مسؤول الحرفة» = المحل المسؤول في الحي
     return send(res, 200, { sup: sup ? { name: sup.name, district: dd.name } : null, leads });
   }
+  {   // ملف مدعو (فني) كما يراه من دعاه: التقييمات وآراء العملاء والأوسمة والاتصال (قرار المالك 2026-12-21)
+    const pm = p.match(/^\/api\/me\/person\/([\w-]+)(?:\/(badge))?$/);
+    if (pm) {
+      const inv = network.invites()[pm[1]]; if (!inv) return fail(res, 404, 'غير موجود');
+      const adm = adminRole(req); const myW = Object.values(db().workers).find((x) => x.userId === user.id); const myP = Object.values(db().partners || {}).find((x) => x.userId === user.id);
+      const mine = (myW && inv.by.type === 'worker' && inv.by.id === myW.id) || (myP && inv.by.type === 'partner' && inv.by.id === myP.id);
+      const w = inv.userId ? Object.values(db().workers).find((x) => x.userId === inv.userId) : Object.values(db().workers).find((x) => x.phone === inv.phone && x.claimed);
+      const shopOwns = !!(w && myP && w.partnerId === myP.id);
+      if (!adm && !mine && !shopOwns) return fail(res, 403, 'ليس من فريقك');
+      const BADGES = ['ملتزم بمواعيده', 'نظيف في عمله', 'أمين', 'سريع الاستجابة', 'متقن'];
+      if (pm[2] === 'badge' && m === 'POST') {
+        if (!w) return fail(res, 400, 'لم يسجّل بعد'); if (!(shopOwns || (adm && adm.role === 'owner'))) return fail(res, 403, 'الأوسمة من محله أو المالك');
+        const b = String(body.label || ''); if (!BADGES.includes(b)) return fail(res, 400, 'وسام غير معروف');
+        w.badges = w.badges || []; const i = w.badges.findIndex((x) => x.label === b);
+        if (i >= 0) w.badges.splice(i, 1); else w.badges.push({ label: b, by: (myP && myP.name) || 'المالك', at: now() });
+        store.save(); return send(res, 200, { badges: w.badges });
+      }
+      if (m !== 'GET') return fail(res, 405, 'غير مسموح');
+      const pt = w && w.partnerId && (db().partners || {})[w.partnerId];
+      return send(res, 200, { invite: { id: inv.id, name: inv.name, phone: inv.phone }, registered: !!w, canBadge: !!(w && (shopOwns || (adm && adm.role === 'owner'))), allBadges: BADGES,
+        worker: w ? { id: w.id, name: w.name, phone: w.phone, craft: engine.craftName(w.craft), rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, online: !!w.online, lastSeen: w.lastSeen || null, shop: pt ? pt.name : null, verified: !!w.verified, badges: w.badges || [], reviews: reviewsOf(w, 20) } : null });
+    }
+  }
   if (p === '/api/me/groups' && m === 'GET') {   // قائمة «الطلبات» كقروبات واتساب: صف لكل طلب بآخر حدث وما عليك الآن
     const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; const out = [];
     const roots = Object.values(db().requests).filter((r) => !r.warrantyOf).sort((x, y) => y.createdAt - x.createdAt).slice(0, 160);

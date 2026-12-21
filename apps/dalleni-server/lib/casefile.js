@@ -216,8 +216,23 @@ function view(c, opts = {}) {
   if (['s', 'a', 'm'].includes(c.role) && customerPhone) calls.push({ label: 'اتصل بالعميل', phone: customerPhone });
   if (['a', 'm'].includes(c.role) && shopPhone) calls.push({ label: 'اتصل بالمحل', phone: shopPhone });
   const currentTech = c.role === 't' && c.current.assignedWorkerId === c.workerId;
+  // أعضاء القروب ببياناتهم: يضغط أي عضو صورته فيرى ملفه ويتصل به (قرار المالك 2026-12-21)
+  const people = (() => {
+    const o = {}; const rt = c.current || c.root;
+    o.c = { name: cust.name || 'العميل', phone: customerPhone, role: 'العميل' };
+    const w = workerOf(rt) || workerOf(c.root);
+    if (w) { const pp = partnerOf(w); o.t = { name: w.name, phone: w.phone || null, role: `فني ${engine.craftName(w.craft || root.craft)}`, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, online: !!w.online, shop: pp ? pp.name : null, workerId: w.id }; }
+    if (c.shop) o.s = { name: c.shop.name, phone: shopPhone, role: 'المحل' };
+    try {
+      const pe = require('./ladder').people(root); const st = pe.supId && (d().staff || {})[pe.supId];
+      if (st) { const su = Object.values(d().users || {}).find((u) => u.emailVerified && u.email && String(u.email).toLowerCase() === String(st.email || '').toLowerCase()); o.a = { name: st.name || 'مشرف الحي', phone: su ? su.phone || null : null, role: 'مشرف الحي' }; }
+    } catch (_) { /* لا مشرف */ }
+    o.m = { name: 'إدارة معلم', phone: null, role: 'المالك' };
+    return o;
+  })();
   const out = {
     turn: turnOf(c),
+    people,
     nav: (c.role === 't' && currentTech && ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working'].includes(c.current.status) && Number.isFinite(Number(c.current.lat)) && Number.isFinite(Number(c.current.lng))) ? { lat: Number(c.current.lat), lng: Number(c.current.lng) } : null,
     canOps: ['a', 'm'].includes(c.role) && ['searching', 'waiting', 'open'].includes((c.current || c.root).status),
     id: root.id, role: c.role, craft: engine.craftName(root.craft), title: `ملف #${root.id.slice(-4)} · ${engine.craftName(root.craft)}`,

@@ -116,7 +116,8 @@ function view(inv) {
   const text = message(inv, inv.by.name);
   return { id: inv.id, type: inv.type, typeName: TYPE_AR[inv.type], name: inv.name, phone: inv.phone, status, error: err ? `${KIND_AR[err.kind] || err.kind}: ${err.message}` : null,
     link: linkOf(inv), wa: `https://wa.me/${inv.phone}?text=${encodeURIComponent(text)}`, lang: inv.lang || require('./msgs').inferLang(inv.phone), createdAt: inv.createdAt,
-    stg: stageInfo(inv), videoWa: waLink(inv, videoMessage(inv)), tasksWa: waLink(inv, tasksMessage(inv)) };
+    stg: stageInfo(inv), videoWa: waLink(inv, videoMessage(inv)), tasksWa: waLink(inv, tasksMessage(inv)),
+    live: (() => { const w = inv.userId && Object.values(d().workers || {}).find((x) => x.userId === inv.userId); return w ? { online: !!w.online, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, jobs: w.jobs || 0 } : null; })() };
 }
 const sameOwner = (inv, by) => inv.by.type === by.type && inv.by.id === by.id;
 // يضيف قائمة (اسم + جوال). الرقم المضاف سابقاً من المُضيف نفسه يُجدَّد رابطه ولا يتكرر

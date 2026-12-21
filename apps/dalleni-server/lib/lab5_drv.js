@@ -27,7 +27,7 @@
   }
 
   // الواجهة الجديدة (?shell=3): صفحات النموذج داخل إطارات HTML متداخلة لا تظهر في شجرة الإتاحة، فنقرؤها من DOM مباشرة
-  var PSEL = '.btn,.opt2,.tr,.chip,.seg span,[onclick],button,.row,.tab,.c[onclick],.tx';
+  var PSEL = '.btn,.opt2,.tr,.chip,.seg span,[onclick],button,.row,.tab,.c[onclick],.tx,input,.ebd,.sl';
   function protoDocs(doc, ox, oy, out) {
     var fs = doc.querySelectorAll('iframe');
     for (var i = 0; i < fs.length; i++) {
@@ -54,7 +54,7 @@
     var docs = protoDocs(document, 0, 0, []), out = [], seen = [];
     docs.forEach(function (D) {
       Array.prototype.forEach.call(D.d.querySelectorAll(PSEL), function (e) {
-        var l = String(e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim(); if (!l || l.length > 120) return;
+        var l = String(e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim(); if (e.tagName === 'INPUT') l = String(e.placeholder || e.value || '').trim(); if (!l || l.length > 120) return;
         if (seen.indexOf(e) >= 0) return; seen.push(e);
         var cs = D.d.defaultView.getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return;
         var o = { e: e, l: l, role: 'button', proto: true, x: 0, y: 0, w: 1, h: 1 };
