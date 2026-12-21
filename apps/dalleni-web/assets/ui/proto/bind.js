@@ -697,7 +697,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       h += '<div class=c><b>💬 آراء العملاء</b>' + ((p.reviews || []).length ? p.reviews.map(function (r) { return '<div style="border-top:1px solid #eee;padding:8px 0"><div>' + '★'.repeat(Math.max(0, Math.min(5, Math.round(r.rating || 0)))) + ' <small>' + esc(r.customer || '') + '</small></div>' + (r.comment ? '<div>' + esc(r.comment) + '</div>' : '') + (r.reply ? '<div class=sub style="margin-top:4px">↩ رد الفني: ' + esc(r.reply) + '</div>' : '') + '</div>'; }).join('') : '<div class=sub>لا آراء بعد</div>') + '</div>';
     }
     if (k != (d.me || '') ) h += '<div class=btn id=prDmBtn style="background:#233d7b;margin:8px 0" onclick="rcDmOpen(\'' + k + '\')">💬 مراسلة خاصة</div>';
-    var x = document.createElement('div'); x.innerHTML = h; box.appendChild(x);
+    var x = document.createElement('div'); x.innerHTML = h; var tl = box.querySelector('a[href^="tel"]'); if (tl) box.insertBefore(x, tl); else box.appendChild(x);
   };
   window.rcDmOpen = function (k) {
     var id = window.RCID; if (!id) return;
