@@ -101,10 +101,41 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     tapi('/api/me/invite-claim', { method: 'POST', body: JSON.stringify({ phone: v }) }).then(function (j) { CLM = false; tsay(j.message || 'وصل طلبك'); draw(); }).catch(function (e) { tsay(e.message); });
   };
   window.tryAs = function (r) { try { __H().postMessage(JSON.stringify({ type: 'tryas', as: r }), '*'); } catch (e) {} };
+  var USR = null, UQ = '', UK = '';
+  var UKN = { customer: 'عميل', worker: 'فني', shop: 'محل', supervisor: 'مشرف', area: 'مشرف منطقة', est: 'مؤسسة', staff: 'إدارة', owner: 'مالك', marketer: 'مسوّق', finance: 'مالية' };
+  function uesc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function uDate(t) { if (!t) return ''; var d = new Date(t); return ar(d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear()); }
+  function uDraw() {
+    var o = document.getElementById('usrPg'); if (!o) return;
+    var all = USR || [], q = UQ.trim().toLowerCase(), cnt = {};
+    all.forEach(function (u) { var k = u.kind || u.appRole || 'customer'; cnt[k] = (cnt[k] || 0) + 1; });
+    var list = all.filter(function (u) { var k = u.kind || u.appRole || 'customer'; return (!UK || k === UK) && (!q || ((u.name || '') + ' ' + (u.phone || '') + ' ' + (u.email || '')).toLowerCase().indexOf(q) >= 0); });
+    var chips = '<span onclick="usrK(\'\')" style="padding:5px 10px;border-radius:14px;margin:2px;display:inline-block;font-size:12px;background:' + (UK ? '#eee' : '#233d7b') + ';color:' + (UK ? '#333' : '#fff') + '">الكل ' + ar(all.length) + '</span>';
+    Object.keys(cnt).forEach(function (k) { chips += '<span onclick="usrK(\'' + k + '\')" style="padding:5px 10px;border-radius:14px;margin:2px;display:inline-block;font-size:12px;background:' + (UK === k ? '#233d7b' : '#eee') + ';color:' + (UK === k ? '#fff' : '#333') + '">' + (UKN[k] || k) + ' ' + ar(cnt[k]) + '</span>'; });
+    var rows = list.slice(0, 300).map(function (u) {
+      var k = u.kind || u.appRole || 'customer';
+      return '<div style="background:#fff;border-radius:12px;padding:10px 12px;margin:6px 0;box-shadow:0 1px 3px #0001"><div style="display:flex;justify-content:space-between"><b>' + uesc(u.name || 'بلا اسم') + '</b><span style="font-size:12px;color:#233d7b">' + (UKN[k] || k) + '</span></div>' +
+        '<div style="font-size:12px;color:#666;margin-top:3px">' + (u.phone ? ar(uesc(u.phone)) + ' · ' : '') + (u.email ? uesc(u.email) + ' · ' : '') + 'انضم ' + uDate(u.createdAt) + '</div>' +
+        (u.ownsShop ? '<div style="font-size:12px;color:#e07b12">محله: ' + uesc(u.ownsShop) + '</div>' : '') + (u.via ? '<div style="font-size:12px;color:#2e7d32">' + uesc(u.via) + '</div>' : '') + '</div>';
+    }).join('');
+    o.innerHTML = '<div style="padding:12px;direction:rtl"><div style="display:flex;align-items:center;gap:10px"><span onclick="usrClose()" style="font-size:22px;cursor:pointer">›</span><b style="font-size:17px">كل المسجّلين</b></div>' +
+      '<input id=usrQ placeholder="ابحث بالاسم أو الجوال أو البريد" value="' + uesc(UQ) + '" oninput="usrQ(this.value)" style="width:100%;box-sizing:border-box;margin:10px 0;padding:10px;border:1px solid #ccc;border-radius:10px;font-size:14px">' +
+      '<div>' + chips + '</div><div style="font-size:12px;color:#666;margin:6px 0">يظهر ' + ar(list.length) + ' من ' + ar(all.length) + '</div>' + (rows || '<div class=sub>لا أحد</div>') + '</div>';
+  }
+  window.usrK = function (k) { UK = k; uDraw(); };
+  window.usrQ = function (v) { UQ = v; var pos = v.length; uDraw(); var i = document.getElementById('usrQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } };
+  window.usrClose = function () { var o = document.getElementById('usrPg'); if (o) o.remove(); };
+  window.usrOpen = function () {
+    usrClose(); var o = document.createElement('div'); o.id = 'usrPg';
+    o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f4f5f9;overflow:auto'; document.body.appendChild(o);
+    o.innerHTML = '<div style="padding:30px;text-align:center">جارٍ التحميل…</div>';
+    tapi('/api/admin/users').then(function (j) { USR = (j && j.items) || []; UQ = ''; UK = ''; uDraw(); }).catch(function (e) { o.innerHTML = '<div style="padding:30px;text-align:center"><div>تعذّر التحميل: ' + uesc(e.message) + '</div><div onclick="usrClose()" style="margin-top:12px;color:#233d7b">رجوع</div></div>'; });
+  };
   window.acctCard = function () {
     function row(t, fn, red) { return '<div class=tr onclick="' + fn + '" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
     var h = '<div class=c style="border:2px dashed #233d7b;background:#f4f6ff">';
     if (A.role === 'own') {
+      h += row('👥 كل المسجّلين: العملاء والفنيون والمحلات', 'usrOpen()');
       h += row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', 'trbToggle()');
       if (TRB) h += '<div style="padding:4px 0 8px">' + [['customer', 'عميل'], ['worker', 'فني'], ['shop', 'محل'], ['supervisor', 'مشرف مهنة'], ['area', 'مشرف منطقة'], ['finance', 'المالية']].map(function (r) { return '<div class="btn blue" style="margin-bottom:6px" onclick="tryAs(\'' + r[0] + '\')">جرّب كـ ' + r[1] + '</div>'; }).join('') + '<div class=sub>حساب تجريبي معزول. ترجع من «ملفي» ← «عودة لحساب المالك»</div></div>';
     }
