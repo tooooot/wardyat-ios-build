@@ -638,3 +638,37 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   };
   var gm = window.GM; if (gm) ['sh', 'tt'].forEach(function (k) { var i = (gm[k] || []).findIndex(function (m) { return /دعوة جاهزة/.test(m); }); if (i > 0) gm[k].splice.apply(gm[k], [i, 0].concat(MSG.slice(0, 2))); });
 })();
+
+/* قائمة الأدلة: زر «🧭» يعرض مهام الدور، كل مهمة إصبع يقود خطوة خطوة (بنمط «دليلك») */
+(function () {
+  var _start = window.gcStart, _tog = window.gcToggle; if (!_start || !_tog) return;
+  var flag = function (k) { return function () { return !!window['__gc_' + k]; }; };
+  var hook = function (fn, k) { var o = window[fn]; if (o && !o.__gcw) { window[fn] = function () { window['__gc_' + k] = 1; return o.apply(this, arguments); }; window[fn].__gcw = 1; } };
+  var G = {
+    tree: { t: '👁️ راقب شجرتك وادعم غير المتصل', roles: ['shop', 'tech'],
+      st: function () { var nm = (window.NM && NM[0] ? NM[0].split(' (')[0] : '');
+        return [
+          ['اضغط «فريقي»', ['n', 'فريقي'], function () { return window.TAB == 'team'; }, function () { window.__gc_badge = 0; window.__gc_badge2 = 0; }],
+          ['اضغط «شجرة فريقي»', ['o', 'شجرة فريقي'], function () { return window.TV == 'tree'; }],
+          ['اضغط اسم أحد فنييك', ['o', nm || 'فني'], function () { return window.TPF >= 0; }],
+          ['اضغط وساماً لتمنحه', ['o', 'ملتزم بمواعيده'], function () { hook('prBadge', 'badge'); return !!window.__gc_badge; }],
+          ['اضغط «رجوع للشجرة»', ['o', 'رجوع للشجرة'], function () { return window.TPF < 0; }]]; },
+      mn: ['فريقك كله في مكان واحد', 'اللون يخبرك: أخضر متصل، رمادي غير متصل', 'ملفه فيه تقييمه وآراء عملائه واتصال وواتساب لتدعمه', 'الوسام يرفع ثقة العملاء به', 'غير المتصل: راسله من الملف ليعود'] }
+  };
+  window.gcGuides = G;
+  window.gcStartKey = function (k) {
+    var g = G[k]; if (!g) return _start();
+    _start(); if (!window.GC) return;
+    window.GC.st = g.st(); window.GC.mn = g.mn.slice(); window.GC.i = -1; window.GC.b = window.gcSum ? gcSum() : 0; gcNext(1);
+  };
+  window.gcToggle = function () {
+    if (!window.APP || (window.R != 'shop' && window.R != 'tech')) return _tog.apply(this, arguments);
+    if (window.GC) return _tog.apply(this, arguments);
+    var o = document.getElementById('gcMenu'); if (o) { o.remove(); return; }
+    var d = document.createElement('div'); d.id = 'gcMenu';
+    d.style.cssText = 'position:absolute;z-index:80;left:10px;right:10px;top:70px;background:#fff;border-radius:16px;box-shadow:0 8px 30px #0005;padding:12px';
+    d.innerHTML = '<b style="display:block;margin-bottom:8px">🧭 ماذا تريد أن تتعلم؟</b><div class=btn id=gcM0 style="margin:6px 0" onclick="document.getElementById(\'gcMenu\').remove();gcStart()">➕ رشّح فنياً من جهات اتصالك</div>' +
+      Object.keys(G).filter(function (k) { return G[k].roles.indexOf(window.R) >= 0; }).map(function (k, i) { return '<div class=btn id=gcM' + (i + 1) + ' style="margin:6px 0" onclick="document.getElementById(\'gcMenu\').remove();gcStartKey(\'' + k + '\')">' + G[k].t + '</div>'; }).join('');
+    document.getElementById('app').appendChild(d);
+  };
+})();
