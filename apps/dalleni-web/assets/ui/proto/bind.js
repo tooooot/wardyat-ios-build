@@ -618,7 +618,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 /* واتساب: يفتح القروب على آخر حدث */
 (function () { var _d = window.draw; if (!_d) return; window.draw = function () { var r = _d.apply(this, arguments); try { if (window.RCON && window.FL == 7 && window.RCSCR && window.RC_READY()) { var fb = document.querySelector('.fb'); if (fb) { fb.scrollTop = fb.scrollHeight; window.RCSCR = 0; } } if (window.RCON && window.RCCAT) { var cb = document.getElementById('rcCatBox'); if (cb && cb.scrollIntoView) cb.scrollIntoView({ block: 'center' }); } } catch (e) {} return r; }; })();
 
-/* دليل «الإصبع»: خطوات التجنيد الحقيقية للمحل والفني (جهات الاتصال ← أضف) تُحقن قبل «أرسل الرسالة» */
+/* دليل «الإصبع»: خطوات التوظيف الحقيقية للمحل والفني (جهات الاتصال ← أضف) تُحقن قبل «أرسل الرسالة» */
 (function () {
   var _g = window.gcSteps; if (!_g) return;
   var val = function () { var e = document.getElementById('tmN'); return e ? e.value : ''; };
