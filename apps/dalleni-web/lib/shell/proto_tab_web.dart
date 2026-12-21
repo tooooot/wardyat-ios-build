@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 import '../api.dart';
 import '../eye.dart' show Eye;
 import '../realtime.dart' show Realtime;
+import '../native.dart' show Native;
 import '../ui/footer.dart' show protoActive;
 import '../main.dart' show session;
 import 'orders_tab.dart';
@@ -72,6 +73,7 @@ void _listen(BuildContext context, String role) {
           }();
           return;
         case 'chase': if (m['loud'] == true) Realtime.alert(); return;
+        case 'notify': Realtime.alert(); Native.notify('${m['title']}', '${m['body']}'); return;
         case 'tryback': session.backToMe(); return;
         case 'tryas': session.tryAs('${m['as']}').then((j) { if (j['panel'] != null && context.mounted) openShopPanel(context, j['panel'], '${j['label'] ?? 'محل'}'); }).catchError((Object e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }); return;
         case 'tryroom': Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TryRoomScreen())); return;
