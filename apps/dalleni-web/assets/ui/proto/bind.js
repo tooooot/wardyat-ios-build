@@ -232,6 +232,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     return h;
   }
   var TMST = [];
+  window.TMSTN = function () { return TMST.length; };
   function tmStaged() {
     if (!TMST.length) return '';
     return '<div style="margin:10px 0 4px;font-weight:800">القائمة (' + ar(TMST.length) + ')</div>' + TMST.map(function (x, i) { return '<div class=l style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee"><span>' + uesc(x.name || 'بلا اسم') + ' · <small style="direction:ltr;display:inline-block">' + uesc(x.phone) + '</small></span><b onclick="teamUnstage(' + i + ')" style="color:#c62828;cursor:pointer">✕</b></div>'; }).join('') + '<div class="btn wa" onclick="teamAddAll()" style="margin-top:8px">أضِف الكل (' + ar(TMST.length) + ')</div>';
@@ -616,3 +617,23 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 
 /* واتساب: يفتح القروب على آخر حدث */
 (function () { var _d = window.draw; if (!_d) return; window.draw = function () { var r = _d.apply(this, arguments); try { if (window.RCON && window.FL == 7 && window.RCSCR && window.RC_READY()) { var fb = document.querySelector('.fb'); if (fb) { fb.scrollTop = fb.scrollHeight; window.RCSCR = 0; } } if (window.RCON && window.RCCAT) { var cb = document.getElementById('rcCatBox'); if (cb && cb.scrollIntoView) cb.scrollIntoView({ block: 'center' }); } } catch (e) {} return r; }; })();
+
+/* دليل «الإصبع»: خطوات التجنيد الحقيقية للمحل والفني (جهات الاتصال ← أضف) تُحقن قبل «أرسل الرسالة» */
+(function () {
+  var _g = window.gcSteps; if (!_g) return;
+  var val = function () { var e = document.getElementById('tmN'); return e ? e.value : ''; };
+  var MSG = ['اختر من جهات اتصالك من تدعوه', 'يظهر اسمه وجواله، وتضيف غيره إن شئت', 'يُحفظ ويصير في قائمة دعواتك'];
+  window.gcSteps = function () {
+    var st = _g.apply(this, arguments);
+    if (!window.APP || (window.R != 'shop' && window.R != 'tech')) return st;
+    var at = -1; st.forEach(function (x, i) { if (at < 0 && /أرسل الرسالة/.test(x[0])) at = i; });
+    if (at < 0) return st;
+    var f = false;
+    st.splice(at, 0,
+      ['اضغط «اختر من جهات الاتصال»', ['o', '📇 اختر من جهات الاتصال'], function () { return window.TMSTN() > 0 || !!val(); }, function () { if (!document.getElementById('tmN') && window.teamOpenAdd) window.teamOpenAdd(); }],
+      ['اضغط «أضِف»', ['o', 'أضِف'], function () { if (window.TMSTN() > 0 || val()) { f = true; return false; } return f; }]
+    );
+    return st;
+  };
+  var gm = window.GM; if (gm) ['sh', 'tt'].forEach(function (k) { var i = (gm[k] || []).findIndex(function (m) { return /دعوة جاهزة/.test(m); }); if (i > 0) gm[k].splice.apply(gm[k], [i, 0].concat(MSG.slice(0, 2))); });
+})();
