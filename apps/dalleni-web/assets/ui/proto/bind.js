@@ -662,12 +662,22 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       ['اضغط «المالية»', ['n', 'المالية'], function () { return window.TAB == 'fin' || window.TAB == 'payments'; }],
       ['اضغط «وصلتني» إن وصلك مبلغ', ['o', 'وصلتني'], function () { var e = null; try { e = dmFind('وصلتني'); } catch (x) {} return !e; }]]; },
     mn: ['كل طلب مدفوع فيه حصة لمحلك، والمجموع هنا', 'المالك يصرف حصتك شهرياً، وعند وصولها اضغط «وصلتني». إن لم يصلك شيء فلا تضغط'] };
+  var cmpOpen = function () { try { return !!dmFind('شكوى مفتوحة'); } catch (e) { return false; } };
+  var curActs = function () { var c = window.__rcCur ? window.__rcCur() : {}; return ((c.d && c.d.acts) || []).map(function (a) { return a.key; }); };
   G.problem = { t: '🛠️ تعامل مع مشكلة في طلب', roles: ['shop'],
-    st: function () { return [
+    st: function () {
+      var open = ['o', 'خيارات أخرى'], since = 0;
+      return [
       ['اضغط «الطلبات»', ['n', 'الطلبات'], function () { window.__gc_act = 0; return window.TAB == 'trip' || window.RCON == 1; }],
-      ['اضغط الطلب الذي عليه ⚠ «شكوى»', ['o', 'فتح العميل البلاغ'], function () { return window.RCON == 1; }],
-      ['اختر الحل: «إصلاح مجاني»', ['o', 'إصلاح مجاني'], function () { hook('rcAct', 'act'); return !!window.__gc_act; }]]; },
-    mn: ['طلباتك وشكاواها في مكان واحد', 'الشكوى تظهر عليها علامة، افتحها', 'اختر: فنيك يصلح مجاناً، أو تعويض، أو صعّد للمشرف. المهلة ٤ ساعات'] };
+      ['اضغط الطلب الذي عليه ⚠ «شكوى مفتوحة»', ['o', 'شكوى مفتوحة'], function () {
+        if (window.RCON == 1 && window.FL == 7) return curActs().indexOf('af') >= 0;
+        if (cmpOpen()) { since = 0; return false; }
+        since = since || Date.now();
+        if (Date.now() - since > 8000) { since = 0; gcEnd(); window.__bh.say('لا شكوى مفتوحة الآن. عند وصولها تظهر على الطلب بعلامة ⚠'); }
+        return false; }],
+      ['افتح الحلول', open, function () { try { open[1] = dmFind('اختر الحل') ? 'اختر الحل' : 'خيارات أخرى'; } catch (e) {} return !!window.RCAF; }],
+      ['اختر الحل المناسب: إصلاح مجاني، أو فني بديل، أو تعويض', ['o', 'إصلاح مجاني'], function () { hook('rcAfRun', 'act'); hook('rcAct', 'act'); return !!window.__gc_act; }]]; },
+    mn: ['طلباتك وشكاواها في مكان واحد', 'الشكوى تظهر عليها علامة، افتحها', 'هنا كل الحلول المتاحة لك', 'اختر ما يناسب. إن سكتّ ٤ ساعات تصعد الشكوى للمشرف'] };
   window.gcGuides = G;
   window.gcStartKey = function (k) {
     var g = G[k]; if (!g) return _start();
