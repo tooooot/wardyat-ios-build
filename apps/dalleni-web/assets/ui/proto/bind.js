@@ -380,6 +380,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     TM = setInterval(function () { if (window.FL == 7 && RCID) load(); else clearInterval(TM); }, 6000); load(); draw();
   };
   function box(h) { return '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ شكوى على هذا الطلب</b>' + h + '</div>'; }
+  window.rcRcpt = function (e) { say(e.getAttribute('data-t') || ''); };
   function lines(d) {
     var h = '', fb = '';
     (d.items || []).forEach(function (it) {
@@ -389,6 +390,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       if (it.type == 'msg' || it.type == 'note') h += ev(it.mine ? 'me' : 'ot', who + (it.type == 'note' ? ' · 🔒 ملاحظة داخلية' : ''), txt || (it.photo ? '📷 صورة' : it.voice ? '🎤 رسالة صوتية' : ''));
       else if (it.type == 'offer') h += ev('ot', who || 'الفني', '✓ عرضه: ' + ar(it.price || 0) + ' ريال' + (it.chosen ? ' · ✔ اختاره العميل' : ''));
       else if (it.type == 'report') h += ev('ot', who || 'الفني', '📋 تقرير الزيارة: ' + txt + (it.photo ? ' · 📷 بصورة' : ''));
+      else if (it.type == 'money' && /^🧾/.test(it.text || '')) h += '<div onclick="rcRcpt(this)" data-t="' + txt + '" style="cursor:pointer" role=button>' + ev('sy', '🧾 الإيصال', txt) + '</div>';
       else if (it.type == 'money') h += ev('sy', '💰 المال', txt);
       else h += ev('sy', it.ev == 'review' ? '⭐ التقييم' : '🤖 النظام', txt + (it.actor ? ' · ' + esc(it.actor.name) : ''));
     });
@@ -463,6 +465,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     body += members(d);
     body += '<div class=sub style="margin:0 0 6px">' + ar(hd.visits || 0) + ' زيارة · ' + ar(hd.techs || 0) + ' فني · اليوم ' + ar(hd.days || 1) + (hd.complaint ? ' · <b style="color:#c62828">' + esc(hd.complaint) + '</b>' : '') + '</div>';
     if (d.turn && d.turn.text) body += '<div class=c style="border-right:5px solid ' + (d.turn.hot ? '#e8a600' : '#2e9e5b') + '"><b>' + esc(d.turn.who || '') + '</b> ' + esc(d.turn.text) + '</div>';
+    if (d.nav) body += '<div class=c onclick="window.open(\'https://www.google.com/maps/dir/?api=1&destination=' + d.nav.lat + ',' + d.nav.lng + '&travelmode=driving\',\'_blank\')" style="cursor:pointer;background:#233d7b;color:#fff;text-align:center;font-weight:800;padding:14px">🧭 قُد إلى بيت العميل (افتح الخريطة)</div>';
     if (RCH[RCID]) body += chaseCard(RCH[RCID]);
     body += lines(d);
     var CAT = window.RCCAT;
