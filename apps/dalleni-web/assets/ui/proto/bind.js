@@ -683,3 +683,48 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     document.getElementById('app').appendChild(d);
   };
 })();
+
+/* ملف العضو في قروب الطلب: آراء العملاء والأوسمة + «مراسلة خاصة» (قرار المالك 2026-12-21) */
+(function () {
+  var _p = window.rcPerson; if (!_p) return;
+  var KP = { c: 'c', t: 't.', s: 's', a: 'a', m: 'm' };
+  window.rcPerson = function (k) {
+    _p(k);
+    var d = window.RC && RC[window.RCID], p = d && d.people && d.people[k], o = document.getElementById('prsPg'); if (!p || !o) return;
+    var box = o.firstChild, h = '';
+    if (k == 't') {
+      if ((p.badges || []).length) h += '<div class=c><b>🏅 أوسمته</b><div style="margin-top:8px">' + p.badges.map(function (b) { return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;background:#fff3c4;font-size:13px">' + esc(b) + '</span>'; }).join('') + '</div></div>';
+      h += '<div class=c><b>💬 آراء العملاء</b>' + ((p.reviews || []).length ? p.reviews.map(function (r) { return '<div style="border-top:1px solid #eee;padding:8px 0"><div>' + '★'.repeat(Math.max(0, Math.min(5, Math.round(r.rating || 0)))) + ' <small>' + esc(r.customer || '') + '</small></div>' + (r.comment ? '<div>' + esc(r.comment) + '</div>' : '') + (r.reply ? '<div class=sub style="margin-top:4px">↩ رد الفني: ' + esc(r.reply) + '</div>' : '') + '</div>'; }).join('') : '<div class=sub>لا آراء بعد</div>') + '</div>';
+    }
+    if (k != (d.me || '') ) h += '<div class=btn id=prDmBtn style="background:#233d7b;margin:8px 0" onclick="rcDmOpen(\'' + k + '\')">💬 مراسلة خاصة</div>';
+    var x = document.createElement('div'); x.innerHTML = h; box.appendChild(x);
+  };
+  window.rcDmOpen = function (k) {
+    var id = window.RCID; if (!id) return;
+    api('/api/me/case/' + id + '/dm').then(function (j) {
+      var pre = KP[k], pe = (j.people || []).filter(function (q) { return String(q.party).indexOf(pre) === 0; })[0];
+      if (!pe) { say('لا مراسلة خاصة مع هذا الشخص'); return; }
+      window.rcDmShow(pe.party);
+    }).catch(function (e) { say(e.message); });
+  };
+  var DMT = null;
+  window.rcDmShow = function (party) {
+    var id = window.RCID, o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(DMT);
+    o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
+    o.innerHTML = '<div style="padding:14px;background:#233d7b;color:#fff"><span onclick="clearInterval(window.__dmT);document.getElementById(\'dmPg\').remove()" style="cursor:pointer;font-weight:800">‹ رجوع</span> &nbsp; <b id=dmTt></b><div class=sub id=dmSb style="color:#d6e4ff"></div></div><div id=dmBn style="font-size:12px;background:#fff8e1;padding:8px 12px;color:#665"></div><div id=dmMs style="flex:1;overflow:auto;padding:12px"></div><div style="display:flex;gap:8px;padding:10px;background:#fff"><input id=dmTx placeholder="اكتب رسالة خاصة…" style="flex:1;padding:12px;border:1px solid #cfd5e3;border-radius:12px;font:inherit"><div class=btn id=dmSend style="margin:0;padding:12px 18px">إرسال</div></div>';
+    document.body.appendChild(o);
+    var draw2 = function (v) {
+      document.getElementById('dmTt').textContent = v.title || ''; document.getElementById('dmSb').textContent = v.sub || ''; document.getElementById('dmBn').textContent = v.banner || '';
+      var m = document.getElementById('dmMs'), near = m.scrollHeight - m.scrollTop - m.clientHeight < 80;
+      m.innerHTML = (v.msgs || []).length ? v.msgs.map(function (x) { return '<div style="display:flex;justify-content:' + (x.mine ? 'flex-start' : 'flex-end') + ';margin:6px 0"><div style="max-width:78%;padding:9px 12px;border-radius:14px;background:' + (x.mine ? '#dcf8c6' : '#fff') + ';box-shadow:0 1px 2px #0002">' + esc(x.text || (x.photo ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + (x.mine ? '<div style="font-size:11px;color:#778;text-align:left">' + (x.read ? '✓✓' : '✓') + '</div>' : '') + '</div></div>'; }).join('') : '<div class=sub style="text-align:center;margin-top:30px">لا رسائل بعد، اكتب أول رسالة</div>';
+      if (near || !window.__dmFirst) { m.scrollTop = m.scrollHeight; window.__dmFirst = 1; }
+      var ro = v.readOnly; document.getElementById('dmTx').disabled = !!ro; if (ro) document.getElementById('dmTx').placeholder = 'المراسلة مقفلة';
+    };
+    var load2 = function () { api('/api/me/case/' + id + '/dm/' + encodeURIComponent(party)).then(draw2).catch(function (e) { say(e.message); }); };
+    window.__dmFirst = 0; load2(); window.__dmT = DMT = setInterval(load2, 5000);
+    document.getElementById('dmSend').onclick = function () {
+      var i = document.getElementById('dmTx'), t = i.value.trim(); if (!t) return;
+      api('/api/me/case/' + id + '/dm/' + encodeURIComponent(party), { method: 'POST', body: JSON.stringify({ text: t }) }).then(function (v) { i.value = ''; window.__dmFirst = 0; draw2(v); }).catch(function (e) { say(e.message); });
+    };
+  };
+})();
