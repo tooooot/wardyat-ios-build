@@ -116,7 +116,7 @@ function reset(){clearInterval(S&&S.cdt);clearInterval(S&&S.trt);S={on:1,dp:0,tc
 function lg(k,t,x,L,a,n){var A=L||S.log;if(k=='rej'||k=='cmt'||k=='ok'){for(var j=A.length-1;j>=0;j--)if(A[j].k=='inv'){A[j].st=k=='ok'?'✓ معتمدة':k=='rej'?'✗ مرفوضة':'💬 عليها تعليق';break}}var m=L?S.plc:S.clk;A.push({k:k,t:t,x:x||'',m:m,n:n||(S.ci>=0?TECH[S.ci].n:''),b:S.bsnap,tt:L?80:S.total,a:a||''});if(L)S.plc+=2;else S.clk+=1+(S.log.length%3)}
 function hm(m){var h=Math.floor(m/60),mm=m%60;return ar(('0'+(h>12?h-12:h)).slice(-2))+':'+ar(('0'+mm).slice(-2))+(h>=12?' م':' ص')}
 function pos(){var t=TECH[S.ci];return{x:t.x+(HOME.x-t.x)*S.trk,y:t.y+(HOME.y-t.y)*S.trk}}
-function eta(){return ar(Math.max(1,Math.round(5*(1-S.trk))))}
+function eta(){if(window.RTE&&window.RTE.min)return ar(window.RTE.min);return ar(Math.max(1,Math.round(5*(1-S.trk))))}
 function maps(){var P=S.P,h='<span class=pin style="left:'+HOME.x+'%;top:'+HOME.y+'%"><i style="display:block;width:18px;height:18px;border-radius:50%;background:#233d7b;border:4px solid #fff;box-shadow:0 0 0 18px #233d7b22,0 1px 5px #0006"></i></span>',onway=S.ci>=0&&['enroute','arrived','invoice','work','cash','rate','done','settle','closed'].indexOf(P)>=0,c='';
  if(P=='search')c='<span class=pulse style="left:'+HOME.x+'%;top:'+HOME.y+'%"></span>';
  if(onway){var q=pos();c+='<span class=pin style="left:'+q.x+'%;top:'+q.y+'%">🚗</span>'}
@@ -707,6 +707,21 @@ tsync=function(j){var a=(j.assigned||[]).filter(function(x){return !(x.status=='
  function drop(o,k){if(o.mk[k]){o.m.removeLayer(o.mk[k]);delete o.mk[k]}}
  function ll(a,b){return(typeof a=='number'&&typeof b=='number')?[a,b]:null}
  function watch(){var g=GEO();if(!g||ME!==null)return;ME=0;try{g.watchPosition(function(p){ME=[p.coords.latitude,p.coords.longitude]},function(){},{enableHighAccuracy:true,maximumAge:5000,timeout:15000})}catch(e){}}
+ var RTC={},RTN=0;
+ function rtGet(a,b){ /* خط الطريق والوقت المتوقع من الخادم، مع تخزين 20 ثانية */
+  if(!a||!b||!window.AP)return null;var k=[a[0],a[1],b[0],b[1]].map(function(x){return x.toFixed(3)}).join(',');var c=RTC[k];
+  if(c&&Date.now()-c.t<20000)return c.v;if(c&&c.busy)return c.v;
+  RTC[k]={t:Date.now()-19000,busy:1,v:c&&c.v||null};
+  fetch(AP.api+'/api/route?from='+a[0]+','+a[1]+'&to='+b[0]+','+b[1],{headers:{authorization:'Bearer '+AP.token}}).then(function(r){return r.json()}).then(function(j){if(j&&j.ok){RTC[k]={t:Date.now(),v:j};sig.rt='';upd()}}).catch(function(){RTC[k]={t:Date.now(),v:c&&c.v||null}});
+  return c&&c.v||null}
+ function rtDraw(o,r,id,from,to){
+  if(!r){if(o.rt){o.m.removeLayer(o.rt);o.rt=null}window.RTE=null;var e=document.getElementById(id+'E');if(e)e.remove();return}
+  var key=r.coords.length+':'+r.coords[0]+':'+r.coords[r.coords.length-1];
+  if(o.rtk!==key){if(o.rt)o.m.removeLayer(o.rt);o.rt=L0.polyline(r.coords,{color:'#1f6feb',weight:6,opacity:.85,dashArray:r.src=='line'?'8 10':null}).addTo(o.m);o.rtk=key;try{o.m.fitBounds(o.rt.getBounds(),{padding:[60,60],maxZoom:17})}catch(e){}}
+  window.RTE={min:r.min,km:r.km};
+  var host=document.getElementById(id+'L'),e=document.getElementById(id+'E');
+  if(host&&!e){e=document.createElement('div');e.id=id+'E';e.style.cssText='position:absolute;top:10px;right:10px;z-index:500;background:#fff;border-radius:14px;padding:7px 12px;box-shadow:0 2px 8px #0003;font-weight:800;font-size:14px;color:#233d7b;direction:rtl';host.appendChild(e)}
+  if(e)e.innerHTML='🚗 '+ar(r.min)+' دقيقة · '+ar(r.km)+' كم'}
  function upd(){
   if(!L0)return;watch();
   var cust=window.AP&&AP.role=='cust',tech=window.AP&&AP.role=='tech';
@@ -725,6 +740,12 @@ tsync=function(j){var a=(j.assigned||[]).filter(function(x){return !(x.status=='
      if(me){pin(o,'me',me,'',cls='lfme');pts.push(me)}else drop(o,'me');
      if(dst){pin(o,'d',dst,'📍');pts.push(dst)}else drop(o,'d');
     }
+   }
+   if(z[1]===true||!window.AP){
+    var rf=null,rto=null;
+    if(z[0]=='Cm'){rf=job&&job.worker&&ll(job.worker.lat,job.worker.lng);rto=job&&ll(job.lat,job.lng)||me}
+    else{rf=me;rto=job&&ll(job.lat,job.lng)}
+    if(job&&['assigned','enroute'].indexOf(job.status)>=0&&rf&&rto)rtDraw(o,rtGet(rf,rto),o.id0||(z[0]),rf,rto);else rtDraw(o,null,z[0])
    }
    var k=pts.map(function(p){return p[0].toFixed(4)+','+p[1].toFixed(4)}).join('|');
    if(k&&k!=sig[z[0]]){sig[z[0]]=k;if(pts.length==1)o.m.setView(pts[0],16);else o.m.fitBounds(pts,{padding:[60,60],maxZoom:17})}
