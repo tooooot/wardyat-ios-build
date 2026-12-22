@@ -712,7 +712,7 @@ tsync=function(j){var a=(j.assigned||[]).filter(function(x){return !(x.status=='
   if(!a||!b||!window.AP)return null;var k=[a[0],a[1],b[0],b[1]].map(function(x){return x.toFixed(3)}).join(',');var c=RTC[k];
   if(c&&Date.now()-c.t<20000)return c.v;if(c&&c.busy)return c.v;
   RTC[k]={t:Date.now()-19000,busy:1,v:c&&c.v||null};
-  fetch(AP.api+'/api/route?from='+a[0]+','+a[1]+'&to='+b[0]+','+b[1],{headers:{authorization:'Bearer '+AP.token}}).then(function(r){return r.json()}).then(function(j){if(j&&j.ok){RTC[k]={t:Date.now(),v:j};sig.rt='';upd()}}).catch(function(){RTC[k]={t:Date.now(),v:c&&c.v||null}});
+  fetch(AP.api+'/api/route?from='+a[0]+','+a[1]+'&to='+b[0]+','+b[1],{headers:{authorization:'Bearer '+AP.token}}).then(function(r){window.__RTD={st:r.status};return r.json()}).then(function(j){window.__RTD.ok=!!(j&&j.ok);window.__RTD.err=j&&j.error;if(j&&j.ok){RTC[k]={t:Date.now(),v:j};sig.rt='';upd()}else RTC[k]={t:Date.now(),v:c&&c.v||null}}).catch(function(e){window.__RTD={err:String(e)};RTC[k]={t:Date.now(),v:c&&c.v||null}});
   return c&&c.v||null}
  function rtDraw(o,r,id,from,to){
   if(!r){if(o.rt){o.m.removeLayer(o.rt);o.rt=null}window.RTE=null;var e=document.getElementById(id+'E');if(e)e.remove();return}
