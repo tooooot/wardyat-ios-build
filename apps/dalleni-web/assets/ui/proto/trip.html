@@ -468,8 +468,9 @@ function stuckHtml(L){if(!L.length)return '';var r=AP.role,ACT={shop:'🧑‍�
 function ordAllHtml(){return (window.parent&&window.parent.groupsHtml?window.parent.groupsHtml():'')}
 var _stSig='';setInterval(function(){try{if(!AP||!(AP.role=='shop'||AP.role=='sup'||AP.role=='own'))return;var g=stuckList().map(function(x){return x.q.id+x.lv}).join()+'|'+(((window.parent&&window.parent.ORD)||[]).length);if(g!=_stSig){_stSig=g;draw()}}catch(e){}},1500);
 var _pgChase=pgChase;
-pgChase=function(){if(!(AP&&(AP.role=='shop'||AP.role=='sup'||AP.role=='own')))return _pgChase();if(!RD.tk)RD.tk=[];
+pgChase=function(){if(!(AP&&(AP.role=='shop'||AP.role=='sup'||AP.role=='own')))return _pgChase();if(!RD.tk)RD.tk=[];var ACTH='';try{if((AP.role=='sup'||AP.role=='own')&&window.parent.actHtml)ACTH=window.parent.actHtml('window.parent.')}catch(e){}
  var op=RD.tk.filter(function(t){return /^open/.test(t.status)}),cl=RD.tk.filter(function(t){return !/^open/.test(t.status)}),sk=stuckList(),mineN=sk.filter(function(x){return x.lv==AP.role}).length,h='<div class="page mi"><div class=pgh>'+(op.length||mineN?'يحتاج قرارك':'باقي الطلبات')+'</div>'+stuckHtml(sk)+ordAllHtml();
+ h+=ACTH;
  if(!op.length)h+='<div class=sub style="text-align:center;margin:30px 0">✓ لا شكوى مفتوحة الآن</div>';
  op.forEach(function(t){h+='<div class=card style="border-right:5px solid #c62828"><b>⚠️ '+(t.categoryName||'شكوى')+(t.craft&&RCR[t.craft]?' · '+RCR[t.craft]:'')+'</b><div class=sub>'+(t.text||'')+'</div><div class=sub>'+(t.workerName?'الفني: '+t.workerName+' · ':'')+(t.customerName?'العميل: '+t.customerName:'')+'</div><div class=btn onclick="tkOpen(\''+resc(t.requestId||'')+'\')">افتح قروب الطلب وقرّر</div></div>'});
  h+='<div class=sub style="margin:14px 0 6px;font-weight:800">الأرشيف</div>';
@@ -725,5 +726,12 @@ tsync=function(j){var a=(j.assigned||[]).filter(function(x){return !(x.status=='
  }
  var cls;
  load(function(){upd();setInterval(upd,2500)});
+})();
+
+/* مهام الخادم (السكرتير) تظهر في صفحة المال لكل دور؛ التنفيذ بضغطة المستخدم وتأكيده */
+(function(){
+ function ACTH(){try{return window.parent.actHtml?window.parent.actHtml('window.parent.'):''}catch(e){return ''}}
+ if(typeof finBoxes=='function'){var _fb=finBoxes;finBoxes=function(s){return ACTH()+_fb(s)}}
+ if(typeof pgShopFin=='function'){var _psf=pgShopFin;pgShopFin=function(){var h=_psf.apply(this,arguments);return h.replace('<div class=pgh>المالية</div>','<div class=pgh>المالية</div>'+ACTH())}}
 })();
 </script></body></html>

@@ -748,3 +748,45 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.dmStart = window.dmRun = window.dmGo = window.dmMenu = function () { try { window.__bh.say('العرض الآلي غير متاح؛ استخدم «دليلك» ليشير لك أين تضغط'); } catch (e) {} };
   window.dmStep = async function () {};
 })();
+
+/* ===== مهام المشرف والمالك الحقيقية (من الخادم): صرف الحصص، اعتراضات العمولة، ربط الفنيين… كل إجراء بضغطة المستخدم وتأكيده ===== */
+(function () {
+  var A = window.APP; if (!A || !/^(own|sup|shop|tech)$/.test(A.role)) return;
+  var EP = A.role === 'tech' ? '/api/worker/tasks' : A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/tasks' : null) : '/api/admin/actions'; if (!EP) return;
+  var ACT = null, SEL = -1, BUSY = 0;
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function arn(n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
+  function api(p, o) { o = o || {}; o.headers = { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }; return fetch(A.api + p, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); }); }
+  function say(t) { try { __H().postMessage(JSON.stringify({ type: 'toast', text: t }), '*'); } catch (e) {} }
+  function paint() { try { draw(); } catch (e) {} try { var f = document.getElementById('tf'); if (f && f.contentWindow && f.contentWindow.draw) f.contentWindow.draw(); } catch (e) {} }
+  function load() { api(EP).then(function (j) { var L = (j && (j.items || j.actions)) || (Array.isArray(j) ? j : []); var s = JSON.stringify(L.map(function (x) { return x.id; })); if (!ACT || s !== ACT.sig) { ACT = { L: L, sig: s }; paint(); } else ACT.L = L; }).catch(function () {}); }
+  window.actPick = function (i, alt) { SEL = alt == null ? i : i; window.__actAlt = alt == null ? -1 : alt; paint(); };
+  window.actCancel = function () { SEL = -1; paint(); };
+  window.actRun = function (i, alt) {
+    var x = ACT && ACT.L[i]; if (!x || BUSY) return; var f = alt >= 0 ? x.alts[alt] : x.fix; if (!f || f.op !== 'post') return;
+    BUSY = 1;
+    api(f.path, { method: 'POST', body: JSON.stringify(f.body || {}) }).then(function () { BUSY = 0; SEL = -1; say(f.done || 'تم'); ACT = null; load(); }).catch(function (e) { BUSY = 0; say(e.message); paint(); });
+  };
+  /* بطاقات المهام: الضغط الأول يعرض التأكيد، والثاني ينفّذ؛ لا شيء يُنفَّذ بلا ضغطة المستخدم */
+  window.actHtml = function (P) {
+    P = P || '';
+    if (!ACT) { load(); return ''; }
+    var L = ACT.L.filter(function (x) { return x.fix && x.fix.op === 'post'; });
+    if (!L.length) return '';
+    return '<div class=sub style="margin:6px 0;font-weight:800">📋 مهامك الآن (' + arn(L.length) + ')</div>' + L.map(function (x) {
+      var i = ACT.L.indexOf(x), sev = x.sev === 'critical' ? '#c62828' : '#e8a600', ask = SEL === i;
+      var h = '<div class=c style="border-right:5px solid ' + sev + '"><b>' + esc(x.what) + '</b>' + (x.why ? '<div class=sub>' + esc(x.why) + '</div>' : '') + (x.todo ? '<div class=sub style="color:#233d7b">' + esc(x.todo) + '</div>' : '');
+      if (ask) {
+        var f = window.__actAlt >= 0 ? x.alts[window.__actAlt] : x.fix;
+        h += '<div style="background:#fff3cf;border-radius:10px;padding:8px;margin-top:8px"><div>' + esc((f && f.confirm) || ('تنفيذ: ' + (f && f.label))) + '</div><div style="display:flex;gap:8px;margin-top:8px"><div class="btn blue" style="flex:1" onclick="' + P + 'actRun(' + i + ',' + (window.__actAlt >= 0 ? window.__actAlt : -1) + ')">نعم، نفّذ</div><div class=btn style="flex:1;background:#eef0f6;color:#233d7b" onclick="' + P + 'actCancel()">تراجع</div></div></div>';
+      } else {
+        h += '<div class="btn blue" style="margin-top:8px" onclick="' + P + 'actPick(' + i + ')">' + esc(x.fix.label) + '</div>';
+        (x.alts || []).forEach(function (a, k) { if (a.op === 'post') h += '<div class=btn style="margin-top:6px;background:#eef0f6;color:#233d7b" onclick="' + P + 'actPick(' + i + ',' + k + ')">' + esc(a.label) + '</div>'; });
+      }
+      return h + '</div>';
+    }).join('');
+  };
+  setTimeout(load, 1500); setInterval(load, 20000);
+  /* المالك: في «المالية» */
+  if (A.role === 'own' && typeof pFinOwn === 'function') { var _f = pFinOwn; pFinOwn = function () { return window.actHtml() + _f(); }; }
+})();
