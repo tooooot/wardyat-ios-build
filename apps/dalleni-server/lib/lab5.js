@@ -277,15 +277,15 @@ async function MONEY(){
   await see('customer',['إيصال'],'العميل يرى إيصاله: الرقم والمبلغ ومن استلمه (الفقاعة نص لا يراه الاختبار؛ ثبتت بلقطة شاشة)',15,{opt:1});
   await tap('worker',['المالية'],'الفني يفتح «المالية»',{after:1800});
   await see('worker',['سدّدت'],'الفني يرى ما عليه من عمولة (المنصة والمحل) بعد أن استلم كامل المبلغ نقداً',20);
-  await see('worker',['عليك','فاتورة'],'وكشف حسابه: فاتورة الشهر وكل طلب بمبلغه وعمولته',10);
-  await tap('shop',['عمولاتي'],'صاحب المحل يفتح «عمولاتي»',{after:1800});
+  await see('worker',['كشف الحساب'],'وكشف حسابه: فاتورة الشهر وكل طلب بمبلغه وعمولته',10);
+  await tap('shop',['المالية'],'صاحب المحل يفتح «المالية»',{after:1800});
   await see('shop',['المستحق لمحلك','المستحق'],'المحل يرى ما استحقه من عمل فنيّه',20);
   await tap('worker',['سدّدت'],'الفني: «سدّدت» ليسجّل تحويل العمولة');
   await tap('worker',['رقم الحوالة'],'يضغط خانة رقم الحوالة',{after:700});
   await type('worker','TRX240001','يكتب رقم الحوالة');
   await tap('worker',['سجّل'],'يضغط «سجّل»',{after:1500});
   await see('worker',['بانتظار تأكيد الإدارة'],'الفني يرى: التحويل بانتظار تأكيد الإدارة',20);
-  await tap('owner',['اليوم'],'المالك يفتح «اليوم»',{opt:1,timeout:6,after:1500});
+  await tap('owner',['الطلبات'],'المالك يفتح «اليوم»',{opt:1,timeout:6,after:1500});
   await see('owner',['وصل المبلغ، أكّده','حوالة'],'المالك يرى حوالة الفني بانتظار تأكيده',60);
   await tap('owner',['وصل المبلغ، أكّده'],'المالك: «وصل المبلغ، أكّده»');
   await tap('owner',['نعم','أكّد'],'يؤكد',{opt:1,timeout:4});
@@ -293,31 +293,31 @@ async function MONEY(){
   await tap('worker',['المالية'],'ويعود إليها: هل يرى أن عمولته سُوّيت؟',{after:2200});
   await see('worker',['فاتورة'],'الفني: كشفه بعد تأكيد المالك: المستحق صفر والطلب مسدَّد',20);
   await tap('area',['الأشخاص'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
-  await tap('area',['اليوم'],'ويعود إليه',{opt:1,timeout:6,after:2200});
+  await tap('area',['الطلبات'],'ويعود إليه',{opt:1,timeout:6,after:2200});
   await see('area',['دخلك'],'المشرف: دخله من عمولة طلب محله بعد التسوية',30)}
 // ── المال 2: تسوية حصتي المحل والمشرف حتى «وصلتني»
 async function SETTLE(){
   await FULL();
   await fetch(location.pathname.replace(/\\/$/,'')+'/age',{method:'POST'});
-  await tap('owner',['اليوم'],'المالك يفتح «اليوم»',{opt:1,timeout:6,after:1800});
+  await tap('owner',['المالية'],'المالك يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('owner',['اصرف حصص الشهر'],'تظهر للمالك مهمة واحدة: صرف حصص الشهر للمحل والمشرف',60);
   await tap('owner',['حوّلت 7 ريال'],'المالك يحوّل من بنكه ثم يضغط «حوّلت 7 ريال، سجّلها»');
   await tap('owner',['^حوّلت 7 ريال'],'ورقة التأكيد',{after:1800});
-  await tap('shop',['الرئيسية'],'صاحب المحل يفتح «الرئيسية»',{opt:1,timeout:6,after:1800});
+  await tap('shop',['الطلبات'],'صاحب المحل يفتح «الرئيسية»',{opt:1,timeout:6,after:1800});
   await see('shop',['صُرفت لك حصة'],'المحل يُسأل: هل وصلت حصتك؟',40);
   await tap('shop',['وصلتني'],'المحل: «وصلتني»');
   await tap('area',['الأشخاص'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
-  await tap('area',['اليوم'],'ويعود',{opt:1,timeout:6,after:2200});
+  await tap('area',['الطلبات'],'ويعود',{opt:1,timeout:6,after:2200});
   await see('area',['استلمت 2'],'المشرف يرى أنه استلم 2 ريال',30)}
 // ── المال ٣: المحل لا يضغط شيئاً، وبعد 3 أيام تُعتبر الحصة واصلة وحدها
 async function AUTOACK(){
   await FULL();
   await fetch(location.pathname.replace(/\\/$/,'')+'/age',{method:'POST'});
-  await tap('owner',['اليوم'],'المالك يفتح «اليوم»',{opt:1,timeout:6,after:1800});
+  await tap('owner',['المالية'],'المالك يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('owner',['اصرف حصص الشهر'],'تظهر للمالك مهمة صرف حصص الشهر',60);
   await tap('owner',['حوّلت 7 ريال'],'المالك يحوّل ثم يسجّل');
   await tap('owner',['^حوّلت 7 ريال'],'ورقة التأكيد',{after:1800});
-  await tap('shop',['الرئيسية'],'صاحب المحل يفتح «الرئيسية»',{opt:1,timeout:6,after:1800});
+  await tap('shop',['الطلبات'],'صاحب المحل يفتح «الرئيسية»',{opt:1,timeout:6,after:1800});
   await see('shop',['صُرفت لك حصة'],'المحل يُسأل «هل وصلت؟» — ولن يضغط شيئاً',40);
   await fetch(location.pathname.replace(/\\/$/,'')+'/age?paid=1',{method:'POST'});
   await tap('shop',['عمولاتي'],'مرّت 3 أيام بلا اعتراض: المحل يفتح «عمولاتي»',{opt:1,timeout:6,after:1500});
@@ -333,6 +333,15 @@ async function invite(r,kindTxt){
  await tap(r,['أضف 1'],'«أضف 1»: تُنشأ الدعوة (للمحل «أضف وأرسل» تُنشئها مباشرة)',{opt:1,timeout:6,after:1200});
  await see(r,['(تجربة)'],'تظهر الدعوة في متابعة من أضفتَهم',30);
 }
+async function invite2(r,kindTxt){
+ await tap(r,['+ ادعُ شخصاً آخر'],'«+ ادعُ شخصاً آخر»',{opt:1,timeout:5,after:900});
+ await tap(r,['الاسم'],'يضغط خانة الاسم',{after:500});
+ await type(r,'فلان '+kindTxt+' (تجربة)','يكتب الاسم');
+ await tap(r,['الجوال 05'],'يضغط خانة الجوال',{after:500});
+ await type(r,'0500000001','يكتب الجوال');
+ await tap(r,['أضِف','أضف'],'«أضِف»: تُنشأ الدعوة',{after:2000});
+ await see(r,['(تجربة)'],'تظهر الدعوة في فريقه',30);
+}
 async function newcomer(){
  const j=await (await fetch(location.pathname.replace(/\\/$/,'')+'/invite')).json();
  if(!j.link) fail('customer','لا رابط دعوة',{error:'لم تُنشأ الدعوة'});
@@ -347,7 +356,7 @@ const SC={
   await tap('customer',['عندي مشكلة'],'العميل داخل قروب الطلب: «عندي مشكلة»',{after:1800,timeout:30});
   await tap('customer',['العمل غير مكتمل'],'يختار السبب: «العمل غير مكتمل أو عاد الخلل»',{after:2500});
   await sleep(3000);
-  await tap('shop',['شكوى مفتوحة'],'المحل يفتح الطلب الذي عليه «شكوى مفتوحة» من قائمته',{after:2500,timeout:40});
+  await tap('shop',['شكوى مفتوحة','سباكة · عميل'],'المحل يفتح الطلب الذي عليه الشكوى من قائمته',{after:2500,timeout:40});
   await see('shop',['إصلاح مجاني'],'البلاغ يصل المحل داخل الطلب بمهلة 4 ساعات',60);
   await tap('shop',['إصلاح مجاني'],'صاحب المحل يقرّر: فنيه يصلح مجاناً',{after:2500});
   N++;KIND='see';cap('worker','الفني يرى مهمة الإصلاح المجاني');await sleep(5000);
@@ -377,24 +386,20 @@ const SC={
   await tap('owner',['^أعده','^نعم','^شكاوى العملاء'],'يؤكد',{opt:1,timeout:4,after:1800});
   await see('owner',['يعمل'],'حالته عادت «يعمل»',30);await sleep(5000)},
  build:async()=>{
-  await tap('worker',['المالية'],'الفني يفتح «الأرباح»',{after:2200});
-  await tap('worker',['اختر زميلك'],'بطاقة هادئة: «لك زميل يحتاج شغلاً؟» فيضغط «اختر زميلك»',{after:2500});
-  await see('worker',['طلب بـ 10 ريال'],'تُفتح رحلته: أرقام أثره، وتوزيع الـ10، ودوائر ملونة',30);await sleep(1500);
-  await tap('worker',['سعيد'],'يضغط دائرة زميل آخر',{after:1500,opt:1,timeout:6})},
+  await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{after:2200});
+  await tap('worker',['شجرة فريقي'],'يفتح «شجرة فريقي»',{after:1800});
+  await see('worker',['لا أحد بعد','دعوت'],'شجرته: أرقام أثره',30);await sleep(2500)},
  grow:async()=>{
   await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{after:2200});
-  await tap('shop',['كبّر فريقك'],'زر «كبّر فريقك» الأخضر',{after:2500});
-  await see('shop',['فني جلبته أنت'],'تُفتح الرحلة: توزيع الحالتين ودوائر فنييه',30);await sleep(1500);
-  await tap('shop',['بلال'],'يضغط دائرة فني',{after:1500,opt:1,timeout:6})},
+  await tap('shop',['شجرة فريقي'],'يفتح «شجرة فريقي»',{after:1800});
+  await see('shop',['لا أحد بعد','دعوت','فني'],'شجرة فنييه',30);await sleep(2500)},
  tryrole:async()=>{
-  await tap('owner',['المزيد'],'المالك يفتح «المزيد» في شريطه',{after:1500});
+  await tap('owner',['ملفي'],'المالك يفتح «ملفي»',{after:2000});
   await tap('owner',['بيئة التجربة'],'«بيئة التجربة»',{after:1800});
   await tap('owner',['جرّب كـ فني'],'يضغط «جرّب كـ فني»: يدخل بحساب تجريبي',{after:3500});
-  await sleep(2500);await tap('owner',['موافق','لا، شكراً'],'يغلق سؤال تصوير الشاشات (سؤال يظهر لأي حساب جديد)',{after:1200,opt:1,timeout:6});
-  await sleep(1500);N++;KIND='see';cap('owner','الشريط البنفسجي ظاهر: «تجربة: فني» وفيه زر «عودة لحسابي»');await sleep(1500);
-  await tap('owner',['الأرباح'],'يفتح «الأرباح»',{after:2200});
-  await tap('owner',['اختر زميلك'],'بطاقة «لك زميل يحتاج شغلاً؟»',{after:2500});
-  await see('owner',['طلب بـ 10 ريال'],'«فريقي»: أرقام الأثر وتوزيع الـ10 والدوائر',30);await sleep(1500)},
+  await sleep(2500);await tap('owner',['موافق','لا، شكراً'],'يغلق سؤال تصوير الشاشات',{after:1200,opt:1,timeout:6});
+  await sleep(1500);N++;KIND='see';cap('owner','الشريط البنفسجي: «تجربة: فني» وفيه «عودة لحسابي»');await sleep(1500);
+  await tap('owner',['فريقي'],'يفتح «فريقي» بدور الفني',{after:2200});await sleep(2500)},
  viewas:async()=>{
   await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»',{after:1500});
   await tap('owner',['فريقي'],'يفتح «فريقي»',{after:1800});
@@ -405,10 +410,9 @@ const SC={
   await tap('owner',['^عاين'],'يؤكد المعاينة',{after:3500});
   await sleep(1500);N++;KIND='see';cap('owner','شريط كهرماني في الأعلى: «معاينة · قراءة فقط»، وتطبيق الفني كما يراه');await sleep(2500)},
  camp:async()=>{
-  await tap('owner',['الحملة'],'المالك يفتح تبويب «الحملة» في شريطه السفلي',{after:3500});
-  await see('owner',['أرسل الرسالة والفيديو'],'تُفتح حملة الحي مباشرة: مهن وبطاقة واحدة',30);await sleep(1500);
-  await tap('owner',['سباكة'],'يختار مهنة «سباكة»: قائمتها وبطاقتها',{after:1500,opt:1,timeout:8});
-  await tap('owner',['كل الأحياء'],'زر «كل الأحياء» يفتح القائمة القديمة عند الحاجة',{after:1800,opt:1,timeout:8})},
+  await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{after:2500});
+  await see('owner',['حملة الخرائط'],'تظهر حملة الخرائط: أحياء مغطاة والمحلات المطلوبة',40);await sleep(1500);
+  await tap('owner',['عرض الكل'],'«عرض الكل»: كل المحلات المقترحة',{after:1800,opt:1,timeout:8});await sleep(2500)},
  rmsup:async()=>{
   await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»',{after:1500});
   await tap('owner',['فريقي'],'يفتح «فريقي»: كل الفريق في مكان واحد',{after:1800});
@@ -452,7 +456,7 @@ const SC={
   await tap('worker',['الطلبات'],'الفني يفتح «الطلبات»',{opt:1,timeout:6,after:1500});await tap('worker',['سباكة'],'يفتح قروب الطلب',{opt:1,timeout:10,after:2500});
   await see('worker',['قُد إلى بيت العميل'],'الفني المعيّن يرى زر «قُد إلى بيت العميل» داخل قروب الطلب',60);await sleep(3000)},
  n_chat:async()=>{await common();
-  await tap('customer',['ف الفني'],'يضغط صورة «الفني» في القروب',{after:2500});
+  await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{after:2500});await tap('customer',['ف الفني'],'يضغط صورة «الفني» في القروب',{after:2500});
   await see('customer',['آراء العملاء','تقييمه'],'ملف الفني: التقييم وآراء العملاء وأوسمته مع الاتصال',30);
   await tap('customer',['مراسلة خاصة'],'يضغط «مراسلة خاصة»',{after:2000});
   await tap('customer',['اكتب رسالة خاصة'],'يضغط خانة الرسالة',{after:600});
@@ -471,18 +475,14 @@ const SC={
   await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى»',{opt:1,timeout:5,after:600});
   await tap('customer',['عندي مشكلة'],'العميل: «عندي مشكلة»',{after:1800,timeout:30});
   await tap('customer',['العمل غير مكتمل'],'يختار السبب',{after:2500});await sleep(3000)},
- rworker:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');await newcomer()},
- rteam:async()=>{await tap('owner',['الأشخاص'],'المالك يفتح «الأشخاص»');await tap('owner',['فني'],'يختار قسم «فني»');await tap('owner',['أنشئ رابط فني'],'«أنشئ رابط فني»');await invite('owner','فني');
-  await tap('owner',['لا، لم أرسل'],'يترك الرسالة: يرسلها بيده لاحقاً (لا إرسال آلي)',{opt:1,timeout:5,after:900});await tap('owner',['Back','رجوع'],'يعود إلى «الأشخاص»',{after:1200});
-  await tap('owner',['فريقي'],'يفتح «فريقي»: جيشه كله في مكان واحد',{after:1800});
-  await see('owner',['(تجربة)'],'الشجرة: المدعو الجديد عقدة رمادية «لم يفتح الرابط»',30);
+ rworker:async()=>{await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{after:1800});await invite2('owner','محل');await newcomer()},
+ rteam:async()=>{await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{after:1800});await invite2('owner','محل');
   await newcomer();
-  await tap('owner',['اليوم'],'المالك يتنقل في الشريط السفلي',{after:900});await tap('owner',['الأشخاص'],'يعود إلى «الأشخاص»: تُفتح «فريقي» من جديد فتتحدّث العقدة',{after:1800});
-  await see('owner',['فتح الرابط ولم يسجّل'],'العقدة تغيّر لونها: فتح الرابط ولم يسجّل',30);
-  await tap('owner',['مشرف حي (تجربة)'],'يضغط اسم مسجَّل: تُفتح صفحته',{after:2200});
-  await see('owner',['بلا جهاز'],'صفحته: لم يدخل التطبيق بجهاز فلا يُحسب مسجَّلاً، وتظهر «كيف نكمل معه؟» وتحكّمك فيه',30);await sleep(6000)},
- rshop:async()=>{await tap('area',['الأشخاص'],'المشرف يفتح «الأشخاص»');await tap('area',['محل'],'يختار قسم «محل»');await tap('area',['أضف محلاً'],'«أضف محلاً»');await invite('area','محل');await newcomer()},
- rshopw:async()=>{await tap('shop',['فريقي'],'المحل يفتح «فريقي»');await tap('shop',['أضف فنيين','أضف فني'],'«أضف فنيين»');await invite('shop','فني');await newcomer()},
+  await tap('owner',['الطلبات'],'المالك يتنقل في الشريط السفلي',{after:900});await tap('owner',['فريقي'],'يعود إلى «فريقي»: تتحدّث العقدة',{after:1800});
+  await tap('owner',['شجرة فريقي'],'يفتح «شجرة فريقي»',{after:1800});
+  await see('owner',['(تجربة)'],'العقدة تظهر في الشجرة بحالتها',30);await sleep(4000)},
+ rshop:async()=>{await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{after:1800});await invite2('area','محل');await newcomer()},
+ rshopw:async()=>{await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{after:1800});await invite2('shop','فني');await newcomer()},
  chase:async()=>{await fetch(location.pathname.replace(/\\/$/,'')+'/auto?on=0',{method:'POST'});await common();
   await waitFor('worker',['سأتأخر'],'الفني لم يضغط «في الطريق». بعد دقيقتين تبدأ ملاحقته',300);
   await see('worker',['سأتأخر'],'تبدأ الملاحقة عند الفني: «العميل ينتظرك» بثلاثة أزرار',5);
@@ -537,12 +537,12 @@ const SC={
   await sendReq();
   await see('customer',['إلغاء'],'الطلب بانتظار العروض، والعميل يغيّر رأيه: زر «إلغاء» ظاهر في صفحة البحث',60);
   await tap('customer',['إلغاء'],'يضغط «إلغاء»',{after:1500});
-  await tap('customer',['لم أعد بحاجة'],'يختار السبب: «لم أعد بحاجة للخدمة»',{after:2500});
+  await tap('customer',['غيّرت رأيي'],'يختار السبب: «غيّرت رأيي»',{after:2500});
   N++;KIND='see';cap('customer','العميل يرى «ألغيتَ الطلب» والسبب');await sleep(4000)},
  nofind:async()=>{
   await sendReq();
   await see('customer',['إلغاء'],'الطلب بانتظار فني، ولا فني متصل الآن',60);
-  await waitFor('shop',['ينتظر سباكة'],'يظهر لصاحب المحل فوراً: عميل ينتظر سباكة ولا فني',180);
+  await waitFor('shop',['سباكة · عميل'],'يظهر لصاحب المحل فوراً: طلب سباكة بلا فني',180);
   await see('shop',['ينتظر سباكة'],'المحل يرى الطلب في مهامه',10);
   await waitFor('area',['ينتظر سباكة'],'بعد دقيقتين بلا حل يصل لمشرف الحي',300);
   await see('area',['ينتظر سباكة'],'المشرف يرى الطلب في مهامه',10);
