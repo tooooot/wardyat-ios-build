@@ -373,6 +373,11 @@ async function dmSay(r,text,c){
  await type(r,text,c);
  await tap(r,['إرسال خاص'],'«إرسال خاص»',{after:1800,timeout:10});
 }
+async function dmBack(r){
+ await tap(r,['‹ رجوع'],'يرجع من المحادثة الخاصة',{opt:1,timeout:5,after:1200});
+ await tap(r,['‹ رجوع للطلب'],'يرجع من صفحة الشخص',{opt:1,timeout:5,after:1200});
+ await tap(r,['رجوع'],'يرجع من قروب الطلب',{opt:1,timeout:5,after:1500});
+}
 async function dmOpenOrder(r,tab){
  await tap(r,[tab||'الطلبات'],'يفتح «'+(tab||'الطلبات')+'»',{opt:1,timeout:8,after:1500});
  await tap(r,['سباكة · عميل','سباكة'],'يفتح قروب الطلب من قائمته',{opt:1,timeout:20,after:2500});
@@ -397,6 +402,17 @@ async function DM(){
  await dmOpen('customer','الفني','العميل يضغط صورة الفني');
  await dmSay('customer','كم تبقى','العميل يكتب للفني على الخاص');
  await see('customer',['كم تبقى'],'ظهرت رسالة العميل في محادثته الخاصة مع الفني',20);
+ // المسار الحقيقي الثاني (بلاغ المالك): من تبويب «الرسائل» لا من القروب. المحادثة الخاصة تظهر كصف، تُفتح، وتُرسل فعلاً
+ await dmBack('shop');
+ await tap('shop',['الرسائل'],'المحل يفتح تبويب «الرسائل»',{timeout:15,after:2200});
+ await tap('shop',['خاص · الفني'],'يظهر صف المحادثة الخاصة مع الفني: يفتحها',{timeout:30,after:2000});
+ await see('shop',['نعم معي'],'تظهر محادثتهما السابقة كاملة من تبويب الرسائل',20);
+ await dmSay('shop','تمام اتفقنا','المحل يرد من تبويب الرسائل');
+ await see('shop',['تمام اتفقنا'],'ظهرت رسالته في المحادثة',20);
+ await dmBack('worker');
+ await tap('worker',['الرسائل'],'الفني يفتح تبويب «الرسائل»',{timeout:15,after:2200});
+ await tap('worker',['خاص · المحل'],'يفتح محادثة المحل الخاصة من الصف',{timeout:40,after:2000});
+ await see('worker',['تمام اتفقنا'],'الفني يرى رسالة المحل التي أُرسلت من تبويب الرسائل',40);
  // الخصوصية: العميل لا يرى رسالة المحل والفني
  N++;KIND='see';cap('customer','العميل لا يرى «هل معك قطع» — خاصة بين المحل والفني فقط');await sleep(4000);
  const gone=await call('customer','find',{texts:['هل معك قطع'],timeout:3});
