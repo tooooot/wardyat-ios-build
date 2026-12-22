@@ -741,3 +741,10 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     };
   };
 })();
+
+/* خط أحمر (المالك 2026-12-22): لا شيء يضغط أو يرسل أو يعتمد بالنيابة عن المستخدم. مشغّل العرض الآلي معطّل في التطبيق الحقيقي، والدليل يشير بالإصبع وينتظر ضغطة المستخدم */
+(function () {
+  if (!window.APP) return;
+  window.dmStart = window.dmRun = window.dmGo = window.dmMenu = function () { try { window.__bh.say('العرض الآلي غير متاح؛ استخدم «دليلك» ليشير لك أين تضغط'); } catch (e) {} };
+  window.dmStep = async function () {};
+})();
