@@ -91,7 +91,7 @@ t0 = time.time(); n = 0
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=[f'--host-resolver-rules=MAP *.{DOM} 127.0.0.1', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
-        ctx = b.new_context(viewport={'width': 1366, 'height': 768}, device_scale_factor=(3 if SCN in ('tour', 'buttons') else 1), **({'record_video_dir': os.path.join(OUT, 'rec'), 'record_video_size': {'width': 1366, 'height': 768}} if os.environ.get('REC') else {}))
+        ctx = b.new_context(viewport={'width': 1366, 'height': 768}, device_scale_factor=(3 if SCN in ('tour', 'buttons', 'cycle') else 1), **({'record_video_dir': os.path.join(OUT, 'rec'), 'record_video_size': {'width': 1366, 'height': 768}} if os.environ.get('REC') else {}))
         pg = ctx.new_page()
         pg.on('dialog', lambda d: d.accept())
         pg.on('console', lambda m: LOG.write('console: ' + m.text[:200] + '\n') if m.type == 'error' else None)
@@ -104,7 +104,7 @@ try:
             c = pg.inner_text('#cap').replace('\n', ' ')
             if c != last:
                 pg.wait_for_timeout(1200); n += 1
-                if SCN in ('tour', 'buttons'):   # لقطة بدقة كاملة للجوال العامل وحده (JPEG لتوفير القرص)
+                if SCN in ('tour', 'buttons', 'cycle'):   # لقطة بدقة كاملة للجوال العامل وحده (JPEG لتوفير القرص)
                     try:
                         act = pg.evaluate("document.body.dataset.act||''")
                         box = pg.evaluate("(function(r){var e=document.getElementById('f-'+r);if(!e)return null;var b=e.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height}})('" + act + "')") if act else None

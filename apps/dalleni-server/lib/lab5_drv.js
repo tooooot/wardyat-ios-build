@@ -155,6 +155,7 @@
       if (d.cmd === 'find') out = await find(a.texts, a.timeout);
       else if (d.cmd === 'click') { if (!last) out = { error: 'لا عنصر' }; else { if (a.file) window.__lab5file = true; click(last); out = { ok: true }; } }
       else if (d.cmd === 'type') out = await type(a.text);
+      else if (d.cmd === 'diag') { var dg = []; protoDocs(document, 0, 0, []).forEach(function (D) { try { var w = D.d.defaultView, e = D.d.getElementById('CmE') || D.d.getElementById('TmE'); dg.push({ rte: w.RTE || null, chip: e ? e.textContent : null, rq: w.RQ ? { st: w.RQ.status, w: w.RQ.worker ? [w.RQ.worker.lat, w.RQ.worker.lng] : null, lat: w.RQ.lat, lng: w.RQ.lng } : null, ap: !!w.AP, L: !!w.L, cmL: !!D.d.getElementById('CmL') }); } catch (_) {} }); out = { dg: dg }; }
       else if (d.cmd === 'flag') { var n = 0; protoDocs(document, 0, 0, []).forEach(function (D) { try { n += D.d.defaultView.__grp || 0; } catch (_) {} }); out = { n: n }; }
       else if (d.cmd === 'probe') out = await probe(a.i);
       else if (d.cmd === 'enter') out = enter();
