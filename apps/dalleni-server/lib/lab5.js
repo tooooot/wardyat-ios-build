@@ -462,13 +462,13 @@ async function CYCLE(){
 async function DM(){
  await common();
  // المحل ← الفني
- await dmOpenOrder('shop');
- await dmOpen('shop','الفني','المحل يضغط صورة الفني داخل قروب الطلب');
+ await cyOpen('shop');
+ await tap('shop',['مراسلة خاصة · فني'],'المحل يراسل الفني على الخاص من شاشة الطلب',{timeout:15,after:1800});
  await dmSay('shop','هل معك قطع','المحل يكتب للفني على الخاص');
  await see('shop',['هل معك قطع'],'ظهرت رسالة المحل في محادثتهما الخاصة',20);
  // الفني يرى ويردّ
- await dmOpenOrder('worker');
- await dmOpen('worker','المحل','الفني يضغط صورة المحل داخل القروب');
+ await cyOpen('worker');
+ await tap('worker',['مراسلة خاصة · المحل'],'الفني يراسل المحل على الخاص من شاشة الطلب',{timeout:15,after:1800});
  await see('worker',['هل معك قطع'],'الفني يرى رسالة المحل الخاصة',30);
  await dmSay('worker','نعم معي','الفني يرد على المحل');
  await see('worker',['نعم معي'],'ردّ الفني ظهر عنده',20);
