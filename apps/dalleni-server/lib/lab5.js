@@ -233,7 +233,7 @@ async function type(r,text,c){if(STOP) throw new Error('أُوقف');N++;KIND='t
   if(!k) fail(r,c,{error:'لا مفتاح للحرف «'+ch+'» في لوحة المختبر'});
   const b=k.getBoundingClientRect();F.style.transition='left .12s,top .12s';F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height/2-6)+'px';await new Promise(s=>setTimeout(s,170));
   k.classList.add('hit');F.classList.add('press');const o=await call(r,'type',{text:ch});if(o.error) fail(r,c,o);let ev=kb.querySelector('.kbv');if(!ev){ev=document.createElement('div');ev.className='kbv';kb.appendChild(ev)}ev.textContent=o.value||'';await new Promise(s=>setTimeout(s,110));k.classList.remove('hit');F.classList.remove('press')}
- F.style.transition='';await sleep(600)}
+ F.style.transition='';await sleep(500);kb.style.display='none';const ev0=kb.querySelector('.kbv');if(ev0) ev0.textContent='';await sleep(100)}
 async function enter(r,c){N++;KIND='key';cap(r,c);const kb=document.getElementById('kb-'+r);const k=kb.querySelector('div:last-child i');const b=k.getBoundingClientRect();F.style.left=(b.left+b.width-30)+'px';F.style.top=(b.top+4)+'px';await sleep(500);await call(r,'enter',{});kb.style.display='none';await sleep(1500)}
 async function star(r,anchor,c,which){N++;KIND='tap';cap(r,c);const f=await call(r,'star',{anchor,timeout:40,which});if(f.error) fail(r,c,f);await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{});await sleep(1800)}
 
