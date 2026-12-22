@@ -53,11 +53,12 @@ function list(user, ctx = {}) {
     }
   }
   const dmx = require('./dm');
-  const roots = Object.values(d().requests).filter((r) => !r.warrantyOf && r.assignedWorkerId && !r.internal).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300);
+  const roots = Object.values(d().requests).filter((r) => !r.warrantyOf && r.assignedWorkerId).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300);
   const sk = seen(user.id);
   for (const root of roots) {
     const c = casefile.open(user, root.id, ctx); if (!c) continue;
     if (c.role === 'm' && root.test) continue;
+    if (root.internal && ['m', 'a'].includes(c.role)) continue;   // طلبات الفريق/المراجعة تظهر لأصحابها (عميل/فني/محل) لا في صندوق الإشراف
     const t = c.ticket; const tr = t && TURN[t.status];
     const last = lastOf(c); const key = `r:${root.id}`;
     const mineFrom = ROLE_FROM[c.role];
