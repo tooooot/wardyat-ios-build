@@ -5,7 +5,7 @@
   if (window.__lab5) return; window.__lab5 = 1;
   // موقع ثابت للجوالات التجريبية (حي الفيصلية بجدة) بلا طلب إذن من المتصفح: الفني والعميل في المكان نفسه
   try {
-    var POS = { coords: { latitude: 21.5433, longitude: 39.1728, accuracy: 8, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() };
+    var POS = { coords: { latitude: /worker/.test(location.hostname) ? 21.5290 : 21.5433, longitude: /worker/.test(location.hostname) ? 39.1580 : 39.1728, accuracy: 8, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() };
     var geo = { getCurrentPosition: function (ok) { setTimeout(function () { POS.timestamp = Date.now(); ok(POS); }, 50); },
       watchPosition: function (ok) { setTimeout(function () { POS.timestamp = Date.now(); ok(POS); }, 50); return 1; }, clearWatch: function () {} };
     Object.defineProperty(navigator, 'geolocation', { get: function () { return geo; }, configurable: true });
@@ -154,6 +154,7 @@
       if (d.cmd === 'find') out = await find(a.texts, a.timeout);
       else if (d.cmd === 'click') { if (!last) out = { error: 'لا عنصر' }; else { if (a.file) window.__lab5file = true; click(last); out = { ok: true }; } }
       else if (d.cmd === 'type') out = await type(a.text);
+      else if (d.cmd === 'flag') { var n = 0; protoDocs(document, 0, 0, []).forEach(function (D) { try { n += D.d.defaultView.__grp || 0; } catch (_) {} }); out = { n: n }; }
       else if (d.cmd === 'probe') out = await probe(a.i);
       else if (d.cmd === 'enter') out = enter();
       else if (d.cmd === 'star') { var end = Date.now() + (a.timeout || 30) * 1000, s = null; var k = 0; while (!s && Date.now() < end) { s = stars(a.anchor, a.which); if (!s) { k++; if (k > 2) wheel(k % 6 < 4 ? 300 : -1200); await sleep(700); } } if (s) { last = s; out = { x: s.x, y: s.y }; } else out = { error: 'لا نجوم' }; }

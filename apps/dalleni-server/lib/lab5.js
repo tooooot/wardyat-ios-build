@@ -15,6 +15,7 @@ const SCHEME = LOCAL ? 'http' : 'https';
 const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
 const SCENARIOS = [
+  ['cycle','▶ دورة الطلب كاملة حتى التحصيل: التتبع والمراسلة الخاصة وبلا قروب'],
   ['buttons','▶ فحص الأزرار: كل زر في كل تبويب يستجيب'],
   ['tour','▶ جولة الشاشات: كل تبويب لكل دور والشريط السفلي'],
   ['dm','▶ المراسلة الخاصة: المحل والفني والعميل يتراسلون على الخاص داخل الطلب، والخصوصية'],
@@ -157,7 +158,7 @@ iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-ori
 @keyframes rip{to{transform:scale(3.4);opacity:0}}
 </style></head><body>
 <header><div><h1>معلم: الجوالات الخمسة</h1><p>حسابات تجريبية معزولة، لا يُراسَل أي شخص حقيقي</p></div>
-<div class="tools">${SCENARIOS.filter(([k]) => process.env.LAB5_ALL || ['dm','tour','buttons'].includes(k)).map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('')}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
+<div class="tools">${SCENARIOS.filter(([k]) => process.env.LAB5_ALL || ['dm','tour','buttons','cycle'].includes(k)).map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('')}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
 <span>السرعة</span><select id="spd"><option value="1.6">بطيء</option><option value="1" selected>عادي</option><option value=".6">سريع</option></select>
 <span>العرض</span><select id="mode" onchange="FOC=null;layout()"><option value="auto" selected>تركيز على النشط</option><option value="eq">متساوية</option></select></div></header>
 <div id="cap" class="idle">اضغط ▶ لتشغيل سيناريو، أو اضغط اسم أي جوال لتكبيره</div>
@@ -401,7 +402,7 @@ async function TOUR(){
  }
 }
 const BTABS={customer:['الرئيسية','طلباتي','الرسائل','ملفي'],worker:['الرئيسية','الطلبات','المالية','الرسائل','فريقي','ملفي'],shop:['الطلبات','المالية','الرسائل','فريقي','ملفي'],area:['الطلبات','الرسائل','فريقي','ملفي'],owner:['الطلبات','المالية','الرسائل','فريقي','ملفي']};
-const DEAD=[];
+const DEAD=[];window.__DEAD=DEAD;window.__PROBES=[];
 async function BUTTONS(){
  await common();
  for(const r of ['customer','worker','shop','area','owner']){
@@ -411,12 +412,49 @@ async function BUTTONS(){
     const o=await call(r,'probe',{i});
     if(o.error||o.n==null) continue;
     if(i>=o.n) break;
+    window.__PROBES.push((o.reacted?'✓ ':'✗ ')+NAME[r]+' › '+tb+' › «'+o.l+'»');
     if(!o.reacted){DEAD.push(NAME[r]+' › '+tb+' › «'+o.l+'»');cap(r,'⚠ زر بلا استجابة: «'+o.l+'» في «'+tb+'»',false)}
     else cap(r,'✓ استجاب: «'+o.l+'» في «'+tb+'»',false);
    }
   }
  }
  cap(null,'انتهى الفحص. أزرار بلا استجابة ('+DEAD.length+'): '+(DEAD.join(' | ')||'لا شيء'));
+}
+async function grpCount(r,expect,c){const o=await call(r,'flag',{});if(o.error) fail(r,c,o);if(o.n!==expect) fail(r,c+' — فُتح قروب الطلب '+o.n+' مرة والمتوقع '+expect,{error:'قروب الطلب فُتح خارج المشكلة'});}
+async function cyOpen(r,tab){
+ await tap(r,[tab||'الطلبات'],'يفتح «'+(tab||'الطلبات')+'»',{opt:1,timeout:8,after:1500});
+ await tap(r,['سباكة · عميل','سباكة'],'يفتح الطلب الجاري: مراحله وفنيّه (لا القروب)',{timeout:20,after:2200});
+ await see(r,['مراحل الطلب'],'ظهرت شاشة دورة الطلب بمراحلها',15);
+}
+async function CYCLE(){
+ await FULL(0, async()=>{
+  // التتبع داخل التطبيق: خط الطريق والوقت المتوقع عند العميل والفني
+  await see('customer',['دقيقة'],'العميل يرى على خريطته الوقت المتوقع لوصول الفني (من الطريق الحقيقي)',40);
+  await see('worker',['دقيقة'],'الفني يرى الوقت المتوقع إلى بيت العميل على خريطته داخل التطبيق',40,{opt:1});
+  // المحل يتابع من «الطلبات»: مراحل الطلب لا القروب، ويراسل الفني على الخاص
+  await cyOpen('shop');
+  await see('shop',['يصل خلال'],'المحل يرى الوقت المتوقع لوصول الفني',20,{opt:1});
+  await tap('shop',['مراسلة خاصة · فني'],'يراسل الفني على الخاص من شاشة الطلب',{timeout:15,after:1800});
+  await dmSay('shop','هل أنت في الطريق؟','المحل يسأل الفني على الخاص');
+  await tap('shop',['رجوع'],'يرجع من المحادثة الخاصة',{opt:1,timeout:5,after:1200});
+  await tap('shop',['رجوع'],'يرجع من شاشة الطلب',{opt:1,timeout:5,after:1500});
+  // الفني يردّ من «الرسائل» (خاص)، لا من القروب
+  await tap('worker',['الرسائل'],'الفني يفتح «الرسائل»',{opt:1,timeout:8,after:1800});
+  await tap('worker',['خاص · المحل'],'الفني يفتح الخاص مع المحل',{timeout:25,after:1800});
+  await see('worker',['هل أنت في الطريق'],'وصلت رسالة المحل على الخاص',20);
+  await dmSay('worker','نعم في الطريق','الفني يرد على الخاص');
+  await tap('worker',['رجوع'],'يرجع من الخاص',{opt:1,timeout:5,after:1200});
+  await tap('worker',['الرئيسية'],'الفني يعود إلى خريطة دورته',{opt:1,timeout:6,after:1500});
+ });
+ // دورة كاملة حتى التحصيل والتقييم بلا فتح قروب الطلب عند أحد
+ for(const r of ['customer','worker','shop','area','owner']) await grpCount(r,0,'دورة الطلب انتهت ولم يُفتح القروب عند «'+r+'»');
+ // المشكلة: المحل يصعّد، فيُفتح القروب عنده وحده وفيه التاريخ كله
+ await tap('shop',['الطلبات'],'المحل يفتح «الطلبات»',{opt:1,timeout:8,after:1500});
+ await tap('shop',['سباكة · عميل','سباكة'],'يفتح الطلب',{timeout:20,after:2200});
+ await tap('shop',['مشكلة أو تصعيد'],'المحل: «مشكلة أو تصعيد» (يفتح قروب الطلب)',{timeout:15,after:2500});
+ await see('shop',['قال العميل','الفني','عرضه'],'قروب الطلب يعرض تاريخ الطلب كله',30);
+ await grpCount('shop',1,'القروب فُتح عند المحل بعد الضغط على «مشكلة»');
+ await grpCount('customer',0,'القروب لم يُفتح عند العميل');
 }
 async function DM(){
  await common();
@@ -455,7 +493,7 @@ async function DM(){
  if(!gone.error) fail('customer','الخصوصية: العميل رأى رسالة ليست له',{error:'ظهرت'});
 }
 const SC={
- dm:DM, tour:TOUR, buttons:BUTTONS,
+ dm:DM, tour:TOUR, cycle:CYCLE, buttons:BUTTONS,
  complaint:async()=>{
   await FULL();
   await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» داخل قروب الطلب',{opt:1,timeout:5,after:600});

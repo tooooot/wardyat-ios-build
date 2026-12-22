@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3]
 PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = 'lab.test'
-MAXS = {'tour': 1500, 'buttons': 3300, 'crowd': 800, 'rmsup': 500, 'complaint': 900, 'team': 600, 'autoack': 1100, 'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
+MAXS = {'tour': 1500, 'cycle': 1500, 'buttons': 3300, 'crowd': 800, 'rmsup': 500, 'complaint': 900, 'team': 600, 'autoack': 1100, 'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
 os.makedirs(OUT, exist_ok=True)
 DB = os.path.join(OUT, '..', 'vis-db'); os.makedirs(DB, exist_ok=True)
 json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': {}, 'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0,
@@ -118,6 +118,12 @@ try:
             if 'توقف' in c: why = c; break
             if 'انتهى السيناريو' in c: ok = True; break
             pg.wait_for_timeout(1500)
+        if SCN == 'buttons':
+            try:
+                for _l in pg.evaluate("window.__PROBES||[]"): log('زر', _l)
+                log('ميتة', ' | '.join(pg.evaluate("window.__DEAD||[]")) or 'لا شيء')
+            except Exception as _e:
+                log('تعذّر قراءة نتائج الأزرار', repr(_e)[:80])
         if not ok and not why: why = 'انتهت المهلة'
         pg.screenshot(path=os.path.join(OUT, 'final.png'), scale='css')
         push(pg, c, 'ok' if ok else 'fail ' + why[:60])

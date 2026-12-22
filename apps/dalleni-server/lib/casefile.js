@@ -236,6 +236,16 @@ function view(c, opts = {}) {
     turn: turnOf(c),
     people,
     nav: (c.role === 't' && currentTech && ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working'].includes(c.current.status) && Number.isFinite(Number(c.current.lat)) && Number.isFinite(Number(c.current.lng))) ? { lat: Number(c.current.lat), lng: Number(c.current.lng) } : null,
+    track: (() => {   // تتبّع بلا إحداثيات: الحالة والمسافة والوقت المتوقع فقط (الخريطة بالمسار للعميل والفني وحدهما)
+      const cur = c.current || root, w = cur.assignedWorkerId ? d().workers[cur.assignedWorkerId] : null; if (!w) return { status: cur.status, tech: null };
+      let km = null, min = null;
+      if ([cur.lat, cur.lng, w.lat, w.lng].every((x) => Number.isFinite(Number(x)))) {
+        const R = 6371, r = (x) => Number(x) * Math.PI / 180, dl = r(cur.lat) - r(w.lat), dg = r(cur.lng) - r(w.lng);
+        const h = Math.sin(dl / 2) ** 2 + Math.cos(r(w.lat)) * Math.cos(r(cur.lat)) * Math.sin(dg / 2) ** 2;
+        km = Math.round(2 * R * Math.asin(Math.sqrt(h)) * 1.3 * 10) / 10; min = Math.max(1, Math.round(km / 30 * 60));
+      }
+      return { status: cur.status, tech: w.name || 'الفني', km, min };
+    })(),
     canOps: ['a', 'm'].includes(c.role) && ['searching', 'waiting', 'open'].includes((c.current || c.root).status),
     id: root.id, role: c.role, craft: engine.craftName(root.craft), title: `${c.role === 'c' ? 'طلبك' : ((d().users[root.customerId] || {}).name || 'العميل')} · ${engine.craftName(root.craft)}`,
     header: { visits: vs.length, techs: new Set(vs.map((v) => v.workerId)).size, days: Math.max(1, Math.ceil((now() - root.createdAt) / DAY)), complaint: t ? (t.status === 'open_supervisor' ? 'شكوى مفتوحة' : ['open_area', 'open_admin'].includes(t.status) ? 'شكوى مصعّدة' : 'شكوى مغلقة') : null, with: c.role === 'c' ? null : stageName(t) },
