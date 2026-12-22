@@ -793,3 +793,78 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   /* المالك: في «المالية» */
   if (A.role === 'own' && typeof pFinOwn === 'function') { var _f = pFinOwn; pFinOwn = function () { return window.actHtml() + _f(); }; }
 })();
+
+
+/* ===== الرسائل الحقيقية (2026-12-22، بلاغ المالك: «المراسلة على الخاص من تبويب الرسائل لا ترسل»):
+   كان فتح محادثة من تبويب «الرسائل» يعرض نموذجاً ثابتاً بخانة كتابة مرسومة وأزرار ردود سريعة لا تُرسل شيئاً.
+   الآن: الخاص يفتح شاشة المراسلة الحقيقية، والطلب يفتح قروبه، و«راسلنا» تفتح محادثة الدعم الحقيقية ===== */
+(function () {
+  if (!window.APP) return;
+  var api = function () { return window.__bh.api.apply(null, arguments); }, say = function () { return window.__bh.say.apply(null, arguments); }, esc = function (x) { return window.__bh.esc(x); };
+  var CT = null;
+  function hm(t) { if (!t) return ''; var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function chatShow(cfg) {
+    var o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(window.__dmT); clearInterval(CT);
+    o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
+    o.innerHTML = '<div style="padding:14px;background:#233d7b;color:#fff"><span id=dmBk style="cursor:pointer;font-weight:800">‹ رجوع</span> &nbsp; <b id=dmTt></b><div class=sub id=dmSb style="color:#d6e4ff"></div></div><div id=dmBn style="font-size:12px;background:#fff8e1;padding:8px 12px;color:#665"></div><div id=dmMs style="flex:1;overflow:auto;padding:12px"></div><div style="display:flex;gap:8px;padding:10px;background:#fff"><input id=dmTx placeholder="' + esc(cfg.ph || 'اكتب رسالة…') + '" style="flex:1;padding:12px;border:1px solid #cfd5e3;border-radius:12px;font:inherit"><div class=btn id=dmSend style="margin:0;padding:12px 18px">' + esc(cfg.btn || 'إرسال') + '</div></div>';
+    document.body.appendChild(o);
+    document.getElementById('dmBk').onclick = function () { clearInterval(CT); o.remove(); };
+    document.getElementById('dmTt').textContent = cfg.title || ''; document.getElementById('dmSb').textContent = cfg.sub || ''; document.getElementById('dmBn').textContent = cfg.banner || '';
+    var first = 1;
+    var draw = function (v) {
+      var m = document.getElementById('dmMs'); if (!m) return; var near = m.scrollHeight - m.scrollTop - m.clientHeight < 80;
+      m.innerHTML = (v.msgs || []).length ? v.msgs.map(function (x) { return '<div style="display:flex;justify-content:' + (x.mine ? 'flex-start' : 'flex-end') + ';margin:6px 0"><div class=msg style="max-width:78%;padding:9px 12px;border-radius:14px;background:' + (x.mine ? '#dcf8c6' : '#fff') + ';box-shadow:0 1px 2px #0002">' + esc(x.text || (x.photo ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + '</div></div>'; }).join('') : '<div style="text-align:center;color:#778;margin-top:30px">لا رسائل بعد. اكتب أول رسالة</div>';
+      if (near || first) { m.scrollTop = m.scrollHeight; first = 0; }
+      var tx = document.getElementById('dmTx'); if (tx && v.readOnly) { tx.disabled = true; tx.placeholder = 'المراسلة مقفلة'; }
+    };
+    var load = function () { cfg.load().then(draw).catch(function (e) { say(e.message); }); };
+    load(); CT = setInterval(load, 5000);
+    var go = function () {
+      var i = document.getElementById('dmTx'), t = i.value.trim(); if (!t) return;
+      var b = document.getElementById('dmSend'); b.style.opacity = '.5';
+      cfg.send(t).then(function () { i.value = ''; first = 1; load(); }).catch(function (e) { say(e.message || 'تعذّر الإرسال'); }).then(function () { b.style.opacity = ''; });
+    };
+    document.getElementById('dmSend').onclick = go;
+    document.getElementById('dmTx').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  }
+  window.rcChatShow = chatShow;
+  function openThread(it) {
+    var k = it.kind;
+    if (k === 'dm') {
+      var base = '/api/me/case/' + it.requestId + '/dm/' + encodeURIComponent(it.party);
+      return chatShow({ title: it.title, sub: it.tag || 'محادثة خاصة', banner: 'محادثة خاصة بينكما فقط. إن فُتحت شكوى على هذا الطلب يطّلع عليها من يقرر فيها.', ph: 'اكتب رسالة خاصة…', btn: 'إرسال خاص',
+        load: function () { return api(base); }, send: function (t) { return api(base, { method: 'POST', body: JSON.stringify({ text: t }) }); } });
+    }
+    if (k === 'request') return window.openReal(it.requestId);
+    if (k === 'support') {
+      return chatShow({ title: 'راسلنا', sub: 'فريق الدعم يرد عليك هنا', banner: '', ph: 'اكتب رسالتك للدعم…',
+        load: function () { return api('/api/support').then(function (j) { return { msgs: (j.messages || []).map(function (m) { return { mine: m.from === 'user', text: m.text }; }) }; }); },
+        send: function (t) { return api('/api/support', { method: 'POST', body: JSON.stringify({ text: t }) }); } });
+    }
+    if (k === 'support-user') {
+      var u = encodeURIComponent(it.userId);
+      return chatShow({ title: it.title, sub: 'راسلنا · ردّك يصله إشعاراً', banner: '', ph: 'اكتب ردّك…',
+        load: function () { return api('/api/admin/support/' + u).then(function (j) { return { msgs: (j.messages || []).map(function (m) { return { mine: m.from !== 'user', text: m.text }; }) }; }); },
+        send: function (t) { return api('/api/admin/support/' + u, { method: 'POST', body: JSON.stringify({ text: t }) }); } });
+    }
+    say('لا يمكن فتح هذه المحادثة');
+  }
+  window.rcOpenThread = openThread;
+  // قائمة الرسائل: المحادثات الخاصة تظهر بجانب محادثة الطلب بدل أن تبقى مخفية داخلها
+  var _load = function () { api('/api/me/inbox').then(function (j) {
+    var AVk = { dm: '💬', request: '🧰', support: '🎧', 'support-user': '🎧' };
+    TH.length = 0;
+    (j.items || []).forEach(function (it) {
+      TH.push({ id: String(it.key), av: AVk[it.kind] || '👤', n: it.title || '', l: it.sub || '', t: hm(it.at), u: it.unread || 0, pin: it.pinned ? 1 : 0, m: [['o', it.sub || '']], sub: '', real: it });
+      (it.dms || []).forEach(function (x) { TH.push({ id: String(x.key), av: '💬', n: x.title + ' · ' + (it.title || ''), l: (x.tag || 'خاص') + (x.sub ? ' · ' + x.sub : ''), t: hm(x.at), u: x.unread || 0, pin: 0, m: [['o', x.sub || '']], sub: '', real: x }); });
+    });
+    if (window.TAB === 'msg') try { window.draw(); } catch (e) {}
+  }).catch(function () {}); };
+  setTimeout(_load, 2500); setInterval(_load, 20000);
+  // فتح الصف = فتح المحادثة الحقيقية (لا النموذج الثابت)
+  var _pm = window.pMsgs;
+  if (typeof _pm === 'function') window.pMsgs = function () {
+    try { if (window.MV2) { var x = window.TH.filter(function (y) { return y.id == window.MV2; })[0]; if (x && x.real) { window.MV2 = null; openThread(x.real); } } } catch (e) {}
+    return _pm.apply(this, arguments);
+  };
+})();
