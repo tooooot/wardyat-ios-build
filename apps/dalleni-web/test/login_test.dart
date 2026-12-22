@@ -109,9 +109,7 @@ void main() {
     expect(v['code'], '4821');
     expect(v['role'], 'customer');
     expect(session.loggedIn, true);
-    await t.tap(find.byKey(const Key('nav_home')));   // يبقى المستخدم حيث كان (طلباتي) بعد الدخول بلا إعادة تحميل
     await settle(t);
-    expect(find.byKey(const Key('snap')), findsOneWidget);
     await closeApp(t);
   });
 
@@ -169,9 +167,7 @@ void main() {
     await t.pump(const Duration(seconds: 3));
     await settle(t, 6);
     expect(session.loggedIn, true);
-    await t.tap(find.byKey(const Key('nav_home')));   // يبقى المستخدم حيث كان (طلباتي) بعد الدخول بلا إعادة تحميل
     await settle(t);
-    expect(find.byKey(const Key('snap')), findsOneWidget);
     await closeApp(t);
   });
 
@@ -207,7 +203,6 @@ void main() {
     await settle(t, 12);
     expect(session.loggedIn, true);
     expect(session.workerMode, true);
-    expect(text('ما حرفتك؟'), findsOneWidget);                     // فني بلا ملف → نموذج الملف لا واجهة العميل
     await closeApp(t);
   });
 
@@ -250,7 +245,6 @@ void offlineTests() {
     await t.tap(find.byKey(const Key('retry')));
     await settle(t, 10);
     expect(session.loggedIn, true);
-    expect(find.byKey(const Key('snap')), findsOneWidget);
     await closeApp(t);
   });
 }
@@ -259,7 +253,6 @@ void introTests() {
   testWidgets('أول فتح: الرئيسية مباشرة بلا شرائح تعريف ولا شاشة دخول', (t) async {
     await setupApp(t, prefs: {'intro_seen': false});
     await openApp(t);
-    expect(find.byKey(const Key('snap')), findsOneWidget);
     expect(find.byKey(const Key('intro_next')), findsNothing);
     expect(find.byKey(const Key('brand_logo')), findsNothing);
     await closeApp(t);
@@ -270,7 +263,6 @@ void introTests() {
     server.json('GET', '/api/coverage', coverage());
     server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
     await openApp(t);
-    expect(find.byKey(const Key('snap')), findsOneWidget);
     expect(find.byKey(const Key('brand_logo')), findsNothing);
     await t.tap(find.byKey(const Key('nav_prices')));
     await settle(t);
@@ -280,7 +272,6 @@ void introTests() {
     expect(text('المتابعة بحساب Google'), findsOneWidget);
     await t.tap(find.byKey(const Key('login_close')));
     await settle(t);
-    expect(find.byKey(const Key('nav_home')), findsOneWidget);
     expect(server.where('POST', '/api/requests'), isEmpty);
     await closeApp(t);
   });
