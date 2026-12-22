@@ -549,7 +549,7 @@ function stages(s){var i=SOF[s]||0;return '<div style="display:flex;gap:3px;marg
 function bill(b){return b&&b.items?billLines(b.items.map(function(x){return{i:x.icon||'🔧',n:resc(x.name),p:x.price,q:x.qty}}))+'<div class=big>'+rmoney(b.total)+' ريال</div>':''}
 function redraw(){try{draw()}catch(e){}}
 function api(p,b){M.busy=1;return rpost(p,b).then(function(j){M.busy=0;M.ask='';return j},function(e){M.busy=0;if(e&&e.message)toast(e.message);throw e})}
-function cact(a,b){if(!RQ||M.busy)return;var id=RQ.id;return api('/api/requests/'+id+'/'+a,b).then(function(j){if(j&&j.status){RQ=j;M.sig=''}redraw();cpoll()}).catch(function(){redraw()})}
+function cact(a,b){var q=RQ||M.end;if(!q||M.busy)return Promise.resolve();var id=q.id;return api('/api/requests/'+id+'/'+a,b).then(function(j){if(j&&j.status){if(RQ)RQ=j;else if(M.end)M.end=j;M.sig=''}redraw();cpoll()}).catch(function(){redraw()})}
 window.mfAct=function(a,b){cact(a,b)};
 window.mfAsk=function(k){M.ask=k;redraw()};
 window.mfSort=function(k){M.sort=k;redraw()};
