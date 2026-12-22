@@ -590,10 +590,9 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var AC = (d.acts || []), main = AC.filter(function (a) { return a.kind == 'primary'; })[0] || null, rest = AC.filter(function (a) { return a !== main; });
     if (main) f += '<div style="font-size:11px;color:#8a7a50;margin:0 4px 3px">الإجراء المناسب الآن' + (d.turn && d.turn.hot ? ' · الوقت مناسب للتدخل' : '') + '</div><div class="btn" onclick="rcAct(\'' + main.key + '\')">' + esc(main.label) + '</div>';
     if (rest.length) { if (window.RCMORE) rest.forEach(function (a) { f += '<div class="btn ' + (a.kind == 'danger' ? '' : 'line') + '" ' + (a.kind == 'danger' ? 'style="background:#c62828" ' : '') + 'onclick="RCMORE=0;rcAct(\'' + a.key + '\')">' + esc(a.label) + '</div>'; }); else f += '<div class="btn line" onclick="RCMORE=1;draw()">خيارات أخرى (' + ar(rest.length) + ')</div>'; }
-    f += '<div class="btn line" onclick="FL=0;draw()">رجوع</div>';
     var pn = ((d.people && ['c', 't', 's', 'a', 'm'].map(function (k) { return d.people[k] && d.people[k].name; }).filter(Boolean)) || []).join('، ');
     var CI = { 'سباكة': '🚰', 'كهرباء': '💡', 'مكيفات': '❄️', 'تكييف': '❄️', 'دهان': '🎨', 'نجارة': '🪚' };
-    return '<div class="flow wa"><div class=wah><span class=ms onclick="FL=0;draw()">arrow_forward</span><div class=waav>' + (CI[d.craft] || '🧰') + '</div><div class=wat><b>' + esc(d.title || 'الطلب') + '</b><small>' + esc(pn || 'العميل، الفني، المحل، المشرف، المالك') + '</small></div></div><div class=wab>' + body + '</div><div class=waf>' + (f ? '<div class=waact>' + f + '</div>' : '') + comp + '</div></div>';
+    return '<div class="flow wa"><div class=wah><span style="position:relative;display:flex" onclick="FL=0;draw()"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><div class=waav>' + (CI[d.craft] || '🧰') + '</div><div class=wat><b>' + esc(d.title || 'الطلب') + '</b><small>' + esc(pn || 'العميل، الفني، المحل، المشرف، المالك') + '</small></div></div><div class=wab>' + body + '</div><div class=waf>' + (f ? '<div class=waact>' + f + '</div>' : '') + comp + '</div></div>';
   };
 })();
 
