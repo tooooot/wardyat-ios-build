@@ -157,7 +157,7 @@ iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-ori
 @keyframes rip{to{transform:scale(3.4);opacity:0}}
 </style></head><body>
 <header><div><h1>معلم: الجوالات الخمسة</h1><p>حسابات تجريبية معزولة، لا يُراسَل أي شخص حقيقي</p></div>
-<div class="tools">${SCENARIOS.filter(([k]) => process.env.LAB5_ALL || k === 'dm').map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('')}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
+<div class="tools">${SCENARIOS.filter(([k]) => process.env.LAB5_ALL || ['dm','tour','buttons'].includes(k)).map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('')}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
 <span>السرعة</span><select id="spd"><option value="1.6">بطيء</option><option value="1" selected>عادي</option><option value=".6">سريع</option></select>
 <span>العرض</span><select id="mode" onchange="FOC=null;layout()"><option value="auto" selected>تركيز على النشط</option><option value="eq">متساوية</option></select></div></header>
 <div id="cap" class="idle">اضغط ▶ لتشغيل سيناريو، أو اضغط اسم أي جوال لتكبيره</div>
@@ -387,7 +387,7 @@ async function dmOpenOrder(r,tab){
 const TOURTABS={customer:['الرئيسية','طلباتي','الرسائل','ملفي'],worker:['الطلبات','المالية','الرسائل','فريقي','ملفي','الرئيسية'],shop:['الطلبات','المالية','الرسائل','فريقي','ملفي'],area:['الطلبات','الرسائل','فريقي','ملفي'],owner:['الطلبات','المالية','الرسائل','فريقي','ملفي']};
 async function TOUR(){
  await common();
- for(const r of ROLES){
+ for(const r of ['customer','worker','shop','area','owner']){
   for(const tb of TOURTABS[r]){
    await tap(r,[tb],'جولة '+r+': يفتح «'+tb+'»',{opt:1,timeout:8,after:2200});
    // الشريط السفلي لا يختفي: كل تبويبات الدور لا تزال ظاهرة بعد فتح الصفحة
@@ -404,7 +404,7 @@ const BTABS={customer:['الرئيسية','طلباتي','الرسائل','مل�
 const DEAD=[];
 async function BUTTONS(){
  await common();
- for(const r of ROLES){
+ for(const r of ['customer','worker','shop','area','owner']){
   for(const tb of BTABS[r]){
    for(let i=0;i<14;i++){
     await tap(r,[tb],'أزرار '+NAME[r]+' › «'+tb+'»: زر '+(i+1),{opt:1,timeout:8,after:900});
@@ -753,7 +753,7 @@ function reset() {
   }
   const gone = new Set();
   for (const [id, r] of Object.entries(db.requests || {})) {   // قوائم نظيفة: تُحذف الطلبات التجريبية المنتهية (حسابات المختبر فقط) فلا تزاحم الطلب الجديد
-    if (lab.has(r.customerId) && ['done', 'cancelled', 'expired'].includes(r.status)) { delete db.requests[id]; gone.add(id); }
+    if (lab.has(r.customerId)) { delete db.requests[id]; gone.add(id); }
   }
   if (gone.size) {   // بقايا الطلبات المحذوفة (قيود وعمولات المختبر) تُحذف معها كي لا تبقى يتيمة
     db.ledger = (db.ledger || []).filter((e) => !gone.has(e.requestId));
