@@ -746,7 +746,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   if (ag && req.method === 'POST') {
     if (ag[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
     const paid = url.searchParams.get('paid') === '1';   // يقدّم تسجيل الصرف 4 أيام ويشغّل فحص «وصلت تلقائياً»
-    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, n: paid ? agePaid() : ageShares() })); return true;
+    res.writeHead(200, { 'content-type': 'application/json' }); const nn = paid ? agePaid() : ageShares(); try { const L = (store.data.ledger || []); console.log('LAB-AGE ledger=' + L.length + ' accrued=' + L.filter((e) => e.status === 'accrued').length + ' n=' + nn + ' reqs=' + Object.values(store.data.requests || {}).map((r) => r.status + ':' + (r.invoice && r.invoice.total)).join(',')); } catch (e) { console.log('LAB-AGE err ' + e.message); } res.end(JSON.stringify({ ok: true, n: nn })); return true;
   }
   const rs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/reset$/);
   if (rs && req.method === 'POST') {
