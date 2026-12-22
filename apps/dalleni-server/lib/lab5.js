@@ -204,7 +204,7 @@ function pt(r,x,y){const b=document.getElementById('f-'+r).getBoundingClientRect
 const F=document.getElementById('fing');
 async function fingerTo(r,x,y){await new Promise(s=>setTimeout(s,480));const [X,Y]=pt(r,x,y);F.style.left=(X-18)+'px';F.style.top=(Y-6)+'px';await sleep(700)}
 async function pressAt(r,x,y){const [X,Y]=pt(r,x,y);F.classList.add('press');const d=document.createElement('div');d.className='rip';d.style.left=X+'px';d.style.top=Y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),600);await sleep(180);F.classList.remove('press')}
-function park(r){const b=document.getElementById('f-'+r).getBoundingClientRect();F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height*0.55)+'px'}
+function park(r){const b=document.getElementById('f-'+r).getBoundingClientRect();F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height*0.30)+'px'}
 function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,45).join('، '):''))}
 // ── خطوات السيناريو
 async function tap(r,texts,c,o={}){
@@ -241,7 +241,7 @@ async function common(){
  await tap('worker',['عرضي'],'يفتح العرض',{opt:1,timeout:4});
  await tap('worker',['بسعري','100 ريال','١٠٠ ريال'],'يختار السعر',{opt:1,timeout:8});
  await tap('worker',['أرسل:'],'يرسل العرض',{opt:1,timeout:6});
- await tap('customer',['اختر فنياً'],'يصل العرض للعميل: يضغط «وصلك عرض · اختر فنياً» فتفتح صفحة الطلب',{timeout:70,opt:1});
+ await tap('customer',['اختر فنياً'],'(الواجهة القديمة فقط) فتح صفحة العروض',{timeout:4,opt:1});
  await see('customer',['اختيار'],'يصل العرض للعميل: السعر وموعد الوصول وتقييم الفني',60);
  await tap('customer',['اختيار'],'العميل يضغط «اختيار»');
  await tap('customer',['نعم'],'يؤكد اختياره',{opt:1,timeout:4});

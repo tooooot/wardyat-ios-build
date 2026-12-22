@@ -12,6 +12,7 @@ const DAY = 86400e3; const KEEP = 7 * DAY;
 const ROLE_AR = { c: 'العميل', t: 'الفني', s: 'المحل', a: 'مشرف الحي', m: 'المالك', e: 'المؤسسة الكافلة' };
 const TURN = { open_supervisor: 's', open_area: 'a', open_admin: 'm' };
 
+const engineCraft = (c) => { try { return require('./engine').craftName(c.root.craft); } catch (_) { return ''; } };
 const kind = (p) => String(p).split('.')[0];
 const meOf = (c) => (c.role === 't' ? `t.${c.workerId}` : c.role);
 const all = () => (d().dms = d().dms || {});
@@ -97,7 +98,7 @@ function view(c, party, { mark = true } = {}) {
   return {
     peer: other ? { party: other, name: nameOf(c, other), role: ROLE_AR[kind(other)] } : null,
     title: o.evidence ? th.pair.map((p) => nameOf(c, p)).join(' ↔ ') : nameOf(c, other),
-    sub: o.evidence ? 'دليل في الشكوى · قراءة فقط' : `${ROLE_AR[kind(other)]} · خاص من طلب #${c.root.id.slice(-4)}`,
+    sub: o.evidence ? 'دليل في الشكوى · قراءة فقط' : `${ROLE_AR[kind(other)]} · محادثة خاصة داخل طلب ${engineCraft(c)}`,
     banner: o.evidence ? 'تقرؤها لأنك تقرر في الشكوى المفتوحة على هذا الطلب.' : banner(c),
     readOnly: o.evidence || readOnlyAll(c),
     msgs: th.msgs.map((m, i) => ({ id: m.id, mine: m.from === o.me, from: m.from, name: nameOf(c, m.from), text: m.text, photo: m.photo || null, voice: m.voice || null, sec: m.sec || null, at: m.at, read: m.from === o.me && i < otherSeen })),
