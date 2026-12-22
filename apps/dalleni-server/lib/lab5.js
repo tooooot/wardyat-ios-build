@@ -214,6 +214,7 @@ async function tap(r,texts,c,o={}){
  log({tap:c,x:Math.round(f.x),y:Math.round(f.y),w:Math.round(f.w),h:Math.round(f.h),l:f.l});
  await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{file:!!o.file});await sleep(o.after||1600);return true}
 async function see(r,texts,c,t=60,o={}){if(STOP) throw new Error('أُوقف');N++;KIND='see';cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:t});if(f.error&&!o.opt) fail(r,c,f);await sleep(2200)}
+async function gone(r,texts,c,wait=25000){if(STOP) throw new Error('أُوقف');await sleep(wait);N++;KIND='see';cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:4});if(!f.error) fail(r,c,{error:'ما زال ظاهراً: '+texts.join('|')});await sleep(1500)}
 async function waitFor(r,texts,c,t){if(STOP) throw new Error('أُوقف');N++;KIND='wait';const t0=Date.now();const iv=setInterval(()=>cap(r,'⏳ '+c+' — '+Math.round((Date.now()-t0)/1000)+' ث'),1000);
  park(r);const f=await call(r,'find',{texts,timeout:t});clearInterval(iv);if(f.error) fail(r,c,f);await sleep(800)}
 async function type(r,text,c){if(STOP) throw new Error('أُوقف');N++;KIND='type';cap(r,c);await new Promise(s=>setTimeout(s,480));const kb=document.getElementById('kb-'+r);kb.style.display='block';
@@ -281,7 +282,7 @@ async function MONEY(){
   await tap('worker',['رقم الحوالة'],'يضغط خانة رقم الحوالة',{after:700});
   await type('worker','TRX240001','يكتب رقم الحوالة');
   await tap('worker',['سدّدتُ'],'يضغط «سدّدتُ»',{after:1500});
-  await see('worker',['تنتظر الإدارة تأكيده'],'الفني يرى: التحويل بانتظار تأكيد الإدارة',20);
+  await see('worker',['قيد التأكيد'],'الفني يرى: التحويل بانتظار تأكيد الإدارة',20);
   await tap('owner',['المالية'],'المالك يفتح «المالية»',{opt:1,timeout:6,after:1500});
   await see('owner',['وصل المبلغ، أكّده','حوالة'],'المالك يرى حوالة الفني بانتظار تأكيده',60);
   await tap('owner',['وصل المبلغ، أكّده'],'المالك: «وصل المبلغ، أكّده»');
@@ -289,7 +290,7 @@ async function MONEY(){
   await tap('worker',['ملفي'],'الفني يغادر «الأرباح» ليُحدَّث كشفه',{opt:1,timeout:6,after:1200});
   await tap('worker',['المالية'],'ويعود إليها: هل يرى أن عمولته سُوّيت؟',{after:2200});
   await see('worker',['فاتورة'],'الفني: كشفه بعد تأكيد المالك: المستحق صفر والطلب مسدَّد',20);
-  await tap('area',['الأشخاص'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
+  await tap('area',['فريقي'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
   await tap('area',['الطلبات'],'ويعود إليه',{opt:1,timeout:6,after:2200});
   await see('area',['دخلك'],'المشرف: دخله من عمولة طلب محله بعد التسوية',30)}
 // ── المال 2: تسوية حصتي المحل والمشرف حتى «وصلتني»
@@ -300,10 +301,10 @@ async function SETTLE(){
   await see('owner',['اصرف حصص الشهر'],'تظهر للمالك مهمة واحدة: صرف حصص الشهر للمحل والمشرف',60);
   await tap('owner',['حوّلت 7 ريال'],'المالك يحوّل من بنكه ثم يضغط «حوّلت 7 ريال، سجّلها»');
   await tap('owner',['نعم، نفّذ'],'يؤكد: «نعم، نفّذ»',{after:1800});
-  await tap('shop',['الطلبات'],'صاحب المحل يفتح «الرئيسية»',{opt:1,timeout:6,after:1800});
+  await tap('shop',['المالية'],'صاحب المحل يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('shop',['صُرفت لك حصة'],'المحل يُسأل: هل وصلت حصتك؟',40);
   await tap('shop',['وصلتني'],'المحل: «وصلتني»');
-  await tap('area',['الأشخاص'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
+  await tap('area',['فريقي'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
   await tap('area',['الطلبات'],'ويعود',{opt:1,timeout:6,after:2200});
   await see('area',['استلمت 2'],'المشرف يرى أنه استلم 2 ريال',30)}
 // ── المال ٣: المحل لا يضغط شيئاً، وبعد 3 أيام تُعتبر الحصة واصلة وحدها
@@ -314,12 +315,12 @@ async function AUTOACK(){
   await see('owner',['اصرف حصص الشهر'],'تظهر للمالك مهمة صرف حصص الشهر',60);
   await tap('owner',['حوّلت 7 ريال'],'المالك يحوّل ثم يسجّل');
   await tap('owner',['نعم، نفّذ'],'يؤكد: «نعم، نفّذ»',{after:1800});
-  await tap('shop',['الطلبات'],'صاحب المحل يفتح «الرئيسية»',{opt:1,timeout:6,after:1800});
+  await tap('shop',['المالية'],'صاحب المحل يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('shop',['صُرفت لك حصة'],'المحل يُسأل «هل وصلت؟» — ولن يضغط شيئاً',40);
   await fetch(location.pathname.replace(/\\/$/,'')+'/age?paid=1',{method:'POST'});
-  await tap('shop',['عمولاتي'],'مرّت 3 أيام بلا اعتراض: المحل يفتح «عمولاتي»',{opt:1,timeout:6,after:1500});
-  await tap('shop',['اليوم'],'ويعود إلى «اليوم»',{timeout:10,after:2500});
-  await see('shop',['فريقك الآن'],'اختفى سؤال «هل وصلت؟» من «اليوم»: اعتُبرت الحصة واصلة تلقائياً',40)}
+  await tap('shop',['الطلبات'],'مرّت 3 أيام بلا اعتراض: المحل يغادر «المالية»',{timeout:10,after:1500});
+  await tap('shop',['المالية'],'ويعود إلى «المالية»',{timeout:10,after:2500});
+  await gone('shop',['صُرفت لك حصة'],'اختفى سؤال «هل وصلت؟»: اعتُبرت الحصة واصلة تلقائياً')}
 // ── سيناريوهات التوظيف: الداعي يضيف شخصاً بالاسم والجوال، فيصل «المدعو» (الجوال الجديد) رابطه ويرى صفحته
 async function invite(r,kindTxt){
  await tap(r,['أكتب الاسم والرقم'],'يضغط «أكتب الاسم والرقم»',{after:900});
