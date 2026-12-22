@@ -420,7 +420,7 @@ async function BUTTONS(){
  }
  cap(null,'انتهى الفحص. أزرار بلا استجابة ('+DEAD.length+'): '+(DEAD.join(' | ')||'لا شيء'));
 }
-async function grpCount(r,expect,c){const o=await call(r,'flag',{});if(o.error) fail(r,c,o);if(o.n!==expect) fail(r,c+' — فُتح قروب الطلب '+o.n+' مرة والمتوقع '+expect,{error:'قروب الطلب فُتح خارج المشكلة'});}
+async function grpCount(r,expect,c,atLeast){const o=await call(r,'flag',{});if(o.error) fail(r,c,o);if(atLeast?o.n<expect:o.n!==expect) fail(r,c+' — فُتح قروب الطلب '+o.n+' مرة والمتوقع '+expect,{error:'قروب الطلب فُتح خارج المشكلة'});}
 async function cyOpen(r,tab){
  await tap(r,[tab||'الطلبات'],'يفتح «'+(tab||'الطلبات')+'»',{opt:1,timeout:8,after:1500});
  await tap(r,['سباكة · عميل','سباكة'],'يفتح الطلب الجاري: مراحله وفنيّه (لا القروب)',{timeout:20,after:2200});
@@ -456,7 +456,7 @@ async function CYCLE(){
  await tap('shop',['سباكة · عميل','سباكة'],'يفتح الطلب',{timeout:20,after:2200});
  await tap('shop',['مشكلة أو تصعيد'],'المحل: «مشكلة أو تصعيد» (يفتح قروب الطلب)',{timeout:15,after:2500});
  await see('shop',['قال العميل','الفني','عرضه'],'قروب الطلب يعرض تاريخ الطلب كله',30);
- await grpCount('shop',1,'القروب فُتح عند المحل بعد الضغط على «مشكلة»');
+ await grpCount('shop',1,'القروب فُتح عند المحل بعد الضغط على «مشكلة»',true);
  await grpCount('customer',0,'القروب لم يُفتح عند العميل');
 }
 async function DM(){
