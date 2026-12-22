@@ -868,6 +868,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     o.innerHTML = '<div class=sub style="text-align:center;margin:60px 0">جارٍ التحميل…</div>'; document.body.appendChild(o);
     load(); CT = setInterval(load, 6000);
   };
+  window.__cyStop = function () { clearInterval(CT); CUR = null; };
   window.cyGroup = function () { var id = CUR && CUR.id; stop(); if (id) window.openReal(id); };
   window.cyDm = function (k) {
     if (!CUR) return; var id = CUR.id, pre = { c: 'c', t: 't.', s: 's', a: 'a', m: 'm' }[k];
@@ -906,3 +907,12 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     return r;
   };
 })();
+
+/* ضغط تبويب في الشريط السفلي يغلق شاشات الدورة والمحادثة المفتوحة فوق التطبيق (الشريط ظاهر دائماً، فيجب أن يعمل) */
+document.addEventListener('click', function (e) {
+  try {
+    if (!e.target.closest || !e.target.closest('#nav')) return;
+    ['cyPg', 'dmPg', 'prsPg'].forEach(function (id) { var o = document.getElementById(id); if (o) o.remove(); });
+    if (typeof window.__cyStop === 'function') window.__cyStop();
+  } catch (x) {}
+}, true);
