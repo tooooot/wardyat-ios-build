@@ -58,7 +58,7 @@ function open(user, requestId, ctx = {}) {
   if (root.customerId === user.id) role = 'c';
   else if (chain.some((x) => mine.includes(x.assignedWorkerId))) { role = 't'; workerId = [...chain].reverse().find((x) => mine.includes(x.assignedWorkerId)).assignedWorkerId; }
   else if (who && who.role === 'owner') role = 'm';
-  else if (shop && shop.userId === user.id) role = 's';
+  else if (shop && (shop.userId === user.id || ((() => { try { return (require('./partners').byShop(shop.id) || {}).userId; } catch (_) { return null; } })() === user.id))) role = 's';   // صاحب المحل: مالك سجل المحل أو شريكه المرتبط به
   else if (areaUsers(shop).some((u) => u.id === user.id) || (who && who.role === 'area' && ctx.inScope && ctx.inScope(who, root))) role = 'a';
   else if ((estOf(chain) || {}).userId === user.id) role = 'e';
   if (!role) return null;
