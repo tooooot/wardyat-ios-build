@@ -149,7 +149,7 @@ exp = {'full': st == 'done' and rating == 5, 'low': st == 'done' and rating == 1
        'chase': st in ('cancelled', 'closed') or bool((r.get('chase') or {}).get('closedAt')), 'nofind': st in ('waiting', 'searching', 'open')}
 if SCN.startswith('r'):
     iv = lab_invites(); log('دعوات التوظيف:', [(v.get('type'), v.get('name'), bool(v.get('openedAt'))) for v in iv])
-    want = {'rteam': 'worker', 'rworker': 'worker', 'rshop': 'shop', 'rshopw': 'worker'}[SCN]
+    want = {'rteam': 'shop', 'rworker': 'shop', 'rshop': 'shop', 'rshopw': 'worker'}[SCN]
     exp[SCN] = any(v.get('type') == want and (SCN != 'rteam' or v.get('openedAt')) for v in iv)
     if ok and not exp[SCN]: ok = False; why = 'لم تُنشأ الدعوة المطلوبة في قاعدة البيانات'
 if SCN == 'money':
