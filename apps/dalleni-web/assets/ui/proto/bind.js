@@ -752,7 +752,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 /* ===== مهام المشرف والمالك الحقيقية (من الخادم): صرف الحصص، اعتراضات العمولة، ربط الفنيين… كل إجراء بضغطة المستخدم وتأكيده ===== */
 (function () {
   var A = window.APP; if (!A || !/^(own|sup|shop|tech)$/.test(A.role)) return;
-  var EP = A.role === 'tech' ? '/api/worker/tasks' : A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/tasks' : null) : '/api/admin/actions'; if (!EP) return;
+  var EP = A.role === 'tech' ? '/api/worker/tasks' : A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/tasks' : null) : '/api/admin/tasks'; if (!EP) return;
   var ACT = null, SEL = -1, BUSY = 0;
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function arn(n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
