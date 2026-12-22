@@ -427,6 +427,7 @@ async function cyOpen(r,tab){
  await see(r,['مراحل الطلب'],'ظهرت شاشة دورة الطلب بمراحلها',15);
 }
 async function CYCLE(){
+ await call('worker','pos',{lat:21.5290,lng:39.1580});   // الفني بعيد 3 كم: يظهر خط الطريق والوقت
  await FULL(0, async()=>{
   // التتبع داخل التطبيق: خط الطريق والوقت المتوقع عند العميل والفني
   try{await see('customer',['دقيقة · '],'العميل يرى على خريطته الوقت المتوقع لوصول الفني (من الطريق الحقيقي)',25)}catch(e){const dd=await call('customer','diag',{});throw new Error(e.message+' | تشخيص: '+JSON.stringify(dd).slice(0,900))}
@@ -446,6 +447,7 @@ async function CYCLE(){
   await dmSay('worker','نعم في الطريق','الفني يرد على الخاص');
   await tap('worker',['رجوع'],'يرجع من الخاص',{opt:1,timeout:5,after:1200});
   await tap('worker',['الرئيسية'],'الفني يعود إلى خريطة دورته',{opt:1,timeout:6,after:1500});
+  await call('worker','pos',{lat:21.5433,lng:39.1728});   // يصل الفني إلى بيت العميل
  });
  // دورة كاملة حتى التحصيل والتقييم بلا فتح قروب الطلب عند أحد
  for(const r of ['customer','worker','shop','area','owner']) await grpCount(r,0,'دورة الطلب انتهت ولم يُفتح القروب عند «'+r+'»');

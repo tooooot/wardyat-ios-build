@@ -5,8 +5,8 @@
   if (window.__lab5) return; window.__lab5 = 1;
   // موقع ثابت للجوالات التجريبية (حي الفيصلية بجدة) بلا طلب إذن من المتصفح: الفني والعميل في المكان نفسه
   try {
-    var POS = { coords: { latitude: /worker/.test(location.hostname) ? 21.5290 : 21.5433, longitude: /worker/.test(location.hostname) ? 39.1580 : 39.1728, accuracy: 8, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() };
-    var geo = { getCurrentPosition: function (ok) { setTimeout(function () { POS.timestamp = Date.now(); ok(POS); }, 50); },
+    var POS = { coords: { latitude: 21.5433, longitude: 39.1728, accuracy: 8, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() };
+    window.__POS = POS; var geo = { getCurrentPosition: function (ok) { setTimeout(function () { POS.timestamp = Date.now(); ok(POS); }, 50); },
       watchPosition: function (ok) { setTimeout(function () { POS.timestamp = Date.now(); ok(POS); }, 50); return 1; }, clearWatch: function () {} };
     Object.defineProperty(navigator, 'geolocation', { get: function () { return geo; }, configurable: true });
     if (navigator.permissions && navigator.permissions.query) { var q = navigator.permissions.query.bind(navigator.permissions);
@@ -156,6 +156,7 @@
       else if (d.cmd === 'click') { if (!last) out = { error: 'لا عنصر' }; else { if (a.file) window.__lab5file = true; click(last); out = { ok: true }; } }
       else if (d.cmd === 'type') out = await type(a.text);
       else if (d.cmd === 'diag') { var dg = []; protoDocs(document, 0, 0, []).forEach(function (D) { try { var w = D.d.defaultView, e = D.d.getElementById('CmE') || D.d.getElementById('TmE'); dg.push({ rte: w.RTE || null, chip: e ? e.textContent : null, rq: w.RQ ? { st: w.RQ.status, w: w.RQ.worker ? [w.RQ.worker.lat, w.RQ.worker.lng] : null, lat: w.RQ.lat, lng: w.RQ.lng } : null, ap: !!w.AP, rtd: w.__RTD || null, api: w.AP ? w.AP.api : null, L: !!w.L, cmL: !!D.d.getElementById('CmL') }); } catch (_) {} }); out = { dg: dg }; }
+      else if (d.cmd === 'pos') { try { window.__POS.coords.latitude = a.lat; window.__POS.coords.longitude = a.lng; out = { ok: true }; } catch (e) { out = { error: String(e) }; } }
       else if (d.cmd === 'flag') { var n = 0; protoDocs(document, 0, 0, []).forEach(function (D) { try { n += D.d.defaultView.__grp || 0; } catch (_) {} }); out = { n: n }; }
       else if (d.cmd === 'probe') out = await probe(a.i);
       else if (d.cmd === 'enter') out = enter();
