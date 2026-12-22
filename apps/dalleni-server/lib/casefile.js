@@ -237,7 +237,7 @@ function view(c, opts = {}) {
     people,
     nav: (c.role === 't' && currentTech && ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working'].includes(c.current.status) && Number.isFinite(Number(c.current.lat)) && Number.isFinite(Number(c.current.lng))) ? { lat: Number(c.current.lat), lng: Number(c.current.lng) } : null,
     canOps: ['a', 'm'].includes(c.role) && ['searching', 'waiting', 'open'].includes((c.current || c.root).status),
-    id: root.id, role: c.role, craft: engine.craftName(root.craft), title: `ملف #${root.id.slice(-4)} · ${engine.craftName(root.craft)}`,
+    id: root.id, role: c.role, craft: engine.craftName(root.craft), title: `${c.role === 'c' ? 'طلبك' : ((d().users[root.customerId] || {}).name || 'العميل')} · ${engine.craftName(root.craft)}`,
     header: { visits: vs.length, techs: new Set(vs.map((v) => v.workerId)).size, days: Math.max(1, Math.ceil((now() - root.createdAt) / DAY)), complaint: t ? (t.status === 'open_supervisor' ? 'شكوى مفتوحة' : ['open_area', 'open_admin'].includes(t.status) ? 'شكوى مصعّدة' : 'شكوى مغلقة') : null, with: c.role === 'c' ? null : stageName(t) },
     items: items(c), visits: vs, money: moneyRows(c).filter((m) => sees(c, m)).map(({ see, onlyWorker, ...m }) => m), moneyKinds: moneyKinds(c),
     team: vs.map((v) => ({ id: v.workerId, name: v.name })),

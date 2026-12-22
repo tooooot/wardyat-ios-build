@@ -197,7 +197,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms*(+document.getElementById('spd').
 let STOP=false,N=0;
 let KIND='';
 function log(o){try{fetch(location.pathname.replace(/\\/$/,'')+'/log',{method:'POST',body:JSON.stringify(o),keepalive:true})}catch(_){}}
-function cap(r,t,err){const c=document.getElementById('cap');c.className=err?'err':'';if(r||err)log({n:N,r,t,k:KIND});c.innerHTML=(N?'<span class="n">'+N+'</span>':'')+(r?'<span class="who">'+NAME[r]+'</span>':'')+'<span>'+t+'</span>';
+function cap(r,t,err){LASTP=Date.now();const c=document.getElementById('cap');c.className=err?'err':'';if(r||err)log({n:N,r,t,k:KIND});c.innerHTML=(N?'<span class="n">'+N+'</span>':'')+(r?'<span class="who">'+NAME[r]+'</span>':'')+'<span>'+t+'</span>';
  document.querySelectorAll('figure').forEach(f=>f.classList.toggle('on',!!r&&f.id==='g-'+r));
  if(r&&r!==FOC){FOC=r;layout()}}
 function pt(r,x,y){const b=document.getElementById('f-'+r).getBoundingClientRect();const s=b.width/390;return [b.left+x*s,b.top+y*s]}
@@ -568,6 +568,13 @@ async function run(k){
  document.querySelectorAll('.play').forEach(b=>b.disabled=false);document.getElementById('stop').style.display='none';document.body.classList.remove('run');
 }
 function stop(){STOP=true}
+// حارس التعليق: إن لم تتقدم الخطوات 100 ثانية يُسجَّل في الخادم ما يظهر فعلاً على الجوالات الخمسة
+let LASTP=Date.now();
+setInterval(async()=>{if(!document.body.classList.contains('run')) {LASTP=Date.now();return}
+ if(Date.now()-LASTP<100000) return; LASTP=Date.now();
+ const out={};for(const r of Object.keys(NAME)){try{const f=await call(r,'find',{texts:['\u0001'],timeout:1});out[r]=f.seen?f.seen.slice(0,30):f.error}catch(e){out[r]=String(e)}}
+ log({stall:N,last:document.getElementById('cap').textContent.slice(0,160),seen:out});
+ cap(null,'⚠️ توقف التقدم عند الخطوة '+N+' — سُجّل ما على الجوالات في سجل المختبر',true)},10000);
 </script></body></html>`;
 }
 
