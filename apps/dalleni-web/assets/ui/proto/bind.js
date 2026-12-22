@@ -916,3 +916,25 @@ document.addEventListener('click', function (e) {
     if (typeof window.__cyStop === 'function') window.__cyStop();
   } catch (x) {}
 }, true);
+
+/* ===== المالك: «صرف حصص الشهر» في المالية. ضغطتان: الأولى تعرض التأكيد، الثانية تسجّل (لا شيء يُنفَّذ بلا ضغطة المالك) ===== */
+(function () {
+  var A = window.APP; if (!A || A.role !== 'own' || typeof window.pFinOwn !== 'function') return;
+  var ASK = 0, BUSY = 0;
+  function say(t) { try { window.__bh.say(t); } catch (e) {} }
+  window.ownPayAsk = function (v) { ASK = v; window.draw(); };
+  window.ownPayGo = function () {
+    if (BUSY) return; BUSY = 1;
+    fetch(A.api + '/api/admin/payouts/settle', { method: 'POST', headers: { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'تعذّر'); return j; }); })
+      .then(function (j) { BUSY = 0; ASK = 0; say('سُجّل صرف ' + j.entries + ' حصة (' + j.sum + ' ريال)'); window.draw(); })
+      .catch(function (e) { BUSY = 0; ASK = 0; say(e.message); window.draw(); });
+  };
+  var _f = window.pFinOwn;
+  window.pFinOwn = function () {
+    var c = ASK
+      ? '<div class=c style="border:2px solid #e8a600;background:#fff8e1"><b>تأكيد صرف حصص الشهر</b><div class=sub style="margin:6px 0">لا يحوّل التطبيق مالاً. اضغط «سجّلتُ التحويل» بعد أن تحوّل حصص المحلات والمشرفين من بنكك، فيُسجَّل الصرف ويصلهم إشعار «هل وصلت؟».</div><div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0" onclick="ownPayGo()">سجّلتُ التحويل</div><div class="btn line" style="flex:1;margin:0" onclick="ownPayAsk(0)">إلغاء</div></div></div>'
+      : '<div class=c><b>💸 صرف حصص الشهر</b><div class=sub style="margin:4px 0 8px">حصص المحلات والمشرفين عن الشهر الماضي</div><div class="btn" style="margin:0" onclick="ownPayAsk(1)">اصرف حصص الشهر</div></div>';
+    return c + _f.apply(this, arguments);
+  };
+})();
