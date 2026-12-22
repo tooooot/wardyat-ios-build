@@ -139,7 +139,8 @@
       if (o.e.tagName === 'INPUT' || o.e.tagName === 'TEXTAREA') return;
       if (o.e.closest && o.e.closest('#nav,.nav')) return;
       var D = null; try { D = o.e.ownerDocument; if (D.getElementById('nav') && D.getElementById('nav').contains(o.e)) return; } catch (_) {}
-      if (SKIP.test(o.l) || seen[o.l]) return; seen[o.l] = 1; els.push(o);
+      var clk = o.e.getAttribute('onclick') || (o.e.closest && o.e.closest('[onclick]')) || /^(BUTTON|A)$/.test(o.e.tagName) || /(^| )(btn|opt2|chip)( |$)/.test(o.e.className || '');
+      if (!clk || SKIP.test(o.l) || seen[o.l]) return; seen[o.l] = 1; els.push(o);
     });
     if (i >= els.length) return { n: els.length };
     var el = els[i], before = sigAll(), fc = window.__fc || 0;
