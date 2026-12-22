@@ -15,6 +15,7 @@ const SCHEME = LOCAL ? 'http' : 'https';
 const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
 const SCENARIOS = [
+  ['dm','▶ المراسلة الخاصة: المحل والفني والعميل يتراسلون على الخاص داخل الطلب، والخصوصية'],
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
   ['autoack','▶ المال ٣: المحل لا يرد، وبعد ٣ أيام تُعتبر الحصة واصلة تلقائياً'], ['settle','▶ المال ٢: تسوية حصتي المحل والمشرف حتى «وصلتني»'], ['money','▶ المال: من طلب العميل حتى التسوية (إيصاله، أرباح الفني، دخل المحل والمشرف، سداد العمولة وتأكيد المالك)'], ['n_shopteam','▶ جديد ١: المحل يدعو فنياً من «فريقي»'],['n_techteam','▶ جديد ٢: الفني يدعو زميلاً من «فريقي»'],['n_users','▶ جديد ٣: المالك يرى «كل المسجّلين» ويصفّيهم'],['n_profile','▶ جديد ٤: «ملفي» للمالك: ربط الحساب وبيئة التجربة'],['n_techfin','▶ جديد ٥: الفني يفتح «المالية» ويضغط سداد العمولة'],['n_nav','▶ جديد ٦: الفني المعيّن يرى زر «قُد إلى بيت العميل»'], ['n_chat','▶ جديد ٧: مراسلة خاصة بين العميل والفني، وملف الفني بآرائه وأوسمته'],['rteam', '▶ توظيف: المالك يرى جيشه ويتحوّل لون المدعو'], ['rworker', '▶ توظيف: المالك يدعو فنياً'], ['rshop', '▶ توظيف: المشرف يدعو محلاً'], ['rshopw', '▶ توظيف: المحل يدعو فنياً'],
   ['camp','▶ الحملة: المالك يفتح تبويب «الحملة» ويرى قوائم حي المنتزهات'],
@@ -152,7 +153,7 @@ iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-ori
 @keyframes rip{to{transform:scale(3.4);opacity:0}}
 </style></head><body>
 <header><div><h1>معلم: الجوالات الخمسة</h1><p>حسابات تجريبية معزولة، لا يُراسَل أي شخص حقيقي</p></div>
-<div class="tools">${SCENARIOS.map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('')}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
+<div class="tools">${SCENARIOS.filter(([k]) => process.env.LAB5_ALL || k === 'dm').map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('')}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
 <span>السرعة</span><select id="spd"><option value="1.6">بطيء</option><option value="1" selected>عادي</option><option value=".6">سريع</option></select>
 <span>العرض</span><select id="mode" onchange="FOC=null;layout()"><option value="auto" selected>تركيز على النشط</option><option value="eq">متساوية</option></select></div></header>
 <div id="cap" class="idle">اضغط ▶ لتشغيل سيناريو، أو اضغط اسم أي جوال لتكبيره</div>
@@ -349,7 +350,48 @@ async function newcomer(){
  {const u=new URL(j.link,location.href);await call('customer','go',{url:ORIG('customer')+u.pathname+u.search})}
  N++;KIND='see';cap('customer','المدعو يرى صفحة دعوته: اسمه وزرّا الدخول بجوجل وآبل');await sleep(9000);
 }
+
+// ── المراسلة الخاصة بين أعضاء الطلب (قرار 2026-12-10): ضغطة على صورة الشخص ← «مراسلة خاصة»، ولا يراها غير الطرفين
+async function dmOpen(r,who,c){
+ await tap(r,['صورة '+who],c,{timeout:25,after:1500});
+ await tap(r,['مراسلة خاصة'],'«مراسلة خاصة» من صفحة الشخص',{after:1800,timeout:15});
+}
+async function dmSay(r,text,c){
+ await tap(r,['اكتب رسالة خاصة'],'يضغط خانة الرسالة الخاصة',{after:500,timeout:10});
+ await type(r,text,c);
+ await tap(r,['إرسال خاص'],'«إرسال خاص»',{after:1800,timeout:10});
+}
+async function dmOpenOrder(r,tab){
+ await tap(r,[tab||'الطلبات'],'يفتح «'+(tab||'الطلبات')+'»',{opt:1,timeout:8,after:1500});
+ await tap(r,['سباكة · عميل','سباكة'],'يفتح قروب الطلب من قائمته',{opt:1,timeout:20,after:2500});
+}
+async function DM(){
+ await common();
+ // المحل ← الفني
+ await dmOpenOrder('shop');
+ await dmOpen('shop','الفني','المحل يضغط صورة الفني داخل قروب الطلب');
+ await dmSay('shop','هل معك قطع','المحل يكتب للفني على الخاص');
+ await see('shop',['هل معك قطع'],'ظهرت رسالة المحل في محادثتهما الخاصة',20);
+ // الفني يرى ويردّ
+ await dmOpenOrder('worker');
+ await dmOpen('worker','المحل','الفني يضغط صورة المحل داخل القروب');
+ await see('worker',['هل معك قطع'],'الفني يرى رسالة المحل الخاصة',30);
+ await dmSay('worker','نعم معي','الفني يرد على المحل');
+ await see('worker',['نعم معي'],'ردّ الفني ظهر عنده',20);
+ // المحل يرى الرد
+ await see('shop',['نعم معي'],'المحل يرى ردّ الفني بلا إعادة فتح',30);
+ // العميل ← الفني (محادثة أخرى منفصلة)
+ await dmOpenOrder('customer','الطلبات');
+ await dmOpen('customer','الفني','العميل يضغط صورة الفني');
+ await dmSay('customer','كم تبقى','العميل يكتب للفني على الخاص');
+ await see('customer',['كم تبقى'],'ظهرت رسالة العميل في محادثته الخاصة مع الفني',20);
+ // الخصوصية: العميل لا يرى رسالة المحل والفني
+ N++;KIND='see';cap('customer','العميل لا يرى «هل معك قطع» — خاصة بين المحل والفني فقط');await sleep(4000);
+ const gone=await call('customer','find',{texts:['هل معك قطع'],timeout:3});
+ if(!gone.error) fail('customer','الخصوصية: العميل رأى رسالة ليست له',{error:'ظهرت'});
+}
 const SC={
+ dm:DM,
  complaint:async()=>{
   await FULL();
   await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» داخل قروب الطلب',{opt:1,timeout:5,after:600});

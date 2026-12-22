@@ -53,7 +53,7 @@ if SCN == 'camp':   # بيانات تجربة للحملة: حي المنتزه�
     json.dump(_d, open(os.path.join(DB, 'db.json'), 'w'), ensure_ascii=False)
 
 env = dict(os.environ, DB_FILE=os.path.join(DB, 'db.json'), ADMIN_KEY='scn-key', APP_PREVIEW_KEY=PREV, AUTH_SECRET='scn', BASE_URL=f'http://127.0.0.1:{PORT}',
-           PORT=str(PORT), DEV_OTP='1', EXPANSION='0', SECRETARY='0', LAB5_LOCAL=f'{DOM}:{PORT}')
+           PORT=str(PORT), DEV_OTP='1', EXPANSION='0', SECRETARY='0', LAB5_ALL='1', LAB5_LOCAL=f'{DOM}:{PORT}')
 srv = subprocess.Popen(['node', 'server.js'], cwd=SERVER, env=env, stdout=open(os.path.join(OUT, 'server.log'), 'w'), stderr=subprocess.STDOUT)
 for _ in range(60):
     try:
