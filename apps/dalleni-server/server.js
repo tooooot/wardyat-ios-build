@@ -879,28 +879,6 @@ async function api(req, res, url) {
   if (!user) return fail(res, 401, 'سجّل الدخول أولاً');
   if (now() - (user.seenAt || 0) > 120e3) { user.seenAt = now(); store.save(); }   // آخر ظهور: يلوّن شجرة المالك
 
-  /* مسار الطريق داخل التطبيق: خط الطريق والمسافة والوقت المتوقع. الخادم يستعلم عن OSRM ويخزّن النتيجة، فلا تُكشف مواقع المستخدمين لجهة خارجية بهوياتهم */
-  if (p === '/api/route' && m === 'GET') {
-    const q = (k) => String(url.searchParams.get(k) || '').split(',').map(Number);
-    const [a1, a2] = q('from'), [b1, b2] = q('to');
-    if (![a1, a2, b1, b2].every((x) => Number.isFinite(x)) || Math.abs(a1) > 90 || Math.abs(b1) > 90 || Math.abs(a2) > 180 || Math.abs(b2) > 180) return fail(res, 400, 'إحداثيات غير صالحة');
-    const key = [a1, a2, b1, b2].map((x) => x.toFixed(3)).join(',');
-    global.__routeCache = global.__routeCache || new Map();
-    const hit = global.__routeCache.get(key);
-    if (hit && now() - hit.at < 120e3) return send(res, 200, hit.v);
-    const hav = () => { const R = 6371, r = (x) => x * Math.PI / 180, dl = r(b1 - a1), dg = r(b2 - a2); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a1)) * Math.cos(r(b1)) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
-    let v = null;
-    try {
-      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000);
-      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a2},${a1};${b2},${b1}?overview=full&geometries=geojson`, { signal: ctl.signal, headers: { 'user-agent': 'moallem-route/1' } }); clearTimeout(tm);
-      const j = await r.json(); const rt = j && j.routes && j.routes[0];
-      if (rt) v = { ok: true, km: Math.round(rt.distance / 100) / 10, min: Math.max(1, Math.round(rt.duration / 60)), coords: rt.geometry.coordinates.map((c) => [c[1], c[0]]), src: 'route' };
-    } catch (_) {}
-    if (!v) { const km = hav() * 1.3; v = { ok: true, km: Math.round(km * 10) / 10, min: Math.max(1, Math.round(km / 30 * 60)), coords: [[a1, a2], [b1, b2]], src: 'line' }; }
-    global.__routeCache.set(key, { at: now(), v }); if (global.__routeCache.size > 500) global.__routeCache.clear();
-    return send(res, 200, v);
-  }
-
   if (p === '/api/support') {
     db().support = db().support || {}; const th = db().support[user.id] = db().support[user.id] || { userId: user.id, name: user.name || user.phone || 'عميل', messages: [], unread: 0, at: 0 };
     if (m === 'GET') return send(res, 200, { messages: th.messages.slice(-100), to: th.partnerId ? 'supervisor' : 'admin' });
