@@ -120,6 +120,17 @@ try:
         b.close()
 except Exception as e:
     why = f'استثناء: {e}'
+if SCN == 'dm':
+    import urllib.request
+    time.sleep(1)
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    for role, tok in ((d.get('lab5') or {}).get('tokens') or {}).items():
+        try:
+            rq = urllib.request.Request(f'http://127.0.0.1:{PORT}/api/me/inbox', headers={'Authorization': 'Bearer ' + tok})
+            j = json.load(urllib.request.urlopen(rq, timeout=10))
+            log('صندوق', role, [(i.get('kind'), (i.get('title') or '')[:20], len(i.get('dms') or [])) for i in j.get('items', [])])
+        except Exception as e:
+            log('صندوق', role, 'خطأ', repr(e)[:80])
 srv.terminate()
 # عدد خطوات المستخدم لكل دور (من سجل الصفحة): ضغطة/كتابة/مفتاح. «see» و«wait» ليستا خطوات مستخدم
 def steps():
@@ -152,16 +163,6 @@ if SCN.startswith('r'):
     want = {'rteam': 'shop', 'rworker': 'shop', 'rshop': 'shop', 'rshopw': 'worker'}[SCN]
     exp[SCN] = any(v.get('type') == want and (SCN != 'rteam' or v.get('openedAt')) for v in iv)
     if ok and not exp[SCN]: ok = False; why = 'لم تُنشأ الدعوة المطلوبة في قاعدة البيانات'
-if SCN == 'dm':
-    import urllib.request
-    d = json.load(open(os.path.join(DB, 'db.json')))
-    for role, tok in ((d.get('lab5') or {}).get('tokens') or {}).items():
-        try:
-            rq = urllib.request.Request(f'http://127.0.0.1:{PORT}/api/me/inbox', headers={'Authorization': 'Bearer ' + tok})
-            j = json.load(urllib.request.urlopen(rq, timeout=10))
-            log('صندوق', role, [(i.get('kind'), (i.get('title') or '')[:20], len(i.get('dms') or [])) for i in j.get('items', [])])
-        except Exception as e:
-            log('صندوق', role, 'خطأ', repr(e)[:80])
 if SCN == 'money':
     d = json.load(open(os.path.join(DB, 'db.json')))
     cs = [c for c in d.get('commissions', []) if c.get('requestId') == r.get('id')]
