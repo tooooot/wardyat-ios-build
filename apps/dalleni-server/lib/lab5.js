@@ -145,7 +145,7 @@ figcaption span{display:flex;gap:4px}figcaption button,figcaption a{background:#
 .ph{position:relative;width:calc(390px*var(--s));height:calc(844px*var(--s));border-radius:calc(44px*var(--s));border:calc(10px*var(--s)) solid #000;transition:width .45s,height .45s;box-shadow:0 0 0 2px #333,0 12px 30px #0008;overflow:hidden;background:#fff;box-sizing:content-box}
 figure.on .ph{box-shadow:0 0 0 3px #FFD13C,0 0 28px #FFD13Caa}
 iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-origin:top right;transition:transform .45s}
-.kb{display:none;position:absolute;left:0;right:0;bottom:0;height:30%;background:#d1d4db;padding:6px 4px;box-sizing:border-box;direction:rtl}
+.kb{display:none;position:absolute;left:0;right:0;bottom:0;height:40%;background:#d1d4db;padding:6px 4px;box-sizing:border-box;direction:rtl}
 .kb div{display:flex;justify-content:center;gap:3px;margin:4px 0}.kb i{font-style:normal;background:#fff;color:#111;border-radius:5px;flex:1;max-width:28px;height:calc(36px*var(--s));display:grid;place-items:center;font-size:calc(17px*var(--s));box-shadow:0 1px 0 #8a8f99}
 .kb i.hit{background:#FFD13C}
 #fing{position:fixed;left:-200px;top:-200px;width:54px;height:54px;opacity:.92;pointer-events:none;z-index:99;filter:drop-shadow(0 4px 6px #000a);transition:left .65s ease,top .65s ease,transform .15s;transform-origin:28% 8%}
@@ -194,8 +194,8 @@ addEventListener('resize',layout);
 document.querySelectorAll('figcaption b').forEach((b,i)=>b.parentElement.addEventListener('click',e=>{if(e.target.closest('button,a'))return;FOC=FOC===RS[i]?null:RS[i];document.getElementById('mode').value='auto';layout()}));
 layout();
 // ── لوحة مفاتيح مرسومة فوق الجوال أثناء الكتابة
-const ROWS=['ض ص ث ق ف غ ع ه خ ح ج','ش س ي ب ل ا ت ن م ك ط','ئ ء ؤ ر لا ى ة و ز ظ د'];
-document.querySelectorAll('.kb').forEach(k=>k.innerHTML=ROWS.map(r=>'<div>'+r.split(' ').map(c=>'<i>'+c+'</i>').join('')+'</div>').join('')+'<div><i style="max-width:60%">مسافة</i></div>');
+const ROWS=['1 2 3 4 5 6 7 8 9 0','ض ص ث ق ف غ ع ه خ ح ج','ش س ي ب ل ا ت ن م ك ط','ئ ء ؤ ر ى ة و ز ظ د','أ إ آ ( ) : . - ؟ !'];
+document.querySelectorAll('.kb').forEach(k=>k.innerHTML=ROWS.map(r=>'<div>'+r.split(' ').map(c=>'<i>'+c+'</i>').join('')+'</div>').join('')+'<div><i data-k=" " style="max-width:60%">مسافة</i></div>');
 // ── مراسلة الجوالات
 let seq=0;const wait={};
 addEventListener('message',e=>{if(e.data&&e.data.lab5r&&wait[e.data.id]){wait[e.data.id](e.data.out);delete wait[e.data.id]}});
@@ -226,9 +226,13 @@ async function gone(r,texts,c,wait=25000){if(STOP) throw new Error('أُوقف')
 async function waitFor(r,texts,c,t){if(STOP) throw new Error('أُوقف');N++;KIND='wait';const t0=Date.now();const iv=setInterval(()=>cap(r,'⏳ '+c+' — '+Math.round((Date.now()-t0)/1000)+' ث'),1000);
  park(r);const f=await call(r,'find',{texts,timeout:t});clearInterval(iv);if(f.error) fail(r,c,f);await sleep(800)}
 async function type(r,text,c){if(STOP) throw new Error('أُوقف');N++;KIND='type';cap(r,c);await new Promise(s=>setTimeout(s,480));const kb=document.getElementById('kb-'+r);kb.style.display='block';
- const keys=[...kb.querySelectorAll('i')];const p=call(r,'type',{text});
- for(let i=0;i<text.length;i++){const k=keys.find(x=>x.textContent===text[i])||keys[(i*7)%keys.length];const b=k.getBoundingClientRect();k.classList.add('hit');F.style.transition='left .08s,top .08s';F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height/2-6)+'px';await new Promise(s=>setTimeout(s,90));k.classList.remove('hit')}
- F.style.transition='';const o=await p;if(o.error) fail(r,c,o);await sleep(600)}
+ // كل حرف يُضغط مفتاحه فعلاً ثم يُدرج ذلك الحرف نفسه في الخانة (لا حقن للنص كله ولا مفتاح بديل). حرف بلا مفتاح = فشل صريح لا تزييف
+ const keys=[...kb.querySelectorAll('i')];
+ for(let i=0;i<text.length;i++){const ch=text[i];const k=keys.find(x=>(x.dataset.k||x.textContent)===ch);
+  if(!k) fail(r,c,{error:'لا مفتاح للحرف «'+ch+'» في لوحة المختبر'});
+  const b=k.getBoundingClientRect();F.style.transition='left .12s,top .12s';F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height/2-6)+'px';await new Promise(s=>setTimeout(s,170));
+  k.classList.add('hit');F.classList.add('press');const o=await call(r,'type',{text:ch});if(o.error) fail(r,c,o);await new Promise(s=>setTimeout(s,110));k.classList.remove('hit');F.classList.remove('press')}
+ F.style.transition='';await sleep(600)}
 async function enter(r,c){N++;KIND='key';cap(r,c);const kb=document.getElementById('kb-'+r);const k=kb.querySelector('div:last-child i');const b=k.getBoundingClientRect();F.style.left=(b.left+b.width-30)+'px';F.style.top=(b.top+4)+'px';await sleep(500);await call(r,'enter',{});kb.style.display='none';await sleep(1500)}
 async function star(r,anchor,c,which){N++;KIND='tap';cap(r,c);const f=await call(r,'star',{anchor,timeout:40,which});if(f.error) fail(r,c,f);await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{});await sleep(1800)}
 
