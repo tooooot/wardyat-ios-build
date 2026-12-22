@@ -316,9 +316,9 @@ async function SETTLE(){
   await FULL();
   await fetch(location.pathname.replace(/\\/$/,'')+'/age',{method:'POST'});
   await tap('owner',['المالية'],'المالك يفتح «المالية»',{opt:1,timeout:6,after:1800});
-  await see('owner',['اصرف حصص الشهر'],'تظهر للمالك مهمة واحدة: صرف حصص الشهر للمحل والمشرف',60);
-  await tap('owner',['حوّلت 7 ريال'],'المالك يحوّل من بنكه ثم يضغط «حوّلت 7 ريال، سجّلها»');
-  await tap('owner',['نعم، نفّذ'],'يؤكد: «نعم، نفّذ»',{after:1800});
+  await see('owner',['اصرف حصص الشهر'],'يظهر للمالك زر «اصرف حصص الشهر» في المالية',60);
+  await tap('owner',['اصرف حصص الشهر'],'المالك يضغط «اصرف حصص الشهر»');
+  await tap('owner',['سجّلتُ التحويل'],'يؤكد بعد أن حوّل من بنكه: «سجّلتُ التحويل»',{after:1800});
   await tap('shop',['المالية'],'صاحب المحل يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('shop',['صُرفت لك حصة'],'المحل يُسأل: هل وصلت حصتك؟',40);
   await tap('shop',['وصلتني'],'المحل: «وصلتني»',{after:1200});
@@ -330,9 +330,9 @@ async function AUTOACK(){
   await FULL();
   await fetch(location.pathname.replace(/\\/$/,'')+'/age',{method:'POST'});
   await tap('owner',['المالية'],'المالك يفتح «المالية»',{opt:1,timeout:6,after:1800});
-  await see('owner',['اصرف حصص الشهر'],'تظهر للمالك مهمة صرف حصص الشهر',60);
-  await tap('owner',['حوّلت 7 ريال'],'المالك يحوّل ثم يسجّل');
-  await tap('owner',['نعم، نفّذ'],'يؤكد: «نعم، نفّذ»',{after:1800});
+  await see('owner',['اصرف حصص الشهر'],'يظهر للمالك زر «اصرف حصص الشهر» في المالية',60);
+  await tap('owner',['اصرف حصص الشهر'],'المالك يضغط «اصرف حصص الشهر»');
+  await tap('owner',['سجّلتُ التحويل'],'يؤكد بعد أن حوّل من بنكه: «سجّلتُ التحويل»',{after:1800});
   await tap('shop',['المالية'],'صاحب المحل يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('shop',['صُرفت لك حصة'],'المحل يُسأل «هل وصلت؟» — ولن يضغط شيئاً',40);
   await fetch(location.pathname.replace(/\\/$/,'')+'/age?paid=1',{method:'POST'});
