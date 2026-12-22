@@ -103,7 +103,7 @@
     var el = editEl(); if (!el) return { error: 'لا خانة كتابة مفعّلة' };
     var v = el.value || '';
     for (var i = 0; i < text.length; i++) { v += text[i]; setVal(el, v); await sleep(90); }
-    return { ok: true };
+    return { ok: true, value: el.value || '' };
   }
   function enter() {
     var el = editEl() || document.activeElement || document.body;

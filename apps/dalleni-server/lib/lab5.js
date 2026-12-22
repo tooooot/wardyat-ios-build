@@ -147,6 +147,7 @@ figure.on .ph{box-shadow:0 0 0 3px #FFD13C,0 0 28px #FFD13Caa}
 iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-origin:top right;transition:transform .45s}
 .kb{display:none;position:absolute;left:0;right:0;bottom:0;height:40%;background:#d1d4db;padding:6px 4px;box-sizing:border-box;direction:rtl}
 .kb div{display:flex;justify-content:center;gap:3px;margin:4px 0}.kb i{font-style:normal;background:#fff;color:#111;border-radius:5px;flex:1;max-width:28px;height:calc(36px*var(--s));display:grid;place-items:center;font-size:calc(17px*var(--s));box-shadow:0 1px 0 #8a8f99}
+.kbv{position:absolute;left:0;right:0;bottom:100%;background:#fff;color:#111;border-top:2px solid #FFD13C;padding:6px 10px;font-size:calc(15px*var(--s));min-height:calc(20px*var(--s));direction:rtl;text-align:right}
 .kb i.hit{background:#FFD13C}
 #fing{position:fixed;left:-200px;top:-200px;width:54px;height:54px;opacity:.92;pointer-events:none;z-index:99;filter:drop-shadow(0 4px 6px #000a);transition:left .65s ease,top .65s ease,transform .15s;transform-origin:28% 8%}
 #fing.press{transform:scale(.86)}
@@ -231,7 +232,7 @@ async function type(r,text,c){if(STOP) throw new Error('أُوقف');N++;KIND='t
  for(let i=0;i<text.length;i++){const ch=text[i];const k=keys.find(x=>(x.dataset.k||x.textContent)===ch);
   if(!k) fail(r,c,{error:'لا مفتاح للحرف «'+ch+'» في لوحة المختبر'});
   const b=k.getBoundingClientRect();F.style.transition='left .12s,top .12s';F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height/2-6)+'px';await new Promise(s=>setTimeout(s,170));
-  k.classList.add('hit');F.classList.add('press');const o=await call(r,'type',{text:ch});if(o.error) fail(r,c,o);await new Promise(s=>setTimeout(s,110));k.classList.remove('hit');F.classList.remove('press')}
+  k.classList.add('hit');F.classList.add('press');const o=await call(r,'type',{text:ch});if(o.error) fail(r,c,o);let ev=kb.querySelector('.kbv');if(!ev){ev=document.createElement('div');ev.className='kbv';kb.appendChild(ev)}ev.textContent=o.value||'';await new Promise(s=>setTimeout(s,110));k.classList.remove('hit');F.classList.remove('press')}
  F.style.transition='';await sleep(600)}
 async function enter(r,c){N++;KIND='key';cap(r,c);const kb=document.getElementById('kb-'+r);const k=kb.querySelector('div:last-child i');const b=k.getBoundingClientRect();F.style.left=(b.left+b.width-30)+'px';F.style.top=(b.top+4)+'px';await sleep(500);await call(r,'enter',{});kb.style.display='none';await sleep(1500)}
 async function star(r,anchor,c,which){N++;KIND='tap';cap(r,c);const f=await call(r,'star',{anchor,timeout:40,which});if(f.error) fail(r,c,f);await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{});await sleep(1800)}
