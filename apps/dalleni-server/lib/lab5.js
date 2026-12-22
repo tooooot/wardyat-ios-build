@@ -15,6 +15,7 @@ const SCHEME = LOCAL ? 'http' : 'https';
 const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
 const SCENARIOS = [
+  ['buttons','▶ فحص الأزرار: كل زر في كل تبويب يستجيب'],
   ['tour','▶ جولة الشاشات: كل تبويب لكل دور والشريط السفلي'],
   ['dm','▶ المراسلة الخاصة: المحل والفني والعميل يتراسلون على الخاص داخل الطلب، والخصوصية'],
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
@@ -206,7 +207,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms*(+document.getElementById('spd').
 let STOP=false,N=0;
 let KIND='';
 function log(o){try{fetch(location.pathname.replace(/\\/$/,'')+'/log',{method:'POST',body:JSON.stringify(o),keepalive:true})}catch(_){}}
-function cap(r,t,err){LASTP=Date.now();const c=document.getElementById('cap');c.className=err?'err':'';if(r||err)log({n:N,r,t,k:KIND});c.innerHTML=(N?'<span class="n">'+N+'</span>':'')+(r?'<span class="who">'+NAME[r]+'</span>':'')+'<span>'+t+'</span>';
+function cap(r,t,err){LASTP=Date.now();if(r)document.body.dataset.act=r;const c=document.getElementById('cap');c.className=err?'err':'';if(r||err)log({n:N,r,t,k:KIND});c.innerHTML=(N?'<span class="n">'+N+'</span>':'')+(r?'<span class="who">'+NAME[r]+'</span>':'')+'<span>'+t+'</span>';
  document.querySelectorAll('figure').forEach(f=>f.classList.toggle('on',!!r&&f.id==='g-'+r));
  if(r&&r!==FOC){FOC=r;layout()}}
 function pt(r,x,y){const b=document.getElementById('f-'+r).getBoundingClientRect();const s=b.width/390;return [b.left+x*s,b.top+y*s]}
@@ -399,6 +400,24 @@ async function TOUR(){
   await see(r,[r==='customer'?'الرسائل':'فريقي'],'داخل قروب الطلب («'+r+'»): الشريط السفلي ظاهر',8);
  }
 }
+const BTABS={customer:['الرئيسية','طلباتي','الرسائل','ملفي'],worker:['الرئيسية','الطلبات','المالية','الرسائل','فريقي','ملفي'],shop:['الطلبات','المالية','الرسائل','فريقي','ملفي'],area:['الطلبات','الرسائل','فريقي','ملفي'],owner:['الطلبات','المالية','الرسائل','فريقي','ملفي']};
+const DEAD=[];
+async function BUTTONS(){
+ await common();
+ for(const r of ROLES){
+  for(const tb of BTABS[r]){
+   for(let i=0;i<14;i++){
+    await tap(r,[tb],'أزرار '+NAME[r]+' › «'+tb+'»: زر '+(i+1),{opt:1,timeout:8,after:900});
+    const o=await call(r,'probe',{i});
+    if(o.error||o.n==null) continue;
+    if(i>=o.n) break;
+    if(!o.reacted){DEAD.push(NAME[r]+' › '+tb+' › «'+o.l+'»');cap(r,'⚠ زر بلا استجابة: «'+o.l+'» في «'+tb+'»',false)}
+    else cap(r,'✓ استجاب: «'+o.l+'» في «'+tb+'»',false);
+   }
+  }
+ }
+ cap(null,'انتهى الفحص. أزرار بلا استجابة ('+DEAD.length+'): '+(DEAD.join(' | ')||'لا شيء'));
+}
 async function DM(){
  await common();
  // المحل ← الفني
@@ -436,7 +455,7 @@ async function DM(){
  if(!gone.error) fail('customer','الخصوصية: العميل رأى رسالة ليست له',{error:'ظهرت'});
 }
 const SC={
- dm:DM, tour:TOUR,
+ dm:DM, tour:TOUR, buttons:BUTTONS,
  complaint:async()=>{
   await FULL();
   await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» داخل قروب الطلب',{opt:1,timeout:5,after:600});

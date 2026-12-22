@@ -128,6 +128,25 @@
     row = row.filter(function (o) { return o.x >= 0 && o.x <= W && o.y > 60 && o.y < innerHeight - 90; });   // داخل الشاشة وفوق شريط التنقل
     return row.length ? (which === 'first' ? row[row.length - 1] : row[0]) : null;
   }
+
+  /* فحص الأزرار: يضغط عنصراً واحداً (الرقم i) من أزرار الشاشة الحالية ويقيس هل تغيّر شيء (محتوى/صفحة/طلب شبكة/نافذة) */
+  function wrapFetch() { protoDocs(document, 0, 0, []).concat([{ d: document }]).forEach(function (D) { try { var w = D.d.defaultView; if (!w.__fc0) { w.__fc0 = 1; var f = w.fetch; w.fetch = function () { window.__fc = (window.__fc || 0) + 1; return f.apply(this, arguments); }; } } catch (_) {} }); }
+  function sigAll() { var o = []; protoDocs(document, 0, 0, []).concat([{ d: document }]).forEach(function (D) { try { o.push(D.d.body.innerHTML.length + '|' + (D.d.defaultView.location.href || '') + '|' + D.d.querySelectorAll('#dmPg,#prsPg,#ov.on').length); } catch (_) {} }); return o.join('~'); }
+  var SKIP = /خروج|حذف الحساب|احذف حسابي|الكاميرا|التقاط|صورة|معرض|رفع|ملف|اتصال|واتساب|نسخ|مشاركة|أرسل الدعوة|فتح الخريطة|قُد إلى|افتح الخريطة|تحميل|download/;
+  async function probe(i) {
+    wrapFetch(); var nav = document.querySelector('#nav'), els = [], seen = {};
+    protoAll(true).forEach(function (o) {
+      if (o.e.tagName === 'INPUT' || o.e.tagName === 'TEXTAREA') return;
+      if (o.e.closest && o.e.closest('#nav,.nav')) return;
+      var D = null; try { D = o.e.ownerDocument; if (D.getElementById('nav') && D.getElementById('nav').contains(o.e)) return; } catch (_) {}
+      if (SKIP.test(o.l) || seen[o.l]) return; seen[o.l] = 1; els.push(o);
+    });
+    if (i >= els.length) return { n: els.length };
+    var el = els[i], before = sigAll(), fc = window.__fc || 0;
+    el.e.click(); await new Promise(function (r) { setTimeout(r, 1100); });
+    var after = sigAll(), reacted = before !== after || (window.__fc || 0) !== fc;
+    return { n: els.length, l: el.l.slice(0, 40), reacted: reacted };
+  }
   addEventListener('message', async function (ev) {
     if (ev.origin !== PARENT || !ev.data || !ev.data.lab5) return;
     var d = ev.data, a = d.args || {}, out;
@@ -135,6 +154,7 @@
       if (d.cmd === 'find') out = await find(a.texts, a.timeout);
       else if (d.cmd === 'click') { if (!last) out = { error: 'لا عنصر' }; else { if (a.file) window.__lab5file = true; click(last); out = { ok: true }; } }
       else if (d.cmd === 'type') out = await type(a.text);
+      else if (d.cmd === 'probe') out = await probe(a.i);
       else if (d.cmd === 'enter') out = enter();
       else if (d.cmd === 'star') { var end = Date.now() + (a.timeout || 30) * 1000, s = null; var k = 0; while (!s && Date.now() < end) { s = stars(a.anchor, a.which); if (!s) { k++; if (k > 2) wheel(k % 6 < 4 ? 300 : -1200); await sleep(700); } } if (s) { last = s; out = { x: s.x, y: s.y }; } else out = { error: 'لا نجوم' }; }
       else if (d.cmd === 'go') { out = { ok: true }; try { localStorage.clear(); document.cookie.split(';').forEach(function (c) { document.cookie = c.split('=')[0] + '=;expires=Thu,01 Jan 1970 00:00:00 GMT;path=/'; }); } catch (_) {} setTimeout(function () { location.href = a.url; }, 50); }

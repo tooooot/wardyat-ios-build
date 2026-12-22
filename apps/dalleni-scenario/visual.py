@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3]
 PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = 'lab.test'
-MAXS = {'tour': 1500, 'crowd': 800, 'rmsup': 500, 'complaint': 900, 'team': 600, 'autoack': 1100, 'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
+MAXS = {'tour': 1500, 'buttons': 3300, 'crowd': 800, 'rmsup': 500, 'complaint': 900, 'team': 600, 'autoack': 1100, 'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900}
 os.makedirs(OUT, exist_ok=True)
 DB = os.path.join(OUT, '..', 'vis-db'); os.makedirs(DB, exist_ok=True)
 json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': {}, 'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0,
@@ -91,7 +91,7 @@ t0 = time.time(); n = 0
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=[f'--host-resolver-rules=MAP *.{DOM} 127.0.0.1', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
-        ctx = b.new_context(viewport=({'width': 430, 'height': 932} if SCN == 'tour' else {'width': 1366, 'height': 768}), **({'record_video_dir': os.path.join(OUT, 'rec'), 'record_video_size': {'width': 1366, 'height': 768}} if os.environ.get('REC') else {}))
+        ctx = b.new_context(viewport={'width': 1366, 'height': 768}, device_scale_factor=(3 if SCN in ('tour', 'buttons') else 1), **({'record_video_dir': os.path.join(OUT, 'rec'), 'record_video_size': {'width': 1366, 'height': 768}} if os.environ.get('REC') else {}))
         pg = ctx.new_page()
         pg.on('dialog', lambda d: d.accept())
         pg.on('console', lambda m: LOG.write('console: ' + m.text[:200] + '\n') if m.type == 'error' else None)
@@ -104,13 +104,22 @@ try:
             c = pg.inner_text('#cap').replace('\n', ' ')
             if c != last:
                 pg.wait_for_timeout(1200); n += 1
-                pg.screenshot(path=os.path.join(OUT, f's{n:03d}.png')); log(int(time.time() - t0), c); last = c
+                if SCN in ('tour', 'buttons'):   # لقطة بدقة كاملة للجوال العامل وحده (JPEG لتوفير القرص)
+                    try:
+                        act = pg.evaluate("document.body.dataset.act||''")
+                        box = pg.evaluate("(function(r){var e=document.getElementById('f-'+r);if(!e)return null;var b=e.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height}})('" + act + "')") if act else None
+                        pg.screenshot(path=os.path.join(OUT, f's{n:03d}.jpg'), type='jpeg', quality=82, **({'clip': box} if box else {}))
+                    except Exception as _e:
+                        pg.screenshot(path=os.path.join(OUT, f's{n:03d}.png'))
+                else:
+                    pg.screenshot(path=os.path.join(OUT, f's{n:03d}.png'))
+                log(int(time.time() - t0), c); last = c
             push(pg, c)
             if 'توقف' in c: why = c; break
             if 'انتهى السيناريو' in c: ok = True; break
             pg.wait_for_timeout(1500)
         if not ok and not why: why = 'انتهت المهلة'
-        pg.screenshot(path=os.path.join(OUT, 'final.png'))
+        pg.screenshot(path=os.path.join(OUT, 'final.png'), scale='css')
         push(pg, c, 'ok' if ok else 'fail ' + why[:60])
         video = pg.video
         if video: pg.wait_for_timeout(4000)
