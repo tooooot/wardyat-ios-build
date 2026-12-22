@@ -600,7 +600,7 @@ function custHtml(r){var st=r.status,w=r.worker,h='';
   if(r.reviewed)h+=btn('mfHm','🏠 الرئيسية','mfHome()');
   return h+btn('cDet','سجل الطلب والمحادثة','mfRoom()','g')}
  if(w){h=stages(st);
-  if(st=='assigned'||st=='enroute')h+=h1(st=='assigned'?'قُبل الفني ويستعد':'الفني في الطريق إليك')+sub('على بعد '+ar(window.RTE?window.RTE.km:w.distanceKm)+' كم · يصل خلال '+ar(window.RTE?window.RTE.min:w.etaMin)+' د');
+  if(st=='assigned'||st=='enroute')h+=h1(st=='assigned'?'قُبل الفني ويستعد':'الفني في الطريق إليك')+sub('على بعد '+ar(window.RTE?window.RTE.km:w.distanceKm).replace('.','٫')+' كم · يصل خلال '+ar(window.RTE?window.RTE.min:w.etaMin)+' د');
   else if(st=='arrived'||st=='inspecting')h+=h1(r.billNote?'عاد الفني لتعديل الفاتورة':'وصل الفني ويعاين العطل');
   else if(st=='quoted')h+=h1('فاتورة الفني بانتظار موافقتك')+bill(r.bill)+btn('cOk','أوافق على الفاتورة · '+rmoney(r.bill&&r.bill.total)+' ريال','mfAct(\'bill\',{approve:true})')+btn('cRej','أطلب تعديل الفاتورة','mfAsk(\'bill\')','g');
   else if(st=='working')h+=h1('الفني يعمل الآن')+bill(r.bill)+sub('الدفع كاشاً بعد الانتهاء');
@@ -721,7 +721,7 @@ tsync=function(j){var a=(j.assigned||[]).filter(function(x){return !(x.status=='
   window.RTE={min:r.min,km:r.km};
   var host=document.getElementById(id+'L'),e=document.getElementById(id+'E');
   if(host&&!e){e=document.createElement('div');e.id=id+'E';e.setAttribute('data-l','eta');e.style.cssText='position:absolute;top:82px;right:12px;z-index:500;background:#fff;border-radius:14px;padding:7px 12px;box-shadow:0 2px 8px #0003;font-weight:800;font-size:14px;color:#233d7b;direction:rtl';host.appendChild(e)}
-  if(e)e.innerHTML='🚗 '+ar(r.min)+' دقيقة · '+ar(r.km)+' كم'}
+  if(e)e.innerHTML='🚗 '+ar(r.min)+' دقيقة · '+ar(r.km).replace('.','٫')+' كم'}
  function upd(){
   if(!L0)return;watch();
   var cust=window.AP&&AP.role=='cust',tech=window.AP&&AP.role=='tech';

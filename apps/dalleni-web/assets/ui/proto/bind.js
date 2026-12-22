@@ -28,7 +28,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function setOrders(items) {
     var rows = items.map(reqRow);
     if (A.role === 'cust') { ORC.length = 0; rows.forEach(function (r) { ORC.push(r); }); }
-    else { window.NCUST = rows.length; ORD.length = 0; rows.forEach(function (r) { ORD.push(r); }); }
+    else { if (window.__GLN == null) window.NCUST = rows.length; ORD.length = 0; rows.forEach(function (r) { ORD.push(r); }); }
   }
   function ordersPath() {
     var tok = A.shopToken;
@@ -587,7 +587,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   var ICON = { سباكة: '🚰', كهرباء: '💡', تكييف: '❄️', دهان: '🎨', نجارة: '🪚', مكيفات: '❄️' };
   var STEP = { open: 'بانتظار العروض', searching: 'نبحث عن فني', waiting: 'مسجّل ونتابعه', assigned: 'تم اختيار الفني', enroute: 'الفني في الطريق', arrived: 'وصل الفني', inspecting: 'الكشف', quoted: 'الفاتورة', working: 'العمل', awaiting_payment: 'الدفع', done: 'منتهٍ', cancelled: 'ملغي' };
   function whenTxt(t) { if (!t) return ''; var d = new Date(t), n = new Date(); var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); return d.toDateString() == n.toDateString() ? hm : d.getDate() + '/' + (d.getMonth() + 1); }
-  function pull() { if (!window.APP || !window.APP.token) return; fetch(APP.api + '/api/me/groups', { headers: { authorization: 'Bearer ' + APP.token } }).then(function (r) { return r.json(); }).then(function (j) { var sig = JSON.stringify(j.items || []); if (sig === GT) return; var ae = document.activeElement; if ((ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) || Array.prototype.some.call(document.querySelectorAll('input,textarea'), function (x) { return x.value; })) return; GT = sig; GL = j.items || []; window.NCUST = GL.length; window.GRPN = GL.filter(function (g) { return g.needs; }).length; try { window.draw(); } catch (e) {} try { var f = document.getElementById('tf'); if (f && f.contentWindow && f.contentWindow.draw) f.contentWindow.draw(); } catch (e) {} }).catch(function () {}); }
+  function pull() { if (!window.APP || !window.APP.token) return; fetch(APP.api + '/api/me/groups', { headers: { authorization: 'Bearer ' + APP.token } }).then(function (r) { return r.json(); }).then(function (j) { var sig = JSON.stringify(j.items || []); if (sig === GT) return; var ae = document.activeElement; if ((ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) || Array.prototype.some.call(document.querySelectorAll('input,textarea'), function (x) { return x.value; })) return; GT = sig; GL = j.items || []; window.NCUST = GL.length; window.__GLN = GL.length; window.GRPN = GL.filter(function (g) { return g.needs; }).length; try { window.draw(); } catch (e) {} try { var f = document.getElementById('tf'); if (f && f.contentWindow && f.contentWindow.draw) f.contentWindow.draw(); } catch (e) {} }).catch(function () {}); }
   setTimeout(function () { pull(); setInterval(pull, 7000); }, 1200);
   window.groupsHtml = function () {
     if (GL === null) return '<div class=sub style="text-align:center;margin-top:40px">جارٍ التحميل…</div>';
@@ -852,7 +852,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
       var on = k <= i, cur = k === i;
       return '<div style="display:flex;gap:10px;align-items:center;margin:9px 0"><span style="width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:800;background:' + (on ? '#2e9e5b' : '#e3e6ee') + ';color:' + (on ? '#fff' : '#889') + '">' + (on && !cur ? '✓' : k + 1) + '</span><span style="font-size:15px;' + (cur ? 'font-weight:800;color:#233d7b' : on ? '' : 'color:#99a') + '">' + n + '</span></div>';
     }).join('');
-    var tech = tr.tech ? '<div class=c><b>🧑‍🔧 ' + esc(tr.tech) + '</b>' + (tr.min && /^(assigned|enroute)$/.test(tr.status) ? '<div style="margin-top:6px;font-size:16px;font-weight:800;color:#1f6feb">🚗 يصل خلال ' + ar(tr.min) + ' دقيقة · ' + ar(tr.km) + ' كم</div>' : '') + '</div>' : '';
+    var tech = tr.tech ? '<div class=c><b>🧑‍🔧 ' + esc(tr.tech) + '</b>' + (tr.min && /^(assigned|enroute)$/.test(tr.status) ? '<div style="margin-top:6px;font-size:16px;font-weight:800;color:#1f6feb">🚗 يصل خلال ' + ar(tr.min) + ' دقيقة · ' + String(ar(tr.km)).replace('.', '٫') + ' كم</div>' : '') + '</div>' : '';
     var pe = d.people || {}, ks = ['c', 't', 's', 'a', 'm'].filter(function (k) { return pe[k] && k !== d.role; });
     var dms = ks.map(function (k) { return '<div class="btn line" style="margin:5px 0" onclick="cyDm(\'' + k + '\')">✉️ مراسلة خاصة · ' + esc(pe[k].role || pe[k].name) + '</div>'; }).join('');
     o.innerHTML = '<div style="background:#233d7b;color:#fff;padding:14px 12px;display:flex;align-items:center;gap:10px"><span id=cyBk style="position:relative;cursor:pointer;display:flex"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><b style="flex:1;font-size:18px">' + esc(d.title || 'الطلب') + '</b></div>' +
