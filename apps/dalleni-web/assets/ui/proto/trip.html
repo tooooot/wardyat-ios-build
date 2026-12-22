@@ -375,7 +375,7 @@ function cForm(){return '<div class=h1>قبل أن تنهي العمل</div><div
  '<div class=sub style="margin-top:12px">ماذا فعلت؟ (اختياري)</div><input id=cfTx value="'+String(CF.tx).replace(/"/g,'&quot;')+'" oninput="CF.tx=this.value" placeholder="اكتب بإيجاز" style="width:100%;padding:11px;border:1px solid #cfd5e3;border-radius:12px;font:inherit;box-sizing:border-box">'+
  (CF.ph?'<img id=cfImg src="'+CF.ph+'" style="width:100%;max-height:96px;object-fit:cover;border-radius:14px;margin-top:12px">':'')+'<div class="btn g" id=cfPh onclick="cfPhoto()" style="margin-top:12px">'+(CF.ph?'🔄 أعد التصوير':'📷 صوّر بعد العمل (مطلوبة)')+'</div>'+
  '<div class=btn id=tWork onclick="cfSend()" style="margin-top:8px;'+(CF.busy?'opacity:.6':'')+'">'+(CF.busy?'جارٍ الإرسال…':'أرسل التقرير وأنجزت')+'</div>'}
-function cfPhoto(){try{var H=__H(),d=H.document,i=d.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.style.display='none';d.body.appendChild(i);i.onchange=function(){var f=i.files&&i.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var m=1024,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);CF.ph=c.toDataURL('image/jpeg',.7);draw()};im.src=fr.result};fr.readAsDataURL(f)};i.click()}catch(e){}}
+function cfPhoto(){try{var d=document,i=d.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.style.display='none';d.body.appendChild(i);i.onchange=function(){var f=i.files&&i.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var m=1024,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);CF.ph=c.toDataURL('image/jpeg',.7);draw()};im.src=fr.result};fr.readAsDataURL(f)};i.click()}catch(e){}}
 function cfSend(){if(CF.busy||!RQ)return;if(!CF.ph){try{__H().postMessage(JSON.stringify({type:'toast',text:'صوّر بعد العمل'}),'*')}catch(e){}return}
  CF.busy=1;draw();var say=CF.tx.trim()||((CF.f?CF.f+'. ':'')+CRES.filter(function(x){return x[0]==CF.r})[0][1]);
  var go=function(la,ln){var b={fault:CF.f,text:say,photo:CF.ph,result:CF.r};if(la!=null){b.lat=la;b.lng=ln}
@@ -614,15 +614,20 @@ function custHtml(r){var st=r.status,w=r.worker,h='';
  return h+btn('cCancel','إلغاء الطلب','mfAsk(\'cancel\')','g')+btn('cDet','سجل الطلب والمحادثة','mfRoom()','g')}
 
 /* صورة المشكلة الحقيقية: التقط ثم أرسل أو أعد التصوير */
-function pickPhoto(done){var H=__H(),d=H.document,i=d.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.style.display='none';d.body.appendChild(i);
+function pickPhoto(done){var d=document,i=d.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.style.display='none';d.body.appendChild(i);
  i.onchange=function(){var f=i.files&&i.files[0];i.remove();if(!f)return;var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,1100/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);done(c.toDataURL('image/jpeg',.72))};im.src=fr.result};fr.readAsDataURL(f)};i.click()}
+function readPhoto(f,done){var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,1100/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);done(c.toDataURL('image/jpeg',.72))};im.onerror=function(){toast('تعذّرت قراءة الصورة، حاول مرة أخرى')};im.src=fr.result};fr.onerror=function(){toast('تعذّرت قراءة الصورة، حاول مرة أخرى')};fr.readAsDataURL(f)}
+window.mfPicked=function(i){var f=i.files&&i.files[0];i.value='';if(!f)return;readPhoto(f,function(u){M.ph=u;S.photo=1;redraw()})};
 window.mfPhoto=function(){pickPhoto(function(u){M.ph=u;S.photo=1;redraw()})};
 var _dC=drawC;
 drawC=function(){_dC();if(!real('cust'))return;var el=document.getElementById('Cs');if(!el)return;
  var r=RQ||M.end;
  if(r){el.innerHTML=sh(custHtml(r));var s=el.querySelector('.sheet');if(s){s.style.maxHeight='74%';s.style.overflowY='auto'}var cn_=document.getElementById('Cn');if(cn_)cn_.innerHTML='';return}
  var p=document.getElementById('cPhoto');if(p){p.onpointerdown=null;p.onpointerup=null;p.removeAttribute('onpointerdown');p.removeAttribute('onpointerup');p.setAttribute('onclick','mfPhoto()');
-  p.innerHTML=M.ph?'<img src="'+M.ph+'" style="max-height:110px;border-radius:12px"><div>🔄 أعد التصوير</div>':'📷 اضغط للصورة'}
+  p.style.position='relative';
+  p.innerHTML=(M.ph?'<img src="'+M.ph+'" style="max-height:110px;border-radius:12px"><div>🔄 أعد التصوير</div>':'📷 اضغط للصورة')+'<input id=cPhCam type=file accept="image/*" capture="environment" aria-label="كاميرا" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0" onclick="event.stopPropagation()" onchange="mfPicked(this)">';
+  var g=document.getElementById('cGal');if(g)g.remove();
+  p.insertAdjacentHTML('afterend','<label id=cGal style="display:block;text-align:center;margin:10px 0 0;padding:12px;border-radius:14px;background:#eef0f6;color:#233d7b;font-weight:700;position:relative">🖼️ أو اختر صورة من الاستوديو<input type=file accept="image/*" aria-label="الاستوديو" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0" onchange="mfPicked(this)"></label>')}
  var o=document.getElementById('cOrder');if(o&&S.craft){o.classList.remove('off');o.setAttribute('onclick','order()')}};
 var _ord=order;
 order=function(){if(!real('cust'))return _ord();if(!S.craft||RQ||M.busy)return;var cid=null;Object.keys(RCR).forEach(function(k){if(RCR[k]==S.craft||S.craft.indexOf(RCR[k])>=0||RCR[k].indexOf(S.craft)>=0)cid=cid||k});cid=cid||'plumbing';
