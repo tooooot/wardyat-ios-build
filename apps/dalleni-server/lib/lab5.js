@@ -353,7 +353,7 @@ async function newcomer(){
 
 // ── المراسلة الخاصة بين أعضاء الطلب (قرار 2026-12-10): ضغطة على صورة الشخص ← «مراسلة خاصة»، ولا يراها غير الطرفين
 async function dmOpen(r,who,c){
- await tap(r,['صورة '+who],c,{timeout:25,after:1500});
+ const ab={'الفني':'ف الفني','المحل':'م المحل'}[who]||who;await tap(r,[ab,'صورة '+who],c,{timeout:25,after:1500});
  await tap(r,['مراسلة خاصة'],'«مراسلة خاصة» من صفحة الشخص',{after:1800,timeout:15});
 }
 async function dmSay(r,text,c){
