@@ -753,7 +753,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 (function () {
   var A = window.APP; if (!A || !/^(own|sup|shop|tech)$/.test(A.role)) return;
   var EP = A.role === 'tech' ? '/api/worker/tasks' : A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/tasks' : null) : '/api/admin/tasks'; if (!EP) return;
-  var ACT = null, SEL = -1, BUSY = 0;
+  var ACT = null, SEL = -1, BUSY = 0, INC = null;
+  function loadInc() { if (A.role !== 'sup') return; api('/api/me/network').then(function (j) { var n = j && j.supervisor && j.supervisor.income; if (n && JSON.stringify(n) !== JSON.stringify(INC)) { INC = n; paint(); } }).catch(function () {}); }
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function arn(n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
   function api(p, o) { o = o || {}; o.headers = { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }; return fetch(A.api + p, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); }); }
@@ -772,8 +773,10 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     P = P || '';
     if (!ACT) { load(); return ''; }
     var L = ACT.L.filter(function (x) { return x.fix && x.fix.op === 'post'; });
-    if (!L.length) return '';
-    return '<div class=sub style="margin:6px 0;font-weight:800">📋 مهامك الآن (' + arn(L.length) + ')</div>' + L.map(function (x) {
+    var inc = '';
+    if (A.role === 'sup' && INC) inc = '<div class=c style="border-right:5px solid #2e9e5b"><b>💰 دخلك</b><div class=sub>استلمت ' + arn(Math.round((INC.paid || 0) * 100) / 100) + ' ريال · مستحق ' + arn(Math.round(((INC.total || 0) - (INC.paid || 0)) * 100) / 100) + ' ريال · عن ' + arn(INC.orders || 0) + ' طلباً</div></div>';
+    if (!L.length) return inc;
+    return inc + '<div class=sub style="margin:6px 0;font-weight:800">📋 مهامك الآن (' + arn(L.length) + ')</div>' + L.map(function (x) {
       var i = ACT.L.indexOf(x), sev = x.sev === 'critical' ? '#c62828' : '#e8a600', ask = SEL === i;
       var h = '<div class=c style="border-right:5px solid ' + sev + '"><b>' + esc(x.what) + '</b>' + (x.why ? '<div class=sub>' + esc(x.why) + '</div>' : '') + (x.todo ? '<div class=sub style="color:#233d7b">' + esc(x.todo) + '</div>' : '');
       if (ask) {
@@ -786,7 +789,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       return h + '</div>';
     }).join('');
   };
-  setTimeout(load, 1500); setInterval(load, 20000);
+  setTimeout(load, 1500); setInterval(load, 20000); setTimeout(loadInc, 1800); setInterval(loadInc, 20000);
   /* المالك: في «المالية» */
   if (A.role === 'own' && typeof pFinOwn === 'function') { var _f = pFinOwn; pFinOwn = function () { return window.actHtml() + _f(); }; }
 })();
