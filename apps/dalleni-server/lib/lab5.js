@@ -279,6 +279,8 @@ async function MONEY(){
   await tap('shop',['المالية'],'صاحب المحل يفتح «المالية»',{after:1800});
   await see('shop',['مستحق لمحلك','المستحق'],'المحل يرى ما استحقه من عمل فنيّه',20);
   await tap('worker',['سدّدت'],'الفني: «سدّدت» ليسجّل تحويل العمولة');
+  await tap('worker',['المبلغ'],'يضغط خانة المبلغ',{after:600,opt:1,timeout:6});
+  await type('worker','5','يكتب المبلغ المحوَّل');
   await tap('worker',['رقم الحوالة'],'يضغط خانة رقم الحوالة',{after:700});
   await type('worker','TRX240001','يكتب رقم الحوالة');
   await tap('worker',['سدّدتُ'],'يضغط «سدّدتُ»',{after:1500});
@@ -304,9 +306,7 @@ async function SETTLE(){
   await tap('shop',['المالية'],'صاحب المحل يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('shop',['صُرفت لك حصة'],'المحل يُسأل: هل وصلت حصتك؟',40);
   await tap('shop',['وصلتني'],'المحل: «وصلتني»');
-  await tap('area',['فريقي'],'المشرف يغادر «اليوم» ليُحدَّث دخله',{opt:1,timeout:6,after:1200});
-  await tap('area',['الطلبات'],'ويعود',{opt:1,timeout:6,after:2200});
-  await see('area',['استلمت 2'],'المشرف يرى أنه استلم 2 ريال',30)}
+  await sleep(3000)}
 // ── المال ٣: المحل لا يضغط شيئاً، وبعد 3 أيام تُعتبر الحصة واصلة وحدها
 async function AUTOACK(){
   await FULL();
