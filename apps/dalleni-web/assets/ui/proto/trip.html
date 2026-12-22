@@ -681,4 +681,46 @@ tsync=function(j){var a=(j.assigned||[]).filter(function(x){return !(x.status=='
  if(M.off){RQ=null;return}
  _ts({assigned:a,open:o});var x=a[0],s=[x&&x.id,x&&x.status,x&&x.bill&&x.bill.total,fresh&&fresh.id,M.wait&&M.wait.id].join('|');if(s!=M.sig){M.sig=s;redraw()}};
 })();
+
+/* ===== خريطة حقيقية (OpenStreetMap) بدل الصورة: موقعك الفعلي، موقع الفني الحي، موقع الطلب ===== */
+(function(){
+ var L0=null,MP={},ME=null,sig={};
+ function css(){if(document.getElementById('lfcss'))return;var l=document.createElement('link');l.id='lfcss';l.rel='stylesheet';l.href='lf.css';document.head.appendChild(l);
+  var st=document.createElement('style');st.textContent='.map{background:#e8ecf3!important}.leaflet-container{font-family:inherit;direction:ltr}.lfp{font-size:26px;line-height:26px;text-align:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}.lfme{width:16px;height:16px;border-radius:50%;background:#2a6df4;border:3px solid #fff;box-shadow:0 0 0 6px rgba(42,109,244,.25)}.leaflet-control-attribution{font-size:9px!important}';document.head.appendChild(st)}
+ function load(cb){if(window.L){L0=window.L;return cb()}css();var s=document.createElement('script');s.src='lf.js';s.onload=function(){L0=window.L;cb()};document.head.appendChild(s)}
+ function mk(id){var el=document.getElementById(id);if(!el)return null;if(MP[id])return MP[id];
+  var m=L0.map(el,{zoomControl:false,attributionControl:true,zoomSnap:.5}).setView([21.4858,39.1925],14);
+  L0.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+  MP[id]={m:m,mk:{}};setTimeout(function(){m.invalidateSize()},400);return MP[id]}
+ function pin(o,k,ll,html,cls){if(!ll)return;var x=o.mk[k];if(x){x.setLatLng(ll);return}
+  o.mk[k]=L0.marker(ll,{icon:L0.divIcon({className:'',html:'<div class="'+(cls||'lfp')+'">'+html+'</div>',iconSize:[26,26],iconAnchor:[13,13]}),interactive:false}).addTo(o.m)}
+ function drop(o,k){if(o.mk[k]){o.m.removeLayer(o.mk[k]);delete o.mk[k]}}
+ function ll(a,b){return(typeof a=='number'&&typeof b=='number')?[a,b]:null}
+ function watch(){var g=GEO();if(!g||ME!==null)return;ME=0;try{g.watchPosition(function(p){ME=[p.coords.latitude,p.coords.longitude]},function(){},{enableHighAccuracy:true,maximumAge:5000,timeout:15000})}catch(e){}}
+ function upd(){
+  if(!L0)return;watch();
+  var cust=window.AP&&AP.role=='cust',tech=window.AP&&AP.role=='tech';
+  var job=RQ||(typeof RO!='undefined'?RO:null);
+  var me=ME||null;
+  [['Cm',cust],['Tm',tech]].forEach(function(z){
+   var o=mk(z[0]);if(!o)return;o.m.invalidateSize();
+   var pts=[];
+   if(z[1]===true||!window.AP){
+    if(z[0]=='Cm'){
+     var home=job&&ll(job.lat,job.lng)||me;var w=job&&job.worker&&ll(job.worker.lat,job.worker.lng);
+     if(home){pin(o,'me',home,'',cls='lfme');pts.push(home)}else drop(o,'me');
+     if(w){pin(o,'w',w,'🚗');pts.push(w)}else drop(o,'w');
+    }else{
+     var dst=job&&ll(job.lat,job.lng);
+     if(me){pin(o,'me',me,'',cls='lfme');pts.push(me)}else drop(o,'me');
+     if(dst){pin(o,'d',dst,'📍');pts.push(dst)}else drop(o,'d');
+    }
+   }
+   var k=pts.map(function(p){return p[0].toFixed(4)+','+p[1].toFixed(4)}).join('|');
+   if(k&&k!=sig[z[0]]){sig[z[0]]=k;if(pts.length==1)o.m.setView(pts[0],16);else o.m.fitBounds(pts,{padding:[60,60],maxZoom:17})}
+  });
+ }
+ var cls;
+ load(function(){upd();setInterval(upd,2500)});
+})();
 </script></body></html>
