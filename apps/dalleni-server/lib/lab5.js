@@ -195,7 +195,7 @@ addEventListener('resize',layout);
 document.querySelectorAll('figcaption b').forEach((b,i)=>b.parentElement.addEventListener('click',e=>{if(e.target.closest('button,a'))return;FOC=FOC===RS[i]?null:RS[i];document.getElementById('mode').value='auto';layout()}));
 layout();
 // ── لوحة مفاتيح مرسومة فوق الجوال أثناء الكتابة
-const ROWS=['1 2 3 4 5 6 7 8 9 0','ض ص ث ق ف غ ع ه خ ح ج','ش س ي ب ل ا ت ن م ك ط','ئ ء ؤ ر ى ة و ز ظ د','أ إ آ ( ) : . - ؟ !'];
+const ROWS=['1 2 3 4 5 6 7 8 9 0','ض ص ث ق ف غ ع ه خ ح ج','ش س ي ب ل ا ت ن م ك ط','ئ ء ؤ ر ى ة و ز ظ د','أ إ آ ( ) : . - ؟ ! ، T R X'];
 document.querySelectorAll('.kb').forEach(k=>k.innerHTML=ROWS.map(r=>'<div>'+r.split(' ').map(c=>'<i>'+c+'</i>').join('')+'</div>').join('')+'<div><i data-k=" " style="max-width:60%">مسافة</i></div>');
 // ── مراسلة الجوالات
 let seq=0;const wait={};
@@ -213,7 +213,7 @@ const F=document.getElementById('fing');
 async function fingerTo(r,x,y){await new Promise(s=>setTimeout(s,480));const [X,Y]=pt(r,x,y);F.style.left=(X-18)+'px';F.style.top=(Y-6)+'px';await sleep(700)}
 async function pressAt(r,x,y){const [X,Y]=pt(r,x,y);F.classList.add('press');const d=document.createElement('div');d.className='rip';d.style.left=X+'px';d.style.top=Y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),600);await sleep(180);F.classList.remove('press')}
 function park(r){const b=document.getElementById('f-'+r).getBoundingClientRect();F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height*0.30)+'px'}
-function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,45).join('، '):''))}
+function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,45).join('، '):(o&&o.error?' — '+o.error:'')))}
 // ── خطوات السيناريو
 async function tap(r,texts,c,o={}){
  if(STOP) throw new Error('أُوقف');N++;KIND='tap';cap(r,c);
@@ -374,8 +374,8 @@ async function dmSay(r,text,c){
  await tap(r,['إرسال خاص'],'«إرسال خاص»',{after:1800,timeout:10});
 }
 async function dmBack(r){
- await tap(r,['‹ رجوع'],'يرجع من المحادثة الخاصة',{opt:1,timeout:5,after:1200});
- await tap(r,['‹ رجوع للطلب'],'يرجع من صفحة الشخص',{opt:1,timeout:5,after:1200});
+ await tap(r,['رجوع'],'يرجع من المحادثة الخاصة',{opt:1,timeout:5,after:1200});
+ await tap(r,['رجوع'],'يرجع من صفحة الشخص',{opt:1,timeout:5,after:1200});
  await tap(r,['رجوع'],'يرجع من قروب الطلب',{opt:1,timeout:5,after:1500});
 }
 async function dmOpenOrder(r,tab){
