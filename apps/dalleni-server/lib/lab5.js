@@ -280,7 +280,7 @@ async function MONEY(){
   await see('shop',['مستحق لمحلك','المستحق'],'المحل يرى ما استحقه من عمل فنيّه',20);
   await tap('worker',['سدّدت'],'الفني: «سدّدت» ليسجّل تحويل العمولة');
   await tap('worker',['المبلغ'],'يضغط خانة المبلغ',{after:600,opt:1,timeout:6});
-  await type('worker','5','يكتب المبلغ المحوَّل');
+  await type('worker','10','يكتب المبلغ المحوَّل');
   await tap('worker',['رقم الحوالة'],'يضغط خانة رقم الحوالة',{after:700});
   await type('worker','TRX240001','يكتب رقم الحوالة');
   await tap('worker',['سدّدتُ'],'يضغط «سدّدتُ»',{after:1500});
