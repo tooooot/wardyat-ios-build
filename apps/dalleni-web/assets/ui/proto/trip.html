@@ -740,4 +740,32 @@ tsync=function(j){var a=(j.assigned||[]).filter(function(x){return !(x.status=='
  if(typeof finBoxes=='function'){var _fb=finBoxes;finBoxes=function(s){return ACTH()+_fb(s)}}
  if(typeof pgShopFin=='function'){var _psf=pgShopFin;pgShopFin=function(){var h=_psf.apply(this,arguments);return h.replace('<div class=pgh>المالية</div>','<div class=pgh>المالية</div>'+ACTH())}}
 })();
+</script><script>
+/* ===== حفظ موضع التمرير عند إعادة الرسم (بلاغ المالك 2026-12-22: الشات والطلبات يقفزان للأعلى أثناء التمرير للأسفل)
+   كل تحديث دوري كان يعيد بناء الصفحة فيرجع التمرير للصفر. الآن يُحفظ موضع كل منطقة تمرير ويُستعاد إن بقيت الشاشة نفسها ===== */
+(function () {
+  if (window.__scrFix || typeof window.draw !== 'function') return; window.__scrFix = 1;
+  function key(e) { return (e.id || '') + '.' + (e.className && e.className.baseVal === undefined ? String(e.className) : '') + '.' + e.tagName; }
+  function snap() {
+    var o = {}, all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i]; if (e.scrollTop > 0 && e.scrollHeight > e.clientHeight) { var k = key(e), n = 0; while (o[k + '#' + n] != null) n++; o[k + '#' + n] = e.scrollTop; }
+    }
+    return o;
+  }
+  function back(o) {
+    var all = document.querySelectorAll('body *'), seen = {};
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i], k = key(e); var n = seen[k] || 0; seen[k] = n + 1;
+      var v = o[k + '#' + n]; if (v != null && e.scrollHeight > e.clientHeight) e.scrollTop = v;
+    }
+  }
+  var _d = window.draw;
+  window.draw = function () {
+    var sk = [window.TAB, window.FL, window.RCID || '', window.S && (window.S.P + '/' + window.S.pc + '/' + window.S.pm) || ''].join('|'), same = window.__scrKey === sk, o = same && !window.RCSCR ? snap() : null;
+    var r = _d.apply(this, arguments); window.__scrKey = sk;
+    if (o) back(o);
+    return r;
+  };
+})();
 </script></body></html>
