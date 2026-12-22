@@ -476,7 +476,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function hmw(t) { if (!t) return ''; var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function dayw(t) { var d = new Date(t), n = new Date(); if (d.toDateString() === n.toDateString()) return 'اليوم'; var y = new Date(n.getTime() - 864e5); if (d.toDateString() === y.toDateString()) return 'أمس'; return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }
   window.__wa = { nc: nc, hm: hmw, day: dayw };
-  function wb(kind, who, body, at, sub) { return '<div class="wb ' + kind + '">' + (kind === 'ot' && who ? '<span class=wn style="color:' + nc(who) + '">' + who + '</span>' : '') + (sub ? '<span class=wn style="color:#8696a0;font-weight:500">' + sub + '</span>' : '') + body + '<span class=wt>' + (kind === 'me' ? '<i>✓</i>' : '') + hmw(at) + '</span></div>'; }
+  function wb(kind, who, body, at, sub) { return '<div class="wb msg ' + kind + '">' + (kind === 'ot' && who ? '<span class=wn style="color:' + nc(who) + '">' + who + '</span>' : '') + (sub ? '<span class=wn style="color:#8696a0;font-weight:500">' + sub + '</span>' : '') + body + '<span class=wt>' + (kind === 'me' ? '<i>✓</i>' : '') + hmw(at) + '</span></div>'; }
   function lines(d) {
     var h = '', fb = '', last = '';
     (d.items || []).forEach(function (it) {
@@ -488,8 +488,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       else if (it.type == 'offer') h += wb('ot', who || 'الفني', '💰 عرضه: ' + ar(it.price || 0) + ' ريال' + (it.chosen ? ' · ✔ اختاره العميل' : ''), it.at);
       else if (it.type == 'report') h += wb('ot', who || 'الفني', '📋 تقرير الزيارة: ' + txt + (it.photo ? ' · 📷 بصورة' : ''), it.at);
       else if (it.type == 'money' && /^🧾/.test(it.text || '')) h += '<div class=wsy onclick="rcRcpt(this)" data-t="' + txt + '" style="cursor:pointer" role=button>🧾 ' + txt + '</div>';
-      else if (it.type == 'money') h += '<div class=wsy>💰 ' + txt + '</div>';
-      else h += '<div class=wsy>' + (it.ev == 'review' ? '⭐ ' : '') + txt + (it.actor ? ' · ' + esc(it.actor.name) : '') + '</div>';
+      else if (it.type == 'money') h += '<div class="wsy msg">💰 ' + txt + '</div>';
+      else h += '<div class="wsy msg">' + (it.ev == 'review' ? '⭐ ' : '') + txt + (it.actor ? ' · ' + esc(it.actor.name) : '') + '</div>';
     });
     if (fb) h += box(fb);
     return h;
@@ -828,9 +828,9 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       (v.msgs || []).forEach(function (x) {
         if (x.at && W) { var dd = W.day(x.at); if (dd !== last) { last = dd; h += '<div class=wdt>' + dd + '</div>'; } }
         var tick = x.mine ? '<i class="' + (x.read ? 'rd' : '') + '">' + (x.read ? '✓✓' : '✓') + '</i>' : '';
-        h += '<div class="wb ' + (x.mine ? 'me' : 'ot') + '">' + esc(x.text || (x.photo ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + '<span class=wt>' + tick + (W && x.at ? W.hm(x.at) : '') + '</span></div>';
+        h += '<div class="wb msg ' + (x.mine ? 'me' : 'ot') + '">' + esc(x.text || (x.photo ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + '<span class=wt>' + tick + (W && x.at ? W.hm(x.at) : '') + '</span></div>';
       });
-      m.innerHTML = h || '<div class=wsy>لا رسائل بعد. اكتب أول رسالة</div>';
+      m.innerHTML = h || '<div class="wsy msg">لا رسائل بعد. اكتب أول رسالة</div>';
       if (near || first) { m.scrollTop = m.scrollHeight; first = 0; }
       var tx = document.getElementById('dmTx'); if (tx && v.readOnly) { tx.disabled = true; tx.placeholder = 'المراسلة مقفلة'; }
     };
