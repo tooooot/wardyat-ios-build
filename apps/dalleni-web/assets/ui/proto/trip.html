@@ -690,7 +690,9 @@ tsync=function(j){var a=(j.assigned||[]).filter(function(x){return !(x.status=='
  function load(cb){if(window.L){L0=window.L;return cb()}css();var s=document.createElement('script');s.src='lf.js';s.onload=function(){L0=window.L;cb()};document.head.appendChild(s)}
  function mk(id){var el=document.getElementById(id);if(!el)return null;if(MP[id])return MP[id];
   var m=L0.map(el,{zoomControl:false,attributionControl:true,zoomSnap:.5}).setView([21.4858,39.1925],14);
-  L0.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+  var T=[['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap'],['https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png','© OpenStreetMap © CARTO']],ti=0,er=0,ly=null;
+  function use(i){if(ly)m.removeLayer(ly);ti=i;er=0;ly=L0.tileLayer(T[i][0],{maxZoom:19,attribution:T[i][1]}).addTo(m);ly.on('tileerror',function(){if(++er==3){if(ti+1<T.length)use(ti+1);else{var n=document.getElementById(id+'Err');if(!n){n=document.createElement('div');n.id=id+'Err';n.textContent='تعذّر تحميل الخريطة، تحقق من الاتصال';n.style.cssText='position:absolute;top:70px;left:10px;right:10px;z-index:900;background:#fff3cf;color:#8a6100;border-radius:10px;padding:6px 10px;font:12px sans-serif;text-align:center;direction:rtl';el.appendChild(n)}}}});ly.on('tileload',function(){var n=document.getElementById(id+'Err');if(n)n.remove();window.__tiles=(window.__tiles||0)+1})}
+  use(0);
   MP[id]={m:m,mk:{}};setTimeout(function(){m.invalidateSize()},400);return MP[id]}
  function pin(o,k,ll,html,cls){if(!ll)return;var x=o.mk[k];if(x){x.setLatLng(ll);return}
   o.mk[k]=L0.marker(ll,{icon:L0.divIcon({className:'',html:'<div class="'+(cls||'lfp')+'">'+html+'</div>',iconSize:[26,26],iconAnchor:[13,13]}),interactive:false}).addTo(o.m)}
