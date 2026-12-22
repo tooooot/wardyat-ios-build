@@ -59,6 +59,7 @@ body{display:flex;flex-direction:column}
 #cap{flex:none;padding:8px 16px;font-size:clamp(16px,2vw,26px);font-weight:800;text-align:center;background:#13233A;border-bottom:2px solid #FFD13C;min-height:34px}
 #cap.ok{border-color:#3bb273}#cap.bad{border-color:#e5533d}
 #m{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}#m img{max-width:100%;max-height:100%;object-fit:contain}
+@media(max-width:760px){header{padding:4px 8px;gap:4px}h1{font-size:14px}header p{display:none}.tools button{font-size:12px;padding:5px 8px}#cap{font-size:13px;height:40px;padding:4px 8px}#cap .n{width:28px;height:28px;font-size:14px}}
 </style></head><body><div id="bar"><h1>بث الاختبار المباشر</h1></div><div id="cap">لا اختبار يعمل الآن. تظهر الشاشة هنا فور بدئه.</div><div id="m"><img id="im" style="display:none"></div>
 <script>
 const V=${JSON.stringify(view)};const ORDER=[['team','التحكم بالفريق'],['full','العمل كاملاً'],['low','تقييم منخفض'],['chase','فني لا يتحرك'],['cancel','العميل يلغي'],['nofind','طلب بلا فني']];
@@ -169,6 +170,12 @@ function place(r,x,y,s){const f=document.getElementById('g-'+r);f.style.left=x+'
 function layout(){
  const m=document.querySelector('main');const W=m.clientWidth,H=m.clientHeight,G=10;
  const focus=document.getElementById('mode').value==='auto'&&FOC;
+ if(W<760){ // شاشة جوال: النشط بعرض الشاشة، والأربعة الباقية مصغّرة حيّة في صف أسفله
+  const F0=FOC||'customer';const others=RS.filter(r=>r!==F0);const st=Math.min((W-5*G)/4/PW,.15);const h2=(844+20)*st+26;
+  const sb=Math.min((W-2*G)/PW,(H-3*G-h2-26)/(844+20));const wb=PW*sb;
+  place(F0,(W-wb)/2,G,sb);
+  others.forEach((r,i)=>place(r,W-G-(i+1)*PW*st-i*G,G*2+(844+20)*sb+26,st));
+  return}
  if(!focus){ // متساوية: صف واحد أو صفّان، أيهما أكبر
   let best=null;for(const cols of [5,3]){const rows=Math.ceil(5/cols);const s=Math.min((W-G*(cols+1))/cols/PW,(H-G*(rows+1))/rows/PH*1.0);if(!best||s>best.s)best={cols,rows,s}}
   const s=best.s*0.98,w=PW*s,h=(844+20)*s+26;const totW=best.cols*w+(best.cols-1)*G;
@@ -211,7 +218,7 @@ async function tap(r,texts,c,o={}){
  if(STOP) throw new Error('أُوقف');N++;KIND='tap';cap(r,c);
  let f=await call(r,'find',{texts,timeout:o.timeout||40});
  if(f.error&&o.alt){const a=await call(r,'find',{texts:o.alt,timeout:8});if(!a.error){await fingerTo(r,a.x,a.y);await pressAt(r,a.x,a.y);await call(r,'click',{});await sleep(1500);f=await call(r,'find',{texts,timeout:o.timeout||40})}}
- if(f.error){if(o.opt){N--;log({skip:1,r});return false}fail(r,c,f)}
+ if(f.error){if(o.opt){N--;log({skip:1,r});park(r);return false}fail(r,c,f)}
  log({tap:c,x:Math.round(f.x),y:Math.round(f.y),w:Math.round(f.w),h:Math.round(f.h),l:f.l});
  await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{file:!!o.file});await sleep(o.after||1600);return true}
 async function see(r,texts,c,t=60,o={}){if(STOP) throw new Error('أُوقف');N++;KIND='see';cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:t});if(f.error&&!o.opt) fail(r,c,f);await sleep(2200)}
@@ -686,6 +693,14 @@ function reset() {
     r.status = 'cancelled'; r.cancelledAt = now; r.cancelReason = 'mistake'; r.followed = { kind: 'lab', at: now };
     if (r.chase && !r.chase.closedAt) { r.chase.closedAt = now; r.chase.outcome = 'lab-reset'; }
     n++;
+  }
+  const gone = new Set();
+  for (const [id, r] of Object.entries(db.requests || {})) {   // قوائم نظيفة: تُحذف الطلبات التجريبية المنتهية (حسابات المختبر فقط) فلا تزاحم الطلب الجديد
+    if (lab.has(r.customerId) && ['done', 'cancelled', 'expired'].includes(r.status)) { delete db.requests[id]; gone.add(id); }
+  }
+  if (gone.size) {   // بقايا الطلبات المحذوفة (قيود وعمولات المختبر) تُحذف معها كي لا تبقى يتيمة
+    db.ledger = (db.ledger || []).filter((e) => !gone.has(e.requestId));
+    db.commissions = (db.commissions || []).filter((c) => !gone.has(c.requestId));
   }
   const w = db.workers[L.workerId]; if (w) w.online = false;
   for (const c of db.commissions || []) if (c.workerId === L.workerId && c.status === 'due') c.status = 'void';   // لا «مستحق عليك» يزاحم الطلب الجديد
