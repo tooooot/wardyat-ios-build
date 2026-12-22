@@ -7,34 +7,11 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'api.dart';
 import 'screen_log.dart';
 import 'ui/open_notice.dart';
-import 'ui/net/shop_home.dart';
-import 'ui/net/est_home.dart';
 import 'ui/login.dart';
 import 'ui/customer_shell.dart';
-import 'ui/worker_home.dart';
-import 'ui/customer_home.dart' show CustomerHome;
-import 'ui/demo.dart';
-import 'ui/track_demo.dart';
-import 'shell/app_shell.dart';
-import 'shell/cust_profile.dart';
-import 'shell/segmented.dart';
+import 'shell/shell_spec.dart' show shellRoleOf;
 import 'shell/proto_tab.dart';
 import 'shell/route_cover.dart';
-import 'shell/tech_tree.dart';
-import 'shell/tech_profile.dart';
-import 'shell/tech_finance.dart';
-import 'shell/shell_spec.dart';
-import 'shell/guide.dart' show guideFlagsFrom;
-import 'shell/orders_tab.dart';
-import 'ui/net/team_tree.dart' show TeamTree;
-import 'ui/net/tree_all.dart' show TreeAllScreen;
-import 'ui/account.dart' show AccountScreen;
-import 'ui/net/shop_more.dart' show ShopStatement;
-import 'ui/finance_admin.dart' show FinanceAdminScreen;
-import 'ui/net/team_build.dart' show TeamBuildScreen;
-import 'ui/messages.dart' show MessagesView;
-import 'ui/staff_home.dart';
-import 'ui/net/areas.dart' show CampTab;
 import 'ui/footer.dart';
 import 'ui/widgets.dart' show workerTab, customerTab;
 import 'ui/link_bind.dart';
@@ -42,11 +19,6 @@ import 'ui/link_bind.dart';
 final session = Session();
 final navKey = GlobalKey<NavigatorState>();
 final msgKey = GlobalKey<ScaffoldMessengerState>();
-final _demo = Uri.base.queryParameters['demo'] == '1';
-/// الغلاف الجديد قيد البناء: لا يظهر إلا بالرابط ?shell=2 (للتجربة الداخلية فقط)
-final _shell2 = Uri.base.queryParameters['shell'] == '2' || Uri.base.queryParameters['shell'] == '3';
-final _shell3 = Uri.base.queryParameters['shell'] == '3';   // تطبيق البروتوتايب نفسه داخل معلم (الويب)
-final _trackDemo = (Uri.base.queryParameters['demo'] ?? '').startsWith('track');
 
 int _reported = 0;
 /// يرسل أعطال التطبيق للخادم (حتى 6 لكل جلسة) لنعرف ما يحدث على أجهزة المستخدمين
@@ -67,7 +39,7 @@ void main() {
   PlatformDispatcher.instance.onError = (e, st) { _reportError('async', e, st); return false; };
   // خطأ في شاشة واحدة لا يترك مربعاً رمادياً/أبيض صامتاً: رسالة واضحة
   ErrorWidget.builder = (d) => const Material(color: Color(0xFFF6F7FB), child: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('حدث خطأ غير متوقع في هذه الشاشة. ارجع للخلف أو أعد فتح التطبيق.', textAlign: TextAlign.center, style: TextStyle(fontSize: 16)))));
-  if (!_demo && !_trackDemo) {
+  {
     session.boot();
     LinkBinder.init(Uri.base.queryParameters['link']).then((_) {
       session.addListener(() => LinkBinder.tick(navKey, msgKey));
@@ -113,24 +85,6 @@ const navy = Color(0xFF233D7B);
 const sun = Color(0xFFFFD13C);
 const brand = navy;
 
-
-/// صفحات الغلاف الجديد لكل دور: الشاشات الحقيقية الموجودة، وما لا يوجد يبقى مكاناً مؤقتاً
-Map<String, WidgetBuilder> _shellPages(String role) {
-  final token = '${session.net?['shop']?['token']}';
-  return <String, WidgetBuilder>{
-    'msg': (_) => MessagesView(shell: true, dirRow: role == 'cust', chips: false),
-    'prof': (_) => role == 'cust' ? const ShellCustProfile() : role == 'tech' ? const ShellTechProfile() : ShellCustProfile(roleLabel: const {'shop': 'محل', 'sup': 'مشرف', 'own': 'مالك', 'est': 'مؤسسة'}[role] ?? role, nameHint: 'يراه فريقك وعملاؤك', phoneStep: role == 'shop' || role == 'est', phoneHint: 'نرسل عليه إشعارات عملك'),
-    ...switch (role) {
-      'cust' => {'home': (_) => const CustomerHome(shell: true), 'req': (_) => ShellOrdersTab(role: 'cust')},
-      'tech' => {'home': (_) => const WorkerDashboardView(), 'ord': (_) => ShellOrdersTab(role: 'tech'), 'fin': (_) => const ShellTechFinance(), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => const TeamBuildScreen(embedded: true), (_) => const ShellTechTree()])},
-      'shop' => {'trip': (_) => ShellOrdersTab(role: 'shop', shopToken: token), 'fin': (_) => ShopStatement(token: token, embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'شجرة فريقي'], pages: [(_) => TeamBuildScreen(shopToken: token, embedded: true), (_) => TeamTree(path: '/api/partner/$token/team', embedded: true)])},
-      'sup' => {'trip': (_) => ShSegmented(labels: const ['الطلبات', 'الشكاوى'], pages: [(_) => const StaffRequestsView(), (_) => ShellOrdersTab(role: 'sup')]), 'team': (_) => ShSegmented(labels: const ['الحملة', 'الأشخاص', 'الجارية'], pages: [(_) => const CampTab(), (_) => const StaffPeopleView(), (_) => const StaffRequestsView()])},
-      'own' => {'trip': (_) => ShSegmented(labels: const ['الطلبات', 'الشكاوى'], pages: [(_) => const StaffRequestsView(), (_) => ShellOrdersTab(role: 'own')]), 'fin': (_) => const FinanceAdminScreen(embedded: true), 'team': (_) => ShSegmented(labels: const ['الحملة', 'الأشخاص', 'الجارية'], pages: [(_) => const CampTab(owner: true), (_) => const StaffPeopleView(), (_) => const StaffRequestsView()])},
-      'est' => {'req': (_) => const EstHome(initialTab: 1, embedded: true), 'team': (_) => const EstHome(embedded: true)},
-      _ => <String, WidgetBuilder>{},
-    },
-  };
-}
 
 class DalleniApp extends StatefulWidget {
   const DalleniApp({super.key});
@@ -215,30 +169,16 @@ class _DalleniAppState extends State<DalleniApp> {
             labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(fontFamily: 'Tajawal', fontSize: 12, fontWeight: st.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500, color: st.contains(WidgetState.selected) ? navy : const Color(0xFF59627C))),
           ),
         ),
-        home: _trackDemo ? (Uri.base.queryParameters['demo'] == 'trackw' ? TrackWorkerDemo(status: Uri.base.queryParameters['st'] ?? 'enroute') : TrackDemo(status: Uri.base.queryParameters['st'] ?? 'enroute')) : _demo ? const DemoHome() : ListenableBuilder(
+        home: ListenableBuilder(
           listenable: Listenable.merge([session, LinkBinder.gate]),
           builder: (_, _) {
             if (session.loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
             if (session.offline) return Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.wifi_off, size: 56, color: Colors.black38), const SizedBox(height: 12), const Text('تعذّر الاتصال بالخادم. تحقق من الإنترنت.'), const SizedBox(height: 16), FilledButton(key: const Key('retry'), style: FilledButton.styleFrom(minimumSize: const Size(160, 52)), onPressed: session.retry, child: const Text('إعادة المحاولة'))])));
             if (!session.loggedIn && LinkBinder.gate.value != null) return const LoginScreen();   // المدعو يرى الدخول لا شاشة العميل
             if (!session.loggedIn) return const CustomerShell();   // زائر: تصفح مفتوح، ويُطلب الدخول عند الطلب فقط (App Store 5.1.1)
-            if (_shell2) {
-              final shell = AppShell(
-                flagsLoader: () async {
-                  final path = session.partnerShop ? '/api/partner/${session.net?['shop']?['token']}/invites' : (session.staffMode && session.isStaff) ? '/api/admin/invites' : '/api/worker/team/invites';
-                  final j = await Api.get(path);
-                  return guideFlagsFrom(j['items']);
-                },
-                role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode),
-                pages: _shellPages(shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode)),
-              );
-              if (_shell3) return ProtoTab(role: shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode), fallback: shell, pages: _shellPages(shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode)));
-              return shell;
-            }
-            if (session.partnerShop) return const ShopHome();
-            if (session.partnerEst) return const EstHome();
-            if (session.staffMode && session.isStaff) return const StaffHome();
-            return session.workerMode ? const WorkerHome() : const CustomerShell();   // بلا شرائح تعريف ولا جولة تلقائية: الجولة تبقى من القائمة «كيف يعمل معلم»
+            // الواجهة الوحيدة: صفحات البروتوتايب المعتمد لكل دور
+            final role = shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode);
+            return ProtoTab(role: role, fallback: const SizedBox.shrink());
           },
         ),
     ));

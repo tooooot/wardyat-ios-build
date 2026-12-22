@@ -285,7 +285,8 @@ function requestView(r, cust = false) {
     if (w) {
       const wp = workerPublic(w, true);
       const dist = km(r, w);
-      out.worker = { ...wp, phone: w.phone, distanceKm: Math.round(dist * 10) / 10, etaMin: Math.max(1, Math.round((dist / 30) * 60)),
+      out.lat = r.lat; out.lng = r.lng;
+      out.worker = { ...wp, phone: w.phone, lat: w.lat, lng: w.lng, distanceKm: Math.round(dist * 10) / 10, etaMin: Math.max(1, Math.round((dist / 30) * 60)),
         lastSeen: w.lastSeen };
     }
   }
