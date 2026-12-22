@@ -710,7 +710,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   var DMT = null;
   window.rcDmShow = function (party) {
     var id = window.__rcCur().id, o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(DMT);
-    o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
+    o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:' + window.__navBottom() + 'px;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
     o.innerHTML = '<div style="padding:14px;background:#233d7b;color:#fff"><span onclick="clearInterval(window.__dmT);document.getElementById(\'dmPg\').remove()" style="cursor:pointer;font-weight:800">‹ رجوع</span> &nbsp; <b id=dmTt></b><div class=sub id=dmSb style="color:#d6e4ff"></div></div><div id=dmBn style="font-size:12px;background:#fff8e1;padding:8px 12px;color:#665"></div><div id=dmMs style="flex:1;overflow:auto;padding:12px"></div><div style="display:flex;gap:8px;padding:10px;background:#fff"><input id=dmTx placeholder="اكتب رسالة خاصة…" style="flex:1;padding:12px;border:1px solid #cfd5e3;border-radius:12px;font:inherit"><div class=btn id=dmSend style="margin:0;padding:12px 18px">إرسال خاص</div></div>';
     document.body.appendChild(o);
     var draw2 = function (v) {
@@ -749,6 +749,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   setTimeout(loadInc, 1800); setInterval(loadInc, 20000);
 })();
 
+/* الشريط السفلي لا يختفي: الشاشات الكاملة (محادثة، دورة الطلب) تنتهي فوقه */
+window.__navBottom = function () { try { var n = document.getElementById('nav'); if (!n) return 0; var r = n.getBoundingClientRect(); return Math.max(0, Math.round(innerHeight - r.top)); } catch (e) { return 0; } };
 /* ===== الرسائل الحقيقية (2026-12-22، بلاغ المالك: «المراسلة على الخاص من تبويب الرسائل لا ترسل»):
    كان فتح محادثة من تبويب «الرسائل» يعرض نموذجاً ثابتاً بخانة كتابة مرسومة وأزرار ردود سريعة لا تُرسل شيئاً.
    الآن: الخاص يفتح شاشة المراسلة الحقيقية، والطلب يفتح قروبه، و«راسلنا» تفتح محادثة الدعم الحقيقية ===== */
@@ -759,7 +761,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function hm(t) { if (!t) return ''; var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function chatShow(cfg) {
     var o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(window.__dmT); clearInterval(CT);
-    o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
+    o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:' + window.__navBottom() + 'px;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
     o.innerHTML = '<div class=wah><span id=dmBk onclick="void 0" style="display:flex;align-items:center;cursor:pointer;position:relative"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><div class=waav id=dmAv>؟</div><div class=wat><b id=dmTt></b><small id=dmSb></small></div></div><div id=dmBn style="font-size:11.5px;background:#fff5c4;padding:6px 12px;color:#54656f;text-align:center"></div><div id=dmMs class=wab></div><div class=waf><div class=wacp><div class=wainp><span>🙂</span><input id=dmTx placeholder="' + esc(cfg.ph || 'اكتب رسالة…') + '"><span>📎</span></div><div class=wasend id=dmSend onclick="void 0"><span class=ms>send</span><em>' + esc(cfg.btn || 'إرسال') + '</em></div></div></div>';
     document.body.appendChild(o);
     document.getElementById('dmBk').onclick = function () { clearInterval(CT); o.remove(); };
@@ -862,7 +864,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function load() { if (!CUR) return; api('/api/me/case/' + CUR.id).then(function (d) { CUR.d = d; paint(d); }).catch(function () {}); }
   window.openCycle = function (id) {
     stop(); CUR = { id: String(id), d: null };
-    var o = document.createElement('div'); o.id = 'cyPg'; o.style.cssText = 'position:fixed;inset:0;bottom:0;z-index:9990;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
+    var o = document.createElement('div'); o.id = 'cyPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:' + window.__navBottom() + 'px;z-index:9990;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
     o.innerHTML = '<div class=sub style="text-align:center;margin:60px 0">جارٍ التحميل…</div>'; document.body.appendChild(o);
     load(); CT = setInterval(load, 6000);
   };
