@@ -388,8 +388,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       var w = (j.items || []).filter(function (t) { return t.reporter === 'worker'; });
       var isOpen = function (t) { return /^open/.test(t.status); };
       window.TKW = w;
-      tcn = function () { return w.filter(isOpen).length; };
-      pTC = function () {
+      window.tcn = tcn = function () { return w.filter(isOpen).length + (window.__TCN || 0); };
+      window.__pTCbase = function () {
         var h = '<div class=sub style="text-align:center;margin:10px 0">بلاغات فنيّيك وكل ما يخصّهم هنا. شكاوى العملاء في «الطلبات».</div>';
         if (!w.length) h += '<div class=sub style="text-align:center;margin-top:30px">لا بلاغات من فنيّيك بعد</div>';
         w.slice().sort(function (a, b) { return isOpen(b) - isOpen(a); }).forEach(function (t) {
@@ -956,3 +956,57 @@ document.addEventListener('click', function (e) {
   };
 })();
 
+
+/* ===== «الطلبات › فريق»: قرارات الفريق بأزرارها في مكانها (لا في المالية): بلاغات، اعتراضات، طلبات عالقة، عميل غير راضٍ ===== */
+(function () {
+  var A = window.APP; if (!A || !(A.role === 'shop' || A.role === 'sup' || A.role === 'own')) return;
+  var RX = /^(tk|mdsp|sdsp|sad|open|nojust|hold|stk|scol):/, CARDS = [], OPEN = {}, ASK = null, BUSY = 0;
+  function esc(x) { return window.__bh.esc(x == null ? '' : x); }
+  function say(t) { try { window.__bh.say(t); } catch (e) {} }
+  function url() { return A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/tasks' : null) : '/api/admin/tasks'; }
+  function pull() {
+    var u = url(); if (!u) return;
+    fetch(A.api + u, { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) {
+      var l = (j.items || []).filter(function (t) { return RX.test(t.id); }), k = JSON.stringify(l.map(function (t) { return t.id + (t.todo || ''); }));
+      if (k !== window.__TCK) { window.__TCK = k; CARDS = l; window.__TCN = l.length; if (typeof window.draw === 'function') window.draw(); }
+    }).catch(function () {});
+  }
+  setInterval(pull, 8000); pull();
+  function reqOf(t) { var all = [t.fix].concat(t.alts || []); for (var i = 0; i < all.length; i++) { var g = all[i] && all[i].go; if (g && /^case:/.test(g)) return g.slice(5); } return ''; }
+  window.tcOpen = function (i) { OPEN[i] = !OPEN[i]; window.draw(); };
+  window.tcAsk = function (i, j) { ASK = j == null ? null : { i: i, j: j }; window.draw(); };
+  function act(t, j) { return j === 0 ? t.fix : (t.alts || [])[j - 1]; }
+  window.tcGo = function (i, j) {
+    var t = CARDS[i], a = t && act(t, j); if (!a || BUSY) return;
+    if (a.op === 'open') { var r = /^case:(.+)/.exec(a.go || ''); if (r) { try { window.openReal(r[1]); } catch (e) {} } return; }
+    if (a.op !== 'post') return;
+    BUSY = 1;
+    fetch(A.api + a.path, { method: 'POST', headers: { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }, body: JSON.stringify(a.body || {}) })
+      .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error || 'تعذّر'); }); })
+      .then(function () { BUSY = 0; ASK = null; say(a.done || 'تم'); window.__TCK = ''; pull(); })
+      .catch(function (e) { BUSY = 0; ASK = null; say(e.message); window.draw(); });
+  };
+  function btns(t, i) {
+    var all = [t.fix].concat(t.alts || []), h = '';
+    all.forEach(function (a, j) {
+      if (!a || (a.op !== 'post' && a.op !== 'open')) return;
+      if (a.op === 'post' && ASK && ASK.i === i && ASK.j === j) { h += '<div class=c style="border:2px solid #e8a600;background:#fff8e1;margin:6px 0"><b>' + esc(a.confirm || a.label) + '</b><div style="display:flex;gap:8px;margin-top:8px"><div class="btn" style="flex:1;margin:0" onclick="tcGo(' + i + ',' + j + ')">نعم</div><div class="btn line" style="flex:1;margin:0" onclick="tcAsk(0,null)">رجوع</div></div></div>'; return; }
+      h += '<div class="btn' + (j ? ' line' : '') + '" style="margin:6px 0" onclick="' + (a.op === 'post' ? 'tcAsk(' + i + ',' + j + ')' : 'tcGo(' + i + ',' + j + ')') + '">' + esc(a.label) + '</div>';
+    });
+    return h;
+  }
+  window.tcn = function () { return (window.__TCN || 0); };
+  window.pTC = function () {
+    var base = window.__pTCbase ? window.__pTCbase.apply(this, arguments) : '';
+    if (!CARDS.length) return base;
+    var h = '<div style="padding:0 14px"><div class=sub style="text-align:center;margin:10px 0">تحتاج قراراً منك · اضغط «تفاصيل» لترى كل المعلومات</div>';
+    CARDS.forEach(function (t, i) {
+      var sevc = t.sev === 'critical' ? '#c62828' : t.sev === 'warn' ? '#e8a600' : '#1f6feb', req = reqOf(t);
+      h += '<div class=c style="border-right:6px solid ' + sevc + ';margin-bottom:10px"><b>' + esc(t.what) + '</b>' + (t.todo ? '<div class=sub style="margin:4px 0">' + esc(t.todo) + '</div>' : '')
+        + '<div class=sub style="margin:4px 0;' + (OPEN[i] ? '' : 'max-height:2.6em;overflow:hidden') + '">' + esc(t.why || '') + '</div>'
+        + '<div style="display:flex;gap:8px"><div class="btn line" style="flex:1;margin:4px 0" onclick="tcOpen(' + i + ')">' + (OPEN[i] ? 'إخفاء ▴' : 'تفاصيل ▾') + '</div>' + (req ? '<div class="btn line" style="flex:1;margin:4px 0" onclick="try{openReal(\'' + esc(req) + '\')}catch(e){}">سجل الطلب</div>' : '') + '</div>'
+        + btns(t, i) + '</div>';
+    });
+    return h + '</div>' + base;
+  };
+})();
