@@ -216,7 +216,7 @@ function cap(r,t,err){LASTP=Date.now();if(r)document.body.dataset.act=r;const c=
  if(r&&r!==FOC){FOC=r;layout()}}
 function pt(r,x,y){const b=document.getElementById('f-'+r).getBoundingClientRect();const s=b.width/390;return [b.left+x*s,b.top+y*s]}
 const F=document.getElementById('fing');
-async function fingerTo(r,x,y){await new Promise(s=>setTimeout(s,480));const [X,Y]=pt(r,x,y);F.style.left=(X-18)+'px';F.style.top=(Y-6)+'px';await sleep(700)}
+async function fingerTo(r,x,y){await new Promise(s=>setTimeout(s,480));const [X,Y]=pt(r,x,y);F.style.opacity=1;F.style.left=(X-18)+'px';F.style.top=(Y-6)+'px';await sleep(700)}
 async function pressAt(r,x,y){const [X,Y]=pt(r,x,y);F.classList.add('press');const d=document.createElement('div');d.className='rip';d.style.left=X+'px';d.style.top=Y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),600);await sleep(180);F.classList.remove('press')}
 function park(r){const b=document.getElementById('f-'+r).getBoundingClientRect();F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height*0.30)+'px'}
 function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,45).join('، '):(o&&o.error?' — '+o.error:'')))}
@@ -227,7 +227,7 @@ async function tap(r,texts,c,o={}){
  if(f.error&&o.alt){const a=await call(r,'find',{texts:o.alt,timeout:8});if(!a.error){await fingerTo(r,a.x,a.y);await pressAt(r,a.x,a.y);await call(r,'click',{});await sleep(1500);f=await call(r,'find',{texts,timeout:o.timeout||40})}}
  if(f.error){if(o.opt){N--;log({skip:1,r});park(r);return false}fail(r,c,f)}
  log({tap:c,x:Math.round(f.x),y:Math.round(f.y),w:Math.round(f.w),h:Math.round(f.h),l:f.l});
- await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{file:!!o.file});await sleep(o.after||1600);return true}
+ await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{file:!!o.file});setTimeout(()=>{F.style.opacity=0},700);await sleep(o.after||1600);return true}
 async function see(r,texts,c,t=60,o={}){if(STOP) throw new Error('أُوقف');N++;KIND='see';cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:t});if(f.error&&!o.opt) fail(r,c,f);await sleep(2200)}
 async function gone(r,texts,c,wait=25000){if(STOP) throw new Error('أُوقف');await sleep(wait);N++;KIND='see';cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:4});if(!f.error) fail(r,c,{error:'ما زال ظاهراً: '+texts.join('|')});await sleep(1500)}
 async function waitFor(r,texts,c,t){if(STOP) throw new Error('أُوقف');N++;KIND='wait';const t0=Date.now();const iv=setInterval(()=>cap(r,'⏳ '+c+' — '+Math.round((Date.now()-t0)/1000)+' ث'),1000);
@@ -341,7 +341,7 @@ async function AUTOACK(){
   await fetch(location.pathname.replace(/\\/$/,'')+'/age?paid=1',{method:'POST'});
   await tap('shop',['الطلبات'],'مرّت 3 أيام بلا اعتراض: المحل يغادر «المالية»',{timeout:10,after:1500});
   await tap('shop',['المالية'],'ويعود إلى «المالية»',{timeout:10,after:2500});
-  await gone('shop',['صُرفت لك حصة'],'اختفى سؤال «هل وصلت؟»: اعتُبرت الحصة واصلة تلقائياً')}
+  await gone('shop',['صُرفت لك حصة'],'اختفى سؤال «هل وصلت؟»: اعتُبرت الحصة واصلة تلقائياً');await sleep(3500)}
 // ── سيناريوهات التوظيف: الداعي يضيف شخصاً بالاسم والجوال، فيصل «المدعو» (الجوال الجديد) رابطه ويرى صفحته
 async function invite(r,kindTxt){
  await tap(r,['أكتب الاسم والرقم'],'يضغط «أكتب الاسم والرقم»',{after:900});
