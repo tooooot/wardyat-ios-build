@@ -760,7 +760,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
   var CT = null;
   function hm(t) { if (!t) return ''; var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function chatShow(cfg) {
-    var o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(window.__dmT); clearInterval(CT);
+    var o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(window.__dmT); clearInterval(CT); window.__sumOpen = undefined;
     o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:' + window.__navBottom() + 'px;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
     o.innerHTML = '<div class=wah><span id=dmBk onclick="void 0" style="display:flex;align-items:center;cursor:pointer;position:relative"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><div class=waav id=dmAv>؟</div><div class=wat><b id=dmTt></b><small id=dmSb></small></div></div><div id=dmBn style="font-size:11.5px;background:#fff5c4;padding:6px 12px;color:#54656f;text-align:center"></div><div id=dmMs class=wab></div><div id=dmBox></div><div class=waf><div class=wacp><div class=wainp><span>🙂</span><input id=dmTx placeholder="' + esc(cfg.ph || 'اكتب رسالة…') + '"><span>📎</span></div><div class=wasend id=dmSend onclick="void 0"><span class=ms>send</span><em>' + esc(cfg.btn || 'إرسال') + '</em></div></div></div>';
     document.body.appendChild(o);
@@ -770,14 +770,15 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     var first = 1;
     var draw = function (v) {
       var m = document.getElementById('dmMs'); if (!m) return; if (v.title) setHead(v.title, v.sub, v.banner);
-      var near = m.scrollHeight - m.scrollTop - m.clientHeight < 80, W = window.__wa, last = '', h = '';
+      var near = m.scrollHeight - m.scrollTop - m.clientHeight < 80, W = window.__wa, last = '', h = '', sumH = '';
       (v.msgs || []).forEach(function (x) {
         if (x.at && W) { var dd = W.day(x.at); if (dd !== last) { last = dd; h += '<div class=wdt>' + dd + '</div>'; } }
+        if (x.sys && /^📋/.test(x.text || '')) { var ln = String(x.text).split('\n'); if (window.__sumOpen === undefined) window.__sumOpen = !!v.mine; sumH = '<details ' + (window.__sumOpen ? 'open' : '') + ' ontoggle="window.__sumOpen=this.open" style="position:sticky;top:0;z-index:3;max-height:36vh;overflow:auto;background:#fff5c4;border-radius:10px;padding:6px 10px;margin:0 0 6px;box-shadow:0 1px 3px #0003;font-size:12.5px;white-space:pre-wrap;text-align:right"><summary style="font-weight:800;cursor:pointer">' + esc(ln[0]) + ' ▾</summary>' + esc(ln.slice(1).join('\n')) + '</details>'; return; }
         if (x.sys) { h += '<div class="wsy msg" style="white-space:pre-wrap;text-align:right;max-width:94%">' + esc(x.text) + '</div>'; return; }
         var tick = x.mine ? '<i class="' + (x.read ? 'rd' : '') + '">' + (x.read ? '✓✓' : '✓') + '</i>' : '';
         h += '<div class="wb msg ' + (x.mine ? 'me' : 'ot') + '" style="white-space:pre-wrap">' + (x.who && !x.mine ? '<b style="display:block;font-size:11px;color:#1f6feb;margin-bottom:2px">' + esc(x.who) + '</b>' : '') + esc(x.text || (x.photo ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + '<span class=wt>' + tick + (W && x.at ? W.hm(x.at) : '') + '</span></div>';
       });
-      m.innerHTML = h || '<div class="wsy msg">لا رسائل بعد. اكتب أول رسالة</div>';
+      m.innerHTML = sumH + (h || (sumH ? '' : '<div class="wsy msg">لا رسائل بعد. اكتب أول رسالة</div>'));
       if (near || first) { m.scrollTop = m.scrollHeight; first = 0; }
       var tx = document.getElementById('dmTx'); if (tx && v.readOnly) { tx.disabled = true; tx.placeholder = 'المراسلة مقفلة'; }
       BOX = v.box || []; drawBox();
