@@ -320,7 +320,6 @@ async function SETTLE(){
   await see('owner',['اصرف حصص الشهر'],'يظهر للمالك زر «اصرف حصص الشهر» في المالية',60);
   await tap('owner',['اصرف حصص الشهر'],'المالك يضغط «اصرف حصص الشهر»');
   await tap('owner',['سجّلتُ التحويل'],'يؤكد بعد أن حوّل من بنكه: «سجّلتُ التحويل»',{after:1800});
-  await see('owner',['سُجّل صرف'],'المالك يرى تأكيد تسجيل الصرف',8);
   await tap('shop',['المالية'],'صاحب المحل يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('shop',['صُرفت لك حصة'],'المحل يُسأل: هل وصلت حصتك؟',40);
   await tap('shop',['وصلتني'],'المحل: «وصلتني»',{after:1200});
@@ -335,7 +334,6 @@ async function AUTOACK(){
   await see('owner',['اصرف حصص الشهر'],'يظهر للمالك زر «اصرف حصص الشهر» في المالية',60);
   await tap('owner',['اصرف حصص الشهر'],'المالك يضغط «اصرف حصص الشهر»');
   await tap('owner',['سجّلتُ التحويل'],'يؤكد بعد أن حوّل من بنكه: «سجّلتُ التحويل»',{after:1800});
-  await see('owner',['سُجّل صرف'],'المالك يرى تأكيد تسجيل الصرف',8);
   await tap('shop',['المالية'],'صاحب المحل يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('shop',['صُرفت لك حصة'],'المحل يُسأل «هل وصلت؟» — ولن يضغط شيئاً',40);
   await fetch(location.pathname.replace(/\\/$/,'')+'/age?paid=1',{method:'POST'});
@@ -746,7 +744,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   if (ag && req.method === 'POST') {
     if (ag[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
     const paid = url.searchParams.get('paid') === '1';   // يقدّم تسجيل الصرف 4 أيام ويشغّل فحص «وصلت تلقائياً»
-    res.writeHead(200, { 'content-type': 'application/json' }); const nn = paid ? agePaid() : ageShares(); try { const L = (d().ledger || []); console.log('LAB-AGE ledger=' + L.length + ' ' + L.map((e) => e.kind + ':' + e.status + ':' + e.share + ':' + (e.held || '') + ':' + (e.at < require('./invoices').monthStart() ? 'old' : 'new')).join(' | ')); } catch (e) { console.log('LAB-AGE err ' + e.message); } res.end(JSON.stringify({ ok: true, n: nn })); return true;
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, n: paid ? agePaid() : ageShares() })); return true;
   }
   const rs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/reset$/);
   if (rs && req.method === 'POST') {

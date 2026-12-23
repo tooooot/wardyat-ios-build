@@ -2705,7 +2705,6 @@ async function admin(req, res, url, body) {
       if (uid) { rt.emit(uid, 'money', {}); ping(uid, { title: 'صُرفت لك حصتك', body: `${x.amount} ريال · هل وصلت؟`, data: { type: 'payout' }, tag: 'payout' }); }
       if (x.kind === 'sup') { const se = Object.entries(d.staff || {}).find(([h]) => h.startsWith(x.id)); if (se) for (const u of Object.values(d.users).filter((u) => u.emailVerified && String(u.email || '').toLowerCase() === se[1].email)) { rt.emit(u.id, 'money', {}); ping(u.id, { title: 'حُوّلت لك عمولتك', body: `${x.amount} ريال`, data: { type: 'supmoney' }, tag: 'supmoney' }); } }
     }
-    console.log('PAYOUT-SETTLE n=' + n + ' lab=' + lab + ' pay=' + require('./lib/invoices').payouts(now(), lab).length);
     if (!n) return fail(res, 404, 'لا حصص تنتظر الصرف');
     audit('payoutsAll', { n, sum, who, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true, entries: n, sum, who });
   }
