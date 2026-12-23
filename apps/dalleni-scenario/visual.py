@@ -99,6 +99,8 @@ try:
         pg.wait_for_selector(f'[data-sc={SCN}]', timeout=90000)
         pg.wait_for_timeout(20000)
         pg.click(f'[data-sc={SCN}]')
+        # للفيديو: تختفي أزرار كل السيناريوهات ويبقى اسم السيناريو الحالي وحده، فتكبر الجوالات
+        pg.evaluate("(sc)=>{var b=document.querySelector('[data-sc='+sc+']');var t=b?b.textContent:sc;var h=document.querySelector('header h1');if(h){h.textContent=t;h.style.fontSize='20px'}var p=document.querySelector('header p');if(p)p.remove();var tl=document.querySelector('.tools');if(tl){tl.querySelectorAll('button.play').forEach(function(x){if(x!==b)x.style.display='none'});if(b)b.style.display='none';var sel=tl.querySelectorAll('select,span');sel.forEach(function(x){x.style.display='none'})}window.dispatchEvent(new Event('resize'))}", SCN)
         last = ''; t0 = time.time()
         while time.time() - t0 < MAXS.get(SCN, 700):
             c = pg.inner_text('#cap').replace('\n', ' ')
