@@ -746,8 +746,8 @@ tsync=function(j){var a=(j.assigned||[]).filter(function(x){return !(x.status=='
   if(o.rtk!==key){if(o.rt)o.m.removeLayer(o.rt);o.rt=L0.polyline(r.coords,{color:'#1f6feb',weight:6,opacity:.85,dashArray:r.src=='line'?'8 10':null}).addTo(o.m);o.rtk=key;try{o.m.fitBounds(o.rt.getBounds(),{padding:[60,60],maxZoom:17})}catch(e){}}
   window.RTE={min:r.min,km:r.km};
   var host=document.getElementById(id+'L'),e=document.getElementById(id+'E');
-  if(host&&!e){e=document.createElement('div');e.id=id+'E';e.setAttribute('data-l','eta');e.style.cssText='position:absolute;top:82px;right:12px;z-index:500;background:#fff;border-radius:14px;padding:7px 12px;box-shadow:0 2px 8px #0003;font-weight:800;font-size:14px;color:#233d7b;direction:rtl';host.appendChild(e)}
-  if(e)e.innerHTML='🚗 '+ar(r.min)+' دقيقة · '+ar(r.km).replace('.','٫')+' كم'}
+  if(host&&!e){e=document.createElement('div');e.id=id+'E';e.setAttribute('data-l','eta');e.style.cssText='position:absolute;top:84px;left:50%;transform:translateX(-50%);z-index:500;background:#1f6feb;border-radius:22px;padding:9px 20px;box-shadow:0 4px 14px #0005;font-weight:900;font-size:21px;color:#fff;direction:rtl;white-space:nowrap';host.appendChild(e)}
+  if(e)e.innerHTML='🚗 '+ar(r.min)+' دقيقة · '+ar(r.km).replace('.','٫')+' كم'+(window.AP&&AP.role=='tech'?'<div style="font-size:12px;font-weight:700;opacity:.9;text-align:center">إلى بيت العميل · يتحدّث مع حركتك</div>':'<div style="font-size:12px;font-weight:700;opacity:.9;text-align:center">وقت وصول الفني إليك</div>')}
  function upd(){
   if(!L0)return;watch();
   var cust=window.AP&&AP.role=='cust',tech=window.AP&&AP.role=='tech';
