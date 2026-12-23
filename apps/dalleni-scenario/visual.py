@@ -91,6 +91,7 @@ t0 = time.time(); n = 0
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=[f'--host-resolver-rules=MAP *.{DOM} 127.0.0.1', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
+        _T0 = time.time()
         ctx = b.new_context(viewport={'width': 1366, 'height': 768}, device_scale_factor=(3 if SCN in ('tour', 'buttons', 'cycle', 'pgroups', 'teamcards', 'pgshop', 'pgcust') else 1), **({'record_video_dir': os.path.join(OUT, 'rec'), 'record_video_size': {'width': 1366, 'height': 768}} if os.environ.get('REC') else {}))
         pg = ctx.new_page()
         pg.on('dialog', lambda d: d.accept())
@@ -102,6 +103,7 @@ try:
         except Exception: pass
         pg.click(f'[data-sc={SCN}]')
         # للفيديو: تختفي أزرار كل السيناريوهات ويبقى اسم السيناريو الحالي وحده، فتكبر الجوالات
+        _CUT = max(0.0, time.time() - _T0 + 0.6)
         pg.evaluate("(sc)=>{var b=document.querySelector('[data-sc='+sc+']');var t=b?b.textContent:sc;var h=document.querySelector('header h1');if(h){h.textContent=t;h.style.fontSize='20px'}var p=document.querySelector('header p');if(p)p.remove();var tl=document.querySelector('.tools');if(tl){tl.querySelectorAll('button.play').forEach(function(x){if(x!==b)x.style.display='none'});if(b)b.style.display='none';var sel=tl.querySelectorAll('select,span');sel.forEach(function(x){x.style.display='none'})}window.dispatchEvent(new Event('resize'))}", SCN)
         last = ''; t0 = time.time()
         while time.time() - t0 < MAXS.get(SCN, 700):
@@ -135,7 +137,7 @@ try:
         if video: pg.wait_for_timeout(4000)
         ctx.close()
         if video:   # تسجيل متصل بلا قص ← mp4 يفتح على الجوال
-            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', video.path(), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', os.path.join(OUT, 'full.mp4')], timeout=900)
+            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', '%.1f' % (globals().get('_CUT', 0) if False else _CUT), '-i', video.path(), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', os.path.join(OUT, 'full.mp4')], timeout=900)
         b.close()
 except Exception as e:
     why = f'استثناء: {e}'
