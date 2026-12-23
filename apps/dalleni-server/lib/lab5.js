@@ -745,10 +745,14 @@ const SC={
   await waitFor('owner',['سباكة · عميل','سباكة'],'بعد أربع دقائق يصل للمالك',420);
   await see('owner',['سباكة · عميل','سباكة'],'المالك يرى الطلب في مهامه',10)},
 };
-let WL=null;async function keepAwake(){try{if(navigator.wakeLock&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
+let CURSC='';let WL=null;async function keepAwake(){try{if(navigator.wakeLock&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
+
+setInterval(async()=>{if(!document.body.classList.contains('run'))return;const idle=Math.round((Date.now()-LASTP)/1000);const o={hb:1,sc:CURSC,n:N,vis:document.visibilityState,idle};const act=document.body.dataset.act;o.act=act;o.cap=(document.getElementById('cap')||{}).textContent;
+ if(idle>=20&&act&&document.visibilityState==='visible'){try{const d=await call(act,'diag',{},4000);o.seen=JSON.stringify(d).slice(0,500)}catch(e){}}log(o)},5000);
 function bgBanner(on){let b=document.getElementById('bgb');if(!b){b=document.createElement('div');b.id='bgb';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:999;background:#e5533d;color:#fff;font-weight:800;text-align:center;padding:10px;font-size:16px;display:none';b.textContent='⏸ الصفحة كانت في الخلفية فتوقّف السيناريو مؤقتاً. ابقَ هنا وسيكمل';document.body.appendChild(b)}b.style.display=on?'block':'none'}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(document.body.classList.contains('run')){bgBanner(true);setTimeout(()=>bgBanner(false),6000)}}});
 async function run(k){
+ CURSC=k;log({start:k,vis:document.visibilityState});
  if(!confirm('يبدأ السيناريو من الصفر: يُلغى أي طلب تجريبي قائم وتُعاد الجوالات الخمسة. نبدأ؟')) return;
  keepAwake();STOP=false;N=0;document.querySelectorAll('.play').forEach(b=>b.disabled=true);document.getElementById('stop').style.display='';document.body.classList.add('run');
  try{
