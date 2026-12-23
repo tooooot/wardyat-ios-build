@@ -161,9 +161,9 @@ iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-ori
 @keyframes rip{to{transform:scale(3.4);opacity:0}}
 </style></head><body>
 <header><div><h1>معلم: الجوالات الخمسة</h1><p>حسابات تجريبية معزولة، لا يُراسَل أي شخص حقيقي</p></div>
-<div class="tools">${SCENARIOS.filter(([k]) => process.env.LAB5_ALL || ['dm','tour','buttons','cycle'].includes(k)).map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('')}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
-<span>السرعة</span><select id="spd"><option value="1.6">بطيء</option><option value="1" selected>عادي</option><option value=".6">سريع</option></select>
-<span>العرض</span><select id="mode" onchange="FOC=null;layout()"><option value="auto" selected>تركيز على النشط</option><option value="eq">متساوية</option></select></div></header>
+<div class="tools">${process.env.LAB5_ALL ? SCENARIOS.map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('') : `<select id="scsel" style="max-width:360px;font-size:14px;padding:6px">${SCENARIOS.map(([k, t]) => `<option value="${k}">${t.replace(/^▶ ?/, '')}</option>`).join('')}</select><button class="play" onclick="run(document.getElementById('scsel').value)">▶ شغّل</button>`}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
+<span>السرعة</span><select id="spd"><option value="1.6">بطيء</option><option value="1">عادي</option><option value=".6" selected>سريع</option></select>
+<span>العرض</span><select id="mode" onchange="FOC=null;layout()"><option value="auto">تركيز على النشط</option><option value="eq" selected>متساوية</option></select></div></header>
 <div id="cap" class="idle">اضغط ▶ لتشغيل سيناريو، أو اضغط اسم أي جوال لتكبيره</div>
 <main>${phones}</main>
 <svg id="fing" viewBox="0 0 150 150"><g fill="#F6D1A8" stroke="#3a2a1c" stroke-width="4" stroke-linejoin="round"><rect x="52" y="10" width="26" height="84" rx="13"/><rect x="78" y="58" width="22" height="50" rx="11"/><rect x="98" y="64" width="20" height="46" rx="10"/><rect x="114" y="72" width="18" height="40" rx="9"/><path d="M52 70 Q30 66 28 86 L44 118 Q54 140 84 140 L112 140 Q132 138 132 110 L132 92 L52 92 Z"/></g></svg>
