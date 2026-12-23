@@ -162,7 +162,7 @@ iframe{width:390px;height:844px;border:0;transform:scale(var(--s));transform-ori
 </style></head><body>
 <header><div><h1>معلم: الجوالات الخمسة</h1><p>حسابات تجريبية معزولة، لا يُراسَل أي شخص حقيقي</p></div>
 <div class="tools">${process.env.LAB5_ALL ? SCENARIOS.map(([k, t]) => `<button class="play" data-sc="${k}" onclick="run('${k}')">${t}</button>`).join('') : `<select id="scsel" style="max-width:360px;font-size:14px;padding:6px">${SCENARIOS.map(([k, t]) => `<option value="${k}">${t.replace(/^▶ ?/, '')}</option>`).join('')}</select><button class="play" onclick="run(document.getElementById('scsel').value)">▶ شغّل</button>`}<button id="stop" onclick="stop()" style="display:none">■ أوقف</button>
-<span>السرعة</span><select id="spd"><option value="1.6">بطيء</option><option value="1">عادي</option><option value=".6" selected>سريع</option></select>
+<span>السرعة</span><select id="spd"><option value="1.6">بطيء</option><option value="1">عادي</option><option value=".6" selected>سريع</option><option value=".3">أسرع</option></select>
 <span>العرض</span><select id="mode" onchange="FOC=null;layout()"><option value="auto">تركيز على النشط</option><option value="eq" selected>متساوية</option></select></div></header>
 <div id="cap" class="idle">اضغط ▶ لتشغيل سيناريو، أو اضغط اسم أي جوال لتكبيره</div>
 <main>${phones}</main>

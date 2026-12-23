@@ -98,7 +98,7 @@ try:
         pg.goto(f'http://moallem.{DOM}:{PORT}/lab5/{SEC}' + ('?shell=3' if os.environ.get('SHELL3') else ''), wait_until='commit', timeout=90000)
         pg.wait_for_selector(f'[data-sc={SCN}]', timeout=90000)
         pg.wait_for_timeout(20000)
-        try: pg.select_option('#mode', 'auto'); pg.select_option('#spd', '1')
+        try: pg.select_option('#mode', 'auto'); pg.select_option('#spd', os.environ.get('SPD', '.3'))
         except Exception: pass
         pg.click(f'[data-sc={SCN}]')
         # للفيديو: تختفي أزرار كل السيناريوهات ويبقى اسم السيناريو الحالي وحده، فتكبر الجوالات
