@@ -372,9 +372,9 @@ function pgNew(){window.parent.pgNew();draw()}
 function pgNewSet(k,v){window.parent.pgNewSet(k,v);if(k=='type')draw()}
 function pgNewCancel(){window.parent.pgNewCancel();draw()}
 function pgNewSend(){var ta=document.getElementById('pgTx');window.parent.pgNewSend(ta?ta.value:'');setTimeout(draw,1500)}
-setInterval(function(){try{if(AP&&AP.role=='tech'&&WS&&!window.parent.__pgForm())draw()}catch(e){}},6000);
+setInterval(function(){try{if(AP&&(AP.role=='tech'||AP.role=='cust')&&WS&&!window.parent.__pgForm())draw()}catch(e){}},6000);
 function ordReal(){var g=window.parent&&window.parent.groupsHtml?window.parent.groupsHtml():'';
- if(AP&&AP.role=='tech'&&window.parent.pgBodyHtml){var n=window.parent.__TCN||0,seg='<div class=seg style="margin:6px 14px"><span class="'+(WS?'':'on')+'" onclick="wsSet(0)">طلباتي</span><span class="'+(WS?'on':'')+'" onclick="wsSet(1)">مشاكلي'+(n?' · '+ar(n):'')+'</span></div>';
+ if(AP&&(AP.role=='tech'||AP.role=='cust')&&window.parent.pgBodyHtml){var n=window.parent.__TCN||0,seg='<div class=seg style="margin:6px 14px"><span class="'+(WS?'':'on')+'" onclick="wsSet(0)">طلباتي</span><span class="'+(WS?'on':'')+'" onclick="wsSet(1)">مشاكلي'+(n?' · '+ar(n):'')+'</span></div>';
   if(WS)return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+seg+'<div style="padding:0 14px">'+window.parent.pgBodyHtml()+'</div></div>';
   return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+seg+g+'</div>'}
  return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+g+'</div>'}

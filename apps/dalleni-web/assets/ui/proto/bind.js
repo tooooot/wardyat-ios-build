@@ -981,10 +981,10 @@ document.addEventListener('click', function (e) {
 
 /* ===== قروب المشكلة (قانون ٩): قائمة قروبات واتساب في «الطلبات»، وكل مشكلة قروب بأعضائها المسؤولين ===== */
 (function () {
-  var A = window.APP; if (!A || A.role === 'cust') return;
+  var A = window.APP; if (!A) return;
   var ROWS = [], TYPES = null, FORM = null, WSEG = 0, LOADED = 0;
   var esc = function (x) { return window.__bh.esc(x == null ? '' : x); }, say = function (t) { try { window.__bh.say(t); } catch (e) {} }, ar = function (x) { return window.__bh.ar(x); };
-  function base() { return A.role === 'tech' ? '/api/worker/pgroups' : A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/pgroups' : null) : '/api/admin/pgroups'; }
+  function base() { return A.role === 'cust' ? '/api/me/pgroups' : A.role === 'tech' ? '/api/worker/pgroups' : A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/pgroups' : null) : '/api/admin/pgroups'; }
   function J(path, o) { o = o || {}; if (o.body && typeof o.body !== 'string') o.body = JSON.stringify(o.body); return window.__bh.api(path, o); }
   function pull() {
     var b = base(); if (!b) return;
@@ -1042,6 +1042,15 @@ document.addEventListener('click', function (e) {
   if (A.role === 'shop' || A.role === 'sup' || A.role === 'own') {
     window.__pTCbase = null;
     window.pTC = function () { return '<div style="padding:0 14px"><div class=sub style="text-align:center;margin:10px 0">كل مشكلة قروب مع المسؤولين عن حلها</div>' + body() + '</div>'; };
+  }
+  if (A.role === 'cust') {
+    var _c = window.pCust;
+    window.pCust = function () {
+      if (window.FL || typeof _c !== 'function') return _c.apply(this, arguments);
+      var seg = '<div class=seg style="margin:6px 14px"><span class="' + (WSEG ? '' : 'on') + '" onclick="WSEGSET(0)">طلباتي</span><span class="' + (WSEG ? 'on' : '') + '" onclick="WSEGSET(1)">مشاكلي' + (ROWS.length ? ' · ' + ar(ROWS.filter(function (x) { return !x.closed; }).length || '') : '') + '</span></div>';
+      return WSEG ? seg + '<div style="padding:0 14px">' + body() + '</div>' : seg + _c.apply(this, arguments);
+    };
+    window.WSEGSET = function (v) { WSEG = v; window.draw(); };
   }
   if (A.role === 'tech') {
     var _o = window.pOrders;
