@@ -14,6 +14,8 @@ const TYPES = {
   worker: { amount: 'اعتراض على مبلغ أو عمولة', shop: 'مشكلة مع المحل', request: 'طلب أو استفسار عن طلب', idea: 'اقتراح تطوير', other: 'أخرى' },
   shop: { share: 'اعتراض على حصتي', worker: 'مشكلة مع فني', request: 'طلب أو استفسار', idea: 'اقتراح تطوير', other: 'أخرى' },
 };
+const ST = { open: 'بانتظار عروض', searching: 'نبحث عن فني', waiting: 'مسجّل', assigned: 'تم قبول الفني', enroute: 'الفني في الطريق', arrived: 'وصل الفني', inspecting: 'الكشف', quoted: 'بانتظار موافقة العميل', approved: 'وافق العميل على الفاتورة', working: 'العمل', done: 'منتهٍ', cancelled: 'ملغى', expired: 'انتهى بلا فني' };
+const stAr = (x) => ST[x] || x;
 const LV = { shop: 'المحل', area: 'مشرف الحي', owner: 'المالك' };
 const TSTAT = { open_supervisor: 'shop', open_area: 'area', open_admin: 'owner' };
 
@@ -31,14 +33,13 @@ function reqLines(r) {
   const c = (d().commissions || []).find((x) => x.requestId === r.id);
   if (c) L.push(`العمولة: ${ar(c.amount)} ريال (المنصة ${ar(c.platform != null ? c.platform : c.amount)}${c.sponsor ? ' · الراعي ' + ar(c.sponsor) : ''}) · الحالة: ${({ due: 'مستحقة', paid: 'مسدّدة', void: 'ملغاة' })[c.status] || c.status}${c.dispute ? ' · عليها اعتراض' : ''}`);
   if (r.review) L.push(`التقييم: ★${r.review.workerRating || 5}${r.review.text ? ' «' + String(r.review.text).slice(0, 80) + '»' : ''}`);
-  const ev = (r.events || []).filter((e) => e && e.at).slice(0, 8).map((e) => `${e.type}`).join(' ← ');
-  L.push(`حالة الطلب: ${r.status}${ev ? ' · المسار: ' + ev : ''}`);
+  L.push(`حالة الطلب: ${stAr(r.status)}`);
   return L;
 }
 function recentLines(rec) {
   const rs = Object.values(d().requests || {}).filter((r) => (rec.workerId && r.assignedWorkerId === rec.workerId) || (rec.partnerId && (d().workers[r.assignedWorkerId] || {}).partnerId === rec.partnerId)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
   if (!rs.length) return [];
-  return ['آخر طلباته:'].concat(rs.map((r) => `· ${craftName(r.craft) || 'طلب'} · ${fmtDate(r.createdAt)} · ${ar(r.price || 0)} ريال · ${r.status}`));
+  return ['آخر طلباته:'].concat(rs.map((r) => `· ${craftName(r.craft) || 'طلب'} · ${fmtDate(r.createdAt)} · ${ar(r.price || 0)} ريال · ${stAr(r.status)}`));
 }
 function shareLines(rec) {
   if (rec.reporter !== 'shop' || !rec.partnerId) return [];
