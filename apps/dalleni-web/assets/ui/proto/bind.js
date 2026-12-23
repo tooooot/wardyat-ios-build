@@ -1033,7 +1033,7 @@ document.addEventListener('click', function (e) {
     h += '</div>';
     var rows = REQS;
     if (rows.length) { h += '<select onchange="pgNewSet(\'req\',this.value)" style="width:100%;margin:10px 0 4px;padding:9px;border-radius:10px;border:1px solid #d5dae3"><option value="">لا يخص طلباً بعينه</option>' + rows.map(function (x) { return '<option value="' + esc(x.id) + '"' + (FORM.req == x.id ? ' selected' : '') + '>' + esc(x.t) + '</option>'; }).join('') + '</select>'; }
-    h += '<input id=pgTx placeholder="اشرح بسطر (اختياري)" value="' + esc(FORM.text) + '" style="width:100%;margin:6px 0;padding:11px;border-radius:10px;border:1px solid #d5dae3;box-sizing:border-box;font:inherit" onchange="pgNewSet(\'text\',this.value)">';
+    h += '<input id=pgTx placeholder="اشرح بسطر (اختياري)" value="' + esc(FORM.text) + '" style="width:100%;margin:6px 0;padding:11px;border-radius:10px;border:1px solid #d5dae3;box-sizing:border-box;font:inherit" oninput="pgNewSet(\'text\',this.value)">';
     h += '<div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0;' + (FORM.busy ? 'opacity:.5' : '') + '" onclick="pgNewSend()">أنشئ القروب</div><div class="btn line" style="flex:1;margin:0" onclick="pgNewCancel()">إلغاء</div></div></div>';
     return h;
   }
