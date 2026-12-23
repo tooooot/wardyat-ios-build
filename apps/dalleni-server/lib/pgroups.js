@@ -115,13 +115,17 @@ function membersOf(g, lvl) {
 }
 
 // ───── الرؤية: من ينتمي للقروب
+function areaScope(g, v, p) {
+  const sh = p && p.shopId ? (d().shops || {})[p.shopId] : null; const r = g.requestId ? d().requests[g.requestId] : null; const w = g.workerId ? d().workers[g.workerId] : null;
+  return [p, sh, r, w].filter(Boolean).some((x) => { try { return v.inScope(v.admin, x); } catch (e) { return false; } });
+}
 function canSee(g, v) {
   const lvl = levelOf(g);
   if (v.role === 'worker') return g.workerId === v.workerId;
   if (v.role === 'customer') return !!g.customerId && g.customerId === v.customerId && g.reporter === 'customer';
   if (v.role === 'shop') return !!g.partnerId && g.partnerId === v.partnerId;
   const p = partnerOf(g.partnerId);
-  if (v.role === 'area') return (lvl === 'area' || lvl === 'owner' || g.reporter === 'shop' || g.reporter === 'area' || lvl === 'closed') && (v.inScope ? v.inScope(v.admin, p || {}) : true) && !(g.reporter === 'area');
+  if (v.role === 'area') return (lvl === 'area' || lvl === 'owner' || g.reporter === 'shop' || g.reporter === 'area' || lvl === 'closed') && (v.inScope ? areaScope(g, v, p) : true) && !(g.reporter === 'area');
   if (v.role === 'owner') return lvl === 'owner' || g.reporter === 'shop' || g.reporter === 'area' || g.reporter === 'customer';
   return false;
 }
