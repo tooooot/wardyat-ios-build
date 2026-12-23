@@ -956,26 +956,3 @@ document.addEventListener('click', function (e) {
   };
 })();
 
-/* ===== المحل: «صُرفت لك حصة — هل وصلت؟» في المالية (كانت بطاقة مهام محذوفة) ===== */
-(function () {
-  var A = window.APP; if (!A || A.role !== 'shop' || typeof window.pFin !== 'function') return;
-  var PD = null, BUSY = 0, ASK = 0; window.__SHOPPAY = function () { return JSON.stringify({ tok: !!A.shopToken, pd: PD }); };
-  function say(t) { try { window.__bh.say(t); } catch (e) {} }
-  function pull() { if (!A.shopToken) return; fetch(A.api + '/api/partner/' + A.shopToken + '/statement', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { var l = (j.items || []).filter(function (x) { return x.status === 'paid' && !x.ack; }); var s = Math.round(l.reduce(function (a, x) { return a + x.share; }, 0) * 100) / 100, k = l.length ? l.length + ':' + s : ''; if ((PD ? PD.k : '') !== k) { PD = l.length ? { n: l.length, sum: s, k: k } : null; if (typeof window.draw === 'function') window.draw(); } }).catch(function () {}); }
-  setInterval(pull, 5000); pull();
-  window.shopPayAck = function (v) {
-    if (BUSY) return; BUSY = 1;
-    fetch(A.api + '/api/partner/' + A.shopToken + '/payout/' + v, { method: 'POST', headers: { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }, body: '{}' })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'تعذّر'); }); })
-      .then(function () { BUSY = 0; ASK = 0; PD = null; say(v === 'got' ? 'شكراً' : 'أُبلغ المالك'); pull(); window.draw(); })
-      .catch(function (e) { BUSY = 0; say(e.message); });
-  };
-  window.shopPayAsk = function (v) { ASK = v; window.draw(); };
-  var _f = window.pFin;
-  window.pFin = function () {
-    var c = '';
-    if (PD) c = ASK ? '<div class=c style="border:2px solid #e8a600;background:#fff8e1"><b>' + (ASK == 'got' ? 'تأكيد وصول الحصة' : 'لم تصلني الحصة') + '</b><div class=sub style="margin:6px 0">' + (ASK == 'got' ? 'تُسجَّل الحصة واصلة.' : 'يصل المالك أنها لم تصلك.') + '</div><div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0" onclick="shopPayAck(\'' + ASK + '\')">نعم</div><div class="btn line" style="flex:1;margin:0" onclick="shopPayAsk(0)">رجوع</div></div></div>'
-      : '<div class=c style="border:2px solid #1f7a4d"><b>💸 صُرفت لك حصة ' + PD.sum + ' ريال</b><div class=sub style="margin:4px 0 8px">عن ' + PD.n + ' ' + (PD.n == 1 ? 'طلب' : 'طلبات') + ' · هل وصلت لحسابك؟</div><div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0" onclick="shopPayAsk(\'got\')">وصلتني</div><div class="btn line" style="flex:1;margin:0" onclick="shopPayAsk(\'missing\')">لم تصلني</div></div></div>';
-    return c + _f.apply(this, arguments);
-  };
-})();
