@@ -170,7 +170,7 @@ const STAFF_ROLES = ['area', 'marketer', 'finance'];
 const CONTROL_RE = /^\/control\/(shop|worker|est)\/[^/]+$/;   // المشرف: يرى ويطلب الإيقاف فقط (التحقق في usercontrol.js)
 const PERMS = {
   // مشرف منطقة: أحياؤه فقط (التصفية في الخادم): الطلبات والفنيون والعملاء والبلاغات ورسائل العملاء، وتجنيد الميدان والترشيح. التعويض والمال للمالك
-  area: [['GET', /^\/decision-map$/], ['GET', /^\/team$/], ['POST', /^\/requests\/[^/]+\/(send|nudge|hold|transfer)$/], ['POST', /^\/workers\/[^/]+\/(release|keep|resend)$/], ['POST', /^\/tickets\/[^/]+\/propose$/], ['POST', /^\/requests\/[^/]+\/revive$/], ['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
+  area: [['GET', /^\/pgroups(\/[^/]+)?$/], ['POST', /^\/pgroups\/[^/]+\/(msg|act)$/], ['GET', /^\/decision-map$/], ['GET', /^\/team$/], ['POST', /^\/requests\/[^/]+\/(send|nudge|hold|transfer)$/], ['POST', /^\/workers\/[^/]+\/(release|keep|resend)$/], ['POST', /^\/tickets\/[^/]+\/propose$/], ['POST', /^\/requests\/[^/]+\/revive$/], ['GET', /^\/tasks$/], ['POST', /^\/tasks\/(mark|followed)$/], ['GET', CONTROL_RE], ['POST', CONTROL_RE], ['POST', /^\/supervise\/[^/]+$/], ['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|requests|requests\/[^/]+\/detail|workers|customers|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts|support|tickets|invites|invites\/follow|journey|people\/(shop|worker|est)|areas|areas\/[\w-]+)$/], ['POST', /^\/people\/(shop|worker|est)\/[^/]+\/tasked$/], ['POST', /^\/(support\/[^/]+|coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later)|invites|invites\/[^/]+\/(sent|follow)|areas\/[\w-]+\/invite)$/]],
   // مسوّق: يرى كل المستهدفين آلياً (الميدان والتغطية والمرحلة) ويتابع المرشحين والمنشورات؛ بلا طلبات ولا بيانات فنيين وعملاء
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
@@ -628,6 +628,7 @@ async function api(req, res, url) {
       if (pf[6] === 'missing') for (const u of staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner')) ping(u.id, { title: `${pt.name}: لم تصله حصته`, body: 'افتح السكرتير', data: { type: 'tasks' }, tag: 'ack-' + pt.id });
       audit('payoutAck', { partner: pt.name, ack: pf[6] }); store.save(); return send(res, 200, { ok: true });
     } }
+  { const pgp = p.match(/^\/api\/partner\/([a-f0-9]{32})\/pgroups(\/.*)?$/); if (pgp) { const pt = partners.byToken(pgp[1]); if (!pt) return fail(res, 404, 'غير موجود'); return pgHandle(req, res, m, pgp[2] || '', { role: 'shop', id: pt.id, partnerId: pt.id }, body, () => { try { return require('./lib/tasks').forShop(pt); } catch (e) { return []; } }); } }
   let pk = p.match(/^\/api\/partner\/([a-f0-9]{32})\/tickets(?:\/([^/]+)\/resolve)?$/);
   if (pk) {
     const pt = partners.byToken(pk[1]); if (!pt) return fail(res, 404, 'غير موجود');
@@ -1494,6 +1495,27 @@ function chargeCommission(r, w) {
   const e = { id: store.id('c'), at: now(), requestId: r.id, workerId: w.id, price: r.price, platform, sponsor, sponsorId: sponsor ? pt.id : null, investor, investorId: investor ? iv.id : null, amount: platform + sponsor + investor, status: 'due' };
   c.push(e); return e;
 }
+
+// ───── قروب المشكلة (قانون ٩): مسار واحد لكل الأدوار
+function pgOwnerUsers() { return staffUsers().filter((u) => (identityFor(String(u.email).toLowerCase()) || {}).role === 'owner'); }
+function pgNotify(g, level, what) {
+  try { const n = require('./lib/pgroups').notifyUsers(g, level); const t = require('./lib/pgroups').titleOf(g); const U = n.users.map((id) => db().users[id]).filter(Boolean).concat(n.owner ? pgOwnerUsers() : []); for (const u of U) push.send(u, { title: what, body: t, data: { type: 'pgroup', id: g.id }, tag: 'pg' + g.id }).catch((e) => logErr(e)); } catch (e) { logErr(e); }
+}
+function pgHandle(req, res, m, sub, v, body, cards) {
+  const PG = require('./lib/pgroups'); let mm;
+  if (!sub && m === 'GET') return send(res, 200, { items: PG.list(v), types: PG.TYPES[v.role] || null });
+  if (!sub && m === 'POST') {
+    if (!['worker', 'shop'].includes(v.role)) return fail(res, 403, 'غير مسموح');
+    const r = PG.create({ reporter: v.role, reporterId: v.id, partnerId: v.partnerId || (db().workers[v.workerId] || {}).partnerId, workerId: v.workerId || null, requestId: body.requestId || null, type: body.type, text: body.text });
+    if (!r.ok) return fail(res, 400, r.error); pgNotify(r.group, r.group.level, 'مشكلة جديدة تحتاج قرارك'); return send(res, 200, { ok: true, id: r.group.id });
+  }
+  mm = sub && sub.match(/^\/([^/]+)(?:\/(msg|act))?$/); if (!mm) return fail(res, 404, 'غير موجود');
+  PG.ensureLinked(); const g = PG.all()[mm[1]]; if (!g || !PG.canSee(g, v)) return fail(res, 404, 'غير موجود');
+  if (!mm[2] && m === 'GET') return send(res, 200, PG.view(g, v, cards ? cards() : []));
+  if (mm[2] === 'msg' && m === 'POST') { const r = PG.post(g, v, body.text); if (!r.ok) return fail(res, 400, r.error); pgNotify(g, PG.levelOf(g) === 'closed' ? 'owner' : PG.levelOf(g), 'رسالة في مشكلة'); return send(res, 200, { ok: true }); }
+  if (mm[2] === 'act' && m === 'POST') { const r = PG.act(g, v, body.act, body.text); if (!r.ok) return fail(res, 400, r.error); if (r.next) pgNotify(g, r.next, 'صُعِّدت إليك مشكلة'); audit('pgAct', { id: g.id, act: body.act, by: v.role }); return send(res, 200, { ok: true }); }
+  return fail(res, 404, 'غير موجود');
+}
 function ping(userId, msg) { const u = userId && db().users[userId]; if (u) push.send(u, msg).catch((e) => logErr(e)); }
 const problems = require('./lib/problems');
 const eye = require('./lib/eye'); const eyeHits = {};
@@ -1919,6 +1941,7 @@ async function worker(req, res, url, body, user) {
     w.gallery.push(`/photos/${name}`); store.save(); return send(res, 200, { worker: workerSelf(w) });
   }
   if (p === '/api/worker/statement' && m === 'GET') return send(res, 200, { ...finance.workerStatement(w), payTo: finance.payTo() });
+  { const pgw = p.match(/^\/api\/worker\/pgroups(\/.*)?$/); if (pgw) return pgHandle(req, res, m, pgw[1] || '', { role: 'worker', id: w.id, workerId: w.id }, body, null); }
   { const dz = m === 'POST' && p.match(/^\/api\/worker\/commissions\/([^/]+)\/dispute$/);
     if (dz) {
       const o = require('./lib/invoices').dispute(w, dz[1], body); if (!o.ok) return fail(res, 400, o.error);
@@ -2644,6 +2667,7 @@ async function admin(req, res, url, body) {
     return send(res, 200, { ok: true, idStatus: x.idStatus });
   }
   if (p === '/backups' && m === 'GET') return send(res, 200, require('./lib/backup').status());
+  { const pga = p.match(/^\/pgroups(\/.*)?$/); if (pga) { if (!['owner', 'area'].includes(req.admin.role)) return fail(res, 403, 'غير مسموح'); return pgHandle(req, res, m, pga[1] || '', { role: req.admin.role, id: req.admin.name || req.admin.role, admin: req.admin, inScope }, body, () => { try { return require('./lib/tasks').list({ ...req.admin, cap: 2 }, { inScope, userInScope }, { can: (mt, pt) => roleAllows(req.admin.role, mt, pt), expansionInvite }).items; } catch (e) { return []; } }); } }
   if (p === '/finance' && m === 'GET') return send(res, 200, { ...finance.report(), payTo: finance.payTo() });
   if (p === '/finance/payto' && m === 'POST') {
     if (req.admin.role !== 'owner') return fail(res, 403, 'للمالك فقط');
