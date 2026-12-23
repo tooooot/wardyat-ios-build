@@ -991,7 +991,7 @@ document.addEventListener('click', function (e) {
     J(b).then(function (j) {
       var k = JSON.stringify((j.items || []).map(function (x) { return [x.id, x.at, x.level, x.last]; }));
       TYPES = j.types || TYPES; LOADED = 1;
-      if (k !== window.__PGK) { window.__PGK = k; ROWS = j.items || []; window.__TCN = ROWS.filter(function (x) { return x.mine && !x.closed; }).length; if (typeof window.draw === 'function' && !document.getElementById('dmPg')) window.draw(); }
+      if (k !== window.__PGK) { window.__PGK = k; ROWS = j.items || []; window.__TCN = ROWS.filter(function (x) { return x.mine && !x.closed; }).length; if (typeof window.draw === 'function' && !FORM && !document.getElementById('dmPg')) window.draw(); }
     }).catch(function () {});
   }
   setInterval(pull, 6000); setTimeout(pull, 400);
