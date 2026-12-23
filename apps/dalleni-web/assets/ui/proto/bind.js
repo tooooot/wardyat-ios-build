@@ -388,7 +388,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       var w = (j.items || []).filter(function (t) { return t.reporter === 'worker'; });
       var isOpen = function (t) { return /^open/.test(t.status); };
       window.TKW = w;
-      window.tcn = tcn = function () { return w.filter(isOpen).length + (window.__TCN || 0); };
+      window.tcn = tcn = function () { return window.__TCN || 0; };
       window.__pTCbase = function () {
         var h = '<div class=sub style="text-align:center;margin:10px 0">بلاغات فنيّيك وكل ما يخصّهم هنا. شكاوى العملاء في «الطلبات».</div>';
         if (!w.length) h += '<div class=sub style="text-align:center;margin-top:30px">لا بلاغات من فنيّيك بعد</div>';
@@ -762,7 +762,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
   function chatShow(cfg) {
     var o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(window.__dmT); clearInterval(CT);
     o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:' + window.__navBottom() + 'px;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
-    o.innerHTML = '<div class=wah><span id=dmBk onclick="void 0" style="display:flex;align-items:center;cursor:pointer;position:relative"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><div class=waav id=dmAv>؟</div><div class=wat><b id=dmTt></b><small id=dmSb></small></div></div><div id=dmBn style="font-size:11.5px;background:#fff5c4;padding:6px 12px;color:#54656f;text-align:center"></div><div id=dmMs class=wab></div><div class=waf><div class=wacp><div class=wainp><span>🙂</span><input id=dmTx placeholder="' + esc(cfg.ph || 'اكتب رسالة…') + '"><span>📎</span></div><div class=wasend id=dmSend onclick="void 0"><span class=ms>send</span><em>' + esc(cfg.btn || 'إرسال') + '</em></div></div></div>';
+    o.innerHTML = '<div class=wah><span id=dmBk onclick="void 0" style="display:flex;align-items:center;cursor:pointer;position:relative"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><div class=waav id=dmAv>؟</div><div class=wat><b id=dmTt></b><small id=dmSb></small></div></div><div id=dmBn style="font-size:11.5px;background:#fff5c4;padding:6px 12px;color:#54656f;text-align:center"></div><div id=dmMs class=wab></div><div id=dmBox></div><div class=waf><div class=wacp><div class=wainp><span>🙂</span><input id=dmTx placeholder="' + esc(cfg.ph || 'اكتب رسالة…') + '"><span>📎</span></div><div class=wasend id=dmSend onclick="void 0"><span class=ms>send</span><em>' + esc(cfg.btn || 'إرسال') + '</em></div></div></div>';
     document.body.appendChild(o);
     document.getElementById('dmBk').onclick = function () { clearInterval(CT); o.remove(); };
     var setHead = function (t, sb, bn) { document.getElementById('dmTt').textContent = t || ''; document.getElementById('dmSb').textContent = sb || ''; document.getElementById('dmBn').textContent = bn || ''; document.getElementById('dmBn').style.display = bn ? '' : 'none'; document.getElementById('dmAv').textContent = String(t || '؟').charAt(0); };
@@ -773,12 +773,32 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
       var near = m.scrollHeight - m.scrollTop - m.clientHeight < 80, W = window.__wa, last = '', h = '';
       (v.msgs || []).forEach(function (x) {
         if (x.at && W) { var dd = W.day(x.at); if (dd !== last) { last = dd; h += '<div class=wdt>' + dd + '</div>'; } }
+        if (x.sys) { h += '<div class="wsy msg" style="white-space:pre-wrap;text-align:right;max-width:94%">' + esc(x.text) + '</div>'; return; }
         var tick = x.mine ? '<i class="' + (x.read ? 'rd' : '') + '">' + (x.read ? '✓✓' : '✓') + '</i>' : '';
-        h += '<div class="wb msg ' + (x.mine ? 'me' : 'ot') + '">' + esc(x.text || (x.photo ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + '<span class=wt>' + tick + (W && x.at ? W.hm(x.at) : '') + '</span></div>';
+        h += '<div class="wb msg ' + (x.mine ? 'me' : 'ot') + '" style="white-space:pre-wrap">' + (x.who && !x.mine ? '<b style="display:block;font-size:11px;color:#1f6feb;margin-bottom:2px">' + esc(x.who) + '</b>' : '') + esc(x.text || (x.photo ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + '<span class=wt>' + tick + (W && x.at ? W.hm(x.at) : '') + '</span></div>';
       });
       m.innerHTML = h || '<div class="wsy msg">لا رسائل بعد. اكتب أول رسالة</div>';
       if (near || first) { m.scrollTop = m.scrollHeight; first = 0; }
       var tx = document.getElementById('dmTx'); if (tx && v.readOnly) { tx.disabled = true; tx.placeholder = 'المراسلة مقفلة'; }
+      BOX = v.box || []; drawBox();
+    };
+    var BOX = [], ASKB = -1, BBUSY = 0;
+    var drawBox = function () {
+      var b = document.getElementById('dmBox'); if (!b) return;
+      if (!BOX.length) { b.innerHTML = ''; return; }
+      var h = '<div style="padding:6px 10px;background:#fff;border-top:1px solid #e4e7ee"><div style="font-size:11.5px;color:#54656f;margin-bottom:4px">قرارك</div>';
+      BOX.forEach(function (a, i) {
+        if (ASKB === i) h += '<div style="border:2px solid #e8a600;background:#fff8e1;border-radius:12px;padding:8px;margin:4px 0"><b style="font-size:13px">' + esc(a.confirm || a.label) + '</b><div style="display:flex;gap:8px;margin-top:8px"><div class="btn" style="flex:1;margin:0" onclick="__dmBoxGo(' + i + ',1)">نعم</div><div class="btn line" style="flex:1;margin:0" onclick="__dmBoxAsk(-1)">رجوع</div></div></div>';
+        else h += '<div class="btn' + (i ? ' line' : '') + '" style="margin:4px 0" onclick="__dmBoxAsk(' + i + ')">' + esc(a.label) + '</div>';
+      });
+      b.innerHTML = h + '</div>';
+    };
+    window.__dmBoxAsk = function (i) { var a = BOX[i]; if (i >= 0 && a && !a.confirm && !a.needsTextConfirm) { window.__dmBoxGo(i, 1); return; } ASKB = i; drawBox(); };
+    window.__dmBoxGo = function (i, ok) {
+      var a = BOX[i]; if (!a || BBUSY) return; var tx = document.getElementById('dmTx'), t = tx ? tx.value.trim() : '';
+      if (a.needsText && !t) { say('اكتب قرارك في الخانة أولاً'); ASKB = -1; drawBox(); return; }
+      BBUSY = 1; ASKB = -1;
+      (cfg.box ? cfg.box(a, t) : Promise.reject(new Error('غير متاح'))).then(function (r) { BBUSY = 0; if (tx && a.needsText) tx.value = ''; say(a.done || 'تم'); first = 1; load(); }).catch(function (e) { BBUSY = 0; say(e.message || 'تعذّر'); drawBox(); });
     };
     var load = function () { cfg.load().then(draw).catch(function (e) { say(e.message); }); };
     load(); CT = setInterval(load, 5000);
@@ -957,56 +977,72 @@ document.addEventListener('click', function (e) {
 })();
 
 
-/* ===== «الطلبات › فريق»: قرارات الفريق بأزرارها في مكانها (لا في المالية): بلاغات، اعتراضات، طلبات عالقة، عميل غير راضٍ ===== */
+
+/* ===== قروب المشكلة (قانون ٩): قائمة قروبات واتساب في «الطلبات»، وكل مشكلة قروب بأعضائها المسؤولين ===== */
 (function () {
-  var A = window.APP; if (!A || !(A.role === 'shop' || A.role === 'sup' || A.role === 'own')) return;
-  var RX = /^(tk|mdsp|sdsp|sad|open|nojust|hold|stk|scol):/, CARDS = [], OPEN = {}, ASK = null, BUSY = 0;
-  function esc(x) { return window.__bh.esc(x == null ? '' : x); }
-  function say(t) { try { window.__bh.say(t); } catch (e) {} }
-  function url() { return A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/tasks' : null) : '/api/admin/tasks'; }
+  var A = window.APP; if (!A || A.role === 'cust') return;
+  var ROWS = [], TYPES = null, FORM = null, WSEG = 0, LOADED = 0;
+  var esc = function (x) { return window.__bh.esc(x == null ? '' : x); }, say = function (t) { try { window.__bh.say(t); } catch (e) {} }, ar = function (x) { return window.__bh.ar(x); };
+  function base() { return A.role === 'tech' ? '/api/worker/pgroups' : A.role === 'shop' ? (A.shopToken ? '/api/partner/' + A.shopToken + '/pgroups' : null) : '/api/admin/pgroups'; }
+  function J(path, o) { o = o || {}; if (o.body && typeof o.body !== 'string') o.body = JSON.stringify(o.body); return window.__bh.api(path, o); }
   function pull() {
-    var u = url(); if (!u) return;
-    fetch(A.api + u, { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) {
-      var l = (j.items || []).filter(function (t) { return RX.test(t.id); }), k = JSON.stringify(l.map(function (t) { return t.id + (t.todo || ''); }));
-      if (k !== window.__TCK) { window.__TCK = k; CARDS = l; window.__TCN = l.length; if (typeof window.draw === 'function') window.draw(); }
+    var b = base(); if (!b) return;
+    J(b).then(function (j) {
+      var k = JSON.stringify((j.items || []).map(function (x) { return [x.id, x.at, x.level, x.last]; }));
+      TYPES = j.types || TYPES; LOADED = 1;
+      if (k !== window.__PGK) { window.__PGK = k; ROWS = j.items || []; window.__TCN = ROWS.filter(function (x) { return x.mine && !x.closed; }).length; if (typeof window.draw === 'function' && !document.getElementById('dmPg')) window.draw(); }
     }).catch(function () {});
   }
-  setInterval(pull, 8000); pull();
-  function reqOf(t) { var all = [t.fix].concat(t.alts || []); for (var i = 0; i < all.length; i++) { var g = all[i] && all[i].go; if (g && /^case:/.test(g)) return g.slice(5); } return ''; }
-  window.tcOpen = function (i) { OPEN[i] = !OPEN[i]; window.draw(); };
-  window.tcAsk = function (i, j) { ASK = j == null ? null : { i: i, j: j }; window.draw(); };
-  function act(t, j) { return j === 0 ? t.fix : (t.alts || [])[j - 1]; }
-  window.tcGo = function (i, j) {
-    var t = CARDS[i], a = t && act(t, j); if (!a || BUSY) return;
-    if (a.op === 'open') { var r = /^case:(.+)/.exec(a.go || ''); if (r) { try { window.openReal(r[1]); } catch (e) {} } return; }
-    if (a.op !== 'post') return;
-    BUSY = 1;
-    fetch(A.api + a.path, { method: 'POST', headers: { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }, body: JSON.stringify(a.body || {}) })
-      .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error || 'تعذّر'); }); })
-      .then(function () { BUSY = 0; ASK = null; say(a.done || 'تم'); window.__TCK = ''; pull(); })
-      .catch(function (e) { BUSY = 0; ASK = null; say(e.message); window.draw(); });
+  setInterval(pull, 6000); setTimeout(pull, 400);
+  window.pgOpen = function (id) {
+    var b = base(); if (!b) return;
+    window.rcChatShow({ title: '', sub: '', banner: '', ph: 'اكتب رسالتك للمجموعة…', btn: 'إرسال',
+      load: function () { return J(b + '/' + id); },
+      send: function (t) { return J(b + '/' + id + '/msg', { method: 'POST', body: { text: t } }); },
+      box: function (a, t) { return a.path ? J(a.path, { method: 'POST', body: a.body || {} }) : J(b + '/' + id + '/act', { method: 'POST', body: { act: a.act, text: t } }); } });
   };
-  function btns(t, i) {
-    var all = [t.fix].concat(t.alts || []), h = '';
-    all.forEach(function (a, j) {
-      if (!a || (a.op !== 'post' && a.op !== 'open')) return;
-      if (a.op === 'post' && ASK && ASK.i === i && ASK.j === j) { h += '<div class=c style="border:2px solid #e8a600;background:#fff8e1;margin:6px 0"><b>' + esc(a.confirm || a.label) + '</b><div style="display:flex;gap:8px;margin-top:8px"><div class="btn" style="flex:1;margin:0" onclick="tcGo(' + i + ',' + j + ')">نعم</div><div class="btn line" style="flex:1;margin:0" onclick="tcAsk(0,null)">رجوع</div></div></div>'; return; }
-      h += '<div class="btn' + (j ? ' line' : '') + '" style="margin:6px 0" onclick="' + (a.op === 'post' ? 'tcAsk(' + i + ',' + j + ')' : 'tcGo(' + i + ',' + j + ')') + '">' + esc(a.label) + '</div>';
-    });
+  function rowsHtml() {
+    if (!LOADED) return '<div class=sub style="text-align:center;margin-top:30px">…</div>';
+    if (!ROWS.length) return '<div class=sub style="text-align:center;margin-top:30px">لا مشاكل مفتوحة. أي مشكلة تُنشئ قروباً مع المسؤولين</div>';
+    var W = window.__wa;
+    return ROWS.map(function (x) {
+      var c = x.closed ? '#9aa4b2' : x.mine ? '#c62828' : '#e8a600';
+      return '<div class=opt2 style="border-right:6px solid ' + c + ';' + (x.closed ? 'opacity:.7' : '') + '" onclick="pgOpen(\'' + esc(x.id) + '\')"><span class=ms>forum</span><div style="flex:1;min-width:0"><b>' + esc(x.title) + '</b><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.last) + '</small></div><div style="text-align:left;font-size:11px;color:#778">' + (W && x.at ? W.hm(x.at) : '') + '<br>' + (x.closed ? 'مُغلقة' : x.mine ? '<b style="color:#c62828">عليك الدور</b>' : 'عند ' + esc(x.turn)) + '</div></div>';
+    }).join('');
+  }
+  var canNew = function () { return (A.role === 'tech' || A.role === 'shop') && base(); };
+  function newBtn() { return canNew() ? '<div class="btn" style="margin:8px 0" onclick="pgNew()">＋ مشكلة أو طلب</div>' : ''; }
+  window.pgNew = function () { FORM = { type: '', req: '', text: '', busy: 0 }; window.draw(); };
+  window.pgNewSet = function (k, v) { if (!FORM) return; FORM[k] = v; if (k === 'type') window.draw(); };
+  window.pgNewCancel = function () { FORM = null; window.draw(); };
+  window.pgNewSend = function () {
+    if (!FORM || FORM.busy) return; var ta = document.getElementById('pgTx'); FORM.text = ta ? ta.value : FORM.text;
+    if (!FORM.type) { say('اختر نوع المشكلة'); return; }
+    FORM.busy = 1;
+    J(base(), { method: 'POST', body: { type: FORM.type, requestId: FORM.req || null, text: FORM.text } }).then(function (r) { var id = r.id; FORM = null; window.__PGK = ''; pull(); window.draw(); window.pgOpen(id); }).catch(function (e) { FORM.busy = 0; say(e.message || 'تعذّر'); });
+  };
+  function formHtml() {
+    var ty = TYPES || {}, h = '<div class=c style="margin:8px 0"><b>مشكلة أو طلب جديد</b><div class=sub style="margin:4px 0 8px">اختر النوع واكتب سطراً؛ الباقي يملؤه النظام ويصل للمسؤولين في قروب</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
+    Object.keys(ty).forEach(function (k) { h += '<span onclick="pgNewSet(\'type\',\'' + k + '\')" style="padding:7px 12px;border-radius:18px;font-size:13px;background:' + (FORM.type === k ? '#1f6feb;color:#fff' : '#eef1f6') + '">' + esc(ty[k]) + '</span>'; });
+    h += '</div>';
+    var rows = (window.ORD || []).filter(function (x) { return x && typeof x.id === 'string'; });
+    if (rows.length) { h += '<select onchange="pgNewSet(\'req\',this.value)" style="width:100%;margin:10px 0 4px;padding:9px;border-radius:10px;border:1px solid #d5dae3"><option value="">لا يخص طلباً بعينه</option>' + rows.map(function (x) { return '<option value="' + esc(x.id) + '"' + (FORM.req == x.id ? ' selected' : '') + '>' + esc(x.t) + '</option>'; }).join('') + '</select>'; }
+    h += '<textarea id=pgTx rows=3 placeholder="اشرح بسطر (اختياري)" style="width:100%;margin:6px 0;padding:9px;border-radius:10px;border:1px solid #d5dae3;box-sizing:border-box" onchange="pgNewSet(\'text\',this.value)">' + esc(FORM.text) + '</textarea>';
+    h += '<div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0;' + (FORM.busy ? 'opacity:.5' : '') + '" onclick="pgNewSend()">أنشئ القروب</div><div class="btn line" style="flex:1;margin:0" onclick="pgNewCancel()">إلغاء</div></div></div>';
     return h;
   }
-  window.tcn = function () { return (window.__TCN || 0); };
-  window.pTC = function () {
-    var base = window.__pTCbase ? window.__pTCbase.apply(this, arguments) : '';
-    if (!CARDS.length) return base;
-    var h = '<div style="padding:0 14px"><div class=sub style="text-align:center;margin:10px 0">تحتاج قراراً منك · اضغط «تفاصيل» لترى كل المعلومات</div>';
-    CARDS.forEach(function (t, i) {
-      var sevc = t.sev === 'critical' ? '#c62828' : t.sev === 'warn' ? '#e8a600' : '#1f6feb', req = reqOf(t);
-      h += '<div class=c style="border-right:6px solid ' + sevc + ';margin-bottom:10px"><b>' + esc(t.what) + '</b>' + (t.todo ? '<div class=sub style="margin:4px 0">' + esc(t.todo) + '</div>' : '')
-        + '<div class=sub style="margin:4px 0;' + (OPEN[i] ? '' : 'max-height:2.6em;overflow:hidden') + '">' + esc(t.why || '') + '</div>'
-        + '<div style="display:flex;gap:8px"><div class="btn line" style="flex:1;margin:4px 0" onclick="tcOpen(' + i + ')">' + (OPEN[i] ? 'إخفاء ▴' : 'تفاصيل ▾') + '</div>' + (req ? '<div class="btn line" style="flex:1;margin:4px 0" onclick="try{openReal(\'' + esc(req) + '\')}catch(e){}">سجل الطلب</div>' : '') + '</div>'
-        + btns(t, i) + '</div>';
-    });
-    return h + '</div>' + base;
-  };
+  function body() { return (FORM ? formHtml() : newBtn()) + rowsHtml(); }
+  if (A.role === 'shop' || A.role === 'sup' || A.role === 'own') {
+    window.__pTCbase = null;
+    window.pTC = function () { return '<div style="padding:0 14px"><div class=sub style="text-align:center;margin:10px 0">كل مشكلة قروب مع المسؤولين عن حلها</div>' + body() + '</div>'; };
+  }
+  if (A.role === 'tech') {
+    var _o = window.pOrders;
+    window.pOrders = function () {
+      if (window.FL) return _o.apply(this, arguments);
+      var seg = '<div class=seg style="margin:6px 14px"><span class="' + (WSEG ? '' : 'on') + '" onclick="WSEGSET(0)">طلباتي</span><span class="' + (WSEG ? 'on' : '') + '" onclick="WSEGSET(1)">مشاكلي' + (window.__TCN ? ' · ' + ar(window.__TCN) : '') + '</span></div>';
+      return WSEG ? seg + '<div style="padding:0 14px">' + body() + '</div>' : seg + _o.apply(this, arguments);
+    };
+    window.WSEGSET = function (v) { WSEG = v; window.draw(); };
+  }
 })();
