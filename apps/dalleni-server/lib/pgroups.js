@@ -118,6 +118,7 @@ function membersOf(g, lvl) {
 function canSee(g, v) {
   const lvl = levelOf(g);
   if (v.role === 'worker') return g.workerId === v.workerId;
+  if (v.role === 'customer') return !!g.customerId && g.customerId === v.customerId && g.reporter === 'customer';
   if (v.role === 'shop') return !!g.partnerId && g.partnerId === v.partnerId;
   const p = partnerOf(g.partnerId);
   if (v.role === 'area') return (lvl === 'area' || lvl === 'owner' || g.reporter === 'shop' || g.reporter === 'area' || lvl === 'closed') && (v.inScope ? v.inScope(v.admin, p || {}) : true) && !(g.reporter === 'area');
@@ -128,7 +129,7 @@ function canSee(g, v) {
 function rowOf(g, v) {
   const lvl = levelOf(g); const msgs = fullMsgs(g);
   const last = msgs[msgs.length - 1] || {};
-  return { id: g.id, title: titleOf(g), last: String(last.text || '').replace(/\n/g, ' ').slice(0, 70), at: last.at || g.createdAt, level: lvl, turn: lvl === 'closed' ? 'closed' : LV[lvl], mine: lvl === v.role || (lvl === 'shop' && v.role === 'shop') || (lvl === 'area' && v.role === 'area') || (lvl === 'owner' && v.role === 'owner'), closed: lvl === 'closed', kind: g.kind, reporter: g.reporter };
+  return { id: g.id, title: titleOf(g), last: String(last.text || '').replace(/\n/g, ' ').slice(0, 70), at: last.at || g.createdAt, level: lvl, turn: lvl === 'closed' ? 'closed' : (v.role === 'customer' ? 'فريق معلم' : LV[lvl]), mine: lvl === v.role || (lvl === 'shop' && v.role === 'shop') || (lvl === 'area' && v.role === 'area') || (lvl === 'owner' && v.role === 'owner'), closed: lvl === 'closed', kind: g.kind, reporter: g.reporter };
 }
 function list(v) {
   ensureLinked();
@@ -167,7 +168,15 @@ function box(g, v, cards) {
   return acts;
 }
 
+function viewCustomer(g, v) {
+  const lvl = levelOf(g); const A = ['worker', 'shop', 'area', 'owner'];
+  const raw = fullMsgs(g).filter((m) => !m.sys && m.by);
+  const msgs = [{ at: g.createdAt, sys: true, text: lvl === 'closed' ? 'أُغلق بلاغك. شكراً لصبرك' : 'بلاغك عند فريق معلم ويتابعه المسؤولون. يمكنك الكتابة هنا وسيصلهم' }]
+    .concat(raw.map((m) => ({ at: m.at, sys: false, mine: m.by.role === 'customer', who: m.by.role === 'customer' ? '' : 'فريق معلم', text: m.text })));
+  return { id: g.id, title: titleOf(g), sub: 'فريق معلم', banner: lvl === 'closed' ? 'أُغلق البلاغ' : 'قيد المتابعة', msgs, box: [], members: [], level: lvl, readOnly: lvl === 'closed', kind: g.kind, mine: false };
+}
 function view(g, v, cards) {
+  if (v.role === 'customer') return viewCustomer(g, v);
   const lvl = levelOf(g);
   const msgs = fullMsgs(g).map((m) => ({ at: m.at, sys: !!m.sys, mine: !!(m.by && m.by.role === v.role && (m.by.id == null || m.by.id === v.id)), who: m.by ? nameOf(g, m.by.role) || ({ owner: 'المالك', area: 'مشرف الحي', shop: 'المحل', worker: 'الفني', customer: 'العميل' })[m.by.role] : '', text: m.text }));
   const mem = membersOf(g, lvl);

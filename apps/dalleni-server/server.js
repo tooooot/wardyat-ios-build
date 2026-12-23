@@ -971,6 +971,7 @@ async function api(req, res, url) {
     user.lang = L; const wk = Object.values(db().workers).find((x) => x.userId === user.id); if (wk && collection.LANGS[L]) wk.lang = L;
     store.save(); return send(res, 200, { ok: true, lang: L });
   }
+  { const pgc = p.match(/^\/api\/me\/pgroups(\/.*)?$/); if (pgc) return pgHandle(req, res, m, pgc[1] || '', { role: 'customer', id: user.id, customerId: user.id }, body, null); }
   if (p === '/api/me/tasks' && m === 'GET') { const items = require('./lib/tasks').forCustomer(user); return send(res, 200, { items, total: items.length }); }   // سكرتير العميل
   if (p === '/api/me/file' && m === 'GET') {   // «حسابي»: من أنا، أين أتبع، حالتي وسببها وفعلها، وسجلي كما يراه النظام (نقد 2026-12-10)
     const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
@@ -1512,7 +1513,7 @@ function pgHandle(req, res, m, sub, v, body, cards) {
   mm = sub && sub.match(/^\/([^/]+)(?:\/(msg|act))?$/); if (!mm) return fail(res, 404, 'غير موجود');
   PG.ensureLinked(); const g = PG.all()[mm[1]]; if (!g || !PG.canSee(g, v)) return fail(res, 404, 'غير موجود');
   if (!mm[2] && m === 'GET') return send(res, 200, PG.view(g, v, cards ? cards() : []));
-  if (mm[2] === 'msg' && m === 'POST') { const r = PG.post(g, v, body.text); if (!r.ok) return fail(res, 400, r.error); pgNotify(g, PG.levelOf(g) === 'closed' ? 'owner' : PG.levelOf(g), 'رسالة في مشكلة'); return send(res, 200, { ok: true }); }
+  if (mm[2] === 'msg' && m === 'POST') { const r = PG.post(g, v, body.text); if (!r.ok) return fail(res, 400, r.error); if (v.role !== 'customer') { if (g.customerId && g.reporter === 'customer') { const cu = db().users[g.customerId]; if (cu) push.send(cu, { title: 'ردّ على بلاغك', body: PG.titleOf(g), data: { type: 'pgroup', id: g.id }, tag: 'pg' + g.id }).catch((e) => logErr(e)); } } else pgNotify(g, PG.levelOf(g) === 'closed' ? 'owner' : PG.levelOf(g), 'رسالة العميل في بلاغه'); if (v.role !== 'customer' && !(g.customerId && g.reporter === 'customer')) pgNotify(g, PG.levelOf(g) === 'closed' ? 'owner' : PG.levelOf(g), 'رسالة في مشكلة'); return send(res, 200, { ok: true }); }
   if (mm[2] === 'act' && m === 'POST') { const r = PG.act(g, v, body.act, body.text); if (!r.ok) return fail(res, 400, r.error); if (r.next) pgNotify(g, r.next, 'صُعِّدت إليك مشكلة'); audit('pgAct', { id: g.id, act: body.act, by: v.role }); return send(res, 200, { ok: true }); }
   return fail(res, 404, 'غير موجود');
 }
