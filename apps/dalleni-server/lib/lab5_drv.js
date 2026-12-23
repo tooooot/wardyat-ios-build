@@ -27,7 +27,7 @@
   }
 
   // الواجهة الجديدة (?shell=3): صفحات النموذج داخل إطارات HTML متداخلة لا تظهر في شجرة الإتاحة، فنقرؤها من DOM مباشرة
-  var PSEL = '.btn,.opt2,.tr,.chip,.seg span,[onclick],button,.row,.tab,.c[onclick],.tx,input,.ebd,.sl,[data-l],b,.msg';
+  var PSEL = '.btn,.opt2,.tr,.chip,.seg span,[onclick],button,.row,.tab,.c[onclick],.tx,input,.ebd,.sl,[data-l],b,.msg,.h1';
   function protoDocs(doc, ox, oy, out) {
     var fs = doc.querySelectorAll('iframe');
     for (var i = 0; i < fs.length; i++) {
