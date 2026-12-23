@@ -40,8 +40,8 @@ jobs:
       - name: تسليم النتائج
         if: always()
         run: |
-          tar czf /tmp/vis-${{ matrix.scenario }}.tgz -C /tmp/vis/out . || true
+          tar czf /tmp/vis-r${{ github.run_id }}-${{ matrix.scenario }}.tgz -C /tmp/vis/out . || true
           gh release view dalleni-visual >/dev/null 2>&1 || gh release create dalleni-visual --draft --title dalleni-visual --notes "لقطات الاختبار البصري"
-          gh release upload dalleni-visual /tmp/vis-${{ matrix.scenario }}.tgz --clobber || true
+          gh release upload dalleni-visual /tmp/vis-r${{ github.run_id }}-${{ matrix.scenario }}.tgz --clobber || true
         env:
           GH_TOKEN: ${{ github.token }}
