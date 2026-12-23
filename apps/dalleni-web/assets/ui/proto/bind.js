@@ -877,7 +877,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     var pe = d.people || {}, ks = ['c', 't', 's', 'a', 'm'].filter(function (k) { return pe[k] && k !== d.role; });
     var dms = ks.map(function (k) { return '<div class="btn line" style="margin:5px 0" onclick="cyDm(\'' + k + '\')">✉️ مراسلة خاصة · ' + esc(pe[k].role || pe[k].name) + '</div>'; }).join('');
     o.innerHTML = '<div style="background:#233d7b;color:#fff;padding:14px 12px;display:flex;align-items:center;gap:10px"><span id=cyBk style="position:relative;cursor:pointer;display:flex"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><b style="flex:1;font-size:18px">' + esc(d.title || 'الطلب') + '</b></div>' +
-      '<div style="flex:1;overflow:auto;padding:12px 14px"><div class=c><b>مراحل الطلب</b>' + st + '</div>' + tech +
+      '<div style="flex:1;overflow:auto;padding:12px 14px">' + tech + '<div class=c><b>مراحل الطلب</b>' + st + '</div>' +
       (hd.complaint ? '<div class=c style="border:2px solid #c62828;background:#fff5f5"><b>⚠️ ' + esc(hd.complaint) + '</b></div>' : '') + '<div class=sub style="margin:10px 4px 2px">رسائل خاصة داخل هذا الطلب</div>' + dms + '</div>' +
       '<div style="padding:8px 12px 12px;background:#fff;border-top:1px solid #e6e8ee"><div class="btn line" style="margin:0 0 6px" onclick="cyGroup()">🧾 سجل الطلب (القروب)</div><div class="btn" style="margin:0;background:#c62828" onclick="cyGroup()">⚠️ مشكلة أو تصعيد</div></div>';
     document.getElementById('cyBk').onclick = stop;

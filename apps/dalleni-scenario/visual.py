@@ -98,6 +98,8 @@ try:
         pg.goto(f'http://moallem.{DOM}:{PORT}/lab5/{SEC}' + ('?shell=3' if os.environ.get('SHELL3') else ''), wait_until='commit', timeout=90000)
         pg.wait_for_selector(f'[data-sc={SCN}]', timeout=90000)
         pg.wait_for_timeout(20000)
+        try: pg.select_option('#mode', 'auto'); pg.select_option('#spd', '1')
+        except Exception: pass
         pg.click(f'[data-sc={SCN}]')
         # للفيديو: تختفي أزرار كل السيناريوهات ويبقى اسم السيناريو الحالي وحده، فتكبر الجوالات
         pg.evaluate("(sc)=>{var b=document.querySelector('[data-sc='+sc+']');var t=b?b.textContent:sc;var h=document.querySelector('header h1');if(h){h.textContent=t;h.style.fontSize='20px'}var p=document.querySelector('header p');if(p)p.remove();var tl=document.querySelector('.tools');if(tl){tl.querySelectorAll('button.play').forEach(function(x){if(x!==b)x.style.display='none'});if(b)b.style.display='none';var sel=tl.querySelectorAll('select,span');sel.forEach(function(x){x.style.display='none'})}window.dispatchEvent(new Event('resize'))}", SCN)
