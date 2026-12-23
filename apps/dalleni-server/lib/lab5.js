@@ -356,7 +356,7 @@ async function invite2(r,kindTxt){
  await tap(r,['+ ادعُ شخصاً آخر'],'«+ ادعُ شخصاً آخر»',{opt:1,timeout:5,after:900});
  await tap(r,['الاسم'],'يضغط خانة الاسم',{after:500});
  await type(r,'فلان '+kindTxt+' (تجربة)','يكتب الاسم');
- await tap(r,['الجوال 05'],'يضغط خانة الجوال',{after:500});
+ await tap(r,['05xxxxxxxx','الجوال 05'],'يضغط خانة الجوال',{after:500});
  await type(r,'0500000001','يكتب الجوال');
  await tap(r,['أضِف','أضف'],'«أضِف»: تُنشأ الدعوة',{after:2000});
  await see(r,['أرسل الرسالة'],'تظهر الدعوة في فريقه',30);
@@ -633,14 +633,14 @@ const SC={
   await see('shop',['ادعُ شخصاً آخر','الاسم'],'تحميل صفحة «فريقي»',40);
   await tap('shop',['ادعُ شخصاً آخر'],'يضغط «+ ادعُ شخصاً آخر» إن وُجد أحد بالفريق',{opt:1,timeout:6,after:900});
   await tap('shop',['الاسم'],'يضغط خانة الاسم',{after:600});await type('shop','فني جديد (تجربة)','يكتب الاسم');
-  await tap('shop',['الجوال'],'يضغط خانة الجوال',{after:600});await type('shop','0500'+String(Date.now()).slice(-6),'يكتب الجوال');
+  await tap('shop',['05xxxxxxxx','الجوال'],'يضغط خانة الجوال',{after:600});await type('shop','0500'+String(Date.now()).slice(-6),'يكتب الجوال');
   await tap('shop',['أضِف'],'يضغط «أضِف»: تُنشأ الدعوة',{after:2500});
   await see('shop',['أرسل الرسالة','أرسل الفيديو'],'الدعوة ظهرت في «فريقي» ومعها زر إرسالها',30);await sleep(3000)},
  n_techteam:async()=>{await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{after:2000});
   await see('worker',['ادعُ شخصاً آخر','الاسم'],'تحميل صفحة «فريقي»',40);
   await tap('worker',['ادعُ شخصاً آخر'],'يضغط «+ ادعُ شخصاً آخر» إن وُجد أحد',{opt:1,timeout:6,after:900});
   await tap('worker',['الاسم'],'يضغط خانة الاسم',{after:600});await type('worker','زميل جديد (تجربة)','يكتب الاسم');
-  await tap('worker',['الجوال'],'يضغط خانة الجوال',{after:600});await type('worker','0500'+String(Date.now()).slice(-6),'يكتب الجوال');
+  await tap('worker',['05xxxxxxxx','الجوال'],'يضغط خانة الجوال',{after:600});await type('worker','0500'+String(Date.now()).slice(-6),'يكتب الجوال');
   await tap('worker',['أضِف'],'يضغط «أضِف»',{after:2500});
   await see('worker',['أرسل الرسالة','أرسل الفيديو'],'الدعوة ظهرت في «فريقي» ومعها زر إرسالها',30);await sleep(3000)},
  n_users:async()=>{await tap('owner',['ملفي'],'المالك يفتح «ملفي»',{after:2000});
@@ -649,8 +649,7 @@ const SC={
   await tap('owner',['عميل'],'يصفّي على «عميل»',{after:1500});
   await see('owner',['يظهر'],'يظهر عدد العملاء من الإجمالي',20);await sleep(3000)},
  n_profile:async()=>{await tap('owner',['ملفي'],'المالك يفتح «ملفي»',{after:2000});
-  await tap('owner',['ما انربط حسابي'],'يضغط «ما انربط حسابي بالدعوة؟»',{after:1500});
-  await see('owner',['05'],'تظهر خانة رقم الجوال لطلب الربط',20);
+  await gone('owner',['ما انربط حسابي'],'المالك لا يرى «ما انربط حسابي بالدعوة؟» (للمدعوّين فقط)',2500);
   await tap('owner',['بيئة التجربة'],'يفتح «بيئة التجربة»',{after:1500});
   await see('owner',['جرّب كـ عميل','جرّب كـ'],'تظهر أزرار تجربة الأدوار',20);await sleep(3000)},
  n_techfin:async()=>{await tap('worker',['المالية'],'الفني يفتح «المالية» بلا طلبات',{after:2200});
