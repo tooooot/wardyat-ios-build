@@ -679,7 +679,7 @@ async function api(req, res, url) {
       items.sort((a, b) => (b.complaint ? 1 : 0) - (a.complaint ? 1 : 0) || b.createdAt - a.createdAt);
       return send(res, 200, { items: items.slice(0, 200) });
     }
-    if (pm[2] === 'statement' && m === 'GET') { const _st = finance.partnerStatement(pt); console.log('DBG-STMT pt=' + pt.id + ' items=' + _st.items.length + ' paid=' + _st.totals.paid + ' ledgerP=' + (db().ledger || []).map((e) => e.partnerId + ':' + e.status).join(',')); return send(res, 200, _st); }
+    if (pm[2] === 'statement' && m === 'GET') return send(res, 200, finance.partnerStatement(pt));
     if (pm[2] === 'photo' && m === 'GET') {
       const sh = pt.shopId && db().shops[pt.shopId]; if (!sh) return fail(res, 404, 'لا صورة');
       try { await places.details(sh); const ph = await places.photo(sh); if (!ph) return fail(res, 404, 'لا صورة'); res.writeHead(200, { 'content-type': ph.type, 'cache-control': 'private, max-age=3600' }); return res.end(ph.buf); } catch (e) { logErr(e); return fail(res, 404, 'لا صورة'); }
