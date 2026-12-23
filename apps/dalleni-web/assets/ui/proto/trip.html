@@ -355,6 +355,7 @@ function pgInvReal(){var s=RD.st,items=s.items||[],inv=s.invoices||[],cur=inv.le
  return h+'</div>'}
 var FPAY=0,FDSP='',FRSN='';
 function rpost(p,b){return fetch(AP.api+p,{method:'POST',headers:{authorization:'Bearer '+AP.token,'content-type':'application/json'},body:JSON.stringify(b||{})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j})})}
+setInterval(function(){try{if(AP&&AP.role=='tech'&&!FPAY&&!FDSP&&document.body.innerText.indexOf('كشف الحساب')>-1&&document.getElementById('fpA')==null)finReload()}catch(e){}},5000);
 function finReload(){return rget('/api/worker/statement').then(function(j){RD.st=j;draw()})}
 function finToast(t){try{__H().postMessage(JSON.stringify({type:'toast',text:t}),'*')}catch(e){}}
 function finPay(){var a=document.getElementById('fpA').value,r=document.getElementById('fpR').value;rpost('/api/worker/payments',{amount:a,ref:r}).then(function(){FPAY=0;finToast('سُجّل سدادك وينتظر تأكيد الإدارة');return finReload()}).catch(function(e){finToast(e.message)})}
