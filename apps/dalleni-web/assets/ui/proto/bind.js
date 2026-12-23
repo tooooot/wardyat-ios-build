@@ -6,7 +6,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   var A = window.APP;
   function get(p) { return fetch(A.api + p, { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   var DIG = '٠١٢٣٤٥٦٧٨٩';
-  function ar(n) { return String(n).replace(/\d/g, function (d) { return DIG[d]; }); }
+  function ar(n) { if (String(n) === '0') return '0'; return String(n).replace(/\d/g, function (d) { return DIG[d]; }); }
   function when(at) {
     if (!at) return '';
     var d = new Date(+at), n = new Date();
@@ -134,14 +134,14 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   };
   window.acctCard = function () {
     function row(t, fn, red) { return '<div class=tr onclick="' + fn + '" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
-    var h = '<div class=c style="border:2px dashed #233d7b;background:#f4f6ff">';
+    var h = '<div class=c>';
     if (A.role === 'own') {
       h += row('👥 كل المسجّلين: العملاء والفنيون والمحلات', 'usrOpen()');
       h += row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', 'trbToggle()');
       if (TRB) h += '<div style="padding:4px 0 8px">' + [['customer', 'عميل'], ['worker', 'فني'], ['shop', 'محل'], ['supervisor', 'مشرف مهنة'], ['area', 'مشرف منطقة'], ['finance', 'المالية']].map(function (r) { return '<div class="btn blue" style="margin-bottom:6px" onclick="tryAs(\'' + r[0] + '\')">جرّب كـ ' + r[1] + '</div>'; }).join('') + '<div class=sub>حساب تجريبي معزول. ترجع من «ملفي» ← «عودة لحساب المالك»</div></div>';
     }
     if (/[?&]try=1/.test(location.search)) h += row('↩ عودة لحساب المالك', "host('tryback')");
-    h += row('ما انربط حسابي بالدعوة؟', 'clmToggle()');
+    if (A.role === 'tech' || A.role === 'shop' || A.role === 'sup') h += row('ما انربط حسابي بالدعوة؟', 'clmToggle()');
     if (CLM) h += '<div style="padding:4px 0 8px"><div class=sub style="margin-bottom:6px">اكتب رقم الجوال الذي وصلتك عليه الدعوة، فيصل طلبك لمن دعاك</div><input id=clmP type=tel placeholder="05xxxxxxxx" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit;direction:ltr"><div class="btn wa" onclick="clmSend()">أرسل طلب الربط</div></div>';
     return h + row('تسجيل الخروج', "host('logout')") + row('حذف حسابي', "host('delete')", 1) + '</div>';
   };
@@ -263,14 +263,14 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     }).catch(function (e) { tsay(e.message); });
   };
   function tmForm() {
-    return '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="الجوال 05xxxxxxxx" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit;direction:ltr"><div class="btn wa" onclick="teamAdd()">أضِف</div>' + tmStaged() + '<div class="btn blue" onclick="teamPick()" style="margin-top:8px">📇 اختر من جهات الاتصال (واحداً بعد آخر)</div></div>';
+    return '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="رقم الجوال: 05xxxxxxxx" dir=auto style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit"><div class="btn wa" onclick="teamAdd()">أضِف</div>' + tmStaged() + '<div class="btn blue" onclick="teamPick()" style="margin-top:8px">📇 اختر من جهات الاتصال (واحداً بعد آخر)</div></div>';
   }
   var _pTeam = window.pTeam;
   window.pTeam = function () {
     if (TMD && !NM.length) {
       var seg = '<div class=seg><span class="' + (TV == 'camp' ? 'on' : '') + '" onclick="TV=\'camp\';draw()">الحملة</span><span class="' + (TV == 'tree' ? 'on' : '') + '" onclick="TV=\'tree\';draw()">شجرة فريقي</span></div>';
       if (TV == 'tree') return seg + '<div class=c style="text-align:center;color:#778">لا أحد بعد: ادعُ أول شخص وسيظهر هنا</div>';
-      return seg + '<div class=imp><div><b>٠</b><span>دعوت</span></div><div><b>٠</b><span>سجّل</span></div></div>' + tmForm();
+      return seg + '<div class=imp><div><b>0</b><span>دعوت</span></div><div><b>0</b><span>سجّل</span></div></div>' + tmForm();
     }
     if (TMD && TMADD) return '<div class=seg><span class=on>الحملة</span></div>' + tmForm();
     return TMD ? tmReal(_pTeam()) + (TV == 'tree' ? '' : '<div class="btn blue" onclick="teamOpenAdd()">+ ادعُ شخصاً آخر</div>') : _pTeam();

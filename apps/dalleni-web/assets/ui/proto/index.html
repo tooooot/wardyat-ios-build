@@ -240,7 +240,7 @@ function profTop(){var h='<div class=sub style="margin:10px 14px 0;font-weight:8
  if(R=='tech')h+='<div class=c style="text-align:center"><small>🏅 أوسمتك من محلك</small><div style="font-size:17px;font-weight:800;margin-top:4px">'+(BG['أبو سالم'].length?bgh('أبو سالم'):'لا أوسمة بعد')+'</div><small>تظهر للعميل، وتقدّمك في قائمته</small></div>';
  if(R=='tech'||R=='shop')h+='<div class=c onclick="TAB=\'pr\';draw()" style="cursor:pointer;border:2px solid #25d366"><div class=tr><div class=tx><b>🏷️ '+(R=='shop'?'أسعار فريقي':'أسعاري')+'</b><small style="display:block">'+(R=='shop'?'سعر كل خدمة لفنييك':'كشف مجاني وسعر كل بند')+'</small></div><span>‹</span></div></div>';
  if(R=='tech')h+=techExtra();
- if(R=='sup'||R=='own')h+=roleSw();
+ if((R=='sup'||R=='own')&&!window.APP)h+=roleSw();
  return h+'<div class=sub style="margin:12px 14px 0;font-weight:800;color:#233d7b">ملفي الشخصي</div>'}
 var PMV=0,PRG=5,PLN='ar',PCP=0;
 var RSW=0;
@@ -437,7 +437,7 @@ function pBadges(){return '<div class=sub style="text-align:center;margin:10px 0
 function pHome(){return '<div class=fmap style="height:100%;min-height:440px;margin:0"><span class=pin style="right:46%;top:46%">🔵</span><span class=pin style="right:22%;top:24%">🟢</span><span class=pin style="right:68%;top:30%">🟢</span><span class=pin style="right:30%;top:66%">🟠</span></div><div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -4px 16px #0002;padding:16px 14px 14px"><div class=q style="margin:0 0 12px;text-align:center">وش اللي خربان؟</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">'+[['❄️','مكيف'],['🚰','سباكة'],['⚡','كهرباء'],['🎨','دهان'],['🪚','نجارة'],['🛠️','غير ذلك']].map(function(t){return '<div onclick="CRAFT=\''+t[1]+'\';TAB=\'req\';FL=3;FS=0;draw()" style="background:#f4f1ea;border-radius:16px;padding:14px 4px;text-align:center;font-weight:700;cursor:pointer"><div style="font-size:30px">'+t[0]+'</div>'+t[1]+'</div>'}).join('')+'</div></div>'}
 /* ===== محاكاة الطلب كاملاً: سيناريوهات بالإصبع، عدّاد ضغطات، علامة «خطوة زائدة» ===== */
 var AC={c:['🙋','العميل','#2f6bff'],t:['👷','الفني','#2e9e5b'],s:['🏪','المحل','#e8a600'],a:['👨‍💼','المشرف','#8a5cf6'],m:['👑','المالك','#c62828'],y:['🤖','النظام','#778']};
-function ar(n){return String(n).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d]})}
+function ar(n){if(String(n)==='0')return '0';return String(n).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d]})}
 function E(a,x,id){return {k:'e',a:a,x:x,id:id}}function N(a,x,b,id){return {k:'n',a:a,x:x,b:b,id:id}}function A(a,q,b,id){return {k:'a',a:a,x:q,b:b,id:id}}function Wt(x,b,id){return {k:'w',x:x,b:b,id:id}}function X(x,tone,id){return {k:'x',x:x,tone:tone,id:id}}
 var SCN=[
 {n:'الطريق السهل',lv:'سهل',ic:'✅',d:'من طلب العميل إلى الكاش والتقييم',s:[
