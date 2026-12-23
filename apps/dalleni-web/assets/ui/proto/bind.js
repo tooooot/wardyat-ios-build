@@ -1013,7 +1013,12 @@ document.addEventListener('click', function (e) {
   }
   var canNew = function () { return (A.role === 'tech' || A.role === 'shop') && base(); };
   function newBtn() { return canNew() ? '<div class="btn" style="margin:8px 0" onclick="pgNew()">＋ مشكلة أو طلب</div>' : ''; }
-  window.pgNew = function () { FORM = { type: '', req: '', text: '', busy: 0 }; window.draw(); };
+  var REQS = [];
+  function loadReqs() {
+    var u = A.role === 'tech' ? '/api/worker/requests' : A.role === 'shop' && A.shopToken ? '/api/partner/' + A.shopToken + '/orders' : null; if (!u) return;
+    J(u).then(function (j) { var l = A.role === 'tech' ? (j.assigned || []) : (j.items || []); REQS = l.filter(function (x) { return x && typeof x.id === 'string'; }).slice(0, 15).map(function (x) { return { id: x.id, t: (x.craftName || (window.CRAFT && window.CRAFT[x.craft]) || 'طلب') + (x.statusText ? ' · ' + x.statusText : '') }; }); if (FORM) window.draw(); }).catch(function () {});
+  }
+  window.pgNew = function () { FORM = { type: '', req: '', text: '', busy: 0 }; loadReqs(); window.draw(); };
   window.pgNewSet = function (k, v) { if (!FORM) return; FORM[k] = v; if (k === 'type') window.draw(); };
   window.pgNewCancel = function () { FORM = null; window.draw(); };
   window.pgNewSend = function (txt) {
@@ -1026,7 +1031,7 @@ document.addEventListener('click', function (e) {
     var ty = TYPES || {}, h = '<div class=c style="margin:8px 0"><b>مشكلة أو طلب جديد</b><div class=sub style="margin:4px 0 8px">اختر النوع واكتب سطراً؛ الباقي يملؤه النظام ويصل للمسؤولين في قروب</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
     Object.keys(ty).forEach(function (k) { h += '<span onclick="pgNewSet(\'type\',\'' + k + '\')" style="padding:7px 12px;border-radius:18px;font-size:13px;background:' + (FORM.type === k ? '#1f6feb;color:#fff' : '#eef1f6') + '">' + esc(ty[k]) + '</span>'; });
     h += '</div>';
-    var rows = (window.ORD || []).filter(function (x) { return x && typeof x.id === 'string'; });
+    var rows = REQS;
     if (rows.length) { h += '<select onchange="pgNewSet(\'req\',this.value)" style="width:100%;margin:10px 0 4px;padding:9px;border-radius:10px;border:1px solid #d5dae3"><option value="">لا يخص طلباً بعينه</option>' + rows.map(function (x) { return '<option value="' + esc(x.id) + '"' + (FORM.req == x.id ? ' selected' : '') + '>' + esc(x.t) + '</option>'; }).join('') + '</select>'; }
     h += '<input id=pgTx placeholder="اشرح بسطر (اختياري)" value="' + esc(FORM.text) + '" style="width:100%;margin:6px 0;padding:11px;border-radius:10px;border:1px solid #d5dae3;box-sizing:border-box;font:inherit" onchange="pgNewSet(\'text\',this.value)">';
     h += '<div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0;' + (FORM.busy ? 'opacity:.5' : '') + '" onclick="pgNewSend()">أنشئ القروب</div><div class="btn line" style="flex:1;margin:0" onclick="pgNewCancel()">إلغاء</div></div></div>';
