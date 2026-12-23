@@ -930,21 +930,38 @@ document.addEventListener('click', function (e) {
       .then(function (j) { BUSY = 0; ASK = 0; say('سُجّل صرف ' + j.entries + ' حصة (' + j.sum + ' ريال)'); window.draw(); })
       .catch(function (e) { BUSY = 0; ASK = 0; say(e.message); window.draw(); });
   };
+  var PW = [], PBUSY = 0, PASKW = null;
+  function pullPW() { fetch(A.api + '/api/admin/finance', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { var l = j.pendingPayments || [], k = l.map(function (x) { return x.id; }).join(','); if (k !== PW.map(function (x) { return x.id; }).join(',')) { PW = l; window.draw(); } }).catch(function () {}); }
+  setInterval(pullPW, 5000); pullPW();
+  window.ownPayW = function (id, v) {
+    if (PBUSY) return; PBUSY = 1;
+    fetch(A.api + '/api/admin/payments/' + id + '/' + v, { method: 'POST', headers: { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }, body: v === 'reject' ? JSON.stringify({ note: 'لم يصل المبلغ إلى الحساب' }) : '{}' })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'تعذّر'); }); })
+      .then(function () { PBUSY = 0; PASKW = null; say(v === 'confirm' ? 'تأكدت الحوالة وأُبلغ الفني' : 'رُفضت الحوالة'); pullPW(); })
+      .catch(function (e) { PBUSY = 0; say(e.message); });
+  };
+  window.ownPayWAsk = function (id, v) { PASKW = id ? { id: id, v: v } : null; window.draw(); };
+  function pwCards() {
+    return PW.map(function (x) {
+      if (PASKW && PASKW.id === x.id) return '<div class=c style="border:2px solid #e8a600;background:#fff8e1"><b>' + (PASKW.v === 'confirm' ? 'تأكيد وصول الحوالة' : 'رفض الحوالة') + '</b><div class=sub style="margin:6px 0">' + (PASKW.v === 'confirm' ? 'تأكدتَ أن المبلغ وصل لحسابك.' : 'يُبلَّغ الفني ليرفع إيصالاً صحيحاً.') + '</div><div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0" onclick="ownPayW(\'' + x.id + '\',\'' + PASKW.v + '\')">نعم</div><div class="btn line" style="flex:1;margin:0" onclick="ownPayWAsk(0)">رجوع</div></div></div>';
+      return '<div class=c style="border:2px solid #1f6feb"><b>حوالة ' + (x.amount || '') + ' ريال من ' + window.__bh.esc(x.worker || 'فني') + '</b><div class=sub style="margin:4px 0 8px">' + window.__bh.esc(x.ref || '') + ' · تأكد من وصولها لحسابك البنكي</div><div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0" onclick="ownPayWAsk(\'' + x.id + '\',\'confirm\')">وصل المبلغ، أكّده</div><div class="btn line" style="flex:1;margin:0" onclick="ownPayWAsk(\'' + x.id + '\',\'reject\')">لم يصل</div></div></div>';
+    }).join('');
+  }
   var _f = window.pFinOwn;
   window.pFinOwn = function () {
-    var c = ASK
+    var c = pwCards() + (ASK
       ? '<div class=c style="border:2px solid #e8a600;background:#fff8e1"><b>تأكيد صرف حصص الشهر</b><div class=sub style="margin:6px 0">لا يحوّل التطبيق مالاً. اضغط «سجّلتُ التحويل» بعد أن تحوّل حصص المحلات والمشرفين من بنكك، فيُسجَّل الصرف ويصلهم إشعار «هل وصلت؟».</div><div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0" onclick="ownPayGo()">سجّلتُ التحويل</div><div class="btn line" style="flex:1;margin:0" onclick="ownPayAsk(0)">إلغاء</div></div></div>'
-      : '<div class=c><b>💸 صرف حصص الشهر</b><div class=sub style="margin:4px 0 8px">حصص المحلات والمشرفين عن الشهر الماضي</div><div class="btn" style="margin:0" onclick="ownPayAsk(1)">اصرف حصص الشهر</div></div>';
+      : '<div class=c><b>💸 صرف حصص الشهر</b><div class=sub style="margin:4px 0 8px">حصص المحلات والمشرفين عن الشهر الماضي</div><div class="btn" style="margin:0" onclick="ownPayAsk(1)">اصرف حصص الشهر</div></div>');
     return c + _f.apply(this, arguments);
   };
 })();
 
 /* ===== المحل: «صُرفت لك حصة — هل وصلت؟» في المالية (كانت بطاقة مهام محذوفة) ===== */
 (function () {
-  var A = window.APP; if (!A || A.role !== 'shop' || !A.shopToken || typeof window.pFin !== 'function') return;
-  var PD = null, BUSY = 0, ASK = 0;
+  var A = window.APP; if (!A || A.role !== 'shop' || typeof window.pFin !== 'function') return;
+  var PD = null, BUSY = 0, ASK = 0; window.__SHOPPAY = function () { return JSON.stringify({ tok: !!A.shopToken, pd: PD }); };
   function say(t) { try { window.__bh.say(t); } catch (e) {} }
-  function pull() { fetch(A.api + '/api/partner/' + A.shopToken + '/statement', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { var l = (j.items || []).filter(function (x) { return x.status === 'paid' && !x.ack; }); var s = Math.round(l.reduce(function (a, x) { return a + x.share; }, 0) * 100) / 100, k = l.length ? l.length + ':' + s : ''; if ((PD ? PD.k : '') !== k) { PD = l.length ? { n: l.length, sum: s, k: k } : null; if (typeof window.draw === 'function') window.draw(); } }).catch(function () {}); }
+  function pull() { if (!A.shopToken) return; fetch(A.api + '/api/partner/' + A.shopToken + '/statement', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { var l = (j.items || []).filter(function (x) { return x.status === 'paid' && !x.ack; }); var s = Math.round(l.reduce(function (a, x) { return a + x.share; }, 0) * 100) / 100, k = l.length ? l.length + ':' + s : ''; if ((PD ? PD.k : '') !== k) { PD = l.length ? { n: l.length, sum: s, k: k } : null; if (typeof window.draw === 'function') window.draw(); } }).catch(function () {}); }
   setInterval(pull, 5000); pull();
   window.shopPayAck = function (v) {
     if (BUSY) return; BUSY = 1;
