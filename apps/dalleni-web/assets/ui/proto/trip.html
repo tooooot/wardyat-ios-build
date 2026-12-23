@@ -85,7 +85,13 @@ body.emb{background:#f4f1ea;overflow:hidden}.emb .row{padding:0;gap:0;display:bl
 .ec .th2{width:110px;height:62px;font-size:22px;margin:2px 0}.ec .csh{background:none;color:#1f7a4d;padding:0;font-size:16px;text-align:right;margin:0}.ec .rc{min-width:150px;margin:2px 0;padding:4px 8px}.ec .rc .l{font-size:12.5px}.ec .rc .t{font-size:14px}.ec .chp2{font-size:11.5px;padding:0 8px}.ec .chp3{font-size:12px}
 .actb{background:#fff;border-top:1px solid #dde;padding:6px 10px;max-height:42%;overflow:auto}.actb .lb{font-size:11px;color:#667;margin-bottom:3px}.actb .opt{border:1px solid #d5d9e6;border-radius:8px;padding:6px 9px;margin:3px 0;cursor:pointer;font-size:13px;background:#fff}.actb .opt.sel{background:#eaf7ee;border-color:#1f9d57}.actb .opt small{display:block;color:#667;font-size:11px;font-weight:400}.actb .q{font-size:13px;font-weight:800}
 .wah{padding:8px 10px 8px!important}.wah .r1 small{display:block;font-size:11.5px;opacity:.85}
-</style></head><body>
+</style><style>
+.seg{display:flex;background:#e6e1d6;border-radius:99px;margin:8px 16px;padding:3px}.seg span{flex:1;text-align:center;padding:8px;border-radius:99px;font-weight:700;font-size:14px;cursor:pointer}.seg span.on{background:#233d7b;color:#fff}
+.opt2{background:#fff;border:0;box-shadow:0 1px 5px #0002;border-radius:16px;padding:13px;display:flex;gap:12px;align-items:center;margin:8px 0;cursor:pointer}.opt2 .ms{font-size:28px;color:#233d7b}.opt2 b{display:block}.opt2 small{color:#778;font-size:12px}
+.c{background:#fff;border-radius:16px;padding:12px;margin:8px 0;box-shadow:0 1px 5px #0002}.c b{display:block}
+.btn.line{background:#eef1f6;color:#233d7b;border:1px solid #d5dae3}
+</style>
+</head><body>
 <div id=cap><b id=cr>العميل</b><span id=ct>جاهز</span></div><div id=gb></div>
 <div class=row><div class="ph act" id=pC><h4>جوال العميل</h4><div class=scr><div class=map id=Cm></div><div class=logo>موقعك الحالي</div><div id=Cn></div><div id=Cs></div><div id=Cp></div><div class=nav id=Cb></div></div></div>
 <div class=ph id=pT><h4>جوال الفني · <span id=tn>—</span></h4><div class=scr><div class=map id=Tm></div><div class=logo>أنت في العمل</div><div id=Tn></div><div id=Ts></div><div id=Tx></div><div id=Tp></div><div class=nav id=Tb></div></div></div><div class=ph id=pM><h4 id=mt>جوال المحل</h4><div class=scr style="background:#f4f1ea"><div id=Mp></div><div class=nav id=Mb></div></div></div></div>
@@ -359,7 +365,19 @@ function finBoxes(s){var t=s.totals||{},pt=s.payTo,h='',items=(s.items||[]).filt
  else h+='<div class=card><b>سداد العمولة</b>'+(pt?'<div class=sub data-l=1 style="margin:6px 0">حوّل إلى: '+resc(pt.name||'')+' · '+resc(pt.bank||'')+'<br><span style="direction:ltr;display:inline-block">'+resc(pt.iban||'')+'</span></div>':'<div class=sub data-l=1>حساب الاستلام لم يُحدَّد بعد</div>')+'<input id=fpA type=number value="'+(+t.due||'')+'" placeholder="المبلغ" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin:6px 0;font:inherit"><input id=fpR placeholder="رقم الحوالة (اختياري)" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><div class=btn onclick="finPay()">سدّدتُ</div><div class=sub style="text-align:center;margin-top:6px" onclick="FPAY=0;draw()">إلغاء</div></div>';
  if(items.length){h+='<div class=card><b>اعتراض على عمولة</b>';items.forEach(function(x){h+='<div class=l><span>'+resc(RCR[x.craft]||'طلب')+' · '+rmoney(x.due)+' ريال'+(x.dispute?' · '+resc(x.dispute.label)+(x.dispute.status=='open'?' (قيد النظر)':''):'')+'</span>'+(x.canDispute?'<b style="color:#c62828" onclick="FDSP=\''+x.id+'\';FRSN=\'\';draw()">اعترض</b>':'')+'</div>';if(FDSP==x.id){h+='<div style="padding:6px 0">'+Object.keys(R4).map(function(k){return '<div class=opt2 onclick="FRSN=\''+k+'\';draw()" style="'+(FRSN==k?'border:2px solid #1f7a4d':'')+'"><div><b>'+R4[k]+'</b></div></div>'}).join('')+'<input id=fdT placeholder="تفصيل (اختياري)" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin:6px 0;font:inherit"><div class=btn onclick="finDsp(\''+x.id+'\')">أرسل الاعتراض</div></div>'}});h+='</div>'}
  return h}
-function ordReal(){var g=window.parent&&window.parent.groupsHtml?window.parent.groupsHtml():'';return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+g+'</div>'}
+var WS=0;
+function wsSet(v){WS=v;draw()}
+function pgOpen(id){window.parent.pgOpen(id)}
+function pgNew(){window.parent.pgNew();draw()}
+function pgNewSet(k,v){window.parent.pgNewSet(k,v);if(k=='type')draw()}
+function pgNewCancel(){window.parent.pgNewCancel();draw()}
+function pgNewSend(){var ta=document.getElementById('pgTx');window.parent.pgNewSend(ta?ta.value:'');setTimeout(draw,1500)}
+setInterval(function(){try{if(AP&&AP.role=='tech'&&WS&&!window.parent.__pgForm())draw()}catch(e){}},6000);
+function ordReal(){var g=window.parent&&window.parent.groupsHtml?window.parent.groupsHtml():'';
+ if(AP&&AP.role=='tech'&&window.parent.pgBodyHtml){var n=window.parent.__TCN||0,seg='<div class=seg style="margin:6px 14px"><span class="'+(WS?'':'on')+'" onclick="wsSet(0)">طلباتي</span><span class="'+(WS?'on':'')+'" onclick="wsSet(1)">مشاكلي'+(n?' · '+ar(n):'')+'</span></div>';
+  if(WS)return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+seg+'<div style="padding:0 14px">'+window.parent.pgBodyHtml()+'</div></div>';
+  return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+seg+g+'</div>'}
+ return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+g+'</div>'}
 function rbind(){AP=(window.parent&&window.parent.APP)||null;if(!AP){if((rbind.n=(rbind.n||0)+1)<60)setTimeout(rbind,150);return}
 var _op=AP.role=='cust'?['/api/requests/active',function(j){return j.request?[j.request]:[]}]:AP.role=='tech'?['/api/worker/requests',function(j){return j.assigned||[]}]:(AP.role=='shop'&&AP.shopToken)?['/api/partner/'+AP.shopToken+'/orders',function(j){return j.items||[]}]:(AP.role=='sup'||AP.role=='own')?['/api/admin/requests',function(j){return j.items||[]}]:null;
  rget('/api/config').then(function(c){(c.crafts||[]).forEach(function(x){RCR[x.id]=x.name})}).catch(function(){}).then(function(){

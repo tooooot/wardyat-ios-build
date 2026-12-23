@@ -1015,8 +1015,8 @@ document.addEventListener('click', function (e) {
   window.pgNew = function () { FORM = { type: '', req: '', text: '', busy: 0 }; window.draw(); };
   window.pgNewSet = function (k, v) { if (!FORM) return; FORM[k] = v; if (k === 'type') window.draw(); };
   window.pgNewCancel = function () { FORM = null; window.draw(); };
-  window.pgNewSend = function () {
-    if (!FORM || FORM.busy) return; var ta = document.getElementById('pgTx'); FORM.text = ta ? ta.value : FORM.text;
+  window.pgNewSend = function (txt) {
+    if (!FORM || FORM.busy) return; var ta = document.getElementById('pgTx'); FORM.text = typeof txt === 'string' ? txt : (ta ? ta.value : FORM.text);
     if (!FORM.type) { say('اختر نوع المشكلة'); return; }
     FORM.busy = 1;
     J(base(), { method: 'POST', body: { type: FORM.type, requestId: FORM.req || null, text: FORM.text } }).then(function (r) { var id = r.id; FORM = null; window.__PGK = ''; pull(); window.draw(); window.pgOpen(id); }).catch(function (e) { FORM.busy = 0; say(e.message || 'تعذّر'); });
@@ -1031,6 +1031,7 @@ document.addEventListener('click', function (e) {
     h += '<div style="display:flex;gap:8px"><div class="btn" style="flex:1;margin:0;' + (FORM.busy ? 'opacity:.5' : '') + '" onclick="pgNewSend()">أنشئ القروب</div><div class="btn line" style="flex:1;margin:0" onclick="pgNewCancel()">إلغاء</div></div></div>';
     return h;
   }
+  window.__pgForm = function () { return !!FORM; }; window.pgBodyHtml = function () { return body(); };
   function body() { return (FORM ? formHtml() : newBtn()) + rowsHtml(); }
   if (A.role === 'shop' || A.role === 'sup' || A.role === 'own') {
     window.__pTCbase = null;
