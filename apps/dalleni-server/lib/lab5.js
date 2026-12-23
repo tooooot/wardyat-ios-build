@@ -223,7 +223,7 @@ function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاه�
 // ── خطوات السيناريو
 async function tap(r,texts,c,o={}){
  if(STOP) throw new Error('أُوقف');N++;KIND='tap';cap(r,c);
- let f=await call(r,'find',{texts,timeout:o.timeout||40});
+ let f=await call(r,'find',{texts,timeout:o.opt?Math.min(o.timeout||5,6):(o.timeout||40)});
  if(f.error&&o.alt){const a=await call(r,'find',{texts:o.alt,timeout:8});if(!a.error){await fingerTo(r,a.x,a.y);await pressAt(r,a.x,a.y);await call(r,'click',{});await sleep(1500);f=await call(r,'find',{texts,timeout:o.timeout||40})}}
  if(f.error){if(o.opt){N--;log({skip:1,r});park(r);return false}fail(r,c,f)}
  log({tap:c,x:Math.round(f.x),y:Math.round(f.y),w:Math.round(f.w),h:Math.round(f.h),l:f.l});
@@ -745,9 +745,12 @@ const SC={
   await waitFor('owner',['سباكة · عميل','سباكة'],'بعد أربع دقائق يصل للمالك',420);
   await see('owner',['سباكة · عميل','سباكة'],'المالك يرى الطلب في مهامه',10)},
 };
+let WL=null;async function keepAwake(){try{if(navigator.wakeLock&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
+function bgBanner(on){let b=document.getElementById('bgb');if(!b){b=document.createElement('div');b.id='bgb';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:999;background:#e5533d;color:#fff;font-weight:800;text-align:center;padding:10px;font-size:16px;display:none';b.textContent='⏸ الصفحة كانت في الخلفية فتوقّف السيناريو مؤقتاً. ابقَ هنا وسيكمل';document.body.appendChild(b)}b.style.display=on?'block':'none'}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(document.body.classList.contains('run')){bgBanner(true);setTimeout(()=>bgBanner(false),6000)}}});
 async function run(k){
  if(!confirm('يبدأ السيناريو من الصفر: يُلغى أي طلب تجريبي قائم وتُعاد الجوالات الخمسة. نبدأ؟')) return;
- STOP=false;N=0;document.querySelectorAll('.play').forEach(b=>b.disabled=true);document.getElementById('stop').style.display='';document.body.classList.add('run');
+ keepAwake();STOP=false;N=0;document.querySelectorAll('.play').forEach(b=>b.disabled=true);document.getElementById('stop').style.display='';document.body.classList.add('run');
  try{
   cap(null,'نجهّز الجوالات الخمسة…');
   await fetch(location.pathname.replace(/\\/$/,'')+'/reset',{method:'POST'});
