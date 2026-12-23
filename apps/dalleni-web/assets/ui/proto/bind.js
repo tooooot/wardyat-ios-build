@@ -794,7 +794,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
       });
       b.innerHTML = h + '</div>';
     };
-    window.__dmBoxAsk = function (i) { var a = BOX[i]; if (i >= 0 && a && !a.confirm && !a.needsTextConfirm) { window.__dmBoxGo(i, 1); return; } ASKB = i; drawBox(); };
+    window.__dmBoxAsk = function (i) { var a = BOX[i]; if (i >= 0 && a && a.needsText) { var tx = document.getElementById('dmTx'); if (!tx || !tx.value.trim()) { say('اكتب قرارك في الخانة أولاً'); return; } } ASKB = i; drawBox(); };
     window.__dmBoxGo = function (i, ok) {
       var a = BOX[i]; if (!a || BBUSY) return; var tx = document.getElementById('dmTx'), t = tx ? tx.value.trim() : '';
       if (a.needsText && !t) { say('اكتب قرارك في الخانة أولاً'); ASKB = -1; drawBox(); return; }
