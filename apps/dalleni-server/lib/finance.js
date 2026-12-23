@@ -66,7 +66,7 @@ function rejectPayment(id, note) {
 // كشف المشرف: عمولة كل طلب لفريقه وحالتها
 function partnerStatement(p) {
   const l = (d().ledger || []).filter((x) => x.partnerId === p.id).sort((a, b) => b.at - a.at);
-  const items = l.slice(0, 100).map((x) => { const w = d().workers[x.workerId] || {}; return { requestId: x.requestId, at: x.at, worker: w.name || '', collected: x.price, share: x.share, status: x.status, kind: x.kind || 'sponsor' }; });
+  const items = l.slice(0, 100).map((x) => { const w = d().workers[x.workerId] || {}; return { requestId: x.requestId, at: x.at, worker: w.name || '', collected: x.price, share: x.share, status: x.status, ack: x.ack || null, kind: x.kind || 'sponsor' }; });
   const sum = (st) => r2(l.filter((x) => x.status === st).reduce((a, x) => a + x.share, 0));
   return { totals: { orders: l.length, accrued: sum('accrued'), held: sum('held'), paid: sum('paid'), void: sum('void') }, items };
 }
