@@ -516,7 +516,7 @@ pgChase=function(){if(!(AP&&(AP.role=='shop'||AP.role=='sup'||AP.role=='own')))r
  return h+'</div>'};
 
 /* ===== العميل: العروض والتتبع والإيصال والبلاغ من شاشة الطلب الأصلية ===== */
-function openOrd(){var id=RQ?RQ.id:(M&&(M.end&&M.end.id||M.last));if(id)try{window.parent.openReal(id)}catch(e){}}
+function openOrd(x){var id=x||(RQ&&RQ.id);if(id)try{window.parent.openReal(id)}catch(e){}}
 var _drawC=drawC;
 drawC=function(){_drawC();if(!(AP&&AP.role=='cust'&&RQ))return;var el=document.getElementById('Cs');if(!el||document.getElementById('cDet'))return;
  var n=(RQ.offers||[]).length+(RQ.nominated||[]).length,open=/^(open|searching|waiting)$/.test(RQ.status);
@@ -590,7 +590,7 @@ function cact(a,b){var q=RQ||M.end;if(!q||M.busy)return Promise.resolve();var id
 window.mfAct=function(a,b){cact(a,b)};
 window.mfAsk=function(k){M.ask=k;redraw()};
 window.mfSort=function(k){M.sort=k;redraw()};
-window.mfRoom=function(){openOrd()};
+window.mfRoom=function(){openOrd(RQ?RQ.id:(M.end&&M.end.id)||M.last)};
 window.mfHome=function(){M.end=null;M.last=null;RQ=null;M.note=0;M.cm='';M.sw=0;M.ask='';M.ph=null;S.P='req';S.photo=0;S.craft='';S.ask='';redraw();cpoll()};
 
 /* ---------- العميل ---------- */
