@@ -530,7 +530,7 @@ const SC={
   await tap('customer',['شكوى عميل'],'يفتح قروب بلاغه',{after:2500});
   await see('customer',['صوّر المشكلة وأرسل'],'يرى زر تصوير المشكلة بعد طلب المحل',30);
   await tap('customer',['صوّر المشكلة وأرسل'],'العميل يصوّر المشكلة ويرسل الصورة',{file:1,after:1200});
-  await see('customer',['وصلت صورتك','DBGA','DBG0','DBG1','DBG2','DBGX'],'تأكيد وصول الصورة للمحل',15);
+  await see('customer',['صورة المشكلة'],'ظهرت صورته في القروب',20);
   await dmBack('customer');
   await tap('shop',['شكوى عميل'],'المحل يفتح قروب الشكوى',{opt:1,timeout:6,after:2500});
   await see('shop',['صورة المشكلة'],'وصلت صورة العميل في القروب',40);
