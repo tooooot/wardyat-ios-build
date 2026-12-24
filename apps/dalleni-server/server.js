@@ -1535,6 +1535,7 @@ function pgHandle(req, res, m, sub, v, body, cards) {
   PG.ensureLinked(); const g = PG.all()[mm[1]]; if (!g || !PG.canSee(g, v)) return fail(res, 404, 'غير موجود');
   if (!mm[2] && m === 'GET') return send(res, 200, PG.view(g, v, cards ? cards() : []));
   if (mm[2] === 'photo' && m === 'POST') {
+    console.log('pgphoto', v.role, g.kind, String(body.image || '').length);
     if (v.role !== 'customer' || g.kind !== 'ticket') return fail(res, 403, 'غير مسموح');
     const t = (db().tickets || {})[g.ref]; if (!t || !t.photoAsk) return fail(res, 400, 'لم يُطلب منك صور');
     const img = String(body.image || ''); if (!/^data:image\/(jpeg|png);base64,/.test(img) || img.length > 1.5e6) return fail(res, 400, 'الصورة غير صالحة');
