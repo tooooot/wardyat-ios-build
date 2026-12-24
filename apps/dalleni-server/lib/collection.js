@@ -40,6 +40,7 @@ const overdue = (w) => { const s = stageOf(w); return !!s && s.stage !== 'worker
 
 // حجز لا مصادرة: حصة المحل عن طلب تأخرت عمولته 6 أيام، وحصة المشرف بعد 8، تعود حين يصل المال
 function isHeld(e, now = Date.now()) {
+  if (e.viaShop && e.kind === 'supervisor' && e.status === 'accrued') return true;   // يصرفها المحل لا المالك
   if (!enforced() || e.status !== 'accrued' || !e.requestId || e.kind === 'compensation') return false;
   const c = (d().commissions || []).find((x) => x.requestId === e.requestId && x.status === 'due' && !inv().disputed(x)); if (!c) return false;
   return now - inv().dueAt(c) >= (e.kind === 'supervisor' ? MGR_DAY : SUP_DAY) * DAY;

@@ -607,7 +607,8 @@ async function api(req, res, url) {
     if (pv) { const pt = partners.byToken(pv[1]); const r = pt && db().requests[pv[2]]; if (!r || require('./lib/ladder').people(r).pt?.id !== pt.id) return fail(res, 404, 'غير موجود'); const o = await reviveReq(r, { side: 's', name: pt.name, role: 'المحل' }); return o.ok ? send(res, 200, o) : fail(res, 400, o.error); } }
   { const pc = p.match(/^\/api\/partner\/([a-f0-9]{32})\/collect(?:\/([^/]+))?$/);
     if (pc) { const pt = partners.byToken(pc[1]); if (!pt) return fail(res, 404, 'غير موجود'); const SC = require('./lib/shopcollect');
-      if (!pc[2] && m === 'GET') return send(res, 200, { waiting: SC.waiting(pt), owes: SC.owes(pt), remits: SC.remitsOf(pt.id) });
+      if (!pc[2] && m === 'GET') return send(res, 200, { waiting: SC.waiting(pt), owes: SC.owes(pt), remits: SC.remitsOf(pt.id), supDue: SC.supDue(pt) });
+      if (pc[2] && m === 'POST' && body && body.sup) { const o = SC.supPay(pt, pc[2]); if (!o.ok) return fail(res, 400, o.error); audit('shopSupPay', { id: pc[2], by: pt.name }); return send(res, 200, { ok: true }); }
       if (pc[2] && m === 'POST') { const o = SC.collect(pt, pc[2]); if (!o.ok) return fail(res, 400, o.error); const q = db().requests[o.commission.requestId]; if (q) engine.event(q, 'money', `استلم ${pt.name} عمولة الطلب من الفني: ${o.commission.amount} ريال`, { side: 's', name: pt.name, role: 'المحل' }); const w0 = db().workers[o.commission.workerId]; if (w0 && w0.userId) ping(w0.userId, { title: 'سُجّل تسليمك العمولة ✓', body: `${o.commission.amount} ريال للمحل`, data: { type: 'payment' }, tag: 'pay-' + o.commission.id }); audit('shopCollect', { id: pc[2], by: pt.name }); return send(res, 200, { ok: true }); } } }
   { const pf = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/(commissions\/([^/]+)\/(void|keep)|workers\/([^/]+)\/cash|payout\/(got|missing))$/);
     if (pf) {
