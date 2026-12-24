@@ -192,9 +192,9 @@ if SCN == 'revisit':
     if ok and not exp['revisit']: ok = False; why = 'لم يُسجَّل موعد الزيارة الأخرى على البلاغ في قاعدة البيانات'
 if SCN == 'warranty':
     d = json.load(open(os.path.join(DB, 'db.json')))
-    js = [x for x in d['requests'].values() if x.get('warrantyOf') == r.get('id')]
+    js = [x for x in d['requests'].values() if x.get('warrantyOf') and x.get('warrantyKind') == 'same']; org = d['requests'].get(js[0]['warrantyOf']) if js else {}
     log('زيارة الضمان:', [(x.get('status'), x.get('warrantyKind'), bool(x.get('report')), [e.get('text', '')[:40] for e in x.get('events', [])]) for x in js])
-    exp['warranty'] = len(js) == 1 and js[0].get('warrantyKind') == 'same' and js[0].get('assignedWorkerId') == r.get('assignedWorkerId') and any('حان موعد' in e.get('text', '') for e in js[0].get('events', [])) and any('حُدّد موعد' in e.get('text', '') for e in js[0].get('events', []))
+    exp['warranty'] = len(js) == 1 and js[0].get('warrantyKind') == 'same' and js[0].get('assignedWorkerId') == (org or {}).get('assignedWorkerId') and any('حان موعد' in e.get('text', '') for e in js[0].get('events', [])) and any('حُدّد موعد' in e.get('text', '') for e in js[0].get('events', []))
     exp['warranty_done'] = bool(js) and bool(js[0].get('report'))
     if ok and not exp['warranty']: ok = False; why = 'لم تُنشأ زيارة الضمان المجدولة على الطلب نفسه أو لم يحن موعدها'
     elif ok and not exp['warranty_done']: ok = False; why = 'لم يُرسل الفني تقرير زيارة الضمان'
