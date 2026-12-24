@@ -818,7 +818,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     };
         window.__dmBoxAsk = function (i) { var a = BOX[i];
       if (a && a.photo) {
-        var HD = (function () { try { return window.top.document; } catch (e) { return document; } })(); var inp = HD.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.style.display = 'none'; HD.body.appendChild(inp);
+        var HD = (function () { var w = window; try { while (w !== w.parent && w.parent.location.origin === w.location.origin) w = w.parent; } catch (e) {} return w.document; })(); var inp = HD.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.style.display = 'none'; HD.body.appendChild(inp);
         inp.onchange = function () { var f = inp.files && inp.files[0]; inp.remove(); if (!f) return; var fr = new FileReader(); fr.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); a.body = { image: c.toDataURL('image/jpeg', 0.72) }; window.__dmBoxGo(i, 1); }; im.src = fr.result; }; fr.readAsDataURL(f); };
         inp.click(); return;
       } if (i >= 0 && a && a.needsText) { var tx = document.getElementById('dmTx'); if (!tx || !tx.value.trim()) { say('اكتب قرارك في الخانة أولاً'); return; } } ASKB = i; drawBox(); };
