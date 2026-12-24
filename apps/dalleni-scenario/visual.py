@@ -198,11 +198,12 @@ if SCN == 'warranty':
     tk = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == (org or {}).get('id') or t.get('requestId') == (js[0] if js else {}).get('warrantyOf')]
     log('بلاغات الصور:', [(t.get('photoAsk') and 1, len(t.get('photoSent') or [])) for t in tk])
     try:
-        _js = "const cf=require('./lib/casefile');const st=require('./lib/store');const d=st.data();const root=Object.values(d.requests).find(r=>!r.warrantyOf&&Object.values(d.tickets||{}).some(t=>t.requestId===r.id));const c=cf.open({id:'x'},root.id,{who:{role:'owner'}});const v=cf.view(c);console.log(JSON.stringify((v.items||[]).map(i=>String(i.text||'')))); process.exit(0)"
+        _js = "const cf=require('./lib/casefile');const st=require('./lib/store');st.load();const d=st.data();const root=Object.values(d.requests).find(r=>!r.warrantyOf&&Object.values(d.tickets||{}).some(t=>t.requestId===r.id));const c=cf.open({id:'x'},root.id,{who:{role:'owner'}});const v=cf.view(c);console.log(JSON.stringify((v.items||[]).map(i=>String(i.text||'')))); process.exit(0)"
         _o = subprocess.run(['node', '-e', _js], cwd=SERVER, env=env, capture_output=True, text=True, timeout=60)
         _tx = ' | '.join(json.loads(_o.stdout.strip().split('\n')[-1]))
+        if not _tx: log('node stderr:', _o.stderr[-300:])
     except Exception as _e:
-        _tx = ''; log('تعذر قراءة قروب الطلب:', str(_e)[:200])
+        _tx = ''; log('تعذر قراءة قروب الطلب:', str(_e)[:200], (_o.stderr[-300:] if '_o' in globals() else ''))
     log('قروب الطلب عند المالك:', _tx[:1500])
     exp['warranty_group'] = all(k in _tx for k in ['السباكة تسرب', 'صورة', 'اقترح المحل موعد', 'وافقتَ على موعد', 'أكّد العميل أنه بالانتظار', 'وافق العميل على العمل'])
     exp['warranty_photos'] = bool(tk) and any(t.get('photoAsk') and t.get('photoSent') for t in tk) and any('السباكة تسرب' in (m.get('text') or '') for g in (d.get('pgroups') or {}).values() for m in (g.get('msgs') or []))
