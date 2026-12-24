@@ -47,7 +47,7 @@ function forCustomer(c, v) {
     out.push({ key: 'bill_no', label: 'أرفض', icon: 'no', kind: 'danger', endpoint: `/api/requests/${r.id}/bill`, body: { approve: false }, confirm: 'ترفض الفاتورة؟ يُبلَّغ الفني', card: 'quoted' });
   }
   if (r.status === 'done' && !r.confirm && r.report && now() - (r.doneAt || 0) <= 7 * DAY) {
-    out.push({ key: 'solved_yes', label: 'انحلت', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/solved`, body: { solved: true }, card: 'report' });
+    out.push({ key: 'solved_yes', label: 'انحلت', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/solved`, body: { solved: true }, confirm: 'توافق على العمل وتنحل المشكلة؟', card: 'report' });
     if (!(t && ['rejected', 'upheld'].includes(t.status))) out.push({ key: 'solved_no', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain', card: 'report' });
   } else if (v.canComplain && !(t && ['rejected', 'upheld'].includes(t.status)) && ['working', 'awaiting_payment', 'done'].includes(r.status)) out.push({ key: 'complain', label: 'عندي مشكلة', icon: 'warn', kind: 'danger', open: 'complain' });
   if (r.status === 'done' && !r.review && (r.workerId || r.assignedWorkerId)) {   // التقييم داخل الطلب نفسه
