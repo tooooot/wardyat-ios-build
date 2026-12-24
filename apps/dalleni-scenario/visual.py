@@ -190,8 +190,8 @@ if SCN == 'money':
     ps = [p for p in d.get('payments', []) if p.get('ref') == 'TRX240001']
     lg = [e for e in d.get('ledger', []) if e.get('requestId') == r.get('id')]
     log('مال: عمولات', [(c.get('amount'), c.get('status')) for c in cs], 'حوالات', [(p.get('amount'), p.get('status')) for p in ps], 'قيود', [(e.get('kind') or 'sponsor', e.get('share'), e.get('status')) for e in lg])
-    exp['money'] = st == 'done' and bool(cs) and all(c.get('status') == 'paid' for c in cs) and any(p.get('status') == 'confirmed' for p in ps) and any((e.get('kind') or 'sponsor') == 'sponsor' and e.get('share', 0) > 0 for e in lg) and any(e.get('kind') == 'supervisor' and e.get('share', 0) > 0 for e in lg)
-    if ok and not exp['money']: ok = False; why = 'لم تكتمل التسوية في قاعدة البيانات: عمولة مسدّدة وحوالة مؤكدة وحصتا المحل والمشرف'
+    exp['money'] = st == 'done' and bool(cs) and all(c.get('status') == 'paid' and c.get('collectedByShop') and c.get('viaShop') for c in cs) and any((e.get('kind') or 'sponsor') == 'sponsor' and e.get('status') == 'paid' and e.get('ack') == 'self' for e in lg) and any(e.get('kind') == 'supervisor' for e in lg)
+    if ok and not exp['money']: ok = False; why = 'لم يحصّل المحل العمولة في قاعدة البيانات: عمولة محصّلة بيد المحل وحصته عنده وقيد المشرف'
 if SCN == 'autoack':
     d = json.load(open(os.path.join(DB, 'db.json')))
     lg = [e for e in d.get('ledger', []) if e.get('requestId') == r.get('id')]
@@ -204,8 +204,9 @@ if SCN == 'settle':
     lg = [e for e in d.get('ledger', []) if e.get('requestId') == r.get('id')]
     log('تسوية: قيود', [(e.get('kind') or 'sponsor', e.get('share'), e.get('status'), e.get('ack')) for e in lg])
     sp = [e for e in lg if (e.get('kind') or 'sponsor') == 'sponsor']; su = [e for e in lg if e.get('kind') == 'supervisor']
-    exp['settle'] = st == 'done' and bool(sp) and all(e.get('status') == 'paid' and e.get('ack') == 'got' for e in sp) and bool(su) and all(e.get('status') == 'paid' for e in su)
-    if ok and not exp['settle']: ok = False; why = 'لم تُسوَّ حصتا المحل والمشرف في قاعدة البيانات (مصروفة، والمحل أكّد وصولها)'
+    cs = [c for c in d.get('commissions', []) if c.get('requestId') == r.get('id')]
+    exp['settle'] = st == 'done' and bool(cs) and all(c.get('collectedByShop') and c.get('remittedAt') for c in cs) and bool(d.get('remits')) and bool(su) and all(e.get('status') == 'paid' for e in su)
+    if ok and not exp['settle']: ok = False; why = 'لم تُسجَّل حوالة المحل الشهرية للمالك ولا صرف حصة المشرف في قاعدة البيانات'
 if ok and not exp.get(SCN, True): ok = False; why = f'اكتملت الخطوات لكن حالة الطلب خاطئة: {st}، التقييم {rating}'
 log('النتيجة:', 'نجح' if ok else 'فشل: ' + why)
 open(os.path.join(OUT, 'RESULT'), 'w').write(('PASS' if ok else 'FAIL ' + why) + '\n')
