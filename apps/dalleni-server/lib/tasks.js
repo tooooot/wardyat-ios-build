@@ -692,7 +692,7 @@ function shopTicket(t, w, pt, base, team) {
   const redo = !t.noSame ? act('redo_same', t.category === 'damage' ? `${w.name || 'الفني'} يصلح الضرر مجاناً` : `${w.name || 'الفني'} يصلح مجاناً`, { done: 'وصل الفني طلب الإصلاح' }) : null;
   const rv = (k, lb) => !t.noSame ? act('redo_same', `حدّد زيارة أخرى: ${lb}`, { body: { slot: k }, done: `حُدّد موعد الزيارة: ${lb}` }) : null;
   const rvAm = rv('tm_am', 'غداً صباحاً ٩'), rvPm = rv('tm_pm', 'غداً مساءً ٥');
-  const sub = alt ? act('replacement', `أرسل ${alt.name} بدلاً منه مجاناً`, { body: { workerId: alt.id }, done: `أُرسل ${alt.name}` }) : null;
+  const sub = alt ? act('replacement', `فني جديد يكمل العمل: ${alt.name} (يُوقف الفني الأول)`, { body: { workerId: alt.id }, done: `أُرسل ${alt.name}` }) : null;
   const full = price > 0 ? act('refund_full', `استرجع للعميل كامل المبلغ ${price} ريال`, { confirm: `يُسترجع ${price} ريال للعميل، ويُقسَّم: 50% الفني، 30% المحل، 20% المشرف${price > Math.min(Number(process.env.CLAIM_CAP || 200), price) ? '. فوق السقف: يقرّه المالك' : ''}. متأكد؟`, done: 'سُجّل الاسترجاع' }) : null;
   const half = price > 1 ? act('refund_half', `عوّضه نصف المبلغ ${Math.round(price / 2)} ريال`, { confirm: 'يُقسَّم التعويض: 50% الفني، 30% المحل، 20% المشرف. متأكد؟', done: 'سُجّل التعويض' }) : null;
   const deny = act('deny', 'لا يثبت، ارفعه للمشرف', { confirm: 'يصعد البلاغ للتحقق ولا يُغلق. متأكد؟', done: 'رُفع للتحقق' });

@@ -596,10 +596,10 @@ async function api(req, res, url) {
       const r0 = tickets.shopAct(pt, pa[2], body); if (!r0.ok) return fail(res, 400, r0.error);
       const t = r0.ticket; const q = db().requests[t.requestId]; stagePush(t, pt.userId);
       const by = { side: 's', name: pt.name, role: 'المحل' };
-      const txt = r0.up ? `${t.proposal.label}: رفعه ${pt.name} للتحقق` : r0.revisit ? `حدّد ${pt.name} موعد زيارة أخرى: ${r0.revisit.label} · الفني نفسه بلا أي كلفة عليك` : r0.amount ? `قرّر ${pt.name} تعويض العميل ${r0.amount} ريال` : r0.job ? `أرسل ${pt.name} فنياً بديلاً بلا كلفة` : t.status === 'rejected' ? `أغلق ${pt.name} بلاغ الفني` : `قرّر ${pt.name} إصلاحاً مجانياً من الفني نفسه`;
+      const txt = r0.up ? `${t.proposal.label}: رفعه ${pt.name} للتحقق` : r0.revisit ? `حدّد ${pt.name} موعد زيارة أخرى: ${r0.revisit.label} · الفني نفسه بلا أي كلفة عليك` : r0.amount ? `قرّر ${pt.name} تعويض العميل ${r0.amount} ريال` : r0.job ? (t.stoppedWorkerId ? `أرسل ${pt.name} فنياً جديداً يكمل العمل بلا كلفة، وأُوقف الفني الأول` : `أرسل ${pt.name} الفني نفسه لإصلاح المشكلة بلا كلفة`) : t.status === 'rejected' ? `أغلق ${pt.name} بلاغ الفني` : `قرّر ${pt.name} إصلاحاً مجانياً من الفني نفسه`;
       if (q) { engine.event(q, 'ticket', txt, by); store.save(); pushRequest(q); }
-      if (q && t.reporter === 'customer') ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.revisit ? `الزيارة الأخرى: ${r0.revisit.label} · بلا أي كلفة` : r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني آخر في طريقه إليك بلا أي كلفة' : r0.up ? 'رُفع بلاغك للتحقق، ونرد عليك قريباً' : 'سيصلح الفني المشكلة مجاناً ويتواصل معك', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
-      if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); ping(w2.userId, { title: 'عمل ضمان جديد', body: 'افتح الطلب وتوجّه للعميل', data: { type: 'request', id: r0.job.id }, tag: 'wj-' + r0.job.id }); } }
+      if (q && t.reporter === 'customer') ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.revisit ? `الزيارة الأخرى: ${r0.revisit.label} · بلا أي كلفة` : r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? (t.stoppedWorkerId ? 'فني جديد يكمل العمل بلا أي كلفة عليك' : 'الفني نفسه في طريقه إليك بلا أي كلفة') : r0.up ? 'رُفع بلاغك للتحقق، ونرد عليك قريباً' : 'سيصلح الفني المشكلة مجاناً ويتواصل معك', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
+      if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); const sc = r0.job.status === 'scheduled'; ping(w2.userId, { title: sc ? 'زيارة ضمان محجوزة' : 'عمل ضمان جديد', body: sc ? `عُد للعميل ${r0.job.scheduledLabel} وأصلح بلا كلفة` : 'افتح الطلب وتوجّه للعميل', data: { type: 'request', id: r0.job.id }, tag: 'wj-' + r0.job.id }); } if (t.stoppedWorkerId) { const w3 = db().workers[t.stoppedWorkerId]; if (w3 && w3.userId) ping(w3.userId, { title: 'أُوقفت عن هذا الطلب', body: 'أُسند العمل لفني آخر ولا ضمان على عملك', data: { type: 'request', id: q.id }, tag: 'sp-' + q.id }); } }
       else if (t.reporter === 'customer' && !r0.amount && !r0.up) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: r0.revisit ? 'موعد زيارة أخرى' : 'إصلاح مجاني مطلوب', body: r0.revisit ? `عُد للعميل ${r0.revisit.label} وأصلح بلا كلفة` : 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: t.requestId }, tag: 'wr-' + t.requestId }); }
       return send(res, 200, { ok: true, ticket: tickets.row(t), jobId: r0.job ? r0.job.id : null });
     } }
@@ -643,8 +643,8 @@ async function api(req, res, url) {
     if (m === 'POST' && pk[2]) {
       const r0 = tickets.supervisorResolve(pt, pk[2], body); if (!r0.ok) return fail(res, 400, r0.error);   // للنسخ القديمة من التطبيق؛ السكرتير يستعمل /act
       const t = r0.ticket; const q = db().requests[t.requestId]; stagePush(t, pt.userId); engine.event(q, 'ticket', r0.revisit ? `حُدّد موعد زيارة أخرى: ${r0.revisit.label} · الفني نفسه بلا أي كلفة عليك` : r0.amount ? `قرّر المحل تعويضك ${r0.amount} ريال، وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني الضمان في طريقه إليك بلا كلفة' : 'سيصلحه الفني مجاناً'); store.save(); pushRequest(q);
-      ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني آخر في طريقه إليك بلا أي كلفة' : 'سيصلح الفني المشكلة مجاناً', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
-      if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); ping(w2.userId, { title: 'عمل ضمان جديد', body: 'افتح الطلب وتوجّه للعميل (بلا فاتورة)', data: { type: 'assigned', id: r0.job.id }, tag: 'req-' + r0.job.id, urgent: true }); } }
+      ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? (t.stoppedWorkerId ? 'فني جديد يكمل العمل بلا أي كلفة عليك' : 'الفني نفسه في طريقه إليك بلا أي كلفة') : 'سيصلح الفني المشكلة مجاناً', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
+      if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); ping(w2.userId, { title: r0.job.status === 'scheduled' ? 'زيارة ضمان محجوزة' : 'عمل ضمان جديد', body: r0.job.status === 'scheduled' ? `عُد للعميل ${r0.job.scheduledLabel} وأصلح بلا كلفة` : 'افتح الطلب وتوجّه للعميل (بلا فاتورة)', data: { type: 'assigned', id: r0.job.id }, tag: 'req-' + r0.job.id, urgent: true }); } }
       else if (!r0.amount) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: r0.revisit ? 'موعد زيارة أخرى' : 'إصلاح مجاني مطلوب', body: r0.revisit ? `عُد للعميل ${r0.revisit.label} وأصلح بلا كلفة` : 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: q.id }, tag: 'wr-' + q.id }); }
       return send(res, 200, { ok: true, ticket: tickets.row(t), jobId: r0.job ? r0.job.id : null });
     }
@@ -1405,7 +1405,7 @@ function openCard(r, w) {
     services: svcCards(r, w), quote: quoteFor(r, w), canFree: vehicleOk(w), freeTaken: r.offers.filter((o) => o.free).length };
 }
 // دردشة الطلب: بين العميل والفني المقبول فقط، من القبول حتى ما بعد الانتهاء
-const CHAT_EV = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket'];
+const CHAT_EV = ['scheduled', 'assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment', 'done', 'bill-rejected', 'dispute', 'resolved', 'ticket'];
 // «ملف الطلب» كمحادثة طويلة: شرح العميل بصوره وفيديوه، ثم أحداث الحالة، ثم رسائل من يشارك (العميل والفني والإدارة)
 function chatList(r) {
   const out = [{ id: 'open', from: 'customer', kind: 'open', text: r.desc || '', at: r.createdAt, photos: (r.photos || []).length, video: !!r.video }];
@@ -1592,6 +1592,8 @@ const chaseFx = {
   replaceSupervisors,
 };
 setInterval(() => { try { chase.tick(chaseFx); } catch (e) { logErr(e); } }, 30e3).unref();
+// دورة طلب الضمان: عند حلول موعد الزيارة المحجوزة يصل الفني التنبيه وتبدأ الملاحقة، ويرى العميل التتبع
+setInterval(() => { try { tickets.dueScheduled().forEach((j) => { const w = db().workers[j.assignedWorkerId]; pushRequest(j); if (w && w.userId) { rt.emit(w.userId, 'assigned', { id: j.id }); ping(w.userId, { title: 'حان موعد زيارة الضمان', body: 'توجّه للعميل الآن', data: { type: 'assigned', id: j.id }, tag: 'req-' + j.id, urgent: true }); } ping(j.customerId, { title: 'حان موعد الزيارة الثانية', body: 'الفني في طريقه إليك', data: { type: 'request', id: j.id }, tag: 'wv-' + j.id }); }); } catch (e) { logErr(e); } }, 5e3).unref();
 // «السكرتير» يلاحق كل صاحب دور بأهم مهمة عنده حتى يؤديها: الإدارة (التذكير فقط، فأول إشعار من actionsTick) والمحل والفني
 function secretaryRecipients() {
   const T = require('./lib/tasks'); const out = [];

@@ -92,7 +92,9 @@ function supervisorResolve(partner, id, { action, workerId, note, amount, slot }
     if (!w || w.partnerId !== partner.id) return { ok: false, error: 'اختر فنياً من فريقك' };
     if (w.id === t.workerId) return { ok: false, error: 'اختر فنياً غير صاحب العمل' };
     if (!w.verified || !w.claimed || w.paused) return { ok: false, error: 'هذا الفني غير متاح الآن' };
-    const j = createWarrantyJob(r, w, t); t.replacementRequestId = j.id; out.job = j;
+    const j = createWarrantyJob(r, w, t, { stopFirst: true }); t.replacementRequestId = j.id; out.job = j;
+    t.stoppedWorkerId = t.workerId; r.warrantyVoid = true;
+    const w1 = d().workers[t.workerId]; (r.events = r.events || []).push({ at: now(), type: 'ticket', text: `أُوقف ${w1 ? w1.name : 'الفني الأول'} عن هذا الطلب ولا ضمان على عمله، وفني جديد يكمل العمل` });
   } else if (action === 'compensate') {
     // تعويض مالي مقسّم على الفني والمحل والمشرف (50/30/20) ويصرفه المالك للعميل. سقفه سعر العمل وسقف المطالبات
     const cap = Math.min(Number(process.env.CLAIM_CAP || 200), Number(r && r.price) || 0); const amt = Math.round(Number(amount));
@@ -104,18 +106,38 @@ function supervisorResolve(partner, id, { action, workerId, note, amount, slot }
   else if (action !== 'redo_same') return { ok: false, error: 'إجراء غير معروف' };
   if (t.claimId) control.resolveClaim(t.claimId, { outcome: 'rejected', note: 'حُلّ عبر المشرف' });   // يفكّ تجميد الحصة أولاً
   if (action === 'replacement') { for (const e of (d().ledger || []).filter((x) => x.requestId === r.id && x.kind !== 'compensation' && ['accrued', 'held'].includes(x.status))) e.status = 'void'; }   // يتحمل المشرف كلفة البديل
-  if (action === 'redo_same' && slot) { const sl = slotAt(slot); if (!sl) return { ok: false, error: 'موعد غير معروف' }; t.revisit = sl; out.revisit = sl; }
+  if (action === 'redo_same') {
+    // دورة طلب الضمان: زيارة ثانية للفني نفسه تُسجَّل في قروب الطلب نفسه (لا طلب جديد للعميل) وتمشي دورتها كاملة
+    let sl = null; if (slot) { sl = slotAt(slot); if (!sl) return { ok: false, error: 'موعد غير معروف' }; if (require('./lab5').isLabReq(r)) sl = { at: now() + 15000, label: sl.label }; t.revisit = sl; out.revisit = sl; }
+    const w0 = d().workers[t.workerId];
+    if (w0 && w0.verified && !w0.paused) { const j = createWarrantyJob(r, w0, t, sl ? { at: sl.at, label: sl.label, same: true } : { same: true }); t.revisitRequestId = j.id; out.job = j; }
+  }
   t.status = 'resolved'; t.resolvedAt = now(); t.resolution = { type: action, note: String(note || '').slice(0, 300), by: 'supervisor', ...(out.amount ? { amount: out.amount } : {}), ...(t.revisit ? { revisit: t.revisit } : {}) };
   log(t, t.revisit && action === 'redo_same' ? `حدّد المحل زيارة أخرى للفني نفسه: ${t.revisit.label}` : action === 'replacement' ? 'أرسل المحل فنياً بديلاً' : action === 'compensate' ? `قرّر المحل تعويض العميل ${out.amount} ريال من حصته` : 'قرّر المحل إصلاحاً مجانياً من الفني نفسه', 'supervisor');
   store.save(); return { ok: true, ticket: t, ...out };
 }
 
-function createWarrantyJob(orig, w, t) {
+function createWarrantyJob(orig, w, t, o = {}) {
+  const sched = o.at && o.at > now();
+  const txt = sched ? `حُدّد موعد زيارة الضمان: ${o.label} · ${w.name || 'الفني'} نفسه بلا أي كلفة عليك` : o.same ? 'الفني نفسه في طريقه لإصلاح المشكلة بلا أي كلفة عليك' : 'فني الضمان في طريقه إليك بلا أي كلفة عليك';
   const j = { id: store.id('q'), customerId: orig.customerId, craft: orig.craft, lat: orig.lat, lng: orig.lng, desc: `ضمان على الطلب السابق: ${t.text}`.slice(0, 500), photos: [], services: [],
-    path: 'warranty', status: 'assigned', createdAt: now(), assignedAt: now(), assignedWorkerId: w.id, assignedShopId: orig.assignedShopId || null, arrivalCode: String(1000 + require('crypto').randomInt(9000)),
-    price: 0, deadline: now() + 24 * HOUR, offers: [], referrals: [], round: 0, warrantyJob: true, warrantyOf: orig.id, events: [{ at: now(), type: 'assigned', text: 'فني الضمان في طريقه إليك بلا أي كلفة عليك' }] };
+    path: 'warranty', status: sched ? 'scheduled' : 'assigned', createdAt: now(), assignedAt: sched ? null : now(), scheduledAt: sched ? o.at : null, scheduledLabel: sched ? o.label : null, assignedWorkerId: w.id, assignedShopId: orig.assignedShopId || null, arrivalCode: String(1000 + require('crypto').randomInt(9000)),
+    price: 0, deadline: now() + 24 * HOUR + (sched ? Math.max(0, o.at - now()) : 0), offers: [], referrals: [], round: 0, warrantyJob: true, warrantyOf: orig.id, warrantyKind: o.same ? 'same' : 'new', events: [{ at: now(), type: sched ? 'scheduled' : 'assigned', text: txt }] };
   if (orig.test) j.test = true;
   d().requests[j.id] = j; return j;
+}
+
+/** يحوّل زيارات الضمان المحجوزة التي حان موعدها إلى «مُسنَدة» فتبدأ الملاحقة والتتبع. يُرجع الطلبات التي حان موعدها */
+function dueScheduled() {
+  const out = [];
+  for (const r of Object.values(d().requests)) {
+    if (r.status !== 'scheduled' || !r.scheduledAt || r.scheduledAt > now()) continue;
+    r.status = 'assigned'; r.assignedAt = now(); r.promiseAt = now() + 30 * 60e3;
+    (r.events = r.events || []).push({ at: now(), type: 'assigned', text: 'حان موعد زيارة الضمان: الفني في طريقه إليك' });
+    out.push(r);
+  }
+  if (out.length) store.save();
+  return out;
 }
 
 function escalate(id, by, text) {
@@ -223,4 +245,4 @@ function row(t) {
     proposal: t.proposal || null, workerReply: t.workerReply || null, customerAnswer: t.customerAnswer || null, photos: t.photos || 0, noSame: !!t.noSame, customerHeld: !!(c && c.unpaidHold), resolution: t.resolution || null, log: (t.log || []).slice(-6), reopenText: t.reopenText || null, replacementRequestId: t.replacementRequestId || null };
 }
 
-module.exports = { CATS, OPEN, PROPOSALS, shopAct, answer, open, supervisorResolve, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };
+module.exports = { CATS, OPEN, PROPOSALS, shopAct, answer, open, supervisorResolve, dueScheduled, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };
