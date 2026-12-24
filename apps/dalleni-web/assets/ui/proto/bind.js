@@ -463,8 +463,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function ccard(d, it, o) {
     var id = String(it.id || it.at), open = !!window.__cdo[id], side = o.side || '', mine = side && d.role == side, col = nc(o.who || ROLE[side] || '');
     var head = '<span class=wn' + (ROLE[side] ? ' onclick="rcPerson(\'' + side + '\')" style="cursor:pointer;color:' : ' style="color:') + col + '">' + esc(o.who || ROLE[side] || '') + (ROLE[side] ? ' <em class=cdr>' + ROLE[side] + '</em>' : '') + '</span>';
-    var body = '<div class="cd cd-' + o.k + '"' + (o.more ? ' onclick="rcCd(\'' + id.replace(/[^\w-]/g, '') + '\')" role=button' : '') + '><div class=cdh><span class=cdi>' + o.ic + '</span><b>' + o.t + '</b>' + (o.more ? '<span class=cdc>' + (open ? '▴' : '▾') + '</span>' : '') + '</div>' + (o.big ? '<div class=cdb>' + o.big + '</div>' : '') + (o.body ? '<div class=cdt>' + o.body + '</div>' : '') + (o.more && open ? '<div class=cdm>' + o.more + '</div>' : '') + '</div>';
-    return '<div class="wb msg ' + (mine ? 'me' : 'ot') + ' cdw">' + head + body + '<span class=wt>' + (it.at ? hmw(it.at) : '') + '</span></div>';
+    var body = '<div class="cdx cd-' + o.k + '"' + (o.more ? ' onclick="rcCd(\'' + id.replace(/[^\w-]/g, '') + '\')" role=button' : '') + '><div class=cdh><span class=cdi>' + o.ic + '</span><b>' + o.t + '</b>' + (o.more ? '<span class=cdc>' + (open ? '▴' : '▾') + '</span>' : '') + '</div>' + (o.big ? '<div class=cdb>' + o.big + '</div>' : '') + (o.body ? '<div class=cdt>' + o.body + '</div>' : '') + (o.more && open ? '<div class=cdm>' + o.more + '</div>' : '') + '</div>';
+    return '<div class="wb msg cdw ' + (mine ? 'cdme' : 'cdot') + '">' + head + body + '<span class=wt>' + (it.at ? hmw(it.at) : '') + '</span></div>';
   }
   function lines(d) {
     var h = '', fb = '', last = '';
