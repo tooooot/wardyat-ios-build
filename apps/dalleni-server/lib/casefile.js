@@ -148,6 +148,12 @@ function items(c) {
   if (c.wticket) for (const [i, l] of (c.wticket.log || []).entries()) if (i > 0) push({ id: `wl${c.wticket.id}${i}`, type: 'sys', text: l.text, at: l.at + 1, see: 'tsame', flag: true, ...(l.by && l.by !== 'system' ? { actor: logActor(l.by, c) } : {}) });
   // قرارات البلاغ: كل قرار له صاحب بطاقةٌ باسمه (system = آلي بلا اسم)
   if (c.ticket) for (const [i, l] of (c.ticket.log || []).entries()) push({ id: `tl${c.ticket.id}${i}`, type: 'sys', text: l.text, at: l.at + 1, see: STAFF, flag: true, ...(l.by && l.by !== 'system' ? { actor: logActor(l.by, c) } : {}) });
+  // ما كُتب في قروب البلاغ: شكوى العميل بقلمه وطلب المحل للصور وجواب العميل، ليبقى سجل الطلب كاملاً من بدايته إلى نهايته
+  if (c.ticket) {
+    const pg = (d().pgroups || {})['pgt_' + c.ticket.id]; const FR = { customer: 'customer', shop: 'shop', worker: 'worker', area: 'area', owner: 'admin' };
+    for (const [i, m] of ((pg && pg.msgs) || []).entries()) if (!m.sys && m.by && FR[m.by.role]) push({ id: `pm${c.ticket.id}${i}`, type: 'msg', from: FR[m.by.role], text: m.text, at: m.at });
+    if (c.ticket.photoAsk) push({ id: `pa${c.ticket.id}`, type: 'msg', from: 'shop', text: 'اطلب منك المحل صوراً توضّح المشكلة', at: c.ticket.photoAsk.at });
+  }
   for (const m of moneyRows(c)) push({ id: 'mo' + m.id, type: 'money', text: m.text, at: m.at, see: m.see, onlyWorker: m.onlyWorker });
   return out.filter((x) => sees(c, x)).sort((a, b) => a.at - b.at).map((x) => {
     const { see, onlyWorker, ...rest } = x;

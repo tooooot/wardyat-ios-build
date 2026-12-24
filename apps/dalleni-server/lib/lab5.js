@@ -570,7 +570,11 @@ const SC={
    await tap(r,['عميل · '],'«'+r+'»: قسم «عميل»',{opt:1,timeout:6,after:1500});
    await tap(r,['سباكة · عميل','سباكة'],'«'+r+'»: يفتح قروب الطلب من قائمته',{timeout:20,after:3000});
    await see(r,['زيارة الضمان','زيارة ثانية','انحلت'],'«'+r+'»: في قروب الطلب أحداث الضمان',25);
-   N++;KIND='see';cap(r,'قروب الطلب عند «'+r+'»: أحداث الطلب كاملة');await sleep(1500);
+   N++;KIND='see';cap(r,'قروب الطلب عند «'+r+'»: آخر الأحداث');await sleep(1500);
+   await call(r,'reveal',{text:'أكّد العميل أنه بالانتظار'});await sleep(1200);
+   N++;KIND='see';cap(r,'قروب الطلب عند «'+r+'»: موعد الضمان وتأكيد العميل أنه بالانتظار');await sleep(1500);
+   await call(r,'reveal',{text:'السباكة تسرب من جديد'});await sleep(1200);
+   N++;KIND='see';cap(r,'قروب الطلب عند «'+r+'»: شكوى العميل بقلمه');await sleep(1500);
    await tap(r,['رجوع'],'يرجع',{opt:1,timeout:3,after:800});
   }},
  revisit:async()=>{
