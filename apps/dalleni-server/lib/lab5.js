@@ -539,10 +539,11 @@ const SC={
   await tap('customer',['طلباتي'],'العميل يفتح «طلباتي»',{timeout:15,after:1800});
   await tap('customer',['سباكة'],'يفتح قروب طلبه',{timeout:20,after:2500});
   await see('customer',['شكوى على هذا الطلب'],'يرى في قروب طلبه أن المحل قرّر تعويضه',25);
-  await tap('owner',['الطلبات'],'المالك يفتح «الطلبات»',{opt:1,timeout:6,after:1800});
+  await tap('owner',['المالية'],'المالك يفتح «المالية»',{opt:1,timeout:6,after:1800});
   await see('owner',['حوّلته، صُرف'],'المالك يرى مهمة صرف التعويض',40);
   await tap('owner',['حوّلته، صُرف'],'المالك: «حوّلته، صُرف» بعد أن حوّل المبلغ للعميل',{after:1500});
   await tap('owner',['نعم'],'يؤكد بـ«نعم»',{after:2500});
+  await gone('owner',['حوّلته، صُرف'],'اختفى التعويض من قائمة المنتظرين: سُجّل صرفه',20);
   await sleep(4000);N++;KIND='see';cap('customer','العميل: يصله أن تعويضه صُرف');
   await sleep(3500)},
  hire:async()=>{

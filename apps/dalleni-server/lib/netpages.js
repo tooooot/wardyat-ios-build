@@ -80,7 +80,7 @@ if(and&&navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){n
 }
 function linkPage(r, token) {
   if (r.error) return plain('رابط معلم', `<h1>تعذّر فتح الرابط</h1><p>${esc(r.error)}</p>`);
-  return openPage('l', token);
+  return openPage('l', token, { name: r.inv && r.inv.name ? String(r.inv.name).replace(/\s*\(تجربة\)\s*$/, '') : '' });
 }
 
 const locJs = `var pt=null,map=null,mk=null;function setPt(a,b){pt=[a,b];if(map){if(mk)mk.setLatLng(pt);else mk=L.marker(pt).addTo(map);map.setView(pt,15)}}
