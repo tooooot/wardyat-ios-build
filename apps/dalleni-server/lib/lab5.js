@@ -357,7 +357,7 @@ async function newcomer(){
 
 // ── المراسلة الخاصة بين أعضاء الطلب (قرار 2026-12-10): ضغطة على صورة الشخص ← «مراسلة خاصة»، ولا يراها غير الطرفين
 async function dmOpen(r,who,c){
- const ab={'الفني':'ف الفني','المحل':'م المحل'}[who]||who;await tap(r,[ab,'صورة '+who],c,{timeout:25,after:1500});
+ const ab={'الفني':'ف الفني','المحل':'م المحل'}[who]||who;await tap(r,[ab,'صورة '+who,({'الفني':'فني تجربة','المحل':'محل تجربة'}[who]||who)],c,{timeout:25,after:1500});
  await tap(r,['مراسلة خاصة'],'«مراسلة خاصة» من صفحة الشخص',{after:1800,timeout:15});
 }
 async function dmSay(r,text,c){
@@ -715,6 +715,7 @@ const SC={
   await tap('shop',['سباكة · عميل','سباكة'],'المحل يفتح قروب الطلب المنتهي',{timeout:20,after:2500});
   await see('shop',['قال العميل','الفني','عرضه'],'المحل يرى أحداث الطلب كلها',20);
   await sleep(2500);
+  await call('shop','chatscroll',{top:1});await sleep(1200);
   await tap('shop',['اضغط لعرض التفاصيل'],'المحل يضغط بطاقة الفاتورة فتنفتح تفاصيلها',{timeout:15,after:1500});
   await see('shop',['الإجمالي'],'ظهرت بنود الفاتورة وإجماليها',10);
   await sleep(3500)},
