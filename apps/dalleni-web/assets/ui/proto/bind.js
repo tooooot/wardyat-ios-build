@@ -763,7 +763,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function api(p, o) { o = o || {}; o.headers = { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }; return fetch(A.api + p, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); }); }
   function paint() { try { draw(); } catch (e) {} try { var f = document.getElementById('tf'); if (f && f.contentWindow && f.contentWindow.draw) f.contentWindow.draw(); } catch (e) {} }
   window.actHtml = function () { return INC ? '<div class=c style="border-right:5px solid #2e9e5b"><b>💰 دخلك</b><div class=sub>استلمت ' + arn(Math.round((INC.paid || 0) * 100) / 100) + ' ريال · مستحق ' + arn(Math.round(((INC.total || 0) - (INC.paid || 0)) * 100) / 100) + ' ريال · عن ' + arn(INC.orders || 0) + ' طلباً</div></div>' : ''; };
-  setTimeout(loadInc, 1800); setInterval(loadInc, 20000);
+  setTimeout(loadInc, 1800); setInterval(loadInc, 4000);
 })();
 
 /* الشريط السفلي لا يختفي: الشاشات الكاملة (محادثة، دورة الطلب) تنتهي فوقه */
