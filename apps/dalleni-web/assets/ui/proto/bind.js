@@ -1101,6 +1101,7 @@ document.addEventListener('click', function (e) {
   var _pgDraw = window.draw;
   window.draw = function () {
     var ae = document.activeElement, had = !!(FORM && ae && ae.id === 'pgTx');
+    if (had && !window.__pgForce) return;   // أثناء الكتابة لا تُعاد رسم الصفحة (استطلاعات الخلفية كانت تقطع الكتابة)
     var r = _pgDraw.apply(this, arguments);
     if (had) { var n = document.getElementById('pgTx'); if (n && document.activeElement !== n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) {} } }
     return r;
