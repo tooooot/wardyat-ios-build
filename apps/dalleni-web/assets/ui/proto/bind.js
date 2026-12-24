@@ -1071,7 +1071,7 @@ document.addEventListener('click', function (e) {
   window.pgNewSet = function (k, v) { if (!FORM) return; FORM[k] = v; if (k === 'type') window.draw(); };
   window.pgNewCancel = function () { FORM = null; window.draw(); };
   window.pgNewSend = function (txt) {
-    if (!FORM || FORM.busy) return; var ta = document.getElementById('pgTx'); FORM.text = typeof txt === 'string' ? txt : (ta ? ta.value : FORM.text);
+    if (!FORM || FORM.busy) return; var ta = document.getElementById('pgTx'); FORM.text = (typeof txt === 'string' && txt) ? txt : (ta && ta.value ? ta.value : FORM.text);   // النص المحفوظ بـ oninput لا يُمحى إن أُعيد رسم الخانة
     if (!FORM.type) { say('اختر نوع المشكلة'); return; }
     FORM.busy = 1;
     J(base(), { method: 'POST', body: { type: FORM.type, requestId: FORM.req || null, text: FORM.text } }).then(function (r) { var id = r.id; FORM = null; window.__PGK = ''; pull(); window.draw(); window.pgOpen(id); }).catch(function (e) { FORM.busy = 0; say(e.message || 'تعذّر'); });
