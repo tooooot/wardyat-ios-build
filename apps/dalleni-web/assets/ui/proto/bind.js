@@ -454,6 +454,18 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function dayw(t) { var d = new Date(t), n = new Date(); if (d.toDateString() === n.toDateString()) return 'اليوم'; var y = new Date(n.getTime() - 864e5); if (d.toDateString() === y.toDateString()) return 'أمس'; return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }
   window.__wa = { nc: nc, hm: hmw, day: dayw };
   function wb(kind, who, body, at, sub) { return '<div class="wb msg ' + kind + '">' + (kind === 'ot' && who ? '<span class=wn style="color:' + nc(who) + '">' + who + '</span>' : '') + (sub ? '<span class=wn style="color:#8696a0;font-weight:500">' + sub + '</span>' : '') + body + '<span class=wt>' + (kind === 'me' ? '<i>✓</i>' : '') + hmw(at) + '</span></div>'; }
+  /* بطاقات الطلب: لكل نوع حدث شكله، وكل بطاقة تحت صاحبها (اسمه ودوره) كفقاعة واتساب */
+  var ST = { enroute: ['🚗', 'في الطريق'], arrived: ['📍', 'وصل'], inspecting: ['🔍', 'بدأ الكشف'], working: ['🛠️', 'بدأ العمل'], awaiting_payment: ['⏳', 'بانتظار الدفع'], done: ['✅', 'أُنجز الطلب'], sat: ['🙂', 'رضا العميل'], 'bill-rejected': ['↩️', 'رُفضت الفاتورة'], reassigned: ['🔁', 'تغيّر الفني'], expired: ['⌛', 'انتهت المهلة'] };
+  var ROLE = { c: 'العميل', t: 'الفني', s: 'المحل', a: 'مشرف الحي', m: 'الإدارة' };
+  function members0(d) { var c = '', its = d.items || []; for (var i = 0; i < its.length; i++) if (its[i].type == 'msg' && its[i].from == 'customer' && its[i].name) { c = its[i].name; break; } return { c: c || 'العميل' }; }
+  window.__cdo = window.__cdo || {};
+  window.rcCd = function (id) { window.__cdo[id] = !window.__cdo[id]; window.draw(); };
+  function ccard(d, it, o) {
+    var id = String(it.id || it.at), open = !!window.__cdo[id], side = o.side || '', mine = side && d.role == side, col = nc(o.who || ROLE[side] || '');
+    var head = '<span class=wn style="color:' + col + '">' + esc(o.who || ROLE[side] || '') + (ROLE[side] ? ' <em class=cdr>' + ROLE[side] + '</em>' : '') + '</span>';
+    var body = '<div class="cd cd-' + o.k + '"' + (o.more ? ' onclick="rcCd(\'' + id.replace(/[^\w-]/g, '') + '\')" role=button' : '') + '><div class=cdh><span class=cdi>' + o.ic + '</span><b>' + o.t + '</b>' + (o.more ? '<span class=cdc>' + (open ? '▴' : '▾') + '</span>' : '') + '</div>' + (o.big ? '<div class=cdb>' + o.big + '</div>' : '') + (o.body ? '<div class=cdt>' + o.body + '</div>' : '') + (o.more && open ? '<div class=cdm>' + o.more + '</div>' : '') + '</div>';
+    return '<div class="wb msg ' + (mine ? 'me' : 'ot') + ' cdw">' + head + body + '<span class=wt>' + (it.at ? hmw(it.at) : '') + '</span></div>';
+  }
   function lines(d) {
     var h = '', fb = '', last = '';
     (d.items || []).forEach(function (it) {
@@ -462,11 +474,16 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       if (fb) { h += box(fb); fb = ''; }
       if (it.at) { var dd = dayw(it.at); if (dd !== last) { last = dd; h += '<div class=wdt>' + dd + '</div>'; } }
       if (it.type == 'msg' || it.type == 'note') h += wb(it.mine ? 'me' : 'ot', who, txt || (it.photo ? '📷 صورة' : it.voice ? '🎤 رسالة صوتية' : ''), it.at, it.type == 'note' ? '🔒 ملاحظة داخلية' : '');
-      else if (it.type == 'offer') h += wb('ot', who || 'الفني', '💰 عرضه: ' + ar(it.price || 0) + ' ريال' + (it.chosen ? ' · ✔ اختاره العميل' : ''), it.at);
-      else if (it.type == 'report') h += wb('ot', who || 'الفني', '📋 تقرير الزيارة: ' + txt + (it.photo ? ' · 📷 بصورة' : ''), it.at);
-      else if (it.type == 'money' && /^🧾/.test(it.text || '')) h += '<div class=wsy onclick="rcRcpt(this)" data-t="' + txt + '" style="cursor:pointer" role=button>🧾 ' + txt + '</div>';
-      else if (it.type == 'money') h += '<div class="wsy msg">💰 ' + txt + '</div>';
-      else h += '<div class="wsy msg">' + (it.ev == 'review' ? '⭐ ' : '') + txt + (it.actor ? ' · ' + esc(it.actor.name) : '') + '</div>';
+      else if (it.type == 'offer') h += ccard(d, it, { k: 'offer', ic: '💰', t: 'عرض سعر', big: ar(it.price || 0) + ' ريال', body: it.chosen ? '✔ اختاره العميل' : (it.shopName ? esc(it.shopName) : ''), who: who || 'الفني', side: 't' });
+      else if (it.type == 'report') h += ccard(d, it, { k: 'report', ic: '📋', t: 'تقرير الزيارة', body: txt + (it.photo ? '<div class=cdp>📷 صورة بعد الإصلاح</div>' : ''), who: who || 'الفني', side: 't' });
+      else if (it.type == 'money' && it.receipt) h += ccard(d, it, { k: 'receipt', ic: '🧾', t: 'إيصال ' + esc(it.receipt.no), big: ar(it.receipt.amount || 0) + ' ريال', body: esc(it.receipt.method) + ' · استلمه ' + esc(it.receipt.by), who: it.receipt.by, side: 't', more: '<div class=cdl><span>رقم الإيصال</span><b>' + esc(it.receipt.no) + '</b></div><div class=cdl><span>المبلغ</span><b>' + ar(it.receipt.amount || 0) + ' ريال</b></div><div class=cdl><span>طريقة الدفع</span><b>' + esc(it.receipt.method) + '</b></div><div class=cdl><span>استلمه</span><b>' + esc(it.receipt.by) + '</b></div>' + (it.receipt.items || []).map(function (x) { return '<div class=cdl><span>' + esc(x.name) + ' × ' + ar(x.qty) + '</span><b>' + ar(x.price * x.qty) + '</b></div>'; }).join('') });
+      else if (it.type == 'money') h += ccard(d, it, { k: 'cash', ic: '💵', t: 'الدفع', body: txt, who: (it.actor && it.actor.name) || '', side: (it.actor && it.actor.side) || 'c' });
+      else if (it.type == 'sys' && /^الزيارة/.test(it.text || '')) h += '<div class=cdv><span>' + txt + '</span></div>';
+      else if (it.type == 'sys' && it.ev == 'review') h += ccard(d, it, { k: 'stars', ic: '⭐', t: 'تقييم', big: '★'.repeat(it.stars || 5) + '☆'.repeat(5 - (it.stars || 5)), body: txt.replace(/^قيّم /, ''), who: (it.actor && it.actor.name) || '', side: 'c' });
+      else if (it.type == 'sys' && it.ev == 'quoted') h += ccard(d, it, { k: 'invoice', ic: '🧾', t: 'فاتورة', big: ar(it.amount || 0) + ' ريال', body: 'اضغط لعرض التفاصيل', who: (it.actor && it.actor.name) || 'الفني', side: 't', more: (it.bill || []).map(function (x) { return '<div class=cdl><span>' + esc(x.name) + ' × ' + ar(x.qty) + '</span><b>' + ar(x.price * x.qty) + ' ريال</b></div>'; }).join('') + '<div class="cdl tot"><span>الإجمالي</span><b>' + ar(it.amount || 0) + ' ريال</b></div>' });
+      else if (it.type == 'sys' && it.ok != null && /انحلت|ما انحلت/.test(it.text || '')) h += ccard(d, it, { k: it.ok ? 'ok' : 'no', ic: it.ok ? '✅' : '⚠️', t: it.ok ? 'انحلت المشكلة' : 'لم تنحلّ', body: '', who: members0(d).c, side: 'c' });
+      else if (it.type == 'sys' && ST[it.ev]) h += ccard(d, it, { k: 'st st-' + it.ev, ic: ST[it.ev][0], t: ST[it.ev][1], body: txt, who: (it.actor && it.actor.name) || '', side: (it.actor && it.actor.side) || '' });
+      else h += '<div class="wsy msg">' + txt + (it.actor ? ' · ' + esc(it.actor.name) : '') + '</div>';
     });
     if (fb) h += box(fb);
     return h;
@@ -978,6 +995,38 @@ document.addEventListener('click', function (e) {
 })();
 
 
+
+/* ===== المالك: تحصيل الشهر من المحلات (المحل يحصّل عمولة كل طلب من فنيّه ويحوّل للمالك شهرياً) ===== */
+(function () {
+  var A = window.APP; if (!A || A.role !== 'own' || typeof window.pFinOwn !== 'function') return;
+  var SO = [], ASKP = null, BZ = 0;
+  function say(t) { try { window.__bh.say(t); } catch (e) {} }
+  function pull() { fetch(A.api + '/api/admin/shop-owes', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { var l = j.items || []; if (JSON.stringify(l) !== JSON.stringify(SO) && !ASKP) { SO = l; window.draw(); } }).catch(function () {}); }
+  setInterval(pull, 5000); pull();
+  window.ownRemitAsk = function (id) { ASKP = id || null; window.draw(); };
+  window.ownRemitGo = function () {
+    if (BZ || !ASKP) return; BZ = 1; var id = ASKP;
+    fetch(A.api + '/api/admin/partners/' + id + '/remit', { method: 'POST', headers: { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'تعذّر'); return j; }); })
+      .then(function (j) { BZ = 0; ASKP = null; say('سُجّل استلام ' + j.amount + ' ريال من المحل'); SO = []; pull(); })
+      .catch(function (e) { BZ = 0; ASKP = null; say(e.message); window.draw(); });
+  };
+  var _g = window.pFinOwn;
+  window.pFinOwn = function () {
+    var h = '', B = window.__bh;
+    var rows = SO.filter(function (x) { return x.orders; });
+    if (rows.length) {
+      h += '<div class=c style="border:2px solid #1f6feb"><b>🏪 تحصيل الشهر من المحلات</b><div class=sub style="margin:4px 0 8px">كل محل حصّل عمولات فنييه ويحوّل لك الباقي شهرياً</div>';
+      rows.forEach(function (x) {
+        h += '<div class=tr><div class=tx>' + B.esc(x.name) + '<small style="display:block;color:#778">' + ar(x.orders) + ' طلب' + (x.dueNow > 0 ? ' · مستحق الآن ' + ar(x.dueNow) : ' · الشهر لم يُقفل') + '</small></div><b>' + ar(x.amount) + '</b></div>';
+        if (ASKP === x.id) h += '<div style="background:#fff8e1;border-radius:12px;padding:10px;margin:6px 0"><b>وصلتك حوالة ' + B.esc(x.name) + ' (' + ar(x.amount) + ' ريال) في حسابك؟</b><div style="display:flex;gap:8px;margin-top:8px"><div class=btn style="flex:1;margin:0" onclick="ownRemitGo()">نعم</div><div class="btn line" style="flex:1;margin:0" onclick="ownRemitAsk(0)">رجوع</div></div></div>';
+        else h += '<div class="btn line" style="margin:4px 0 10px" onclick="ownRemitAsk(\'' + x.id + '\')">وصلت حوالته</div>';
+      });
+      h += '</div>';
+    }
+    return h + _g.apply(this, arguments);
+  };
+})();
 
 /* ===== قروب المشكلة (قانون ٩): قائمة قروبات واتساب في «الطلبات»، وكل مشكلة قروب بأعضائها المسؤولين ===== */
 (function () {
