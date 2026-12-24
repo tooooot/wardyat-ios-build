@@ -885,7 +885,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
   if (!window.APP) return;
   var api = function () { return window.__bh.api.apply(null, arguments); }, esc = function (x) { return window.__bh.esc(x); }, ar = function (n) { return window.__bh.ar(n); };
   var STEPS = ['بحث عن فني', 'اختيار الفني', 'في الطريق', 'وصل وفحص', 'عمل وفاتورة', 'دفع', 'تقييم'];
-  var IDX = { open: 0, searching: 0, waiting: 0, assigned: 1, enroute: 2, arrived: 3, inspecting: 3, quoted: 4, working: 4, awaiting_payment: 5, done: 6 };
+  var IDX = { scheduled: 1, open: 0, searching: 0, waiting: 0, assigned: 1, enroute: 2, arrived: 3, inspecting: 3, quoted: 4, working: 4, awaiting_payment: 5, done: 6 };
   var CT = null, CUR = null;
   function stop() { clearInterval(CT); var o = document.getElementById('cyPg'); if (o) o.remove(); CUR = null; }
   function paint(d) {
@@ -898,8 +898,14 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     var tech = tr.tech ? '<div class=c><b>🧑‍🔧 ' + esc(tr.tech) + '</b>' + (tr.min && /^(assigned|enroute)$/.test(tr.status) ? '<div style="margin-top:6px;font-size:16px;font-weight:800;color:#1f6feb">🚗 يصل خلال ' + ar(tr.min) + ' دقيقة · ' + String(ar(tr.km)).replace('.', '٫') + ' كم</div>' : '') + '</div>' : '';
     var pe = d.people || {}, ks = ['c', 't', 's', 'a', 'm'].filter(function (k) { return pe[k] && k !== d.role; });
     var dms = ks.map(function (k) { return '<div class="btn line" style="margin:5px 0" onclick="cyDm(\'' + k + '\')">✉️ مراسلة خاصة · ' + esc(pe[k].role || pe[k].name) + '</div>'; }).join('');
+    window.__cyActs = d.acts || [];
+    var rvA = (d.acts || []).filter(function (x) { return x.key == 'rv_ok' || x.key == 'rv_no'; }), rvH = '';
+    if (rvA.length) {
+      var kk = window.__cyRvK;
+      rvH = '<div class=c style="border:2px solid #2e9e5b;background:#eefaf2"><b>📅 اقترح المحل زيارة ثانية بلا أي كلفة</b><div class=sub style="margin:4px 0 8px">لن يتحرك الفني قبل موافقتك</div>' + (kk ? '<b>' + (kk == 'rv_ok' ? 'توافق على الموعد؟' : 'يُعاد الأمر للمحل ليقترح موعداً آخر. متأكد؟') + '</b><div class="btn" onclick="cyRvGo()">نعم</div><div class="btn line" onclick="window.__cyRvK=null;cyRepaint()">رجوع</div>' : rvA.map(function (x) { return '<div class="btn ' + (x.key == 'rv_no' ? 'line' : '') + '" onclick="cyRv(\'' + x.key + '\')">' + esc(x.label) + '</div>'; }).join('')) + '</div>';
+    }
     o.innerHTML = '<div style="background:#233d7b;color:#fff;padding:14px 12px;display:flex;align-items:center;gap:10px"><span id=cyBk style="position:relative;cursor:pointer;display:flex"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><b style="flex:1;font-size:18px">' + esc(d.title || 'الطلب') + '</b></div>' +
-      '<div style="flex:1;overflow:auto;padding:12px 14px">' + tech + '<div class=c><b>مراحل الطلب</b>' + st + '</div>' +
+      '<div style="flex:1;overflow:auto;padding:12px 14px">' + rvH + tech + '<div class=c><b>مراحل الطلب</b>' + st + '</div>' +
       (hd.complaint ? '<div class=c style="border:2px solid #c62828;background:#fff5f5"><b>⚠️ ' + esc(hd.complaint) + '</b></div>' : '') + '<div class=sub style="margin:10px 4px 2px">رسائل خاصة داخل هذا الطلب</div>' + dms + '</div>' +
       '<div style="padding:8px 12px 12px;background:#fff;border-top:1px solid #e6e8ee"><div class="btn line" style="margin:0 0 6px" onclick="cyGroup()">🧾 سجل الطلب (القروب)</div><div class="btn" style="margin:0;background:#c62828" onclick="cyGroup()">⚠️ مشكلة أو تصعيد</div></div>';
     document.getElementById('cyBk').onclick = stop;
@@ -910,6 +916,12 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     var o = document.createElement('div'); o.id = 'cyPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:' + window.__navBottom() + 'px;z-index:9990;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
     o.innerHTML = '<div class=sub style="text-align:center;margin:60px 0">جارٍ التحميل…</div>'; document.body.appendChild(o);
     load(); CT = setInterval(load, 6000);
+  };
+  window.cyRepaint = function () { if (CUR && CUR.d) paint(CUR.d); };
+  window.cyRv = function (k) { window.__cyRvK = k; window.cyRepaint(); };
+  window.cyRvGo = function () {
+    var a = (window.__cyActs || []).filter(function (x) { return x.key == window.__cyRvK; })[0]; window.__cyRvK = null; if (!a) return;
+    api(a.endpoint, { method: 'POST', body: JSON.stringify(a.body || {}) }).then(function () { load(); }).catch(function (e) { window.__bh.say(e.message); load(); });
   };
   window.__cyStop = function () { clearInterval(CT); CUR = null; };
   window.cyGroup = function () { var id = CUR && CUR.id; stop(); if (id) window.openReal(id); };
