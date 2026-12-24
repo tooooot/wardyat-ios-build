@@ -45,8 +45,7 @@ function nowCard(c, t, row, v) {
     const ep = `/api/partner/${c.shop.token}/tickets/${t.id}/resolve`; const max = Math.min(cap, price); const sa = Math.min(sv.amount, max);
     return { who: 'المطلوب منك الآن', title: 'العميل يقول إن المشكلة لم تُحل. اخترنا لك الأنسب أولاً', options: rate([
       { key: 'redo_same', label: 'إصلاح مجاني من الفني نفسه', sub: 'بلا كلفة على العميل', effect: 'كلفته وقت الفني فقط', disabled: !!t.noSame, why: t.noSame ? 'العميل لا يريد الفني نفسه' : null, endpoint: ep, body: { action: 'redo_same' } },
-      { key: 'revisit_am', label: 'حدّد زيارة أخرى: غداً صباحاً ٩', sub: 'الفني نفسه · بلا كلفة', effect: 'يصل العميل والفني الموعد', disabled: !!t.noSame, endpoint: ep, body: { action: 'redo_same', slot: 'tm_am' } },
-      { key: 'revisit_pm', label: 'حدّد زيارة أخرى: غداً مساءً ٥', sub: 'الفني نفسه · بلا كلفة', effect: 'يصل العميل والفني الموعد', disabled: !!t.noSame, endpoint: ep, body: { action: 'redo_same', slot: 'tm_pm' } },
+      { key: 'revisit_multi', label: 'اقترح على العميل مواعيد للزيارة', sub: 'بالتنسيق مع الفني · العميل يختار', effect: 'يصل العميل المواعيد ويختار واحداً', disabled: !!t.noSame, endpoint: ep, body: { action: 'redo_same', slot: 'multi' } },
       { key: 'replacement', label: 'أرسل فنياً بديلاً من فريقك', sub: team.length ? `${team.length} متاح` : 'لا فني متاح الآن', effect: 'زيارة بلا رسوم على العميل', disabled: !team.length, endpoint: ep, body: { action: 'replacement' }, needs: 'worker', workers: team },
       { key: 'compensate', label: 'تعويض العميل من حصتك', sub: price > 0 ? `حتى ${max} ريال · المقترح ${sa}` : 'لا مبلغ مدفوع', effect: price > 0 ? `يُقسَّم عند صرف المالك: ${compsplit.line(compsplit.plan(t, sa))}` : null, disabled: !(price > 0), endpoint: ep, body: { action: 'compensate' }, needs: 'amount', max, suggestAmount: sa },
     ]) };

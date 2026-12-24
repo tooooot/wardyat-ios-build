@@ -31,7 +31,10 @@ function forCustomer(c, v) {
   if (r.status === 'scheduled' && r.askWaiting) {   // حان الموعد: الفني ساكن حتى يؤكد العميل
     out.push({ key: 'rv_wait', label: 'نعم، أنا بالانتظار', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/revisit`, body: { waiting: true }, confirm: 'يتحرك الفني إليك الآن ويظهر لك في الطريق' });
   }
-  if (r.status === 'scheduled' && r.awaitCustomer) {   // دورة الضمان: لا يتحرك الفني قبل موافقة العميل على الموعد
+  if (r.status === 'scheduled' && r.awaitCustomer && r.slotOptions) {   // المحل اقترح عدة مواعيد بالتنسيق مع الفني: العميل يختار
+    for (const o of r.slotOptions) out.push({ key: 'rv_pick_' + o.k, label: `أختار الموعد: ${o.label}`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/revisit`, body: { approve: true, pick: o.k }, confirm: `الفني نفسه يعود ${o.label} بلا أي كلفة. هذا موعدك؟` });
+    out.push({ key: 'rv_no', label: 'لا يناسبني أي موعد، اقترحوا غيرها', icon: 'no', kind: 'danger', endpoint: `/api/requests/${r.id}/revisit`, body: { approve: false }, confirm: 'يُعاد الأمر للمحل ليقترح مواعيد أخرى. متأكد؟' });
+  } else if (r.status === 'scheduled' && r.awaitCustomer) {   // دورة الضمان: لا يتحرك الفني قبل موافقة العميل على الموعد
     out.push({ key: 'rv_ok', label: `أوافق على موعد الزيارة: ${r.scheduledLabel}`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/revisit`, body: { approve: true }, confirm: `الفني نفسه يعود ${r.scheduledLabel} بلا أي كلفة. توافق؟` });
     out.push({ key: 'rv_no', label: 'لا يناسبني، اقترحوا موعداً آخر', icon: 'no', kind: 'danger', endpoint: `/api/requests/${r.id}/revisit`, body: { approve: false }, confirm: 'يُعاد الأمر للمحل ليقترح موعداً آخر. متأكد؟' });
   }

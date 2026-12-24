@@ -108,20 +108,31 @@ function supervisorResolve(partner, id, { action, workerId, note, amount, slot }
   if (action === 'replacement') { for (const e of (d().ledger || []).filter((x) => x.requestId === r.id && x.kind !== 'compensation' && ['accrued', 'held'].includes(x.status))) e.status = 'void'; }   // يتحمل المشرف كلفة البديل
   if (action === 'redo_same') {
     // دورة طلب الضمان: زيارة ثانية للفني نفسه تُسجَّل في قروب الطلب نفسه (لا طلب جديد للعميل) وتمشي دورتها كاملة
-    let sl = null; if (slot) { sl = slotAt(slot); if (!sl) return { ok: false, error: 'موعد غير معروف' }; if (require('./lab5').isLabReq(r)) sl = { at: now() + 15000, label: sl.label }; t.revisit = sl; out.revisit = sl; }
+    let sl = null;
+    if (slot === 'multi') {
+      // العميل هو من يحدد الموعد: المحل يقترح عدة مواعيد بالتنسيق مع الفني (تُستبعد مواعيد انشغاله) ثم يختار العميل واحداً
+      const w1 = d().workers[t.workerId]; const busy = Object.values(d().requests).filter((x) => x.assignedWorkerId === (w1 && w1.id) && x.status === 'scheduled' && x.scheduledAt);
+      const lab = require('./lab5').isLabReq(r);
+      const opts = Object.keys(SLOTS).map((k) => ({ k, ...slotAt(k) })).filter((o) => !busy.some((x) => Math.abs(x.scheduledAt - o.at) < 2 * HOUR));
+      if (!opts.length) return { ok: false, error: 'الفني مشغول في كل المواعيد المقترحة: كلّمه واختر موعداً آخر' };
+      if (w1 && w1.verified && !w1.paused) {
+        const j = createWarrantyJob(r, w1, t, { same: true, options: opts, lab }); t.revisitRequestId = j.id; out.job = j;
+        t.revisit = { at: opts[0].at, label: 'مواعيد مقترحة: ' + opts.map((o) => o.label).join(' · '), options: opts.map((o) => o.k), pending: true }; out.revisit = t.revisit;
+      }
+    } else if (slot) { sl = slotAt(slot); if (!sl) return { ok: false, error: 'موعد غير معروف' }; if (require('./lab5').isLabReq(r)) sl = { at: now() + 15000, label: sl.label }; t.revisit = sl; out.revisit = sl; }
     const w0 = d().workers[t.workerId];
-    if (w0 && w0.verified && !w0.paused) { const j = createWarrantyJob(r, w0, t, sl ? { at: sl.at, label: sl.label, same: true } : { same: true }); t.revisitRequestId = j.id; out.job = j; }
+    if (slot !== 'multi' && w0 && w0.verified && !w0.paused) { const j = createWarrantyJob(r, w0, t, sl ? { at: sl.at, label: sl.label, same: true } : { same: true }); t.revisitRequestId = j.id; out.job = j; }
   }
   t.status = 'resolved'; t.resolvedAt = now(); t.resolution = { type: action, note: String(note || '').slice(0, 300), by: 'supervisor', ...(out.amount ? { amount: out.amount } : {}), ...(t.revisit ? { revisit: t.revisit } : {}) };
-  log(t, t.revisit && action === 'redo_same' ? `حدّد المحل زيارة أخرى للفني نفسه: ${t.revisit.label}` : action === 'replacement' ? 'أرسل المحل فنياً بديلاً' : action === 'compensate' ? `قرّر المحل تعويض العميل ${out.amount} ريال من حصته` : 'قرّر المحل إصلاحاً مجانياً من الفني نفسه', 'supervisor');
+  log(t, t.revisit && action === 'redo_same' ? (t.revisit.pending ? `اقترح المحل على العميل مواعيد للزيارة بالتنسيق مع الفني، والعميل يختار: ${t.revisit.label.replace('مواعيد مقترحة: ', '')}` : `حدّد المحل زيارة أخرى للفني نفسه: ${t.revisit.label}`) : action === 'replacement' ? 'أرسل المحل فنياً بديلاً' : action === 'compensate' ? `قرّر المحل تعويض العميل ${out.amount} ريال من حصته` : 'قرّر المحل إصلاحاً مجانياً من الفني نفسه', 'supervisor');
   store.save(); return { ok: true, ticket: t, ...out };
 }
 
 function createWarrantyJob(orig, w, t, o = {}) {
-  const sched = o.at && o.at > now();
-  const txt = sched ? `اقترح المحل موعد زيارة الضمان: ${o.label} · ${w.name || 'الفني'} نفسه بلا أي كلفة عليك · بانتظار موافقتك` : o.same ? 'الفني نفسه في طريقه لإصلاح المشكلة بلا أي كلفة عليك' : 'فني الضمان في طريقه إليك بلا أي كلفة عليك';
+  const multi = Array.isArray(o.options) && o.options.length; const sched = multi || (o.at && o.at > now());
+  const txt = multi ? `اقترح المحل مواعيد لزيارة الضمان بالتنسيق مع ${w.name || 'الفني'}: ${o.options.map((x) => x.label).join(' · ')} · بانتظار اختيارك للموعد` : sched ? `اقترح المحل موعد زيارة الضمان: ${o.label} · ${w.name || 'الفني'} نفسه بلا أي كلفة عليك · بانتظار موافقتك` : o.same ? 'الفني نفسه في طريقه لإصلاح المشكلة بلا أي كلفة عليك' : 'فني الضمان في طريقه إليك بلا أي كلفة عليك';
   const j = { id: store.id('q'), customerId: orig.customerId, craft: orig.craft, lat: orig.lat, lng: orig.lng, desc: `ضمان على الطلب السابق: ${t.text}`.slice(0, 500), photos: [], services: [],
-    path: 'warranty', status: sched ? 'scheduled' : 'assigned', createdAt: now(), assignedAt: sched ? null : now(), scheduledAt: sched ? o.at : null, scheduledLabel: sched ? o.label : null, awaitCustomer: !!sched, assignedWorkerId: w.id, assignedShopId: orig.assignedShopId || null, arrivalCode: String(1000 + require('crypto').randomInt(9000)),
+    path: 'warranty', status: sched ? 'scheduled' : 'assigned', createdAt: now(), assignedAt: sched ? null : now(), scheduledAt: sched && !multi ? o.at : null, scheduledLabel: sched && !multi ? o.label : null, slotOptions: multi ? o.options.map((x) => ({ k: x.k, at: x.at, label: x.label })) : null, slotLab: multi ? !!o.lab : false, awaitCustomer: !!sched, assignedWorkerId: w.id, assignedShopId: orig.assignedShopId || null, arrivalCode: String(1000 + require('crypto').randomInt(9000)),
     price: 0, deadline: now() + 24 * HOUR + (sched ? Math.max(0, o.at - now()) : 0), offers: [], referrals: [], round: 0, warrantyJob: true, warrantyOf: orig.id, warrantyKind: o.same ? 'same' : 'new', events: [{ at: now(), type: sched ? 'scheduled' : 'assigned', text: txt }] };
   if (orig.test) j.test = true;
   d().requests[j.id] = j; return j;
@@ -149,12 +160,19 @@ function customerWaiting(r) {
 }
 
 /** موافقة العميل على موعد زيارة الضمان قبل أن يتحرك الفني. الرفض يعيد البلاغ للمحل ليقترح موعداً آخر */
-function customerRevisit(r, approve) {
+function customerRevisit(r, approve, pick) {
   if (!r || r.status !== 'scheduled' || !r.awaitCustomer) return { ok: false, error: 'لا موعد ينتظر موافقتك' };
   const t = Object.values(all()).find((x) => x.replacementRequestId === r.id || x.revisitRequestId === r.id);
   const w = d().workers[r.assignedWorkerId];
   r.events = r.events || [];
-  if (approve) { r.awaitCustomer = false; r.events.push({ at: now(), type: 'scheduled', text: `وافقتَ على موعد زيارة الضمان: ${r.scheduledLabel} · سيصلك تنبيه قبل أن يتحرك الفني` }); store.save(); return { ok: true, approved: true, job: r, worker: w, ticket: t }; }
+  if (approve && r.slotOptions) {
+    const o = r.slotOptions.find((x) => x.k === pick); if (!o) return { ok: false, error: 'اختر أحد المواعيد المقترحة' };
+    r.scheduledAt = r.slotLab ? now() + 15000 : o.at; r.scheduledLabel = o.label; r.slotOptions = null; r.awaitCustomer = false; r.deadline = now() + 24 * HOUR + Math.max(0, r.scheduledAt - now());
+    r.events.push({ at: now(), type: 'scheduled', text: `اخترتَ موعد زيارة الضمان: ${o.label} · سيصلك تنبيه قبل أن يتحرك الفني` });
+    if (t) { t.revisit = { at: r.scheduledAt, label: o.label }; if (t.resolution) t.resolution.revisit = t.revisit; log(t, `اختار العميل موعد الزيارة: ${o.label}`, 'customer'); }
+    store.save(); return { ok: true, approved: true, job: r, worker: w, ticket: t };
+  }
+  if (approve && !r.slotOptions) { r.awaitCustomer = false; r.events.push({ at: now(), type: 'scheduled', text: `وافقتَ على موعد زيارة الضمان: ${r.scheduledLabel} · سيصلك تنبيه قبل أن يتحرك الفني` }); store.save(); return { ok: true, approved: true, job: r, worker: w, ticket: t }; }
   r.status = 'cancelled'; r.cancelReason = 'revisit_declined'; r.awaitCustomer = false;
   r.events.push({ at: now(), type: 'ticket', text: 'لم يناسبك الموعد، وأُعيد الأمر للمحل ليقترح موعداً آخر' });
   if (t) { t.status = 'open_supervisor'; t.revisit = null; t.resolution = null; t.resolvedAt = null; t.revisitRequestId = null; log(t, 'العميل لم يناسبه الموعد المقترح: اقترح موعداً آخر', 'customer'); }
