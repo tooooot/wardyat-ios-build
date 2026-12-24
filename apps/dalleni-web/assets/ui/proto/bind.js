@@ -1101,12 +1101,12 @@ document.addEventListener('click', function (e) {
   var _pgDraw = window.draw;
   window.draw = function () {
     var ae = document.activeElement, had = !!(FORM && ae && ae.id === 'pgTx');
-    if (had && !window.__pgForce) return;   // أثناء الكتابة لا تُعاد رسم الصفحة (استطلاعات الخلفية كانت تقطع الكتابة)
+    var ta1 = FORM && document.getElementById('pgTx'); if (FORM && ta1 && (had || ta1.value || FORM.text) && !window.__pgForce) return;   // أثناء الكتابة لا تُعاد رسم الصفحة (استطلاعات الخلفية كانت تقطع الكتابة)
     var r = _pgDraw.apply(this, arguments);
     if (had) { var n = document.getElementById('pgTx'); if (n && document.activeElement !== n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) {} } }
     return r;
   };
-  window.pgNewSet = function (k, v) { if (!FORM) return; FORM[k] = v; if (k === 'type') window.draw(); };
+  window.pgNewSet = function (k, v) { if (!FORM) return; FORM[k] = v; if (k === 'type') { window.__pgForce = 1; try { window.draw(); } finally { window.__pgForce = 0; } } };
   window.pgNewCancel = function () { FORM = null; window.draw(); };
   window.pgNewSend = function (txt) {
     if (!FORM || FORM.busy) return; var ta = document.getElementById('pgTx'); FORM.text = (typeof txt === 'string' && txt) ? txt : (ta && ta.value ? ta.value : FORM.text);   // النص المحفوظ بـ oninput لا يُمحى إن أُعيد رسم الخانة
