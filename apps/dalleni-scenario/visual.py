@@ -179,11 +179,23 @@ st = r.get('status'); rating = (r.get('review') or {}).get('workerRating')
 log('الطلب:', st, 'تقييم:', rating, 'ملاحقة:', json.dumps(r.get('chase') or {}, ensure_ascii=False)[:160])
 exp = {'full': st == 'done' and rating == 5, 'low': st == 'done' and rating == 1, 'cancel': st == 'cancelled',
        'chase': st in ('cancelled', 'closed') or bool((r.get('chase') or {}).get('closedAt')), 'nofind': st in ('waiting', 'searching', 'open')}
-if SCN.startswith('r'):
+if SCN in ('rteam', 'rworker', 'rshop', 'rshopw'):
     iv = lab_invites(); log('دعوات التوظيف:', [(v.get('type'), v.get('name'), bool(v.get('openedAt'))) for v in iv])
     want = {'rteam': 'shop', 'rworker': 'shop', 'rshop': 'shop', 'rshopw': 'worker'}[SCN]
     exp[SCN] = any(v.get('type') == want and (SCN != 'rteam' or v.get('openedAt')) for v in iv)
     if ok and not exp[SCN]: ok = False; why = 'لم تُنشأ الدعوة المطلوبة في قاعدة البيانات'
+if SCN == 'revisit':
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    ts = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == r.get('id')] if isinstance(d.get('tickets'), dict) else []
+    log('زيارة أخرى: بلاغات', [(t.get('status'), (t.get('revisit') or {}).get('label')) for t in ts])
+    exp['revisit'] = bool(ts) and all(t.get('status') == 'resolved' and (t.get('revisit') or {}).get('at', 0) > 0 for t in ts)
+    if ok and not exp['revisit']: ok = False; why = 'لم يُسجَّل موعد الزيارة الأخرى على البلاغ في قاعدة البيانات'
+if SCN == 'comp':
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    ts = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == r.get('id')] if isinstance(d.get('tickets'), dict) else []
+    log('تعويض: بلاغات', [(t.get('status'), (t.get('compensation') or {}).get('amount'), (t.get('compensation') or {}).get('status')) for t in ts])
+    exp['comp'] = bool(ts) and all((t.get('compensation') or {}).get('status') == 'paid' and (t.get('compensation') or {}).get('amount', 0) > 0 for t in ts)
+    if ok and not exp['comp']: ok = False; why = 'لم يُصرف التعويض في قاعدة البيانات'
 if SCN == 'money':
     d = json.load(open(os.path.join(DB, 'db.json')))
     cs = [c for c in d.get('commissions', []) if c.get('requestId') == r.get('id')]

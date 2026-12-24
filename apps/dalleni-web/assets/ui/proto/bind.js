@@ -111,17 +111,17 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var all = USR || [], q = UQ.trim().toLowerCase(), cnt = {};
     all.forEach(function (u) { var k = u.kind || u.appRole || 'customer'; cnt[k] = (cnt[k] || 0) + 1; });
     var list = all.filter(function (u) { var k = u.kind || u.appRole || 'customer'; return (!UK || k === UK) && (!q || ((u.name || '') + ' ' + (u.phone || '') + ' ' + (u.email || '')).toLowerCase().indexOf(q) >= 0); });
-    var chips = '<span onclick="usrK(\'\')" style="padding:5px 10px;border-radius:14px;margin:2px;display:inline-block;font-size:12px;background:' + (UK ? '#eee' : '#233d7b') + ';color:' + (UK ? '#333' : '#fff') + '">الكل ' + ar(all.length) + '</span>';
-    Object.keys(cnt).forEach(function (k) { chips += '<span onclick="usrK(\'' + k + '\')" style="padding:5px 10px;border-radius:14px;margin:2px;display:inline-block;font-size:12px;background:' + (UK === k ? '#233d7b' : '#eee') + ';color:' + (UK === k ? '#fff' : '#333') + '">' + (UKN[k] || k) + ' ' + ar(cnt[k]) + '</span>'; });
+    var chips = '<span onclick="usrK(\'\')" style="padding:8px 14px;border-radius:16px;margin:3px;display:inline-block;font-size:15px;font-weight:700;background:' + (UK ? '#eee' : '#233d7b') + ';color:' + (UK ? '#333' : '#fff') + '">الكل ' + ar(all.length) + '</span>';
+    Object.keys(cnt).forEach(function (k) { chips += '<span onclick="usrK(\'' + k + '\')" style="padding:8px 14px;border-radius:16px;margin:3px;display:inline-block;font-size:15px;font-weight:700;background:' + (UK === k ? '#233d7b' : '#eee') + ';color:' + (UK === k ? '#fff' : '#333') + '">' + (UKN[k] || k) + ' ' + ar(cnt[k]) + '</span>'; });
     var rows = list.slice(0, 300).map(function (u) {
       var k = u.kind || u.appRole || 'customer';
-      return '<div style="background:#fff;border-radius:12px;padding:10px 12px;margin:6px 0;box-shadow:0 1px 3px #0001"><div style="display:flex;justify-content:space-between"><b>' + uesc(u.name || 'بلا اسم') + '</b><span style="font-size:12px;color:#233d7b">' + (UKN[k] || k) + '</span></div>' +
-        '<div style="font-size:12px;color:#666;margin-top:3px">' + (u.phone ? ar(uesc(u.phone)) + ' · ' : '') + (u.email ? uesc(u.email) + ' · ' : '') + 'انضم ' + uDate(u.createdAt) + '</div>' +
-        (u.ownsShop ? '<div style="font-size:12px;color:#e07b12">محله: ' + uesc(u.ownsShop) + '</div>' : '') + (u.via ? '<div style="font-size:12px;color:#2e7d32">' + uesc(u.via) + '</div>' : '') + '</div>';
+      return '<div style="background:#fff;border-radius:12px;padding:14px 14px;margin:8px 0;box-shadow:0 1px 4px #0002;border-right:5px solid #233d7b"><div style="display:flex;justify-content:space-between"><b style="font-size:18px">' + uesc(u.name || 'بلا اسم') + '</b><span style="font-size:14px;font-weight:700;color:#233d7b">' + (UKN[k] || k) + '</span></div>' +
+        '<div style="font-size:14px;color:#445;margin-top:5px;line-height:1.6">' + (u.phone ? ar(uesc(u.phone)) + ' · ' : '') + (u.email ? uesc(u.email) + ' · ' : '') + 'انضم ' + uDate(u.createdAt) + '</div>' +
+        (u.ownsShop ? '<div style="font-size:14px;color:#c46a00">محله: ' + uesc(u.ownsShop) + '</div>' : '') + (u.via ? '<div style="font-size:14px;color:#2e7d32">' + uesc(u.via) + '</div>' : '') + '</div>';
     }).join('');
-    o.innerHTML = '<div style="padding:12px;direction:rtl"><div style="display:flex;align-items:center;gap:10px"><span onclick="usrClose()" style="font-size:22px;cursor:pointer">›</span><b style="font-size:17px">كل المسجّلين</b></div>' +
-      '<input id=usrQ placeholder="ابحث بالاسم أو الجوال أو البريد" value="' + uesc(UQ) + '" oninput="usrQ(this.value)" style="width:100%;box-sizing:border-box;margin:10px 0;padding:10px;border:1px solid #ccc;border-radius:10px;font-size:14px">' +
-      '<div>' + chips + '</div><div data-l=1 style="font-size:12px;color:#666;margin:6px 0">يظهر ' + ar(list.length) + ' من ' + ar(all.length) + '</div>' + (rows || '<div class=sub>لا أحد</div>') + '</div>';
+    o.innerHTML = '<div style="padding:12px;direction:rtl"><div style="display:flex;align-items:center;gap:10px"><span onclick="usrClose()" style="font-size:30px;cursor:pointer;padding:0 6px">→</span><b style="font-size:22px">كل المسجّلين</b></div>' +
+      '<input id=usrQ placeholder="ابحث بالاسم أو الجوال أو البريد" value="' + uesc(UQ) + '" oninput="usrQ(this.value)" style="width:100%;box-sizing:border-box;margin:10px 0;padding:13px;border:1px solid #bbb;border-radius:12px;font-size:16px">' +
+      '<div>' + chips + '</div><div data-l=1 style="font-size:14px;color:#445;margin:8px 0">يظهر ' + ar(list.length) + ' من ' + ar(all.length) + '</div>' + (rows || '<div class=sub>لا أحد</div>') + '</div>';
   }
   window.usrK = function (k) { UK = k; uDraw(); };
   window.usrQ = function (v) { UQ = v; var pos = v.length; uDraw(); var i = document.getElementById('usrQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } };
@@ -1122,4 +1122,36 @@ document.addEventListener('click', function (e) {
     };
     window.WSEGSET = function (v) { WSEG = v; window.draw(); };
   }
+})();
+
+/* ===== المالك: تعويضات العملاء تنتظر الصرف (قرّر المحل تعويض عميل من حصته؛ المالك يحوّل المبلغ ثم يضغط «صُرف») ===== */
+(function () {
+  var A = window.APP; if (!A || A.role !== 'own' || typeof window.pFinOwn !== 'function') return;
+  var CP = [], ASKC = null, BZ = 0;
+  function say(t) { try { window.__bh.say(t); } catch (e) {} }
+  function hd() { return { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }; }
+  function pull() { fetch(A.api + '/api/admin/compensations', { headers: hd() }).then(function (r) { return r.json(); }).then(function (j) { var l = j.items || []; if (JSON.stringify(l) !== JSON.stringify(CP) && !ASKC) { CP = l; window.draw(); } }).catch(function () {}); }
+  setInterval(pull, 5000); pull();
+  window.ownCompAsk = function (id) { ASKC = id || null; window.draw(); };
+  window.ownCompGo = function () {
+    if (BZ || !ASKC) return; BZ = 1; var id = ASKC;
+    fetch(A.api + '/api/admin/compensations/' + id + '/paid', { method: 'POST', headers: hd(), body: '{}' })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'تعذّر'); return j; }); })
+      .then(function () { BZ = 0; ASKC = null; say('سُجّل صرف التعويض'); CP = []; pull(); window.draw(); })
+      .catch(function (e) { BZ = 0; ASKC = null; say(e.message); window.draw(); });
+  };
+  var _g = window.pFinOwn;
+  window.pFinOwn = function () {
+    var h = '', B = window.__bh;
+    if (CP.length) {
+      h += '<div class=c style="border:2px solid #7a4fd6"><b>🎁 تعويضات تنتظر الصرف</b><div class=sub style="margin:4px 0 8px">قرّر المحل تعويض العميل من حصته؛ حوّل المبلغ للعميل ثم سجّل الصرف</div>';
+      CP.forEach(function (x) {
+        h += '<div class=tr><div class=tx>' + B.esc(x.customer || 'عميل') + '<small style="display:block;color:#778">من حصة ' + B.esc(x.partner || 'المحل') + '</small></div><b>' + ar(x.amount) + ' ريال</b></div>';
+        if (ASKC === x.ticketId) h += '<div style="background:#f3edff;border-radius:12px;padding:10px;margin:6px 0"><b>هل حوّلت ' + ar(x.amount) + ' ريال لـ' + B.esc(x.customer || 'العميل') + '؟</b><div style="display:flex;gap:8px;margin-top:8px"><div class=btn style="flex:1;margin:0" onclick="ownCompGo()">نعم</div><div class="btn line" style="flex:1;margin:0" onclick="ownCompAsk(0)">رجوع</div></div></div>';
+        else h += '<div class="btn line" style="margin:4px 0 10px" onclick="ownCompAsk(\'' + x.ticketId + '\')">حوّلته، صُرف</div>';
+      });
+      h += '</div>';
+    }
+    return h + _g.apply(this, arguments);
+  };
 })();
