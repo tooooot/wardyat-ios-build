@@ -532,7 +532,11 @@ const SC={
   await W(['أنجزت العمل','صوّر بعد العمل','صوّر وأنهِ'],'بعد الإصلاح: «أنجزت العمل»',{opt:1,timeout:40,file:1,after:3500});
   await tap('worker',['صوّر'],'يصوّر بعد العمل',{file:1,after:2500,opt:1,timeout:4});
   await tap('worker',['أرسل التقرير وأنجزت'],'يرسل التقرير ويُنهي العمل',{opt:1,timeout:10});
-  await tap('customer',['انحلت'],'العميل يوافق على العمل: «انحلت المشكلة»',{opt:1,timeout:30});
+  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي» بعد تنبيه انتهاء العمل',{timeout:15,after:1800});
+  await tap('customer',['سباكة'],'يفتح طلبه',{timeout:20,after:2500});
+  await see('customer',['أنهى الفني الإصلاح'],'العميل يرى بطاقة موافقته على العمل',25);
+  await tap('customer',['انحلت'],'العميل يوافق على العمل: «انحلت»',{after:1500});
+  await tap('customer',['نعم'],'يؤكد بـ«نعم»',{after:2500});
   await sleep(4000)},
  revisit:async()=>{
   await FULL();
