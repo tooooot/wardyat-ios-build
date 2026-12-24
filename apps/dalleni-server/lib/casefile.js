@@ -130,7 +130,7 @@ function items(c) {
   c.chain.forEach((r, i) => {
     const w = workerOf(r); const p = partnerOf(w);
     if (w) push({ id: 'v' + r.id, type: 'sys', text: `الزيارة ${i + 1} · ${w.name}${p ? ' · ' + p.name : ''}`, at: r.assignedAt || r.createdAt });
-    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', ev: e.type, rid: r.id, actor: actorOf(e, r), ...(e.type === 'quoted' && r.bill ? { amount: r.bill.total, bill: (r.bill.items || []).map((x) => ({ name: x.name, qty: x.qty, price: x.price })) } : {}), text: c.role === 'c' ? (e.type === 'cancelled' && e.by && e.by.side !== 'c' ? `أُغلق طلبك${r.closeNote ? `: ${r.closeNote}` : '. نعتذر منك، لم نجد فنياً متاحاً في وقته'}` : e.text) : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
+    for (const e of r.events || []) if ((CHAT_EV.includes(e.type) || (r.warrantyOf && ['scheduled', 'assigned'].includes(e.type))) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', ev: e.type, rid: r.id, actor: actorOf(e, r), ...(e.type === 'quoted' && r.bill ? { amount: r.bill.total, bill: (r.bill.items || []).map((x) => ({ name: x.name, qty: x.qty, price: x.price })) } : {}), text: c.role === 'c' ? (e.type === 'cancelled' && e.by && e.by.side !== 'c' ? `أُغلق طلبك${r.closeNote ? `: ${r.closeNote}` : '. نعتذر منك، لم نجد فنياً متاحاً في وقته'}` : e.text) : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
     for (const m of r.chat || []) push({ id: m.id, type: 'msg', from: m.from, workerId: m.from === 'worker' ? (m.workerId || r.assignedWorkerId) : undefined, by: m.by, text: m.text, at: m.at, photo: m.photo, voice: m.voice, sec: m.sec });
     if (r.report) push({ id: 'rp' + r.id, type: 'report', from: 'worker', workerId: r.report.workerId, at: r.report.at, fault: r.report.fault, text: r.report.text, voice: r.report.voice, sec: r.report.sec, photo: r.report.photo, result: r.report.result, resultName: RESULT[r.report.result] });
     if (r.review) {   // التقييم بطاقة باسم العميل بعد الإنهاء
@@ -152,7 +152,6 @@ function items(c) {
   if (c.ticket) {
     const pg = (d().pgroups || {})['pgt_' + c.ticket.id]; const FR = { customer: 'customer', shop: 'shop', worker: 'worker', area: 'area', owner: 'admin' };
     for (const [i, m] of ((pg && pg.msgs) || []).entries()) if (!m.sys && m.by && FR[m.by.role]) push({ id: `pm${c.ticket.id}${i}`, type: 'msg', from: FR[m.by.role], text: m.text, at: m.at });
-    if (c.ticket.photoAsk) push({ id: `pa${c.ticket.id}`, type: 'msg', from: 'shop', text: 'اطلب منك المحل صوراً توضّح المشكلة', at: c.ticket.photoAsk.at });
   }
   for (const m of moneyRows(c)) push({ id: 'mo' + m.id, type: 'money', text: m.text, at: m.at, see: m.see, onlyWorker: m.onlyWorker });
   return out.filter((x) => sees(c, x)).sort((a, b) => a.at - b.at).map((x) => {
