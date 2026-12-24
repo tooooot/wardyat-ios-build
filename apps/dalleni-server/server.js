@@ -596,11 +596,11 @@ async function api(req, res, url) {
       const r0 = tickets.shopAct(pt, pa[2], body); if (!r0.ok) return fail(res, 400, r0.error);
       const t = r0.ticket; const q = db().requests[t.requestId]; stagePush(t, pt.userId);
       const by = { side: 's', name: pt.name, role: 'المحل' };
-      const txt = r0.up ? `${t.proposal.label}: رفعه ${pt.name} للتحقق` : r0.amount ? `قرّر ${pt.name} تعويض العميل ${r0.amount} ريال` : r0.job ? `أرسل ${pt.name} فنياً بديلاً بلا كلفة` : t.status === 'rejected' ? `أغلق ${pt.name} بلاغ الفني` : `قرّر ${pt.name} إصلاحاً مجانياً من الفني نفسه`;
+      const txt = r0.up ? `${t.proposal.label}: رفعه ${pt.name} للتحقق` : r0.revisit ? `حدّد ${pt.name} موعد زيارة أخرى: ${r0.revisit.label} · الفني نفسه بلا أي كلفة عليك` : r0.amount ? `قرّر ${pt.name} تعويض العميل ${r0.amount} ريال` : r0.job ? `أرسل ${pt.name} فنياً بديلاً بلا كلفة` : t.status === 'rejected' ? `أغلق ${pt.name} بلاغ الفني` : `قرّر ${pt.name} إصلاحاً مجانياً من الفني نفسه`;
       if (q) { engine.event(q, 'ticket', txt, by); store.save(); pushRequest(q); }
-      if (q && t.reporter === 'customer') ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني آخر في طريقه إليك بلا أي كلفة' : r0.up ? 'رُفع بلاغك للتحقق، ونرد عليك قريباً' : 'سيصلح الفني المشكلة مجاناً ويتواصل معك', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
+      if (q && t.reporter === 'customer') ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.revisit ? `الزيارة الأخرى: ${r0.revisit.label} · بلا أي كلفة` : r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني آخر في طريقه إليك بلا أي كلفة' : r0.up ? 'رُفع بلاغك للتحقق، ونرد عليك قريباً' : 'سيصلح الفني المشكلة مجاناً ويتواصل معك', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
       if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); ping(w2.userId, { title: 'عمل ضمان جديد', body: 'افتح الطلب وتوجّه للعميل', data: { type: 'request', id: r0.job.id }, tag: 'wj-' + r0.job.id }); } }
-      else if (t.reporter === 'customer' && !r0.amount && !r0.up) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: 'إصلاح مجاني مطلوب', body: 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: t.requestId }, tag: 'wr-' + t.requestId }); }
+      else if (t.reporter === 'customer' && !r0.amount && !r0.up) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: r0.revisit ? 'موعد زيارة أخرى' : 'إصلاح مجاني مطلوب', body: r0.revisit ? `عُد للعميل ${r0.revisit.label} وأصلح بلا كلفة` : 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: t.requestId }, tag: 'wr-' + t.requestId }); }
       return send(res, 200, { ok: true, ticket: tickets.row(t), jobId: r0.job ? r0.job.id : null });
     } }
   { const pv = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/requests\/([^/]+)\/revive$/);
@@ -642,10 +642,10 @@ async function api(req, res, url) {
     }
     if (m === 'POST' && pk[2]) {
       const r0 = tickets.supervisorResolve(pt, pk[2], body); if (!r0.ok) return fail(res, 400, r0.error);   // للنسخ القديمة من التطبيق؛ السكرتير يستعمل /act
-      const t = r0.ticket; const q = db().requests[t.requestId]; stagePush(t, pt.userId); engine.event(q, 'ticket', r0.amount ? `قرّر المحل تعويضك ${r0.amount} ريال، وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني الضمان في طريقه إليك بلا كلفة' : 'سيصلحه الفني مجاناً'); store.save(); pushRequest(q);
+      const t = r0.ticket; const q = db().requests[t.requestId]; stagePush(t, pt.userId); engine.event(q, 'ticket', r0.revisit ? `حُدّد موعد زيارة أخرى: ${r0.revisit.label} · الفني نفسه بلا أي كلفة عليك` : r0.amount ? `قرّر المحل تعويضك ${r0.amount} ريال، وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني الضمان في طريقه إليك بلا كلفة' : 'سيصلحه الفني مجاناً'); store.save(); pushRequest(q);
       ping(q.customerId, { title: 'تم اتخاذ إجراء لبلاغك', body: r0.amount ? `تقرر تعويضك ${r0.amount} ريال وستتواصل معك الإدارة لصرفه` : r0.job ? 'فني آخر في طريقه إليك بلا أي كلفة' : 'سيصلح الفني المشكلة مجاناً', data: { type: 'request', id: q.id }, tag: 'tk-' + t.id });
       if (r0.job) { const w2 = db().workers[r0.job.assignedWorkerId]; pushRequest(r0.job); if (w2 && w2.userId) { rt.emit(w2.userId, 'assigned', { id: r0.job.id }); ping(w2.userId, { title: 'عمل ضمان جديد', body: 'افتح الطلب وتوجّه للعميل (بلا فاتورة)', data: { type: 'assigned', id: r0.job.id }, tag: 'req-' + r0.job.id, urgent: true }); } }
-      else if (!r0.amount) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: 'إصلاح مجاني مطلوب', body: 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: q.id }, tag: 'wr-' + q.id }); }
+      else if (!r0.amount) { const w1 = db().workers[t.workerId]; if (w1 && w1.userId) ping(w1.userId, { title: r0.revisit ? 'موعد زيارة أخرى' : 'إصلاح مجاني مطلوب', body: r0.revisit ? `عُد للعميل ${r0.revisit.label} وأصلح بلا كلفة` : 'تواصل مع العميل لإصلاح المشكلة بلا كلفة', data: { type: 'warranty', id: q.id }, tag: 'wr-' + q.id }); }
       return send(res, 200, { ok: true, ticket: tickets.row(t), jobId: r0.job ? r0.job.id : null });
     }
   }
@@ -2353,7 +2353,7 @@ async function admin(req, res, url, body) {
   }
   if (p === '/compensations' && m === 'GET') return send(res, 200, { items: Object.values(tickets.all()).filter((t) => t.compensation && t.compensation.status === 'owed').map((t) => { const q = db().requests[t.requestId] || {}; const u = db().users[q.customerId] || {}; const pt = (db().partners || {})[t.partnerId] || {}; return { ticketId: t.id, amount: t.compensation.amount, customer: u.name || '', phone: u.phone || null, partner: pt.name || '', at: t.compensation.at, split: t.compensation.split || null }; }) });
   mm = p.match(/^\/compensations\/([^/]+)\/paid$/);
-  if (mm && m === 'POST') { const t = tickets.all()[mm[1]]; if (!t || !t.compensation || t.compensation.status !== 'owed') return fail(res, 404, 'غير موجود أو مصروف'); t.compensation.status = 'paid'; t.compensation.paidAt = now(); t.compensation.paidBy = req.admin && req.admin.name; const sp0 = require('./lib/compsplit').apply(t, req.admin && req.admin.name); audit('compensationPaid', { ticket: t.id, amount: t.compensation.amount, split: sp0, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true, split: sp0 }); }
+  if (mm && m === 'POST') { const t = tickets.all()[mm[1]]; if (!t || !t.compensation || t.compensation.status !== 'owed') return fail(res, 404, 'غير موجود أو مصروف'); t.compensation.status = 'paid'; t.compensation.paidAt = now(); t.compensation.paidBy = req.admin && req.admin.name; const sp0 = require('./lib/compsplit').apply(t, req.admin && req.admin.name); { const q0 = db().requests[t.requestId]; if (q0) { engine.event(q0, 'ticket', `صُرف تعويضك ${t.compensation.amount} ريال: حوّلته لك الإدارة`, { side: 'o', name: 'المالك', role: 'المالك' }); pushRequest(q0); ping(q0.customerId, { title: 'صُرف تعويضك', body: `${t.compensation.amount} ريال حُوّلت لك`, data: { type: 'request', id: q0.id }, tag: 'cp-' + t.id }); } } audit('compensationPaid', { ticket: t.id, amount: t.compensation.amount, split: sp0, by: req.admin && req.admin.name }); store.save(); return send(res, 200, { ok: true, split: sp0 }); }
   const supInfo = (sid) => ({
     shops: Object.values(d.shops || {}).filter((x) => x.supervisorId === sid).length,
     due: (d.ledger || []).filter((e) => e.kind === 'supervisor' && e.staffId === sid && e.status === 'accrued').reduce((a, e) => a + e.share, 0),
@@ -3406,7 +3406,7 @@ async function webPages(req, res, url) {
     const w = Object.values(d.workers).find((x) => x.inviteToken === mm[1]);
     if (!w) return html(res, 404, pages.shell('غير موجود', '<h1>الرابط غير صالح</h1>'));
     if (mm[2]) { res.writeHead(302, { location: '/i/' + mm[1], 'cache-control': 'no-store' }); return res.end(); }
-    return html(res, 200, netpages.openPage('i', mm[1]));
+    return html(res, 200, netpages.openPage('i', mm[1], { name: w.name }));
   }
   return null;
 }

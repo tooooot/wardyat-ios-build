@@ -75,7 +75,14 @@ function open({ requestId, reporter, category, text, force, otherWorker }) {
 }
 
 // مشرف الفريق: إصلاح مجاني من الفني نفسه، أو فني بديل من فريقه
-function supervisorResolve(partner, id, { action, workerId, note, amount }) {
+// مواعيد الزيارة الأخرى (بتوقيت الرياض UTC+3): غداً صباحاً ٩، غداً مساءً ٥، بعد غد صباحاً ٩
+const SLOTS = { tm_am: [1, 9, 'غداً صباحاً ٩'], tm_pm: [1, 17, 'غداً مساءً ٥'], d2_am: [2, 9, 'بعد غد صباحاً ٩'] };
+function slotAt(k) {
+  const x = SLOTS[k]; if (!x) return null;
+  const riy = new Date(Date.now() + 3 * 3600e3); const base = Date.UTC(riy.getUTCFullYear(), riy.getUTCMonth(), riy.getUTCDate() + x[0], x[1], 0, 0) - 3 * 3600e3;
+  return { at: base, label: x[2] };
+}
+function supervisorResolve(partner, id, { action, workerId, note, amount, slot }) {
   const t = all()[id]; if (!t || t.partnerId !== partner.id) return { ok: false, error: 'البلاغ غير موجود' };
   if (t.status !== 'open_supervisor') return { ok: false, error: 'لم يعد البلاغ بيدك' };
   if (t.reporter !== 'customer') return { ok: false, error: 'هذا بلاغ من فنيك: تأكد منه أو أغلقه' };
@@ -97,8 +104,9 @@ function supervisorResolve(partner, id, { action, workerId, note, amount }) {
   else if (action !== 'redo_same') return { ok: false, error: 'إجراء غير معروف' };
   if (t.claimId) control.resolveClaim(t.claimId, { outcome: 'rejected', note: 'حُلّ عبر المشرف' });   // يفكّ تجميد الحصة أولاً
   if (action === 'replacement') { for (const e of (d().ledger || []).filter((x) => x.requestId === r.id && x.kind !== 'compensation' && ['accrued', 'held'].includes(x.status))) e.status = 'void'; }   // يتحمل المشرف كلفة البديل
-  t.status = 'resolved'; t.resolvedAt = now(); t.resolution = { type: action, note: String(note || '').slice(0, 300), by: 'supervisor', ...(out.amount ? { amount: out.amount } : {}) };
-  log(t, action === 'replacement' ? 'أرسل المحل فنياً بديلاً' : action === 'compensate' ? `قرّر المحل تعويض العميل ${out.amount} ريال من حصته` : 'قرّر المحل إصلاحاً مجانياً من الفني نفسه', 'supervisor');
+  if (action === 'redo_same' && slot) { const sl = slotAt(slot); if (!sl) return { ok: false, error: 'موعد غير معروف' }; t.revisit = sl; out.revisit = sl; }
+  t.status = 'resolved'; t.resolvedAt = now(); t.resolution = { type: action, note: String(note || '').slice(0, 300), by: 'supervisor', ...(out.amount ? { amount: out.amount } : {}), ...(t.revisit ? { revisit: t.revisit } : {}) };
+  log(t, t.revisit && action === 'redo_same' ? `حدّد المحل زيارة أخرى للفني نفسه: ${t.revisit.label}` : action === 'replacement' ? 'أرسل المحل فنياً بديلاً' : action === 'compensate' ? `قرّر المحل تعويض العميل ${out.amount} ريال من حصته` : 'قرّر المحل إصلاحاً مجانياً من الفني نفسه', 'supervisor');
   store.save(); return { ok: true, ticket: t, ...out };
 }
 
@@ -171,12 +179,12 @@ function adminResolve(id, { outcome, amount, note }, by) {
 
 /** المحل بضغطة من سكرتيره (2026-12-10). بلاغ العميل: استرجاع كامل أو نصف، أو «لا يثبت» فيصعد.
  *  بلاغ فنيه: «تأكدت» فيصعد بإثبات، أو «أغلقه». الإصلاح والبديل عبر supervisorResolve */
-function shopAct(partner, id, { a, workerId }) {
+function shopAct(partner, id, { a, workerId, slot }) {
   const t = all()[id]; if (!t || t.partnerId !== partner.id) return { ok: false, error: 'البلاغ غير موجود' };
   if (t.status !== 'open_supervisor') return { ok: false, error: 'لم يعد البلاغ بيدك' };
   const r = d().requests[t.requestId] || {}; const price = Number(r.price) || 0; const cap = Math.min(Number(process.env.CLAIM_CAP || 200), price);
   if (t.reporter === 'customer') {
-    if (['redo_same', 'replacement'].includes(a)) return supervisorResolve(partner, id, { action: a, workerId });
+    if (['redo_same', 'replacement'].includes(a)) return supervisorResolve(partner, id, { action: a, workerId, slot });
     if (a === 'refund_half') return supervisorResolve(partner, id, { action: 'compensate', amount: Math.max(1, Math.min(cap, Math.round(price / 2))) });
     if (a === 'refund_full') {
       if (!(price > 0)) return { ok: false, error: 'لا مبلغ مدفوع على هذا الطلب' };

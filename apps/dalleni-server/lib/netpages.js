@@ -60,10 +60,11 @@ const policy = () => ({ and: true, ios: true });   // قرار المالك 2026
 function openPage(k, token, hint) {
   const play = `https://play.google.com/store/apps/details?id=net.wardyat.dalleni&referrer=${encodeURIComponent('moallem_' + k + '_' + token)}`;   // الهوية تسافر مع التثبيت (Install Referrer)
   const apple = 'https://apps.apple.com/sa/app/id6822828381';
-  return plain('معلم', `<style>@keyframes sp{to{transform:rotate(360deg)}}#w{width:36px;height:36px;margin:40vh auto 0;border:4px solid #dde3f0;border-top-color:#233d7b;border-radius:50%;animation:sp .8s linear infinite}#h{display:none;text-align:center;margin-top:28px}</style><div id="w"></div><p id="h"><a id="open" class="muted" href="${apple}">فتح معلم</a></p>
+  const who = hint && hint.name ? `<p style="font-size:19px;margin:6px 0 2px">أهلاً <b>${esc(hint.name)}</b></p>` : '';
+  const what = { i: 'وصلتك دعوة للانضمام إلى فريق معلم', j: 'وصلتك دعوة للانضمام إلى معلم', l: 'رابطك الشخصي في معلم' }[k] || 'معلم';
+  return plain('معلم', `<style>.bx{max-width:420px;margin:12vh auto 0;background:#fff;border-radius:20px;padding:26px 20px;text-align:center;box-shadow:0 2px 14px #0002}.bx h1{font-size:23px;margin:10px 0 4px;color:#233d7b}.bx .lg{font-size:46px}.bx p{color:#445;font-size:16px;line-height:1.7}#open{display:block;margin-top:18px;background:#25d366;color:#fff;border-radius:14px;padding:15px;font-size:19px;font-weight:800;text-decoration:none}.bx small{display:block;margin-top:14px;color:#778;font-size:14px}</style><div class="bx"><div class="lg">🛠️</div><h1>${what}</h1>${who}<p>يفتح التطبيق تلقائياً. إن لم يُثبَّت عندك فسيوجّهك للمتجر، وتدخل بجوجل أو آبل وتجد دعوتك بانتظارك.</p><a id="open" href="${apple}">افتح معلم</a><small>لا حاجة لأي رمز: الرابط شخصي ويربطك مباشرة</small></div>
 <script>(function(){var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua),K='${k}',T='${token}',PLAY='${play}',APPLE='${apple}';
 var op=document.getElementById('open');if(op)op.href=ios?APPLE:PLAY;
-setTimeout(function(){var h=document.getElementById('h');if(h&&h.style)h.style.display='block'},(ios||and)?9000:300);
 function go(u){location.replace?location.replace(u):location.href=u}
 function visible(){return !(typeof document.hidden==='boolean'&&document.hidden)}
 function run(){try{if(sessionStorage.getItem('went'))return;sessionStorage.setItem('went','1')}catch(e){}
