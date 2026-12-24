@@ -276,7 +276,7 @@ function requestView(r, cust = false) {
   const progress = { contacted: refsAll.length, delivered: Math.min(refsAll.length, delivered), windowEndsAt: refsAll.filter((f) => f.status === 'sent').reduce((m, f) => Math.max(m, f.deadlineAt), 0) || null, declined: refsAll.filter((f) => f.status === 'declined').length };
   const tk = cust ? tickets.forRequest(r.id, 'customer') : null;
   const ask = cust && Object.values(tickets.all()).find((x) => x.requestId === r.id && x.reporter === 'worker' && x.category === 'unpaid' && tickets.OPEN.includes(x.status) && !x.customerAnswer);
-  const out = { ...(tk ? { ticket: tickets.view(tk) } : {}), ...(ask ? { unpaidAsk: true } : {}), ...casefile.forRequest(r, cust), revisitAsk: (() => { if (!cust) return null; const j = Object.values(db().requests).find((x) => x.warrantyOf === r.id && x.status === 'scheduled' && x.awaitCustomer); return j ? { jobId: j.id, label: j.scheduledLabel } : null; })(), warrantyJob: !!r.warrantyJob, awaitCustomer: !!r.awaitCustomer, warrantyKind: r.warrantyKind || null, scheduledLabel: r.scheduledLabel || null, longWait: !!r.expansion, ...(cust ? {} : { expansion: !!r.expansion, expansionUntil: r.expansion ? r.expansionUntil : null }), progress, photos: (r.photos || []).length, video: !!r.video, id: r.id, craft: r.craft, desc: r.desc, lat: r.lat, lng: r.lng, path: cust && r.path === 'expansion' ? 'waiting' : r.path, status: r.status,
+  const out = { ...(tk ? { ticket: tickets.view(tk) } : {}), ...(ask ? { unpaidAsk: true } : {}), ...casefile.forRequest(r, cust), revisitAsk: (() => { if (!cust) return null; const j = Object.values(db().requests).find((x) => x.warrantyOf === r.id && x.status === 'scheduled' && (x.awaitCustomer || x.askWaiting)); return j ? { jobId: j.id, label: j.scheduledLabel, waiting: !!j.askWaiting } : null; })(), warrantyJob: !!r.warrantyJob, awaitCustomer: !!r.awaitCustomer, askWaiting: !!r.askWaiting, warrantyKind: r.warrantyKind || null, scheduledLabel: r.scheduledLabel || null, longWait: !!r.expansion, ...(cust ? {} : { expansion: !!r.expansion, expansionUntil: r.expansion ? r.expansionUntil : null }), progress, photos: (r.photos || []).length, video: !!r.video, id: r.id, craft: r.craft, desc: r.desc, lat: r.lat, lng: r.lng, path: cust && r.path === 'expansion' ? 'waiting' : r.path, status: r.status,
     createdAt: r.createdAt, deadline: r.deadline, offers, nominated, events: r.events.slice(-12), price: r.price || null,
     reviewed: !!r.review, searchingShops: r.referrals.length, satAsk: cust ? satx.askable(r) : false, satisfaction: r.satisfaction || null, closeNote: cust && r.closedBy && r.closedBy.side !== 'c' ? (r.closeNote || 'نعتذر منك، لم نجد فنياً متاحاً في وقته') : null,
     services: svcCards(r, null), bill: r.bill || null, billNote: r.billNote || null, paidAt: r.paidAt || null, paymentMethod: r.paymentMethod || null, paidAsk: !!(r.status === 'done' && r.paymentMethod === 'cash' && !r.paidAnswer && !r.review), arrivalCode: cust && ['assigned', 'enroute', 'arrived'].includes(r.status) ? (r.arrivalCode || null) : null, warrantyUntil: r.warrantyUntil || null, warrantyOpen: !!(control.fund().claims.find((c) => c.requestId === r.id && c.status === 'open')), freeInspection: !!(r.assignedWorkerId && r.offers.some((o) => o.workerId === r.assignedWorkerId && o.free)) };
@@ -1198,6 +1198,12 @@ async function api(req, res, url) {
     }
     if (m === 'POST' && mm[2] === 'revisit') {   // دورة الضمان: موافقة العميل على موعد الزيارة الثانية
       if (r.customerId !== user.id) return fail(res, 403, 'هذا ليس طلبك');
+      if (body.waiting === true) {
+        const w0 = tickets.customerWaiting(r); if (!w0.ok) return fail(res, 400, w0.error);
+        const org0 = db().requests[r.warrantyOf] || r; pushRequest(r); pushRequest(org0);
+        if (w0.worker && w0.worker.userId) { rt.emit(w0.worker.userId, 'assigned', { id: r.id }); ping(w0.worker.userId, { title: 'العميل بانتظارك', body: 'توجّه للعميل الآن', data: { type: 'assigned', id: r.id }, tag: 'req-' + r.id, urgent: true, fullScreen: true }); }
+        return send(res, 200, { ok: true, waiting: true });
+      }
       const o = tickets.customerRevisit(r, body.approve === true); if (!o.ok) return fail(res, 400, o.error);
       const org = db().requests[r.warrantyOf] || r; const pt0 = o.worker && o.worker.partnerId && (db().partners || {})[o.worker.partnerId];
       pushRequest(r); pushRequest(org);
@@ -1603,7 +1609,7 @@ const chaseFx = {
 };
 setInterval(() => { try { chase.tick(chaseFx); } catch (e) { logErr(e); } }, 30e3).unref();
 // دورة طلب الضمان: عند حلول موعد الزيارة المحجوزة يصل الفني التنبيه وتبدأ الملاحقة، ويرى العميل التتبع
-setInterval(() => { try { tickets.dueScheduled().forEach((j) => { const w = db().workers[j.assignedWorkerId]; pushRequest(j); if (w && w.userId) { rt.emit(w.userId, 'assigned', { id: j.id }); ping(w.userId, { title: 'حان موعد زيارة الضمان', body: 'توجّه للعميل الآن', data: { type: 'assigned', id: j.id }, tag: 'req-' + j.id, urgent: true }); } ping(j.customerId, { title: 'حان موعد الزيارة الثانية', body: 'الفني في طريقه إليك', data: { type: 'request', id: j.id }, tag: 'wv-' + j.id }); }); } catch (e) { logErr(e); } }, 5e3).unref();
+setInterval(() => { try { tickets.dueScheduled().forEach((j) => { pushRequest(j); ping(j.customerId, { title: 'حان موعد الزيارة الثانية', body: 'هل أنت بالانتظار؟ افتح الطلب وأكّد ليتحرك الفني', data: { type: 'request', id: j.id }, tag: 'wv-' + j.id, urgent: true, fullScreen: true }); const org = db().requests[j.warrantyOf]; const pt = (db().workers[j.assignedWorkerId] || {}).partnerId; const pp = pt && (db().partners || {})[pt]; if (pp && pp.userId) ping(pp.userId, { title: 'حان موعد الضمان', body: 'بانتظار تأكيد العميل أنه بالانتظار', data: { type: 'warranty', id: (org || j).id }, tag: 'wd-' + j.id }); }); } catch (e) { logErr(e); } }, 5e3).unref();
 // «السكرتير» يلاحق كل صاحب دور بأهم مهمة عنده حتى يؤديها: الإدارة (التذكير فقط، فأول إشعار من actionsTick) والمحل والفني
 function secretaryRecipients() {
   const T = require('./lib/tasks'); const out = [];

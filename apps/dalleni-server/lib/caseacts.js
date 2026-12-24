@@ -28,6 +28,9 @@ function forWorker(c) {
 
 function forCustomer(c, v) {
   const r = c.current || c.root; const out = []; const t = c.ticket;
+  if (r.status === 'scheduled' && r.askWaiting) {   // حان الموعد: الفني ساكن حتى يؤكد العميل
+    out.push({ key: 'rv_wait', label: 'نعم، أنا بالانتظار', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/revisit`, body: { waiting: true }, confirm: 'يتحرك الفني إليك الآن ويظهر لك في الطريق' });
+  }
   if (r.status === 'scheduled' && r.awaitCustomer) {   // دورة الضمان: لا يتحرك الفني قبل موافقة العميل على الموعد
     out.push({ key: 'rv_ok', label: `أوافق على موعد الزيارة: ${r.scheduledLabel}`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/revisit`, body: { approve: true }, confirm: `الفني نفسه يعود ${r.scheduledLabel} بلا أي كلفة. توافق؟` });
     out.push({ key: 'rv_no', label: 'لا يناسبني، اقترحوا موعداً آخر', icon: 'no', kind: 'danger', endpoint: `/api/requests/${r.id}/revisit`, body: { approve: false }, confirm: 'يُعاد الأمر للمحل ليقترح موعداً آخر. متأكد؟' });

@@ -131,13 +131,21 @@ function createWarrantyJob(orig, w, t, o = {}) {
 function dueScheduled() {
   const out = [];
   for (const r of Object.values(d().requests)) {
-    if (r.status !== 'scheduled' || r.awaitCustomer || !r.scheduledAt || r.scheduledAt > now()) continue;
-    r.status = 'assigned'; r.assignedAt = now(); r.promiseAt = now() + 30 * 60e3;
-    (r.events = r.events || []).push({ at: now(), type: 'assigned', text: 'حان موعد زيارة الضمان: الفني في طريقه إليك' });
+    if (r.status !== 'scheduled' || r.awaitCustomer || r.askWaiting || !r.scheduledAt || r.scheduledAt > now()) continue;
+    r.askWaiting = true;   // حان الموعد: الفني ساكن حتى يؤكد العميل أنه بالانتظار
+    (r.events = r.events || []).push({ at: now(), type: 'scheduled', text: 'حان موعد زيارة الضمان · بانتظار تأكيد العميل أنه بالانتظار، والفني لا يتحرك قبله' });
     out.push(r);
   }
   if (out.length) store.save();
   return out;
+}
+
+/** «أنا بالانتظار»: بعدها فقط يتحرك الفني */
+function customerWaiting(r) {
+  if (!r || r.status !== 'scheduled' || !r.askWaiting) return { ok: false, error: 'لا زيارة تنتظر تأكيدك' };
+  r.askWaiting = false; r.status = 'assigned'; r.assignedAt = now(); r.promiseAt = now() + 30 * 60e3;
+  (r.events = r.events || []).push({ at: now(), type: 'assigned', text: 'أكّد العميل أنه بالانتظار · الفني يتحرك إليه الآن' });
+  store.save(); return { ok: true, job: r, worker: d().workers[r.assignedWorkerId] };
 }
 
 /** موافقة العميل على موعد زيارة الضمان قبل أن يتحرك الفني. الرفض يعيد البلاغ للمحل ليقترح موعداً آخر */
@@ -258,4 +266,4 @@ function row(t) {
     proposal: t.proposal || null, workerReply: t.workerReply || null, customerAnswer: t.customerAnswer || null, photos: t.photos || 0, noSame: !!t.noSame, customerHeld: !!(c && c.unpaidHold), resolution: t.resolution || null, log: (t.log || []).slice(-6), reopenText: t.reopenText || null, replacementRequestId: t.replacementRequestId || null };
 }
 
-module.exports = { CATS, OPEN, PROPOSALS, shopAct, answer, open, supervisorResolve, dueScheduled, customerRevisit, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };
+module.exports = { CATS, OPEN, PROPOSALS, shopAct, answer, open, supervisorResolve, dueScheduled, customerWaiting, customerRevisit, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };
