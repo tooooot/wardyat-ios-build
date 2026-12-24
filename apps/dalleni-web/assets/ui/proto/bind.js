@@ -816,7 +816,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
       });
       b.innerHTML = h + '</div>';
     };
-    function dbgm(t) { try { var m = document.getElementById('dmMs'); if (m) m.insertAdjacentHTML('beforeend', '<div class=wsy style="font-size:20px">' + t + '</div>'); } catch (e) {} }
+    function dbgm(t) { try { var m = document.getElementById('dbgx'); if (!m) { m = document.createElement('div'); m.id = 'dbgx'; m.style.cssText = 'position:fixed;top:60px;left:0;right:0;z-index:999999;background:#fff;font-size:22px;color:#c00'; document.body.appendChild(m); } m.textContent += ' ' + t; } catch (e) {} }
     window.__dmBoxAsk = function (i) { var a = BOX[i]; dbgm('DBGA ' + (a ? a.photo : 'noa'));
       if (a && a.photo) {
         var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.style.display = 'none'; document.body.appendChild(inp);
