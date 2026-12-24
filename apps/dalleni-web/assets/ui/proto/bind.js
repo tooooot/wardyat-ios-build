@@ -1057,7 +1057,7 @@ document.addEventListener('click', function (e) {
     var W = window.__wa;
     return ROWS.map(function (x) {
       var c = x.closed ? '#9aa4b2' : x.mine ? '#c62828' : '#e8a600';
-      return '<div class=opt2 style="border-right:6px solid ' + c + ';' + (x.closed ? 'opacity:.7' : '') + '" onclick="pgOpen(\'' + esc(x.id) + '\')"><span class=ms>forum</span><div style="flex:1;min-width:0"><b>' + esc(x.title) + '</b><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.last) + '</small></div><div style="text-align:left;font-size:11px;color:#778">' + (W && x.at ? W.hm(x.at) : '') + '<br>' + (x.closed ? 'مُغلقة' : x.mine ? '<b style="color:#c62828">عليك الدور</b>' : 'عند ' + esc(x.turn)) + '</div></div>';
+      return '<div class=opt2 style="border-right:6px solid ' + c + ';' + (x.closed ? 'opacity:.7' : '') + '" onclick="pgOpen(\'' + esc(x.id) + '\')"><span style="font-size:22px">💬</span><div style="flex:1;min-width:0"><b>' + esc(x.title) + '</b><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.last) + '</small></div><div style="text-align:left;font-size:11px;color:#778">' + (W && x.at ? W.hm(x.at) : '') + '<br>' + (x.closed ? 'مُغلقة' : x.mine ? '<b style="color:#c62828">عليك الدور</b>' : 'عند ' + esc(x.turn)) + '</div></div>';
     }).join('');
   }
   var canNew = function () { return (A.role === 'tech' || A.role === 'shop') && base(); };
