@@ -195,6 +195,8 @@ if SCN == 'warranty':
     js = [x for x in d['requests'].values() if x.get('warrantyOf') and x.get('warrantyKind') == 'same']; org = d['requests'].get(js[0]['warrantyOf']) if js else {}
     log('زيارة الضمان:', [(x.get('status'), x.get('warrantyKind'), bool(x.get('report')), [e.get('text', '')[:40] for e in x.get('events', [])]) for x in js])
     exp['warranty'] = len(js) == 1 and js[0].get('warrantyKind') == 'same' and js[0].get('assignedWorkerId') == (org or {}).get('assignedWorkerId') and any('حان موعد' in e.get('text', '') for e in js[0].get('events', [])) and any('أكّد العميل أنه بالانتظار' in e.get('text', '') for e in js[0].get('events', [])) and any('اقترح المحل موعد' in e.get('text', '') for e in js[0].get('events', [])) and any('وافقتَ على موعد' in e.get('text', '') for e in js[0].get('events', []))
+    tk = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == (org or {}).get('id') or t.get('requestId') == (js[0] if js else {}).get('warrantyOf')]
+    exp['warranty_photos'] = bool(tk) and any(t.get('photoAsk') and t.get('photoSent') for t in tk) and any('السباكة تسرب' in (m.get('text') or '') for g in (d.get('pgroups') or {}).values() for m in (g.get('msgs') or []))
     exp['warranty_done'] = bool(js) and bool(js[0].get('report')) and js[0].get('status') == 'done' and bool((js[0].get('confirm') or {}).get('solved'))
     if ok and not exp['warranty']: ok = False; why = 'لم تُنشأ زيارة الضمان المجدولة على الطلب نفسه أو لم يحن موعدها'
     elif ok and not exp['warranty_done']: ok = False; why = 'لم يكتمل: تقرير الفني ثم موافقة العميل على العمل'
