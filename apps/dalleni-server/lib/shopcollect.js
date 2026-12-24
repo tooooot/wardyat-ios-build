@@ -7,21 +7,7 @@ const now = () => Date.now();
 
 const shopEntry = (c) => (d().ledger || []).find((e) => e.requestId === c.requestId && e.partnerId === c.viaShop && !['supervisor', 'recruiter', 'compensation'].includes(e.kind));
 const keepOf = (c) => { const e = shopEntry(c); return e && e.status !== 'void' ? e.share : 0; };
-const supEntry = (c) => (d().ledger || []).find((e) => e.requestId === c.requestId && e.kind === 'supervisor' && e.viaShop === c.viaShop && e.status !== 'void');
-const supOf = (c) => { const e = supEntry(c); return e && e.share > 0 ? e.share : 0; };
-const oweOf = (c) => r2(c.amount - keepOf(c) - supOf(c));   // حصة المشرف يصرفها المحل بنفسه
-/** حصص المشرفين التي على المحل أن يسلّمها (بعد تحصيله العمولة) */
-function supDue(pt) {
-  return (d().ledger || []).filter((e) => e.kind === 'supervisor' && e.viaShop === pt.id && e.status === 'accrued' && e.share > 0 && (d().commissions || []).some((c) => c.requestId === e.requestId && c.collectedByShop))
-    .map((e) => { const s = Object.entries(d().staff || {}).find(([h]) => h.startsWith(e.staffId)); return { id: e.id, requestId: e.requestId, at: e.at, share: e.share, name: s ? s[1].name : 'مشرف' }; });
-}
-/** المحل يؤكد: سلّمت المشرف حصته (بعد «نعم») */
-function supPay(pt, lid, by) {
-  const e = (d().ledger || []).find((x) => x.id === lid && x.kind === 'supervisor' && x.viaShop === pt.id);
-  if (!e) return { ok: false, error: 'ليست عليك' }; if (e.status !== 'accrued') return { ok: false, error: 'سُجّلت من قبل' };
-  e.status = 'paid'; e.paidAt = now(); e.paidBy = by || ('المحل ' + pt.name); store.save(); return { ok: true, entry: e };
-}
-
+const oweOf = (c) => r2(c.amount - keepOf(c));   // حصة المشرف يدفعها المالك للمشرف من المبلغ الذي يحوّله المحل
 /** عمولات فنيي هذا المحل التي تنتظر استلامه */
 function waiting(pt) {
   return (d().commissions || []).filter((c) => c.viaShop === pt.id && c.status === 'due' && !(c.dispute && c.dispute.status === 'open')).sort((a, b) => b.at - a.at)
@@ -58,4 +44,4 @@ const remitsOf = (ptId) => (d().remits || []).filter((x) => x.partnerId === ptId
 function allOwes() {
   return Object.values(d().partners || {}).map((pt) => ({ id: pt.id, name: pt.name, test: !!pt.test, ...owes(pt), waiting: waiting(pt).length })).filter((x) => x.orders || x.waiting).sort((a, b) => b.amount - a.amount);
 }
-module.exports = { supDue, supPay, waiting, owes, collect, remit, remitsOf, allOwes, oweOf };
+module.exports = { waiting, owes, collect, remit, remitsOf, allOwes, oweOf };

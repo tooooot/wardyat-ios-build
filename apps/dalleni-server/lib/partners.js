@@ -90,7 +90,7 @@ function accrue(req) {
   const sup = cov && Object.entries(d().staff || {}).find(([h, s]) => h.startsWith(cov.sid) && (!s.test || pay.p.test));   // مشرف التجربة يكسب من محل التجربة وحده فيُختبر المال بصرياً
   if (sup && !(shop.phone && sup[1].phone && String(shop.phone).replace(/\D/g, '') === String(sup[1].phone).replace(/\D/g, ''))) {   // محله هو: لا حصة إشراف من نفسه
     const share = Math.min(supervisorFlat(), e.commission);
-    d().ledger.push({ id: store.id('l'), at: e.at, kind: 'supervisor', staffId: cov.sid, acting: cov.acting || undefined, fromPartnerId: pay.p.id, workerId: w.id, requestId: req.id, price: 0, commission: 0, share, status: 'accrued', viaShop: pay.p.status === 'active' ? pay.p.id : undefined });   // قرار 2026-12-24: المحل النشط يصرف حصة المشرف
+    d().ledger.push({ id: store.id('l'), at: e.at, kind: 'supervisor', staffId: cov.sid, acting: cov.acting || undefined, fromPartnerId: pay.p.id, workerId: w.id, requestId: req.id, price: 0, commission: 0, share, status: 'accrued' });
     e.platformNet = e.commission - share;
   }
   store.save(); return e;
