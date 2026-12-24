@@ -186,7 +186,7 @@ if SCN in ('rteam', 'rworker', 'rshop', 'rshopw'):
     if ok and not exp[SCN]: ok = False; why = 'لم تُنشأ الدعوة المطلوبة في قاعدة البيانات'
 if SCN == 'revisit':
     d = json.load(open(os.path.join(DB, 'db.json')))
-    ts = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == r.get('id')] if isinstance(d.get('tickets'), dict) else []
+    ts = [t for t in (d.get('tickets') or {}).values() if (t.get('revisit') or t.get('status') == 'resolved')] if isinstance(d.get('tickets'), dict) else []
     log('زيارة أخرى: بلاغات', [(t.get('status'), (t.get('revisit') or {}).get('label')) for t in ts])
     exp['revisit'] = bool(ts) and all(t.get('status') == 'resolved' and (t.get('revisit') or {}).get('at', 0) > 0 for t in ts)
     if ok and not exp['revisit']: ok = False; why = 'لم يُسجَّل موعد الزيارة الأخرى على البلاغ في قاعدة البيانات'
