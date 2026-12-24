@@ -574,6 +574,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var body = '', hd = d.header || {};
     body += members(d);
     body += '<div class=sub style="margin:0 0 6px">' + ar(hd.visits || 0) + ' زيارة · ' + ar(hd.techs || 0) + ' فني · اليوم ' + ar(hd.days || 1) + (hd.complaint ? ' · <b style="color:#c62828">' + esc(hd.complaint) + '</b>' : '') + '</div>';
+    if (hd.revisit) body += '<div class=c style="border:2px solid #2e9e5b;background:#eefaf2;margin:8px 0"><b>📅 موعد الزيارة الثانية</b><div style="font-size:20px;font-weight:800;margin:4px 0">'+esc(hd.revisit.label)+'</div><div class=sub>الفني نفسه · بلا كلفة عليك</div></div>';
     if (d.turn && d.turn.text) body += '<div class=c style="border-right:5px solid ' + (d.turn.hot ? '#e8a600' : '#2e9e5b') + '"><b>' + esc(d.turn.who || '') + '</b> ' + esc(d.turn.text) + '</div>';
     /* التتبع والوجهة داخل التطبيق على الخريطة (لا زر خرائط خارجي) */
     if (RCH[RCID]) body += chaseCard(RCH[RCID]);
