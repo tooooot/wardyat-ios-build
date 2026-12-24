@@ -119,9 +119,9 @@ function supervisorResolve(partner, id, { action, workerId, note, amount, slot }
 
 function createWarrantyJob(orig, w, t, o = {}) {
   const sched = o.at && o.at > now();
-  const txt = sched ? `حُدّد موعد زيارة الضمان: ${o.label} · ${w.name || 'الفني'} نفسه بلا أي كلفة عليك` : o.same ? 'الفني نفسه في طريقه لإصلاح المشكلة بلا أي كلفة عليك' : 'فني الضمان في طريقه إليك بلا أي كلفة عليك';
+  const txt = sched ? `اقترح المحل موعد زيارة الضمان: ${o.label} · ${w.name || 'الفني'} نفسه بلا أي كلفة عليك · بانتظار موافقتك` : o.same ? 'الفني نفسه في طريقه لإصلاح المشكلة بلا أي كلفة عليك' : 'فني الضمان في طريقه إليك بلا أي كلفة عليك';
   const j = { id: store.id('q'), customerId: orig.customerId, craft: orig.craft, lat: orig.lat, lng: orig.lng, desc: `ضمان على الطلب السابق: ${t.text}`.slice(0, 500), photos: [], services: [],
-    path: 'warranty', status: sched ? 'scheduled' : 'assigned', createdAt: now(), assignedAt: sched ? null : now(), scheduledAt: sched ? o.at : null, scheduledLabel: sched ? o.label : null, assignedWorkerId: w.id, assignedShopId: orig.assignedShopId || null, arrivalCode: String(1000 + require('crypto').randomInt(9000)),
+    path: 'warranty', status: sched ? 'scheduled' : 'assigned', createdAt: now(), assignedAt: sched ? null : now(), scheduledAt: sched ? o.at : null, scheduledLabel: sched ? o.label : null, awaitCustomer: !!sched, assignedWorkerId: w.id, assignedShopId: orig.assignedShopId || null, arrivalCode: String(1000 + require('crypto').randomInt(9000)),
     price: 0, deadline: now() + 24 * HOUR + (sched ? Math.max(0, o.at - now()) : 0), offers: [], referrals: [], round: 0, warrantyJob: true, warrantyOf: orig.id, warrantyKind: o.same ? 'same' : 'new', events: [{ at: now(), type: sched ? 'scheduled' : 'assigned', text: txt }] };
   if (orig.test) j.test = true;
   d().requests[j.id] = j; return j;
@@ -131,13 +131,26 @@ function createWarrantyJob(orig, w, t, o = {}) {
 function dueScheduled() {
   const out = [];
   for (const r of Object.values(d().requests)) {
-    if (r.status !== 'scheduled' || !r.scheduledAt || r.scheduledAt > now()) continue;
+    if (r.status !== 'scheduled' || r.awaitCustomer || !r.scheduledAt || r.scheduledAt > now()) continue;
     r.status = 'assigned'; r.assignedAt = now(); r.promiseAt = now() + 30 * 60e3;
     (r.events = r.events || []).push({ at: now(), type: 'assigned', text: 'حان موعد زيارة الضمان: الفني في طريقه إليك' });
     out.push(r);
   }
   if (out.length) store.save();
   return out;
+}
+
+/** موافقة العميل على موعد زيارة الضمان قبل أن يتحرك الفني. الرفض يعيد البلاغ للمحل ليقترح موعداً آخر */
+function customerRevisit(r, approve) {
+  if (!r || r.status !== 'scheduled' || !r.awaitCustomer) return { ok: false, error: 'لا موعد ينتظر موافقتك' };
+  const t = Object.values(all()).find((x) => x.replacementRequestId === r.id || x.revisitRequestId === r.id);
+  const w = d().workers[r.assignedWorkerId];
+  r.events = r.events || [];
+  if (approve) { r.awaitCustomer = false; r.events.push({ at: now(), type: 'scheduled', text: `وافقتَ على موعد زيارة الضمان: ${r.scheduledLabel} · سيصلك تنبيه قبل أن يتحرك الفني` }); store.save(); return { ok: true, approved: true, job: r, worker: w, ticket: t }; }
+  r.status = 'cancelled'; r.cancelReason = 'revisit_declined'; r.awaitCustomer = false;
+  r.events.push({ at: now(), type: 'ticket', text: 'لم يناسبك الموعد، وأُعيد الأمر للمحل ليقترح موعداً آخر' });
+  if (t) { t.status = 'open_supervisor'; t.revisit = null; t.resolution = null; t.resolvedAt = null; t.revisitRequestId = null; log(t, 'العميل لم يناسبه الموعد المقترح: اقترح موعداً آخر', 'customer'); }
+  store.save(); return { ok: true, approved: false, job: r, worker: w, ticket: t };
 }
 
 function escalate(id, by, text) {
@@ -245,4 +258,4 @@ function row(t) {
     proposal: t.proposal || null, workerReply: t.workerReply || null, customerAnswer: t.customerAnswer || null, photos: t.photos || 0, noSame: !!t.noSame, customerHeld: !!(c && c.unpaidHold), resolution: t.resolution || null, log: (t.log || []).slice(-6), reopenText: t.reopenText || null, replacementRequestId: t.replacementRequestId || null };
 }
 
-module.exports = { CATS, OPEN, PROPOSALS, shopAct, answer, open, supervisorResolve, dueScheduled, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };
+module.exports = { CATS, OPEN, PROPOSALS, shopAct, answer, open, supervisorResolve, dueScheduled, customerRevisit, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };

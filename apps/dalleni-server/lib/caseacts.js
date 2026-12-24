@@ -12,11 +12,12 @@ function forWorker(c) {
   if (r.status === 'assigned') out.push({ key: 'enroute', label: 'في الطريق', icon: 'car', kind: 'primary', endpoint: st, body: { status: 'enroute' } });
   if (r.status === 'enroute') out.push({ key: 'arrived', label: 'وصلت', icon: 'pin', kind: 'primary', endpoint: st, body: { status: 'arrived' }, open: 'loc' });
   if (r.status === 'arrived') out.push({ key: 'inspecting', label: 'بدأت الكشف', icon: 'search', kind: 'primary', endpoint: st, body: { status: 'inspecting' } });
-  if (r.status === 'inspecting') out.push({ key: 'bill', label: 'أرسل الفاتورة', icon: 'bill', kind: 'primary', open: 'bill', rid: r.id, craft: r.craft, services: r.services || [], endpoint: `/api/worker/requests/${r.id}/bill` });
+  if (r.status === 'inspecting' && r.warrantyJob && r.warrantyKind) out.push({ key: 'wstart', label: 'بدأت الإصلاح (ضمان بلا فاتورة)', icon: 'tool', kind: 'primary', endpoint: st, body: { status: 'working' } });
+  else if (r.status === 'inspecting') out.push({ key: 'bill', label: 'أرسل الفاتورة', icon: 'bill', kind: 'primary', open: 'bill', rid: r.id, craft: r.craft, services: r.services || [], endpoint: `/api/worker/requests/${r.id}/bill` });
   if (r.status === 'quoted') out.push({ key: 'wait_bill', label: 'بانتظار موافقة العميل', icon: 'wait', kind: 'secondary', disabled: true });
   if (r.status === 'working') out.push(r.report && r.report.photo
-    ? { key: 'finish', label: 'أنجزت العمل', icon: 'done', kind: 'primary', endpoint: st, body: { status: 'awaiting_payment' } }
-    : { key: 'closing', label: 'أنجزت + صورة بعد', icon: 'camera', kind: 'primary', open: 'closing', rid: r.id, then: { endpoint: st, body: { status: 'awaiting_payment' } } });
+    ? { key: 'finish', label: 'أنجزت العمل', icon: 'done', kind: 'primary', endpoint: st, body: { status: r.warrantyKind ? 'done' : 'awaiting_payment' } }
+    : { key: 'closing', label: 'أنجزت + صورة بعد', icon: 'camera', kind: 'primary', open: 'closing', rid: r.id, then: { endpoint: st, body: { status: r.warrantyKind ? 'done' : 'awaiting_payment' } } });
   if (r.status === 'awaiting_payment') { const amt = r.bill ? r.bill.total : r.price; out.push({ key: 'cash', label: `استلمت ${amt || ''} ريال كاش`.replace('  ', ' '), icon: 'cash', kind: 'primary', endpoint: st, body: { status: 'done', cashReceived: true } }); }
   // البلاغ من داخل الطلب: من القبول حتى 7 أيام بعد الإنهاء، ما لم يكن له بلاغ مفتوح على هذا الطلب
   const wt = c.wticket; const fresh = r.status !== 'done' || now() - (r.doneAt || 0) <= 7 * DAY;
@@ -27,6 +28,10 @@ function forWorker(c) {
 
 function forCustomer(c, v) {
   const r = c.current || c.root; const out = []; const t = c.ticket;
+  if (r.status === 'scheduled' && r.awaitCustomer) {   // دورة الضمان: لا يتحرك الفني قبل موافقة العميل على الموعد
+    out.push({ key: 'rv_ok', label: `أوافق على موعد الزيارة: ${r.scheduledLabel}`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/revisit`, body: { approve: true }, confirm: `الفني نفسه يعود ${r.scheduledLabel} بلا أي كلفة. توافق؟` });
+    out.push({ key: 'rv_no', label: 'لا يناسبني، اقترحوا موعداً آخر', icon: 'no', kind: 'danger', endpoint: `/api/requests/${r.id}/revisit`, body: { approve: false }, confirm: 'يُعاد الأمر للمحل ليقترح موعداً آخر. متأكد؟' });
+  }
   if (['open', 'searching', 'waiting'].includes(r.status)) {   // اختيار الفني من العروض داخل الطلب نفسه
     const offs = Array.isArray(r.offers) ? r.offers : Object.values(r.offers || {});
     for (const o of offs) { const w = d().workers[o.workerId]; if (!w || !o.id) continue; out.push({ key: 'pick_' + o.id, label: `اختيار ${w.name || 'الفني'} · ${Number(o.price) || 0} ريال`, icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/accept`, body: { offerId: o.id } }); }
