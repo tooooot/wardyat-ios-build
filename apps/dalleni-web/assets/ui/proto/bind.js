@@ -263,13 +263,17 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     }).catch(function (e) { tsay(e.message); });
   };
   function tmForm() {
-    return '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="05xxxxxxxx" dir=ltr style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit"><div class="btn wa" onclick="teamAdd()">أضِف</div>' + tmStaged() + '<div class="btn blue" onclick="teamPick()" style="margin-top:8px">📇 اختر من جهات الاتصال (واحداً بعد آخر)</div></div>';
+    return '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="05xxxxxxxx" dir=ltr style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit"><div class="btn wa" onclick="teamAdd()">أضِف</div>' + tmStaged() + '<div class="btn blue" onclick="teamPick()" style="margin-top:8px">📇 اختر من جهات الاتصال (واحداً بعد آخر)</div></div><div style="height:260px"></div>';
   }
+  document.addEventListener('focusin', function (e) {   // لوحة المفاتيح لا تغطي زر «أضِف»: يُرفع إلى أعلى الشاشة عند الكتابة
+    if (!e.target || (e.target.id !== 'tmN' && e.target.id !== 'tmP')) return;
+    setTimeout(function () { var b = document.querySelector('[onclick="teamAdd()"]'); if (b) { b.style.scrollMarginTop = '150px'; b.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 400);
+  });
   var _pTeam = window.pTeam;
   window.pTeam = function () {
     if (TMD && !NM.length) {
       var seg = '<div class=seg><span class="' + (TV == 'camp' ? 'on' : '') + '" onclick="TV=\'camp\';draw()">الحملة</span><span class="' + (TV == 'tree' ? 'on' : '') + '" onclick="TV=\'tree\';draw()">شجرة فريقي</span></div>';
-      if (TV == 'tree') return seg + '<div class=c style="text-align:center;color:#778">لا أحد بعد: ادعُ أول شخص وسيظهر هنا</div>';
+      if (TV == 'tree') return seg + '<div class=c style="text-align:center;color:#223;padding:26px 14px"><div style="font-size:44px">🌱</div><div style="font-size:19px;font-weight:800;margin:8px 0 4px">لا أحد في شجرتك بعد</div><div style="font-size:16px;color:#445;line-height:1.6">اضغط «الحملة» ثم ادعُ أول شخص، وسيظهر هنا باسمه مع عدد من جلبهم.</div></div>';
       return seg + '<div class=imp><div><b>0</b><span>دعوت</span></div><div><b>0</b><span>سجّل</span></div></div>' + tmForm();
     }
     if (TMD && TMADD) return '<div class=seg><span class=on>الحملة</span></div>' + tmForm();
@@ -735,7 +739,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       var m = document.getElementById('dmMs'), near = m.scrollHeight - m.scrollTop - m.clientHeight < 80;
       m.innerHTML = (v.msgs || []).length ? v.msgs.map(function (x) { return '<div style="display:flex;justify-content:' + (x.mine ? 'flex-start' : 'flex-end') + ';margin:6px 0"><div class=msg style="max-width:78%;padding:9px 12px;border-radius:14px;background:' + (x.mine ? '#dcf8c6' : '#fff') + ';box-shadow:0 1px 2px #0002">' + esc(x.text || (x.photo ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + (x.mine ? '<div style="font-size:11px;color:#778;text-align:left">' + (x.read ? '✓✓' : '✓') + '</div>' : '') + '</div></div>'; }).join('') : '<div class=sub style="text-align:center;margin-top:30px">لا رسائل بعد، اكتب أول رسالة</div>';
       if (near || !window.__dmFirst) { m.scrollTop = m.scrollHeight; window.__dmFirst = 1; }
-      var ro = v.readOnly; document.getElementById('dmTx').disabled = !!ro; if (ro) document.getElementById('dmTx').placeholder = 'المراسلة مقفلة';
+      var ro = v.readOnly; document.getElementById('dmTx').disabled = !!ro; if (ro) document.getElementById('dmTx').placeholder = (v.level === 'closed' ? 'أُغلقت المشكلة بقرار · لا يلزمك أي إجراء' : (v.banner || 'المراسلة مقفلة'));
     };
     var load2 = function () { api('/api/me/case/' + id + '/dm/' + encodeURIComponent(party)).then(draw2).catch(function (e) { say(e.message); }); };
     window.__dmFirst = 0; load2(); window.__dmT = DMT = setInterval(load2, 5000);
@@ -797,7 +801,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
       });
       m.innerHTML = sumH + (h || (sumH ? '' : '<div class="wsy msg">لا رسائل بعد. اكتب أول رسالة</div>'));
       if (near || first) { m.scrollTop = m.scrollHeight; first = 0; }
-      var tx = document.getElementById('dmTx'); if (tx && v.readOnly) { tx.disabled = true; tx.placeholder = 'المراسلة مقفلة'; }
+      var tx = document.getElementById('dmTx'); if (tx && v.readOnly) { tx.disabled = true; tx.placeholder = (v.level === 'closed' ? 'أُغلقت المشكلة بقرار · لا يلزمك أي إجراء' : (v.banner || 'المراسلة مقفلة')); }
       BOX = v.box || []; drawBox();
     };
     var BOX = [], ASKB = -1, BBUSY = 0;
@@ -1057,7 +1061,7 @@ document.addEventListener('click', function (e) {
     var W = window.__wa;
     return ROWS.map(function (x) {
       var c = x.closed ? '#9aa4b2' : x.mine ? '#c62828' : '#e8a600';
-      return '<div class=opt2 style="border-right:6px solid ' + c + ';' + (x.closed ? 'opacity:.7' : '') + '" onclick="pgOpen(\'' + esc(x.id) + '\')"><span style="font-size:22px">💬</span><div style="flex:1;min-width:0"><b>' + esc(x.title) + '</b><small style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(x.last) + '</small></div><div style="text-align:left;font-size:11px;color:#778">' + (W && x.at ? W.hm(x.at) : '') + '<br>' + (x.closed ? 'مُغلقة' : x.mine ? '<b style="color:#c62828">عليك الدور</b>' : 'عند ' + esc(x.turn)) + '</div></div>';
+      return '<div class=opt2 style="border-right:6px solid ' + c + ';' + (x.closed ? 'opacity:.7' : '') + '" onclick="pgOpen(\'' + esc(x.id) + '\')"><span style="font-size:22px">💬</span><div style="flex:1;min-width:0"><b>' + esc(x.title) + '</b><small style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.5;margin-top:3px">' + esc(x.last) + '</small></div><div style="text-align:left;font-size:13px;color:#556">' + (W && x.at ? W.hm(x.at) : '') + '<br>' + (x.closed ? 'مُغلقة' : x.mine ? '<b style="color:#c62828">عليك الدور</b>' : 'عند ' + esc(x.turn)) + '</div></div>';
     }).join('');
   }
   var canNew = function () { return (A.role === 'tech' || A.role === 'shop') && base(); };
