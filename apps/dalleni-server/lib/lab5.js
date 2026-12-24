@@ -720,7 +720,15 @@ const SC={
  money:()=>MONEY(),
  settle:()=>SETTLE(),
  autoack:()=>AUTOACK(),
- full:()=>FULL(),
+ full:async()=>{await FULL();
+  // في النهاية: قروب الطلب (مرجع) بأحداثه كلها عند العميل ثم عند المحل
+  await tap('customer',['سجل الطلب والمحادثة','افتح الطلب','سجل الطلب','سباكة'],'العميل يفتح قروب الطلب (مرجع) ليرى أحداث طلبه',{timeout:20,after:2500});
+  await see('customer',['الفني','عرضه','فاتورة'],'قروب الطلب يعرض أحداث الطلب بالترتيب',20);
+  await sleep(3500);
+  await tap('shop',['الطلبات'],'المحل يفتح «الطلبات»',{opt:1,timeout:8,after:1500});
+  await tap('shop',['سباكة · عميل','سباكة'],'المحل يفتح قروب الطلب المنتهي',{timeout:20,after:2500});
+  await see('shop',['قال العميل','الفني','عرضه'],'المحل يرى أحداث الطلب كلها',20);
+  await sleep(3500)},
  crowd:()=>FULL(0,async()=>{
   cap('worker','الفني الآن في مهمة. ثلاثة عملاء آخرون يطلبون سباكة في نفس الدقيقة');
   const j=await (await fetch(location.pathname.replace(/\\/$/,'')+'/crowd',{method:'POST'})).json();
