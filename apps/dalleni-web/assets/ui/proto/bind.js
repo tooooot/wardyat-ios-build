@@ -541,7 +541,8 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   var CATS = { quality: 'العمل غير مكتمل أو عاد الخلل', no_show: 'لم يحضر الفني', price: 'خلاف على السعر', behavior: 'سلوك غير لائق', other: 'أخرى' };
   window.rcAct = function (k) {
     var d = RC[RCID]; if (!d) return; var a = (d.acts || []).filter(function (x) { return x.key == k; })[0]; if (!a) return;
-    if (a.confirm && !confirm(a.confirm)) return;
+    if (a.confirm && window.RCCONF !== k) { window.RCCONF = k; draw(); return; }
+    window.RCCONF = null;
     var post = function (body) { api(a.endpoint, { method: 'POST', body: JSON.stringify(body || a.body || {}) }).then(function () { load(); }).catch(function (e) { say(e.message); }); };
     if (a.open == 'af') { api('/api/me/af/' + RCID).then(function (f) { window.RCAF = f; window.RCSCR = 1; draw(); }).catch(function (e) { say(e.message); }); return; }
     if (a.open == 'complain') { window.RCCAT = { kind: 'c', cats: CATS }; window.RCSCR = 1; draw(); return; }
@@ -586,9 +587,15 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var f = '';
     var comp = '';
     if (d.canSend && (/^(s|a|m|e)$/.test(d.role) || (hd && hd.complaint))) comp = '<div class=wacp><div class=wainp><span>🙂</span><input id=rcTx placeholder="اكتب رسالة…" onkeydown="if(event.key==\'Enter\')rcSend()"><span>📎</span></div><div class=wasend onclick="rcSend()"><span class=ms>send</span><em>إرسال</em></div></div>';
-    var AC = (d.acts || []), main = AC.filter(function (a) { return a.kind == 'primary'; })[0] || null, rest = AC.filter(function (a) { return a !== main; });
+    var AC = (d.acts || []), PK = AC.filter(function (a) { return /^rv_pick/.test(a.key); }); AC = AC.filter(function (a) { return !/^rv_pick/.test(a.key); });
+    var main = AC.filter(function (a) { return a.kind == 'primary'; })[0] || null, rest = AC.filter(function (a) { return a !== main; });
+    var cfA = window.RCCONF && (d.acts || []).filter(function (a) { return a.key == window.RCCONF; })[0];
+    if (cfA) f += '<div style="border:2px solid #e8a600;background:#fff8e1;border-radius:12px;padding:10px;margin:4px 0"><b style="font-size:14px">' + esc(cfA.confirm) + '</b><div style="display:flex;gap:8px;margin-top:8px"><div class="btn" style="flex:1;margin:0" onclick="rcAct(\'' + cfA.key + '\')">نعم</div><div class="btn line" style="flex:1;margin:0" onclick="RCCONF=null;draw()">رجوع</div></div></div>';
+    else {
+    if (PK.length) f += '<div style="font-size:11px;color:#8a7a50;margin:0 4px 3px">اختر الموعد الذي يناسبك (المحل اقترحها بالتنسيق مع الفني)</div>' + PK.map(function (a) { return '<div class="btn" onclick="rcAct(\'' + a.key + '\')">' + esc(a.label) + '</div>'; }).join('');
     if (main) f += '<div style="font-size:11px;color:#8a7a50;margin:0 4px 3px">الإجراء المناسب الآن' + (d.turn && d.turn.hot ? ' · الوقت مناسب للتدخل' : '') + '</div><div class="btn" onclick="rcAct(\'' + main.key + '\')">' + esc(main.label) + '</div>';
     if (rest.length) { if (window.RCMORE) rest.forEach(function (a) { f += '<div class="btn ' + (a.kind == 'danger' ? '' : 'line') + '" ' + (a.kind == 'danger' ? 'style="background:#c62828" ' : '') + 'onclick="RCMORE=0;rcAct(\'' + a.key + '\')">' + esc(a.label) + '</div>'; }); else f += '<div class="btn line" onclick="RCMORE=1;draw()">خيارات أخرى (' + ar(rest.length) + ')</div>'; }
+    }
     if (!comp && !/^(s|a|m|e)$/.test(d.role || '')) comp = '<div class=sub style="text-align:center;padding:8px">القروب سجلّ للرجوع. المراسلة تكون خاصة من شاشة الطلب</div>';
     var pn = ((d.people && ['c', 't', 's', 'a', 'm'].map(function (k) { return d.people[k] && d.people[k].name; }).filter(Boolean)) || []).join('، ');
     var CI = { 'سباكة': '🚰', 'كهرباء': '💡', 'مكيفات': '❄️', 'تكييف': '❄️', 'دهان': '🎨', 'نجارة': '🪚' };
@@ -904,10 +911,10 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     var pe = d.people || {}, ks = ['c', 't', 's', 'a', 'm'].filter(function (k) { return pe[k] && k !== d.role; });
     var dms = ks.map(function (k) { return '<div class="btn line" style="margin:5px 0" onclick="cyDm(\'' + k + '\')">✉️ مراسلة خاصة · ' + esc(pe[k].role || pe[k].name) + '</div>'; }).join('');
     window.__cyActs = d.acts || [];
-    var rvA = (d.acts || []).filter(function (x) { return x.key == 'rv_ok' || x.key == 'rv_no' || x.key == 'rv_wait' || x.key == 'solved_yes'; }), rvH = '';
+    var rvA = (d.acts || []).filter(function (x) { return /^rv_/.test(x.key) || x.key == 'solved_yes'; }), rvH = '';
     if (rvA.length) {
       var kk = window.__cyRvK;
-      rvH = '<div class=c style="border:2px solid #2e9e5b;background:#eefaf2">' + (rvA[0].key == 'solved_yes' ? '<b>✅ أنهى الفني الإصلاح</b><div class=sub style="margin:4px 0 8px">وافق على العمل إذا انحلت المشكلة</div>' : rvA[0].key == 'rv_wait' ? '<b>⏰ حان موعد الزيارة الثانية</b><div class=sub style="margin:4px 0 8px">الفني ينتظر تأكيدك ولن يتحرك قبله</div>' : '<b>📅 اقترح المحل زيارة ثانية بلا أي كلفة</b><div class=sub style="margin:4px 0 8px">لن يتحرك الفني قبل موافقتك</div>') + (kk ? '<b>' + (kk == 'rv_ok' ? 'توافق على الموعد؟' : kk == 'rv_wait' ? 'تأكيد: أنت بالانتظار والفني يتحرك إليك؟' : kk == 'solved_yes' ? 'توافق على العمل وتنحل المشكلة؟' : 'يُعاد الأمر للمحل ليقترح موعداً آخر. متأكد؟') + '</b><div class="btn" onclick="cyRvGo()">نعم</div><div class="btn line" onclick="window.__cyRvK=null;cyRepaint()">رجوع</div>' : rvA.map(function (x) { return '<div class="btn ' + (x.key == 'rv_no' ? 'line' : '') + '" onclick="cyRv(\'' + x.key + '\')">' + esc(x.label) + '</div>'; }).join('')) + '</div>';
+      rvH = '<div class=c style="border:2px solid #2e9e5b;background:#eefaf2">' + (rvA[0].key == 'solved_yes' ? '<b>✅ أنهى الفني الإصلاح</b><div class=sub style="margin:4px 0 8px">وافق على العمل إذا انحلت المشكلة</div>' : rvA[0].key == 'rv_wait' ? '<b>⏰ حان موعد الزيارة الثانية</b><div class=sub style="margin:4px 0 8px">الفني ينتظر تأكيدك ولن يتحرك قبله</div>' : /^rv_pick/.test(rvA[0].key) ? '<b>📅 اقترح المحل مواعيد للزيارة</b><div class=sub style="margin:4px 0 8px">بالتنسيق مع الفني · أنت من يحدد الموعد ولن يتحرك الفني قبله</div>' : '<b>📅 اقترح المحل زيارة ثانية بلا أي كلفة</b><div class=sub style="margin:4px 0 8px">لن يتحرك الفني قبل موافقتك</div>') + '<div class="btn" onclick="cyGroup()">🧾 افتح قروب الطلب واتخذ قرارك فيه</div></div>';
     }
     o.innerHTML = '<div style="background:#233d7b;color:#fff;padding:14px 12px;display:flex;align-items:center;gap:10px"><span id=cyBk style="position:relative;cursor:pointer;display:flex"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><b style="flex:1;font-size:18px">' + esc(d.title || 'الطلب') + '</b></div>' +
       '<div style="flex:1;overflow:auto;padding:12px 14px">' + rvH + tech + '<div class=c><b>مراحل الطلب</b>' + st + '</div>' +
