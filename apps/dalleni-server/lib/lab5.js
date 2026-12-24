@@ -715,7 +715,7 @@ const SC={
   await tap('shop',['سباكة · عميل','سباكة'],'المحل يفتح قروب الطلب المنتهي',{timeout:20,after:2500});
   await see('shop',['قال العميل','الفني','عرضه'],'المحل يرى أحداث الطلب كلها',20);
   await sleep(2500);
-  await call('shop','chatscroll',{top:1});await sleep(1200);
+  await call('shop','reveal',{text:'اضغط لعرض التفاصيل'});await sleep(1200);
   await tap('shop',['اضغط لعرض التفاصيل'],'المحل يضغط بطاقة الفاتورة فتنفتح تفاصيلها',{timeout:15,after:1500});
   await see('shop',['الإجمالي'],'ظهرت بنود الفاتورة وإجماليها',10);
   await sleep(3500)},
