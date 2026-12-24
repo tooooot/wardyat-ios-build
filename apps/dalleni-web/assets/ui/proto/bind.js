@@ -1068,6 +1068,14 @@ document.addEventListener('click', function (e) {
     J(u).then(function (j) { var l = A.role === 'tech' ? (j.assigned || []) : (j.items || []); REQS = l.filter(function (x) { return x && typeof x.id === 'string'; }).slice(0, 15).map(function (x) { return { id: x.id, t: (x.craftName || (window.CRAFT && window.CRAFT[x.craft]) || 'طلب') + (x.statusText ? ' · ' + x.statusText : '') }; }); if (FORM) window.draw(); }).catch(function () {});
   }
   window.pgNew = function () { FORM = { type: '', req: '', text: '', busy: 0 }; loadReqs(); window.draw(); };
+  /* أي إعادة رسم أثناء الكتابة (استطلاع في الخلفية) تُرجع التركيز للخانة ومعه ما كُتب: لا يضيع النص ولا يُسحب الكيبورد */
+  var _pgDraw = window.draw;
+  window.draw = function () {
+    var ae = document.activeElement, had = !!(FORM && ae && ae.id === 'pgTx');
+    var r = _pgDraw.apply(this, arguments);
+    if (had) { var n = document.getElementById('pgTx'); if (n && document.activeElement !== n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) {} } }
+    return r;
+  };
   window.pgNewSet = function (k, v) { if (!FORM) return; FORM[k] = v; if (k === 'type') window.draw(); };
   window.pgNewCancel = function () { FORM = null; window.draw(); };
   window.pgNewSend = function (txt) {
