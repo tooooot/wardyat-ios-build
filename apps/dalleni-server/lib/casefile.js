@@ -130,7 +130,7 @@ function items(c) {
   c.chain.forEach((r, i) => {
     const w = workerOf(r); const p = partnerOf(w);
     if (w) push({ id: 'v' + r.id, type: 'sys', text: `الزيارة ${i + 1} · ${w.name}${p ? ' · ' + p.name : ''}`, at: r.assignedAt || r.createdAt });
-    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', ev: e.type, rid: r.id, actor: actorOf(e, r), ...(e.type === 'quoted' && r.bill ? { amount: r.bill.total } : {}), text: c.role === 'c' ? (e.type === 'cancelled' && e.by && e.by.side !== 'c' ? `أُغلق طلبك${r.closeNote ? `: ${r.closeNote}` : '. نعتذر منك، لم نجد فنياً متاحاً في وقته'}` : e.text) : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
+    for (const e of r.events || []) if (CHAT_EV.includes(e.type) && e.text !== 'قال العميل: ما انحلت' && !(e.type === 'ticket' && c.ticket && STAFF.includes(c.role))) push({ id: `e${r.id}${e.at}${e.type}`, type: 'sys', ev: e.type, rid: r.id, actor: actorOf(e, r), ...(e.type === 'quoted' && r.bill ? { amount: r.bill.total, bill: (r.bill.items || []).map((x) => ({ name: x.name, qty: x.qty, price: x.price })) } : {}), text: c.role === 'c' ? (e.type === 'cancelled' && e.by && e.by.side !== 'c' ? `أُغلق طلبك${r.closeNote ? `: ${r.closeNote}` : '. نعتذر منك، لم نجد فنياً متاحاً في وقته'}` : e.text) : aboutCustomer(e.text), at: e.at, flag: e.type === 'ticket' || e.type === 'dispute' });
     for (const m of r.chat || []) push({ id: m.id, type: 'msg', from: m.from, workerId: m.from === 'worker' ? (m.workerId || r.assignedWorkerId) : undefined, by: m.by, text: m.text, at: m.at, photo: m.photo, voice: m.voice, sec: m.sec });
     if (r.report) push({ id: 'rp' + r.id, type: 'report', from: 'worker', workerId: r.report.workerId, at: r.report.at, fault: r.report.fault, text: r.report.text, voice: r.report.voice, sec: r.report.sec, photo: r.report.photo, result: r.report.result, resultName: RESULT[r.report.result] });
     if (r.review) {   // التقييم بطاقة باسم العميل بعد الإنهاء
@@ -139,7 +139,7 @@ function items(c) {
     }
     if (r.status === 'done' && r.price > 0) {   // إيصال الدفع فقاعة في قروب الطلب: الرقم والمبلغ ومن استلمه
       const rw = workerOf(r);
-      push({ id: 'rc' + r.id, type: 'money', rid: r.id, text: `🧾 إيصال ${String(r.id).toUpperCase()} · ${r.price} ريال · ${r.paymentMethod === 'cash' ? 'كاش' : (r.paymentMethod || 'مدفوع')} · استلمه ${rw ? rw.name : 'الفني'}`, at: r.paidAt || r.doneAt || r.createdAt });
+      push({ id: 'rc' + r.id, type: 'money', rid: r.id, receipt: { no: String(r.id).toUpperCase(), amount: r.price, method: r.paymentMethod === 'cash' ? 'كاش' : (r.paymentMethod || 'مدفوع'), by: rw ? rw.name : 'الفني', at: r.paidAt || r.doneAt || r.createdAt, items: ((r.bill && r.bill.items) || []).map((x) => ({ name: x.name, qty: x.qty, price: x.price })) }, text: `🧾 إيصال ${String(r.id).toUpperCase()} · ${r.price} ريال · ${r.paymentMethod === 'cash' ? 'كاش' : (r.paymentMethod || 'مدفوع')} · استلمه ${rw ? rw.name : 'الفني'}`, at: r.paidAt || r.doneAt || r.createdAt });
     }
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
   });

@@ -605,6 +605,10 @@ async function api(req, res, url) {
     } }
   { const pv = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/requests\/([^/]+)\/revive$/);
     if (pv) { const pt = partners.byToken(pv[1]); const r = pt && db().requests[pv[2]]; if (!r || require('./lib/ladder').people(r).pt?.id !== pt.id) return fail(res, 404, 'غير موجود'); const o = await reviveReq(r, { side: 's', name: pt.name, role: 'المحل' }); return o.ok ? send(res, 200, o) : fail(res, 400, o.error); } }
+  { const pc = p.match(/^\/api\/partner\/([a-f0-9]{32})\/collect(?:\/([^/]+))?$/);
+    if (pc) { const pt = partners.byToken(pc[1]); if (!pt) return fail(res, 404, 'غير موجود'); const SC = require('./lib/shopcollect');
+      if (!pc[2] && m === 'GET') return send(res, 200, { waiting: SC.waiting(pt), owes: SC.owes(pt), remits: SC.remitsOf(pt.id) });
+      if (pc[2] && m === 'POST') { const o = SC.collect(pt, pc[2]); if (!o.ok) return fail(res, 400, o.error); const q = db().requests[o.commission.requestId]; if (q) engine.event(q, 'money', `استلم ${pt.name} عمولة الطلب من الفني: ${o.commission.amount} ريال`, { side: 's', name: pt.name, role: 'المحل' }); const w0 = db().workers[o.commission.workerId]; if (w0 && w0.userId) ping(w0.userId, { title: 'سُجّل تسليمك العمولة ✓', body: `${o.commission.amount} ريال للمحل`, data: { type: 'payment' }, tag: 'pay-' + o.commission.id }); audit('shopCollect', { id: pc[2], by: pt.name }); return send(res, 200, { ok: true }); } } }
   { const pf = m === 'POST' && p.match(/^\/api\/partner\/([a-f0-9]{32})\/(commissions\/([^/]+)\/(void|keep)|workers\/([^/]+)\/cash|payout\/(got|missing))$/);
     if (pf) {
       const pt = partners.byToken(pf[1]); if (!pt) return fail(res, 404, 'غير موجود'); const inv = require('./lib/invoices'); const by = { side: 's', name: pt.name, role: 'المحل' };
@@ -1494,7 +1498,8 @@ function chargeCommission(r, w) {
   const platform = COMMISSION_FLAT(); const sponsor = pt ? partners.sponsorFlat() : 0;
   const dz = districts.nearest(r); const iv = dz ? investors.forDistrict(dz.id) : null; const investor = iv ? investors.flat() : 0;   // مستثمر الحي إن وُجد
   const e = { id: store.id('c'), at: now(), requestId: r.id, workerId: w.id, price: r.price, platform, sponsor, sponsorId: sponsor ? pt.id : null, investor, investorId: investor ? iv.id : null, amount: platform + sponsor + investor, status: 'due' };
-  c.push(e); return e;
+  if (pt && pt.status === 'active') { e.viaShop = pt.id; e.dueAt = e.at; }   // قرار 2026-12-24: المحل يحصّل بعد كل طلب ويحوّل للمالك شهرياً
+  c.push(e); if (e.viaShop && pt.userId) ping(pt.userId, { title: `عمولة طلب ${e.amount} ريال تنتظر استلامك`, body: (w.name || 'فنيك') + ' · سجّل استلامها منه بعد أن يسلّمك', data: { type: 'tasks' }, tag: 'cm-' + e.id }); return e;
 }
 
 // ───── قروب المشكلة (قانون ٩): مسار واحد لكل الأدوار
@@ -2720,6 +2725,9 @@ async function admin(req, res, url, body) {
     let n = 0; for (const e of d.ledger || []) if (e.partnerId === mm[1] && e.ack === 'missing') { if (mm[2] === 'reopen') { e.status = 'accrued'; delete e.paidAt; } delete e.ack; n++; }
     if (!n) return fail(res, 404, 'لا بلاغ صرف'); audit('payoutIssue', { partner: mm[1], how: mm[2] }); store.save(); return send(res, 200, { ok: true });
   }
+  if (p === '/shop-owes' && m === 'GET') return send(res, 200, { items: require('./lib/shopcollect').allOwes() });
+  mm = p.match(/^\/partners\/([^/]+)\/remit$/);
+  if (mm && m === 'POST') { const o = require('./lib/shopcollect').remit(mm[1], req.admin && req.admin.name); if (!o.ok) return fail(res, 400, o.error); audit('shopRemit', { partner: mm[1], amount: o.amount, by: req.admin && req.admin.name }); const pt = (d.partners || {})[mm[1]]; if (pt && pt.userId) ping(pt.userId, { title: 'سُجّل استلام حوالتك الشهرية ✓', body: `${o.amount} ريال عن ${o.orders} طلب`, data: { type: 'payment' }, tag: 'remit' }); return send(res, 200, o); }
   if (p === '/payouts/settle' && m === 'POST') {   // «صرف الشهر»: حصص كل المحلات والمشرفين في تسجيل واحد (المالك يحوّل من بنكه أولاً)
     const lab = !!(req.admin && req.admin.lab); let n = 0; let sum = 0; const who = [];
     for (const x of require('./lib/invoices').payouts(now(), lab)) {
@@ -2960,7 +2968,7 @@ async function admin(req, res, url, body) {
   if (p === '/commissions' && m === 'GET') {
     // العمولات المستحقة للمنصة على الفنيين (الدفع كاش): تُسوّى يدوياً
     const by = {};
-    for (const c of d.commissions || []) { if (c.status !== 'due') continue; const w = d.workers[c.workerId]; const e = (by[c.workerId] = by[c.workerId] || { workerId: c.workerId, name: w ? w.name : '', phone: w ? w.phone : null, due: 0, count: 0 }); e.due += c.amount; e.count++; }
+    for (const c of d.commissions || []) { if (c.status !== 'due' || c.viaShop) continue; const w = d.workers[c.workerId]; const e = (by[c.workerId] = by[c.workerId] || { workerId: c.workerId, name: w ? w.name : '', phone: w ? w.phone : null, due: 0, count: 0 }); e.due += c.amount; e.count++; }
     const items = Object.values(by).sort((a, b) => b.due - a.due);
     return send(res, 200, { items, total: items.reduce((a, x) => a + x.due, 0), flat: COMMISSION_FLAT() });
   }
