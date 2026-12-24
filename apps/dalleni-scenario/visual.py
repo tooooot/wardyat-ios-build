@@ -197,10 +197,20 @@ if SCN == 'warranty':
     exp['warranty'] = len(js) == 1 and js[0].get('warrantyKind') == 'same' and js[0].get('assignedWorkerId') == (org or {}).get('assignedWorkerId') and any('حان موعد' in e.get('text', '') for e in js[0].get('events', [])) and any('أكّد العميل أنه بالانتظار' in e.get('text', '') for e in js[0].get('events', [])) and any('اقترح المحل موعد' in e.get('text', '') for e in js[0].get('events', [])) and any('وافقتَ على موعد' in e.get('text', '') for e in js[0].get('events', []))
     tk = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == (org or {}).get('id') or t.get('requestId') == (js[0] if js else {}).get('warrantyOf')]
     log('بلاغات الصور:', [(t.get('photoAsk') and 1, len(t.get('photoSent') or [])) for t in tk])
+    try:
+        _js = "const cf=require('./lib/casefile');const st=require('./lib/store');const d=st.data();const root=Object.values(d.requests).find(r=>!r.warrantyOf&&Object.values(d.tickets||{}).some(t=>t.requestId===r.id));const c=cf.open({id:'x'},root.id,{who:{role:'owner'}});const v=cf.view(c);console.log(JSON.stringify((v.items||[]).map(i=>String(i.text||'')))); process.exit(0)"
+        _o = subprocess.run(['node', '-e', _js], cwd=SERVER, env=env, capture_output=True, text=True, timeout=60)
+        _tx = ' | '.join(json.loads(_o.stdout.strip().split('\n')[-1]))
+    except Exception as _e:
+        _tx = ''; log('تعذر قراءة قروب الطلب:', str(_e)[:200])
+    log('قروب الطلب عند المالك:', _tx[:1500])
+    exp['warranty_group'] = all(k in _tx for k in ['السباكة تسرب', 'صورة', 'اقترح المحل موعد', 'وافقتَ على موعد', 'أكّد العميل أنه بالانتظار', 'وافق العميل على العمل'])
     exp['warranty_photos'] = bool(tk) and any(t.get('photoAsk') and t.get('photoSent') for t in tk) and any('السباكة تسرب' in (m.get('text') or '') for g in (d.get('pgroups') or {}).values() for m in (g.get('msgs') or []))
     exp['warranty_done'] = bool(js) and bool(js[0].get('report')) and js[0].get('status') == 'done' and bool((js[0].get('confirm') or {}).get('solved'))
     if ok and not exp['warranty']: ok = False; why = 'لم تُنشأ زيارة الضمان المجدولة على الطلب نفسه أو لم يحن موعدها'
     elif ok and not exp['warranty_done']: ok = False; why = 'لم يكتمل: تقرير الفني ثم موافقة العميل على العمل'
+    elif ok and not exp['warranty_photos']: ok = False; why = 'لم يطلب المحل صوراً أو لم يصوّر العميل أو لم يكتب شكواه'
+    elif ok and not exp['warranty_group']: ok = False; why = 'قروب الطلب لا يحوي كل أحداث الضمان من البداية'
 if SCN == 'comp':
     d = json.load(open(os.path.join(DB, 'db.json')))
     ts = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == r.get('id')] if isinstance(d.get('tickets'), dict) else []
