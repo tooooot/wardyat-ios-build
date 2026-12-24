@@ -190,6 +190,14 @@ if SCN == 'revisit':
     log('زيارة أخرى: بلاغات', [(t.get('status'), (t.get('revisit') or {}).get('label')) for t in ts])
     exp['revisit'] = bool(ts) and all(t.get('status') == 'resolved' and (t.get('revisit') or {}).get('at', 0) > 0 for t in ts)
     if ok and not exp['revisit']: ok = False; why = 'لم يُسجَّل موعد الزيارة الأخرى على البلاغ في قاعدة البيانات'
+if SCN == 'warranty':
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    js = [x for x in d['requests'].values() if x.get('warrantyOf') == r.get('id')]
+    log('زيارة الضمان:', [(x.get('status'), x.get('warrantyKind'), bool(x.get('report')), [e.get('text', '')[:40] for e in x.get('events', [])]) for x in js])
+    exp['warranty'] = len(js) == 1 and js[0].get('warrantyKind') == 'same' and js[0].get('assignedWorkerId') == r.get('assignedWorkerId') and any('حان موعد' in e.get('text', '') for e in js[0].get('events', [])) and any('حُدّد موعد' in e.get('text', '') for e in js[0].get('events', []))
+    exp['warranty_done'] = bool(js) and bool(js[0].get('report'))
+    if ok and not exp['warranty']: ok = False; why = 'لم تُنشأ زيارة الضمان المجدولة على الطلب نفسه أو لم يحن موعدها'
+    elif ok and not exp['warranty_done']: ok = False; why = 'لم يُرسل الفني تقرير زيارة الضمان'
 if SCN == 'comp':
     d = json.load(open(os.path.join(DB, 'db.json')))
     ts = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == r.get('id')] if isinstance(d.get('tickets'), dict) else []
