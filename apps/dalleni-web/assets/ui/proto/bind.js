@@ -1094,7 +1094,7 @@ document.addEventListener('click', function (e) {
   var REQS = [];
   function loadReqs() {
     var u = A.role === 'tech' ? '/api/worker/requests' : A.role === 'shop' && A.shopToken ? '/api/partner/' + A.shopToken + '/orders' : null; if (!u) return;
-    J(u).then(function (j) { var l = A.role === 'tech' ? (j.assigned || []) : (j.items || []); REQS = l.filter(function (x) { return x && typeof x.id === 'string'; }).slice(0, 15).map(function (x) { return { id: x.id, t: (x.craftName || (window.CRAFT && window.CRAFT[x.craft]) || 'طلب') + (x.statusText ? ' · ' + x.statusText : '') }; }); if (FORM) window.draw(); }).catch(function () {});
+    J(u).then(function (j) { var l = A.role === 'tech' ? (j.assigned || []) : (j.items || []); REQS = l.filter(function (x) { return x && typeof x.id === 'string'; }).slice(0, 15).map(function (x) { return { id: x.id, t: (x.craftName || (window.CRAFT && window.CRAFT[x.craft]) || 'طلب') + (x.statusText ? ' · ' + x.statusText : '') }; }); var ta0 = document.getElementById('pgTx'); if (FORM && !(ta0 && (ta0.value || FORM.text))) window.draw(); }).catch(function () {});
   }
   window.pgNew = function () { FORM = { type: '', req: '', text: '', busy: 0 }; loadReqs(); window.draw(); };
   /* أي إعادة رسم أثناء الكتابة (استطلاع في الخلفية) تُرجع التركيز للخانة ومعه ما كُتب: لا يضيع النص ولا يُسحب الكيبورد */
