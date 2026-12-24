@@ -519,7 +519,7 @@ pgChase=function(){if(!(AP&&(AP.role=='shop'||AP.role=='sup'||AP.role=='own')))r
  return h+'</div>'};
 
 /* ===== العميل: العروض والتتبع والإيصال والبلاغ من شاشة الطلب الأصلية ===== */
-function openOrd(){if(RQ)try{window.parent.openReal(RQ.id)}catch(e){}}
+function openOrd(){var id=RQ?RQ.id:(M&&(M.end&&M.end.id||M.last));if(id)try{window.parent.openReal(id)}catch(e){}}
 var _drawC=drawC;
 drawC=function(){_drawC();if(!(AP&&AP.role=='cust'&&RQ))return;var el=document.getElementById('Cs');if(!el||document.getElementById('cDet'))return;
  var n=(RQ.offers||[]).length+(RQ.nominated||[]).length,open=/^(open|searching|waiting)$/.test(RQ.status);
