@@ -1531,9 +1531,18 @@ function pgHandle(req, res, m, sub, v, body, cards) {
     const r = PG.create({ reporter: v.role, reporterId: v.id, partnerId: v.partnerId || (db().workers[v.workerId] || {}).partnerId, workerId: v.workerId || null, requestId: body.requestId || null, type: body.type, text: body.text });
     if (!r.ok) return fail(res, 400, r.error); pgNotify(r.group, r.group.level, 'مشكلة جديدة تحتاج قرارك'); return send(res, 200, { ok: true, id: r.group.id });
   }
-  mm = sub && sub.match(/^\/([^/]+)(?:\/(msg|act))?$/); if (!mm) return fail(res, 404, 'غير موجود');
+  mm = sub && sub.match(/^\/([^/]+)(?:\/(msg|act|photo))?$/); if (!mm) return fail(res, 404, 'غير موجود');
   PG.ensureLinked(); const g = PG.all()[mm[1]]; if (!g || !PG.canSee(g, v)) return fail(res, 404, 'غير موجود');
   if (!mm[2] && m === 'GET') return send(res, 200, PG.view(g, v, cards ? cards() : []));
+  if (mm[2] === 'photo' && m === 'POST') {
+    if (v.role !== 'customer' || g.kind !== 'ticket') return fail(res, 403, 'غير مسموح');
+    const t = (db().tickets || {})[g.ref]; if (!t || !t.photoAsk) return fail(res, 400, 'لم يُطلب منك صور');
+    const img = String(body.image || ''); if (!/^data:image\/(jpeg|png);base64,/.test(img) || img.length > 1.5e6) return fail(res, 400, 'الصورة غير صالحة');
+    const cu = db().users[v.id]; const c0 = cu && casefile.open(cu, t.requestId, {}); if (c0) casefile.post(c0, { text: 'صورة المشكلة', photo: img });
+    t.photoSent = (t.photoSent || []).concat([{ at: Date.now() }]); t.photos = (t.photos || 0) + 1; t.log = t.log || []; t.log.push({ at: Date.now(), by: 'customer', text: 'أرسل العميل صورة المشكلة' });
+    store.save(); const pt = (db().partners || {})[t.partnerId]; if (pt && pt.userId) ping(pt.userId, { title: 'وصلتك صورة المشكلة', body: 'افتح الشكوى وقرّر', data: { type: 'warranty', id: t.requestId }, tag: 'ph-' + t.id });
+    return send(res, 200, { ok: true });
+  }
   if (mm[2] === 'msg' && m === 'POST') { const r = PG.post(g, v, body.text); if (!r.ok) return fail(res, 400, r.error); if (v.role !== 'customer') { if (g.customerId && g.reporter === 'customer') { const cu = db().users[g.customerId]; if (cu) push.send(cu, { title: 'ردّ على بلاغك', body: PG.titleOf(g), data: { type: 'pgroup', id: g.id }, tag: 'pg' + g.id }).catch((e) => logErr(e)); } } else pgNotify(g, PG.levelOf(g) === 'closed' ? 'owner' : PG.levelOf(g), 'رسالة العميل في بلاغه'); if (v.role !== 'customer' && !(g.customerId && g.reporter === 'customer')) pgNotify(g, PG.levelOf(g) === 'closed' ? 'owner' : PG.levelOf(g), 'رسالة في مشكلة'); return send(res, 200, { ok: true }); }
   if (mm[2] === 'act' && m === 'POST') { const r = PG.act(g, v, body.act, body.text); if (!r.ok) return fail(res, 400, r.error); if (r.next) pgNotify(g, r.next, 'صُعِّدت إليك مشكلة'); audit('pgAct', { id: g.id, act: body.act, by: v.role }); return send(res, 200, { ok: true }); }
   return fail(res, 404, 'غير موجود');

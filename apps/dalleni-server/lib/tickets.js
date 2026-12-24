@@ -235,6 +235,10 @@ function shopAct(partner, id, { a, workerId, slot }) {
       t.proposal = { action: 'refund', label: `استرداد كامل ${price} ريال`, amount: price, by: partner.name, at: now() }; raise(t, true);
       log(t, `طلب ${partner.name} استرداداً كاملاً ${price} ريال فوق السقف: ينتظر موافقة المالك`, 'supervisor'); store.save(); return { ok: true, ticket: t, up: true };
     }
+    if (a === 'ask_photos') {
+      if (t.photoAsk) return { ok: false, error: 'طُلبت الصور من قبل' };
+      t.photoAsk = { at: now(), by: partner.name }; log(t, `طلب ${partner.name} صوراً من العميل لتوضيح المشكلة`, 'supervisor'); store.save(); return { ok: true, ticket: t, askPhotos: true };
+    }
     if (a === 'deny') { t.proposal = { action: 'reject', label: PROPOSALS.reject, by: partner.name, at: now() }; raise(t); log(t, `قال ${partner.name}: الشكوى لا تثبت، فصعدت للتحقق`, 'supervisor'); store.save(); return { ok: true, ticket: t, up: true }; }
   } else {
     if (a === 'confirm') { t.proposal = { action: 'confirm', label: PROPOSALS.confirm, by: partner.name, at: now() }; raise(t); log(t, `تأكد ${partner.name} من بلاغ فنيه`, 'supervisor'); store.save(); return { ok: true, ticket: t, up: true }; }

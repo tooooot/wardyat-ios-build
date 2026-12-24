@@ -696,7 +696,9 @@ function shopTicket(t, w, pt, base, team) {
   const full = price > 0 ? act('refund_full', `استرجع للعميل كامل المبلغ ${price} ريال`, { confirm: `يُسترجع ${price} ريال للعميل، ويُقسَّم: 50% الفني، 30% المحل، 20% المشرف${price > Math.min(Number(process.env.CLAIM_CAP || 200), price) ? '. فوق السقف: يقرّه المالك' : ''}. متأكد؟`, done: 'سُجّل الاسترجاع' }) : null;
   const half = price > 1 ? act('refund_half', `عوّضه نصف المبلغ ${Math.round(price / 2)} ريال`, { confirm: 'يُقسَّم التعويض: 50% الفني، 30% المحل، 20% المشرف. متأكد؟', done: 'سُجّل التعويض' }) : null;
   const deny = act('deny', 'لا يثبت، ارفعه للمشرف', { confirm: 'يصعد البلاغ للتحقق ولا يُغلق. متأكد؟', done: 'رُفع للتحقق' });
-  const order = t.category === 'no_show' ? [sub, full, redo, rvAm, rvPm, half, deny] : denies ? [redo, rvAm, rvPm, sub, deny, half, full] : [redo, rvAm, rvPm, sub, full, half, deny];
+  const askPh = !t.photoAsk && !t.photoSent ? act('ask_photos', 'اطلب من العميل صوراً للمشكلة', { done: 'طُلبت الصور من العميل' }) : null;
+  const order0 = t.category === 'no_show' ? [sub, full, redo, rvAm, rvPm, half, deny] : denies ? [redo, rvAm, rvPm, sub, deny, half, full] : [redo, rvAm, rvPm, sub, full, half, deny];
+  const order = (askPh ? [askPh] : []).concat(order0);
   const [fix, ...rest] = order.filter(Boolean);
   return { id: `stk:${t.id}`, icon: 'flag', sev: 'critical', what: `${u.name || 'عميل'} يشكو فنيك ${w.name || ''}: ${TCAT().customer[t.category] || 'بلاغ'}`,
     why: [t.text ? `«${String(t.text).slice(0, 100)}»` : null, t.photos ? `${t.photos} صورة في ملف الطلب` : null, rep ? `ردّ الفني: «${rep}»` : 'الفني لم يرد بعد', due].filter(Boolean).join(' · '),

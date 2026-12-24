@@ -150,6 +150,8 @@ function fullMsgs(g) {
     out.push({ at: g.createdAt, sys: true, text: summary(g) });
     out.push({ at: g.createdAt + 1, by: { role: t.reporter === 'worker' ? 'worker' : 'customer' }, said: true, text: `السبب: ${((T[t.reporter] || {})[t.category]) || 'بلاغ'}${t.text ? '\n' + t.text : ''}` });
     for (const x of t.log || []) out.push({ at: x.at, sys: true, text: x.text });
+    if (t.photoAsk) out.push({ at: t.photoAsk.at, by: { role: 'shop' }, said: true, text: '📷 اطلب منك المحل صوراً توضّح المشكلة: صوّرها وأرسلها من الزر أسفل' });
+    for (const x of t.photoSent || []) out.push({ at: x.at, by: { role: 'customer' }, said: true, photo: true, text: '📷 صورة المشكلة' });
     if (t.workerReply) out.push({ at: t.workerReply.at || g.createdAt + 2, by: { role: 'worker' }, said: true, text: t.workerReply.text });
     if (t.customerAnswer) out.push({ at: t.customerAnswer.at || g.createdAt + 3, by: { role: 'customer' }, said: true, text: t.customerAnswer.text });
   } else {
@@ -176,13 +178,13 @@ function viewCustomer(g, v) {
   const lvl = levelOf(g); const A = ['worker', 'shop', 'area', 'owner'];
   const raw = fullMsgs(g).filter((m) => !m.sys && m.by);
   const msgs = [{ at: g.createdAt, sys: true, text: lvl === 'closed' ? 'أُغلق بلاغك. شكراً لصبرك' : 'بلاغك عند فريق معلم ويتابعه المسؤولون. يمكنك الكتابة هنا وسيصلهم' }]
-    .concat(raw.map((m) => ({ at: m.at, sys: false, mine: m.by.role === 'customer', who: m.by.role === 'customer' ? '' : 'فريق معلم', text: m.text })));
-  return { id: g.id, title: titleOf(g), sub: 'فريق معلم', banner: lvl === 'closed' ? 'أُغلق البلاغ' : 'قيد المتابعة', msgs, box: [], members: [], level: lvl, readOnly: lvl === 'closed', kind: g.kind, mine: false };
+    .concat(raw.map((m) => ({ at: m.at, sys: false, mine: m.by.role === 'customer', who: m.by.role === 'customer' ? '' : 'فريق معلم', text: m.text, photo: !!m.photo })));
+  return { id: g.id, title: titleOf(g), sub: 'فريق معلم', banner: lvl === 'closed' ? 'أُغلق البلاغ' : 'قيد المتابعة', msgs, box: ((tk) => (g.kind === 'ticket' && tk && tk.photoAsk && !(tk.photoSent || []).length && lvl !== 'closed') ? [{ label: '📷 صوّر المشكلة وأرسل', photo: true, path: `/api/me/pgroups/${g.id}/photo`, done: 'وصلت صورتك إلى المحل' }] : [])(ticketOf(g)), members: [], level: lvl, readOnly: lvl === 'closed', kind: g.kind, mine: false };
 }
 function view(g, v, cards) {
   if (v.role === 'customer') return viewCustomer(g, v);
   const lvl = levelOf(g);
-  const msgs = fullMsgs(g).map((m) => ({ at: m.at, sys: !!m.sys, mine: !!(m.by && m.by.role === v.role && (m.by.id == null || m.by.id === v.id)), who: m.by ? nameOf(g, m.by.role) || ({ owner: 'المالك', area: 'مشرف الحي', shop: 'المحل', worker: 'الفني', customer: 'العميل' })[m.by.role] : '', text: m.text }));
+  const msgs = fullMsgs(g).map((m) => ({ at: m.at, sys: !!m.sys, mine: !!(m.by && m.by.role === v.role && (m.by.id == null || m.by.id === v.id)), who: m.by ? nameOf(g, m.by.role) || ({ owner: 'المالك', area: 'مشرف الحي', shop: 'المحل', worker: 'الفني', customer: 'العميل' })[m.by.role] : '', text: m.text, photo: !!m.photo }));
   const mem = membersOf(g, lvl);
   return { id: g.id, title: titleOf(g), sub: mem.map((x) => x.name).join(' · '), banner: lvl === 'closed' ? 'أُغلقت المشكلة' : `الدور الآن: ${LV[lvl]}`, msgs, box: box(g, v, cards), members: mem, level: lvl, readOnly: lvl === 'closed', kind: g.kind, mine: lvl === v.role };
 }

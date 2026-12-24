@@ -511,10 +511,28 @@ const SC={
   await tap('customer',['عندي مشكلة'],'العميل: «عندي مشكلة»',{after:1800,timeout:30});
   await tap('customer',['العمل غير مكتمل'],'يختار السبب: «العمل غير مكتمل»',{after:2500});
   await sleep(3000);
+  await dmBack('customer');
+  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي»',{opt:1,timeout:8,after:1500});
+  await tap('customer',['مشاكلي'],'يفتح «مشاكلي»',{timeout:15,after:2000});
+  await tap('customer',['شكوى عميل'],'يفتح قروب بلاغه',{after:2500});
+  await tap('customer',['اكتب رسالتك'],'يضغط خانة الكتابة',{after:500});
+  await type('customer','السباكة تسرب من جديد بعد يومين والعمل لم يكتمل','العميل يكتب شكواه بنفسه');
+  await tap('customer',['إرسال'],'يرسلها',{after:2000});
+  await dmBack('customer');
   await tap('shop',['الطلبات'],'المحل يفتح «الطلبات»',{opt:1,timeout:6,after:1500});
   await tap('shop',['فريق'],'يفتح قسم «فريق»',{timeout:15,after:2500});
   await see('shop',['عليك الدور'],'شكوى العميل ظهرت قروباً عليه دوره',40);
   await tap('shop',['شكوى عميل'],'يفتح قروب الشكوى',{after:2500});
+  await tap('shop',['اطلب من العميل صوراً'],'المحل يطلب من العميل صوراً توضّح المشكلة',{after:1500});
+  await tap('shop',['نعم'],'يؤكد بـ«نعم»',{after:2500});
+  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي» بعد طلب الصور',{opt:1,timeout:8,after:1500});
+  await tap('customer',['مشاكلي'],'يفتح «مشاكلي»',{opt:1,timeout:15,after:2000});
+  await tap('customer',['شكوى عميل'],'يفتح قروب بلاغه',{after:2500});
+  await see('customer',['صوّر المشكلة وأرسل'],'يرى زر تصوير المشكلة بعد طلب المحل',30);
+  await tap('customer',['صوّر المشكلة وأرسل'],'العميل يصوّر المشكلة ويرسل الصورة',{file:1,after:3000});
+  await dmBack('customer');
+  await tap('shop',['شكوى عميل'],'المحل يفتح قروب الشكوى',{opt:1,timeout:6,after:2500});
+  await see('shop',['صورة المشكلة'],'وصلت صورة العميل في القروب',40);
   await see('shop',['حدّد زيارة أخرى'],'صندوق قراره فيه «حدّد زيارة أخرى» مع الموعد',20);
   await tap('shop',['غداً صباحاً'],'المحل يختار موعد الزيارة: غداً صباحاً ٩',{after:1500});
   await tap('shop',['نعم'],'يؤكد بـ«نعم»',{after:2500});
@@ -548,6 +566,7 @@ const SC={
   for(const r of ['shop','area','owner']){
    await tap(r,['رجوع'],'يرجع للقائمة',{opt:1,timeout:3,after:800});
    await tap(r,['الطلبات'],'«'+r+'»: يفتح «الطلبات»',{opt:1,timeout:8,after:1500});
+   await tap(r,['عميل · '],'«'+r+'»: قسم «عميل»',{opt:1,timeout:6,after:1500});
    await tap(r,['سباكة · عميل','سباكة'],'«'+r+'»: يفتح قروب الطلب من قائمته',{timeout:20,after:3000});
    await see(r,['زيارة الضمان','زيارة ثانية','انحلت'],'«'+r+'»: في قروب الطلب أحداث الضمان',25);
    N++;KIND='see';cap(r,'قروب الطلب عند «'+r+'»: أحداث الطلب كاملة');await sleep(1500);
