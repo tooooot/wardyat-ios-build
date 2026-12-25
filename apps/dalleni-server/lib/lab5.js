@@ -658,7 +658,7 @@ const SC={
   await invite2('shop','فني','0500000011');
   await invite2('shop','فني','0500000012');
   N++;KIND='see';cap('shop','المحل وظّف فنيين: دعوتان أُرسلتا ولم ينضم أحد');await sleep(3000);
-  await fetch(location.pathname.replace(/\/$/,'')+'/overdue',{method:'POST'});await sleep(8000);
+  await fetch(location.pathname.replace(/\\/$/,'')+'/overdue',{method:'POST'});await sleep(8000);
   await tap('area',['الطلبات'],'المشرف يفتح «الطلبات»: انتهت مهلة المحل فوصله الطلب',{opt:1,timeout:8,after:1500});
   await tap('area',['عميل · '],'قسم «عميل»',{opt:1,timeout:6,after:1500});
   await tap('area',['سباكة'],'المشرف يفتح قروب الطلب',{timeout:25,after:2500});
@@ -668,7 +668,7 @@ const SC={
   await invite2('area','محل','0500000021');
   await invite2('area','محل','0500000022');
   N++;KIND='see';cap('area','المشرف وظّف محلين: دعوتان ولم ينضم أحد');await sleep(3000);
-  await fetch(location.pathname.replace(/\/$/,'')+'/overdue',{method:'POST'});await sleep(8000);
+  await fetch(location.pathname.replace(/\\/$/,'')+'/overdue',{method:'POST'});await sleep(8000);
   await tap('owner',['الطلبات'],'المالك يفتح «الطلبات»: انتهت مهلة المشرف فوصله الطلب',{opt:1,timeout:8,after:1500});
   await tap('owner',['عميل · '],'قسم «عميل»',{opt:1,timeout:6,after:1500});
   await tap('owner',['سباكة'],'المالك يفتح قروب الطلب',{timeout:25,after:2500});
