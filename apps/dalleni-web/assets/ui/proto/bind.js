@@ -192,7 +192,17 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   })();
 
   /* ===== فريقي: الحملة من دعواتك الحقيقية ===== */
-  var TMD = null, TMI = [], TMADD = false, TMNEWEST = false;
+  var TMD = null, TMI = [], TMADD = false, TMNEWEST = false, TMHIRE = null;
+  window.teamHire = function (h) { TMHIRE = h; TMADD = true; window.TV = 'camp'; window.RCON = 0; window.FL = 0; window.TAB = 'team'; window.RCSCR = 0; TMCAND = null; draw(); };
+  var TMCAND = null;
+  function tmCand() {
+    if (!TMHIRE || !TMHIRE.districtId || A.role === 'shop' || A.role === 'tech') return '';
+    if (TMCAND === null) { TMCAND = []; tapi('/api/admin/districts/' + TMHIRE.districtId + '/candidates?craft=' + encodeURIComponent(TMHIRE.craft || '')).then(function (j) { TMCAND = (j && j.items) || []; draw(); }).catch(function () { TMCAND = []; }); return '<div class=sub>جارٍ تحميل مرشّحي الحي…</div>'; }
+    if (!TMCAND.length) return '<div class=sub>لا مرشّحين جاهزين في هذا الحي: اكتب رقماً</div>';
+    return '<div style="font-weight:800;margin:6px 0">مرشّحو الحي (من خرائط Google)</div>' + TMCAND.map(function (c, i) { return '<div class=l style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><span>' + uesc(c.name) + ' · <small>' + ar(c.km) + ' كم</small></span><b onclick="teamCandAdd(' + i + ')" style="color:#1a9d55;cursor:pointer">أضِف</b></div>'; }).join('');
+  }
+  window.teamCandAdd = function (i) { var c = TMCAND && TMCAND[i]; if (!c || !c.phone) return; TMST.push({ name: c.name, phone: c.phone }); TMCAND.splice(i, 1); window.teamAddAll(); };
+  window.teamHireOff = function () { TMHIRE = null; draw(); };
   function teamState(i) { if (i.status === 'linked') return 3; var n = (i.stg && i.stg.n != null) ? +i.stg.n : 1; return n >= 5 ? 3 : n >= 3 ? 2 : n === 2 ? 1 : 0; }
   window.tmOrders = function (r) { return TMD && TMD.orders != null ? ar(TMD.orders) : ar(r * 3); };
   window.tmEarn = function (r, p) { return TMD && TMD.earned != null ? ar(TMD.earned) : ar(r * 3 * p); };
@@ -220,7 +230,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (TMST.length) return window.teamAddAll();
     var n = (document.getElementById('tmN') || {}).value || '', p = (document.getElementById('tmP') || {}).value || '';
     if (!p.trim()) { tsay('اكتب رقم الجوال'); return; }
-    var P = tmPaths(), b = Object.assign({ items: [{ name: n.trim(), phone: p.trim() }] }, P.extra);
+    var P = tmPaths(), b = Object.assign({ items: [{ name: n.trim(), phone: p.trim() }] }, P.extra, TMHIRE ? { hire: { rid: TMHIRE.rid, craft: TMHIRE.craft, district: TMHIRE.district } } : {});
     tapi(P.add, { method: 'POST', body: JSON.stringify(b) }).then(function (j) {
       if (j && j.failed && j.failed.length) { tsay('تعذّر: ' + (j.failed[0].error || '')); return; }
       TMADD = false; ['tmN', 'tmP'].forEach(function (k) { var e = document.getElementById(k); if (e) e.value = ''; }); tmReload();
@@ -254,7 +264,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var n = (document.getElementById('tmN') || {}).value || '', p = (document.getElementById('tmP') || {}).value || '';
     var list = TMST.slice(); if (p.trim()) list.push({ name: n.trim(), phone: p.trim() });
     if (!list.length) { tsay('اختر أو اكتب رقماً'); return; }
-    var P = tmPaths(), b = Object.assign({ items: list }, P.extra);
+    var P = tmPaths(), b = Object.assign({ items: list }, P.extra, TMHIRE ? { hire: { rid: TMHIRE.rid, craft: TMHIRE.craft, district: TMHIRE.district } } : {});
     tapi(P.add, { method: 'POST', body: JSON.stringify(b) }).then(function (j) {
       var f = (j && j.failed) || [], a = (j && j.added) || [];
       TMST = f.length ? list.filter(function (x) { return f.some(function (y) { return (y.name || '') === (x.name || x.phone); }); }) : [];
@@ -263,7 +273,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     }).catch(function (e) { tsay(e.message); });
   };
   function tmForm() {
-    return '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="05xxxxxxxx" dir=ltr style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit"><div class="btn wa" onclick="teamAdd()">أضِف</div>' + tmStaged() + '<div class="btn blue" onclick="teamPick()" style="margin-top:8px">📇 اختر من جهات الاتصال (واحداً بعد آخر)</div></div><div style="height:260px"></div>';
+    return (TMHIRE ? '<div class=c style="background:#fff3cf;border:2px solid #c99700;padding:12px;margin-bottom:8px"><b>حملة توظيف لهذا الطلب</b><div style="margin-top:4px">التخصص: ' + uesc(TMHIRE.craftName || '') + (TMHIRE.district ? ' · الحي: ' + uesc(TMHIRE.district) : '') + '</div><div class=sub style="margin-top:4px">' + (A.role === 'shop' ? 'اكتب أرقام جهات الاتصال التي تعرفها: ليس عندك قائمة جاهزة' : 'اختر من مرشّحي الحي أو اكتب رقماً') + '</div>' + tmCand() + '<div onclick="teamHireOff()" style="color:#c62828;cursor:pointer;margin-top:6px">إلغاء الحملة</div></div>' : '') + '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="05xxxxxxxx" dir=ltr style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit"><div class="btn wa" onclick="teamAdd()">أضِف</div>' + tmStaged() + '<div class="btn blue" onclick="teamPick()" style="margin-top:8px">📇 اختر من جهات الاتصال (واحداً بعد آخر)</div></div><div style="height:260px"></div>';
   }
   document.addEventListener('focusin', function (e) {   // لوحة المفاتيح لا تغطي زر «أضِف»: يُرفع إلى أعلى الشاشة عند الكتابة
     if (!e.target || (e.target.id !== 'tmN' && e.target.id !== 'tmP')) return;
@@ -546,6 +556,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     window.RCCONF = null;
     var post = function (body) { api(a.endpoint, { method: 'POST', body: JSON.stringify(body || a.body || {}) }).then(function () { load(); }).catch(function (e) { say(e.message); }); };
     if (a.open == 'af') { api('/api/me/af/' + RCID).then(function (f) { window.RCAF = f; window.RCSCR = 1; draw(); }).catch(function (e) { say(e.message); }); return; }
+    if (a.open == 'team') { window.teamHire(Object.assign({ rid: RCID }, a.team || {})); return; }
     if (a.open == 'photo') {
       var HD = (function () { var w = window; try { while (w !== w.parent && w.parent.location.origin === w.location.origin) w = w.parent; } catch (e) {} return w.document; })(); var inp = HD.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.style.display = 'none'; HD.body.appendChild(inp);
       inp.onchange = function () { var f = inp.files && inp.files[0]; inp.remove(); if (!f) return; var fr = new FileReader(); fr.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); post({ image: c.toDataURL('image/jpeg', 0.72) }); }; im.src = fr.result; }; fr.readAsDataURL(f); };

@@ -220,8 +220,20 @@ if SCN == 'escalate':
     iw = [i for i in inv if str(i.get('phone', '')).endswith(('500000011', '500000012')) and i.get('type') == 'worker']; ish = [i for i in inv if str(i.get('phone', '')).endswith(('500000021', '500000022')) and i.get('type') == 'shop']
     exp['escalate_ticket'] = any(t.get('noSame') and t.get('status') == 'open_admin' for t in tk)
     exp['escalate_invites'] = len(iw) == 2 and len(ish) == 2
+    exp['hire_prefill'] = all(i.get('hireCraft') == 'plumbing' and i.get('hireFor') for i in iw + ish)
     if ok and not exp['escalate_ticket']: ok = False; why = 'لم يصل الطلب إلى المالك بعد «ما انحلت» وانتهاء مهلتي المحل والمشرف'
     elif ok and not exp['escalate_invites']: ok = False; why = 'لم تُنشأ دعوتا الفنيين من المحل أو دعوتا المحلين من المشرف'
+    elif ok and not exp['hire_prefill']: ok = False; why = 'الدعوات لم تحفظ تخصص الطلب ورقمه من زر «وظّف»'
+if SCN == 'hirejoin':
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    inv = [i for i in (d.get('invites') or {}).values() if str(i.get('phone', '')).endswith('500000011') and i.get('type') == 'worker']
+    jw = [w for w in (d.get('workers') or {}).values() if str(w.get('phone', '')).endswith('500000011')]
+    tk = list((d.get('tickets') or {}).values())
+    log('دعوة:', [(i.get('hireCraft'), bool(i.get('hireFor')), bool(i.get('doneAt'))) for i in inv], 'فني منضم:', [(w.get('partnerId') is not None, w.get('verified')) for w in jw])
+    exp['hire_prefill'] = bool(inv) and all(i.get('hireCraft') == 'plumbing' and i.get('hireFor') for i in inv)
+    exp['joined'] = bool(jw) and all(w.get('partnerId') and w.get('verified') for w in jw) and all(i.get('doneAt') for i in inv)
+    if ok and not exp['hire_prefill']: ok = False; why = 'دعوة «وظّف» لم تحفظ التخصص أو رقم الطلب'
+    elif ok and not exp['joined']: ok = False; why = 'لم ينضم الفني المدعو إلى فريق المحل في قاعدة البيانات'
 if SCN == 'comp':
     d = json.load(open(os.path.join(DB, 'db.json')))
     ts = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == r.get('id')] if isinstance(d.get('tickets'), dict) else []
