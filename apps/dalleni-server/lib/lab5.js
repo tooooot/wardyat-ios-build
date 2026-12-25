@@ -787,7 +787,7 @@ const SC={
   N++;KIND='see';cap('customer','ملف منشئ الفاتورة: رقمه وتقييمه وآراء الناس وأعماله ووسائط المراسلة');await sleep(2500);
   await tap('customer',['مراسلة خاصة'],'يضغط «مراسلة خاصة» من ملفه',{after:1800,timeout:15});
   await tap('customer',['اكتب رسالة خاصة'],'يضغط خانة الرسالة',{after:600,timeout:10});
-  await type('customer','من أنشأ هذه الفاتورة؟ أريد تفصيلاً','يكتب سؤاله');
+  await type('customer','الباب الخلفي لو سمحت','يكتب سؤاله');
   await tap('customer',['إرسال خاص'],'يرسلها',{after:2000});
   await tap('customer',['رجوع'],'يرجع إلى ملفه',{opt:1,timeout:6,after:1200});
   await tap('customer',['رجوع للطلب'],'يغلق الملف',{opt:1,timeout:6,after:1200});
