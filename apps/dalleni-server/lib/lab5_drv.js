@@ -78,7 +78,7 @@
     return null;
   }
   function wheel(dy) {
-    try { protoDocs(document, 0, 0, []).forEach(function (D) { var m = D.d.getElementById('main') || D.d.scrollingElement || D.d.body; m.scrollTop += dy; (D.d.scrollingElement || D.d.body).scrollTop += dy; }); } catch (_) {}
+    try { protoDocs(document, 0, 0, []).forEach(function (D) { var pg = D.d.getElementById('prsPg'); if (pg) pg.scrollTop += dy; var m = D.d.getElementById('main') || D.d.scrollingElement || D.d.body; m.scrollTop += dy; (D.d.scrollingElement || D.d.body).scrollTop += dy; }); } catch (_) {}
     var v = document.querySelector('flutter-view') || document.querySelector('flt-glass-pane') || document.body;
     v.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, clientX: innerWidth / 2, clientY: innerHeight * 0.6, bubbles: true, cancelable: true }));
   }
