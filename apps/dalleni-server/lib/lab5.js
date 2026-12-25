@@ -790,7 +790,8 @@ const SC={
   await tap('customer',['ف'],'يضغط دائرة منشئ الفاتورة (الفني) بجانب صندوقها',{timeout:20,after:2000});
   await see('customer',['الرقم'],'بيانات الشخص: رقمه ظاهر',15);
   await see('customer',['آراء العملاء'],'بيانات الشخص: آراء الناس فيه وتقييمه وعدد أعماله',15);
-  await see('customer',['الوسائط والمراسلة بيننا'],'بيانات الشخص: الوسائط والمراسلة بيني وبينه',15);
+  await see('customer',['اتصال'],'بيانات الشخص: زر الاتصال',15);
+  await gone('customer',['واتساب'],'زر واتساب محذوف',1500);
   await see('customer',['معرض الأعمال'],'ملفه: معرض أعماله (صور مرفوعة)',15);
   await see('customer',['بيانات السيارة'],'ملفه: بيانات سيارته',15);
   await see('customer',['تويوتا'],'نوع السيارة ظاهر',10);
@@ -811,7 +812,14 @@ const SC={
   await tap('customer',['العمل غير مكتمل'],'يختار السبب',{after:2500});
   await call('customer','chatscroll',{});await sleep(1500);
   await see('customer',['شكوى على هذا الطلب'],'الشكوى سُجّلت داخل القروب نفسه',20);
-  await sleep(3000)},
+  await tap('customer',['ملفي'],'يفتح تبويب «ملفي»',{timeout:15,after:1800});
+  await tap('customer',['ملفي الشخصي'],'يفتح ملفه الشخصي (نفس صفحة الملف)',{timeout:15,after:2000});
+  await see('customer',['أضف صورتك'],'ملفي: خطوة واحدة ناقصة بنقطة حمراء',15);
+  N++;KIND='see';cap('customer','ملفي: دائرة كبيرة وعليها كاميرا لتغيير الصورة');await sleep(2500);
+  await tap('customer',['رجوع'],'يرجع إلى «ملفي»',{timeout:6,after:1200});
+  await tap('customer',['الإعدادات'],'يفتح «الإعدادات»',{timeout:10,after:1500});
+  await see('customer',['تسجيل الخروج'],'الإعدادات: الحساب وتسجيل الخروج',15);
+  N++;KIND='see';cap('customer','الإعدادات صفحة منفصلة عن الملف');await sleep(2500)},
  pgroups:async()=>{
   await common();
   await tap('worker',['الطلبات'],'الفني يفتح «الطلبات»',{opt:1,timeout:6,after:1500});
