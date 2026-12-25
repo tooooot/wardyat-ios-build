@@ -478,12 +478,12 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       if (fb) { h += box(fb); fb = ''; }
       if (it.at) { var dd = dayw(it.at); if (dd !== last) { last = dd; h += '<div class=wdt>' + dd + '</div>'; } }
       if (it.type == 'msg' || it.type == 'note') h += wb(it.mine ? 'me' : 'ot', who, txt || (it.photo ? '📷 صورة' : it.voice ? '🎤 رسالة صوتية' : ''), it.at, it.type == 'note' ? '🔒 ملاحظة داخلية' : '');
-      else if (it.type == 'offer') h += ccard(d, it, { k: 'offer', ic: '💰', t: 'عرض سعر', big: ar(it.price || 0) + ' ريال', body: it.chosen ? '✔ اختاره العميل' : (it.shopName ? esc(it.shopName) : ''), who: who || 'الفني', side: 't' });
-      else if (it.type == 'report') h += ccard(d, it, { k: 'report', ic: '📋', t: 'تقرير الزيارة', body: txt + (it.photo ? '<div class=cdp>📷 صورة بعد الإصلاح</div>' : ''), who: who || 'الفني', side: 't' });
+      else if (it.type == 'offer') h += ccard(d, it, { k: 'offer', ic: '💰', t: 'عرض سعر', big: ar(it.price || 0) + ' ريال', body: it.chosen ? '✔ اختاره العميل' : (it.shopName ? esc(it.shopName) : ''), more: '<div class=cdl><span>المحل</span><b>' + esc(it.shopName || '—') + '</b></div><div class=cdl><span>التقييم</span><b>' + (it.rating ? '★ ' + ar(it.rating) + ' (' + ar(it.ratingCount || 0) + ')' : 'جديد') + '</b></div><div class=cdl><span>أعمال سابقة</span><b>' + ar(it.jobs || 0) + '</b></div>', who: who || 'الفني', side: 't' });
+      else if (it.type == 'report') h += ccard(d, it, { k: 'report', ic: '📋', t: 'تقرير الزيارة', body: txt + (it.photo ? '<div class=cdp>📷 صورة بعد الإصلاح</div>' : '') + '<div class=sub>اضغط للتفاصيل</div>', more: '<div class=cdl><span>النتيجة</span><b>' + esc(it.fault || it.result || 'تم الإصلاح') + '</b></div><div class=cdt style="white-space:pre-wrap">' + esc(it.text || '') + '</div>' + (it.photo ? '<div class=cdp>📷 صورة بعد الإصلاح مرفقة في الطلب</div>' : ''), who: who || 'الفني', side: 't' });
       else if (it.type == 'money' && it.receipt) h += ccard(d, it, { k: 'receipt', ic: '🧾', t: 'إيصال ' + esc(it.receipt.no), big: ar(it.receipt.amount || 0) + ' ريال', body: esc(it.receipt.method) + ' · استلمه ' + esc(it.receipt.by), who: it.receipt.by, side: 't', more: '<div class=cdl><span>رقم الإيصال</span><b>' + esc(it.receipt.no) + '</b></div><div class=cdl><span>المبلغ</span><b>' + ar(it.receipt.amount || 0) + ' ريال</b></div><div class=cdl><span>طريقة الدفع</span><b>' + esc(it.receipt.method) + '</b></div><div class=cdl><span>استلمه</span><b>' + esc(it.receipt.by) + '</b></div>' + (it.receipt.items || []).map(function (x) { return '<div class=cdl><span>' + esc(x.name) + ' × ' + ar(x.qty) + '</span><b>' + ar(x.price * x.qty) + '</b></div>'; }).join('') });
       else if (it.type == 'money') h += ccard(d, it, { k: 'cash', ic: '💵', t: 'الدفع', body: txt, who: (it.actor && it.actor.name) || '', side: (it.actor && it.actor.side) || 'c' });
       else if (it.type == 'sys' && /^الزيارة/.test(it.text || '')) h += '<div class=cdv><span>' + txt + '</span></div>';
-      else if (it.type == 'sys' && it.ev == 'review') h += ccard(d, it, { k: 'stars', ic: '⭐', t: 'تقييم', big: '★'.repeat(it.stars || 5) + '☆'.repeat(5 - (it.stars || 5)), body: txt.replace(/^قيّم /, ''), who: (it.actor && it.actor.name) || '', side: 'c' });
+      else if (it.type == 'sys' && it.ev == 'review') h += ccard(d, it, { k: 'stars', ic: '⭐', t: 'تقييم', big: '★'.repeat(it.stars || 5) + '☆'.repeat(5 - (it.stars || 5)), body: txt.replace(/^قيّم /, '') + '<div class=sub>اضغط للتفاصيل</div>', more: '<div class=cdt style="white-space:pre-wrap">' + esc(it.text || '') + '</div>', who: (it.actor && it.actor.name) || '', side: 'c' });
       else if (it.type == 'sys' && it.ev == 'quoted') h += ccard(d, it, { k: 'invoice', ic: '🧾', t: 'فاتورة', big: ar(it.amount || 0) + ' ريال', body: 'اضغط لعرض التفاصيل', who: (it.actor && it.actor.name) || 'الفني', side: 't', more: (it.bill || []).map(function (x) { return '<div class=cdl><span>' + esc(x.name) + ' × ' + ar(x.qty) + '</span><b>' + ar(x.price * x.qty) + ' ريال</b></div>'; }).join('') + '<div class="cdl tot"><span>الإجمالي</span><b>' + ar(it.amount || 0) + ' ريال</b></div>' });
       else if (it.type == 'sys' && it.ok != null && /انحلت|ما انحلت/.test(it.text || '')) h += ccard(d, it, { k: it.ok ? 'ok' : 'no', ic: it.ok ? '✅' : '⚠️', t: it.ok ? 'انحلت المشكلة' : 'لم تنحلّ', body: '', who: members0(d).c, side: 'c' });
       else if (it.type == 'sys' && ST[it.ev]) h += ccard(d, it, { k: 'st st-' + it.ev, ic: ST[it.ev][0], t: ST[it.ev][1], body: txt, who: (it.actor && it.actor.name) || '', side: (it.actor && it.actor.side) || '' });
@@ -1090,7 +1090,7 @@ document.addEventListener('click', function (e) {
       return '<div class=opt2 style="border-right:6px solid ' + c + ';' + (x.closed ? 'opacity:.7' : '') + '" onclick="pgOpen(\'' + esc(x.id) + '\')"><span style="font-size:22px">💬</span><div style="flex:1;min-width:0"><b>' + esc(x.title) + '</b><small style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.5;margin-top:3px">' + esc(x.last) + '</small></div><div style="text-align:left;font-size:13px;color:#556">' + (W && x.at ? W.hm(x.at) : '') + '<br>' + (x.closed ? 'مُغلقة' : x.mine ? '<b style="color:#c62828">عليك الدور</b>' : 'عند ' + esc(x.turn)) + '</div></div>';
     }).join('');
   }
-  var canNew = function () { return A.role === 'shop' && base(); };
+  var canNew = function () { return (A.role === 'tech' || A.role === 'shop') && base(); };
   function newBtn() { return canNew() ? '<div class="btn" style="margin:8px 0" onclick="pgNew()">＋ مشكلة أو طلب</div>' : ''; }
   var REQS = [];
   function loadReqs() {
@@ -1130,6 +1130,15 @@ document.addEventListener('click', function (e) {
   if (A.role === 'shop' || A.role === 'sup' || A.role === 'own') {
     window.__pTCbase = null;
     window.pTC = function () { return '<div style="padding:0 14px"><div class=sub style="text-align:center;margin:10px 0">كل مشكلة قروب مع المسؤولين عن حلها</div>' + body() + '</div>'; };
+  }
+  if (A.role === 'tech') {   // نظام داخلي: مشاكل الفريق بلا عملاء
+    var _o = window.pOrders;
+    window.pOrders = function () {
+      if (window.FL) return _o.apply(this, arguments);
+      var seg = '<div class=seg style="margin:6px 14px"><span class="' + (WSEG ? '' : 'on') + '" onclick="WSEGSET(0)">طلباتي</span><span class="' + (WSEG ? 'on' : '') + '" onclick="WSEGSET(1)">مشاكل الفريق' + (window.__TCN ? ' · ' + ar(window.__TCN) : '') + '</span></div>';
+      return WSEG ? seg + '<div style="padding:0 14px">' + body() + '</div>' : seg + _o.apply(this, arguments);
+    };
+    window.WSEGSET = function (v) { WSEG = v; window.draw(); };
   }
 })();
 
