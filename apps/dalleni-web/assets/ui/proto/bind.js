@@ -545,6 +545,11 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     window.RCCONF = null;
     var post = function (body) { api(a.endpoint, { method: 'POST', body: JSON.stringify(body || a.body || {}) }).then(function () { load(); }).catch(function (e) { say(e.message); }); };
     if (a.open == 'af') { api('/api/me/af/' + RCID).then(function (f) { window.RCAF = f; window.RCSCR = 1; draw(); }).catch(function (e) { say(e.message); }); return; }
+    if (a.open == 'photo') {
+      var HD = (function () { var w = window; try { while (w !== w.parent && w.parent.location.origin === w.location.origin) w = w.parent; } catch (e) {} return w.document; })(); var inp = HD.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment'); inp.style.display = 'none'; HD.body.appendChild(inp);
+      inp.onchange = function () { var f = inp.files && inp.files[0]; inp.remove(); if (!f) return; var fr = new FileReader(); fr.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); post({ image: c.toDataURL('image/jpeg', 0.72) }); }; im.src = fr.result; }; fr.readAsDataURL(f); };
+      inp.click(); return;
+    }
     if (a.open == 'complain') { window.RCCAT = { kind: 'c', cats: CATS }; window.RCSCR = 1; draw(); return; }
     if (a.open == 'wreport') { window.RCCAT = { kind: 'w', cats: d.reportCats || {}, ep: a.endpoint }; draw(); return; }
     if (a.open == 'loc' && a.endpoint) { var g = (typeof GEO == 'function') ? GEO() : navigator.geolocation; var b0 = a.body || {}; if (g) g.getCurrentPosition(function (p) { post(Object.assign({}, b0, { lat: p.coords.latitude, lng: p.coords.longitude })); }, function () { post(b0); }, { timeout: 4000 }); else post(b0); return; }
@@ -623,7 +628,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (!GL.length) return '<div class=sub style="text-align:center;margin-top:40px">لا طلبات بعد</div>';
     return '<div style="margin:0 -4px">' + GL.map(function (g) {
       var ic = ICON[String(g.title).split(' · ')[0]] || '🛠️', hot = g.needs;
-      return '<div class=grow onclick="try{window.parent.' + (/^(done|cancelled|expired)$/.test(g.status) ? 'openReal' : 'openCycle') + '(\'' + esc(g.id) + '\')}catch(e){}" style="display:flex;gap:10px;align-items:center;padding:11px 8px;border-bottom:1px solid #e6e1d8;background:#fff;cursor:pointer">' +
+      return '<div class=grow onclick="try{window.parent.' + (/^(done|cancelled|expired)$/.test(g.status) || g.grp ? 'openReal' : 'openCycle') + '(\'' + esc(g.id) + '\')}catch(e){}" style="display:flex;gap:10px;align-items:center;padding:11px 8px;border-bottom:1px solid #e6e1d8;background:#fff;cursor:pointer">' +
         '<div style="width:46px;height:46px;border-radius:50%;background:' + (g.complaint ? '#fde3e1' : '#e8edf8') + ';display:flex;align-items:center;justify-content:center;font-size:23px;flex:none">' + ic + '</div>' +
         '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(g.title) + '</b><span style="font-size:11px;color:' + (hot ? '#1a9d55' : '#889') + ';flex:none">' + whenTxt(g.at) + '</span></div>' +
         '<div style="display:flex;justify-content:space-between;gap:6px;margin-top:3px"><span style="font-size:13px;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (g.complaint ? '⚠ ' : '') + esc(g.last || STEP[g.status] || '') + '</span>' +
@@ -911,11 +916,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     var pe = d.people || {}, ks = ['c', 't', 's', 'a', 'm'].filter(function (k) { return pe[k] && k !== d.role; });
     var dms = ks.map(function (k) { return '<div class="btn line" style="margin:5px 0" onclick="cyDm(\'' + k + '\')">✉️ مراسلة خاصة · ' + esc(pe[k].role || pe[k].name) + '</div>'; }).join('');
     window.__cyActs = d.acts || [];
-    var rvA = (d.acts || []).filter(function (x) { return /^rv_/.test(x.key) || x.key == 'solved_yes'; }), rvH = '';
-    if (rvA.length) {
-      var kk = window.__cyRvK;
-      rvH = '<div class=c style="border:2px solid #2e9e5b;background:#eefaf2">' + (rvA[0].key == 'solved_yes' ? '<b>✅ أنهى الفني الإصلاح</b><div class=sub style="margin:4px 0 8px">وافق على العمل إذا انحلت المشكلة</div>' : rvA[0].key == 'rv_wait' ? '<b>⏰ حان موعد الزيارة الثانية</b><div class=sub style="margin:4px 0 8px">الفني ينتظر تأكيدك ولن يتحرك قبله</div>' : /^rv_pick/.test(rvA[0].key) ? '<b>📅 اقترح المحل مواعيد للزيارة</b><div class=sub style="margin:4px 0 8px">بالتنسيق مع الفني · أنت من يحدد الموعد ولن يتحرك الفني قبله</div>' : '<b>📅 اقترح المحل زيارة ثانية بلا أي كلفة</b><div class=sub style="margin:4px 0 8px">لن يتحرك الفني قبل موافقتك</div>') + '<div class="btn" onclick="cyGroup()">🧾 افتح قروب الطلب واتخذ قرارك فيه</div></div>';
-    }
+    var rvH = '';
     o.innerHTML = '<div style="background:#233d7b;color:#fff;padding:14px 12px;display:flex;align-items:center;gap:10px"><span id=cyBk style="position:relative;cursor:pointer;display:flex"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><b style="flex:1;font-size:18px">' + esc(d.title || 'الطلب') + '</b></div>' +
       '<div style="flex:1;overflow:auto;padding:12px 14px">' + rvH + tech + '<div class=c><b>مراحل الطلب</b>' + st + '</div>' +
       (hd.complaint ? '<div class=c style="border:2px solid #c62828;background:#fff5f5"><b>⚠️ ' + esc(hd.complaint) + '</b></div>' : '') + '<div class=sub style="margin:10px 4px 2px">رسائل خاصة داخل هذا الطلب</div>' + dms + '</div>' +
@@ -1089,7 +1090,7 @@ document.addEventListener('click', function (e) {
       return '<div class=opt2 style="border-right:6px solid ' + c + ';' + (x.closed ? 'opacity:.7' : '') + '" onclick="pgOpen(\'' + esc(x.id) + '\')"><span style="font-size:22px">💬</span><div style="flex:1;min-width:0"><b>' + esc(x.title) + '</b><small style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.5;margin-top:3px">' + esc(x.last) + '</small></div><div style="text-align:left;font-size:13px;color:#556">' + (W && x.at ? W.hm(x.at) : '') + '<br>' + (x.closed ? 'مُغلقة' : x.mine ? '<b style="color:#c62828">عليك الدور</b>' : 'عند ' + esc(x.turn)) + '</div></div>';
     }).join('');
   }
-  var canNew = function () { return (A.role === 'tech' || A.role === 'shop') && base(); };
+  var canNew = function () { return A.role === 'shop' && base(); };
   function newBtn() { return canNew() ? '<div class="btn" style="margin:8px 0" onclick="pgNew()">＋ مشكلة أو طلب</div>' : ''; }
   var REQS = [];
   function loadReqs() {
@@ -1129,24 +1130,6 @@ document.addEventListener('click', function (e) {
   if (A.role === 'shop' || A.role === 'sup' || A.role === 'own') {
     window.__pTCbase = null;
     window.pTC = function () { return '<div style="padding:0 14px"><div class=sub style="text-align:center;margin:10px 0">كل مشكلة قروب مع المسؤولين عن حلها</div>' + body() + '</div>'; };
-  }
-  if (A.role === 'cust') {
-    var _c = window.pCust;
-    window.pCust = function () {
-      if (window.FL || typeof _c !== 'function') return _c.apply(this, arguments);
-      var seg = '<div class=seg style="margin:6px 14px"><span class="' + (WSEG ? '' : 'on') + '" onclick="WSEGSET(0)">طلباتي</span><span class="' + (WSEG ? 'on' : '') + '" onclick="WSEGSET(1)">مشاكلي' + (ROWS.length ? ' · ' + ar(ROWS.filter(function (x) { return !x.closed; }).length || '') : '') + '</span></div>';
-      return WSEG ? seg + '<div style="padding:0 14px">' + body() + '</div>' : seg + _c.apply(this, arguments);
-    };
-    window.WSEGSET = function (v) { WSEG = v; window.draw(); };
-  }
-  if (A.role === 'tech') {
-    var _o = window.pOrders;
-    window.pOrders = function () {
-      if (window.FL) return _o.apply(this, arguments);
-      var seg = '<div class=seg style="margin:6px 14px"><span class="' + (WSEG ? '' : 'on') + '" onclick="WSEGSET(0)">طلباتي</span><span class="' + (WSEG ? 'on' : '') + '" onclick="WSEGSET(1)">مشاكلي' + (window.__TCN ? ' · ' + ar(window.__TCN) : '') + '</span></div>';
-      return WSEG ? seg + '<div style="padding:0 14px">' + body() + '</div>' : seg + _o.apply(this, arguments);
-    };
-    window.WSEGSET = function (v) { WSEG = v; window.draw(); };
   }
 })();
 
