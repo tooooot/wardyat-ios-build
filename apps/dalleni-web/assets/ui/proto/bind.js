@@ -1328,4 +1328,6 @@ document.addEventListener('click', function (e) {
       view(p, w ? 't' : 'c', true, {});
     }).catch(function (e) { say(e.message); });
   };
+  /* ضغط أي تبويب من الشريط السفلي يغلق ملفي/الإعدادات ويفتح التبويب */
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#nav')) ['prsPg', 'setPg'].forEach(function (i) { var x = document.getElementById(i); if (x) x.remove(); }); }, true);
 })();
