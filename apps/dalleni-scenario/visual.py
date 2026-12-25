@@ -216,7 +216,8 @@ if SCN == 'escalate':
     d = json.load(open(os.path.join(DB, 'db.json')))
     tk = list((d.get('tickets') or {}).values()); inv = list((d.get('invites') or {}).values())
     log('تذاكر:', [(t.get('status'), bool(t.get('noSame')), t.get('escalatedBy')) for t in tk])
-    iw = [i for i in inv if i.get('phone') in ('0500000011', '0500000012')]; ish = [i for i in inv if i.get('phone') in ('0500000021', '0500000022')]
+    log('دعوات:', [((i.get('by') or {}).get('type'), i.get('type'), str(i.get('phone'))[-4:]) for i in inv if 'vb' not in str(i.get('id', '')) and 'vg' not in str(i.get('id', ''))][:12])
+    iw = [i for i in inv if str(i.get('phone', '')).endswith(('500000011', '500000012')) and i.get('type') == 'worker']; ish = [i for i in inv if str(i.get('phone', '')).endswith(('500000021', '500000022')) and i.get('type') == 'shop']
     exp['escalate_ticket'] = any(t.get('noSame') and t.get('status') == 'open_admin' for t in tk)
     exp['escalate_invites'] = len(iw) == 2 and len(ish) == 2
     if ok and not exp['escalate_ticket']: ok = False; why = 'لم يصل الطلب إلى المالك بعد «ما انحلت» وانتهاء مهلتي المحل والمشرف'
