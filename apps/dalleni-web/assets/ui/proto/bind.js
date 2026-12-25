@@ -127,7 +127,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.usrClose = function () { var o = document.getElementById('usrPg'); if (o) o.remove(); };
   window.usrOpen = function () {
     usrClose(); var o = document.createElement('div'); o.id = 'usrPg';
-    o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f4f5f9;overflow:auto'; document.body.appendChild(o);
+    o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:'+(window.__navBottom?window.__navBottom():0)+'px;z-index:9999;background:#f4f5f9;overflow:auto'; document.body.appendChild(o);
     o.innerHTML = '<div style="padding:30px;text-align:center">جارٍ التحميل…</div>';
     tapi('/api/admin/users').then(function (j) { USR = (j && j.items) || []; UQ = ''; UK = ''; uDraw(); }).catch(function (e) { o.innerHTML = '<div style="padding:30px;text-align:center"><div>تعذّر التحميل: ' + uesc(e.message) + '</div><div onclick="usrClose()" style="margin-top:12px;color:#233d7b">رجوع</div></div>'; });
   };
@@ -152,7 +152,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.setRe = function () { var o = document.getElementById('setPg'); if (o) { var b = o.querySelector('.sbody'); if (b) b.innerHTML = window.acctRows(); } };
   window.setOpen = function () {
     var o = document.getElementById('setPg'); if (o) o.remove();
-    o = document.createElement('div'); o.id = 'setPg'; o.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#f4f5f9;overflow:auto;direction:rtl';
+    o = document.createElement('div'); o.id = 'setPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:'+(window.__navBottom?window.__navBottom():0)+'px;z-index:9998;background:#f4f5f9;overflow:auto;direction:rtl';
     o.innerHTML = '<div style="position:sticky;top:0;background:#233d7b;color:#fff;padding:14px 16px;display:flex;gap:10px"><span onclick="document.getElementById(\'setPg\').remove()" style="cursor:pointer;font-weight:800">‹ رجوع</span><b style="flex:1;text-align:center">الإعدادات</b></div><div class=sbody style="padding:12px 14px">' + window.acctRows() + '</div>';
     document.body.appendChild(o);
   };
@@ -519,7 +519,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       else if (it.type == 'sys' && it.ev == 'review') h += ccard(d, it, { k: 'stars', ic: '⭐', t: 'تقييم', big: '★'.repeat(it.stars || 5) + '☆'.repeat(5 - (it.stars || 5)), body: txt.replace(/^قيّم /, '') + '<div class=sub>اضغط للتفاصيل</div>', more: '<div class=cdt style="white-space:pre-wrap">' + esc(it.text || '') + '</div>', who: (it.actor && it.actor.name) || '', side: 'c' });
       else if (it.type == 'sys' && it.ev == 'quoted') h += ccard(d, it, { k: 'invoice', ic: '🧾', t: 'فاتورة', big: ar(it.amount || 0) + ' ريال', body: 'اضغط لعرض التفاصيل', who: (it.actor && it.actor.name) || 'الفني', side: 't', more: (it.bill || []).map(function (x) { return '<div class=cdl><span>' + esc(x.name) + ' × ' + ar(x.qty) + '</span><b>' + ar(x.price * x.qty) + ' ريال</b></div>'; }).join('') + '<div class="cdl tot"><span>الإجمالي</span><b>' + ar(it.amount || 0) + ' ريال</b></div>' });
       else if (it.type == 'sys' && it.ok != null && /انحلت|ما انحلت/.test(it.text || '')) h += ccard(d, it, { k: it.ok ? 'ok' : 'no', ic: it.ok ? '✅' : '⚠️', t: it.ok ? 'انحلت المشكلة' : 'لم تنحلّ', body: '', who: members0(d).c, side: 'c' });
-      else if (it.type == 'sys' && ST[it.ev]) h += ccard(d, it, { k: 'st st-' + it.ev, ic: ST[it.ev][0], t: ST[it.ev][1], body: txt + '<div class=cdt style="font-weight:800;margin-top:4px">🕒 ' + hmws(it.at) + (it.place ? ' · 📍 ' + esc(it.place) : '') + '</div>', who: (it.actor && it.actor.name) || '', side: (it.actor && it.actor.side) || '' });
+      else if (it.type == 'sys' && ST[it.ev]) h += ccard(d, it, { k: 'st cd-st-' + it.ev, ic: ST[it.ev][0], t: ST[it.ev][1], body: txt + '<div class=cdt style="font-weight:800;margin-top:4px">🕒 ' + hmws(it.at) + (it.place ? ' · 📍 ' + esc(it.place) : '') + '</div>', who: (it.actor && it.actor.name) || '', side: (it.actor && it.actor.side) || '' });
       else h += '<div class="wsy msg">' + txt + (it.actor ? ' · ' + esc(it.actor.name) : '') + '</div>';
     });
     if (fb) h += box(fb);
@@ -1281,7 +1281,7 @@ document.addEventListener('click', function (e) {
   }
   function view(p, k, me, cu) {
     var o = document.getElementById('prsPg'); if (o) o.remove();
-    o = document.createElement('div'); o.id = 'prsPg'; o.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#efeae2;overflow:auto;direction:rtl';
+    o = document.createElement('div'); o.id = 'prsPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:'+(window.__navBottom?window.__navBottom():0)+'px;z-index:9998;background:#efeae2;overflow:auto;direction:rtl';
     var ph = String(p.phone || '').replace(/\D/g, '');
     var stat = [];
     if (p.rating != null && (p.ratingCount == null || p.ratingCount > 0 || me)) stat.push('★ ' + ar(p.rating) + (p.ratingCount != null ? ' (' + ar(p.ratingCount) + ')' : ''));
