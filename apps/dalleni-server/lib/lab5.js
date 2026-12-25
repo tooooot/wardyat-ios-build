@@ -599,6 +599,8 @@ async function STAGES(r,who){
  N++;KIND='see';cap(r,'المرحلة ٢ تمّت: وصله الفيديو وينتظر تسجيله');await sleep(2500);
 }
 async function TASKS(r){
+ {const U=location.pathname.replace(/\\/$/,'');log({invs:await (await fetch(U+'/invs')).json()})}
+ await tap(r,['الرسائل'],'يغيّر التبويب لتحديث البيانات',{opt:1,timeout:6,after:1200});
  await tap(r,['فريقي'],'يعود إلى «فريقي»',{opt:1,timeout:10,after:2500});
  await tap(r,['الحملة'],'«الحملة»',{opt:1,timeout:6,after:2000});
  await see(r,['سجّل ولم تُرسل له المهام'],'البطاقة: سجّل ولم تُرسل له المهام',25);
@@ -1431,6 +1433,8 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     out({ ok: true, workerId: w.id, recruitedBy: w.recruitedBy || null, paused: !!w.paused, partnerId: w.partnerId, partner2: L.partner2Id || null, partnerName: ((db.partners || {})[w.partnerId] || {}).name, msgs: th.map((m) => (m.sys ? '[sys] ' : '') + m.name + ': ' + m.text), reminded: log.length, shop1Status: ((db.partners || {})[L.partnerId] || {}).status });
     return true;
   }
+  const ivs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/invs$/);   // حالة كل الدعوات كما يراها الخادم (للتشخيص وللتحقق)
+  if (ivs && req.method === 'GET') { if (ivs[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; } const N = require('./network'); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(Object.values(N.invites()).map((i) => { const v = N.view(i); return { name: i.name, type: i.type, by: i.by && i.by.type, status: v.status, n: v.stg && v.stg.n, bound: !!i.boundAt, done: !!i.doneAt, msgs: i.msgs || null, profile: v.profile }; }))); return true; }
   const mk = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/mkinv$/);   // يجهّز دعوة بالمسار الحقيقي نفسه (network.add) من صاحب دور في المختبر، لتجهيز ما أثبته السيناريو السابق
   if (mk && req.method === 'POST') {
     if (mk[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
