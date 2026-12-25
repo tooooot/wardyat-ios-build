@@ -223,9 +223,9 @@ function view(c, opts = {}) {
   // أعضاء القروب ببياناتهم: يضغط أي عضو صورته فيرى ملفه ويتصل به (قرار المالك 2026-12-21)
   const people = (() => {
     const o = {}; const rt = c.current || c.root;
-    o.c = { name: cust.name || 'العميل', phone: customerPhone, role: 'العميل', jobs: Object.values(d().requests || {}).filter((x) => x.customerId === root.customerId && x.status === 'done').length };
+    o.c = { name: cust.name || 'العميل', phone: customerPhone, role: 'العميل', photo: cust.photo || null, jobs: Object.values(d().requests || {}).filter((x) => x.customerId === root.customerId && x.status === 'done').length };
     const w = workerOf(rt) || workerOf(c.root);
-    if (w) { const pp = partnerOf(w); o.t = { name: w.name, phone: w.phone || null, role: `فني ${engine.craftName(w.craft || root.craft)}`, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, online: !!w.online, shop: pp ? pp.name : null, workerId: w.id,
+    if (w) { const pp = partnerOf(w); o.t = { name: w.name, phone: w.phone || null, role: `فني ${engine.craftName(w.craft || root.craft)}`, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, online: !!w.online, shop: pp ? pp.name : null, workerId: w.id, photo: w.photo || null, gallery: (w.gallery || []).slice(0, 6), vehicle: w.vehicle ? { type: w.vehicle.type, color: w.vehicle.color, plate: w.vehicle.plate, status: w.vehicle.status } : null, ...(c.role === 't' && c.workerId === w.id ? { idStatus: w.idFile ? (w.idStatus || 'pending') : null } : {}),
       badges: (w.badges || []).map((x) => x.label),
       reviews: Object.values(d().requests || {}).filter((x) => x.assignedWorkerId === w.id && x.review && !!x.test === !!w.test).sort((x, y) => y.review.at - x.review.at).slice(0, 5).map((x) => { const cu = (d().users || {})[x.customerId]; return { rating: x.review.workerRating, comment: x.review.comment || '', reply: x.review.reply || null, customer: String((cu && cu.name) || '').trim().split(/\s+/)[0] || 'عميل', at: x.review.at }; }) }; }
     if (c.shop) {

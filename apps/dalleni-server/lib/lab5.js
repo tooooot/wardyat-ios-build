@@ -774,6 +774,7 @@ const SC={
  },
  grouponly:async()=>{
   await FULL();
+  await fetch(location.pathname.replace(/\\/$/,'')+'/seedprofile',{method:'POST'});
   await tap('customer',['الرئيسية'],'تجهيز انتهى: يرجع للرئيسية',{opt:1,timeout:6,after:1200});
   await tap('customer',['طلباتي'],'العميل يفتح «طلباتي»: قائمة قروبات',{timeout:15,after:1800});
   await tap('customer',['سباكة'],'يفتح قروب الطلب',{timeout:20,after:2500});
@@ -790,6 +791,9 @@ const SC={
   await see('customer',['الرقم'],'بيانات الشخص: رقمه ظاهر',15);
   await see('customer',['آراء العملاء'],'بيانات الشخص: آراء الناس فيه وتقييمه وعدد أعماله',15);
   await see('customer',['الوسائط والمراسلة بيننا'],'بيانات الشخص: الوسائط والمراسلة بيني وبينه',15);
+  await see('customer',['معرض الأعمال'],'ملفه: معرض أعماله (صور مرفوعة)',15);
+  await see('customer',['بيانات السيارة'],'ملفه: بيانات سيارته',15);
+  await see('customer',['تويوتا'],'نوع السيارة ظاهر',10);
   N++;KIND='see';cap('customer','ملف منشئ الفاتورة: رقمه وتقييمه وآراء الناس وأعماله ووسائط المراسلة');await sleep(2500);
   await tap('customer',['مراسلة خاصة'],'يضغط «مراسلة خاصة» من ملفه',{after:1800,timeout:15});
   await tap('customer',['اكتب رسالة خاصة'],'يضغط خانة الرسالة',{after:600,timeout:10});
@@ -1145,6 +1149,23 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
       for (const [k, [u, ctx]] of Object.entries(W)) { try { const c = cf.open(u, r0.id, ctx); out[k] = c ? cf.view(c).items.map((i) => i.id) : null; } catch (e) { out[k] = 'err ' + e.message; } } }
     L.lastCompare = out; store.save();
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); return true;
+  }
+  const sp = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/seedprofile$/);   // صورة ومعرض وسيارة لفني التجربة (ملفات حقيقية) لاختبار عرض الملف
+  if (sp && req.method === 'POST') {
+    if (sp[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const zlib = require('zlib'); const db = d(); const L = db.lab5 || {}; const w = db.workers[L.workerId];
+    const png = (rgb) => { const W = 96, raw = Buffer.alloc((W * 3 + 1) * W); for (let y = 0; y < W; y++) { raw[y * (W * 3 + 1)] = 0; for (let x = 0; x < W; x++) { const o = y * (W * 3 + 1) + 1 + x * 3; const f = (x + y) % 32 < 16 ? 1 : 0.7; raw[o] = rgb[0] * f; raw[o + 1] = rgb[1] * f; raw[o + 2] = rgb[2] * f; } }
+      const T = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+      const crc = (b) => { let c = 0xffffffff; for (const x of b) c = T[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+      const ch = (t, b) => { const l = Buffer.alloc(4); l.writeUInt32BE(b.length); const tb = Buffer.concat([Buffer.from(t), b]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(tb)); return Buffer.concat([l, tb, c]); };
+      const ih = Buffer.alloc(13); ih.writeUInt32BE(W, 0); ih.writeUInt32BE(W, 4); ih[8] = 8; ih[9] = 2;
+      return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', ih), ch('IDAT', zlib.deflateSync(raw)), ch('IEND', Buffer.alloc(0))]); };
+    if (!w) { res.writeHead(200); res.end('{"ok":false}'); return true; }
+    const pdir = path.join(dir, 'photos'); fs.mkdirSync(pdir, { recursive: true });
+    const put = (n, rgb) => { fs.writeFileSync(path.join(pdir, n), png(rgb)); return '/photos/' + n; };
+    w.photo = put('lab-w-photo.png', [30, 150, 140]); w.gallery = [put('lab-w-g1.png', [200, 120, 40]), put('lab-w-g2.png', [60, 110, 200]), put('lab-w-g3.png', [150, 60, 170])];
+    w.vehicle = { type: 'تويوتا هايلكس', color: 'أبيض', plate: 'ABC 1234', image: null, status: 'verified', at: Date.now() }; w.hasCar = true; store.save();
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return true;
   }
   const od = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/overdue$/);   // يُقدّم مهلة أي شكوى مفتوحة لتنتهي فتُصعَّد تلقائياً (المحل ← المشرف ← المالك)
   if (od && req.method === 'POST') {
