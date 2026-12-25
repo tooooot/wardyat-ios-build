@@ -1091,7 +1091,7 @@ document.addEventListener('click', function (e) {
         '<div style="width:46px;height:46px;border-radius:50%;background:#e8edf8;display:flex;align-items:center;justify-content:center;font-size:23px;flex:none">💬</div>' +
         '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(x.title) + '</b><span style="font-size:11px;color:' + (hot ? '#1a9d55' : '#889') + ';flex:none">' + (W && x.at ? W.hm(x.at) : '') + '</span></div>' +
         '<div style="display:flex;justify-content:space-between;gap:6px;margin-top:3px"><span style="font-size:13px;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(x.last || '') + '</span>' + (hot ? '<span style="background:#25d366;color:#fff;border-radius:99px;min-width:20px;height:20px;padding:0 6px;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">!</span>' : '') + '</div>' +
-        '<div style="font-size:11px;color:#8a7a50;margin-top:2px">' + (x.closed ? 'مُغلقة' : x.mine ? 'عليك الدور' : 'عند ' + esc(x.turn || '')) + '</div></div></div>';
+        '<div style="font-size:11px;color:#8a7a50;margin-top:2px">' + (x.closed ? 'مُغلقة' : x.mine ? '<b style="color:#c62828">عليك الدور</b>' : 'عند ' + esc(x.turn || '')) + '</div></div></div>';
     }).join('') + '</div>';
   }
   var canNew = function () { return (A.role === 'tech' || A.role === 'shop') && base(); };
