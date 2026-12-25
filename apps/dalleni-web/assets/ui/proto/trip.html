@@ -377,7 +377,7 @@ function pgNewCancel(){window.parent.pgNewCancel();draw()}
 function pgNewSend(){var ta=document.getElementById('pgTx');window.parent.pgNewSend(ta?ta.value:'');setTimeout(draw,1500)}
 setInterval(function(){try{if(AP&&(AP.role=='tech'||AP.role=='cust')&&WS&&!window.parent.__pgForm())draw()}catch(e){}},6000);
 function ordReal(){var g=window.parent&&window.parent.groupsHtml?window.parent.groupsHtml():'';
- if(AP&&AP.role=='tech'&&window.parent.pgBodyHtml){var n=window.parent.__TCN||0,seg='<div class=seg style="margin:6px 14px"><span class="'+(WS?'':'on')+'" onclick="wsSet(0)">طلباتي</span><span class="'+(WS?'on':'')+'" onclick="wsSet(1)">مشاكل الفريق'+(n?' · '+ar(n):'')+'</span></div>';
+ if(AP&&AP.role=='tech'&&window.parent.pgBodyHtml){var n=window.parent.__TCN||0,seg='<div class=seg style="margin:6px 14px"><span class="'+(WS?'':'on')+'" onclick="wsSet(0)">عميل</span><span class="'+(WS?'on':'')+'" onclick="wsSet(1)">فريق'+(n?' · '+ar(n):'')+'</span></div>';
   if(WS)return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+seg+'<div style="padding:0 14px">'+window.parent.pgBodyHtml()+'</div></div>';
   return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+seg+g+'</div>'}
  return '<div class=page style="padding:0"><div class=pgh style="padding:10px 14px">الطلبات</div>'+g+'</div>'}
@@ -508,13 +508,7 @@ function ordAllHtml(){return (window.parent&&window.parent.groupsHtml?window.par
 var _stSig='';setInterval(function(){try{if(!AP||!(AP.role=='shop'||AP.role=='sup'||AP.role=='own'))return;var g=stuckList().map(function(x){return x.q.id+x.lv}).join()+'|'+(((window.parent&&window.parent.ORD)||[]).length);if(g!=_stSig){_stSig=g;draw()}}catch(e){}},1500);
 var _pgChase=pgChase;
 pgChase=function(){if(!(AP&&(AP.role=='shop'||AP.role=='sup'||AP.role=='own')))return _pgChase();if(!RD.tk)RD.tk=[];var ACTH='';try{if((AP.role=='sup'||AP.role=='own')&&window.parent.actHtml)ACTH=window.parent.actHtml('window.parent.')}catch(e){}
- var op=RD.tk.filter(function(t){return /^open/.test(t.status)}),cl=RD.tk.filter(function(t){return !/^open/.test(t.status)}),sk=stuckList(),mineN=sk.filter(function(x){return x.lv==AP.role}).length,h='<div class="page mi"><div class=pgh>'+(op.length||mineN?'يحتاج قرارك':'الطلبات الجارية')+'</div>'+stuckHtml(sk)+ordAllHtml();
- h+=ACTH;
- if(!op.length)h+='<div class=sub style="text-align:center;margin:30px 0">✓ لا شكوى مفتوحة الآن</div>';
- op.forEach(function(t){h+='<div class=card style="border-right:5px solid #c62828"><b>⚠️ '+(t.categoryName||'شكوى')+(t.craft&&RCR[t.craft]?' · '+RCR[t.craft]:'')+'</b><div class=sub>'+(t.text||'')+'</div><div class=sub>'+(t.workerName?'الفني: '+t.workerName+' · ':'')+(t.customerName?'العميل: '+t.customerName:'')+'</div><div class=btn onclick="tkOpen(\''+resc(t.requestId||'')+'\')">افتح قروب الطلب وقرّر</div></div>'});
- h+='<div class=sub style="margin:14px 0 6px;font-weight:800">الأرشيف</div>';
- if(!cl.length)h+='<div class=sub>لا شكاوى مغلقة بعد</div>';
- cl.slice(0,30).forEach(function(t){var bad=t.status=='upheld';h+='<div class=card style="border-right:5px solid '+(bad?'#e8a600':'#2e9e5b')+'"><b>'+(t.categoryName||'شكوى')+(t.workerName?' · '+t.workerName:'')+'</b><div class=sub>'+({resolved:'اتُّخذ إجراء',upheld:'ثبت البلاغ',rejected:'لم يثبت'}[t.status]||t.status)+'</div></div>'});
+ var h='<div class="page mi"><div class=pgh>الطلبات</div>'+ordAllHtml();
  return h+'</div>'};
 
 /* ===== العميل: العروض والتتبع والإيصال والبلاغ من شاشة الطلب الأصلية ===== */

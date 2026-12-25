@@ -628,7 +628,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (!GL.length) return '<div class=sub style="text-align:center;margin-top:40px">لا طلبات بعد</div>';
     return '<div style="margin:0 -4px">' + GL.map(function (g) {
       var ic = ICON[String(g.title).split(' · ')[0]] || '🛠️', hot = g.needs;
-      return '<div class=grow onclick="try{window.parent.' + (/^(done|cancelled|expired)$/.test(g.status) || g.grp ? 'openReal' : 'openCycle') + '(\'' + esc(g.id) + '\')}catch(e){}" style="display:flex;gap:10px;align-items:center;padding:11px 8px;border-bottom:1px solid #e6e1d8;background:#fff;cursor:pointer">' +
+      return '<div class=grow onclick="try{window.parent.' + (/^(done|cancelled|expired)$/.test(g.status) || g.grp ? 'openReal' : 'openCycle') + '(\'' + esc(g.id) + '\')}catch(e){}" style="display:flex;gap:10px;align-items:center;padding:11px 8px;border-bottom:1px solid #e6e1d8;background:' + (hot ? '#fff3cf' : '#fff') + ';cursor:pointer">' +
         '<div style="width:46px;height:46px;border-radius:50%;background:' + (g.complaint ? '#fde3e1' : '#e8edf8') + ';display:flex;align-items:center;justify-content:center;font-size:23px;flex:none">' + ic + '</div>' +
         '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(g.title) + '</b><span style="font-size:11px;color:' + (hot ? '#1a9d55' : '#889') + ';flex:none">' + whenTxt(g.at) + '</span></div>' +
         '<div style="display:flex;justify-content:space-between;gap:6px;margin-top:3px"><span style="font-size:13px;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (g.complaint ? '⚠ ' : '') + esc(g.last || STEP[g.status] || '') + '</span>' +
@@ -1085,13 +1085,17 @@ document.addEventListener('click', function (e) {
     if (!LOADED) return '<div class=sub style="text-align:center;margin-top:30px">…</div>';
     if (!ROWS.length) return '<div class=sub style="text-align:center;margin-top:30px">لا مشاكل مفتوحة. أي مشكلة تُنشئ قروباً مع المسؤولين</div>';
     var W = window.__wa;
-    return ROWS.map(function (x) {
-      var c = x.closed ? '#9aa4b2' : x.mine ? '#c62828' : '#e8a600';
-      return '<div class=opt2 style="border-right:6px solid ' + c + ';' + (x.closed ? 'opacity:.7' : '') + '" onclick="pgOpen(\'' + esc(x.id) + '\')"><span style="font-size:22px">💬</span><div style="flex:1;min-width:0"><b>' + esc(x.title) + '</b><small style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.5;margin-top:3px">' + esc(x.last) + '</small></div><div style="text-align:left;font-size:13px;color:#556">' + (W && x.at ? W.hm(x.at) : '') + '<br>' + (x.closed ? 'مُغلقة' : x.mine ? '<b style="color:#c62828">عليك الدور</b>' : 'عند ' + esc(x.turn)) + '</div></div>';
-    }).join('');
+    return '<div style="margin:0 -4px">' + ROWS.map(function (x) {
+      var hot = x.mine && !x.closed;
+      return '<div class=grow onclick="pgOpen(\'' + esc(x.id) + '\')" style="display:flex;gap:10px;align-items:center;padding:11px 8px;border-bottom:1px solid #e6e1d8;background:' + (hot ? '#fff3cf' : '#fff') + ';cursor:pointer' + (x.closed ? ';opacity:.7' : '') + '">' +
+        '<div style="width:46px;height:46px;border-radius:50%;background:#e8edf8;display:flex;align-items:center;justify-content:center;font-size:23px;flex:none">💬</div>' +
+        '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(x.title) + '</b><span style="font-size:11px;color:' + (hot ? '#1a9d55' : '#889') + ';flex:none">' + (W && x.at ? W.hm(x.at) : '') + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between;gap:6px;margin-top:3px"><span style="font-size:13px;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(x.last || '') + '</span>' + (hot ? '<span style="background:#25d366;color:#fff;border-radius:99px;min-width:20px;height:20px;padding:0 6px;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">!</span>' : '') + '</div>' +
+        '<div style="font-size:11px;color:#8a7a50;margin-top:2px">' + (x.closed ? 'مُغلقة' : x.mine ? 'عليك الدور' : 'عند ' + esc(x.turn || '')) + '</div></div></div>';
+    }).join('') + '</div>';
   }
   var canNew = function () { return (A.role === 'tech' || A.role === 'shop') && base(); };
-  function newBtn() { return canNew() ? '<div class="btn" style="margin:8px 0" onclick="pgNew()">＋ مشكلة أو طلب</div>' : ''; }
+  function newBtn() { return canNew() ? '<div class="btn" style="margin:8px 0" onclick="pgNew()">إنشاء طلب جديد</div>' : ''; }
   var REQS = [];
   function loadReqs() {
     var u = A.role === 'tech' ? '/api/worker/requests' : A.role === 'shop' && A.shopToken ? '/api/partner/' + A.shopToken + '/orders' : null; if (!u) return;
@@ -1116,7 +1120,7 @@ document.addEventListener('click', function (e) {
     J(base(), { method: 'POST', body: { type: FORM.type, requestId: FORM.req || null, text: FORM.text } }).then(function (r) { var id = r.id; FORM = null; window.__PGK = ''; pull(); window.draw(); window.pgOpen(id); }).catch(function (e) { FORM.busy = 0; say(e.message || 'تعذّر'); });
   };
   function formHtml() {
-    var ty = TYPES || {}, h = '<div class=c style="margin:8px 0"><b>مشكلة أو طلب جديد</b><div class=sub style="margin:4px 0 8px">اختر النوع واكتب سطراً؛ الباقي يملؤه النظام ويصل للمسؤولين في قروب</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
+    var ty = TYPES || {}, h = '<div class=c style="margin:8px 0"><b>إنشاء طلب جديد</b><div class=sub style="margin:4px 0 8px">اختر النوع واكتب سطراً؛ الباقي يملؤه النظام ويصل للمسؤولين في قروب</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
     Object.keys(ty).forEach(function (k) { h += '<span onclick="pgNewSet(\'type\',\'' + k + '\')" style="padding:7px 12px;border-radius:18px;font-size:13px;background:' + (FORM.type === k ? '#1f6feb;color:#fff' : '#eef1f6') + '">' + esc(ty[k]) + '</span>'; });
     h += '</div>';
     var rows = REQS;
@@ -1135,7 +1139,7 @@ document.addEventListener('click', function (e) {
     var _o = window.pOrders;
     window.pOrders = function () {
       if (window.FL) return _o.apply(this, arguments);
-      var seg = '<div class=seg style="margin:6px 14px"><span class="' + (WSEG ? '' : 'on') + '" onclick="WSEGSET(0)">طلباتي</span><span class="' + (WSEG ? 'on' : '') + '" onclick="WSEGSET(1)">مشاكل الفريق' + (window.__TCN ? ' · ' + ar(window.__TCN) : '') + '</span></div>';
+      var seg = '<div class=seg style="margin:6px 14px"><span class="' + (WSEG ? '' : 'on') + '" onclick="WSEGSET(0)">عميل</span><span class="' + (WSEG ? 'on' : '') + '" onclick="WSEGSET(1)">فريق' + (window.__TCN ? ' · ' + ar(window.__TCN) : '') + '</span></div>';
       return WSEG ? seg + '<div style="padding:0 14px">' + body() + '</div>' : seg + _o.apply(this, arguments);
     };
     window.WSEGSET = function (v) { WSEG = v; window.draw(); };
