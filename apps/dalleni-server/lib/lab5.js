@@ -765,7 +765,13 @@ const SC={
    await call(r,'chatscroll',{});await sleep(1200);
    await see(r,['تقييم','انحلت','إيصال'],'«'+r+'»: في قروب الطلب كل الأحداث حتى التقييم',25,{opt:1});
    N++;KIND='see';cap(r,'«'+r+'»: القروب كما ظهر له لحظة بلحظة');await sleep(2500);
-  }},
+  }
+  const cmp=await (await fetch(location.pathname.replace(/\\/$/,'')+'/compare')).json();
+  const ks=Object.keys(cmp);log({compare:ks.map(k=>k+':'+(Array.isArray(cmp[k])?cmp[k].length:String(cmp[k])))});
+  const base=JSON.stringify(cmp.customer);
+  for(const k of ks) if(JSON.stringify(cmp[k])!==base) fail(k==='customer'?'owner':k,'قروب الطلب يختلف عن قروب العميل: '+k+' '+(Array.isArray(cmp[k])?cmp[k].length:cmp[k])+' مقابل '+(Array.isArray(cmp.customer)?cmp.customer.length:cmp.customer),{error:'اختلاف المحتوى'});
+  N++;KIND='see';cap('owner','القروب نفسه عند الأدوار الخمسة: '+ks.map(k=>cmp[k].length).join(' = '));await sleep(1500);
+ },
  grouponly:async()=>{
   await FULL();
   await tap('customer',['الرئيسية'],'تجهيز انتهى: يرجع للرئيسية',{opt:1,timeout:6,after:1200});
@@ -1129,6 +1135,16 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   }
   const at = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/areaturn$/);   // سيناريو التصعيد: يمرّ الطلب بالمشرف (في المختبر لا مشرف «حقيقي» غير تجريبي)
   if (at && req.method === 'POST') { if (at[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; } const L = d().lab5 || (d().lab5 = { users: {}, tokens: {} }); L.areaTurn = true; store.save(); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return true; }
+  const cp = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/compare$/);   // قاعدة «قروب واحد للجميع»: ما يراه كل دور في آخر طلب تجريبي
+  if (cp && req.method === 'GET') {
+    if (cp[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const cf = require('./casefile'); const lab = new Set(Object.values(L.users || {}));
+    const r0 = Object.values(db.requests || {}).filter((x) => lab.has(x.customerId)).sort((a, b) => b.createdAt - a.createdAt)[0];
+    const out = {};
+    if (r0) { const U = (k) => db.users[L.users[k]]; const W = { customer: [U('customer'), {}], worker: [U('worker'), {}], shop: [U('shop'), {}], area: [U('area'), { who: { role: 'area' }, inScope: () => true }], owner: [U('owner'), { who: { role: 'owner' } }] };
+      for (const [k, [u, ctx]] of Object.entries(W)) { try { const c = cf.open(u, r0.id, ctx); out[k] = c ? cf.view(c).items.map((i) => i.id) : null; } catch (e) { out[k] = 'err ' + e.message; } } }
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); return true;
+  }
   const od = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/overdue$/);   // يُقدّم مهلة أي شكوى مفتوحة لتنتهي فتُصعَّد تلقائياً (المحل ← المشرف ← المالك)
   if (od && req.method === 'POST') {
     if (od[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }

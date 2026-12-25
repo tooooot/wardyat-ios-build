@@ -66,10 +66,8 @@ function open(user, requestId, ctx = {}) {
   return { sponsor, user, role, workerId, root, chain, shop, current: latestVisit(chain), ticket: ticketOf(chain), wticket: wticketOf(chain) };
 }
 
-const sees = (c, item) => {
-  if (!String(item.see || ALL).includes(c.role)) return false;
-  return !(c.role === 't' && item.onlyWorker && item.onlyWorker !== c.workerId);
-};
+// قاعدة المالك (2026-12-25): قروب الطلب واحد يرى فيه كل عضو كل شيء. الاستثناء الوحيد سجل بلاغ الفني، وهو قروب مشكلة الفني ولمديريه لا للعميل
+const sees = (c, item) => (item.see === 'tsame' ? 'tsame'.includes(c.role) : true);
 
 const nameOf = (c, from, x) => {
   if (from === 'customer') return c.role === 'c' ? 'أنا' : `${(d().users[c.root.customerId] || {}).name || 'العميل'} (العميل)`;
