@@ -1143,6 +1143,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const out = {};
     if (r0) { const U = (k) => db.users[L.users[k]]; const W = { customer: [U('customer'), {}], worker: [U('worker'), {}], shop: [U('shop'), {}], area: [U('area'), { who: { role: 'area' }, inScope: () => true }], owner: [U('owner'), { who: { role: 'owner' } }] };
       for (const [k, [u, ctx]] of Object.entries(W)) { try { const c = cf.open(u, r0.id, ctx); out[k] = c ? cf.view(c).items.map((i) => i.id) : null; } catch (e) { out[k] = 'err ' + e.message; } } }
+    L.lastCompare = out; store.save();
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); return true;
   }
   const od = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/overdue$/);   // يُقدّم مهلة أي شكوى مفتوحة لتنتهي فتُصعَّد تلقائياً (المحل ← المشرف ← المالك)

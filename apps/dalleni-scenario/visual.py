@@ -245,6 +245,11 @@ if SCN == 'hirejoin':
     exp['joined'] = bool(jw) and all(w.get('partnerId') and w.get('verified') for w in jw) and all(i.get('doneAt') for i in inv)
     if ok and not exp['hire_prefill']: ok = False; why = 'دعوة «وظّف» لم تحفظ التخصص أو رقم الطلب'
     elif ok and not exp['joined']: ok = False; why = 'لم ينضم الفني المدعو إلى فريق المحل في قاعدة البيانات'
+if SCN == 'monitor':
+    d = json.load(open(os.path.join(DB, 'db.json'))); cm = (d.get('lab5') or {}).get('lastCompare') or {}
+    log('مقارنة القروب بين الأدوار:', {k: (len(x) if isinstance(x, list) else x) for k, x in cm.items()})
+    exp['same_group'] = len(cm) == 5 and all(isinstance(x, list) and x == cm.get('customer') and len(x) > 5 for x in cm.values())
+    if ok and not exp['same_group']: ok = False; why = 'قروب الطلب ليس واحداً عند الأدوار الخمسة (اختلف المحتوى أو لم يُقارَن)'
 if SCN == 'comp':
     d = json.load(open(os.path.join(DB, 'db.json')))
     ts = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == r.get('id')] if isinstance(d.get('tickets'), dict) else []
