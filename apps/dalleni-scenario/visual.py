@@ -212,6 +212,15 @@ if SCN == 'warranty':
     elif ok and not exp['warranty_done']: ok = False; why = 'لم يكتمل: تقرير الفني ثم موافقة العميل على العمل'
     elif ok and not exp['warranty_photos']: ok = False; why = 'لم يطلب المحل صوراً أو لم يصوّر العميل أو لم يكتب شكواه'
     elif ok and not exp['warranty_group']: ok = False; why = 'قروب الطلب لا يحوي كل أحداث الضمان من البداية'
+if SCN == 'escalate':
+    d = json.load(open(os.path.join(DB, 'db.json')))
+    tk = list((d.get('tickets') or {}).values()); inv = list((d.get('invites') or {}).values())
+    log('تذاكر:', [(t.get('status'), bool(t.get('noSame')), t.get('escalatedBy')) for t in tk])
+    iw = [i for i in inv if i.get('phone') in ('0500000011', '0500000012')]; ish = [i for i in inv if i.get('phone') in ('0500000021', '0500000022')]
+    exp['escalate_ticket'] = any(t.get('noSame') and t.get('status') == 'open_admin' for t in tk)
+    exp['escalate_invites'] = len(iw) == 2 and len(ish) == 2
+    if ok and not exp['escalate_ticket']: ok = False; why = 'لم يصل الطلب إلى المالك بعد «ما انحلت» وانتهاء مهلتي المحل والمشرف'
+    elif ok and not exp['escalate_invites']: ok = False; why = 'لم تُنشأ دعوتا الفنيين من المحل أو دعوتا المحلين من المشرف'
 if SCN == 'comp':
     d = json.load(open(os.path.join(DB, 'db.json')))
     ts = [t for t in (d.get('tickets') or {}).values() if t.get('requestId') == r.get('id')] if isinstance(d.get('tickets'), dict) else []
