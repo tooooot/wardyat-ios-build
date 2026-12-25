@@ -487,7 +487,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     return '<span class=avc onclick="event.stopPropagation();rcPerson(\'' + side + '\')" data-l="ملف ' + (ROLE[side] || '') + '" style="' + bg + '">' + (pp ? '<i style="font-size:0">' + esc(String(name || '؟').charAt(0)) + '</i>' : esc(String(name || '؟').charAt(0))) + '</span>';
   }
   function sideOf(it) { return (it.actor && it.actor.side) || ({ customer: 'c', worker: 't', shop: 's', area: 'a', supervisor: 'a', owner: 'm', admin: 'm' })[it.from] || ''; }
-  function wb(kind, who, body, at, sub, side) { var h = wb0(kind, who, body, at, sub); return (side && kind !== 'me') ? '<div class="wr ot">' + h + avc(side, who || ROLE[side]) + '</div>' : h; }
+  function wb(kind, who, body, at, sub, side) { var h = wb0(kind, who, body, at, sub); return (side && kind !== 'me') ? '<div class="wr wl">' + h + avc(side, who || ROLE[side]) + '</div>' : h; }
   function wb0(kind, who, body, at, sub) { return '<div class="wb msg ' + kind + '">' + (kind === 'ot' && who ? '<span class=wn style="color:' + nc(who) + '">' + who + '</span>' : '') + (sub ? '<span class=wn style="color:#8696a0;font-weight:500">' + sub + '</span>' : '') + body + '<span class=wt>' + (kind === 'me' ? '<i>✓</i>' : '') + hmw(at) + '</span></div>'; }
   /* بطاقات الطلب: لكل نوع حدث شكله، وكل بطاقة تحت صاحبها (اسمه ودوره) كفقاعة واتساب */
   var ST = { enroute: ['🚗', 'في الطريق'], arrived: ['📍', 'وصل الفني'], inspecting: ['🔍', 'بدأ الكشف'], working: ['🛠️', 'بدأ العمل'], awaiting_payment: ['⏳', 'بانتظار الدفع'], done: ['✅', 'أُنجز الطلب'], sat: ['🙂', 'رضا العميل'], 'bill-rejected': ['↩️', 'رُفضت الفاتورة'], reassigned: ['🔁', 'تغيّر الفني'], expired: ['⌛', 'انتهت المهلة'], assigned: ['🧑‍🔧', 'تم تعيين الفني'], scheduled: ['📅', 'موعد الزيارة'] };
@@ -501,7 +501,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var head = '<span class=wn' + (ROLE[side] ? ' onclick="rcPerson(\'' + side + '\')" style="cursor:pointer;color:' : ' style="color:') + col + '">' + esc(o.who || ROLE[side] || '') + (ROLE[side] ? ' <em class=cdr>' + ROLE[side] + '</em>' : '') + '</span>';
     var body = '<div class="cdx cd-' + o.k + '"' + (o.more ? ' onclick="rcCd(\'' + id.replace(/[^\w-]/g, '') + '\')" role=button' : '') + '><div class=cdh><span class=cdi>' + o.ic + '</span><b>' + o.t + '</b>' + (o.more ? '<span class=cdc>' + (open ? '▴' : '▾') + '</span>' : '') + '</div>' + (o.big ? '<div class=cdb>' + o.big + '</div>' : '') + (o.body ? '<div class=cdt>' + o.body + '</div>' : '') + (o.more && open ? '<div class=cdm>' + o.more + '</div>' : '') + '</div>';
     var bub = '<div class="wb msg cdw ' + (mine ? 'cdme' : 'cdot') + '">' + head + body + '<span class=wt>' + (it.at ? hmw(it.at) : '') + '</span></div>';
-    return mine ? bub : '<div class="wr ot cw">' + bub + av + '</div>';
+    return mine ? bub : '<div class="wr wl cw">' + bub + av + '</div>';
   }
   function lines(d) {
     var h = '', fb = '', last = '';
