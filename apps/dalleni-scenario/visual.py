@@ -206,7 +206,7 @@ if SCN == 'warranty':
         _tx = ''; log('تعذر قراءة قروب الطلب:', str(_e)[:200], (_o.stderr[-300:] if '_o' in globals() else ''))
     log('قروب الطلب عند المالك:', _tx[:1500])
     exp['warranty_group'] = all(k in _tx for k in ['السباكة تسرب', 'صورة', 'اقترح المحل مواعيد', 'اخترتَ موعد', 'أكّد العميل أنه بالانتظار', 'وافق العميل على العمل'])
-    exp['warranty_photos'] = bool(tk) and any(t.get('photoAsk') and t.get('photoSent') for t in tk) and any('السباكة تسرب' in (m.get('text') or '') for g in (d.get('pgroups') or {}).values() for m in (g.get('msgs') or []))
+    exp['warranty_photos'] = bool(tk) and any(t.get('photoAsk') and t.get('photoSent') for t in tk) and any('السباكة تسرب' in (m.get('text') or '') for q in d['requests'].values() for m in (q.get('chat') or []))
     exp['warranty_done'] = bool(js) and bool(js[0].get('report')) and js[0].get('status') == 'done' and bool((js[0].get('confirm') or {}).get('solved'))
     if ok and not exp['warranty']: ok = False; why = 'لم تُنشأ زيارة الضمان المجدولة على الطلب نفسه أو لم يحن موعدها'
     elif ok and not exp['warranty_done']: ok = False; why = 'لم يكتمل: تقرير الفني ثم موافقة العميل على العمل'
