@@ -43,7 +43,7 @@ function roster(user, who) {
   for (const p of ps) {
     const as = scopeShop(user, who, p); const mine = partnerOfUser(user);
     if (!as && !(mine && mine.id === p.id)) continue;
-    const ws = partners().workersOf(p).filter((w) => t || !w.test);
+    const ws = partners().workersOf(p).filter((w) => (t || !w.test) && w.claimed && w.userId);   // المنضمّون فعلاً فقط، لا المدعوّون
     if (as) out.shops.push({ id: p.id, name: p.name, status: p.status, workers: ws.length, userId: p.userId || null, phone: p.phone || null, photo: ((d().users[p.userId] || {}).photo) || null });
     for (const w of ws) out.workers.push({ id: w.id, name: w.name, shop: p.name, shopId: p.id, paused: !!w.paused, online: !!w.online, due: dueOf(w), userId: w.userId || null, phone: w.phone || null, photo: w.photo || ((d().users[w.userId] || {}).photo) || null, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0 });
   }
@@ -98,8 +98,8 @@ function shopPause(user, who, pid, on) {
 // المراسلة الخاصة: خيط واحد لكل عامل/محل يجمعه بمن يديره، خارج أي طلب
 const T = () => (d().tdm = d().tdm || {});
 function tdmTarget(user, who, kind, id) {
-  if (kind === 'worker') { const w = d().workers[id]; if (!w) return null; const own = w.userId === user.id; const a = own ? null : scopeWorker(user, who, w); return own || a ? { kind, id, name: w.name, self: own, targetUser: d().users[w.userId], managers: () => managersOfWorker(w) } : null; }
-  if (kind === 'shop') { const p = (d().partners || {})[id]; if (!p) return null; const own = p.userId === user.id; const a = own ? null : scopeShop(user, who, p); return own || a ? { kind, id, name: p.name, self: own, targetUser: d().users[p.userId], managers: () => sup(p) } : null; }
+  if (kind === 'worker') { const w = d().workers[id]; if (!w || !w.claimed || !w.userId) return null; const own = w.userId === user.id; const a = own ? null : scopeWorker(user, who, w); return own || a ? { kind, id, name: w.name, self: own, targetUser: d().users[w.userId], managers: () => managersOfWorker(w) } : null; }
+  if (kind === 'shop') { const p = (d().partners || {})[id]; if (!p || !p.userId) return null; const own = p.userId === user.id; const a = own ? null : scopeShop(user, who, p); return own || a ? { kind, id, name: p.name, self: own, targetUser: d().users[p.userId], managers: () => sup(p) } : null; }
   return null;
 }
 function managersOfWorker(w) { const p = w.partnerId && (d().partners || {})[w.partnerId]; const l = []; if (p && d().users[p.userId]) l.push(d().users[p.userId]); if (p) l.push(...sup(p)); return l; }
