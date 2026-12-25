@@ -18,7 +18,7 @@ const CATS = {
 const OPEN = ['open_supervisor', 'open_area', 'open_admin'];
 const AREA_HOURS = () => Number(process.env.TICKET_AREA_HOURS || 24);
 const ADMIN_HOURS = () => Number(process.env.TICKET_ADMIN_HOURS || 48);
-const hasArea = (pid) => { const p = (d().partners || {})[pid]; return !!p && require('./shopnotify').supervisorsOf(p).some((u) => u.id !== p.userId); };
+const hasArea = (pid) => { const p = (d().partners || {})[pid]; return !!p && (require('./shopnotify').supervisorsOf(p).some((u) => u.id !== p.userId) || !!(p.test && (d().lab5 || {}).areaTurn)); };   // الاستثناء الأخير للمختبر وحده: سيناريو التصعيد يعطي المشرف دوره
 // الدرجة التالية بعد المحل: مشرف الحي إن وُجد، وإلا الإدارة مباشرة
 function raise(t, skipArea) {
   const area = !skipArea && t.status !== 'open_area' && hasArea(t.partnerId);

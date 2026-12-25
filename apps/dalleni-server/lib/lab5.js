@@ -227,7 +227,7 @@ const F=document.getElementById('fing');
 async function fingerTo(r,x,y){await new Promise(s=>setTimeout(s,480));const [X,Y]=pt(r,x,y);F.style.opacity=1;F.style.left=(X-18)+'px';F.style.top=(Y-6)+'px';await sleep(700)}
 async function pressAt(r,x,y){const [X,Y]=pt(r,x,y);F.classList.add('press');const d=document.createElement('div');d.className='rip';d.style.left=X+'px';d.style.top=Y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),600);await sleep(180);F.classList.remove('press')}
 function park(r){const b=document.getElementById('f-'+r).getBoundingClientRect();F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height*0.30)+'px'}
-function fail(r,t,o){throw new Error(NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,45).join('، '):(o&&o.error?' — '+o.error:'')))}
+function fail(r,t,o){throw new Error((NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,45).join('، '):(o&&o.error?' — '+o.error:''))).replace(/[\\ud800-\\udfff]/g,''))}
 // ── خطوات السيناريو
 async function tap(r,texts,c,o={}){
  if(STOP) throw new Error('أُوقف');N++;KIND='tap';cap(r,c);
@@ -645,6 +645,7 @@ const SC={
   await tap('shop',['نعم'],'يؤكد بـ«نعم»',{after:2500});
   await gone('shop',['يصلح مجاناً'],'اختفت أزرار القرار بعد القرار',12000)},
  escalate:async()=>{
+  await fetch(location.pathname.replace(/\\/$/,'')+'/areaturn',{method:'POST'});
   await WARR();
   await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» في قروب الطلب',{opt:1,timeout:6,after:700});
   await tap('customer',['ما انحلت'],'العميل: بعد الزيارة الثانية المشكلة ما زالت: «ما انحلت»',{timeout:30,after:1800});
@@ -1059,6 +1060,8 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     inv.userId = u.id; inv.boundAt = now; inv.doneAt = now; if (role) L.as[role] = u.id;
     store.save(); out({ ok: true, type: inv.type, userId: u.id, role: role || null }); return true;
   }
+  const at = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/areaturn$/);   // سيناريو التصعيد: يمرّ الطلب بالمشرف (في المختبر لا مشرف «حقيقي» غير تجريبي)
+  if (at && req.method === 'POST') { if (at[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; } const L = d().lab5 || (d().lab5 = { users: {}, tokens: {} }); L.areaTurn = true; store.save(); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return true; }
   const od = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/overdue$/);   // يُقدّم مهلة أي شكوى مفتوحة لتنتهي فتُصعَّد تلقائياً (المحل ← المشرف ← المالك)
   if (od && req.method === 'POST') {
     if (od[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
@@ -1103,7 +1106,7 @@ async function crowd() {
 
 function reset() {
   const db = d(); const L = db.lab5; if (!L) return { ok: true, n: 0 };
-  L.auto = true; L.as = {};
+  L.auto = true; L.as = {}; L.areaTurn = false;
   try { const inv = require('./network').invites(); for (const [k, v] of Object.entries(inv)) if (/\(تجربة\)/.test(v.name)) delete inv[k]; } catch (e) { /* لا شيء */ }   // دعوات التوظيف التجريبية تُمحى
   const lab = new Set(Object.values(L.users || {})); let n = 0; const now = Date.now();
   for (const r of Object.values(db.requests || {})) {
