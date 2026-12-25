@@ -24,6 +24,7 @@ const SCENARIOS = [
  ['comp','▶ التعويض: المحل يعوّض العميل من حصته والمالك يصرفه'],
   ['hire','▶ التوظيف: المحل يدعو فنياً بالاسم والجوال فيصله رابطه وصفحته'],
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
+  ['escalate','▶ التصعيد الطويل (المرحلة ١): زيارة ضمان لا تحل المشكلة ← لا بديل عند المحل فيوظّف ← تنتهي مهلته فيصعد للمشرف ثم المالك'],
   ['monitor','▶ مراقبة الطلب لحظة بلحظة: المحل والمشرف والمالك يفتحون قروب الطلب الجديد ويرون كل حدث يظهر عندهم'],
   ['grouponly','▶ قروب الطلب وحده: العميل يفتحه ويوسّع كل صندوق ويتخذ إجراءً من داخله (الدورة تُجرى قبل البداية فقط لتجهيز الطلب)'],
   ['pgroups','▶ فريق (داخلي بلا عملاء): الفني يفتحها بسطر، والمحل يقرّر من داخلها'],
@@ -272,6 +273,57 @@ async function common(){
  await see('worker',['أنا في الطريق','في الطريق','مهامي','اتصل بالعميل','بنود من قائمتي'],'الفني يُبلَّغ: اختارك العميل، توجّه إليه',40);
 }
 const W=(t,c,o={})=>tap('worker',t,c,{alt:['مهامي'],...o});
+async function WARR(){
+  await FULL();
+  await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» داخل قروب الطلب',{opt:1,timeout:5,after:600});
+  await tap('customer',['عندي مشكلة'],'العميل: «عندي مشكلة»',{after:1800,timeout:30});
+  await tap('customer',['العمل غير مكتمل'],'يختار السبب: «العمل غير مكتمل»',{after:2500});
+  await sleep(3000);
+  await tap('customer',['اكتب رسالة'],'يضغط خانة الكتابة في قروب الطلب',{after:500,timeout:20});
+  await type('customer','السباكة تسرب من جديد بعد يومين والعمل لم يكتمل','العميل يكتب شكواه بنفسه');
+  await tap('customer',['إرسال','send'],'يرسلها',{after:2000});
+  await dmBack('customer');
+  await tap('shop',['الطلبات'],'المحل يفتح «الطلبات»',{opt:1,timeout:6,after:1500});
+  await tap('shop',['فريق'],'يفتح قسم «فريق»',{timeout:15,after:2500});
+  await see('shop',['عليك الدور'],'شكوى العميل ظهرت قروباً عليه دوره',40);
+  await tap('shop',['شكوى عميل'],'يفتح قروب الشكوى',{after:2500});
+  await tap('shop',['اطلب من العميل صوراً'],'المحل يطلب من العميل صوراً توضّح المشكلة',{after:1500});
+  await tap('shop',['نعم'],'يؤكد بـ«نعم»',{after:2500});
+  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي»: صف طلبه تغيّر لونه',{opt:1,timeout:8,after:1500});
+  await tap('customer',['سباكة'],'يدخل قروب الطلب ليرى ما يلزمه',{timeout:20,after:2500});
+  await see('customer',['صوّر المشكلة وأرسل'],'يرى زر تصوير المشكلة بعد طلب المحل',30);
+  await tap('customer',['صوّر المشكلة وأرسل'],'العميل يصوّر المشكلة ويرسل الصورة',{file:1,after:1200});
+  await gone('customer',['صوّر المشكلة وأرسل'],'أُرسلت الصورة: اختفى زر التصوير',6000);
+  await dmBack('customer');
+  await tap('shop',['شكوى عميل'],'المحل يفتح قروب الشكوى',{opt:1,timeout:6,after:2500});
+  await see('shop',['صورة المشكلة'],'وصلت صورة العميل في القروب',40);
+  await see('shop',['اقترح على العميل مواعيد'],'صندوق قراره فيه «اقترح مواعيد» بالتنسيق مع الفني',20);
+  await tap('shop',['اقترح على العميل مواعيد'],'المحل يقترح على العميل عدة مواعيد بالتنسيق مع الفني',{after:1500});
+  await tap('shop',['نعم'],'يؤكد بـ«نعم»',{after:2500});
+  await gone('shop',['اقترح على العميل مواعيد'],'اختفت أزرار القرار بعد القرار',12000);
+  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي» بعد تنبيه المحل بالموعد المقترح',{timeout:15,after:1800});
+  await tap('customer',['سباكة'],'يفتح طلبه',{timeout:20,after:2500});
+  await see('customer',['أختار الموعد'],'في قروب الطلب يختار العميل الموعد الذي يناسبه',25);
+  await tap('customer',['أختار الموعد: غداً صباحاً'],'العميل يختار الموعد',{after:1500});
+  await tap('customer',['نعم'],'يؤكد بـ«نعم»',{after:2500});
+  await sleep(12000);
+  await tap('customer',['رجوع'],'يرجع',{opt:1,timeout:3,after:800});
+  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي» عند الموعد',{opt:1,timeout:8,after:1500});
+  await tap('customer',['سباكة'],'يفتح طلبه',{timeout:20,after:2500});
+  await see('customer',['نعم، أنا بالانتظار'],'عند الموعد يسأله النظام داخل القروب: هل أنت بالانتظار؟ والفني ساكن',25);
+  await tap('customer',['نعم، أنا بالانتظار'],'العميل يؤكد: أنا بالانتظار',{after:1500});
+  await tap('customer',['نعم'],'يؤكد بـ«نعم»',{after:2500});
+  await see('worker',['وصلت','أنا في الطريق','بدأت الكشف','أنجزت العمل','صوّر','اتصل بالعميل'],'عند الموعد تصل الفني زيارة الضمان ويبدأ طريقه للعميل',60);
+  await W(['أنا في الطريق'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
+  await W(['وصلت'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
+  await W(['بدأت الإصلاح'],'يضغط «بدأت الإصلاح» (زيارة ضمان بلا فاتورة)',{opt:1,timeout:10});
+  await W(['أنجزت العمل','صوّر بعد العمل','صوّر وأنهِ'],'بعد الإصلاح: «أنجزت العمل»',{opt:1,timeout:40,file:1,after:3500});
+  await tap('worker',['صوّر'],'يصوّر بعد العمل',{file:1,after:2500,opt:1,timeout:4});
+  await tap('worker',['أرسل التقرير وأنجزت'],'يرسل التقرير ويُنهي العمل',{opt:1,timeout:10});
+  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي» بعد تنبيه انتهاء العمل',{timeout:15,after:1800});
+  await tap('customer',['سباكة'],'يفتح طلبه',{timeout:20,after:2500});
+}
+
 async function FULL(which,mid){await common();if(mid) await mid();
   await see('worker',['بدأت الكشف','وصلت','أنا في الطريق','بنود من قائمتي'],'الخادم يقرأ موقع الفني: «في الطريق» ثم «وصل» تلقائياً بلا ضغط',90);
   await W(['أنا في الطريق'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
@@ -341,12 +393,12 @@ async function invite(r,kindTxt){
  await tap(r,['أكتب الاسم والرقم'],'يضغط «أكتب الاسم والرقم»',{after:900});
  await type(r,'فلان '+kindTxt+' (تجربة)','يكتب الاسم');
  await enter(r,'يضغط «التالي»');
- await type(r,'0500000001','يكتب الجوال');
+ await type(r,ph||'0500000001','يكتب الجوال');
  await enter(r,'يضغط «تم»: تُنشأ الدعوة');
  await tap(r,['أضف 1'],'«أضف 1»: تُنشأ الدعوة (للمحل «أضف وأرسل» تُنشئها مباشرة)',{opt:1,timeout:6,after:1200});
  await see(r,['(تجربة)'],'تظهر الدعوة في متابعة من أضفتَهم',30);
 }
-async function invite2(r,kindTxt){
+async function invite2(r,kindTxt,ph){
  await tap(r,['+ ادعُ شخصاً آخر'],'«+ ادعُ شخصاً آخر»',{opt:1,timeout:5,after:900});
  await tap(r,['الاسم'],'يضغط خانة الاسم',{after:500});
  await type(r,'فلان '+kindTxt+' (تجربة)','يكتب الاسم');
@@ -509,54 +561,7 @@ const SC={
   await sleep(3000);
   await sleep(6000)},
  warranty:async()=>{
-  await FULL();
-  await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» داخل قروب الطلب',{opt:1,timeout:5,after:600});
-  await tap('customer',['عندي مشكلة'],'العميل: «عندي مشكلة»',{after:1800,timeout:30});
-  await tap('customer',['العمل غير مكتمل'],'يختار السبب: «العمل غير مكتمل»',{after:2500});
-  await sleep(3000);
-  await tap('customer',['اكتب رسالة'],'يضغط خانة الكتابة في قروب الطلب',{after:500,timeout:20});
-  await type('customer','السباكة تسرب من جديد بعد يومين والعمل لم يكتمل','العميل يكتب شكواه بنفسه');
-  await tap('customer',['إرسال','send'],'يرسلها',{after:2000});
-  await dmBack('customer');
-  await tap('shop',['الطلبات'],'المحل يفتح «الطلبات»',{opt:1,timeout:6,after:1500});
-  await tap('shop',['فريق'],'يفتح قسم «فريق»',{timeout:15,after:2500});
-  await see('shop',['عليك الدور'],'شكوى العميل ظهرت قروباً عليه دوره',40);
-  await tap('shop',['شكوى عميل'],'يفتح قروب الشكوى',{after:2500});
-  await tap('shop',['اطلب من العميل صوراً'],'المحل يطلب من العميل صوراً توضّح المشكلة',{after:1500});
-  await tap('shop',['نعم'],'يؤكد بـ«نعم»',{after:2500});
-  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي»: صف طلبه تغيّر لونه',{opt:1,timeout:8,after:1500});
-  await tap('customer',['سباكة'],'يدخل قروب الطلب ليرى ما يلزمه',{timeout:20,after:2500});
-  await see('customer',['صوّر المشكلة وأرسل'],'يرى زر تصوير المشكلة بعد طلب المحل',30);
-  await tap('customer',['صوّر المشكلة وأرسل'],'العميل يصوّر المشكلة ويرسل الصورة',{file:1,after:1200});
-  await gone('customer',['صوّر المشكلة وأرسل'],'أُرسلت الصورة: اختفى زر التصوير',6000);
-  await dmBack('customer');
-  await tap('shop',['شكوى عميل'],'المحل يفتح قروب الشكوى',{opt:1,timeout:6,after:2500});
-  await see('shop',['صورة المشكلة'],'وصلت صورة العميل في القروب',40);
-  await see('shop',['اقترح على العميل مواعيد'],'صندوق قراره فيه «اقترح مواعيد» بالتنسيق مع الفني',20);
-  await tap('shop',['اقترح على العميل مواعيد'],'المحل يقترح على العميل عدة مواعيد بالتنسيق مع الفني',{after:1500});
-  await tap('shop',['نعم'],'يؤكد بـ«نعم»',{after:2500});
-  await gone('shop',['اقترح على العميل مواعيد'],'اختفت أزرار القرار بعد القرار',12000);
-  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي» بعد تنبيه المحل بالموعد المقترح',{timeout:15,after:1800});
-  await tap('customer',['سباكة'],'يفتح طلبه',{timeout:20,after:2500});
-  await see('customer',['أختار الموعد'],'في قروب الطلب يختار العميل الموعد الذي يناسبه',25);
-  await tap('customer',['أختار الموعد: غداً صباحاً'],'العميل يختار الموعد',{after:1500});
-  await tap('customer',['نعم'],'يؤكد بـ«نعم»',{after:2500});
-  await sleep(12000);
-  await tap('customer',['رجوع'],'يرجع',{opt:1,timeout:3,after:800});
-  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي» عند الموعد',{opt:1,timeout:8,after:1500});
-  await tap('customer',['سباكة'],'يفتح طلبه',{timeout:20,after:2500});
-  await see('customer',['نعم، أنا بالانتظار'],'عند الموعد يسأله النظام داخل القروب: هل أنت بالانتظار؟ والفني ساكن',25);
-  await tap('customer',['نعم، أنا بالانتظار'],'العميل يؤكد: أنا بالانتظار',{after:1500});
-  await tap('customer',['نعم'],'يؤكد بـ«نعم»',{after:2500});
-  await see('worker',['وصلت','أنا في الطريق','بدأت الكشف','أنجزت العمل','صوّر','اتصل بالعميل'],'عند الموعد تصل الفني زيارة الضمان ويبدأ طريقه للعميل',60);
-  await W(['أنا في الطريق'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
-  await W(['وصلت'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
-  await W(['بدأت الإصلاح'],'يضغط «بدأت الإصلاح» (زيارة ضمان بلا فاتورة)',{opt:1,timeout:10});
-  await W(['أنجزت العمل','صوّر بعد العمل','صوّر وأنهِ'],'بعد الإصلاح: «أنجزت العمل»',{opt:1,timeout:40,file:1,after:3500});
-  await tap('worker',['صوّر'],'يصوّر بعد العمل',{file:1,after:2500,opt:1,timeout:4});
-  await tap('worker',['أرسل التقرير وأنجزت'],'يرسل التقرير ويُنهي العمل',{opt:1,timeout:10});
-  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي» بعد تنبيه انتهاء العمل',{timeout:15,after:1800});
-  await tap('customer',['سباكة'],'يفتح طلبه',{timeout:20,after:2500});
+  await WARR();
   await see('customer',['انحلت'],'العميل يرى في قروب الطلب طلب موافقته على العمل',25);
   await tap('customer',['انحلت'],'العميل يوافق على العمل: «انحلت»',{after:1500});
   await tap('customer',['نعم'],'يؤكد بـ«نعم»',{after:2500});
@@ -637,6 +642,37 @@ const SC={
   await tap('shop',['يصلح مجاناً'],'المحل يضغط «فنيه يصلح مجاناً»',{after:1500});
   await tap('shop',['نعم'],'يؤكد بـ«نعم»',{after:2500});
   await gone('shop',['يصلح مجاناً'],'اختفت أزرار القرار بعد القرار',12000)},
+ escalate:async()=>{
+  await WARR();
+  await tap('customer',['عندي مشكلة'],'العميل: بعد الزيارة الثانية المشكلة ما زالت: «عندي مشكلة»',{timeout:30,after:1800});
+  await tap('customer',['العمل غير مكتمل'],'يختار السبب',{after:2500});
+  await sleep(3000);
+  await tap('shop',['الطلبات'],'المحل يفتح «الطلبات»',{opt:1,timeout:8,after:1500});
+  await tap('shop',['عميل · '],'قسم «عميل»',{opt:1,timeout:6,after:1500});
+  await tap('shop',['سباكة'],'المحل يفتح قروب الطلب: صفه أحمر (شكوى مفتوحة)',{timeout:25,after:2500});
+  await tap('shop',['اختر الحل','خيارات أخرى'],'يفتح الحلول داخل القروب',{opt:1,timeout:20,after:1500});
+  await see('shop',['لا فني متاح'],'«فني بديل» معطّل: العميل لا يريد الفني نفسه ولا فني آخر عند المحل',30,{opt:1});
+  N++;KIND='see';cap('shop','المحل: لا فني بديل، فيحتاج التوظيف');await sleep(3000);
+  await dmBack('shop');
+  await tap('shop',['فريقي'],'المحل يفتح «فريقي» للتوظيف',{after:1800});
+  await invite2('shop','فني','0500000011');
+  await invite2('shop','فني','0500000012');
+  N++;KIND='see';cap('shop','المحل وظّف فنيين: دعوتان أُرسلتا ولم ينضم أحد');await sleep(3000);
+  await fetch(location.pathname.replace(/\/$/,'')+'/overdue',{method:'POST'});await sleep(8000);
+  await tap('area',['الطلبات'],'المشرف يفتح «الطلبات»: انتهت مهلة المحل فوصله الطلب',{opt:1,timeout:8,after:1500});
+  await tap('area',['عميل · '],'قسم «عميل»',{opt:1,timeout:6,after:1500});
+  await tap('area',['سباكة'],'المشرف يفتح قروب الطلب',{timeout:25,after:2500});
+  N++;KIND='see';cap('area','المشرف: القروب وصله بعد أن عجز المحل');await sleep(3000);
+  await dmBack('area');
+  await tap('area',['فريقي'],'المشرف يفتح «فريقي» للتوظيف',{after:1800});
+  await invite2('area','محل','0500000021');
+  await invite2('area','محل','0500000022');
+  N++;KIND='see';cap('area','المشرف وظّف محلين: دعوتان ولم ينضم أحد');await sleep(3000);
+  await fetch(location.pathname.replace(/\/$/,'')+'/overdue',{method:'POST'});await sleep(8000);
+  await tap('owner',['الطلبات'],'المالك يفتح «الطلبات»: انتهت مهلة المشرف فوصله الطلب',{opt:1,timeout:8,after:1500});
+  await tap('owner',['عميل · '],'قسم «عميل»',{opt:1,timeout:6,after:1500});
+  await tap('owner',['سباكة'],'المالك يفتح قروب الطلب',{timeout:25,after:2500});
+  N++;KIND='see';cap('owner','المالك: القروب وصله بعد أن عجز المشرف');await sleep(4000)},
  monitor:async()=>{
   globalThis.__WATCH=true;
   try{await FULL()}finally{globalThis.__WATCH=false}
@@ -965,6 +1001,14 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     if (ag[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
     const paid = url.searchParams.get('paid') === '1';   // يقدّم تسجيل الصرف 4 أيام ويشغّل فحص «وصلت تلقائياً»
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, n: paid ? agePaid() : ageShares() })); return true;
+  }
+  const od = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/overdue$/);   // يُقدّم مهلة أي شكوى مفتوحة لتنتهي فتُصعَّد تلقائياً (المحل ← المشرف ← المالك)
+  if (od && req.method === 'POST') {
+    if (od[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const T = require('./tickets'); let n = 0;
+    for (const t of Object.values(T.all())) if (['open_supervisor', 'open_area'].includes(t.status)) { t.dueAt = Date.now() - 1000; n++; }
+    store.save(); try { T.sweep(); } catch (_) {}
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, n })); return true;
   }
   const rs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/reset$/);
   if (rs && req.method === 'POST') {
