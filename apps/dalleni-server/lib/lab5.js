@@ -24,6 +24,7 @@ const SCENARIOS = [
  ['comp','▶ التعويض: المحل يعوّض العميل من حصته والمالك يصرفه'],
   ['hire','▶ التوظيف: المحل يدعو فنياً بالاسم والجوال فيصله رابطه وصفحته'],
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
+  ['grouponly','▶ قروب الطلب وحده: العميل يفتحه ويوسّع كل صندوق ويتخذ إجراءً من داخله (الدورة تُجرى قبل البداية فقط لتجهيز الطلب)'],
   ['pgroups','▶ فريق (داخلي بلا عملاء): الفني يفتحها بسطر، والمحل يقرّر من داخلها'],
   ['pgshop','▶ مشكلة المحل: اعتراض على حصته ← المشرف يصعّد ← المالك يقرّر'],
   ['teamcards','▶ قسم «فريق» في الطلبات: بطاقات القرار بأزرارها'],
@@ -634,6 +635,33 @@ const SC={
   await tap('shop',['يصلح مجاناً'],'المحل يضغط «فنيه يصلح مجاناً»',{after:1500});
   await tap('shop',['نعم'],'يؤكد بـ«نعم»',{after:2500});
   await gone('shop',['يصلح مجاناً'],'اختفت أزرار القرار بعد القرار',12000)},
+ grouponly:async()=>{
+  await FULL();
+  await tap('customer',['الرئيسية'],'تجهيز انتهى: يرجع للرئيسية',{opt:1,timeout:6,after:1200});
+  await tap('customer',['طلباتي'],'العميل يفتح «طلباتي»: قائمة قروبات',{timeout:15,after:1800});
+  await tap('customer',['سباكة'],'يفتح قروب الطلب',{timeout:20,after:2500});
+  await see('customer',['تقييم','إيصال','فاتورة'],'القروب يعرض الطلب كله من بدايته',20);
+  await call('customer','chatscroll',{});await sleep(1500);
+  await tap('customer',['عرض سعر'],'يضغط صندوق «عرض سعر» فيتوسّع',{opt:1,timeout:10,after:1500});
+  await see('customer',['أعمال سابقة'],'ظهرت تفاصيل العرض: المحل وتقييمه',10,{opt:1});
+  await call('customer','reveal',{text:'فاتورة'});await sleep(1000);
+  await tap('customer',['فاتورة'],'يضغط صندوق «فاتورة» فيتوسّع',{opt:1,timeout:10,after:1500});
+  await see('customer',['الإجمالي'],'ظهرت بنود الفاتورة وإجماليها',10,{opt:1});
+  await call('customer','reveal',{text:'تقرير الزيارة'});await sleep(1000);
+  await tap('customer',['تقرير الزيارة'],'يضغط صندوق «تقرير الزيارة» فيتوسّع',{opt:1,timeout:10,after:1500});
+  await see('customer',['النتيجة'],'ظهرت تفاصيل التقرير',10,{opt:1});
+  await call('customer','reveal',{text:'إيصال'});await sleep(1000);
+  await tap('customer',['إيصال'],'يضغط صندوق «إيصال» فيتوسّع',{opt:1,timeout:10,after:1500});
+  await see('customer',['رقم الإيصال'],'ظهر رقم الإيصال',10,{opt:1});
+  await call('customer','reveal',{text:'تقييم'});await sleep(1000);
+  await tap('customer',['تقييم'],'يضغط صندوق «تقييم» فيتوسّع',{opt:1,timeout:10,after:1500});
+  await call('customer','reveal',{text:'خيارات أخرى'});await sleep(800);
+  await tap('customer',['خيارات أخرى'],'يفتح قائمة إجراءات القروب',{timeout:10,after:1200});
+  N++;KIND='see';cap('customer','قائمة الإجراءات داخل القروب');await sleep(2500);
+  await tap('customer',['عندي مشكلة'],'يتخذ إجراءً من داخل القروب: «عندي مشكلة»',{timeout:20,after:1800});
+  await tap('customer',['العمل غير مكتمل'],'يختار السبب',{after:2500});
+  await see('customer',['شكوى على هذا الطلب'],'الشكوى سُجّلت داخل القروب نفسه',20);
+  await sleep(3000)},
  pgroups:async()=>{
   await common();
   await tap('worker',['الطلبات'],'الفني يفتح «الطلبات»',{opt:1,timeout:6,after:1500});
