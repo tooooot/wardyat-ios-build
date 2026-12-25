@@ -44,8 +44,8 @@ function roster(user, who) {
     const as = scopeShop(user, who, p); const mine = partnerOfUser(user);
     if (!as && !(mine && mine.id === p.id)) continue;
     const ws = partners().workersOf(p).filter((w) => t || !w.test);
-    if (as) out.shops.push({ id: p.id, name: p.name, status: p.status, workers: ws.length, userId: p.userId || null });
-    for (const w of ws) out.workers.push({ id: w.id, name: w.name, shop: p.name, shopId: p.id, paused: !!w.paused, online: !!w.online, due: dueOf(w), userId: w.userId || null });
+    if (as) out.shops.push({ id: p.id, name: p.name, status: p.status, workers: ws.length, userId: p.userId || null, phone: p.phone || null, photo: ((d().users[p.userId] || {}).photo) || null });
+    for (const w of ws) out.workers.push({ id: w.id, name: w.name, shop: p.name, shopId: p.id, paused: !!w.paused, online: !!w.online, due: dueOf(w), userId: w.userId || null, phone: w.phone || null, photo: w.photo || ((d().users[w.userId] || {}).photo) || null, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0 });
   }
   out.workers = out.workers.slice(0, 80);
   return out;
@@ -122,4 +122,12 @@ function tdmSend(user, who, kind, id, text) {
   return { ok: true };
 }
 
-module.exports = { roster, pause, remind, move, shopPause, tdmGet, tdmSend };
+// من يديرني (للعامل والمحل): تظهر دوائرهم في «فريقي» ويفتح ملفهم للمراسلة
+function managers(user) {
+  const w = workerOfUser(user); const p = partnerOfUser(user); const out = [];
+  const add = (u, role) => { if (u && !out.some((x) => x.userId === u.id)) out.push({ userId: u.id, name: u.name || role, role, phone: u.phone || null, photo: u.photo || null }); };
+  if (w) { const sp = w.partnerId && (d().partners || {})[w.partnerId]; if (sp) { add(d().users[sp.userId], 'المحل'); sup(sp).forEach((u) => add(u, 'مشرف الحي')); } }
+  else if (p) sup(p).forEach((u) => add(u, 'مشرف الحي'));
+  return { items: out, kind: w ? 'worker' : 'shop' };
+}
+module.exports = { managers, roster, pause, remind, move, shopPause, tdmGet, tdmSend };

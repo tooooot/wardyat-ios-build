@@ -813,14 +813,18 @@ const SC={
   await see('area',['فني تجربة'],'فنيه ظاهر باسمه وحالته ومستحقه',15);
   N++;KIND='see';cap('area','إدارة الفريق: المحلان وفني المحل');await sleep(2500);
   // مراسلة خاصة
-  await tap('area',['راسله'],'يفتح المراسلة الخاصة مع الفني',{opt:1,timeout:10,after:1500});
+  await tap('area',['ف'],'يضغط دائرة الفني فيفتح ملفه',{opt:0,timeout:10,after:1800});
+  await see('area',['مراسلة خاصة'],'في ملف الفني زر «مراسلة خاصة»',15);
+  await tap('area',['مراسلة خاصة'],'يراسله من ملفه',{timeout:10,after:1500});
   await tap('area',['اكتب رسالة'],'خانة الرسالة',{opt:1,timeout:8,after:500});
   await type('area','مرحبا','يكتب رسالة للفني');
   await tap('area',['أرسل'],'يرسل',{opt:1,timeout:8,after:1500});
   await see('area',['مرحبا'],'الرسالة ظهرت في المحادثة',15);
   await tap('area',['رجوع'],'يرجع',{opt:1,timeout:6,after:1000});
   await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{opt:1,timeout:10,after:1800});
-  await tap('worker',['راسل مديري'],'الفني يفتح مراسلة مديره',{opt:1,timeout:10,after:1800});
+  await see('worker',['من يديرني'],'الفني يرى من يديره بدوائرهم',20);
+  await tap('worker',['مشرف الحي'],'يضغط دائرة مشرفه فيفتح ملفه',{timeout:10,after:1800});
+  await tap('worker',['مراسلة خاصة'],'يراسله من ملفه',{timeout:10,after:1800});
   await see('worker',['مرحبا'],'وصلت الفني رسالة مشرفه',15);
   await tap('worker',['اكتب رسالة'],'خانة الرد',{opt:1,timeout:8,after:500});
   await type('worker','حاضر','يكتب الرد');
