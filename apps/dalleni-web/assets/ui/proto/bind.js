@@ -628,13 +628,13 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (GL === null) return '<div class=sub style="text-align:center;margin-top:40px">جارٍ التحميل…</div>';
     if (!GL.length) return '<div class=sub style="text-align:center;margin-top:40px">لا طلبات بعد</div>';
     return '<div style="margin:0 -4px">' + GL.map(function (g) {
-      var ic = ICON[String(g.title).split(' · ')[0]] || '🛠️', hot = g.needs;
-      return '<div class=grow onclick="try{window.parent.' + (/^(done|cancelled|expired)$/.test(g.status) || g.grp ? 'openReal' : 'openCycle') + '(\'' + esc(g.id) + '\')}catch(e){}" style="display:flex;gap:10px;align-items:center;padding:11px 8px;border-bottom:1px solid #e6e1d8;background:' + (hot ? '#fff3cf' : '#fff') + ';cursor:pointer">' +
+      var ic = ICON[String(g.title).split(' · ')[0]] || '🛠️', hot = g.needs, TN = { red: ['#fde3e1', '#c62828'], orange: ['#ffe9d0', '#d9731a'], yellow: ['#fff3cf', '#c99700'], green: ['#e3f6e8', '#1a9d55'], purple: ['#efe6fb', '#7b4fc2'], blue: ['#fff', '#2c6cd6'], grey: ['#f1f1f1', '#9aa4b2'] }[g.tone || 'blue'] || ['#fff', '#2c6cd6'];
+      return '<div class=grow onclick="try{window.parent.' + (/^(done|cancelled|expired)$/.test(g.status) || g.grp ? 'openReal' : 'openCycle') + '(\'' + esc(g.id) + '\')}catch(e){}" style="display:flex;gap:10px;align-items:center;padding:11px 8px;border-bottom:1px solid #e6e1d8;background:' + TN[0] + ';border-right:6px solid ' + TN[1] + ';cursor:pointer">' +
         '<div style="width:46px;height:46px;border-radius:50%;background:' + (g.complaint ? '#fde3e1' : '#e8edf8') + ';display:flex;align-items:center;justify-content:center;font-size:23px;flex:none">' + ic + '</div>' +
         '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(g.title) + '</b><span style="font-size:11px;color:' + (hot ? '#1a9d55' : '#889') + ';flex:none">' + whenTxt(g.at) + '</span></div>' +
         '<div style="display:flex;justify-content:space-between;gap:6px;margin-top:3px"><span style="font-size:13px;color:#667;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (g.complaint ? '⚠ ' : '') + esc(g.last || STEP[g.status] || '') + '</span>' +
         (hot ? '<span style="background:#25d366;color:#fff;border-radius:99px;min-width:20px;height:20px;padding:0 6px;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">!</span>' : '') + '</div>' +
-        '<div style="font-size:11px;color:#8a7a50;margin-top:2px">' + esc(STEP[g.status] || '') + (g.turn && g.turn.text ? ' · ' + esc(g.turn.who || '') + ': ' + esc(g.turn.text) : '') + '</div></div></div>';
+        '<div style="font-size:11px;margin-top:2px"><b style="color:' + TN[1] + '">' + esc(g.why || '') + '</b> · <span style="color:#8a7a50">' + esc(STEP[g.status] || '') + (g.turn && g.turn.text ? ' · ' + esc(g.turn.who || '') + ': ' + esc(g.turn.text) : '') + '</span></div></div></div>';
     }).join('') + '</div>';
   };
 })();
