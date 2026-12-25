@@ -1295,15 +1295,15 @@ document.addEventListener('click', function (e) {
     var revs = (p.reviews || []).map(function (r) { return '<div style="border-top:1px solid #eee;padding:8px 0"><div style="color:#e0a400">' + '★'.repeat(Math.max(0, Math.min(5, Math.round(r.rating || 0)))) + ' <small style="color:#667">' + esc(r.customer || '') + '</small></div>' + (r.comment ? '<div>' + esc(r.comment) + '</div>' : '') + (r.reply ? '<div class=sub style="margin-top:4px">↩ رد: ' + esc(r.reply) + '</div>' : '') + '</div>'; }).join('');
     var badges = (p.badges || []).length ? sec('🏅 الأوسمة', p.badges.map(function (b) { return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;background:#fff3c4;font-size:13px">' + esc(b) + '</span>'; }).join('')) : '';
     var ns = me ? nextStep(p) : null;
-    var back = me ? 'رجوع' : 'رجوع للطلب';
+    var back = (me || p.tdm) ? 'رجوع' : 'رجوع للطلب';
     o.innerHTML = '<div style="position:sticky;top:0;z-index:3;background:#075e54;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px"><span onclick="document.getElementById(\'prsPg\').remove()" style="cursor:pointer;font-weight:800;font-size:15px">‹ ' + back + '</span><b style="flex:1;text-align:center">' + (me ? 'ملفي' : 'بيانات الشخص') + '</b></div>' +
       '<div style="background:#fff;text-align:center;padding:22px 16px 14px"><div style="position:relative;width:120px;margin:0 auto 10px"><div style="width:120px;height:120px;border-radius:50%;' + (p.photo ? 'background:url(' + esc(p.photo) + ') center/cover' : 'background:' + (COL[k] || '#233d7b')) + ';color:#fff;font-size:56px;line-height:120px;box-shadow:0 2px 8px #0003">' + (p.photo ? '' : esc(String(p.name || '؟').charAt(0))) + '</div>' +
       (me ? '<span onclick="rcMyPhoto()" style="position:absolute;bottom:0;left:0;width:38px;height:38px;border-radius:50%;background:#25a244;color:#fff;line-height:38px;font-size:19px;cursor:pointer;box-shadow:0 1px 4px #0004">📷</span>' : '') + '</div>' +
-      '<b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + '</div>' +
+      '<b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + (p.stTxt ? ' · ' + esc(p.stTxt) : '') + '</div>' +
       (stat.length ? '<div style="margin-top:6px;font-weight:800;color:#075e54"><b>' + stat.join(' · ') + '</b></div>' : '') + (me ? upLine('photo') : '') +
       (me ? '' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', p.tdm ? 'tcDm(\'' + p.tdm[0] + '\',\'' + p.tdm[1] + '\',\'' + esc(String(p.name || '')).replace(/'/g, '') + '\')' : 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + '</div>') + '</div>' +
       (ns ? '<div class=btn onclick="' + ns[1] + '" style="margin:8px 12px;background:#c62828;position:relative">' + ns[0] + '<i style="position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#c62828;border:2px solid #fff"></i></div>' : '') +
-      (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + veh(p, me) + idSec(p, me) +
+      (p.extra || '') + (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + veh(p, me) + idSec(p, me) +
       ((me || p.tdm) ? '' : sec('🖼️ الوسائط والمراسلة بيننا', '<div class=sub id=prMediaB>جارٍ التحميل…</div>', 'prMediaS')) + ((!me && revs) ? sec('💬 آراء العملاء', revs) : '') + '<div style="height:30px"></div>';
     document.body.appendChild(o);
     if (me || p.tdm) return;
@@ -1339,55 +1339,82 @@ document.addEventListener('click', function (e) {
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#nav')) ['prsPg', 'setPg'].forEach(function (i) { var x = document.getElementById(i); if (x) x.remove(); }); }, true);
 })();
 
-/* تحكم المدير بفريقه داخل «فريقي»: قائمة الفريق، إيقاف/تشغيل، تذكير تحصيل، نقل عمال محل، مراسلة خاصة. كل قرار يسأل «نعم» (2026-12-25) */
+/* شجرة الفريق: كل فني تحت محله وكل محل تحت مشرفه، بلون الاتصال. الضغط على أي عقدة يفتح صفحته: ملفه وفريقه والتحكم به منها (2026-12-25) */
 (function () {
   var B = window.__bh, A = window.APP; if (!B || !A || typeof window.pTeam !== 'function') return;
-  var esc = function (x) { return B.esc(x); }, api = function () { return B.api.apply(null, arguments); }, say = function () { return B.say.apply(null, arguments); };
-  var MGR = /^(shop|sup|own)$/.test(A.role), R = null, ASK = null, MOVE = null;
-  var reload = function () { if (!MGR) return; api('/api/me/team/roster').then(function (j) { R = j; if (window.TAB === 'team') window.draw(); }).catch(function () {}); };
-  var bt = function (t, on, bg) { return '<span class=btn onclick="' + on + '" style="display:inline-block;margin:4px 3px 0;padding:7px 12px;font-size:13px;background:' + (bg || '#233d7b') + '">' + t + '</span>'; };
-  window.tcAsk = function (q, act) { ASK = { q: q, act: act }; window.draw(); };
-  window.tcNo = function () { ASK = null; MOVE = null; window.draw(); };
-  window.tcYes = function () { var a = ASK; ASK = null; if (!a) return; api(a.act[0], { method: 'POST', body: JSON.stringify(a.act[1] || {}) }).then(function (j) { say(a.act[2] ? a.act[2](j) : 'تم'); reload(); }).catch(function (e) { say(e.message); window.draw(); }); };
-  var box = function () { return ASK ? '<div class=c id=tcAsk style="border:2px solid #e8a600;background:#fff8e1"><b>' + esc(ASK.q) + '</b><div style="display:flex;gap:8px;margin-top:8px"><div class=btn style="flex:1;margin:0;background:#1f7a4d" onclick="tcYes()">نعم</div><div class=btn style="flex:1;margin:0;background:#9aa3b5" onclick="tcNo()">لا</div></div></div>' : ''; };
-  window.tcPause = function (id, on, nm) { window.tcAsk((on ? 'أوقف ' : 'شغّل ') + nm + (on ? ' عن العمل؟ لن تصله طلبات حتى تعيده.' : ' من جديد؟'), ['/api/me/team/worker/' + id + '/' + (on ? 'pause' : 'resume'), {}, function () { return on ? 'أُوقف ' + nm : 'أُعيد تشغيل ' + nm; }]); };
-  window.tcRemind = function (id, nm, due) { window.tcAsk('ذكّر ' + nm + ' بموعد التحصيل (عليه ' + due + ' ريال)؟ يصله تنبيه ورسالة منك.', ['/api/me/team/worker/' + id + '/remind', {}, function (j) { return 'ذُكّر ' + nm + ' بمبلغ ' + j.amount + ' ريال'; }]); };
-  window.tcShopPause = function (id, on, nm) { window.tcAsk((on ? 'أوقف محل ' : 'شغّل محل ') + nm + '؟', ['/api/me/team/shop/' + id + '/' + (on ? 'pause' : 'resume'), {}, function () { return on ? 'أُوقف المحل' : 'أُعيد تشغيل المحل'; }]); };
-  window.tcMoveOpen = function (id) { MOVE = id; window.draw(); };
-  window.tcMove = function (from, to, fn, tn) { MOVE = null; window.tcAsk('انقل كل عمال «' + fn + '» إلى «' + tn + '»؟', ['/api/me/team/shop/' + from + '/move', { to: to }, function (j) { return 'نُقل ' + j.moved + ' عمال إلى ' + j.to; }]); };
-  /* المراسلة الخاصة: خيط واحد للعامل أو المحل مع من يديره */
-  window.tcDm = function (kind, id, nm) {
+  var esc = function (x) { return B.esc(x); }, api = function () { return B.api.apply(null, arguments); }, say = function () { return B.say.apply(null, arguments); }, ar = B.ar;
+  var MGR = /^(shop|sup|own)$/.test(A.role), TREE = null, NODES = {}, CUR = null, ASK = null, MOVE = false;
+  var COL = { on: '#2e9e5b', off: '#9aa3b5', paused: '#d33' }, STX = { on: 'متصل', off: 'غير متصل', paused: 'موقوف' };
+  var KIND = { sup: 'مشرف', shop: 'محل', worker: 'فني', group: '' }, KCOL = { sup: '#2e7d32', shop: '#e07b12', worker: '#1b9e8a', group: '#233d7b' };
+  var nm = function (x) { return esc(String(x || '')).replace(/'/g, ''); };
+  var index = function (n) { NODES[n.id] = n; (n.children || []).forEach(index); };
+  var tops = function () { var r = (TREE && TREE.roots) || []; if (A.role === 'shop') return r.length ? r[0].children : []; if (A.role === 'sup') return r.length && r[0].kind === 'sup' ? r[0].children : r; return r; };
+  var reload = function (then) { if (!MGR) return; api('/api/me/team/tree').then(function (j) { TREE = j; NODES = {}; (j.roots || []).forEach(index); if (then) then(); else if (window.TAB === 'team') window.draw(); }).catch(function () {}); };
+  var circle = function (n, sz) { return '<span style="flex:none;width:' + sz + 'px;height:' + sz + 'px;line-height:' + sz + 'px;border-radius:50%;text-align:center;color:#fff;font-weight:800;font-size:' + Math.round(sz * 0.45) + 'px;background:' + (n.photo ? 'url(' + esc(n.photo) + ') center/cover' : KCOL[n.kind]) + ';box-shadow:0 0 0 3px ' + COL[n.state] + '">' + (n.photo ? '' : esc(String(n.name || '؟').charAt(0))) + '</span>'; };
+  var unit = { sup: 'محلات', shop: 'فنيين' };
+  var row = function (n, lvl) {
+    var kids = (n.children || []), line = KIND[n.kind] + (n.kind == 'group' ? '' : ' · ' + STX[n.state]) + (kids.length ? ' · ' + ar(kids.length) + ' ' + (unit[n.kind] || 'محلات') : '') + (n.due ? ' · عليه ' + ar(n.due) + ' ريال' : '');
+    return '<div onclick="tcNode(\'' + esc(n.id) + '\')" style="display:flex;align-items:center;gap:10px;margin:6px 0;margin-right:' + (lvl * 20) + 'px;padding:9px 10px;background:#fff;border-radius:12px;border-right:5px solid ' + COL[n.state] + ';cursor:pointer;box-shadow:0 1px 2px #0001">' + circle(n, 40) + '<div style="flex:1;min-width:0"><b>' + esc(n.name) + '</b><div class=sub data-l=1>' + esc(line) + '</div></div></div>' + kids.map(function (k) { return row(k, lvl + 1); }).join('');
+  };
+  var renderTree = function () {
+    var t = tops(), legend = '<div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin:6px 2px"><span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + COL.on + '"></i> متصل</span><span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + COL.off + '"></i> غير متصل</span><span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + COL.paused + '"></i> موقوف</span></div>';
+    if (!TREE) return '<div class=sub style="text-align:center;margin:30px">جارٍ التحميل…</div>';
+    if (!t.length) return '<div class=c style="text-align:center;padding:26px 14px"><div style="font-size:44px">🌱</div><div style="font-size:19px;font-weight:800;margin:8px 0 4px">لا أحد في فريقك بعد</div><div class=sub>من تدعوه من «الحملة» يظهر هنا بعد أن ينضم.</div></div>';
+    return '<div class=c style="margin-bottom:0"><b>شجرة فريقي</b><div class=sub>كل فني تحت محله وكل محل تحت مشرفه. اضغط أي اسم لفتح صفحته والتحكم به منها</div>' + legend + '</div>' + t.map(function (n) { return row(n, 0); }).join('');
+  };
+  /* صفحة العقدة: ملفه + فريقه + التحكم به */
+  var ask = function () { return ASK ? '<div class=c style="border:2px solid #e8a600;background:#fff8e1;margin:8px 12px"><b>' + esc(ASK.q) + '</b><div style="display:flex;gap:8px;margin-top:8px"><div class=btn style="flex:1;margin:0;background:#1f7a4d" onclick="tcYes()">نعم</div><div class=btn style="flex:1;margin:0;background:#9aa3b5" onclick="tcNo()">لا</div></div></div>' : ''; };
+  var bt = function (t, on, bg) { return '<div class=btn onclick="' + on + '" style="margin:6px 0 0;background:' + bg + '">' + t + '</div>'; };
+  var secx = function (t, inner) { return '<div style="background:#fff;margin:8px 0;padding:12px 16px;box-shadow:0 1px 2px #0001"><b style="color:#075e54;font-size:14px;display:block;margin-bottom:6px">' + t + '</b>' + inner + '</div>'; };
+  var controls = function (n) {
+    if (A.role === 'shop' && n.kind !== 'worker') return '';
+    var o = '';
+    if (n.kind == 'worker') {
+      o += n.state == 'paused' ? bt('▶ شغّله', 'tcPause(\'' + n.id + '\',false)', '#1f7a4d') : bt('⏸ أوقفه عن العمل', 'tcPause(\'' + n.id + '\',true)', '#c62828');
+      if (n.due) o += '<div class=sub style="margin-top:6px">عليه ' + ar(n.due) + ' ريال مستحقة</div>' + bt('💰 ذكّره بالتحصيل', 'tcRemind(\'' + n.id + '\')', '#e8a600');
+    } else if (n.kind == 'shop') {
+      o += n.state == 'paused' ? bt('▶ شغّل المحل', 'tcShopPause(\'' + n.id + '\',false)', '#1f7a4d') : bt('⏸ أوقف المحل', 'tcShopPause(\'' + n.id + '\',true)', '#c62828');
+      if ((n.children || []).length) o += bt('🔀 انقل عماله إلى محل آخر', 'tcMoveOpen()', '#8a5cf6');
+      if (MOVE) { var to = Object.keys(NODES).map(function (k) { return NODES[k]; }).filter(function (x) { return x.kind == 'shop' && x.id != n.id && x.state != 'paused'; }); o += '<div style="margin-top:8px;background:#f3edff;border-radius:10px;padding:8px"><b style="font-size:13px">انقلهم إلى:</b>' + (to.length ? to.map(function (x) { return bt(esc(x.name), 'tcMove(\'' + x.id + '\')', '#233d7b'); }).join('') : '<div class=sub>لا محل نشط آخر في نطاقك</div>') + bt('إلغاء', 'tcNo()', '#9aa3b5') + '</div>'; }
+    }
+    return o ? secx('⚙️ التحكم به', o) : '';
+  };
+  window.tcOpen = function () {
+    var n = NODES[CUR]; if (!n || !window.rcTeamProfile) return;
+    var kids = (n.children || []).length ? secx('👥 فريقه (' + ar(n.children.length) + ')', n.children.map(function (k) { return row(k, 0); }).join('')) : '';
+    window.rcTeamProfile({ name: n.name, phone: n.phone, photo: n.photo, rating: n.rating, ratingCount: n.ratingCount, jobs: n.jobs, role: KIND[n.kind], online: n.state == 'paused' ? null : n.state == 'on', stTxt: n.state == 'paused' ? '⏸ موقوف' : '', tdm: n.kind == 'group' ? null : [n.kind, n.id], k: n.kind == 'shop' ? 's' : n.kind == 'sup' ? 'a' : 't', extra: ask() + kids + controls(n) });
+  };
+  window.tcNode = function (id) { var n = NODES[id]; if (!n || n.kind == 'group') return; CUR = id; ASK = null; MOVE = false; window.tcOpen(); };
+  window.tcAsk = function (q, act) { ASK = { q: q, act: act }; MOVE = false; window.tcOpen(); };
+  window.tcNo = function () { ASK = null; MOVE = false; window.tcOpen(); };
+  window.tcYes = function () { var a = ASK; ASK = null; if (!a) return; api(a.act[0], { method: 'POST', body: JSON.stringify(a.act[1] || {}) }).then(function (j) { say(a.act[2] ? a.act[2](j) : 'تم'); reload(function () { window.tcOpen(); }); }).catch(function (e) { say(e.message); window.tcOpen(); }); };
+  window.tcPause = function (id, on) { var n = NODES[id]; window.tcAsk((on ? 'أوقف ' : 'شغّل ') + n.name + (on ? ' عن العمل؟ لن تصله طلبات حتى تعيده.' : ' من جديد؟'), ['/api/me/team/worker/' + id + '/' + (on ? 'pause' : 'resume'), {}, function () { return on ? 'أُوقف ' + n.name : 'أُعيد تشغيل ' + n.name; }]); };
+  window.tcRemind = function (id) { var n = NODES[id]; window.tcAsk('ذكّر ' + n.name + ' بموعد التحصيل (عليه ' + ar(n.due) + ' ريال)؟ يصله تنبيه ورسالة منك.', ['/api/me/team/worker/' + id + '/remind', {}, function (j) { return 'ذُكّر ' + n.name + ' بمبلغ ' + ar(j.amount) + ' ريال'; }]); };
+  window.tcShopPause = function (id, on) { var n = NODES[id]; window.tcAsk((on ? 'أوقف محل ' : 'شغّل محل ') + n.name + '؟', ['/api/me/team/shop/' + id + '/' + (on ? 'pause' : 'resume'), {}, function () { return on ? 'أُوقف المحل' : 'أُعيد تشغيل المحل'; }]); };
+  window.tcMoveOpen = function () { MOVE = true; window.tcOpen(); };
+  window.tcMove = function (to) { var f = NODES[CUR], t = NODES[to]; MOVE = false; window.tcAsk('انقل كل عمال «' + f.name + '» إلى «' + t.name + '»؟', ['/api/me/team/shop/' + f.id + '/move', { to: to }, function (j) { return 'نُقل ' + ar(j.moved) + ' عمال إلى ' + j.to; }]); };
+  /* المراسلة الخاصة (من زر «مراسلة خاصة» في صفحة الشخص) */
+  window.tcBack = function () { var o = document.getElementById('prsPg'); if (o) o.remove(); if (CUR && NODES[CUR]) window.tcOpen(); };
+  window.tcDm = function (kind, id, name) {
     var o = document.getElementById('prsPg'); if (o) o.remove();
     o = document.createElement('div'); o.id = 'prsPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:' + (window.__navBottom ? window.__navBottom() : 0) + 'px;z-index:9998;background:#efeae2;display:flex;flex-direction:column;direction:rtl';
-    o.innerHTML = '<div style="background:#075e54;color:#fff;padding:14px 16px;display:flex;gap:10px"><span onclick="document.getElementById(\'prsPg\').remove()" style="cursor:pointer;font-weight:800">‹ رجوع</span><b style="flex:1;text-align:center">' + esc(nm) + ' · محادثة خاصة</b></div><div id=tcMs style="flex:1;overflow:auto;padding:10px"></div><div style="display:flex;gap:6px;padding:8px;background:#f0f0f0"><input id=tcIn placeholder="اكتب رسالة…" style="flex:1;padding:12px;border:1px solid #ccd;border-radius:22px;font:inherit"><span class=btn onclick="tcSend(\'' + kind + '\',\'' + id + '\')" style="margin:0;padding:12px 18px;background:#25a244">أرسل</span></div>';
+    o.innerHTML = '<div style="background:#075e54;color:#fff;padding:14px 16px;display:flex;gap:10px"><span onclick="tcBack()" style="cursor:pointer;font-weight:800">‹ رجوع</span><b style="flex:1;text-align:center">' + esc(name) + ' · محادثة خاصة</b></div><div id=tcMs style="flex:1;overflow:auto;padding:10px"></div><div style="display:flex;gap:6px;padding:8px;background:#f0f0f0"><input id=tcIn placeholder="اكتب رسالة…" style="flex:1;padding:12px;border:1px solid #ccd;border-radius:22px;font:inherit"><span class=btn onclick="tcSend(\'' + kind + '\',\'' + id + '\')" style="margin:0;padding:12px 18px;background:#25a244">أرسل</span></div>';
     document.body.appendChild(o); tcLoad(kind, id);
   };
   var tcLoad = function (kind, id) { api('/api/me/team/dm/' + kind + (id && kind !== 'self' ? '/' + id : '')).then(function (j) { var m = document.getElementById('tcMs'); if (!m) return; m.innerHTML = (j.msgs || []).length ? j.msgs.map(function (x) { return '<div data-l=1 style="max-width:80%;margin:5px 0;padding:8px 12px;border-radius:12px;' + (x.mine ? 'margin-right:0;margin-left:auto;background:#dcf8c6' : 'background:#fff') + '"><small style="color:#667;display:block">' + esc(x.by || '') + '</small>' + esc(x.text) + '</div>'; }).join('') : '<div class=sub style="text-align:center;margin-top:30px">لا رسائل بعد. اكتب أول رسالة.</div>'; m.scrollTop = m.scrollHeight; }).catch(function (e) { say(e.message); }); };
   window.tcSend = function (kind, id) { var i = document.getElementById('tcIn'), t = i && i.value.trim(); if (!t) return; i.value = ''; api('/api/me/team/dm/' + kind + (id && kind !== 'self' ? '/' + id : ''), { method: 'POST', body: JSON.stringify({ text: t }) }).then(function () { tcLoad(kind, id); }).catch(function (e) { say(e.message); }); };
-  var TCP = {};
-  var circ = function (x, kind, ini, col) { TCP[kind + x.id] = { name: x.name, phone: x.phone, photo: x.photo, rating: x.rating, ratingCount: x.ratingCount, jobs: x.jobs, role: kind == 'shop' ? 'محل' : 'فني', shop: kind == 'shop' ? null : x.shop, tdm: [kind, x.id], k: kind == 'shop' ? 's' : 't' }; return '<span onclick="tcProf(\'' + kind + '\',\'' + x.id + '\')" style="float:right;margin-left:10px;width:40px;height:40px;line-height:40px;border-radius:50%;text-align:center;color:#fff;font-weight:800;font-size:18px;cursor:pointer;background:' + (x.photo ? 'url(' + esc(x.photo) + ') center/cover' : col) + '">' + (x.photo ? '' : ini) + '</span>'; };
-  window.tcProf = function (kind, id) { var p = TCP[kind + id]; if (p && window.rcTeamProfile) window.rcTeamProfile(p); };
-  var MG = null;
-  if (A.role === 'tech' || A.role === 'shop') api('/api/me/team/managers').then(function (j) { MG = j; if (window.TAB === 'team') window.draw(); }).catch(function () {});
+  /* من يديرني: للفني والمحل (دائرة المدير تفتح ملفه للمراسلة) */
+  var TCP = {}, MG = null;
+  window.tcProf = function (i) { var p = TCP[i]; if (p && window.rcTeamProfile) window.rcTeamProfile(p); };
+  var loadMg = function () { if (A.role === 'tech' || A.role === 'shop') api('/api/me/team/managers').then(function (j) { MG = j; if (window.TAB === 'team') window.draw(); }).catch(function () {}); };
   var _p = window.pTeam;
   window.pTeam = function () {
-    var h = _p(); var tree = window.TV === 'tree' || window.TAB === 'team';
-    if ((A.role === 'tech' || A.role === 'shop') && MG && (MG.items || []).length) h += '<div class=c style="margin-top:10px"><b>من يديرني</b><div class=sub>اضغط دائرته لفتح ملفه والمراسلة منه</div>' + MG.items.map(function (m, i) { TCP['mg' + i] = { name: m.name, phone: m.phone, photo: m.photo, role: m.role, tdm: ['self', ''], k: 'm' }; return '<div onclick="tcProf(\'mg\',\'' + i + '\')" style="margin-top:8px;overflow:hidden;cursor:pointer"><span style="float:right;margin-left:10px;width:40px;height:40px;line-height:40px;border-radius:50%;text-align:center;color:#fff;font-weight:800;font-size:18px;cursor:pointer;background:' + (m.photo ? 'url(' + esc(m.photo) + ') center/cover' : '#233d7b') + '">' + (m.photo ? '' : esc(String(m.name || '؟').charAt(0))) + '</span><b>' + esc(m.name) + '</b><div class=sub>' + esc(m.role) + '</div></div>'; }).join('') + '</div>';
-    if (!MGR || window.TV !== 'tree' || !R) return h + box();
-    var o = '<div class=c style="margin-top:10px"><b>👥 إدارة فريقي</b><div class=sub>أوقف، ذكّر بالتحصيل، راسل، أو انقل العمال</div></div>' + box();
-    (R.shops || []).forEach(function (s) {
-      o += '<div class=c id="tcS_' + esc(s.id) + '">' + circ(s, 'shop', 'ح', '#e07b12') + '<b>' + esc(s.name) + '</b> <small>' + (s.status === 'active' ? 'نشط' : 'موقوف') + ' · ' + s.workers + ' عمال</small><div>' + bt(s.status === 'active' ? '⏸ أوقف المحل' : '▶ شغّل المحل', 'tcShopPause(\'' + s.id + '\',' + (s.status === 'active') + ',\'' + esc(s.name).replace(/'/g, '') + '\')', s.status === 'active' ? '#c62828' : '#1f7a4d') + (s.workers ? bt('🔀 انقل عماله', 'tcMoveOpen(\'' + s.id + '\')', '#8a5cf6') : '') + '</div>';
-      if (MOVE === s.id) { var to = (R.shops || []).filter(function (x) { return x.id !== s.id && x.status === 'active'; }); o += '<div style="margin-top:8px;background:#f3edff;border-radius:10px;padding:8px"><b style="font-size:13px">انقلهم إلى:</b>' + (to.length ? to.map(function (x) { return bt(esc(x.name), 'tcMove(\'' + s.id + '\',\'' + x.id + '\',\'' + esc(s.name).replace(/'/g, '') + '\',\'' + esc(x.name).replace(/'/g, '') + '\')', '#233d7b'); }).join('') : '<div class=sub>لا محل نشط آخر في نطاقك</div>') + bt('إلغاء', 'tcNo()', '#9aa3b5') + '</div>'; }
-      o += '</div>';
-    });
-    (R.workers || []).forEach(function (w) {
-      var nm = esc(w.name).replace(/'/g, '');
-      o += '<div class=c id="tcW_' + esc(w.id) + '">' + circ(w, 'worker', 'ف', '#1b9e8a') + '<b>' + esc(w.name) + '</b> <small data-l=1>' + esc(w.shop) + ' · ' + (w.paused ? '⏸ موقوف' : w.online ? '🟢 متصل' : '⚪ غير متصل') + (w.due ? ' · عليه ' + w.due + ' ريال' : '') + '</small><div>' + bt(w.paused ? '▶ شغّله' : '⏸ أوقفه عن العمل', 'tcPause(\'' + w.id + '\',' + !w.paused + ',\'' + nm + '\')', w.paused ? '#1f7a4d' : '#c62828') + (w.due ? bt('💰 ذكّره بالتحصيل', 'tcRemind(\'' + w.id + '\',\'' + nm + '\',' + w.due + ')', '#e8a600') : '') + '</div></div>';
-    });
-    if (!(R.shops || []).length && !(R.workers || []).length) o += '<div class=c><div class=sub>لا أحد في إدارتك بعد. بعد أن ينضم من دعوتهم يظهرون هنا.</div></div>';
-    return h + o;
+    var h = _p();
+    if (MGR && window.TV === 'tree') { var k = h.indexOf('</div>'); h = (k > 0 ? h.slice(0, k + 6) : '') + renderTree(); }
+    if ((A.role === 'tech' || A.role === 'shop') && MG && (MG.items || []).length) h += '<div class=c style="margin-top:10px"><b>من يديرني</b><div class=sub>اضغط دائرته لفتح ملفه والمراسلة منه</div>' + MG.items.map(function (m, i) { TCP[i] = { name: m.name, phone: m.phone, photo: m.photo, role: m.role, tdm: ['self', ''], k: 'm' }; return '<div onclick="tcProf(' + i + ')" style="margin-top:8px;overflow:hidden;cursor:pointer"><span style="float:right;margin-left:10px;width:40px;height:40px;line-height:40px;border-radius:50%;text-align:center;color:#fff;font-weight:800;font-size:18px;background:' + (m.photo ? 'url(' + esc(m.photo) + ') center/cover' : '#233d7b') + '">' + (m.photo ? '' : esc(String(m.name || '؟').charAt(0))) + '</span><b>' + esc(m.name) + '</b><div class=sub>' + esc(m.role) + '</div></div>'; }).join('') + '</div>';
+    return h;
   };
-  reload();
-  var _tl = window.__tmLoad; if (typeof _tl === 'function') window.__tmLoad = function () { _tl(); reload(); };
+  reload(); loadMg();
+  var _tl = window.__tmLoad; if (typeof _tl === 'function') window.__tmLoad = function () { _tl(); reload(); loadMg(); };
   document.addEventListener('click', function (e) { var t = e.target && e.target.closest && e.target.closest('#nav'); if (t) setTimeout(function () { if (window.__tmLoad) window.__tmLoad(); else reload(); }, 300); }, true);
 })();
