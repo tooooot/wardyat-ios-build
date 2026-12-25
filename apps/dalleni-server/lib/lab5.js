@@ -780,7 +780,7 @@ const SC={
   await call('customer','reveal',{text:'فاتورة'});await sleep(1000);
   await tap('customer',['فاتورة'],'يضغط صندوق «فاتورة» فيتوسّع',{opt:1,timeout:10,after:1500});
   await see('customer',['الإجمالي'],'ظهرت بنود الفاتورة وإجماليها',10,{opt:1});
-  await tap('customer',['ملف فني تجربة','ملف الفني'],'يضغط دائرة منشئ الفاتورة (الفني) بجانب صندوقها',{timeout:20,after:2000});
+  await tap('customer',['ف'],'يضغط دائرة منشئ الفاتورة (الفني) بجانب صندوقها',{timeout:20,after:2000});
   await see('customer',['الرقم'],'بيانات الشخص: رقمه ظاهر',15);
   await see('customer',['آراء العملاء'],'بيانات الشخص: آراء الناس فيه وتقييمه وعدد أعماله',15);
   await see('customer',['الوسائط والمراسلة بيننا'],'بيانات الشخص: الوسائط والمراسلة بيني وبينه',15);
@@ -791,7 +791,7 @@ const SC={
   await tap('customer',['إرسال خاص'],'يرسلها',{after:2000});
   await tap('customer',['رجوع'],'يرجع إلى ملفه',{opt:1,timeout:6,after:1200});
   await tap('customer',['رجوع للطلب'],'يغلق الملف',{opt:1,timeout:6,after:1200});
-  await tap('customer',['ملف فني تجربة','ملف الفني'],'يفتح ملفه من جديد',{timeout:20,after:2500});
+  await tap('customer',['ف'],'يفتح ملفه من جديد',{timeout:20,after:2500});
   await see('customer',['رسائل ١'],'المراسلة بينهما ظهرت ضمن الوسائط كبروفايل واتساب',20);
   N++;KIND='see';cap('customer','الوسائط: رسالتي إليه ظهرت في ملفه');await sleep(2500);
   await tap('customer',['رجوع للطلب'],'يرجع إلى القروب',{opt:1,timeout:6,after:1200});
