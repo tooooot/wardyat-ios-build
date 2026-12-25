@@ -468,7 +468,11 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function hmw(t) { if (!t) return ''; var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function dayw(t) { var d = new Date(t), n = new Date(); if (d.toDateString() === n.toDateString()) return 'اليوم'; var y = new Date(n.getTime() - 864e5); if (d.toDateString() === y.toDateString()) return 'أمس'; return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }
   window.__wa = { nc: nc, hm: hmw, day: dayw };
-  function wb(kind, who, body, at, sub) { return '<div class="wb msg ' + kind + '">' + (kind === 'ot' && who ? '<span class=wn style="color:' + nc(who) + '">' + who + '</span>' : '') + (sub ? '<span class=wn style="color:#8696a0;font-weight:500">' + sub + '</span>' : '') + body + '<span class=wt>' + (kind === 'me' ? '<i>✓</i>' : '') + hmw(at) + '</span></div>'; }
+  var AVC = { c: '#7b3fb4', t: '#1b9e8a', s: '#e07b12', a: '#2e7d32', m: '#233d7b' };
+  function avc(side, name) { return AVC[side] ? '<span class=avc onclick="event.stopPropagation();rcPerson(\'' + side + '\')" data-l="ملف ' + esc(name || '') + '" style="float:inline-start;width:26px;height:26px;line-height:26px;border-radius:50%;text-align:center;color:#fff;font-size:13px;font-weight:800;cursor:pointer;margin:0 0 2px 6px;background:' + AVC[side] + '">' + esc(String(name || '؟').charAt(0)) + '</span>' : ''; }
+  function sideOf(it) { return (it.actor && it.actor.side) || ({ customer: 'c', worker: 't', shop: 's', area: 'a', supervisor: 'a', owner: 'm', admin: 'm' })[it.from] || ''; }
+  function wb(kind, who, body, at, sub, side) { var h = wb0(kind, who, body, at, sub); return side ? h.replace(/^(<div class="wb msg [a-z]+">)/, '$1' + avc(side, who || ROLE[side])) : h; }
+  function wb0(kind, who, body, at, sub) { return '<div class="wb msg ' + kind + '">' + (kind === 'ot' && who ? '<span class=wn style="color:' + nc(who) + '">' + who + '</span>' : '') + (sub ? '<span class=wn style="color:#8696a0;font-weight:500">' + sub + '</span>' : '') + body + '<span class=wt>' + (kind === 'me' ? '<i>✓</i>' : '') + hmw(at) + '</span></div>'; }
   /* بطاقات الطلب: لكل نوع حدث شكله، وكل بطاقة تحت صاحبها (اسمه ودوره) كفقاعة واتساب */
   var ST = { enroute: ['🚗', 'في الطريق'], arrived: ['📍', 'وصل الفني'], inspecting: ['🔍', 'بدأ الكشف'], working: ['🛠️', 'بدأ العمل'], awaiting_payment: ['⏳', 'بانتظار الدفع'], done: ['✅', 'أُنجز الطلب'], sat: ['🙂', 'رضا العميل'], 'bill-rejected': ['↩️', 'رُفضت الفاتورة'], reassigned: ['🔁', 'تغيّر الفني'], expired: ['⌛', 'انتهت المهلة'], assigned: ['🧑‍🔧', 'تم تعيين الفني'], scheduled: ['📅', 'موعد الزيارة'] };
   var ROLE = { c: 'العميل', t: 'الفني', s: 'المحل', a: 'مشرف الحي', m: 'الإدارة' };
@@ -477,7 +481,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.rcCd = function (id) { window.__cdo[id] = !window.__cdo[id]; window.draw(); };
   function ccard(d, it, o) {
     var id = String(it.id || it.at), open = !!window.__cdo[id], side = o.side || '', mine = side && d.role == side, col = nc(o.who || ROLE[side] || '');
-    var head = '<span class=wn' + (ROLE[side] ? ' onclick="rcPerson(\'' + side + '\')" style="cursor:pointer;color:' : ' style="color:') + col + '">' + esc(o.who || ROLE[side] || '') + (ROLE[side] ? ' <em class=cdr>' + ROLE[side] + '</em>' : '') + '</span>';
+    var head = (ROLE[side] ? avc(side, o.who || ROLE[side]) : '') + '<span class=wn' + (ROLE[side] ? ' onclick="rcPerson(\'' + side + '\')" style="cursor:pointer;color:' : ' style="color:') + col + '">' + esc(o.who || ROLE[side] || '') + (ROLE[side] ? ' <em class=cdr>' + ROLE[side] + '</em>' : '') + '</span>';
     var body = '<div class="cdx cd-' + o.k + '"' + (o.more ? ' onclick="rcCd(\'' + id.replace(/[^\w-]/g, '') + '\')" role=button' : '') + '><div class=cdh><span class=cdi>' + o.ic + '</span><b>' + o.t + '</b>' + (o.more ? '<span class=cdc>' + (open ? '▴' : '▾') + '</span>' : '') + '</div>' + (o.big ? '<div class=cdb>' + o.big + '</div>' : '') + (o.body ? '<div class=cdt>' + o.body + '</div>' : '') + (o.more && open ? '<div class=cdm>' + o.more + '</div>' : '') + '</div>';
     return '<div class="wb msg cdw ' + (mine ? 'cdme' : 'cdot') + '">' + head + body + '<span class=wt>' + (it.at ? hmw(it.at) : '') + '</span></div>';
   }
@@ -488,7 +492,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       if (it.flag) { fb += '<div class=sub style="margin:4px 0;color:#222">• ' + txt + (it.actor ? ' — ' + esc(it.actor.name) : '') + '</div>'; return; }
       if (fb) { h += box(fb); fb = ''; }
       if (it.at) { var dd = dayw(it.at); if (dd !== last) { last = dd; h += '<div class=wdt>' + dd + '</div>'; } }
-      if (it.type == 'msg' || it.type == 'note') h += wb(it.mine ? 'me' : 'ot', who, txt || (it.photo ? '📷 صورة' : it.voice ? '🎤 رسالة صوتية' : ''), it.at, it.type == 'note' ? '🔒 ملاحظة داخلية' : '');
+      if (it.type == 'msg' || it.type == 'note') h += wb(it.mine ? 'me' : 'ot', who, txt || (it.photo ? '📷 صورة' : it.voice ? '🎤 رسالة صوتية' : ''), it.at, it.type == 'note' ? '🔒 ملاحظة داخلية' : '', it.mine ? d.role : sideOf(it));
       else if (it.type == 'offer') h += ccard(d, it, { k: 'offer', ic: '💰', t: 'عرض سعر', big: ar(it.price || 0) + ' ريال', body: it.chosen ? '✔ اختاره العميل' : (it.shopName ? esc(it.shopName) : ''), more: '<div class=cdl><span>المحل</span><b>' + esc(it.shopName || '—') + '</b></div><div class=cdl><span>التقييم</span><b>' + (it.rating ? '★ ' + ar(it.rating) + ' (' + ar(it.ratingCount || 0) + ')' : 'جديد') + '</b></div><div class=cdl><span>أعمال سابقة</span><b>' + ar(it.jobs || 0) + '</b></div>', who: who || 'الفني', side: 't' });
       else if (it.type == 'report') h += ccard(d, it, { k: 'report', ic: '📋', t: 'تقرير الزيارة', body: txt + (it.photo ? '<div class=cdp>📷 صورة بعد الإصلاح</div>' : '') + '<div class=sub>اضغط للتفاصيل</div>', more: '<div class=cdl><span>النتيجة</span><b>' + esc(it.resultName || 'تم الإصلاح') + '</b></div><div class=cdt style="white-space:pre-wrap">' + esc(it.text || '') + '</div>' + (it.photo ? '<div class=cdp>📷 صورة بعد الإصلاح مرفقة في الطلب</div>' : ''), who: who || 'الفني', side: 't' });
       else if (it.type == 'money' && it.receipt) h += ccard(d, it, { k: 'receipt', ic: '🧾', t: 'إيصال ' + esc(it.receipt.no), big: ar(it.receipt.amount || 0) + ' ريال', body: esc(it.receipt.method) + ' · استلمه ' + esc(it.receipt.by), who: it.receipt.by, side: 't', more: '<div class=cdl><span>رقم الإيصال</span><b>' + esc(it.receipt.no) + '</b></div><div class=cdl><span>المبلغ</span><b>' + ar(it.receipt.amount || 0) + ' ريال</b></div><div class=cdl><span>طريقة الدفع</span><b>' + esc(it.receipt.method) + '</b></div><div class=cdl><span>استلمه</span><b>' + esc(it.receipt.by) + '</b></div>' + (it.receipt.items || []).map(function (x) { return '<div class=cdl><span>' + esc(x.name) + ' × ' + ar(x.qty) + '</span><b>' + ar(x.price * x.qty) + '</b></div>'; }).join('') });
@@ -513,7 +517,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var ph = String(p.phone || '').replace(/\D/g, ''), wa = ph ? ('https://wa.me/' + (ph.indexOf('0') === 0 ? '966' + ph.slice(1) : ph)) : '';
     var btn = 'display:block;text-align:center;text-decoration:none;color:#fff;font-weight:800;padding:14px;border-radius:14px;margin:8px 0;';
     var stats = '';
-    if (k == 't') stats = '<div class=imp style="margin:10px 0"><div><b>' + (p.rating != null ? ar(p.rating) : 'جديد') + '</b><span>' + (p.rating != null ? 'تقييمه (' + ar(p.ratingCount || 0) + ')' : 'بلا تقييم بعد') + '</span></div><div><b>' + ar(p.jobs || 0) + '</b><span>طلباً</span></div><div><b>' + (p.online ? '🟢' : '⚪') + '</b><span>' + (p.online ? 'متصل' : 'غير متصل') + '</span></div></div>';
+    if (k == 't' || p.jobs != null) stats = '<div class=imp style="margin:10px 0"><div><b>' + (p.rating != null ? ar(p.rating) : 'جديد') + '</b><span>' + (p.rating != null ? 'تقييمه (' + ar(p.ratingCount || 0) + ')' : 'بلا تقييم بعد') + '</span></div><div><b>' + ar(p.jobs || 0) + '</b><span>طلباً</span></div>' + (k == 't' ? '<div><b>' + (p.online ? '🟢' : '⚪') + '</b><span>' + (p.online ? 'متصل' : 'غير متصل') + '</span></div>' : '') + '</div>';
     o.innerHTML = '<div style="padding:14px"><div onclick="document.getElementById(\'prsPg\').remove()" style="font-size:15px;color:#233d7b;font-weight:800;cursor:pointer;margin-bottom:10px">‹ رجوع للطلب</div>' +
       '<div class=c style="text-align:center"><div style="width:68px;height:68px;border-radius:50%;background:#233d7b;color:#fff;font-size:30px;line-height:68px;margin:0 auto 8px">' + esc(String(p.name || '؟').charAt(0)) + '</div><b style="font-size:19px">' + esc(p.name || '') + '</b><div class=sub>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + '</div></div>' + stats +
       (ph ? '<a href="tel:' + ph + '" style="' + btn + 'background:#1f7a4d">📞 اتصال</a><a href="' + wa + '" target="_blank" style="' + btn + 'background:#25a244">💬 واتساب</a>' : '<div class=c style="text-align:center;color:#778">لا يتوفر رقم للاتصال بهذا العضو</div>') + '</div>';
@@ -738,12 +742,28 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     _p(k);
     var cu = window.__rcCur ? window.__rcCur() : {}, d = cu.d, p = d && d.people && d.people[k], o = document.getElementById('prsPg'); if (!p || !o) return;
     var box = o.firstChild, h = '';
-    if (k == 't') {
+    if (k == 't' || k == 's') {
       if ((p.badges || []).length) h += '<div class=c><b>🏅 أوسمته</b><div style="margin-top:8px">' + p.badges.map(function (b) { return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;background:#fff3c4;font-size:13px">' + esc(b) + '</span>'; }).join('') + '</div></div>';
       h += '<div class=c><b>💬 آراء العملاء</b>' + ((p.reviews || []).length ? p.reviews.map(function (r) { return '<div style="border-top:1px solid #eee;padding:8px 0"><div>' + '★'.repeat(Math.max(0, Math.min(5, Math.round(r.rating || 0)))) + ' <small>' + esc(r.customer || '') + '</small></div>' + (r.comment ? '<div>' + esc(r.comment) + '</div>' : '') + (r.reply ? '<div class=sub style="margin-top:4px">↩ رد الفني: ' + esc(r.reply) + '</div>' : '') + '</div>'; }).join('') : '<div class=sub>لا آراء بعد</div>') + '</div>';
     }
+    h += '<div class=c><b>📞 الرقم</b><div dir=ltr style="text-align:right;font-size:17px;margin-top:4px">' + (p.phone ? esc(p.phone) : 'غير متاح') + '</div></div>';
+    if (k != (d.me || '')) h += '<div class=c id=prMedia><b>🖼️ الوسائط والمراسلة بيننا</b><div class=sub id=prMediaB>جارٍ التحميل…</div></div>';
     if (k != (d.me || '') ) h += '<div class=btn id=prDmBtn style="background:#233d7b;margin:8px 0" onclick="rcDmOpen(\'' + k + '\')">💬 مراسلة خاصة</div>';
     var x = document.createElement('div'); x.innerHTML = h; var tl = box.querySelector('a[href^="tel"]'); if (tl) box.insertBefore(x, tl); else box.appendChild(x);
+    if (document.getElementById('prMediaB')) {
+      var rid = cu.id, pre = KP[k];
+      api('/api/me/case/' + rid + '/dm').then(function (j) {
+        var pe = (j.people || []).filter(function (q) { return String(q.party).indexOf(pre) === 0; })[0], mb = document.getElementById('prMediaB'); if (!mb) return;
+        if (!pe) { mb.textContent = 'لا مراسلة خاصة بينكما بعد'; return; }
+        return api('/api/me/case/' + rid + '/dm/' + encodeURIComponent(pe.party)).then(function (v) {
+          var ms = v.msgs || [], ph = ms.filter(function (m) { return m.photo; }), vo = ms.filter(function (m) { return m.voice; }), tx = ms.filter(function (m) { return m.text; });
+          var chip = function (a2, b2) { return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;background:#eef0f6;font-size:13px">' + a2 + ' ' + ar(b2) + '</span>'; };
+          mb.className = ''; mb.innerHTML = chip('💬 رسائل', tx.length) + chip('📷 صور', ph.length) + chip('🎤 صوتيات', vo.length) +
+            (ph.length ? '<div style="margin-top:6px">' + ph.slice(-4).map(function (m) { return /^(data:|https?:|\/)/.test(String(m.photo)) ? '<img src="' + esc(m.photo) + '" style="width:64px;height:64px;object-fit:cover;border-radius:10px;margin:3px">' : '<span style="display:inline-block;width:64px;height:64px;line-height:64px;text-align:center;border-radius:10px;background:#e6e9f2;margin:3px">📷</span>'; }).join('') + '</div>' : '') +
+            (tx.length ? '<div style="margin-top:6px">' + tx.slice(-3).map(function (m) { return '<div style="padding:5px 9px;margin:3px 0;border-radius:10px;background:' + (m.mine ? '#dcf8c6' : '#f1f1f1') + ';font-size:13px">' + esc(m.text) + '</div>'; }).join('') + '</div>' : '<div class=sub style="margin-top:6px">لا رسائل نصية بعد</div>');
+        });
+      }).catch(function () { var mb = document.getElementById('prMediaB'); if (mb) mb.textContent = 'تعذّر تحميل المراسلة'; });
+    }
   };
   window.rcDmOpen = function (k) {
     var id = window.__rcCur && window.__rcCur().id; if (!id) return;
