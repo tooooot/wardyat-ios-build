@@ -864,7 +864,8 @@ const SC={
   s1=await ST(); log({after:s1});
   if(s1.partnerId!==s1.partner2||s1.shop1Status!=='suspended') fail('area','العامل لم يُنقل أو المحل لم يتوقف: '+JSON.stringify(s1),{error:'تحقق قاعدة البيانات'});
   await tap('area',['رجوع'],'يرجع إلى الشجرة',{timeout:6,after:2000});
-  await see('area',['محل بديل'],'الشجرة بعد النقل',10);
+  await see('area',['موقوف'],'الشجرة تحدّثت: «محل تجربة» صار موقوفاً بلا فنيين',15);
+  await see('area',['١ فنيين'],'«محل بديل» صار عنده الفني',10);
   N++;KIND='see';cap('area','الشجرة بعد النقل: الفني صار تحت «محل بديل»');await sleep(3000)},
  monitor:async()=>{
   globalThis.__WATCH=true;
