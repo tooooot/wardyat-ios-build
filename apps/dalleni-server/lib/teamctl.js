@@ -1,0 +1,109 @@
+'use strict';
+// تحكم المدير بفريقه: إيقاف/تشغيل، تذكير بالتحصيل، نقل عمال محل إلى محل، ومراسلة خاصة (خارج الطلبات).
+// النطاق: المالك الكل، المشرف محلات حيّه وعمالها، المحل عماله. كل فعل يُسجَّل باسم من فعله ويصل صاحبه تنبيهاً.
+const store = require('./store');
+const d = () => store.data();
+const now = () => Date.now();
+const partners = () => require('./partners');
+const collection = () => require('./collection');
+const sup = (p) => { try { return require('./shopnotify').supervisorsOf(p).filter((u) => u.id !== p.userId); } catch (e) { return []; } };
+const partnerOfUser = (u) => Object.values(d().partners || {}).find((x) => x.userId === u.id && x.status === 'active') || null;
+const workerOfUser = (u) => Object.values(d().workers || {}).find((x) => x.userId === u.id) || null;
+const isOwner = (who) => !!who && who.role === 'owner';
+
+// هل يدير هذا المستخدم هذا المحل؟ ('manager' | 'supervisor' | null)
+const scopeShop = (user, who, p) => (isOwner(who) ? 'manager' : (who && who.role === 'area' && sup(p).some((u) => u.id === user.id)) ? 'supervisor' : null);
+const scopeWorker = (user, who, w) => collection().allowed(user, who, w.id);
+const showTest = (user) => !!(user.test || user.lab);
+
+function push(to, title, body, tag) { try { if (to) require('./push').send(to, { title, body, data: { type: 'team' }, tag: tag || 'team' }).catch(() => {}); } catch (e) { /* التنبيه لا يوقف الفعل */ } }
+const log = (kind, by, target, extra) => { const L = (d().teamLog = d().teamLog || []); L.push({ at: now(), kind, by: by.name || '', target, ...(extra || {}) }); if (L.length > 500) L.splice(0, L.length - 500); };
+
+function dueOf(w) { try { const s = require('./collection').stageOf(w); return s ? s.amount : 0; } catch (e) { return 0; } }
+
+function roster(user, who) {
+  const t = showTest(user); const out = { shops: [], workers: [] };
+  const ps = Object.values(d().partners || {}).filter((p) => p.type === 'shop' && (t || !p.test));
+  for (const p of ps) {
+    const as = scopeShop(user, who, p); const mine = partnerOfUser(user);
+    if (!as && !(mine && mine.id === p.id)) continue;
+    const ws = partners().workersOf(p).filter((w) => t || !w.test);
+    if (as) out.shops.push({ id: p.id, name: p.name, status: p.status, workers: ws.length, userId: p.userId || null });
+    for (const w of ws) out.workers.push({ id: w.id, name: w.name, shop: p.name, shopId: p.id, paused: !!w.paused, online: !!w.online, due: dueOf(w), userId: w.userId || null });
+  }
+  out.workers = out.workers.slice(0, 80);
+  return out;
+}
+
+function pause(user, who, wid, on) {
+  const w = d().workers[wid]; if (!w) return { ok: false, error: 'العامل غير موجود' };
+  const a = scopeWorker(user, who, wid); if (!a) return { ok: false, error: 'ليس ضمن فريقك' };
+  w.paused = !!on; if (w.paused) w.online = false; w.pausedBy = on ? { name: user.name || '', at: now() } : null;
+  log(on ? 'pause' : 'resume', user, w.name); store.save();
+  push(d().users[w.userId], on ? 'أُوقف حسابك مؤقتاً' : 'أُعيد تشغيل حسابك', on ? `أوقفك ${user.name || 'مديرك'} عن استقبال الطلبات. تواصل معه.` : 'يمكنك الآن استقبال الطلبات.', 'team-pause');
+  return { ok: true, paused: w.paused };
+}
+
+function remind(user, who, wid) {
+  const w = d().workers[wid]; if (!w) return { ok: false, error: 'العامل غير موجود' };
+  const a = scopeWorker(user, who, wid); if (!a) return { ok: false, error: 'ليس ضمن فريقك' };
+  const amt = dueOf(w); if (!(amt > 0)) return { ok: false, error: 'لا مستحقات عليه' };
+  collection().contact(w, `${collection().AS_AR[a.as]} ${user.name || ''}`.trim(), 'app');
+  const text = `تذكير من ${user.name || 'مديرك'}: عليك ${amt} ريال مستحقة لمعلم. سدّد ما عليك قبل موعد التحصيل وارفع الإيصال من «المالية».`;
+  push(d().users[w.userId], 'تذكير بموعد التحصيل', text, 'team-remind');
+  tdmPost('worker', w.id, user, text, true);
+  log('remind', user, w.name, { amount: amt }); store.save();
+  return { ok: true, amount: amt };
+}
+
+// نقل كل عمال محل متوقف إلى محل آخر: الوجهة ضمن نطاق من ينقل ونشطة
+function move(user, who, fromId, toId) {
+  const f = (d().partners || {})[fromId], t = (d().partners || {})[toId];
+  if (!f || !t || f.id === t.id) return { ok: false, error: 'اختر محلاً آخر' };
+  if (!scopeShop(user, who, f) || !scopeShop(user, who, t)) return { ok: false, error: 'المحلان ليسا ضمن نطاقك' };
+  if (t.status !== 'active') return { ok: false, error: 'المحل الوجهة غير نشط' };
+  const ws = partners().workersOf(f); if (!ws.length) return { ok: false, error: 'لا عمال في هذا المحل' };
+  for (const w of ws) { w.movedFrom = { id: f.id, name: f.name, at: now() }; w.partnerId = t.id; w.partnerSince = now(); w.partnerRemoved = null; delete w.heldForShop;
+    push(d().users[w.userId], 'انتقلت إلى فريق جديد', `نقلك ${user.name || 'المشرف'} إلى «${t.name}» لأن «${f.name}» توقف. عملك مستمر.`, 'team-move'); }
+  log('move', user, f.name, { to: t.name, n: ws.length }); store.save();
+  push(d().users[t.userId], 'عمال جدد في فريقك', `انضم إليك ${ws.length} عمال من «${f.name}».`, 'team-move');
+  return { ok: true, moved: ws.length, to: t.name };
+}
+
+function shopPause(user, who, pid, on) {
+  const p = (d().partners || {})[pid]; if (!p) return { ok: false, error: 'المحل غير موجود' };
+  if (!scopeShop(user, who, p)) return { ok: false, error: 'ليس ضمن نطاقك' };
+  if (on) partners().suspend(p, `أوقفه ${user.name || 'المشرف'}`); else { p.status = 'active'; delete p.suspendedAt; delete p.suspendReason; }
+  log(on ? 'shop-pause' : 'shop-resume', user, p.name); store.save();
+  push(d().users[p.userId], on ? 'أُوقف محلك مؤقتاً' : 'أُعيد تشغيل محلك', on ? `أوقف ${user.name || 'مشرفك'} محلك. تواصل معه.` : 'محلك نشط من جديد.', 'team-shop');
+  return { ok: true, status: p.status };
+}
+
+// المراسلة الخاصة: خيط واحد لكل عامل/محل يجمعه بمن يديره، خارج أي طلب
+const T = () => (d().tdm = d().tdm || {});
+function tdmTarget(user, who, kind, id) {
+  if (kind === 'worker') { const w = d().workers[id]; if (!w) return null; const own = w.userId === user.id; const a = own ? null : scopeWorker(user, who, id); return own || a ? { kind, id, name: w.name, self: own, targetUser: d().users[w.userId], managers: () => managersOfWorker(w) } : null; }
+  if (kind === 'shop') { const p = (d().partners || {})[id]; if (!p) return null; const own = p.userId === user.id; const a = own ? null : scopeShop(user, who, p); return own || a ? { kind, id, name: p.name, self: own, targetUser: d().users[p.userId], managers: () => sup(p) } : null; }
+  return null;
+}
+function managersOfWorker(w) { const p = w.partnerId && (d().partners || {})[w.partnerId]; const l = []; if (p && d().users[p.userId]) l.push(d().users[p.userId]); if (p) l.push(...sup(p)); return l; }
+function tdmGet(user, who, kind, id) {
+  if (kind === 'self') { const w = workerOfUser(user); const p = partnerOfUser(user); if (w) { kind = 'worker'; id = w.id; } else if (p) { kind = 'shop'; id = p.id; } else return { ok: false, error: 'لا فريق لك' }; }
+  const t = tdmTarget(user, who, kind, id); if (!t) return { ok: false, error: 'ليس ضمن فريقك' };
+  const msgs = (T()[`${kind}:${id}`] || []).slice(-60).map((m) => ({ text: m.text, at: m.at, by: m.name, mine: m.uid === user.id, sys: !!m.sys }));
+  return { ok: true, kind, id, name: t.name, msgs, self: t.self };
+}
+function tdmPost(kind, id, user, text, sys) {
+  const k = `${kind}:${id}`; const a = (T()[k] = T()[k] || []); a.push({ uid: user.id, name: user.name || '', text: String(text).slice(0, 1000), at: now(), ...(sys ? { sys: 1 } : {}) });
+  if (a.length > 300) a.splice(0, a.length - 300); store.save();
+}
+function tdmSend(user, who, kind, id, text) {
+  text = String(text || '').trim(); if (!text) return { ok: false, error: 'اكتب الرسالة' };
+  if (kind === 'self') { const w = workerOfUser(user); const p = partnerOfUser(user); if (w) { kind = 'worker'; id = w.id; } else if (p) { kind = 'shop'; id = p.id; } else return { ok: false, error: 'لا فريق لك' }; }
+  const t = tdmTarget(user, who, kind, id); if (!t) return { ok: false, error: 'ليس ضمن فريقك' };
+  tdmPost(kind, id, user, text);
+  if (t.self) for (const m of t.managers()) push(m, `رسالة من ${user.name || t.name}`, text.slice(0, 100), 'tdm'); else push(t.targetUser, `رسالة من ${user.name || 'مديرك'}`, text.slice(0, 100), 'tdm');
+  return { ok: true };
+}
+
+module.exports = { roster, pause, remind, move, shopPause, tdmGet, tdmSend };

@@ -27,6 +27,7 @@ const SCENARIOS = [
   ['escalate','▶ التصعيد الطويل حتى اكتمال الطلب: زيارة ضمان لا تحل المشكلة ← لا بديل عند المحل فيوظّف ← تنتهي مهلته فيصعد للمشرف ثم المالك'],
   ['hirejoin','▶ التوظيف الفعلي: المحل يوظّف فنياً من القروب ← ينضم المدعو ← يصير «فني بديل» متاحاً'],
   ['recruit','▶ التوظيف من الصفر: المالك يدعو مشرفاً ← ينضم بالرابط ← يرفع صورته وسيارته وهويته (رفع حقيقي بالحجم والمدة) ← يوظّف محلاً وفنياً ويتتبعهما'],
+  ['teamctl','▶ التحكم بالفريق: المشرف يراسل فنيه، يوقفه ويشغّله، يذكّره بالتحصيل، ويوقف المحل وينقل عماله إلى محل بديل'],
   ['monitor','▶ مراقبة الطلب لحظة بلحظة: المحل والمشرف والمالك يفتحون قروب الطلب الجديد ويرون كل حدث يظهر عندهم'],
   ['grouponly','▶ قروب الطلب وحده: العميل يفتحه ويوسّع كل صندوق ويتخذ إجراءً من داخله (الدورة تُجرى قبل البداية فقط لتجهيز الطلب)'],
   ['pgroups','▶ فريق (داخلي بلا عملاء): الفني يفتحها بسطر، والمحل يقرّر من داخلها'],
@@ -802,6 +803,58 @@ const SC={
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:2500});
   await see('owner',['فلان'],'المالك يرى الشجرة: المشرف ومن وظّفهم',20,{opt:1});
   N++;KIND='see';cap('owner','المالك يرى المشرف الجديد وفريقه في الشجرة');await sleep(3000)},
+ teamctl:async()=>{
+  const U=location.pathname.replace(/\\/$/,'');
+  const ST=async()=>await (await fetch(U+'/teamstate')).json();
+  const sd=await (await fetch(U+'/seedteam',{method:'POST'})).json(); if(!sd.ok) fail('area','لا فني تجربة',{error:'تجهيز'});
+  await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await tap('area',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
+  await see('area',['إدارة فريقي'],'قسم «إدارة فريقي»: فريقه الحقيقي بأزراره',25,{opt:1});
+  await see('area',['فني تجربة'],'فنيه ظاهر باسمه وحالته ومستحقه',15,{opt:1});
+  N++;KIND='see';cap('area','إدارة الفريق: المحلان وفني المحل');await sleep(2500);
+  // مراسلة خاصة
+  await tap('area',['راسله'],'يفتح المراسلة الخاصة مع الفني',{opt:1,timeout:10,after:1500});
+  await tap('area',['اكتب رسالة'],'خانة الرسالة',{opt:1,timeout:8,after:500});
+  await type('area','مرحبا','يكتب رسالة للفني');
+  await tap('area',['أرسل'],'يرسل',{opt:1,timeout:8,after:1500});
+  await see('area',['مرحبا'],'الرسالة ظهرت في المحادثة',15,{opt:1});
+  await tap('area',['رجوع'],'يرجع',{opt:1,timeout:6,after:1000});
+  await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await tap('worker',['راسل مديري'],'الفني يفتح مراسلة مديره',{opt:1,timeout:10,after:1800});
+  await see('worker',['مرحبا'],'وصلت الفني رسالة مشرفه',15,{opt:1});
+  await tap('worker',['اكتب رسالة'],'خانة الرد',{opt:1,timeout:8,after:500});
+  await type('worker','حاضر','يكتب الرد');
+  await tap('worker',['أرسل'],'يرد',{opt:1,timeout:8,after:1500});
+  await tap('worker',['رجوع'],'يرجع',{opt:1,timeout:6,after:1000});
+  N++;KIND='see';cap('worker','الفني ردّ على مشرفه في المراسلة الخاصة');await sleep(2000);
+  let s1=await ST(); log({team:s1.msgs});
+  if(!s1.msgs.some(x=>/مرحبا/.test(x))||!s1.msgs.some(x=>/حاضر/.test(x))) fail('area','المراسلة الخاصة لم تُحفظ في الخادم: '+s1.msgs.join(' | '),{error:'تحقق قاعدة البيانات'});
+  // الإيقاف
+  await tap('area',['أوقفه عن العمل'],'يضغط «أوقفه عن العمل»',{opt:1,timeout:10,after:1200});
+  await see('area',['نعم'],'يسأل «نعم» قبل التنفيذ',10,{opt:1});
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
+  await see('area',['موقوف'],'الفني صار موقوفاً',15,{opt:1});
+  s1=await ST(); if(!s1.paused) fail('area','لم يُوقَف الفني في الخادم',{error:'تحقق قاعدة البيانات'});
+  N++;KIND='see';cap('area','الفني موقوف بقرار المشرف');await sleep(2000);
+  await tap('area',['شغّله'],'يعيد تشغيله',{opt:1,timeout:10,after:1200});
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
+  s1=await ST(); if(s1.paused) fail('area','لم يُعَد تشغيل الفني',{error:'تحقق قاعدة البيانات'});
+  // التذكير
+  await tap('area',['ذكّره بالتحصيل'],'يضغط «ذكّره بالتحصيل»',{opt:1,timeout:10,after:1200});
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
+  s1=await ST(); if(!s1.reminded||!s1.msgs.some(x=>/تذكير/.test(x))) fail('area','لم يُسجَّل التذكير',{error:'تحقق قاعدة البيانات'});
+  N++;KIND='see';cap('area','التذكير أُرسل وسُجّل في محادثة الفني');await sleep(2000);
+  // المحل يتوقف فتُنقل عماله
+  await tap('area',['أوقف المحل'],'يوقف «محل تجربة»',{opt:1,timeout:10,after:1200});
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
+  await tap('area',['انقل عماله'],'يضغط «انقل عماله»',{opt:1,timeout:10,after:1500});
+  await see('area',['انقلهم إلى'],'يختار المحل الوجهة',10,{opt:1});
+  N++;KIND='see';cap('area','اختيار المحل البديل');await sleep(2000);
+  await tap('area',['محل بديل'],'يختار «محل بديل»',{opt:1,timeout:10,after:1200});
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:3000});
+  s1=await ST(); log({after:s1});
+  if(s1.partnerId!==s1.partner2||s1.shop1Status!=='suspended') fail('area','العامل لم يُنقل أو المحل لم يتوقف: '+JSON.stringify(s1),{error:'تحقق قاعدة البيانات'});
+  N++;KIND='see';cap('area','عمال المحل المتوقف انتقلوا إلى «محل بديل»');await sleep(3000)},
  monitor:async()=>{
   globalThis.__WATCH=true;
   try{await FULL()}finally{globalThis.__WATCH=false}
@@ -1203,6 +1256,22 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const r0 = Object.values(db.requests || {}).filter((x) => lab.has(x.customerId) && x.status === 'done').sort((a, b) => b.createdAt - a.createdAt)[0];
     if (r0) { r0.doneAt = Date.now() - 8 * 86400e3; store.save(); }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: !!r0 })); return true;
+  }
+  const st = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/(seedteam|teamstate)$/);   // تجهيز/قراءة سيناريو التحكم بالفريق: مستحق على الفني + محل بديل، ثم الحالة من قاعدة البيانات
+  if (st && (req.method === 'POST' || st[2] === 'teamstate')) {
+    if (st[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const w = db.workers[L.workerId]; const out = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (!w) { out({ ok: false }); return true; }
+    if (st[2] === 'seedteam') {
+      let p2 = (db.partners || {})[L.partner2Id];
+      if (!p2) { const sh2 = { id: store.id('s'), name: 'محل بديل', phone: '966500009970', status: 'responsible', source: 'manual', craft: 'plumbing', lat: 21.5433, lng: 39.1728, test: true, lab: true, supervisorId: labSupId(), createdAt: Date.now() }; (db.shops = db.shops || {})[sh2.id] = sh2;
+        p2 = { id: store.id('p'), name: 'محل بديل', phone: '966500009970', type: 'shop', shopId: sh2.id, area: 'حي التجربة', token: store.token(), status: 'active', test: true, maxUnrated: 50, createdAt: Date.now() }; (db.partners = db.partners || {})[p2.id] = p2; L.partner2Id = p2.id; }
+      db.commissions = (db.commissions || []).filter((c) => c.id !== 'lab-due'); db.commissions.push({ id: 'lab-due', workerId: w.id, requestId: 'lab-due', amount: 120, status: 'due', createdAt: Date.now() - 6 * 86400e3, at: Date.now() - 6 * 86400e3, kind: 'commission' });
+      store.save(); out({ ok: true, p2: p2.id }); return true;
+    }
+    const tdm = db.tdm || {}; const th = tdm['worker:' + w.id] || []; const log = (db.collectionLog || {})[w.id] || [];
+    out({ ok: true, paused: !!w.paused, partnerId: w.partnerId, partner2: L.partner2Id || null, partnerName: ((db.partners || {})[w.partnerId] || {}).name, msgs: th.map((m) => (m.sys ? '[sys] ' : '') + m.name + ': ' + m.text), reminded: log.length, shop1Status: ((db.partners || {})[L.partnerId] || {}).status });
+    return true;
   }
   const upl = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/uploads$/);   // ما رُفع فعلاً من جوال دور: السجل في قاعدة البيانات + وجود الملف على القرص وحجمه
   if (upl && req.method === 'GET') {
