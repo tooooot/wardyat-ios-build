@@ -207,6 +207,7 @@ function pTeam(){var s=tst,sent=s.filter(function(x){return x>=1}).length,reg=s.
  b+='<div class=leg><span><i style="background:#cfcabd"></i>لم تراسله</span><span><i style="background:#e8a600"></i>وصلته الرسالة</span><span><i style="background:#8a5cf6"></i>وصله الفيديو</span><span><i style="background:#1f7a4d"></i>سجّل</span></div><div class=dots>';
  var first=s.findIndex(function(x){return x==0});if(cur<0||cur>=s.length)cur=first<0?0:first;
  s.forEach(function(x,i){b+='<div class="d s'+x+(i==cur?' cur':'')+'" onclick="cur='+i+';draw()">'+(i+1)+'</div>'});b+='</div>';
+ if(window.TMREAL&&window.tmCard)return b+window.tmCard(cur);
  var x=s[cur],steps='';['الرسالة','الفيديو','ينتظر تسجيله'].forEach(function(n,k){steps+='<span class="'+(k<x?'done':k==x?'on':'')+'">'+(k+1)+'. '+n+'</span>'});
  b+='<div class=c style="padding:16px"><span class=pt>'+(R=='tech'?'زميل':'فني')+' من جهات اتصالك</span><div style="font-size:19px;font-weight:800;margin:8px 0 4px">'+NM[cur]+'</div><div class=stp>'+steps+'</div>';
  if(x<2)b+=(x==1?'<div class=wait style="background:#e3edff">صار أول محادثة في واتساب: أرسل له الفيديو بلا بحث.</div>':'')+'<div class=msg>السلام عليكم، أنا '+(R=='tech'?'أبو سالم':'محل النور')+' من «معلم». '+(R=='tech'?'عندهم طلبات صيانة قريبة منك وتحدد سعرك بنفسك':'ضممتك لفريق محلي وتصلك طلبات الحي')+'، سجّل من الرابط:</div><div class="btn wa" onclick="teamSend()">'+(x==0?'أرسل الرسالة':'أرسل الفيديو')+'</div>';

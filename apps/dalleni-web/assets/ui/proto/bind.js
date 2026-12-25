@@ -214,7 +214,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   }
   window.teamCandAdd = function (i) { var c = TMCAND && TMCAND[i]; if (!c || !c.phone) return; TMST.push({ name: c.name, phone: c.phone }); TMCAND.splice(i, 1); window.teamAddAll(); };
   window.teamHireOff = function () { TMHIRE = null; draw(); };
-  function teamState(i) { if (i.status === 'linked') return 3; var n = (i.stg && i.stg.n != null) ? +i.stg.n : 1; return n >= 5 ? 3 : n >= 3 ? 2 : n === 2 ? 1 : 0; }
+  function teamState(i) { if (i.status === 'linked') return 3; var n = (i.stg && i.stg.n != null) ? +i.stg.n : 1; return n >= 4 ? 3 : n >= 3 ? 2 : n === 2 ? 1 : 0; }
   window.tmOrders = function (r) { return TMD && TMD.orders != null ? ar(TMD.orders) : ar(r * 3); };
   window.tmEarn = function (r, p) { return TMD && TMD.earned != null ? ar(TMD.earned) : ar(r * 3 * p); };
   window.tmLbl = function (e) { return TMD ? (e ? '' : 'طلباً أنجزوها') : (e ? ' (مثال)' : 'طلباً (مثال)'); };
@@ -226,16 +226,47 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function tmPaths() {
     if (A.role === 'tech') return { add: '/api/worker/team/invites', sent: function (id) { return '/api/worker/team/invites/' + id + '/sent'; }, extra: {} };
     if (A.role === 'shop') return { add: '/api/partner/' + A.shopToken + '/invites', sent: function (id) { return '/api/partner/' + A.shopToken + '/invites/' + id + '/sent'; }, extra: {} };
-    return { add: '/api/admin/invites', sent: function (id) { return '/api/admin/invites/' + id + '/sent'; }, extra: TMHIRE && TMHIRE.kind == 'supervisor' ? { type: 'supervisor', district: TMHIRE.districtId } : { type: 'shop' } };
+    return { add: '/api/admin/invites', sent: function (id) { return '/api/admin/invites/' + id + '/sent'; }, extra: TMHIRE && TMHIRE.kind == 'supervisor' ? { type: 'supervisor', district: TMHIRE.districtId } : { type: A.role === 'own' ? TMTYPE : 'shop' } };
   }
   function tmReload() { if (window.__tmLoad) window.__tmLoad(); }
+  /* بطاقة الحملة: مراحل الدعوة الستّ كما في الخادم: الرسالة ← فيديو التعريف بالتطبيق ← ينتظر تسجيله ← فيديو المهام ← ينتظر بدء العمل ← نشط (2026-12-25) */
+  var TMASK = false;
+  var stageN = function (it) { return (it.stg && it.stg.n) || (it.status === 'linked' ? 6 : 1); };
+  var waText = function (u) { try { return decodeURIComponent((String(u || '').split('text=')[1] || '')); } catch (e) { return ''; } };
+  var htm = function (t) { return String(t).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }).replace(/\n/g, '<br>'); };
+  var SEND = { 1: ['intro', 'أرسل الرسالة', 'wa'], 2: ['video', 'أرسل الفيديو', 'videoWa'], 3: ['intro', 'أعد إرسال الرسالة', 'wa'], 4: ['tasks', 'أرسل فيديو المهام', 'tasksWa'] };
+  window.tmCard = function (i) {
+    var it = TMI[i]; if (!it) return '';
+    var n = stageN(it), nm = uesc((it.name || '').split(' (')[0] || 'المدعو');
+    var STG = ['الرسالة', 'فيديو التعريف بالتطبيق', 'ينتظر تسجيله', 'فيديو المهام', 'ينتظر بدء العمل'], cur0 = n >= 6 ? 5 : n - 1, steps = '';
+    STG.forEach(function (t, k) { steps += '<span class="' + (k < cur0 ? 'done' : k == cur0 ? 'on' : '') + '">' + (k + 1) + '. ' + t + '</span>'; });
+    var live = it.live || {}, pf = it.profile || null, miss = [];
+    if (pf) { if (!pf.photo) miss.push('صورة'); if (!pf.id) miss.push('هوية'); if (!pf.vehicle) miss.push('سيارة'); }
+    var idle = n == 6 && miss.length, rest = n == 6 && !miss.length && it.type == 'worker' && !live.online && !live.jobs;
+    var CH = { 1: ['لم تراسله بعد', '#9aa3b5'], 2: ['وصلته الرسالة ولم يصله فيديو التعريف', '#e8a600'], 3: ['وصلته الدعوة والفيديو ولم يسجّل', '#8a5cf6'], 4: ['سجّل ولم تُرسل له المهام', '#2b6cb0'], 5: ['سجّل ولم يفعّل: لم يبدأ العمل بعد', '#2b6cb0'], 6: idle ? ['سجّل ولم يفعّل: ينقصه ' + miss.join(' و'), '#c77d00'] : rest ? ['سجّل وأكمل ملفه ولم يبدأ العمل', '#2b6cb0'] : [live.online ? 'سجّل ونشط · متصل' : 'سجّل ونشط · غير متصل', live.online ? '#1f7a4d' : '#7a8794'] }[n];
+    var h = '<div class=c style="padding:16px"><span class=pt>' + (A.role === 'tech' ? 'زميل' : 'مدعو') + ' من جهات اتصالك</span><div style="font-size:19px;font-weight:800;margin:8px 0 4px">' + uesc(it.name || 'بلا اسم') + '</div>' +
+      '<div id=tmChip data-l=1 style="display:inline-block;padding:5px 12px;border-radius:99px;color:#fff;font-weight:800;font-size:13px;background:' + CH[1] + '">' + CH[0] + '</div><div class=stp style="margin-top:8px">' + steps + '</div>';
+    var sd = SEND[n];
+    if (sd) {
+      var txt = waText(it[sd[2]]) || (n == 4 ? '' : waText(it.wa));
+      h += (n == 3 ? '<div class=wait>وصلته الدعوة. ينتظر أن يسجّل بالرابط.</div>' : n == 2 ? '<div class=wait style="background:#e3edff">وصلته الرسالة الأولى. الخطوة التالية: فيديو التعريف بالتطبيق.</div>' : n == 4 ? '<div class=wait style="background:#e3f6ea">سجّل ✓ الخطوة التالية: أرسل له فيديو المهام.</div>' : '') + (txt ? '<div class=msg>' + htm(txt) + '</div>' : '<div class=wait>لا فيديو مهام بلغته بعد.</div>');
+      if (txt) h += TMASK ? '<div class=c style="border:2px solid #e8a600;background:#fff8e1;margin:8px 0"><b>هل أرسلتها لـ ' + nm + ' من واتساب؟</b><div style="display:flex;gap:8px;margin-top:8px"><div class=btn style="flex:1;margin:0;background:#1f7a4d" onclick="teamSendYes()">نعم</div><div class=btn style="flex:1;margin:0;background:#9aa3b5" onclick="teamSendNo()">لا</div></div></div>' : '<div class="btn wa" onclick="teamSend()">' + sd[1] + '</div>';
+    } else if (n == 5) h += '<div class=wait>سجّل بالرابط ووصلته المهام. ينتظر أن ينضم ويبدأ العمل.</div>';
+    else if (idle) h += '<div class=wait style="background:#fff3dc">سجّل لكنه لم يكمل ملفه. ينقصه: ' + miss.join('، ') + '. ذكّره من «مراسلة خاصة» بعد انضمامه.</div>';
+    else h += '<div class=thanks>' + nm + ' نشط في شجرتك ✓' + (live.jobs != null ? '<br>' + ar(live.jobs) + ' عملاً' + (live.rating ? ' · ★ ' + ar(live.rating) : '') : '') + '<br>ربحك منه سيصلك مع أول طلب له.</div>';
+    return h + '</div>';
+  };
   window.teamSend = function () {
     var it = TMI[cur]; if (!it) { TMADD = true; draw(); return; }
-    var P = tmPaths();
-    try { window.open(it.wa, '_blank'); } catch (e) {}
-    if (window.confirm('هل أرسلت الرسالة لـ ' + (it.name || 'الشخص') + ' من واتساب؟')) {
-      tapi(P.sent(it.id), { method: 'POST', body: '{}' }).then(tmReload).catch(function (e) { tsay(e.message); });
-    }
+    var sd = SEND[stageN(it)]; if (!sd) return;
+    try { window.open(it[sd[2]] || it.wa, '_blank'); } catch (e) {}
+    TMASK = true; draw();
+  };
+  window.teamSendNo = function () { TMASK = false; draw(); };
+  window.teamSendYes = function () {
+    var it = TMI[cur]; TMASK = false; if (!it) return draw();
+    var sd = SEND[stageN(it)] || SEND[1];
+    tapi(tmPaths().sent(it.id), { method: 'POST', body: JSON.stringify({ kind: sd[0] }) }).then(tmReload).catch(function (e) { tsay(e.message); draw(); });
   };
   window.teamAdd = function () {
     if (TMST.length) return window.teamAddAll();
@@ -283,8 +314,10 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       if (!f.length) TMADD = false; ['tmN', 'tmP'].forEach(function (k) { var e = document.getElementById(k); if (e) e.value = ''; }); tmReload(); draw();
     }).catch(function (e) { tsay(e.message); });
   };
+  var TMTYPE = 'supervisor';
+  window.tmType = function (t) { TMTYPE = t; draw(); };
   function tmForm() {
-    return (TMHIRE ? '<div class=c style="background:#fff3cf;border:2px solid #c99700;padding:12px;margin-bottom:8px"><b>حملة توظيف لهذا الطلب</b><div style="margin-top:4px">التخصص: ' + uesc(TMHIRE.craftName || '') + (TMHIRE.district ? ' · الحي: ' + uesc(TMHIRE.district) : '') + '</div><div class=sub style="margin-top:4px">' + (A.role === 'shop' ? 'اكتب أرقام جهات الاتصال التي تعرفها: ليس عندك قائمة جاهزة' : 'اختر من مرشّحي الحي أو اكتب رقماً') + '</div>' + tmCand() + '<div onclick="teamHireOff()" style="color:#c62828;cursor:pointer;margin-top:6px">إلغاء الحملة</div></div>' : '') + '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : TMHIRE && TMHIRE.kind == 'supervisor' ? 'ادعُ مشرفاً للحي' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="05xxxxxxxx" dir=ltr style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit"><div class="btn wa" onclick="teamAdd()">أضِف</div>' + tmStaged() + '<div class="btn blue" onclick="teamPick()" style="margin-top:8px">📇 اختر من جهات الاتصال (واحداً بعد آخر)</div></div><div style="height:260px"></div>';
+    return (A.role === 'own' && !TMHIRE ? '<div class=c style="margin-bottom:8px"><b>من تدعو؟</b><div style="display:flex;gap:8px;margin-top:8px"><div class=btn onclick="tmType(\'supervisor\')" style="flex:1;margin:0;background:' + (TMTYPE == 'supervisor' ? '#233d7b' : '#9aa3b5') + '">مشرف حي' + (TMTYPE == 'supervisor' ? ' ✓' : '') + '</div><div class=btn onclick="tmType(\'shop\')" style="flex:1;margin:0;background:' + (TMTYPE == 'shop' ? '#233d7b' : '#9aa3b5') + '">محل' + (TMTYPE == 'shop' ? ' ✓' : '') + '</div></div></div>' : '') + (TMHIRE ? '<div class=c style="background:#fff3cf;border:2px solid #c99700;padding:12px;margin-bottom:8px"><b>حملة توظيف لهذا الطلب</b><div style="margin-top:4px">التخصص: ' + uesc(TMHIRE.craftName || '') + (TMHIRE.district ? ' · الحي: ' + uesc(TMHIRE.district) : '') + '</div><div class=sub style="margin-top:4px">' + (A.role === 'shop' ? 'اكتب أرقام جهات الاتصال التي تعرفها: ليس عندك قائمة جاهزة' : 'اختر من مرشّحي الحي أو اكتب رقماً') + '</div>' + tmCand() + '<div onclick="teamHireOff()" style="color:#c62828;cursor:pointer;margin-top:6px">إلغاء الحملة</div></div>' : '') + '<div class=c style="padding:16px"><div style="font-size:19px;font-weight:800;margin:4px 0 10px">' + (A.role === 'tech' ? 'ادعُ زميلاً' : A.role === 'shop' ? 'ادعُ فنياً' : TMHIRE && TMHIRE.kind == 'supervisor' ? 'ادعُ مشرفاً للحي' : 'ادعُ محلاً') + '</div><input id=tmN placeholder="الاسم" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:8px;font:inherit"><input id=tmP type=tel placeholder="05xxxxxxxx" dir=ltr style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d9dde7;border-radius:12px;margin-bottom:10px;font:inherit"><div class="btn wa" onclick="teamAdd()">أضِف</div>' + tmStaged() + '<div class="btn blue" onclick="teamPick()" style="margin-top:8px">📇 اختر من جهات الاتصال (واحداً بعد آخر)</div></div><div style="height:260px"></div>';
   }
   document.addEventListener('focusin', function (e) {   // لوحة المفاتيح لا تغطي زر «أضِف»: يُرفع إلى أعلى الشاشة عند الكتابة
     if (!e.target || (e.target.id !== 'tmN' && e.target.id !== 'tmP')) return;
@@ -1299,7 +1332,7 @@ document.addEventListener('click', function (e) {
     o.innerHTML = '<div style="position:sticky;top:0;z-index:3;background:#075e54;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px"><span onclick="' + (p.tdm ? 'tcClose()' : 'document.getElementById(\'prsPg\').remove()') + '" style="cursor:pointer;font-weight:800;font-size:15px">‹ ' + back + '</span><b style="flex:1;text-align:center">' + (me ? 'ملفي' : 'بيانات الشخص') + '</b></div>' +
       '<div style="background:#fff;text-align:center;padding:22px 16px 14px"><div style="position:relative;width:120px;margin:0 auto 10px"><div style="width:120px;height:120px;border-radius:50%;' + (p.photo ? 'background:url(' + esc(p.photo) + ') center/cover' : 'background:' + (COL[k] || '#233d7b')) + ';color:#fff;font-size:56px;line-height:120px;box-shadow:0 2px 8px #0003">' + (p.photo ? '' : esc(String(p.name || '؟').charAt(0))) + '</div>' +
       (me ? '<span onclick="rcMyPhoto()" style="position:absolute;bottom:0;left:0;width:38px;height:38px;border-radius:50%;background:#25a244;color:#fff;line-height:38px;font-size:19px;cursor:pointer;box-shadow:0 1px 4px #0004">📷</span>' : '') + '</div>' +
-      '<b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + (p.stTxt ? ' · ' + esc(p.stTxt) : '') + '</div>' +
+      '<b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub data-l=1>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + (p.stTxt ? ' · ' + esc(p.stTxt) : '') + '</div>' +
       (stat.length ? '<div style="margin-top:6px;font-weight:800;color:#075e54"><b>' + stat.join(' · ') + '</b></div>' : '') + (me ? upLine('photo') : '') +
       (me ? '' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', p.tdm ? 'tcDm(\'' + p.tdm[0] + '\',\'' + p.tdm[1] + '\',\'' + esc(String(p.name || '')).replace(/'/g, '') + '\')' : 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + '</div>') + '</div>' +
       (ns ? '<div class=btn onclick="' + ns[1] + '" style="margin:8px 12px;background:#c62828;position:relative">' + ns[0] + '<i style="position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#c62828;border:2px solid #fff"></i></div>' : '') +
@@ -1331,7 +1364,7 @@ document.addEventListener('click', function (e) {
   window.myProfile = function () {
     api('/api/me').then(function (j) {
       var u = j.user || {}, w = j.worker || null; ISTECH = !!w;
-      var p = { name: u.name || '', role: RN[u.role] || RN[(window.APP || {}).role] || '', photo: (w && w.photo) || u.photo || null, phone: u.phone || '', rating: w && w.ratingCount > 0 ? w.rating : null, ratingCount: w ? w.ratingCount : null, jobs: w ? w.jobs : null, gallery: w ? w.gallery : [], vehicle: w ? w.vehicle : (u.vehicle || null), idStatus: w ? w.idStatus : (u.idStatus || null) };
+      var p = { name: u.name || '', role: (u.staff && u.staff.roleName) || RN[u.role] || RN[(window.APP || {}).role] || '', photo: (w && w.photo) || u.photo || null, phone: u.phone || '', rating: w && w.ratingCount > 0 ? w.rating : null, ratingCount: w ? w.ratingCount : null, jobs: w ? w.jobs : null, gallery: w ? w.gallery : [], vehicle: w ? w.vehicle : (u.vehicle || null), idStatus: w ? w.idStatus : (u.idStatus || null) };
       view(p, w ? 't' : 'c', true, {});
     }).catch(function (e) { say(e.message); });
   };
