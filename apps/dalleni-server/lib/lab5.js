@@ -644,6 +644,7 @@ const SC={
   await gone('shop',['يصلح مجاناً'],'اختفت أزرار القرار بعد القرار',12000)},
  escalate:async()=>{
   await WARR();
+  await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» في قروب الطلب',{opt:1,timeout:6,after:700});
   await tap('customer',['عندي مشكلة'],'العميل: بعد الزيارة الثانية المشكلة ما زالت: «عندي مشكلة»',{timeout:30,after:1800});
   await tap('customer',['العمل غير مكتمل'],'يختار السبب',{after:2500});
   await sleep(3000);
