@@ -641,7 +641,9 @@ const SC={
   await tap('customer',['طلباتي'],'العميل يفتح «طلباتي»: قائمة قروبات',{timeout:15,after:1800});
   await tap('customer',['سباكة'],'يفتح قروب الطلب',{timeout:20,after:2500});
   await see('customer',['تقييم','إيصال','فاتورة'],'القروب يعرض الطلب كله من بدايته',20);
-  await call('customer','chatscroll',{});await sleep(1500);
+  await call('customer','reveal',{text:'وصل الفني'});await sleep(1200);
+  await see('customer',['وصل الفني'],'حدث الوصول بصندوقه واسم الفني ووقته بالثواني وموقعه',10,{opt:1});
+  N++;KIND='see';cap('customer','صندوق الوصول: من وصل ومتى وأين');await sleep(3000);
   await tap('customer',['عرض سعر'],'يضغط صندوق «عرض سعر» فيتوسّع',{opt:1,timeout:10,after:1500});
   await see('customer',['أعمال سابقة'],'ظهرت تفاصيل العرض: المحل وتقييمه',10,{opt:1});
   await call('customer','reveal',{text:'فاتورة'});await sleep(1000);
@@ -660,6 +662,7 @@ const SC={
   N++;KIND='see';cap('customer','قائمة الإجراءات داخل القروب');await sleep(2500);
   await tap('customer',['عندي مشكلة'],'يتخذ إجراءً من داخل القروب: «عندي مشكلة»',{timeout:20,after:1800});
   await tap('customer',['العمل غير مكتمل'],'يختار السبب',{after:2500});
+  await call('customer','chatscroll',{});await sleep(1500);
   await see('customer',['شكوى على هذا الطلب'],'الشكوى سُجّلت داخل القروب نفسه',20);
   await sleep(3000)},
  pgroups:async()=>{
