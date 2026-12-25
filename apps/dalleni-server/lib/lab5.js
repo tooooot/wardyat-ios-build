@@ -815,10 +815,14 @@ const SC={
   await tap('customer',['ملفي'],'يفتح تبويب «ملفي»',{timeout:15,after:1800});
   await tap('customer',['ملفي الشخصي'],'يفتح ملفه الشخصي (نفس صفحة الملف)',{timeout:15,after:2000});
   await see('customer',['أضف صورتك'],'ملفي: خطوة واحدة ناقصة بنقطة حمراء',15);
+  await tap('customer',['الرسائل'],'الشريط السفلي ظاهر وقابل للضغط فوق صفحة الملف',{timeout:6,after:1500});
+  await tap('customer',['ملفي'],'يرجع إلى «ملفي» من الشريط',{timeout:10,after:1500});
+  await tap('customer',['ملفي الشخصي'],'يفتح ملفه الشخصي من جديد',{timeout:15,after:2000});
   N++;KIND='see';cap('customer','ملفي: دائرة كبيرة وعليها كاميرا لتغيير الصورة');await sleep(2500);
   await tap('customer',['رجوع'],'يرجع إلى «ملفي»',{timeout:6,after:1200});
   await tap('customer',['الإعدادات'],'يفتح «الإعدادات»',{timeout:10,after:1500});
   await see('customer',['تسجيل الخروج'],'الإعدادات: الحساب وتسجيل الخروج',15);
+  await tap('customer',['الرئيسية'],'الشريط السفلي ظاهر فوق صفحة الإعدادات أيضاً',{timeout:6,after:1500});
   N++;KIND='see';cap('customer','الإعدادات صفحة منفصلة عن الملف');await sleep(2500)},
  pgroups:async()=>{
   await common();
