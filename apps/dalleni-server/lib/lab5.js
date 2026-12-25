@@ -809,18 +809,20 @@ const SC={
   const sd=await (await fetch(U+'/seedteam',{method:'POST'})).json(); if(!sd.ok) fail('area','لا فني تجربة',{error:'تجهيز'});
   await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await tap('area',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
-  await see('area',['إدارة فريقي'],'قسم «إدارة فريقي»: فريقه الحقيقي بأزراره',25);
-  await see('area',['فني تجربة'],'فنيه ظاهر باسمه وحالته ومستحقه',15);
-  N++;KIND='see';cap('area','إدارة الفريق: المحلان وفني المحل');await sleep(2500);
-  // مراسلة خاصة
-  await tap('area',['ف'],'يضغط دائرة الفني فيفتح ملفه',{opt:0,timeout:10,after:1800});
-  await see('area',['مراسلة خاصة'],'في ملف الفني زر «مراسلة خاصة»',15);
-  await tap('area',['مراسلة خاصة'],'يراسله من ملفه',{timeout:10,after:1500});
+  await see('area',['كل فني تحت محله'],'الشجرة: كل فني تحت محله وكل محل تحت مشرفه',20);
+  await see('area',['فني تجربة'],'الفني ظاهر تحت محله',15);
+  await see('area',['محل بديل'],'المحل الآخر ظاهر',15);
+  N++;KIND='see';cap('area','شجرة المشرف: محلاته وفنيّوها بألوان الاتصال');await sleep(2500);
+  await tap('area',['فني تجربة'],'يضغط الفني في الشجرة فتفتح صفحته',{timeout:10,after:1800});
+  await see('area',['مراسلة خاصة'],'صفحة الفني: ملفه وزر «مراسلة خاصة»',15);
+  await see('area',['التحكم به'],'صفحة الفني: قسم التحكم به',15);
+  N++;KIND='see';cap('area','صفحة الفني: ملفه وأزرار التحكم به منها');await sleep(2500);
+  await tap('area',['مراسلة خاصة'],'يراسله من صفحته',{timeout:10,after:1500});
   await tap('area',['اكتب رسالة'],'خانة الرسالة',{opt:1,timeout:8,after:500});
   await type('area','مرحبا','يكتب رسالة للفني');
   await tap('area',['أرسل'],'يرسل',{opt:1,timeout:8,after:1500});
   await see('area',['مرحبا'],'الرسالة ظهرت في المحادثة',15);
-  await tap('area',['رجوع'],'يرجع',{opt:1,timeout:6,after:1000});
+  await tap('area',['رجوع'],'يرجع إلى صفحة الفني',{timeout:6,after:1200});
   await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await see('worker',['من يديرني'],'الفني يرى من يديره بدوائرهم',20);
   await tap('worker',['مشرف الحي'],'يضغط دائرة مشرفه فيفتح ملفه',{timeout:10,after:1800});
@@ -833,32 +835,37 @@ const SC={
   N++;KIND='see';cap('worker','الفني ردّ على مشرفه في المراسلة الخاصة');await sleep(2000);
   let s1=await ST(); log({team:s1.msgs});
   if(!s1.msgs.some(x=>/مرحبا/.test(x))||!s1.msgs.some(x=>/حاضر/.test(x))) fail('area','المراسلة الخاصة لم تُحفظ في الخادم: '+s1.msgs.join(' | '),{error:'تحقق قاعدة البيانات'});
-  // الإيقاف
-  await tap('area',['أوقفه عن العمل'],'يضغط «أوقفه عن العمل»',{opt:1,timeout:10,after:1200});
-  await see('area',['نعم'],'يسأل «نعم» قبل التنفيذ',10,{opt:1});
-  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
-  await see('area',['موقوف'],'الفني صار موقوفاً',15);
+  // الإيقاف من صفحة الفني
+  await tap('area',['أوقفه عن العمل'],'يضغط «أوقفه عن العمل» في صفحته',{timeout:10,after:1200});
+  await see('area',['نعم'],'يسأل «نعم» قبل التنفيذ',10);
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{timeout:6,after:2500});
+  await see('area',['شغّله'],'صفحة الفني تغيّرت: صار موقوفاً وظهر «شغّله»',15);
   s1=await ST(); if(!s1.paused) fail('area','لم يُوقَف الفني في الخادم',{error:'تحقق قاعدة البيانات'});
-  N++;KIND='see';cap('area','الفني موقوف بقرار المشرف');await sleep(2000);
-  await tap('area',['شغّله'],'يعيد تشغيله',{opt:1,timeout:10,after:1200});
-  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
+  N++;KIND='see';cap('area','الفني موقوف بقرار المشرف من صفحته');await sleep(2000);
+  await tap('area',['شغّله'],'يعيد تشغيله',{timeout:10,after:1200});
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{timeout:6,after:2500});
   s1=await ST(); if(s1.paused) fail('area','لم يُعَد تشغيل الفني',{error:'تحقق قاعدة البيانات'});
-  // التذكير
-  await tap('area',['ذكّره بالتحصيل'],'يضغط «ذكّره بالتحصيل»',{opt:1,timeout:10,after:1200});
-  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
+  await tap('area',['ذكّره بالتحصيل'],'يضغط «ذكّره بالتحصيل»',{timeout:10,after:1200});
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{timeout:6,after:2500});
   s1=await ST(); if(!s1.reminded||!s1.msgs.some(x=>/تذكير/.test(x))) fail('area','لم يُسجَّل التذكير',{error:'تحقق قاعدة البيانات'});
   N++;KIND='see';cap('area','التذكير أُرسل وسُجّل في محادثة الفني');await sleep(2000);
-  // المحل يتوقف فتُنقل عماله
-  await tap('area',['أوقف المحل'],'يوقف «محل تجربة»',{opt:1,timeout:10,after:1200});
-  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
-  await tap('area',['انقل عماله'],'يضغط «انقل عماله»',{opt:1,timeout:10,after:1500});
+  // صفحة المحل: يتوقف فتُنقل عماله
+  await tap('area',['رجوع'],'يرجع إلى الشجرة',{timeout:6,after:1500});
+  await tap('area',['محل تجربة'],'يضغط المحل في الشجرة فتفتح صفحته',{timeout:10,after:1800});
+  await see('area',['فريقه'],'صفحة المحل: فريقه (فنيّوه) داخلها',15);
+  N++;KIND='see';cap('area','صفحة المحل: ملفه وفريقه والتحكم به');await sleep(2500);
+  await tap('area',['أوقف المحل'],'يوقف المحل من صفحته',{timeout:10,after:1200});
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{timeout:6,after:2500});
+  await tap('area',['انقل عماله'],'يضغط «انقل عماله»',{timeout:10,after:1500});
   await see('area',['انقلهم إلى'],'يختار المحل الوجهة',10);
   N++;KIND='see';cap('area','اختيار المحل البديل');await sleep(2000);
-  await tap('area',['محل بديل'],'يختار «محل بديل»',{opt:1,timeout:10,after:1200});
-  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:3000});
+  await tap('area',['محل بديل'],'يختار «محل بديل»',{timeout:10,after:1200});
+  await tap('area',['^نعم'],'يؤكد بـ«نعم»',{timeout:6,after:3000});
   s1=await ST(); log({after:s1});
   if(s1.partnerId!==s1.partner2||s1.shop1Status!=='suspended') fail('area','العامل لم يُنقل أو المحل لم يتوقف: '+JSON.stringify(s1),{error:'تحقق قاعدة البيانات'});
-  N++;KIND='see';cap('area','عمال المحل المتوقف انتقلوا إلى «محل بديل»');await sleep(3000)},
+  await tap('area',['رجوع'],'يرجع إلى الشجرة',{timeout:6,after:2000});
+  await see('area',['محل بديل'],'الشجرة بعد النقل',10);
+  N++;KIND='see';cap('area','الشجرة بعد النقل: الفني صار تحت «محل بديل»');await sleep(3000)},
  monitor:async()=>{
   globalThis.__WATCH=true;
   try{await FULL()}finally{globalThis.__WATCH=false}

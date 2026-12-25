@@ -99,12 +99,13 @@ function shopPause(user, who, pid, on) {
 const T = () => (d().tdm = d().tdm || {});
 function tdmTarget(user, who, kind, id) {
   if (kind === 'worker') { const w = d().workers[id]; if (!w || !w.claimed || !w.userId) return null; const own = w.userId === user.id; const a = own ? null : scopeWorker(user, who, w); return own || a ? { kind, id, name: w.name, self: own, targetUser: d().users[w.userId], managers: () => managersOfWorker(w) } : null; }
+  if (kind === 'sup') { const e = staffOf(String(id)); if (!e) return null; const u = userByEmail(e[1].email); const own = !!u && u.id === user.id; if (!own && !isOwner(who)) return null; return { kind, id, name: e[1].name, self: own, targetUser: u, managers: () => [] }; }
   if (kind === 'shop') { const p = (d().partners || {})[id]; if (!p || !p.userId) return null; const own = p.userId === user.id; const a = own ? null : scopeShop(user, who, p); return own || a ? { kind, id, name: p.name, self: own, targetUser: d().users[p.userId], managers: () => sup(p) } : null; }
   return null;
 }
 function managersOfWorker(w) { const p = w.partnerId && (d().partners || {})[w.partnerId]; const l = []; if (p && d().users[p.userId]) l.push(d().users[p.userId]); if (p) l.push(...sup(p)); return l; }
 function tdmGet(user, who, kind, id) {
-  if (kind === 'self') { const w = workerOfUser(user); const p = partnerOfUser(user); if (w) { kind = 'worker'; id = w.id; } else if (p) { kind = 'shop'; id = p.id; } else return { ok: false, error: 'لا فريق لك' }; }
+  if (kind === 'self') { const w = workerOfUser(user); const p = partnerOfUser(user); if (w) { kind = 'worker'; id = w.id; } else if (p) { kind = 'shop'; id = p.id; } else if (who && who.role === 'area') { const e = Object.entries(d().staff || {}).find(([, x]) => x.email && String(x.email).toLowerCase() === String(user.email || '').toLowerCase()); if (!e) return { ok: false, error: 'لا فريق لك' }; kind = 'sup'; id = e[0].slice(0, 10); } else return { ok: false, error: 'لا فريق لك' }; }
   const t = tdmTarget(user, who, kind, id); if (!t) return { ok: false, error: 'ليس ضمن فريقك' };
   const msgs = (T()[`${kind}:${id}`] || []).slice(-60).map((m) => ({ text: m.text, at: m.at, by: m.name, mine: m.uid === user.id, sys: !!m.sys }));
   return { ok: true, kind, id, name: t.name, msgs, self: t.self };
@@ -115,11 +116,36 @@ function tdmPost(kind, id, user, text, sys) {
 }
 function tdmSend(user, who, kind, id, text) {
   text = String(text || '').trim(); if (!text) return { ok: false, error: 'اكتب الرسالة' };
-  if (kind === 'self') { const w = workerOfUser(user); const p = partnerOfUser(user); if (w) { kind = 'worker'; id = w.id; } else if (p) { kind = 'shop'; id = p.id; } else return { ok: false, error: 'لا فريق لك' }; }
+  if (kind === 'self') { const w = workerOfUser(user); const p = partnerOfUser(user); if (w) { kind = 'worker'; id = w.id; } else if (p) { kind = 'shop'; id = p.id; } else if (who && who.role === 'area') { const e = Object.entries(d().staff || {}).find(([, x]) => x.email && String(x.email).toLowerCase() === String(user.email || '').toLowerCase()); if (!e) return { ok: false, error: 'لا فريق لك' }; kind = 'sup'; id = e[0].slice(0, 10); } else return { ok: false, error: 'لا فريق لك' }; }
   const t = tdmTarget(user, who, kind, id); if (!t) return { ok: false, error: 'ليس ضمن فريقك' };
   tdmPost(kind, id, user, text);
   if (t.self) for (const m of t.managers()) push(m, `رسالة من ${user.name || t.name}`, text.slice(0, 100), 'tdm'); else push(t.targetUser, `رسالة من ${user.name || 'مديرك'}`, text.slice(0, 100), 'tdm');
   return { ok: true };
+}
+
+
+// شجرة الفريق: المالك ← المشرفون ← محلاتهم ← فنيوها. اللون: متصل/غير متصل/موقوف. كل عقدة صفحتها وتحكمها منها.
+const staffOf = (hash10) => Object.entries(d().staff || {}).find(([h]) => h.startsWith(hash10));
+const userByEmail = (em) => em && Object.values(d().users).find((u) => u.emailVerified && String(u.email || '').toLowerCase() === String(em).toLowerCase());
+function tree(user, who) {
+  const t = showTest(user); const mine = partnerOfUser(user);
+  const mkW = (w) => ({ kind: 'worker', id: w.id, name: w.name, phone: w.phone || null, photo: w.photo || ((d().users[w.userId] || {}).photo) || null, state: w.paused ? 'paused' : w.online ? 'on' : 'off', due: dueOf(w), rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, children: [] });
+  const mkS = (p) => { const ws = partners().workersOf(p).filter((w) => (t || !w.test) && w.claimed && w.userId).map(mkW);
+    return { kind: 'shop', id: p.id, name: p.name, phone: p.phone || null, photo: ((d().users[p.userId] || {}).photo) || null, state: p.status !== 'active' ? 'paused' : ws.some((w) => w.state === 'on') ? 'on' : 'off', children: ws }; };
+  const shops = Object.values(d().partners || {}).filter((p) => p.type === 'shop' && p.userId && (t || !p.test));
+  const inScope = shops.filter((p) => scopeShop(user, who, p) || (mine && mine.id === p.id));
+  if (!isOwner(who) && !(who && who.role === 'area')) return { roots: inScope.filter((p) => mine && mine.id === p.id).map(mkS) };
+  const bySup = {}; const loose = [];
+  for (const p of inScope) { const sh = p.shopId && (d().shops || {})[p.shopId]; const key = sh && sh.supervisorId ? sh.supervisorId : null; const node = mkS(p); if (key) (bySup[key] = bySup[key] || []).push(node); else loose.push(node); }
+  const roots = [];
+  for (const [h, e] of Object.entries(d().staff || {})) {
+    if (e.role !== 'area' || (!t && e.test)) continue; const id = h.slice(0, 10); const u = userByEmail(e.email);
+    if (!isOwner(who) && !(u && u.id === user.id)) continue;
+    const kids = Object.keys(bySup).filter((k) => h.startsWith(k)).flatMap((k) => bySup[k]);
+    roots.push({ kind: 'sup', id, name: e.name || (u && u.name) || 'مشرف', phone: e.phone || (u && u.phone) || null, photo: (u && u.photo) || null, state: u ? 'on' : 'off', children: kids });
+  }
+  if (isOwner(who) && loose.length) roots.push({ kind: 'group', id: 'loose', name: 'محلات بلا مشرف', state: 'off', children: loose });
+  return { roots };
 }
 
 // من يديرني (للعامل والمحل): تظهر دوائرهم في «فريقي» ويفتح ملفهم للمراسلة
@@ -130,4 +156,4 @@ function managers(user) {
   else if (p) sup(p).forEach((u) => add(u, 'مشرف الحي'));
   return { items: out, kind: w ? 'worker' : 'shop' };
 }
-module.exports = { managers, roster, pause, remind, move, shopPause, tdmGet, tdmSend };
+module.exports = { tree, managers, roster, pause, remind, move, shopPause, tdmGet, tdmSend };

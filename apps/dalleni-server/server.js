@@ -1005,11 +1005,12 @@ async function api(req, res, url) {
     user.vehicle = { type, color, plate, image, status: 'pending', at: now() }; (user.uploads = user.uploads || []).push({ kind: 'vehicle', bytes, at: now(), file: image }); store.save();
     return send(res, 200, { ok: true, vehicle: user.vehicle, bytes });
   }
-  { const tc = p.match(/^\/api\/me\/team\/(roster|managers|worker\/([\w-]+)\/(pause|resume|remind)|shop\/([\w-]+)\/(pause|resume|move)|dm\/(worker|shop|self)(?:\/([\w-]+))?)$/);
+  { const tc = p.match(/^\/api\/me\/team\/(roster|tree|managers|worker\/([\w-]+)\/(pause|resume|remind)|shop\/([\w-]+)\/(pause|resume|move)|dm\/(worker|shop|sup|self)(?:\/([\w-]+))?)$/);
     if (tc) {   // تحكم المدير بفريقه: قائمة، إيقاف/تشغيل، تذكير تحصيل، نقل عمال، ومراسلة خاصة
       const TC = require('./lib/teamctl'); const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
       const out = (r) => (r.ok === false ? fail(res, 400, r.error) : send(res, 200, r));
       if (tc[1] === 'roster' && m === 'GET') return send(res, 200, TC.roster(user, who));
+      if (tc[1] === 'tree' && m === 'GET') return send(res, 200, TC.tree(user, who));
       if (tc[1] === 'managers' && m === 'GET') return send(res, 200, TC.managers(user));
       if (m === 'POST' && tc[2]) return out(tc[3] === 'remind' ? TC.remind(user, who, tc[2]) : TC.pause(user, who, tc[2], tc[3] === 'pause'));
       if (m === 'POST' && tc[4]) return out(tc[5] === 'move' ? TC.move(user, who, tc[4], String(body.to || '')) : TC.shopPause(user, who, tc[4], tc[5] === 'pause'));
