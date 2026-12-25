@@ -473,7 +473,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (!AVC[side]) return '';
     var pp = null; try { var dd = RC[RCID]; pp = dd && dd.people && dd.people[side] && dd.people[side].photo; } catch (e) {}
     var bg = pp ? 'background:url(' + esc(pp) + ') center/cover' : 'background:' + AVC[side];
-    return '<span class=avc onclick="event.stopPropagation();rcPerson(\'' + side + '\')" data-l="ملف ' + (ROLE[side] || '') + '" style="float:inline-start;width:36px;height:36px;line-height:36px;border-radius:50%;text-align:center;color:#fff;font-size:17px;font-weight:800;cursor:pointer;margin:0 0 3px 8px;box-shadow:0 1px 3px #0003;' + bg + '">' + (pp ? '' : esc(String(name || '؟').charAt(0))) + '</span>';
+    return '<span class=avc onclick="event.stopPropagation();rcPerson(\'' + side + '\')" data-l="ملف ' + (ROLE[side] || '') + '" style="float:inline-start;width:36px;height:36px;line-height:36px;border-radius:50%;text-align:center;color:#fff;font-size:17px;font-weight:800;cursor:pointer;margin:0 0 3px 8px;box-shadow:0 1px 3px #0003;' + bg + '">' + (pp ? '<i style="font-size:0">' + esc(String(name || '؟').charAt(0)) + '</i>' : esc(String(name || '؟').charAt(0))) + '</span>';
   }
   function sideOf(it) { return (it.actor && it.actor.side) || ({ customer: 'c', worker: 't', shop: 's', area: 'a', supervisor: 'a', owner: 'm', admin: 'm' })[it.from] || ''; }
   function wb(kind, who, body, at, sub, side) { var h = wb0(kind, who, body, at, sub); return side ? h.replace(/^(<div class="wb msg [a-z]+">)/, '$1' + avc(side, who || ROLE[side])) : h; }
