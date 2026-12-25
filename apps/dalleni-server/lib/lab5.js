@@ -600,6 +600,7 @@ async function STAGES(r,who){
 }
 async function TASKS(r){
  await tap(r,['فريقي'],'يعود إلى «فريقي»',{opt:1,timeout:10,after:2500});
+ await tap(r,['الحملة'],'«الحملة»',{opt:1,timeout:6,after:2000});
  await see(r,['سجّل ولم تُرسل له المهام'],'البطاقة: سجّل ولم تُرسل له المهام',25);
  N++;KIND='see';cap(r,'بطاقة الحملة: سجّل ولم تُرسل له المهام');await sleep(2000);
  await tap(r,['أرسل فيديو المهام'],'المرحلة ٣: «أرسل فيديو المهام»',{timeout:10,after:1200});
