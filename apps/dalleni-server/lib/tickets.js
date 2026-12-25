@@ -279,6 +279,20 @@ function sweep() {
   return out;
 }
 
+// إحالة الطلب العالق إلى من وُظّف له من قروبه: المالك ← المشرف الجديد، والمشرف ← المحل الجديد (القانون ١٠: القرار من داخل القروب)
+function handover(id, invId, by) {
+  const t = all()[id]; const inv = require('./network').invites()[invId];
+  if (!t || !inv || !inv.doneAt || !inv.hireFor) return { ok: false, error: 'لا إحالة ممكنة' };
+  if (inv.type === 'supervisor' && t.status === 'open_admin' && inv.by.type === 'owner') {
+    t.status = 'open_area'; t.dueAt = now() + AREA_HOURS() * HOUR; t.handedTo = { type: 'supervisor', name: inv.name, at: now() };
+    log(t, `أحال المالك الطلب إلى المشرف الجديد ${inv.name}`, by || 'owner');
+  } else if (inv.type === 'shop' && t.status === 'open_area' && inv.partnerId && inv.by.type === 'supervisor') {
+    t.partnerId = inv.partnerId; t.status = 'open_supervisor'; t.noSame = true; t.dueAt = now() + SLA() * HOUR; t.handedTo = { type: 'shop', name: inv.name, at: now() };
+    log(t, `أحال المشرف الطلب إلى المحل الجديد ${inv.name}`, by || 'area');
+  } else return { ok: false, error: 'لا إحالة ممكنة في هذه المرحلة' };
+  store.save(); return { ok: true, ticket: t };
+}
+
 const upheldFor = (requestId) => Object.values(all()).some((t) => t.requestId === requestId && t.status === 'upheld');
 
 function row(t) {
@@ -288,4 +302,4 @@ function row(t) {
     proposal: t.proposal || null, workerReply: t.workerReply || null, customerAnswer: t.customerAnswer || null, photos: t.photos || 0, noSame: !!t.noSame, customerHeld: !!(c && c.unpaidHold), resolution: t.resolution || null, log: (t.log || []).slice(-6), reopenText: t.reopenText || null, replacementRequestId: t.replacementRequestId || null };
 }
 
-module.exports = { CATS, OPEN, PROPOSALS, shopAct, answer, open, supervisorResolve, dueScheduled, customerWaiting, customerRevisit, escalate, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };
+module.exports = { CATS, OPEN, PROPOSALS, shopAct, answer, open, supervisorResolve, dueScheduled, customerWaiting, customerRevisit, escalate, handover, propose, adminResolve, sweep, forRequest, view, upheldFor, row, all, SLA };

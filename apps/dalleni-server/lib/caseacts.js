@@ -84,8 +84,10 @@ function forStaff(c) {
   const out = [];
   try {   // وظّف: يفتح «فريقي» جاهزاً على حي الطلب وتخصصه (المحل ← فني، المشرف والمالك ← محل)
     const root = c.root || c.current; const dd = require('./districts').forRequest(root); const eng = require('./engine');
-    const kind = c.role === 's' ? 'worker' : 'shop';
-    out.push({ key: 'hire', label: kind === 'worker' ? 'وظّف فنياً لهذا الطلب' : 'وظّف محلاً لهذا الطلب', icon: 'team', kind: 'secondary', open: 'team',
+    const kind = c.role === 's' ? 'worker' : c.role === 'm' ? 'supervisor' : 'shop';
+    const joined = Object.values(require('./network').invites()).filter((i) => i.doneAt && String(i.hireFor || '') === String(root.id) && ((c.role === 'm' && i.type === 'supervisor' && i.by.type === 'owner') || (c.role === 'a' && i.type === 'shop' && i.by.type === 'supervisor')));
+    for (const i of joined) out.push({ key: 'handover_' + i.id, label: c.role === 'm' ? `أحِل الطلب إلى المشرف ${i.name}` : `أحِل الطلب إلى المحل ${i.name}`, icon: 'ok', kind: 'primary', endpoint: `/api/admin/tickets/${t.id}/handover`, body: { inv: i.id }, confirm: c.role === 'm' ? `إحالة الطلب إلى المشرف ${i.name}؟ يتولى حلّه من الآن` : `إحالة الطلب إلى المحل ${i.name}؟ يتولى حلّه من الآن` });
+    out.push({ key: 'hire', label: kind === 'worker' ? 'وظّف فنياً لهذا الطلب' : kind === 'supervisor' ? 'وظّف مشرفاً من محلات الحي' : 'وظّف محلاً لهذا الطلب', icon: 'team', kind: 'secondary', open: 'team',
       team: { kind, craft: root.craft, craftName: eng.craftName(root.craft), districtId: dd ? dd.district.id : null, district: dd ? dd.district.name : (root.district || null) } });
   } catch (_) { /* بلا زر وظّف */ }
   if (best && !best.needs) out.push({ key: 'best', label: best.label, icon: 'star', kind: 'primary', endpoint: best.endpoint, body: best.body, confirm: `${best.label}؟${best.effect ? ' ' + best.effect : ''}` });
