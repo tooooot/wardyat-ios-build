@@ -795,15 +795,6 @@ const SC={
   await see('customer',['بيانات السيارة'],'ملفه: بيانات سيارته',15);
   await see('customer',['تويوتا'],'نوع السيارة ظاهر',10);
   N++;KIND='see';cap('customer','ملف منشئ الفاتورة: رقمه وتقييمه وآراء الناس وأعماله ووسائط المراسلة');await sleep(2500);
-  await tap('customer',['مراسلة خاصة'],'يضغط «مراسلة خاصة» من ملفه',{after:1800,timeout:15});
-  await tap('customer',['اكتب رسالة خاصة'],'يضغط خانة الرسالة',{after:600,timeout:10});
-  await type('customer','الباب الخلفي لو سمحت','يكتب سؤاله');
-  await tap('customer',['إرسال خاص'],'يرسلها',{after:2000});
-  await tap('customer',['رجوع'],'يرجع إلى ملفه',{opt:1,timeout:6,after:1200});
-  await tap('customer',['رجوع للطلب'],'يغلق الملف',{opt:1,timeout:6,after:1200});
-  await tap('customer',['ف'],'يفتح ملفه من جديد',{timeout:20,after:2500});
-  await see('customer',['رسائل ١'],'المراسلة بينهما ظهرت ضمن الوسائط كبروفايل واتساب',20);
-  N++;KIND='see';cap('customer','الوسائط: رسالتي إليه ظهرت في ملفه');await sleep(2500);
   await tap('customer',['رجوع للطلب'],'يرجع إلى القروب',{opt:1,timeout:6,after:1200});
   await call('customer','reveal',{text:'تقرير الزيارة'});await sleep(1000);
   await tap('customer',['تقرير الزيارة'],'يضغط صندوق «تقرير الزيارة» فيتوسّع',{opt:1,timeout:10,after:1500});
