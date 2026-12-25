@@ -1296,7 +1296,7 @@ document.addEventListener('click', function (e) {
     var badges = (p.badges || []).length ? sec('🏅 الأوسمة', p.badges.map(function (b) { return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;background:#fff3c4;font-size:13px">' + esc(b) + '</span>'; }).join('')) : '';
     var ns = me ? nextStep(p) : null;
     var back = (me || p.tdm) ? 'رجوع' : 'رجوع للطلب';
-    o.innerHTML = '<div style="position:sticky;top:0;z-index:3;background:#075e54;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px"><span onclick="document.getElementById(\'prsPg\').remove()" style="cursor:pointer;font-weight:800;font-size:15px">‹ ' + back + '</span><b style="flex:1;text-align:center">' + (me ? 'ملفي' : 'بيانات الشخص') + '</b></div>' +
+    o.innerHTML = '<div style="position:sticky;top:0;z-index:3;background:#075e54;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px"><span onclick="' + (p.tdm ? 'tcClose()' : 'document.getElementById(\'prsPg\').remove()') + '" style="cursor:pointer;font-weight:800;font-size:15px">‹ ' + back + '</span><b style="flex:1;text-align:center">' + (me ? 'ملفي' : 'بيانات الشخص') + '</b></div>' +
       '<div style="background:#fff;text-align:center;padding:22px 16px 14px"><div style="position:relative;width:120px;margin:0 auto 10px"><div style="width:120px;height:120px;border-radius:50%;' + (p.photo ? 'background:url(' + esc(p.photo) + ') center/cover' : 'background:' + (COL[k] || '#233d7b')) + ';color:#fff;font-size:56px;line-height:120px;box-shadow:0 2px 8px #0003">' + (p.photo ? '' : esc(String(p.name || '؟').charAt(0))) + '</div>' +
       (me ? '<span onclick="rcMyPhoto()" style="position:absolute;bottom:0;left:0;width:38px;height:38px;border-radius:50%;background:#25a244;color:#fff;line-height:38px;font-size:19px;cursor:pointer;box-shadow:0 1px 4px #0004">📷</span>' : '') + '</div>' +
       '<b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + (p.stTxt ? ' · ' + esc(p.stTxt) : '') + '</div>' +
@@ -1354,7 +1354,7 @@ document.addEventListener('click', function (e) {
   var unit = { sup: 'محلات', shop: 'فنيين' };
   var row = function (n, lvl) {
     var kids = (n.children || []), line = KIND[n.kind] + (n.kind == 'group' ? '' : ' · ' + STX[n.state]) + (kids.length ? ' · ' + ar(kids.length) + ' ' + (unit[n.kind] || 'محلات') : '') + (n.due ? ' · عليه ' + ar(n.due) + ' ريال' : '');
-    return '<div onclick="tcNode(\'' + esc(n.id) + '\')" style="display:flex;align-items:center;gap:10px;margin:6px 0;margin-right:' + (lvl * 20) + 'px;padding:9px 10px;background:#fff;border-radius:12px;border-right:5px solid ' + COL[n.state] + ';cursor:pointer;box-shadow:0 1px 2px #0001">' + circle(n, 40) + '<div style="flex:1;min-width:0"><b>' + esc(n.name) + '</b><div class=sub data-l=1>' + esc(line) + '</div></div></div>' + kids.map(function (k) { return row(k, lvl + 1); }).join('');
+    return '<div onclick="tcNode(\'' + esc(n.id) + '\')" style="display:flex;align-items:center;gap:10px;margin:6px 0;margin-right:' + (lvl * 30) + 'px;padding:9px 10px;background:#fff;border-radius:12px;border-right:5px solid ' + COL[n.state] + ';cursor:pointer;box-shadow:0 1px 2px #0001">' + circle(n, 40) + '<div style="flex:1;min-width:0"><b>' + esc(n.name) + '</b><div class=sub data-l=1>' + esc(line) + '</div></div></div>' + kids.map(function (k) { return row(k, lvl + 1); }).join('');
   };
   var renderTree = function () {
     var t = tops(), legend = '<div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin:6px 2px"><span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + COL.on + '"></i> متصل</span><span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + COL.off + '"></i> غير متصل</span><span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + COL.paused + '"></i> موقوف</span></div>';
@@ -1384,6 +1384,7 @@ document.addEventListener('click', function (e) {
     var kids = (n.children || []).length ? secx('👥 فريقه (' + ar(n.children.length) + ')', n.children.map(function (k) { return row(k, 0); }).join('')) : '';
     window.rcTeamProfile({ name: n.name, phone: n.phone, photo: n.photo, rating: n.rating, ratingCount: n.ratingCount, jobs: n.jobs, role: KIND[n.kind], online: n.state == 'paused' ? null : n.state == 'on', stTxt: n.state == 'paused' ? '⏸ موقوف' : '', tdm: n.kind == 'group' ? null : [n.kind, n.id], k: n.kind == 'shop' ? 's' : n.kind == 'sup' ? 'a' : 't', extra: ask() + kids + controls(n) });
   };
+  window.tcClose = function () { var o = document.getElementById('prsPg'); if (o) o.remove(); CUR = null; reload(); };
   window.tcNode = function (id) { var n = NODES[id]; if (!n || n.kind == 'group') return; CUR = id; ASK = null; MOVE = false; window.tcOpen(); };
   window.tcAsk = function (q, act) { ASK = { q: q, act: act }; MOVE = false; window.tcOpen(); };
   window.tcNo = function () { ASK = null; MOVE = false; window.tcOpen(); };
