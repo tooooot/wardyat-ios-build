@@ -528,7 +528,6 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   /* أعضاء القروب: كل طلب قروب فيه العميل والفني والمحل والمشرف والمالك، وتظهر فيه كل الإجراءات لهم */
   window.__rcCur = function () { return { d: RC[RCID], id: RCID }; };
   window.__bh = { api: api, say: say, esc: esc, ar: ar };
-  window.rcTeamProfile = function (p) { ISTECH = false; view(p, p.k || 't', false, {}); };
   window.rcPerson = function (k) {
     var d = RC[RCID], p = d && d.people && d.people[k]; if (!p) return;
     var o = document.getElementById('prsPg'); if (o) o.remove();
@@ -1322,6 +1321,7 @@ document.addEventListener('click', function (e) {
       });
     }).catch(function () { gone(); });
   }
+  window.rcTeamProfile = function (p) { ISTECH = false; view(p, p.k || 't', false, {}); };
   window.rcPerson = function (k) {
     var cu = window.__rcCur ? window.__rcCur() : {}, d = cu.d, p = d && d.people && d.people[k]; if (!p) return;
     if (k == (d.me || '')) return window.myProfile();
