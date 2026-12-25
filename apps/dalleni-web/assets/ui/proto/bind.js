@@ -469,7 +469,12 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function dayw(t) { var d = new Date(t), n = new Date(); if (d.toDateString() === n.toDateString()) return 'اليوم'; var y = new Date(n.getTime() - 864e5); if (d.toDateString() === y.toDateString()) return 'أمس'; return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }
   window.__wa = { nc: nc, hm: hmw, day: dayw };
   var AVC = { c: '#7b3fb4', t: '#1b9e8a', s: '#e07b12', a: '#2e7d32', m: '#233d7b' };
-  function avc(side, name) { return AVC[side] ? '<span class=avc onclick="event.stopPropagation();rcPerson(\'' + side + '\')" data-l="ملف ' + (ROLE[side] || '') + '" style="float:inline-start;width:36px;height:36px;line-height:36px;border-radius:50%;text-align:center;color:#fff;font-size:17px;font-weight:800;cursor:pointer;margin:0 0 3px 8px;box-shadow:0 1px 3px #0003;background:' + AVC[side] + '">' + esc(String(name || '؟').charAt(0)) + '</span>' : ''; }
+  function avc(side, name) {
+    if (!AVC[side]) return '';
+    var pp = null; try { var dd = RC[RCID]; pp = dd && dd.people && dd.people[side] && dd.people[side].photo; } catch (e) {}
+    var bg = pp ? 'background:url(' + esc(pp) + ') center/cover' : 'background:' + AVC[side];
+    return '<span class=avc onclick="event.stopPropagation();rcPerson(\'' + side + '\')" data-l="ملف ' + (ROLE[side] || '') + '" style="float:inline-start;width:36px;height:36px;line-height:36px;border-radius:50%;text-align:center;color:#fff;font-size:17px;font-weight:800;cursor:pointer;margin:0 0 3px 8px;box-shadow:0 1px 3px #0003;' + bg + '">' + (pp ? '' : esc(String(name || '؟').charAt(0))) + '</span>';
+  }
   function sideOf(it) { return (it.actor && it.actor.side) || ({ customer: 'c', worker: 't', shop: 's', area: 'a', supervisor: 'a', owner: 'm', admin: 'm' })[it.from] || ''; }
   function wb(kind, who, body, at, sub, side) { var h = wb0(kind, who, body, at, sub); return side ? h.replace(/^(<div class="wb msg [a-z]+">)/, '$1' + avc(side, who || ROLE[side])) : h; }
   function wb0(kind, who, body, at, sub) { return '<div class="wb msg ' + kind + '">' + (kind === 'ot' && who ? '<span class=wn style="color:' + nc(who) + '">' + who + '</span>' : '') + (sub ? '<span class=wn style="color:#8696a0;font-weight:500">' + sub + '</span>' : '') + body + '<span class=wt>' + (kind === 'me' ? '<i>✓</i>' : '') + hmw(at) + '</span></div>'; }
@@ -1218,20 +1223,52 @@ document.addEventListener('click', function (e) {
   var esc = function (x) { return B.esc(x); }, api = function () { return B.api.apply(null, arguments); }, say = function () { return B.say.apply(null, arguments); };
   var sec = function (t, inner) { return '<div style="background:#fff;margin:8px 0;padding:12px 16px;box-shadow:0 1px 2px #0001"><b style="color:#075e54;font-size:14px;display:block;margin-bottom:6px">' + t + '</b>' + inner + '</div>'; };
   var round = function (ic, lb, on, href, bg) { var st = 'display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#075e54;font-size:13px;font-weight:700;cursor:pointer;flex:1'; var c = '<span style="width:56px;height:56px;border-radius:50%;background:' + bg + ';color:#fff;font-size:25px;line-height:56px;text-align:center;display:block">' + ic + '</span>' + lb; return href ? '<a href="' + href + '" target="_blank" style="' + st + '">' + c + '</a>' : '<div onclick="' + on + '" style="' + st + '">' + c + '</div>'; };
+  var upImg = function (max, q, cb) {
+    var HD = (function () { var w = window; try { while (w !== w.parent && w.parent.location.origin === w.location.origin) w = w.parent; } catch (e) {} return w.document; })(); var inp = HD.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none'; HD.body.appendChild(inp);
+    inp.onchange = function () { var f = inp.files && inp.files[0]; inp.remove(); if (!f) return; var fr = new FileReader(); fr.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', q)); }; im.src = fr.result; }; fr.readAsDataURL(f); };
+    inp.click();
+  };
+  var after = function (k) { return function () { say('تم'); window.rcPerson2Reload(k); }; };
+  window.rcPerson2Reload = function (k) { var cu = window.__rcCur(); api('/api/me/case/' + cu.id).then(function (j) { if (cu.d && j && j.people) cu.d.people = j.people; window.rcPerson(k); }).catch(function () { window.rcPerson(k); }); };
+  window.rcMyPhoto = function (k) { upImg(700, 0.8, function (u) { api(k == 't' ? '/api/worker/photo' : '/api/me/photo', { method: 'POST', body: JSON.stringify({ image: u }) }).then(after(k)).catch(function (e) { say(e.message); }); }); };
+  window.rcMyGal = function (k) { upImg(800, 0.75, function (u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ image: u }) }).then(after(k)).catch(function (e) { say(e.message); }); }); };
+  window.rcMyGalDel = function (k, u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ remove: u }) }).then(after(k)).catch(function (e) { say(e.message); }); };
+  window.rcMyId = function (k) { upImg(1400, 0.8, function (u) { api('/api/worker/identity', { method: 'POST', body: JSON.stringify({ image: u }) }).then(after(k)).catch(function (e) { say(e.message); }); }); };
+  window.rcMyCar = function (k) {
+    var g = function (i) { return ((document.getElementById(i) || {}).value || '').trim(); }, type = g('mcT'), color = g('mcC'), plate = g('mcP');
+    if (!type) { say('اكتب نوع السيارة'); return; }
+    upImg(900, 0.75, function (u) { api('/api/worker/vehicle', { method: 'POST', body: JSON.stringify({ type: type, color: color, plate: plate, image: u }) }).then(after(k)).catch(function (e) { say(e.message); }); });
+  };
+  var inp = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid #d9dde7;border-radius:10px;margin:4px 0;font:inherit';
+  var obtn = function (t, on) { return '<div class=btn onclick="' + on + '" style="margin:8px 0 0;background:#075e54">' + t + '</div>'; };
+  function gal(p, me, k) {
+    var g = p.gallery || []; if (!g.length && !(me && k == 't')) return '';
+    return sec('🖼️ معرض الأعمال', (g.length ? '<div>' + g.map(function (u) { return '<span style="position:relative;display:inline-block"><a href="' + esc(u) + '" target="_blank"><img src="' + esc(u) + '" style="width:84px;height:84px;object-fit:cover;border-radius:10px;margin:3px"></a>' + (me ? '<b onclick="rcMyGalDel(\'' + k + '\',\'' + esc(u) + '\')" style="position:absolute;top:0;left:0;background:#c62828;color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;font-size:12px;cursor:pointer">✕</b>' : '') + '</span>'; }).join('') + '</div>' : '<div class=sub>لا صور بعد</div>') + (me && k == 't' && g.length < 6 ? obtn('＋ أضف صورة إلى معرضي', 'rcMyGal(\'' + k + '\')') : ''));
+  }
+  function veh(p, me, k) {
+    if (!p.vehicle && !(me && k == 't')) return '';
+    var v = p.vehicle, st = v ? ({ verified: '✅ معتمدة', pending: '⏳ بانتظار الاعتماد', rejected: '❌ مرفوضة' })[v.status] || '' : '';
+    return sec('🚗 بيانات السيارة', (v ? '<div style="padding:4px 0">' + esc(v.type) + (v.color ? ' · ' + esc(v.color) : '') + (v.plate ? ' · <span dir=ltr>' + esc(v.plate) + '</span>' : '') + ' <small>' + st + '</small></div>' : '<div class=sub>لم تُضف بعد</div>') +
+      (me && k == 't' ? '<input id=mcT placeholder="نوع السيارة" value="' + esc(v ? v.type : '') + '" style="' + inp + '"><input id=mcC placeholder="اللون" value="' + esc(v ? v.color : '') + '" style="' + inp + '"><input id=mcP placeholder="رقم اللوحة" dir=ltr value="' + esc(v ? v.plate : '') + '" style="' + inp + '">' + obtn('📷 احفظ وأرفق صورة السيارة', 'rcMyCar(\'' + k + '\')') : ''));
+  }
+  function ownId(p, me, k) {
+    if (!(me && k == 't')) return '';
+    return sec('🪪 الهوية', '<div class=sub>' + (p.idStatus == 'verified' ? '✅ معتمدة' : p.idStatus ? '⏳ أُرسلت وتنتظر الاعتماد' : 'لم تُرفع بعد') + ' · لا يراها غيرك والإدارة</div>' + obtn('🪪 ارفع صورة الهوية', 'rcMyId(\'' + k + '\')'));
+  }
   window.rcPerson = function (k) {
     var cu = window.__rcCur ? window.__rcCur() : {}, d = cu.d, p = d && d.people && d.people[k]; if (!p) return;
     var o = document.getElementById('prsPg'); if (o) o.remove();
     o = document.createElement('div'); o.id = 'prsPg'; o.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#efeae2;overflow:auto;direction:rtl';
     var ph = String(p.phone || '').replace(/\D/g, ''), wa = ph ? ('https://wa.me/' + (ph.indexOf('0') === 0 ? '966' + ph.slice(1) : ph)) : '', me = k == (d.me || '');
-    var info = (p.rating != null ? '<div style="display:flex;justify-content:space-between;padding:5px 0"><span>التقييم</span><b>★ ' + ar(p.rating) + ' (' + ar(p.ratingCount || 0) + ')</b></div>' : '') +
-      (p.jobs != null ? '<div style="display:flex;justify-content:space-between;padding:5px 0"><span>عدد الأعمال</span><b>' + ar(p.jobs) + ' طلباً</b></div>' : '') +
-      '<div style="display:flex;justify-content:space-between;padding:5px 0"><span>الرقم</span><b dir=ltr>' + (p.phone ? esc(p.phone) : 'غير متاح') + '</b></div>';
+    var info = (p.rating != null ? '<div style="display:flex;justify-content:space-between;padding:5px 0"><b style="font-weight:500">التقييم</b><b>★ ' + ar(p.rating) + ' (' + ar(p.ratingCount || 0) + ')</b></div>' : '') +
+      (p.jobs != null ? '<div style="display:flex;justify-content:space-between;padding:5px 0"><b style="font-weight:500">عدد الأعمال</b><b>' + ar(p.jobs) + ' طلباً</b></div>' : '') +
+      '<div style="display:flex;justify-content:space-between;padding:5px 0"><b style="font-weight:500">الرقم</b><b dir=ltr>' + (p.phone ? esc(p.phone) : 'غير متاح') + '</b></div>';
     var revs = (p.reviews || []).length ? p.reviews.map(function (r) { return '<div style="border-top:1px solid #eee;padding:8px 0"><div style="color:#e0a400">' + '★'.repeat(Math.max(0, Math.min(5, Math.round(r.rating || 0)))) + ' <small style="color:#667">' + esc(r.customer || '') + '</small></div>' + (r.comment ? '<div>' + esc(r.comment) + '</div>' : '') + (r.reply ? '<div class=sub style="margin-top:4px">↩ رد: ' + esc(r.reply) + '</div>' : '') + '</div>'; }).join('') : '<div class=sub>لا آراء بعد</div>';
     var badges = (p.badges || []).length ? sec('🏅 الأوسمة', p.badges.map(function (b) { return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;background:#fff3c4;font-size:13px">' + esc(b) + '</span>'; }).join('')) : '';
     o.innerHTML = '<div style="background:#075e54;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px"><span onclick="document.getElementById(\'prsPg\').remove()" style="cursor:pointer;font-weight:800;font-size:15px">‹ رجوع للطلب</span><b style="flex:1;text-align:center">بيانات الشخص</b></div>' +
-      '<div style="background:#fff;text-align:center;padding:22px 16px 14px"><div style="width:120px;height:120px;border-radius:50%;background:' + (COL[k] || '#233d7b') + ';color:#fff;font-size:56px;line-height:120px;margin:0 auto 10px;box-shadow:0 2px 8px #0003">' + esc(String(p.name || '؟').charAt(0)) + '</div><b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + '</div>' +
-      (me ? '' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + (ph ? round('🟢', 'واتساب', '', wa, '#25a244') : '') + '</div>') + '</div>' +
-      sec('معلومات', info) + badges + (me ? '' : sec('🖼️ الوسائط والمراسلة بيننا', '<div class=sub id=prMediaB>جارٍ التحميل…</div>')) + ((k == 't' || k == 's') ? sec('💬 آراء العملاء', revs) : '') + '<div style="height:30px"></div>';
+      '<div style="background:#fff;text-align:center;padding:22px 16px 14px"><div style="width:120px;height:120px;border-radius:50%;' + (p.photo ? 'background:url(' + esc(p.photo) + ') center/cover' : 'background:' + (COL[k] || '#233d7b')) + ';color:#fff;font-size:56px;line-height:120px;margin:0 auto 10px;box-shadow:0 2px 8px #0003">' + (p.photo ? '' : esc(String(p.name || '؟').charAt(0))) + '</div><b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + '</div>' +
+      (me ? '<div class=btn onclick="rcMyPhoto(\'' + k + '\')" style="margin:12px auto 0;max-width:220px;background:#075e54">📷 غيّر صورتي</div>' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + (ph ? round('🟢', 'واتساب', '', wa, '#25a244') : '') + '</div>') + '</div>' +
+      sec('معلومات', info) + badges + gal(p, me, k) + veh(p, me, k) + ownId(p, me, k) + (me ? '' : sec('🖼️ الوسائط والمراسلة بيننا', '<div class=sub id=prMediaB>جارٍ التحميل…</div>')) + ((k == 't' || k == 's') ? sec('💬 آراء العملاء', revs) : '') + '<div style="height:30px"></div>';
     document.body.appendChild(o);
     if (me) return;
     var rid = cu.id, pre = KP[k];
