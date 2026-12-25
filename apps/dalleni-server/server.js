@@ -175,6 +175,26 @@ const PERMS = {
   marketer: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|overview|journeys|field|coverage|stage|stage\/qr\/[^/]+\/image|marketing|merchants|investors|districts)$/], ['POST', /^\/(coverage\/[^/]+\/contacted|stage\/qr|marketing\/(done|city)|investors|investors\/[^/]+\/(update|spend)|journeys|journeys\/[^/]+\/(next|back|nominate|later))$/]],
   finance: [['POST', /^\/logout$/], ['GET', /^\/(me|today|actions|finance|commissions|compensations|partners|journeys|supervisors\/money|payments\/[^/]+\/receipt)$/], ['POST', /^\/(payments\/[^/]+\/(confirm|reject)|commissions\/[^/]+\/settle|partners\/[^/]+\/settle|supervisors\/[a-f0-9]{10}\/settle|journeys\/[^/]+\/(next|back|later))$/]],
 };
+
+// تصنيف ألوان صفوف قروبات الطلبات: red مشكلة/تأخر/تقييم منخفض، orange بانتظار العميل، yellow عليك الدور، green أُنجز بتقييم عالٍ، purple زيارة ضمان، blue جارٍ بلا إجراء
+function toneOf(root, c, v) {
+  const cur = c.current || root, st = cur.status, now = Date.now(), H = 36e5;
+  const rate = cur.review ? Number(cur.review.workerRating) || 0 : 0;
+  const open = !!(v.header && v.header.complaint);
+  const needs = (v.acts || []).some((a) => a.kind === 'primary');
+  if (open) return { tone: 'red', why: 'شكوى مفتوحة' };
+  if (['disputed', 'frozen'].includes(st)) return { tone: 'red', why: 'نزاع' };
+  if (['searching', 'open', 'waiting'].includes(st) && !root.assignedWorkerId && now - root.createdAt > 2 * H) return { tone: 'red', why: 'تأخر: لا فني منذ ساعتين' };
+  if ((cur.askWaiting || cur.awaitCustomer) && now - (cur.scheduledAt || cur.createdAt) > 0.5 * H) return { tone: 'red', why: 'لا رد من العميل' };
+  if (st === 'done' && rate && rate <= 2) return { tone: 'red', why: 'تقييم منخفض ★' + rate };
+  if (cur.askWaiting || cur.awaitCustomer) return { tone: 'orange', why: 'بانتظار العميل' };
+  if (needs) return { tone: 'yellow', why: 'عليك الدور' };
+  if (cur.warrantyOf && !['done', 'cancelled', 'expired'].includes(st)) return { tone: 'purple', why: 'زيارة ضمان' };
+  if (st === 'done' && rate >= 4) return { tone: 'green', why: 'أُنجز بتقييم عالٍ ★' + rate };
+  if (st === 'done') return { tone: 'green', why: 'أُنجز' };
+  if (['cancelled', 'expired', 'rejected'].includes(st)) return { tone: 'grey', why: 'مُغلق' };
+  return { tone: 'blue', why: 'جارٍ' };
+}
 const cleanDistricts = (a) => [...new Set((Array.isArray(a) ? a : []).map(String))].filter((i) => (db().districts || {})[i]);
 // نطاق مشرف المناطق: يرى ما كان داخل أحيائه فقط (غيره بلا قيد)
 const inScope = (admin, pt) => {
@@ -1323,7 +1343,7 @@ async function api(req, res, url) {
       if (!last.text && ['searching', 'open', 'waiting'].includes((c.current || root).status) && !root.assignedWorkerId) last.text = `ينتظر ${v.craft || 'فنياً'} · نبحث له عن فني`;
       const cust = (db().users[root.customerId] || {}).name || 'عميل';
       out.push({ id: root.id, title: `${v.craft} · ${c.role === 'c' ? ((v.team && v.team.slice(-1)[0] && v.team.slice(-1)[0].name) || 'طلبك') : cust}`, last: String(last.text || (last.type === 'offer' ? `عرض ${last.price} ريال` : '') || '').slice(0, 70), at: last.at || root.createdAt,
-        status: (c.current || root).status, turn: v.turn || null, needs: (v.acts || []).some((a) => a.kind === 'primary'), complaint: !!(v.header && v.header.complaint), grp: !!c.ticket, role: c.role });
+        status: (c.current || root).status, turn: v.turn || null, needs: (v.acts || []).some((a) => a.kind === 'primary'), complaint: !!(v.header && v.header.complaint), grp: !!c.ticket, role: c.role, ...toneOf(root, c, v) });
     }
     out.sort((x, y) => (y.needs ? 1 : 0) - (x.needs ? 1 : 0) || y.at - x.at);
     return send(res, 200, { items: out.slice(0, 100) });
