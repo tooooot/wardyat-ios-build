@@ -1196,6 +1196,16 @@ async function api(req, res, url) {
       if (w && w.userId) ping(w.userId, { title: 'بلاغ على عمل', body: 'افتح السكرتير واختر ردّك', data: { type: 'warranty', id: r.id }, tag: 'wr-' + r.id });
       return send(res, 200, { ...requestView(r, true), ok: true, ticketId: t.id, claimId: t.claimId || null, partner: pt ? pt.name : null });
     }
+    if (m === 'POST' && mm[2] === 'problemphoto') {   // العميل يصوّر المشكلة بطلب المحل: من قروب الطلب
+      if (r.customerId !== user.id) return fail(res, 403, 'هذا ليس طلبك');
+      const root0 = casefile.rootOf(r); const t = Object.values(db().tickets || {}).filter((x) => x.requestId === root0.id && x.photoAsk && !(x.photoSent || []).length).slice(-1)[0];
+      if (!t) return fail(res, 400, 'لم يُطلب منك صور');
+      const img = String(body.image || ''); if (!/^data:image\/(jpeg|png);base64,/.test(img) || img.length > 1.5e6) return fail(res, 400, 'الصورة غير صالحة');
+      const c0 = casefile.open(user, root0.id, {}); if (c0) casefile.post(c0, { text: 'صورة المشكلة', photo: img });
+      t.photoSent = [{ at: Date.now() }]; t.photos = (t.photos || 0) + 1; t.log = t.log || []; t.log.push({ at: Date.now(), by: 'customer', text: 'أرسل العميل صورة المشكلة' });
+      store.save(); const pt = (db().partners || {})[t.partnerId]; if (pt && pt.userId) ping(pt.userId, { title: 'وصلتك صورة المشكلة', body: 'افتح الشكوى وقرّر', data: { type: 'warranty', id: t.requestId }, tag: 'ph-' + t.id });
+      return send(res, 200, { ok: true });
+    }
     if (m === 'POST' && mm[2] === 'revisit') {   // دورة الضمان: موافقة العميل على موعد الزيارة الثانية
       if (r.customerId !== user.id) return fail(res, 403, 'هذا ليس طلبك');
       if (body.waiting === true) {
@@ -1313,7 +1323,7 @@ async function api(req, res, url) {
       if (!last.text && ['searching', 'open', 'waiting'].includes((c.current || root).status) && !root.assignedWorkerId) last.text = `ينتظر ${v.craft || 'فنياً'} · نبحث له عن فني`;
       const cust = (db().users[root.customerId] || {}).name || 'عميل';
       out.push({ id: root.id, title: `${v.craft} · ${c.role === 'c' ? ((v.team && v.team.slice(-1)[0] && v.team.slice(-1)[0].name) || 'طلبك') : cust}`, last: String(last.text || (last.type === 'offer' ? `عرض ${last.price} ريال` : '') || '').slice(0, 70), at: last.at || root.createdAt,
-        status: (c.current || root).status, turn: v.turn || null, needs: (v.acts || []).some((a) => a.kind === 'primary'), complaint: !!(v.header && v.header.complaint), role: c.role });
+        status: (c.current || root).status, turn: v.turn || null, needs: (v.acts || []).some((a) => a.kind === 'primary'), complaint: !!(v.header && v.header.complaint), grp: !!c.ticket, role: c.role });
     }
     out.sort((x, y) => (y.needs ? 1 : 0) - (x.needs ? 1 : 0) || y.at - x.at);
     return send(res, 200, { items: out.slice(0, 100) });

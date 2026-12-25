@@ -151,6 +151,7 @@ function items(c) {
   // ما كُتب في قروب البلاغ: شكوى العميل بقلمه وطلب المحل للصور وجواب العميل، ليبقى سجل الطلب كاملاً من بدايته إلى نهايته
   if (c.ticket) {
     const pg = (d().pgroups || {})['pgt_' + c.ticket.id]; const FR = { customer: 'customer', shop: 'shop', worker: 'worker', area: 'area', owner: 'admin' };
+    if (c.ticket.photoAsk) push({ id: `pa${c.ticket.id}`, type: 'msg', from: 'shop', text: '📷 اطلب منك المحل صوراً توضّح المشكلة: صوّرها من الزر أسفل', at: c.ticket.photoAsk.at, see: 'c' });
     for (const [i, m] of ((pg && pg.msgs) || []).entries()) if (!m.sys && m.by && FR[m.by.role]) push({ id: `pm${c.ticket.id}${i}`, type: 'msg', from: FR[m.by.role], text: m.text, at: m.at });
   }
   for (const m of moneyRows(c)) push({ id: 'mo' + m.id, type: 'money', text: m.text, at: m.at, see: m.see, onlyWorker: m.onlyWorker });

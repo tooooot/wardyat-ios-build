@@ -26,8 +26,10 @@ function forWorker(c) {
   return out;
 }
 
+const OPENT = ['open_supervisor', 'open_area', 'open_admin'];
 function forCustomer(c, v) {
   const r = c.current || c.root; const out = []; const t = c.ticket;
+  if (t && t.photoAsk && !(t.photoSent || []).length && OPENT.includes(t.status)) out.push({ key: 'ph_send', label: '📷 صوّر المشكلة وأرسل', icon: 'camera', kind: 'primary', open: 'photo', endpoint: `/api/requests/${c.root.id}/problemphoto` });
   if (r.status === 'scheduled' && r.askWaiting) {   // حان الموعد: الفني ساكن حتى يؤكد العميل
     out.push({ key: 'rv_wait', label: 'نعم، أنا بالانتظار', icon: 'ok', kind: 'primary', endpoint: `/api/requests/${r.id}/revisit`, body: { waiting: true }, confirm: 'يتحرك الفني إليك الآن ويظهر لك في الطريق' });
   }

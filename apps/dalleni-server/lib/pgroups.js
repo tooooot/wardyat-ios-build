@@ -137,7 +137,7 @@ function rowOf(g, v) {
 }
 function list(v) {
   ensureLinked();
-  return Object.values(all()).filter((g) => canSee(g, v)).map((g) => rowOf(g, v)).sort((a, b) => (a.closed - b.closed) || (b.at - a.at)).slice(0, 80);
+  return Object.values(all()).filter((g) => canSee(g, v) && !(v.role === 'worker' && g.kind === 'ticket') && v.role !== 'customer').map((g) => rowOf(g, v)).sort((a, b) => (a.closed - b.closed) || (b.at - a.at)).slice(0, 80);
 }
 
 // ───── الرسائل: الملخص + السجل + ما كتبه الأعضاء
@@ -150,6 +150,7 @@ function fullMsgs(g) {
     out.push({ at: g.createdAt, sys: true, text: summary(g) });
     out.push({ at: g.createdAt + 1, by: { role: t.reporter === 'worker' ? 'worker' : 'customer' }, said: true, text: `السبب: ${((T[t.reporter] || {})[t.category]) || 'بلاغ'}${t.text ? '\n' + t.text : ''}` });
     for (const x of t.log || []) out.push({ at: x.at, sys: true, text: x.text });
+    for (const m of (((d().requests[g.requestId] || {}).chat) || [])) if (m.from === 'customer' && m.at >= (t.createdAt || 0) && m.text && m.text !== 'صورة المشكلة') out.push({ at: m.at, by: { role: 'customer' }, said: true, text: m.text });
     if (t.photoAsk) out.push({ at: t.photoAsk.at, by: { role: 'shop' }, said: true, text: '📷 اطلب منك المحل صوراً توضّح المشكلة: صوّرها وأرسلها من الزر أسفل' });
     for (const x of t.photoSent || []) out.push({ at: x.at, by: { role: 'customer' }, said: true, photo: true, text: '📷 صورة المشكلة' });
     if (t.workerReply) out.push({ at: t.workerReply.at || g.createdAt + 2, by: { role: 'worker' }, said: true, text: t.workerReply.text });
