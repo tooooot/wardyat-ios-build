@@ -218,7 +218,7 @@ if SCN == 'escalate':
     log('تذاكر:', [(t.get('status'), bool(t.get('noSame')), t.get('escalatedBy')) for t in tk])
     log('دعوات:', [((i.get('by') or {}).get('type'), i.get('type'), str(i.get('phone'))[-4:]) for i in inv if 'vb' not in str(i.get('id', '')) and 'vg' not in str(i.get('id', ''))][:12])
     iw = [i for i in inv if str(i.get('phone', '')).endswith(('500000011', '500000012')) and i.get('type') == 'worker']; ish = [i for i in inv if str(i.get('phone', '')).endswith(('500000021', '500000022')) and i.get('type') == 'shop']
-    exp['escalate_ticket'] = any(t.get('noSame') and t.get('status') == 'open_admin' for t in tk)
+    exp['escalate_ticket'] = any(t.get('noSame') and (t.get('status') == 'open_admin' or (t.get('handedTo') or {}).get('type')) for t in tk)
     exp['escalate_invites'] = len(iw) == 2 and len(ish) == 2
     exp['hire_prefill'] = all(i.get('hireCraft') == 'plumbing' and i.get('hireFor') for i in iw + ish)
     ch = {k: [i for i in inv if str(i.get('phone', '')).endswith(e)] for k, e in (('sup', '500000031'), ('shop', '500000041'), ('w', '500000051'))}
@@ -229,12 +229,12 @@ if SCN == 'escalate':
     log('إحالات:', [(t.get('status'), (t.get('handedTo') or {}).get('type')) for t in tk], 'الفني الجديد:', [w.get('id') for w in hw])
     rr = [q for q in (d.get('requests') or {}).values() if hw and q.get('assignedWorkerId') == hw[0].get('id')]
     log('طلب الفني الجديد:', [(q.get('status'), q.get('warrantyJob')) for q in rr])
-    exp['chain_assigned'] = bool(rr)
+    exp['chain_assigned'] = bool(rr) and all(q.get('status') in ('done', 'awaiting_payment') for q in rr)
     if ok and not exp['escalate_ticket']: ok = False; why = 'لم يصل الطلب إلى المالك بعد «ما انحلت» وانتهاء مهلتي المحل والمشرف'
     elif ok and not exp['escalate_invites']: ok = False; why = 'لم تُنشأ دعوتا الفنيين من المحل أو دعوتا المحلين من المشرف'
     elif ok and not exp['hire_prefill']: ok = False; why = 'الدعوات لم تحفظ تخصص الطلب ورقمه من زر «وظّف»'
     elif ok and not exp['chain_invited']: ok = False; why = 'سلسلة التوظيف (المالك ← مشرف ← محل ← فني) لم تكتمل دعواتها وانضمامها في قاعدة البيانات'
-    elif ok and not exp['chain_assigned']: ok = False; why = 'الفني الجديد لم يستلم الطلب بعد الإحالات'
+    elif ok and not exp['chain_assigned']: ok = False; why = 'الفني الجديد لم يستلم الطلب أو لم يُنجزه بعد الإحالات'
 if SCN == 'hirejoin':
     d = json.load(open(os.path.join(DB, 'db.json')))
     inv = [i for i in (d.get('invites') or {}).values() if str(i.get('phone', '')).endswith('500000011') and i.get('type') == 'worker']
