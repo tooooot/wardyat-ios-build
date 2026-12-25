@@ -779,7 +779,7 @@ const SC={
   await tap('area',['نوع السيارة'],'خانة نوع السيارة',{opt:1,timeout:15,after:600});
   await type('area','هيلكس','يكتب نوع السيارة');
   await tap('area',['رقم اللوحة'],'خانة اللوحة',{opt:1,timeout:8,after:600});
-  await type('area','ABC1234','يكتب اللوحة');
+  await type('area','1234','يكتب اللوحة');
   await tap('area',['احفظ وأرفق صورة السيارة'],'يحفظ ويرفع صورة سيارته',{opt:1,timeout:10,file:1,after:4000});
   await see('area',['هيلكس'],'بيانات السيارة ظهرت في ملفه',25,{opt:1});
   N++;KIND='see';cap('area','ملف المشرف مكتمل: صورة وهوية وسيارة');await sleep(2500);
@@ -788,7 +788,7 @@ const SC={
   const ks=(j.uploads||[]).map(x=>x.kind+':'+x.bytes+'/'+x.onDisk);log({uploads:ks,vehicle:j.vehicle,idStatus:j.idStatus});
   for(const k of ['photo','id','vehicle']){const x=(j.uploads||[]).find(y=>y.kind===k);
    if(!x||!(x.bytes>1000)||x.onDisk!==x.bytes) fail('area','لم يُحفظ رفع «'+k+'» فعلاً في الخادم: '+ks.join(' ، '),{error:'تحقق قاعدة البيانات'});}
-  if(!j.vehicle||j.vehicle.plate!=='ABC1234'||!j.photo||j.idStatus!=='pending') fail('area','بيانات الملف ناقصة في القاعدة: '+JSON.stringify(j),{error:'تحقق قاعدة البيانات'});
+  if(!j.vehicle||j.vehicle.plate!=='1234'||!j.photo||j.idStatus!=='pending') fail('area','بيانات الملف ناقصة في القاعدة: '+JSON.stringify(j),{error:'تحقق قاعدة البيانات'});
   // التوظيف في حيّه
   await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await invite2('area','محل','0500000062');
