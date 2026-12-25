@@ -490,7 +490,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function wb(kind, who, body, at, sub, side) { var h = wb0(kind, who, body, at, sub); return (side && kind !== 'me') ? '<div class="wr wl">' + h + avc(side, who || ROLE[side]) + '</div>' : h; }
   function wb0(kind, who, body, at, sub) { return '<div class="wb msg ' + kind + '">' + (kind === 'ot' && who ? '<span class=wn style="color:' + nc(who) + '">' + who + '</span>' : '') + (sub ? '<span class=wn style="color:#8696a0;font-weight:500">' + sub + '</span>' : '') + body + '<span class=wt>' + (kind === 'me' ? '<i>✓</i>' : '') + hmw(at) + '</span></div>'; }
   /* بطاقات الطلب: لكل نوع حدث شكله، وكل بطاقة تحت صاحبها (اسمه ودوره) كفقاعة واتساب */
-  var ST = { enroute: ['🚗', 'في الطريق'], arrived: ['📍', 'وصل الفني'], inspecting: ['🔍', 'بدأ الكشف'], working: ['🛠️', 'بدأ العمل'], awaiting_payment: ['⏳', 'بانتظار الدفع'], done: ['✅', 'أُنجز الطلب'], sat: ['🙂', 'رضا العميل'], 'bill-rejected': ['↩️', 'رُفضت الفاتورة'], reassigned: ['🔁', 'تغيّر الفني'], expired: ['⌛', 'انتهت المهلة'], assigned: ['🧑‍🔧', 'تم تعيين الفني'], scheduled: ['📅', 'موعد الزيارة'] };
+  var ST = { wend: ['🛡️', 'انتهى الضمان'], enroute: ['🚗', 'في الطريق'], arrived: ['📍', 'وصل الفني'], inspecting: ['🔍', 'بدأ الكشف'], working: ['🛠️', 'بدأ العمل'], awaiting_payment: ['⏳', 'بانتظار الدفع'], done: ['✅', 'أُنجز الطلب'], sat: ['🙂', 'رضا العميل'], 'bill-rejected': ['↩️', 'رُفضت الفاتورة'], reassigned: ['🔁', 'تغيّر الفني'], expired: ['⌛', 'انتهت المهلة'], assigned: ['🧑‍🔧', 'تم تعيين الفني'], scheduled: ['📅', 'موعد الزيارة'] };
   var ROLE = { c: 'العميل', t: 'الفني', s: 'المحل', a: 'مشرف الحي', m: 'الإدارة' };
   function members0(d) { var c = '', its = d.items || []; for (var i = 0; i < its.length; i++) if (its[i].type == 'msg' && its[i].from == 'customer' && its[i].name) { c = its[i].name; break; } return { c: c || 'العميل' }; }
   window.__cdo = window.__cdo || {};
@@ -1243,14 +1243,21 @@ document.addEventListener('click', function (e) {
   };
   var ISTECH = false;
   var after = function () { return function () { say('تم'); window.myProfile(); }; };
-  window.rcMyPhoto = function () { upImg(700, 0.8, function (u) { api(ISTECH ? '/api/worker/photo' : '/api/me/photo', { method: 'POST', body: JSON.stringify({ image: u }) }).then(after()).catch(function (e) { say(e.message); }); }); };
+  /* رفع حقيقي بقياس: الحجم بالكيلوبايت ومدة الرفع بالثواني تظهر في ملفي بعد كل رفع */
+  var UPS = window.__upStat = window.__upStat || {};
+  var send = function (kind, path, obj, u) {
+    var t0 = Date.now(), kb = Math.round(u.length * 0.75 / 1024);
+    api(path, { method: 'POST', body: JSON.stringify(obj) }).then(function () { UPS[kind] = { kb: kb, sec: Math.max(0.1, Math.round((Date.now() - t0) / 100) / 10) }; window.myProfile(); say('تم الرفع'); }).catch(function (e) { say(e.message); });
+  };
+  var upLine = function (kind) { var x = UPS[kind]; return x ? '<div class=sub id=up_' + kind + ' style="font-weight:700;color:#075e54">⬆️ آخر رفع: ' + ar(x.kb) + ' كيلوبايت في ' + ar(x.sec) + ' ثانية</div>' : ''; };
+  window.rcMyPhoto = function () { upImg(700, 0.8, function (u) { send('photo', ISTECH ? '/api/worker/photo' : '/api/me/photo', { image: u }, u); }); };
   window.rcMyGal = function () { upImg(800, 0.75, function (u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ image: u }) }).then(after()).catch(function (e) { say(e.message); }); }); };
   window.rcMyGalDel = function (k, u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ remove: u }) }).then(after()).catch(function (e) { say(e.message); }); };
-  window.rcMyId = function () { upImg(1400, 0.8, function (u) { api('/api/worker/identity', { method: 'POST', body: JSON.stringify({ image: u }) }).then(after()).catch(function (e) { say(e.message); }); }); };
+  window.rcMyId = function () { upImg(1400, 0.8, function (u) { send('id', ISTECH ? '/api/worker/identity' : '/api/me/identity', { image: u }, u); }); };
   window.rcMyCar = function () {
     var g = function (i) { return ((document.getElementById(i) || {}).value || '').trim(); }, type = g('mcT'), color = g('mcC'), plate = g('mcP');
     if (!type) { say('اكتب نوع السيارة'); return; }
-    upImg(900, 0.75, function (u) { api('/api/worker/vehicle', { method: 'POST', body: JSON.stringify({ type: type, color: color, plate: plate, image: u }) }).then(after()).catch(function (e) { say(e.message); }); });
+    upImg(900, 0.75, function (u) { send('vehicle', ISTECH ? '/api/worker/vehicle' : '/api/me/vehicle', { type: type, color: color, plate: plate, image: u }, u); });
   };
   window.rcImg = function (u) { var v = document.createElement('div'); v.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#000e;display:flex;align-items:center;justify-content:center'; v.onclick = function () { v.remove(); }; v.innerHTML = '<img src="' + esc(u) + '" style="max-width:96%;max-height:92%;border-radius:8px"><b style="position:absolute;top:14px;right:18px;color:#fff;font-size:30px">✕</b>'; document.body.appendChild(v); };
   var inp = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid #d9dde7;border-radius:10px;margin:4px 0;font:inherit';
@@ -1260,23 +1267,22 @@ document.addEventListener('click', function (e) {
     return sec('🖼️ معرض الأعمال', (g.length ? '<div>' + g.map(function (u) { return '<span style="position:relative;display:inline-block"><img onclick="rcImg(\'' + esc(u) + '\')" src="' + esc(u) + '" style="width:84px;height:84px;object-fit:cover;border-radius:10px;margin:3px;cursor:pointer">' + (me ? '<b onclick="rcMyGalDel(0,\'' + esc(u) + '\')" style="position:absolute;top:0;left:0;background:#c62828;color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;font-size:12px;cursor:pointer">✕</b>' : '') + '</span>'; }).join('') + '</div>' : '<div class=sub>لا صور بعد</div>') + (me && g.length < 6 ? obtn('＋ أضف صورة إلى معرضي', 'rcMyGal()') : ''));
   }
   function veh(p, me) {
-    if (!p.vehicle && !(me && ISTECH)) return '';
+    if (!p.vehicle && !me) return '';
     var v = p.vehicle, st = v ? ({ verified: '✅ معتمدة', pending: '⏳ بانتظار الاعتماد', rejected: '❌ مرفوضة' })[v.status] || '' : '';
     return sec('🚗 بيانات السيارة', (v ? '<b style="font-weight:500;display:block;padding:4px 0">' + esc(v.type) + (v.color ? ' · ' + esc(v.color) : '') + (v.plate ? ' · <span dir=ltr>' + esc(v.plate) + '</span>' : '') + ' <small>' + st + '</small></b>' : '<div class=sub>لم تُضف بعد</div>') +
-      (me ? '<input id=mcT placeholder="نوع السيارة" value="' + esc(v ? v.type : '') + '" style="' + inp + '"><input id=mcC placeholder="اللون" value="' + esc(v ? v.color : '') + '" style="' + inp + '"><input id=mcP placeholder="رقم اللوحة" dir=ltr value="' + esc(v ? v.plate : '') + '" style="' + inp + '">' + obtn('📷 احفظ وأرفق صورة السيارة', 'rcMyCar()') : ''));
+      (me ? '<input id=mcT placeholder="نوع السيارة" value="' + esc(v ? v.type : '') + '" style="' + inp + '"><input id=mcC placeholder="اللون" value="' + esc(v ? v.color : '') + '" style="' + inp + '"><input id=mcP placeholder="رقم اللوحة" dir=ltr value="' + esc(v ? v.plate : '') + '" style="' + inp + '">' + obtn('📷 احفظ وأرفق صورة السيارة', 'rcMyCar()') + upLine('vehicle') : ''));
   }
   function idSec(p, me) {
-    if (!(me && ISTECH)) return '';
+    if (!me) return '';
     var ok = p.idStatus == 'verified' || p.idStatus == 'approved', pend = p.idStatus && p.idStatus != 'none' && !ok;
-    return sec('🪪 التوثيق (الهوية)', '<div class=sub>' + (ok ? '✅ معتمدة' : pend ? '⏳ أُرسلت وتنتظر الاعتماد' : 'لم تُرفع بعد') + ' · لا يراها غيرك والإدارة</div>' + (ok ? '' : obtn('🪪 ارفع صورة الهوية', 'rcMyId()')));
+    return sec('🪪 التوثيق (الهوية)', '<div class=sub>' + (ok ? '✅ معتمدة' : pend ? '⏳ أُرسلت وتنتظر الاعتماد' : 'لم تُرفع بعد') + ' · لا يراها غيرك والإدارة</div>' + (ok ? '' : obtn('🪪 ارفع صورة الهوية', 'rcMyId()')) + upLine('id'));
   }
   /* ما ينقص ملفي: خطوة واحدة بنقطة حمراء */
   function nextStep(p) {
     if (!p.photo) return ['📷 أضف صورتك', 'rcMyPhoto()'];
-    if (!ISTECH) return null;
     if (!(p.idStatus == 'verified' || p.idStatus == 'approved' || (p.idStatus && p.idStatus != 'none'))) return ['🪪 ارفع صورة هويتك', 'rcMyId()'];
     if (!p.vehicle) return ['🚗 أضف بيانات سيارتك', 'document.getElementById(\'mcT\').scrollIntoView({behavior:\'smooth\',block:\'center\'})'];
-    if (!(p.gallery || []).length) return ['🖼️ أضف صورة إلى معرضك', 'rcMyGal()'];
+    if (ISTECH && !(p.gallery || []).length) return ['🖼️ أضف صورة إلى معرضك', 'rcMyGal()'];
     return null;
   }
   function view(p, k, me, cu) {
@@ -1294,7 +1300,7 @@ document.addEventListener('click', function (e) {
       '<div style="background:#fff;text-align:center;padding:22px 16px 14px"><div style="position:relative;width:120px;margin:0 auto 10px"><div style="width:120px;height:120px;border-radius:50%;' + (p.photo ? 'background:url(' + esc(p.photo) + ') center/cover' : 'background:' + (COL[k] || '#233d7b')) + ';color:#fff;font-size:56px;line-height:120px;box-shadow:0 2px 8px #0003">' + (p.photo ? '' : esc(String(p.name || '؟').charAt(0))) + '</div>' +
       (me ? '<span onclick="rcMyPhoto()" style="position:absolute;bottom:0;left:0;width:38px;height:38px;border-radius:50%;background:#25a244;color:#fff;line-height:38px;font-size:19px;cursor:pointer;box-shadow:0 1px 4px #0004">📷</span>' : '') + '</div>' +
       '<b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + '</div>' +
-      (stat.length ? '<div style="margin-top:6px;font-weight:800;color:#075e54"><b>' + stat.join(' · ') + '</b></div>' : '') +
+      (stat.length ? '<div style="margin-top:6px;font-weight:800;color:#075e54"><b>' + stat.join(' · ') + '</b></div>' : '') + (me ? upLine('photo') : '') +
       (me ? '' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + '</div>') + '</div>' +
       (ns ? '<div class=btn onclick="' + ns[1] + '" style="margin:8px 12px;background:#c62828;position:relative">' + ns[0] + '<i style="position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#c62828;border:2px solid #fff"></i></div>' : '') +
       (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + veh(p, me) + idSec(p, me) +
@@ -1324,7 +1330,7 @@ document.addEventListener('click', function (e) {
   window.myProfile = function () {
     api('/api/me').then(function (j) {
       var u = j.user || {}, w = j.worker || null; ISTECH = !!w;
-      var p = { name: u.name || '', role: RN[u.role] || RN[(window.APP || {}).role] || '', photo: (w && w.photo) || u.photo || null, phone: u.phone || '', rating: w && w.ratingCount > 0 ? w.rating : null, ratingCount: w ? w.ratingCount : null, jobs: w ? w.jobs : null, gallery: w ? w.gallery : [], vehicle: w ? w.vehicle : null, idStatus: w ? w.idStatus : null };
+      var p = { name: u.name || '', role: RN[u.role] || RN[(window.APP || {}).role] || '', photo: (w && w.photo) || u.photo || null, phone: u.phone || '', rating: w && w.ratingCount > 0 ? w.rating : null, ratingCount: w ? w.ratingCount : null, jobs: w ? w.jobs : null, gallery: w ? w.gallery : [], vehicle: w ? w.vehicle : (u.vehicle || null), idStatus: w ? w.idStatus : (u.idStatus || null) };
       view(p, w ? 't' : 'c', true, {});
     }).catch(function (e) { say(e.message); });
   };
