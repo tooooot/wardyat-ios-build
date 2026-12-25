@@ -1,5 +1,6 @@
 // صفحات ومسارات شبكة الربط: /l/<رابط شخصي>، /team (المدير والمشرف بدخول Google)، /e/<لوحة مؤسسة>، /add/p/<لوحة محل>
 const store = require('./store');
+const hireOf = (b) => (b && b.hire && b.hire.rid ? { hireFor: String(b.hire.rid).slice(0, 40), hireCraft: String(b.hire.craft || '').slice(0, 20), hireDistrict: String(b.hire.district || '').slice(0, 40) } : {});   // دعوة من زر «وظّف» داخل قروب طلب عالق
 const cfg = require('./config');
 const pages = require('./pages');
 const partners = require('./partners');
@@ -230,7 +231,7 @@ async function api(req, res, p, m, body, { send, fail, normPhone, ping }) {
     const by = { type: 'shop', id: pt.id, name: pt.name };
     if (x[2] === 'team' && m === 'GET') { const T = require('./army'); const root = T.buildShop(pt); send(res, 200, { root, summary: T.summary(root) }); }
     else if (x[2] === 'invites' && m === 'GET') send(res, 200, { items: network.listBy(by), noEst: partners.workersOf(pt).filter((w) => !w.estId && !w.test).map((w) => ({ id: w.id, name: w.name })) });
-    else if (x[2] === 'invites' && m === 'POST') { const r = network.add('worker', body.items, by, { shopPartnerId: pt.id }, normPhone); send(res, 200, r); }
+    else if (x[2] === 'invites' && m === 'POST') { const r = network.add('worker', body.items, by, { shopPartnerId: pt.id, ...hireOf(body) }, normPhone); send(res, 200, r); }
     else if (x[2] === 'people' && m === 'GET') send(res, 200, require('./people').list('worker', by, { partnerId: pt.id }));   // بطاقات فنييه: مراحل دعواتهم وأزرارهم
     else if (x[5] && m === 'POST') { if (require('./people').markTasked('worker', x[5], by, { partnerId: pt.id })) send(res, 200, { ok: true }); else fail(res, 404, 'غير موجود'); }
     else if (x[3] && x[4] === 'sent' && m === 'POST') { if (network.sent(x[3], by, body && body.kind)) send(res, 200, { ok: true, next: nextOf(x[3]) }); else fail(res, 404, 'غير موجود'); }
@@ -407,7 +408,7 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
       }
       send(res, 200, { added, failed }); return true;
     }
-    send(res, 200, network.add(body.type, body.items, b, extra, normPhone)); return true;
+    send(res, 200, network.add(body.type, body.items, b, { ...extra, ...hireOf(body) }, normPhone)); return true;
   }
   if ((x = p.match(/^\/invites\/([^/]+)\/lang$/)) && m === 'POST') {   // لغة رسالة الدعوة
     const inv = network.invites()[x[1]];

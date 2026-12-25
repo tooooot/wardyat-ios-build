@@ -25,6 +25,7 @@ const SCENARIOS = [
   ['hire','▶ التوظيف: المحل يدعو فنياً بالاسم والجوال فيصله رابطه وصفحته'],
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
   ['escalate','▶ التصعيد الطويل (المرحلة ١): زيارة ضمان لا تحل المشكلة ← لا بديل عند المحل فيوظّف ← تنتهي مهلته فيصعد للمشرف ثم المالك'],
+  ['hirejoin','▶ التوظيف الفعلي: المحل يوظّف فنياً من القروب ← ينضم المدعو ← يصير «فني بديل» متاحاً'],
   ['monitor','▶ مراقبة الطلب لحظة بلحظة: المحل والمشرف والمالك يفتحون قروب الطلب الجديد ويرون كل حدث يظهر عندهم'],
   ['grouponly','▶ قروب الطلب وحده: العميل يفتحه ويوسّع كل صندوق ويتخذ إجراءً من داخله (الدورة تُجرى قبل البداية فقط لتجهيز الطلب)'],
   ['pgroups','▶ فريق (داخلي بلا عملاء): الفني يفتحها بسطر، والمحل يقرّر من داخلها'],
@@ -127,7 +128,8 @@ function ensure(role, { sha, districts }) {
   const cu = user('customer', '966500009963', 'customer', 'عميل تجربة');
   const au = user('area', '966500009964', 'customer', 'مشرف تجربة'); staff(au, 'lab-area@dalleni.invalid', 'area', 'مشرف حي (تجربة)', { districts: districts() });
   const ou = user('owner', '966500009965', 'customer', 'مالك تجربة'); staff(ou, 'lab-owner@dalleni.invalid', 'owner', 'مالك (تجربة)');
-  const u = { customer: cu, worker: wu, shop: su, area: au, owner: ou }[role];
+  const asU = L.as && L.as[role] && db.users[L.as[role]];   // انضم مدعوّ جديد: هذا الجوال صار هو
+  const u = asU || { customer: cu, worker: wu, shop: su, area: au, owner: ou }[role];
   // جلسة ثابتة لكل دور: لا تتكاثر، ولا تمس جلسات أي حساب آخر
   let t = L.tokens[role];
   if (!t || db.sessions[t] !== u.id) { t = store.token(); db.sessions[t] = u.id; L.tokens[role] = t; }
@@ -655,7 +657,11 @@ const SC={
   await see('shop',['لا فني متاح'],'«فني بديل» معطّل: العميل لا يريد الفني نفسه ولا فني آخر عند المحل',30);
   N++;KIND='see';cap('shop','المحل: لا فني بديل، فيحتاج التوظيف');await sleep(3000);
   await dmBack('shop');
-  await tap('shop',['فريقي'],'المحل يفتح «فريقي» للتوظيف',{after:1800});
+  await tap('shop',['خيارات أخرى'],'المحل في القروب: «خيارات أخرى»',{opt:1,timeout:8,after:700});
+  await tap('shop',['وظّف فنياً'],'«وظّف فنياً لهذا الطلب»: يفتح «فريقي» جاهزاً',{timeout:15,after:1800});
+  await see('shop',['حملة توظيف لهذا الطلب'],'الحملة جاهزة على الطلب',20);
+  await see('shop',['سباكة'],'التخصص نفسه: سباكة',10);
+  N++;KIND='see';cap('shop','حملة المحل جاهزة على تخصص الطلب وحيّه، وليس عنده قائمة: يكتب أرقامه');await sleep(2000);
   await invite2('shop','فني','0500000011');
   await invite2('shop','فني','0500000012');
   N++;KIND='see';cap('shop','المحل وظّف فنيين: دعوتان أُرسلتا ولم ينضم أحد');await sleep(3000);
@@ -665,7 +671,11 @@ const SC={
   await tap('area',['سباكة'],'المشرف يفتح قروب الطلب',{timeout:25,after:2500});
   N++;KIND='see';cap('area','المشرف: القروب وصله بعد أن عجز المحل');await sleep(3000);
   await dmBack('area');
-  await tap('area',['فريقي'],'المشرف يفتح «فريقي» للتوظيف',{after:1800});
+  await tap('area',['خيارات أخرى'],'المشرف في القروب: «خيارات أخرى»',{opt:1,timeout:8,after:700});
+  await tap('area',['وظّف محلاً'],'«وظّف محلاً لهذا الطلب»: يفتح «فريقي» جاهزاً',{timeout:15,after:2500});
+  await see('area',['حملة توظيف لهذا الطلب'],'الحملة جاهزة على الطلب',20);
+  await see('area',['سباكة'],'التخصص نفسه: سباكة',10);
+  N++;KIND='see';cap('area','حملة المشرف جاهزة على تخصص الطلب وحيّه مع مرشّحي الحي من خرائط Google');await sleep(2500);
   await invite2('area','محل','0500000021');
   await invite2('area','محل','0500000022');
   N++;KIND='see';cap('area','المشرف وظّف محلين: دعوتان ولم ينضم أحد');await sleep(3000);
@@ -673,7 +683,34 @@ const SC={
   await tap('owner',['الطلبات'],'المالك يفتح «الطلبات»: انتهت مهلة المشرف فوصله الطلب',{opt:1,timeout:8,after:1500});
   await tap('owner',['عميل · '],'قسم «عميل»',{opt:1,timeout:6,after:1500});
   await tap('owner',['سباكة'],'المالك يفتح قروب الطلب',{timeout:25,after:2500});
-  N++;KIND='see';cap('owner','المالك: القروب وصله بعد أن عجز المشرف');await sleep(4000)},
+  N++;KIND='see';cap('owner','المالك: القروب وصله بعد أن عجز المشرف');await sleep(2500);
+  await tap('owner',['خيارات أخرى'],'المالك في القروب: «خيارات أخرى»',{opt:1,timeout:8,after:700});
+  await tap('owner',['وظّف محلاً'],'«وظّف محلاً لهذا الطلب»: يفتح «فريقي» جاهزاً',{timeout:15,after:2500});
+  await see('owner',['حملة توظيف لهذا الطلب'],'حملة المالك جاهزة على الطلب',20);
+  N++;KIND='see';cap('owner','حملة المالك جاهزة على تخصص الطلب وحيّه');await sleep(3000)},
+ hirejoin:async()=>{
+  await WARR();
+  await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» في قروب الطلب',{opt:1,timeout:6,after:700});
+  await tap('customer',['ما انحلت'],'العميل: «ما انحلت»',{timeout:30,after:1800});
+  await tap('customer',['نعم'],'يؤكد بـ«نعم»',{after:2500});
+  await sleep(3000);
+  await tap('shop',['الطلبات'],'المحل يفتح «الطلبات»',{opt:1,timeout:8,after:1500});
+  await tap('shop',['عميل · '],'قسم «عميل»',{opt:1,timeout:6,after:1500});
+  await tap('shop',['سباكة'],'المحل يفتح قروب الطلب',{timeout:25,after:2500});
+  await tap('shop',['خيارات أخرى'],'«خيارات أخرى»',{opt:1,timeout:8,after:700});
+  await tap('shop',['وظّف فنياً'],'«وظّف فنياً لهذا الطلب»',{timeout:15,after:1800});
+  await see('shop',['حملة توظيف لهذا الطلب'],'الحملة جاهزة',20);
+  await invite2('shop','فني','0500000011');
+  await fetch(location.pathname.replace(/\\/$/,'')+'/join?phone=0000011&role=worker',{method:'POST'});
+  cap('worker','انضم المدعو: جوال الفني صار الفني الجديد');
+  await call('worker','go',{url:ORIG('worker')+'/lab5/'+SEC+'/worker'});await sleep(9000);
+  N++;KIND='see';cap('worker','الفني الجديد دخل بحسابه ضمن فريق المحل');
+  await dmBack('shop');await sleep(1500);
+  await tap('shop',['الطلبات'],'المحل يعود إلى «الطلبات»',{opt:1,timeout:8,after:1200});
+  await tap('shop',['سباكة'],'يفتح قروب الطلب',{timeout:25,after:2500});
+  await tap('shop',['اختر الحل','خيارات أخرى'],'يفتح الحلول',{opt:1,timeout:20,after:1500});
+  await tap('shop',['أرسل فنياً بديلاً'],'«فني بديل» صار متاحاً بعد انضمام الفني الجديد',{timeout:20,after:1500});
+  N++;KIND='see';cap('shop','فني بديل متاح بعد انضمام المدعو');await sleep(2500)},
  monitor:async()=>{
   globalThis.__WATCH=true;
   try{await FULL()}finally{globalThis.__WATCH=false}
@@ -1003,6 +1040,27 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const paid = url.searchParams.get('paid') === '1';   // يقدّم تسجيل الصرف 4 أيام ويشغّل فحص «وصلت تلقائياً»
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, n: paid ? agePaid() : ageShares() })); return true;
   }
+  const jn = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/join$/);   // يقبل المدعو دعوته: يُنشأ حسابه الحقيقي مربوطاً بمن دعاه، ويصير جوال الدور المذكور هو
+  if (jn && req.method === 'POST') {
+    if (jn[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const q = url.searchParams; const out = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    const db = d(); const L = db.lab5 || (db.lab5 = { users: {}, tokens: {} }); L.as = L.as || {};
+    const inv = Object.values(require('./network').invites()).find((i) => String(i.phone || '').endsWith(String(q.get('phone') || '#')) && /\(تجربة\)/.test(i.name));
+    if (!inv) { out({ ok: false, error: 'لا دعوة بهذا الرقم' }); return true; }
+    const role = q.get('role'); const now = Date.now();
+    const u = { id: store.id('u'), phone: inv.phone, name: inv.name, role: inv.type === 'worker' ? 'worker' : 'customer', test: true, lab: true, recOk: false, createdAt: now }; db.users[u.id] = u;
+    if (inv.type === 'worker') {
+      const w = { id: store.id('w'), userId: u.id, phone: inv.phone, name: inv.name, craft: inv.hireCraft || 'plumbing', slug: 'lab5j-' + now.toString(36), claimed: true, verified: true, online: true, test: true, jobs: 0, rating: 0, ratingCount: 0, partnerId: inv.shopPartnerId, partnerSince: now, partnerRemoved: null, lat: 21.5433, lng: 39.1728, vouchedBy: inv.shopPartnerId, approvedAt: now, createdAt: now };
+      db.workers[w.id] = w; L.joinedWorkerId = w.id;
+    } else if (inv.type === 'shop') {
+      const sh = { id: store.id('s'), name: inv.name, phone: inv.phone, status: 'responsible', source: 'signup', craft: inv.hireCraft || 'plumbing', crafts: [inv.hireCraft || 'plumbing'], lat: 21.5433, lng: 39.1728, test: true, lab: true, userId: u.id, supervisorId: inv.by.type === 'supervisor' ? inv.by.id : labSupId(), createdAt: now };
+      (db.shops = db.shops || {})[sh.id] = sh;
+      const pt = { id: store.id('p'), name: inv.name, phone: inv.phone, type: 'shop', shopId: sh.id, area: 'حي التجربة', token: store.token(), status: 'active', consent: true, userId: u.id, test: true, createdAt: now };
+      (db.partners = db.partners || {})[pt.id] = pt; L.joinedPartnerId = pt.id;
+    }
+    inv.userId = u.id; inv.boundAt = now; inv.doneAt = now; if (role) L.as[role] = u.id;
+    store.save(); out({ ok: true, type: inv.type, userId: u.id, role: role || null }); return true;
+  }
   const od = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/overdue$/);   // يُقدّم مهلة أي شكوى مفتوحة لتنتهي فتُصعَّد تلقائياً (المحل ← المشرف ← المالك)
   if (od && req.method === 'POST') {
     if (od[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
@@ -1047,7 +1105,7 @@ async function crowd() {
 
 function reset() {
   const db = d(); const L = db.lab5; if (!L) return { ok: true, n: 0 };
-  L.auto = true;
+  L.auto = true; L.as = {};
   try { const inv = require('./network').invites(); for (const [k, v] of Object.entries(inv)) if (/\(تجربة\)/.test(v.name)) delete inv[k]; } catch (e) { /* لا شيء */ }   // دعوات التوظيف التجريبية تُمحى
   const lab = new Set(Object.values(L.users || {})); let n = 0; const now = Date.now();
   for (const r of Object.values(db.requests || {})) {

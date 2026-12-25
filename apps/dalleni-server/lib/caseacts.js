@@ -82,6 +82,12 @@ function forStaff(c) {
   let best = null;
   try { const f = require('./afile').fileView(c); const opts = (f.now && f.now.options) || []; best = opts.find((o) => o.star && !o.disabled) || null; } catch (_) { best = null; }
   const out = [];
+  try {   // وظّف: يفتح «فريقي» جاهزاً على حي الطلب وتخصصه (المحل ← فني، المشرف والمالك ← محل)
+    const root = c.root || c.current; const dd = require('./districts').forRequest(root); const eng = require('./engine');
+    const kind = c.role === 's' ? 'worker' : 'shop';
+    out.push({ key: 'hire', label: kind === 'worker' ? 'وظّف فنياً لهذا الطلب' : 'وظّف محلاً لهذا الطلب', icon: 'team', kind: 'secondary', open: 'team',
+      team: { kind, craft: root.craft, craftName: eng.craftName(root.craft), districtId: dd ? dd.district.id : null, district: dd ? dd.district.name : (root.district || null) } });
+  } catch (_) { /* بلا زر وظّف */ }
   if (best && !best.needs) out.push({ key: 'best', label: best.label, icon: 'star', kind: 'primary', endpoint: best.endpoint, body: best.body, confirm: `${best.label}؟${best.effect ? ' ' + best.effect : ''}` });
   out.push({ key: 'af', label: best && !best.needs ? 'خيارات أخرى' : 'اختر الحل', icon: 'flag', kind: best && !best.needs ? 'secondary' : 'primary', open: 'af' });
   return out;
