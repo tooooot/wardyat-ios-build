@@ -6,14 +6,30 @@ const d = () => store.data();
 const now = () => Date.now();
 const partners = () => require('./partners');
 const collection = () => require('./collection');
-const sup = (p) => { try { return require('./shopnotify').supervisorsOf(p).filter((u) => u.id !== p.userId); } catch (e) { return []; } };
+const sup = (p) => {
+  try {
+    let l = require('./shopnotify').supervisorsOf(p).filter((u) => u.id !== p.userId);
+    if (!l.length && p.test) {   // محلات التجربة: مشرف التجربة (سجله test) يُحسب مشرفاً لها
+      const sh = p.shopId && (d().shops || {})[p.shopId]; const e = sh && sh.supervisorId && Object.entries(d().staff || {}).find(([h, x]) => h.startsWith(sh.supervisorId));
+      if (e && e[1].email) l = Object.values(d().users).filter((u) => u.emailVerified && String(u.email || '').toLowerCase() === e[1].email.toLowerCase());
+    }
+    return l;
+  } catch (e) { return []; }
+};
 const partnerOfUser = (u) => Object.values(d().partners || {}).find((x) => x.userId === u.id && x.status === 'active') || null;
 const workerOfUser = (u) => Object.values(d().workers || {}).find((x) => x.userId === u.id) || null;
 const isOwner = (who) => !!who && who.role === 'owner';
 
 // هل يدير هذا المستخدم هذا المحل؟ ('manager' | 'supervisor' | null)
 const scopeShop = (user, who, p) => (isOwner(who) ? 'manager' : (who && who.role === 'area' && sup(p).some((u) => u.id === user.id)) ? 'supervisor' : null);
-const scopeWorker = (user, who, w) => collection().allowed(user, who, w.id);
+const scopeWorker = (user, who, w) => {   // w: العامل أو معرّفه
+  if (typeof w === 'string') w = d().workers[w]; if (!w) return null;
+  const p = w.partnerId && (d().partners || {})[w.partnerId];
+  if (isOwner(who)) return { w, as: 'manager' };
+  const mine = partnerOfUser(user); if (mine && w.partnerId === mine.id) return { w, as: 'shop' };
+  if (p && who && who.role === 'area' && sup(p).some((u) => u.id === user.id)) return { w, as: 'supervisor' };
+  return null;
+};
 const showTest = (user) => !!(user.test || user.lab);
 
 function push(to, title, body, tag) { try { if (to) require('./push').send(to, { title, body, data: { type: 'team' }, tag: tag || 'team' }).catch(() => {}); } catch (e) { /* التنبيه لا يوقف الفعل */ } }
@@ -37,7 +53,7 @@ function roster(user, who) {
 
 function pause(user, who, wid, on) {
   const w = d().workers[wid]; if (!w) return { ok: false, error: 'العامل غير موجود' };
-  const a = scopeWorker(user, who, wid); if (!a) return { ok: false, error: 'ليس ضمن فريقك' };
+  const a = scopeWorker(user, who, w); if (!a) return { ok: false, error: 'ليس ضمن فريقك' };
   w.paused = !!on; if (w.paused) w.online = false; w.pausedBy = on ? { name: user.name || '', at: now() } : null;
   log(on ? 'pause' : 'resume', user, w.name); store.save();
   push(d().users[w.userId], on ? 'أُوقف حسابك مؤقتاً' : 'أُعيد تشغيل حسابك', on ? `أوقفك ${user.name || 'مديرك'} عن استقبال الطلبات. تواصل معه.` : 'يمكنك الآن استقبال الطلبات.', 'team-pause');
@@ -46,7 +62,7 @@ function pause(user, who, wid, on) {
 
 function remind(user, who, wid) {
   const w = d().workers[wid]; if (!w) return { ok: false, error: 'العامل غير موجود' };
-  const a = scopeWorker(user, who, wid); if (!a) return { ok: false, error: 'ليس ضمن فريقك' };
+  const a = scopeWorker(user, who, w); if (!a) return { ok: false, error: 'ليس ضمن فريقك' };
   const amt = dueOf(w); if (!(amt > 0)) return { ok: false, error: 'لا مستحقات عليه' };
   collection().contact(w, `${collection().AS_AR[a.as]} ${user.name || ''}`.trim(), 'app');
   const text = `تذكير من ${user.name || 'مديرك'}: عليك ${amt} ريال مستحقة لمعلم. سدّد ما عليك قبل موعد التحصيل وارفع الإيصال من «المالية».`;
@@ -82,7 +98,7 @@ function shopPause(user, who, pid, on) {
 // المراسلة الخاصة: خيط واحد لكل عامل/محل يجمعه بمن يديره، خارج أي طلب
 const T = () => (d().tdm = d().tdm || {});
 function tdmTarget(user, who, kind, id) {
-  if (kind === 'worker') { const w = d().workers[id]; if (!w) return null; const own = w.userId === user.id; const a = own ? null : scopeWorker(user, who, id); return own || a ? { kind, id, name: w.name, self: own, targetUser: d().users[w.userId], managers: () => managersOfWorker(w) } : null; }
+  if (kind === 'worker') { const w = d().workers[id]; if (!w) return null; const own = w.userId === user.id; const a = own ? null : scopeWorker(user, who, w); return own || a ? { kind, id, name: w.name, self: own, targetUser: d().users[w.userId], managers: () => managersOfWorker(w) } : null; }
   if (kind === 'shop') { const p = (d().partners || {})[id]; if (!p) return null; const own = p.userId === user.id; const a = own ? null : scopeShop(user, who, p); return own || a ? { kind, id, name: p.name, self: own, targetUser: d().users[p.userId], managers: () => sup(p) } : null; }
   return null;
 }
