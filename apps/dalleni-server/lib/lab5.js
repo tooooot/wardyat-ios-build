@@ -525,7 +525,7 @@ const SC={
   await tap('customer',['سباكة'],'يدخل قروب الطلب ليرى ما يلزمه',{timeout:20,after:2500});
   await see('customer',['صوّر المشكلة وأرسل'],'يرى زر تصوير المشكلة بعد طلب المحل',30);
   await tap('customer',['صوّر المشكلة وأرسل'],'العميل يصوّر المشكلة ويرسل الصورة',{file:1,after:1200});
-  await see('customer',['صورة المشكلة'],'ظهرت صورته في القروب',20);
+  await gone('customer',['صوّر المشكلة وأرسل'],'أُرسلت الصورة: اختفى زر التصوير',6000);
   await dmBack('customer');
   await tap('shop',['شكوى عميل'],'المحل يفتح قروب الشكوى',{opt:1,timeout:6,after:2500});
   await see('shop',['صورة المشكلة'],'وصلت صورة العميل في القروب',40);
@@ -589,7 +589,7 @@ const SC={
   N++;KIND='see';cap('worker','الفني يصله موعد الزيارة الأخرى ويعود بلا كلفة');await sleep(3500);
   await tap('customer',['طلباتي'],'العميل يفتح «طلباتي»',{timeout:15,after:1800});
   await tap('customer',['سباكة'],'يفتح قروب طلبه',{timeout:20,after:2500});
-  await see('customer',['اقترح المحل مواعيد'],'يرى في صفحة طلبه مواعيد المحل ليختار منها',25);
+  await see('customer',['أختار الموعد'],'يرى في قروب طلبه مواعيد المحل ليختار منها',25);
   await sleep(3500)},
  comp:async()=>{
   await FULL();
