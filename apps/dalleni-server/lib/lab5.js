@@ -1276,7 +1276,8 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     if (st[2] === 'seedteam') {
       let p2 = (db.partners || {})[L.partner2Id];
       if (!p2) { const sh2 = { id: store.id('s'), name: 'محل بديل', phone: '966500009970', status: 'responsible', source: 'manual', craft: 'plumbing', lat: 21.5433, lng: 39.1728, test: true, lab: true, supervisorId: labSupId(), createdAt: Date.now() }; (db.shops = db.shops || {})[sh2.id] = sh2;
-        p2 = { id: store.id('p'), name: 'محل بديل', phone: '966500009970', type: 'shop', shopId: sh2.id, area: 'حي التجربة', token: store.token(), status: 'active', test: true, maxUnrated: 50, createdAt: Date.now() }; (db.partners = db.partners || {})[p2.id] = p2; L.partner2Id = p2.id; }
+        const u2 = { id: store.id('u'), phone: '966500009970', name: 'محل بديل', role: 'customer', test: true, lab: true, createdAt: Date.now() }; db.users[u2.id] = u2;
+        p2 = { id: store.id('p'), name: 'محل بديل', phone: '966500009970', userId: u2.id, type: 'shop', shopId: sh2.id, area: 'حي التجربة', token: store.token(), status: 'active', test: true, maxUnrated: 50, createdAt: Date.now() }; (db.partners = db.partners || {})[p2.id] = p2; L.partner2Id = p2.id; }
       db.commissions = (db.commissions || []).filter((c) => c.id !== 'lab-due'); db.commissions.push({ id: 'lab-due', workerId: w.id, requestId: 'lab-due', amount: 120, status: 'due', createdAt: Date.now() - 6 * 86400e3, at: Date.now() - 6 * 86400e3, kind: 'commission' });
       store.save(); out({ ok: true, p2: p2.id }); return true;
     }
