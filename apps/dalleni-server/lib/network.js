@@ -83,7 +83,7 @@ const waLink = (inv, text) => (text ? `https://wa.me/${inv.phone}?text=${encodeU
 /** مراحل الملاحقة لكل مدعو: 1 رسالة التعريف والرابط، 2 الفيديو التعريفي، 3 ينتظر التسجيل، 4 فيديو المهام، 5 ينتظر الانضمام وبدء العمل، 6 اكتمل */
 function stageInfo(inv) {
   const m = inv.msgs || {}; const bound = !!(inv.boundAt || inv.doneAt);
-  const n = inv.doneAt ? 6 : !inv.sentAt ? 1 : !m.video && !bound ? 2 : !bound ? 3 : !m.tasks ? 4 : 5;
+  const n = inv.doneAt ? (m.tasks ? 6 : 4) : !inv.sentAt ? 1 : !m.video && !bound ? 2 : !bound ? 3 : !m.tasks ? 4 : 5;
   const next = { 1: { kind: 'intro', label: 'رسالة التعريف والرابط' }, 2: { kind: 'video', label: 'الفيديو التعريفي' }, 4: { kind: 'tasks', label: 'فيديو المهام' } }[n] || null;
   const wait = { 3: 'ينتظر تسجيله بالرابط', 5: 'ينتظر انضمامه وبدء العمل' }[n] || null;
   return { n, next, wait };
@@ -117,6 +117,8 @@ function view(inv) {
   return { id: inv.id, type: inv.type, typeName: TYPE_AR[inv.type], name: inv.name, phone: inv.phone, status, error: err ? `${KIND_AR[err.kind] || err.kind}: ${err.message}` : null,
     link: linkOf(inv), wa: `https://wa.me/${inv.phone}?text=${encodeURIComponent(text)}`, lang: inv.lang || require('./msgs').inferLang(inv.phone), createdAt: inv.createdAt,
     stg: stageInfo(inv), videoWa: waLink(inv, videoMessage(inv)), tasksWa: waLink(inv, tasksMessage(inv)),
+    profile: (() => { const u = inv.userId && d().users[inv.userId]; if (!u) return null; const w = Object.values(d().workers || {}).find((x) => x.userId === u.id);
+      return { photo: !!(u.photo || (w && w.photo)), id: !!(u.idStatus || (w && w.idStatus && w.idStatus !== 'none')), vehicle: !!(u.vehicle || (w && w.vehicle)) }; })(),
     live: (() => { const w = inv.userId && Object.values(d().workers || {}).find((x) => x.userId === inv.userId); return w ? { online: !!w.online, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, jobs: w.jobs || 0 } : null; })() };
 }
 const sameOwner = (inv, by) => inv.by.type === by.type && inv.by.id === by.id;

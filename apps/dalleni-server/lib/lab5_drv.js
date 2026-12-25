@@ -114,9 +114,11 @@
   // الكاميرا على الويب = اختيار ملف: نعطيه صورة مرسومة «بعد العمل» بدل نافذة الاختيار
   var photo = null;
   (function () { var c = document.createElement('canvas'); c.width = 600; c.height = 800; var g = c.getContext('2d'); g.fillStyle = '#cfd8dc'; g.fillRect(0, 0, 600, 800); g.fillStyle = '#90a4ae'; g.fillRect(80, 340, 440, 80); g.fillStyle = '#b0bec5'; g.fillRect(280, 420, 40, 300); g.fillStyle = '#4caf50'; g.font = 'bold 60px sans-serif'; g.fillText('✓', 270, 250); c.toBlob(function (b) { photo = new File([b], 'after.jpg', { type: 'image/jpeg' }); }, 'image/jpeg', 0.85); })();
+  var bigPhoto = null;   // صورة جوال حقيقية الحجم (3200×2400 بتفاصيل عشوائية ≈ ميغابايتات) لاختبار الضغط والرفع
+  (function () { var c = document.createElement('canvas'); c.width = 3200; c.height = 2400; var g = c.getContext('2d'); for (var i = 0; i < 60000; i++) { g.fillStyle = 'rgb(' + (Math.random() * 255 | 0) + ',' + (Math.random() * 255 | 0) + ',' + (Math.random() * 255 | 0) + ')'; g.fillRect((Math.random() * 3200) | 0, (Math.random() * 2400) | 0, 14 + (Math.random() * 30 | 0), 14 + (Math.random() * 30 | 0)); } c.toBlob(function (b) { bigPhoto = new File([b], 'phone.jpg', { type: 'image/jpeg' }); window.__bigSize = b.size; }, 'image/jpeg', 0.95); })();
   var origClick = HTMLInputElement.prototype.click;
   HTMLInputElement.prototype.click = function () {
-    if (this.type === 'file' && window.__lab5file && photo) { var dt = new DataTransfer(); dt.items.add(photo); this.files = dt.files; var me = this; setTimeout(function () { me.dispatchEvent(new Event('change', { bubbles: true })); }, 300); window.__lab5file = false; return; }
+    if (this.type === 'file' && window.__lab5file && photo) { var dt = new DataTransfer(); dt.items.add(window.__lab5big && bigPhoto ? bigPhoto : photo); this.files = dt.files; var me = this; setTimeout(function () { me.dispatchEvent(new Event('change', { bubbles: true })); }, 300); window.__lab5file = false; return; }
     return origClick.apply(this, arguments);
   };
   // نجوم التقييم بلا أسماء: أزرار صفّ العنوان، والأبعد عنه = الخامسة
@@ -153,7 +155,7 @@
     var d = ev.data, a = d.args || {}, out;
     try {
       if (d.cmd === 'find') out = await find(a.texts, a.timeout);
-      else if (d.cmd === 'click') { if (!last) out = { error: 'لا عنصر' }; else { if (a.file) window.__lab5file = true; click(last); out = { ok: true }; } }
+      else if (d.cmd === 'click') { if (!last) out = { error: 'لا عنصر' }; else { if (a.file) window.__lab5file = true; window.__lab5big = !!a.big; click(last); out = { ok: true }; } }
       else if (d.cmd === 'type') out = await type(a.text);
       else if (d.cmd === 'diag') { var dg = []; protoDocs(document, 0, 0, []).forEach(function (D) { try { var w = D.d.defaultView, e = D.d.getElementById('CmE') || D.d.getElementById('TmE'); dg.push({ rte: w.RTE || null, chip: e ? e.textContent : null, rq: w.RQ ? { st: w.RQ.status, w: w.RQ.worker ? [w.RQ.worker.lat, w.RQ.worker.lng] : null, lat: w.RQ.lat, lng: w.RQ.lng } : null, ap: !!w.AP, rtd: w.__RTD || null, api: w.AP ? w.AP.api : null, L: !!w.L, cmL: !!D.d.getElementById('CmL') }); } catch (_) {} }); out = { dg: dg }; }
       else if (d.cmd === 'pos') { try { window.__POS.coords.latitude = a.lat; window.__POS.coords.longitude = a.lng; out = { ok: true }; } catch (e) { out = { error: String(e) }; } }

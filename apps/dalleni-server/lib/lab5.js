@@ -26,7 +26,9 @@ const SCENARIOS = [
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
   ['escalate','▶ التصعيد الطويل حتى اكتمال الطلب: زيارة ضمان لا تحل المشكلة ← لا بديل عند المحل فيوظّف ← تنتهي مهلته فيصعد للمشرف ثم المالك'],
   ['hirejoin','▶ التوظيف الفعلي: المحل يوظّف فنياً من القروب ← ينضم المدعو ← يصير «فني بديل» متاحاً'],
-  ['recruit','▶ التوظيف من الصفر: المالك يدعو مشرفاً ← ينضم بالرابط ← يرفع صورته وسيارته وهويته (رفع حقيقي بالحجم والمدة) ← يوظّف محلاً وفنياً ويتتبعهما'],
+  ['recruit1','▶ ١/٣ المالك يدعو مشرفاً بمراحل الدعوة ← يسجّل ← يكمل ملفه (رفع حقيقي) ← يدعو محلاً ← يسجّل ويكمل ملفه ← يظهران في الشجرتين'],
+  ['recruit2','▶ ٢/٣ المحل يدعو فنياً ← يسجّل ويكمل ملفه ← يراسل مديريه من ملفيهما ← يدعو زميلاً فينضم'],
+  ['recruit3','▶ ٣/٣ طلب عميل بدورته الكاملة ثم تحكم المشرف: مراسلة وإيقاف وتذكير ونقل عمال وانتهاء الضمان'],
   ['teamctl','▶ التحكم بالفريق: المشرف يراسل فنيه، يوقفه ويشغّله، يذكّره بالتحصيل، ويوقف المحل وينقل عماله إلى محل بديل'],
   ['monitor','▶ مراقبة الطلب لحظة بلحظة: المحل والمشرف والمالك يفتحون قروب الطلب الجديد ويرون كل حدث يظهر عندهم'],
   ['grouponly','▶ قروب الطلب وحده: العميل يفتحه ويوسّع كل صندوق ويتخذ إجراءً من داخله (الدورة تُجرى قبل البداية فقط لتجهيز الطلب)'],
@@ -237,7 +239,7 @@ async function tap(r,texts,c,o={}){
  if(f.error&&o.alt){const a=await call(r,'find',{texts:o.alt,timeout:8});if(!a.error){await fingerTo(r,a.x,a.y);await pressAt(r,a.x,a.y);await call(r,'click',{});await sleep(1500);f=await call(r,'find',{texts,timeout:o.timeout||40})}}
  if(f.error){if(o.opt){N--;log({skip:1,r});park(r);return false}fail(r,c,f)}
  log({tap:c,x:Math.round(f.x),y:Math.round(f.y),w:Math.round(f.w),h:Math.round(f.h),l:f.l});
- await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{file:!!o.file});setTimeout(()=>{F.style.opacity=0},700);await sleep(o.after||1600);return true}
+ await fingerTo(r,f.x,f.y);await pressAt(r,f.x,f.y);await call(r,'click',{file:!!o.file,big:!!o.big});setTimeout(()=>{F.style.opacity=0},700);await sleep(o.after||1600);return true}
 async function see(r,texts,c,t=60,o={}){if(STOP) throw new Error('أُوقف');N++;KIND='see';cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:t});if(f.error&&!o.opt) fail(r,c,f);await sleep(2200)}
 async function gone(r,texts,c,wait=25000){if(STOP) throw new Error('أُوقف');await sleep(wait);N++;KIND='see';cap(r,c);await new Promise(s=>setTimeout(s,480));park(r);const f=await call(r,'find',{texts,timeout:4});if(!f.error) fail(r,c,{error:'ما زال ظاهراً: '+texts.join('|')});await sleep(1500)}
 async function waitFor(r,texts,c,t){if(STOP) throw new Error('أُوقف');N++;KIND='wait';const t0=Date.now();const iv=setInterval(()=>cap(r,'⏳ '+c+' — '+Math.round((Date.now()-t0)/1000)+' ث'),1000);
@@ -557,6 +559,54 @@ async function DM(){
  const gone=await call('customer','find',{texts:['هل معك قطع'],timeout:3});
  if(!gone.error) fail('customer','الخصوصية: العميل رأى رسالة ليست له',{error:'ظهرت'});
 }
+
+// إكمال الملف الشخصي بالرفع الحقيقي (صورة جوال كبيرة تُضغط ثم تُرفع): صورة ثم هوية ثم سيارة. ثم تحقق قاعدة البيانات والقرص
+async function PROFILE(r,carTxt,plateTxt){
+ await tap(r,['ملفي'],'«'+NAME[r]+'»: يفتح «ملفي»',{opt:1,timeout:10,after:1500});
+ await tap(r,['ملفي الشخصي'],'«ملفي الشخصي»',{opt:1,timeout:10,after:1800});
+ await see(r,['أضف صورتك'],'الخطوة الناقصة بنقطة حمراء: «أضف صورتك»',15);
+ await tap(r,['أضف صورتك'],'يرفع صورة جواله الكبيرة (تُضغط ثم تُرفع)',{timeout:10,file:1,big:1,after:6000});
+ await see(r,['آخر رفع'],'ظهر حجم الصورة بعد الضغط ومدة رفعها',40);
+ N++;KIND='see';cap(r,'الصورة رُفعت: الحجم والمدة ظاهران');await sleep(2000);
+ await tap(r,['ارفع صورة هويتك'],'يرفع صورة هويته',{timeout:15,file:1,big:1,after:6000});
+ await see(r,['تنتظر الاعتماد'],'الهوية أُرسلت وتنتظر الاعتماد (خاصة)',40);
+ await tap(r,['نوع السيارة'],'خانة نوع السيارة',{timeout:15,after:600});
+ await type(r,carTxt||'هيلكس','يكتب نوع السيارة');
+ await tap(r,['رقم اللوحة'],'خانة اللوحة',{timeout:8,after:600});
+ await type(r,plateTxt||'1234','يكتب اللوحة');
+ await tap(r,['احفظ وأرفق صورة السيارة'],'يحفظ ويرفع صورة سيارته',{timeout:10,file:1,big:1,after:6000});
+ await see(r,[carTxt||'هيلكس'],'بيانات السيارة ظهرت في ملفه',40);
+ N++;KIND='see';cap(r,'ملف مكتمل: صورة وهوية وسيارة');await sleep(2000);
+ const U=location.pathname.replace(/\\/$/,'');
+ const j=await (await fetch(U+'/uploads?role='+({area:'area',shop:'shop',worker:'worker',customer:'customer'}[r]||r))).json();
+ const ks=(j.uploads||[]).map(x=>x.kind+':'+x.bytes+'/'+x.onDisk);log({uploads:ks,vehicle:j.vehicle,idStatus:j.idStatus});
+ for(const k of ['photo','id','vehicle']){const x=(j.uploads||[]).find(y=>y.kind===k);
+  if(!x||!(x.bytes>20000)||x.onDisk!==x.bytes) fail(r,'لم يُحفظ رفع «'+k+'» فعلاً في الخادم أو حجمه غير معقول: '+ks.join(' ، '),{error:'تحقق قاعدة البيانات'});}
+ if(!j.vehicle||!j.photo||!j.idStatus) fail(r,'بيانات الملف ناقصة في القاعدة: '+JSON.stringify(j),{error:'تحقق قاعدة البيانات'});
+}
+async function MKINV(by,type,phone,name){const U=location.pathname.replace(/\\/$/,'');const j=await (await fetch(U+'/mkinv?by='+by+'&type='+type+'&phone='+phone+'&name='+encodeURIComponent(name),{method:'POST'})).json();if(!j.ok) fail('owner','تعذّر تجهيز الدعوة: '+JSON.stringify(j),{error:'تجهيز'});}
+// مراحل الدعوة على بطاقة الحملة: الرسالة ← فيديو التعريف بالتطبيق ← (يسجّل) ← فيديو المهام
+async function STAGES(r,who){
+ await see(r,['لم تراسله بعد'],'بطاقة الحملة: «لم تراسله بعد»',20);
+ await tap(r,['أرسل الرسالة'],'المرحلة ١: «أرسل الرسالة»',{timeout:10,after:1200});
+ await see(r,['هل أرسلتها'],'يسأل «نعم» داخل الصفحة',10);
+ await tap(r,['^نعم'],'يؤكد أنه أرسلها',{timeout:6,after:2500});
+ await see(r,['وصلته الرسالة ولم يصله فيديو'],'البطاقة: وصلته الرسالة ولم يصله فيديو التعريف',20);
+ N++;KIND='see';cap(r,'المرحلة ١ تمّت: وصلته الرسالة');await sleep(2000);
+ await tap(r,['أرسل الفيديو'],'المرحلة ٢: «أرسل الفيديو» (فيديو التعريف بالتطبيق)',{timeout:10,after:1200});
+ await tap(r,['^نعم'],'يؤكد',{timeout:6,after:2500});
+ await see(r,['وصلته الدعوة والفيديو ولم يسجّل'],'البطاقة: وصلته الدعوة ولم يسجّل بعد',20);
+ N++;KIND='see';cap(r,'المرحلة ٢ تمّت: وصله الفيديو وينتظر تسجيله');await sleep(2500);
+}
+async function TASKS(r){
+ await tap(r,['فريقي'],'يعود إلى «فريقي»',{opt:1,timeout:10,after:2500});
+ await see(r,['سجّل ولم تُرسل له المهام'],'البطاقة: سجّل ولم تُرسل له المهام',25);
+ N++;KIND='see';cap(r,'بطاقة الحملة: سجّل ولم تُرسل له المهام');await sleep(2000);
+ await tap(r,['أرسل فيديو المهام'],'المرحلة ٣: «أرسل فيديو المهام»',{timeout:10,after:1200});
+ await tap(r,['^نعم'],'يؤكد',{timeout:6,after:2500});
+ await see(r,['سجّل ولم يفعّل'],'البطاقة: سجّل ولم يفعّل (ملفه ناقص)',25);
+ N++;KIND='see';cap(r,'بطاقة الحملة: سجّل ولم يفعّل، وتبيّن ما ينقصه');await sleep(2500);
+}
 const SC={
  dm:DM, tour:TOUR, cycle:CYCLE, buttons:BUTTONS,
  complaint:async()=>{
@@ -759,50 +809,144 @@ const SC={
   await tap('shop',['اختر الحل','خيارات أخرى'],'يفتح الحلول',{opt:1,timeout:20,after:1500});
   await tap('shop',['أرسل فنياً بديلاً'],'«فني بديل» صار متاحاً بعد انضمام الفني الجديد',{timeout:20,after:1500});
   N++;KIND='see';cap('shop','فني بديل متاح بعد انضمام المدعو');await sleep(2500)},
- recruit:async()=>{
-  const U=location.pathname.replace(/\\/$/,'');
-  await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:1800});
-  await invite2('owner','مشرف','0500000061');
-  N++;KIND='see';cap('owner','المالك أرسل دعوة المشرف برابطه الشخصي (من المستهدفين)');await sleep(2500);
+ recruit1:async()=>{
+  // المالك: الحملة ← يدعو مشرفاً
+  await tap('owner',['فريقي'],'المالك يفتح «فريقي» ثم «الحملة»',{opt:1,timeout:10,after:1800});
+  await tap('owner',['الحملة'],'«الحملة»',{opt:1,timeout:6,after:1500});
+  await tap('owner',['+ ادعُ شخصاً آخر'],'«+ ادعُ شخصاً آخر»',{opt:1,timeout:5,after:900});
+  await see('owner',['من تدعو؟'],'المالك يختار نوع المدعو',10);
+  await tap('owner',['الاسم'],'يضغط خانة الاسم',{after:500});
+  await type('owner','فلان مشرف (تجربة)','يكتب اسم المشرف');
+  await tap('owner',['05xxxxxxxx','الجوال 05'],'يضغط خانة الجوال',{after:500});
+  await type('owner','0500000061','يكتب جواله');
+  await tap('owner',['أضِف','أضف'],'«أضِف»: تُنشأ الدعوة برابطه الشخصي',{after:2500});
+  await STAGES('owner','المشرف');
+  // المشرف يسجّل بالرابط
   await JOINAS('0000061','area','area');
-  N++;KIND='see';cap('area','المشرف فتح رابطه وسجّل: جوال المشرف صار هو');await sleep(2500);
-  // ملفي: صورة حقيقية عبر منتقي الملفات
-  await tap('area',['ملفي'],'المشرف يفتح «ملفي»',{opt:1,timeout:10,after:1500});
-  await tap('area',['ملفي الشخصي'],'«ملفي الشخصي»',{opt:1,timeout:10,after:1800});
-  await see('area',['أضف صورتك'],'الخطوة الناقصة بنقطة حمراء: «أضف صورتك»',15,{opt:1});
-  N++;KIND='see';cap('area','ملف المشرف قبل أي رفع');await sleep(2000);
-  const t0=Date.now();
-  await tap('area',['أضف صورتك'],'يرفع صورته: يختار الملف فيُضغط ويُرفع للخادم',{opt:1,timeout:10,file:1,after:3500});
-  await see('area',['آخر رفع'],'ظهر حجم الصورة ومدة رفعها',25,{opt:1});
-  N++;KIND='see';cap('area','الصورة رُفعت: الحجم والمدة ظاهران');await sleep(2500);
-  await tap('area',['ارفع صورة هويتك'],'يرفع صورة هويته',{opt:1,timeout:15,file:1,after:3500});
-  await see('area',['تنتظر الاعتماد'],'الهوية أُرسلت وتنتظر الاعتماد (خاصة)',25,{opt:1});
-  await tap('area',['نوع السيارة'],'خانة نوع السيارة',{opt:1,timeout:15,after:600});
-  await type('area','هيلكس','يكتب نوع السيارة');
-  await tap('area',['رقم اللوحة'],'خانة اللوحة',{opt:1,timeout:8,after:600});
-  await type('area','1234','يكتب اللوحة');
-  await tap('area',['احفظ وأرفق صورة السيارة'],'يحفظ ويرفع صورة سيارته',{opt:1,timeout:10,file:1,after:4000});
-  await see('area',['هيلكس'],'بيانات السيارة ظهرت في ملفه',25,{opt:1});
-  N++;KIND='see';cap('area','ملف المشرف مكتمل: صورة وهوية وسيارة');await sleep(2500);
-  // التحقق من قاعدة البيانات والقرص: لا إضافة وهمية
-  const j=await (await fetch(U+'/uploads?role=area')).json();
-  const ks=(j.uploads||[]).map(x=>x.kind+':'+x.bytes+'/'+x.onDisk);log({uploads:ks,vehicle:j.vehicle,idStatus:j.idStatus});
-  for(const k of ['photo','id','vehicle']){const x=(j.uploads||[]).find(y=>y.kind===k);
-   if(!x||!(x.bytes>1000)||x.onDisk!==x.bytes) fail('area','لم يُحفظ رفع «'+k+'» فعلاً في الخادم: '+ks.join(' ، '),{error:'تحقق قاعدة البيانات'});}
-  if(!j.vehicle||j.vehicle.plate!=='1234'||!j.photo||j.idStatus!=='pending') fail('area','بيانات الملف ناقصة في القاعدة: '+JSON.stringify(j),{error:'تحقق قاعدة البيانات'});
-  // التوظيف في حيّه
-  await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
-  await invite2('area','محل','0500000062');
-  await invite2('area','فني','0500000063');
-  await see('area',['بانتظار تسجيله','بانتظار'],'يتتبع مستهدفيه: دعوتان ولم ينضم أحد',20,{opt:1});
-  N++;KIND='see';cap('area','المشرف وظّف محلاً وفنياً ويتتبع حالتهما');await sleep(3000);
+  N++;KIND='see';cap('area','المشرف فتح رابطه وسجّل (دخول Google يُحاكى في المختبر)');await sleep(2500);
+  await TASKS('owner');
+  // المشرف: ملف كامل برفع حقيقي
+  await PROFILE('area','هيلكس','1234');
+  await see('area',['مشرف منطقة'],'دوره في ملفه «مشرف منطقة» لا «عميل»',10);
+  // المالك يرى المشرف في شجرته
+  await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:2000});
+  await tap('owner',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
+  await see('owner',['فلان مشرف'],'المشرف في شجرة المالك',20);
+  N++;KIND='see';cap('owner','شجرة المالك: المشرف الجديد');await sleep(2500);
+  // المشرف يبني فريقه: يدعو محلاً بمراحله
+  await tap('area',['فريقي'],'المشرف يفتح «فريقي» ثم «الحملة»',{opt:1,timeout:10,after:1800});
+  await tap('area',['الحملة'],'«الحملة»',{opt:1,timeout:6,after:1500});
+  await tap('area',['+ ادعُ شخصاً آخر'],'«+ ادعُ شخصاً آخر»',{opt:1,timeout:5,after:900});
+  await tap('area',['الاسم'],'خانة الاسم',{after:500});
+  await type('area','فلان محل (تجربة)','يكتب اسم المحل');
+  await tap('area',['05xxxxxxxx','الجوال 05'],'خانة الجوال',{after:500});
+  await type('area','0500000062','يكتب جواله');
+  await tap('area',['أضِف','أضف'],'«أضِف»',{after:2500});
+  await STAGES('area','المحل');
   await JOINAS('0000062','shop','shop');
-  N++;KIND='see';cap('shop','المحل انضم بدعوة المشرف: جواله صار المحل الجديد');await sleep(2500);
-  await tap('area',['فريقي'],'المشرف يعود إلى «فريقي»',{opt:1,timeout:10,after:2500});
-  N++;KIND='see';cap('area','المشرف يرى المحل الذي انضم في شجرته');await sleep(3000);
-  await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:2500});
-  await see('owner',['فلان'],'المالك يرى الشجرة: المشرف ومن وظّفهم',20,{opt:1});
-  N++;KIND='see';cap('owner','المالك يرى المشرف الجديد وفريقه في الشجرة');await sleep(3000)},
+  N++;KIND='see';cap('shop','المحل فتح رابطه وسجّل');await sleep(2500);
+  await TASKS('area');
+  await PROFILE('shop','دينا','5678');
+  // المحل يرى مديره، والمشرف والمالك يريانه في الشجرة
+  await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{opt:1,timeout:10,after:2500});
+  await see('shop',['من يديرني'],'ملف المحل: «من يديرني» بدائرة المشرف',20);
+  await see('shop',['مشرف الحي'],'مديره المشرف ظاهر',10);
+  N++;KIND='see';cap('shop','المحل يرى مديره');await sleep(2500);
+  await tap('area',['شجرة فريقي'],'المشرف يفتح «شجرة فريقي»',{opt:1,timeout:10,after:2500});
+  await see('area',['فلان محل'],'المحل في شجرة المشرف',20);
+  N++;KIND='see';cap('area','شجرة المشرف: المحل تحته');await sleep(2500);
+  await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:2000});
+  await tap('owner',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:8,after:2500});
+  await tap('owner',['فلان مشرف'],'المالك يفتح صفحة المشرف',{timeout:10,after:1800});
+  await see('owner',['فلان محل'],'المحل ظاهر تحت المشرف في فريقه من شجرة المالك',15);
+  N++;KIND='see';cap('owner','صفحة المشرف عند المالك: المحل في فريقه');await sleep(3000)},
+ recruit2:async()=>{
+  // تجهيز ما أثبته السيناريو ١ (المشرف والمحل منضمّان) بالمسار الحقيقي نفسه: دعوة network.add ثم الانضمام. لا واجهة.
+  await MKINV('owner','supervisor','0500000061','فلان مشرف (تجربة)'); await JOINAS('0000061','area','area');
+  await MKINV('sup','shop','0500000062','فلان محل (تجربة)'); await JOINAS('0000062','shop','shop');
+  N++;KIND='see';cap('shop','نقطة البداية: المشرف والمحل منضمّان من السيناريو السابق');await sleep(2500);
+  const U=location.pathname.replace(/\\/$/,'');
+  // المحل يدعو فنياً بمراحل الدعوة
+  await tap('shop',['فريقي'],'المحل يفتح «فريقي» ثم «الحملة»',{opt:1,timeout:10,after:1800});
+  await tap('shop',['الحملة'],'«الحملة»',{opt:1,timeout:6,after:1500});
+  await tap('shop',['+ ادعُ شخصاً آخر'],'«+ ادعُ شخصاً آخر»',{opt:1,timeout:5,after:900});
+  await tap('shop',['الاسم'],'خانة الاسم',{after:500});
+  await type('shop','فلان فني (تجربة)','يكتب اسم الفني');
+  await tap('shop',['05xxxxxxxx','الجوال 05'],'خانة الجوال',{after:500});
+  await type('shop','0500000071','يكتب جواله');
+  await tap('shop',['أضِف','أضف'],'«أضِف»',{after:2500});
+  await STAGES('shop','الفني');
+  await JOINAS('0000071','worker','worker');
+  N++;KIND='see';cap('worker','الفني فتح رابطه وسجّل');await sleep(2500);
+  await TASKS('shop');
+  await PROFILE('worker','كامري','9012');
+  // الفني يتصفح مديريه ويراسلهما من ملفيهما
+  await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{opt:1,timeout:10,after:2500});
+  await see('worker',['من يديرني'],'«من يديرني»: محله ومشرفه بدوائرهما',20);
+  await tap('worker',['فلان محل'],'يضغط دائرة محله فيفتح ملفه',{timeout:10,after:1800});
+  await see('worker',['مراسلة خاصة'],'ملف المحل فيه «مراسلة خاصة»',15);
+  N++;KIND='see';cap('worker','ملف مدير الفني (المحل)');await sleep(2000);
+  await tap('worker',['مراسلة خاصة'],'يراسل محله من ملفه',{timeout:10,after:1500});
+  await tap('worker',['اكتب رسالة'],'خانة الرسالة',{timeout:8,after:500});
+  await type('worker','مرحبا','يكتب رسالة');
+  await tap('worker',['أرسل'],'يرسل',{timeout:8,after:1500});
+  await see('worker',['مرحبا'],'الرسالة ظهرت',15);
+  await tap('worker',['رجوع'],'يرجع',{timeout:6,after:1000});
+  await tap('worker',['فلان مشرف'],'يضغط دائرة مشرفه فيفتح ملفه',{timeout:10,after:1800});
+  N++;KIND='see';cap('worker','ملف المشرف عند الفني');await sleep(2000);
+  await tap('worker',['مراسلة خاصة'],'يراسل مشرفه من ملفه',{timeout:10,after:1500});
+  await tap('worker',['اكتب رسالة'],'خانة الرسالة',{timeout:8,after:500});
+  await type('worker','حاضر','يكتب رسالة');
+  await tap('worker',['أرسل'],'يرسل',{timeout:8,after:1500});
+  await tap('worker',['رجوع'],'يرجع',{timeout:6,after:1000});
+  let t1=await (await fetch(U+'/teamstate?role=worker')).json(); log({thread:t1.msgs});
+  if(!t1.msgs.some(x=>/مرحبا/.test(x))||!t1.msgs.some(x=>/حاضر/.test(x))) fail('worker','رسائل الفني لمديريه لم تُحفظ: '+t1.msgs.join(' | '),{error:'تحقق قاعدة البيانات'});
+  // الفني يدعو زميله ويبني فريقه
+  await tap('worker',['الحملة'],'«الحملة»',{opt:1,timeout:6,after:1500});
+  await tap('worker',['+ ادعُ شخصاً آخر'],'«+ ادعُ شخصاً آخر»',{opt:1,timeout:5,after:900});
+  await tap('worker',['الاسم'],'خانة الاسم',{after:500});
+  await type('worker','فلان زميل (تجربة)','يكتب اسم زميله');
+  await tap('worker',['05xxxxxxxx','الجوال 05'],'خانة الجوال',{after:500});
+  await type('worker','0500000072','يكتب جواله');
+  await tap('worker',['أضِف','أضف'],'«أضِف»',{after:2500});
+  await STAGES('worker','الزميل');
+  await JOINAS('0000072','customer','customer');
+  N++;KIND='see';cap('customer','الزميل فتح رابطه وسجّل (جوال العميل صار الزميل في هذا السيناريو)');await sleep(2500);
+  await TASKS('worker');
+  const t2=await (await fetch(U+'/teamstate?role=customer')).json();
+  if(!t2.ok||t2.recruitedBy!==t1.workerId) fail('worker','الزميل لم يُربط بمن دعاه: '+JSON.stringify(t2),{error:'تحقق قاعدة البيانات'});
+  // الشجرة: المحل يرى فنيَّيه، والمشرف والمالك أيضاً
+  await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await tap('shop',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
+  await see('shop',['فلان فني'],'الفني الأول في شجرة المحل',20);
+  await see('shop',['فلان زميل'],'الزميل في شجرة المحل',20);
+  N++;KIND='see';cap('shop','شجرة المحل: الفني وزميله');await sleep(2500);
+  await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await tap('area',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
+  await see('area',['فلان زميل'],'الزميل في شجرة المشرف تحت محله',20);
+  await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await tap('owner',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
+  await tap('owner',['فلان مشرف'],'المالك يفتح صفحة المشرف',{timeout:10,after:1800});
+  await see('owner',['فلان محل'],'المحل في فريق المشرف',15);
+  N++;KIND='see';cap('owner','المالك: المشرف ومحله');await sleep(3000)},
+ recruit3:async()=>{
+  // الجزء الأخير: طلب عميل بدورته الكاملة على عالم المختبر، ثم القروب للأدوار الخمسة، ثم تحكم المشرف، ثم انتهاء الضمان
+  await FULL();
+  await sleep(2500);
+  const cmp=await (await fetch(location.pathname.replace(/\\/$/,'')+'/compare')).json();
+  const ks=Object.keys(cmp);log({compare:ks.map(k=>k+':'+(Array.isArray(cmp[k])?cmp[k].length:String(cmp[k])))});
+  const base=JSON.stringify(cmp.customer);
+  for(const k of ks) if(JSON.stringify(cmp[k])!==base) fail(k==='customer'?'owner':k,'قروب الطلب يختلف عن قروب العميل: '+k,{error:'اختلاف المحتوى'});
+  N++;KIND='see';cap('owner','قروب الطلب واحد عند الأدوار الخمسة: '+ks.map(k=>cmp[k].length).join(' = '));await sleep(2000);
+  await SC.teamctl();
+  const we=await (await fetch(location.pathname.replace(/\\/$/,'')+'/wend',{method:'POST'})).json();
+  if(!we.ok) fail('customer','لا طلب منجز لتقديمه',{error:'تحقق'});
+  await tap('customer',['الرئيسية'],'العميل يعود للرئيسية',{opt:1,timeout:6,after:1200});
+  await tap('customer',['طلباتي'],'بعد 8 أيام من الإنجاز: «طلباتي»',{timeout:10,after:1800});
+  await tap('customer',['سباكة'],'يفتح قروب الطلب',{timeout:20,after:2500});
+  await call('customer','reveal',{text:'انتهى الضمان'});await sleep(1200);
+  await see('customer',['انتهى الضمان'],'صندوق «انتهى الضمان» في القروب',20);
+  N++;KIND='see';cap('customer','انتهاء الضمان بعد 7 أيام: المراسلة مقفلة');await sleep(3000)},
  teamctl:async()=>{
   const U=location.pathname.replace(/\\/$/,'');
   const ST=async()=>await (await fetch(U+'/teamstate')).json();
@@ -1272,7 +1416,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   const st = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/(seedteam|teamstate)$/);   // تجهيز/قراءة سيناريو التحكم بالفريق: مستحق على الفني + محل بديل، ثم الحالة من قاعدة البيانات
   if (st && (req.method === 'POST' || st[2] === 'teamstate')) {
     if (st[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
-    const db = d(); const L = db.lab5 || {}; const w = db.workers[L.workerId]; const out = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    const db = d(); const L = db.lab5 || {}; const rq = url.searchParams.get('role'); const w = rq ? Object.values(db.workers || {}).find((x) => x.userId === (L.as || {})[rq]) : db.workers[L.workerId]; const out = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (!w) { out({ ok: false }); return true; }
     if (st[2] === 'seedteam') {
       let p2 = (db.partners || {})[L.partner2Id];
@@ -1283,14 +1427,30 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
       store.save(); out({ ok: true, p2: p2.id }); return true;
     }
     const tdm = db.tdm || {}; const th = tdm['worker:' + w.id] || []; const log = (db.collectionLog || {})[w.id] || [];
-    out({ ok: true, paused: !!w.paused, partnerId: w.partnerId, partner2: L.partner2Id || null, partnerName: ((db.partners || {})[w.partnerId] || {}).name, msgs: th.map((m) => (m.sys ? '[sys] ' : '') + m.name + ': ' + m.text), reminded: log.length, shop1Status: ((db.partners || {})[L.partnerId] || {}).status });
+    out({ ok: true, workerId: w.id, recruitedBy: w.recruitedBy || null, paused: !!w.paused, partnerId: w.partnerId, partner2: L.partner2Id || null, partnerName: ((db.partners || {})[w.partnerId] || {}).name, msgs: th.map((m) => (m.sys ? '[sys] ' : '') + m.name + ': ' + m.text), reminded: log.length, shop1Status: ((db.partners || {})[L.partnerId] || {}).status });
     return true;
+  }
+  const mk = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/mkinv$/);   // يجهّز دعوة بالمسار الحقيقي نفسه (network.add) من صاحب دور في المختبر، لتجهيز ما أثبته السيناريو السابق
+  if (mk && req.method === 'POST') {
+    if (mk[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const q = url.searchParams; const by0 = q.get('by'); const out = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    const u = db.users[(L.as || {})[by0 === 'sup' ? 'area' : by0]];
+    let by = null, extra = {};
+    if (by0 === 'owner') by = { type: 'owner', id: 'owner', name: 'إدارة معلم' };
+    else if (by0 === 'sup' && u) by = { type: 'supervisor', id: sha('email:' + u.email).slice(0, 10), name: u.name };
+    else if (by0 === 'shop' && u) { const pt = Object.values(db.partners || {}).find((x) => x.userId === u.id); if (pt) { by = { type: 'shop', id: pt.id, name: pt.name }; extra = { shopPartnerId: pt.id }; } }
+    else if (by0 === 'worker' && u) { const w = Object.values(db.workers || {}).find((x) => x.userId === u.id); const pt = w && db.partners[w.partnerId]; if (w && pt) { by = { type: 'worker', id: w.id, name: w.name }; extra = { shopPartnerId: pt.id, recruitedBy: w.id }; } }
+    if (!by) { out({ ok: false, error: 'لا مُرسِل' }); return true; }
+    const r = require('./network').add(q.get('type'), [{ name: q.get('name') || 'فلان (تجربة)', phone: q.get('phone') }], by, extra, (p0) => String(p0 || '').replace(/\D/g, '').replace(/^0/, '966'));
+    store.save(); out({ ok: !!(r.added && r.added.length), r }); return true;
   }
   const upl = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/uploads$/);   // ما رُفع فعلاً من جوال دور: السجل في قاعدة البيانات + وجود الملف على القرص وحجمه
   if (upl && req.method === 'GET') {
     if (upl[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
     const db = d(); const L = db.lab5 || {}; const u = db.users[(L.as || {})[url.searchParams.get('role') || 'area']];
-    const sub = { photo: 'photos', id: 'ids', vehicle: 'private' }; const out = { ok: !!u, name: u && u.name, uploads: [], vehicle: u && u.vehicle ? { type: u.vehicle.type, plate: u.vehicle.plate, status: u.vehicle.status } : null, idStatus: u && u.idStatus || null, photo: u && u.photo || null };
+    const sub = { photo: 'photos', id: 'ids', vehicle: 'private' }; const out = { ok: !!u, name: u && u.name, uploads: [], vehicle: null, idStatus: null, photo: null };
+    const wk = u && Object.values(db.workers || {}).find((x) => x.userId === u.id); const V = (wk && wk.vehicle) || (u && u.vehicle); if (V) out.vehicle = { type: V.type, plate: V.plate, status: V.status };
+    if (u) { out.idStatus = (wk && wk.idStatus && wk.idStatus !== 'none' ? wk.idStatus : null) || u.idStatus || null; out.photo = (wk && wk.photo) || u.photo || null; }
     for (const x of (u && u.uploads) || []) { let size = null; try { size = fs.statSync(path.join(dir, sub[x.kind], path.basename(x.file))).size; } catch (_) {} out.uploads.push({ kind: x.kind, bytes: x.bytes, onDisk: size }); }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); return true;
   }

@@ -1897,7 +1897,7 @@ async function worker(req, res, url, body, user) {
     const buf = Buffer.from(mt[2], 'base64'); if (buf.length > 1500 * 1024) return fail(res, 413, 'الصورة كبيرة، صغّرها');
     const dir = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'ids'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(path.join(dir, `${w.id}.${mt[1] === 'png' ? 'png' : 'jpg'}`), buf, { mode: 0o600 });
-    w.idFile = `${w.id}.${mt[1] === 'png' ? 'png' : 'jpg'}`; w.idStatus = 'pending'; w.idAt = now(); w.idNote = null; store.save();
+    w.idFile = `${w.id}.${mt[1] === 'png' ? 'png' : 'jpg'}`; w.idStatus = 'pending'; w.idAt = now(); w.idNote = null; (user.uploads = user.uploads || []).push({ kind: 'id', bytes: buf.length, at: now(), file: w.idFile }); store.save();
     return send(res, 200, { ok: true, idStatus: 'pending' });
   }
   if (p === '/api/worker/services' && m === 'POST') {
@@ -1915,8 +1915,8 @@ async function worker(req, res, url, body, user) {
     fs.mkdirSync(dir, { recursive: true });
     const name = `${w.id}-${Date.now().toString(36)}.${mt[1] === 'png' ? 'png' : 'jpg'}`;
     fs.writeFileSync(path.join(dir, name), buf);
-    w.photo = `/photos/${name}`; store.save();
-    return send(res, 200, { photo: w.photo });
+    w.photo = `/photos/${name}`; (user.uploads = user.uploads || []).push({ kind: 'photo', bytes: buf.length, at: now(), file: name }); store.save();
+    return send(res, 200, { photo: w.photo, bytes: buf.length });
   }
   if (p === '/api/worker/claim' && m === 'POST') {
     const code = String(body.code || '').trim().toUpperCase();
@@ -2017,7 +2017,7 @@ async function worker(req, res, url, body, user) {
     const old = w.vehicle || {}; let image = old.image || null;
     if (body.image) { const im = imgData(body.image, 700 * 1024); if (!im) return fail(res, 400, 'صورة غير صالحة'); if (im.big) return fail(res, 413, 'الصورة كبيرة'); rmFile('private', old.image); image = `${w.id}-car-${Date.now().toString(36)}.${im.ext}`; fs.writeFileSync(path.join(dataDir('private'), image), im.buf); }
     if (!image) return fail(res, 400, 'أضف صورة للسيارة');
-    w.vehicle = { type, color, plate, image, status: 'pending', at: now() }; w.hasCar = true; store.save();
+    w.vehicle = { type, color, plate, image, status: 'pending', at: now() }; w.hasCar = true; (user.uploads = user.uploads || []).push({ kind: 'vehicle', bytes: body.image ? (imgData(body.image, 1e9) || { buf: [] }).buf.length : 0, at: now(), file: image }); store.save();
     return send(res, 200, { worker: workerSelf(w) });
   }
   if (p === '/api/worker/vehicle' && m === 'DELETE') { if (w.vehicle) rmFile('private', w.vehicle.image); delete w.vehicle; w.hasCar = false; store.save(); return send(res, 200, { worker: workerSelf(w) }); }
