@@ -809,19 +809,19 @@ const SC={
   const sd=await (await fetch(U+'/seedteam',{method:'POST'})).json(); if(!sd.ok) fail('area','لا فني تجربة',{error:'تجهيز'});
   await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await tap('area',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
-  await see('area',['إدارة فريقي'],'قسم «إدارة فريقي»: فريقه الحقيقي بأزراره',25,{opt:1});
-  await see('area',['فني تجربة'],'فنيه ظاهر باسمه وحالته ومستحقه',15,{opt:1});
+  await see('area',['إدارة فريقي'],'قسم «إدارة فريقي»: فريقه الحقيقي بأزراره',25);
+  await see('area',['فني تجربة'],'فنيه ظاهر باسمه وحالته ومستحقه',15);
   N++;KIND='see';cap('area','إدارة الفريق: المحلان وفني المحل');await sleep(2500);
   // مراسلة خاصة
   await tap('area',['راسله'],'يفتح المراسلة الخاصة مع الفني',{opt:1,timeout:10,after:1500});
   await tap('area',['اكتب رسالة'],'خانة الرسالة',{opt:1,timeout:8,after:500});
   await type('area','مرحبا','يكتب رسالة للفني');
   await tap('area',['أرسل'],'يرسل',{opt:1,timeout:8,after:1500});
-  await see('area',['مرحبا'],'الرسالة ظهرت في المحادثة',15,{opt:1});
+  await see('area',['مرحبا'],'الرسالة ظهرت في المحادثة',15);
   await tap('area',['رجوع'],'يرجع',{opt:1,timeout:6,after:1000});
   await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await tap('worker',['راسل مديري'],'الفني يفتح مراسلة مديره',{opt:1,timeout:10,after:1800});
-  await see('worker',['مرحبا'],'وصلت الفني رسالة مشرفه',15,{opt:1});
+  await see('worker',['مرحبا'],'وصلت الفني رسالة مشرفه',15);
   await tap('worker',['اكتب رسالة'],'خانة الرد',{opt:1,timeout:8,after:500});
   await type('worker','حاضر','يكتب الرد');
   await tap('worker',['أرسل'],'يرد',{opt:1,timeout:8,after:1500});
@@ -833,7 +833,7 @@ const SC={
   await tap('area',['أوقفه عن العمل'],'يضغط «أوقفه عن العمل»',{opt:1,timeout:10,after:1200});
   await see('area',['نعم'],'يسأل «نعم» قبل التنفيذ',10,{opt:1});
   await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
-  await see('area',['موقوف'],'الفني صار موقوفاً',15,{opt:1});
+  await see('area',['موقوف'],'الفني صار موقوفاً',15);
   s1=await ST(); if(!s1.paused) fail('area','لم يُوقَف الفني في الخادم',{error:'تحقق قاعدة البيانات'});
   N++;KIND='see';cap('area','الفني موقوف بقرار المشرف');await sleep(2000);
   await tap('area',['شغّله'],'يعيد تشغيله',{opt:1,timeout:10,after:1200});
@@ -848,7 +848,7 @@ const SC={
   await tap('area',['أوقف المحل'],'يوقف «محل تجربة»',{opt:1,timeout:10,after:1200});
   await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:2500});
   await tap('area',['انقل عماله'],'يضغط «انقل عماله»',{opt:1,timeout:10,after:1500});
-  await see('area',['انقلهم إلى'],'يختار المحل الوجهة',10,{opt:1});
+  await see('area',['انقلهم إلى'],'يختار المحل الوجهة',10);
   N++;KIND='see';cap('area','اختيار المحل البديل');await sleep(2000);
   await tap('area',['محل بديل'],'يختار «محل بديل»',{opt:1,timeout:10,after:1200});
   await tap('area',['^نعم'],'يؤكد بـ«نعم»',{opt:1,timeout:6,after:3000});
