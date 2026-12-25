@@ -1282,7 +1282,7 @@ document.addEventListener('click', function (e) {
     var t0 = Date.now(), kb = Math.round(u.length * 0.75 / 1024);
     api(path, { method: 'POST', body: JSON.stringify(obj) }).then(function () { UPS[kind] = { kb: kb, sec: Math.max(0.1, Math.round((Date.now() - t0) / 100) / 10) }; window.myProfile(); say('تم الرفع'); }).catch(function (e) { say(e.message); });
   };
-  var upLine = function (kind) { var x = UPS[kind]; return x ? '<div class=sub id=up_' + kind + ' style="font-weight:700;color:#075e54">⬆️ آخر رفع: ' + ar(x.kb) + ' كيلوبايت في ' + ar(x.sec) + ' ثانية</div>' : ''; };
+  var upLine = function (kind) { var x = UPS[kind]; return x ? '<div class=sub data-l=1 id=up_' + kind + ' style="font-weight:700;color:#075e54">⬆️ آخر رفع: ' + ar(x.kb) + ' كيلوبايت في ' + ar(x.sec) + ' ثانية</div>' : ''; };
   window.rcMyPhoto = function () { upImg(700, 0.8, function (u) { send('photo', ISTECH ? '/api/worker/photo' : '/api/me/photo', { image: u }, u); }); };
   window.rcMyGal = function () { upImg(800, 0.75, function (u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ image: u }) }).then(after()).catch(function (e) { say(e.message); }); }); };
   window.rcMyGalDel = function (k, u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ remove: u }) }).then(after()).catch(function (e) { say(e.message); }); };
@@ -1308,7 +1308,7 @@ document.addEventListener('click', function (e) {
   function idSec(p, me) {
     if (!me) return '';
     var ok = p.idStatus == 'verified' || p.idStatus == 'approved', pend = p.idStatus && p.idStatus != 'none' && !ok;
-    return sec('🪪 التوثيق (الهوية)', '<div class=sub>' + (ok ? '✅ معتمدة' : pend ? '⏳ أُرسلت وتنتظر الاعتماد' : 'لم تُرفع بعد') + ' · لا يراها غيرك والإدارة</div>' + (ok ? '' : obtn('🪪 ارفع صورة الهوية', 'rcMyId()')) + upLine('id'));
+    return sec('🪪 التوثيق (الهوية)', '<div class=sub data-l=1>' + (ok ? '✅ معتمدة' : pend ? '⏳ أُرسلت وتنتظر الاعتماد' : 'لم تُرفع بعد') + ' · لا يراها غيرك والإدارة</div>' + (ok ? '' : obtn('🪪 ارفع صورة الهوية', 'rcMyId()')) + upLine('id'));
   }
   /* ما ينقص ملفي: خطوة واحدة بنقطة حمراء */
   function nextStep(p) {
