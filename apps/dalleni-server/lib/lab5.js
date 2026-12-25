@@ -403,7 +403,7 @@ async function invite2(r,kindTxt,ph){
  await tap(r,['الاسم'],'يضغط خانة الاسم',{after:500});
  await type(r,'فلان '+kindTxt+' (تجربة)','يكتب الاسم');
  await tap(r,['05xxxxxxxx','الجوال 05'],'يضغط خانة الجوال',{after:500});
- await type(r,'0500000001','يكتب الجوال');
+ await type(r,ph||'0500000001','يكتب الجوال');
  await tap(r,['أضِف','أضف'],'«أضِف»: تُنشأ الدعوة',{after:2000});
  await see(r,['أرسل الرسالة'],'تظهر الدعوة في فريقه',30);
 }
