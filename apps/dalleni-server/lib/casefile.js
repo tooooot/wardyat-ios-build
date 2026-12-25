@@ -141,6 +141,10 @@ function items(c) {
     }
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
   });
+  { // انتهاء الضمان: بعد 7 أيام من إنجاز آخر زيارة تُقفل المراسلة ويظهر صندوق الختام في القروب
+    const last = c.chain[c.chain.length - 1];
+    if (last && last.status === 'done' && last.doneAt && now() - last.doneAt > 7 * DAY) push({ id: 'wend' + last.id, type: 'sys', ev: 'wend', rid: last.id, text: 'اكتملت مدة الضمان (7 أيام). أُقفلت المراسلة، والقروب سجلٌّ للرجوع.', at: last.doneAt + 7 * DAY, actor: { side: 'm', name: 'معلم', role: 'النظام' } });
+  }
   for (const n of root.notes || []) push({ id: n.id, type: 'note', from: n.from, by: n.by, text: n.text, at: n.at, photo: n.photo, voice: n.voice, sec: n.sec, see: STAFF });
   // سجل بلاغ الفني: يراه الفني وأصحاب القرار لا العميل (قد يكون عن إساءة أو موقع غير آمن)
   if (c.wticket) for (const [i, l] of (c.wticket.log || []).entries()) if (i > 0) push({ id: `wl${c.wticket.id}${i}`, type: 'sys', text: l.text, at: l.at + 1, see: 'tsame', flag: true, ...(l.by && l.by !== 'system' ? { actor: logActor(l.by, c) } : {}) });

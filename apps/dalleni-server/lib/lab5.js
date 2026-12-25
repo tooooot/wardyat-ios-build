@@ -26,6 +26,7 @@ const SCENARIOS = [
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
   ['escalate','▶ التصعيد الطويل حتى اكتمال الطلب: زيارة ضمان لا تحل المشكلة ← لا بديل عند المحل فيوظّف ← تنتهي مهلته فيصعد للمشرف ثم المالك'],
   ['hirejoin','▶ التوظيف الفعلي: المحل يوظّف فنياً من القروب ← ينضم المدعو ← يصير «فني بديل» متاحاً'],
+  ['recruit','▶ التوظيف من الصفر: المالك يدعو مشرفاً ← ينضم بالرابط ← يرفع صورته وسيارته وهويته (رفع حقيقي بالحجم والمدة) ← يوظّف محلاً وفنياً ويتتبعهما'],
   ['monitor','▶ مراقبة الطلب لحظة بلحظة: المحل والمشرف والمالك يفتحون قروب الطلب الجديد ويرون كل حدث يظهر عندهم'],
   ['grouponly','▶ قروب الطلب وحده: العميل يفتحه ويوسّع كل صندوق ويتخذ إجراءً من داخله (الدورة تُجرى قبل البداية فقط لتجهيز الطلب)'],
   ['pgroups','▶ فريق (داخلي بلا عملاء): الفني يفتحها بسطر، والمحل يقرّر من داخلها'],
@@ -757,6 +758,50 @@ const SC={
   await tap('shop',['اختر الحل','خيارات أخرى'],'يفتح الحلول',{opt:1,timeout:20,after:1500});
   await tap('shop',['أرسل فنياً بديلاً'],'«فني بديل» صار متاحاً بعد انضمام الفني الجديد',{timeout:20,after:1500});
   N++;KIND='see';cap('shop','فني بديل متاح بعد انضمام المدعو');await sleep(2500)},
+ recruit:async()=>{
+  const U=location.pathname.replace(/\\/$/,'');
+  await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await invite2('owner','مشرف','0500000061');
+  N++;KIND='see';cap('owner','المالك أرسل دعوة المشرف برابطه الشخصي (من المستهدفين)');await sleep(2500);
+  await JOINAS('0000061','area','area');
+  N++;KIND='see';cap('area','المشرف فتح رابطه وسجّل: جوال المشرف صار هو');await sleep(2500);
+  // ملفي: صورة حقيقية عبر منتقي الملفات
+  await tap('area',['ملفي'],'المشرف يفتح «ملفي»',{opt:1,timeout:10,after:1500});
+  await tap('area',['ملفي الشخصي'],'«ملفي الشخصي»',{opt:1,timeout:10,after:1800});
+  await see('area',['أضف صورتك'],'الخطوة الناقصة بنقطة حمراء: «أضف صورتك»',15,{opt:1});
+  N++;KIND='see';cap('area','ملف المشرف قبل أي رفع');await sleep(2000);
+  const t0=Date.now();
+  await tap('area',['أضف صورتك'],'يرفع صورته: يختار الملف فيُضغط ويُرفع للخادم',{opt:1,timeout:10,file:1,after:3500});
+  await see('area',['آخر رفع'],'ظهر حجم الصورة ومدة رفعها',25,{opt:1});
+  N++;KIND='see';cap('area','الصورة رُفعت: الحجم والمدة ظاهران');await sleep(2500);
+  await tap('area',['ارفع صورة هويتك'],'يرفع صورة هويته',{opt:1,timeout:15,file:1,after:3500});
+  await see('area',['تنتظر الاعتماد'],'الهوية أُرسلت وتنتظر الاعتماد (خاصة)',25,{opt:1});
+  await tap('area',['نوع السيارة'],'خانة نوع السيارة',{opt:1,timeout:15,after:600});
+  await type('area','هيلكس','يكتب نوع السيارة');
+  await tap('area',['رقم اللوحة'],'خانة اللوحة',{opt:1,timeout:8,after:600});
+  await type('area','ABC1234','يكتب اللوحة');
+  await tap('area',['احفظ وأرفق صورة السيارة'],'يحفظ ويرفع صورة سيارته',{opt:1,timeout:10,file:1,after:4000});
+  await see('area',['هيلكس'],'بيانات السيارة ظهرت في ملفه',25,{opt:1});
+  N++;KIND='see';cap('area','ملف المشرف مكتمل: صورة وهوية وسيارة');await sleep(2500);
+  // التحقق من قاعدة البيانات والقرص: لا إضافة وهمية
+  const j=await (await fetch(U+'/uploads?role=area')).json();
+  const ks=(j.uploads||[]).map(x=>x.kind+':'+x.bytes+'/'+x.onDisk);log({uploads:ks,vehicle:j.vehicle,idStatus:j.idStatus});
+  for(const k of ['photo','id','vehicle']){const x=(j.uploads||[]).find(y=>y.kind===k);
+   if(!x||!(x.bytes>1000)||x.onDisk!==x.bytes) fail('area','لم يُحفظ رفع «'+k+'» فعلاً في الخادم: '+ks.join(' ، '),{error:'تحقق قاعدة البيانات'});}
+  if(!j.vehicle||j.vehicle.plate!=='ABC1234'||!j.photo||j.idStatus!=='pending') fail('area','بيانات الملف ناقصة في القاعدة: '+JSON.stringify(j),{error:'تحقق قاعدة البيانات'});
+  // التوظيف في حيّه
+  await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await invite2('area','محل','0500000062');
+  await invite2('area','فني','0500000063');
+  await see('area',['بانتظار تسجيله','بانتظار'],'يتتبع مستهدفيه: دعوتان ولم ينضم أحد',20,{opt:1});
+  N++;KIND='see';cap('area','المشرف وظّف محلاً وفنياً ويتتبع حالتهما');await sleep(3000);
+  await JOINAS('0000062','shop','shop');
+  N++;KIND='see';cap('shop','المحل انضم بدعوة المشرف: جواله صار المحل الجديد');await sleep(2500);
+  await tap('area',['فريقي'],'المشرف يعود إلى «فريقي»',{opt:1,timeout:10,after:2500});
+  N++;KIND='see';cap('area','المشرف يرى المحل الذي انضم في شجرته');await sleep(3000);
+  await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:2500});
+  await see('owner',['فلان'],'المالك يرى الشجرة: المشرف ومن وظّفهم',20,{opt:1});
+  N++;KIND='see';cap('owner','المالك يرى المشرف الجديد وفريقه في الشجرة');await sleep(3000)},
  monitor:async()=>{
   globalThis.__WATCH=true;
   try{await FULL()}finally{globalThis.__WATCH=false}
@@ -823,7 +868,16 @@ const SC={
   await tap('customer',['الإعدادات'],'يفتح «الإعدادات»',{timeout:10,after:1500});
   await see('customer',['تسجيل الخروج'],'الإعدادات: الحساب وتسجيل الخروج',15);
   await tap('customer',['الرئيسية'],'الشريط السفلي ظاهر فوق صفحة الإعدادات أيضاً',{timeout:6,after:1500});
-  N++;KIND='see';cap('customer','الإعدادات صفحة منفصلة عن الملف');await sleep(2500)},
+  N++;KIND='see';cap('customer','الإعدادات صفحة منفصلة عن الملف');await sleep(2500);
+  // انتهاء الضمان: بعد 7 أيام تُقفل المراسلة ويظهر صندوق الختام في القروب
+  const we=await (await fetch(location.pathname.replace(/\\/$/,'')+'/wend',{method:'POST'})).json();
+  if(!we.ok) fail('customer','لا طلب منجز لتقديمه',{error:'تحقق'});
+  await tap('customer',['طلباتي'],'بعد 8 أيام من الإنجاز: يفتح «طلباتي»',{timeout:10,after:1800});
+  await tap('customer',['سباكة'],'يفتح قروب الطلب',{timeout:20,after:2500});
+  await call('customer','reveal',{text:'انتهى الضمان'});await sleep(1200);
+  await see('customer',['انتهى الضمان'],'صندوق «انتهى الضمان» ظهر في القروب',20,{opt:1});
+  await see('customer',['اكتملت مدة الضمان'],'نصه: أُقفلت المراسلة والقروب سجلّ للرجوع',10,{opt:1});
+  N++;KIND='see';cap('customer','صندوق انتهاء الضمان بعد 7 أيام');await sleep(3000)},
  pgroups:async()=>{
   await common();
   await tap('worker',['الطلبات'],'الفني يفتح «الطلبات»',{opt:1,timeout:6,after:1500});
@@ -1142,6 +1196,22 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   }
   const at = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/areaturn$/);   // سيناريو التصعيد: يمرّ الطلب بالمشرف (في المختبر لا مشرف «حقيقي» غير تجريبي)
   if (at && req.method === 'POST') { if (at[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; } const L = d().lab5 || (d().lab5 = { users: {}, tokens: {} }); L.areaTurn = true; store.save(); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return true; }
+  const we = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/wend$/);   // يُقدّم إنجاز آخر طلب تجريبي 8 أيام لتنتهي مدة ضمانه
+  if (we && req.method === 'POST') {
+    if (we[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const lab = new Set(Object.values(L.users || {}));
+    const r0 = Object.values(db.requests || {}).filter((x) => lab.has(x.customerId) && x.status === 'done').sort((a, b) => b.createdAt - a.createdAt)[0];
+    if (r0) { r0.doneAt = Date.now() - 8 * 86400e3; store.save(); }
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: !!r0 })); return true;
+  }
+  const upl = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/uploads$/);   // ما رُفع فعلاً من جوال دور: السجل في قاعدة البيانات + وجود الملف على القرص وحجمه
+  if (upl && req.method === 'GET') {
+    if (upl[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const u = db.users[(L.as || {})[url.searchParams.get('role') || 'area']];
+    const sub = { photo: 'photos', id: 'ids', vehicle: 'private' }; const out = { ok: !!u, name: u && u.name, uploads: [], vehicle: u && u.vehicle ? { type: u.vehicle.type, plate: u.vehicle.plate, status: u.vehicle.status } : null, idStatus: u && u.idStatus || null, photo: u && u.photo || null };
+    for (const x of (u && u.uploads) || []) { let size = null; try { size = fs.statSync(path.join(dir, sub[x.kind], path.basename(x.file))).size; } catch (_) {} out.uploads.push({ kind: x.kind, bytes: x.bytes, onDisk: size }); }
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); return true;
+  }
   const cp = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/compare$/);   // قاعدة «قروب واحد للجميع»: ما يراه كل دور في آخر طلب تجريبي
   if (cp && req.method === 'GET') {
     if (cp[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }

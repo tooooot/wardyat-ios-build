@@ -988,7 +988,22 @@ async function api(req, res, url) {
     const buf = Buffer.from(mt[2], 'base64'); if (buf.length > 600 * 1024) return fail(res, 413, 'الصورة كبيرة');
     const dir = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'photos'); fs.mkdirSync(dir, { recursive: true });
     const name = `${user.id}-${Date.now().toString(36)}.${mt[1] === 'png' ? 'png' : 'jpg'}`; fs.writeFileSync(path.join(dir, name), buf);
-    user.photo = `/photos/${name}`; store.save(); return send(res, 200, { photo: user.photo });
+    user.photo = `/photos/${name}`; (user.uploads = user.uploads || []).push({ kind: 'photo', bytes: buf.length, at: now(), file: name }); store.save(); return send(res, 200, { photo: user.photo, bytes: buf.length });
+  }
+  if (p === '/api/me/identity' && m === 'POST') {   // هوية أي شخص ليس له ملف فني (مشرف، محل…): ملف خاص لا يراه غير صاحبه والإدارة
+    const im = imgData(body.image, 1500 * 1024); if (!im) return fail(res, 400, 'صورة غير صالحة'); if (im.big) return fail(res, 413, 'الصورة كبيرة، صغّرها');
+    const f = `u-${user.id}.${im.ext}`; fs.writeFileSync(path.join(dataDir('ids'), f), im.buf, { mode: 0o600 });
+    user.idFile = f; user.idStatus = 'pending'; user.idAt = now(); (user.uploads = user.uploads || []).push({ kind: 'id', bytes: im.buf.length, at: now(), file: f }); store.save();
+    return send(res, 200, { ok: true, idStatus: 'pending', bytes: im.buf.length });
+  }
+  if (p === '/api/me/vehicle' && m === 'POST') {
+    const type = String(body.type || '').trim().slice(0, 30); const plate = String(body.plate || '').trim().slice(0, 12); const color = String(body.color || '').trim().slice(0, 16);
+    if (!type) return fail(res, 400, 'اكتب نوع السيارة');
+    const old = user.vehicle || {}; let image = old.image || null; let bytes = 0;
+    if (body.image) { const im = imgData(body.image, 700 * 1024); if (!im) return fail(res, 400, 'صورة غير صالحة'); if (im.big) return fail(res, 413, 'الصورة كبيرة'); rmFile('private', old.image); image = `u-${user.id}-car-${Date.now().toString(36)}.${im.ext}`; fs.writeFileSync(path.join(dataDir('private'), image), im.buf, { mode: 0o600 }); bytes = im.buf.length; }
+    if (!image) return fail(res, 400, 'أضف صورة للسيارة');
+    user.vehicle = { type, color, plate, image, status: 'pending', at: now() }; (user.uploads = user.uploads || []).push({ kind: 'vehicle', bytes, at: now(), file: image }); store.save();
+    return send(res, 200, { ok: true, vehicle: user.vehicle, bytes });
   }
   if (p === '/api/me/lang' && m === 'POST') {   // لغة المستخدم: يختارها بنفسه، فتصله رسائله وفيديوهاته بها
     const L = String(body.lang || ''); if (!LANGS_ALL[L]) return fail(res, 400, 'لغة غير معروفة');
@@ -1029,7 +1044,7 @@ async function api(req, res, url) {
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
-    return send(res, 200, { user: { id: user.id, photo: user.photo || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user) || user.recOk === true, recOk: user.recOk === undefined ? null : !!user.recOk, eyeOk: user.eyeOk === undefined ? null : !!user.eyeOk, pendingLink: network.pendingFor(user.id), invited: Object.values(db().invites || {}).some((i) => i.userId === user.id && i.boundAt), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
+    return send(res, 200, { user: { id: user.id, photo: user.photo || null, vehicle: user.vehicle ? { type: user.vehicle.type, color: user.vehicle.color, plate: user.vehicle.plate, status: user.vehicle.status, hasImage: !!user.vehicle.image } : null, idStatus: user.idStatus || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user) || user.recOk === true, recOk: user.recOk === undefined ? null : !!user.recOk, eyeOk: user.eyeOk === undefined ? null : !!user.eyeOk, pendingLink: network.pendingFor(user.id), invited: Object.values(db().invites || {}).some((i) => i.userId === user.id && i.boundAt), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
   }
 
   const wpm = p.match(/^\/api\/workers\/([^/]+)\/profile$/);
