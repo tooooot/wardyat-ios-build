@@ -1248,7 +1248,7 @@ document.addEventListener('click', function (e) {
   function veh(p, me, k) {
     if (!p.vehicle && !(me && k == 't')) return '';
     var v = p.vehicle, st = v ? ({ verified: '✅ معتمدة', pending: '⏳ بانتظار الاعتماد', rejected: '❌ مرفوضة' })[v.status] || '' : '';
-    return sec('🚗 بيانات السيارة', (v ? '<div style="padding:4px 0">' + esc(v.type) + (v.color ? ' · ' + esc(v.color) : '') + (v.plate ? ' · <span dir=ltr>' + esc(v.plate) + '</span>' : '') + ' <small>' + st + '</small></div>' : '<div class=sub>لم تُضف بعد</div>') +
+    return sec('🚗 بيانات السيارة', (v ? '<b style="font-weight:500;display:block;padding:4px 0">' + esc(v.type) + (v.color ? ' · ' + esc(v.color) : '') + (v.plate ? ' · <span dir=ltr>' + esc(v.plate) + '</span>' : '') + ' <small>' + st + '</small></b>' : '<div class=sub>لم تُضف بعد</div>') +
       (me && k == 't' ? '<input id=mcT placeholder="نوع السيارة" value="' + esc(v ? v.type : '') + '" style="' + inp + '"><input id=mcC placeholder="اللون" value="' + esc(v ? v.color : '') + '" style="' + inp + '"><input id=mcP placeholder="رقم اللوحة" dir=ltr value="' + esc(v ? v.plate : '') + '" style="' + inp + '">' + obtn('📷 احفظ وأرفق صورة السيارة', 'rcMyCar(\'' + k + '\')') : ''));
   }
   function ownId(p, me, k) {
