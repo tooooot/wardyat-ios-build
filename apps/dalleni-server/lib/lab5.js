@@ -1100,9 +1100,9 @@ const SC={
   const up=await (await fetch(U+'/uploads?role=worker')).json(); if(!up.photo||!up.vehicle||!up.idStatus) fail('worker','الملف لم يكتمل بإرشاد الإصبع: '+JSON.stringify(up),{error:'تحقق قاعدة البيانات'});
   N++;KIND='see';cap('worker','انتهت مهمة «أكمل ملفك»');await sleep(2500);
   // ٢) الفني: راسل مديرك
-  await GOPEN('worker','راسل مديرك');
+  await GOPEN('worker','راسل محلك');
   await GS('worker','اضغط فريقي'); await tap('worker',['فريقي'],'يضغط «فريقي»',{timeout:10,after:2000});
-  await GS('worker','اضغط دائرة مديرك'); await tap('worker',['مشرف الحي'],'يضغط دائرة مديره',{timeout:10,after:1800});
+  await GS('worker','اضغط دائرة محلك'); await tap('worker',['محل تجربة'],'يضغط دائرة مديره',{timeout:10,after:1800});
   await GS('worker','اضغط مراسلة خاصة'); await tap('worker',['مراسلة خاصة'],'يضغط «مراسلة خاصة»',{timeout:10,after:2000});
   await see('worker',['🙂'],'فتحت المحادثة الموحّدة بالمشبك والإيموجي',15);
   await tap('worker',['رجوع'],'يرجع',{opt:1,timeout:5,after:1000}); await tap('worker',['رجوع'],'يرجع',{opt:1,timeout:5,after:1000});
