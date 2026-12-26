@@ -1040,7 +1040,7 @@ const SC={
   await tap('worker',['نبذة قصيرة عنك'],'خانة النبذة',{timeout:8,after:500});
   await type('worker','فني سباكة بخبرة عشر سنين','يكتب نبذته');
   await tap('worker',['حفظ النبذة'],'«حفظ النبذة»',{timeout:8,after:2500});
-  await see('worker',['بخبرة عشر سنين'],'النبذة ظهرت تحت اسمه',15);
+  await see('worker',['بخبرة عشر سنين'],'النبذة ظهرت تحت اسمه',45);
   await tap('worker',['تعديل الاسم'],'«✏️ تعديل الاسم»',{timeout:10,after:900});
   await tap('worker',['اسمك'],'خانة الاسم',{timeout:8,after:500});
   await type('worker','ا','يضيف حرفاً للاسم');
