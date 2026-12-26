@@ -834,9 +834,9 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (!window.GC) { if (c) c.remove(); if (p) p.remove(); return; }
     if (!p) { p = document.createElement('div'); p.id = 'gcPill'; p.style.cssText = 'position:fixed;left:8px;bottom:84px;z-index:10003;display:flex;gap:6px;direction:ltr'; p.innerHTML = '<span data-l=1 onclick="gcReplay()" style="width:38px;height:38px;border-radius:50%;background:#233d7b;color:#fff;text-align:center;line-height:38px;font-size:18px;box-shadow:0 2px 6px #0005;cursor:pointer">🔊</span><span data-l=1 onclick="gcSubToggle()" style="width:38px;height:38px;border-radius:50%;background:#233d7b;color:#fff;text-align:center;line-height:38px;font-size:18px;box-shadow:0 2px 6px #0005;cursor:pointer">📝</span>'; document.body.appendChild(p); }
     if (!subOn()) { if (c) c.remove(); return; }
-    if (!c) { c = document.createElement('div'); c.id = 'gcCap'; c.setAttribute('data-l', '1'); c.style.cssText = 'position:fixed;top:58px;left:50%;transform:translateX(-50%);max-width:70%;z-index:10003;background:#233d7bee;color:#fff;border-radius:12px;padding:3px 10px;font-size:11.5px;font-weight:700;text-align:center;direction:rtl'; document.body.appendChild(c); }
+    if (!c) { c = document.createElement('div'); c.id = 'gcCap'; c.style.cssText = 'position:fixed;top:58px;left:50%;transform:translateX(-50%);max-width:70%;z-index:10003;background:#233d7bee;color:#fff;border-radius:12px;padding:3px 10px;font-size:11.5px;font-weight:700;text-align:center;direction:rtl;pointer-events:none'; document.body.appendChild(c); }
     var n = window.GC.st.length, d = ''; for (var i = 0; i < n; i++) d += (window.GC.done || i < window.GC.i ? '●' : i == window.GC.i ? '◉' : '○');
-    c.innerHTML = '<span style="font-size:8px;letter-spacing:1px;opacity:.8;direction:ltr;unicode-bidi:isolate">' + d + '</span> <bdi data-l=1>' + (window.GC.t1 || '') + '</bdi>';
+    c.innerHTML = '<span style="font-size:8px;letter-spacing:1px;opacity:.8;direction:ltr;unicode-bidi:isolate">' + d + '</span> <bdi>' + (window.GC.t1 || '') + '</bdi>';
   };
   window.gcReplay = function () { if (window.GC && window.GC.t1) speak(window.GC.t1 + '. ' + (window.GC.t2 || '')); };
   window.gcSubToggle = function () { localStorage.setItem('gcSub', subOn() ? '0' : '1'); paintCap(); };
