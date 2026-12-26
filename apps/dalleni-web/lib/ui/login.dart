@@ -75,6 +75,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   Future<void> _social(String provider) async {
     setState(() { _err = null; _waiting = true; _cancel = false; });
     try {
+      // قانون المالك: لا دخول من الويب ولا من متصفح خارجي. الدخول من التطبيق فقط.
+      if (!inCapacitor) { if (mounted) setState(() => _err = 'الدخول من تطبيق معلم فقط. حمّله من المتجر ثم افتحه.'); return; }
       final sheet = await Native.canSheetFn();
       final j = await Api.post('/api/auth/start', {'provider': provider, if (sheet) 'sheet': true, if (ScreenLog.active) 'pkg': ScreenLog.testPackage});
       if (provider == 'google' && _googleNative) {
@@ -120,7 +122,12 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         if (r['status'] == 'ok') await session.loginWithToken(r['token'], _role);
         return;
       }
-      if (inApp == null) await launchUrl(Uri.parse(j['url']), mode: LaunchMode.externalApplication, webOnlyWindowName: inCapacitor ? '_self' : '_blank');
+      if (inApp == null) {
+        // لا نخرج إلى متصفح خارجي أبداً: نبقيه في التطبيق مع رسالة واضحة
+        try { await (await SharedPreferences.getInstance()).remove('pending_h'); } catch (_) {}
+        if (mounted) setState(() => _err = 'تعذّر فتح نافذة الدخول داخل التطبيق. أغلق التطبيق وافتحه من جديد، أو حدّثه من المتجر.');
+        return;
+      }
       for (var i = 0; i < 150 && !_cancel; i++) {
         await Future.delayed(const Duration(seconds: 2));
         final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
@@ -135,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     } on ApiError catch (e) {
       if (mounted) setState(() => _err = e.message);
     } catch (_) {
-      if (mounted) setState(() => _err = 'تعذّر فتح المتصفح لإكمال الدخول. تحقق من وجود متصفح على جوالك.');
+      if (mounted) setState(() => _err = 'تعذّر إكمال الدخول. أعد المحاولة.');
     } finally {
       if (mounted) setState(() => _waiting = false);
     }
