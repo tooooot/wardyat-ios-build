@@ -249,7 +249,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var sd = SEND[n];
     if (sd) {
       var txt = waText(it[sd[2]]) || (n == 4 ? '' : waText(it.wa));
-      h += (n == 3 ? '<div class=wait>وصلته الدعوة. ينتظر أن يسجّل بالرابط.</div>' : n == 2 ? '<div class=wait style="background:#e3edff">وصلته الرسالة الأولى. الخطوة التالية: فيديو التعريف بالتطبيق.</div>' : n == 4 ? '<div class=wait style="background:#e3f6ea">سجّل ✓ الخطوة التالية: أرسل له فيديو المهام.</div>' : '') + (txt ? '<div class=msg>' + htm(txt) + '</div>' : '<div class=wait>لا فيديو مهام بلغته بعد.</div>');
+      h += (n == 3 ? '<div class=wait>وصلته الدعوة. ينتظر أن يسجّل بالرابط.</div>' : n == 2 ? '<div class=wait style="background:#e3edff">وصلته الرسالة الأولى. الخطوة التالية: فيديو التعريف بالتطبيق.</div>' : n == 4 ? '<div class=wait style="background:#e3f6ea">سجّل ✓ الخطوة التالية: أرسل له فيديو المهام.</div>' : '') + (txt ? '' : '<div class=wait>لا فيديو مهام بلغته بعد.</div>');
       if (txt) h += TMASK ? '<div class=c style="border:2px solid #e8a600;background:#fff8e1;margin:8px 0"><b>هل أرسلتها لـ ' + nm + ' من واتساب؟</b><div style="display:flex;gap:8px;margin-top:8px"><div class=btn style="flex:1;margin:0;background:#1f7a4d" onclick="teamSendYes()">نعم</div><div class=btn style="flex:1;margin:0;background:#9aa3b5" onclick="teamSendNo()">لا</div></div></div>' : '<div class="btn wa" onclick="teamSend()">' + sd[1] + '</div>';
     } else if (n == 5) h += '<div class=wait>سجّل بالرابط ووصلته المهام. ينتظر أن ينضم ويبدأ العمل.</div>';
     else if (idle) h += '<div class=wait style="background:#fff3dc">سجّل لكنه لم يكمل ملفه. ينقصه: ' + miss.join('، ') + '. ذكّره من «مراسلة خاصة» بعد انضمامه.</div>';
@@ -1524,8 +1524,8 @@ document.addEventListener('click', function (e) {
       '<div id=prNm><b style="font-size:24px">' + esc(p.name || '') + '</b>' + (me ? ' <span data-l=1 onclick="rcEditName()" style="cursor:pointer;font-size:14px;color:#233d7b;font-weight:700">✏️ تعديل الاسم</span>' : '') + '</div><div class=sub data-l=1>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + (p.stTxt ? ' · ' + esc(p.stTxt) : '') + '</div>' +
       '<div id=prBio style="margin:8px auto 0;max-width:300px;color:#445;font-size:14px">' + (p.bio ? esc(p.bio) : '') + (me ? (p.bio ? ' ' : '') + '<span data-l=1 onclick="rcEditBio()" style="cursor:pointer;color:#233d7b;font-weight:700">' + (p.bio ? '✏️' : '✏️ أضف نبذة عنك') + '</span>' : '') + '</div>' + (stat.length ? '<div style="margin-top:6px;font-weight:800;color:#233d7b"><b>' + stat.join(' · ') + '</b></div>' : '') + (me && LABV ? upLine('photo') : '') +
       (me ? '' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', p.tdm ? 'rcChatOpen(\'' + p.uid + '\',\'' + esc(String(p.name || '')).replace(/'/g, '') + '\',\'' + esc(String(p.role || '')).replace(/'/g, '') + '\')' : 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + '</div>') + '</div>' +
-      (ns ? '<div class=btn onclick="' + ns[1] + '" style="margin:8px 12px;background:#c62828;position:relative">' + ns[0] + '<i style="position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#c62828;border:2px solid #fff"></i></div>' : '') +
-      (p.extra || '') + (me ? '<div class=btn data-l=1 id=prGuide onclick="rcGuide()" style="margin:10px 12px;background:#fff;color:#233d7b;border:2px solid #233d7b">🧭 مرشدك: يريك أين تضغط بالصوت</div>' : '') + '<div id=prAdm></div>' + infoSec(p, me) + (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + (me && !ISTECH && (window.APP || {}).role === 'cust' ? '' : veh(p, me) + idSec(p, me)) +
+      (ns ? '<div class=btn onclick="' + ns[1] + '" style="margin:8px 12px;background:#233d7b;position:relative">' + ns[0] + '<i style="position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#f5b700;border:2px solid #fff"></i></div>' : '') +
+      (p.extra || '') + '' + '<div id=prAdm></div>' + infoSec(p, me) + (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + (me && !ISTECH && (window.APP || {}).role === 'cust' ? '' : veh(p, me) + idSec(p, me)) +
       ((me || p.tdm) ? '' : sec('🖼️ الوسائط والمراسلة بيننا', '<div class=sub id=prMediaB>جارٍ التحميل…</div>', 'prMediaS')) + revCards(p, me) + '<div style="height:30px"></div>';
     document.body.appendChild(o);
     if (!me && p.uid) admLoad(p);
@@ -1641,4 +1641,20 @@ document.addEventListener('click', function (e) {
   reload(); loadMg();
   var _tl = window.__tmLoad; if (typeof _tl === 'function') window.__tmLoad = function () { _tl(); reload(); loadMg(); };
   document.addEventListener('click', function (e) { var t = e.target && e.target.closest && e.target.closest('#nav'); if (t) setTimeout(function () { if (window.__tmLoad) window.__tmLoad(); else reload(); }, 300); }, true);
+})();
+
+/* ===== توحيد مظهر «ملفي» والأزرار وبطاقة الحملة (قرار المالك 2026-12-26): لون واحد للإجراء، الأحمر لما يوقف فقط، لا تمرير أفقي ===== */
+(function () {
+  var s = document.createElement('style'); s.id = 'uxFix'; s.textContent =
+    'html,body,#app,#prsPg,#dmPg,#prSheet{overflow-x:hidden!important;max-width:100vw}' +
+    '.c,.msg,.wait,.sub,.tx,#prsPg div,#dmPg div{overflow-wrap:anywhere}' +
+    '#app .btn,#prsPg .btn,#dmPg .btn{padding:11px 14px;font-size:15px;border-radius:12px}' +
+    '#prsPg .btn{background:#233d7b!important;color:#fff!important;width:auto}' +
+    '#prsPg .btn[style*="#c62828"],#prsPg .btn[style*="c62828"]{background:#fff!important;color:#c62828!important;border:1.5px solid #c62828}' +
+    '#prsPg .btn[id=prAdmOk],#prsPg .btn.wa{background:#25d366!important}' +
+    '#app .c>.go,#app .c>button.go{padding:11px;font-size:15px;border-radius:12px;background:#233d7b}' +
+    '.wait{background:#f1f3f9!important;color:#445!important}' +
+    '.dd{background:#cfd5e3}.dd.d{background:#233d7b}.dd.cur{border-color:#233d7b;color:#233d7b}' +
+    '#gcH{font-size:22px;line-height:1;padding:0!important}';
+  document.head.appendChild(s);
 })();
