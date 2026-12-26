@@ -617,7 +617,8 @@ async function TASKS(r){
 
 async function GOPEN(r,task){
  await tap(r,['ملفي'],'يفتح «ملفي»',{opt:1,timeout:8,after:1500});
- await tap(r,['ملفي الشخصي','الصورة والمعرض والسيارة والهوية'],'«ملفي الشخصي»',{opt:1,timeout:6,after:1800});
+ await tap(r,['ملفي الشخصي'],'«ملفي الشخصي»',{opt:1,timeout:6,after:1800});
+ await tap(r,['الصورة والمعرض والسيارة والهوية'],'«ملفي الشخصي» (الصورة والمعرض والسيارة والهوية)',{opt:1,timeout:6,after:1800});
  await tap(r,['مرشدك'],'«🧭 مرشدك: يريك أين تضغط بالصوت»',{timeout:10,after:1200});
  await see(r,['الإصبع يريك'],'قائمة مرشدك: «الإصبع يريك أين تضغط وصوت يشرح. أنت من يضغط»',10);
  await tap(r,[task],'يختار المهمة «'+task+'»',{timeout:8,after:1800});
