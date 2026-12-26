@@ -821,7 +821,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     api('/api/me/case/' + id + '/dm').then(function (j) {
       var pre = KP[k], pe = (j.people || []).filter(function (q) { return String(q.party).indexOf(pre) === 0; })[0];
       if (!pe) { say('لا مراسلة خاصة مع هذا الشخص'); return; }
-      window.rcDmShow(pe.party);
+      if (pe.uid && window.rcChatOpen) window.rcChatOpen(pe.uid, pe.name, pe.role, { order: id }); else window.rcDmShow(pe.party);
     }).catch(function (e) { say(e.message); });
   };
   var DMT = null;
@@ -874,12 +874,12 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
 (function () {
   if (!window.APP) return;
   var api = function () { return window.__bh.api.apply(null, arguments); }, say = function () { return window.__bh.say.apply(null, arguments); }, esc = function (x) { return window.__bh.esc(x); };
-  var CT = null;
+  var CT = null, PHC = null;
   function hm(t) { if (!t) return ''; var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function chatShow(cfg) {
     var o = document.getElementById('dmPg'); if (o) o.remove(); clearInterval(window.__dmT); clearInterval(CT); window.__sumOpen = undefined;
     o = document.createElement('div'); o.id = 'dmPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:' + window.__navBottom() + 'px;z-index:9999;background:#f4f5f9;display:flex;flex-direction:column;direction:rtl';
-    o.innerHTML = '<div class=wah><span id=dmBk onclick="void 0" style="display:flex;align-items:center;cursor:pointer;position:relative"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><div class=waav id=dmAv>؟</div><div class=wat><b id=dmTt></b><small id=dmSb></small></div></div><div id=dmBn style="font-size:11.5px;background:#fff5c4;padding:6px 12px;color:#54656f;text-align:center"></div><div id=dmMs class=wab></div><div id=dmBox></div><div class=waf><div class=wacp><div class=wainp><span>🙂</span><input id=dmTx placeholder="' + esc(cfg.ph || 'اكتب رسالة…') + '"><span>📎</span></div><div class=wasend id=dmSend onclick="void 0"><span class=ms>send</span><em>' + esc(cfg.btn || 'إرسال') + '</em></div></div></div>';
+    o.innerHTML = '<div class=wah><span id=dmBk onclick="void 0" style="display:flex;align-items:center;cursor:pointer;position:relative"><span class=ms>arrow_forward</span><em style="position:absolute;opacity:0;font-size:1px;font-style:normal">رجوع</em></span><div class=waav id=dmAv>؟</div><div class=wat><b id=dmTt></b><small id=dmSb></small></div></div><div id=dmBn style="font-size:11.5px;background:#fff5c4;padding:6px 12px;color:#54656f;text-align:center"></div><div id=dmMs class=wab></div><div id=dmBox></div><div id=dmEmo style="display:none;background:#fff;border-top:1px solid #e4e7ee;padding:6px;text-align:center;font-size:24px;line-height:1.5"></div><div class=waf><div class=wacp><div class=wainp><span id=dmEm style="cursor:pointer">🙂</span><input id=dmTx placeholder="' + esc(cfg.ph || 'اكتب رسالة…') + '"><span id=dmClip style="cursor:pointer">📎</span></div><div class=wasend id=dmSend onclick="void 0"><span class=ms>send</span><em>' + esc(cfg.btn || 'إرسال') + '</em></div></div></div>';
     document.body.appendChild(o);
     document.getElementById('dmBk').onclick = function () { clearInterval(CT); o.remove(); };
     var setHead = function (t, sb, bn) { document.getElementById('dmTt').textContent = t || ''; document.getElementById('dmSb').textContent = sb || ''; document.getElementById('dmBn').textContent = bn || ''; document.getElementById('dmBn').style.display = bn ? '' : 'none'; document.getElementById('dmAv').textContent = String(t || '؟').charAt(0); };
@@ -893,9 +893,10 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
         if (x.sys && /^📋/.test(x.text || '')) { var ln = String(x.text).split('\n'); if (window.__sumOpen === undefined) window.__sumOpen = !!v.mine; sumH = '<div style="position:sticky;top:0;z-index:3;max-height:36vh;overflow:auto;background:#fff5c4;border-radius:10px;padding:6px 10px;margin:0 0 6px;box-shadow:0 1px 3px #0003;font-size:12.5px;white-space:pre-wrap;text-align:right"><div style="font-weight:800;cursor:pointer" onclick="window.__sumOpen=!window.__sumOpen;this.nextSibling.style.display=window.__sumOpen?\'block\':\'none\'">' + esc(ln[0]) + ' ▾</div><div style="display:' + (window.__sumOpen ? 'block' : 'none') + '">' + esc(ln.slice(1).join('\n')) + '</div></div>'; return; }
         if (x.sys) { h += '<div class="wsy msg" style="white-space:pre-wrap;text-align:right;max-width:94%">' + esc(x.text) + '</div>'; return; }
         var tick = x.mine ? '<i class="' + (x.read ? 'rd' : '') + '">' + (x.read ? '✓✓' : '✓') + '</i>' : '';
-        h += '<div class="wb msg ' + (x.mine ? 'me' : 'ot') + '" style="white-space:pre-wrap">' + (x.who && !x.mine ? '<b style="display:block;font-size:11px;color:#1f6feb;margin-bottom:2px">' + esc(x.who) + '</b>' : '') + esc(x.text || (x.photo ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + '<span class=wt>' + tick + (W && x.at ? W.hm(x.at) : '') + '</span></div>';
+        h += '<div class="wb msg ' + (x.mine ? 'me' : 'ot') + '" style="white-space:pre-wrap">' + (x.tag ? '<b style="display:block;font-size:10.5px;color:#8a5cf6;margin-bottom:2px">📋 ' + esc(x.tag) + '</b>' : '') + (x.who && !x.mine && !cfg.photoUrl ? '<b style="display:block;font-size:11px;color:#1f6feb;margin-bottom:2px">' + esc(x.who) + '</b>' : '') + (x.photo && cfg.photoUrl ? '<img data-ph="' + esc(cfg.photoUrl(x.photo)) + '" style="display:block;max-width:100%;width:210px;border-radius:10px;margin-bottom:4px;background:#ddd;min-height:60px">' : '') + esc(x.text || (x.photo && !cfg.photoUrl ? '📷 صورة' : x.voice ? '🎤 رسالة صوتية' : '')) + '<span class=wt>' + tick + (W && x.at ? W.hm(x.at) : '') + '</span></div>';
       });
       m.innerHTML = sumH + (h || (sumH ? '' : '<div class="wsy msg">لا رسائل بعد. اكتب أول رسالة</div>'));
+      m.querySelectorAll('img[data-ph]').forEach(function (im) { var u = im.getAttribute('data-ph'); PHC = window.__phc = window.__phc || {}; if (PHC[u]) { im.src = PHC[u]; return; } fetch(window.APP.api + u, { headers: { authorization: 'Bearer ' + window.APP.token } }).then(function (r) { return r.blob(); }).then(function (b) { PHC[u] = URL.createObjectURL(b); im.src = PHC[u]; }).catch(function () {}); });
       if (near || first) { m.scrollTop = m.scrollHeight; first = 0; }
       var tx = document.getElementById('dmTx'); if (tx && v.readOnly) { tx.disabled = true; tx.placeholder = (v.level === 'closed' ? 'أُغلقت المشكلة بقرار · لا يلزمك أي إجراء' : (v.banner || 'المراسلة مقفلة')); }
       BOX = v.box || []; drawBox();
@@ -932,7 +933,26 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     };
     document.getElementById('dmSend').onclick = go;
     document.getElementById('dmTx').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+    var EM = '😀 😂 😍 🙏 👍 👌 ❤️ 🌹 😊 🤝 😅 😢 😡 👏 🔧 🚰 ⚡ ✅ ⏰ 📍 🚗 💰 🙌 😉'.split(' '), emo = document.getElementById('dmEmo');
+    emo.innerHTML = EM.map(function (e) { return '<span data-l=1 style="display:inline-block;padding:2px 6px;cursor:pointer" onclick="__dmEmo(\'' + e + '\')">' + e + '</span>'; }).join('');
+    document.getElementById('dmEm').onclick = function () { emo.style.display = emo.style.display === 'none' ? 'block' : 'none'; };
+    window.__dmEmo = function (e) { var i = document.getElementById('dmTx'); if (!i || i.disabled) return; i.value += e; i.focus(); };
+    document.getElementById('dmClip').onclick = function () {
+      if (!cfg.sendPhoto) { say('الصور غير متاحة في هذه المحادثة'); return; }
+      var HD = (function () { var w = window; try { while (w !== w.parent && w.parent.location.origin === w.location.origin) w = w.parent; } catch (e) {} return w.document; })(); var inp = HD.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none'; HD.body.appendChild(inp);
+      inp.onchange = function () { var f = inp.files && inp.files[0]; inp.remove(); if (!f) return; var fr = new FileReader(); fr.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cfg.sendPhoto(c.toDataURL('image/jpeg', 0.72)).then(function () { first = 1; load(); }).catch(function (e) { say(e.message || 'تعذّر إرسال الصورة'); }); }; im.src = fr.result; }; fr.readAsDataURL(f); };
+      inp.click();
+    };
   }
+  /* محادثة خاصة واحدة لكل شخصين: كل رسائلهما (الفريق وكل طلب) في صفحة واحدة بتصميم محادثة الطلب */
+  window.rcChatOpen = function (uid, name, sub, ctx) {
+    ctx = ctx || {}; var base = '/api/me/chat/' + encodeURIComponent(uid);
+    chatShow({ title: name || '', sub: sub || '', banner: '', ph: 'اكتب رسالة خاصة…', btn: 'إرسال خاص',
+      load: function () { return api(base + (ctx.order ? '?order=' + encodeURIComponent(ctx.order) : '')); },
+      send: function (t) { return api(base, { method: 'POST', body: JSON.stringify({ text: t, order: ctx.order || '' }) }); },
+      sendPhoto: function (u) { return api(base, { method: 'POST', body: JSON.stringify({ photo: u, order: ctx.order || '' }) }); },
+      photoUrl: function (n) { return base + '/file/' + encodeURIComponent(n); } });
+  };
   window.rcChatShow = chatShow;
   window.rcDmShow = function (party) {
     var id = window.__rcCur().id, base = '/api/me/case/' + id + '/dm/' + encodeURIComponent(party);
@@ -946,6 +966,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
       return chatShow({ title: it.title, sub: it.tag || 'محادثة خاصة', banner: 'محادثة خاصة بينكما فقط. إن فُتحت شكوى على هذا الطلب يطّلع عليها من يقرر فيها.', ph: 'اكتب رسالة خاصة…', btn: 'إرسال خاص',
         load: function () { return api(base); }, send: function (t) { return api(base, { method: 'POST', body: JSON.stringify({ text: t }) }); } });
     }
+    if (k === 'person') return window.rcChatOpen(it.uid, it.title, it.tag);
     if (k === 'request') return window.openReal(it.requestId);
     if (k === 'support') {
       return chatShow({ title: 'راسلنا', sub: 'فريق الدعم يرد عليك هنا', banner: '', ph: 'اكتب رسالتك للدعم…',
@@ -967,8 +988,8 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     TH.length = 0;
     (j.items || []).forEach(function (it) {
       TH.push({ id: String(it.key), av: AVk[it.kind] || '👤', n: it.title || '', l: it.sub || '', t: hm(it.at), u: it.unread || 0, pin: it.pinned ? 1 : 0, m: [['o', it.sub || '']], sub: '', real: it });
-      (it.dms || []).forEach(function (x) { TH.push({ id: String(x.key), av: '💬', n: x.title + ' · ' + (it.title || ''), l: (x.tag || 'خاص') + (x.sub ? ' · ' + x.sub : ''), t: hm(x.at), u: x.unread || 0, pin: 0, m: [['o', x.sub || '']], sub: '', real: x }); });
     });
+    (j.persons || []).forEach(function (x) { TH.push({ id: String(x.key), av: '💬', n: x.title + ' · ' + (x.tag || ''), l: x.sub || '', t: hm(x.at), u: x.unread || 0, pin: 0, m: [['o', x.sub || '']], sub: '', real: x }); });
     if (window.TAB === 'msg') try { window.draw(); } catch (e) {}
   }).catch(function () {}); };
   setTimeout(_load, 2500); setInterval(_load, 20000);
@@ -1025,6 +1046,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     if (!CUR) return; var id = CUR.id, pre = { c: 'c', t: 't.', s: 's', a: 'a', m: 'm' }[k];
     api('/api/me/case/' + id + '/dm').then(function (j) {
       var pe = (j.people || []).filter(function (q) { return String(q.party).indexOf(pre) === 0; })[0]; if (!pe) { window.__bh.say('لا مراسلة خاصة مع هذا الشخص'); return; }
+      if (pe.uid && window.rcChatOpen) { window.rcChatOpen(pe.uid, pe.name, pe.role, { order: id }); return; }
       var base = '/api/me/case/' + id + '/dm/' + encodeURIComponent(pe.party);
       window.rcChatShow({ title: '', sub: '', banner: '', ph: 'اكتب رسالة خاصة…', btn: 'إرسال خاص', load: function () { return api(base); }, send: function (t) { return api(base, { method: 'POST', body: JSON.stringify({ text: t }) }); } });
     }).catch(function (e) { window.__bh.say(e.message); });
@@ -1334,7 +1356,7 @@ document.addEventListener('click', function (e) {
       (me ? '<span onclick="rcMyPhoto()" style="position:absolute;bottom:0;left:0;width:38px;height:38px;border-radius:50%;background:#25a244;color:#fff;line-height:38px;font-size:19px;cursor:pointer;box-shadow:0 1px 4px #0004">📷</span>' : '') + '</div>' +
       '<b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub data-l=1>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + (p.stTxt ? ' · ' + esc(p.stTxt) : '') + '</div>' +
       (stat.length ? '<div style="margin-top:6px;font-weight:800;color:#075e54"><b>' + stat.join(' · ') + '</b></div>' : '') + (me ? upLine('photo') : '') +
-      (me ? '' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', p.tdm ? 'tcDm(\'' + p.tdm[0] + '\',\'' + p.tdm[1] + '\',\'' + esc(String(p.name || '')).replace(/'/g, '') + '\')' : 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + '</div>') + '</div>' +
+      (me ? '' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', p.tdm ? 'rcChatOpen(\'' + p.uid + '\',\'' + esc(String(p.name || '')).replace(/'/g, '') + '\',\'' + esc(String(p.role || '')).replace(/'/g, '') + '\')' : 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + '</div>') + '</div>' +
       (ns ? '<div class=btn onclick="' + ns[1] + '" style="margin:8px 12px;background:#c62828;position:relative">' + ns[0] + '<i style="position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#c62828;border:2px solid #fff"></i></div>' : '') +
       (p.extra || '') + (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + veh(p, me) + idSec(p, me) +
       ((me || p.tdm) ? '' : sec('🖼️ الوسائط والمراسلة بيننا', '<div class=sub id=prMediaB>جارٍ التحميل…</div>', 'prMediaS')) + ((!me && revs) ? sec('💬 آراء العملاء', revs) : '') + '<div style="height:30px"></div>';
@@ -1415,7 +1437,7 @@ document.addEventListener('click', function (e) {
   window.tcOpen = function () {
     var n = NODES[CUR]; if (!n || !window.rcTeamProfile) return;
     var kids = (n.children || []).length ? secx('👥 فريقه (' + ar(n.children.length) + ')', n.children.map(function (k) { return row(k, 0); }).join('')) : '';
-    window.rcTeamProfile({ name: n.name, phone: n.phone, photo: n.photo, rating: n.rating, ratingCount: n.ratingCount, jobs: n.jobs, role: KIND[n.kind], online: n.state == 'paused' ? null : n.state == 'on', stTxt: n.state == 'paused' ? '⏸ موقوف' : '', tdm: n.kind == 'group' ? null : [n.kind, n.id], k: n.kind == 'shop' ? 's' : n.kind == 'sup' ? 'a' : 't', extra: ask() + kids + controls(n) });
+    window.rcTeamProfile({ name: n.name, phone: n.phone, photo: n.photo, rating: n.rating, ratingCount: n.ratingCount, jobs: n.jobs, role: KIND[n.kind], online: n.state == 'paused' ? null : n.state == 'on', stTxt: n.state == 'paused' ? '⏸ موقوف' : '', tdm: n.kind == 'group' ? null : [n.kind, n.id], uid: n.uid, k: n.kind == 'shop' ? 's' : n.kind == 'sup' ? 'a' : 't', extra: ask() + kids + controls(n) });
   };
   window.tcClose = function () { var o = document.getElementById('prsPg'); if (o) o.remove(); CUR = null; reload(); };
   window.tcNode = function (id) { var n = NODES[id]; if (!n || n.kind == 'group') return; CUR = id; ASK = null; MOVE = false; window.tcOpen(); reload(function () { if (CUR === id && NODES[id] && document.getElementById('prsPg')) window.tcOpen(); }); };
@@ -1445,7 +1467,7 @@ document.addEventListener('click', function (e) {
   window.pTeam = function () {
     var h = _p();
     if (MGR && window.TV === 'tree') { var k = h.indexOf('</div>'); h = (k > 0 ? h.slice(0, k + 6) : '') + renderTree(); }
-    if ((A.role === 'tech' || A.role === 'shop') && MG && (MG.items || []).length) h += '<div class=c style="margin-top:10px"><b>من يديرني</b><div class=sub>اضغط دائرته لفتح ملفه والمراسلة منه</div>' + MG.items.map(function (m, i) { TCP[i] = { name: m.name, phone: m.phone, photo: m.photo, role: m.role, tdm: ['self', ''], k: 'm' }; return '<div onclick="tcProf(' + i + ')" style="margin-top:8px;overflow:hidden;cursor:pointer"><span style="float:right;margin-left:10px;width:40px;height:40px;line-height:40px;border-radius:50%;text-align:center;color:#fff;font-weight:800;font-size:18px;background:' + (m.photo ? 'url(' + esc(m.photo) + ') center/cover' : '#233d7b') + '">' + (m.photo ? '' : esc(String(m.name || '؟').charAt(0))) + '</span><b>' + esc(m.name) + '</b><div class=sub>' + esc(m.role) + '</div></div>'; }).join('') + '</div>';
+    if ((A.role === 'tech' || A.role === 'shop') && MG && (MG.items || []).length) h += '<div class=c style="margin-top:10px"><b>من يديرني</b><div class=sub>اضغط دائرته لفتح ملفه والمراسلة منه</div>' + MG.items.map(function (m, i) { TCP[i] = { name: m.name, phone: m.phone, photo: m.photo, role: m.role, tdm: ['self', ''], uid: m.userId, k: 'm' }; return '<div onclick="tcProf(' + i + ')" style="margin-top:8px;overflow:hidden;cursor:pointer"><span style="float:right;margin-left:10px;width:40px;height:40px;line-height:40px;border-radius:50%;text-align:center;color:#fff;font-weight:800;font-size:18px;background:' + (m.photo ? 'url(' + esc(m.photo) + ') center/cover' : '#233d7b') + '">' + (m.photo ? '' : esc(String(m.name || '؟').charAt(0))) + '</span><b>' + esc(m.name) + '</b><div class=sub>' + esc(m.role) + '</div></div>'; }).join('') + '</div>';
     return h;
   };
   reload(); loadMg();
