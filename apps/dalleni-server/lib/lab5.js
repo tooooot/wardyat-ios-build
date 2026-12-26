@@ -925,7 +925,8 @@ const SC={
   await tap('worker',['اكتب رسالة'],'خانة الرسالة',{timeout:8,after:500});
   await type('worker','حاضر','يكتب رسالة');
   await tap('worker',['إرسال خاص'],'يرسل',{timeout:8,after:1500});
-  await tap('worker',['رجوع'],'يرجع',{timeout:6,after:1000});
+  await tap('worker',['رجوع'],'يرجع من المحادثة',{timeout:6,after:1000});
+  await tap('worker',['رجوع'],'يرجع من ملف مشرفه',{opt:1,timeout:6,after:1000});
   let t1=await (await fetch(U+'/teamstate?role=worker')).json(); log({thread:t1.msgs});
   if(!t1.msgs.some(x=>/مرحبا/.test(x))||!t1.msgs.some(x=>/حاضر/.test(x))) fail('worker','رسائل الفني لمديريه لم تُحفظ: '+t1.msgs.join(' | '),{error:'تحقق قاعدة البيانات'});
   // الفني يدعو زميله ويبني فريقه
