@@ -860,7 +860,7 @@ const SC={
   N++;KIND='see';cap('area','شجرة المشرف: المحل تحته');await sleep(2500);
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:2000});
   await tap('owner',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:8,after:2500});
-  {const U=location.pathname.replace(/\\/$/,'');log({tree:await (await fetch(U+'/tree?role=owner')).json()})}
+  {const U=location.pathname.replace(/\\/$/,'');const T=await (await fetch(U+'/tree?role=owner')).json();if(!T.ok||!T.rows.some(x=>/shop:فلان محل/.test(x))) fail('owner','شجرة المالك من الخادم لا تضم المحل: '+JSON.stringify(T),{error:'تحقق الشجرة'})}
   await tap('owner',['فلان مشرف'],'المالك يفتح صفحة المشرف',{timeout:10,after:1800});
   await see('owner',['فلان محل'],'المحل ظاهر تحت المشرف في فريقه من شجرة المالك',15);
   N++;KIND='see';cap('owner','صفحة المشرف عند المالك: المحل في فريقه');await sleep(3000)},
@@ -930,7 +930,7 @@ const SC={
   await see('area',['فلان زميل'],'الزميل في شجرة المشرف تحت محله',20);
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await tap('owner',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
-  {const U=location.pathname.replace(/\\/$/,'');log({tree:await (await fetch(U+'/tree?role=owner')).json()})}
+  {const U=location.pathname.replace(/\\/$/,'');const T=await (await fetch(U+'/tree?role=owner')).json();if(!T.ok||!T.rows.some(x=>/shop:فلان محل/.test(x))) fail('owner','شجرة المالك من الخادم لا تضم المحل: '+JSON.stringify(T),{error:'تحقق الشجرة'})}
   await tap('owner',['فلان مشرف'],'المالك يفتح صفحة المشرف',{timeout:10,after:1800});
   await see('owner',['فلان محل'],'المحل في فريق المشرف',15);
   N++;KIND='see';cap('owner','المالك: المشرف ومحله');await sleep(3000)},
