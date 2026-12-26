@@ -809,7 +809,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   var hook = function (fn) { var o = window[fn]; if (typeof o !== 'function' || o.__gv2) return; window[fn] = function () { FL[fn] = 1; return o.apply(this, arguments); }; window[fn].__gv2 = 1; };
   var doneFn = function (spec) {
     var m = String(spec).match(/^(\w+):([\s\S]*)$/), k = m[1], v = m[2];
-    var body = function () { return ['app', 'prsPg', 'dmPg', 'prSheet'].map(function (i) { var e = document.getElementById(i); return e ? e.innerText || '' : ''; }).join('\n'); };
+    var body = function () { var ov = ['prSheet', 'dmPg', 'prsPg'].map(function (i) { return document.getElementById(i); }).filter(Boolean)[0], e = ov || document.getElementById('app'); return e ? e.innerText || '' : ''; };
     if (k === 'tab') return function () { return window.TAB == v; };
     if (k === 'tv') return function () { return window.TV == v; };
     if (k === 'el') return function () { return !!document.getElementById(v); };
