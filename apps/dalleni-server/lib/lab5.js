@@ -1040,7 +1040,7 @@ const SC={
   await tap('worker',['نبذة قصيرة عنك'],'خانة النبذة',{timeout:8,after:500});
   await type('worker','فني سباكة بخبرة عشر سنين','يكتب نبذته');
   await tap('worker',['حفظ النبذة'],'«حفظ النبذة»',{timeout:8,after:2500});
-  await see('worker',['بخبرة عشر سنين'],'النبذة ظهرت تحت اسمه',45);
+  { let ok=0,uu; for(let i=0;i<30&&!ok;i++){ uu=await (await fetch(U+'/uploads?role=worker')).json(); ok=/بخبرة عشر سنين/.test(uu.bio||'')?1:0; if(!ok) await sleep(1000);} if(!ok) fail('worker','النبذة لم تُحفظ في قاعدة البيانات: '+(uu&&uu.bio),{error:'تحقق'}); N++;KIND='see';cap('worker','النبذة حُفظت في قاعدة البيانات'); await sleep(1500); }
   await tap('worker',['تعديل الاسم'],'«✏️ تعديل الاسم»',{timeout:10,after:900});
   await tap('worker',['اسمك'],'خانة الاسم',{timeout:8,after:500});
   await type('worker','ا','يضيف حرفاً للاسم');
@@ -1658,7 +1658,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   if (upl && req.method === 'GET') {
     if (upl[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
     const db = d(); const L = db.lab5 || {}; const rk = url.searchParams.get('role') || 'area'; const u = db.users[(L.as || {})[rk] || (L.users || {})[rk]];
-    const sub = { photo: 'photos', id: 'ids', vehicle: 'private' }; const out = { ok: !!u, name: u && u.name, uploads: [], vehicle: null, idStatus: null, photo: null };
+    const sub = { photo: 'photos', id: 'ids', vehicle: 'private' }; const out = { ok: !!u, name: u && u.name, bio: u && u.bio, uploads: [], vehicle: null, idStatus: null, photo: null };
     const wk = u && Object.values(db.workers || {}).find((x) => x.userId === u.id); const V = (wk && wk.vehicle) || (u && u.vehicle); if (V) out.vehicle = { type: V.type, plate: V.plate, status: V.status };
     if (u) { out.idStatus = (wk && wk.idStatus && wk.idStatus !== 'none' ? wk.idStatus : null) || u.idStatus || null; out.photo = (wk && wk.photo) || u.photo || null; }
     for (const x of (u && u.uploads) || []) { let size = null; try { size = fs.statSync(path.join(dir, sub[x.kind], path.basename(x.file))).size; } catch (_) {} out.uploads.push({ kind: x.kind, bytes: x.bytes, onDisk: size }); }
