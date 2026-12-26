@@ -1110,7 +1110,7 @@ const SC={
   await GOPEN('shop','ادعُ شخصاً لفريقك');
   await GS('shop','اضغط فريقي'); await tap('shop',['فريقي'],'المحل يضغط «فريقي»',{timeout:10,after:2000});
   await GS('shop','اضغط الحملة'); await tap('shop',['الحملة'],'يضغط «الحملة»',{timeout:10,after:1800});
-  await GS('shop','اضغط ادعُ شخصاً آخر'); await tap('shop',['ادعُ شخصاً آخر'],'يضغط',{timeout:10,after:1200});
+  await GS('shop','اضغط ادعُ شخصاً آخر'); await tap('shop',['ادعُ شخصاً آخر'],'يضغط',{opt:1,timeout:6,after:1200});
   await tap('shop',['الاسم'],'خانة الاسم',{after:500}); await type('shop','فلان فني (تجربة)','يكتب الاسم');
   await tap('shop',['05xxxxxxxx','الجوال 05'],'خانة الجوال',{after:500}); await type('shop','0500000081','يكتب الجوال');
   await GS('shop','اضغط أضِف'); await tap('shop',['أضِف','أضف'],'يضغط «أضِف»',{timeout:10,after:2500});
