@@ -784,6 +784,83 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   };
 })();
 
+/* ===== مرشدك v2 (2026-12-26): إصبع نابض + حلقة حول الزر الحقيقي + جملة صوتية قصيرة لكل خطوة. الإصبع ينتظر ضغطة المستخدم ولا يضغط عنه.
+   لا نص يغطي الأزرار: الترجمة صغيرة في الأعلى وتُشغَّل/تُطفأ بـ📝، وإعادة الجملة بـ🔊. الخطوات من guide_v2.json والصوت من voice/guide.json ===== */
+(function () {
+  if (!window.APP || !window.gcGuides) return;
+  var G = window.gcGuides, A = window.APP, say0 = function (m) { try { window.__bh.say(m); } catch (e) {} };
+  var LABV = (function () { try { return /\/lab5\//.test((window.top || window).location.pathname); } catch (e) { return false; } })();
+  var VM = {}, AU = null, GV = null;
+  var ld = function (u, cb) { fetch(u).then(function (r) { return r.json(); }).then(cb).catch(function () {}); };
+  ld('voice/guide.json', function (j) { VM = j; });
+  var css = document.createElement('style'); css.textContent = '#fg{z-index:10002!important}#gcRing{display:none!important}'; document.head.appendChild(css);
+  /* البحث داخل النوافذ المفتوحة فوق التطبيق (الملف الشخصي، المحادثة، القوائم) */
+  var _df = window.dmFind;
+  window.dmFind = function (spec) {
+    var ov = document.getElementById('prSheet') || document.getElementById('dmPg') || document.getElementById('prsPg');
+    if (ov && String(spec).indexOf('nav:') !== 0 && spec !== '🔔') {
+      var best = null, bl = 1e9, all = ov.querySelectorAll('*');
+      for (var i = 0; i < all.length; i++) { var e = all[i]; if (!e.getAttribute('onclick') && !e.onclick) continue; var t = e.innerText || ''; if (t.indexOf(spec) < 0) continue; var r = e.getBoundingClientRect(); if (!r.width || !r.height) continue; if (t.length < bl) { bl = t.length; best = e; } }
+      if (best) return best;
+    }
+    return _df(spec);
+  };
+  var FL = {};
+  var hook = function (fn) { var o = window[fn]; if (typeof o !== 'function' || o.__gv2) return; window[fn] = function () { FL[fn] = 1; return o.apply(this, arguments); }; window[fn].__gv2 = 1; };
+  var doneFn = function (spec) {
+    var m = String(spec).match(/^(\w+):([\s\S]*)$/), k = m[1], v = m[2];
+    var body = function () { return (document.body.innerText || ''); };
+    if (k === 'tab') return function () { return window.TAB == v; };
+    if (k === 'tv') return function () { return window.TV == v; };
+    if (k === 'el') return function () { return !!document.getElementById(v); };
+    if (k === 'noel') return function () { return !document.getElementById(v); };
+    if (k === 'txt') return function () { return body().indexOf(v) >= 0; };
+    if (k === 'notxt') return function () { return body().indexOf(v) < 0; };
+    if (k === 'sel') return function () { return !!document.querySelector(v); };
+    if (k === 'call') { var fns = v.split(','); return function () { fns.forEach(hook); return fns.some(function (f) { return FL[f]; }); }; }
+    return function () { return false; };
+  };
+  var reset = function (spec) { var m = String(spec).match(/^call:([\s\S]*)$/); if (m) m[1].split(',').forEach(function (f) { FL[f] = 0; hook(f); }); };
+  var build = function (g) {
+    return { t: g.t, roles: g.roles, st: function () { return g.steps.map(function (s) { return [s.say, s.find, doneFn(s.done), function () { reset(s.done); }]; }); }, mn: g.steps.map(function (s) { return s.mn; }) };
+  };
+  ld('guide_v2.json', function (j) { GV = j; Object.keys(j.tasks).forEach(function (k) { G['v2_' + k] = build(j.tasks[k]); }); delete G.tree; });
+  /* الصوت والترجمة */
+  var cap = function () { var c = document.getElementById('gcCap'); return c; };
+  var subOn = function () { return LABV || localStorage.getItem('gcSub') === '1'; };
+  var speak = function (text) { try { if (AU) AU.pause(); var f = VM[text]; if (!f) return; AU = new Audio('voice/' + f); AU.play().catch(function () {}); } catch (e) {} };
+  var paintCap = function () {
+    var c = document.getElementById('gcCap'), p = document.getElementById('gcPill');
+    if (!window.GC) { if (c) c.remove(); if (p) p.remove(); return; }
+    if (!p) { p = document.createElement('div'); p.id = 'gcPill'; p.style.cssText = 'position:fixed;left:8px;bottom:84px;z-index:10003;display:flex;gap:6px;direction:ltr'; p.innerHTML = '<span data-l=1 onclick="gcReplay()" style="width:38px;height:38px;border-radius:50%;background:#233d7b;color:#fff;text-align:center;line-height:38px;font-size:18px;box-shadow:0 2px 6px #0005;cursor:pointer">🔊</span><span data-l=1 onclick="gcSubToggle()" style="width:38px;height:38px;border-radius:50%;background:#233d7b;color:#fff;text-align:center;line-height:38px;font-size:18px;box-shadow:0 2px 6px #0005;cursor:pointer">📝</span>'; document.body.appendChild(p); }
+    if (!subOn()) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement('div'); c.id = 'gcCap'; c.style.cssText = 'position:fixed;top:4px;left:50%;transform:translateX(-50%);max-width:62%;z-index:10003;background:#233d7bee;color:#fff;border-radius:12px;padding:3px 10px;font-size:11.5px;font-weight:700;text-align:center;pointer-events:none;direction:rtl'; document.body.appendChild(c); }
+    var n = window.GC.st.length, d = ''; for (var i = 0; i < n; i++) d += (window.GC.done || i < window.GC.i ? '●' : i == window.GC.i ? '◉' : '○');
+    c.innerHTML = '<span style="font-size:8px;letter-spacing:1px;opacity:.8;direction:ltr;unicode-bidi:isolate">' + d + '</span> <bdi>' + (window.GC.t1 || '') + '</bdi>';
+  };
+  window.gcReplay = function () { if (window.GC && window.GC.t1) speak(window.GC.t1 + '. ' + (window.GC.t2 || '')); };
+  window.gcSubToggle = function () { localStorage.setItem('gcSub', subOn() && !LABV ? '0' : '1'); paintCap(); };
+  window.gcBubble = function (t, m, fin) {
+    var GC = window.GC; if (!GC) return; GC.t1 = t; GC.t2 = m;
+    var s = GC.st[GC.i]; if (s && typeof s[3] === 'function') { try { s[3](); } catch (e) {} }
+    var e = document.getElementById('ttl'); if (e && e.children.length) { e.textContent = GC.pt || ''; }
+    paintCap(); clearTimeout(window.__gcST); window.__gcST = setTimeout(function () { if (window.GC && window.GC.t1 === t) speak(t + '. ' + (m || '')); }, 150);
+  };
+  var _end = window.gcEnd; window.gcEnd = function () { try { if (AU) AU.pause(); } catch (e) {} _end.apply(this, arguments); paintCap(); };
+  /* قائمة المهام لكل دور (بدل قائمة الفني والمحل القديمة) */
+  var _tog = window.gcToggle;
+  window.gcToggle = function () {
+    if (window.GC) return _tog.apply(this, arguments);
+    var ks = Object.keys(G).filter(function (k) { return (G[k].roles || []).indexOf(window.R) >= 0 && /^v2_/.test(k); });
+    if (!ks.length) return _tog.apply(this, arguments);
+    var o = document.getElementById('gcMenu'); if (o) { o.remove(); return; }
+    var others = Object.keys(G).filter(function (k) { return (G[k].roles || []).indexOf(window.R) >= 0 && !/^v2_/.test(k); });
+    var d = document.createElement('div'); d.id = 'gcMenu'; d.style.cssText = 'position:absolute;z-index:80;left:10px;right:10px;top:70px;background:#fff;border-radius:16px;box-shadow:0 8px 30px #0005;padding:12px;max-height:70%;overflow:auto';
+    d.innerHTML = '<b style="display:block;margin-bottom:4px">🧭 مرشدك</b><div class=sub style="margin-bottom:6px">الإصبع يريك أين تضغط وصوتٌ يشرح. أنت من يضغط.</div>' + ks.concat(others).map(function (k, i) { return '<div class=btn id=gcM' + i + ' style="margin:6px 0" onclick="document.getElementById(\'gcMenu\').remove();gcStartKey(\'' + k + '\')">' + G[k].t + '</div>'; }).join('');
+    document.getElementById('app').appendChild(d);
+  };
+})();
+
 /* ملف العضو في قروب الطلب: آراء العملاء والأوسمة + «مراسلة خاصة» (قرار المالك 2026-12-21) */
 (function () {
   var _p = window.rcPerson; if (!_p) return;
@@ -1309,6 +1386,7 @@ document.addEventListener('click', function (e) {
   window.rcMyGal = function () { upImg(800, 0.75, function (u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ image: u }) }).then(after()).catch(function (e) { say(e.message); }); }); };
   window.rcMyGalDel = function (k, u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ remove: u }) }).then(after()).catch(function (e) { say(e.message); }); };
   window.rcMyId = function () { upImg(1400, 0.8, function (u) { send('id', ISTECH ? '/api/worker/identity' : '/api/me/identity', { image: u }, u); }); };
+  window.rcCarFocus = function () { var e = document.getElementById('mcT'); if (e) { e.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(function () { try { e.focus(); } catch (x) {} }, 400); } };
   window.rcMyCar = function () {
     var g = function (i) { return ((document.getElementById(i) || {}).value || '').trim(); }, type = g('mcT'), color = g('mcC'), plate = g('mcP');
     if (!type) { say('اكتب نوع السيارة'); return; }
@@ -1336,7 +1414,7 @@ document.addEventListener('click', function (e) {
   function nextStep(p) {
     if (!p.photo) return ['📷 أضف صورتك', 'rcMyPhoto()'];
     if (!(p.idStatus == 'verified' || p.idStatus == 'approved' || (p.idStatus && p.idStatus != 'none'))) return ['🪪 ارفع صورة هويتك', 'rcMyId()'];
-    if (!p.vehicle) return ['🚗 أضف بيانات سيارتك', 'document.getElementById(\'mcT\').scrollIntoView({behavior:\'smooth\',block:\'center\'})'];
+    if (!p.vehicle) return ['🚗 أضف بيانات سيارتك', 'rcCarFocus()'];
     if (ISTECH && !(p.gallery || []).length) return ['🖼️ أضف صورة إلى معرضك', 'rcMyGal()'];
     return null;
   }
