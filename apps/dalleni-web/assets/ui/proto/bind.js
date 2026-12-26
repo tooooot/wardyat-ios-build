@@ -1387,6 +1387,7 @@ document.addEventListener('click', function (e) {
   window.rcMyGal = function () { upImg(800, 0.75, function (u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ image: u }) }).then(after()).catch(function (e) { say(e.message); }); }); };
   window.rcMyGalDel = function (k, u) { api('/api/worker/gallery', { method: 'POST', body: JSON.stringify({ remove: u }) }).then(after()).catch(function (e) { say(e.message); }); };
   window.rcMyId = function () { upImg(1400, 0.8, function (u) { send('id', ISTECH ? '/api/worker/identity' : '/api/me/identity', { image: u }, u); }); };
+  window.rcGuide = function () { var o = document.getElementById('prsPg'); if (o) o.remove(); setTimeout(function () { window.gcToggle(); }, 100); };
   window.rcCarFocus = function () { var e = document.getElementById('mcT'); if (e) { e.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(function () { try { e.focus(); } catch (x) {} }, 400); } };
   window.rcMyCar = function () {
     var g = function (i) { return ((document.getElementById(i) || {}).value || '').trim(); }, type = g('mcT'), color = g('mcC'), plate = g('mcP');
@@ -1507,7 +1508,7 @@ document.addEventListener('click', function (e) {
       '<div id=prBio style="margin:8px auto 0;max-width:300px;color:#445;font-size:14px">' + (p.bio ? esc(p.bio) : '') + (me ? (p.bio ? ' ' : '') + '<span data-l=1 onclick="rcEditBio()" style="cursor:pointer;color:#233d7b;font-weight:700">' + (p.bio ? '✏️' : '✏️ أضف نبذة عنك') + '</span>' : '') + '</div>' + (stat.length ? '<div style="margin-top:6px;font-weight:800;color:#233d7b"><b>' + stat.join(' · ') + '</b></div>' : '') + (me && LABV ? upLine('photo') : '') +
       (me ? '' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', p.tdm ? 'rcChatOpen(\'' + p.uid + '\',\'' + esc(String(p.name || '')).replace(/'/g, '') + '\',\'' + esc(String(p.role || '')).replace(/'/g, '') + '\')' : 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + '</div>') + '</div>' +
       (ns ? '<div class=btn onclick="' + ns[1] + '" style="margin:8px 12px;background:#c62828;position:relative">' + ns[0] + '<i style="position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#c62828;border:2px solid #fff"></i></div>' : '') +
-      (p.extra || '') + '<div id=prAdm></div>' + infoSec(p, me) + (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + (me && !ISTECH && (window.APP || {}).role === 'cust' ? '' : veh(p, me) + idSec(p, me)) +
+      (p.extra || '') + (me ? '<div class=btn data-l=1 id=prGuide onclick="rcGuide()" style="margin:10px 12px;background:#fff;color:#233d7b;border:2px solid #233d7b">🧭 مرشدك: يريك أين تضغط بالصوت</div>' : '') + '<div id=prAdm></div>' + infoSec(p, me) + (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + (me && !ISTECH && (window.APP || {}).role === 'cust' ? '' : veh(p, me) + idSec(p, me)) +
       ((me || p.tdm) ? '' : sec('🖼️ الوسائط والمراسلة بيننا', '<div class=sub id=prMediaB>جارٍ التحميل…</div>', 'prMediaS')) + revCards(p, me) + '<div style="height:30px"></div>';
     document.body.appendChild(o);
     if (!me && p.uid) admLoad(p);
