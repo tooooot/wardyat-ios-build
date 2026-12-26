@@ -617,6 +617,7 @@ async function TASKS(r){
 
 async function GOPEN(r,task){
  await tap(r,['إنهاء'],'ينهي المرشد السابق',{opt:1,timeout:4,after:800});
+ await tap(r,['رجوع'],'يرجع من الصفحة المفتوحة',{opt:1,timeout:4,after:900});
  await tap(r,['ملفي'],'يفتح «ملفي»',{opt:1,timeout:8,after:1500});
  await tap(r,['ملفي الشخصي'],'«ملفي الشخصي»',{opt:1,timeout:6,after:1800});
  await tap(r,['الصورة والمعرض والسيارة والهوية'],'«ملفي الشخصي» (الصورة والمعرض والسيارة والهوية)',{opt:1,timeout:6,after:1800});
