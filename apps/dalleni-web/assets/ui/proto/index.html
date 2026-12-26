@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang=ar dir=rtl><head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Cache-Control" content="no-store"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=robots content=noindex><title>معلم · نموذج التطبيق</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=block" rel="stylesheet"><style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0}body{background:#cfd3dc;font-family:Tajawal,system-ui,sans-serif;color:#1a2033;display:flex;justify-content:center;align-items:center}
-#app{width:100%;max-width:410px;height:100dvh;max-height:860px;background:#f4f1ea;position:relative;display:flex;flex-direction:column;overflow:hidden}
-@media(min-width:500px){#app{border-radius:30px;box-shadow:0 10px 40px #0005;height:min(860px,96dvh)}}
+#app{width:100%;max-width:410px;height:100vh;height:100dvh;max-height:860px;background:#f4f1ea;position:relative;display:flex;flex-direction:column;overflow:hidden}
+@media(min-width:500px){#app{border-radius:30px;box-shadow:0 10px 40px #0005;height:min(860px,96vh);height:min(860px,96dvh)}}
 .top{background:#233d7b;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:17px;flex:none}
 .top span{font-size:20px;cursor:pointer;opacity:.9}
 #main{flex:1;overflow:auto;position:relative}
@@ -744,7 +744,7 @@ var FREE=/free/.test(location.search);function gcAuto(){if(FREE&&!DM.on&&!GC&&!G
 (function(){var m=location.search.match(/demo=(\d+)/),f=location.search.match(/from=(\d+)/),t=location.search.match(/to=(\d+)/);if(m){setTimeout(function(){DM.on=1;dmRun(+m[1]-1,f?+f[1]:0,t?+t[1]:0)},600)}else if(!location.search.match(/free/)){setTimeout(function(){DM.on=1;dmRun(0)},900)}})();
 </script><script>/* وضع التطبيق: يُقلع داخل معلم بعد الدخول القديم. الدور والرمز والعنوان من التطبيق؛ الباقي كود البروتوتايب كما هو */
 (function(){var Q=new URLSearchParams(location.search);if(!Q.get('app'))return;
- var st=document.createElement('style');st.textContent='body{background:#f7f8fc!important;display:block!important}#app{max-width:none!important;height:100dvh!important;max-height:none!important;border-radius:0!important;box-shadow:none!important}.top>span:first-child{display:none}';document.head.appendChild(st);
+ var st=document.createElement('style');st.textContent='body{background:#f7f8fc!important;display:block!important}#app{max-width:none!important;height:100vh!important;height:100dvh!important;max-height:none!important;border-radius:0!important;box-shadow:none!important}.top>span:first-child{display:none}';document.head.appendChild(st);
  window.APP={api:Q.get('api')||'',token:Q.get('token')||'',role:Q.get('role')||'cust',shopToken:Q.get('shop')||''};
  try{GCD[APP.role]=1}catch(e){}R=APP.role;TAB=(R=='cust')?'home':(R=='shop'||R=='sup'||R=='own')?'trip':'req';draw();
  var V=(location.search.match(/[?&]v=(\d+)/)||[0,Date.now()])[1];var b=document.createElement('script');b.src='bind.js?v='+V;document.body.appendChild(b);
