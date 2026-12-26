@@ -886,6 +886,11 @@ const SC={
   N++;KIND='see';cap('worker','الفني فتح رابطه وسجّل');await sleep(2500);
   await TASKS('shop');
   await PROFILE('worker','كامري','9012');
+  await tap('shop',['الطلبات'],'المحل يتنقل ليتحدّث',{opt:1,timeout:6,after:900});
+  await tap('shop',['فريقي'],'المحل يعود إلى «فريقي»',{opt:1,timeout:10,after:1800});
+  await tap('shop',['الحملة'],'«الحملة»',{opt:1,timeout:6,after:2000});
+  await see('shop',['سجّل وأكمل ملفه'],'بعد أن أكمل الفني ملفه: البطاقة صارت «سجّل وأكمل ملفه ولم يبدأ العمل»',25);
+  N++;KIND='see';cap('shop','بطاقة الحملة بعد اكتمال ملف الفني');await sleep(2500);
   // الفني يتصفح مديريه ويراسلهما من ملفيهما
   await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{opt:1,timeout:10,after:2500});
   await see('worker',['من يديرني'],'«من يديرني»: محله ومشرفه بدوائرهما',20);
