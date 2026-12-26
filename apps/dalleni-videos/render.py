@@ -32,8 +32,20 @@ def build(v, engine, name):
         clips.append(c)
         secs.append(round(max(3.0, length(c) + LEAD + 0.65), 2))
     n = len(says); args, f, starts = [], '', [0.0]
+    import glob
     for i in range(n):
-        args += ['-loop', '1', '-framerate', '30', '-t', str(secs[i]), '-i', f'{d}/{i:02d}.png']; f += f'[{i}:v]format=yuv420p,setsar=1[v{i}];'
+        imgs = [f'{d}/{i:02d}.png'] + sorted(glob.glob(f'{d}/{i:02d}_*.png'))
+        if len(imgs) > 1:   # عدة لقطات لمشهد واحد: تُقسَّم مدته بينها بتلاشٍ قصير
+            each = secs[i] / len(imgs); a2 = []; f2 = ''
+            for k, im in enumerate(imgs): a2 += ['-loop', '1', '-framerate', '30', '-t', str(round(each + 0.3, 3)), '-i', im]; f2 += f'[{k}:v]format=yuv420p,setsar=1[w{k}];'
+            p = 'w0'
+            for k in range(1, len(imgs)):
+                f2 += f'[{p}][w{k}]xfade=transition=fade:duration=0.3:offset={round(each * k, 3)}[y{k}];' ; p = f'y{k}'
+            run('ffmpeg', '-v', 'error', '-y', *a2, '-filter_complex', f2.rstrip(';'), '-map', f'[{p}]', '-t', str(secs[i]), '-r', '30', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', f'tmp/{name}_s{i}.mp4')
+            args += ['-t', str(secs[i]), '-i', f'tmp/{name}_s{i}.mp4']
+        else:
+            args += ['-loop', '1', '-framerate', '30', '-t', str(secs[i]), '-i', imgs[0]]
+        f += f'[{i}:v]format=yuv420p,setsar=1[v{i}];'
     prev, off = 'v0', 0.0
     for i in range(1, n):
         off = round(off + secs[i - 1] - FADE, 3); starts.append(off)

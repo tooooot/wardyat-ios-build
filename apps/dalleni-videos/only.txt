@@ -1,1 +1,6 @@
-intro_tech intro_shop
+v2_tech_intro
+v2_tech_tasks
+v2_shop_intro
+v2_shop_tasks
+v2_sup_intro
+v2_sup_tasks
