@@ -917,7 +917,8 @@ const SC={
   await type('worker','مرحبا','يكتب رسالة');
   await tap('worker',['إرسال خاص'],'يرسل',{timeout:8,after:1500});
   await see('worker',['مرحبا'],'الرسالة ظهرت',15);
-  await tap('worker',['رجوع'],'يرجع',{timeout:6,after:1000});
+  await tap('worker',['رجوع'],'يرجع من المحادثة',{timeout:6,after:1000});
+  await tap('worker',['رجوع'],'يرجع من ملف محله',{opt:1,timeout:6,after:1000});
   await tap('worker',['فلان مشرف'],'يضغط دائرة مشرفه فيفتح ملفه',{timeout:10,after:1800});
   N++;KIND='see';cap('worker','ملف المشرف عند الفني');await sleep(2000);
   await tap('worker',['مراسلة خاصة'],'يراسل مشرفه من ملفه',{timeout:10,after:1500});
