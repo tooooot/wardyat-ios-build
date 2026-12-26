@@ -1418,7 +1418,7 @@ document.addEventListener('click', function (e) {
     window.rcTeamProfile({ name: n.name, phone: n.phone, photo: n.photo, rating: n.rating, ratingCount: n.ratingCount, jobs: n.jobs, role: KIND[n.kind], online: n.state == 'paused' ? null : n.state == 'on', stTxt: n.state == 'paused' ? '⏸ موقوف' : '', tdm: n.kind == 'group' ? null : [n.kind, n.id], k: n.kind == 'shop' ? 's' : n.kind == 'sup' ? 'a' : 't', extra: ask() + kids + controls(n) });
   };
   window.tcClose = function () { var o = document.getElementById('prsPg'); if (o) o.remove(); CUR = null; reload(); };
-  window.tcNode = function (id) { var n = NODES[id]; if (!n || n.kind == 'group') return; CUR = id; ASK = null; MOVE = false; window.tcOpen(); };
+  window.tcNode = function (id) { var n = NODES[id]; if (!n || n.kind == 'group') return; CUR = id; ASK = null; MOVE = false; window.tcOpen(); reload(function () { if (CUR === id && NODES[id] && document.getElementById('prsPg')) window.tcOpen(); }); };
   window.tcAsk = function (q, act) { ASK = { q: q, act: act }; MOVE = false; window.tcOpen(); };
   window.tcNo = function () { ASK = null; MOVE = false; window.tcOpen(); };
   window.tcYes = function () { var a = ASK; ASK = null; if (!a) return; api(a.act[0], { method: 'POST', body: JSON.stringify(a.act[1] || {}) }).then(function (j) { say(a.act[2] ? a.act[2](j) : 'تم'); reload(function () { window.tcOpen(); }); }).catch(function (e) { say(e.message); window.tcOpen(); }); };
