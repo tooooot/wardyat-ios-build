@@ -1092,8 +1092,8 @@ const SC={
   { const sd=await (await fetch(U+'/seedteam',{method:'POST'})).json(); if(!sd.ok) fail('area','لا فني تجربة',{error:'تجهيز'}); }
   // ١) الفني: أكمل ملفك
   await GOPEN('worker','أكمل ملفك الشخصي');
-  await GS('worker','اضغط الملف الشخصي'); await tap('worker',['الصورة والمعرض والسيارة والهوية'],'يضغط الصف الذي أشار إليه',{timeout:10,after:1800});
-  await GS('worker','اضغط أضف صورتك'); { const g0=await call('worker','gstate',{}); globalThis.__g0=g0.fg; } await tap('worker',['أضف صورتك'],'يضغط ويرفع صورته',{timeout:10,file:1,big:1,after:6000});
+  await GS('worker','اضغط الملف الشخصي'); { const g0=await call('worker','gstate',{}); globalThis.__g0=g0.fg; } await tap('worker',['الصورة والمعرض والسيارة والهوية'],'يضغط الصف الذي أشار إليه',{timeout:10,after:1800});
+  await GS('worker','اضغط أضف صورتك'); await tap('worker',['أضف صورتك'],'يضغط ويرفع صورته',{timeout:10,file:1,big:1,after:6000});
   await GS('worker','اضغط ارفع صورة هويتك'); await tap('worker',['ارفع صورة هويتك'],'يرفع هويته',{timeout:10,file:1,big:1,after:6000});
   { const g1=await call('worker','gstate',{}); await GS('worker','فحص الصوت والإصبع');
     if(!(g1.vm>0)) fail('worker','الصوت: ملف الأصوات لم يُحمَّل (vm='+g1.vm+')',{error:'voice'});
