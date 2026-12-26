@@ -1291,8 +1291,8 @@ document.addEventListener('click', function (e) {
   var esc = function (x) { return B.esc(x); }, api = function () { return B.api.apply(null, arguments); }, say = function () { return B.say.apply(null, arguments); };
   var sec = function (t, inner, id) { return '<div' + (id ? ' id=' + id : '') + ' style="background:#fff;margin:8px 0;padding:12px 16px;box-shadow:0 1px 2px #0001"><b style="color:#075e54;font-size:14px;display:block;margin-bottom:6px">' + t + '</b>' + inner + '</div>'; };
   var round = function (ic, lb, on, href, bg) { var st = 'display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#075e54;font-size:13px;font-weight:700;cursor:pointer;flex:1'; var c = '<span style="width:56px;height:56px;border-radius:50%;background:' + bg + ';color:#fff;font-size:25px;line-height:56px;text-align:center;display:block">' + ic + '</span>' + lb; return '<div onclick="' + (href ? 'location.href=\'' + href + '\'' : on) + '" style="' + st + '">' + c + '</div>'; };
-  var upImg = function (max, q, cb) {
-    var HD = (function () { var w = window; try { while (w !== w.parent && w.parent.location.origin === w.location.origin) w = w.parent; } catch (e) {} return w.document; })(); var inp = HD.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none'; HD.body.appendChild(inp);
+  var upImg = function (max, q, cb, cam) {
+    var HD = (function () { var w = window; try { while (w !== w.parent && w.parent.location.origin === w.location.origin) w = w.parent; } catch (e) {} return w.document; })(); var inp = HD.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none'; if (cam) inp.setAttribute('capture', 'environment'); HD.body.appendChild(inp);
     inp.onchange = function () { var f = inp.files && inp.files[0]; inp.remove(); if (!f) return; var fr = new FileReader(); fr.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', q)); }; im.src = fr.result; }; fr.readAsDataURL(f); };
     inp.click();
   };
@@ -1340,9 +1340,79 @@ document.addEventListener('click', function (e) {
     if (ISTECH && !(p.gallery || []).length) return ['🖼️ أضف صورة إلى معرضك', 'rcMyGal()'];
     return null;
   }
+
+  var LABV = (function () { try { return /\/lab5\//.test((window.top || window).location.pathname); } catch (e) { return false; } })();
+  var ST_AR = { done: 'مكتمل', cancelled: 'ملغي' };
+  var dtf = function (at) { try { return new Date(at).toLocaleDateString('ar-SA', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
+  var mon = function (at) { try { return new Date(at).toLocaleDateString('ar-SA', { month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
+  /* قائمة صورتي (مثل واتساب): التقاط، من المعرض، حذف */
+  var sheet = function (inner) { var o = document.getElementById('prSheet'); if (o) o.remove(); o = document.createElement('div'); o.id = 'prSheet'; o.style.cssText = 'position:fixed;inset:0;z-index:10001;background:#0007;display:flex;align-items:flex-end;direction:rtl'; o.onclick = function (e) { if (e.target === o) o.remove(); }; o.innerHTML = '<div style="background:#fff;width:100%;border-radius:18px 18px 0 0;padding:14px 16px 22px">' + inner + '</div>'; document.body.appendChild(o); };
+  var sbtn = function (t, on, bg) { return '<div class=btn data-l=1 onclick="' + on + '" style="margin:8px 0 0;background:' + (bg || '#233d7b') + '">' + t + '</div>'; };
+  window.rcSheetClose = function () { var o = document.getElementById('prSheet'); if (o) o.remove(); };
+  window.rcPhotoMenu = function () {
+    api('/api/me').then(function (j) { var has = !!(((j.worker || {}).photo) || (j.user || {}).photo);
+      sheet('<b style="font-size:17px">صورة الملف الشخصي</b>' + sbtn('📷 التقاط صورة', 'rcPhotoPick(1)') + sbtn('🖼️ من المعرض', 'rcPhotoPick(0)') + (has ? sbtn('🗑️ حذف الصورة', 'rcPhotoDelAsk()', '#c62828') : '') + sbtn('إلغاء', 'rcSheetClose()', '#9aa3b5'));
+    });
+  };
+  window.rcPhotoPick = function (cam) { window.rcSheetClose(); upImg(700, 0.8, function (u) { send('photo', ISTECH ? '/api/worker/photo' : '/api/me/photo', { image: u }, u); }, cam); };
+  window.rcPhotoDelAsk = function () { sheet('<b style="font-size:17px">حذف صورتك؟</b><div class=sub style="margin-top:6px">ستظهر الحرف الأول من اسمك بدل الصورة</div>' + sbtn('نعم، احذفها', 'rcPhotoDel()', '#c62828') + sbtn('لا', 'rcSheetClose()', '#9aa3b5')); };
+  window.rcPhotoDel = function () { window.rcSheetClose(); api(ISTECH ? '/api/worker/photo' : '/api/me/photo', { method: 'POST', body: JSON.stringify({ remove: true }) }).then(function () { say('حُذفت الصورة'); window.myProfile(); }).catch(function (e) { say(e.message); }); };
+  /* الاسم والنبذة بقلم ✏️ داخل الصفحة */
+  var editBox = function (id, val, ph, max, save) { var h = document.getElementById(id); if (!h) return; h.innerHTML = '<input id=' + id + 'In value="' + esc(val || '') + '" placeholder="' + ph + '" maxlength=' + max + ' style="' + inp + ';text-align:center"><div style="display:flex;gap:8px"><div class=btn data-l=1 onclick="' + save + '" style="flex:1;margin:4px 0">حفظ</div><div class="btn line" data-l=1 onclick="myProfile()" style="flex:1;margin:4px 0">إلغاء</div></div>'; var i2 = document.getElementById(id + 'In'); if (i2) i2.focus(); };
+  window.rcEditName = function () { api('/api/me').then(function (j) { editBox('prNm', (j.user || {}).name, 'اسمك', 40, 'rcSaveName()'); }); };
+  window.rcEditBio = function () { api('/api/me').then(function (j) { editBox('prBio', (j.user || {}).bio, 'نبذة قصيرة عنك', 140, 'rcSaveBio()'); }); };
+  var saveProf = function (obj, inId) { var i2 = document.getElementById(inId); if (!i2) return; var o2 = {}; o2[obj] = i2.value; api('/api/me/profile', { method: 'POST', body: JSON.stringify(o2) }).then(function () { say('تم الحفظ'); window.myProfile(); }).catch(function (e) { say(e.message); }); };
+  window.rcSaveName = function () { saveProf('name', 'prNmIn'); };
+  window.rcSaveBio = function () { saveProf('bio', 'prBioIn'); };
+  /* التقييم: ملخّص ثم بطاقات رأي ورد جذابة. صاحب الملف يراها ويردّ */
+  var revCards = function (p, me) {
+    var rs = p.reviews || [];
+    if (!rs.length) return me && ISTECH ? sec('⭐ تقييمات عملائك', '<div class=sub>لا تقييمات بعد. تظهر هنا بعد أول طلب مكتمل ويمكنك الرد عليها</div>') : '';
+    var dist = p.dist || null, tot = dist ? dist.reduce(function (a, b) { return a + b; }, 0) : 0;
+    var head = (p.rating != null ? '<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px"><div style="text-align:center;min-width:84px"><div style="font-size:42px;font-weight:800;color:#233d7b;line-height:1">' + ar(p.rating) + '</div><div style="color:#f5b301;letter-spacing:2px">★★★★★</div><small style="color:#667">' + ar(p.ratingCount || rs.length) + ' تقييم</small></div>' + (dist ? '<div style="flex:1">' + [5, 4, 3, 2, 1].map(function (st, ix) { var c = dist[ix] || 0, w = tot ? Math.round(100 * c / tot) : 0; return '<div style="display:flex;align-items:center;gap:6px;font-size:12px;margin:2px 0"><span style="width:10px">' + ar(st) + '</span><div style="flex:1;height:7px;background:#eef0f6;border-radius:4px"><i style="display:block;height:7px;width:' + w + '%;background:#f5b301;border-radius:4px"></i></div><span style="width:20px;color:#667">' + ar(c) + '</span></div>'; }).join('') + '</div>' : '') + '</div>' : '');
+    var cards = rs.map(function (r) {
+      var rp = r.reply && typeof r.reply === 'object' ? r.reply.text : r.reply, nm = String(r.customer || 'عميل');
+      return '<div style="padding:10px 0;border-top:1px solid #eef0f6"><div style="display:flex;align-items:center;gap:8px"><span style="width:34px;height:34px;border-radius:50%;background:#7b3fb4;color:#fff;text-align:center;line-height:34px;font-weight:800">' + esc(nm.charAt(0)) + '</span><div style="flex:1"><b>' + esc(nm) + '</b><div style="color:#f5b301;font-size:14px">' + '★'.repeat(Math.max(0, Math.min(5, Math.round(r.rating || 0)))) + '<span style="color:#d9dde7">' + '★'.repeat(5 - Math.max(0, Math.min(5, Math.round(r.rating || 0)))) + '</span></div></div><small style="color:#889">' + (r.at ? dtf(r.at) : '') + '</small></div>' +
+        (r.comment ? '<div style="background:#f4f5f9;border-radius:14px;padding:9px 12px;margin-top:6px">' + esc(r.comment) + '</div>' : '') +
+        (rp ? '<div style="background:#e7f5ec;border-right:3px solid #25a244;border-radius:12px;padding:8px 11px;margin:6px 24px 0 0"><small style="color:#1f7a4d;font-weight:800">↩ رد ' + esc(String(p.name || '').split(' ')[0]) + '</small><div>' + esc(rp) + '</div></div>' : (me && r.id ? '<div id=rvr_' + esc(r.id) + ' style="margin:6px 0 0"><span data-l=1 onclick="rcReplyOpen(\'' + esc(r.id) + '\')" style="color:#233d7b;font-weight:800;cursor:pointer">✍️ ردّ على هذا الرأي</span></div>' : '')) + '</div>';
+    }).join('');
+    return sec('⭐ ' + (me ? 'تقييمات عملائك' : 'آراء العملاء'), head + cards);
+  };
+  window.rcReplyOpen = function (id) { var h = document.getElementById('rvr_' + id); if (h) h.innerHTML = '<input id=rvrIn_' + id + ' placeholder="اكتب ردّك بلطف" maxlength=300 style="' + inp + '"><div class=btn data-l=1 onclick="rcReplySend(\'' + id + '\')" style="margin:4px 0">إرسال الرد</div>'; };
+  window.rcReplySend = function (id) { var i2 = document.getElementById('rvrIn_' + id), t = i2 && i2.value.trim(); if (!t) { say('اكتب ردّك'); return; } api('/api/worker/reviews/' + id + '/reply', { method: 'POST', body: JSON.stringify({ text: t }) }).then(function () { say('وصل ردّك للعميل'); window.myProfile(); }).catch(function (e) { say(e.message); }); };
+  /* معلومات الشخص حسب دوره */
+  var infoSec = function (p, me) {
+    var r = [];
+    if (p.craftName) r.push(['🛠️', 'التخصص', p.craftName]);
+    if (p.shop) r.push(['🏪', 'المحل', p.shop]);
+    if (p.workers != null) r.push(['👥', 'فنيو المحل', ar(p.workers)]);
+    if (p.jobs != null && !p.craftName) r.push(['✅', 'طلبات مكتملة', ar(p.jobs)]);
+    if (p.since) r.push(['📅', 'عضو منذ', mon(p.since)]);
+    return r.length ? sec('ℹ️ معلومات', r.map(function (x) { return '<div style="display:flex;gap:8px;padding:5px 0"><span>' + x[0] + '</span><span style="color:#667">' + x[1] + '</span><b style="margin-right:auto">' + esc(x[2]) + '</b></div>'; }).join('')) : '';
+  };
+  /* قسم الإدارة: الهوية والسيارة وطلباته والتحكم، من أي مدخل (قروب الطلب أو الشجرة) لمن يملك الصلاحية */
+  var ADM = { j: null, p: null, ask: null };
+  var admImg = function (uid, which) { fetch(A_API() + '/api/me/team/person/' + uid + '/file/' + which, { headers: { authorization: 'Bearer ' + window.APP.token } }).then(function (r) { if (!r.ok) throw new Error('لا صورة'); return r.blob(); }).then(function (b) { window.rcImg(URL.createObjectURL(b)); }).catch(function (e) { say(e.message); }); };
+  var A_API = function () { return window.APP.api; };
+  window.rcAdmImg = function (w) { admImg(ADM.p.uid, w); };
+  window.rcOrderOpen = function (id) { var o = document.getElementById('prsPg'); if (o) o.remove(); if (window.openReal) window.openReal(id); };
+  window.rcAdmAsk = function (q, ep, body, after2) { ADM.ask = { q: q, ep: ep, body: body }; admDraw(); };
+  window.rcAdmNo = function () { ADM.ask = null; admDraw(); };
+  window.rcAdmYes = function () { var a = ADM.ask; ADM.ask = null; if (!a) return; api(a.ep, { method: 'POST', body: JSON.stringify(a.body || {}) }).then(function () { say('تم'); admLoad(ADM.p); }).catch(function (e) { say(e.message); admDraw(); }); };
+  var admDraw = function () {
+    var h = document.getElementById('prAdm'); if (!h || !ADM.j) return; var j = ADM.j, p = ADM.p, u = j.uid, o = '';
+    var idst = j.idStatus, idok = idst == 'approved' || idst == 'verified';
+    o += '<div style="padding:6px 0"><b>🪪 الهوية:</b> ' + (!j.hasId ? 'لم تُرفع' : idok ? '✅ معتمدة' : idst == 'rejected' ? '❌ مرفوضة' : '⏳ تنتظر القرار') + '</div>';
+    if (j.hasId) o += sbtn('👁️ عرض صورة الهوية', 'rcAdmImg(\'id\')', '#5b6b8c') + (j.canDecide && !idok ? '<div style="display:flex;gap:8px">' + sbtn('✅ اعتمد الهوية', 'rcAdmAsk(\'اعتماد هوية ' + esc(String(p.name || '').replace(/\'/g, '')) + '؟\',\'/api/me/team/person/' + u + '/approve\',{what:\'id\'})', '#1f7a4d') + sbtn('❌ ارفض', 'rcAdmAsk(\'رفض الهوية وطلب إعادة رفعها؟\',\'/api/me/team/person/' + u + '/reject\',{what:\'id\'})', '#c62828') + '</div>' : '');
+    if (j.vehicle) { var vs = j.vehicle.status; o += '<div style="padding:10px 0 0"><b>🚗 السيارة:</b> ' + esc(j.vehicle.type || '') + (j.vehicle.color ? ' · ' + esc(j.vehicle.color) : '') + (j.vehicle.plate ? ' · <span dir=ltr>' + esc(j.vehicle.plate) + '</span>' : '') + ' ' + (vs == 'verified' ? '✅ معتمدة' : vs == 'rejected' ? '❌ مرفوضة' : '⏳ تنتظر القرار') + '</div>' + (j.vehicle.hasImage ? sbtn('👁️ عرض صورة السيارة', 'rcAdmImg(\'car\')', '#5b6b8c') : '') + (j.canDecide && vs != 'verified' ? '<div style="display:flex;gap:8px">' + sbtn('✅ اعتمد السيارة', 'rcAdmAsk(\'اعتماد سيارة ' + esc(String(p.name || '').replace(/\'/g, '')) + '؟\',\'/api/me/team/person/' + u + '/approve\',{what:\'car\'})', '#1f7a4d') + sbtn('❌ ارفض', 'rcAdmAsk(\'رفض صورة السيارة؟\',\'/api/me/team/person/' + u + '/reject\',{what:\'car\'})', '#c62828') + '</div>' : ''); }
+    var c = j.ctl; if (c && !p.tdm) { o += '<div style="padding:10px 0 0"><b>⚙️ التحكم</b></div>' + (c.kind == 'worker' ? (c.state == 'paused' ? sbtn('▶ شغّله', 'rcAdmAsk(\'تشغيل ' + esc(String(p.name || '').replace(/\'/g, '')) + ' من جديد؟\',\'/api/me/team/worker/' + c.id + '/resume\',{})', '#1f7a4d') : sbtn('⏸ أوقفه عن العمل', 'rcAdmAsk(\'إيقاف ' + esc(String(p.name || '').replace(/\'/g, '')) + ' عن العمل؟ لن تصله طلبات حتى تعيده.\',\'/api/me/team/worker/' + c.id + '/pause\',{})', '#c62828')) + (c.due ? sbtn('💰 ذكّره بالتحصيل (' + ar(c.due) + ' ريال)', 'rcAdmAsk(\'إرسال تذكير بالتحصيل؟\',\'/api/me/team/worker/' + c.id + '/remind\',{})', '#e8a600') : '') : (c.state == 'paused' ? sbtn('▶ شغّل المحل', 'rcAdmAsk(\'تشغيل المحل من جديد؟\',\'/api/me/team/shop/' + c.id + '/resume\',{})', '#1f7a4d') : sbtn('⏸ أوقف المحل', 'rcAdmAsk(\'إيقاف المحل؟ لن تصله طلبات.\',\'/api/me/team/shop/' + c.id + '/pause\',{})', '#c62828'))); }
+    if (ADM.ask) o += '<div style="border:2px solid #e8a600;background:#fff8e1;border-radius:12px;padding:10px;margin-top:10px"><b>' + esc(ADM.ask.q) + '</b><div style="display:flex;gap:8px;margin-top:8px"><div class=btn data-l=1 onclick="rcAdmYes()" style="flex:1;margin:0">نعم</div><div class="btn line" data-l=1 onclick="rcAdmNo()" style="flex:1;margin:0">لا</div></div></div>';
+    h.innerHTML = sec('🛡️ للإدارة', o) + sec('📋 طلباته (' + ar((j.orders || []).length) + ')', (j.orders || []).length ? j.orders.map(function (x) { return '<div class=tr data-l=1 onclick="rcOrderOpen(\'' + esc(x.id) + '\')" style="cursor:pointer;display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eef0f6"><div style="flex:1"><b>' + esc(x.craft || 'طلب') + '</b><div class=sub>' + esc(x.customer) + (x.price ? ' · ' + ar(x.price) + ' ريال' : '') + (x.at ? ' · ' + dtf(x.at) : '') + '</div></div><span style="padding:3px 9px;border-radius:99px;background:' + (x.status == 'done' ? '#e7f5ec' : x.status == 'cancelled' ? '#fde8e8' : '#fff3c4') + ';font-size:12px;font-weight:700">' + (ST_AR[x.status] || 'جارٍ') + '</span><span>‹</span></div>'; }).join('') : '<div class=sub>لا طلبات</div>');
+  };
+  var admLoad = function (p) { ADM.p = p; api('/api/me/team/person/' + p.uid).then(function (j) { ADM.j = j; admDraw(); }).catch(function () { /* ليس ضمن صلاحيتك: لا يظهر القسم */ }); };
   function view(p, k, me, cu) {
     var o = document.getElementById('prsPg'); if (o) o.remove();
-    o = document.createElement('div'); o.id = 'prsPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:'+(window.__navBottom?window.__navBottom():0)+'px;z-index:9998;background:#efeae2;overflow:auto;direction:rtl';
+    o = document.createElement('div'); o.id = 'prsPg'; o.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:'+(window.__navBottom?window.__navBottom():0)+'px;z-index:9998;background:#f4f5f9;overflow:auto;direction:rtl';
     var ph = String(p.phone || '').replace(/\D/g, '');
     var stat = [];
     if (p.rating != null && (p.ratingCount == null || p.ratingCount > 0 || me)) stat.push('★ ' + ar(p.rating) + (p.ratingCount != null ? ' (' + ar(p.ratingCount) + ')' : ''));
@@ -1351,16 +1421,17 @@ document.addEventListener('click', function (e) {
     var badges = (p.badges || []).length ? sec('🏅 الأوسمة', p.badges.map(function (b) { return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;background:#fff3c4;font-size:13px">' + esc(b) + '</span>'; }).join('')) : '';
     var ns = me ? nextStep(p) : null;
     var back = (me || p.tdm) ? 'رجوع' : 'رجوع للطلب';
-    o.innerHTML = '<div style="position:sticky;top:0;z-index:3;background:#075e54;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px"><span onclick="' + (p.tdm ? 'tcClose()' : 'document.getElementById(\'prsPg\').remove()') + '" style="cursor:pointer;font-weight:800;font-size:15px">‹ ' + back + '</span><b style="flex:1;text-align:center">' + (me ? 'ملفي' : 'بيانات الشخص') + '</b></div>' +
-      '<div style="background:#fff;text-align:center;padding:22px 16px 14px"><div style="position:relative;width:120px;margin:0 auto 10px"><div style="width:120px;height:120px;border-radius:50%;' + (p.photo ? 'background:url(' + esc(p.photo) + ') center/cover' : 'background:' + (COL[k] || '#233d7b')) + ';color:#fff;font-size:56px;line-height:120px;box-shadow:0 2px 8px #0003">' + (p.photo ? '' : esc(String(p.name || '؟').charAt(0))) + '</div>' +
-      (me ? '<span onclick="rcMyPhoto()" style="position:absolute;bottom:0;left:0;width:38px;height:38px;border-radius:50%;background:#25a244;color:#fff;line-height:38px;font-size:19px;cursor:pointer;box-shadow:0 1px 4px #0004">📷</span>' : '') + '</div>' +
-      '<b style="font-size:24px">' + esc(p.name || '') + '</b><div class=sub data-l=1>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + (p.stTxt ? ' · ' + esc(p.stTxt) : '') + '</div>' +
-      (stat.length ? '<div style="margin-top:6px;font-weight:800;color:#075e54"><b>' + stat.join(' · ') + '</b></div>' : '') + (me ? upLine('photo') : '') +
+    o.innerHTML = '<div style="position:sticky;top:0;z-index:3;background:#233d7b;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px"><span onclick="' + (p.tdm ? 'tcClose()' : 'document.getElementById(\'prsPg\').remove()') + '" style="cursor:pointer;font-weight:800;font-size:15px">‹ ' + back + '</span><b style="flex:1;text-align:center">' + (me ? 'الملف الشخصي' : 'بيانات الشخص') + '</b></div>' +
+      '<div style="background:#fff;text-align:center;padding:22px 16px 14px"><div style="position:relative;width:120px;margin:0 auto 10px"><div style="width:120px;height:120px;border-radius:50%;' + (p.photo ? 'background:url(' + esc(p.photo) + ') center/cover' : 'background:' + (COL[k] || '#233d7b')) + ';color:#fff;font-size:56px;line-height:120px;box-shadow:0 2px 8px #0003' + (me ? ';cursor:pointer' : '') + '"' + (me ? ' onclick="rcPhotoMenu()"' : '') + '>' + (p.photo ? '' : esc(String(p.name || '؟').charAt(0))) + '</div>' +
+      (me ? '<span id=prPen data-l=1 onclick="rcPhotoMenu()" style="position:absolute;bottom:0;left:0;width:38px;height:38px;border-radius:50%;background:#233d7b;color:#fff;line-height:38px;font-size:18px;cursor:pointer;box-shadow:0 1px 4px #0004;border:2px solid #fff">✏️<em style="position:absolute;opacity:0;font-size:1px;font-style:normal">تغيير الصورة</em></span>' : '') + '</div>' +
+      '<div id=prNm><b style="font-size:24px">' + esc(p.name || '') + '</b>' + (me ? ' <span data-l=1 onclick="rcEditName()" style="cursor:pointer;font-size:14px;color:#233d7b;font-weight:700">✏️ تعديل الاسم</span>' : '') + '</div><div class=sub data-l=1>' + esc(p.role || '') + (p.shop ? ' · ' + esc(p.shop) : '') + (p.online != null ? ' · ' + (p.online ? '🟢 متصل' : '⚪ غير متصل') : '') + (p.stTxt ? ' · ' + esc(p.stTxt) : '') + '</div>' +
+      '<div id=prBio style="margin:8px auto 0;max-width:300px;color:#445;font-size:14px">' + (p.bio ? esc(p.bio) : '') + (me ? (p.bio ? ' ' : '') + '<span data-l=1 onclick="rcEditBio()" style="cursor:pointer;color:#233d7b;font-weight:700">' + (p.bio ? '✏️' : '✏️ أضف نبذة عنك') + '</span>' : '') + '</div>' + (stat.length ? '<div style="margin-top:6px;font-weight:800;color:#233d7b"><b>' + stat.join(' · ') + '</b></div>' : '') + (me && LABV ? upLine('photo') : '') +
       (me ? '' : '<div style="display:flex;gap:6px;margin-top:16px">' + (ph ? round('📞', 'اتصال', '', 'tel:' + ph, '#1f7a4d') : '') + round('💬', 'مراسلة خاصة', p.tdm ? 'rcChatOpen(\'' + p.uid + '\',\'' + esc(String(p.name || '')).replace(/'/g, '') + '\',\'' + esc(String(p.role || '')).replace(/'/g, '') + '\')' : 'rcDmOpen(\'' + k + '\')', '', '#233d7b') + '</div>') + '</div>' +
       (ns ? '<div class=btn onclick="' + ns[1] + '" style="margin:8px 12px;background:#c62828;position:relative">' + ns[0] + '<i style="position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#c62828;border:2px solid #fff"></i></div>' : '') +
-      (p.extra || '') + (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + veh(p, me) + idSec(p, me) +
-      ((me || p.tdm) ? '' : sec('🖼️ الوسائط والمراسلة بيننا', '<div class=sub id=prMediaB>جارٍ التحميل…</div>', 'prMediaS')) + ((!me && revs) ? sec('💬 آراء العملاء', revs) : '') + '<div style="height:30px"></div>';
+      (p.extra || '') + '<div id=prAdm></div>' + infoSec(p, me) + (me ? '' : (p.phone ? sec('الرقم', '<b dir=ltr style="font-weight:700">' + esc(p.phone) + '</b>') : '')) + badges + gal(p, me) + (me && !ISTECH && (window.APP || {}).role === 'cust' ? '' : veh(p, me) + idSec(p, me)) +
+      ((me || p.tdm) ? '' : sec('🖼️ الوسائط والمراسلة بيننا', '<div class=sub id=prMediaB>جارٍ التحميل…</div>', 'prMediaS')) + revCards(p, me) + '<div style="height:30px"></div>';
     document.body.appendChild(o);
+    if (!me && p.uid) admLoad(p);
     if (me || p.tdm) return;
     var rid = cu.id, pre = KP[k], gone = function () { var s2 = document.getElementById('prMediaS'); if (s2) s2.remove(); };
     api('/api/me/case/' + rid + '/dm').then(function (j) {
