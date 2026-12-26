@@ -185,7 +185,9 @@ function person(user, who, uid) {
   const u = d().users[uid]; if (!u) return { ok: false, error: 'غير موجود' }; const w = workerOfUser(u);
   const V = (w && w.vehicle) || u.vehicle || null; const idStatus = (w && w.idStatus && w.idStatus !== 'none' ? w.idStatus : null) || u.idStatus || null;
   const hasId = !!((w && w.idFile) || u.idFile);
-  return { ok: true, uid, name: u.name || '', bio: u.bio || '', idStatus, hasId, vehicle: V ? { type: V.type, color: V.color, plate: V.plate, status: V.status, hasImage: !!V.image } : null, canDecide: isOwner(who), orders: ordersOfUid(uid) };
+  const shopP = Object.values(d().partners || {}).find((x) => x.userId === uid && x.type === 'shop');
+  const ctl = w ? { kind: 'worker', id: w.id, state: w.paused ? 'paused' : w.online ? 'on' : 'off', due: dueOf(w) } : shopP ? { kind: 'shop', id: shopP.id, state: shopP.status !== 'active' ? 'paused' : 'on' } : null;
+  return { ok: true, ctl, uid, name: u.name || '', bio: u.bio || '', idStatus, hasId, vehicle: V ? { type: V.type, color: V.color, plate: V.plate, status: V.status, hasImage: !!V.image } : null, canDecide: isOwner(who), orders: ordersOfUid(uid) };
 }
 function personFile(user, who, uid, which) {
   if (!mayManage(user, who, uid)) return null; const u = d().users[uid]; if (!u) return null; const w = workerOfUser(u);

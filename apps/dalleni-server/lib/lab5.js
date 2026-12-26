@@ -26,6 +26,7 @@ const SCENARIOS = [
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
   ['escalate','▶ التصعيد الطويل حتى اكتمال الطلب: زيارة ضمان لا تحل المشكلة ← لا بديل عند المحل فيوظّف ← تنتهي مهلته فيصعد للمشرف ثم المالك'],
   ['hirejoin','▶ التوظيف الفعلي: المحل يوظّف فنياً من القروب ← ينضم المدعو ← يصير «فني بديل» متاحاً'],
+  ['profbatch','▶ الملف الشخصي: قلم الصورة وحذفها، الاسم والنبذة، التقييم والرد، وقسم الإدارة (الهوية، طلباته، التحكم) من قروب الطلب'],
   ['onechat','▶ محادثة خاصة واحدة لكل شخصين: من الطلب ومن شجرة الفريق في صفحة واحدة، بالمشبك والإيموجي، وتظهر رسالة عمرها سنة'],
   ['recruit1','▶ ١/٣ المالك يدعو مشرفاً بمراحل الدعوة ← يسجّل ← يكمل ملفه (رفع حقيقي) ← يدعو محلاً ← يسجّل ويكمل ملفه ← يظهران في الشجرتين'],
   ['recruit2','▶ ٢/٣ المحل يدعو فنياً ← يسجّل ويكمل ملفه ← يراسل مديريه من ملفيهما ← يدعو زميلاً فينضم'],
@@ -1011,6 +1012,66 @@ const SC={
   N++;KIND='see';cap('worker','من الطلب: نفس الصفحة بكل الرسائل (الشجرة والطلب القديم)');await sleep(3000);
   const c2=await CS('worker','shop'); log({c2:c2.msgs});
   if(!c2.ok||c2.msgs.length<3||!c2.msgs.some(m=>m.old)||!c2.msgs.some(m=>/من الشجرة/.test(m.text||''))||!c2.msgs.some(m=>m.tag)) fail('worker','المحادثة غير موحّدة: '+JSON.stringify(c2),{error:'تحقق قاعدة البيانات'})},
+ profbatch:async()=>{await FULL();
+  const U=location.pathname.replace(/\\/$/,'');
+  const sr=await (await fetch(U+'/seedreview',{method:'POST'})).json(); if(!sr.ok) fail('customer','لا طلب منجز',{error:'تجهيز'});
+  await PROFILE('worker','كامري','9012');
+  // قلم الصورة (مثل واتساب)
+  await tap('worker',['تغيير الصورة'],'الفني يضغط قلم ✏️ على صورته',{timeout:10,after:1500});
+  await see('worker',['التقاط صورة'],'قائمة: التقاط صورة',10); await see('worker',['من المعرض'],'قائمة: من المعرض',5);
+  N++;KIND='see';cap('worker','قائمة قلم الصورة: التقاط، من المعرض، حذف');await sleep(2500);
+  await tap('worker',['من المعرض'],'يختار من المعرض',{timeout:8,file:1,big:1,after:6000});
+  let u1=await (await fetch(U+'/uploads?role=worker')).json(); if(!u1.photo) fail('worker','الصورة لم تُحفظ',{error:'تحقق'});
+  await tap('worker',['تغيير الصورة'],'يضغط القلم ثانية',{timeout:10,after:1500});
+  await tap('worker',['حذف الصورة'],'«حذف الصورة»',{timeout:8,after:1200});
+  await see('worker',['حذف صورتك؟'],'يسأل «نعم» داخل الصفحة',10);
+  await tap('worker',['^نعم'],'يؤكد الحذف',{timeout:6,after:2500});
+  u1=await (await fetch(U+'/uploads?role=worker')).json(); if(u1.photo) fail('worker','الصورة لم تُحذف من الخادم: '+u1.photo,{error:'تحقق'});
+  // النبذة والاسم
+  await tap('worker',['أضف نبذة عنك'],'«✏️ أضف نبذة عنك»',{timeout:10,after:900});
+  await tap('worker',['نبذة قصيرة عنك'],'خانة النبذة',{timeout:8,after:500});
+  await type('worker','فني سباكة بخبرة عشر سنين','يكتب نبذته');
+  await tap('worker',['حفظ'],'«حفظ»',{timeout:8,after:2500});
+  await see('worker',['بخبرة عشر سنين'],'النبذة ظهرت تحت اسمه',15);
+  await tap('worker',['تعديل الاسم'],'«✏️ تعديل الاسم»',{timeout:10,after:900});
+  await tap('worker',['اسمك'],'خانة الاسم',{timeout:8,after:500});
+  await type('worker','ا','يضيف حرفاً للاسم');
+  await tap('worker',['حفظ'],'«حفظ»',{timeout:8,after:2500});
+  // التقييم والرد
+  await see('worker',['تقييمات عملائك'],'قسم «تقييمات عملائك» في ملفه',20);
+  await see('worker',['شغل نظيف وسريع'],'رأي العميل ظاهر',15);
+  N++;KIND='see';cap('worker','ملفي: النبذة، ملخّص التقييم، رأي العميل');await sleep(2500);
+  await tap('worker',['ردّ على هذا الرأي'],'«✍️ ردّ على هذا الرأي»',{timeout:10,after:900});
+  await tap('worker',['اكتب ردّك'],'خانة الرد',{timeout:8,after:500});
+  await type('worker','شكراً لثقتك','يكتب ردّه');
+  await tap('worker',['إرسال الرد'],'«إرسال الرد»',{timeout:8,after:2500});
+  await see('worker',['شكراً لثقتك'],'الرد ظهر مصمماً تحت رأي العميل',15);
+  N++;KIND='see';cap('worker','رأي العميل وردّ الفني بتصميم جذاب');await sleep(2500);
+  const nm=await (await fetch(U+'/teamstate?role=worker')).json(); log({name:nm});
+  // العميل يرى الفني: التقييم والرد
+  await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{after:2500});
+  await tap('customer',['ف الفني','صورة الفني','فني تجربة'],'يضغط دائرة الفني',{timeout:25,after:2000});
+  await see('customer',['آراء العملاء'],'العميل يرى «آراء العملاء»',20);
+  await see('customer',['شكراً لثقتك'],'ويرى رد الفني على الرأي',10);
+  N++;KIND='see';cap('customer','ملف الفني عند العميل: ملخّص التقييم والآراء والرد');await sleep(2500);
+  // المالك: قسم الإدارة من قروب الطلب
+  await tap('owner',['الطلبات'],'المالك يفتح «الطلبات»',{opt:1,timeout:8,after:1500});
+  await tap('owner',['سباكة'],'المالك يفتح قروب الطلب',{timeout:25,after:2500});
+  await tap('owner',['ف الفني','صورة الفني','فني تجربة'],'المالك يضغط دائرة الفني في القروب',{timeout:25,after:2500});
+  await see('owner',['للإدارة'],'قسم «🛡️ للإدارة» من دائرة القروب (لا من الشجرة فقط)',25);
+  await see('owner',['عرض صورة الهوية'],'زر عرض الهوية',10); await see('owner',['طلباته'],'قسم «📋 طلباته»',10);
+  N++;KIND='see';cap('owner','ملف الفني عند المالك: الهوية والسيارة وطلباته والتحكم');await sleep(3000);
+  await tap('owner',['اعتمد الهوية'],'«✅ اعتمد الهوية»',{timeout:10,after:900});
+  await see('owner',['اعتماد هوية'],'يسأل «نعم»',10);
+  await tap('owner',['^نعم'],'يؤكد',{timeout:6,after:3000});
+  const u2=await (await fetch(U+'/uploads?role=worker')).json(); if(!/^(approved|verified)$/.test(u2.idStatus||'')) fail('owner','الهوية لم تُعتمد في الخادم: '+u2.idStatus,{error:'تحقق'});
+  await tap('owner',['أوقفه عن العمل'],'«⏸ أوقفه عن العمل» من القروب',{timeout:10,after:900});
+  await tap('owner',['^نعم'],'يؤكد',{timeout:6,after:3000});
+  let ts=await (await fetch(U+'/teamstate?role=worker')).json(); if(!ts.paused) fail('owner','الإيقاف لم يصل الخادم',{error:'تحقق'});
+  await tap('owner',['شغّله'],'«▶ شغّله»',{timeout:10,after:900});
+  await tap('owner',['^نعم'],'يؤكد',{timeout:6,after:3000});
+  ts=await (await fetch(U+'/teamstate?role=worker')).json(); if(ts.paused) fail('owner','التشغيل لم يصل الخادم',{error:'تحقق'});
+  N++;KIND='see';cap('owner','اعتُمدت الهوية وأُوقف الفني ثم شُغّل من قروب الطلب');await sleep(2500)},
  teamctl:async()=>{
   const U=location.pathname.replace(/\\/$/,'');
   const ST=async()=>await (await fetch(U+'/teamstate')).json();
@@ -1504,6 +1565,14 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const who = rl === 'owner' ? { role: 'owner' } : rl === 'area' ? { role: 'area' } : null; const flat = (n, lv) => [lv + n.kind + ':' + n.name + ':' + n.state].concat(...(n.children || []).map((c) => flat(c, lv + '-')));
     let out = { ok: false }; try { const T = require('./teamctl').tree(u, who); out = { ok: true, rows: [].concat(...T.roots.map((n) => flat(n, ''))) }; } catch (e) { out = { ok: false, error: e.message }; }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); return true;
+  }
+  const srv = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/seedreview$/);   // رأي عميل بتعليق على آخر طلب منجز (ليظهر في ملف الفني)
+  if (srv && req.method === 'POST') {
+    if (srv[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const lab = new Set(Object.values(L.users || {}));
+    const r0 = Object.values(db.requests || {}).filter((x) => lab.has(x.customerId) && x.status === 'done').sort((a, b) => b.createdAt - a.createdAt)[0];
+    if (r0) { r0.review = { ...(r0.review || {}), workerRating: 4, comment: 'شغل نظيف وسريع، شكراً', at: Date.now() - 2 * 86400e3, lab: true }; store.save(); }
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: !!r0 })); return true;
   }
   const cst = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/(chatstate|seedoldchat)$/);   // المحادثة الموحّدة: قراءة ما يراه الخادم بين دورين + زرع رسائل قديمة بطلب سابق
   if (cst) {
