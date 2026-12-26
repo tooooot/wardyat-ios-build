@@ -827,7 +827,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   ld('guide_v2.json', function (j) { GV = j; Object.keys(j.tasks).forEach(function (k) { G['v2_' + k] = build(j.tasks[k]); }); delete G.tree; });
   /* الصوت والترجمة */
   var cap = function () { var c = document.getElementById('gcCap'); return c; };
-  var subOn = function () { return LABV || localStorage.getItem('gcSub') === '1'; };
+  var subOn = function () { return localStorage.getItem('gcSub') !== '0'; };
   var speak = function (text) { try { if (AU) AU.pause(); var f = VM[text]; if (!f) return; AU = new Audio('voice/' + f); AU.play().catch(function () {}); } catch (e) {} };
   var paintCap = function () {
     var c = document.getElementById('gcCap'), p = document.getElementById('gcPill');
@@ -839,12 +839,12 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     c.innerHTML = '<span style="font-size:8px;letter-spacing:1px;opacity:.8;direction:ltr;unicode-bidi:isolate">' + d + '</span> <bdi data-l=1>' + (window.GC.t1 || '') + '</bdi>';
   };
   window.gcReplay = function () { if (window.GC && window.GC.t1) speak(window.GC.t1 + '. ' + (window.GC.t2 || '')); };
-  window.gcSubToggle = function () { localStorage.setItem('gcSub', subOn() && !LABV ? '0' : '1'); paintCap(); };
+  window.gcSubToggle = function () { localStorage.setItem('gcSub', subOn() ? '0' : '1'); paintCap(); };
+  window.gcHead = function () { var GC = window.GC; if (!GC) return; var k = document.getElementById('gcSk'); if (k) k.style.visibility = GC.done ? 'hidden' : 'visible'; paintCap(); };
   window.gcBubble = function (t, m, fin) {
     var GC = window.GC; if (!GC) return; GC.t1 = t; GC.t2 = m;
     var s = GC.st[GC.i]; if (s && typeof s[3] === 'function') { try { s[3](); } catch (e) {} }
-    var e = document.getElementById('ttl'); if (e && e.children.length) { e.textContent = GC.pt || ''; }
-    paintCap(); clearTimeout(window.__gcST); window.__gcST = setTimeout(function () { if (window.GC && window.GC.t1 === t) speak(t + '. ' + (m || '')); }, 150);
+    window.gcHead(); clearTimeout(window.__gcST); window.__gcST = setTimeout(function () { if (window.GC && window.GC.t1 === t) speak(t + '. ' + (m || '')); }, 150);
   };
   var _end = window.gcEnd; window.gcEnd = function () { try { if (AU) AU.pause(); } catch (e) {} _end.apply(this, arguments); paintCap(); };
   /* قائمة المهام لكل دور (بدل قائمة الفني والمحل القديمة) */
