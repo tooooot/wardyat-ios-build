@@ -564,7 +564,7 @@ async function DM(){
 async function PROFILE(r,carTxt,plateTxt){
  await tap(r,['ملفي'],'«'+NAME[r]+'»: يفتح «ملفي»',{opt:1,timeout:10,after:1500});
  await tap(r,['ملفي الشخصي'],'«ملفي الشخصي»',{opt:1,timeout:10,after:1800});
- await tap(r,['صفحتي الشخصية'],'«صفحتي الشخصية» (للفني)',{opt:1,timeout:6,after:1800});
+ await tap(r,['الصورة والمعرض والسيارة والهوية'],'«ملفي الشخصي» (الصورة والمعرض والسيارة والهوية)',{opt:1,timeout:6,after:1800});
  await see(r,['أضف صورتك'],'الخطوة الناقصة بنقطة حمراء: «أضف صورتك»',15);
  await tap(r,['أضف صورتك'],'يرفع صورة جواله الكبيرة (تُضغط ثم تُرفع)',{timeout:10,file:1,big:1,after:6000});
  await see(r,['آخر رفع'],'ظهر حجم الصورة بعد الضغط ومدة رفعها',40);
