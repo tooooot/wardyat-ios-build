@@ -844,12 +844,13 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.gcBubble = function (t, m, fin) {
     var GC = window.GC; if (!GC) return; GC.t1 = t; GC.t2 = m;
     var s = GC.st[GC.i]; if (s && typeof s[3] === 'function') { try { s[3](); } catch (e) {} }
-    window.gcHead(); clearTimeout(window.__gcST); window.__gcST = setTimeout(function () { if (window.GC && window.GC.t1 === t) speak(t + '. ' + (m || '')); }, 150);
+    window.gcHead(); if (fin) { clearTimeout(window.__gcEnd); window.__gcEnd = setTimeout(function () { if (window.GC && window.GC.done) window.gcEnd(); }, 7000); } clearTimeout(window.__gcST); window.__gcST = setTimeout(function () { if (window.GC && window.GC.t1 === t) speak(t + '. ' + (m || '')); }, 150);
   };
   var _end = window.gcEnd; window.gcEnd = function () { try { if (AU) AU.pause(); } catch (e) {} _end.apply(this, arguments); paintCap(); };
   /* قائمة المهام لكل دور (بدل قائمة الفني والمحل القديمة) */
   var _tog = window.gcToggle;
   window.gcToggle = function () {
+    if (window.GC && window.GC.done) window.gcEnd();
     if (window.GC) return _tog.apply(this, arguments);
     var ks = Object.keys(G).filter(function (k) { return (G[k].roles || []).indexOf(window.R) >= 0 && /^v2_/.test(k); });
     if (!ks.length) return _tog.apply(this, arguments);
