@@ -71,6 +71,7 @@ flutter:
     - assets/brand/
     - assets/hub/
     - assets/ui/proto/
+    - assets/ui/proto/voice/
   fonts:
     - family: Tajawal
       fonts:

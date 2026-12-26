@@ -828,7 +828,23 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   /* الصوت والترجمة */
   var cap = function () { var c = document.getElementById('gcCap'); return c; };
   var subOn = function () { return localStorage.getItem('gcSub') !== '0'; };
-  var speak = function (text) { try { if (AU) AU.pause(); var f = VM[text]; if (!f) return; AU = new Audio('voice/' + f); AU.play().catch(function () {}); } catch (e) {} };
+  /* صوت المرشد: عنصر صوت واحد يُفتح بأول لمسة (الجوال يمنع التشغيل التلقائي)؛ وإن مُنع يحمرّ زر 🔊 فيضغطه المستخدم ليسمع */
+  var ST = window.__gca = { vm: 0, sent: 0, ok: 0, blk: 0, miss: 0 };
+  var aud = function () { if (!AU) { AU = new Audio(); AU.preload = 'auto'; } return AU; };
+  var hint = function (on) { var p = document.getElementById('gcPill'); if (p && p.firstChild) p.firstChild.style.background = on ? '#d92d20' : '#233d7b'; };
+  var unl = function () {
+    var f = Object.keys(VM).map(function (k) { return VM[k]; })[0]; if (!f) return;
+    ['pointerdown', 'touchend', 'click'].forEach(function (e) { document.removeEventListener(e, unl, true); });
+    try { var a = aud(); a.src = 'voice/' + f; a.muted = true; var pr = a.play(); var back = function () { try { a.pause(); } catch (x) {} a.muted = false; }; if (pr && pr.then) pr.then(back).catch(back); else back(); } catch (e) {}
+  };
+  ['pointerdown', 'touchend', 'click'].forEach(function (e) { document.addEventListener(e, unl, true); });
+  var speak = function (text) {
+    try {
+      ST.vm = Object.keys(VM).length; var f = VM[text]; if (!f) { ST.miss++; return; }
+      ST.sent++; var a = aud(); a.pause(); a.muted = false; a.src = 'voice/' + f; var pr = a.play();
+      if (pr && pr.then) pr.then(function () { ST.ok++; hint(0); }).catch(function () { ST.blk++; hint(1); });
+    } catch (e) { ST.blk++; hint(1); }
+  };
   var paintCap = function () {
     var c = document.getElementById('gcCap'), p = document.getElementById('gcPill');
     if (!window.GC) { if (c) c.remove(); if (p) p.remove(); return; }
