@@ -156,4 +156,51 @@ function managers(user) {
   else if (p) sup(p).forEach((u) => add(u, 'مشرف الحي'));
   return { items: out, kind: w ? 'worker' : 'shop' };
 }
-module.exports = { tree, managers, roster, pause, remind, move, shopPause, tdmGet, tdmSend };
+
+// ===== ملف الشخص للإدارة: الهوية والسيارة وطلباته، واعتمادها. للمالك ولمن يُدير الشخص فقط =====
+const fs = require('fs'); const path = require('path');
+const dataSub = (sub) => path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), sub);
+function downUids(user, who) {   // أتباعي فقط (لا مدرائي)
+  const set = new Set(); const walk = (n) => { if (n.uid) set.add(n.uid); (n.children || []).forEach(walk); };
+  try { (tree(user, who).roots || []).forEach(walk); } catch (e) { /* لا شجرة */ }
+  set.delete(user.id); return set;
+}
+const mayManage = (user, who, uid) => !!uid && uid !== user.id && (isOwner(who) || downUids(user, who).has(uid));
+function ordersOfUid(uid) {
+  const u = d().users[uid]; if (!u) return [];
+  const wids = new Set(); const w = workerOfUser(u); if (w) wids.add(w.id);
+  const p = Object.values(d().partners || {}).find((x) => x.userId === uid && x.type === 'shop'); if (p) partners().workersOf(p).forEach((x) => wids.add(x.id));
+  const seen = new Set(); const out = [];
+  for (const r of Object.values(d().requests || {})) {
+    if (!(r.customerId === uid || wids.has(r.assignedWorkerId))) continue;
+    let root = r; try { root = require('./casefile').rootOf(r); } catch (e) { /* الطلب نفسه */ }
+    if (seen.has(root.id) || (root.test && !u.test && !u.lab)) continue; seen.add(root.id);
+    const cu = d().users[root.customerId] || {}; let craft = ''; try { craft = require('./engine').craftName(root.craft); } catch (e) { /* بلا اسم */ }
+    out.push({ id: root.id, craft, status: root.status, at: root.createdAt || 0, price: root.price || null, customer: String(cu.name || '').trim().split(/\s+/)[0] || 'عميل', rating: root.review ? root.review.workerRating || null : null });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 100);
+}
+function person(user, who, uid) {
+  if (!mayManage(user, who, uid)) return { ok: false, error: 'ليس ضمن فريقك' };
+  const u = d().users[uid]; if (!u) return { ok: false, error: 'غير موجود' }; const w = workerOfUser(u);
+  const V = (w && w.vehicle) || u.vehicle || null; const idStatus = (w && w.idStatus && w.idStatus !== 'none' ? w.idStatus : null) || u.idStatus || null;
+  const hasId = !!((w && w.idFile) || u.idFile);
+  return { ok: true, uid, name: u.name || '', bio: u.bio || '', idStatus, hasId, vehicle: V ? { type: V.type, color: V.color, plate: V.plate, status: V.status, hasImage: !!V.image } : null, canDecide: isOwner(who), orders: ordersOfUid(uid) };
+}
+function personFile(user, who, uid, which) {
+  if (!mayManage(user, who, uid)) return null; const u = d().users[uid]; if (!u) return null; const w = workerOfUser(u);
+  const name = which === 'id' ? ((w && w.idFile) || u.idFile) : which === 'car' ? (((w && w.vehicle) || u.vehicle || {}).image) : null; if (!name) return null;
+  const f = path.join(dataSub(which === 'id' ? 'ids' : 'private'), path.basename(name)); if (!fs.existsSync(f)) return null;
+  return { path: f, type: f.endsWith('.png') ? 'image/png' : 'image/jpeg' };
+}
+function decide(user, who, uid, what, ok, note) {   // اعتماد/رفض الهوية أو السيارة: للمالك وحده
+  if (!isOwner(who)) return { ok: false, error: 'القرار للمالك' }; const u = d().users[uid]; if (!u) return { ok: false, error: 'غير موجود' }; const w = workerOfUser(u);
+  const n = String(note || '').slice(0, 200);
+  if (what === 'id') { if (w && w.idFile) { w.idStatus = ok ? 'approved' : 'rejected'; w.idNote = ok ? null : (n || 'الصورة غير واضحة، أعد رفعها'); w.idReviewedAt = now(); if (ok) w.verified = true; } else if (u.idFile) { u.idStatus = ok ? 'approved' : 'rejected'; u.idNote = ok ? null : (n || 'الصورة غير واضحة، أعد رفعها'); } else return { ok: false, error: 'لا هوية مرفوعة' }; }
+  else if (what === 'car') { const V = (w && w.vehicle) || u.vehicle; if (!V) return { ok: false, error: 'لا سيارة' }; V.status = ok ? 'verified' : 'rejected'; V.note = ok ? null : (n || 'الصورة غير واضحة'); }
+  else return { ok: false, error: 'غير معروف' };
+  log('decide-' + what, user, u.name || uid, { ok }); store.save();
+  push(u, ok ? (what === 'id' ? 'تم توثيق هويتك' : 'اعتُمدت سيارتك') : (what === 'id' ? 'هويتك تحتاج إعادة رفع' : 'سيارتك تحتاج إعادة رفع'), ok ? 'شكراً لإكمال ملفك' : (n || 'أعد رفع صورة أوضح'), 'team-decide');
+  return { ok: true };
+}
+module.exports = { person, personFile, decide, ordersOfUid, downUids, tree, managers, roster, pause, remind, move, shopPause, tdmGet, tdmSend };

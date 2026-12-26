@@ -983,12 +983,18 @@ async function api(req, res, url) {
     return send(res, 200, r);
   }
   if (p === '/api/me/photo' && m === 'POST') {   // صورة الشخص لأي دور (من ليس له ملف فني)
+    if (body.remove === true) { user.photo = null; store.save(); return send(res, 200, { photo: null }); }
     const mt = String(body.image || '').match(/^data:image\/(jpeg|png);base64,(.+)$/);
     if (!mt) return fail(res, 400, 'صورة غير صالحة');
     const buf = Buffer.from(mt[2], 'base64'); if (buf.length > 600 * 1024) return fail(res, 413, 'الصورة كبيرة');
     const dir = path.join(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), 'photos'); fs.mkdirSync(dir, { recursive: true });
     const name = `${user.id}-${Date.now().toString(36)}.${mt[1] === 'png' ? 'png' : 'jpg'}`; fs.writeFileSync(path.join(dir, name), buf);
     user.photo = `/photos/${name}`; (user.uploads = user.uploads || []).push({ kind: 'photo', bytes: buf.length, at: now(), file: name }); store.save(); return send(res, 200, { photo: user.photo, bytes: buf.length });
+  }
+  if (p === '/api/me/profile' && m === 'POST') {   // اسمي ونبذتي: يعدّلهما صاحبهما بقلم ✏️ من ملفه
+    if (body.name !== undefined) { const nm = String(body.name || '').trim().replace(/\s+/g, ' ').slice(0, 40); if (nm.length < 2) return fail(res, 400, 'اكتب اسماً من حرفين فأكثر'); user.name = nm; const wk = Object.values(db().workers).find((x) => x.userId === user.id); if (wk) wk.name = nm; }
+    if (body.bio !== undefined) user.bio = String(body.bio || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+    store.save(); return send(res, 200, { ok: true, name: user.name, bio: user.bio || '' });
   }
   if (p === '/api/me/identity' && m === 'POST') {   // هوية أي شخص ليس له ملف فني (مشرف، محل…): ملف خاص لا يراه غير صاحبه والإدارة
     const im = imgData(body.image, 1500 * 1024); if (!im) return fail(res, 400, 'صورة غير صالحة'); if (im.big) return fail(res, 413, 'الصورة كبيرة، صغّرها');
@@ -1015,6 +1021,13 @@ async function api(req, res, url) {
       if (m === 'POST' && tc[2]) return out(tc[3] === 'remind' ? TC.remind(user, who, tc[2]) : TC.pause(user, who, tc[2], tc[3] === 'pause'));
       if (m === 'POST' && tc[4]) return out(tc[5] === 'move' ? TC.move(user, who, tc[4], String(body.to || '')) : TC.shopPause(user, who, tc[4], tc[5] === 'pause'));
     } }
+  { const pr = p.match(/^\/api\/me\/team\/person\/([\w-]+)(?:\/(file\/(id|car)|approve|reject))?$/);
+    if (pr) {   // ملف الشخص للإدارة: الهوية والسيارة وطلباته (المالك ومن يدير الشخص)
+      const TC = require('./lib/teamctl'); const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
+      if (!pr[2] && m === 'GET') { const r = TC.person(user, who, pr[1]); return r.ok ? send(res, 200, r) : fail(res, 403, r.error); }
+      if (pr[3] && m === 'GET') { const f = TC.personFile(user, who, pr[1], pr[3]); if (!f) return fail(res, 404, 'غير موجود'); res.writeHead(200, { 'content-type': f.type, 'content-length': fs.statSync(f.path).size, 'cache-control': 'no-store' }); return fs.createReadStream(f.path).pipe(res); }
+      if ((pr[2] === 'approve' || pr[2] === 'reject') && m === 'POST') { const r = TC.decide(user, who, pr[1], String(body.what || ''), pr[2] === 'approve', body.note); return r.ok ? send(res, 200, r) : fail(res, 400, r.error); }
+    } }
   // المحادثة الخاصة الموحّدة: واحدة لكل شخصين، تجمع رسائل الفريق وكل طلب جمعهما
   { const ch = p.match(/^\/api\/me\/chat(?:\/([\w-]+)(?:\/file\/([\w.-]+))?)?$/);
     if (ch) {
@@ -1028,7 +1041,8 @@ async function api(req, res, url) {
         const team = CX.teamUids(user, who).has(other);
         if (team) { const o = CX.sendTeam(user, other, body); if (!o.ok) return fail(res, 400, o.error); try { ping(other, { title: `${user.name || 'رسالة'} · رسالة خاصة`, body: o.msg.text ? o.msg.text.slice(0, 100) : o.msg.voice ? 'تسجيل صوتي' : 'صورة', data: { type: 'team' }, tag: 'chat-' + user.id }); rt.emit(other, 'chat', { dm: true }); } catch (e) { /* التنبيه لا يوقف الإرسال */ } return send(res, 200, CX.view(user, who, other)); }
         // خارج الفريق: من داخل طلب جمعهما (له قفل 7 أيام)
-        const oid = String(body.order || ''); const c = oid && casefile.open(user, oid, { who, inScope });
+        let oid = String(body.order || ''); if (!oid) { const ths = CX.orderThreads(user.id, other).sort((x, y) => (y[1].at || 0) - (x[1].at || 0)); if (ths.length) oid = ths[0][0].split('|')[0]; }   // رد من «الرسائل»: يذهب إلى آخر طلب جمعهما
+        const c = oid && casefile.open(user, oid, { who, inScope });
         if (!c) return fail(res, 400, 'ليس بينكما فريق مشترك. ابدأ الرسالة من الطلب الذي يجمعكما');
         const party = dmx.people(c).find((q) => (dmx.usersOf(c, q, () => ownerUsers().map((u) => u.id)).filter(Boolean)[0]) === other);
         if (!party) return fail(res, 403, 'ليس مشاركاً في هذا الطلب');
@@ -1077,7 +1091,7 @@ async function api(req, res, url) {
   if (p === '/api/me' && m === 'GET') {
     const w = Object.values(db().workers).find((x) => x.userId === user.id);
     const em = user.emailVerified ? String(user.email || '').toLowerCase() : ''; const who = em ? identityFor(em) : null;
-    return send(res, 200, { user: { id: user.id, photo: user.photo || null, vehicle: user.vehicle ? { type: user.vehicle.type, color: user.vehicle.color, plate: user.vehicle.plate, status: user.vehicle.status, hasImage: !!user.vehicle.image } : null, idStatus: user.idStatus || null, phone: user.phone || null, role: user.role, name: user.name, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user) || user.recOk === true, recOk: user.recOk === undefined ? null : !!user.recOk, eyeOk: user.eyeOk === undefined ? null : !!user.eyeOk, pendingLink: network.pendingFor(user.id), invited: Object.values(db().invites || {}).some((i) => i.userId === user.id && i.boundAt), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? workerSelf(w) : null });
+    return send(res, 200, { user: { id: user.id, photo: user.photo || null, vehicle: user.vehicle ? { type: user.vehicle.type, color: user.vehicle.color, plate: user.vehicle.plate, status: user.vehicle.status, hasImage: !!user.vehicle.image } : null, idStatus: user.idStatus || null, phone: user.phone || null, role: user.role, name: user.name, bio: user.bio || '', since: user.createdAt || null, lang: user.lang || null, hasPhone: !!user.phone, record: !!team.member(user) || user.recOk === true, recOk: user.recOk === undefined ? null : !!user.recOk, eyeOk: user.eyeOk === undefined ? null : !!user.eyeOk, pendingLink: network.pendingFor(user.id), invited: Object.values(db().invites || {}).some((i) => i.userId === user.id && i.boundAt), staff: who ? { role: who.role, roleName: ROLE_AR[who.role], hasMarketer: Object.values(db().staff || {}).some((x) => x.role === 'marketer' && !x.test) } : null }, worker: w ? { ...workerSelf(w), craftName: engine.craftName(w.craft), since: w.createdAt || null, reviews: reviewsOf(w, 30), dist: [5, 4, 3, 2, 1].map((n) => reviewsOf(w, 200).filter((x) => Math.round(x.rating) === n).length) } : null });
   }
 
   const wpm = p.match(/^\/api\/workers\/([^/]+)\/profile$/);
@@ -1931,6 +1945,7 @@ async function worker(req, res, url, body, user) {
   }
   if (p === '/api/worker/photo' && m === 'POST') {
     if (!w) return fail(res, 404, 'أكمل ملفك أولاً');
+    if (body.remove === true) { w.photo = null; if (user.photo) user.photo = null; store.save(); return send(res, 200, { photo: null }); }
     const mt = String(body.image || '').match(/^data:image\/(jpeg|png);base64,(.+)$/);
     if (!mt) return fail(res, 400, 'صورة غير صالحة');
     const buf = Buffer.from(mt[2], 'base64');

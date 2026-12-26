@@ -227,20 +227,20 @@ function view(c, opts = {}) {
   // أعضاء القروب ببياناتهم: يضغط أي عضو صورته فيرى ملفه ويتصل به (قرار المالك 2026-12-21)
   const people = (() => {
     const o = {}; const rt = c.current || c.root;
-    o.c = { name: cust.name || 'العميل', phone: customerPhone, role: 'العميل', photo: cust.photo || null, jobs: Object.values(d().requests || {}).filter((x) => x.customerId === root.customerId && x.status === 'done').length };
+    o.c = { uid: root.customerId, bio: cust.bio || '', since: cust.createdAt || null, name: cust.name || 'العميل', phone: customerPhone, role: 'العميل', photo: cust.photo || null, jobs: Object.values(d().requests || {}).filter((x) => x.customerId === root.customerId && x.status === 'done').length };
     const w = workerOf(rt) || workerOf(c.root);
-    if (w) { const pp = partnerOf(w); o.t = { name: w.name, phone: w.phone || null, role: `فني ${engine.craftName(w.craft || root.craft)}`, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, online: !!w.online, shop: pp ? pp.name : null, workerId: w.id, photo: w.photo || null, gallery: (w.gallery || []).slice(0, 6), vehicle: w.vehicle ? { type: w.vehicle.type, color: w.vehicle.color, plate: w.vehicle.plate, status: w.vehicle.status } : null, ...(c.role === 't' && c.workerId === w.id ? { idStatus: w.idFile ? (w.idStatus || 'pending') : null } : {}),
+    if (w) { const pp = partnerOf(w); o.t = { uid: w.userId || null, bio: ((d().users[w.userId] || {}).bio) || '', since: w.createdAt || null, craftName: engine.craftName(w.craft || root.craft), name: w.name, phone: w.phone || null, role: `فني ${engine.craftName(w.craft || root.craft)}`, rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, online: !!w.online, shop: pp ? pp.name : null, workerId: w.id, photo: w.photo || null, gallery: (w.gallery || []).slice(0, 6), vehicle: w.vehicle ? { type: w.vehicle.type, color: w.vehicle.color, plate: w.vehicle.plate, status: w.vehicle.status } : null, ...(c.role === 't' && c.workerId === w.id ? { idStatus: w.idFile ? (w.idStatus || 'pending') : null } : {}),
       badges: (w.badges || []).map((x) => x.label),
       reviews: Object.values(d().requests || {}).filter((x) => x.assignedWorkerId === w.id && x.review && !!x.test === !!w.test).sort((x, y) => y.review.at - x.review.at).slice(0, 5).map((x) => { const cu = (d().users || {})[x.customerId]; return { rating: x.review.workerRating, comment: x.review.comment || '', reply: x.review.reply || null, customer: String((cu && cu.name) || '').trim().split(/\s+/)[0] || 'عميل', at: x.review.at }; }) }; }
     if (c.shop) {
       const ws = (() => { try { return require('./partners').workersOf(c.shop); } catch (_) { return []; } })(); const wid = new Set(ws.map((x) => x.id));
       const rv = Object.values(d().requests || {}).filter((x) => wid.has(x.assignedWorkerId) && x.review && x.review.workerRating);
-      o.s = { name: c.shop.name, phone: shopPhone, role: 'المحل', jobs: Object.values(d().requests || {}).filter((x) => wid.has(x.assignedWorkerId) && x.status === 'done').length, rating: rv.length ? Math.round(rv.reduce((a2, x) => a2 + x.review.workerRating, 0) / rv.length * 10) / 10 : null, ratingCount: rv.length,
+      o.s = { uid: c.shop.userId || ((() => { try { return (require('./partners').byShop(c.shop.id) || {}).userId; } catch (_) { return null; } })()) || null, workers: ws.length, name: c.shop.name, phone: shopPhone, role: 'المحل', jobs: Object.values(d().requests || {}).filter((x) => wid.has(x.assignedWorkerId) && x.status === 'done').length, rating: rv.length ? Math.round(rv.reduce((a2, x) => a2 + x.review.workerRating, 0) / rv.length * 10) / 10 : null, ratingCount: rv.length,
         reviews: rv.sort((x, y) => y.review.at - x.review.at).slice(0, 5).map((x) => { const cu = (d().users || {})[x.customerId]; return { rating: x.review.workerRating, comment: x.review.comment || '', reply: x.review.reply || null, customer: String((cu && cu.name) || '').trim().split(/\s+/)[0] || 'عميل', at: x.review.at }; }) };
     }
     try {
       const pe = require('./ladder').people(root); const st = pe.supId && (d().staff || {})[pe.supId];
-      if (st) { const su = Object.values(d().users || {}).find((u) => u.emailVerified && u.email && String(u.email).toLowerCase() === String(st.email || '').toLowerCase()); o.a = { name: st.name || 'مشرف الحي', phone: su ? su.phone || null : null, role: 'مشرف الحي' }; }
+      if (st) { const su = Object.values(d().users || {}).find((u) => u.emailVerified && u.email && String(u.email).toLowerCase() === String(st.email || '').toLowerCase()); o.a = { uid: su ? su.id : null, name: st.name || 'مشرف الحي', phone: su ? su.phone || null : null, role: 'مشرف الحي' }; }
     } catch (_) { /* لا مشرف */ }
     o.m = { name: 'إدارة معلم', phone: null, role: 'المالك' };
     return o;
