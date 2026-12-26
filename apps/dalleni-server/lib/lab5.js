@@ -1395,6 +1395,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const u = { id: store.id('u'), phone: inv.phone, name: inv.name, role: inv.type === 'worker' ? 'worker' : 'customer', test: true, lab: true, recOk: false, createdAt: now }; db.users[u.id] = u;
     if (inv.type === 'worker') {
       const w = { id: store.id('w'), userId: u.id, phone: inv.phone, name: inv.name, craft: inv.hireCraft || 'plumbing', slug: 'lab5j-' + now.toString(36), claimed: true, verified: true, online: true, test: true, jobs: 0, rating: 0, ratingCount: 0, partnerId: inv.shopPartnerId, partnerSince: now, partnerRemoved: null, lat: 21.5433, lng: 39.1728, vouchedBy: inv.shopPartnerId, approvedAt: now, createdAt: now };
+      if (inv.recruitedBy && inv.recruitedBy !== w.id) w.recruitedBy = inv.recruitedBy;   // كما في network.js: جلبه فني زميل
       db.workers[w.id] = w; L.joinedWorkerId = w.id;
     } else if (inv.type === 'shop') {
       const sh = { id: store.id('s'), name: inv.name, phone: inv.phone, status: 'responsible', source: 'signup', craft: inv.hireCraft || 'plumbing', crafts: [inv.hireCraft || 'plumbing'], lat: 21.5433, lng: 39.1728, test: true, lab: true, userId: u.id, supervisorId: inv.by.type === 'supervisor' ? inv.by.id : labSupId(), createdAt: now };
