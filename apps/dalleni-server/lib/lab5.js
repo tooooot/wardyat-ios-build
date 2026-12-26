@@ -860,6 +860,7 @@ const SC={
   N++;KIND='see';cap('area','شجرة المشرف: المحل تحته');await sleep(2500);
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:2000});
   await tap('owner',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:8,after:2500});
+  {const U=location.pathname.replace(/\\/$/,'');log({tree:await (await fetch(U+'/tree?role=owner')).json()})}
   await tap('owner',['فلان مشرف'],'المالك يفتح صفحة المشرف',{timeout:10,after:1800});
   await see('owner',['فلان محل'],'المحل ظاهر تحت المشرف في فريقه من شجرة المالك',15);
   N++;KIND='see';cap('owner','صفحة المشرف عند المالك: المحل في فريقه');await sleep(3000)},
@@ -929,6 +930,7 @@ const SC={
   await see('area',['فلان زميل'],'الزميل في شجرة المشرف تحت محله',20);
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await tap('owner',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
+  {const U=location.pathname.replace(/\\/$/,'');log({tree:await (await fetch(U+'/tree?role=owner')).json()})}
   await tap('owner',['فلان مشرف'],'المالك يفتح صفحة المشرف',{timeout:10,after:1800});
   await see('owner',['فلان محل'],'المحل في فريق المشرف',15);
   N++;KIND='see';cap('owner','المالك: المشرف ومحله');await sleep(3000)},
@@ -1435,6 +1437,14 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   }
   const ivs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/invs$/);   // حالة كل الدعوات كما يراها الخادم (للتشخيص وللتحقق)
   if (ivs && req.method === 'GET') { if (ivs[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; } const N = require('./network'); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(Object.values(N.invites()).map((i) => { const v = N.view(i); return { name: i.name, type: i.type, by: i.by && i.by.type, status: v.status, n: v.stg && v.stg.n, bound: !!i.boundAt, done: !!i.doneAt, msgs: i.msgs || null, profile: v.profile }; }))); return true; }
+  const trs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/tree$/);   // شجرة الفريق كما يبنيها الخادم لدور في المختبر (للتحقق)
+  if (trs && req.method === 'GET') {
+    if (trs[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const rl = url.searchParams.get('role') || 'owner'; const u = db.users[(L.as || {})[rl] || (L.users || {})[rl]];
+    const who = rl === 'owner' ? { role: 'owner' } : rl === 'area' ? { role: 'area' } : null; const flat = (n, lv) => [lv + n.kind + ':' + n.name + ':' + n.state].concat(...(n.children || []).map((c) => flat(c, lv + '-')));
+    let out = { ok: false }; try { const T = require('./teamctl').tree(u, who); out = { ok: true, rows: [].concat(...T.roots.map((n) => flat(n, ''))) }; } catch (e) { out = { ok: false, error: e.message }; }
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); return true;
+  }
   const mk = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/mkinv$/);   // يجهّز دعوة بالمسار الحقيقي نفسه (network.add) من صاحب دور في المختبر، لتجهيز ما أثبته السيناريو السابق
   if (mk && req.method === 'POST') {
     if (mk[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
