@@ -922,14 +922,17 @@ const SC={
   const t2=await (await fetch(U+'/teamstate?role=customer')).json();
   if(!t2.ok||t2.recruitedBy!==t1.workerId) fail('worker','الزميل لم يُربط بمن دعاه: '+JSON.stringify(t2),{error:'تحقق قاعدة البيانات'});
   // الشجرة: المحل يرى فنيَّيه، والمشرف والمالك أيضاً
+  await tap('shop',['الطلبات'],'يتنقل في الشريط السفلي ليتحدّث',{opt:1,timeout:6,after:900});
   await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await tap('shop',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
   await see('shop',['فلان فني'],'الفني الأول في شجرة المحل',20);
   await see('shop',['فلان زميل'],'الزميل في شجرة المحل',20);
   N++;KIND='see';cap('shop','شجرة المحل: الفني وزميله');await sleep(2500);
+  await tap('area',['الطلبات'],'يتنقل في الشريط السفلي ليتحدّث',{opt:1,timeout:6,after:900});
   await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await tap('area',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
   await see('area',['فلان زميل'],'الزميل في شجرة المشرف تحت محله',20);
+  await tap('owner',['الطلبات'],'يتنقل في الشريط السفلي ليتحدّث',{opt:1,timeout:6,after:900});
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:1800});
   await tap('owner',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
   {const U=location.pathname.replace(/\\/$/,'');const T=await (await fetch(U+'/tree?role=owner')).json();if(!T.ok||!T.rows.some(x=>/shop:فلان محل/.test(x))) fail('owner','شجرة المالك من الخادم لا تضم المحل: '+JSON.stringify(T),{error:'تحقق الشجرة'})}
