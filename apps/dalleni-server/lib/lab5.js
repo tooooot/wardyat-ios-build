@@ -616,6 +616,7 @@ async function TASKS(r){
 }
 
 async function GOPEN(r,task){
+ await tap(r,['الطلبات'],'يفتح «الطلبات» (فيها زر 🧭)',{opt:1,timeout:6,after:1200});
  await tap(r,['🧭'],'«🧭 مرشدك»',{timeout:10,after:1200});
  await see(r,['الإصبع يريك'],'قائمة مرشدك: «الإصبع يريك أين تضغط وصوت يشرح. أنت من يضغط»',10);
  await tap(r,[task],'يختار المهمة «'+task+'»',{timeout:8,after:1800});
@@ -1082,6 +1083,7 @@ const SC={
   N++;KIND='see';cap('owner','اعتُمدت الهوية وأُوقف الفني ثم شُغّل من قروب الطلب');await sleep(2500)},
  guide:async()=>{
   const U=location.pathname.replace(/\\/$/,'');
+  { const sd=await (await fetch(U+'/seedteam',{method:'POST'})).json(); if(!sd.ok) fail('area','لا فني تجربة',{error:'تجهيز'}); }
   // ١) الفني: أكمل ملفك
   await GOPEN('worker','أكمل ملفك الشخصي');
   await GS('worker','اضغط ملفي'); await tap('worker',['ملفي'],'الفني يضغط «ملفي» (هو من يضغط)',{timeout:10,after:1800});
