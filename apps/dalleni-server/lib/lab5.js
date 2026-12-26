@@ -976,7 +976,7 @@ const SC={
   const U=location.pathname.replace(/\\/$/,'');
   const CS=async(a,b)=>await (await fetch(U+'/chatstate?a='+a+'&b='+b)).json();
   // ١) العميل والفني: ليس بينهما فريق، فالمراسلة من الطلب
-  await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{after:2500});
+  await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{opt:1,timeout:6,after:2500});
   await dmOpen('customer','الفني','يضغط دائرة الفني في قروب الطلب');
   await see('customer',['🙂'],'المحادثة بتصميم محادثة الطلب: فيها إيموجي 🙂 ومشبك 📎',15);
   await tap('customer',['اكتب رسالة خاصة'],'خانة الرسالة',{after:500,timeout:10});
@@ -1057,7 +1057,7 @@ const SC={
   N++;KIND='see';cap('worker','رأي العميل وردّ الفني بتصميم جذاب');await sleep(2500);
   const nm=await (await fetch(U+'/teamstate?role=worker')).json(); log({name:nm});
   // العميل يرى الفني: التقييم والرد
-  await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{after:2500});
+  await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{opt:1,timeout:6,after:2500});
   await tap('customer',['ف الفني','صورة الفني','فني تجربة'],'يضغط دائرة الفني',{timeout:25,after:2000});
   await see('customer',['آراء العملاء'],'العميل يرى «آراء العملاء»',20);
   await see('customer',['شكرا لثقتك'],'ويرى رد الفني على الرأي',10);
@@ -1348,7 +1348,7 @@ const SC={
   await see('worker',['كشف الحساب'],'يرى كشف حسابه',30);
   await gone('worker',['سدّدتُ العمولة'],'لا يظهر زر «سدّدتُ العمولة» ولا دين عليه',2500);await sleep(2500)},
  n_chat:async()=>{await common();
-  await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{after:2500});await tap('customer',['ف الفني'],'يضغط صورة «الفني» في القروب',{after:2500});
+  await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{opt:1,timeout:6,after:2500});await tap('customer',['ف الفني'],'يضغط صورة «الفني» في القروب',{after:2500});
   await see('customer',['آراء العملاء','تقييمه'],'ملف الفني: التقييم وآراء العملاء وأوسمته مع الاتصال',30);
   await tap('customer',['مراسلة خاصة'],'يضغط «مراسلة خاصة»',{after:2000});
   await tap('customer',['اكتب رسالة خاصة'],'يضغط خانة الرسالة',{after:600});
