@@ -27,6 +27,7 @@ const SCENARIOS = [
   ['escalate','▶ التصعيد الطويل حتى اكتمال الطلب: زيارة ضمان لا تحل المشكلة ← لا بديل عند المحل فيوظّف ← تنتهي مهلته فيصعد للمشرف ثم المالك'],
   ['hirejoin','▶ التوظيف الفعلي: المحل يوظّف فنياً من القروب ← ينضم المدعو ← يصير «فني بديل» متاحاً'],
   ['profbatch','▶ الملف الشخصي: قلم الصورة وحذفها، الاسم والنبذة، التقييم والرد، وقسم الإدارة (الهوية، طلباته، التحكم) من قروب الطلب'],
+  ['guide','▶ مرشدك: الإصبع يشير بلا حلقة وبصوت، والمستخدم هو من يضغط، لكل دور مهامه (الملف، الدعوة، الشجرة، مراسلة المدير)'],
   ['onechat','▶ محادثة خاصة واحدة لكل شخصين: من الطلب ومن شجرة الفريق في صفحة واحدة، بالمشبك والإيموجي، وتظهر رسالة عمرها سنة'],
   ['recruit1','▶ ١/٣ المالك يدعو مشرفاً بمراحل الدعوة ← يسجّل ← يكمل ملفه (رفع حقيقي) ← يدعو محلاً ← يسجّل ويكمل ملفه ← يظهران في الشجرتين'],
   ['recruit2','▶ ٢/٣ المحل يدعو فنياً ← يسجّل ويكمل ملفه ← يراسل مديريه من ملفيهما ← يدعو زميلاً فينضم'],
@@ -613,6 +614,13 @@ async function TASKS(r){
  await see(r,['سجّل ولم يفعّل'],'البطاقة: سجّل ولم يفعّل (ملفه ناقص)',25);
  N++;KIND='see';cap(r,'بطاقة الحملة: سجّل ولم يفعّل، وتبيّن ما ينقصه');await sleep(2500);
 }
+
+async function GOPEN(r,task){
+ await tap(r,['🧭'],'«🧭 مرشدك»',{timeout:10,after:1200});
+ await see(r,['الإصبع يريك'],'قائمة مرشدك: «الإصبع يريك أين تضغط وصوت يشرح. أنت من يضغط»',10);
+ await tap(r,[task],'يختار المهمة «'+task+'»',{timeout:8,after:1800});
+}
+async function GS(r,say){ await see(r,[say],'الإصبع يشير ويقول: «'+say+'»',25); N++;KIND='see';cap(r,'الإصبع عند الزر الحقيقي: «'+say+'»'); await sleep(1500); }
 const SC={
  dm:DM, tour:TOUR, cycle:CYCLE, buttons:BUTTONS,
  complaint:async()=>{
@@ -1072,6 +1080,46 @@ const SC={
   await tap('owner',['^نعم'],'يؤكد',{timeout:6,after:3000});
   ts=await (await fetch(U+'/teamstate?role=worker')).json(); if(ts.paused) fail('owner','التشغيل لم يصل الخادم',{error:'تحقق'});
   N++;KIND='see';cap('owner','اعتُمدت الهوية وأُوقف الفني ثم شُغّل من قروب الطلب');await sleep(2500)},
+ guide:async()=>{
+  const U=location.pathname.replace(/\\/$/,'');
+  // ١) الفني: أكمل ملفك
+  await GOPEN('worker','أكمل ملفك الشخصي');
+  await GS('worker','اضغط ملفي'); await tap('worker',['ملفي'],'الفني يضغط «ملفي» (هو من يضغط)',{timeout:10,after:1800});
+  await GS('worker','اضغط الملف الشخصي'); await tap('worker',['الصورة والمعرض والسيارة والهوية'],'يضغط الصف الذي أشار إليه',{timeout:10,after:1800});
+  await GS('worker','اضغط أضف صورتك'); await tap('worker',['أضف صورتك'],'يضغط ويرفع صورته',{timeout:10,file:1,big:1,after:6000});
+  await GS('worker','اضغط ارفع صورة هويتك'); await tap('worker',['ارفع صورة هويتك'],'يرفع هويته',{timeout:10,file:1,big:1,after:6000});
+  await GS('worker','اضغط أضف بيانات سيارتك'); await tap('worker',['أضف بيانات سيارتك'],'يضغط، فتتحرك الشاشة إلى بيانات السيارة',{timeout:10,after:1500});
+  await tap('worker',['نوع السيارة'],'خانة النوع',{timeout:8,after:500}); await type('worker','هيلكس','يكتب النوع');
+  await tap('worker',['رقم اللوحة'],'خانة اللوحة',{timeout:8,after:500}); await type('worker','1234','يكتب اللوحة');
+  await GS('worker','اضغط احفظ وأرفق صورة السيارة'); await tap('worker',['احفظ وأرفق صورة السيارة'],'يحفظ ويرفع صورة السيارة',{timeout:10,file:1,big:1,after:6000});
+  const up=await (await fetch(U+'/uploads?role=worker')).json(); if(!up.photo||!up.vehicle||!up.idStatus) fail('worker','الملف لم يكتمل بإرشاد الإصبع: '+JSON.stringify(up),{error:'تحقق قاعدة البيانات'});
+  N++;KIND='see';cap('worker','انتهت مهمة «أكمل ملفك»');await sleep(2500);
+  // ٢) الفني: راسل مديرك
+  await GOPEN('worker','راسل مديرك');
+  await GS('worker','اضغط فريقي'); await tap('worker',['فريقي'],'يضغط «فريقي»',{timeout:10,after:2000});
+  await GS('worker','اضغط دائرة مديرك'); await tap('worker',['مشرف الحي'],'يضغط دائرة مديره',{timeout:10,after:1800});
+  await GS('worker','اضغط مراسلة خاصة'); await tap('worker',['مراسلة خاصة'],'يضغط «مراسلة خاصة»',{timeout:10,after:2000});
+  await see('worker',['🙂'],'فتحت المحادثة الموحّدة بالمشبك والإيموجي',15);
+  await tap('worker',['رجوع'],'يرجع',{opt:1,timeout:5,after:1000}); await tap('worker',['رجوع'],'يرجع',{opt:1,timeout:5,after:1000});
+  // ٣) المحل: ادعُ شخصاً لفريقك
+  await GOPEN('shop','ادعُ شخصاً لفريقك');
+  await GS('shop','اضغط فريقي'); await tap('shop',['فريقي'],'المحل يضغط «فريقي»',{timeout:10,after:2000});
+  await GS('shop','اضغط الحملة'); await tap('shop',['الحملة'],'يضغط «الحملة»',{timeout:10,after:1800});
+  await GS('shop','اضغط ادعُ شخصاً آخر'); await tap('shop',['ادعُ شخصاً آخر'],'يضغط',{timeout:10,after:1200});
+  await tap('shop',['الاسم'],'خانة الاسم',{after:500}); await type('shop','فلان فني (تجربة)','يكتب الاسم');
+  await tap('shop',['05xxxxxxxx','الجوال 05'],'خانة الجوال',{after:500}); await type('shop','0500000081','يكتب الجوال');
+  await GS('shop','اضغط أضِف'); await tap('shop',['أضِف','أضف'],'يضغط «أضِف»',{timeout:10,after:2500});
+  await GS('shop','اضغط أرسل الرسالة'); await tap('shop',['أرسل الرسالة'],'يضغط «أرسل الرسالة»',{timeout:10,after:1500});
+  await GS('shop','اضغط نعم بعد أن ترسلها'); await tap('shop',['^نعم'],'يضغط «نعم»: أرسلها هو بنفسه',{timeout:8,after:2500});
+  await see('shop',['وصلته الرسالة'],'بطاقة الحملة تحدّثت بعد ضغطته',20);
+  // ٤) المشرف: راقب فريقك وتحكّم به
+  await GOPEN('area','راقب فريقك وتحكّم به');
+  await GS('area','اضغط فريقي'); await tap('area',['فريقي'],'المشرف يضغط «فريقي»',{timeout:10,after:2000});
+  await GS('area','اضغط شجرة فريقي'); await tap('area',['شجرة فريقي'],'يضغط «شجرة فريقي»',{timeout:10,after:2500});
+  await GS('area','اضغط أحد أفراد فريقك'); await tap('area',['محل تجربة'],'يضغط المحل في شجرته',{timeout:10,after:2000});
+  await GS('area','اضغط مراسلة خاصة'); await tap('area',['مراسلة خاصة'],'يضغط «مراسلة خاصة»',{timeout:10,after:2000});
+  await see('area',['🙂'],'فتحت المحادثة الموحّدة',15);
+  N++;KIND='see';cap('area','انتهت مهام المشرف بإرشاد الإصبع');await sleep(2500)},
  teamctl:async()=>{
   const U=location.pathname.replace(/\\/$/,'');
   const ST=async()=>await (await fetch(U+'/teamstate')).json();
