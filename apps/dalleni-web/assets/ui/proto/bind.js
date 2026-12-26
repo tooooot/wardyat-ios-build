@@ -1377,7 +1377,7 @@ document.addEventListener('click', function (e) {
   var after = function () { return function () { say('تم'); window.myProfile(); }; };
   /* رفع حقيقي بقياس: الحجم بالكيلوبايت ومدة الرفع بالثواني تظهر في ملفي بعد كل رفع */
   var UPS = window.__upStat = window.__upStat || {};
-  var toTop = function () { [300, 900, 1600].forEach(function (ms) { setTimeout(function () { var a = document.getElementById('prsPg'); if (!a) return; a.scrollTop = 0; a.querySelectorAll('*').forEach(function (e) { if (e.scrollTop > 0) e.scrollTop = 0; }); }, ms); }); };
+  var toTop = function () { [300, 900, 1600].forEach(function (ms) { setTimeout(function () { [document.getElementById('app'), document.body, document.documentElement, document.getElementById('prsPg')].forEach(function (a) { if (!a) return; a.scrollTop = 0; a.querySelectorAll('*').forEach(function (e) { if (e.scrollTop > 0) e.scrollTop = 0; }); }); }, ms); }); };
   var send = function (kind, path, obj, u) {
     var t0 = Date.now(), kb = Math.round(u.length * 0.75 / 1024);
     api(path, { method: 'POST', body: JSON.stringify(obj) }).then(function () { UPS[kind] = { kb: kb, sec: Math.max(0.1, Math.round((Date.now() - t0) / 100) / 10) }; window.myProfile(); say('تم الرفع'); toTop(); }).catch(function (e) { say(e.message); });
