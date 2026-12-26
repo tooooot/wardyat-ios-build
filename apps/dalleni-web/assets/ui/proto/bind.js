@@ -856,7 +856,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var o = document.getElementById('gcMenu'); if (o) { o.remove(); return; }
     var others = Object.keys(G).filter(function (k) { return (G[k].roles || []).indexOf(window.R) >= 0 && !/^v2_/.test(k); });
     var d = document.createElement('div'); d.id = 'gcMenu'; d.style.cssText = 'position:absolute;z-index:80;left:10px;right:10px;top:70px;background:#fff;border-radius:16px;box-shadow:0 8px 30px #0005;padding:12px;max-height:70%;overflow:auto';
-    d.innerHTML = '<b style="display:block;margin-bottom:4px">🧭 مرشدك</b><div class=sub style="margin-bottom:6px">الإصبع يريك أين تضغط وصوتٌ يشرح. أنت من يضغط.</div>' + ks.concat(others).map(function (k, i) { return '<div class=btn id=gcM' + i + ' style="margin:6px 0" onclick="document.getElementById(\'gcMenu\').remove();gcStartKey(\'' + k + '\')">' + G[k].t + '</div>'; }).join('');
+    d.innerHTML = '<b style="display:block;margin-bottom:4px">🧭 مرشدك</b><div class=sub data-l=1 style="margin-bottom:6px">الإصبع يريك أين تضغط وصوتٌ يشرح. أنت من يضغط.</div>' + ks.concat(others).map(function (k, i) { return '<div class=btn id=gcM' + i + ' style="margin:6px 0" onclick="document.getElementById(\'gcMenu\').remove();gcStartKey(\'' + k + '\')">' + G[k].t + '</div>'; }).join('');
     document.getElementById('app').appendChild(d);
   };
 })();
