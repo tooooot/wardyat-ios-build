@@ -1039,12 +1039,12 @@ const SC={
   await tap('worker',['أضف نبذة عنك'],'«✏️ أضف نبذة عنك»',{timeout:10,after:900});
   await tap('worker',['نبذة قصيرة عنك'],'خانة النبذة',{timeout:8,after:500});
   await type('worker','فني سباكة بخبرة عشر سنين','يكتب نبذته');
-  await tap('worker',['حفظ'],'«حفظ»',{timeout:8,after:2500});
+  await tap('worker',['حفظ النبذة'],'«حفظ النبذة»',{timeout:8,after:2500});
   await see('worker',['بخبرة عشر سنين'],'النبذة ظهرت تحت اسمه',15);
   await tap('worker',['تعديل الاسم'],'«✏️ تعديل الاسم»',{timeout:10,after:900});
   await tap('worker',['اسمك'],'خانة الاسم',{timeout:8,after:500});
   await type('worker','ا','يضيف حرفاً للاسم');
-  await tap('worker',['حفظ'],'«حفظ»',{timeout:8,after:2500});
+  await tap('worker',['حفظ الاسم'],'«حفظ الاسم»',{timeout:8,after:2500});
   // التقييم والرد
   await see('worker',['تقييمات عملائك'],'قسم «تقييمات عملائك» في ملفه',20);
   await see('worker',['شغل نظيف وسريع'],'رأي العميل ظاهر',15);
