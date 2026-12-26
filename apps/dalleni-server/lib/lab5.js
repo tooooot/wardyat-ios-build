@@ -1657,7 +1657,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   const upl = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/uploads$/);   // ما رُفع فعلاً من جوال دور: السجل في قاعدة البيانات + وجود الملف على القرص وحجمه
   if (upl && req.method === 'GET') {
     if (upl[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
-    const db = d(); const L = db.lab5 || {}; const u = db.users[(L.as || {})[url.searchParams.get('role') || 'area']];
+    const db = d(); const L = db.lab5 || {}; const rk = url.searchParams.get('role') || 'area'; const u = db.users[(L.as || {})[rk] || (L.users || {})[rk]];
     const sub = { photo: 'photos', id: 'ids', vehicle: 'private' }; const out = { ok: !!u, name: u && u.name, uploads: [], vehicle: null, idStatus: null, photo: null };
     const wk = u && Object.values(db.workers || {}).find((x) => x.userId === u.id); const V = (wk && wk.vehicle) || (u && u.vehicle); if (V) out.vehicle = { type: V.type, plate: V.plate, status: V.status };
     if (u) { out.idStatus = (wk && wk.idStatus && wk.idStatus !== 'none' ? wk.idStatus : null) || u.idStatus || null; out.photo = (wk && wk.photo) || u.photo || null; }
