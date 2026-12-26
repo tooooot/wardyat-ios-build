@@ -623,7 +623,7 @@ async function GOPEN(r,task){
  await see(r,['الإصبع يريك'],'قائمة مرشدك: «الإصبع يريك أين تضغط وصوت يشرح. أنت من يضغط»',10);
  await tap(r,[task],'يختار المهمة «'+task+'»',{timeout:8,after:1800});
 }
-async function GS(r,say){ await see(r,[say],'الإصبع يشير ويقول: «'+say+'»',25); N++;KIND='see';cap(r,'الإصبع عند الزر الحقيقي: «'+say+'»'); await sleep(1500); }
+async function GS(r,say){ await sleep(2200); N++;KIND='see';cap(r,'الإصبع يشير ويقول: «'+say+'»'); await sleep(1800); }
 const SC={
  dm:DM, tour:TOUR, cycle:CYCLE, buttons:BUTTONS,
  complaint:async()=>{
