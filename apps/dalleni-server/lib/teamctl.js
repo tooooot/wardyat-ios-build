@@ -110,9 +110,9 @@ function tdmGet(user, who, kind, id) {
   const msgs = (T()[`${kind}:${id}`] || []).slice(-60).map((m) => ({ text: m.text, at: m.at, by: m.name, mine: m.uid === user.id, sys: !!m.sys }));
   return { ok: true, kind, id, name: t.name, msgs, self: t.self };
 }
-function tdmPost(kind, id, user, text, sys) {
-  const k = `${kind}:${id}`; const a = (T()[k] = T()[k] || []); a.push({ uid: user.id, name: user.name || '', text: String(text).slice(0, 1000), at: now(), ...(sys ? { sys: 1 } : {}) });
-  if (a.length > 300) a.splice(0, a.length - 300); store.save();
+function tdmPost(kind, id, user, text, sys) {   // الرسالة تدخل المحادثة الموحّدة بين المرسل وصاحب العقدة
+  const tu = kind === 'worker' ? (d().workers[id] || {}).userId : kind === 'shop' ? ((d().partners || {})[id] || {}).userId : null; if (!tu || tu === user.id) return;
+  require('./chatx').add(user.id, tu, { from: user.id, text: String(text).slice(0, 1000), ...(sys ? { sys: 1 } : {}) });
 }
 function tdmSend(user, who, kind, id, text) {
   text = String(text || '').trim(); if (!text) return { ok: false, error: 'اكتب الرسالة' };
@@ -129,9 +129,9 @@ const staffOf = (hash10) => Object.entries(d().staff || {}).find(([h]) => h.star
 const userByEmail = (em) => em && Object.values(d().users).find((u) => u.emailVerified && String(u.email || '').toLowerCase() === String(em).toLowerCase());
 function tree(user, who) {
   const t = showTest(user); const mine = partnerOfUser(user);
-  const mkW = (w) => ({ kind: 'worker', id: w.id, name: w.name, phone: w.phone || null, photo: w.photo || ((d().users[w.userId] || {}).photo) || null, state: w.paused ? 'paused' : w.online ? 'on' : 'off', due: dueOf(w), rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, children: [] });
+  const mkW = (w) => ({ kind: 'worker', uid: w.userId, id: w.id, name: w.name, phone: w.phone || null, photo: w.photo || ((d().users[w.userId] || {}).photo) || null, state: w.paused ? 'paused' : w.online ? 'on' : 'off', due: dueOf(w), rating: w.ratingCount > 0 ? Math.round(w.rating * 10) / 10 : null, ratingCount: w.ratingCount || 0, jobs: w.jobs || 0, children: [] });
   const mkS = (p) => { const ws = partners().workersOf(p).filter((w) => (t || !w.test) && w.claimed && w.userId).map(mkW);
-    return { kind: 'shop', id: p.id, name: p.name, phone: p.phone || null, photo: ((d().users[p.userId] || {}).photo) || null, state: p.status !== 'active' ? 'paused' : ws.some((w) => w.state === 'on') ? 'on' : 'off', children: ws }; };
+    return { kind: 'shop', uid: p.userId, id: p.id, name: p.name, phone: p.phone || null, photo: ((d().users[p.userId] || {}).photo) || null, state: p.status !== 'active' ? 'paused' : ws.some((w) => w.state === 'on') ? 'on' : 'off', children: ws }; };
   const shops = Object.values(d().partners || {}).filter((p) => p.type === 'shop' && p.userId && (t || !p.test));
   const inScope = shops.filter((p) => scopeShop(user, who, p) || (mine && mine.id === p.id));
   if (!isOwner(who) && !(who && who.role === 'area')) return { roots: inScope.filter((p) => mine && mine.id === p.id).map(mkS) };
@@ -142,7 +142,7 @@ function tree(user, who) {
     if (e.role !== 'area' || (!t && e.test)) continue; const id = h.slice(0, 10); const u = userByEmail(e.email);
     if (!isOwner(who) && !(u && u.id === user.id)) continue;
     const kids = Object.keys(bySup).filter((k) => h.startsWith(k)).flatMap((k) => bySup[k]);
-    roots.push({ kind: 'sup', id, name: e.name || (u && u.name) || 'مشرف', phone: e.phone || (u && u.phone) || null, photo: (u && u.photo) || null, state: u ? 'on' : 'off', children: kids });
+    roots.push({ kind: 'sup', uid: u ? u.id : null, id, name: e.name || (u && u.name) || 'مشرف', phone: e.phone || (u && u.phone) || null, photo: (u && u.photo) || null, state: u ? 'on' : 'off', children: kids });
   }
   if (isOwner(who) && loose.length) roots.push({ kind: 'group', id: 'loose', name: 'محلات بلا مشرف', state: 'off', children: loose });
   return { roots };

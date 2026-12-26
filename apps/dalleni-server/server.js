@@ -1014,7 +1014,29 @@ async function api(req, res, url) {
       if (tc[1] === 'managers' && m === 'GET') return send(res, 200, TC.managers(user));
       if (m === 'POST' && tc[2]) return out(tc[3] === 'remind' ? TC.remind(user, who, tc[2]) : TC.pause(user, who, tc[2], tc[3] === 'pause'));
       if (m === 'POST' && tc[4]) return out(tc[5] === 'move' ? TC.move(user, who, tc[4], String(body.to || '')) : TC.shopPause(user, who, tc[4], tc[5] === 'pause'));
-      if (tc[6]) { if (m === 'GET') return out(TC.tdmGet(user, who, tc[6], tc[7])); if (m === 'POST') return out(TC.tdmSend(user, who, tc[6], tc[7], body.text)); }
+    } }
+  // المحادثة الخاصة الموحّدة: واحدة لكل شخصين، تجمع رسائل الفريق وكل طلب جمعهما
+  { const ch = p.match(/^\/api\/me\/chat(?:\/([\w-]+)(?:\/file\/([\w.-]+))?)?$/);
+    if (ch) {
+      const CX = require('./lib/chatx'); const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null;
+      if (!db().chatsBackfilled || db().chatsBackfilled < 2) { CX.backfill((u) => ({ who: u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null, inScope }), () => ownerUsers().map((u) => u.id)); db().chatsBackfilled = 2; store.save(); }
+      if (!ch[1] && m === 'GET') return send(res, 200, { items: CX.rows(user, who) });
+      const other = ch[1];
+      if (ch[2] && m === 'GET') { if (!CX.fileOk(user, who, other, ch[2])) return fail(res, 404, 'غير موجود'); const f = casefile.fileAny(ch[2]); if (!f) return fail(res, 404, 'غير موجود'); res.writeHead(200, { 'content-type': f.type, 'content-length': fs.statSync(f.path).size, 'cache-control': 'private, max-age=3600' }); return fs.createReadStream(f.path).pipe(res); }
+      if (m === 'GET') { const oq = url.searchParams.get('order'); const v = CX.view(user, who, other, { allowEmpty: !!(oq && casefile.open(user, oq, { who, inScope })) }); return v.ok ? send(res, 200, v) : fail(res, 404, v.error); }
+      if (m === 'POST') {
+        const team = CX.teamUids(user, who).has(other);
+        if (team) { const o = CX.sendTeam(user, other, body); if (!o.ok) return fail(res, 400, o.error); try { ping(other, { title: `${user.name || 'رسالة'} · رسالة خاصة`, body: o.msg.text ? o.msg.text.slice(0, 100) : o.msg.voice ? 'تسجيل صوتي' : 'صورة', data: { type: 'team' }, tag: 'chat-' + user.id }); rt.emit(other, 'chat', { dm: true }); } catch (e) { /* التنبيه لا يوقف الإرسال */ } return send(res, 200, CX.view(user, who, other)); }
+        // خارج الفريق: من داخل طلب جمعهما (له قفل 7 أيام)
+        const oid = String(body.order || ''); const c = oid && casefile.open(user, oid, { who, inScope });
+        if (!c) return fail(res, 400, 'ليس بينكما فريق مشترك. ابدأ الرسالة من الطلب الذي يجمعكما');
+        const party = dmx.people(c).find((q) => (dmx.usersOf(c, q, () => ownerUsers().map((u) => u.id)).filter(Boolean)[0]) === other);
+        if (!party) return fail(res, 403, 'ليس مشاركاً في هذا الطلب');
+        const o = dmx.send(c, party, body, (b) => casefile.attachments(c.root.id, { photo: b.photo, voice: b.voice, sec: b.sec })); if (!o.ok) return fail(res, 400, o.error);
+        CX.stamp(c, party, () => ownerUsers().map((u) => u.id));
+        casePush([other], { title: `${user.name || 'رسالة'} · رسالة خاصة`, body: o.msg.text ? o.msg.text.slice(0, 100) : o.msg.voice ? 'تسجيل صوتي' : 'صورة' }, c.root.id); rt.emit(other, 'chat', { id: c.root.id, dm: true });
+        return send(res, 200, CX.view(user, who, other));
+      }
     } }
   if (p === '/api/me/lang' && m === 'POST') {   // لغة المستخدم: يختارها بنفسه، فتصله رسائله وفيديوهاته بها
     const L = String(body.lang || ''); if (!LANGS_ALL[L]) return fail(res, 400, 'لغة غير معروفة');
@@ -1374,7 +1396,8 @@ async function api(req, res, url) {
     out.sort((x, y) => (y.needs ? 1 : 0) - (x.needs ? 1 : 0) || y.at - x.at);
     return send(res, 200, { items: out.slice(0, 100) });
   }
-  if (p === '/api/me/inbox' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/inbox').list(user, { who, inScope })); }
+  if (p === '/api/me/inbox' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; { const ib = require('./lib/inbox').list(user, { who, inScope }); const CXi = require('./lib/chatx'); if (!db().chatsBackfilled || db().chatsBackfilled < 2) { CXi.backfill((u) => ({ who: u.emailVerified && u.email ? identityFor(String(u.email).toLowerCase()) : null, inScope }), () => ownerUsers().map((u) => u.id)); db().chatsBackfilled = 2; store.save(); }
+    ib.items.forEach((x) => { if (x.dms) x.dms = []; }); const per = CXi.rows(user, who); ib.persons = per.map((x) => ({ key: 'p:' + x.uid, kind: 'person', uid: x.uid, title: x.title, tag: x.role, sub: x.sub, at: x.at, unread: x.unread })); ib.counts.unread = ib.items.reduce((a2, x) => a2 + (x.unread ? 1 : 0), 0) + per.reduce((a2, x) => a2 + (x.unread ? 1 : 0), 0); return send(res, 200, ib); } }
   if (p === '/api/me/inbox/seen' && m === 'POST') return require('./lib/inbox').markSeen(user, body.key) ? send(res, 200, { ok: true }) : fail(res, 400, 'مفتاح غير صالح');
   if (p === '/api/me/af' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/afile').inbox(user, { who, inScope })); }
   const af = p.match(/^\/api\/me\/af\/([^/]+)$/);
@@ -1395,10 +1418,11 @@ async function api(req, res, url) {
     }
     // المراسلة الخاصة داخل الطلب: قائمة المشاركين، وفتح محادثة، وإرسال
     if (cs[2] === 'dm') {
-      if (m === 'GET' && !cs[3]) return send(res, 200, dmx.list(c));
-      if (m === 'GET') { const v = dmx.view(c, cs[3]); return v.error ? fail(res, v.code || 400, v.error) : send(res, 200, v); }
+      if (m === 'GET' && !cs[3]) { const L0 = dmx.list(c); L0.people.forEach((x) => { x.uid = (dmx.usersOf(c, x.party, () => ownerUsers().map((u) => u.id)).filter(Boolean)[0]) || null; }); return send(res, 200, L0); }
+      if (m === 'GET') { const v = dmx.view(c, cs[3]); if (!v.error) require('./lib/chatx').stamp(c, cs[3], () => ownerUsers().map((u) => u.id)); return v.error ? fail(res, v.code || 400, v.error) : send(res, 200, v); }
       if (m === 'POST' && cs[3]) {
         const o = dmx.send(c, cs[3], body, (b) => casefile.attachments(c.root.id, b)); if (!o.ok) return fail(res, 400, o.error);
+        require('./lib/chatx').stamp(c, cs[3], () => ownerUsers().map((u) => u.id));
         const to = dmx.usersOf(c, o.to, () => ownerUsers().map((u) => u.id)).filter((id) => id && id !== user.id);
         const fromName = c.role === 'm' ? 'إدارة معلم' : user.name || 'رسالة';
         casePush(to, { title: `${fromName} · رسالة خاصة`, body: o.msg.text ? o.msg.text.slice(0, 100) : o.msg.voice ? 'تسجيل صوتي' : 'صورة' }, c.root.id);

@@ -26,6 +26,7 @@ const SCENARIOS = [
   ['complaint','▶ الشكوى: العميل يشتكي بعد الدفع، والمشرف يقترح والمالك يحسم'],
   ['escalate','▶ التصعيد الطويل حتى اكتمال الطلب: زيارة ضمان لا تحل المشكلة ← لا بديل عند المحل فيوظّف ← تنتهي مهلته فيصعد للمشرف ثم المالك'],
   ['hirejoin','▶ التوظيف الفعلي: المحل يوظّف فنياً من القروب ← ينضم المدعو ← يصير «فني بديل» متاحاً'],
+  ['onechat','▶ محادثة خاصة واحدة لكل شخصين: من الطلب ومن شجرة الفريق في صفحة واحدة، بالمشبك والإيموجي، وتظهر رسالة عمرها سنة'],
   ['recruit1','▶ ١/٣ المالك يدعو مشرفاً بمراحل الدعوة ← يسجّل ← يكمل ملفه (رفع حقيقي) ← يدعو محلاً ← يسجّل ويكمل ملفه ← يظهران في الشجرتين'],
   ['recruit2','▶ ٢/٣ المحل يدعو فنياً ← يسجّل ويكمل ملفه ← يراسل مديريه من ملفيهما ← يدعو زميلاً فينضم'],
   ['recruit3','▶ ٣/٣ طلب عميل بدورته الكاملة ثم تحكم المشرف: مراسلة وإيقاف وتذكير ونقل عمال وانتهاء الضمان'],
@@ -900,7 +901,7 @@ const SC={
   await tap('worker',['مراسلة خاصة'],'يراسل محله من ملفه',{timeout:10,after:1500});
   await tap('worker',['اكتب رسالة'],'خانة الرسالة',{timeout:8,after:500});
   await type('worker','مرحبا','يكتب رسالة');
-  await tap('worker',['أرسل'],'يرسل',{timeout:8,after:1500});
+  await tap('worker',['إرسال خاص'],'يرسل',{timeout:8,after:1500});
   await see('worker',['مرحبا'],'الرسالة ظهرت',15);
   await tap('worker',['رجوع'],'يرجع',{timeout:6,after:1000});
   await tap('worker',['فلان مشرف'],'يضغط دائرة مشرفه فيفتح ملفه',{timeout:10,after:1800});
@@ -908,7 +909,7 @@ const SC={
   await tap('worker',['مراسلة خاصة'],'يراسل مشرفه من ملفه',{timeout:10,after:1500});
   await tap('worker',['اكتب رسالة'],'خانة الرسالة',{timeout:8,after:500});
   await type('worker','حاضر','يكتب رسالة');
-  await tap('worker',['أرسل'],'يرسل',{timeout:8,after:1500});
+  await tap('worker',['إرسال خاص'],'يرسل',{timeout:8,after:1500});
   await tap('worker',['رجوع'],'يرجع',{timeout:6,after:1000});
   let t1=await (await fetch(U+'/teamstate?role=worker')).json(); log({thread:t1.msgs});
   if(!t1.msgs.some(x=>/مرحبا/.test(x))||!t1.msgs.some(x=>/حاضر/.test(x))) fail('worker','رسائل الفني لمديريه لم تُحفظ: '+t1.msgs.join(' | '),{error:'تحقق قاعدة البيانات'});
@@ -962,6 +963,54 @@ const SC={
   await call('customer','reveal',{text:'انتهى الضمان'});await sleep(1200);
   await see('customer',['انتهى الضمان'],'صندوق «انتهى الضمان» في القروب',20);
   N++;KIND='see';cap('customer','انتهاء الضمان بعد 7 أيام: المراسلة مقفلة');await sleep(3000)},
+ onechat:async()=>{await common();
+  const U=location.pathname.replace(/\\/$/,'');
+  const CS=async(a,b)=>await (await fetch(U+'/chatstate?a='+a+'&b='+b)).json();
+  // ١) العميل والفني: ليس بينهما فريق، فالمراسلة من الطلب
+  await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{after:2500});
+  await dmOpen('customer','الفني','يضغط دائرة الفني في قروب الطلب');
+  await see('customer',['🙂'],'المحادثة بتصميم محادثة الطلب: فيها إيموجي 🙂 ومشبك 📎',15);
+  await tap('customer',['اكتب رسالة خاصة'],'خانة الرسالة',{after:500,timeout:10});
+  await type('customer','الباب الخلفي لو سمحت','يكتب رسالة');
+  await tap('customer',['🙂'],'يفتح لوحة الإيموجي',{after:900});
+  await tap('customer',['🙏'],'يختار 🙏',{after:700});
+  N++;KIND='see';cap('customer','لوحة الإيموجي مفتوحة، والإيموجي دخل في الرسالة');await sleep(2000);
+  await tap('customer',['إرسال خاص'],'يرسل',{after:2500,timeout:10});
+  await tap('customer',['📎'],'المشبك: يرفع صورة من جواله',{timeout:10,file:1,big:1,after:6000});
+  await see('customer',['الباب الخلفي'],'الرسالة بالإيموجي ظهرت',20);
+  N++;KIND='see';cap('customer','الرسالة والصورة في المحادثة الخاصة');await sleep(2500);
+  let c1=await CS('customer','worker'); log({c1:c1.msgs});
+  if(!c1.ok||!c1.msgs.some(m=>/🙏/.test(m.text||''))||!c1.msgs.some(m=>m.photo)) fail('customer','الإيموجي أو الصورة لم يُحفظا فعلاً: '+JSON.stringify(c1),{error:'تحقق قاعدة البيانات'});
+  // الفني يردّ من «الرسائل»: سطر واحد للعميل
+  await tap('worker',['الرسائل'],'الفني يفتح «الرسائل»',{timeout:10,after:2500});
+  await see('worker',['الباب الخلفي'],'سطر واحد للعميل في «الرسائل» بآخر رسالة',40);
+  N++;KIND='see';cap('worker','صندوق الرسائل: شخص واحد = سطر واحد');await sleep(2500);
+  await tap('worker',['الباب الخلفي'],'يفتح المحادثة من «الرسائل»',{timeout:10,after:2500});
+  await tap('worker',['اكتب رسالة خاصة'],'خانة الرد',{after:500,timeout:10});
+  await type('worker','تمام، أنا في الطريق','يردّ');
+  await tap('worker',['إرسال خاص'],'يرسل',{after:2500});
+  await tap('worker',['رجوع'],'يرجع',{opt:1,timeout:5,after:1200});
+  await see('customer',['تمام، أنا في الطريق'],'العميل يرى الرد في الصفحة نفسها',40);
+  // ٢) المحل والفني: بينهما فريق وطلب، وبينهما رسالة عمرها سنة من طلب قديم
+  const sd=await (await fetch(U+'/seedoldchat',{method:'POST'})).json();
+  if(!sd.ok) fail('shop','تعذّر زرع الرسالة القديمة: '+JSON.stringify(sd),{error:'تجهيز'});
+  await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await tap('shop',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
+  await tap('shop',['فني تجربة'],'يضغط الفني في شجرته',{timeout:10,after:1800});
+  await tap('shop',['مراسلة خاصة'],'«مراسلة خاصة» من ملفه',{timeout:10,after:2000});
+  await see('shop',['قبل سنة'],'يرى رسالة عمرها سنة من طلب قديم في الصفحة نفسها',30);
+  N++;KIND='see';cap('shop','المحادثة من الشجرة: رسائل الطلب القديمة (وسمها «طلب») في الصفحة نفسها');await sleep(3000);
+  await tap('shop',['اكتب رسالة خاصة'],'خانة الرسالة',{after:500,timeout:10});
+  await type('shop','من الشجرة: اعتمدت إجازتك','يكتب رسالة من الشجرة');
+  await tap('shop',['إرسال خاص'],'يرسل',{after:2500});
+  await tap('worker',['الطلبات'],'الفني يفتح «الطلبات»',{opt:1,timeout:6,after:1500});
+  await tap('worker',['سباكة'],'يفتح شاشة الطلب',{opt:1,timeout:10,after:2500});
+  await tap('worker',['مراسلة خاصة · المحل'],'الفني يراسل المحل من شاشة الطلب',{timeout:15,after:2500});
+  await see('worker',['من الشجرة: اعتمدت إجازتك'],'رسالة الشجرة ظهرت في صفحة الطلب نفسها',40);
+  await see('worker',['قبل سنة'],'ومعها رسالة السنة الماضية',20);
+  N++;KIND='see';cap('worker','من الطلب: نفس الصفحة بكل الرسائل (الشجرة والطلب القديم)');await sleep(3000);
+  const c2=await CS('worker','shop'); log({c2:c2.msgs});
+  if(!c2.ok||c2.msgs.length<3||!c2.msgs.some(m=>m.old)||!c2.msgs.some(m=>/من الشجرة/.test(m.text||''))||!c2.msgs.some(m=>m.tag)) fail('worker','المحادثة غير موحّدة: '+JSON.stringify(c2),{error:'تحقق قاعدة البيانات'})},
  teamctl:async()=>{
   const U=location.pathname.replace(/\\/$/,'');
   const ST=async()=>await (await fetch(U+'/teamstate')).json();
@@ -979,7 +1028,7 @@ const SC={
   await tap('area',['مراسلة خاصة'],'يراسله من صفحته',{timeout:10,after:1500});
   await tap('area',['اكتب رسالة'],'خانة الرسالة',{opt:1,timeout:8,after:500});
   await type('area','مرحبا','يكتب رسالة للفني');
-  await tap('area',['أرسل'],'يرسل',{opt:1,timeout:8,after:1500});
+  await tap('area',['إرسال خاص'],'يرسل',{opt:1,timeout:8,after:1500});
   await see('area',['مرحبا'],'الرسالة ظهرت في المحادثة',15);
   await tap('area',['رجوع'],'يرجع إلى صفحة الفني',{timeout:6,after:1200});
   await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{opt:1,timeout:10,after:1800});
@@ -989,7 +1038,7 @@ const SC={
   await see('worker',['مرحبا'],'وصلت الفني رسالة مشرفه',15);
   await tap('worker',['اكتب رسالة'],'خانة الرد',{opt:1,timeout:8,after:500});
   await type('worker','حاضر','يكتب الرد');
-  await tap('worker',['أرسل'],'يرد',{opt:1,timeout:8,after:1500});
+  await tap('worker',['إرسال خاص'],'يرد',{opt:1,timeout:8,after:1500});
   await tap('worker',['رجوع'],'يرجع',{opt:1,timeout:6,after:1000});
   N++;KIND='see';cap('worker','الفني ردّ على مشرفه في المراسلة الخاصة');await sleep(2000);
   let s1=await ST(); log({team:s1.msgs});
@@ -1442,7 +1491,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
       db.commissions = (db.commissions || []).filter((c) => c.id !== 'lab-due'); db.commissions.push({ id: 'lab-due', workerId: w.id, requestId: 'lab-due', amount: 120, status: 'due', createdAt: Date.now() - 6 * 86400e3, at: Date.now() - 6 * 86400e3, kind: 'commission' });
       store.save(); out({ ok: true, p2: p2.id }); return true;
     }
-    const tdm = db.tdm || {}; const th = tdm['worker:' + w.id] || []; const log = (db.collectionLog || {})[w.id] || [];
+    const th = [].concat(...Object.values(db.chats || {}).filter((c) => c.pair.includes(w.userId)).map((c) => c.msgs.map((m) => ({ sys: m.sys, name: (db.users[m.from] || {}).name || '', text: m.text, at: m.at })))); const log = (db.collectionLog || {})[w.id] || [];
     out({ ok: true, workerId: w.id, recruitedBy: w.recruitedBy || null, paused: !!w.paused, partnerId: w.partnerId, partner2: L.partner2Id || null, partnerName: ((db.partners || {})[w.partnerId] || {}).name, msgs: th.map((m) => (m.sys ? '[sys] ' : '') + m.name + ': ' + m.text), reminded: log.length, shop1Status: ((db.partners || {})[L.partnerId] || {}).status });
     return true;
   }
@@ -1455,6 +1504,24 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const who = rl === 'owner' ? { role: 'owner' } : rl === 'area' ? { role: 'area' } : null; const flat = (n, lv) => [lv + n.kind + ':' + n.name + ':' + n.state].concat(...(n.children || []).map((c) => flat(c, lv + '-')));
     let out = { ok: false }; try { const T = require('./teamctl').tree(u, who); out = { ok: true, rows: [].concat(...T.roots.map((n) => flat(n, ''))) }; } catch (e) { out = { ok: false, error: e.message }; }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); return true;
+  }
+  const cst = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/(chatstate|seedoldchat)$/);   // المحادثة الموحّدة: قراءة ما يراه الخادم بين دورين + زرع رسائل قديمة بطلب سابق
+  if (cst) {
+    if (cst[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const q = url.searchParams; const out = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    const uidOf = (r) => (L.as || {})[r] || (L.users || {})[r]; const CX = require('./chatx');
+    if (cst[2] === 'seedoldchat') {
+      const lab = new Set(Object.values(L.users || {})); const r0 = Object.values(db.requests || {}).filter((x) => lab.has(x.customerId) && x.assignedWorkerId).sort((a, b) => b.createdAt - a.createdAt)[0];
+      const w = r0 && db.workers[r0.assignedWorkerId]; const pt = w && (db.partners || {})[w.partnerId];
+      if (!r0 || !w || !pt) { out({ ok: false, error: 'لا طلب' }); return true; }
+      const wp = 't.' + w.id; const k = r0.id + '|' + [wp, 's'].sort().join('~'); const yr = Date.now() - 365 * 86400e3;
+      db.dms = db.dms || {}; db.dms[k] = { root: r0.id, pair: [wp, 's'].sort(), msgs: [{ id: 'old1', from: 's', text: 'رسالة قديمة من قبل سنة: لا تنسَ قطع الغيار', at: yr }, { id: 'old2', from: wp, text: 'تمام يا معلم، جهّزتها', at: yr + 3600e3 }], seen: {}, at: yr, uids: { [wp]: w.userId, s: pt.userId } };
+      store.save(); out({ ok: true, root: r0.id }); return true;
+    }
+    const A = db.users[uidOf(q.get('a'))], B = db.users[uidOf(q.get('b'))]; if (!A || !B) { out({ ok: false, error: 'مستخدم غير موجود' }); return true; }
+    const who = q.get('a') === 'owner' ? { role: 'owner' } : q.get('a') === 'area' ? { role: 'area' } : null;
+    const v = CX.view(A, who, B.id, { mark: false, allowEmpty: true });
+    out({ ok: v.ok, team: v.team, orders: v.orders, msgs: (v.msgs || []).map((m) => ({ text: m.text, photo: !!m.photo, tag: m.tag, mine: m.mine, old: Date.now() - m.at > 300 * 86400e3 })) }); return true;
   }
   const mk = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/mkinv$/);   // يجهّز دعوة بالمسار الحقيقي نفسه (network.add) من صاحب دور في المختبر، لتجهيز ما أثبته السيناريو السابق
   if (mk && req.method === 'POST') {
