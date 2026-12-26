@@ -50,11 +50,20 @@
       var iv=setInterval(function(){if(!s){clearInterval(iv);return}
         var byB=Math.min(92,bytes()/EXPECT*100),byT=p+(70-p)*0.04;p=byT;var v=Math.max(byB,byT);u.style.width=v+'%';
         var d=(Date.now()-t0)/1000;m.textContent=d>45?'الاتصال بطيء جداً. ما زال التحميل جارياً…':d>15?'الاتصال بطيء، لحظات… (أول مرة فقط)':'جارٍ التحميل…';
-        if(d>60&&!document.getElementById('rtry')){var b=document.createElement('button');b.id='rtry';b.textContent='إعادة المحاولة';b.style.cssText='margin-top:18px;padding:10px 22px;border:0;border-radius:12px;background:#FFD13C;color:#233D7B;font:700 15px sans-serif';b.onclick=function(){location.reload()};s.appendChild(b)}
+        if(d>20&&!document.getElementById('rtry')){var b=document.createElement('button');b.id='rtry';b.textContent='إعادة المحاولة';b.style.cssText='margin-top:18px;padding:10px 22px;border:0;border-radius:12px;background:#FFD13C;color:#233D7B;font:700 15px sans-serif';b.onclick=function(){location.reload()};s.appendChild(b)}
       },400);
       window.addEventListener('flutter-first-frame',hide);
       // لا نخفي الشاشة بمؤقت: إخفاؤها قبل جاهزية التطبيق يترك صفحة بيضاء على الاتصالات البطيئة
-      window.addEventListener('error',function(e){if(s&&!done){m.textContent='تعذّر تشغيل التطبيق على هذا المتصفح. حدّث المتصفح أو جرّب متصفحاً آخر.'}});})();
+      window.addEventListener('error',function(e){if(s&&!done&&/Syntax|Unexpected|not defined|is not a function/i.test(String(e.message||''))){old=true;showOld()}});
+      // متصفح نظام قديم (Chrome/WebView قبل 85، Safari قبل 14) لا يشغّل التطبيق: رسالة واضحة وزر تحديث بدل الصفحة البيضاء
+      var old=false;try{new Function('var a;a??=1;a||=2;a&&=3')}catch(e){old=true}
+      function showOld(){if(!s||done)return;clearInterval(iv);u.parentNode.style.display='none';
+        var and=/Android/i.test(navigator.userAgent);
+        m.style.cssText='color:#fff;font:700 17px sans-serif;margin:0 28px;text-align:center;line-height:1.7;opacity:1';
+        m.textContent=and?'متصفح النظام في جوالك قديم ولا يشغّل معلم. حدّثه ثم افتح التطبيق من جديد.':'نظام جوالك قديم ولا يشغّل معلم. حدّثه من الإعدادات ثم افتح التطبيق من جديد.';
+        if(and&&!document.getElementById('upd')){var b=document.createElement('a');b.id='upd';b.textContent='تحديث متصفح النظام';b.href='https://play.google.com/store/apps/details?id=com.google.android.webview';b.style.cssText='margin-top:20px;padding:12px 26px;border-radius:12px;background:#FFD13C;color:#233D7B;font:700 16px sans-serif;text-decoration:none';s.appendChild(b)}
+        try{var x=new XMLHttpRequest();x.open('POST','/api/diag');x.setRequestHeader('content-type','application/json');var id=localStorage.getItem('dl_did')||('x'+Math.random().toString(16).slice(2,14));x.send(JSON.stringify({did:id,info:{platform:/Android/i.test(navigator.userAgent)?'android':'ios'},events:[{k:'old_webview',m:navigator.userAgent.slice(0,160)}]}))}catch(e){}}
+      if(old)setTimeout(showOld,50);})();
   </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
