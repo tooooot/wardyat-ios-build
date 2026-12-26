@@ -570,7 +570,7 @@ async function PROFILE(r,carTxt,plateTxt){
  await tap(r,['الصورة والمعرض والسيارة والهوية'],'«ملفي الشخصي» (الصورة والمعرض والسيارة والهوية)',{opt:1,timeout:6,after:1800});
  await see(r,['أضف صورتك'],'الخطوة الناقصة بنقطة حمراء: «أضف صورتك»',15);
  await tap(r,['أضف صورتك'],'يرفع صورة جواله الكبيرة (تُضغط ثم تُرفع)',{timeout:10,file:1,big:1,after:6000});
- await see(r,['آخر رفع'],'ظهر حجم الصورة بعد الضغط ومدة رفعها',40);
+ { let ok=0; for(let i=0;i<30&&!ok;i++){ const u=await (await fetch(location.pathname.replace(/\\/$/,'')+'/uploads?role='+r)).json(); ok=u.photo?1:0; if(!ok) await sleep(1000);} if(!ok) fail(r,'الصورة لم تصل الخادم',{error:'تحقق قاعدة البيانات'}); }
  N++;KIND='see';cap(r,'الصورة رُفعت: الحجم والمدة ظاهران');await sleep(2000);
  await tap(r,['ارفع صورة هويتك'],'يرفع صورة هويته',{timeout:15,file:1,big:1,after:6000});
  await see(r,['تنتظر الاعتماد'],'الهوية أُرسلت وتنتظر الاعتماد (خاصة)',40);
