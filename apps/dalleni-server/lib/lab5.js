@@ -618,10 +618,7 @@ async function TASKS(r){
 async function GOPEN(r,task){
  await tap(r,['إنهاء'],'ينهي المرشد السابق',{opt:1,timeout:4,after:800});
  await tap(r,['رجوع'],'يرجع من الصفحة المفتوحة',{opt:1,timeout:4,after:900});
- await tap(r,['ملفي'],'يفتح «ملفي»',{opt:1,timeout:8,after:1500});
- await tap(r,['ملفي الشخصي'],'«ملفي الشخصي»',{opt:1,timeout:6,after:1800});
- await tap(r,['الصورة والمعرض والسيارة والهوية'],'«ملفي الشخصي» (الصورة والمعرض والسيارة والهوية)',{opt:1,timeout:6,after:1800});
- await tap(r,['مرشدك'],'«🧭 مرشدك: يريك أين تضغط بالصوت»',{timeout:45,after:1200});
+ await tap(r,['مرشدك'],'يضغط أيقونة المرشد (الشخصية) في الأعلى',{timeout:45,after:1200});
  await see(r,['الإصبع يريك'],'قائمة مرشدك: «الإصبع يريك أين تضغط وصوت يشرح. أنت من يضغط»',10);
  await tap(r,[task],'يختار المهمة «'+task+'»',{timeout:8,after:1800});
 }
@@ -1092,6 +1089,7 @@ const SC={
   { const sd=await (await fetch(U+'/seedteam',{method:'POST'})).json(); if(!sd.ok) fail('area','لا فني تجربة',{error:'تجهيز'}); }
   // ١) الفني: أكمل ملفك
   await GOPEN('worker','أكمل ملفك الشخصي');
+  await GS('worker','اضغط ملفي'); await tap('worker',['ملفي'],'يضغط «ملفي»',{timeout:10,after:1800});
   await GS('worker','اضغط الملف الشخصي'); { const g0=await call('worker','gstate',{}); globalThis.__g0=g0.fg; } await tap('worker',['الصورة والمعرض والسيارة والهوية'],'يضغط الصف الذي أشار إليه',{timeout:10,after:1800});
   await GS('worker','اضغط أضف صورتك'); await tap('worker',['أضف صورتك'],'يضغط ويرفع صورته',{timeout:10,file:1,big:1,after:6000});
   await GS('worker','اضغط ارفع صورة هويتك'); await tap('worker',['ارفع صورة هويتك'],'يرفع هويته',{timeout:10,file:1,big:1,after:6000});

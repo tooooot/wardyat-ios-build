@@ -46,7 +46,7 @@
   function visibleProto(o) {   // ظاهر فعلاً: غير محجوب بعنصر آخر في صفحته، ولا بشاشة أصلية فوق الإطار
     var g = geom(o); if (!g || g.w < 8 || g.h < 8) return null;
     var ovl = o.e.closest && o.e.closest('#dmPg,#prsPg');   // الشاشات الكاملة تغطي شريط التطبيق، فزر رجوعها في الأعلى ظاهر فعلاً
-    if (g.x < 0 || g.x > innerWidth || (g.y < 56 && !ovl) || g.y > innerHeight) return null;
+    if (g.x < 0 || g.x > innerWidth || (g.y < 56 && !ovl && o.e.id !== 'gcH' && !(o.e.closest && o.e.closest('#gcH'))) || g.y > innerHeight) return null;
     var t = g.doc.d.elementFromPoint(g.lx, g.ly); if (!t || !(o.e === t || o.e.contains(t) || t.contains(o.e))) return null;
     var top = document.elementFromPoint(g.x, g.y); if (!top || top.tagName !== 'IFRAME') return null;
     return g;
