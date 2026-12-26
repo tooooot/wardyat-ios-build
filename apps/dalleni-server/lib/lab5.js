@@ -1590,7 +1590,7 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
   const st = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/(seedteam|teamstate)$/);   // تجهيز/قراءة سيناريو التحكم بالفريق: مستحق على الفني + محل بديل، ثم الحالة من قاعدة البيانات
   if (st && (req.method === 'POST' || st[2] === 'teamstate')) {
     if (st[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
-    const db = d(); const L = db.lab5 || {}; const rq = url.searchParams.get('role'); const w = rq ? Object.values(db.workers || {}).find((x) => x.userId === (L.as || {})[rq]) : db.workers[L.workerId]; const out = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    const db = d(); const L = db.lab5 || {}; const rq = url.searchParams.get('role'); const w = rq ? Object.values(db.workers || {}).find((x) => x.userId === ((L.as || {})[rq] || (L.users || {})[rq])) : db.workers[L.workerId]; const out = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (!w) { out({ ok: false }); return true; }
     if (st[2] === 'seedteam') {
       let p2 = (db.partners || {})[L.partner2Id];
