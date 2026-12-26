@@ -1093,8 +1093,14 @@ const SC={
   // ١) الفني: أكمل ملفك
   await GOPEN('worker','أكمل ملفك الشخصي');
   await GS('worker','اضغط الملف الشخصي'); await tap('worker',['الصورة والمعرض والسيارة والهوية'],'يضغط الصف الذي أشار إليه',{timeout:10,after:1800});
-  await GS('worker','اضغط أضف صورتك'); await tap('worker',['أضف صورتك'],'يضغط ويرفع صورته',{timeout:10,file:1,big:1,after:6000});
+  await GS('worker','اضغط أضف صورتك'); { const g0=await call('worker','gstate',{}); globalThis.__g0=g0.fg; } await tap('worker',['أضف صورتك'],'يضغط ويرفع صورته',{timeout:10,file:1,big:1,after:6000});
   await GS('worker','اضغط ارفع صورة هويتك'); await tap('worker',['ارفع صورة هويتك'],'يرفع هويته',{timeout:10,file:1,big:1,after:6000});
+  { const g1=await call('worker','gstate',{}); await GS('worker','فحص الصوت والإصبع');
+    if(!(g1.vm>0)) fail('worker','الصوت: ملف الأصوات لم يُحمَّل (vm='+g1.vm+')',{error:'voice'});
+    if(!(g1.sent>0&&g1.ok>0)) fail('worker','الصوت: لم يبدأ التشغيل فعلاً (أُرسل '+g1.sent+' ونجح '+g1.ok+' ومنع '+g1.blk+')',{error:'voice'});
+    if(g1.miss>0||g1.blk>0) fail('worker','الصوت: جملة بلا مقطع أو مُنع التشغيل (ناقص '+g1.miss+' ممنوع '+g1.blk+')',{error:'voice'});
+    if(g1.fg===globalThis.__g0) fail('worker','الإصبع لم يتحرك بين الخطوات: '+g1.fg,{error:'finger'});
+    if(!/block/.test(g1.fg||'')) fail('worker','الإصبع غير ظاهر: '+g1.fg,{error:'finger'}); }
   await GS('worker','اضغط أضف بيانات سيارتك'); await tap('worker',['أضف بيانات سيارتك'],'يضغط، فتتحرك الشاشة إلى بيانات السيارة',{timeout:10,after:1500});
   await tap('worker',['نوع السيارة'],'خانة النوع',{timeout:8,after:500}); await type('worker','هيلكس','يكتب النوع');
   await tap('worker',['رقم اللوحة'],'خانة اللوحة',{timeout:8,after:500}); await type('worker','1234','يكتب اللوحة');
