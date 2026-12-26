@@ -1379,7 +1379,7 @@ document.addEventListener('click', function (e) {
   var UPS = window.__upStat = window.__upStat || {};
   var send = function (kind, path, obj, u) {
     var t0 = Date.now(), kb = Math.round(u.length * 0.75 / 1024);
-    api(path, { method: 'POST', body: JSON.stringify(obj) }).then(function () { UPS[kind] = { kb: kb, sec: Math.max(0.1, Math.round((Date.now() - t0) / 100) / 10) }; window.myProfile(); say('تم الرفع'); }).catch(function (e) { say(e.message); });
+    api(path, { method: 'POST', body: JSON.stringify(obj) }).then(function () { UPS[kind] = { kb: kb, sec: Math.max(0.1, Math.round((Date.now() - t0) / 100) / 10) }; window.myProfile(); say('تم الرفع'); setTimeout(function () { var p = document.getElementById('prsPg'); if (p) { p.scrollTop = 0; p.querySelectorAll('*').forEach(function (e) { if (e.scrollTop > 0) e.scrollTop = 0; }); } }, 500); }).catch(function (e) { say(e.message); });
   };
   var upLine = function (kind) { var x = UPS[kind]; return x ? '<div class=sub data-l=1 id=up_' + kind + ' style="font-weight:700;color:#075e54">⬆️ آخر رفع: ' + ar(x.kb) + ' كيلوبايت في ' + ar(x.sec) + ' ثانية</div>' : ''; };
   window.rcMyPhoto = function () { upImg(700, 0.8, function (u) { send('photo', ISTECH ? '/api/worker/photo' : '/api/me/photo', { image: u }, u); }); };
