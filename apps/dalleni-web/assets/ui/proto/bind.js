@@ -1377,9 +1377,10 @@ document.addEventListener('click', function (e) {
   var after = function () { return function () { say('تم'); window.myProfile(); }; };
   /* رفع حقيقي بقياس: الحجم بالكيلوبايت ومدة الرفع بالثواني تظهر في ملفي بعد كل رفع */
   var UPS = window.__upStat = window.__upStat || {};
+  var toTop = function () { setTimeout(function () { var a = document.getElementById('app'); if (!a) return; a.scrollTop = 0; a.querySelectorAll('*').forEach(function (e) { if (e.scrollTop > 0) e.scrollTop = 0; }); }, 500); };
   var send = function (kind, path, obj, u) {
     var t0 = Date.now(), kb = Math.round(u.length * 0.75 / 1024);
-    api(path, { method: 'POST', body: JSON.stringify(obj) }).then(function () { UPS[kind] = { kb: kb, sec: Math.max(0.1, Math.round((Date.now() - t0) / 100) / 10) }; window.myProfile(); say('تم الرفع'); setTimeout(function () { var p = document.getElementById('prsPg'); if (p) { p.scrollTop = 0; p.querySelectorAll('*').forEach(function (e) { if (e.scrollTop > 0) e.scrollTop = 0; }); } }, 500); }).catch(function (e) { say(e.message); });
+    api(path, { method: 'POST', body: JSON.stringify(obj) }).then(function () { UPS[kind] = { kb: kb, sec: Math.max(0.1, Math.round((Date.now() - t0) / 100) / 10) }; window.myProfile(); say('تم الرفع'); toTop(); }).catch(function (e) { say(e.message); });
   };
   var upLine = function (kind) { var x = UPS[kind]; return x ? '<div class=sub data-l=1 id=up_' + kind + ' style="font-weight:700;color:#075e54">⬆️ آخر رفع: ' + ar(x.kb) + ' كيلوبايت في ' + ar(x.sec) + ' ثانية</div>' : ''; };
   window.rcMyPhoto = function () { upImg(700, 0.8, function (u) { send('photo', ISTECH ? '/api/worker/photo' : '/api/me/photo', { image: u }, u); }); };
@@ -1439,7 +1440,7 @@ document.addEventListener('click', function (e) {
   var editBox = function (id, val, ph, max, save) { var h = document.getElementById(id); if (!h) return; h.innerHTML = '<input id=' + id + 'In value="' + esc(val || '') + '" placeholder="' + ph + '" maxlength=' + max + ' style="' + inp + ';text-align:center"><div style="display:flex;gap:8px"><div class=btn data-l=1 onclick="' + save + '" style="flex:1;margin:4px 0">حفظ</div><div class="btn line" data-l=1 onclick="myProfile()" style="flex:1;margin:4px 0">إلغاء</div></div>'; var i2 = document.getElementById(id + 'In'); if (i2) i2.focus(); };
   window.rcEditName = function () { api('/api/me').then(function (j) { editBox('prNm', (j.user || {}).name, 'اسمك', 40, 'rcSaveName()'); }); };
   window.rcEditBio = function () { api('/api/me').then(function (j) { editBox('prBio', (j.user || {}).bio, 'نبذة قصيرة عنك', 140, 'rcSaveBio()'); }); };
-  var saveProf = function (obj, inId) { var i2 = document.getElementById(inId); if (!i2) return; var o2 = {}; o2[obj] = i2.value; api('/api/me/profile', { method: 'POST', body: JSON.stringify(o2) }).then(function () { say('تم الحفظ'); window.myProfile(); }).catch(function (e) { say(e.message); }); };
+  var saveProf = function (obj, inId) { var i2 = document.getElementById(inId); if (!i2) return; var o2 = {}; o2[obj] = i2.value; api('/api/me/profile', { method: 'POST', body: JSON.stringify(o2) }).then(function () { say('تم الحفظ'); window.myProfile(); toTop(); }).catch(function (e) { say(e.message); }); };
   window.rcSaveName = function () { saveProf('name', 'prNmIn'); };
   window.rcSaveBio = function () { saveProf('bio', 'prBioIn'); };
   /* التقييم: ملخّص ثم بطاقات رأي ورد جذابة. صاحب الملف يراها ويردّ */
