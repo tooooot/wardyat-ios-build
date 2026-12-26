@@ -45,7 +45,7 @@ def build(v, engine, name):
             args += ['-t', str(secs[i]), '-i', f'tmp/{name}_s{i}.mp4']
         else:
             args += ['-loop', '1', '-framerate', '30', '-t', str(secs[i]), '-i', imgs[0]]
-        f += f'[{i}:v]format=yuv420p,setsar=1[v{i}];'
+        f += f'[{i}:v]fps=30,settb=1/30,format=yuv420p,setsar=1[v{i}];'
     prev, off = 'v0', 0.0
     for i in range(1, n):
         off = round(off + secs[i - 1] - FADE, 3); starts.append(off)
