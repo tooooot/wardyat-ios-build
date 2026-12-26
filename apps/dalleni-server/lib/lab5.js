@@ -858,6 +858,7 @@ const SC={
   await tap('area',['شجرة فريقي'],'المشرف يفتح «شجرة فريقي»',{opt:1,timeout:10,after:2500});
   await see('area',['فلان محل'],'المحل في شجرة المشرف',20);
   N++;KIND='see';cap('area','شجرة المشرف: المحل تحته');await sleep(2500);
+  await tap('owner',['رجوع'],'يغلق ملف المشرف المفتوح',{opt:1,timeout:5,after:1200});
   await tap('owner',['فريقي'],'المالك يفتح «فريقي»',{opt:1,timeout:10,after:2000});
   await tap('owner',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:8,after:2500});
   {const U=location.pathname.replace(/\\/$/,'');const T=await (await fetch(U+'/tree?role=owner')).json();if(!T.ok||!T.rows.some(x=>/shop:فلان محل/.test(x))) fail('owner','شجرة المالك من الخادم لا تضم المحل: '+JSON.stringify(T),{error:'تحقق الشجرة'})}
