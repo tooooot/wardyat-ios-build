@@ -1536,7 +1536,7 @@ document.addEventListener('click', function (e) {
   window.myProfile = function () {
     api('/api/me').then(function (j) {
       var u = j.user || {}, w = j.worker || null; ISTECH = !!w;
-      var p = { name: u.name || '', role: (u.staff && u.staff.roleName) || (((window.APP || {}).role !== 'cust' && RN[(window.APP || {}).role]) || RN[u.role] || RN[(window.APP || {}).role]) || '', photo: (w && w.photo) || u.photo || null, phone: u.phone || '', rating: w && w.ratingCount > 0 ? w.rating : null, ratingCount: w ? w.ratingCount : null, jobs: w ? w.jobs : null, gallery: w ? w.gallery : [], vehicle: w ? w.vehicle : (u.vehicle || null), idStatus: w ? w.idStatus : (u.idStatus || null) };
+      var p = { name: u.name || '', role: (u.staff && u.staff.roleName) || (((window.APP || {}).role !== 'cust' && RN[(window.APP || {}).role]) || RN[u.role] || RN[(window.APP || {}).role]) || '', photo: (w && w.photo) || u.photo || null, phone: u.phone || '', rating: w && w.ratingCount > 0 ? w.rating : null, ratingCount: w ? w.ratingCount : null, jobs: w ? w.jobs : null, gallery: w ? w.gallery : [], vehicle: w ? w.vehicle : (u.vehicle || null), idStatus: w ? w.idStatus : (u.idStatus || null), bio: u.bio || '', since: u.since || (w && w.since) || null, craftName: w && w.craftName, reviews: (w && w.reviews) || [], dist: w && w.dist };
       view(p, w ? 't' : 'c', true, {});
     }).catch(function (e) { say(e.message); });
   };
