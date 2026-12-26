@@ -1051,16 +1051,16 @@ const SC={
   N++;KIND='see';cap('worker','ملفي: النبذة، ملخّص التقييم، رأي العميل');await sleep(2500);
   await tap('worker',['ردّ على هذا الرأي'],'«✍️ ردّ على هذا الرأي»',{timeout:10,after:900});
   await tap('worker',['اكتب ردّك'],'خانة الرد',{timeout:8,after:500});
-  await type('worker','شكراً لثقتك','يكتب ردّه');
+  await type('worker','شكرا لثقتك','يكتب ردّه');
   await tap('worker',['إرسال الرد'],'«إرسال الرد»',{timeout:8,after:2500});
-  await see('worker',['شكراً لثقتك'],'الرد ظهر مصمماً تحت رأي العميل',15);
+  await see('worker',['شكرا لثقتك'],'الرد ظهر مصمماً تحت رأي العميل',15);
   N++;KIND='see';cap('worker','رأي العميل وردّ الفني بتصميم جذاب');await sleep(2500);
   const nm=await (await fetch(U+'/teamstate?role=worker')).json(); log({name:nm});
   // العميل يرى الفني: التقييم والرد
   await tap('customer',['سجل الطلب والمحادثة','محادثة'],'العميل يفتح «محادثة» الطلب',{after:2500});
   await tap('customer',['ف الفني','صورة الفني','فني تجربة'],'يضغط دائرة الفني',{timeout:25,after:2000});
   await see('customer',['آراء العملاء'],'العميل يرى «آراء العملاء»',20);
-  await see('customer',['شكراً لثقتك'],'ويرى رد الفني على الرأي',10);
+  await see('customer',['شكرا لثقتك'],'ويرى رد الفني على الرأي',10);
   N++;KIND='see';cap('customer','ملف الفني عند العميل: ملخّص التقييم والآراء والرد');await sleep(2500);
   // المالك: قسم الإدارة من قروب الطلب
   await tap('owner',['الطلبات'],'المالك يفتح «الطلبات»',{opt:1,timeout:8,after:1500});
