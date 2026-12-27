@@ -43,7 +43,7 @@ test('أربعة فنيين: ملف واحد، وكل دور يرى ما يخص�
   assert.equal((await call('a', 'POST', '/api/me/case/r4/msg', { text: 'اتصلت بالمحل' })).s, 200);   // المشرف: ملاحظة دائماً
   const has = async (tok, t) => (await of(tok)).items.some((x) => x.text === t);
   for (const tok of ['s', 'a', 'm']) assert.equal(await has(tok, 'أخصم من سعيد'), true);
-  for (const tok of ['c', 't4']) { assert.equal(await has(tok, 'أخصم من سعيد'), false); assert.equal(await has(tok, 'اتصلت بالمحل'), false); }
+  for (const tok of ['c', 't4']) { assert.equal(await has(tok, 'أخصم من سعيد'), true, 'قانون ١١: الكل يرى كل شيء في قروب الطلب'); assert.equal(await has(tok, 'اتصلت بالمحل'), true); }
   assert.equal((await call('t1', 'POST', '/api/me/case/r4/msg', { text: 'أنا فني سابق' })).s, 400);
 
   // الصوت يُشغَّل لمن يرى الرسالة فقط
@@ -125,5 +125,5 @@ test('الطلب محادثة بأسماء الجميع: العروض باسم �
   assert.ok(owner.items.some((x) => /اكتُشف 42/.test(x.text)), 'الإدارة ترى الاكتشاف');
   assert.equal(owner.turn.who, 'العميل'); assert.equal(owner.turn.hot, true); assert.equal(owner.canOps, true);
   const cust = (await call('c', 'GET', '/api/me/case/ro')).j;
-  assert.ok(cust.items.some((x) => x.type === 'offer'), 'العميل يرى العروض'); assert.ok(!cust.items.some((x) => /اكتُشف 42/.test(x.text)), 'العميل لا يرى ما فعله النظام'); assert.equal(cust.canOps, false);
+  assert.ok(cust.items.some((x) => x.type === 'offer'), 'العميل يرى العروض'); assert.ok(cust.items.some((x) => /اكتُشف 42/.test(x.text)), 'قانون ١١: العميل يرى ما فعله النظام'); assert.equal(cust.canOps, false);
 });

@@ -21,9 +21,10 @@ async function worker(phone, name, sp) {
   await call('POST', '/api/worker/online', { online: true, ...J }, wt); return { wt, w };
 }
 async function doneJob(w1, cphone) {
+  for (const c of d.commissions || []) if (c.workerId === w1.w.id && c.status === 'due') c.status = 'paid';   // عمولة اختبار سابق متأخرة توقف استقبال الفني (قرار الإيقاف بالعمر)
   const ct = await login(cphone);
   const rq = (await call('POST', '/api/requests', { craft: 'plumbing', ...J, phone: cphone, services: ['pl_check'] }, ct)).j;
-  { const o = await call('POST', `/api/worker/requests/${rq.id}/offer`, { etaMin: 10, price: 60 }, w1.wt); if (o.s !== 200) console.log('DBG offer', o.s, JSON.stringify(o.j), 'rq', JSON.stringify(rq).slice(0,200)); }
+  await call('POST', `/api/worker/requests/${rq.id}/offer`, { etaMin: 10, price: 60 }, w1.wt);
   await call('POST', `/api/requests/${rq.id}/accept`, { offerId: (await call('GET', `/api/requests/${rq.id}`, null, ct)).j.offers[0].id }, ct);
   for (const s of ['enroute', 'arrived', 'inspecting']) await call('POST', `/api/worker/requests/${rq.id}/status`, { status: s, ...J }, w1.wt);
   await require('./job_helper').finishJob(call, rq.id, w1.wt);

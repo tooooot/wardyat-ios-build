@@ -87,7 +87,7 @@ test('بداية السيناريو: reset يلغي طلبات التجربة و
   assert.equal((await fetch(`${base}/lab5/${'f'.repeat(24)}/reset`, { method: 'POST' })).status, 404);
   const j = await (await fetch(`${base}/lab5/${SEC}/reset`, { method: 'POST' })).json();
   assert.ok(j.ok && j.n >= 1);
-  assert.equal(D.requests.qlab2.status, 'cancelled'); assert.ok(D.requests.qlab2.chase.closedAt);
+  assert.equal(D.requests.qlab2, undefined, 'طلب المختبر الجاري يُلغى ثم يُحذف فلا يزاحم الطلب الجديد');
   assert.equal(D.requests.qreal.status, 'waiting', 'الحقيقي لا يُلمس');
   const L5 = require('../lib/lab5'); const f = path.join(dir, 'i.html'); fs.writeFileSync(f, '<html><head></head><body>x</body></html>');
   let out = ''; const res = { writeHead() {}, end(b) { out = String(b); } };
