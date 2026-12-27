@@ -19,6 +19,7 @@ class Native {
   static Future<void> Function() stopFn = n.nativeStopTracking;
   static Future<String> Function() diagFn = n.nativeDiag;
   static Future<bool> Function(String, String) notifyFn = n.nativeNotify;
+  static void Function(void Function(String)) onLinkFn = n.nativeOnLink;
   /// جهة اتصال من الجوال بمنتقي النظام (null خارج التطبيق الأصلي أو عند الإلغاء)
   static Future<Map<String, String>?> Function() pickContactFn = n.nativePickContact;
   /// سبب عدم عودة جهة اتصال (لتُعرض للمستخدم فيُبلّغ بها)

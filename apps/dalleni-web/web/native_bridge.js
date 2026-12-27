@@ -99,6 +99,9 @@
         // التطبيق لم يُقلع بعد (فتحٌ بارد): نحفظ الرابط لواجهة Flutter فتقرؤه عند إقلاعها بلا إعادة تحميل
         // (إعادة التحميل كانت تعرض شاشة التحميل مرتين وتُظهر الرئيسية لحظة). أما والتطبيق يعمل فنعيد التحميل كما كان.
         if (!window.__dlBooted) { try { localStorage.setItem('flutter.pending_link', JSON.stringify(m[1])); return; } catch (e) {} }
+        // والتطبيق يعمل: نرسل الرابط حدثاً لواجهة Flutter بلا إعادة تحميل. إن لم تجب خلال ثانيتين (واجهة قديمة) نعيد التحميل
+        try { localStorage.setItem('flutter.pending_link', JSON.stringify(m[1])); } catch (e) {}
+        if (window.__dlLinkAck) { window.dispatchEvent(new CustomEvent('dl-link', { detail: m[1] })); return; }
         location.replace('/?link=' + encodeURIComponent(m[1]));
       } catch (e) {}
     }

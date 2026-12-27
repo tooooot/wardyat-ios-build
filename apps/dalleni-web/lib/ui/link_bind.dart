@@ -209,9 +209,21 @@ class LinkBinder {
   }
 
   /// عند الإقلاع من رابط: لا نعتمد على إطار قادم قد لا يأتي؛ نعيد المحاولة حتى يجهز المنقّل وتنتهي قراءة الجلسة
+  /// رابط دعوة وصل والتطبيق يعمل: نعتمده ونربط بلا إعادة تحميل
+  static Future<void> accept(String path, GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) async {
+    if (!valid(path) || path == _pending) return;
+    _pending = path;
+    invited = !_shopQr;
+    _asked = false;
+    _retries = 0;
+    try { await (await SharedPreferences.getInstance()).setString(_key, path); } catch (_) {}
+    await tick(nav, msg);
+  }
+
   static Timer? _timer;
   static void start(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) {
     _timer?.cancel();
+    Native.onLinkFn((p) => accept(p, nav, msg));
     try {
       // عاد للتطبيق بعد أن ضغط رابط دعوته في المتصفح: افحص من جديد
       _life ??= AppLifecycleListener(onResume: () {

@@ -75,6 +75,16 @@ void main() {
     expect(find.byKey(const Key('splash_logo')), findsNothing);
   });
 
+  testWidgets('رابط دعوة يصل والتطبيق يعمل: يُربط بلا إعادة تحميل وبطلب واحد', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/bind', {'ok': true, 'message': 'تم ربط حسابك'});
+    server.json('GET', '/api/me', me());
+    await LinkBinder.accept('/l/$tok', GlobalKey<NavigatorState>(), GlobalKey<ScaffoldMessengerState>());
+    await LinkBinder.accept('/l/$tok', GlobalKey<NavigatorState>(), GlobalKey<ScaffoldMessengerState>());
+    expect(server.where('POST', '/api/link/bind').length, 1);
+    expect(LinkBinder.has, false);
+  });
+
   testWidgets('شاشة الانتظار تعرض الشعار والرسالة', (t) async {
     await t.pumpWidget(const MaterialApp(home: BrandSplash(message: 'جارٍ تفعيل دعوتك…')));
     expect(find.byKey(const Key('splash_logo')), findsOneWidget);

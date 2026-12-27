@@ -19,3 +19,6 @@ void nativeSetBadge(int n) {}
 Future<String> nativeInstallReferrer() async => '';
 Future<Map<String, String>> nativeDeviceFp() async => {};
 Future<String> nativeFullScreen(bool open) async => '';
+
+/// رابط دعوة وصل والتطبيق يعمل (لا إعادة تحميل): غير موجود خارج الغلاف
+void nativeOnLink(void Function(String path) cb) {}

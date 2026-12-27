@@ -226,3 +226,15 @@ Future<String> nativeFullScreen(bool open) async {
     return '';
   }
 }
+
+/// رابط دعوة وصل والتطبيق يعمل: الجسر يرسل حدث dl-link بدل إعادة تحميل الصفحة (فلا تتكرر شاشة التحميل)
+void nativeOnLink(void Function(String path) cb) {
+  try {
+    web.window.addEventListener('dl-link', ((web.Event e) {
+      final d = (e as web.CustomEvent).detail;
+      final v = d == null ? null : (d as JSString).toDart;
+      if (v != null && v.isNotEmpty) cb(v);
+    }).toJS);
+    globalContext['__dlLinkAck'] = true.toJS;
+  } catch (_) {}
+}
