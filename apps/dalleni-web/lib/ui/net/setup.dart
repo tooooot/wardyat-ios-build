@@ -237,7 +237,7 @@ class _InviteSetupState extends State<InviteSetupScreen> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text(done ? 'معلم' : 'أهلاً ${widget.setup['name'] ?? ''}'),
+        title: Text(done ? 'معلم' : 'أهلاً ${_short('${widget.setup['name'] ?? ''}')}'),
         leading: !done && step > 1 ? IconButton(key: const Key('setup_back'), icon: const BackButtonIcon(), onPressed: () => setState(() => step--)) : null,
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: children),
@@ -323,3 +323,6 @@ class _ShopSignupState extends State<ShopSignupScreen> {
         ]),
       );
 }
+
+/// الاسم القصير للترحيب: أول كلمتين بلا ما بين الأقواس، فلا يُقطع الشريط
+String _short(String n) => n.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim().split(RegExp(r'\s+')).take(2).join(' ');

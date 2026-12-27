@@ -31,6 +31,7 @@ class LinkBinder {
     SharedPreferences? p;
     try { p = await SharedPreferences.getInstance(); } catch (_) {}
     var v = valid(fromUrl) ? fromUrl : null;
+    if (v != null && v == p?.getString(_doneKey)) v = null;   // نفس الرابط رُبط من قبل
     if (v != null) { try { await p?.setString(_key, v); } catch (_) {} }
     v ??= p?.getString(_key);
     _pending = valid(v) ? v : null;
@@ -136,9 +137,17 @@ class LinkBinder {
     }
   }
 
+  static const _doneKey = 'done_link';
+
   static Future<void> _clear() async {
+    final was = _pending;
     _pending = null;
-    try { (await SharedPreferences.getInstance()).remove(_key); } catch (_) {}
+    try {
+      final sp = await SharedPreferences.getInstance();
+      // الرابط الذي انتهى ربطه يُنسى مرة واحدة فقط: إعادة تحميل الصفحة بنفس عنوان الدعوة لا تربط ثانية
+      if (was != null) await sp.setString(_doneKey, was);
+      await sp.remove(_key);
+    } catch (_) {}
   }
 
   /// يربط الحساب الحالي بالرابط المحفوظ. يعيد رسالة النجاح، أو null (لا رابط / غير مسجّل / تعذّر مؤقتاً).

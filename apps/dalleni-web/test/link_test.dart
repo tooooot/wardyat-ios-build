@@ -33,6 +33,18 @@ void main() {
     expect(server.where('POST', '/api/link/bind').length, 1);
   });
 
+  testWidgets('إعادة تحميل الصفحة بنفس عنوان الدعوة بعد ربطها لا تربط ثانية', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/bind', {'ok': true, 'message': 'تم ربط حسابك'});
+    server.json('GET', '/api/me', me());
+    await LinkBinder.init('/j/$tok');
+    await LinkBinder.flush();
+    await LinkBinder.init('/j/$tok');
+    expect(LinkBinder.has, false);
+    await LinkBinder.flush();
+    expect(server.where('POST', '/api/link/bind').length, 1);
+  });
+
   testWidgets('شاشة الدخول لمن جاءته دعوة: تذكر من دعاه وبأي دور، وتبقى «جارٍ تفعيل دعوتك» حتى يكتمل الربط', (t) async {
     await setupApp(t);
     server.json('GET', '/api/auth/providers', {'providers': ['google', 'apple'], 'dev': false});
