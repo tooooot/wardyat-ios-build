@@ -56,6 +56,10 @@ void main() {
     await LinkBinder.tick(nav, GlobalKey<ScaffoldMessengerState>());
     await LinkBinder.tick(nav, GlobalKey<ScaffoldMessengerState>());
     expect(server.where('POST', '/api/link/bind').length, 1);
+    LinkBinder.setup = null;   // لا يتسرب الحال لاختبارات الجلسة الثابتة
+    session.openStaff();
+    session.net = null;
+    session.preferCustomer = false;
   });
 
   testWidgets('شاشة الدخول لمن جاءته دعوة: تذكر من دعاه وبأي دور، وتبقى «جارٍ تفعيل دعوتك» حتى يكتمل الربط', (t) async {
