@@ -30,6 +30,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   String? _err, _devCode;
   late String _role = Uri.base.queryParameters['role'] == 'worker' || (Uri.base.queryParameters['invite'] ?? '').isNotEmpty ? 'worker' : 'customer';
   List<String> _providers = [];
+  String? _peek;
   bool _googleNative = false;
   bool _devMode = false, _review = false, _waiting = false, _cancel = false, _showReview = false;
   int _taps = 0;
@@ -41,6 +42,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     final inv = Uri.base.queryParameters['invite'];
     if (inv != null && inv.isNotEmpty) SharedPreferences.getInstance().then((p) => p.setString('pending_invite', inv)).catchError((_) => false);   // رابط دعوة المشرف يُحفظ ليصمد أمام الخروج إلى المتصفح للدخول
     _resume();
+    LinkBinder.peek().then((t) { if (mounted && t != null) setState(() => _peek = t); });
     Api.get('/api/auth/providers').then((j) {
       if (mounted) setState(() { _googleNative = j['googleNative'] == true; _providers = (j['providers'] as List).cast<String>(); _devMode = j['dev'] == true || j['review'] == true; _review = j['review'] == true && j['dev'] != true; });
     }).catchError((_) {});
@@ -73,6 +75,18 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         await prefs.remove('pending_h');
       }
     } catch (_) {}
+  }
+
+  /// داخل التطبيق: زرّ واحد بحسب الجهاز (آيفون Apple، أندرويد Google) كما في التطبيقات الحديثة؛ خارجه كلاهما
+  bool _showProv(String p) {
+    if (!_providers.contains(p)) return false;
+    final g = LinkBinder.gate.value;
+    if (g != null && g != p) return false;
+    if (inCapacitor) {
+      final own = defaultTargetPlatform == TargetPlatform.iOS ? 'apple' : defaultTargetPlatform == TargetPlatform.android ? 'google' : null;
+      if (own != null && own != p && _providers.contains(own) && g == null) return false;
+    }
+    return true;
   }
 
   Future<void> _social(String provider) async {
@@ -187,6 +201,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 14),
                 Text(LinkBinder.gate.value != null || (LinkBinder.invited && LinkBinder.has) ? 'ادخل لتفعيل دعوتك' : 'سجّل دخولك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                if (_peek != null && LinkBinder.has) Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_peek!, key: const Key('invite_peek'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                ),
                 const SizedBox(height: 22),
                 // آيفون: الدعوة تسافر في الحافظة (صفحة الدعوة نسختها). لمسة واحدة وإذن النظام الرسمي، لا أكواد تُكتب
                 if (!_waiting && !LinkBinder.has && inCapacitor && defaultTargetPlatform == TargetPlatform.iOS) ...[
@@ -211,14 +229,14 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 8),
                   TextButton(key: const Key('login_cancel'), onPressed: () => setState(() { _cancel = true; _waiting = false; }), child: const Text('إلغاء')),
                 ] else ...[
-                  if (_providers.contains('apple') && LinkBinder.gate.value != 'google')
+                  if (_showProv('apple'))
                     FilledButton.icon(
                       onPressed: () => _social('apple'),
                       icon: const Icon(Icons.apple),
                       label: const Text('المتابعة بحساب Apple'),
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: Colors.black, foregroundColor: Colors.white),
                     ),
-                  if (_providers.contains('google') && LinkBinder.gate.value != 'apple') ...[
+                  if (_showProv('google')) ...[
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       onPressed: () => _social('google'),
@@ -305,18 +323,40 @@ class _LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<_LoginPage> {
+  bool _binding = false;
+  Timer? _poll;
+
   @override
   void initState() {
     super.initState();
     session.addListener(_done);
   }
 
+  void _close() {
+    _poll?.cancel();
+    final r = ModalRoute.of(context);
+    if (r == null || !mounted) return;
+    if (r.isCurrent) { Navigator.of(context).maybePop(); } else if (r.isActive) { Navigator.of(context).removeRoute(r); }
+  }
+
   void _done() {
-    if (session.loggedIn && mounted) Navigator.of(context).maybePop();
+    if (!session.loggedIn || !mounted) return;
+    // دعوة معلّقة: نبقى على شاشة «جارٍ تفعيل دعوتك» حتى يكتمل الربط ثم تفتح شاشة إعداده فوقنا، فلا تلمع الرئيسية بينهما
+    if (LinkBinder.has) {
+      if (_poll != null) return;
+      setState(() => _binding = true);
+      var n = 0;
+      _poll = Timer.periodic(const Duration(milliseconds: 250), (t) {
+        if ((!LinkBinder.has && !LinkBinder.busy && LinkBinder.setup == null) || ++n > 80) { t.cancel(); _poll = null; _close(); }
+      });
+      return;
+    }
+    _close();
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     session.removeListener(_done);
     super.dispose();
   }
@@ -324,6 +364,7 @@ class _LoginPageState extends State<_LoginPage> {
   @override
   Widget build(BuildContext context) => Stack(children: [
         const LoginScreen(),
+        if (_binding) Positioned.fill(child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor, child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 16), Text('جارٍ تفعيل دعوتك…', key: Key('binding_msg'))])))),
         PositionedDirectional(top: 0, start: 4, child: SafeArea(child: IconButton(key: const Key('login_close'), tooltip: tr('إغلاق'), icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).maybePop()))),
       ]);
 }

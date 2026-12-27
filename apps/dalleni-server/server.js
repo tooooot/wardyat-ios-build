@@ -747,6 +747,7 @@ async function api(req, res, url) {
 
   if (p === '/api/config' && m === 'GET') return send(res, 200, { crafts: cfg.crafts.map(({ id, name, icon }) => ({ id, name, icon })), cities: cfg.cities });
 
+  { const pk = p.match(/^\/api\/link\/peek\/([a-f0-9]{32})$/); if (pk && m === 'GET') { const r = network.peek(pk[1]); return r ? send(res, 200, r) : fail(res, 404, 'غير موجود'); } }
   if (p === '/api/auth/providers' && m === 'GET') return send(res, 200, { providers: oauth.enabled(), googleNative: process.env.GOOGLE_NATIVE === '1', dev: cfg.devOtp, review: !!(cfg.reviewCode && cfg.reviewPhones.length) });
 
   if (p === '/api/auth/start' && m === 'POST') {

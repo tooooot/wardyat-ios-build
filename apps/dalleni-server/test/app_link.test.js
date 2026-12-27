@@ -84,6 +84,15 @@ test('المشرف لا يملك محلاً (قرار 2026-12-09 يلغي صفح
   assert.ok(!net.shop);
 });
 
+test('تعريف الدعوة قبل الدخول: من دعاك وبأي دور فقط، بلا اسم المدعو ولا رقمه', async () => {
+  const inv = await invite('shop', 'محل سري الاسم', '0555200077', { key: 'k' });
+  const tok = pathOf(inv).split('/').pop();
+  const r = await call('GET', `/api/link/peek/${tok}`);
+  assert.equal(r.s, 200); assert.equal(r.j.typeName, 'محل'); assert.ok(r.j.by);
+  assert.ok(!JSON.stringify(r.j).includes('سري') && !JSON.stringify(r.j).includes('0555200077') && !JSON.stringify(r.j).includes('966555200077'), 'لا تسريب لاسم المدعو أو رقمه');
+  assert.equal((await call('GET', `/api/link/peek/${'a'.repeat(32)}`)).s, 404);
+});
+
 test('صفحة الرابط لمن ليس عنده التطبيق: زر واحد، والربط من الصفحة (قرار المالك)', async () => {
   const inv = await invite('shop', 'محل جديد', '0555200003', { key: 'k' });
   const t = await (await fetch(base + pathOf(inv))).text();

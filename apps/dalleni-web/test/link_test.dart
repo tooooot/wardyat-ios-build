@@ -33,6 +33,17 @@ void main() {
     expect(server.where('POST', '/api/link/bind').length, 1);
   });
 
+  testWidgets('شاشة الدخول لمن جاءته دعوة: تذكر من دعاه وبأي دور، وتبقى «جارٍ تفعيل دعوتك» حتى يكتمل الربط', (t) async {
+    await setupApp(t);
+    server.json('GET', '/api/auth/providers', {'providers': ['google', 'apple'], 'dev': false});
+    server.json('GET', '/api/link/peek/$tok', {'by': 'مشرف الحي', 'typeName': 'محل'});
+    server.json('POST', '/api/link/bind', {'ok': true, 'message': 'تم'});
+    await LinkBinder.init('/l/$tok');
+    expect(await LinkBinder.peek(), 'دعاك مشرف الحي لتنضم إلى معلم: محل');
+    await LinkBinder.init('/j/$tok');
+    expect(await LinkBinder.peek(), null, reason: 'غير روابط واتساب الشخصية: لا تعريف');
+  });
+
   testWidgets('آيفون: هوية الدعوة من الحافظة بلمسة تُحفظ للربط ثم تُمسح من الحافظة', (t) async {
     await setupApp(t);
     String? clip = 'moallem_l_$tok';

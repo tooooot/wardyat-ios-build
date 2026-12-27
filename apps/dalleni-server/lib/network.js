@@ -346,6 +346,14 @@ function proof(inv) {
   return { code: 'unknown', text: 'لا دليل جهاز كافٍ' };
 }
 const INAPP = /FBAN|FBAV|Instagram|Snapchat|TikTok|Line\/|; wv\)|WhatsApp/i;
+/** تعريف الدعوة لشاشة الدخول قبل تسجيل الدخول: من دعاك وبأي دور فقط (لا اسم المدعو ولا رقمه). لا يسجّل فتحاً */
+function peek(token) {
+  const inv = byToken(token);
+  if (!inv || (!inv.boundAt && inv.expiresAt < now())) return null;
+  const by = String((inv.by && inv.by.name) || '').replace(/\s*\(تجربة\)\s*$/, '').slice(0, 40);
+  return by ? { by, typeName: TYPE_AR[inv.type] || '' } : null;
+}
+
 function open(token, ua, ev) {
   let inv = byToken(token);
   // رابط دعوة غُلبت بدعوة أعلى لنفس الرقم: يفتح صاحب الرقم دعوة الفائزة بدل صفحة «انتهت الصلاحية» (2026-12-12)
@@ -548,4 +556,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { diag, routeStats, gatewayOk, reconcile, settle, pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { peek, diag, routeStats, gatewayOk, reconcile, settle, pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

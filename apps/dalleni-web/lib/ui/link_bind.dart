@@ -143,6 +143,21 @@ class LinkBinder {
 
   /// يربط الحساب الحالي بالرابط المحفوظ. يعيد رسالة النجاح، أو null (لا رابط / غير مسجّل / تعذّر مؤقتاً).
   static bool _flushing = false;
+  static bool get busy => _flushing;
+
+  /// سطر تعريف الدعوة لشاشة الدخول («دعاك فلان لتنضم محلاً»)؛ بلا تسجيل دخول. null إن لم يتوفر
+  static Future<String?> peek() async {
+    final p = _pending; final m = p == null ? null : RegExp(r'^/l/([a-f0-9]{32})$').firstMatch(p);
+    if (m == null) return null;
+    try {
+      final j = await Api.get('/api/link/peek/${m[1]}');
+      final by = '${j['by'] ?? ''}'.trim(); final t = '${j['typeName'] ?? ''}'.trim();
+      if (by.isEmpty || t.isEmpty) return null;
+      return 'دعاك $by لتنضم إلى معلم: $t';
+    } catch (_) {
+      return null;
+    }
+  }
   static Future<String?> flush() async {
     final p = _pending;
     if (p == null || !session.loggedIn || _flushing) return null;
