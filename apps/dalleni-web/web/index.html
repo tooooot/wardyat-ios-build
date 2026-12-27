@@ -81,5 +81,6 @@
   if(!hid||Date.now()-hid<30000)return;hid=0;
   fetch('index.html?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=t.match(/flutter_bootstrap\.js(\?v=[a-z0-9]+)?/);if(m&&m[0]!==cur)location.reload()}).catch(function(){})})})();
   </script>
+<script>if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('/flutter_service_worker.js').catch(function(){})});</script>
 </body>
 </html>
