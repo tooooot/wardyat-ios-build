@@ -10,11 +10,11 @@ import '../main.dart';
 import '../native.dart';
 import '../screen_log.dart';
 import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart';
+import 'google_logo.dart';
+import 'link_bind.dart';
 
 /// للاختبارات فقط: يحاكي تشغيل الواجهة داخل غلاف التطبيق
 bool? debugInApp;
-import 'google_logo.dart';
-import 'link_bind.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
