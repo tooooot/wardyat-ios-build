@@ -67,8 +67,9 @@ test('المراسلة الخاصة داخل الطلب: بين طرفين، د�
   assert.ok(ppl.includes('t.w1') && ppl.includes('s')); assert.ok(!ppl.includes('m'), 'المالك لا يظهر للعميل بلا شكوى عنده');
   assert.equal((await call('c', '/api/me/case/r1/dm/m', { text: 'مرحبا' })).s, 400);
   const sent = await call('c', '/api/me/case/r1/dm/t.w1', { text: 'الباب الخلفي لو سمحت' }); assert.equal(sent.s, 200); assert.equal(sent.j.msgs[0].mine, true); assert.equal(sent.j.msgs[0].read, false);
-  const wi = (await call('t1', '/api/me/inbox')).j.items.find((x) => x.requestId === 'r1'); const dmr = wi.dms.find((x) => x.party === 'c'); if (!dmr) { const cf = require('../lib/casefile'); const cc0 = cf.open(d.users.u1, 'r1', {}); console.log('DBG c', cc0 && cc0.role, cc0 && cc0.workerId, cc0 && require('../lib/dm').mine(cc0).length, JSON.stringify(Object.keys(d.users))); }
-  assert.equal(dmr.unread, 1); assert.equal(dmr.tag, 'خاص · العميل');
+  const ib = (await call('t1', '/api/me/inbox')).j; const wi = ib.items.find((x) => x.requestId === 'r1'); assert.deepEqual(wi.dms, [], 'الخاص انتقل إلى قائمة الأشخاص (محادثة واحدة لكل شخص)');
+  const dmr = ib.persons.find((x) => x.title === 'هند'); assert.ok(dmr, JSON.stringify(ib.persons));
+  assert.equal(dmr.unread, 1);
   const wv = (await call('t1', '/api/me/case/r1/dm/c')).j; assert.equal(wv.msgs[0].mine, false); assert.equal(wv.msgs[0].text, 'الباب الخلفي لو سمحت');
   assert.equal((await call('c', '/api/me/case/r1/dm/t.w1')).j.msgs[0].read, true, 'علامتا القراءة بعد فتح الفني');
   assert.equal((await call('s', '/api/me/case/r1/dm/c~t.w1')).s, 403, 'المحل لا يقرأ الخاصة بلا شكوى');

@@ -62,7 +62,7 @@ test('أربعة فنيين: ملف واحد، وكل دور يرى ما يخص�
   assert.equal((await call('s', 'POST', `/api/me/case/r4/money/${mine.id}`, {})).s, 400);
   assert.equal((await call('t4', 'POST', `/api/me/case/r4/money/${mine.id}`, {})).s, 200);
   assert.equal((await of('m')).money.find((x) => x.id === mine.id).confirmed, true);
-  assert.equal((await of('t1')).money.some((x) => x.kind === 'worker_claim'), false);
+  assert.equal((await of('t1')).money.some((x) => x.kind === 'worker_claim'), true, 'قانون ١١: كل أعضاء القروب يرون الحركة المالية');
 
   // تقرير الفني: الصورة والشرح مطلوبان
   assert.equal((await call('t4', 'POST', '/api/worker/requests/r4/closing', { result: 'half', text: 'بدلت القطعة' })).s, 400);
