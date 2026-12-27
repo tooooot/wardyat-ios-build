@@ -957,6 +957,12 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   function api(p, o) { o = o || {}; o.headers = { authorization: 'Bearer ' + A.token, 'content-type': 'application/json' }; return fetch(A.api + p, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); }); }
   function paint() { try { draw(); } catch (e) {} try { var f = document.getElementById('tf'); if (f && f.contentWindow && f.contentWindow.draw) f.contentWindow.draw(); } catch (e) {} }
   window.actHtml = function () { return INC ? '<div class=c style="border-right:5px solid #2e9e5b"><b>💰 دخلك</b><div class=sub>استلمت ' + arn(Math.round((INC.paid || 0) * 100) / 100) + ' ريال · مستحق ' + arn(Math.round(((INC.total || 0) - (INC.paid || 0)) * 100) / 100) + ' ريال · عن ' + arn(INC.orders || 0) + ' طلباً</div></div>' : ''; };
+  var _pf = window.pFin;
+  window.pFin = function () {
+    if (A.role !== 'sup') return _pf.apply(this, arguments);
+    var I = INC || { paid: 0, total: 0, orders: 0 }, r = function (x) { return arn(Math.round((x || 0) * 100) / 100); };
+    return '<div class=hero style="margin:12px"><small>استلمتَ حصتك</small><b>' + r(I.paid) + ' ريال</b><small>مستحق لك ' + r((I.total || 0) - (I.paid || 0)) + ' ريال · عن ' + arn(I.orders || 0) + ' طلباً</small></div>' + window.actHtml();
+  };
   setTimeout(loadInc, 1800); setInterval(loadInc, 4000);
 })();
 
