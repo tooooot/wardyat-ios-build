@@ -472,6 +472,7 @@ test('السجل المالي: كشف الفني والمشرف، سداد ال�
   const w = Object.values(d.workers).find((x) => x.phone === '966501930001'); w.verified = true; for (const c of d.commissions || []) if (c.workerId === w.id && c.status === 'due') c.status = 'paid'; store.save(); await call('POST', '/api/worker/online', { online: true, ...J }, wt);   // عمولة متأخرة من اختبار سابق توقف استقبال الفني
   const ct = await login('0501930010');
   for (let i = 0; i < 2; i++) {
+    for (const c of d.commissions || []) if (c.workerId === w.id && c.status === 'due' && !c.dueAt) c.dueAt = Date.now() + 30 * 86400e3;   // الفاتورة الأولى لم يحن موعدها بعد
     const rq = (await call('POST', '/api/requests', { craft: 'plumbing', ...J, phone: '0501930010', services: ['pl_check'] }, ct)).j;
     { const o = await call('POST', `/api/worker/requests/${rq.id}/offer`, { etaMin: 10, price: 50 }, wt); if (o.s !== 200) console.log('DBG push offer', o.s, JSON.stringify(o.j)); }
     await call('POST', `/api/requests/${rq.id}/accept`, { offerId: (await call('GET', `/api/requests/${rq.id}`, null, ct)).j.offers[0].id }, ct);
