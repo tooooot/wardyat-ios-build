@@ -211,7 +211,7 @@ class LinkBinder {
   /// عند الإقلاع من رابط: لا نعتمد على إطار قادم قد لا يأتي؛ نعيد المحاولة حتى يجهز المنقّل وتنتهي قراءة الجلسة
   /// رابط دعوة وصل والتطبيق يعمل: نعتمده ونربط بلا إعادة تحميل
   static Future<void> accept(String path, GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) async {
-    if (!valid(path) || path == _pending) return;
+    if (!valid(path) || path == _pending || path == _lastBound) return;
     _pending = path;
     invited = !_shopQr;
     _asked = false;
