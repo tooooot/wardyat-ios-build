@@ -10,6 +10,9 @@ import '../main.dart';
 import '../native.dart';
 import '../screen_log.dart';
 import 'env_stub.dart' if (dart.library.js_interop) 'env_web.dart';
+
+/// للاختبارات فقط: يحاكي تشغيل الواجهة داخل غلاف التطبيق
+bool? debugInApp;
 import 'google_logo.dart';
 import 'link_bind.dart';
 
@@ -76,7 +79,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     setState(() { _err = null; _waiting = true; _cancel = false; });
     try {
       // قانون المالك: لا دخول من الويب ولا من متصفح خارجي. الدخول من التطبيق فقط.
-      if (!inCapacitor) { if (mounted) setState(() => _err = 'الدخول من تطبيق معلم فقط. حمّله من المتجر ثم افتحه.'); return; }
+      if (!(debugInApp ?? inCapacitor)) { if (mounted) setState(() => _err = 'الدخول من تطبيق معلم فقط. حمّله من المتجر ثم افتحه.'); return; }
       final sheet = await Native.canSheetFn();
       final j = await Api.post('/api/auth/start', {'provider': provider, if (sheet) 'sheet': true, if (ScreenLog.active) 'pkg': ScreenLog.testPackage});
       if (provider == 'google' && _googleNative) {

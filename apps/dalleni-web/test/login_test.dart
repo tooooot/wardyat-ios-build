@@ -4,6 +4,7 @@ import 'package:fanni/main.dart';
 import 'package:fanni/session.dart';
 import 'package:fanni/api.dart';
 import 'package:fanni/native.dart';
+import 'package:fanni/ui/login.dart' show debugInApp;
 import 'helpers.dart';
 
 void routesAfterLogin({bool worker = false}) {
@@ -14,7 +15,8 @@ void routesAfterLogin({bool worker = false}) {
 }
 
 void main() {
-  tearDown(() { Native.appleFn = (_) async => null; Native.googleFn = (_, _) async => null; Native.canSheetFn = () async => false; Native.sheetFn = (_) async => null; });
+  setUp(() { debugInApp = true; });
+  tearDown(() { debugInApp = null; Native.appleFn = (_) async => null; Native.googleFn = (_, _) async => null; Native.canSheetFn = () async => false; Native.sheetFn = (_) async => null; });
   introTests();
   inAppSignInTests();
   offlineTests();
@@ -150,35 +152,16 @@ void main() {
     await closeApp(t);
   });
 
-  testWidgets('Google: يبدأ الدخول ويفتح الرابط الخارجي ثم يكمل عند جاهزية النتيجة', (t) async {
+  testWidgets('خارج التطبيق: لا دخول ولا طلب للخادم ولا فتح متصفح', (t) async {
     await setupApp(t);
-    routesAfterLogin();
-    var polls = 0;
+    debugInApp = false;
     server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
-    server.json('POST', '/api/auth/start', {'url': 'https://accounts.google.com/o/oauth2/v2/auth?x=1', 'handoff': 'h1'});
-    server.on('GET', '/api/auth/poll', (_) => ++polls < 2 ? {'status': 'pending'} : {'status': 'ok', 'token': 'tok-g'});
-    await openLogin(t);
-    await t.tap(text('المتابعة بحساب Google'));
-    await t.pump(const Duration(milliseconds: 300));
-    expect(launched.single, startsWith('https://accounts.google.com'));
-    expect(text('أكمل الدخول في المتصفح'), findsOneWidget);          // حالة الانتظار ظاهرة مع «أكملت الدخول»
-    expect(text('أكملت الدخول'), findsOneWidget);
-    await t.pump(const Duration(seconds: 3));
-    await t.pump(const Duration(seconds: 3));
-    await settle(t, 6);
-    expect(session.loggedIn, true);
-    await settle(t);
-    await closeApp(t);
-  });
-
-  testWidgets('Google: فشل فتح المتصفح يعرض رسالة واضحة ولا ينهار', (t) async {
-    await setupApp(t, launcherWorks: false);
-    server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
-    server.json('POST', '/api/auth/start', {'url': 'https://accounts.google.com/x', 'handoff': 'h1'});
     await openLogin(t);
     await t.tap(text('المتابعة بحساب Google'));
     await settle(t);
-    expect(text('تعذّر فتح المتصفح'), findsOneWidget);
+    expect(text('الدخول من تطبيق معلم فقط. حمّله من المتجر ثم افتحه.'), findsOneWidget);
+    expect(server.where('POST', '/api/auth/start'), isEmpty);
+    expect(launched, isEmpty);
     expect(session.loggedIn, false);
     await closeApp(t);
   });
