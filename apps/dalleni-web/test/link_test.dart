@@ -79,8 +79,8 @@ void main() {
     await setupApp(t, user: me());
     server.json('POST', '/api/link/bind', {'ok': true, 'message': 'تم ربط حسابك'});
     server.json('GET', '/api/me', me());
-    await LinkBinder.accept('/l/$tok', GlobalKey<NavigatorState>(), GlobalKey<ScaffoldMessengerState>());
-    await LinkBinder.accept('/l/$tok', GlobalKey<NavigatorState>(), GlobalKey<ScaffoldMessengerState>());
+    await LinkBinder.accept('/l/${'b' * 32}', GlobalKey<NavigatorState>(), GlobalKey<ScaffoldMessengerState>());
+    await LinkBinder.accept('/l/${'b' * 32}', GlobalKey<NavigatorState>(), GlobalKey<ScaffoldMessengerState>());
     expect(server.where('POST', '/api/link/bind').length, 1);
     expect(LinkBinder.has, false);
   });
