@@ -183,6 +183,7 @@ class LinkBinder {
     try {
       final j = await Api.post('/api/link/bind', {'path': p});
       ScreenLog.note('ربط: نجح type=${j['type']}');
+      _lastBound = p;
       await _clear();
       await session.refresh();
       if (!p.startsWith('/q/')) session.openPartner(shop: j['type'] == 'shop');
@@ -229,12 +230,13 @@ class LinkBinder {
   static AppLifecycleListener? _life;
   static int _retries = 0;
   static String? _askedPending;
+  static String? _lastBound;   // آخر رابط رُبط في هذه الجلسة: الخادم يعيده كـ«رابط معلّق» حتى يكتمل التسجيل فلا نربطه ثانية
   static Future<void> tick(GlobalKey<NavigatorState> nav, GlobalKey<ScaffoldMessengerState> msg) async {
     if (has) ScreenLog.note('ربط: tick pending=$_pending loggedIn=${session.loggedIn} loading=${session.loading} offline=${session.offline}');
     if (session.loading || session.offline) return;
     // دوره الجديد ينقصه إكمال (بدّله المالك): تُفتح صفحته مرة واحدة
     final pl = session.user?['pendingLink'] as String?;
-    if (!has && session.loggedIn && pl != null && valid(pl) && _askedPending != pl) {
+    if (!has && session.loggedIn && pl != null && valid(pl) && _askedPending != pl && pl != _lastBound && setup == null) {
       _askedPending = pl;
       _pending = pl;
     }

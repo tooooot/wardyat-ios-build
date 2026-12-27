@@ -45,6 +45,19 @@ void main() {
     expect(server.where('POST', '/api/link/bind').length, 1);
   });
 
+  testWidgets('الخادم يعيد الرابط المربوط كـ«رابط معلّق» حتى يكتمل التسجيل: لا ربط ثانٍ', (t) async {
+    final u = {...me(), 'pendingLink': '/l/$tok'};
+    await setupApp(t, user: u);
+    server.json('POST', '/api/link/bind', {'ok': true, 'type': 'shop', 'setup': {'token': tok, 'key': 'k', 'type': 'shop', 'name': 'م'}});
+    server.json('GET', '/api/me', u);
+    await LinkBinder.init('/l/$tok');
+    await LinkBinder.flush();
+    final nav = GlobalKey<NavigatorState>();
+    await LinkBinder.tick(nav, GlobalKey<ScaffoldMessengerState>());
+    await LinkBinder.tick(nav, GlobalKey<ScaffoldMessengerState>());
+    expect(server.where('POST', '/api/link/bind').length, 1);
+  });
+
   testWidgets('شاشة الدخول لمن جاءته دعوة: تذكر من دعاه وبأي دور، وتبقى «جارٍ تفعيل دعوتك» حتى يكتمل الربط', (t) async {
     await setupApp(t);
     server.json('GET', '/api/auth/providers', {'providers': ['google', 'apple'], 'dev': false});
