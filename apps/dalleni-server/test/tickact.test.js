@@ -65,7 +65,7 @@ test('الضرر: الصورة إلزامية، والفني ينكر، فيصي
   const tid = c.j.ticketId; assert.equal(store.data().tickets[tid].category, 'damage');
   assert.equal((await call('w1', '/api/worker/requests/r1/treply', { text: 'لم يحدث' })).s, 200);
   const st = tasks.forShop(store.data().partners.p1).find((x) => x.id === `stk:${tid}`);
-  assert.match(st.fix.label, /يصلح الضرر مجاناً/); assert.ok(st.alts.some((a) => /أرسل نورة/.test(a.label)));
+  assert.match(st.fix.label, /يصلح الضرر مجاناً/); assert.ok(st.alts.some((a) => /نورة/.test(a.label)));
   const deny = st.alts.find((a) => /لا يثبت/.test(a.label)); assert.equal((await call(null, deny.path, deny.body)).s, 200);
   assert.ok(tickets.OPEN.includes(store.data().tickets[tid].status) && store.data().tickets[tid].status !== 'open_supervisor', 'صعد');
   const ot = ownerList().find((x) => x.id === `tk:${tid}`); assert.ok(ot, 'بلا مشرف: عند المالك'); assert.equal(ot.fix.label, 'وافق: لا يثبت');

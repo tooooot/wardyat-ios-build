@@ -469,11 +469,11 @@ test('السجل المالي: كشف الفني والمشرف، سداد ال�
   delete process.env.PLACES_API_KEY; delete process.env.PLACES_MONTHLY_CAP;
   const wt = await login('0501930001', 'worker');
   await call('POST', '/api/worker/profile', { name: 'فني الكشف', craft: 'plumbing', sponsorName: 'مكة للتبريد', sponsorPhone: '0509340705', ...J }, wt);
-  const w = Object.values(d.workers).find((x) => x.phone === '966501930001'); w.verified = true; store.save(); await call('POST', '/api/worker/online', { online: true, ...J }, wt);
+  const w = Object.values(d.workers).find((x) => x.phone === '966501930001'); w.verified = true; for (const c of d.commissions || []) if (c.workerId === w.id && c.status === 'due') c.status = 'paid'; store.save(); await call('POST', '/api/worker/online', { online: true, ...J }, wt);   // عمولة متأخرة من اختبار سابق توقف استقبال الفني
   const ct = await login('0501930010');
   for (let i = 0; i < 2; i++) {
     const rq = (await call('POST', '/api/requests', { craft: 'plumbing', ...J, phone: '0501930010', services: ['pl_check'] }, ct)).j;
-    await call('POST', `/api/worker/requests/${rq.id}/offer`, { etaMin: 10, price: 50 }, wt);
+    { const o = await call('POST', `/api/worker/requests/${rq.id}/offer`, { etaMin: 10, price: 50 }, wt); if (o.s !== 200) console.log('DBG push offer', o.s, JSON.stringify(o.j)); }
     await call('POST', `/api/requests/${rq.id}/accept`, { offerId: (await call('GET', `/api/requests/${rq.id}`, null, ct)).j.offers[0].id }, ct);
     for (const x of ['enroute', 'arrived', 'inspecting']) await call('POST', `/api/worker/requests/${rq.id}/status`, { status: x, ...J }, wt);
     await require('./job_helper').finishJob(call, rq.id, wt);

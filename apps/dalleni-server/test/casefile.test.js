@@ -53,7 +53,7 @@ test('أربعة فنيين: ملف واحد، وكل دور يرى ما يخص�
   assert.equal((await call('c', 'POST', '/api/me/case/r4/msg', { voice: 'data:audio/mp4;base64,' + Buffer.alloc(300).toString('base64') })).s, 400);
 
   // المال: دفع العميل ظاهر، ومطالبة الفني لا يراها العميل، والرد يؤكده من استلمه
-  assert.equal((await of('t4')).money.length, 0);
+  assert.equal((await of('t4')).money.length, 1, 'قانون ١١: الفني يرى دفع العميل أيضاً');
   assert.equal((await call('t4', 'POST', '/api/me/case/r4/money', { kind: 'worker_claim', amount: 150 })).s, 200);
   assert.equal((await call('t4', 'POST', '/api/me/case/r4/money', { kind: 'refund', amount: 1 })).s, 400);
   assert.deepEqual((await of('c')).money.map((x) => x.kind), ['paid']);
