@@ -330,7 +330,7 @@ test('الكفيل: بياناته شرط تسجيل الفني، وعمولة �
   await call('POST', `/api/requests/${rq.id}/accept`, { offerId: (await call('GET', `/api/requests/${rq.id}`, null, ct)).j.offers[0].id }, ct);
   for (const x of ['enroute', 'arrived', 'inspecting']) await call('POST', `/api/worker/requests/${rq.id}/status`, { status: x }, wt2);
   await require('./job_helper').finishJob(call, rq.id, wt2);
-  const c = d.commissions.find((x) => x.requestId === rq.id); assert.equal(c.platform, 5); assert.equal(c.sponsor, 5); assert.equal(c.amount, 10); assert.equal(c.sponsorId, sp.id);
+  const c = d.commissions.find((x) => x.requestId === rq.id); if (c.viaShop) assert.equal(c.dueAt - c.at, 30 * 86400e3, 'مهلة الفني شهر قبل الإيقاف'); assert.equal(c.platform, 5); assert.equal(c.sponsor, 5); assert.equal(c.amount, 10); assert.equal(c.sponsorId, sp.id);
   assert.equal((await call('GET', '/api/worker/me', null, wt2)).j.worker.commissionDue, 10);
   assert.equal(partners.totals(sp).accrued, 5);
   // التزام الكفيل: 3 مخالفات (بلاغات/تقييم 2) توقف حسابه تلقائياً وتفك توثيق غير المقيَّمين
@@ -474,7 +474,7 @@ test('السجل المالي: كشف الفني والمشرف، سداد ال�
   for (let i = 0; i < 2; i++) {
     for (const c of d.commissions || []) if (c.workerId === w.id && c.status === 'due') c.dueAt = Date.now() + 30 * 86400e3;   // الفاتورة الأولى لم يحن موعدها بعد
     const rq = (await call('POST', '/api/requests', { craft: 'plumbing', ...J, phone: '0501930010', services: ['pl_check'] }, ct)).j;
-    { const o = await call('POST', `/api/worker/requests/${rq.id}/offer`, { etaMin: 10, price: 50 }, wt); if (o.s !== 200) console.log('DBG push offer', o.s, JSON.stringify(o.j)); }
+    await call('POST', `/api/worker/requests/${rq.id}/offer`, { etaMin: 10, price: 50 }, wt);
     await call('POST', `/api/requests/${rq.id}/accept`, { offerId: (await call('GET', `/api/requests/${rq.id}`, null, ct)).j.offers[0].id }, ct);
     for (const x of ['enroute', 'arrived', 'inspecting']) await call('POST', `/api/worker/requests/${rq.id}/status`, { status: x, ...J }, wt);
     await require('./job_helper').finishJob(call, rq.id, wt);

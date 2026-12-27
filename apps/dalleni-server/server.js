@@ -1608,7 +1608,7 @@ function chargeCommission(r, w) {
   const platform = COMMISSION_FLAT(); const sponsor = pt ? partners.sponsorFlat() : 0;
   const dz = districts.nearest(r); const iv = dz ? investors.forDistrict(dz.id) : null; const investor = iv ? investors.flat() : 0;   // مستثمر الحي إن وُجد
   const e = { id: store.id('c'), at: now(), requestId: r.id, workerId: w.id, price: r.price, platform, sponsor, sponsorId: sponsor ? pt.id : null, investor, investorId: investor ? iv.id : null, amount: platform + sponsor + investor, status: 'due' };
-  if (pt && pt.status === 'active') { e.viaShop = pt.id; e.dueAt = e.at; }   // قرار 2026-12-24: المحل يحصّل بعد كل طلب ويحوّل للمالك شهرياً
+  if (pt && pt.status === 'active') { e.viaShop = pt.id; e.dueAt = e.at + 30 * 86400e3; }   // قرار 2026-12-24: المحل يحصّل بعد كل طلب ويحوّل للمالك شهرياً؛ قرار 2026-12-27: مهلة الفني شهر قبل أن يوقَف استقباله
   c.push(e); if (e.viaShop && pt.userId) ping(pt.userId, { title: `عمولة طلب ${e.amount} ريال تنتظر استلامك`, body: (w.name || 'فنيك') + ' · سجّل استلامها منه بعد أن يسلّمك', data: { type: 'tasks' }, tag: 'cm-' + e.id }); return e;
 }
 
