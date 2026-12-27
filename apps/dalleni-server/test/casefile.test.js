@@ -56,7 +56,7 @@ test('أربعة فنيين: ملف واحد، وكل دور يرى ما يخص�
   assert.equal((await of('t4')).money.length, 1, 'قانون ١١: الفني يرى دفع العميل أيضاً');
   assert.equal((await call('t4', 'POST', '/api/me/case/r4/money', { kind: 'worker_claim', amount: 150 })).s, 200);
   assert.equal((await call('t4', 'POST', '/api/me/case/r4/money', { kind: 'refund', amount: 1 })).s, 400);
-  assert.deepEqual((await of('c')).money.map((x) => x.kind), ['paid']);
+  assert.deepEqual((await of('c')).money.map((x) => x.kind), ['paid', 'worker_claim'], 'قانون ١١: العميل يرى مطالبة الفني أيضاً');
   assert.equal((await call('s', 'POST', '/api/me/case/r4/money', { kind: 'paid_worker', amount: 150, workerId: 'w4' })).s, 200);
   const mine = (await of('t4')).money.find((x) => x.kind === 'paid_worker'); assert.equal(mine.needsMe, true);
   assert.equal((await call('s', 'POST', `/api/me/case/r4/money/${mine.id}`, {})).s, 400);
