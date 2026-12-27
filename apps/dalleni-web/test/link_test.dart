@@ -23,6 +23,16 @@ void main() {
     expect(LinkBinder.has, false);
   });
 
+  testWidgets('استدعاءان متزامنان للربط يرسلان طلباً واحداً فقط', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/bind', {'ok': true, 'message': 'تم ربط حسابك'});
+    server.json('GET', '/api/me', me());
+    await LinkBinder.init('/j/$tok');
+    final r = await Future.wait([LinkBinder.flush(), LinkBinder.flush(), LinkBinder.flush()]);
+    expect(r.where((e) => e != null).length, 1);
+    expect(server.where('POST', '/api/link/bind').length, 1);
+  });
+
   testWidgets('آيفون: هوية الدعوة من الحافظة بلمسة تُحفظ للربط ثم تُمسح من الحافظة', (t) async {
     await setupApp(t);
     String? clip = 'moallem_l_$tok';

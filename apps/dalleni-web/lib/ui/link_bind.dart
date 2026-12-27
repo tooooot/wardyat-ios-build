@@ -142,9 +142,19 @@ class LinkBinder {
   }
 
   /// يربط الحساب الحالي بالرابط المحفوظ. يعيد رسالة النجاح، أو null (لا رابط / غير مسجّل / تعذّر مؤقتاً).
+  static bool _flushing = false;
   static Future<String?> flush() async {
     final p = _pending;
-    if (p == null || !session.loggedIn) return null;
+    if (p == null || !session.loggedIn || _flushing) return null;
+    _flushing = true;
+    try {
+      return await _flushOnce(p);
+    } finally {
+      _flushing = false;
+    }
+  }
+
+  static Future<String?> _flushOnce(String p) async {
     ScreenLog.note('ربط: إرسال $p');
     try {
       final j = await Api.post('/api/link/bind', {'path': p});
@@ -218,7 +228,7 @@ class LinkBinder {
     }
     final m = await flush();
     // لم يتم الربط ولا يزال الرابط محفوظاً (تعثّر مؤقت): نعيد المحاولة بضع مرات بدل أن يبقى معلّقاً بصمت
-    if (m == null && has && session.loggedIn && _retries < 6) {
+    if (m == null && has && session.loggedIn && !_flushing && _retries < 6) {
       _retries++;
       ScreenLog.note('ربط: لم يكتمل، إعادة المحاولة $_retries');
       Timer(const Duration(seconds: 3), () => tick(nav, msg));
