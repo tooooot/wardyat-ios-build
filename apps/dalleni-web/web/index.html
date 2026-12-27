@@ -49,8 +49,7 @@
       function hide(){if(!s)return;done=true;u.style.width='100%';s.style.opacity=0;setTimeout(function(){s&&s.remove();s=null},350)}
       var iv=setInterval(function(){if(!s){clearInterval(iv);return}
         var byB=Math.min(92,bytes()/EXPECT*100),byT=p+(70-p)*0.04;p=byT;var v=Math.max(byB,byT);u.style.width=v+'%';
-        var d=(Date.now()-t0)/1000;m.textContent=d>45?'الاتصال بطيء جداً. ما زال التحميل جارياً…':d>15?'الاتصال بطيء، لحظات… (أول مرة فقط)':'جارٍ التحميل…';
-        if(d>20&&!document.getElementById('rtry')){var b=document.createElement('button');b.id='rtry';b.textContent='إعادة المحاولة';b.style.cssText='margin-top:18px;padding:10px 22px;border:0;border-radius:12px;background:#FFD13C;color:#233D7B;font:700 15px sans-serif';b.onclick=function(){location.reload()};s.appendChild(b)}
+        var d=(Date.now()-t0)/1000;m.textContent=d>45?'الاتصال بطيء جداً. ما زال التحميل جارياً…':d>15?'الاتصال بطيء، لحظات…':'جارٍ التحميل…';
       },400);
       window.addEventListener('flutter-first-frame',hide);
       // لا نخفي الشاشة بمؤقت: إخفاؤها قبل جاهزية التطبيق يترك صفحة بيضاء على الاتصالات البطيئة
