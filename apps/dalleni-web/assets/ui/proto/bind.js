@@ -1338,8 +1338,7 @@ document.addEventListener('click', function (e) {
     var _o = window.pOrders;
     window.pOrders = function () {
       if (window.FL) return _o.apply(this, arguments);
-      var seg = '<div class=seg style="margin:6px 14px"><span class="' + (WSEG ? '' : 'on') + '" onclick="WSEGSET(0)">عميل</span><span class="' + (WSEG ? 'on' : '') + '" onclick="WSEGSET(1)">فريق' + (window.__TCN ? ' · ' + ar(window.__TCN) : '') + '</span></div>';
-      return WSEG ? seg + '<div style="padding:0 14px">' + body() + '</div>' : seg + _o.apply(this, arguments);
+      return _o.apply(this, arguments);   // بلا تبويبات: طلبات العملاء فقط (قرار المالك 2026-12-27)
     };
     window.WSEGSET = function (v) { WSEG = v; window.draw(); };
   }
