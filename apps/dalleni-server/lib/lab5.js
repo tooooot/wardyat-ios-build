@@ -394,7 +394,7 @@ async function SETTLE(){
   await gone('owner',['وصلت حوالته'],'اختفى المحل من قائمة المطلوب منهم: سُجّلت حوالته',20);
   await tap('owner',['اصرف حصص الشهر'],'المالك يعطي المشرف حصته: «اصرف حصص الشهر»',{opt:1,timeout:10});
   await tap('owner',['سجّلتُ التحويل'],'يؤكد بعد التحويل: «سجّلتُ التحويل»',{opt:1,timeout:6,after:1800});
-  await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:6,after:2200});
+  await tap('area',['المالية'],'المشرف يفتح «المالية»',{opt:1,timeout:6,after:2200});
   await see('area',['دخلك'],'المشرف يرى دخله بعد التسوية',30);
   await sleep(6000)}   // يتحدّث دخل المشرف كل ٤ ثوانٍ
 // ── سيناريوهات التوظيف: الداعي يضيف شخصاً بالاسم والجوال، فيصل «المدعو» (الجوال الجديد) رابطه ويرى صفحته
@@ -948,7 +948,7 @@ const SC={
   await see('shop',['فلان زميل'],'الزميل في شجرة المحل',20);
   N++;KIND='see';cap('shop','شجرة المحل: الفني وزميله');await sleep(2500);
   await tap('area',['الطلبات'],'يتنقل في الشريط السفلي ليتحدّث',{opt:1,timeout:6,after:900});
-  await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await tap('area',['المالية'],'المشرف يفتح «المالية»',{opt:1,timeout:10,after:1800});
   await tap('area',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
   await see('area',['فلان زميل'],'الزميل في شجرة المشرف تحت محله',20);
   await tap('owner',['الطلبات'],'يتنقل في الشريط السفلي ليتحدّث',{opt:1,timeout:6,after:900});
@@ -1135,7 +1135,7 @@ const SC={
   const U=location.pathname.replace(/\\/$/,'');
   const ST=async()=>await (await fetch(U+'/teamstate')).json();
   const sd=await (await fetch(U+'/seedteam',{method:'POST'})).json(); if(!sd.ok) fail('area','لا فني تجربة',{error:'تجهيز'});
-  await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{opt:1,timeout:10,after:1800});
+  await tap('area',['المالية'],'المشرف يفتح «المالية»',{opt:1,timeout:10,after:1800});
   await tap('area',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
   await see('area',['كل فني تحت محله'],'الشجرة: كل فني تحت محله وكل محل تحت مشرفه',20);
   await see('area',['فني تجربة'],'الفني ظاهر تحت محله',15);
@@ -1383,7 +1383,7 @@ const SC={
   await tap('owner',['الطلبات'],'المالك يتنقل في الشريط السفلي',{after:900});await tap('owner',['فريقي'],'يعود إلى «فريقي»: تتحدّث العقدة',{after:1800});
   await tap('owner',['شجرة فريقي'],'يفتح «شجرة فريقي»',{after:1800});
   await see('owner',['(تجربة)'],'العقدة تظهر في الشجرة بحالتها',30);await sleep(4000)},
- rshop:async()=>{await tap('area',['فريقي'],'المشرف يفتح «فريقي»',{after:1800});await invite2('area','محل');await newcomer()},
+ rshop:async()=>{await tap('area',['المالية'],'المشرف يفتح «المالية»',{after:1800});await invite2('area','محل');await newcomer()},
  rshopw:async()=>{await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{after:1800});await invite2('shop','فني');await newcomer()},
  chase:async()=>{await fetch(location.pathname.replace(/\\/$/,'')+'/auto?on=0',{method:'POST'});await common();
   await waitFor('worker',['سأتأخر'],'الفني لم يضغط «في الطريق». بعد دقيقتين تبدأ ملاحقته',300);
