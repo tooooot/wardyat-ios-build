@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanni/ui/link_bind.dart';
+import 'package:fanni/ui/brand_splash.dart';
 import 'package:fanni/api.dart';
 import 'package:fanni/main.dart';
 import 'package:fanni/native.dart';
@@ -60,6 +61,24 @@ void main() {
     session.openStaff();
     session.net = null;
     session.preferCustomer = false;
+  });
+
+  testWidgets('المسجَّل ومعه رابط دعوة: شاشة انتظار بالشعار لا الرئيسية، وتزول بعد الربط', (t) async {
+    await setupApp(t, user: me());
+    server.json('POST', '/api/link/bind', {'ok': true, 'message': 'تم ربط حسابك'});
+    server.json('GET', '/api/me', me());
+    await LinkBinder.init('/l/$tok');
+    expect(LinkBinder.waiting, true);
+    await LinkBinder.flush();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(LinkBinder.waiting, false);
+    expect(find.byKey(const Key('splash_logo')), findsNothing);
+  });
+
+  testWidgets('شاشة الانتظار تعرض الشعار والرسالة', (t) async {
+    await t.pumpWidget(const MaterialApp(home: BrandSplash(message: 'جارٍ تفعيل دعوتك…')));
+    expect(find.byKey(const Key('splash_logo')), findsOneWidget);
+    expect(find.byKey(const Key('splash_msg')), findsOneWidget);
   });
 
   testWidgets('شاشة الدخول لمن جاءته دعوة: تذكر من دعاه وبأي دور، وتبقى «جارٍ تفعيل دعوتك» حتى يكتمل الربط', (t) async {

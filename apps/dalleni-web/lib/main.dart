@@ -15,6 +15,7 @@ import 'shell/route_cover.dart';
 import 'ui/footer.dart';
 import 'ui/widgets.dart' show workerTab, customerTab;
 import 'ui/link_bind.dart';
+import 'ui/brand_splash.dart';
 
 final session = Session();
 final navKey = GlobalKey<NavigatorState>();
@@ -170,12 +171,13 @@ class _DalleniAppState extends State<DalleniApp> {
           ),
         ),
         home: ListenableBuilder(
-          listenable: Listenable.merge([session, LinkBinder.gate]),
+          listenable: Listenable.merge([session, LinkBinder.gate, LinkBinder.binding]),
           builder: (_, _) {
-            if (session.loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            if (session.loading) return const BrandSplash();
             if (session.offline) return Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.wifi_off, size: 56, color: Colors.black38), const SizedBox(height: 12), const Text('تعذّر الاتصال بالخادم. تحقق من الإنترنت.'), const SizedBox(height: 16), FilledButton(key: const Key('retry'), style: FilledButton.styleFrom(minimumSize: const Size(160, 52)), onPressed: session.retry, child: const Text('إعادة المحاولة'))])));
             if (!session.loggedIn && LinkBinder.gate.value != null) return const LoginScreen();   // المدعو يرى الدخول لا شاشة العميل
             if (!session.loggedIn) return const CustomerShell();   // زائر: تصفح مفتوح، ويُطلب الدخول عند الطلب فقط (App Store 5.1.1)
+            if (LinkBinder.waiting) return const BrandSplash(message: 'جارٍ تفعيل دعوتك…');   // لا تُعرض الرئيسية لحظة ثم تُستبدل بصفحة الدعوة
             // الواجهة الوحيدة: صفحات البروتوتايب المعتمد لكل دور
             final role = shellRoleOf(shop: session.partnerShop, est: session.partnerEst, staff: session.staffMode && session.isStaff, staffRole: '${session.user?['staff']?['role'] ?? ''}', worker: session.workerMode);
             return ProtoTab(role: role, fallback: const SizedBox.shrink());

@@ -153,6 +153,10 @@ class LinkBinder {
   /// يربط الحساب الحالي بالرابط المحفوظ. يعيد رسالة النجاح، أو null (لا رابط / غير مسجّل / تعذّر مؤقتاً).
   static bool _flushing = false;
   static bool get busy => _flushing;
+  /// يتغيّر أثناء الربط ليُعاد بناء الصفحة الرئيسية
+  static final binding = ValueNotifier<bool>(false);
+  /// مسجّل الدخول ورابط دعوته قيد الربط: تُعرض شاشة انتظار بدل الرئيسية (حتى ست محاولات ثم نتركه للمستخدم)
+  static bool get waiting => session.loggedIn && invited && (has || binding.value) && _retries < 6;
 
   /// سطر تعريف الدعوة لشاشة الدخول («دعاك فلان لتنضم محلاً»)؛ بلا تسجيل دخول. null إن لم يتوفر
   static Future<String?> peek() async {
@@ -171,10 +175,12 @@ class LinkBinder {
     final p = _pending;
     if (p == null || !session.loggedIn || _flushing) return null;
     _flushing = true;
+    binding.value = true;
     try {
       return await _flushOnce(p);
     } finally {
       _flushing = false;
+      binding.value = false;
     }
   }
 
