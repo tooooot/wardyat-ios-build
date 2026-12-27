@@ -17,6 +17,8 @@ import 'ui/widgets.dart' show workerTab, customerTab;
 import 'ui/link_bind.dart';
 import 'ui/brand_splash.dart';
 
+bool _logoWarm = false;
+
 final session = Session();
 final navKey = GlobalKey<NavigatorState>();
 final msgKey = GlobalKey<ScaffoldMessengerState>();
@@ -120,7 +122,8 @@ class _DalleniAppState extends State<DalleniApp> {
         title: 'معلم',
         debugShowCheckedModeBanner: false,
         locale: Locale(lang),
-        builder: (c, child0) { final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _TestStrip(child: FooterHost(depth: _depth, child: child0!)))); return Directionality(textDirection: I18n.direction, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
+        builder: (c, child0) { if (!_logoWarm) { _logoWarm = true; precacheImage(const AssetImage('assets/brand/logo.png'), c); }   // الشعار جاهز قبل أول شاشة فلا يظهر متأخراً
+          final child = Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _TestStrip(child: FooterHost(depth: _depth, child: child0!)))); return Directionality(textDirection: I18n.direction, child: ColoredBox(color: const Color(0xFFF6F7FB), child: ListenableBuilder(
           listenable: session,
           builder: (_, _) => (session.tryLabel == null || !session.viewOnly && session.tryLabel != null) ? child! : Column(children: [
             Material(color: session.viewOnly ? const Color(0xFFB26A00) : const Color(0xFF6A1B9A), child: SafeArea(bottom: false, child: Padding(padding: const EdgeInsets.fromLTRB(14, 6, 8, 6), child: Row(children: [
