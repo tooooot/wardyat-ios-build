@@ -105,6 +105,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       // قانون المالك: لا دخول من الويب ولا من متصفح خارجي. الدخول من التطبيق فقط.
       if (!(debugInApp ?? inCapacitor)) { if (mounted) setState(() => _err = 'الدخول من تطبيق معلم فقط. حمّله من المتجر ثم افتحه.'); return; }
       final sheet = await Native.canSheetFn();
+      Native.note('login_social', '$provider googleNative=$_googleNative sheet=$sheet invite=${LinkBinder.inviteForLogin != null}');
       final j = await Api.post('/api/auth/start', {'provider': provider, if (LinkBinder.inviteForLogin != null) 'invite': LinkBinder.inviteForLogin, if (sheet) 'sheet': true, if (ScreenLog.active) 'pkg': ScreenLog.testPackage});
       if (provider == 'google' && _googleNative) {
         // أندرويد: قائمة حسابات Google فوق التطبيق بلا متصفح
@@ -119,6 +120,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
           return;
         }
       }
+      Native.note('login_after_google', 'provider=$provider googleNative=$_googleNative');
       if (provider == 'apple') {
         // داخل تطبيق iOS: نافذة Apple الأصلية بلا متصفح؛ وإن لم تتوفر نكمل بالمسار القديم
         final nonce = Uri.tryParse(j['url'] as String)?.queryParameters['nonce'] ?? '';

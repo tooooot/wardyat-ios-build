@@ -110,16 +110,18 @@ Future<Map<String, String>?> nativeAppleSignIn(String nonce) async {
 
 Future<Map<String, String>?> nativeGoogleSignIn(String clientId, String nonce) async {
   try {
+    nativeDiagNote('google_dart_start', 'cid=${clientId.length} nonce=${nonce.length}');
     await _ensureBridge();
     final r = _n?.callMethodVarArgs<JSAny?>('googleSignIn'.toJS, [clientId.toJS, nonce.toJS]);
-    if (r == null) return null;
+    if (r == null) { nativeDiagNote('google_dart_null', 'bridge=${_n != null}'); return null; }
     final o = await (r as JSPromise<JSAny?>).toDart;
-    if (o == null) return null;
+    if (o == null) { nativeDiagNote('google_dart_null', 'result null'); return null; }
     final ob = o as JSObject;
     if (ob['cancelled'].isA<JSBoolean>()) return {'cancelled': '1'};
     final t = ob['id_token'];
     return t.isA<JSString>() ? {'id_token': (t as JSString).toDart} : null;
-  } catch (_) {
+  } catch (e) {
+    nativeDiagNote('google_dart_err', '$e');
     return null;
   }
 }
