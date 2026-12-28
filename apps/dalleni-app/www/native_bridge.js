@@ -14,6 +14,67 @@
   window.addEventListener('unhandledrejection', function (e) { report('promise', e.reason); });
   document.addEventListener('webglcontextlost', function () { report('webgl-lost', 'webglcontextlost'); }, true);
   document.addEventListener('webglcontextrestored', function () { report('webgl-restored', 'webglcontextrestored'); }, true);
+(function () {
+  // تشخيص الجهاز: معرّف ثابت + أحداث (دخول/ربط/أخطاء/شبكة) تُرسل للخادم ليراها المسؤول في صفحة التشخيص. بلا نصوص شاشات ولا رموز.
+  var BASE = location.hostname === 'localhost' ? 'https://moallem.wardyat.net' : '';
+  var did; try { did = localStorage.getItem('dl_did'); if (!did) { did = 'd' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('dl_did', did); } } catch (e) { did = 'dtmp' + Math.random().toString(36).slice(2, 12); }
+  var q = [], info = { ver: '', build: '' }, t0 = Date.now();
+  try { var ua = navigator.userAgent, mm = ua.match(/Android ([\d.]+); ([^;)]+?)(?: Build|\)|;)/); info.platform = /iPhone|iPad|Macintosh/.test(ua) && !/Android/.test(ua) ? 'ios' : mm ? 'android' : 'web'; if (mm) { info.os = mm[1]; info.model = mm[2]; } else { var im = ua.match(/OS ([\d_]+)/); info.os = im ? im[1].replace(/_/g, '.') : ''; info.model = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : ''; } info.lang = navigator.language; } catch (e) {}
+  function mask(x) { return String(x == null ? '' : x).replace(/[a-f0-9]{24,}/g, '#').replace(/([?&](?:token|h|state|id_token|code)=)[^&\s]+/g, '$1#').slice(0, 240); }
+  function dg(k, m) { q.push({ t: Date.now(), k: k, m: mask(m) }); if (q.length > 80) q.shift(); }
+  function flush(force) {
+    if (!q.length && !force) return;
+    var ev = q.splice(0, 60);
+    try { fetch(BASE + '/api/diag', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-dl-did': did }, body: JSON.stringify({ did: did, info: info, events: ev }) }).catch(function () { q = ev.concat(q).slice(-80); }); } catch (e) {}
+  }
+  window.dlDiag = dg; window.dlDid = did;
+  // كل طلبات واجهة الخادم: ترويسة معرّف الجهاز + تسجيل الفشل (الحالة/سبب الرفض) دون محتوى
+  try {
+    var of = window.fetch;
+    window.fetch = function (input, init) {
+      var u = typeof input === 'string' ? input : (input && input.url) || '', isApi = /^\/(api|auth)\//.test(u) || u.indexOf('moallem.wardyat.net') > -1;
+      var path = mask(u.replace(/^https?:\/\/[^/]+/, '').split('?')[0]);
+      if (isApi && u.indexOf('/api/diag') < 0 && u.indexOf('/api/client-error') < 0) {
+        init = init || {}; try { var h = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {}); h.set('x-dl-did', did); init.headers = h; } catch (e) {}
+        var meth = (init.method || (typeof input !== 'string' && input.method) || 'GET').toUpperCase(), t = Date.now();
+        return of.call(this, input, init).then(function (r) {
+          if (r.status < 400 && Date.now() - t > 5000) dg('slow', meth + ' ' + path + ' ' + (Date.now() - t) + 'ms');
+          if (r.status >= 400 || /auth\/(google|apple)\/callback/.test(path)) { r.clone().text().then(function (b) { var msg = ''; try { msg = JSON.parse(b).error || ''; } catch (e) { msg = b.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100); } dg('api_' + (r.status >= 400 ? 'fail' : 'ok'), meth + ' ' + path + ' ' + r.status + ' ' + (Date.now() - t) + 'ms ' + msg); }).catch(function () {}); }
+          return r;
+        }, function (e) { dg('api_err', meth + ' ' + path + ' ' + e + ' ' + (Date.now() - t) + 'ms'); throw e; });
+      }
+      return of.call(this, input, init);
+    };
+  } catch (e) {}
+  // واجهة Flutter تستعمل XMLHttpRequest غالباً: نفس الترويسة ونفس التسجيل
+  try {
+    var XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (meth, url) {
+      var u = String(url || ''); this._dl = null;
+      if ((/^\/(api|auth)\//.test(u) || u.indexOf('moallem.wardyat.net') > -1) && u.indexOf('/api/diag') < 0 && u.indexOf('/api/client-error') < 0) this._dl = { m: String(meth).toUpperCase(), p: mask(u.replace(/^https?:\/\/[^/]+/, '').split('?')[0]) };
+      var r = XO.apply(this, arguments);
+      if (this._dl) { try { this.setRequestHeader('x-dl-did', did); } catch (e) {} }
+      return r;
+    };
+    XMLHttpRequest.prototype.send = function () {
+      var x = this, d = x._dl;
+      if (d) { var t = Date.now(); x.addEventListener('loadend', function () {
+        if (x.status === 0) dg('api_err', d.m + ' ' + d.p + ' network ' + (Date.now() - t) + 'ms');
+        else if (x.status < 400 && Date.now() - t > 5000 && !/upload|video|photo|media/.test(d.p)) dg('slow', d.m + ' ' + d.p + ' ' + (Date.now() - t) + 'ms');
+        else if (x.status >= 400 || /auth\/(google|apple)\/callback/.test(d.p)) { var msg = ''; try { var b = String(x.responseText || ''); try { msg = JSON.parse(b).error || ''; } catch (e) { msg = b.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100); } } catch (e) {} dg('api_' + (x.status >= 400 ? 'fail' : 'ok'), d.m + ' ' + d.p + ' ' + x.status + ' ' + (Date.now() - t) + 'ms ' + msg); }
+      }); }
+      return XS.apply(this, arguments);
+    };
+  } catch (e) {}
+  window.addEventListener('error', function (e) { dg('js_err', (e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno); });
+  window.addEventListener('unhandledrejection', function (e) { dg('promise_err', (e.reason && (e.reason.message || e.reason)) || ''); });
+  document.addEventListener('visibilitychange', function () { dg(document.hidden ? 'hidden' : 'visible', ''); if (document.hidden) flush(true); });
+  window.addEventListener('online', function () { dg('online', ''); }); window.addEventListener('offline', function () { dg('offline', ''); });
+  try { var nc = navigator.connection; if (nc && nc.effectiveType) { var sn = function () { info.net = nc.effectiveType + (nc.downlink ? ' ' + nc.downlink + 'Mb' : ''); }; sn(); nc.addEventListener('change', sn); } } catch (e) {}
+  window.dlDiagInfo = function (i) { for (var k in i) info[k] = i[k]; };
+  dg('open', 'ua=' + String(navigator.userAgent).slice(0, 120) + ' scr=' + screen.width + 'x' + screen.height);
+  setInterval(function () { flush(false); }, 6000); setTimeout(function () { flush(true); }, 1500);
+})();
   var C = window.Capacitor;
   var native = !!(C && C.isNativePlatform && C.isNativePlatform());
   var watcher = null, watcherKind = '';
@@ -27,6 +88,7 @@
     try { if (C && typeof C.registerPlugin === 'function') return C.registerPlugin(n); note('no registerPlugin; keys=' + Object.keys(C || {}).slice(0, 12).join(',')); } catch (e) { note('registerPlugin(' + n + ') err=' + e); }
     return null;
   }
+  window.addEventListener('flutter-first-frame', function () { window.__dlBooted = true; });
   // روابط واتساب الشخصية (/i/ و/j/) تفتح التطبيق: نمرّرها لواجهة Flutter بوسيط ?link= مرة واحدة لكل رابط (حتى لا تتكرر إعادة التحميل)
   (function () {
     function go(u) {
@@ -34,13 +96,20 @@
         var m = String(u || '').match(/^(?:https:\/\/moallem\.wardyat\.net|dalleni:\/)(\/[ijl]\/[a-f0-9]{32}|\/q\/[A-Za-z0-9]{4,8}(?=$|\?))/); if (!m) return;
         if (sessionStorage.getItem('dl_link') === m[1]) return;
         sessionStorage.setItem('dl_link', m[1]);
+        // التطبيق لم يُقلع بعد (فتحٌ بارد): نحفظ الرابط لواجهة Flutter فتقرؤه عند إقلاعها بلا إعادة تحميل
+        // (إعادة التحميل كانت تعرض شاشة التحميل مرتين وتُظهر الرئيسية لحظة). أما والتطبيق يعمل فنعيد التحميل كما كان.
+        if (!window.__dlBooted) { try { localStorage.setItem('flutter.pending_link', JSON.stringify(m[1])); return; } catch (e) {} }
+        // والتطبيق يعمل: نرسل الرابط حدثاً لواجهة Flutter بلا إعادة تحميل. إن لم تجب خلال ثانيتين (واجهة قديمة) نعيد التحميل
+        try { localStorage.setItem('flutter.pending_link', JSON.stringify(m[1])); } catch (e) {}
+        if (window.__dlLinkAck) { window.dispatchEvent(new CustomEvent('dl-link', { detail: m[1] })); return; }
         location.replace('/?link=' + encodeURIComponent(m[1]));
       } catch (e) {}
     }
     try {
       var A = native && plugin('App'); console.log('DLLINK native=' + native + ' app=' + !!A + ' plugins=' + Object.keys((C && C.Plugins) || {}).join(','));
       if (!A) return;
-      A.addListener('appUrlOpen', function (e) { console.log('DLLINK open ' + (e && e.url)); go(e && e.url); });
+      A.addListener('appUrlOpen', function (e) { console.log('DLLINK open ' + (e && e.url)); dg('link_open', e && e.url); go(e && e.url); });
+      try { A.getInfo().then(function (i) { window.dlDiagInfo({ ver: i.version, build: i.build, pkg: i.id }); }).catch(function () {}); A.addListener('appStateChange', function (s) { dg(s && s.isActive ? 'app_active' : 'app_background', ''); }); } catch (e) {}
       if (A.getLaunchUrl) A.getLaunchUrl().then(function (r) { console.log('DLLINK launch ' + JSON.stringify(r)); if (r && r.url) go(r.url); }).catch(function (e) { console.log('DLLINK launch err ' + e); });
     } catch (e) { console.log('DLLINK err ' + e); note('applink err=' + e); }
   })();
@@ -54,21 +123,25 @@
     appleSignIn: async function (nonce) {
       if (!native) return null;
       try {
-        var P = plugin('AppleSignIn'); if (!P) return null;
+        var P = plugin('AppleSignIn'); if (!P) { dg('apple_native_fail', 'no plugin'); return null; }
+        dg('apple_native_start', '');
         var r = await P.signIn({ nonce: nonce });
         if (!r || r.cancelled) return { cancelled: true };
+        dg('apple_native_ok', r.id_token ? 'token len=' + String(r.id_token).length : 'no token');
         return { id_token: r.id_token, given: r.given || '', family: r.family || '' };
-      } catch (e) { note('apple err=' + e); return null; }
+      } catch (e) { note('apple err=' + e); dg('apple_native_fail', 'plugin error: ' + ((e && (e.code ? e.code + ' ' : '')) || '') + ((e && e.message) || e)); return null; }
     },
     // دخول Google الأصلي (أندرويد): قائمة الحسابات فوق التطبيق. null = غير متاح فيُستعمل المتصفح
     googleSignIn: async function (clientId, nonce) {
       if (!native || !C.getPlatform || C.getPlatform() !== 'android') return null;
       try {
-        var P = plugin('GoogleSignIn'); if (!P) return null;
+        var P = plugin('GoogleSignIn'); if (!P) { dg('google_native_fail', 'no plugin'); return null; }
+        dg('google_native_start', 'client=' + String(clientId).slice(0, 12));
         var r = await P.signIn({ serverClientId: clientId, nonce: nonce });
-        if (r && r.cancelled) return { cancelled: true };
+        if (r && r.cancelled) { dg('google_native_cancel', ''); return { cancelled: true }; }
+        dg(r && r.id_token ? 'google_native_ok' : 'google_native_fail', r && r.id_token ? 'token len=' + String(r.id_token).length : 'no token');
         return r && r.id_token ? { id_token: r.id_token } : null;
-      } catch (e) { note('google err=' + e); return null; }
+      } catch (e) { note('google err=' + e); dg('google_native_fail', 'plugin error: ' + ((e && (e.code ? e.code + ' ' : '')) || '') + ((e && e.message) || e)); return null; }
     },
     // نافذة دخول داخل التطبيق (iOS): تُغلق نفسها عند العودة إلى dalleni://
     canSheet: function () { return !!(native && C.getPlatform && C.getPlatform() === 'ios' && (!C.isPluginAvailable || C.isPluginAvailable('WebAuth'))); },
@@ -76,8 +149,9 @@
       try {
         var P = plugin('WebAuth'); if (!P) return null;
         var r = await P.open({ url: url, scheme: 'dalleni' });
+        dg('webauth_' + ((r && r.cancelled) ? 'cancel' : 'done'), '');
         return { done: !(r && r.cancelled) };
-      } catch (e) { note('webauth err=' + e); return null; }
+      } catch (e) { note('webauth err=' + e); dg('webauth_fail', String((e && e.message) || e)); return null; }
     },
     appInfo: async function () {
       if (!native) return null;
@@ -87,6 +161,11 @@
     shareFile: async function (asset, text, phone) {
       if (!native || !C.getPlatform || C.getPlatform() !== 'android') return false;
       try { var P = plugin('WaShare'); if (!P) return false; var r = await P.share({ asset: asset, text: text, phone: phone }); return !!(r && r.sent); } catch (e) { note('share err=' + e); return false; }
+    },
+    // إذن الشاشة الكاملة لتنبيه الملاحقة (أندرويد 14+): open=false يعيد 'granted' أو 'denied'، وopen=true يفتح صفحة الإذن. '' = غير متاح (ويب، آيفون، نسخة قديمة)
+    fullScreen: async function (open) {
+      if (!native || !C.getPlatform || C.getPlatform() !== 'android') return '';
+      try { var P = plugin('FullScreen'); if (!P) return ''; if (open) { await P.open(); return 'opened'; } var r = await P.status(); return r && r.granted ? 'granted' : 'denied'; } catch (e) { note('fullscreen err=' + e); return ''; }
     },
     // مرجع التثبيت من Google Play (أندرويد): رابط الدعوة يحمل رمزها مع التثبيت. يعيد النص الخام أو ''
     installReferrer: async function () {
@@ -147,7 +226,7 @@
           return true;
         }
         // أندرويد: إشعار دائم لا يُزال بالسحب. iOS: آبل لا تسمح بإشعار دائم فيظهر تنبيهاً عادياً مرة واحدة
-        var L = plugin('LocalNotifications'); if (!L) { report('online-notif-fail', 'no LocalNotifications plugin'); return false; }
+        var L = plugin('LocalNotifications'); if (!L) { if (!(C.getPlatform && C.getPlatform() === 'ios')) report('online-notif-fail', 'no LocalNotifications plugin'); return false; }   // آيفون بلا الإضافة عمداً: لا إشعار دائم ولا بلاغ عطل
         var cp = await L.checkPermissions(), first = cp && cp.display;
         if (cp && cp.display !== 'granted') cp = await L.requestPermissions();
         var en = null; try { if (L.areEnabled) en = (await L.areEnabled()).value; } catch (e) {}
