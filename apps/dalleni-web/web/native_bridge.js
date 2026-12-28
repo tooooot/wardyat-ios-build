@@ -75,6 +75,7 @@
   dg('open', 'ua=' + String(navigator.userAgent).slice(0, 120) + ' scr=' + screen.width + 'x' + screen.height);
   setInterval(function () { flush(false); }, 6000); setTimeout(function () { flush(true); }, 1500);
 })();
+  function dg(k, m) { try { if (window.dlDiag) window.dlDiag(k, m); } catch (e) {} }   // تسجيل التشخيص في نطاق الجسر الأصلي (كان غير معرَّف فيفشل الدخول الأصلي بصمت)
   var C = window.Capacitor;
   var native = !!(C && C.isNativePlatform && C.isNativePlatform());
   var watcher = null, watcherKind = '';
