@@ -75,7 +75,7 @@ if INV:
 else:
     # الصفحة الرئيسية للضيف: أيقونة الحساب أعلى اليمين تفتح شاشة الدخول
     tap_rel(0.90, 0.086); shot('after_profile_tap'); L('after profile', sem())
-if INV:
+if INV and os.environ.get('DIAG') == '1':
     # تشخيص مباشر لجسر Google الأصلي: ما الذي يعيده أو يرميه؟
     try:
         d.switch_to.context(wv()); d.set_script_timeout(60)
@@ -98,6 +98,7 @@ if True:
         d.switch_to.context('NATIVE_APP')
         if rc != 'none':
             j = json.loads(rc); x, y = int(sz['width'] * j['x'] / j['w']), int(sz['height'] * j['y'] / j['h'])
+        else: x, y = 540, 1330
     L('tap', x, y, 'size', sz); d.tap([(x, y)], 120); time.sleep(5)
     done = set()
     for step in range(30):
