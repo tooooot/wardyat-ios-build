@@ -75,6 +75,18 @@ if INV:
 else:
     # الصفحة الرئيسية للضيف: أيقونة الحساب أعلى اليمين تفتح شاشة الدخول
     tap_rel(0.90, 0.086); shot('after_profile_tap'); L('after profile', sem())
+if INV:
+    # تشخيص مباشر لجسر Google الأصلي: ما الذي يعيده أو يرميه؟
+    try:
+        d.switch_to.context(wv()); d.set_script_timeout(60)
+        res = d.execute_async_script("""var cb=arguments[arguments.length-1];
+(async function(){try{var r=await fetch('https://moallem.wardyat.net/api/auth/providers').then(function(x){return x.json()});
+var o={googleNative:r.googleNative,hasBridge:!!window.dalleniNative,plat:(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()),plugins:Object.keys((window.Capacitor&&Capacitor.Plugins)||{}).join(',')};
+var P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.GoogleSignIn;o.hasPlugin=!!P;
+if(P){try{var x=await Promise.race([P.signIn({serverClientId:'x',nonce:'n'}),new Promise(function(_,j){setTimeout(function(){j(new Error('timeout45'))},45000)})]);o.signIn=JSON.stringify(x).slice(0,120)}catch(e){o.signInErr=String((e&&(e.code||'')+' '+(e.message||e))).slice(0,300)}}
+cb(JSON.stringify(o))}catch(e){cb('ERR '+e)}})()""")
+        L('google bridge diag', res); shot('bridge_diag')
+    except Exception as e: L('bridge diag error', repr(e)[:200])
 pos = 'rel'
 if True:
     d.switch_to.context('NATIVE_APP')
