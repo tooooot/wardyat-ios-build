@@ -125,7 +125,13 @@ if True:
                 if key not in done:
                     if pwd:
                         try:
-                            edits[0].click(); time.sleep(1); edits[0].send_keys(PW)
+                            time.sleep(3); edits = d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')
+                            edits[0].click(); time.sleep(1.5); edits[0].send_keys(PW); time.sleep(1)
+                            try: d.hide_keyboard()
+                            except Exception: pass
+                            for nb in d.find_elements(AppiumBy.XPATH, '//*[@text="Next" or @content-desc="Next"]'):
+                                try: nb.click(); L('clicked Next'); break
+                                except Exception: pass
                         except Exception:
                             from selenium.webdriver.common.action_chains import ActionChains
                             ActionChains(d).send_keys(PW).perform()
