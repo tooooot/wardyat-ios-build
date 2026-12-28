@@ -12,5 +12,6 @@
   "ios": {
     "includePlugins": []
   },
-  "appendUserAgent": "DalleniApp/1"
+  "appendUserAgent": "DalleniApp/1",
+  "backgroundColor": "#233D7B"
 }
