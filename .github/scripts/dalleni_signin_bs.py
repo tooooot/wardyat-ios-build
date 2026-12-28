@@ -24,7 +24,7 @@ up = subprocess.run(['curl', '-s', '-u', f'{U}:{K}', '-X', 'POST', 'https://api-
 app_url = json.loads(up)['app_url']
 caps = {'platformName': 'android', 'appium:deviceName': DEV['device'], 'appium:platformVersion': DEV['os'], 'appium:app': app_url, 'appium:autoGrantPermissions': True,
         'appium:automationName': 'UiAutomator2', 'appium:newCommandTimeout': 300,
-        'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'google-signin', 'sessionName': 'google-signin', 'video': True, 'debug': False, 'networkLogs': False}}
+        'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'google-signin', 'sessionName': 'google-signin', 'video': True, 'debug': True, 'networkLogs': False, 'deviceLogs': True}}
 o = AppiumOptions(); o.load_capabilities(caps)
 d = webdriver.Remote('https://hub-cloud.browserstack.com/wd/hub', options=o); L('session', d.session_id, d.capabilities.get('deviceModel'))
 n = [0]
@@ -144,4 +144,10 @@ time.sleep(4)
 q = urllib.request.Request(f'https://api-cloud.browserstack.com/app-automate/sessions/{sid}.json'); q.add_header('Authorization', 'Basic ' + AUTH); q.add_header('User-Agent', 'curl/8')
 v = json.load(urllib.request.urlopen(q, timeout=30))['automation_session'].get('video_url')
 if v: subprocess.run(['curl', '-sL', '-o', f'{OUT}/google-signin.mp4', v])
+try:
+    q2 = urllib.request.Request(f'https://api-cloud.browserstack.com/app-automate/sessions/{sid}/devicelogs'); q2.add_header('Authorization', 'Basic ' + AUTH); q2.add_header('User-Agent', 'curl/8')
+    raw = urllib.request.urlopen(q2, timeout=60).read().decode('utf-8', 'ignore')
+    keep = [l for l in raw.splitlines() if re.search(r'dalleni|GoogleSignIn|Credential|credential|GetCredential|Capacitor|googleid|NoCredential', l)]
+    open(f'{OUT}/devicelogs.txt', 'w').write(mask('\n'.join(keep[-400:])))
+except Exception as e: L('devicelogs error', repr(e)[:120])
 open(f'{OUT}/log.txt', 'w').write('\n'.join(log))
