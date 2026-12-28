@@ -20,6 +20,8 @@ class LinkBinder {
   static bool _asked = false;
 
   static bool get has => _pending != null;
+  /// الرابط المحفوظ ليُرسل مع طلب الدخول (دعوة /l/ فقط)
+  static String? get inviteForLogin => _pending != null && RegExp(r'^/l/[a-f0-9]{32}$').hasMatch(_pending!) ? _pending : null;
   /// أُقلع التطبيق من رابط دعوة (يبقى صحيحاً حتى بعد الربط)
   static bool invited = false;
   /// بيانات تنقص المربوط حديثاً (محل أو فني): تُفتح صفحتها بعد الربط
@@ -137,6 +139,22 @@ class LinkBinder {
     }
   }
 
+  static String? _adoptMsg;
+  static String? _adoptType;
+
+  /// المسار الموحَّد: الخادم ربط الدعوة داخل طلب الدخول نفسه وأعاد النتيجة مع رمز الجلسة.
+  /// ناجح ← يُعتمد ولا يُرسل طلب ربط ثانٍ. فاشل ← يبقى الرابط محفوظاً فيُعاد الربط بعد الدخول ويُظهر السبب كالمعتاد.
+  static Future<void> adopt(Map b) async {
+    if (_pending == null || b['ok'] != true) return;
+    _lastBound = _pending;
+    _adoptType = '${b['type']}';
+    if (b['setup'] != null) { setup = Map<String, dynamic>.from(b['setup'] as Map); } else { _adoptMsg = '${b['message'] ?? 'تم ربط حسابك'}'; }
+    await _clear();
+  }
+
+  /// بعد نجاح الدخول بنتيجة ربط جاهزة
+  static void afterLogin() { if (_adoptType != null) { session.openPartner(shop: _adoptType == 'shop'); _adoptType = null; } }
+
   static const _doneKey = 'done_link';
 
   static Future<void> _clear() async {
@@ -156,7 +174,7 @@ class LinkBinder {
   /// يتغيّر أثناء الربط ليُعاد بناء الصفحة الرئيسية
   static final binding = ValueNotifier<bool>(false);
   /// مسجّل الدخول ورابط دعوته قيد الربط: تُعرض شاشة انتظار بدل الرئيسية (حتى ست محاولات ثم نتركه للمستخدم)
-  static bool get waiting => session.loggedIn && invited && (has || binding.value) && _retries < 6;
+  static bool get waiting => session.loggedIn && invited && (has || binding.value || setup != null) && _retries < 6;
 
   /// سطر تعريف الدعوة لشاشة الدخول («دعاك فلان لتنضم محلاً»)؛ بلا تسجيل دخول. null إن لم يتوفر
   static Future<String?> peek() async {
@@ -259,6 +277,12 @@ class LinkBinder {
       _pending = pl;
     }
     if (!has) {
+      if (session.loggedIn && setup != null) {
+        final s0 = setup!; setup = null;
+        nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => InviteSetupScreen(setup: s0)));
+        return;
+      }
+      if (session.loggedIn && _adoptMsg != null) { final m0 = _adoptMsg!; _adoptMsg = null; msg.currentState?.showSnackBar(SnackBar(content: Text(m0), duration: const Duration(seconds: 6))); return; }
       if (await deferred(nav)) await tick(nav, msg);
       return;
     }

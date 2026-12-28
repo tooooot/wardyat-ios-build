@@ -422,6 +422,19 @@ const next = (inv) => {
   return null;   // يحتاج إكمال بيانات
 };
 
+// ما يعيده الخادم للتطبيق بعد ربط دعوة: يخدم /api/link/bind ومسار الدخول الموحَّد
+function reply(inv) {
+  if (!next(inv)) {
+    if (inv.doneAt) return { ok: true, type: inv.type, message: 'حسابك مربوط' };
+    const est = inv.estId ? ests()[inv.estId] : null;
+    // حرفة الفني معروفة من محل الدعوة إن كان بحرفة واحدة: تُتخطّى خطوتها (نقد التسجيل 2026-12-11)
+    const ipt = inv.type === 'worker' && inv.shopPartnerId && (d().partners || {})[inv.shopPartnerId]; const ish = ipt && (d().shops || {})[ipt.shopId];
+    const icr = ish ? [...new Set((ish.crafts || [ish.craft]).filter(Boolean))] : [];
+    return { ok: true, type: inv.type, setup: { token: inv.token, key: inv.setupKey, type: inv.type, name: inv.name, by: inv.by.name, estName: est ? est.name : null, ...(icr.length === 1 ? { crafts: icr } : {}) } };
+  }
+  return { ok: true, type: inv.type, message: { supervisor: 'صرت مشرف منطقة', shop: 'ارتبط محلك', est: 'ارتبطت مؤسستك' }[inv.type] || 'تم الربط' };
+}
+
 // إكمال بيانات المحل (التخصصات والموقع) أو الفني (الحرفة والمؤسسة)
 function setup(token, body, normPhone) {
   const inv = byToken(token);
@@ -556,4 +569,4 @@ function dueNudges(at = now()) {
 }
 function markNudged(id) { const inv = invites()[id]; if (inv) { inv.nudgedAt = now(); store.save(); } }
 
-module.exports = { peek, diag, routeStats, gatewayOk, reconcile, settle, pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };
+module.exports = { reply, peek, diag, routeStats, gatewayOk, reconcile, settle, pendingFor, sawApp, appSeen, unsent, proof, evid, claimByPhone, setLang, estCard, releaseOrphans, release, linkUser, candidates, hint, match, claim, cleanFp, sameFp, followList, followUp, REASONS, ownShopHint, supervisorSteps, renew, whoAmI, add, listBy, sent, view, open, bind, setup, next, sweep, log, resolve, openErrors, linklog, KIND_AR, TYPE_AR, byToken, estByToken, ests, invites, findOrCreateEst, workersOfEst, estInvite, restore, crafts, dueNudges, markNudged, NUDGE_TEXT };

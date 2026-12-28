@@ -755,7 +755,7 @@ async function api(req, res, url) {
     const h = store.token();
     db().handoff = db().handoff || {};
     for (const [k, v] of Object.entries(db().handoff)) if (now() - v.at > 20 * 60 * 1000) delete db().handoff[k];
-    db().handoff[h] = { at: now(), done: false, ...(body.sheet === true ? { sheet: true } : {}), ...(body.pkg === TEST_PKG ? { pkg: TEST_PKG } : {}) };   // sheet: نافذة دخول داخل التطبيق تُغلق نفسها
+    db().handoff[h] = { at: now(), done: false, ...(body.sheet === true ? { sheet: true } : {}), ...(/^\/l\/[a-f0-9]{32}$/.test(String(body.invite || '')) ? { lk: String(body.invite).slice(3) } : {}), ...(body.pkg === TEST_PKG ? { pkg: TEST_PKG } : {}) };   // sheet: نافذة دخول داخل التطبيق تُغلق نفسها
     store.save(); devdiag.rec(req, 'auth_start', body.provider + (body.sheet ? ' sheet' : ''));
     return send(res, 200, { url: oauth.authUrl(body.provider, h), handoff: h });
   }
@@ -766,7 +766,7 @@ async function api(req, res, url) {
     if (!e.done) return send(res, 200, { status: 'pending' });
     // يبقى قابلاً للقراءة 10 دقائق بعد الإتمام: صفحة «تم الدخول» والتطبيق قد يقرآنه معاً (نفس الحساب)
     if (now() - (e.doneAt || 0) > 10 * 60 * 1000) { delete db().handoff[h]; store.save(); return send(res, 200, { status: 'unknown' }); }
-    devdiag.rec(req, 'auth_poll_ok', ''); return send(res, 200, { status: 'ok', token: e.token });
+    devdiag.rec(req, 'auth_poll_ok', ''); return send(res, 200, { status: 'ok', token: e.token, ...(e.bound ? { bound: e.bound } : {}) });
   }
 
   const isReviewPhone = (ph) => !!(cfg.reviewCode && ph && cfg.reviewPhones.includes(ph));
@@ -1350,15 +1350,7 @@ async function api(req, res, url) {
       const r = network.bind(ml[1], user, { email: user.email, email_verified: user.emailVerified }, { identityFor, ua, did: did0, ip: ip0, app: true }); devdiag.rec(req, r.error ? 'link_bind_fail' : 'link_bind_ok', r.error || (r.inv && r.inv.type) || '', user);
       if (r.error) return fail(res, 409, r.error);
       const inv = r.inv;
-      if (!network.next(inv)) {
-        if (inv.doneAt) return send(res, 200, { ok: true, type: inv.type, message: 'حسابك مربوط' });
-        const est = inv.estId ? network.ests()[inv.estId] : null;
-        // حرفة الفني معروفة من محل الدعوة إن كان بحرفة واحدة: تُتخطّى خطوتها (نقد التسجيل 2026-12-11)
-        const ipt = inv.type === 'worker' && inv.shopPartnerId && (db().partners || {})[inv.shopPartnerId]; const ish = ipt && (db().shops || {})[ipt.shopId];
-        const icr = ish ? [...new Set((ish.crafts || [ish.craft]).filter(Boolean))] : [];
-        return send(res, 200, { ok: true, type: inv.type, setup: { token: inv.token, key: inv.setupKey, type: inv.type, name: inv.name, by: inv.by.name, estName: est ? est.name : null, ...(icr.length === 1 ? { crafts: icr } : {}) } });
-      }
-      return send(res, 200, { ok: true, type: inv.type, message: { supervisor: 'صرت مشرف منطقة', shop: 'ارتبط محلك', est: 'ارتبطت مؤسستك' }[inv.type] || 'تم الربط' });
+      return send(res, 200, network.reply(inv));
     }
     const mt = String(body.path || '').match(/^\/([ij])\/([a-f0-9]{32})$/); if (!mt) return fail(res, 400, 'رابط غير صالح');
     if (mt[1] === 'j') { const r = journeys.bind(mt[2], user); if (!r.ok) return fail(res, 404, 'الرابط غير صالح أو منتهٍ'); return send(res, 200, { ok: true, message: 'تم ربط حسابك، وسنكمل معك الخطوات' }); }
@@ -3485,6 +3477,12 @@ async function webPages(req, res, url) {
         if (r.error) return html(res, 409, netpages.plain('تعذّر الربط', `<h1>تعذّر الربط</h1><p>${pages.esc(r.error)}</p><a class="btn" href="/l/${pages.esc(e.invite)}">أعد المحاولة</a>`));
         if (asJson) return send(res, 200, { ok: true });
         res.writeHead(303, { location: netpages.storeUrl(r.inv, req.headers['user-agent']), 'cache-control': 'no-store' }); return res.end();
+      }
+      if (e.lk) {   // دخول + ربط دعوة في طلب واحد: الخادم مصدر الحقيقة، والتطبيق يستلم النتيجة مع رمز الجلسة
+        const ua0 = req.headers['user-agent'] || ''; const ip0 = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+        const o0 = network.open(e.lk, ua0, { k: 'app_open', ip: ip0 });
+        const r0 = o0.error ? { error: o0.error } : network.bind(e.lk, u, claims, { identityFor, ua: ua0, ip: ip0, app: asJson });
+        e.bound = r0.error ? { ok: false, error: r0.error } : network.reply(r0.inv); e.lk = null;
       }
       if (e.contact) { try { journeys.bind(e.contact, u); } catch (er) { logErr(er); } }
       if (e.worker) { try { claimWorkerByToken(e.worker, u); } catch (er) { logErr(er); } }   // رابط دعوة العامل: يربط الحساب بملفه بضغطة

@@ -70,7 +70,9 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       if (r['status'] == 'ok') {
         final role = prefs.getString('pending_role') ?? _role;
         await prefs.remove('pending_h');
+        final b = r['bound']; if (b is Map) await LinkBinder.adopt(b);
         await session.loginWithToken(r['token'], role);
+        LinkBinder.afterLogin();
       } else if (r['status'] == 'unknown') {
         await prefs.remove('pending_h');
       }
@@ -89,13 +91,21 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     return true;
   }
 
+  /// دخول ناجح: إن جاءت معه نتيجة ربط الدعوة تُعتمد قبل فتح الجلسة
+  Future<void> _enter(Map r) async {
+    final b = r['bound'];
+    if (b is Map) await LinkBinder.adopt(b);
+    await session.loginWithToken(r['token'], _role);
+    LinkBinder.afterLogin();
+  }
+
   Future<void> _social(String provider) async {
     setState(() { _err = null; _waiting = true; _cancel = false; });
     try {
       // قانون المالك: لا دخول من الويب ولا من متصفح خارجي. الدخول من التطبيق فقط.
       if (!(debugInApp ?? inCapacitor)) { if (mounted) setState(() => _err = 'الدخول من تطبيق معلم فقط. حمّله من المتجر ثم افتحه.'); return; }
       final sheet = await Native.canSheetFn();
-      final j = await Api.post('/api/auth/start', {'provider': provider, if (sheet) 'sheet': true, if (ScreenLog.active) 'pkg': ScreenLog.testPackage});
+      final j = await Api.post('/api/auth/start', {'provider': provider, if (LinkBinder.inviteForLogin != null) 'invite': LinkBinder.inviteForLogin, if (sheet) 'sheet': true, if (ScreenLog.active) 'pkg': ScreenLog.testPackage});
       if (provider == 'google' && _googleNative) {
         // أندرويد: قائمة حسابات Google فوق التطبيق بلا متصفح
         final q = Uri.tryParse(j['url'] as String)?.queryParameters ?? const {};
@@ -104,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
           if (nat['cancelled'] == '1') return;
           await Api.post('/auth/google/callback', {'state': q['state'], 'id_token': nat['id_token']});
           final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
-          if (r['status'] == 'ok') { await session.loginWithToken(r['token'], _role); return; }
+          if (r['status'] == 'ok') { await _enter(r); return; }
           if (mounted) setState(() => _err = 'لم يكتمل الدخول. حاول مرة أخرى.');
           return;
         }
@@ -122,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
             if (name.isNotEmpty) 'user': jsonEncode({'name': {'firstName': nat['given'], 'lastName': nat['family']}}),
           });
           final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
-          if (r['status'] == 'ok') { await session.loginWithToken(r['token'], _role); return; }
+          if (r['status'] == 'ok') { await _enter(r); return; }
           if (mounted) setState(() => _err = 'لم يكتمل الدخول. حاول مرة أخرى.');
           return;
         }
@@ -136,7 +146,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       if (inApp == false) {
         // أغلق النافذة: لا نبقيه على «جارٍ الدخول»
         final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
-        if (r['status'] == 'ok') await session.loginWithToken(r['token'], _role);
+        if (r['status'] == 'ok') await _enter(r);
         return;
       }
       if (inApp == null) {
@@ -150,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
         if (r['status'] == 'ok') {
           try { await (await SharedPreferences.getInstance()).remove('pending_h'); } catch (_) {}
-          await session.loginWithToken(r['token'], _role);
+          await _enter(r);
           return;
         }
         if (r['status'] == 'unknown') break;

@@ -217,4 +217,37 @@ void main() {
     session.net = null;
     session.preferCustomer = false;
   });
+
+  testWidgets('دخول موحّد: الخادم ربط الدعوة مع الدخول، فتُعتمد النتيجة ولا يُرسل طلب ربط ثانٍ', (t) async {
+    await setupApp(t, user: me());
+    final k = 'c' * 32;
+    await LinkBinder.init('/l/$k');
+    expect(LinkBinder.inviteForLogin, '/l/$k');
+    await LinkBinder.adopt({'ok': true, 'type': 'worker', 'setup': {'token': k, 'key': 'x', 'type': 'worker', 'name': 'فني', 'by': 'محل'}});
+    expect(LinkBinder.has, false);
+    expect(LinkBinder.setup, isNotNull);
+    expect(await LinkBinder.flush(), null);
+    expect(server.where('POST', '/api/link/bind').length, 0);
+    LinkBinder.setup = null; LinkBinder.afterLogin();
+    session.openStaff(); session.net = null; session.preferCustomer = false;
+  });
+
+  testWidgets('دخول موحّد فاشل الربط: يبقى الرابط محفوظاً فيُعاد الربط ويظهر السبب كالمعتاد', (t) async {
+    await setupApp(t, user: me());
+    final k = 'd' * 32;
+    server.json('POST', '/api/link/bind', {'ok': true, 'message': 'تم ربط حسابك'});
+    server.json('GET', '/api/me', me());
+    await LinkBinder.init('/l/$k');
+    await LinkBinder.adopt({'ok': false, 'error': 'هذا الرابط مربوط بحساب آخر'});
+    expect(LinkBinder.has, true);
+    expect(await LinkBinder.flush(), 'تم ربط حسابك');
+    expect(server.where('POST', '/api/link/bind').length, 1);
+  });
+
+  testWidgets('باركود المحل لا يُرسل مع طلب الدخول', (t) async {
+    await setupApp(t, user: me());
+    await LinkBinder.init('/q/AB12');
+    expect(LinkBinder.inviteForLogin, null);
+    await LinkBinder.init(null);
+  });
 }
