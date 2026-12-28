@@ -4,6 +4,7 @@ on:
     inputs:
       devices: { description: 'JSON أجهزة آيفون', default: '[{"device":"iPhone 15","os":"17"}]' }
       kinds: { description: 'أنواع الدعوة', default: 'owner-sup' }
+      bundled: { description: 'الواجهة المضمّنة في التطبيق (true) أو الحية (false)', default: 'false' }
 jobs:
   build:
     runs-on: macos-15
@@ -18,7 +19,7 @@ jobs:
           import json
           p = 'apps/dalleni/ios/App/App/capacitor.config.json'
           j = json.load(open(p))
-          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
+          if '${{ inputs.bundled }}' != 'true': j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
           j.setdefault('ios', {})['webContentsDebuggingEnabled'] = True
           json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
           PY
