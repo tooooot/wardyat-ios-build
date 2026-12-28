@@ -13,6 +13,10 @@ OUT = 'out'; os.makedirs(OUT, exist_ok=True)
 AUTH = base64.b64encode(f'{U}:{K}'.encode()).decode()
 def mask(s): return s.replace(EM, '<email>').replace(PW, '<pass>')
 log = []
+BASE = 'https://moallem.wardyat.net'; LS = os.environ.get('LAB_SECRET', ''); INV = os.environ.get('INVITE_KIND', '')
+def http(p, m='POST'):
+    q = urllib.request.Request(f'{BASE}/lab5/{LS}/e2e/{p}', method=m, data=b'' if m == 'POST' else None); q.add_header('User-Agent', 'curl/8')
+    return json.load(urllib.request.urlopen(q, timeout=30))
 def L(*a):
     s = mask(' '.join(str(x) for x in a)); print(s, flush=True); log.append(s)
 
@@ -56,12 +60,31 @@ def tap_rel(fx, fy):
 def sem():
     d.execute_script("""var ph=document.querySelector('flt-semantics-placeholder');if(ph){var r=ph.getBoundingClientRect();['pointerdown','pointerup','click','focus'].forEach(function(t){try{ph.dispatchEvent(new (t.indexOf('pointer')==0?PointerEvent:Event)(t,{bubbles:true,clientX:r.left+2,clientY:r.top+2}))}catch(e){}})}""")
     time.sleep(2); return d.execute_script(JS)
-# الصفحة الرئيسية للضيف: أيقونة الحساب أعلى اليمين تفتح شاشة الدخول
-tap_rel(0.90, 0.086); shot('after_profile_tap'); L('after profile', sem())
+iid = None
+if INV:
+    # دعوة حقيقية من المختبر: تُحفظ كرابط معلّق فيظهر الدخول وحده، ثم يُربط الحساب الحقيقي داخل طلب الدخول نفسه
+    nw = http(f'new?kind={INV}'); iid = nw['inviteId']
+    d.execute_script('localStorage.setItem("flutter.pending_link", arguments[0])', json.dumps('/l/' + nw['link'].split('/')[-1]))
+    d.execute_script('location.reload()'); time.sleep(10)
+    for _ in range(20):
+        try:
+            if d.execute_script("return !!document.querySelector('flt-glass-pane')"): break
+        except Exception: pass
+        time.sleep(2)
+    time.sleep(6); shot('invite_login'); L('invite login screen', sem())
+else:
+    # الصفحة الرئيسية للضيف: أيقونة الحساب أعلى اليمين تفتح شاشة الدخول
+    tap_rel(0.90, 0.086); shot('after_profile_tap'); L('after profile', sem())
 pos = 'rel'
 if True:
     d.switch_to.context('NATIVE_APP')
     sz = d.get_window_size(); x, y = int(sz['width'] * 0.5), 1430
+    if INV:
+        d.switch_to.context(wv())
+        rc = d.execute_script(CLICK, 'Google'); L('google button', rc)
+        d.switch_to.context('NATIVE_APP')
+        if rc != 'none':
+            j = json.loads(rc); x, y = int(sz['width'] * j['x'] / j['w']), int(sz['height'] * j['y'] / j['h'])
     L('tap', x, y, 'size', sz); d.tap([(x, y)], 120); time.sleep(5)
     done = set()
     for step in range(30):
@@ -109,6 +132,11 @@ if True:
         d.get_screenshot_as_file(f'{OUT}/99_final.png')
     except Exception as e:
         L('final error', repr(e)[:200])
+if iid:
+    try:
+        st = http(f'state?id={iid}', 'GET'); L('server state', json.dumps(st, ensure_ascii=False)[:400])
+        open(f'{OUT}/state.json', 'w').write(json.dumps(st, ensure_ascii=False))
+    except Exception as e: L('state error', repr(e)[:150])
 sid = d.session_id
 try: d.quit()
 except Exception: pass

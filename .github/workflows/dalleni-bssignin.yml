@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       devices: { description: "JSON", default: "[{\"device\":\"Google Pixel 7\",\"os\":\"13.0\"}]" }
+      invite: { description: 'نوع دعوة المختبر تُربط داخل طلب الدخول (فارغ = دخول فقط)', default: '' }
+      bundled: { description: 'الواجهة المضمّنة (true) أو الحية', default: 'false' }
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -12,6 +14,7 @@ jobs:
       BS_USER: ${{ secrets.BS_USER }}
       BS_KEY: ${{ secrets.BS_KEY }}
       DEVICES: ${{ inputs.devices }}
+      INVITE_KIND: ${{ inputs.invite }}
       G_EMAIL: ${{ secrets.G_EMAIL }}
       G_PASS: ${{ secrets.G_PASS }}
     steps:
@@ -28,7 +31,7 @@ jobs:
           import json
           p = 'capacitor.config.json'
           j = json.load(open(p))
-          j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
+          if '${{ inputs.bundled }}' != 'true': j['server'] = {'url': 'https://moallem.wardyat.net', 'allowNavigation': ['moallem.wardyat.net']}
           j.setdefault('android', {})['webContentsDebuggingEnabled'] = True
           json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
           PY
