@@ -23,7 +23,7 @@ def clear_alerts(d, n=6):
     k = 0
     for _ in range(n):
         done = True
-        for lab in ('Allow While Using App', 'Allow Once', 'Allow Paste', 'Allow', 'OK'):
+        for lab in ('Not Now', 'Allow While Using App', 'Allow Once', 'Allow Paste', 'Allow', 'OK'):
             try:
                 d.find_element(AppiumBy.IOS_PREDICATE, f"label == '{lab}' AND type == 'XCUIElementTypeButton'").click(); k += 1; done = False; time.sleep(2); break
             except Exception: pass
@@ -44,7 +44,7 @@ for dev in DEVICES:
             try: d.terminate_app(BID)
             except Exception: pass
             url = BASE + new['link']
-            try: d.activate_app('com.apple.mobilesafari'); time.sleep(3); d.get(url); r['open'] = 'get'
+            try: d.activate_app('com.apple.mobilesafari'); time.sleep(3); clear_alerts(d, 3); d.get(url); r['open'] = 'get'
             except Exception as e:
                 r['get_err'] = repr(e)[:150]
                 d.activate_app('com.apple.mobilesafari'); time.sleep(3)
