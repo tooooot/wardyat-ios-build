@@ -88,6 +88,7 @@
     try { if (C && typeof C.registerPlugin === 'function') return C.registerPlugin(n); note('no registerPlugin; keys=' + Object.keys(C || {}).slice(0, 12).join(',')); } catch (e) { note('registerPlugin(' + n + ') err=' + e); }
     return null;
   }
+  window.addEventListener('flutter-first-frame', function () { window.__dlBooted = true; });
   // روابط واتساب الشخصية (/i/ و/j/) تفتح التطبيق: نمرّرها لواجهة Flutter بوسيط ?link= مرة واحدة لكل رابط (حتى لا تتكرر إعادة التحميل)
   (function () {
     function go(u) {
@@ -95,6 +96,12 @@
         var m = String(u || '').match(/^(?:https:\/\/moallem\.wardyat\.net|dalleni:\/)(\/[ijl]\/[a-f0-9]{32}|\/q\/[A-Za-z0-9]{4,8}(?=$|\?))/); if (!m) return;
         if (sessionStorage.getItem('dl_link') === m[1]) return;
         sessionStorage.setItem('dl_link', m[1]);
+        // التطبيق لم يُقلع بعد (فتحٌ بارد): نحفظ الرابط لواجهة Flutter فتقرؤه عند إقلاعها بلا إعادة تحميل
+        // (إعادة التحميل كانت تعرض شاشة التحميل مرتين وتُظهر الرئيسية لحظة). أما والتطبيق يعمل فنعيد التحميل كما كان.
+        if (!window.__dlBooted) { try { localStorage.setItem('flutter.pending_link', JSON.stringify(m[1])); return; } catch (e) {} }
+        // والتطبيق يعمل: نرسل الرابط حدثاً لواجهة Flutter بلا إعادة تحميل. إن لم تجب خلال ثانيتين (واجهة قديمة) نعيد التحميل
+        try { localStorage.setItem('flutter.pending_link', JSON.stringify(m[1])); } catch (e) {}
+        if (window.__dlLinkAck) { window.dispatchEvent(new CustomEvent('dl-link', { detail: m[1] })); return; }
         location.replace('/?link=' + encodeURIComponent(m[1]));
       } catch (e) {}
     }
