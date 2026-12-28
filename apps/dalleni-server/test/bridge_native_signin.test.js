@@ -24,7 +24,8 @@ function load(src, plugin) {
     XMLHttpRequest: function () { return { open: noop, send: noop, setRequestHeader: noop, addEventListener: noop }; },
     setTimeout: () => 0, setInterval: () => 0, clearInterval: noop, clearTimeout: noop, console: { log: noop, error: noop, warn: noop }, Date, JSON, Math, Object, Array, String, Number, Promise, RegExp, Error, URL, encodeURIComponent, decodeURIComponent, parseInt, parseFloat, isNaN,
   };
-  ctx.self = win; ctx.globalThis = ctx; Object.assign(ctx.window, ctx, { window: win });
+  ctx.location = win.location; ctx.self = win; ctx.globalThis = ctx; ctx.innerWidth = 360; ctx.innerHeight = 800; ctx.requestAnimationFrame = noop;
+  Object.assign(win, ctx, { window: win });
   vm.createContext(ctx); win.Capacitor = win.Capacitor; ctx.Capacitor = win.Capacitor;
   vm.runInContext(src, ctx);
   return { win: ctx.window, ev };
