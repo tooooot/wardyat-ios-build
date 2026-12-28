@@ -748,6 +748,7 @@ async function api(req, res, url) {
   if (p === '/api/config' && m === 'GET') return send(res, 200, { crafts: cfg.crafts.map(({ id, name, icon }) => ({ id, name, icon })), cities: cfg.cities });
 
   { const pk = p.match(/^\/api\/link\/peek\/([a-f0-9]{32})$/); if (pk && m === 'GET') { const r = network.peek(pk[1]); return r ? send(res, 200, r) : fail(res, 404, 'غير موجود'); } }
+  if (p === '/api/app/config' && m === 'GET') return send(res, 200, { minUi: Number(process.env.MIN_UI || 0), androidUrl: 'https://play.google.com/store/apps/details?id=net.wardyat.dalleni', iosUrl: 'https://apps.apple.com/sa/app/id6822828381' });   // حدّ أدنى لنسخة الواجهة المضمّنة: 0 ما لم يقرر المالك
   if (p === '/api/auth/providers' && m === 'GET') return send(res, 200, { providers: oauth.enabled(), googleNative: process.env.GOOGLE_NATIVE === '1', dev: cfg.devOtp, review: !!(cfg.reviewCode && cfg.reviewPhones.length) });
 
   if (p === '/api/auth/start' && m === 'POST') {

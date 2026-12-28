@@ -16,6 +16,7 @@ import 'ui/footer.dart';
 import 'ui/widgets.dart' show workerTab, customerTab;
 import 'ui/link_bind.dart';
 import 'ui/brand_splash.dart';
+import 'ui/update_gate.dart';
 
 bool _logoWarm = false;
 
@@ -44,6 +45,7 @@ void main() {
   ErrorWidget.builder = (d) => const Material(color: Color(0xFFF6F7FB), child: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('حدث خطأ غير متوقع في هذه الشاشة. ارجع للخلف أو أعد فتح التطبيق.', textAlign: TextAlign.center, style: TextStyle(fontSize: 16)))));
   {
     session.boot();
+    UpdateGate.check();
     LinkBinder.init(Uri.base.queryParameters['link']).then((_) {
       session.addListener(() => LinkBinder.tick(navKey, msgKey));
       session.addListener(() => ScreenLog.syncConsent(navKey));
@@ -174,8 +176,9 @@ class _DalleniAppState extends State<DalleniApp> {
           ),
         ),
         home: ListenableBuilder(
-          listenable: Listenable.merge([session, LinkBinder.gate, LinkBinder.binding]),
+          listenable: Listenable.merge([session, LinkBinder.gate, LinkBinder.binding, UpdateGate.needed]),
           builder: (_, _) {
+            if (UpdateGate.needed.value) return const UpdateScreen();
             if (session.loading) return const BrandSplash();
             if (session.offline) return Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.wifi_off, size: 56, color: Colors.black38), const SizedBox(height: 12), const Text('تعذّر الاتصال بالخادم. تحقق من الإنترنت.'), const SizedBox(height: 16), FilledButton(key: const Key('retry'), style: FilledButton.styleFrom(minimumSize: const Size(160, 52)), onPressed: session.retry, child: const Text('إعادة المحاولة'))])));
             if (!session.loggedIn && LinkBinder.gate.value != null) return const LoginScreen();   // المدعو يرى الدخول لا شاشة العميل
