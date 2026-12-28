@@ -82,8 +82,9 @@ if INV:
         res = d.execute_async_script("""var cb=arguments[arguments.length-1];
 (async function(){try{var r=await fetch('https://moallem.wardyat.net/api/auth/providers').then(function(x){return x.json()});
 var o={googleNative:r.googleNative,hasBridge:!!window.dalleniNative,plat:(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()),plugins:Object.keys((window.Capacitor&&Capacitor.Plugins)||{}).join(',')};
+var st=await fetch('https://moallem.wardyat.net/api/auth/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({provider:'google'})}).then(function(x){return x.json()});var q=new URL(st.url).searchParams;o.cid=String(q.get('client_id')||'').slice(0,14);
 var P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.GoogleSignIn;o.hasPlugin=!!P;
-if(P){try{var x=await Promise.race([P.signIn({serverClientId:'x',nonce:'n'}),new Promise(function(_,j){setTimeout(function(){j(new Error('timeout45'))},45000)})]);o.signIn=JSON.stringify(x).slice(0,120)}catch(e){o.signInErr=String((e&&(e.code||'')+' '+(e.message||e))).slice(0,300)}}
+if(P){try{var x=await Promise.race([P.signIn({serverClientId:q.get('client_id'),nonce:q.get('nonce')}),new Promise(function(_,j){setTimeout(function(){j(new Error('timeout25'))},25000)})]);o.signIn=JSON.stringify(x).slice(0,120)}catch(e){o.signInErr=String((e&&(e.code||'')+' '+(e.message||e))).slice(0,300)}}
 cb(JSON.stringify(o))}catch(e){cb('ERR '+e)}})()""")
         L('google bridge diag', res); shot('bridge_diag')
     except Exception as e: L('bridge diag error', repr(e)[:200])
@@ -122,9 +123,11 @@ if True:
                 key = 'pw' if pwd else 'em'
                 if key not in done:
                     if pwd:
-                        d.tap([(540, 1010)], 120); time.sleep(1)
-                        from selenium.webdriver.common.action_chains import ActionChains
-                        ActionChains(d).send_keys(PW).perform()
+                        try:
+                            edits[0].click(); time.sleep(1); edits[0].send_keys(PW)
+                        except Exception:
+                            from selenium.webdriver.common.action_chains import ActionChains
+                            ActionChains(d).send_keys(PW).perform()
                     else:
                         edits[0].click(); edits[0].clear(); edits[0].send_keys(EM)
                     done.add(key); L('typed password' if pwd else 'typed email'); time.sleep(1)
