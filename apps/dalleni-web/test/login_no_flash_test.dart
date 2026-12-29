@@ -34,4 +34,10 @@ void main() {
     expect(s.where((e) => e.startsWith('true|staff=false|worker=false')), isEmpty, reason: s.join('\n'));
     expect(s.last, 'true|staff=false|worker=true');
   });
+
+  testWidgets('دخول المشرف: لا غلاف عميل قبل لوحته', (t) async {
+    final s = await loginSnaps(t, me(role: 'customer', staff: {'role': 'supervisor'}), 'customer');
+    expect(s.where((e) => e.startsWith('true|staff=false|worker=false')), isEmpty, reason: s.join('\n'));
+    expect(s.last, 'true|staff=true|worker=false');
+  });
 }

@@ -121,7 +121,7 @@ class _ShellOrdersTabState extends State<ShellOrdersTab> {
   @override
   Widget build(BuildContext context) {
     if (!_supported) return Center(key: const Key('orders_soon'), child: Text('الطلبات لهذا الدور قريباً'));
-    if (_err != null) return Column(children: [const ShSection('الطلبات'), Padding(padding: const EdgeInsets.all(24), child: Text(_err!, key: const Key('orders_err'), style: const TextStyle(color: Ds.mut)))]);
+    if (_err != null) return Column(children: [const ShSection('الطلبات'), Padding(padding: const EdgeInsets.all(24), child: Text(_err!, key: const Key('orders_err'), style: const TextStyle(color: Ds.mut))), FilledButton(key: const Key('orders_retry'), onPressed: () { setState(() { _err = null; _items = null; }); _load(); }, child: const Text('إعادة المحاولة'))]);
     final l = _items;
     if (l == null) return const Center(child: CircularProgressIndicator());
     if (l.isEmpty) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [ShSection('الطلبات'), Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: Text('لا طلبات بعد', key: Key('orders_empty'), style: TextStyle(color: Ds.mut)))]);
