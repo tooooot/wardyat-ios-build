@@ -495,8 +495,8 @@ async function BUTTONS(){
 async function grpCount(r,expect,c,atLeast){const o=await call(r,'flag',{});if(o.error) fail(r,c,o);if(atLeast?o.n<expect:o.n!==expect) fail(r,c+' — فُتح قروب الطلب '+o.n+' مرة والمتوقع '+expect,{error:'قروب الطلب فُتح خارج المشكلة'});}
 async function cyOpen(r,tab){
  await tap(r,[tab||'الطلبات'],'يفتح «'+(tab||'الطلبات')+'»',{opt:1,timeout:8,after:1500});
- await tap(r,['سباكة · عميل','سباكة'],'يفتح الطلب الجاري: مراحله وفنيّه (لا القروب)',{timeout:20,after:2200});
- await see(r,['مراحل الطلب'],'ظهرت شاشة دورة الطلب بمراحلها',15);
+ await tap(r,['سباكة · عميل','سباكة'],r==='shop'?'المحل يدخل قروب الطلب مباشرة (قرار المالك 2026-12-29)':'يفتح الطلب الجاري: مراحله وفنيّه',{timeout:20,after:2200});
+ await see(r,['مراحل الطلب'],r==='shop'?'مراحل الطلب داخل القروب (قرار المالك 2026-12-29)':'ظهرت شاشة دورة الطلب بمراحلها',15);
 }
 async function CYCLE(){
  await call('worker','pos',{lat:21.5290,lng:39.1580});   // الفني بعيد 3 كم: يظهر خط الطريق والوقت
@@ -522,7 +522,7 @@ async function CYCLE(){
   await call('worker','pos',{lat:21.5433,lng:39.1728});   // يصل الفني إلى بيت العميل
  });
  // دورة كاملة حتى التحصيل والتقييم بلا فتح قروب الطلب عند أحد
- for(const r of ['customer','worker','shop','area','owner']) await grpCount(r,0,'دورة الطلب انتهت ولم يُفتح القروب عند «'+r+'»');
+ for(const r of ['customer','worker','area','owner']) await grpCount(r,0,'دورة الطلب انتهت ولم يُفتح القروب عند «'+r+'»');
  // المشكلة: المحل يصعّد، فيُفتح القروب عنده وحده وفيه التاريخ كله
  await tap('shop',['الطلبات'],'المحل يفتح «الطلبات»',{opt:1,timeout:8,after:1500});
  await tap('shop',['سباكة · عميل','سباكة'],'الطلب منتهٍ: يفتح قروبه مرجعاً',{timeout:20,after:2200});
