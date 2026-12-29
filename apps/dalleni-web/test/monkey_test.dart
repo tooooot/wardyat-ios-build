@@ -30,7 +30,7 @@ void main() {
           await t.pump(const Duration(milliseconds: 150));
           final ex = t.takeException();
           expect(ex, isNull, reason: 'ضغطة #$i عند $p: $ex');
-          if (rnd.nextInt(9) == 0) { await t.pageBack(); await t.pump(const Duration(milliseconds: 100)); }
+          if (rnd.nextInt(9) == 0) { await t.state<NavigatorState>(find.byType(Navigator).first).maybePop(); await t.pump(const Duration(milliseconds: 100)); }
         }
         await closeApp(t);
       });
