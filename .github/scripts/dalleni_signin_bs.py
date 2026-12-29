@@ -145,11 +145,7 @@ if True:
                                     L('typed via keycodes')
                                 except Exception as e2:
                                     L('keycode input failed', repr(e2)[:120])
-                            try: d.hide_keyboard()
-                            except Exception: pass
-                            for nb in d.find_elements(AppiumBy.XPATH, '//*[@text="Next" or @content-desc="Next"]'):
-                                try: nb.click(); L('clicked Next'); break
-                                except Exception: pass
+                            time.sleep(1); d.press_keycode(66); L('pressed Enter (IME Go)')
                         except Exception:
                             from selenium.webdriver.common.action_chains import ActionChains
                             ActionChains(d).send_keys(PW).perform()
@@ -157,7 +153,7 @@ if True:
                         edits[0].click(); edits[0].clear(); edits[0].send_keys(EM)
                     done.add(key); L('typed password' if pwd else 'typed email'); time.sleep(1)
                 time.sleep(1)
-                d.tap([(995, 2150)], 120); L('tapped keyboard go')
+                if not pwd: d.tap([(995, 2150)], 120); L('tapped keyboard go')
             elif click_text('add account', 'إضافة حساب', 'continue', 'متابعة'): pass
             elif click_text('i agree', 'أوافق', 'accept', 'agree', 'got it', 'skip', 'not now', 'لاحقاً', 'تخطي'): pass
         except Exception as e:
