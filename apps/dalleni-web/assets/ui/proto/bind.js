@@ -500,7 +500,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     }).then(function () { if (window.FL == 7 && RCID === id && !typing()) draw(); });
   }
   window.RC_READY = function () { return !!RC[RCID]; };
-  window.openReal = function (id) { window.__grp = (window.__grp || 0) + 1; window.RCAF = null; window.RCCAT = null; window.RCMORE = 0; window.RCSCR = 1;
+  window.openReal = function (id) { window.__grp = (window.__grp || 0) + 1; window.RCAF = null; window.RCAFC = -1; window.RCCAT = null; window.RCMORE = 0; window.RCSCR = 1;
     RCID = String(id); window.RCCAT = null; window.OVI = RCID; window.RCON = 1; window.TAB = (window.R == 'shop' || window.R == 'sup' || window.R == 'own') ? 'trip' : 'req'; window.FL = 7; clearInterval(TM);
     TM = setInterval(function () { if (window.FL == 7 && RCID) load(); else clearInterval(TM); }, 6000); load(); draw();
   };
@@ -623,8 +623,10 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (a.endpoint && !a.open) { post(); return; }
     say('هذا الإجراء يُنفَّذ من صفحة العمل في «الرئيسية»');
   };
-  window.rcAfRun = function (i) {
+  window.rcAfRun = function (i, yes) {
     var f = window.RCAF, o = f && f.now && f.now.options[i]; if (!o) return;
+    if (!yes) { window.RCAFC = i; draw(); return; }   // القانون ٩: كل زر قرار يسأل «نعم» داخل الصفحة
+    window.RCAFC = -1;
     var body = Object.assign({}, o.body || {});
     if (o.needs == 'worker') { var ws = o.workers || []; if (!ws.length) return say('لا فني متاح'); var k = ws.length == 1 ? 0 : (parseInt(prompt('اختر الفني:\n' + ws.map(function (w, j) { return (j + 1) + ' ' + w.name; }).join('\n'), '1'), 10) || 1) - 1; body.workerId = ws[Math.max(0, Math.min(ws.length - 1, k))].id; }
     if (o.needs == 'amount' || (o.optionalAmount && !body.amount)) { var n = parseInt(prompt('المبلغ' + (o.max ? ' (حتى ' + o.max + ')' : '') + ':', ''), 10); if (n) body.amount = n; else if (o.needs == 'amount') return; }
@@ -655,7 +657,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     var CAT = window.RCCAT;
     if (CAT) body += '<div class=c id=rcCatBox style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ ما المشكلة؟</b>' + Object.keys(CAT.cats).map(function (k) { return '<div class=opt2 onclick="rcPick(\'' + k + '\')"><span class=ms>flag</span><div><b>' + esc(CAT.cats[k]) + '</b></div></div>'; }).join('') + '<div class="btn line sm" onclick="RCCAT=null;draw()">إلغاء</div></div>';
     var AF = window.RCAF;
-    if (AF && AF.now) body += '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ ' + esc(AF.title || 'الشكوى') + '</b><div class=sub style="margin:4px 0">' + esc((AF.turn && AF.turn.text) || '') + '</div><div class=sub><b>' + esc(AF.now.who || '') + '</b> يقرّر الآن:</div>' + AF.now.options.map(function (o, j) { return '<div class=opt2 onclick="rcAfRun(' + j + ')"><span class=ms>flag</span><div><b>' + esc(o.label) + '</b><div class=sub>' + esc(o.sub || o.effect || '') + '</div></div></div>'; }).join('') + '<div class="btn line sm" onclick="RCAF=null;draw()">إخفاء</div></div>';
+    if (AF && AF.now) body += '<div class=c style="border:2px solid #c62828;background:#fff5f5;margin:8px 0"><b>⚠️ ' + esc(AF.title || 'الشكوى') + '</b><div class=sub style="margin:4px 0">' + esc((AF.turn && AF.turn.text) || '') + '</div><div class=sub><b>' + esc(AF.now.who || '') + '</b> يقرّر الآن:</div>' + AF.now.options.map(function (o, j) { if (window.RCAFC === j) return '<div style="border:2px solid #e8a600;background:#fff8e1;border-radius:12px;padding:10px;margin:6px 0"><b style="font-size:14px">' + esc(o.confirm || (o.label + '؟' + (o.effect ? ' ' + o.effect : ''))) + '</b><div style="display:flex;gap:8px;margin-top:8px"><div class=btn style="flex:1;margin:0" onclick="rcAfRun(' + j + ',1)">نعم</div><div class="btn line" style="flex:1;margin:0" onclick="RCAFC=-1;draw()">رجوع</div></div></div>'; return '<div class=opt2 onclick="rcAfRun(' + j + ')"><span class=ms>flag</span><div><b>' + esc(o.label) + '</b><div class=sub>' + esc(o.sub || o.effect || '') + '</div></div></div>'; }).join('') + '<div class="btn line sm" onclick="RCAF=null;draw()">إخفاء</div></div>';
     var f = '';
     var comp = '';
     if (d.canSend && (/^(s|a|m|e)$/.test(d.role) || (hd && hd.complaint))) comp = '<div class=wacp><div class=wainp><span>🙂</span><input id=rcTx placeholder="اكتب رسالة…" onkeydown="if(event.key==\'Enter\')rcSend()"><span>📎</span></div><div class=wasend onclick="rcSend()"><span class=ms>send</span><em>إرسال</em></div></div>';
