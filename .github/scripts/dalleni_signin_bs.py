@@ -127,6 +127,20 @@ if True:
                         try:
                             time.sleep(3); edits = d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')
                             edits[0].click(); time.sleep(1.5); edits[0].send_keys(PW); time.sleep(1)
+                            try: n = len((d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].text or ''))
+                            except Exception: n = -1
+                            L('pw len after send_keys', n, 'want', len(PW))
+                            if n != len(PW):
+                                try:
+                                    d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].click()
+                                    for ch in PW:
+                                        d.execute_script('mobile: shell', {'command': 'input', 'args': ['text', ch.replace(' ', '%s')]})
+                                    L('typed via shell input')
+                                except Exception as e2:
+                                    L('shell input failed', repr(e2)[:120])
+                                    try:
+                                        d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].set_value(PW); L('set_value used')
+                                    except Exception as e3: L('set_value failed', repr(e3)[:120])
                             try: d.hide_keyboard()
                             except Exception: pass
                             for nb in d.find_elements(AppiumBy.XPATH, '//*[@text="Next" or @content-desc="Next"]'):
