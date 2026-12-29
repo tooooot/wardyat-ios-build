@@ -337,7 +337,7 @@ async function WARR(){
   await tap('customer',['سباكة'],'يفتح طلبه',{timeout:20,after:2500});
 }
 
-async function FULL(which,mid){await common();if(mid) await mid();
+async function FULL(which,mid){if(globalThis.__BIG&&globalThis.__FULLDONE) return; await common();if(mid) await mid();globalThis.__FULLDONE=1;
   await see('worker',['بدأت الكشف','وصلت','أنا في الطريق','بنود من قائمتي'],'الخادم يقرأ موقع الفني: «في الطريق» ثم «وصل» تلقائياً بلا ضغط',90);
   await W(['أنا في الطريق'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
   await W(['وصلت'],'احتياط: لو لم يُقرأ الموقع',{opt:1,timeout:3});
@@ -1456,6 +1456,16 @@ const SC={
   await sleep(2500);await tap('worker',['الجديد'],'الفني يفتح تبويب «الجديد»: لا تصله الطلبات الثلاثة وهو في مهمة، فهي تنتظر فنياً آخر',{opt:1,timeout:8,after:2500});await sleep(5000);await tap('worker',['مهامي'],'يعود إلى مهمته الحالية',{opt:1,timeout:8,after:1500});
   N++;KIND='see';cap('owner','ملاحظة: شاشة المالك الرئيسية لا تُظهر الزحام (لا عدّاد للطلبات المنتظرة)');await sleep(5000);
  }),
+ big:async()=>{
+  // السيناريو الكبير (قرار المالك 2026-12-29): كل دور بمهامه ثم كل الصفحات في سلسلة واحدة على عالم واحد
+  globalThis.__BIG=1;
+  await SC.recruit1();          // دعوات المالك والمشرف والمحل والتسجيل بالرابط
+  await SC.full();              // طلب العميل بدورته كاملة ثم قروبه مرجعاً عند الجميع
+  await MONEY();                // المال: إيصال العميل وأرباح الفني والمحل والمشرف
+  await SETTLE();               // التسوية: عمولة الفني للمحل ثم المالك
+  await DM();                   // المراسلة الخاصة وخصوصيتها
+  await SC.tryrole();           // المالك يجرّب أدواراً (بيئة التجربة)
+  N++;KIND='see';cap('owner','السيناريو الكبير انتهى: دعوات ← طلب ← قروب ← مال ← تسوية ← خاص ← بيئة التجربة');await sleep(3000)},
  low:()=>FULL('first'),
  cancel:async()=>{
   await sendReq();
