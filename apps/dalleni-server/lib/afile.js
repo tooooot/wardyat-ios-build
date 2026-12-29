@@ -43,7 +43,10 @@ function nowCard(c, t, row, v) {
   if (c.role === 's' && t.status === 'open_supervisor' && c.shop && c.shop.token) {
     const team = require('./partners').workersOf(c.shop).filter((x) => x.verified && x.claimed && !x.paused && x.id !== t.workerId).map((x) => ({ id: x.id, name: x.name }));
     const ep = `/api/partner/${c.shop.token}/tickets/${t.id}/resolve`; const max = Math.min(cap, price); const sa = Math.min(sv.amount, max);
+    const askPh = t.reporter === 'customer' && !t.photoAsk && !t.photoSent && t.category !== 'damage'
+      ? [{ key: 'ask_photos', label: 'اطلب من العميل صوراً للمشكلة', sub: 'يصوّر العميل ويصلك في القروب', effect: 'قبل أن تقرّر', endpoint: `/api/partner/${c.shop.token}/tickets/${t.id}/act`, body: { a: 'ask_photos' } }] : [];
     return { who: 'المطلوب منك الآن', title: 'العميل يقول إن المشكلة لم تُحل. اخترنا لك الأنسب أولاً', options: rate([
+      ...askPh,
       { key: 'redo_same', label: 'إصلاح مجاني من الفني نفسه', sub: 'بلا كلفة على العميل', effect: 'كلفته وقت الفني فقط', disabled: !!t.noSame, why: t.noSame ? 'العميل لا يريد الفني نفسه' : null, endpoint: ep, body: { action: 'redo_same' } },
       { key: 'revisit_multi', label: 'اقترح على العميل مواعيد للزيارة', sub: 'بالتنسيق مع الفني · العميل يختار', effect: 'يصل العميل المواعيد ويختار واحداً', disabled: !!t.noSame, endpoint: ep, body: { action: 'redo_same', slot: 'multi' } },
       { key: 'replacement', label: 'أرسل فنياً بديلاً من فريقك', sub: team.length ? `${team.length} متاح` : 'لا فني متاح الآن', effect: 'زيارة بلا رسوم على العميل', disabled: !team.length, endpoint: ep, body: { action: 'replacement' }, needs: 'worker', workers: team },
