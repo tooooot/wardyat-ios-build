@@ -127,10 +127,10 @@ if True:
                         try:
                             time.sleep(3); edits = d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')
                             edits[0].click(); time.sleep(1.5); edits[0].send_keys(PW); time.sleep(1)
-                            try: n = len((d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].text or ''))
-                            except Exception: n = -1
-                            L('pw len after send_keys', n, 'want', len(PW))
-                            if n != len(PW):
+                            try: pwn = len((d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].text or ''))
+                            except Exception: pwn = -1
+                            L('pw len after send_keys', pwn, 'want', len(PW))
+                            if pwn != len(PW):
                                 try:
                                     d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].click()
                                     for ch in PW:
