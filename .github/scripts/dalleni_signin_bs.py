@@ -133,15 +133,18 @@ if True:
                             L('pw len after send_keys', pwn, 'want', len(PW))
                             if pwn != len(PW) or FORCE[0]:
                                 try:
-                                    d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].click()
+                                    d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].click(); time.sleep(1)
+                                    try: d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].clear()
+                                    except Exception: pass
+                                    SP = {'@':(77,0),'#':(18,0),'*':(17,0),'.':(56,0),',':(55,0),'-':(69,0),'+':(81,0),'=':(70,0),'/':(76,0),';':(74,0),"'":(75,0),'\\':(73,0),'[':(71,0),']':(72,0),'_':(69,1),'!':(8,1),'$':(12,1),'%':(13,1),'&':(14,1),'?':(76,1),':':(74,1),'(':(16,1),')':(7,1)}
                                     for ch in PW:
-                                        d.execute_script('mobile: shell', {'command': 'input', 'args': ['text', ch.replace(' ', '%s')]})
-                                    L('typed via shell input')
+                                        if ch.isdigit(): kc, mt = 7 + int(ch), 0
+                                        elif ch.isalpha(): kc, mt = 29 + ord(ch.lower()) - 97, (1 if ch.isupper() else 0)
+                                        else: kc, mt = SP[ch]
+                                        d.press_keycode(kc, mt); time.sleep(0.15)
+                                    L('typed via keycodes')
                                 except Exception as e2:
-                                    L('shell input failed', repr(e2)[:120])
-                                    try:
-                                        d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].set_value(PW); L('set_value used')
-                                    except Exception as e3: L('set_value failed', repr(e3)[:120])
+                                    L('keycode input failed', repr(e2)[:120])
                             try: d.hide_keyboard()
                             except Exception: pass
                             for nb in d.find_elements(AppiumBy.XPATH, '//*[@text="Next" or @content-desc="Next"]'):
