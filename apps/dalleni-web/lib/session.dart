@@ -115,7 +115,8 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refresh() async {
+  /// quiet: لا إعلان للواجهة؛ المُستدعي يضبط workerMode/staffMode ثم يُعلن مرة واحدة (وإلا ظهر غلاف العميل بالخريطة لحظة ثم استُبدل)
+  Future<void> refresh({bool quiet = false}) async {
     final j = await Api.get('/api/me');
     user = Map<String, dynamic>.from(j['user']);
       ScreenLog.team(user?['record'] == true);
@@ -127,13 +128,13 @@ class Session extends ChangeNotifier {
     _watchMoney();
     ChaseWatcher.start();
     Native.initPush();
-    notifyListeners();
+    if (!quiet) notifyListeners();
   }
 
   Future<void> loginWithToken(String token, String role) async {
     await Api.saveToken(token);
     if (role == 'worker') await Api.post('/api/me/role', {'role': 'worker'});
-    await refresh();
+    await refresh(quiet: true);
     workerMode = role == 'worker' || (!isOwner && user?['role'] == 'worker' && worker != null);   // فني عاد للدخول بلا اختيار دور: يُفتح كفني
     staffMode = isStaff && !workerMode;
     notifyListeners();
@@ -142,7 +143,7 @@ class Session extends ChangeNotifier {
   Future<void> login(String phone, String code, String role) async {
     final j = await Api.post('/api/auth/verify', {'phone': phone, 'code': code, 'role': role});
     await Api.saveToken(j['token']);
-    await refresh();
+    await refresh(quiet: true);
     workerMode = role == 'worker';
     staffMode = isStaff && !workerMode;
     notifyListeners();
@@ -172,7 +173,7 @@ class Session extends ChangeNotifier {
     tryLabel = j['label'].toString();
     await p.setString('try_label', tryLabel!);
     await Api.saveToken(j['token'].toString());
-    await refresh();
+    await refresh(quiet: true);
     preferCustomer = as != 'shop';
     staffMode = isStaff;
     workerMode = !isStaff && as == 'worker';
@@ -188,7 +189,7 @@ class Session extends ChangeNotifier {
     tryLabel = 'معاينة: ${j['label']} · قراءة فقط';
     await p.setString('try_label', tryLabel!);
     await Api.saveToken(j['token'].toString());
-    await refresh();
+    await refresh(quiet: true);
     preferCustomer = false;
     staffMode = isStaff;
     workerMode = !isStaff && user?['role'] == 'worker' && worker != null;
@@ -202,7 +203,7 @@ class Session extends ChangeNotifier {
     try { final p = await SharedPreferences.getInstance(); await p.remove('owner_token'); await p.remove('try_label'); } catch (_) {}
     await Api.saveToken(t);
     if (t == null) { ScreenLog.team(false); user = null; worker = null; notifyListeners(); return; }
-    await refresh();
+    await refresh(quiet: true);
     staffMode = isStaff; workerMode = false;
     notifyListeners();
   }
