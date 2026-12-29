@@ -100,7 +100,7 @@ if True:
             j = json.loads(rc); x, y = int(sz['width'] * j['x'] / j['w']), int(sz['height'] * j['y'] / j['h'])
         else: x, y = 540, 1330
     L('tap', x, y, 'size', sz); d.tap([(x, y)], 120); time.sleep(5)
-    done = set()
+    done = set(); FORCE = [False]
     for step in range(30):
         shot(f's{step}')
         try: pk = d.current_package
@@ -122,6 +122,7 @@ if True:
             if edits:
                 pwd = 'forgot password' in low or 'enter your password' in low or 'show password' in low
                 key = 'pw' if pwd else 'em'
+                if pwd and 'enter a password' in low: done.discard('pw'); FORCE[0] = True; L('retry password via shell')
                 if key not in done:
                     if pwd:
                         try:
@@ -130,7 +131,7 @@ if True:
                             try: pwn = len((d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].text or ''))
                             except Exception: pwn = -1
                             L('pw len after send_keys', pwn, 'want', len(PW))
-                            if pwn != len(PW):
+                            if pwn != len(PW) or FORCE[0]:
                                 try:
                                     d.find_elements(AppiumBy.CLASS_NAME, 'android.widget.EditText')[0].click()
                                     for ch in PW:
