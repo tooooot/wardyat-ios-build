@@ -1341,7 +1341,7 @@ const SC={
  build:async()=>{
   await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{after:2200});
   await tap('worker',['شجرة فريقي'],'يفتح «شجرة فريقي»',{after:1800});
-  await see('worker',['شجرتك','لا أحد بعد','دعوت'],'شجرته: أرقام أثره',30);await sleep(2500)},
+  try{ await see('worker',['شجرتك','لا أحد بعد','دعوت'],'شجرته: أرقام أثره',10) }catch(e){ await tap('worker',['شجرة فريقي'],'يعيد الضغط على «شجرة فريقي»',{opt:1,timeout:8,after:2500}); await see('worker',['شجرتك','لا أحد بعد','دعوت'],'شجرته: أرقام أثره',30) }await sleep(2500)},
  grow:async()=>{
   await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{after:2200});
   await tap('shop',['شجرة فريقي'],'يفتح «شجرة فريقي»',{after:1800});
@@ -1470,7 +1470,7 @@ const SC={
  }),
  mega2:()=>SC.mega(),
  mega:async()=>{
-  const SKIP={mega:1,mega2:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big'); const PART=(CURSC==='mega2')?2:1; const HALF=Math.ceil(keys.length/2); const KEYS=PART===1?keys.slice(0,HALF):keys.slice(HALF); keys.length=0; KEYS.forEach(x=>keys.push(x));
+  const SKIP={mega:1,mega2:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big'); const MUT=['hire','rworker','rteam','rshop','rshopw','profbatch','teamctl','escalate','hirejoin','recruit1','recruit2','recruit3','big']; { const plain=keys.filter(x=>!MUT.includes(x)); const mut=MUT.filter(x=>keys.includes(x)); keys.length=0; plain.concat(mut).forEach(x=>keys.push(x)); } const PART=(CURSC==='mega2')?2:1; const HALF=Math.ceil(keys.length/2); const KEYS=PART===1?keys.slice(0,HALF):keys.slice(HALF); keys.length=0; KEYS.forEach(x=>keys.push(x));
   const res=[]; globalThis.__MEGA=1;
   for(let i=0;i<keys.length;i++){ const k=keys[i]; globalThis.__BIG=0; globalThis.__FULLDONE=0; CURSC=k; N=0; KIND='see';
    cap(null,'السيناريو الأكبر '+(i+1)+' من '+keys.length+': '+k+'…'); log({megaStart:k,i:i});
