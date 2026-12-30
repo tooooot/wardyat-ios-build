@@ -19,6 +19,7 @@ const SCENARIOS = [
   ['buttons','▶ فحص الأزرار: كل زر في كل تبويب يستجيب'],
   ['bigapp','▶ السيناريو الكبير (نسخة التطبيق بلا دعوات)'],
   ['mega','▶ السيناريو الأكبر: كل السيناريوهات بلا استثناء بالتتابع، كل واحد من الصفر، والنتيجة قائمة نجاح/فشل لكل منها'],
+  ['mega2','▶ السيناريو الأكبر ٢/٢: النصف الثاني من السيناريوهات (النصف الأول في mega)'],
   ['big','▶ السيناريو الكبير: دعوات ← طلب ← قروب ← مال ← تسوية ← خاص ← بيئة التجربة'],
   ['tour','▶ جولة الشاشات: كل تبويب لكل دور والشريط السفلي'],
   ['dm','▶ المراسلة الخاصة: المحل والفني والعميل يتراسلون على الخاص داخل الطلب، والخصوصية'],
@@ -1467,8 +1468,9 @@ const SC={
   await sleep(2500);await tap('worker',['الجديد'],'الفني يفتح تبويب «الجديد»: لا تصله الطلبات الثلاثة وهو في مهمة، فهي تنتظر فنياً آخر',{opt:1,timeout:8,after:2500});await sleep(5000);await tap('worker',['مهامي'],'يعود إلى مهمته الحالية',{opt:1,timeout:8,after:1500});
   N++;KIND='see';cap('owner','ملاحظة: شاشة المالك الرئيسية لا تُظهر الزحام (لا عدّاد للطلبات المنتظرة)');await sleep(5000);
  }),
+ mega2:()=>SC.mega(),
  mega:async()=>{
-  const SKIP={mega:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big');
+  const SKIP={mega:1,mega2:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big'); const PART=(CURSC==='mega2')?2:1; const HALF=Math.ceil(keys.length/2); const KEYS=PART===1?keys.slice(0,HALF):keys.slice(HALF); keys.length=0; KEYS.forEach(x=>keys.push(x));
   const res=[]; globalThis.__MEGA=1;
   for(let i=0;i<keys.length;i++){ const k=keys[i]; globalThis.__BIG=0; globalThis.__FULLDONE=0; CURSC=k; N=0; KIND='see';
    cap(null,'السيناريو الأكبر '+(i+1)+' من '+keys.length+': '+k+'…'); log({megaStart:k,i:i});
