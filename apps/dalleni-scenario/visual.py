@@ -6,8 +6,8 @@ import json, os, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3]
-PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = 'lab.test'
-MAXS = {'tour': 1500, 'cycle': 1500, 'buttons': 3300, 'crowd': 800, 'rmsup': 500, 'complaint': 900, 'team': 600, 'autoack': 1100, 'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900, 'big': 6000}
+PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = os.environ.get('LAB_DOM', 'lab.test')
+MAXS = {'mega': 19000, 'tour': 1500, 'cycle': 1500, 'buttons': 3300, 'crowd': 800, 'rmsup': 500, 'complaint': 900, 'team': 600, 'autoack': 1100, 'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900, 'big': 6000}
 os.makedirs(OUT, exist_ok=True)
 DB = os.path.join(OUT, '..', 'vis-db'); os.makedirs(DB, exist_ok=True)
 json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': {}, 'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0,
@@ -152,6 +152,14 @@ if SCN == 'dm':
             log('صندوق', role, [(i.get('kind'), (i.get('title') or '')[:20], len(i.get('dms') or [])) for i in j.get('items', [])])
         except Exception as e:
             log('صندوق', role, 'خطأ', repr(e)[:80])
+if os.environ.get('KEEP_FILE'):   # أبقِ الخادم المعزول حيّاً بعد السيناريو ليدخله تطبيق المحاكي بالبيانات الناتجة
+    try: _h = urllib.request.urlopen(f'http://127.0.0.1:{PORT}/healthz', timeout=5).status
+    except Exception as _e: _h = repr(_e)[:80]
+    print('KEEP: srv.poll=', srv.poll(), 'healthz=', _h, flush=True)
+    open(os.environ['KEEP_FILE'] + '.ready', 'w').write('1' if ok else '0')
+    for _ in range(2400):
+        if os.path.exists(os.environ['KEEP_FILE'] + '.done'): break
+        time.sleep(1)
 srv.terminate()
 # عدد خطوات المستخدم لكل دور (من سجل الصفحة): ضغطة/كتابة/مفتاح. «see» و«wait» ليستا خطوات مستخدم
 def steps():

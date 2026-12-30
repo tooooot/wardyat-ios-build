@@ -12,7 +12,7 @@ permissions:
 jobs:
   visual:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 345
     strategy:
       fail-fast: false
       max-parallel: 20  # فحص: على التوازي. المشاهدة المتتابعة بعد اكتمال التعديلات (أمر المالك 2026-12-12)

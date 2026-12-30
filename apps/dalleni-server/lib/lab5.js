@@ -18,6 +18,7 @@ const SCENARIOS = [
   ['cycle','▶ دورة الطلب كاملة حتى التحصيل: التتبع والمراسلة الخاصة وبلا قروب'],
   ['buttons','▶ فحص الأزرار: كل زر في كل تبويب يستجيب'],
   ['bigapp','▶ السيناريو الكبير (نسخة التطبيق بلا دعوات)'],
+  ['mega','▶ السيناريو الأكبر: كل السيناريوهات بلا استثناء بالتتابع، كل واحد من الصفر، والنتيجة قائمة نجاح/فشل لكل منها'],
   ['big','▶ السيناريو الكبير: دعوات ← طلب ← قروب ← مال ← تسوية ← خاص ← بيئة التجربة'],
   ['tour','▶ جولة الشاشات: كل تبويب لكل دور والشريط السفلي'],
   ['dm','▶ المراسلة الخاصة: المحل والفني والعميل يتراسلون على الخاص داخل الطلب، والخصوصية'],
@@ -1459,6 +1460,20 @@ const SC={
   await sleep(2500);await tap('worker',['الجديد'],'الفني يفتح تبويب «الجديد»: لا تصله الطلبات الثلاثة وهو في مهمة، فهي تنتظر فنياً آخر',{opt:1,timeout:8,after:2500});await sleep(5000);await tap('worker',['مهامي'],'يعود إلى مهمته الحالية',{opt:1,timeout:8,after:1500});
   N++;KIND='see';cap('owner','ملاحظة: شاشة المالك الرئيسية لا تُظهر الزحام (لا عدّاد للطلبات المنتظرة)');await sleep(5000);
  }),
+ mega:async()=>{
+  const SKIP={mega:1,big:1,bigapp:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big');
+  const res=[]; globalThis.__MEGA=1;
+  for(let i=0;i<keys.length;i++){ const k=keys[i]; globalThis.__BIG=0; globalThis.__FULLDONE=0; CURSC=k; N=0; KIND='see';
+   cap(null,'السيناريو الأكبر '+(i+1)+' من '+keys.length+': '+k+'…'); log({megaStart:k,i:i});
+   if(i>0){ try{ await fetch(location.pathname.replace(/\\/$/,'')+'/reset',{method:'POST'}); for(const r of Object.keys(NAME)) rl(r); await sleep(6000);
+      for(const r of Object.keys(NAME)){ let ok=false; for(let q=0;q<80&&!ok;q++){ const o=await call(r,'ping',{},2500); ok=o&&o.ready; if(!ok) await sleep(1000) } if(!ok) throw new Error('جوال '+NAME[r]+' لم يجهز') }
+      await sleep(4000) }catch(e){ res.push([k,'prep: '+e.message]); log({megaRes:k,ok:false,why:'prep '+e.message}); continue } }
+   try{ if(k==='big') globalThis.__BIG=1; await SC[k](); res.push([k,'']); log({megaRes:k,ok:true}) }
+   catch(e){ if(String(e.message)==='أُوقف') throw e; res.push([k,String(e.message).slice(0,160)]); log({megaRes:k,ok:false,why:String(e.message).slice(0,160)}) } }
+  globalThis.__BIG=0; const bad=res.filter(x=>x[1]); const okn=res.length-bad.length;
+  log({megaSummary:{total:res.length,ok:okn,bad:bad}});
+  if(bad.length) throw new Error('السيناريو الأكبر: نجح '+okn+' من '+res.length+' — فشل: '+bad.map(x=>x[0]+' ('+x[1].slice(0,60)+')').join(' | '));
+  N=0;KIND='see';cap(null,'السيناريو الأكبر: نجحت كل السيناريوهات ('+res.length+')');await sleep(2500)},
  big:async()=>{
   // السيناريو الكبير (قرار المالك 2026-12-29): كل دور بمهامه ثم كل الصفحات في سلسلة واحدة على عالم واحد
   globalThis.__BIG=1;
