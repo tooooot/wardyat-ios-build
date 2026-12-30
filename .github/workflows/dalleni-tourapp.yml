@@ -10,6 +10,9 @@ on:
       kinds: { description: 'غير مستعمل', default: 'x' }
       devices: { description: 'JSON: الجهاز', default: '[{"api":34,"profile":"pixel_6","name":"a34-phone"}]' }
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
