@@ -237,6 +237,7 @@ if SCN == 'escalate':
     log('إحالات:', [(t.get('status'), (t.get('handedTo') or {}).get('type')) for t in tk], 'الفني الجديد:', [w.get('id') for w in hw])
     rr = [q for q in (d.get('requests') or {}).values() if hw and q.get('assignedWorkerId') == hw[0].get('id')]
     log('طلب الفني الجديد:', [(q.get('status'), q.get('warrantyJob')) for q in rr])
+    log('كل الطلبات:', [(q.get('id', '')[-4:], q.get('status'), q.get('assignedWorkerId'), bool(q.get('warrantyOf')), bool(q.get('warrantyJob'))) for q in (d.get('requests') or {}).values()][:12], 'العمال:', [(w.get('id'), str(w.get('phone', ''))[-4:]) for w in (d.get('workers') or {}).values()][:10])
     exp['chain_assigned'] = bool(rr) and all(q.get('status') in ('done', 'awaiting_payment') for q in rr)
     if ok and not exp['escalate_ticket']: ok = False; why = 'لم يصل الطلب إلى المالك بعد «ما انحلت» وانتهاء مهلتي المحل والمشرف'
     elif ok and not exp['escalate_invites']: ok = False; why = 'لم تُنشأ دعوتا الفنيين من المحل أو دعوتا المحلين من المشرف'
