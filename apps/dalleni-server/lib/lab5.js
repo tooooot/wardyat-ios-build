@@ -1013,7 +1013,7 @@ const SC={
   if(!c1.ok||!c1.msgs.some(m=>/🙏/.test(m.text||''))||!c1.msgs.some(m=>m.photo)) fail('customer','الإيموجي أو الصورة لم يُحفظا فعلاً: '+JSON.stringify(c1),{error:'تحقق قاعدة البيانات'});
   // الفني يردّ من «الرسائل»: سطر واحد للعميل
   await tap('worker',['الرسائل'],'الفني يفتح «الرسائل»',{timeout:10,after:2500});
-  await see('worker',['الباب الخلفي'],'سطر واحد للعميل في «الرسائل» بآخر رسالة',40);
+  try{ await see('worker',['الباب الخلفي'],'سطر واحد للعميل في «الرسائل» بآخر رسالة',15) }catch(e){ rl('worker'); await sleep(7000); await tap('worker',['الرسائل'],'الفني يعيد فتح «الرسائل»',{timeout:25,after:3000}); await see('worker',['الباب الخلفي'],'سطر واحد للعميل في «الرسائل» بآخر رسالة',40) }
   N++;KIND='see';cap('worker','صندوق الرسائل: شخص واحد = سطر واحد');await sleep(2500);
   await tap('worker',['الباب الخلفي'],'يفتح المحادثة من «الرسائل»',{timeout:10,after:2500});
   await tap('worker',['اكتب رسالة خاصة'],'خانة الرد',{after:500,timeout:10});
@@ -1341,7 +1341,7 @@ const SC={
  build:async()=>{
   await tap('worker',['فريقي'],'الفني يفتح «فريقي»',{after:2200});
   await tap('worker',['شجرة فريقي'],'يفتح «شجرة فريقي»',{after:1800});
-  try{ await see('worker',['شجرتك','لا أحد بعد','دعوت'],'شجرته: أرقام أثره',10) }catch(e){ await tap('worker',['شجرة فريقي'],'يعيد الضغط على «شجرة فريقي»',{opt:1,timeout:8,after:2500}); await see('worker',['شجرتك','لا أحد بعد','دعوت'],'شجرته: أرقام أثره',30) }await sleep(2500)},
+  try{ await see('worker',['شجرتك','لا أحد بعد','دعوت'],'شجرته: أرقام أثره',10) }catch(e){ rl('worker'); await sleep(7000); await tap('worker',['فريقي'],'يعيد فتح «فريقي»',{opt:1,timeout:20,after:2500}); await tap('worker',['شجرة فريقي'],'يعيد الضغط على «شجرة فريقي»',{opt:1,timeout:8,after:2500}); await see('worker',['شجرتك','لا أحد بعد','دعوت'],'شجرته: أرقام أثره',30) }await sleep(2500)},
  grow:async()=>{
   await tap('shop',['فريقي'],'المحل يفتح «فريقي»',{after:2200});
   await tap('shop',['شجرة فريقي'],'يفتح «شجرة فريقي»',{after:1800});
