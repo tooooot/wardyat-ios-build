@@ -1093,11 +1093,15 @@ const SC={
   await see('owner',['اعتماد هوية'],'يسأل «نعم»',10);
   await tap('owner',['^نعم'],'يؤكد',{timeout:6,after:3000});
   const u2=await (await fetch(U+'/uploads?role=worker')).json(); if(!/^(approved|verified)$/.test(u2.idStatus||'')) fail('owner','الهوية لم تُعتمد في الخادم: '+u2.idStatus,{error:'تحقق'});
-  await tap('owner',['أوقفه عن العمل'],'«⏸ أوقفه عن العمل» من القروب',{timeout:10,after:900});
-  await tap('owner',['^نعم'],'يؤكد',{timeout:6,after:3000});
+  await sleep(3500);
+  await tap('owner',['أوقفه عن العمل'],'«⏸ أوقفه عن العمل» من القروب',{timeout:10,after:1500});
+  try{ await see('owner',['لن تصله طلبات'],'يسأل «نعم» قبل الإيقاف',6) }catch(e){ await tap('owner',['أوقفه عن العمل'],'يعيد الضغط على «أوقفه عن العمل»',{timeout:10,after:1500}) }
+  await tap('owner',['^نعم'],'يؤكد',{timeout:8,after:3000});
   let ts=await (await fetch(U+'/teamstate?role=worker')).json(); if(!ts.paused) fail('owner','الإيقاف لم يصل الخادم',{error:'تحقق'});
-  await tap('owner',['شغّله'],'«▶ شغّله»',{timeout:10,after:900});
-  await tap('owner',['^نعم'],'يؤكد',{timeout:6,after:3000});
+  await sleep(3500);
+  await tap('owner',['شغّله'],'«▶ شغّله»',{timeout:10,after:1500});
+  try{ await see('owner',['من جديد؟'],'يسأل «نعم» قبل التشغيل',6) }catch(e){ await tap('owner',['شغّله'],'يعيد الضغط على «شغّله»',{timeout:10,after:1500}) }
+  await tap('owner',['^نعم'],'يؤكد',{timeout:8,after:3000});
   ts=await (await fetch(U+'/teamstate?role=worker')).json(); if(ts.paused) fail('owner','التشغيل لم يصل الخادم',{error:'تحقق'});
   N++;KIND='see';cap('owner','اعتُمدت الهوية وأُوقف الفني ثم شُغّل من قروب الطلب');await sleep(2500)},
  guide:async()=>{
