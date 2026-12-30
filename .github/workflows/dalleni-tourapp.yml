@@ -66,12 +66,9 @@ jobs:
           gh release download dalleni-web-build -p dalleni-web.tgz -D /tmp
           mkdir -p apps/dalleni-server/public && tar xzf /tmp/dalleni-web.tgz -C apps/dalleni-server/public
         env: { GH_TOKEN: "${{ github.token }}" }
-      - name: العالم المعزول (السيناريو الكبير على الويب ثم يبقى الخادم حيّاً)
-        run: |
-          mkdir -p /tmp/vis shots/${{ matrix.device.name }}
-          KEEP_FILE=/tmp/keep LAB_DOM=10.0.2.2.nip.io SHELL3=1 nohup python3 apps/dalleni-scenario/visual.py apps/dalleni-server /tmp/vis/out big > /tmp/vis/run.log 2>&1 &
       - uses: reactivecircus/android-emulator-runner@v2
         env:
+          LAB_DOM: 10.0.2.2.nip.io
           LAB5_URL: http://moallem.10.0.2.2.nip.io:8080/lab5/aaaaaaaaaaaaaaaaaaaaaaaa
           SCN: ${{ inputs.scn }}
           MAXS: ${{ inputs.maxs }}
