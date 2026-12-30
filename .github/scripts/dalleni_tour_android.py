@@ -60,7 +60,7 @@ def tap(x, y):
 res = {'steps': []}
 def dismiss():
     for _ in range(3):
-        d = sh('shell', 'uiautomator', 'dump', '/dev/tty')
+        sh('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); d = sh('shell', 'cat', '/sdcard/u.xml')
         m = re.search(r'resource-id="com.android.permissioncontroller:id/permission_deny_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', d)
         if not m: return
         a, b, c, e = map(int, m.groups()); sh('shell', 'input', 'tap', str((a + c) // 2), str((b + e) // 2)); time.sleep(2)
