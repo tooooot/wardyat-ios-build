@@ -88,7 +88,7 @@
     var end = Date.now() + (timeout || 30) * 1000, k = 0;
     while (Date.now() < end) {
       var o = pick(texts); if (o) { last = o; return { x: o.x, y: o.y, w: o.w, h: o.h, l: o.l.slice(0, 80) }; }
-      k++; if (k % 6 === 0) { var q = (k / 6) % 3; if (q === 1) scrollAll(false); else if (q === 2) scrollAll(true); else wheel(700); }
+      k++; if (k % 4 === 0) { var q = (k / 4) % 4; if (q === 0) scrollAll(true); else if (q === 3) scrollAll(false); else wheel(500); }
       await sleep(500);
     }
     return { error: 'لم يظهر: ' + texts.join(' / '), seen: all().map(function (o) { return o.l.slice(0, 30); }).slice(0, 70) };
