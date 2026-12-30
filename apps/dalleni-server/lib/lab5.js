@@ -1470,7 +1470,7 @@ const SC={
  }),
  mega2:()=>SC.mega(),
  mega:async()=>{
-  const SKIP={mega:1,mega2:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big'); const MUT=['hire','rworker','rteam','rshop','rshopw','profbatch','teamctl','escalate','hirejoin','recruit1','recruit2','recruit3','big']; { const plain=keys.filter(x=>!MUT.includes(x)); const mut=MUT.filter(x=>keys.includes(x)); keys.length=0; plain.concat(mut).forEach(x=>keys.push(x)); } const PART=(CURSC==='mega2')?2:1; const HALF=Math.ceil(keys.length/2); const KEYS=PART===1?keys.slice(0,HALF):keys.slice(HALF); keys.length=0; KEYS.forEach(x=>keys.push(x));
+  const SKIP={mega:1,mega2:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big'); const MUT=['hire','rworker','rteam','rshop','rshopw','profbatch','teamctl','escalate','hirejoin','recruit1','recruit2','recruit3','big']; { const plain=keys.filter(x=>!MUT.includes(x)&&x!=='guide'); const mut=MUT.filter(x=>keys.includes(x)); const hasG=keys.includes('guide'); keys.length=0; plain.concat(mut).concat(hasG?['guide']:[]).forEach(x=>keys.push(x)); } const PART=(CURSC==='mega2')?2:1; const HALF=Math.ceil(keys.length/2); const KEYS=PART===1?keys.slice(0,HALF):keys.slice(HALF); keys.length=0; KEYS.forEach(x=>keys.push(x));
   const res=[]; globalThis.__MEGA=1;
   for(let i=0;i<keys.length;i++){ const k=keys[i]; globalThis.__BIG=0; globalThis.__FULLDONE=0; CURSC=k; N=0; KIND='see';
    cap(null,'السيناريو الأكبر '+(i+1)+' من '+keys.length+': '+k+'…'); log({megaStart:k,i:i});
