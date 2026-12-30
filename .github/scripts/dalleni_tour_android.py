@@ -59,11 +59,7 @@ def tap(x, y):
 
 res = {'steps': []}
 def dismiss():
-    for _ in range(3):
-        sh('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); d = sh('shell', 'cat', '/sdcard/u.xml')
-        m = re.search(r'resource-id="com.android.permissioncontroller:id/permission_deny_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', d)
-        if not m: return
-        a, b, c, e = map(int, m.groups()); sh('shell', 'input', 'tap', str((a + c) // 2), str((b + e) // 2)); time.sleep(2)
+    pass
 
 n = 0
 def shot(tag):
@@ -73,7 +69,7 @@ def shot(tag):
     if not alive: res.setdefault('died_at', []).append(tag)
     subprocess.run(f'adb exec-out screencap -p > {OUT}/{n:02d}_{tag}.png', shell=True)
 
-print(sh('install', '-r', '-g', APK)[:120]); sh('shell', 'pm', 'clear', PKG); sh('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');  sh('shell', 'settings', 'put', 'global', 'window_animation_scale', '0'); sh('shell', 'logcat', '-c'); sh('shell', 'am', 'start', '-n', PKG + '/.MainActivity')
+print(sh('install', '-r', '-g', APK)[:120]); sh('shell', 'pm', 'clear', PKG); sh('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');  sh('shell', 'settings', 'put', 'global', 'window_animation_scale', '0'); sh('shell', 'logcat', '-c'); [sh('shell', 'pm', 'set-permission-flags', PKG, p, 'user-fixed') for p in ('android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION')]; sh('shell', 'am', 'start', '-n', PKG + '/.MainActivity')
 t0 = time.time()
 while time.time() - t0 < 120 and not pages(): time.sleep(3)
 time.sleep(8)
