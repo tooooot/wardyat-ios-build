@@ -31,7 +31,7 @@ jobs:
           import json
           p = 'capacitor.config.json'
           j = json.load(open(p))
-          j['server'] = {'url': 'https://moallem.wardyat.net', 'cleartext': True, 'allowNavigation': ['moallem.wardyat.net', '*.nip.io']}
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'cleartext': True, 'allowNavigation': ['moallem.wardyat.net', '*.nip.io', '*.10.0.2.2.nip.io', '10.0.2.2.nip.io', 'moallem.10.0.2.2.nip.io', 'moallem-lab-customer.10.0.2.2.nip.io', 'moallem-lab-worker.10.0.2.2.nip.io', 'moallem-lab-shop.10.0.2.2.nip.io', 'moallem-lab-area.10.0.2.2.nip.io', 'moallem-lab-owner.10.0.2.2.nip.io', '*.localhost', '10.0.2.2']}
           j.setdefault('android', {})['webContentsDebuggingEnabled'] = True
           json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
           PY
