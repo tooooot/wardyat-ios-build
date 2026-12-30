@@ -43,13 +43,16 @@ def tap(x, y):
     cdp([('Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': x, 'y': y, 'button': 'left', 'clickCount': 1}),
          ('Input.dispatchMouseEvent', {'type': 'mouseReleased', 'x': x, 'y': y, 'button': 'left', 'clickCount': 1})])
 
+res = {'steps': []}
 n = 0
 def shot(tag):
     global n; n += 1
+    alive = bool(sh('shell', 'pidof', PKG).strip())
+    if not alive: res.setdefault('died_at', []).append(tag)
     subprocess.run(f'adb exec-out screencap -p > {OUT}/{n:02d}_{tag}.png', shell=True)
 
 res = {'steps': []}
-print(sh('install', '-r', '-g', APK)[:120]); sh('shell', 'pm', 'clear', PKG); sh('shell', 'am', 'start', '-n', PKG + '/.MainActivity')
+print(sh('install', '-r', '-g', APK)[:120]); sh('shell', 'pm', 'clear', PKG); sh('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'); sh('shell', 'logcat', '-c'); sh('shell', 'am', 'start', '-n', PKG + '/.MainActivity')
 t0 = time.time()
 while time.time() - t0 < 120 and not pages(): time.sleep(3)
 time.sleep(8)
@@ -80,5 +83,6 @@ try: recp.wait(timeout=180)
 except Exception: pass
 for j, p in enumerate(segs): subprocess.run(['adb', 'pull', p, f'{OUT}/seg{j}.mp4'], capture_output=True)
 res['alive'] = bool(sh('shell', 'pidof', PKG).strip())
+open(f'{OUT}/logcat_crash.txt', 'w').write(sh('shell', 'logcat', '-d', '-b', 'crash', '-t', '300') + '\n=====\n' + sh('shell', 'logcat', '-d', '-t', '1500', '*:E'))
 json.dump(res, open(f'{OUT}/result.json', 'w'), ensure_ascii=False, indent=1)
 print('DONE alive=', res['alive'])
