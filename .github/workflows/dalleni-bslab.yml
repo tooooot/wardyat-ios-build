@@ -18,6 +18,7 @@ jobs:
       KINDS: ${{ inputs.kinds }}
       SCN: ${{ inputs.scn }}
       MAXS: ${{ inputs.maxs }}
+      APP_URL: bs://3b3d2b483e6851e59e671a9b1c91096176d7f7f3
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

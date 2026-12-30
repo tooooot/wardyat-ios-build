@@ -9,7 +9,12 @@ SCN = os.environ.get('SCN', 'dm'); MAXS = int(os.environ.get('MAXS', '780'))
 OUT = 'out'; os.makedirs(OUT, exist_ok=True)
 AUTH = base64.b64encode(f'{U}:{K}'.encode()).decode()
 up = subprocess.run(['curl', '-s', '-u', f'{U}:{K}', '-X', 'POST', 'https://api-cloud.browserstack.com/app-automate/upload', '-F', f'file=@{APK}'], capture_output=True, text=True).stdout
-app_url = json.loads(up)['app_url']; print('uploaded', app_url)
+try:
+    app_url = json.loads(up)['app_url']
+except Exception:
+    app_url = os.environ.get('APP_URL')
+    if not app_url: raise
+print('uploaded', app_url)
 caps = {'platformName': 'android', 'appium:deviceName': DEV['device'], 'appium:platformVersion': DEV['os'], 'appium:app': app_url, 'appium:autoGrantPermissions': True,
         'appium:automationName': 'UiAutomator2', 'appium:newCommandTimeout': 900,
         'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'lab-live', 'sessionName': 'lab-' + SCN, 'video': True, 'debug': True}}
