@@ -311,7 +311,7 @@ async function WARR(){
   await dmBack('customer');
   await tap('shop',['رجوع'],'المحل يخرج من القروب ليُحمَّل من جديد',{opt:1,timeout:4,after:1200});
   await tap('shop',['شكوى عميل','شكوى مفتوحة','سباكة · عميل'],'المحل يفتح قروب الشكوى',{opt:1,timeout:6,after:2500});
-  await see('shop',['صورة المشكلة'],'وصلت صورة العميل في القروب',40);
+  try{ await see('shop',['صورة المشكلة'],'وصلت صورة العميل في القروب',40) }catch(e){ let dg=''; try{ const c=await (await fetch(location.pathname.replace(/\\/$/,'')+'/compare')).json(); dg=' || بيانات: المحل='+JSON.stringify((c.shop||[]).slice(-7))+' العميل='+JSON.stringify((c.customer||[]).slice(-7)) }catch(_){} throw new Error(e.message.slice(0,200)+dg) }
   await tap('shop',['خيارات أخرى'],'المحل يفتح «خيارات أخرى» (باقي الحلول خلفه)',{opt:1,timeout:5,after:900});
   await tap('shop',['خيارات أخرى'],'المحل يفتح المستوى التالي من «خيارات أخرى» إن وُجد',{opt:1,timeout:3,after:900});
   await see('shop',['اقترح على العميل مواعيد'],'صندوق قراره فيه «اقترح مواعيد» بالتنسيق مع الفني',20);
@@ -1461,7 +1461,7 @@ const SC={
   N++;KIND='see';cap('owner','ملاحظة: شاشة المالك الرئيسية لا تُظهر الزحام (لا عدّاد للطلبات المنتظرة)');await sleep(5000);
  }),
  mega:async()=>{
-  const SKIP={mega:1,big:1,bigapp:1,pgroups:1,pgshop:1};   // pgroups/pgshop: مدخل «إنشاء طلب جديد» أُزيل بإزالة تبويبي عميل|فريق (2026-12-27) — قرار منتج معلّق const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big');
+  const SKIP={mega:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big');
   const res=[]; globalThis.__MEGA=1;
   for(let i=0;i<keys.length;i++){ const k=keys[i]; globalThis.__BIG=0; globalThis.__FULLDONE=0; CURSC=k; N=0; KIND='see';
    cap(null,'السيناريو الأكبر '+(i+1)+' من '+keys.length+': '+k+'…'); log({megaStart:k,i:i});
