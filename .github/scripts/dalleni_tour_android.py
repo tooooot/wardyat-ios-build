@@ -69,7 +69,7 @@ def shot(tag):
     if not alive: res.setdefault('died_at', []).append(tag)
     subprocess.run(f'adb exec-out screencap -p > {OUT}/{n:02d}_{tag}.png', shell=True)
 
-print(sh('install', '-r', '-g', APK)[:120]); sh('shell', 'pm', 'clear', PKG); sh('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');  sh('shell', 'settings', 'put', 'global', 'window_animation_scale', '0'); sh('shell', 'logcat', '-c'); [sh('shell', 'pm', 'set-permission-flags', PKG, p, 'user-fixed') for p in ('android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION')]; sh('shell', 'am', 'start', '-n', PKG + '/.MainActivity')
+print(sh('install', '-r', '-g', APK)[:120]); sh('shell', 'pm', 'clear', PKG); sh('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');  sh('shell', 'settings', 'put', 'global', 'window_animation_scale', '0'); sh('shell', 'logcat', '-c'); sh('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); sh('shell', 'settings', 'put', 'global', 'anr_show_background', '0'); [sh('shell', 'pm', 'set-permission-flags', PKG, p, 'user-fixed') for p in ('android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION')]; sh('shell', 'am', 'start', '-n', PKG + '/.MainActivity')
 t0 = time.time()
 while time.time() - t0 < 120 and not pages(): time.sleep(3)
 time.sleep(8)
