@@ -83,11 +83,12 @@
     v.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, clientX: innerWidth / 2, clientY: innerHeight * 0.6, bubbles: true, cancelable: true }));
   }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function scrollAll(top) { protoDocs(document, 0, 0, []).forEach(function (D) { try { D.d.querySelectorAll('*').forEach(function (e) { if (e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(D.d.defaultView.getComputedStyle(e).overflowY)) { e.scrollTop = top ? 0 : e.scrollHeight; } }); } catch (_) {} }); }
   async function find(texts, timeout) {
     var end = Date.now() + (timeout || 30) * 1000, k = 0;
     while (Date.now() < end) {
       var o = pick(texts); if (o) { last = o; return { x: o.x, y: o.y, w: o.w, h: o.h, l: o.l.slice(0, 80) }; }
-      k++; if (k % 6 === 0) wheel((k / 6) % 8 ? 700 : -6000);
+      k++; if (k % 6 === 0) { var q = (k / 6) % 3; if (q === 1) scrollAll(false); else if (q === 2) scrollAll(true); else wheel(700); }
       await sleep(500);
     }
     return { error: 'لم يظهر: ' + texts.join(' / '), seen: all().map(function (o) { return o.l.slice(0, 30); }).slice(0, 70) };
