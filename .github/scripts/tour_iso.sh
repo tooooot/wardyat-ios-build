@@ -1,7 +1,7 @@
 #!/bin/bash
 # يشغّل السيناريو الكبير على الويب في خادم معزول (بعد إقلاع المحاكي مباشرة) ويُبقيه حيّاً، ثم يجول التطبيق الحقيقي على كل الأدوار ببياناته
 mkdir -p /tmp/vis "$OUT"
-KEEP_FILE=/tmp/keep SHELL3=1 nohup python3 apps/dalleni-scenario/visual.py apps/dalleni-server /tmp/vis/out big > /tmp/vis/run.log 2>&1 &
+KEEP_FILE=/tmp/keep SHELL3=1 nohup python3 apps/dalleni-scenario/visual.py apps/dalleni-server /tmp/vis/out full > /tmp/vis/run.log 2>&1 &
 for i in $(seq 1 1500); do [ -f /tmp/keep.ready ] && break; sleep 2; done
 echo "web big flag: $(cat /tmp/keep.ready 2>/dev/null)"; cp /tmp/vis/run.log "$OUT/web_big.log" 2>/dev/null
 curl -s -o "$OUT/host_health.txt" -w 'host healthz %{http_code}\n' http://127.0.0.1:8080/healthz | tee -a "$OUT/diag.txt"
