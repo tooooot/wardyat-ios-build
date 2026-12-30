@@ -8,10 +8,17 @@ LAB = os.environ['LAB5_URL'].rstrip('/'); APK = os.environ['APK']; PKG = 'net.wa
 OUT = os.environ.get('OUT', 'out'); os.makedirs(OUT, exist_ok=True)
 ROLES = [('owner', 5, 0, 'المالك'), ('shop', 5, 0, 'المحل'), ('area', 5, 0, 'المشرف'), ('worker', 6, 1, 'الفني'), ('customer', 4, 1, 'العميل')]
 
+res = {'steps': []}
 def sh(*a, t=90):
     return subprocess.run(['adb', *a], capture_output=True, text=True, timeout=t).stdout
 
 def pages():
+  try:
+    return _pages()
+  except Exception:
+    return None
+
+def _pages():
     pid = sh('shell', 'pidof', PKG).strip().split(' ')[0]
     socks = re.findall(r'@(webview_devtools_remote_\d+)', sh('shell', 'cat', '/proc/net/unix'))
     pick = [s for s in socks if pid and s.endswith('_' + pid)] or socks
@@ -21,6 +28,13 @@ def pages():
         return [p for p in json.load(r) if p.get('type') == 'page']
 
 def cdp(seq, timeout=20):
+    for _try in range(3):
+        try: return _cdp(seq, timeout)
+        except Exception as e:
+            res.setdefault('errs', []).append(str(e)[:120]); time.sleep(4)
+    return None
+
+def _cdp(seq, timeout=20):
     ps = pages()
     if not ps: return None
     ws = websocket.create_connection(ps[0]['webSocketDebuggerUrl'], timeout=timeout, suppress_origin=True)
@@ -51,7 +65,6 @@ def shot(tag):
     if not alive: res.setdefault('died_at', []).append(tag)
     subprocess.run(f'adb exec-out screencap -p > {OUT}/{n:02d}_{tag}.png', shell=True)
 
-res = {'steps': []}
 print(sh('install', '-r', '-g', APK)[:120]); sh('shell', 'pm', 'clear', PKG); sh('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'); [sh('shell', 'pm', 'grant', PKG, p) for p in ('android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.CAMERA','android.permission.RECORD_AUDIO')]; sh('shell', 'settings', 'put', 'global', 'window_animation_scale', '0'); sh('shell', 'logcat', '-c'); sh('shell', 'am', 'start', '-n', PKG + '/.MainActivity')
 t0 = time.time()
 while time.time() - t0 < 120 and not pages(): time.sleep(3)
