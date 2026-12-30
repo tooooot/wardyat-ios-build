@@ -31,7 +31,7 @@ jobs:
           import json
           p = 'capacitor.config.json'
           j = json.load(open(p))
-          j['server'] = {'url': 'https://moallem.wardyat.net', 'cleartext': True, 'allowNavigation': ['moallem.wardyat.net', '*.localhost']}
+          j['server'] = {'url': 'https://moallem.wardyat.net', 'cleartext': True, 'allowNavigation': ['moallem.wardyat.net', '*.nip.io']}
           j.setdefault('android', {})['webContentsDebuggingEnabled'] = True
           json.dump(j, open(p, 'w'), ensure_ascii=False, indent=2)
           PY
@@ -69,10 +69,10 @@ jobs:
       - name: العالم المعزول (السيناريو الكبير على الويب ثم يبقى الخادم حيّاً)
         run: |
           mkdir -p /tmp/vis shots/${{ matrix.device.name }}
-          KEEP_FILE=/tmp/keep LAB_DOM=localhost SHELL3=1 nohup python3 apps/dalleni-scenario/visual.py apps/dalleni-server /tmp/vis/out big > /tmp/vis/run.log 2>&1 &
+          KEEP_FILE=/tmp/keep LAB_DOM=10.0.2.2.nip.io SHELL3=1 nohup python3 apps/dalleni-scenario/visual.py apps/dalleni-server /tmp/vis/out big > /tmp/vis/run.log 2>&1 &
       - uses: reactivecircus/android-emulator-runner@v2
         env:
-          LAB5_URL: http://moallem.localhost:8080/lab5/aaaaaaaaaaaaaaaaaaaaaaaa
+          LAB5_URL: http://moallem.10.0.2.2.nip.io:8080/lab5/aaaaaaaaaaaaaaaaaaaaaaaa
           SCN: ${{ inputs.scn }}
           MAXS: ${{ inputs.maxs }}
           APK: apk/app-debug.apk
