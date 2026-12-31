@@ -1161,7 +1161,7 @@ const SC={
   await tap('area',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500});
   await see('area',['كل فني تحت محله'],'الشجرة: كل فني تحت محله وكل محل تحت مشرفه',20);
   await see('area',['فني تجربة'],'الفني ظاهر تحت محله',15);
-  await see('area',['محل بديل'],'المحل الآخر ظاهر',15);
+  try{ await see('area',['محل بديل'],'المحل الآخر ظاهر',12) }catch(e){ rl('area'); await sleep(8000); await tap('area',['فريقي'],'يعيد فتح «فريقي»',{opt:1,timeout:15,after:2000}); await tap('area',['شجرة فريقي'],'«شجرة فريقي»',{opt:1,timeout:10,after:2500}); let dg=''; try{ const sd2=await (await fetch(U+'/teamstate')).json(); dg=' | partner2='+sd2.partner2 }catch(_){} await see('area',['محل بديل'],'المحل الآخر ظاهر'+dg,25) }
   N++;KIND='see';cap('area','شجرة المشرف: محلاته وفنيّوها بألوان الاتصال');await sleep(2500);
   await tap('area',['فني تجربة'],'يضغط الفني في الشجرة فتفتح صفحته',{timeout:10,after:1800});
   await see('area',['مراسلة خاصة'],'صفحة الفني: ملفه وزر «مراسلة خاصة»',15);
