@@ -1834,6 +1834,8 @@ function reset() {
     const NM = { shop: 'محل تجربة', worker: 'فني تجربة', area: 'مشرف تجربة', owner: 'مالك تجربة' };   // أسماء الأدوار تعود (سيناريو الملف الشخصي يضيف حرفاً)
     for (const [k, nm] of Object.entries(NM)) { const u = db.users[(L.users || {})[k]]; if (u) u.name = nm; }
     { const w0 = db.workers[L.workerId]; if (w0) w0.name = 'فني تجربة'; const pt0 = (db.partners || {})[L.partnerId]; if (pt0) pt0.name = 'محل تجربة'; }
+    for (const k of ['worker', 'shop', 'area', 'owner', 'customer']) { const u = db.users[(L.users || {})[k]]; if (u) { delete u.uploads; delete u.photo; delete u.vehicle; delete u.idStatus; delete u.bio; } }   // ملف الفني يعود فارغاً: لا هوية ولا صورة ولا سيارة
+    { const w1 = db.workers[L.workerId]; if (w1) { w1.idStatus = 'none'; delete w1.photo; delete w1.vehicle; delete w1.idPhoto; delete w1.bio; } }
     L.joinedWorkerId = null; L.joinedPartnerId = null; }
   const w = db.workers[L.workerId]; if (w) w.online = false;
   for (const c of db.commissions || []) if (c.workerId === L.workerId && c.status === 'due') c.status = 'void';   // لا «مستحق عليك» يزاحم الطلب الجديد
