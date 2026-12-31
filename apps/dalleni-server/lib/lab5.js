@@ -1472,7 +1472,7 @@ const SC={
  mega2:()=>SC.mega(),
  mega3:()=>SC.mega(),
  mega:async()=>{
-  const SKIP={mega:1,mega2:1,mega3:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big'); const MUT=['hire','rworker','rteam','rshop','rshopw','profbatch','teamctl','escalate','hirejoin','recruit1','recruit2','recruit3','big']; { const plain=keys.filter(x=>!MUT.includes(x)&&x!=='guide'); const mut=MUT.filter(x=>keys.includes(x)); const hasG=keys.includes('guide'); keys.length=0; plain.concat(mut).concat(hasG?['guide']:[]).forEach(x=>keys.push(x)); } const PART=(CURSC==='mega3')?3:(CURSC==='mega2')?2:1; const plainK=keys.filter(x=>!MUT.includes(x)); const TH=Math.ceil(plainK.length/3); const KEYS=plainK.slice((PART-1)*TH,PART*TH); keys.length=0; KEYS.forEach(x=>keys.push(x));
+  const SKIP={mega:1,mega2:1,mega3:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big'); const MUT=['hire','rworker','rteam','rshop','rshopw','profbatch','teamctl','escalate','hirejoin','recruit1','recruit2','recruit3','big']; { const plain=keys.filter(x=>!MUT.includes(x)&&x!=='guide'); const mut=MUT.filter(x=>keys.includes(x)); const hasG=keys.includes('guide'); keys.length=0; plain.concat(mut).concat(hasG?['guide']:[]).forEach(x=>keys.push(x)); } const PART=(CURSC==='mega2')?2:1; const HALF=Math.ceil(keys.length/2); const KEYS=PART===1?keys.slice(0,HALF):keys.slice(HALF); keys.length=0; KEYS.forEach(x=>keys.push(x));
   const res=[]; globalThis.__MEGA=1;
   for(let i=0;i<keys.length;i++){ const k=keys[i]; globalThis.__BIG=0; globalThis.__FULLDONE=0; CURSC=k; N=0; KIND='see';
    cap(null,'السيناريو الأكبر '+(i+1)+' من '+keys.length+': '+k+'…'); log({megaStart:k,i:i});
@@ -1825,6 +1825,12 @@ function reset() {
     db.commissions = (db.commissions || []).filter((c) => !gone.has(c.requestId));
   }
   for (const k of Object.keys(db.staff || {})) if (/^lab-sup-/.test((db.staff[k] || {}).email || '')) delete db.staff[k];
+  { const keep = new Set(Object.values(L.users || {}));   // بقايا الانضمام والتوظيف (فنيون/محلات/مستخدمون مدعوون) تُمحى فيعود العالم كما بدأ
+    for (const [id, x] of Object.entries(db.workers || {})) if (x.test && x.userId && !keep.has(x.userId) && (db.users[x.userId] || {}).lab) delete db.workers[id];
+    for (const [id, x] of Object.entries(db.partners || {})) if (x.test && id !== L.partnerId && x.userId && !keep.has(x.userId) && (db.users[x.userId] || {}).lab) delete db.partners[id];
+    for (const [id, x] of Object.entries(db.shops || {})) if (x.test && x.lab && x.userId && !keep.has(x.userId)) delete db.shops[id];
+    for (const [id, x] of Object.entries(db.users || {})) if (x.lab && !keep.has(id)) delete db.users[id];
+    L.joinedWorkerId = null; L.joinedPartnerId = null; }
   const w = db.workers[L.workerId]; if (w) w.online = false;
   for (const c of db.commissions || []) if (c.workerId === L.workerId && c.status === 'due') c.status = 'void';   // لا «مستحق عليك» يزاحم الطلب الجديد
   for (const id of lab) if (db.users[id]) db.users[id].recOk = false;
