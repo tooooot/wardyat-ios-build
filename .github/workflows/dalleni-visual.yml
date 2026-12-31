@@ -41,7 +41,7 @@ jobs:
         if: always()
         run: |
           tar czf /tmp/vis-r${{ github.run_id }}-${{ matrix.scenario }}.tgz -C /tmp/vis/out . || true
-          gh release view dalleni-visual >/dev/null 2>&1 || gh release create dalleni-visual --draft --title dalleni-visual --notes "لقطات الاختبار البصري"
-          gh release upload dalleni-visual /tmp/vis-r${{ github.run_id }}-${{ matrix.scenario }}.tgz --clobber || true
+          gh release view dalleni-visual2 >/dev/null 2>&1 || gh release create dalleni-visual2 --draft --title dalleni-visual2 --notes "لقطات الاختبار البصري"
+          gh release upload dalleni-visual2 /tmp/vis-r${{ github.run_id }}-${{ matrix.scenario }}.tgz --clobber || true
         env:
           GH_TOKEN: ${{ github.token }}

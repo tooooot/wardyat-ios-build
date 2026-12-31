@@ -238,7 +238,7 @@ const F=document.getElementById('fing');
 async function fingerTo(r,x,y){await new Promise(s=>setTimeout(s,480));const [X,Y]=pt(r,x,y);F.style.opacity=1;F.style.left=(X-18)+'px';F.style.top=(Y-6)+'px';await sleep(700)}
 async function pressAt(r,x,y){const [X,Y]=pt(r,x,y);F.classList.add('press');const d=document.createElement('div');d.className='rip';d.style.left=X+'px';d.style.top=Y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),600);await sleep(180);F.classList.remove('press')}
 function park(r){const b=document.getElementById('f-'+r).getBoundingClientRect();F.style.left=(b.left+b.width/2-18)+'px';F.style.top=(b.top+b.height*0.30)+'px'}
-function fail(r,t,o){throw new Error((NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,45).join('، '):(o&&o.error?' — '+o.error:''))).replace(/[\\ud800-\\udfff]/g,''))}
+function fail(r,t,o){throw new Error((NAME[r]+': '+t+(o&&o.seen?' — الظاهر: '+o.seen.slice(0,60).join('، '):(o&&o.error?' — '+o.error:''))).replace(/[\\ud800-\\udfff]/g,''))}
 // ── خطوات السيناريو
 async function tap(r,texts,c,o={}){
  if(STOP) throw new Error('أُوقف');N++;KIND='tap';cap(r,c);
@@ -1478,10 +1478,10 @@ const SC={
       for(const r of Object.keys(NAME)){ let ok=false; for(let q=0;q<80&&!ok;q++){ const o=await call(r,'ping',{},2500); ok=o&&o.ready; if(!ok) await sleep(1000) } if(!ok) throw new Error('جوال '+NAME[r]+' لم يجهز') }
       await sleep(4000) }catch(e){ res.push([k,'prep: '+e.message]); log({megaRes:k,ok:false,why:'prep '+e.message}); continue } }
    try{ if(k==='big') globalThis.__BIG=1; await SC[k](); res.push([k,'']); log({megaRes:k,ok:true}) }
-   catch(e){ if(String(e.message)==='أُوقف') throw e; res.push([k,String(e.message).slice(0,160)]); log({megaRes:k,ok:false,why:String(e.message).slice(0,160)}) } }
+   catch(e){ if(String(e.message)==='أُوقف') throw e; res.push([k,String(e.message).slice(0,600)]); log({megaRes:k,ok:false,why:String(e.message).slice(0,160)}) } }
   globalThis.__BIG=0; const bad=res.filter(x=>x[1]); const okn=res.length-bad.length;
   log({megaSummary:{total:res.length,ok:okn,bad:bad}});
-  if(bad.length) throw new Error('السيناريو الأكبر: نجح '+okn+' من '+res.length+' — فشل: '+bad.map(x=>x[0]+' ('+x[1].slice(0,60)+')').join(' | '));
+  if(bad.length) throw new Error('السيناريو الأكبر: نجح '+okn+' من '+res.length+' — فشل: '+bad.map(x=>x[0]+' ('+x[1].slice(0,420)+')').join(' | '));
   N=0;KIND='see';cap(null,'السيناريو الأكبر: نجحت كل السيناريوهات ('+res.length+')');await sleep(2500)},
  big:async()=>{
   // السيناريو الكبير (قرار المالك 2026-12-29): كل دور بمهامه ثم كل الصفحات في سلسلة واحدة على عالم واحد
