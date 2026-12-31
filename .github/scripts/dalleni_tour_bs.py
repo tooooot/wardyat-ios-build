@@ -3,15 +3,19 @@
 import json, os, subprocess, time, urllib.request, base64
 from appium import webdriver
 from appium.options.common import AppiumOptions
-U = os.environ['BS_USER']; K = os.environ['BS_KEY']; APK = os.environ['APK']; PKG = 'net.wardyat.dalleni'; URL = os.environ['LAB5_URL']
+LOCAL = bool(os.environ.get('LOCAL_APPIUM'))   # بروفة GitHub: Appium محلي على المحاكي بدل BrowserStack
+U = os.environ.get('BS_USER', 'x'); K = os.environ.get('BS_KEY', 'x'); APK = os.environ['APK']; PKG = 'net.wardyat.dalleni'; URL = os.environ['LAB5_URL']
 DEV = json.loads(os.environ.get('DEVICES', '[{"device":"Samsung Galaxy S20","os":"10.0"}]'))[0]
 SCN = os.environ.get('SCN', 'dm'); MAXS = int(os.environ.get('MAXS', '780'))
 OUT = 'out'; os.makedirs(OUT, exist_ok=True)
 AUTH = base64.b64encode(f'{U}:{K}'.encode()).decode()
-up = subprocess.run(['curl', '-s', '-u', f'{U}:{K}', '-X', 'POST', 'https://api-cloud.browserstack.com/app-automate/upload', '-F', f'file=@{APK}'], capture_output=True, text=True).stdout
-try:
+up = '' if LOCAL else subprocess.run(['curl', '-s', '-u', f'{U}:{K}', '-X', 'POST', 'https://api-cloud.browserstack.com/app-automate/upload', '-F', f'file=@{APK}'], capture_output=True, text=True).stdout
+if LOCAL:
+    app_url = os.path.abspath(APK)
+else:
+  try:
     app_url = json.loads(up)['app_url']
-except Exception:
+  except Exception:
     app_url = os.environ.get('APP_URL')
     if not app_url: raise
 print('uploaded', app_url)
@@ -20,8 +24,11 @@ ROLES = [('owner', 5, 0), ('shop', 5, 0), ('area', 5, 0), ('worker', 6, 1), ('cu
 caps = {'platformName': 'android', 'appium:deviceName': DEV['device'], 'appium:platformVersion': DEV['os'], 'appium:app': app_url, 'appium:autoGrantPermissions': True,
         'appium:automationName': 'UiAutomator2', 'appium:newCommandTimeout': 900,
         'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'tour-real-device', 'sessionName': 'tour', 'video': True, 'debug': True}}
+if LOCAL:
+    caps = {'platformName': 'android', 'appium:automationName': 'UiAutomator2', 'appium:app': app_url, 'appium:autoGrantPermissions': True, 'appium:newCommandTimeout': 900,
+            'appium:chromedriverAutodownload': True}
 o = AppiumOptions(); o.load_capabilities(caps)
-d = webdriver.Remote('https://hub-cloud.browserstack.com/wd/hub', options=o); sid = d.session_id
+d = webdriver.Remote('http://127.0.0.1:4723' if LOCAL else 'https://hub-cloud.browserstack.com/wd/hub', options=o); sid = d.session_id
 res = {'session': sid, 'device': DEV, 'steps': []}
 n = 0
 def shot(tag):
@@ -67,9 +74,10 @@ except Exception as e:
 finally:
     try:
         d.quit(); time.sleep(4)
+        if LOCAL: raise SystemExit
         r = urllib.request.Request(f'https://api-cloud.browserstack.com/app-automate/sessions/{sid}.json'); r.add_header('Authorization', 'Basic ' + AUTH); r.add_header('User-Agent', 'curl/8')
         v = json.load(urllib.request.urlopen(r, timeout=30))['automation_session']; res['video'] = v.get('video_url')
         if res['video']: subprocess.run(['curl', '-sL', '-o', f'{OUT}/tour.mp4', res['video']])
-    except Exception as e:
+    except BaseException as e:
         res['video_err'] = repr(e)[:150]
     json.dump(res, open(f'{OUT}/result.json', 'w'), ensure_ascii=False, indent=1)
