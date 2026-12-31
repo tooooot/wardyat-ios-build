@@ -1472,7 +1472,7 @@ const SC={
  mega2:()=>SC.mega(),
  mega3:()=>SC.mega(),
  mega:async()=>{
-  const SKIP={mega:1,mega2:1,mega3:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big'); const MUT=['hire','rworker','rteam','rshop','rshopw','profbatch','teamctl','escalate','hirejoin','recruit1','recruit2','recruit3','big']; { const plain=keys.filter(x=>!MUT.includes(x)&&x!=='guide'); const mut=MUT.filter(x=>keys.includes(x)); const hasG=keys.includes('guide'); keys.length=0; plain.concat(mut).concat(hasG?['guide']:[]).forEach(x=>keys.push(x)); } const PART=(CURSC==='mega2')?2:1; const HALF=Math.ceil(keys.length/2); const KEYS=PART===1?keys.slice(0,HALF):keys.slice(HALF); keys.length=0; KEYS.forEach(x=>keys.push(x));
+  const SKIP={mega:1,mega2:1,mega3:1,big:1,bigapp:1,pgroups:1,pgshop:1}; const keys=${JSON.stringify(SCENARIOS.map(x=>x[0]))}.filter(k=>!SKIP[k]&&SC[k]); keys.unshift('big'); const MUT=['hire','rworker','rteam','rshop','rshopw','profbatch','teamctl','escalate','hirejoin','recruit1','recruit2','recruit3']; { const plain=keys.filter(x=>!MUT.includes(x)&&x!=='guide'&&x!=='big'); const mut=MUT.filter(x=>keys.includes(x)); const hasG=keys.includes('guide'); keys.length=0; ['big'].concat(plain).concat(mut).concat(hasG?['guide']:[]).forEach(x=>keys.push(x)); } const PART=(CURSC==='mega2')?2:1; const HALF=Math.ceil(keys.length/2); const KEYS=PART===1?keys.slice(0,HALF):keys.slice(HALF); keys.length=0; KEYS.forEach(x=>keys.push(x));
   const res=[]; globalThis.__MEGA=1;
   for(let i=0;i<keys.length;i++){ const k=keys[i]; globalThis.__BIG=0; globalThis.__FULLDONE=0; CURSC=k; N=0; KIND='see';
    cap(null,'السيناريو الأكبر '+(i+1)+' من '+keys.length+': '+k+'…'); log({megaStart:k,i:i});
@@ -1830,6 +1830,10 @@ function reset() {
     for (const [id, x] of Object.entries(db.partners || {})) if (x.test && id !== L.partnerId && x.userId && !keep.has(x.userId) && (db.users[x.userId] || {}).lab) delete db.partners[id];
     for (const [id, x] of Object.entries(db.shops || {})) if (x.test && x.lab && x.userId && !keep.has(x.userId)) delete db.shops[id];
     for (const [id, x] of Object.entries(db.users || {})) if (x.lab && !keep.has(id)) delete db.users[id];
+    for (const [id, x] of Object.entries(db.workers || {})) if (id !== L.workerId && (x.test || /^lab5/.test(x.slug || '')) && !keep.has(x.userId)) delete db.workers[id];
+    const NM = { shop: 'محل تجربة', worker: 'فني تجربة', area: 'مشرف تجربة', owner: 'مالك تجربة' };   // أسماء الأدوار تعود (سيناريو الملف الشخصي يضيف حرفاً)
+    for (const [k, nm] of Object.entries(NM)) { const u = db.users[(L.users || {})[k]]; if (u) u.name = nm; }
+    { const w0 = db.workers[L.workerId]; if (w0) w0.name = 'فني تجربة'; const pt0 = (db.partners || {})[L.partnerId]; if (pt0) pt0.name = 'محل تجربة'; }
     L.joinedWorkerId = null; L.joinedPartnerId = null; }
   const w = db.workers[L.workerId]; if (w) w.online = false;
   for (const c of db.commissions || []) if (c.workerId === L.workerId && c.status === 'due') c.status = 'void';   // لا «مستحق عليك» يزاحم الطلب الجديد
