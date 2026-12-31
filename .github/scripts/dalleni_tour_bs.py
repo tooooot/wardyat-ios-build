@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""جولة التطبيق الحقيقي على جوال حقيقي (BrowserStack) دوراً دوراً على جوال أندرويد حقيقي (BrowserStack): نفتح صفحة الجوالات الخمسة داخل WebView، نشغّل سيناريو المراسلة الخاصة، ونسجّل كل 20 ثانية: رقم الخطوة ونص الشريط ولقطة، لنرى هل يعلق ومتى."""
+import json, os, subprocess, time, urllib.request, base64
+from appium import webdriver
+from appium.options.common import AppiumOptions
+U = os.environ['BS_USER']; K = os.environ['BS_KEY']; APK = os.environ['APK']; PKG = 'net.wardyat.dalleni'; URL = os.environ['LAB5_URL']
+DEV = json.loads(os.environ.get('DEVICES', '[{"device":"Samsung Galaxy S20","os":"10.0"}]'))[0]
+SCN = os.environ.get('SCN', 'dm'); MAXS = int(os.environ.get('MAXS', '780'))
+OUT = 'out'; os.makedirs(OUT, exist_ok=True)
+AUTH = base64.b64encode(f'{U}:{K}'.encode()).decode()
+up = subprocess.run(['curl', '-s', '-u', f'{U}:{K}', '-X', 'POST', 'https://api-cloud.browserstack.com/app-automate/upload', '-F', f'file=@{APK}'], capture_output=True, text=True).stdout
+try:
+    app_url = json.loads(up)['app_url']
+except Exception:
+    app_url = os.environ.get('APP_URL')
+    if not app_url: raise
+print('uploaded', app_url)
+
+ROLES = [('owner', 5, 0), ('shop', 5, 0), ('area', 5, 0), ('worker', 6, 1), ('customer', 4, 1)]
+caps = {'platformName': 'android', 'appium:deviceName': DEV['device'], 'appium:platformVersion': DEV['os'], 'appium:app': app_url, 'appium:autoGrantPermissions': True,
+        'appium:automationName': 'UiAutomator2', 'appium:newCommandTimeout': 900,
+        'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'tour-real-device', 'sessionName': 'tour', 'video': True, 'debug': True}}
+o = AppiumOptions(); o.load_capabilities(caps)
+d = webdriver.Remote('https://hub-cloud.browserstack.com/wd/hub', options=o); sid = d.session_id
+res = {'session': sid, 'device': DEV, 'steps': []}
+n = 0
+def shot(tag):
+    global n; n += 1
+    try: d.get_screenshot_as_file(f'{OUT}/{n:02d}_{tag}.png')
+    except Exception as e: res.setdefault('errs', []).append(repr(e)[:100])
+def to_web():
+    t0 = time.time()
+    while time.time() - t0 < 90:
+        wv = [c for c in d.contexts if str(c) == 'WEBVIEW_' + PKG]
+        if wv:
+            try: d.switch_to.context(wv[-1]); return True
+            except Exception: pass
+        time.sleep(3)
+    return False
+def tap_css(x, y):
+    # نقرة أصلية على إحداثيات CSS داخل WebView: نحوّلها إلى بكسلات الشاشة
+    d.switch_to.context('NATIVE_APP')
+    try:
+        win = d.get_window_size()
+        d.switch_to.context('WEBVIEW_' + PKG)
+        iw = d.execute_script('return innerWidth'); ih = d.execute_script('return innerHeight')
+        d.switch_to.context('NATIVE_APP')
+        sc = win['width'] / float(iw); top = win['height'] - ih * sc
+        d.execute_script('mobile: clickGesture', {'x': int(x * sc), 'y': int(top + y * sc)})
+    finally:
+        d.switch_to.context('WEBVIEW_' + PKG)
+try:
+    res['webview'] = to_web()
+    for role, ntabs, oi in ROLES:
+        d.get(f'{URL.rstrip("/")}/{role}'); time.sleep(14)
+        W = d.execute_script('return innerWidth') or 411; H = d.execute_script('return innerHeight') or 800; sx = W / 390.0
+        res['steps'].append({'role': role, 'W': W, 'H': H}); shot(f'{role}_open')
+        for i in range(ntabs):
+            tap_css(W - (i + 0.5) * W / ntabs, H - 24); time.sleep(4); shot(f'{role}_tab{i}')
+        tap_css(W - (oi + 0.5) * W / ntabs, H - 24); time.sleep(6); shot(f'{role}_orders')
+        tap_css(195 * sx, 165); time.sleep(5); shot(f'{role}_group')
+        tap_css(300 * sx, 200); time.sleep(4); shot(f'{role}_person')
+        tap_css(104 * sx, 325); time.sleep(5); shot(f'{role}_dm')
+    res['ok'] = True
+except Exception as e:
+    res['error'] = repr(e)[:400]
+finally:
+    try:
+        d.quit(); time.sleep(4)
+        r = urllib.request.Request(f'https://api-cloud.browserstack.com/app-automate/sessions/{sid}.json'); r.add_header('Authorization', 'Basic ' + AUTH); r.add_header('User-Agent', 'curl/8')
+        v = json.load(urllib.request.urlopen(r, timeout=30))['automation_session']; res['video'] = v.get('video_url')
+        if res['video']: subprocess.run(['curl', '-sL', '-o', f'{OUT}/tour.mp4', res['video']])
+    except Exception as e:
+        res['video_err'] = repr(e)[:150]
+    json.dump(res, open(f'{OUT}/result.json', 'w'), ensure_ascii=False, indent=1)
