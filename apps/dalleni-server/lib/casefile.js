@@ -144,7 +144,7 @@ function items(c) {
       const mn = led.find((x) => !x.kind); const sp = led.find((x) => x.kind === 'supervisor' && !x.comp); const rc = led.find((x) => x.kind === 'recruiter');
       if (mn) {
         const platform = Number(mn.commission) || 0; const shopGross = (Number(mn.share) || 0) + (Number(mn.recruitCut) || 0); const sup = sp ? Number(sp.share) || 0 : 0; const rec = rc ? Number(rc.share) || 0 : (Number(mn.recruitCut) || 0);
-        push({ id: 'fs' + r.id, type: 'money', rid: r.id, see: 'tsame', at: (r.paidAt || r.doneAt || r.createdAt) + 1, split: { price: r.price, total: platform + shopGross, platform, platformNet: platform - sup, supervisor: sup, shop: shopGross - rec, recruiter: rec, shopGross, collected: mn.status === 'paid' } });
+        push({ id: 'fs' + r.id, type: 'money', rid: r.id, at: (r.paidAt || r.doneAt || r.createdAt) + 1, split: { price: r.price, total: platform + shopGross, platform, platformNet: platform - sup, supervisor: sup, shop: shopGross - rec, recruiter: rec, shopGross, collected: mn.status === 'paid' } });
       }
     }
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
