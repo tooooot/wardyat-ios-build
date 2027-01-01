@@ -77,10 +77,4 @@ function list(user, ctx = {}) {
   return { items, counts: { unread: items.reduce((a, x) => a + (x.unread ? 1 : 0) + (x.dms || []).filter((y) => y.unread).length, 0), turn: items.filter((x) => x.complaint && x.complaint.mine).length } };
 }
 
-const listRaw = list;
-function listDbg(user, ctx = {}) {   // تشخيص المختبر: آخر ما أُعيد لكل دور
-  const r = listRaw(user, ctx);
-  try { const w = ctx.who || {}; const D = (d().__inboxDbg = d().__inboxDbg || {}); D[w.role || (user.lab ? 'lab-none' : 'none')] = { lab: !!user.lab, test: !!user.test, wlab: !!w.lab, items: r.items.length, req: r.items.filter((x) => x.kind === 'request').length, all: Object.values(d().requests).filter((q) => q.assignedWorkerId).length }; } catch (_) {}
-  return r;
-}
-module.exports = { list: listDbg, markSeen };
+module.exports = { list, markSeen };
