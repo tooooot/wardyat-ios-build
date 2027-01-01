@@ -398,7 +398,7 @@ async function MONEY(){
   }
   // رسائل المالك: محادثة الطلب ظاهرة عنده (الكل يرى كل شيء في قروب الطلب)
   await tap('owner',['الرسائل'],'المالك يفتح «الرسائل»',{opt:1,timeout:8,after:2000});
-  try{ await see('owner',['فني تجربة · سباكة','سباكة'],'المالك يرى محادثة الطلب في «الرسائل» (لا قائمة فارغة)',30) }catch(e){ let dbg=''; try{ dbg=JSON.stringify(await (await fetch(U+'/inboxdbg')).json()) }catch(_){} throw new Error(e.message+' | تشخيص الخادم: '+dbg) }}
+  try{ await see('owner',['فني تجربة · سباكة','سباكة'],'المالك يرى محادثة الطلب في «الرسائل» (لا قائمة فارغة)',30) }catch(e){ let dbg=''; try{ dbg=JSON.stringify(await (await fetch(U+'/inboxdbg')).json()) }catch(_){} throw new Error('تشخيص الخادم: '+dbg+' | '+e.message.slice(0,140)) }}
 // ── المال 2: المحل يحوّل للمالك شهرياً والمالك يؤكد، ثم يصرف حصة المشرف
 async function SETTLE(){
   await FULL();
