@@ -51,7 +51,17 @@ def tap_css(x, y):
     iw = d.execute_script('return innerWidth'); ih = d.execute_script('return innerHeight')
     d.switch_to.context('NATIVE_APP')
     try:
-        r = d.find_element(AppiumBy.CLASS_NAME, 'android.webkit.WebView').rect
+        r = None
+        for _k in range(6):
+            try: r = d.find_element(AppiumBy.CLASS_NAME, 'android.webkit.WebView').rect; break
+            except Exception: time.sleep(2)
+        if r is None:   # احتياط: نحسب موضعه من أشرطة النظام
+            win = d.get_window_size(); sb = nb = 0
+            try:
+                bars = d.execute_script('mobile: getSystemBars'); sb = bars.get('statusBar', {}).get('height', 0); nb = bars.get('navigationBar', {}).get('height', 0)
+            except Exception: pass
+            r = {'x': 0, 'y': sb, 'width': win['width'], 'height': win['height'] - sb - nb}
+            res.setdefault('webview_fallback', 0); res['webview_fallback'] += 1
         sx_ = r['width'] / float(iw); sy_ = r['height'] / float(ih)
         d.execute_script('mobile: clickGesture', {'x': int(r['x'] + x * sx_), 'y': int(r['y'] + y * sy_)})
     finally:
