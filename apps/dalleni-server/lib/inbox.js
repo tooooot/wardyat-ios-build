@@ -43,7 +43,6 @@ function supportItem(user, who) {
 
 /** القائمة كاملة: مثبّتة أولاً، ثم «عليك الدور»، ثم الأحدث */
 function list(user, ctx = {}) {
-  try { const w = ctx.who || {}; d().__inboxDbg = { uid: user.id, lab: !!user.lab, test: !!user.test, who: w.role || null, wlab: !!w.lab, n: Object.values(d().requests).filter((r) => r.assignedWorkerId).length }; } catch (_) {}
   const who = ctx.who || null; const out = [supportItem(user, who)];
   // المالك: كل عميل راسلنا في سطر مستقل يفتح محادثته كاملة (بدل صفحة تجمع العملاء كلهم)
   if (who && who.role === 'owner') {
@@ -78,4 +77,10 @@ function list(user, ctx = {}) {
   return { items, counts: { unread: items.reduce((a, x) => a + (x.unread ? 1 : 0) + (x.dms || []).filter((y) => y.unread).length, 0), turn: items.filter((x) => x.complaint && x.complaint.mine).length } };
 }
 
-module.exports = { list, markSeen };
+const listRaw = list;
+function listDbg(user, ctx = {}) {   // تشخيص المختبر: آخر ما أُعيد لكل دور
+  const r = listRaw(user, ctx);
+  try { const w = ctx.who || {}; const D = (d().__inboxDbg = d().__inboxDbg || {}); D[w.role || (user.lab ? 'lab-none' : 'none')] = { lab: !!user.lab, test: !!user.test, wlab: !!w.lab, items: r.items.length, req: r.items.filter((x) => x.kind === 'request').length, all: Object.values(d().requests).filter((q) => q.assignedWorkerId).length }; } catch (_) {}
+  return r;
+}
+module.exports = { list: listDbg, markSeen };
