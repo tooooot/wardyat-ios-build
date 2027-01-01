@@ -56,6 +56,30 @@ def tap_css(x, y):
         d.execute_script('mobile: clickGesture', {'x': int(r['x'] + x * sx_), 'y': int(r['y'] + y * sy_)})
     finally:
         d.switch_to.context('WEBVIEW_' + PKG)
+
+FIND_JS = r"""
+var want = arguments[0], mode = arguments[1];
+function docs(d, ox, oy, out) { out.push({ d: d, ox: ox, oy: oy }); Array.prototype.forEach.call(d.querySelectorAll('iframe'), function (f) { try { var r = f.getBoundingClientRect(); docs(f.contentDocument, ox + r.x, oy + r.y, out); } catch (e) {} }); return out; }
+var best = null;
+docs(document, 0, 0, []).forEach(function (D) {
+  var w = D.d.defaultView;
+  Array.prototype.forEach.call(D.d.querySelectorAll('*'), function (e) {
+    var r = e.getBoundingClientRect(); if (r.width < 8 || r.height < 8) return;
+    var x = D.ox + r.x + r.width / 2, y = D.oy + r.y + r.height / 2; if (x < 0 || x > innerWidth || y < 60 || y > innerHeight - 70) return;
+    var t = (e.innerText || '').replace(/\s+/g, ' ').trim();
+    if (mode === 'text') { if (t && t.length < 40 && t.indexOf(want) >= 0 && (!best || t.length < best.l)) best = { x: x, y: y, l: t.length }; }
+    else { var cs = w.getComputedStyle(e); if (r.width >= 24 && r.width <= 52 && Math.abs(r.width - r.height) < 3 && parseFloat(cs.borderRadius) >= r.width / 2 - 1 && t.length >= 1 && t.length <= 2 && (!best || y < best.y)) best = { x: x, y: y, l: 0 }; }
+  });
+});
+return best;
+"""
+def tap_found(want, mode, fx, fy):
+    """يبحث عن العنصر داخل الصفحة (النص أو دائرة الشخص) وينقره؛ وإن لم يجده ينقر الإحداثيات الاحتياطية"""
+    d.switch_to.context('WEBVIEW_' + PKG)
+    try: f = d.execute_script(FIND_JS, want, mode)
+    except Exception as e: f = None
+    res.setdefault('found', []).append({'w': want, 'f': bool(f)})
+    tap_css(f['x'] if f else fx, f['y'] if f else fy)
 import hashlib
 def hsh(tag):
     fs = sorted(f for f in os.listdir(OUT) if f.endswith(f'_{tag}.png'))
@@ -70,8 +94,8 @@ try:
             tap_css(W - (i + 0.5) * W / ntabs, H - 24); time.sleep(4); shot(f'{role}_tab{i}')
         tap_css(W - (oi + 0.5) * W / ntabs, H - 24); time.sleep(6); shot(f'{role}_orders')
         tap_css(195 * sx, 165); time.sleep(5); shot(f'{role}_group')
-        tap_css(300 * sx, 200); time.sleep(4); shot(f'{role}_person')
-        tap_css(104 * sx, 325); time.sleep(5); shot(f'{role}_dm')
+        tap_found('', 'avatar', 300 * sx, 200); time.sleep(4); shot(f'{role}_person')
+        tap_found('مراسلة', 'text', 104 * sx, 325); time.sleep(5); shot(f'{role}_dm')
         moved = len({hsh(f'{role}_{k}') for k in ('open', 'orders', 'group', 'person', 'dm')}) >= 3; res['steps'][-1]['moved'] = moved
         if not moved: res.setdefault('notmoved', []).append(role)
     res['ok'] = not res.get('notmoved')
