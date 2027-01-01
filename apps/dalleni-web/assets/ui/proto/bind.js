@@ -470,11 +470,19 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       try { var tt = (window.NB || window.PP) ? 'panel' : TAB; var s = 'p_' + A.role + '_' + tt + (window.FL ? '_flow' + FL : ''); if (s !== last) { last = s; eye({ screen: s }); eye({ type: 'tab', tab: tt }); } } catch (e) {}
       return r;
     };
+    /* ما لا يُرى: أخطاء JS، طلبات فاشلة، وضغطة لم يتغيّر بعدها شيء ولم يخرج طلب (ضغطة ميتة) */
+    var NF = 0;
+    try { var _fx = window.fetch; if (_fx) window.fetch = function () { NF++; var a = arguments, p = String((a[0] && a[0].url) || a[0] || '').replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/[0-9a-f]{8,}/g, ':id').slice(0, 40); return _fx.apply(this, a).then(function (r) { if (r.status >= 400) eye({ api: r.status + ' ' + p }); return r; }, function (e) { eye({ api: 'net ' + p }); throw e; }); }; } catch (e) {}
+    window.addEventListener('error', function (ev) { eye({ err: String(ev.message || 'error').slice(0, 40) + ' @' + (ev.lineno || '') }); });
+    window.addEventListener('unhandledrejection', function (ev) { eye({ err: 'rej ' + String((ev.reason && ev.reason.message) || ev.reason || '').slice(0, 40) }); });
+    function sigOf() { try { return (document.body.innerText || '').length + '|' + document.querySelectorAll('[id]').length + '|' + (window.FL || '') + (window.TAB || '') + (window.MV2 || '') + '|' + document.querySelectorAll('div').length; } catch (e) { return ''; } }
     document.addEventListener('click', function (ev) {
       var el = ev.target && ev.target.closest ? ev.target.closest('[id],.btn,.nav div,.opt2,.tr') : null;
       if (!el) return;
       var k = el.id || (el.className && String(el.className).split(' ')[0]) || el.tagName;
-      eye({ tap: 'p_' + k.replace(/[0-9]+/g, '') });
+      var nm = 'p_' + k.replace(/[0-9]+/g, '');
+      eye({ tap: nm });
+      try { if (el.matches('.btn,.tr,.opt2,.nav div') && !(ev.target.closest && ev.target.closest('input,textarea,select'))) { var s0 = sigOf(), n0 = NF; setTimeout(function () { if (sigOf() === s0 && NF === n0) eye({ dead: nm }); }, 1500); } } catch (e) {}
     }, true);
   })();
 })();

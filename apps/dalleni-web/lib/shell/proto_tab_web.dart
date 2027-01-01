@@ -55,7 +55,7 @@ void _listen(BuildContext context, String role) {
       switch (m['type']) {
         case 'logout': session.logout(); return;
         case 'delete': AccountScreen.deleteFlow(context); return;
-        case 'toast': ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${m['text']}'))); return;
+        case 'toast': Eye.I.log('toast', '${m['text']}'.length > 50 ? '${m['text']}'.substring(0, 50) : '${m['text']}'); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${m['text']}'))); return;
         case 'tickets':
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('الشكاوى')), body: TicketsAdminScreen(shopToken: role == 'shop' ? '${session.net?['shop']?['token'] ?? ''}' : null))));
           return;
@@ -82,6 +82,9 @@ void _listen(BuildContext context, String role) {
         case 'eye':
           if (m['screen'] != null) Eye.I.setScreen('${m['screen']}');
           if (m['tap'] != null) Eye.I.log('tap', '${m['tap']}');
+          if (m['dead'] != null) Eye.I.log('dead', '${m['dead']}');
+          if (m['err'] != null) Eye.I.log('err', '${m['err']}');
+          if (m['api'] != null) Eye.I.log('api', '${m['api']}');
           return;
         case 'prices': _full(context, 'أسعاري', const MyMenuTab()); return;
         case 'techfin': _full(context, 'المالية', const ShellTechFinance()); return;
