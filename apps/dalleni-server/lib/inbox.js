@@ -54,11 +54,11 @@ function list(user, ctx = {}) {
   }
   const dmx = require('./dm');
   const roots = Object.values(d().requests).filter((r) => !r.warrantyOf && r.assignedWorkerId).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300);
-  const sk = seen(user.id);
+  const sk = seen(user.id); const labV = !!(user.lab || user.test || (ctx.who && ctx.who.lab));   // المشاهد التجريبي يرى الطلبات التجريبية؛ المالك الحقيقي لا
   for (const root of roots) {
     const c = casefile.open(user, root.id, ctx); if (!c) continue;
-    if (c.role === 'm' && root.test && !(user.lab || user.test || (ctx.who && ctx.who.lab))) continue;   // التجريبي يُخفى عن المالك الحقيقي فقط، والمالك التجريبي يراه
-    if (root.internal && ['m', 'a'].includes(c.role)) continue;   // طلبات الفريق/المراجعة تظهر لأصحابها (عميل/فني/محل) لا في صندوق الإشراف
+    if (c.role === 'm' && root.test && !labV) continue;   // التجريبي يُخفى عن المالك الحقيقي فقط، والمالك التجريبي يراه
+    if (root.internal && ['m', 'a'].includes(c.role) && !labV) continue;   // طلبات الفريق/المراجعة تظهر لأصحابها (عميل/فني/محل) لا في صندوق الإشراف
     const t = c.ticket; const tr = t && TURN[t.status];
     const last = lastOf(c); const key = `r:${root.id}`;
     const mineFrom = ROLE_FROM[c.role];
