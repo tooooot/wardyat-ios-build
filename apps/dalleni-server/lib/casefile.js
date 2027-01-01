@@ -302,7 +302,7 @@ function threads(user, ctx = {}) {
   const out = [];
   for (const root of roots) {
     const c = open(user, root.id, ctx); if (!c || !['s', 'a', 'm', 'e'].includes(c.role)) continue;
-    if (c.role === 'm' && root.test && !user.lab) continue;
+    if (c.role === 'm' && root.test && !(user.lab || (ctx.who && ctx.who.lab))) continue;
     const list = items(c); const last = list[list.length - 1] || {};
     const w = workerOf(c.current); const rated = [...c.chain].reverse().find((r) => r.review);
     out.push({ requestId: root.id, title: `${(d().users[root.customerId] || {}).name || 'عميل'} ← ${w ? w.name : 'فني'}`, craft: engine.craftName(root.craft),
