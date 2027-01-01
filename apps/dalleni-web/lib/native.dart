@@ -27,6 +27,23 @@ class Native {
   /// دخول Apple الأصلي داخل التطبيق (iOS): null = غير متاح فيُستعمل المتصفح
   static Future<Map<String, String>?> Function(String nonce) appleFn = n.nativeAppleSignIn;
   static Future<Map<String, String>?> Function() appInfoFn = n.nativeAppInfo;
+  /// تسجيل شاشة برضا: نافذة أندرويد نفسها تطلب الإذن ولا يملك التطبيق تجاوزها
+  static Future<String> Function() screenRecStartFn = n.nativeScreenRecStart;
+  static Future<bool> Function(String, String) screenRecStopFn = n.nativeScreenRecStop;
+  static bool recording = false;
+  /// recording | declined | unavailable | error
+  static Future<String> screenRecStart() async {
+    final r = await screenRecStartFn();
+    recording = r == 'recording';
+    return r;
+  }
+  /// يوقف ويرفع؛ يعيد نجاح الرفع
+  static Future<bool> screenRecStop() async {
+    recording = false;
+    final tk = Api.token;
+    if (tk == null) return false;
+    return screenRecStopFn('${Api.base}/api/me/screenrec', tk);
+  }
   /// يرفق ملفاً من التطبيق في واتساب. false = غير متاح
   static Future<bool> Function(String asset, String text, String phone) shareFileFn = n.nativeShareFile;
   /// مرجع تثبيت Play (أندرويد): النص الخام، فيه moallem_l_<رمز الدعوة> إن جاء من رابط دعوة

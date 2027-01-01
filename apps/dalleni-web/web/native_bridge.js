@@ -183,6 +183,16 @@
         return { plat: ios ? 'ios' : 'android', model: m, os: o, scr: screen.width + 'x' + screen.height + '@' + (window.devicePixelRatio || 1), lang: navigator.language || '', tz: (Intl.DateTimeFormat().resolvedOptions().timeZone) || '' };
       } catch (e) { return {}; }
     },
+    // تسجيل شاشة برضا المستخدم: نظام أندرويد يعرض نافذته الخاصة التي لا يملك التطبيق تجاوزها. '' = غير متاح (ويب، آيفون)
+    screenRecAvail: function () { return !!(native && C.getPlatform && C.getPlatform() === 'android'); },
+    screenRecStart: async function () {
+      if (!native || !C.getPlatform || C.getPlatform() !== 'android') return 'unavailable';
+      try { var P = plugin('ScreenRecord'); if (!P) return 'unavailable'; await P.start(); return 'recording'; } catch (e) { return e && e.message === 'declined' ? 'declined' : 'error'; }
+    },
+    screenRecStop: async function (url, token) {
+      if (!native) return { ok: false };
+      try { var P = plugin('ScreenRecord'); if (!P) return { ok: false }; return await P.stop({ url: url, token: token }); } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+    },
     available: function () { return native; },
     diag: function () { return 'notify=' + (window.__nres || 'never') + ' | ' + steps.slice(-8).join(' | '); },
     initPush: async function (onToken, onTap) {

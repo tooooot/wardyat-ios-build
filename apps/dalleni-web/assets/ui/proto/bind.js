@@ -131,9 +131,30 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     o.innerHTML = '<div style="padding:30px;text-align:center">جارٍ التحميل…</div>';
     tapi('/api/admin/users').then(function (j) { USR = (j && j.items) || []; UQ = ''; UK = ''; uDraw(); }).catch(function (e) { o.innerHTML = '<div style="padding:30px;text-align:center"><div>تعذّر التحميل: ' + uesc(e.message) + '</div><div onclick="usrClose()" style="margin-top:12px;color:#233d7b">رجوع</div></div>'; });
   };
+  var SR = 'idle';   // idle | recording | uploading
+  window.addEventListener('message', function (ev) {
+    try {
+      var d0 = JSON.parse(ev.data);
+      if (d0.type !== 'screenrec') return;
+      var st = d0.state;
+      if (st === 'recording') { SR = 'recording'; }
+      else if (st === 'declined') { SR = 'idle'; say('لم يُمنح إذن تسجيل الشاشة'); }
+      else if (st === 'unavailable') { SR = 'idle'; say('تسجيل الشاشة غير متاح على هذا الجهاز'); }
+      else if (st === 'error') { SR = 'idle'; say('تعذّر بدء التسجيل'); }
+      else if (st === 'uploaded') { SR = 'idle'; say('تم رفع التسجيل، شكراً'); }
+      else if (st === 'upload-failed') { SR = 'idle'; say('تعذّر رفع التسجيل'); }
+      window.setRe && window.setRe();
+    } catch (e) {}
+  });
+  window.srGo = function () {
+    if (SR === 'recording') { SR = 'uploading'; setRe(); __H().postMessage(JSON.stringify({ type: 'screenrec', cmd: 'stop' }), '*'); return; }
+    SR = 'recording'; setRe();
+    __H().postMessage(JSON.stringify({ type: 'screenrec', cmd: 'start' }), '*');
+  };
   window.acctRows = function () {
     function row(t, fn, red) { return '<div class=tr onclick="' + fn + '" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
     var h = '<div class=c>';
+    h += '<div class=tr onclick="srGo()" style="cursor:pointer"><div class=tx' + (SR === 'recording' ? ' style="color:#c62828;font-weight:800"' : '') + '>' + (SR === 'idle' ? '🔴 سجّل شاشتك وأرسلها للدعم (يطلب إذن أندرويد)' : SR === 'recording' ? '⏹ إيقاف التسجيل ورفعه' : '⏳ جارٍ الرفع…') + '</div><span>‹</span></div>';
     if (A.role === 'own') {
       h += row('👥 كل المسجّلين: العملاء والفنيون والمحلات', 'usrOpen()');
       h += row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', 'trbToggle()');

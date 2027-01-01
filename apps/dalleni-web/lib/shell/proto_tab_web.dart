@@ -86,6 +86,18 @@ void _listen(BuildContext context, String role) {
           if (m['err'] != null) Eye.I.log('err', '${m['err']}');
           if (m['api'] != null) Eye.I.log('api', '${m['api']}');
           return;
+        case 'screenrec':
+          () async {
+            final cmd = '${m['cmd']}';
+            if (cmd == 'start') {
+              final r = await Native.screenRecStart();
+              _toFrame({'type': 'screenrec', 'state': r});
+            } else if (cmd == 'stop') {
+              final ok = await Native.screenRecStop();
+              _toFrame({'type': 'screenrec', 'state': ok ? 'uploaded' : 'upload-failed'});
+            }
+          }();
+          return;
         case 'prices': _full(context, 'أسعاري', const MyMenuTab()); return;
         case 'techfin': _full(context, 'المالية', const ShellTechFinance()); return;
         case 'oldhome': _full(context, 'إعداداتي', const WorkerDashboardView()); return;
@@ -96,6 +108,11 @@ void _listen(BuildContext context, String role) {
       }
     } catch (_) {}
   }).toJS);
+}
+
+/// رسالة من التطبيق إلى صفحة البروتوتايب (الاتجاه المعاكس لـ_listen)
+void _toFrame(Map<String, Object?> m) {
+  try { _frameEl?.contentWindow?.postMessage(jsonEncode(m).toJS, '*'.toJS); } catch (_) {}
 }
 
 void _full(BuildContext context, String title, Widget body) =>

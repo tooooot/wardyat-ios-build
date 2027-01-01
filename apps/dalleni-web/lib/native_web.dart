@@ -126,6 +126,38 @@ Future<Map<String, String>?> nativeGoogleSignIn(String clientId, String nonce) a
   }
 }
 
+/// يبدأ تسجيل الشاشة بعد إذن أندرويد الحقيقي. القيم: recording | declined | unavailable | error
+Future<String> nativeScreenRecStart() async {
+  try {
+    await _ensureBridge();
+    final n = _n;
+    if (n == null) return 'unavailable';
+    final r = n.callMethod<JSAny?>('screenRecStart'.toJS);
+    if (r == null) return 'unavailable';
+    final v = await (r as JSPromise<JSAny?>).toDart;
+    return v.isA<JSString>() ? (v as JSString).toDart : 'error';
+  } catch (_) {
+    return 'error';
+  }
+}
+
+/// يوقف التسجيل ويرفعه من الجهاز مباشرة للخادم
+Future<bool> nativeScreenRecStop(String url, String token) async {
+  try {
+    await _ensureBridge();
+    final n = _n;
+    if (n == null) return false;
+    final r = n.callMethodVarArgs<JSAny?>('screenRecStop'.toJS, [url.toJS, token.toJS]);
+    if (r == null) return false;
+    final v = await (r as JSPromise<JSAny?>).toDart;
+    if (v == null) return false;
+    final ob = v as JSObject;
+    return ob['ok'].isA<JSBoolean>() && (ob['ok'] as JSBoolean).toDart;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<bool> nativeShareFile(String asset, String text, String phone) async {
   try {
     await _ensureBridge();

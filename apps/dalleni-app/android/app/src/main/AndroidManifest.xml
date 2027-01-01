@@ -6,6 +6,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
         <queries>
         <intent>
@@ -71,6 +73,7 @@
         <receiver android:name=".ChaseActionReceiver" android:exported="false" />
 
         <!-- خدمتنا تحلّ محل خدمة مكوّن الإشعارات (تمتد منها وتمرّر الرسائل العادية إليها) -->
+        <service android:name=".ScreenRecService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />
         <service android:name=".DalleniMessagingService" android:exported="false">
             <intent-filter>
