@@ -45,17 +45,21 @@ def to_web():
         time.sleep(3)
     return False
 def tap_css(x, y):
-    # نقرة أصلية على إحداثيات CSS داخل WebView: نحوّلها إلى بكسلات الشاشة
+    # نقرة أصلية على إحداثيات CSS داخل WebView: نقرأ موضع الـWebView الفعلي على الشاشة (أشرطة النظام تُزيحه) ونحوّل
+    from appium.webdriver.common.appiumby import AppiumBy
+    d.switch_to.context('WEBVIEW_' + PKG)
+    iw = d.execute_script('return innerWidth'); ih = d.execute_script('return innerHeight')
     d.switch_to.context('NATIVE_APP')
     try:
-        win = d.get_window_size()
-        d.switch_to.context('WEBVIEW_' + PKG)
-        iw = d.execute_script('return innerWidth'); ih = d.execute_script('return innerHeight')
-        d.switch_to.context('NATIVE_APP')
-        sc = win['width'] / float(iw); top = win['height'] - ih * sc
-        d.execute_script('mobile: clickGesture', {'x': int(x * sc), 'y': int(top + y * sc)})
+        r = d.find_element(AppiumBy.CLASS_NAME, 'android.webkit.WebView').rect
+        sx_ = r['width'] / float(iw); sy_ = r['height'] / float(ih)
+        d.execute_script('mobile: clickGesture', {'x': int(r['x'] + x * sx_), 'y': int(r['y'] + y * sy_)})
     finally:
         d.switch_to.context('WEBVIEW_' + PKG)
+import hashlib
+def hsh(tag):
+    fs = sorted(f for f in os.listdir(OUT) if f.endswith(f'_{tag}.png'))
+    return hashlib.md5(open(f'{OUT}/{fs[-1]}', 'rb').read()).hexdigest() if fs else None
 try:
     res['webview'] = to_web()
     for role, ntabs, oi in ROLES:
@@ -68,7 +72,9 @@ try:
         tap_css(195 * sx, 165); time.sleep(5); shot(f'{role}_group')
         tap_css(300 * sx, 200); time.sleep(4); shot(f'{role}_person')
         tap_css(104 * sx, 325); time.sleep(5); shot(f'{role}_dm')
-    res['ok'] = True
+        moved = len({hsh(f'{role}_{k}') for k in ('open', 'orders', 'group', 'person', 'dm')}) >= 3; res['steps'][-1]['moved'] = moved
+        if not moved: res.setdefault('notmoved', []).append(role)
+    res['ok'] = not res.get('notmoved')
 except Exception as e:
     res['error'] = repr(e)[:400]
 finally:
