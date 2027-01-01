@@ -8,7 +8,7 @@ curl -s -o "$OUT/host_health.txt" -w 'host healthz %{http_code}\n' http://127.0.
 adb shell 'ping -c1 -W3 moallem.10.0.2.2.nip.io' 2>&1 | head -2 | tee -a "$OUT/diag.txt"
 (echo "== ss"; ss -ltnp | grep -E "8080|node"; echo "== ps"; ps aux | grep -E "node|visual" | grep -v grep | cut -c1-120; echo "== run.log tail"; tail -5 /tmp/vis/run.log; echo "== server.log tail"; tail -5 /tmp/vis/out/server.log) >> "$OUT/diag.txt" 2>&1
 if [ -n "$REHEARSAL" ]; then
-  nohup appium --allow-insecure chromedriver_autodownload > "$OUT/appium.log" 2>&1 &
+  nohup appium --allow-insecure "uiautomator2:chromedriver_autodownload" > "$OUT/appium.log" 2>&1 &
   for i in $(seq 1 40); do curl -s http://127.0.0.1:4723/status >/dev/null && break; sleep 2; done
   LOCAL_APPIUM=1 python3 .github/scripts/dalleni_tour_bs.py
   mkdir -p "$OUT"; cp -r out/* "$OUT"/ 2>/dev/null
