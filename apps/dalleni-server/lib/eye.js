@@ -1,7 +1,7 @@
 // العين (2026-12-09): خط زمني لكل مستخدم: الشاشات والضغطات والخمول والضغطات المتكررة (ضغطة ميتة).
 // الخصوصية: أسماء شاشات ومفاتيح أزرار وأزمنة فقط؛ لا نصوص مكتوبة ولا أرقام ولا محتوى. الحفظ ٣٠ يوماً.
 const fs = require('fs'); const path = require('path');
-const DAYS = 30; const KINDS = new Set(['screen', 'tap', 'idle', 'fg', 'bg', 'rage']);
+const DAYS = 30; const KINDS = new Set(['screen', 'tap', 'idle', 'fg', 'bg', 'rage', 'dead', 'err', 'api', 'toast']);   // dead: ضغطة لم يتغيّر بعدها شيء · err: خطأ JS · api: طلب فشل · toast: رسالة ظهرت للمستخدم
 let DIR = null; let onRage = () => {};
 const taps = new Map();   // did → آخر الضغطات للكشف عن التكرار
 const clip = (s, n) => String(s == null ? '' : s).replace(/[^\p{L}\p{N}_:\-. ]/gu, '').slice(0, n);
@@ -50,4 +50,21 @@ function timeline(userId, devEvents, limit = 200, days = 7) {
   const count = (k) => mine.filter((r) => r.k === k).length;
   return { events: last, summary: { screens: count('screen'), taps: count('tap'), rage: count('rage'), idle: count('idle'), devices: dids.size, last: mine.length ? mine[mine.length - 1].t : null, lastScreen: (mine.filter((r) => r.k === 'screen').pop() || {}).n || null } };
 }
-module.exports = { init, ingest, timeline, purge };
+/** الأجهزة التي فيها خلل (آخر n يوماً): لكل جهاز أعداد الأخطاء والضغطات الميتة والطلبات الفاشلة، وآخر ما فعله قبل أول خلل */
+function defects(days = 2) {
+  const rows = readDays(days); const by = {};
+  for (const r of rows) (by[r.did] = by[r.did] || []).push(r);
+  const bad = new Set(['dead', 'err', 'api', 'rage']); const out = [];
+  for (const [did, evs] of Object.entries(by)) {
+    evs.sort((a, b) => a.t - b.t);
+    const n = {}; for (const e of evs) if (bad.has(e.k)) n[e.k] = (n[e.k] || 0) + 1;
+    if (!Object.keys(n).length) continue;
+    const i = evs.findIndex((e) => bad.has(e.k));
+    out.push({ did, user: (evs.find((e) => e.u) || {}).u || null, role: (evs.find((e) => e.r) || {}).r || null, ver: evs[evs.length - 1].v, counts: n, last: evs[evs.length - 1].t,
+      around: evs.slice(Math.max(0, i - 6), i + 3).map((e) => ({ t: e.t, k: e.k, n: e.n, s: e.s })) });
+  }
+  return out.sort((a, b) => b.last - a.last);
+}
+/** خط زمني لجهاز واحد (لا لمستخدم) */
+function device(did, limit = 300, days = 3) { return readDays(days).filter((r) => r.did === did).slice(-limit); }
+module.exports = { init, ingest, timeline, purge, defects, device };

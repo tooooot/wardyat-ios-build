@@ -361,6 +361,15 @@ function admin(req, res, p, m, body, { send, fail, normPhone, identityFor }) {
     const u = (d().users || {})[x[1]]; if (!u) { fail(res, 404, 'غير موجود'); return true; }
     send(res, 200, { user: { id: u.id, name: u.name || '', role: u.role }, ...require('./eye').timeline(u.id, require('./devdiag').byUser(u.id)) }); return true;
   }
+  if (p === '/eyedefects' && m === 'GET') {   // كل الأجهزة التي فيها خلل (أخطاء، ضغطات ميتة، طلبات فاشلة): للمالك وحده
+    if (!owner) { fail(res, 403, 'للمالك فقط'); return true; }
+    const days = Math.min(14, Math.max(1, Number(url.searchParams.get('days')) || 2));
+    send(res, 200, { days, devices: require('./eye').defects(days).map((x) => ({ ...x, name: ((d().users || {})[x.user] || {}).name || '' })) }); return true;
+  }
+  if ((x = p.match(/^\/eyedev\/([A-Za-z0-9_-]{8,40})$/)) && m === 'GET') {   // خط جهاز واحد كاملاً
+    if (!owner) { fail(res, 403, 'للمالك فقط'); return true; }
+    send(res, 200, { did: x[1], events: require('./eye').device(x[1]) }); return true;
+  }
   if (p === '/people/tree/all' && m === 'GET') { if (!owner) { fail(res, 403, 'للمالك فقط'); return true; } send(res, 200, require('./tree').full()); return true; }
   if ((x = p.match(/^\/people\/tree\/(supervisor|shop|worker|est)\/([^/]+)$/)) && m === 'GET') {   // شجرة الشخص: للمالك وحده
     if (!owner) { fail(res, 403, 'للمالك فقط'); return true; }

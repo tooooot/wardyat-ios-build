@@ -15,6 +15,7 @@ const SCHEME = LOCAL ? 'http' : 'https';
 const host = (role) => LOCAL ? `moallem-lab-${role}.${LOCAL}` : `moallem-lab-${role}.wardyat.net`;
 const PARENT = LOCAL ? `http://moallem.${LOCAL}` : 'https://moallem.wardyat.net';
 const SCENARIOS = [
+  ['msgtab','▶ تبويب الرسائل لكل الأدوار: كل صف وكل أيقونة وإرسال واستلام'],
   ['cycle','▶ دورة الطلب كاملة حتى التحصيل: التتبع والمراسلة الخاصة وبلا قروب'],
   ['buttons','▶ فحص الأزرار: كل زر في كل تبويب يستجيب'],
   ['bigapp','▶ السيناريو الكبير (نسخة التطبيق بلا دعوات)'],
@@ -508,6 +509,47 @@ async function BUTTONS(){
  }
  cap(null,'انتهى الفحص. أزرار بلا استجابة ('+DEAD.length+'): '+(DEAD.join(' | ')||'لا شيء'));
 }
+/* تبويب «الرسائل» لكل الأدوار: فتح كل صف، الكتابة والإرسال، الأيقونات، ووصول الرسالة للطرف الآخر (يكشف «ضغطة لا تفتح شيئاً») */
+async function MSGTAB(){
+ await FULL(0);
+ await fetch(location.pathname.replace(/\/$/,'')+'/seedsupport',{method:'POST'});
+ const MSG={customer:'رسالة من العميل',worker:'رسالة من الفني',shop:'رسالة من المحل',area:'رسالة من المشرف',owner:'رسالة من المالك'};
+ for(const r of ['owner','shop','area','worker','customer']){
+  await tap(r,['الرسائل'],'«'+NAME[r]+'»: يفتح تبويب «الرسائل»',{timeout:15,after:1800});
+  await see(r,['سباكة'],'«'+NAME[r]+'»: قائمة الرسائل فيها محادثة الطلب (ليست فارغة)',25);
+  await tap(r,['ابحث في المحادثات'],'«'+NAME[r]+'»: أيقونة البحث',{opt:1,timeout:5,after:800});
+  await tap(r,['· سباكة','سباكة'],'«'+NAME[r]+'»: يضغط صف محادثة الطلب فيُفتح',{timeout:15,after:2200});
+  try{await see(r,['اكتب رسالة'],'«'+NAME[r]+'»: انفتحت المحادثة وفيها خانة الكتابة',12)}catch(e){if(r==='worker'||r==='area'){await see(r,['للقراءة فقط','مراحل الطلب','سباكة'],'«'+NAME[r]+'»: انفتحت المحادثة للقراءة',8);await tap(r,['رجوع'],'يرجع',{opt:1,timeout:5,after:1200});continue}throw e}
+  await tap(r,['اكتب رسالة'],'«'+NAME[r]+'»: يضغط خانة الكتابة',{timeout:10,after:500});
+  await type(r,MSG[r],'«'+NAME[r]+'»: يكتب «'+MSG[r]+'»');
+  await tap(r,['إرسال'],'«'+NAME[r]+'»: يضغط «إرسال»',{timeout:10,after:1800});
+  await see(r,[MSG[r]],'«'+NAME[r]+'»: رسالته ظهرت في المحادثة',15);
+  await tap(r,['🙂'],'«'+NAME[r]+'»: أيقونة الوجه (الرموز)',{opt:1,timeout:5,after:800});
+  await tap(r,['رجوع'],'«'+NAME[r]+'»: يرجع لقائمة الرسائل',{opt:1,timeout:6,after:1500});
+ }
+ // وصول الرسائل: المالك والعميل يريان رسالة المحل
+ for(const [r,w] of [['owner',MSG.customer],['customer',MSG.shop],['shop',MSG.owner]]){
+  await tap(r,['الرسائل'],'«'+NAME[r]+'»: يعيد فتح «الرسائل»',{opt:1,timeout:8,after:1500});
+  await tap(r,['· سباكة','سباكة'],'«'+NAME[r]+'»: يفتح محادثة الطلب',{timeout:15,after:2200});
+  await see(r,[w],'«'+NAME[r]+'»: وصلته «'+w+'» من الطرف الآخر',25);
+  await tap(r,['رجوع'],'يرجع',{opt:1,timeout:6,after:1500});
+ }
+ // محادثة الدعم: المالك يردّ على العميل من «الرسائل»
+ await tap('owner',['الرسائل'],'المالك: «الرسائل»',{opt:1,timeout:8,after:1500});
+ await see('owner',['راسلنا','عميل تجربة'],'المالك يرى صف «راسلنا» من العميل',25);
+ await tap('owner',['راسلنا','عميل تجربة'],'المالك يضغط صف الدعم فتُفتح محادثته',{timeout:15,after:2200});
+ await see('owner',['اكتب ردّك','السلام عليكم'],'انفتحت محادثة الدعم وفيها رسالة العميل',15);
+ await tap('owner',['اكتب ردّك'],'المالك يضغط خانة الرد',{timeout:10,after:500});
+ await type('owner','اهلا بك كيف اخدمك','المالك يكتب ردّه');
+ await tap('owner',['إرسال'],'المالك يضغط «إرسال»',{timeout:10,after:1800});
+ await see('owner',['اهلا بك كيف اخدمك'],'ردّ المالك ظهر في محادثة الدعم',15);
+ await tap('owner',['🙂'],'المالك: أيقونة الرموز في الدعم',{opt:1,timeout:5,after:800});
+ await tap('owner',['📎'],'المالك: أيقونة المرفق في الدعم',{opt:1,timeout:5,after:1000});
+ await tap('owner',['رجوع'],'المالك يرجع',{opt:1,timeout:6,after:1500});
+ await tap('customer',['الرسائل'],'العميل: «الرسائل»',{opt:1,timeout:8,after:1500});
+ await tap('customer',['راسلنا','الدعم'],'العميل يفتح «راسلنا»',{timeout:15,after:2200});
+ await see('customer',['اهلا بك كيف اخدمك'],'وصل العميل ردّ المالك في «راسلنا»',25);
+}
 async function grpCount(r,expect,c,atLeast){const o=await call(r,'flag',{});if(o.error) fail(r,c,o);if(atLeast?o.n<expect:o.n!==expect) fail(r,c+' — فُتح قروب الطلب '+o.n+' مرة والمتوقع '+expect,{error:'قروب الطلب فُتح خارج المشكلة'});}
 async function cyOpen(r,tab){
  await tap(r,[tab||'الطلبات'],'يفتح «'+(tab||'الطلبات')+'»',{opt:1,timeout:8,after:1500});
@@ -644,7 +686,7 @@ async function GOPEN(r,task){
 }
 async function GS(r,say){ await sleep(2200); N++;KIND='see';cap(r,'الإصبع يشير ويقول: «'+say+'»'); await sleep(1800); }
 const SC={
- dm:DM, tour:TOUR, cycle:CYCLE, buttons:BUTTONS,
+ msgtab:MSGTAB, dm:DM, tour:TOUR, cycle:CYCLE, buttons:BUTTONS,
  complaint:async()=>{
   await FULL();
   await tap('customer',['خيارات أخرى'],'يفتح «خيارات أخرى» داخل قروب الطلب',{opt:1,timeout:5,after:600});
@@ -1695,6 +1737,13 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const who = rl === 'owner' ? { role: 'owner' } : rl === 'area' ? { role: 'area' } : null; const flat = (n, lv) => [lv + n.kind + ':' + n.name + ':' + n.state].concat(...(n.children || []).map((c) => flat(c, lv + '-')));
     let out = { ok: false }; try { const T = require('./teamctl').tree(u, who); out = { ok: true, rows: [].concat(...T.roots.map((n) => flat(n, ''))) }; } catch (e) { out = { ok: false, error: e.message }; }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); return true;
+  }
+  const ssp = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/seedsupport$/);   // عميل المختبر يراسل الدعم (ليظهر صف «راسلنا» في رسائل المالك)
+  if (ssp && req.method === 'POST') {
+    if (ssp[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const uid = (L.users || {}).customer; const u = db.users[uid];
+    if (u) { db.support = db.support || {}; const t = (db.support[uid] = db.support[uid] || { userId: uid, name: u.name || 'عميل', messages: [], at: 0, unread: 0 }); t.messages.push({ id: store.id('s'), from: 'user', text: 'السلام عليكم اريد المساعدة', at: Date.now() }); t.at = Date.now(); t.unread = (t.unread || 0) + 1; store.save(); }
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: !!u })); return true;
   }
   const srv = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/seedreview$/);   // رأي عميل بتعليق على آخر طلب منجز (ليظهر في ملف الفني)
   if (srv && req.method === 'POST') {
