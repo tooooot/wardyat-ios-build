@@ -512,7 +512,7 @@ async function BUTTONS(){
 /* تبويب «الرسائل» لكل الأدوار: فتح كل صف، الكتابة والإرسال، الأيقونات، ووصول الرسالة للطرف الآخر (يكشف «ضغطة لا تفتح شيئاً») */
 async function MSGTAB(){
  await FULL(0);
- await fetch(location.pathname.replace(/\/$/,'')+'/seedsupport',{method:'POST'});
+ await fetch(location.pathname.replace(/\\/$/,'')+'/seedsupport',{method:'POST'});
  const MSG={customer:'رسالة من العميل',worker:'رسالة من الفني',shop:'رسالة من المحل',area:'رسالة من المشرف',owner:'رسالة من المالك'};
  for(const r of ['owner','shop','area','worker','customer']){
   await tap(r,['الرسائل'],'«'+NAME[r]+'»: يفتح تبويب «الرسائل»',{timeout:15,after:1800});
