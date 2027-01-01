@@ -20,7 +20,7 @@ function inbox(user, ctx) {
   const mine = []; const others = []; const closed = [];
   for (const t of Object.values(tickets.all()).sort((a, b) => b.createdAt - a.createdAt).slice(0, 300)) {
     const c = casefile.open(user, t.requestId, ctx); if (!c || !['s', 'a', 'm', 'e'].includes(c.role)) continue;
-    if (c.role === 'm' && c.root.test) continue;
+    if (c.role === 'm' && c.root.test && !user.lab) continue;
     const r = tickets.row(t); const base = { requestId: t.requestId, ticketId: t.id, title: `${r.categoryName || 'شكوى'}`, sub: [r.customerName, r.workerName && `الفني ${r.workerName}`, r.partnerName].filter(Boolean).join(' · '), craft: engine.craftName(c.root.craft), at: t.createdAt };
     const tr = TURN[t.status];
     if (tr) {

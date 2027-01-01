@@ -139,6 +139,14 @@ function items(c) {
       const rw = workerOf(r);
       push({ id: 'rc' + r.id, type: 'money', rid: r.id, receipt: { no: String(r.id).toUpperCase(), amount: r.price, method: r.paymentMethod === 'cash' ? 'كاش' : (r.paymentMethod || 'مدفوع'), by: rw ? rw.name : 'الفني', at: r.paidAt || r.doneAt || r.createdAt, items: ((r.bill && r.bill.items) || []).map((x) => ({ name: x.name, qty: x.qty, price: x.price })) }, text: `🧾 إيصال ${String(r.id).toUpperCase()} · ${r.price} ريال · ${r.paymentMethod === 'cash' ? 'كاش' : (r.paymentMethod || 'مدفوع')} · استلمه ${rw ? rw.name : 'الفني'}`, at: r.paidAt || r.doneAt || r.createdAt });
     }
+    if (r.status === 'done' && r.price > 0) {   // بطاقة «مالية الطلب» الموحّدة: الأرقام نفسها عند كل أطراف القروب (الفني والمحل والمشرف والمالك)، من قيود العمولة ذاتها
+      const led = (d().ledger || []).filter((x) => x.requestId === r.id && x.status !== 'void' && x.kind !== 'compensation');
+      const mn = led.find((x) => !x.kind); const sp = led.find((x) => x.kind === 'supervisor' && !x.comp); const rc = led.find((x) => x.kind === 'recruiter');
+      if (mn) {
+        const platform = Number(mn.commission) || 0; const shopGross = (Number(mn.share) || 0) + (Number(mn.recruitCut) || 0); const sup = sp ? Number(sp.share) || 0 : 0; const rec = rc ? Number(rc.share) || 0 : (Number(mn.recruitCut) || 0);
+        push({ id: 'fs' + r.id, type: 'money', rid: r.id, see: 'tsame', at: (r.paidAt || r.doneAt || r.createdAt) + 1, split: { price: r.price, total: platform + shopGross, platform, platformNet: platform - sup, supervisor: sup, shop: shopGross - rec, recruiter: rec, shopGross, collected: mn.status === 'paid' } });
+      }
+    }
     if (r.confirm) push({ id: 'cf' + r.id, type: 'sys', text: r.confirm.solved ? 'أكد العميل: «انحلت»' : 'قال العميل: «ما انحلت»', at: r.confirm.at, flag: !r.confirm.solved, ok: r.confirm.solved });
   });
   { // انتهاء الضمان: بعد 7 أيام من إنجاز آخر زيارة تُقفل المراسلة ويظهر صندوق الختام في القروب
@@ -294,7 +302,7 @@ function threads(user, ctx = {}) {
   const out = [];
   for (const root of roots) {
     const c = open(user, root.id, ctx); if (!c || !['s', 'a', 'm', 'e'].includes(c.role)) continue;
-    if (c.role === 'm' && root.test) continue;
+    if (c.role === 'm' && root.test && !user.lab) continue;
     const list = items(c); const last = list[list.length - 1] || {};
     const w = workerOf(c.current); const rated = [...c.chain].reverse().find((r) => r.review);
     out.push({ requestId: root.id, title: `${(d().users[root.customerId] || {}).name || 'عميل'} ← ${w ? w.name : 'فني'}`, craft: engine.craftName(root.craft),
