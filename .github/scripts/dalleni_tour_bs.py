@@ -23,7 +23,7 @@ print('uploaded', app_url)
 ROLES = [('owner', 5, 0), ('shop', 5, 0), ('area', 5, 0), ('worker', 6, 1), ('customer', 4, 1)]
 caps = {'platformName': 'android', 'appium:deviceName': DEV['device'], 'appium:platformVersion': DEV['os'], 'appium:app': app_url, 'appium:autoGrantPermissions': True,
         'appium:automationName': 'UiAutomator2', 'appium:newCommandTimeout': 900,
-        'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'tour-real-device', 'sessionName': 'tour', 'video': True, 'debug': True}}
+        'bstack:options': {'userName': U, 'accessKey': K, 'projectName': 'dalleni', 'buildName': 'tour-real-device', 'sessionName': 'tour', 'video': True, 'debug': True, **({'local': 'true'} if os.environ.get('BSLOCAL') else {})}}
 if LOCAL:
     caps = {'platformName': 'android', 'appium:automationName': 'UiAutomator2', 'appium:app': app_url, 'appium:autoGrantPermissions': True, 'appium:newCommandTimeout': 900,
             'appium:chromedriverAutodownload': True}
