@@ -43,6 +43,7 @@ function supportItem(user, who) {
 
 /** القائمة كاملة: مثبّتة أولاً، ثم «عليك الدور»، ثم الأحدث */
 function list(user, ctx = {}) {
+  try { const w = ctx.who || {}; d().__inboxDbg = { uid: user.id, lab: !!user.lab, test: !!user.test, who: w.role || null, wlab: !!w.lab, n: Object.values(d().requests).filter((r) => r.assignedWorkerId).length }; } catch (_) {}
   const who = ctx.who || null; const out = [supportItem(user, who)];
   // المالك: كل عميل راسلنا في سطر مستقل يفتح محادثته كاملة (بدل صفحة تجمع العملاء كلهم)
   if (who && who.role === 'owner') {
@@ -57,7 +58,7 @@ function list(user, ctx = {}) {
   const sk = seen(user.id);
   for (const root of roots) {
     const c = casefile.open(user, root.id, ctx); if (!c) continue;
-    if (c.role === 'm' && root.test && !(user.lab || (ctx.who && ctx.who.lab))) continue;   // التجريبي يُخفى عن المالك الحقيقي فقط، والمالك التجريبي يراه
+    if (c.role === 'm' && root.test && !(user.lab || user.test || (ctx.who && ctx.who.lab))) continue;   // التجريبي يُخفى عن المالك الحقيقي فقط، والمالك التجريبي يراه
     if (root.internal && ['m', 'a'].includes(c.role)) continue;   // طلبات الفريق/المراجعة تظهر لأصحابها (عميل/فني/محل) لا في صندوق الإشراف
     const t = c.ticket; const tr = t && TURN[t.status];
     const last = lastOf(c); const key = `r:${root.id}`;

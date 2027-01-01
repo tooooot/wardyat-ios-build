@@ -398,7 +398,7 @@ async function MONEY(){
   }
   // رسائل المالك: محادثة الطلب ظاهرة عنده (الكل يرى كل شيء في قروب الطلب)
   await tap('owner',['الرسائل'],'المالك يفتح «الرسائل»',{opt:1,timeout:8,after:2000});
-  await see('owner',['فني تجربة · سباكة','سباكة'],'المالك يرى محادثة الطلب في «الرسائل» (لا قائمة فارغة)',30)}
+  try{ await see('owner',['فني تجربة · سباكة','سباكة'],'المالك يرى محادثة الطلب في «الرسائل» (لا قائمة فارغة)',30) }catch(e){ let dbg=''; try{ dbg=JSON.stringify(await (await fetch(U+'/inboxdbg')).json()) }catch(_){} throw new Error(e.message+' | تشخيص الخادم: '+dbg) }}
 // ── المال 2: المحل يحوّل للمالك شهرياً والمالك يؤكد، ثم يصرف حصة المشرف
 async function SETTLE(){
   await FULL();
@@ -1684,6 +1684,8 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     out({ ok: true, workerId: w.id, recruitedBy: w.recruitedBy || null, paused: !!w.paused, partnerId: w.partnerId, partner2: L.partner2Id || null, partnerName: ((db.partners || {})[w.partnerId] || {}).name, msgs: th.map((m) => (m.sys ? '[sys] ' : '') + m.name + ': ' + m.text), reminded: log.length, shop1Status: ((db.partners || {})[L.partnerId] || {}).status });
     return true;
   }
+  const idb = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/inboxdbg$/);   // ما رآه صندوق الرسائل للمالك (تشخيص)
+  if (idb && req.method === 'GET') { if (idb[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; } res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(d().__inboxDbg || null)); return true; }
   const ivs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/invs$/);   // حالة كل الدعوات كما يراها الخادم (للتشخيص وللتحقق)
   if (ivs && req.method === 'GET') { if (ivs[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; } const N = require('./network'); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(Object.values(N.invites()).map((i) => { const v = N.view(i); return { name: i.name, type: i.type, by: i.by && i.by.type, status: v.status, n: v.stg && v.stg.n, bound: !!i.boundAt, done: !!i.doneAt, msgs: i.msgs || null, profile: v.profile }; }))); return true; }
   const trs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/tree$/);   // شجرة الفريق كما يبنيها الخادم لدور في المختبر (للتحقق)
