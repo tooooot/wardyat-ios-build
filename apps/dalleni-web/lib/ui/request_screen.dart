@@ -758,8 +758,10 @@ class _RequestScreenState extends State<RequestScreen> {
           SizedBox(width: 90, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
           for (var i = 1; i <= 5; i++) IconButton(key: Key('star_${label == 'قيّم الفني' ? 'w' : 's'}_$i'), onPressed: () => setState(() => on(i.toDouble())), icon: Icon(i <= v ? Icons.star : Icons.star_border, color: Colors.amber[700])),
         ]);
+    // قرار واحد في كل مرة: «انحلت؟» (في بطاقة التقرير) ثم «دفعت؟» ثم التقييم؛ لا تتكدس الثلاثة في ورقة واحدة
+    if (r['askSolved'] == true && r['solved'] == null) return const [];
+    if (_paidBox(r) != null) return [_paidBox(r)!];
     return [
-      if (_paidBox(r) != null) _paidBox(r)!,
       const Text('انتهت الخدمة. كيف كانت؟', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
       const Text('لمسة النجمة ترسل تقييمك', style: TextStyle(color: Color(0xFF454E66))),
