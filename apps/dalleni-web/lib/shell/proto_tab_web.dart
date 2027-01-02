@@ -14,6 +14,7 @@ import 'route_cover.dart';
 import 'tech_profile.dart';
 import 'cust_profile.dart';
 import '../ui/account.dart' show AccountScreen;
+import '../ui/login.dart' show needLogin;
 import '../ui/tickets_admin.dart' show TicketsAdminScreen;
 import '../ui/worker_menu.dart' show MyMenuTab;
 import '../ui/worker_home.dart' show WorkerDashboardView;
@@ -53,6 +54,7 @@ void _listen(BuildContext context, String role) {
       final m = jsonDecode((raw as JSString).toDart) as Map;
       if (!context.mounted) return;
       switch (m['type']) {
+        case 'login': needLogin(context); return;   // زائر ضغط ما يحتاج حساباً
         case 'logout': session.logout(); return;
         case 'delete': AccountScreen.deleteFlow(context); return;
         case 'toast': Eye.I.log('toast', '${m['text']}'.length > 50 ? '${m['text']}'.substring(0, 50) : '${m['text']}'); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${m['text']}'))); return;

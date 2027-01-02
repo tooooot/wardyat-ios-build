@@ -519,8 +519,15 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 (function () {
   var RC = {}, RCH = {}, RCID = null, TM = null; window.RCCAT = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // الزائر (بلا حساب): أي عمل يحتاج حساباً يفتح شاشة الدخول داخل التطبيق
+  window.__askLogin = function () { var n = Date.now(); if (window.__alT && n - window.__alT < 1500) return; window.__alT = n; try { __H().postMessage(JSON.stringify({ type: 'login' }), '*'); } catch (e) {} };
+  document.addEventListener('click', function (e) {
+    if (!window.APP || window.APP.token) return; var nv = e.target && e.target.closest && e.target.closest('#nav > div'); if (!nv) return;
+    if (/الرئيسية/.test(nv.innerText || '')) return; e.preventDefault(); e.stopPropagation(); window.__askLogin();
+  }, true);
   function api(p, o) {
-    var P = window.APP; o = o || {}; o.headers = { authorization: 'Bearer ' + P.token, 'content-type': 'application/json' };
+    var P = window.APP; o = o || {};
+    if (!P || !P.token) { window.__askLogin(); return Promise.reject(new Error('سجّل الدخول أولاً')); } o.headers = { authorization: 'Bearer ' + P.token, 'content-type': 'application/json' };
     return fetch(P.api + p, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
   }
   function say(t) { try { __H().postMessage(JSON.stringify({ type: 'toast', text: t }), '*'); } catch (e) {} }
