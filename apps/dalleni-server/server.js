@@ -1664,7 +1664,7 @@ problems.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'da
   for (const u of staffUsers()) { const w = identityFor(String(u.email).toLowerCase()); if (w && w.role === 'owner') ping(u.id, { ...msg, data: { type: 'alerts' }, tag: 'problem', urgent: true }); }
 });
 devdiag.onEvent(problems.event);
-eye.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), (u, r) => problems.crash('ضغطات متكررة بلا استجابة', `${(u && u.name) || 'زائر'}: زر «${r.n}» في شاشة «${r.s || '؟'}» ضُغط ٣ مرات في ١٠ ثوانٍ`, 'العين'));
+eye.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), (u, r) => { if (u && u.emailVerified && OWNER_EMAILS().includes(String(u.email || '').toLowerCase())) return; problems.crash('ضغطات متكررة بلا استجابة', `${(u && u.name) || 'زائر'}: زر «${r.n}» في شاشة «${r.s || '؟'}» ضُغط ٣ مرات في ١٠ ثوانٍ`, 'العين'); });
 try { require('./lib/outbox').clearHeld(); } catch (e) { console.error('clearHeld', e.message); }
 try { network.settle(); } catch (e) { console.error('settle', e.message); }
 // المحل لم يعترض 3 أيام بعد تسجيل الصرف: تُعتبر وصلت (قرار المالك 2026-12-12)؛ «لم تصلني» تبقى متاحة قبلها

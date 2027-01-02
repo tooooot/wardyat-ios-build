@@ -8,6 +8,8 @@ from playwright.sync_api import sync_playwright
 SERVER = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(sys.argv[2]); SCN = sys.argv[3]
 PORT = 8080; SEC = 'a' * 24; PREV = 'scn-prev'; DOM = os.environ.get('LAB_DOM', 'lab.test')
 MAXS = {'msgtab': 2700, 'mega': 19000, 'mega2': 19000, 'mega3': 19000, 'tour': 1500, 'cycle': 1500, 'buttons': 3300, 'crowd': 800, 'rmsup': 500, 'complaint': 900, 'team': 600, 'autoack': 1100, 'settle': 1100, 'money': 1300, 'rteam': 360, 'rworker': 300, 'rshop': 300, 'rshopw': 300, 'full': 700, 'low': 700, 'chase': 900, 'cancel': 400, 'nofind': 900, 'big': 6000}
+if SCN == 'bundled':
+    os.execvp(sys.executable, [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bundled_proof.py'), SERVER, OUT])
 os.makedirs(OUT, exist_ok=True)
 DB = os.path.join(OUT, '..', 'vis-db'); os.makedirs(DB, exist_ok=True)
 json.dump({'users': {}, 'sessions': {}, 'workers': {}, 'shops': {}, 'partners': {}, 'requests': {}, 'referrals': {}, 'otps': {}, 'outbox': [], 'seq': 0,
