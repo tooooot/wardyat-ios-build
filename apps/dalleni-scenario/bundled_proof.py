@@ -53,6 +53,7 @@ def local(route):   # الغلاف: ملف من الحزمة، وأي مسار �
 def remote(route):   # الخادم الحقيقي ← الخادم المعزول
     rq = route.request
     if rq.method == 'OPTIONS': return route.fulfill(status=204, headers=CORS)
+    if '/api/stream' in rq.url: return route.fulfill(status=204, headers=CORS)
     path = rq.url.split('://', 1)[1]; path = '/' + (path.split('/', 1)[1] if '/' in path else '')
     try:
         r = route.fetch(url=f'http://127.0.0.1:{PORT}{path}', headers={**rq.headers, 'origin': 'https://localhost', 'host': f'moallem.{DOM}:{PORT}'})
@@ -86,29 +87,36 @@ try:
             except Exception: return ''
         def shot(n): pg.screenshot(path=os.path.join(OUT, n + '.png'))
         def tab(name):
-            proto().get_by_text(name, exact=True).last.click(); pg.wait_for_timeout(600)
+            try: proto().locator('#nav').get_by_text(name, exact=True).first.click(timeout=8000)
+            except Exception: proto().locator(':visible', has_text=name).get_by_text(name, exact=True).last.click(timeout=8000)
+            pg.wait_for_timeout(600)
         def settle(sec=20):
             for _ in range(sec):
                 if 'جارٍ التحميل' not in text(): return True
                 pg.wait_for_timeout(1000)
             return False
+        def steps():
+            s = settle()    ; t = text(); shot('1-orders')
+            checks.append(('الطلبات تحمّلت', s and ('سباكة' in t or 'لا طلبات بعد' in t), t[:160].replace('\n', ' ')))
+            tab('المالية'); s = settle(); t = text(); shot('2-finance')
+            checks.append(('المالية تحمّلت', s and 'مستحق على المحلات' in t, t[:160].replace('\n', ' ')))
+            tab('الرسائل'); pg.wait_for_timeout(5000); t = text(); shot('3-messages')
+            checks.append(('الرسائل حقيقية لا نموذج', 'محل النور' not in t and 'تسريب المطبخ' not in t, t[:160].replace('\n', ' ')))
+            tab('فريقي'); pg.wait_for_timeout(1500)
+            try: tab('شجرة فريق')
+            except Exception as e: log('زر الشجرة', repr(e)[:80])
+            s = settle(); t = text(); shot('4-tree')
+            checks.append(('شجرة الفريق تحمّلت', s and 'جارٍ التحميل' not in t, t[:160].replace('\n', ' ')))
+            tab('الطلبات'); pg.wait_for_timeout(3000); shot('5-orders-again')
         pg.wait_for_timeout(4000)
-        s = settle(); t = text(); shot('1-orders')
-        checks.append(('الطلبات تحمّلت', s and ('سباكة' in t or 'لا طلبات بعد' in t), t[:160].replace('\n', ' ')))
-        tab('المالية'); s = settle(); t = text(); shot('2-finance')
-        checks.append(('المالية تحمّلت', s and 'مستحق على المحلات' in t, t[:160].replace('\n', ' ')))
-        tab('الرسائل'); pg.wait_for_timeout(5000); t = text(); shot('3-messages')
-        checks.append(('الرسائل حقيقية لا نموذج', 'محل النور' not in t and 'تسريب المطبخ' not in t, t[:160].replace('\n', ' ')))
-        tab('فريقي'); pg.wait_for_timeout(1500)
-        try: tab('شجرة فريق')
-        except Exception as e: log('زر الشجرة', repr(e)[:80])
-        s = settle(); t = text(); shot('4-tree')
-        checks.append(('شجرة الفريق تحمّلت', s and 'جارٍ التحميل' not in t, t[:160].replace('\n', ' ')))
-        tab('الطلبات'); pg.wait_for_timeout(3000); shot('5-orders-again')
+        try:
+            steps()
+        except Exception as e:
+            checks.append(('استثناء', False, repr(e)[:200]))
         video = pg.video; ctx.close()
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', video.path(), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', os.path.join(OUT, 'full.mp4')], timeout=600)
         b.close()
-    ok = all(c[1] for c in checks)
+    ok = bool(checks) and all(c[1] for c in checks)
 except Exception as e:
     checks.append(('استثناء', False, repr(e)[:200]))
 for c in checks: log('✔' if c[1] else '✘', c[0], '|', c[2])
