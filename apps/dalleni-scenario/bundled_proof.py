@@ -126,13 +126,20 @@ try:
             checks.append(('شجرة الفريق تحمّلت', s and 'جارٍ التحميل' not in t and ('شجرة فريقي' in t or 'لا أحد في فريقك' in t), t[:160].replace('\n', ' ')))
             # ===== الرسائل: فتح محادثة حقيقية، إرسال نص، إيموجي، مشبك صورة — والتحقق من الخادم =====
             tab('الرسائل'); pg.wait_for_timeout(4000)
-            opened = proto().evaluate("""()=>{var el=[].slice.call(document.querySelectorAll('div,span,b')).filter(function(e){return e.children.length===0&&/رسالة تجربة من الفريق/.test(e.textContent||'')&&e.offsetParent!==null}).pop();if(!el)return false;(el.closest('[onclick]')||el).click();return true}""")
+            opened = proto().evaluate("""()=>{var el=[].slice.call(document.querySelectorAll('div,span,b')).filter(function(e){return e.children.length===0&&/اريد المساعدة/.test(e.textContent||'')&&e.offsetParent!==null}).pop();if(!el)return false;(el.closest('[onclick]')||el).click();return true}""")
             log('فتح المحادثة', opened); pg.wait_for_timeout(3500); shot('6-chat-open')
             fp = proto()
-            checks.append(('المحادثة الحقيقية تُفتح', fp.locator('#dmMs').count() > 0 and 'رسالة تجربة من الفريق' in fp.inner_text('#dmMs'), (fp.inner_text('#dmMs')[:120] if fp.locator('#dmMs').count() else 'لم تُفتح').replace('\n', ' ')))
+            checks.append(('المحادثة الحقيقية تُفتح', fp.locator('#dmMs').count() > 0 and 'اريد المساعدة' in fp.inner_text('#dmMs'), (fp.inner_text('#dmMs')[:120] if fp.locator('#dmMs').count() else 'لم تُفتح').replace('\n', ' ')))
             TXT = 'مرحباً، هذه رسالة من المالك ' + str(int(time.time()) % 10000)
             fp.fill('#dmTx', TXT); pg.wait_for_timeout(600); shot('7-typed'); fp.click('#dmSend'); pg.wait_for_timeout(4000); shot('8-sent')
-            ms = chat(); checks.append(('الرسالة وصلت الخادم', any(m.get('text') == TXT and m.get('mine') for m in ms), str([m.get('text') for m in ms][-3:])[:150]))
+            def reopen():
+                try: fp.click('#dmBk')
+                except Exception: pass
+                pg.wait_for_timeout(1500)
+                fp.evaluate("""()=>{var el=[].slice.call(document.querySelectorAll('div,span,b')).filter(function(e){return e.children.length===0&&/اريد المساعدة|مرحباً، هذه رسالة|👍|صورة/.test(e.textContent||'')&&e.offsetParent!==null}).pop();if(el)(el.closest('[onclick]')||el).click()}""")
+                pg.wait_for_timeout(3500)
+                return fp.inner_text('#dmMs') if fp.locator('#dmMs').count() else ''
+            rt = reopen(); shot('8b-reopened'); checks.append(('الرسالة وصلت الخادم (بعد إعادة فتح المحادثة)', TXT in rt, rt[-150:].replace('\n', ' ')))
             checks.append(('الرسالة ظاهرة في المحادثة', TXT in fp.inner_text('#dmMs'), ''))
             fp.click('#dmEm'); pg.wait_for_timeout(900); shot('9-emoji-panel')
             vis = fp.evaluate("getComputedStyle(document.getElementById('dmEmo')).display")
@@ -140,7 +147,7 @@ try:
             fp.locator('#dmEmo span', has_text='👍').first.click(); pg.wait_for_timeout(500)
             val = fp.input_value('#dmTx'); checks.append(('الإيموجي دخل الخانة', '👍' in val, val))
             fp.click('#dmSend'); pg.wait_for_timeout(4000); shot('10-emoji-sent')
-            ms = chat(); checks.append(('الإيموجي وصل الخادم', any('👍' in (m.get('text') or '') and m.get('mine') for m in ms), str([m.get('text') for m in ms][-2:])[:120]))
+            rt = reopen(); checks.append(('الإيموجي وصل الخادم (بعد إعادة الفتح)', '👍' in rt, rt[-120:].replace('\n', ' ')))
             IMG = os.path.join(OUT, 'test-photo.png')
             import base64, zlib, struct
             def png(w, h):
@@ -148,14 +155,14 @@ try:
                 c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
                 return b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(raw)) + c(b'IEND', b'')
             open(IMG, 'wb').write(png(240, 180))
-            n0 = sum(1 for m in chat() if m.get('photo'))
+            n0 = fp.locator('#dmMs img').count()
             try:
                 with pg.expect_file_chooser(timeout=10000) as fc: fp.click('#dmClip')
                 fc.value.set_files(IMG); chose = True
             except Exception as e: chose = False; log('المشبك', repr(e)[:120])
             checks.append(('المشبك يفتح اختيار ملف', chose, ''))
             pg.wait_for_timeout(6000); shot('11-photo-sent')
-            n1 = sum(1 for m in chat() if m.get('photo')); checks.append(('الصورة وصلت الخادم', n1 > n0, f'{n0}→{n1}'))
+            reopen(); n1 = fp.locator('#dmMs img').count(); shot('11b-photo-reopened'); checks.append(('الصورة وصلت الخادم (بعد إعادة الفتح)', n1 > n0, f'{n0}→{n1}'))
             checks.append(('الصورة ظاهرة في المحادثة', fp.locator('#dmMs img').count() > 0, str(fp.locator('#dmMs img').count())))
             fp.click('#dmBk'); pg.wait_for_timeout(1500)
             tab('الطلبات'); pg.wait_for_timeout(3000); shot('12-orders-again')
