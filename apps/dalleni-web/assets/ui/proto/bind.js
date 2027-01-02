@@ -327,7 +327,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
         return;
       }
       var N = window.parent && window.parent.dalleniNative;
-      if (N && N.pickContact) { N.pickContact().then(function (c) { if (!add(c)) tsay('لم تُختر جهة'); else { tsay('أُضيف · اختر غيره أو اضغط «أضِف الكل»'); } draw(); }); return; }
+      if (N && N.pickContact) { N.pickContact().then(function (c) { if (c && c.error) { tsay(c.error === 'no_contacts_app' ? 'لا يوجد تطبيق جهات اتصال في جوالك: اكتب الاسم والرقم' : 'تعذّر فتح جهات الاتصال: اكتب الاسم والرقم'); return; } if (!add(c)) tsay('لم تُختر جهة'); else { tsay('أُضيف · اختر غيره أو اضغط «أضِف الكل»'); } draw(); }); return; }
     } catch (e) {}
     tsay('اختيار جهات الاتصال غير متاح هنا: اكتب الاسم والرقم');
   };
@@ -535,7 +535,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   }, true);
   function api(p, o) {
     var P = window.APP; o = o || {};
-    if (!P || !P.token) { window.__askLogin(); return Promise.reject(new Error('سجّل الدخول أولاً')); } o.headers = { authorization: 'Bearer ' + P.token, 'content-type': 'application/json' };
+    if (!P || !P.token) { if (o.method && o.method !== 'GET') window.__askLogin(); return Promise.reject(new Error('سجّل الدخول أولاً')); }   // التحميل في الخلفية لا يفتح نافذة الدخول؛ فعل المستخدم فقط o.headers = { authorization: 'Bearer ' + P.token, 'content-type': 'application/json' };
     return fetch(P.api + p, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
   }
   function say(t) { try { __H().postMessage(JSON.stringify({ type: 'toast', text: t }), '*'); } catch (e) {} }
@@ -1082,7 +1082,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     var go = function () {
       var i = document.getElementById('dmTx'), t = i.value.trim(); if (!t) return;
       var b = document.getElementById('dmSend'); b.style.opacity = '.5';
-      cfg.send(t).then(function () { i.value = ''; first = 1; load(); }).catch(function (e) { say(e.message || 'تعذّر الإرسال'); }).then(function () { b.style.opacity = ''; });
+      cfg.send(t).then(function () { i.value = ''; first = 1; try { var em0 = document.getElementById('dmEmo'); if (em0) em0.style.display = 'none'; } catch (e) {} load(); })   // بعد الإرسال تُغلق لوحة الإيموجي.catch(function (e) { say(e.message || 'تعذّر الإرسال'); }).then(function () { b.style.opacity = ''; });
     };
     document.getElementById('dmSend').onclick = go;
     document.getElementById('dmTx').onkeydown = function (e) { if (e.key === 'Enter') go(); };
@@ -1732,21 +1732,24 @@ document.addEventListener('click', function (e) {
    ويبدأ الإرشاد بنفسه عند كل فتح للتطبيق وكل 3 دقائق، دون أن يقاطع نافذة مفتوحة أو إرشاداً جارياً ===== */
 (function () {
   var B = window.__bh, A = window.APP; if (!B || !A || !A.token || !/^(tech|shop|sup|own)$/.test(A.role)) return;
-  var GAP = 3 * 60 * 1000, last = {};
+  var GAP = 10 * 60 * 1000, last = {}, VMN = {};   // عند كل فتح للتطبيق، ثم كل 10 دقائق ما دام السبب قائماً
+  fetch('voice/guide.json').then(function (r) { return r.json(); }).then(function (j) { VMN = j || {}; }).catch(function () {});
   var st = document.createElement('style'); st.textContent = '@keyframes gcNagP{0%{box-shadow:0 0 0 0 #e53935aa}70%{box-shadow:0 0 0 10px #e5393500}100%{box-shadow:0 0 0 0 #e5393500}}#gcNag{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:#e53935;border:2px solid #fff;animation:gcNagP 1.2s infinite;pointer-events:none}';
   document.head.appendChild(st);
   var dot = function (on) { var h = document.getElementById('gcH'); if (!h) return; var e = document.getElementById('gcNag'); if (on && !e) { e = document.createElement('i'); e.id = 'gcNag'; h.appendChild(e); } if (!on && e) e.remove(); };
   var busy = function () { return !!(window.GC || document.getElementById('gcMenu') || document.getElementById('dmPg') || document.getElementById('prSheet') || document.getElementById('prsPg')); };
-  var fire = function (key, say, task) {
+  var fire = function (key, say, task, voice) {
     if (busy() || Date.now() - (last[key] || 0) < GAP) return;
     last[key] = Date.now(); (window.__nagLog = window.__nagLog || []).push(key);
     try { window.parent.postMessage(JSON.stringify({ type: 'eye', tap: 'guide_nag:' + key }), '*'); } catch (e) {}
-    B.say(say); setTimeout(function () { if (!busy() && window.gcStartKey) window.gcStartKey(task); }, 2200);
+    B.say(say); var f = VMN[voice || say], wait = 2200;
+    if (f) { try { var au = new Audio('voice/' + f); au.play().catch(function () {}); wait = 6500; } catch (e) {} }   // الجملة الأولى بصوت، ثم يبدأ الإرشاد بعدها
+    setTimeout(function () { if (!busy() && window.gcStartKey) window.gcStartKey(task); }, wait);
   };
   var check = function () {
     B.api('/api/me/guide-nag').then(function (j) {
       window.__nag = j; var c = j.collect && j.collect.due, t = j.team && j.team.need; NEED = !!(c || t); dot(NEED);
-      if (c) fire('collect', j.collect.say, j.collect.task); else if (t) fire('team', j.team.say, j.team.task);
+      if (c) fire('collect', j.collect.say, j.collect.task, j.collect.voice); else if (t) fire('team', j.team.say, j.team.task, j.team.voice);
     }).catch(function () {});
   };
   var NEED = false; setInterval(function () { dot(NEED); }, 1500);   // المرشد يعيد رسم أيقونته أثناء الإرشاد فتُرسم النقطة من جديد
