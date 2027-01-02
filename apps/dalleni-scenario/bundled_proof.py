@@ -87,9 +87,8 @@ try:
             except Exception: return ''
         def shot(n): pg.screenshot(path=os.path.join(OUT, n + '.png'))
         def tab(name):
-            try: proto().locator('#nav').get_by_text(name, exact=True).first.click(timeout=8000)
-            except Exception: proto().locator(':visible', has_text=name).get_by_text(name, exact=True).last.click(timeout=8000)
-            pg.wait_for_timeout(600)
+            hit = proto().evaluate("""(n)=>{var all=[].slice.call(document.querySelectorAll('#nav *, .tr, .btn, div, span, b'));var el=all.filter(function(e){return (e.textContent||'').trim()===n&&e.offsetParent!==null}).pop();if(!el){var nv=document.getElementById('nav');el=nv&&[].slice.call(nv.children).filter(function(e){return (e.textContent||'').indexOf(n)>=0})[0]}if(!el)return false;el.click();return true}""", name)
+            log('ضغط', name, hit); pg.wait_for_timeout(700)
         def settle(sec=20):
             for _ in range(sec):
                 if 'جارٍ التحميل' not in text(): return True
