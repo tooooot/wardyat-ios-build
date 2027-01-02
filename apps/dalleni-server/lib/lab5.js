@@ -1209,7 +1209,7 @@ const SC={
  nag:async()=>{
   const U=location.pathname.replace(/\\/$/,'');
   const NS=async(st)=>await (await fetch(U+'/nagset?state='+st,{method:'POST'})).json();
-  const waitNag=async(r,pred,msg,sec=120)=>{ let g={}; for(let i=0;i<sec/3;i++){ g=await call(r,'nag',{}); if(pred(g)) return g; await sleep(3000);} fail(r,msg+' — '+JSON.stringify(g).slice(0,160),{error:'مرشدك'}); };
+  const waitNag=async(r,pred,msg,sec=120)=>{ let g={}; for(let i=0;i<sec/3;i++){ g=await call(r,'nag',{}); if(pred(g)) return g; await sleep(3000);} fail(r,msg+' — '+JSON.stringify(g&&g.nag?{c:g.nag.collect,t:g.nag.team&&g.nag.team.need,dot:g.dot,log:g.log}:g).slice(0,260),{error:'مرشدك'}); };
   { const sd=await NS('offline'); if(!sd.ok) fail('shop','تجهيز: لا فني في فريق المحل',{error:'nagset'}); }
   rl('shop'); rl('area'); await sleep(9000);
   N++;KIND='see';cap('shop','فريق المحل كله غير متصل: مرشدك يجب أن يلحّ على المحل والمشرف');await sleep(1500);

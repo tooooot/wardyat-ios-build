@@ -36,6 +36,11 @@ function collect(user, who, shop, now) {
     return { due, role: 'own', shops: shops.length, workers: mine.length, say: due ? 'اليوم يوم التحصيل. راجع المالية: ما على المحلات والفنيين، واصرف حصص الشهر' : '', task: 'v2_collect_o' };
   }
   if (who && who.role === 'area') {
+    // من شجرة المشرف نفسها (ما يراه بعينه): كل فني تحته عليه مبلغ وصل دوره للمشرف أو بعده ولم يغطِّه إيصال
+    const walk = (n, acc) => { if (n.kind === 'worker') acc.push(n.id); (n.children || []).forEach((c) => walk(c, acc)); return acc; };
+    const ids = []; ((require('./teamctl').tree(user, who).roots) || []).forEach((r) => walk(r, ids));
+    const late = ids.filter((id) => { const w0 = d().workers[id]; const s = w0 && col.stageOf(w0, now); return s && !s.covered && s.amount > 0 && (s.stage === 'supervisor' || s.stage === 'manager'); });
+    const all = new Set([...mine.map((i) => i.workerId), ...late]); mine.length = 0; all.forEach((x) => mine.push({ workerId: x }));
     const due = mine.length > 0;
     return { due, role: 'sup', workers: mine.length, say: due ? `يوم التحصيل: ${mine.length} من فريقك لم يسددوا بعد. افتح شجرة فريقك وذكّر من عليه المبلغ` : '', task: 'v2_collect_a' };
   }
