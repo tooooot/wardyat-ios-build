@@ -90,7 +90,7 @@ try:
             return '\n'.join(out)
         def shot(n): pg.screenshot(path=os.path.join(OUT, n + '.png'))
         def tab(name):
-            hit = proto().evaluate("""(n)=>{var all=[].slice.call(document.querySelectorAll('#nav *, .tr, .btn, div, span, b'));var el=all.filter(function(e){return (e.textContent||'').trim()===n&&e.offsetParent!==null}).pop();if(!el){var nv=document.getElementById('nav');el=nv&&[].slice.call(nv.children).filter(function(e){return (e.textContent||'').indexOf(n)>=0})[0]}if(!el)return false;el.click();return true}""", name)
+            hit = proto().evaluate("""(n)=>{var all=[].slice.call(document.querySelectorAll('#nav *, .tr, .btn, div, span, b'));var el=all.filter(function(e){return (e.textContent||'').replace(/\\s+/g,' ').trim()===n&&e.offsetParent!==null}).pop();if(!el)el=all.filter(function(e){return e.children.length===0&&(e.textContent||'').indexOf(n)>=0&&e.offsetParent!==null}).pop();if(!el){var nv=document.getElementById('nav');el=nv&&[].slice.call(nv.children).filter(function(e){return (e.textContent||'').indexOf(n)>=0})[0]}if(!el)return false;el.click();return true}""", name)
             log('ضغط', name, hit); pg.wait_for_timeout(700)
         def settle(sec=20):
             for _ in range(sec):
@@ -103,12 +103,12 @@ try:
             tab('المالية'); s = settle(); t = text(); shot('2-finance')
             checks.append(('المالية تحمّلت', s and 'مستحق على المحلات' in t, t[:160].replace('\n', ' ')))
             tab('الرسائل'); pg.wait_for_timeout(5000); t = text(); shot('3-messages')
-            checks.append(('الرسائل حقيقية لا نموذج', 'محل النور' not in t and 'تسريب المطبخ' not in t, t[:160].replace('\n', ' ')))
+            vt = proto().inner_text('body'); checks.append(('الرسائل حقيقية لا نموذج', 'محل النور' not in vt and 'تسريب المطبخ' not in vt and 'عميل تجربة' in vt, t[:160].replace('\n', ' ')))
             tab('فريقي'); pg.wait_for_timeout(1500)
             try: tab('شجرة فريق')
             except Exception as e: log('زر الشجرة', repr(e)[:80])
             s = settle(); t = text(); shot('4-tree')
-            checks.append(('شجرة الفريق تحمّلت', s and 'جارٍ التحميل' not in t, t[:160].replace('\n', ' ')))
+            checks.append(('شجرة الفريق تحمّلت', s and 'جارٍ التحميل' not in t and ('شجرة فريقي' in t or 'لا أحد في فريقك' in t), t[:160].replace('\n', ' ')))
             tab('الطلبات'); pg.wait_for_timeout(3000); shot('5-orders-again')
         pg.wait_for_timeout(4000)
         try:
