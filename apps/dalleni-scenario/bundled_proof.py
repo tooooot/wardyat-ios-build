@@ -83,8 +83,11 @@ try:
             pg.wait_for_timeout(1000)
         fr = proto(); log('إطار الواجهة', bool(fr))
         def text():
-            try: return proto().inner_text('body')
-            except Exception: return ''
+            out = []
+            for f in pg.frames:
+                try: out.append(f.inner_text('body'))
+                except Exception: pass
+            return '\n'.join(out)
         def shot(n): pg.screenshot(path=os.path.join(OUT, n + '.png'))
         def tab(name):
             hit = proto().evaluate("""(n)=>{var all=[].slice.call(document.querySelectorAll('#nav *, .tr, .btn, div, span, b'));var el=all.filter(function(e){return (e.textContent||'').trim()===n&&e.offsetParent!==null}).pop();if(!el){var nv=document.getElementById('nav');el=nv&&[].slice.call(nv.children).filter(function(e){return (e.textContent||'').indexOf(n)>=0})[0]}if(!el)return false;el.click();return true}""", name)
