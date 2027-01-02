@@ -334,6 +334,26 @@ function uploadVideo(req, res) {
     return send(res, 200, { token, size: buf.length });
   });
 }
+// ---------- تسجيل الشاشة (برضا المستخدم من نظام التشغيل) ----------
+const SCREENREC_MAX = 80e6;
+function uploadScreenRec(req, res) {
+  const user = authUser(req); if (!user) { req.resume(); return fail(res, 401, 'سجّل الدخول أولاً'); }
+  if (Number(req.headers['content-length'] || 0) > SCREENREC_MAX) { req.resume(); return fail(res, 413, 'الملف كبير جداً'); }
+  const chunks = []; let size = 0; let over = false;
+  req.on('data', (c) => { size += c.length; if (size > SCREENREC_MAX) { over = true; chunks.length = 0; } else if (!over) chunks.push(c); });
+  req.on('end', () => {
+    if (over) return fail(res, 413, 'الملف كبير جداً');
+    const buf = Buffer.concat(chunks);
+    if (buf.length < 1000 || buf.slice(4, 8).toString('latin1') !== 'ftyp') return fail(res, 400, 'ملف غير صالح');
+    const dir = dataDir('screenrec');
+    const mine = fs.readdirSync(dir).filter((f) => f.startsWith(user.id + '-')).sort();
+    while (mine.length >= 5) { try { fs.unlinkSync(path.join(dir, mine.shift())); } catch (_) {} }   // يبقى آخر 5 تسجيلات لكل مستخدم فقط
+    const name = `${user.id}-${Date.now()}.mp4`;
+    fs.writeFileSync(path.join(dir, name), buf);
+    audit('screenrec', { name: user.name || user.role, size: buf.length });
+    return send(res, 200, { ok: true, size: buf.length });
+  });
+}
 function attachVideo(r, user, token) {
   if (!/^[A-Za-z0-9_]+-[a-f0-9]{16}$/.test(String(token || '')) || !String(token).startsWith(user.id + '-')) return;
   const dir = dataDir('videos');
@@ -396,6 +416,7 @@ async function api(req, res, url) {
     }
   }
   if (p === '/api/upload/video' && m === 'POST') return uploadVideo(req, res);
+  if (p === '/api/me/screenrec' && m === 'POST') return uploadScreenRec(req, res);
   { const vm = p.match(/^\/api\/v\/([^/]+)$/); if (vm && m === 'GET') return streamVideo(req, res, url, vm[1]); }
   let body = {};
   if (m === 'POST') { try { body = await readBody(req); } catch (e) { return fail(res, e.big ? 413 : 400, e.big ? 'الطلب كبير جداً' : 'bad body'); } }
