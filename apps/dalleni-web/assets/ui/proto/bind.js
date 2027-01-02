@@ -90,7 +90,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (/هويتك|صورتك/.test(t)) return window.myProfile();
     if (/أسعار/.test(t)) { TAB = 'pr'; return draw(); }
     if (/زميل|دعوة|شجرتك/.test(t)) { TAB = 'team'; return draw(); }
-    host('profile');
+    TAB = 'prof'; draw();   // لا «ملفي» القديمة
   };
   var CLM = false, TRB = false;
   window.clmToggle = function () { CLM = !CLM; draw(); if (window.setRe) setRe(); };
@@ -132,6 +132,14 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     tapi('/api/admin/users').then(function (j) { USR = (j && j.items) || []; UQ = ''; UK = ''; uDraw(); }).catch(function (e) { o.innerHTML = '<div style="padding:30px;text-align:center"><div>تعذّر التحميل: ' + uesc(e.message) + '</div><div onclick="usrClose()" style="margin-top:12px;color:#233d7b">رجوع</div></div>'; });
   };
   var SR = 'idle';   // idle | recording | uploading
+  // نقر الإشعار (من التطبيق): يفتح قروب الطلب أو الرسائل في الواجهة الجديدة، لا الصفحات القديمة
+  window.addEventListener('message', function (ev) {
+    try { var p0 = JSON.parse(ev.data); if (p0.type !== 'push') return; var pd = p0.data || {}, pt = String(pd.type || ''), pid = String(pd.id || '');
+      if (/^(support|team|dm|chat|tchat)$/.test(pt) && !(pt === 'chat' && pid && /^r/.test(pid))) { TAB = 'msg'; FL = 0; NB = 0; PP = null; return draw(); }
+      if (pid && window.openReal && !/^(shop|area|dues|payment|collect|actions|alerts)$/.test(pt)) return window.openReal(pid);
+      if (/^(dues|payment|collect)$/.test(pt)) { TAB = 'fin'; return draw(); }
+    } catch (e) {}
+  });
   window.addEventListener('message', function (ev) {
     try {
       var d0 = JSON.parse(ev.data);
@@ -414,7 +422,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       var rows = [['طلبات بعمولة', FINR.orders], ['محصّل من الفنيين (ريال)', FINR.collectedFromWorkers], ['مستحق على المحلات والفنيين (ريال)', FINR.dueFromWorkers], ['حصة المنصة (ريال)', FINR.platformShare], ['حصص الكفلاء المستحقة (ريال)', FINR.sponsorAccrued], ['حصص الكفلاء المعلّقة (ريال)', FINR.sponsorHeld], ['حصص الكفلاء المدفوعة (ريال)', FINR.sponsorPaid]];
       var h = '<div class=hero style="margin:12px"><small>مستحق على المحلات والفنيين (ريال)</small><b>' + n(FINR.dueFromWorkers) + ' ريال</b></div><div class=c>';
       rows.forEach(function (r) { h += '<div class=tr><div class=tx>' + r[0] + '</div><b>' + n(r[1]) + '</b></div>'; });
-      h += '</div><div class=btn onclick="host(\'finance\')">افتح الشاشة المالية الكاملة</div>';
+      h += '</div>';   // «الشاشة المالية الكاملة» القديمة أُزيلت (لا صفحات قديمة)
       return h;
     };
     var FINF = 0, FINT = 0;
