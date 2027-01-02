@@ -1726,3 +1726,29 @@ document.addEventListener('click', function (e) {
     '#gcH{font-size:22px;line-height:1;padding:0!important}';
   document.head.appendChild(s);
 })();
+
+/* ===== «مرشدك» يلحّ (أمر المالك 2027-01-02): لا يهدأ مع المحل والمشرف حتى يتصل واحد من فريقهما على الأقل،
+   ويلحّ على كل الأدوار يوم التحصيل حتى يُسدَّد. نقطة حمراء نابضة على أيقونة المرشد ما دام السبب قائماً،
+   ويبدأ الإرشاد بنفسه عند كل فتح للتطبيق وكل 3 دقائق، دون أن يقاطع نافذة مفتوحة أو إرشاداً جارياً ===== */
+(function () {
+  var B = window.__bh, A = window.APP; if (!B || !A || !A.token || !/^(tech|shop|sup|own)$/.test(A.role)) return;
+  var GAP = 3 * 60 * 1000, last = {};
+  var st = document.createElement('style'); st.textContent = '@keyframes gcNagP{0%{box-shadow:0 0 0 0 #e53935aa}70%{box-shadow:0 0 0 10px #e5393500}100%{box-shadow:0 0 0 0 #e5393500}}#gcNag{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:#e53935;border:2px solid #fff;animation:gcNagP 1.2s infinite;pointer-events:none}';
+  document.head.appendChild(st);
+  var dot = function (on) { var h = document.getElementById('gcH'); if (!h) return; var e = document.getElementById('gcNag'); if (on && !e) { e = document.createElement('i'); e.id = 'gcNag'; h.appendChild(e); } if (!on && e) e.remove(); };
+  var busy = function () { return !!(window.GC || document.getElementById('gcMenu') || document.getElementById('dmPg') || document.getElementById('prSheet') || document.getElementById('prsPg')); };
+  var fire = function (key, say, task) {
+    if (busy() || Date.now() - (last[key] || 0) < GAP) return;
+    last[key] = Date.now(); (window.__nagLog = window.__nagLog || []).push(key);
+    try { window.parent.postMessage(JSON.stringify({ type: 'eye', tap: 'guide_nag:' + key }), '*'); } catch (e) {}
+    B.say(say); setTimeout(function () { if (!busy() && window.gcStartKey) window.gcStartKey(task); }, 2200);
+  };
+  var check = function () {
+    B.api('/api/me/guide-nag').then(function (j) {
+      window.__nag = j; var c = j.collect && j.collect.due, t = j.team && j.team.need; dot(!!(c || t));
+      if (c) fire('collect', j.collect.say, j.collect.task); else if (t) fire('team', j.team.say, j.team.task);
+    }).catch(function () {});
+  };
+  setTimeout(check, 5000); setInterval(check, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { last = {}; setTimeout(check, 1500); } });
+})();
