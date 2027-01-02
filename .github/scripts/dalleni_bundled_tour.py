@@ -55,7 +55,7 @@ out.forEach(function (D) {
     var cs = D.d.defaultView.getComputedStyle(e); if (cs.visibility === 'hidden' || cs.display === 'none') return;
     if (mode === 'css') { if (!best) best = { x: x, y: y, l: 0 }; return; }
     var t = (e.innerText || '').replace(/\s+/g, ' ').trim();
-    if (mode === 'text') { if (t && t.length < 40 && t.indexOf(want) >= 0 && (!best || t.length < best.l)) best = { x: x, y: y, l: t.length }; }
+    if (mode === 'text') { if (t && t.length < 70 && t.indexOf(want) >= 0 && (!best || t.length < best.l)) best = { x: x, y: y, l: t.length }; }
     if (mode === 'nav') { t = t.replace(/[0-9]+/g, ' ').split(' ').filter(function (w) { return w && !/^[a-z_]+$/.test(w); }).join(' '); if (t === want && y > innerHeight - 110 && (!best || r.width * r.height > best.l)) best = { x: x, y: y, l: r.width * r.height }; }
     if (mode === 'card') { if (e.hasAttribute('onclick') && y > 110 && y < innerHeight - 120 && r.height >= 44 && r.height <= 170 && r.width > innerWidth * 0.6 && (!best || y < best.y)) best = { x: x, y: y, l: 0 }; }
   });
@@ -112,10 +112,14 @@ try:
     time.sleep(8)
     href = d.execute_script('return location.href'); check('الواجهة من داخل التطبيق (https://localhost)', href.startswith('https://localhost'), href)
     # ===== الزائر قبل الدخول: يجب أن يرى واجهة العميل المعتمدة، لا الصفحة القديمة =====
-    time.sleep(10); shot('guest_home')
+    for _ in range(12):
+        if 'وش اللي خربان' in page_text(): break
+        time.sleep(3)
+    time.sleep(4); shot('guest_home')
     src = d.execute_script("var f=document.querySelector('iframe');return f?(f.src||''):''") or ''
     gt = page_text()
     check('الزائر يرى واجهة العميل الجديدة (لا القديمة)', 'role=cust' in src and 'وش اللي خربان' in gt, src[-60:])
+    log('الزائر: تبويبات', bottom_tabs())
     if tap_on('طلباتي', 'nav', 5):
         shot('guest_orders_tap'); gt2 = page_text()
         check('الزائر: «طلباتي» تطلب الدخول ولا تفتح الطلبات', 'طلباتي ·' not in gt2, gt2[:80].replace('\n', ' '))
