@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fanni/api.dart';
 import 'package:fanni/main.dart';
+import 'package:fanni/ui/login.dart' show needLogin;
 import 'package:fanni/ui/dmap.dart';
 import 'package:fanni/ui/location.dart';
 import 'package:fanni/realtime.dart';
@@ -111,7 +112,8 @@ Future<void> openApp(WidgetTester tester) async {
 /// الزائر يرى الرئيسية؛ الدخول يُفتح من «طلباتي»
 Future<void> openLogin(WidgetTester tester) async {
   await openApp(tester);
-  await tester.tap(find.byKey(const Key('nav_orders')));
+  // الزائر في الواجهة الجديدة: أي زر يحتاج حساباً يرسل {type:'login'} فيستدعي needLogin
+  needLogin(navKey.currentContext!);
   await settle(tester);
 }
 

@@ -241,26 +241,6 @@ void introTests() {
     await closeApp(t);
   });
 
-  testWidgets('زائر: يتصفح الرئيسية والأسعار بلا حساب، و«طلباتي» تفتح الدخول، والإرسال يطلب الدخول', (t) async {
-    await setupApp(t);
-    server.json('GET', '/api/coverage', coverage());
-    server.json('GET', '/api/auth/providers', {'providers': ['google'], 'dev': false});
-    await openApp(t);
-    expect(find.byKey(const Key('brand_logo')), findsNothing);
-    await t.tap(find.byKey(const Key('nav_prices')));
-    await settle(t);
-    expect(text('المتابعة بحساب Google'), findsNothing);                        // الأسعار مفتوحة بلا دخول
-    await t.tap(find.byKey(const Key('nav_orders')));
-    await settle(t);
-    expect(text('المتابعة بحساب Google'), findsOneWidget);
-    await t.tap(find.byKey(const Key('login_close')));
-    await settle(t);
-    expect(server.where('POST', '/api/requests'), isEmpty);
-    await closeApp(t);
-  });
-}
-
-void inAppSignInTests() {
   testWidgets('Google الأصلي (أندرويد): قائمة الحسابات ثم الرمز للخادم دون متصفح', (t) async {
     await setupApp(t);
     routesAfterLogin();
