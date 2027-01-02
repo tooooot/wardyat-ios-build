@@ -90,7 +90,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     if (/هويتك|صورتك/.test(t)) return window.myProfile();
     if (/أسعار/.test(t)) { TAB = 'pr'; return draw(); }
     if (/زميل|دعوة|شجرتك/.test(t)) { TAB = 'team'; return draw(); }
-    host('profile');
+    TAB = 'prof'; draw();   // لا «ملفي» القديمة
   };
   var CLM = false, TRB = false;
   window.clmToggle = function () { CLM = !CLM; draw(); if (window.setRe) setRe(); };
@@ -132,6 +132,14 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
     tapi('/api/admin/users').then(function (j) { USR = (j && j.items) || []; UQ = ''; UK = ''; uDraw(); }).catch(function (e) { o.innerHTML = '<div style="padding:30px;text-align:center"><div>تعذّر التحميل: ' + uesc(e.message) + '</div><div onclick="usrClose()" style="margin-top:12px;color:#233d7b">رجوع</div></div>'; });
   };
   var SR = 'idle';   // idle | recording | uploading
+  // نقر الإشعار (من التطبيق): يفتح قروب الطلب أو الرسائل في الواجهة الجديدة، لا الصفحات القديمة
+  window.addEventListener('message', function (ev) {
+    try { var p0 = JSON.parse(ev.data); if (p0.type !== 'push') return; var pd = p0.data || {}, pt = String(pd.type || ''), pid = String(pd.id || '');
+      if (/^(support|team|dm|chat|tchat)$/.test(pt) && !(pt === 'chat' && pid && /^r/.test(pid))) { TAB = 'msg'; FL = 0; NB = 0; PP = null; return draw(); }
+      if (pid && window.openReal && !/^(shop|area|dues|payment|collect|actions|alerts)$/.test(pt)) return window.openReal(pid);
+      if (/^(dues|payment|collect)$/.test(pt)) { TAB = 'fin'; return draw(); }
+    } catch (e) {}
+  });
   window.addEventListener('message', function (ev) {
     try {
       var d0 = JSON.parse(ev.data);
@@ -319,7 +327,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
         return;
       }
       var N = window.parent && window.parent.dalleniNative;
-      if (N && N.pickContact) { N.pickContact().then(function (c) { if (!add(c)) tsay('لم تُختر جهة'); else { tsay('أُضيف · اختر غيره أو اضغط «أضِف الكل»'); } draw(); }); return; }
+      if (N && N.pickContact) { N.pickContact().then(function (c) { if (c && c.error) { tsay(c.error === 'no_contacts_app' ? 'لا يوجد تطبيق جهات اتصال في جوالك: اكتب الاسم والرقم' : 'تعذّر فتح جهات الاتصال: اكتب الاسم والرقم'); return; } if (!add(c)) tsay('لم تُختر جهة'); else { tsay('أُضيف · اختر غيره أو اضغط «أضِف الكل»'); } draw(); }); return; }
     } catch (e) {}
     tsay('اختيار جهات الاتصال غير متاح هنا: اكتب الاسم والرقم');
   };
@@ -414,7 +422,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       var rows = [['طلبات بعمولة', FINR.orders], ['محصّل من الفنيين (ريال)', FINR.collectedFromWorkers], ['مستحق على المحلات والفنيين (ريال)', FINR.dueFromWorkers], ['حصة المنصة (ريال)', FINR.platformShare], ['حصص الكفلاء المستحقة (ريال)', FINR.sponsorAccrued], ['حصص الكفلاء المعلّقة (ريال)', FINR.sponsorHeld], ['حصص الكفلاء المدفوعة (ريال)', FINR.sponsorPaid]];
       var h = '<div class=hero style="margin:12px"><small>مستحق على المحلات والفنيين (ريال)</small><b>' + n(FINR.dueFromWorkers) + ' ريال</b></div><div class=c>';
       rows.forEach(function (r) { h += '<div class=tr><div class=tx>' + r[0] + '</div><b>' + n(r[1]) + '</b></div>'; });
-      h += '</div><div class=btn onclick="host(\'finance\')">افتح الشاشة المالية الكاملة</div>';
+      h += '</div>';   // «الشاشة المالية الكاملة» القديمة أُزيلت (لا صفحات قديمة)
       return h;
     };
     var FINF = 0, FINT = 0;
@@ -519,8 +527,15 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
 (function () {
   var RC = {}, RCH = {}, RCID = null, TM = null; window.RCCAT = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // الزائر (بلا حساب): أي عمل يحتاج حساباً يفتح شاشة الدخول داخل التطبيق
+  window.__askLogin = function () { var n = Date.now(); if (window.__alT && n - window.__alT < 1500) return; window.__alT = n; try { __H().postMessage(JSON.stringify({ type: 'login' }), '*'); } catch (e) {} };
+  document.addEventListener('click', function (e) {
+    if (!window.APP || window.APP.token) return; var nv = e.target && e.target.closest && e.target.closest('#nav > div'); if (!nv) return;
+    if (/الرئيسية/.test(nv.innerText || '')) return; e.preventDefault(); e.stopPropagation(); window.__askLogin();
+  }, true);
   function api(p, o) {
-    var P = window.APP; o = o || {}; o.headers = { authorization: 'Bearer ' + P.token, 'content-type': 'application/json' };
+    var P = window.APP; o = o || {};
+    if (!P || !P.token) { if (o.method && o.method !== 'GET') window.__askLogin(); return Promise.reject(new Error('سجّل الدخول أولاً')); }   // التحميل في الخلفية لا يفتح نافذة الدخول؛ فعل المستخدم فقط o.headers = { authorization: 'Bearer ' + P.token, 'content-type': 'application/json' };
     return fetch(P.api + p, o).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
   }
   function say(t) { try { __H().postMessage(JSON.stringify({ type: 'toast', text: t }), '*'); } catch (e) {} }
@@ -1067,7 +1082,7 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
     var go = function () {
       var i = document.getElementById('dmTx'), t = i.value.trim(); if (!t) return;
       var b = document.getElementById('dmSend'); b.style.opacity = '.5';
-      cfg.send(t).then(function () { i.value = ''; first = 1; load(); }).catch(function (e) { say(e.message || 'تعذّر الإرسال'); }).then(function () { b.style.opacity = ''; });
+      cfg.send(t).then(function () { i.value = ''; first = 1; try { var em0 = document.getElementById('dmEmo'); if (em0) em0.style.display = 'none'; } catch (e) {} load(); })   // بعد الإرسال تُغلق لوحة الإيموجي.catch(function (e) { say(e.message || 'تعذّر الإرسال'); }).then(function () { b.style.opacity = ''; });
     };
     document.getElementById('dmSend').onclick = go;
     document.getElementById('dmTx').onkeydown = function (e) { if (e.key === 'Enter') go(); };
@@ -1710,4 +1725,34 @@ document.addEventListener('click', function (e) {
     '.dd{background:#cfd5e3}.dd.d{background:#233d7b}.dd.cur{border-color:#233d7b;color:#233d7b}' +
     '#gcH{font-size:22px;line-height:1;padding:0!important}';
   document.head.appendChild(s);
+})();
+
+/* ===== «مرشدك» يلحّ (أمر المالك 2027-01-02): لا يهدأ مع المحل والمشرف حتى يتصل واحد من فريقهما على الأقل،
+   ويلحّ على كل الأدوار يوم التحصيل حتى يُسدَّد. نقطة حمراء نابضة على أيقونة المرشد ما دام السبب قائماً،
+   ويبدأ الإرشاد بنفسه عند كل فتح للتطبيق وكل 3 دقائق، دون أن يقاطع نافذة مفتوحة أو إرشاداً جارياً ===== */
+(function () {
+  var B = window.__bh, A = window.APP; if (!B || !A || !A.token || !/^(tech|shop|sup|own)$/.test(A.role)) return;
+  var GAP = 10 * 60 * 1000, last = {}, VMN = {};   // عند كل فتح للتطبيق، ثم كل 10 دقائق ما دام السبب قائماً
+  fetch('voice/guide.json').then(function (r) { return r.json(); }).then(function (j) { VMN = j || {}; }).catch(function () {});
+  var st = document.createElement('style'); st.textContent = '@keyframes gcNagP{0%{box-shadow:0 0 0 0 #e53935aa}70%{box-shadow:0 0 0 10px #e5393500}100%{box-shadow:0 0 0 0 #e5393500}}#gcNag{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:#e53935;border:2px solid #fff;animation:gcNagP 1.2s infinite;pointer-events:none}';
+  document.head.appendChild(st);
+  var dot = function (on) { var h = document.getElementById('gcH'); if (!h) return; var e = document.getElementById('gcNag'); if (on && !e) { e = document.createElement('i'); e.id = 'gcNag'; h.appendChild(e); } if (!on && e) e.remove(); };
+  var busy = function () { return !!(window.GC || document.getElementById('gcMenu') || document.getElementById('dmPg') || document.getElementById('prSheet') || document.getElementById('prsPg')); };
+  var fire = function (key, say, task, voice) {
+    if (busy() || Date.now() - (last[key] || 0) < GAP) return;
+    last[key] = Date.now(); (window.__nagLog = window.__nagLog || []).push(key);
+    try { window.parent.postMessage(JSON.stringify({ type: 'eye', tap: 'guide_nag:' + key }), '*'); } catch (e) {}
+    B.say(say); var f = VMN[voice || say], wait = 2200;
+    if (f) { try { var au = new Audio('voice/' + f); au.play().catch(function () {}); wait = 6500; } catch (e) {} }   // الجملة الأولى بصوت، ثم يبدأ الإرشاد بعدها
+    setTimeout(function () { if (!busy() && window.gcStartKey) window.gcStartKey(task); }, wait);
+  };
+  var check = function () {
+    B.api('/api/me/guide-nag').then(function (j) {
+      window.__nag = j; var c = j.collect && j.collect.due, t = j.team && j.team.need; NEED = !!(c || t); dot(NEED);
+      if (c) fire('collect', j.collect.say, j.collect.task, j.collect.voice); else if (t) fire('team', j.team.say, j.team.task, j.team.voice);
+    }).catch(function () {});
+  };
+  var NEED = false; setInterval(function () { dot(NEED); }, 1500);   // المرشد يعيد رسم أيقونته أثناء الإرشاد فتُرسم النقطة من جديد
+  setTimeout(check, 5000); setInterval(check, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { last = {}; setTimeout(check, 1500); } });
 })();
