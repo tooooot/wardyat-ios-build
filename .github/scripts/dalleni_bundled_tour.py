@@ -78,7 +78,14 @@ def tap(x, y):
             w = d.get_window_size(); sb = nb = 0
             try: bars = d.execute_script('mobile: getSystemBars'); sb = bars.get('statusBar', {}).get('height', 0); nb = bars.get('navigationBar', {}).get('height', 0)
             except Exception: pass
-            r = {'x': 0, 'y': sb, 'width': w['width'], 'height': w['height'] - sb - nb}; res['wv_fallback'] = res.get('wv_fallback', 0) + 1
+            # مقياس واحد من العرض، والمحاذاة من أسفل (الشريط السفلي ثبت صحيحاً بها)؛ الأعلى يتبع بلا انحراف
+            sc = w['width'] / float(iw); bottom = w['height'] - nb
+            r = {'x': 0, 'y': bottom - ih * sc, 'width': w['width'], 'height': ih * sc}; res['wv_fallback'] = res.get('wv_fallback', 0) + 1
+            if res['wv_fallback'] == 1:
+                try:
+                    src = d.page_source; import re as _re
+                    res['wv_classes'] = sorted(set(_re.findall(r'class="([^"]+)"', src)))[:30]; res['wv_bars'] = [sb, nb, w, iw, ih]
+                except Exception as e: res['wv_classes'] = repr(e)[:120]
         d.execute_script('mobile: clickGesture', {'x': int(r['x'] + x * r['width'] / float(iw)), 'y': int(r['y'] + y * r['height'] / float(ih))})
     finally: web()
 def find(want, mode='text'):
