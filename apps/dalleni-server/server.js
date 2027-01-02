@@ -972,6 +972,8 @@ async function api(req, res, url) {
     const uid0 = user.id; account.remove(user); network.release((x) => x.userId === uid0);   // دعوته المربوطة تعود قابلة للربط، لا تبقى مربوطة بحساب محذوف
     return send(res, 200, { ok: true });
   }
+  // «مرشدك» يلحّ: فريق بلا متصل (المحل/المشرف) ويوم التحصيل (كل الأدوار). الواجهة تلحّ ولا تهدأ حتى يزول السبب
+  if (p === '/api/me/guide-nag' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; return send(res, 200, require('./lib/guidenag').forUser(user, who)); }
   if (p === '/api/me/notices' && m === 'GET') { const who = user.emailVerified && user.email ? identityFor(String(user.email).toLowerCase()) : null; const out = require('./lib/notices').forUser(user, Date.now(), { owner: !!who && who.role === 'owner', area: !!who && who.role === 'area' });
     // الموظف يرى في الجرس ما في «اليوم» أيضاً، وكل سطر يفتح موضعه
     if (who) { const cards = require('./lib/actions').compute(who, { inScope, userInScope }).cards; out.items = [...cards.filter((c) => c.count > 0).map((c) => ({ kind: 'action', title: `${c.title} (${c.count})`, sub: (c.tops || []).join(' · '), go: c.go, urgent: c.sev === 'critical' })), ...out.items].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0)).slice(0, 30); }

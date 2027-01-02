@@ -38,6 +38,7 @@ const SCENARIOS = [
   ['recruit1','▶ ١/٣ المالك يدعو مشرفاً بمراحل الدعوة ← يسجّل ← يكمل ملفه (رفع حقيقي) ← يدعو محلاً ← يسجّل ويكمل ملفه ← يظهران في الشجرتين'],
   ['recruit2','▶ ٢/٣ المحل يدعو فنياً ← يسجّل ويكمل ملفه ← يراسل مديريه من ملفيهما ← يدعو زميلاً فينضم'],
   ['recruit3','▶ ٣/٣ طلب عميل بدورته الكاملة ثم تحكم المشرف: مراسلة وإيقاف وتذكير ونقل عمال وانتهاء الضمان'],
+  ['nag','▶ مرشدك يلحّ: على المحل والمشرف حتى يتصل واحد من فريقهما، وعلى كل الأدوار يوم التحصيل حتى السداد'],
   ['teamctl','▶ التحكم بالفريق: المشرف يراسل فنيه، يوقفه ويشغّله، يذكّره بالتحصيل، ويوقف المحل وينقل عماله إلى محل بديل'],
   ['monitor','▶ مراقبة الطلب لحظة بلحظة: المحل والمشرف والمالك يفتحون قروب الطلب الجديد ويرون كل حدث يظهر عندهم'],
   ['grouponly','▶ قروب الطلب وحده: العميل يفتحه ويوسّع كل صندوق ويتخذ إجراءً من داخله (الدورة تُجرى قبل البداية فقط لتجهيز الطلب)'],
@@ -1205,6 +1206,34 @@ const SC={
   await GS('area','اضغط مراسلة خاصة'); await tap('area',['مراسلة خاصة'],'يضغط «مراسلة خاصة»',{timeout:10,after:2000});
   await see('area',['🙂'],'فتحت المحادثة الموحّدة',15);
   N++;KIND='see';cap('area','انتهت مهام المشرف بإرشاد الإصبع');await sleep(2500)},
+ nag:async()=>{
+  const U=location.pathname.replace(/\\/$/,'');
+  const NS=async(st)=>await (await fetch(U+'/nagset?state='+st,{method:'POST'})).json();
+  const waitNag=async(r,pred,msg,sec=120)=>{ let g={}; for(let i=0;i<sec/3;i++){ g=await call(r,'nag',{}); if(pred(g)) return g; await sleep(3000);} fail(r,msg+' — '+JSON.stringify(g).slice(0,160),{error:'مرشدك'}); };
+  { const sd=await NS('offline'); if(!sd.ok) fail('shop','تجهيز: لا فني في فريق المحل',{error:'nagset'}); }
+  rl('shop'); rl('area'); await sleep(9000);
+  N++;KIND='see';cap('shop','فريق المحل كله غير متصل: مرشدك يجب أن يلحّ على المحل والمشرف');await sleep(1500);
+  await waitNag('shop',g=>g.dot&&g.log.indexOf('team')>=0,'المحل: لم تظهر النقطة الحمراء ولم يبدأ مرشدك وحده');
+  N++;KIND='see';cap('shop','✔ مرشدك بدأ وحده عند المحل: «لا أحد من فريقك متصل» + نقطة حمراء نابضة');await sleep(4000);
+  await waitNag('area',g=>g.dot&&g.log.indexOf('team')>=0,'المشرف: لم يلحّ وفريقه بلا متصل');
+  N++;KIND='see';cap('area','✔ مرشدك يلحّ على المشرف أيضاً');await sleep(4000);
+  rl('shop'); await sleep(9000);
+  await waitNag('shop',g=>g.log.indexOf('team')>=0,'المحل: لم يعد يلحّ بعد إعادة فتح التطبيق');
+  N++;KIND='see';cap('shop','✔ لا يهدأ: أعاد فتح التطبيق فألحّ من جديد');await sleep(3000);
+  { const s2=await NS('online'); if(!s2.ok) fail('shop','تجهيز: اتصال الفني',{error:'nagset'}); }
+  N++;KIND='see';cap('worker','الفني صار متصلاً');await sleep(2000);
+  rl('shop'); rl('area'); await sleep(9000);
+  await waitNag('shop',g=>g.nag&&g.nag.team&&!g.nag.team.need&&!g.dot,'المحل: بقي يلحّ بعد أن اتصل الفني');
+  await waitNag('area',g=>g.nag&&g.nag.team&&!g.nag.team.need&&!g.dot,'المشرف: بقي يلحّ بعد اتصال الفريق');
+  N++;KIND='see';cap('shop','✔ هدأ مرشدك: في الفريق واحد متصل');await sleep(3000);
+  { const s3=await NS('due'); if(!s3.ok) fail('owner','تجهيز: يوم التحصيل',{error:'nagset'}); }
+  const RS=['worker','shop','area','owner']; RS.forEach(rl); await sleep(10000);
+  N++;KIND='see';cap('owner','يوم التحصيل: على الفني عمولة فات موعدها');await sleep(1500);
+  for(const r of RS){ await waitNag(r,g=>g.dot&&g.log.indexOf('collect')>=0,'لم يلحّ يوم التحصيل'); N++;KIND='see';cap(r,'✔ مرشدك يلحّ يوم التحصيل');await sleep(3500); }
+  { const s4=await NS('paid'); if(!s4.ok) fail('owner','تجهيز: السداد',{error:'nagset'}); }
+  RS.forEach(rl); await sleep(10000);
+  for(const r of RS) await waitNag(r,g=>g.nag&&!(g.nag.collect&&g.nag.collect.due)&&!g.dot,'بقي يلحّ بعد السداد');
+  N++;KIND='see';cap('owner','✔ سُدّدت العمولة: هدأ مرشدك عند الجميع');await sleep(3000)},
  teamctl:async()=>{
   const U=location.pathname.replace(/\\/$/,'');
   const ST=async()=>await (await fetch(U+'/teamstate')).json();
@@ -1708,6 +1737,18 @@ function handle(req, res, url, { dir, sha, previewCookie, districts }) {
     const r0 = Object.values(db.requests || {}).filter((x) => lab.has(x.customerId) && x.status === 'done').sort((a, b) => b.createdAt - a.createdAt)[0];
     if (r0) { r0.doneAt = Date.now() - 8 * 86400e3; store.save(); }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: !!r0 })); return true;
+  }
+  const ngs = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/nagset$/);   // سيناريو «مرشدك يلحّ»: فريق غير متصل/متصل، ويوم التحصيل/السداد
+  if (ngs && req.method === 'POST') {
+    if (ngs[1] !== secret(dir)) { res.writeHead(404); res.end(); return true; }
+    const db = d(); const L = db.lab5 || {}; const w = db.workers[L.workerId]; const stt = url.searchParams.get('state'); const out = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (!w) { out({ ok: false }); return true; }
+    const team = Object.values(db.workers || {}).filter((x) => x.partnerId && x.partnerId === w.partnerId);
+    if (stt === 'offline') team.forEach((x) => { x.online = false; });
+    if (stt === 'online') w.online = true;
+    if (stt === 'due') { db.commissions = (db.commissions || []).filter((c) => c.id !== 'lab-nag'); db.commissions.push({ id: 'lab-nag', workerId: w.id, requestId: 'lab-nag', amount: 75, status: 'due', at: Date.now() - 40 * 86400e3, dueAt: Date.now() - 6 * 86400e3, kind: 'commission' }); }
+    if (stt === 'paid') { (db.commissions || []).forEach((c) => { if (c.workerId === w.id && c.status === 'due') { c.status = 'paid'; c.paidAt = Date.now(); } }); }
+    store.save(); out({ ok: true, team: team.length, state: stt }); return true;
   }
   const st = url.pathname.match(/^\/lab5\/([a-f0-9]{24})\/(seedteam|teamstate)$/);   // تجهيز/قراءة سيناريو التحكم بالفريق: مستحق على الفني + محل بديل، ثم الحالة من قاعدة البيانات
   if (st && (req.method === 'POST' || st[2] === 'teamstate')) {

@@ -70,10 +70,10 @@ function scopeOf(user, who) {
   };
 }
 
-function listFor(user, who, now = Date.now()) {
+function listFor(user, who, now = Date.now(), opts = {}) {
   const role = scopeOf(user, who); const items = [];
   for (const id of new Set((d().commissions || []).filter((c) => c.status === 'due').map((c) => c.workerId))) {
-    const w = d().workers[id]; if (!w || w.test) continue; const mine = role(w); if (!mine) continue;
+    const w = d().workers[id]; if (!w || (w.test && !opts.test)) continue; const mine = role(w); if (!mine) continue;
     const s = stageOf(w, now); const p = partnerOf(w); const last = ((d().collectionLog || {})[id] || []).slice(-1)[0] || null;
     const rejected = (d().payments || []).filter((x) => x.workerId === id).sort((a, b) => b.at - a.at)[0];
     items.push({ workerId: id, name: w.name || '', phone: w.phone || null, shop: p ? p.name : null, lang: w.lang || 'ar', ...s, as: mine,
