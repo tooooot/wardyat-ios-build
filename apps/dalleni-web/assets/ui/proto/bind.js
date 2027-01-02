@@ -1745,10 +1745,11 @@ document.addEventListener('click', function (e) {
   };
   var check = function () {
     B.api('/api/me/guide-nag').then(function (j) {
-      window.__nag = j; var c = j.collect && j.collect.due, t = j.team && j.team.need; dot(!!(c || t));
+      window.__nag = j; var c = j.collect && j.collect.due, t = j.team && j.team.need; NEED = !!(c || t); dot(NEED);
       if (c) fire('collect', j.collect.say, j.collect.task); else if (t) fire('team', j.team.say, j.team.task);
     }).catch(function () {});
   };
+  var NEED = false; setInterval(function () { dot(NEED); }, 1500);   // المرشد يعيد رسم أيقونته أثناء الإرشاد فتُرسم النقطة من جديد
   setTimeout(check, 5000); setInterval(check, 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { last = {}; setTimeout(check, 1500); } });
 })();
