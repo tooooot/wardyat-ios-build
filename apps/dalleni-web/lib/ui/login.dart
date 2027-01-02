@@ -32,6 +32,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   List<String> _providers = [];
   String? _peek;
   bool _googleNative = false;
+  bool _appleNative = false;   // نافذة Apple الأصلية: مطفأة حتى يثبت نجاحها (كانت تفشل err-1000 في 154/155)؛ الافتراضي نافذة الدخول داخل التطبيق كما في 149
   bool _devMode = false, _review = false, _waiting = false, _cancel = false, _showReview = false;
   int _taps = 0;
 
@@ -44,7 +45,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     _resume();
     LinkBinder.peek().then((t) { if (mounted && t != null) setState(() => _peek = t); });
     Api.get('/api/auth/providers').then((j) {
-      if (mounted) setState(() { _googleNative = j['googleNative'] == true; _providers = (j['providers'] as List).cast<String>(); _devMode = j['dev'] == true || j['review'] == true; _review = j['review'] == true && j['dev'] != true; });
+      if (mounted) setState(() { _googleNative = j['googleNative'] == true; _appleNative = j['appleNative'] == true; _providers = (j['providers'] as List).cast<String>(); _devMode = j['dev'] == true || j['review'] == true; _review = j['review'] == true && j['dev'] != true; });
     }).catchError((_) {});
   }
 
@@ -121,7 +122,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         }
       }
       Native.note('login_after_google', 'provider=$provider googleNative=$_googleNative');
-      if (provider == 'apple') {
+      if (provider == 'apple' && _appleNative) {
         // داخل تطبيق iOS: نافذة Apple الأصلية بلا متصفح؛ وإن لم تتوفر نكمل بالمسار القديم
         final nonce = Uri.tryParse(j['url'] as String)?.queryParameters['nonce'] ?? '';
         final nat = await Native.appleFn(nonce);
