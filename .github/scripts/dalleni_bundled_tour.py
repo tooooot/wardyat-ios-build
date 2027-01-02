@@ -56,7 +56,7 @@ out.forEach(function (D) {
     if (mode === 'css') { if (!best) best = { x: x, y: y, l: 0 }; return; }
     var t = (e.innerText || '').replace(/\s+/g, ' ').trim();
     if (mode === 'text') { if (t && t.length < 40 && t.indexOf(want) >= 0 && (!best || t.length < best.l)) best = { x: x, y: y, l: t.length }; }
-    if (mode === 'nav') { if (t === want && y > innerHeight - 110 && (!best || r.width * r.height > best.l)) best = { x: x, y: y, l: r.width * r.height }; }
+    if (mode === 'nav') { t = t.replace(/[0-9]+/g, ' ').split(' ').filter(function (w) { return w && !/^[a-z_]+$/.test(w); }).join(' '); if (t === want && y > innerHeight - 110 && (!best || r.width * r.height > best.l)) best = { x: x, y: y, l: r.width * r.height }; }
     if (mode === 'card') { if (e.hasAttribute('onclick') && y > 110 && y < innerHeight - 120 && r.height >= 44 && r.height <= 170 && r.width > innerWidth * 0.6 && (!best || y < best.y)) best = { x: x, y: y, l: 0 }; }
   });
 });
@@ -72,9 +72,13 @@ def tap(x, y):
     try:
         r = None
         for _ in range(5):
-            try: r = d.find_element(AppiumBy.CLASS_NAME, 'android.webkit.WebView').rect; break
+            try: r = d.find_element(AppiumBy.XPATH, "//*[contains(@class,'WebView')]").rect; break
             except Exception: time.sleep(1.5)
-        if r is None: w = d.get_window_size(); r = {'x': 0, 'y': 0, 'width': w['width'], 'height': w['height']}
+        if r is None:
+            w = d.get_window_size(); sb = nb = 0
+            try: bars = d.execute_script('mobile: getSystemBars'); sb = bars.get('statusBar', {}).get('height', 0); nb = bars.get('navigationBar', {}).get('height', 0)
+            except Exception: pass
+            r = {'x': 0, 'y': sb, 'width': w['width'], 'height': w['height'] - sb - nb}; res['wv_fallback'] = res.get('wv_fallback', 0) + 1
         d.execute_script('mobile: clickGesture', {'x': int(r['x'] + x * r['width'] / float(iw)), 'y': int(r['y'] + y * r['height'] / float(ih))})
     finally: web()
 def find(want, mode='text'):
@@ -114,16 +118,17 @@ try:
         t0 = page_text(); check(f'{ar}: دخل التطبيق', len(t0) > 30 and 'سجّل الدخول' not in t0[:200], t0[:100].replace('\n', ' '))
         tabs = bottom_tabs(); log(ar, 'التبويبات', tabs)
         for tb in tabs:
-            ok = tap_on(tb, 'nav', 4.5); shot(f'{role}_tab_{tabs.index(tb)}')
+            ok = tap_on(tb, 'nav', 4.5); shot(f'{role}_tab_{tabs.index(tb)}'); log(ar, 'ضغط', tb, ok)
             tt = page_text(); stuck = tt.count('جارٍ التحميل') > 0
             if stuck: time.sleep(6); tt = page_text(); stuck = tt.count('جارٍ التحميل') > 0; shot(f'{role}_tab_{tabs.index(tb)}_wait')
             check(f'{ar}: تبويب «{tb}» يفتح ولا يعلق', ok and not stuck and 'Unexpected token' not in tt, '')
         # الطلبات ← أول طلب ← قروبه
-        if 'الطلبات' in tabs:
-            tap_on('الطلبات', 'nav', 5); shot(f'{role}_orders')
+        otab = [x for x in tabs if x in ('الطلبات', 'طلباتي')]
+        if otab:
+            tap_on(otab[0], 'nav', 5); shot(f'{role}_orders'); ot = page_text()
             if tap_on('', 'card', 7):
                 shot(f'{role}_group'); gt = page_text()
-                check(f'{ar}: القروب يفتح من الطلبات', len(gt) > 60, gt[:80].replace('\n', ' '))
+                check(f'{ar}: القروب يفتح من الطلبات', len(gt) > 60 and gt[:300] != ot[:300], gt[:80].replace('\n', ' '))
             else: log(ar, 'لا طلبات في القائمة')
         # الرسائل: محادثة ← كتابة وإرسال ← إيموجي ← مشبك
         mtab = [x for x in tabs if 'الرسائل' in x or 'المحادثات' in x]
