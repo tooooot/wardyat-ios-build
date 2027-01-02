@@ -154,7 +154,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   window.acctRows = function () {
     function row(t, fn, red) { return '<div class=tr onclick="' + fn + '" style="cursor:pointer"><div class=tx' + (red ? ' style="color:#c62828"' : '') + '>' + t + '</div><span>‹</span></div>'; }
     var h = '<div class=c>';
-    if (/Android/i.test(navigator.userAgent)) h += '<div class=tr onclick="srGo()" style="cursor:pointer"><div class=tx' + (SR === 'recording' ? ' style="color:#c62828;font-weight:800"' : '') + '>' + (SR === 'idle' ? '🔴 سجّل شاشتك وأرسلها للدعم (يطلب إذن أندرويد)' : SR === 'recording' ? '⏹ إيقاف التسجيل ورفعه' : '⏳ جارٍ الرفع…') + '</div><span>‹</span></div>';
+    if (window.__srOn) h += '<div class=tr onclick="srGo()" style="cursor:pointer"><div class=tx' + (SR === 'recording' ? ' style="color:#c62828;font-weight:800"' : '') + '>' + (SR === 'idle' ? '🔴 سجّل شاشتك وأرسلها للدعم (يطلب إذن أندرويد)' : SR === 'recording' ? '⏹ إيقاف التسجيل ورفعه' : '⏳ جارٍ الرفع…') + '</div><span>‹</span></div>';
     if (A.role === 'own') {
       h += row('👥 كل المسجّلين: العملاء والفنيون والمحلات', 'usrOpen()');
       h += row('🧪 بيئة التجربة: جرّب أي دور بحساب معزول', 'trbToggle()');
