@@ -111,6 +111,14 @@ try:
     check('فتح واجهة التطبيق المضمّنة', web())
     time.sleep(8)
     href = d.execute_script('return location.href'); check('الواجهة من داخل التطبيق (https://localhost)', href.startswith('https://localhost'), href)
+    # ===== الزائر قبل الدخول: يجب أن يرى واجهة العميل المعتمدة، لا الصفحة القديمة =====
+    time.sleep(10); shot('guest_home')
+    src = d.execute_script("var f=document.querySelector('iframe');return f?(f.src||''):''") or ''
+    gt = page_text()
+    check('الزائر يرى واجهة العميل الجديدة (لا القديمة)', 'role=cust' in src and 'وش اللي خربان' in gt, src[-60:])
+    if tap_on('طلباتي', 'nav', 5):
+        shot('guest_orders_tap'); gt2 = page_text()
+        check('الزائر: «طلباتي» تطلب الدخول ولا تفتح الطلبات', 'طلباتي ·' not in gt2, gt2[:80].replace('\n', ' '))
     for role, ar in ROLES:
         tok = lab_token(role)
         if not tok: check(f'{ar}: جلسة التجربة', False, 'لا رمز'); continue
@@ -159,6 +167,45 @@ try:
                 check(f'{ar}: المشبك أرسل صورة من معرض الجوال', picked and nimg1 > nimg0, f'اختيار={picked} صور {nimg0}→{nimg1}')
                 tap_on('#dmBk', 'css', 3)
             else: log(ar, 'لا محادثة مفتوحة')
+        # شجرة الفريق: المتصل وغير المتصل (المحل والمشرف والمالك)
+        if role in ('shop', 'area', 'owner') and 'فريقي' in tabs:
+            tap_on('فريقي', 'nav', 5); tap_on('شجرة فريق', 'text', 6); shot(f'{role}_tree'); tt = page_text()
+            check(f'{ar}: شجرة الفريق تُظهر المتصل وغير المتصل', 'متصل' in tt and ('غير متصل' in tt or tt.count('متصل') >= 2), tt[tt.find('شجرة'):][:140].replace('\n', ' '))
+        # الإضافة من جهات الاتصال (المحل يدعو فنيين): اختيار جهتين واحدة بعد أخرى ثم «أضِف الكل»
+        if role == 'shop' and 'فريقي' in tabs:
+            tap_on('فريقي', 'nav', 5); tap_on('الحملة', 'text', 4); shot('shop_campaign')
+            picked = []
+            for nm in ('Test Tech One', 'Test Tech Two'):
+                if not tap_on('اختر من جهات الاتصال', 'text', 5): log('لا زر جهات الاتصال'); break
+                d.switch_to.context('NATIVE_APP'); shot(f'shop_contacts_{len(picked)}')
+                ok = False
+                for xp in [f"//*[@text='{nm}']", f"//*[contains(@text,'{nm}')]", f"//*[contains(@content-desc,'{nm}')]"]:
+                    try: d.find_element(AppiumBy.XPATH, xp).click(); ok = True; break
+                    except Exception: pass
+                if not ok:
+                    try: open(f'{OUT}/shop_contacts.xml', 'w').write(d.page_source)
+                    except Exception: pass
+                time.sleep(4); web(); picked.append(ok)
+            shot('shop_contacts_staged'); st = page_text()
+            check('محل: اختيار جهتين من جهات الاتصال واحدة بعد أخرى', all(picked) and len(picked) == 2 and ('القائمة (٢)' in st or 'القائمة (2)' in st), f'اختيار={picked}')
+            if tap_on('أضِف الكل', 'text', 7):
+                shot('shop_contacts_added'); st2 = page_text()
+                check('محل: «أضِف الكل» أضاف الجهتين للفريق', 'Test Tech One' in st2 and 'Test Tech Two' in st2 and 'القائمة (٢)' not in st2, st2[:120].replace('\n', ' '))
+            else: check('محل: زر «أضِف الكل» ظاهر', False, '')
+        # مرشدك (أيقونة أعلى الشاشة)
+        before = page_text()
+        if tap_on('مرشدك', 'text', 4):
+            shot(f'{role}_guide'); gd = page_text()
+            check(f'{ar}: «مرشدك» يفتح ويشرح', gd != before and ('مرشدك' in gd) and not ('الدليل للفني والمحل والمشرف' in gd), gd[gd.find('مرشدك'):][:120].replace('\n', ' '))
+            tap_on('مرشدك', 'text', 2)
+        else: check(f'{ar}: أيقونة «مرشدك» ظاهرة', False, '')
+        # الجرس (الإشعارات)
+        before = page_text()
+        if tap_on('notifications', 'text', 5):
+            shot(f'{role}_bell'); bl = page_text()
+            check(f'{ar}: الجرس يفتح الإشعارات', bl != before, bl[:120].replace('\n', ' '))
+        else:
+            d.switch_to.context('NATIVE_APP'); shot(f'{role}_bell_native'); web(); check(f'{ar}: أيقونة الجرس ظاهرة', False, '')
     res['ok'] = all(c['ok'] for c in res['checks'])
 except Exception as e:
     res['error'] = repr(e)[:400]; res['ok'] = False; log('استثناء', repr(e)[:300])
