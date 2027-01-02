@@ -1095,27 +1095,35 @@ window.__navBottom = function () { try { var n = document.getElementById('nav');
   window.rcDmShow = function (party) {
     var id = window.__rcCur().id, base = '/api/me/case/' + id + '/dm/' + encodeURIComponent(party);
     chatShow({ title: '', sub: '', banner: '', ph: 'اكتب رسالة خاصة…', btn: 'إرسال خاص',
-      load: function () { return api(base); }, send: function (t) { return api(base, { method: 'POST', body: JSON.stringify({ text: t }) }); } });
+      load: function () { return api(base); }, send: function (t) { return api(base, { method: 'POST', body: JSON.stringify({ text: t }) }); },
+      sendPhoto: function (ph) { return api(base, { method: 'POST', body: JSON.stringify({ photo: ph }) }); },
+      photoUrl: function (n) { return '/api/me/case/' + id + '/file/' + encodeURIComponent(n); } });
   };
   function openThread(it) {
     var k = it.kind;
     if (k === 'dm') {
       var base = '/api/me/case/' + it.requestId + '/dm/' + encodeURIComponent(it.party);
       return chatShow({ title: it.title, sub: it.tag || 'محادثة خاصة', banner: 'محادثة خاصة بينكما فقط. إن فُتحت شكوى على هذا الطلب يطّلع عليها من يقرر فيها.', ph: 'اكتب رسالة خاصة…', btn: 'إرسال خاص',
-        load: function () { return api(base); }, send: function (t) { return api(base, { method: 'POST', body: JSON.stringify({ text: t }) }); } });
+        load: function () { return api(base); }, send: function (t) { return api(base, { method: 'POST', body: JSON.stringify({ text: t }) }); },
+        sendPhoto: function (ph) { return api(base, { method: 'POST', body: JSON.stringify({ photo: ph }) }); },
+        photoUrl: function (n) { return '/api/me/case/' + it.requestId + '/file/' + encodeURIComponent(n); } });
     }
     if (k === 'person') return window.rcChatOpen(it.uid, it.title, it.tag);
     if (k === 'request') return window.openReal(it.requestId);
     if (k === 'support') {
       return chatShow({ title: 'راسلنا', sub: 'فريق الدعم يرد عليك هنا', banner: '', ph: 'اكتب رسالتك للدعم…',
-        load: function () { return api('/api/support').then(function (j) { return { msgs: (j.messages || []).map(function (m) { return { mine: m.from === 'user', text: m.text }; }) }; }); },
-        send: function (t) { return api('/api/support', { method: 'POST', body: JSON.stringify({ text: t }) }); } });
+        load: function () { return api('/api/support').then(function (j) { return { msgs: (j.messages || []).map(function (m) { return { mine: m.from === 'user', text: m.text, photo: m.photo, at: m.at }; }) }; }); },
+        send: function (t) { return api('/api/support', { method: 'POST', body: JSON.stringify({ text: t }) }); },
+        sendPhoto: function (u) { return api('/api/support', { method: 'POST', body: JSON.stringify({ photo: u }) }); },
+        photoUrl: function (n) { return '/api/support/file/' + encodeURIComponent(n); } });
     }
     if (k === 'support-user') {
       var u = encodeURIComponent(it.userId);
       return chatShow({ title: it.title, sub: 'راسلنا · ردّك يصله إشعاراً', banner: '', ph: 'اكتب ردّك…',
-        load: function () { return api('/api/admin/support/' + u).then(function (j) { return { msgs: (j.messages || []).map(function (m) { return { mine: m.from !== 'user', text: m.text }; }) }; }); },
-        send: function (t) { return api('/api/admin/support/' + u, { method: 'POST', body: JSON.stringify({ text: t }) }); } });
+        load: function () { return api('/api/admin/support/' + u).then(function (j) { return { msgs: (j.messages || []).map(function (m) { return { mine: m.from !== 'user', text: m.text, photo: m.photo, at: m.at }; }) }; }); },
+        send: function (t) { return api('/api/admin/support/' + u, { method: 'POST', body: JSON.stringify({ text: t }) }); },
+        sendPhoto: function (ph) { return api('/api/admin/support/' + u, { method: 'POST', body: JSON.stringify({ photo: ph }) }); },
+        photoUrl: function (n) { return '/api/admin/support/' + u + '/file/' + encodeURIComponent(n); } });
     }
     say('لا يمكن فتح هذه المحادثة');
   }
