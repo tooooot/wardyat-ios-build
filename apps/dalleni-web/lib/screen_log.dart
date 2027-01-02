@@ -8,7 +8,6 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:fanni/i18n/i18n.dart';
 import 'package:flutter/rendering.dart';
 import 'api.dart';
-import 'native.dart';
 
 class ScreenLog {
   static const testPackage = 'net.wardyat.dalleni.test';
@@ -101,9 +100,9 @@ class ScreenLog {
   }
 
   static Future<void> start() async {
-    final info = await Native.appInfoFn();
-    if (info == null || info['id'] != testPackage) return;
-    _on(info['version'] ?? '');
+    // النسخة التجريبية المسجِّلة (net.wardyat.dalleni.test) حُذفت نهائياً بأمر المالك 2027-01-02:
+    // لا شريط «تجريبية» ولا تسجيل دائم. يبقى فقط تسجيل «تجربة الفريق» لمن وافق، و«العين» عند المشكلة.
+    return;
   }
 
   /// تجربة الفريق: الخادم يطلب التسجيل لحسابات محددة وافق أصحابها

@@ -118,7 +118,7 @@
     // اختيار جهة اتصال بمنتقي النظام (بلا إذن). يعيد {name, phone} أو {} عند الإلغاء
     pickContact: async function () {
       if (!native) return {};
-      try { var P = plugin('ContactPicker'); if (!P) return {}; return (await P.pick()) || {}; } catch (e) { note('pick err=' + e); return {}; }
+      try { var P = plugin('ContactPicker'); if (!P) { dg('contact_pick', 'no plugin'); return { error: 'no_plugin' }; } var r = (await P.pick()) || {}; dg('contact_pick', r.error ? 'error=' + r.error + ' handlers=' + (r.handlers || '') : (r.phone ? 'ok' : 'cancel')); return r; } catch (e) { note('pick err=' + e); dg('contact_pick', 'err=' + e); return { error: String(e) }; }
     },
     // دخول Apple الأصلي (iOS فقط): {id_token, user} أو {cancelled:true}؛ null إن لم يتوفر (أندرويد/متصفح) فيُستعمل المتصفح
     appleSignIn: async function (nonce) {

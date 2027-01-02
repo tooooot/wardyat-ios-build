@@ -248,7 +248,7 @@ const core = require('./lib/core');
 // ---------- حالة العامل + سجلات المدير ----------
 const errors = [];
 const team = require('./lib/team'); team.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
-const qa = require('./lib/qa'); const devdiag = require('./lib/devdiag'); devdiag.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json'))); qa.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
+const devdiag = require('./lib/devdiag'); devdiag.init(path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')));
 const logErr = (e) => { errors.push({ at: Date.now(), msg: String((e && e.message) || e).slice(0, 200) }); if (errors.length > 50) errors.shift(); try { problems.crash('عطل في الخادم', String((e && e.message) || e).slice(0, 200)); } catch (_) {} };
 const audit = (what, extra) => { const a = (db().audit = db().audit || []); a.push({ at: now(), what, ...extra }); if (a.length > 1000) a.splice(0, 200); };
 const ACTIVE = ['assigned', 'enroute', 'arrived', 'inspecting', 'quoted', 'working', 'awaiting_payment'];
@@ -3670,7 +3670,6 @@ function serveStatic(req, res, url) {
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, 'index.html');
   if (!fs.existsSync(file)) return html(res, 200, pages.shell('معلم', '<h1>معلم</h1><p>الخدمة تعمل. التطبيق قيد الإنشاء.</p>'));
-  if (file.endsWith('index.html') && require('./lib/lab5').injectIndex(req, res, file)) return;   // سائق الجوالات الخمسة
   const ext = path.extname(file);
   if (ext === '.apk') { res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive', 'cache-control': 'no-store, private', 'content-disposition': 'attachment' }); return fs.createReadStream(file).pipe(res); }
   // المقاطع بالمدى (Range): آيفون لا يشغّل فيديو من رابط بدونه
@@ -3754,22 +3753,7 @@ const server = http.createServer(async (req, res) => {
         if (sw[2]) return send(res, 200, SW.list({ dir: sdir, staff: staffUsers, identity: (u) => identityFor(String(u.email).toLowerCase()), scope: { inScope, userInScope }, ctx: (who) => ({ can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }) }));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }); return res.end(SW.PAGE);
       } }
-  { const lb = url.pathname.match(/^\/lab\/([a-f0-9]{24})\/(customer|worker)$/);   // مختبر الأجهزة الحقيقية (GitHub): يُدخل المحاكي بحسابي المراجعة التجريبيين وحدهما، ثم يفتح التبويب المطلوب
-      if (lb && req.method === 'GET') {
-        const dir = path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json'));
-        let sec = ''; try { sec = fs.readFileSync(path.join(dir, 'lab_secret'), 'utf8').trim(); } catch (_) { sec = require('crypto').randomBytes(12).toString('hex'); fs.writeFileSync(path.join(dir, 'lab_secret'), sec, { mode: 0o600 }); }
-        if (lb[1] !== sec) { res.writeHead(404); return res.end(); }
-        const phone = cfg.reviewPhones[lb[2] === 'worker' ? 1 : 0]; const u = phone && Object.values(db().users).find((x) => x.phone === phone && x.reviewer);
-        if (!u) { res.writeHead(404); return res.end(); }
-        const d0 = db(); d0.labTokens = d0.labTokens || {}; let t = d0.labTokens[lb[2]];
-        if (!t || d0.sessions[t] !== u.id) { t = store.token(); d0.sessions[t] = u.id; d0.labTokens[lb[2]] = t; store.save(); }
-        const tab = String(url.searchParams.get('tab') || '').replace(/\D/g, '').slice(0, 1);
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
-        return res.end(`<!doctype html><meta charset="utf-8"><script>localStorage.setItem('flutter.token',${JSON.stringify(JSON.stringify(t))});['intro_seen','tour_customer','tour_worker','tour_staff','lang_asked'].forEach(function(k){localStorage.setItem('flutter.'+k,'true')});location.replace('/'+${JSON.stringify(tab ? '?tab=' + tab : '')});</script>`);
-      } }
-    if ((url.pathname.startsWith('/lab5/') || url.pathname.startsWith('/lab5live/')) && require('./lib/lab5').handle(req, res, url, { dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), sha, previewCookie, districts: () => Object.keys(db().districts || {}).slice(0, 3) })) return;   // الجوالات الخمسة للمالك
     if (url.pathname.startsWith('/team-test/') && team.handle(req, res, url, { send, page: fs.readFileSync(path.join(__dirname, 'lib', 'team_page.html'), 'utf8') })) return;
-    if (url.pathname.startsWith('/qa/') && qa.handle(req, res, url, { send, identityFor, dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), page: fs.readFileSync(path.join(__dirname, 'lib', 'qa_page.html'), 'utf8'), qrsvg: require('./lib/qr').svg })) return;
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });
     if (url.pathname.startsWith('/webhooks/green/') && req.method === 'POST') return await greenWebhook(req, res, url);
     if (url.pathname.startsWith('/photos/')) return servePhoto(res, url);
