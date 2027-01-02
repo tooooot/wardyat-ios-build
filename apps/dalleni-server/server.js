@@ -3670,6 +3670,7 @@ function serveStatic(req, res, url) {
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, 'index.html');
   if (!fs.existsSync(file)) return html(res, 200, pages.shell('معلم', '<h1>معلم</h1><p>الخدمة تعمل. التطبيق قيد الإنشاء.</p>'));
+  if (file.endsWith('index.html') && require('./lib/lab5').injectIndex(req, res, file)) return;   // سائق الجوالات الخمسة
   const ext = path.extname(file);
   if (ext === '.apk') { res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive', 'cache-control': 'no-store, private', 'content-disposition': 'attachment' }); return fs.createReadStream(file).pipe(res); }
   // المقاطع بالمدى (Range): آيفون لا يشغّل فيديو من رابط بدونه
@@ -3753,6 +3754,7 @@ const server = http.createServer(async (req, res) => {
         if (sw[2]) return send(res, 200, SW.list({ dir: sdir, staff: staffUsers, identity: (u) => identityFor(String(u.email).toLowerCase()), scope: { inScope, userInScope }, ctx: (who) => ({ can: (mt, pt) => roleAllows(who.role, mt, pt), expansionInvite }) }));
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }); return res.end(SW.PAGE);
       } }
+    if ((url.pathname.startsWith('/lab5/') || url.pathname.startsWith('/lab5live/')) && require('./lib/lab5').handle(req, res, url, { dir: path.dirname(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json')), sha, previewCookie, districts: () => Object.keys(db().districts || {}).slice(0, 3) })) return;   // الجوالات الخمسة للمالك
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });
     if (url.pathname.startsWith('/webhooks/green/') && req.method === 'POST') return await greenWebhook(req, res, url);
     if (url.pathname.startsWith('/photos/')) return servePhoto(res, url);
