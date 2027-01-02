@@ -34,7 +34,7 @@ void main() {
   testWidgets('Apple داخل التطبيق: نافذة النظام ثم رمز الهوية للخادم دون فتح متصفح', (t) async {
     await setupApp(t);
     routesAfterLogin();
-    server.json('GET', '/api/auth/providers', {'providers': ['google', 'apple'], 'dev': false});
+    server.json('GET', '/api/auth/providers', {'providers': ['google', 'apple'], 'dev': false, 'appleNative': true});   // الأصلي يعمل فقط حين يفعّله الخادم
     server.json('POST', '/api/auth/start', {'url': 'https://appleid.apple.com/auth/authorize?client_id=x&state=ST.1&nonce=NN', 'handoff': 'h1'});
     server.json('POST', '/auth/apple/callback', {'ok': true});
     server.json('GET', '/api/auth/poll', {'status': 'ok', 'token': 'tok-ap'});
