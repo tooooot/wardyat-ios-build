@@ -124,7 +124,7 @@ Widget protoView(BuildContext context, String role, Widget fallback, Map<String,
   if (_tab.value.isEmpty && role == 'cust') _tab.value = 'home';   // التبويب الأول للعميل: شاشته الحقيقية من البداية
   _listen(context, role);
   final token = Api.token ?? '';
-  final api = Uri.base.origin;
+  final api = Api.base;
   final id = 'proto-$role-${token.hashCode}';
   if (_made.add(id)) {
     ui_web.platformViewRegistry.registerViewFactory(id, (int _) {

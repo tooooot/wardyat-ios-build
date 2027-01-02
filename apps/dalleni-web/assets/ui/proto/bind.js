@@ -409,7 +409,7 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   if (A.role === 'own' && typeof pFinOwn === 'function') {
     var FINR = null;
     pFinOwn = function () {
-      if (!FINR) return '<div class=sub style="text-align:center;margin-top:40px">جارٍ التحميل…</div>';
+      if (!FINR) return FINF >= 2 ? '<div style="text-align:center;margin:40px 16px"><b>تعذّر تحميل المالية</b><div class=sub style="margin:6px 0 12px">تحقق من الاتصال. نعيد المحاولة تلقائياً.</div><div class=btn onclick="__finRetry()">أعد المحاولة</div></div>' : '<div class=sub style="text-align:center;margin-top:40px">جارٍ التحميل…</div>';
       function n(v) { return ar(Math.round((v || 0) * 100) / 100); }
       var rows = [['طلبات بعمولة', FINR.orders], ['محصّل من الفنيين (ريال)', FINR.collectedFromWorkers], ['مستحق على المحلات والفنيين (ريال)', FINR.dueFromWorkers], ['حصة المنصة (ريال)', FINR.platformShare], ['حصص الكفلاء المستحقة (ريال)', FINR.sponsorAccrued], ['حصص الكفلاء المعلّقة (ريال)', FINR.sponsorHeld], ['حصص الكفلاء المدفوعة (ريال)', FINR.sponsorPaid]];
       var h = '<div class=hero style="margin:12px"><small>مستحق على المحلات والفنيين (ريال)</small><b>' + n(FINR.dueFromWorkers) + ' ريال</b></div><div class=c>';
@@ -417,7 +417,10 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
       h += '</div><div class=btn onclick="host(\'finance\')">افتح الشاشة المالية الكاملة</div>';
       return h;
     };
-    fetch(A.api + '/api/admin/finance', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json(); }).then(function (j) { FINR = j; redraw(); }).catch(function () {});
+    var FINF = 0, FINT = 0;
+    var finLoad = function () { clearTimeout(FINT); fetch(A.api + '/api/admin/finance', { headers: { authorization: 'Bearer ' + A.token } }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; }); }).then(function (j) { FINR = j; FINF = 0; redraw(); }).catch(function () { FINF++; if (FINF >= 2) redraw(); FINT = setTimeout(finLoad, Math.min(30000, 2500 * FINF)); }); };
+    window.__finRetry = function () { FINF = 0; redraw(); finLoad(); };
+    finLoad();
   }
 
   if (A.role === 'shop' && A.shopToken) {
@@ -721,10 +724,11 @@ function __H(){var w=window;try{while(w!==w.parent&&w.parent.location.origin===w
   var ICON = { سباكة: '🚰', كهرباء: '💡', تكييف: '❄️', دهان: '🎨', نجارة: '🪚', مكيفات: '❄️' };
   var STEP = { open: 'بانتظار العروض', searching: 'نبحث عن فني', waiting: 'مسجّل ونتابعه', assigned: 'تم اختيار الفني', enroute: 'الفني في الطريق', arrived: 'وصل الفني', inspecting: 'الكشف', quoted: 'الفاتورة', working: 'العمل', awaiting_payment: 'الدفع', done: 'منتهٍ', cancelled: 'ملغي' };
   function whenTxt(t) { if (!t) return ''; var d = new Date(t), n = new Date(); var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); return d.toDateString() == n.toDateString() ? hm : d.getDate() + '/' + (d.getMonth() + 1); }
-  function pull() { if (!window.APP || !window.APP.token) return; fetch(APP.api + '/api/me/groups', { headers: { authorization: 'Bearer ' + APP.token } }).then(function (r) { return r.json(); }).then(function (j) { var sig = JSON.stringify(j.items || []); if (sig === GT) return; var ae = document.activeElement; if ((ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) || Array.prototype.some.call(document.querySelectorAll('input,textarea'), function (x) { return x.value; })) return; GT = sig; GL = j.items || []; window.NCUST = GL.length; window.__GLN = GL.length; window.GRPN = GL.filter(function (g) { return g.needs; }).length; try { window.draw(); } catch (e) {} try { var f = document.getElementById('tf'); if (f && f.contentWindow && f.contentWindow.draw) f.contentWindow.draw(); } catch (e) {} }).catch(function () {}); }
+  var GF = 0; function pull() { if (!window.APP || !window.APP.token) return; fetch(APP.api + '/api/me/groups', { headers: { authorization: 'Bearer ' + APP.token } }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; }); }).then(function (j) { GF = 0; var sig = JSON.stringify(j.items || []); if (sig === GT) return; var ae = document.activeElement; if (GL !== null && ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.value) return; GT = sig; GL = j.items || []; window.NCUST = GL.length; window.__GLN = GL.length; window.GRPN = GL.filter(function (g) { return g.needs; }).length; try { window.draw(); } catch (e) {} try { var f = document.getElementById('tf'); if (f && f.contentWindow && f.contentWindow.draw) f.contentWindow.draw(); } catch (e) {} }).catch(function () { GF++; if (GL === null) { if (GF >= 2) { try { window.draw(); } catch (e) {} } if (!window.__grpRT) window.__grpRT = setTimeout(function () { window.__grpRT = 0; pull(); }, 2500); } }); }
+  window.__grpRetry = function () { GF = 0; try { window.draw(); } catch (e) {} pull(); };
   setTimeout(function () { pull(); setInterval(pull, 7000); }, 1200);
   window.groupsHtml = function () {
-    if (GL === null) return '<div class=sub style="text-align:center;margin-top:40px">جارٍ التحميل…</div>';
+    if (GL === null) return GF >= 2 ? '<div style="text-align:center;margin:40px 16px"><b>تعذّر تحميل الطلبات</b><div class=sub style="margin:6px 0 12px">تحقق من الاتصال. نعيد المحاولة تلقائياً.</div><div class=btn onclick="__grpRetry()">أعد المحاولة</div></div>' : '<div class=sub style="text-align:center;margin-top:40px">جارٍ التحميل…</div>';
     if (!GL.length) return '<div style="text-align:center;margin:40px 16px"><div style="font-size:44px">📭</div><b style="font-size:17px">لا طلبات بعد</b><div class=sub style="margin-top:6px">حين يصل طلب جديد من عميل يظهر هنا قروباً كاملاً فيه العميل والفني والمحل والمشرف. ستصلك نغمة وإشعار.</div></div>';
     return '<div style="margin:0 -4px">' + GL.map(function (g) {
       var ic = ICON[String(g.title).split(' · ')[0]] || '🛠️', hot = g.needs, TN = { red: ['#fde3e1', '#c62828'], orange: ['#ffe9d0', '#d9731a'], yellow: ['#fff3cf', '#c99700'], green: ['#e3f6e8', '#1a9d55'], purple: ['#efe6fb', '#7b4fc2'], blue: ['#fff', '#2c6cd6'], grey: ['#f1f1f1', '#9aa4b2'] }[g.tone || 'blue'] || ['#fff', '#2c6cd6'];
@@ -1611,7 +1615,9 @@ document.addEventListener('click', function (e) {
   var nm = function (x) { return esc(String(x || '')).replace(/'/g, ''); };
   var index = function (n) { NODES[n.id] = n; (n.children || []).forEach(index); };
   var tops = function () { var r = (TREE && TREE.roots) || []; if (A.role === 'shop') return r.length ? r[0].children : []; if (A.role === 'sup') return r.length && r[0].kind === 'sup' ? r[0].children : r; return r; };
-  var reload = function (then) { if (!MGR) return; api('/api/me/team/tree').then(function (j) { TREE = j; NODES = {}; (j.roots || []).forEach(index); if (then) then(); else if (window.TAB === 'team') window.draw(); }).catch(function () {}); };
+  var TRF = 0, TRT = 0;
+  var reload = function (then) { if (!MGR) return; clearTimeout(TRT); api('/api/me/team/tree').then(function (j) { TREE = j; TRF = 0; NODES = {}; (j.roots || []).forEach(index); if (then) then(); else if (window.TAB === 'team') window.draw(); }).catch(function () { TRF++; if (!TREE) { if (TRF >= 2 && window.TAB === 'team') { try { window.draw(); } catch (e) {} } TRT = setTimeout(function () { reload(); }, Math.min(30000, 2500 * TRF)); } }); };
+  window.__treeRetry = function () { TRF = 0; try { window.draw(); } catch (e) {} reload(); };
   var circle = function (n, sz) { return '<span style="flex:none;width:' + sz + 'px;height:' + sz + 'px;line-height:' + sz + 'px;border-radius:50%;text-align:center;color:#fff;font-weight:800;font-size:' + Math.round(sz * 0.45) + 'px;background:' + (n.photo ? 'url(' + esc(n.photo) + ') center/cover' : KCOL[n.kind]) + ';box-shadow:0 0 0 3px ' + COL[n.state] + '">' + (n.photo ? '' : esc(String(n.name || '؟').charAt(0))) + '</span>'; };
   var unit = { sup: 'محلات', shop: 'فنيين' };
   var row = function (n, lvl) {
@@ -1620,7 +1626,7 @@ document.addEventListener('click', function (e) {
   };
   var renderTree = function () {
     var t = tops(), legend = '<div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin:6px 2px"><span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + COL.on + '"></i> متصل</span><span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + COL.off + '"></i> غير متصل</span><span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + COL.paused + '"></i> موقوف</span></div>';
-    if (!TREE) return '<div class=sub style="text-align:center;margin:30px">جارٍ التحميل…</div>';
+    if (!TREE) return TRF >= 2 ? '<div style="text-align:center;margin:30px 16px"><b>تعذّر تحميل شجرة الفريق</b><div class=sub style="margin:6px 0 12px">تحقق من الاتصال. نعيد المحاولة تلقائياً.</div><div class=btn onclick="__treeRetry()">أعد المحاولة</div></div>' : '<div class=sub style="text-align:center;margin:30px">جارٍ التحميل…</div>';
     if (!t.length) return '<div class=c style="text-align:center;padding:26px 14px"><div style="font-size:44px">🌱</div><div style="font-size:19px;font-weight:800;margin:8px 0 4px">لا أحد في فريقك بعد</div><div class=sub>من تدعوه من «الحملة» يظهر هنا بعد أن ينضم.</div></div>';
     return '<div class=c style="margin-bottom:0"><b>شجرة فريقي</b><div class=sub data-l=1>كل فني تحت محله وكل محل تحت مشرفه. اضغط أي اسم لفتح صفحته والتحكم به منها</div>' + legend + '</div>' + t.map(function (n) { return row(n, 0); }).join('');
   };

@@ -112,7 +112,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         final q = Uri.tryParse(j['url'] as String)?.queryParameters ?? const {};
         final nat = await Native.googleFn(q['client_id'] ?? '', q['nonce'] ?? '');
         if (nat != null) {
-          if (nat['cancelled'] == '1') return;
+          if (nat['cancelled'] == '1') { if (mounted) setState(() => _err = 'لم يكتمل الدخول بحساب Google. حاول مرة أخرى.'); return; }
           await Api.post('/auth/google/callback', {'state': q['state'], 'id_token': nat['id_token']});
           final r = await Api.get('/api/auth/poll?h=${j['handoff']}');
           if (r['status'] == 'ok') { await _enter(r); return; }
@@ -235,9 +235,9 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 if (_waiting) ...[
                   const Center(child: SizedBox(width: 44, height: 44, child: CircularProgressIndicator(strokeWidth: 4))),
                   const SizedBox(height: 14),
-                  const Text('أكمل الدخول في المتصفح ثم ارجع هنا', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  const Text('جارٍ الدخول بحسابك…', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 18),
-                  FilledButton(key: const Key('login_done'), onPressed: _resume, child: const Text('أكملت الدخول')),
+                  FilledButton(key: const Key('login_done'), onPressed: _resume, child: const Text('تحقّق من الدخول')),
                   const SizedBox(height: 8),
                   TextButton(key: const Key('login_cancel'), onPressed: () => setState(() { _cancel = true; _waiting = false; }), child: const Text('إلغاء')),
                 ] else ...[
