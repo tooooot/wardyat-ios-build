@@ -240,7 +240,9 @@ void introTests() {
     expect(find.byKey(const Key('brand_logo')), findsNothing);
     await closeApp(t);
   });
+}
 
+void inAppSignInTests() {
   testWidgets('Google الأصلي (أندرويد): قائمة الحسابات ثم الرمز للخادم دون متصفح', (t) async {
     await setupApp(t);
     routesAfterLogin();
