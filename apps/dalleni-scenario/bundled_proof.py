@@ -126,7 +126,8 @@ try:
             checks.append(('شجرة الفريق تحمّلت', s and 'جارٍ التحميل' not in t and ('شجرة فريقي' in t or 'لا أحد في فريقك' in t), t[:160].replace('\n', ' ')))
             # ===== الرسائل: فتح محادثة حقيقية، إرسال نص، إيموجي، مشبك صورة — والتحقق من الخادم =====
             tab('الرسائل'); pg.wait_for_timeout(4000)
-            opened = proto().evaluate("""()=>{var el=[].slice.call(document.querySelectorAll('div,span,b')).filter(function(e){return e.children.length===0&&/اريد المساعدة/.test(e.textContent||'')&&e.offsetParent!==null}).pop();if(!el)return false;(el.closest('[onclick]')||el).click();return true}""")
+            try: proto().get_by_text('عميل تجربة', exact=True).first.click(timeout=8000); opened = True
+            except Exception as e: opened = False; log('فتح المحادثة خطأ', repr(e)[:150])
             log('فتح المحادثة', opened); pg.wait_for_timeout(3500); shot('6-chat-open')
             fp = proto()
             checks.append(('المحادثة الحقيقية تُفتح', fp.locator('#dmMs').count() > 0 and 'اريد المساعدة' in fp.inner_text('#dmMs'), (fp.inner_text('#dmMs')[:120] if fp.locator('#dmMs').count() else 'لم تُفتح').replace('\n', ' ')))
@@ -136,7 +137,8 @@ try:
                 try: fp.click('#dmBk')
                 except Exception: pass
                 pg.wait_for_timeout(1500)
-                fp.evaluate("""()=>{var el=[].slice.call(document.querySelectorAll('div,span,b')).filter(function(e){return e.children.length===0&&/اريد المساعدة|مرحباً، هذه رسالة|👍|صورة/.test(e.textContent||'')&&e.offsetParent!==null}).pop();if(el)(el.closest('[onclick]')||el).click()}""")
+                try: fp.get_by_text('عميل تجربة', exact=True).first.click(timeout=8000)
+                except Exception as e: log('إعادة الفتح خطأ', repr(e)[:150])
                 pg.wait_for_timeout(3500)
                 return fp.inner_text('#dmMs') if fp.locator('#dmMs').count() else ''
             rt = reopen(); shot('8b-reopened'); checks.append(('الرسالة وصلت الخادم (بعد إعادة فتح المحادثة)', TXT in rt, rt[-150:].replace('\n', ' ')))
