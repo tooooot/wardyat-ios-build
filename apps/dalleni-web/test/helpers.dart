@@ -11,7 +11,6 @@ import 'package:fanni/main.dart';
 import 'package:fanni/ui/dmap.dart';
 import 'package:fanni/ui/location.dart';
 import 'package:fanni/realtime.dart';
-import 'package:fanni/ui/services.dart';
 import 'package:fanni/rt_stub.dart' as rts;
 import 'package:latlong2/latlong.dart';
 
@@ -79,7 +78,6 @@ Future<void> setupApp(WidgetTester tester, {Map<String, dynamic>? user, bool sta
   setupRealtime();
   server.json('POST', '/api/stream/ticket', {'ticket': 't1'});
   server.json('GET', '/api/catalog', catalogJson());
-  Catalog.inject(null);
   Api.client = MockClient(server.handle);
   Api.token = null;
   Api.clearCache();

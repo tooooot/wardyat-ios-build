@@ -6,14 +6,11 @@ import 'eye.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'api.dart';
 import 'screen_log.dart';
-import 'ui/open_notice.dart';
 import 'ui/login.dart';
-import 'ui/customer_shell.dart';
 import 'shell/shell_spec.dart' show shellRoleOf;
 import 'shell/proto_tab.dart';
 import 'shell/route_cover.dart';
 import 'ui/footer.dart';
-import 'ui/widgets.dart' show workerTab, customerTab;
 import 'ui/link_bind.dart';
 import 'ui/brand_splash.dart';
 import 'ui/update_gate.dart';
@@ -55,13 +52,9 @@ void main() {
   }
   Api.onFail = ScreenLog.problem;
   ScreenLog.session0 = () => session.user;
-  listenPushTaps();
   runApp(const DalleniApp());
   if (!kDebugMode) Eye.I.start();   // العين: لا تعمل في الاختبارات
   ScreenLog.start();
-  // مختبر الأجهزة: ?tab=N يفتح تبويب الشريط السفلي N بعد التحميل (لتصوير كل التبويبات على آيفون وأندرويد حقيقيين)
-  final tabQ = int.tryParse(Uri.base.queryParameters['tab'] ?? '');
-  if (tabQ != null) Future<void>.delayed(const Duration(seconds: 6), () { workerTab.value = tabQ; customerTab.value = tabQ; });
 }
 
 /// شريط رفيع أعلى النسخة التجريبية وحدها: رقم الإصدار، فلا تُخلط بنسخة المتجر

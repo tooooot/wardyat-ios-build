@@ -9,22 +9,9 @@ import '../realtime.dart' show Realtime;
 import '../native.dart' show Native;
 import '../ui/footer.dart' show protoActive;
 import '../main.dart' show session;
-import 'orders_tab.dart';
 import 'route_cover.dart';
-import 'tech_profile.dart';
-import 'cust_profile.dart';
-import '../ui/account.dart' show AccountScreen;
+import '../ui/delete_account.dart' show DeleteAccount;
 import '../ui/login.dart' show needLogin;
-import '../ui/tickets_admin.dart' show TicketsAdminScreen;
-import '../ui/worker_menu.dart' show MyMenuTab;
-import '../ui/worker_home.dart' show WorkerDashboardView;
-import 'tech_finance.dart' show ShellTechFinance;
-import '../ui/finance_admin.dart' show FinanceAdminScreen;
-import '../ui/net/areas.dart' show AreaScreen, AreasScreen;
-import '../ui/try_room.dart' show TryRoomScreen;
-import '../ui/net/shop_home.dart' show openShopPanel;
-import '../ui/closing_report.dart' show askClosingReport;
-import '../ui/net/invite_claim.dart' show showInviteClaim;
 import 'package:flutter/material.dart';
 
 final _made = <String>{};
@@ -47,39 +34,26 @@ void _applyHit(bool covered, bool overlay) {
 void _listen(BuildContext context, String role) {
   if (_listening) return;
   _listening = true;
+  // نقر الإشعار: يُمرَّر للواجهة الجديدة (قروب الطلب/الرسائل) بدل الشاشات القديمة
+  Realtime.events.listen((e) { if (e.type == 'open') _toFrame({'type': 'push', 'data': e.data}); });
   web.window.addEventListener('message', ((web.MessageEvent e) {
     try {
       final raw = e.data;
       if (raw == null || !raw.isA<JSString>()) return;
       final m = jsonDecode((raw as JSString).toDart) as Map;
       if (!context.mounted) return;
+      // قانون المالك (2027-01-02): لا صفحات من التطبيق القديم أبداً. هذه الأبواب كانت تفتح شاشات Flutter القديمة فأُغلقت
+      const oldPages = {'tickets', 'finance', 'tryroom', 'area', 'prices', 'techfin', 'oldhome', 'profile', 'order', 'finishwork'};
+      if (oldPages.contains(m['type'])) { Eye.I.log('old_blocked', '${m['type']}'); return; }
       switch (m['type']) {
         case 'login': needLogin(context); return;   // زائر ضغط ما يحتاج حساباً
         case 'logout': session.logout(); return;
-        case 'delete': AccountScreen.deleteFlow(context); return;
+        case 'delete': DeleteAccount.run(context); return;
         case 'toast': Eye.I.log('toast', '${m['text']}'.length > 50 ? '${m['text']}'.substring(0, 50) : '${m['text']}'); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${m['text']}'))); return;
-        case 'tickets':
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('الشكاوى')), body: TicketsAdminScreen(shopToken: role == 'shop' ? '${session.net?['shop']?['token'] ?? ''}' : null))));
-          return;
-        case 'finance':
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('المالية')), body: const FinanceAdminScreen(embedded: true))));
-          return;
-        case 'finishwork':
-          () async {
-            final id = '${m['id']}';
-            if (!context.mounted) return;
-            if (!await askClosingReport(context, id)) return;   // التقرير والصورة أولاً، ثم «أنجزت»
-            try { await Api.post('/api/worker/requests/$id/status', {'status': 'awaiting_payment'}); } on ApiError catch (e) {
-              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-            }
-          }();
-          return;
         case 'chase': if (m['loud'] == true) Realtime.alert(); return;
         case 'notify': Realtime.alert(); Native.notify('${m['title']}', '${m['body']}'); return;
         case 'tryback': session.backToMe(); return;
-        case 'tryas': session.tryAs('${m['as']}').then((j) { if (j['panel'] != null && context.mounted) openShopPanel(context, j['panel'], '${j['label'] ?? 'محل'}'); }).catchError((Object e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }); return;
-        case 'tryroom': Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TryRoomScreen())); return;
-        case 'area': Navigator.of(context).push(MaterialPageRoute(builder: (_) => '${m['id'] ?? ''}'.isEmpty ? const AreasScreen() : AreaScreen(id: '${m['id']}'))); return;
+        case 'tryas': session.tryAs('${m['as']}').then((_) {}).catchError((Object e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }); return;
         case 'tab': _tab.value = '${m['tab']}'; return;
         case 'eye':
           if (m['screen'] != null) Eye.I.setScreen('${m['screen']}');
@@ -99,13 +73,6 @@ void _listen(BuildContext context, String role) {
               _toFrame({'type': 'screenrec', 'state': ok ? 'uploaded' : 'upload-failed'});
             }
           }();
-          return;
-        case 'prices': _full(context, 'أسعاري', const MyMenuTab()); return;
-        case 'techfin': _full(context, 'المالية', const ShellTechFinance()); return;
-        case 'oldhome': _full(context, 'إعداداتي', const WorkerDashboardView()); return;
-        case 'claim': showInviteClaim(context); return;
-        case 'profile':
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('ملفي')), body: role == 'tech' ? const ShellTechProfile() : ShellCustProfile())));
           return;
       }
     } catch (_) {}

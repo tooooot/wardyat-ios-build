@@ -8,7 +8,6 @@ import '../../api.dart';
 import '../../main.dart' show session, navy;
 import '../dmap.dart' show mapTilesEnabled;
 import '../location.dart';
-import '../account.dart' show localPhone;
 import 'common.dart';
 
 const shopCrafts = [('ac', 'مكيفات', Icons.ac_unit), ('plumbing', 'سباكة', Icons.plumbing), ('electric', 'كهرباء', Icons.electrical_services), ('paint', 'دهان', Icons.format_paint), ('carpentry', 'نجارة', Icons.carpenter)];
@@ -326,3 +325,5 @@ class _ShopSignupState extends State<ShopSignupScreen> {
 
 /// الاسم القصير للترحيب: أول كلمتين بلا ما بين الأقواس، فلا يُقطع الشريط
 String _short(String n) => n.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim().split(RegExp(r'\s+')).take(2).join(' ');
+
+String localPhone(String p) => p.startsWith('966') && p.length >= 12 ? '0${p.substring(3)}' : '+$p';
