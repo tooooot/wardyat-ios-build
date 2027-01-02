@@ -927,18 +927,21 @@ async function api(req, res, url) {
   if (!user) return fail(res, 401, 'سجّل الدخول أولاً');
   if (now() - (user.seenAt || 0) > 120e3) { user.seenAt = now(); store.save(); }   // آخر ظهور: يلوّن شجرة المالك
 
+  { const sf = p.match(/^\/api\/support\/file\/([\w.-]+)$/);   // صورة في محادثة «راسلنا»: لصاحب المحادثة فقط
+    if (sf && m === 'GET') { const th0 = (db().support || {})[user.id]; if (!th0 || !th0.messages.some((x) => x.photo === sf[1])) return fail(res, 404, 'غير موجود'); const f = casefile.fileAny(sf[1]); if (!f) return fail(res, 404, 'غير موجود'); res.writeHead(200, { 'content-type': f.type, 'content-length': fs.statSync(f.path).size, 'cache-control': 'private, max-age=86400' }); fs.createReadStream(f.path).pipe(res); return; } }
   if (p === '/api/support') {
     db().support = db().support || {}; const th = db().support[user.id] = db().support[user.id] || { userId: user.id, name: user.name || user.phone || 'عميل', messages: [], unread: 0, at: 0 };
     if (m === 'GET') return send(res, 200, { messages: th.messages.slice(-100), to: th.partnerId ? 'supervisor' : 'admin' });
     if (m === 'POST') {
-      const text = String(body.text || '').trim().slice(0, 500); if (!text) return fail(res, 400, 'الرسالة فارغة');
+      const text = String(body.text || '').trim().slice(0, 500); const att = body.photo ? casefile.attachments('sp-' + String(user.id).replace(/[^a-z0-9]/gi, '').slice(-10), { photo: body.photo }) : {};
+      if (att.error) return fail(res, 400, att.error); if (!text && !att.photo) return fail(res, 400, 'الرسالة فارغة');
       const last = th.messages[th.messages.length - 1]; if (last && last.from === 'user' && now() - last.at < 700) return fail(res, 429, 'مهلاً قليلاً');
       // التوجيه: مشرف منطقة العميل (حسب حرفته وموقعه) إن وُجد، وإلا الإدارة
       const ar = Object.values(db().requests).filter((x) => x.customerId === user.id).sort((a1, b1) => b1.createdAt - a1.createdAt)[0];
       const lat = num(body.lat) != null ? num(body.lat) : ar && ar.lat; const lng = num(body.lng) != null ? num(body.lng) : ar && ar.lng; const craft = String(body.craft || (ar && ar.craft) || '');
       let pt = null; if (lat != null && lng != null && craft) { const hit = districts.forRequest({ lat, lng, craft }); pt = hit && hit.shop ? partners.byShop(hit.shop.id) : null; }
       th.partnerId = pt ? pt.id : null;
-      th.messages.push({ id: store.id('s'), from: 'user', text, at: now() }); if (th.messages.length > 200) th.messages.shift(); th.unread = (th.unread || 0) + 1; th.at = now(); th.name = user.name || th.name; store.save();
+      th.messages.push({ id: store.id('s'), from: 'user', text, ...(att.photo ? { photo: att.photo } : {}), at: now() }); if (th.messages.length > 200) th.messages.shift(); th.unread = (th.unread || 0) + 1; th.at = now(); th.name = user.name || th.name; store.save();
       return send(res, 200, { ok: true, to: pt ? 'supervisor' : 'admin' });
     }
   }
@@ -3000,6 +3003,8 @@ async function admin(req, res, url, body) {
     const l = Object.values(db().support || {}).filter((t) => t.messages.length && userInScope(req.admin, t.userId)).sort((a1, b1) => b1.at - a1.at).map((t) => ({ userId: t.userId, name: t.name, unread: t.unread || 0, at: t.at, to: t.partnerId ? 'مشرف المنطقة' : 'الإدارة', phone: (db().users[t.userId] || {}).phone || null, requestId: ((Object.values(db().requests).filter((r) => r.customerId === t.userId && !r.test).sort((x, y) => y.createdAt - x.createdAt)[0]) || {}).id || null, messages: t.messages.slice(-50) }));
     return send(res, 200, { threads: l });
   }
+  { const sf = p.match(/^\/support\/([^/]+)\/file\/([\w.-]+)$/);
+    if (sf && m === 'GET') { const t = (db().support || {})[sf[1]]; if (!t || !userInScope(req.admin, t.userId) || !t.messages.some((x) => x.photo === sf[2])) return fail(res, 404, 'غير موجود'); const f = casefile.fileAny(sf[2]); if (!f) return fail(res, 404, 'غير موجود'); res.writeHead(200, { 'content-type': f.type, 'content-length': fs.statSync(f.path).size, 'cache-control': 'private, max-age=86400' }); fs.createReadStream(f.path).pipe(res); return; } }
   let sp = p.match(/^\/support\/([^/]+)$/);
   if (sp && m === 'GET') {   // محادثة عميل واحد كاملة (مثل واتساب)، وفتحها يجعلها مقروءة
     const t = (db().support || {})[sp[1]]; if (!t || !userInScope(req.admin, t.userId)) return fail(res, 404, 'غير موجود');
@@ -3009,9 +3014,10 @@ async function admin(req, res, url, body) {
   }
   if (sp && m === 'POST') {
     const t = (db().support || {})[sp[1]]; if (!t || !userInScope(req.admin, t.userId)) return fail(res, 404, 'غير موجود');
-    const text = String(body.text || '').trim().slice(0, 500); if (!text) return fail(res, 400, 'الرسالة فارغة');
-    t.messages.push({ id: store.id('s'), from: 'admin', text, at: now() }); t.unread = 0; t.at = now(); audit('support', { to: t.name }); store.save();
-    ping(t.userId, { title: 'رد من إدارة معلم', body: text.slice(0, 100), data: { type: 'support' }, tag: 'support', urgent: true });
+    const text = String(body.text || '').trim().slice(0, 500); const att = body.photo ? casefile.attachments('sp-' + String(t.userId).replace(/[^a-z0-9]/gi, '').slice(-10), { photo: body.photo }) : {};
+    if (att.error) return fail(res, 400, att.error); if (!text && !att.photo) return fail(res, 400, 'الرسالة فارغة');
+    t.messages.push({ id: store.id('s'), from: 'admin', text, ...(att.photo ? { photo: att.photo } : {}), at: now() }); t.unread = 0; t.at = now(); audit('support', { to: t.name }); store.save();
+    ping(t.userId, { title: 'رد من إدارة معلم', body: text ? text.slice(0, 100) : 'صورة', data: { type: 'support' }, tag: 'support', urgent: true });
     return send(res, 200, { ok: true });
   }
   if (p === '/services' && m === 'GET') {
