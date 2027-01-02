@@ -37,6 +37,21 @@ for p in ('crowd', 'seedteam', 'seedsupport'):
     try: log('زرع', p, lab(p, True)[:160])
     except Exception as e: log('زرع', p, 'خطأ', repr(e)[:120])
 
+def api(tk, path, body=None):
+    rq = urllib.request.Request(f'http://127.0.0.1:{PORT}{path}', data=json.dumps(body).encode() if body is not None else None, method='POST' if body is not None else 'GET',
+                                headers={'authorization': 'Bearer ' + tk, 'content-type': 'application/json', 'host': f'moallem.{DOM}:{PORT}'})
+    try: return json.load(urllib.request.urlopen(rq, timeout=30))
+    except urllib.error.HTTPError as e: return {'error': e.read().decode('utf-8', 'ignore')[:200], 'status': e.code}
+me = api(tok['owner'], '/api/me'); OWN_ID = (me.get('user') or me).get('id'); log('معرّف المالك', bool(OWN_ID))
+PEER = None
+for role in ('area', 'shop', 'worker'):
+    r = api(tok[role], f'/api/me/chat/{OWN_ID}', {'text': 'السلام عليكم يا مالك، رسالة تجربة من الفريق'})
+    log('زرع محادثة من', role, str(r)[:160])
+    if not r.get('error'): PEER = role; break
+def chat():   # ما يراه الخادم فعلاً بين المالك والطرف الآخر
+    try: return json.loads(lab(f'chatstate?a=owner&b={PEER}')).get('msgs') or []
+    except Exception as e: log('chatstate خطأ', repr(e)[:100]); return []
+
 CORS = {'access-control-allow-origin': 'https://localhost', 'access-control-allow-headers': 'authorization, content-type, x-dl-did',
         'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'vary': 'Origin'}
 INDEX = open(os.path.join(PUB, 'index.html'), 'rb').read()
@@ -109,7 +124,41 @@ try:
             except Exception as e: log('زر الشجرة', repr(e)[:80])
             s = settle(); t = text(); shot('4-tree')
             checks.append(('شجرة الفريق تحمّلت', s and 'جارٍ التحميل' not in t and ('شجرة فريقي' in t or 'لا أحد في فريقك' in t), t[:160].replace('\n', ' ')))
-            tab('الطلبات'); pg.wait_for_timeout(3000); shot('5-orders-again')
+            # ===== الرسائل: فتح محادثة حقيقية، إرسال نص، إيموجي، مشبك صورة — والتحقق من الخادم =====
+            tab('الرسائل'); pg.wait_for_timeout(4000)
+            opened = proto().evaluate("""()=>{var el=[].slice.call(document.querySelectorAll('div,span,b')).filter(function(e){return e.children.length===0&&/رسالة تجربة من الفريق/.test(e.textContent||'')&&e.offsetParent!==null}).pop();if(!el)return false;(el.closest('[onclick]')||el).click();return true}""")
+            log('فتح المحادثة', opened); pg.wait_for_timeout(3500); shot('6-chat-open')
+            fp = proto()
+            checks.append(('المحادثة الحقيقية تُفتح', fp.locator('#dmMs').count() > 0 and 'رسالة تجربة من الفريق' in fp.inner_text('#dmMs'), (fp.inner_text('#dmMs')[:120] if fp.locator('#dmMs').count() else 'لم تُفتح').replace('\n', ' ')))
+            TXT = 'مرحباً، هذه رسالة من المالك ' + str(int(time.time()) % 10000)
+            fp.fill('#dmTx', TXT); pg.wait_for_timeout(600); shot('7-typed'); fp.click('#dmSend'); pg.wait_for_timeout(4000); shot('8-sent')
+            ms = chat(); checks.append(('الرسالة وصلت الخادم', any(m.get('text') == TXT and m.get('mine') for m in ms), str([m.get('text') for m in ms][-3:])[:150]))
+            checks.append(('الرسالة ظاهرة في المحادثة', TXT in fp.inner_text('#dmMs'), ''))
+            fp.click('#dmEm'); pg.wait_for_timeout(900); shot('9-emoji-panel')
+            vis = fp.evaluate("getComputedStyle(document.getElementById('dmEmo')).display")
+            checks.append(('لوحة الإيموجي تظهر', vis == 'block', vis))
+            fp.locator('#dmEmo span', has_text='👍').first.click(); pg.wait_for_timeout(500)
+            val = fp.input_value('#dmTx'); checks.append(('الإيموجي دخل الخانة', '👍' in val, val))
+            fp.click('#dmSend'); pg.wait_for_timeout(4000); shot('10-emoji-sent')
+            ms = chat(); checks.append(('الإيموجي وصل الخادم', any('👍' in (m.get('text') or '') and m.get('mine') for m in ms), str([m.get('text') for m in ms][-2:])[:120]))
+            IMG = os.path.join(OUT, 'test-photo.png')
+            import base64, zlib, struct
+            def png(w, h):
+                raw = b''.join(b'\x00' + b''.join(bytes([(x * 9) % 256, (y * 9) % 256, 200]) for x in range(w)) for y in range(h))
+                c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+                return b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(raw)) + c(b'IEND', b'')
+            open(IMG, 'wb').write(png(240, 180))
+            n0 = sum(1 for m in chat() if m.get('photo'))
+            try:
+                with pg.expect_file_chooser(timeout=10000) as fc: fp.click('#dmClip')
+                fc.value.set_files(IMG); chose = True
+            except Exception as e: chose = False; log('المشبك', repr(e)[:120])
+            checks.append(('المشبك يفتح اختيار ملف', chose, ''))
+            pg.wait_for_timeout(6000); shot('11-photo-sent')
+            n1 = sum(1 for m in chat() if m.get('photo')); checks.append(('الصورة وصلت الخادم', n1 > n0, f'{n0}→{n1}'))
+            checks.append(('الصورة ظاهرة في المحادثة', fp.locator('#dmMs img').count() > 0, str(fp.locator('#dmMs img').count())))
+            fp.click('#dmBk'); pg.wait_for_timeout(1500)
+            tab('الطلبات'); pg.wait_for_timeout(3000); shot('12-orders-again')
         pg.wait_for_timeout(4000)
         try:
             steps()
